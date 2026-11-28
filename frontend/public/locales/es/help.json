@@ -42,6 +42,10 @@
     },
     "board": {
       "label": "Directiva",
+      "afterBreak": {
+        "title": "Volver después de una pausa",
+        "text": "Cuando tu club vuelve después de una pausa, la directiva levanta las sanciones que impuso antes de que te marcharas. Volverá a evaluar tu club en la temporada siguiente."
+      },
       "whatBoard": {
         "title": "¿Qué hace la directiva?",
         "text": "La directiva fija objetivos para tu equipo y sigue tu temporada en directo: la satisfacción ahora se actualiza después de cada fin de semana de carreras (se mueve como máximo 5 puntos por fin de semana) hacia lo que daría una evaluación completa de la temporada. La satisfacción determina tu modificador de patrocinio, es decir, cuánto de los ingresos de patrocinio se paga, y el modificador sigue a la satisfacción en directo. Las consecuencias duras (tope salarial, restricción de fichajes, venta forzosa) solo se evalúan en dos puntos de control previsibles: a mitad de temporada y al final de la temporada. No te pueden despedir; las consecuencias son graduales y siempre previsibles. Puedes seguirlo carrera a carrera en los detalles del plan de la página de la Directiva, donde un historial fin de semana a fin de semana muestra si la satisfacción subió o bajó y qué área de objetivos la movió."
@@ -225,6 +229,10 @@
       "squadAndAuctions": {
         "title": "Tamaño de la plantilla y subastas",
         "text": "Los límites de plantilla se siguen aplicando por división. Las subastas activas que lideras reservan tanto saldo como un posible hueco de plantilla, así que no puedes liderar más subastas de las que tu plantilla puede albergar."
+      },
+      "availableBalance": {
+        "title": "Saldo disponible",
+        "text": "Tu saldo disponible es lo que puedes gastar tras descontar lo que tienes bloqueado en las pujas que lideras y en las pujas automáticas activas."
       }
     },
     "transfers": {
@@ -240,6 +248,10 @@
       "sellOnTransferList": {
         "title": "Vender mediante la lista de fichajes",
         "text": "Puedes poner a tus propios ciclistas a la venta a un precio pedido fijo, ya sea desde Mi equipo o directamente desde la página de perfil del ciclista. Mientras un ciclista está anunciado, puedes editar el precio pedido o quitar el anuncio en cualquier momento, tanto desde la página de Fichajes como desde el perfil del ciclista. Los compradores pueden ordenar o filtrar el mercado por precio pedido, además de ordenar por los anuncios más recientes."
+      },
+      "autoAcceptPrice": {
+        "title": "Precio de aceptación automática: las pujas a tu precio inician una subasta",
+        "text": "Al poner un corredor en venta puedes fijar un precio de aceptación automática opcional, al menos igual al precio de venta. Si puedes ver un precio de aceptación automática, puedes negociar por debajo o iniciar una subasta pública pujando ese precio o más: el comprador elige la duración (de 30 minutos a 24 horas de tiempo activo, 08-24) y ve la hora exacta de cierre, y otros mánagers pueden pujar. La venta es vinculante para ti. Mientras una puja va en cabeza, su importe queda reservado y reduce lo que puedes gastar en otras compras. Cambiar el precio nunca convierte las pujas existentes en una subasta, pero si el comprador puede ver el precio de aceptación automática, una negociación abierta a ese nuevo precio o más ya no se puede aceptar: el comprador debe iniciar la subasta desde el anuncio. Funciona con todos tus ciclistas, incluidos los de la academia, sub-23 y júnior. Un ciclista de la academia vendido así pasa a la plantilla sénior del comprador."
       },
       "bulkEditPrices": {
         "title": "Editar muchos precios a la vez",
@@ -279,6 +291,10 @@
       "midRaceTransfers": {
         "title": "Operaciones durante una carrera por etapas en curso",
         "text": "Si un ciclista se traspasa (fichaje, intercambio o subasta) mientras está a mitad de una carrera por etapas activa, el trato y el pago se completan de inmediato, pero él termina la carrera para su equipo vendedor y se une a su nuevo equipo justo después de la meta. Su perfil muestra mientras tanto el equipo futuro, y no se le puede volver a traspasar hasta que se complete el cambio. Las carreras que aún no han empezado no se ven afectadas: el ciclista se mueve al instante. Un día de carrera ya usado para el equipo anterior sigue ocupado después del cambio. Puede inscribirse en carreras de días de carrera posteriores."
+      },
+      "midRaceTransfersEscrow": {
+        "title": "Operaciones durante una carrera por etapas en curso",
+        "text": "Si un ciclista se traspasa (fichaje, intercambio o subasta) mientras está a mitad de una carrera por etapas activa, el comprador paga de inmediato, pero el dinero del vendedor queda bloqueado hasta que el ciclista cambie de equipo. Termina la carrera para su equipo vendedor y se une a su nuevo equipo justo después de la meta, y en ese momento el dinero se paga al vendedor. Hasta entonces el importe aparece como bloqueado bajo el saldo y en Finanzas, en Bloqueado hasta el cambio de equipo. Su perfil muestra mientras tanto el equipo futuro, y no se le puede volver a traspasar hasta que se complete el cambio. Si se le libera antes de cambiar de equipo, el comprador recupera el dinero. Las carreras que aún no han empezado no se ven afectadas: el ciclista se mueve y el vendedor cobra al instante. Un día de carrera ya usado para el equipo anterior sigue ocupado después del cambio. Puede inscribirse en carreras de días de carrera posteriores."
       },
       "negotiation": {
         "title": "Negociación de ida y vuelta",
@@ -681,283 +697,283 @@
             "Tipo y seña de identidad"
           ],
           [
-            "Tour des Volcans d'Auvergne (Div. 1)",
+            "Tour des Volcans d'Auvergne (División 1)",
             "Carrera de escaladores · Final en alto en Puy de Chalardès"
           ],
           [
-            "La Course au Soleil (Div. 1)",
+            "La Course au Soleil (División 1)",
             "Polivalente · Final en alto en Col de la Brasque + contrarreloj llana"
           ],
           [
-            "Tour of South Australia (Div. 1)",
+            "Tour of South Australia (División 1)",
             "Carrera de escaladores · Final en alto en Mount Kerrawong"
           ],
           [
-            "Tour du Hedjaz (Div. 1)",
+            "Tour du Hedjaz (División 1)",
             "Carrera de velocistas · Subida: Aqabat Nuwayma"
           ],
           [
-            "Giro delle Alpi Orientali (Div. 1)",
+            "Giro delle Alpi Orientali (División 1)",
             "Montaña primero · Final en alto en Monte Zoncolaro"
           ],
           [
-            "Tour de la Haute-Savoie (Div. 1)",
+            "Tour de la Haute-Savoie (División 1)",
             "Carrera de grava · Sector de grava: Piste des Aravis Blanches + sector de grava: Chemin du Plan-Bois en la última etapa"
           ],
           [
-            "Volta Catalana (Div. 1)",
+            "Volta Catalana (División 1)",
             "Carrera accidentada · Final en subida en Coll de Montbrú"
           ],
           [
-            "Vuelta al Alto Aragón (Div. 1)",
+            "Vuelta al Alto Aragón (División 1)",
             "Carrera de velocistas · Subida: Alto de Monegrillo"
           ],
           [
-            "Tour de la Vistule (Div. 1)",
+            "Tour de la Vistule (División 1)",
             "Carrera de escaladores · Final en alto en Wierch Sokolnicki"
           ],
           [
-            "La Corsa dei Due Mari (Div. 1)",
+            "La Corsa dei Due Mari (División 1)",
             "Polivalente · Final en alto en Monte Sassotorto + contrarreloj accidentada"
           ],
           [
-            "Vuelta Vasca (Div. 1)",
+            "Vuelta Vasca (División 1)",
             "Carrera accidentada · Final en subida en Alto de Mendibeltz en la última etapa"
           ],
           [
-            "Ronde van Noord-Frankrijk (Div. 1)",
+            "Ronde van Noord-Frankrijk (División 1)",
             "Adoquines/Benelux · Sector de adoquines: Pavé du Moulin-Brûlé + sector de adoquines: Chemin des Quatre-Vents en la última etapa"
           ],
           [
-            "Tour du Léman (Div. 1)",
+            "Tour du Léman (División 1)",
             "Carrera contrarreloj · Prólogo + contrarreloj accidentada en la última etapa"
           ],
           [
-            "Tour des Émirats (Div. 2)",
+            "Tour des Émirats (División 2)",
             "Polivalente · Final en alto en Jebel Hafira"
           ],
           [
-            "Vuelta a Sierra Nevada (Div. 2)",
+            "Vuelta a Sierra Nevada (División 2)",
             "Carrera de escaladores · Final en alto en Alto de la Veletilla"
           ],
           [
-            "Vuelta a los Pirineos (Div. 2)",
+            "Vuelta a los Pirineos (División 2)",
             "Carrera de escaladores · Final en alto en Port de Peyrafita"
           ],
           [
-            "Giro dell'Appennino Ligure (Div. 2)",
+            "Giro dell'Appennino Ligure (División 2)",
             "Carrera accidentada · Subida: Salita di Monte Ravàro"
           ],
           [
-            "Tour du Massif des Vosges (Div. 2)",
+            "Tour du Massif des Vosges (División 2)",
             "Montaña primero · Final en alto en Ballon des Belles-Fées"
           ],
           [
-            "Tour des Grandes Alpes (Div. 2)",
+            "Tour des Grandes Alpes (División 2)",
             "Carrera de escaladores · Final en alto en Col de la Madelonne"
           ],
           [
-            "Tour of South China (Div. 2)",
+            "Tour of South China (División 2)",
             "Carrera de velocistas · Subida: Qingluo Ridge"
           ],
           [
-            "Giro della Sila (Div. 2)",
+            "Giro della Sila (División 2)",
             "Carrera accidentada · Subida: Salita di Monte Botterello"
           ],
           [
-            "Tour du Tyrol (Div. 2)",
+            "Tour du Tyrol (División 2)",
             "Montaña primero · Final en alto en Hochtaler Joch"
           ],
           [
-            "Tour d'Anatolie (Div. 2)",
+            "Tour d'Anatolie (División 2)",
             "Carrera de velocistas · Subida: Karakaya Tepesi"
           ],
           [
-            "Tour du Danube (Div. 2)",
+            "Tour du Danube (División 2)",
             "Adoquines/Benelux · Sector de adoquines: Pflasterweg Donauleiten + sector de adoquines: Alte Treppelstraße en la última etapa"
           ],
           [
-            "Vuelta a Somiedo (Div. 2)",
+            "Vuelta a Somiedo (División 2)",
             "Polivalente · Final en alto en Alto de Valdecuerna + contrarreloj llana"
           ],
           [
-            "Giro dell'Irpinia (Div. 2)",
+            "Giro dell'Irpinia (División 2)",
             "Carrera accidentada · Final en subida en Muro di Montevergello en la última etapa"
           ],
           [
-            "Tour Wallon (Div. 2)",
+            "Tour Wallon (División 2)",
             "Adoquines/Benelux · Sector de adoquines: Pavés de Thieumont + sector de adoquines: Chemin de la Hulpière en la última etapa"
           ],
           [
-            "Giro dell'Alta Valtellina (Div. 2)",
+            "Giro dell'Alta Valtellina (División 2)",
             "Polivalente · Final en alto en Passo della Gaviola + contrarreloj accidentada"
           ],
           [
-            "Rundfahrt der Hohen Tauern (Div. 2)",
+            "Rundfahrt der Hohen Tauern (División 2)",
             "Carrera contrarreloj · Prólogo + contrarreloj accidentada en la última etapa"
           ],
           [
-            "Tour des Hauts Plateaux (Div. 2)",
+            "Tour des Hauts Plateaux (División 2)",
             "Carrera de grava · Sector de grava: Piste des Yaks Noirs"
           ],
           [
-            "Danmark Rundt (Div. 2)",
+            "Danmark Rundt (División 2)",
             "Carrera contrarreloj · Prólogo + contrarreloj accidentada en la última etapa"
           ],
           [
-            "Volta ao Alentejo (Div. 2)",
+            "Volta ao Alentejo (División 2)",
             "Carrera de velocistas · Subida: Alto de Monsarrinho"
           ],
           [
-            "Vuelta Valenciana (Div. 3)",
+            "Vuelta Valenciana (División 3)",
             "Polivalente · Final en alto en Alto de Xorret del Pinós + contrarreloj llana"
           ],
           [
-            "Volta Algarvia (Div. 3)",
+            "Volta Algarvia (División 3)",
             "Polivalente · Final en alto en Alto do Malhãozinho + contrarreloj accidentada"
           ],
           [
-            "Volta Galega (Div. 3)",
+            "Volta Galega (División 3)",
             "Carrera accidentada · Final en subida en Monte do Castrelo en la última etapa"
           ],
           [
-            "Giro della Lucania (Div. 3)",
+            "Giro della Lucania (División 3)",
             "Carrera de escaladores · Final en alto en Monte Sirinetto"
           ],
           [
-            "Tour Belge (Div. 3)",
+            "Tour Belge (División 3)",
             "Adoquines/Benelux · Sector de adoquines: Kasseiweg van Ronsbeke + sector de adoquines: Holle Kasseistraat en la última etapa"
           ],
           [
-            "Tour du Larzac (Div. 3)",
+            "Tour du Larzac (División 3)",
             "Carrera de grava · Sector de grava: Piste des Brebis Grises"
           ],
           [
-            "Vuelta Burgalesa (Div. 3)",
+            "Vuelta Burgalesa (División 3)",
             "Carrera de escaladores · Final en alto en Lagunas de Neilón"
           ],
           [
-            "Turul Carpaților (Div. 3)",
+            "Turul Carpaților (División 3)",
             "Montaña primero · Final en alto en Vârful Negruța"
           ],
           [
-            "Volta Portuguesa (Div. 3)",
+            "Volta Portuguesa (División 3)",
             "Polivalente · Final en alto en Alto da Senhora dos Ventos + contrarreloj llana"
           ],
           [
-            "Tour de l'Yonne (Div. 3)",
+            "Tour de l'Yonne (División 3)",
             "Carrera de velocistas · Subida: Côte de Vézelière"
           ],
           [
-            "Vuelta a Gredos (Div. 3)",
+            "Vuelta a Gredos (División 3)",
             "Carrera contrarreloj · Contrarreloj accidentada en la última etapa"
           ],
           [
-            "Tour Adriatique (Div. 3)",
+            "Tour Adriatique (División 3)",
             "Carrera accidentada · Subida: Uspon na Gradinu"
           ],
           [
-            "Tour de Malaisie (Div. 3)",
+            "Tour de Malaisie (División 3)",
             "Carrera de velocistas · Subida: Bukit Selasih"
           ],
           [
-            "Tour des Fjords (Div. 3)",
+            "Tour des Fjords (División 3)",
             "Carrera accidentada · Final en subida en Stavnesbakken en la última etapa"
           ],
           [
-            "Ronde van Zeeland (Div. 3)",
+            "Ronde van Zeeland (División 3)",
             "Adoquines/Benelux · Sector de adoquines: Dijkweg van Oosterhaven"
           ],
           [
-            "Tour de Silésie (Div. 3)",
+            "Tour de Silésie (División 3)",
             "Carrera de velocistas · Subida: Wzgórze Opolskie"
           ],
           [
-            "Vuelta a los Picos (Div. 4)",
+            "Vuelta a los Picos (División 4)",
             "Carrera de escaladores · Final en alto en Lagos de Peñavera"
           ],
           [
-            "Tour de la Somme (Div. 4)",
+            "Tour de la Somme (División 4)",
             "Carrera de velocistas · Subida: Côte de Bellencourt"
           ],
           [
-            "Ronde van Overijssel (Div. 4)",
+            "Ronde van Overijssel (División 4)",
             "Adoquines/Benelux · Sector de adoquines: Kasseiweg van Holterberg"
           ],
           [
-            "Giro del Piceno (Div. 4)",
+            "Giro del Piceno (División 4)",
             "Carrera accidentada · Final en subida en Muro di Castelvento en la última etapa"
           ],
           [
-            "Giro del Monferrato (Div. 4)",
+            "Giro del Monferrato (División 4)",
             "Carrera de grava · Sector de grava: Sterrato delle Vigne Alte"
           ],
           [
-            "Tour de l'Allier (Div. 4)",
+            "Tour de l'Allier (División 4)",
             "Polivalente · Contrarreloj llana"
           ],
           [
-            "Vuelta a Navarra Nueva (Div. 4)",
+            "Vuelta a Navarra Nueva (División 4)",
             "Polivalente · Final en alto en Alto de Erroizar + contrarreloj accidentada"
           ],
           [
-            "Étoile de Bessèges Mineure (Div. 4)",
+            "Étoile de Bessèges Mineure (División 4)",
             "Carrera contrarreloj · Contrarreloj accidentada en la última etapa"
           ],
           [
-            "Tour de la Provence Verte (Div. 4)",
+            "Tour de la Provence Verte (División 4)",
             "Carrera accidentada · Subida: Côte des Baux-Blancs"
           ],
           [
-            "Volta ao Ribatejo (Div. 4)",
+            "Volta ao Ribatejo (División 4)",
             "Carrera de velocistas · Subida: Alto de Almourinho"
           ],
           [
-            "Giro del Trentino Nuovo (Div. 4)",
+            "Giro del Trentino Nuovo (División 4)",
             "Montaña primero · Final en alto en Monte Bondanello"
           ],
           [
-            "Giro d'Abruzzo Nuovo (Div. 4)",
+            "Giro d'Abruzzo Nuovo (División 4)",
             "Carrera de escaladores · Final en alto en Altopiano di Roccaserra"
           ],
           [
-            "Tour du Jura (Div. 4)",
+            "Tour du Jura (División 4)",
             "Polivalente · Contrarreloj accidentada"
           ],
           [
-            "Giro dei Monti Sibillini (Div. 4)",
+            "Giro dei Monti Sibillini (División 4)",
             "Carrera accidentada · Subida: Salita di Forca Rosata"
           ],
           [
-            "Tour de Bretagne Sud (Div. 4)",
+            "Tour de Bretagne Sud (División 4)",
             "Carrera de velocistas · Subida: Côte de Kerhuel"
           ],
           [
-            "Ronde van Vlaams-Brabant (Div. 4)",
+            "Ronde van Vlaams-Brabant (División 4)",
             "Adoquines/Benelux · Sector de adoquines: Kasseistrook van Bertembos + sector de adoquines: Holle Weg van Ottenrode en la última etapa"
           ],
           [
-            "Tour de l'Ain Nouveau (Div. 4)",
+            "Tour de l'Ain Nouveau (División 4)",
             "Carrera contrarreloj · Prólogo + contrarreloj accidentada en la última etapa"
           ],
           [
-            "Milano–Riviera (Div. 1)",
+            "Milano–Riviera (División 1)",
             "Monumento, recorrido fijo · Cipressina y Poggio dei Fiori antes de la meta"
           ],
           [
-            "De Vlaamse Ronde (Div. 1)",
+            "De Vlaamse Ronde (División 1)",
             "Monumento, recorrido fijo · Oude Kwaremberg y Paterhelling antes de la meta, además de sectores de adoquines"
           ],
           [
-            "L'Enfer du Nord (Div. 1)",
+            "L'Enfer du Nord (División 1)",
             "Monumento, recorrido fijo · Sectores de adoquines desde la Trouée d'Arembourg hasta el Carrefour du Chêne"
           ],
           [
-            "La Doyenne des Ardennes (Div. 1)",
+            "La Doyenne des Ardennes (División 1)",
             "Monumento, recorrido fijo · Côte de la Redoutière y Côte de la Roche-aux-Corbeaux, final en subida"
           ],
           [
-            "La Classica d'Autunno (Div. 1)",
+            "La Classica d'Autunno (División 1)",
             "Monumento, recorrido fijo · Madonna del Ghisello, luego Salita di Valtorta y un descenso hasta la meta"
           ]
         ]
@@ -1045,7 +1061,7 @@
           "Cada ciclista cumple un año más.",
           "La forma decae hacia 50: alrededor del 25 % de la forma de final de temporada de cada ciclista pasa a la nueva temporada.",
           "La fatiga se restablece a 0 para todos los ciclistas.",
-          "Las lesiones NO se restablecen. Pasan sin cambios.",
+          "Todas las lesiones y enfermedades se eliminan. Todos los corredores empiezan la nueva temporada sanos.",
           "Los planes de pico de forma no se ven afectados por el cambio.",
           "Los salarios de la temporada se pagan durante el cambio. Los valores de los ciclistas se actualizan una vez, justo después de que termine el cambio, y luego en la actualización normal del domingo.",
           "La nueva temporada empieza tras una breve pausa entre temporadas, que los mánagers votaron. La fecha de la primera etapa está en el calendario de carreras, así que tienes tiempo para elegir tus equipos."
@@ -1180,6 +1196,10 @@
     },
     "riders": {
       "label": "Ciclistas",
+      "rankingWins": {
+        "title": "Compara victorias en la clasificación de ciclistas",
+        "text": "En Clasificaciones, abre la clasificación de ciclistas y elige Victorias en la tabla. La general cuenta las victorias en carreras por etapas. Las clásicas cuentan las victorias en carreras de un día. El total incluye también las victorias de etapa y las de las clasificaciones de puntos, montaña y jóvenes. Selecciona un encabezado para ordenar por esa columna."
+      },
       "valueAndPrice": {
         "title": "Valor y precio",
         "text": "El valor de mercado de un ciclista sale del modelo de valoración del juego: estima la producción que se espera que el ciclista aporte durante el resto de su carrera, medida frente al propio calendario de temporadas del juego y ajustada por edad y desarrollo. Se construye con las mismas habilidades que la valoración de su ficha y se calcula igual para todos los ciclistas, sea cual sea su tipo, así que cuando sus habilidades se mueven, su valor las sigue. Los jóvenes talentos tienen valor por las temporadas que tienen por delante; los veteranos se valoran por lo que les queda; la élite absoluta del juego tiene precios de estrella muy por encima del presupuesto de cualquier equipo. El precio de salida de una subasta debe igualar como mínimo el Valor del ciclista. Los valores se recalculan una vez por semana, cada domingo a partir de las 14:00 hora danesa, así que el valor de un ciclista se mueve en pasos semanales y no día a día. El entrenamiento cambia sus habilidades de inmediato; su valor lo sigue en la próxima actualización del domingo. El valor puede empezar a bajar ya al final de la veintena, antes de que ninguna habilidad decaiga: valora toda su carrera restante, no solo su nivel actual. Un ciclista que sigue en su mejor momento puede ver igualmente caer su valor, simplemente porque le quedan menos temporadas en las que venderlo."
@@ -1291,6 +1311,10 @@
         "title": "Qué significa realmente el tipo de ciclista",
         "text": "El tipo principal y secundario de un ciclista (Escalador, Sprinter, general, etc.) muestra en qué puede convertirse en su techo, no en qué es mejor hoy. Se fija una vez y se mantiene igual el resto de su carrera, así que el tipo de un ciclista joven no cambia cada temporada a medida que se desarrollan sus estadísticas. Es a propósito: el tipo es una lectura del talento, no un informe de forma. Si quieres saber quién encaja mejor con una carrera concreta ahora mismo, mira la puntuación de idoneidad en la pantalla de selección del equipo; se calcula de nuevo a partir de las habilidades actuales de cada ciclista y del terreno de la carrera. El tipo y la idoneidad responden a dos preguntas distintas: el tipo es quién es un ciclista, la idoneidad es quién encaja con esta carrera hoy."
       },
+      "riderTypeXp": {
+        "title": "Qué significa realmente el tipo de ciclista",
+        "text": "El tipo principal y secundario de un ciclista (Escalador, Sprinter, general, etc.) muestra para qué está hecho, no en qué es mejor hoy. Se fija una vez y se mantiene igual el resto de su carrera, así que el tipo de un ciclista joven no cambia cada temporada a medida que se desarrollan sus estadísticas. Es a propósito: el tipo es una lectura del talento, no un informe de forma. Si quieres saber quién encaja mejor con una carrera concreta ahora mismo, mira la puntuación de idoneidad en la pantalla de selección del equipo; se calcula de nuevo a partir de las habilidades actuales de cada ciclista y del terreno de la carrera. El tipo y la idoneidad responden a dos preguntas distintas: el tipo es quién es un ciclista, la idoneidad es quién encaja con esta carrera hoy."
+      },
       "typeOverview": {
         "title": "Los 8 tipos de ciclista",
         "text": "Cada tipo se construye en torno a un conjunto de habilidades de especialidad, que crecen más rápido cuando las trabajas con la sesión adecuada en un día de Entrenamiento o de Técnica (consulta Entrenamiento diario). El tipo amplio de aspirante a la general no tiene una sola sesión correcta; usa varias.",
@@ -1354,13 +1378,17 @@
         "title": "Edad y declive",
         "text": "Los ciclistas mantienen su nivel hasta los 30. A partir de la temporada siguiente, sus capacidades físicas y el pavé bajan un poco en cada cambio de temporada, y la bajada crece cuanto más pasan de los 30. La técnica, la táctica y las demás capacidades mentales nunca bajan. Correr frena el declive: cada día de carrera de la temporada que acaba de terminar cuenta, y los días de entrenamiento duro también ayudan. Un ciclista con una temporada completa de carreras conserva casi todas sus piernas. Nadie crece en el propio cambio de temporada; tus ciclistas se desarrollan con su entrenamiento diario."
       },
+      "agingV2Xp": {
+        "title": "Edad y declive",
+        "text": "Los ciclistas alcanzan su mejor nivel alrededor de los treinta. Después el cuerpo envejece poco a poco: en cada cambio de temporada sus capacidades físicas y el pavé bajan un poco, y la bajada crece cuanto mayor es. Al final de su carrera, la técnica, la táctica y las demás capacidades mentales también bajan un poco. Correr lo frena todo: cada día de carrera de la temporada que acaba de terminar cuenta, y los días de entrenamiento duro también ayudan, así que un ciclista que corre mantiene su nivel más tiempo. Nadie crece en el propio cambio de temporada; tus ciclistas se desarrollan con su entrenamiento diario, y gana la misma XP hasta bien avanzada su carrera, así que un veterano aún puede mejorar si hay trabajo detrás. Este envejecimiento empieza en el primer cambio de temporada después de que se active el nuevo desarrollo con XP; hasta entonces rige la regla anterior."
+      },
       "aiRidersV2": {
         "title": "Ciclistas de la IA y agentes libres",
         "text": "Los ciclistas de equipos de la IA y los que no tienen contrato no se desarrollan. Siguen envejeciendo como todos. Cuando uno de ellos llega a tu equipo, empieza a desarrollarse con tu entrenamiento desde el día siguiente."
       },
       "potentialBestRoleEstimate": {
         "title": "El potencial en todo el juego",
-        "text": "En todo el juego, el potencial de un ciclista es un solo número en la misma escala que su valoración, con una palabra al lado: Incierto, Razonable o Seguro. El número es la estimación de tu equipo de hasta dónde puede llegar en su rol natural, y la palabra dice cuánto puedes fiarte de él. Más vistazos, un ojeador mejor y, en tus propios ciclistas, más entrenamiento en tu equipo la hacen más segura. Solo se mueve cuando tu equipo aprende algo nuevo, en la actualización del domingo o cuando cambia de equipo."
+        "text": "En todo el juego, el potencial de un ciclista se llama Potencial, con el subtítulo estimación del ojeador. Se muestra como un número y una palabra, por ejemplo Potencial 74 · Razonable. El número es la estimación de tu equipo de hasta dónde puede llegar en su rol natural, en la misma escala que su valoración, y la palabra dice cuánto puedes fiarte de él: Incierto, Razonable o Seguro, donde Seguro es lo más alto. Cuando la palabra es Incierto, el número aparece como aprox. 74 en un color apagado. El número real nunca se muestra. En tus propios ciclistas la columna Pronóstico muestra una sola valoración: dónde terminará cerca de su mejor momento si mantiene el ritmo actual, basada en sus últimos 30 días. Más vistazos, un ojeador mejor y, en tus propios ciclistas, más entrenamiento en tu equipo hacen la estimación más segura. Solo se mueve cuando tu equipo aprende algo nuevo, en la actualización del domingo o cuando cambia de equipo. Ningún otro lugar del juego anuncia un cambio; aquí está la explicación."
       },
       "potentialBestRole": {
         "title": "El potencial en todo el juego",
@@ -1370,13 +1398,17 @@
         "title": "Enfoque de entrenamiento",
         "text": "Desde el perfil de uno de tus propios ciclistas puedes fijar un enfoque de entrenamiento para toda la temporada: una dirección (VO2max, Umbral/CRI, Sprint, Resistencia, Técnica, Aerodinámica o Lectura de carrera). El esfuerzo viene con el tipo de sesión y no es una elección aparte: los intervalos, el umbral y el sprint son duros, el tempo es medio y el resto son suaves. Las habilidades entrenadas se desarrollan más rápido hacia su techo mediante el entrenamiento diario que se ejecuta cada tarde, mientras que las demás habilidades crecen algo más despacio. Las sesiones duras acumulan más fatiga pero no conllevan ningún riesgo de perder progreso. Puedes fijar un enfoque de entrenamiento en tantos ciclistas como quieras; cambiar un enfoque existente no cuesta nada. El entrenamiento es gratuito y no cuesta dinero. Los ciclistas que corren se desarrollan con la carrera en lugar de con su sesión prevista, incluidas las carreras de un día. Los ciclistas seleccionados que no toman la salida siguen su programa, salvo lesiones. La fatiga, la forma y el riesgo de lesión por entrenamiento se evalúan a partir de la actividad combinada de carrera y entrenamiento del día en la actualización de la tarde. Los huecos entre etapas no añaden recuperación extra. El entrenamiento duro sigue siendo más cansado que el normal."
       },
+      "trainingFocusXp": {
+        "title": "Enfoque de entrenamiento",
+        "text": "Desde el perfil de uno de tus propios ciclistas puedes fijar un enfoque de entrenamiento para toda la temporada: una dirección (VO2max, Umbral/CRI, Sprint, Resistencia, Técnica, Aerodinámica o Lectura de carrera). Cada tipo de sesión tiene un esfuerzo estándar: los intervalos, el umbral y el sprint son duros, el tempo es medio y el resto son suaves. Puedes elegir tú mismo Suave, Medio o Duro para cualquier sesión: Duro entrena más pero cansa más, y solo Duro conlleva riesgo de lesión. Las habilidades entrenadas ganan XP más rápido mediante el entrenamiento diario que se ejecuta cada tarde, mientras que las demás habilidades crecen algo más despacio. Las sesiones duras acumulan más fatiga pero no conllevan ningún riesgo de perder progreso. Puedes fijar un enfoque de entrenamiento en tantos ciclistas como quieras; cambiar un enfoque existente no cuesta nada. El entrenamiento es gratuito y no cuesta dinero. Los ciclistas que corren se desarrollan con la carrera en lugar de con su sesión prevista, incluidas las carreras de un día. Los ciclistas seleccionados que no toman la salida siguen su programa, salvo lesiones. La fatiga, la forma y el riesgo de lesión por entrenamiento se evalúan a partir de la actividad combinada de carrera y entrenamiento del día en la actualización de la tarde. Los huecos entre etapas no añaden recuperación extra. El entrenamiento duro sigue siendo más cansado que el normal."
+      },
       "scoutingEstimate": {
         "title": "Ojear el potencial",
         "text": "El potencial de un ciclista permanece oculto hasta que lo ojeas: los ciclistas sin ojear de otros equipos muestran Sin ojear y ningún número. Todos los equipos tienen un ojeador de talentos, un miembro real del personal técnico si has contratado uno y, si no, un ojeador por defecto, que se encarga de los trabajos desde la página de Ojeo o desde el perfil de un ciclista. Un trabajo dirigido investiga a un ciclista e informa en unos 30 minutos, con cualquier nivel de ojeador; una misión cubre una división, un país, ciclistas sub-23 o un campeonato nacional para obtener una lista corta, más un informe gratuito sobre el mejor hallazgo. Cuando inicias una misión también eliges a quién se dirige: agentes libres (ciclistas sin contrato, recomendado, los fichas de inmediato) o ciclistas de otros equipos (talento que pertenece a otro mánager, donde ficharlos implica pujar o negociar). Los trabajos cuestan gastos de viaje, y tu ojeador solo puede llevar uno o dos trabajos a la vez según su valoración. Cada vistazo hace tu estimación más segura, y un ojeador mejor llega antes. La estimación se desliza hacia la verdad a medida que sabes más, en lugar de saltar a otro número al azar, y su palabra nunca se vuelve menos segura. Las estimaciones son personales de tu equipo, así que dos mánagers pueden leer el mismo talento de forma distinta, y los resultados de carrera son lo que decide quién tenía razón. Un informe nunca puede hacer referencia a un ciclista que ya no está disponible (fichado en otro sitio o en pleno traspaso): siempre refleja quién está realmente disponible ahora mismo y muestra el estado actual de cada ciclista. La pestaña Ojeo del perfil del ciclista muestra el número, la palabra, en cuántos vistazos se basa y qué aportaría un vistazo más. Ningún ojeador conoce nunca a un ciclista con exactitud: es una estimación, no un hecho."
       },
       "scouting": {
         "title": "Ojear el potencial",
-        "text": "El potencial de un ciclista permanece oculto hasta que lo ojeas: los ciclistas sin ojear de otros equipos no muestran ninguna estimación. Todos los equipos tienen un ojeador de talentos, un miembro real del personal técnico si has contratado uno y, si no, un ojeador por defecto, que se encarga de los trabajos desde la página de Ojeo o desde el perfil de un ciclista. Un trabajo dirigido investiga a un ciclista e informa en unos 30 minutos, con cualquier nivel de ojeador; una misión cubre una división, un país, ciclistas sub-23 o un campeonato nacional para obtener una lista corta, más un informe gratuito sobre el mejor hallazgo. Cuando inicias una misión también eliges a quién se dirige: agentes libres (ciclistas sin contrato, recomendado, los fichas de inmediato) o ciclistas de otros equipos (talento que pertenece a otro mánager, donde ficharlos implica pujar o negociar). Los trabajos cuestan gastos de viaje, y tu ojeador solo puede llevar uno o dos trabajos a la vez según su valoración. Un ojeador mejor estrecha más sus estimaciones, y su valoración fija un límite de precisión que no puede superar. Cada nivel de ojeo compra aún algo de precisión, y la pestaña Ojeo te dice exactamente cuánto añadiría el siguiente. Ningún ojeador conoce nunca a un ciclista con exactitud: incluso los ciclistas totalmente ojeados, y tu propia plantilla, muestran un rango estrecho y no un número exacto. Las estimaciones son personales de tu equipo, así que dos mánagers pueden leer el mismo talento de forma distinta, y los resultados de carrera son lo que decide quién tenía razón. Un informe nunca puede hacer referencia a un ciclista que ya no está disponible (fichado en otro sitio o en pleno traspaso): siempre refleja quién está realmente disponible ahora mismo y muestra el estado actual de cada ciclista. La pestaña Ojeo del perfil del ciclista reúne el informe completo: el veredicto, un rango de potencial por tipo de ciclista y una comparación de valor. El potencial global se muestra como un rango de valoración y un veredicto, en la misma unidad que la propia valoración del ciclista, para que puedas compararlos. Las filas por tipo también muestran su nivel de hoy y el techo del rol: lo más alto que permite ese rol, igual para todos los ciclistas de él, nunca enmascarado. El rango de potencial que hay al lado se estrecha con un ojeador mejor, pero no es una garantía: es una proyección construida sobre los resultados del entrenamiento encima de una estimación enmascarada, y para un ciclista muy bien ojeado el valor real puede quedar a veces justo fuera, por diseño."
+        "text": "El potencial de un ciclista permanece oculto hasta que lo ojeas: los ciclistas sin ojear de otros equipos no muestran ninguna estimación. Todos los equipos tienen un ojeador de talentos, un miembro real del personal técnico si has contratado uno y, si no, un ojeador por defecto, que se encarga de los trabajos desde la página de Ojeo o desde el perfil de un ciclista. Un trabajo dirigido investiga a un ciclista e informa en unos 30 minutos, con cualquier nivel de ojeador; una misión cubre una división, un país, ciclistas sub-23 o un campeonato nacional para obtener una lista corta, más un informe gratuito sobre el mejor hallazgo. Cuando inicias una misión también eliges a quién se dirige: agentes libres (ciclistas sin contrato, recomendado, los fichas de inmediato) o ciclistas de otros equipos (talento que pertenece a otro mánager, donde ficharlos implica pujar o negociar). Los trabajos cuestan gastos de viaje, y tu ojeador solo puede llevar uno o dos trabajos a la vez según su valoración. Un ojeador mejor estrecha más sus estimaciones, y su valoración fija un límite de precisión que no puede superar. Cada nivel de ojeo compra aún algo de precisión, y la pestaña Ojeo te dice exactamente cuánto añadiría el siguiente. Ningún ojeador conoce nunca a un ciclista con exactitud: incluso los ciclistas totalmente ojeados, y tu propia plantilla, muestran un rango estrecho y no un número exacto. Las estimaciones son personales de tu equipo, así que dos mánagers pueden leer el mismo talento de forma distinta, y los resultados de carrera son lo que decide quién tenía razón. Un informe nunca puede hacer referencia a un ciclista que ya no está disponible (fichado en otro sitio o en pleno traspaso): siempre refleja quién está realmente disponible ahora mismo y muestra el estado actual de cada ciclista. La pestaña Ojeo del perfil del ciclista reúne el informe completo: el veredicto, un rango de potencial por tipo de ciclista y una comparación de valor. El potencial global se muestra como un rango de valoración y un veredicto, en la misma unidad que la propia valoración del ciclista, para que puedas compararlos. Las filas por tipo también muestran su nivel de hoy. El rango de potencial que hay al lado se estrecha con un ojeador mejor, pero no es una garantía: es una proyección construida sobre los resultados del entrenamiento encima de una estimación enmascarada, y para un ciclista muy bien ojeado el valor real puede quedar a veces justo fuera, por diseño."
       },
       "talentMarks": {
         "title": "Marcas de talento",
@@ -1404,16 +1436,28 @@
           "Busca a un ciclista y elige qué tipo de día es: Descanso, Recuperación activa, un Día de técnica o Entrenamiento.",
           "En un día de entrenamiento, elige la sesión: Salida larga (suave), Tempo (media), o Intervalos mixtos, Intervalos de escalada, Intervalos de punch, Umbral, Sprint, Sectores de adoquines, Ejercicios de abanicos o Repeticiones de ataque (duras). En un día de técnica: Técnica, Aerodinámica o Lectura de carrera.",
           "Guarda. El día se ejecuta todos los días hasta que lo cambies.",
-          "No hay tope en cuántos ciclistas pueden tener un programa: puedes fijar uno para toda tu plantilla."
+          "No hay tope en cuántos ciclistas pueden tener un programa: puedes fijar uno para toda tu plantilla.",
+          "En Programa, cambia el Tipo de plan a Rotación y ordena las sesiones como quieras realizarlas. Una carrera, una lesión o el descanso por el límite de fatiga detienen la secuencia. Si la misma sesión se realiza con esfuerzo suave, la rotación avanza.",
+          "Usa Ir a la sesión para cambiar la posición de un ciclista. Copiar una rotación de la misma longitud conserva su posición, salvo que elijas Empezar en la sesión 1. Una longitud distinta reinicia la rotación en la sesión 1. La rotación propia de un ciclista prevalece sobre los bloques semanales del grupo.",
+          "En Programa, cambia el Tipo de plan a Bloques semanales. Ordena las sesiones de cada día por prioridad y bloquea una sesión ese día. Las carreras ocupan la prioridad más baja, y Sesiones desplazadas por carreras indica cuáles se quedaron sin turno. Una sesión bloqueada se queda en su propio turno. Si hay una carrera allí, pasa al turno libre más cercano.",
+          "Cuando Solo este día esté disponible, elige uno de los próximos 7 días en el selector de días de Hoy y da a un corredor, a varios o a un grupo entero otra sesión solo ese día. Funciona con o sin programa. El plan semanal no cambia y el plan vuelve a aplicarse al día siguiente. Una carrera siempre gana, y la rotación espera al día siguiente. Tu límite de fatiga sigue decidiendo, salvo que el selector de días ya mostrara que el límite sustituye ese día cuando elegiste. Volver al plan quita la elección."
         ]
       },
       "dayTypes": {
         "title": "Los cuatro tipos de día",
         "text": "El descanso baja la fatiga al máximo y no desarrolla nada. La recuperación activa la baja algo menos y da una pequeña ganancia en Recuperación, lo que la convierte en el único día que hace las dos cosas. Un día de técnica tiene poca carga y desarrolla solo el oficio, a un ritmo fijo y más lento sea cual sea el perfil del ciclista, así que nunca puede superar a un día duro en su propia especialidad. El entrenamiento desarrolla habilidades físicas al nivel de la sesión que elijas."
       },
+      "dayTypesXp": {
+        "title": "Los cuatro tipos de día",
+        "text": "El descanso baja la fatiga al máximo y no da XP nueva, aunque la XP ya guardada en una barra todavía se puede pagar. La recuperación activa la baja algo menos y da una pequeña ganancia en Recuperación, lo que la convierte en el único día que hace las dos cosas. Un día de técnica tiene poca carga y desarrolla solo el oficio, a un ritmo fijo y más lento sea cual sea el perfil del ciclista, así que nunca puede superar a un día duro en su propia especialidad. El entrenamiento desarrolla habilidades físicas al nivel de la sesión que elijas."
+      },
       "focusAbilities": {
         "title": "Qué entrena cada sesión",
         "text": "Cada sesión desarrolla un conjunto concreto de habilidades más rápido hacia su techo, mientras que las demás habilidades del ciclista siguen mejorando algo más despacio. La Salida larga entrena Resistencia, Recuperación y Durabilidad. El Tempo entrena Tempo, Llano y Durabilidad. Los Intervalos mixtos entrenan Escalada, Punch y Tempo a partes iguales. Los Intervalos de escalada entrenan Escalada y Tempo, y la Escalada gana más que en la sesión mixta, pero el Punch no se entrena en absoluto. Los Intervalos de punch son la imagen especular: Punch y Tempo, con el Punch ganando más y la Escalada fuera. Las tres cubren la misma cantidad de trabajo, así que elegir una en lugar de otra mueve tus ganancias, no las aumenta. El Umbral entrena Contrarreloj y Tempo. El Sprint entrena Sprint y Aceleración. Los Sectores de adoquines entrenan Adoquines, Durabilidad y Colocación, con los Adoquines ganando más. Los Ejercicios de abanicos entrenan Llano, Colocación y Durabilidad, con el Llano ganando más. Las Repeticiones de ataque entrenan Agresividad, Punch y Aceleración, con la Agresividad ganando más. La Técnica entrena Descenso y Adoquines. La Aerodinámica entrena Contrarreloj y Llano. La Lectura de carrera entrena Colocación, Táctica y Agresividad. El esfuerzo viene con la sesión y no es una elección aparte: una salida larga es suave, el tempo es medio, y los intervalos, el umbral, el sprint, los Sectores de adoquines, los Ejercicios de abanicos y las Repeticiones de ataque son todos duros; la técnica, la aerodinámica y la lectura de carrera son todas suaves. Las sesiones duras acumulan más fatiga que las suaves, pero no conllevan ningún riesgo de perder progreso."
+      },
+      "focusAbilitiesXp": {
+        "title": "Qué entrena cada sesión",
+        "text": "Cada sesión da más XP a un conjunto concreto de habilidades, y un poco al resto de habilidades del ciclista. La Salida larga entrena Resistencia, Recuperación y Durabilidad. El Tempo entrena Tempo, Llano y Durabilidad. Los Intervalos mixtos entrenan Escalada, Punch y Tempo a partes iguales. Los Intervalos de escalada entrenan Escalada y Tempo, y la Escalada gana más que en la sesión mixta, pero el Punch no se entrena en absoluto. Los Intervalos de punch son la imagen especular: Punch y Tempo, con el Punch ganando más y la Escalada fuera. Las tres cubren la misma cantidad de trabajo, así que elegir una en lugar de otra mueve tus ganancias, no las aumenta. El Umbral entrena Contrarreloj y Tempo. El Sprint entrena Sprint y Aceleración. Los Sectores de adoquines entrenan Adoquines, Durabilidad y Colocación, con los Adoquines ganando más. Los Ejercicios de abanicos entrenan Llano, Colocación y Durabilidad, con el Llano ganando más. Las Repeticiones de ataque entrenan Agresividad, Punch y Aceleración, con la Agresividad ganando más. La Técnica entrena Descenso y Adoquines. La Aerodinámica entrena Contrarreloj y Llano. La Lectura de carrera entrena Colocación, Táctica y Agresividad. Cada sesión tiene un esfuerzo estándar: una salida larga es suave, el tempo es medio, y los intervalos, el umbral, el sprint, los Sectores de adoquines, los Ejercicios de abanicos y las Repeticiones de ataque son todos duros; la técnica, la aerodinámica y la lectura de carrera son todas suaves. Puedes elegir tú mismo Suave, Medio o Duro para cualquier sesión: Duro entrena más pero cansa más, y solo Duro conlleva riesgo de lesión. Las sesiones duras acumulan más fatiga que las suaves, pero no conllevan ningún riesgo de perder progreso."
       },
       "typeGating": {
         "title": "¿Por qué un enfoque crece más rápido en unos ciclistas que en otros?",
@@ -1427,13 +1471,29 @@
         "title": "¿Por qué un enfoque crece más rápido en unos ciclistas que en otros?",
         "text": "Cada corredor tiene un tipo principal Y uno secundario (Sprinter, Escalador, CRI, General, etc.) y un potencial, todo fijado cuando se crea el corredor. Su tipo decide qué habilidades pueden llegar más alto: una habilidad para la que está hecho su tipo principal llega más alto y se desarrolla más rápido, y su tipo secundario va justo detrás. La colocación y la táctica son oficio: nadie nace con ellas, así que todos los corredores pueden alcanzar un nivel decente, pero se desarrollan despacio. Una habilidad fuera de sus dos papeles se queda baja y se desarrolla despacio, y una que su tipo frena apenas se mueve. Cada tipo cubre varias habilidades, no solo la de su nombre: un tipo General también cubre la contrarreloj. Su potencial decide hasta dónde puede llegar en total, y un talento mayor también llega antes. Cada punto cuesta más cuanto más alta está ya la habilidad, así que los últimos puntos son los más lentos. Mira sus dos insignias de tipo antes de elegir un enfoque. El ritmo se ajusta de vez en cuando como parte del equilibrio del juego, así que el progreso diario puede sentirse distinto de una actualización a otra."
       },
+      "typeGatingXp": {
+        "title": "¿Por qué un enfoque crece más rápido en unos ciclistas que en otros?",
+        "text": "Cada ciclista tiene un tipo principal Y uno secundario (Sprinter, Escalador, Contrarrelojista, general, etc.) y un potencial, todo fijado al crear al ciclista. Su tipo decide cuánta XP gana cada habilidad: una habilidad para la que está hecho su tipo principal gana más, su tipo secundario va justo detrás, las habilidades de oficio como la colocación y la táctica quedan en medio, y las habilidades fuera de sus roles ganan menos. Todo se puede entrenar, pero un sprinter puro no se convertirá en un gran escalador. Su potencial decide cuánta XP gana al día, y cada punto cuesta más cuanto más alta es ya una habilidad, así que los últimos puntos llegan más despacio. Su tipo es parte de quién es y no cambia cuando lo reentrenas; su mejor rol sigue a sus habilidades. Revisa las dos insignias de tipo antes de elegir un enfoque."
+      },
       "ceilingReachedCurveB": {
         "title": "La habilidad de mi ciclista ha dejado de subir",
         "text": "El progreso se frena cuanto más alta está ya una habilidad y cuanto más se acerca al techo que fijan su tipo y su potencial, pero nunca se queda quieto ahí: por encima de ese techo una habilidad sigue creciendo despacio. Un valor que se queda quieto unos días suele ser solo progreso lento. Si una habilidad de verdad se ha parado, casi siempre es por una de dos cosas. O el ciclista ha pasado su mejor momento, y sus habilidades bajan en el cambio de temporada en lugar de crecer. O la habilidad ha llegado al nivel más alto que permite su rol. El número junto a una habilidad es siempre su valor actual, nunca el techo, que nunca se muestra como número en ninguna parte del juego."
       },
+      "ceilingReachedXp": {
+        "title": "La habilidad de mi ciclista ha dejado de subir",
+        "text": "Una habilidad no tiene un techo fijo, pero cerca de la cima un punto cuesta mucha XP, así que una habilidad alta puede pasar muchos días entre dos puntos mientras su barra sigue llenándose. Si una habilidad se ha detenido de verdad, casi siempre es una de tres cosas: su potencial es bajo y gana poca XP, sus sesiones no trabajan esa habilidad y solo recibe un poco de XP, o ha pasado su pico, donde las habilidades físicas bajan en el cambio de temporada en lugar de crecer. El número junto a una habilidad es siempre su valor actual."
+      },
       "longTermGrowthCurveB": {
         "title": "Crecimiento a largo plazo",
         "text": "Tres cosas deciden dónde termina una habilidad. Su tipo decide qué habilidades pueden llegar más alto. Su potencial decide hasta dónde: un talento mayor tiene un techo más alto y además se desarrolla más rápido. Y el propio nivel: cada punto cuesta más cuanto más alta está ya la habilidad, así que un corredor avanza rápido en un nivel bajo y despacio cerca de la cima. La edad no hace que nadie se desarrolle más rápido. Los corredores más jóvenes aún no aguantan una carga de entrenamiento completa, así que al mismo nivel avanzan algo más despacio hasta que la aguantan. Cerca de su techo el progreso se frena, pero nunca se queda quieto, hasta el nivel más alto que permite su rol."
+      },
+      "developmentXp": {
+        "title": "Desarrollo con XP",
+        "text": "Cada habilidad crece con XP. Cada día que tu ciclista entrena o corre, gana XP: sobre todo en las habilidades que trabaja la sesión o la etapa, y un poco en el resto. Su potencial decide cuánta XP gana al día, y es el mismo durante toda su carrera. Cada habilidad tiene una barra. Cuando la barra se llena, la habilidad sube un punto, y la XP sobrante sigue hacia el siguiente punto, así que no se pierde nada. Cada punto cuesta más XP cuanto más alta es ya la habilidad, y el precio es el mismo para todos los ciclistas: un gran talento llega antes porque gana más, no porque sus puntos sean más baratos. Cerca de la cima un punto simplemente cuesta mucho. No hay límite de cuántos puntos puede subir una habilidad en una fecha: el precio lo frena por sí solo, así que en la práctica una habilidad sube de punto en punto. Las habilidades fuera de su tipo ganan algo menos de XP. Ya no hay un techo fijo, así que las habilidades más débiles de un ciclista siguen mejorando, solo que más despacio que las mejores. Gana la misma XP hasta bien avanzada su carrera, así que no es la edad lo que decide lo rápido que se desarrolla, sino el precio. Lo que cambia con la edad es el cuerpo: los ciclistas alcanzan su mejor nivel alrededor de los treinta, y después sus habilidades físicas bajan un poco en cada cambio de temporada, menos si corre, y su entrenamiento diario recupera parte de ello. Al final de su carrera las habilidades mentales también bajan un poco. Cuando pulsas tú mismo Entrenar ahora, la bonificación de Entrenar ahora añade XP extra ese día. La XP que gana varía de un día a otro, así que juzga a un ciclista a lo largo de varias semanas, no de un solo día."
+      },
+      "longTermGrowthXp": {
+        "title": "Crecimiento a largo plazo",
+        "text": "Tres cosas deciden dónde termina una habilidad. Su potencial decide cuánta XP gana al día. El precio decide hasta dónde llega esa XP: cada punto cuesta más cuanto más alta es ya la habilidad, igual para todos los ciclistas, así que un ciclista avanza rápido en un nivel bajo y despacio cerca de la cima. Y su tipo: las habilidades para las que está hecho su tipo ganan más XP, las de fuera algo menos. La edad ni le da velocidad extra ni le baja la XP: gana la misma XP hasta bien avanzada su carrera, mientras su cuerpo envejece poco a poco desde el inicio de la treintena. No hay un techo fijo: cerca de la cima un punto simplemente cuesta mucho."
       },
       "trainToday": {
         "title": "Ejecuta ahora el entrenamiento de hoy",
@@ -1441,7 +1501,23 @@
       },
       "runDayNow": {
         "title": "Ejecuta ahora el entrenamiento de hoy",
-        "text": "Desde la temporada 4 el entrenamiento del día se ejecuta solo, de una vez, cuando termina la última carrera del día y no antes de las 20:00. Todos los días de carrera de ese día se entrenan en la misma ejecución, así que no se pierde nada por no estar en línea. “Ejecutar ahora el entrenamiento de hoy” está ahí solo por si no quieres esperar: ejecuta exactamente el mismo entrenamiento, sin bonificación ni ventaja, y se abre en el mismo momento en que se abriría la ejecución automática. Una vez entrenado el día, no se puede volver a ejecutar. Con Entrenar ahora (beta), pulsarlo también bloquea la selección de carrera de hoy para los ciclistas que han entrenado: no se pueden añadir a la carrera de hoy ni quitar de ella. Los ciclistas que fiches o asciendas después de pulsarlo sí pueden correr. Con Entrenar ahora, un ciclista que ya no tiene carrera hoy se entrena para todo el día de una vez. Un ciclista cuya carrera aún no se ha disputado espera y se entrena después de ella. La ejecución de la tarde a las 20:00 nunca entrena dos veces a un ciclista."
+        "text": "Desde la temporada 4 el entrenamiento del día se ejecuta solo, de una vez, cuando termina la última carrera del día y no antes de las 20:00. Todos los días de carrera de ese día se entrenan en la misma ejecución, estés en línea o no. “Ejecutar ahora el entrenamiento de hoy” está ahí solo por si no quieres esperar: ejecuta el mismo entrenamiento y se abre en el mismo momento en que se abriría la ejecución automática. Una vez entrenado el día, no se puede volver a ejecutar."
+      },
+      "trainNowBeta": {
+        "title": "Entrenar ahora",
+        "text": "Entrenar ahora aplica los huecos de entrenamiento libres de hoy al pulsar el botón. La forma y la fatiga se actualizan al instante, y las carreras de hoy usan la condición actualizada. Una carrera sigue ocupando su propio hueco; se liquida después de la carrera. Nunca recibes entrenamiento dos veces por el mismo hueco. Los ciclistas incluidos al pulsar no pueden inscribirse en carreras nuevas hoy. Los ciclistas incluidos al pulsar tampoco pueden retirarse de las carreras de hoy, y el plan de entrenamiento de hoy queda bloqueado tras pulsar. Los ciclistas que fiches o asciendas después de pulsar aún pueden correr hoy. Aun así puedes planificar fechas posteriores. Si no pulsas Entrenar ahora, el entrenamiento se ejecuta automáticamente después de las carreras de hoy, como siempre. La ejecución de la tarde a las 20:00 nunca entrena dos veces a un ciclista. Durante la beta, esto se aplica a las pulsaciones de los beta testers; para los demás mánagers, un corredor con carrera hoy entrena después de su carrera, como antes."
+      },
+      "trainNowInstant": {
+        "title": "Entrenar ahora",
+        "text": "Entrenar ahora aplica los huecos de entrenamiento libres de hoy al pulsar el botón. La forma y la fatiga se actualizan al instante, y las carreras de hoy usan la condición actualizada. Una carrera sigue ocupando su propio hueco; se liquida después de la carrera. Nunca recibes entrenamiento dos veces por el mismo hueco. Los ciclistas incluidos al pulsar no pueden inscribirse en carreras nuevas hoy. Los ciclistas incluidos al pulsar tampoco pueden retirarse de las carreras de hoy, y el plan de entrenamiento de hoy queda bloqueado tras pulsar. Los ciclistas que fiches o asciendas después de pulsar aún pueden correr hoy. Aun así puedes planificar fechas posteriores. Si no pulsas Entrenar ahora, el entrenamiento se ejecuta automáticamente después de las carreras de hoy, como siempre. La ejecución de la tarde a las 20:00 nunca entrena dos veces a un ciclista."
+      },
+      "trainNowBonus": {
+        "title": "Bonificación de Entrenar ahora",
+        "text": "Cuando la bonificación de Entrenar ahora está activada, los ciclistas que entrenas tú mismo con Entrenar ahora reciben una pequeña bonificación extra en el progreso de entrenamiento del día. Solo cuenta si pulsas Entrenar ahora tú mismo, antes de que se haya ejecutado el entrenamiento automático de tu equipo ese día. El entrenamiento que se ejecuta automáticamente nunca da la bonificación. El recibo marca a los ciclistas que la recibieron. Los límites de las habilidades se mantienen: la bonificación nunca eleva a un ciclista por encima de lo que puede alcanzar."
+      },
+      "trainNowBonusXp": {
+        "title": "Bonificación de Entrenar ahora",
+        "text": "Cuando la bonificación de Entrenar ahora está activada, los ciclistas que entrenas tú mismo con Entrenar ahora reciben una bonificación extra en la XP de entrenamiento del día. Solo cuenta si pulsas Entrenar ahora tú mismo, antes de que se haya ejecutado el entrenamiento automático de tu equipo ese día. El entrenamiento que se ejecuta automáticamente nunca da la bonificación. El recibo marca a los ciclistas que la recibieron. La bonificación se suma a la XP del día."
       },
       "raceDays": {
         "title": "Días de carrera y entrenamiento",
@@ -1450,6 +1526,10 @@
       "raceDaysPerRaceDay": {
         "title": "Días de carrera y entrenamiento",
         "text": "En un día de carrera tu ciclista corre o entrena, nunca las dos cosas. Cuando corre, su programa no se ejecuta ese día de carrera, y la carrera aporta su propia fatiga en su lugar. Una carrera por etapas lo ata desde la primera etapa hasta la última, días de descanso incluidos, así que no entrena hasta que termina. Correr también lo desarrolla: un día de carrera da lo que daría una sesión dura en las habilidades que exige el perfil de la etapa, más un pequeño extra, de modo que una etapa de montaña entrena la escalada y una etapa llana entrena el sprint, con un tope de un punto por habilidad y día de carrera. Su rol decide dónde va el extra: un jefe de filas o un cazador de escapadas gana sobre todo en la habilidad que decide la etapa, un gregario en las habilidades que usa para ayudar, y un ciclista con rol libre recibe una mezcla. Tu plan de entrenamiento no cambia lo que da la carrera; lo cambian la etapa y su rol. Cada división tiene 140 días de carrera por temporada, y cada día de carrera sin carrera para tu ciclista es un día de entrenamiento. Vigila la Fatiga de los ciclistas que inscribes a menudo, y dales sesiones más suaves o descanso entre sus carreras."
+      },
+      "raceDaysPerRaceDayXp": {
+        "title": "Días de carrera y entrenamiento",
+        "text": "En un día de carrera tu ciclista corre o entrena, nunca las dos cosas. Cuando corre, su programa no se ejecuta ese día de carrera, y la carrera aporta su propia fatiga en su lugar. Una carrera por etapas lo ata desde la primera etapa hasta la última, días de descanso incluidos, así que no entrena hasta que termina. Correr también lo desarrolla: un día de carrera da lo que daría una sesión dura en las habilidades que exige el perfil de la etapa, más un pequeño extra, de modo que una etapa de montaña entrena la escalada y una etapa llana entrena el sprint. Su rol decide dónde va el extra: un jefe de filas o un cazador de escapadas gana sobre todo en la habilidad que decide la etapa, un gregario en las habilidades que usa para ayudar, y un ciclista con rol libre recibe una mezcla. Tu plan de entrenamiento no cambia lo que da la carrera; lo cambian la etapa y su rol. Cada división tiene 140 días de carrera por temporada, y cada día de carrera sin carrera para tu ciclista es un día de entrenamiento. Vigila la Fatiga de los ciclistas que inscribes a menudo, y dales sesiones más suaves o descanso entre sus carreras."
       },
       "smartDefault": {
         "title": "¿Qué entrena un ciclista sin enfoque fijado?",
@@ -1461,11 +1541,11 @@
       },
       "formFatigue": {
         "title": "Forma y fatiga",
-        "text": "Cada ciclista tiene un valor de Forma y un valor de Fatiga, ambos en una escala de 0 a 100, visibles en el perfil del ciclista. El entrenamiento y las carreras acumulan Fatiga. Una vez por día de carrera, después de la última carrera del día y a partir de las 20:00 hora danesa (o cuando ejecutas tú la sesión una vez abierta), cada ciclista también recupera algo de Fatiga: el descanso y los días suaves recuperan más, el entrenamiento normal se estabiliza en un nivel sostenible y el entrenamiento duro sigue acumulándola a lo largo del día. Con un calendario de carreras cargado y mucha carga de trabajo, la Fatiga aún puede acumularse cerca de 100 porque la recuperación no siempre sigue el ritmo; es un área de equilibrado conocida en la que estoy trabajando. Una valoración alta de Recuperación acelera la recuperación diaria. La Forma sigue el equilibrio entre ambas: una Fatiga alta mantiene baja la Forma, mientras que la Forma de un ciclista bien descansado sube. Ambos valores se actualizan a diario. En las carreras (activo desde el relanzamiento de la temporada 1), la forma da una pequeña ventaja de puntuación y la fatiga una pequeña penalización, con un tope de alrededor del ±3 % para que los favoritos sigan ganando por habilidad. Los días de carrera acumulan fatiga según el perfil de la etapa: las etapas de montaña cuestan más, las llanas menos. Los ciclistas lesionados no se inscriben automáticamente en las carreras."
+        "text": "Cada ciclista tiene un valor de Forma y un valor de Fatiga, ambos en una escala de 0 a 100, visibles en el perfil del ciclista. El entrenamiento y las carreras acumulan Fatiga. Una vez por día de carrera, después de la última carrera del día y a partir de las 20:00 hora danesa (o cuando ejecutas tú la sesión una vez abierta), cada ciclista también recupera algo de Fatiga: los días en que el ciclista está en Descanso en el plan de entrenamiento y los días suaves recuperan más, el entrenamiento normal se estabiliza en un nivel sostenible y el entrenamiento duro sigue acumulándola a lo largo del día. Con un calendario de carreras cargado y mucha carga de trabajo, la Fatiga aún puede acumularse cerca de 100 porque la recuperación no siempre sigue el ritmo; es un área de equilibrado conocida en la que estoy trabajando. Una valoración alta de Recuperación acelera la recuperación diaria. La Forma sigue el equilibrio entre ambas: una Fatiga alta mantiene baja la Forma. La Forma se construye cuando la Fatiga está en un rango medio, y ahí sube cada día. Cuando un ciclista cansado descansa, la Forma sube el primer día mientras la Fatiga baja. Una vez totalmente descansado, pierde un poco de Forma cada día. Si quieres volver a construir Forma, dale entrenamiento normal o duro. El descanso reduce la Fatiga, pero la Forma solo se construye entrenando con una carga adecuada. Ambos valores se actualizan a diario. En las carreras (activo desde el relanzamiento de la temporada 1), la forma da una pequeña ventaja de puntuación y la fatiga una pequeña penalización, con un tope de alrededor del ±3 % para que los favoritos sigan ganando por habilidad. Los días de carrera acumulan fatiga según el perfil de la etapa: las etapas de montaña cuestan más, las llanas menos. Los ciclistas lesionados no se inscriben automáticamente en las carreras."
       },
       "formFatiguePerRaceDay": {
         "title": "Forma y fatiga",
-        "text": "Los ciclistas nuevos reciben su condición inicial cuando se unen a un equipo, incluidos los comprados antes de su primera actividad. Su primera carrera no impide que se ejecute la actualización de la tarde. Cada ciclista tiene un valor de Forma y un valor de Fatiga, ambos en una escala de 0 a 100, visibles en el perfil del ciclista. El entrenamiento y las carreras acumulan Fatiga. Después de cada día de carrera cada ciclista recupera algo de Fatiga, incluidos los días de carrera con carrera: los días de carrera de descanso y suaves recuperan más, el entrenamiento normal se estabiliza en un nivel sostenible y el entrenamiento duro sigue acumulándola. Los días de carrera del día se entrenan y se recuperan en una sola ejecución, cuando termina la última carrera del día y no antes de las 20:00 hora danesa. Con un calendario de carreras cargado y mucha carga de trabajo, la Fatiga aún puede acumularse cerca de 100 porque la recuperación no siempre sigue el ritmo; es un área de equilibrado conocida en la que estoy trabajando. Una valoración alta de Recuperación acelera la recuperación. La Forma sigue el equilibrio entre ambas: una Fatiga alta mantiene baja la Forma, mientras que la Forma de un ciclista bien descansado sube. Ambos valores se actualizan tras cada día de carrera. En las carreras (activo desde el relanzamiento de la temporada 1), la forma da una pequeña ventaja de puntuación y la fatiga una pequeña penalización, con un tope de alrededor del ±3 % para que los favoritos sigan ganando por habilidad. Las carreras acumulan fatiga según el perfil de la etapa: las etapas de montaña cuestan más, las llanas menos. Los ciclistas lesionados no se inscriben automáticamente en las carreras."
+        "text": "Los ciclistas nuevos reciben su condición inicial cuando se unen a un equipo, incluidos los comprados antes de su primera actividad. Su primera carrera no impide que se ejecute la actualización de la tarde. Cada ciclista tiene un valor de Forma y un valor de Fatiga, ambos en una escala de 0 a 100, visibles en el perfil del ciclista. El entrenamiento y las carreras acumulan Fatiga. Después de cada día de carrera cada ciclista recupera algo de Fatiga, incluidos los días de carrera con carrera: los días en que el ciclista está en Descanso en el plan de entrenamiento y los días suaves recuperan más, el entrenamiento normal se estabiliza en un nivel sostenible y el entrenamiento duro sigue acumulándola. Los días de carrera del día se entrenan y se recuperan en una sola ejecución, cuando termina la última carrera del día y no antes de las 20:00 hora danesa. Con un calendario de carreras cargado y mucha carga de trabajo, la Fatiga aún puede acumularse cerca de 100 porque la recuperación no siempre sigue el ritmo; es un área de equilibrado conocida en la que estoy trabajando. Una valoración alta de Recuperación acelera la recuperación. La Forma sigue el equilibrio entre ambas: una Fatiga alta mantiene baja la Forma. La Forma se construye cuando la Fatiga está en un rango medio, y ahí sube cada día. Cuando un ciclista cansado descansa, la Forma sube el primer día mientras la Fatiga baja. Una vez totalmente descansado, pierde un poco de Forma cada día. Si quieres volver a construir Forma, dale entrenamiento normal o duro. El descanso reduce la Fatiga, pero la Forma solo se construye entrenando con una carga adecuada. Ambos valores se actualizan tras cada día de carrera. En las carreras (activo desde el relanzamiento de la temporada 1), la forma da una pequeña ventaja de puntuación y la fatiga una pequeña penalización, con un tope de alrededor del ±3 % para que los favoritos sigan ganando por habilidad. Las carreras acumulan fatiga según el perfil de la etapa: las etapas de montaña cuestan más, las llanas menos. Los ciclistas lesionados no se inscriben automáticamente en las carreras."
       },
       "raceDateTrainingDay": {
         "title": "Correr y entrenar el mismo día",
@@ -1473,11 +1553,15 @@
       },
       "injuryRisk": {
         "title": "Riesgo de lesión",
-        "text": "El entrenamiento duro con Fatiga alta conlleva un riesgo de lesión. Mira la etiqueta de riesgo antes de entrenar. Una lesión leve suele costar de 1 a 5 días naturales. Cuando la ficha de tu ciclista cuenta días de carrera, la duración sigue el calendario de la temporada y la fecha de regreso es aproximada. En la temporada 4 eso significa de 5 a 25 días de entrenamiento perdidos. Normal o Descanso elimina el riesgo."
+        "text": "El entrenamiento duro con Fatiga alta conlleva un riesgo de lesión. Mira la etiqueta de riesgo antes de entrenar. Una lesión leve suele costar de 1 a 5 días naturales. Cuando la ficha de tu ciclista cuenta días de carrera, la duración sigue el calendario de la temporada y la fecha de regreso es aproximada. En la temporada 4 eso significa de 5 a 25 días de entrenamiento perdidos. Suave, Medio o Descanso eliminan el riesgo; solo Duro lo conlleva."
       },
       "progressBars": {
         "title": "Barras de progreso y puntos de habilidad",
         "text": "Los perfiles de los ciclistas muestran una barra de progreso para cada habilidad que se entrena. La barra se llena a medida que se acumula el entrenamiento. Cuando la barra llega al máximo, el ciclista gana +1 en esa habilidad y la barra empieza de nuevo hacia el SIGUIENTE punto, así que justo después de una ganancia, una barra baja o casi vacía es buena señal, no una pérdida. La página de Entrenamiento también muestra una etiqueta “+N hoy” en los ciclistas que han ganado puntos enteros en la sesión de hoy. Cada habilidad tiene un techo vitalicio oculto fijado por el tipo y la edad del ciclista; una habilidad que lo ha alcanzado muestra “hecho” en su propia línea en lugar de una barra. La pestaña Entrenamiento del perfil del ciclista enumera las 17 habilidades con lo que es cada una ahora, cuántos puntos enteros ha ganado el ciclista esta temporada y cuánto lleva del siguiente punto. Cambia de enfoque si otra área aún tiene margen, o disfruta del ciclista a plena fuerza. Los ciclistas veteranos que han pasado su pico de carrera tienen lógicamente poco o ningún margen. Un porcentaje como “Llano +10 %” en un informe de entrenamiento es el progreso del día contado en puntos de habilidad: 100 % equivale a un punto entero. El progreso se arrastra de un día a otro. Nada se reinicia a mitad de temporada. El recuento “esta temporada” solo abarca los días dentro de la temporada activa. Entre dos temporadas muestra la fecha de inicio en lugar de un número, mientras que los valores de las habilidades y las barras siguen contando cada sesión. El recuento de una temporada nueva empieza vacío y se va llenando desde su primer día de entrenamiento."
+      },
+      "progressBarsXp": {
+        "title": "Barras de progreso y puntos de habilidad",
+        "text": "Los perfiles de los ciclistas muestran una barra de progreso para cada habilidad que se entrena. La barra se llena a medida que se acumula el entrenamiento. Cuando la barra llega al máximo, el ciclista gana +1 en esa habilidad y la barra empieza de nuevo hacia el SIGUIENTE punto, así que justo después de una ganancia, una barra baja o casi vacía es buena señal, no una pérdida. La página de Entrenamiento también muestra una etiqueta “+N hoy” en los ciclistas que han ganado puntos enteros en la sesión de hoy. No hay un techo fijo: cada habilidad sigue ganando XP, pero cerca de la cima un punto cuesta mucho. La pestaña Entrenamiento del perfil del ciclista enumera las 17 habilidades con lo que es cada una ahora, cuántos puntos enteros ha ganado el ciclista esta temporada y cuánto lleva del siguiente punto. En un informe de entrenamiento cada habilidad muestra su progreso en XP: 'x de y XP' es lo que hay en la barra y lo que cuesta el siguiente punto. El progreso que los ciclistas de tu equipo tenían guardado en sus barras antes del nuevo desarrollo se paga entero en su primer día de desarrollo con XP. El progreso se arrastra de un día a otro. Nada se reinicia a mitad de temporada. El recuento “esta temporada” solo abarca los días dentro de la temporada activa. Entre dos temporadas muestra la fecha de inicio en lugar de un número, mientras que los valores de las habilidades y las barras siguen contando cada sesión. El recuento de una temporada nueva empieza vacío y se va llenando desde su primer día de entrenamiento."
       },
       "trainingScore": {
         "title": "La puntuación de entrenamiento",
@@ -1486,6 +1570,10 @@
       "maxOnePerDay": {
         "title": "Como máximo +1 por capacidad al día",
         "text": "Una capacidad puede subir como máximo 1 punto al día, sumando entrenamiento y días de carrera. Lo que pase de ahí no se pierde: pasa al día siguiente."
+      },
+      "maxOnePerDayXp": {
+        "title": "Sin límite por fecha",
+        "text": "No hay límite de cuántos puntos puede subir una habilidad en una fecha, sumando Entrenar ahora, el entrenamiento automático y los días de carrera. El precio lo frena por sí solo, así que en la práctica una habilidad sube de punto en punto."
       },
       "todaysDecision": {
         "title": "La decisión de hoy (beta)",
@@ -1498,6 +1586,10 @@
       "readingReport": {
         "title": "Leer el informe de entrenamiento",
         "text": "Después de ejecutarse el entrenamiento, el informe se abre con un resumen del día: cuántos ciclistas entrenaron, cuántos tuvieron un salto de nivel (una habilidad subió +1) y cuántos están en pico de forma. Cada fila muestra el progreso de la habilidad de enfoque hacia su siguiente +1, y un salto de nivel se resalta con el salto real, por ejemplo de 71 a 72. La tabla de la plantilla muestra la misma barra de progreso, para que puedas orientar un enfoque hacia un ciclista que está cerca de un salto de nivel."
+      },
+      "raceSource": {
+        "title": "De dónde vino el progreso",
+        "text": "Abre a un ciclista en el informe de entrenamiento para ver de dónde vino su progreso, habilidad por habilidad: Entrenamiento, Carrera y Total. El progreso de las carreras se dibuja rayado en un color neutro y ya está incluido en el total del día, así que nunca se cuenta dos veces. Un ciclista que solo entrenó muestra solo Entrenamiento, y uno que solo corrió muestra solo Carrera. Cuando una habilidad ganó un punto entero, la fila lo muestra con el salto, por ejemplo de 54 a 56. En una fecha en la que tu equipo corrió, una línea bajo las cifras clave dice cuánto del progreso del equipo vino de las carreras. Los informes antiguos que no guardaban cada actividad por separado mantienen las listas de antes y no muestran el reparto."
       },
       "trainingHistory": {
         "title": "Historial de entrenamiento",
@@ -1513,7 +1605,7 @@
       },
       "fatigueNow": {
         "title": "Fatiga ahora mismo",
-        "text": "El número de Fatiga de la página de Entrenamiento muestra lo cansado que está tu ciclista ahora mismo. Ya cuenta las etapas que ha corrido antes hoy, aunque la actualización de la noche todavía no se haya ejecutado, así que el número nunca va un día por detrás. Cada etapa que ha corrido suma su carga y le deja recuperar un poco, igual que la actualización de la noche; la recuperación sigue lo que pasa en el juego, no el reloj. Si tu ciclista tiene una etapa hoy o mañana, una segunda línea muestra la estimación para el inicio de esa etapa, por ejemplo “62 ahora, aprox. 70 al inicio”. La estimación solo llega hasta su próxima etapa, porque más adelante el plan es una conjetura. Para una etapa de mañana es la misma cifra que Fatiga esta noche. La sesión de entrenamiento de hoy cuenta cuando se ha ejecutado la actualización de la noche. Cuando el asistente rellena una alineación, calcula la fatiga desde el inicio de la primera etapa de la carrera y no desde el momento en que pulsas el botón, así que la selección es la misma cuando la pulses. Cuentan las etapas corridas antes en la misma fecha que ese inicio, porque el ciclista las lleva consigo a la carrera. Si no se puede leer el número en vivo, la página vuelve a la cifra del inicio del día."
+        "text": "El número de Fatiga de la página de Entrenamiento muestra lo cansado que está tu ciclista ahora mismo. La selección del equipo, la pestaña Equipo de la carrera y la ficha del ciclista muestran el mismo número. Ya cuenta las etapas que ha corrido antes hoy, aunque la actualización de la noche todavía no se haya ejecutado, así que el número nunca va un día por detrás. Cada etapa suma su carga y da un día de recuperación, igual que la actualización de la noche, así que el número puede bajar después de una etapa fácil; la recuperación sigue lo que pasa en el juego, no el reloj. El entrenamiento automático cuenta en la actualización de la noche. Entrenar ahora cuenta en el momento en que pulsas. Cuando el asistente rellena una alineación, calcula la fatiga desde el inicio de la primera etapa de la carrera y no desde el momento en que pulsas el botón, así que la selección es la misma cuando la pulses. Cuentan las etapas corridas antes en la misma fecha que ese inicio, porque el ciclista las lleva consigo a la carrera. Si no se puede leer el número en vivo, verás un guion en lugar de un número. La alineación del asistente usa entonces la cifra del inicio del día."
       },
       "fatigueLimit": {
         "title": "Límite de fatiga",
@@ -1601,6 +1693,10 @@
     },
     "academy": {
       "label": "Academia",
+      "pageOverview": {
+        "title": "La página de la academia",
+        "text": "La página de la academia se abre con un resumen de la captación de la semana, tus plantillas júnior y sub-23, tus talentos y tu enfoque de edad. Debajo hay cuatro pestañas. Captación de la semana es donde incorporas y fichas a los candidatos. Tus talentos muestra a los ciclistas que fichaste de las ofertas de tu propia academia, con su tipo de ciclista. Los ciclistas de subastas juveniles y de traspasos no aparecen en esa lista, pero siguen contando para los límites de la plantilla. La contabilidad de la academia y el enfoque de edad tienen sus propias respuestas en las preguntas frecuentes."
+      },
       "whatAcademy": {
         "title": "¿Qué es la Academia?",
         "text": "La Academia te permite desarrollar a tu propio talento joven en lugar de comprar ciclistas consolidados en el mercado abierto. Cada temporada tu club recibe una cohorte de promesas al inicio de la temporada. Las revisas, fichas de 0 a 2 para tu Academia y las desarrollas en casa. La Academia es independiente de tu plantilla sénior y está activa, en directo desde el relanzamiento de la temporada 1."
@@ -1615,7 +1711,7 @@
       },
       "prognosisTrainingEstimate": {
         "title": "Descubrir el potencial de una promesa",
-        "text": "Un ciclista joven nuevo aún no tiene número de potencial: muestra Aprendiendo y cuántos de sus primeros 5 entrenamientos ha hecho. Un entrenamiento cuenta cuando se liquida una fecha en tu equipo, con Train now o con el entrenamiento automático. Tras 5 recibes una primera estimación, y se vuelve más segura cuanto más tiempo entrena contigo. Un mejor cuerpo técnico e instalaciones lo aceleran, pero no cambian su talento."
+        "text": "Cada ciclista de tu equipo muestra una estimación del potencial desde el primer día, también un ciclista joven que acabas de incorporar o uno que acabas de comprar. La primera estimación es lo que tu ojeador ve en una observación, así que es aproximada. Se vuelve más segura cuanto más entrena contigo: un entrenamiento cuenta cuando se liquida una fecha en tu equipo, con Train now o con el entrenamiento automático. Un mejor cuerpo técnico y mejores instalaciones lo aceleran, pero no cambian su talento."
       },
       "prognosisTraining": {
         "title": "Descubrir el potencial de una promesa",
@@ -1632,7 +1728,7 @@
       },
       "academySize": {
         "title": "Tamaño de la academia (por equipo)",
-        "text": "Tu Academia tiene dos equipos, cada uno con su propio tope: hasta {u23SquadCap} ciclistas en tu equipo sub-23 y hasta {juniorSquadCap} en tu equipo júnior. Un ciclista ocupa una plaza en el equipo en el que lo sitúa su edad. Estas plazas son completamente independientes de tu tope de plantilla sénior de {squadCap}. Los ciclistas de la academia nunca cuentan para tu límite de plantilla sénior y nunca corren en carreras sénior; desde la temporada 4 corren en sus propias carreras juveniles."
+        "text": "Cada equipo tiene un máximo de {squadCap} ciclistas y el club puede tener hasta {clubRiderCap} en total. Las pujas, compras e intercambios requieren una plaza en un equipo en el que el ciclista pueda competir. Si el club está al límite, vende o libera a un ciclista antes de incorporar a otro. Puedes intercambiar un ciclista por otro si se respetan los límites de cada equipo. Los traslados internos requieren una plaza en el equipo de destino. Los ascensos automáticos pueden superar el límite del equipo. Puedes seguir compitiendo, entrenando y vendiendo ciclistas."
       },
       "dailyTrainingBoost": {
         "title": "Entrenamiento diario en la academia",
@@ -1641,6 +1737,10 @@
       "dailyTrainingBoostCurveB": {
         "title": "Entrenamiento diario en la academia",
         "text": "Los corredores de la academia siguen exactamente el mismo modelo de entrenamiento que tu equipo sénior. No hay un sistema aparte para la academia: elige un enfoque y una intensidad, y las ganancias se acumulan día a día de la misma manera. Las habilidades bajas son baratas de construir, así que un corredor joven sigue avanzando rápido al principio. La edad no da velocidad extra. La única diferencia es que los corredores más jóvenes aún no aguantan una carga de entrenamiento completa, así que se desarrollan algo más despacio que un corredor mayor del mismo nivel hasta que la aguantan. Su tipo decide qué habilidades pueden llegar más alto, y su potencial decide hasta dónde llegan y lo rápido, así que un talento mayor llega más alto y antes, mientras que un talento menor crece hasta ser un gregario sólido."
+      },
+      "dailyTrainingBoostXp": {
+        "title": "Entrenamiento diario en la academia",
+        "text": "Los ciclistas de la academia siguen exactamente el mismo modelo de entrenamiento que tu plantilla sénior. No hay un sistema aparte para la academia: elige un enfoque y una intensidad, y la XP se acumula día a día de la misma manera. Las habilidades bajas son baratas, así que un ciclista joven avanza rápido al principio. La edad no da velocidad extra. Su potencial decide cuánta XP gana al día, así que un talento mayor llega más lejos y antes, mientras que un talento menor se convierte en un gregario sólido. Un gran talento en una habilidad muy baja puede subir +2 en una fecha; todos los demás suben como máximo +1."
       },
       "youthAuctions": {
         "title": "Subastas juveniles",
@@ -1651,21 +1751,12 @@
         "text": "Desde la temporada 5 la academia no tiene coste de mantenimiento por plaza. Tus corredores de la academia solo cuestan su salario."
       },
       "graduation": {
-        "title": "Día de graduación",
-        "text": "Los ciclistas que han quedado pequeños para su plantilla pasan de nivel en el cambio de temporada. Un júnior que cumple 19 años pasa a tu equipo sub-23, y un ciclista sub-23 que cumple 23 pasa a tu equipo sénior. La lista se abre la semana antes del cambio de temporada, y el plazo es el propio cambio. Hasta que muevas a un ciclista, entrena y corre en su plantilla anterior. Para cada ciclista eliges Subir (necesita una plaza libre en la plantilla a la que pasa, y conserva su contrato exactamente como está), Vender en el mercado de fichajes o Liberar como agente libre. Si no haces nada, el club elige por ti en el cambio: sube cuando hay sitio y, si no, vende. Tu entrenador da una breve lectura sobre cada ciclista, y es solo una lectura, nunca una promesa."
-      },
-      "graduationDayPage": {
-        "title": "Dónde tomar la decisión",
-        "steps": [
-          "Aparece un banner en la página de la Academia, y recibes un mensaje en tu bandeja de entrada, cuando hay ciclistas esperando.",
-          "Abre el Día de graduación desde cualquiera de los dos.",
-          "Cada transición tiene su propia tarjeta, con una fila por ciclista: valoración, potencial, contrato y la lectura de tu entrenador.",
-          "Fija Subir, Vender o Liberar para cada ciclista y luego pulsa Confirmar todo."
-        ]
+        "title": "Ascenso automático de plantilla",
+        "text": "Al cambiar de temporada, subo a los juveniles al equipo sub-23 a los 19 años de edad de temporada y a los corredores sub-23 al equipo sénior a los 23. Los corredores que siguen en tu club conservan el contrato y el sueldo. Las subastas y los anuncios de traspaso siguen en curso. Los asciendo aunque la plantilla esté llena. Puedes seguir compitiendo, entrenando y vendiendo. Cuando haya una plaza libre, podrás incorporar corredores otra vez. Los ascensos aparecen en el mensaje de cambio de temporada."
       },
       "promoteDemote": {
         "title": "Mover ciclistas entre plantillas",
-        "text": "Usa Cambiar de plantilla en la página de un ciclista o en Mi equipo para colocarlo en tu plantilla sénior, sub-23 o júnior. El diálogo enumera las tres plantillas con las plazas usadas y libres, marca su plantilla actual y desactiva una plantilla para la que es demasiado mayor o que está llena, con el motivo. Subir siempre está permitido, así que un júnior puede estar en el equipo sub-23. Bajar solo funciona dentro del límite de edad de la plantilla: júnior hasta la edad de temporada 18, sub-23 hasta 22. Cada plantilla juvenil tiene un tope: {u23SquadCap} en el equipo sub-23 y {juniorSquadCap} en el equipo júnior. Un ciclista que ya tiene contrato lo conserva exactamente como está, en cualquiera de las dos direcciones; solo a un ciclista sin contrato se le da un contrato estándar al subir a la plantilla sénior. Bajar a un ciclista lo saca de las próximas carreras en las que estuviera inscrito. El diálogo muestra el efecto completo antes de que confirmes. También puedes ampliar un contrato o liberar a un ciclista directamente desde la propia página del ciclista, y ampliar funciona directamente también con los ciclistas juveniles."
+        "text": "Usa Cambiar de plantilla en la página de un ciclista o en Mi equipo para colocarlo en tu plantilla sénior, sub-23 o júnior. El diálogo enumera las tres plantillas con las plazas usadas y libres, marca su plantilla actual y desactiva una plantilla para la que es demasiado mayor o que está llena, con el motivo. Subir siempre está permitido, así que un júnior puede estar en el equipo sub-23. Bajar solo funciona dentro del límite de edad de la plantilla: júnior hasta la edad de temporada 18, sub-23 hasta 22. Cada plantilla juvenil tiene un tope: {u23SquadCap} en el equipo sub-23 y {juniorSquadCap} en el equipo júnior. Un ciclista que ya tiene contrato lo conserva exactamente como está, en cualquiera de las dos direcciones; solo a un ciclista sin contrato se le da un contrato estándar al subir a la plantilla sénior. Bajar a un ciclista lo saca de las próximas carreras en las que estuviera inscrito. El diálogo muestra el efecto completo antes de que confirmes. También puedes ampliar un contrato o liberar a un ciclista directamente desde la propia página del ciclista, y ampliar funciona directamente también con los ciclistas juveniles. Si despides a un ciclista mientras corre una carrera por etapas, termina la carrera primero y se va justo después. Hasta entonces su perfil indica cuándo se va, y no puede ser seleccionado para una nueva carrera."
       }
     },
     "youthSquads": {
@@ -1683,8 +1774,8 @@
         "text": "Sí, subir siempre está permitido si hay una plaza libre: un chico de 17 años puede estar en el equipo sub-23, uno de 20 en el equipo sénior, cuando tú elijas. Bajar solo funciona dentro del límite de edad de la propia plantilla: uno de 19 años no puede volver al equipo júnior, y uno de 23 no puede volver al equipo sub-23."
       },
       "graduationDayAt23": {
-        "title": "¿Qué pasa cuando un ciclista supera la edad de su plantilla?",
-        "text": "En el cambio de temporada, los ciclistas que han quedado pequeños para su plantilla pasan de nivel: de júnior al equipo sub-23 con 19 años de edad de temporada, de sub-23 a sénior con 23. Tienes la primera elección en el Día de graduación; si no haces nada antes del plazo, el club lo sube cuando hay sitio y puedes permitírtelo, si no lo vende y, si no, lo libera como agente libre. En el cambio de temporada, los contratos que vencen terminan primero, así que solo pueden subir los ciclistas que siguen teniendo contrato. Renueva el contrato de un ciclista joven antes de que acabe la temporada si quieres que suba."
+        "title": "Ascenso automático de plantilla",
+        "text": "Al cambiar de temporada, subo a los juveniles al equipo sub-23 a los 19 años de edad de temporada y a los corredores sub-23 al equipo sénior a los 23. Los corredores que siguen en tu club conservan el contrato y el sueldo. Las subastas y los anuncios de traspaso siguen en curso. Los asciendo aunque la plantilla esté llena. Puedes seguir compitiendo, entrenando y vendiendo. Cuando haya una plaza libre, podrás incorporar corredores otra vez. Los ascensos aparecen en el mensaje de cambio de temporada."
       },
       "youthRacesFromS4": {
         "title": "¿Corren de verdad el equipo sub-23 y el equipo júnior?",
@@ -1803,9 +1894,25 @@
         "title": "Carreras por etapas: roles y esfuerzo por etapa",
         "text": "En las carreras por etapas, la página de la carrera tiene un tablero de tácticas etapa por etapa. Las etapas completadas están bloqueadas y muestran lo que pasó; las etapas próximas aún se pueden cambiar mientras la carrera avanza. Cada ciclista puede correr un rol distinto por etapa, más un esfuerzo para el día. Los escalones de esfuerzo tienen su propio párrafo justo debajo. Si un ciclista toma el maillot de líder, un atajo en la pestaña Equipo de la página de la carrera lo hace jefe de filas para todas las etapas restantes con un solo clic mientras la carrera está en marcha, pasando a gregario a cualquier otro jefe de filas en esas etapas. Las etapas en las que no fijas nada usan simplemente el rol de carrera del ciclista. Un plan de etapa puede cambiar la tarea de un ciclista en la cima de una subida, en los últimos 10 km o cuando se descuelga. El cambio de los últimos 10 km se produce justo a 10 km de meta, también en mitad de una subida o de un sector de adoquines. Cuando ese punto cae en un descenso, el cambio se produce en la cima o al final del descenso, según lo que quede más cerca. Si el descenso llega hasta la meta, el trabajo de equipo (Marcar el ritmo, Llevar al líder delante) cambia en la cima, para que el trabajo se haga antes de la línea. Después de la etapa, el plan muestra lo que hizo de verdad, paso a paso. Solo escribo lo que la película de la carrera y el resultado pueden mostrar: su puesto, que llegó a meta, que atacó o con quién corrió. Si no se puede mostrar nada, no escribo nada. Un tic significa que cumplió la tarea, una cruz que no salió bien y un guion que nunca llegó a ese paso. La i pequeña es un hecho, no un veredicto."
       },
+      "oppositeOrders": {
+        "title": "Órdenes que tiran en sentidos opuestos",
+        "text": "Un corredor no puede recibir dos órdenes que tiran en sentidos opuestos en la misma etapa. En un plan de etapa hace una tarea cada vez, y un plan que empieza con Meterse en la fuga no puede cambiar a Tren de sprint más tarde. En las carreras con reglas anteriores, donde no hay plan de etapa, hay cuatro combinaciones bloqueadas: Grupeto con Intentar la escapada, Grupeto con Tren de sprint, Trabajar con Intentar la escapada para un gregario o un cazador de escapadas, y Tren de sprint con Intentar la escapada. La opción que chocaría aparece en gris, con una línea corta que explica por qué. Una orden guardada antes de esta regla siempre se puede desactivar, así que tú eliges cuál se queda. Tren de sprint solo cuenta cuando tu equipo tiene un jefe de filas de sprint en la etapa, y nunca para el propio jefe de filas de sprint."
+      },
       "effortSteps": {
         "title": "Escalones de esfuerzo",
         "text": "Cada ciclista recibe un esfuerzo para la etapa que tienes abierta. Cinco escalones van del más fácil al más duro. Grupeto termina la etapa en el grupo de atrás y nunca le da un resultado propio. Nunca se mete en la escapada, y lo que ahorra depende de la etapa: poco en un día llano, lo máximo en la montaña. Ir tranquilo se coloca en el pelotón y guarda piernas para los días que cuentan. Normal es su carrera normal. El cuarto escalón se llama según el trabajo: Trabajar para un gregario o un cazador de escapadas, que corre para el jefe de filas y acumula fatiga real; Seguir los ataques para un jefe de filas o un jefe de filas de sprint, que responde a cada ataque y gasta más piernas; Correr a la ofensiva para un ciclista con rol libre, que aprieta en las subidas y en el final. A tope lo pone todo en el día de hoy y es el día más duro para sus piernas. Un escalón más duro siempre cuesta más fatiga que uno más suave, por fuerte que sea el ciclista. Un gregario en A tope corre para sí mismo y deja de ayudar al jefe de filas. En las carreras con las reglas más nuevas, un ciclista solo ataca en un descenso cuando sus órdenes lo permiten: en Normal o A tope puede, en Grupeto, Ir tranquilo o el cuarto escalón se queda en el grupo. Con un plan de etapa decide la tarea: Ir a cubierto, Llevar al líder delante, Marcar el ritmo, Tren de sprint, Grupeta y Llegar a meta nunca atacan en un descenso."
+      },
+      "teamPlans": {
+        "title": "Planes de equipo y palabras de precio",
+        "text": "En la pestaña Tácticas puedes elegir un plan de equipo para la etapa que tienes abierta: Correr para la general, Victoria de etapa, Al sprint, Buscar la fuga o Guardar las piernas. Un plan de equipo es solo una propuesta. Rellena roles y tareas para tus corredores, y puedes cambiar cualquiera de ellos antes de guardar. No se guarda nada hasta que pulsas guardar. Victoria de etapa trabaja para el corredor al que mejor le va la ruta de hoy, y Buscar la fuga envía a dos corredores que no son líderes. Cada tarea muestra una palabra de precio: Suave, Media, Dura o Muy dura. La palabra sigue el esfuerzo con el que se corre la tarea, así que dos tareas con la misma palabra cuestan a las piernas más o menos lo mismo. La fuga es la única excepción y marca Dura: el tiempo delante cuesta más, y una fuga que acaba cazada cuesta todavía más. Cuando una tarea cambia en la cima de una subida, el cambio muestra el nombre de la subida si la ruta lo tiene. En una carrera por etapas, un botón copia el plan a las próximas etapas del mismo tipo. Cada etapa copiada se guarda por separado. Si una de ellas no se guarda, aparece como no guardada y tu borrador se mantiene."
+      },
+      "taskPrices": {
+        "title": "Lo que cuesta cada tarea",
+        "text": "En las carreras con plan de etapa, cada tarea muestra su palabra de precio en el plan y en la lista de tareas, así ves el precio antes de elegir. La palabra es un precio para las piernas, nunca un número. Suave: Grupeta, Ir a cubierto y Llegar tranquilo a meta. Media: Llevar al líder delante, Correr por un resultado y Tren de sprint. Dura: Marcar el ritmo, Seguir los ataques, Meterse en la fuga, e Ir a por puntos en los sprints o Ir a por puntos de montaña cuando la carrera los tiene. Muy dura: Atacar. Cuando un plan cambia de tarea por el camino, cada tramo muestra su propia palabra. Un corredor más fuerte no pasa una tarea a una palabra más suave. La misma palabra, con el mismo color, aparece en todos los sitios donde una orden tiene precio: los niveles de esfuerzo en una contrarreloj y en carreras sin plan de etapa (Grupeto e Ir tranquilo: Suave, Normal: Media, el nivel de trabajo: Dura, A tope: Muy dura), los botones Intentar la escapada (Dura) y Tren de sprint (Media), y la respuesta del equipo a la fuga. Ahí la palabra es el precio para los corredores que persiguen: Perseguir es Dura, porque tira todo corredor que no es líder; Leer la carrera es Media, porque el equipo solo trabaja cuando la carrera lo pide, como una fuga que amenaza a su líder; Dejar la persecución a otros es Suave, porque el equipo se queda fuera de la persecución."
+      },
+      "jerseyHunt": {
+        "title": "Caza de maillots: puntos de sprint y de montaña",
+        "text": "En las carreras por etapas, el plan de etapa puede mandar a un corredor a por puntos para el maillot de la regularidad y el de la montaña. Ir a por puntos en los sprints es una tarea propia: disputa los sprints intermedios de su tramo desde el grupo en el que va, y la tarea solo existe si su tramo tiene un sprint intermedio. Una fuga por delante se lleva los puntos primero. El primer paso tiene dos líneas más: Meterse en la fuga + ir a por puntos de sprint y Meterse en la fuga + ir a por puntos de montaña. Intenta entrar en la fuga y va a por los puntos desde allí. Los puntos de montaña solo cuentan en una escapada, nunca desde el pelotón. Si no entra en la fuga, va a por los puntos de sprint desde su grupo, salvo que el plan tenga un paso 'cuando lo cazan'. Entonces sigue ese paso, y si entra en una fuga más tarde, sigue yendo a por los puntos allí. Ir a por puntos en los sprints puede ir al capitán de sprint, a los gregarios, al cazador de escapadas y a un corredor con rol libre, la línea de montaña a los gregarios, al cazador de escapadas y al rol libre. Los capitanes corren para la general y nunca las reciben. El precio: Ir a por puntos en los sprints es Dura. Meterse en la fuga + puntos cuesta lo mismo que la fuga, más un poco por cada sprint o subida que solo disputa por la tarea. Solo carreras por etapas: una carrera de un día no da puntos por el camino."
       },
       "effortStepsThree": {
         "title": "Escalones de esfuerzo",
@@ -1834,6 +1941,10 @@
       "scouting": {
         "title": "Ojear otras divisiones",
         "text": "Cambia el centro de carreras a “Mi división” u “Otras divisiones” para explorar las listas de salida próximas de cualquier grupo, en modo solo lectura. Las listas de salida se abren siete días antes de cada carrera y solo muestran plantillas en bruto (qué ciclistas ha inscrito un equipo), para que puedas calcular el pelotón esperado. Los roles, la forma y la fatiga siguen ocultos, y las carreras más lejanas siguen bloqueadas hasta que se abre su lista de salida."
+      },
+      "spoilerShield": {
+        "title": "Escudo anti-spoiler",
+        "text": "El escudo anti-spoiler deja fuera de tus avisos a los ganadores y las clasificaciones hasta que tú decidas mirar. Actívalo en Ajustes, en Notificaciones, en la tarjeta Resultados y spoilers (Escudo anti-spoiler en todas las carreras). Viene desactivado de serie. Con el escudo activado, la bandeja, la campana y las notificaciones del navegador solo dicen que una etapa ha terminado. No nombran ni al ganador ni la posición. La nueva página de carrera añade un interruptor para cada carrera y oculta ahí el resultado hasta que pulses Mostrar resultados. Mientras la nueva página de carrera no esté activada para ti, la página de carrera muestra el resultado como antes."
       }
     },
     "raceDay": {
@@ -2009,9 +2120,17 @@
       "q": "¿Cómo entreno a un ciclista?",
       "a": "Abre uno de tus corredores y elige un enfoque de entrenamiento en 'Enfoque de entrenamiento' en el perfil: escoge una dirección y una intensidad. Las habilidades entrenadas se desarrollan más rápido hacia su techo, día a día mientras corre el entrenamiento. Puedes poner un enfoque a tantos corredores como quieras. Más intensidad entrena más rápido y genera más fatiga, pero nunca arriesga perder progreso; cambiar un enfoque existente no cuesta nada y el entrenamiento es gratis."
     },
+    "trainingFocusXpFaq": {
+      "q": "¿Cómo entreno a un ciclista?",
+      "a": "Abre uno de tus corredores y elige un enfoque de entrenamiento en 'Enfoque de entrenamiento' en el perfil: escoge una sesión, y la intensidad viene con ella. Las habilidades entrenadas ganan más XP, día a día mientras corre el entrenamiento. Puedes poner un enfoque a tantos corredores como quieras. Las sesiones duras entrenan más y generan más fatiga, pero nunca arriesgan perder progreso; cambiar un enfoque existente no cuesta nada y el entrenamiento es gratis."
+    },
     "restForDevelopedFaq": {
       "q": "Mi ciclista está totalmente desarrollado. ¿Le pongo simplemente en Descanso?",
-      "a": "Cuando todas las habilidades del enfoque elegido de un ciclista han llegado a su techo vitalicio, cada línea de ese enfoque muestra “hecho”, y entrenar más ahí no añade nada: la ganancia diaria viene de la diferencia entre la habilidad actual y el techo, y con diferencia cero se queda en cero a cualquier intensidad. Normal o Duro en un ciclista al máximo sigue acumulando Fatiga, y Duro sigue conllevando el mismo riesgo de lesión de siempre, sin ninguna ganancia de habilidad a cambio, así que Descanso es la elección más segura: quita Fatiga en lugar de añadirla. El declive de un ciclista tras su pico, desde alrededor de los 28 años, avanza al mismo ritmo fijo y basado en la edad en cada cambio de temporada, sea cual sea la intensidad con la que entrenaste, así que ni el entrenamiento ni el Descanso lo aceleran ni lo frenan. Si otro enfoque aún tiene margen, cambiar a él es mejor que descansar."
+      "a": "Normalmente queda algo por ganar: cuanto más alta está ya una habilidad, más cuesta cada punto, así que el progreso cerca de la cima es lento, pero continúa hasta que la habilidad alcanza el nivel más alto que permite su rol; a partir de ahí, entrenarla no suma nada. Normal o Duro siguen acumulando Fatiga, y Duro conlleva el riesgo de lesión de siempre, así que Descanso tiene sentido cuando la Fatiga es alta o la ganancia es demasiado pequeña para compensar la carga. Descanso no da desarrollo en un día de entrenamiento, así que, si no, un enfoque en habilidades que todavía están más bajas lo hace avanzar más rápido. Los ciclistas mantienen su nivel hasta los 30 inclusive; a partir de la temporada siguiente, sus capacidades físicas bajan un poco en cada cambio de temporada. Los días de carrera y los días de entrenamiento duro frenan esa bajada; Descanso no."
+    },
+    "restForDevelopedXpFaq": {
+      "q": "Mi ciclista está totalmente desarrollado. ¿Le pongo simplemente en Descanso?",
+      "a": "Ninguna habilidad está nunca totalmente desarrollada: el entrenamiento siempre da XP, pero cerca de la cima un punto cuesta mucho. El descanso no da XP nueva, aunque la XP que tiene guardada en una barra todavía se puede pagar. El descanso tiene sentido cuando la Fatiga es alta o la ganancia es demasiado pequeña para que compense la carga; si no, un enfoque en habilidades que aún están más bajas lo hace avanzar más rápido. Su declive con la edad ocurre en el cambio de temporada: los días de carrera y los días de entrenamiento duro lo frenan, el Descanso no."
     },
     "raceDayIntensityFaq": {
       "q": "¿Sigue importando la intensidad que elegí en un día en que mi ciclista corre?",
@@ -2032,6 +2151,10 @@
     "raceDayAcademyPerRaceDayFaq": {
       "q": "¿Merece la pena que corran los jóvenes talentos de la Academia, o siempre es mejor el entrenamiento de la Academia?",
       "a": "Las dos cosas lo desarrollan, de maneras distintas. En un día de carrera tu talento corre o entrena, nunca las dos cosas. Un día de carrera en que corre cuenta como una sesión dura en las habilidades que exige la etapa, más un pequeño extra según su rol, con un tope de un punto por habilidad y día de carrera. Un día de entrenamiento te deja elegir exactamente qué trabaja, pero en las habilidades que exige la etapa una carrera da más. Una carrera por etapas ocupa todos los días de carrera desde la primera etapa hasta la última, y en sus días de descanso no gana nada. No hay ninguna penalización específica de la Academia: la misma regla se aplica a todos los ciclistas. Si una habilidad importa más que las demás, entrénala; si quieres que se desarrolle de forma amplia mientras aprende a correr, ponlo a correr en etapas que le encajen."
+    },
+    "raceDayAcademyPerRaceDayXpFaq": {
+      "q": "¿Merece la pena que corran los jóvenes talentos de la Academia, o siempre es mejor el entrenamiento de la Academia?",
+      "a": "Las dos cosas lo desarrollan, de maneras distintas. En un día de carrera tu talento corre o entrena, nunca las dos cosas. Un día de carrera en que corre cuenta como una sesión dura en las habilidades que exige la etapa, más un pequeño extra según su rol. Un día de entrenamiento te deja elegir exactamente qué trabaja, pero en las habilidades que exige la etapa una carrera da más. Una carrera por etapas ocupa todos los días de carrera desde la primera etapa hasta la última, y en sus días de descanso no gana XP nueva. No hay ninguna penalización específica de la Academia: la misma regla se aplica a todos los ciclistas. Si una habilidad importa más que las demás, entrénala; si quieres que se desarrolle de forma amplia mientras aprende a correr, ponlo a correr en etapas que le encajen."
     },
     "lowerDivisionTrainingFaq": {
       "q": "¿Las divisiones inferiores tienen más entrenamiento?",
@@ -2075,7 +2198,7 @@
     },
     "scoutedBandGuaranteeFaq": {
       "q": "¿Es una garantía la banda ojeada?",
-      "a": "No, por dos razones. La banda ni siquiera intenta fijar un único número oculto: el extremo inferior supone un ciclista entrenado con regularidad pero sin enfoque, el superior supone un enfoque dedicado cada día de su carrera. Una banda ancha solo significa que su desarrollo está en tus manos, no que el ojeador dude. Pero el potencial que hay bajo la banda tampoco se conoce nunca con precisión. Un ojeador mejor estrecha el intervalo, pero el desfase oculto que mantiene secreto el número tiene el mismo tamaño sea cual sea el nivel del ojeador, a propósito: evita que dos niveles de ojeo sobre el mismo ciclista puedan combinarse en una respuesta exacta. El resultado es que una banda muy estrecha, un ciclista totalmente ojeado, un ojeador de alta valoración o tu propia plantilla pueden quedar a veces algo desviados del valor real. El techo del rol que se muestra junto a la banda es otra cosa: es lo más alto que permite el rol, igual para todos los de ese rol, y nunca enmascarado."
+      "a": "No, por dos razones. La banda ni siquiera intenta fijar un único número oculto: el extremo inferior supone un ciclista entrenado con regularidad pero sin enfoque, el superior supone un enfoque dedicado cada día de su carrera. Una banda ancha solo significa que su desarrollo está en tus manos, no que el ojeador dude. Pero el potencial que hay bajo la banda tampoco se conoce nunca con precisión. Un ojeador mejor estrecha el intervalo, pero el desfase oculto que mantiene secreto el número tiene el mismo tamaño sea cual sea el nivel del ojeador, a propósito: evita que dos niveles de ojeo sobre el mismo ciclista puedan combinarse en una respuesta exacta. El resultado es que una banda muy estrecha, un ciclista totalmente ojeado, un ojeador de alta valoración o tu propia plantilla pueden quedar a veces algo desviados del valor real."
     },
     "seasonChangeMoneyFaq": {
       "q": "¿Qué pasa con mi dinero en el cambio de temporada?",
@@ -2239,7 +2362,7 @@
     },
     "midSeasonCheckFaq": {
       "q": "¿Qué es la revisión de mitad de temporada y por qué recibo una notificación de “Acción necesaria” a mitad de temporada?",
-      "a": "Cuando ha pasado la mitad de los días de carrera de la temporada, la directiva comprueba el estado de tu plan. Si la satisfacción está por debajo del 50 % O al menos la mitad de los objetivos de tu plan están “por detrás” tras el descanso -> recibes una notificación de “Revisión de mitad de temporada” en la bandeja de entrada, en “Acción necesaria”. La notificación es informativa: la directiva está preocupada pero no actúa automáticamente. Puedes responder enviando una solicitud a la directiva (reorientar los objetivos del plan), pidiendo un préstamo de presupuesto en la página de Economía o simplemente afinando el enfoque durante el resto de la temporada. El banner solo salta una vez por temporada y por directiva."
+      "a": "Cuando ha pasado la mitad de los días de carrera de la temporada, la directiva comprueba el estado de tu plan. Si la satisfacción está por debajo del 50 % O al menos la mitad de los objetivos de tu plan están “por detrás” tras el descanso -> recibes una notificación de “Revisión de mitad de temporada” en la bandeja de entrada, en “Acción necesaria”. La notificación es informativa: la directiva está preocupada pero no actúa automáticamente. La notificación dice cuál de los dos la activó. El plan de la temporada está firmado, así que respondes trabajando en los objetivos que van retrasados (la página Directiva muestra cuáles) o pidiendo un préstamo en la página Finanzas si la presión es económica. El banner solo salta una vez por temporada y por directiva."
     },
     "majorPivotCooldown": {
       "q": "¿Qué es el enfriamiento de giro y un “giro importante”?",
@@ -2305,6 +2428,18 @@
       "q": "¿Cada cuánto recibo promesas nuevas para la Academia y se reinicia el ojeo?",
       "a": "Recibes una pequeña cohorte de promesas cuando montas tu equipo por primera vez, y además llegan candidatos nuevos a la Academia todos los domingos. Revisa a cada candidato y ficha o rechaza a tu ritmo, pero no esperes demasiado: las ofertas abiertas caducan a los 7 días. El ojeo funciona de otra manera: tienes 15 acciones de ojeo por temporada, que se rellenan automáticamente al inicio de la siguiente temporada, y puedes gastarlas en cualquier ciclista, no solo en tus promesas de la Academia, para acotar lo buenos que son realmente."
     },
+    "academyAgeFocusFaq": {
+      "q": "¿Cómo afecta el enfoque de edad a los fichajes semanales de la academia?",
+      "a": "En la pestaña Perfil y edad, elige una edad para aumentar su probabilidad en la convocatoria semanal. Pueden aparecer otras edades. La opción mixta conserva la distribución habitual. Los cambios se aplican después de catorce días."
+    },
+    "academyLedgerFaq": {
+      "q": "¿Qué cuenta la contabilidad de la academia?",
+      "a": "La contabilidad muestra una temporada cada vez. Los gastos y las ventas cuentan los mismos ciclistas: todos los que fichaste de una oferta de la academia o ganaste en una subasta juvenil. Los gastos aparecen con signo menos, y los costes de funcionamiento tienen su propia línea. Las ventas enumeran cada ciclista que vendiste, de dónde venía y si salió por subasta o por traspaso."
+    },
+    "weekBlocksLockFaq": {
+      "q": "¿Qué pasa con una sesión bloqueada cuando una carrera o una lesión se interpone?",
+      "a": "Una carrera se corre siempre en sus turnos fijos, así que la sesión bloqueada pasa al turno libre más cercano ese día, y al posterior si dos están igual de cerca. Si el ciclista está lesionado en ese turno pero se recupera más tarde ese mismo día, la sesión pasa al primer turno en que está sano y la semana indica de dónde viene. Una sesión que se llevó una carrera no se recupera, y una sesión nunca se ejecuta dos veces. El límite de fatiga sigue prevaleciendo sobre el bloqueo."
+    },
     "academyIntakeExpiryFaq": {
       "q": "¿Caducan las ofertas de cantera de la Academia?",
       "a": "Sí. Una oferta de cantera abierta caduca automáticamente a los 7 días si no la fichas ni la rechazas. Una excepción: las ofertas marcadas como Un agradecimiento de la directiva son un regalo único de la directiva. Duran 14 días y no cuesta nada ficharlas, y las que no eliges salen del juego en silencio, sin subasta juvenil. Esto evita que las promesas se queden ocultas para siempre en una oferta en la que nadie actúa. Si tu oferta caduca, la promesa se ofrece a otros clubes en una subasta juvenil que dura 24 horas completas (las subastas normales duran mucho menos), así que conviene decidir dentro del plazo. Si la subasta termina en venta, recibes la puja ganadora completa como compensación por la decisión perdida. Si nadie puja, el ciclista permanece en el juego como agente libre y se le puede fichar más adelante. Esto es distinto de rechazar tú mismo activamente a una promesa: eso la manda a una subasta Juvenil con la duración normal de 1 hora, y un ciclista sin vender allí sale del juego para siempre, así que la propia duración de la subasta te dice si una promesa fue rechazada o simplemente se te pasó. En cualquier caso, ganar una subasta Juvenil es una segunda vía real para conseguir a un joven de alto potencial más allá de tu propia cantera semanal, ya que todas las promesas de una fueron generadas por el mismo sistema de Academia que tu propia cohorte."
@@ -2339,7 +2474,7 @@
     },
     "contractExpiryRetirementFaq": {
       "q": "¿Qué pasa con los contratos que caducan y con los ciclistas veteranos en el cambio de temporada?",
-      "a": "Cuando termina una temporada, los ciclistas cuyo contrato ha vencido se liberan como agentes libres, y los ciclistas de 36 años o más pueden decidir retirarse. La retirada no se puede evitar, pero un contrato que caduca sí: amplíalo desde el perfil del ciclista, o varios a la vez desde la pestaña Contratos de Mi equipo, antes del cambio. Si tu plantilla se ve afectada, recibes una notificación de aviso antes de que cambie la temporada, y el juego bloquea las ventas, liberaciones y anuncios en subasta que podrían dejar a tu equipo por debajo del margen de seguridad de mercado de 8 ciclistas, contando juntos los contratos que caducan y el riesgo de retirada. Hacen falta seis ciclistas sénior para tomar la salida en una carrera. La página de tu plantilla muestra una etiqueta de “contrato a punto de caducar” o de “riesgo de retirada” junto a cada ciclista que cuenta para ese riesgo, y una venta bloqueada nombra a los ciclistas concretos para que veas exactamente por qué."
+      "a": "Cuando termina una temporada, los ciclistas cuyo contrato ha vencido se liberan como agentes libres, y los ciclistas de 36 años o más pueden decidir retirarse. La retirada no se puede evitar, pero un contrato que caduca sí: amplíalo desde el perfil del ciclista, o varios a la vez desde la pestaña Contratos de Mi equipo, antes del cambio. Si tu plantilla se ve afectada, recibes una notificación de aviso antes de que cambie la temporada. El tamaño de la plantilla nunca bloquea ventas, liberaciones ni subastas: el juego puede avisarte antes, pero la decisión es tuya. Hacen falta seis ciclistas sénior para tomar la salida en una carrera. La página de tu plantilla muestra una etiqueta de “contrato a punto de caducar” o de “riesgo de retirada” junto a cada ciclista que cuenta para ese riesgo."
     },
     "seniorStartReminderFaq": {
       "q": "¿Por qué mi panel dice que necesito más ciclistas sénior para tomar la salida?",
@@ -2395,7 +2530,7 @@
     },
     "trainWeaknessesFaq": {
       "q": "¿Debo entrenar mis habilidades débiles?",
-      "a": "Normalmente no. El tipo de un ciclista fija un techo por habilidad, y una debilidad tiene un techo bajo, así que deja de crecer pronto. Cuanto más cerca está una habilidad de su techo, menos suma cada día de entrenamiento. Entrena las habilidades para las que está hecho su tipo y deja las debilidades en segundo lugar. Una habilidad débil sigue contando en una etapa, pero pesa sobre todo donde la etapa la exige."
+      "a": "Normalmente no en primer lugar. Su tipo decide lo rápido que se desarrolla cada habilidad: las habilidades para las que están hechos su tipo principal y su tipo secundario se desarrollan más rápido, y las que quedan fuera de sus roles, más despacio. Además, cada punto cuesta más cuanto más alta está ya una habilidad. Entrena las habilidades para las que está hecho su tipo y deja las debilidades en segundo lugar. Una habilidad débil sigue contando en una etapa, pero pesa sobre todo donde la etapa la exige."
     },
     "raceFatigueSameFatigueFaq": {
       "q": "¿La fatiga del esfuerzo en carrera es la misma que la Fatiga de la página de entrenamiento?",
@@ -2412,6 +2547,10 @@
     "teamworkLeadershipTrainingCurveBFaq": {
       "q": "¿Qué controla lo rápido que se entrenan el Trabajo en equipo y el Liderazgo, y tienen potencial oculto?",
       "a": "El Trabajo en equipo y el Liderazgo se entrenan con el mismo sistema diario que cualquier otra habilidad: cada punto cuesta más cuanto más alta está ya la habilidad, y el progreso se apaga a medida que el ciclista se acerca a su techo. La mayoría de las habilidades tienen un techo marcado por lo central que es esa habilidad para el tipo del ciclista, así que el techo de escalada de un escalador está muy por encima del de un sprinter. El Trabajo en equipo y el Liderazgo no funcionan así: todos los ciclistas entrenan hacia el mismo techo común, sea cual sea su tipo. Después, su potencial decide hasta dónde puede llegar y lo rápido que llega, en cada habilidad, también el Trabajo en equipo y el Liderazgo. Así que sí, un ciclista con mucho potencial también tiene más margen en estas dos."
+    },
+    "teamworkLeadershipTrainingXpFaq": {
+      "q": "¿Qué controla lo rápido que se entrenan el Trabajo en equipo y el Liderazgo, y tienen potencial oculto?",
+      "a": "El Trabajo en equipo y el Liderazgo ganan XP como cualquier otra habilidad y siguen la misma lista de precios: cada punto cuesta más cuanto más alta es ya la habilidad. No forman parte de ninguna sesión de entrenamiento, así que crecen sobre todo corriendo, según su rol, y un poco con el resto de su entrenamiento. Su potencial también decide aquí cuánta XP gana al día, y al final de su carrera bajan un poco, como las demás habilidades mentales."
     },
     "riderPoolNationalityFaq": {
       "q": "¿Por qué algunas naciones como Corea del Sur, China y Japón son tan visibles en el grupo de ciclistas?",

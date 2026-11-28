@@ -1,0 +1,47 @@
+{
+  "v2": {
+    "overview": "Akademiets overblik",
+    "tabsLabel": "Akademiets sektioner",
+    "tabs": {
+      "intake": "Ugens optag",
+      "talents": "Dine talenter",
+      "ledger": "Akademi-regnskab",
+      "profileAndAge": "Profil og alder",
+      "profile": "Profil"
+    },
+    "stats": {
+      "intake": "Optag",
+      "junior": "Juniortrup",
+      "u23": "U23-trup",
+      "talents": "Talenter",
+      "ageFocus": "Aldersfokus",
+      "full": "Fuld"
+    },
+    "squad": {
+      "junior": "Junior",
+      "u23": "U23"
+    },
+    "landsOn": "Lander på {squad}-truppen",
+    "talents": {
+      "colNation": "Nationalitet",
+      "colRider": "Rytter",
+      "colType": "Ryttertype",
+      "colSquad": "Trup",
+      "colAge": "Alder",
+      "colPrognosis": "Prognose",
+      "count": "{count, plural, one {# talent} other {# talenter}}",
+      "emptyTitle": "Ingen talenter endnu",
+      "emptyBody": "Ryttere, du henter fra optaget, står her med deres ryttertype.",
+      "emptyAction": "Gå til ugens optag",
+      "errorTitle": "Dine talenter kunne ikke hentes",
+      "errorBody": "Prøv igen om lidt. Dine trupper er uændrede."
+    },
+    "age": {
+      "label": "Aldersfokus",
+      "mixed": "Blandet",
+      "intro": "Vælg en alder for at gøre den mere sandsynlig i ugens optag. Blandet følger det almindelige træk. Andre aldre kan stadig dukke op.",
+      "inline": "aldersfokus {focus}",
+      "errorTitle": "Akademiets profil kunne ikke hentes"
+    }
+  }
+}

@@ -11,12 +11,17 @@ import { plannerMockRoute } from "./plannerMock.js";
 import { scoutingMockRoute } from "./scoutingMock.js";
 import { previewEstimate, previewPotentialEstimateEnabled } from "./potentialEstimateMock.ts";
 import { contractsBatchMockRoute } from "./contractsBatchMock.ts"; // #6855
+import { previewLockedSalesPayload } from "./lockedSalesMock.ts"; // #6181
 import { boardMeetingMockRoute } from "./boardMeetingMock.js";
 import { betaAccessMockRoute } from "./betaAccessMock.js"; // #5259
+import { spoilerShieldPreviewRoute } from "./spoilerShieldPreviewMock.ts"; // #8388
 import { trainingProgramsMockRoute, previewSingleRaceDay, PREVIEW_TRAINING_PROGRAMS } from "./trainingProgramsMock.js"; // #4629
 import { trainingGroupsMockRoute } from "../components/training/groups/trainingGroupsPreviewMock.ts"; // #6000
 import { trainingFatigueRulesMockRoute } from "./trainingFatigueRulesMock.js"; // #4854
+import { withFatigueNowPreview } from "./fatigueNow7801PreviewMock.ts"; // #7801
+import { withXpLinesPreview } from "./xpLinesPreviewMock.ts"; // #7947
 import { trainingReceiptMock } from "./trainingReceiptMock.ts";
+import { isWorkbenchPreview } from "./planningWorkbenchMock.ts"; // #7535
 import { trainNowPreviewRoute, trainNowSelectionPreview, trainNowBoardPreview, trainNowSeasonPreview } from "../components/training/TrainNowPreviewMock.ts"; // #4847/#6139/#6383
 import { raceStartBoardPreview, raceStartPreviewNotifications } from "./raceStartPreviewMock.ts"; // #6740
 import {
@@ -31,6 +36,7 @@ import { NPS_MIN_RACE_DAYS } from "../lib/npsGating.js";
 import { buildMockSurveyResults } from "./surveyResultsMock.js"; // #4943
 import { stagePlanPreviewActive, stagePlanPreviewTimeline, withStagePlanPreview } from "../components/race/StagePlanPreviewMock.ts"; // #7003
 import { luxuryHelperPreviewActive, withLuxuryHelperSelection, withLuxuryHelperStageRoles, withSeasonRoles } from "./luxuryHelperPreviewMock.ts"; // #5982
+import { film7861Profiles, film7861Results, film7861Timeline } from "./raceFilm7861PreviewMock.ts"; // #7861
 
 // [epic #4592 del 3] "Tilmeld dig næste sæson" (#452) — statefuld in-memory
 // toggle, samme princip som klubMock/plannerMock: POST flipper den, GET
@@ -161,7 +167,7 @@ export function installPreviewMock() {
   applyNoActiveSeasonParam();
   const realFetch = window.fetch.bind(window);
 
-  window.fetch = async (input, init = {}) => {
+  const mockFetch = async (input, init = {}) => {
     const url = typeof input === "string" ? input : (input && input.url) || "";
     const method = (
       (init && init.method) ||
@@ -257,12 +263,18 @@ export function installPreviewMock() {
         if (["POST", "PATCH", "PUT", "DELETE"].includes(method)) {
           // #2863: en RPC med seed-data svares FØR den generiske mutations-linje,
           // ellers ville enhver RPC-drevet flade stå tom på preview.
-          const rpcPayload = rpcResponse(parseRpc(url));
+          const rpcName = parseRpc(url);
+          if (rpcName === "get_team_result_history_page") return jsonResponse({ code: "PGRST202" }, 404);
+          const rpcPayload = rpcResponse(rpcName);
           if (rpcPayload !== undefined) return jsonResponse(rpcPayload);
           // Optimistisk mutation: ét objekt eller tomt array afhængig af Prefer/Accept.
           return jsonResponse(wantsObject(accept) ? {} : []);
         }
         const table = parseTable(url);
+        if (!wantsObject(accept)) {
+          const filmRows = film7861Results(url, restRows(table, url)) ?? film7861Profiles(url, restRows(table, url)); // #7861
+          if (filmRows) return jsonResponse(filmRows);
+        }
         return jsonResponse(wantsObject(accept) ? restObject(table, url) : restRows(table, url));
       }
 
@@ -299,6 +311,17 @@ export function installPreviewMock() {
         if (res) return jsonResponse(res.body, res.status);
       }
 
+      if (method === "POST" && /\/api\/scouting\/sort-riders$/.test(url)) {
+        const { riderIds, page, pageSize, direction } = JSON.parse(init.body);
+        const scored = riderIds.map((id) => [id, previewEstimate(id, SEED_SCOUT_ESTIMATES[id]).potentialView]);
+        scored.sort(([a, av], [b, bv]) => {
+          if (av.hidden !== bv.hidden) return av.hidden ? 1 : -1;
+          return (av.hidden ? 0 : (direction === "asc" ? av.value - bv.value : bv.value - av.value)) || a.localeCompare(b);
+        });
+        const from = (page - 1) * pageSize;
+        return jsonResponse({ ids: scored.slice(from, from + pageSize).map(([id]) => id), count: scored.length });
+      }
+
       // #2454: potentiale-estimaterne. Preview faldt før igennem til den
       // generiske /api-blok og fik `{ ok: true }` på denne POST, så hver
       // potentiale-celle stod tom — inklusive de ti flader landing 1 lægger om.
@@ -328,6 +351,9 @@ export function installPreviewMock() {
       if (method === "POST" && /\/api\/development\/transition\/dismiss$/.test(url)) {
         return jsonResponse({ ok: true });
       }
+
+      // #6181: saelgers laaste salg (tomt som standard; ?lockedSales=on viser to).
+      if (method === "GET" && /\/api\/me\/locked-sales$/.test(url)) return jsonResponse(previewLockedSalesPayload());
 
       // #6855: Kontrakter-fanens quote + batch-forlængelse.
       if (/\/api\/riders\/extend-contracts/.test(url)) {
@@ -418,6 +444,9 @@ export function installPreviewMock() {
       if (method === "GET" && stagePlanPreviewActive() && /\/api\/races\/race-live-1\/timeline\?stage=2(?:&|$)/.test(url)) {
         return jsonResponse(stagePlanPreviewTimeline()); // #7003
       }
+      // #7861: etape 2 i race-live-1 har en rigtig løbshistorie, så løbsfilmen kan ses.
+      const film7861 = method === "GET" ? film7861Timeline(url) : null;
+      if (film7861) return jsonResponse(film7861);
       if (method === "PUT" && /\/api\/races\/[^/]+\/team-orders\/[0-9]+$/.test(url)) {
         return jsonResponse({ ok: true });
       }
@@ -550,7 +579,7 @@ export function installPreviewMock() {
       // { ok: true } på POST — og så ville tavlen stå tom og opt-in-kortet
       // aldrig skifte tilstand ved et klik.
       {
-        const betaResponse = betaAccessMockRoute(url, method, init);
+        const betaResponse = betaAccessMockRoute(url, method, init) ?? spoilerShieldPreviewRoute(url, method, init); // #8388: ?spoilerShield=on
         if (betaResponse) return betaResponse;
       }
 
@@ -558,6 +587,10 @@ export function installPreviewMock() {
       if (/\/api\//.test(url)) {
         if (method !== "GET") return jsonResponse({ ok: true });
         const parsed = new URL(url, window.location.origin);
+        // #7535: planlaegningssiden har sit eget seed og foelger ikke Train now-/luksushjaelper-tilstandene.
+        if (isWorkbenchPreview() && /\/api\/races\/(selection\/season|[^/]+\/selection)$/.test(parsed.pathname)) {
+          return jsonResponse(apiResponse(parsed.pathname, parsed.search));
+        }
         // #6139: udtagelsen foelger Train now-tilstanden (?trainNow=locked eller et tryk).
         if (/\/api\/races\/[^/]+\/selection$/.test(parsed.pathname)) {
           const selection = trainNowSelectionPreview(apiResponse(parsed.pathname, parsed.search));
@@ -585,6 +618,13 @@ export function installPreviewMock() {
 
     // Alt andet (Vite-assets, HMR, WebSocket-upgrades) → ægte fetch.
     return realFetch(input, init);
+  };
+  // #7801 rest-byg: ?fatigueNow=on|unknown viser fladerne med kontakten taendt (uden param: uaendret).
+  window.fetch = async (input, init = {}) => {
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    const method = ((init && init.method) || (typeof input !== "string" && input && input.method) || "GET").toUpperCase();
+    // #7947: ?xp=1 viser evnelinjerne som "x / y XP" (opfundne tal).
+    return withXpLinesPreview(url, method, await withFatigueNowPreview(url, method, await mockFetch(input, init)));
   };
 
   console.info("[preview-mock] aktiv — seed-data serveres lokalt, prod røres ikke.");

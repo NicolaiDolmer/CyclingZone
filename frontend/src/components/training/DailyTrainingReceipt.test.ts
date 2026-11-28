@@ -70,3 +70,47 @@ test('#7745 a date whose development is not known yet lists everyone', () => {
   assert.match(html,/Bo Holm/);
   assert.doesNotMatch(html,/daily-receipt-points-meta/);
 });
+
+test('#8025 a trained-now date says one thing: one note, and a dash that explains itself', () => {
+  const trainedRider = { ...rider('r1','Ada Pedersen',{positioning:1},{}), receipt_status:'pending', fatigue:null, form:null,
+    trained_now:{ gains:{positioning:1}, gains_detail:{}, gain_percent:{} } };
+  const html = render({ run:{ ...settled, receipt_status:'pending', trained_now_slots:[0], report:{ condition_settled:false, riders:[trainedRider] } } });
+  assert.equal(html.split('dailyReceipt.note.trainedNow').length - 1, 1, 'the trained-now note appears once, not next to a second note');
+  assert.doesNotMatch(html,/dailyReceipt\.note\.pending/);
+  assert.match(html,/data-testid="daily-receipt-condition-later"/);
+  assert.match(html,/title="dailyReceipt\.conditionLater"/);
+  assert.match(html,/dailyReceipt\.activitiesRecorded/);
+  assert.doesNotMatch(render({ run:settled }),/daily-receipt-condition-later/, 'a settled date shows numbers, not the dash hint');
+});
+
+// #7741: the bonus mark shows only for a rider the engine stamped, and only with the switch on.
+const bonusRun = { ...settled, report:{ condition_settled:true, riders:[
+  { ...rider('r1','Ada Pedersen',{positioning:1},{positioning:110}), activities:[{ rider_id:'r1', train_now_bonus:true, intensity:'normal' }] },
+  { ...rider('r2','Bo Holm',{},{}), activities:[{ rider_id:'r2', train_now_bonus:true, intensity:'rest' }, { rider_id:'r2', train_now_bonus:true, race_day:true }] },
+  // Injured AFTER the boosted hard session: the engine keeps the real intensity and sets injured, so the bonus counts.
+  { ...rider('r3','Cai Berg',{},{}), activities:[{ rider_id:'r3', train_now_bonus:true, intensity:'hard', injured:true }] },
+  // Already injured before the date: the engine stores intensity "rest", so nothing was trained and no bonus shows.
+  { ...rider('r4','Dan Lund',{},{}), activities:[{ rider_id:'r4', train_now_bonus:true, intensity:'rest', injured:true }] },
+]}};
+
+test('#7741 bonus mark: on shows it only for a rider whose training was boosted (not rest, race or skipped-injury rows)', () => {
+  const html = render({ run:bonusRun, trainNowBonus:true });
+  assert.equal(html.split('data-testid="daily-receipt-bonus"').length - 1, 2, 'Ada and Cai (injured after training), not Bo or Dan');
+  assert.ok(html.indexOf('data-testid="daily-receipt-bonus"') < html.indexOf('Bo Holm'), 'the first mark sits on Ada, before Bo');
+  const dan = html.slice(html.indexOf('Dan Lund'));
+  assert.doesNotMatch(dan.slice(0, dan.indexOf('</button>')), /daily-receipt-bonus/, 'a rider injured before the date gets no mark');
+});
+
+test('#7741 bonus mark: off, or no answer yet, shows nothing', () => {
+  assert.doesNotMatch(render({ run:bonusRun, trainNowBonus:false }), /daily-receipt-bonus/);
+  assert.doesNotMatch(render({ run:bonusRun }), /daily-receipt-bonus/);
+});
+
+test('#8856 a training session in the fold-out names its session with a tooltip; rest, race and injury keep their word', () => {
+  // The fold-out only renders after a click, so the wiring is read from the source.
+  const src = readFileSync(new URL('./DailyTrainingReceipt.tsx', import.meta.url), 'utf8');
+  assert.match(src, /import SessionName from "\.\/reportXp\/SessionName\.tsx"/);
+  assert.match(src, /trainedFocus\(activity\) \? <SessionName focus=\{trainedFocus\(activity\)!\}/);
+  const guard = src.slice(src.indexOf('const trainedFocus'), src.indexOf('\n', src.indexOf('const trainedFocus') + 120));
+  for (const skip of ['unknown_pending', 'activity.injured', 'activity.race_day', 'activity.intensity === "rest"']) assert.ok(guard.includes(skip), `skips ${skip}`);
+});

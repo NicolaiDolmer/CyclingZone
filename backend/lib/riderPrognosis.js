@@ -28,6 +28,15 @@
 // ejer rytteren i morgen?). Prognosen beskriver RYTTEREN, ikke hans nuværende
 // arbejdsgiver. developmentProjectionHarness måler at ægte trajektorier ligger
 // i båndet (coverage-gate) — det er dér udeladelsen bevises harmløs.
+//
+// ═══ UNDER XP-MODELLEN (#6110, #7684) ═══════════════════════════════════════
+// Gives `developmentXp` (XP-params, kun når development_xp_model gælder for
+// datoen), regnes prognosen på samme kilde som potentiale-skønnet:
+// standardkarrieren i developmentXpExpectedTop.ts. Endpointet er evnerne i den
+// sæson, rytteren topper, og båndets to kanter er den karriere ved potentiale-
+// intervallets bund og top. Envelopes er en kurve B-størrelse og bruges ikke under
+// XP: én standardkarriere, så skøn og prognose siger det samme om samme rytter
+// (ejer 9/11). Uden `developmentXp` er alt som før, bit for bit.
 
 import {
   PROGRESSION_CONFIG, YOUTH_PROGRESSION_CONFIG, ROLE_CLASS_RATE,
@@ -37,6 +46,8 @@ import { TRAINING_CONFIG } from "./training.js";
 import { youthMultiplier } from "./academyFlag.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { DAILY_TRAINING_CONFIG } from "./dailyTraining.js";
+import { expectedCareer } from "./developmentXpExpectedTop.ts";
+import { abilityValue } from "./weights/displayRecipes.js";
 
 // Trænings-envelopes (beslutning C). SPREDT: rytteren får fokus ca. hver
 // fjerde dag på normal intensitet, resten af dagene er evnen off-fokus.
@@ -79,17 +90,41 @@ export function prognoseAbilityEndpoint({ current, cap, age, peakAge, roleRate, 
   return clamp(cur, 0, 99);
 }
 
+// Under XP: evnerne i den sæson, standardkarrieren topper (samme kilde som skønnet).
+// `riderId` seeder sæsonskiftet som i motoren. Uden evner eller alder: evnerne nu.
+// Som før viser prognosen aldrig en evne under dens nu: topper rytteren først efter
+// et sæsonfald, står den faldne evne på sit nu.
+function xpPrognoseAbilities({ nowAbilities, age, primaryType, secondaryType, potentiale, riderId }, developmentXp) {
+  const career = expectedCareer({
+    id: riderId ?? "prognosis", abilities: nowAbilities, age, potentiale, primaryType, secondaryType,
+  }, developmentXp);
+  const out = {};
+  for (const ability of VISIBLE_ABILITIES) {
+    // NULL er en manglende evne (displayRecipes.abilityValue), ikke et nul.
+    const current = abilityValue(nowAbilities?.[ability]);
+    if (current === null) continue;
+    out[ability] = clamp(Math.max(current, career?.abilities?.[ability] ?? current), 0, 99);
+  }
+  return out;
+}
+
 // Fremskriv ALLE synlige evner for én rytter under (potentiale, envelope).
 // caps beregnes med motorens egen buildCapsForRider (fladt tag + taper).
 // Returnerer { <ability>: endpoint } — RÅ tal; maskering er kalderens ansvar.
-export function prognoseAbilities({ nowAbilities, age, primaryType, secondaryType, potentiale, envelope }) {
+// `developmentXp` (valgfri): XP-params, se toppen af filen.
+export function prognoseAbilities({ nowAbilities, age, primaryType, secondaryType, potentiale, envelope, riderId = null, developmentXp = null }) {
+  if (developmentXp) {
+    return xpPrognoseAbilities({ nowAbilities, age, primaryType, secondaryType, potentiale, riderId }, developmentXp);
+  }
   const caps = buildCapsForRider(nowAbilities, { potentiale, age }, primaryType, secondaryType);
   const peakAge = peakAgeForType(primaryType);
   const potRate = youthRateForPotential(potentiale);
   const out = {};
   for (const ability of VISIBLE_ABILITIES) {
-    const current = Number(nowAbilities?.[ability]);
-    if (!Number.isFinite(current)) continue;
+    // #6110 F2: NULL er en manglende evne (displayRecipes.abilityValue), ikke et nul,
+    // ogsaa i den gamle model og for en rytter forbi sin top.
+    const current = abilityValue(nowAbilities?.[ability]);
+    if (current === null) continue;
     if (age > peakAge) {
       // Efter peak vokser ingen evne i prognosen — den står på sit nu.
       // (Sæson-declinen vises af udviklings-projektionen, ikke af endpoint-
@@ -112,14 +147,16 @@ export function prognoseAbilities({ nowAbilities, age, primaryType, secondaryTyp
 //   lo = spredt træning ved potLo   (bunden: langsomste plausible rytter, spredt)
 //   hi = dedikeret træning ved potHi (toppen: hurtigste plausible, dedikeret)
 // Returnerer { <ability>: { lo, hi } }, heltal, lo <= hi.
-export function prognoseAbilityBands({ nowAbilities, age, primaryType, secondaryType, potLo, potHi }) {
+// Under XP (`developmentXp`): standardkarrieren ved potLo og ved potHi.
+export function prognoseAbilityBands({ nowAbilities, age, primaryType, secondaryType, potLo, potHi, riderId = null, developmentXp = null }) {
+  const xp = developmentXp ? { riderId, developmentXp } : {};
   const lo = prognoseAbilities({
     nowAbilities, age, primaryType, secondaryType,
-    potentiale: potLo, envelope: PROGNOSIS_ENVELOPES.spredt,
+    potentiale: potLo, envelope: PROGNOSIS_ENVELOPES.spredt, ...xp,
   });
   const hi = prognoseAbilities({
     nowAbilities, age, primaryType, secondaryType,
-    potentiale: potHi, envelope: PROGNOSIS_ENVELOPES.dedikeret,
+    potentiale: potHi, envelope: PROGNOSIS_ENVELOPES.dedikeret, ...xp,
   });
   const out = {};
   for (const ability of Object.keys(lo)) {
@@ -128,4 +165,43 @@ export function prognoseAbilityBands({ nowAbilities, age, primaryType, secondary
     out[ability] = { lo: Math.min(a, b), hi: Math.max(a, b) };
   }
   return out;
+}
+
+// ═══ SAMLET PROGNOSE (#8523, spec 2026-11-20 §5) ═════════════════════════════
+// Egne ryttere får ÉN rating: "fortsætter du den nuværende fart, ender du omkring
+// her ved toppen". Farten er rytterens udvikling i de seneste PROGNOSIS_PACE_DAYS
+// dage. Udviklingsmodellen (G3a, §3) lader farten afhænge af afstanden til
+// potentialet: langt fra går det hurtigt, tæt på næsten i stå. Prognosen læser
+// derfor farten som en andel af den afstand, der var til holdets skøn, og lader
+// samme andel virke frem til topalderen. Fremskrivningen kan dermed aldrig gå
+// over skønnet, og en rytter uden fremgang står stille på sit nu.
+//
+// Ren funktion uden opslag: kalderen (potentialEstimateRead.js) leverer ratingen
+// nu, ratingen for farten-vinduets start og holdets skøn. Skønnet er det tal,
+// holdet allerede ser, så prognosen afslører intet nyt om det skjulte potentiale.
+export const PROGNOSIS_PACE_DAYS = 30;
+
+/**
+ * Den samlede prognose som heltal, eller null når den ikke kan regnes.
+ * @param {{ now: number|null, past: number|null, daysAgo: number|null, estimate: number|null,
+ *   age: number|null, peakAge?: number, daysPerSeason?: number }} input
+ * @returns {number|null}
+ */
+export function pacePrognosis({
+  now, past, daysAgo, estimate, age,
+  peakAge = PROGRESSION_CONFIG.peakAge,
+  daysPerSeason = DAILY_TRAINING_CONFIG.daysPerSeason,
+}) {
+  if (!Number.isFinite(now) || !Number.isFinite(age) || !Number.isFinite(estimate)) return null;
+  if (age > peakAge) return null;
+  const remainingDays = Math.max(0, peakAge - age) * daysPerSeason;
+  const gain = Number.isFinite(past) && Number.isFinite(daysAgo) && daysAgo > 0 ? now - past : 0;
+  const pace = Math.max(0, gain / (daysAgo || 1));
+  const gap = estimate - now;
+  let value = now;
+  if (gap > 0 && pace > 0) {
+    const share = Math.min(1, pace / gap);
+    value = estimate - gap * (1 - share) ** remainingDays;
+  }
+  return clamp(Math.round(value), Math.round(now), 99);
 }

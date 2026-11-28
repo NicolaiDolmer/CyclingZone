@@ -1,3 +1,5 @@
+import { isCalendarTickAiOnly } from "./trainingCalendarTickFlag.js"; // #6110 ejer 19/11
+import { readAiTeamFrozenState, reportFrozenAiWorkSkipped, skipsFrozenAiTeamTick } from "./aiTeamFrozenState8614.js"; // #8614
 import { trainingDateRpc } from "./trainingDateRpc.js";
 import { copenhagenDateString, copenhagenHour } from './copenhagenTime.js';
 import { fetchAllRows } from './supabasePagination.js';
@@ -6,6 +8,33 @@ import { isTrainingDateTeam, loadTrainingDateContext, loadTrainingDateTeams, nex
 import { loadFinalTrainingDate, TRAINING_DATE_SETTLEMENT_HOUR } from './seasonTransitionReadiness.js';
 import { ADMIN_ACTION_TYPE } from './economyConstants.js';
 import { TRANSITION_PHASE_LOG_SOURCE, TRANSITION_PHASE_STATUS } from './seasonTransitionPhaseLog.js';
+import { createTrainNowPressMemory } from './trainNowPressMemory.js';
+import { evaluateFlagStage } from './featureStage.js';
+
+/**
+ * #6490 B: the evening run settles a team's five race days with the train-now press's
+ * memory (trainNowPressMemory.js): the first race day reads, the later ones are counted
+ * from that read and saved with the same database function. Off (seed) = the sweep
+ * calls runDay exactly as before, one full read per race day.
+ */
+export const TRAINING_SWEEP_MEMORY_KEY = 'training_sweep_memory_6490';
+
+/**
+ * Read once per sweep, fresh (never cached): only "on" (or legacy true) switches it on.
+ * A failed read is off, so the switch can never stop the evening run.
+ * @param {any} supabase
+ * @returns {Promise<boolean>}
+ */
+export async function isTrainingSweepMemoryEnabled(supabase) {
+  try {
+    const { data, error } = await supabase.from('app_config').select('value').eq('key', TRAINING_SWEEP_MEMORY_KEY).maybeSingle();
+    if (error) return false;
+    return evaluateFlagStage(data?.value ?? null);
+  } catch {
+    // best-effort: an unreadable switch means the old read-per-race-day path (off).
+    return false;
+  }
+}
 
 /**
  * #6536: who gets the division-less calendar-day tick (gameDay null)?
@@ -22,11 +51,16 @@ import { TRANSITION_PHASE_LOG_SOURCE, TRANSITION_PHASE_STATUS } from './seasonTr
  * Both writers use this one rule: buildSweepPlan (trainingDayCloseTrigger.js)
  * and the per-date sweep below.
  *
+ * #6110 ejer 19/11 ("hold uden division skal ikke træne"): med `aiOnly` (kontakten
+ * training_calendar_tick_ai_only) får kun AI-hold uden division tick'et; et menneskehold
+ * uden division træner ikke. Slukket = præcis som før.
+ *
  * @param {{league_division_id?: string|null, is_ai?: boolean|null, parked_at?: string|null}} team
+ * @param {{ aiOnly?: boolean }} [opts]
  * @returns {boolean}
  */
-export function isLegacyCalendarTickTeam(team) {
-  return !team?.league_division_id && team?.parked_at == null;
+export function isLegacyCalendarTickTeam(team, { aiOnly = false } = {}) {
+  return !team?.league_division_id && team?.parked_at == null && (!aiOnly || team?.is_ai === true);
 }
 
 async function checked(query, label) {
@@ -72,6 +106,13 @@ function instantWithin(value, { start, end }) {
  * quarantine those riders (unsafe_current_state). Season-end alone (status
  * `completed`, next season not yet active) therefore waits for the transition.
  */
+// #7470: is this the most recently completed season (the one whose cutover may be running)?
+async function isLatestCompletedSeason(supabase, seasonId) {
+  const [season] = await checked(supabase.from('seasons').select('id')
+    .eq('status', 'completed').order('number', { ascending: false }).range(0, 0), 'latest completed season') ?? [];
+  return season?.id === seasonId;
+}
+
 export async function loadJustCompletedFinalTrainingDate({ supabase, today, dueEnd }) {
   const [season] = await checked(supabase.from('seasons').select('id,number,start_date,end_date,status')
     .eq('status', 'completed').order('number', { ascending: false }).range(0, 0), 'completed season') ?? [];
@@ -187,6 +228,62 @@ export async function registerTrainingDateWork({ supabase, teamId, seasonId, tic
   return checked(trainingDateRpc(supabase, 'register_training_date_work', args, nonBlocking), 'register training date');
 }
 
+/**
+ * #8606: riders on the team now (by the date's roster rule) who are not in the date's frozen
+ * roster. Nobody may have them yet: a new academy rider, a free agent, a rider from a team
+ * without the date. The admission RPC decides from the database who really is free.
+ * @param {{expected_rider_ids?: string[]|null}|null|undefined} work
+ * @param {string[]} currentIds
+ * @returns {string[]}
+ */
+export function lateRiderIds(work, currentIds) {
+  const frozen = new Set(work?.expected_rider_ids ?? []);
+  return [...new Set(currentIds)].filter(id => !frozen.has(id)).sort();
+}
+
+/**
+ * #8606: add riders who joined after the date was registered to its frozen roster
+ * (database/2026-11-24-8606-late-rider-training-date.sql). The RPC re-checks every rider
+ * server-side and returns the ones it took plus the updated work row. Before auto-migrate
+ * has created the function (PGRST202/42883) nobody is admitted, exactly as before #8606.
+ */
+export async function admitLateTrainingDateRiders({ supabase, teamId, seasonId, tickDate, riderIds, now }) {
+  const { data, error } = await supabase.rpc('admit_late_training_date_riders', {
+    p_team_id: teamId, p_season_id: seasonId, p_tick_date: tickDate, p_rider_ids: riderIds, p_now: now.toISOString(),
+  });
+  if (error?.code === 'PGRST202' || error?.code === '42883') return null;
+  if (error) throw new Error(`admit late riders to training date: ${error.message}`);
+  return data ?? null;
+}
+
+/**
+ * #8606: riders who joined a team on the date (created or acquired since it started).
+ * Read only while a swept date is still open, so a rider who arrives later that evening
+ * reopens the date instead of waiting for a restart. Two small reads, filtered again here.
+ */
+export async function loadRidersJoinedOnDate({ supabase, tickDate }) {
+  const { start } = trainingDateBounds(tickDate);
+  const read = column => fetchAllRows(() => supabase.from('riders').select('id,team_id,created_at,acquired_at')
+    .eq('is_retired', false).not('team_id', 'is', null).gte(column, start.toISOString()).order('id'));
+  const [acquired, created] = await Promise.all([read('acquired_at'), read('created_at')]);
+  return ridersJoinedOnDate([...acquired, ...created], tickDate);
+}
+
+/**
+ * PURE (#8606): the riders on a team who were created or acquired on the date, once each.
+ * @param {Array<{id: string, team_id?: string|null, created_at?: string|null, acquired_at?: string|null, is_retired?: boolean}>} riders
+ * @param {string} tickDate
+ */
+export function ridersJoinedOnDate(riders, tickDate) {
+  const { start, end } = trainingDateBounds(tickDate);
+  const joined = new Map();
+  for (const rider of riders) {
+    const at = [rider.created_at, rider.acquired_at].filter(Boolean).map(value => new Date(value));
+    if (rider.team_id && rider.is_retired !== true && at.some(value => value >= start) && at.every(value => value < end)) joined.set(rider.id, rider);
+  }
+  return [...joined.values()];
+}
+
 async function loadTrainingWorkRows({ supabase, season, tickDate }) {
   return fetchAllRows(() => supabase.from('training_date_work').select('team_id,game_days,expected_rider_ids,status,opening_conditions,quarantined_rider_ids').eq('season_id', season.id).eq('tick_date', tickDate).order('team_id'));
 }
@@ -225,6 +322,7 @@ async function loadLegacyRunTeamIds({ supabase, tickDate }) {
 // the teams that pass saw. A date swept before it ended can still gain a team (one
 // created, or back from parking, later that evening), so while `open` the sweep checks
 // for a new one and sweeps the date again, instead of skipping it until a restart.
+// #8606: the same for a rider who joins a team after the pass (`riderTeams`).
 const completedDates = new Map();
 const NO_REGISTERED_TEAMS = new Set();
 // #6004: dates whose full pass already ran in this process without a failure
@@ -309,11 +407,19 @@ export async function runNormalizedTrainingDateSweep({
   loadLegacyRuns = loadLegacyRunTeamIds, loadTeams = loadTrainingDateTeams,
   loadSeasonDivisions = loadSeasonStandingDivisions, loadParkedTeams = loadTeamsParkedAfter,
   refreshRankings = refreshRankingsAfterTrainingSettlement,
+  // #8606: riders who joined after the date was registered.
+  admitRiders = admitLateTrainingDateRiders, loadJoinedRiders = loadRidersJoinedOnDate,
   elapsedClock = () => performance.now(),
   // #5911: how many teams settle at once. 1 = the old sequential sweep.
   teamConcurrency = 1,
+  // #6490 B: whether a team's race days share the press memory (read lazily, once per sweep).
+  loadSweepMemory = isTrainingSweepMemoryEnabled,
 }) {
   const startedAt = elapsedClock();
+  // #6490 B: one switch read per sweep, and only when a team reaches its race days, so a
+  // sweep with nothing to settle asks nothing more than before.
+  let sweepMemoryPromise = null;
+  const sweepMemoryOn = () => (sweepMemoryPromise ??= Promise.resolve().then(() => loadSweepMemory(supabase)).then(Boolean, () => false));
   const index = await loadIndex({ supabase, now });
   const summary = { ran: false, tickDate: index.today, gameDays: [], divisions: 0, planned: 0, swept: 0, alreadyRan: 0, failed: 0, failures: [], pending: 0, quarantined: 0, departed: 0, durationMs: 0 };
   const allDays = new Set(), divisions = new Set();
@@ -330,7 +436,10 @@ export async function runNormalizedTrainingDateSweep({
       const { end } = trainingDateBounds(job.tickDate);
       currentTeams ??= await loadTeams(supabase);
       const newTeam = currentTeams.some(team => !cached.teamIds.has(team.id) && isTrainingDateTeam(team, NO_REGISTERED_TEAMS, end));
-      if (!newTeam) {
+      // #8606: a rider who joined a team after that pass (a new academy rider, a purchase).
+      const newRider = !newTeam && cached.riderTeams
+        && (await loadJoinedRiders({ supabase, tickDate: job.tickDate })).some(rider => !cached.riderTeams.has(`${rider.id}:${rider.team_id}`));
+      if (!newTeam && !newRider) {
         // Read after the date ended: a team created or back later is not on this date.
         if (now >= end) cached.open = false;
         continue;
@@ -340,6 +449,11 @@ export async function runNormalizedTrainingDateSweep({
     let waitingForDate = false, untrackedFailure = false, legacyRanPromise = null;
     // One lookup per date even when teams run in parallel; a failed lookup is
     // retried by the next division-less team, as in the sequential loop.
+    // #6110 ejer 19/11: kontakten for reservevejen læses én gang pr. dato, kun når et hold uden division findes.
+    let calendarAiOnlyPromise = null;
+    const loadCalendarAiOnly = () => (calendarAiOnlyPromise ??= isCalendarTickAiOnly(supabase));
+    let aiFrozenPromise = null; // #8614: læses én gang pr. dato, kun når et AI-hold nås
+    const loadAiFrozen8614 = () => (aiFrozenPromise ??= readAiTeamFrozenState(supabase));
     const loadLegacyRan = () => (legacyRanPromise ??= Promise.resolve()
       .then(() => loadLegacyRuns({ supabase, tickDate: job.tickDate }))
       .catch((error) => { legacyRanPromise = null; throw error; }));
@@ -351,18 +465,32 @@ export async function runNormalizedTrainingDateSweep({
     // the cutoff: the pools the teams raced in, and teams the season-end parking
     // sweep parked afterwards (their work is registered like any other team's).
     const final = job.finalSeasonDate ?? null;
+    // #7470 (Fable hul A): the latest completed season's final date while its transition
+    // has not finished (no final-date context yet, the next season already active) waits
+    // instead of quarantining every registered rider as historical. It is retried on the
+    // next run, and settles once the cutover is complete. Older dates are unchanged.
+    if (!final && index.activeSeasonId !== undefined && index.activeSeasonId !== job.season.id &&
+        job.tickDate >= previousCivilDate(index.today) && await isLatestCompletedSeason(supabase, job.season.id)) {
+      summary.awaitingCutover = (summary.awaitingCutover ?? 0) + 1;
+      continue;
+    }
     const [seasonDivisions, parkedAfterCutoff] = final
       ? await Promise.all([loadSeasonDivisions({ supabase, seasonId: job.season.id }), loadParkedTeams({ supabase, cutoff: final.cutoff })])
       : [new Map(), []];
     const registeredTeamIds = [...new Set([...workRows.map(row => row.team_id), ...parkedAfterCutoff])];
     const context = await loadContext({ supabase, ...job, loadDaySpans, registeredTeamIds });
     const workByTeam = new Map(workRows.map(row => [row.team_id, row]));
+    // #8606: who already holds each rider on this date (same rule as register_training_date_work).
+    const rosterOwner = new Map();
+    for (const row of workRows) {
+      for (const id of row.expected_rider_ids ?? []) if (!(row.quarantined_rider_ids ?? []).includes(id)) rosterOwner.set(id, row.team_id);
+    }
     const riderById = new Map((context.riders ?? []).map(rider => [rider.id, rider]));
     await forEachTeamBounded(context.teams, teamConcurrency, async (team) => {
       const unsafeSeason = !final && index.activeSeasonId !== undefined && index.activeSeasonId !== job.season.id;
       if (unsafeSeason && !workByTeam.has(team.id)) return;
       if (retryOnly && !['pending', 'partial'].includes(workByTeam.get(team.id)?.status)) return;
-      if (['complete', 'needs_reconciliation'].includes(workByTeam.get(team.id)?.status)) return;
+      if (workByTeam.get(team.id)?.status === 'needs_reconciliation') return;
       if (final && !workByTeam.has(team.id) && !existedAt(team, final.cutoff, ['created_at', 'comeback_at'])) return;
       const dateEnd = trainingDateBounds(job.tickDate).end;
       // #6924: riders created after the cutoff (the new season's intake) did not
@@ -371,13 +499,30 @@ export async function runNormalizedTrainingDateSweep({
       const currentIds = context.riders.filter(rider => rider.team_id === team.id &&
         (!rider.created_at || new Date(rider.created_at) < createdBy) &&
         (!rider.acquired_at || new Date(rider.acquired_at) < dateEnd)).map(rider => rider.id);
+      // #8606: a settled date is only reopened for a rider who joined after it was registered.
+      // Not on a season's final date (#6924) or a historical season, and not for bank, frozen
+      // or test teams (they keep the alarm path), and only until the date's deadline (the RPC
+      // refuses later, so an old date never costs a call per restart).
+      const admissible = !final && !unsafeSeason && !team.is_bank && !team.is_frozen && !team.is_test_account
+        && now < trainingDateDeadline(job.tickDate);
+      // #6439: a rider in another team's roster for the date trains there, so he is never a candidate.
+      const lateFor = work => (admissible ? lateRiderIds(work, currentIds).filter(id => (rosterOwner.get(id) ?? team.id) === team.id) : []);
+      if (workByTeam.get(team.id)?.status === 'complete' && !lateFor(workByTeam.get(team.id)).length) return;
       if (!currentIds.length && !workByTeam.has(team.id)) return;
+      // #8614: med ai_team_frozen_state_8614 on træner et AI-hold ikke (ingen registrering, intet tick).
+      // #8808 (Fable 26/11): registreret arbejde afsluttes kun på en dato, der var åben ved tændingen.
+      const registered8614 = workByTeam.has(team.id), frozen8614 = team.is_ai === true ? await loadAiFrozen8614() : null;
+      if (skipsFrozenAiTeamTick(team, { frozenOn: frozen8614?.on === true, registered: registered8614, tickDate: job.tickDate, onSince: frozen8614?.onSince })) {
+        if (registered8614) reportFrozenAiWorkSkipped({ teamId: team.id, tickDate: job.tickDate, logger });
+        return;
+      }
       const divisionId = final ? (seasonDivisions.get(team.id) ?? team.league_division_id) : team.league_division_id;
       const days = workByTeam.get(team.id)?.game_days ?? context.gameDaysByDivision.get(divisionId);
-      // Division-less AI teams retain their existing calendar-day fallback. A
-      // division-less human team is parked (#6536) and gets no tick at all.
+      // Division-less teams use the calendar-day fallback (isLegacyCalendarTickTeam). A parked team
+      // never ticks (#6536). Switch off: an unparked human team without a division still ticks;
+      // with training_calendar_tick_ai_only on, only AI teams do (#6110, owner 19/11).
       if (!divisionId && !workByTeam.has(team.id)) {
-        if (!isLegacyCalendarTickTeam(team)) return;
+        if (!isLegacyCalendarTickTeam(team, { aiOnly: await loadCalendarAiOnly() })) return;
         try {
           const legacyRan = await loadLegacyRan();
           if (legacyRan.has(team.id)) return;
@@ -403,9 +548,23 @@ export async function runNormalizedTrainingDateSweep({
         // already moved the riders, which the late RPC cannot see.
         const late = !workByTeam.has(team.id) && now >= trainingDateDeadline(job.tickDate);
         const lateBridge = late && days.every(day => day < 0);
-        const work = workByTeam.get(team.id) ?? await registerWork({ supabase, teamId: team.id, seasonId: job.season.id, tickDate: job.tickDate, gameDays: days, riderIds: currentIds, now, lateBridge, lateDate: late && !lateBridge && !final });
+        let work = workByTeam.get(team.id) ?? await registerWork({ supabase, teamId: team.id, seasonId: job.season.id, tickDate: job.tickDate, gameDays: days, riderIds: currentIds, now, lateBridge, lateDate: late && !lateBridge && !final });
         if (!work) { deferredLateTeams.add(team.id); waitingForDate = true; return; }
         tracked = true;
+        // #8606: a rider who joined after the date was registered (in no roster on the date)
+        // enters this team's roster with his condition now, so the date trains him too.
+        const joinedLate = lateFor(work);
+        if (joinedLate.length) {
+          const admission = await admitRiders({ supabase, teamId: team.id, seasonId: job.season.id, tickDate: job.tickDate, riderIds: joinedLate, now });
+          // No RPC yet (deploy window before auto-migrate): the riders are still waiting, so the
+          // date must not be cached as inspected; the next sweep asks again once the RPC exists.
+          if (admission == null) waitingForDate = true;
+          if (admission?.work) work = admission.work;
+          // Only present when someone was admitted, so a sweep without late riders answers as before.
+          const admitted = admission?.admitted_rider_ids?.length ?? 0;
+          if (admitted) summary.admitted = (summary.admitted ?? 0) + admitted;
+        }
+        if (work.status === 'complete') return;
         const remaining = work.expected_rider_ids.filter(id => !(work.quarantined_rider_ids ?? []).includes(id));
         // #6439 (owner 10/10): training follows the rider. A rider who changed team
         // after this date opened keeps his slot in the frozen roster and settles the
@@ -440,6 +599,13 @@ export async function runNormalizedTrainingDateSweep({
         if (!readiness.deadlineReached && Object.keys(readiness.unresolvedSlotsByRider).length) waitingForDate = true;
         if (!readiness.eligibleRiderIds.length) return;
         if (divisionId) divisions.add(divisionId);
+        // #6490 B: one memory per team and date, gone with this call (never shared between
+        // teams or sweeps). Every race day asks for the same ready riders, so the press plan
+        // is the date's race days with that one list. Off: runDay gets exactly the old arguments.
+        const memory = await sweepMemoryOn()
+          ? { pressReads: true, pressMemory: createTrainNowPressMemory(),
+            pressRuns: work.game_days.map(gameDay => ({ gameDay, riderIds: [...readiness.eligibleRiderIds] })) }
+          : null;
         for (const gameDay of work.game_days) {
           failingGameDay = gameDay;
           allDays.add(gameDay); summary.planned++;
@@ -448,6 +614,7 @@ export async function runNormalizedTrainingDateSweep({
             now, tickDateOverride: job.tickDate, gameDay, dateGameDays: work.game_days, executedBy: 'assistant',
             eligibleRiderIds: readiness.eligibleRiderIds, unresolvedSlotsByRider: readiness.unresolvedSlotsByRider,
             deadlineAt: readiness.deadlineAt.toISOString(), deadlineReached: readiness.deadlineReached,
+            ...memory,
           });
           summary.ran = true;
           if (result?.alreadyRan) summary.alreadyRan++; else summary.swept++;
@@ -461,7 +628,9 @@ export async function runNormalizedTrainingDateSweep({
     });
     // Capacity only: persisted unfinished work always bypasses this cache.
     if (!waitingForDate && summary.failed === failuresBeforeDate) {
-      completedDates.set(dateKey, { teamIds: new Set(context.teams.map(team => team.id)), open: now < trainingDateBounds(job.tickDate).end });
+      completedDates.set(dateKey, { teamIds: new Set(context.teams.map(team => team.id)), open: now < trainingDateBounds(job.tickDate).end,
+        // #8606: every rider and his team as this pass saw them; a pair it did not see reopens the date.
+        riderTeams: new Set((context.riders ?? []).map(rider => `${rider.id}:${rider.team_id}`)) });
     }
     // Failures without durable work are only found again by a full pass.
     if (!untrackedFailure) fullPassDates.add(dateKey);

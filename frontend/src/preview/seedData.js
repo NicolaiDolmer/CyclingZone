@@ -5,15 +5,9 @@
 
 import { SQUAD_CAPS } from "../lib/squadCaps.ts"; // #5568: ungdomstruppernes loft
 
-export const TEST_USER = {
-  id: "00000000-0000-4000-8000-000000000001",
-  aud: "authenticated",
-  role: "authenticated",
-  email: "manager@cyclingzone.test",
-  user_metadata: { team_name: "E2E Racing" },
-  app_metadata: {},
-  created_at: "2026-05-13T00:00:00.000Z",
-};
+import { TEST_USER } from "./previewUser.ts";
+
+export { TEST_USER };
 
 export const TEST_TEAM = {
   id: "team-e2e",
@@ -267,7 +261,7 @@ export const ROADMAP_ITEMS = [
   },
   // #6150 (roadmap-hub): et punkt pr. fane, så preview viser alle fem faner med
   // indhold. Eksempeltekst, ikke et roadmap-tilsagn.
-  { id: "rm-plan-1", engine: "training", sort_order: 1, title_en: "Example planned item.", title_da: "Eksempel på et planlagt punkt.", approved: true, status: "planned", horizon: "next_week", beta_since: null, beta_soon: false, live_soon: false, created_at: "2026-09-20T00:00:00Z", shipped_at: null },
+  { id: "rm-plan-1", engine: "training", sort_order: 1, title_en: "Example planned item.", title_da: "Eksempel på et planlagt punkt.", approved: true, status: "planned", horizon: "2026-W49", beta_since: null, beta_soon: false, live_soon: false, created_at: "2026-09-20T00:00:00Z", shipped_at: null },
   { id: "rm-plan-2", engine: "club", sort_order: 9, title_en: "Example item for later.", title_da: "Eksempel på et senere punkt.", approved: true, status: "planned", horizon: "q1_2027", beta_since: null, beta_soon: false, live_soon: false, created_at: "2026-09-20T00:00:00Z", shipped_at: null },
   { id: "rm-wip-1", engine: "races", sort_order: 1, title_en: "Example item in progress.", title_da: "Eksempel på et punkt i gang.", approved: true, status: "in_progress", horizon: "season_5", beta_since: null, beta_soon: true, live_soon: false, created_at: "2026-09-20T00:00:00Z", shipped_at: null },
   { id: "rm-beta-1", engine: "training", sort_order: 2, title_en: "Example item in beta.", title_da: "Eksempel på et punkt i beta.", approved: true, status: "in_progress", horizon: "season_5", beta_since: "2026-09-27T00:00:00Z", beta_soon: false, live_soon: true, created_at: "2026-09-20T00:00:00Z", shipped_at: null },
@@ -1432,11 +1426,11 @@ export const SEED_SELECTION = {
 // klatreren topper), etape 2 er kuperet. Uden variation ville kolonnen se ud
 // som loebs-snittet skrevet fem gange — praecis det den IKKE er.
 const INTENTION_RIDERS = [
-  { rider_id: RIDERS[0].id, name: `${RIDERS[0].firstname} ${RIDERS[0].lastname}`, race_role: "captain", abandoned: false, fit: 81, stage_fit: { 1: 58, 2: 79, 3: 92, 4: 61, 5: 88 }, form: 74, fatigue: 22 },
-  { rider_id: "rider-97", name: "Théo Journal", race_role: "hunter", abandoned: false, fit: 68, stage_fit: { 1: 64, 2: 81, 3: 55, 4: 67, 5: 59 }, form: 66, fatigue: 31 },
-  { rider_id: "rider-96", name: "Eskil Damgaard", race_role: "helper", abandoned: false, fit: 54, stage_fit: { 1: 49, 2: 57, 3: 62, 4: 51, 5: 60 }, form: 71, fatigue: 18 },
-  { rider_id: "rider-95", name: "Ruben Halvorsen", race_role: "sprint_captain", abandoned: false, fit: 47, stage_fit: { 1: 86, 2: 44, 3: 21, 4: 83, 5: 26 }, form: 58, fatigue: 44 },
-  { rider_id: "rider-98", name: "Malthe Juul", race_role: "helper", abandoned: true, fit: 39, stage_fit: { 1: 42, 2: 38, 3: 35, 4: 44, 5: 33 }, form: 52, fatigue: 61 },
+  { rider_id: RIDERS[0].id, name: `${RIDERS[0].firstname} ${RIDERS[0].lastname}`, race_role: "captain", abandoned: false, fit: 81, stage_fit: { 1: 58, 2: 79, 3: 92, 4: 61, 5: 88 }, form: 74, fatigue: 22, nationality_code: "IT", rating: 78 },
+  { rider_id: "rider-97", name: "Théo Journal", race_role: "hunter", abandoned: false, fit: 68, stage_fit: { 1: 64, 2: 81, 3: 55, 4: 67, 5: 59 }, form: 66, fatigue: 31, nationality_code: "FR", rating: 71 },
+  { rider_id: "rider-96", name: "Eskil Damgaard", race_role: "helper", abandoned: false, fit: 54, stage_fit: { 1: 49, 2: 57, 3: 62, 4: 51, 5: 60 }, form: 71, fatigue: 18, nationality_code: "DK", rating: 69 },
+  { rider_id: "rider-95", name: "Ruben Halvorsen", race_role: "sprint_captain", abandoned: false, fit: 47, stage_fit: { 1: 86, 2: 44, 3: 21, 4: 83, 5: 26 }, form: 58, fatigue: 44, nationality_code: "NO", rating: 74 },
+  { rider_id: "rider-98", name: "Malthe Juul", race_role: "helper", abandoned: true, fit: 39, stage_fit: { 1: 42, 2: 38, 3: 35, 4: 44, 5: 33 }, form: 52, fatigue: 61, nationality_code: "DK", rating: 63 },
 ];
 
 // Femtrins-vokabularet, i skala-raekkefoelge — praecis det serveren sender naar
@@ -1583,6 +1577,7 @@ export const SEED_ACADEMY = {
   // #932 S7: senior-cap-tæller til promote/demote-confirm-dialogerne.
   seniorCount: 18,
   seniorMax: 30,
+  clubCapacity: { used: 20, max: 60 },
   roster: [
     {
       id: "acad-r1",

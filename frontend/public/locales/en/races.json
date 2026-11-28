@@ -1,4 +1,102 @@
 {
+  "racePageV6": {
+    "tab": {
+      "results": "Results",
+      "stage": "Stage",
+      "story": "Story",
+      "tactics": "Tactics",
+      "team": "Team",
+      "start": "Start list"
+    },
+    "mode": { "aria": "Stage view", "story": "Story · film and report", "results": "Results · full list" },
+    "hero": {
+      "stageLocks": "Stage {number} locks at {time} · {countdown}",
+      "locks": "Locks at {time} · {countdown}",
+      "notScheduled": "Stage {number} has no start time yet",
+      "gapToLead": "{gap} to the lead"
+    },
+    "strip": {
+      "earlier": "Earlier stages",
+      "later": "Later stages",
+      "you": "You #{rank}",
+      "planSaved": "Saved",
+      "planDefault": "Default plan",
+      "planNotSaved": "Not saved"
+    },
+    "route": {
+      "aria": "Stage route",
+      "km": "{km} km",
+      "gain": "{gain} m climbing",
+      "elevation": "{gain} m",
+      "climbs": "{count, plural, one {# climb} other {# climbs}}",
+      "hide": "Hide route",
+      "show": "Show route",
+      "saved": "Saved",
+      "savedHere": "Saved on this device",
+      "notSaved": "Not saved",
+      "profileTitle": "The route"
+    },
+    "yourDay": {
+      "title": "Your day"
+    },
+    "results": {
+      "notRiddenTitle": "Get ready for stage {number}",
+      "notRiddenHint": "Results show here once the stage has been ridden.",
+      "openStage": "See the stage"
+    },
+    "tacticsAfter": {
+      "title": "Your plan against what happened",
+      "metaStage": "Stage {number}",
+      "metaRace": "The race",
+      "intro": "Each step of your plan next to what the stage record shows. A step with nothing in the record is marked not seen. That does not mean it failed.",
+      "colPlan": "Your plan",
+      "colRecord": "What the record shows",
+      "step": "Step {number}",
+      "km": "km {km}",
+      "noOrders": "Your plan for this stage could not be loaded. Try again later.",
+      "mark": {
+        "notSeen": "Not seen in the record",
+        "notReached": "Not reached"
+      },
+      "line": {
+        "attackFoot": "Attacks at the foot of the last climb",
+        "attackFootNamed": "Attacks at the foot of {climb}",
+        "attackHeld": "Holds the attack to the top",
+        "attackCracked": "Runs empty after the attack and is dropped"
+      }
+    }
+  },
+  "stagePlanReady": {
+    "gc": {
+      "name": "Ride for GC",
+      "description": "The domestiques ride for your GC leader. A shared captain rides the same plan, a free role rides his own race.",
+      "named": "Ride for GC with {name}"
+    },
+    "stage": {
+      "name": "Stage win",
+      "description": "The domestiques work for the rider who suits today's route best.",
+      "named": "Stage win for {name}"
+    },
+    "sprint": {
+      "name": "Sprint",
+      "description": "The team saves him for the finish, with a train in the last 10 km.",
+      "named": "Sprint for {name}"
+    },
+    "break": {
+      "name": "Go for the break",
+      "description": "Two riders try the break. The rest ride easy."
+    },
+    "save": {
+      "name": "Save the legs",
+      "description": "Everyone rides in. The lightest of the five plans."
+    },
+    "price": {
+      "easy": "Easy",
+      "medium": "Medium",
+      "hard": "Hard",
+      "veryHard": "Very hard"
+    }
+  },
   "stagePlan": {
     "title": "Stage plan",
     "help": "Each rider gets a short plan along the route. The task switches at a climb, in the last 10 km or when he is dropped.",
@@ -40,7 +138,11 @@
     "effortNote": "The effort follows the task.",
     "huntOption": "{task} · {price}",
     "price": { "hard": "Hard" },
-    "huntNote": "Going for points: he contests the sprints or climbs on his stretch from the group he is in. A break ahead still takes the points first. The task is ridden hard and counts in his fatigue.",
+    "huntNote": "Going for sprint points: he contests the intermediate sprints on his stretch from the group he is in. A break up the road still takes the points first. Sprints he only contests because of the task add a little to his fatigue.",
+    "huntNoteKom": "KOM points only count in a break.",
+    "huntNoteEnds": "With a 'when caught' step, he rides that step if he misses the break or is caught. If he makes a later break, he still goes for the points there.",
+    "huntChoice": { "hunt_points": "Go in the break + sprint points", "hunt_kom": "Go in the break + KOM points" },
+    "huntPrice": { "sprint": "{price} + a little per sprint", "kom": "{price} + a little per climb" },
 
     "huntOffNote": "Going for points is off in this race, so he rides sheltered on that part of the plan.",
     "rulesNote": "The break can only be the first task. Grupetto, riding in and the sprint train always come last.",
@@ -135,7 +237,7 @@
       "finish": "Finish · {m} m",
       "toGoAxis": "{km} km to go",
       "drawn": "Drawn from the climbs and the total climbing. Gradients between the climbs are approximate.",
-      "legend": { "flat": "under 3 %", "band2": "3-6 %", "band3": "6-8 %", "band4": "8-10 %", "band5": "over 10 %", "down": "downhill" },
+      "legend": { "flat": "under 3 %", "band2": "3-6 %", "band3": "6-8 %", "band4": "8-10 %", "band5": "over 10 %", "down": "downhill", "cobbles": "cobbles", "gravel": "gravel" },
       "sprint": "Sprint km {km}"
     },
     "axes": {
@@ -239,7 +341,7 @@
         "incident": "{name} {kind, select, crash {crashes} mechanical {has a mechanical} other {has an incident}}{outcome, select, abandoned { and abandons} loss { and loses {loss}} other {}}",
         "climb": "Top of {name}",
         "climbFirst": "{rider} first over {name}",
-        "gap": "The gap to {group, select, rest {the peloton} other {the chase}} {dir, select, grew {grows} other {shrinks}} from {before} to {after}",
+        "gap": "{front, select, break {The break} other {The leading group}} now has {after} on {group, select, rest {the peloton} other {the chase}}",
         "split": "{count, plural, one {A group splits off} other {# groups split off}}",
         "dropped": "{count, plural, one {{names} is dropped from the break} other {{names} are dropped from the break}}",
         "formedAhead": "{count, plural, one {# rider goes clear ahead of the peloton} other {# riders go clear ahead of the peloton}}",
@@ -407,7 +509,8 @@
     "tabSelection": "Team selection",
     "tabForm": "Form plan",
     "tabStrategy": "Strategy",
-    "tabCalendar": "Calendar"
+    "tabCalendar": "Calendar",
+    "tryWorkbench": "Try the new planning page"
   },
   "seasonView": {
     "toggleSeason": "Season",
@@ -666,17 +769,6 @@
     },
     "hunterExplainer": {
       "dayLine": "Your hunter tries to get into the morning breakaway. Whether it stays away is decided by the peloton on the day.",
-      "outlook": {
-        "about": "Engine forecast: the breakaway stays away about {k} in {n} times.",
-        "under": "Engine forecast: the breakaway stays away less than {k} in {n} times.",
-        "over": "Engine forecast: the breakaway stays away more than {k} in {n} times.",
-        "stage": "Stage {stage}",
-        "reason": {
-          "nobodyChases": "Few teams have a reason to chase it.",
-          "fewChase": "One or two teams usually have a reason to chase it.",
-          "manyChase": "Several teams usually have a reason to chase it."
-        }
-      },
       "candidatesHint": "Ranked by aggression: the urge to attack and commit to a move.",
       "noCandidates": "Pick riders for this race to see your best hunters.",
       "aggression": "Aggression",
@@ -831,7 +923,7 @@
     "type": {
       "Klassement": {
         "label": "General classification",
-        "desc": "GC placement in stage races"
+        "desc": "General classification placing in stage races"
       },
       "Klassiker": {
         "label": "Classics",
@@ -1037,6 +1129,7 @@
     "helpRaceDay": "The role runs all race. The intention is what you want from him on race day.",
     "colRider": "Rider",
     "colRole": "Role",
+    "colRating": "Rating",
     "colIntention": "Intention · stage {number}",
     "colIntentionRaceDay": "Intention · race day",
     "allRace": "All race",
@@ -1062,6 +1155,7 @@
     "line": "Default {role}. Today: {today}.",
     "riderAbandoned": "Out of the race",
     "copyToStage": "Copy to stage {number}",
+    "copyToStages": "Copy to stages {numbers}",
     "save": "Save stage {number}",
     "saveRaceDay": "Save race day",
     "saving": "Saving…",
@@ -1138,7 +1232,8 @@
 
       "stage_plan_hunt_no_climb": "Going for KOM points needs a categorised climb on his stretch. Pick another task or change the switch point.",
 
-      "stage_plan_hunt_after_dropped": "A rider can't go for points once he is dropped. Pick another task for that step."
+      "stage_plan_hunt_after_dropped": "A rider can't go for points once he is dropped. Pick another task for that step.",
+      "stage_plan_hunt_needs_breakaway": "Going for points with the break only works on the break step, the first one. Pick a 'Go in the break +' line and save again."
     }
   },
   "tacticsOrders": {
@@ -1563,7 +1658,8 @@
       "points": "Points",
       "mountain": "Mountain",
       "young": "Youth",
-      "team": "Teams"
+      "team": "Teams",
+      "passages": "Sprints & climbs"
     },
     "teamFilter": {
       "label": "Team",
@@ -1692,6 +1788,10 @@
         "all_out_cracked": "{rider} goes all out and runs empty on the last climb.",
         "attack_gain": "{rider} attacks on the last climb and gains time.",
         "attack_cracked": "{rider} attacks and runs empty on the last climb.",
+        "climb_attack_start": "{rider} attacks at the foot of the last climb.",
+        "climb_attack_start_named": "{rider} attacks at the foot of {climb}.",
+        "climb_attack_held": "{rider} holds the attack to the top and has gained time on the climb.",
+        "climb_attack_cracked": "{rider} has run empty after the attack and is dropped.",
         "bad_day_fatigue": "{rider} had a bad day. The hard days before caught up with him.",
         "bad_day_form": "{rider} had a bad day. He was short of form.",
         "bad_day_illness": "{rider} had a bad day. He was feeling ill.",
@@ -2147,6 +2247,10 @@
     "table": {
       "prizePoints": "Prize points",
       "jerseyPoints": "Jersey points",
+      "colPos": "Pos",
+      "colRider": "Rider",
+      "colTeam": "Team",
+      "colTime": "Time",
       "prizePointsShort": "Prize",
       "jerseyPointsShort": "Jersey"
     },
@@ -2165,8 +2269,9 @@
     "bestRiders": "Best riders",
     "bestRidersSub": "Accumulated across all editions",
     "noResultsYet": "No results yet",
-    "statGc": "{count} GC",
-    "statStageWins": "{count} stage wins",
+    "statGc": "{count, plural, one {# overall win} other {# overall wins}}",
+    "statPoints": "{count, plural, one {# point} other {# points}}",
+    "statStageWins": "{count, plural, one {# stage win} other {# stage wins}}",
     "statTop3": "{count} top-3",
     "noWins": "No wins",
     "accumulatedTitle": "Accumulated points total",

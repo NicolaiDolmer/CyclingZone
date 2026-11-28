@@ -18,6 +18,8 @@ import { copenhagenDateString } from "./copenhagenTime.js";
 import { RACE_V3_TUNING } from "./raceRoles.js";
 import { TRAINING_FOCUSES } from "./training.js";
 import { trainingQualityForWindow } from "./racePeaks.js";
+import { isTrainingPeakFromTicksEnabled, TRAINING_RUNS_FROM_TICKS_RPC } from "./trainingHistoryFromTicks6490.js";
+import { fetchAllRows } from "./supabasePagination.js";
 
 const DAY_MS = 86_400_000;
 
@@ -144,16 +146,44 @@ export function aggregateDemandVector(stageProfiles) {
  * Indlæs de involverede holds training_day_runs i et dato-interval → normaliseret
  * form { team_id, ord, riderMap: Map(rider_id → {status, focus}) }. report.riders
  * pakkes ud pr. dag, så orkestratoren kan slå en rytters dag-entry op i O(1).
- * @param {{supabase, teamIds:string[], startDate:string, endDate:string}} args
+ *
+ * #8180: `allRows` (kun sand for et løb stemplet ved start, peakLeadupAllRows8180Flag.js) læser
+ * kopien side for side i en fast rækkefølge, så intet hold afkortes ved PostgRESTs rækkeloft.
+ * Uden den er læsningen præcis main's (ét kald, også loftet), så slukket er bit-identisk.
+ * @param {{supabase, teamIds:string[], startDate:string, endDate:string, fromTicks?:boolean, allRows?:boolean}} args
  * @returns {Promise<Array<{team_id:string, ord:number, riderMap:Map}>>}
  */
-export async function loadTeamTrainingRuns({ supabase, teamIds, startDate, endDate }) {
+export async function loadTeamTrainingRuns({ supabase, teamIds, startDate, endDate, fromTicks, allRows = false }) {
   const out = [];
   const ids = [...new Set(teamIds || [])];
   if (!ids.length || !startDate || !endDate) return out;
+  // #6490 trin c: med SIN EGEN kontakt (training_peak_from_ticks_6490) tændt kommer status og focus
+  // fra kvitteringerne (samme rækker, låst rytterliste). Træningssidens kontakt påvirker aldrig
+  // motorens input. Slukket = præcis main-læsningen (ét kald, ingen sortering, ingen paginering,
+  // også rækkeloftet: #8180). `fromTicks` kan injiceres i prøver.
+  const useTicks = fromTicks ?? await isTrainingPeakFromTicksEnabled(supabase, { fresh: true });
   for (let i = 0; i < ids.length; i += IN_CHUNK) {
     const slice = ids.slice(i, i + IN_CHUNK);
-    const { data, error } = await supabase
+    // Den nye vej pagineres med en stabil rækkefølge, så et stort felt aldrig afkortes
+    // ved PostgRESTs rækkeloft (den gamle læsning er én side, uændret).
+    const { data, error } = useTicks
+      ? await fetchAllRows(() => supabase
+        .rpc(TRAINING_RUNS_FROM_TICKS_RPC, { p_team_ids: slice, p_since: startDate, p_until: endDate, p_slim: true })
+        .select("team_id, tick_date, report")
+        .order("team_id").order("tick_date").order("game_day").order("id"))
+        .then((rows) => ({ data: rows, error: null }), (err) => ({ data: null, error: err }))
+      : allRows === true
+        // #8180: samme rækker og kolonner som main's kald, men alle sider. id er primærnøglen, så
+        // rækkefølgen er total og ingen række kan tabes eller gentages på en sidegrænse.
+        ? await fetchAllRows(() => supabase
+          .from("training_day_runs")
+          .select("team_id, tick_date, report")
+          .in("team_id", slice)
+          .gte("tick_date", startDate)
+          .lt("tick_date", endDate)
+          .order("team_id").order("tick_date").order("game_day").order("id"))
+          .then((rows) => ({ data: rows, error: null }), (err) => ({ data: null, error: err }))
+        : await supabase
       .from("training_day_runs")
       .select("team_id, tick_date, report")
       .in("team_id", slice)
@@ -250,6 +280,9 @@ export async function resolvePeakTrainingQualities({
   peakPlansByRider,
   tuning = RACE_V3_TUNING,
   focusAbilitiesMap = TRAINING_FOCUSES,
+  // #8180: kun sand for et løb stemplet ved start (raceRunner). Slukket får loaderen præcis de samme
+  // argumenter som før, så også injicerede loadere ser det uændrede kald.
+  allRows = false,
   loadTeamTrainingRuns: loadRunsFn = loadTeamTrainingRuns,
   loadRiderConditions: loadCondFn = loadRiderConditions,
   loadTargetRaceDemands: loadDemandsFn = loadTargetRaceDemands,
@@ -280,7 +313,7 @@ export async function resolvePeakTrainingQualities({
   const endDate = ordinalToDateString(maxWinStart); // eksklusiv: optakt slutter dagen før vinduets start
 
   const [runs, condByRider, demandByRace] = await Promise.all([
-    loadRunsFn({ supabase, teamIds: [...teamIds], startDate, endDate }),
+    loadRunsFn({ supabase, teamIds: [...teamIds], startDate, endDate, ...(allRows === true ? { allRows: true } : {}) }),
     loadCondFn({ supabase, riderIds: [...riderIds] }),
     loadDemandsFn({ supabase, raceIds: [...raceIds] }),
   ]);

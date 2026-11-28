@@ -35,11 +35,12 @@
 //     pagehide/sendBeacon-flush. Et $pageview fra en besøgende der forlader
 //     siden hurtigt ville gå tabt. Derfor flushAt: 1 — hvert event sendes med
 //     det samme, samme adfærd som posthog-js.
-//   - lite sender ikke kampagne-parametre (utm_*/gclid/…) automatisk. De
-//     tilføjes her i CAMPAIGN_PARAMS-hjælperen, så PostHogs kanal- og
-//     UTM-opdelinger stadig virker.
+//   - lite tilføjer ikke kampagne-UTM automatisk. Vi tilføjer de tilladte
+//     felter som del af capture.
 
 import { isLikelyAutomation, isPrerendering } from "./clarityBotSignals.js";
+import { registerPosthogCapture } from "./posthogCapture.ts";
+import { CLICK_ID_KEYS, UTM_KEYS, getLegacyCampaignParams } from "./attribution.js";
 
 // import.meta.env optional-chained så modulet kan importeres i node --test,
 // jf. konventionen i trafficBeacon.js / clarityIntegration.jsx.
@@ -57,8 +58,10 @@ const PROJECT_KEY = import.meta.env?.VITE_POSTHOG_KEY;
 // Relativ sti = samme origin = ingen adblocker-liste rammer den. Rewrites i
 // frontend/vercel.json sender /ingest videre til EU-cloud'en.
 const API_HOST = "/ingest";
+const WEB_VITAL_EVENT = "web_vital_measured";
 
 export const POSTHOG_ENABLED = Boolean(import.meta.env?.PROD) && Boolean(PROJECT_KEY);
+export const POSTHOG_CAPTURE_READY = "cz:posthog-capture-ready";
 
 // --- Gaten (ejer 6/10) ------------------------------------------------------
 // PostHog kører for alle UNDTAGEN dem der aktivt har afvist analytics.
@@ -114,6 +117,7 @@ let posthogStarted = false;
 let posthogOptedOut = false;
 // Den UUID klienten er identify'et som i denne page load (null = anonym).
 let identifiedUserId = null;
+let identifiedAttribution = null;
 // Bruger-events (logEvent-spejlingen) der kom FØR identify. De bindes til den
 // rigtige person ved at vente på identify i stedet for at gå afsted på den
 // anonyme memory-id. Kun i hukommelsen; ryddes ved opt-out/reset.
@@ -137,37 +141,51 @@ export function isPosthogCapturing() {
   return posthogStarted && Boolean(client) && !posthogOptedOut;
 }
 
-// Kampagne-parametre. posthog-js læste dem selv af URL'en og hængte dem på hvert
-// event; lite gør ikke, så listen er PostHogs egen (den delmængde der driver
-// kanal- og UTM-opdelingerne i Web Analytics). Læses ved hvert capture, præcis
-// som posthog-js gjorde — en SPA-navigation kan skifte query-strengen.
-//
-// BEMÆRK: person-egenskaberne $initial_utm_* (posthog-js' $set_once ved første
-// besøg) er bevidst IKKE genskabt. Sandheden om signup-attribution er tabellen
-// signup_attribution i Postgres (#4321); PostHog-kopien skal kunne opdele
-// events på kampagne, ikke eje attributionen.
-const CAMPAIGN_PARAMS = Object.freeze([
-  "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term",
-  "gclid", "gad_source", "fbclid", "msclkid", "ttclid", "twclid", "li_fat_id",
-]);
+// Campaign tags on a landing page describe that visit. The journey events
+// carry the first touch associated with the authenticated account instead.
+const FIRST_TOUCH_EVENTS = new Set(["signup", "team_created", "first_training"]);
+const FIRST_TOUCH_KEYS = UTM_KEYS.filter((key) => key !== "utm_term");
 
-function campaignProperties() {
-  if (typeof window === "undefined" || !window.location?.search) return null;
-  let params;
-  try {
-    params = new URLSearchParams(window.location.search);
-  } catch {
-    return null;
+function firstTouchProperties(attribution) {
+  const properties = {};
+  const legacyParams = getLegacyCampaignParams(attribution);
+  for (const key of FIRST_TOUCH_KEYS) {
+    const value = legacyParams?.get(key) || attribution?.[key];
+    if (typeof value === "string" && value.trim()) properties[key] = value.trim().slice(0, 200);
   }
-  let found = null;
-  for (const key of CAMPAIGN_PARAMS) {
+  return properties;
+}
+
+export function buildPosthogEventProperties(name, properties, attribution, search) {
+  if (FIRST_TOUCH_EVENTS.has(name)) {
+    const firstTouch = firstTouchProperties(attribution);
+    return Object.keys(firstTouch).length
+      ? { ...properties, ...firstTouch, $set_once: firstTouch }
+      : { ...properties };
+  }
+
+  const params = new URLSearchParams(search);
+  const contextualUtms = {};
+  for (const key of UTM_KEYS) {
     const value = params.get(key);
-    if (value) {
-      found = found || {};
-      found[key] = value;
-    }
+    if (value) contextualUtms[key] = value.slice(0, 200);
   }
-  return found;
+  return { ...properties, ...contextualUtms };
+}
+
+function stripClickIdsFromPosthogUrls(event) {
+  for (const key of ["$current_url", "$referrer"]) {
+    const value = event.properties?.[key];
+    if (typeof value !== "string" || !value) continue;
+    try {
+      const url = new URL(value);
+      if (CLICK_ID_KEYS.some((id) => url.searchParams.has(id))) {
+        for (const id of CLICK_ID_KEYS) url.searchParams.delete(id);
+        event.properties[key] = url.href;
+      }
+    } catch { /* an empty or non-URL referrer has no query to redact */ }
+  }
+  return event;
 }
 
 // #5162 (K3): frontend-releasens indholds-id (<meta name="cz-frontend">) på
@@ -186,9 +204,9 @@ function frontendIdProperty() {
 }
 
 function capture(name, properties) {
-  const campaign = campaignProperties();
-  const release = frontendIdProperty();
-  client.capture(name, campaign || release ? { ...(properties || {}), ...campaign, ...release } : (properties || {}));
+  const eventProperties = name === WEB_VITAL_EVENT ? properties
+    : buildPosthogEventProperties(name, properties, identifiedAttribution, globalThis.window?.location?.search);
+  client.capture(name, { ...eventProperties, ...frontendIdProperty() });
 }
 
 // optIn()/optOut() er async i core'en, men laver kun en synkron
@@ -219,6 +237,14 @@ function shouldSkipForAutomation() {
 // PostHog-konstruktøren); vagtet runtime i posthogIntegration.test.js.
 function memoryOnlyClass(PostHog) {
   return class MemoryOnlyPostHog extends PostHog {
+    fetch(url, options) {
+      // Core's uncompressed batch has no keepalive by default. Web Vitals
+      // emits final samples as the document is hidden or navigated away.
+      const body = options?.body;
+      const isVitalBatch = typeof body === "string" && body.length <= 16_000 && body.includes('"event":"' + WEB_VITAL_EVENT + '"');
+      return super.fetch(url, isVitalBatch ? { ...options, keepalive: true } : options);
+    }
+
     constructor(apiKey, options) {
       super(apiKey, options);
       this.czConstructed = true;
@@ -263,6 +289,7 @@ export const POSTHOG_OPTIONS = Object.freeze({
   // payloaden er et enkelt event ad gangen — komprimeringen ville spare
   // nogle hundrede bytes mod en uverificeret proxy-antagelse.
   disableCompression: true,
+  before_send: stripClickIdsFromPosthogUrls,
 });
 
 // Bygger klienten. Adskilt fra startPosthog() så testen kan køre den mod den
@@ -281,6 +308,7 @@ export async function startPosthog() {
     // kører allerede, men står opted out. Uden dette ville den tavst blive
     // ved med at kassere events.
     optIn();
+    if (typeof window !== "undefined" && isPosthogCapturing()) window.dispatchEvent(new Event(POSTHOG_CAPTURE_READY));
     return;
   }
   if (shouldSkipForAutomation()) return;
@@ -301,6 +329,7 @@ export async function startPosthog() {
     // (core læser `getPersistedProperty(OptedOut) ?? !defaultOptIn`).
     optIn();
     posthogStarted = true;
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(POSTHOG_CAPTURE_READY));
   } catch (err) {
     console.error("posthog init failed:", err);
   }
@@ -334,12 +363,27 @@ export function capturePosthogEvent(name, properties, { userId } = {}) {
   } catch { /* best-effort — spejlingen må aldrig påvirke spillet */ }
 }
 
+// LCP can become final before the SDK or account gate is ready.
+export function capturePosthogWebVital(properties, userId, canSend) {
+  if (!POSTHOG_ENABLED || !userId || posthogOptedOut || !canSend()) return;
+  const id = String(userId);
+  if (!isPosthogCapturing() || identifiedUserId !== id) {
+    if (pendingUserEvents.length < MAX_PENDING_USER_EVENTS) {
+      pendingUserEvents.push({ userId: id, name: WEB_VITAL_EVENT, properties, canSend });
+    }
+    return;
+  }
+  try {
+    capture(WEB_VITAL_EVENT, properties);
+  } catch { /* best-effort: telemetry must not interrupt the app */ }
+}
+
 function flushPendingUserEvents() {
   const queued = pendingUserEvents.splice(0, pendingUserEvents.length);
   for (const ev of queued) {
     // Events fra en anden bruger (logout/login på samme fane før identify)
     // smides væk frem for at blive bundet til den forkerte person.
-    if (ev.userId !== identifiedUserId) continue;
+    if (ev.userId !== identifiedUserId || (ev.canSend && !ev.canSend())) continue;
     try {
       capture(ev.name, ev.properties);
     } catch { /* best-effort */ }
@@ -350,12 +394,13 @@ function flushPendingUserEvents() {
 // få e-mail eller andet der kan læses som PII i en tredjeparts UI.
 // Kaldes ved HVER page load efter login: memory-persistence giver en ny anonym
 // id pr. load, og identify er det der binder brugerens sessioner sammen.
-export function identifyPosthog(userId) {
+export function identifyPosthog(userId, accountAttribution) {
   if (!isPosthogCapturing() || !userId) return;
   const id = String(userId);
   try {
     client.identify(id);
     identifiedUserId = id;
+    identifiedAttribution = firstTouchProperties(accountAttribution);
   } catch { /* best-effort — identify må aldrig bryde brugerflowet */ }
   if (identifiedUserId === id) flushPendingUserEvents();
 }
@@ -364,6 +409,7 @@ export function identifyPosthog(userId) {
 // der lige loggede ud (delte enheder).
 export function resetPosthog() {
   identifiedUserId = null;
+  identifiedAttribution = null;
   pendingUserEvents.length = 0;
   if (!posthogStarted || !client) return;
   try {
@@ -384,3 +430,5 @@ export function optOutPosthog() {
     Promise.resolve(client.optOut()).catch(() => {});
   } catch { /* best-effort */ }
 }
+
+registerPosthogCapture({ isCapturing: isPosthogCapturing, capture: capturePosthogEvent });

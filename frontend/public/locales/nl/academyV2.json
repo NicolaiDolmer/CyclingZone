@@ -1,0 +1,47 @@
+{
+  "v2": {
+    "overview": "Overzicht van de academie",
+    "tabsLabel": "Onderdelen van de academie",
+    "tabs": {
+      "intake": "Instroom van deze week",
+      "talents": "Jouw talenten",
+      "ledger": "Academieboekhouding",
+      "profileAndAge": "Profiel en leeftijd",
+      "profile": "Profiel"
+    },
+    "stats": {
+      "intake": "Instroom",
+      "junior": "Juniorenploeg",
+      "u23": "U23-ploeg",
+      "talents": "Talenten",
+      "ageFocus": "Leeftijdsfocus",
+      "full": "Vol"
+    },
+    "squad": {
+      "junior": "Junioren",
+      "u23": "U23"
+    },
+    "landsOn": "Komt in de {squad}-ploeg",
+    "talents": {
+      "colNation": "Nationaliteit",
+      "colRider": "Renner",
+      "colType": "Rennerstype",
+      "colSquad": "Ploeg",
+      "colAge": "Leeftijd",
+      "colPrognosis": "Prognose",
+      "count": "{count, plural, one {# talent} other {# talenten}}",
+      "emptyTitle": "Nog geen talenten",
+      "emptyBody": "Renners die je uit de instroom tekent, staan hier met hun rennerstype.",
+      "emptyAction": "Naar de instroom van deze week",
+      "errorTitle": "Je talenten konden niet worden geladen",
+      "errorBody": "Probeer het zo opnieuw. Je selecties zijn ongewijzigd."
+    },
+    "age": {
+      "label": "Leeftijdsfocus",
+      "mixed": "Gemengd",
+      "intro": "Kies een leeftijd om de kans daarop bij de wekelijkse instroom te vergroten. Gemengd gebruikt de gebruikelijke trekking. Andere leeftijden blijven mogelijk.",
+      "inline": "leeftijdsfocus {focus}",
+      "errorTitle": "Het academieprofiel kon niet worden geladen"
+    }
+  }
+}

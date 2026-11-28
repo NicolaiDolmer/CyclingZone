@@ -25,6 +25,7 @@ import { validateDevelopmentXpParams, type DevelopmentXpParams } from "./develop
 import { validateParams as validatePotentialEstimateParams } from "./potentialEstimate.js";
 import { validateRaceDayRoleYieldParams } from "./raceDayRoleYieldParams.js";
 import { validateTalentMarksParams } from "./talentMarksParams.js";
+import { validatePlanningExpectedLoadThresholds } from "./planningExpectedLoad7535Params.js";
 import { parseWeeklyEngineDriftThresholds, type WeeklyEngineDriftThresholds } from "./weeklyEngineDriftThresholds.ts";
 
 export interface TalentMarksParams {
@@ -49,6 +50,16 @@ export interface PrivateConfigKeySpec<T> {
 }
 
 export const PRIVATE_CONFIG_KEYS = Object.freeze({
+  academy_age_focus_params: Object.freeze({
+    description: "Aldersfokus i akademiets ugentlige træk (#6944).",
+    private: true,
+    parse: (raw: unknown): { share: number } | null => {
+      const share = (raw as { share?: unknown } | null)?.share;
+      return typeof share === "number" && Number.isFinite(share) && share > 0 && share < 1
+        ? { share }
+        : null;
+    },
+  }) as PrivateConfigKeySpec<{ share: number }>,
   development_curve_b_params: Object.freeze({
     description: "Kurve B's kalibrering (#3564). Læses af developmentCurveBFlag.ts.",
     private: true,
@@ -95,6 +106,11 @@ export const PRIVATE_CONFIG_KEYS = Object.freeze({
     private: true,
     parse: validatePotentialEstimateParams,
   }) as PrivateConfigKeySpec<Record<string, unknown>>,
+  planning_expected_load_7535: Object.freeze({
+    description: "Grænserne bag belastningsordene let/mellem/hård på planlægningssiden (#7535/#8294). Læses af planningExpectedLoad7535.js.",
+    private: true,
+    parse: validatePlanningExpectedLoadThresholds,
+  }) as PrivateConfigKeySpec<{ lightBelow: number; hardFrom: number }>,
 });
 
 export type PrivateConfigKey = keyof typeof PRIVATE_CONFIG_KEYS;
@@ -207,9 +223,14 @@ export async function readPrivateConfig<T = unknown>(
   return (await readPrivateConfigEntry<T>(supabase, key, options)).value;
 }
 
+// #7982: a short-lived read wrapper around a client (the Train now press) names the client it
+// wraps here, so the cache stays the wrapped client's own, exactly as without the wrapper.
+export const CACHE_OWNER_CLIENT = Symbol.for("cyclingzone.cacheOwnerClient");
+
 function cacheFor(client: object): Map<string, CacheEntry> {
-  let map = cacheByClient.get(client);
-  if (!map) { map = new Map(); cacheByClient.set(client, map); }
+  const owner = ((client as Record<symbol, unknown>)[CACHE_OWNER_CLIENT] as object | undefined) ?? client;
+  let map = cacheByClient.get(owner);
+  if (!map) { map = new Map(); cacheByClient.set(owner, map); }
   return map;
 }
 

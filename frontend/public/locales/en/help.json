@@ -42,6 +42,10 @@
     },
     "board": {
       "label": "Board",
+      "afterBreak": {
+        "title": "A fresh start after a break",
+        "text": "When your club returns from a break, the board lifts the penalties it imposed before you left. The board starts assessing your club again the following season."
+      },
       "whatBoard": {
         "title": "What does the board do?",
         "text": "The board sets targets for your team and follows your season live: satisfaction now updates after every race weekend (it moves at most 5 points per weekend) towards what a full season evaluation would give. Satisfaction determines your sponsor modifier, i.e. how much of the sponsor income gets paid out, and the modifier follows satisfaction live. Hard consequences (salary cap, signing restriction, forced sale) are only evaluated at two predictable checkpoints: mid-season and season end. You cannot be fired; consequences are graduated and always predictable. You can follow this race by race in the plan details on the Board page, where a weekend-by-weekend history shows whether satisfaction went up or down and which goal area drove it."
@@ -153,9 +157,9 @@
         "steps": [
           "A gold button appears on the Board page when the meeting is ready. Before that there is no button, not a greyed-out one.",
           "You pick a focus first. Changing focus makes the board rebuild its proposal around it, and any adjustments you had already made start over.",
-          "The proposal is 3 to 5 targets. Each one can be kept as it stands, made easier, or stretched. A stretched target pays more confidence if you make it and costs more if you miss it.",
+          "The board proposes 3 to 5 goals. Choose Easier, Keep or Harder. Harder raises the target. The board updates your confidence based on how you do across the whole mandate.",
           "You get a set number of adjustments per meeting, shown at the top. A board that is confident in you grants more of them and stretches further in its counter-offers.",
-          "The board may propose a new milestone for the club vision, with the season it should be reached in. Accept it or decline it.",
+          "The board may propose a new milestone for the club vision. Accept it and you gain confidence if you reach it by the end of the target season. If you miss it, you lose confidence once. You can also decline.",
           "You get one request per meeting. A refusal always comes back with a counter-offer, never a flat no.",
           "Sign, and the mandate is active for the season. Until it is signed it stays a proposal. After you sign, the board does not change it. The only thing that can be added is a bonus offer, and only if you accept it yourself.",
           "If you never answer, the board signs its own proposal for you when the deadline shown at the top of the meeting runs out. You keep the mandate, you just did not shape it."
@@ -225,6 +229,10 @@
       "squadAndAuctions": {
         "title": "Squad size and auctions",
         "text": "Squad limits still apply per division. Active auctions where you lead reserve both balance and a potential squad slot, so you can't lead more auctions than your squad can hold."
+      },
+      "availableBalance": {
+        "title": "Available balance",
+        "text": "Your available balance is what you can spend after allowing for leading bids and active automatic bids."
       }
     },
     "transfers": {
@@ -240,6 +248,10 @@
       "sellOnTransferList": {
         "title": "Sell via the transfer list",
         "text": "You can list your own riders for sale at a fixed asking price, either from My Squad or directly from the rider's profile page. While a rider is listed, you can edit the asking price or remove the listing at any time, both from the Transfers page and from the rider's profile. Buyers can sort or filter the market by asking price, in addition to sorting by newest listings."
+      },
+      "autoAcceptPrice": {
+        "title": "Auto-accept price: bids at your price start an auction",
+        "text": "When you list a rider, you can also set an optional auto-accept price, at least as high as the asking price. When an auto-accept price is shown to you, you can negotiate below it or start a public auction with a bid at that price or above: the buyer chooses the length (30 minutes to 24 hours of active time, 08-24) and sees the exact end time, and other managers can bid. The sale is binding for you. While a bid leads, its amount is reserved and reduces what you can spend on other purchases. Changing the auto-accept price never turns existing bids into an auction, but when the auto-accept price is visible to the buyer, an open negotiation at or above the new price can no longer be accepted: the buyer has to start the auction from the listing. This works for all your riders, including academy, U23 and junior riders. An academy rider sold this way moves to the buyer's senior squad."
       },
       "bulkEditPrices": {
         "title": "Editing many prices at once",
@@ -279,6 +291,10 @@
       "midRaceTransfers": {
         "title": "Trades during an active stage race",
         "text": "If a rider is traded (transfer, swap or auction) while he is mid-way through an active stage race, the deal and payment complete immediately, but he finishes the race for his selling team and joins his new team right after the finish. His profile shows the upcoming team in the meantime, and he cannot be traded again until the move completes. Races that have not started yet are unaffected: the rider moves instantly. A race day already used for the previous team stays occupied after the move. He can enter races on later race days."
+      },
+      "midRaceTransfersEscrow": {
+        "title": "Trades during an active stage race",
+        "text": "If a rider is traded (transfer, swap or auction) while he is mid-way through an active stage race, the buyer pays immediately, but the seller's money is locked until the rider changes teams. He finishes the race for his selling team and joins his new team right after the finish, and at that moment the money is paid out to the seller. Until then the amount shows as locked under the balance and on Finance under Locked until transfer. His profile shows the upcoming team in the meantime, and he cannot be traded again until the move completes. If he is released before he changes teams, the buyer gets the money back. Races that have not started yet are unaffected: the rider moves and the seller is paid instantly. A race day already used for the previous team stays occupied after the move. He can enter races on later race days."
       },
       "negotiation": {
         "title": "Back-and-forth negotiation",
@@ -681,283 +697,283 @@
             "Type and signature"
           ],
           [
-            "Tour des Volcans d'Auvergne (Div. 1)",
+            "Tour des Volcans d'Auvergne (Division 1)",
             "Climbers' race · Summit finish on Puy de Chalardès"
           ],
           [
-            "La Course au Soleil (Div. 1)",
+            "La Course au Soleil (Division 1)",
             "All-round · Summit finish on Col de la Brasque + flat time trial"
           ],
           [
-            "Tour of South Australia (Div. 1)",
+            "Tour of South Australia (Division 1)",
             "Climbers' race · Summit finish on Mount Kerrawong"
           ],
           [
-            "Tour du Hedjaz (Div. 1)",
+            "Tour du Hedjaz (Division 1)",
             "Sprinters' race · Climb: Aqabat Nuwayma"
           ],
           [
-            "Giro delle Alpi Orientali (Div. 1)",
+            "Giro delle Alpi Orientali (Division 1)",
             "Mountains first · Summit finish on Monte Zoncolaro"
           ],
           [
-            "Tour de la Haute-Savoie (Div. 1)",
+            "Tour de la Haute-Savoie (Division 1)",
             "Gravel race · Gravel sector: Piste des Aravis Blanches + gravel sector: Chemin du Plan-Bois on the last stage"
           ],
           [
-            "Volta Catalana (Div. 1)",
+            "Volta Catalana (Division 1)",
             "Hilly race · Uphill finish on Coll de Montbrú"
           ],
           [
-            "Vuelta al Alto Aragón (Div. 1)",
+            "Vuelta al Alto Aragón (Division 1)",
             "Sprinters' race · Climb: Alto de Monegrillo"
           ],
           [
-            "Tour de la Vistule (Div. 1)",
+            "Tour de la Vistule (Division 1)",
             "Climbers' race · Summit finish on Wierch Sokolnicki"
           ],
           [
-            "La Corsa dei Due Mari (Div. 1)",
+            "La Corsa dei Due Mari (Division 1)",
             "All-round · Summit finish on Monte Sassotorto + hilly time trial"
           ],
           [
-            "Vuelta Vasca (Div. 1)",
+            "Vuelta Vasca (Division 1)",
             "Hilly race · Uphill finish on Alto de Mendibeltz on the last stage"
           ],
           [
-            "Ronde van Noord-Frankrijk (Div. 1)",
+            "Ronde van Noord-Frankrijk (Division 1)",
             "Cobbles/Benelux · Cobbled sector: Pavé du Moulin-Brûlé + cobbled sector: Chemin des Quatre-Vents on the last stage"
           ],
           [
-            "Tour du Léman (Div. 1)",
+            "Tour du Léman (Division 1)",
             "Time trial race · Prologue + hilly time trial on the last stage"
           ],
           [
-            "Tour des Émirats (Div. 2)",
+            "Tour des Émirats (Division 2)",
             "All-round · Summit finish on Jebel Hafira"
           ],
           [
-            "Vuelta a Sierra Nevada (Div. 2)",
+            "Vuelta a Sierra Nevada (Division 2)",
             "Climbers' race · Summit finish on Alto de la Veletilla"
           ],
           [
-            "Vuelta a los Pirineos (Div. 2)",
+            "Vuelta a los Pirineos (Division 2)",
             "Climbers' race · Summit finish on Port de Peyrafita"
           ],
           [
-            "Giro dell'Appennino Ligure (Div. 2)",
+            "Giro dell'Appennino Ligure (Division 2)",
             "Hilly race · Climb: Salita di Monte Ravàro"
           ],
           [
-            "Tour du Massif des Vosges (Div. 2)",
+            "Tour du Massif des Vosges (Division 2)",
             "Mountains first · Summit finish on Ballon des Belles-Fées"
           ],
           [
-            "Tour des Grandes Alpes (Div. 2)",
+            "Tour des Grandes Alpes (Division 2)",
             "Climbers' race · Summit finish on Col de la Madelonne"
           ],
           [
-            "Tour of South China (Div. 2)",
+            "Tour of South China (Division 2)",
             "Sprinters' race · Climb: Qingluo Ridge"
           ],
           [
-            "Giro della Sila (Div. 2)",
+            "Giro della Sila (Division 2)",
             "Hilly race · Climb: Salita di Monte Botterello"
           ],
           [
-            "Tour du Tyrol (Div. 2)",
+            "Tour du Tyrol (Division 2)",
             "Mountains first · Summit finish on Hochtaler Joch"
           ],
           [
-            "Tour d'Anatolie (Div. 2)",
+            "Tour d'Anatolie (Division 2)",
             "Sprinters' race · Climb: Karakaya Tepesi"
           ],
           [
-            "Tour du Danube (Div. 2)",
+            "Tour du Danube (Division 2)",
             "Cobbles/Benelux · Cobbled sector: Pflasterweg Donauleiten + cobbled sector: Alte Treppelstraße on the last stage"
           ],
           [
-            "Vuelta a Somiedo (Div. 2)",
+            "Vuelta a Somiedo (Division 2)",
             "All-round · Summit finish on Alto de Valdecuerna + flat time trial"
           ],
           [
-            "Giro dell'Irpinia (Div. 2)",
+            "Giro dell'Irpinia (Division 2)",
             "Hilly race · Uphill finish on Muro di Montevergello on the last stage"
           ],
           [
-            "Tour Wallon (Div. 2)",
+            "Tour Wallon (Division 2)",
             "Cobbles/Benelux · Cobbled sector: Pavés de Thieumont + cobbled sector: Chemin de la Hulpière on the last stage"
           ],
           [
-            "Giro dell'Alta Valtellina (Div. 2)",
+            "Giro dell'Alta Valtellina (Division 2)",
             "All-round · Summit finish on Passo della Gaviola + hilly time trial"
           ],
           [
-            "Rundfahrt der Hohen Tauern (Div. 2)",
+            "Rundfahrt der Hohen Tauern (Division 2)",
             "Time trial race · Prologue + hilly time trial on the last stage"
           ],
           [
-            "Tour des Hauts Plateaux (Div. 2)",
+            "Tour des Hauts Plateaux (Division 2)",
             "Gravel race · Gravel sector: Piste des Yaks Noirs"
           ],
           [
-            "Danmark Rundt (Div. 2)",
+            "Danmark Rundt (Division 2)",
             "Time trial race · Prologue + hilly time trial on the last stage"
           ],
           [
-            "Volta ao Alentejo (Div. 2)",
+            "Volta ao Alentejo (Division 2)",
             "Sprinters' race · Climb: Alto de Monsarrinho"
           ],
           [
-            "Vuelta Valenciana (Div. 3)",
+            "Vuelta Valenciana (Division 3)",
             "All-round · Summit finish on Alto de Xorret del Pinós + flat time trial"
           ],
           [
-            "Volta Algarvia (Div. 3)",
+            "Volta Algarvia (Division 3)",
             "All-round · Summit finish on Alto do Malhãozinho + hilly time trial"
           ],
           [
-            "Volta Galega (Div. 3)",
+            "Volta Galega (Division 3)",
             "Hilly race · Uphill finish on Monte do Castrelo on the last stage"
           ],
           [
-            "Giro della Lucania (Div. 3)",
+            "Giro della Lucania (Division 3)",
             "Climbers' race · Summit finish on Monte Sirinetto"
           ],
           [
-            "Tour Belge (Div. 3)",
+            "Tour Belge (Division 3)",
             "Cobbles/Benelux · Cobbled sector: Kasseiweg van Ronsbeke + cobbled sector: Holle Kasseistraat on the last stage"
           ],
           [
-            "Tour du Larzac (Div. 3)",
+            "Tour du Larzac (Division 3)",
             "Gravel race · Gravel sector: Piste des Brebis Grises"
           ],
           [
-            "Vuelta Burgalesa (Div. 3)",
+            "Vuelta Burgalesa (Division 3)",
             "Climbers' race · Summit finish on Lagunas de Neilón"
           ],
           [
-            "Turul Carpaților (Div. 3)",
+            "Turul Carpaților (Division 3)",
             "Mountains first · Summit finish on Vârful Negruța"
           ],
           [
-            "Volta Portuguesa (Div. 3)",
+            "Volta Portuguesa (Division 3)",
             "All-round · Summit finish on Alto da Senhora dos Ventos + flat time trial"
           ],
           [
-            "Tour de l'Yonne (Div. 3)",
+            "Tour de l'Yonne (Division 3)",
             "Sprinters' race · Climb: Côte de Vézelière"
           ],
           [
-            "Vuelta a Gredos (Div. 3)",
+            "Vuelta a Gredos (Division 3)",
             "Time trial race · Hilly time trial on the last stage"
           ],
           [
-            "Tour Adriatique (Div. 3)",
+            "Tour Adriatique (Division 3)",
             "Hilly race · Climb: Uspon na Gradinu"
           ],
           [
-            "Tour de Malaisie (Div. 3)",
+            "Tour de Malaisie (Division 3)",
             "Sprinters' race · Climb: Bukit Selasih"
           ],
           [
-            "Tour des Fjords (Div. 3)",
+            "Tour des Fjords (Division 3)",
             "Hilly race · Uphill finish on Stavnesbakken on the last stage"
           ],
           [
-            "Ronde van Zeeland (Div. 3)",
+            "Ronde van Zeeland (Division 3)",
             "Cobbles/Benelux · Cobbled sector: Dijkweg van Oosterhaven"
           ],
           [
-            "Tour de Silésie (Div. 3)",
+            "Tour de Silésie (Division 3)",
             "Sprinters' race · Climb: Wzgórze Opolskie"
           ],
           [
-            "Vuelta a los Picos (Div. 4)",
+            "Vuelta a los Picos (Division 4)",
             "Climbers' race · Summit finish on Lagos de Peñavera"
           ],
           [
-            "Tour de la Somme (Div. 4)",
+            "Tour de la Somme (Division 4)",
             "Sprinters' race · Climb: Côte de Bellencourt"
           ],
           [
-            "Ronde van Overijssel (Div. 4)",
+            "Ronde van Overijssel (Division 4)",
             "Cobbles/Benelux · Cobbled sector: Kasseiweg van Holterberg"
           ],
           [
-            "Giro del Piceno (Div. 4)",
+            "Giro del Piceno (Division 4)",
             "Hilly race · Uphill finish on Muro di Castelvento on the last stage"
           ],
           [
-            "Giro del Monferrato (Div. 4)",
+            "Giro del Monferrato (Division 4)",
             "Gravel race · Gravel sector: Sterrato delle Vigne Alte"
           ],
           [
-            "Tour de l'Allier (Div. 4)",
+            "Tour de l'Allier (Division 4)",
             "All-round · Flat time trial"
           ],
           [
-            "Vuelta a Navarra Nueva (Div. 4)",
+            "Vuelta a Navarra Nueva (Division 4)",
             "All-round · Summit finish on Alto de Erroizar + hilly time trial"
           ],
           [
-            "Étoile de Bessèges Mineure (Div. 4)",
+            "Étoile de Bessèges Mineure (Division 4)",
             "Time trial race · Hilly time trial on the last stage"
           ],
           [
-            "Tour de la Provence Verte (Div. 4)",
+            "Tour de la Provence Verte (Division 4)",
             "Hilly race · Climb: Côte des Baux-Blancs"
           ],
           [
-            "Volta ao Ribatejo (Div. 4)",
+            "Volta ao Ribatejo (Division 4)",
             "Sprinters' race · Climb: Alto de Almourinho"
           ],
           [
-            "Giro del Trentino Nuovo (Div. 4)",
+            "Giro del Trentino Nuovo (Division 4)",
             "Mountains first · Summit finish on Monte Bondanello"
           ],
           [
-            "Giro d'Abruzzo Nuovo (Div. 4)",
+            "Giro d'Abruzzo Nuovo (Division 4)",
             "Climbers' race · Summit finish on Altopiano di Roccaserra"
           ],
           [
-            "Tour du Jura (Div. 4)",
+            "Tour du Jura (Division 4)",
             "All-round · Hilly time trial"
           ],
           [
-            "Giro dei Monti Sibillini (Div. 4)",
+            "Giro dei Monti Sibillini (Division 4)",
             "Hilly race · Climb: Salita di Forca Rosata"
           ],
           [
-            "Tour de Bretagne Sud (Div. 4)",
+            "Tour de Bretagne Sud (Division 4)",
             "Sprinters' race · Climb: Côte de Kerhuel"
           ],
           [
-            "Ronde van Vlaams-Brabant (Div. 4)",
+            "Ronde van Vlaams-Brabant (Division 4)",
             "Cobbles/Benelux · Cobbled sector: Kasseistrook van Bertembos + cobbled sector: Holle Weg van Ottenrode on the last stage"
           ],
           [
-            "Tour de l'Ain Nouveau (Div. 4)",
+            "Tour de l'Ain Nouveau (Division 4)",
             "Time trial race · Prologue + hilly time trial on the last stage"
           ],
           [
-            "Milano–Riviera (Div. 1)",
+            "Milano–Riviera (Division 1)",
             "Monument, fixed route · Cipressina and Poggio dei Fiori before the finish"
           ],
           [
-            "De Vlaamse Ronde (Div. 1)",
+            "De Vlaamse Ronde (Division 1)",
             "Monument, fixed route · Oude Kwaremberg and Paterhelling before the finish, plus cobbled sectors"
           ],
           [
-            "L'Enfer du Nord (Div. 1)",
+            "L'Enfer du Nord (Division 1)",
             "Monument, fixed route · Cobbled sectors from Trouée d'Arembourg to Carrefour du Chêne"
           ],
           [
-            "La Doyenne des Ardennes (Div. 1)",
+            "La Doyenne des Ardennes (Division 1)",
             "Monument, fixed route · Côte de la Redoutière and Côte de la Roche-aux-Corbeaux, uphill finish"
           ],
           [
-            "La Classica d'Autunno (Div. 1)",
+            "La Classica d'Autunno (Division 1)",
             "Monument, fixed route · Madonna del Ghisello, then Salita di Valtorta and a descent to the finish"
           ]
         ]
@@ -1045,7 +1061,7 @@
           "Every rider ages up by one year.",
           "Form decays toward 50: about 25% of each rider's end-of-season form carries into the new season.",
           "New seasons start with a little base fatigue for every rider. Before the first race, rest lowers form, normal training holds it and hard training raises it.",
-          "Injuries are NOT reset. They carry over unchanged.",
+          "All injuries and illnesses are cleared. Every rider starts the new season fit.",
           "Peak plans are unaffected by the changeover.",
           "Season wages are paid during the changeover. Rider values update once, right after the changeover has finished, and then at the normal Sunday update.",
           "Training continues every day between seasons and counts toward the new season. Your chosen program still applies, missed training is picked up automatically, and Train now also works before the first race. Check the calendar for the first race."
@@ -1180,6 +1196,10 @@
     },
     "riders": {
       "label": "Riders",
+      "rankingWins": {
+        "title": "Compare wins in the Rider Rankings",
+        "text": "Open Rankings, then Rider Rankings, and choose Wins in the table. Overall shows overall wins in stage races. Classics shows wins in one-day races. Total wins also includes stage wins and wins in the points, mountain and youth classifications. Select a column heading to sort by it."
+      },
       "valueAndPrice": {
         "title": "Value and price",
         "text": "A rider's market value comes from the game's valuation model: it estimates the production the rider is expected to deliver for the rest of his career, measured against the game's own season calendar and adjusted for age and development. It is built from the same abilities as the rating on his card and is calculated the same way for every rider, whatever his type, so when his abilities move, his value follows. Young talents carry value for the seasons ahead of them; veterans are priced on what they have left; the game's absolute elite carry star prices far beyond any team's budget. The starting price on an auction must at minimum equal the rider's Value. Values are recalculated once a week, every Sunday from 14:00 Danish time, so a rider's value moves in weekly steps rather than day by day. Training changes his abilities right away; his value follows at the next Sunday update. Value can already start slipping in the late twenties, before any ability turns: it prices his whole remaining career, not just his current level. A rider who is still at his sharpest can still see his value drop, purely because fewer seasons are left to sell him in."
@@ -1291,6 +1311,10 @@
         "title": "What rider type actually means",
         "text": "A rider's primary and secondary type (Climber, Sprinter, GC and so on) shows what he can become at his ceiling, not what he happens to be best at today. It's set once and stays the same for the rest of his career, so a young rider's type won't flip every season as his stats develop. That's on purpose: the type is a talent read, not a form report. If you want to know who's best suited for a specific race right now, check the suitability score on the team selection screen; it's calculated fresh from each rider's current abilities and the race's terrain. Type and suitability answer two different questions: type is who a rider is, suitability is who fits this race today."
       },
+      "riderTypeXp": {
+        "title": "What rider type actually means",
+        "text": "A rider's primary and secondary type (Climber, Sprinter, GC and so on) shows what he is built for, not what he happens to be best at today. It's set once and stays the same for the rest of his career, so a young rider's type won't flip every season as his stats develop. That's on purpose: the type is a talent read, not a form report. If you want to know who's best suited for a specific race right now, check the suitability score on the team selection screen; it's calculated fresh from each rider's current abilities and the race's terrain. Type and suitability answer two different questions: type is who a rider is, suitability is who fits this race today."
+      },
       "typeOverview": {
         "title": "The 8 rider types",
         "text": "Each type is built around a set of specialty abilities, which grow fastest when you hit them with the right session on a Training or Skill day (see Daily training). The broad GC contender type doesn't have just one right session; he uses several.",
@@ -1354,13 +1378,17 @@
         "title": "Age and decline",
         "text": "Riders hold their level until 30. From the season after that, their physical abilities and cobbles drop a little at each season change, and the drop grows the further past 30 they are. Technique, tactics and the other mental abilities never drop. Racing slows the decline: every race day in the season that just ended counts, and hard training days help too. A rider with a full season of racing behind him keeps most of his legs. Nobody grows at the season change itself; your riders develop through their daily training."
       },
+      "agingV2Xp": {
+        "title": "Age and decline",
+        "text": "Riders peak around thirty. After that the body slowly ages: at each season change his physical abilities and cobbles drop a little, and the drop grows the older he gets. Late in his career, technique, tactics and the other mental abilities drop a little too. Racing slows all of it: every race day in the season that just ended counts, and hard training days help too, so a rider who races keeps his level longer. Nobody grows at the season change itself; your riders develop through their daily training, and he earns the same XP until late in his career, so a veteran can still improve when the work is there. This aging starts at the first season change after the new XP development went live; until then the earlier rule applies."
+      },
       "aiRidersV2": {
         "title": "AI riders and free agents",
         "text": "Riders on AI teams and riders without a contract don't develop. They still age like everyone else. When one of them joins your team, he starts developing through your training from the next day."
       },
       "potentialBestRoleEstimate": {
         "title": "Potential across the game",
-        "text": "Everywhere in the game a rider's potential is one number on the same scale as his rating, with one word next to it: Uncertain, Fair or Confident. The number is your team's estimate of how high he can reach in his natural role, and the word says how far to trust it. More looks, a better scout and, for your own riders, more training on your team make it more certain. It only moves when your team learns something new, at the Sunday update, or when he changes team."
+        "text": "Everywhere in the game a rider's potential is called Potential, with the line the scout's estimate under it. It shows as one number and one word, for example Potential 74 · Fair. The number is your team's estimate of how high he can reach in his natural role, on the same scale as his rating, and the word says how far to trust it: Uncertain, Fair or Confident, where Confident is the top. When the word is Uncertain the number shows as approx. 74 in a muted colour. The true number is never shown. For your own riders the Prognosis column shows one rating: where he ends up around his peak if he keeps his current pace, based on his last 30 days. More looks, a better scout and, for your own riders, more training on your team make the estimate more certain. It only moves when your team learns something new, at the Sunday update, or when he changes team. Nothing else in the game announces a change; this is where it is explained. When a rider leaves your team, you keep what you knew about him for the rest of that season. The same goes for a rider you have scouted: you keep what you know for the rest of the season of your latest look. After that the word drops one step each season, down to Uncertain. The number still follows your team's estimate. A new look gives you full knowledge again for the rest of that season."
       },
       "potentialBestRole": {
         "title": "Potential across the game",
@@ -1370,13 +1398,17 @@
         "title": "Training focus",
         "text": "From the profile of one of your own riders you can set a season-long training focus: a direction (VO2max, Threshold/TT, Sprint, Endurance, Technique, Aero or Race craft). The effort comes with the session type and is not a separate choice: intervals, threshold and sprint are hard, tempo is medium, the rest are easy. Trained abilities develop faster toward their ceiling through the daily training that runs each evening, while other abilities grow a little more slowly. Hard sessions build more fatigue but carry no risk of losing progress. You can set a training focus on as many of your riders as you like; changing an existing focus costs nothing. Training is free and does not cost money. Riders who race develop from the race instead of their planned session, including single-day races. Selected riders who do not start follow their programme, subject to injuries. Fatigue, form and training injury risk are assessed from the day's combined race and training activity at the evening update. Gaps between stages do not add extra recovery. Hard training remains more tiring than normal training."
       },
+      "trainingFocusXp": {
+        "title": "Training focus",
+        "text": "From the profile of one of your own riders you can set a season-long training focus: a direction (VO2max, Threshold/TT, Sprint, Endurance, Technique, Aero or Race craft). Each session type has a standard effort: intervals, threshold and sprint are hard, tempo is medium, the rest are easy. You can choose Easy, Medium or Hard for any session yourself: Hard trains more but tires more, and only Hard carries an injury risk. Trained abilities earn XP faster through the daily training that runs each evening, while other abilities grow a little more slowly. Hard sessions build more fatigue but carry no risk of losing progress. You can set a training focus on as many of your riders as you like; changing an existing focus costs nothing. Training is free and does not cost money. Riders who race develop from the race instead of their planned session, including single-day races. Selected riders who do not start follow their programme, subject to injuries. Fatigue, form and training injury risk are assessed from the day's combined race and training activity at the evening update. Gaps between stages do not add extra recovery. Hard training remains more tiring than normal training."
+      },
       "scoutingEstimate": {
         "title": "Scouting potential",
-        "text": "A rider's potential is hidden until you scout them: unscouted riders on other teams show Not scouted and no number. Every team has a talent scout, a real staff member if you have hired one, otherwise a default scout, who takes on jobs from the Scouting page or a rider's profile. A targeted job investigates one rider and reports back in about 30 minutes, at any scout level; a mission covers a division, a country, U23 riders or a national championship for a shortlist, plus one free report on the best find. When you start a mission you also choose who it targets: free agents (riders without a contract, recommended, sign them straight away) or riders on other teams (talent owned by another manager, where signing them means bidding or negotiating). Jobs cost travel money, and your scout can only run one or two jobs at once depending on his rating. Each look makes your estimate more certain, and a better scout gets there faster. The estimate slides toward the truth as you learn more instead of jumping to a new random number, and its word never gets less certain. Estimates are personal to your team, so two managers can read the same talent differently, and race results are what settle who was right. A report can never reference a rider who has since become unavailable (signed elsewhere, or mid-transfer): it always reflects who is actually available right now, and shows each rider's current status. The Scouting tab on the rider profile shows the number, the word, how many looks it's built on and what one more look would do. No scout ever knows a rider exactly: it's an estimate, not a fact."
+        "text": "A rider's potential is hidden until you scout them: unscouted riders on other teams show Not scouted and no number. Every team has a talent scout, a real staff member if you have hired one, otherwise a default scout, who takes on jobs from the Scouting page or a rider's profile. A targeted job investigates one rider and reports back in about 30 minutes, at any scout level; a mission covers a division, a country, U23 riders or a national championship for a shortlist, plus one free report on the best find. When you start a mission you also choose who it targets: free agents (riders without a contract, recommended, sign them straight away) or riders on other teams (talent owned by another manager, where signing them means bidding or negotiating). Jobs cost travel money, and your scout can only run one or two jobs at once depending on his rating. Each look makes your estimate more certain, and a better scout gets there faster. The estimate slides toward the truth as you learn more instead of jumping to a new random number, and its word does not get less certain in the season you learn something. From the season after your latest look, or after the rider left your team, the word drops one step each season, down to Uncertain. Estimates are personal to your team, so two managers can read the same talent differently, and race results are what settle who was right. A report can never reference a rider who has since become unavailable (signed elsewhere, or mid-transfer): it always reflects who is actually available right now, and shows each rider's current status. The Scouting tab on the rider profile shows the number, the word, how many looks it's built on and what one more look would do. No scout ever knows a rider exactly: it's an estimate, not a fact."
       },
       "scouting": {
         "title": "Scouting potential",
-        "text": "A rider's potential is hidden until you scout them: unscouted riders on other teams show no estimate at all. Every team has a talent scout, a real staff member if you have hired one, otherwise a default scout, who takes on jobs from the Scouting page or a rider's profile. A targeted job investigates one rider and reports back in about 30 minutes, at any scout level; a mission covers a division, a country, U23 riders or a national championship for a shortlist, plus one free report on the best find. When you start a mission you also choose who it targets: free agents (riders without a contract, recommended, sign them straight away) or riders on other teams (talent owned by another manager, where signing them means bidding or negotiating). Jobs cost travel money, and your scout can only run one or two jobs at once depending on his rating. A better scout narrows his estimates further, and his rating sets a precision limit he cannot go past. Every scouting level still buys some precision, and the Scouting tab tells you exactly how much the next one would add. No scout ever knows a rider exactly: even fully scouted riders, and your own squad, show a narrow range rather than an exact number. Estimates are personal to your team, so two managers can read the same talent differently, and race results are what settle who was right. A report can never reference a rider who has since become unavailable (signed elsewhere, or mid-transfer): it always reflects who is actually available right now, and shows each rider's current status. The Scouting tab on the rider profile collects the full report: the verdict, a potential range per rider type, and a value comparison. Overall potential is shown as a rating range and a verdict, in the same unit as the rider rating itself, so you can hold the two up against each other. The per-type rows also show his level today and the role's ceiling: the highest that role allows, the same for every rider in it, never masked. The potential range next to it narrows with a better scout, but it isn't a guarantee: it's a projection built on training outcomes on top of a masked estimate, and for a very well-scouted rider the true value can occasionally sit just outside it, by design."
+        "text": "A rider's potential is hidden until you scout them: unscouted riders on other teams show no estimate at all. Every team has a talent scout, a real staff member if you have hired one, otherwise a default scout, who takes on jobs from the Scouting page or a rider's profile. A targeted job investigates one rider and reports back in about 30 minutes, at any scout level; a mission covers a division, a country, U23 riders or a national championship for a shortlist, plus one free report on the best find. When you start a mission you also choose who it targets: free agents (riders without a contract, recommended, sign them straight away) or riders on other teams (talent owned by another manager, where signing them means bidding or negotiating). Jobs cost travel money, and your scout can only run one or two jobs at once depending on his rating. A better scout narrows his estimates further, and his rating sets a precision limit he cannot go past. Every scouting level still buys some precision, and the Scouting tab tells you exactly how much the next one would add. No scout ever knows a rider exactly: even fully scouted riders, and your own squad, show a narrow range rather than an exact number. Estimates are personal to your team, so two managers can read the same talent differently, and race results are what settle who was right. A report can never reference a rider who has since become unavailable (signed elsewhere, or mid-transfer): it always reflects who is actually available right now, and shows each rider's current status. The Scouting tab on the rider profile collects the full report: the verdict, a potential range per rider type, and a value comparison. Overall potential is shown as a rating range and a verdict, in the same unit as the rider rating itself, so you can hold the two up against each other. The per-type rows also show his level today. The potential range next to it narrows with a better scout, but it isn't a guarantee: it's a projection built on training outcomes on top of a masked estimate, and for a very well-scouted rider the true value can occasionally sit just outside it, by design."
       },
       "talentMarks": {
         "title": "Talent marks",
@@ -1404,16 +1436,28 @@
           "Find a rider and choose what kind of day it is: Rest, Active recovery, a Skill day or Training.",
           "On a training day, pick the session: Long ride (easy), Tempo (medium), or Mixed intervals, Climbing intervals, Punch intervals, Threshold, Sprint, Cobbled Sectors, Echelon Drills or Attack Repeats (hard). On a skill day: Technique, Aero or Race craft.",
           "Save. The day runs every day until you change it.",
-          "There is no cap on how many riders can have a program: you can set one for your entire squad."
+          "There is no cap on how many riders can have a program: you can set one for your entire squad.",
+          "In Program, set Plan type to Rotation and put the passes in the order you want them to run. A race, an injury or rest from the fatigue limit pauses the sequence. If the same pass runs on Light, the rotation moves on.",
+          "Use Jump to pass to change a rider’s place. Copying a rotation of the same length keeps each rider’s place unless you select Start from pass 1. A different length starts at pass 1. A rider’s own rotation wins over the group’s week blocks.",
+          "In Program, set Plan type to Week blocks. Order each day’s passes by priority and lock one pass that day. Races take the lowest priority, and Races took lists the passes that did not fit. A locked pass stays in its own field. If a race is there, it moves to the nearest free field.",
+          "When Only this day is available, pick one of the next 7 days in the day picker under Today and give a rider, several riders or a whole group another pass for that day only. It works with or without a program. The week plan does not change, and the plan runs again the day after. A race always wins, and the rotation waits until the next day. Your fatigue limit still decides, unless the day picker already showed that the limit replaces the day when you made the choice. Back to the plan removes the choice."
         ]
       },
       "dayTypes": {
         "title": "The four kinds of day",
         "text": "Rest brings fatigue down the most and develops nothing. Active recovery brings it down a little less and gives a small gain on Recovery, which makes it the only day that does both. A skill day is low load and builds craft only, at a fixed slower rate no matter what the rider is built for, so it can never beat a hard day on his own speciality. Training develops physical abilities at the level of the session you pick."
       },
+      "dayTypesXp": {
+        "title": "The four kinds of day",
+        "text": "Rest brings fatigue down the most and earns no new XP, although XP already saved on a bar can still be paid out. Active recovery brings it down a little less and gives a small gain on Recovery, which makes it the only day that does both. A skill day is low load and builds craft only, at a fixed slower rate no matter what the rider is built for, so it can never beat a hard day on his own speciality. Training develops physical abilities at the level of the session you pick."
+      },
       "focusAbilities": {
         "title": "What each session trains",
         "text": "Each session develops a specific set of abilities faster toward their ceiling, while a rider's other abilities keep improving a little more slowly. Long ride trains Endurance, Recovery and Durability. Tempo trains Tempo, Flat and Durability. Mixed intervals train Climbing, Punch and Tempo at an even share. Climbing intervals train Climbing and Tempo, and Climbing gains more than it does in the mixed session, but Punch is not trained at all. Punch intervals are the mirror image: Punch and Tempo, with Punch gaining more and Climbing left out. The three cover the same amount of work, so picking one over another moves your gains, it does not add any. Threshold trains Time trial and Tempo. Sprint trains Sprint and Acceleration. Cobbled Sectors trains Cobbles, Durability and Positioning, with Cobbles gaining most. Echelon Drills trains Flat, Positioning and Durability, with Flat gaining most. Attack Repeats trains Aggression, Punch and Acceleration, with Aggression gaining most. Technique trains Descending and Cobbles. Aero trains Time trial and Flat. Race craft trains Positioning, Tactics and Aggression. The effort comes with the session and is not a separate choice: a long ride is easy, tempo is medium, and intervals, threshold, sprint, Cobbled Sectors, Echelon Drills and Attack Repeats are all hard; technique, aero and race craft are all easy. Hard sessions build more fatigue than easy ones, but carry no risk of losing progress."
+      },
+      "focusAbilitiesXp": {
+        "title": "What each session trains",
+        "text": "Each session gives the most XP to a specific set of abilities, and a little to the rest of the rider's abilities. Long ride trains Endurance, Recovery and Durability. Tempo trains Tempo, Flat and Durability. Mixed intervals train Climbing, Punch and Tempo at an even share. Climbing intervals train Climbing and Tempo, and Climbing gains more than it does in the mixed session, but Punch is not trained at all. Punch intervals are the mirror image: Punch and Tempo, with Punch gaining more and Climbing left out. The three cover the same amount of work, so picking one over another moves your gains, it does not add any. Threshold trains Time trial and Tempo. Sprint trains Sprint and Acceleration. Cobbled Sectors trains Cobbles, Durability and Positioning, with Cobbles gaining most. Echelon Drills trains Flat, Positioning and Durability, with Flat gaining most. Attack Repeats trains Aggression, Punch and Acceleration, with Aggression gaining most. Technique trains Descending and Cobbles. Aero trains Time trial and Flat. Race craft trains Positioning, Tactics and Aggression. Each session has a standard effort: a long ride is easy, tempo is medium, and intervals, threshold, sprint, Cobbled Sectors, Echelon Drills and Attack Repeats are all hard; technique, aero and race craft are all easy. You can choose Easy, Medium or Hard for any session yourself: Hard trains more but tires more, and only Hard carries an injury risk. Hard sessions build more fatigue than easy ones, but carry no risk of losing progress."
       },
       "typeGating": {
         "title": "Why does a focus grow faster for some riders?",
@@ -1427,13 +1471,29 @@
         "title": "Why does a focus grow faster for some riders?",
         "text": "Every rider has a primary AND secondary type (Sprinter, Climber, TT, GC and so on) and a potential, all set when the rider is created. His type decides which abilities can go highest: an ability his primary type is built for reaches highest and builds fastest, and his secondary type is close behind. Positioning and tactics are craft: nobody is born with them, so every rider can reach a decent level, but they build slowly. An ability outside both his roles stays low and builds slowly, and one his type actively works against barely moves at all. Each type covers several abilities, not only the one in its name: a GC type also covers time trial. His potential decides how high he can go overall, and a bigger talent also gets there faster. Every point costs more the higher an ability already is, so the last points come slowest. Check both type badges before picking a focus. The pace is adjusted from time to time as part of game balancing, so daily progress can feel different from one update to the next."
       },
+      "typeGatingXp": {
+        "title": "Why does a focus grow faster for some riders?",
+        "text": "Every rider has a primary AND secondary type (Sprinter, Climber, TT, GC and so on) and a potential, all set when the rider is created. His type decides how much XP each ability earns: an ability his primary type is built for earns the most, his secondary type is close behind, craft abilities like positioning and tactics sit in between, and abilities outside his roles earn less. Everything can be trained, but a pure sprinter won't become a top climber. His potential decides how much XP he earns a day, and every point costs more the higher an ability already is, so the last points come slowest. His type is part of who he is and doesn't change when you retrain him; his best role follows his abilities. Check both type badges before picking a focus."
+      },
       "ceilingReachedCurveB": {
         "title": "My rider's ability has stopped rising",
         "text": "Progress slows the higher an ability already is and the closer it gets to the ceiling his type and potential set, but it never stands still there: above that ceiling an ability keeps growing slowly. A value that holds still for a few days is usually just slow progress. If an ability really has stopped, it is almost always one of two things. Either the rider is past his peak, where abilities decline at the season change instead of growing. Or the ability has reached the highest level his role allows. The number next to an ability is always its current value, never the ceiling, which is never shown as a number anywhere in the game."
       },
+      "ceilingReachedXp": {
+        "title": "My rider's ability has stopped rising",
+        "text": "An ability has no fixed ceiling, but near the top a point costs a lot of XP, so a high ability can go many days between points while its bar keeps filling. If an ability really has stopped, it is almost always one of three things: his potential is low, so he earns little XP, his sessions don't work on that ability so it only gets a little XP, or he is past his peak, where physical abilities drop at the season change instead of growing. The number next to an ability is always its current value."
+      },
       "longTermGrowthCurveB": {
         "title": "Long-term growth",
         "text": "Three things decide where an ability ends up. His type decides which abilities can go highest. His potential decides how high: a bigger talent has a higher ceiling and also develops faster. And the level itself: every point costs more the higher the ability already is, so a rider moves quickly at a low level and slowly near the top. Age doesn't make anyone develop faster. The youngest riders can't yet take a full training load, so at the same level they move a little slower until they can. Close to his ceiling the progress slows down but never stands still, up to the highest level his role allows."
+      },
+      "developmentXp": {
+        "title": "Development with XP",
+        "text": "Every ability grows through XP. Each day your rider trains or races, he earns XP: most in the abilities the session or stage works on, and a little in the rest. His potential decides how much XP he earns a day, and it stays the same for his whole career. Every ability has a bar. When the bar is full, the ability rises one point, and any XP left over carries on toward the next point, so nothing is lost. Each point costs more XP the higher the ability already is, and the price is the same for every rider, so a big talent gets there sooner because he earns more, not because his points are cheaper. Near the top a point simply costs a lot. There is no limit on how many points an ability can rise on one date: the price slows him down by itself, so in practice an ability rises one point at a time. Abilities outside his type earn a little less XP. There is no fixed ceiling any more, so a rider's weaker abilities keep improving, just more slowly than his best ones. He earns the same XP until late in his career, so age doesn't decide how fast he develops; the price does. What age changes is his body: riders peak around thirty, and after that his physical abilities drop a little at each season change, less for a rider who races, and his daily training wins some of it back. Late in his career the mental abilities drop a little too. When you press Train now yourself, the Train now bonus adds extra XP to that day. The XP he earns varies from day to day, so judge a rider over several weeks, not one day."
+      },
+      "longTermGrowthXp": {
+        "title": "Long-term growth",
+        "text": "Three things decide where an ability ends up. His potential decides how much XP he earns a day. The price decides how far that XP goes: every point costs more the higher the ability already is, the same for every rider, so a rider moves quickly at a low level and slowly near the top. And his type: abilities his type is built for earn the most XP, abilities outside it a little less. Age neither speeds him up nor slows his XP: he earns the same XP until late in his career, while his body slowly ages from his early thirties. There is no fixed ceiling: near the top a point simply costs a lot."
       },
       "trainToday": {
         "title": "Run today's training now",
@@ -1441,7 +1501,23 @@
       },
       "runDayNow": {
         "title": "Run today's training now",
-        "text": "From season 4 the day's training runs by itself, in one go, once the last race of the day is done and no earlier than 20:00. Every race day of that day is trained in the same run, so nothing is lost by not being online. 'Run today's training now' is there only if you don't want to wait: it runs exactly the same training, with no bonus and no advantage, and it opens at the same moment the automatic run would. Once the day has been trained it cannot be run again. With Train now (beta) the press also locks today's race selection for the riders who trained: they can't be added to or removed from today's race. Riders you buy or move up after the press can still race. With Train now, a rider who has no race left today is trained for the whole day at once. A rider whose race has not been ridden yet waits and is trained after his race. The evening run at 20:00 never trains a rider twice."
+        "text": "From season 4 the day's training runs by itself, in one go, once the last race of the day is done and no earlier than 20:00. Every race day of that day is trained in the same run, whether you are online or not. 'Run today's training now' is there only if you don't want to wait: it runs the same training and it opens at the same moment the automatic run would. Once the day has been trained it cannot be run again."
+      },
+      "trainNowBeta": {
+        "title": "Train now",
+        "text": "Train now applies today's free training slots when you press the button. Form and fatigue update immediately, and today's races use the updated condition. A race still takes its own slot; it is settled after the race. You never get training twice for the same slot. Riders included in the press cannot be entered in new races today. Riders in the press cannot be taken out of today's races either, and today's training plan is locked after the press. Riders you buy or promote after the press can still race today. You can still plan later dates. If you do not press Train now, training runs automatically after today's races as usual. The evening run at 20:00 never trains a rider twice. During the beta, this applies to beta testers' own presses; for other managers, a rider with a race today is trained after his race, as before."
+      },
+      "trainNowInstant": {
+        "title": "Train now",
+        "text": "Train now applies today's free training slots when you press the button. Form and fatigue update immediately, and today's races use the updated condition. A race still takes its own slot; it is settled after the race. You never get training twice for the same slot. Riders included in the press cannot be entered in new races today. Riders in the press cannot be taken out of today's races either, and today's training plan is locked after the press. Riders you buy or promote after the press can still race today. You can still plan later dates. If you do not press Train now, training runs automatically after today's races as usual. The evening run at 20:00 never trains a rider twice."
+      },
+      "trainNowBonus": {
+        "title": "Train now bonus",
+        "text": "When the Train now bonus is on, riders you train yourself with Train now get a small extra bonus on that day's training progress. It only counts when you press Train now yourself, before your team's automatic training has run for the day. Training that runs automatically never gives the bonus. The receipt marks the riders who got it. Ability caps still hold: the bonus never lifts a rider above what he can reach."
+      },
+      "trainNowBonusXp": {
+        "title": "Train now bonus",
+        "text": "When the Train now bonus is on, riders you train yourself with Train now get an extra bonus on that day's training XP. It only counts when you press Train now yourself, before your team's automatic training has run for the day. Training that runs automatically never gives the bonus. The receipt marks the riders who got it. The bonus is added to that day's XP."
       },
       "raceDays": {
         "title": "Race days and training",
@@ -1450,6 +1526,10 @@
       "raceDaysPerRaceDay": {
         "title": "Race days and training",
         "text": "On a race day your rider either races or trains, never both. When he races, his program doesn't run for that race day, and the race brings its own fatigue instead. A stage race binds him from the first stage to the last, rest days included, so he doesn't train until it's over. Racing develops him too: a race day gives what a hard session would give in the abilities the stage profile demands, plus a little extra, so a mountain stage trains climbing and a flat stage trains sprinting, capped at one point per ability per race day. His role decides where the extra lands: a captain or breakaway hunter gains most in the ability that decides the stage, a domestique in the abilities he uses to help, and a rider on free role gets a mix. Your training plan doesn't change what the race gives; the stage and his role do. Every division has 140 race days per season, and every race day without a race for your rider is a training day. Keep an eye on Fatigue for the riders you enter often, and give them easier sessions or rest between their races."
+      },
+      "raceDaysPerRaceDayXp": {
+        "title": "Race days and training",
+        "text": "On a race day your rider either races or trains, never both. When he races, his program doesn't run for that race day, and the race brings its own fatigue instead. A stage race binds him from the first stage to the last, rest days included, so he doesn't train until it's over. Racing develops him too: a race day gives the XP a hard session would give in the abilities the stage profile demands, plus a little extra, so a mountain stage trains climbing and a flat stage trains sprinting. His role decides where the extra lands: a captain or breakaway hunter gains most in the ability that decides the stage, a domestique in the abilities he uses to help, and a rider on free role gets a mix. Your training plan doesn't change what the race gives; the stage and his role do. Every division has 140 race days per season, and every race day without a race for your rider is a training day. Keep an eye on Fatigue for the riders you enter often, and give them easier sessions or rest between their races."
       },
       "smartDefault": {
         "title": "What trains a rider with no focus set?",
@@ -1461,11 +1541,11 @@
       },
       "formFatigue": {
         "title": "Form and Fatigue",
-        "text": "Every rider has a Form value and a Fatigue value, both on a 0-100 scale, visible on the rider profile. Training and racing build Fatigue. Once per race day, after the day's last race and from 20:00 Danish time (or when you run the session yourself once it opens), each rider also recovers some Fatigue: rest and easy days recover the most, normal training settles at a sustainable level, and hard training still builds it up over the day. Under a heavy race calendar and hard workload, Fatigue can still bunch up near 100 because recovery doesn't always keep pace; that's a known balance area I'm working on. A high Recovery rating speeds daily recovery up. Form follows the balance between the two: high Fatigue keeps Form low, while a well-rested rider's Form rises. Both values update daily. In races (active since the season 1 relaunch), form gives a small scoring edge and fatigue a small penalty, capped at about ±3% so favorites still win on ability. Race days build fatigue based on stage profile: mountain stages cost the most, flat stages the least. Injured riders are not entered into races automatically."
+        "text": "Every rider has a Form value and a Fatigue value, both on a 0-100 scale, visible on the rider profile. Training and racing build Fatigue. Once per race day, after the day's last race and from 20:00 Danish time (or when you run the session yourself once it opens), each rider also recovers some Fatigue: days when the rider is set to Rest in the training plan, and easy days, recover the most, normal training settles at a sustainable level, and hard training still builds it up over the day. Under a heavy race calendar and hard workload, Fatigue can still bunch up near 100 because recovery doesn't always keep pace; that's a known balance area I'm working on. A high Recovery rating speeds daily recovery up. Form follows the balance between the two: high Fatigue keeps Form low. Form is built when Fatigue sits in a middle range, and there it rises every day. When a tired rider rests, Form rises on the first day while Fatigue falls. Once he is fully rested, he loses a little Form every day. If you want to build Form up again, give him normal or hard training. Rest lowers Fatigue, but Form is only built by training with a suitable load. Both values update daily. In races (active since the season 1 relaunch), form gives a small scoring edge and fatigue a small penalty, capped at about ±3% so favorites still win on ability. Race days build fatigue based on stage profile: mountain stages cost the most, flat stages the least. Injured riders are not entered into races automatically."
       },
       "formFatiguePerRaceDay": {
         "title": "Form and Fatigue",
-        "text": "New riders receive their starting condition when joining a team, including riders bought before their first activity. Their first race does not prevent the evening update from running. Every rider has a Form value and a Fatigue value, both on a 0-100 scale, visible on the rider profile. Training and racing build Fatigue. After every race day each rider recovers some Fatigue, race days with a race included: rest and easy race days recover the most, normal training settles at a sustainable level, and hard training still builds it up. The day's race days are trained and recovered in one run, once the last race of the day is done and no earlier than 20:00 Danish time. Under a heavy race calendar and hard workload, Fatigue can still bunch up near 100 because recovery doesn't always keep pace; that's a known balance area I'm working on. A high Recovery rating speeds recovery up. Form follows the balance between the two: high Fatigue keeps Form low, while a well-rested rider's Form rises. Both values update after every race day. In races (active since the season 1 relaunch), form gives a small scoring edge and fatigue a small penalty, capped at about ±3% so favorites still win on ability. Races build fatigue based on stage profile: mountain stages cost the most, flat stages the least. Injured riders are not entered into races automatically."
+        "text": "New riders receive their starting condition when joining a team, including riders bought before their first activity. Their first race does not prevent the evening update from running. Every rider has a Form value and a Fatigue value, both on a 0-100 scale, visible on the rider profile. Training and racing build Fatigue. After every race day each rider recovers some Fatigue, race days with a race included: days when the rider is set to Rest in the training plan, and easy days, recover the most, normal training settles at a sustainable level, and hard training still builds it up. The day's race days are trained and recovered in one run, once the last race of the day is done and no earlier than 20:00 Danish time. Under a heavy race calendar and hard workload, Fatigue can still bunch up near 100 because recovery doesn't always keep pace; that's a known balance area I'm working on. A high Recovery rating speeds recovery up. Form follows the balance between the two: high Fatigue keeps Form low. Form is built when Fatigue sits in a middle range, and there it rises every day. When a tired rider rests, Form rises on the first day while Fatigue falls. Once he is fully rested, he loses a little Form every day. If you want to build Form up again, give him normal or hard training. Rest lowers Fatigue, but Form is only built by training with a suitable load. Both values update after every race day. In races (active since the season 1 relaunch), form gives a small scoring edge and fatigue a small penalty, capped at about ±3% so favorites still win on ability. Races build fatigue based on stage profile: mountain stages cost the most, flat stages the least. Injured riders are not entered into races automatically."
       },
       "raceDateTrainingDay": {
         "title": "Racing and training on the same day",
@@ -1473,11 +1553,15 @@
       },
       "injuryRisk": {
         "title": "Injury risk",
-        "text": "Hard training at high Fatigue carries an injury risk. Check the risk badge before training. A mild injury normally costs 1-5 calendar days. When your rider's card counts race days, the duration follows the season calendar and the return date is approximate. In season 4 that means 5-25 missed training days. Normal or Rest removes the risk."
+        "text": "Hard training at high Fatigue carries an injury risk. Check the risk badge before training. A mild injury normally costs 1-5 calendar days. When your rider's card counts race days, the duration follows the season calendar and the return date is approximate. In season 4 that means 5-25 missed training days. Easy, Medium or Rest removes the risk; only Hard carries it."
       },
       "progressBars": {
         "title": "Progress bars and ability points",
         "text": "Rider profiles show a progress bar for each ability being trained. The bar fills as training accumulates. When the bar reaches full, the rider gains +1 in that ability and the bar starts over toward the NEXT point, so right after a gain, a low or near-empty bar is a good sign, not a lost one. The Training page also shows a '+N today' badge on riders who gained whole points in today's session. Every ability has a hidden lifetime ceiling set by the rider's type and age; an ability that has reached it reads 'done' on its own line instead of a bar. The rider profile's Training tab lists all 17 abilities with what each one is now, how many whole points the rider has gained this season, and how far along the next point is. Switch focus if another area still has room, or enjoy the rider at full strength. Older riders past their career peak naturally have little or no room left. A percentage like 'Flat +10%' in a training report is the day's progress counted in ability points: 100% equals one whole point. Progress carries over day to day. Nothing resets mid-season. The 'this season' count only covers days inside the active season. Between two seasons it shows the start date instead of a number, while the ability values and the bars keep counting every session. A new season's count starts empty and fills in from its first training day."
+      },
+      "progressBarsXp": {
+        "title": "Progress bars and ability points",
+        "text": "Rider profiles show a progress bar for each ability being trained. The bar fills as training accumulates. When the bar reaches full, the rider gains +1 in that ability and the bar starts over toward the NEXT point, so right after a gain, a low or near-empty bar is a good sign, not a lost one. The Training page also shows a '+N today' badge on riders who gained whole points in today's session. There is no fixed ceiling: every ability keeps earning XP, but near the top a point costs a lot. The rider profile's Training tab lists all 17 abilities with what each one is now, how many whole points the rider has gained this season, and how far along the next point is. In a training report each ability shows its progress in XP: 'x of y XP' is what is on the bar and what the next point costs. Progress the riders on your team saved on their bars before the new development is paid out in full on their first day of development with XP. Progress carries over day to day. Nothing resets mid-season. The 'this season' count only covers days inside the active season. Between two seasons it shows the start date instead of a number, while the ability values and the bars keep counting every session. A new season's count starts empty and fills in from its first training day."
       },
       "trainingScore": {
         "title": "The training score",
@@ -1486,6 +1570,10 @@
       "maxOnePerDay": {
         "title": "At most +1 per ability per day",
         "text": "An ability can grow by at most 1 point per day, across training and race days. Progress above that isn't lost: it carries over to the next day."
+      },
+      "maxOnePerDayXp": {
+        "title": "No limit per date",
+        "text": "There is no limit per date on how many points an ability can rise, across Train now, the automatic training and race days. The price slows him down by itself, so in practice an ability rises one point at a time."
       },
       "todaysDecision": {
         "title": "Today's decision (beta)",
@@ -1498,6 +1586,10 @@
       "readingReport": {
         "title": "Reading the training report",
         "text": "After training runs, the report opens with a day summary: how many riders trained, how many had a breakthrough (an ability rose +1), and how many are in peak form. Each row shows the focus ability's progress toward its next +1, and a breakthrough is highlighted with the actual jump, for example 71 to 72. The roster table shows the same progress bar, so you can steer a focus toward a rider who is close to a breakthrough."
+      },
+      "raceSource": {
+        "title": "Where the progress came from",
+        "text": "Open a rider in the training report to see where his progress came from, ability by ability: Training, Race and Total. Race progress is drawn hatched in a neutral colour and is already part of the day's total, so it is never counted twice. A rider who only trained shows only Training, and a rider who only raced shows only Race. When an ability landed a whole point, the row shows it with the jump, for example 54 to 56. On a date your team raced, a line under the key numbers says how much of the squad's progress came from races. Older reports that did not store each activity on its own keep the old lists and show no split."
       },
       "trainingHistory": {
         "title": "Training history",
@@ -1513,7 +1605,7 @@
       },
       "fatigueNow": {
         "title": "Fatigue right now",
-        "text": "The Fatigue number on the Training page shows how tired your rider is right now. It already counts the stages he has ridden earlier today, even though the evening update has not run yet, so the number is never a day behind. Each stage he has ridden adds its load and lets him recover a little, the same way the evening update does; recovery follows what happens in the game, not the clock. If your rider has a stage today or tomorrow, a second line shows the estimate for the start of that stage, for example \"62 now, approx. 70 at start\". The estimate only looks as far as his next stage, because further ahead the plan is a guess. For a stage tomorrow it is the same figure as Fatigue tonight. Today's training session counts once the evening update has run. When the assistant fills a line-up, it counts fatigue from the start of the race's first stage, not from the moment you press the button, so the pick is the same whenever you press it. Stages ridden earlier on the same date as that start count, because the rider carries them into the race. If the live number cannot be read, the page falls back to the figure from the start of the day."
+        "text": "The Fatigue number on the Training page shows how tired your rider is right now. Team selection, the race's Team tab and the rider card show the same number. It already counts the stages he has ridden earlier today, even though the evening update has not run yet, so the number is never a day behind. Each stage adds its load and gives a day's recovery, the same way the evening update does, so the number can drop after an easy stage; recovery follows what happens in the game, not the clock. Automatic training counts at the evening update. Train now counts the moment you press. When the assistant fills a line-up, it counts fatigue from the start of the race's first stage, not from the moment you press the button, so the pick is the same whenever you press it. Stages ridden earlier on the same date as that start count, because the rider carries them into the race. If the live number cannot be read, you see a dash instead of a number. The assistant's line-up then uses the figure from the start of the day."
       },
       "fatigueLimit": {
         "title": "Fatigue limit",
@@ -1525,7 +1617,7 @@
       },
       "trainingGroups": {
         "title": "Training groups",
-        "text": "A group lets you make one training decision for several riders. Create one under Program, Plan: open 'Plan for' and pick '+ New group'. Give it a name and start from a rider type or pick the riders yourself. A rider can be in one group. A change in a field then applies to the whole group, and riders with a stage keep the stage. 'Fatigue tonight' shows the most tired rider in the group. The order is fixed: a rider's own plan first, then his group's plan, then the team plan. If you change one rider's own fields, his plan wins until you choose 'Follow group' again. You can also put a program on a group under Programs, and give a group its own exception under Fatigue limit."
+        "text": "A group lets you make one training decision for several riders. If you see the Program library, pick a program from the full list, then use 'Copy to riders' or '+ Group or rider'. Check the program and who gets it before you confirm. Under 'Groups and riders', use 'Members' to edit a group or 'Move to group' on a rider's row. For a rider with no program, choose 'Add to group'. On your phone, open 'Programs' or 'Change program' to find the library. Create one with '+ New group' in the library. In the older Program view, open 'Plan for' under Plan and pick '+ New group'. Give it a name and start from a rider type or pick the riders yourself. A rider can be in one group. A change in a field then applies to the whole group, and riders with a stage keep the stage. 'Fatigue tonight' shows the most tired rider in the group. The order is fixed: a rider's own plan first, then his group's plan, then the team plan. If you change one rider's own fields, his plan wins until you choose 'Follow group' again. You can also put a program on a group under Programs, and give a group its own exception under Fatigue limit."
       },
       "catalogV3": {
         "title": "Two hard sessions for every rider type",
@@ -1576,7 +1668,7 @@
       "label": "Contracts",
       "whatContract": {
         "title": "What is a rider contract?",
-        "text": "Every owned rider has a contract: a frozen salary, a length (1 to 3 seasons) and an expiry season. The salary is locked in at the moment of signing and does not change automatically as the rider develops. Free agents (riders without a team) have no contract until they are signed. If you win an auction for a rider without a contract after a season has ended but before the next one starts, his contract counts from the coming season, so it does not run out at the switch. A rider who already has a contract keeps it unchanged."
+        "text": "Every owned rider has a contract: a frozen salary, a length (usually 1 or 2 seasons) and an expiry season. The salary is locked in at the moment of signing and does not change automatically as the rider develops. Free agents (riders without a team) have no contract until they are signed. If you win an auction for a rider without a contract after a season has ended but before the next one starts, his contract counts from the coming season, so it does not run out at the switch. Every new contract follows the same limit as an extension, however the rider joins you (starter squad, youth auction, Academy or a purchase): it runs at most until the end of next season. A rider who already has a contract keeps it unchanged."
       },
       "frozenSalary": {
         "title": "Why salary is frozen (gold contracts and burdens)",
@@ -1588,7 +1680,7 @@
       },
       "extendContract": {
         "title": "Extending a contract",
-        "text": "Extend a contract from the rider's profile page, or several at once from the Contracts tab on My Team. Each season you add moves the expiry season one season further out, at a renegotiated salary based on the rider's current production. Extending by 2 seasons in one go gives exactly the same result as extending one season at a time, and there is no fee. On the Contracts tab you tick the riders, pick 1 or 2 seasons for all of them (you can change it per rider), and see each rider's new expiry season and salary plus your total salary before anything is saved. A contract can run at most until the end of next season: in season 5 the latest expiry is season 6. A rider who only has room for 1 more is extended by 1 and marked \"(max)\", and a rider already at the limit can be extended again once the season changes. If the board has set a salary cap, the whole batch has to fit under it, or nothing is extended."
+        "text": "Extend a contract from the rider's profile page, or several at once from the Contracts tab on My Team. Each season you add moves the expiry season one season further out, at a renegotiated salary based on the rider's current production. Extending by 2 seasons in one go gives exactly the same result as extending one season at a time, and there is no fee. On the Contracts tab you tick the riders, pick 1 or 2 seasons for all of them (you can change it per rider), and see each rider's new expiry season and salary plus your total salary before anything is saved. A contract can run at most until the end of next season: in season 5 the latest expiry is season 6. Between two seasons, the coming season counts as the current one, so after season 5 has ended the latest expiry is season 7. A rider who only has room for 1 more is extended by 1 and marked \"(max)\", and a rider already at the limit can be extended again once the season changes. If the board has set a salary cap, the whole batch has to fit under it, or nothing is extended."
       },
       "freeAgents": {
         "title": "Free agents",
@@ -1601,6 +1693,10 @@
     },
     "academy": {
       "label": "Academy",
+      "pageOverview": {
+        "title": "The Academy page",
+        "text": "The Academy page opens with an overview of this week's intake, your junior and U23 squads, your talents and your age focus. Below it are four tabs. This week's intake is where you bring in and sign candidates. Your talents lists the riders you signed from your own academy offers, with their rider type. Riders from youth auctions and transfers are not in that list, but they still count towards the squad limits. The Academy ledger and your age focus have their own answers in the FAQ."
+      },
       "whatAcademy": {
         "title": "What is the Academy?",
         "text": "The Academy lets you develop your own young talent instead of buying established riders on the open market. Each season your club receives a cohort of prospects at the start of the season. You review them, sign 0-2 into your Academy, and develop them in-house. The Academy is separate from your senior squad and is active, live since the season 1 relaunch."
@@ -1615,7 +1711,7 @@
       },
       "prognosisTrainingEstimate": {
         "title": "Learning a prospect's potential",
-        "text": "A new youth rider has no potential number yet: he shows Learning and how many of his first 5 trainings he has done. A training counts when a date on your team is settled, by Train now or the automatic training. After 5 you get a first estimate, and it gets more certain the longer he trains with you. Better coaching staff and facilities get you there sooner, but they do not change his talent."
+        "text": "Every rider on your team shows a potential estimate from day one, also a youth rider you just brought in or a rider you just bought. The first estimate is what your scout sees in one look, so it is rough. It gets more certain the longer he trains with you: a training counts when a date on your team is settled, by Train now or the automatic training. Better coaching staff and facilities get you there sooner, but they do not change his talent."
       },
       "prognosisTraining": {
         "title": "Learning a prospect's potential",
@@ -1632,7 +1728,7 @@
       },
       "academySize": {
         "title": "Academy size (per team)",
-        "text": "Your Academy has two teams, each with its own cap: up to {u23SquadCap} riders on your U23 team and up to {juniorSquadCap} on your junior team. A rider takes a place on the team his age puts him in. These places are completely separate from your senior squad cap of {squadCap}. Academy riders never count toward your senior squad limit and never race in Senior races; from season 4 they race in their own youth races instead."
+        "text": "Each squad can hold up to {squadCap} riders and your club can have up to {clubRiderCap} in total. New bids and purchases require room in an eligible squad. At the club limit, sell or release a rider before adding another. You can swap one rider for one if no squad gets bigger, even when a squad is already over its limit. A swap that makes a squad bigger requires room in that squad. To move a rider already at your club, you need a free place in the destination squad. Automatic promotions can go over a squad limit. You can still race, train and sell riders."
       },
       "dailyTrainingBoost": {
         "title": "Daily training in the academy",
@@ -1641,6 +1737,10 @@
       "dailyTrainingBoostCurveB": {
         "title": "Daily training in the academy",
         "text": "Academy riders follow exactly the same training model as your senior squad. There is no separate academy system: set a focus and an intensity, and gains accumulate day by day in the same way. Low abilities are cheap to build, so a young rider still moves quickly at first. Age gives no extra speed. The one difference is that the youngest riders can't yet take a full training load, so they develop a little slower than an older rider at the same level until they can. Their type decides which abilities can go highest, and their potential decides how high they go and how fast, so a bigger talent goes higher and gets there sooner, while a smaller talent grows into a solid domestique."
+      },
+      "dailyTrainingBoostXp": {
+        "title": "Daily training in the academy",
+        "text": "Academy riders follow exactly the same training model as your senior squad. There is no separate academy system: set a focus and an intensity, and XP builds day by day in the same way. Low abilities are cheap, so a young rider moves quickly at first. Age gives no extra speed. His potential decides how much XP he earns a day, so a bigger talent gets further sooner, while a smaller talent grows into a solid domestique. A top talent on a very low ability can rise +2 on a date; every other rider rises at most +1."
       },
       "youthAuctions": {
         "title": "Youth auctions",
@@ -1651,21 +1751,12 @@
         "text": "From season 5 the Academy has no running cost per place. Your academy riders only cost their salaries."
       },
       "graduation": {
-        "title": "Graduation Day",
-        "text": "Riders who have outgrown their squad move on at the season turn. A junior who turns 19 moves to your U23 team, and a U23 rider who turns 23 moves to your senior team. The list opens the week before the season turns, and the deadline is the turn itself. Until you move a rider, he trains in his old squad, but he is over its age limit and cannot race for it. For each rider you choose Move up (needs a free place in the squad he is moving to, and he keeps his contract exactly as it is), Sell on the transfer market, or Release as a free agent. If you do nothing, the club picks for you at the turn: move up when there is room. If that squad is full, he waits under Awaiting promotion and keeps training in his current squad on the same contract, but cannot race until you free a spot and press Promote. Your coach gives a short read on each rider, and it is only ever a read, never a promise."
-      },
-      "graduationDayPage": {
-        "title": "Where to make the choice",
-        "steps": [
-          "A banner appears on the Academy page, and you get a message in your inbox, when riders are waiting.",
-          "Open Graduation Day from either one.",
-          "Each transition gets its own card, with one row per rider: rating, potential, contract and your coach's read.",
-          "Set Move up, Sell or Release per rider, then press Confirm all."
-        ]
+        "title": "Automatic squad promotion",
+        "text": "At the season change, I move juniors to the U23 team at season age 19 and U23 riders to the senior team at 23. Riders who stay with your club keep their contract and pay. Their auctions and transfer listings continue. I move them even if the new squad is full. You can keep racing, training and selling, and can bring riders into that squad again when it has a free place. I list the moves in your season change message."
       },
       "promoteDemote": {
         "title": "Moving riders between squads",
-        "text": "Use Move squad on a rider's page or on My Team to place him on your senior, U23 or junior squad. The dialog lists all three squads with places used and free, marks his current squad, and greys out a squad he is too old for or that is full, with the reason. Upward is always allowed, so a junior can sit on the U23 team. Downward only works within the squad's age limit: junior up to season age 18, U23 up to 22. Each youth squad has a cap: {u23SquadCap} on the U23 team and {juniorSquadCap} on the junior team. A rider who already has a contract keeps it exactly as it is, in either direction; only a rider without one is given a standard contract on the way up to the senior squad. Moving a rider down pulls him from any upcoming races he was entered in. The dialog shows the full effect before you confirm. You can also extend a contract or release a rider straight from the rider's own page, and extending works directly on youth riders too."
+        "text": "Use Move squad on a rider's page or on My Team to place him on your senior, U23 or junior squad. The dialog lists all three squads with places used and free, marks his current squad, and greys out a squad he is too old for or that is full, with the reason. Upward is always allowed, so a junior can sit on the U23 team. Downward only works within the squad's age limit: junior up to season age 18, U23 up to 22. Each youth squad has a cap: {u23SquadCap} on the U23 team and {juniorSquadCap} on the junior team. A rider who already has a contract keeps it exactly as it is, in either direction; only a rider without one is given a standard contract on the way up to the senior squad. Moving a rider down pulls him from any upcoming races he was entered in. The dialog shows the full effect before you confirm. You can also extend a contract or release a rider straight from the rider's own page, and extending works directly on youth riders too. If you release a rider during a stage race he is riding, he finishes the race first and leaves right after it. Until then his profile says when he leaves, and he cannot be picked for a new race."
       }
     },
     "youthSquads": {
@@ -1683,8 +1774,8 @@
         "text": "Yes, moving up is always allowed if there is a free place: a 17-year-old can stand on U23 team, a 20-year-old on Senior team, whenever you choose. Moving down only works within the squad's own age limit, a 19-year-old cannot go back to Junior team, and a 23-year-old cannot go back to U23 team."
       },
       "graduationDayAt23": {
-        "title": "What happens when a rider ages out of his squad?",
-        "text": "At the season turn, riders who have outgrown their squad move on: junior to U23 team at season age 19, U23 to senior at season age 23. You get first choice on Graduation Day; if you do nothing before the deadline the club moves him up when there is room and you can afford it. If the squad is full, he waits under Awaiting promotion until you free a spot. If there is room but the club cannot afford him, he is sold, and if nobody buys him he is released as a free agent. Expiring contracts run out first at the season turn, so only riders who still have a contract can move up. Extend a youth rider's contract before the season ends if you want him to move up."
+        "title": "Automatic squad promotion",
+        "text": "At the season change, I move juniors to the U23 team at season age 19 and U23 riders to the senior team at 23. Riders who stay with your club keep their contract and pay. Their auctions and transfer listings continue. I move them even if the new squad is full. You can keep racing, training and selling, and can bring riders into that squad again when it has a free place. I list the moves in your season change message."
       },
       "youthRacesFromS4": {
         "title": "Do U23 team and Junior team actually race?",
@@ -1803,9 +1894,25 @@
         "title": "Stage races: roles and effort per stage",
         "text": "In stage races the race page has a stage-by-stage tactics board. Completed stages are locked and show what happened; upcoming stages can still be changed while the race runs. Each rider can ride a different role per stage, plus an effort for the day. The effort steps have their own paragraph just below. If a rider takes the leader's jersey, a shortcut on the race page's Team tab makes him captain for every remaining stage in one click while the race is running, moving any other captain on those stages to a helper. Stages where you set nothing simply use the rider's race role. Conflicting orders cannot be combined. The explanation beside the choice tells you what to change before saving. A stage plan can switch a rider's task at the top of a climb, in the last 10 km or when he is dropped. The switch for the last 10 km happens exactly 10 km from the line, also in the middle of a climb or a cobbled sector. When that point falls on a descent, the switch happens at the top or the bottom of it instead, whichever is closer. If the descent runs all the way to the finish, team work (Set the tempo, Keep the leader up front) switches at the top of it, so the work happens before the line. After the stage the plan shows what he actually did, step by step. I only write what the race film and the result can show: his place, that he finished, that he attacked, or who he rode with. When nothing can be shown, I write nothing. A tick means the job got done, a cross that it did not work out, and a dash that he never got to that step. The small i is a plain fact, not a verdict."
       },
+      "oppositeOrders": {
+        "title": "Orders that pull opposite ways",
+        "text": "A rider cannot get two orders that pull opposite ways on the same stage. In a stage plan he rides one task at a time, and a plan that starts with Go in the break cannot switch to Sprint train later. In races on older rules, where there is no stage plan, four combinations are blocked: Grupetto with Try the break, Grupetto with Sprint train, Work with Try the break for a domestique or breakaway hunter, and Sprint train with Try the break. The choice that would clash is greyed out, with a short line saying why. An order saved before this rule can always be switched off, so you choose which one stays. Sprint train only counts when your team has a sprint captain on the stage, and never for the sprint captain himself."
+      },
       "effortSteps": {
         "title": "Effort steps",
         "text": "Every rider gets an effort for the stage you have open. With a stage plan, the task sets the effort. Attack is the hardest. You only pick the effort yourself on a time trial. Five steps run from easiest to hardest. Grupetto rides it home in the back group and never earns a result of his own. He never goes in the break, and what he saves depends on the stage: little on a flat day, the most in the mountains. Ride easy sits in and saves legs for the days that count. Normal is his normal race. The fourth step is named after the job: Work for a domestique or breakaway hunter, who rides for the leader and gets real fatigue; Follow the moves for a captain or sprint captain, who answers every attack and spends more legs; Ride aggressively for a rider on free role, who presses on the climbs and in the finale. All out puts everything on today and is the hardest day on his legs. A harder step always costs more fatigue than an easier one, no matter how strong the rider is. A domestique on All out rides for himself and stops helping the leader. In races on the newest rules, a rider only attacks on a descent when his orders allow it: on Normal or All out he can, on Grupetto, Ride easy or the fourth step he stays in the group. With a stage plan his task decides: Stay sheltered, Keep the leader up front, Set the tempo, Sprint train, Grupetto and Ride in easy never attack on a descent. On an individual time trial each rider rides alone, so only Ride easy, Normal and All out are offered there."
+      },
+      "teamPlans": {
+        "title": "Team plans and price words",
+        "text": "On the Tactics tab you can pick a team plan for the stage you have open: Ride for GC, Stage win, Sprint, Go for the break or Save the legs. A team plan is only a suggestion. It fills in roles and tasks for your riders, and you can change any of them before you save. Nothing is saved until you press save. Stage win works for the rider who suits today's route best, and Go for the break sends two riders who are not leaders. Every task shows a price word: Easy, Medium, Hard or Very hard. The word follows the effort the task is ridden at, so two tasks with the same word cost the legs about the same. Breakaway is the one exception and says Hard: time out front costs extra, and a break that gets caught costs more again. When a task switches at the top of a climb, the switch shows the climb's name if the route has one. In a stage race, one button copies the plan to the coming stages of the same type. Each copied stage is saved on its own. If one of them does not save, it is marked as not saved and your draft stays."
+      },
+      "taskPrices": {
+        "title": "What each task costs",
+        "text": "In races with a stage plan, every task shows its price word in the plan and in the list of tasks, so you see the price before you pick. The word is a price for the legs, never a number. Easy: Grupetto, Stay sheltered and Ride in easy. Medium: Keep the leader up front, Ride for a result and Sprint train. Hard: Set the tempo, Follow the moves, Go in the break, and Go for sprint points or Go for KOM points when the race has them. Very hard: Attack. When a plan switches task along the way, each step shows its own word. A stronger rider does not move a task to an easier word. The same word, in the same colour, shows everywhere an order has a price: the effort steps in a time trial and in races without a stage plan (Grupetto and Ride easy: Easy, Normal: Medium, the work step: Hard, All out: Very hard), the Try the break (Hard) and Sprint train (Medium) buttons, and the team's answer to the break. There the word is the price for the riders who chase: Chase is Hard, because every rider who is not a leader pulls; Read the race is Medium, because the team only works when the race calls for it, such as a break that threatens its leader; Leave the chase to others is Easy, because the team keeps out of the chase."
+      },
+      "jerseyHunt": {
+        "title": "Jersey hunt: sprint points and KOM points",
+        "text": "In stage races, the stage plan can send a rider after points for the points jersey and the KOM jersey. Go for sprint points is a task of its own: he contests the intermediate sprints on his stretch from the group he is in, and the task only exists when his stretch has an intermediate sprint. A break up the road still takes the points first. The first step has two more lines: Go in the break + sprint points and Go in the break + KOM points. He tries to make the break and goes for the points from there. KOM points only count in a break, never from the bunch. If he misses the break, he goes for the sprint points from his group, unless the plan has a 'when caught' step. Then he rides that step, and if he makes a later break, he still goes for the points there. Go for sprint points can go to the sprint captain, domestiques, the breakaway hunter and a free-role rider, the KOM line to domestiques, the breakaway hunter and a free role. Captains ride for the GC and never get them. The price: Go for sprint points is Hard. Go in the break + points costs the same as the break, plus a little for each sprint or climb he only contests because of the task. Stage races only: a one-day race gives no points on the way."
       },
       "effortStepsThree": {
         "title": "Effort steps",
@@ -1834,6 +1941,10 @@
       "scouting": {
         "title": "Scouting other divisions",
         "text": "Switch the race hub to 'My division' or 'Other divisions' to browse any pool's upcoming start lists, read-only. Start lists open seven days before each race and show gross squads only (which riders a team has entered), so you can size up the expected field. Roles, form and fatigue stay hidden, and races further out stay locked until their start list opens."
+      },
+      "spoilerShield": {
+        "title": "Spoiler shield",
+        "text": "The spoiler shield keeps winners and placings out of your notifications until you choose to look. Switch it on in Settings, under Notifications, in the card Results and spoilers (Spoiler shield for all races). It is off by default. With the shield on, the inbox, the bell and browser notifications only say that a stage is finished. They name no winner and no placing. The new race page adds a switch for each race and hides the result there until you press Show results. Until the new race page is on for you, the race page shows the result as before."
       }
     },
     "raceDay": {
@@ -2009,9 +2120,17 @@
       "q": "How do I train a rider?",
       "a": "Open one of your own riders and set a training focus under 'Training focus' on the profile: pick a direction and an intensity. The trained abilities develop faster toward their ceiling, day by day as the training runs. You can set a focus on as many riders as you like. Higher intensity trains faster and builds more fatigue, but never risks losing progress; changing an existing focus costs nothing, and training is free."
     },
+    "trainingFocusXpFaq": {
+      "q": "How do I train a rider?",
+      "a": "Open one of your own riders and set a training focus under 'Training focus' on the profile: pick a session, and the effort comes with it. The trained abilities earn the most XP, day by day as the training runs. You can set a focus on as many riders as you like. Hard sessions train more and build more fatigue, but never risk losing progress; changing an existing focus costs nothing, and training is free."
+    },
     "restForDevelopedFaq": {
       "q": "My rider is fully developed. Should I just set them to Rest?",
-      "a": "Once every ability in a rider's chosen focus has reached its lifetime ceiling, every line in that focus reads 'done', and more training there adds nothing: the daily gain comes from the gap between current ability and ceiling, and at zero gap it stays zero at any intensity. Normal or Hard on a maxed-out rider still builds Fatigue, and Hard still carries the same injury risk as usual, for no ability gain in return, so Rest is the safer pick: it removes Fatigue instead of adding it. A rider's post-peak decline from around age 28 runs at the same fixed, age-based rate every season change regardless of what intensity you trained at, so neither training nor Rest speeds it up or slows it down. If a different focus still has room, switching there beats resting."
+      "a": "Usually there is more to gain: the higher an ability already is, the more each point costs, so progress near the top is slow but keeps going until the ability reaches the highest level his role allows; from there, training it adds nothing. Normal or Hard still builds Fatigue, and Hard carries the usual injury risk, so Rest makes sense when Fatigue is high or the gain is too small to be worth the load. Rest gives no development on a training day, so otherwise a focus on abilities that are still lower moves him faster. Riders hold their level up to and including 30; from the season after that, his physical abilities drop a little at each season change. Race days and hard training days slow that decline, Rest doesn't."
+    },
+    "restForDevelopedXpFaq": {
+      "q": "My rider is fully developed. Should I just set them to Rest?",
+      "a": "No ability is ever fully developed: training always earns XP, but near the top a point costs a lot. Rest earns no new XP, though XP he has saved on a bar can still be paid out. Rest makes sense when Fatigue is high or the gain is too small to be worth the load; otherwise a focus on abilities that are still lower moves him faster. His decline with age happens at the season change: race days and hard training days slow it, Rest doesn't."
     },
     "raceDayIntensityFaq": {
       "q": "Does my chosen intensity still matter on a day my rider races?",
@@ -2032,6 +2151,10 @@
     "raceDayAcademyPerRaceDayFaq": {
       "q": "Is it worth racing young Academy talents, or is Academy training always better?",
       "a": "Both develop him, in different ways. On a race day your talent races or trains, never both. A race day he races counts as a hard session in the abilities the stage demands, plus a little extra shaped by his role, capped at one point per ability per race day. A training day lets you pick exactly what he works on, but in the abilities the stage demands a race gives more. A stage race takes every race day from the first stage to the last, and on its rest days he gains nothing. There's no Academy-specific penalty: the same rule applies to every rider. If one ability matters most, train it; if you want him developing broadly while he learns to race, race him on stages that suit it."
+    },
+    "raceDayAcademyPerRaceDayXpFaq": {
+      "q": "Is it worth racing young Academy talents, or is Academy training always better?",
+      "a": "Both develop him, in different ways. On a race day your talent races or trains, never both. A race day he races counts as a hard session in the abilities the stage demands, plus a little extra shaped by his role. A training day lets you pick exactly what he works on, but in the abilities the stage demands a race gives more. A stage race takes every race day from the first stage to the last, and on its rest days he earns no new XP. There's no Academy-specific penalty: the same rule applies to every rider. If one ability matters most, train it; if you want him developing broadly while he learns to race, race him on stages that suit it."
     },
     "lowerDivisionTrainingFaq": {
       "q": "Do lower divisions get more training?",
@@ -2075,7 +2198,7 @@
     },
     "scoutedBandGuaranteeFaq": {
       "q": "Is the scouted band a guarantee?",
-      "a": "No, for two reasons. The band isn't even trying to pin down one hidden number: the bottom assumes a rider trained regularly but without focus, the top assumes dedicated focus every day of his career. A wide band just means his development is in your hands, not that the scout is unsure. But the potential underneath the band is never known precisely either. A better scout narrows the interval, but the hidden offset that keeps the number secret stays the same size regardless of scout level, on purpose: it stops two scout levels on the same rider from being combined into an exact answer. The result is that a very narrow band, a fully scouted rider, a high-rated scout, or your own squad, can occasionally sit a little off the true value. The role ceiling shown next to the band is a different thing: it's the highest the role allows, the same for everyone in that role, and never masked."
+      "a": "No, for two reasons. The band isn't even trying to pin down one hidden number: the bottom assumes a rider trained regularly but without focus, the top assumes dedicated focus every day of his career. A wide band just means his development is in your hands, not that the scout is unsure. But the potential underneath the band is never known precisely either. A better scout narrows the interval, but the hidden offset that keeps the number secret stays the same size regardless of scout level, on purpose: it stops two scout levels on the same rider from being combined into an exact answer. The result is that a very narrow band, a fully scouted rider, a high-rated scout, or your own squad, can occasionally sit a little off the true value."
     },
     "seasonChangeMoneyFaq": {
       "q": "What happens to my money at the season change?",
@@ -2239,7 +2362,7 @@
     },
     "midSeasonCheckFaq": {
       "q": "What is the mid-season check, and why am I getting an 'Action required' notification mid-season?",
-      "a": "When half of the season's race days are over, the board checks your plan status. If satisfaction is under 50% OR at least half of your plan targets are 'behind' after half-time -> you get a 'Mid-season check' notification in the inbox 'Action required'. The notification is informational: the board is worried but doesn't act automatically. You can respond by sending a board request (pivot plan targets), requesting a budget loan on the Economy page, or simply sharpening focus for the rest of the season. The banner only fires once per season per board."
+      "a": "When half of the season's race days are over, the board checks your plan status. If satisfaction is under 50% OR at least half of your plan targets are 'behind' after half-time -> you get a 'Mid-season check' notification in the inbox 'Action required'. The notification is informational: the board is worried but doesn't act automatically. The notification says which of the two triggered it. The plan for the season is signed, so you respond by working on the targets that are behind (the Board page shows which), or by taking a loan on the Finance page if the pressure is financial. The banner only fires once per season per board."
     },
     "majorPivotCooldown": {
       "q": "What is pivot cooldown and a 'major pivot'?",
@@ -2305,6 +2428,18 @@
       "q": "How often do I get new Academy prospects, and does scouting reset?",
       "a": "You get a small cohort of prospects when you first set up your team, and on top of that new Academy candidates arrive every Sunday. Review each candidate and sign or reject them at your own pace, but don't wait too long: open offers expire after 7 days. Scouting works differently: you get 15 scouting actions per season, refilled automatically at the next season start, and you can spend them on any rider, not just your own Academy prospects, to narrow down how good they really are."
     },
+    "academyAgeFocusFaq": {
+      "q": "How does age focus affect the weekly academy intake?",
+      "a": "On the Profile and age tab, choose an age to make it more likely in your weekly intake. Other ages can still appear. Mixed keeps the usual age distribution. Changes take effect after fourteen days."
+    },
+    "academyLedgerFaq": {
+      "q": "What does the Academy ledger count?",
+      "a": "The ledger shows one season at a time. Costs and sales count the same riders: everyone you signed from an academy offer or won at a youth auction. Costs are shown with a minus, and running costs are a line of their own. Sales list each rider you sold, where the rider came from and whether the sale went through an auction or a transfer."
+    },
+    "weekBlocksLockFaq": {
+      "q": "What happens to a locked pass when a race or an injury is in the way?",
+      "a": "A race always runs in its fixed fields, so the locked pass moves to the nearest free field that day, and to the later one if two are equally close. If the rider is injured in that field but fit again later the same day, the pass moves to the first fit field and the week shows where it came from. A pass a race took is not made up, and a pass never runs twice. The fatigue limit still wins over the lock."
+    },
     "academyIntakeExpiryFaq": {
       "q": "Do Academy intake offers expire?",
       "a": "Yes. An open intake offer expires automatically after 7 days if you neither sign nor reject it. One exception: the offers marked A thank-you from the board are a one-off gift from the board. They run for 14 days and cost nothing to sign, and the ones you do not pick leave the game quietly, without a youth auction. This keeps prospects from sitting hidden forever on an offer nobody acts on. If your offer expires, the prospect is put up for other clubs in a youth auction that runs a full 24 hours (regular auctions run much shorter), so it is worth deciding within the window. If the auction ends in a sale, you receive the full winning bid as compensation for the missed decision. If nobody bids, the rider stays in the game as a free agent and can be picked up again later. This is different from actively rejecting a prospect yourself: that sends him to a Youth auction at the normal 1-hour duration instead, and an unsold rider there leaves the game for good, so the auction length itself tells you whether a prospect was rejected or simply missed. Either way, winning a Youth auction is a real second route to a high-potential young rider beyond your own weekly intake, since every prospect on one was generated by the same Academy system as your own cohort."
@@ -2339,7 +2474,7 @@
     },
     "contractExpiryRetirementFaq": {
       "q": "What happens to expiring contracts and older riders at the season change?",
-      "a": "When a season ends, riders whose contract has run out are released as free agents, and riders aged 36 or older may decide to retire. Retirement cannot be prevented, but an expiring contract can: extend it from the rider's profile, or several at once from the Contracts tab on My Team, before the change. If your squad is affected you get a warning notification before the season changes, and the game blocks sales, releases and auction listings that could leave your team below the 8-rider market safety buffer, counting expiring contracts and retirement risk together. Six senior riders are needed to start a race. Your squad page shows a 'contract expiring' or 'retirement risk' badge next to every rider who counts toward that risk, and a blocked sale names the specific riders so you can see exactly why."
+      "a": "When a season ends, riders whose contract has run out are released as free agents, and riders aged 36 or older may decide to retire. Retirement cannot be prevented, but an expiring contract can: extend it from the rider's profile, or several at once from the Contracts tab on My Team, before the change. If your squad is affected you get a warning notification before the season changes. Selling, releasing or auctioning riders is never blocked by squad size: the game may warn you first, but the choice is yours. Six senior riders are needed to start a race. Your squad page shows a 'contract expiring' or 'retirement risk' badge next to every rider who counts toward that risk."
     },
     "seniorStartReminderFaq": {
       "q": "Why does my dashboard say I need more senior riders to start?",
@@ -2395,7 +2530,7 @@
     },
     "trainWeaknessesFaq": {
       "q": "Should I train my weak abilities?",
-      "a": "Usually not. A rider's type sets a ceiling per ability, and a weakness has a low ceiling, so it stops growing early. The closer an ability gets to its ceiling, the less each training day adds. Train the abilities his type is built for, and put weaknesses second. A weak ability still counts in a stage, but it matters mostly where the stage asks for it."
+      "a": "Usually not first. His type decides how fast each ability develops: the abilities his primary and secondary type are built for develop fastest, and abilities outside his roles develop slower. Every point also costs more the higher an ability already is. Train the abilities his type is built for, and put weaknesses second. A weak ability still counts in a stage, but it matters mostly where the stage asks for it."
     },
     "raceFatigueSameFatigueFaq": {
       "q": "Is the fatigue from race effort the same as the Fatigue on the training page?",
@@ -2412,6 +2547,10 @@
     "teamworkLeadershipTrainingCurveBFaq": {
       "q": "What controls how fast Teamwork and Leadership train, and do they have hidden potential?",
       "a": "Teamwork and Leadership train through the same daily system as every other ability: every point costs more the higher the ability already is, and progress fades as the rider gets close to his ceiling. Most abilities get a ceiling shaped by how central that ability is to your rider's type, so a climber's climbing ceiling sits far above a sprinter's. Teamwork and Leadership don't work that way: every rider trains toward the same shared ceiling regardless of type. His potential then decides how high he can go and how fast he gets there, on every ability, Teamwork and Leadership included. So yes, a high-potential rider has more room on these two as well."
+    },
+    "teamworkLeadershipTrainingXpFaq": {
+      "q": "What controls how fast Teamwork and Leadership train, and do they have hidden potential?",
+      "a": "Teamwork and Leadership earn XP like every other ability and follow the same price list: every point costs more the higher the ability already is. They aren't part of any training session, so they grow mostly through racing, shaped by his role, and a little through the rest of his training. His potential decides how much XP he earns a day on these two as well, and late in his career they drop a little, like the other mental abilities."
     },
     "riderPoolNationalityFaq": {
       "q": "Why are some nations like South Korea, China and Japan so visible in the rider pool?",

@@ -122,13 +122,11 @@ features:
     area: race-day
     title_en: Engine breakaway forecast
     title_da: Motorens udbrudsbud
-    state: building
+    state: retired
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 6912
-    verified: 2026-10-29
-    decision: ejer-beslutning
-    decide_by: 2026-11-08
-    note: Ingen app_config-række (fravær = off). Ejer-go til tænding.
+    verified: 2026-11-13
+    note: Fjernet 13/11 (ejer); kode i #7277/#7343.
 
   - id: race-day-form-6649
     area: race-engine
@@ -155,12 +153,12 @@ features:
     area: race-engine
     title_en: Jersey hunt in the stage plan
     title_da: Trøjejagt i etapeplanen
-    state: building
+    state: live
+    flag: jersey_hunt_7855
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 7855
-    verified: 2026-11-09
-    decision: ejer-beslutning
-    decide_by: 2026-11-21
+    verified: 2026-11-20
+    note: 'Tændt 20/11 kl. 13.27 (ejer "kør") efter Fable-gentjek på 1a7928dbf (#8218); kun etapeløb stemplet ved første etape efter tænding.'
   - id: race-itt-no-day-roll-7726
     area: race-engine
     title_en: Time trials without the extra day roll
@@ -185,6 +183,31 @@ features:
     decision: ejer-beslutning
     decide_by: 2026-11-18
 
+  - id: race-hilly-selection-8799
+    area: race-engine
+    title_en: Hilly stages - selection and finishes decided by the day
+    title_da: Kuperet - selektion og afslutninger efter dagens hårdhed
+    state: dormant
+    flag: hilly_selection_8799
+    ssot: docs/RACE_ENGINE_RULES.md
+    epic: 8799
+    verified: 2026-11-26
+    note: "Slukket; ejer 26/11: tændes før S6's første løb efter samlet måling og Fable-dom. Kun løb der starter efter tænding."
+    decision: ejer-beslutning
+    decide_by: 2026-11-28
+  - id: race-peak-leadup-all-rows-8180
+    area: race-engine
+    title_en: Form peak lead-up reads every team
+    title_da: Formtoppens optakt læser alle hold
+    state: dormant
+    flag: peak_leadup_all_rows_8180
+    ssot: docs/RACE_ENGINE_RULES.md
+    epic: 8180
+    verified: 2026-11-26
+    note: "Slukket; tændes af ejeren efter Fable-dom. Kun løb der starter efter tænding."
+    decision: ejer-beslutning
+    decide_by: 2026-12-10
+
   - id: race-team-chase-7730
     area: race-engine
     title_en: The chase is decided by the teams chasing
@@ -207,6 +230,18 @@ features:
     note: "Nøgle time_limit_fatigue_7715 uden række (off)."
     decision: ejer-beslutning
     decide_by: 2026-11-20
+
+  - id: race-long-attack-7884
+    area: race-engine
+    title_en: Attack on a climb of your choice
+    title_da: Angrib på den stigning du vælger
+    state: building
+    ssot: docs/superpowers/specs/2026-11-12-7884-langt-angreb-design.md
+    epic: 7884
+    verified: 2026-11-26
+    note: "Nøgle long_attack_7884 uden række (off). Kun kontrakten (backend/lib/tacticAttackTrigger7884.js); motor og flade mangler."
+    decision: goer-faerdigt
+    decide_by: 2026-11-30
 
   - id: race-official-times-v1
     area: race-engine
@@ -258,7 +293,7 @@ features:
     ssot: docs/SEASON_CUTOVER_RUNBOOK.md
     epic: 5741
     verified: 2026-10-26
-    note: Afgjort B 18/10 (#6775): slukket i S5. Hjælp må ikke love drift.
+    note: B 18/10 (#6775): slukket i S5. Hjælp må ikke love drift.
 
   - id: form-and-fatigue
     area: race-engine
@@ -340,17 +375,66 @@ features:
     verified: 2026-10-31
     note: Live 31/10 efter ejer-go; kodekontakten FINAL_KM_BOUNDARY_7383_ACTIVE (motor og taktikside) fjernet 1/11 (krav 5), reglen gælder altid under s5_profiles_v3.
 
+  - id: training-no-division-human-no-tick-6110
+    area: training
+    title_en: Teams without a division do not train
+    title_da: Hold uden division træner ikke
+    state: live
+    flag: training_calendar_tick_ai_only
+    ssot: docs/TRAINING_RULES.md
+    epic: 6110
+    verified: 2026-11-20
+    note: Tændt 20/11 efter ejer-go 19/11 (#8490). Menneskehold uden division træner ikke; AI-hold uden division beholder kalenderdagens tick til de låste tal er designet.
+
+  - id: ai-team-frozen-state-8614
+    area: training
+    title_en: AI teams keep a fixed fatigue and form
+    title_da: AI-hold har fast træthed og form
+    state: building
+    ssot: docs/TRAINING_RULES.md
+    epic: 6110
+    verified: 2026-11-26
+    decision: ejer-beslutning
+    decide_by: 2026-12-03
+    note: "Kontakten ai_team_frozen_state_8614 seedes off (migration post-merge). Valg B: intet tick, ingen skader, engangs-nulstilling ved sæsonskiftet. Tænding ejer-only."
+
   - id: training-fatigue-now-7801
     area: training
     title_en: Fatigue now counts today's earlier stages
     title_da: Træthed lige nu tæller dagens tidligere etaper
-    state: building
+    state: live
+    flag: fatigue_now_7801
     ssot: docs/TRAINING_RULES.md
     epic: 7801
-    verified: 2026-11-07
+    verified: 2026-11-20
+    note: "Tændt 20/11 19.20 på ejerens kør efter Fable-dom (prøve 19.14, 110 hold ens). Patch note #8513."
+
+  - id: training-effort-levels-7947
+    area: training
+    title_en: Every session at easy, normal or hard
+    title_da: Alle træninger på Let, Mellem eller Hård
+    state: live
+    ssot: docs/TRAINING_RULES.md
+    epic: 7947
+    verified: 2026-11-21
     decision: taend
-    decide_by: 2026-11-21
-    note: Kontakt fatigue_now_7801 (ikke seedet = slukket); ejer tænder.
+    decide_by: 2026-11-27
+    note: "Tændt 21/11 aften (ejer-kør): Let/Mellem/Hård."
+
+  - id: planning-workbench
+    area: season
+    title_en: One planning page
+    title_da: Én planlægningsside (ugeoversigt, løbsliste, trup)
+    state: live
+    flag: planning_workbench
+    ssot: docs/PLANNING_CENTER_RULES.md
+    epic: 7535
+    verified: 2026-11-21
+    note: "On for alle 21/11 aften (ejer-go)."
+    decision: taend
+    decide_by: 2026-11-28
+    roadmap_en: "One planning page: race list, week board, route profile, squad, tactics and peak form in one place."
+    roadmap_da: "Én planlægningsside: løbsliste, ugeoversigt, ruteprofil, trup, taktik og formtop samlet ét sted."
 
   - id: luxury-helper-role
     area: race-engine
@@ -445,6 +529,21 @@ features:
     verified: 2026-10-27
     note: On 27/10 13:48 efter ejer-go (#7281), læst tilbage i prod.
 
+  - id: tactics-ready
+    area: race-day
+    title_en: Team plans
+    title_da: Taktik gjort klar del 1
+    state: live
+    flag: tactics_ready_7864
+    epic: 7864
+    ssot: docs/RACE_ENGINE_RULES.md
+    verified: 2026-11-13
+    decision: taend
+    decide_by: 2026-11-26
+    roadmap_en: "Tactics made clear: every race order in one place, with its cost in plain words"
+    roadmap_da: "Taktik gjort klar: alle løbsordrer ét sted, med prisen i klare ord"
+    note: "On for alle 13/11 kl. 17:18 (ejerens tænd), læst tilbage i prod. 86 af 86 opgaveskift stemte i beta."
+
   - id: rider-why-button
     area: race-day
     title_en: Why? button beside riders in Your day
@@ -474,16 +573,47 @@ features:
     verified: 2026-11-07
     note: "#7879: seedes off, kun visning. Ejeren flytter kontakten til beta; roadmap-tekst følger med."
 
+  - id: race-page-v6
+    area: race-day
+    title_en: Race page v6, step 1 (results for a ridden stage)
+    title_da: Løbssiden v6, trin 1 (resultater for en kørt etape)
+    state: live
+    flag: race_page_v6
+    decision: ejer-beslutning
+    decide_by: 2026-11-26
+    epic: 7778
+    ssot: docs/RACE_ENGINE_RULES.md
+    verified: 2026-11-21
+    note: "On for alle 21/11 aften (ejer-go)."
+    roadmap_en: "New race page: the race film, your orders and the results in one place"
+    roadmap_da: "Ny løbsside: løbsfilmen, dine ordrer og resultaterne samlet ét sted"
+
+  - id: spoiler-shield
+    area: race-day
+    title_en: Spoiler shield
+    title_da: Spoiler-skjold
+    state: live
+    flag: spoiler_shield_7859
+    decision: taend
+    decide_by: 2026-11-30
+    epic: 7778
+    ssot: docs/RACE_ENGINE_RULES.md
+    verified: 2026-11-21
+    note: "On for alle 21/11 aften (ejer-go)."
+    roadmap_en: "Spoiler shield: watch the race before you see who won"
+    roadmap_da: "Spoiler-skjold: se løbet, før du ser, hvem der vandt"
+
   - id: rider-hover-card
     area: squad
     title_en: Rider card
     title_da: Rytterkort
-    state: building
-    decision: ejer-beslutning
-    decide_by: 2026-11-14
+    state: live
+    flag: rider_hover_card
     epic: 2000
-    verified: 2026-11-07
-    note: "Kontakt rider_hover_card."
+    verified: 2026-11-11
+    note: "Kontakt rider_hover_card on for alle siden 8/11 (laest i prod 11/11); patch note 7.429."
+    roadmap_en: "Rider card: the small icon next to every rider name opens his card with abilities, value, contract and how he is doing in the race."
+    roadmap_da: "Rytterkort: det lille ikon ved hvert rytternavn åbner rytterens kort med evner, værdi, kontrakt og hvordan han klarer sig i løbet."
 
   - id: race-library-v2
     area: stats
@@ -539,25 +669,48 @@ features:
     area: market
     title_en: Sale escrow
     title_da: Låste salgspenge
-    state: building
+    state: live
     ssot: docs/TRANSFER_MARKET_RULES.md
     epic: 6181
-    verified: 2026-11-07
+    verified: 2026-11-15
     decision: goer-faerdigt
     decide_by: 2026-11-08
-    note: Kontakt sale_escrow_enabled.
+    note: Taendt 15/11 efter ejerens "merge + koer" (sale_escrow_enabled = on, patch note 7.449). Foerste salg i sale_escrows mangler endnu som bevis (krav 8).
 
   - id: market-commitment
+    # #2176: beta scope follows owner A, 10/11; no activation or new prod verification here.
     area: market
     title_en: Bid commitment gate
     title_da: Bud-forpligtelsesgate
-    state: building
+    state: live
+    flag: market_commitment_6181
     ssot: docs/TRANSFER_MARKET_RULES.md
     epic: 6181
-    verified: 2026-11-09
-    decision: goer-faerdigt
-    decide_by: 2026-11-30
-    note: Kontakt market_commitment_6181, off post; ikke flag-bundet her (prod-raekke ikke verificeret), jf. #7923.
+    verified: 2026-11-12
+    note: "Beta 11/11 kl. 20:56; on for alle 12/11 (læst i prod 12/11). Patch note 7.435."
+
+  - id: release-defer-stage-race
+    area: market
+    title_en: Release waits for the end of a stage race
+    title_da: Frigivelse venter til etapeløbets slut
+    state: live
+    flag: release_defer_8153
+    ssot: docs/TRANSFER_MARKET_RULES.md
+    epic: 8153
+    verified: 2026-11-19
+    note: "Taendt for alle 19/11 (ejer: koer, naar teksterne er merget). Hjaelp og patch note 7.471 via #8455."
+
+
+  - id: settle-race-session-after-stage
+    area: training
+    title_en: Race session settles when the stage is decided
+    title_da: Løbets session afregnes, når etapen er afgjort
+    state: live
+    flag: training_settle_race_session
+    ssot: docs/TRAINING_RULES.md
+    epic: 7982
+    verified: 2026-11-20
+    note: "Tændt 20/11 19.20 på ejerens kør sammen med fatigue_now_7801 (Fable-dom GO). Første løbsafregning 21/11 efter kl. 11-etapen. Opfølgning #7982: prøvens tolerance rettes til det målte."
 
   - id: rider-loans
     area: market
@@ -580,16 +733,18 @@ features:
     note: Findes ikke i kode.
 
   - id: market-auto-accept
+    # #2176: code requires a beta pair; started auctions remain public.
     area: market
     title_en: Auto-accept price
     title_da: Auto-accept-pris
-    state: building
+    state: live
     flag: auto_accept_enabled
     ssot: docs/TRANSFER_MARKET_RULES.md
     epic: 2176
-    verified: 2026-11-07
-    decision: taend
-    decide_by: 2026-11-28
+    verified: 2026-11-15
+    note: Taendt for alle 15/11 efter ejerens "koer" (auto_accept_enabled = on, patch note 7.450, Fable-gentjek foer taending). Foerste auktion startet af en ikke-betatester mangler endnu som bevis.
+    roadmap_en: "Set an auto-accept price on a listed rider: when someone hits it, a short public auction starts at once."
+    roadmap_da: "Sæt en auto-accept-pris på en listet rytter: rammer nogen den, starter en kort offentlig auktion med det samme."
 
   - id: market-value-blend
     area: market
@@ -645,7 +800,7 @@ features:
     ssot: docs/superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md
     epic: 1177
     verified: 2026-11-04
-    note: 'Kun data er bygget (#5268); motor (#5348) og mentorpar (#5349) mangler.'
+    note: 'Kun data bygget (#5268); motor (#5348), mentorpar (#5349) mangler.'
 
   - id: champion-jerseys
     area: squad
@@ -688,9 +843,9 @@ features:
     title_da: Nye rytteres primære type fra mål-fordelingen
     state: building
     ssot: docs/RIDER_GENERATION.md
-    epic: 5327
-    verified: 2026-09-23
-    note: Kontakt (off); flip er ejer-gated.
+    epic: 8696
+    verified: 2026-11-25
+    note: "Ejer 25/11: #5327 indgår i #8696 om rytterfødsel fra spillets egne priors. Eksisterende ryttere ændres ikke."
 
   # --- training ------------------------------------------------------------
   - id: daily-training
@@ -788,6 +943,19 @@ features:
     verified: 2026-10-27
     note: "PR #7288 merget; fælles start over nul. Historik bruger loggens startFatigue."
 
+  - id: season-injury-reset
+    area: training
+    title_en: Injuries heal over the off-season
+    title_da: Skader heler i sæsonpausen
+    state: building
+    flag: season_injury_reset_mode
+    ssot: docs/TRAINING_RULES.md
+    epic: 5865
+    verified: 2026-11-25
+    note: "Prod 25/11: season_injury_reset_mode = clear. Selve nulstillingen efterprøves ved S5→S6."
+    decision: goer-faerdigt
+    decide_by: 2026-11-28
+
   - id: training-programs
     area: training
     title_en: Training programs per race day
@@ -829,8 +997,8 @@ features:
     flag: training_train_now
     ssot: docs/TRAINING_RULES.md
     epic: 4847
-    verified: 2026-10-14
-    note: 'On for alle 9/10 (læst i prod 14/10); kræver training_condition_per_date.'
+    verified: 2026-11-13
+    note: 'On for alle (læst i prod 13/11); kræver training_condition_per_date. Svartid trin 1, 1b, 2 (#8066/#8106/#8105) merget, ingen ny kontakt.'
 
   - id: training-catalog-v3
     area: training
@@ -874,6 +1042,84 @@ features:
     verified: 2026-10-26
     note: PR #7179 (S26). Flaget training_decision_card er on i prod (læst 26/10).
 
+  - id: training-page-r5
+    area: training
+    title_en: New Training page (R5)
+    title_da: Ny træningsside (R5)
+    state: live
+    flag: training_page_r5
+    ssot: docs/TRAINING_RULES.md
+    epic: 7947
+    verified: 2026-11-21
+    note: "On for alle 21/11 aften. Program R5 har de selvstændigt flaggede editorer til Rotation (#8548) og Ugeblokke (#8549). I dag viser rotationspassets session."
+    decision: goer-faerdigt
+    decide_by: 2026-12-04
+
+  - id: training-rotation-8548
+    area: training
+    title_en: Rotation plans that wait on rest and races
+    title_da: Rotation, der venter ved hvile og løb
+    state: live
+    flag: training_rotation
+    ssot: docs/TRAINING_RULES.md
+    epic: 7456
+    verified: 2026-11-26
+    note: "On 26/11 kl. 23:09 efter ejer-go 26/11 (#8549): beta → on for alle, efter #8779 + #8787 og 0 automatisk mærkede week-rækker. Data, API, afregning og prognose bag training_rotation; pladsen fortsætter over sæsonskift."
+    decision: taend
+    decide_by: 2026-12-06
+
+  - id: training-week-priority-8549
+    area: training
+    title_en: Week blocks with priority and one locked session per day
+    title_da: Ugeblokke med prioritet og ét låst pas pr. dag
+    state: live
+    flag: training_week_priority
+    ssot: docs/TRAINING_RULES.md
+    epic: 7456
+    verified: 2026-11-27
+    note: "On for alle efter ejer-go 27/11 (Fable-gentjek PASS MED BETINGELSER, ingen ikke-beta-hold med Ugeblokke ved flippet). Beta 26/11 kl. 23:09 efter ejer-go (#8549): off → beta, opt-in (kun planer hvor manageren selv har valgt Ugeblokke, #8779). Motor, prognose og Program R5 bag training_week_priority; feltprioritet og lås gemmes med weekBlock på celle-API'et."
+    decision: goer-faerdigt
+    decide_by: 2026-12-06
+
+  - id: training-week-forecast-8580
+    area: training
+    title_en: The rolling training week for the day picker
+    title_da: Den rullende træningsuge til dagsvælgeren
+    state: live
+    flag: training_week_forecast
+    ssot: docs/TRAINING_RULES.md
+    epic: 7456
+    verified: 2026-11-22
+    note: "On 22/11 aften efter ejer-ja på prod-billeder (#8580): rettelsen #8599 merget, kontakten off → beta → on. GET /api/training/programs/forecast/week + dagsvælgeren i I dag R5; dag 0 = GET /forecast uændret, dagene frem har kun løbs- og hvilefelter (K-7)."
+    decision: taend
+    decide_by: 2026-12-06
+
+  - id: prognosis-trend-8604
+    area: training
+    title_en: "Trend prognosis"
+    title_da: "Trend-prognose"
+    state: building
+    flag: prognosis_trend_8604
+    ssot: docs/PROGRESSION_RULES.md
+    epic: 6110
+    verified: 2026-11-27
+    note: "Seedet off."
+    decision: goer-faerdigt
+    decide_by: 2026-12-06
+
+  - id: training-day-override-8592
+    area: training
+    title_en: Only this day, one session for a rider, several riders or a group on one date
+    title_da: Kun denne dag, et pas for en rytter, flere eller en gruppe på én dato
+    state: live
+    flag: training_day_override_8592
+    ssot: docs/TRAINING_RULES.md
+    epic: 7456
+    verified: 2026-11-28
+    note: "Tændt for alle 28/11 11:06 (ejer-go efter preview-billeder); patch note 7.535. Løb, binding og skade vinder; virker uden program (#8819)."
+    decision: goer-faerdigt
+    decide_by: 2026-12-10
+
   # --- academy -------------------------------------------------------------
   - id: academy
     area: academy
@@ -884,6 +1130,19 @@ features:
     ssot: docs/YOUTH_RULES.md
     epic: 932
     verified: 2026-09-06
+
+  - id: academy-page-v2-8081
+    area: academy
+    title_en: Academy page with tabs and age focus
+    title_da: Akademisiden med faner og aldersfokus
+    state: live
+    flag: academy_page_v2_8081
+    ssot: docs/YOUTH_RULES.md
+    epic: 8081
+    verified: 2026-11-26
+    note: "On 26/11 kl. 23:09 efter ejer-go 26/11 (#8549/#8081). Ugens træk læser aktivt aldersfokus med gyldig privat konfiguration."
+    decision: taend
+    decide_by: 2026-11-30
 
   - id: scout-system
     area: academy
@@ -955,7 +1214,7 @@ features:
     ssot: docs/YOUTH_RULES.md
     epic: 2911
     verified: 2026-10-15
-    note: Sikkerhedsventil efter ejer-beslutning (#2911); off i prod, kun ejeren flipper.
+    note: Sikkerhedsventil (#2911); off i prod, ejer flipper.
 
   - id: three-squads
     area: academy
@@ -974,10 +1233,11 @@ features:
     title_da: Auto-genereret sæsonkalender ved forever-skifter
     state: building
     ssot: docs/CALENDAR_RULES.md
-    verified: 2026-10-26
-    note: Ingen række i prod (= off).
-    decision: ejer-beslutning
-    decide_by: 2026-11-08
+    epic: 5841
+    verified: 2026-11-25
+    note: "Ejer 25/11: S6 materialiseres manuelt. Automatisk kalender fra S7. Kontakten har ingen række i prod 25/11 (= off)."
+    decision: goer-faerdigt
+    decide_by: 2026-11-28
 
   - id: season-transition
     area: season
@@ -1130,12 +1390,12 @@ features:
     area: training
     title_en: One potential source
     title_da: Én prognose-kilde (gemt skøn pr. rytter og hold)
-    state: dormant
+    state: live
     flag: potential_estimate_display
     ssot: docs/superpowers/specs/2026-10-23-6110-potentiale-et-tal-samlet-design.md
     epic: 6110
-    verified: 2026-11-05
-    note: 'Byggetrin 4 (#7684): fladerne læser potentialEstimateRead.js, når flaget er tændt.'
+    verified: 2026-11-22
+    note: "Tændt 22/11 ca. 01.20 (ejer: \"Ret vægten + tænd i nat\") efter backfill med H6-rettet vægt, alle fem gater grønne."
     decision: goer-faerdigt
     decide_by: 2026-12-31
 
@@ -1143,13 +1403,26 @@ features:
     area: training
     title_en: Stored potential estimates
     title_da: Gemte potentiale-skøn (søndagsjob og skrivning)
-    state: building
+    state: live
     ssot: docs/superpowers/specs/2026-10-23-6110-potentiale-et-tal-samlet-design.md
     epic: 6110
-    verified: 2026-11-05
+    verified: 2026-11-22
     decision: goer-faerdigt
     decide_by: 2026-12-31
-    note: 'Trin 5 (#7685): søndagsjob, holdskifte og nye kig; flaget seedes off.'
+    note: "Tændt 22/11 ca. 01.15 sammen med backfill (#7685)."
+
+  - id: train-now-instant
+    area: training
+    title_en: Train now straight away
+    title_da: Træn nu med det samme
+    state: live
+    flag: training_train_now_instant
+    ssot: docs/TRAINING_RULES.md
+    epic: 7737
+    verified: 2026-11-16
+    note: 'On for alle 16/11 kl. 09:16 (ejer "kør"; ejertryk 4,6 s, Fable bevist med forbehold). Sluk: værdien tilbage til "beta". Aftenspids 18-20 måles; over 8 s eller fejl = tilbage til beta (ejer 16/11).'
+    roadmap_en: "Train now takes effect immediately: today's free training applies at once, and form and fatigue carry into today's races."
+    roadmap_da: "Træn nu virker med det samme: dagens ledige træning udføres straks, og form og træthed tæller med i dagens løb."
 
   - id: train-now-whole-day
     area: training
@@ -1169,20 +1442,21 @@ features:
     flag: development_score_v2
     ssot: docs/TRAINING_RULES.md
     epic: 6110
-    note: 'Ejer 31/10 (#6110): parkeret til grundtalentet er bygget. Før tænding: #7584.'
-    verified: 2026-11-04
+    note: "Parkeret (ejer 31/10) til Udvikling 2.0. Aldrig samtidig med XP. Før tænding: #7584."
+    verified: 2026-11-13
     decision: ejer-beslutning
-    decide_by: 2026-11-08
+    decide_by: 2026-11-21
 
   - id: development-xp-model
     area: training
     title_en: Development XP
     title_da: Udviklings-XP
-    state: building
+    state: live
+    flag: development_xp_model
     ssot: docs/TRAINING_RULES.md
     epic: 6110
-    note: 'Kontakter development_xp_model + development_xp_from_date; tændes efter kalibrering.'
-    verified: 2026-11-07
+    note: "Tændt 21/11 aften (ejer-kør): development_xp_from_date 2026-11-22; omregningen til P skrevet én gang."
+    verified: 2026-11-21
     decision: taend
     decide_by: 2026-11-21
 
@@ -1218,7 +1492,7 @@ features:
     flag: race_day_role_base_day_enabled
     ssot: docs/TRAINING_RULES.md
     epic: 6110
-    note: "#5950 løsning A (ejer-valg 3/11), underkontakt til race-day-role-yield. Off."
+    note: "#5950 løsning A (ejer 3/11), underkontakt til race-day-role-yield. Off."
     verified: 2026-11-03
     decision: ejer-beslutning
     decide_by: 2026-11-17
@@ -1226,13 +1500,24 @@ features:
   - id: promotion-pending
     area: academy
     title_en: Awaiting promotion instead of auto-sale
-    title_da: Afventer oprykning i stedet for automatisk salg ved fuld trup
-    state: live
-    flag: promotion_pending_enabled
+    title_da: Afventer oprykning ved fuld trup
+    state: retired
     ssot: docs/YOUTH_RULES.md
     epic: 5833
-    verified: 2026-10-24
-    note: "#6710 plan-PR 1. promotion_pending_enabled on 24/10 17:27 UTC efter ejer-ja (#7153, læst tilbage i prod)."
+    verified: 2026-11-24
+    note: "#7323 erstatter valget med automatisk oprykning ved sæsonskiftet."
+
+  - id: season-squad-promotion
+    area: academy
+    title_en: Automatic youth squad promotion
+    title_da: Automatisk oprykning mellem ungdomstrupper og senior
+    state: building
+    ssot: docs/YOUTH_RULES.md
+    epic: 7323
+    verified: 2026-11-24
+    decision: goer-faerdigt
+    decide_by: 2026-11-28
+    note: "Bygget til prøveskiftet #7325, afventer verifikation og release."
 
   # --- economy -------------------------------------------------------------
   - id: economy-no-upkeep
@@ -1320,8 +1605,8 @@ features:
     flag: board_mandate_model_enabled
     ssot: docs/BOARD_RULES.md
     epic: 3514
-    verified: 2026-09-28
-    note: On målt read-only i prod 28/9; mandat, vision, tillid, bonus og DNA.
+    verified: 2026-11-13
+    note: On i prod (læst 13/11); mandat, vision, tillid, bonus og DNA. Halvsæson-tjek (#8103) og årsmandat plus to andre veje (#8128) springer parkerede hold over.
 
   - id: board-firing-and-review
     area: board
@@ -1442,6 +1727,18 @@ features:
     verified: 2026-10-15
     note: Velkomst-, dag 1- og løbsoversigt-mails on for alle. Win-back (winback_send_enabled=false) er kill-switch, kun pr. kørsel (#2760).
 
+  - id: patch-notes-v2
+    area: comms
+    title_en: Patch notes by area, week by week
+    title_da: Patch notes efter område, uge for uge
+    state: live
+    ssot: docs/PATCH_NOTES_RULES.md
+    epic: 954
+    verified: 2026-11-21
+    note: "On for alle 21/11 aften (ejer-go)."
+    decision: ejer-beslutning
+    decide_by: 2026-11-23
+
   - id: in-app-survey
     area: comms
     title_en: In-app player survey
@@ -1493,6 +1790,15 @@ features:
     roadmap_en: "Push notifications on your phone: outbid in the last minute, one race summary per race day, and offers waiting for you. Never between 22:00 and 08:00, at most 6 a day."
     roadmap_da: "Push-notifikationer på telefonen: overbudt i sidste minut, ét løbsresumé pr. løbsdag og tilbud, der venter på dig. Aldrig mellem 22 og 08, højst 6 om dagen."
 
+  - id: discord-player-dm-switch
+    area: ops
+    title_en: Discord bot DM switch
+    title_da: Hovedafbryder for bottens private Discord-beskeder
+    state: live
+    epic: 8149
+    verified: 2026-11-13
+    note: "Intern kontakt discord_player_dm, seedes on af migration (flag-felt efter apply); off kun på ejerens kør."
+
   # --- billing -------------------------------------------------------------
   - id: cz-pro
     area: billing
@@ -1530,3 +1836,31 @@ features:
     epic: 2467
     verified: 2026-10-15
     note: SurveyBanner.jsx slettet (#2467).
+
+  - id: ranking-shadow-decoupled
+    area: stats
+    title_en: Independent ranking shadow pass
+    title_da: Uafhængigt rangliste-skyggepas
+    state: live
+    flag: ranking_shadow_decoupled_6765
+    ssot: docs/GAME_INVARIANTS.md
+    epic: 6765
+    verified: 2026-11-14
+    decision: taend
+    decide_by: 2026-11-28
+    note: 'On 14/11 17:18 efter ejer-go (#7664), læst tilbage i prod; rangliste-læserne bruger skyggetabellerne (#8140, #8161). Ventetid efter et etaperesultat ikke målt endnu.'
+
+  - id: train-now-bonus
+    area: training
+    title_en: Train now bonus
+    title_da: Træn nu-bonus
+    state: live
+    flag: training_train_now_bonus
+    ssot: docs/TRAINING_RULES.md
+    epic: 7737
+    verified: 2026-11-17
+    decision: taend
+    decide_by: 2026-12-01
+    note: 'On for alle 17/11 efter ejer-go (#7741), læst tilbage i prod. Beta 16/11 (migration #8268). Svartid målt før tændingen; måling efter tændingen og fejlrate mangler.'
+    roadmap_en: "Press Train now yourself and get 15% extra development that day."
+    roadmap_da: "Tryk selv på Træn nu, og få 15 % ekstra udvikling den dag."

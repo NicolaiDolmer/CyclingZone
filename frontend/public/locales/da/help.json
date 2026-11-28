@@ -42,6 +42,10 @@
     },
     "board": {
       "label": "Bestyrelse",
+      "afterBreak": {
+        "title": "En frisk start efter en pause",
+        "text": "Når din klub vender tilbage efter en pause, ophæver bestyrelsen de straffe, den gav før pausen. Bestyrelsen vurderer først klubben igen i den følgende sæson."
+      },
       "whatBoard": {
         "title": "Hvad gør bestyrelsen?",
         "text": "Bestyrelsen sætter mål for dit hold og følger din sæson live: tilfredsheden opdateres nu efter hver løbsweekend (den flytter sig højst 5 point pr. weekend) mod det en fuld sæson-evaluering ville give. Tilfredsheden bestemmer din sponsor-modifier, dvs. hvor meget du får udbetalt af sponsorindtægten, og modifieren følger tilfredsheden live. Hårde konsekvenser (lønloft, signing-restriktion, tvunget salg) evalueres kun ved to forudsigelige checkpoints: mid-season og sæson-slut. Du kan ikke blive fyret; konsekvenserne er graduerede og altid forudsigelige. Du kan følge det løb for løb i plan-detaljerne på Bestyrelses-siden, hvor en weekend-for-weekend-historik viser om tilfredsheden gik op eller ned og hvilket målområde der drev det."
@@ -153,9 +157,9 @@
         "steps": [
           "En guldknap dukker op på Bestyrelses-siden, når mødet er klar. Før det er der ingen knap, ikke en gråtonet en.",
           "Du vælger et fokus først. Skifter du fokus, bygger bestyrelsen sit forslag op omkring det på ny, og de justeringer du allerede havde lavet starter forfra.",
-          "Forslaget er 3 til 5 mål. Hvert mål kan beholdes som det står, gøres lettere eller strækkes. Et strakt mål giver mere tillid, hvis du når det, og koster mere, hvis du misser.",
+          "Bestyrelsen foreslår 3 til 5 mål. Vælg Lettere, Behold eller Sværere. Sværere hæver målet. Bestyrelsen justerer sin tillid efter, hvordan du klarer hele mandatet.",
           "Du har et fast antal justeringer pr. møde, vist øverst. En bestyrelse med tillid til dig giver flere af dem og strækker sig længere i sine modtilbud.",
-          "Bestyrelsen kan foreslå en ny milepæl til klubvisionen, med den sæson den skal nås i. Accepter den eller afvis den.",
+          "Bestyrelsen kan foreslå en ny milepæl til klubvisionen. Accepterer du den, stiger tilliden, hvis du når den inden udgangen af målsæsonen. Misser du den, falder tilliden én gang. Du kan også afvise.",
           "Du har én anmodning pr. møde. Et afslag kommer altid tilbage med et modtilbud, aldrig et rent nej.",
           "Underskriv, og mandatet er aktivt for sæsonen. Indtil det er underskrevet, står det som et forslag. Efter underskrift ændrer bestyrelsen det ikke. Det eneste der kan komme til, er et bonustilbud, og kun hvis du selv siger ja.",
           "Svarer du aldrig, underskriver bestyrelsen sit eget forslag for dig, når fristen øverst på mødet løber ud. Du får mandatet, du har bare ikke formet det."
@@ -225,6 +229,10 @@
       "squadAndAuctions": {
         "title": "Holdstørrelse og auktioner",
         "text": "Holdgrænser gælder stadig per division. Aktive auktioner hvor du fører, reserverer både balance og en mulig trupplads, så du ikke kan føre flere auktioner end dit hold kan rumme."
+      },
+      "availableBalance": {
+        "title": "Til rådighed",
+        "text": "Til rådighed er det, du kan bruge, når der er taget højde for dine førende bud og aktive autobud."
       }
     },
     "transfers": {
@@ -240,6 +248,10 @@
       "sellOnTransferList": {
         "title": "Sælg via transferlisten",
         "text": "Du kan sætte dine egne ryttere til salg til en fast pris, enten fra Min trup eller direkte fra rytterens profilside. Mens en rytter er på listen, kan du til enhver tid redigere prisen eller fjerne listingen, både fra Transfers-siden og fra rytterens profil. Købere kan sortere OG filtrere markedet efter udbudspris, ud over at sortere efter nyeste."
+      },
+      "autoAcceptPrice": {
+        "title": "Auto-pris: bud på din pris starter en auktion",
+        "text": "Når du sætter en rytter til salg, kan du også sætte en valgfri auto-pris, mindst lige så høj som listeprisen. Når du kan se en auto-pris, kan du forhandle under den eller starte en offentlig auktion med et bud på den pris eller derover: køberen vælger længden (30 minutter til 24 timer aktiv tid, 08-24) og ser det præcise sluttidspunkt, og andre managere kan byde med. Salget er bindende for dig. Mens et bud fører, er beløbet reserveret og trukket fra det, du kan bruge på andre køb. En ændret auto-pris gør aldrig eksisterende bud til en auktion, men når auto-prisen er synlig for køberen, kan en åben forhandling på eller over den nye pris ikke længere accepteres: køberen skal starte auktionen fra listingen. Det gælder alle dine ryttere, også akademi-, U23- og juniorryttere. En akademirytter, der sælges på den måde, kommer på køberens seniortrup."
       },
       "bulkEditPrices": {
         "title": "Redigér mange priser på én gang",
@@ -279,6 +291,10 @@
       "midRaceTransfers": {
         "title": "Handler under et aktivt etapeløb",
         "text": "Hvis en rytter handles (transfer, byttehandel eller auktion), mens han er midt i et aktivt etapeløb, gennemføres handlen og betalingen med det samme, men han kører løbet færdigt for det sælgende hold og skifter til sit nye hold lige efter målstregen. Hans profil viser det kommende hold i mellemtiden, og han kan ikke handles igen, før skiftet er gennemført. Løb der endnu ikke er startet, påvirkes ikke: rytteren skifter med det samme. En løbsdag, han allerede har kørt for sit tidligere hold, er fortsat optaget efter skiftet. Han kan udtages til løb på senere løbsdage."
+      },
+      "midRaceTransfersEscrow": {
+        "title": "Handler under et aktivt etapeløb",
+        "text": "Hvis en rytter handles (transfer, byttehandel eller auktion), mens han er midt i et aktivt etapeløb, betaler køberen med det samme, men sælgerens penge er låst, indtil rytteren skifter hold. Han kører løbet færdigt for det sælgende hold og skifter til sit nye hold lige efter målstregen, og i samme øjeblik udbetales pengene til sælgeren. Indtil da står beløbet som låst under saldoen og på Økonomi under Låst til holdskifte. Hans profil viser det kommende hold i mellemtiden, og han kan ikke handles igen, før skiftet er gennemført. Frigives han, før han skifter hold, får køberen pengene tilbage. Løb der endnu ikke er startet, påvirkes ikke: rytteren skifter, og sælgeren får pengene med det samme. En løbsdag, han allerede har kørt for sit tidligere hold, er fortsat optaget efter skiftet. Han kan udtages til løb på senere løbsdage."
       },
       "negotiation": {
         "title": "Forhandling frem og tilbage",
@@ -681,283 +697,283 @@
             "Type og signatur"
           ],
           [
-            "Tour des Volcans d'Auvergne (Div. 1)",
+            "Tour des Volcans d'Auvergne (Division 1)",
             "Klatreløb · Bjergafslutning på Puy de Chalardès"
           ],
           [
-            "La Course au Soleil (Div. 1)",
+            "La Course au Soleil (Division 1)",
             "Allround · Bjergafslutning på Col de la Brasque + flad enkeltstart"
           ],
           [
-            "Tour of South Australia (Div. 1)",
+            "Tour of South Australia (Division 1)",
             "Klatreløb · Bjergafslutning på Mount Kerrawong"
           ],
           [
-            "Tour du Hedjaz (Div. 1)",
+            "Tour du Hedjaz (Division 1)",
             "Sprinterløb · Stigning: Aqabat Nuwayma"
           ],
           [
-            "Giro delle Alpi Orientali (Div. 1)",
+            "Giro delle Alpi Orientali (Division 1)",
             "Bjerg-først · Bjergafslutning på Monte Zoncolaro"
           ],
           [
-            "Tour de la Haute-Savoie (Div. 1)",
+            "Tour de la Haute-Savoie (Division 1)",
             "Grusløb · Grussektor: Piste des Aravis Blanches + grussektor: Chemin du Plan-Bois på sidste etape"
           ],
           [
-            "Volta Catalana (Div. 1)",
+            "Volta Catalana (Division 1)",
             "Kuperet løb · Afslutning op ad Coll de Montbrú"
           ],
           [
-            "Vuelta al Alto Aragón (Div. 1)",
+            "Vuelta al Alto Aragón (Division 1)",
             "Sprinterløb · Stigning: Alto de Monegrillo"
           ],
           [
-            "Tour de la Vistule (Div. 1)",
+            "Tour de la Vistule (Division 1)",
             "Klatreløb · Bjergafslutning på Wierch Sokolnicki"
           ],
           [
-            "La Corsa dei Due Mari (Div. 1)",
+            "La Corsa dei Due Mari (Division 1)",
             "Allround · Bjergafslutning på Monte Sassotorto + kuperet enkeltstart"
           ],
           [
-            "Vuelta Vasca (Div. 1)",
+            "Vuelta Vasca (Division 1)",
             "Kuperet løb · Afslutning op ad Alto de Mendibeltz på sidste etape"
           ],
           [
-            "Ronde van Noord-Frankrijk (Div. 1)",
+            "Ronde van Noord-Frankrijk (Division 1)",
             "Brosten/Benelux · Brostenssektor: Pavé du Moulin-Brûlé + brostenssektor: Chemin des Quatre-Vents på sidste etape"
           ],
           [
-            "Tour du Léman (Div. 1)",
+            "Tour du Léman (Division 1)",
             "Enkeltstartsløb · Prolog + kuperet enkeltstart på sidste etape"
           ],
           [
-            "Tour des Émirats (Div. 2)",
+            "Tour des Émirats (Division 2)",
             "Allround · Bjergafslutning på Jebel Hafira"
           ],
           [
-            "Vuelta a Sierra Nevada (Div. 2)",
+            "Vuelta a Sierra Nevada (Division 2)",
             "Klatreløb · Bjergafslutning på Alto de la Veletilla"
           ],
           [
-            "Vuelta a los Pirineos (Div. 2)",
+            "Vuelta a los Pirineos (Division 2)",
             "Klatreløb · Bjergafslutning på Port de Peyrafita"
           ],
           [
-            "Giro dell'Appennino Ligure (Div. 2)",
+            "Giro dell'Appennino Ligure (Division 2)",
             "Kuperet løb · Stigning: Salita di Monte Ravàro"
           ],
           [
-            "Tour du Massif des Vosges (Div. 2)",
+            "Tour du Massif des Vosges (Division 2)",
             "Bjerg-først · Bjergafslutning på Ballon des Belles-Fées"
           ],
           [
-            "Tour des Grandes Alpes (Div. 2)",
+            "Tour des Grandes Alpes (Division 2)",
             "Klatreløb · Bjergafslutning på Col de la Madelonne"
           ],
           [
-            "Tour of South China (Div. 2)",
+            "Tour of South China (Division 2)",
             "Sprinterløb · Stigning: Qingluo Ridge"
           ],
           [
-            "Giro della Sila (Div. 2)",
+            "Giro della Sila (Division 2)",
             "Kuperet løb · Stigning: Salita di Monte Botterello"
           ],
           [
-            "Tour du Tyrol (Div. 2)",
+            "Tour du Tyrol (Division 2)",
             "Bjerg-først · Bjergafslutning på Hochtaler Joch"
           ],
           [
-            "Tour d'Anatolie (Div. 2)",
+            "Tour d'Anatolie (Division 2)",
             "Sprinterløb · Stigning: Karakaya Tepesi"
           ],
           [
-            "Tour du Danube (Div. 2)",
+            "Tour du Danube (Division 2)",
             "Brosten/Benelux · Brostenssektor: Pflasterweg Donauleiten + brostenssektor: Alte Treppelstraße på sidste etape"
           ],
           [
-            "Vuelta a Somiedo (Div. 2)",
+            "Vuelta a Somiedo (Division 2)",
             "Allround · Bjergafslutning på Alto de Valdecuerna + flad enkeltstart"
           ],
           [
-            "Giro dell'Irpinia (Div. 2)",
+            "Giro dell'Irpinia (Division 2)",
             "Kuperet løb · Afslutning op ad Muro di Montevergello på sidste etape"
           ],
           [
-            "Tour Wallon (Div. 2)",
+            "Tour Wallon (Division 2)",
             "Brosten/Benelux · Brostenssektor: Pavés de Thieumont + brostenssektor: Chemin de la Hulpière på sidste etape"
           ],
           [
-            "Giro dell'Alta Valtellina (Div. 2)",
+            "Giro dell'Alta Valtellina (Division 2)",
             "Allround · Bjergafslutning på Passo della Gaviola + kuperet enkeltstart"
           ],
           [
-            "Rundfahrt der Hohen Tauern (Div. 2)",
+            "Rundfahrt der Hohen Tauern (Division 2)",
             "Enkeltstartsløb · Prolog + kuperet enkeltstart på sidste etape"
           ],
           [
-            "Tour des Hauts Plateaux (Div. 2)",
+            "Tour des Hauts Plateaux (Division 2)",
             "Grusløb · Grussektor: Piste des Yaks Noirs"
           ],
           [
-            "Danmark Rundt (Div. 2)",
+            "Danmark Rundt (Division 2)",
             "Enkeltstartsløb · Prolog + kuperet enkeltstart på sidste etape"
           ],
           [
-            "Volta ao Alentejo (Div. 2)",
+            "Volta ao Alentejo (Division 2)",
             "Sprinterløb · Stigning: Alto de Monsarrinho"
           ],
           [
-            "Vuelta Valenciana (Div. 3)",
+            "Vuelta Valenciana (Division 3)",
             "Allround · Bjergafslutning på Alto de Xorret del Pinós + flad enkeltstart"
           ],
           [
-            "Volta Algarvia (Div. 3)",
+            "Volta Algarvia (Division 3)",
             "Allround · Bjergafslutning på Alto do Malhãozinho + kuperet enkeltstart"
           ],
           [
-            "Volta Galega (Div. 3)",
+            "Volta Galega (Division 3)",
             "Kuperet løb · Afslutning op ad Monte do Castrelo på sidste etape"
           ],
           [
-            "Giro della Lucania (Div. 3)",
+            "Giro della Lucania (Division 3)",
             "Klatreløb · Bjergafslutning på Monte Sirinetto"
           ],
           [
-            "Tour Belge (Div. 3)",
+            "Tour Belge (Division 3)",
             "Brosten/Benelux · Brostenssektor: Kasseiweg van Ronsbeke + brostenssektor: Holle Kasseistraat på sidste etape"
           ],
           [
-            "Tour du Larzac (Div. 3)",
+            "Tour du Larzac (Division 3)",
             "Grusløb · Grussektor: Piste des Brebis Grises"
           ],
           [
-            "Vuelta Burgalesa (Div. 3)",
+            "Vuelta Burgalesa (Division 3)",
             "Klatreløb · Bjergafslutning på Lagunas de Neilón"
           ],
           [
-            "Turul Carpaților (Div. 3)",
+            "Turul Carpaților (Division 3)",
             "Bjerg-først · Bjergafslutning på Vârful Negruța"
           ],
           [
-            "Volta Portuguesa (Div. 3)",
+            "Volta Portuguesa (Division 3)",
             "Allround · Bjergafslutning på Alto da Senhora dos Ventos + flad enkeltstart"
           ],
           [
-            "Tour de l'Yonne (Div. 3)",
+            "Tour de l'Yonne (Division 3)",
             "Sprinterløb · Stigning: Côte de Vézelière"
           ],
           [
-            "Vuelta a Gredos (Div. 3)",
+            "Vuelta a Gredos (Division 3)",
             "Enkeltstartsløb · Kuperet enkeltstart på sidste etape"
           ],
           [
-            "Tour Adriatique (Div. 3)",
+            "Tour Adriatique (Division 3)",
             "Kuperet løb · Stigning: Uspon na Gradinu"
           ],
           [
-            "Tour de Malaisie (Div. 3)",
+            "Tour de Malaisie (Division 3)",
             "Sprinterløb · Stigning: Bukit Selasih"
           ],
           [
-            "Tour des Fjords (Div. 3)",
+            "Tour des Fjords (Division 3)",
             "Kuperet løb · Afslutning op ad Stavnesbakken på sidste etape"
           ],
           [
-            "Ronde van Zeeland (Div. 3)",
+            "Ronde van Zeeland (Division 3)",
             "Brosten/Benelux · Brostenssektor: Dijkweg van Oosterhaven"
           ],
           [
-            "Tour de Silésie (Div. 3)",
+            "Tour de Silésie (Division 3)",
             "Sprinterløb · Stigning: Wzgórze Opolskie"
           ],
           [
-            "Vuelta a los Picos (Div. 4)",
+            "Vuelta a los Picos (Division 4)",
             "Klatreløb · Bjergafslutning på Lagos de Peñavera"
           ],
           [
-            "Tour de la Somme (Div. 4)",
+            "Tour de la Somme (Division 4)",
             "Sprinterløb · Stigning: Côte de Bellencourt"
           ],
           [
-            "Ronde van Overijssel (Div. 4)",
+            "Ronde van Overijssel (Division 4)",
             "Brosten/Benelux · Brostenssektor: Kasseiweg van Holterberg"
           ],
           [
-            "Giro del Piceno (Div. 4)",
+            "Giro del Piceno (Division 4)",
             "Kuperet løb · Afslutning op ad Muro di Castelvento på sidste etape"
           ],
           [
-            "Giro del Monferrato (Div. 4)",
+            "Giro del Monferrato (Division 4)",
             "Grusløb · Grussektor: Sterrato delle Vigne Alte"
           ],
           [
-            "Tour de l'Allier (Div. 4)",
+            "Tour de l'Allier (Division 4)",
             "Allround · Flad enkeltstart"
           ],
           [
-            "Vuelta a Navarra Nueva (Div. 4)",
+            "Vuelta a Navarra Nueva (Division 4)",
             "Allround · Bjergafslutning på Alto de Erroizar + kuperet enkeltstart"
           ],
           [
-            "Étoile de Bessèges Mineure (Div. 4)",
+            "Étoile de Bessèges Mineure (Division 4)",
             "Enkeltstartsløb · Kuperet enkeltstart på sidste etape"
           ],
           [
-            "Tour de la Provence Verte (Div. 4)",
+            "Tour de la Provence Verte (Division 4)",
             "Kuperet løb · Stigning: Côte des Baux-Blancs"
           ],
           [
-            "Volta ao Ribatejo (Div. 4)",
+            "Volta ao Ribatejo (Division 4)",
             "Sprinterløb · Stigning: Alto de Almourinho"
           ],
           [
-            "Giro del Trentino Nuovo (Div. 4)",
+            "Giro del Trentino Nuovo (Division 4)",
             "Bjerg-først · Bjergafslutning på Monte Bondanello"
           ],
           [
-            "Giro d'Abruzzo Nuovo (Div. 4)",
+            "Giro d'Abruzzo Nuovo (Division 4)",
             "Klatreløb · Bjergafslutning på Altopiano di Roccaserra"
           ],
           [
-            "Tour du Jura (Div. 4)",
+            "Tour du Jura (Division 4)",
             "Allround · Kuperet enkeltstart"
           ],
           [
-            "Giro dei Monti Sibillini (Div. 4)",
+            "Giro dei Monti Sibillini (Division 4)",
             "Kuperet løb · Stigning: Salita di Forca Rosata"
           ],
           [
-            "Tour de Bretagne Sud (Div. 4)",
+            "Tour de Bretagne Sud (Division 4)",
             "Sprinterløb · Stigning: Côte de Kerhuel"
           ],
           [
-            "Ronde van Vlaams-Brabant (Div. 4)",
+            "Ronde van Vlaams-Brabant (Division 4)",
             "Brosten/Benelux · Brostenssektor: Kasseistrook van Bertembos + brostenssektor: Holle Weg van Ottenrode på sidste etape"
           ],
           [
-            "Tour de l'Ain Nouveau (Div. 4)",
+            "Tour de l'Ain Nouveau (Division 4)",
             "Enkeltstartsløb · Prolog + kuperet enkeltstart på sidste etape"
           ],
           [
-            "Milano–Riviera (Div. 1)",
+            "Milano–Riviera (Division 1)",
             "Monument, fast rute · Cipressina og Poggio dei Fiori før mål"
           ],
           [
-            "De Vlaamse Ronde (Div. 1)",
+            "De Vlaamse Ronde (Division 1)",
             "Monument, fast rute · Oude Kwaremberg og Paterhelling før mål, plus brostenssektorer"
           ],
           [
-            "L'Enfer du Nord (Div. 1)",
+            "L'Enfer du Nord (Division 1)",
             "Monument, fast rute · Brostenssektorer fra Trouée d'Arembourg til Carrefour du Chêne"
           ],
           [
-            "La Doyenne des Ardennes (Div. 1)",
+            "La Doyenne des Ardennes (Division 1)",
             "Monument, fast rute · Côte de la Redoutière og Côte de la Roche-aux-Corbeaux, afslutning op ad bakke"
           ],
           [
-            "La Classica d'Autunno (Div. 1)",
+            "La Classica d'Autunno (Division 1)",
             "Monument, fast rute · Madonna del Ghisello, så Salita di Valtorta og en nedkørsel til mål"
           ]
         ]
@@ -1045,7 +1061,7 @@
           "Alle ryttere bliver ét år ældre.",
           "Formen decayer mod 50: cirka 25% af hver rytters slutform følger med ind i den nye sæson.",
           "Nye sæsoner starter med lidt grundtræthed hos alle ryttere. Før det første løb sænker hvile formen, normal træning holder den, og hård træning hæver den.",
-          "Skader nulstilles IKKE. De følger med uændret.",
+          "Alle skader og sygdomme nulstilles. Alle ryttere starter den nye sæson raske.",
           "Peak-planer påvirkes ikke af sæsonskiftet.",
           "Sæsonens løn betales under sæsonskiftet. Rytterværdierne opdateres én gang, lige efter at skiftet er færdigt, og derefter ved den normale søndagsopdatering.",
           "Træningen fortsætter hver dag mellem sæsonerne og tæller i den nye sæson. Dit valgte program gælder stadig, manglende træning indhentes automatisk, og Træn nu virker også før det første løb. Se det første løb i kalenderen."
@@ -1180,6 +1196,10 @@
     },
     "riders": {
       "label": "Ryttere",
+      "rankingWins": {
+        "title": "Sammenlign sejre på rytterranglisten",
+        "text": "Åbn Ranglister, vælg Rytterrangliste, og vælg Sejre i tabellen. Samlet viser sejre i etapeløbenes samlede klassement. Klassikere viser sejre i endagsløb. Sejre i alt tæller også etapesejre og sejre i point-, bjerg- og ungdomsklassementerne. Vælg en kolonneoverskrift for at sortere efter den."
+      },
       "valueAndPrice": {
         "title": "Værdi og pris",
         "text": "En rytters markedsværdi kommer fra spillets værdimodel: den estimerer den produktion rytteren forventes at levere resten af karrieren, målt mod spillets egen sæsonkalender og justeret for alder og udvikling. Den bygger på de samme evner som ratingen på hans kort og regnes ens for alle ryttere, uanset type, så når hans evner flytter sig, følger værdien med. Unge talenter bærer værdi for sæsonerne foran dem; veteraner prissættes på det de har tilbage; spillets absolutte elite har stjernepriser langt over ethvert holds budget. Startprisen på en auktion skal minimum svare til rytterens Værdi. Værdier genberegnes én gang om ugen, hver søndag fra kl. 14 dansk tid, så en rytters værdi bevæger sig i ugentlige spring frem for dag for dag. Træning ændrer hans evner med det samme; værdien følger med ved næste søndagsopdatering. Værdien kan allerede begynde at falde i slutningen af 20'erne, før nogen evne vender: den priser hele den resterende karriere, ikke kun det nuværende niveau. En rytter der stadig er på sit skarpeste kan godt se sin værdi falde, alene fordi der er færre sæsoner tilbage at sælge ham i."
@@ -1291,6 +1311,10 @@
         "title": "Hvad ryttertype faktisk betyder",
         "text": "Rytterens primære og sekundære type (klatrer, sprinter, GC og så videre) viser hvad han kan blive ved sit loft, ikke hvad han tilfældigvis er bedst til lige nu. Den sættes én gang og forbliver den samme resten af karrieren, så en ung rytters type ikke skifter hver sæson i takt med at hans stats udvikler sig. Det er med vilje: typen er en talent-vurdering, ikke en formrapport. Vil du vide hvem der passer bedst til et konkret løb lige nu, så tjek egnethed-scoren på holdudtagelsen; den beregnes friskt ud fra hver rytters nuværende evner og løbets terræn. Type og egnethed svarer på to forskellige spørgsmål: type er hvem en rytter ER, egnethed er hvem der passer til DETTE løb i dag."
       },
+      "riderTypeXp": {
+        "title": "Hvad ryttertype faktisk betyder",
+        "text": "Rytterens primære og sekundære type (klatrer, sprinter, GC og så videre) viser, hvad han er bygget til, ikke hvad han tilfældigvis er bedst til lige nu. Den sættes én gang og forbliver den samme resten af karrieren, så en ung rytters type ikke skifter hver sæson i takt med at hans stats udvikler sig. Det er med vilje: typen er en talent-vurdering, ikke en formrapport. Vil du vide hvem der passer bedst til et konkret løb lige nu, så tjek egnethed-scoren på holdudtagelsen; den beregnes friskt ud fra hver rytters nuværende evner og løbets terræn. Type og egnethed svarer på to forskellige spørgsmål: type er hvem en rytter ER, egnethed er hvem der passer til DETTE løb i dag."
+      },
       "typeOverview": {
         "title": "De 8 ryttertyper",
         "text": "Hver type er bygget om et sæt speciale-evner, som vokser hurtigst når du rammer dem med den rigtige session på en Trænings- eller Færdighedsdag (se Daglig træning). Den brede type Etapeløbsrytter har ikke bare én rigtig session; han bruger flere.",
@@ -1354,13 +1378,17 @@
         "title": "Alder og tilbagegang",
         "text": "Ryttere holder deres niveau til og med 30 år. Fra sæsonen efter falder de fysiske evner og brosten lidt ved hvert sæsonskifte, og faldet bliver større, jo længere de er forbi 30. Teknik, taktik og de andre mentale evner falder aldrig. Løb bremser faldet: hver løbsdag i den sæson, der lige er slut, tæller med, og hårde træningsdage hjælper også. En rytter med en hel sæson af løb bag sig beholder det meste af sine ben. Ingen vokser ved selve sæsonskiftet; dine ryttere udvikler sig gennem den daglige træning."
       },
+      "agingV2Xp": {
+        "title": "Alder og tilbagegang",
+        "text": "Ryttere topper omkring de tredive. Derefter ældes kroppen langsomt: ved hvert sæsonskifte falder de fysiske evner og brosten lidt, og faldet bliver større, jo ældre han bliver. Sent i karrieren falder teknik, taktik og de andre mentale evner også en smule. Løb bremser det hele: hver løbsdag i den sæson, der lige er slut, tæller med, og hårde træningsdage hjælper også, så en rytter, der kører løb, holder sit niveau længere. Ingen vokser ved selve sæsonskiftet; dine ryttere udvikler sig gennem den daglige træning, og han tjener samme XP til langt hen i karrieren, så en veteran kan stadig blive bedre, når arbejdet er der. Denne aldring gælder fra det første sæsonskifte efter, at den nye XP-udvikling blev tændt; indtil da gælder den tidligere regel."
+      },
       "aiRidersV2": {
         "title": "AI-ryttere og frie ryttere",
         "text": "Ryttere på AI-hold og ryttere uden kontrakt udvikler sig ikke. De ældes stadig som alle andre. Når en af dem kommer på dit hold, begynder han at udvikle sig gennem din træning fra næste dag."
       },
       "potentialBestRoleEstimate": {
         "title": "Potentiale i hele spillet",
-        "text": "Overalt i spillet er en rytters potentiale ét tal på samme skala som hans rating, med ét ord ved siden af: Usikker, Rimelig eller Sikker. Tallet er dit holds skøn over, hvor højt han kan nå i sin naturlige rolle, og ordet siger, hvor meget du kan stole på det. Flere kig, en bedre spejder og, for dine egne ryttere, mere træning på dit hold gør det mere sikkert. Det flytter sig kun, når dit hold lærer noget nyt, ved søndagsopdateringen, eller når han skifter hold."
+        "text": "Overalt i spillet hedder en rytters potentiale Potentiale, med undertitlen spejderens skøn. Det vises som ét tal og ét ord, fx Potentiale 74 · Rimelig. Tallet er dit holds skøn over, hvor højt han kan nå i sin naturlige rolle, på samme skala som hans rating, og ordet siger, hvor meget du kan stole på det: Usikker, Rimelig eller Sikker, hvor Sikker er toppen. Er ordet Usikker, står tallet som ca. 74 i en afdæmpet farve. Det sande tal vises aldrig. For dine egne ryttere viser kolonnen Prognose én samlet rating: hvor han ender omkring toppen, hvis han fortsætter den nuværende fart, bygget på hans seneste 30 dage. Flere kig, en bedre spejder og, for dine egne ryttere, mere træning på dit hold gør skønnet mere sikkert. Det flytter sig kun, når dit hold lærer noget nyt, ved søndagsopdateringen, eller når han skifter hold. Intet andet sted i spillet annoncerer en ændring; her står forklaringen. Når en rytter forlader dit hold, beholder du det, du vidste om ham, resten af sæsonen. Det samme gælder en rytter, du har scoutet: du beholder det, du ved, resten af sæsonen for dit seneste kig. Derefter falder ordet ét trin pr. sæson, ned til Usikker. Tallet følger stadig dit holds skøn. Et nyt kig giver fuld viden igen resten af den sæson."
       },
       "potentialBestRole": {
         "title": "Potentiale i hele spillet",
@@ -1370,13 +1398,17 @@
         "title": "Træningsfokus",
         "text": "Fra profilen på en af dine egne ryttere kan du sætte et sæson-langt træningsfokus: en retning (VO2max, Tærskel/TT, Spurt, Udholdenhed, Teknik, Aero eller Løbslære). Belastningen følger sessionstypen og er ikke et selvstændigt valg: intervaller, tærskel og sprint er hårde, tempo er mellem, resten er lette. Trænede evner udvikler sig hurtigere mod deres loft gennem den daglige træning, der kører hver aften, mens øvrige evner vokser en anelse langsommere. Hårde sessioner bygger mere træthed op, men har ingen risiko for at miste fremgang. Du kan sætte træningsfokus på så mange ryttere du vil; at ændre et eksisterende fokus koster intet. Træning er gratis og koster ikke penge. Ryttere, der kører løb, udvikler sig fra løbet i stedet for det planlagte pas, også ved endagsløb. Udtagne ryttere, der ikke starter, følger deres program under hensyn til skader. Træthed, form og risiko for træningsskader vurderes ud fra dagens samlede løbs- og træningsaktivitet ved aftenopgørelsen. Huller mellem etaper giver ikke ekstra restitution. Hård træning er fortsat mere belastende end normal træning."
       },
+      "trainingFocusXp": {
+        "title": "Træningsfokus",
+        "text": "Fra profilen på en af dine egne ryttere kan du sætte et sæson-langt træningsfokus: en retning (VO2max, Tærskel/TT, Spurt, Udholdenhed, Teknik, Aero eller Løbslære). Hver sessionstype har et standardniveau: intervaller, tærskel og sprint er hårde, tempo er mellem, resten er lette. Du kan selv vælge Let, Mellem eller Hård til enhver session: Hård træner mere, men trætter mere, og kun Hård giver skaderisiko. Trænede evner tjener XP hurtigere gennem den daglige træning, der kører hver aften, mens øvrige evner vokser en anelse langsommere. Hårde sessioner bygger mere træthed op, men har ingen risiko for at miste fremgang. Du kan sætte træningsfokus på så mange ryttere du vil; at ændre et eksisterende fokus koster intet. Træning er gratis og koster ikke penge. Ryttere, der kører løb, udvikler sig fra løbet i stedet for det planlagte pas, også ved endagsløb. Udtagne ryttere, der ikke starter, følger deres program under hensyn til skader. Træthed, form og risiko for træningsskader vurderes ud fra dagens samlede løbs- og træningsaktivitet ved aftenopgørelsen. Huller mellem etaper giver ikke ekstra restitution. Hård træning er fortsat mere belastende end normal træning."
+      },
       "scoutingEstimate": {
         "title": "Scouting af potentiale",
-        "text": "En rytters potentiale er skjult, indtil du scouter rytteren: uscoutede ryttere på andre hold viser Ikke scoutet og intet tal. Alle hold har en talentspejder, en rigtig staff-person hvis du har ansat en, ellers en standard-spejder, som tager opgaver fra Spejder-siden eller en rytters profil. En målrettet opgave undersøger én rytter og melder tilbage på cirka 30 minutter, uanset spejder-niveau; en mission dækker en division, et land, U23-ryttere eller et nationalt mesterskab for en shortlist, plus én gratis rapport på topfundet. Når du starter en mission vælger du også hvem den målretter: kontraktfrie ryttere (uden kontrakt, anbefalet, hent dem med det samme) eller ryttere på andre hold (talent ejet af en anden manager, hvor hentning kræver bud eller forhandling). Opgaver koster rejsepenge, og din spejder kan kun have én eller to opgaver kørende ad gangen afhængigt af hans rating. Hvert kig gør dit skøn mere sikkert, og en bedre spejder når dertil hurtigere. Skønnet glider mod sandheden, når du ved mere, i stedet for at springe til et nyt tilfældigt tal, og ordet bliver aldrig mindre sikkert. Estimater er personlige for dit hold, så to managere kan vurdere samme talent forskelligt, og løbsresultaterne afgør hvem der havde ret. En rapport kan aldrig referere en rytter der siden er blevet utilgængelig (hentet andetsteds, eller midt i en handel): den afspejler altid hvem der faktisk er tilgængelig lige nu, og viser hver rytters nuværende status. Scouting-fanen på rytterprofilen viser tallet, ordet, hvor mange kig det bygger på, og hvad endnu et kig vil gøre. Ingen spejder kender nogensinde en rytter præcist: det er et skøn, ikke et facit."
+        "text": "En rytters potentiale er skjult, indtil du scouter rytteren: uscoutede ryttere på andre hold viser Ikke scoutet og intet tal. Alle hold har en talentspejder, en rigtig staff-person hvis du har ansat en, ellers en standard-spejder, som tager opgaver fra Spejder-siden eller en rytters profil. En målrettet opgave undersøger én rytter og melder tilbage på cirka 30 minutter, uanset spejder-niveau; en mission dækker en division, et land, U23-ryttere eller et nationalt mesterskab for en shortlist, plus én gratis rapport på topfundet. Når du starter en mission vælger du også hvem den målretter: kontraktfrie ryttere (uden kontrakt, anbefalet, hent dem med det samme) eller ryttere på andre hold (talent ejet af en anden manager, hvor hentning kræver bud eller forhandling). Opgaver koster rejsepenge, og din spejder kan kun have én eller to opgaver kørende ad gangen afhængigt af hans rating. Hvert kig gør dit skøn mere sikkert, og en bedre spejder når dertil hurtigere. Skønnet glider mod sandheden, når du ved mere, i stedet for at springe til et nyt tilfældigt tal, og ordet bliver ikke mindre sikkert i den sæson, du lærer noget. Fra sæsonen efter dit seneste kig, eller efter rytteren forlod dit hold, falder ordet ét trin pr. sæson, ned til Usikker. Estimater er personlige for dit hold, så to managere kan vurdere samme talent forskelligt, og løbsresultaterne afgør hvem der havde ret. En rapport kan aldrig referere en rytter der siden er blevet utilgængelig (hentet andetsteds, eller midt i en handel): den afspejler altid hvem der faktisk er tilgængelig lige nu, og viser hver rytters nuværende status. Scouting-fanen på rytterprofilen viser tallet, ordet, hvor mange kig det bygger på, og hvad endnu et kig vil gøre. Ingen spejder kender nogensinde en rytter præcist: det er et skøn, ikke et facit."
       },
       "scouting": {
         "title": "Scouting af potentiale",
-        "text": "En rytters potentiale er skjult indtil du scouter rytteren: uscoutede ryttere på andre hold viser slet intet estimat. Alle hold har en talentspejder, en rigtig staff-person hvis du har ansat en, ellers en standard-spejder, som tager opgaver fra Spejder-siden eller en rytters profil. En målrettet opgave undersøger én rytter og melder tilbage på cirka 30 minutter, uanset spejder-niveau; en mission dækker en division, et land, U23-ryttere eller et nationalt mesterskab for en shortlist, plus én gratis rapport på topfundet. Når du starter en mission vælger du også hvem den målretter: kontraktfrie ryttere (uden kontrakt, anbefalet, hent dem med det samme) eller ryttere på andre hold (talent ejet af en anden manager, hvor hentning kræver bud eller forhandling). Opgaver koster rejsepenge, og din spejder kan kun have én eller to opgaver kørende ad gangen afhængigt af hans rating. En bedre spejder giver et snævrere estimat, og hans rating sætter en præcisionsgrænse han ikke kommer forbi. Hvert scout-niveau køber stadig noget præcision, og Scouting-fanen fortæller dig præcis hvor meget det næste ville give. Ingen spejder kender nogensinde en rytter præcist: selv fuldt scoutede ryttere, og din egen trup, viser et smalt interval frem for et eksakt tal. Estimater er personlige for dit hold, så to managere kan vurdere samme talent forskelligt, og løbsresultaterne afgør hvem der havde ret. En rapport kan aldrig referere en rytter der siden er blevet utilgængelig (hentet andetsteds, eller midt i en handel): den afspejler altid hvem der faktisk er tilgængelig lige nu, og viser hver rytters nuværende status. Scouting-fanen på rytterprofilen samler den fulde rapport: vurderingen, et potentiale-interval pr. ryttertype, og en værdi-sammenligning. Samlet potentiale vises som et rating-interval og en vurdering, i samme enhed som rytterens rating, så du kan holde de to op mod hinanden. Ryttertype-rækkerne viser også hans niveau i dag og rollens loft: det højeste rollen tillader, ens for alle i rollen, aldrig maskeret. Potentiale-intervallet ved siden af bliver smallere med en bedre spejder, men er ikke en garanti: det er en prognose bygget på træningsudfald oven på et maskeret estimat, og hos en meget velscoutet rytter kan den sande værdi undtagelsesvis ligge lige udenfor, med vilje."
+        "text": "En rytters potentiale er skjult indtil du scouter rytteren: uscoutede ryttere på andre hold viser slet intet estimat. Alle hold har en talentspejder, en rigtig staff-person hvis du har ansat en, ellers en standard-spejder, som tager opgaver fra Spejder-siden eller en rytters profil. En målrettet opgave undersøger én rytter og melder tilbage på cirka 30 minutter, uanset spejder-niveau; en mission dækker en division, et land, U23-ryttere eller et nationalt mesterskab for en shortlist, plus én gratis rapport på topfundet. Når du starter en mission vælger du også hvem den målretter: kontraktfrie ryttere (uden kontrakt, anbefalet, hent dem med det samme) eller ryttere på andre hold (talent ejet af en anden manager, hvor hentning kræver bud eller forhandling). Opgaver koster rejsepenge, og din spejder kan kun have én eller to opgaver kørende ad gangen afhængigt af hans rating. En bedre spejder giver et snævrere estimat, og hans rating sætter en præcisionsgrænse han ikke kommer forbi. Hvert scout-niveau køber stadig noget præcision, og Scouting-fanen fortæller dig præcis hvor meget det næste ville give. Ingen spejder kender nogensinde en rytter præcist: selv fuldt scoutede ryttere, og din egen trup, viser et smalt interval frem for et eksakt tal. Estimater er personlige for dit hold, så to managere kan vurdere samme talent forskelligt, og løbsresultaterne afgør hvem der havde ret. En rapport kan aldrig referere en rytter der siden er blevet utilgængelig (hentet andetsteds, eller midt i en handel): den afspejler altid hvem der faktisk er tilgængelig lige nu, og viser hver rytters nuværende status. Scouting-fanen på rytterprofilen samler den fulde rapport: vurderingen, et potentiale-interval pr. ryttertype, og en værdi-sammenligning. Samlet potentiale vises som et rating-interval og en vurdering, i samme enhed som rytterens rating, så du kan holde de to op mod hinanden. Ryttertype-rækkerne viser også hans niveau i dag. Potentiale-intervallet ved siden af bliver smallere med en bedre spejder, men er ikke en garanti: det er en prognose bygget på træningsudfald oven på et maskeret estimat, og hos en meget velscoutet rytter kan den sande værdi undtagelsesvis ligge lige udenfor, med vilje."
       },
       "talentMarks": {
         "title": "Talentmærker",
@@ -1404,16 +1436,28 @@
           "Find en rytter og vælg hvad det er for en dag: Hvile, Aktiv restitution, en Færdighedsdag eller Træning.",
           "På en træningsdag vælger du sessionen: Lang tur (let), Tempo (mellem), eller Blandede intervaller, Klatreintervaller, Punch-intervaller, Tærskel, Sprint, Brostenssektorer, Vifteøvelser eller Angrebsintervaller (hård). På en færdighedsdag: Teknik, Aero eller Løbslære.",
           "Gem. Dagen kører hver dag, indtil du ændrer den.",
-          "Der er ingen grænse for hvor mange ryttere der kan have et program: du kan sætte et for hele truppen."
+          "Der er ingen grænse for hvor mange ryttere der kan have et program: du kan sætte et for hele truppen.",
+          "Under Program sætter du Plantype til Rotation og stiller passene i den rækkefølge, de skal køres. Et løb, en skade eller hvile fra træthedsgrænsen sætter rotationen på pause. Kører samme pas på Let, fortsætter rotationen.",
+          "Brug Spring til pas for at ændre rytterens plads. Ved kopiering med samme længde beholder hver rytter sin plads, medmindre du vælger Start fra pas 1. En ny længde starter ved pas 1. En rytters egen rotation vinder over gruppens ugeblokke.",
+          "Under Program sætter du Plantype til Ugeblokke. Sæt dagens pas i prioritetsrækkefølge, og lås ét pas den dag. Løb tager laveste prioritet, og Løb tog viser de pas, der ikke blev plads til. Et låst pas bliver i sit eget felt. Står et løb dér, flytter det til nærmeste ledige felt.",
+          "Når Kun denne dag er tilgængelig, kan du i dagsvælgeren under I dag vælge en af de næste 7 dage og give en rytter, flere ryttere eller en hel gruppe et andet pas kun den dag. Det virker med og uden program. Ugeplanen ændres ikke, og dagen efter kører planen igen. Et løb vinder altid, og rotationen venter til dagen efter. Din træthedsgrænse bestemmer stadig, medmindre dagsvælgeren allerede viste, at grænsen erstatter dagen, da du valgte. Tilbage til planen fjerner valget."
         ]
       },
       "dayTypes": {
         "title": "De fire slags dage",
         "text": "Hvile trækker trætheden mest ned og udvikler ingenting. Aktiv restitution trækker den lidt mindre ned og giver en smule på Restitution, hvilket gør den til den eneste dag der gør begge dele. En færdighedsdag er lav belastning og bygger kun håndværk, med en fast langsommere fart uanset hvad rytteren er bygget til, så den kan aldrig slå en hård dag på hans eget speciale. Træning udvikler fysiske evner på niveauet for den session du vælger."
       },
+      "dayTypesXp": {
+        "title": "De fire slags dage",
+        "text": "Hvile trækker trætheden mest ned og optjener intet nyt XP, men XP, der allerede er sparet op på en bjælke, kan stadig blive udbetalt. Aktiv restitution trækker den lidt mindre ned og giver en smule på Restitution, hvilket gør den til den eneste dag der gør begge dele. En færdighedsdag er lav belastning og bygger kun håndværk, med en fast langsommere fart uanset hvad rytteren er bygget til, så den kan aldrig slå en hård dag på hans eget speciale. Træning udvikler fysiske evner på niveauet for den session du vælger."
+      },
       "focusAbilities": {
         "title": "Hvad hver session træner",
         "text": "Hver session udvikler et bestemt sæt evner hurtigere mod deres loft, mens rytterens øvrige evner fortsætter lidt langsommere. Lang tur træner Udholdenhed, Restitution og Robusthed. Tempo træner Tempo, Fladt og Robusthed. Blandede intervaller træner Bjerg, Punch og Tempo med lige stor andel. Klatreintervaller træner Bjerg og Tempo, og Bjerg får mere end i den blandede session, men Punch trænes slet ikke. Punch-intervaller er spejlbilledet: Punch og Tempo, hvor Punch får mere, og Bjerg er ude. De tre dækker den samme mængde arbejde, så et andet valg flytter dit udbytte, det lægger ikke noget til. Tærskel træner Enkeltstart og Tempo. Sprint træner Sprint og Acceleration. Brostenssektorer træner Brosten, Robusthed og Positionering, hvor Brosten får mest. Vifteøvelser træner Fladt, Positionering og Robusthed, hvor Fladt får mest. Angrebsintervaller træner Angrebslyst, Punch og Acceleration, hvor Angrebslyst får mest. Teknik træner Nedkørsel og Brosten. Aero træner Enkeltstart og Fladt. Løbslære træner Positionering, Taktik og Angrebslyst. Belastningen følger med sessionen og er ikke et selvstændigt valg: en lang tur er let, tempo er mellem, og intervaller, tærskel, sprint, Brostenssektorer, Vifteøvelser og Angrebsintervaller er alle hårde; teknik, aero og løbslære er alle lette. Hårde sessioner bygger mere træthed op end lette, men har ingen risiko for tilbageslag."
+      },
+      "focusAbilitiesXp": {
+        "title": "Hvad hver session træner",
+        "text": "Hver session giver mest XP til et bestemt sæt evner og lidt til rytterens øvrige evner. Lang tur træner Udholdenhed, Restitution og Robusthed. Tempo træner Tempo, Fladt og Robusthed. Blandede intervaller træner Bjerg, Punch og Tempo med lige stor andel. Klatreintervaller træner Bjerg og Tempo, og Bjerg får mere end i den blandede session, men Punch trænes slet ikke. Punch-intervaller er spejlbilledet: Punch og Tempo, hvor Punch får mere, og Bjerg er ude. De tre dækker den samme mængde arbejde, så et andet valg flytter dit udbytte, det lægger ikke noget til. Tærskel træner Enkeltstart og Tempo. Sprint træner Sprint og Acceleration. Brostenssektorer træner Brosten, Robusthed og Positionering, hvor Brosten får mest. Vifteøvelser træner Fladt, Positionering og Robusthed, hvor Fladt får mest. Angrebsintervaller træner Angrebslyst, Punch og Acceleration, hvor Angrebslyst får mest. Teknik træner Nedkørsel og Brosten. Aero træner Enkeltstart og Fladt. Løbslære træner Positionering, Taktik og Angrebslyst. Hver session har et standardniveau: en lang tur er let, tempo er mellem, og intervaller, tærskel, sprint, Brostenssektorer, Vifteøvelser og Angrebsintervaller er alle hårde; teknik, aero og løbslære er alle lette. Du kan selv vælge Let, Mellem eller Hård til enhver session: Hård træner mere, men trætter mere, og kun Hård giver skaderisiko. Hårde sessioner bygger mere træthed op end lette, men har ingen risiko for tilbageslag."
       },
       "typeGating": {
         "title": "Hvorfor vokser et fokus hurtigere for nogle ryttere?",
@@ -1427,13 +1471,29 @@
         "title": "Hvorfor vokser et fokus hurtigere for nogle ryttere?",
         "text": "Hver rytter har en primær OG en sekundær type (sprinter, klatrer, tidskører, klassementsrytter og så videre) samt et potentiale, alt fastlagt da rytteren blev skabt. Typen afgør hvilke evner der kan nå højest: en evne hans primære type er bygget til når højest og vokser hurtigst, og hans sekundære type ligger tæt på. Positionering og taktik er håndværk: ingen fødes med dem, så alle ryttere kan nå et ordentligt niveau, men de bygges langsomt op. En evne uden for begge hans roller bliver lav og vokser langsomt, og en evne hans type direkte modarbejder rykker sig knap nok. Hver type dækker flere evner end den, den er opkaldt efter: en GC-type dækker også enkeltstart. Potentialet afgør hvor højt han samlet kan nå, og et større talent kommer også hurtigere derhen. Hvert point koster mere jo højere evnen allerede er, så de sidste point kommer langsomst. Tjek begge type-mærker før du vælger fokus. Tempoet justeres løbende som en del af balanceringen af spillet, så den daglige fremgang kan føles anderledes fra én opdatering til den næste."
       },
+      "typeGatingXp": {
+        "title": "Hvorfor vokser et fokus hurtigere for nogle ryttere?",
+        "text": "Hver rytter har en primær OG en sekundær type (sprinter, klatrer, tidskører, klassementsrytter og så videre) samt et potentiale, alt fastlagt da rytteren blev skabt. Typen afgør, hvor meget XP hver evne giver: en evne, hans primære type er bygget til, giver mest, hans sekundære type ligger tæt på, håndværk som positionering og taktik ligger midt imellem, og evner uden for hans roller giver mindre. Alt kan trænes, men en ren sprinter bliver ikke topklatrer. Potentialet afgør, hvor meget XP han optjener om dagen, og hvert point koster mere, jo højere evnen allerede er, så de sidste point kommer langsomst. Typen er en del af ham og flytter sig ikke, når du træner ham om; hans bedste rolle følger evnerne. Tjek begge type-mærker, før du vælger fokus."
+      },
       "ceilingReachedCurveB": {
         "title": "Min rytters evne er holdt op med at stige",
         "text": "Fremgangen aftager jo højere en evne allerede er, og jo tættere den kommer på det loft, hans type og potentiale sætter, men den står aldrig stille dér: over loftet vokser en evne stadig langsomt. En værdi der står stille i nogle dage, er som regel bare langsom fremgang. Er en evne virkelig holdt op, er det næsten altid en af to ting. Enten er rytteren forbi sit højdepunkt, hvor evner falder ved sæsonskiftet i stedet for at vokse. Eller også har evnen nået det højeste niveau, hans rolle tillader. Tallet ved siden af en evne er altid dens nuværende værdi, aldrig loftet, som aldrig vises som et tal noget sted i spillet."
       },
+      "ceilingReachedXp": {
+        "title": "Min rytters evne er holdt op med at stige",
+        "text": "En evne har intet fast loft, men nær toppen koster et point meget XP, så en høj evne kan gå mange dage mellem to point, mens bjælken stadig fyldes. Er en evne virkelig holdt op, er det næsten altid en af tre ting: potentialet er lavt, så han optjener lidt XP, hans pas arbejder ikke med den evne, så den kun får lidt XP, eller han er forbi sit højdepunkt, hvor de fysiske evner falder ved sæsonskiftet i stedet for at vokse. Tallet ved siden af en evne er altid dens nuværende værdi."
+      },
       "longTermGrowthCurveB": {
         "title": "Udvikling på lang sigt",
         "text": "Tre ting afgør hvor en evne ender. Typen afgør hvilke evner der kan nå højest. Potentialet afgør hvor højt: et større talent har et højere loft og udvikler sig også hurtigere. Og selve niveauet: hvert point koster mere jo højere evnen allerede er, så en rytter rykker hurtigt på et lavt niveau og langsomt nær toppen. Alder får ingen til at udvikle sig hurtigere. De yngste ryttere tåler endnu ikke fuld træning, så på samme niveau rykker de lidt langsommere, indtil de gør. Tæt på loftet aftager fremgangen, men den står aldrig stille, helt op til det højeste niveau, hans rolle tillader."
+      },
+      "developmentXp": {
+        "title": "Udvikling med XP",
+        "text": "Hver evne vokser gennem XP. Hver dag din rytter træner eller kører løb, optjener han XP: mest i de evner, passet eller etapen arbejder med, og lidt i resten. Potentialet afgør, hvor meget XP han optjener om dagen, og det står fast hele karrieren. Hver evne har en bjælke. Når bjælken er fuld, stiger evnen ét point, og det XP, der er tilovers, går videre mod næste point, så intet går tabt. Hvert point koster mere XP, jo højere evnen allerede er, og prisen er den samme for alle ryttere. Et stort talent kommer altså hurtigere frem, fordi han optjener mere, ikke fordi hans point er billigere. Nær toppen koster et point bare meget. Der er ingen grænse for, hvor mange point en evne kan stige på én dato: prisen bremser af sig selv, så i praksis stiger en evne ét point ad gangen. Evner uden for hans type giver lidt mindre XP. Der er ikke længere et fast loft, så rytterens svagere evner bliver ved med at stige, bare langsommere end hans bedste. Han tjener samme XP til langt hen i karrieren, så det er ikke alderen, der afgør, hvor hurtigt han udvikler sig; det gør prisen. Det, alderen ændrer, er kroppen: ryttere topper omkring de tredive, og derefter falder de fysiske evner lidt ved hvert sæsonskifte, mindre for en rytter, der kører løb, og hans daglige træning henter noget af det igen. Sent i karrieren falder de mentale evner også en smule. Når du selv trykker Træn nu, giver Træn nu-bonussen ekstra XP den dag. Det XP, han optjener, svinger fra dag til dag, så bedøm en rytter over flere uger, ikke over én dag."
+      },
+      "longTermGrowthXp": {
+        "title": "Udvikling på lang sigt",
+        "text": "Tre ting afgør, hvor en evne ender. Potentialet afgør, hvor meget XP han optjener om dagen. Prisen afgør, hvor langt det XP rækker: hvert point koster mere, jo højere evnen allerede er, ens for alle ryttere, så en rytter rykker hurtigt på et lavt niveau og langsomt nær toppen. Og typen: evner, hans type er bygget til, giver mest XP, evner uden for den lidt mindre. Alderen hverken giver ekstra fart eller sænker hans XP: han tjener samme XP til langt hen i karrieren, mens kroppen langsomt ældes fra starten af trediverne. Der er intet fast loft: nær toppen koster et point bare meget."
       },
       "trainToday": {
         "title": "Kør dagens træning nu",
@@ -1441,7 +1501,23 @@
       },
       "runDayNow": {
         "title": "Kør dagens træning nu",
-        "text": "Fra sæson 4 kører dagens træning af sig selv, samlet, når dagens sidste løb er kørt og tidligst kl. 20. Alle dagens løbsdage trænes i samme kørsel, så du mister intet ved ikke at være online. 'Kør dagens træning nu' er der kun, hvis du ikke vil vente: den kører præcis den samme træning, uden bonus og uden fordel, og den åbner på samme tidspunkt som den automatiske kørsel ville. Når dagen først er trænet, kan den ikke køres igen. Med Træn nu (beta) låser trykket også dagens løbsudtagelse for de ryttere, der trænede: de kan hverken sættes ind i eller tages ud af dagens løb. Ryttere, du køber eller rykker op efter trykket, kan stadig køre. Med Træn nu bliver en rytter, der ikke har flere løb i dag, trænet for hele dagen på én gang. En rytter, hvis løb ikke er kørt endnu, venter og trænes efter sit løb. Aftenkørslen kl. 20 træner aldrig en rytter to gange."
+        "text": "Fra sæson 4 kører dagens træning af sig selv, samlet, når dagens sidste løb er kørt og tidligst kl. 20. Alle dagens løbsdage trænes i samme kørsel, uanset om du er online eller ej. 'Kør dagens træning nu' er der kun, hvis du ikke vil vente: den kører den samme træning, og den åbner på samme tidspunkt som den automatiske kørsel ville. Når dagen først er trænet, kan den ikke køres igen."
+      },
+      "trainNowBeta": {
+        "title": "Træn nu",
+        "text": "Træn nu udfører dagens ledige træningsfelter, når du trykker. Form og træthed opdateres med det samme, og dagens løb bruger den opdaterede tilstand. Et løb optager stadig sit eget felt; det afregnes efter løbet. Du får aldrig træning to gange for samme felt. Ryttere, der er med ved trykket, kan ikke tilmeldes nye løb i dag. Ryttere i trykket kan heller ikke tages ud af dagens løb, og dagens træningsplan er låst efter trykket. Ryttere, du køber eller rykker op efter trykket, kan stadig køre i dag. Du kan stadig planlægge senere datoer. Trykker du ikke på Træn nu, kører træningen automatisk efter dagens løb som sædvanlig. Aftenkørslen kl. 20 træner aldrig en rytter to gange. I beta gælder det beta-testernes egne tryk; for andre managere trænes en rytter med løb i dag efter sit løb som hidtil."
+      },
+      "trainNowInstant": {
+        "title": "Træn nu",
+        "text": "Træn nu udfører dagens ledige træningsfelter, når du trykker. Form og træthed opdateres med det samme, og dagens løb bruger den opdaterede tilstand. Et løb optager stadig sit eget felt; det afregnes efter løbet. Du får aldrig træning to gange for samme felt. Ryttere, der er med ved trykket, kan ikke tilmeldes nye løb i dag. Ryttere i trykket kan heller ikke tages ud af dagens løb, og dagens træningsplan er låst efter trykket. Ryttere, du køber eller rykker op efter trykket, kan stadig køre i dag. Du kan stadig planlægge senere datoer. Trykker du ikke på Træn nu, kører træningen automatisk efter dagens løb som sædvanlig. Aftenkørslen kl. 20 træner aldrig en rytter to gange."
+      },
+      "trainNowBonus": {
+        "title": "Træn nu-bonus",
+        "text": "Når Træn nu-bonussen er tændt, får ryttere, du selv træner med Træn nu, en lille ekstra bonus på dagens træningsfremgang. Den gælder kun, når du selv trykker på Træn nu, før dit holds automatiske træning er kørt for dagen. Træning, der kører automatisk, giver aldrig bonus. Kvitteringen markerer de ryttere, der fik den. Evnernes lofter gælder stadig: bonussen løfter aldrig en rytter over det, han kan nå."
+      },
+      "trainNowBonusXp": {
+        "title": "Træn nu-bonus",
+        "text": "Når Træn nu-bonussen er tændt, får ryttere, du selv træner med Træn nu, en ekstra bonus på dagens trænings-XP. Den gælder kun, når du selv trykker på Træn nu, før dit holds automatiske træning er kørt for dagen. Træning, der kører automatisk, giver aldrig bonus. Kvitteringen markerer de ryttere, der fik den. Bonussen lægges oven i dagens XP."
       },
       "raceDays": {
         "title": "Løbsdage og træning",
@@ -1450,6 +1526,10 @@
       "raceDaysPerRaceDay": {
         "title": "Løbsdage og træning",
         "text": "På en løbsdag kører din rytter enten løb eller træner, aldrig begge dele. Når han kører løb, gælder hans program ikke den løbsdag, og løbet giver sin egen træthed i stedet. Et etapeløb binder ham fra første til sidste etape, hviledage medregnet, så han træner ikke, før løbet er slut. Løbet udvikler ham også: en løbsdag giver det, et hårdt pas ville give i de evner etapens profil kræver, plus lidt ekstra, så en bjergetape træner klatring og en flad etape træner spurt, med højst ét point pr. evne pr. løbsdag. Hans rolle afgør, hvor det ekstra lander: en kaptajn eller udbrudsjæger får mest i den evne, der afgør etapen, en hjælper i de evner, han hjælper med, og en rytter på fri rolle får en blanding. Din træningsplan ændrer ikke, hvad løbet giver; det gør etapen og hans rolle. Alle divisioner har 140 løbsdage pr. sæson, og hver løbsdag uden løb for din rytter er en træningsdag. Hold øje med træthed på de ryttere du stiller op ofte, og giv dem lettere pas eller hvile mellem deres løb."
+      },
+      "raceDaysPerRaceDayXp": {
+        "title": "Løbsdage og træning",
+        "text": "På en løbsdag kører din rytter enten løb eller træner, aldrig begge dele. Når han kører løb, gælder hans program ikke den løbsdag, og løbet giver sin egen træthed i stedet. Et etapeløb binder ham fra første til sidste etape, hviledage medregnet, så han træner ikke, før løbet er slut. Løbet udvikler ham også: en løbsdag giver det XP, et hårdt pas ville give i de evner etapens profil kræver, plus lidt ekstra, så en bjergetape træner klatring og en flad etape træner spurt. Hans rolle afgør, hvor det ekstra lander: en kaptajn eller udbrudsjæger får mest i den evne, der afgør etapen, en hjælper i de evner, han hjælper med, og en rytter på fri rolle får en blanding. Din træningsplan ændrer ikke, hvad løbet giver; det gør etapen og hans rolle. Alle divisioner har 140 løbsdage pr. sæson, og hver løbsdag uden løb for din rytter er en træningsdag. Hold øje med træthed på de ryttere du stiller op ofte, og giv dem lettere pas eller hvile mellem deres løb."
       },
       "smartDefault": {
         "title": "Hvad træner en rytter uden valgt fokus?",
@@ -1461,11 +1541,11 @@
       },
       "formFatigue": {
         "title": "Form og Træthed",
-        "text": "Alle ryttere har en Form-værdi og en Træthed-værdi, begge på en skala fra 0 til 100, synlige på rytterprofilen. Træning og løb opbygger Træthed. Én gang pr. løbsdag, efter dagens sidste løb og fra kl. 20 dansk tid (eller når du selv kører passet, efter det åbner), restituerer hver rytter noget Træthed: hvile- og rolige dage restituerer mest, normal træning lander på et bæredygtigt niveau, og hård træning bygger den stadig op i løbet af dagen. Ved tæt løbskalender og hård belastning kan Træthed alligevel klumpe tæt på 100, fordi restitutionen ikke altid kan følge med; det er et kendt balance-område jeg arbejder på. En høj Restitution gør den daglige genopretning hurtigere. Form følger balancen mellem de to: høj Træthed holder Form nede, mens en udhvilet rytters Form stiger. Begge værdier opdateres dagligt. I løb (aktivt siden sæson 1-relaunchen) giver god form en lille scoringsfavour og høj træthed en lille straf, begrænset til ca. ±3% så favoritterne stadig vinder på evne. Løbsdage opbygger træthed efter etapeprofil: bjergetaper koster mest, flad etaper mindst. Skadede ryttere indmeldes ikke automatisk i løb."
+        "text": "Alle ryttere har en Form-værdi og en Træthed-værdi, begge på en skala fra 0 til 100, synlige på rytterprofilen. Træning og løb opbygger Træthed. Én gang pr. løbsdag, efter dagens sidste løb og fra kl. 20 dansk tid (eller når du selv kører passet, efter det åbner), restituerer hver rytter noget Træthed: dage, hvor rytteren står på Hvile i træningsplanen, og rolige dage restituerer mest, normal træning lander på et bæredygtigt niveau, og hård træning bygger den stadig op i løbet af dagen. Ved tæt løbskalender og hård belastning kan Træthed alligevel klumpe tæt på 100, fordi restitutionen ikke altid kan følge med; det er et kendt balance-område jeg arbejder på. En høj Restitution gør den daglige genopretning hurtigere. Form følger balancen mellem de to: høj Træthed holder Form nede. Form bygges, når Trætheden ligger i et mellemområde, og her stiger Form hver dag. Hviler en træt rytter, stiger Form den første dag, mens Trætheden falder. Når han er helt udhvilet, mister han lidt Form hver dag. Vil I bygge Form op igen, så giv ham normal eller hård træning. Hvile sænker Trætheden, men Form bygges kun af træning med passende belastning. Begge værdier opdateres dagligt. I løb (aktivt siden sæson 1-relaunchen) giver god form en lille scoringsfavour og høj træthed en lille straf, begrænset til ca. ±3% så favoritterne stadig vinder på evne. Løbsdage opbygger træthed efter etapeprofil: bjergetaper koster mest, flad etaper mindst. Skadede ryttere indmeldes ikke automatisk i løb."
       },
       "formFatiguePerRaceDay": {
         "title": "Form og Træthed",
-        "text": "Nye ryttere får deres starttilstand, når de kommer på holdet, også ryttere købt før deres første aktivitet. Deres første løb forhindrer ikke aftenens afregning i at køre. Alle ryttere har en Form-værdi og en Træthed-værdi, begge på en skala fra 0 til 100, synlige på rytterprofilen. Træning og løb opbygger Træthed. Efter hver løbsdag restituerer hver rytter noget Træthed, også efter en løbsdag med løb: hvile- og rolige løbsdage restituerer mest, normal træning lander på et bæredygtigt niveau, og hård træning bygger den stadig op. Dagens løbsdage trænes og restitueres i én samlet kørsel, når dagens sidste løb er kørt og tidligst kl. 20 dansk tid. Ved tæt løbskalender og hård belastning kan Træthed alligevel klumpe tæt på 100, fordi restitutionen ikke altid kan følge med; det er et kendt balance-område jeg arbejder på. En høj Restitution gør restitutionen hurtigere. Form følger balancen mellem de to: høj Træthed holder Form nede, mens en udhvilet rytters Form stiger. Begge værdier opdateres efter hver løbsdag. I løb (aktivt siden sæson 1-relaunchen) giver god form en lille scoringsfavour og høj træthed en lille straf, begrænset til ca. ±3% så favoritterne stadig vinder på evne. Løb opbygger træthed efter etapeprofil: bjergetaper koster mest, flade etaper mindst. Skadede ryttere indmeldes ikke automatisk i løb."
+        "text": "Nye ryttere får deres starttilstand, når de kommer på holdet, også ryttere købt før deres første aktivitet. Deres første løb forhindrer ikke aftenens afregning i at køre. Alle ryttere har en Form-værdi og en Træthed-værdi, begge på en skala fra 0 til 100, synlige på rytterprofilen. Træning og løb opbygger Træthed. Efter hver løbsdag restituerer hver rytter noget Træthed, også efter en løbsdag med løb: dage, hvor rytteren står på Hvile i træningsplanen, og rolige dage restituerer mest, normal træning lander på et bæredygtigt niveau, og hård træning bygger den stadig op. Dagens løbsdage trænes og restitueres i én samlet kørsel, når dagens sidste løb er kørt og tidligst kl. 20 dansk tid. Ved tæt løbskalender og hård belastning kan Træthed alligevel klumpe tæt på 100, fordi restitutionen ikke altid kan følge med; det er et kendt balance-område jeg arbejder på. En høj Restitution gør restitutionen hurtigere. Form følger balancen mellem de to: høj Træthed holder Form nede. Form bygges, når Trætheden ligger i et mellemområde, og her stiger Form hver dag. Hviler en træt rytter, stiger Form den første dag, mens Trætheden falder. Når han er helt udhvilet, mister han lidt Form hver dag. Vil I bygge Form op igen, så giv ham normal eller hård træning. Hvile sænker Trætheden, men Form bygges kun af træning med passende belastning. Begge værdier opdateres efter hver løbsdag. I løb (aktivt siden sæson 1-relaunchen) giver god form en lille scoringsfavour og høj træthed en lille straf, begrænset til ca. ±3% så favoritterne stadig vinder på evne. Løb opbygger træthed efter etapeprofil: bjergetaper koster mest, flade etaper mindst. Skadede ryttere indmeldes ikke automatisk i løb."
       },
       "raceDateTrainingDay": {
         "title": "Løb og træning samme dag",
@@ -1473,11 +1553,15 @@
       },
       "injuryRisk": {
         "title": "Skaderisiko",
-        "text": "Hård træning ved høj Træthed giver skaderisiko. Tjek risikomærket inden træning. En mild skade koster normalt 1-5 kalenderdage. Når din rytters kort tæller løbsdage, følger varigheden sæsonens kalender, og returdatoen er omtrentlig. I sæson 4 betyder det 5-25 mistede træningsdage. Normal eller Hvile fjerner risikoen."
+        "text": "Hård træning ved høj Træthed giver skaderisiko. Tjek risikomærket inden træning. En mild skade koster normalt 1-5 kalenderdage. Når din rytters kort tæller løbsdage, følger varigheden sæsonens kalender, og returdatoen er omtrentlig. I sæson 4 betyder det 5-25 mistede træningsdage. Let, Mellem eller Hvile fjerner risikoen; kun Hård giver den."
       },
       "progressBars": {
         "title": "Fremskridtslinjer og evnepoint",
         "text": "Rytterprofiler viser en fremskridtslinje for hver evne der trænes. Linjen fylder op efterhånden som træning akkumuleres. Når linjen er fuld, stiger rytteren +1 i den evne, og linjen starter forfra mod NÆSTE point, så en lav eller næsten tom linje lige efter en fremgang er et godt tegn, ikke et tab. Trænings-siden viser også et \"+N i dag\"-mærkat på ryttere der har vundet hele point i dagens session. Hver evne har et skjult livstidsloft bestemt af rytterens type og alder; en evne der har nået det, står som \"færdig\" på sin egen linje i stedet for en bar. Rytterprofilens Træning-fane viser alle 17 evner med hvad hver enkelt står på nu, hvor mange hele point rytteren har fået i denne sæson, og hvor langt der er til næste point. Skift fokus hvis et andet område stadig har plads, eller nyd rytteren i fuld styrke. Ældre ryttere forbi karriere-toppen har naturligt lidt eller ingen plads tilbage. En procent som \"Flad +10%\" i en træningsrapport er dagens fremskridt talt i evnepoint: 100% svarer til ét helt point. Fremskridtet bevares dag for dag. Intet nulstilles midt i sæsonen. Tællingen for \"denne sæson\" dækker kun dage inde i den aktive sæson. Mellem to sæsoner viser den startdatoen i stedet for et tal, mens evneværdierne og linjerne stadig tæller hvert pas med. En ny sæsons tælling starter tom og fyldes ud fra dens første træningsdag."
+      },
+      "progressBarsXp": {
+        "title": "Fremskridtslinjer og evnepoint",
+        "text": "Rytterprofiler viser en fremskridtslinje for hver evne der trænes. Linjen fylder op efterhånden som træning akkumuleres. Når linjen er fuld, stiger rytteren +1 i den evne, og linjen starter forfra mod NÆSTE point, så en lav eller næsten tom linje lige efter en fremgang er et godt tegn, ikke et tab. Trænings-siden viser også et \"+N i dag\"-mærkat på ryttere der har vundet hele point i dagens session. Der er intet fast loft: hver evne bliver ved med at optjene XP, men nær toppen koster et point meget. Rytterprofilens Træning-fane viser alle 17 evner med hvad hver enkelt står på nu, hvor mange hele point rytteren har fået i denne sæson, og hvor langt der er til næste point. I en træningsrapport viser hver evne sin fremgang i XP: 'x af y XP' er det, der står på bjælken, og hvad næste point koster. Fremgang, som rytterne på dit hold havde gemt på deres bjælker før den nye udvikling, udbetales helt på deres første udviklingsdag med XP. Fremskridtet bevares dag for dag. Intet nulstilles midt i sæsonen. Tællingen for \"denne sæson\" dækker kun dage inde i den aktive sæson. Mellem to sæsoner viser den startdatoen i stedet for et tal, mens evneværdierne og linjerne stadig tæller hvert pas med. En ny sæsons tælling starter tom og fyldes ud fra dens første træningsdag."
       },
       "trainingScore": {
         "title": "Træningsscoren",
@@ -1486,6 +1570,10 @@
       "maxOnePerDay": {
         "title": "Højst +1 pr. evne pr. dag",
         "text": "En evne kan vokse højst 1 point pr. dag, på tværs af træning og løbsdage. Fremgang ud over det går ikke tabt: den flytter med til næste dag."
+      },
+      "maxOnePerDayXp": {
+        "title": "Ingen grænse pr. dato",
+        "text": "Der er ingen grænse pr. dato for, hvor mange point en evne kan stige, på tværs af Træn nu, den automatiske træning og løbsdage. Prisen bremser af sig selv, så i praksis stiger en evne ét point ad gangen."
       },
       "todaysDecision": {
         "title": "Dagens beslutning (beta)",
@@ -1498,6 +1586,10 @@
       "readingReport": {
         "title": "Sådan læser du træningsrapporten",
         "text": "Når træningen er kørt, åbner rapporten med en dags-opsummering: hvor mange ryttere der trænede, hvor mange der fik et gennembrud (en evne steg +1), og hvor mange der er i topform. Hver række viser fokus-evnens vej mod næste +1, og et gennembrud fremhæves med det faktiske spring, for eksempel 71 til 72. Rosterbordet viser den samme fremskridtslinje, så du kan styre et fokus mod en rytter tæt på et gennembrud."
+      },
+      "raceSource": {
+        "title": "Hvor fremgangen kom fra",
+        "text": "Fold en rytter ud i træningsrapporten for at se, hvor hans fremgang kom fra, evne for evne: Træning, Løb og I alt. Fremgangen fra løb vises skraveret i en neutral farve og er allerede med i dagens sum, så den tælles aldrig to gange. En rytter, der kun trænede, viser kun Træning, og en rytter, der kun kørte løb, viser kun Løb. Når en evne landede et helt point, viser rækken det med springet, for eksempel 54 til 56. På en dato, hvor dit hold kørte løb, står der under nøgletallene, hvor meget af holdets fremgang der kom fra løb. Ældre rapporter, der ikke gemte hver aktivitet for sig, beholder de gamle lister og viser ingen opdeling."
       },
       "trainingHistory": {
         "title": "Træningshistorik",
@@ -1513,7 +1605,7 @@
       },
       "fatigueNow": {
         "title": "Træthed lige nu",
-        "text": "Træthedstallet på Træningssiden viser, hvor træt din rytter er lige nu. Det tæller allerede de etaper, han har kørt tidligere i dag, selv om aftenens opgørelse ikke er kørt endnu, så tallet er aldrig en dag bagud. Hver etape, han har kørt, lægger sin belastning til og lader ham restituere lidt, på samme måde som aftenens opgørelse; restitutionen følger det, der sker i spillet, ikke uret. Har din rytter en etape i dag eller i morgen, viser en ekstra linje skønnet ved starten af den etape, fx \"62 nu, ca. 70 ved start\". Skønnet ser kun frem til hans næste etape, for længere ude er planen et gæt. Til en etape i morgen er det samme tal som Træthed i aften. Dagens træningspas tæller med, når aftenens opgørelse er kørt. Når assistenten udfylder en trup, regner den trætheden fra starten af løbets første etape og ikke fra det øjeblik, du trykker på knappen, så udtagelsen er den samme, uanset hvornår du trykker. Etaper kørt tidligere på samme dato som den start tæller med, for dem tager rytteren med ind i løbet. Kan det levende tal ikke læses, falder siden tilbage på tallet fra dagens start."
+        "text": "Træthedstallet på Træningssiden viser, hvor træt din rytter er lige nu. Holdudtagelsen, løbets Hold-fane og rytterkortet viser samme tal. Det tæller allerede de etaper, han har kørt tidligere i dag, selv om aftenens opgørelse ikke er kørt endnu, så tallet er aldrig en dag bagud. Hver etape lægger sin belastning til og giver et døgns restitution, på samme måde som aftenens opgørelse, så tallet kan falde efter en let etape; restitutionen følger det, der sker i spillet, ikke uret. Automatisk træning tæller med ved aftenens opgørelse. Træn nu tæller med, når du trykker. Når assistenten udfylder en trup, regner den trætheden fra starten af løbets første etape og ikke fra det øjeblik, du trykker på knappen, så udtagelsen er den samme, uanset hvornår du trykker. Etaper kørt tidligere på samme dato som den start tæller med, for dem tager rytteren med ind i løbet. Kan det levende tal ikke læses, står der en streg i stedet for et tal. Assistentens udtagelse bruger så tallet fra dagens start."
       },
       "fatigueLimit": {
         "title": "Træthedsgrænse",
@@ -1525,7 +1617,7 @@
       },
       "trainingGroups": {
         "title": "Træningsgrupper",
-        "text": "En gruppe lader dig træffe én træningsbeslutning for flere ryttere. Du opretter den under Program, Plan: åbn \"Plan for\" og vælg \"+ Ny gruppe\". Giv den et navn, og start fra en ryttertype, eller vælg rytterne selv. En rytter kan være i én gruppe. En ændring i et felt gælder så hele gruppen, og ryttere med en etape beholder etapen. \"Træthed i aften\" viser gruppens mest trætte rytter. Rækkefølgen ligger fast: rytterens egen plan først, så gruppens plan, så holdets plan. Retter du én rytters egne felter, vinder hans plan, indtil du vælger \"Følg gruppen\" igen. Du kan også sætte et program på en gruppe under Programmer og give en gruppe sin egen undtagelse under Træthedsgrænse."
+        "text": "En gruppe lader dig træffe én træningsbeslutning for flere ryttere. Hvis du ser biblioteket på Program, vælger du et program fra den fulde liste. Brug 'Kopiér til ryttere' eller '+ Gruppe eller rytter', og tjek program og modtagere, før du bekræfter. Under 'Grupper og ryttere' kan du åbne 'Medlemmer' ved gruppen eller bruge 'Flyt til gruppe' på rytterens række. Ved en rytter med 'Intet program' vælger du 'Tilføj til gruppe'. På telefon åbner du 'Programmer' eller 'Skift program' for at finde biblioteket. Brug '+ Ny gruppe' i biblioteket for at oprette en gruppe. I den ældre Program-visning åbner du Plan og vælger \"Plan for\" og trykker på \"+ Ny gruppe\". Giv den et navn, og start fra en ryttertype, eller vælg rytterne selv. En rytter kan være i én gruppe. En ændring i et felt gælder så hele gruppen, og ryttere med en etape beholder etapen. \"Træthed i aften\" viser gruppens mest trætte rytter. Rækkefølgen ligger fast: rytterens egen plan først, så gruppens plan, så holdets plan. Retter du én rytters egne felter, vinder hans plan, indtil du vælger \"Følg gruppen\" igen. Du kan også sætte et program på en gruppe under Programmer og give en gruppe sin egen undtagelse under Træthedsgrænse."
       },
       "catalogV3": {
         "title": "To hårde sessioner til hver ryttertype",
@@ -1576,7 +1668,7 @@
       "label": "Kontrakter",
       "whatContract": {
         "title": "Hvad er en rytterkontrakt?",
-        "text": "Alle ejede ryttere har en kontrakt: en frossen løn, en længde (1 til 3 sæsoner) og en udløbssæson. Lønnen låses fast i det øjeblik rytteren signeres og ændrer sig ikke automatisk efterhånden som rytteren udvikler sig. Free agents (ryttere uden hold) har ingen kontrakt, før de signeres. Vinder du en auktion på en rytter uden kontrakt, efter en sæson er slut og før den næste begynder, gælder hans kontrakt fra den kommende sæson, så den ikke udløber ved skiftet. En rytter, der allerede har en kontrakt, beholder den uændret."
+        "text": "Alle ejede ryttere har en kontrakt: en frossen løn, en længde (normalt 1 eller 2 sæsoner) og en udløbssæson. Lønnen låses fast i det øjeblik rytteren signeres og ændrer sig ikke automatisk efterhånden som rytteren udvikler sig. Free agents (ryttere uden hold) har ingen kontrakt, før de signeres. Vinder du en auktion på en rytter uden kontrakt, efter en sæson er slut og før den næste begynder, gælder hans kontrakt fra den kommende sæson, så den ikke udløber ved skiftet. Alle nye kontrakter følger samme loft som en forlængelse, uanset hvordan rytteren kommer til dig (starttrup, ungdomsauktion, Akademi eller køb): de løber højst til udgangen af næste sæson. En rytter, der allerede har en kontrakt, beholder den uændret."
       },
       "frozenSalary": {
         "title": "Hvorfor lønnen er frossen (guldkontrakter og byrder)",
@@ -1588,7 +1680,7 @@
       },
       "extendContract": {
         "title": "Forlængelse af en kontrakt",
-        "text": "Forlæng en kontrakt fra rytterens profilside, eller flere ad gangen fra fanen Kontrakter på Mit hold. Hver sæson du lægger til, rykker udløbssæsonen én sæson længere ud, til en genforhandlet løn baseret på rytterens nuværende produktion. At forlænge med 2 sæsoner på én gang giver præcis samme resultat som at forlænge én sæson ad gangen, og det koster intet gebyr. På fanen Kontrakter sætter du flueben ved rytterne, vælger 1 eller 2 sæsoner for dem alle (du kan rette det pr. rytter) og ser hver rytters nye udløbssæson og løn samt holdets samlede løn, før noget gemmes. En kontrakt kan højst løbe til udgangen af næste sæson: i sæson 5 er den seneste udløbssæson sæson 6. En rytter der kun har plads til 1 mere, forlænges med 1 og markeres \"(maks)\", og en rytter der allerede er ved loftet, kan forlænges igen når sæsonen skifter. Har bestyrelsen sat et lønloft, skal hele forlængelsen kunne være under det, ellers bliver intet forlænget."
+        "text": "Forlæng en kontrakt fra rytterens profilside, eller flere ad gangen fra fanen Kontrakter på Mit hold. Hver sæson du lægger til, rykker udløbssæsonen én sæson længere ud, til en genforhandlet løn baseret på rytterens nuværende produktion. At forlænge med 2 sæsoner på én gang giver præcis samme resultat som at forlænge én sæson ad gangen, og det koster intet gebyr. På fanen Kontrakter sætter du flueben ved rytterne, vælger 1 eller 2 sæsoner for dem alle (du kan rette det pr. rytter) og ser hver rytters nye udløbssæson og løn samt holdets samlede løn, før noget gemmes. En kontrakt kan højst løbe til udgangen af næste sæson: i sæson 5 er den seneste udløbssæson sæson 6. Mellem to sæsoner tæller den kommende sæson som den nuværende, så når sæson 5 er slut, er den seneste udløbssæson sæson 7. En rytter der kun har plads til 1 mere, forlænges med 1 og markeres \"(maks)\", og en rytter der allerede er ved loftet, kan forlænges igen når sæsonen skifter. Har bestyrelsen sat et lønloft, skal hele forlængelsen kunne være under det, ellers bliver intet forlænget."
       },
       "freeAgents": {
         "title": "Free agents",
@@ -1601,6 +1693,10 @@
     },
     "academy": {
       "label": "Akademi",
+      "pageOverview": {
+        "title": "Akademisiden",
+        "text": "Akademisiden åbner med et overblik over ugens optag, dine junior- og U23-trupper, dine talenter og dit aldersfokus. Under det ligger fire faner. Ugens optag er der, hvor du henter og signerer kandidater. Dine talenter viser de ryttere, du har signeret fra dit eget akademis tilbud, med deres ryttertype. Ryttere fra ungdomsauktioner og transfers står ikke på den liste, men de tæller stadig med i trupgrænserne. Akademi-regnskabet og dit aldersfokus har deres egne svar under de ofte stillede spørgsmål."
+      },
       "whatAcademy": {
         "title": "Hvad er Akademiet?",
         "text": "Akademiet lader dig udvikle dine egne unge talenter i stedet for kun at købe etablerede ryttere på det åbne marked. Hvert sæson modtager din klub et kuld af unge talenter ved sæsonstart. Du gennemgår kuldet, signerer 0-2 ind i dit Akademi og udvikler dem in-house. Akademiet er adskilt fra din seniorgruppe og er aktivt, live siden sæson 1-relaunchen."
@@ -1615,7 +1711,7 @@
       },
       "prognosisTrainingEstimate": {
         "title": "Sådan lærer du et talents potentiale",
-        "text": "En ny ungdomsrytter har endnu intet potentiale-tal: han viser Læres og hvor mange af sine første 5 træninger han har gennemført. En træning tæller, når en dato på dit hold er afregnet, med Train now eller den automatiske træning. Efter 5 får du det første skøn, og det bliver mere sikkert, jo længere han træner hos dig. Bedre trænerstab og faciliteter gør det hurtigere, men ændrer ikke hans talent."
+        "text": "Alle ryttere på dit hold viser et potentiale-skøn fra dag ét, også et nyt ungdomstalent eller en rytter, du lige har købt. Det første skøn er det, din spejder ser ved ét kig, så det er groft. Det bliver mere sikkert, jo længere han træner hos dig: en træning tæller, når en dato på dit hold er afregnet, med Train now eller den automatiske træning. Bedre trænerstab og faciliteter gør det hurtigere, men ændrer ikke hans talent."
       },
       "prognosisTraining": {
         "title": "Sådan lærer du et talents potentiale",
@@ -1632,7 +1728,7 @@
       },
       "academySize": {
         "title": "Akademistørrelse (pr. hold)",
-        "text": "Dit Akademi har to hold med hvert sit loft: op til {u23SquadCap} ryttere på dit U23-hold og op til {juniorSquadCap} på dit juniorhold. En rytter tager en plads på det hold, hans alder placerer ham på. Pladserne er fuldstændig adskilt fra din seniorgruppe på maks. {squadCap}. Akademiryttere tæller aldrig med i din seniorgruppegrænse og kører aldrig seniorløb; fra sæson 4 kører de i deres egne ungdomsløb i stedet."
+        "text": "Hver trup kan have op til {squadCap} ryttere, og klubben kan have op til {clubRiderCap} i alt. Nye bud og køb kræver plads i en trup, rytteren kan køre for. Ved klubgrænsen skal du sælge eller frigive en rytter, før du tilføjer en ny. Du kan bytte én rytter for én, hvis ingen trup bliver større, også når en trup allerede er over grænsen. Et bytte, der gør en trup større, kræver plads i den trup. For at flytte en rytter, du allerede har, skal der være en ledig plads i den nye trup. Automatiske oprykninger må overskride trupgrænsen. Du kan stadig køre løb, træne og sælge ryttere."
       },
       "dailyTrainingBoost": {
         "title": "Daglig træning i akademiet",
@@ -1641,6 +1737,10 @@
       "dailyTrainingBoostCurveB": {
         "title": "Daglig træning i akademiet",
         "text": "Akademi-ryttere følger nøjagtig samme træningsmodel som din seniortrup. Der findes ikke et særskilt akademi-system: sæt et fokus og en intensitet, og gevinsterne samler sig dag for dag på samme måde. Lave evner er billige at bygge, så en ung rytter rykker stadig hurtigt i starten. Alder giver ingen ekstra fart. Den eneste forskel er, at de yngste ryttere endnu ikke tåler fuld træning, så de udvikler sig lidt langsommere end en ældre rytter på samme niveau, indtil de gør. Typen afgør hvilke evner der kan nå højest, og potentialet afgør hvor højt de kommer og hvor hurtigt, så et større talent når højere og kommer hurtigere derhen, mens et mindre talent vokser til en solid hjælperytter."
+      },
+      "dailyTrainingBoostXp": {
+        "title": "Daglig træning i akademiet",
+        "text": "Akademi-ryttere følger nøjagtig samme træningsmodel som din seniortrup. Der findes ikke et særskilt akademi-system: sæt et fokus og en intensitet, og XP'en samler sig dag for dag på samme måde. Lave evner er billige, så en ung rytter rykker hurtigt i starten. Alder giver ingen ekstra fart. Potentialet afgør, hvor meget XP han optjener om dagen, så et større talent når længere og hurtigere, mens et mindre talent vokser til en solid hjælperytter. Et toptalent på en meget lav evne kan stige +2 på én dato; alle andre stiger højst +1."
       },
       "youthAuctions": {
         "title": "Ungdomsauktioner",
@@ -1651,21 +1751,12 @@
         "text": "Fra sæson 5 koster akademiet ikke noget pr. plads. Dine akademiryttere koster kun deres løn."
       },
       "graduation": {
-        "title": "Graduation Day",
-        "text": "Ryttere der er vokset ud af deres trup, rykker videre ved sæsonskiftet. En junior der fylder 19, flytter til dit U23-hold, og en U23-rytter der fylder 23, flytter til dit seniorhold. Listen åbner ugen før sæsonen skifter, og fristen er selve skiftet. Indtil du flytter en rytter, træner han i sin gamle trup, men han er over dens aldersgrænse og kan ikke køre løb for den. For hver rytter vælger du Ryk op (kræver en ledig plads i den trup han flytter til, og han beholder sin kontrakt præcis som den er), Sælg på transfermarkedet, eller Fyr som free agent. Gør du ingenting, vælger klubben for dig ved skiftet: op når der er plads. Er truppen fuld, venter han under Afventer oprykning og træner videre i sin nuværende trup på samme kontrakt, men kan ikke køre løb, før du har gjort plads og trykker Ryk op. Din træner giver en kort vurdering af hver rytter, og det er altid kun en vurdering, aldrig et løfte."
-      },
-      "graduationDayPage": {
-        "title": "Hvor du træffer valget",
-        "steps": [
-          "Der dukker et banner op på Akademi-siden, og du får en besked i indbakken, når der venter ryttere.",
-          "Åbn Graduation Day fra en af delene.",
-          "Hver overgang får sit eget kort med én række pr. rytter: rating, potentiale, kontrakt og trænerens vurdering.",
-          "Sæt Ryk op, Sælg eller Fyr pr. rytter, og tryk Bekræft alle."
-        ]
+        "title": "Automatisk oprykning",
+        "text": "Ved sæsonskiftet rykker jeg juniorer op på U23-holdet ved sæsonalder 19 og U23-ryttere op på seniorholdet ved 23. Ryttere, der bliver i din klub, beholder deres kontrakt og løn. Deres auktioner og transferannoncer fortsætter. Jeg rykker dem op, selv om den nye trup er fuld. Du kan stadig køre løb, træne og sælge, og du kan få ryttere ind i truppen igen, når der er en ledig plads. Oprykningerne står i din sæsonskiftebesked."
       },
       "promoteDemote": {
         "title": "Flyt ryttere mellem trupper",
-        "text": "Brug Flyt trup på rytterens side eller på Mit hold for at sætte ham på din senior-, U23- eller juniortrup. Dialogen viser alle tre trupper med brugte og ledige pladser, markerer hans nuværende trup, og gør en trup grå hvis han er for gammel til den eller den er fuld, med grunden. Opad er altid tilladt, så en junior kan stå på U23-holdet. Nedad virker kun inden for truppens aldersgrænse: junior til og med sæsonalder 18, U23 til og med 22. Hver ungdomstrup har et loft: {u23SquadCap} på U23-holdet og {juniorSquadCap} på juniorholdet. En rytter, der allerede har en kontrakt, beholder den præcis som den er, i begge retninger; kun en rytter uden kontrakt får en standard-kontrakt på vej op i senior-truppen. Flyttes en rytter ned, tages han ud af alle kommende løb, han var udtaget til. Dialogen viser hele effekten, før du bekræfter. Du kan også forlænge en kontrakt eller fyre en rytter direkte fra rytterens egen side, og forlængelse virker også direkte på ungdomsryttere."
+        "text": "Brug Flyt trup på rytterens side eller på Mit hold for at sætte ham på din senior-, U23- eller juniortrup. Dialogen viser alle tre trupper med brugte og ledige pladser, markerer hans nuværende trup, og gør en trup grå hvis han er for gammel til den eller den er fuld, med grunden. Opad er altid tilladt, så en junior kan stå på U23-holdet. Nedad virker kun inden for truppens aldersgrænse: junior til og med sæsonalder 18, U23 til og med 22. Hver ungdomstrup har et loft: {u23SquadCap} på U23-holdet og {juniorSquadCap} på juniorholdet. En rytter, der allerede har en kontrakt, beholder den præcis som den er, i begge retninger; kun en rytter uden kontrakt får en standard-kontrakt på vej op i senior-truppen. Flyttes en rytter ned, tages han ud af alle kommende løb, han var udtaget til. Dialogen viser hele effekten, før du bekræfter. Du kan også forlænge en kontrakt eller fyre en rytter direkte fra rytterens egen side, og forlængelse virker også direkte på ungdomsryttere. Fyrer du en rytter, mens han kører et etapeløb, kører han løbet færdigt og forlader holdet lige bagefter. Indtil da viser hans profil, hvornår han stopper, og han kan ikke udtages til et nyt løb."
       }
     },
     "youthSquads": {
@@ -1683,8 +1774,8 @@
         "text": "Ja, opad er altid tilladt hvis der er en ledig plads: en 17-årig kan stå på U23-holdet, en 20-årig på seniorholdet, når du vil. Nedad virker kun inden for truppens egen aldersgrænse: en 19-årig kan ikke flyttes tilbage til Juniorholdet, og en 23-årig kan ikke flyttes tilbage til U23-holdet."
       },
       "graduationDayAt23": {
-        "title": "Hvad sker der, når en rytter vokser ud af sin trup?",
-        "text": "Ved sæsonskiftet rykker ryttere, der er vokset ud af deres trup, videre: junior til U23-holdet ved sæsonalder 19, U23 til seniorholdet ved sæsonalder 23. Du får første valg på Graduation Day; gør du ingenting inden fristen, flytter klubben ham op, hvis der er plads og råd. Er truppen fuld, venter han under Afventer oprykning, til du har gjort plads. Er der plads, men ikke råd, sælges han, og bliver han ikke solgt, slippes han som free agent. Ved sæsonskiftet udløber kontrakterne først, så kun ryttere med kontrakt kan rykke op. Forlæng en ungdomsrytters kontrakt, inden sæsonen slutter, hvis han skal rykke op."
+        "title": "Automatisk oprykning",
+        "text": "Ved sæsonskiftet rykker jeg juniorer op på U23-holdet ved sæsonalder 19 og U23-ryttere op på seniorholdet ved 23. Ryttere, der bliver i din klub, beholder deres kontrakt og løn. Deres auktioner og transferannoncer fortsætter. Jeg rykker dem op, selv om den nye trup er fuld. Du kan stadig køre løb, træne og sælge, og du kan få ryttere ind i truppen igen, når der er en ledig plads. Oprykningerne står i din sæsonskiftebesked."
       },
       "youthRacesFromS4": {
         "title": "Kører U23-holdet og Juniorholdet faktisk løb?",
@@ -1803,9 +1894,25 @@
         "title": "Etapeløb: roller og indsats pr. etape",
         "text": "I etapeløb har løbssiden et taktik-board etape for etape. Kørte etaper er låst og viser hvad der skete; kommende etaper kan stadig ændres mens løbet køres. Hver rytter kan køre en forskellig rolle pr. etape, plus en indsats for dagen. Indsatstrinnene har deres eget afsnit lige under. Tager en rytter førertrøjen, gør en genvej på løbssidens Hold-fane ham til kaptajn for alle resterende etaper med ét klik mens løbet kører. En anden kaptajn på de samme etaper rykkes ned til hjælper. Etaper hvor du intet sætter, bruger blot rytterens løbsrolle. Modsatte ordrer kan ikke kombineres. Forklaringen ved valget viser, hvad du skal ændre, før du gemmer. En etapeplan kan skifte rytterens opgave på toppen af en stigning, på de sidste 10 km eller når han er sat. Skiftet ved de sidste 10 km sker præcis 10 km fra mål, også midt på en stigning eller en brostenssektor. Ligger det punkt på en nedkørsel, sker skiftet i stedet på toppen eller i bunden af den, alt efter hvad der er nærmest. Går nedkørslen helt til mål, skifter holdarbejde (Kør tempo, Hold lederen fremme) på toppen af den, så arbejdet bliver kørt før stregen. Efter etapen viser planen, hvad han faktisk gjorde, led for led. Jeg skriver kun det, løbsfilmen og resultatet kan vise: hans placering, at han kom i mål, at han angreb, eller hvem han kørte med. Kan intet vises, skriver jeg ingenting. Et flueben betyder, at opgaven blev løst, et kryds, at det ikke lykkedes, og en streg, at han aldrig nåede det led. Det lille i er en kendsgerning, ikke en dom."
       },
+      "oppositeOrders": {
+        "title": "Ordrer der trækker hver sin vej",
+        "text": "En rytter kan ikke få to ordrer, der trækker hver sin vej, på samme etape. I en etapeplan kører han én opgave ad gangen, og en plan, der starter med Gå i udbrud, kan ikke skifte til Sprinttog senere. I løb på ældre regler, hvor der ikke er en etapeplan, er fire kombinationer spærret: Grupetto med Forsøg udbrud, Grupetto med Sprint-tog, Arbejd med Forsøg udbrud for en hjælper eller udbrudsjæger, og Sprint-tog med Forsøg udbrud. Det valg, der ville støde sammen, er gråt, med en kort linje om hvorfor. En ordre, der blev gemt før reglen, kan altid slås fra, så du selv vælger, hvilken der bliver. Sprint-tog tæller kun, når dit hold har en spurtkaptajn på etapen, og aldrig for spurtkaptajnen selv."
+      },
       "effortSteps": {
         "title": "Indsatstrin",
         "text": "Hver rytter får en indsats på den etape, du har åben. Med en etapeplan bestemmer opgaven indsatsen. Angrib er den hårdeste. Du vælger kun indsatsen selv på en enkeltstart. Fem trin går fra lettest til hårdest. Grupetto kører den hjem i bagerste gruppe og giver ham aldrig et resultat af egen kraft. Han går aldrig i udbrud, og hvor meget han sparer, afhænger af etapen: lidt på en flad dag, mest i bjergene. Kør roligt ligger i feltet og sparer benene til de dage, der tæller. Normal er hans normale løb. Det fjerde trin hedder efter opgaven: Arbejd for en hjælper eller udbrudsjæger, der kører for lederen og får rigtig træthed; Følg angrebene for en kaptajn eller spurt-kaptajn, der svarer på hvert angreb og bruger flere kræfter; Kør offensivt for en rytter i fri rolle, der presser på stigningerne og i finalen. Alt ud lægger alt på i dag og er den hårdeste dag i benene. Et hårdere trin koster altid mere træthed end et lettere, uanset hvor stærk rytteren er. En hjælper på Alt ud kører for sig selv og holder op med at hjælpe lederen. I løb på de nyeste regler angriber en rytter kun på en nedkørsel, når hans ordre tillader det: på Normal eller Alt ud kan han, på Grupetto, Kør roligt eller det fjerde trin bliver han i gruppen. Med en etapeplan afgør opgaven det: Bliv i læ, Hold lederen fremme, Kør tempo, Sprinttog, Grupetto og Kør roligt i mål angriber aldrig på en nedkørsel. På en enkeltstart kører hver rytter alene, så dér kan du kun vælge Kør roligt, Normal og Alt ud."
+      },
+      "teamPlans": {
+        "title": "Holdplaner og prisord",
+        "text": "På Taktik-fanen kan du vælge en holdplan for den etape, du har åben: Kør for klassementet, Etapesejr, Spurt, Gå i udbrud eller Spar benene. En holdplan er kun et forslag. Den udfylder roller og opgaver for dine ryttere, og du kan ændre dem alle, før du gemmer. Intet er gemt, før du trykker gem. Etapesejr kører for den rytter, der passer bedst til dagens rute, og Gå i udbrud sender to ryttere, der ikke er kaptajner. Hver opgave viser et prisord: Let, Middel, Hård eller Meget hård. Ordet følger den indsats, opgaven køres med, så to opgaver med samme ord koster nogenlunde det samme i benene. Udbrud er den eneste undtagelse og står som Hård: tid i front koster ekstra, og et udbrud, der bliver hentet, koster endnu mere. Skifter en opgave på toppen af en stigning, viser skiftet stigningens navn, hvis ruten har et. I et etapeløb kopierer én knap planen til de kommende etaper af samme type. Hver kopieret etape gemmes for sig. Bliver en af dem ikke gemt, står den som ikke gemt, og din kladde bliver liggende."
+      },
+      "taskPrices": {
+        "title": "Hvad hver opgave koster",
+        "text": "I løb med etapeplan viser hver opgave sit prisord i planen og i listen over opgaver, så du ser prisen, før du vælger. Ordet er en pris for benene, aldrig et tal. Let: Grupetto, Bliv i læ og Kør roligt i mål. Middel: Hold lederen fremme, Kør for resultat og Sprinttog. Hård: Kør tempo, Følg angrebene, Gå i udbrud, og Hent point i spurterne eller Hent bjergpoint, når løbet har dem. Meget hård: Angrib. Skifter planen opgave undervejs, viser hvert led sit eget ord. En stærkere rytter flytter ikke en opgave til et lettere ord. Samme ord i samme farve står alle steder, hvor en ordre har en pris: indsatstrinnene på en enkeltstart og i løb uden etapeplan (Grupetto og Kør roligt: Let, Normal: Middel, arbejdstrinnet: Hård, Alt ud: Meget hård), knapperne Forsøg udbrud (Hård) og Sprint-tog (Middel) og holdets svar på udbruddet. Dér er ordet prisen for de ryttere, der jager: Jag er Hård, fordi alle ryttere, der ikke er ledere, trækker; Vurder undervejs er Middel, fordi holdet kun arbejder, når løbet kræver det, fx et udbrud der truer lederen; Overlad jagten til andre er Let, fordi holdet holder sig ude af jagten."
+      },
+      "jerseyHunt": {
+        "title": "Trøjejagt: Hent point og Hent bjergpoint",
+        "text": "I etapeløb kan etapeplanen sende en rytter efter point til pointtrøjen og bjergtrøjen. Hent point i spurterne er en opgave for sig: han kører om de indlagte spurter på sin strækning fra den gruppe, han sidder i, og opgaven findes kun, når strækningen har en indlagt spurt. Et udbrud foran tager stadig pointene først. På første trin står to linjer mere: Gå i udbrud + Hent point og Gå i udbrud + Hent bjergpoint. Han prøver at komme med i udbruddet og kører om pointene derfra. Bjergpoint tæller kun i et udbrud, aldrig fra feltet. Kommer han ikke med, kører han om spurtpointene fra sin gruppe, medmindre planen har et trin 'når han er hentet'. Så kører han det trin, og kommer han med i et senere udbrud, kører han stadig om pointene dér. Hent point kan gives til spurtkaptajnen, hjælpere, udbrudsjægeren og en rytter i fri rolle, Hent bjergpoint til hjælpere, udbrudsjægeren og fri rolle. Kaptajner kører for klassementet og får dem aldrig. Prisen: Hent point er Hård. Gå i udbrud + Hent koster som udbruddet, plus lidt for hver spurt eller stigning, han kun kører om på grund af opgaven. Kun etapeløb: et endagsløb giver ingen point undervejs."
       },
       "effortStepsThree": {
         "title": "Indsatstrin",
@@ -1834,6 +1941,10 @@
       "scouting": {
         "title": "Scout andre divisioner",
         "text": "Skift race hub'en til 'Min division' eller 'Andre divisioner' for at se enhver puljes kommende startlister, skrivebeskyttet. Startlister åbner syv dage før hvert løb og viser kun bruttotrupper (hvilke ryttere et hold har meldt til), så du kan vurdere det forventede felt. Roller, form og træthed forbliver skjult, og løb længere ude er låst, indtil deres startliste åbner."
+      },
+      "spoilerShield": {
+        "title": "Spoiler-skjold",
+        "text": "Spoiler-skjoldet holder vindere og placeringer ude af dine beskeder, til du selv vil se dem. Slå det til under Indstillinger, under Notifikationer, i kortet Resultater og spoilere (Spoiler-skjold for alle løb). Det er slået fra som standard. Med skjoldet til siger indbakken, klokken og browser-notifikationerne kun, at en etape er færdig. De nævner hverken vinder eller placering. Den nye løbsside får en kontakt til hvert løb og skjuler resultatet der, til du trykker Vis resultater. Indtil den nye løbsside er tændt for dig, viser løbssiden resultatet som før."
       }
     },
     "raceDay": {
@@ -2009,9 +2120,17 @@
       "q": "Hvordan træner jeg en rytter?",
       "a": "Åbn en af dine egne ryttere og sæt et træningsfokus under 'Træningsfokus' på profilen: vælg en retning og en intensitet. De trænede evner udvikler sig hurtigere mod deres loft, dag for dag mens træningen kører. Du kan sætte fokus på så mange ryttere du vil. Højere intensitet træner hurtigere og bygger mere træthed op, men risikerer aldrig et tilbageslag; at ændre et eksisterende fokus koster intet, og træning er gratis."
     },
+    "trainingFocusXpFaq": {
+      "q": "Hvordan træner jeg en rytter?",
+      "a": "Åbn en af dine egne ryttere og sæt et træningsfokus under 'Træningsfokus' på profilen: vælg et pas, og belastningen følger med passet. De trænede evner optjener mest XP, dag for dag mens træningen kører. Du kan sætte fokus på så mange ryttere du vil. Hårde pas træner mere og bygger mere træthed op, men risikerer aldrig et tilbageslag; at ændre et eksisterende fokus koster intet, og træning er gratis."
+    },
     "restForDevelopedFaq": {
       "q": "Min rytter er færdigudviklet. Skal jeg bare sætte hvile?",
-      "a": "Når alle evner i rytterens valgte fokus har nået deres livstidsloft, står hver linje i det fokus som \"færdig\", og mere træning i det fokus giver intet ekstra: dagens gevinst beregnes ud fra afstanden mellem nuværende evne og loftet, og ved nul afstand forbliver den nul uanset intensitet. Kører du Normal eller Hård på en færdigudviklet rytter, bygger det stadig Træthed op, og Hård har stadig samme skaderisiko som for enhver anden rytter, for ingen evnegevinst til gengæld, så Hvile er det sikre valg: det fjerner Træthed i stedet for at bygge den op. Rytterens fald efter toppen omkring 28 år kører under alle omstændigheder med en fast, alders-bestemt hastighed ved hvert sæsonskifte, uanset hvilken intensitet du trænede med, så hverken træning eller Hvile fremskynder eller bremser det. Har rytteren stadig plads i et andet fokus, er det at skifte fokus det bedre valg frem for hvile."
+      "a": "Som regel er der mere at hente: jo højere en evne allerede står, jo mere koster hvert point, så fremgangen nær toppen er langsom, men den fortsætter, indtil evnen når det højeste niveau, hans rolle tillader; derfra giver træning af den intet. Normal eller Hård bygger stadig Træthed op, og Hård har den sædvanlige skaderisiko, så Hvile giver mening, når trætheden er høj, eller gevinsten er for lille til at være belastningen værd. Hvile giver ingen udvikling på en træningsdag, så ellers flytter et fokus på evner, der stadig er lavere, ham hurtigere. Ryttere holder deres niveau til og med 30 år; fra sæsonen efter falder hans fysiske evner lidt ved hvert sæsonskifte. Løbsdage og hårde træningsdage bremser faldet, hvile gør ikke."
+    },
+    "restForDevelopedXpFaq": {
+      "q": "Min rytter er færdigudviklet. Skal jeg bare sætte hvile?",
+      "a": "Ingen evne er nogensinde færdigudviklet: træning giver altid XP, men nær toppen koster et point meget. Hvile giver intet nyt XP, men XP, han har sparet op på en bjælke, kan stadig blive udbetalt. Hvile giver mening, når trætheden er høj, eller gevinsten er for lille til at være belastningen værd; ellers flytter et fokus på evner, der stadig er lavere, ham hurtigere. Hans fald med alderen sker ved sæsonskiftet: løbsdage og hårde træningsdage bremser det, hvile gør ikke."
     },
     "raceDayIntensityFaq": {
       "q": "Betyder min valgte intensitet stadig noget den dag min rytter kører løb?",
@@ -2032,6 +2151,10 @@
     "raceDayAcademyPerRaceDayFaq": {
       "q": "Kan det betale sig at køre løb med unge akademi-talenter, eller er akademi-træning altid bedre?",
       "a": "Begge dele udvikler ham, på hver sin måde. På en løbsdag kører dit talent løb eller træner, aldrig begge dele. En løbsdag han kører løb, tæller som et hårdt pas i de evner etapen kræver plus lidt ekstra formet af hans rolle, med højst ét point pr. evne pr. løbsdag. På en træningsdag vælger du præcis, hvad han arbejder med, men i de evner etapen kræver, giver et løb mere. Et etapeløb tager alle løbsdage fra første til sidste etape, og på dets hviledage får han intet. Der er ingen akademi-specifik straf: samme regel gælder for alle ryttere. Betyder én evne mest, så træn den; vil du have ham udviklet bredt, mens han lærer at køre løb, så kør ham på etaper der passer til det."
+    },
+    "raceDayAcademyPerRaceDayXpFaq": {
+      "q": "Kan det betale sig at køre løb med unge akademi-talenter, eller er akademi-træning altid bedre?",
+      "a": "Begge dele udvikler ham, på hver sin måde. På en løbsdag kører dit talent løb eller træner, aldrig begge dele. En løbsdag han kører løb, tæller som et hårdt pas i de evner etapen kræver plus lidt ekstra formet af hans rolle. På en træningsdag vælger du præcis, hvad han arbejder med, men i de evner etapen kræver, giver et løb mere. Et etapeløb tager alle løbsdage fra første til sidste etape, og på dets hviledage optjener han intet nyt XP. Der er ingen akademi-specifik straf: samme regel gælder for alle ryttere. Betyder én evne mest, så træn den; vil du have ham udviklet bredt, mens han lærer at køre løb, så kør ham på etaper der passer til det."
     },
     "lowerDivisionTrainingFaq": {
       "q": "Får lavere divisioner mere træning?",
@@ -2075,7 +2198,7 @@
     },
     "scoutedBandGuaranteeFaq": {
       "q": "Er scouting-båndet en garanti?",
-      "a": "Nej, af to grunde. Båndet er slet ikke et forsøg på at ramme ét skjult tal: bunden antager en rytter der trænes jævnligt uden fokus, toppen antager dedikeret fokus hver dag i hele karrieren. Et bredt bånd betyder derfor at hans udvikling ligger i dine hænder, ikke at scouten er usikker. Men selve potentialet under båndet er heller aldrig kendt præcist. En bedre spejder gør intervallet smallere, men den skjulte forskydning der holder tallet hemmeligt er lige stor uanset spejder-niveau, med vilje: det forhindrer at to scout-niveauer på samme rytter kan regnes sammen til et eksakt facit. Konsekvensen er at et meget smalt bånd, fuldt scoutet rytter, høj spejder-rating eller din egen trup, af og til kan ligge en anelse ved siden af den sande værdi. Rollens loft, vist ved siden af båndet, er noget helt andet: det højeste rollen tillader, ens for alle i rollen, og aldrig maskeret."
+      "a": "Nej, af to grunde. Båndet er slet ikke et forsøg på at ramme ét skjult tal: bunden antager en rytter der trænes jævnligt uden fokus, toppen antager dedikeret fokus hver dag i hele karrieren. Et bredt bånd betyder derfor at hans udvikling ligger i dine hænder, ikke at scouten er usikker. Men selve potentialet under båndet er heller aldrig kendt præcist. En bedre spejder gør intervallet smallere, men den skjulte forskydning der holder tallet hemmeligt er lige stor uanset spejder-niveau, med vilje: det forhindrer at to scout-niveauer på samme rytter kan regnes sammen til et eksakt facit. Konsekvensen er at et meget smalt bånd, fuldt scoutet rytter, høj spejder-rating eller din egen trup, af og til kan ligge en anelse ved siden af den sande værdi."
     },
     "seasonChangeMoneyFaq": {
       "q": "Hvad sker der med min økonomi ved sæsonskiftet?",
@@ -2239,7 +2362,7 @@
     },
     "midSeasonCheckFaq": {
       "q": "Hvad er mid-season check, og hvorfor får jeg pludselig en 'Skal handles'-notif midt i sæsonen?",
-      "a": "Når halvdelen af sæsonens løbsdage er ovre, tjekker bestyrelsen din plan-status. Hvis tilfredsheden er under 50% ELLER mindst halvdelen af dine plan-mål ligger 'bagud' efter halvtid -> får du en 'Mid-season check'-notif i Indbakke 'Skal handles'. Notifen er informativ: bestyrelsen er bekymret men handler ikke automatisk. Du kan reagere ved at sende en board request (dreje plan-mål), anmode om budget-lån på Økonomi-siden, eller bare skærpe fokus resten af sæsonen. Banneret fyrer kun én gang pr. sæson pr. board."
+      "a": "Når halvdelen af sæsonens løbsdage er ovre, tjekker bestyrelsen din plan-status. Hvis tilfredsheden er under 50% ELLER mindst halvdelen af dine plan-mål ligger 'bagud' efter halvtid -> får du en 'Halvsæson-tjek'-notif i Indbakke 'Skal handles'. Notifen er informativ: bestyrelsen er bekymret men handler ikke automatisk. Notifen siger, hvilken af de to der udløste den. Sæsonens plan er underskrevet, så du reagerer ved at arbejde med de mål, der er bagud (Bestyrelse-siden viser hvilke), eller ved at optage et lån på Økonomi-siden, hvis presset er økonomisk. Banneret fyrer kun én gang pr. sæson pr. board."
     },
     "majorPivotCooldown": {
       "q": "Hvad er drej-cooldown og 'stor drejning'?",
@@ -2305,6 +2428,18 @@
       "q": "Hvor ofte får jeg nye akademi-emner, og resetter scouting?",
       "a": "Du får et lille kuld emner, når du opretter dit hold, og derudover ankommer der nye akademi-kandidater hver søndag. Vurdér hver kandidat og sign eller afvis i dit eget tempo, men vent ikke for længe: åbne tilbud udløber efter 7 dage. Scouting fungerer anderledes: du får 15 scouting-handlinger pr. sæson, som genopfyldes automatisk ved næste sæsonstart, og du kan bruge dem på enhver rytter, ikke kun dine egne akademi-emner, for at indsnævre hvor god han egentlig er."
     },
+    "academyAgeFocusFaq": {
+      "q": "Hvordan påvirker aldersfokus ugens akademioptag?",
+      "a": "Vælg en alder på fanen Profil og alder for at gøre den mere sandsynlig i ugens optag. Andre aldre kan stadig dukke op. Blandet følger den almindelige aldersfordeling. Ændringer træder i kraft efter fjorten dage."
+    },
+    "academyLedgerFaq": {
+      "q": "Hvad tæller Akademi-regnskabet?",
+      "a": "Regnskabet viser én sæson ad gangen. Udgifter og salg tæller de samme ryttere: alle, du har hentet fra et akademitilbud eller vundet på en ungdomsauktion. Udgifter står med minus, og driftsudgifter har deres egen linje. Salg viser hver rytter, du har solgt, hvor rytteren kom fra, og om salget gik via auktion eller transfer."
+    },
+    "weekBlocksLockFaq": {
+      "q": "Hvad sker der med et låst pas, når et løb eller en skade står i vejen?",
+      "a": "Et løb køres altid i sine faste felter, så det låste pas flytter til nærmeste ledige felt den dag, og til det senere felt, hvis to ligger lige tæt. Er rytteren skadet i feltet, men rask senere samme dag, flytter passet til det første raske felt, og ugen viser, hvor det kom fra. Et pas, som et løb tog, indhentes ikke, og et pas køres aldrig to gange. Træthedsgrænsen vinder stadig over låsen."
+    },
     "academyIntakeExpiryFaq": {
       "q": "Udløber akademi-intake-tilbud?",
       "a": "Ja. Et åbent intake-tilbud udløber automatisk efter 7 dage, hvis du hverken underskriver eller afviser det. Én undtagelse: tilbuddene mærket Tak fra bestyrelsen er en engangsgave fra bestyrelsen. De gælder i 14 dage og er gratis at signe, og dem, du ikke vælger, forlader spillet stille uden ungdomsauktion. Det forhindrer at et emne bliver ved med at stå skjult på et tilbud, ingen tager stilling til. Udløber dit tilbud, sættes emnet til salg for andre klubber på en ungdomsauktion, der løber et helt døgn (normale auktioner er meget kortere), så det kan betale sig at beslutte inden fristen. Ender auktionen med et salg, modtager du hele det vindende bud som kompensation for den udeblevne beslutning. Byder ingen, bliver rytteren i spillet som fri agent og kan hentes igen senere. Det er anderledes end selv at afvise et emne aktivt: det sender ham i stedet på en ungdomsauktion med den normale varighed på 1 time, og en usolgt rytter dér forlader spillet for godt, så auktionens længde i sig selv fortæller om et emne blev afvist eller bare overset. Under alle omstændigheder er det at vinde en ungdomsauktion en reel anden vej til en høj-potentiale ung rytter ud over din egen ugentlige intake, for ethvert emne på en sådan auktion er genereret af det samme akademisystem som dit eget kuld."
@@ -2339,7 +2474,7 @@
     },
     "contractExpiryRetirementFaq": {
       "q": "Hvad sker der med udløbende kontrakter og ældre ryttere ved sæsonskiftet?",
-      "a": "Når en sæson slutter, frigives ryttere med udløbet kontrakt som fri agenter, og ryttere på 36 år eller derover kan vælge at gå på pension. Pension kan ikke forhindres, men et kontraktudløb kan: forlæng kontrakten fra rytterens profil, eller flere ad gangen fra fanen Kontrakter på Mit hold, før skiftet. Er din trup berørt, får du et varsel før sæsonskiftet, og spillet blokerer salg, frigivelser og auktioner der kunne efterlade dit hold under markedets sikkerhedsbuffer på 8 ryttere, med både kontraktudløb og pensionsrisiko regnet med. Seks seniorryttere kræves for at stille til start. Din holdside viser en 'kontrakt udløber'- eller 'pensionsrisiko'-badge ud for hver rytter der tæller med i den risiko, og et blokeret salg navngiver de konkrete ryttere, så du kan se præcis hvorfor."
+      "a": "Når en sæson slutter, frigives ryttere med udløbet kontrakt som fri agenter, og ryttere på 36 år eller derover kan vælge at gå på pension. Pension kan ikke forhindres, men et kontraktudløb kan: forlæng kontrakten fra rytterens profil, eller flere ad gangen fra fanen Kontrakter på Mit hold, før skiftet. Er din trup berørt, får du et varsel før sæsonskiftet. Salg, frigivelser og auktioner bliver aldrig spærret af truppens størrelse: spillet kan advare dig først, men valget er dit. Seks seniorryttere kræves for at stille til start. Din holdside viser en 'kontrakt udløber'- eller 'pensionsrisiko'-badge ud for hver rytter der tæller med i den risiko."
     },
     "seniorStartReminderFaq": {
       "q": "Hvorfor siger dashboardet, at jeg mangler seniorryttere til start?",
@@ -2395,7 +2530,7 @@
     },
     "trainWeaknessesFaq": {
       "q": "Skal jeg træne mine svage evner?",
-      "a": "Som regel ikke. En rytters type sætter et loft pr. evne, og en svaghed har et lavt loft, så den holder op med at vokse tidligt. Jo tættere en evne kommer på sit loft, jo mindre giver hver træningsdag. Træn de evner, hans type er bygget til, og sæt svaghederne på andenpladsen. En svag evne tæller stadig i en etape, men den betyder mest, hvor etapen kræver den."
+      "a": "Som regel ikke først. Hans type bestemmer, hvor hurtigt hver evne udvikler sig: de evner, hans primære og sekundære type er bygget til, udvikler sig hurtigst, og evner uden for hans roller udvikler sig langsommere. Hvert point koster også mere, jo højere en evne allerede står. Træn de evner, hans type er bygget til, og sæt svaghederne på andenpladsen. En svag evne tæller stadig i en etape, men den betyder mest, hvor etapen kræver den."
     },
     "raceFatigueSameFatigueFaq": {
       "q": "Er træthed fra løbsindsats den samme som Træthed på træningssiden?",
@@ -2412,6 +2547,10 @@
     "teamworkLeadershipTrainingCurveBFaq": {
       "q": "Hvad styrer, hvor hurtigt Holdarbejde og Lederskab bliver trænet, og har de skjult potentiale?",
       "a": "Holdarbejde og Lederskab trænes gennem det samme daglige system som alle andre evner: hvert point koster mere jo højere evnen allerede er, og fremgangen aftager jo tættere rytteren kommer på sit loft. De fleste evner har et loft formet af, hvor central evnen er for rytterens type, så en klatrers klatre-loft ligger langt over en sprinters. Holdarbejde og Lederskab virker ikke sådan: alle ryttere træner mod det samme fælles loft, uanset type. Potentialet afgør derefter, hvor højt en rytter kan nå, og hvor hurtigt han kommer derhen, på hver evne, også Holdarbejde og Lederskab. Så ja, en rytter med højt potentiale har også mere plads på de to."
+    },
+    "teamworkLeadershipTrainingXpFaq": {
+      "q": "Hvad styrer, hvor hurtigt Holdarbejde og Lederskab bliver trænet, og har de skjult potentiale?",
+      "a": "Holdarbejde og Lederskab optjener XP som alle andre evner og følger samme prisliste: hvert point koster mere, jo højere evnen allerede er. De indgår ikke i nogen træningssession, så de vokser mest gennem løb, formet af hans rolle, og lidt gennem resten af træningen. Potentialet afgør også her, hvor meget XP han optjener om dagen, og sent i karrieren falder de en smule, som de andre mentale evner."
     },
     "riderPoolNationalityFaq": {
       "q": "Hvorfor er nogle nationer som Sydkorea, Kina og Japan så synlige i rytterpuljen?",

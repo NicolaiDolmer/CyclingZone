@@ -34,7 +34,7 @@ Dette afsnit afløser ældre STATUS-påstande nedenfor, ikke de uændrede mekani
 | Del | Godkendt slutbillede for det eksisterende rework | Kilde/bevis |
 |---|---|---|
 | Tre parallelle planer og satisfaction-tal | Erstattes af én relation med confidence, ét årligt mandat og langsigtede visions-milepæle | Spec 7/8 §3; `boardMandate.js`, `boardMandateEngine.js` |
-| Managerens forhandling | Ét årsmøde med fokusvalg, Easier/Keep/Stretch, anmodning og underskrift; mid-season/ekstraordinær samtale består som retning | Spec §3.2-3.3 (layout: inde i Layout med venstremenu, jf. slice 09c §4.7, #5848); `boardMandateMeeting.js`; `annualMeeting/AnnualMeetingPage.jsx`; PR #4656/#4661 |
+| Managerens forhandling | Ét årsmøde med fokusvalg, Easier/Keep/Harder med forklaring af tillid på tværs af mandatet, anmodning og underskrift; mid-season/ekstraordinær samtale består som retning | Spec §3.2-3.3 (layout: inde i Layout med venstremenu, jf. slice 09c §4.7, #5848); `boardMandateMeeting.js`; `annualMeeting/AnnualMeetingPage.jsx`; PR #4656/#4661 |
 | Navngivne medlemmer og mål-ejerskab | Bevares og får stemme, kvitteringer, referater og medlemsvisning | Addendum 1/9 A3; `boardVoice.js`, `BoardCard.jsx`; PR #4558 |
 | Langsigtede mål | Bliver visions-milepæle med oprindelige frister; tidligt opnået milepæl fejres straks, nyt slot-forslag ved næste årsmøde | Addendum 1/9 A7 afløser spec'ens venten til målsæsonen for tidlig opfyldelse |
 | Sponsorsamtale | Flyttet til egen Sponsors-side; den økonomiske kobling til bestyrelsens tillid består | §5; merged PR #4843; `SponsorsPage.jsx`, `App.jsx` |
@@ -46,12 +46,16 @@ Dette afsnit afløser ældre STATUS-påstande nedenfor, ikke de uændrede mekani
 
 ### 0.2 Hvad er faktisk leveret og aktiveret?
 
+**Årsmødets målvalg (#5850):** Keep og Harder kan have forskellige historiske belønningsfelter og alligevel lande på samme tillid. Evalueringen beregner tillid fra den samlede præstation på mandatet. UI viser derfor ikke felterne som udbetalt tillid pr. mål. En accepteret visionsmilepæl behandles særskilt ved sæsonafslutning med en belønning ved opnåelse eller et engangstab ved manglende opnåelse.
+
 **Mandatets livscyklus pr. sæson (#6773, 17/10):**
 - Et hold har højst ét gældende mandat: det `active` mandat for den **aktive sæson**. Boardroom, bonusmålet og årsmødet vælger altid den aktive sæsons mandat (falder tilbage til nyeste sæson, hvis der ingen aktiv sæson er).
 - Under sæsonskiftets overlap med flere aktive sæsoner vælger Boardroom den med højest sæsonnummer via `loadSingleActiveSeason`. Samme sæson bruges til mandat, målkontekst, milepæle og bonustilbud; `upcoming` vælges ikke (#6876).
 - Ved sæsonskiftet lukkes alle åbne mandater for afsluttede sæsoner (`closeEndedSeasonMandates`): `active` → `completed`, `proposed` → `lapsed`. Kun status ændres; tillid, kvitteringer og tilfredshed røres ikke.
 - Et forslag for en afsluttet sæson kan ikke underskrives (fejlkode `board_mandate_season_ended`, en+da).
 - Bonusmål (`source: 'bonus_offer'`) skrives til den aktive sæsons mandat. Engangsreparationen af S3-mandater (`closeStaleMandates6773.mjs`, ejer-gated) flytter bonusmål fra et gammelt mandat til holdets aktuelle, før det gamle lukkes.
+- **Bonusmål hører til én sæson (#8118, 17/11).** Accept stempler målet med den aktive sæson (`season_number`, `buildBonusExtraGoal`). Målet dømmes ved den sæsons slut og tæller derefter ikke mere: `calculateBoardPerformance` og halvsæson-tjekket springer et stemplet bonusmål fra en tidligere sæson over (`isExpiredSeasonBoundGoal`), og en ny plan (årsmøde, auto-accept, `/board/sign`) bærer det ikke med (`preserveExternalGoals` med `seasonNumber`). Et bonusmål accepteret i den nye sæson, før planen er underskrevet, bæres med som før (#4865). Ustemplede bonusmål (accepteret før #8118) opfører sig som før, indtil de er stemplet (datareparation i PR'en for #8118, ejer-gated).
+- **Kategorimetrene i Boardroom regnes live (#7963, 17/11)** med samme funktion som dashboardets bestyrelseskort (`deriveLiveCategoryScores` → `calculateBoardPerformance`, `score_pct` loftet ved 100). `board_relations.category_scores` er kun faldvej, når der intet 1yr-board er. Tillidstallet selv er stadig weekend-tallet.
 
 **Tillidens kontrakt (#7088, 23/10):**
 - `board_relations.confidence` er ankret, ikke additiv. Evalueringens `satisfaction_delta` er et målniveau i forhold til sæsonstart, ikke et skridt.
@@ -247,6 +251,39 @@ begge sider læste `teams.sponsor_income` — en kolonne der aldrig opdateres ef
 `boardGoalContext.js`), med baseline = planens første afsluttede sæson. Ingen baseline (plan-sæson
 1) eller ingen måling → `awaiting_data`, aldrig et fallback til det døde felt.
 
+**Baseline pr. hold (#7964, ejer 12/11):** grundlaget er holdets **første afsluttede sæson i
+planvinduet MED sponsor-udbetalinger** (sum af `SPONSOR_GROWTH_REASON_CODES` > 0,
+`pickSponsorGrowthBaseline` i `boardGoalContext.js`), ikke blindt planens første sæson. Planer der
+startede i en sæson uden udbetalinger fik før baseline 0, så målet stod evigt som `awaiting_data`
+og vision-milepælen blev dømt misset ved forfald. Et hold der først fik sponsortal senere i planen
+måles fra sin egen første sæson med tal. Den indeværende sæson er aldrig sit eget grundlag.
+Målprocenten er uændret; spillerteksten for målet (`goalHelp.sponsor_growth` og
+`goalReceipt.counted.sponsor_growth`) er ændret i alle fem sprog, så den beskriver det nye grundlag. Gælder både plan-målet på BoardPage og
+vision-milepælene (samme kontekst-loader).
+
+**Uden målegrundlag aldrig misset (#7964):** findes der intet grundlag (ingen afsluttet plan-sæson
+med tal, eller ingen måling af indeværende sæson), får en forfalden `sponsor_growth`-milepæl ingen
+afgørelse i `evaluateDueMilestones` (`boardMandateEngine.js`): ingen status, intet tillidsslag. Den
+står som `pending`. "Kan ikke måles" er ikke "fejlet". Andre måltyper er uændrede.
+
+**Ingen indtægt i målesæsonen = ingen måling (#7964 a):** har holdet 0 i sponsorindtægt i den
+indeværende sæson (typisk parkeret eller uden kørte løb), er `sponsorGrowthCurrentIncome` null,
+ikke 0. Målet står `awaiting_data` (neutral), og en forfalden milepæl får ingen afgørelse. Et 0 er
+aldrig et fald på 100 %.
+
+**Overgangsregel (#7964 b):** er grundlaget flyttet af rettelsen (`sponsorGrowthBaselineShifted`:
+den valgte sæson er ikke planens første snapshot-sæson, som var den gamle regels grundlag og
+her havde 0, så den gamle regel gav `awaiting_data`), holdes et `behind`-udfald i
+`evaluateGoalProgress` på præcis det neutrale udfald fra før (`awaiting_data`, samme neutrale
+score som før rettelsen, `actual` null). `on_track` og `ahead` tæller som målt. Rettelsen kan derfor aldrig sænke
+tilfredsheden, sponsor-modifieren eller udløse tvungen salgsliste for de hold, den flytter.
+Milepælens dom ved forfald er uændret (en målbar milepæl under målet er misset, som den også
+var før rettelsen). Overgangsreglen gælder resten af holdets nuværende plan, ikke kun den første
+vurdering (ejerens valg 12/11); den falder først væk, når holdet får en ny plan. Halv-sæsonens
+tjek (`boardMidSeason.js`) får ingen sponsortal i sin kontekst og står derfor uændret som
+`awaiting_data` for målet. Der findes også et halv-sæson-tjek i den ugentlige kørsel
+(`boardWeekendFinalization.js`), og det bruger sponsortallene.
+
 ---
 
 ## 4. De seks konsekvens-lag
@@ -269,6 +306,24 @@ grunden til at bonustilbuddets timing føles tilfældig for spillerne.
 
 Lag 2-3 håndhæves i transfer- og auktions-routes via `assertSigningAllowed`. Lag 5 hookes ind i
 `processSeasonStart`s modifier-stak og udløber automatisk ved sæsonskifte.
+
+**Regel: parkerede hold har en frosset bestyrelse (ejer 23/9 #4592, ejer 4/10 + 12/11 #5902).**
+Et hold med `teams.parked_at` sat får ingen bestyrelsesdom og ingen konsekvenser, hverken i den
+ugentlige kørsel efter et løb (tilfredshed, budget-modifier, løbs-events, mandat-sync,
+mid-season-checkpointets lag 2-6 og beskeder) eller ved sæson-slut. Sandheden er
+`managerParking.isParkedTeam` i begge stier; `evaluateAndApplyConsequences` afviser desuden selv
+et parkeret hold, så ingen anden kalder kan give det en konsekvens eller en tvangssalgsliste.
+Halvsæson-tjekket (`boardMidSeason.js`, #8099) bruger samme filter: et parkeret hold får hverken
+"Mid-season check"-beskeden eller oplåsning af den ekstraordinære forespørgsel, og mangler
+`parked_at` i opslaget, stopper kørslen uden at sende noget (fail-closed).
+Årsmandat-kørslen (`boardMandateAutoAccept.js`), plan-auto-accepten (`boardAutoAccept.js`) og advarslen om negativ saldo (`cron.js`) bruger samme filter og samme fail-closed (#8110): ingen påmindelse, ingen underskrift på holdets vegne, ingen advarsel.
+Mens holdet er parkeret, er bestyrelsen frosset. Ved genindplacering ophæves aktive
+straffe, også dem fra selve parkeringssæsonskiftet, og åbne eller pausede tvangslister trækkes tilbage. Den passive
+sponsorreduktion nulstilles. Planernes tilfredshed, Boardrooms tillid og dens sæsonanker starter neutralt (ejer 24/11).
+Historik og bonusser bevares. Uge-, halvsæson- og
+sæsonslutdom springes over i comeback-sæsonen. Normal vurdering genoptages i den
+efterfølgende sæson. Gælder både comeback midt i sæsonen og genindplacering ved
+sæsonskiftet (ejer 13/11, #8100).
 
 **Rytteromdømme (#4956/#5828):** Ved `rider_reputation_enabled=on` viser
 rytterfladerne mindst den gamle popularitet: `max(popularity, reputation)`.

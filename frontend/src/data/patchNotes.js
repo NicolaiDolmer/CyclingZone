@@ -1,4 +1,3350 @@
 export const PATCHES = [
+{
+  "version": "7.536",
+  "date": "2026-11-28",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Training",
+      "area": "engine",
+      "en": {
+        "title": "Peak form counts all your training in big fields",
+        "body": "In races with many teams, some teams lost part of their training lead-up when the race worked out their peak form. Now every team's full lead-up counts. It applies to races that start from today, so races already under way keep their rules."
+      },
+      "da": {
+        "title": "Formtoppen tæller al din træning i store felter",
+        "body": "I løb med mange hold mistede nogle hold en del af deres træningsoptakt, når løbet regnede formtoppen ud. Nu tæller hele optakten for alle hold. Det gælder løb, der starter fra i dag, så løb, der allerede er i gang, beholder deres regler."
+      },
+      "refs": [
+        8180
+      ]
+    }
+  ]
+},
+{
+  "version": "7.535",
+  "date": "2026-11-28",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "training_day_override_8592",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Change one day's training without touching the week plan",
+        "body": "In the day picker, pick riders and a session that apply to one date only. Your week plan stays as it is. Races still come first, and if the fatigue limit has replaced the day, a session you choose afterwards wins."
+      },
+      "da": {
+        "title": "Skift én dags træning uden at røre ugeplanen",
+        "body": "I dagsvælgeren vælger du ryttere og et pas, der kun gælder én dato. Din ugeplan forbliver, som den er. Løb går stadig forud, og har træthedsgrænsen erstattet dagen, gælder et pas, du vælger bagefter."
+      },
+      "refs": [
+        8592,
+        8819
+      ]
+    }
+  ]
+},
+{
+  "version": "7.534",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Development",
+      "area": "development",
+      "en": {
+        "title": "Your own riders show their potential from day one",
+        "body": "Some of your own riders showed a question mark instead of their potential, often riders you had just bought. Now every rider on your team shows the scout's estimate of his potential from the day he joins. The forecast still learns from his training with you."
+      },
+      "da": {
+        "title": "Dine egne ryttere viser deres potentiale fra første dag",
+        "body": "Nogle af dine egne ryttere viste et spørgsmålstegn i stedet for deres potentiale, ofte ryttere du lige havde købt. Nu viser alle ryttere på dit hold spejderens skøn over deres potentiale fra den dag, de kommer til holdet. Prognosen lærer stadig af hans træning hos dig."
+      },
+      "refs": [
+        8855
+      ]
+    }
+  ]
+},
+{
+  "version": "7.533",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "See exactly what each session trained",
+        "body": "The training report shows each session on its own line with the name from the day picker. Hover or tap the name to see the ability, level and note."
+      },
+      "da": {
+        "title": "Se præcis, hvad hvert pas trænede",
+        "body": "Træningsrapporten viser hvert pas på sin egen linje med navnet fra dagsvælgeren. Hold musen over navnet, eller tryk på det, for at se evne, niveau og note."
+      },
+      "refs": [
+        8856
+      ]
+    }
+  ]
+},
+{
+  "version": "7.532",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Help",
+      "area": "help",
+      "en": {
+        "title": "Help explains Form on rest days correctly",
+        "body": "Help now describes Rest days as days when the rider is set to Rest in the training plan. Rest lowers Fatigue, but Form is only built by training."
+      },
+      "da": {
+        "title": "Hjælp forklarer Form på hviledage rigtigt",
+        "body": "Hjælp beskriver nu hviledage som dage, hvor rytteren står på Hvile i træningsplanen. Hvile sænker Trætheden, men Form bygges kun af træning."
+      },
+      "refs": [
+        8789
+      ]
+    }
+  ]
+},
+{
+  "version": "7.531",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "flag": "training_week_priority",
+      "replaces": "7.523#0",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Week blocks with priority, now for everyone",
+        "body": "Set Plan type to Week blocks to order each day's passes by priority and lock one pass per day. Races take the lowest priority, and Races took lists the passes that did not fit. It only applies to plans where you chose Week blocks yourself."
+      },
+      "da": {
+        "title": "Ugeblokke med prioritet, nu for alle",
+        "body": "Sæt Plantype til Ugeblokke for at sætte dagens pas i prioritetsrækkefølge og låse ét pas pr. dag. Løb tager laveste prioritet, og Løb tog viser de pas, der ikke blev plads til. Det gælder kun planer, hvor du selv har valgt Ugeblokke."
+      },
+      "refs": [
+        8549
+      ]
+    }
+  ]
+},
+{
+  "version": "7.530",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "The Tactics tab stays on the stage you picked",
+        "body": "When you open Tactics from a future stage, it now shows that stage instead of jumping back to the next one."
+      },
+      "da": {
+        "title": "Taktikfanen bliver på den etape, du har valgt",
+        "body": "Når du åbner Taktik fra en kommende etape, viser den nu den etape i stedet for at hoppe tilbage til den næste."
+      },
+      "refs": [
+        8800
+      ]
+    }
+  ]
+},
+{
+  "version": "7.529",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "interface",
+      "en": {
+        "title": "Next and previous rider work again",
+        "body": "On a rider's profile, the arrows to your team's next and previous rider no longer disappear when you switch rider."
+      },
+      "da": {
+        "title": "Næste og forrige rytter virker igen",
+        "body": "På en rytters profil forsvinder pilene til holdets næste og forrige rytter ikke længere, når du skifter rytter."
+      },
+      "refs": [
+        8755
+      ]
+    }
+  ]
+},
+{
+  "version": "7.528",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "New riders train from the day they join",
+        "body": "A rider who joins your team after the day's squad was set, for example from the academy or as a free agent, now gets that day's training in the evening run."
+      },
+      "da": {
+        "title": "Nye ryttere træner fra den dag, de kommer",
+        "body": "En rytter, der kommer på holdet, efter dagens trup er låst, fx fra akademiet eller som fri agent, får nu dagens træning i aftenkørslen."
+      },
+      "refs": [
+        8606
+      ]
+    }
+  ]
+},
+{
+  "version": "7.527",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Results show the team a rider rode for",
+        "body": "Stage results, latest results and race history now show the team the rider was on in that race, also after he changed team."
+      },
+      "da": {
+        "title": "Resultater viser holdet, rytteren kørte for",
+        "body": "Etaperesultater, seneste resultater og løbshistorik viser nu det hold, rytteren kørte for i løbet, også efter et holdskifte."
+      },
+      "refs": [
+        8399
+      ]
+    }
+  ]
+},
+{
+  "version": "7.526",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "mobile",
+      "en": {
+        "title": "Rider comparison fits on your phone",
+        "body": "On narrow screens the comparison stacks, so you no longer scroll sideways."
+      },
+      "da": {
+        "title": "Rytter-sammenligningen passer på telefonen",
+        "body": "På smalle skærme stables sammenligningen, så du ikke længere skal scrolle til siden."
+      },
+      "refs": [
+        7925
+      ]
+    }
+  ]
+},
+{
+  "version": "7.525",
+  "date": "2026-11-26",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "The training forecast follows your lineup.",
+        "body": "A rider you have picked for a race now counts as racing that day, also when the assistant picked him. A rider who does not start shows \"Did not start\" with his training, and the forecast no longer says \"pending\"."
+      },
+      "da": {
+        "title": "Træningsprognosen følger din udtagelse.",
+        "body": "En rytter, du har udtaget til et løb, tæller nu som løb den dag, også når assistenten har udtaget ham. En rytter, der ikke starter, viser \"Starter ikke\" med sin træning, og prognosen skriver ikke længere \"afventer\"."
+      },
+      "refs": [
+        8646,
+        8666
+      ]
+    }
+  ]
+},
+{
+  "version": "7.524",
+  "date": "2026-11-26",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Balance",
+      "area": "economy",
+      "en": {
+        "title": "Your balance without leading bids",
+        "body": "When you are not leading any bids, the game shows your actual balance."
+      },
+      "da": {
+        "title": "Din saldo uden førende bud",
+        "body": "Når du ikke fører nogen bud, viser spillet din faktiske saldo."
+      },
+      "refs": [
+        8661
+      ]
+    }
+  ]
+},
+{
+  "version": "7.523",
+  "date": "2026-11-26",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "training_week_priority",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Week blocks with priority, now in beta",
+        "body": "Beta teams can set Plan type to Week blocks, order each day's passes by priority and lock one pass per day. Races take the lowest priority, and Races took lists the passes that did not fit. It only applies to plans where you chose Week blocks yourself."
+      },
+      "da": {
+        "title": "Ugeblokke med prioritet, nu i beta",
+        "body": "Beta-hold kan sætte Plantype til Ugeblokke, sætte dagens pas i prioritetsrækkefølge og låse ét pas pr. dag. Løb tager laveste prioritet, og Løb tog viser de pas, der ikke blev plads til. Det gælder kun planer, hvor du selv har valgt Ugeblokke."
+      },
+      "refs": [
+        8549
+      ]
+    }
+  ]
+},
+{
+  "version": "7.522",
+  "date": "2026-11-26",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "flag": "training_rotation",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training rotation is now live for everyone",
+        "body": "Set Plan type to Rotation in Program and put your passes in the order you want them to run. A race, an injury or rest from the fatigue limit pauses the sequence. A rider's own rotation wins over the group's week blocks."
+      },
+      "da": {
+        "title": "Træningsrotation er nu for alle",
+        "body": "Sæt Plantype til Rotation under Program, og stil passene i den rækkefølge, de skal køres. Et løb, en skade eller hvile fra træthedsgrænsen sætter rotationen på pause. En rytters egen rotation vinder over gruppens ugeblokke."
+      },
+      "refs": [
+        8548,
+        8549
+      ]
+    }
+  ]
+},
+{
+  "version": "7.521",
+  "date": "2026-11-26",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "academy_page_v2_8081",
+      "topic": "Academy",
+      "area": "academy",
+      "en": {
+        "title": "The new Academy page is switched on",
+        "body": "The Academy page opens with an overview of this week's intake, your junior and U23 squads, your talents and your age focus. Below it are four tabs, including the Academy ledger with costs and sales per season."
+      },
+      "da": {
+        "title": "Den nye akademiside er tændt",
+        "body": "Akademisiden åbner med et overblik over ugens optag, dine junior- og U23-trupper, dine talenter og dit aldersfokus. Under det ligger fire faner, blandt andet Akademi-regnskabet med udgifter og salg pr. sæson."
+      },
+      "refs": [
+        8081,
+        8549
+      ]
+    }
+  ]
+},
+{
+  "version": "7.520",
+  "date": "2026-11-26",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Contracts",
+      "area": "market",
+      "en": {
+        "title": "One contract limit for every new rider",
+        "body": "New contracts now follow the same limit as extensions, however the rider joins you: at most until the end of next season. Between seasons, the coming season counts. Existing contracts are unchanged."
+      },
+      "da": {
+        "title": "Ét kontraktloft for alle nye ryttere",
+        "body": "Nye kontrakter følger nu samme loft som forlængelser, uanset hvordan rytteren kommer til dig: højst til udgangen af næste sæson. Mellem to sæsoner tæller den kommende sæson. Eksisterende kontrakter er uændrede."
+      },
+      "refs": [
+        7138,
+        8691
+      ]
+    }
+  ]
+},
+{
+  "version": "7.519",
+  "date": "2026-11-26",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "interface",
+      "en": {
+        "title": "Full words in training labels",
+        "body": "Training spells out times in the Danish training status."
+      },
+      "da": {
+        "title": "Fulde ord på træningssiden",
+        "body": "Træning skriver klokkeslæt i den danske træningsstatus."
+      },
+      "refs": [
+        8651
+      ]
+    }
+  ]
+},
+{
+  "version": "7.518",
+  "date": "2026-11-26",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sign-up",
+      "area": "mobile",
+      "en": {
+        "title": "Signing up on your phone: the keyboard no longer hides the form.",
+        "body": "The field you type in and the Create button stay visible."
+      },
+      "da": {
+        "title": "Tilmelding på telefonen: tastaturet skjuler ikke længere formularen.",
+        "body": "Feltet, du skriver i, og Opret-knappen bliver på skærmen."
+      },
+      "refs": [
+        8681
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Inbox",
+      "area": "interface",
+      "en": {
+        "title": "Inbox keeps your filter and place.",
+        "body": "Open a message, go back, and your filter and scroll position are still there."
+      },
+      "da": {
+        "title": "Indbakken husker dit filter og din plads.",
+        "body": "Åbn en besked, gå tilbage, og dit filter og din placering er der stadig."
+      },
+      "refs": [
+        8280
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Lineup",
+      "area": "races",
+      "en": {
+        "title": "Your lineup is safe if the connection drops while saving.",
+        "body": "If the answer gets lost, I check what was actually saved and show you that."
+      },
+      "da": {
+        "title": "Din holdudtagelse er sikker, hvis forbindelsen falder under gem.",
+        "body": "Hvis svaret går tabt, tjekker jeg, hvad der faktisk blev gemt, og viser dig det."
+      },
+      "refs": [
+        6584
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training notes",
+      "area": "training",
+      "en": {
+        "title": "Training notes use the right ability names.",
+        "body": "The same names as everywhere else in the game."
+      },
+      "da": {
+        "title": "Træningsnoter bruger de rigtige evnenavne.",
+        "body": "De samme navne som resten af spillet."
+      },
+      "refs": [
+        8687
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Academy",
+      "area": "academy",
+      "en": {
+        "title": "Academy signings can join your senior squad.",
+        "body": "If your junior and U23 squads are full and you have a free senior place, the rider joins your senior squad, and I tell you so."
+      },
+      "da": {
+        "title": "Akademioptag kan lande på seniortruppen.",
+        "body": "Er junior- og U23-truppen fulde, og har du en ledig seniorplads, kommer rytteren på seniortruppen, og jeg skriver det til dig."
+      },
+      "refs": [
+        8605
+      ]
+    }
+  ]
+},
+{
+  "version": "7.517",
+  "date": "2026-11-25",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Offline",
+      "area": "interface",
+      "en": {
+        "title": "The page reloads by itself when you're back online.",
+        "body": "Bids, money and results need a live connection, so I don't show old numbers here."
+      },
+      "da": {
+        "title": "Siden genindlæser selv, når du er online igen.",
+        "body": "Bud, penge og resultater kræver forbindelse, så jeg viser ikke gamle tal her."
+      },
+      "refs": [
+        8023
+      ]
+    }
+  ]
+},
+{
+  "version": "7.516",
+  "date": "2026-11-25",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Academy",
+      "area": "academy",
+      "en": {
+        "title": "Youth riders move up at the season change",
+        "body": "I move juniors to the U23 team at season age 19 and U23 riders to the senior team at 23. They keep their contracts and pay, and their sales continue. If a squad goes over its limit, you can keep racing, training and selling. You can bring riders into that squad again once it has a free place. See who moved up in your season change message."
+      },
+      "da": {
+        "title": "Ungdomsryttere rykker op ved sæsonskiftet",
+        "body": "Jeg rykker juniorer op på U23-holdet ved sæsonalder 19 og U23-ryttere op på seniorholdet ved 23. De beholder kontrakt og løn, og deres salg fortsætter. Kommer en trup over loftet, kan du stadig køre løb, træne og sælge. Du kan få nye ryttere ind i truppen igen, når der er en ledig plads. Se, hvem der rykkede op, i din sæsonskiftebesked."
+      },
+      "refs": [
+        7323
+      ],
+      "rollout": "live"
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Academy",
+      "area": "academy",
+      "en": {
+        "title": "More room in each squad",
+        "body": "Each squad can hold up to 30 riders and your club can have up to 60 in total. New bids and purchases require room in an eligible squad. At the club limit, sell or release a rider before adding another. You can swap one rider for one if no squad gets bigger, even when a squad is already over its limit. A swap that makes a squad bigger requires room in that squad. To move a rider already at your club, you need a free place in the destination squad. Automatic promotions can go over a squad limit. You can still race, train and sell riders."
+      },
+      "da": {
+        "title": "Plads til flere ryttere i hver trup",
+        "body": "Hver trup kan have op til 30 ryttere, og klubben kan have op til 60 i alt. Nye bud og køb kræver plads i en trup, rytteren kan køre for. Ved klubgrænsen skal du sælge eller frigive en rytter, før du tilføjer en ny. Du kan bytte én rytter for én, hvis ingen trup bliver større, også når en trup allerede er over grænsen. Et bytte, der gør en trup større, kræver plads i den trup. For at flytte en rytter, du allerede har, skal der være en ledig plads i den nye trup. Automatiske oprykninger må overskride trupgrænsen. Du kan stadig køre løb, træne og sælge ryttere."
+      },
+      "refs": [
+        8034
+      ],
+      "rollout": "live"
+    }
+  ]
+},
+{
+  "version": "7.515",
+  "date": "2026-11-24",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "A fresh start after a break",
+        "body": "When your club returns from a break, the board lifts the penalties it imposed before you left. Board satisfaction starts from a neutral level. The board starts assessing your club again the following season."
+      },
+      "da": {
+        "title": "En frisk start efter en pause",
+        "body": "Når din klub vender tilbage efter en pause, ophæver bestyrelsen de straffe, den gav før pausen. Bestyrelsens tilfredshed starter neutralt. Bestyrelsen vurderer først klubben igen i den følgende sæson."
+      },
+      "refs": [
+        8100
+      ],
+      "rollout": "live"
+    }
+  ]
+},
+{
+  "version": "7.514",
+  "date": "2026-11-24",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "academy_page_v2_8081",
+      "topic": "Academy",
+      "area": "academy",
+      "en": {
+        "title": "Choose an age focus for your academy",
+        "body": "Your weekly intake is more likely to include the age you choose. Other ages can still appear. Mixed keeps the usual draw. Changes take effect after fourteen days."
+      },
+      "da": {
+        "title": "Vælg aldersfokus i akademiet",
+        "body": "Den alder, du vælger, bliver mere sandsynlig i ugens optag. Andre aldre kan stadig dukke op. Blandet følger det almindelige træk. Ændringer træder i kraft efter fjorten dage."
+      },
+      "refs": [
+        6944,
+        8081
+      ]
+    }
+  ]
+},
+{
+  "version": "7.513",
+  "date": "2026-11-24",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "interface",
+      "en": {
+        "title": "Sort riders by scouted potential",
+        "body": "You can sort the rider database by the potential your scout has seen. Riders without a visible estimate stay at the bottom."
+      },
+      "da": {
+        "title": "Sortér ryttere efter scoutet potentiale",
+        "body": "Du kan sortere rytterdatabasen efter det potentiale, din spejder har set. Ryttere uden et synligt skøn står nederst."
+      },
+      "refs": [
+        7924
+      ]
+    }
+  ]
+},
+{
+  "version": "7.512",
+  "date": "2026-11-24",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Market",
+      "area": "interface",
+      "en": {
+        "title": "Full ability names on the market",
+        "body": "Auctions and transfers use full ability names in tables, sorting choices and swap previews."
+      },
+      "da": {
+        "title": "Fulde evnenavne på markedet",
+        "body": "Auktioner og transfers bruger fulde evnenavne i tabeller, sorteringsvalg og forhåndsvisning af bytter."
+      },
+      "refs": [
+        8651
+      ]
+    }
+  ]
+},
+{
+  "version": "7.511",
+  "date": "2026-11-24",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "interface",
+      "en": {
+        "title": "Full terms in race results",
+        "body": "Results, the points guide and race history spell out points and overall wins."
+      },
+      "da": {
+        "title": "Fulde ord i løbsresultater",
+        "body": "Resultater, pointregler og løbshistorik skriver point og samlede sejre med fulde ord."
+      },
+      "refs": [
+        8651
+      ]
+    }
+  ]
+},
+{
+  "version": "7.510",
+  "date": "2026-11-24",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Help",
+      "area": "interface",
+      "en": {
+        "title": "Full division names in Help",
+        "body": "The race examples in Help spell out the division next to each race name."
+      },
+      "da": {
+        "title": "Fulde divisionsnavne i Hjælp",
+        "body": "Løbseksemplerne i Hjælp skriver divisionen med fuldt navn ud for hvert løb."
+      },
+      "refs": [
+        8651
+      ]
+    }
+  ]
+},
+{
+  "version": "7.509",
+  "date": "2026-11-24",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider Rankings",
+      "area": "interface",
+      "en": {
+        "title": "Full column names on the rider rankings",
+        "body": "The rider rankings use full names for points, wins and classifications, including on phones."
+      },
+      "da": {
+        "title": "Fulde kolonnenavne på rytterranglisten",
+        "body": "Rytterranglisten bruger fulde navne for point, sejre og klassementer, også på telefonen."
+      },
+      "refs": [
+        8651
+      ]
+    }
+  ]
+},
+{
+  "version": "7.508",
+  "date": "2026-11-24",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider Rankings",
+      "area": "interface",
+      "en": {
+        "title": "Flags on the rider rankings",
+        "body": "The rider rankings show a flag for each rider's country. Hover over the flag or tap it to see the full country name."
+      },
+      "da": {
+        "title": "Flag på rytterranglisten",
+        "body": "Rytterranglisten viser et flag for rytterens land. Hold musen over flaget, eller tryk på det, for at se landenavnet."
+      },
+      "refs": [
+        8648
+      ]
+    }
+  ]
+},
+{
+  "version": "7.507",
+  "date": "2026-11-24",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "interface",
+      "en": {
+        "title": "Clearer choices at the annual meeting",
+        "body": "The harder goal option is called Harder. The meeting explains how your mandate and vision milestones affect the board's confidence."
+      },
+      "da": {
+        "title": "Tydeligere valg på årsmødet",
+        "body": "Det sværere målvalg hedder Sværere. Årsmødet forklarer, hvordan mandat og visionsmilepæle påvirker bestyrelsens tillid."
+      },
+      "refs": [
+        5850
+      ]
+    }
+  ]
+},
+{
+  "version": "7.506",
+  "date": "2026-11-24",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "training_rotation",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Build a training rotation",
+        "body": "Put your training passes in order and follow each rider’s position in Program. Rotation waits during races, injury and rest from the fatigue limit."
+      },
+      "da": {
+        "title": "Byg en træningsrotation",
+        "body": "Sæt træningspassene i rækkefølge, og følg hver rytters plads under Program. Rotationen venter ved løb, skade og hvile fra træthedsgrænsen."
+      },
+      "refs": [
+        8548
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "training_week_priority",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Set training priorities for race days",
+        "body": "Order your passes in Week blocks and lock one pass per day. Races took shows which passes the rider missed."
+      },
+      "da": {
+        "title": "Prioritér træningen på løbsdage",
+        "body": "Sæt passene i rækkefølge i Ugeblokke, og lås ét pas pr. dag. Løb tog viser, hvilke pas rytteren gik glip af."
+      },
+      "refs": [
+        8549
+      ]
+    }
+  ]
+},
+{
+  "version": "7.505",
+  "date": "2026-11-24",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "development",
+      "en": {
+        "title": "The projection per rider type is back on the scouting tab",
+        "body": "I took it away by mistake when the potential became one number. The scouting tab now shows the projection per rider type again, right under the potential. Each type shows one number, worked out like the projection on the card: where he ends up at his peak if he keeps his current pace. The bar shows his level today with a mark at the projection. For your own riders you see every type, and so do you for riders you have scouted on other teams. Riders you have not scouted still show no list."
+      },
+      "da": {
+        "title": "Prognosen pr. ryttertype er tilbage på scouting-fanen",
+        "body": "Jeg fjernede den ved en fejl, da potentialet blev ét tal. Scouting-fanen viser nu igen prognosen pr. ryttertype lige under potentialet. Hver type viser ét tal, regnet som prognosen på kortet: hvor han ender ved toppen, hvis han fortsætter i sin nuværende fart. Baren viser niveauet i dag med et mærke ved prognosen. På dine egne ryttere ser du alle typer, og det gør du også på ryttere, du har scoutet på andre hold. Ryttere, du ikke har scoutet, viser stadig ingen liste."
+      },
+      "refs": [
+        6110
+      ]
+    }
+  ]
+},
+{
+  "version": "7.504",
+  "date": "2026-11-23",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider Rankings",
+      "area": "races",
+      "en": {
+        "title": "Compare wins in the Rider Rankings",
+        "body": "What changed: The Rider Rankings has a Wins view with overall wins, classic wins and total wins side by side.\n\nWhat it means for you: Choose Wins in the table, then tap a column heading to see who leads that category."
+      },
+      "da": {
+        "title": "Sammenlign sejre på rytterranglisten",
+        "body": "Hvad er ændret: Rytterranglisten har fået visningen Sejre, der viser samlede sejre, klassikersejre og sejre i alt side om side.\n\nHvad betyder det for dig: Vælg Sejre i tabellen og tryk på en kolonneoverskrift for at se, hvem der fører i kategorien."
+      },
+      "refs": [
+        7137
+      ]
+    }
+  ]
+},
+{
+  "version": "7.503",
+  "date": "2026-11-23",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "One line per rider in Today, Report and Development",
+        "body": "Each rider now takes one line. Status and effort have their own columns, the name cell shows only the name, and the row menu holds the rider's day."
+      },
+      "da": {
+        "title": "Én linje pr. rytter i I dag, Rapport og Udvikling",
+        "body": "Hver rytter fylder nu én linje. Status og indsats har hver sin kolonne, navnecellen viser kun navnet, og rækkens menu rummer rytterens dag."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.502",
+  "date": "2026-11-23",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "race_page_v6",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "One line per rider on your phone",
+        "body": "On the new race page, tactics on a phone now show one line per rider with Easy, Normal and Hard written out, so you can set the whole team without opening anything. The team plan and Chase the break each open a sheet from the bottom. You can sort the riders by role, route match, rating, form or fatigue. Tap a rider to see all his orders and step to the next one without closing the sheet. Save stays at the bottom, and a thin bar tells you when another stage has changes you have not saved. The computer view is unchanged."
+      },
+      "da": {
+        "title": "Én linje pr. rytter på telefonen",
+        "body": "På den nye løbsside viser taktikken på telefonen nu én linje pr. rytter med Let, Normal og Hård skrevet ud, så du kan sætte hele holdet uden at åbne noget. Holdets plan og jagten på udbruddet åbner hver et ark fra bunden. Du kan sortere rytterne efter rolle, rutematch, rating, form eller træthed. Tryk på en rytter for at se alle hans ordrer, og gå videre til den næste uden at lukke arket. Gem står fast i bunden, og en tynd bjælke siger, når en anden etape har ændringer, du ikke har gemt. Computervisningen er uændret."
+      },
+      "refs": [
+        8386
+      ]
+    }
+  ]
+},
+{
+  "version": "7.501",
+  "date": "2026-11-23",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Choose a training program before applying it",
+        "body": "I removed the default program. Pick one from the full list and confirm who gets it. You can also move riders straight from their rows."
+      },
+      "da": {
+        "title": "Vælg et træningsprogram, før du lægger det på",
+        "body": "Jeg har fjernet forvalget. Vælg et program fra hele listen, og bekræft hvem der får det. Du kan også flytte ryttere direkte fra deres række."
+      },
+      "refs": [
+        8608
+      ]
+    }
+  ]
+},
+{
+  "version": "7.500",
+  "date": "2026-11-23",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Finance",
+      "area": "economy",
+      "en": {
+        "title": "See what you can spend",
+        "body": "I’ve made the sidebar, dashboard and auctions show the same available balance. Below it you can see what’s locked in bids and automatic bids."
+      },
+      "da": {
+        "title": "Se, hvad du kan bruge",
+        "body": "Jeg har gjort saldoen ens i sidemenuen, på forsiden og på auktionerne. Du ser, hvad du har til rådighed, og hvor meget der er låst i bud og autobud."
+      },
+      "refs": [
+        8357
+      ]
+    }
+  ]
+},
+{
+  "version": "7.499",
+  "date": "2026-11-23",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Watch your riders train when you press Train now",
+        "body": "When you press Train now, today's training plays in its own view: one row per rider, a bar that fills and XP that counts up. Abilities that rise show as small green tags. See the report takes you to today's report."
+      },
+      "da": {
+        "title": "Se rytterne træne, når du trykker Træn nu",
+        "body": "Når du trykker Træn nu, afspilles dagens træning i sin egen visning: én række pr. rytter, en bjælke der fyldes, og XP der tæller op. Evner, der stiger, vises som små grønne mærker. Se rapporten fører dig til dagens rapport."
+      },
+      "refs": [
+        8363
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "More on the race page",
+        "body": "Results have a search field for rider or team and a My team button. The Start list tab shows the whole field team by team with race numbers. Under the race film you find split times, the summary, time lost, the weather and Your day."
+      },
+      "da": {
+        "title": "Mere på løbssiden",
+        "body": "Resultaterne har et søgefelt til rytter eller hold og en Mit hold-knap. Fanen Startliste viser hele feltet hold for hold med rygnumre. Under løbsfilmen finder du mellemtider, referatet, tabt tid, vejret og Din dag."
+      },
+      "refs": [
+        7860,
+        7862,
+        8383
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "tactics",
+      "en": {
+        "title": "See your plan next to what happened",
+        "body": "On a stage that has been raced, Tactics shows your plan for each of your riders next to what actually happened. The stage strip shows for each coming stage whether it is Saved, runs on the Default plan or is Not saved. The Tactics tab in Planning now uses the same panel as the race page."
+      },
+      "da": {
+        "title": "Se din plan ved siden af det, der skete",
+        "body": "På en kørt etape viser Taktik din plan for hver af dine ryttere ved siden af det, der faktisk skete. Etapestriben viser for hver kommende etape, om den er Gemt, kører med Standardplan eller er Ikke gemt. Fanen Taktik i Planlægning bruger nu samme panel som løbssiden."
+      },
+      "refs": [
+        7865,
+        7778,
+        8350
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "development",
+      "en": {
+        "title": "More on your phone and the rider profile",
+        "body": "Program on your phone has a Day/Week switch, and you can copy a day to other riders. The Development tab on the rider profile shows XP per ability, like the Training tab. The U23 and junior lists on your phone show Rating, Potential and Prognosis."
+      },
+      "da": {
+        "title": "Mere på telefonen og rytterprofilen",
+        "body": "Program på telefonen har en Dag/Uge-skifter, og du kan kopiere en dag til andre ryttere. Fanen Udvikling på rytterprofilen viser XP pr. evne ligesom fanen Træning. U23- og juniorlisten på telefonen viser Rating, Potentiale og Prognose."
+      },
+      "refs": [
+        8547,
+        8540,
+        8544
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "The day log says Race on race days",
+        "body": "The Training tab on the rider profile showed a code instead of the word Race on race days. It now says Race."
+      },
+      "da": {
+        "title": "Dagsloggen skriver Løb på løbsdage",
+        "body": "Fanen Træning på rytterprofilen viste en kode i stedet for ordet Løb på løbsdage. Nu står der Løb."
+      },
+      "refs": [
+        8541
+      ]
+    }
+  ]
+},
+{
+  "version": "7.498",
+  "date": "2026-11-22",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Development",
+      "area": "development",
+      "en": {
+        "title": "New aging at the season change",
+        "body": "At the season change on 28 November, the new aging applies for the first time. Riders past their peak around thirty lose a small share of their physical abilities, and the share grows with age. Race days and hard training days in the season slow the decline. See Help for the details."
+      },
+      "da": {
+        "title": "Ny aldring ved sæsonskiftet",
+        "body": "Ved sæsonskiftet den 28. november gælder den nye aldring for første gang. Ryttere, der er forbi deres top omkring de 30, mister en lille andel af deres fysiske evner, og andelen vokser med alderen. Løbsdage og hårde træningsdage i sæsonen bremser faldet. Se Hjælp for detaljerne."
+      },
+      "refs": [
+        8522,
+        8531
+      ]
+    }
+  ]
+},
+{
+  "version": "7.497",
+  "date": "2026-11-22",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Season",
+      "area": "training",
+      "en": {
+        "title": "Injuries are cleared at the season change",
+        "body": "At the season change on 28 November, all injuries and illnesses are cleared. Every rider starts the new season fit."
+      },
+      "da": {
+        "title": "Skader nulstilles ved sæsonskiftet",
+        "body": "Ved sæsonskiftet den 28. november nulstilles alle skader og sygdomme. Alle ryttere starter den nye sæson raske."
+      },
+      "refs": [
+        5865
+      ]
+    }
+  ]
+},
+{
+  "version": "7.496",
+  "date": "2026-11-22",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "training_week_forecast",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "See the coming week on the Today tab",
+        "body": "The Today tab on the training page has a day picker for today and the next seven days. Race days show the race, also when the assistant picks your team at the start. Days without a race show Training."
+      },
+      "da": {
+        "title": "Se den kommende uge på fanen I dag",
+        "body": "Fanen I dag på træningssiden har en dagsvælger for i dag og de næste syv dage. Løbsdage viser løbet, også når assistenten udtager dit hold ved løbsstart. Dage uden løb viser Træning."
+      },
+      "refs": [
+        8580
+      ]
+    }
+  ]
+},
+{
+  "version": "7.495",
+  "date": "2026-11-22",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "training_page_r5",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Discard changes on the Program tab",
+        "body": "Unsaved changes to a week now sit next to Save plan, with a button to discard them. The tab also shows a clear message if the programs cannot load, and the dropdowns are easier to see and tap."
+      },
+      "da": {
+        "title": "Kassér ændringer på Program-fanen",
+        "body": "Ændringer i en uge, der ikke er gemt, står nu ved Gem plan, med en knap til at kassere dem. Fanen viser også en tydelig besked, hvis programmerne ikke kan hentes, og rullemenuerne er nemmere at se og trykke på."
+      },
+      "refs": [
+        8561,
+        7456
+      ]
+    }
+  ]
+},
+{
+  "version": "7.494",
+  "date": "2026-11-22",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "training_effort_levels",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Easy, Medium and Hard now show everywhere",
+        "body": "The rider profile's Training tab and Today still showed the old intensity words. They now use Easy, Medium and Hard, and the injury risk only shows on Hard."
+      },
+      "da": {
+        "title": "Let, Mellem og Hård vises nu overalt",
+        "body": "Rytterprofilens Træning-fane og I dag viste stadig de gamle intensitetsord. Nu bruger de Let, Mellem og Hård, og skaderisikoen står kun ved Hård."
+      },
+      "refs": [
+        8541,
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.493",
+  "date": "2026-11-22",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Inbox",
+      "area": "mobile",
+      "en": {
+        "title": "Inbox shows there are more tabs",
+        "body": "When the inbox tabs don't fit on a small screen, a small arrow now shows that there are more tabs to scroll to."
+      },
+      "da": {
+        "title": "Indbakken viser, at der er flere faner",
+        "body": "Når indbakkens faner ikke kan være på en lille skærm, viser en lille pil nu, at der er flere faner at rulle til."
+      },
+      "refs": [
+        8073
+      ]
+    }
+  ]
+},
+{
+  "version": "7.492",
+  "date": "2026-11-22",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Onboarding",
+      "area": "help",
+      "en": {
+        "title": "Auction tour ends with a way out",
+        "body": "The auction tour now finishes with a Dashboard button instead of leaving you mid-page, and it no longer shows a technical message when a step has nothing to point at."
+      },
+      "da": {
+        "title": "Auktionsrundvisningen har nu en vej ud",
+        "body": "Auktionsrundvisningen slutter nu med en Dashboard-knap i stedet for at lade dig stå midt på siden, og den viser ikke længere en teknisk besked, når et trin ikke har noget at pege på."
+      },
+      "refs": [
+        8429
+      ]
+    }
+  ]
+},
+{
+  "version": "7.491",
+  "date": "2026-11-22",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "potential_estimate_display",
+      "topic": "Development",
+      "area": "development",
+      "en": {
+        "title": "Potential is a number from 1 to 99",
+        "body": "A rider's potential is now shown as a number from 1 to 99 instead of stars, with a word for how sure your scout is. Young riders never got a lower expectation than before the change."
+      },
+      "da": {
+        "title": "Potentiale er et tal fra 1 til 99",
+        "body": "En rytters potentiale vises nu som et tal fra 1 til 99 i stedet for stjerner, med et ord for, hvor sikker din spejder er. Ingen ung rytter fik en lavere forventning end før skiftet."
+      },
+      "refs": [
+        6110,
+        7685
+      ]
+    }
+  ]
+},
+{
+  "version": "7.490",
+  "date": "2026-11-22",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Login",
+      "area": "interface",
+      "en": {
+        "title": "Login works with your password manager",
+        "body": "Login and sign-up now work with browser autofill and password managers. The empty password field no longer shows fake dots, there is a Show/Hide button for the password, and the logo takes you back to the front page."
+      },
+      "da": {
+        "title": "Login virker med din adgangskodehåndtering",
+        "body": "Login og oprettelse virker nu med browserens autofyld og adgangskodehåndtering. Det tomme kodeordsfelt viser ikke længere falske prikker, der er en Vis/Skjul-knap til kodeordet, og logoet fører tilbage til forsiden."
+      },
+      "refs": [
+        8428
+      ]
+    }
+  ]
+},
+{
+  "version": "7.489",
+  "date": "2026-11-22",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Development",
+      "area": "development",
+      "highlight": true,
+      "en": {
+        "title": "Riders develop by potential",
+        "body": "From today, development works differently. Every rider has a potential, and it decides how much XP he earns each day, the same through his whole career. From 34 he earns a little less. XP varies from day to day but evens out over a season. Each new point costs a little more XP than the last, and that price is the same for every rider, so a big talent goes higher because he earns more, not because his points are cheaper. Riders improve season after season and peak around 30. There is no longer a limit on how much an ability can rise on one date. Progress the riders on your team have saved on their bars is paid out in full on their first day with XP, so an injured rider gets it when he is back. From the season change on 27-28 November, riders also age differently. From around 31 the body ages: the physical abilities and cobbles drop at every season change, and the drop grows with age. Racing slows it, and his daily training wins some of it back, so a veteran who races and trains keeps his level longer. Late in a career, technique and the mental abilities drop a little too. This replaces an earlier promise that technique never dropped."
+      },
+      "da": {
+        "title": "Ryttere udvikler sig efter potentiale",
+        "body": "Fra i dag virker udviklingen anderledes. Hver rytter har et potentiale, og det bestemmer, hvor meget XP han tjener hver dag, det samme hele karrieren. Fra 34 tjener han lidt mindre. XP svinger fra dag til dag, men jævner sig ud over en sæson. Hvert nyt point koster lidt mere XP end det forrige, og den pris er den samme for alle ryttere, så et stort talent når højere, fordi han tjener mere, ikke fordi hans point er billigere. Ryttere bliver bedre sæson efter sæson og topper omkring 30. Der er ikke længere en grænse for, hvor meget en evne kan stige på én dato. Fremgang, som rytterne på dit hold har gemt på deres bjælker, udbetales helt på deres første dag med XP, så en skadet rytter får den, når han er tilbage. Fra sæsonskiftet 27.-28. november ældes ryttere også anderledes. Fra omkring 31 ældes kroppen: de fysiske evner og brosten falder ved hvert sæsonskifte, og faldet vokser med alderen. Løb bremser det, og hans daglige træning henter noget af det igen, så en veteran, der kører løb og træner, holder sit niveau længere. Sent i karrieren falder teknik og de mentale evner også en smule. Det afløser et tidligere løfte om, at teknik aldrig faldt."
+      },
+      "refs": [
+        6110
+      ]
+    }
+  ]
+},
+{
+  "version": "7.488",
+  "date": "2026-11-22",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "training_page_r5",
+      "topic": "Training",
+      "area": "training",
+      "highlight": true,
+      "en": {
+        "title": "New training page with Easy, Medium and Hard",
+        "body": "Daily training has a new look. In Today you pick an effort for the whole team or for each rider: Easy, Medium or Hard. Hard gives the most progress but carries an injury risk; Easy and Medium do not. In Program you plan the week for programs, groups and riders, and save it with Save plan. The page works on phone too."
+      },
+      "da": {
+        "title": "Ny træningsside med Let, Mellem og Hård",
+        "body": "Daglig træning har fået nyt udseende. I I dag vælger du en indsats for hele holdet eller for hver rytter: Let, Mellem eller Hård. Hård giver mest fremgang, men har en skaderisiko; Let og Mellem har ikke. I Program planlægger du ugen for programmer, grupper og ryttere og gemmer med Gem plan. Siden virker også på telefon."
+      },
+      "refs": [
+        7947,
+        7456
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "flag": "race_page_v6",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "The new race page is live for everyone",
+        "body": "The new race page with the race film, split times, tactics and the coloured route is now on for everyone. The spoiler shield in Settings now also hides the result on the race page until you open it."
+      },
+      "da": {
+        "title": "Den nye løbsside er tændt for alle",
+        "body": "Den nye løbsside med løbsfilmen, mellemtider, taktik og den farvede rute er nu tændt for alle. Spoiler-skjoldet under Indstillinger skjuler nu også resultatet på løbssiden, til du åbner det."
+      },
+      "refs": [
+        7778,
+        7859
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "flag": "planning_workbench",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "The new planning page is live for everyone",
+        "body": "The planning page, with the race list, week overview, route profile, squad and form peak in one place, is now on for everyone."
+      },
+      "da": {
+        "title": "Den nye planlægningsside er tændt for alle",
+        "body": "Planlægningssiden, med løbsliste, ugeoversigt, ruteprofil, trup og formtop ét sted, er nu tændt for alle."
+      },
+      "refs": [
+        7535
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "flag": "patch_notes_v2_8049",
+      "topic": "Patch notes",
+      "area": "interface",
+      "en": {
+        "title": "The new patch notes page is live for everyone",
+        "body": "Patch notes are now grouped by area, week by week, with an archive per month. A dot shows what is new since your last visit."
+      },
+      "da": {
+        "title": "Den nye side for patch notes er tændt for alle",
+        "body": "Patch notes står nu efter område, uge for uge, med et arkiv pr. måned. En prik viser, hvad der er nyt siden sidst."
+      },
+      "refs": [
+        8049
+      ]
+    }
+  ]
+},
+{
+  "version": "7.487",
+  "date": "2026-11-22",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "development_xp_model",
+      "topic": "Development",
+      "area": "development",
+      "en": {
+        "title": "Change focus and older days with XP",
+        "body": "With XP switched on, each rider in the Development tab has a Change focus button again. The Report tab can show older days, and it says clearly when there is no training yet or when the report could not be loaded."
+      },
+      "da": {
+        "title": "Skift fokus og ældre dage med XP",
+        "body": "Når XP er tændt, har hver rytter på fanen Udvikling igen knappen Skift fokus. Fanen Rapport kan vise ældre dage og siger tydeligt, når der ingen træning er endnu, eller når rapporten ikke kunne hentes."
+      },
+      "refs": [
+        8562
+      ]
+    }
+  ]
+},
+{
+  "version": "7.486",
+  "date": "2026-11-22",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Manage training groups in Program",
+        "body": "In the Program tab you can now create, rename and delete training groups, pick their members and give a group its own fatigue limit. A rider on his own plan can follow his group again with one tap. It works on phone too."
+      },
+      "da": {
+        "title": "Styr træningsgrupper under Program",
+        "body": "Under fanen Program kan du nu oprette, omdøbe og slette træningsgrupper, vælge medlemmer og give en gruppe sin egen træthedsgrænse. En rytter med egen plan kan følge sin gruppe igen med ét tryk. Det virker også på telefon."
+      },
+      "refs": [
+        8560
+      ]
+    }
+  ]
+},
+{
+  "version": "7.485",
+  "date": "2026-11-21",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Today on phone: name and row work apart",
+        "body": "On phone, tapping a rider's name in Today opens his profile, and tapping the rest of the row opens the details. When your filters hide every rider, a Reset filters button brings them all back."
+      },
+      "da": {
+        "title": "I dag på telefon: navn og række virker hver for sig",
+        "body": "På telefon åbner et tryk på rytterens navn i I dag hans profil, og et tryk på resten af rækken folder detaljerne ud. Skjuler dine filtre alle ryttere, henter knappen Nulstil filtre dem frem igen."
+      },
+      "refs": [
+        8563
+      ]
+    }
+  ]
+},
+{
+  "version": "7.484",
+  "date": "2026-11-21",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Dashboard",
+      "area": "interface",
+      "en": {
+        "title": "Calendar links open the calendar",
+        "body": "The Calendar link in Upcoming races and the race calendar buttons in the empty Recent results and Rider ranking cards now open the calendar instead of Team selection."
+      },
+      "da": {
+        "title": "Kalenderlinks åbner kalenderen",
+        "body": "Kalender-linket i Kommende løb og knapperne til løbskalenderen i de tomme kort Seneste resultater og Rytterrangliste åbner nu kalenderen i stedet for Holdudtagelse."
+      },
+      "refs": [
+        8447
+      ]
+    }
+  ]
+},
+{
+  "version": "7.483",
+  "date": "2026-11-21",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "development_xp_model",
+      "topic": "Development",
+      "area": "development",
+      "en": {
+        "title": "The Development tab shows XP",
+        "body": "With XP switched on, the Development tab in Daily training shows one line per rider: XP today, XP per day over 30 days, the rating's change this season and how close he is to the next point. Open a rider to see his abilities. The rider type is shown as his natural type. With the column button you can also show the role he rates highest in now, or swap one for the other."
+      },
+      "da": {
+        "title": "Udvikling-fanen viser XP",
+        "body": "Når XP er tændt, viser fanen Udvikling i Daglig træning én linje pr. rytter: XP i dag, XP pr. dag over 30 dage, ratingens ændring i sæsonen og hvor tæt han er på næste point. Åbn en rytter for at se hans evner. Ryttertypen vises som hans naturlige type. Med kolonneknappen kan du også vise den rolle, han har højest rating i nu, eller bytte den ene ud med den anden."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.482",
+  "date": "2026-11-20",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "fatigue_now_7801",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Fatigue now counts today's stages",
+        "body": "The fatigue you see now counts today's stages straight away, not only at the evening training. Your fatigue limit is checked before every slot, so a rider worn out by today's racing rests in the next slots as you chose. Injury risk and the assistant's suggestions also use fatigue now."
+      },
+      "da": {
+        "title": "Træthed lige nu tæller dagens etaper",
+        "body": "Trætheden, du ser, tæller nu dagens kørte etaper med det samme, ikke først ved aftentræningen. Din træthedsgrænse tjekkes før hvert felt, så en rytter, der bliver træt af dagens løb, hviler i de næste felter, som du har valgt. Skaderisiko og assistentens forslag bruger også træthed lige nu."
+      },
+      "refs": [
+        7801,
+        8088
+      ]
+    }
+  ]
+},
+{
+  "version": "7.481",
+  "date": "2026-11-20",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Dashboard",
+      "area": "interface",
+      "en": {
+        "title": "The dashboard is ready sooner",
+        "body": "Your dashboard no longer waits for the board before it shows your team. Squad selection and the other cards are ready sooner, and nothing jumps when the board card arrives. If the board cannot load, only the board card is hidden."
+      },
+      "da": {
+        "title": "Dashboardet er klar hurtigere",
+        "body": "Dit dashboard venter ikke længere på bestyrelsen, før det viser dit hold. Holdudtagelse og de andre kort er klar hurtigere, og intet hopper, når bestyrelseskortet kommer. Kan bestyrelsen ikke hentes, skjules kun bestyrelseskortet."
+      },
+      "refs": [
+        8019
+      ]
+    }
+  ]
+},
+{
+  "version": "7.480",
+  "date": "2026-11-20",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "My Team",
+      "area": "interface",
+      "en": {
+        "title": "Squad badge in Status",
+        "body": "Status on My Team now shows JR or U23 based on the rider's squad instead of an age badge. You'll find the age in its own column."
+      },
+      "da": {
+        "title": "Trupmærke i Status",
+        "body": "Status på Mit Hold viser nu JR eller U23 efter rytterens trup i stedet for et aldersmærke. Du finder alderen i sin egen kolonne."
+      },
+      "refs": [
+        7233
+      ]
+    }
+  ]
+},
+{
+  "version": "7.479",
+  "date": "2026-11-20",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Onboarding",
+      "area": "help",
+      "en": {
+        "title": "Fewer wrong first-day hints",
+        "body": "Experienced managers no longer see the beginner card about the basics being done. The tour button on the getting-started card is easier to see, training status shows only at the training step, and the sign-up form uses neutral example names."
+      },
+      "da": {
+        "title": "Færre forkerte hints på første dag",
+        "body": "Erfarne managere ser ikke længere begynderkortet om, at det grundlæggende er på plads. Rundvisningsknappen på kom-i-gang-kortet er nemmere at se, træningsstatus vises kun ved træningstrinnet, og oprettelsesformularen bruger neutrale eksempelnavne."
+      },
+      "refs": [
+        8430
+      ]
+    }
+  ]
+},
+{
+  "version": "7.478",
+  "date": "2026-11-20",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "jersey_hunt_7855",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "Jersey hunt in the stage plan",
+        "body": "In stage races you can now send a rider after points for the points jersey or the KOM jersey with Go for sprint points and KOM points. With Go in the break + sprint points he tries to make the break and takes the points from there. If he misses the morning break, he still fights for the points if he gets into a later break. KOM points only count in a break."
+      },
+      "da": {
+        "title": "Trøjejagt i etapeplanen",
+        "body": "I etapeløb kan du nu sende en rytter efter point til pointtrøjen eller bjergtrøjen med opgaverne Hent point og Hent bjergpoint. Med Gå i udbrud + Hent point prøver han at komme med i udbruddet og kører om pointene derfra. Misser han morgenudbruddet, kæmper han stadig om pointene, hvis han kommer med i et senere udbrud. Bjergpoint tæller kun i et udbrud."
+      },
+      "refs": [
+        7855
+      ]
+    }
+  ]
+},
+{
+  "version": "7.477",
+  "date": "2026-11-20",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Club",
+      "area": "interface",
+      "en": {
+        "title": "Calmer card titles on the Club page",
+        "body": "Facility cards on the Club page and the team link in the rider switcher now use the regular interface font instead of the big display font."
+      },
+      "da": {
+        "title": "Roligere korttitler på Klub-siden",
+        "body": "Faciliteterne på Klub-siden og holdlinket i ryttervælgeren bruger nu den almindelige skrift i stedet for den store overskriftsskrift."
+      },
+      "refs": [
+        8335
+      ]
+    }
+  ]
+},
+{
+  "version": "7.476",
+  "date": "2026-11-20",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "interface",
+      "en": {
+        "title": "Flag instead of country code",
+        "body": "The rider profile now shows the country flag without the country code next to it."
+      },
+      "da": {
+        "title": "Flag i stedet for landekode",
+        "body": "Rytterprofilen viser nu landets flag uden landekoden ved siden af."
+      },
+      "refs": [
+        8336
+      ]
+    }
+  ]
+},
+{
+  "version": "7.475",
+  "date": "2026-11-20",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tables",
+      "area": "interface",
+      "en": {
+        "title": "Tables get one control bar and a column picker",
+        "body": "Filters, search and a new column button now sit in one line above the tables. With the column button you choose which extra columns you see. The small grey text in the side menu is also easier to read."
+      },
+      "da": {
+        "title": "Tabellerne får én kontrollinje og kolonnevælger",
+        "body": "Filtre, søgning og en ny kolonneknap står nu i én linje over tabellerne. Med kolonneknappen vælger du selv, hvilke ekstra kolonner du ser. Den lille grå tekst i sidemenuen er også lettere at læse."
+      },
+      "refs": [
+        8280
+      ]
+    }
+  ]
+},
+{
+  "version": "7.474",
+  "date": "2026-11-20",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "No value hint on the starting price",
+        "body": "Auctions no longer show a green \"below est. value\" note on the starting price. The comparison shows once someone has placed a bid."
+      },
+      "da": {
+        "title": "Ingen værdi-hint ved startprisen",
+        "body": "Auktioner viser ikke længere en grøn \"under estimeret værdi\" ved startprisen. Sammenligningen vises, når nogen har budt."
+      },
+      "refs": [
+        8425
+      ]
+    }
+  ]
+},
+{
+  "version": "7.473",
+  "date": "2026-11-20",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "race_page_v6",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "Tactics shortcuts by rider role",
+        "body": "I show the task each of the three shortcuts gives your rider. Pick one on a road stage and save it with the rest of your tactics."
+      },
+      "da": {
+        "title": "Hurtigvalg efter rytterens rolle",
+        "body": "Jeg viser, hvilken opgave de tre hurtigvalg giver rytteren. Vælg på en vejetape, og gem sammen med resten af din taktik."
+      },
+      "refs": [
+        8356
+      ]
+    }
+  ]
+},
+{
+  "version": "7.472",
+  "date": "2026-11-19",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Gold text is easier to read",
+        "body": "In light mode, links and numbers in gold are a little darker, so they are easier to read on every page. Gold buttons, the leader's jersey and dark mode are unchanged."
+      },
+      "da": {
+        "title": "Guld-tekst er lettere at læse",
+        "body": "I lys tilstand er links og tal i guld lidt mørkere, så de er lettere at læse på alle sider. Guldknapper, førertrøjen og mørk tilstand er uændrede."
+      },
+      "refs": [
+        8433
+      ]
+    }
+  ]
+},
+{
+  "version": "7.471",
+  "date": "2026-11-19",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Squad",
+      "area": "market",
+      "en": {
+        "title": "A released rider finishes his stage race first",
+        "body": "If you release a rider while he is riding a stage race, he now finishes the race and leaves right after it. Before, he could disappear from the race. His profile shows when he leaves."
+      },
+      "da": {
+        "title": "En fyret rytter kører sit etapeløb færdigt",
+        "body": "Fyrer du en rytter, mens han kører et etapeløb, kører han nu løbet færdigt og forlader holdet lige bagefter. Før kunne han forsvinde fra løbet. Hans profil viser, hvornår han stopper."
+      },
+      "refs": [
+        8153
+      ]
+    }
+  ]
+},
+{
+  "version": "7.470",
+  "date": "2026-11-19",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "race_page_v6",
+      "topic": "Race page",
+      "area": "races",
+      "en": {
+        "title": "Spoiler shield covers more of the race page",
+        "body": "I now hide unopened results in the Start list, Stage and Team tabs when your spoiler shield is on."
+      },
+      "da": {
+        "title": "Spoilerskjoldet dækker mere af løbssiden",
+        "body": "Jeg skjuler nu uåbnede resultater på Startliste, Etape og Hold, når dit spoilerskjold er slået til."
+      },
+      "refs": [
+        8409
+      ]
+    }
+  ]
+},
+{
+  "version": "7.469",
+  "date": "2026-11-18",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "topic": "Interface",
+      "area": "interface",
+      "flag": "patch_notes_v2_8049",
+      "en": {
+        "title": "Patch notes by area, week by week (beta)",
+        "body": "The patch notes page shows this week grouped by area, with the week's biggest change at the top. Earlier weeks and a monthly archive sit below, and search covers the archive. What is new since your last visit now follows your account, so your phone and your computer agree."
+      },
+      "da": {
+        "title": "Patch notes efter område, uge for uge (beta)",
+        "body": "Patch notes-siden viser denne uge samlet efter område, med ugens største nyhed øverst. Tidligere uger og et arkiv pr. måned står nedenunder, og søgningen dækker også arkivet. Hvad der er nyt siden sidst følger nu din konto, så telefon og computer er enige."
+      },
+      "refs": [
+        8049
+      ]
+    }
+  ]
+},
+{
+  "version": "7.468",
+  "date": "2026-11-18",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "race_page_v6",
+      "topic": "Races",
+      "en": {
+        "title": "Tactics on the new race page",
+        "body": "Pick a plan for the whole team, and every rider follows it. Give a rider his own Easy, Normal or Hard day with one tap, or tap it again to send him back to the team plan. Day load shows what the day costs him. Lock a rider to keep his plan when you change the team plan. All orders shows each rider's orders along the route."
+      },
+      "da": {
+        "title": "Taktik på den nye løbsside",
+        "body": "Vælg en plan for hele holdet, og alle ryttere følger den. Giv en rytter sin egen Let, Normal eller Hård dag med ét tryk, eller tryk igen for at sende ham tilbage til holdets plan. Dagens belastning viser, hvad dagen koster ham. Lås en rytter, så han beholder sin plan, når du skifter holdplan. Alle ordrer viser hver rytters ordrer langs ruten."
+      },
+      "refs": [
+        8298,
+        8297
+      ],
+      "area": "tactics"
+    }
+  ]
+},
+{
+  "version": "7.467",
+  "date": "2026-11-18",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "race_page_v6",
+      "topic": "Races",
+      "en": {
+        "title": "Switch between pools and seasons on the race page",
+        "body": "The race header has a Pool menu and a Season menu. Your own pool carries the You mark. A finished season shows its winner and margin, the current one shows how many stages are raced. Looking at another pool, you see where your team rides, when its next stage locks, and a link back to your race."
+      },
+      "da": {
+        "title": "Skift mellem puljer og sæsoner på løbssiden",
+        "body": "Løbshovedet har en Pulje-menu og en Sæson-menu. Din egen pulje har mærket Dig. En kørt sæson viser vinder og forspring, den aktuelle viser hvor mange etaper der er kørt. Ser du en anden pulje, står der, hvor dit hold kører, hvornår holdets næste etape låser, og et link tilbage til dit løb."
+      },
+      "refs": [
+        5841
+      ],
+      "area": "races"
+    }
+  ]
+},
+{
+  "version": "7.466",
+  "date": "2026-11-18",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "topic": "Races",
+      "flag": "race_page_v6",
+      "en": {
+        "title": "The race film is one player",
+        "body": "On the new race page a ridden stage has Story and Results under the Stage tab. Story is one race film on the stage's coloured route, with chapters (start, the break, climbs, sprints, the chase, the finale) and one report next to it. Click a line in the report and the film jumps there. The report only shows what has happened up to where you are in the film, so the winner is not given away before the finish."
+      },
+      "da": {
+        "title": "Løbsfilmen er én afspiller",
+        "body": "På den nye løbsside har en kørt etape Historie og Resultater under Etape-fanen. Historie er én løbsfilm på etapens farvede rute med kapitler (start, udbruddet, stigningerne, spurterne, jagten, finalen) og ét referat ved siden af. Klik på en linje i referatet, og filmen hopper dertil. Referatet viser kun det, der er sket, op til hvor du er i filmen, så vinderen ikke afsløres før mål."
+      },
+      "refs": [
+        7861
+      ],
+      "area": "races"
+    }
+  ]
+},
+{
+  "version": "7.465",
+  "date": "2026-11-18",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Academy",
+      "area": "academy",
+      "en": {
+        "title": "All role forecasts for academy riders",
+        "body": "I now show the forecast for every role in the rider’s scouting report once your academy reaches its final estimate."
+      },
+      "da": {
+        "title": "Prognoser for alle akademirytterens roller",
+        "body": "Jeg viser nu prognosen for hver rolle i rytterens scoutrapport, når dit akademi er nået til endeligt bud."
+      },
+      "refs": [
+        8400
+      ]
+    }
+  ]
+},
+{
+  "version": "7.464",
+  "date": "2026-11-18",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "planning_workbench",
+      "topic": "Planning",
+      "en": {
+        "title": "The new planning page",
+        "body": "Planning has a button, Try the new planning page. It shows your races week by week, and one race at a time with three views: Squad, Tactics and Peak form. Actions let the assistant pick, remove squads or withdraw across many races, and nothing is saved until you save. Leaving with unsaved changes, also a tactics draft, asks you first."
+      },
+      "da": {
+        "title": "Den nye planlægningsside",
+        "body": "Planlægning har en knap, Prøv den nye planlægningsside. Den viser dine løb uge for uge og ét løb ad gangen med tre visninger: Trup, Taktik og Formtop. Under Handlinger kan assistenten udtage, eller du kan fjerne udtagelser og afmelde over mange løb, og intet gemmes før du gemmer. Går du fra ikke gemte ændringer, også en taktik-kladde, spørger siden først."
+      },
+      "refs": [
+        7535,
+        8306
+      ]
+    }
+  ]
+},
+{
+  "version": "7.463",
+  "date": "2026-11-18",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "en": {
+        "title": "Save keeps orders on every stage",
+        "body": "If you changed orders on one stage and then opened another before saving, Save only sent the open stage, and the earlier changes were lost. Save now sends the orders for every stage you changed, and Saved only shows once all of them are confirmed. The tab also tells you about unsaved changes on other stages."
+      },
+      "da": {
+        "title": "Gem tager ordrer med på alle etaper",
+        "body": "Hvis du ændrede ordrer på én etape og åbnede en anden, før du gemte, sendte Gem kun den åbne etape, og de første ændringer gik tabt. Nu sender Gem ordrerne for alle etaper, du har ændret, og Gemt vises først, når de alle er bekræftet. Fanen siger også til, når en anden etape har ugemte ændringer."
+      },
+      "refs": [
+        8381
+      ]
+    }
+  ]
+},
+{
+  "version": "7.462",
+  "date": "2026-11-18",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "en": {
+        "title": "The race report shows one exact kilometre per line",
+        "body": "Every line in \"How it unfolded\" now stands at one exact kilometre, never a stretch like 25 to 48 km. The gap line says how much the group at the front has on the peloton at that point, and it only calls the front group the break when it really is the break. When several events are grouped into one line, the time and the order follow the kilometre shown."
+      },
+      "da": {
+        "title": "Løbsreferatet viser ét præcist kilometer pr. linje",
+        "body": "Hver linje i \"Sådan gik det\" står nu ved ét præcist kilometer og aldrig ved et stykke som 25 til 48 km. Afstands-linjen siger, hvor meget gruppen forrest har til feltet på det punkt, og den kalder kun fronten for udbruddet, når det faktisk er udbruddet. Når flere hændelser samles i én linje, følger tid og rækkefølge det viste kilometer."
+      },
+      "refs": [
+        8377
+      ]
+    }
+  ]
+},
+{
+  "version": "7.461",
+  "date": "2026-11-17",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "en": {
+        "title": "Deleted messages stay deleted",
+        "body": "If you delete the message about a graduating academy rider or a squad below the minimum, it no longer comes back the next night."
+      },
+      "da": {
+        "title": "Slettede beskeder bliver væk",
+        "body": "Sletter du beskeden om en akademirytter, der er klar til oprykning, eller om en for lille trup, kommer den ikke igen næste nat."
+      },
+      "refs": [
+        8196
+      ]
+    }
+  ]
+},
+{
+  "version": "7.460",
+  "date": "2026-11-17",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Season",
+      "en": {
+        "title": "The season documentary names a real rival",
+        "body": "The rival in your season documentary is now the team right above or below you in your own pool. If that team is not a manager team, the rival sentence is left out instead of naming a team from another pool. A top result that was not a win is now written as a placing, and the text no longer uses long dashes. This applies from the season 6 switch; earlier documentaries are unchanged."
+      },
+      "da": {
+        "title": "Sæson-dokumentaren nævner en ægte rival",
+        "body": "Rivalen i din sæson-dokumentar er nu holdet lige over eller under dig i din egen pulje. Er det hold ikke et managerhold, udelades rival-sætningen i stedet for at nævne et hold fra en anden pulje. Et topresultat, der ikke var en sejr, skrives nu som en placering, og teksten bruger ikke længere lange tankestreger eller engelske ord. Det gælder fra sæson 6-skiftet; tidligere dokumentarer er uændrede."
+      },
+      "refs": [
+        8361
+      ]
+    }
+  ]
+},
+{
+  "version": "7.459",
+  "date": "2026-11-17",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "en": {
+        "title": "Price words in colour on every order",
+        "body": "Every race order with a price now shows its price word in the same colour as the stage plan, so Easy, Medium, Hard and Very hard read the same everywhere."
+      },
+      "da": {
+        "title": "Prisord i farver på alle ordrer",
+        "body": "Alle løbsordrer med en pris viser nu prisordet i samme farve som etapeplanen, så Let, Middel, Hård og Meget hård læses ens alle steder."
+      },
+      "refs": [
+        7638
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "en": {
+        "title": "The board shows the same everywhere",
+        "body": "The board page and the dashboard now show the same category numbers. The mid-season message no longer points to a board request that does not exist."
+      },
+      "da": {
+        "title": "Bestyrelsen viser det samme alle steder",
+        "body": "Bestyrelsessiden og dashboardet viser nu de samme kategorital. Halvsæson-beskeden peger ikke længere på en bestyrelsesanmodning, der ikke findes."
+      },
+      "refs": [
+        7963,
+        8116
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "en": {
+        "title": "Auction countdown follows an extension",
+        "body": "When a late bid extends an auction, the countdown ring and the time now change together with the new price."
+      },
+      "da": {
+        "title": "Auktionens nedtælling følger forlængelsen",
+        "body": "Når et sent bud forlænger en auktion, skifter nedtællingsringen og tiden nu sammen med den nye pris."
+      },
+      "refs": [
+        8290
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "en": {
+        "title": "Auctions without the first-bid banner",
+        "body": "The first-bid banner above the list is gone, so the riders come right under the filters. The tour now starts on the page you are on when you press Show me around."
+      },
+      "da": {
+        "title": "Auktioner uden første-buds-banner",
+        "body": "Første-buds-banneret over listen er væk, så rytterne står lige under filtrene. Rundvisningen starter nu på den side, du står på, når du trykker Vis mig rundt."
+      },
+      "refs": [
+        8069
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "en": {
+        "title": "Tidier tables and training on phones",
+        "body": "Rider tables on phones put the name on its own line, and My team shows its figures at the top. Compare on the league page only appears once you have picked a team. On Training, the Assistant and the rider picker sit in one row."
+      },
+      "da": {
+        "title": "Ryddeligere tabeller og træning på telefonen",
+        "body": "Rytterlister på telefonen har navnet på egen linje, og Mit hold viser sine tal øverst. Sammenlign på ligasiden vises først, når du har valgt et hold. På Træning står Assistent og Vælg ryttere i én række."
+      },
+      "refs": [
+        8278,
+        8279
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "en": {
+        "title": "Calmer look",
+        "body": "One gold button per view, the display font only on the rider's name on the rider page, and line icons instead of emoji in game text."
+      },
+      "da": {
+        "title": "Roligere udtryk",
+        "body": "Én guld-knap pr. visning, overskriftsskriften kun på rytterens navn på rytterprofilen, og streg-ikoner i stedet for emoji i spilteksten."
+      },
+      "refs": [
+        8069
+      ]
+    }
+  ]
+},
+{
+  "version": "7.458",
+  "date": "2026-11-17",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "topic": "Training",
+      "en": {
+        "title": "Train now bonus is now for everyone",
+        "body": "The Train now bonus is out of beta. When you press Train now yourself, before your team's automatic training has run, your riders get a small extra training bonus for the day. Automatic training gives no bonus."
+      },
+      "da": {
+        "title": "Træn nu-bonussen er nu for alle",
+        "body": "Træn nu-bonussen er ude af beta. Når du selv trykker Træn nu, før holdets automatiske træning har kørt, får dine ryttere en lille ekstra træningsbonus for dagen. Automatisk træning giver ingen bonus."
+      },
+      "refs": [
+        7741
+      ]
+    }
+  ]
+},
+{
+  "version": "7.457",
+  "date": "2026-11-17",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "spoiler_shield_7859",
+      "topic": "Spoiler shield",
+      "en": {
+        "title": "Spoiler shield for notifications",
+        "body": "I added a spoiler shield. Switch it on in Settings, under Notifications, in the card Results and spoilers. It is off by default. With the shield on, your inbox, the bell and browser notifications only say that a stage is finished, with no winner and no placing. The race page itself only hides the result with the new race page."
+      },
+      "da": {
+        "title": "Spoiler-skjold til notifikationer",
+        "body": "Jeg har bygget et spoiler-skjold. Slå det til under Indstillinger, under Notifikationer, i kortet Resultater og spoilere. Det er slået fra som standard. Med skjoldet til siger din indbakke, klokken og browser-notifikationerne kun, at en etape er færdig, uden vinder og placering. Selve løbssiden skjuler først resultatet med den nye løbsside."
+      },
+      "refs": [
+        7859
+      ]
+    }
+  ]
+},
+{
+  "version": "7.456",
+  "date": "2026-11-16",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "en": {
+        "title": "Squad deadline in the Planning heading",
+        "body": "When a squad is missing riders, Planning shows it as one line in the page heading with the nearest deadline, such as Squad selection missing · in 12h. The box above the tabs is gone, so the tabs and your races come first."
+      },
+      "da": {
+        "title": "Trup-fristen står i Planlægnings sidehoved",
+        "body": "Mangler en trup ryttere, viser Planlægning det som én linje i sidehovedet med den nærmeste frist, fx Trup mangler · om 12 t. Boksen over fanerne er væk, så fanerne og dine løb står først."
+      },
+      "refs": [
+        8069
+      ]
+    }
+  ]
+},
+{
+  "version": "7.455",
+  "date": "2026-11-16",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Calendar",
+      "en": {
+        "title": "Each race once in the calendar",
+        "body": "With a division chosen, the calendar and the form plan show each race once instead of once for every pool in the division. For the coming season, the season view under Team selection shows the races of the division you are in now, marked (expected), and the form plan has a Division picker when it shows all races. Your division is still decided at the season switch."
+      },
+      "da": {
+        "title": "Hvert løb én gang i kalenderen",
+        "body": "Med en division valgt viser kalenderen og formplanen hvert løb én gang i stedet for én gang for hver pulje i divisionen. For den kommende sæson viser sæsonvisningen under Holdudtagelse løbene i den division, du er i nu, mærket (forventet), og formplanen har en Division-vælger, når den viser alle løb. Din division afgøres stadig ved sæsonskiftet."
+      },
+      "refs": [
+        5841
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Notifications",
+      "en": {
+        "title": "Auto-bid good news is no longer red",
+        "body": "When your auto-bid holds the lead, the inbox shows it in a neutral colour instead of as a red warning. A stopped, cancelled or used-up auto-bid is still shown as a warning."
+      },
+      "da": {
+        "title": "God nyhed om autobud er ikke længere rød",
+        "body": "Når dit autobud holder føringen, viser indbakken det i en neutral farve i stedet for som en rød advarsel. Et stoppet, annulleret eller opbrugt autobud vises stadig som en advarsel."
+      },
+      "refs": [
+        8260
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Help",
+      "en": {
+        "title": "Help: task prices, blocked orders and race progress",
+        "body": "Help now lists which stage plan task gets which price word, from Easy to Very hard, and which orders a rider cannot get at the same time. It also explains the training report's split between progress from training and progress from races."
+      },
+      "da": {
+        "title": "Hjælp: opgavepriser, spærrede ordrer og fremgang fra løb",
+        "body": "Hjælp viser nu, hvilken opgave i etapeplanen der får hvilket prisord, fra Let til Meget hård, og hvilke ordrer en rytter ikke kan få samtidig. Den forklarer også træningsrapportens opdeling i fremgang fra træning og fremgang fra løb."
+      },
+      "refs": [
+        7638,
+        7003,
+        7627
+      ]
+    }
+  ]
+},
+{
+  "version": "7.454",
+  "date": "2026-11-16",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "topic": "Training",
+      "flag": "training_train_now_bonus",
+      "en": {
+        "title": "Train now bonus (beta)",
+        "body": "When you press Train now yourself, before your team's automatic training has run, your riders get a small extra training bonus for the day. Automatic training gives no bonus. The receipt shows the bonus, and Help explains it."
+      },
+      "da": {
+        "title": "Træn nu-bonus (beta)",
+        "body": "Når du selv trykker Træn nu, før holdets automatiske træning har kørt, får dine ryttere en lille ekstra træningsbonus for dagen. Automatisk træning giver ingen bonus. Kvitteringen viser bonussen, og Hjælp forklarer den."
+      },
+      "refs": [
+        7741
+      ]
+    }
+  ]
+},
+{
+  "version": "7.453",
+  "date": "2026-11-16",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "en": {
+        "title": "The board's mid-season message arrives once",
+        "body": "The board's mid-season review is sent once per season. Deleting it no longer brings it back, and it now arrives in the game only, not as a Discord message."
+      },
+      "da": {
+        "title": "Bestyrelsens midtsæson-besked kommer én gang",
+        "body": "Bestyrelsens midtsæson-vurdering sendes én gang pr. sæson. Sletter du den, kommer den ikke igen, og den kommer nu kun i spillet, ikke som Discord-besked."
+      },
+      "refs": [
+        8196
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "en": {
+        "title": "Clearer stage profile on phones",
+        "body": "The numbers on the stage profile use even-width digits, and the labels on the graph are readable on a phone. On narrow screens the busiest labels are left out; the same numbers are shown under the graph."
+      },
+      "da": {
+        "title": "Tydeligere etapeprofil på telefonen",
+        "body": "Tallene på etapeprofilen står i lige brede cifre, og mærkaterne i grafen kan læses på en telefon. På smalle skærme udelades de tætteste mærkater; de samme tal står under grafen."
+      },
+      "refs": [
+        6365
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Transfers",
+      "en": {
+        "title": "Clearer buying card with an auto-accept price",
+        "body": "When a listed rider has an auto-accept price, the buying card shows that price at the top and lets you choose between bidding on the listing and starting an auction. A summary says what will happen before you confirm."
+      },
+      "da": {
+        "title": "Tydeligere købskort ved auto-pris",
+        "body": "Har en rytter til salg en auto-pris, viser købskortet prisen øverst, og du vælger mellem at byde på opslaget og at starte en auktion. En opsummering siger, hvad der sker, før du bekræfter."
+      },
+      "refs": [
+        8016
+      ]
+    }
+  ]
+},
+{
+  "version": "7.452",
+  "date": "2026-11-16",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "en": {
+        "title": "The training report shows what races gave",
+        "body": "For each ability, the training report now shows how much came from training and how much came from races on that date. Race progress is shown hatched in a neutral colour and is already part of the day's total."
+      },
+      "da": {
+        "title": "Træningsrapporten viser, hvad løbene gav",
+        "body": "For hver evne viser træningsrapporten nu, hvor meget der kom fra træning, og hvor meget der kom fra løb på datoen. Løbenes fremgang vises skraveret i en neutral farve og er allerede en del af dagens samlede tal."
+      },
+      "refs": [
+        7627
+      ]
+    }
+  ]
+},
+{
+  "version": "7.451",
+  "date": "2026-11-16",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "topic": "Training",
+      "en": {
+        "title": "Train now works straight away for everyone",
+        "body": "Train now applies today's free training the moment you press it, for every manager. Form and fatigue update at once and carry into today's races. A race keeps its own slot and is settled after the stage."
+      },
+      "da": {
+        "title": "Træn nu virker med det samme for alle",
+        "body": "Træn nu udfører dagens ledige træning, i det øjeblik du trykker, for alle managere. Form og træthed opdateres straks og tæller med i dagens løb. Et løb beholder sit eget felt og afregnes efter etapen."
+      },
+      "refs": [
+        7737
+      ]
+    }
+  ]
+},
+{
+  "version": "7.450",
+  "date": "2026-11-15",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Transfers",
+      "en": {
+        "title": "Auto-accept price is open to everyone",
+        "body": "A seller can set an auto-accept price on a listed rider. If you bid that price or more, a public auction starts right away and you choose how long it runs. Prices that beta testers already set now count for all buyers. Sellers can change or remove the price on the listing."
+      },
+      "da": {
+        "title": "Auto-pris er åben for alle",
+        "body": "En sælger kan sætte en auto-pris på en rytter til salg. Byder du den pris eller mere, starter en offentlig auktion med det samme, og du vælger selv længden. Priser, som betatestere allerede har sat, gælder nu for alle købere. Sælgere kan ændre eller fjerne prisen på opslaget."
+      },
+      "refs": [
+        2176
+      ]
+    }
+  ]
+},
+{
+  "version": "7.449",
+  "date": "2026-11-15",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Transfers",
+      "en": {
+        "title": "Sale money arrives when the rider moves",
+        "body": "When you sell a rider, the money is now held until the rider actually moves to the new team. Until then you cannot spend the money. If the move is cancelled, the buyer gets the money back."
+      },
+      "da": {
+        "title": "Salgssummen kommer, når rytteren skifter",
+        "body": "Når du sælger en rytter, holdes pengene nu tilbage, til rytteren faktisk skifter hold. Indtil da kan du ikke bruge pengene. Bliver skiftet annulleret, får køberen pengene tilbage."
+      },
+      "refs": [
+        6181
+      ]
+    }
+  ]
+},
+{
+  "version": "7.448",
+  "date": "2026-11-15",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Inbox",
+      "en": {
+        "title": "Inbox line opens the latest stage",
+        "body": "The combined inbox line for a stage race now opens the latest stage that was ridden."
+      },
+      "da": {
+        "title": "Indbakke-linjen åbner seneste etape",
+        "body": "Den samlede indbakke-linje for et etapeløb åbner nu den senest kørte etape."
+      },
+      "refs": [
+        7868
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "en": {
+        "title": "Monument bonus goal no longer stuck at 0",
+        "body": "Fixed the monument bonus goal staying at 0. Podiums from earlier seasons were wrongly counted as the starting point, so new podiums never showed as progress."
+      },
+      "da": {
+        "title": "Monument-bonusmålet står ikke længere på 0",
+        "body": "Rettet at monument-bonusmålet stod på 0. Podier fra tidligere sæsoner blev fejlagtigt talt med i udgangspunktet, så nye podier aldrig viste sig som fremdrift."
+      },
+      "refs": [
+        8188
+      ]
+    }
+  ]
+},
+{
+  "version": "7.447",
+  "date": "2026-11-14",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "en": {
+        "title": "Yellow dots follow your account",
+        "body": "The yellow dots on Patch Notes and Roadmap now remember what you have read across devices. Read the news on your phone, and the dot is gone on your computer too."
+      },
+      "da": {
+        "title": "Gule prikker følger din konto",
+        "body": "De gule prikker ved Patch Notes og Roadmap husker nu, hvad du har læst, på tværs af enheder. Læser du nyhederne på telefonen, er prikken også væk på computeren."
+      },
+      "refs": [
+        6515
+      ]
+    }
+  ]
+},
+{
+  "version": "7.446",
+  "date": "2026-11-14",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "en": {
+        "title": "Rankings update sooner after a stage",
+        "body": "The rider rankings, team standings and the dashboard's top 5 now update sooner after a stage finishes. The team standings also show when they were last updated."
+      },
+      "da": {
+        "title": "Ranglisterne opdateres hurtigere efter en etape",
+        "body": "Rytterranglisten, holdranglisten og forsidens top 5 opdateres nu hurtigere efter en etape. Holdranglisten viser også, hvornår den sidst blev opdateret."
+      },
+      "refs": [
+        7664,
+        7139
+      ]
+    }
+  ]
+},
+{
+  "version": "7.445",
+  "date": "2026-11-14",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Dashboard",
+      "en": {
+        "title": "Today's stages loads faster",
+        "body": "The dashboard's Today's stages card now shows the winner and number of entries right away, even when stage profile data is slow or unavailable."
+      },
+      "da": {
+        "title": "Dagens etaper vises hurtigere",
+        "body": "Forsidens kort Dagens etaper viser nu vinder og antal tilmeldte med det samme, også når etapeprofilerne er langsomme eller ikke kan hentes."
+      },
+      "refs": [
+        8152
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "en": {
+        "title": "Race film names the right group",
+        "body": "Race film: the report no longer calls the group at the finish line the chasers by mistake in rare cases."
+      },
+      "da": {
+        "title": "Løbsfilmen nævner den rigtige gruppe",
+        "body": "Løbsfilmen: referatet kalder ikke længere i sjældne tilfælde gruppen ved målstregen for forfølgerne ved en fejl."
+      },
+      "refs": [
+        8124
+      ]
+    }
+  ]
+},
+{
+  "version": "7.444",
+  "date": "2026-11-13",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "flag": "tactics_ready_7864",
+      "en": {
+        "title": "Team plans",
+        "body": "On the Tactics tab you can now pick a ready plan: Ride for GC, Stage win, Sprint, Go for the break or Save the legs. Adjust it and save. Every task shows a price word (Easy, Medium, Hard or Very hard) for what it costs the legs, and a plan can be copied to the coming stages of the same type. Help explains it all."
+      },
+      "da": {
+        "title": "Holdplaner",
+        "body": "På Taktik-fanen kan du nu vælge en færdig plan: Kør for klassementet, Etapesejr, Spurt, Gå i udbrud eller Spar benene. Ret den til og gem. Hver opgave viser et prisord (Let, Middel, Hård eller Meget hård) for det, den koster i benene, og en plan kan kopieres til de kommende etaper af samme type. Hjælp forklarer det hele."
+      },
+      "refs": [
+        7864
+      ]
+    }
+  ]
+},
+{
+  "version": "7.443",
+  "date": "2026-11-13",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "en": {
+        "title": "New riders' form",
+        "body": "A new rider now joins your team with a little fatigue instead of none, so his form holds on normal training instead of dropping in his first days. This applies to riders you buy from the pool, academy talents and the starting squad for new managers. Riders you already have are not changed."
+      },
+      "da": {
+        "title": "Nye rytteres form",
+        "body": "En ny rytter kommer nu til dit hold med lidt træthed i stedet for ingen, så formen holder sig på normal træning i stedet for at falde de første dage. Det gælder ryttere, du køber fra puljen, talenter fra akademiet og starttruppen til nye managere. Ryttere, du allerede har, er ikke ændret."
+      },
+      "refs": [
+        8089,
+        8131
+      ]
+    }
+  ]
+},
+{
+  "version": "7.442",
+  "date": "2026-11-13",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "en": {
+        "title": "Inactive teams",
+        "body": "Inactive teams no longer get messages from the board: no mid-season check, no annual mandate reminders and no negative balance warning. The board no longer accepts the season mandate for an inactive team."
+      },
+      "da": {
+        "title": "Inaktive hold",
+        "body": "Inaktive hold får ikke længere beskeder fra bestyrelsen: ingen halvsæson-besked, ingen påmindelser om årsmandatet og ingen advarsel om negativ saldo. Bestyrelsen accepterer heller ikke længere sæsonens mandat for et inaktivt hold."
+      },
+      "refs": [
+        8099,
+        8103,
+        8110,
+        8128
+      ]
+    }
+  ]
+},
+{
+  "version": "7.441",
+  "date": "2026-11-13",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Help",
+      "en": {
+        "title": "Help: roles and potential",
+        "body": "Help no longer claims that a role's ceiling is shown next to a rider's potential."
+      },
+      "da": {
+        "title": "Hjælp: roller og potentiale",
+        "body": "Hjælp påstår ikke længere, at rollens loft vises ved en rytters potentiale."
+      },
+      "refs": [
+        8108,
+        8109
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Dashboard",
+      "en": {
+        "title": "Today's stages: missing overall position",
+        "body": "Today's stages no longer says the overall position is not settled when the information is just missing."
+      },
+      "da": {
+        "title": "Dagens etaper: manglende samlet stilling",
+        "body": "Dagens etaper skriver ikke længere, at den samlede stilling ikke er afgjort, når det bare er oplysningerne, der mangler."
+      },
+      "refs": [
+        8097,
+        8104
+      ]
+    }
+  ]
+},
+{
+  "version": "7.440",
+  "date": "2026-11-13",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "en": {
+        "title": "Ceilings are gone",
+        "body": "Riders no longer show a ceiling next to their potential, and the Development tab has no Ceiling column. A rider you have not scouted shows only the Scout button."
+      },
+      "da": {
+        "title": "Loftet er væk",
+        "body": "Ryttere viser ikke længere et loft ved potentialet, og Udvikling-fanen har ikke længere kolonnen Loft. En rytter, du ikke har scoutet, viser kun Scout-knappen."
+      },
+      "refs": [
+        7932,
+        8048
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Academy",
+      "en": {
+        "title": "No more academy team",
+        "body": "The Academy page no longer lists an academy team. It links to your U23 and junior teams, where you see and manage your young riders. A talent you sign joins your U23 team when your junior team is full, and the card tells you before you click."
+      },
+      "da": {
+        "title": "Intet akademihold længere",
+        "body": "Akademisiden viser ikke længere et akademihold. Den linker til dit U23-hold og dit juniorhold, hvor du ser og styrer dine unge ryttere. Et talent, du henter, kommer på U23-holdet, når juniortruppen er fuld, og kortet siger det, før du klikker."
+      },
+      "refs": [
+        6155,
+        8047
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "en": {
+        "title": "Attacks on the last climb show where they happen",
+        "body": "An attack on the final climb now shows as two lines in the race film: the attack at the foot of the climb, then how it ended, where it ended. Before, it stood on the finish line."
+      },
+      "da": {
+        "title": "Angreb på sidste stigning vises, hvor de sker",
+        "body": "Et angreb på den sidste stigning står nu som to linjer i løbsfilmen: angrebet ved foden af stigningen, og så hvordan det endte, dér hvor det endte. Før stod det på målstregen."
+      },
+      "refs": [
+        7965,
+        8033
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "en": {
+        "title": "A lighter chart",
+        "body": "The chart in the season finance report is now drawn by the game itself, so the app has less to download. The numbers are the same."
+      },
+      "da": {
+        "title": "En lettere graf",
+        "body": "Grafen i sæsonens økonomirapport tegnes nu af spillet selv, så appen har mindre at hente. Tallene er de samme."
+      },
+      "refs": [
+        6165,
+        8040
+      ]
+    }
+  ]
+},
+{
+  "version": "7.439",
+  "date": "2026-11-12",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Dashboard",
+      "en": {
+        "title": "Dashboard and auctions load more smoothly",
+        "body": "The dashboard and auctions show content sooner and jump around less while loading."
+      },
+      "da": {
+        "title": "Dashboard og auktioner loader roligere",
+        "body": "Dashboard og auktioner viser indhold hurtigere og hopper mindre under indlæsning."
+      },
+      "refs": [
+        8019
+      ]
+    }
+  ]
+},
+{
+  "version": "7.438",
+  "date": "2026-11-12",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "topic": "Tactics",
+      "flag": "tactics_ready_7864",
+      "en": {
+        "title": "Team plans (beta)",
+        "body": "On the Tactics tab, pick Ride for GC, Stage win, Sprint, Go for the break or Save the legs, adjust it, then save. Every task shows a price word (Easy, Medium, Hard or Very hard) that matches what it costs the legs, and a plan can be copied to the coming stages of the same type. Help explains it all."
+      },
+      "da": {
+        "title": "Holdplaner (beta)",
+        "body": "På Taktik-fanen kan du vælge Kør for klassementet, Etapesejr, Spurt, Gå i udbrud eller Spar benene, rette til og gemme. Hver opgave viser et prisord (Let, Middel, Hård eller Meget hård), der passer til det, den koster i benene, og en plan kan kopieres til de kommende etaper af samme type. Hjælp forklarer det hele."
+      },
+      "refs": [
+        7864,
+        8027
+      ]
+    }
+  ]
+},
+{
+  "version": "7.437",
+  "date": "2026-11-12",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "en": {
+        "title": "The board's sponsor growth target can now be reached",
+        "body": "It is measured from your team's first season in the plan with sponsor income, so seasons without payouts no longer block it. A season without sponsor income is not measured."
+      },
+      "da": {
+        "title": "Bestyrelsens mål om sponsorvækst kan nu nås",
+        "body": "Det måles fra holdets første sæson i planen med sponsorindtægt, så sæsoner uden udbetalinger ikke længere blokerer det. En sæson uden sponsorindtægt bliver ikke målt."
+      },
+      "refs": [
+        7964
+      ]
+    }
+  ]
+},
+{
+  "version": "7.436",
+  "date": "2026-11-12",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "en": {
+        "title": "The offline page tries the real login check",
+        "body": "If loading the app fails, the offline page now tries the real login check. The logo shows offline, and the Try again button is bigger on mobile."
+      },
+      "da": {
+        "title": "Offline-siden prøver det rigtige login-tjek",
+        "body": "Hvis appen ikke kan hentes, prøver offline-siden nu det rigtige login-tjek. Logoet vises offline, og Prøv igen-knappen er større på mobil."
+      },
+      "refs": [
+        8021,
+        6584
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "en": {
+        "title": "A real error message when the database is down",
+        "body": "When the database is down, you now get a real error message instead of \"No team found\"."
+      },
+      "da": {
+        "title": "En rigtig fejlbesked, når databasen er nede",
+        "body": "Når databasen er nede, får du nu en rigtig fejlbesked i stedet for \"No team found\"."
+      },
+      "refs": [
+        7935
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "en": {
+        "title": "A new front page",
+        "body": "cyclingzone.org has a new front page with real screenshots of the game."
+      },
+      "da": {
+        "title": "En ny forside",
+        "body": "cyclingzone.org har fået en ny forside med rigtige billeder fra spillet."
+      },
+      "refs": [
+        6665,
+        1369
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "en": {
+        "title": "Board mandates follow the season",
+        "body": "Board mandates now follow the season for parked and frozen teams, and a team that returns gets a mandate."
+      },
+      "da": {
+        "title": "Bestyrelsens mandater følger sæsonen",
+        "body": "Bestyrelsens mandater følger nu sæsonen for parkerede og frosne hold, og et hold, der vender tilbage, får et mandat."
+      },
+      "refs": [
+        7494,
+        6773
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Notifications",
+      "en": {
+        "title": "Cleaner contract warnings",
+        "body": "Contract warnings no longer show a raw team code, and their line breaks are right."
+      },
+      "da": {
+        "title": "Rene kontraktvarsler",
+        "body": "Kontraktvarsler viser ikke længere en rå holdkode, og linjeskiftene er rigtige."
+      },
+      "refs": [
+        7549,
+        7337
+      ]
+    }
+  ]
+},
+{
+  "version": "7.435",
+  "date": "2026-11-12",
+  "changes": [
+
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "topic": "Transfers",
+      "en": {
+        "title": "Bid money is now locked for every team",
+        "body": "Money you have bid is now locked while you lead the auction or still have automatic bids in it, for every team. It has run in beta since 11 November."
+      },
+      "da": {
+        "title": "Budt beløb er nu låst for alle hold",
+        "body": "Penge, du har budt, er nu låst, mens du fører auktionen eller stadig har automatiske bud i den, for alle hold. Det har kørt i beta siden 11. november."
+      },
+      "refs": [
+        6181,
+        2176
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "en": {
+        "title": "The assistant no longer enters a team that cannot start",
+        "body": "In stage races, the assistant no longer puts a small team into a race it cannot start. Before, you could get the message that the assistant picked your squad and then see the team taken out again at the start."
+      },
+      "da": {
+        "title": "Assistenten sætter ikke længere et hold, der ikke kan starte",
+        "body": "I etapeløb sætter assistenten ikke længere et lille hold på et løb, det ikke kan starte. Før kunne du få beskeden om, at assistenten udtog dit hold, og så se holdet blive taget ud igen ved starten."
+      },
+      "refs": [
+        8029,
+        7339
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Transfers",
+      "en": {
+        "title": "TWK and LDR show on the Transfer list",
+        "body": "The Transfer list showed dashes for Teamwork (TWK) and Leadership (LDR). It now shows the real values, also under offers, swaps and auctions."
+      },
+      "da": {
+        "title": "TWK og LDR vises på Transferlisten",
+        "body": "Transferlisten viste streger for Holdarbejde (TWK) og Lederskab (LDR). Den viser nu de rigtige værdier, også under tilbud, bytter og auktioner."
+      },
+      "refs": [
+        8028,
+        7962
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "beta",
+      "topic": "Training",
+      "flag": "training_train_now_instant",
+      "en": {
+        "title": "Train now receipt agrees with itself (beta)",
+        "body": "After Train now, the receipt says training is applied and form and fatigue are updated, and that the final change shows after the evening settlement."
+      },
+      "da": {
+        "title": "Træn nu-kvitteringen modsiger ikke sig selv (beta)",
+        "body": "Efter Træn nu siger kvitteringen, at træningen er gennemført, og at form og træthed er opdateret. Den siger også, at den endelige ændring vises efter aftenens afregning."
+      },
+      "refs": [
+        8031,
+        8025,
+        7987
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "en": {
+        "title": "Filter renamed to No plan today",
+        "body": "The Training filter Needs a day is now called No plan today. It shows riders without a plan today, not riders who rest."
+      },
+      "da": {
+        "title": "Filteret hedder Mangler plan i dag",
+        "body": "Filteret på Træning hedder nu Mangler plan i dag. Det viser ryttere uden plan i dag, ikke ryttere der hviler."
+      },
+      "refs": [
+        8031,
+        8025,
+        7987
+      ]
+    }
+  ]
+},
+{
+  "version": "7.434",
+  "date": "2026-11-12",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Transfers",
+      "en": {
+        "title": "Sell down to an empty squad",
+        "body": "You can now sell, auction or release riders all the way down to an empty squad. Warnings still show, but they no longer block you."
+      },
+      "da": {
+        "title": "Sælg helt ned til en tom trup",
+        "body": "Du kan nu sælge, sætte på auktion eller frigive ryttere helt ned til en tom trup. Advarsler vises stadig, men de spærrer ikke længere."
+      },
+      "refs": [
+        8015
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "topic": "Transfers",
+      "en": {
+        "title": "Auto-price for academy riders (beta)",
+        "body": "Academy, U23 and junior riders can now get an auto-price. A rider sold this way joins the buyer's senior squad."
+      },
+      "da": {
+        "title": "Auto-pris til akademiryttere (beta)",
+        "body": "Akademi-, U23- og juniorryttere kan nu få en auto-pris. En rytter, der sælges på den måde, kommer på køberens seniortrup."
+      },
+      "refs": [
+        8015,
+        8017,
+        2176
+      ]
+    }
+  ]
+},
+{
+  "version": "7.433",
+  "date": "2026-11-11",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "topic": "Transfers",
+      "en": {
+        "title": "Auto-accept price: bids at your price start an auction (beta)",
+        "body": "When you list a rider, you can set an auto-accept price. A bid at that price or above starts a public auction where the buyer picks the length and others can bid. The leading bid's money is reserved and reduces what you can spend on other purchases."
+      },
+      "da": {
+        "title": "Auto-pris: bud på din pris starter en auktion (beta)",
+        "body": "Når du sætter en rytter til salg, kan du sætte en auto-pris. Et bud på den pris eller derover starter en offentlig auktion, hvor køberen vælger længden, og andre kan byde med. Beløbet for det førende bud er reserveret og trukket fra det, du kan bruge på andre køb."
+      },
+      "refs": [
+        2176,
+        6181
+      ]
+    }
+  ]
+},
+{
+  "version": "7.432",
+  "date": "2026-11-11",
+  "changes": [{
+    "category": "improved",
+    "audience": "player",
+    "rollout": "live",
+    "topic": "Interface",
+    "en": {
+      "title": "Quieter loading",
+      "body": "Dashboard cards use still grey placeholders while their content loads. Ready cards can appear while others are still loading, with space kept for the lists. The public front page also moves less as it opens."
+    },
+    "da": {
+      "title": "Roligere indlæsning",
+      "body": "Dashboardets kort viser stille grå pladsholdere, mens indholdet hentes. Færdige kort kan vises, mens andre stadig indlæses, og der er reserveret plads til listerne. Den offentlige forside flytter sig også mindre, når den åbnes."
+    },
+    "refs": [2230]
+  }]
+},
+{
+  "version": "7.430",
+  "date": "2026-11-11",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "en": {
+        "title": "Straight to your dashboard",
+        "body": "When you are logged in, Cycling Zone opens straight on your dashboard. The public front page no longer flashes first."
+      },
+      "da": {
+        "title": "Direkte til dit dashboard",
+        "body": "Når du er logget ind, åbner Cycling Zone direkte på dit dashboard. Den offentlige forside blinker ikke længere forbi først."
+      },
+      "refs": [
+        5250
+      ]
+    }
+  ]
+},
+  {
+    "version": "7.429",
+    "date": "2026-11-11",
+    "changes": [
+      {
+        "category": "improved",
+        "audience": "player",
+        "rollout": "beta_to_live",
+        "topic": "Riders",
+        "en": {
+          "title": "Rider card is now for everyone",
+          "body": "The small icon next to every rider name now opens his card for everyone: abilities, value, contract and how he is doing in the race."
+        },
+        "da": {
+          "title": "Rytterkortet er nu for alle",
+          "body": "Det lille ikon ved hvert rytternavn åbner nu rytterens kort for alle: evner, værdi, kontrakt og hvordan han klarer sig i løbet."
+        },
+        "refs": [
+          2009,
+          7858
+        ]
+      },
+      {
+        "category": "fixed",
+        "audience": "player",
+        "rollout": "switched_on",
+        "topic": "Races",
+        "en": {
+          "title": "An attack no longer counts as the bunch being dropped",
+          "body": "When a rider attacked a few seconds ahead, the stage plan could mark the whole bunch behind him as dropped. Now only a real split counts, and the summary matches the race film."
+        },
+        "da": {
+          "title": "Et angreb tæller ikke længere som at feltet er sat",
+          "body": "Når en rytter angreb få sekunder foran, kunne etapeplanen markere hele feltet bag ham som sat. Nu tæller kun en rigtig opdeling, og resuméet passer med løbsfilmen."
+        },
+        "refs": [
+          7635
+        ]
+      }
+    ]
+  },
+  {
+    "version": "7.428",
+    "date": "2026-11-10",
+    "changes": [
+      {
+        "category": "fixed",
+        "audience": "player",
+        "rollout": "live",
+        "topic": "Tactics",
+        "en": {
+          "title": "Shared captain and luxury helper on the Tactics tab",
+          "body": "You can now pick Shared captain and Luxury helper on the Tactics tab in races that allow them, even if no rider had the role when you selected the team."
+        },
+        "da": {
+          "title": "Delt kaptajn og luksushjælper på Taktik-fanen",
+          "body": "Du kan nu vælge Delt kaptajn og Luksushjælper på Taktik-fanen i løb, der tillader dem, også selvom ingen rytter havde rollen, da du udtog holdet."
+        },
+        "refs": [
+          7977
+        ]
+      }
+    ]
+  },
+  {
+    "version": "7.427",
+    "date": "2026-11-10",
+    "changes": [
+      {
+        "category": "fixed",
+        "audience": "player",
+        "rollout": "beta",
+        "topic": "Training",
+        "en": {
+          "title": "Train now no longer shows a false error",
+          "body": "If your phone stopped waiting for the answer, Train now could say it failed even though training had run. The page now checks and shows the trained day."
+        },
+        "da": {
+          "title": "Træn nu viser ikke længere en falsk fejl",
+          "body": "Hvis din telefon holdt op med at vente på svaret, kunne Træn nu sige, at det fejlede, selvom træningen var kørt. Siden tjekker nu og viser den trænede dag."
+        },
+        "refs": [
+          7982
+        ]
+      }
+    ]
+  },
+  {
+    "version": "7.426",
+    "date": "2026-11-10",
+    "changes": [
+      {
+        "category": "new",
+        "audience": "player",
+        "rollout": "beta",
+        "topic": "Training",
+        "en": {
+          "title": "Train now takes effect immediately (beta)",
+          "body": "Press Train now to apply today's free training straight away. Form and fatigue update at once and carry into today's races. Riders in the press cannot be entered in new races today."
+        },
+        "da": {
+          "title": "Træn nu virker med det samme (beta)",
+          "body": "Tryk på Træn nu for at udføre dagens ledige træning med det samme. Form og træthed opdateres straks og tæller med i dagens løb. Ryttere i trykket kan ikke tilmeldes nye løb i dag."
+        },
+        "refs": [
+          7737
+        ]
+      }
+    ]
+  },
   {
     "version": "7.425",
     "date": "2026-11-09",
@@ -369,12 +3715,12 @@ export const PATCHES = [
         "rollout": "live",
         "topic": "Calendar",
         "en": {
-          "title": "Missing instead of Grand Tour",
-          "body": "A race without enough riders picked now says Missing in the calendar table and on the race card, also when your team is riding a Grand Tour at the same time. The Grand Tour status is gone."
+          "title": "Calendar says Missing when riders are missing",
+          "body": "A race without enough riders picked now says Missing, also when your team rides a Grand Tour at the same time."
         },
         "da": {
-          "title": "Mangler i stedet for Grand Tour",
-          "body": "Et løb uden nok udtagne ryttere viser nu Mangler i kalendertabellen og på løbskortet, også når dit hold samtidig kører en Grand Tour. Grand Tour-status er fjernet."
+          "title": "Kalenderen siger Mangler, når ryttere mangler",
+          "body": "Et løb uden nok udtagne ryttere viser nu Mangler, også når dit hold samtidig kører en Grand Tour."
         },
         "refs": [
           7568
@@ -421,11 +3767,11 @@ export const PATCHES = [
         "topic": "Help",
         "en": {
           "title": "Help corrected after a check",
-          "body": "Help now says rider values update once right after the season change and then every Sunday. It also explains that a worn-out helper can climb off a stage race, the uphill sprint and the wall finish, the exception that lets a stage race start with at least 4 free riders, and that expiring contracts run out before youth riders move up. The wrong line saying races do not use form peaks is gone."
+          "body": "Help now matches the game: rider values update once after the season change and then every Sunday, and expiring contracts run out before youth riders move up."
         },
         "da": {
           "title": "Hjælp rettet efter et eftersyn",
-          "body": "Hjælp siger nu, at rytterværdier opdateres én gang lige efter sæsonskiftet og derefter hver søndag. Den forklarer også, at en udkørt hjælper kan stige af et etapeløb, den stigende spurt og murfinalen, undtagelsen der lader et etapeløb starte med mindst 4 frie ryttere, og at udløbende kontrakter udløber, før ungdomsryttere rykker op. Den forkerte linje om, at løb ikke bruger formtoppe, er væk."
+          "body": "Hjælp passer nu til spillet: rytterværdier opdateres én gang efter sæsonskiftet og derefter hver søndag, og udløbende kontrakter udløber, før ungdomsryttere rykker op."
         },
         "refs": [
           7476,
@@ -515,12 +3861,12 @@ export const PATCHES = [
         "rollout": "live",
         "topic": "Races",
         "en": {
-          "title": "The race story says Attack",
-          "body": "Riders with a stage plan now attack in the film, the report and the order lines. All out is only used in time trials. \"Ride to the finish\" is now \"Ride in easy\"."
+          "title": "Attack orders read right",
+          "body": "Riders with a stage plan now attack in the film, the report and the order lines. All out is only used in time trials, and \"Ride to the finish\" is now \"Ride in easy\"."
         },
         "da": {
-          "title": "Løbshistorien siger Angrib",
-          "body": "Ryttere med etapeplan angriber nu i filmen, referatet og ordre-linjerne. Alt ud bruges kun på enkeltstart. \"Kør i mål\" hedder nu \"Kør roligt i mål\"."
+          "title": "Angrebs-ordrer læses rigtigt",
+          "body": "Ryttere med etapeplan angriber nu i filmen, referatet og ordrelinjerne. Alt ud bruges kun på enkeltstart, og \"Kør i mål\" hedder nu \"Kør roligt i mål\"."
         },
         "refs": [
           7707
@@ -956,11 +4302,11 @@ export const PATCHES = [
         "topic": "Races",
         "en": {
           "title": "The race film shows where riders were really dropped",
-          "body": "I fixed How the race played out: it now shows where riders were really dropped, instead of at the next checkpoint. This also fixes stages already raced."
+          "body": "In the race film, riders are now shown as dropped where it really happened, not at the next checkpoint. Stages already raced are fixed too."
         },
         "da": {
           "title": "Løbsfilmen viser, hvor rytterne reelt blev sat",
-          "body": "Jeg har rettet Sådan blev løbet kørt: den viser nu, hvor rytterne reelt blev sat, i stedet for ved næste tjekpunkt. Det retter også etaper, der allerede er kørt."
+          "body": "I løbsfilmen står ryttere nu som sat der, hvor det skete, ikke ved næste tjekpunkt. Allerede kørte etaper er også rettet."
         },
         "refs": [
           6350
@@ -1917,11 +5263,11 @@ export const PATCHES = [
         "topic": "Races",
         "en": {
           "title": "Smaller fixes",
-          "body": "What changed: After a stage, the stage plan shows your orders as you planned them. The Work and Follow attacks orders now describe what each role does. A sprint captain can lead the team without a captain. The Team tab shows the same stage profiles as the Stages tab. The Long time trials session trains time trial properly. Reputation shows the same number on My team and the rider profile. The academy text is clearer about when the first full evaluation comes. A rider who retires no longer looks like he races one more season during the season change. A rider's first-win title shows correctly in French, Spanish and Dutch. Fixed a rare duplicate academy message.\n\nWhat it means for you: What you plan is what you see, and the numbers and texts around your riders match."
+          "body": "After a stage, the stage plan shows your orders as you planned them. A sprint captain can lead the team without a captain. The Team tab shows the same stage profiles as the Stages tab. Reputation shows the same number on My team and the rider profile. A rider who retires no longer looks like he races one more season during the season change."
         },
         "da": {
           "title": "Små rettelser",
-          "body": "Hvad er ændret: Efter en etape viser etapeplanen dine ordrer, som du planlagde dem. Ordrerne Arbejd og Følg angrebene beskriver nu, hvad hver rolle gør. En spurtkaptajn kan lede holdet uden en kaptajn. Hold-fanen viser de samme etapeprofiler som Etaper-fanen. Sessionen Lange enkeltstarter træner enkeltstart ordentligt. Omdømme viser det samme tal på Mit hold og rytterprofilen. Akademiteksten er tydeligere om, hvornår den første fulde vurdering kommer. En rytter, der stopper, ser ikke længere ud til at køre en sæson mere under sæsonskiftet. Rytterens første-sejr-titel vises nu korrekt på fransk, spansk og hollandsk. Rettet en sjælden dobbeltbesked om akademiryttere.\n\nHvad betyder det for dig: Det, du planlægger, er det, du ser, og tal og tekster om dine ryttere passer sammen."
+          "body": "Efter en etape viser etapeplanen dine ordrer, som du planlagde dem. En spurtkaptajn kan lede holdet uden en kaptajn. Hold-fanen viser de samme etapeprofiler som Etaper-fanen. Omdømme viser det samme tal på Mit hold og rytterprofilen. En rytter, der stopper, ser ikke længere ud til at køre en sæson mere under sæsonskiftet."
         },
         "refs": [
           7333,
@@ -2351,11 +5697,11 @@ export const PATCHES = [
         "topic": "Training",
         "en": {
           "title": "Two hard sessions for every rider type",
-          "body": "What changed: There are five new hard sessions: Long climbs, Lead-out, Short time trials, Long time trials and Cobbled classic. Time trial now has its own sessions, so Threshold trains tempo and endurance. Time trial and GC riders on Threshold, and time trial riders without a plan, now train Long time trials.\n\nWhat it means for you: Check the plan for your time trial and GC riders. One who followed a training group with other rider types now has his own plan."
+          "body": "Five new hard sessions: Long climbs, Lead-out, Short time trials, Long time trials and Cobbled classic. Time trial riders now have their own sessions, so check the plan for your time trial and GC riders."
         },
         "da": {
           "title": "To hårde sessioner til hver ryttertype",
-          "body": "Hvad er ændret: Der er fem nye hårde sessioner: Lange stigninger, Lead-out, Korte enkeltstarter, Lange enkeltstarter og Brostensklassiker. Enkeltstart har nu sine egne sessioner, så Tærskel træner tempo og udholdenhed. Enkeltstarts- og klassementsryttere på Tærskel og enkeltstartsryttere uden plan træner nu Lange enkeltstarter.\n\nHvad betyder det for dig: Tjek planen for dine enkeltstarts- og klassementsryttere. En af dem, der fulgte en træningsgruppe med andre ryttertyper, har nu sin egen plan."
+          "body": "Fem nye hårde sessioner: Lange stigninger, Lead-out, Korte enkeltstarter, Lange enkeltstarter og Brostensklassiker. Enkeltstartsryttere har nu deres egne sessioner, så tjek planen for dine enkeltstarts- og klassementsryttere."
         },
         "refs": [
           5319,
@@ -2394,11 +5740,11 @@ export const PATCHES = [
         "topic": "Training",
         "en": {
           "title": "Lost main ability progress is back",
-          "body": "What changed: From the start of season 5, riders got no progress in the ability their program is built for, while their other abilities grew. I fixed the cause on 29 October, and on 30 October I added the lost progress back for 438 riders.\n\nWhat it means for you: Some riders went up a point in their main ability, the rest got it on their progress bar. If a rider still looks wrong, send me the rider and the ability."
+          "body": "From the start of season 5, riders got no progress in the ability their program trains. I fixed it on 29 October and gave back the lost progress on 30 October. If a rider still looks wrong, send me the rider and the ability."
         },
         "da": {
           "title": "Den tabte fremgang i hovedevnen er tilbage",
-          "body": "Hvad er ændret: Fra start af sæson 5 fik rytterne ingen fremgang i den evne, programmet er bygget til, mens deres andre evner steg. Jeg rettede årsagen 29. oktober, og 30. oktober lagde jeg den tabte fremgang tilbage for 438 ryttere.\n\nHvad betyder det for dig: Nogle ryttere steg et point i hovedevnen, resten fik det på fremdriftsbaren. Ser en rytter stadig forkert ud, så send mig rytteren og evnen."
+          "body": "Fra start af sæson 5 fik ryttere ingen fremgang i den evne, deres program træner. Jeg rettede det 29. oktober og lagde den tabte fremgang tilbage 30. oktober. Ser en rytter stadig forkert ud, så send mig rytteren og evnen."
         },
         "refs": [
           7316,
@@ -2893,11 +6239,11 @@ export const PATCHES = [
         "topic": "Race engine",
         "en": {
           "title": "Races closer to real cycling",
-          "body": "From the first stage of season 5: the mountains jersey goes to riders who hunt it, and a summit finish gives normal mountain points. Sprinters win the points jersey more often, and GC captains no longer sprint in bunch finishes. In stage races the peloton lets the breakaway go until the gap gets too big, then the teams with an interest chase, and GC teams keep a dangerous breakaway on a leash instead of catching it early. On mountain stages the favourites let a breakaway with no GC danger go, and some teams send a rider in the breakaway on hilly stages to take the intermediate sprint. After the last climb on a mountain stage, groups come back together on the descent. Riders abandon now and then from crashes or fatigue, mostly helpers."
+          "body": "From season 5 the peloton lets a harmless breakaway go and chases a dangerous one. Mountain and points jerseys go to riders who hunt them, and riders now abandon now and then after crashes or fatigue, mostly helpers."
         },
         "da": {
           "title": "Løbene ligner rigtig cykelsport mere",
-          "body": "Fra første etape i sæson 5: bjergtrøjen går til ryttere, der jagter den, og et topmål giver almindelige bjergpoint. Sprinterne vinder oftere pointtrøjen, og klassementskaptajner spurter ikke længere i massespurter. I etapeløb lader feltet udbruddet gå, til hullet bliver for stort, og så jagter de hold, der har interesse, og klassementsholdene holder et farligt udbrud på snor i stedet for at hente det tidligt. På bjergetaper lader favoritterne et udbrud uden klassementsfare gå, og på kuperede etaper sender nogle hold en rytter i udbruddet for at tage den indlagte spurt. Efter sidste stigning på en bjergetape samler grupperne sig på nedkørslen. Ryttere udgår nu og da efter styrt eller træthed, mest hjælpere."
+          "body": "Fra sæson 5 lader feltet et ufarligt udbrud gå og jager et farligt. Bjerg- og pointtrøjer går til ryttere, der jager dem, og ryttere udgår nu og da efter styrt eller træthed, mest hjælpere."
         },
         "refs": [
           6804,

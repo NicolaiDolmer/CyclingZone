@@ -52,6 +52,8 @@ import { copenhagenDateString, copenhagenHour } from "./copenhagenTime.js";
 import { createRankingRefreshQueue } from "./rankingRefreshQueue.ts";
 import { getRankingRefreshWorkState, runRankingRefreshWork } from "./rankingRefreshWork.ts";
 import { runRankingShadowPass } from "./rankingShadowPass.ts";
+import { rankingShadowDecoupled6765Enabled } from "./rankingShadowDecoupled6765Flag.ts";
+import { LEGACY_HOLD_MS_7664, resolveRankingReadSource } from "./rankingRead7664.js";
 
 export const SETTLEMENT_WINDOW_START_HOUR = 20;
 export const SETTLEMENT_OVERNIGHT_END_HOUR = 3;
@@ -75,14 +77,35 @@ const runRefreshQueued = createRankingRefreshQueue();
 // #5900: all entry points (cron/finalization/training/recovery) share admission.
 // Requests during a pass share one fresh follow-up, preserving later DB writes.
 export function refreshRankingMatviewsSafe(supabase, options = {}) {
-  return runRefreshQueued(supabase, async () => (await runRankingRefreshWork(supabase,
+  return withIndependentShadow(supabase, options, opts => refreshRankingMatviewsSafeLegacy(supabase, opts));
+}
+
+function refreshRankingMatviewsSafeLegacy(supabase, options = {}) {
+  return runRefreshQueued(supabase, async () => (await runRankingWorkBeforeShadow(supabase,
     (renewLease, ownerToken, targetVersion) => refreshRankingMatviewsPass(supabase, {
       ...options, now: options.now ?? options.nowFn?.() ?? options.testNowFn?.() ?? new Date(),
       renewLease, ownerToken, targetVersion,
     }), { ...options, force: true })) === true, 1);
 }
 
-async function refreshRankingMatviewsPass(supabase, { captureExceptionFn, renewLease, ownerToken, targetVersion, now, clock=()=>performance.now(), logger=console } = {}) {
+// Keep maintenance in the queue slot, but outside the completed legacy lease.
+async function runRankingWorkBeforeShadow(supabase, pass, options) {
+  let ranLegacyPass = false, result;
+  try {
+    result = await runRankingRefreshWork(supabase, (...args) => {
+      ranLegacyPass = true;
+      return pass(...args);
+    }, options);
+    return result;
+  } finally {
+    // Only an authoritative clean claim permits the daily parity check.
+    if (options.independentShadow) await options.independentShadow({
+      checkParity: result === true && !ranLegacyPass,
+    });
+  }
+}
+
+async function refreshRankingMatviewsPass(supabase, { captureExceptionFn, renewLease, ownerToken, targetVersion, now, clock=()=>performance.now(), logger=console, independentShadow } = {}) {
   const legacyStarted=clock();
   const failures = [];
 
@@ -111,7 +134,7 @@ async function refreshRankingMatviewsPass(supabase, { captureExceptionFn, renewL
   }
 
   // The fenced database acknowledgement atomically updates generation + heartbeat.
-  await runRankingShadowPass(supabase, { ownerToken, targetVersion, captureExceptionFn, renewLease, now: now.getTime()+Math.max(0,clock()-legacyStarted), clock, logger });
+  if (!independentShadow) await runRankingShadowPass(supabase, { ownerToken, targetVersion, captureExceptionFn, renewLease, now: now.getTime()+Math.max(0,clock()-legacyStarted), clock, logger });
   return true;
 }
 
@@ -141,13 +164,14 @@ export function settlementDatesToCheck(now = new Date()) {
 
 export function __resetRankingRefreshStateForTests() {
   coalesceState = new WeakMap();
+  shadowAttempts = new WeakMap();
 }
 
 // Gate for cron + finalisering. Returnerer "deferred" når refreshen holdes
 // tilbage, ellers refreshRankingMatviewsSafe's true/false.
 async function rankingRefreshGateState(
   supabase,
-  { now = new Date(), maxDeferMs = MAX_DEFER_MS, logger = console } = {},
+  { now = new Date(), maxDeferMs = MAX_DEFER_MS, logger = console, legacyHold = null } = {},
 ) {
   let work;
   try { work = await getRankingRefreshWorkState(supabase, now); }
@@ -156,6 +180,13 @@ async function rankingRefreshGateState(
     logger.warn?.('[ranking-refresh] work state unavailable; snapshot preserved'); return 'unavailable';
   }
   if (!work.pending) return 'clean';
+  // #7664: while readers use the shadow tables, collect changes before a full pass.
+  const legacyHoldMs = legacyHold ? await legacyHold() : 0;
+  if (legacyHoldMs > 0 && work.pendingAgeMs < legacyHoldMs) {
+    logger.log?.("[ranking-refresh] held: shadow tables serve reads (#7664)");
+    return "deferred";
+  }
+  maxDeferMs += legacyHoldMs;
   let settling = false;
   const dates = settlementDatesToCheck(now);
   if (dates.length) {
@@ -179,16 +210,22 @@ async function rankingRefreshGateState(
   return "ready";
 }
 
-export async function refreshRankingMatviewsGated(
+export function refreshRankingMatviewsGated(supabase, options = {}) {
+  return withIndependentShadow(supabase, options, opts => refreshRankingMatviewsGatedLegacy(supabase, opts));
+}
+
+async function refreshRankingMatviewsGatedLegacy(
   supabase,
-  { captureExceptionFn, now = new Date(), clock = () => Date.now(), maxDeferMs = MAX_DEFER_MS, logger = console, heartbeatNowFn = () => new Date(), testNowFn } = {},
+  { captureExceptionFn, now = new Date(), clock = () => Date.now(), maxDeferMs = MAX_DEFER_MS, logger = console, heartbeatNowFn = () => new Date(), testNowFn, independentShadow, legacyHoldMs } = {},
 ) {
   const requestedAt = clock();
   void heartbeatNowFn; // Completion time is authoritative in SQL; retain option compatibility.
-  const gateOptions = { now, clock, maxDeferMs, logger };
+  // #7664: hold only while the readers actually use the shadow tables.
+  const legacyHold = legacyHoldMs !== undefined ? async () => legacyHoldMs : independentShadow ? async () => ((await resolveRankingReadSource(supabase, { captureExceptionFn, now: () => now.getTime() + Math.max(0, clock() - requestedAt) })).source === "shadow" ? LEGACY_HOLD_MS_7664 : 0) : null;
+  const gateOptions = { now, clock, maxDeferMs, logger, legacyHold };
   const gateState = await rankingRefreshGateState(supabase, gateOptions);
   if (gateState === 'unavailable') return false;
-  if (gateState === 'clean') {
+  if (gateState === 'clean' && !independentShadow) {
     // Clean one-minute ticks also drain additive backfill/corrections. Shadow
     // failures are reported independently; they do not age the legacy heartbeat.
     await runRankingShadowPass(supabase, { now: now.getTime()+Math.max(0,clock()-requestedAt), captureExceptionFn, clock, logger });
@@ -196,15 +233,15 @@ export async function refreshRankingMatviewsGated(
   }
   if (gateState === "deferred") return "deferred";
   return runRefreshQueued(supabase,
-    () => runRankingRefreshWork(supabase,
-      (renewLease, ownerToken, targetVersion) => refreshRankingMatviewsPass(supabase, { captureExceptionFn, renewLease, ownerToken, targetVersion, now, clock, logger }), { captureExceptionFn, testNowFn }),
+    () => runRankingWorkBeforeShadow(supabase,
+      (renewLease, ownerToken, targetVersion) => refreshRankingMatviewsPass(supabase, { captureExceptionFn, renewLease, ownerToken, targetVersion, now, clock, logger, independentShadow }), { captureExceptionFn, testNowFn, independentShadow }),
     gateState === "expired" ? 1 : 0, {
       key: `gated:${copenhagenDateString(now)}:${maxDeferMs}`,
       check: async () => {
       const admittedAt = new Date(now.getTime() + Math.max(0, clock() - requestedAt));
       const state = await rankingRefreshGateState(supabase, { ...gateOptions, now: admittedAt });
       if (state === 'unavailable') return { kind: 'skip', result: false };
-      if (state === 'clean') return { kind: 'skip', result: true };
+      if (state === 'clean' && !independentShadow) return { kind: 'skip', result: true };
       if (state === "deferred") return { kind: "skip", result: "deferred" };
       return { kind: state === "expired" ? "force" : "proceed" };
       },
@@ -214,7 +251,11 @@ export async function refreshRankingMatviewsGated(
 // Træningslukningen kalder denne efter et sweep der afregnede dagens hold. Er
 // sidste hold færdigt (ingen pending/partial for i dag), refreshes straks og
 // ubetinget; ellers venter den på næste sweep/cron. Kaster aldrig.
-export async function refreshRankingsAfterTrainingSettlement({ supabase, now = new Date(), captureExceptionFn, logger = console, heartbeatNowFn = () => new Date(), clock = () => Date.now(), testNowFn } = {}) {
+export function refreshRankingsAfterTrainingSettlement(options = {}) {
+  return withIndependentShadow(options.supabase, options, refreshRankingsAfterTrainingSettlementLegacy);
+}
+
+async function refreshRankingsAfterTrainingSettlementLegacy({ supabase, now = new Date(), captureExceptionFn, logger = console, heartbeatNowFn = () => new Date(), clock = () => Date.now(), testNowFn, independentShadow } = {}) {
   void heartbeatNowFn;
   const requestedAt = clock();
   try {
@@ -227,8 +268,8 @@ export async function refreshRankingsAfterTrainingSettlement({ supabase, now = n
     }
     if (settling) return "deferred";
     return await runRefreshQueued(supabase,
-      () => runRankingRefreshWork(supabase,
-        (renewLease, ownerToken, targetVersion) => refreshRankingMatviewsPass(supabase, { captureExceptionFn, renewLease, ownerToken, targetVersion, now, clock, logger }), { captureExceptionFn, testNowFn }),
+      () => runRankingWorkBeforeShadow(supabase,
+        (renewLease, ownerToken, targetVersion) => refreshRankingMatviewsPass(supabase, { captureExceptionFn, renewLease, ownerToken, targetVersion, now, clock, logger, independentShadow }), { captureExceptionFn, testNowFn, independentShadow }),
       0, {
         key: `training-close:${copenhagenDateString(now)}`,
         check: async () => {
@@ -248,6 +289,40 @@ export async function refreshRankingsAfterTrainingSettlement({ supabase, now = n
     // best-effort: en refresh-fejl må aldrig vælte træningsafregningen.
     logger.warn?.(`⚠️  ranking refresh after training failed (cron catches it): ${err.message}`);
     return false;
+  }
+}
+
+let shadowAttempts = new WeakMap();
+
+async function withIndependentShadow(supabase, options, runLegacy) {
+  if (!await rankingShadowDecoupled6765Enabled(supabase, options.captureExceptionFn)) return runLegacy(options);
+  const attemptAtStart = shadowAttempts.get(supabase);
+  const now = options.now ?? options.nowFn?.() ?? options.testNowFn?.() ?? new Date();
+  const clock = options.clock ?? (() => performance.now());
+  const started = clock();
+  let attempted = false;
+  const independentShadow = async (lease = {}) => {
+    attempted = true;
+    shadowAttempts.set(supabase, {});
+    return runRankingShadowPass(supabase, {
+      checkParity: false, ...lease, now: now.getTime() + Math.max(0, clock() - started), clock,
+      captureExceptionFn: options.captureExceptionFn, logger: options.logger,
+    });
+  };
+  try {
+    return await runLegacy({ ...options, independentShadow });
+  } finally {
+    // Publish/finish legacy work before shadow maintenance, including failures.
+    // Its lease has been released: use the unleased budget and leave backlog queued.
+    // Shared callers reuse an attempt observed since their own admission.
+    if (!attempted && shadowAttempts.get(supabase) === attemptAtStart) {
+      await runRefreshQueued.runIfIdle(supabase, async () => {
+        // Recheck after admission: another caller may already have maintained it.
+        // A busy queue skips this fallback; durable backlog waits for a later tick.
+        if (shadowAttempts.get(supabase) === attemptAtStart) await independentShadow();
+        return true;
+      });
+    }
   }
 }
 

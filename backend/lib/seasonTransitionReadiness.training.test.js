@@ -33,6 +33,7 @@ function client(failTable = null) {
       limit(count) { rowLimit = count; return chain; },
       then(resolve, reject) { return run().then(resolve, reject); },
       range(from, to) { return run(from, to); },
+      maybeSingle() { return run().then(r => ({ data: r.data?.[0] ?? null, error: r.error })); },
     };
     return chain;
   } };
@@ -171,7 +172,7 @@ for (const scenario of ['complete', 'pending', 'partial', 'missing', 'read_error
     const bodyStart = source.indexOf('async (req, res) => {', start) + 'async (req, res) => {'.length;
     const bodyEnd = source.indexOf('\n});', bodyStart);
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-    const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', source.slice(bodyStart, bodyEnd));
+    const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', source.slice(bodyStart, bodyEnd));
     const fixture = client(scenario === 'read_error' ? 'riders' : null);
     const supabase = { from(table) {
       if (table === 'seasons') {
@@ -186,7 +187,7 @@ for (const scenario of ['complete', 'pending', 'partial', 'missing', 'read_error
     const res = { status(value) { status = value; return res; }, json(value) { response = value; return res; } };
     await handler({ params: { id: season.id } }, res, supabase, FixedDate,
       async () => ({ blocked: false }), readiness.assessFinalTrainingDateSettlement,
-      async () => { claimed = true; return false; }, () => {});
+      async () => { claimed = true; return false; }, () => {}, async () => ({ blocked: false, held: 0 }));
     assert.equal(claimed, scenario === 'complete');
     if (scenario !== 'complete') {
       assert.equal(status, scenario === 'read_error' ? 500 : 400);
@@ -225,6 +226,34 @@ for (const status of ['pending', 'partial']) {
     assert.ok(mixed.detail.includes(' a: missing_registration'), mixed.detail);
   });
 }
+// #7470 (ejer 27/11): with every season-start reset switched off for the transition,
+// registered work defers to the evening run too; it trains on the old season's state,
+// and the resets run afterwards (scripts/seasonStartResets7470.js).
+for (const status of ['pending', 'partial']) {
+  test(`#7470: 25/10 18:00 registered ${status} work defers when the season-start resets are off`, async () => {
+    await db.exec(`CREATE TABLE IF NOT EXISTS app_config (key text PRIMARY KEY, value jsonb)`);
+    await db.exec(`DELETE FROM app_config WHERE key IN ('season_fatigue_reset_enabled','season_injury_reset_mode','season_form_reset_mode')`);
+    await db.query('UPDATE training_date_work SET status=$1 WHERE team_id=$2', [status, 'b']);
+    const setFlags = (fatigue, injury) => db.query(
+      `INSERT INTO app_config(key,value) VALUES ('season_fatigue_reset_enabled',$1::jsonb),('season_injury_reset_mode',$2::jsonb)
+       ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [JSON.stringify(fatigue), JSON.stringify(injury)]);
+    await setFlags('on', 'clear');
+    assert.equal((await assess(client(), { now: at18 })).blocked, true, 'resets on: registered work still blocks');
+    await setFlags('off', 'clear');
+    assert.equal((await assess(client(), { now: at18 })).blocked, true, 'one reset still on: blocks');
+    await setFlags('off', 'off');
+    const deferred = await assess(client(), { now: at18 });
+    assert.equal(deferred.blocked, false);
+    assert.equal(deferred.deferred, true);
+    assert.ok(deferred.blockers.some(row => row.team_id === 'b' && row.reason === status));
+    await db.query(`INSERT INTO app_config(key,value) VALUES ('season_form_reset_mode','"band"'::jsonb)`);
+    assert.equal((await assess(client(), { now: at18 })).blocked, true, 'form reset on: blocks');
+    await db.exec(`DELETE FROM app_config WHERE key='season_form_reset_mode'`);
+    assert.equal((await assess(client(), { now: new Date('2026-10-25T19:00:00Z') })).blocked, true, '20:00: proof required as before');
+    await assert.rejects(() => assess(client('riders'), { now: at18 }), /fixture read failure/);
+    await db.exec(`DELETE FROM app_config WHERE key IN ('season_fatigue_reset_enabled','season_injury_reset_mode')`);
+  });
+}
 test('#6924: settled at 18:00 is not deferred; 19:59 still defers; 20:00 and the next day require proof', async () => {
   assert.equal((await assess(client(), { now: at18 })).deferred, undefined);
   await db.exec('DELETE FROM training_date_work');
@@ -241,7 +270,7 @@ test('#6924: season-end API at 18:00 with no registrations reaches the claim', a
   const start = source.indexOf('router.post("/admin/seasons/:id/end"');
   const bodyStart = source.indexOf('async (req, res) => {', start) + 'async (req, res) => {'.length;
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', source.slice(bodyStart, source.indexOf('\n});', bodyStart)));
+  const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', source.slice(bodyStart, source.indexOf('\n});', bodyStart)));
   const fixture = client();
   const supabase = { from(table) {
     if (table === 'seasons') {
@@ -255,7 +284,7 @@ test('#6924: season-end API at 18:00 with no registrations reaches the claim', a
   let claimed = false;
   const res = { status() { return res; }, json() { return res; } };
   await handler({ params: { id: season.id } }, res, supabase, FixedDate, async () => ({ blocked: false }),
-    readiness.assessFinalTrainingDateSettlement, async () => { claimed = true; return false; }, () => {});
+    readiness.assessFinalTrainingDateSettlement, async () => { claimed = true; return false; }, () => {}, async () => ({ blocked: false, held: 0 }));
   assert.equal(claimed, true);
 });
 test('#6924: active-source transition at 18:00 reaches its first write before the evening run', async () => {
@@ -348,7 +377,7 @@ test('settlement does not use a second conflicting deps.now clock', async () => 
 
 // Run the real route body and the real transition prefix together: the write
 // sentinel starts exactly where the production transition's first writes begin.
-for (const scenario of ['pending', 'partial', 'missing', 'complete', 'dry_run', 'audit_error']) {
+for (const scenario of ['pending', 'partial', 'missing', 'complete', 'dry_run', 'audit_error', 'held_sale_escrows']) {
   test(`forced transition audit follows settlement: ${scenario}`, async () => {
     if (scenario === 'pending' || scenario === 'partial') {
       await db.query('UPDATE training_date_work SET status=$1 WHERE team_id=$2', [scenario, 'b']);
@@ -362,7 +391,7 @@ for (const scenario of ['pending', 'partial', 'missing', 'complete', 'dry_run', 
     const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessTransitionReadiness',
       'transitionToNextSeason', 'formatForceOverrideDescription', 'TRANSITION_BLOCKED_ERROR',
       'ADMIN_ACTION_TYPE', 'captureException', 'logTransitionPhaseSafe', 'TRANSITION_PHASE_STATUS',
-      'captureApiRouteError', 'runValuesAfterTransition', routeSource.slice(bodyStart, bodyEnd));
+      'captureApiRouteError', 'runValuesAfterTransition', 'countHeldSaleEscrowsForForce', 'SALE_ESCROW_FORCE_BLOCKED_ERROR', routeSource.slice(bodyStart, bodyEnd));
     const transitionSource = readFileSync(new URL('./seasonTransition.js', import.meta.url), 'utf8');
     const transitionStart = transitionSource.indexOf('export async function transitionToNextSeason(');
     const prefix = transitionSource.slice(transitionStart, transitionSource.indexOf('  const log = [];', transitionStart))
@@ -398,7 +427,8 @@ for (const scenario of ['pending', 'partial', 'missing', 'complete', 'dry_run', 
       readiness.formatForceOverrideDescription, readiness.TRANSITION_BLOCKED_ERROR,
       { MANUAL_OVERRIDE: 'manual_override' }, () => {},
       async () => { audit.push({ action_type: 'failed' }); }, { FAILED: 'failed' }, () => {},
-      async () => { valueRuns++; return { ran: false }; });
+      async () => { valueRuns++; return { ran: false }; },
+      async () => (scenario === 'held_sale_escrows' ? 2 : 0), 'held sale escrows block force'); // #6181
     if (['pending', 'partial', 'missing'].includes(scenario)) {
       assert.equal(status, 400);
       assert.equal(response.error, guardDetail);
@@ -412,6 +442,13 @@ for (const scenario of ['pending', 'partial', 'missing', 'complete', 'dry_run', 
       assert.equal(transitionWrites, 1);
       // #5842 (ejer 25/10): værdierne startes straks efter et fuldført skifte.
       assert.equal(valueRuns, 1);
+    } else if (scenario === 'held_sale_escrows') {
+      // #6181 (ejer 13/11): force kan aldrig tvinge et skifte forbi laaste salg.
+      assert.equal(status, 409);
+      assert.equal(response.code, 'held_sale_escrows');
+      assert.equal(audit.length, 0);
+      assert.equal(transitionWrites, 0);
+      assert.equal(settlementReads, 0);
     } else if (scenario === 'dry_run') {
       assert.equal(status, 200);
       assert.equal(audit.length, 0);
@@ -425,3 +462,18 @@ for (const scenario of ['pending', 'partial', 'missing', 'complete', 'dry_run', 
     }
   });
 }
+
+test('#6110 training_calendar_tick_ai_only on: a human team without a division needs no calendar report; an AI team still does', async () => {
+  await db.exec(`CREATE TABLE IF NOT EXISTS app_config(key text PRIMARY KEY, value jsonb);
+    DELETE FROM app_config; INSERT INTO app_config VALUES('training_calendar_tick_ai_only','"on"'::jsonb);
+    UPDATE teams SET league_division_id=null WHERE id='b'; DELETE FROM training_date_work WHERE team_id='b';`);
+  try {
+    assert.equal((await assess()).blocked, false, 'human team without a division does not train, so no proof is required');
+    await db.exec(`UPDATE teams SET is_ai=true WHERE id='b'`);
+    assert.equal((await assess()).blocked, true, 'an AI team without a division still needs its calendar report');
+    await db.exec(`UPDATE teams SET is_ai=false WHERE id='b'; UPDATE app_config SET value='"off"'::jsonb`);
+    assert.equal((await assess()).blocked, true, 'switch off: as before, the report is required');
+  } finally {
+    await db.exec(`DROP TABLE IF EXISTS app_config`);
+  }
+});

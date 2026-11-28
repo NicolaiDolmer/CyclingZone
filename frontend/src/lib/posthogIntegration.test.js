@@ -18,6 +18,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
+import { setImmediate } from "node:timers/promises";
 
 import {
   POSTHOG_ENABLED,
@@ -28,6 +30,7 @@ import {
   isInternalPosthogUser,
   resolveEffectiveConsent,
   createPosthogClient,
+  buildPosthogEventProperties,
   startPosthog,
   capturePosthogEvent,
   capturePosthogPageview,
@@ -44,6 +47,23 @@ const logEventSource = readFileSync(join(__dirname, "logEvent.js"), "utf8");
 const vercelConfig = JSON.parse(
   readFileSync(join(__dirname, "..", "..", "vercel.json"), "utf8"),
 );
+
+test("the capture bridge is inert before the optional SDK and forwards to its current gate", async () => {
+  const bridge = await import(new URL("./posthogCapture.ts?test", import.meta.url).href);
+  assert.equal(bridge.isPosthogCapturing(), false);
+  assert.doesNotThrow(() => bridge.capturePosthogEvent("fixture"));
+  const capture = test.mock.fn();
+  let allowed = false;
+  bridge.registerPosthogCapture({ isCapturing: () => allowed, capture });
+  const properties = { example: true };
+  const options = { userId: "fixture-user" };
+  bridge.capturePosthogEvent("fixture", properties, options);
+  assert.equal(capture.mock.callCount(), 0);
+  allowed = true;
+  assert.equal(bridge.isPosthogCapturing(), true);
+  bridge.capturePosthogEvent("fixture", properties, options);
+  assert.deepEqual(capture.mock.calls[0].arguments, ["fixture", properties, options]);
+});
 
 test("PostHog er slået fra uden PROD (og dermed i test/dev)", () => {
   assert.equal(POSTHOG_ENABLED, false);
@@ -189,7 +209,7 @@ function installFakeBrowser() {
   globalThis.localStorage = localStorage;
   globalThis.sessionStorage = sessionStorage;
   globalThis.fetch = async (url, options) => {
-    sent.push({ url: String(url), body: options?.body ? JSON.parse(options.body) : null });
+    sent.push({ url: String(url), body: options?.body ? JSON.parse(options.body) : null, keepalive: options?.keepalive });
     return { status: 200, ok: true, text: async () => "{}", json: async () => ({}) };
   };
   const restore = () => {
@@ -316,7 +336,7 @@ test("posthogIntegration.jsx: gaten er isPosthogAllowed, ikke analytics-ja", () 
 
 test("posthogIntegration.jsx: identify venter på profilen og bruger kun UUID'et", () => {
   assert.match(integrationSource, /const profileReady = Boolean\(userId\) && !profileLoading && teamLookupDone;/);
-  assert.match(integrationSource, /identifyPosthog\(userId\)/);
+  assert.match(integrationSource, /identifyPosthog\(userId, user\.user_metadata\?\.attribution\)/);
   assert.match(integrationSource, /resetPosthog\(\)/, "logout skal resette");
   assert.doesNotMatch(integrationSource, /identifyPosthog\([^)]*(email|name)/i);
 });
@@ -353,9 +373,6 @@ test("lite-specifikke valg: ingen tabte events, ingen ekstra rundture (#5055)", 
   assert.equal(POSTHOG_OPTIONS.flushAt, 1, "hvert event skal sendes med det samme");
   assert.equal(POSTHOG_OPTIONS.preloadFeatureFlags, false, "vi bruger ingen feature flags");
   assert.equal(POSTHOG_OPTIONS.disableSurveys, true, "vi bruger ingen surveys");
-  // posthog-js hængte selv kampagne-parametre på hvert event; lite gør ikke.
-  assert.match(clientSource, /utm_source/, "kampagne-parametre skal stadig med på events");
-  assert.match(clientSource, /gclid/, "klik-id'er skal stadig med på events");
 });
 
 test("genoptaget samtykke ophæver et opt-out i samme page load (#5055)", () => {
@@ -407,7 +424,7 @@ test("vercel.json: /ingest-rewritene peger på EU og ligger før SPA-fallbacken"
 // --- logEvent.js: to adskilte gates ------------------------------------------
 
 test("logEvent.js spejler til PostHog uden at røre Postgres-skrivningen", () => {
-  assert.match(logEventSource, /import \{ capturePosthogEvent, isPosthogCapturing \} from "\.\/posthogClient\.js"/);
+  assert.match(logEventSource, /import \{ capturePosthogEvent, isPosthogCapturing \} from "\.\/posthogCapture\.ts"/);
   const inserts = logEventSource.match(/supabase\.from\("player_events"\)\.insert\(/g) || [];
   assert.equal(inserts.length, 3, "de tre player_events-inserts skal stå uændrede tilbage");
   const mirrors = logEventSource.match(/mirrorToPosthog\(/g) || [];
@@ -479,4 +496,134 @@ test("integrationen slår internt hold op og lukker gaten for interne brugere", 
 test("#7811: en start der lander efter lukket gate opter ud", () => {
   const src = readFileSync(new URL("./posthogIntegration.jsx", import.meta.url), "utf8");
   assert.match(src, /if \(cancelled\) \{\s*if \(!posthogOnRef\.current\) optOutPosthog\(\);/);
+});
+
+test("the real SDK sends first-touch properties and strips click IDs from URLs", async () => {
+  const env = installFakeBrowser();
+  try {
+    window.location.href += "?utm_campaign=later&fbclid=private";
+    Object.defineProperty(document, "referrer", { value: "https://example.org/?utm_source=original&gclid=private" });
+    const { PostHog } = await import("posthog-js-lite");
+    const client = createPosthogClient(PostHog, "test-project-key");
+    const campaign = { utm_source: "example-source", utm_campaign: "original" };
+    client.identify("11111111-1111-1111-1111-111111111111");
+    client.capture("signup", buildPosthogEventProperties("signup", {}, campaign, window.location.search));
+    await settle();
+    const signup = env.sent.flatMap((request) => request.body?.batch || []).find((event) => event.event === "signup");
+    assert.equal(signup.properties.utm_campaign, "original");
+    assert.deepEqual(signup.properties.$set_once, campaign);
+    assert.equal(new URL(signup.properties.$current_url).searchParams.has("fbclid"), false);
+    assert.equal(new URL(signup.properties.$referrer).searchParams.has("gclid"), false);
+  } finally {
+    env.restore();
+  }
+});
+
+test("the real SDK sends only the template URL for field Web Vitals", async () => {
+  const env = installFakeBrowser();
+  try {
+    window.location.href = "https://cyclingzone.org/riders/actual-rider?private_query=value#detail";
+    window.location.pathname = "/riders/actual-rider";
+    Object.defineProperty(document, "referrer", { value: "https://cyclingzone.org/teams/actual-team?internal=1" });
+
+    const { PostHog } = await import("posthog-js-lite");
+    const { buildWebVitalProperties } = await import("./webVitalsPosthog.ts");
+    const client = createPosthogClient(PostHog, "test-project-key");
+    client.identify("11111111-1111-1111-1111-111111111111");
+    await settle();
+    const properties = buildWebVitalProperties({
+      name: "CLS", value: 0.0123, id: "v6-test", navigationType: "navigate",
+      navigationURL: window.location.href,
+    });
+    assert.ok(properties);
+    client.capture("web_vital_measured", properties);
+    await settle();
+
+    const event = env.sent.flatMap(request => request.body?.batch || []).find(item => item.event === "web_vital_measured");
+    assert.ok(event);
+    assert.equal(event.properties.$current_url, "https://cyclingzone.org/riders/:id");
+    assert.equal(event.properties.$pathname, "/riders/:id");
+    assert.doesNotMatch(JSON.stringify(event), /actual-rider|actual-team|private_query/);
+    const request = env.sent.find(entry => entry.body?.batch?.some(item => item.event === "web_vital_measured"));
+    assert.equal(request?.keepalive, true);
+    const identityRequest = env.sent.find(entry => entry.body?.batch?.some(item => item.event === "$identify"));
+    assert.notEqual(identityRequest?.keepalive, true);
+  } finally {
+    env.restore();
+  }
+});
+
+test("early Web Vital flushes only for its identified account and current consent", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("./posthogClient.js", import.meta.url), "utf8");
+  const start = source.indexOf("export function capturePosthogWebVital(");
+  const end = source.indexOf("// KUN den interne UUID", start);
+  let allowed = true;
+  const pendingUserEvents = [];
+  const capture = test.mock.fn();
+  const runtime = {
+    POSTHOG_ENABLED: true,
+    posthogOptedOut: false,
+    identifiedUserId: /** @type {string | null} */ (null),
+    isPosthogCapturing: () => Boolean(runtime.identifiedUserId),
+    pendingUserEvents,
+    MAX_PENDING_USER_EVENTS: 50,
+    WEB_VITAL_EVENT: "web_vital_measured",
+    capture,
+  };
+  const hooks = runInNewContext(source.slice(start, end).replace("export ", "") +
+    "\n({ submit: capturePosthogWebVital, flush: flushPendingUserEvents });", runtime);
+  const accepted = { metric_name: "LCP", metric_value: 1000 };
+  hooks.submit(accepted, "player", () => true);
+  hooks.submit({ metric_name: "INP" }, "player", () => allowed);
+  hooks.submit({ metric_name: "CLS" }, "other-player", () => true);
+  assert.equal(capture.mock.callCount(), 0);
+  assert.equal(pendingUserEvents.length, 3);
+
+  allowed = false;
+  runtime.identifiedUserId = "player";
+  hooks.flush();
+  assert.equal(pendingUserEvents.length, 0);
+  assert.equal(capture.mock.callCount(), 1);
+  assert.equal(capture.mock.calls[0].arguments[0], "web_vital_measured");
+  assert.equal(capture.mock.calls[0].arguments[1], accepted);
+});
+
+test("identify bruger profilens UUID når opslaget af sessionsmetadata fejler", async () => {
+  const userId = "fixture-user";
+  const identify = test.mock.fn();
+  const getSession = test.mock.fn(async () => { throw new Error("storage unavailable"); });
+  /** @type {Array<() => void | (() => void)>} */
+  const effects = [];
+  const source = integrationSource.replace(/^[\s\S]*?export default function /, "function ");
+
+  // Komponenten returnerer null. Kør dens faktiske effects med en klar
+  // brugerprofil og afsluttet holdopslag som fixture.
+  runInNewContext(source + "\nPosthogIntegration();", {
+    POSTHOG_ENABLED: true,
+    useState: () => [{ userId, value: false }, () => {}],
+    useRef: (current) => ({ current }),
+    useEffect: (effect) => effects.push(effect),
+    useLocation: () => ({ pathname: "/dashboard" }),
+    useConsent: () => ({ consent: { analytics: true }, hasResponded: true }),
+    useUserProfile: () => ({ userId, profile: { role: "manager" }, loading: false }),
+    supabase: {
+      auth: { getSession },
+      from: () => ({ select: () => ({ eq: async () => ({ data: [], error: null }) }) }),
+    },
+    resolveEffectiveConsent,
+    isPosthogAllowed,
+    isInternalPosthogUser,
+    startPosthog: async () => {},
+    capturePosthogPageview: () => {},
+    identifyPosthog: identify,
+  });
+  for (const effect of effects) effect();
+  await setImmediate();
+
+  assert.equal(getSession.mock.callCount(), 1);
+  assert.equal(identify.mock.callCount(), 1);
+  const args = identify.mock.calls[0].arguments;
+  assert.equal(args.length, 1);
+  assert.equal(args[0], userId);
 });

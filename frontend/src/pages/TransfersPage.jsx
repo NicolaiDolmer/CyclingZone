@@ -1,8 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { supabase } from "../lib/supabase";
-import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
+import { useMarketData } from "../data/marketData.ts";
+
+import AutoAcceptAuctionDialog from "../components/transfers/AutoAcceptAuctionDialog.js";
+import BuyerCard8016 from "../components/transfers/buyerCard8016/BuyerCard8016.js"; // #8016
+import { fetchPlayerFeatureFlags } from "../lib/playerFeatureFlags.js";
+import { validTiming, readAutoListing, findCounterAutoListing } from "../lib/autoAccept2176.ts";
 import RiderLink from "../components/RiderLink";
 import MessageManagerButton from "../components/messages/MessageManagerButton.jsx"; // #3200
 import TeamLink from "../components/TeamLink";
@@ -19,7 +23,7 @@ import { resolveApiError } from "../lib/apiError";
 // #5089: rytterprofilens salgs-knap laeser GET /api/transfers gennem en delt
 // TTL-kopi (15 s). Hver listing-mutation HER skal rydde den noegle, ellers kan
 // profilen vise en listing spilleren lige har fjernet/omprissat.
-import { sharedRequestCache, SHARED_KEYS } from "../lib/sharedRequestCache.js";
+import { invalidateTransferListings2176 } from "../lib/sharedRequestCache.js";
 import { sortRows } from "../lib/useTableSort.js";
 import { previewBulkPriceAdjust } from "../lib/bulkPriceAdjust.js";
 import { parseAmountInput, parseAdjustmentValue } from "../lib/amountInput.js";
@@ -29,9 +33,9 @@ import SortableTh from "../components/ui/SortableTh.jsx";
 // ReportTradeDialog.js i TeamTransferHistoryTab.jsx).
 import TradeListPage from "./TradeListPage.js"; // #5257: "Alle handler"-fanens krop
 import {
-  AmountInput, EmptyState, ExchangeIcon, InboxIcon, PageLoader,
+  AmountInput, EmptyState, ErrorState, ExchangeIcon, InboxIcon, PageLoader,
   PageHeader, Section, Button, Select, Tabs, TabList, Tab, BlockedNote,
-  ArrowUpIcon, ArrowDownIcon, BikeIcon, ChevronRightIcon,
+  ArrowUpIcon, ArrowDownIcon, BikeIcon, ChevronRightIcon, SkeletonLines, CheckIcon, XIcon,
 } from "../components/ui";
 import { useBlockedAction } from "../lib/useBlockedAction.js";
 // #2849 bølge 2: markeds-tabellens wrap/border deles med cz-table-recipen (T2),
@@ -41,13 +45,14 @@ import { useBlockedAction } from "../lib/useBlockedAction.js";
 import { WRAP } from "../components/ui/dataTableStyles.js";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { FullTableToggle } from "../components/ui/MobileTableChips.jsx";
-import { ABILITY_STATS as LISTING_STATS, ABILITY_KEYS, ABILITY_SHORT, flattenAbilities } from "../lib/abilities";
+import { ABILITY_KEYS } from "../lib/abilities";
 import { getRiderAge, retirementBidWarningTier } from "../lib/riderAge";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import NationCell from "../components/rider/NationCell";
 import RiderNameCell from "../components/rider/RiderNameCell";
 import TeamCell from "../components/rider/TeamCell";
 import ValueDeltaBadge from "../components/rider/ValueDeltaBadge";
+import { buttonClass } from "../components/ui/buttonStyles.js";
 
 // #2329: markedstabellens ÉN kanoniske sort-state (useSortState) — headers og
 // de gamle knapper/evne-dropdown deler samme { sort, dir }, så de aldrig kan
@@ -88,7 +93,7 @@ const MARKET_SORT_ACCESSORS = {
   ),
 };
 
-const API = import.meta.env.VITE_API_URL;
+
 
 // #987: faner kan deep-linkes via ?tab= (fx /transfers?tab=market fra nav'ens
 // "Transferliste"-genvej). Ukendte værdier falder tilbage til "received".
@@ -167,7 +172,7 @@ const TAB_TO_MODE = Object.fromEntries(
   TAB_MODES.flatMap((m) => m.tabs.map((tab) => [tab, m.key])),
 );
 
-// #1529: stat-kolonnerne = de 15 CZ-evner (delt config, importeret som LISTING_STATS).
+// #1529: stat-kolonnerne bruger de delte evnenøgler for tabellen og sorteringen.
 // Erstattede de 14 PCM stat_*. Backend /api/transfers (+ my-offers/swaps) leverer
 // rider_derived_abilities, som flades op på rytter-objektet (flattenAbilities) ved load.
 //
@@ -175,9 +180,8 @@ const TAB_TO_MODE = Object.fromEntries(
 // rækkefølge og labels udledes af SSOT (abilities.js), så den aldrig kan divergere
 // fra de andre evne-flader. Nøglerne holdes i ABILITY_KEYS-rækkefølge (guard-test i
 // TransfersPage.abilities.test.js fejler hvis en nøgle er ukendt eller ude af orden),
-// og labelen kommer fra ABILITY_SHORT i stedet for en hardcodet streng.
+// og navnet hentes fra den delte evneoversættelse.
 const SWAP_PREVIEW_KEYS = ["climbing", "sprint", "flat", "time_trial"];
-const SWAP_PREVIEW = SWAP_PREVIEW_KEYS.map((key) => [ABILITY_SHORT[key], key]);
 
 function useTimeAgo() {
   const { t } = useTranslation("transfers");
@@ -244,7 +248,7 @@ function OfferMessageButton({ offer, counterparty }) {
 }
 
 // ── Modtaget tilbud ──────────────────────────────────────────────────────────
-function ReceivedOfferCard({ offer, onAction, showArchive = true }) {
+function ReceivedOfferCard({ offer, onAction, showArchive = true, autoListing = /** @type {{ asking_price: number, auto_accept_price: number } | null} */ (null) }) {
   const { t } = useTranslation("transfers");
   const timeAgo = useTimeAgo();
   const [counterAmt, setCounterAmt] = useState(offer.offer_amount || 0);
@@ -252,6 +256,8 @@ function ReceivedOfferCard({ offer, onAction, showArchive = true }) {
   const [mode, setMode] = useState(null);
   const [loading, setLoading] = useState(false);
 
+  const autoPrice = Number(autoListing?.auto_accept_price);
+  const counterBlocked = autoPrice > 0 && counterAmt >= autoPrice;
   const isPending = offer.status === "pending";
   const isAwaiting = offer.status === "awaiting_confirmation";
   // #6463: sælgerens eget modbud står åbent → sælgeren kan trække det tilbage.
@@ -342,7 +348,8 @@ function ReceivedOfferCard({ offer, onAction, showArchive = true }) {
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <button onClick={() => doAction("accept")} disabled={loading}
-              className="min-h-[44px] flex-1 py-2 bg-cz-success-bg text-cz-success border border-cz-success/25 rounded-cz text-sm font-medium hover:bg-cz-success/15 transition-all disabled:opacity-50">
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] flex-1 py-2 bg-cz-success-bg text-cz-success border border-cz-success/25 rounded-cz text-sm font-medium hover:bg-cz-success/15 transition-all disabled:opacity-50">
+              <CheckIcon size={14} aria-hidden="true" />
               {t("offerCard.buttons.accept")}
             </button>
             <button onClick={() => setMode(mode === "counter" ? null : "counter")}
@@ -354,25 +361,36 @@ function ReceivedOfferCard({ offer, onAction, showArchive = true }) {
               {t("offerCard.buttons.counter")}
             </button>
             <button onClick={() => doAction("reject")} disabled={loading}
-              className="min-h-[44px] flex-1 py-2 bg-cz-danger-bg text-cz-danger border border-cz-danger/30 rounded-cz text-sm font-medium hover:bg-cz-danger-bg transition-all disabled:opacity-50">
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] flex-1 py-2 bg-cz-danger-bg text-cz-danger border border-cz-danger/30 rounded-cz text-sm font-medium hover:bg-cz-danger-bg transition-all disabled:opacity-50">
+              <XIcon size={14} aria-hidden="true" />
               {t("offerCard.buttons.reject")}
             </button>
           </div>
 
           {mode === "counter" && (
             <div className="bg-cz-subtle rounded-cz p-3 flex flex-col gap-2">
-              <label className="text-cz-3 text-xs uppercase tracking-wider">{t("offerCard.form.counterLabel")}</label>
+              {autoListing && autoPrice > 0 && t("autoAccept.listPrice",{defaultValue:""}) && t("autoAccept.autoPrice",{defaultValue:""}) && t("autoAccept.buyerOffer",{defaultValue:""}) && <dl className="text-xs space-y-1" data-testid="auto-counter-prices">
+                {[["listPrice",autoListing.asking_price],["autoPrice",autoPrice],["buyerOffer",offer.offer_amount]].map(([key,amount]) => (
+                  <div key={key} className="flex justify-between gap-3"><dt>{t(`autoAccept.${key}`,{defaultValue:""})}</dt><dd className="font-mono tabular-nums">{formatCz(amount)}</dd></div>
+                ))}
+              </dl>}
+              <label htmlFor={`counter-${offer.id}`} className="text-cz-3 text-xs uppercase tracking-wider">{t("offerCard.form.counterLabel")}</label>
               <div className="flex flex-col sm:flex-row gap-2">
-                <AmountInput value={counterAmt}
+                <AmountInput id={`counter-${offer.id}`} value={counterAmt}
+                  aria-invalid={counterBlocked || undefined}
+                  aria-describedby={counterBlocked ? `counter-boundary-${offer.id}` : undefined}
                   onValueChange={v => setCounterAmt(v ?? 0)}
                   wrapperClassName="min-w-0 flex-1"
-                  className="w-full bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono focus:outline-hidden focus:border-cz-accent" />
+                  className={`w-full bg-cz-subtle border ${counterBlocked ? "border-cz-danger" : "border-cz-border"} rounded-cz px-3 py-2 text-cz-1 font-mono focus-visible:outline-2 focus-visible:outline-cz-accent`} />
                 <button onClick={() => doAction("counter", { counter_amount: counterAmt, message: msg })}
-                  disabled={loading || counterAmt <= 0}
-                  className="min-h-[44px] w-full sm:w-auto px-4 py-2 bg-cz-accent text-cz-on-accent font-bold rounded-cz text-sm hover:brightness-110 disabled:opacity-50">
-                  {t("offerCard.buttons.send")}
+                  disabled={loading || counterAmt <= 0 || counterBlocked}
+                  className={`${buttonClass({ variant: "primary" })} w-full sm:w-auto`}>
+                  {autoPrice > 0 ? t("autoAccept.sendCounter",{defaultValue:t("offerCard.buttons.send")}) : t("offerCard.buttons.send")}
                 </button>
               </div>
+              {counterBlocked && <div id={`counter-boundary-${offer.id}`} role="alert" className="text-xs text-cz-danger">
+                <p>{t("autoAccept.counterBoundary",{price:formatCz(autoPrice)})}</p><p>{t("autoAccept.onlyBuyer")}</p>
+              </div>}
               <input type="text" value={msg} onChange={e => setMsg(e.target.value)}
                 placeholder={t("offerCard.form.messageBuyer")}
                 className="bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 text-sm focus:outline-hidden" />
@@ -391,7 +409,8 @@ function ReceivedOfferCard({ offer, onAction, showArchive = true }) {
           ) : (
             <div className="flex gap-2">
               <button onClick={() => doAction("confirm")} disabled={loading}
-                className="min-h-[44px] flex-1 py-2 bg-cz-info-bg text-cz-info border border-cz-info/25 rounded-cz text-sm font-medium hover:bg-cz-info/15 transition-all disabled:opacity-50">
+                className="inline-flex items-center justify-center gap-1 min-h-[44px] flex-1 py-2 bg-cz-info-bg text-cz-info border border-cz-info/25 rounded-cz text-sm font-medium hover:bg-cz-info/15 transition-all disabled:opacity-50">
+                <CheckIcon size={14} aria-hidden="true" />
                 {t("offerCard.buttons.confirmDeal", { amount: price })}
               </button>
             </div>
@@ -512,7 +531,8 @@ function SentOfferCard({ offer, onAction, showArchive = true }) {
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2">
             <button onClick={() => doAction("accept_counter")} disabled={loading}
-              className="min-h-[44px] flex-1 py-2 bg-cz-success-bg text-cz-success border border-cz-success/25 rounded-cz text-sm font-medium hover:bg-cz-success/15 disabled:opacity-50">
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] flex-1 py-2 bg-cz-success-bg text-cz-success border border-cz-success/25 rounded-cz text-sm font-medium hover:bg-cz-success/15 disabled:opacity-50">
+              <CheckIcon size={14} aria-hidden="true" />
               {t("offerCard.buttons.acceptCounter", { amount: formatNumber(offer.counter_amount) })}
             </button>
             <button onClick={() => setMode(mode === "new_offer" ? null : "new_offer")}
@@ -538,7 +558,7 @@ function SentOfferCard({ offer, onAction, showArchive = true }) {
                   className="w-full bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono focus:outline-hidden focus:border-cz-accent" />
                 <button onClick={() => doAction("new_offer", { counter_amount: newAmt, message: msg })}
                   disabled={loading || newAmt <= 0}
-                  className="min-h-[44px] w-full sm:w-auto px-4 py-2 bg-cz-accent text-cz-on-accent font-bold rounded-cz text-sm hover:brightness-110 disabled:opacity-50">
+                  className={`${buttonClass({ variant: "primary" })} w-full sm:w-auto`}>
                   {t("offerCard.buttons.send")}
                 </button>
               </div>
@@ -567,7 +587,8 @@ function SentOfferCard({ offer, onAction, showArchive = true }) {
             </div>
           ) : (
             <button onClick={() => doAction("confirm")} disabled={loading}
-              className="min-h-[44px] w-full py-2 bg-cz-info-bg text-cz-info border border-cz-info/25 rounded-cz text-sm font-medium hover:bg-cz-info/15 transition-all disabled:opacity-50">
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] w-full py-2 bg-cz-info-bg text-cz-info border border-cz-info/25 rounded-cz text-sm font-medium hover:bg-cz-info/15 transition-all disabled:opacity-50">
+              <CheckIcon size={14} aria-hidden="true" />
               {t("offerCard.buttons.confirmDeal", { amount: price })}
             </button>
           )}
@@ -649,9 +670,12 @@ function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
             <p className="text-cz-1 text-sm font-semibold transition-colors group-hover:text-cz-accent-t">
               {rider?.firstname} {rider?.lastname}
             </p>
-            <div className="flex gap-2 mt-1">
-              {SWAP_PREVIEW.map(([l, k]) => (
-                <span key={k} className="text-3xs text-cz-3">{l}<span className="text-cz-2 ms-0.5">{rider?.[k] ?? "—"}</span></span>
+            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+              {SWAP_PREVIEW_KEYS.map((key) => (
+                <span key={key} className="text-3xs text-cz-3">
+                  {t(`rider:racePreview.derived.${key}`)}
+                  <span className="ms-1 font-data tabular-nums text-cz-2">{rider?.[key] ?? "—"}</span>
+                </span>
               ))}
             </div>
           </RiderLink>
@@ -674,7 +698,8 @@ function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
         <div className="flex flex-col gap-2">
           <div className="flex gap-2">
             <button onClick={() => doAction("accept")} disabled={loading}
-              className="min-h-[44px] flex-1 py-2 bg-cz-success-bg text-cz-success border border-cz-success/25 rounded-cz text-sm font-medium hover:bg-cz-success/15 disabled:opacity-50">
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] flex-1 py-2 bg-cz-success-bg text-cz-success border border-cz-success/25 rounded-cz text-sm font-medium hover:bg-cz-success/15 disabled:opacity-50">
+              <CheckIcon size={14} aria-hidden="true" />
               {t("swapCard.buttons.accept")}
             </button>
             <button onClick={() => setMode(mode === "counter" ? null : "counter")}
@@ -684,7 +709,8 @@ function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
               {t("swapCard.buttons.counter")}
             </button>
             <button onClick={() => doAction("reject")} disabled={loading}
-              className="min-h-[44px] flex-1 py-2 bg-cz-danger-bg text-cz-danger border border-cz-danger/30 rounded-cz text-sm font-medium hover:bg-cz-danger-bg disabled:opacity-50">
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] flex-1 py-2 bg-cz-danger-bg text-cz-danger border border-cz-danger/30 rounded-cz text-sm font-medium hover:bg-cz-danger-bg disabled:opacity-50">
+              <XIcon size={14} aria-hidden="true" />
               {t("swapCard.buttons.reject")}
             </button>
           </div>
@@ -706,7 +732,7 @@ function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
                     derfor IKKE negeres på vej ud. */}
                 <button onClick={() => doAction("counter", { counter_cash: counterCash })}
                   disabled={loading}
-                  className="min-h-[44px] px-4 py-2 bg-cz-accent text-cz-on-accent font-bold rounded-cz text-sm hover:brightness-110 disabled:opacity-50">
+                  className={buttonClass({ variant: "primary" })}>
                   {t("swapCard.buttons.send")}
                 </button>
               </div>
@@ -727,7 +753,8 @@ function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
         <div className="flex flex-col gap-2">
           <div className="flex gap-2">
             <button onClick={() => doAction("accept_counter")} disabled={loading}
-              className="min-h-[44px] flex-1 py-2 bg-cz-success-bg text-cz-success border border-cz-success/25 rounded-cz text-sm font-medium hover:bg-cz-success/15 disabled:opacity-50">
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] flex-1 py-2 bg-cz-success-bg text-cz-success border border-cz-success/25 rounded-cz text-sm font-medium hover:bg-cz-success/15 disabled:opacity-50">
+              <CheckIcon size={14} aria-hidden="true" />
               {t("swapCard.buttons.acceptCounter")}
             </button>
             <button onClick={() => setMode(mode === "counter" ? null : "counter")}
@@ -752,7 +779,7 @@ function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
                   className="w-full bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono focus:outline-hidden focus:border-cz-accent" />
                 <button onClick={() => doAction("counter", { counter_cash: counterCash })}
                   disabled={loading}
-                  className="min-h-[44px] px-4 py-2 bg-cz-accent text-cz-on-accent font-bold rounded-cz text-sm hover:brightness-110 disabled:opacity-50">
+                  className={buttonClass({ variant: "primary" })}>
                   {t("swapCard.buttons.send")}
                 </button>
               </div>
@@ -769,7 +796,8 @@ function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
             </div>
           ) : (
             <button onClick={() => doAction("confirm")} disabled={loading}
-              className="min-h-[44px] w-full py-2 bg-cz-info-bg text-cz-info border border-cz-info/25 rounded-cz text-sm font-medium hover:bg-cz-info/15 disabled:opacity-50">
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] w-full py-2 bg-cz-info-bg text-cz-info border border-cz-info/25 rounded-cz text-sm font-medium hover:bg-cz-info/15 disabled:opacity-50">
+              <CheckIcon size={14} aria-hidden="true" />
               {t("swapCard.buttons.confirmSwap")}
             </button>
           )}
@@ -970,7 +998,7 @@ function MarketOfferForm({ listing, onOffer, seasonYear }) {
 
 // Én listing = én rytterrække (+ optionel action-expander-række under).
 function MarketRow({
-  listing, myTeamId, statCols, showStatCols = true, isMobile = false, expanded, onToggleExpand, onOffer, onRemove, onUpdatePrice,
+  listing, myTeamId, statCols, showStatCols = true, isMobile = false, expanded, onToggleExpand, onOffer, onRemove, onUpdatePrice, onStartAuction,
   selected, onToggleSelect, seasonYear,
 }) {
   const { t } = useTranslation("transfers");
@@ -1100,6 +1128,12 @@ function MarketRow({
         <tr className="border-b border-cz-border bg-cz-subtle">
           <td colSpan={8 + (showStatCols ? statCols.length : 0) + 1} className="px-3 pb-4 pt-1">
             <div className="max-w-xl rounded-cz border border-cz-border bg-cz-card p-3">
+              {onStartAuction && Number(listing.auto_accept_price) > 0 && isOwn && (
+                <dl className="flex justify-between gap-3 text-sm mb-3" data-testid="listing-auto-price">
+                  <dt className="text-cz-2">{t("autoAccept.listingAutoPrice")}</dt>
+                  <dd className="font-mono tabular-nums">{formatCz(Number(listing.auto_accept_price))}</dd>
+                </dl>
+              )}
               {isOwn ? (
                 <OwnListingActions
                   listing={listing}
@@ -1107,6 +1141,8 @@ function MarketRow({
                   onRemove={onRemove}
                   onUpdatePrice={onUpdatePrice}
                 />
+              ) : onStartAuction && Number(listing.auto_accept_price) > 0 ? (
+                <BuyerCard8016 listing={listing} onOffer={onOffer} seasonYear={seasonYear} onStartAuction={onStartAuction} />
               ) : (
                 <MarketOfferForm listing={listing} onOffer={onOffer} seasonYear={seasonYear} />
               )}
@@ -1125,12 +1161,13 @@ function MarketRow({
 // relative justering ("+10% på alle markerede") er dét der gør bulk hurtigere
 // end at redigere sekventielt (ejer-direktiv, #2451). Kun synlig når mindst én
 // egen listing er markeret — resten af tiden er tabellen uændret.
+/** @type {Array<"percent" | "amount" | "set">} */
 const BULK_MODES = ["percent", "amount", "set"];
 const BULK_PREVIEW_VISIBLE = 5;
 
 function BulkPriceEditor({ selectedListings, onApply, onClear, busy }) {
   const { t } = useTranslation("transfers");
-  const [mode, setMode] = useState("percent");
+  const [mode, setMode] = useState(/** @type {"percent" | "amount" | "set"} */ ("percent"));
   const [rawValue, setRawValue] = useState("");
 
   // #3495: parseFloat("150.000", "set") ville have samme faktor-1000-fejl
@@ -1139,7 +1176,7 @@ function BulkPriceEditor({ selectedListings, onApply, onClear, busy }) {
   const parsedValue = parseAdjustmentValue(rawValue, mode);
   const hasValue = rawValue.trim() !== "" && parsedValue.valid;
   const value = parsedValue.valid ? parsedValue.value : null;
-  const preview = hasValue
+  const preview = hasValue && value !== null
     ? previewBulkPriceAdjust(selectedListings, { mode, value })
     : [];
   const changedCount = preview.filter(p => p.changed).length;
@@ -1239,6 +1276,7 @@ function BulkPriceEditor({ selectedListings, onApply, onClear, busy }) {
 export default function TransfersPage() {
   const { t } = useTranslation("transfers");
   const { t: tCommon } = useTranslation("common");
+  const listingStats = ABILITY_KEYS.map((key) => ({ key, label: t(`rider:racePreview.derived.${key}`) }));
   const navigate = useNavigate();
   // #3071: sæson-referenceår til alders-visning/filtre (se riderAge.js).
   const seasonYear = useActiveSeasonYear();
@@ -1255,18 +1293,12 @@ export default function TransfersPage() {
   // og alle handels-faner er tomme — og manageren ikke selv har deep-linket en
   // fane — defaulter vi ÉN gang til 'market'-fanen, hvor der faktisk er ryttere.
   const didDefaultTabRef = useRef(false);
-  const [listings, setListings] = useState([]);
-  const [sentOffers, setSentOffers] = useState([]);
-  const [receivedOffers, setReceivedOffers] = useState([]);
-  const [archivedSentOffers, setArchivedSentOffers] = useState([]);
-  const [archivedReceivedOffers, setArchivedReceivedOffers] = useState([]);
-  const [sentSwaps, setSentSwaps] = useState([]);
-  const [receivedSwaps, setReceivedSwaps] = useState([]);
-  const [archivedSentSwaps, setArchivedSentSwaps] = useState([]);
-  const [archivedReceivedSwaps, setArchivedReceivedSwaps] = useState([]);
-  const [myTeamId, setMyTeamId] = useState(null);
-  const [myBalance, setMyBalance] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [autoAccept, setAutoAccept] = useState(false);
+  const [auctionTiming, setAuctionTiming] = useState(/** @type {import("../lib/autoAccept2176.ts").AuctionTiming | null} */ (null));
+  const [auctionListing, setAuctionListing] = useState(/** @type {import("../components/transfers/AutoAcceptAuctionDialog.tsx").AutoListing | null} */ (null));
+  const [auctionDraft, setAuctionDraft] = useState(/** @type {{ bid: number, duration: number } | null} */ (null));
+  const [auctionNow, setAuctionNow] = useState(/** @type {Date | null} */ (null));
+  const { listings, sentOffers, receivedOffers, archivedSentOffers, archivedReceivedOffers, sentSwaps, receivedSwaps, archivedSentSwaps, archivedReceivedSwaps, myTeamId, myBalance, loading, hasData, failurePresentation, error: dataError, loadAll, request: apiFetch, getHeaders, refreshListings } = useMarketData();
   const [celebration, setCelebration] = useState(null);
   const [msg, setMsg] = useState({ text: "", type: "success" });
   // #2329: markedstabellens ÉN kanoniske sort-state — delt af header-klik
@@ -1317,57 +1349,51 @@ export default function TransfersPage() {
     setSelectedListingIds(new Set());
   }
 
-  async function loadAll() {
-    setLoading(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      // #1792: udløbet/ugyldig session → user=null; stop før user.id (finally rydder loading)
-      if (!user) return;
-      const { data: team } = await supabase.from("teams").select("id, balance").eq("user_id", user.id).maybeSingle();
-      if (!team) return;
-      setMyTeamId(team.id);
-      setMyBalance(team.balance);
-
-      const { data: { session } } = await supabase.auth.getSession();
-      const headers = { Authorization: `Bearer ${session.access_token}` };
-
-      // #5242 (CodeRabbit-fund): fald tilbage til den tomme facit for ETHVERT
-      // ikke-ok svar, ikke kun limited/unauthorized — apiFetch giver data:null
-      // for et tomt/ikke-JSON 5xx-svar, og .sent/.received-læsningerne nedenfor
-      // ville ellers kaste på en null-læsning i stedet for at falde tilbage.
-      const [listingsRes, offersRes, swapsRes] = await Promise.all([
-        apiFetch(`${API}/api/transfers`, { headers }).then((r) => (r.ok ? (r.data ?? []) : [])),
-        apiFetch(`${API}/api/transfers/my-offers`, { headers }).then((r) => (r.ok ? (r.data ?? {}) : {})),
-        apiFetch(`${API}/api/transfers/swaps`, { headers }).then((r) => (r.ok ? (r.data ?? {}) : {})),
-      ]);
-
-      // #1529: backend leverer rider.rider_derived_abilities (nested) — flad evnerne op
-      // på rytter-objektet så ${key}-opslag i kortene virker som med de gamle stat_*.
-      const flatRider = (o) => (o && o.rider ? { ...o, rider: flattenAbilities(o.rider) } : o);
-      const flatSwap = (s) => (s ? { ...s, offered: flattenAbilities(s.offered), requested: flattenAbilities(s.requested) } : s);
-      setListings(Array.isArray(listingsRes) ? listingsRes.map(flatRider) : []);
-      setSentOffers((offersRes.sent || []).map(flatRider));
-      setReceivedOffers((offersRes.received || []).map(flatRider));
-      setArchivedSentOffers((offersRes.archivedSent || []).map(flatRider));
-      setArchivedReceivedOffers((offersRes.archivedReceived || []).map(flatRider));
-      setSentSwaps((swapsRes.sent || []).map(flatSwap));
-      setReceivedSwaps((swapsRes.received || []).map(flatSwap));
-      setArchivedSentSwaps((swapsRes.archivedSent || []).map(flatSwap));
-      setArchivedReceivedSwaps((swapsRes.archivedReceived || []).map(flatSwap));
-    } catch {
-      showMsg(t("auth:error.connectionFailed"), "error");
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => { if (dataError && failurePresentation === "error") showMsg(t("auth:error.connectionFailed"), "error"); }, [dataError, failurePresentation, t]);
+  useEffect(() => {
+    let active = true;
+    fetchPlayerFeatureFlags().then(async flags => {
+      if (!active || flags.auto_accept_enabled !== true) return;
+      const response = await apiFetch(`/api/market/auto-accept-config`, { headers: await getHeaders() });
+      if (active && response.ok && validTiming(response.data)) { setAuctionTiming(response.data); setAutoAccept(true); }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [apiFetch, getHeaders]);
+  useEffect(() => {
+    if (!auctionListing) return;
+    const timer = setInterval(() => setAuctionNow(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, [auctionListing]);
+  function openAutoAuction(listing, draft) {
+    const current = readAutoListing(listing);
+    if (!current) return;
+    setAuctionNow(new Date());
+    setAuctionDraft(draft); // #8016: beloeb + laengde fra koebers kort
+    setAuctionListing(current);
+  }
+  async function refreshAutoListing() {
+    const listingRows = await refreshListings();
+    if (!listingRows) return null;
+    const current = listingRows.find(row => row.id === auctionListing?.id);
+    await loadAll();
+    return readAutoListing(current);
+  }
+  async function startAutoAuction(request) {
+    const current = auctionListing;
+    if (!current) return { ok: false, data: null };
+    const response = await apiFetch(`/api/transfers/${current.id}/auto-accept`, {
+      method: "POST", headers: await getHeaders(), body: JSON.stringify(request),
+    });
+    if (response.ok) { invalidateTransferListings2176(); loadAll(); }
+    return response;
   }
 
-  useEffect(() => { loadAll(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- loadAll er lokal funktion (ny ref hver render) — kun mount-fetch
 
   // #1569: én-skuds default-til-'market' når alle handels-faner er tomme.
   // Gates på: data loadet, intet eksplicit ?tab= i URL'en, og alle handels-
   // arrays tomme. Ref'en sikrer at vi kun gør det én gang.
   useEffect(() => {
-    if (loading || didDefaultTabRef.current || tabParam) return;
+    if (loading || !hasData || dataError || didDefaultTabRef.current || tabParam) return;
     const allTradeTabsEmpty =
       receivedOffers.length === 0 &&
       sentOffers.length === 0 &&
@@ -1379,27 +1405,22 @@ export default function TransfersPage() {
       archivedSentSwaps.length === 0;
     didDefaultTabRef.current = true;
     if (allTradeTabsEmpty) setTab("market");
-  }, [loading, tabParam, receivedOffers, sentOffers, archivedReceivedOffers, archivedSentOffers, receivedSwaps, sentSwaps, archivedReceivedSwaps, archivedSentSwaps]); // eslint-disable-line react-hooks/exhaustive-deps -- setTab er en lokal funktion, ikke en useState-setter; effekten er én-skuds via didDefaultTabRef
-
-  async function getHeaders() {
-    const { data: { session } } = await supabase.auth.getSession();
-    return { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` };
-  }
+  }, [loading, hasData, dataError, tabParam, receivedOffers, sentOffers, archivedReceivedOffers, archivedSentOffers, receivedSwaps, sentSwaps, archivedReceivedSwaps, archivedSentSwaps]); // eslint-disable-line react-hooks/exhaustive-deps -- setTab er en lokal funktion, ikke en useState-setter; effekten er én-skuds via didDefaultTabRef
 
   function showMsg(text, type = "success") {
     setMsg({ text, type });
     setTimeout(() => setMsg({ text: "" }), 4000);
   }
 
-  async function handleOffer(riderId, amount, message) {
+  async function handleOffer(riderId, amount, message, doneText) {
     try {
-      const res = await apiFetch(`${API}/api/transfers/offer`, {
+      const res = await apiFetch(`/api/transfers/offer`, {
         method: "POST",
         headers: await getHeaders(),
         body: JSON.stringify({ rider_id: riderId, offer_amount: amount, message }),
       });
       const data = res.data || {};
-      if (res.ok) { showMsg(t("toast.offerSent")); loadAll(); setTab("sent"); }
+      if (res.ok) { showMsg(doneText || t("toast.offerSent")); loadAll(); setTab("sent"); }
       else showMsg(resolveApiError(data, t), "error");
     } catch {
       showMsg(t("auth:error.connectionFailed"), "error");
@@ -1408,14 +1429,14 @@ export default function TransfersPage() {
 
   async function handleRemoveListing(listingId) {
     try {
-      const res = await apiFetch(`${API}/api/transfers/${listingId}`, {
+      const res = await apiFetch(`/api/transfers/${listingId}`, {
         method: "DELETE",
         headers: await getHeaders(),
       });
       const data = res.data || {};
       // #5089: ryd den delte GET /api/transfers-kopi uanset udfald — rytter-
       // profilens salgs-knap maa aldrig vise en listing der er fjernet her.
-      sharedRequestCache.invalidate(SHARED_KEYS.transferListings);
+      invalidateTransferListings2176();
       if (res.ok) {
         showMsg(t("toast.listingRemoved"));
         loadAll();
@@ -1431,13 +1452,13 @@ export default function TransfersPage() {
   // Returnerer true ved succes så OwnListingActions kun lukker edit-formen da.
   async function handleUpdateListingPrice(listingId, askingPrice) {
     try {
-      const res = await apiFetch(`${API}/api/transfers/${listingId}`, {
+      const res = await apiFetch(`/api/transfers/${listingId}`, {
         method: "PATCH",
         headers: await getHeaders(),
         body: JSON.stringify({ asking_price: askingPrice }),
       });
       const data = res.data || {};
-      sharedRequestCache.invalidate(SHARED_KEYS.transferListings); // #5089, se handleRemoveListing
+      invalidateTransferListings2176(); // #5089, se handleRemoveListing
       if (res.ok) {
         showMsg(t("toast.priceUpdated"));
         loadAll();
@@ -1453,7 +1474,7 @@ export default function TransfersPage() {
 
   async function handleOfferAction(offerId, action, extra = {}) {
     try {
-      const res = await apiFetch(`${API}/api/transfers/offers/${offerId}`, {
+      const res = await apiFetch(`/api/transfers/offers/${offerId}`, {
         method: "PATCH",
         headers: await getHeaders(),
         body: JSON.stringify({ action, ...extra }),
@@ -1467,7 +1488,7 @@ export default function TransfersPage() {
             amount: data.price || 0,
             icon: <ExchangeIcon size={56} className="text-cz-accent-t" aria-hidden="true" />,
           });
-          apiFetch(`${API}/api/achievements/check`, {
+          apiFetch(`/api/achievements/check`, {
             method: "POST",
             headers: await getHeaders(),
             body: JSON.stringify({ context: "transfer_done", data: {} }),
@@ -1498,7 +1519,7 @@ export default function TransfersPage() {
 
   async function handleSwapAction(swapId, action, extra = {}) {
     try {
-      const res = await apiFetch(`${API}/api/transfers/swaps/${swapId}`, {
+      const res = await apiFetch(`/api/transfers/swaps/${swapId}`, {
         method: "PATCH",
         headers: await getHeaders(),
         body: JSON.stringify({ action, ...extra }),
@@ -1641,7 +1662,7 @@ export default function TransfersPage() {
     }
     setBulkBusy(true);
     try {
-      const res = await apiFetch(`${API}/api/transfers/bulk-price`, {
+      const res = await apiFetch(`/api/transfers/bulk-price`, {
         method: "PATCH",
         headers: await getHeaders(),
         body: JSON.stringify({ updates: preview.map(p => ({ id: p.id, asking_price: p.to })) }),
@@ -1649,7 +1670,7 @@ export default function TransfersPage() {
       const data = res.data || {};
       // #5089: bulk-endpointet svarer 200 selv med delvise fejl (`failed[]`),
       // saa noeglen ryddes uanset udfald — se handleRemoveListing.
-      sharedRequestCache.invalidate(SHARED_KEYS.transferListings);
+      invalidateTransferListings2176();
       if (res.ok) {
         const updatedCount = data.updated?.length || 0;
         const failedCount = data.failed?.length || 0;
@@ -1756,6 +1777,13 @@ export default function TransfersPage() {
 
       {loading ? (
         <PageLoader />
+      ) : failurePresentation === "waiting" && !hasData ? (
+        <Section data-testid="market-read-waiting">
+          <SkeletonLines lines={5} />
+          <Button size="sm" variant="secondary" className="mt-4" onClick={loadAll}>{t("tradeList.retry")}</Button>
+        </Section>
+      ) : dataError && !hasData ? (
+        <ErrorState title={t("auth:error.connectionFailed")} action={<Button size="sm" variant="secondary" onClick={loadAll}>{t("tradeList.retry")}</Button>} />
       ) : (
         <div>
           {/* #5257 — Alle handler: hele spillets handelsaktivitet, nyeste øverst.
@@ -1788,7 +1816,7 @@ export default function TransfersPage() {
                 </Section>
               ) : (
                 receivedOffers.map(o => (
-                  <ReceivedOfferCard key={o.id} offer={o} onAction={handleOfferAction} />
+                  <ReceivedOfferCard key={o.id} offer={o} onAction={handleOfferAction} autoListing={autoAccept ? findCounterAutoListing(listings, o, myTeamId) : null} />
                 ))
               )}
               {/* #2358: swap-fanen er fjernet — modtagne bytteforslag vises her, så de
@@ -1934,7 +1962,7 @@ export default function TransfersPage() {
                 sort={marketSort}
                 sortDir={marketSortDir}
                 onSort={handleMarketSort}
-                statCols={LISTING_STATS}
+                statCols={listingStats}
                 t={t}
               />
               {/* #2451: bulk-prisredigering — "Markér alle" er kun synlig når manageren
@@ -2033,9 +2061,9 @@ export default function TransfersPage() {
                             className={`px-3 py-3 text-right w-32 ${MARKET_TH_BASE}`}>
                             {t("marketRow.price")}
                           </SortableTh>
-                          {showMarketStatCols && LISTING_STATS.map(({ key, label }) => (
+                          {showMarketStatCols && listingStats.map(({ key, label }) => (
                             <SortableTh key={key} sortKey={key} sort={marketSort} sortDir={marketSortDir} onSort={handleMarketSort}
-                              className={`px-1.5 py-3 text-center w-14 ${MARKET_TH_BASE}`}>
+                              className={`px-1.5 py-3 text-center w-14 hyphens-auto wrap-anywhere ${MARKET_TH_BASE}`}>
                               {label}
                             </SortableTh>
                           ))}
@@ -2048,13 +2076,14 @@ export default function TransfersPage() {
                             key={l.id}
                             listing={l}
                             myTeamId={myTeamId}
-                            statCols={LISTING_STATS}
+                            statCols={listingStats}
                             showStatCols={showMarketStatCols}
                             isMobile={isMobile}
                             expanded={expandedListingId === l.id}
                             onToggleExpand={toggleExpandedListing}
-                            onOffer={(riderId, amt, msg) => handleOffer(riderId, amt, msg)}
+                            onOffer={(riderId, amt, msg, doneText) => handleOffer(riderId, amt, msg, doneText)}
                             onRemove={handleRemoveListing}
+                            onStartAuction={autoAccept ? openAutoAuction : undefined}
                             onUpdatePrice={handleUpdateListingPrice}
                             seasonYear={seasonYear}
                             selected={selectedListingIds.has(l.id)}
@@ -2077,6 +2106,9 @@ export default function TransfersPage() {
           )}
         </div>
       )}
+      {auctionListing && auctionDraft && auctionTiming && auctionNow && <AutoAcceptAuctionDialog listing={auctionListing} timingConfig={auctionTiming} now={auctionNow} getNow={() => new Date()}
+        bid={auctionDraft.bid} duration={auctionDraft.duration} onDone={(text) => { showMsg(text); window.scrollTo({ top: 0 }); }}
+        onCancel={() => setAuctionListing(null)} onSubmit={startAutoAuction} onRefresh={refreshAutoListing} />}
     </div>
   );
 }

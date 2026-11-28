@@ -20,6 +20,16 @@ const BASE_ROWS = {
   stage_scheduler_enabled: "on",
 };
 
+test('#7864 team plans are off when absent, respect the viewer stage, and fail closed', async () => {
+  assert.equal((await readPlayerFeatureFlags(fakeSupabase({}))).tactics_ready_7864, false);
+  for (const [stage, betaTester, expected] of [['off', false, false], ['beta', false, false], ['beta', true, true], ['on', false, true]]) {
+    const flags = await readPlayerFeatureFlags(fakeSupabase({ tactics_ready_7864: stage }), { isBetaTester: betaTester });
+    assert.equal(flags.tactics_ready_7864, expected);
+  }
+  const failed = await readPlayerFeatureFlags(fakeSupabase({}, { failKeys: ['tactics_ready_7864'] }));
+  assert.equal(failed.tactics_ready_7864, false);
+});
+
 function fakeSupabase(rows, { failKeys = [] } = {}) {
   const reads = [];
   return {
@@ -112,6 +122,8 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
   assert.deepEqual(Object.keys(body).sort(), ["flags"]);
   assert.deepEqual(Object.keys(body.flags).sort(), [...PLAYER_VISIBLE_FLAG_KEYS].sort());
   assert.deepEqual(body.flags, {
+    auto_accept_enabled: false,
+    training_week_forecast: false,
     race_engine_v4: false,
     board_mandate_model_enabled: false,
     training_tick_per_race_day: false,
@@ -120,12 +132,15 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     training_fatigue_rules: false,
     season_matrix_mobile: false,
     training_groups: false,
+    training_history_from_ticks_6490: false,
     rider_best_role_display: false,
     training_programs: false,
     development_curve_b: false,
     stage_page_v2: false,
     training_bulk_day: false,
     academy_intake_pull_enabled: false,
+    academy_page_v2_8081: false,
+    jersey_hunt_7855: false, // #7855
 
     development_v2_aging_enabled: false,
 
@@ -142,11 +157,25 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     race_library_v2: false,
     condition_v2_race_date_training_day: false,
     stage_plan_dropped_front_7635: false,
+    tactics_ready_7864: false,
     rider_why_button: false,
+    race_page_v6: false,
+    spoiler_shield_7859: false,
     talent_marks_7879: false,
     rider_hover_card: false,
+    patch_notes_v2_8049: false, // #8049
     day_words_7725: false,
     fatigue_now_7801: false,
+    training_rotation: false,
+    training_week_priority: false,
+    training_day_override_8592: false,
+    planning_workbench: false,
+    training_train_now_instant: false,
+    training_train_now_bonus: false, // #7741
+    sale_escrow_enabled: false, // #6181
+    development_xp_model: false, // #6110 Hjaelp (binaert)
+    training_page_r5: false, // #7947 I dag R5 (binaert)
+    training_effort_levels: false, // #8570 Hjaelp (binaert)
   });
   assert.equal(f.betaLookups(), 0, "en anonym forespoergsel maa ikke slaa en bruger op");
 });
@@ -180,6 +209,8 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.deepEqual(body.flags, {
+    auto_accept_enabled: false,
+    training_week_forecast: false,
     race_engine_v4: false,
     board_mandate_model_enabled: false,
     training_tick_per_race_day: false,
@@ -188,12 +219,15 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     training_fatigue_rules: false,
     season_matrix_mobile: false,
     training_groups: false,
+    training_history_from_ticks_6490: false,
     rider_best_role_display: false,
     training_programs: false,
     development_curve_b: false,
     stage_page_v2: false,
     training_bulk_day: false,
     academy_intake_pull_enabled: false,
+    academy_page_v2_8081: false,
+    jersey_hunt_7855: false, // #7855
 
     development_v2_aging_enabled: false,
 
@@ -210,11 +244,25 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     race_library_v2: false,
     condition_v2_race_date_training_day: false,
     stage_plan_dropped_front_7635: false,
+    tactics_ready_7864: false,
     rider_why_button: false,
+    race_page_v6: false,
+    spoiler_shield_7859: false,
     talent_marks_7879: false,
     rider_hover_card: false,
+    patch_notes_v2_8049: false, // #8049
     day_words_7725: false,
     fatigue_now_7801: false,
+    training_rotation: false,
+    training_week_priority: false,
+    training_day_override_8592: false,
+    planning_workbench: false,
+    training_train_now_instant: false,
+    training_train_now_bonus: false, // #7741
+    sale_escrow_enabled: false, // #6181
+    development_xp_model: false, // #6110 Hjaelp (binaert)
+    training_page_r5: false, // #7947 I dag R5 (binaert)
+    training_effort_levels: false, // #8570 Hjaelp (binaert)
   });
 });
 
@@ -256,6 +304,8 @@ test("fejl i beta-opslaget: 500 uden flag-vaerdier, og fejlen rapporteres", asyn
 test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
   const supabase = fakeSupabase({ race_engine_v4: "beta", training_tick_per_race_day: "on" });
   assert.deepEqual(await readPlayerFeatureFlags(supabase), {
+    auto_accept_enabled: false,
+    training_week_forecast: false,
     race_engine_v4: false,
     board_mandate_model_enabled: false,
     training_tick_per_race_day: true,
@@ -264,12 +314,15 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_fatigue_rules: false,
     season_matrix_mobile: false,
     training_groups: false,
+    training_history_from_ticks_6490: false,
     rider_best_role_display: false,
     training_programs: false,
     development_curve_b: false,
     stage_page_v2: false,
     training_bulk_day: false,
     academy_intake_pull_enabled: false,
+    academy_page_v2_8081: false,
+    jersey_hunt_7855: false, // #7855
 
     development_v2_aging_enabled: false,
 
@@ -286,13 +339,29 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     race_library_v2: false,
     condition_v2_race_date_training_day: false,
     stage_plan_dropped_front_7635: false,
+    tactics_ready_7864: false,
     rider_why_button: false,
+    race_page_v6: false,
+    spoiler_shield_7859: false,
     talent_marks_7879: false,
     rider_hover_card: false,
+    patch_notes_v2_8049: false, // #8049
     day_words_7725: false,
     fatigue_now_7801: false,
+    training_rotation: false,
+    training_week_priority: false,
+    training_day_override_8592: false,
+    planning_workbench: false,
+    training_train_now_instant: false,
+    training_train_now_bonus: false, // #7741
+    sale_escrow_enabled: false, // #6181
+    development_xp_model: false, // #6110 Hjaelp (binaert)
+    training_page_r5: false, // #7947 I dag R5 (binaert)
+    training_effort_levels: false, // #8570 Hjaelp (binaert)
   });
   assert.deepEqual(await readPlayerFeatureFlags(supabase, { isBetaTester: true }), {
+    auto_accept_enabled: false,
+    training_week_forecast: false,
     race_engine_v4: true,
     board_mandate_model_enabled: false,
     training_tick_per_race_day: true,
@@ -301,12 +370,15 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_fatigue_rules: false,
     season_matrix_mobile: false,
     training_groups: false,
+    training_history_from_ticks_6490: false,
     rider_best_role_display: false,
     training_programs: false,
     development_curve_b: false,
     stage_page_v2: false,
     training_bulk_day: false,
     academy_intake_pull_enabled: false,
+    academy_page_v2_8081: false,
+    jersey_hunt_7855: false, // #7855
 
     development_v2_aging_enabled: false,
 
@@ -323,11 +395,25 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     race_library_v2: false,
     condition_v2_race_date_training_day: false,
     stage_plan_dropped_front_7635: false,
+    tactics_ready_7864: false,
     rider_why_button: false,
+    race_page_v6: false,
+    spoiler_shield_7859: false,
     talent_marks_7879: false,
     rider_hover_card: false,
+    patch_notes_v2_8049: false, // #8049
     day_words_7725: false,
     fatigue_now_7801: false,
+    training_rotation: false,
+    training_week_priority: false,
+    training_day_override_8592: false,
+    planning_workbench: false,
+    training_train_now_instant: false,
+    training_train_now_bonus: false, // #7741
+    sale_escrow_enabled: false, // #6181
+    development_xp_model: false, // #6110 Hjaelp (binaert)
+    training_page_r5: false, // #7947 I dag R5 (binaert)
+    training_effort_levels: false, // #8570 Hjaelp (binaert)
   });
 });
 
@@ -406,6 +492,16 @@ test("#7725: day_words_7725 er binaert og strengt som motoren (kun strengen on t
   }
   const on = await readPlayerFeatureFlags(fakeSupabase({ day_words_7725: "on" }));
   assert.equal(on.day_words_7725, true);
+});
+
+test("#7741: training_train_now_bonus foelger motoren: beta taender kun for beta-testere", async () => {
+  assert.ok(!PLAYER_VISIBLE_BINARY_FLAG_KEYS.includes("training_train_now_bonus"), "motoren laeser beta for beta-testere (isTrainNowBonusEnabled)");
+  assert.ok(PLAYER_VISIBLE_FLAG_KEYS.includes("training_train_now_bonus"));
+  const beta = fakeSupabase({ training_train_now_bonus: "beta" });
+  assert.equal((await readPlayerFeatureFlags(beta, { isBetaTester: true })).training_train_now_bonus, true);
+  assert.equal((await readPlayerFeatureFlags(beta, { isBetaTester: false })).training_train_now_bonus, false);
+  assert.equal((await readPlayerFeatureFlags(fakeSupabase({ training_train_now_bonus: "on" }))).training_train_now_bonus, true);
+  assert.equal((await readPlayerFeatureFlags(fakeSupabase({ training_train_now_bonus: "off" }), { isBetaTester: true })).training_train_now_bonus, false);
 });
 
 test("#7536: Hjaelp-flaget er off naar condition_model_v2 eller dens forudsaetning er off", async () => {
@@ -503,4 +599,36 @@ test("batch-laesning: null er en ugyldig besvarelse, ikke en vellykket tom liste
   assert.ok(Object.values(flags).every((value) => value === false));
   assert.equal(failures.length, 1);
   assert.match(failures[0].message, /invalid app_config response/);
+});
+
+
+test("#2176: staged auto-accept requires eligible viewer and money transport", async () => {
+  for (const stage of ["off",null]) {
+    const flags = await readPlayerFeatureFlags(fakeSupabase({ auto_accept_enabled: stage, market_commitment_6181: "on" }), { isBetaTester: true });
+    assert.equal(flags.auto_accept_enabled,false);
+  }
+  for (const prerequisite of ["off",null]) {
+    const flags = await readPlayerFeatureFlags(fakeSupabase({ auto_accept_enabled: "on", market_commitment_6181: prerequisite }));
+    assert.equal(flags.auto_accept_enabled,false);
+  }
+  assert.equal((await readPlayerFeatureFlags(fakeSupabase({auto_accept_enabled:"on",market_commitment_6181:"on"}))).auto_accept_enabled,true);
+  for (const isBetaTester of [false,true]) {
+    const flags = await readPlayerFeatureFlags(fakeSupabase({auto_accept_enabled:"beta",market_commitment_6181:"beta"}),{isBetaTester});
+    assert.equal(flags.auto_accept_enabled,isBetaTester);
+  }
+});
+
+test("Codex P2 #8376: development_xp_model er kun true, naar motoren faar en XP-model i dag", async () => {
+  const { XP_TEST_PARAMS } = await import("../lib/__fixtures__/developmentXpOffScenarios.js");
+  const START = "2026-12-01";
+  const flag = (rows, today, opts) => readPlayerFeatureFlags(fakeSupabase(rows, opts), { today: () => today }).then((f) => f.development_xp_model);
+  const full = { development_xp_model: "on", development_xp_from_date: START, development_xp_params: XP_TEST_PARAMS };
+  assert.equal(await flag({ development_xp_model: "on" }, START), false, "ingen startdato");
+  assert.equal(await flag(full, "2026-11-30"), false, "dagen foer startdatoen");
+  assert.equal(await flag(full, START), true, "paa startdatoen");
+  assert.equal(await flag(full, "2026-12-02"), true, "efter startdatoen");
+  assert.equal(await flag({ ...full, development_xp_params: undefined }, START), false, "params mangler");
+  assert.equal(await flag({ ...full, development_xp_params: {} }, START), false, "ugyldige params");
+  assert.equal(await flag(full, START, { failKeys: ["development_xp_params"] }), false, "ulaeselig raekke");
+  assert.equal(await flag({ ...full, development_xp_model: "beta" }, START), false, "binaer: beta er off");
 });

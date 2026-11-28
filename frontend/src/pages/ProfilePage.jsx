@@ -1,4 +1,6 @@
-import { useState, useEffect } from "react";
+import { invalidateTransferListings2176 } from "../lib/sharedRequestCache.js";
+import { useState, useEffect, Suspense } from "react";
+import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
@@ -40,6 +42,8 @@ import { buttonClass } from "../components/ui/buttonStyles.js";
 // #5402: fanerne og deres sektioner (ren modul, testet i ProfilePage.test.tsx).
 import { SETTINGS_TABS, resolveSettingsTab, settingsSectionId } from "../lib/settingsTabs.ts";
 import PushNotificationsCard from "../pwa/push/PushNotificationsCard.tsx"; // #6590: usynlig mens push er slukket
+// #7859: usynlig mens skjoldet er slukket. Lazy, så skjoldets kode ikke lægger vægt på første indlæsning.
+const SpoilerShieldSettingsCard = lazyWithRetry(() => import("../components/spoiler/SpoilerShieldSettingsCard.tsx"));
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -186,11 +190,12 @@ export default function ProfilePage() {
       if (!res.ok) {
         // 409 baerer den FRISKE tilstand med: fladen var uenig med serveren,
         // og serverens svar er den der vinder.
-        if (data?.state) setBetaAccess(data);
+        if (data?.state) { setBetaAccess(data); invalidateTransferListings2176(); }
         showMsg(data.error || t("errors:generic.serverError"), "error");
         return;
       }
       setBetaAccess(data);
+      invalidateTransferListings2176();
       if (action === "request") showMsg(t("beta.requested"));
       else showMsg(wasMember ? t("beta.left") : t("beta.cancelled"));
     } catch (cause) {
@@ -864,6 +869,7 @@ export default function ProfilePage() {
 
         <TabPanel value="notifications">
           <PushNotificationsCard />
+          <Suspense fallback={null}><SpoilerShieldSettingsCard /></Suspense>
           {/* Paamindelse foer udtagelsesfristen (#4983) — vises ALTID: den er ren
               UI-tilstand og afhaenger ikke af assistentens tilstand. */}
           <Card id={settingsSectionId("selection-reminder")} className="p-5 mb-4">

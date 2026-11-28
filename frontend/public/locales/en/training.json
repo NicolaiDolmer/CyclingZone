@@ -6,19 +6,43 @@
     "waiting": "Today's training runs on its own once the last race is done, from {hour}:00.",
     "ready": "Today's training is ready. Run it now, or let it run on its own."
   },
+  "trainNowMoment": {
+    "title": "Today's training",
+    "subtitle": "{date} · {count, plural, one {# rider} other {# riders}} · same order every day",
+    "skip": "Skip",
+    "openReport": "See the report",
+    "close": "Close",
+    "listLabel": "Today's training, rider by rider",
+    "age": "{age} yrs",
+    "xp": "+{xp} XP",
+    "best": "Best today",
+    "waiting": "Racing today · settles after the stage",
+    "raced": "Race day",
+    "rest": "Rest day",
+    "points": "{count, plural, one {+# point} other {+# points}}",
+    "summaryRiders": "{count, plural, one {# rider} other {# riders}}",
+    "summaryXp": "{xp} XP in total",
+    "summaryPoints": "{count, plural, one {# point earned} other {# points earned}}",
+    "summaryPaid": "{count, plural, one {# point} other {# points}} paid out from the bar",
+    "fromBar": "from the bar"
+  },
   "trainNow": {
     "button": "Train now",
     "running": "Running…",
     "helper": "Locks today's training and today's race selection. The result is the same as if you wait.",
     "helperRace": "Locks today's training and today's race selection ({race}). The result is the same as if you wait.",
+    "helperInstant": "Apply today's training now. Form and fatigue update immediately.",
     "locked": "Today's training and entries are locked. Fatigue and form update at the evening settlement.",
+    "lockedInstant": "Training is applied and form and fatigue are updated. Riders racing today are settled after their stage; the receipt shows the final change after the evening settlement.",
     "afterRace": "Riders racing today are settled after their stage.",
     "pressResult": "{trained, plural, one {# rider trained now} other {# riders trained now}}, {waiting, plural, one {# waiting for his race} other {# waiting for their race}}.",
     "pressResultAll": "{trained, plural, one {# rider trained now.} other {# riders trained now.}}",
+    "pressResultInstant": "{trained, plural, one {# rider trained} other {# riders trained}} now.{waiting, plural, =0 {} one { # of them races today; the race is settled after the stage.} other { # of them race today; the race is settled after the stage.}}",
     "settled": "Today's training is settled.",
     "previousOpen": "Yesterday's training is still being settled. Try again in a moment.",
     "noRaceDay": "There is no race day today, so there is nothing to lock.",
     "error": "Today could not be locked. Try again.",
+    "errorInstant": "Train now did not go through. Try again.",
     "planLocked": "Today's fields are locked. You can still change tomorrow.",
     "shortRace": "{race}: only {fit} of {min} fit riders selected. After Train now no rider can be added, so your team will not start.",
     "shortRaceEmpty": "{race}: no riders selected. After Train now the assistant cannot pick any, so your team will not start.",
@@ -27,7 +51,10 @@
       "title": "Your team will not start",
       "titleShort": "Your team starts with fewer riders",
       "go": "Train anyway",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "titleInstant": "Train before today's races?",
+      "bodyInstant": "Training changes your riders' form and fatigue now. That fatigue carries into today's races. Riders included in this training cannot be entered in new races today. Your existing race selections stay in place.",
+      "goNow": "Train now"
     }
   },
   "trainedToday_you": "Trained today (by you)",
@@ -78,11 +105,11 @@
   },
   "overview": {
     "label": "Today at a glance",
-    "needsDay": "Needs a day",
+    "needsDay": "No plan today",
     "racing": "Racing today",
     "training": "Training today",
     "tired": "Tired · fatigue {from}+",
-    "needsDayShort": "Needs a day",
+    "needsDayShort": "No plan",
     "racingShort": "Racing",
     "trainingShort": "Training",
     "tiredShort": "Tired",
@@ -107,7 +134,6 @@
     "colSeasonPoints": "Season pts",
     "colFatigueTonight": "Fatigue now / tonight",
     "fatigueTonightAria": "Fatigue now {now}, tonight approx. {value}. {band}",
-    "fatigueAtStart": "{now} now, approx. {value} at start",
     "selectRider": "Select {name}",
     "applyTo": "Apply to {n}",
     "bulkLead": "Set today's day for",
@@ -169,7 +195,48 @@
     "ageRoleLine": "Age {age} · {role}",
     "numbers": "{now} · {lo}-{hi} · ceiling {loft}",
     "numbersNoLoft": "{now} · {lo}-{hi}",
+    "numbersSingle": "{now} · {value}",
     "noForecastYet": "No forecast yet"
+  },
+  "developmentXp": {
+    "riders": "{count, plural, one {# rider} other {# riders}}",
+    "xpToday": "XP today",
+    "unsettled": "({count, plural, one {# settles after the stage} other {# settle after the stage}})",
+    "xp30": "XP per rider per day, 30 days",
+    "seasonPoints": "points this season",
+    "close": "close to the next point",
+    "footnote": "XP is the one development number: today and the last 30 days. Riders usually reach their top around thirty.",
+    "howItWorks": "How development works",
+    "fixtureNote": "Preview: invented riders and numbers. XP is not switched on yet.",
+    "abilitiesCol": "Abilities",
+    "colRating": "Rating",
+    "colTop": "Potential",
+    "colSeason": "Season",
+    "colXpToday": "XP today",
+    "colXp30": "XP/day, 30 d",
+    "colXp30Short": "XP/day",
+    "colNext": "Next point",
+    "openAbilities": "Abilities for {name}",
+    "afterStage": "After the stage",
+    "soFar": "so far",
+    "notYet": "Today's training has not run yet",
+    "pointToday": "+1 {ability}",
+    "xpLine": "{xp} / {price} XP",
+    "xpTitle": "{xp} of {price} XP toward the next point",
+    "dayXpToday": "today +{xp} XP",
+    "dayXpYesterday": "yesterday +{xp} XP",
+    "dayXpDated": "{date} +{xp} XP",
+    "colLatest": "Latest",
+    "colRatingSeason": "Rating, season",
+    "colNatural": "Natural type",
+    "colRoleNow": "Role now",
+    "columnsHint": "Choose the columns: the rider type as his natural type or the role he rates highest in now, and the rating's change over 30 days.",
+    "ratingSeasonTitle": "Rating change this season: now against the start of the season",
+    "colRating30": "Rating, 30 d",
+    "rating30Title": "Rating change over the last 30 days: now against 30 days ago",
+    "ability": "Ability",
+    "now": "Now",
+    "noAbilities": "No XP on any ability yet."
   },
   "injuryRisk": "High injury risk",
   "injured": "Injured: {days} day left",
@@ -284,7 +351,11 @@
     "colNow": "Now",
     "colSeason": "Season",
     "colProgress": "Progress",
+    "colLatest": "Latest",
     "nowTooltip": "The rider's current value, not the ceiling. Check the bar or the \"done\" tag to see if there's more to gain.",
+    "nowTooltipXp": "The rider's current value. The bar shows the XP toward the next point.",
+    "xpLine": "{xp} / {price} XP",
+    "xpTitle": "{xp} of {price} XP toward the next point.",
     "done": "done",
     "doneTitle": "This ability is fully developed. Training develops this rider's other abilities instead.",
     "inFocusTitle": "Trained by the current focus.",
@@ -298,6 +369,9 @@
     "yesterdayGain": "yesterday +{pct}%",
     "todayGain": "today +{pct}%",
     "datedGain": "{date} +{pct}%",
+    "yesterdayGainXp": "yesterday +{xp} XP",
+    "todayGainXp": "today +{xp} XP",
+    "datedGainXp": "{date} +{xp} XP",
     "todayContribution": "{pct}% of this bar came from today's session.",
     "datedContribution": "{pct}% of this bar came from the session on {date}."
   },
@@ -375,15 +449,23 @@
     },
     "runNow": {
       "title": "Run today's training",
-      "body": "Run now trains the whole squad today, including riders without a day: they train what your assistant picks for their type. Pressing it gives no bonus. Skip it and your assistant runs the same session automatically."
+      "body": "Run now trains the whole squad today, including riders without a day: they train what your assistant picks for their type. Skip it and your assistant runs the same session automatically."
     },
     "runTodayDayClose": {
       "title": "Run today's training",
-      "body": "Press this to run today's training now instead of waiting. It is the same training as the automatic run, with no bonus: the day also runs on its own once the last race is done."
+      "body": "Press this to run today's training now instead of waiting. The day also runs on its own once the last race is done."
     },
     "runNowDayClose": {
       "title": "Run today's training",
-      "body": "Run now trains the whole squad today, including riders without a day: they train what your assistant picks for their type. It is the same training as the automatic run, with no bonus: the day also runs on its own once the last race is done."
+      "body": "Run now trains the whole squad today, including riders without a day: they train what your assistant picks for their type. The day also runs on its own once the last race is done."
+    },
+    "runTodayDayCloseBonus": {
+      "title": "Run today's training",
+      "body": "Press this to run today's training now instead of waiting. Training you start yourself earns a small bonus; the automatic run never does. The day also runs on its own once the last race is done."
+    },
+    "runNowDayCloseBonus": {
+      "title": "Run today's training",
+      "body": "Run now trains the whole squad today, including riders without a day: they train what your assistant picks for their type. Training you start yourself earns a small bonus; the automatic run never does. The day also runs on its own once the last race is done."
     },
     "runStatus": {
       "title": "Train once a day",
@@ -427,7 +509,7 @@
     "dayTypeNote_recovery": "Fatigue drops a little. A little growth on recovery.",
     "dayTypeNote_skill": "Low load. Craft only, and it builds slowly.",
     "dayTypeNote_training": "Physical abilities, at the level of the session.",
-    "noSession_rest": "A rest day has no session. Your rider does not train, and his fatigue comes down faster than on any other day. Whatever session he was on is kept, so one click puts him back on it.",
+    "noSession_rest": "A rest day has no session. Your rider does not train, and his fatigue comes down faster than on any other day. Whatever session he was on is kept, so one click puts him back on it. Rest lowers fatigue, but form is only built by training with a suitable load.",
     "noSession_recovery": "Active recovery has no session. Your rider spins easy: fatigue comes down, though less than on a full rest day, and he gains a little on recovery. It is the only day that lowers fatigue and still develops something.",
     "level_easy": "Easy",
     "level_normal": "Medium",
@@ -454,14 +536,14 @@
     "sessionNote_echelon_drills": "Built for crosswinds. Flat gains most, positioning and durability come along for the price.",
     "sessionNote_attack_repeats": "Built for racing aggressively. Aggression gains most, punch and acceleration come along for the price.",
     "sessionNote_long_climbs": "Built for long mountain days. Climbing, tempo and endurance at an even share.",
-    "sessionNote_lead_out": "Built for the sprint train. Acceleration, flat and positioning at an even share. Top speed is not trained.",
+    "sessionNote_lead_out": "Built for the sprint train. Acceleration, flat and positioning at an even share. Sprint is not trained.",
     "sessionNote_itt_short": "Built for short time trials. Time trial and flat at an even share. Endurance is not trained.",
     "sessionNote_itt_long": "Built for long time trials. Time trial and endurance at an even share. Flat is not trained.",
     "sessionNote_cobbled_classic": "Built for the long cobbled classics. Cobbles and endurance at an even share. Positioning is not trained.",
     "sessionV3_vo2max_climb": "Mountain intervals",
     "sessionV3_vo2max_punch": "VO2max (punch)",
     "sessionNoteV3_threshold": "Time trial is no longer trained here. Tempo gains most, endurance comes along.",
-    "sessionNoteV3_sprint": "Top speed gains most, acceleration comes along.",
+    "sessionNoteV3_sprint": "Sprint gains most, acceleration comes along.",
     "session_technique": "Technique",
     "session_aero": "Aero",
     "session_loebslaere": "Race craft",
@@ -544,6 +626,12 @@
     "restSelected": "Set to rest",
     "pickHint": "Tap the riders you want to change."
   },
+  "settleAfterStage": {
+    "ran": "Run",
+    "ranTitle": "This session has run and can no longer be changed",
+    "note": "{n, plural, one {# rider's race session is settled after the stage.} other {# riders' race sessions are settled after the stage.}} Sessions that have not run can still be changed.",
+    "fatigueNow": "The fatigue shown already includes the race."
+  },
   "programs": {
     "title": "Training programs",
     "intro": "Pick a program and put it on a rider or the whole squad. It is copied into the plan, so you can change any day afterwards.",
@@ -592,18 +680,23 @@
       "recorded": "Recorded activities"
     },
     "note": {
-      "trainedNow": "Final race day, fatigue and form at the evening settlement.",
+      "trainedNow": "Training is recorded and form and fatigue are updated now. The receipt shows the final fatigue and form change after the evening settlement.",
       "complete": "All activities for this date are included. Form and fatigue are settled once for the date.",
       "pending": "This date is not fully settled yet. Final development and condition changes are still pending.",
       "reconciliation": "Some activities need reconciliation. Missing evidence is never shown as zero development.",
       "recorded": "Recorded activities are combined for this date. Older reports may not contain full progress or settlement evidence."
+    },
+    "bonus": {
+      "mark": "Train now bonus",
+      "detail": "You pressed Train now before the automatic training ran, so this rider's training got the Train now bonus."
     },
     "riderReceipts": "Rider receipts",
     "trainedNow": "{count, plural, one {Trained now · race day {range}} other {Trained now · race days {range}}}",
     "trainedNowCount": "Trained now",
     "wholePointsSoFar": "Whole ability points so far",
     "waitingForRace": "Waiting for their race",
-    "activitiesRecorded": "Race days recorded",
+    "activitiesRecorded": "Training slots recorded",
+    "conditionLater": "Shown after the evening settlement",
     "wholePoints": "Whole ability points",
     "development": "Daily development",
     "latestPassScore": "Latest session score",
@@ -631,6 +724,19 @@
     "loadErrorBody": "Nothing was changed. Your training plans are safe.",
     "retry": "Try again",
     "emptyAction": "Go to today's training"
+  },
+  "raceSource": {
+    "heading": "Where the progress came from",
+    "training": "Training",
+    "race": "Race",
+    "total": "Total",
+    "ability": "Ability",
+    "whole": "+{count} whole",
+    "barLabel": "Training {training}, race {race}",
+    "foot": "Race progress is already part of the day's total.",
+    "shareToday": "Races gave {percent}% of the squad's progress today",
+    "shareDate": "Races gave {percent}% of the squad's progress on this date",
+    "shareBar": "Training {training}%, races {race}%"
   },
   "forecast": {
     "label": "Fatigue tonight",

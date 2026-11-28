@@ -63,15 +63,14 @@ test("getTransferExecutionIssue rejects a seller that would fall below the squad
   assert.equal(issue?.minRiders, 20);
 });
 
-// #2748 · sælgeren må ikke handle sig under løbs-minimummet (8) når kontraktudløb
-// + pensionsrisiko ved næste sæsonskifte tælles med (sellerState.at_risk_count).
-test("getTransferExecutionIssue rejects a seller that would drop below MIN_RIDERS_FOR_RACE once combined risk (contract expiry + retirement) is counted", () => {
+// #8015: contract expiry and retirement risk remain informational during sales.
+test("getTransferExecutionIssue permits the last rider sale despite expiring contracts", () => {
   const issue = getTransferExecutionIssue({
     rider: { team_id: "seller-team" },
     sellerState: {
       id: "seller-team",
       division: 3,
-      future_count: 9,
+      future_count: 1,
       at_risk_count: 1,
       squad_limits: { min: 0, max: 30 },
     },
@@ -85,11 +84,8 @@ test("getTransferExecutionIssue rejects a seller that would drop below MIN_RIDER
     price: 50,
   });
 
-  // 9 (future_count) - 1 (denne handel) - 1 (risiko) = 7 < 8 → blokeret, selvom
-  // division-min (0) i sig selv ikke ville blokere (dækket af testen ovenfor).
-  assert.equal(issue?.code, "seller_squad_risk_too_small");
-  assert.equal(issue?.minRiders, 8);
-  assert.equal(issue?.projected, 7);
+  // The final owned rider may leave even when other contracts are expiring.
+  assert.equal(issue, null);
 });
 
 test("getTransferExecutionIssue tillader et salg der PRÆCIST rammer MIN_RIDERS_FOR_RACE efter kombineret risiko", () => {
@@ -612,6 +608,7 @@ function makeSupabase(db, { claimTransfer = null, claimSwap = null, beforeRiderU
     _finance: finance,
     from(table) { return builder(table); },
     rpc(name, params) {
+      if (name === "market_scope_2176") return Promise.resolve({data:(db.market_scope || []).includes(params.p_team_id),error:null});
       if (name === "team_outgoing_auction_rider_ids") {
         const ids = rowsFor(db,"auctions").filter(auction => ["active","extended"].includes(auction.status)
           && auction.current_bidder_id && auction.current_bidder_id !== params.p_team_id
@@ -620,11 +617,28 @@ function makeSupabase(db, { claimTransfer = null, claimSwap = null, beforeRiderU
           .map(auction => auction.rider_id);
         return Promise.resolve({ data: ids, error: null });
       }
-      if (name === "auto_accept_claim_transfer" && claimTransfer) {
+      if (name === "auto_accept_claim_transfer_paid" && claimTransfer) {
         return Promise.resolve({ data: claimTransfer(params), error: null });
       }
-      if (name === "auto_accept_claim_swap" && claimSwap) {
+      if (["auto_accept_claim_swap","auto_accept_claim_swap_paid"].includes(name) && claimSwap) {
         return Promise.resolve({ data: claimSwap(params), error: null });
+      }
+      if (name === "auto_accept_claim_swap") {
+        const offered = db.riders.find(rider => rider.id === params.p_offered_rider_id);
+        const requested = db.riders.find(rider => rider.id === params.p_requested_rider_id);
+        if (offered?.team_id !== params.p_proposing_team_id || requested?.team_id !== params.p_receiving_team_id) {
+          return Promise.resolve({ data: { status: "rider_state_changed" }, error: null });
+        }
+        for (const [rider, teamId, patch] of [
+          [offered, params.p_receiving_team_id, params.p_offered_patch],
+          [requested, params.p_proposing_team_id, params.p_requested_patch],
+        ]) {
+          const placement = params.p_defer_registration
+            ? { pending_team_id: teamId, updated_at: params.p_now }
+            : { team_id: teamId, pending_team_id: null, acquired_at: params.p_now };
+          Object.assign(rider, placement, patch);
+        }
+        return Promise.resolve({ data: { status: "claimed", offered_rider_id: offered.id }, error: null });
       }
       assert.equal(name, "increment_balance_with_audit");
       const key = params.p_finance_payload?.idempotency_key;
@@ -707,6 +721,72 @@ test("#2176: atomic transfer claim refusing a raced seller floor stops before ow
   assert.equal(claimed, true);
   assert.equal(db.riders.find(r => r.id === "rider-1").team_id, "seller");
   assert.equal(client._finance.length, 0);
+});
+
+for (const atomic of [false, true]) {
+  test(`#8034: a full club during ${atomic ? "atomic" : "legacy"} settlement returns a capacity error`, async () => {
+    const db = baseDb({ windowStatus: "open" });
+    db.app_config = atomic ? [{ key: "auto_accept_enabled", value: "on" }] : [];
+    db.transfer_offers.push({ id: "offer-1", rider_id: "rider-1", seller_team_id: "seller", buyer_team_id: "buyer",
+      offer_amount: 200, status: "awaiting_confirmation", buyer_confirmed: false, seller_confirmed: true });
+    const full = () => { throw new Error("club_roster_full"); };
+    const client = makeSupabase(db, atomic ? { claimTransfer: full } : { beforeRiderUpdate: full });
+    const notifications = [];
+    const notifyTeamOwner = async (...args) => notifications.push(args);
+    const result = await confirmTransferOffer({ supabase: client, offerId: "offer-1", confirmingTeamId: "buyer", notifyTeamOwner,
+      now: new Date("2026-11-24T10:00:00Z") });
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 409);
+    assert.equal(result.code, "club_roster_full");
+    assert.equal(db.transfer_offers[0].status, "withdrawn");
+    assert.deepEqual(notifications.map(([team, type, , , id, metadata]) => [team, type, id, metadata.messageCode]), [
+      ["buyer", "transfer_offer_rejected", "offer-1", "notif.transfer.issue.clubRosterFull"],
+      ["seller", "transfer_offer_rejected", "offer-1", "notif.transfer.issue.clubRosterFull"],
+    ]);
+    const retry = await confirmTransferOffer({ supabase: client, offerId: "offer-1", confirmingTeamId: "buyer", notifyTeamOwner,
+      now: new Date("2026-11-24T10:01:00Z") });
+    assert.equal(retry.ok, false);
+    assert.notEqual(retry.code, "already_confirmed");
+    assert.equal(notifications.length, 2);
+    assert.equal(db.riders.find(rider => rider.id === "rider-1").team_id, "seller");
+    assert.equal(client._finance.length, 0);
+  });
+}
+
+test("#6181: claim refusing the buyer money under the team lock stops before ownership and payment", async () => {
+  const db = baseDb({ windowStatus: "open" });
+  db.app_config = [{ key: "auto_accept_enabled", value: "on" }];
+  db.transfer_offers.push({ id: "offer-1", rider_id: "rider-1", seller_team_id: "seller", buyer_team_id: "buyer",
+    offer_amount: 200, status: "awaiting_confirmation", buyer_confirmed: false, seller_confirmed: true });
+  const client = makeSupabase(db, { claimTransfer: () => ({ status: "buyer_insufficient_balance" }) });
+  const result = await confirmTransferOffer({ supabase: client, offerId: "offer-1", confirmingTeamId: "buyer",
+    now: new Date("2026-11-09T10:00:00Z") });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "buyer_insufficient_balance");
+  assert.equal(db.riders.find(r => r.id === "rider-1").team_id, "seller");
+  assert.equal(client._finance.length, 0);
+});
+
+test("A7: a paid claim sends canonical audit payloads and skips both later payment calls", async () => {
+  const db = baseDb({ windowStatus: "open" });
+  db.app_config = [{ key: "auto_accept_enabled", value: "on" }];
+  db.transfer_offers.push({ id: "offer-1", rider_id: "rider-1", seller_team_id: "seller", buyer_team_id: "buyer",
+    offer_amount: 200, status: "awaiting_confirmation", buyer_confirmed: false, seller_confirmed: true });
+  const client = makeSupabase(db, { claimTransfer: params => {
+    assert.equal(params.p_deal_id, "offer-1");
+    assert.equal(params.p_buyer_payload.amount, -200);
+    assert.equal(params.p_buyer_payload.idempotency_key, "transfer_buyer:offer-1");
+    assert.equal(params.p_seller_payload.amount, 200);
+    assert.equal(params.p_seller_payload.idempotency_key, "transfer_seller:offer-1");
+    assert.equal(params.p_buyer_payload.source_path, "transferExecution.executeTransferOffer.buyer");
+    assert.equal(params.p_seller_payload.source_path, "transferExecution.executeTransferOffer.seller");
+    Object.assign(db.riders.find(r => r.id === "rider-1"), { team_id: "buyer", pending_team_id: null });
+    return { status: "claimed", rider_id: "rider-1", payment_handled: true };
+  } });
+  const result = await confirmTransferOffer({ supabase: client, offerId: "offer-1", confirmingTeamId: "buyer",
+    now: new Date("2026-11-10T10:00:00Z") });
+  assert.equal(result.ok, true);
+  assert.equal(client._finance.length, 0, "JavaScript must not pay after the atomic RPC");
 });
 
 test("#2176: enabled claim preserves transfer wiring for inheritance, new contract, graduation and parking", async () => {
@@ -921,6 +1001,65 @@ test("#2176: en auktion der starter under byttet stopper det før betaling", asy
   assert.equal(db.riders.find((r) => r.id === "rider-1").team_id, "seller");
   assert.equal(supabase._finance.length, 0);
   assert.equal(db.swap_offers[0].status, "withdrawn");
+});
+
+for (const [dbCode, responseCode, messageCode, text] of [
+  ["club_roster_full", "swap_club_roster_full", "swapClubRosterFull", "One of the clubs has no free places for this swap."],
+  ["swap_pending_registration", "swap_pending_registration", "swapPendingRegistration", "Wait for the earlier rider move to be registered before proposing this swap again."],
+]) {
+  test(`#8034: ${dbCode} cancels the swap and notifies both parties with the swap-specific reason`, async () => {
+    const db = lockedSwapDb();
+    const supabase = makeSupabase(db, {
+      claimSwap: () => { throw Object.assign(new Error(dbCode), { details: "seller" }); },
+    });
+    const notifications = [];
+    const result = await confirmSwapOffer({
+      supabase, swapId: "swap-1", confirmingTeamId: "buyer",
+      notifyTeamOwner: async (...args) => notifications.push(args),
+      now: new Date("2026-11-24T10:00:00Z"),
+    });
+    assert.equal(result.status, 409);
+    assert.equal(result.code, responseCode);
+    assert.equal(result.error, text);
+    assert.equal(db.swap_offers[0].status, "withdrawn");
+    assert.deepEqual(notifications.map(([team, type, , message, id, metadata]) => [team, type, message, id, metadata.titleCode, metadata.messageCode, metadata.riderId]), [
+      ["seller", "transfer_offer_rejected", text, "swap-1", "notif.transfer.issue.swapTitle", `notif.transfer.issue.${messageCode}`, "buyer-rider-1"],
+      ["buyer", "transfer_offer_rejected", text, "swap-1", "notif.transfer.issue.swapTitle", `notif.transfer.issue.${messageCode}`, "buyer-rider-1"],
+    ]);
+    assert.equal(db.riders.find(rider => rider.id === "rider-1").team_id, "seller");
+    assert.equal(db.riders.find(rider => rider.id === "buyer-rider-1").team_id, "buyer");
+    assert.equal(supabase._finance.length, 0);
+  });
+
+}
+
+test("beta cash-swap committed receipt prevents either legacy payment leg",async()=>{
+  const db=lockedSwapDb();db.app_config=[{key:"auto_accept_enabled",value:"beta"},{key:"market_commitment_6181",value:"beta"}];
+  let claims=0;
+  const client=makeSupabase(db,{claimSwap:params=>{
+    claims++;assert.equal(params.p_deal_id,"swap-1");assert.equal(params.p_cash,100);
+    assert.equal(params.p_now,"2026-11-10T10:00:00.000Z");
+    assert.equal(params.p_payment.payer_payload.idempotency_key,"swap_payer:swap-1");
+    assert.equal(params.p_payment.payee_payload.idempotency_key,"swap_receiver:swap-1");
+    db.riders.find(row=>row.id==="rider-1").team_id="buyer";
+    db.riders.find(row=>row.id==="buyer-rider-1").team_id="seller";
+    return{status:"claimed",offered_rider_id:"rider-1",payment_handled:true};
+  }});
+  const fixedNow = new Date("2026-11-10T10:00:00Z");
+  const RealDate = globalThis.Date;
+  let wallClockReads = 0;
+  globalThis.Date = class extends RealDate {
+    constructor(...args) {
+      if (!args.length) wallClockReads++;
+      super(...(args.length ? args : [fixedNow.getTime()]));
+    }
+    static now() { wallClockReads++; return fixedNow.getTime(); }
+  };
+  try {
+    const result=await confirmSwapOffer({supabase:client,swapId:"swap-1",confirmingTeamId:"buyer",now:fixedNow});
+    assert.equal(result.ok,true);assert.equal(claims,1);assert.equal(client._finance.length,0);
+    assert.equal(wallClockReads,0,"the injected swap clock must reach all time-dependent helpers");
+  } finally { globalThis.Date = RealDate; }
 });
 
 test("#2176: refunderet bytte med kontanter springer claim over, også tændt", async () => {
@@ -1711,4 +1850,49 @@ test("#4619: confirmSwapOffer sætter squad='senior' på BEGGE byttede ungdomsry
   assert.equal(movedOffered.squad, "senior", "junior-rytteren lander som senior hos modtageren");
   assert.equal(movedRequested.is_academy, false);
   assert.equal(movedRequested.squad, "senior", "U23-rytteren lander som senior hos den oprindelige ejer");
+});
+
+
+test("#2176: current auto-price conflict at atomic execution moves no rider and pays no money", async () => {
+  const db = baseDb({ windowStatus: "open" });
+  db.app_config = [{ key: "auto_accept_enabled", value: "on" }];
+  db.transfer_offers.push({ id: "boundary", rider_id: "rider-1", seller_team_id: "seller", buyer_team_id: "buyer",
+    offer_amount: 200, status: "awaiting_confirmation", buyer_confirmed: false, seller_confirmed: true });
+  const client = makeSupabase(db, { claimTransfer: params => {
+    assert.equal(params.p_price, 200);
+    return { status: "offer_at_auto_accept_price", auto_accept_price: 200, listing_id: "listing" };
+  } });
+  const result = await confirmTransferOffer({ supabase: client, offerId: "boundary", confirmingTeamId: "buyer",
+    now: new Date("2026-11-09T10:00:00Z") });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "offer_at_auto_accept_price");
+  assert.equal(db.riders.find(r => r.id === "rider-1").team_id, "seller");
+  assert.equal(client._finance.length, 0);
+  assert.equal(db.transfer_offers.find(row => row.id === "boundary").status,"withdrawn");
+  const retry = await confirmTransferOffer({supabase:client,offerId:"boundary",confirmingTeamId:"buyer",now:new Date("2026-11-09T10:00:01Z")});
+  assert.equal(retry.code,"not_awaiting_confirmation");
+  assert.equal(client._finance.length,0);
+});
+
+
+test("#2176: boundary recovery preserves a concurrently changed negotiation",async()=>{
+  for (const changed of [
+    {status:"countered",counter_amount:150,buyer_confirmed:false,seller_confirmed:false},
+    {status:"awaiting_confirmation",counter_amount:150,buyer_confirmed:true,seller_confirmed:true},
+    {status:"awaiting_confirmation",offer_amount:201,buyer_confirmed:true,seller_confirmed:true},
+  ]) {
+    const db=baseDb({windowStatus:"open"});
+    db.app_config=[{key:"auto_accept_enabled",value:"on"}];
+    const offer={id:"boundary-race",rider_id:"rider-1",seller_team_id:"seller",buyer_team_id:"buyer",offer_amount:200,counter_amount:null,status:"awaiting_confirmation",buyer_confirmed:false,seller_confirmed:true};
+    db.transfer_offers.push(offer);
+    const client=makeSupabase(db,{claimTransfer:()=>{
+      Object.assign(offer,changed);
+      return {status:"offer_at_auto_accept_price",auto_accept_price:200,listing_id:"listing"};
+    }});
+    const result=await confirmTransferOffer({supabase:client,offerId:offer.id,confirmingTeamId:"buyer",now:new Date("2026-11-09T10:00:00Z")});
+    assert.equal(result.code,"offer_at_auto_accept_price");
+    for (const [key,value] of Object.entries(changed)) assert.equal(offer[key],value);
+    assert.equal(client._finance.length,0);
+    assert.equal(db.riders.find(row=>row.id==="rider-1").team_id,"seller");
+  }
 });

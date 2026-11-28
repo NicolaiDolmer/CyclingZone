@@ -19,7 +19,7 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { focusAbilitiesFor, injuryTimeLeft } from "../../../lib/training.js";
+import { focusAbilitiesFor, injuryTimeLeft, profileFatigueValue } from "../../../lib/training.js";
 import { useTrainingCatalogV3 } from "../../../lib/useTrainingCatalogV3.ts"; // #5319
 import {
   riderHistoryFromRuns, breakthroughJumps, isBreakthrough,
@@ -32,6 +32,7 @@ import { ABILITY_CATEGORIES } from "../../../lib/abilities.js";
 import { formatDate } from "../../../lib/intl.js";
 import { copenhagenDayKey } from "../../../lib/raceCentre.js";
 import AbilityReceiptRow, { AbilityReceiptHeader } from "../../training/AbilityReceiptRow.jsx";
+import { dayXpByAbility, riderXpBars, withXpLines } from "../../../lib/xpAbilityLine.ts"; // #7947
 import FocusPanel from "../../training/FocusPanel.jsx";
 import { dayTypeForProgram, sessionForProgram } from "../../../lib/trainingDayTypes.js";
 import IconBase from "../../ui/icons/IconBase.jsx";
@@ -40,8 +41,35 @@ import { SkeletonLines } from "../../ui/Skeleton.jsx";
 import RiderTrainingScoreCard from "./RiderTrainingScoreCard.tsx";
 import InjuryChip from "../ConditionChips.jsx";
 import { useCrashOrigin } from "../useCrashOrigin.ts";
+import { useDevelopmentXpEnabled } from "../../../lib/developmentXpFlag.ts"; // #8476
+import { earnedGainTotal, earnedJumps } from "../../../lib/trainingEarnedGains.ts"; // #8476
+import I18nReadyGate from "../../I18nReadyGate.jsx"; // #8541: trainingR5 er et lazy namespace
+import EffortPickerR5, { HardRiskLine } from "../../training/r5/EffortPickerR5.tsx"; // #8541
+import {
+  effortOfLevel, planEffort, showsInjuryRisk, writeForLevel, writeForTrainingAtLevel,
+} from "../../training/r5/todayR5Model.ts"; // #8541
 
 const LOG_DAYS = 7;
+
+// #8541: niveau-ordet (Let/Mellem/Haard) fra I dag R5's eget namespace, saa profilen og
+// /training siger det samme. Rendres kun med training_effort_levels on (ellers hentes
+// namespacet aldrig). Ukendt niveau = det gamle ord, som foer.
+function EffortLevelWord({ intensity, fallback }) {
+  const { t: tR5 } = useTranslation("trainingR5");
+  const effort = effortOfLevel(intensity);
+  return effort ? tR5(`effort.${effort}`) : fallback;
+}
+
+// "Aktiv: <fokus> · <Let/Mellem/Hård> · træner <evner>" med niveau-ordet fra R5.
+function ActiveLevelLine({ t, focusLabel, intensity, abilities }) {
+  const { t: tR5 } = useTranslation("trainingR5");
+  const effort = effortOfLevel(intensity);
+  return t("profile.training.active", {
+    focus: focusLabel,
+    intensity: effort ? tR5(`effort.${effort}`) : t(`training.intensity_${intensity}`),
+    abilities,
+  });
+}
 
 const PENCIL_PATH = (
   <>
@@ -94,7 +122,7 @@ function fatigueColor(fatigue) {
 // der åbner panelet. "Hvert fokus træner …"-referencen er slettet: den stod som
 // et opslagsværk et sted man ikke vælger noget, og står nu i panelets
 // Træner-kolonne i det sekund valget træffes.
-function FocusCard({ rider, training, t, onOpenPanel, actionError }) {
+function FocusCard({ rider, training, t, onOpenPanel, actionError, levelsOn = false, onPickEffort }) {
   // Dagstype-navnene bor i `training`-namespacet (samme kilde som panelet), så
   // profilen og /training ikke kan komme til at kalde den samme dag to ting.
   const { t: tTraining } = useTranslation("training");
@@ -119,7 +147,7 @@ function FocusCard({ rider, training, t, onOpenPanel, actionError }) {
   return (
     <div className="bg-cz-card border border-cz-border rounded-cz py-[15px] px-[17px]">
       <div className="flex items-baseline justify-between gap-2 mb-[11px]">
-        <h3 className="font-display text-[17px] leading-none tracking-[0.02em] uppercase text-cz-1 m-0">
+        <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0">
           {t("profile.training.title")}
         </h3>
         {total != null && (
@@ -151,6 +179,21 @@ function FocusCard({ rider, training, t, onOpenPanel, actionError }) {
           {focus ? t("profile.training.changeFocus") : t("profile.training.chooseFocus")}
         </span>
       </button>
+
+      {/* #8541: med training_effort_levels on vaelges indsatsen her, med samme
+          vaelger og ord som I dag R5: Let | Mellem | Haard, og Hvile for sig. */}
+      {levelsOn && (
+        <div className="mb-3">
+          <EffortPickerR5
+            value={planEffort(plan)}
+            onPick={onPickEffort}
+            disabled={training.savingId === rider.id}
+            scope={`${rider.firstname} ${rider.lastname}`}
+            full
+            testId="profile-training-effort"
+          />
+        </div>
+      )}
 
       {/* #2465: fejl-overflade for gem/ryd af fokus — tidligere tavs. */}
       {actionError && (
@@ -184,7 +227,10 @@ function FocusCard({ rider, training, t, onOpenPanel, actionError }) {
                 <IconBase size={15}>{PENCIL_PATH}</IconBase>
               </span>
               <span className="text-[13px] text-cz-1 font-semibold">
-                {t("profile.training.activeRest", { focus: t(`profile.training.focus.${focus}`) })}
+                {/* #8541: Hvile er sit eget valg, uden fokus og niveau. */}
+                {levelsOn
+                  ? tTraining("dayPanel.dayType_rest")
+                  : t("profile.training.activeRest", { focus: t(`profile.training.focus.${focus}`) })}
               </span>
             </div>
             <p className="mt-1 text-2xs text-cz-2 leading-snug">{t("profile.training.restNote")}</p>
@@ -196,7 +242,14 @@ function FocusCard({ rider, training, t, onOpenPanel, actionError }) {
                 <IconBase size={15}>{PENCIL_PATH}</IconBase>
               </span>
               <span className="text-[13px] text-cz-1 font-semibold">
-                {t("profile.training.active", {
+                {levelsOn ? (
+                  <ActiveLevelLine
+                    t={t}
+                    focusLabel={t(`profile.training.focus.${focus}`)}
+                    intensity={intensity}
+                    abilities={abilitiesLabel}
+                  />
+                ) : t("profile.training.active", {
                   focus: t(`profile.training.focus.${focus}`),
                   intensity: t(`training.intensity_${intensity}`),
                   abilities: abilitiesLabel,
@@ -209,9 +262,20 @@ function FocusCard({ rider, training, t, onOpenPanel, actionError }) {
                 #3649. Fremdriften står nu pr. evne i kvitteringen ovenfor, hvor
                 den kan holdes op mod hvad rytteren faktisk fik i sæsonen. */}
             <p className="text-3xs text-cz-3">{t("profile.training.effectNote")}</p>
-            <p className="mt-2 text-2xs text-cz-2 leading-snug">
-              {t("profile.training.noRiskNote")}
-            </p>
+            {levelsOn ? (
+              /* #8541: ingen paastand om at hoejere intensitet altid vokser hurtigere.
+                 Haard traener mere og traetter mere; skaderisikoen staar kun paa Haard. */
+              <>
+                <p className="mt-2 text-2xs text-cz-2 leading-snug">{t("profile.training.levelNote")}</p>
+                {showsInjuryRisk(planEffort(plan)) && (
+                  <div className="mt-1.5"><HardRiskLine /></div>
+                )}
+              </>
+            ) : (
+              <p className="mt-2 text-2xs text-cz-2 leading-snug">
+                {t("profile.training.noRiskNote")}
+              </p>
+            )}
           </>
         )}
 
@@ -275,7 +339,7 @@ function SeasonReceiptCard({ rider, training, progress, trainingHistory, t }) {
   // <dato>" i begge. Kun den ikke-begyndte sæson siger "Starter <dato>".
   const seasonBegun = seasonRunning || seasonState === SEASON_RECEIPT_NO_DAYS;
   const seasonNoteKey = seasonRunning && seasonGains == null ? "receipt.pending" : SEASON_RECEIPT_NOTE_KEY[seasonState] ?? "receipt.pending";
-  const rowsByAbility = Object.fromEntries(
+  const receiptRows = Object.fromEntries(
     abilityReceipt(ABILITY_CATEGORIES.flatMap((c) => c.keys), {
       abilities: rider.abilities,
       progress,
@@ -287,11 +351,16 @@ function SeasonReceiptCard({ rider, training, progress, trainingHistory, t }) {
       gainDay,
     }).map((row) => [row.ability, row]),
   );
+  // #7947: under XP "x / y XP" i stedet for procent (null = XP slukket, dagens visning).
+  const xpBars = riderXpBars(training.xpBar, rider.id);
+  const rowsByAbility = xpBars
+    ? Object.fromEntries(withXpLines(Object.values(receiptRows), xpBars, dayXpByAbility(dayRow?.activities ?? runRow?.activities)).map((row) => [row.ability, row]))
+    : receiptRows;
 
   return (
     <div className="bg-cz-card border border-cz-border rounded-cz py-[15px] px-[17px]">
       <div className="flex items-baseline justify-between gap-2 mb-[11px]">
-        <h3 className="font-display text-[17px] leading-none tracking-[0.02em] uppercase text-cz-1 m-0">
+        <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0">
           {tTraining("receipt.title")}
         </h3>
         {seasonStart && seasonState !== SEASON_RECEIPT_UNKNOWN && (
@@ -311,12 +380,14 @@ function SeasonReceiptCard({ rider, training, progress, trainingHistory, t }) {
               {t(`stats.categories.${cat.key}`)}
             </span>
             <div className="mt-[5px]">
-              <AbilityReceiptHeader />
+              {/* #7947 (ejer 20/11): under XP er en sæson uden tal ingen kolonne. */}
+              <AbilityReceiptHeader xp={xpBars != null} season={seasonGains != null} />
               {cat.keys.map((key) => (
                 <AbilityReceiptRow
                   key={key}
                   row={rowsByAbility[key]}
                   inFocus={!!focusAbilities?.has(key)}
+                  season={seasonGains != null}
                 />
               ))}
             </div>
@@ -338,7 +409,9 @@ function SeasonReceiptCard({ rider, training, progress, trainingHistory, t }) {
 }
 
 // ── Daglig træningslog (sidste 7 dage) ──────────────────────────────────────────
-function DailyLogCard({ riderId, runs, t }) {
+// #8476: `xp` = XP-kontakten er taendt. Saa taeller kun point tjent paa datoen (point
+// betalt fra bjaelken er ikke dagens traening), og skarp/flad dag findes ikke.
+function DailyLogCard({ riderId, runs, t, xp = false, levelsOn = false }) {
   const { t: tTraining } = useTranslation("training");
   // Kun dage inden for de sidste 7 KALENDERDAGE, så overskriften er sand selv for
   // en nyligt købt rytter der ikke indgik i hver dags kørsel.
@@ -347,7 +420,7 @@ function DailyLogCard({ riderId, runs, t }) {
     .slice(0, LOG_DAYS);
   return (
     <div className="bg-cz-card border border-cz-border rounded-cz py-[15px] px-[17px]">
-      <h3 className="font-display text-[17px] leading-none tracking-[0.02em] uppercase text-cz-1 m-0 mb-[9px]">
+      <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0 mb-[9px]">
         {t("profile.training.log.title")}
       </h3>
       {entries.length === 0 ? (
@@ -356,7 +429,7 @@ function DailyLogCard({ riderId, runs, t }) {
         entries.map(({ tick_date, row }) => {
           const isRest = !row.intensity || row.intensity === "rest";
           // #6111: en uafregnet dato viser sine gemte loebsdages gevinster (#6027).
-          const jumps = breakthroughJumps(row.trained_now ?? row);
+          const jumps = xp ? earnedJumps(row, row.trained_now ?? row) : breakthroughJumps(row.trained_now ?? row);
           const focusLabel = row.focus ? t(`profile.training.focus.${row.focus}`) : "—";
           const intensityLabel = t(`training.intensity_${isRest ? "rest" : row.intensity}`);
           let result;
@@ -373,10 +446,10 @@ function DailyLogCard({ riderId, runs, t }) {
             // Flere evner samme dag: opsummér så den kompakte række ikke flyder over.
             result = t("profile.training.log.gains", { count: jumps.reduce((s, j) => s + j.n, 0) });
             resultClass = "text-cz-success";
-          } else if (row.status === "over") {
+          } else if (!xp && row.status === "over") {
             result = t("profile.training.log.sharp");
             resultClass = "text-cz-success";
-          } else if (row.status === "under") {
+          } else if (!xp && row.status === "under") {
             result = t("profile.training.log.flat");
           } else {
             result = "—";
@@ -386,7 +459,7 @@ function DailyLogCard({ riderId, runs, t }) {
               <span className="font-mono text-2xs text-cz-3 flex-none w-[42px]">{dayLabel(tick_date, t)}</span>
               <span className="text-[12px] text-cz-1 flex-1 min-w-0 truncate">
                 {focusLabel}
-                <span className="text-cz-3"> · {intensityLabel}</span>
+                <span className="text-cz-3"> · {levelsOn && !isRest ? <EffortLevelWord intensity={row.intensity} fallback={intensityLabel} /> : intensityLabel}</span>
               </span>
               <span className={`text-2xs flex-none text-right ${resultClass}`}>{result}</span>
             </div>
@@ -398,25 +471,27 @@ function DailyLogCard({ riderId, runs, t }) {
 }
 
 // ── 30-dages trænings-trend (midlertidig erstatning for Træningsscore) ───────────
-function TrendCard({ riderId, runs, t }) {
+// #8476: under XP taeller gennembrud kun dage med point tjent ved traening, og feltet
+// "Skarpe dage" findes ikke.
+function TrendCard({ riderId, runs, t, xp = false }) {
   const entries = riderHistoryFromRuns(runs, riderId);
   let trained = 0, breakthroughs = 0, sharp = 0;
   for (const { row } of entries) {
     if (!row.injured && row.intensity && row.intensity !== "rest") trained++;
-    if (isBreakthrough(row.trained_now ?? row)) breakthroughs++;
+    if (xp ? earnedGainTotal(row, row.trained_now ?? row) > 0 : isBreakthrough(row.trained_now ?? row)) breakthroughs++;
     if (row.status === "over") sharp++;
   }
   const tiles = [
     { value: trained, label: t("profile.training.trend.trained") },
     { value: breakthroughs, label: t("profile.training.trend.breakthroughs") },
-    { value: sharp, label: t("profile.training.trend.sharp") },
+    ...(xp ? [] : [{ value: sharp, label: t("profile.training.trend.sharp") }]),
   ];
   return (
     <div className="bg-cz-card border border-cz-border border-l-2 border-l-cz-border rounded-cz py-[15px] px-[17px]">
       <span className="font-mono text-3xs font-bold uppercase tracking-[0.12em] text-cz-accent-t">
         {t("profile.training.trend.title")}
       </span>
-      <div className="grid grid-cols-3 gap-2 mt-2.5">
+      <div className={`grid ${xp ? "grid-cols-2" : "grid-cols-3"} gap-2 mt-2.5`}>
         {tiles.map((tile) => (
           <div key={tile.label}>
             <div className="font-mono tabular-nums text-2xl font-bold leading-none text-cz-1">{tile.value}</div>
@@ -441,7 +516,7 @@ function FormCard({ riderId, condition, t }) {
   if (!condition) {
     return (
       <div className="bg-cz-card border border-cz-border rounded-cz py-[15px] px-[17px]">
-        <h3 className="font-display text-[17px] leading-none tracking-[0.02em] uppercase text-cz-1 m-0 mb-[9px]">
+        <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0 mb-[9px]">
           {t("profile.training.form.title")}
         </h3>
         <p className="text-[12px] text-cz-3 py-1">{t("profile.training.form.pending")}</p>
@@ -449,13 +524,14 @@ function FormCard({ riderId, condition, t }) {
     );
   }
   const form = condition.form ?? 0;
-  const fatigue = condition.fatigue ?? 0;
+  // #7801: ukendt traethed lige nu (kontakten taendt) = streg og tom bjaelke, aldrig 0.
+  const fatigue = profileFatigueValue(condition);
   // #5462: loebsdage naar backenden har skrevet dem, ellers kalenderdage som foer.
   const injury = injuryTimeLeft(condition);
   const days = injury.count;
   return (
     <div className="bg-cz-card border border-cz-border rounded-cz py-[15px] px-[17px]">
-      <h3 className="font-display text-[17px] leading-none tracking-[0.02em] uppercase text-cz-1 m-0 mb-[9px]">
+      <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0 mb-[9px]">
         {t("profile.training.form.title")}
       </h3>
       <div className="flex flex-col gap-[11px]">
@@ -471,10 +547,10 @@ function FormCard({ riderId, condition, t }) {
         <div>
           <div className="flex justify-between mb-1.5">
             <span className="text-[12px] text-cz-2">{t("condition.fatigue")}</span>
-            <span className={`font-mono font-bold text-[13px] ${fatigueColor(fatigue)}`}>{fatigue}</span>
+            <span className={`font-mono font-bold text-[13px] ${fatigue === null ? "text-cz-3" : fatigueColor(fatigue)}`}>{fatigue ?? "—"}</span>
           </div>
           <div className="relative h-1.5 bg-cz-subtle rounded-full" aria-hidden="true">
-            <div className="absolute left-0 top-0 h-full rounded-full bg-cz-warning/80" style={{ width: `${clamp(fatigue)}%` }} />
+            <div className="absolute left-0 top-0 h-full rounded-full bg-cz-warning/80" style={{ width: `${fatigue === null ? 0 : clamp(fatigue)}%` }} />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
@@ -502,7 +578,7 @@ function NoticeCard({ title, body }) {
       <span className="text-cz-3 inline-flex">
         <IconBase size={26} strokeWidth={1.7}>{LOCK_PATH}</IconBase>
       </span>
-      <h3 className="font-display text-[17px] leading-none tracking-[0.02em] uppercase text-cz-1 mt-[11px] mb-[5px]">{title}</h3>
+      <h3 className="text-[15px] font-semibold leading-tight text-cz-1 mt-[11px] mb-[5px]">{title}</h3>
       <p className="text-[12.5px] text-cz-2 max-w-[42ch] mx-auto leading-relaxed">{body}</p>
     </div>
   );
@@ -518,12 +594,40 @@ export default function RiderTrainingTab({ rider, training, trainingHistory, pro
   // #2465: setPlan/clearPlan returnerer eksplicit {ok, error} — en fejl
   // (udløbet session, netværk, backend-afvisning) skal vises, ikke forsvinde.
   const [actionError, setActionError] = useState(null);
+  const developmentXp = useDevelopmentXpEnabled(); // #8476
+
+  // #8541: training_effort_levels (feltet `effortLevels` i traeningssvaret). Off = fanen som i dag.
+  const levelsOn = training.effortLevels === true;
+  // #8541 (Codex P2): trykkede rytteren Haard uden en kendt session, aabnes panelet; saa skal
+  // den valgte session gemmes paa det niveau han trykkede, ikke paa dagens gamle.
+  const [pendingEffort, setPendingEffort] = useState(null);
+  function closePanel() {
+    setPanelOpen(false);
+    setPendingEffort(null);
+  }
 
   async function handlePanelSave(dayType, session) {
     setActionError(null);
-    const result = await training.setPlan(rider.id, dayType, session);
+    // #8541: et valg af traening aendrer ikke dagens niveau (som i I dag R5).
+    const keep = levelsOn && session && (dayType === "training" || dayType === "skill")
+      ? writeForTrainingAtLevel(session, pendingEffort ?? planEffort(training.planFor(rider.id)))
+      : null;
+    const effort = keep?.kind === "write" ? keep.effort : null;
+    const result = await training.setPlan(rider.id, dayType, session, effort);
     if (result && !result.ok) setActionError(result.error || "failed");
-    else setPanelOpen(false);
+    else closePanel();
+  }
+  // #8541: et tryk paa Let/Mellem/Haard/Hvile. Kendes ingen session til Haard, aabnes
+  // sessionsvaelgeren i stedet for at gaette (samme regel som I dag R5).
+  async function handleEffortPick(effort) {
+    setActionError(null);
+    const w = writeForLevel(effort, {
+      storedFocus: training.planFor(rider.id)?.focus ?? null,
+      assistantFocus: training.smartDefaultFocus?.[rider.id] ?? null,
+    });
+    if (w.kind === "pick") { setPendingEffort(effort); setPanelOpen(true); return; }
+    const result = await training.setPlan(rider.id, w.dayType, w.session, w.effort);
+    if (result && !result.ok) setActionError(result.error || "failed");
   }
   async function handlePanelClear() {
     setActionError(null);
@@ -561,7 +665,7 @@ export default function RiderTrainingTab({ rider, training, trainingHistory, pro
   const condition = training.condition?.[rider.id] ?? null;
   const plan = training.planFor(rider.id);
 
-  return (
+  const body = (
     <div className="flex flex-col gap-[13px]">
       {/* #3709 trin 1: kvitteringen står øverst. "Det der fylder mest skal være
           dét rytteren fik" — en kvittering kan ikke være løgn, en forudsigelse
@@ -580,16 +684,18 @@ export default function RiderTrainingTab({ rider, training, trainingHistory, pro
             training={training}
             t={t}
             actionError={actionError}
-            onOpenPanel={() => setPanelOpen(true)}
+            onOpenPanel={() => { setPendingEffort(null); setPanelOpen(true); }}
+            levelsOn={levelsOn}
+            onPickEffort={handleEffortPick}
           />
-          <DailyLogCard riderId={rider.id} runs={runs} t={t} />
+          <DailyLogCard riderId={rider.id} runs={runs} t={t} xp={developmentXp} levelsOn={levelsOn} />
         </div>
         <div className="flex flex-col gap-[13px] min-w-0">
           {/* #4851: kortet erstatter 30-dages-boksen naar flaget er on. */}
           {scoreVisible ? (
             <RiderTrainingScoreCard score={riderScore} t={t} />
           ) : (
-            <TrendCard riderId={rider.id} runs={runs} t={t} />
+            <TrendCard riderId={rider.id} runs={runs} t={t} xp={developmentXp} />
           )}
           <FormCard riderId={rider.id} condition={condition} t={t} />
         </div>
@@ -601,7 +707,7 @@ export default function RiderTrainingTab({ rider, training, trainingHistory, pro
           kolonnen frem for at vise et opfundet tal. */}
       <FocusPanel
         open={panelOpen}
-        onClose={() => setPanelOpen(false)}
+        onClose={closePanel}
         rider={rider}
         badges={[rider.is_academy && "academy", injuryTimeLeft(condition).count > 0 && "injured"]}
         focus={plan?.focus ?? null}
@@ -614,5 +720,14 @@ export default function RiderTrainingTab({ rider, training, trainingHistory, pro
         onClear={handlePanelClear}
       />
     </div>
+  );
+
+  // #8541: niveau-ordene bor i et lazy namespace; fanen tegnes foerst naar det er hentet.
+  // Kontakten off: ingen gate, fanen er praecis som foer.
+  if (!levelsOn) return body;
+  return (
+    <I18nReadyGate ns="trainingR5" fallback={<div className="bg-cz-card border border-cz-border rounded-cz p-5" role="status" aria-label={t("profile.training.loading")}><SkeletonLines lines={4} /></div>}>
+      {body}
+    </I18nReadyGate>
   );
 }

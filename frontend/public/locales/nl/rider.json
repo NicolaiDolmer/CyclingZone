@@ -25,6 +25,7 @@
     "retireRisk": "Groot risico op pensioen: renners stoppen meestal tussen 36 en 40 jaar",
     "contractExpiring": "Het contract loopt af bij de volgende seizoenswissel: deze renner wordt transfervrij tenzij het contract eerst wordt verlengd",
     "junior": "Juniorenrenner (in je juniorenselectie)",
+    "leavesAfter": "Vertrekt na {race}",
     "label": {
       "u23": "U23",
       "u25": "U25",
@@ -55,8 +56,8 @@
     "watchlistToggleFailed": "Je volglijst kon niet worden bijgewerkt. Probeer het opnieuw.",
     "compare": "⇄ Vergelijken",
     "compareTitle": "Vergelijken met andere renners",
-    "watchlistCount": "👁 {count, plural, one {1 manager volgt deze renner} other {# managers volgen deze renner}}",
-    "visitors": "👀 {count, plural, one {1 unieke bezoeker} other {# unieke bezoekers}} (7d)",
+    "watchlistCount": "{count, plural, one {1 manager volgt deze renner} other {# managers volgen deze renner}}",
+    "visitors": "{count, plural, one {1 unieke bezoeker} other {# unieke bezoekers}} (7d)",
     "visitors24h": "{count, plural, one {1 in de laatste 24u} other {# in de laatste 24u}}",
     "visitorsNew": "Nieuw",
     "visitorsTrendUp": "{pct}% hoger dan de vorige 7 dagen",
@@ -74,7 +75,7 @@
     "freeAgent": "Transfervrij",
     "nextSeasonPrefix": "Binnenkomend:",
     "pendingTransfer": "Sluit zich aan bij {team} zodra zijn huidige etappekoers is afgelopen",
-    "activeAuctionBadge": "⚡ Actieve veiling",
+    "activeAuctionBadge": "Actieve veiling",
     "highestBidLabel": "Hoogste bod: {amount} CZ$",
     "valueLabel": "Waarde CZ$",
     "contractSalary": "Salaris CZ$",
@@ -87,7 +88,7 @@
     "newValueBetaTooltip": "Voorbeeld van de komende waardering op basis van vaardigheden. Wordt nog niet gebruikt voor kopen, verkopen of salaris."
   },
   "blocked": {
-    "pendingTransfer": "🔒 De renner is verhandeld en sluit zich bij zijn nieuwe team aan zodra zijn huidige etappekoers is afgelopen. Tot dan kan hij niet opnieuw worden verhandeld.",
+    "pendingTransfer": "De renner is verhandeld en sluit zich bij zijn nieuwe team aan zodra zijn huidige etappekoers is afgelopen. Tot dan kan hij niet opnieuw worden verhandeld.",
     "retired": "De renner is gestopt en kan niet worden verhandeld.",
     "errorFallback": "Er ging iets mis"
   },
@@ -136,6 +137,7 @@
       "effectNote": "wordt dagelijks bijgewerkt",
       "noRiskNote": "Hogere intensiteit groeit sneller, zonder risico op verlies van voortgang.",
       "restNote": "Geen groei van vaardigheden op een rustdag. De vermoeidheid herstelt.",
+      "levelNote": "Zwaar traint meer, maar vermoeit meer. Licht en Gemiddeld sparen de krachten.",
       "emptyFocus": "Kies een focus om training toe te wijzen.",
       "actionErrorGeneric": "Opslaan is niet gelukt. Probeer het over een moment opnieuw.",
       "actionErrors": {
@@ -359,8 +361,7 @@
       "eyebrowOther": "Scoutingrapport",
       "provenanceNamed": "Beoordeeld door {name} · Scout van niveau {tier}",
       "provenanceDefault": "Beoordeeld door de standaardscout van je team (rating {overall})",
-      "recalcNote": "De band laat zien waar hij met jouw training realistisch naartoe gaat. Hij weerspiegelt de nauwkeurigheid van je HUIDIGE scout en wordt herberekend wanneer je scout verandert, maar de echte vaardigheden van de renner worden nooit geraakt. Een betere scout maakt het bereik smaller, maar het is geen garantie: de ware waarde kan af en toe net buiten de band vallen.",
-      "notScoutedTitle": "Niet gescout",
+      "recalcNote": "De prognose weerspiegelt de precisie van je HUIDIGE scout en wordt opnieuw berekend telkens als je van scout wisselt, maar de echte vaardigheden van de renner veranderen nooit. Een betere scout maakt hem preciezer, maar het is geen garantie.",
       "notScoutedBody": "Je kent het potentieel van deze renner nog niet. Gebruik een scoutplek om de eerste inschatting van je scout over hem te krijgen.",
       "potentialLabel": "Potentieel",
       "headline_keep_and_develop": "Houden & ontwikkelen",
@@ -390,10 +391,11 @@
       "naturalRolesLabel": "Zijn natuurlijke rollen",
       "otherRolesNaturalLabel": "Andere rollen",
       "otherRolesNote": "Rollen delen vaardigheden. De volgorde hier is een schatting.",
-      "typesLegendNoLoft": "Volle balk = niveau van vandaag. Gearceerde band = waar hij met jouw training realistisch naartoe gaat: de onderkant is gestaag maar ongericht werk, de bovenkant is elke dag gerichte focus. Potentieel bepaalt hoe snel hij daar komt. Het is een schatting, geen garantie, en geen scout kent een renner exact. Ratings zijn vergelijkbaar tussen rollen - hetzelfde getal betekent overal hetzelfde niveau.",
-      "precisionNext": "Het volgende scoutniveau maakt de band smaller, van ±{half} naar ±{next} punten.",
-      "precisionUseless": "Nog een niveau zou de band voor je huidige hoofdscout (±{half} punten) niet zichtbaar smaller maken. Een betere hoofdscout wel.",
-      "precisionAtMax": "Smaller wordt de band door scouting niet. De breedte van de band hangt nu af van de rating van je hoofdscout (±{half} punten).",
+      "typesLegendNoLoft": "Volle balk = niveau van vandaag. De markering = de prognose voor het type: waar hij naar verwachting eindigt op zijn top. Het is een schatting, geen garantie, en geen scout kent een renner precies. Ratings zijn vergelijkbaar tussen rollen: hetzelfde getal betekent overal hetzelfde niveau.",
+      "typesPaceNote": "Elk getal volgt dezelfde regel als de prognose bovenaan: houdt hij zijn huidige tempo vast, dan eindigt hij rond hier op zijn top. Jouw schatting van het potentieel bepaalt hoe ver hij kan komen.",
+      "precisionNext": "Het volgende scoutniveau maakt de prognose preciezer: van ±{half} naar ±{next} punten.",
+      "precisionUseless": "Nog een niveau zou de prognose niet zichtbaar preciezer maken met je huidige hoofdscout (±{half} punten). Een betere hoofdscout wel.",
+      "precisionAtMax": "Preciezer krijgt scouting hem niet. De precisie hangt nu af van de rating van je hoofdscout (±{half} punten).",
       "capsMissingTitle": "Rapport onvolledig",
       "capsMissingBody": "Voor deze renner zijn nog geen verwachtingsgegevens beschikbaar, dus de vooruitblik per type kan niet worden getoond.",
       "scoutFailed": "De scout kon niet worden gestuurd. Probeer het over een moment opnieuw.",
@@ -474,6 +476,9 @@
         "thisSeason": "{delta} dit seizoen",
         "abilityPoints": "Gewonnen vaardigheidspunten",
         "trackedSince": "Bijgehouden sinds"
+      },
+      "xp": {
+        "title": "Vaardigheden en XP"
       },
       "reading": {
         "title": "Duiding",
@@ -722,13 +727,13 @@
     }
   },
   "auctionPanel": {
-    "activeLabel": "⚡ Actieve veiling",
+    "activeLabel": "Actieve veiling",
     "badges": {
       "leading": "Jij staat aan de leiding",
       "selling": "Jij verkoopt",
       "outbid": "Je bent overboden",
-      "extended": "⚡ Verl.",
-      "flash": "⚡ Flash"
+      "extended": "Verl.",
+      "flash": "Flash"
     },
     "highestBid": "Hoogste bod",
     "leaderFallback": "",
@@ -760,7 +765,7 @@
       "saveAria": "Limiet voor automatisch bieden opslaan",
       "cancelAria": "Bewerken van automatisch bod annuleren",
       "error": "Fout",
-      "saved": "✓"
+      "saved": "Opgeslagen"
     },
     "riderNameFallback": "renner"
   },
@@ -779,7 +784,7 @@
       "free": "Veiling starten (transfervrije renner)"
     },
     "flash": {
-      "label": "⚡ Flitsveiling (30 min)",
+      "label": "Flitsveiling (30 min)",
       "hint": "Deadline Day: eindigt precies 30 minuten na de start"
     },
     "end": {
@@ -789,7 +794,7 @@
     },
     "buttons": {
       "start": "Veiling starten",
-      "startFlash": "⚡ Flitsveiling starten",
+      "startFlash": "Flitsveiling starten",
       "loading": "..."
     },
     "priceError": "De startprijs moet minstens gelijk zijn aan de waarde ({amount} CZ$)",
@@ -803,8 +808,8 @@
     "submit": "Aanbieding versturen",
     "sending": "Versturen...",
     "toast": {
-      "success": "✅ Aanbieding verstuurd!",
-      "errorPrefix": "❌"
+      "success": "Aanbieding verstuurd!",
+      "errorPrefix": "Fout:"
     }
   },
   "sellRider": {
@@ -821,11 +826,19 @@
     "confirmRemove": "Ja, verwijderen",
     "cancel": "Annuleren",
     "toast": {
-      "listed": "✅ Te koop gezet!",
-      "priceUpdated": "✅ Vraagprijs bijgewerkt",
-      "removed": "✅ Van de transferlijst gehaald",
-      "errorPrefix": "❌"
-    }
+      "listed": "Te koop gezet!",
+      "priceUpdated": "Vraagprijs bijgewerkt",
+      "removed": "Van de transferlijst gehaald",
+      "errorPrefix": "Fout:",
+      "autoNotSaved": "De autoprijs is niet opgeslagen:"
+    },
+    "editPrices": "Prijzen aanpassen",
+    "submitUpdatePrices": "Prijzen bijwerken",
+    "autoLabel": "Autoprijs (CZ$), optioneel",
+    "autoHelp": "Een koper die de auto-accepteerprijs kan zien, kan een openbare veiling starten door die prijs of meer te bieden. De koper kiest de duur (30 min tot 24 uur actieve tijd). De verkoop is bindend voor jou.",
+    "autoInvalid": "De autoprijs moet minstens de vraagprijs zijn.",
+    "autoStatus": "Autoprijs {amount} CZ$",
+    "autoEditHint": "Bestaande biedingen worden nooit een veiling. Lopende onderhandelingen op of boven de nieuwe prijs kunnen niet meer worden geaccepteerd als de koper de auto-accepteerprijs kan zien."
   },
   "manage": {
     "extend": {
@@ -856,7 +869,10 @@
       "working": "Vrijgeven…",
       "cancel": "Annuleren",
       "success": "Renner vrijgegeven.",
-      "errorPrefix": "Vrijgeven is niet gelukt:"
+      "errorPrefix": "Vrijgeven is niet gelukt:",
+      "pendingLine": "Hij rijdt {race}. Hij verlaat je ploeg na de laatste etappe. De vergoeding wordt nu afgeschreven en het ontslag kan niet ongedaan worden gemaakt.",
+      "pendingSuccess": "{rider} wordt na {race} vrijgegeven. De vergoeding van {fee} CZ$ is afgeschreven.",
+      "pendingRaceFallback": "de etappekoers"
     },
     "move": {
       "button": "Selectie wisselen",
@@ -875,12 +891,12 @@
     "submit": "Ruil versturen",
     "sending": "Versturen...",
     "toast": {
-      "success": "✅ Ruil voorgesteld!",
-      "errorPrefix": "❌"
+      "success": "Ruil voorgesteld!",
+      "errorPrefix": "Fout:"
     }
   },
   "celebration": {
-    "title": "Je hebt de veiling gewonnen! 🏆",
+    "title": "Je hebt de veiling gewonnen!",
     "subtitle": "De renner zit nu in je team"
   },
   "compare": {
@@ -923,11 +939,6 @@
     "levelTitle": "Scoutingniveau. Hoger is nauwkeuriger, tot de nauwkeurigheidsgrens van je eigen scout",
     "potentialBandTitle": "Verwacht niveau als {role}: {lo}-{hi}.",
     "potentialBandSubtitle": "Waar hij met jouw training realistisch uitkomt. Altijd een bereik, geen scout kent een renner exact.",
-    "loftShort": "plafond {value}",
-    "loftTitle": "Plafond van de rol: tot {value}. Elke {role} deelt hetzelfde plafond, potentieel bepaalt hoe snel hij ernaartoe klimt.",
-    "loftPastPeakShort": "plafond {value} · over zijn hoogtepunt heen",
-    "loftPastPeakTitle": "Het vakplafond van de rol is {value}. Hij is over zijn hoogtepunt heen en ontwikkelt zich niet meer richting dat plafond - de voorspelling toont waar hij echt uitkomt.",
-    "notScouted": "Niet gescout",
     "scoutToReveal": "Potentieel blijft verborgen tot je deze renner scout",
     "pendingTitle": "Je scout werkt al aan deze renner",
     "pendingShort": "Rapport over ~{minutes} min",
@@ -988,7 +999,8 @@
     "noSlots": "Geen focusplekken meer dit seizoen",
     "current": "Huidige focus",
     "tradeoff": "Andere vaardigheden groeien iets langzamer.",
-    "intensity_recovery": "Herstel"
+    "intensity_recovery": "Herstel",
+    "intensity_race": "Koers"
   },
   "championJersey": {
     "world": {

@@ -1,13 +1,13 @@
 import { SALARY_RATE_PRODUCTION } from "./economyConstants.js";
 import { normalizeSupabaseErrorMessage } from "./supabaseErrorNormalize.js";
-import { applySeniorSquadFilter } from "./squads.js";
+import { applySeniorSquadFilter, CLUB_RIDER_CAP, SQUAD_CAPS } from "./squads.js";
 
 // #838: ét fælles roster-loft for alle divisioner. Max er ensrettet til 30.
 // Roster-FLOOR fjernet 2026-06-05: ingen division kræver længere et minimum
 // antal ryttere — en manager kan sælge/afgive helt ned til 0. Hard-cap'en
 // (max) er uændret. min=0 gør getOutgoingSquadViolation til en no-op og
 // deaktiverer squadEnforcement-cron'ens under-min auto-køb + bøde.
-export const MAX_SQUAD_SIZE = 30;
+export const MAX_SQUAD_SIZE = SQUAD_CAPS.senior;
 
 export const MARKET_SQUAD_LIMITS = {
   1: { min: 0, max: MAX_SQUAD_SIZE },
@@ -24,6 +24,17 @@ export const MARKET_SQUAD_LIMITS = {
 export const TRANSFER_WINDOW_SOFT_CAP_BUFFER = 2;
 
 export const MIN_RIDERS_FOR_RACE = 8;
+
+// #8015 (ejer 11/11): "Spillere skal have frihed." Salg, auktion, auto-accept,
+// bytte og fyring må tage truppen helt ned til 0, også når kontrakter udløber
+// ved sæsonskiftet. Gulvet er derfor 0; advarsler om for få løbsryttere vises
+// stadig som information (seasonTransitionNotice, squadBelowMinimumCheck).
+export const SELLER_SQUAD_FLOOR = 0;
+
+/** Risiko-ryttere tæller kun mod gulvet, når der er et gulv (#8015). */
+export function sellerFloorRiskIds(riders) {
+  return SELLER_SQUAD_FLOOR > 0 ? (riders || []).map((r) => r.id) : [];
+}
 
 // #1101 cutover: værdi kommer fra DB-kolonnen market_value (GENERATED fra
 // base_value + prize_earnings_bonus). Fallback spejler DB'ens
@@ -209,7 +220,7 @@ export async function getTeamMarketState(supabase, teamId) {
       .eq("id", teamId)
   );
 
-  const [riderCount, pendingCount, outgoingCount] = await Promise.all([
+  const [riderCount, pendingCount, outgoingCount, clubCount] = await Promise.all([
     // #1308: akademiryttere tæller ikke mod senior-cap
     // #2748: pensionerede ryttere heller ikke — de frigives ved sæsonskiftet
     // (retirementRelease.js), og må ikke optage en cap-plads i vinduet imellem
@@ -246,6 +257,8 @@ export async function getTeamMarketState(supabase, teamId) {
         .not("pending_team_id", "is", null)
         .neq("pending_team_id", teamId)
     ),
+    expectCount(supabase.from("riders").select("id", { count: "exact", head: true })
+      .or(`team_id.eq.${teamId},pending_team_id.eq.${teamId}`).eq("is_retired", false)),
   ]);
 
   const squadLimits = getSquadLimits(team.division);
@@ -257,6 +270,7 @@ export async function getTeamMarketState(supabase, teamId) {
   return {
     ...team,
     rider_count: riderCount,
+    club_count: clubCount,
     pending_count: pendingCount,
     outgoing_count: outgoingCount,
     // total_count beholdes som legacy felt (current + pending, uden
@@ -281,7 +295,11 @@ export function getIncomingSquadViolation(
   // capacity, så pending-out (rytter solgt men ikke afregnet endnu) ikke
   // dobbelt-tæller mod cap. Falder tilbage til total_count for unit tests
   // og legacy-callsites der ikke har future_count.
-  const baseCount = teamState?.future_count ?? teamState?.total_count ?? 0;
+  const clubAfter = (teamState?.club_count ?? 0) + incomingCount;
+  if (clubAfter > CLUB_RIDER_CAP) {
+    return { totalAfter: clubAfter, maxRiders: CLUB_RIDER_CAP, effectiveCap: CLUB_RIDER_CAP, softCapBuffer: 0, scope: "club" };
+  }
+  const baseCount = Math.max(teamState?.rider_count ?? 0, teamState?.future_count ?? teamState?.total_count ?? 0);
   const totalAfter = baseCount + incomingCount;
   const maxRiders = teamState?.squad_limits?.max || getSquadLimits(teamState?.division).max;
   const buffer = Number(softCapBuffer) || 0;
@@ -301,6 +319,7 @@ export function getOutgoingSquadViolation(teamState, outgoingCount = 1) {
   // division-defaulten — 0 er en gyldig (og nu normal) floor.
   const minRiders = teamState?.squad_limits?.min ?? getSquadLimits(teamState?.division).min;
 
+  if (minRiders <= 0) return null; // #8015: zero disables the departure floor, including youth-only teams.
   if (totalAfter < minRiders) {
     return { totalAfter, minRiders };
   }
@@ -308,29 +327,17 @@ export function getOutgoingSquadViolation(teamState, outgoingCount = 1) {
   return null;
 }
 
-// #2748 · Kombineret squad-risiko-spærre (pension + kontraktudløb rammer S1→S2
-// SAMME dag, 27/7, for FØRSTE gang nogensinde). Ryttere der VIL forlade holdet AF
-// SIG SELV ved næste sæsonskifte (kontraktudløb, #2744 — ELLER pensionsrisiko,
-// #1137, worst-case alder ≥ 36) tælles som "allerede væk", så en manager ikke kan
-// sælge/frigive/auktionere/bytte sig under løbs-minimummet (MIN_RIDERS_FOR_RACE)
-// uden at systemet siger fra FØRST. teamState.at_risk_count sættes af kalderen via
-// squadRiskGuard.fetchAtRiskCount (DB-fetch, derfor ikke inline her — se dén fils
-// header for hvorfor den ikke importeres direkte i denne fil).
-//
-// outgoingCount = antal ryttere DENNE handel fjerner (normalt 1). at_risk_count
-// SKAL være beregnet med den rytter ekskluderet (excludeRiderIds) så han ikke
-// tælles dobbelt som både "outgoing" og "risiko".
-//
-// Dette er en NY, strammere floor end getOutgoingSquadViolation (som stadig
-// respekterer division-min, pt. 0 i prod) — begge kan gælde samtidig; kalderen
-// tjekker typisk begge og returnerer den første violation.
+// #8015: contract-expiry/retirement risk remains available for information.
+// It does not restrict sales, auctions, swaps or release under a disabled floor.
 export function getSquadRiskViolation(teamState, { outgoingCount = 1 } = {}) {
+  // #8015: intet sælger-gulv (SELLER_SQUAD_FLOOR = 0) -> ingen spærre.
+  if (SELLER_SQUAD_FLOOR <= 0) return null;
   const baseCount = teamState?.future_count ?? teamState?.total_count ?? 0;
   const atRisk = Number(teamState?.at_risk_count) || 0;
   const projected = baseCount - outgoingCount - atRisk;
 
-  if (projected < MIN_RIDERS_FOR_RACE) {
-    return { projected, atRisk, minRiders: MIN_RIDERS_FOR_RACE, outgoingCount };
+  if (projected < SELLER_SQUAD_FLOOR) {
+    return { projected, atRisk, minRiders: SELLER_SQUAD_FLOOR, outgoingCount };
   }
 
   return null;

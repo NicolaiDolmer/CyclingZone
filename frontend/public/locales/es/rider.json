@@ -25,6 +25,7 @@
     "retireRisk": "Alto riesgo de retirada: los ciclistas suelen retirarse entre los 36 y los 40 años",
     "contractExpiring": "El contrato caduca en el próximo cambio de temporada: este ciclista pasará a ser agente libre salvo que antes se amplíe el contrato",
     "junior": "Ciclista júnior (en tu plantilla júnior)",
+    "leavesAfter": "Se va después de {race}",
     "label": {
       "u23": "S23",
       "u25": "S25",
@@ -136,6 +137,7 @@
       "effectNote": "se actualiza a diario",
       "noRiskNote": "Una intensidad mayor crece más rápido, sin riesgo de perder progreso.",
       "restNote": "Sin crecimiento de habilidades en un día de descanso; la fatiga se recupera.",
+      "levelNote": "Duro entrena más, pero cansa más. Fácil y Medio ahorran fuerzas.",
       "emptyFocus": "Elige un enfoque para asignar entrenamiento.",
       "actionErrorGeneric": "No se pudo guardar. Inténtalo de nuevo en un momento.",
       "actionErrors": {
@@ -359,8 +361,7 @@
       "eyebrowOther": "Informe de ojeo",
       "provenanceNamed": "Evaluado por {name} · Ojeador de nivel {tier}",
       "provenanceDefault": "Evaluado por el ojeador por defecto de tu equipo (valoración {overall})",
-      "recalcNote": "La banda muestra hacia dónde se encamina de forma realista con tu entrenamiento. Refleja la precisión de tu ojeador ACTUAL y se recalcula cada vez que cambia tu ojeador, pero las habilidades reales del ciclista nunca se ven afectadas. Un ojeador mejor estrecha el rango, pero no es una garantía: el valor real puede quedar a veces justo fuera.",
-      "notScoutedTitle": "Sin ojear",
+      "recalcNote": "La proyección refleja la precisión de tu ojeador ACTUAL y se recalcula cada vez que cambias de ojeador, pero las capacidades reales del corredor nunca se ven afectadas. Un ojeador mejor la hace más precisa, pero no es una garantía.",
       "notScoutedBody": "Aún no conoces el potencial de este ciclista. Usa una plaza de ojeo para obtener la primera lectura de tu ojeador sobre él.",
       "potentialLabel": "Potencial",
       "headline_keep_and_develop": "Conservar y desarrollar",
@@ -390,10 +391,11 @@
       "naturalRolesLabel": "Sus roles naturales",
       "otherRolesNaturalLabel": "Otros roles",
       "otherRolesNote": "Los roles comparten habilidades. El orden aquí es una estimación.",
-      "typesLegendNoLoft": "Barra sólida = nivel de hoy. Banda sombreada = hacia dónde se encamina de forma realista con tu entrenamiento: el extremo inferior es un trabajo constante pero sin enfoque, el superior es un enfoque dedicado cada día. El potencial decide con qué rapidez llega. Es una estimación, no una garantía, y ningún ojeador conoce a un ciclista con exactitud. Las valoraciones son comparables entre roles: el mismo número significa el mismo nivel en todas partes.",
-      "precisionNext": "El siguiente nivel de ojeo estrecha la banda de ±{half} a ±{next} puntos.",
-      "precisionUseless": "Otro nivel no estrecharía visiblemente la banda con tu jefe de ojeadores actual (±{half} puntos). Un jefe de ojeadores mejor sí lo haría.",
-      "precisionAtMax": "Más estrecho no se puede ojear. La anchura de la banda depende ahora de la valoración de tu jefe de ojeadores (±{half} puntos).",
+      "typesLegendNoLoft": "Barra sólida = nivel de hoy. La marca = la proyección del tipo: dónde se espera que termine en su mejor momento. Es una estimación, no una garantía, y ningún ojeador conoce a un corredor con exactitud. Las valoraciones se pueden comparar entre roles: el mismo número significa el mismo nivel en todas partes.",
+      "typesPaceNote": "Cada número sigue la misma regla que la proyección de arriba: si mantiene su ritmo actual, terminará más o menos aquí en su mejor momento. Tu estimación del potencial marca hasta dónde puede llegar.",
+      "precisionNext": "El siguiente nivel de ojeo hace la proyección más precisa: de ±{half} a ±{next} puntos.",
+      "precisionUseless": "Otro nivel no haría la proyección visiblemente más precisa con tu jefe de ojeadores actual (±{half} puntos). Un jefe de ojeadores mejor sí lo haría.",
+      "precisionAtMax": "Esto es lo más preciso que el ojeo puede llegar con él. La precisión depende ahora de la valoración de tu jefe de ojeadores (±{half} puntos).",
       "capsMissingTitle": "Informe incompleto",
       "capsMissingBody": "Todavía no hay datos de proyección para este ciclista, así que no se puede mostrar la perspectiva por tipo.",
       "scoutFailed": "No se pudo enviar al ojeador. Inténtalo de nuevo en un momento.",
@@ -474,6 +476,9 @@
         "thisSeason": "{delta} esta temporada",
         "abilityPoints": "Puntos de habilidad ganados",
         "trackedSince": "Seguido desde"
+      },
+      "xp": {
+        "title": "Habilidades y XP"
       },
       "reading": {
         "title": "Lectura",
@@ -824,8 +829,16 @@
       "listed": "¡Puesto a la venta!",
       "priceUpdated": "Precio pedido actualizado",
       "removed": "Quitado de la lista de fichajes",
-      "errorPrefix": "Error:"
-    }
+      "errorPrefix": "Error:",
+      "autoNotSaved": "No se guardó el precio automático:"
+    },
+    "editPrices": "Editar precios",
+    "submitUpdatePrices": "Actualizar precios",
+    "autoLabel": "Precio automático (CZ$), opcional",
+    "autoHelp": "Un comprador que pueda ver el precio de aceptación automática puede iniciar una subasta pública pujando ese precio o más. El comprador elige la duración (de 30 min a 24 horas de tiempo activo). La venta es vinculante para ti.",
+    "autoInvalid": "El precio automático debe ser al menos el precio pedido.",
+    "autoStatus": "Precio automático {amount} CZ$",
+    "autoEditHint": "Las ofertas existentes nunca pasan a subasta. Las negociaciones abiertas al nuevo precio o más ya no se pueden aceptar si el comprador puede ver el precio de aceptación automática."
   },
   "manage": {
     "extend": {
@@ -856,7 +869,10 @@
       "working": "Liberando…",
       "cancel": "Cancelar",
       "success": "Ciclista liberado.",
-      "errorPrefix": "No se pudo liberar:"
+      "errorPrefix": "No se pudo liberar:",
+      "pendingLine": "Está corriendo {race}. Dejará tu equipo después de la última etapa. La tarifa se cobra ahora y la rescisión no se puede deshacer.",
+      "pendingSuccess": "{rider} será liberado después de {race}. Se ha cobrado la tarifa de {fee} CZ$.",
+      "pendingRaceFallback": "la vuelta por etapas"
     },
     "move": {
       "button": "Cambiar de plantilla",
@@ -923,11 +939,6 @@
     "levelTitle": "Nivel de ojeo. Más alto es más preciso, hasta el límite de precisión de tu propio ojeador",
     "potentialBandTitle": "Nivel proyectado como {role}: {lo}-{hi}.",
     "potentialBandSubtitle": "Hasta dónde llega de forma realista con tu entrenamiento. Siempre es un rango: ningún ojeador conoce a un ciclista con exactitud.",
-    "loftShort": "techo {value}",
-    "loftTitle": "Techo del rol: hasta {value}. Todos los {role} comparten el mismo techo; el potencial decide con qué rapidez sube hacia él.",
-    "loftPastPeakShort": "techo {value} · pasado su mejor momento",
-    "loftPastPeakTitle": "El techo de oficio del rol es {value}. Ha pasado su mejor momento y ya no se desarrolla hacia él: el pronóstico muestra dónde llega realmente.",
-    "notScouted": "Sin ojear",
     "scoutToReveal": "El potencial está oculto hasta que ojees a este ciclista",
     "pendingTitle": "Tu ojeador ya está trabajando con este ciclista",
     "pendingShort": "Informe en ~{minutes} min",
@@ -988,7 +999,8 @@
     "noSlots": "No quedan plazas de enfoque esta temporada",
     "current": "Enfoque actual",
     "tradeoff": "Las demás habilidades crecen algo más despacio.",
-    "intensity_recovery": "Recuperación"
+    "intensity_recovery": "Recuperación",
+    "intensity_race": "Carrera"
   },
   "championJersey": {
     "world": {

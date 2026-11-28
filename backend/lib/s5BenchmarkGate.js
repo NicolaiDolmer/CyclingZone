@@ -40,10 +40,11 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 import {
-  TERRAIN_TYPES, FINISH_MATRIX, canonicalFinaleType,
+  TERRAIN_TYPES, FINISH_MATRIX, canonicalFinaleType, descentTopWindowFor,
 } from "./stageProfileTypes.js";
 import { regionOf } from "./raceRouteGenerator.js";
 import { GRAND_TOUR_MIN_STAGES } from "./grandTourRestDays.js";
+import { s6RouteRulesApply } from "./calendarTierCaps.js";
 import { checkElevationProfile, ELEVATION_PROFILE_MIN_GENERATOR_VERSION } from "./routeElevationProfile.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -193,9 +194,10 @@ function checkFinishRamp(stage, finish) {
 /**
  * Del (1) for EN etape. Returnerer terraenet efter B+, afslutningen, og bruddene.
  * @param {object} stage  genereret etape: profile_type, finale_type, distance_km, climbs, sprints
+ * @param {{ s6?: boolean }} [opts]  S6-nedkoerselsvinduet, kun fra S6 (8830)
  * @returns {{ terrain: string, finish: string|null, isTimeTrial: boolean, violations: string[] }}
  */
-export function checkStage(stage) {
+export function checkStage(stage, { s6 = false } = {}) {
   const violations = [];
   const terrain = deriveTerrainTypeBPlus(stage?.climbs);
   const pt = stage?.profile_type ?? null;
@@ -237,7 +239,8 @@ export function checkStage(stage) {
     }
   } else if (finish === "descent") {
     const toGo = last && Number.isFinite(distance) ? distance - Number(last.crest_km) : NaN;
-    const [lo, hi] = S5_DESCENT_TOP_WINDOW_KM;
+    // #8259/#8830: fra S6 kort vindue undtagen bjerg/hoejbjerg; S3-S5 doemmes uaendret.
+    const [lo, hi] = s6 ? descentTopWindowFor(terrain) : S5_DESCENT_TOP_WINDOW_KM;
     if (!last || !(String(last.category) in CAT_RANK) || CAT_RANK[String(last.category)] > CAT_RANK["3"]) {
       violations.push(`nedkørsel kræver at sidste top er kat. 3 eller hårdere (er ${last ? `kat. ${last.category}` : "ingen stigning"})`);
     } else if (!Number.isFinite(toGo) || toGo < lo - GEOMETRY_EPS || toGo > hi + GEOMETRY_EPS) {
@@ -307,9 +310,14 @@ export function isGrandTourRace(race) {
  * landevejs-terraenerne skaleres med stoerste-rest-metoden (som generatoren). Ved kvotens
  * eget etapeantal (18/17/17) er resultatet kvoten selv.
  */
-export function expectedGrandTourCounts(gtType, stageCount) {
+/**
+ * @param {string} gtType @param {number} stageCount
+ * @param {{ maxTimeTrials?: number|null }} [opts]
+ */
+export function expectedGrandTourCounts(gtType, stageCount, { maxTimeTrials = null } = {}) {
   const q = S5_GT_QUOTAS[gtType] ?? S5_GT_QUOTAS.tour;
-  const timeTrials = q.itt + q.ttt;
+  // #8830: junior-mini-GT'en har een enkeltstart (ejer 27/11), samme regel som generatoren.
+  const timeTrials = Number.isInteger(maxTimeTrials) ? Math.min(q.itt + q.ttt, /** @type {number} */ (maxTimeTrials)) : q.itt + q.ttt;
   const roadTarget = Math.max(0, Number(stageCount) - timeTrials);
   const roadTotal = S5_GT_ROAD_TERRAINS.reduce((s, t) => s + q[t], 0);
   const exact = S5_GT_ROAD_TERRAINS.map((t) => (q[t] * roadTarget) / roadTotal);
@@ -324,24 +332,46 @@ export function expectedGrandTourCounts(gtType, stageCount) {
   };
 }
 
+/**
+ * #8830: er loebet en ungdoms-mini-GT (U23/junior, #7471) i en S6+-saeson? Kun da gaelder
+ * mini-GT'ens egen bjergtop-kvote (U23 loesning A). `squad` kommer fra planens raekke.
+ * @param {{ squad?: string|null, [key: string]: unknown }} race
+ * @param {number} stageCount
+ * @param {boolean} s6
+ */
+export function isYouthMiniGrandTour(race, stageCount, s6) {
+  return s6 === true && (race?.squad === "u23" || race?.squad === "junior") && stageCount < GRAND_TOUR_MIN_STAGES;
+}
+
 const TERRAIN_RANK = Object.freeze({ flat: 0, rolling: 1, hilly: 2, medium_mountain: 3, mountain: 4, high_mountain: 5 });
 
 /**
  * Del (2) for EN Grand Tour: kvoter + ugestruktur.
  *   ugestruktur (spec §5): ingen hoejbjerg i foerste tredjedel · kongeetapen (en etape af
  *   loebets haardeste terraen) i sidste tredjedel · en enkeltstart tidligt (foerste
- *   tredjedel) og en sent (sidste tredjedel) · sidste dag flad eller tidskoersel.
- * @param {{name?: string, race_class?: string, stages: object[]}} race
+ *   tredjedel) og en sent (sidste tredjedel), kun naar kvoten har 2+ tidskoersler (junior-mini-GT'en
+ *   har een, paa sidste etape, #8830) · sidste dag flad eller tidskoersel.
+ * @param {{name?: string, race_class?: string, squad?: string|null, stages: object[]}} race
+ * @param {{ s6?: boolean }} [opts]  mini-GT-tredjedele og S6-etapetjek, kun fra S6 (8830)
  */
-export function checkGrandTour(race) {
+export function checkGrandTour(race, { s6 = false } = {}) {
   const stages = Array.isArray(race?.stages) ? race.stages : [];
   const n = stages.length;
   const gtType = grandTourTypeOf({ ...race, stages: n });
-  const expected = expectedGrandTourCounts(gtType, n);
+  const juniorMini = isYouthMiniGrandTour(race, n, s6) && race?.squad === "junior";
+  const expected = expectedGrandTourCounts(gtType, n, { maxTimeTrials: juniorMini ? 1 : null });
+  // #8830 U23 loesning A (ejer 27/11): en ungdoms-mini-GT ender bevidst paa toppen af alle
+  // sine bjergtop-terraener (generatorens regel, raceStageProfileGenerator assignGrandTourFinishes),
+  // saa dens bjergtop-kvote er summen af de skalerede bjergtop-terraener, ikke seniorens
+  // GT-kvote. Senior-GT'er og S5 doemmes uaendret.
+  const youthMini = isYouthMiniGrandTour(race, n, s6);
+  if (youthMini) {
+    expected.summits = Object.keys(S5_SUMMIT_CATEGORIES).reduce((sum, t) => sum + (expected.terrains[t] ?? 0), 0);
+  }
   const tol = S5_GT_QUOTA_TOLERANCE;
   const violations = [];
 
-  const checked = stages.map((s) => checkStage(s));
+  const checked = stages.map((s) => checkStage(s, { s6 }));
   const terrains = Object.fromEntries(S5_GT_ROAD_TERRAINS.map((t) => [t, 0]));
   let summits = 0;
   let timeTrials = 0;
@@ -358,12 +388,16 @@ export function checkGrandTour(race) {
     if (Math.abs(dev) > tol.perTerrain) violations.push(`${t} ${terrains[t]} mod kvote ${expected.terrains[t]} (±${tol.perTerrain})`);
   }
   if (roadL1 > tol.roadL1) violations.push(`terræn-afvigelse i alt ${roadL1} etaper (højst ${tol.roadL1})`);
-  if (Math.abs(summits - expected.summits) > tol.summits) violations.push(`bjergtoppe ${summits} mod kvote ${expected.summits} (±${tol.summits})`);
+  // #8830 review: en ungdoms-mini-GT ender paa toppen af ALLE sine bjergtop-terraener, saa dens kvote er eksakt (tolerance 0).
+  const summitTol = youthMini ? 0 : tol.summits;
+  if (Math.abs(summits - expected.summits) > summitTol) violations.push(`bjergtoppe ${summits} mod kvote ${expected.summits} (±${summitTol})`);
   if (Math.abs(timeTrials - expected.timeTrials) > tol.timeTrials) violations.push(`tidskørsler ${timeTrials} mod kvote ${expected.timeTrials} (±${tol.timeTrials})`);
 
   // Ugestrukturen. Tredjedele som generatoren: foerste = indeks < floor(n/3), sidste =
   // indeks >= n - floor(n/3).
-  const third = Math.floor(n / 3);
+  // #8830: en mini-GT (ungdom, kortere end GRAND_TOUR_MIN_STAGES) rundes op, samme regel
+  // som generatorens orderGrandTourS5. Rigtige GT'er doemmes uaendret.
+  const third = s6 && n < GRAND_TOUR_MIN_STAGES ? Math.ceil(n / 3) : Math.floor(n / 3);
   const firstThirdEnd = third;
   const lastThirdStart = n - third;
   const week = [];
@@ -386,7 +420,7 @@ export function checkGrandTour(race) {
   for (const w of week) violations.push(`ugestruktur: ${w}`);
 
   return {
-    name: race?.name ?? null, gtType, stageCount: n,
+    name: race?.name ?? null, gtType, stageCount: n, youthMini,
     counts: { terrains, summits, timeTrials, roadL1 }, expected, violations,
   };
 }
@@ -613,14 +647,17 @@ function raceKey(r, i) {
  * @param {{
  *   races: Array<{pool_race_id?: string, name?: string, race_type?: string, race_class?: string,
  *     terrain_archetype?: string, stages: object[]}>,
+ *   seasonNumber?: number|null,
  *   benchmark: object[],                  loadS5Benchmark()
  *   motor?: object|null,                  loadMotorGapFile(); null = del (4) ikke maalt (roed)
  * }} args
+ *   seasonNumber  saesonen; S6-parcoursreglerne (nedkoerselsvindue, mini-GT) kun fra 6 (8830)
  *   Samme loeb i flere divisioner (samme pool_race_id) taelles een gang: et loebs parcours
  *   er seedet paa loebets identitet, saa det ER den samme rute.
  * @returns {{ green: boolean, blocking: string[], parts: object }}
  */
-export function evaluateS5BenchmarkGate({ races = [], benchmark, motor = null }) {
+export function evaluateS5BenchmarkGate({ races = [], benchmark, motor = null, seasonNumber = null }) {
+  const s6 = s6RouteRulesApply(seasonNumber); // #8830: S6-parcoursreglerne kun fra S6
   if (!Array.isArray(benchmark) || benchmark.length === 0) throw new Error("evaluateS5BenchmarkGate: benchmark mangler");
   const seen = new Set();
   const unique = [];
@@ -638,14 +675,14 @@ export function evaluateS5BenchmarkGate({ races = [], benchmark, motor = null })
   for (const r of unique) {
     for (const s of r.stages ?? []) {
       stageCount += 1;
-      const c = checkStage(s);
+      const c = checkStage(s, { s6 });
       if (c.violations.some((v) => v.startsWith("type "))) mismatchedType += 1;
       for (const v of c.violations) stageViolations.push(`${r.name ?? raceKey(r, 0)} etape ${s.stage_number ?? "?"}: ${v}`);
     }
   }
 
   // (2) pr. GT
-  const gts = unique.filter(isGrandTourRace).map((r) => checkGrandTour(r));
+  const gts = unique.filter(isGrandTourRace).map((r) => checkGrandTour(r, { s6 }));
   const gtViolations = gts.flatMap((g) => g.violations.map((v) => `${g.name ?? "GT"} (${g.gtType}-typen, ${g.stageCount} etaper): ${v}`));
 
   // (3) saeson

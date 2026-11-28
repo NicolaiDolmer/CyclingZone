@@ -6,7 +6,7 @@
 
 Gælder også Claude Code (AGENTS.md auto-loades ikke her): verificér repo-root før edit · delt context i GitHub/OneDrive, aldrig lokal-only · verificér runtime før TODO/bug · teknisk tvivl undersøges; beslutningsgrænser: §4 · patch notes ved brugerrettet ændring · auto-push efter commit · merge-kø én ad gangen: `scripts/merge-queue.ps1` (#4919) · **stående merge-regler** (rule 35): brand-fix uden ny tekst, motor bag slukket v4/revision, Dependabot/docs/ops uden spillertekst merges ved grøn CI + review-gate + diff-tjek; deploy/regnekraft ejer, ejer-go klæber · **commit kun bag `guard-commit-branch.sh`** (hard rule 18; ved `git -C <dir>` gives guarden samme `<dir>`) · migrationer: apply post-merge per #2642 (auto-migrate.yml), Claude post-verificerer; destruktivt ejer-gated · re-link OneDrive-hardlinks efter manuel edit (`scripts/link-onedrive-context.ps1`) · intet slettes uden arkiv (rule 38). Fuld tekst: [`AGENTS.md`](AGENTS.md); cross-PC + session-rytme: [`docs/AI_OPS_REFERENCE.md`](docs/AI_OPS_REFERENCE.md).
 
-**Loftet (#7336):** byg loft-områder, brand og `scripts/build-stop.json`; resten → ejer-go. AGENTS.md regel 37.
+**Byggestop slukket (ejer 25/11, #8729);** spillervendt vises ejeren før merge (AGENTS 37).
 
 ## Orkestrator-standard (ejer 11/9, #5142)
 
@@ -42,16 +42,16 @@ Fuld doc-index: [`docs/META_DOCS_INDEX.md`](docs/META_DOCS_INDEX.md). Top-hits:
 
 ## Close-out (per session)
 
-1. **Issue:** `gh issue comment N --body "..."` eller `gh issue close N --reason completed` hvis verificeret. Bruger lukker selv per label-state-maskinen i `GITHUB_WORKFLOW.md`.
+1. **Issue:** `gh issue comment N --body "..."` eller `gh issue close N --reason completed` hvis verificeret. Claude/Codex lukker selv med prod-bevis (`GITHUB_WORKFLOW.md`).
 2. **NOW.md:** opdatér ved hvert merge; budget **maks ~1.200 tok** (#1275). Trim gamle blokke direkte (historik = git-log + issues); opret IKKE `docs/archive/NOW-*.md` (#684/#750). **Obligatorisk:** opdatér **🎯 Next action** + nulstil **🤖 Working agent** til "Ingen aktiv session" (#558/#559).
-3. **MASTERPLAN.md:** opdatér hvis den prioriterede kø ændrede sig (budget ≤1.500 tok; rækkefølgen er ejer-godkendt — spørg før omprioritering). **FEATURE_REGISTRY.yml:** opdatér ved flag-flip, feature-luk eller ny kernefunktion, og kør `node scripts/generate-feature-status.mjs` (FEATURE_STATUS.md er genereret, aldrig håndredigeret).
+3. **MASTERPLAN.md:** opdatér hvis den prioriterede kø ændrede sig (budget ≤4.500 tok, #8718; rækkefølgen er ejer-godkendt — spørg før omprioritering). **FEATURE_REGISTRY.yml:** opdatér ved flag-flip, feature-luk eller ny kernefunktion, og kør `node scripts/generate-feature-status.mjs` (FEATURE_STATUS.md er genereret, aldrig håndredigeret).
 4. **PatchNotesPage.jsx:** opdatér ved enhver brugerrettet ændring (eller skriv hvorfor ikke). Samme rutine for `help.json` (en+da) ved ny/ændret spilmekanik (#1171).
 5. **Postmortem:** ved bugfix → `.claude/learnings/<dato>-<slug>.md`.
 6. **Token-hygiejne (obligatorisk):** kør `pwsh -File scripts/check-agent-token-hygiene.ps1` — den `exit 1`'er hvis MEMORY.md/NOW.md/docs er over budget. Demotér nye lav-frekvens-HOT-entries til `MEMORY_REFERENCE.md` FØR du lukker.
 7. **Boelge-processer:** `pwsh -File scripts/close-out-cleanup.ps1` (dry-run, `-Execute` ved fund — dræber efterladte `gh --watch`/vite/playwright-processer, #4920).
 8. **STATUS_BOARD.md:** koer `node scripts/generate-status-board.mjs` ved close-out (#5674).
 
-Ingen lokal-only handoff: state og næste skridt i GitHub (`docs/NOW.md`, issues) eller OneDrive-context; transcripts, memories og `SESSION_CONTEXT.md` er caches.
+Ingen lokal-only handoff: state i GitHub (`docs/NOW.md`, issues) eller OneDrive-context.
 
 ## Session-rytme
 

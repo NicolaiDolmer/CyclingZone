@@ -1,9 +1,12 @@
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { tabClass, tabListClass } from "./tabsStyles.js";
+import { ChevronRightIcon } from "./icons/index.jsx";
 
 const TabsContext = createContext(null);
 // #5485: `fit` saettes paa TabList og gaelder alle dens faner (se tabsStyles.js).
 const TabListFitContext = createContext(false);
+// #7778 udgave E: `accent` paa TabList = guld-tekst paa den aktive fane (tabsStyles.js).
+const TabListAccentContext = createContext(false);
 
 export function Tabs({ value, onChange, className = "", children }) {
   return (
@@ -15,8 +18,26 @@ export function Tabs({ value, onChange, className = "", children }) {
 
 // #4625 (slice 3 af #4622) — WAI-ARIA tabs-mønsteret i fuld: Left/Right flytter
 // ét tab, Home/End hopper til første/sidste (audit-krav "tastaturnavigation").
-export function TabList({ label, className = "", fit = false, children }) {
+export function TabList({ label, className = "", fit = false, accent = false, overflowHint = false, children }) {
   const listRef = useRef(null);
+  const [hasMore, setHasMore] = useState(false);
+  useEffect(() => {
+    const list = /** @type {HTMLDivElement | null} */ (listRef.current);
+    if (!overflowHint || !list) return undefined;
+
+    const update = () => setHasMore(list.scrollWidth - list.scrollLeft - list.clientWidth > 1);
+    update();
+    list.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    resize?.observe(list);
+    for (const tab of list.querySelectorAll('[role="tab"]')) resize?.observe(tab);
+    return () => {
+      resize?.disconnect();
+      list.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [overflowHint]);
   const onKeyDown = (e) => {
     if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
     const tabs = Array.from(listRef.current?.querySelectorAll('[role="tab"]') ?? []);
@@ -31,7 +52,7 @@ export function TabList({ label, className = "", fit = false, children }) {
     tabs[next]?.focus();
     tabs[next]?.click();
   };
-  return (
+  const list = (
     <div
       ref={listRef}
       role="tablist"
@@ -40,14 +61,33 @@ export function TabList({ label, className = "", fit = false, children }) {
       onKeyDown={onKeyDown}
       className={tabListClass({ className, fit })}
     >
-      <TabListFitContext.Provider value={fit}>{children}</TabListFitContext.Provider>
+      <TabListFitContext.Provider value={fit}>
+        <TabListAccentContext.Provider value={accent}>{children}</TabListAccentContext.Provider>
+      </TabListFitContext.Provider>
+    </div>
+  );
+  if (!overflowHint) return list;
+  return (
+    <div className="relative min-w-0">
+      {list}
+      {hasMore && (
+        <span
+          aria-hidden="true"
+          data-testid="tab-overflow-hint"
+          className="pointer-events-none absolute inset-y-0 end-0 flex w-6 items-center justify-center border-s border-cz-border bg-cz-body text-cz-2 md:hidden"
+        >
+          <ChevronRightIcon size={14} />
+        </span>
+      )}
     </div>
   );
 }
 
-export function Tab({ value: tabValue, className = "", children }) {
+// #7778: `id` (valgfri) lader et panel pege paa fanen med aria-labelledby.
+export function Tab({ value: tabValue, className = "", id = undefined, children }) {
   const ctx = useContext(TabsContext);
   const fit = useContext(TabListFitContext);
+  const accent = useContext(TabListAccentContext);
   const active = ctx?.value === tabValue;
   const ref = useRef(null);
 
@@ -80,12 +120,13 @@ export function Tab({ value: tabValue, className = "", children }) {
   return (
     <button
       ref={ref}
+      id={id}
       type="button"
       role="tab"
       aria-selected={active}
       tabIndex={active ? 0 : -1}
       onClick={() => ctx?.onChange?.(tabValue)}
-      className={`${tabClass({ active, fit })} ${className}`}
+      className={`${tabClass({ active, fit, accent })} ${className}`}
     >
       {children}
     </button>

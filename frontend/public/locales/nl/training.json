@@ -6,19 +6,43 @@
     "waiting": "De training van vandaag draait vanzelf zodra de laatste koers klaar is, vanaf {hour}:00.",
     "ready": "De training van vandaag staat klaar. Draai hem nu, of laat hem vanzelf draaien."
   },
+  "trainNowMoment": {
+    "title": "De training van vandaag",
+    "subtitle": "{date} · {count, plural, one {# renner} other {# renners}} · elke dag dezelfde volgorde",
+    "skip": "Overslaan",
+    "openReport": "Bekijk het rapport",
+    "close": "Sluiten",
+    "listLabel": "De training van vandaag, renner voor renner",
+    "age": "{age} jaar",
+    "xp": "+{xp} XP",
+    "best": "Beste van vandaag",
+    "waiting": "Rijdt vandaag koers · wordt na de etappe verrekend",
+    "raced": "Koersdag",
+    "rest": "Rustdag",
+    "points": "{count, plural, one {+# punt} other {+# punten}}",
+    "summaryRiders": "{count, plural, one {# renner} other {# renners}}",
+    "summaryXp": "{xp} XP in totaal",
+    "summaryPoints": "{count, plural, one {# punt verdiend} other {# punten verdiend}}",
+    "summaryPaid": "{count, plural, one {# punt} other {# punten}} uitbetaald uit de balk",
+    "fromBar": "uit de balk"
+  },
   "trainNow": {
     "button": "Nu trainen",
     "running": "Bezig…",
     "helper": "Vergrendelt de training van vandaag en de koersselectie van vandaag. Het resultaat is hetzelfde als wanneer je wacht.",
     "helperRace": "Vergrendelt de training van vandaag en de koersselectie van vandaag ({race}). Het resultaat is hetzelfde als wanneer je wacht.",
+    "helperInstant": "Voer de training van vandaag nu uit. Vorm en vermoeidheid worden direct bijgewerkt.",
     "locked": "De training en inschrijvingen van vandaag zijn vergrendeld. Vermoeidheid en vorm worden bij de avondafrekening bijgewerkt.",
+    "lockedInstant": "De training is verwerkt en vorm en vermoeidheid zijn bijgewerkt. Renners die vandaag koersen, worden na hun etappe afgerekend; het overzicht toont de definitieve verandering na de avondafrekening.",
     "afterRace": "Renners die vandaag koersen, worden na hun etappe verwerkt.",
     "pressResult": "{trained, plural, one {# renner nu getraind} other {# renners nu getraind}}, {waiting, plural, one {# wacht op zijn koers} other {# wachten op hun koers}}.",
     "pressResultAll": "{trained, plural, one {# renner nu getraind.} other {# renners nu getraind.}}",
+    "pressResultInstant": "{trained, plural, one {# renner} other {# renners}} nu getraind.{waiting, plural, =0 {} one { # van hen rijdt vandaag een koers; de koers wordt na de etappe afgerekend.} other { # van hen rijden vandaag een koers; de koers wordt na de etappe afgerekend.}}",
     "settled": "De training van vandaag is verwerkt.",
     "previousOpen": "De training van gisteren wordt nog verwerkt. Probeer het over een moment opnieuw.",
     "noRaceDay": "Er is vandaag geen koersdag, dus er valt niets te vergrendelen.",
     "error": "Vandaag kon niet worden vergrendeld. Probeer het opnieuw.",
+    "errorInstant": "Nu trainen is niet gelukt. Probeer het opnieuw.",
     "planLocked": "De velden van vandaag zijn vergrendeld. Je kunt morgen nog wel wijzigen.",
     "shortRace": "{race}: slechts {fit} van de {min} fitte renners geselecteerd. Na Nu trainen kan er geen renner meer worden toegevoegd, dus je team start niet.",
     "shortRaceEmpty": "{race}: geen renners geselecteerd. Na Nu trainen kan de assistent er geen meer kiezen, dus je team start niet.",
@@ -27,7 +51,10 @@
       "title": "Je team start niet",
       "titleShort": "Je team start met minder renners",
       "go": "Toch trainen",
-      "cancel": "Annuleren"
+      "cancel": "Annuleren",
+      "titleInstant": "Trainen vóór de koersen van vandaag?",
+      "bodyInstant": "De training verandert nu de vorm en vermoeidheid van je renners. Die vermoeidheid neem je mee de koersen van vandaag in. Renners die in deze training zitten, kunnen vandaag niet worden ingeschreven voor nieuwe koersen. Je bestaande koersselecties blijven staan.",
+      "goNow": "Nu trainen"
     }
   },
   "trainedToday_you": "Vandaag getraind (door jou)",
@@ -78,11 +105,11 @@
   },
   "overview": {
     "label": "Vandaag in één oogopslag",
-    "needsDay": "Heeft een dag nodig",
+    "needsDay": "Geen plan vandaag",
     "racing": "Koerst vandaag",
     "training": "Traint vandaag",
     "tired": "Moe · vermoeidheid {from}+",
-    "needsDayShort": "Dag nodig",
+    "needsDayShort": "Geen plan",
     "racingShort": "Koerst",
     "trainingShort": "Traint",
     "tiredShort": "Moe",
@@ -107,7 +134,6 @@
     "colSeasonPoints": "Seizoenspnt",
     "colFatigueTonight": "Vermoeidheid nu / vanavond",
     "fatigueTonightAria": "Vermoeidheid nu {now}, vanavond circa {value}. {band}",
-    "fatigueAtStart": "{now} nu, circa {value} bij de start",
     "selectRider": "{name} selecteren",
     "applyTo": "Toepassen op {n}",
     "bulkLead": "De dag van vandaag instellen voor",
@@ -169,7 +195,48 @@
     "ageRoleLine": "Leeftijd {age} · {role}",
     "numbers": "{now} · {lo}-{hi} · plafond {loft}",
     "numbersNoLoft": "{now} · {lo}-{hi}",
+    "numbersSingle": "{now} · {value}",
     "noForecastYet": "Nog geen voorspelling"
+  },
+  "developmentXp": {
+    "riders": "{count, plural, one {# renner} other {# renners}}",
+    "xpToday": "XP vandaag",
+    "unsettled": "({count, plural, one {# wordt na de etappe verrekend} other {# worden na de etappe verrekend}})",
+    "xp30": "XP per renner per dag, 30 dagen",
+    "seasonPoints": "punten dit seizoen",
+    "close": "dicht bij het volgende punt",
+    "footnote": "XP is het ene ontwikkelingsgetal: vandaag en de laatste 30 dagen. Renners bereiken hun top meestal rond hun dertigste.",
+    "howItWorks": "Zo werkt ontwikkeling",
+    "fixtureNote": "Preview: verzonnen renners en getallen. XP staat nog niet aan.",
+    "abilitiesCol": "Vaardigheden",
+    "colRating": "Rating",
+    "colTop": "Potentieel",
+    "colSeason": "Seizoen",
+    "colXpToday": "XP vandaag",
+    "colXp30": "XP/dag, 30 d",
+    "colXp30Short": "XP/dag",
+    "colNext": "Volgend punt",
+    "openAbilities": "Vaardigheden van {name}",
+    "afterStage": "Na de etappe",
+    "soFar": "tot nu toe",
+    "notYet": "De training van vandaag is nog niet gedaan",
+    "pointToday": "+1 {ability}",
+    "xpLine": "{xp} / {price} XP",
+    "xpTitle": "{xp} van {price} XP richting het volgende punt",
+    "dayXpToday": "vandaag +{xp} XP",
+    "dayXpYesterday": "gisteren +{xp} XP",
+    "dayXpDated": "{date} +{xp} XP",
+    "colLatest": "Laatste",
+    "colRatingSeason": "Rating, seizoen",
+    "colNatural": "Natuurlijk type",
+    "colRoleNow": "Rol nu",
+    "columnsHint": "Kies de kolommen: het rennerstype als zijn natuurlijke type of de rol waarin hij nu de hoogste rating heeft, en de ratingverandering over 30 dagen.",
+    "ratingSeasonTitle": "Ratingverandering dit seizoen: nu tegenover de start van het seizoen",
+    "colRating30": "Rating, 30 d",
+    "rating30Title": "Ratingverandering in de laatste 30 dagen: nu tegenover 30 dagen geleden",
+    "ability": "Vaardigheid",
+    "now": "Nu",
+    "noAbilities": "Nog geen XP op een vaardigheid."
   },
   "injuryRisk": "Hoog blessurerisico",
   "injured": "Geblesseerd: nog {days} dag",
@@ -284,7 +351,11 @@
     "colNow": "Nu",
     "colSeason": "Seizoen",
     "colProgress": "Voortgang",
+    "colLatest": "Laatste",
     "nowTooltip": "De huidige waarde van de renner, niet het plafond. Kijk naar de balk of het label \"klaar\" om te zien of er nog winst te halen valt.",
+    "nowTooltipXp": "De huidige waarde van de renner. De balk toont de XP richting het volgende punt.",
+    "xpLine": "{xp} / {price} XP",
+    "xpTitle": "{xp} van {price} XP richting het volgende punt.",
     "done": "klaar",
     "doneTitle": "Deze vaardigheid is volledig ontwikkeld. De training ontwikkelt in plaats daarvan de andere vaardigheden van deze renner.",
     "inFocusTitle": "Getraind door de huidige focus.",
@@ -298,6 +369,9 @@
     "yesterdayGain": "gisteren +{pct}%",
     "todayGain": "vandaag +{pct}%",
     "datedGain": "{date} +{pct}%",
+    "yesterdayGainXp": "gisteren +{xp} XP",
+    "todayGainXp": "vandaag +{xp} XP",
+    "datedGainXp": "{date} +{xp} XP",
     "todayContribution": "{pct}% van deze balk kwam van de sessie van vandaag.",
     "datedContribution": "{pct}% van deze balk kwam van de sessie van {date}."
   },
@@ -375,15 +449,23 @@
     },
     "runNow": {
       "title": "De training van vandaag draaien",
-      "body": "Nu draaien traint vandaag de hele selectie, ook renners zonder dag: zij trainen wat je assistent voor hun type kiest. Erop drukken geeft geen bonus. Sla het over en je assistent draait automatisch dezelfde training."
+      "body": "Nu draaien traint vandaag de hele selectie, ook renners zonder dag: zij trainen wat je assistent voor hun type kiest. Sla het over en je assistent draait automatisch dezelfde training."
     },
     "runTodayDayClose": {
       "title": "De training van vandaag draaien",
-      "body": "Druk hierop om de training van vandaag nu te draaien in plaats van te wachten. Het is dezelfde training als de automatische run, zonder bonus: de dag draait ook vanzelf zodra de laatste koers klaar is."
+      "body": "Druk hierop om de training van vandaag nu te draaien in plaats van te wachten. De dag draait ook vanzelf zodra de laatste koers klaar is."
     },
     "runNowDayClose": {
       "title": "De training van vandaag draaien",
-      "body": "Nu draaien traint vandaag de hele selectie, ook renners zonder dag: zij trainen wat je assistent voor hun type kiest. Het is dezelfde training als de automatische run, zonder bonus: de dag draait ook vanzelf zodra de laatste koers klaar is."
+      "body": "Nu draaien traint vandaag de hele selectie, ook renners zonder dag: zij trainen wat je assistent voor hun type kiest. De dag draait ook vanzelf zodra de laatste koers klaar is."
+    },
+    "runTodayDayCloseBonus": {
+      "title": "De training van vandaag draaien",
+      "body": "Druk hierop om de training van vandaag nu te draaien in plaats van te wachten. Training die je zelf start geeft een kleine bonus; de automatische run geeft die nooit. De dag draait ook vanzelf zodra de laatste koers klaar is."
+    },
+    "runNowDayCloseBonus": {
+      "title": "De training van vandaag draaien",
+      "body": "Nu draaien traint vandaag de hele selectie, ook renners zonder dag: zij trainen wat je assistent voor hun type kiest. Training die je zelf start geeft een kleine bonus; de automatische run geeft die nooit. De dag draait ook vanzelf zodra de laatste koers klaar is."
     },
     "runStatus": {
       "title": "Eén keer per dag trainen",
@@ -427,7 +509,7 @@
     "dayTypeNote_recovery": "Vermoeidheid daalt een beetje. Een beetje groei in herstel.",
     "dayTypeNote_skill": "Lage belasting. Alleen koersinzicht, en dat bouwt langzaam op.",
     "dayTypeNote_training": "Fysieke vaardigheden, op het niveau van de sessie.",
-    "noSession_rest": "Een rustdag heeft geen sessie. Je renner traint niet en zijn vermoeidheid daalt sneller dan op elke andere dag. Welke sessie hij ook had, blijft bewaard, dus met één klik zit hij er weer op.",
+    "noSession_rest": "Een rustdag heeft geen sessie. Je renner traint niet en zijn vermoeidheid daalt sneller dan op elke andere dag. Welke sessie hij ook had, blijft bewaard, dus met één klik zit hij er weer op. Rust verlaagt de vermoeidheid, maar vorm wordt alleen opgebouwd door training met een passende belasting.",
     "noSession_recovery": "Actief herstel heeft geen sessie. Je renner trapt rustig: de vermoeidheid daalt, al minder dan op een volledige rustdag, en hij wint een beetje in herstel. Het is de enige dag die vermoeidheid verlaagt en toch iets ontwikkelt.",
     "level_easy": "Licht",
     "level_normal": "Gemiddeld",
@@ -544,6 +626,12 @@
     "restSelected": "Op rust zetten",
     "pickHint": "Tik op de renners die je wilt wijzigen."
   },
+  "settleAfterStage": {
+    "ran": "Gedaan",
+    "ranTitle": "Deze sessie is gedaan en kan niet meer worden gewijzigd",
+    "note": "{n, plural, one {De koerssessie van # renner is na de etappe verwerkt.} other {De koerssessies van # renners zijn na de etappe verwerkt.}} Sessies die nog niet gedaan zijn, kun je nog wijzigen.",
+    "fatigueNow": "De getoonde vermoeidheid bevat de koers al."
+  },
   "programs": {
     "title": "Trainingsprogramma's",
     "intro": "Kies een programma en zet het op een renner of de hele selectie. Het wordt in het plan gekopieerd, dus je kunt daarna elke dag wijzigen.",
@@ -592,18 +680,23 @@
       "recorded": "Vastgelegde activiteiten"
     },
     "note": {
-      "trainedNow": "Laatste koersdag, vermoeidheid en vorm bij de avondafrekening.",
+      "trainedNow": "De training is vastgelegd en vorm en vermoeidheid zijn nu bijgewerkt. Het overzicht toont de definitieve verandering in vermoeidheid en vorm na de avondafrekening.",
       "complete": "Alle activiteiten voor deze datum zijn inbegrepen. Vorm en vermoeidheid worden één keer per datum verwerkt.",
       "pending": "Deze datum is nog niet volledig verwerkt. De uiteindelijke ontwikkeling en conditiewijzigingen zijn nog in behandeling.",
       "reconciliation": "Sommige activiteiten moeten worden afgestemd. Ontbrekend bewijs wordt nooit als nul ontwikkeling getoond.",
       "recorded": "Vastgelegde activiteiten zijn voor deze datum gecombineerd. Oudere rapporten bevatten mogelijk niet het volledige bewijs van voortgang of verwerking."
+    },
+    "bonus": {
+      "mark": "Bonus Nu trainen",
+      "detail": "Je drukte op Nu trainen voordat de automatische training draaide, dus de training van deze renner kreeg de bonus."
     },
     "riderReceipts": "Rennersoverzichten",
     "trainedNow": "{count, plural, one {Nu getraind · koersdag {range}} other {Nu getraind · koersdagen {range}}}",
     "trainedNowCount": "Nu getraind",
     "wholePointsSoFar": "Hele vaardigheidspunten tot nu toe",
     "waitingForRace": "Wacht op hun koers",
-    "activitiesRecorded": "Vastgelegde koersdagen",
+    "activitiesRecorded": "Trainingsslots vastgelegd",
+    "conditionLater": "Wordt getoond na de avondafrekening",
     "wholePoints": "Hele vaardigheidspunten",
     "development": "Dagelijkse ontwikkeling",
     "latestPassScore": "Score van de laatste sessie",
@@ -631,6 +724,19 @@
     "loadErrorBody": "Er is niets gewijzigd. Je trainingsplannen zijn veilig.",
     "retry": "Opnieuw proberen",
     "emptyAction": "Naar de training van vandaag"
+  },
+  "raceSource": {
+    "heading": "Waar de voortgang vandaan kwam",
+    "training": "Training",
+    "race": "Koers",
+    "total": "Totaal",
+    "ability": "Vaardigheid",
+    "whole": "+{count} heel",
+    "barLabel": "Training {training}, koers {race}",
+    "foot": "De voortgang uit koersen zit al in het dagtotaal.",
+    "shareToday": "Koersen gaven {percent}% van de voortgang van de ploeg vandaag",
+    "shareDate": "Koersen gaven {percent}% van de voortgang van de ploeg op deze dag",
+    "shareBar": "Training {training}%, koersen {race}%"
   },
   "forecast": {
     "label": "Vermoeidheid vanavond",

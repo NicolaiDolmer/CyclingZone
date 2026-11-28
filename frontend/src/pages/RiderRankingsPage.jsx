@@ -3,25 +3,25 @@ import { useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
 import TeamLink from "../components/TeamLink";
-import NationCell from "../components/rider/NationCell";
+import { Flag } from "../components/Flag";
+import Tooltip from "../components/ui/Tooltip.jsx";
 import RiderNameCell from "../components/rider/RiderNameCell";
 import RiderBadges from "../components/rider/RiderBadges";
 import { ageBadgeKey } from "../lib/riderAge";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { formatNumber } from "../lib/intl";
 import { riderNameMatches } from "../lib/riderNameSearch";
-import { compareNationality, getCountryCode3 } from "../lib/countryUtils";
+import { compareNationality, getCountryCode3, getCountryName } from "../lib/countryUtils";
 import { useRiderRankings } from "../hooks/useRiderRankings";
+import UpdatedAtLine from "../components/rankings/UpdatedAtLine.tsx"; // #7664
 import { filterByDivisionPool, ALL_POOLS_VALUE } from "../lib/resultsFilter";
 import { resolveDivisionSelectionFromParams, ALL_DIVISIONS_VALUE } from "../lib/riderRankingDivisionLink";
 import { RULES_NUMBERS } from "../lib/rulesNumbers";
 import { withActiveSeniorPools } from "../lib/seniorScope.ts";
+import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import {
-  Input,
   Select,
   Button,
-  Checkbox,
-  Dropdown,
   DataTable,
   EmptyState,
   ErrorState,
@@ -40,23 +40,26 @@ const ALL_DIVISIONS = Array.from(
 
 // Altid-synlige sejr-kolonner (kategori-sejre) — venstre→højre.
 const WIN_COLS = [
-  { key: "stage_wins",   labelKey: "rankings.colStageWins",   shortKey: "rankings.shortStageWins" },
-  { key: "gc_wins",      labelKey: "rankings.colGcWins",      shortKey: "rankings.shortGcWins" },
-  { key: "classic_wins", labelKey: "rankings.colClassicWins", shortKey: "rankings.shortClassicWins" },
-  { key: "pts_wins",     labelKey: "rankings.colPtsWins",     shortKey: "rankings.shortPtsWins" },
-  { key: "mtn_wins",     labelKey: "rankings.colMtnWins",     shortKey: "rankings.shortMtnWins" },
-  { key: "young_wins",   labelKey: "rankings.colYoungWins",   shortKey: "rankings.shortYoungWins" },
+  { key: "stage_wins",   labelKey: "rankings.colStageWins" },
+  { key: "gc_wins",      labelKey: "rankings.colGcWins" },
+  { key: "classic_wins", labelKey: "rankings.colClassicWins" },
+  { key: "pts_wins",     labelKey: "rankings.colPtsWins" },
+  { key: "mtn_wins",     labelKey: "rankings.colMtnWins" },
+  { key: "young_wins",   labelKey: "rankings.colYoungWins" },
 ];
 
 // Valgfri kolonner styret af kolonne-toggle. default: top3/top10 synlige, trøjedage skjult.
 const OPTIONAL_COLS = [
-  { key: "top3",        labelKey: "rankings.colTop3",        shortKey: "rankings.shortTop3",        defaultVisible: true },
-  { key: "top10",       labelKey: "rankings.colTop10",       shortKey: "rankings.shortTop10",       defaultVisible: true },
-  { key: "yellow_days", labelKey: "rankings.colYellowDays",  shortKey: "rankings.shortYellowDays",  defaultVisible: false },
-  { key: "green_days",  labelKey: "rankings.colGreenDays",   shortKey: "rankings.shortGreenDays",   defaultVisible: false },
-  { key: "polka_days",  labelKey: "rankings.colPolkaDays",   shortKey: "rankings.shortPolkaDays",   defaultVisible: false },
-  { key: "white_days",  labelKey: "rankings.colWhiteDays",   shortKey: "rankings.shortWhiteDays",   defaultVisible: false },
+  { key: "top3",        labelKey: "rankings.colTop3",        defaultVisible: true },
+  { key: "top10",       labelKey: "rankings.colTop10",       defaultVisible: true },
+  { key: "yellow_days", labelKey: "rankings.colYellowDays",  defaultVisible: false },
+  { key: "green_days",  labelKey: "rankings.colGreenDays",   defaultVisible: false },
+  { key: "polka_days",  labelKey: "rankings.colPolkaDays",   defaultVisible: false },
+  { key: "white_days",  labelKey: "rankings.colWhiteDays",   defaultVisible: false },
 ];
+
+const WIN_VIEW_KEYS = ["gc_wins", "classic_wins", "total_wins"];
+const WIN_SORT_DEFAULT = { key: "total_wins", ascending: false };
 
 const COLUMNS_STORAGE_KEY = "cz.riderRankings.columns";
 
@@ -89,15 +92,12 @@ const OWNER_FILTERS = [
   { key: "free",    labelKey: "rankings.ownerFree" },
 ];
 
-// Dobbelt header-label (kort på mobil, langt på desktop) — bevaret 1:1 fra den
-// tidligere SortColHeader-hjælper, nu som DataTable `header`-node.
-function ColHeader({ t, labelKey, shortKey }) {
-  return (
-    <>
-      <span className="hidden lg:inline">{t(labelKey)}</span>
-      <span className="lg:hidden">{t(shortKey)}</span>
-    </>
-  );
+function rankingColumnLabels(label) {
+  return {
+    header: label,
+    mobileHeader: <span className="hyphens-auto wrap-anywhere">{label}</span>,
+    mobileLabel: label,
+  };
 }
 
 // Kategori-/valgfri-tal-celle: mørk når 0, fremhævet gold når kolonnen er aktiv sort.
@@ -110,14 +110,38 @@ function StatCell({ value, active }) {
   );
 }
 
+function RankingCountryFlag({ code }) {
+  const { i18n } = useTranslation();
+  if (!getCountryCode3(code)) return null;
+  const country = getCountryName(code, i18n.language);
+  return (
+    <span className="inline-flex align-middle" onClick={(event) => event.stopPropagation()}>
+      <Tooltip label={country} labelTrigger dismissOnEscape id={undefined}>
+        <button
+          type="button"
+          onClick={(event) => event.currentTarget.focus()}
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-cz text-sm focus-visible:outline-2 focus-visible:outline-cz-accent [@media(min-width:641px)_and_(pointer:fine)]:min-h-6 [@media(min-width:641px)_and_(pointer:fine)]:min-w-6"
+        >
+          <span aria-hidden="true"><Flag code={code} title="" /></span>
+        </button>
+      </Tooltip>
+    </span>
+  );
+}
+
+function rankingCountry(rider) {
+  return getCountryCode3(rider.nationality_code) ? <RankingCountryFlag code={rider.nationality_code} /> : null;
+}
+
 export default function RiderRankingsPage() {
   const navigate = useNavigate();
+  const isMobile = useIsMobileViewport();
   const { t } = useTranslation("riders");
   const [searchParams, setSearchParams] = useSearchParams();
   // #2175: rangliste-data (sæson + færdig-aggregerede rytter-stats) kommer fra
   // useRiderRankings — ÉN let query mod rider_rankings_mv + display-join i stedet
   // for den gamle client-agg over ~38k race_results. error → fejl-UI, ikke spinner.
-  const { riders, season, isStale, loading, error, reload } = useRiderRankings();
+  const { riders, season, isStale, loading, error, reload, updatedAt } = useRiderRankings();
   // #3071 → #4225: alderen må IKKE længere udledes af ranglistens sæson. De to
   // faldt sammen så længe ranglisten altid viste den aktive sæson, men #4225 lader
   // den vise sidste AFSLUTTEDE sæson i mellemrummet mellem to sæsoner. Gjorde vi
@@ -125,8 +149,11 @@ export default function RiderRankingsPage() {
   // 30 på Mit Hold samtidig — præcis den divergens #3071 blev åbnet for at lukke.
   // Alderen kommer derfor fra den delte kilde, ligesom alle andre flader.
   const seasonYear = useActiveSeasonYear();
-  const [sortKey, setSortKey] = useState("points");
-  const [sortAsc, setSortAsc] = useState(false);
+  const [view, setView] = useState("overview");
+  const [overviewSort, setOverviewSort] = useState({ key: "points", ascending: false });
+  const [winSort, setWinSort] = useState(WIN_SORT_DEFAULT);
+  const showWins = view === "wins";
+  const { key: sortKey, ascending: sortAsc } = showWins ? winSort : overviewSort;
   const [ownerFilter, setOwnerFilter] = useState("all");
   // #1004: filter på ét konkret hold ("all" = alle hold).
   const [teamFilter, setTeamFilter] = useState("all");
@@ -136,7 +163,8 @@ export default function RiderRankingsPage() {
   // hentet én gang. Bruges KUN til at slå rytterens team.league_division_id op
   // mod division/pulje-URL-param'ene (resolveDivisionSelectionFromParams) —
   // fanens EGEN default forbliver "alle divisioner" uden param'ene.
-  const [divisions, setDivisions] = useState([]);
+  /** @typedef {Pick<import("../types/database.types.ts").Database["public"]["Tables"]["league_divisions"]["Row"], "id" | "tier" | "pool_index" | "label">} RankingDivision */
+  const [divisions, setDivisions] = useState(/** @type {RankingDivision[]} */ ([]));
   // #2795 — brugerens eget hold, til --me-ring-markeringen nedenfor. Samme
   // mønster som StandingsPage/RaceDetailPage: uafhængig af rangliste-data,
   // så et fejlende/langsomt team-opslag aldrig blokerer selve ranglisten.
@@ -197,8 +225,13 @@ export default function RiderRankingsPage() {
   }
 
   function handleSort(key) {
-    if (sortKey === key) setSortAsc(a => !a);
-    else { setSortKey(key); setSortAsc(false); }
+    const setSort = showWins ? setWinSort : setOverviewSort;
+    setSort(current => ({ key, ascending: current.key === key && !current.ascending }));
+  }
+
+  function changeView(value) {
+    if (value === "wins") setWinSort(WIN_SORT_DEFAULT);
+    setView(value);
   }
 
   function toggleColumn(key) {
@@ -303,8 +336,8 @@ export default function RiderRankingsPage() {
       header: t("rankings.thNation"),
       sortKey: "nationality_code",
       fold: true,
-      foldValue: (rider) => getCountryCode3(rider.nationality_code) || "",
-      render: (rider) => <NationCell code={rider.nationality_code} />,
+      foldValue: rankingCountry,
+      render: rankingCountry,
     },
     {
       key: "badges",
@@ -334,7 +367,7 @@ export default function RiderRankingsPage() {
     // Point — primær sortering, længst til venstre af stats.
     {
       key: "points",
-      header: <ColHeader t={t} labelKey="rankings.colPoints" shortKey="rankings.shortPoints" />,
+      ...rankingColumnLabels(t("rankings.colPoints")),
       numeric: true,
       sortKey: "points",
       render: (rider) => (
@@ -346,8 +379,7 @@ export default function RiderRankingsPage() {
     // Kategori-sejre.
     ...WIN_COLS.map(col => ({
       key: col.key,
-      header: <ColHeader t={t} labelKey={col.labelKey} shortKey={col.shortKey} />,
-      mobileLabel: t(col.shortKey),
+      ...rankingColumnLabels(t(col.labelKey)),
       numeric: true,
       sortKey: col.key,
       render: (rider) => <StatCell value={rider[col.key]} active={sortKey === col.key} />,
@@ -355,7 +387,7 @@ export default function RiderRankingsPage() {
     // Sejre i alt — til højre for kategorierne (#925).
     {
       key: "total_wins",
-      header: <ColHeader t={t} labelKey="rankings.colTotalWins" shortKey="rankings.shortTotalWins" />,
+      ...rankingColumnLabels(t("rankings.colTotalWins")),
       numeric: true,
       sortKey: "total_wins",
       render: (rider) => <StatCell value={rider.total_wins} active={sortKey === "total_wins"} />,
@@ -363,7 +395,7 @@ export default function RiderRankingsPage() {
     // Tjent præmie.
     {
       key: "prize_earned",
-      header: <ColHeader t={t} labelKey="rankings.colPrize" shortKey="rankings.shortPrize" />,
+      ...rankingColumnLabels(t("rankings.colPrize")),
       numeric: true,
       sortKey: "prize_earned",
       render: (rider) => (
@@ -373,88 +405,90 @@ export default function RiderRankingsPage() {
       ),
     },
     // Valgfri kolonner.
-    ...visibleOptionalCols.map(col => ({
+    // Telefon: alle valgfrie kolonner er valgbare i kolonne-arket (det erstatter
+    // kolonne-menuen dér); computer: dem kolonne-knappen har slået til.
+    ...(isMobile ? OPTIONAL_COLS : visibleOptionalCols).map(col => ({
       key: col.key,
-      header: <ColHeader t={t} labelKey={col.labelKey} shortKey={col.shortKey} />,
+      ...rankingColumnLabels(t(col.labelKey)),
       numeric: true,
       sortKey: col.key,
       render: (rider) => <StatCell value={rider[col.key]} active={sortKey === col.key} />,
     })),
   ];
 
-  return (
-    <div>
-      {/* #3104 etape C: sæson + antal fra det tidligere PageHeader-subtitle som
-          fane-intro (RacePointsPage-mønsteret) — hubben ejer sidehovedet. */}
-      <p className="mb-3 text-[13px] text-cz-2">
-        {season
-          ? `${t("rankings.season", { n: season.number })}${filtered.length > 0 ? ` · ${t("rankings.ridersCount", { count: filtered.length })}` : ""}`
-          : t("rankings.noActiveSeason")}
-        {/* #4225 — mellem to sæsoner viser ranglisten sidste AFSLUTTEDE sæson,
-            fordi den kommende har nul løbsdage. Uden denne etiket ville tallene
-            ligne den igangværende sæsons. Ejer-beslutning 25/8. */}
-        {isStale && (
-          <span className="ms-2 text-cz-3">{t("rankings.completedSeasonNote")}</span>
-        )}
-        {/* #3507 — tydelig filter-indikator når man er landet her via
-            dashboardets division-scopede "Fuld rangliste →"-link (eller har
-            valgt en division manuelt), så det er soleklart at listen IKKE er
-            sæson-global lige nu. */}
-        {selection.tier != null && (
-          <span className="ms-2 font-medium text-cz-accent-t">
-            · {t("rankings.filterIndicator", { division: selection.tier })}
-          </span>
-        )}
-      </p>
+  const visibleColumns = showWins
+    ? columns.filter(col => (
+      WIN_VIEW_KEYS.includes(col.key) || ("sticky" in col && col.sticky) || ("fold" in col && col.fold)
+    )).map(col => {
+      if (!WIN_VIEW_KEYS.includes(col.key) || !("mobileLabel" in col) || typeof col.mobileLabel !== "string") return col;
+      // DataTable handles bubbled clicks and exposes its current aria-sort on the th.
+      const header = (
+        <button type="button"
+          className="cursor-pointer rounded-cz text-end hyphens-auto wrap-anywhere focus-visible:outline-2 focus-visible:outline-cz-accent-t"
+        >
+          {col.mobileLabel}
+        </button>
+      );
+      return { ...col, tight: isMobile, header, mobileHeader: header };
+    })
+    : columns;
 
-      {/* Filter-bar (T2-recept): search Input + op til 3 Selects, kolonne-toggle
-          højrestillet (samme mønster som StandingsPage's Compare-knap, #2849 bølge 1). */}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="w-60">
-          <Input
-            type="text" size="sm" value={search} onChange={e => setSearch(e.target.value)}
-            placeholder={t("rankings.searchPlaceholder")}
-          />
-        </div>
-        {/* #3507 — division(+pulje)-filter, samme model som ResultaterPage
-            (#3197): fravaerende param = alle divisioner (uændret default). */}
+  // #8280 (P21): kontrollerne bor i ÉN titellinje inde i tabellens ramme. Valgene
+  // står som ord (visning · division · pulje · ejer), søg yderst til højre, hold-valget bag
+  // filter-ikonet og kolonne-valget bag kolonne-knappen. Sæson, antal og
+  // "opdateret"-tid står i tællelinjen under tabellen (P9), ikke i en løs linje
+  // mellem fanerne og tabellen.
+  const titleBar = {
+    page: "rider_rankings",
+    compactChoices: true,
+    choices: [
+      {
+        key: "view",
+        ariaLabel: t("rankings.viewLabel"),
+        value: view,
+        onChange: e => changeView(e.target.value),
+        options: [
+          { value: "overview", label: t("rankings.viewOverview") },
+          { value: "wins", label: t("rankings.viewWins") },
+        ],
+      },
+      {
+        key: "division",
+        ariaLabel: t("rankings.divisionFilterLabel"),
+        value: selection.tier ?? ALL_DIVISIONS_VALUE,
+        onChange: e => changeDivision(e.target.value),
+        options: [
+          { value: ALL_DIVISIONS_VALUE, label: t("rankings.divisionFilterAll") },
+          ...ALL_DIVISIONS.map(d => ({
+            value: String(d), label: t("rankings.divisionFilterOption", { n: d }),
+          })),
+        ],
+      },
+      ...(hasPoolSubtabs ? [{
+        key: "pool",
+        ariaLabel: t("rankings.poolFilterLabel"),
+        value: selection.poolId ?? ALL_POOLS_VALUE,
+        onChange: e => changePool(e.target.value),
+        options: [
+          { value: ALL_POOLS_VALUE, label: t("rankings.poolFilterAll") },
+          ...tierPools.map(p => ({ value: String(p.id), label: p.label })),
+        ],
+      }] : []),
+      {
+        key: "owner",
+        ariaLabel: t("rankings.ownerFilterLabel"),
+        value: ownerFilter,
+        onChange: e => setOwnerFilter(e.target.value),
+        options: OWNER_FILTERS.map(f => ({ value: f.key, label: t(f.labelKey) })),
+      },
+    ],
+    // #1004: filter på ét konkret hold (fx for at se egne ryttere samlet).
+    filters: {
+      label: t("rankings.teamFilterLabel"),
+      count: teamFilter !== "all" ? 1 : 0,
+      onReset: () => setTeamFilter("all"),
+      children: (
         <Select
-          size="sm"
-          aria-label={t("rankings.divisionFilterLabel")}
-          value={selection.tier ?? ALL_DIVISIONS_VALUE}
-          onChange={e => changeDivision(e.target.value)}
-        >
-          <option value={ALL_DIVISIONS_VALUE}>{t("rankings.divisionFilterAll")}</option>
-          {ALL_DIVISIONS.map(d => (
-            <option key={d} value={d}>{t("rankings.divisionFilterOption", { n: d })}</option>
-          ))}
-        </Select>
-        {hasPoolSubtabs && (
-          <Select
-            size="sm"
-            aria-label={t("rankings.poolFilterLabel")}
-            value={selection.poolId ?? ALL_POOLS_VALUE}
-            onChange={e => changePool(e.target.value)}
-          >
-            <option value={ALL_POOLS_VALUE}>{t("rankings.poolFilterAll")}</option>
-            {tierPools.map(p => (
-              <option key={p.id} value={p.id}>{p.label}</option>
-            ))}
-          </Select>
-        )}
-        <Select
-          size="sm"
-          aria-label={t("rankings.ownerFilterLabel")}
-          value={ownerFilter}
-          onChange={e => setOwnerFilter(e.target.value)}
-        >
-          {OWNER_FILTERS.map(f => (
-            <option key={f.key} value={f.key}>{t(f.labelKey)}</option>
-          ))}
-        </Select>
-        {/* #1004: filter på ét konkret hold (fx for at se egne ryttere samlet). */}
-        <Select
-          size="sm"
           aria-label={t("rankings.teamFilterLabel")}
           value={teamFilter}
           onChange={e => setTeamFilter(e.target.value)}
@@ -464,51 +498,51 @@ export default function RiderRankingsPage() {
             <option key={team.id} value={team.id}>{team.name}</option>
           ))}
         </Select>
+      ),
+    },
+    search: {
+      value: search,
+      onChange: e => setSearch(e.target.value),
+      placeholder: t("rankings.searchPlaceholder"),
+    },
+    // Computer: de valgfrie kolonner. Telefon: DataTable bytter selv til sit eget
+    // kolonne-ark (tre kolonner + "Fuld tabel").
+    columns: showWins ? null : {
+      label: t("rankings.columnsHeading"),
+      count: visibleOptionalCols.length,
+      total: OPTIONAL_COLS.length,
+      items: OPTIONAL_COLS.map(col => ({ key: col.key, label: t(col.labelKey), checked: !!colVisible[col.key] })),
+      onToggle: toggleColumn,
+    },
+  };
 
-        {/* Kolonne-synlighed. */}
-        <Dropdown
-          align="right"
-          className="ms-auto"
-          trigger={({ open, toggle }) => (
-            <Button type="button" variant="secondary" size="sm" onClick={toggle} aria-expanded={open}>
-              {t("rankings.columnsButton")}
-            </Button>
-          )}
-        >
-          <p className="px-2.5 py-1 text-xs font-medium text-cz-3">{t("rankings.columnsHeading")}</p>
-          <div className="flex flex-col gap-1.5 px-2.5 py-1.5">
-            {OPTIONAL_COLS.map(col => (
-              <Checkbox
-                key={col.key}
-                id={`rankings-col-${col.key}`}
-                label={t(col.labelKey)}
-                checked={!!colVisible[col.key]}
-                onChange={() => toggleColumn(col.key)}
-              />
-            ))}
-          </div>
-        </Dropdown>
-      </div>
+  const seasonLine = season
+    ? t("rankings.season", { n: season.number })
+    : t("rankings.noActiveSeason");
 
+  return (
+    <div>
       {!season ? (
         <EmptyState icon={<CalendarIcon size={26} aria-hidden="true" />} title={t("rankings.noActiveSeason")} />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          icon={<SearchIcon size={26} aria-hidden="true" />}
-          title={search ? t("rankings.noResultsFor", { q: search }) : t("rankings.noResults")}
-          action={hasActiveFilters
-            ? <Button size="sm" variant="secondary" onClick={clearFilters}>{t("common:controls.clearFilters")}</Button>
-            : null}
-        />
       ) : (
         <DataTable
           label={t("rankings.title")}
-          columns={columns}
+          columns={visibleColumns}
           rows={filtered}
           rowKey={(rider) => rider.id}
-          /* D-047 (#5102): en rangliste laeses paa point, sejre og praemiepenge;
-             kategori-sejrene ligger bag chip-raekken og "Fuld tabel". */
-          mobileDefaults={["points", "total_wins", "prize_earned"]}
+          titleBar={titleBar}
+          /* Titellinjen bliver monteret også når et filter tømmer tabellen (samme
+             træ, så søgefeltet beholder fokus og filteret kan slås fra igen). */
+          empty={/** @type {any} */ (
+            <EmptyState
+              icon={<SearchIcon size={26} aria-hidden="true" />}
+              title={search ? t("rankings.noResultsFor", { q: search }) : t("rankings.noResults")}
+              action={hasActiveFilters
+                ? <Button size="sm" variant="secondary" onClick={clearFilters}>{t("common:controls.clearFilters")}</Button>
+                : null}
+            />
+          )}
+          mobileDefaults={showWins ? WIN_VIEW_KEYS : ["points", "total_wins", "prize_earned"]}
           sort={sortKey}
           sortDir={sortAsc ? "asc" : "desc"}
           onSort={handleSort}
@@ -525,13 +559,14 @@ export default function RiderRankingsPage() {
           }}
           count={
             <div className="flex flex-wrap items-center gap-4">
-              <span>{t("rankings.legendStage")}</span>
-              <span>{t("rankings.legendGc")}</span>
-              <span>{t("rankings.legendClassic")}</span>
-              <span>{t("rankings.legendPcl")}</span>
-              <span>{t("rankings.legendMtn")}</span>
-              <span>{t("rankings.legendU25")}</span>
-              <span className="ms-auto">{t("rankings.ridersCount", { count: filtered.length })}</span>
+              <span className="ms-auto">
+                {seasonLine} · {t("rankings.ridersCount", { count: filtered.length })}
+                {/* #4225 — mellem to sæsoner viser ranglisten sidste AFSLUTTEDE sæson,
+                    fordi den kommende har nul løbsdage. Uden denne etiket ville tallene
+                    ligne den igangværende sæsons. Ejer-beslutning 25/8. */}
+                {isStale && <span className="ms-2 text-cz-3">{t("rankings.completedSeasonNote")}</span>}
+                {!isStale && <UpdatedAtLine at={updatedAt} />}{/* #7664: kun naar de nye tabeller laeses */}
+              </span>
             </div>
           }
         />

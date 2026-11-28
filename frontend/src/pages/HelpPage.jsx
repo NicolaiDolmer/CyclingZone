@@ -72,6 +72,7 @@ const SECTION_DEFS = [
     Icon: ClipboardIcon,
     blocks: [
       { id: "whatBoard", kind: "text" },
+      { id: "afterBreak", kind: "text" },
       { id: "season1Baseline", kind: "text" },
       // #5483 · national kerne-taerskel forklaret lige efter den foerste
       // omtale (season1Baseline), foer selve plan-onboardingen.
@@ -127,6 +128,7 @@ const SECTION_DEFS = [
       { id: "flashAuction", kind: "text" },
       { id: "tenMinExtend", kind: "text" },
       { id: "squadAndAuctions", kind: "text" },
+      { id: "availableBalance", kind: "text" }, // #8357
     ],
   },
   {
@@ -139,6 +141,7 @@ const SECTION_DEFS = [
       // nås fra siden).
       { id: "allTrades", kind: "text" },
       { id: "sellOnTransferList", kind: "text" },
+      { id: "autoAcceptPrice", kind: "text", flag: "auto_accept_enabled" }, // #2176
       // #4066: wired in — the copy already lived in help.json (translated,
       // en+da) but was never listed here, so the Market tab's bulk price
       // edit had no reachable documentation.
@@ -149,6 +152,7 @@ const SECTION_DEFS = [
       { id: "receiveAndReply", kind: "text" },
       { id: "finalConfirmation", kind: "text" },
       { id: "midRaceTransfers", kind: "text" },
+      { id: "midRaceTransfersEscrow", kind: "text" }, // #6181: tvillingen, se HELP_BLOCK_FLAGS
       { id: "negotiation", kind: "text" },
       { id: "privacy", kind: "text" },
       { id: "archiveCompleted", kind: "text" },
@@ -342,20 +346,24 @@ const SECTION_DEFS = [
     key: "riders",
     Icon: BikeIcon,
     blocks: [
+      { id: "rankingWins", kind: "text" },
       { id: "valueAndPrice", kind: "text" },
       { id: "salary", kind: "text" },
       { id: "reputation", kind: "text" },
       { id: "abilitiesExplained", kind: "rows" },
       { id: "riderType", kind: "text" },
+      { id: "riderTypeXp", kind: "text" }, // #6110 XP (HELP_BLOCK_FLAGS.riders)
       { id: "typeOverview", kind: "textRows" },
       { id: "development", kind: "text" },
       // #6499: den nye aldring er eneste regel (ugatet); AI/frie ryttere følger
       // stadig development_v2_aging_enabled (HELP_BLOCK_FLAGS.riders).
       { id: "agingV2", kind: "text" },
+      { id: "agingV2Xp", kind: "text" }, // #6110 kandidat B (HELP_BLOCK_FLAGS.riders)
       { id: "aiRidersV2", kind: "text" },
       { id: "potentialBestRole", kind: "text" },
       { id: "potentialBestRoleEstimate", kind: "text" }, // #6110 tal + ord (HELP_BLOCK_FLAGS.riders)
       { id: "trainingFocus", kind: "text" },
+      { id: "trainingFocusXp", kind: "text" }, // #8476 XP (HELP_BLOCK_FLAGS.riders)
       { id: "scouting", kind: "text" },
       { id: "scoutingEstimate", kind: "text" }, // #6110 tal + ord (HELP_BLOCK_FLAGS.riders)
       { id: "talentMarks", kind: "text", flag: "talent_marks_7879" }, // #7879
@@ -374,12 +382,20 @@ const SECTION_DEFS = [
       // they belong right after "Setting programs" since they explain the
       // two choices a program is made of.
       { id: "dayTypes", kind: "text" },
+      { id: "dayTypesXp", kind: "text" }, // #6110 XP: hver *Xp er on-tvilling til blokken lige foer (HELP_BLOCK_FLAGS)
       { id: "focusAbilities", kind: "text" },
+      { id: "focusAbilitiesXp", kind: "text" },
       { id: "trainToday", kind: "text" },
       // #4847: den samlede daglige kørsel når dagens sidste løb er lukket, og den
       // frivillige knap uden bonus. Står EFTER trainToday, fordi den erstatter den
       // ved sæson 4-skiftet — rækkefølgen læses som "sådan er det nu, sådan bliver det".
       { id: "runDayNow", kind: "text" },
+      // #7737: Traen nu-tvillingerne (HELP_BLOCK_FLAGS); begge kun i loebsdags-modellen, som runDayNow.
+      { id: "trainNowBeta", kind: "text", flag: "training_tick_per_race_day" },
+      { id: "trainNowInstant", kind: "text", flag: "training_tick_per_race_day" },
+      // #7741: bonussen foer eget tryk; kun naar Traen nu virker (flag her) OG bonus-kontakten er on (HELP_BLOCK_FLAGS).
+      { id: "trainNowBonus", kind: "text", flag: "training_train_now_instant" },
+      { id: "trainNowBonusXp", kind: "text", flag: "training_train_now_instant" },
       // #4164: a race replaces the day's session rather than adding to it, and
       // it settles once per day no matter how many stages were ridden. Asked in
       // #dansk-snak 24/8 and unanswerable from the page as it stood.
@@ -387,6 +403,7 @@ const SECTION_DEFS = [
       // #4849: raceDays' tvilling for loebsdags-modellen (loeb ELLER traening,
       // etapeloebet binder inkl. hviledage). Kun én af de to vises ad gangen.
       { id: "raceDaysPerRaceDay", kind: "text" },
+      { id: "raceDaysPerRaceDayXp", kind: "text" },
       // #4066: wired in — what trains a rider with no focus set follows the
       // "Train today" action it applies to.
       { id: "smartDefault", kind: "text" },
@@ -413,6 +430,7 @@ const SECTION_DEFS = [
       { id: "catalogV3", kind: "text", flag: "training_catalog_v3" },
       { id: "injuryRisk", kind: "text" },
       { id: "progressBars", kind: "text" },
+      { id: "progressBarsXp", kind: "text" },
       // #4851: the training score is the other half of "how much did today move" —
       // the bars show what the rider got, the score shows how good the session was.
       // #5274: gated direkte via SECTION_DEFS' `flag`-egenskab (ikke
@@ -420,18 +438,25 @@ const SECTION_DEFS = [
       // naar training_score_visible er beta (viewer i beta-gruppen) eller on.
       { id: "trainingScore", kind: "text", flag: "training_score_visible" },
       { id: "maxOnePerDay", kind: "text", flag: "ability_cap_per_date_enabled" },
+      { id: "maxOnePerDayXp", kind: "text" }, // #6110: XP-modellens egen datogrænse, ingen ekstra kontakt
       { id: "todaysDecision", kind: "text", flag: "training_decision_card" },
       { id: "longTermGrowth", kind: "text" },
       { id: "longTermGrowthCurveB", kind: "text" },
+      { id: "developmentXp", kind: "text" }, // #6110: nyt afsnit, kun med XP on
+      { id: "longTermGrowthXp", kind: "text" },
       // #4066: wired in — the type-gating percentages and the "why did my
       // ability stop rising" FAQ both elaborate on longTermGrowth directly
       // above.
       // #3564 kurve B: hver *CurveB er on-tvilling til blokken lige foer (HELP_BLOCK_FLAGS.dailytraining).
       { id: "typeGating", kind: "text" },
       { id: "typeGatingCurveB", kind: "text" },
+      { id: "typeGatingXp", kind: "text" },
       { id: "ceilingReached", kind: "text" },
       { id: "ceilingReachedCurveB", kind: "text" },
+      { id: "ceilingReachedXp", kind: "text" },
       { id: "readingReport", kind: "text" },
+      // #7627: hvor fremgangen kom fra (traening/loeb pr. evne, TrainingReport raceSource).
+      { id: "raceSource", kind: "text" },
       // #3721: wired in — the copy already lived in help.json (translated,
       // en+da) but was never listed here, so the "Weekly rhythm" panel and its
       // per-rider override had no reachable documentation. The Training page's
@@ -446,6 +471,7 @@ const SECTION_DEFS = [
     key: "academy",
     Icon: BookOpenIcon,
     blocks: [
+      { id: "pageOverview", kind: "text" }, // #8549 (HELP_BLOCK_FLAGS.academy)
       { id: "whatAcademy", kind: "text" },
       { id: "intakeCohort", kind: "text" },
       // #6666: optag 2.0 (faciliteten, profilen, prognose gennem træning) vises
@@ -457,12 +483,10 @@ const SECTION_DEFS = [
       { id: "academySize", kind: "text" },
       { id: "dailyTrainingBoost", kind: "text" },
       { id: "dailyTrainingBoostCurveB", kind: "text" }, // #3564 kurve B (HELP_BLOCK_FLAGS.academy)
+      { id: "dailyTrainingBoostXp", kind: "text" }, // #6110 XP (HELP_BLOCK_FLAGS.academy)
       { id: "youthAuctions", kind: "text" },
       { id: "upkeepCost", kind: "text" },
       { id: "graduation", kind: "text" },
-      // #2491: hvor selve valget traeffes (Graduation Day-siden). Prosaen bor
-      // her, ikke paa fladen (ejer 20/8: kort tekst paa UI, manualer i Hjaelp).
-      { id: "graduationDayPage", kind: "steps" },
       // #4066: wired in — promoting/demoting between academy and senior
       // squad outside graduation already had translated copy but no
       // reachable docs.
@@ -472,7 +496,7 @@ const SECTION_DEFS = [
   // #5519 · U23 team og Junior team faar egne sider (Clubhouse-navigationen,
   // ved siden af My Team), bag youth_squad_pages (HELP_SECTION_FLAGS i
   // ./helpFlagGates.js). Sektionen supplerer academy-sektionen ovenfor, den
-  // erstatter den ikke: intake, Graduation Day og trup-flyt er stadig beskrevet
+  // erstatter den ikke: optag, automatisk oprykning og trup-flyt er stadig beskrevet
   // der og aendrer sig ikke. Denne sektion forklarer kun det nye: at trupperne
   // har faaet egne sider, og at ungdomsloeb koerer fra S4.
   {
@@ -529,8 +553,15 @@ const SECTION_DEFS = [
       // translated copy but no reachable docs; it belongs right after
       // roles, since it's the stage-race-specific extension of them.
       { id: "stageTactics", kind: "text" },
+      // #7003: de spaerrede ordre-kombinationer (oppositeOrders.js) og planens regel.
+      { id: "oppositeOrders", kind: "text" },
       // #6746: ét sandt afsnit om indsatstrinnene (fem trin; kontakten fjernet, #6641).
       { id: "effortSteps", kind: "text" },
+      // #7864: holdplaner og prisord; vises foerst med samme kontakt som holdplanerne selv.
+      { id: "teamPlans", kind: "text", flag: "tactics_ready_7864" },
+      // #7638: hvilken opgave faar hvilket prisord (EFFORT_COST_WORD + undtagelsen udbrud).
+      { id: "taskPrices", kind: "text", flag: "tactics_ready_7864" },
+      { id: "jerseyHunt", kind: "text", flag: "jersey_hunt_7855" }, // #7855: troejejagten i etapeplanen
       { id: "strategy", kind: "text" },
       { id: "breakaway", kind: "text" },
       { id: "ordersGc", kind: "text" }, // #6067: orders_gc_v1
@@ -541,6 +572,8 @@ const SECTION_DEFS = [
       // #4066: wired in — read-only scouting of other divisions' start
       // lists already had translated copy but no reachable docs.
       { id: "scouting", kind: "text" },
+      // #7859: spoiler-skjoldet; vises foerst for dem kontakten er taendt for.
+      { id: "spoilerShield", kind: "text", flag: "spoiler_shield_7859" },
     ],
   },
   // #4910 · Race engine v4 + løbsdagens intention (#4632). Copy'en ligger klar
@@ -593,6 +626,9 @@ const FAQ_KEYS = [
   "riderSalaryView",
   "riderDevelopment",
   "academyIntakeScoutingFaq",
+  "academyAgeFocusFaq",
+  "academyLedgerFaq", // #8549 (HELP_FAQ_FLAGS)
+  "weekBlocksLockFaq", // #8549 (HELP_FAQ_FLAGS)
   "academyIntakeExpiryFaq",
   "academySigningMidRaceFaq",
   "howToWinRace",
@@ -602,7 +638,9 @@ const FAQ_KEYS = [
   "developmentProjectionFaq",
   "developmentProjectionEstimateFaq",
   "trainingFocusFaq",
+  "trainingFocusXpFaq", // #6110 XP (HELP_FAQ_FLAGS)
   "restForDevelopedFaq",
+  "restForDevelopedXpFaq", // #6110 XP (HELP_FAQ_FLAGS)
   // #4261: løb-som-træning-FAQ — svar på fem konkrete spørgsmål fra Discord om
   // hvordan løbsdage og daglig træning spiller sammen i sæson 3 (dev-flag off).
   "raceDayIntensityFaq",
@@ -612,6 +650,7 @@ const FAQ_KEYS = [
   "raceDayProfileMatchFaq",
   "raceDayAcademyFaq",
   "raceDayAcademyPerRaceDayFaq",
+  "raceDayAcademyPerRaceDayXpFaq", // #6110 XP (HELP_FAQ_FLAGS)
   // #4849: tre nye loebsdags-FAQ'er, kun synlige naar loebsdags-modellen er
   // taendt (lavere divisioner, flere etaper samme dag #4164, hviledag i etapeloeb).
   "lowerDivisionTrainingFaq",
@@ -716,6 +755,7 @@ const FAQ_KEYS = [
   "sharpFlatTrainingDaysFaq",
   "teamworkLeadershipTrainingFaq",
   "teamworkLeadershipTrainingCurveBFaq", // #3564 kurve B (HELP_FAQ_FLAGS)
+  "teamworkLeadershipTrainingXpFaq", // #6110 XP (HELP_FAQ_FLAGS)
   "riderPoolNationalityFaq",
   "retirementAgeWindowFaq",
   "scoutCancelRefundFaq",

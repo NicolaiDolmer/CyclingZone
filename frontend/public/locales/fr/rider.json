@@ -25,6 +25,7 @@
     "retireRisk": "Risque de retraite élevé : les coureurs prennent généralement leur retraite entre 36 et 40 ans",
     "contractExpiring": "Le contrat expire au prochain changement de saison : ce coureur devient agent libre sauf si le contrat est d'abord prolongé",
     "junior": "Coureur junior (dans ton effectif juniors)",
+    "leavesAfter": "Part après {race}",
     "label": {
       "u23": "U23",
       "u25": "U25",
@@ -136,6 +137,7 @@
       "effectNote": "mise à jour quotidienne",
       "noRiskNote": "Une intensité plus haute fait progresser plus vite, sans risque de perdre ses acquis.",
       "restNote": "Pas de progression d'aptitude un jour de repos ; la fatigue récupère.",
+      "levelNote": "Dur entraîne davantage, mais fatigue davantage. Facile et Moyen ménagent les forces.",
       "emptyFocus": "Choisis un axe pour assigner l'entraînement.",
       "actionErrorGeneric": "Impossible d'enregistrer. Réessaie dans un instant.",
       "actionErrors": {
@@ -359,8 +361,7 @@
       "eyebrowOther": "Rapport de détection",
       "provenanceNamed": "Évalué par {name} · recruteur de palier {tier}",
       "provenanceDefault": "Évalué par le recruteur par défaut de ton équipe (note {overall})",
-      "recalcNote": "La fourchette montre où il se dirige de façon réaliste avec ton entraînement. Elle reflète la précision de ton recruteur ACTUEL et est recalculée à chaque changement de recruteur, mais les vraies aptitudes du coureur ne sont jamais touchées. Un meilleur recruteur resserre la fourchette, mais ce n'est pas une garantie : la vraie valeur peut parfois se situer juste en dehors.",
-      "notScoutedTitle": "Pas détecté",
+      "recalcNote": "La projection reflète la précision de ton recruteur ACTUEL et est recalculée chaque fois que tu changes de recruteur, mais les capacités réelles du coureur ne sont jamais affectées. Un meilleur recruteur la rend plus précise, mais ce n'est pas une garantie.",
       "notScoutedBody": "Tu ne connais pas encore le potentiel de ce coureur. Utilise une place de détection pour obtenir la première lecture de ton recruteur sur lui.",
       "potentialLabel": "Potentiel",
       "headline_keep_and_develop": "À garder et à faire progresser",
@@ -390,10 +391,11 @@
       "naturalRolesLabel": "Ses rôles naturels",
       "otherRolesNaturalLabel": "Autres rôles",
       "otherRolesNote": "Les rôles partagent des aptitudes. L'ordre ici est une estimation.",
-      "typesLegendNoLoft": "Barre pleine = niveau d'aujourd'hui. Bande ombrée = où il se dirige de façon réaliste avec ton entraînement : le bas correspond à un travail régulier mais peu ciblé, le haut à un travail ciblé chaque jour. Le potentiel décide de la vitesse à laquelle il y arrive. C'est une estimation, pas une garantie, et aucun recruteur ne connaît un coureur exactement. Les notes sont comparables d'un rôle à l'autre : le même chiffre correspond partout au même niveau.",
-      "precisionNext": "Le prochain niveau de détection resserre la fourchette de ±{half} à ±{next} points.",
-      "precisionUseless": "Un niveau de plus ne resserrerait pas visiblement la fourchette avec ton chef recruteur actuel (±{half} points). Un meilleur chef recruteur le ferait.",
-      "precisionAtMax": "C'est aussi étroit que la détection peut le rendre. La largeur de la fourchette repose maintenant sur la note de ton chef recruteur (±{half} points).",
+      "typesLegendNoLoft": "Barre pleine = niveau d'aujourd'hui. Le repère = la projection pour le type : où il devrait finir à son pic. C'est une estimation, pas une garantie, et aucun recruteur ne connaît un coureur exactement. Les notes sont comparables entre les rôles : le même chiffre signifie le même niveau partout.",
+      "typesPaceNote": "Chaque chiffre suit la même règle que la projection en haut : s'il garde son rythme actuel, il finit à peu près ici à son pic. Ton estimation du potentiel fixe jusqu'où il peut aller.",
+      "precisionNext": "Le prochain niveau de recrutement rend la projection plus précise : de ±{half} à ±{next} points.",
+      "precisionUseless": "Un niveau de plus ne rendrait pas la projection visiblement plus précise avec ton chef recruteur actuel (±{half} points). Un meilleur chef recruteur le ferait.",
+      "precisionAtMax": "C'est le plus précis que le recrutement puisse aller pour lui. La précision dépend maintenant de la note de ton chef recruteur (±{half} points).",
       "capsMissingTitle": "Rapport incomplet",
       "capsMissingBody": "Les données de projection ne sont pas encore disponibles pour ce coureur, les perspectives par type ne peuvent donc pas être affichées.",
       "scoutFailed": "Impossible d'envoyer le recruteur. Réessaie dans un instant.",
@@ -474,6 +476,9 @@
         "thisSeason": "{delta} cette saison",
         "abilityPoints": "Points d'aptitude gagnés",
         "trackedSince": "Suivi depuis"
+      },
+      "xp": {
+        "title": "Aptitudes et XP"
       },
       "reading": {
         "title": "Lecture",
@@ -824,8 +829,16 @@
       "listed": "Mis en vente !",
       "priceUpdated": "Prix demandé mis à jour",
       "removed": "Retiré de la liste des transferts",
-      "errorPrefix": "Erreur :"
-    }
+      "errorPrefix": "Erreur :",
+      "autoNotSaved": "Le prix automatique n'a pas été enregistré :"
+    },
+    "editPrices": "Modifier les prix",
+    "submitUpdatePrices": "Mettre à jour les prix",
+    "autoLabel": "Prix automatique (CZ$), facultatif",
+    "autoHelp": "Un acheteur qui voit le prix d'acceptation automatique peut lancer une enchère publique en offrant ce prix ou plus. L'acheteur choisit la durée (de 30 min à 24 heures de temps actif). La vente est ferme pour toi.",
+    "autoInvalid": "Le prix automatique doit être au moins égal au prix demandé.",
+    "autoStatus": "Prix automatique {amount} CZ$",
+    "autoEditHint": "Les offres existantes ne deviennent jamais une enchère. Les négociations en cours au nouveau prix ou plus ne peuvent plus être acceptées si l'acheteur voit le prix d'acceptation automatique."
   },
   "manage": {
     "extend": {
@@ -856,7 +869,10 @@
       "working": "Libération…",
       "cancel": "Annuler",
       "success": "Coureur libéré.",
-      "errorPrefix": "Libération impossible :"
+      "errorPrefix": "Libération impossible :",
+      "pendingLine": "Il court {race}. Il quitte ton équipe après la dernière étape. Les frais sont prélevés maintenant et la libération ne peut pas être annulée.",
+      "pendingSuccess": "{rider} sera libéré après {race}. Les frais de {fee} CZ$ ont été prélevés.",
+      "pendingRaceFallback": "la course par étapes"
     },
     "move": {
       "button": "Changer d'effectif",
@@ -923,11 +939,6 @@
     "levelTitle": "Niveau de détection. Plus haut = plus précis, jusqu'à la limite de précision de ton propre recruteur",
     "potentialBandTitle": "Niveau projeté en tant que {role} : {lo}-{hi}.",
     "potentialBandSubtitle": "Où il atterrit de façon réaliste avec ton entraînement. Toujours une fourchette, aucun recruteur ne connaît un coureur exactement.",
-    "loftShort": "plafond {value}",
-    "loftTitle": "Plafond du rôle : jusqu'à {value}. Chaque {role} partage le même plafond, le potentiel décide de la vitesse à laquelle il s'en approche.",
-    "loftPastPeakShort": "plafond {value} · après le pic",
-    "loftPastPeakTitle": "Le plafond de savoir-faire du rôle est de {value}. Il est après son pic et ne progresse plus vers lui - la prévision montre où il atterrit vraiment.",
-    "notScouted": "Pas détecté",
     "scoutToReveal": "Le potentiel est masqué tant que tu n'as pas détecté ce coureur",
     "pendingTitle": "Ton recruteur travaille déjà sur ce coureur",
     "pendingShort": "Rapport dans ~{minutes} min",
@@ -988,7 +999,8 @@
     "noSlots": "Plus de places d'axe cette saison",
     "current": "Axe actuel",
     "tradeoff": "Les autres aptitudes progressent un peu plus lentement.",
-    "intensity_recovery": "Récupération"
+    "intensity_recovery": "Récupération",
+    "intensity_race": "Course"
   },
   "championJersey": {
     "world": {

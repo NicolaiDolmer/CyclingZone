@@ -17,7 +17,7 @@ Et tomt registreringsopslag er aldrig tilstrækkeligt bevis. Holdpopulationen f�
 `isTrainingDateTeam` og sweepens ikke-pensionerede ryttere oprettet/anskaffet før
 datoens slut. Hold med ryttere kræver en registrering, også hvis ingen hold endnu er
 registreret. Registreret arbejde kontrolleres altid, også efter parkering eller tab
-af ryttere. Divisionløse hold bruger den eksisterende kalenderdagssti: en færdig
+af ryttere. Divisionløse hold (med `training_calendar_tick_ai_only` on kun AI-hold) bruger den eksisterende kalenderdagssti: en færdig
 `training_day_runs`-rapport på hold/dato med `game_day IS NULL` er deres kvittering;
 en pending/loading/writing-reservation er ikke nok. Den kvittering erstatter aldrig
 registreringen for et hold med division. Sæson 0 er fortsat undtaget.
@@ -60,6 +60,23 @@ kl. 02), får intet starttilstands-snapshot og går til afstemning
 rytterne. Sene registreringsveje med bevist starttilstand findes for brodatoer (#7282) og
 almindelige datoer i den aktive sæson (#7832, se "Sent oprettede hold" nedenfor), ikke for
 sæsonens sidste dato.
+
+### Skifte før træningen med udskudte nulstillinger (#7470, ejer 27/11)
+
+Ejer 27/11: "Træning skal være på samme tidspunkt som altid, der skal bare kunne laves et
+sæsonskifte inden rytterne har trænet". Undtagelse fra reglen om, at registreret
+pending/partial-arbejde på sidste dato blokerer sæsonafslutningen: står alle tre
+sæsonstart-nulstillinger slukket (`season_fatigue_reset_enabled`, `season_injury_reset_mode`,
+`season_form_reset_mode` = off eller mangler; `seasonStartResetsDeferred`), udskyder gaten
+også registreret arbejde til aftenkørslen, for så rører skiftet ikke form, træthed eller
+skader, og starttilstands-snapshottet er stadig gyldigt. En fejlet læsning holder gaten lukket.
+Rækkefølgen er da: skifte (uden nulstillinger) → aftenkørslen kl. 20 afregner sidste dato på
+den gamle sæsons tilstand → `backend/scripts/seasonStartResets7470.js` kører de tre
+nulstillinger alene (kun på sidste dato, kun uden træningsarbejde i den nye sæson, kun når
+datoen har 0 åbne registreringer) → kontakterne tændes igen. Kører skiftet stadig, når
+aftenkørslen når datoen (næste sæson aktiv, intet afslutnings-anker), venter datoen på næste
+kørsel i stedet for at gå til `historical_season_requires_review`. Driftsrækkefølgen står i
+`docs/runbooks/2026-11-28-s5-s6-drejebog.md` §3.
 
 Afregningen ser sæsonen, som den var ved skæringstidspunktet: det tidligste af
 sæsonafslutningens claim (`season_end_claims.claimed_at`) og transitionens eget
@@ -108,6 +125,7 @@ ejer-go og præcis fil-hash. Dette er ikke en godkendelse af en ny datareparatio
 
 - Et parkeret hold (`teams.parked_at` sat) er urørt: ingen træningstick, hverken på løbsdags-nøglen eller den gamle kalenderdags-nøgle. Arbejde der allerede var registreret for datoen før parkeringen, afregnes færdigt.
 - Den gamle kalenderdags-nøgle (`game_day IS NULL`) gælder kun hold uden division, der ikke er parkeret: division-løse AI-hold og et nyt menneskehold oprettet uden division (fallback i `pickDivisionForNewTeam`).
+- **Kontakten `training_calendar_tick_ai_only` (#6110, ejer 19/11: "hold uden division skal ikke træne")**, binær, seedet `off`. Slukket: som ovenfor. Tændt: kun AI-hold uden division får kalenderdags-tick'et (form, træthed, skade; ingen udvikling, D6); et menneskehold uden division træner ikke og får ingen kvittering. Sæsonslutningens kontrol (`assessFinalTrainingDateSettlement`) kræver da ingen kalenderdags-rapport fra et menneskehold uden division; registreret arbejde for datoen skal stadig være afregnet. Træn nu afviser allerede hold uden division (`409 no_race_day_today`).
 - Én regel for begge writers: `isLegacyCalendarTickTeam` (`trainingDateClose.js`) og `isTrainingDateTeam` (`trainingDateReadiness.js`).
 - Managerens egne tryk afviser også et parkeret hold med 409 `team_parked`: "Træn nu" (`runTrainNow`) og den gamle `POST /api/training/run-today`. `GET /api/training/me` viser gaten lukket for et parkeret hold (`enabled: false`, og `dayClose.reason: "team_parked"` når løbsdags-tick er on), så fladen ikke lover en knap, der afvises (#6811).
 - **Varig parkeringsperiode (#6811):** et comeback (`returnParkedTeam`) sætter `teams.comeback_at`. En dato der sluttede før comebacket, regnes ikke med for holdet, samme regel som `created_at` for et nyt hold; comeback-dagen selv tæller. Reglen ligger i databasen, så den holder også efter en genstart, hvor sweepen gennemgår alle sæsonens datoer igen. Uden den fik et tilbagevendt hold alle de parkerede datoer på én gang. Comebacks fra før kolonnen fandtes, har `comeback_at` NULL og er ikke dækket.
@@ -118,6 +136,14 @@ ejer-go og præcis fil-hash. Dette er ikke en godkendelse af en ny datareparatio
 - **Samme proces finder holdet:** sweepens hukommelses-cache (`completedDates`) husker hvilke hold en dato så. Er datoen ikke slut, læser sweepen holdene én gang pr. kørsel og kører datoen igen, hvis der er kommet et nyt hold (`isTrainingDateTeam`). Holdet registreres så inden fristen og træner normalt. Når datoen er slut, og tjekket intet nyt har fundet, stopper tjekket for den dato. Før #7832 så sweepen først holdet efter en genstart.
 - **Nås holdet først efter fristen** (fx efter en genstart), registrerer sweepen en almindelig dato via `register_late_training_date_work` (`database/2026-11-07-7832-late-team-training-date.sql`). Den gemmer starttilstanden, kun når registreringen sker efter fristen, rækken er ny og tom, holdet intet arbejde har på en senere dato, og ingen af rytterne har et tick eller en tilstands-afregning på en senere dato. Ellers er svaret som `register_training_date_work`: karantæne og alarm (alarmen dæmpes ikke). Samme princip som broen (#7282); sæsonens sidste dato er undtaget (se ovenfor).
 - **Deploy-vinduet:** mangler funktionen, registreres den sene dato ikke. Holdet venter til næste kørsel, og senere datoer for holdet holdes tilbage i samme kørsel, så datoen aldrig fryses tom.
+
+## Sent hentede ryttere mister aldrig datoen (#8606, 22/11)
+
+- Samme princip for den enkelte rytter: en rytter, der kommer til holdet efter at datoen er registreret (nyt akademioptag, fri agent, køb fra et hold uden datoen), træner datoen. Før #8606 stod han i ingen frosset trup og mistede hele datoen; efter #7982 registreres datoen ved dagens første etape, så det ramte de fleste akademioptag om eftermiddagen.
+- **Aftenkørslen tager ham ind:** for holdets nuværende ryttere uden for datoens trup kalder sweepen `admit_late_training_date_riders` (`database/2026-11-24-8606-late-rider-training-date.sql`). Den tilføjer kun en rytter, som ingen anden har på datoen: han står på holdet, er ikke pensioneret, kom før datoens slutning, står ikke i et andet holds trup (#6439 bestemmer dér), har ingen kvittering, Træn nu-lås eller etapebelastning på datoen, ingen kvittering eller tilstands-afregning senere og ingen uafsluttet tidligere dato. Hans starttilstand er hans tilstand nu. En `complete` dato bliver `partial`, og sweepen afregner ham i samme kørsel; de andres kvitteringer røres ikke. Ikke for sæsonens sidste dato, historiske sæsoner, bank-, frosne og testhold, eller efter fristen.
+- **Samme proces finder ham:** cachen husker også hver rytter og hans hold fra kørslen (`riderTeams`). Mens datoen er åben, læser sweepen de ryttere, der kom til et hold på datoen, og kører datoen igen ved en ny.
+- **Træn nu udvider ikke truppen** (uændret): trykker manageren før kl. 20, trænes den nye rytter af aftenkørslen.
+- **Deploy-vinduet:** mangler funktionen, tages ingen ind (præcis som før), og der prøves igen næste kørsel.
 
 ## Forbigående DB-fejl i facilitets- og træneropslaget (#6596, 17/10)
 
@@ -241,6 +267,17 @@ Ny kode må ikke bruge containment (`@>`) på `report->'riders'`: læs fra
 `rider_training_seen`. Gendannelse: `database/manual/2026-10-15-6490-recreate-
 training-report-riders-gin.sql`.
 
+Ny rytters starttilstand (#8089, ejer 13/11): førstegangstilstanden er én fast
+starttilstand, `NEW_RIDER_START_CONDITION` i `backend/lib/riderCondition.js`:
+form som før og en fast lav træthed (ikke nul), så en ny rytter ikke taber form
+de første dage på normal træning. Den er ens for køb fra puljen, fri agent og
+akademi-optag, og fordi alle veje går gennem samme trigger, også for starttrupper
+og nye AI-hold. De tre databasefunktioner (triggeren, datoens registrering og
+kompensationen) og kodens reserver for en rytter uden tilstand bruger samme tal
+(`database/2026-11-13-8089-ny-rytter-starttilstand.sql`). Ryttere, der allerede
+har en tilstand, røres ikke; ingen bagudrettelse. Sæsonstartens træthed
+(`SEASON_FATIGUE_RESET`) er en separat konstant.
+
 Driftalarmen skelner via sit gemte bevis mellem utilgængelige ryttere/starttilstande
 og manglende løbsaktivitet. Et begrænset udsnit serialiseres, så årsagen kan læses
 i Sentry. Leveringens varige genforsøg består. Ingen balancerater ændres.
@@ -259,9 +296,9 @@ Forudsætning: `training_tick_per_race_day` skal være aktivt for motoren, før 
 
 `training_condition_per_date` er bygget med standard `off`; ingen aktivering er godkendt. Ejerens efterfølgende build-go 29/9 normaliserer den SAMLEDE løbs- og træningsbelastning: hver etape optager ét af datoens fem slots. Evner udvikles fortsat på alle sæsonens 140 løbsdage. Datoens fem trin bruger samme gemte udgangspunkt for udviklingens form-/træthedsfaktor. Kun sidste trin afregner tilstanden, efter de fire tidligere rapporter er færdige: gennemsnittet af eksisterende belastninger, én restitution, én formændring og ét datoseedet skadesrul baseret på datoens starttilstand. Løb skriver under flaget kun idempotente belastningsrækker i `training_race_loads`, med eksisterende profil og indsats. Eksisterende restitutionskonstanter følger fortsat `race_day_engine_enabled`; skadens løbsdagsvarighed består. Ny formsemantik er ikke en del af rettelsen.
 
-**#7801 (ejer 6/11, bag `fatigue_now_7801`, ikke seedet = slukket, kun "on" tænder; kræver `condition_model_v2`):** træthedsgrænsen (auto-hvile/let/restitution) vurderes på trætheden lige nu før feltet, altså åbningen plus datoens kørte etaper på tidligere løbsdage, i stedet for datoens starttilstand. Skadesrullet sker stadig én gang ved afregningen, men risikoen regnes pr. felt på trætheden lige nu før feltet. Prognosen ("Træthed i aften") bruger samme tal (I5). Slukket = reglen ovenfor uændret, bevist mod en frossen digest fra merge-basen. Dagens træningspas tæller først med ved afregningen, både i fladernes tal og i motoren.
+**#7801 (ejer 6/11, bag `fatigue_now_7801`, kun "on" tænder; kræver `condition_model_v2`; tændt 20/11 kl. 19.20):** træthedsgrænsen (auto-hvile/let/restitution) vurderes på trætheden lige nu før feltet, altså åbningen plus datoens kørte etaper på tidligere løbsdage, i stedet for datoens starttilstand. Skadesrullet sker stadig én gang ved afregningen, men risikoen regnes pr. felt på trætheden lige nu før feltet. Prognosen ("Træthed i aften") bruger samme tal (I5). Slukket = reglen ovenfor uændret, bevist mod en frossen digest fra merge-basen. Dagens træningspas tæller først med ved afregningen, både i fladernes tal og i motoren.
 
-Flader og assistent under `fatigue_now_7801`: Træningssiden viser trætheden lige nu (åbningen plus datoens kørte etaper, hver med sin belastning og sin restitution), og for en rytter med en næste etape i dag eller i morgen en ekstra linje med skønnet ved den etapes start. Skønnet rækker aldrig længere frem end næste etape (ejerens punkt 4), og til en etape i morgen er det samme tal som "Træthed i aften". Assistentens udtagelse (Race Hubs Auto-udfyld og forhåndsvisning, løbsstart) regner trætheden fra starten af løbets første etape, aldrig efter uret på det tidspunkt, knappen trykkes: kun etaper på samme dato som den start, og kun løbsdage før den, tæller med, så udtagelsen er den samme, uanset hvornår den køres. Kan det levende tal ikke læses, falder flader og udtagelse tilbage på åbningen. Hjælp (`dailytraining.fatigueNow` og tvillingen `fatigueLimitNow` til `fatigueLimit`) følger kontakten og kæden til `condition_model_v2` via `GET /api/feature-flags`; slukket viser Hjælp den gamle tekst om datoens start.
+Flader og assistent under `fatigue_now_7801`: Træningssiden viser trætheden lige nu (åbningen plus datoens kørte etaper, hver med sin belastning og sin restitution). Kolonnen viser kun tallet nu, eller en streg hvis det ikke kan læses; der er ingen ekstra linje med et skøn ved næste starts tidspunkt (ejervalg D 17/11, #7801). Motoren regner uændret, og serveren sender stadig `fatigue_at_start`, men træningssiden viser det ikke (feltet bruges kun som tegn på, at kontakten er tændt). Assistentens udtagelse (Race Hubs Auto-udfyld og forhåndsvisning, løbsstart) regner trætheden fra starten af løbets første etape, aldrig efter uret på det tidspunkt, knappen trykkes: kun etaper på samme dato som den start, og kun løbsdage før den, tæller med, så udtagelsen er den samme, uanset hvornår den køres. Kan det levende tal ikke læses, viser fladerne (Træningssiden, Udtagelsen, løbets Hold-fane og rytterkortet) en streg i stedet for et tal, og træningssidens skadesrisiko udelades også; assistentens udtagelse og motoren bruger åbningen. Hjælp (`dailytraining.fatigueNow` og tvillingen `fatigueLimitNow` til `fatigueLimit`) følger kontakten og kæden til `condition_model_v2` via `GET /api/feature-flags`; slukket viser Hjælp den gamle tekst om datoens start.
 
 **#5928 (ejer 15/10, kun `s5_profiles_v1`):** etapens belastning i datoens slot vokser med etapens plads i etapeløbet og med rytterens reelle arbejde (se [RACE_ENGINE_RULES](RACE_ENGINE_RULES.md)). Afregningen, restitutionen pr. dato og managerens valg af træning på GT-datoerne er uændrede; hård træning oven på en trættende GT koster som altid (træthed, form, skaderisiko over grænsen).
 
@@ -313,11 +350,169 @@ Evner, historik, score, rapport, belastningsforbrug og tilstandsændring committ
 
 ---
 
+## Instant train-now PR 1 (#7737, owner build-go 9/11)
+
+`training_train_now_instant` is seeded off. This PR adds database/engine support;
+stage consumers, player screens and the separately controlled bonus remain later
+PRs. Activation requires their completion and a separate owner decision. The
+legacy path without an instant stamp is preserved by the frozen golden tests.
+
+An eligible instant press stores `training_train_now_locks.instant_at` once per
+rider/date. The durable stamp governs the rest of that date, including after
+the switch is turned off; switching off cannot reinterpret work already started.
+The press freezes date entry membership and remaining stage slots atomically before
+planning work. That immutable rider/date snapshot survives retries and preserves
+existing entries during bulk role replacements. New date bindings use the same
+database serialization. A missing eligibility RPC stops the instant press before growth.
+An OFF retry reuses an existing frozen snapshot only; it cannot create a new freeze
+or add previously unfrozen riders to that press.
+The common sweep and atomic commit retain reserved stage slots until the existing
+entrant, result/load or deadline rules resolve them; a completed press can then close
+its remaining slots. Migration publication is atomic across the dependent functions.
+Stamped riders may fill their available race-day slots out of order. Their
+provisional condition changes form/fatigue only and cannot clear injury state or
+replace a final date settlement. The last missing receipt settles the condition
+once from frozen opening factors and the race-load ledger. Other riders retain
+the existing ordered receipt/settlement rules.
+
+Each stamped rider's report includes the exact previously observed receipt-day
+set. Under the existing transaction locks, `commit_training_date_tick` checks
+that snapshot before any writes and rejects stale or missing evidence for retry
+from current development. Duplicate current-slot retries remain no-ops. This
+prevents two different slots from acknowledging absolute ability patches based
+on the same earlier state. The existing RPC signatures and try-lock forwarding
+are unchanged. Local native PG17 concurrency and PGlite/golden evidence belong
+in the PR; this contract does not claim production activation or verification.
+
+### Instant train-now PR2: stage input and existing displays
+
+For a stamped, unsettled rider/date, `trainNowInstantCondition7737.js` reconstructs
+form and fatigue from `training_date_work.opening_conditions`, completed slot
+receipts, frozen remaining race slots and canonical race-load evidence. It calls
+the same date-condition settlement helper as PR1, including its reserved-slot
+representation and receipt recovery factor. The provisional `rider_condition`
+is never used as another opening, and stage input excludes loads from the current
+or later slot. No extra date recovery or new balance model is introduced.
+
+Stage entrants and existing live/next-stage displays use this shared reader.
+An existing settlement makes the persisted final condition authoritative; the
+date is not applied again. Injury state is preserved. Stamp/evidence failures
+raise an error instead of presenting a guessed condition. Durable stamps remain
+effective when switches are off; an unstamped rider keeps the legacy output.
+An interrupted press has no provisional condition until its final free-slot
+receipt commits. Read-only consumers return its persisted condition plus prior
+canonical race loads and omit the next-stage estimate while free slots remain;
+they never project uncommitted training or write during GET. Before loading
+entrant abilities, the automatic stage path resumes missing free slots using
+the original frozen roster/slots and the common engine/receipt CAS, including
+after OFF. A retry never creates a freeze or trains a reserved stage slot.
+The normal post-race date sweep closes the remaining stage receipts.
+The existing next-date forecast carries the original frozen opening through the
+full loader, including when a stamped rider has changed teams. With
+fatigue_now_7801 OFF, only stamped riders receive outlook fields; unstamped
+teammates keep the previous response with those fields absent. PR2 adds no UI or text. Claude's PR3 owns player text, Help and
+patch notes before any activation. No switch is activated by this change.
+
+### Independent bonus control, PR4 (#7737, owner build-go 10/11)
+
+`training_train_now_bonus` is independently seeded OFF and requires instant mode
+and normalized date settlement at the first press. The first rider/date lock
+stores an immutable choice; an existing press or an earlier tick cannot be
+upgraded. Both all-free riders and riders waiting for reserved race slots keep
+that choice through partial failures, flag changes and automatic continuations.
+The bonus-ON first press publishes its initial roster locks, eligible frozen entry
+snapshots and instant stamps in one service-only transaction. A lost response leaves
+complete work for automatic continuation with both controls OFF, without another
+manager request. An internal failure rolls back the initial locks and decision.
+Bonus riders receive the instant stamp only after frozen eligibility exists and
+reuse the existing exact receipt snapshot CAS. A receipt trigger rejects a stale
+choice inside the atomic transaction, rolling back development writes as well.
+
+The bonus scales normal training raw growth and XP before rounding, point purchase
+and existing caps. Race development, rest, injured and unknown ticks receive no
+extra training. The old legacy bonus boolean remains inert. No-click training and
+calendar training retain their previous yield. Claude PR3 owns player copy/help
+and patch notes before activation; parent owns registry publication and review.
+
+### Open race slot before the race (#7970, owner rule 10/11)
+
+Example date: slots 1 training, 2 training, 3 race, 4 training, 5 training. A press before
+the race applies training and fatigue from ALL training slots (1, 2, 4, 5) at once. The race
+slot gives neither load nor recovery until the race has been run (`pendingRaceSlots` in
+`settleDateFatigueV2`; used by the provisional count at the press and by the reconstruction).
+Rest on the training slots may make the rider fresher; the open race slot never does. The
+evening settlement has no open slots and is unchanged. Only condition_model_v2 (prod = on)
+implements this; v1 settles the date as one block.
+
+### Switch stages and the player screen, PR3 (#7737, owner 10/11)
+
+`training_train_now_instant`: `"on"` = every manager's press is instant; `"beta"` = only beta
+testers' own presses (`evaluateTrainNowInstantFlag(value, { isBetaTester })`); anything else =
+off. Every reader after the press follows the durable stamp, not the switch. The database
+entry guard and the bonus choice treat `"beta"` like `"on"`
+(`database/2026-11-10-7737-train-now-instant-beta.sql`).
+
+`status()` returns `instant` (for this viewer) and, per today's race, `stageRun: true` when
+today's stage is already run. With `instant`, the page shows the instant copy and a
+confirmation "Train before today's races?" only when at least one of today's races is not yet
+run (`trainNowInstantConfirm`). Short-race warnings (#6740) are unchanged; when both apply,
+the instant body is shown above the short-race warnings and the existing short-race title and
+"Train anyway" button are kept. With `instant` off nothing on the page changes.
+
+### Træn nu for alle: reglen spilleren møder (#7737, til dørs-pakken 14/11)
+
+Det her er reglen, som den står i Hjælp (`dailytraining.trainNowInstant`, fem sprog), og som
+gælder for alle, når `training_train_now_instant` er `"on"`. Ingen ny mekanik; sektionerne ovenfor
+er den tekniske kontrakt.
+
+- **Trykket virker straks.** Træn nu udfører dagens ledige træningsfelter i det øjeblik, manageren
+  trykker. Form og træthed opdateres med det samme, og dagens løb bruger den opdaterede tilstand.
+- **Et løb beholder sit felt.** Et løbsfelt afregnes først efter løbet og giver hverken belastning
+  eller restitution før løbet (se "Open race slot before the race" ovenfor). Aftenens slutresultat
+  for datoen er det samme, som hvis manageren ikke havde trykket.
+- **Aldrig dobbelt.** Ingen rytter får træning to gange for samme felt, og aftenkørslen træner
+  aldrig en rytter, trykket allerede har trænet.
+- **Hvad trykket låser.** Ryttere i trykket kan ikke tilmeldes nye løb i dag og kan ikke tages ud af
+  dagens løb, og dagens træningsplan er låst. Ryttere, der købes eller rykkes op efter trykket, kan
+  stadig køre i dag. Senere datoer kan planlægges som normalt.
+- **Uden tryk ændres intet.** Trykker manageren ikke, kører træningen automatisk efter dagens løb som
+  hidtil.
+- **Stemplet vinder over kontakten.** Et tryk, der er gået igennem som øjeblikkeligt, følges resten
+  af datoen, også hvis kontakten slukkes bagefter.
+- **Bonus kun ved eget tryk (#7741, ejervalg 16/11).** Bonussen er en separat kontakt
+  (`training_train_now_bonus`), slukket indtil ejeren tænder den, og indgår ikke i teksten for
+  alle. Tændt giver en rytter en lille bonus på dagens træningsfremgang, kun når spilleren selv
+  trykker Træn nu, før holdets automatiske træning har kørt for datoen. Automatisk træning giver
+  aldrig bonus. Der er ingen klokkeslæt-grænse i koden: afgørelsen er trykket, ikke uret. Hjælp
+  (`trainNowBonus`), turens tekster (`tour.*DayCloseBonus`) og kvitteringens bonusmærke
+  (`train_now_bonus` i rytterens rapport) følger kontakten; slukket viser de intet om bonussen.
+
+**Hjælp følger kontakten selv.** `HELP_BLOCK_FLAGS.dailytraining` (`frontend/src/pages/helpFlagGates.js`)
+viser `trainNowBeta` (dagens tekst med beta-forbeholdet), når kontakten er off for viewer'en, og
+`trainNowInstant` (samme regel uden forbeholdet), når den er on for viewer'en: beta-testere nu,
+alle ved `"on"`. Svaret kommer fra `GET /api/feature-flags`; kontakten står i
+`PLAYER_VISIBLE_FLAG_KEYS`. Vogtet af `frontend/src/pages/HelpPage.trainNow.test.ts`.
+
+**Roadmap følger kontakten selv.** Det stemte roadmap-punkt bærer `flag_key =
+'training_train_now_instant'` (koblet af `database/2026-11-12-8051-roadmap-pakke.sql`; den tomme
+dublet er arkiveret). Triggeren `app_config_sync_roadmap` sætter det til leveret med dato, når
+kontakten sættes til `"on"`. Verificeret read-only mod prod 14/11: koblingen findes, punktet står
+"i gang" med beta-dato, triggeren er aktiv. `scripts/roadmap-flip.mjs` skal derfor ikke køres for
+tændingen.
+
+**Tænding er ét skridt (ejer-go).** Forudsætningen er svartiden på trykket (#7982, eget spor). I samme
+skridt: `app_config.training_train_now_instant` sættes til `"on"`; `train-now-instant` i
+`docs/FEATURE_REGISTRY.yml` til live og `docs/FEATURE_STATUS.md` regenereres; patch noten "beta til
+live" lægges i `frontend/src/data/patchNotes.js` (udkast EN/DA i PR'en for til dørs-pakken).
+Hjælp og roadmap skifter af sig selv. Rul tilbage: kontakten til `"beta"` (Hjælp skifter tilbage
+af sig selv; roadmap-punktet bliver stående som leveret, fordi triggeren aldrig flytter et leveret
+punkt, og skal i så fald rettes særskilt).
+
 ## Aktuel S4-status (read-only prodmåling 28/9)
 
 `training_tick_per_race_day` og `race_day_development_enabled` er begge `on`.
 Træningen kører én gang pr. løbsdag efter dagens sidste løb, tidligst kl. 20 dansk tid
-(`trainingDayCloseTrigger.js`). Managerens frivillige klik giver ingen bonus efter #5281.
+(`trainingDayCloseTrigger.js`). Managerens frivillige klik giver ingen bonus efter #5281; Træn nu-bonussen (#7741) er en separat, slukket kontakt, se "Træn nu for alle" nedenfor.
 Afsnit med S3/off-status er historiske og skal læses med deres angivne dato.
 
 ## 1. Kadencen: hvornår træningen faktisk kører
@@ -335,7 +530,7 @@ Med løbsdagsflaget on er der **ét trænings-tick pr. hold og trup pr. løbsdag
 | Hvem sweepes | hold hvor `is_bank=false`, `is_frozen=false`, `is_test_account=false`. `is_ai=false` er **fjernet** så længe `race_day_engine_enabled` er on (D4) | `trainingSweep.js:78-82` |
 | Master-flag | `daily_training_enabled` i `app_config`, fail-safe off | `backend/lib/dailyTrainingFlag.js` |
 
-**Manager-klikket er ikke en ekstra dag og giver ingen bonus.** Med løbsdagsflaget on
+**Manager-klikket er ikke en ekstra dag og giver som udgangspunkt ingen bonus** (Træn nu-bonussen, #7741, er en separat, slukket kontakt: bonus kun ved eget tryk, aldrig ved automatisk træning). Med løbsdagsflaget on
 åbner den frivillige knap og assistentens sweep på samme betingelse: tidligst
 kl. 20 efter dagens sidste løb. Begge bruger samme tick og udbytte.
 `bonus_applied` i `training_day_runs` er et historisk audit-felt uden effekt
@@ -506,6 +701,8 @@ sessionen** (`SESSION_INTENSITY`, `backend/lib/trainingDayTypes.js:71-83`).
 
 **Katalog v3 (#5319, flag `training_catalog_v3`, seedet off):** fem nye hårde sessioner efter `attack_repeats` (`long_climbs`, `lead_out`, `itt_short`, `itt_long`, `cobbled_classic`); `threshold` træner tempo + endurance (ikke længere enkeltstart), `sprint` får fuld hård vægtsum. Hver ryttertype har præcis to hårde sessioner, alle hårde har samme vægtsum, ingen session træner enkeltstart + tempo. Kilde: `backend/lib/trainingCatalogV3.js` + spec `docs/superpowers/specs/2026-10-29-training-catalog-v3-design.md`. Off = tabellen ovenfor, bit-identisk. Under v3 træner en tt/gc-rytter (primær eller sekundær) UDEN gemt plan `itt_long` i stedet for assistentens Tærskel (`v3SmartDefaultFocus`, samme rytter-regel som migrationen af gemte planer); `smartDefaultFocus` selv er uændret.
 
+**Indsats pr. session (#7947, ejer 20/11, kontakt `training_effort_levels`, seedet off, ikke tændt):** med kontakten tændt kan alle trænings- og færdighedssessioner køres på Let, Mellem eller Hård, som i spillets første udgave. Tabellens intensitet er sessionens **standardniveau**: det gælder, når intet andet er valgt, og det står fortsat i cellens `intensity`. Valget gemmes som to valgfrie nøgler i programcellen (`training_week_plans.days`, `training_groups.days`): `effort` for ugedagen og `slotEfforts` for de enkelte løbsdagsfelter. Forrang: feltets egen indsats, ellers dagens, ellers sessionens standardniveau; dagens indsats gælder også et felt med en anden session, indtil feltet får sin egen. Hvile og aktiv restitution ignorerer indsatsen, et løb vinder som før, spillerens træthedsgrænse (#4854) virker på det valgte niveau som på enhver anden plan, og håndværks-loftet på færdighedsdage (§2.1) er uændret. Motoren regner på det valgte niveau med de samme regler som for ethvert andet (fokus, intensitet)-par: ingen ny formel og ingen nye tal. Slukket = nøglerne ignoreres, og alt er som før (bevist mod en frossen golden fra merge-basen, `backend/lib/trainingEffortLevels.test.js`). Skrivestierne (rytterens plan, et programfelt, et gruppefelt) tager imod `effort` og gemmer det kun med kontakten tændt; slukket ignoreres feltet som før. Med kontakten tændt gemmer motoren det **kørte** niveau på træningsscoren (`rider_training_scores.intensity`), og aldringsbremsens hårde dage (§ sæsonbelastning, `seasonDevelopmentLoad.js`) tæller det kørte niveau; uden gemt niveau tæller sessionens standardniveau som før (`backend/lib/trainingEffortLevels.pr24.test.js`). Skærmen følger i en senere PR.
+
 ### 3.1 Intervaldagen er tre pakker, ikke én (#4631, ejer 2/9)
 
 Ejeren slog fast at climbing og punch ikke hører sammen i ét bundt, fordi de har
@@ -586,6 +783,17 @@ Næsten hver tredje aktive plan står på Hvile, og det er forudsætningen for a
 Merget 15/9 (PR #5265): `cobbled_sectors` (cobblestone 2, durability 1, positioning 1), `echelon_drills` (flat 2, positioning 1, durability 1) og `attack_repeats` (aggression 2, punch 1, acceleration 1) som hårde sessioner. Vægtsummen er låst mod den hårde families (`focusWeightSum`, pinnet i `training.test.js`), så splittet flytter udbytte, det skaber ikke nyt. `technique`, `tempo` og `loebslaere` er uændrede hybrider (ingen datamigration); nøglerne er IKKE i `SMART_DEFAULT_FOCUS_KEYS`. Brosten, flad og aggression kan dermed trænes hårdt for første gang (#4874). Formpas før løb (Åbnere, #5238) er stadig ikke bygget.
 
 **#5456 (ejer offentligt 23/9, retning A; ejer-beslutning 23/9: "de tre nye formers vægtsum sænkes fra 4 til vo2max-familiens 3"):** alle tre nye hårde sessioner gav markant flere flerpoint-stigninger end vo2max-familien, fordi deres vægtsum (4) lå over vo2max-familiens (3). Vægtsummen for `cobbled_sectors`, `echelon_drills` OG `attack_repeats` er sænket til at matche vo2max-familien: `cobbled_sectors` (cobblestone 1, durability 1, positioning 1), `echelon_drills` (flat 1, positioning 1, durability 1), `attack_repeats` (aggression 1, punch 1, acceleration 1). Testen der pinner dette er `training.test.js` (søg #5456).
+
+### 3.3 Day load i I dag-fanen R5 (#7947, bag kontakten `training_page_r5`)
+
+Kun en visning. Day load ændrer intet i motoren, i træthed, form eller udbytte; den siger med ét ord, hvor tung rytterens dag er, så spilleren kan læse holdet uden at regne.
+
+- **Betydning:** fem ord fra let til meget hård (Easy, Light, Normal, Hard, Very hard), aldrig et tal. Hvert af dagens fem felter tæller efter sin indsats (hvile, let, mellem, hård); en etape tæller som hård. Har rytteren ingen dag på nogen felter, vises intet ord (aldrig et opdigtet).
+- **Kilde pr. felt, i denne forrang:**
+  1. **Kvitteringen.** Et felt der allerede er kørt i dag, læses fra datoens afregnede kvittering (det rytteren faktisk kørte). Planen kan ændres efter kørslen og gælder så fra i morgen, så en redigering flytter hverken felter, indsats eller Day load for en kørt dag (samme regel som den gamle fanes afregnede kolonne).
+  2. **Løbet.** Et felt med en etape er låst til etapen.
+  3. **Programmet, ellers rytterens egen dag.** Programmets felt for i dag (rytterens program, gruppe eller egen ugeplan) vinder over rytterens gemte dag; uden begge er feltet tomt.
+- **Hvor:** modellen er `frontend/src/components/training/r5/todayR5Model.ts` (`dayFields`, `settledDayFields`, `dayLoad`), pinnet i `todayR5Model.test.ts`. Båndgrænserne er en visningsregel, ikke en balancekonstant.
 
 ## 4. Ugerytme: hvem vinder når to lag siger noget forskelligt
 
@@ -674,6 +882,14 @@ bestyrelses-notifikationer (`.claude/learnings/2026-08-03-ai-rider-recovery-filt
 
 Målt i `app_config` 30/8. De øvrige `season_form_reset_*`-parametre står også i `app_config`
 og blev sidst rørt 3/8.
+
+**Skader (#5865, bygget, SLUKKET):** `seasonInjuryReset.js` bag `season_injury_reset_mode`
+= **`off`** (nuværende adfærd: en aktiv skade eller sygdom løber uændret ind i den nye sæson).
+Modes: `clear` (alle forsvinder), `cap` (afkortes til `season_injury_reset_cap_days` dage efter
+skiftet), `light` (kun skader inden for `season_injury_reset_light_max_days` dage forsvinder).
+Dagene regnes fra den nye sæsons `start_date` (skiftets dato). Rører kun skade-kolonnerne,
+er idempotent, og springes over hvis den nye sæson allerede har kørt løbsdage. Ejeren vælger
+mode; design: [2026-11-16-5865](design/reviews/2026-11-16-5865-skader-ved-saesonskiftet.md).
 
 Bemærk at de to blev bevidst adskilt: `seasonFatigueReset` rører **ikke** form, fordi
 `nextForm` kobler form til træthed, og en reset der skrev begge ville flytte to
@@ -880,6 +1096,9 @@ træningskørsel). Tallene og den præcise model står aldrig i repoet (hard rul
   holdtempo, hvor den selv er en hjælpe-evne); fri eller ukendt rolle får gennemsnittet af de to
   basis-dage, evne for evne. Det samlede udbytte er det samme for alle roller. Off = modellen ovenfor,
   bit-identisk. En fejlet læsning af underkontakten kaster på dato-afregningens strikte sti, ellers off.
+  Hjælpe-evnerne under underkontakten indeholder ikke tempo (ejer 4/11 + 20/11: tempo er evnen til
+  mellemlange stigninger, ikke til at føre feltet); en hjælper får kun tempo, når etapen selv træner det.
+  Hovedflagets fordeling med underkontakten slukket er uændret.
 - **Under Udviklingsscore B (#7584):** tillægget regnes pr. evne i tick'ets faktiske enhed, også for
   off-fokus-evnerne (lederskab, aggression, hjælperens støtte-evner), så det stadig er ens i alt for
   alle roller. Med scoren slukket er regningen uændret.
@@ -1073,7 +1292,7 @@ Når et af issuerne merges, flyttes indholdet ind i det relevante afsnit, og ræ
 | # | Beslutning | Ejerens ord | Konsekvens |
 |---|---|---|---|
 | 1 | **Tick-enheden er løbsdagen (`game_day`), og alle divisioner har SAMME antal løbsdage pr. sæson** | *"Det skal være samme antal dage ind i spillet. Men divisionerne behøves ikke nødvendigvis at køre lige mange løb. Altså det kan sagtens være, at divisionerne der er lidt lavere, de bare får flere muligheder for at træne."* | Kalenderpakkeren fylder et fast antal løbsdage (fx 3 pr. kalenderdag) i alle divisioner; løbsdage uden løb er rene træningsdage. En rytter enten kører løb eller træner på hver løbsdag (§6.2-afvigelsen forsvinder strukturelt). Restitutionen får sin plads efter hver løbsdag (#3461). Rater rekalibreres så en sæsons samlede udvikling ikke stiger med antallet af ticks; "+1 pr. evne pr. dag" (#4801) betyder pr. løbsdag |
-| 2 | **"Træn i dag"-knappen og 25 %-bonussen fjernes** · **ÆNDRET 29/9:** bonussen forbliver fjernet, men knappen kommer tilbage som tidsuafhængig "Træn nu" (samme resultat som automatisk afregning, dagen afgøres i begge retninger). Se [`2026-09-29-traen-nu-og-prognose-design.md`](superpowers/specs/2026-09-29-traen-nu-og-prognose-design.md) | valgt 6/9 (anbefaling: fjern begge); revideret af ejeren 29/9 efter forumtråd | Programmet kører af sig selv når løbsdagen lukker. Ingen fordel af at logge ind ofte. `DAILY_TRAINING_CONFIG.bonusMult` og `POST /api/training/run-today` udgår sammen med omlægningen; spillerens arbejde er program, dagens override og løbsdagens intention |
+| 2 | **"Træn i dag"-knappen og 25 %-bonussen fjernes** · **ÆNDRET 29/9:** bonussen forbliver fjernet, men knappen kommer tilbage som tidsuafhængig "Træn nu" (samme resultat som automatisk afregning, dagen afgøres i begge retninger). **ÆNDRET 16/11 (#7741):** en separat, slukket kontakt giver en lille bonus, kun ved spillerens eget tryk. Se [`2026-09-29-traen-nu-og-prognose-design.md`](superpowers/specs/2026-09-29-traen-nu-og-prognose-design.md) | valgt 6/9 (anbefaling: fjern begge); revideret af ejeren 29/9 efter forumtråd | Programmet kører af sig selv når løbsdagen lukker. Ingen fordel af at logge ind ofte. `DAILY_TRAINING_CONFIG.bonusMult` og `POST /api/training/run-today` udgår sammen med omlægningen; spillerens arbejde er program, dagens override og løbsdagens intention |
 | 3 | **Løbsdagens intention vælges i holdudtagelsen pr. etape, sammen med rolle og taktik; standard = Normal** | valgt 6/9 (anbefaling) | Træningssiden viser intentionen read-only ("Race: attack") med link til etapen. Én kilde, tre forbrugere: løbsmotor, træthed, udvikling. Lukker #4632 punkt 1. **`race_entries` har ingen intentions-kolonne i dag** (kolonner: `race_id, rider_id, team_id, is_auto_filled, created_at, race_role, binding_span`), så det er migration + API-kontrakt + holdudtagelses-UI, ikke en aflæsning |
 | 4 | **Træningsscoren måler PASSETS KVALITET (1-99), ikke udbyttet** | *"Tættest på 1 - Men det skal også være alt efter hvor hurtigt/godt han udvikler sig. Sådan store talenter har bedre score, end nær så gode talenter. Derudover skal det også stige, hvis man har bedre træner, hvis man har bedre akademi mv. Altså underforstået, fordi man træner bedre."* | Score = f(potentiale, alder, session/intensitet, form/træthed, fokus-match, træner, faciliteter/akademi), og udviklingen udledes AF scoren. Bekræfter #3564 beslutning 5 og vender kausalretningen om: i dag er `tickResult.score` summen af de deltaer motoren allerede har beregnet (`dailyTraining.js:214, 233`). Scoren må IKKE være cap-afhængig som i dag (`dailyTraining.js:118-119`), hvor en rytter med fokus-evner på loftet får 0 efter et perfekt pas. Udbyttet pr. evne vises fortsat som +point på udviklingsfanen |
 | 5 | **Scoren ses KUN af rytterens egen manager og er ÆRLIG fra dag ét** | valgt 6/9 | RLS som i dag (`training_day_runs_select`-mønsteret: kun holdets ejer kan læse). **#3564 beslutning C frafalder** - ingen støj-gate, ingen "median ≥14 dage før potentialet kan aflæses". Accepteret pris: køb-træn-sælg bliver et scouting-loop. Markedsværdi og fremmede ryttere røres ikke, så #2798-sidekanalen er uændret |
@@ -1134,7 +1353,7 @@ Grundlag: før/efter-billede + fakta-ark med prod-tal (kilde: [#4850, kommentar 
 |---|---|---|
 | 1 | **Løbsdagen er tick-enheden** (bekræftet mod billedet) | uændret fra 6/9 |
 | 2 | **140 løbsdage pr. sæson i alle divisioner**, ikke 80. Antal LØB pr. division er urørt ("jeg vil ikke have at dette laver om i løbskalenderen") | `SEASON_RACE_DAY_TARGET[4] = 140` (= 28 løbsdatoer × D1's 5 slots); ekstra løbsdage er rene træningsdage. Deleren i `trainingRaceDayTick.js` kalibreres til 140 (siden #6711 forankret i 5 løbsdage pr. dato, se §13.3c). Skrivetryk ≈ 5× → gate G6 er krav før flip |
-| 3 | **Dagens træning kører samlet** (alle dagens løbsdage i ÉN sweep efter dagens sidste finalization) **+ frivillig knap "Kør dagens træning nu" uden bonus** | 25 %-bonussen fjernes stadig (beslutning 2, 6/9). Knappen giver ingen fordel, kun utålmodighed |
+| 3 | **Dagens træning kører samlet** (alle dagens løbsdage i ÉN sweep efter dagens sidste finalization) **+ frivillig knap "Kør dagens træning nu" uden bonus** | 25 %-bonussen fjernes stadig (beslutning 2, 6/9). Knappen giver ingen fordel, kun utålmodighed (16/11, #7741: undtagen den separate, slukkede Træn nu-bonus, kun ved eget tryk) |
 | 4 | **Tidligst kl. 20 dansk tid** (målt: aktive spillerdage/time kl. 16 = 218, 17-20 ≈ 185-199, 21 = 127) | Træningsrapport i indbakken kl. 20 = dagens øjeblik |
 | 5 | **U23-kalenderen (#4620) bygges MED i S4-cutover**; én løbsdags-akse pr. trup (senior/U23/junior), samme 140-mål | #4620 ind i Bane 1. Risiko flagget (13 dage, nul buffer) |
 | 6 | Formtræning = (b), besluttet 14/9 i #4633 | Åbnere #5238 først |
@@ -1188,6 +1407,8 @@ unmount afbryder også. Under backend-før-migration-vinduet bruges kun ved mang
 
 **Train now = hele dagen, B fase 1 (#6461, kontakten fjernet 2/11).** Klikket afregner hele datoen for hver rytter, hvis dato er kendt: en rytter uden åbent løbsslot (intet løb, eller løbet er kørt) får alle 5 løbsdage inkl. datoens ene tilstandsafregning. En løbsrytter med et løb, der ikke er kørt, venter som før: træning før løbet ville give ham evner, som løbet læser (en fordel af klik-tidspunktet, I1). Tilstanden skrives stadig én gang pr. rytter pr. dato, og løbet køres på datoens starttilstand. Fælles lås: klikket mærker låserækken (`whole_day_at`) før afregningen, og databasen dropper en udtagelse af en mærket rytter i et løb med en etape tilbage på datoen (`database/2026-10-25-6461-train-now-whole-day.sql`). Løbsrytternes træning i klikket er fase 2 (kræver RPC og den kronologiske dagsmodel fra #6984). Før tænding: løbsstartens autofyld skal bruge de rækker, databasen faktisk skrev (en droppet række må ikke komme med i feltet). Kode: `backend/lib/trainNowWholeDay.js`.
 
+**Trykkets egen læser (#7982, ejer-valg A 12/11).** Trykkets tre friske læsninger (før lås, efter lås, efter freeze) bruger `loadTrainNowDateContext` (`backend/lib/trainNowDateContext.js`): ét databasekald pr. læsning (`train_now_date_context`, read-only, kun service_role) med hele sæsonens kalender og kun holdets egne ryttere og deres bindinger. Samme regler og samme svar som sweepens `loadTrainingDateContext`, som er uændret. Mangler funktionen (deploy-vinduet), bruges den gamle læser; andre fejl stopper trykket. Hvert tryk logger én privat `[train-now-timing]`-linje med tid pr. trin, uden hold- eller rytter-id.
+
 ### 13.3c Fast udbytte pr. dato uanset sæsonens længde (#6711, ejer-go 16/10)
 
 Plan-PR 2 i [`docs/superpowers/specs/2026-10-16-5833-foedselsdage-aldring-pension-plan.md`](superpowers/specs/2026-10-16-5833-foedselsdage-aldring-pension-plan.md).
@@ -1210,10 +1431,10 @@ Alt nedenfor ligger bag `training_tick_per_race_day`, som er **on** i S4 (read-o
 | Præcis 140 tickede løbsdage pr. division: kanterne ved første/sidste løbsdato + gate G2 | **bygget** (#4846, 24/9) — se §13.3b "Kanterne" | `trainingDayCloseTrigger.js`, `trainingRaceDayG2.test.js` |
 | Overlap-guard + dags-claim på sweepen (G6) | **bygget**, kode-invariant + test | `trainingDayCloseTrigger.js` |
 | Maks-ventetid på hængende finalization (kl. 23) + Sentry-alarm | **bygget** | `trainingDayCloseTrigger.js`, `cron.js` |
-| Frivillig knap "Run today's training now" / "Kør dagens træning nu", uden bonus, samme åbne-betingelse som sweepen | **bygget** | `POST /api/training/run-today`, `TrainingPage.jsx` |
+| Frivillig knap "Run today's training now" / "Kør dagens træning nu", uden bonus som standard (Træn nu-bonussen er en separat kontakt, #7741), samme åbne-betingelse som sweepen | **bygget** | `POST /api/training/run-today`, `TrainingPage.jsx` |
 | Deleren kalibreret mod S4's 140 løbsdage og **forankret i 5 løbsdage pr. dato**, ens for alle sæsoner (#6711, ejer-go 16/10). Sæsonens mål i `calendarRaceDayTargets.js` styrer kun aksens længde | **bygget** (#6711; før da læst fra sæsonens mål, #4845/#4846) — se §13.3c | `trainingRaceDayTick.js` |
 | Trup-akse i nøglen (`squad`, default `senior`) til #4620's tre akser pr. hold | **bygget** | `database/2026-09-15-4847-training-day-close-trigger.sql` |
-| Manager-klik-bonussen i vækstformlen (B3) | **fjernet i #5281** fra både løbsdags- og kalenderdagsstien. `bonus_applied` består som historisk audit-felt, men påvirker ikke udvikling; knappen er frivillig. | `dailyTraining.js`, `dailyTrainingEngine.js` |
+| Manager-klik-bonussen i vækstformlen (B3) | **fjernet i #5281** fra både løbsdags- og kalenderdagsstien. `bonus_applied` består som historisk audit-felt, men påvirker ikke udvikling; knappen er frivillig. Træn nu-bonussen (#7741) er en ny, separat mekanik bag `training_train_now_bonus`, ikke den gamle B3. | `dailyTraining.js`, `dailyTrainingEngine.js` |
 | Skadesvarighed i løbsdage (beslutning 7) | **bygget bag flag** (PR #5465 merget). Begge skrivere bruger sæsonaksen; ukendt akse beholder kalenderfallback. En skade hen over sæsonslut bruger den konservative datofallback og genbruger aldrig en gammel akse | `injuryRaceDays.js`, `dailyTrainingEngine.js`, `raceRunner.js` |
 | Program pr. løbsdag, 7 × 5 celler (beslutning 8) | **bygget, on for alle** (`training_program_cells` = on, prod 11/10; 89 af 340 ugeplaner bruger cellerne) | `training_week_plans.days[*].slots` · `trainingWeekPlanCellsFlag.js` · `TrainingPlanCard.tsx` |
 | Peak-plannerens konsistens-signal tæller datoer, ikke løbsdags-rækker (B5, gate G8) | **bygget** (#4848) — se "B5" nedenfor | `racePeakPlans.js` (`summarizeLeadupTraining`) |
@@ -1242,3 +1463,131 @@ Kald-tallet er hævet fra 15/9's 27.200 af to grunde, og **varigheden er uændre
 **Deadline (ejer 6/9, ordret): "skiftet til det nye træningssystem senest sker til sæson 4 starten"**, dvs. live 28/9 2026; kalender-delen skal før S4-genereringen.
 
 **Fuldt design, faseplan og de konkrete brud pr. fil:linje:** [`docs/superpowers/specs/2026-09-06-traening-pr-loebsdag-og-traeningsscore-design.md`](superpowers/specs/2026-09-06-traening-pr-loebsdag-og-traeningsscore-design.md). Kortlægningen bag den er session-workflow 6/9 (fire lanes: tick, kalender, score, flader + kritiker), verificeret mod `main` og prod.
+
+### 13.5 Løbets session afregnes efter etapen (#7982, ejer 15/11; tændt 20/11)
+
+Kontakt `training_settle_race_session` (binær; kun "on" tænder, seedet "off"). **Tændt 20/11 kl. 19.20** på ejerens kør, samtidig med `fatigue_now_7801`. Design: [`docs/superpowers/specs/2026-11-15-7982-afregning-efter-etapen-design.md`](superpowers/specs/2026-11-15-7982-afregning-efter-etapen-design.md).
+
+- **Hvad:** når en etape er afgjort, kører motoren KUN den session (løbsdag), løbet ligger i, for løbets ryttere. To etaper samme dato: efter hver etape. De andre sessioner kører kl. 20 eller ved Træn nu som i dag. Hovedkontakten `daily_training_enabled` gælder også her.
+- **Uden for rækkefølgen:** løbssessionen gemmes før datoens tidligere sessioner. Datoen lukkes stadig præcis én gang, på rytterens sidste manglende session.
+- **Ingen foreløbig kondition:** løbssessionen skriver ikke form og træthed i `rider_condition`; den står på datoens åbning til datoen lukker. Alle læsere (motorens etapestart, træthedsvisningen, tidsgrænse-varslet) lægger allerede datoens ubrugte etapebelastninger fra `training_race_loads` oven på åbningen, så en etape tæller præcis én gang (Fable-dom 15/11). Databasen håndhæver det (`2026-11-18-7982-race-session-no-provisional.sql`): kun en Træn nu-stemplet rytter må skrive foreløbig kondition og springe åbningstjekket over; en løbssessions-rytter med foreløbig kondition afvises, og med en kondition, der ikke er åbningen, går han i karantæne som enhver anden.
+- **Holdskifte efter første etape:** løbssessionen åbner holdets dato, så truppen fryses ved første etape (som ved Træn nu). En rytter, der derefter skifter hold, afregner resten af datoen i det gamle holds frosne trup (#6439); det nye hold får ham ikke på samme dato, og delkørslen åbner ikke det nye holds dato for hans skyld.
+- **Kvitteringerne:** `training_rider_ticks.settled_at` er det faktiske gemmetidspunkt. Kvitteringens `progress_before/after` og hvilken kvittering der bærer datoens form og træthed, følger gemmerækkefølgen; visningen skal tegne efter sessionsrækkefølgen. Evnepoint og datoens samlede gevinst pr. rytter og evne er ens; fremgangen mod næste point kan afvige højst 1/1000 point. Hvilken af datoens sessioner der krydser et helt point, følger også gemmerækkefølgen, så pointet kan stå på en anden sessions kvittering (`gains`, `gains_detail`, `score`) og udviklingshistorikkens række på en anden løbsdag (ejervalg 19/11, prøven #7982). Udviklingshistorikken tager det senest gemte løbsdagsbillede som datoens slut.
+- **Datoregnskab:** datoen registreres ved første løbssession (som ved et Træn nu-tryk).
+- **Tændes KUN sammen med `fatigue_now_7801`** (ejervalg 15/11: "Merge slukket, tænd de to sammen"), så spilleren ser løbets træthed lige efter løbet. Efterprøves på den første rigtige etape med begge tændt (lørdag 21/11 efter kl. 11-etapen).
+- **Før tænding (Fable 15/11), bygget 18/11 (PR #8391):** SQL-forsvaret og holdskiftet ovenfor; kommentaren i `trainingSettleRaceSession7982.js` (den gamle migrations hovedkommentar l.11-12 står som historik, den nye migration beskriver reglen); `proRiderHistory.js` tager det senest gemte løbsdagsbillede (`created_at`) som datoens slut; Træn nu-frontend (#8213). **Prøvekørsel mod prod-billede:** `backend/scripts/dev/facit7982ProdImage.mjs` (kun læsning): `capture` efter holdets sidste etape og før kl. 20 kører "alt kl. 20" mod "tidligt" i stedfortræderen; `compare` efter aftenkørslen sammenligner "alt kl. 20" med det, prod skrev. Gjort 20/11: prøven kørt mod et prod-billede kl. 19.14 (110 hold med løbssession: evnepoint, gevinster, score, form, træthed og skade ens), og Fables gentjek gav GO. Bjælken afveg højst ca. 1/100 point, over de 1/1000 ovenfor; prøvens tolerance og sætningen ovenfor rettes til det målte (opfølgning på #7982). Mangler: efterprøvning på den første rigtige løbsafregning 21/11.
+
+### 13.6 Aftenkørslen genbruger Træn nu-hukommelsen (#6490 B, PR #8274; bag slukket kontakt)
+
+Ren ydelsesændring: samme afregning, færre databasekald pr. hold. Ingen ny mekanik, intet spilleren ser.
+
+- **Kontakt:** `training_sweep_memory_6490` (binær; kun `"on"` eller gammelt `true` tænder, `"beta"` tæller som slukket; seedet `"off"` i `database/2026-11-16-6490-8143-sweep-memory-config-cache.sql`; står i `stageFlagCatalog.js` og flippes fra Admin > System). Aftenkørslen (`runNormalizedTrainingDateSweep` i `trainingDateClose.js`, `isTrainingSweepMemoryEnabled`) læser den **friskt én gang pr. kørsel**, aldrig fra en cache, og først når et hold når sine løbsdage; en kørsel uden hold at afregne spørger ikke. En fejlet læsning er slukket, så kontakten kan aldrig stoppe aftenkørslen.
+- **Hvad tændt gør:** holdets løbsdage på datoen afregnes med Træn nu-trykkets hukommelse (`trainNowPressMemory.js`, #7982 trin 4a), præcis som `trainNowWholeDay.js` gør det: første løbsdag læser alt som før, de næste regnes fra den læsning og gemmes med samme `commit_training_date_tick`. Kvitteringer, gemmekald (i rækkefølge), sluttilstand, karantæne og afgang er de samme som på den gamle vej.
+- **Snapshottets levetid:** én hukommelse pr. hold og dato, oprettet i holdets kald og væk med det. Aldrig delt mellem hold, mellem to kørsler eller med et Træn nu-tryk; intet ligger på modulniveau. Efter hvert gem får hukommelsen at vide, hvad databasen nu holder; tilstand (form/træthed) og løbsbelastninger huskes ikke efter et gem og læses igen, hvis en senere løbsdag skal bruge dem.
+- **Fallbacks (hukommelsen træder til side, og løbsdagen læser alt som før):**
+  - databasen anvendte ikke præcis de ryttere, der blev sendt (allerede kørt, karantæne), eller en senere løbsdag skal bruge en rytter, den første ikke læste;
+  - en læsning i første løbsdag fejlede og gav et neutralt svar (et fejlet opslag huskes aldrig);
+  - datoens løbsbelastninger, frist, dato eller løbsdage er ikke de samme som ved læsningen;
+  - **afgang (#6504):** kun aftenkørslen (`executedBy: "assistant"`) spørger pr. løbsdag igen om truppens holdtilknytning og pensionering. Er en rytter frigivet siden første læsning, træder hukommelsen til side, og rytteren får afgang som før i stedet for at blive sat i karantæne af gemme-vagten. Træn nu-trykket er uændret.
+  - Kørslens egen karantæne sker før holdets løbsdage, og fristen (`deadlineReached`) sammenlignes pr. kald med samme regel for ventende løbsryttere.
+- **Slukket = som før, bevist:** `runDay` får nøjagtig de gamle argumenter. `trainingSweepMemory6490.test.js` kører den rigtige aftenkørsel i aften-scenarier (etape kørt, før/efter etape, frist, tryk før aften, frigivet/solgt, karantæne, frigivet midt i holdet, fejlet gemmekald) og sammenligner med en frossen golden fra merge-basen (`trainingSweepMemory6490.golden.json`, aldrig genereret med den nye kode): slukket bit for bit; tændt samme svar, skrivninger, sluttilstand og udfald med færre ventetrin.
+- **Aktiveringskrav:** Fable-dom før merge (motor/træning); tænding kun med ejer-go, aldrig autonomt. Første aften med kontakten tændt måles (første til sidste afregning, langsomme kald) mod baseline i `docs/audits/2026-11-16-6490-aftentraening-baseline.md`; målingerne før tænding er fra en stedfortræder-database, ikke rigtig PostgreSQL. Samspil med flere hold ad gangen (`teamConcurrency`) er kun prøvet via pariteten (hukommelsen er pr. hold).
+- **Rul tilbage:** kontakten til `"off"`. Næste kørsel bruger den gamle vej (kontakten læses friskt pr. kørsel); der er intet data at rydde, fordi hukommelsen kun lever i kaldet.
+
+### 13.7 XP-udvikling: datoreglen og tændingslisten (#6110, PR #8276; bag slukket kontakt)
+
+Kontakt `development_xp_model` med startdato `development_xp_from_date`; slukket, intet ændrer sig for spillerne. Modellen og alle beslutninger står i [spec 6/11](superpowers/specs/2026-11-06-6110-xp-udvikling-design.md) og [`PROGRESSION_RULES.md` §11.1](PROGRESSION_RULES.md); tal kun i `balance-internals/6110/` og `private_config` (hard rule 17).
+
+- **Datoreglen (spec §4.3), afløst af G3a 20/11 (spec 2026-11-20 §3, #8520): under XP er der ingen grænse pr. evne pr. dato, og en talfil med `datePlus2` afvises. Tidligere:** under XP stiger en evne højst +1 pr. dato på tværs af datoens ticks og stier (Træn nu, aftenkørslen, løbsdags-aksen). +2 kun for et toptalent på en meget lav evne ved datoens start, uanset alder (ejervalg A 16/11; alderen fjernet med E10 19/11). Grænserne står i talfilen (`datePlus2`); uden dem gælder +1 for alle. XP over grænsen bliver på bjælken og købes de næste datoer.
+- **Tændingsnatten (spec §7.3):** gemt fremgang udbetales helt på én nat, undtaget datoreglen; dagens nye XP følger reglen. En rytter, der ikke udviklede sig den nat (skadet, bunden hviledag, uafklaret plads), får samme udbetaling på sin første XP-dato (ejervalg B 19/11, `developmentXpFirstDate.js`; kvitteringen markerer `xp_developed`).
+
+**Tændingslisten (hårde ja/nej-tjek på tænd-kortet, Fable-dom 16/11; spec §7.2).** Et nej stopper tændingen.
+
+1. **Talfilen er gyldig på startdatoen (fund 3b).** `development_xp_params` i `private_config` består `validateDevelopmentXpParams` for netop startdatoen, læst som motoren gør (`loadDevelopmentXp`), og har datoreglens grænser (`datePlus2`). En ugyldig talfil får motoren til at falde tilbage til dagens model (højlydt fejl i loggen), og så sker tændingsnattens udbetaling aldrig. Tjekket sker før natten, ikke i loggen bagefter.
+2. **Ryttere uden udvikling på tændingsnatten (fund 3a, ejervalg B 19/11).** En skadet rytter, en bundet hviledag eller en uafklaret plads har intet udviklings-tick den nat; han får sin gemte fremgang helt ud på sin første XP-dato. Tjek: koden er merget og deployet før startdatoen, og den rulles ikke tilbage, mens XP er tændt (ellers kan en rytter få en ekstra fuld udbetaling).
+3. **"Optjent i dag" skilt fra "udbetalt fra bjælken" (fund 5, #8210).** Opsparet XP købes også på hviledage og efter skift af fokus; spilleren må aldrig se et point fra bjælken som dagens træning.
+4. **Dommerkørslen over 15 sæsoner** med motorens egen datoregel, kohorte og kurve B som facit er lavet på den kode, der tændes, plus ny Fable-dom og ejerens ordrette "kør" efter at have set den live tilstand.
+
+### 13.8 Rotation: pas 1..N med afregning pr. felt (#8548; bag slukket kontakt)
+
+Kontakt `training_rotation` (off | beta | on), seedet off. Tænding er ejer-only. Se designet i `docs/audits/undersoegelse-docs-8548-rotation-design.md` (PR #8557), ejerens svar på #8548 og dommerens ROT-1..10.
+
+- **Data (kopi-modellen, ejer-valg 1 26/9):** `rotation jsonb` på `training_week_plans` og `training_groups` med formen v1 `{ v, passes[2..35], rev, anchor: { rev, index, fromRev? } }` (valideres i `backend/lib/trainingRotation.js`). `plan_kind` (`week` | `rotation`, NULL = dagens felt-plan) er den ene markør for hvilken regel planen kører (afstemt med #8549); felterne i `days` bliver urørte, så et skift tilbage til Week blocks kræver ingen datamigration.
+- **Pladsen** afledes fra seneste rotationsstempel i afregningsrækkefølge for rytterens aktuelle revision eller dens anker. Motoren læser rotationsstemplet for rytterens nuværende hold på tværs af sæsoner. En ny rytter i en gruppe starter på pas 1. En slettet eller ny række får en ny revision, så gammel historik ikke genbruges.
+- **Rykker pladsen:** kun når rotationens pas blev kørt (almindeligt slot, Træn nu, frit slot på en etapedato). Løb, bundet hviledag, skade, uafklaret slot, "dagen efter en etape" og træthedsgrænsen med Hvile/Aktiv restitution venter. Træthedsgrænsen gælder felt for felt som i dag (ejer svar 1); med "samme pas på let" rykker rotationen (svar 2).
+- **Kvitteringsrækkefølge:** et stempel har dagens afregningsnummer `order` og det valgte pas. Flere felter kan få samme tidsstempel. Ved sen frigivelse bruger feltet næste pas efter felter, der allerede er afregnet (K-2), og passets udvikling bruger nummeret blandt datoens gennemførte rotationspas.
+- **Prognose:** dagens felter genbruger afregnede kvitteringer og motorens pladsberegning. Ugen fremskriver frie felter, planlagte løb, bundne hviledage og kendte skader efter i dag.
+- **Rettelser:** samme længde beholder hver rytters plads, ny længde starter fra pas 1 (svar 3); "Start fra pas 1" og "Spring til pas" sætter ankeret. Kontakten off: API'et afviser skrivning (409 `feature_disabled`), og intet læser kolonnerne.
+- **Egen rotation** gælder over gruppens ugeblokke. Motor og prognose udelader ugeblokkenes kildefelt og lås for rytteren. Et planlagt Hvile-pas afregnes og rykker pladsen. Dagens prognose viser en forfalden etape som afventende efter reglen i §13.10. Feltet rykker ikke rotationen, og næste frie felt får det pas, der stadig står for tur. Kan kataloget ikke levere et pas, står pladsen stille. Løbsfeltets fokus følger den almindelige løbsafregning i Træn nu og om aftenen.
+
+### 13.9 Den rullende uge: i dag + 7 dage (#8580 / #8550 del 3; bag slukket kontakt)
+
+Kontakt `training_week_forecast` (off | beta | on), seedet off; tænding er ejer-only. Grundlag for dagsvælgeren i I dag R5 og Program-fanens ugegitter. Dommer-scenarier: `docs/audits/7456-program-dommer-scenarier.md` §5 (UGE-1..7). Kode: `backend/lib/trainingWeekForecast.js`, `GET /api/training/programs/forecast/week`.
+
+- **Datoerne:** i dag + 7 dage (8 datoer). Program-gitteret bruger de første 7 (i dag + 6, UGE-1); dagsvælgeren bruger alle 8.
+- **Dag 0** er `GET /forecast`'s svar uændret (feltet `today`, samme gate og samme ur), så de to aldrig kan vise hver sit.
+- **Dagene frem** har pr. rytter kun `raceSlots` (felter med en etape, rytteren er udtaget til) og `restSlots` (bundet uden etape, dvs. GT-hviledag, eller skadet til og med skadens kendte slut-løbsdag). Forrang som i dag: etape > skade > bundet hvile > planens pas. **Ingen træthed frem** (ejer K-7). Planens pas regnes i klienten med samme funktion som i dag på datoens ugedag.
+- **Løb pr. dato:** divisionens løb på datoen med navn, `stage`/`oneday`, etapenumre, `ownRiders` og `autoLineup` (UGE-4b, #8580-rettelsen 22/11).
+  - `ownRiders`: holdets ryttere i løbet den dato. Har løbet holdets bindinger (`race_entry_days`), tæller kun de bindinger, der står tilbage efter udgang af løb. Uden bindinger tæller holdets tilmeldinger (`race_entries`, også assistentens auto-udtagelse) med samme udgangsfilter.
+  - `autoLineup: true`: holdet har ingen i løbet, løbet er ikke startet (ingen kørt etape i `race_simulation_runs`), og det er ikke slut. Assistenten udtager holdet ved løbsstart (raceRunner fylder kun på 1. etape), så datoen ER holdets løbsdag. Vælgeren viser "Løb · auto" og en note om, at rytterne kendes først ved start.
+  - Holdets dag er altså `ownRiders > 0` eller `autoLineup`. `ownRiders: 0` uden `autoLineup` (startet eller slut løb uden holdet) er kun divisionens løb.
+- **Løbsdagsaksen** kædes dato for dato med sweepens egen hul-udfyldning (`gameDaySpansByDivision`), og forrige løbsdag slås op over alle divisionens løb. En dato, der ikke giver præcis 5 løbsdage, er `available:false`: løbsdagen gættes aldrig ud fra datoen (UGE-5). Ved sæsonens sidste løbsdato forlænges der ikke, så den dato kan være `available:false`, selv om dagens `/forecast` den dag svarer (den sikre side).
+- **Bindinger og udgang af løb** genbruger motorens regel (`forecastBindingsFromEntryDays`, #5949). Et løb i divisionen, som rytteren ikke er udtaget til, er ikke hans felt (UGE-4).
+- **Kontakten off** (eller et svar uden ugen): `{ available:false, reason:"disabled", days:[] }`, og I dag-fanen er præcis som før.
+
+### 13.10 Week blocks: prioritet pr. felt og ét låst pas pr. dag (#8549 PR 2; on for alle fra 27/11)
+
+Kontakt `training_week_priority` (off | beta | on), seedet off; beta 26/11, on 27/11 (ejer-go). Sæt den aldrig tilbage til off, og genkør aldrig migrationen `2026-11-26-8549-ugeblokke-opt-in.sql` (den sletter ægte valg uden lås). Design: `docs/audits/undersoegelse-docs-8549-prioritet-laast-pas-design.md` §5. Dommer-scenarier: `docs/audits/7456-program-dommer-scenarier.md` §2 (WB-1..10). Kode: `backend/lib/trainingWeekBlocks.js` (kernen) og `backend/lib/trainingWeekPriority.js` (motorens og prognosens fælles indgang).
+
+- **Gælder kun rækker med `plan_kind = 'week'`** (sættes af den nye Program-fane, K-9). **Opt-in (ejer 26/11, #8776):** kun managerens eget valg sætter mærket, dvs. en Week blocks-skrivning (prioritet/lås) eller et skift fra Rotation til Ugeblokke i Plantype. Et almindeligt felt eller et program sat på lader `plan_kind` være, som det var, også når klienten sender `planKind`. `NULL` = gammel felt-plan med dagens regel (OLD-1). `'rotation'` hører til §13.8 (OFF-2).
+- **Kildefeltet omdirigeres, ikke træningsstien:** session og indsats kommer fra kildefeltet (`resolveDayProgram` med kildefeltet), træthedsgrænsen vurderes på feltets eget tidspunkt og vinder over låsen (WB-7, ejer 19/11).
+- **Løb tager laveste prioritet;** pas taget af løb indhentes ikke. Låsen bliver i sit hjemmefelt, ellers flytter den til nærmeste frie, ikke-afregnede felt (lige afstand: det senere; ejer 21/11). Intet frit felt: låsen er taget.
+- **Afregnede felter ligger fast:** kvitteringen får `source_slot` (hvilket pas feltet kørte). Et felt uden stempel ligger fast med sin egen plads, et løbsfelt uden kilde. Et felt, træthedsgrænsen erstattede, er afregnet MED sin kilde (WB-7-kontrakten). Det gør afregning i rækkefølge, ude af rækkefølge (Træn nu) og efter etapen ens (WB-8).
+- **Løbsfelter for datoen** = afregnede løbsbelastninger (`canonicalLoadRows`) ∪ planlagte etaper (binding ∩ etapeplan, med startfelt-frigivelsen og udgang af løb #5949, som motorens binding). Opslaget sker kun med kontakten on og en 'week'-plan.
+- **Ikke-starter (fund E, Fable 23/11):** Beviser første etapes `entrant_snapshot`, at rytteren ikke var i startfeltet, har han ingen planlagt etape i nogen af datoens felter, heller ikke i de senere etaper samme dato. Motoren og prognosen bruger samme frigivelse (`releaseNonStarters`) som bindingen, så prognosen viser det allerede før aftenkørslen. Mangler snapshot, tæller etapen stadig som løb (som bindingen).
+- **Frie felter på etapedatoer:** Felter uden etape træner normalt, også mellem to etaper. Et låst pas med hjem i et frit felt kører dér (ejer 23/11, #8549). En hel bundet dato uden etape giver kun hvile.
+- **Udtagelse i dagens prognose (#8666):** En gemt løbsudtagelse giver et løbsfelt på etapens løbsdag, også uden en række i `race_entry_days`. En eksisterende binding på samme felt har forrang. En gemt udtagelse efter afbud giver intet løbsfelt. Udtagelsen giver ingen bundne hvilefelter; startfelt, udgang af løbet, afregnede kvitteringer og registreret løbsbelastning afgør den faktiske aktivitet.
+- **Forfalden etape og midnat (#8646, #8678):** Et afventende felt forbruger intet rotationspas. En udtaget rytter ser sit løbsfelt. Ved en kendt ikke-starter viser I dag, ugefelterne og rotationsprognosen status og det planlagte træningspas. Så længe dagens løbsbevis mangler, kan visningen bruge gemt træthed som skøn. Dagens felter følger den danske kalenderdato. Gårsdagens gemte træthed bruges som skøn for ryttere med uafregnet arbejde på en dato med status `pending` eller `partial`. Motorens afregning afgør, hvornår skønnet bruger dagens plan igen. En dato, der genåbnes for en sent tilkommet rytter (#8673), ændrer ikke prognosen for en allerede afregnet rytter. API-feltet `fatigue_at_start_is_forecast` markerer skønnet for en etape i nattevinduet, mens rytteren venter på gårsdagens afregning.
+- **Løbsfelt uden resultat:** En afregnet `unknown_pending`-kvittering eller et felt i datoens løbsfelter uden `source_slot` tæller som løb. Feltet har intet `source_slot`, så låsen stadig kan placeres i et frit felt.
+- **Planlagt etape, han ikke kørte (fund A, Fable 23/11):** Blev etapen kørt uden ham (ingen belastning, fx ikke i startfeltet), og træner feltet derfor, er det et frit felt: motoren placerer feltet uden den planlagte etape og stempler `source_slot`. Et stemplet felt ligger fast med sin kilde, også når etapeplanen havde en etape dér. Et pas køres aldrig to gange.
+- **Låst pas i et skadet felt (regel B, ejer 23/11):** Lander låsen i et felt, hvor rytteren stadig er skadet, og skaden udløber senere samme dato, flytter låsen til datoens første raske felt (nærmeste raske, frie felt), og ugen viser "flyttet fra felt X" (`lockMovedFrom`). De skadede felter bruger de øvrige pas i prioritetsrækkefølge som før, så kun låsen flytter, og "Løb tog" tæller stadig kun løb. Er rytteren skadet hele datoen, gælder WB-9 (kun hvile). Motoren og prognosen bruger samme skadede felter (`isInjuredOnRaceDay` pr. løbsdag plus afregnede skadesfelter).
+- **Flagopslag:** To slags fejl. (1) Kan selve kontakten (`app_config`) ikke læses, regnes den som off: motoren og prognosen bruger den almindelige ugeplan, og datoen afregnes. (2) Står kontakten på beta, og ejer-opslaget (`teams`/`users`) fejler, kaster motoren: datoen afregnes ikke, men prøves igen ved næste kørsel (som de øvrige beta-kontakter), så en dato aldrig afregnes halvt med og halvt uden reglen. Prognosen er en visning og kaster ikke her: samme fejl giver dagens felter uden Week blocks. Fejler startfelt-opslaget med kontakten on, kaster både motoren (datoen prøves igen) og prognosen, som ved udgang af løb.
+- **Prognosen** bruger samme indgang (I5), så ugegitteret viser det samme som motoren.
+- **Kontakten off:** intet ekstra opslag, ingen `source_slot` i rapporten, kildefeltet = feltet (bit-identisk).
+
+- **Skrivning fra Program R5:** `PUT /api/training/programs/cell` for ryttere og `PUT /api/training/groups/:id/cell` for grupper tager valgfri `weekBlock: { slots, lockSlot, slotEfforts? }` sammen med cellens sædvanlige felter. `slots` indeholder datoens pas i prioriteret rækkefølge. `lockSlot` er et nulbaseret felt eller `null`, der fjerner låsen. Med indsatskontakten på har `slotEfforts` én gyldig indsats eller `null` pr. felt. En `weekBlock`-skrivning sætter `plan_kind = 'week'` og kopierer gruppeplanen til følgere; en skrivning uden `weekBlock` sætter aldrig mærket (#8776). Off giver 409 `feature_disabled`. Ugyldigt indhold giver 400 uden skrivning.
+
+### 13.11 AI-hold har en fast tilstand (#8614 valg B, #8808; bag slukket kontakt)
+
+Kontakt `ai_team_frozen_state_8614`, binær: kun den eksakte værdi `"on"` tænder; seedet off (`database/2026-11-26-8614-ai-team-frozen-state-flag.sql`); tænding er ejer-only. Kode: `backend/lib/aiTeamFrozenState8614.js`. Ejerens beslutning (23/11 + 26/11, valg B): AI-hold har fast træthed og form (moderat grundtræthed, neutral form), ingen udvikling, ingen skader og ingen daglig træning. Undtagelse fra §6 og registreringskravet for divisionshold: med kontakten on registrerer et AI-hold ingen dato.
+
+- **Aftenkørslen** (`trainingDateClose.js`): et AI-hold uden registreret arbejde springes over (ingen `register_training_date_work`, ingen kvittering, intet tick, heller ikke kalenderdagens tick uden division).
+- **Undtagelsen for registreret AI-arbejde (Fable 26/11):** arbejde, der allerede er registreret på en dato, som var åben da kontakten blev tændt (datoen ligger på eller før tændingsdagen, dansk kalenderdato for `app_config.updated_at`), afsluttes som før, så den dato aldrig hænger. Registreret AI-arbejde på en senere dato tickes ikke og meldes til Sentry (én gang pr. hold og dato pr. proces), for det betyder, at en sti stadig registrerer AI-hold. Et ukendt tændingstidspunkt tæller som åben dato. Tænd derfor via Admin > System (skriver `updated_at`); en SQL-tænding skal også sætte `updated_at = now()`.
+- **Etape-afregningen** (§13.5, `trainingSettleRaceSession7982.js`): AI-hold springes over: ingen registrering, intet tick, ingen kvittering. Kontakten læses kun, når planen har et AI-hold.
+- **Sæsonens sidste træningsdato** (`seasonTransitionReadiness.js`): et AI-hold uden registrering kræver ingen kvittering. Registreret AI-arbejde, der ikke er afsluttet, blokerer som før.
+- **Engangsnulstillingen:** ved sæsonskiftet (fase `ai_team_frozen_reset_8614`, efter sæsonstartens øvrige nulstillinger) sættes aktive AI-rytteres træthed til den faste værdi, og skaderne fjernes; formen i databasen røres ikke (motoren bruger den faste form). Én gang, styret af claim-rækken `ai_team_frozen_state_8614_reset` i `app_config` (`claimed` → `done`; en forældet claim kan tages igen). Uret er altid kalderens (sæsonskiftets tidspunkt); der er intet vægur-default. Fejler den, slippes claimen, sæsonskiftet fortsætter, og fejlen meldes til Sentry. Genkørsel uden at vente på næste skifte (også ved tænding midt i en sæson): `backend/scripts/ops/aiTeamFrozenReset8614.mjs` (status som dry-run; `--apply --owner-go` kører samme idempotente nulstilling).
+- **Fejlet læsning:** en fejlet læsning af kontakten tæller som off (dagens regel), men meldes altid til Sentry.
+- **Udvikling:** AI-hold havde allerede ingen udvikling (D6); uden tick sker der intet.
+- **Kontakten off:** bit-identisk med reglerne før #8614; eneste nye opslag er selve kontakten (én gang pr. dato i aftenkørslen, kun når planen har et AI-hold i etape-afregningen). Bevist mod frosne kopier af merge-base (goldens i `backend/lib/__fixtures__/aiTeamFrozenState8614*.golden.json`). Løbsmotorens del: RACE_ENGINE_RULES, "AI-hold fast tilstand".
+
+### 13.12 Kun denne dag: et pas på én dato (#8592; bag slukket kontakt)
+
+Kontakt `training_day_override_8592` (off | beta | on), seedet off; tænding er ejer-only. Ejerbeslutning 26/11 på #8592 og #8819 (to svar plus Fable-dommens fire fund). Dommer-scenarier: `docs/audits/8592-kun-denne-dag-dommer-scenarier.md` (DO-1..13). Kode: `backend/lib/trainingDayOverride8592.js`.
+
+- **Data:** `training_day_overrides`, én række pr. (hold, rytter, dato) med ét pas fra programkataloget. Ugeplanen (`training_week_plans`) røres aldrig. Datoen skal ligge i den rullende uge (i morgen til og med om 7 dage); fortiden, i dag og dag 8 giver 400 `invalid_date`. Et valg fra en tidligere dato bevares, til datoen er gjort op for holdet (`training_date_work` = `complete`), så en genkørsel bruger det; først derefter slettes det ved næste læsning eller skrivning (DO-9). Et valg på en dato uden nogen registrering for holdet ryddes først, når datoen er over 7 dage gammel og holdet har en registrering på en senere dato (motoren er forbi datoen). En fejlet læsning af kontakten i motoren kaster, så datoen prøves igen, og et valg tabes aldrig i stilhed. API og prognose afgør beta på holdets ejer ligesom motoren (#8834, Fable 27/11).
+- **Forrang:** løb / binding / skade > træthedsgrænsen (medmindre valget er nyere end grænsens markering) > dato-valget > rotation > ugeblok > ugedagens felt > plan.
+- **Træthedsgrænsen (DO-10, nyeste information vinder):** dagsvælgeren viser grænsens markering for i morgen (dagens prognose for i aften er morgendagens start; samme regel som motoren, felt 1). Gemmer spilleren et valg, mens markeringen er synlig, sætter serveren `beats_fatigue_rule` på rækken, og på datoen går valget forud for grænsen. Ellers bestemmer grænsen, og feltet stemples `fatigue_rule`. Klienten sender intet om grænsen, og datoer efter i morgen får aldrig markeringen. Valget gælder alle datoens frie felter; felter med løb, bundet hvile og skade er urørte.
+- **Rotation og ugeblokke:** rotationen venter på datoen (intet stempel), og næste frie felt efter datoen kører passet, der stod for tur. Ugeblokkens kildefelt og lås gælder ikke på datoen.
+- **Markering:** hvert felt på datoen får `date_override: { session, outcome }` på kvitteringen; `outcome` er `trained`, `race`, `bound_rest`, `injured`, `unknown`, `fatigue_rule` eller `unavailable`. Med `beats_fatigue_rule` får stemplet også `beats_fatigue_rule: true`. Spilleren ser udfaldet tre steder (DO-12): dagsvælgeren (løb og hvile som før, plus grænsens markering i morgen), I dag (prognosens `dateOverride.outcome`/`some`) og efter datoen (GET svarer `recent` for de seneste 7 datoer, fra kvitteringerne).
+- **Alle hold (DO-11):** det virker også uden program. Motoren læser kontakten for alle hold (samtidig med indsats-kontakten) og tabellen kun med kontakten on. Uden program er planen den samme som i går, og valget erstatter den kun på datoen.
+- **Adgang (DO-13):** spilleren må kun læse eget holds rækker (RLS SELECT); API'et skriver med service-role. Erklæret i `data-api-access` i migrationen.
+- **API:** `GET|PUT|DELETE /api/training/programs/day-overrides`. PUT tager `{ riderIds?, groupId?, date, session }` (en gruppe giver én række pr. medlem på skrivetidspunktet); DELETE er "Tilbage til planen".
+- **Prognoser:** `GET /forecast` og `GET /forecast/week` får datoens valg (`dateOverride` pr. rytter i dag, `dayOverrides` pr. dag i ugen) og regner med samme forrang.
+- **Kontakten off:** motoren er bit-identisk med en frossen kopi af merge-basen (`backend/lib/trainingDayOverride8592.golden.json`), og API'et afviser skrivning med 409 `feature_disabled`.
+
+## Program R5 · tildeling og gruppemedlemmer (#8608, ejer 23/11)
+
+- **Editorer på desktop og telefon:** Ugeblokke kan omprioritere pas og låse ét felt pr. dag. Kopiér dag bruger kladdens rækkefølge. Prognosen viser pas taget af løb og låsens oprindelige felt. Rotation kan tilføje, flytte, kassere og fjerne pas, vælge Hvile, springe til et pas og bekræfte en kopi til andre ryttere. I dag viser passets session. Pladsen i rotationen vises på Program-fanen. De to editorer følger deres egne kontakter (`training_week_priority` og `training_rotation`).
+- Rotationseditoren viser antallet i den redigerede liste. Genvejene udvider listen til det angivne antal. Rytterens uge læses fra dagens prognose og den rullende uge. Hver dato fortsætter fra det seneste beregnede pas. Pladsen efter syvende dato er næste uges første pas. Prognoserne frigiver kendte ikke-startere med samme startfelt som motoren, så frie felter kan rykke rotationen.
+- Biblioteket starter uden valgt program og viser hele kataloget. At åbne en rytters eller gruppes uge er et visningsvalg. Kun et aktivt valg i kataloget åbner for at kopiere eller tilføje programmet. Bekræftelsen viser altid program og antal ryttere eller gruppens navn før skrivning.
+- Gruppens Medlemmer-knap åbner gruppedialogen. Fra rytterens række kan spilleren flytte til en anden gruppe eller tilføje en rytter uden program. Klienten sender gruppens eksisterende medlemmer plus rytteren til `PATCH /api/training/groups/:id`. Serverens eksisterende regel om højst én gruppe pr. rytter gælder.

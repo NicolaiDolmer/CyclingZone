@@ -38,13 +38,17 @@ import { loadRaceDayStagesByRider, loadRiderIdsWithStageOnGameDays } from "./rac
 // #4629: programmer pr. loebsdag laeses gennem SAMME stige (resolveDayProgram
 // kalder resolveDayIntensity); flaget off = den gamle linje, bit for bit.
 import { resolveDayProgram, programSlotForRaceDay, weekDaysHaveSessions } from "./trainingPrograms.js";
+import { isTrainingWeekPriorityEnabledForTeam, loadPlannedStageDaysByRider, weekPrioritySourceSlot, winningWeekEntry } from "./trainingWeekPriority.js"; // #8549
+import { loadRotationPlans, loadRotationReceipts, rotationProgram, stampRotation } from "./trainingRotationProgress.js";
+import { isDayOverrideEnabledForTeam, loadEngineDateOverrides, overrideBeatsFatigueRule, overrideProgram, overrideStamp } from "./trainingDayOverride8592.js"; // #8592
 // #5932: felterne har eget flag (training_program_cells), med training_programs som fallback.
 import { isTrainingCellsEnabledForTeam } from "./trainingWeekPlanCellsFlag.js";
+import { isTrainingEffortLevelsEnabled, executedEffortForScore } from "./trainingEffortLevels.js"; // #7947
 import { applyTrainingCatalog, isTrainingCatalogV3EnabledForTeam, v3SmartDefaultFocus } from "./trainingCatalogV3.js"; // #5319
 import {
   loadTeamFatigueRules, loadRiderIdsWithStageOnDate, previousDateString, applyFatigueRules,
 } from "./trainingFatigueRules.ts"; // #4854/#5620
-import { nextFatigue, nextForm, conditionMultiplier, injuryRisk, rollInjury, RACE_DAY_ENGINE_RECOVERY_CONFIG } from "./riderCondition.js";
+import { nextFatigue, nextForm, conditionMultiplier, injuryRisk, rollInjury, RACE_DAY_ENGINE_RECOVERY_CONFIG, NEW_RIDER_START_CONDITION } from "./riderCondition.js";
 import { buildCapsForRider, sameCaps } from "./riderProgression.js";
 import { ageForSeason } from "./riderProgressionEngine.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
@@ -78,11 +82,16 @@ import { ensureCurveBIgnition, curveBTransitionForDate, loadCurveBTransitionRost
 import { loadRaceDayEffortByRider, raceDayIntentionYieldMultiplier } from "./raceDayIntentionYield.js"; // #6641 variant B
 import { loadRaceDayRoleYield, loadRaceDayRoleByRider } from "./raceDayRoleYield5950.js"; // #5950 haard dag + rolle (kaldes via withRaceDayRoleYieldXp)
 import { loadDevelopmentScoreB, developmentTickArgs } from "./developmentScoreWiring.js"; // #6950 Udviklingsscore B
-import { loadDevelopmentXp, withRaceDayRoleYieldXp } from "./developmentXpFlag.ts"; // #6110 XP-modellen (slukket)
-import { capXpTickGainsPerDate } from "./developmentXp.ts"; // #6110: maks +1 pr. dato i XP
+import { loadDevelopmentXp, readDevelopmentXpFromDate, withRaceDayRoleYieldXp } from "./developmentXpFlag.ts"; // #6110 XP-modellen (slukket)
+import { xpBarsFor, roundedXp, xpDateStartFromRows } from "./developmentXp.ts"; // #6110 taendingsliste pkt. 2: XP i rapporten
+import { loadXpFirstDatePayoutRiderIds } from "./developmentXpFirstDate.js"; // #6110 ejervalg B 19/11
+import { isManagerTeamForDevelopment } from "./managerTeamForDevelopment.js"; // #6500 D6
+import { loadTrainNowBonusRiderIds } from './trainNowBonus7737.ts';
 import { loadRaceCatchUp } from "./raceCatchUpWiring.js"; // #6950 catch-up via loeb
 import { assessIllness } from "./conditionIllness.js"; // #6938 sygdom af langvarig ekstrem traethed
 import { CURRENT_RACE_RULES_REVISION, isS5ProfilesV3OrLater } from "./raceEngineRulesRevision.ts";
+import { loadTrainNowInstantRiderIds } from "./trainNowLock.js"; // #7737
+import { watchReads } from "./trainNowPressMemory.js"; // #7982 trin 4a
 
 // #4847: standard-truppen paa training_day_runs.squad. Kolonnen har DEFAULT 'senior'
 // i skemaet (database/2026-09-15-4847-training-day-close-trigger.sql); konstanten her
@@ -265,9 +274,34 @@ async function isDevelopmentV2AgingEnabled(supabase, { strict = false } = {}) {
  * traenes ikke af sweepen i forvejen, og issuets afgraensning naevner det ikke.
  * @param {{user_id?:string|null,is_ai?:boolean|null,is_bank?:boolean|null,is_test_account?:boolean|null}} team
  */
-export function isManagerTeamForDevelopment(team) {
-  if (!team) return false;
-  return team.user_id != null && team.is_ai !== true && team.is_bank !== true && team.is_test_account !== true;
+// Reglen bor i managerTeamForDevelopment.js (delt med developmentXpFirstDate.js); eksporteres her som før.
+export { isManagerTeamForDevelopment };
+
+/**
+ * #7982 trin 3: a group of reads that do not depend on each other. With `together`
+ * (only the train-now press) every read is sent at once, the group waits for all of
+ * them, and the first failed read in list order is thrown: nothing after the group
+ * (no write) runs, and no promise is left without an owner. Without it (the evening
+ * run and plain training) the reads run one by one in list order, exactly as before.
+ * A read that needs an earlier one in the same group awaits `earlier(i)`.
+ * @template T
+ * @param {boolean} together
+ * @param {Array<(earlier: (i: number) => Promise<any>) => (T | Promise<T>)>} reads
+ * @returns {Promise<T[]>}
+ */
+export async function readTogether(together, reads) {
+  /** @type {Promise<any>[]} */
+  const started = [];
+  const earlier = (/** @type {number} */ i) => started[i];
+  if (!together) {
+    for (const read of reads) started.push(Promise.resolve(await read(earlier)));
+    return Promise.all(started);
+  }
+  for (const read of reads) started.push((async () => read(earlier))());
+  const settled = await Promise.allSettled(started);
+  const failed = settled.find((result) => result.status === "rejected");
+  if (failed) throw failed.reason;
+  return settled.map((result) => /** @type {PromiseFulfilledResult<any>} */ (result).value);
 }
 
 // Batched async-runner (samme hjælper som riderProgressionEngine.js).
@@ -447,6 +481,451 @@ async function loadRaceStageProfiles(supabase, raceIds) {
   }
 }
 
+// ── #7982 trin 4a: the rules of one day field, shared by every path ─────────────────────────
+// The engine runs one day field in three parts: "hent" (fetch everything the day field needs),
+// "regn" (computeTrainingDayTick, pure) and "gem" (commitTrainingDateTick). The evening run and
+// plain training fetch every day field from the database, as before. The train-now press fetches
+// its first day field the same way and remembers it (trainNowPressMemory.js); its later day fields
+// are fetched from that memory. The helpers below hold the rules both ways of fetching use, so a
+// rule lives in one place and the two ways can only differ in where the numbers come from.
+
+/** PURE: the per-race-day keys of a day field (which slot, which seed, does it close the date). */
+export function raceDayFrame({ useRaceDayKey, conditionPerDate, raceDay, dateDays, dateGameDays, seasonId, tickDate }) {
+  // Loebsdags-stoej/skade-seed (A3). null paa den gamle sti ⇒ dailyTraining.js falder
+  // tilbage til dato-seed + cfg.daysPerSeason.
+  const tickSeedKey = useRaceDayKey ? raceDaySeedKey({ seasonId, gameDay: raceDay }) : null;
+  return {
+    lastSlotSettles: conditionPerDate && raceDay === dateDays.at(-1),
+    tickSeedKey,
+    seedScope: tickSeedKey ?? tickDate,
+    // Loebsdagens plads blandt holdets loebsdage paa datoen (0-4), samme liste som
+    // gitterets kolonner. Kalenderdags-ticket = slot 0 ("I dag").
+    programSlot: useRaceDayKey ? programSlotForRaceDay(raceDay, dateGameDays) : 0,
+  };
+}
+
+/** PURE: riders of the frozen roster that cannot train safely (released, retired, no opening state). */
+export function unsafeDateRiderIds({ dateWork, riders }) {
+  return dateWork.expected_rider_ids.filter(id=>{
+    const rider=riders.find(row=>row.id===id);
+    // #6439: a rider who changed team after the date opened stays in this frozen
+    // roster (training follows the rider); only a released rider is unsafe here.
+    return !(dateWork.quarantined_rider_ids??[]).includes(id)&&(!rider||rider.team_id==null||rider.is_retired===true||!dateWork.opening_conditions?.[id]);
+  });
+}
+
+/** PURE: the riders this call may train: asked for, on the frozen roster, not quarantined. */
+export function eligibleDateRiders({ riders, dateWork, eligibleRiderIds }) {
+  const eligible=new Set(eligibleRiderIds??dateWork.expected_rider_ids);
+  return riders.filter(rider=>eligible.has(rider.id)&&dateWork.expected_rider_ids.includes(rider.id)&&!(dateWork.quarantined_rider_ids??[]).includes(rider.id));
+}
+
+/** #7737: every bonus rider must also be stamped, or the press that chose the bonus did not finish. */
+export function assertBonusPublished({ instantRiderIds, trainNowBonusRiderIds }) {
+  if ([...trainNowBonusRiderIds].some(id => !instantRiderIds.has(id))) {
+    throw new Error('Train-now bonus publication incomplete; retry the original press');
+  }
+}
+
+/** PURE (#7737): before the deadline a rider with an open race slot waits, unless stamped and free on this race day. */
+export function notWaitingRiders({ riders, instantRiderIds, unresolvedSlotsByRider, deadlineReached, raceDay }) {
+  if (deadlineReached) return riders;
+  return riders.filter(rider=>{
+    const open=(unresolvedSlotsByRider instanceof Map ? unresolvedSlotsByRider.get(rider.id) : unresolvedSlotsByRider[rider.id]);
+    if(!open?.length) return true;
+    return instantRiderIds.has(rider.id)&&!open.some(slot=>slot?.gameDay==null||Number(slot.gameDay)===raceDay);
+  });
+}
+
+/** PURE: a rider with a receipt for this race day already has it. */
+export function untickedRiders({ riders, dateReceipts, raceDay }) {
+  return riders.filter(rider=>!dateReceipts.some(receipt=>receipt.rider_id===rider.id&&receipt.game_day===raceDay));
+}
+
+/** The date's race-load ledger must belong to the open date. */
+function assertRaceLoadsOpen(raceLoadRows, dateDays) {
+  if (raceLoadRows.some(row => !dateDays.includes(row.game_day) || row.consumed_at != null)) {
+    throw new Error('Race condition ledger does not match unsettled date');
+  }
+}
+
+/**
+ * Race-day axis: who is bound, who rode, and the profile they rode. Throws when the binding or the
+ * stage lookup has no answer (a rule gate, never a guess); a missing profile falls back.
+ */
+export function raceDayFactsFrom({ teamId, raceDay, raceDayResult, boundRidersResult }) {
+  // ── #4847: loebsdags-BINDINGEN (ejer-regel 2+3, 18/9) ───────────────────────
+  // KASTER bevidst, i modsaetning til loebsdags-BERIGELSEN nedenfor. Bindingen
+  // afgoer om rytteren overhovedet maa traene i dag; et gaet er enten traening oven
+  // i et loeb (regel 2 brudt) eller en taget dag for hele truppen. Tick'et er
+  // idempotent og sweepens dags-claim saettes kun ved `failed === 0`, saa den
+  // rigtige adfaerd er at fejle holdet og lade naeste 5-min-tick proeve igen.
+  // ASCII-only besked (#i18n-leak-guard): intern ops-fejl, ikke spiller-synlig.
+  if (boundRidersResult.error) {
+    throw new Error(
+      `race-day binding load (team ${teamId}, game day ${raceDay}): ${boundRidersResult.error.message ?? boundRidersResult.error} - refusing to tick, retry on next sweep`,
+    );
+  }
+  const boundRiderIds = boundRidersResult.data ?? new Set();
+  // #4850 C2: etape-opslaget er en REGEL-GATE paa loebsdags-aksen (samme kontrakt
+  // som bindingen ovenfor): svaret afgoer om rytteren maa traene i dag. Et gaet
+  // ved fejl er enten traening oven i et loeb (regel 2 brudt) eller en taget dag.
+  // Derfor kastes der, og naeste sweep proever igen. ASCII-only besked.
+  if (raceDayResult.error) {
+    throw new Error(
+      `race-day stage lookup (team ${teamId}, game day ${raceDay}): ${raceDayResult.error.message ?? raceDayResult.error} - refusing to tick, retry on next sweep`,
+    );
+  }
+  // Profilen er derimod en BERIGELSE: mangler den, traener loebsdagen 'rolling'.
+  if (raceDayResult.profileError) {
+    console.warn(`  ⚠️ race-stage-profile lookup failed for team ${teamId} (game day ${raceDay}): ${raceDayResult.profileError.message ?? raceDayResult.profileError} - falling back to '${RACE_DAY_FALLBACK_PROFILE}' (fail-safe)`);
+  }
+  // #3459 D2: rider_id → profil-type for dagens løb (fallback 'rolling', sat eksplicit her).
+  const racedRiderIds = new Set();
+  const racedRiderProfileByRider = new Map();
+  for (const [riderId, stage] of raceDayResult.data ?? new Map()) {
+    racedRiderIds.add(riderId);
+    racedRiderProfileByRider.set(riderId, stage.profileType ?? RACE_DAY_FALLBACK_PROFILE);
+  }
+  return { boundRiderIds, racedRiderIds, racedRiderProfileByRider };
+}
+
+/** #6641 variant B + #5950: the manager's intention and role on the stage (fail-safe lookups). */
+async function readRaceDayIntentions({ supabase, raceDayDevelopmentOn, raceRoleYield, raceDayResult, racedRiderIds }) {
+  let raceDayEffortByRider = new Map();
+  let raceDayRoleByRiderMap = new Map();
+  // #6641 variant B: managerens intention for etapen skalerer loebsdagens udbytte (ingen intention = 1,0).
+  if (raceDayDevelopmentOn && racedRiderIds.size > 0) {
+    raceDayEffortByRider = await loadRaceDayEffortByRider({ supabase, stageByRider: raceDayResult.data });
+  }
+  if (raceDayDevelopmentOn && raceRoleYield && racedRiderIds.size > 0) raceDayRoleByRiderMap = await loadRaceDayRoleByRider({ supabase, stageByRider: raceDayResult.data }); // #5950
+  return { raceDayEffortByRider, raceDayRoleByRiderMap };
+}
+
+/**
+ * #5267 A (ejer-valg 28/9): hvem koerte en etape paa EN AF datoens loebsdage?
+ * En bundet rytter med en etape paa datoen traener paa datoens frie loebsdage;
+ * kun hele datoer uden etape i loebets spaend er hvile. Uden datoens liste
+ * (dateGameDays null) forbliver bindingen hvile, som foer. Opslaget koeres kun
+ * naar mindst én rytter er bundet uden at have koert paa loebsdagen, saa
+ * aftensweepens kapacitet (G6) ikke betaler for hold uden etapeloeb.
+ */
+async function readStageOnDateRiderIds({ supabase, teamId, seasonId, raceDay, dateGameDays, useRaceDayKey, boundRiderIds, racedRiderIds }) {
+  const boundNotRidden = [...boundRiderIds].filter((id) => !racedRiderIds.has(id));
+  if (!(useRaceDayKey && boundNotRidden.length && Array.isArray(dateGameDays) && dateGameDays.length)) return new Set();
+  const stageOnDateResult = await loadRiderIdsWithStageOnGameDays({
+    supabase, teamId, seasonId, gameDays: dateGameDays, riderIds: boundNotRidden,
+  });
+  // Samme regel-gate som bindingen, saa samme kontrakt: ukendt svar kaster.
+  if (stageOnDateResult.error) {
+    throw new Error(
+      `race-day stage-on-date lookup (team ${teamId}, game day ${raceDay}): ${stageOnDateResult.error.message ?? stageOnDateResult.error} - refusing to tick, retry on next sweep`,
+    );
+  }
+  return stageOnDateResult.data ?? new Set();
+}
+
+/** #7982 trin 4a: every race lookup of one race day, in the order a day field makes them. */
+async function readRaceDayFacts({ supabase, teamId, seasonId, raceDay, riderIds, dateGameDays, conditionPerDate, raceDayDevelopmentOn, raceRoleYield }) {
+  const [raceDayResult, boundRidersResult] = await Promise.all([
+    loadRaceDayStagesByRider({ supabase, teamId, seasonId, gameDay: raceDay, riderIds, withProfiles: raceDayDevelopmentOn }),
+    loadBoundRiderIdsForRaceDay({ supabase, riderIds, seasonId, gameDay: raceDay, releaseDns: conditionPerDate }),
+  ]);
+  const facts = raceDayFactsFrom({ teamId, raceDay, raceDayResult, boundRidersResult });
+  const intentions = await readRaceDayIntentions({ supabase, raceDayDevelopmentOn, raceRoleYield, raceDayResult, racedRiderIds: facts.racedRiderIds });
+  const stageOnDateRiderIds = await readStageOnDateRiderIds({
+    supabase, teamId, seasonId, raceDay, dateGameDays, useRaceDayKey: true, boundRiderIds: facts.boundRiderIds, racedRiderIds: facts.racedRiderIds,
+  });
+  return { raceDayResult, ...facts, ...intentions, stageOnDateRiderIds };
+}
+
+/**
+ * ── #5462: udled `injured_until` af slut-LOEBSDAGEN ──────────────────────────
+ * ÉT batch-opslag for hele holdets tick, efter loekken — ikke ét pr. skadet rytter.
+ * Datoen er den foerste loebsdag >= slut-loebsdagen der rent faktisk har en etape
+ * i divisionens kalender (en tom loebsdag har ingen raekke, CALENDAR_RULES §1e-b),
+ * og derfor siger UI'et "ca. <dato>".
+ *
+ * FAIL-SAFE: svarer opslaget ikke (ingen division, tom kalender, DB-fejl), BLIVER
+ * kalenderdagens fallback staaende paa `injured_until`. Skaden bliver altid skrevet;
+ * loebsdags-felterne baerer stadig den praecise sandhed, og motorens egen
+ * raskmelding laeser dem — kun gatens dato er saa et skoen.
+ *
+ * #7982 trin 4a: only a train-now press with its memory (`pressPath`) asks with the race-day
+ * lookup's two queries (loadInjuryCalendarRaces), so the press answers them from what it
+ * already read. Every other path (the evening run, ordinary training) asks exactly as before.
+ */
+async function resolveConditionInjuryDates({ supabase, teamId, seasonId, useRaceDayKey, conditionUpserts, pressPath = false }) {
+  if (!useRaceDayKey) return;
+  const needDates = conditionUpserts.filter((row) => row.injury_end_game_day != null);
+  if (!needDates.length) return;
+  const { divisionId, raceIds } = pressPath
+    ? await loadInjuryCalendarRaces({ supabase, teamId, seasonId })
+    : { divisionId: await loadTeamDivisionId({ supabase, teamId }), raceIds: null };
+  const dateByGameDay = await resolveInjuryEndDates({
+    supabase,
+    seasonId,
+    divisionId,
+    endGameDays: needDates.map((row) => row.injury_end_game_day),
+    raceIds,
+  });
+  for (const row of needDates) {
+    const dateStr = dateByGameDay.get(row.injury_end_game_day) ?? null;
+    if (dateStr) row.injured_until = dateStr;
+  }
+}
+
+/**
+ * #5462 + #7982 trin 4a: the team's division and that division's races for the injury calendar.
+ * Asked with the same two queries as the race-day lookup (raceDayStageLookup.js, team row and
+ * season races), so a press answers them from what it already read; the answer is the same as
+ * loadTeamDivisionId plus the division's races. A team with youth divisions gets `raceIds: null`
+ * (the race-day query also holds their races), and resolveInjuryEndDates reads them as before.
+ * Fail-safe as before: without an answer the injury keeps its calendar-day date.
+ */
+async function loadInjuryCalendarRaces({ supabase, teamId, seasonId }) {
+  let team = null;
+  try {
+    const { data, error } = await supabase
+      .from("teams")
+      .select("league_division_id, u23_league_division_id, junior_league_division_id")
+      .eq("id", teamId).maybeSingle();
+    if (!error) team = data ?? null;
+  } catch {
+    // best-effort: as loadTeamDivisionId, the division only serves the injury's approximate
+    // date; without it the injury is still written with its calendar-day date.
+    team = null;
+  }
+  const divisionId = team?.league_division_id ?? null;
+  if (divisionId == null || team.u23_league_division_id != null || team.junior_league_division_id != null) {
+    return { divisionId, raceIds: null };
+  }
+  try {
+    const { data: races, error } = await supabase
+      .from("races").select("id, race_type").eq("season_id", seasonId).in("league_division_id", [divisionId]);
+    // As resolveInjuryEndDates: a failed races read means no calendar dates (empty list).
+    return { divisionId, raceIds: error ? [] : (races ?? []).map((race) => race.id).filter(Boolean) };
+  } catch (err) {
+    // best-effort: same fallback as resolveInjuryEndDates when its own races read throws.
+    console.warn(`  ⚠️ injury race-day calendar lookup threw (#5462, season ${seasonId}): ${err?.message ?? err} - injured_until falls back to calendar days`);
+    return { divisionId, raceIds: [] };
+  }
+}
+
+/**
+ * #7982 trin 4a, "gem": the day field's one save on the date path (commit_training_date_tick),
+ * the same for every path. The press then tells its memory what the database now holds.
+ * A refusal or a held date is an error, as before: nothing is retried or guessed.
+ */
+async function commitTrainingDateTick({
+  supabase, teamId, seasonId, squadKey, raceDay, tickDate, dateDays, executedBy, bonus, lastSlotSettles,
+  deadlineReached, now, instantRiderIds, raceLoadRows, settlingRiderIds, tick, pressMemory = null,
+}) {
+  const { abilityUpdates, conditionUpserts, reportRiders, historyRows, raceDayHistoryRows, scoreRows } = tick;
+  if(lastSlotSettles && raceLoadRows.some(load=>!instantRiderIds.has(load.rider_id)&&!conditionUpserts.some(condition=>condition.rider_id===load.rider_id))) {
+    throw new Error('Date race loads include a rider without a condition settlement');
+  }
+  const report = { riders: reportRiders, bonus_applied: bonus, executed_by: executedBy,
+    tick_date: tickDate, game_day: raceDay, date_game_days: dateDays, condition_per_date: true,
+    condition_settled: lastSlotSettles };
+  const args = {
+    p_team_id: teamId, p_season_id: seasonId, p_squad: squadKey,
+    p_game_day: raceDay, p_tick_date: tickDate, p_date_game_days: dateDays,
+    p_executed_by: executedBy, p_report: report,
+    p_abilities: abilityUpdates, p_conditions: conditionUpserts,
+    p_history: historyRows, p_race_history: raceDayHistoryRows, p_scores: scoreRows,
+    // #7737: with stamped riders in the batch, only the riders closing their date now.
+    p_race_loads: instantRiderIds.size ? raceLoadRows.filter(load => settlingRiderIds.has(load.rider_id)) : lastSlotSettles ? raceLoadRows : [],
+    p_deadline_reached:deadlineReached,p_now:now.toISOString(),
+  };
+  const { data, error } = await trainingDateRpc(supabase, 'commit_training_date_tick', args, executedBy === 'manager');
+  if (error) throw new Error(`daily condition commit: ${error.message}`);
+  if (data?.held === true) throw reservationHeldError(teamId, tickDate);
+  pressMemory?.afterCommit({ args, data });
+  // #7086: kun et tick der faktisk blev afregnet nu; kaster aldrig.
+  if (data?.already_ran !== true) await notifyTrainingInjuries({ supabase, teamId, reportRiders, conditionUpserts, now });
+  return { alreadyRan: data?.already_ran === true, tickDate, gameDay: raceDay, squad: squadKey, report:data?.report??report,workStatus:data?.work_status??null };
+}
+
+/**
+ * #7737: on the last free race day of an instant press every other race day of the date has the
+ * stamped rider's receipt or is an open race slot: his form and fatigue are then counted now
+ * (provisionally). One rule for computeTrainingDayTick and the press (pressProvisionalRiderIds).
+ */
+function countsProvisionalNow({ instantRider, instantPress, settlesCondition, dateDays, raceDay, dateReceiptOn, unresolvedSlots }) {
+  return instantRider && instantPress && !settlesCondition
+    && dateDays.every(day => day === raceDay || dateReceiptOn(day) || unresolvedSlots.some(slot => Number(slot.gameDay) === day));
+}
+
+/**
+ * #7982 trin 4a: the stamped riders a later day field of the press counts provisionally (the
+ * same rule and inputs as computeTrainingDayTick). Their race loads are read again for that count.
+ */
+function pressProvisionalRiderIds({ riderIds, plan, instantPress, dateDays, raceDay, unresolvedSlotsByRider }) {
+  return riderIds.filter((riderId) => {
+    if (!plan.instantRiderIds.has(riderId)) return false;
+    const dateReceiptOn = (day) => plan.dateReceipts.find((row) => row.rider_id === riderId && row.game_day === day);
+    const settlesCondition = dateDays.filter((day) => day !== raceDay && dateReceiptOn(day)).length === dateDays.length - 1;
+    const unresolvedSlots = (unresolvedSlotsByRider instanceof Map ? unresolvedSlotsByRider.get(riderId) : unresolvedSlotsByRider?.[riderId]) ?? [];
+    return countsProvisionalNow({ instantRider: true, instantPress, settlesCondition, dateDays, raceDay, dateReceiptOn, unresolvedSlots });
+  });
+}
+
+/** #7982 trin 4a: the same race-load ledger rows (every column the press counts or saves with). */
+function sameRaceLoads(fresh, held) {
+  const key = (row) => JSON.stringify([row.rider_id, row.race_id, row.stage_number, row.game_day, row.tick_date,
+    row.season_id, Number(row.load), row.consumed_at ?? null, row.duplicate_of_race_id ?? null, row.duplicate_of_stage_number ?? null]);
+  const a = fresh.map(key).sort(); const b = held.map(key).sort();
+  return a.length === b.length && a.every((item, i) => item === b[i]);
+}
+
+/**
+ * #7982 trin 4a: which riders a later day field of the press trains, from what the press holds.
+ * The same selection steps as a day field that reads (eligible, not waiting, no receipt yet).
+ * Returns null when the press does not hold every rider this day field needs at every step, or
+ * when a rider's condition or ledger has been saved since it was read: then the day field reads.
+ */
+export function planPressDay(selection, { raceDay, eligibleRiderIds, unresolvedSlotsByRider, deadlineReached, dirtyRiderIds = new Set() }) {
+  const within = (rows, ids) => { const held = new Set(ids); return rows.every((row) => held.has(row.id)); };
+  const { rosterRows, dateWork, eligibleIds, waitingIds, riderIds, instantRiderIds, trainNowBonusRiderIds, dateReceipts } = selection;
+  // The frozen roster as a day field reads it again (a departed rider has left it).
+  const roster = rosterRows.filter((row) => dateWork.expected_rider_ids.includes(row.id));
+  if (unsafeDateRiderIds({ dateWork, riders: roster }).length) return null;
+  const eligible = eligibleDateRiders({ riders: roster, dateWork, eligibleRiderIds });
+  if (!within(eligible, eligibleIds)) return null;
+  const ids = new Set(eligible.map((rider) => rider.id));
+  const instant = new Set([...instantRiderIds].filter((id) => ids.has(id)));
+  const bonus = new Set([...trainNowBonusRiderIds].filter((id) => ids.has(id)));
+  assertBonusPublished({ instantRiderIds: instant, trainNowBonusRiderIds: bonus });
+  const waiting = notWaitingRiders({ riders: eligible, instantRiderIds: instant, unresolvedSlotsByRider, deadlineReached, raceDay });
+  if (!within(waiting, waitingIds)) return null;
+  const waitingSet = new Set(waiting.map((rider) => rider.id));
+  const receipts = dateReceipts.filter((row) => waitingSet.has(row.rider_id));
+  const riders = untickedRiders({ riders: waiting, dateReceipts: receipts, raceDay });
+  if (!riders.length || !within(riders, riderIds) || riders.some((rider) => dirtyRiderIds.has(rider.id))) return null;
+  return { riders, dateWork, instantRiderIds: instant, trainNowBonusRiderIds: bonus, dateReceipts: receipts };
+}
+
+/**
+ * #7982 trin 4a: before its first save the press sends the race lookups of its later race days,
+ * all at once (they are in tables a press never writes). A day the press cannot plan from what
+ * it holds is left out; that day field reads as before. Waits for every lookup; the first
+ * failure, in race-day order, stops the press before anything is saved.
+ */
+async function prefetchPressRaceDays({
+  supabase, teamId, seasonId, raceDay, dateGameDays, conditionPerDate, raceDayDevelopmentOn, raceRoleYield, pressRuns,
+  selection, unresolvedSlotsByRider, deadlineReached,
+}) {
+  const later = [];
+  for (const run of pressRuns ?? []) {
+    const day = Number(run?.gameDay);
+    if (!Number.isInteger(day) || day <= raceDay) continue;
+    const plan = planPressDay(selection, { raceDay: day, eligibleRiderIds: run.riderIds, unresolvedSlotsByRider, deadlineReached });
+    if (plan) later.push({ day, riderIds: plan.riders.map((rider) => rider.id) });
+  }
+  const facts = await readTogether(true, later.map(({ day, riderIds }) => () => readRaceDayFacts({
+    supabase, teamId, seasonId, raceDay: day, riderIds, dateGameDays, conditionPerDate, raceDayDevelopmentOn, raceRoleYield,
+  })));
+  return new Map(later.map(({ day, riderIds }, i) => [day, { key: riderIds.join(","), facts: facts[i] }]));
+}
+
+/**
+ * #7982 trin 4a: a later day field of the press. Fetch from the press's memory (and the race
+ * lookups it fetched ahead, or the same lookups now if it could not), compute with the same
+ * function as every other day field, save with the same function. Returns null, before any
+ * database call, when the memory does not hold this day field; the caller then reads. #7982: with
+ * fatigue_now_7801 on it also returns null when the database refused the save because a receipt
+ * was saved meanwhile (nothing was saved); the caller then reads and saves as before.
+ */
+async function runPressDayFromMemory({
+  supabase, teamId, seasonId, seasonNumber, executedBy, now, gameDay, dateGameDays, tickDate, squadKey,
+  eligibleRiderIds, unresolvedSlotsByRider, deadlineReached, instantPress, pressMemory, pressTimer,
+}) {
+  const held = pressMemory.dayInput();
+  const raceDay = Number(gameDay);
+  const dateDays = [...new Set(dateGameDays ?? [])].sort((a, b) => a - b);
+  if (!held || held.teamId !== teamId || held.seasonId !== seasonId || held.seasonNumber !== seasonNumber
+    || held.tickDate !== tickDate || held.executedBy !== executedBy || held.deadlineReached !== deadlineReached
+    || held.instantPress !== instantPress || !Number.isInteger(raceDay) || !dateDays.includes(raceDay)
+    || dateDays.join() !== held.dateDays.join()) return null;
+  const plan = planPressDay(pressMemory.selection, { raceDay, eligibleRiderIds, unresolvedSlotsByRider, deadlineReached, dirtyRiderIds: pressMemory.dirtyRiderIds });
+  if (!plan) return null;
+  // #6490 B: the evening run asks the roster again, as each of its day fields did, so a rider released
+  // since is departed by the full read (instead of quarantined by the save guard).
+  if (executedBy === "assistant") {
+    const roster = plan.dateWork.expected_rider_ids.filter((id) => !(plan.dateWork.quarantined_rider_ids ?? []).includes(id));
+    // pagination-safe: én række pr. id i datoens frosne trup (ét holds trup, bounded af rostergrænsen)
+    const { data, error } = await supabase.from("riders").select("id, team_id, is_retired").in("id", roster);
+    if (error || (data ?? []).length !== roster.length || data.some((row) => row.team_id == null || row.is_retired === true)) return null;
+  }
+  const frame = raceDayFrame({ useRaceDayKey: true, conditionPerDate: true, raceDay, dateDays, dateGameDays, seasonId, tickDate });
+  const riderIds = plan.riders.map((rider) => rider.id);
+  // #4854: "the day after a stage" is read on the date's first race day only; such a day reads.
+  if (held.fatigueRules && frame.programSlot === 0 && held.fatigueRules.anyAfterStage(riderIds)) return null;
+  const ids = new Set(riderIds);
+  const raceLoadRows = held.raceLoadRows.filter((row) => ids.has(row.rider_id));
+  assertRaceLoadsOpen(raceLoadRows, dateDays);
+  const ahead = pressMemory.raceFacts.get(raceDay);
+  const race = ahead?.key === riderIds.join(",") ? ahead.facts : await readRaceDayFacts({
+    supabase, teamId, seasonId, raceDay, riderIds, dateGameDays, conditionPerDate: true,
+    raceDayDevelopmentOn: held.raceDayDevelopmentOn, raceRoleYield: held.raceRoleYield,
+  });
+  // #7737 + #7982 (Fable-dom 15/11, fund 1): a stage may be settled since the press fetched, and
+  // every day field before trin 4a read the race loads again. A day field that counts a stamped
+  // rider provisionally asks the day field's own race-load question again (one read; none when it
+  // counts nobody provisionally). If the ledger changed since the press fetched (a stage settled,
+  // and with it perhaps a race session's receipt, trainingSettleRaceSession7982.js), the memory
+  // steps aside and this day field reads everything, exactly as before.
+  // #7801 (Fable-gentjek 15/11 på #8148, fund A): with fatigue_now_7801 on, the fatigue rule of every
+  // day field counts the date's settled stages, also in the free day fields before the provisional
+  // one. So with the switch on, every day field of the memory with a stamped rider asks the race-load
+  // question again (as main did in every day field). Off: exactly the reads above, nothing more.
+  const fatigueNowAsks = held.fatigueNowOn === true && riderIds.some((id) => plan.instantRiderIds.has(id));
+  if (fatigueNowAsks || pressProvisionalRiderIds({ riderIds, plan, instantPress, dateDays, raceDay, unresolvedSlotsByRider }).length) {
+    const { data, error } = await supabase.from('training_race_loads').select('*')
+      .eq('season_id', seasonId).eq('tick_date', tickDate).in('rider_id', riderIds);
+    if (error) throw new Error(`race condition ledger load: ${error.message}`);
+    if (!sameRaceLoads(data ?? [], raceLoadRows)) { pressMemory.forget(); return null; }
+  }
+  const input = {
+    ...held, ...frame, raceDay, now, unresolvedSlotsByRider,
+    riders: plan.riders, dateWork: plan.dateWork, dateReceipts: plan.dateReceipts,
+    instantRiderIds: plan.instantRiderIds, trainNowBonusRiderIds: plan.trainNowBonusRiderIds,
+    abilityRows: held.abilityRows.filter((row) => ids.has(row.rider_id)),
+    conditionRows: held.conditionRows.filter((row) => ids.has(row.rider_id)),
+    raceLoadRows, canonicalLoadRows: canonicalRaceLoads(raceLoadRows),
+    raceDayResult: race.raceDayResult, boundRiderIds: race.boundRiderIds, racedRiderIds: race.racedRiderIds,
+    racedRiderProfileByRider: race.racedRiderProfileByRider, raceDayEffortByRider: race.raceDayEffortByRider,
+    raceDayRoleByRiderMap: race.raceDayRoleByRiderMap, stageOnDateRiderIds: race.stageOnDateRiderIds,
+    stageYesterdayRiderIds: new Set(),
+  };
+  pressTimer?.lap("load");
+  const tick = computeTrainingDayTick(input);
+  pressTimer?.lap("compute");
+  await resolveConditionInjuryDates({ supabase, teamId, seasonId, useRaceDayKey: true, conditionUpserts: tick.conditionUpserts, pressPath: true });
+  let saved;
+  try {
+    saved = await commitTrainingDateTick({
+      supabase, teamId, seasonId, squadKey, raceDay, tickDate, dateDays, executedBy, bonus: input.bonus,
+      lastSlotSettles: input.lastSlotSettles, deadlineReached, now, instantRiderIds: input.instantRiderIds,
+      raceLoadRows, settlingRiderIds: tick.settlingRiderIds, tick, pressMemory,
+    });
+  } catch (err) {
+    // #7982: a race session settled at its stage (trainingSettleRaceSession7982.js) may save a receipt
+    // after the press fetched. The database then refuses this day field's save as a whole (nothing is
+    // saved). Main read the receipts again in every day field and went on, so with fatigue_now_7801
+    // on (training_settle_race_session is only switched on together with it) the memory steps aside
+    // and this day field reads everything and is saved as on main. Off: the refusal stands, as before.
+    if (held.fatigueNowOn === true && /receipt snapshot changed/i.test(String(err?.message ?? ""))) {
+      pressMemory.forget();
+      return null;
+    }
+    throw err;
+  }
+  pressTimer?.lap("save");
+  return saved;
+}
+
 /**
  * Eksekvér ét dagligt trænings-tick for ét hold.
  *
@@ -474,6 +953,16 @@ export async function runTeamTrainingDay({
   dateGameDays = null,
   tickDateOverride = null, eligibleRiderIds = null, unresolvedSlotsByRider = {},
   deadlineAt = null, deadlineReached = false,
+  // #7737: this call is a press with training_train_now_instant on (provisional condition).
+  instantPress = false,
+  // #7982 trin 3: only the train-now press sends its independent reads at once (readTogether).
+  pressReads = false,
+  // #7982 trin 4a: only the train-now press passes these. `pressMemory` is what the press
+  // remembers between its day fields (trainNowPressMemory.js); `pressRuns` is its plan, so the
+  // first day field can fetch the later race days' lookups at once; `pressTimer` times the parts.
+  pressMemory = null, pressRuns = null, pressTimer = null,
+  // #7982 (afregning efter etapen): riders whose race session settles now, at their stage. null = never.
+  raceSessionRiderIds = null,
 }) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!teamId) throw new Error("teamId required");
@@ -503,6 +992,21 @@ export async function runTeamTrainingDay({
     );
   }
 
+  // #7982 trin 4a: a later day field of the press is counted from what the press already
+  // fetched (hent), with the same rules as every other day field (regn), and saved with the
+  // same database function (gem). If the press does not hold everything this day field
+  // needs, it is read below exactly as before.
+  if (pressMemory?.ready && raceSessionRiderIds == null) {
+    const fromMemory = await runPressDayFromMemory({
+      supabase, teamId, seasonId, seasonNumber, executedBy, now, gameDay, dateGameDays, tickDate, squadKey,
+      eligibleRiderIds, unresolvedSlotsByRider, deadlineReached, instantPress, pressMemory, pressTimer,
+    });
+    if (fromMemory) return fromMemory;
+  }
+  // #7982 trin 4a: a press only remembers a fetch in which every read answered (watchReads).
+  const readWatch = pressMemory ? watchReads(supabase) : null;
+  if (readWatch) supabase = readWatch.client;
+
   // ── 0) #4846: hvilken noegle er mutexen i dag? ───────────────────────────────
   // Flaget SKAL laeses FOER reservationen, fordi noeglen ER laasen. `engineWrite`
   // fordi et cron-sweep ingen viewer har (featureStage.js' skrive-gate).
@@ -520,25 +1024,33 @@ export async function runTeamTrainingDay({
   }
   const useRaceDayKey = raceDayTickOn && Number.isFinite(raceDay);
   const conditionPerDate = useRaceDayKey && conditionDateFlagOn;
-  // #6984: v2 laeses kun naar dato-modellen ejer tilstanden (ellers ingen ekstra read).
-  const conditionModelV2On = conditionPerDate ? await isConditionModelV2Enabled(supabase) : false;
-  const raceDateTrainingDayOn = conditionModelV2On ? await isRaceDateTrainingDayEnabled(supabase) : false; // #7536
-  // #7801: reglerne og skaderisikoen på trætheden lige nu. Kun under v2 (ellers ingen read).
-  const fatigueNowOn = conditionModelV2On ? await isFatigueNow7801Enabled(supabase) : false;
-  if(conditionPerDate && eligibleRiderIds==null) throw new Error('Normalized training requires an explicit ready-rider list');
   let dateReceipts = [];
   let dateWork = null;
   let dateDays = [];
+  if (conditionPerDate) dateDays = [...new Set(dateGameDays ?? [])].sort((a, b) => a - b);
+  // #7982 trin 3: one group (readTogether); the evening run reads them one by one in this order.
+  const [conditionModelV2On, raceDateTrainingDayOn, fatigueNowOn] = await readTogether(pressReads, [
+  // #6984: v2 laeses kun naar dato-modellen ejer tilstanden (ellers ingen ekstra read).
+  () => (conditionPerDate ? isConditionModelV2Enabled(supabase) : false),
+  async (earlier) => ((await earlier(0)) ? isRaceDateTrainingDayEnabled(supabase) : false), // #7536
+  // #7801: reglerne og skaderisikoen på trætheden lige nu. Kun under v2 (ellers ingen read).
+  async (earlier) => ((await earlier(0)) ? isFatigueNow7801Enabled(supabase) : false),
+  async () => {
+  if(conditionPerDate && eligibleRiderIds==null) throw new Error('Normalized training requires an explicit ready-rider list');
   if (conditionPerDate) {
-    dateDays = [...new Set(dateGameDays ?? [])].sort((a, b) => a - b);
     if (dateDays.length !== 5 || !dateDays.every(Number.isInteger) || !dateDays.includes(raceDay)) {
       throw new Error('Daily condition requires the complete five-game-day date');
     }
     const { data: dateRuns, error } = await supabase.from('training_day_runs')
-      .select('game_day, tick_date, report').eq('team_id', teamId).eq('season_id', seasonId)
+      // #6490 b2: only the cadence marker is read, never the rider list (same JSON value).
+      .select('game_day, tick_date, condition_per_date:report->condition_per_date').eq('team_id', teamId).eq('season_id', seasonId)
       .eq('squad', squadKey).in('game_day', dateDays);
     if (error) throw new Error(`daily condition reports: ${error.message}`);
-    if((dateRuns??[]).some(row=>row.report?.condition_per_date!==true)) throw new Error('Cannot switch condition cadence during a partially executed date');
+    if((dateRuns??[]).some(row=>row.condition_per_date!==true)) throw new Error('Cannot switch condition cadence during a partially executed date');
+  }
+  },
+  async () => {
+  if (conditionPerDate) {
     // Full (team_id,season_id,tick_date) primary key: at most one row. Read as a
     // capped list so a second row can never be silently ignored.
     const {data:workRows,error:workError}=await supabase.from('training_date_work').select('*')
@@ -547,7 +1059,9 @@ export async function runTeamTrainingDay({
     if((workRows??[]).length>1) throw new Error('training date work: duplicate primary key rows');
     dateWork=workRows?.[0] ?? null;
   }
-  const settlesCondition = conditionPerDate && raceDay === dateDays.at(-1);
+  },
+  ]);
+  const { lastSlotSettles, tickSeedKey, seedScope, programSlot } = raceDayFrame({ useRaceDayKey, conditionPerDate, raceDay, dateDays, dateGameDays, seasonId, tickDate });
   // ── #4847 (ejer-beslutning 15/9, §13.3 beslutning 3): INGEN BONUS paa loebsdags-
   // stien. Den frivillige knap "Koer dagens traening nu" giver kun utaalmodighed, ikke
   // fordel — beslutning 2 (6/9) fjerner de 25 %. Bonussen lever videre PRAECIS saa
@@ -555,10 +1069,7 @@ export async function runTeamTrainingDay({
   // sidste rest af `bonusMult`/`bonus_applied` ryddes ved cutover, ikke her, fordi
   // #4847 skal kunne merges uden at aendre live-balance mens flaget er slukket.
   const bonus = executedBy === "manager" && !useRaceDayKey;
-  // Loebsdags-stoej/skade-seed (A3) og den G1-kalibrerede budget-deler. null paa den
-  // gamle sti ⇒ dailyTraining.js falder tilbage til dato-seed + cfg.daysPerSeason.
-  const tickSeedKey = useRaceDayKey ? raceDaySeedKey({ seasonId, gameDay: raceDay }) : null;
-  const seedScope = tickSeedKey ?? tickDate;
+  // Loebsdags-stoej/skade-seed (A3) og den G1-kalibrerede budget-deler: se raceDayFrame.
   // #4847 punkt 5: deleren kalibreres mod det maal kalenderpakkeren faktisk pakker
   // efter (calendarRaceDayTargets.js' SEASON_RACE_DAY_TARGET, 140 fra S4) i stedet
   // for et duplikeret tal. Synkron siden #4846 (statisk import); await'en er harmloes.
@@ -626,9 +1137,16 @@ export async function runTeamTrainingDay({
   let abilityUpdates, conditionUpserts, reportRiders, historyRows, raceDayHistoryRows, scoreRows;
   let raceLoadRows = [];
   let canonicalLoadRows = [];
+  // #7737: riders stamped by an instant press, and who closes his date on this tick.
+  let instantRiderIds = new Set();
+  let trainNowBonusRiderIds = new Set();
+  let settlingRiderIds = new Set();
+  // #7982 trin 4a: the date's roster rows and the riders left after each selection step.
+  let rosterRows = [], eligibleIds = [], waitingIds = [];
   try {
   // ── 2) Load riders (ikke-pensionerede, dette hold) ──────────────────────────
-  const riderColumns = "id, primary_type, secondary_type, potentiale, birthdate, firstname, lastname, team_id, is_academy, is_retired";
+  // #6110 G3a (#8520): talent_ceiling er potentialet P til XP-afstanden; kun laest under XP (sharedTickArgs).
+  const riderColumns = "id, primary_type, secondary_type, potentiale, talent_ceiling, birthdate, firstname, lastname, team_id, is_academy, is_retired";
   const loadRiders = async (query) => {
     const {data,error}=await query;
     if (error) throw new Error(`riders load: ${error.message}`);
@@ -654,12 +1172,8 @@ export async function runTeamTrainingDay({
     // the earlier start time.
     // pagination-safe: én række pr. id i datoens frosne trup (ét holds trup, bounded af rostergrænsen)
     riders = await loadRiders(supabase.from("riders").select(riderColumns).in('id',dateWork.expected_rider_ids));
-    const unsafe=dateWork.expected_rider_ids.filter(id=>{
-      const rider=riders.find(row=>row.id===id);
-      // #6439: a rider who changed team after the date opened stays in this frozen
-      // roster (training follows the rider); only a released rider is unsafe here.
-      return !(dateWork.quarantined_rider_ids??[]).includes(id)&&(!rider||rider.team_id==null||rider.is_retired===true||!dateWork.opening_conditions?.[id]);
-    });
+    rosterRows = riders;
+    const unsafe=unsafeDateRiderIds({ dateWork, riders });
     // #7489: a rider released after the date opened has left the team. As in the
     // evening close (#6504), he is departed: he stays out of training, but he is
     // no reconciliation finding. The RPC re-checks team_id server-side; anyone it
@@ -688,14 +1202,25 @@ export async function runTeamTrainingDay({
       if(quarantineError) throw new Error(`training date quarantine: ${quarantineError.message}`);
       dateWork=quarantine.work;
     }
-    const eligible=new Set(eligibleRiderIds??dateWork.expected_rider_ids);
-    riders=riders.filter(rider=>eligible.has(rider.id)&&dateWork.expected_rider_ids.includes(rider.id)&&!(dateWork.quarantined_rider_ids??[]).includes(rider.id));
-    if(!deadlineReached) riders=riders.filter(rider=>(unresolvedSlotsByRider instanceof Map ? unresolvedSlotsByRider.get(rider.id) : unresolvedSlotsByRider[rider.id])?.length ? false : true);
+    riders=eligibleDateRiders({ riders, dateWork, eligibleRiderIds });
+    eligibleIds = riders.map(rider=>rider.id);
+    [instantRiderIds, trainNowBonusRiderIds] = await readTogether(pressReads, [
+      () => loadTrainNowInstantRiderIds({ supabase, tickDate, riderIds: riders.map(rider=>rider.id) }),
+      () => loadTrainNowBonusRiderIds({ supabase, teamId, seasonId, tickDate, riderIds: riders.map(rider => rider.id) }),
+    ]);
+    assertBonusPublished({ instantRiderIds, trainNowBonusRiderIds });
+    // #7982: a race session settled at its stage fills the date out of order, like a stamped rider.
+    for (const id of raceSessionRiderIds ?? []) instantRiderIds.add(id);
+    // #7737: a stamped rider only waits on the race day his open slot sits on.
+    riders=notWaitingRiders({ riders, instantRiderIds, unresolvedSlotsByRider, deadlineReached, raceDay });
+    waitingIds = riders.map(rider=>rider.id);
     const {data:receipts,error:receiptError}=await supabase.from('training_rider_ticks').select('*')
       .eq('season_id',seasonId).in('game_day',dateDays).in('rider_id',riders.map(rider=>rider.id));
     if(receiptError) throw new Error(`training rider receipts: ${receiptError.message}`);
     dateReceipts=receipts??[];
-    riders=riders.filter(rider=>!dateReceipts.some(receipt=>receipt.rider_id===rider.id&&receipt.game_day===raceDay));
+    // #7982: the receipt decides, never the switch: a date begun with an early race session ends that way.
+    for (const row of dateReceipts) if (row.tick_date===tickDate && row.report?.race_session_7982===true) instantRiderIds.add(row.rider_id);
+    riders=untickedRiders({ riders, dateReceipts, raceDay });
     if(!riders.length) return {alreadyRan:true,tickDate,gameDay:raceDay,squad:squadKey,report:{riders:[],condition_per_date:true,partial:dateWork.status!=='complete'}};
   }
   if (!riders || riders.length === 0) {
@@ -705,7 +1230,7 @@ export async function runTeamTrainingDay({
     };
     if (conditionPerDate) {
       emptyReport.condition_per_date = true;
-      emptyReport.condition_settled = settlesCondition;
+      emptyReport.condition_settled = lastSlotSettles;
       const { data, error } = await trainingDateRpc(supabase, 'commit_training_date_tick', {
         p_team_id: teamId, p_season_id: seasonId, p_squad: squadKey,
         p_game_day: raceDay, p_tick_date: tickDate, p_date_game_days: dateDays,
@@ -736,9 +1261,9 @@ export async function runTeamTrainingDay({
   // for dyr, Codex P1 paa #7075). Et holdskifte samme dato daekkes paa live-stien af
   // dato-kvitteringerne (training_rider_ticks, rytter-noeglet, laest paa tvaers af hold).
   // Kalenderdags-stien (useRaceDayKey=false: rollback eller fallback) laeser ogsaa.
-  const capPerDateOn = await isAbilityCapPerDateEnabled(supabase, { strict: conditionPerDate });
   let sameDateRunReports = [];
-  if (capPerDateOn) {
+  // #6110 R16: XP (hoejst +2 pr. dato) laeser dem ogsaa, naar #6210-flaget er slukket (Codex P1).
+  const loadSameDateRunReports = async () => {
     let query = supabase.from("training_day_runs").select("game_day, season_id, squad, report")
       .eq("team_id", teamId).eq("tick_date", tickDate);
     // Med dato-kvitteringer kommer loebsdagene derfra; kun kalenderdags-raekker her.
@@ -751,7 +1276,14 @@ export async function runTeamTrainingDay({
     sameDateRunReports = (data ?? []).filter((row) => !isThisRun(row) && (row.game_day == null
       || (!conditionPerDate && row.season_id === seasonId)))
       .flatMap((row) => row.report?.riders ?? []);
-  }
+  };
+  // #7982 trin 3: one group (readTogether); the evening run reads them one by one in this order.
+  const [capPerDateOn, , , [raceDayEngineOn, raceDayDevelopmentOn, developmentV2On, curveB]] = await readTogether(pressReads, [
+  () => isAbilityCapPerDateEnabled(supabase, { strict: conditionPerDate }),
+  async (earlier) => {
+  if (await earlier(0)) await loadSameDateRunReports();
+  },
+  async () => {
   if (conditionPerDate) {
     const { data, error } = await supabase.from('training_race_loads')
       // Full ledger records keep this reader compatible before the recovery
@@ -761,11 +1293,9 @@ export async function runTeamTrainingDay({
     if (error) throw new Error(`race condition ledger load: ${error.message}`);
     raceLoadRows = data ?? [];
     canonicalLoadRows = canonicalRaceLoads(raceLoadRows);
-    if (raceLoadRows.some(row => !dateDays.includes(row.game_day) || row.consumed_at != null)) {
-      throw new Error('Race condition ledger does not match unsettled date');
-    }
+    assertRaceLoadsOpen(raceLoadRows, dateDays);
   }
-
+  },
   // #3459 D1 / #4277: flagene afgør om løbsdags-lookuppet overhovedet skal køre —
   // læst FØR batch-Promise.all'et så den betingede query kan indgå i samme batch
   // (kodemap-kravet: "i samme Promise.all som øvrige hold-inputs") uden at spilde
@@ -777,11 +1307,12 @@ export async function runTeamTrainingDay({
   // uafhængige app_config-opslag uden indbyrdes rækkefølge.
   // #3564: kurve B (development_curve_b + private params fra miljoeet). null =
   // dagens model, bit-identisk; ogsaa naar flaget er on men params mangler.
-  const [raceDayEngineOn, raceDayDevelopmentOn, developmentV2On, curveB] = await Promise.all([
+  () => Promise.all([
     conditionPerDate ? readConditionWriterFlag(supabase, 'race_day_engine_enabled') : isRaceDayEngineEnabled(supabase),
     conditionPerDate ? readConditionWriterFlag(supabase, 'race_day_development_enabled') : isRaceDayDevelopmentEnabled(supabase),
     isDevelopmentV2AgingEnabled(supabase, { strict: conditionPerDate }),
     loadDevelopmentCurveB({ supabase, strict: conditionPerDate }),
+  ]),
   ]);
   // #7382: de første dage kurve B koerer, glider evner over det bloede loft ind i kurven.
   // Foerste gang kurven er aktiv: eet oejebliksbillede af alle managerhold + stempel (dagens dato); flag off = intet opslag.
@@ -790,22 +1321,67 @@ export async function runTeamTrainingDay({
     : null;
   // Hvem der er med, staar i oejebliksbilledet (en raekke pr. rytter); kun inde i vinduet.
   const curveBRoster = curveBTransition ? await loadCurveBTransitionRoster(supabase, { transition: curveBTransition, riderIds, strict: conditionPerDate }) : null;
+  // #7982 trin 3: one group (readTogether) from here to the illness history. A read that
+  // needs an earlier one awaits it; the evening run reads them one by one in this order.
+  let developmentScoreB, raceCatchUp, raceRoleYield, developmentXp, developmentXpIgnition = false;
+  // #6110 (ejervalg B 19/11): startdatoen og de ryttere, hvis foerste XP-dato er i dag (null = kun startdatoen).
+  let developmentXpFromDate = null, xpPayoutRiderIds = null;
+  let developmentAllowed = true;
+  let abilityRows, planRows, conditionRows, weekPlanRow, raceDayResult;
+  let boundRiderIds = new Set();
+  let racedRiderIds = new Set();
+  // #3459 D2: rider_id → profil-type for dagens løb (RACE_PROFILE_ABILITY_MAP-nøgle).
+  // Fallback pr. rytter = 'rolling' (samme ukendt-profil-fallback som raceFatigueLoad)
+  // — sat eksplicit nedenfor, IKKE først inde i applyRaceDevelopmentTick, så en
+  // manglende race_stage_profiles-række aldrig kan give en udefineret evneliste.
+  let racedRiderProfileByRider = new Map();
+  let raceDayEffortByRider = new Map(); // #6641 variant B: rider_id -> managerens intention paa dagens etape
+  let raceDayRoleByRiderMap = new Map(); // #5950: rider_id -> rolle paa dagens etape (tom = fri rolle)
+  let programsOn = false, catalogV3On = false, stageOnDateRiderIds = new Set();
+  let weekPriorityOn = false; // #8549: kun med programceller OG en plan med plan_kind 'week'
+  let plannedStageDaysByRider = {}; // #8549: { riderId: [game_day] } datoens planlagte etaper
+  let rotationByRider = null, rotationReceiptsByRider = null;
+  let dateOverrideByRider = null; // #8592
+  let effortLevelsOn = false; // #7947
+  let fatigueRules = null, stageYesterdayRiderIds = new Set();
+  let trainingFacilityTier, trainingStaff, teamMedicalBonus = 0, illnessHistoryByRider = new Map();
+  // #6938: sygdom af langvarig ekstrem traethed. Kun under condition_model_v2 OG naar
+  // loebsmotoren koerer s5_profiles_v3 (taendes med v3). Ellers ingen read (bit-identisk).
+  const illnessOn = conditionModelV2On && isS5ProfilesV3OrLater(CURRENT_RACE_RULES_REVISION);
+  // #7982 trin 4a: only the press remembers its day fields, and only before its first save does
+  // it fetch ahead (after a save, a read must stay where it was).
+  // #7982: a race session settled at its stage (raceSessionRiderIds) is never a press day field.
+  const capturePress = Boolean(pressMemory && conditionPerDate && useRaceDayKey && raceSessionRiderIds == null);
+  const prefetchRaces = capturePress && pressReads && !pressMemory.committed && Array.isArray(pressRuns);
+  let prefetchedRaceFacts = new Map();
+  await readTogether(pressReads, [
+  async () => {
   // #6950: Udviklingsscore B + catch-up via loeb. null = dagens model; kraever #7075's dato-loft.
-  const [developmentScoreB, raceCatchUp] = await Promise.all([
+  [developmentScoreB, raceCatchUp] = await Promise.all([
     loadDevelopmentScoreB({ supabase, strict: conditionPerDate, capPerDateOn }),
     loadRaceCatchUp({ supabase, strict: conditionPerDate, capPerDateOn }),
   ]);
+  },
+  async () => {
   // #5950: loebsdag = haard dag + rolle-vaegtet tillaeg. null = dagens loebsdag, bit-identisk.
-  const raceRoleYield = await loadRaceDayRoleYield({ supabase, strict: conditionPerDate });
+  raceRoleYield = await loadRaceDayRoleYield({ supabase, strict: conditionPerDate });
+  },
+  async (earlier) => {
+  await earlier(0);
   // #6110: XP-modellen for tick-datoen. null = dagens model, bit-identisk; kaster sammen med Score B/catch-up.
-  const developmentXp = await loadDevelopmentXp({ supabase, tickDate, strict: conditionPerDate, developmentScoreB, raceCatchUp, capPerDateOn, now: () => +now });
+  developmentXp = await loadDevelopmentXp({ supabase, tickDate, strict: conditionPerDate, developmentScoreB, raceCatchUp, now: () => +now });
+  // #6110 R16 (ejervalg 16/11, valg 2 = A): paa taendingsnatten udbetales gemt fremgang helt.
+  if (developmentXp) {
+    developmentXpFromDate = await readDevelopmentXpFromDate(supabase, { strict: conditionPerDate });
+    developmentXpIgnition = tickDate === developmentXpFromDate;
+  }
+  if (developmentXp && !capPerDateOn) await loadSameDateRunReports(); // #6110 R16: datoens tidligere gevinster
 
   // #6500: holdets raekke hentes ÉN gang, og kun naar flaget er taendt. Regel-gate,
   // ikke berigelse: et gaet ville enten give et AI-hold udvikling eller tage den
   // fra en manager. Derfor kastes der (reservationen slettes i catch'en nedenfor),
   // og naeste sweep proever igen. ASCII-only besked (intern ops-fejl).
   // #6950: D6 gaelder ogsaa naar Udviklingsscore B eller catch-up er taendt. #6110: og under XP.
-  let developmentAllowed = true;
   if (developmentV2On || developmentScoreB || raceCatchUp || developmentXp) {
     const { data: teamRow, error: teamError } = await supabase
       .from("teams")
@@ -816,9 +1392,11 @@ export async function runTeamTrainingDay({
     if (!teamRow) throw new Error(`team load (team ${teamId}): team row not found - refusing to tick`);
     developmentAllowed = isManagerTeamForDevelopment(teamRow);
   }
-
+  },
+  async (earlier) => {
   // ── 3) Load abilities, training plans + condition i parallell ─────────────────
-  const [
+  let abilityError, planError, conditionError, weekPlanError, boundRidersResult;
+  [
     { data: abilityRows, error: abilityError },
     { data: planRows, error: planError },
     { data: conditionRows, error: conditionError },
@@ -835,8 +1413,10 @@ export async function runTeamTrainingDay({
     // #1895: holdets ugentlige rytme (rider_id IS NULL) OG pr-rytter-overrides
     // (rider_id sat) hentes i ÉT kald — begge lever i samme tabel, splittes i JS.
     // PR 1 hentede kun team-rowet; PR 2 tilføjer rytter-override-laget.
+    // schema-columns-ok: plan_kind was added by the merged #8577 rotation migration.
     supabase.from("training_week_plans")
-      .select("rider_id, days")
+      // #8549: plan_kind afgoer Week blocks (NULL = gammel plan, uaendret adfaerd).
+      .select("rider_id, days, plan_kind")
       .eq("team_id", teamId),
     // #3459 D1 / #4277: kun query'et når UDVIKLINGS-flagget er on — off giver en
     // no-op-promise (bit-identisk med før #3459, ingen ekstra DB-kald). Bevidst
@@ -868,63 +1448,25 @@ export async function runTeamTrainingDay({
         ? loadBoundRiderIdsForRaceDay({ supabase, riderIds, seasonId, gameDay: raceDay, releaseDns: conditionPerDate })
       : Promise.resolve({ data: null, error: null }),
   ]);
+  await earlier(1); // the role read below needs raceRoleYield
 
   if (abilityError) throw new Error(`abilities load: ${abilityError.message}`);
   if (planError) throw new Error(`plans load: ${planError.message}`);
   if (conditionError) throw new Error(`condition load: ${conditionError.message}`);
   if (weekPlanError) throw new Error(`week plan load: ${weekPlanError.message}`);
 
-  // ── #4847: loebsdags-BINDINGEN (ejer-regel 2+3, 18/9) ───────────────────────
-  // KASTER bevidst, i modsaetning til loebsdags-BERIGELSEN nedenfor. Bindingen
-  // afgoer om rytteren overhovedet maa traene i dag; et gaet er enten traening oven
-  // i et loeb (regel 2 brudt) eller en taget dag for hele truppen. Tick'et er
-  // idempotent og sweepens dags-claim saettes kun ved `failed === 0`, saa den
-  // rigtige adfaerd er at fejle holdet og lade naeste 5-min-tick proeve igen.
-  // ASCII-only besked (#i18n-leak-guard): intern ops-fejl, ikke spiller-synlig.
-  if (useRaceDayKey && boundRidersResult.error) {
-    throw new Error(
-      `race-day binding load (team ${teamId}, game day ${raceDay}): ${boundRidersResult.error.message ?? boundRidersResult.error} - refusing to tick, retry on next sweep`,
-    );
-  }
+  // #4847/#4850 C2: binding and stage lookup on the race-day axis (raceDayFactsFrom), then
+  // the manager's intention and role on the stage (readRaceDayIntentions).
+  if (useRaceDayKey) {
+    ({ boundRiderIds, racedRiderIds, racedRiderProfileByRider } = raceDayFactsFrom({ teamId, raceDay, raceDayResult, boundRidersResult }));
+    ({ raceDayEffortByRider, raceDayRoleByRiderMap } = await readRaceDayIntentions({ supabase, raceDayDevelopmentOn, raceRoleYield, raceDayResult, racedRiderIds }));
+  } else {
   // Tom mængde paa den gamle sti — ingen loebsdag, ingen binding.
-  const boundRiderIds = boundRidersResult.data ?? new Set();
-
-
+  boundRiderIds = boundRidersResult.data ?? new Set();
   // #3459 D1 fail-safe: query-fejl → tom mængde (INGEN løbsdag antaget), log warning.
   // Kaster ALDRIG — en fejlet best-effort-berigelse må ikke vælte hele holdets
   // trænings-dag (samme filosofi som Plan B's facilitets-load, #1441).
-  let racedRiderIds = new Set();
-  // #3459 D2: rider_id → profil-type for dagens løb (RACE_PROFILE_ABILITY_MAP-nøgle).
-  // Fallback pr. rytter = 'rolling' (samme ukendt-profil-fallback som raceFatigueLoad)
-  // — sat eksplicit nedenfor, IKKE først inde i applyRaceDevelopmentTick, så en
-  // manglende race_stage_profiles-række aldrig kan give en udefineret evneliste.
-  const racedRiderProfileByRider = new Map();
-  let raceDayEffortByRider = new Map(); // #6641 variant B: rider_id -> managerens intention paa dagens etape
-  let raceDayRoleByRiderMap = new Map(); // #5950: rider_id -> rolle paa dagens etape (tom = fri rolle)
-  if (useRaceDayKey) {
-    // #4850 C2: etape-opslaget er en REGEL-GATE paa loebsdags-aksen (samme kontrakt
-    // som bindingen ovenfor): svaret afgoer om rytteren maa traene i dag. Et gaet
-    // ved fejl er enten traening oven i et loeb (regel 2 brudt) eller en taget dag.
-    // Derfor kastes der, og naeste sweep proever igen. ASCII-only besked.
-    if (raceDayResult.error) {
-      throw new Error(
-        `race-day stage lookup (team ${teamId}, game day ${raceDay}): ${raceDayResult.error.message ?? raceDayResult.error} - refusing to tick, retry on next sweep`,
-      );
-    }
-    // Profilen er derimod en BERIGELSE: mangler den, traener loebsdagen 'rolling'.
-    if (raceDayResult.profileError) {
-      console.warn(`  ⚠️ race-stage-profile lookup failed for team ${teamId} (game day ${raceDay}): ${raceDayResult.profileError.message ?? raceDayResult.profileError} - falling back to '${RACE_DAY_FALLBACK_PROFILE}' (fail-safe)`);
-    }
-    for (const [riderId, stage] of raceDayResult.data ?? new Map()) {
-      racedRiderIds.add(riderId);
-      racedRiderProfileByRider.set(riderId, stage.profileType ?? RACE_DAY_FALLBACK_PROFILE);
-    }
-    // #6641 variant B: managerens intention for etapen skalerer loebsdagens udbytte (ingen intention = 1,0).
-    if (raceDayDevelopmentOn && racedRiderIds.size > 0) {
-      raceDayEffortByRider = await loadRaceDayEffortByRider({ supabase, stageByRider: raceDayResult.data });
-    }
-    if (raceDayDevelopmentOn && raceRoleYield && racedRiderIds.size > 0) raceDayRoleByRiderMap = await loadRaceDayRoleByRider({ supabase, stageByRider: raceDayResult.data }); // #5950
-  } else if (raceDayDevelopmentOn) {
+  if (raceDayDevelopmentOn) {
     if (raceDayResult.error) {
       // ASCII-only besked (#i18n-leak-guard, BACKEND_CONTEXT matcher error/message-linjer med
       // æ/ø/å) — dette er intern ops-logging, ikke en spiller-synlig API-fejl.
@@ -969,705 +1511,135 @@ export async function runTeamTrainingDay({
       }
     }
   }
-
-  const abilityByRider = new Map((abilityRows ?? []).map((a) => [a.rider_id, a]));
-  const planByRider = new Map((planRows ?? []).map((p) => [p.rider_id, p]));
-  const condByRider = new Map((conditionRows ?? []).map((c) => [c.rider_id, c]));
-  const weekPlanRows = Array.isArray(weekPlanRow) ? weekPlanRow : [];
-  const teamWeekDays = weekPlanRows.find((r) => r.rider_id == null)?.days ?? null;
-  // #1895 PR 2: rytter-override-rows → Map(rider_id → days). Rider-override vinder
-  // over holdrytmen i resolveDayIntensity (se training.js).
-  const riderOverrideByRider = new Map(
-    weekPlanRows.filter((r) => r.rider_id != null).map((r) => [r.rider_id, r.days]),
-  );
-  const weekday = copenhagenWeekdayKey(tickDate);
+  }
   // #4629: programcellerne laeses KUN naar holdet har programdata OG flaget er
   // on for holdet (beta: holdets ejer er beta-tester). Uden programdata er der
   // intet ekstra opslag, og stien er bit-identisk med foer.
-  const programsOn = weekPlanRows.some((r) => weekDaysHaveSessions(r.days))
-    ? await isTrainingCellsEnabledForTeam(supabase, teamId)
+  // #7947 + #8546: kontakten training_effort_levels laeses for ALLE hold, samtidig med
+  // programcelle-opslaget. Foer (#8537) blev den kun laest med programceller eller en plan paa
+  // andet niveau end standarden; saa fik en rytter uden plan (assistentens fokus paa Mellem), med
+  // kun den gamle ugerytme, eller sat ned af traethedsreglen, ingen koert niveau paa scoren, og
+  // aldringsbremsen talte sessionens tabel-niveau i stedet for det han koerte. Uden programceller
+  // roerer kontakten ikke traeningen (resolveDayProgram svarer den gamle sti), kun kvitteringen.
+  // Opslaget holdes uden for #7982's frosne facit (harness: effortSwitchReads).
+  let dayOverrideOn = false; // #8819: kontakten læses for alle hold (ejer: virker altid, også uden program)
+  [programsOn, effortLevelsOn, dayOverrideOn] = await Promise.all([
+    (Array.isArray(weekPlanRow) ? weekPlanRow : []).some((r) => weekDaysHaveSessions(r.days))
+      ? isTrainingCellsEnabledForTeam(supabase, teamId)
+      : false,
+    isTrainingEffortLevelsEnabled(supabase),
+    isDayOverrideEnabledForTeam(supabase, teamId),
+  ]);
+  // #8549: Week blocks. Uden en 'week'-plan intet opslag; kontakten off = dagens kald (OFF-1).
+  weekPriorityOn = programsOn && (Array.isArray(weekPlanRow) ? weekPlanRow : []).some((r) => r.plan_kind === "week")
+    ? await isTrainingWeekPriorityEnabledForTeam(supabase, teamId)
     : false;
-  // #5319: traeningskatalog v3 (beta: holdets ejer er beta-tester). Off = programmet uroert.
-  const catalogV3On = await isTrainingCatalogV3EnabledForTeam(supabase, teamId);
-  // Loebsdagens plads blandt holdets loebsdage paa datoen (0-4), samme liste som
-  // gitterets kolonner. Kalenderdags-ticket = slot 0 ("I dag").
-  // #5267 A (ejer-valg 28/9): hvem koerte en etape paa EN AF datoens loebsdage?
-  // En bundet rytter med en etape paa datoen traener paa datoens frie loebsdage;
-  // kun hele datoer uden etape i loebets spaend er hvile. Uden datoens liste
-  // (dateGameDays null) forbliver bindingen hvile, som foer. Opslaget koeres kun
-  // naar mindst én rytter er bundet uden at have koert paa loebsdagen, saa
-  // aftensweepens kapacitet (G6) ikke betaler for hold uden etapeloeb.
-  let stageOnDateRiderIds = new Set();
-  const boundNotRidden = [...boundRiderIds].filter((id) => !racedRiderIds.has(id));
-  if (useRaceDayKey && boundNotRidden.length && Array.isArray(dateGameDays) && dateGameDays.length) {
-    const stageOnDateResult = await loadRiderIdsWithStageOnGameDays({
-      supabase, teamId, seasonId, gameDays: dateGameDays, riderIds: boundNotRidden,
+  // Datoens planlagte etaper (senere felter paa datoen). Kun med kontakten on og paa dato-aksen;
+  // ellers intet opslag (OFF-1). Afregnede loeb kommer fra canonicalLoadRows i regne-fasen.
+  plannedStageDaysByRider = weekPriorityOn && conditionPerDate && dateDays.length === 5
+    ? await loadPlannedStageDaysByRider({ supabase, seasonId, riderIds, dateDays })
+    : {};
+  if (conditionPerDate && useRaceDayKey) {
+    rotationByRider = await loadRotationPlans({
+      supabase, teamId, weekRows: weekPlanRow ?? [], riderIds, plans: planRows ?? [],
     });
-    // Samme regel-gate som bindingen, saa samme kontrakt: ukendt svar kaster.
-    if (stageOnDateResult.error) {
-      throw new Error(
-        `race-day stage-on-date lookup (team ${teamId}, game day ${raceDay}): ${stageOnDateResult.error.message ?? stageOnDateResult.error} - refusing to tick, retry on next sweep`,
-      );
-    }
-    stageOnDateRiderIds = stageOnDateResult.data ?? new Set();
+    rotationReceiptsByRider = await loadRotationReceipts({ supabase, teamId, tickDate, rotationByRider, dateReceipts });
   }
-
-  const programSlot = useRaceDayKey ? programSlotForRaceDay(raceDay, dateGameDays) : 0;
+  // #8592/#8819: "Kun denne dag". Kontakten off = intet opslag i tabellen (DO-8).
+  dateOverrideByRider = await loadEngineDateOverrides({ supabase, teamId, tickDate, gate: dayOverrideOn });
+  },
+  async () => {
+  // #5319: traeningskatalog v3 (beta: holdets ejer er beta-tester). Off = programmet uroert.
+  catalogV3On = await isTrainingCatalogV3EnabledForTeam(supabase, teamId);
+  },
+  async (earlier) => {
+  await earlier(3);
+  // #5267 A: who rode a stage on one of the date's race days (readStageOnDateRiderIds).
+  stageOnDateRiderIds = await readStageOnDateRiderIds({ supabase, teamId, seasonId, raceDay, dateGameDays, useRaceDayKey, boundRiderIds, racedRiderIds });
+  },
+  async () => {
   // #4854/#5620: spillerens EGNE regler (traethedsgraense + dagen efter en etape).
   // Al logik bor i trainingFatigueRules.ts; hold uden regler = null = uaendret sti.
-  const fatigueRules = await loadTeamFatigueRules(supabase, teamId);
-  const stageYesterdayRiderIds = fatigueRules && programSlot === 0 && fatigueRules.anyAfterStage(riderIds)
+  fatigueRules = await loadTeamFatigueRules(supabase, teamId);
+  stageYesterdayRiderIds = fatigueRules && programSlot === 0 && fatigueRules.anyAfterStage(riderIds)
     ? await loadRiderIdsWithStageOnDate(supabase, { riderIds, previousDate: previousDateString(tickDate) })
     : new Set();
-
+  },
+  async (earlier) => {
+  // The staff and facility reads tolerate a lasting failure (warning + Sentry). They start
+  // only when every read before them has answered, so they run exactly when they ran before.
+  await Promise.all([0, 1, 2, 3, 4, 5, 6].map(earlier));
   // ── 3b) Plan B (#1441): trænings-facilitet + chef (én load pr. hold pr. dag) ──
   // Data-drevet: hold uden faciliteter/chef → { 0, null } → multiplikator præcis 1.0
   // (nul regression). Vedvarende fejl: neutral i loaderen. #6596: forbigaaende fejl
   // KASTER, saa catch'en nedenfor sletter reservationen og naeste sweep proever igen.
-  const { facilityTier: trainingFacilityTier, staff: trainingStaff } =
-    await loadTrainingStaffContext(supabase, teamId, { retryOnTransient: true });
+  ({ facilityTier: trainingFacilityTier, staff: trainingStaff } =
+    await loadTrainingStaffContext(supabase, teamId, { retryOnTransient: true }));
+  },
+  async (earlier) => {
+  await earlier(7); // same reader as the staff context, so it also waits for it
   // #6984 M1-M3: medicinsk afdeling, kun under condition_model_v2 (ellers ingen read).
-  const teamMedicalBonus = conditionModelV2On ? await loadTeamMedicalBonus(supabase, teamId, { retryOnTransient: true }) : 0;
-  // #6938: sygdom af langvarig ekstrem traethed. Kun under condition_model_v2 OG naar
-  // loebsmotoren koerer s5_profiles_v3 (taendes med v3). Ellers ingen read (bit-identisk).
-  const illnessOn = conditionModelV2On && isS5ProfilesV3OrLater(CURRENT_RACE_RULES_REVISION);
-  const illnessHistoryByRider = illnessOn ? await loadIllnessFatigueHistory(supabase, riders.map((r) => r.id), tickDate) : new Map();
-
-  // ── 4) Tick pr. rytter ────────────────────────────────────────────────────────
-  abilityUpdates = []; // { riderId, patch }
-  conditionUpserts = []; // { rider_id, form, fatigue, injured_until, injury_cause, updated_at }
-  reportRiders = [];
-  historyRows = []; // { rider_id, snapshot_date, source, season_number, abilities } — #2000 Udvikling-fane
-  // #4846: soester-raekker paa loebsdags-aksen. Tom naar flaget er off.
-  raceDayHistoryRows = [];
-  // #4851: traeningsscoren pr. rytter pr. pas. Skrives UANSET
-  // training_score_visible — flaget gater kun visningen, og uden historik ville
-  // den foerste sparkline vaere ét punkt den dag flaget taendes.
-  scoreRows = [];
-
-  for (const rider of riders) {
-    const priorDateReports=conditionPerDate ? dateDays.filter(day=>day<raceDay).map(day=>{
-      const receipt=dateReceipts.find(row=>row.rider_id===rider.id&&row.game_day===day);
-      if(!receipt||receipt.tick_date!==tickDate) throw new Error('Daily condition requires completed earlier game days in order for each rider');
-      return receipt.report;
-    }) : [];
-    const abRow = abilityByRider.get(rider.id);
-    if (!abRow) {
-      // Ingen abilities-række: spring over stille (spec: same guard as L0).
-      continue;
-    }
-
-    const age = ageForSeason(rider.birthdate, seasonNumber);
-    const cond = condByRider.get(rider.id) ?? { form: 50, fatigue: 0, injured_until: null, injury_cause: null };
-    const conditionBeforeDate = conditionPerDate
-      ? dateWork.opening_conditions[rider.id]
-      : { ...cond, form: Number(cond.form ?? 50), fatigue: Number(cond.fatigue ?? 0) };
-    if (conditionPerDate && !conditionBeforeDate) throw new Error('Daily condition roster changed during settlement');
-    const plan = planByRider.get(rider.id) ?? null;
-    const program = resolveProgram(plan, rider.primary_type);
-    // #1895/#2438: lagdelt ugerytme-opløsning — rører KUN intensitet, aldrig
-    // program.focus. Prioritet: rytterens EGEN pr-dag-override (individuel
-    // ugeplan) > rytterens EGEN eksplicitte plan (training_plans, hasExplicitPlan)
-    // > holdets ugerytme (kun DEFAULT for ryttere uden egen override) >
-    // sæson-intensiteten (resolveDayIntensity). #2438 — ejerens præcedens: en
-    // individuel rytter-indstilling overtrumfer den ugentlige rutine.
-    const hasExplicitPlan = !!(plan?.focus && plan?.intensity);
-    // #5319: uden gemt plan er fokus assistentens; under v3 træner tt/gc dér itt_long, ikke Tærskel.
-    if (!hasExplicitPlan) program.focus = v3SmartDefaultFocus(program.focus, rider, { v3: catalogV3On });
-    // #4629: med programsOn kan en programcelle ogsaa saette SESSIONEN (fokus);
-    // uden er det praecis den gamle `program.intensity = resolveDayIntensity(...)`.
-    // Loeb er loeb (ejer-valg 2): en rytter der koerer/er bundet i dag rammer
-    // racedToday/boundRestToday nedenfor, og programmets session springes over.
-    const dayProgram = resolveDayProgram({
-      weekday,
-      slotIndex: programSlot,
-      riderOverrideDays: riderOverrideByRider.get(rider.id) ?? null,
-      teamWeekDays,
-      program,
-      hasExplicitPlan,
-      programsOn,
-      catalogV3: catalogV3On,
+  teamMedicalBonus = conditionModelV2On ? await loadTeamMedicalBonus(supabase, teamId, { retryOnTransient: true }) : 0;
+  },
+  async () => {
+  illnessHistoryByRider = illnessOn ? await loadIllnessFatigueHistory(supabase, riders.map((r) => r.id), tickDate) : new Map();
+  },
+  async (earlier) => {
+  // #6110 (ejervalg B 19/11): en rytter uden udviklings-tick paa startdatoen (skadet, bunden
+  // hviledag) faar sin gemte fremgang helt ud paa sin foerste XP-dato, ikke over mange datoer.
+  await earlier(2); // XP-modellen, startdatoen og holdets raekke
+  await earlier(3); // evnerne (kun ryttere med en bjaelke paa mindst et point slaas op)
+  xpPayoutRiderIds = await loadXpFirstDatePayoutRiderIds({
+    supabase, developmentXp, developmentXpIgnition, xpFromDate: developmentXpFromDate, conditionPerDate,
+    developmentAllowed, tickDate, abilityRows, teamId,
+  });
+  },
+  // #7982 trin 4a: the press's first day field also sends the race lookups of the date's later
+  // race days, all at once. They are in tables a press never writes, so they may move ahead of
+  // the first save; they are the same lookups those day fields made before. Last in the list:
+  // a failed read of this day field is still the one that is thrown.
+  ...(prefetchRaces ? [async (earlier) => {
+    await earlier(1); // the role lookup needs raceRoleYield
+    prefetchedRaceFacts = await prefetchPressRaceDays({
+      supabase, teamId, seasonId, raceDay, dateGameDays, conditionPerDate, raceDayDevelopmentOn, raceRoleYield, pressRuns,
+      selection: { rosterRows, dateWork, eligibleIds, waitingIds, riderIds, instantRiderIds, trainNowBonusRiderIds, dateReceipts },
+      unresolvedSlotsByRider, deadlineReached,
     });
-    if (dayProgram.source === "program") program.focus = dayProgram.focus;
-    program.intensity = dayProgram.intensity;
-    // #4854: reglen vurderes paa traethed ved DATOENS START og retter aldrig planen.
-    // #7801: med kontakten paa trætheden lige nu (aabningen plus datoens koerte etaper).
-    const fatigueRuleResult = fatigueRules ? applyFatigueRules({
-      program, rule: fatigueRules.forRider(rider.id),
-      fatigueAtDateStart: fatigueNowOn ? fatigueNowBeforeGameDay({
-        openingFatigue: Number(conditionBeforeDate.fatigue ?? 0), loadRows: canonicalLoadRows, riderId: rider.id,
-        beforeGameDay: raceDay, recoveryAbility: Number(abRow.recovery ?? 50), medicalBonus: teamMedicalBonus,
-      }) : Number(conditionBeforeDate.fatigue ?? 0),
-      slotIndex: programSlot, rodeStagePreviousDate: stageYesterdayRiderIds.has(rider.id),
-    }) : null;
-    if (fatigueRuleResult?.stamp) {
-      program.focus = fatigueRuleResult.focus;
-      program.intensity = fatigueRuleResult.intensity;
-    }
-    applyTrainingCatalog(program, { v3: catalogV3On }); // #5319: v3-evner/-vaegte, off = uroert
+  }] : []),
+  ]);
 
-    // Byg abilities-objekt kun fra VISIBLE_ABILITIES (ikke formula_version etc.)
-    const abilities = {};
-    for (const k of VISIBLE_ABILITIES) {
-      if (abRow[k] != null) abilities[k] = Number(abRow[k]);
-    }
-    const recoveryBeforeDate=priorDateReports[0]?.recovery_before_date ?? abilities.recovery ?? 50;
+  // #7982 trin 4a, "regn": the day field is counted by computeTrainingDayTick, the same
+  // function for the evening run, plain training and every day field of the press.
+  const dayInput = {
+    teamId, seasonId, seasonNumber, tickDate, now, raceDay, dateDays, useRaceDayKey, conditionPerDate,
+    lastSlotSettles, bonus, tickSeedKey, seedScope, budgetDivisor, hardDailyCap, programSlot, riders, dateWork,
+    dateReceipts, instantRiderIds, trainNowBonusRiderIds, unresolvedSlotsByRider, deadlineReached,
+    instantPress, sameDateRunReports, raceLoadRows, canonicalLoadRows, conditionModelV2On,
+    raceDateTrainingDayOn, fatigueNowOn, capPerDateOn, raceDayEngineOn, raceDayDevelopmentOn, curveB,
+    curveBRoster, developmentScoreB, raceCatchUp, raceRoleYield, developmentXp, developmentXpIgnition, developmentAllowed,
+    xpPayoutRiderIds,
+    abilityRows, planRows, conditionRows, weekPlanRow, raceDayResult, boundRiderIds, racedRiderIds,
+    racedRiderProfileByRider, raceDayEffortByRider, raceDayRoleByRiderMap, programsOn, catalogV3On,
+    effortLevelsOn, // #7947
+    weekPriorityOn, plannedStageDaysByRider, // #8549
+    rotationByRider, rotationReceiptsByRider,
+    dateOverrideByRider, // #8592
+    stageOnDateRiderIds, fatigueRules, stageYesterdayRiderIds, trainingFacilityTier, trainingStaff,
+    teamMedicalBonus, illnessOn, illnessHistoryByRider,
+    // #7982 (afregning efter etapen): marks the race session's receipts (race_session_7982).
+    raceSessionRiderIds,
+    // Not read by computeTrainingDayTick; the press checks a later day field is the same call.
+    executedBy,
+  };
+  if (capturePress && !readWatch.failed) {
+    pressMemory.capture({ input: dayInput, selection: { rosterRows, dateWork, eligibleIds, waitingIds, riderIds, instantRiderIds, trainNowBonusRiderIds, dateReceipts }, raceFacts: prefetchedRaceFacts });
+  } else pressMemory?.forget();
+  pressTimer?.lap("load");
+  ({ abilityUpdates, conditionUpserts, reportRiders, historyRows, raceDayHistoryRows, scoreRows, settlingRiderIds } = computeTrainingDayTick(dayInput));
+  pressTimer?.lap("compute");
 
-    // Livstidsloftet GENBEREGNES hver tick — det er en ren funktion af potentiale,
-    // anlæg og nuværende evne, så en forkert persisteret værdi kan ikke overleve.
-    // Tidligere lazy-initede vi ("skriv kun når ability_caps er NULL") med den
-    // baseline-bundne voksen-formel uanset alder, mens backfill-stien brugte den
-    // afkoblede ungdoms-formel. Hvilken semantik en rytter endte med var derfor et
-    // møntkast afgjort af hvilken kodesti der ramte ham først (#2001-mønsteret), og
-    // feltet blev aldrig genopbygget. Se buildCapsForRider for den samlede model.
-    // age medsendes (#2472, 16/7) så buildCapsForRider kan aftrappe det absolutte
-    // loft efter peakAge — uden den ville post-peak-ryttere ikke aldres (blocker-fund).
-    const caps = buildCapsForRider(abilities, { ...rider, age }, rider.primary_type, rider.secondary_type);
-    const capsChanged = !sameCaps(abRow.ability_caps, caps);
-
-    // #2437's interim-knapper er FJERNET i #3709 trin 5 — se sharedTickArgs
-    // nedenfor for hvorfor (kort: de bremsede en model der maettede, og trin 4
-    // fjerner maetningen ved roden). tickCaps = livstids-loftet for ALLE aldre,
-    // uaendret siden #2437; det er nu den eneste semantik der findes.
-    const tickCaps = caps;
-    // #7382: rytterens raekke i taendingens oejebliksbillede (ingen raekke = kurve B fuldt).
-    const riderCurveBTransition = developmentAllowed ? curveBRoster?.forRider(rider.id) ?? null : null;
-
-    // Er rytteren skadet i dag?
-    // #5462: paa loebsdags-aksen spoerges der paa LOEBSDAGEN, ikke paa datoen — en
-    // kalenderdato baerer fra S4 fem loebsdage, saa en dato-sammenligning ville holde
-    // rytteren ude resten af dagen efter at hans sidste skadede loebsdag var gaaet.
-    // Uden loebsdags-felterne (skade skrevet foer flippet, eller flag off) falder
-    // `isInjuredOnRaceDay` tilbage til praecis det gamle udtryk.
-    const injuredToday = useRaceDayKey
-      ? isInjuredOnRaceDay({ condition: cond, seasonId, gameDay: raceDay, tickDate })
-      : !!(cond.injured_until && cond.injured_until >= tickDate);
-
-    // #3459 D1 / #4277: racede rytteren i dag (udviklings-flag on)? injuredToday
-    // har forrang (kan i praksis ikke ske samtidig — en skadet rytter stilles ikke
-    // til start — men defensivt konsistent med resten af grenen).
-    //
-    // #4277: `raceDayDevelopmentOn` er den eneste gate her. Med udviklingen off
-    // er `racedRiderIds` altid tom (lookuppet kørte ikke), så gaten er teknisk
-    // redundant — den bliver stående fordi den gør intentionen læsbar dér hvor
-    // grenen vælges, i stedet for at hvile på en tom mængde langt oppe i filen.
-    //
-    // #4847 (ejer-regel 2, 18/9): paa loebsdags-aksen SKAERES `racedRiderIds` med
-    // bindingen. `racedRiderIds` er noeglet paa KALENDERDAGEN (race_results.
-    // imported_at), og en kalenderdag baerer flere loebsdage — uden skaeringen ville
-    // en rytter der koerte paa loebsdag N ogsaa taelle som "racede" paa loebsdag N+1
-    // (samme dato) og faa en udviklings-dag han ikke har koert for. Bindingen er
-    // loebsdags-noeglet og er derfor den praecise mængde.
-    //
-    // #4850 C2: paa loebsdags-aksen er `racedRiderIds` nu selv loebsdags-noeglet
-    // (etape-opslaget), saa skaeringen med bindingen er ikke laengere noedvendig —
-    // og den ville vaere FORKERT: bindingen forsvinder naar loebet er afsluttet
-    // (race_entry_days_rebuild ved status `completed`, spec risiko 1), og saa fik
-    // en rytter i et afsluttet endagsloeb eller paa sidste etape almindelig
-    // traening oven i loebet. "Koerte" goer ham derfor ogsaa BUNDET: loeb ELLER
-    // traening, uanset om bindings-raekken stadig findes.
-    // KOERTE han en etape i dag? (uafhaengigt af om udviklingen er taendt)
-    const rodeToday = racedRiderIds.has(rider.id);
-    const raceLoadToday = conditionPerDate ? canonicalLoadRows.find(row => row.rider_id === rider.id && row.game_day === raceDay) : null;
-    const unresolvedSlots=(unresolvedSlotsByRider instanceof Map ? unresolvedSlotsByRider.get(rider.id) : unresolvedSlotsByRider[rider.id])??[];
-    const unresolvedOnThisSlot=conditionPerDate&&deadlineReached?unresolvedSlots.filter(slot=>Number(slot.gameDay)===raceDay):[];
-    const unknownSlot=!raceLoadToday&&unresolvedOnThisSlot.length>0;
-    const missingEvidence=[...new Map([...priorDateReports.flatMap(report=>report.missing_evidence??[]),...unresolvedOnThisSlot]
-      .map(slot=>[`${slot.raceId}:${slot.stageNumber}:${slot.gameDay}`,slot])).values()];
-    if (conditionPerDate && rodeToday && !unknownSlot) {
-      const stage = raceDayResult.data.get(rider.id);
-      if (!raceLoadToday || !stageMatchesCanonicalLoad(stage, raceLoadToday, raceLoadRows)) {
-        throw new Error('Missing recorded race load; cannot settle a partially activated date');
-      }
-    }
-    const boundToday = useRaceDayKey && (boundRiderIds.has(rider.id) || rodeToday || !!raceLoadToday);
-    const racedToday = !injuredToday && raceDayDevelopmentOn && rodeToday;
-
-    // #4847 (ejer-regel 2+3, 18/9): BUNDET, men ikke paa en udviklings-loebsdag.
-    // To tilfaelde ender her, og begge skal vaere HVILE, ikke traening:
-    //   · GT-hviledagen — rytteren er inde i et etapeloeb og koerer ikke i dag
-    //     (regel 3: "saa skal han jo bare sove om natten og koere loeb igen").
-    //   · Rytteren KOERTE i dag, men `race_day_development_enabled` er slukket.
-    //     Foer denne aendring gav praecis den tilstand traening oven i loebet —
-    //     regel 2 brudt, og den bug ejeren fandt 18/9 i denne PR.
-    // Resultatet er det samme som en skadet rytters: intet tick, ingen score-raekke,
-    // ingen historik — kun condition/restitution. "Loeb ELLER traening, aldrig begge."
-    // #5267 A (ejer-valg 28/9): bundet, men koerte ikke PAA DENNE loebsdag, og har en
-    // etape paa en anden af datoens loebsdage ⇒ datoens frie loebsdag er traening.
-    // Koerte han paa denne loebsdag (rodeToday), gaelder reglen ovenfor uaendret.
-    const freeSlotOnStageDate = !rodeToday && !raceLoadToday && stageOnDateRiderIds.has(rider.id);
-    const boundRestToday = !injuredToday && !racedToday && boundToday && !freeSlotOnStageDate;
-
-    // Pre-tick træthed til skaderisiko-beregning (brug den aktuelle, ikke den næste).
-    const preFatigue = Number(cond.fatigue ?? 0);
-    // #3924 trin 2: pre-tick fremdrift, snapshottet FØR tickResult muterer den —
-    // rapport-linjen bærer den videre (progress_before) så frontend kan udlede
-    // hvor meget af DAGENS bar der kom fra netop dette pas (mørkere segment på
-    // "på vej mod næste point"-baren). Samme kilde som sharedTickArgs.progress
-    // nedenfor, ét sted, så de to aldrig kan divergere.
-    const preProgress = abRow.ability_progress ?? {};
-    // D1: "race" er bevidst IKKE en gyldig DAILY_TRAINING_CONFIG.intensities-nøgle —
-    // DAILY_TRAINING_CONFIG.fatigueLoad["race"] er undefined → nextFatigue's
-    // `?? 0`-fallback giver PRÆCIS D1-semantikken (intet trænings-load, IKKE
-    // rest-intensitetens -14). Samme "??0"-mekanisme injuryRisk() læner sig på
-    // nedenfor (intensity !== "hard" → 0 risiko — ingen trænings-skaderisiko på
-    // løbsdage, se "Åbne designbeslutninger" i PR-body).
-    // #4847: `boundRestToday` faar "rest" — den rigtige restitutions-semantik for en
-    // hviledag inde i et etapeloeb (og for en loebsdag hvor udviklingen er slukket).
-    const effectiveIntensity = raceLoadToday ? 'race' : unknownSlot ? 'unknown_pending' : injuredToday
-      ? "rest"
-      : racedToday
-        ? "race"
-        : boundRestToday
-          ? "rest"
-          : program.intensity;
-
-    // Daglig tick: raske ryttere får ENTEN en normal træningsdag ELLER (racede i
-    // dag) en race-udviklings-dag — GENSIDIGT UDELUKKENDE grene i samme if/else,
-    // så dobbelt-kredit er umulig by construction (#3459 D2). Skadede ryttere får
-    // ingen af delene (no gains, program.intensity/training_plans RØRES ALDRIG —
-    // G5-invarianten).
-    // #4847: `boundRestToday` er den TREDJE gren — samme udfald som skadet (intet
-    // tick), men en anden grund. Den staar i betingelsen og ikke som en tom
-    // tick-type, saa "loeb ELLER traening" er umuligt at bryde by construction.
-    let tickResult = null;
-    if (!injuredToday && !boundRestToday && !unknownSlot && age != null) {
-      const condMult = conditionMultiplier(conditionPerDate ? conditionBeforeDate : { form: Number(cond.form ?? 50), fatigue: preFatigue });
-      // Fælles parametre for begge tick-typer — samme program/condition/staff/
-      // facility/academy-kæde uanset kilde (design-krav: skrivestien er blind
-      // for kilden, se applyRaceDevelopmentTick's docblok).
-      const sharedTickArgs = {
-        riderId: rider.id,
-        dateStr: tickDate,
-        age,
-        abilities,
-        caps: tickCaps,
-        progress: preProgress,
-        program,
-        conditionMult: condMult,
-        bonus,
-        potentiale: rider.potentiale,
-        // ── TRIN 5 (#3709, beslutning 13, ejer 14/8): ÉN MODEL ────────────────
-        // `hardDailyCap` og `academyRateMult` er FJERNET. Begge fandtes kun for
-        // at bremse en model der mættede: da hver evne nåede sit loft inden for
-        // karrieren under alle indstillinger, var akademi-alderens høje rate en
-        // spike der skulle dæmpes. Trin 4 fjerner mætningen ved roden — rolle-
-        // raten gør at ryttere ikke længere NÅR deres lofter — og så bremser de
-        // to knapper ikke længere en fejl, de bremser bare væksten.
-        //
-        // ATTRIBUTIONEN GØR DETTE BÆRENDE, IKKE OPRYDNING. Målt: beholdes
-        // akademiets 1/3-dæmpning oven på trin 4, falder kandidatens
-        // rating-median fra 28 til 22 — altså langt UNDER dagens 27, for alle.
-        // Trin 4 og 5 er derfor ét ship; trin 5 kan ikke udskydes uden at ramme
-        // spillerne med et midlertidigt fald.
-        //
-        // Akademiet adskiller sig herefter KUN ved `youthMultiplier` (1,50 ved
-        // 16 år, aftagende til 1,00 ved 22) — som `dailyAbilityDelta` allerede
-        // ganger ind selv. `computeAcademySeasonCeiling` var i forvejen ude af
-        // produktionsstien (#2437 satte tickCaps = caps).
-        // #3709 trin 4: anlægget sendes med, så rolle-raten kan slås op pr. evne.
-        primaryType: rider.primary_type,
-        secondaryType: rider.secondary_type,
-        // Plan B (#1441): facilitets-magnitude + chef-specialisering. riderLevel
-        // (u23/senior — #2529) styrer chefens niveau-affinitets-match pr. rytter.
-        staff: trainingStaff,
-        facilityTier: trainingFacilityTier,
-        riderLevel: riderLevelBand({ is_academy: rider.is_academy, age }),
-        // ── #4846 (fase B2) ──────────────────────────────────────────────────
-        // Alle tre er null/undefined naar flaget er off ⇒ dailyTraining.js
-        // falder tilbage til dato-seed, cfg.daysPerSeason og Infinity-loftet,
-        // altsaa BIT-IDENTISK med foer.
-        tickSeedKey,
-        budgetDivisor,
-        hardDailyCap,
-        // #3564: baade traeningsdagen og loebsdagen (applyDailyTick nedenfor) faar kurven.
-        curveB,
-        curveBTransition: riderCurveBTransition, // #7382
-        developmentXp, // #6110: null = dagens model
-      };
-      if (racedToday) {
-        // #4850 variant A (ejer 24/9, S1 valgt efter simuleringen i #5640):
-        // loebsdagen er et MELLEM-PAS paa etapens profil-evner, koert gennem den
-        // samme applyDailyTick som en traeningsdag. Rytterens PLAN er ikke input
-        // (ejer-dom 24/8): programmet bygges kun af profilen (raceDayProgram), saa
-        // en hvile-plan giver stadig udvikling af at koere loeb. +1-loftet sendes
-        // ALTID paa loebs-grenen, ogsaa paa den gamle kalenderdags-sti, hvor
-        // hardDailyCap ellers er undefined. Profil-fallback 'rolling' er sat ovenfor.
-        //
-        // #6641 (variant B, ejer 24/9): dagens intention ganges sidst i kaeden via
-        // applyDailyTick's ekstra multiplikator-led (default 1,0). Kun paa loebsdags-
-        // aksen; ingen intention giver 1,0 = variant A.
-        tickResult = applyDailyTick({
-          ...sharedTickArgs,
-          program: raceDayProgram(racedRiderProfileByRider.get(rider.id) ?? RACE_DAY_FALLBACK_PROFILE),
-          hardDailyCap: TRAINING_RACE_DAY_CONFIG.abilityGainCapPerRaceDay,
-          academyRateMult: raceDayIntentionYieldMultiplier(raceDayEffortByRider.get(rider.id)),
-          ...withRaceDayRoleYieldXp(developmentXp, developmentTickArgs({ developmentScoreB, raceCatchUp, dayKey: seedScope, tickArgs: sharedTickArgs, racedToday: true, profileType: racedRiderProfileByRider.get(rider.id) }), // #6950
-            { params: raceRoleYield, profileType: racedRiderProfileByRider.get(rider.id), role: raceDayRoleByRiderMap.get(rider.id) }), // #5950
-        });
-      } else {
-        tickResult = applyDailyTick({ ...sharedTickArgs, ...developmentTickArgs({ developmentScoreB, raceCatchUp, dayKey: seedScope, tickArgs: sharedTickArgs }) }); // #6950
-      }
-      // #6500 D6: ikke-managerhold beholder tick'ets score, status og
-      // traeningsscore-detalje, men evnerne og fremdriften staar stille. Ved at
-      // nulstille DET HER (i stedet for at springe tick'et over) er form, traethed,
-      // skade og scoren bit-identiske med et managerhold, og alle nedstroems
-      // forbrugere (patch, historik, rapport) ser automatisk "ingen gevinst".
-      if (!developmentAllowed) {
-        tickResult = { ...tickResult, abilities: { ...abilities }, gains: {}, progress: preProgress };
-      } else if (!capPerDateOn) {
-        // #6210-flaget slukket: ingen dato-loft (bit-identisk med foer #7075).
-      } else if (useRaceDayKey) {
-        // #6210: maks +1 pr. evne pr. dato, paa tvaers af datoens loebsdage og stier.
-        // Kalenderdags-stien faar samme loft i else-grenen nedenfor. Et
-        // ikke-managerhold (ovenfor) faar ingen gevinst, saa vaernet er kun noedvendigt her.
-        const usedGains = sumDateGains([
-          ...(conditionPerDate ? dateReceipts.filter((row) => row.rider_id === rider.id
-            && row.tick_date === tickDate && row.game_day !== raceDay).map((row) => row.report) : []),
-          ...sameDateRunReports.filter((row) => row.rider_id === rider.id),
-        ]);
-        tickResult = developmentXp ? capXpTickGainsPerDate({ tickResult, abilities, progress: preProgress, usedGains }, developmentXp) : capTickGainsPerDate({ tickResult, abilities, usedGains });
-      } else {
-        // #6210 (Codex P1): kalenderdags-stien (flag slukket, rollback eller loebsdags-fallback)
-        // faar samme dato-loft, inkl. gevinster fra datoens tidligere loebsdags-ticks.
-        const usedGains = sumDateGains(sameDateRunReports.filter((row) => row.rider_id === rider.id));
-        tickResult = developmentXp ? capXpTickGainsPerDate({ tickResult, abilities, progress: preProgress, usedGains }, developmentXp) : capTickGainsPerDate({ tickResult, abilities, usedGains });
-      }
-    }
-
-    // Træthed + form for næste dag. #3459 D3: recoveryBase/recoveryFraction følger
-    // race_day_engine_enabled — udeladt (flag off) = CONDITION_CONFIG's status quo
-    // (bit-identisk); on = RACE_DAY_ENGINE_RECOVERY_CONFIG (4.5/0.15, empirisk valgt).
-    //
-    // #4277: BEVIDST `raceDayEngineOn`, ikke udviklings-flagget. Restitutions-
-    // konstanterne er kalibreret mod HELE populationens træthedsfordeling (median
-    // 57 mod 67 med de gamle tal), ikke mod løbsdags-udviklingen. At slukke
-    // udviklingen må ikke rulle dem tilbage — det var netop koblingen der gjorde
-    // "sluk udviklingen for S3" umulig før dette split.
-    const settleIntensities = settlesCondition ? [...priorDateReports.map(report=>canonicalLoadRows.some(load=>load.rider_id===rider.id&&load.game_day===report.game_day)?'race':report.intensity),effectiveIntensity] : null;
-    const settleRaceLoads = settlesCondition ? dateDays.map(day => Number(canonicalLoadRows.find(row => row.rider_id === rider.id && row.game_day === day)?.load ?? 0)) : null;
-    const dailyCondition = settlesCondition ? settleTrainingDateCondition({
-      riderId: rider.id, dateStr: tickDate, condition: conditionBeforeDate,
-      intensities: settleIntensities,
-      raceLoads: settleRaceLoads,
-      // #7801: skaderisikoen pr. felt paa trætheden lige nu foer feltet (kun med kontakten).
-      riskFatigues: fatigueNowOn ? slotFatiguesNow({
-        openingFatigue: Number(conditionBeforeDate.fatigue ?? 0), intensities: settleIntensities, raceLoads: settleRaceLoads,
-        recoveryAbility: Number(abRow.recovery ?? 50), medicalBonus: teamMedicalBonus,
-      }) : null,
-      recoveryAbility: recoveryBeforeDate,
-      recoveryConfig: raceDayEngineOn ? RACE_DAY_ENGINE_RECOVERY_CONFIG : {},
-      modelV2: conditionModelV2On,
-      medicalBonus: teamMedicalBonus,
-      raceDateTrainingDay: raceDateTrainingDayOn,
-    }) : null;
-    const newFatigue = conditionPerDate ? (dailyCondition?.fatigue ?? preFatigue) : nextFatigue({
-      fatigue: preFatigue,
-      intensity: effectiveIntensity,
-      recoveryAbility: abilities.recovery ?? 50,
-      ...(raceDayEngineOn ? RACE_DAY_ENGINE_RECOVERY_CONFIG : {}),
-    });
-    const newForm = conditionPerDate ? (dailyCondition?.form ?? Number(cond.form ?? 50)) : nextForm({ form: Number(cond.form ?? 50), fatigue: newFatigue });
-
-    // Ny skade? (kun for raske ryttere, baseret på PRE-tick træthed)
-    let newInjuredUntil = cond.injured_until ?? null;
-    let newInjuryCause = cond.injury_cause ?? null;
-    let injuryDays = 0;
-    let newlyInjured = false;
-    // #5462: loebsdags-sandheden. Kun relevant paa loebsdags-aksen; paa den gamle sti
-    // forlader ingen af de tre vaerdier denne blok (ingen kolonner skrives).
-    let newInjuryEndGameDay = cond.injury_end_game_day ?? null;
-    let newInjurySeasonId = cond.injury_season_id ?? null;
-    // A previous season's coordinate cannot be looked up on the new axis.
-    // Keep injured_until as the conservative calendar fallback.
-    if (useRaceDayKey && newInjurySeasonId !== seasonId) {
-      newInjuryEndGameDay = null;
-      newInjurySeasonId = null;
-    }
-
-    if (!injuredToday) {
-      const risk = conditionPerDate ? (dailyCondition?.risk ?? 0) : injuryRisk({ intensity: effectiveIntensity, fatigue: preFatigue });
-      if (risk > 0) {
-        // #4846 A3: skade-rullet seedes paa SAMME scope som traenings-stoejen.
-        // Med dato-seed ville to loebsdage samme kalenderdag give identisk
-        // skade-udfald; rollInjury bruger `dateStr` udelukkende som seed-hale,
-        // saa scopet kan skiftes her uden at roere riderCondition.js.
-        // #5462 (ejer-laast 15/9, §13.3 pkt. 7): VARIGHEDEN er nu i LOEBSDAGE paa
-        // loebsdags-aksen, skaleret med saesonens loebsdage pr. kalenderdato
-        // (ejer-valg 22/9). De efterfoelgende skalerede ticks mistes.
-        // `injured_until` udledes af den
-        // efter loekken (ÉT batch-opslag for hele holdets nye skader); indtil da staar
-        // kalenderdagen som fallback, saa en skade ALTID bliver skrevet, ogsaa hvis
-        // kalenderopslaget ikke kan svare.
-        const roll = conditionPerDate ? dailyCondition.injury : rollInjury({ riderId: rider.id, dateStr: seedScope, risk });
-        if (roll.injured) {
-          injuryDays = roll.days;
-          newlyInjured = true;
-          // Skaden starter EFTER dagens session (inkl. i morgen og frem).
-          newInjuredUntil = addDaysToDate(tickDate, roll.days);
-          newInjuryCause = "training_overload";
-          if (useRaceDayKey) {
-            newInjuryEndGameDay = injuryEndGameDay({ gameDay: raceDay, days: roll.days, seasonNumber });
-            newInjurySeasonId = newInjuryEndGameDay == null ? null : seasonId;
-          }
-        }
-      }
-    }
-
-    // Ryd skade når den er passeret.
-    if (useRaceDayKey) {
-      // #5462: paa loebsdags-aksen afgoeres raskmeldingen af LOEBSDAGEN naar den
-      // findes — ellers af datoen, praecis som foer. En skade fra FOER flippet har
-      // ingen loebsdag og loeber derfor faerdig paa kalenderdage (overgangs-reglen:
-      // ingen igangvaerende skade skifter betydning tavst).
-      //
-      // `!newlyInjured` er med HER og bevidst IKKE paa den gamle sti nedenfor: en
-      // rytter hvis skade udloeb i gaar, og som bliver skadet igen i dag, faar paa
-      // den gamle sti sin friske skade nulstillet af dette led (fejl der er aeldre
-      // end #5462 — se slutrapportens out-of-scope-fund). Flag off skal vaere
-      // bit-identisk, saa den bliver staaende som den er.
-      if (!newlyInjured && cond.injured_until
-        && !isInjuredOnRaceDay({ condition: cond, seasonId, gameDay: raceDay, tickDate })) {
-        newInjuredUntil = null;
-        newInjuryCause = null;
-        newInjuryEndGameDay = null;
-        newInjurySeasonId = null;
-      }
-    } else if (cond.injured_until && cond.injured_until < tickDate) {
-      newInjuredUntil = null;
-      newInjuryCause = null;
-    }
-
-    // #6938: sygdom (efter oprydningen af en udloebet skade, saa den ikke nulstilles). Kun for en
-    // rask rytter, der ikke blev skadet i dag. Stimen regnes paa de
-    // afregnede dage foer i dag plus dagens traethed efter afregningen (conditionIllness.js).
-    let illnessDays = 0;
-    // Codex #7178: kun paa datoens afregnende tick (samme gate som conditionUpserts), ellers
-    // skrives en sygdom i rapporten paa et tick hvor tilstanden ikke afregnes.
-    if (illnessOn && (!conditionPerDate || settlesCondition) && !injuredToday && !newlyInjured) {
-      const illness = assessIllness({ riderId: rider.id, dateStr: seedScope, fatigues: [newFatigue, ...(illnessHistoryByRider.get(rider.id) ?? [])], medicalBonus: teamMedicalBonus });
-      if (illness.ill) {
-        illnessDays = illness.days;
-        newlyInjured = true;
-        newInjuredUntil = addDaysToDate(tickDate, illness.days);
-        newInjuryCause = "illness";
-        if (useRaceDayKey) {
-          newInjuryEndGameDay = injuryEndGameDay({ gameDay: raceDay, days: illness.days, seasonNumber });
-          newInjurySeasonId = newInjuryEndGameDay == null ? null : seasonId;
-        }
-      }
-    }
-
-    // Saml ability-patch: gains fra tick + opdateret progress + evt. initierede caps.
-    const abilityPatch = {};
-    if (tickResult) {
-      // Skriv de opdaterede abilities tilbage (kun dem der faktisk steg).
-      for (const k of VISIBLE_ABILITIES) {
-        if (tickResult.abilities[k] !== abilities[k]) {
-          abilityPatch[k] = tickResult.abilities[k];
-        }
-      }
-      // #6500: ikke-managerhold skriver ingen ability_progress (fremdriften er frosset).
-      if (developmentAllowed) abilityPatch.ability_progress = tickResult.progress;
-    }
-    if (capsChanged) {
-      abilityPatch.ability_caps = caps;
-    }
-    // #2437: season_budget_baseline/season_budget_season skrives IKKE længere —
-    // sæson-loftet er fjernet (se blok-kommentaren ved tickCaps ovenfor). Kolonnerne
-    // er droppet fra skemaet (#2590, database/2026-07-19-drop-season-budget-cols.sql).
-    if (Object.keys(abilityPatch).length > 0) {
-      abilityUpdates.push({ riderId: rider.id, patch: abilityPatch });
-    }
-
-    // #2000 Udvikling-fane: snapshot den fulde post-tick evnevektor de dage rytteren
-    // FAKTISK fik en evne-gevinst (mindst én VISIBLE_ABILITIES-nøgle i patchen — ikke
-    // bare progress/caps). Flade dage springes over; Recharts connectNulls + season-/
-    // baseline-punkter holder kurven sammenhængende. Persisteres best-effort i Phase 2.
-    if (tickResult && VISIBLE_ABILITIES.some((k) => k in abilityPatch)) {
-      const snapshot = {};
-      for (const k of VISIBLE_ABILITIES) snapshot[k] = tickResult.abilities[k];
-      historyRows.push({
-        rider_id: rider.id,
-        snapshot_date: tickDate,
-        source: "daily_training",
-        season_number: seasonNumber,
-        abilities: snapshot,
-      });
-      // #4846: paa loebsdags-aksen skrives snapshottet OGSAA til soesterbordet, som
-      // har (rider_id, season_id, game_day, source) som noegle. Den gamle tabel
-      // beholder sin kalenderdags-noegle — hele vaerditrend-/rating-laesesiden
-      // (riderValueTrend, proRiderHistory, marketValueSundaySweep,
-      // riderRatingTrajectory) haenger paa den, og en divisionsafhaengig takt dér
-      // ville give systematisk forskellige kurver mellem D1 og D4 (spec §3.2).
-      if (useRaceDayKey) {
-        raceDayHistoryRows.push({
-          rider_id: rider.id,
-          season_id: seasonId,
-          game_day: raceDay,
-          source: racedToday ? "race_development" : "daily_training",
-          season_number: seasonNumber,
-          snapshot_date: tickDate,
-          abilities: snapshot,
-        });
-      }
-    }
-
-    // ── #4851: traeningsscoren for dagens pas ────────────────────────────────
-    // ÉN raekke pr. rytter pr. pas. Skrivningen sker i SAMME kald som tick'et
-    // (Phase 2 nedenfor), bag samme reservation/mutex som resten af dagen, saa
-    // en score aldrig kan staa uden det tick den beskriver.
-    //
-    // Tre tilstande, praecis som spec §4.4 kraever:
-    //   hviledag / skadet   ⇒ INGEN raekke (der var intet pas at maale)
-    //   loebsdag            ⇒ raekke med score NULL + was_race_day (fladen: "loeb")
-    //   traeningsdag        ⇒ raekke med tallet 1-99 + de stoerste bidrag
-    // `intention` er NULL i fase A: race_entries har ingen intentions-kolonne
-    // endnu (#4632). Kolonnen findes for at den kan udfyldes uden migration.
-    const scoreDetail = tickResult?.trainingScore ?? null;
-    if (scoreDetail) {
-      scoreRows.push({
-        rider_id: rider.id,
-        team_id: teamId,
-        season_id: seasonId,
-        tick_date: tickDate,
-        game_day: useRaceDayKey ? raceDay : null,
-        score: racedToday ? null : scoreDetail.score,
-        session: scoreDetail.session,
-        day_type: scoreDetail.dayType,
-        was_race_day: racedToday,
-        intention: null,
-        contributions: racedToday ? null : scoreDetail.contributions,
-      });
-    } else if (boundRestToday && rodeToday) {
-      // #4847: rytteren KOERTE en etape, men fik intet tick fordi udviklingen er
-      // slukket. Uden denne raekke ville traeningsfladen vise et HUL netop paa de
-      // dage hvor der skete mest — spec par. 4.4's tre tilstande kraever "loebsdag
-      // ⇒ raekke med score NULL + was_race_day". `session`/`day_type` er NULL:
-      // han koerte ikke et pas, og kolonnerne er nullable netop til det.
-      // En GT-HVILEDAG (boundRestToday uden rodeToday) faar bevidst INGEN raekke —
-      // det er "hviledag" i de tre tilstande, ikke "loebsdag".
-      scoreRows.push({
-        rider_id: rider.id,
-        team_id: teamId,
-        season_id: seasonId,
-        tick_date: tickDate,
-        game_day: raceDay,
-        score: null,
-        session: null,
-        day_type: null,
-        was_race_day: true,
-        intention: null,
-        contributions: null,
-      });
-    }
-
-    // Gennembruds-detalje (#1305 polish): faktisk tal-spring pr. gevinst, så
-    // rapporten kan vise "71 → 72" frem for flad "+1". from = pre-tick, to = post-tick.
-    const gainsDetail = {};
-    if (tickResult) {
-      for (const [ability, n] of Object.entries(tickResult.gains)) {
-        if (n > 0) {
-          gainsDetail[ability] = { from: abilities[ability] ?? 0, to: tickResult.abilities[ability] };
-        }
-      }
-    }
-
-    // Condition upsert (altid — fatigue/form ændrer sig selv på hviledage).
-    // #5462: de tre loebsdags-kolonner sendes KUN paa loebsdags-aksen. Flag off er
-    // dermed bit-identisk helt ned i payloaden — upsert-stien roerer kun de kolonner
-    // den faar med, saa en eksisterende raekkes loebsdags-felter er ogsaa urørte.
-    if (!conditionPerDate || settlesCondition) conditionUpserts.push({
-      rider_id: rider.id,
-      form: newForm,
-      fatigue: newFatigue,
-      injured_until: newInjuredUntil,
-      injury_cause: newInjuryCause,
-      updated_at: now.toISOString(),
-      ...(useRaceDayKey
-        ? {
-          injury_end_game_day: newInjuryEndGameDay,
-          injury_season_id: newInjurySeasonId,
-          // Denormaliseret rest, opfrisket ved HVERT tick fra den absolutte
-          // sandhed (slut-loebsdagen). Et misset tick selvheler derfor paa det
-          // naeste; feltet er aldrig en nedtaelling der kan drive.
-          injury_race_days_left: newInjuryEndGameDay == null
-            ? null
-            : injuryRaceDaysLeft({ endGameDay: newInjuryEndGameDay, currentGameDay: raceDay }),
-        }
-        : {}),
-    });
-
-    // Rapport-linje pr. rytter.
-    reportRiders.push({
-      rider_id: rider.id,
-      name: `${rider.firstname ?? ""} ${rider.lastname ?? ""}`.trim(),
-      ...(conditionPerDate ? { condition_before_date: conditionBeforeDate,condition_observed:cond,recovery_before_date:recoveryBeforeDate } : {}),
-      ...(conditionPerDate ? {missing_evidence:missingEvidence,settlement_status:missingEvidence.length?'needs_reconciliation':'complete'} : {}),
-      score: tickResult?.score ?? 0,
-      gains: tickResult?.gains ?? {},
-      gains_detail: gainsDetail,
-      // #6210: point udskudt til naeste dato af dato-loftet (kun naar det bandt).
-      ...(tickResult?.capped_by_date ? { gains_deferred_by_date_cap: tickResult.capped_by_date } : {}),
-      // #3924 trin 2: pre-tick fremdrift — kun til frontend-udledning af dagens
-      // bidrag til "på vej mod næste point"-baren, aldrig til ny trænings-logik.
-      progress_before: preProgress,
-      progress_after: tickResult?.progress ?? preProgress,
-      status: unknownSlot ? 'unknown_pending' : tickResult?.status ?? "rest",
-      form: newForm,
-      fatigue: newFatigue,
-      fatigue_delta: newFatigue - preFatigue,
-      injured: injuredToday || newlyInjured,
-      injury_days: injuryDays,
-      // #6938: syg i dag (loebsdage ude). Kun naar sygdom er taendt; 0 ellers.
-      ...(illnessDays > 0 ? { illness_days: illnessDays } : {}),
-      focus: program.focus,
-      intensity: effectiveIntensity,
-      focus_source: plan ? "plan" : "auto",
-      // #3459 D1 — additivt rapport-felt (fremtidig UI, jf. spec V3 "Løbsdag —
-      // dagens træning erstattes af løbet"). false når flag off (bit-identisk
-      // datamodel, ingen eksisterende consumer læser feltet endnu).
-      race_day: racedToday,
-      // #4847 (ejer-regel 3): rytteren er BUNDET til et loeb paa denne loebsdag —
-      // enten fordi han koerer, eller fordi han er inde i et etapeloebs spaend
-      // (GT-hviledag). Additivt rapport-felt, altid false paa den gamle sti.
-      bound_race_day: boundToday,
-      // #4846: hvilken loebsdag ticket hoerer til. null paa den gamle sti.
-      game_day: useRaceDayKey ? raceDay : null,
-      // #4854: kun naar holdet har regler; stemplet kun naar programmet faktisk koertes.
-      ...(fatigueRuleResult ? {
-        fatigue_rule: fatigueRuleResult.stamp && !raceLoadToday && !unknownSlot && !injuredToday && !racedToday && !boundRestToday
-          ? fatigueRuleResult.stamp : null,
-      } : {}),
-    });
-  }
-
-  // ── #5462: udled `injured_until` af slut-LOEBSDAGEN ──────────────────────────
-  // ÉT batch-opslag for hele holdets tick, efter loekken — ikke ét pr. skadet rytter.
-  // Datoen er den foerste loebsdag >= slut-loebsdagen der rent faktisk har en etape
-  // i divisionens kalender (en tom loebsdag har ingen raekke, CALENDAR_RULES §1e-b),
-  // og derfor siger UI'et "ca. <dato>".
-  //
-  // FAIL-SAFE: svarer opslaget ikke (ingen division, tom kalender, DB-fejl), BLIVER
-  // kalenderdagens fallback staaende paa `injured_until`. Skaden bliver altid skrevet;
-  // loebsdags-felterne baerer stadig den praecise sandhed, og motorens egen
-  // raskmelding laeser dem — kun gatens dato er saa et skoen.
-  if (useRaceDayKey) {
-    const needDates = conditionUpserts.filter((row) => row.injury_end_game_day != null);
-    if (needDates.length) {
-      const divisionId = await loadTeamDivisionId({ supabase, teamId });
-      const dateByGameDay = await resolveInjuryEndDates({
-        supabase,
-        seasonId,
-        divisionId,
-        endGameDays: needDates.map((row) => row.injury_end_game_day),
-      });
-      for (const row of needDates) {
-        const dateStr = dateByGameDay.get(row.injury_end_game_day) ?? null;
-        if (dateStr) row.injured_until = dateStr;
-      }
-    }
-  }
+  // #5462: `injured_until` from the injury's last race day (resolveConditionInjuryDates).
+  await resolveConditionInjuryDates({ supabase, teamId, seasonId, useRaceDayKey, conditionUpserts, pressPath: Boolean(pressMemory) });
 
   // #6759: sidste skridt foer writes paa den gamle sti — reservationen skifter til
   // "writing" og kan derefter aldrig overtages som forældet. Token-filteret beviser
@@ -1714,26 +1686,15 @@ export async function runTeamTrainingDay({
 
   // ── Phase 2: Writes ───────────────────────────────────────────────────────────
   if (conditionPerDate) {
-    if(settlesCondition && raceLoadRows.some(load=>!conditionUpserts.some(condition=>condition.rider_id===load.rider_id))) {
-      throw new Error('Date race loads include a rider without a condition settlement');
-    }
-    const report = { riders: reportRiders, bonus_applied: bonus, executed_by: executedBy,
-      tick_date: tickDate, game_day: raceDay, date_game_days: dateDays, condition_per_date: true,
-      condition_settled: settlesCondition };
-    const { data, error } = await trainingDateRpc(supabase, 'commit_training_date_tick', {
-      p_team_id: teamId, p_season_id: seasonId, p_squad: squadKey,
-      p_game_day: raceDay, p_tick_date: tickDate, p_date_game_days: dateDays,
-      p_executed_by: executedBy, p_report: report,
-      p_abilities: abilityUpdates, p_conditions: conditionUpserts,
-      p_history: historyRows, p_race_history: raceDayHistoryRows, p_scores: scoreRows,
-      p_race_loads: settlesCondition ? raceLoadRows : [],
-      p_deadline_reached:deadlineReached,p_now:now.toISOString(),
-    }, executedBy === 'manager');
-    if (error) throw new Error(`daily condition commit: ${error.message}`);
-    if (data?.held === true) throw reservationHeldError(teamId, tickDate);
-    // #7086: kun et tick der faktisk blev afregnet nu; kaster aldrig.
-    if (data?.already_ran !== true) await notifyTrainingInjuries({ supabase, teamId, reportRiders, conditionUpserts, now });
-    return { alreadyRan: data?.already_ran === true, tickDate, gameDay: raceDay, squad: squadKey, report:data?.report??report,workStatus:data?.work_status??null };
+    // #7982 trin 4a, "gem": the same save for every path (commitTrainingDateTick).
+    const saved = await commitTrainingDateTick({
+      supabase, teamId, seasonId, squadKey, raceDay, tickDate, dateDays, executedBy, bonus, lastSlotSettles,
+      deadlineReached, now, instantRiderIds, raceLoadRows, settlingRiderIds,
+      tick: { abilityUpdates, conditionUpserts, reportRiders, historyRows, raceDayHistoryRows, scoreRows },
+      pressMemory,
+    });
+    pressTimer?.lap("save");
+    return saved;
   }
   // Fra dette punkt er writes i gang: ved fejl bevares reservationen BEVIDST (blokeret dag er
   // sikrere end dobbelt-tick efter delvise ability-writes). Manuel recovery: slet rækken.
@@ -1848,4 +1809,809 @@ export async function runTeamTrainingDay({
   // #7086: efter writes; en genkørsel returnerede alreadyRan ved reservationen. Kaster aldrig.
   await notifyTrainingInjuries({ supabase, teamId, reportRiders, conditionUpserts, now });
   return { alreadyRan: false, tickDate, gameDay: useRaceDayKey ? raceDay : null, squad: squadKey, report };
+}
+
+/**
+ * #7982 trin 4a, "regn": one day field for one team, counted from what was fetched. PURE: no
+ * database call. The evening run, plain training and every day field of the press call this same
+ * function; the only difference between them is where `input` comes from (a read, or the press's
+ * memory of what it read and saved). Same rules, same order, same output as before the move.
+ * @param {object} input
+ */
+export function computeTrainingDayTick(input) {
+  const {
+    teamId, seasonId, seasonNumber, tickDate, now, raceDay, dateDays, useRaceDayKey, conditionPerDate,
+    lastSlotSettles, bonus, tickSeedKey, seedScope, budgetDivisor, hardDailyCap, programSlot, riders, dateWork,
+    dateReceipts, instantRiderIds, trainNowBonusRiderIds, unresolvedSlotsByRider, deadlineReached,
+    instantPress, sameDateRunReports, raceLoadRows, canonicalLoadRows, conditionModelV2On,
+    raceDateTrainingDayOn, fatigueNowOn, capPerDateOn, raceDayEngineOn, raceDayDevelopmentOn, curveB,
+    curveBRoster, developmentScoreB, raceCatchUp, raceRoleYield, developmentXp, developmentXpIgnition, developmentAllowed,
+    xpPayoutRiderIds = null,
+    abilityRows, planRows, conditionRows, weekPlanRow, raceDayResult, boundRiderIds, racedRiderIds,
+    racedRiderProfileByRider, raceDayEffortByRider, raceDayRoleByRiderMap, programsOn, catalogV3On,
+    stageOnDateRiderIds, fatigueRules, stageYesterdayRiderIds, trainingFacilityTier, trainingStaff,
+    teamMedicalBonus, illnessOn, illnessHistoryByRider, raceSessionRiderIds = null,
+    effortLevelsOn = false, // #7947
+    weekPriorityOn = false, plannedStageDaysByRider = {}, // #8549
+    rotationByRider = null, rotationReceiptsByRider = null,
+    dateOverrideByRider = null, // #8592
+  } = input;
+  const settlingRiderIds = new Set();
+  const abilityByRider = new Map((abilityRows ?? []).map((a) => [a.rider_id, a]));
+  const planByRider = new Map((planRows ?? []).map((p) => [p.rider_id, p]));
+  const condByRider = new Map((conditionRows ?? []).map((c) => [c.rider_id, c]));
+  const weekPlanRows = Array.isArray(weekPlanRow) ? weekPlanRow : [];
+  const teamWeekDays = weekPlanRows.find((r) => r.rider_id == null)?.days ?? null;
+  // #1895 PR 2: rytter-override-rows → Map(rider_id → days). Rider-override vinder
+  // over holdrytmen i resolveDayIntensity (se training.js).
+  const riderOverrideByRider = new Map(
+    weekPlanRows.filter((r) => r.rider_id != null).map((r) => [r.rider_id, r.days]),
+  );
+  const weekday = copenhagenWeekdayKey(tickDate);
+  // #8549: raekkerne med plan_kind til Week blocks (samme lag som resolveDayProgram).
+  const teamWeekRow = weekPlanRows.find((r) => r.rider_id == null) ?? null;
+  const riderWeekRowByRider = new Map(weekPlanRows.filter((r) => r.rider_id != null).map((r) => [r.rider_id, r]));
+
+  // ── 4) Tick pr. rytter ────────────────────────────────────────────────────────
+  const abilityUpdates = []; // { riderId, patch }
+  const conditionUpserts = []; // { rider_id, form, fatigue, injured_until, injury_cause, updated_at }
+  const reportRiders = [];
+  const historyRows = []; // { rider_id, snapshot_date, source, season_number, abilities } — #2000 Udvikling-fane
+  // #4846: soester-raekker paa loebsdags-aksen. Tom naar flaget er off.
+  const raceDayHistoryRows = [];
+  // #4851: traeningsscoren pr. rytter pr. pas. Skrives UANSET
+  // training_score_visible — flaget gater kun visningen, og uden historik ville
+  // den foerste sparkline vaere ét punkt den dag flaget taendes.
+  const scoreRows = [];
+
+  for (const rider of riders) {
+    // #7737: a stamped rider fills his race days out of order, so his date reports are
+    // whatever is already on the date, and he closes it on his last missing race day.
+    const instantRider=conditionPerDate&&instantRiderIds.has(rider.id);
+    const dateReceiptOn=(day)=>dateReceipts.find(row=>row.rider_id===rider.id&&row.game_day===day);
+    const priorDateReports=conditionPerDate ? (instantRider ? dateDays.filter(day=>day!==raceDay&&dateReceiptOn(day)).map(day=>{
+      if(dateReceiptOn(day).tick_date!==tickDate) throw new Error('Daily condition receipt belongs to another date');
+      return dateReceiptOn(day).report;
+    }) : dateDays.filter(day=>day<raceDay).map(day=>{
+      const receipt=dateReceipts.find(row=>row.rider_id===rider.id&&row.game_day===day);
+      if(!receipt||receipt.tick_date!==tickDate) throw new Error('Daily condition requires completed earlier game days in order for each rider');
+      return receipt.report;
+    })) : [];
+    const settlesCondition=instantRider ? priorDateReports.length===dateDays.length-1 : lastSlotSettles;
+    // #7737: his date closes on the race day the evening run would have closed it on, so
+    // the injury horizon and the seeds do not depend on when he pressed (I1).
+    const settleGameDay=instantRider ? dateDays.at(-1) : raceDay;
+    const abRow = abilityByRider.get(rider.id);
+    if (!abRow) {
+      // Ingen abilities-række: spring over stille (spec: same guard as L0).
+      continue;
+    }
+
+    const age = ageForSeason(rider.birthdate, seasonNumber);
+    const cond = condByRider.get(rider.id) ?? { ...NEW_RIDER_START_CONDITION, injured_until: null, injury_cause: null };
+    const conditionBeforeDate = conditionPerDate
+      ? dateWork.opening_conditions[rider.id]
+      : { ...cond, form: Number(cond.form ?? NEW_RIDER_START_CONDITION.form), fatigue: Number(cond.fatigue ?? NEW_RIDER_START_CONDITION.fatigue) };
+    if (conditionPerDate && !conditionBeforeDate) throw new Error('Daily condition roster changed during settlement');
+    const plan = planByRider.get(rider.id) ?? null;
+    const program = resolveProgram(plan, rider.primary_type);
+    // #1895/#2438: lagdelt ugerytme-opløsning — rører KUN intensitet, aldrig
+    // program.focus. Prioritet: rytterens EGEN pr-dag-override (individuel
+    // ugeplan) > rytterens EGEN eksplicitte plan (training_plans, hasExplicitPlan)
+    // > holdets ugerytme (kun DEFAULT for ryttere uden egen override) >
+    // sæson-intensiteten (resolveDayIntensity). #2438 — ejerens præcedens: en
+    // individuel rytter-indstilling overtrumfer den ugentlige rutine.
+    const hasExplicitPlan = !!(plan?.focus && plan?.intensity);
+    // #5319: uden gemt plan er fokus assistentens; under v3 træner tt/gc dér itt_long, ikke Tærskel.
+    if (!hasExplicitPlan) program.focus = v3SmartDefaultFocus(program.focus, rider, { v3: catalogV3On });
+    // #4629: med programsOn kan en programcelle ogsaa saette SESSIONEN (fokus);
+    // uden er det praecis den gamle `program.intensity = resolveDayIntensity(...)`.
+    // Loeb er loeb (ejer-valg 2): en rytter der koerer/er bundet i dag rammer
+    // racedToday/boundRestToday nedenfor, og programmets session springes over.
+    // #8549: Week blocks omdirigerer kildefeltet (session + indsats foelger passet); traethedsgraensen
+    // vurderes stadig paa feltets eget tidspunkt (programSlot). Off / plan_kind != 'week' = programSlot.
+    // Er rytteren skadet i dag? (forklaringen staar ved racedToday nedenfor, #5462)
+    const injuredToday = useRaceDayKey
+      ? isInjuredOnRaceDay({ condition: cond, seasonId, gameDay: raceDay, tickDate })
+      : !!(cond.injured_until && cond.injured_until >= tickDate);
+    // KOERTE han en etape i dag? (uafhaengigt af om udviklingen er taendt)
+    const rodeToday = racedRiderIds.has(rider.id);
+    const raceLoadToday = conditionPerDate ? canonicalLoadRows.find(row => row.rider_id === rider.id && row.game_day === raceDay) : null;
+    const unresolvedSlots=(unresolvedSlotsByRider instanceof Map ? unresolvedSlotsByRider.get(rider.id) : unresolvedSlotsByRider[rider.id])??[];
+    const unresolvedOnThisSlot=conditionPerDate&&deadlineReached?unresolvedSlots.filter(slot=>Number(slot.gameDay)===raceDay):[];
+    const unknownSlot=!raceLoadToday&&unresolvedOnThisSlot.length>0;
+    const boundToday = useRaceDayKey && (boundRiderIds.has(rider.id) || rodeToday || !!raceLoadToday);
+    // #5267 A / #7737: bundet, men datoens etape ligger i et andet felt (se freeSlotOnStageDate).
+    const stageDateFree = !rodeToday && !raceLoadToday && (stageOnDateRiderIds.has(rider.id) || (instantRider && unresolvedSlots.length > 0));
+    const plannedStageDays = plannedStageDaysByRider[rider.id] ?? [];
+    // #8549 fund A: a planned stage he did not ride, while this field still trains, is a free
+    // field, so the placement and the stamp agree and no pass runs twice. A known non-starter
+    // has no planned stages at all (fund E: loadPlannedStageDaysByRider uses the start field release).
+    const stageFieldTrains = !injuredToday && !rodeToday && !raceLoadToday && !unknownSlot && (!boundToday || stageDateFree);
+    // #8592 (DO-3/DO-4): datoens valg vinder over rotationen (den venter) og ugeblokken.
+    const dateOverride = dateOverrideByRider?.get(rider.id) ?? null;
+    const rotation = dateOverride ? undefined : rotationByRider?.get(rider.id);
+    const weekPriority = weekPriorityOn && !rotation && !dateOverride
+      ? weekPrioritySourceSlot({
+        winning: winningWeekEntry({ weekday, riderRow: riderWeekRowByRider.get(rider.id) ?? null, teamRow: teamWeekRow, hasExplicitPlan }),
+        programSlot,
+        dateDays,
+        raceGameDays: [
+          ...canonicalLoadRows.filter((row) => row.rider_id === rider.id).map((row) => Number(row.game_day)),
+          ...(stageFieldTrains ? plannedStageDays.filter((day) => day !== raceDay) : plannedStageDays),
+          ...(racedRiderIds.has(rider.id) ? [raceDay] : []),
+        ],
+        priorReports: dateDays
+          .map((day) => ({ day, receipt: dateReceipts.find((row) => row.rider_id === rider.id && row.game_day === day && row.game_day !== raceDay) }))
+          .filter(({ receipt }) => receipt)
+          .map(({ day, receipt }) => ({ game_day: day, report: receipt.report })),
+        // #8549 regel B: datoens skadede felter, saa en laas med hjem i et af dem flytter.
+        injuredGameDays: dateDays.filter((day) => (useRaceDayKey
+          ? isInjuredOnRaceDay({ condition: cond, seasonId, gameDay: day, tickDate })
+          : !!(cond.injured_until && cond.injured_until >= tickDate))),
+      })
+      : { sourceSlot: programSlot, applied: false };
+    const dayProgram = resolveDayProgram({
+      weekday,
+      slotIndex: weekPriority.sourceSlot ?? programSlot,
+      riderOverrideDays: riderOverrideByRider.get(rider.id) ?? null,
+      teamWeekDays,
+      program,
+      hasExplicitPlan,
+      programsOn,
+      catalogV3: catalogV3On,
+      effortLevels: effortLevelsOn, // #7947
+    });
+    if (dayProgram.source === "program") program.focus = dayProgram.focus;
+    program.intensity = dayProgram.intensity;
+    const riderRotationReceipts = rotation
+      ? dateReceipts.filter((row) => row.rider_id === rider.id && row.team_id === teamId && row.tick_date === tickDate)
+      : [];
+    const rotationChoice = rotation ? rotationProgram({
+      rotation, receipts: rotationReceiptsByRider?.get(rider.id),
+      dateReceipts: riderRotationReceipts,
+      previousFocus: program.focus, catalogV3: catalogV3On, effortLevels: effortLevelsOn,
+    }) : null;
+    if (rotationChoice && !rodeToday && !raceLoadToday) Object.assign(program, rotationChoice.program);
+    const dateOverrideProgram = dateOverride && !rodeToday && !raceLoadToday
+      ? overrideProgram({ override: dateOverride, previousFocus: program.focus, catalogV3: catalogV3On, effortLevels: effortLevelsOn }) : null;
+    if (dateOverrideProgram) Object.assign(program, dateOverrideProgram); // #8592 DO-1
+    // #4854: reglen vurderes paa traethed ved DATOENS START og retter aldrig planen.
+    // #7801: med kontakten paa trætheden lige nu (aabningen plus datoens koerte etaper).
+    const fatigueRuleResult = fatigueRules ? applyFatigueRules({
+      // #8819 DO-10: et valg truffet efter grænsens markering går forud for grænsen.
+      program, rule: overrideBeatsFatigueRule(dateOverride, dateOverrideProgram) ? null : fatigueRules.forRider(rider.id),
+      fatigueAtDateStart: fatigueNowOn ? fatigueNowBeforeGameDay({
+        openingFatigue: Number(conditionBeforeDate.fatigue ?? 0), loadRows: canonicalLoadRows, riderId: rider.id,
+        beforeGameDay: raceDay, recoveryAbility: Number(abRow.recovery ?? 50), medicalBonus: teamMedicalBonus,
+      }) : Number(conditionBeforeDate.fatigue ?? 0),
+      slotIndex: programSlot, rodeStagePreviousDate: stageYesterdayRiderIds.has(rider.id),
+    }) : null;
+    if (fatigueRuleResult?.stamp) {
+      program.focus = fatigueRuleResult.focus;
+      program.intensity = fatigueRuleResult.intensity;
+    }
+    applyTrainingCatalog(program, { v3: catalogV3On }); // #5319: v3-evner/-vaegte, off = uroert
+
+    // Byg abilities-objekt kun fra VISIBLE_ABILITIES (ikke formula_version etc.)
+    const abilities = {};
+    for (const k of VISIBLE_ABILITIES) {
+      if (abRow[k] != null) abilities[k] = Number(abRow[k]);
+    }
+    const recoveryBeforeDate=priorDateReports[0]?.recovery_before_date ?? abilities.recovery ?? 50;
+
+    // Livstidsloftet GENBEREGNES hver tick — det er en ren funktion af potentiale,
+    // anlæg og nuværende evne, så en forkert persisteret værdi kan ikke overleve.
+    // Tidligere lazy-initede vi ("skriv kun når ability_caps er NULL") med den
+    // baseline-bundne voksen-formel uanset alder, mens backfill-stien brugte den
+    // afkoblede ungdoms-formel. Hvilken semantik en rytter endte med var derfor et
+    // møntkast afgjort af hvilken kodesti der ramte ham først (#2001-mønsteret), og
+    // feltet blev aldrig genopbygget. Se buildCapsForRider for den samlede model.
+    // age medsendes (#2472, 16/7) så buildCapsForRider kan aftrappe det absolutte
+    // loft efter peakAge — uden den ville post-peak-ryttere ikke aldres (blocker-fund).
+    const caps = buildCapsForRider(abilities, { ...rider, age }, rider.primary_type, rider.secondary_type);
+    const capsChanged = !sameCaps(abRow.ability_caps, caps);
+
+    // #2437's interim-knapper er FJERNET i #3709 trin 5 — se sharedTickArgs
+    // nedenfor for hvorfor (kort: de bremsede en model der maettede, og trin 4
+    // fjerner maetningen ved roden). tickCaps = livstids-loftet for ALLE aldre,
+    // uaendret siden #2437; det er nu den eneste semantik der findes.
+    const tickCaps = caps;
+    // #7382: rytterens raekke i taendingens oejebliksbillede (ingen raekke = kurve B fuldt).
+    const riderCurveBTransition = developmentAllowed ? curveBRoster?.forRider(rider.id) ?? null : null;
+
+    // Er rytteren skadet i dag?
+    // #5462: paa loebsdags-aksen spoerges der paa LOEBSDAGEN, ikke paa datoen — en
+    // kalenderdato baerer fra S4 fem loebsdage, saa en dato-sammenligning ville holde
+    // rytteren ude resten af dagen efter at hans sidste skadede loebsdag var gaaet.
+    // Uden loebsdags-felterne (skade skrevet foer flippet, eller flag off) falder
+    // `isInjuredOnRaceDay` tilbage til praecis det gamle udtryk.
+    // (injuredToday regnes foer Week blocks-placeringen ovenfor, #8549.)
+
+    // #3459 D1 / #4277: racede rytteren i dag (udviklings-flag on)? injuredToday
+    // har forrang (kan i praksis ikke ske samtidig — en skadet rytter stilles ikke
+    // til start — men defensivt konsistent med resten af grenen).
+    //
+    // #4277: `raceDayDevelopmentOn` er den eneste gate her. Med udviklingen off
+    // er `racedRiderIds` altid tom (lookuppet kørte ikke), så gaten er teknisk
+    // redundant — den bliver stående fordi den gør intentionen læsbar dér hvor
+    // grenen vælges, i stedet for at hvile på en tom mængde langt oppe i filen.
+    //
+    // #4847 (ejer-regel 2, 18/9): paa loebsdags-aksen SKAERES `racedRiderIds` med
+    // bindingen. `racedRiderIds` er noeglet paa KALENDERDAGEN (race_results.
+    // imported_at), og en kalenderdag baerer flere loebsdage — uden skaeringen ville
+    // en rytter der koerte paa loebsdag N ogsaa taelle som "racede" paa loebsdag N+1
+    // (samme dato) og faa en udviklings-dag han ikke har koert for. Bindingen er
+    // loebsdags-noeglet og er derfor den praecise mængde.
+    //
+    // #4850 C2: paa loebsdags-aksen er `racedRiderIds` nu selv loebsdags-noeglet
+    // (etape-opslaget), saa skaeringen med bindingen er ikke laengere noedvendig —
+    // og den ville vaere FORKERT: bindingen forsvinder naar loebet er afsluttet
+    // (race_entry_days_rebuild ved status `completed`, spec risiko 1), og saa fik
+    // en rytter i et afsluttet endagsloeb eller paa sidste etape almindelig
+    // traening oven i loebet. "Koerte" goer ham derfor ogsaa BUNDET: loeb ELLER
+    // traening, uanset om bindings-raekken stadig findes.
+    // (rodeToday, raceLoadToday, unknownSlot og boundToday regnes foer Week blocks-placeringen, #8549.)
+    const missingEvidence=[...new Map([...priorDateReports.flatMap(report=>report.missing_evidence??[]),...unresolvedOnThisSlot]
+      .map(slot=>[`${slot.raceId}:${slot.stageNumber}:${slot.gameDay}`,slot])).values()];
+    if (conditionPerDate && rodeToday && !unknownSlot) {
+      const stage = raceDayResult.data.get(rider.id);
+      if (!raceLoadToday || !stageMatchesCanonicalLoad(stage, raceLoadToday, raceLoadRows)) {
+        throw new Error('Missing recorded race load; cannot settle a partially activated date');
+      }
+    }
+    const racedToday = !injuredToday && raceDayDevelopmentOn && rodeToday;
+
+    // #4847 (ejer-regel 2+3, 18/9): BUNDET, men ikke paa en udviklings-loebsdag.
+    // To tilfaelde ender her, og begge skal vaere HVILE, ikke traening:
+    //   · GT-hviledagen — rytteren er inde i et etapeloeb og koerer ikke i dag
+    //     (regel 3: "saa skal han jo bare sove om natten og koere loeb igen").
+    //   · Rytteren KOERTE i dag, men `race_day_development_enabled` er slukket.
+    //     Foer denne aendring gav praecis den tilstand traening oven i loebet —
+    //     regel 2 brudt, og den bug ejeren fandt 18/9 i denne PR.
+    // Resultatet er det samme som en skadet rytters: intet tick, ingen score-raekke,
+    // ingen historik — kun condition/restitution. "Loeb ELLER traening, aldrig begge."
+    // #5267 A (ejer-valg 28/9): bundet, men koerte ikke PAA DENNE loebsdag, og har en
+    // etape paa en anden af datoens loebsdage ⇒ datoens frie loebsdag er traening.
+    // Koerte han paa denne loebsdag (rodeToday), gaelder reglen ovenfor uaendret.
+    // #7737: at a press his stage has not run yet, so an open slot on the date counts too.
+    const plannedFreeField = weekPriority.applied && plannedStageDays.length > 0 && !plannedStageDays.includes(raceDay);
+    const freeSlotOnStageDate = stageDateFree || (!rodeToday && !raceLoadToday && plannedFreeField);
+    const boundRestToday = !injuredToday && !racedToday && boundToday && !freeSlotOnStageDate;
+    const rotationReceipt = stampRotation({
+      rotation, chosen: rotationChoice, raced: racedToday || rodeToday || raceLoadToday,
+      boundRest: boundRestToday, injured: injuredToday, unknown: unknownSlot, fatigueRule: fatigueRuleResult?.stamp,
+    });
+
+    // Pre-tick træthed til skaderisiko-beregning (brug den aktuelle, ikke den næste).
+    // #7737: for a stamped rider rider_condition is provisional, the opening state is the source.
+    const preFatigue = instantRider ? Number(conditionBeforeDate.fatigue ?? 0) : Number(cond.fatigue ?? 0);
+    const preForm = instantRider ? Number(conditionBeforeDate.form ?? 50) : Number(cond.form ?? 50);
+    // #3924 trin 2: pre-tick fremdrift, snapshottet FØR tickResult muterer den —
+    // rapport-linjen bærer den videre (progress_before) så frontend kan udlede
+    // hvor meget af DAGENS bar der kom fra netop dette pas (mørkere segment på
+    // "på vej mod næste point"-baren). Samme kilde som sharedTickArgs.progress
+    // nedenfor, ét sted, så de to aldrig kan divergere.
+    const preProgress = abRow.ability_progress ?? {};
+    // D1: "race" er bevidst IKKE en gyldig DAILY_TRAINING_CONFIG.intensities-nøgle —
+    // DAILY_TRAINING_CONFIG.fatigueLoad["race"] er undefined → nextFatigue's
+    // `?? 0`-fallback giver PRÆCIS D1-semantikken (intet trænings-load, IKKE
+    // rest-intensitetens -14). Samme "??0"-mekanisme injuryRisk() læner sig på
+    // nedenfor (intensity !== "hard" → 0 risiko — ingen trænings-skaderisiko på
+    // løbsdage, se "Åbne designbeslutninger" i PR-body).
+    // #4847: `boundRestToday` faar "rest" — den rigtige restitutions-semantik for en
+    // hviledag inde i et etapeloeb (og for en loebsdag hvor udviklingen er slukket).
+    const effectiveIntensity = raceLoadToday ? 'race' : unknownSlot ? 'unknown_pending' : injuredToday
+      ? "rest"
+      : racedToday
+        ? "race"
+        : boundRestToday
+          ? "rest"
+          : program.intensity;
+
+    // Daglig tick: raske ryttere får ENTEN en normal træningsdag ELLER (racede i
+    // dag) en race-udviklings-dag — GENSIDIGT UDELUKKENDE grene i samme if/else,
+    // så dobbelt-kredit er umulig by construction (#3459 D2). Skadede ryttere får
+    // ingen af delene (no gains, program.intensity/training_plans RØRES ALDRIG —
+    // G5-invarianten).
+    // #4847: `boundRestToday` er den TREDJE gren — samme udfald som skadet (intet
+    // tick), men en anden grund. Den staar i betingelsen og ikke som en tom
+    // tick-type, saa "loeb ELLER traening" er umuligt at bryde by construction.
+    // Datoens slots kan afregnes ude af loebsdags-raekkefoelge (tryk, etape, aften): loebenummeret
+    // (xp_slot_seq) afgoer, hvilket slot var datoens foerste, og hvilken raekke frontend viser sidst.
+    const xpDateStart = developmentXp ? xpDateStartFromRows([
+      ...(useRaceDayKey && conditionPerDate ? dateReceipts.filter((row) => row.rider_id === rider.id
+        && row.tick_date === tickDate && row.game_day !== raceDay).map((row) => row.report ?? null) : []),
+      ...sameDateRunReports.filter((row) => row.rider_id === rider.id),
+    ]) : null;
+    let tickResult = null;
+    if (!injuredToday && !boundRestToday && !unknownSlot && age != null) {
+      const condMult = conditionMultiplier(conditionPerDate ? conditionBeforeDate : { form: Number(cond.form ?? 50), fatigue: preFatigue });
+      // #6210: datoens tidligere gevinster for rytteren, paa tvaers af datoens loebsdage og
+      // stier. Paa loebsdags-aksen ogsaa dato-kvitteringerne; kalenderdags-stien (flag slukket,
+      // rollback eller loebsdags-fallback, Codex P1) kun datoens tidligere tick-rapporter.
+      const dateUsedGains = () => sumDateGains([
+        ...(useRaceDayKey && conditionPerDate ? dateReceipts.filter((row) => row.rider_id === rider.id
+          && row.tick_date === tickDate && row.game_day !== raceDay).map((row) => row.report) : []),
+        ...sameDateRunReports.filter((row) => row.rider_id === rider.id),
+      ]);
+      // #6110 taendingsliste pkt. 2 (#8210): bjaelken ved datoens start og point, der allerede er
+      // betalt fra den paa datoen, fra de samme tidligere raekker som datoreglen. Ingen = datoens foerste tick.
+      // Fælles parametre for begge tick-typer — samme program/condition/staff/
+      // facility/academy-kæde uanset kilde (design-krav: skrivestien er blind
+      // for kilden, se applyRaceDevelopmentTick's docblok).
+      const sharedTickArgs = {
+        riderId: rider.id,
+        dateStr: tickDate,
+        age,
+        abilities,
+        caps: tickCaps,
+        progress: preProgress,
+        program,
+        conditionMult: condMult,
+        bonus,
+        potentiale: rider.potentiale,
+        // ── TRIN 5 (#3709, beslutning 13, ejer 14/8): ÉN MODEL ────────────────
+        // `hardDailyCap` og `academyRateMult` er FJERNET. Begge fandtes kun for
+        // at bremse en model der mættede: da hver evne nåede sit loft inden for
+        // karrieren under alle indstillinger, var akademi-alderens høje rate en
+        // spike der skulle dæmpes. Trin 4 fjerner mætningen ved roden — rolle-
+        // raten gør at ryttere ikke længere NÅR deres lofter — og så bremser de
+        // to knapper ikke længere en fejl, de bremser bare væksten.
+        //
+        // ATTRIBUTIONEN GØR DETTE BÆRENDE, IKKE OPRYDNING. Målt: beholdes
+        // akademiets 1/3-dæmpning oven på trin 4, falder kandidatens
+        // rating-median fra 28 til 22 — altså langt UNDER dagens 27, for alle.
+        // Trin 4 og 5 er derfor ét ship; trin 5 kan ikke udskydes uden at ramme
+        // spillerne med et midlertidigt fald.
+        //
+        // Akademiet adskiller sig herefter KUN ved `youthMultiplier` (1,50 ved
+        // 16 år, aftagende til 1,00 ved 22) — som `dailyAbilityDelta` allerede
+        // ganger ind selv. `computeAcademySeasonCeiling` var i forvejen ude af
+        // produktionsstien (#2437 satte tickCaps = caps).
+        // #3709 trin 4: anlægget sendes med, så rolle-raten kan slås op pr. evne.
+        primaryType: rider.primary_type,
+        secondaryType: rider.secondary_type,
+        // Plan B (#1441): facilitets-magnitude + chef-specialisering. riderLevel
+        // (u23/senior — #2529) styrer chefens niveau-affinitets-match pr. rytter.
+        staff: trainingStaff,
+        facilityTier: trainingFacilityTier,
+        riderLevel: riderLevelBand({ is_academy: rider.is_academy, age }),
+        // ── #4846 (fase B2) ──────────────────────────────────────────────────
+        // Alle tre er null/undefined naar flaget er off ⇒ dailyTraining.js
+        // falder tilbage til dato-seed, cfg.daysPerSeason og Infinity-loftet,
+        // altsaa BIT-IDENTISK med foer.
+        tickSeedKey,
+        budgetDivisor,
+        hardDailyCap,
+        // #3564: baade traeningsdagen og loebsdagen (applyDailyTick nedenfor) faar kurven.
+        curveB,
+        curveBTransition: riderCurveBTransition, // #7382
+        developmentXp, // #6110: null = dagens model
+        // #6110: datoens kvitteringer under XP (bar_paid); ingen graense pr. dato efter G3a (#8520). Kun med XP, saa dagens model er uroert.
+        // #6110 (ejervalg B 19/11): ogsaa paa rytterens foerste XP-dato, naar han ikke udviklede sig paa startdatoen.
+        ...(developmentXp ? { xpDateUsedGains: dateUsedGains(), xpStoredBarPayout: developmentXpIgnition === true || xpPayoutRiderIds?.has(rider.id) === true, xpDateStart: xpDateStart?.dateStart ?? null,
+          // #6110 G3a (#8520): potentialet P og traetheden ved datoens start til XP-afstanden og traetheden.
+          xpRider: { ceiling: rider.talent_ceiling == null ? null : Number(rider.talent_ceiling), fatigue: preFatigue } } : {}),
+      };
+      if (racedToday) {
+        // #4850 variant A (ejer 24/9, S1 valgt efter simuleringen i #5640):
+        // loebsdagen er et MELLEM-PAS paa etapens profil-evner, koert gennem den
+        // samme applyDailyTick som en traeningsdag. Rytterens PLAN er ikke input
+        // (ejer-dom 24/8): programmet bygges kun af profilen (raceDayProgram), saa
+        // en hvile-plan giver stadig udvikling af at koere loeb. +1-loftet sendes
+        // ALTID paa loebs-grenen, ogsaa paa den gamle kalenderdags-sti, hvor
+        // hardDailyCap ellers er undefined. Profil-fallback 'rolling' er sat ovenfor.
+        //
+        // #6641 (variant B, ejer 24/9): dagens intention ganges sidst i kaeden via
+        // applyDailyTick's ekstra multiplikator-led (default 1,0). Kun paa loebsdags-
+        // aksen; ingen intention giver 1,0 = variant A.
+        tickResult = applyDailyTick({
+          ...sharedTickArgs,
+          program: raceDayProgram(racedRiderProfileByRider.get(rider.id) ?? RACE_DAY_FALLBACK_PROFILE),
+          hardDailyCap: TRAINING_RACE_DAY_CONFIG.abilityGainCapPerRaceDay,
+          academyRateMult: raceDayIntentionYieldMultiplier(raceDayEffortByRider.get(rider.id)),
+          ...withRaceDayRoleYieldXp(developmentXp, developmentTickArgs({ developmentScoreB, raceCatchUp, dayKey: seedScope, tickArgs: sharedTickArgs, racedToday: true, profileType: racedRiderProfileByRider.get(rider.id) }), // #6950
+            { params: raceRoleYield, profileType: racedRiderProfileByRider.get(rider.id), role: raceDayRoleByRiderMap.get(rider.id), catalogV3: catalogV3On }), // #5950, #6110 R15b: holdets katalog
+        });
+      } else {
+        // K-2: a released slot changes the race day of the pass, not its training draw.
+        const rotationSeed = rotationReceipt?.advanced ? `${tickDate}|rotation|${rotationChoice.trained}` : null;
+        const trainingTickArgs = rotationSeed ? { ...sharedTickArgs, tickSeedKey: rotationSeed } : sharedTickArgs;
+        tickResult = applyDailyTick({ ...trainingTickArgs, ...developmentTickArgs({ developmentScoreB, raceCatchUp, dayKey: rotationSeed ?? seedScope, tickArgs: trainingTickArgs }),
+          ...(trainNowBonusRiderIds.has(rider.id) ? { trainNowBonus: true } : {}) }); // #6950
+      }
+      // #6500 D6: ikke-managerhold beholder tick'ets score, status og
+      // traeningsscore-detalje, men evnerne og fremdriften staar stille. Ved at
+      // nulstille DET HER (i stedet for at springe tick'et over) er form, traethed,
+      // skade og scoren bit-identiske med et managerhold, og alle nedstroems
+      // forbrugere (patch, historik, rapport) ser automatisk "ingen gevinst".
+      if (!developmentAllowed) {
+        tickResult = { ...tickResult, abilities: { ...abilities }, gains: {}, progress: preProgress };
+      } else if (developmentXp) {
+        // #6110 R16 (ejervalg 16/11): under XP gaelder hoejst +2 pr. evne pr. dato inde i
+        // tick'et (xpDateUsedGains ovenfor); resten staar paa bjaelken, saa der er intet at
+        // klippe og ingen kvittering her. Taendingsnatten udbetaler gemt fremgang helt.
+      } else if (!capPerDateOn) {
+        // #6210-flaget slukket: ingen dato-loft (bit-identisk med foer #7075).
+      } else {
+        // #6210: maks +1 pr. evne pr. dato for dagens model og kurve B. Et ikke-managerhold
+        // (ovenfor) faar ingen gevinst, saa vaernet er kun noedvendigt her.
+        tickResult = capTickGainsPerDate({ tickResult, abilities, usedGains: dateUsedGains() });
+      }
+    }
+
+    // Træthed + form for næste dag. #3459 D3: recoveryBase/recoveryFraction følger
+    // race_day_engine_enabled — udeladt (flag off) = CONDITION_CONFIG's status quo
+    // (bit-identisk); on = RACE_DAY_ENGINE_RECOVERY_CONFIG (4.5/0.15, empirisk valgt).
+    //
+    // #4277: BEVIDST `raceDayEngineOn`, ikke udviklings-flagget. Restitutions-
+    // konstanterne er kalibreret mod HELE populationens træthedsfordeling (median
+    // 57 mod 67 med de gamle tal), ikke mod løbsdags-udviklingen. At slukke
+    // udviklingen må ikke rulle dem tilbage — det var netop koblingen der gjorde
+    // "sluk udviklingen for S3" umulig før dette split.
+    // #7737: on the last free race day of an instant press every missing race day is an open
+    // race slot. His form and fatigue are then counted now, with the stage load still to come.
+    // #7982 (Fable-dom 15/11): the race session writes NO provisional condition. rider_condition stays
+    // the date's opening, and every reader already adds the date's unconsumed stage loads on top
+    // (riderFatigueNow), so a provisional value would count the stage twice. Closing is unchanged.
+    const provisionalNow = countsProvisionalNow({ instantRider, instantPress, settlesCondition, dateDays, raceDay, dateReceiptOn, unresolvedSlots });
+    const conditionCounted = settlesCondition || provisionalNow;
+    const hasLoadOn = (day) => canonicalLoadRows.some(load=>load.rider_id===rider.id&&load.game_day===day);
+    let settleIntensities = !conditionCounted ? null : instantRider
+      ? dateDays.map(day => day === raceDay ? effectiveIntensity : hasLoadOn(day) ? 'race' : dateReceiptOn(day)?.report?.intensity ?? 'race')
+      : [...priorDateReports.map(report=>canonicalLoadRows.some(load=>load.rider_id===rider.id&&load.game_day===report.game_day)?'race':report.intensity),effectiveIntensity];
+    if (rotationReceipt && settlesCondition && !settleIntensities.includes("race")) {
+      const reports = [...riderRotationReceipts.map((row) => row.report), { rotation: rotationReceipt, intensity: effectiveIntensity }];
+      if (reports.length === dateDays.length && reports.every((report) => report?.rotation?.advanced)) {
+        settleIntensities = reports.sort((a, b) => a.rotation.order - b.rotation.order).map((report) => report.intensity);
+      }
+    }
+    const settleRaceLoads = conditionCounted ? dateDays.map(day => Number(canonicalLoadRows.find(row => row.rider_id === rider.id && row.game_day === day)?.load ?? 0)) : null;
+    // #7737 (ejer 10/11): et aabent loebsfelt i den foreloebige opgoerelse giver hverken
+    // belastning eller restitution, foer loebet er koert. Aftenens opgoerelse har ingen aabne felter.
+    const pendingRaceSlots = provisionalNow && !settlesCondition
+      ? dateDays.map((day, i) => settleIntensities[i] === 'race' && day !== raceDay && !hasLoadOn(day))
+      : null;
+    const countedCondition = conditionCounted ? settleTrainingDateCondition({
+      riderId: rider.id, dateStr: tickDate, condition: conditionBeforeDate,
+      intensities: settleIntensities,
+      raceLoads: settleRaceLoads,
+      pendingRaceSlots,
+      // #7801: skaderisikoen pr. felt paa trætheden lige nu foer feltet (kun med kontakten).
+      riskFatigues: fatigueNowOn ? slotFatiguesNow({
+        openingFatigue: Number(conditionBeforeDate.fatigue ?? 0), intensities: settleIntensities, raceLoads: settleRaceLoads,
+        recoveryAbility: Number(abRow.recovery ?? 50), medicalBonus: teamMedicalBonus,
+      }) : null,
+      recoveryAbility: recoveryBeforeDate,
+      recoveryConfig: raceDayEngineOn ? RACE_DAY_ENGINE_RECOVERY_CONFIG : {},
+      modelV2: conditionModelV2On,
+      medicalBonus: teamMedicalBonus,
+      raceDateTrainingDay: raceDateTrainingDayOn,
+    }) : null;
+    // A provisional count carries only form and fatigue; its injury roll is never used.
+    const dailyCondition = settlesCondition ? countedCondition : null;
+    const provisionalCondition = provisionalNow ? countedCondition : null;
+    const newFatigue = conditionPerDate ? (dailyCondition?.fatigue ?? preFatigue) : nextFatigue({
+      fatigue: preFatigue,
+      intensity: effectiveIntensity,
+      recoveryAbility: abilities.recovery ?? 50,
+      ...(raceDayEngineOn ? RACE_DAY_ENGINE_RECOVERY_CONFIG : {}),
+    });
+    const newForm = conditionPerDate ? (dailyCondition?.form ?? preForm) : nextForm({ form: Number(cond.form ?? 50), fatigue: newFatigue });
+
+    // Ny skade? (kun for raske ryttere, baseret på PRE-tick træthed)
+    let newInjuredUntil = cond.injured_until ?? null;
+    let newInjuryCause = cond.injury_cause ?? null;
+    let injuryDays = 0;
+    let newlyInjured = false;
+    // #5462: loebsdags-sandheden. Kun relevant paa loebsdags-aksen; paa den gamle sti
+    // forlader ingen af de tre vaerdier denne blok (ingen kolonner skrives).
+    let newInjuryEndGameDay = cond.injury_end_game_day ?? null;
+    let newInjurySeasonId = cond.injury_season_id ?? null;
+    // A previous season's coordinate cannot be looked up on the new axis.
+    // Keep injured_until as the conservative calendar fallback.
+    if (useRaceDayKey && newInjurySeasonId !== seasonId) {
+      newInjuryEndGameDay = null;
+      newInjurySeasonId = null;
+    }
+
+    // #7737: injury and illness are only rolled when the date closes, never at the press,
+    // and from the race day the date closes on: a stamped rider's race slot can be earlier.
+    const injuredAtSettlement = instantRider ? isInjuredOnRaceDay({ condition: cond, seasonId, gameDay: settleGameDay, tickDate }) : injuredToday;
+    if (!injuredAtSettlement) {
+      const risk = conditionPerDate ? (dailyCondition?.risk ?? 0) : injuryRisk({ intensity: effectiveIntensity, fatigue: preFatigue });
+      if (risk > 0) {
+        // #4846 A3: skade-rullet seedes paa SAMME scope som traenings-stoejen.
+        // Med dato-seed ville to loebsdage samme kalenderdag give identisk
+        // skade-udfald; rollInjury bruger `dateStr` udelukkende som seed-hale,
+        // saa scopet kan skiftes her uden at roere riderCondition.js.
+        // #5462 (ejer-laast 15/9, §13.3 pkt. 7): VARIGHEDEN er nu i LOEBSDAGE paa
+        // loebsdags-aksen, skaleret med saesonens loebsdage pr. kalenderdato
+        // (ejer-valg 22/9). De efterfoelgende skalerede ticks mistes.
+        // `injured_until` udledes af den
+        // efter loekken (ÉT batch-opslag for hele holdets nye skader); indtil da staar
+        // kalenderdagen som fallback, saa en skade ALTID bliver skrevet, ogsaa hvis
+        // kalenderopslaget ikke kan svare.
+        const roll = conditionPerDate ? dailyCondition.injury : rollInjury({ riderId: rider.id, dateStr: seedScope, risk });
+        if (roll.injured) {
+          injuryDays = roll.days;
+          newlyInjured = true;
+          // Skaden starter EFTER dagens session (inkl. i morgen og frem).
+          newInjuredUntil = addDaysToDate(tickDate, roll.days);
+          newInjuryCause = "training_overload";
+          if (useRaceDayKey) {
+            newInjuryEndGameDay = injuryEndGameDay({ gameDay: settleGameDay, days: roll.days, seasonNumber });
+            newInjurySeasonId = newInjuryEndGameDay == null ? null : seasonId;
+          }
+        }
+      }
+    }
+
+    // Ryd skade når den er passeret.
+    if (useRaceDayKey) {
+      // #5462: paa loebsdags-aksen afgoeres raskmeldingen af LOEBSDAGEN naar den
+      // findes — ellers af datoen, praecis som foer. En skade fra FOER flippet har
+      // ingen loebsdag og loeber derfor faerdig paa kalenderdage (overgangs-reglen:
+      // ingen igangvaerende skade skifter betydning tavst).
+      //
+      // `!newlyInjured` er med HER og bevidst IKKE paa den gamle sti nedenfor: en
+      // rytter hvis skade udloeb i gaar, og som bliver skadet igen i dag, faar paa
+      // den gamle sti sin friske skade nulstillet af dette led (fejl der er aeldre
+      // end #5462 — se slutrapportens out-of-scope-fund). Flag off skal vaere
+      // bit-identisk, saa den bliver staaende som den er.
+      if (!newlyInjured && cond.injured_until
+        && !isInjuredOnRaceDay({ condition: cond, seasonId, gameDay: settleGameDay, tickDate })) {
+        newInjuredUntil = null;
+        newInjuryCause = null;
+        newInjuryEndGameDay = null;
+        newInjurySeasonId = null;
+      }
+    } else if (cond.injured_until && cond.injured_until < tickDate) {
+      newInjuredUntil = null;
+      newInjuryCause = null;
+    }
+
+    // #6938: sygdom (efter oprydningen af en udloebet skade, saa den ikke nulstilles). Kun for en
+    // rask rytter, der ikke blev skadet i dag. Stimen regnes paa de
+    // afregnede dage foer i dag plus dagens traethed efter afregningen (conditionIllness.js).
+    let illnessDays = 0;
+    // Codex #7178: kun paa datoens afregnende tick (samme gate som conditionUpserts), ellers
+    // skrives en sygdom i rapporten paa et tick hvor tilstanden ikke afregnes.
+    if (illnessOn && (!conditionPerDate || settlesCondition) && !injuredAtSettlement && !newlyInjured) {
+      const illness = assessIllness({ riderId: rider.id, dateStr: instantRider ? raceDaySeedKey({ seasonId, gameDay: settleGameDay }) : seedScope, fatigues: [newFatigue, ...(illnessHistoryByRider.get(rider.id) ?? [])], medicalBonus: teamMedicalBonus });
+      if (illness.ill) {
+        illnessDays = illness.days;
+        newlyInjured = true;
+        newInjuredUntil = addDaysToDate(tickDate, illness.days);
+        newInjuryCause = "illness";
+        if (useRaceDayKey) {
+          newInjuryEndGameDay = injuryEndGameDay({ gameDay: settleGameDay, days: illness.days, seasonNumber });
+          newInjurySeasonId = newInjuryEndGameDay == null ? null : seasonId;
+        }
+      }
+    }
+
+    // Saml ability-patch: gains fra tick + opdateret progress + evt. initierede caps.
+    const abilityPatch = {};
+    if (tickResult) {
+      // Skriv de opdaterede abilities tilbage (kun dem der faktisk steg).
+      for (const k of VISIBLE_ABILITIES) {
+        if (tickResult.abilities[k] !== abilities[k]) {
+          abilityPatch[k] = tickResult.abilities[k];
+        }
+      }
+      // #6500: ikke-managerhold skriver ingen ability_progress (fremdriften er frosset).
+      if (developmentAllowed) abilityPatch.ability_progress = tickResult.progress;
+    }
+    if (capsChanged) {
+      abilityPatch.ability_caps = caps;
+    }
+    // #2437: season_budget_baseline/season_budget_season skrives IKKE længere —
+    // sæson-loftet er fjernet (se blok-kommentaren ved tickCaps ovenfor). Kolonnerne
+    // er droppet fra skemaet (#2590, database/2026-07-19-drop-season-budget-cols.sql).
+    if (Object.keys(abilityPatch).length > 0) {
+      abilityUpdates.push({ riderId: rider.id, patch: abilityPatch });
+    }
+
+    // #2000 Udvikling-fane: snapshot den fulde post-tick evnevektor de dage rytteren
+    // FAKTISK fik en evne-gevinst (mindst én VISIBLE_ABILITIES-nøgle i patchen — ikke
+    // bare progress/caps). Flade dage springes over; Recharts connectNulls + season-/
+    // baseline-punkter holder kurven sammenhængende. Persisteres best-effort i Phase 2.
+    if (tickResult && VISIBLE_ABILITIES.some((k) => k in abilityPatch)) {
+      const snapshot = {};
+      for (const k of VISIBLE_ABILITIES) snapshot[k] = tickResult.abilities[k];
+      historyRows.push({
+        rider_id: rider.id,
+        snapshot_date: tickDate,
+        source: "daily_training",
+        season_number: seasonNumber,
+        abilities: snapshot,
+      });
+      // #4846: paa loebsdags-aksen skrives snapshottet OGSAA til soesterbordet, som
+      // har (rider_id, season_id, game_day, source) som noegle. Den gamle tabel
+      // beholder sin kalenderdags-noegle — hele vaerditrend-/rating-laesesiden
+      // (riderValueTrend, proRiderHistory, marketValueSundaySweep,
+      // riderRatingTrajectory) haenger paa den, og en divisionsafhaengig takt dér
+      // ville give systematisk forskellige kurver mellem D1 og D4 (spec §3.2).
+      if (useRaceDayKey) {
+        raceDayHistoryRows.push({
+          rider_id: rider.id,
+          season_id: seasonId,
+          game_day: raceDay,
+          source: racedToday ? "race_development" : "daily_training",
+          season_number: seasonNumber,
+          snapshot_date: tickDate,
+          abilities: snapshot,
+        });
+      }
+    }
+
+    // ── #4851: traeningsscoren for dagens pas ────────────────────────────────
+    // ÉN raekke pr. rytter pr. pas. Skrivningen sker i SAMME kald som tick'et
+    // (Phase 2 nedenfor), bag samme reservation/mutex som resten af dagen, saa
+    // en score aldrig kan staa uden det tick den beskriver.
+    //
+    // Tre tilstande, praecis som spec §4.4 kraever:
+    //   hviledag / skadet   ⇒ INGEN raekke (der var intet pas at maale)
+    //   loebsdag            ⇒ raekke med score NULL + was_race_day (fladen: "loeb")
+    //   traeningsdag        ⇒ raekke med tallet 1-99 + de stoerste bidrag
+    // `intention` er NULL i fase A: race_entries har ingen intentions-kolonne
+    // endnu (#4632). Kolonnen findes for at den kan udfyldes uden migration.
+    const scoreDetail = tickResult?.trainingScore ?? null;
+    if (scoreDetail) {
+      scoreRows.push({
+        rider_id: rider.id,
+        team_id: teamId,
+        season_id: seasonId,
+        tick_date: tickDate,
+        game_day: useRaceDayKey ? raceDay : null,
+        score: racedToday ? null : scoreDetail.score,
+        session: scoreDetail.session,
+        day_type: scoreDetail.dayType,
+        was_race_day: racedToday,
+        intention: null,
+        contributions: racedToday ? null : scoreDetail.contributions,
+        // #7947: det koerte niveau til aldringsbremsen; kun med kontakten on (off = samme raekke).
+        ...(effortLevelsOn ? { intensity: racedToday ? null : executedEffortForScore(program.intensity) } : {}),
+      });
+    } else if (boundRestToday && rodeToday) {
+      // #4847: rytteren KOERTE en etape, men fik intet tick fordi udviklingen er
+      // slukket. Uden denne raekke ville traeningsfladen vise et HUL netop paa de
+      // dage hvor der skete mest — spec par. 4.4's tre tilstande kraever "loebsdag
+      // ⇒ raekke med score NULL + was_race_day". `session`/`day_type` er NULL:
+      // han koerte ikke et pas, og kolonnerne er nullable netop til det.
+      // En GT-HVILEDAG (boundRestToday uden rodeToday) faar bevidst INGEN raekke —
+      // det er "hviledag" i de tre tilstande, ikke "loebsdag".
+      scoreRows.push({
+        rider_id: rider.id,
+        team_id: teamId,
+        season_id: seasonId,
+        tick_date: tickDate,
+        game_day: raceDay,
+        score: null,
+        session: null,
+        day_type: null,
+        was_race_day: true,
+        intention: null,
+        contributions: null,
+      });
+    }
+
+    // Gennembruds-detalje (#1305 polish): faktisk tal-spring pr. gevinst, så
+    // rapporten kan vise "71 → 72" frem for flad "+1". from = pre-tick, to = post-tick.
+    const gainsDetail = {};
+    if (tickResult) {
+      for (const [ability, n] of Object.entries(tickResult.gains)) {
+        if (n > 0) {
+          gainsDetail[ability] = { from: abilities[ability] ?? 0, to: tickResult.abilities[ability] };
+        }
+      }
+    }
+
+    // Condition upsert (altid — fatigue/form ændrer sig selv på hviledage).
+    // #5462: de tre loebsdags-kolonner sendes KUN paa loebsdags-aksen. Flag off er
+    // dermed bit-identisk helt ned i payloaden — upsert-stien roerer kun de kolonner
+    // den faar med, saa en eksisterende raekkes loebsdags-felter er ogsaa urørte.
+    if (conditionPerDate && settlesCondition) settlingRiderIds.add(rider.id);
+    if (provisionalCondition) conditionUpserts.push({ rider_id: rider.id, form: provisionalCondition.form, fatigue: provisionalCondition.fatigue, provisional: true });
+    if (!conditionPerDate || settlesCondition) conditionUpserts.push({
+      rider_id: rider.id,
+      form: newForm,
+      fatigue: newFatigue,
+      injured_until: newInjuredUntil,
+      injury_cause: newInjuryCause,
+      updated_at: now.toISOString(),
+      ...(useRaceDayKey
+        ? {
+          injury_end_game_day: newInjuryEndGameDay,
+          injury_season_id: newInjurySeasonId,
+          // Denormaliseret rest, opfrisket ved HVERT tick fra den absolutte
+          // sandhed (slut-loebsdagen). Et misset tick selvheler derfor paa det
+          // naeste; feltet er aldrig en nedtaelling der kan drive.
+          injury_race_days_left: newInjuryEndGameDay == null
+            ? null
+            : injuryRaceDaysLeft({ endGameDay: newInjuryEndGameDay, currentGameDay: settleGameDay }),
+        }
+        : {}),
+    });
+
+    // Rapport-linje pr. rytter.
+    reportRiders.push({
+      rider_id: rider.id,
+      ...(trainNowBonusRiderIds.has(rider.id) ? { train_now_bonus: true } : {}),
+      ...(raceSessionRiderIds?.has(rider.id) ? { race_session_7982: true } : {}),
+      name: `${rider.firstname ?? ""} ${rider.lastname ?? ""}`.trim(),
+      ...(conditionPerDate ? { condition_before_date: conditionBeforeDate,condition_observed:cond,recovery_before_date:recoveryBeforeDate } : {}),
+      ...(instantRider ? { expected_date_receipt_days: dateReceipts
+        .filter(receipt => receipt.rider_id === rider.id && receipt.tick_date === tickDate && dateDays.includes(Number(receipt.game_day)))
+        .map(receipt => Number(receipt.game_day)).sort((a, b) => a - b) } : {}),
+      ...(conditionPerDate ? {missing_evidence:missingEvidence,settlement_status:missingEvidence.length?'needs_reconciliation':'complete'} : {}),
+      score: tickResult?.score ?? 0,
+      gains: tickResult?.gains ?? {},
+      gains_detail: gainsDetail,
+      // #6110 (ejervalg B 19/11): udviklingen koerte under XP i dag. Rytterens foerste saadanne dato
+      // udbetaler hans gemte fremgang helt (developmentXpFirstDate.js). Kun med XP (dagens model uroert).
+      ...(developmentXp && developmentAllowed && tickResult ? { xp_developed: true } : {}),
+      // #6110 (ejervalg 19/11, forbehold 4): rytteren stod paa et managerhold paa XP-startdatoen.
+      // Kun de ryttere kan faa den gemte fremgang udbetalt paa deres foerste XP-dato; ogsaa naar
+      // de var skadede den nat (kvitteringen skrives uden udviklings-tick).
+      ...(developmentXp && developmentAllowed && developmentXpIgnition === true ? { xp_ignition_manager: true } : {}),
+      // #6110 taendingsliste pkt. 2 (#8210): XP tjent paa dette slot, hele point betalt fra bjaelken
+      // (XP gemt foer datoen) og bjaelken i XP efter slottet ("x af y XP"). Kun under XP for et
+      // managerhold; dagens model og slukket kontakt skriver intet nyt (bit for bit som i dag).
+      ...(developmentXp && developmentAllowed ? (() => {
+        // Hele tal som i visningen (H6b/X9), og kun evner med XP paa slottet eller en bjaelke.
+        const xp = roundedXp(tickResult?.xp);
+        const barAfter = tickResult?.progress ?? preProgress;
+        const only = new Set([...Object.keys(xp), ...Object.keys(barAfter ?? {}).filter((a) => Number(barAfter[a]) > 0)]);
+        return {
+          xp,
+          bar_paid: tickResult?.barPaid ?? {},
+          xp_bar: xpBarsFor(tickResult?.abilities ?? abilities, barAfter, developmentXp, { only }),
+          xp_slot_seq: xpDateStart?.seq ?? 1,
+        };
+      })() : {}),
+      // #6210: point udskudt til naeste dato af dato-loftet (kun naar det bandt).
+      ...(tickResult?.capped_by_date ? { gains_deferred_by_date_cap: tickResult.capped_by_date } : {}),
+      // #3924 trin 2: pre-tick fremdrift — kun til frontend-udledning af dagens
+      // bidrag til "på vej mod næste point"-baren, aldrig til ny trænings-logik.
+      progress_before: preProgress,
+      progress_after: tickResult?.progress ?? preProgress,
+      status: unknownSlot ? 'unknown_pending' : tickResult?.status ?? "rest",
+      form: newForm,
+      fatigue: newFatigue,
+      fatigue_delta: newFatigue - preFatigue,
+      injured: injuredToday || newlyInjured,
+      injury_days: injuryDays,
+      // #6938: syg i dag (loebsdage ude). Kun naar sygdom er taendt; 0 ellers.
+      ...(illnessDays > 0 ? { illness_days: illnessDays } : {}),
+      focus: program.focus,
+      intensity: effectiveIntensity,
+      focus_source: plan ? "plan" : "auto",
+      // #3459 D1 — additivt rapport-felt (fremtidig UI, jf. spec V3 "Løbsdag —
+      // dagens træning erstattes af løbet"). false når flag off (bit-identisk
+      // datamodel, ingen eksisterende consumer læser feltet endnu).
+      race_day: racedToday,
+      // #4847 (ejer-regel 3): rytteren er BUNDET til et loeb paa denne loebsdag —
+      // enten fordi han koerer, eller fordi han er inde i et etapeloebs spaend
+      // (GT-hviledag). Additivt rapport-felt, altid false paa den gamle sti.
+      bound_race_day: boundToday,
+      // #4846: hvilken loebsdag ticket hoerer til. null paa den gamle sti.
+      game_day: useRaceDayKey ? raceDay : null,
+      // #8549: hvilket pas feltet koerte under Week blocks (kun naar reglen gjaldt; off = intet felt).
+      ...(weekPriority.applied && weekPriority.sourceSlot != null && !rodeToday && !raceLoadToday
+        && !unknownSlot && !injuredToday && !boundRestToday ? { source_slot: weekPriority.sourceSlot } : {}),
+      ...(rotationReceipt ? { rotation: rotationReceipt } : {}),
+      // #8592: markeringen af datoens valg i feltet (fx "race", saa skaermen kan sige, at loebet vandt).
+      ...(dateOverride ? { date_override: overrideStamp({ override: dateOverride, raced: racedToday || rodeToday || !!raceLoadToday,
+        boundRest: boundRestToday, injured: injuredToday, unknown: unknownSlot, fatigueRule: fatigueRuleResult?.stamp, applied: !!dateOverrideProgram }) } : {}),
+      // #4854: kun naar holdet har regler; stemplet kun naar programmet faktisk koertes.
+      ...(fatigueRuleResult ? {
+        fatigue_rule: fatigueRuleResult.stamp && !raceLoadToday && !unknownSlot && !injuredToday && !racedToday && !boundRestToday
+          ? fatigueRuleResult.stamp : null,
+      } : {}),
+    });
+  }
+  return { abilityUpdates, conditionUpserts, reportRiders, historyRows, raceDayHistoryRows, scoreRows, settlingRiderIds };
 }

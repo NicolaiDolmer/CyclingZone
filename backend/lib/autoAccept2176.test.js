@@ -9,12 +9,15 @@ import assert from "node:assert/strict";
 
 import {
   AUTO_ACCEPT_FLAG_KEY,
+  registerAutoAcceptRoutes,
+  checkAutoAcceptMutation,
   isAutoAcceptEnabled,
   claimTransferUnderTeamLock,
   claimSwapUnderTeamLock,
   getListingPriceUpdateErrorResponse,
   notifyAutoAcceptWatchers,
   autoAcceptAuctionEnd,
+  autoAcceptEndMatches,
   autoAcceptRouteGate,
   countSellerAuctionOutgoing,
   getAutoAcceptDurationIssue,
@@ -169,6 +172,12 @@ test("slukket: transfer-claim er null uden RPC, risikolaesning eller ejerskabssk
   }
 });
 
+test("#6181: claimets pengeafvisning under holdlaasen bliver koeberens eksisterende fejlkode", async () => {
+  const client = fakeSupabase({ flag: "on", respond: () => ({ data: [], error: null }), rpc: () => ({ data: { status: "buyer_insufficient_balance" }, error: null }) });
+  const out = await claimTransferUnderTeamLock(client, { riderId: "R1", sellerTeamId: "A", buyerTeamId: "B", deferRegistration: false, now: new Date("2026-11-10T10:00:00Z"), acquirePatch: {}, activeSeasonNumber: 5, maxRiders: 30, price: 500 });
+  assert.deepEqual(out, { issue: { code: "buyer_insufficient_balance" } });
+});
+
 // ── Taendt kontakt ──────────────────────────────────────────────────────────
 
 test("tilbuds-reglen: bud paa Y eller derover afvises, bud under Y gaar igennem", () => {
@@ -268,6 +277,7 @@ test("RPC-status oversaettes til HTTP-svar med kendte fejlkoder", () => {
   assert.equal(mapSetAutoAcceptPriceResult({ status: "price_changed", auto_accept_price: 5 }).status, 409);
   assert.equal(mapSetAutoAcceptPriceResult({ status: "not_owner" }).status, 403);
   assert.equal(mapSetAutoAcceptPriceResult({ status: "not_above_asking", asking_price: 4 }).body.errorParams.askingPrice, 4);
+  for (const status of ["below_asking", "not_above_asking"]) assert.equal(mapSetAutoAcceptPriceResult({ status, asking_price: 4 }).body.errorCode, "auto_accept_below_asking"); // #2176 ejer 10/11
   assert.throws(() => mapSetAutoAcceptPriceResult({ status: "nope" }), /unexpected status/);
 });
 
@@ -279,7 +289,7 @@ test("taendt: frigivelsen sender gulv og risiko-ryttere til RPC'en og svarer som
   assert.deepEqual(await releaseRiderUnderTeamLock(client, { riderId: "R1", teamId: "A", atRiskRiders }), { data: [{ id: "R1" }] });
   assert.deepEqual(client.rpcCalls, [{
     name: "auto_accept_release_rider",
-    args: { p_rider_id: "R1", p_team_id: "A", p_min_riders: MIN_RIDERS_FOR_RACE, p_at_risk_rider_ids: ["R2"] },
+    args: { p_rider_id: "R1", p_team_id: "A", p_min_riders: 0, p_at_risk_rider_ids: [] },
   }]);
 
   answer = { status: "squad_floor", min_riders: MIN_RIDERS_FOR_RACE };
@@ -326,22 +336,24 @@ test("taendt: start-handleren sender aktiv-tid-sluttid, trup-loft, gulv og risik
     announce: async () => { announced = true; },
   });
   const res = fakeRes();
-  await handler({ params: { id: "L1" }, body: { expected_rider_id: "R1", expected_price: 500_000, duration_minutes: 60 }, team: { id: "B" } }, res);
+  await handler({ params: { id: "L1" }, body: { expected_rider_id: "R1", expected_price: 500_000, duration_minutes: 60,
+    expected_end_at: autoAcceptAuctionEnd(fixedNow, cfg, 60).toISOString() }, team: { id: "B" } }, res);
   assert.equal(res.statusCode, 409);
   assert.equal(res.body.errorCode, "auto_accept_price_changed");
   assert.equal(announced, false);
-  assert.deepEqual(client.rpcCalls, [{ name: "start_auto_accept_auction", args: {
+  assert.deepEqual(client.rpcCalls, [{ name: "start_auto_accept_auction_bid", args: {
     p_listing_id: "L1",
     p_buyer_team_id: "B",
     p_expected_rider_id: "R1",
     p_expected_seller_team_id: "A",
     p_expected_rider_value: { market_value: 1000000, base_value: 1000000, prize_earnings_bonus: 0 },
     p_expected_price: 500000,
+    p_bid_amount: 500000,
     p_duration_minutes: 60,
     p_calculated_end: "2026-11-10T07:30:00.000Z",
     p_max_riders: 30,
-    p_min_seller_riders: 8,
-    p_seller_at_risk_rider_ids: ["R9"],
+    p_min_seller_riders: 0,
+    p_seller_at_risk_rider_ids: [],
     p_now: "2026-11-09T22:30:00.000Z",
   } }]);
 });
@@ -382,7 +394,7 @@ function startValidationFixture({ floorPct = 0 } = {}) {
   const bandErrors = [];
   const handler = makeStartAutoAcceptHandler({ supabase: client,
     getAuctionConfig: async () => DEFAULT_AUCTION_CONFIG, getActiveSeasonNumber: async () => 5,
-    now: () => new Date("2026-11-09T10:00:00Z"), marketState: async () => ({ squad_limits: { max: 30 } }),
+    now: () => START_NOW, marketState: async () => ({ squad_limits: { max: 30 } }),
     atRiskRiders: async () => [], signingAllowed: async () => null, seasonBoundary: async () => null,
     priceBandConfig: async () => ({ floorPct, capMultiple: null }),
     buildPriceBandErrorBody: (issue, options) => { bandErrors.push({ issue, options }); return { errorCode: "auction_start_price_below_floor" }; },
@@ -411,11 +423,15 @@ test("start validation applies the existing market band to the stored listing pr
   assert.equal(client.rpcCalls.length, 0);
 });
 
-const START_REQ = { params: { id: "L1" }, body: { expected_rider_id: "R1", expected_price: 2, duration_minutes: 60 }, team: { id: "B" }, user: { id: "U-buyer" } };
+const START_NOW = new Date("2026-11-09T10:00:00Z");
+const START_REQ = { params: { id: "L1" }, body: { expected_rider_id: "R1", expected_price: 2, duration_minutes: 60,
+  expected_end_at: autoAcceptAuctionEnd(START_NOW, DEFAULT_AUCTION_CONFIG, 60).toISOString() }, team: { id: "B" }, user: { id: "U-buyer" } };
 
-function startedFixture({ flags = { auto_accept_enabled: "on", market_commitment_6181: "on" } } = {}) {
+function startedFixture({ flags = { auto_accept_enabled: "on", market_commitment_6181: "on" }, sellerBeta = true, buyerBeta = true } = {}) {
   const client = fakeSupabase({ flags, respond: table => ({ data: table === "transfer_listings"
     ? { id: "L1", rider_id: "R1", seller_team_id: "A", status: "open", auto_accept_price: 2 }
+    : table === "teams" ? [{ id: "A", user_id: "UA" }, { id: "B", user_id: "UB" }]
+    : table === "users" ? [{ id: "UA", role: "user", is_beta_tester: sellerBeta }, { id: "UB", role: "user", is_beta_tester: buyerBeta }]
     : table === "riders" ? { id: "R1", team_id: "A", market_value: 1000000, base_value: 1000000, prize_earnings_bonus: 0 } : null, error: null }),
     rpc: () => ({ data: { status: "started", auction_id: "AU1", rider_id: "R1", seller_team_id: "A", price: 2 }, error: null }) });
   const identity = [];
@@ -431,6 +447,17 @@ function startedFixture({ flags = { auto_accept_enabled: "on", market_commitment
   return { client, handler, identity, announced };
 }
 
+for (const [sellerBeta,buyerBeta] of [[true,true],[true,false],[false,true],[false,false]]) {
+  test(`beta handler pair ${sellerBeta}/${buyerBeta}: start and negotiation gate match`, async () => {
+    const { client,handler } = startedFixture({ flags:{auto_accept_enabled:"beta",market_commitment_6181:"beta"},sellerBeta,buyerBeta });
+    const issue = await getOfferAutoAcceptIssue(client,{listing:{id:"L1",rider_id:"R1",seller_team_id:"A",status:"open",auto_accept_price:2},buyerTeamId:"B",offerAmount:2});
+    assert.equal(issue?.body.errorCode ?? null,sellerBeta && buyerBeta ? "offer_at_auto_accept_price" : null);
+    const res = fakeRes(); await handler(START_REQ,res);
+    assert.equal(res.statusCode,sellerBeta && buyerBeta ? 201 : 404);
+    assert.equal(client.rpcCalls.filter(call=>call.name==="start_auto_accept_auction_bid").length,sellerBeta && buyerBeta ? 1 : 0);
+  });
+}
+
 test("start afvises, naar pengelaasen er slukket, foer nogen RPC eller opslag ud over kontakterne", async () => {
   for (const off of ["off", false, null]) {
     const { client, handler, identity } = startedFixture({ flags: { auto_accept_enabled: "on", market_commitment_6181: off } });
@@ -442,6 +469,34 @@ test("start afvises, naar pengelaasen er slukket, foer nogen RPC eller opslag ud
     assert.deepEqual(tablesTouched(client), ["app_config", "app_config"]);
     assert.equal(identity.length, 0);
   }
+});
+
+test("beta membership revoked inside SQL returns the existing disabled response", () => {
+  assert.equal(mapStartAutoAcceptResult({status:"disabled"}).status,404);
+  assert.equal(mapSetAutoAcceptPriceResult({status:"disabled"}).status,404);
+  assert.equal(mapStartAutoAcceptResult({status:"disabled"}).body.errorCode,"auto_accept_disabled");
+});
+
+test("beta market transport preserves existing public obligations after auto-price is hidden", async () => {
+  const now = new Date("2026-11-10T10:00:00Z");
+  const client = fakeSupabase({flags:{auto_accept_enabled:"off",market_commitment_6181:"beta"},
+    rpc:name=>({data:name==="auto_accept_release_paid_2176"?{status:"released",rider_id:"R1",payment_handled:true}
+      :{status:"claimed",rider_id:"R1",offered_rider_id:"R1",payment_handled:true},error:null})});
+  const release=await releaseRiderUnderTeamLock(client,{riderId:"R1",teamId:"A",marketBeta:true,fee:30,feePayload:{type:"transfer_out",amount:-30}});
+  assert.equal(release.paymentHandled,true);
+  const claim=await claimTransferUnderTeamLock(client,{riderId:"R1",sellerTeamId:"A",buyerTeamId:"B",now,activeSeasonNumber:null,marketBeta:true});
+  assert.equal(claim.paymentHandled,true);
+  const swap=await claimSwapUnderTeamLock(client,{offeredRiderId:"R1",requestedRiderId:"R2",proposingTeamId:"A",receivingTeamId:"B",now:now.toISOString(),
+    marketBeta:true,dealId:"S1",cash:30,payment:{amount:30}});
+  assert.equal(swap.paymentHandled,true);
+  assert.deepEqual(client.rpcCalls.map(call=>call.name),["auto_accept_release_paid_2176","auto_accept_claim_transfer_paid","auto_accept_claim_swap_paid"]);
+  assert.equal(client.rpcCalls[2].args.p_cash,30);
+});
+
+test("beta final cash refusal is attributed to the existing payer-side error", async()=>{
+  const client=fakeSupabase({flag:"off",rpc:()=>({data:{status:"payer_insufficient_balance",payer_team_id:"B"},error:null})});
+  const result=await claimSwapUnderTeamLock(client,{offeredRiderId:"R1",requestedRiderId:"R2",proposingTeamId:"A",receivingTeamId:"B",marketBeta:true,cash:-30,payment:{amount:30}});
+  assert.equal(result.issue.code,"receiving_insufficient_balance");
 });
 
 test("start: en fejlet laesning af pengelaasen afviser, og ukendt bliver aldrig til taendt", async () => {
@@ -506,7 +561,7 @@ test("foelgere: en fejlet besked til een stopper ikke de andre, en laesefejl kas
 test("fejlteksten paa en listing naevner den rigtige aarsag", () => {
   const auto = getListingPriceUpdateErrorResponse({ code: "23514", message: 'new row for relation "transfer_listings" violates check constraint "transfer_listings_auto_accept_price_check"' });
   assert.equal(auto.status, 400);
-  assert.equal(auto.body.errorCode, "asking_price_not_below_auto_accept");
+  assert.equal(auto.body.errorCode, "asking_price_above_auto_accept");
   const owner = getListingPriceUpdateErrorResponse({ code: "23514", message: "listing_owner_mismatch" });
   assert.equal(owner.status, 409);
   assert.equal(owner.body.errorCode, "rider_state_changed");
@@ -515,13 +570,13 @@ test("fejlteksten paa en listing naevner den rigtige aarsag", () => {
   assert.equal(getListingPriceUpdateErrorResponse(null), null);
 });
 
-test("bytte-claim: slukket laeser kun kontakten; taendt sender begge ben og oversaetter status", async () => {
+test("swap ownership is atomic regardless of the auto-accept flag", async () => {
   const args = { offeredRiderId: "R1", requestedRiderId: "R2", proposingTeamId: "A", receivingTeamId: "B",
     deferRegistration: true, now: "2026-11-09T10:00:00.000Z", offeredPatch: { squad: "senior" }, requestedPatch: {} };
-  const off = fakeSupabase({ flag: "off" });
-  assert.equal(await claimSwapUnderTeamLock(off, args), null);
-  assert.deepEqual(tablesTouched(off), ["app_config"]);
-  assert.equal(off.rpcCalls.length, 0);
+  const off = fakeSupabase({ flag: "off", rpc: () => ({ data: { status: "claimed", offered_rider_id: "R1" }, error: null }) });
+  assert.deepEqual(await claimSwapUnderTeamLock(off, args), { data: { id: "R1" } });
+  assert.deepEqual(tablesTouched(off), []);
+  assert.equal(off.rpcCalls[0].name, "auto_accept_claim_swap");
 
   const on = fakeSupabase({ flag: "on", rpc: () => ({ data: { status: "claimed", offered_rider_id: "R1" }, error: null }) });
   assert.deepEqual(await claimSwapUnderTeamLock(on, args), { data: { id: "R1" } });
@@ -537,8 +592,108 @@ test("bytte-claim: slukket laeser kun kontakten; taendt sender begge ben og over
   await assert.rejects(claimSwapUnderTeamLock(odd, args), /unexpected status/);
 });
 
+for (const marketBeta of [false, true]) {
+  test(`#8034: swap claim preserves club capacity errors in ${marketBeta ? "paid" : "legacy"} mode`, async () => {
+    const client = fakeSupabase({ rpc: () => ({
+      data: null, error: { code: "23514", message: "club_roster_full", details: "A" },
+    }) });
+    const result = await claimSwapUnderTeamLock(client, {
+      offeredRiderId: "R1", requestedRiderId: "R2", proposingTeamId: "A", receivingTeamId: "B",
+      marketBeta, now: "2026-11-24T10:00:00.000Z",
+    });
+    assert.deepEqual(result, { issue: { code: "swap_club_roster_full", teamId: "A" } });
+  });
+}
+
 test("listing gate uses the current rider owner", async () => {
   const client = fakeSupabase({ flag: "on", respond: table => ({ data: table === "riders" ? { id: "R1", team_id: "C" } : null, error: null }) });
   const issue = await getOfferAutoAcceptIssue(client, { listing: { id: "L1", rider_id: "R1", seller_team_id: "A", status: "open", auto_accept_price: 2 }, offerAmount: 2 });
   assert.equal(issue, null);
+});
+
+
+test("editable bid is separate from expected listing price and reaches atomic reservation", async () => {
+  const { client, handler } = startedFixture();
+  const res = fakeRes();
+  await handler({ ...START_REQ, body: { ...START_REQ.body, bid_amount: 7 } }, res);
+  assert.equal(res.statusCode, 201);
+  assert.equal(client.rpcCalls[0].name, "start_auto_accept_auction_bid");
+  assert.equal(client.rpcCalls[0].args.p_expected_price, 2);
+  assert.equal(client.rpcCalls[0].args.p_bid_amount, 7);
+});
+
+test("an opening bid is rejected cleanly when the club has no reserved place", async () => {
+  const { client, handler, identity, announced } = startedFixture();
+  const invoke = client.rpc.bind(client);
+  client.rpc = (name, args) => name === "start_auto_accept_auction_bid"
+    ? Promise.resolve({ data: null, error: { code: "23514", message: "club_roster_full" } })
+    : invoke(name, args);
+  const res = fakeRes();
+  await handler(START_REQ, res);
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.body.errorCode, "auto_accept_squad_full");
+  assert.equal(res.body.errorParams.maxRiders, 60);
+  assert.equal(identity.length, 0);
+  assert.equal(announced.length, 0);
+});
+
+test("editable bid rejects invalid and below-minimum amounts before mutation", async () => {
+  for (const bid of [0, 1, -1, 2.5, "", null, 2147483648]) {
+    const { client, handler } = startedFixture();
+    const res = fakeRes();
+    await handler({ ...START_REQ, body: { ...START_REQ.body, bid_amount: bid } }, res);
+    assert.equal(res.statusCode, 400, String(bid));
+    assert.equal(res.body.errorCode, "auto_accept_invalid_price");
+    assert.equal(client.rpcCalls.length, 0);
+  }
+});
+
+
+test("trigger boundary errors return conflict before callers send success", async () => {
+  const issue = await checkAutoAcceptMutation(Promise.resolve({error:{message:"offer_at_auto_accept_price",details:JSON.stringify({auto_accept_price:600000,listing_id:"L"})}}));
+  assert.equal(issue.status,409);
+  assert.deepEqual(issue.body.errorParams,{autoAcceptPrice:600000,listingId:"L"});
+  assert.equal(await checkAutoAcceptMutation(Promise.resolve({error:null})),null);
+  await assert.rejects(checkAutoAcceptMutation(Promise.resolve({error:new Error("unrelated failure")})),/unrelated failure/);
+});
+
+
+test("enabled market config exposes only timing fields; prerequisite off performs no timing read", async () => {
+  for (const prerequisite of ["off","on"]) {
+    let readConfig;
+    const timing = { weekday_open_hour:8,weekday_close_hour:24,weekend_open_hour:10,weekend_close_hour:22 };
+    const client = fakeSupabase({ flags:{auto_accept_enabled:"on",market_commitment_6181:prerequisite},respond:()=>({data:timing,error:null}) });
+    registerAutoAcceptRoutes({get:(_path,...handlers)=>{readConfig=handlers.at(-1);},post:()=>{},put:()=>{}},{supabase:client});
+    const res = {...fakeRes(),set:()=>{}};
+    await readConfig({},res);
+    assert.equal(res.statusCode,prerequisite === "on" ? 200 : 404);
+    const configReads=client.calls.filter(call=>call.table === "auction_timing_config");
+    assert.equal(configReads.length,prerequisite === "on" ? 1 : 0);
+    if (prerequisite === "on") {
+      assert.deepEqual(res.body,timing);
+      assert.equal(configReads[0].ops[0][1],"weekday_open_hour,weekday_close_hour,weekend_open_hour,weekend_close_hour");
+    }
+  }
+});
+
+test("ejer 10/11 'Bekraeft igen': en aendret sluttid afvises foer RPC'en og sender den nye tid", async () => {
+  const { client, handler } = startedFixture();
+  const shown = new Date(autoAcceptAuctionEnd(START_NOW, DEFAULT_AUCTION_CONFIG, 60).getTime() - 60_000);
+  for (const expected_end_at of [shown.toISOString(), undefined, "ikke en dato"]) {
+    const res = fakeRes();
+    await handler({ ...START_REQ, body: { ...START_REQ.body, expected_end_at } }, res);
+    assert.equal(res.statusCode, 409);
+    assert.equal(res.body.errorCode, "auto_accept_end_changed");
+    assert.equal(res.body.errorParams.endsAt, autoAcceptAuctionEnd(START_NOW, DEFAULT_AUCTION_CONFIG, 60).toISOString());
+    assert.equal(res.body.errorParams.serverNow, START_NOW.toISOString());
+  }
+  assert.equal(client.rpcCalls.length, 0);
+});
+
+test("sluttiden sammenlignes paa minuttet, som dialogen viser den", () => {
+  const end = new Date("2026-11-09T11:00:40Z");
+  assert.equal(autoAcceptEndMatches("2026-11-09T11:00:00.000Z", end), true);
+  assert.equal(autoAcceptEndMatches("2026-11-09T11:01:00.000Z", end), false);
+  assert.equal(autoAcceptEndMatches("2026-11-09T10:59:59.999Z", end), false);
+  assert.equal(autoAcceptEndMatches(null, end), false);
 });

@@ -29,6 +29,20 @@ registreret i prod. En konkret kompensationskørsel kræver separat ejer-go.
 
 ---
 
+## Frontend PWA contract (#6584)
+
+`frontend/public/sw.js` serves navigation responses from the network, using navigation preload when available and falling through to the original request if preload rejects. Network failure returns only the standalone offline document. The worker never caches app HTML, bundles or API/Supabase data. Its versioned cache contains only EN/DA offline documents and their favicon; only the exact same-origin favicon image has a network-first cache fallback. Activation removes older caches with the worker's own prefix. Authentication and release-update behavior remain with their existing owners.
+
+The offline retry button follows PAGE_TEMPLATES/TASTE P16's mobile/coarse-pointer target floor. Installation remains a progressive enhancement through the existing stable manifest, icons and browser-controlled consent. No offline game data or write queue is provided.
+
+The offline document probes its original same-origin route with an uncached HEAD request. A visible tab resumes probing after `visibilitychange`, `pageshow` or `online`, subject to the retry backoff. One request can be in flight. A successful response stops the listeners and timer before reloading. A tab-local timestamp spaces out further automatic reloads when the following navigation still fails. The manual retry button remains available.
+
+For an emergency rollback, deploy a no-op worker at the existing `/sw.js` URL so installed clients can update to it. Its install handler calls `skipWaiting()`. Its activate handler removes only `cz-sw-` caches and unregisters that registration. The no-op worker has no fetch handler and leaves open tabs to reload normally. Keep serving the replacement while existing clients can still check for it.
+
+## Frontend server data
+
+The incremental TanStack Query migration is specified in [FRONTEND_DATA_RULES.md](FRONTEND_DATA_RULES.md). Market hooks own migrated server data; other routes retain their existing owners until migrated.
+
 ## Frontend Routes
 
 ```
@@ -61,7 +75,7 @@ registreret i prod. En konkret kompensationskørsel kræver separat ejer-go.
 /races                → RacesPage (hub: tabs Kalender · Bibliotek · Point & præmier · Indberét · Godkend [admin]; ?tab= styrer initial tab)
 /resultater           → ResultaterPage
 /rider-rankings       → RiderRankingsPage
-/race-archive         → redirect → /races?tab=library
+/race-archive         → redirect → /resultater?tab=archive
 /race-archive/:raceSlug → RaceHistoryPage
 /race-points          → RacePointsPage (alias for /races?tab=points)
 /admin                → AdminLayout (tabs: season · economy · users · data · system — pages/admin/*)

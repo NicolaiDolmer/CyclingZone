@@ -40,6 +40,7 @@ infisical run --env=prod -- node scripts/monday-numbers.mjs
 
 - Outputtet skrives som **én linje i §12 "Log"** nedenfor. Nyeste øverst.
 - MRR hentes særskilt via Alunta MCP `get_business_overview` (REST-API'et eksponerer ikke MRR) og skrives ind i samme log-linje.
+- Rapportens tekst og JSON medtager også `perf-seo-drop`-issues oprettet i de seneste syv døgn, med links og både åbne/lukkede issues (#7440). GitHub læses via den eksisterende `gh`-autentificering. Uaflæselig eller afkortet kilde markeres ukendt/ufuldstændig; et komplet nul er et issue-antal, ikke en måling af Lighthouse-sundhed.
 
 > **Tal hører til i Log, ikke i prosa.** MRR er tidligere hardkodet tre forskellige steder (pengeplanen 188 kr., `NOW.md` 436 kr., Alunta 659 kr.) og alle tre var forældede samtidig. Dokumentet bærer formlen og proceduren; tallet bor i loggen.
 
@@ -90,7 +91,7 @@ Tre kanaler man kunne tro vi har. Vi har dem ikke:
 |---|---|---|
 | **Referral / invitér en ven** | Findes ikke i kode 📄 | Ejer-beslutning 23/7 (#1173): trappet belønning, 7 dages Pro for en ven der bliver aktiv, 1 måneds Pro hvis vennen betaler. Afhængighed: Pro skal låse noget op, ellers er belønningen tom. Uafklaret: hvad "bliver aktiv" betyder, og hvordan selv-referral med flere konti forhindres |
 | **Betalte annoncer** | Ikke startet 📄 | Ejer-direktiv 20/7 (#2759). **Ejer-beslutning 8/9:** én lille test på 500 til 1.000 kr. (Reddit/Facebook, UTM-tagget) i ugen op til S4 (starter 28/9). Claude leverer udkast og målgruppe, ejeren godkender budget. **Betinget af G4-princippet, se §4.3** |
-| **SEO-site** | Rewrites bygget, afventer ejer-go + merge 🔧 | `marketing/` (Next.js App Router) er merget 2/9 (#4659) med `/`, `/how-it-works`, `/pro-cycling-manager-alternative` + `/da/...`. Vercel-projektet `cycling-zone-marketing` er git-koblet og bygger fra main; sitet er live på https://cycling-zone-marketing.vercel.app. **#4067 (14/9):** PR med `frontend/vercel.json`-rewrites for de 5 stier (undtagen forsiden) + `_next/`-assets, robots-noindex på selve vercel.app-domænet (undgår dubletindeksering) og udvidet sitemap.xml er klar til ejer-review — ikke merget endnu. Forsiden er fortsat `LandingPage.jsx` prerenderet på engelsk (rørt ikke i #4067; kræver egen beslutning at flytte). Google-indeks: 1 side (målt 21/8, #4067) |
+| **SEO-site** | Live, med betinget forside-routing | `marketing/` serveres under cyclingzone.org via eksterne rewrites. Anonym `/` proxyes af `frontend/middleware.ts` med DA efter første Accept-Language; lokal prerender er fallback. Runtime-kilde kontrolleret 11/11/2026: #5239 er leveret. Login-kontrakten er beskrevet i §3.6 (#5250). |
 
 ### 2.3 Kanaler vi bevidst ikke bruger
 
@@ -113,7 +114,8 @@ Egen referrer  → en same-origin referrer er vores egen side og gemmes aldrig s
 Klik til app   → login/signup-links på marketing-siderne bærer de tilladte utm_* med videre
                  (AppLink), så SPA'en også ser kampagnen hvis localStorage er blokeret.
 Holdoprettelse → PUT /api/teams/my (kun når result.created === true) sender payloaden med;
-                 backend/routes/api.js skriver rækken til signup_attribution (service_role-only).
+                 backend/routes/api.js bruger kontoens first-touch fra Auth, med browser-payload
+                 som fallback, og skriver rækken til signup_attribution (service_role-only).
 Aflæsning      → GET /api/admin/attribution, Attribution-fanen i AdminGrowthPage.
 ```
 
@@ -136,6 +138,8 @@ Derfor er "(direct / ukendt)" med 76 af 152 rækker ikke en kanal. **Det er hull
 ### 3.3 "Hvor hørte du om os?"
 
 📄 Ikke bygget (#3796). Foreslået leverance: valgfri dropdown ved onboarding (Discord / Reddit / søgemaskine / ven eller bekendt / forum / AI-chatbot / andet), gemt som `self_reported_source` sammen med first-touch-rækken, service_role-only RLS som resten af tabellen, med i Attribution-fanen og CSV-eksporten. Det er den eneste mekanisme der kan udfylde hullet i §3.2.
+
+Ved bekræftelse af signup kommer first-touch fra auth-metadata, hvis snapshottet findes. Det bevarer kontooprettelsens kampagne, selv når bekræftelsen åbner i en anden browser. Hvis browseren blokerer localStorage, kan SPA'en bevare de indgående UTM'er i hukommelsen, mens signup-siden er åben.
 
 ### 3.4 UTM-konventionen (bindende)
 
@@ -177,6 +181,17 @@ Reglen fra #2236 er en del af konventionen: **UTM pr. community**, ikke pr. plat
 En egen-site-referrer vises heller aldrig som referrer-kanal i Attribution-fanen. "Self-referral" bruges nu kun når `utm_source` selv er vores domæne. Rækkerne i `signup_attribution` er uændrede: ingen backfill, ingen UPDATE.
 
 **Hvad der ikke kan genskabes:** den eksterne referrer for signups mellem 14/9 og deployet af rettelsen. Læs "ukendt (tabt i marketing)" som ukendt, aldrig som direct. Marketing-sidernes traffic-beacon-dækning er ikke en del af rettelsen.
+
+
+### 3.6 Login og offentlig forside (#5250, ejer-go 11/11)
+
+Kontrakt: en indlogget spiller åbner `/` eller `/da` direkte på dashboard uden marketing-frame. Ukendt login viser den fælles statiske grå loading-komponent. Anonyme bevarer marketing; udløbet app-session går til login. Query/UTM og auth-callback-fragmenter bevares.
+
+Implementeringen bruger Supabase-kompatible chunkede sessionscookies med Secure på HTTPS, SameSite=Lax og Path=/. Cookie-tilstedeværelse vælger kun app-indgangen; API/RLS foretager stadig autorisation. Middleware sender private/no-store på de betingede forsidesvar og fjerner Cookie/Authorization før **alle** eksterne rewrites. Sessioner må ikke ende hos analytics eller marketing-origin.
+
+**Overgangsbegrænsning:** localStorage-spejlet beholdes i browseren i denne kompatibilitetsudrulning, også efter logout, hvor begge sessionskopier slettes men bridge-markeringen bevares. En allerede åben gammel fane skal kunne logge ind/ud og forny på samme delte kilde som den nye version. Storage-events genlæser aktuel state; event-payload afspilles aldrig tilbage. Fuld fjernelse af legacy-lageret kræver en senere verificeret pensionering af gamle klienter; #5250 lukkes ikke som fuld storage-pensionering med denne PR. Den gamle `cz_session`-markør bruges ikke længere og ryddes ved boot.
+
+En inline HEAD-vagt håndterer eksisterende localStorage-sessioner før både proxy-marketing og lokal prerender kan males. Ingen tokens eller brugerdata indsættes i HTML. Eksisterende implicit email/OAuth-flow og Supabase-API bevares. Playwright-fixtures tester denne overgang med syntetiske data; prod/preview-routing skal verificeres separat før release.
 
 ## 4. Tragten og dag 1
 
@@ -258,6 +273,10 @@ Sådan læses det: kør `scripts/monday-numbers.mjs --json` **lige før** opslag
 | Discord-servere (PCM, Lanterne Rouge, r/pelotons officielle) | Kortlagt, ikke gennemført 📄 (#2236) |
 
 ## 6. Kampagne-skabelon
+
+### Daglig annonceudgift
+
+Efter database-migrationen kan en operatør køre `node scripts/ops/recordCampaignSpend.mjs --date YYYY-MM-DD --campaign SLUG --amount-dkk BELOEB` fra `backend/`. Det validerer uden at skrive. Tilføj `--apply` med det tilsigtede Supabase-service-miljø for at gemme dagens samlede beløb. Datoen følger kampagnerapportens Europe/Copenhagen-dag. `campaign_spend_daily` gemmer DKK-øre, og samme dato og kampagne erstatter dagens beløb. En manglende række betyder manglende dækning. Indtast et eksplicit nul for en målt dag uden annonceudgift.
 
 En kampagne er et afgrænset skub med et mål, ikke løbende posting. Skabelonen udfyldes **før** noget postes.
 
@@ -373,7 +392,7 @@ Kort oversigt. Ansvarsfordelingen mellem værktøjerne bor i ANALYTICS_STACK.
 |---|---|---|
 | [#3796](https://github.com/NicolaiDolmer/CyclingZone/issues/3796) | UTM-disciplin + "hvor hørte du om os" | Konventionen står nu her (§3.4). Mangler: tagning af mails og Discord-kanaler, samt onboarding-dropdown |
 | [#4322](https://github.com/NicolaiDolmer/CyclingZone/issues/4322) | AI-assistenter som kanal | Gruppen er defineret (§2.1). Mangler: baseline-måling af hvad assistenterne svarer, og verifikation af at AI-crawlere ikke er blokeret |
-| [#4067](https://github.com/NicolaiDolmer/CyclingZone/issues/4067) | Marketing-site | Live på cycling-zone-marketing.vercel.app; mangler rewrites fra cyclingzone.org (separat PR med ejer-go) ✅ |
+| [#4067](https://github.com/NicolaiDolmer/CyclingZone/issues/4067) | Marketing-site | Rewrites og anonym forside-routing er leveret (#5239); login-overgang følges i #5250, §3.6. |
 | [#3797](https://github.com/NicolaiDolmer/CyclingZone/issues/3797) | GSC + funnel pr. kanal | Service-konto og `scripts/gsc-report.mjs` ikke bygget |
 | [#1173](https://github.com/NicolaiDolmer/CyclingZone/issues/1173) | Referral | Belønningsmodellen er besluttet; intet er bygget. Afventer at Pro låser noget op |
 | [#2759](https://github.com/NicolaiDolmer/CyclingZone/issues/2759) | Betalte annoncer | Testen er godkendt i princippet; udkast, målgruppe og budget mangler |

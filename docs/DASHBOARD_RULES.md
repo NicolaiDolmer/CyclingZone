@@ -49,6 +49,9 @@
 - **Alt kan slås fra.** Nye moduler registreres i `DashboardCustomizeMenu` ([#1005](https://github.com/NicolaiDolmer/CyclingZone/issues/1005)) efter det eksisterende mønster.
 - **Et modul må aldrig kunne vælte dashboardet.** Fejler dets datakald, forsvinder modulet stille — dashboardet viser ikke en fejltilstand på grund af et sekundært kort.
 - Design i øvrigt: `docs/design/PAGE_TEMPLATES.md`. Hairline-borders, 5px radius, tabular figures, stroke-ikoner, ingen emoji, farver kun via cz-tokens.
+- **Indlæsning (ejer 11/11, #2230, valg A):** hvert fast kort viser indhold, når det er klart; resten beholder stille grå pladsholdere. Den fælles `ReservedBody` reserverer kortets listekapacitet gennem loading/content/empty. Ramme og overskrift bliver stående. Refresh beholder de kendte data. Betingede kort skal stadig følge synlighedsreglerne ovenfor; en midlertidig stribe må ikke skubbe resten af siden, når den viser sig at være tom.
+
+**#8019 / #8022 initial layout:** resolve conditional presence before the first content layout only within a single 1500 ms budget starting at component mount (including core/team requests). After that budget, reveal the page frame and every ready fixed card; unresolved roster, balance and standings keep honest skeletons rather than numeric or empty defaults. The stage strip reserves its existing card footprint while its presence or initial team/season identity is unknown. Failed dependent-entry responses retain known registrations. A confirmed empty strip still disappears; a valid late conditional module still appears. This can cause a late presence shift and must be reported alongside CLS and time to actual useful content, never hidden by extending the full-page loader. Optional modules and dependent entry rows do not extend the global wait. Dependent entry rows and the whole selection candidate loop each have an 8 s background request budget. Stage profiles, winners and standings enrich real fixed-height cards independently; enrichment failure keeps the base card and hides the secondary standing line and winner line (#8097: unavailable data is never presented as a pending standing); the pending-standing text shows only when standings were fetched and genuinely are not settled yet. Derive the result badge from server state on its first render; retain known lists and action links during refresh.
 
 ---
 
@@ -66,9 +69,27 @@ Bestyrelsen mistede sin `lg:col-span-2` i omlægningen: /board har 959 sessions 
 
 ## 5. Tjekliste før du tilføjer et modul
 
+Kalenderhandlingerne på dashboardet åbner `/planning?tab=calendar`. Det gælder sæsonstatus, kortet Kommende løb og kalenderlinks i tomtilstandene for Seneste resultater og Rytterrangliste. Refs #8447.
+
+Begynderforløbets tjekliste og afslutningskort følger begge serverens `dismissed`- og `established`-status. Tjeklistens rundvisning er en sekundær handling. Status for udført træning vises ved træningstrinnet eller som feedback på en handling i tjeklisten.
+
 1. Kan det være i halv bredde? Hvis ja, hører det i gridet. Hvis nej, skriv hvorfor i kodekommentaren.
 2. Rører placeringen en af rækkerne i §2? Så skal ejeren spørges først.
 3. Er det registreret i `DashboardCustomizeMenu`?
 4. Forsvinder det stille, hvis dets datakald fejler?
 5. Tager det viewets guld-knap eller nudge-slot? Det må det ikke.
 6. Er dashboard-snapshottet opdateret i alle tre Playwright-projekter?
+
+### #8022 review geometry follow-up
+
+The unknown header identity uses compact, capped skeleton widths so it does not force the action cluster onto an extra mobile row. While balance is pending, its existing optional locked-balance line holds a local skeleton; confirmed zero still removes that line. Undefined latest-result data renders the existing Card/header and quiet pending body matching the measured synthetic fixture anatomy (355px desktop / 394px mobile; other histories and first-race variants can differ): five 58px rows, plus two mobile wrapping lines. Null/error and confirmed-empty behavior remain unchanged. This reserves genuine pending data only; late conditional content and a confirmed-empty stage strip still follow their established visibility rules, and their remaining CLS must be reported separately.
+
+### #8019 bestyrelsen for sig selv (ejer 20/11: hurtigt, men uden blink)
+
+Bestyrelsesstatus hentes parallelt med kernedata og holder ikke siden tilbage. Den er et modul som alle andre: fejler kaldet (netværk eller HTTP), skjules kun bestyrelseskortet, og dashboardet går aldrig i offline-tilstand på grund af det. Kernen siger selv til, når spillets server ikke kan nås: fejler både holdlisten og rytterlisten, er kernen utilgængelig og viser sin fejltilstand med Prøv igen (#5312).
+
+- **Ingen pladsholder for bestyrelseskortet.** Det vises først, når en etableret plan findes. En grå kasse, der forsvinder igen for spillere uden plan, er et blink.
+- **Global Rank holdes skjult, til bestyrelsen er afklaret.** Den står efter bestyrelseskortet, så et sent kort ellers ville flytte den. Widget'en monteres med det samme, så dens egen læsning ikke venter.
+- **Næste træk bliver i sin reserverede ventetilstand, til bestyrelsen er afklaret.** Listen kan få et bestyrelsespunkt og skifter derfor aldrig indhold efter første visning.
+- **Sæsonstart-guiden:** i sæsonstart-vinduet venter siden på bestyrelsen inden for det samme budget som de øvrige betingede kort, så guidens bestyrelsespunkt er afgjort ved første visning.
+- Spørgeskemakortets tilstedeværelse afklares med den øvrige øvre del inden sidens eksisterende ventefrist.

@@ -60,7 +60,8 @@
 // Revisionen læses direkte fra races (RLS: offentlig SELECT); en fejlet
 // læsning betyder legacy, aldrig de nye regler. Prosaen bor i Hjælp.
 
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef, Suspense } from "react";
+import { lazyWithRetry } from "../../lib/lazyWithRetry.js"; // #8297: panelets stykke med retry-vaernet (#5014)
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import i18n from "i18next";
@@ -79,7 +80,9 @@ import { LockIcon, CheckIcon, Button, Section, SectionHeader, SkeletonLines } fr
 import SortableTh from "../ui/SortableTh.jsx";
 import FitBar from "../racehub/FitBar.jsx";
 import RaceStageProfileRow from "./RaceStageProfileRow.jsx";
+import StageProfileCard from "./StageProfileCard.jsx";
 import { stageRouteMatch, routeMatchComparator } from "../../lib/lineupInsight.js";
+import { tacticsRoleAvailability } from "../../lib/tacticsRoleAvailability.ts";
 import TimeLimitRiskMark from "./TimeLimitRiskMark.tsx"; // #7715
 import { showsTimeLimitOut, showsTimeLimitRisk } from "../../lib/timeLimitRisk7715.ts"; // #7715
 import { useReloadBlock, RELOAD_BLOCK_REASONS } from "../../lib/reloadGate.js";
@@ -123,10 +126,36 @@ import { roadOrdersAvailable, withoutRoadOrders } from "../../lib/tacticsProfile
 import { isStageLockedForTactics } from "../../lib/racePageTabs.js";
 import { tacticsStartStage } from "./stagePageV2/stagePageV2Model.ts"; // #6570
 import StagePlanBoard from "./StagePlanBoard.tsx"; // #7003
+import { applyTeamPlanRoles, buildTeamPlan, costWordKey, effortCostWord, ORDER_TOGGLE_TASK, stanceCostWord, taskCostWord, TEAM_PLAN_KINDS, teamPlanFingerprint, teamPlanRouteFromProfile } from "./tacticsReady7864.ts";
+import CostWord from "./CostWord.tsx"; // #7638
+import { planRole } from "./StagePlanModel.ts";
+import TeamPlanChoices7864 from "./TeamPlanChoices7864.tsx";
+import { multiStagePlans7864, runStageFill7864, readStageRoles7864, stageFillError7864 } from "./tacticsMultiStage7864.ts";
+import { tacticsOrderPayload7864, sameStageOrder7864 } from "../../lib/tacticsOrderPayload7864.ts";
+import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import { hardestPlanEffort, stagePlanReplacesControls, withStagePlanFields, withoutStagePlans } from "./StagePlanModel.ts"; // #7003
 import { blockedReasonKey, oppositeOrderError } from "../../lib/oppositeOrders.js"; // #7003 spec §3
-import { advanceBaseline, keepMineAfterConflict, runTacticsSave, withConfirmedVersions } from "../../lib/tacticsSaveFlow.ts"; // #7327
+import { advanceBaseline, dirtyOrderStages, keepMineAfterConflict, runTacticsSave, withConfirmedVersions, stageEqual } from "../../lib/tacticsSaveFlow.ts"; // #7327
 import TacticsSaveStatus from "./TacticsSaveStatus.tsx"; // #7327
+import { useV6TacticsSaved } from "./v6/v6TacticsSaved.ts"; // #7778: løbssiden v6 får besked om et lykket gem
+// #8297: det fælles taktikpanel (wireframe v6c). Kun løbssiden v6 vælger det; ellers som før.
+import { useTacticsLayout, useTacticsRoute } from "../tactics/tacticsLayout.ts";
+import { saveBadge } from "../tactics/tacticsPanelModel.ts";
+import { otherUnsavedStages } from "../tactics/mobile/tacticsPhoneModel.ts"; // #8386
+// Panelets dele hentes foerst, naar panelet vises (kun under v6): den gamle sides stykke vokser ikke.
+const loadTactics = () => import("../tactics/index.ts");
+const TacticsPanel = lazyWithRetry(() => loadTactics().then((m) => ({ default: m.TacticsPanel })));
+const TacticsBoardV6c = lazyWithRetry(() => loadTactics().then((m) => ({ default: m.TacticsBoardV6c })));
+const TeamPlanCards = lazyWithRetry(() => loadTactics().then((m) => ({ default: m.TeamPlanCards })));
+// #8298: wireframe v6c's regler (rutedele, Easy | Medium | Hard, Day load, låsen). Ren logik, lille.
+import {
+  dayLoadOfEffort, dayLoadOfLegs, droppedLeg, effortForLevel, legsFromParts, levelOfEffort,
+  partTaskOptions, partTasks, routeParts, setPartTask, todayTasks, withLockedRiders,
+} from "../tactics/tacticsV6cModel.ts";
+import { applyQuickEffort, quickEffortOf, QUICK_EFFORTS } from "../tactics/quickEffort8356.ts";
+import { isLuxuryHelperRole, isTimeTrialProfile, setRiderPlan, suggestStagePlan, TASK_ROLES, withJerseyHunt7855 } from "./StagePlanModel.ts";
+import { waypointsFor } from "../../lib/stageRouteProfile.js";
+import I18nReadyGate from "../I18nReadyGate.jsx"; // #8298: "tactics" er route-gatet
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -158,27 +187,31 @@ function stageLockTime(scheduledAt) {
 
 // Chip: valgt intention (guld-tekst på tonet flade) vs. "ikke valgt" (stiplet
 // hairline, dæmpet). To tilstande, ingen tredje.
-function IntentionChip({ t, effort, isDefault, role, muted = false }) {
+// #7638 (bag tactics_ready_7864): showCost saetter trinnets prisord efter navnet.
+function IntentionChip({ t, effort, isDefault, role, muted = false, showCost = false }) {
+  const cost = showCost ? <CostWord t={t} word={effortCostWord(effort)} testId="intention-cost" /> : null;
   if (isDefault) {
     return (
-      <span className="inline-flex items-center rounded-full border border-dashed border-cz-border px-2.5 py-0.5 text-2xs font-medium text-cz-3 whitespace-nowrap">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-cz-border px-2.5 py-0.5 text-2xs font-medium text-cz-3 whitespace-nowrap">
         {t("intention.roleDefault")}
+        {cost}
       </span>
     );
   }
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-2xs font-semibold whitespace-nowrap ${
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-2xs font-semibold whitespace-nowrap ${
       muted ? "border-cz-border bg-cz-subtle text-cz-2" : "border-cz-accent/30 bg-cz-accent/10 text-cz-accent-t"
     }`}>
       {effort === "protect" ? protectText(t, role, "step") : t(`intention.step.${effort}`)}
+      {cost}
     </span>
   );
 }
 
 // Den udfoldede vælger: ét trin pr. linje, én sætning i ord, ingen tal.
-function IntentionPicker({ t, riderName, role, scopeLabel, steps, value, disabled, onPick, timeTrial = false, blockedFor = /** @type {(step: string) => string | null} */ (() => null) }) {
+function IntentionPicker({ t, riderName, role, scopeLabel, steps, value, disabled, onPick, timeTrial = false, showCost = false, blockedFor = /** @type {(step: string) => string | null} */ (() => null) }) {
   return (
-    <div className="rounded-cz border border-cz-border bg-cz-card overflow-hidden">
+    <div data-testid="intention-picker" className="rounded-cz border border-cz-border bg-cz-card overflow-hidden">
       <div className="flex items-baseline justify-between gap-3 px-3.5 py-2 border-b border-cz-border">
         <span className="text-xs font-semibold text-cz-1">
           {t("intention.pickerTitle", { name: riderName || "—", scope: scopeLabel })}
@@ -203,8 +236,9 @@ function IntentionPicker({ t, riderName, role, scopeLabel, steps, value, disable
             <span className="w-3.5 shrink-0 text-cz-accent-t">
               {on && <CheckIcon size={14} aria-hidden="true" />}
             </span>
-            <span className={`text-xs sm:w-32 shrink-0 ${on ? "font-semibold text-cz-accent-t" : "font-medium text-cz-1"}`}>
+            <span className={`text-xs shrink-0 ${showCost ? "inline-flex items-baseline gap-1.5 sm:w-48" : "sm:w-32"} ${on ? "font-semibold text-cz-accent-t" : "font-medium text-cz-1"}`}>
               {step === "protect" ? protectText(t, role, "step") : t(`intention.step.${step}`)}
+              {showCost && <CostWord t={t} word={effortCostWord(step)} testId="intention-step-cost" />}
             </span>
             <span className="text-xs text-cz-2 basis-full sm:basis-auto ps-[26px] sm:ps-0">
               {step === "protect" ? protectText(t, role, "why") : step === "save" && timeTrial ? t("intention.whyItt.save") : t(`intention.why.${step}`)}
@@ -303,14 +337,16 @@ function RolePicker({ t, riderName, scopeNote, value, disabled, onPick, scopeCho
   );
 }
 
-function TogglePill({ label, ariaLabel, active, disabled, onClick, title }) {
+// #7638: `cost` (bag tactics_ready_7864) = opgavens prisord efter navnet. aria-label
+// skjuler den synlige tekst for skaermlaesere, saa ordet skal med i navnet ogsaa.
+function TogglePill({ t, label, ariaLabel, active, disabled, onClick, title, cost = /** @type {import("./tacticsReady7864.ts").TaskCostWord | null} */ (null) }) {
   return (
     <button
       type="button"
       disabled={disabled}
       title={title}
       aria-pressed={active}
-      aria-label={ariaLabel}
+      aria-label={cost ? `${ariaLabel}, ${t(costWordKey(cost))}` : ariaLabel}
       onClick={onClick}
       className={`inline-flex items-center gap-1 rounded-cz border px-2 py-1 text-3xs font-medium uppercase tracking-wide transition-colors shrink-0 disabled:opacity-60 disabled:pointer-events-none
         ${active ? "border-cz-accent bg-cz-accent/10 text-cz-accent-t" : "border-cz-accent/40 text-cz-accent-t bg-transparent hover:bg-cz-accent/5"}`}
@@ -319,14 +355,24 @@ function TogglePill({ label, ariaLabel, active, disabled, onClick, title }) {
           den slaas til, og hele knap-kolonnen hopper sidelaens. */}
       <CheckIcon size={10} aria-hidden="true" className={active ? "" : "invisible"} />
       {label}
+      {cost && <CostWord t={t} word={cost} className="ms-0.5" testId="order-toggle-cost" />}
     </button>
   );
 }
 
 // #6570: initialStage = etapen etapeside 2.0's guld-knap naevner ("Set tactics
 // for stage N"). Aaben etape → fanen aabner paa den; ellers dagens regel.
-export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders: showOrdersProp = false, initialStage = null }) {
+// #7865: stage = etapen styres udefra (løbssiden v6's ene etapestribe); hideStagePicker
+// skjuler fanens egen vælger. Begge default = uændret.
+export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders: showOrdersProp = false, initialStage = null, stage = null, hideStagePicker = false }) {
   const { t } = useTranslation("races");
+  // #8297: "v6c" under løbssiden v6 (provider i RacePageV6), ellers "classic" = uændret.
+  const layout = useTacticsLayout();
+  const routeOverride = useTacticsRoute(); // løbssiden v6: den farvede rute (V6Route)
+  // #8298: panelets tekster (eget namespace, hentes først med panelet). Klassisk = races (ubrugt).
+  const { t: tt, ready: tacticsTextReady } = useTranslation(layout === "v6c" ? "tactics" : "races");
+  // #8298: "Simple" (standard) | "All orders".
+  const [allOrders, setAllOrders] = useState(false);
   // #6067: løbets regel-revision, bundet til DET løb den er læst for. Et skift
   // af raceId kan derfor aldrig arve et andet løbs revision, og en fejlet
   // læsning er legacy: "legacy" indtil læsningen for netop dette løb siger andet.
@@ -371,6 +417,14 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // "stage" = kun den åbne etape. Nulstilles til "rest" når en vælger åbnes.
   const [roleScopeChoice, setRoleScopeChoice] = useState("rest");
   const [status, setStatus] = useState("idle"); // idle | saving | saved | error | partial | conflict (#7327)
+  const [ready7864, setReady7864] = useState(false);
+  const [readyChoice, setReadyChoice] = useState(/** @type {import("./tacticsReady7864.ts").TeamPlanChoice | null} */ (null));
+  const [bulkDrafts, setBulkDrafts] = useState(/** @type {Record<number, number>} */ ({})); // destination -> original source
+  useEffect(() => {
+    let alive = true;
+    fetchPlayerFeatureFlags().then((flags) => { if (alive) setReady7864(flags?.tactics_ready_7864 === true); });
+    return () => { alive = false; };
+  }, []);
   const [errorKey, setErrorKey] = useState(/** @type {string | null} */ (null));
   const [saveOutcome, setSaveOutcome] = useState(/** @type {any} */ (null)); // #7327: udfaldet pr. del
   // #4992: rute-match-sorteringen. null = ingen sortering valgt → holdets
@@ -381,6 +435,10 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // #6462: etapeprofilerne (togets standard) i en ref, saa load ikke genskabes af en ny objekt-identitet.
   const profileByStageRef = useRef(profileByStage);
   useEffect(() => { profileByStageRef.current = profileByStage; }, [profileByStage]);
+  // #8800: den styrede etape i en ref, saa load() (og et gem, der genindlaeser) aldrig
+  // vaelger en anden etape end den, forælderen viser i striben.
+  const stageRef = useRef(stage);
+  useEffect(() => { stageRef.current = stage; }, [stage]);
   const load = useCallback(async () => {
     const headers = await authHeaders({ json: false });
     if (!headers) { setRoles(false); return; }
@@ -418,6 +476,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const seededOrders = {};
     for (const sn of stageNumbers) seededOrders[sn] = orderForStage(orderCtx, sn, profileByStageRef.current[sn]?.profile_type);
 
+    // A newly accepted server draft owns the role basis, including conflict reloads.
+    setReadyChoice(null);
+    setBulkDrafts({});
     setRoles(rolesBody);
     setOrders(orderCtx);
     setDraftMatrix(seeded);
@@ -425,6 +486,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setOrdersByStage(seededOrders);
     setInitialOrdersByStage(seededOrders);
     setActiveStage((current) => {
+      // #8800: en etape styret udefra (v6-striben) vinder altid over fanens egen startregel.
+      if (stageRef.current != null && stageNumbers.includes(stageRef.current)) return stageRef.current;
       if (current != null && stageNumbers.includes(current)) return current;
       const list = orderCtx?.stages?.length
         ? orderCtx.stages
@@ -478,8 +541,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     [draftMatrix, riders, activeStage],
   );
   const untouched = useMemo(
-    () => untouchedStages({ matrix: draftMatrix, riders, editableStages, exceptStage: activeStage }),
-    [draftMatrix, riders, editableStages, activeStage],
+    () => untouchedStages({ matrix: draftMatrix, riders, editableStages, exceptStage: activeStage }).filter(sn => bulkDrafts[sn] === undefined),
+    [draftMatrix, riders, editableStages, activeStage, bulkDrafts],
   );
 
   // #5159 (B1): intentioner og rollevalg ligger i kladder indtil Gem, og Gem er
@@ -492,6 +555,17 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     isDirty(draftMatrix, initialMatrix) ||
     (showOrders && JSON.stringify(ordersByStage) !== JSON.stringify(initialOrdersByStage));
   useReloadBlock(draftDirty || status === "saving", RELOAD_BLOCK_REASONS.DIRTY);
+  // #7865: en etape udefra åbnes som et klik i fanens egen vælger (kladden bevares).
+  useEffect(() => {
+    if (stage == null) return;
+    setActiveStage(stage);
+    setOpenRiderId(null);
+    setOpenRoleRiderId(null);
+    setStatus((s) => (s === "saved" ? "idle" : s));
+  }, [stage]);
+  // #7778: et (delvist) lykket gem opdaterer v6-etapestriben straks; uden v6 er den null.
+  const onV6Saved = useV6TacticsSaved();
+  useEffect(() => { if (status === "saved" || status === "partial") onV6Saved?.(); }, [status, onV6Saved]);
 
   if (roles === null) {
     return (
@@ -550,11 +624,14 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   const order = ordersByStage[activeStage] ?? orderForStage(orders, activeStage, profileByStage[activeStage]?.profile_type);
   const initialOrder = initialOrdersByStage[activeStage];
   const ordersDirty = JSON.stringify(order) !== JSON.stringify(initialOrder);
-  const dirty = !stageLocked && (isDirty(draftMatrix, initialMatrix) || (showOrders && ordersDirty));
+  // #8381: ordrekladden ligger pr. etape; "ikke gemt" og Gem tæller alle etapers ordrer (kopi-etaper gemmes af fill).
+  const otherDirtyOrderStages = showOrders ? dirtyOrderStages(ordersByStage, initialOrdersByStage, editableStages).filter((sn) => sn !== activeStage && bulkDrafts[sn] === undefined) : [];
+  const dirty = !stageLocked && (isDirty(draftMatrix, initialMatrix) || (showOrders && ordersDirty) || otherDirtyOrderStages.length > 0 || Object.keys(bulkDrafts).length > 0);
   const nextStage = nextEditableStage({ editableStages, stageNumber: activeStage });
   const lockTime = stageLockTime(activeMeta.scheduled_at);
 
   function pickIntention(riderId, effort) {
+    detachBulkStages([activeStage]);
     setDraftMatrix((m) => setIntention({ matrix: m, stageNumber: activeStage, riderId, effort }));
     setOpenRiderId(null);
     if (status !== "idle") setStatus("idle");
@@ -565,29 +642,37 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // er netop de etaper vælgeren må røre. Gemmes af fanens eksisterende
   // "Gem etape N" sammen med intentionen (samme PUT, samme diff).
   function pickRole(riderId, role) {
+    setReadyChoice(null);
     // #6095 (beta): med etape-valget rammer et rollevalg aldrig etaper FØR den
     // åbne. Uden flaget: uændret #4980-adfærd (alle ulåste etaper).
     const stages = roles?.role_scope_choice === true && stageCount > 1
       ? (roleScopeChoice === "stage" ? [activeStage] : editableStages.filter((sn) => sn >= activeStage))
       : editableStages;
+    detachBulkStages(stages);
     setDraftMatrix((m) => applyRoleForRest({ matrix: m, riderId, role, stages }));
     setOpenRoleRiderId(null);
     if (status !== "idle") setStatus("idle");
   }
 
   function updateOrder(transform) {
+    detachBulkStages([activeStage]);
     setOrdersByStage((cur) => ({ ...cur, [activeStage]: transform(cur[activeStage] ?? order) }));
     if (status !== "idle") setStatus("idle");
   }
 
   function copyToNextStage() {
     if (nextStage == null) return;
+    detachBulkStages([nextStage]);
     // #7332: en enkeltstart som maal faar aldrig grupetto/protect (bliver Kør roligt).
     setDraftMatrix((m) => copyStageIntentions({ matrix: m, fromStage: activeStage, toStage: nextStage, riders, fromProfileType: profileTypeOfStage(activeStage), toProfileType: profileTypeOfStage(nextStage) }));
     // Ordrerne kopieres med: "kopiér til etape N+1" skal flytte HELE dagens
     // plan, ikke halvdelen af den. Etapen der kopieres TIL skal stadig gemmes
     // selv (den er en anden etapes PUT).
-    setOrdersByStage((cur) => ({ ...cur, [nextStage]: withoutStagePlans(cur[activeStage] ?? order) })); // #7003: planen haenger paa ruten
+    // #7003: planen haenger paa ruten. #8298: laasen hoerer til etapens plan og foelger ikke med.
+    setOrdersByStage((cur) => {
+      const copied = withoutStagePlans(cur[activeStage] ?? order);
+      return { ...cur, [nextStage]: { ...copied, riders: (copied.riders ?? []).map(({ locked: _locked, ...r }) => r) } };
+    });
     if (status !== "idle") setStatus("idle");
   }
 
@@ -603,6 +688,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setActiveStage(stageNumber);
     setOpenRiderId(null);
     setOpenRoleRiderId(null);
+    if (status === "saved") setStatus("idle");
   }
 
   async function save() {
@@ -616,18 +702,33 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const stage = /** @type {number} */ (activeStage); // gem-knappen findes kun med en aaben etape
     const draftSnapshot = draftMatrix;
     const orderSnapshot = order;
+    const bulkSnapshot = { ...bulkDrafts };
+    const ordersSnapshot = ordersByStage;
     // #7332: en enkeltstart gemmes aldrig med grupetto/protect fra fladen (bliver "save").
     // asStoredBySave: som serveren har etapen efter gemmet, saa kvitteringen kan sammenlignes.
     const normalize = (m, rs = riders) => asStoredBySave({ matrix: withIndividualTimeTrialEfforts({ matrix: m, profileByStage }), riders: rs });
     // #6095: serveren erstatter KUN `stages` og kun mod `base_versions`; hele kladden
     // sendes stadig i `overrides` (deploy-vinduet). "empty" = EMPTY_STAGE_VERSION.
-    const stages = changedStages(draftMatrix, initialMatrix).filter((sn) => editableStages.includes(sn));
+    const stages = changedStages(draftMatrix, initialMatrix).filter((sn) => editableStages.includes(sn) && bulkSnapshot[sn] === undefined);
+    // #8013 g: paa en kopi-etape ejer fill etapens egen ordre. Kildeetapens ordre er
+    // stadig kun lokal, saa den sendes her (samme PUT som fra kilden); ellers ville
+    // "Gemt" staa, mens kildens nye ordrer aldrig blev sendt.
+    const fillSource = bulkSnapshot[stage];
+    const ordersStage = fillSource ?? stage;
+    const ordersStageSnapshot = fillSource === undefined ? orderSnapshot : ordersSnapshot[fillSource] ?? orderForStage(orders, fillSource, profileTypeOfStage(fillSource));
+    const ordersNeeded = showOrders && (fillSource === undefined
+      ? ordersDirty || stages.length > 0
+      : JSON.stringify(ordersStageSnapshot) !== JSON.stringify(initialOrdersByStage[fillSource]) || stages.includes(fillSource));
+    // #8381: ogsaa andre etapers aendrede ordrer sendes, hver med sin egen kvittering.
+    const orderStages = [...new Set([...(ordersNeeded ? [ordersStage] : []), ...otherDirtyOrderStages])];
+    const orderSnapshotOf = (sn) => (sn === ordersStage ? ordersStageSnapshot : ordersSnapshot[sn]);
     const outcome = await runTacticsSave({
       stages,
       baseVersions: Object.fromEntries(stages.map((sn) => [sn, roles?.stage_versions?.[sn] ?? "empty"])),
       sentMatrix: normalize(draftSnapshot),
       baselineMatrix: normalize(initialMatrix),
-      ordersNeeded: showOrders && (ordersDirty || stages.length > 0),
+      ordersNeeded: orderStages.length > 0,
+      orderStages,
     }, {
       putRoles: async (sts, base) => {
         const res = await apiFetch(`${API}/api/races/${raceId}/stage-roles`, { method: "PUT", headers, body: JSON.stringify({ overrides: diffToOverrides({ matrix: normalize(draftSnapshot), riders }), stages: sts, base_versions: base }) });
@@ -641,7 +742,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       // Ordren for DEN ÅBNE etape (én-etape-scopet). #6647: bærer intentionens indsats;
       // #7003: med etapeplanen foelger indsatsen opgaven.
       // #7317: ingen vej-ordrer paa enkeltstart/holdtidskoersel.
-      putOrders: () => saveTacticsCard({ raceId, stage, order: withoutRoadOrders(withIntentionEfforts(orderSnapshot, (riderId) => effortForStage(intentionFor({ matrix: draftSnapshot, stageNumber: stage, riderId }), profileTypeOfStage(stage))), profileTypeOfStage(stage)), stagePlan: orders?.stagePlanEnabled === true }),
+      putOrders: (sn = ordersStage) => saveTacticsCard({ raceId, stage: sn, order: withoutRoadOrders(withIntentionEfforts(orderSnapshotOf(sn), (riderId) => effortForStage(intentionFor({ matrix: draftSnapshot, stageNumber: sn, riderId }), profileTypeOfStage(sn))), profileTypeOfStage(sn)), stagePlan: orders?.stagePlanEnabled === true }),
     });
     if (outcome.status !== "conflict") {
       // Konflikt: versionerne flyttes FØRST ved "Behold mine" (overskrivningsbeskyttelsen).
@@ -650,11 +751,65 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       setInitialMatrix((prev) => advanceBaseline(prev, draftSnapshot, outcome.confirmedStages));
     }
     // En ordre der ikke blev bekræftet har ingen kvittering (null = stadig ugemt).
-    if (outcome.parts.orders !== "notNeeded") setInitialOrdersByStage((prev) => ({ ...prev, [stage]: outcome.parts.orders === "saved" ? orderSnapshot : null }));
-    setSaveOutcome(outcome);
-    setErrorKey(outcome.errorKey);
-    setStatus(outcome.status === "failed" ? "error" : outcome.status);
-    if (outcome.status === "saved") { setOpenRiderId(null); setOpenRoleRiderId(null); }
+    if (outcome.parts.orders !== "notNeeded") setInitialOrdersByStage((prev) => ({ ...prev, ...Object.fromEntries(orderStages.map((sn) => [sn, outcome.ordersSaved.includes(sn) ? orderSnapshotOf(sn) : null])) }));
+    const savedNow = [...outcome.confirmedStages, ...outcome.ordersSaved];
+    if (savedNow.length) setOrders(prev => prev ? { ...prev, savedStageNumbers: [...new Set([...prev.savedStageNumbers, ...savedNow])] } : prev);
+    if (outcome.status !== "saved" || !Object.keys(bulkSnapshot).length) {
+      setSaveOutcome(outcome);
+      setErrorKey(outcome.errorKey);
+      setStatus(outcome.status === "failed" ? "error" : outcome.status);
+      if (outcome.status === "saved") { setOpenRiderId(null); setOpenRoleRiderId(null); }
+      return;
+    }
+    // Each same-type group is one atomic fill. A failed/foreign destination
+    // remains a draft; it is never promoted to an ordinary overwrite on retry.
+    const confirmedBulk = [];
+    let bulkError = /** @type {string | null} */ (null);
+    for (const source of [...new Set(Object.values(bulkSnapshot))]) {
+      const targets = Object.keys(bulkSnapshot).map(Number).filter(sn => bulkSnapshot[sn] === source);
+      const sent = Object.fromEntries(targets.map(sn => [sn, withoutRoadOrders(withIntentionEfforts(ordersSnapshot[sn], id => effortForStage(intentionFor({ matrix: draftSnapshot, stageNumber: sn, riderId: id }), profileTypeOfStage(sn))), profileTypeOfStage(sn))]));
+      const result = await runStageFill7864({
+        stages: targets,
+        write: async () => {
+          const overrides = diffToOverrides({ matrix: normalize(draftSnapshot), riders });
+          const response = await apiFetch(`${API}/api/races/${raceId}/tactics-fill`, { method: "POST", headers,
+            body: JSON.stringify({ source_stage: source, plans: targets.map(sn => ({ stage_number: sn, overrides: overrides.filter(row => row.stage_number === sn), order: tacticsOrderPayload7864(sent[sn], true) })) }),
+          });
+          if (!response.ok) throw new Error(stageFillError7864(response.data));
+          return response.data;
+        },
+        read: async () => {
+          const [response, orderCtx] = await Promise.all([apiFetch(`${API}/api/races/${raceId}/stage-roles`, { headers }), fetchTeamOrders({ raceId })]);
+          const body = readStageRoles7864(response.data);
+          if (!response.ok || !body || !orderCtx) return null;
+          const matrix = normalize(buildDraftMatrix({ riders: body.riders, overrides: body.overrides, stageNumbers, stagesCompleted: body.stages_completed ?? 0 }), body.riders);
+          return { body, matrix, orderCtx, activeIds: new Set(body.riders.filter(r => !r.abandoned).map(r => r.rider_id)) };
+        },
+        rolesMatch: (fresh, sn) => stageEqual(fresh.matrix, normalize(draftSnapshot), sn),
+        ordersMatch: (fresh, sn) => {
+          const server = orderForStage(fresh.orderCtx, sn, profileTypeOfStage(sn));
+          return sameStageOrder7864(sent[sn], { ...server, riders: server.riders.filter(row => fresh.activeIds.has(row.rider_id)) });
+        },
+      });
+      confirmedBulk.push(...result.confirmed);
+      if (result.errorKey) bulkError = result.errorKey;
+      const freshBody = result.readback?.body;
+      if (freshBody) setRoles(prev => withConfirmedVersions(prev || null, freshBody, result.confirmed));
+      const knownSaved = [...(result.receipt?.applied ?? []), ...(result.receipt?.preserved ?? []), ...result.confirmed];
+      setOrders(prev => prev ? { ...prev, savedStageNumbers: [...new Set([...prev.savedStageNumbers, ...knownSaved])] } : prev);
+    }
+    setInitialMatrix(prev => advanceBaseline(prev, draftSnapshot, confirmedBulk));
+    setInitialOrdersByStage(prev => ({ ...prev, ...Object.fromEntries(confirmedBulk.map(sn => [sn, ordersSnapshot[sn]])) }));
+    setBulkDrafts(prev => Object.fromEntries(Object.entries(prev).filter(([sn]) => !confirmedBulk.includes(Number(sn)))));
+    const pending = Object.keys(bulkSnapshot).length - confirmedBulk.length;
+    const someSaved = confirmedBulk.length > 0 || outcome.parts.roles === "saved" || outcome.parts.orders === "saved";
+    const combined = pending ? (someSaved ? "partial" : "failed") : "saved";
+    // #8013 b: delstatus viser de faktiske kvitteringer. Gemte roller/ordrer staar som
+    // gemt; de manglende kopier staar allerede som "ikke gemt" i kopi-linjen.
+    setSaveOutcome({ ...outcome, status: combined });
+    setErrorKey(pending ? bulkError ?? "generic" : null);
+    setStatus(combined === "failed" ? "error" : combined);
+    if (!pending) { setOpenRiderId(null); setOpenRoleRiderId(null); }
   }
 
   // #7327: aegte konflikt med en anden fane. "Hent den nye" kasserer kladden efter
@@ -732,6 +887,79 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // #7003: etapeplanen langs ruten (serverens svar: flag + femtrins-indsats + s5_profiles_v3).
   // Enkeltstart/holdtidskoersel beholder de almindelige indsats-kontroller.
   const stagePlanOn = showOrders && stagePlanReplacesControls(orders?.stagePlanEnabled === true, stageProfileType);
+  const readyRiders = riders.map((rider) => ({ ...rider, role: roleFor(rider), baseRole: rider.race_role, routeMatch: stageRouteMatch(rider, activeStage) }));
+  const readyRoute = teamPlanRouteFromProfile(profileByStage[activeStage]);
+  const readySourceRoles = readyChoice && readyChoice.raceId === raceId && readyChoice.stage === activeStage ? readyChoice.sourceRoles : undefined;
+  const readyPlans = /** @type {Record<import("./tacticsReady7864.ts").TeamPlanKind, import("./tacticsReady7864.ts").TeamPlanResult | null>} */ (Object.fromEntries(
+    TEAM_PLAN_KINDS.map((kind) => [kind, ready7864 && stagePlanOn ? buildTeamPlan(kind, { riders: readyRiders, route: readyRoute, order, locked: stageLocked, sourceRoles: readySourceRoles }) : null]),
+  ));
+  const readyRoles = Object.fromEntries(riders.map((rider) => [rider.rider_id, planRole(roleFor(rider))]));
+  // #8298: låste ryttere på den åbne etape beholder deres plan, når holdplanen skiftes (ejer 17/11, valg A).
+  // Låsen gemmes med etapens ordre på serveren (`locked` pr. rytter, kun med etapeplanen).
+  const lockedSet = new Set((order.riders ?? []).filter((r) => r.locked === true).map((r) => r.rider_id));
+  /** Holdplanen som den lægges på kladden: låste ryttere uændrede (ordre og rolle). */
+  const planWithLocks = (plan) => ({
+    order: withLockedRiders(plan.order, order, lockedSet),
+    roles: { ...plan.roles, ...Object.fromEntries([...lockedSet].map((id) => [id, readyRoles[id]])) },
+    roleChanges: plan.roleChanges.filter((change) => !lockedSet.has(change.riderId)),
+    editableRiderIds: plan.editableRiderIds.filter((id) => !lockedSet.has(id)),
+  });
+  const currentFingerprint = teamPlanFingerprint(order, readyRoles);
+  // #8298 (Codex P1): en holdplan, der vil skifte en LÅST rytters rolle, kan ikke lægges på; ellers
+  // beholder den låste sin rolle, mens planen giver den til en anden (fx to kaptajner), og serveren
+  // afviser gemmet (stage_roles_role_overlap). Den låste rytter, der står i vejen, eller null.
+  const lockedRoleConflict = (plan) => {
+    const change = plan?.roleChanges?.find((c) => lockedSet.has(c.riderId));
+    return change ? riders.find((r) => r.rider_id === change.riderId) ?? null : null;
+  };
+  // #8298 (ejer 17/11): det valgte kort afledes af rytternes planer, så det huskes efter gem.
+  // Ryttere med eget valg (Easy | Medium | Hard) eller lås følger ikke holdets plan, men holdets
+  // plan er stadig valgt: kortet er det, flest ryttere kører (mere end halvdelen af dem, der kører).
+  // Valget i denne fane (readyChoice) vinder for den etape.
+  const v6cSelectedPlan = () => {
+    const active = riders.filter((r) => !r.abandoned).map((r) => r.rider_id);
+    let best = /** @type {import("./tacticsReady7864.ts").TeamPlanKind | null} */ (null);
+    let bestCount = 0;
+    for (const kind of TEAM_PLAN_KINDS) {
+      const plan = readyPlans[kind];
+      if (!plan) continue;
+      const rows = new Map((plan.order.riders ?? []).map((r) => [r.rider_id, JSON.stringify(r.plan ?? null)]));
+      const count = active.filter((id) => rows.get(id) === JSON.stringify(orderByRider.get(id)?.plan ?? null) && planRole(roleFor(riders.find((r) => r.rider_id === id))) === plan.roles[id]).length;
+      if (count > bestCount) { best = kind; bestCount = count; }
+    }
+    return bestCount * 2 > active.length ? best : null;
+  };
+  const selectedTeamPlan = layout === "v6c" && ready7864 && stagePlanOn
+    ? (readyChoice && readyChoice.raceId === raceId && readyChoice.stage === activeStage ? readyChoice.kind : v6cSelectedPlan())
+    : (readyChoice && readyChoice.raceId === raceId && readyChoice.stage === activeStage && readyChoice.fingerprint === currentFingerprint ? readyChoice.kind : null);
+  const savedStageNumbers = new Set([...(orders?.savedStageNumbers ?? []), ...(orders?.orders ?? []).map(row => row.stage_number), ...(Array.isArray(roles.overrides) ? roles.overrides : []).map(row => row.stage_number)]);
+  const manualDraftStages = new Set([...changedStages(draftMatrix, initialMatrix), ...stageNumbers.filter(sn => JSON.stringify(ordersByStage[sn]) !== JSON.stringify(initialOrdersByStage[sn]))]);
+  const sameTypePlans = ready7864 && stagePlanOn && orders?.atomicStageSave === true && selectedTeamPlan && activeStage != null
+    ? multiStagePlans7864({ sourceStage: activeStage, kind: selectedTeamPlan, stages: stageList, profiles: profileByStage, orders: ordersByStage, savedStages: savedStageNumbers, manualDraftStages,
+      ridersFor: sn => riders.map(rider => ({ ...rider, role: draftMatrix[sn]?.[rider.rider_id]?.race_role ?? baseRoleForRider(rider), baseRole: rider.race_role, routeMatch: stageRouteMatch(rider, sn) })),
+    }) : [];
+  function detachBulkStages(stages) {
+    setBulkDrafts(prev => Object.fromEntries(Object.entries(prev).filter(([sn]) => !stages.includes(Number(sn)))));
+  }
+  function applySameTypePlans() {
+    if (saving || stageLocked || activeStage == null || Object.keys(bulkDrafts).length || !sameTypePlans.length) return;
+    setDraftMatrix(matrix => sameTypePlans.reduce((next, item) => applyTeamPlanRoles(next, item.stage, item.plan.roleChanges, item.plan.editableRiderIds), matrix));
+    setOrdersByStage(current => ({ ...current, ...Object.fromEntries(sameTypePlans.map(item => [item.stage, item.plan.order])) }));
+    setBulkDrafts(Object.fromEntries(sameTypePlans.map(item => [item.stage, activeStage])));
+    setStatus("idle");
+  }
+  /** @param {import("./tacticsReady7864.ts").TeamPlanResult} plan */
+  function applyReadyPlan(plan) {
+    const stage = activeStage;
+    if (!ready7864 || saving || stageLocked || stage == null || stage <= stagesCompleted) return;
+    if (lockedRoleConflict(plan)) return; // #8298: kortet er spærret med forklaring
+    detachBulkStages([stage]);
+    const applied = planWithLocks(plan); // #8298: låste ryttere røres ikke
+    setDraftMatrix((matrix) => applyTeamPlanRoles(matrix, stage, applied.roleChanges, applied.editableRiderIds));
+    updateOrder(() => applied.order);
+    setOpenRoleRiderId(null);
+    setReadyChoice({ raceId, stage, kind: plan.kind, fingerprint: teamPlanFingerprint(applied.order, applied.roles), sourceRoles: plan.sourceRoles });
+  }
   const leadoutCount = ((stagePlanOn ? withStagePlanFields(order) : order).riders ?? []).filter((r) => r.leadout).length; // #7003: planens tog
 
   // Én rytters intention på den åbne etape. Låste etaper har ingen draft-celle
@@ -764,12 +992,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // #6095 (beta): manageren vælger selv "etape N og løbet ud" / "kun etape N".
   // Endagsløb har kun én etape, så valget giver ingen mening dér.
   const scopeChoice = roles.role_scope_choice === true && !isOneDay;
-  // #7239: delt kaptajn tilbydes kun når holdet har en i udtagelsen. Udtagelsen er
-  // gated til løb der kender rollen (sprint_leader_allowed), så det samme gælder her,
-  // og en etape-rolle kan altid sættes tilbage til delt kaptajn.
-  const coCaptainOn = riders.some((r) => baseRoleForRider(r) === "co_captain");
-  // #5982: luksushjaelperen paa samme maade (holdet har en i udtagelsen = loebet kender rollen).
-  const luxuryHelperOn = riders.some((r) => baseRoleForRider(r) === "luxury_helper");
+  // #7977: capability follows the same server gate as lineup and PUT validation.
+  // An older response without the field retains the previous roster fallback.
+  const { coCaptainOn, luxuryHelperOn } = tacticsRoleAvailability(roles, riders);
   const rolePickerScope = scopeChoice
     ? {
       scopeNote: t("intention.stage", { number: activeStage }),
@@ -787,7 +1012,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // Rene render-funktioner, IKKE nestede komponenter: en komponent defineret
   // inde i render remountes ved hver tastetryk-render (React ser en ny type),
   // hvilket ville lukke den udfoldede vaelger under fingeren.
-  function renderRoleCell(rider, { mobile = false } = {}) {
+  function renderRoleCell(rider, { mobile = false, inline = false } = {}) {
     const role = roleFor(rider);
     const open = openRoleRiderId === rider.rider_id;
     // Låst etape og udgåede ryttere er ren visning: serveren afviser dem
@@ -802,6 +1027,27 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         {!scopeChoice && <div className="text-3xs uppercase tracking-wider text-cz-3 mt-0.5">{roleScope}</div>}
       </>
     );
+    // #8298: v6c-tabellen paa computer: rolle, "hele loebet" og Skift paa EEN linje (raekken ~44 px, som wireframet).
+    if (inline) {
+      return (
+        <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
+          <span className="text-cz-1 text-xs">{t(`tacticsOrders.roleLabel.${roleKey(role)}`)}</span>
+          {!scopeChoice && <span className="text-3xs uppercase tracking-wider text-cz-3">{roleScope}</span>}
+          {canEdit && (
+            <button
+              type="button"
+              disabled={saving}
+              aria-expanded={open}
+              aria-label={t("racePage.tactics.changeRoleAria", { name: rider.name || "—" })}
+              onClick={() => { setOpenRoleRiderId(open ? null : rider.rider_id); setOpenRiderId(null); setRoleScopeChoice("rest"); }}
+              className="text-xs font-medium text-cz-accent-t hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {open ? t("intention.close") : t("intention.change")}
+            </button>
+          )}
+        </div>
+      );
+    }
     const compact = mobile && canEdit;
     const content = (
       <>
@@ -868,7 +1114,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     if (stageLocked) {
       return (
         <>
-          <IntentionChip t={t} effort={effort} isDefault={isDefault} role={role} muted />
+          <IntentionChip t={t} effort={effort} isDefault={isDefault} role={role} muted showCost={ready7864} />
           <p className="mt-1 text-3xs text-cz-3">
             {isDefault
               ? t("intention.nothingSet")
@@ -879,7 +1125,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         </>
       );
     }
-    const chip = <IntentionChip t={t} effort={effort} isDefault={isDefault} role={role} />;
+    const chip = <IntentionChip t={t} effort={effort} isDefault={isDefault} role={role} showCost={ready7864} />;
     const action = (
       <button
         type="button"
@@ -948,6 +1194,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           </span>
         )}
         <TogglePill
+          t={t}
+          cost={ready7864 ? taskCostWord(ORDER_TOGGLE_TASK.try_break) : null}
           label={t("tacticsOrders.tryBreak")}
           ariaLabel={t("tacticsOrders.tryBreakAria", { name: rider.name || "—" })}
           active={ro.try_break === true}
@@ -964,6 +1212,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             aria-hidden={isSprintCaptain}
           >
             <TogglePill
+              t={t}
+              cost={ready7864 ? taskCostWord(ORDER_TOGGLE_TASK.leadout) : null}
               label={t("tacticsOrders.leadout")}
               ariaLabel={t("tacticsOrders.leadoutAria", { name: rider.name || "—" })}
               active={ro.leadout === true}
@@ -978,15 +1228,390 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     );
   }
 
+  // #8297: ruten, kopi-linjen og etapeplanen er de samme i begge udseender; de bygges
+  // én gang her og sættes ind af det klassiske kort og af det fælles panel (v6c).
+  /* #4979: profilen for den ABNE etape, over kortet. Rykker med etape-
+     vaelgeren nedenfor, saa man ser hvad man saetter taktik til. */
+  const routeCard = routeOverride !== undefined ? routeOverride : ready7864 && stagePlanOn ? (
+    <div data-testid="race-stage-profile-row">
+      <StageProfileCard profile={profileByStage[activeStage]} stageLabel={isOneDay ? null : t("intention.stage", { number: activeStage })} hasClassifications={!isOneDay} showClimbChoices />
+    </div>
+  ) : <RaceStageProfileRow
+    profile={profileByStage[activeStage]}
+    stageLabel={isOneDay ? null : t("intention.stage", { number: activeStage })}
+    hasClassifications={!isOneDay}
+  />;
+  const multiStageShown = ready7864 && stagePlanOn && orders?.atomicStageSave === true && (sameTypePlans.length > 0 || Object.keys(bulkDrafts).length > 0);
+  const multiStageRow = (
+    <>
+      {!Object.keys(bulkDrafts).length && <Button data-testid="team-plan-same-type" variant="secondary" size="sm" disabled={saving || stageLocked} onClick={applySameTypePlans}>
+        {sameTypePlans.length === 1
+          ? t("intention.copyToStage", { number: sameTypePlans[0].stage })
+          : t("intention.copyToStages", { numbers: sameTypePlans.map(item => item.stage).join(", ") })}
+      </Button>}
+      <span>{t(`detail.${profileLabelKey(stageProfileType)}`)}</span>
+      {Object.keys(bulkDrafts).map(Number).sort((a,b) => a-b).map(sn => <span key={sn} className="font-data tabular-nums">{t("intention.stage", { number: sn })}: {t("racePage.tactics.saveStatus.notSaved")}</span>)}
+      {errorKey === "stage_roles_conflict" && <Button variant="secondary" size="sm" disabled={saving} onClick={loadNewAfterConflict}>{t("racePage.tactics.saveStatus.loadNew")}</Button>}
+    </>
+  );
+  // Rollens vælger under rækken (etapeplanen og det fælles panel bruger samme).
+  const rolePickerFor = (rider) => (openRoleRiderId === rider.rider_id && !rider.abandoned && !stageLocked
+    ? <RolePicker t={t} riderName={rider.name} {...rolePickerScope} value={roleFor(rider)} disabled={saving} onPick={(role) => pickRole(rider.rider_id, role)} />
+    : null);
+  /* #7003: etapeplanen erstatter intentions- og ordre-kolonnerne, naar den er slaaet til. */
+  const stagePlanBoard = stagePlanOn ? (
+    <StagePlanBoard
+      t={t}
+      raceId={raceId}
+      activeStage={activeStage}
+      isOneDay={isOneDay}
+      riders={visibleRiders}
+      roleFor={roleFor}
+      order={order}
+      onChangeOrder={updateOrder}
+      profile={profileByStage[activeStage]}
+      stageLocked={stageLocked}
+      stageCompleted={activeStage <= stagesCompleted}
+      saving={saving}
+      teamHasSprintCaptain={teamHasSprintCaptain}
+      jerseyHunt7855={orders?.jerseyHunt7855 === true}
+      ready7864={ready7864}
+      renderRoleCell={renderRoleCell}
+      rolePickerFor={rolePickerFor}
+      onEditorOpen={() => setOpenRoleRiderId(null)}
+      roleDefaultFor={(id) => roleDefaultFor(defaultOrderForStage(orders, profileByStage[activeStage]?.profile_type), id)}
+      effortFor={effortFor}
+      routeMatch={{
+        label: routeMatchColumn,
+        title: t("racePage.tactics.sortRouteMatch"),
+        mobileLabel: t("selection.routeMatch"),
+        sortDir: routeSortDir,
+        onSort: toggleRouteSort,
+        renderCell: renderRouteMatchCell,
+        renderMark: renderTimeLimitMark,
+      }}
+    />
+  ) : null;
+
+  // #8297/#8298: det fælles panel (wireframe v6c) med PRÆCIS samme tilstand og handlinger som
+  // det klassiske kort ovenfor: samme gem (save), samme kopi, samme holdplaner, samme spærrede
+  // valg. Visningen og teksterne er wireframets; reglerne for rutedele, Easy | Medium | Hard,
+  // Day load og låsen bor i tactics/tacticsV6cModel.ts.
+  function renderPanelV6c() {
+    if (!tacticsTextReady) {
+      return <Section><SectionHeader title={t("racePage.tactics.title")} /><SkeletonLines lines={6} /></Section>;
+    }
+    const timeTrial = isTimeTrialProfile(stageProfileType);
+    const planRoute = withJerseyHunt7855(readyRoute, orders?.jerseyHunt7855 === true);
+    const namedClimbs = waypointsFor(profileByStage[/** @type {number} */ (activeStage)] ?? null)
+      .filter((w) => w.kind === "kom")
+      .map((w) => ({ km: Number(w.km), name: w.name ?? null, summit: w.summit_finish === true }));
+    const parts = stagePlanOn ? routeParts(planRoute, namedClimbs) : [];
+    const surname = (name) => (name ? String(name).trim().split(/\s+/).slice(-1)[0] : null);
+    const activePlan = selectedTeamPlan ? readyPlans[selectedTeamPlan] : null;
+    const leaderName = surname(activePlan?.target?.name ?? (selectedTeamPlan === "sprint" ? sprintCaptain?.name : captain?.name) ?? null);
+    const effortLabel = (rider) => (step) => (step === "protect" ? protectText(t, roleFor(rider), "step") : t(`intention.step.${step}`));
+    const effortReason = (rider) => (step) => {
+      const key = effortBlockedKey(rider, step);
+      return key ? t(key) : null;
+    };
+    const roleEditableFor = (rider) => !stageLocked && !rider.abandoned && editableStages.length > 0 && !saving;
+    const planEditable = (rider) => !stageLocked && !rider.abandoned && !saving;
+    let assistantCount = 0;
+
+    const boardRiders = visibleRiders.map((rider) => {
+      const id = rider.rider_id;
+      const tacticsRoleValue = roleFor(rider);
+      const role = planRole(tacticsRoleValue);
+      const effort = effortFor(rider);
+      const base = {
+        id,
+        name: rider.name,
+        nation: typeof rider.nationality_code === "string" ? rider.nationality_code.toLowerCase() : null,
+        abandoned: rider.abandoned === true,
+        role: tacticsRoleValue, // #8386: telefonens sortering efter rollehierarkiet
+        roleLabel: t(`tacticsOrders.roleLabel.${roleKey(tacticsRoleValue)}`),
+        roleOpen: openRoleRiderId === id,
+        roleEditable: roleEditableFor(rider),
+        rolePicker: rolePickerFor(rider),
+        rating: typeof rider.rating === "number" ? rider.rating : null,
+        form: typeof rider.form === "number" ? Math.round(rider.form) : null,
+        fatigue: typeof rider.fatigue === "number" ? Math.round(rider.fatigue) : null,
+        routeMatch: stageRouteMatch(rider, activeStage),
+        timeLimitMark: renderTimeLimitMark(rider),
+        lock: rider.abandoned || !stagePlanOn ? null : { on: lockedSet.has(id), disabled: stageLocked || saving },
+      };
+      if (rider.abandoned) {
+        return { ...base, today: [{ key: "abandoned", text: t("intention.riderAbandoned") }], level: null, levelEditable: false, levelText: "—", onQuickEffort: null, parts: null, dropped: null, noPlanNote: null, steps: null, extras: [], dayLoad: null };
+      }
+
+      if (stagePlanOn) {
+        const legs = (() => { const p = orderByRider.get(id)?.plan; return Array.isArray(p) && p.length ? p : null; })();
+        const assistant = suggestStagePlan({ role, route: planRoute, teamHasSprintCaptain, luxuryHelper: isLuxuryHelperRole(tacticsRoleValue) });
+        if (legs && assistant && JSON.stringify(legs) === JSON.stringify(assistant)) assistantCount += 1;
+        // "Holdets plan" (ejer 17/11): Today's plan for rytteren, ellers assistentens forslag.
+        const teamRow = activePlan?.order?.riders?.find((r) => r.rider_id === id)?.plan;
+        const medium = Array.isArray(teamRow) && teamRow.length ? teamRow : assistant;
+        const shown = legs ?? medium;
+        const quickPlans = new Map(QUICK_EFFORTS.map(pick => [pick, applyQuickEffort(shown, role, pick, planRoute)]));
+        const selected = JSON.stringify(legs) === JSON.stringify(medium) ? null : quickEffortOf(legs, role);
+        const level = selected && !quickPlans.get(selected)?.error ? selected : null;
+        const tasks = partTasks(shown, planRoute, parts) ?? parts.map(() => "stay_sheltered");
+        const editable = planEditable(rider);
+        const writeTasks = (next) => {
+          const legsNext = legsFromParts(next, parts, role, planRoute, droppedLeg(legs ?? shown), legs ?? shown);
+          updateOrder((o) => setRiderPlan(o, id, legsNext));
+        };
+        const firstOff = (() => { const m = partTasks(medium, planRoute, parts)?.[0]; return m && m !== "breakaway" ? m : "stay_sheltered"; })();
+        const lastOff = (() => { const m = partTasks(medium, planRoute, parts); const v = m?.[m.length - 1]; return v && v !== "sprint_train" ? v : "ride_in"; })();
+        const breakOn = tasks[0] === "breakaway";
+        const trainOn = tasks.includes("sprint_train");
+        const trainReason = tacticsRoleValue === "sprint_captain" ? tt("orders.trainSelf")
+          : !TASK_ROLES.sprint_train.includes(role) ? tt("orders.notForRole")
+            : !teamHasSprintCaptain ? tt("orders.noSprintCaptain")
+              : breakOn ? tt("orders.trainAfterBreak") : null;
+        const breakReason = TASK_ROLES.breakaway.includes(role) ? null : tt("orders.notForRole");
+        return {
+          ...base,
+          today: legs ? todayTasks(legs, planRoute.climbs, leaderName) : [{ key: "effort", effort }],
+          level: null,
+          quickEffort: { role, value: level, errors: Object.fromEntries([...quickPlans].map(([pick, plan]) => [pick, plan.error])) },
+          levelEditable: editable,
+          levelText: stageLocked ? (legs ? null : t("intention.roleDefault")) : null,
+          parts: tasks.map((task, index) => ({ task, options: editable ? partTaskOptions(tasks, index, parts, role, planRoute, legs ?? shown) : [task], editable })),
+          dropped: droppedLeg(shown)?.task ?? null,
+          noPlanNote: legs ? null : t("stagePlan.noPlan"),
+          steps: null,
+          extras: [
+            { key: "tryBreak", on: breakOn, disabled: !editable || breakReason != null, reason: breakReason, toggle: () => writeTasks(setPartTask(tasks, 0, breakOn ? firstOff : "breakaway")) },
+            { key: "sprintTrain", on: trainOn, disabled: !editable || (!trainOn && trainReason != null), reason: trainOn ? null : trainReason, toggle: () => writeTasks(trainOn ? tasks.map((x) => (x === "sprint_train" ? lastOff : x)) : setPartTask(tasks, tasks.length - 1, "sprint_train")) },
+          ],
+          dayLoad: legs ? dayLoadOfLegs(legs) : dayLoadOfEffort(effort, false),
+          onLevel: null,
+          onQuickEffort: (picked) => {
+            const next = quickPlans.get(picked)?.legs;
+            if (editable && next) updateOrder((o) => setRiderPlan(o, id, next));
+          },
+          followTeam: editable && legs && medium && JSON.stringify(legs) !== JSON.stringify(medium) ? () => updateOrder((o) => setRiderPlan(o, id, medium)) : null,
+          onPart: (index, task) => writeTasks(setPartTask(tasks, index, task)),
+        };
+      }
+
+      // Uden etapeplan (tidskørsel, eller planen er slået fra): Easy | Medium | Hard er indsats-trin.
+      const ro = orderByRider.get(id) || roleDefaultFor(defaultOrderForStage(orders, stageProfileType), id);
+      const roadOn = showOrders && roadOrdersAvailable(stageProfileType);
+      const riderState = { effort, try_break: ro.try_break === true, leadout: ro.leadout === true };
+      const breakBlocked = roadOn ? blockedReasonKey("try_break", riderState, tacticsRoleValue, { teamHasSprintCaptain }) : null;
+      const trainBlocked = roadOn ? (tacticsRoleValue === "sprint_captain" ? "trainSelf" : !teamHasSprintCaptain ? "noSprintCaptain" : blockedReasonKey("leadout", riderState, tacticsRoleValue, { teamHasSprintCaptain })) : null;
+      const reasonText = (key) => (key == null ? null : key === "trainSelf" || key === "noSprintCaptain" ? tt(`orders.${key}`) : t(key));
+      const editable = !stageLocked && !saving;
+      return {
+        ...base,
+        today: [{ key: "effort", effort }],
+        level: levelOfEffort(effort),
+        levelEditable: editable,
+        levelText: stageLocked ? (effort === DEFAULT_EFFORT ? t("intention.roleDefault") : effortLabel(rider)(effort)) : null,
+        parts: null,
+        dropped: null,
+        noPlanNote: null,
+        steps: { steps, value: effort, labelFor: effortLabel(rider), blocked: effortReason(rider), editable },
+        extras: roadOn ? [
+          { key: "tryBreak", on: ro.try_break === true, disabled: !editable || !!breakBlocked, reason: reasonText(breakBlocked), toggle: () => updateOrder((o) => toggleTryBreak(o, id)) },
+          { key: "sprintTrain", on: ro.leadout === true, disabled: !editable || (ro.leadout !== true && !!trainBlocked), reason: reasonText(trainBlocked), toggle: () => updateOrder((o) => toggleLeadout(o, id)) },
+        ] : [],
+        dayLoad: dayLoadOfEffort(effort, timeTrial),
+        onQuickEffort: null,
+        onLevel: (level) => {
+          const step = effortForLevel(level, steps);
+          if (step && !effortBlockedKey(rider, step)) pickIntention(id, step);
+        },
+        onPart: () => {},
+        followTeam: null,
+      };
+    });
+    const byId = new Map(boardRiders.map((r) => [r.id, r]));
+
+    const teamShown = showOrders && roadOrdersAvailable(stageProfileType);
+    const captainSurname = surname(captain?.name ?? null);
+    const teamBar = teamShown ? (
+      <>
+        <b className="font-semibold text-cz-1">{tt("team.label")}</b>
+        <span className="text-xs text-cz-3">{tt("team.question")}</span>
+        <div role="group" aria-label={t("tacticsOrders.breakawayAria")} className="inline-flex max-w-full flex-wrap overflow-hidden rounded-cz border border-cz-border bg-cz-card">
+          {BREAKAWAY_STANCES.map((stance) => (
+            <button
+              key={stance}
+              type="button"
+              disabled={stageLocked || saving}
+              aria-pressed={order.breakaway_stance === stance}
+              onClick={() => updateOrder((o) => setBreakawayStance(o, stance))}
+              className={`border-s border-cz-border px-2.5 py-1.5 text-xs transition-colors first:border-s-0 disabled:pointer-events-none disabled:opacity-60 [@media(max-width:640px),(pointer:coarse)]:min-h-11 ${
+                order.breakaway_stance === stance ? "bg-cz-accent/10 font-semibold text-cz-accent-t" : "bg-cz-card font-medium text-cz-2 hover:text-cz-1"
+              }`}
+            >
+              {tt(`team.${stance}`)}
+            </button>
+          ))}
+        </div>
+        <span className="text-xs text-cz-3">
+          {order.breakaway_stance === "neutral"
+            ? (captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader"))
+            : /** @type {string} */ (t(plan.key, plan.params))}
+        </span>
+      </>
+    ) : null;
+    const planName = (kind, p) => (p?.target?.name && ["gc", "stage", "sprint"].includes(kind) ? t(`stagePlanReady.${kind}.named`, { name: surname(p.target.name) }) : t(`stagePlanReady.${kind}.name`));
+    // #8386: telefonens udgave B (holdets felter, andre etapers ugemte ændringer). Samme valg og handlinger som ovenfor.
+    const phone = {
+      planValue: selectedTeamPlan ? planName(selectedTeamPlan, readyPlans[selectedTeamPlan]) : tt("phone.planNone"),
+      team: teamShown ? {
+        label: tt("team.label"), question: tt("team.question"), value: order.breakaway_stance, disabled: stageLocked || saving,
+        options: BREAKAWAY_STANCES.map((stance) => {
+          const why = teamPlanKey(stance, captain?.name ?? null);
+          return { value: stance, label: tt(`team.${stance}`), note: stance === "neutral" ? (captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader")) : /** @type {string} */ (t(why.key, why.params)) };
+        }),
+        onPick: (stance) => updateOrder((o) => setBreakawayStance(o, stance)),
+      } : null,
+      unsavedStages: otherUnsavedStages({ activeStage, draftMatrix, initialMatrix, ordersByStage, initialOrdersByStage, includeOrders: showOrders, bulkStages: Object.keys(bulkDrafts) }),
+    };
+    const badge = saveBadge({ status: /** @type {import("../tactics/tacticsPanelModel.ts").TacticsSaveStatus} */ (status), dirty });
+    const statusLine = (
+      <div className="space-y-0.5">
+        {status === "error" && errorKey && (
+          <p className="m-0 text-xs text-cz-danger">{t([`intention.errors.${errorKey}`, "intention.errors.generic"])}</p>
+        )}
+        {(status === "partial" || status === "conflict") && saveOutcome && (
+          <TacticsSaveStatus t={t} parts={saveOutcome.parts} conflict={status === "conflict"} busy={saving} onLoadNew={loadNewAfterConflict} onKeepMine={keepMine}
+            reason={status === "partial" && errorKey && i18n.exists(`races:intention.errors.${errorKey}`) ? t(`intention.errors.${errorKey}`) : null} />
+        )}
+        {status !== "error" && status !== "partial" && status !== "conflict" && <p className="m-0 text-xs text-cz-2">{tt("footer.notSavedLine")}</p>}
+      </div>
+    );
+    const costWords = ["easy", "medium", "hard", "veryHard"];
+    const costClass = { easy: "text-cz-success", medium: "text-cz-1", hard: "text-cz-warning", veryHard: "text-cz-danger" };
+    const legend = (
+      <>
+        <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>
+            {tt("legend.cost")}{" "}
+            {costWords.map((w, i) => (
+              <span key={w}>{i > 0 && " · "}<span className={`font-semibold ${costClass[w]}`}>{t(`stagePlanReady.price.${w}`)}</span></span>
+            ))}
+          </span>
+          <span>
+            {tt("legend.dayLoad")}{" "}
+            {["easy", "light", "normal", "hard", "veryHard"].map((w, i) => (
+              <span key={w}>{i > 0 && " · "}<span className={w === "veryHard" ? "text-cz-danger" : w === "hard" ? "text-cz-warning" : "text-cz-2"}>{tt(`dayLoad.${w}`)}</span></span>
+            ))}
+          </span>
+        </p>
+        <p className="m-0 @max-[58.5rem]/tactics:hidden">{tt("legend.sort")}</p>{/* #8386: telefonen har ingen kolonner */}
+      </>
+    );
+    const ordersToggle = (
+      <div role="group" aria-label={tt("panel.ordersView")} className="inline-flex overflow-hidden rounded-cz border border-cz-border bg-cz-card">
+        {[false, true].map((all) => (
+          <button
+            key={String(all)}
+            type="button"
+            aria-pressed={allOrders === all}
+            onClick={() => setAllOrders(all)}
+            className={`border-s border-cz-border px-2.5 py-1.5 text-xs first:border-s-0 [@media(max-width:640px),(pointer:coarse)]:min-h-11 ${allOrders === all ? "bg-cz-accent/10 font-semibold text-cz-accent-t" : "font-medium text-cz-2 hover:text-cz-1"}`}
+          >
+            {tt(all ? "panel.allOrders" : "panel.simple")}
+          </button>
+        ))}
+      </div>
+    );
+    return (
+      <I18nReadyGate ns="tactics" fallback={<Section><SectionHeader title={t("racePage.tactics.title")} /><SkeletonLines lines={6} /></Section>}>
+      <Suspense fallback={<Section><SectionHeader title={t("racePage.tactics.title")} /><SkeletonLines lines={6} /></Section>}>
+      <TacticsPanel
+        route={routeCard}
+        teamPlan={ready7864 && stagePlanOn ? {
+          title: tt("panel.todaysPlan"),
+          meta: tt("panel.planMeta"),
+          body: (
+            <>
+              <TeamPlanCards
+                groupLabel={tt("panel.todaysPlan")}
+                plans={/** @type {typeof readyPlans} */ (Object.fromEntries(TEAM_PLAN_KINDS.map((kind) => [kind, lockedRoleConflict(readyPlans[kind]) ? null : readyPlans[kind]])))}
+                active={selectedTeamPlan}
+                disabled={saving || stageLocked}
+                name={planName}
+                description={(kind) => tt(`plan.${kind}`)}
+                unavailable={(kind) => (lockedRoleConflict(readyPlans[kind]) ? tt("plan.lockedConflict", { name: lockedRoleConflict(readyPlans[kind])?.name ?? "" }) : kind === "gc" ? t("tacticsOrders.plan.noCaptain") : kind === "sprint" ? t("racePage.tactics.sprintTrainNone") : null)}
+                onApply={applyReadyPlan}
+              />
+              {multiStageShown && (
+                <div data-testid="team-plan-multi-stage" className="mt-2 flex flex-wrap items-center gap-2 text-xs text-cz-2">{multiStageRow}</div>
+              )}
+            </>
+          ),
+        } : null}
+        title={isOneDay ? tt("panel.ordersForRaceDay") : tt("panel.ordersFor", { number: activeStage })}
+        actions={(
+          <>
+            {ordersToggle}
+            <Link to="/help?section=raceSelection" className="inline-flex h-8 items-center rounded-cz border border-cz-border bg-cz-card px-3 text-xs font-semibold text-cz-1 hover:bg-cz-subtle [@media(max-width:640px),(pointer:coarse)]:h-11">
+              {tt("panel.howItWorks")}
+            </Link>
+          </>
+        )}
+        note={stageLocked ? toolbarNote : null}
+        team={teamBar}
+        teamNote={showOrders && !roadOrdersAvailable(stageProfileType)
+          ? <p data-testid="time-trial-no-road-orders" className="m-0 mb-2 text-xs text-cz-2">{t("tacticsOrders.timeTrialNoRoadOrders")}</p>
+          : null}
+        board={(
+          <TacticsBoardV6c
+            riders={boardRiders.map(({ onLevel: _l, onQuickEffort: _q, onPart: _p, followTeam, extras, ...rest }) => ({ ...rest, canFollowTeam: !!followTeam, extras: extras.map(({ toggle: _t, ...x }) => x) }))}
+            partLabels={parts.map((p) => p.label)}
+            allOrders={allOrders}
+            summary={stagePlanOn && activeStage != null ? { stage: activeStage, assistant: assistantCount } : null}
+            taskLabel={(task) => t(`stagePlan.task.${task}`)}
+            costLabel={(cost) => t(`stagePlanReady.price.${cost}`)}
+            onRole={(id) => { setOpenRoleRiderId(openRoleRiderId === id ? null : id); setOpenRiderId(null); setRoleScopeChoice("rest"); }}
+            onLevel={(id, level) => byId.get(id)?.onLevel?.(level)}
+            onQuickEffort={(id, pick) => byId.get(id)?.onQuickEffort?.(pick)}
+            normalEffortLabel={t("intention.step.normal")}
+            onPart={(id, index, task) => byId.get(id)?.onPart(index, task)}
+            onStep={(id, step) => pickIntention(id, step)}
+            onExtra={(id, key) => byId.get(id)?.extras.find((x) => x.key === key)?.toggle()}
+            onLock={(id) => updateOrder((o) => ({ ...o, riders: (o.riders ?? []).map((r) => (r.rider_id === id ? { ...r, locked: r.locked !== true } : r)) }))}
+            onFollowTeam={(id) => byId.get(id)?.followTeam?.()}
+          />
+        )}
+        legend={legend}
+        phone={phone}
+        footer={{
+          locked: stageLocked,
+          lockedNote: t("tacticsOrders.lockedNote"),
+          badge,
+          badgeLabels: { saved: t("racePage.tactics.saveStatus.saved"), notSaved: t("racePage.tactics.saveStatus.notSaved") },
+          statusLine,
+          copyLabel: nextStage != null ? t("intention.copyToStage", { number: nextStage }) : null,
+          onCopy: copyToNextStage,
+          saveLabel: saving
+            ? t("intention.saving")
+            : status === "partial" ? t("racePage.tactics.saveStatus.saveMissing") : Object.keys(bulkDrafts).length ? t("tacticsOrders.save") : isOneDay
+              ? t("intention.saveRaceDay")
+              : t("intention.save", { number: activeStage }),
+          saveDisabled: !dirty || saving || status === "conflict",
+          onSave: save,
+          busy: saving,
+        }}
+      />
+      </Suspense>
+      </I18nReadyGate>
+    );
+  }
+
+  if (layout === "v6c") return renderPanelV6c();
+
   return (
     <>
-      {/* #4979: profilen for den ABNE etape, over kortet. Rykker med etape-
-          vaelgeren nedenfor, saa man ser hvad man saetter taktik til. */}
-      <RaceStageProfileRow
-        profile={profileByStage[activeStage]}
-        stageLabel={isOneDay ? null : t("intention.stage", { number: activeStage })}
-        hasClassifications={!isOneDay}
-      />
+      {routeCard}
     <section data-testid="race-tactics-tab" className="bg-cz-card border border-cz-border rounded-cz overflow-hidden">
       <div className="px-4 py-3 border-b border-cz-border flex flex-wrap items-baseline justify-between gap-2">
         <div className="min-w-0">
@@ -1013,7 +1638,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       {/* Etape-vælger: fanens egen toolbar inde i hairline-rammen. Låste etaper
           kan åbnes, men er read-only. Endagsløb har ingen vælger. */}
       <div className="px-4 py-2 border-b border-cz-border bg-cz-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="inline-flex rounded-cz border border-cz-border bg-cz-card overflow-x-auto max-w-full self-start">
+        {!hideStagePicker && <div className="inline-flex rounded-cz border border-cz-border bg-cz-card overflow-x-auto max-w-full self-start">
           {isOneDay ? (
             <span className="px-3 py-1 text-xs font-semibold text-cz-accent-t bg-cz-accent/10 whitespace-nowrap">
               {t("intention.raceDay")}
@@ -1049,13 +1674,19 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
               );
             })
           )}
-        </div>
+        </div>}
         <p className="text-xs text-cz-2">{toolbarNote}</p>
       </div>
 
       {/* Holdplanen for den åbne etape: hvem kører der ledes for, hvad gør
           holdet med udbruddet, og hvor mange kører sprint-tog. Vises
           sammen med ordre-kolonnen (regel-revisionen afgør, se ordersVisible). */}
+      {ready7864 && stagePlanOn && <TeamPlanChoices7864 t={t} plans={readyPlans} active={selectedTeamPlan} disabled={saving || stageLocked} onApply={applyReadyPlan} />}
+      {multiStageShown && (
+        <div data-testid="team-plan-multi-stage" className="flex flex-wrap items-center gap-2 border-b border-cz-border px-4 py-3 text-xs text-cz-2">
+          {multiStageRow}
+        </div>
+      )}
       {showOrders && !roadOrdersAvailable(stageProfileType) && (
         <p data-testid="time-trial-no-road-orders" className="px-4 py-3 border-b border-cz-border text-xs text-cz-2">{t("tacticsOrders.timeTrialNoRoadOrders")}</p>
       )}
@@ -1069,7 +1700,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           <p className="text-3xs uppercase tracking-wide text-cz-3 mb-1">
             {t(ordersGc ? "tacticsOrders.ordersGc.stanceLabel" : "tacticsOrders.breakawayLabel")}
           </p>
-          <div role="group" aria-label={t("tacticsOrders.breakawayAria")} className={`flex rounded-cz border border-cz-border overflow-hidden ${ordersGc ? "w-full" : "w-fit"}`}>
+          <div data-testid="breakaway-stance" role="group" aria-label={t("tacticsOrders.breakawayAria")} className={`flex rounded-cz border border-cz-border overflow-hidden ${ordersGc ? "w-full" : "w-fit"}`}>
             {BREAKAWAY_STANCES.map((stance) => (
               <button
                 key={stance}
@@ -1079,9 +1710,12 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
                 onClick={() => updateOrder((o) => setBreakawayStance(o, stance))}
                 className={`px-2 py-1 text-3xs font-medium transition-colors disabled:opacity-60 disabled:pointer-events-none
                   ${ordersGc ? "flex-1 leading-tight border-s border-cz-border first:border-s-0" : ""}
+                  ${ready7864 ? "inline-flex flex-col items-center justify-center gap-0.5 leading-tight" : ""}
                   ${order.breakaway_stance === stance ? "bg-cz-accent/10 text-cz-accent-t" : "bg-cz-card text-cz-2 hover:text-cz-1"}`}
               >
                 {t(breakawayStanceLabelKey(stance, rulesRevision))}
+                {/* #7638: holdningens pris for de ryttere, der jager (bag tactics_ready_7864). */}
+                {ready7864 && <CostWord t={t} word={stanceCostWord(stance)} testId="stance-cost" />}
               </button>
             ))}
           </div>
@@ -1106,40 +1740,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       )}
 
       {/* #7003: etapeplanen erstatter intentions- og ordre-kolonnerne, naar den er slaaet til. */}
-      {stagePlanOn && (
-        <StagePlanBoard
-          t={t}
-          raceId={raceId}
-          activeStage={activeStage}
-          isOneDay={isOneDay}
-          riders={visibleRiders}
-          roleFor={roleFor}
-          order={order}
-          onChangeOrder={updateOrder}
-          profile={profileByStage[activeStage]}
-          stageLocked={stageLocked}
-          stageCompleted={activeStage <= stagesCompleted}
-          saving={saving}
-          teamHasSprintCaptain={teamHasSprintCaptain}
-          jerseyHunt7855={orders?.jerseyHunt7855 === true}
-          renderRoleCell={renderRoleCell}
-          rolePickerFor={(rider) => (openRoleRiderId === rider.rider_id && !rider.abandoned && !stageLocked
-            ? <RolePicker t={t} riderName={rider.name} {...rolePickerScope} value={roleFor(rider)} disabled={saving} onPick={(role) => pickRole(rider.rider_id, role)} />
-            : null)}
-          onEditorOpen={() => setOpenRoleRiderId(null)}
-          roleDefaultFor={(id) => roleDefaultFor(defaultOrderForStage(orders, profileByStage[activeStage]?.profile_type), id)}
-          effortFor={effortFor}
-          routeMatch={{
-            label: routeMatchColumn,
-            title: t("racePage.tactics.sortRouteMatch"),
-            mobileLabel: t("selection.routeMatch"),
-            sortDir: routeSortDir,
-            onSort: toggleRouteSort,
-            renderCell: renderRouteMatchCell,
-            renderMark: renderTimeLimitMark,
-          }}
-        />
-      )}
+      {stagePlanBoard}
       {/* Desktop: tabel. Under sm: stablede kort (samme indhold, ingen vandret
           scroll — siden må aldrig overflowe på mobil, #1834). */}
       {!stagePlanOn && (
@@ -1200,6 +1801,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
                           scopeLabel={scopeLabel}
                           steps={steps}
                           timeTrial={isIndividualTimeTrialProfile(stageProfileType)}
+                          showCost={ready7864}
                           value={effortFor(rider)}
                           disabled={saving}
                           onPick={(step) => pickIntention(rider.rider_id, step)}
@@ -1259,6 +1861,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
                     scopeLabel={scopeLabel}
                     steps={steps}
                     timeTrial={isIndividualTimeTrialProfile(stageProfileType)}
+                    showCost={ready7864}
                     value={effortFor(rider)}
                     disabled={saving}
                     onPick={(step) => pickIntention(rider.rider_id, step)}
@@ -1279,9 +1882,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       ) : (
         <div className="px-4 py-3 border-t border-cz-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <p className="text-xs text-cz-3 tabular-nums">
+            {!(ready7864 && stagePlanOn) && <p className="text-xs text-cz-3 tabular-nums">
               {untouchedLine ? `${footerLine} · ${untouchedLine}` : footerLine}
-            </p>
+            </p>}
             {status === "error" && errorKey && (
               <p className="text-xs text-cz-danger">
                 {t([`intention.errors.${errorKey}`, "intention.errors.generic"])}
@@ -1303,7 +1906,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             <Button variant="primary" size="sm" disabled={!dirty || saving || status === "conflict"} onClick={save}>
               {saving
                 ? t("intention.saving")
-                : status === "partial" ? t("racePage.tactics.saveStatus.saveMissing") : isOneDay
+                : status === "partial" ? t("racePage.tactics.saveStatus.saveMissing") : Object.keys(bulkDrafts).length ? t("tacticsOrders.save") : isOneDay
                   ? t("intention.saveRaceDay")
                   : t("intention.save", { number: activeStage })}
             </Button>

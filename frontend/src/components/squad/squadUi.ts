@@ -6,7 +6,9 @@
 // greb som GraduationDayPage.tsx: kontrakten skrives ned her, læst direkte af
 // DataTable.jsx, EmptyState.jsx, ErrorState.jsx, PageHeader.jsx, Tabs.jsx og
 // RiderLink.jsx, og castes ét sted.
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import type TableTitleBar from "../ui/TableTitleBar.tsx";
+import type { TitleBarColumns } from "../ui/tableTitleBar.ts";
 import {
   DataTable as DataTableJs,
   EmptyState as EmptyStateJs,
@@ -26,6 +28,8 @@ export interface DataTableColumn<Row> {
   key: string;
   header: ReactNode;
   render: (row: Row) => ReactNode;
+  /** #5383/#8554: mobilens korte navneform (DataTable.jsx renderStickyCell), kun for sticky-kolonnen. */
+  renderShort?: (row: Row) => ReactNode;
   sortKey?: string;
   numeric?: boolean;
   compact?: boolean;
@@ -39,7 +43,7 @@ export interface DataTableColumn<Row> {
 export interface DataTableProps<Row> {
   columns: DataTableColumn<Row>[];
   rows: Row[];
-  rowKey: (row: Row) => string;
+  rowKey: (row: Row, index: number) => string;
   rowProps?: (row: Row) => Record<string, unknown>;
   sort?: string | null;
   sortDir?: "asc" | "desc";
@@ -50,6 +54,10 @@ export interface DataTableProps<Row> {
   mobileDefaults?: string[];
   empty?: ReactNode;
   toolbar?: ReactNode;
+  titleBar?: ComponentProps<typeof TableTitleBar> | ((columns: TitleBarColumns | null) => ReactNode);
+  "data-sort-exempt"?: string;
+  // #8278: visnings-tilstand (Overblik/Evner); toolbar på desktop, chip-række på mobil.
+  viewModes?: { label: string; value: string; onChange: (next: string) => void; options: { value: string; label: ReactNode; title?: string; disabled?: boolean }[] };
 }
 
 interface EmptyStateProps { icon?: ReactNode; title: ReactNode; description?: ReactNode; action: ReactNode; className?: string }
@@ -58,7 +66,7 @@ interface PageHeaderProps { title: ReactNode; subtitle?: ReactNode; actions?: Re
 interface TabsProps { value: string; onChange: (next: string) => void; className?: string; children: ReactNode }
 interface TabListProps { label: string; className?: string; children: ReactNode }
 interface TabProps { value: string; className?: string; children: ReactNode }
-interface RiderLinkProps { id: string; className?: string; stopPropagation?: boolean; children: ReactNode }
+interface RiderLinkProps { id: string; className?: string; stopPropagation?: boolean; "aria-label"?: string; children: ReactNode }
 interface WithBestRoleProps { rider: object; children: ReactNode }
 // #5631: Segmented.jsx (kolonne-tilstand), Select.jsx (trup-/gruppevælger) og
 // RiderBadges.jsx (status-kolonnen), læst direkte fra filerne.

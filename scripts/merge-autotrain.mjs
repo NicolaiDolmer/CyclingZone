@@ -9,12 +9,13 @@
 //      (samme regel som scripts/lib/league-check.ps1), MERGEABLE, og en
 //      staaende kategori fra scripts/merge-queue-classify.mjs (hard rule 35).
 //      EJER-GO koerer kun med ejerens eksplicitte merge-markoer (se nedenfor);
-//   3. kalder scripts/merge-queue.ps1 -Pr "<N>" -Repo <repo>, een PR ad gangen
-//      efter en frisk vurdering (hovedet maa ikke have flyttet sig), og kun hvis
-//      ingen anden koe koerer (tog-markoeren fra #7633: levende markoer = goer intet);
-//   4. melder i Discord-ops (DISCORD_OPS_WEBHOOK_URL, fail-soft) naar en PR har
-//      vaeret klar i over READY_ALERT_AFTER_MS uden at blive merget, hoejst een
-//      besked pr. PR pr. ALERT_THROTTLE_MS. Tilstand: .claude/run/ (gitignoreret).
+//   3. kalder scripts/merge-queue.ps1 EEN gang med ET samlet tog (ejer 17/11, #8331):
+//      op til TRAIN_MAX_BATCH klare PR'er, hoejst TRAIN_MAX_DEPLOY deploy-PR'er sidst i toget (solo alene).
+//      Hver PR vurderes frisk lige foer koeen startes, og koeen faar det vurderede
+//      hoved pr. PR (-ExpectHead); et andet hoved merges aldrig (Codex P1 #7657).
+//      Koeen faar -CiTimeoutMinutes 90 (17/11: 25 min gav falsk timeout og laaste toget,
+//      mens main-CI stod i GitHubs koe). Kun hvis ingen anden koe koerer (tog-markoeren
+//      fra #7633: levende markoer = goer intet; koeen tager den selv atomisk, exit 3).
 //
 // Ejerens merge-markoer: EJER-GO-PR'er (ogsaa dem med den klaebende
 // klassifikator-markoer "merge-queue-category: ejer-go") medtages KUN naar en
@@ -25,16 +26,27 @@
 // go aldrig daekker kode ejeren ikke har set. Kommentarer fra andre konti
 // ignoreres (repoet er offentligt).
 //
+// Gen-bestilling af Codex-review (#7654, ejer 23/11): efter update-branch eller merge af
+// main i en PR staar Codex-reviewet paa det gamle hoved, og ingen bestilte et nyt, saa PR'en
+// stod stille. For hver aaben, ikke-draft PR med ejer-markoer eller staaende kategori, hvor
+// review-gatens Codex-del mangler paa HEAD, skriver toget EN `@codex review`-kommentar
+// (idempotent pr. hoved: ikke naar en bestilling allerede daekker hovedet. Togets egen bestilling
+// baerer en skjult markoer med hoved-SHA'en; en manuel bestilling daekker, hvis den er skrevet
+// efter hovedets commit).
+// Svarede Codex "Something went wrong", bestilles igen hoejst een gang i timen. Ejer-markoerer
+// roeres aldrig.
+//
 // Merge-koeen genkontrollerer selv checks, review-gate, liga-audit og boelge-
 // ownership foer hvert merge; udvaelgelsen her er kun forfilteret.
 //
 // CLI (exit altid 0, fail-soft):
 //   node scripts/merge-autotrain.mjs [--dry-run] [--log] [--repo owner/name]
-//   --dry-run  laeser og viser beslutningerne; ingen koe, ingen Discord, ingen tilstand.
+//   --dry-run  laeser og viser beslutningerne; ingen koe eller tilstand.
 //   --log      skriver ogsaa til .claude/run/merge-autotrain.log (bruges af den planlagte opgave).
 //
 // Tests: node --test scripts/merge-autotrain.test.mjs
 
+import { readLatestPrChecks } from './lib/pr-checks.mjs';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -43,16 +55,28 @@ import { fileURLToPath } from 'node:url';
 import { CATEGORY, DEFAULT_REPO, classifyPr, fetchMigrationFacts, formatClassification } from './merge-queue-classify.mjs';
 import { gitCommonRoot, markerFilePath, readActiveMarker } from './merge-queue-active-marker.mjs';
 import { deploymentAttemptState, handedOffRunVerdict } from './ci/deploy-verification-state.mjs';
+import { classifyPrFiles, mustRunAlone, needsRailwayVerification, touchesVercel } from './merge-queue-files.mjs';
+import { createAffectedCronJobs } from './ci/cron-deploy-verification.mjs';
+import { latestOwnerMarkerSha, runMergeGuard } from './merge-guard.mjs';
+import { runStallComments } from './merge-stall-comment.mjs';
+import { CODEX_LOGIN, EXEMPT_AUTHORS, evaluateCodex } from './review-gate.mjs';
 
-export const READY_ALERT_AFTER_MS = 2 * 60 * 60 * 1000;
-export const ALERT_THROTTLE_MS = 6 * 60 * 60 * 1000;
-export const STATE_RELATIVE = join('.claude', 'run', 'merge-autotrain-state.json');
 export const LOG_RELATIVE = join('.claude', 'run', 'merge-autotrain.log');
+// Samme loft som merge-queue.ps1's -MaxBatch (testen laaser de to sammen).
+export const TRAIN_MAX_BATCH = 5;
+// Ejer 20/11: op til 3 deploy-PR'er pr. tog (koeen understoetter det siden 23/10, -MaxDeployBatch);
+// togets sidste merge-SHA baerer deploy-verifikationen, og koeen lukker selv toget, hvis den sidste
+// PR ikke daekker togets deploy-maal (Codex P1 #7104). En solo-PR (migration/motor) koerer altid alene.
+export const TRAIN_MAX_DEPLOY = 3;
+// main-CI tog 76-110 min i koe-spidser 16-17/11; sendes eksplicit til koeen.
+export const QUEUE_CI_TIMEOUT_MINUTES = 90;
+// merge-queue.ps1: 2 = nogle PR'er sprunget over, men det merged er verificeret; 3 = en anden koe ejer markoeren.
+export const QUEUE_EXIT_PARTIAL = 2;
+export const QUEUE_EXIT_BUSY = 3;
 // Codex P1 (#7657): en koe der sluttede uden exit 0 (main-CI/deploy roed eller uverificeret)
 // laaser toget paa tvaers af koersler, til main's HEAD er positivt verificeret.
 export const BLOCK_RELATIVE = join('.claude', 'run', 'merge-autotrain-block.json');
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024;
-const HTTP_TIMEOUT_MS = 15_000;
 
 // Labels der altid holder en PR ude af toget.
 export const HOLD_LABELS = Object.freeze(['claude:blocked', 'codex:blocked-access', 'do-not-merge', 'hold']);
@@ -108,7 +132,7 @@ function labelNames(labels) {
 }
 
 /**
- * Vurderer een PR. `ready` = alt groent (bruges ogsaa til alarmen);
+ * Vurderer een PR. `ready` = alt groent;
  * `eligible` = ready og maa koere i toget uden ejeren (eller med ejerens markoer).
  */
 /** Afslag der ikke kraever check- eller klassifikationskald. null = gaa videre. */
@@ -121,16 +145,36 @@ export function precheck(pr, { baseBranch = 'main' } = {}) {
   return null;
 }
 
-export function evaluatePr(pr, { requiredChecks, allChecks, classification, ownerLogin, baseBranch = 'main' }) {
+/**
+ * Udloeser PR'en et deploy (samme regel som merge-queue.ps1: backend, Railway eller
+ * Vercel), eller skal den koere alene (migration/motor)? Ukendt filliste = ja (fail-safe).
+ */
+export function deployImpact(files, affected) {
+  const paths = Array.isArray(files) ? files.map((f) => (typeof f === 'string' ? f : f?.path)) : null;
+  if (!paths?.length || paths.some((p) => typeof p !== 'string')) return { deploys: true, solo: true, needRailway: true, touchesVercel: true };
+  const { touchesBackend, touchesRailway } = classifyPrFiles(paths);
+  const solo = mustRunAlone(paths);
+  const needRailway = paths.some((path) => path.startsWith('backend/')) || needsRailwayVerification(paths, { affected });
+  const needVercel = touchesVercel(paths);
+  return { deploys: Boolean(touchesBackend || touchesRailway || needVercel || solo), solo, needRailway, touchesVercel: needVercel };
+}
+
+export function evaluatePr(pr, { requiredChecks, allChecks, classification, ownerLogin, baseBranch = 'main', deploy = null }) {
   const out = {
     number: Number(pr?.number),
     title: String(pr?.title ?? ''),
     headSha: String(pr?.headRefOid ?? ''),
     ready: false,
     eligible: false,
+    deploys: deploy ? Boolean(deploy.deploys) : true,
+    solo: deploy ? Boolean(deploy.solo) : true,
+    needRailway: deploy?.needRailway !== false,
+    touchesVercel: deploy?.touchesVercel !== false,
     category: classification?.category ?? null,
     classification: classification ? formatClassification(classification) : null,
     reason: '',
+    // Merge-vagten (#8331): seneste ejer-markoer uanset hoved.
+    ownerMarkerSha: latestOwnerMarkerSha(pr?.comments, ownerLogin),
   };
   const no = (reason) => ({ ...out, reason });
   const pre = precheck(pr, { baseBranch });
@@ -148,9 +192,42 @@ export function evaluatePr(pr, { requiredChecks, allChecks, classification, owne
   return { ...ready, reason: 'klar, men kraever ejer-go' };
 }
 
-/** PR-numre til toget, aeldste foerst (stabil raekkefoelge). */
-export function selectTrain(evaluations) {
-  return evaluations.filter((e) => e.eligible).map((e) => e.number).sort((a, b) => a - b);
+/**
+ * A deploy train keeps every prefix verifiable if a later PR is skipped.
+ * Railway-only and Vercel-only PRs therefore form separate chains, each
+ * optionally ending with PRs that cover both targets. Keep the oldest deploy
+ * eligible for this train, then use spare places for compatible PRs.
+ */
+function selectCompatibleDeploys(deploys, limit) {
+  const first = deploys[0];
+  if (!first) return [];
+  if (first.solo !== false) return [first];
+
+  const candidates = deploys.filter((entry) => entry.solo === false);
+  const railway = (entry) => entry.needRailway !== false;
+  const vercel = (entry) => entry.touchesVercel !== false;
+  const plans = [
+    candidates.filter((entry) => !vercel(entry) || railway(entry)),
+    candidates.filter((entry) => !railway(entry) || vercel(entry)),
+  ].map((plan) => plan.slice(0, limit)).filter((plan) => plan.includes(first));
+  plans.sort((a, b) => {
+    if (a.length !== b.length) return b.length - a.length;
+    const firstDifference = a.findIndex((entry, index) => entry !== b[index]);
+    return firstDifference === -1 ? 0 : a[firstDifference].number - b[firstDifference].number;
+  });
+  const targetCount = (entry) => Number(railway(entry)) + Number(vercel(entry));
+  return (plans[0] ?? []).sort((a, b) => targetCount(a) - targetCount(b) || a.number - b.number);
+}
+
+export function selectTrain(evaluations, { maxBatch = TRAIN_MAX_BATCH, maxDeploy = TRAIN_MAX_DEPLOY } = {}) {
+  const eligible = (evaluations ?? []).filter((e) => e?.eligible).sort((a, b) => a.number - b.number);
+  const deploys = selectCompatibleDeploys(
+    eligible.filter((e) => e.deploys !== false),
+    Math.max(0, Math.min(maxDeploy, maxBatch)),
+  );
+  const quiet = eligible.filter((e) => e.deploys === false);
+  const room = Math.max(0, maxBatch - deploys.length);
+  return [...quiet.slice(0, room), ...deploys].map((entry) => entry.number);
 }
 
 /** Gaa intet, hvis en koe allerede koerer (levende tog-markoer). */
@@ -160,78 +237,7 @@ export function decideAction({ activeMarker, train }) {
   return { run: true, reason: `${train.length} PR'er klar: ${train.map((n) => `#${n}`).join(', ')}` };
 }
 
-function emptyState() {
-  return { version: 1, prs: {} };
-}
-
-/**
- * Opdaterer "klar siden"-uret. En PR der ikke er klar (eller fik nyt hoved)
- * starter forfra; lukkede/mergede PR'er falder ud, fordi de ikke er listet.
- * Alarm-tidspunktet bevares, saa throttlen overlever et kort roedt mellemspil.
- */
-export function updateReadyState(prev, evaluations, now) {
-  const prevPrs = prev?.prs && typeof prev.prs === 'object' ? prev.prs : {};
-  const next = emptyState();
-  for (const e of evaluations) {
-    if (!e.ready) {
-      if (prevPrs[e.number]?.lastAlertAt) next.prs[e.number] = { lastAlertAt: prevPrs[e.number].lastAlertAt };
-      continue;
-    }
-    const old = prevPrs[e.number];
-    const sameHead = old?.readySince && old.headSha === e.headSha;
-    next.prs[e.number] = {
-      headSha: e.headSha,
-      readySince: sameHead ? old.readySince : now.toISOString(),
-      ...(old?.lastAlertAt ? { lastAlertAt: old.lastAlertAt } : {}),
-    };
-  }
-  return next;
-}
-
-/** PR'er der har vaeret klar for laenge og ikke er meldt inden for throttle-vinduet. */
-export function dueAlerts(state, evaluations, now) {
-  const due = [];
-  for (const e of evaluations) {
-    if (!e.ready) continue;
-    const s = state?.prs?.[e.number];
-    const since = Date.parse(String(s?.readySince ?? ''));
-    if (!Number.isFinite(since) || now.getTime() - since < READY_ALERT_AFTER_MS) continue;
-    const last = Date.parse(String(s?.lastAlertAt ?? ''));
-    if (Number.isFinite(last) && now.getTime() - last < ALERT_THROTTLE_MS) continue;
-    due.push({ ...e, readySince: s.readySince, waitedMs: now.getTime() - since });
-  }
-  return due;
-}
-
-export function markAlerted(state, numbers, now) {
-  const next = { ...state, prs: { ...(state?.prs ?? {}) } };
-  for (const n of numbers) next.prs[n] = { ...(next.prs[n] ?? {}), lastAlertAt: now.toISOString() };
-  return next;
-}
-
-function hours(ms) {
-  return `${Math.floor(ms / 3_600_000)} t ${Math.floor((ms % 3_600_000) / 60_000)} min`;
-}
-
-/** Discord-ops-besked (ingen spillertekst; kun PR-nummer, titel og status). */
-export function buildAlertMessage(alerts, repo = DEFAULT_REPO) {
-  const lines = alerts.map((a) => {
-    const why = a.eligible ? 'staaende kategori, men ikke merget' : 'venter paa ejer-go';
-    return `- #${a.number} ${a.title.slice(0, 90)} (klar i ${hours(a.waitedMs)}; ${why}) https://github.com/${repo}/pull/${a.number}`;
-  });
-  return { content: `Merge-auto-tog: ${alerts.length} klar(e) PR(er) har ventet over 2 timer.\n${lines.join('\n')}`.slice(0, 1900) };
-}
-
-// ── IO ─────────────────────────────────────────────────────────────────────
-
-export function readState(file) {
-  try {
-    const parsed = JSON.parse(readFileSync(file, 'utf8'));
-    return parsed && typeof parsed === 'object' && parsed.prs && typeof parsed.prs === 'object' ? parsed : emptyState();
-  } catch {
-    return emptyState();
-  }
-}
+// IO og vedvarende sikkerhedslaas.
 
 export function writeState(file, state) {
   mkdirSync(dirname(file), { recursive: true });
@@ -264,8 +270,28 @@ function ghText(args) {
 
 const PR_FIELDS = 'number,title,body,labels,author,comments,isDraft,mergeable,baseRefName,headRefOid,baseRefOid,changedFiles';
 
-// gh pr checks: exit 1 = noget fejler, exit 8 = afventer; JSON-outputtet er det samme.
-const CHECKS_EXIT = [0, 1, 8];
+const waitForMergeability = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+function refreshUnknownMergeability(pr, { repo, gh, log, pause }) {
+  // REST starts GitHub's background mergeability calculation. Null stays unknown.
+  for (let attempt = 0; attempt <= 3; attempt++) {
+    let fresh;
+    try {
+      fresh = gh.json(['api', 'repos/' + repo + '/pulls/' + pr.number]);
+    } catch {
+      // A transient read failure consumes the same bounded retry budget as null.
+    }
+    if (fresh?.state === 'open' && fresh.head?.sha === pr.headRefOid && fresh.base?.ref === pr.baseRefName) {
+      if (fresh.draft) return { ...pr, isDraft: true };
+      if (typeof fresh.mergeable === 'boolean') {
+        return { ...pr, mergeable: fresh.mergeable ? 'MERGEABLE' : 'CONFLICTING', baseRefOid: fresh.base.sha ?? pr.baseRefOid };
+      }
+    }
+    if (attempt < 3) pause(15_000);
+  }
+  log('  #' + pr.number + ': mergeable=UNKNOWN efter fire REST-opslag.');
+  return pr;
+}
 
 /**
  * Den fulde filliste til klassifikationen (REST, pagineret): GraphQL-listen i
@@ -289,19 +315,25 @@ export function completeFileList(restFiles, changedFiles) {
 }
 
 /** Vurderer een PR (checks, review-gate, fuld filliste, klassifikation). */
-export function evaluateOne(pr, { repo, ownerLogin, gh, log = () => {} }) {
+export function evaluateOne(pr, { repo, ownerLogin, gh, log = () => {}, pause = waitForMergeability, affected }) {
   // Billige afslag foerst: ingen check- eller klassifikationskald for drafts/konflikter.
+  if (precheck(pr) === 'mergeable=UNKNOWN') pr = refreshUnknownMergeability(pr, { repo, gh, log, pause });
   if (precheck(pr)) return evaluatePr(pr, { ownerLogin });
-  const requiredChecks = gh.json(['pr', 'checks', String(pr.number), '--repo', repo, '--required', '--json', 'name,bucket'], { allowExit: CHECKS_EXIT }) ?? [];
-  const allChecks = gh.json(['pr', 'checks', String(pr.number), '--repo', repo, '--json', 'name,bucket,startedAt,event'], { allowExit: CHECKS_EXIT }) ?? [];
+  const { required: requiredChecks, all: allChecks } = readLatestPrChecks({
+    repo, number: pr.number, headSha: pr.headRefOid, json: gh.json,
+  });
   let classification = null;
-  if (requiredChecksStatus(requiredChecks).green && reviewGateStatus(allChecks).green) {
+  let deploy = null;
+  // Klassifikationen kraever kun groenne paakraevede checks (review-gate er ikke paakraevet):
+  // en PR med roed/manglende review-gate skal ogsaa kendes som staaende kategori (#7654).
+  if (requiredChecksStatus(requiredChecks).green) {
     try {
       const rest = gh.json(['api', '--paginate', '--slurp', `repos/${repo}/pulls/${pr.number}/files?per_page=100`]);
       const files = completeFileList(rest, pr.changedFiles);
       if (!files) {
         log(`  #${pr.number}: fillisten er ufuldstaendig; behandles som ejer-go.`);
       } else {
+        deploy = deployImpact(files, affected);
         const full = { ...pr, files };
         Object.assign(full, fetchMigrationFacts(full, repo, { runGh: gh.text }));
         classification = classifyPr(full);
@@ -310,17 +342,17 @@ export function evaluateOne(pr, { repo, ownerLogin, gh, log = () => {} }) {
       log(`  #${pr.number}: klassifikation fejlede (${err?.message ?? err}); behandles som ejer-go.`);
     }
   }
-  return evaluatePr(pr, { requiredChecks, allChecks, classification, ownerLogin });
+  return evaluatePr(pr, { requiredChecks, allChecks, classification, ownerLogin, deploy });
 }
 
 const DEFAULT_GH = { json: ghJson, text: ghText };
 
-export function collectEvaluations({ repo, ownerLogin, gh = DEFAULT_GH, log = () => {} }) {
+export function collectEvaluations({ repo, ownerLogin, gh = DEFAULT_GH, log = () => {}, pause = waitForMergeability, affected }) {
   const prs = gh.json(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '100', '--json', PR_FIELDS]) ?? [];
   const evaluations = [];
   for (const pr of prs) {
     try {
-      evaluations.push(evaluateOne(pr, { repo, ownerLogin, gh, log }));
+      evaluations.push(evaluateOne(pr, { repo, ownerLogin, gh, log, pause, affected }));
     } catch (err) {
       log(`  #${pr.number}: kunne ikke vurderes (${err?.message ?? err}); springes over.`);
     }
@@ -329,9 +361,123 @@ export function collectEvaluations({ repo, ownerLogin, gh = DEFAULT_GH, log = ()
 }
 
 /** Frisk vurdering af een PR lige foer koeen startes for den. */
-export function reevaluatePr(number, { repo, ownerLogin, gh = DEFAULT_GH, log = () => {} }) {
+export function reevaluatePr(number, { repo, ownerLogin, gh = DEFAULT_GH, log = () => {}, pause = waitForMergeability, affected }) {
   const pr = gh.json(['pr', 'view', String(number), '--repo', repo, '--json', PR_FIELDS]);
-  return evaluateOne(pr, { repo, ownerLogin, gh, log });
+  return evaluateOne(pr, { repo, ownerLogin, gh, log, pause, affected });
+}
+
+// ── Gen-bestilling af Codex-review (#7654) ─────────────────────────────────
+
+export const CODEX_REQUEST_COMMENT = '@codex review';
+// Toget binder sin bestilling til hoved-SHA'en med en skjult markoer (Codex P2 paa PR'en): committer-datoen er
+// forfatter-styret og kan ligge foer en bestilling paa det forrige hoved eller i fremtiden.
+export const CODEX_REQUEST_MARKER_RE = /<!--\s*merge-autotrain:\s*codex-review-request\s+sha=([0-9a-f]{7,40})\s*-->/i;
+export const codexRequestBody = (headSha) => `${CODEX_REQUEST_COMMENT}\n\n<!-- merge-autotrain: codex-review-request sha=${String(headSha).toLowerCase()} -->`;
+// Hoejst een gen-bestilling i timen, naar Codex svarede med en fejl.
+export const CODEX_RETRY_MS = 60 * 60_000;
+// Kun en kommentar der STARTER med bestillingen taeller: review-gatens egne kommentarer
+// naevner `@codex review` midt i en forklaring og er ikke en bestilling.
+const CODEX_REQUEST_RE = /^\s*@codex\s+review\b/i;
+const CODEX_ERROR_RE = /something went wrong/i;
+const STANDING_CATEGORIES = new Set([CATEGORY.A_BRAND_FIX, CATEGORY.B_ENGINE_V4, CATEGORY.C_SAFE, CATEGORY.D_ADDITIVE_MIGRATION]);
+// Afslag fra precheck() der ikke giver mening at bruge en review paa (UNKNOWN maa gerne, det er kortvarigt).
+const NO_REVIEW_REASON_RE = /^(draft|base er ikke|label |mergeable=(CONFLICTING|DIRTY))/i;
+
+const botLogin = (l) => String(l ?? '').replace(/^app\//i, '').replace(/\[bot\]$/i, '').toLowerCase();
+const timeMs = (iso) => Date.parse(String(iso ?? ''));
+
+/**
+ * Hvilke vurderede PR'er kan komme i betragtning? Ikke klar (klar = gaten er groen, dvs.
+ * Codex har reviewet hovedet), ikke draft/hold/konflikt, og enten ejer-markoer eller staaende
+ * kategori. Ejer-go uden markoer er ejerens og faar ingen automatik.
+ */
+export function codexReviewCandidates(evaluations) {
+  return (evaluations ?? []).filter((e) => e
+    && Number.isSafeInteger(e.number)
+    && !e.ready
+    && !NO_REVIEW_REASON_RE.test(String(e.reason ?? ''))
+    && (e.ownerMarkerSha || STANDING_CATEGORIES.has(e.category)));
+}
+
+/**
+ * Skal der bestilles en Codex-review af hovedet nu? Ren funktion.
+ * Input er rene REST-former: comments {author, body, createdAt}, reviews {author, body, commit, submittedAt}.
+ * Samme Codex-regler som review-gaten (evaluateCodex): kun bevis paa PR'ens aktuelle HEAD taeller.
+ * @returns {{request: boolean, reason: string}}
+ */
+export function decideCodexRerequest({ comments = [], reviews = [], headSha, headCommittedAt, isDraft = false, author = '', ownerLogin = '', now = new Date() }) {
+  if (isDraft) return { request: false, reason: 'draft' };
+  if (EXEMPT_AUTHORS.includes(botLogin(author))) return { request: false, reason: 'undtaget fra Codex-krav' };
+  const codex = evaluateCodex({ comments, reviews, headSha });
+  if (codex.state === 'completed') return { request: false, reason: 'Codex har reviewet hovedet' };
+  // Et 'koerer'-resume paa hovedet maa ikke skjule en fejlbesked nyere end bestillingen (Codex P2): Codex opdaterer ikke altid resumeet.
+  const pending = codex.state === 'pending';
+  const headAt = timeMs(headCommittedAt);
+  const head = String(headSha ?? '').toLowerCase();
+  const owner = botLogin(ownerLogin);
+  const isCodex = (x) => botLogin(x?.author) === CODEX_LOGIN;
+  // En bestilling daekker hovedet, naar den er togets egen (ejerens konto + markoer) og bundet til SHA'en,
+  // ellers (manuel bestilling) naar den er skrevet efter hovedets commit.
+  const requestAts = comments
+    .filter((c) => !isCodex(c) && CODEX_REQUEST_RE.test(String(c?.body ?? '')))
+    .map((c) => {
+      const at = timeMs(c.createdAt);
+      const bound = owner && botLogin(c.author) === owner ? CODEX_REQUEST_MARKER_RE.exec(String(c.body ?? ''))?.[1]?.toLowerCase() : null;
+      const covers = bound ? head.startsWith(bound) : Number.isFinite(headAt) && Number.isFinite(at) && at > headAt;
+      return covers && Number.isFinite(at) ? at : null;
+    })
+    .filter((t) => t !== null);
+  if (!requestAts.length) {
+    if (pending) return { request: false, reason: 'Codex-review koerer' };
+    // Uden kendt hovedtidspunkt kan en manuel bestilling ikke vurderes: hellere ingen kommentar end en dobbelt.
+    if (!Number.isFinite(headAt)) return { request: false, reason: 'hovedets tidspunkt ukendt' };
+    return { request: true, reason: 'ingen bestilling paa hovedet' };
+  }
+  const lastRequest = Math.max(...requestAts);
+  const errorAts = [...comments.map((c) => ({ x: c, at: timeMs(c?.createdAt) })), ...reviews.map((r) => ({ x: r, at: timeMs(r?.submittedAt) }))]
+    .filter(({ x, at }) => isCodex(x) && CODEX_ERROR_RE.test(String(x?.body ?? '')) && Number.isFinite(at))
+    .map(({ at }) => at);
+  const errored = codex.state === 'failed' || errorAts.some((t) => t > lastRequest);
+  if (pending && !errored) return { request: false, reason: 'Codex-review koerer' };
+  if (!errored) return { request: false, reason: 'allerede bestilt efter hovedets commit' };
+  if (now.getTime() - lastRequest < CODEX_RETRY_MS) return { request: false, reason: 'Codex fejlede, men der er bestilt inden for den seneste time' };
+  return { request: true, reason: 'Codex fejlede paa hovedet; ny bestilling (hoejst en i timen)' };
+}
+
+/** Rene REST-fakta til decideCodexRerequest. Kaster ved gh-fejl. */
+export function fetchCodexFacts(number, { repo, gh = DEFAULT_GH }) {
+  const flat = (pages) => (Array.isArray(pages) ? pages.flat() : []);
+  const meta = gh.json(['api', `repos/${repo}/pulls/${number}`]);
+  const headSha = String(meta?.head?.sha ?? '');
+  if (!/^[0-9a-f]{40}$/i.test(headSha)) throw new Error('hoved-SHA ukendt');
+  const comments = flat(gh.json(['api', '--paginate', '--slurp', `repos/${repo}/issues/${number}/comments?per_page=100`]))
+    .map((c) => ({ author: c?.user?.login ?? '', body: c?.body ?? '', createdAt: c?.created_at ?? '' }));
+  const reviews = flat(gh.json(['api', '--paginate', '--slurp', `repos/${repo}/pulls/${number}/reviews?per_page=100`]))
+    .map((r) => ({ author: r?.user?.login ?? '', body: r?.body ?? '', commit: r?.commit_id ?? null, submittedAt: r?.submitted_at ?? '' }));
+  const headCommittedAt = String(gh.text(['api', `repos/${repo}/commits/${headSha}`, '--jq', '.commit.committer.date'])).trim();
+  return { headSha, isDraft: Boolean(meta?.draft), author: meta?.user?.login ?? '', comments, reviews, headCommittedAt };
+}
+
+/**
+ * Bestiller Codex-review paa de PR'er hvor den mangler paa hovedet. Hoejst een kommentar pr. PR
+ * pr. koersel, aldrig paa drafts, fail-soft pr. PR. Dry-run logger kun. Returnerer PR-numrene.
+ */
+export function requestStaleCodexReviews({ evaluations, repo, now = new Date(), dryRun = false, gh = DEFAULT_GH, log = () => {} }) {
+  const requested = [];
+  for (const e of codexReviewCandidates(evaluations)) {
+    try {
+      const facts = fetchCodexFacts(e.number, { repo, gh });
+      const verdict = decideCodexRerequest({ ...facts, ownerLogin: repo.split('/')[0], now });
+      if (!verdict.request) continue;
+      if (dryRun) { log(`  DRY-RUN: ville gen-bestille review: #${e.number} (HEAD ${facts.headSha.slice(0, 7)}) - ${verdict.reason}.`); continue; }
+      gh.text(['pr', 'comment', String(e.number), '--repo', repo, '--body', codexRequestBody(facts.headSha)]);
+      requested.push(e.number);
+      log(`  gen-bestilt review: #${e.number} (HEAD ${facts.headSha.slice(0, 7)})`);
+    } catch (err) {
+      log(`  #${e.number}: gen-bestilling af review fejlede (${err?.message ?? err}).`);
+    }
+  }
+  return requested;
 }
 
 /**
@@ -344,20 +490,6 @@ export function confirmBeforeQueue(selected, fresh) {
     return { ok: false, reason: `hovedet har flyttet sig (${String(selected.headSha).slice(0, 7)} -> ${String(fresh.headSha).slice(0, 7)})` };
   }
   return { ok: true, reason: 'uaendret og klar' };
-}
-
-async function postDiscord(fetchFn, url, payload) {
-  try {
-    const res = await fetchFn(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
-    });
-    return Boolean(res?.ok);
-  } catch {
-    return false;
-  }
 }
 
 export function readBlock(file) {
@@ -417,13 +549,24 @@ function defaultCheckMain({ repo }) {
 
 const SCRIPT_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
+/**
+ * Argumenterne til merge-queue.ps1 for et samlet tog. -ExpectHead har een SHA pr. PR i
+ * samme raekkefoelge (Codex P1 #7657), -MaxDeployBatch TRAIN_MAX_DEPLOY (3, ejer 20/11) lader koeen selv haandhaeve
+ * deploy-reglen, og -CiTimeoutMinutes er sat eksplicit (#8331).
+ */
+export function queueArgs({ script, train, repo, expectHeads }) {
+  const args = ['-NoProfile', '-NonInteractive', '-File', script, '-Pr', train.join(','), '-Repo', repo,
+    '-MaxBatch', String(TRAIN_MAX_BATCH), '-MaxDeployBatch', String(TRAIN_MAX_DEPLOY), '-CiTimeoutMinutes', String(QUEUE_CI_TIMEOUT_MINUTES)];
+  if (expectHeads?.length) args.push('-ExpectHead', expectHeads.join(','));
+  return args;
+}
+
 // Koeen koeres fra samme checkout som dette script (den planlagte opgave peger paa hoved-checkoutet).
-function defaultRunQueue({ train, repo, logFile, expectHead }) {
+function defaultRunQueue({ train, repo, logFile, expectHeads }) {
   const repoRoot = SCRIPT_ROOT;
   const script = join(repoRoot, 'scripts', 'merge-queue.ps1');
-  const args = ['-NoProfile', '-NonInteractive', '-File', script, '-Pr', train.join(','), '-Repo', repo];
-  // Codex P1 (#7657): koeen merger kun det hoved, der blev vurderet og godkendt her.
-  if (expectHead) args.push('-ExpectHead', expectHead);
+  // Codex P1 (#7657): koeen merger kun de hoveder, der blev vurderet og godkendt her.
+  const args = queueArgs({ script, train, repo, expectHeads });
   let fd = null;
   try {
     if (logFile) fd = openSync(logFile, 'a');
@@ -453,13 +596,12 @@ export function parseArgs(argv) {
 
 /**
  * Een koersel. Alle IO-afhaengigheder kan injiceres (tests).
- * Raekkefoelge: tog-markoer -> vurdering -> alarm -> tilstand -> koe (een PR ad gangen, frisk tjek foer hver).
+ * Raekkefoelge: tog-markoer -> vurdering -> frisk tjek af hver PR -> koe (eet samlet tog).
  */
 export async function run({
   argv = process.argv.slice(2),
-  env = process.env,
   now = new Date(),
-  // Tilstand og log ligger hos hoved-checkoutet (som tog-markoeren), ogsaa fra et worktree.
+  // Sikkerhedslaas og log ligger hos hoved-checkoutet (som tog-markoeren), ogsaa fra et worktree.
   repoRoot = gitCommonRoot(SCRIPT_ROOT) ?? SCRIPT_ROOT,
   readMarker = () => readActiveMarker(markerFilePath({ cwd: SCRIPT_ROOT })),
   evaluate = (opts) => collectEvaluations(opts),
@@ -467,9 +609,10 @@ export async function run({
   runQueue = defaultRunQueue,
   checkMain = defaultCheckMain,
   blockFile = null,
-  fetchFn = globalThis.fetch,
-  stateFile = null,
-  out = (line) => process.stdout.write(`${line}\n`),
+  guard = runMergeGuard,
+  notifyStalls = runStallComments,
+  requestReviews = requestStaleCodexReviews,
+  out =(line) => process.stdout.write(`${line}\n`),
 } = {}) {
   const opts = parseArgs(argv);
   const logFile = opts.log && !opts.dryRun ? join(repoRoot, LOG_RELATIVE) : null;
@@ -478,14 +621,13 @@ export async function run({
     out(line);
     if (logFile) { try { appendFileSync(logFile, `${line}\n`, 'utf8'); } catch { /* fail-soft */ } }
   };
-  const file = stateFile ?? join(repoRoot, STATE_RELATIVE);
   const ownerLogin = opts.repo.split('/')[0];
   log(`[${now.toISOString()}] merge-auto-tog${opts.dryRun ? ' (DRY-RUN)' : ''}`);
 
   const activeMarker = readMarker();
   if (activeMarker) {
     log(`  Goer intet: ${decideAction({ activeMarker, train: [] }).reason}.`);
-    return { action: 'skip-active', train: [], alerts: [] };
+    return { action: 'skip-active', train: [] };
   }
   const blockPath = blockFile ?? join(repoRoot, BLOCK_RELATIVE);
   let block = readBlock(blockPath);
@@ -500,81 +642,80 @@ export async function run({
     }
   }
 
+  const affected = createAffectedCronJobs();
   let evaluations;
   try {
-    evaluations = evaluate({ repo: opts.repo, ownerLogin, log });
+    evaluations = evaluate({ repo: opts.repo, ownerLogin, log, affected });
   } catch (err) {
     log(`  Kunne ikke liste PR'er (${err?.message ?? err}); proever igen naeste koersel.`);
-    return { action: 'error', train: [], alerts: [] };
+    return { action: 'error', train: [] };
   }
   log(`  ${evaluations.length} aabne PR'er vurderet, ${evaluations.filter((x) => x.ready).length} klar.`);
   for (const e of evaluations.filter((x) => x.ready)) log(`  #${e.number} klar: ${e.reason}${e.classification ? ` [${e.classification}]` : ''}`);
+  // Merge-vagten (#8331): PR'er med ejer-markoer der staar stille; fail-soft.
+  try { guard({ evaluations, repo: opts.repo, repoRoot, now, dryRun: opts.dryRun, log }); } catch (err) { log(`  MERGE-VAGT fejlede (${err?.message ?? err}).`); }
+  try { notifyStalls({ evaluations, repo: opts.repo, repoRoot, now, dryRun: opts.dryRun, log }); }
+  catch { log('  Stilstandsbeskeder kunne ikke afstemmes.'); }
+  // Gen-bestilling af Codex-review paa et flyttet hoved (#7654); fail-soft, flytter aldrig en markoer.
+  try { requestReviews({ evaluations, repo: opts.repo, now, dryRun: opts.dryRun, log }); } catch (err) { log(`  gen-bestilling af review fejlede (${err?.message ?? err}).`); }
   const train = selectTrain(evaluations);
   const decision = decideAction({ activeMarker: null, train });
 
-  const prev = readState(file);
-  let state = updateReadyState(prev, evaluations, now);
-  // Ogsaa eligible PR'er meldes: er en PR stadig klar efter 2 timer, har toget fejlet for den.
-  const alerts = dueAlerts(state, evaluations, now);
-  if (alerts.length) {
-    const payload = buildAlertMessage(alerts, opts.repo);
-    if (opts.dryRun) {
-      log(`  DRY-RUN: ville melde ${alerts.map((a) => `#${a.number}`).join(', ')} i Discord-ops.`);
-    } else if (!String(env.DISCORD_OPS_WEBHOOK_URL ?? '').trim()) {
-      log(`  ALARM (DISCORD_OPS_WEBHOOK_URL ikke sat, kun her): ${payload.content}`);
-    } else if (await postDiscord(fetchFn, env.DISCORD_OPS_WEBHOOK_URL, payload)) {
-      log(`  Discord-ops meldt om ${alerts.map((a) => `#${a.number}`).join(', ')}.`);
-      state = markAlerted(state, alerts.map((a) => a.number), now);
-    } else {
-      log('  Discord-ops-beskeden kunne ikke sendes; proever igen naeste koersel.');
-    }
-  }
-  if (!opts.dryRun) {
-    try { writeState(file, state); } catch (err) { log(`  ADVARSEL: tilstand ikke gemt (${err?.message ?? err}).`); }
-  }
-
   if (block) {
-    return { action: 'blocked', train, alerts };
+    return { action: 'blocked', train };
   }
   if (!decision.run) {
     log(`  Ingen koe: ${decision.reason}.`);
-    return { action: 'none', train, alerts };
+    return { action: 'none', train };
   }
   if (opts.dryRun) {
-    log(`  DRY-RUN: ville koere merge-queue.ps1 -Repo ${opts.repo} een PR ad gangen: ${train.map((n) => `-Pr "${n}"`).join(', ')} (${decision.reason}).`);
-    return { action: 'dry-run', train, alerts };
+    log(`  DRY-RUN: ville koere merge-queue.ps1 -Pr "${train.join(',')}" -Repo ${opts.repo} som eet tog (${decision.reason}).`);
+    return { action: 'dry-run', train };
   }
-  // Een PR pr. koe-koersel, og frisk vurdering lige foer: merge-queue.ps1 binder ikke
-  // merget til det hoved der blev vurderet her, saa et push efter udvaelgelsen maa
-  // ikke arve kategori eller ejer-go. Ventetiden mellem tjek og merge er da koeens egen.
+  // ET samlet tog (ejer 17/11, #8331). Frisk vurdering af hver PR lige foer koeen
+  // startes: et push efter udvaelgelsen maa ikke arve kategori eller ejer-go, og koeen
+  // faar det friske hoved pr. PR (-ExpectHead) og merger aldrig et andet (Codex P1 #7657).
   const byNumber = new Map(evaluations.map((e) => [e.number, e]));
-  const queued = [];
-  const results = [];
+  const confirmed = [];
   for (const n of train) {
-    if (readMarker()) { log('  En anden merge-koe er startet; resten venter til naeste koersel.'); break; }
     let fresh;
     try {
-      fresh = reevaluate(n, { repo: opts.repo, ownerLogin, log });
+      fresh = reevaluate(n, { repo: opts.repo, ownerLogin, log, affected });
     } catch (err) {
       log(`  #${n}: frisk vurdering fejlede (${err?.message ?? err}); springes over.`);
       continue;
     }
     const confirm = confirmBeforeQueue(byNumber.get(n), fresh);
     if (!confirm.ok) { log(`  #${n}: ${confirm.reason}; springes over.`); continue; }
-    log(`  Starter merge-queue.ps1 -Pr "${n}" -Repo ${opts.repo}.`);
-    const code = runQueue({ train: [n], repo: opts.repo, logFile, expectHead: fresh.headSha });
-    log(`  merge-queue.ps1 (#${n}) sluttede med exit ${code}.`);
-    queued.push(n);
-    results.push({ pr: n, exit: code });
-    if (code !== 0) {
-      // Codex P1 (#7657): roed/uverificeret main eller deploy stopper toget, og laasen
-      // holder paa tvaers af koersler, til main er positivt verificeret.
-      try { writeState(blockPath, { pr: n, exit: code, at: now.toISOString() }); } catch (err) { log(`  ADVARSEL: laasen kunne ikke gemmes (${err?.message ?? err}).`); }
-      log(`  Toget stopper efter exit ${code} paa #${n}; laast til main er verificeret.`);
-      break;
-    }
+    confirmed.push(fresh);
   }
-  return { action: 'queue', train, alerts, queued, results };
+  // Deploy-reglen igen paa de friske vurderinger (en PR kan have aendret filer).
+  const finalTrain = selectTrain(confirmed);
+  if (!finalTrain.length) {
+    log('  Ingen koe: ingen PR\'er bekraeftet ved den friske vurdering.');
+    return { action: 'none', train: [] };
+  }
+  if (readMarker()) {
+    log('  En anden merge-koe er startet; toget venter til naeste koersel.');
+    return { action: 'skip-active', train: finalTrain };
+  }
+  const freshBy = new Map(confirmed.map((e) => [e.number, e]));
+  const expectHeads = finalTrain.map((n) => freshBy.get(n).headSha);
+  log(`  Starter merge-queue.ps1 -Pr "${finalTrain.join(',')}" -Repo ${opts.repo} som eet tog (CI-frist ${QUEUE_CI_TIMEOUT_MINUTES} min).`);
+  const code = runQueue({ train: finalTrain, repo: opts.repo, logFile, expectHeads });
+  log(`  merge-queue.ps1 (${finalTrain.map((n) => `#${n}`).join(', ')}) sluttede med exit ${code}.`);
+  const results = [{ prs: finalTrain, exit: code }];
+  if (code === QUEUE_EXIT_BUSY) {
+    // Koeen tog ikke markoeren (en anden koe naaede foerst): intet er merget, ingen laas.
+    log('  En anden merge-koe ejer markoeren; intet merget. Proever igen naeste koersel.');
+  } else if (code !== 0 && code !== QUEUE_EXIT_PARTIAL) {
+    // Codex P1 (#7657): roed/uverificeret main eller deploy stopper toget, og laasen
+    // holder paa tvaers af koersler, til main er positivt verificeret. Exit 2 (nogle
+    // PR'er sprunget over) er verificeret af koeen selv og laaser ikke.
+    try { writeState(blockPath, { pr: finalTrain[0], prs: finalTrain, exit: code, at: now.toISOString() }); } catch (err) { log(`  ADVARSEL: laasen kunne ikke gemmes (${err?.message ?? err}).`); }
+    log(`  Toget sluttede med exit ${code}; laast til main er verificeret.`);
+  }
+  return { action: 'queue', train: finalTrain, queued: finalTrain, results };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

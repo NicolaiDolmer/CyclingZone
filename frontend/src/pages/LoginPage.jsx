@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
@@ -68,7 +68,7 @@ function ResendConfirmation({ t, state, error, cooldownLeft, onResend, disabled 
 }
 
 export default function LoginPage() {
-  const { t } = useTranslation(["auth", "errors"]);
+  const { t } = useTranslation(["auth", "errors", "common"]);
   const { language } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
@@ -98,6 +98,7 @@ export default function LoginPage() {
   });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [teamName, setTeamName] = useState("");
   const [managerName, setManagerName] = useState("");
   const [loading, setLoading] = useState(false);
@@ -182,6 +183,32 @@ export default function LoginPage() {
 
   const isLoginMode = mode === "login";
   const isSignupMode = mode === "signup";
+  const [focusedSignupInput, setFocusedSignupInput] = useState(/** @type {HTMLInputElement | null} */ (null));
+  const [signupViewport, setSignupViewport] = useState(/** @type {{height: number, top: number} | null} */ (null));
+  useEffect(() => {
+    if (!isSignupMode || !focusedSignupInput) return;
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      const height = Math.floor(viewport?.height ?? window.innerHeight);
+      const top = viewport?.offsetTop ?? 0;
+      setSignupViewport(previous => previous?.height === height && previous.top === top ? previous : { height, top });
+    };
+    updateViewport();
+    viewport?.addEventListener("resize", updateViewport);
+    viewport?.addEventListener("scroll", updateViewport);
+    window.addEventListener("resize", updateViewport);
+    return () => {
+      viewport?.removeEventListener("resize", updateViewport);
+      viewport?.removeEventListener("scroll", updateViewport);
+      window.removeEventListener("resize", updateViewport);
+    };
+  }, [isSignupMode, focusedSignupInput]);
+
+  const signupViewportHeight = signupViewport?.height;
+  const compactSignup = isSignupMode && focusedSignupInput?.isConnected && signupViewportHeight != null && signupViewportHeight < 540;
+  useLayoutEffect(() => {
+    if (compactSignup) focusedSignupInput.scrollIntoView({ block: "nearest" });
+  }, [compactSignup, focusedSignupInput, signupViewportHeight]);
   const isForgotMode = mode === "forgot";
 
   // #2826: en af de ubekræftede konti i prod var oprettet på "gmal.com" — den
@@ -242,6 +269,7 @@ export default function LoginPage() {
   function handleFixEmail() {
     setSuccess(null);
     setMode("signup");
+    setShowPassword(false);
     setError("");
     setResendState("idle");
     setResendError("");
@@ -250,6 +278,7 @@ export default function LoginPage() {
 
   function switchMode(nextMode) {
     setMode(nextMode);
+    setShowPassword(false);
     resetMessages();
 
     if (nextMode !== "signup") {
@@ -431,7 +460,7 @@ export default function LoginPage() {
         body: JSON.stringify({
           name: teamName.trim(),
           manager_name: managerName.trim(),
-          attribution: getAttributionForBackend(), // #5304: se attribution.js
+          attribution,
         }),
       });
       let bootstrapData = {};
@@ -487,7 +516,13 @@ export default function LoginPage() {
     // React's tekst-noder på denne flade og udløste NotFoundError-crashes i prod
     // (Sentry CYCLINGZONE-1D m.fl., url=/login). Målrettet i stedet for globalt
     // så statisk indhold stadig kan browser-oversættes (ejer-beslutning PR #2272).
-    <div translate="no" className="relative flex min-h-screen items-center justify-center bg-cz-body p-4">
+    <div
+      translate="no"
+      className={`flex justify-center bg-cz-body ${compactSignup
+        ? "fixed inset-x-0 items-start overflow-y-auto overscroll-contain p-2 [scroll-padding-block:0.5rem_4rem]"
+        : "relative min-h-screen items-center p-4"}`}
+      style={compactSignup ? { height: signupViewportHeight, top: signupViewport?.top } : undefined}
+    >
       <div className="absolute right-4 top-4">
         <LanguageSwitcher />
       </div>
@@ -498,7 +533,9 @@ export default function LoginPage() {
               header / marketing). The theme-aware logotype carries the brand name,
               so it doubles as the page heading — no redundant text title. */}
           <h1>
-            <Wordmark className="mx-auto h-9 w-auto" />
+            <Link to="/" className="inline-flex min-h-11 items-center">
+              <Wordmark className="h-9 w-auto" />
+            </Link>
           </h1>
           <p className="mt-4 text-sm text-cz-2">{subtitle}</p>
           {nextPath && (
@@ -613,6 +650,7 @@ export default function LoginPage() {
                   setTeamName("");
                   setManagerName("");
                   setPassword("");
+                  setShowPassword(false);
                 }}
               >
                 {t("auth:success.signupCta")}
@@ -625,7 +663,19 @@ export default function LoginPage() {
               )}
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form
+              onSubmit={handleSubmit}
+              className="flex flex-col gap-4"
+              onFocus={event => {
+                if (isSignupMode && event.target instanceof HTMLInputElement) setFocusedSignupInput(event.target);
+              }}
+              onBlur={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  setFocusedSignupInput(null);
+                  setSignupViewport(null);
+                }
+              }}
+            >
               {isSignupMode && (
                 <>
                   <div>
@@ -671,7 +721,10 @@ export default function LoginPage() {
                 </label>
                 <Input
                   id="auth-email"
+                  name="email"
                   type="email"
+                  autoComplete="username"
+                  spellCheck={false}
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   placeholder={t("auth:field.email.placeholder")}
@@ -719,21 +772,38 @@ export default function LoginPage() {
                   <label htmlFor="auth-password" className={labelClass()}>
                     {t("auth:field.password.label")}
                   </label>
-                  <Input
-                    id="auth-password"
-                    type="password"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    required
-                    minLength={6}
-                    error={Boolean(error)}
-                    aria-describedby={
-                      [isSignupMode ? "auth-password-help" : null, error ? "auth-error" : null]
-                        .filter(Boolean)
-                        .join(" ") || undefined
-                    }
-                  />
+                  <div className="flex items-stretch gap-2">
+                    <Input
+                      id="auth-password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={isSignupMode ? "new-password" : "current-password"}
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      className="min-w-0"
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      required
+                      minLength={6}
+                      error={Boolean(error)}
+                      aria-describedby={
+                        [isSignupMode ? "auth-password-help" : null, error ? "auth-error" : null]
+                          .filter(Boolean)
+                          .join(" ") || undefined
+                      }
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="min-h-11 min-w-11 shrink-0"
+                      aria-controls="auth-password"
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword(visible => !visible)}
+                    >
+                      {showPassword ? t("common:actions.hide") : t("common:actions.show")}
+                    </Button>
+                  </div>
                   {isSignupMode && (
                     <p id="auth-password-help" className={helperClass()}>{t("auth:field.password.help")}</p>
                   )}
@@ -762,9 +832,11 @@ export default function LoginPage() {
                 </div>
               )}
 
-              <Button type="submit" variant="primary" fullWidth loading={loading}>
-                {submitLabel}
-              </Button>
+              <div className={compactSignup ? "sticky bottom-0 bg-cz-card py-2" : undefined}>
+                <Button type="submit" variant="primary" fullWidth loading={loading}>
+                  {submitLabel}
+                </Button>
+              </div>
             </form>
           )}
 

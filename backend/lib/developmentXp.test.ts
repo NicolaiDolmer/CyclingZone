@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  XP_ROLE_CLASSES, abilityXpForTick, buyPoints, validateDevelopmentXpParams, xpAgeShare, xpBarView,
+  XP_ROLE_CLASSES, abilityXpForTick, buyPoints, developmentXpTick, validateDevelopmentXpParams, xpAgeShare, xpBarView,
   xpPerDate, xpPriceForNextPoint, xpSessionShare, xpTypeShare,
 } from "./developmentXp.ts";
 import type { DevelopmentXpParams } from "./developmentXp.ts";
@@ -21,6 +21,8 @@ const RAW = Object.freeze({
 });
 
 const params = validateDevelopmentXpParams(RAW) as DevelopmentXpParams;
+// En ung rytter med højt potentiale (fra datoreglens tid; G3a giver ham ingen særregel).
+const YOUNG_TOP = Object.freeze({ age: 19, potentiale: 5 });
 const tweak = (patch: Record<string, unknown>) => validateDevelopmentXpParams({ ...RAW, ...patch });
 
 test("validering: gyldige params bliver en frossen kopi", () => {
@@ -95,6 +97,86 @@ test("prisen: stiger med evnen, er endelig til 99, og kun evnen tæller", () => 
   assert.equal(xpPriceForNextPoint(-5, params), xpPriceForNextPoint(0, params));
   assert.equal(xpPriceForNextPoint(120, params), xpPriceForNextPoint(99, params));
   assert.equal(xpPriceForNextPoint(Number.NaN, params), xpPriceForNextPoint(0, params));
+});
+
+// ── Ejervalg 16/11: ingen prisbund ────────────────────────────────────────────────
+test("ingen prisbund: prislisten er formlens egen fra 0 til 99, og params har kun base og eksponent", () => {
+  assert.deepEqual(Object.keys(params.price), ["base", "exponent"]);
+  for (let level = 0; level <= 99; level++) {
+    assert.equal(xpPriceForNextPoint(level, params), RAW.price.base * Math.pow(1 - level / 100, -RAW.price.exponent), `evne ${level}`);
+  }
+});
+
+test("ingen prisbund: en talfil med en bund er fra før valget og afvises hel (fail-safe)", () => {
+  for (const floor of [{ belowLevel: 30, minCost: 18 }, null, {}, 7]) {
+    assert.equal(tweak({ price: { ...RAW.price, floor } }), null, `bund ${JSON.stringify(floor)}`);
+  }
+});
+
+// ── G3a (spec 2026-11-20 §3, #8520): ingen grænse pr. evne pr. dato under XP ────────
+// Afløser R16 (ejervalg 16/11). Prisen og afstanden til P bremser; tick'et køber alt,
+// XP'en rækker til. Kun `maxPointsPerTick` (løbsdags-aksens +1 pr. tick) står tilbage.
+
+// En evne på 10 med rigeligt XP til mange point.
+const MANY = xpPriceForNextPoint(10, params) * 12;
+const tickOne = (extra: Record<string, unknown> = {}) => developmentXpTick({
+  abilities: { climbing: 10 }, progress: {}, rider: YOUNG_TOP, xpFor: (a) => (a === "climbing" ? MANY : 0), ...extra,
+}, params);
+
+test("G3a: datoreglens tal og funktioner findes ikke længere", async () => {
+  const mod = await import("./developmentXp.ts") as Record<string, unknown>;
+  for (const gone of ["XP_MAX_POINTS_PER_DATE", "XP_POINTS_PER_DATE", "xpDatePointCap", "xpDatePointAllowance"]) {
+    assert.equal(mod[gone], undefined, gone);
+  }
+});
+
+test("G3a: en talfil med datoreglens grænser (datePlus2) er fra før valget og afvises hel", () => {
+  for (const datePlus2 of [{ maxAge: 21, minPotential: 4, belowLevel: 25 }, { minPotential: 4, belowLevel: 25 }, null, {}]) {
+    assert.equal(tweak({ datePlus2 }), null, JSON.stringify(datePlus2));
+  }
+});
+
+test("G3a: et tick køber alt, XP'en rækker til, for alle ryttere; resten står på bjælken omregnet", () => {
+  const free = buyPoints({ level: 10, xp: MANY }, params);
+  assert.ok(free.points > 2, `scenariet skal række til mere end +2 (${free.points})`);
+  for (const rider of [YOUNG_TOP, { age: 26, potentiale: 6 }, { age: 19, potentiale: 2 }, null]) {
+    const out = tickOne({ rider });
+    assert.equal(out.gains.climbing, free.points, JSON.stringify(rider));
+    assert.equal(out.abilities.climbing, free.level);
+    assert.equal(out.progress.climbing, free.bar, "intet tabt, intet opstået");
+  }
+});
+
+test("G3a: datoens tidligere point og tændingsnatten flytter intet", () => {
+  const plain = tickOne();
+  for (const extra of [{ dateUsedGains: { climbing: 1 } }, { dateUsedGains: { climbing: 5 } }, { storedBarPayout: true },
+    { storedBarPayout: true, dateUsedGains: { climbing: 2 } }, { dateUsedGains: { climbing: Number.NaN } }]) {
+    const out = tickOne(extra);
+    assert.deepEqual(out.gains, plain.gains, JSON.stringify(extra));
+    assert.deepEqual(out.progress, plain.progress, JSON.stringify(extra));
+  }
+});
+
+test("G3a: gemt fremgang udbetales helt på første tick, også uden ny XP", () => {
+  const stored = 4.5; // fire et halvt point gemt i dagens model
+  const payout = buyPoints({ level: 10, bar: stored }, params);
+  assert.ok(payout.points > 2, "scenariet skal have gemt mere end +2");
+  const tick = developmentXpTick({ abilities: { climbing: 10 }, progress: { climbing: stored }, rider: YOUNG_TOP, xpFor: () => 0 }, params);
+  assert.equal(tick.gains.climbing, payout.points);
+  assert.equal(tick.progress.climbing, payout.bar);
+  // Uden ny XP og uden noget at købe står bjælken præcis, som den er.
+  const nothing = developmentXpTick({ abilities: tick.abilities, progress: tick.progress, rider: YOUNG_TOP, xpFor: () => 0 }, params);
+  assert.deepEqual(nothing.gains, {});
+  assert.deepEqual(nothing.progress, tick.progress);
+});
+
+test("G3a: tick'ets eget loft (maxPointsPerTick, løbsdags-aksen) gælder stadig; resten venter", () => {
+  const out = tickOne({ maxPointsPerTick: 1 });
+  assert.equal(out.gains.climbing, 1);
+  const rest = MANY - xpPriceForNextPoint(10, params);
+  assert.ok(Math.abs(out.progress.climbing * xpPriceForNextPoint(11, params) - rest) < 1e-9 * rest, "resten omregnet til den nye pris");
+  const none = tickOne({ maxPointsPerTick: 0 });
+  assert.deepEqual(none.gains, {});
 });
 
 test("alder: fuld til kurven falder, aldrig over 1, mentale evner længst", () => {
@@ -205,7 +287,7 @@ test("køb: et stort beløb køber flere point uden loft, loftet bærer resten v
   assert.ok(Math.abs(none.bar * xpPriceForNextPoint(10, params) - xp) < 1e-9);
 });
 
-test("køb: baren over 1 fra den gamle model betales ud med højst +1 pr. dato", () => {
+test("køb: baren over 1 fra den gamle model betales ud med højst maxPoints pr. køb", () => {
   let state = { level: 40, bar: 7.05 };
   let dates = 0;
   while (state.bar >= 1 && dates < 20) {

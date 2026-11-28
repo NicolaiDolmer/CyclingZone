@@ -12,17 +12,8 @@
 // LEVENDE headers efter deploy, ikke konfigurationen — en regel i vercel.json der ikke
 // matcher (forkert glob, ændret output-mappe) ser korrekt ud i review men virker ikke.
 //
-// #5251/#5239 — anonym '/' viser nu marketing-sitet, ikke SPA'en:
-// frontend/middleware.ts (#4067) proxy'er anonyme besøg på '/' videre til
-// cycling-zone-marketing.vercel.app, når klienten ikke sender markør-cookien
-// `cz_session=1` (sat af frontend/src/lib/sessionCookie.ts ved login). Marketing-HTML'en
-// har ingen '/assets/*.js|css'-referencer, så et anonymt GET '/' kan ikke længere bruges
-// til at finde et hashet build-asset at teste immutable-cache på. Derfor sender vi
-// `cookie: cz_session=1` med når vi henter HTML'en for at finde et asset — det får
-// middleware.ts til at lade requesten passere igennem til appens egen index.html/app.html,
-// præcis som en logget-ind spiller. SPA-entry-tjekket på '/' forbliver et ÆGTE anonymt
-// kald (uden cookie), fordi det skal måle det marketing-svaret (eller SPA-fallbacket)
-// som en rigtig anonym besøgende rent faktisk får.
+// #5250: app-shell probes use /dashboard without synthetic session cookies.
+// Anonymous / is measured independently to cover marketing cache behavior.
 //
 // Kør: node scripts/check-cdn-cache-headers.mjs [origin]
 //   origin default https://cyclingzone.org
@@ -62,6 +53,61 @@ export function extractHashedAssetPath(html) {
   return m[1];
 }
 
+// #6584: Digital Asset Links for Google Play (TWA). Fuld skærm uden adresselinje kræver at
+// /.well-known/assetlinks.json svarer 200 som JSON og ikke bliver omskrevet til appens HTML.
+// Ren funktion (ingen netværk) så den kan testes; returnerer en fejltekst eller null.
+export function assetLinksProblem({ status, ct, body }) {
+  if (status !== 200) return `svarede ${status}`;
+  if (/text\/html/.test(ct)) return "returnerede HTML (SPA-fallback eller 404-side)";
+  if (!/application\/json/.test(ct)) return `har content-type "${ct}", forventede application/json`;
+  let parsed;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return "er ikke gyldig JSON";
+  }
+  const ok =
+    Array.isArray(parsed) &&
+    parsed.length > 0 &&
+    parsed.every((s) => Array.isArray(s?.relation) && s?.target?.namespace === "android_app" && s?.target?.package_name);
+  return ok ? null : "mangler android_app-udsagn med package_name";
+}
+
+// #6584 (dom 13/11 paa #8059): skabelonen ligger live med pladsholdere, indtil ejeren har
+// fingeraftrykkene fra Play Console. Uden denne vagt ville tjekket ovenfor vaere groent med en
+// glemt pladsholder, og appen ville stille og roligt vise adresselinje i aarevis.
+//
+// Valg: en pladsholder giver en NAVNGIVEN ADVARSEL (ASSETLINKS_PLACEHOLDER), ikke roedt. Tjekket
+// koerer efter hver deploy til prod; var pladsholderen roed, ville main vaere roed i hele
+// perioden, indtil ejeren har oprettet Play-kontoen, og en permanent roed deploy-verify skjuler
+// de aegte regressioner, den skal fange. Roedt bliver det, naar filen er halvt rettet (aegte
+// fingeraftryk blandet med pladsholdere) eller har et ugyldigt aftryk, og naar
+// ASSETLINKS_REQUIRE_FINGERPRINT=1 er sat (saettes, naar appen er i Play; se docs/app/GOOGLE_PLAY.md).
+export const ASSETLINKS_PLACEHOLDER_PREFIX = "REPLACE_WITH_";
+const SHA256_COLON_HEX = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
+
+export function assetLinksFingerprintStatus(body, { requireReal = false } = {}) {
+  let parsed;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return { failure: "er ikke gyldig JSON", warning: null };
+  }
+  const fps = (Array.isArray(parsed) ? parsed : []).flatMap((s) =>
+    Array.isArray(s?.target?.sha256_cert_fingerprints) ? s.target.sha256_cert_fingerprints : [],
+  );
+  if (fps.length === 0) return { failure: "har ingen sha256_cert_fingerprints", warning: null };
+  const placeholders = fps.filter((fp) => typeof fp === "string" && fp.startsWith(ASSETLINKS_PLACEHOLDER_PREFIX));
+  const invalid = fps.filter((fp) => !placeholders.includes(fp) && !SHA256_COLON_HEX.test(String(fp)));
+  if (invalid.length) return { failure: `har ugyldigt fingeraftryk: ${invalid.join(", ")}`, warning: null };
+  if (placeholders.length === 0) return { failure: null, warning: null };
+  if (placeholders.length < fps.length) {
+    return { failure: `halvt rettet: ${placeholders.length} pladsholder(e) staar stadig ved siden af aegte fingeraftryk`, warning: null };
+  }
+  const text = `ASSETLINKS_PLACEHOLDER: kun pladsholdere (${fps.length}), ingen aegte fingeraftryk fra Play Console endnu. Play-appen vil vise adresselinje.`;
+  return requireReal ? { failure: text, warning: null } : { failure: null, warning: text };
+}
+
 async function head(path, extraHeaders = {}) {
   const res = await fetch(`${ORIGIN}${path}`, { method: "GET", redirect: "follow", headers: extraHeaders });
   return {
@@ -72,7 +118,7 @@ async function head(path, extraHeaders = {}) {
 }
 
 // Find en rigtig hashet asset-URL i den serverede HTML i stedet for at hardcode et filnavn
-// (hashen skifter ved hvert build). Hentes MED cz_session-cookien (#5251) så vi altid får
+// (hashen skifter ved hvert build). Hentes fra /dashboard så vi altid får
 // appens egen SPA-HTML, uanset om '/' for anonyme lige nu proxy'er marketing-sitet ind.
 async function pickHashedAsset(fetchHtml) {
   return extractHashedAssetPath(await fetchHtml());
@@ -174,14 +220,37 @@ async function main() {
     evaluateRuleResult(rule, path, headResult, failures, lines);
   }
 
-  // Omvendt krav: SPA-entry må IKKE cache længe. Sendes MED cz_session-cookien (#5251)
-  // så vi rent faktisk måler appens egen index.html/app.html og ikke — siden #4067/#5239 —
-  // marketing-originens svar, som middleware.ts nu proxy'er ind for anonyme på '/'.
+  // #6584: assetlinks.json skal serveres som JSON, ikke som app-skallen.
   {
-    const { status, cc } = await head("/", appShellHeaders());
+    const res = await fetch(`${ORIGIN}/.well-known/assetlinks.json`, { redirect: "follow", headers: appShellHeaders() });
+    const body = await res.text();
+    const problem = assetLinksProblem({
+      status: res.status,
+      ct: res.headers.get("content-type") || "",
+      body,
+    });
+    const fp = problem ? { failure: null, warning: null } : assetLinksFingerprintStatus(body, {
+      requireReal: process.env.ASSETLINKS_REQUIRE_FINGERPRINT === "1",
+    });
+    if (problem || fp.failure) {
+      const msg = problem || fp.failure;
+      failures.push(`assetlinks.json (/.well-known/assetlinks.json): ${msg}`);
+      lines.push(`  ✗ ${"assetlinks.json".padEnd(20)} ${msg}`);
+    } else if (fp.warning) {
+      lines.push(`  ⚠ ${"assetlinks.json".padEnd(20)} ${fp.warning}`);
+      // Synlig som annotation paa koerslen i GitHub Actions, ikke kun i loggen.
+      if (process.env.GITHUB_ACTIONS === "true") console.log(`::warning title=ASSETLINKS_PLACEHOLDER::${fp.warning}`);
+    } else {
+      lines.push(`  ✓ ${"assetlinks.json".padEnd(20)} application/json, aegte fingeraftryk`);
+    }
+  }
+
+  // App HTML must revalidate; anonymous marketing is checked separately below.
+  {
+    const { status, cc } = await head("/dashboard", appShellHeaders());
     const maxAge = parseMaxAge(cc);
     if (status === 200 && maxAge !== null && maxAge > ENTRY_MAX_MAX_AGE) {
-      failures.push(`SPA-entry (/): max-age=${maxAge} > ${ENTRY_MAX_MAX_AGE} — nye deploys når ikke ud til brugerne`);
+      failures.push(`SPA-entry (/dashboard): max-age=${maxAge} > ${ENTRY_MAX_MAX_AGE} — nye deploys når ikke ud til brugerne`);
       lines.push(`  ✗ ${"SPA-entry".padEnd(20)} ${cc}`);
     } else {
       lines.push(`  ✓ ${"SPA-entry".padEnd(20)} ${cc}`);

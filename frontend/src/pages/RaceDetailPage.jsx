@@ -13,7 +13,7 @@ import {
   ArrowDownIcon,
   LightningIcon,
   Portal,
-  PageLoader,
+  Skeleton,
   Button,
   CategoryTag,
   Section,
@@ -26,6 +26,7 @@ import {
   Tab,
   CollapsibleSection,
   SkeletonLines,
+  Segmented, // #8253
   // #4628 (TASTE P7): tilbage-linket bar en unicode-pil ("← Race library") i selve
   // locale-strengen. Pile er ikke ikoner — de arver linjehoejde, rammer ikke
   // baseline og ser forskellige ud pr. platform. Nu et stroke-chevron + ren tekst.
@@ -37,7 +38,7 @@ import { buttonClass } from "../components/ui/buttonStyles.js";
 import { tooltipClass } from "../components/ui/tooltipStyles.js";
 import { formatNumber } from "../lib/intl";
 import { showsDnfStagePrefix, showsStageCount } from "../lib/raceTypeLabels.ts";
-import { resultEntity } from "../lib/raceResultEntity.js";
+import { resultEntity, resultTeamName } from "../lib/raceResultEntity.js";
 import { buildRaceRecap, incidentReasonKey, withdrawalGroupMoment, dnfRowsForStage, ownStageAbandons, teamIdByRiderFromRows } from "../lib/raceRecap.js";
 import { buildRaceReport } from "../lib/raceReport.js";
 import { fetchAllRows } from "../lib/supabasePagination";
@@ -84,6 +85,11 @@ import { fetchTeamOrders } from "../lib/tacticsOrdersAdapter.js"; // #6080: v4-o
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 import { defaultStage, resolveV2Tab, todaysStages } from "../components/race/stagePageV2/stagePageV2Model.ts"; // #6570
 import { fetchStageProfiles } from "../components/race/stagePageV2/stageProfilesQuery.ts"; // #6570
+import { useRacePageV6Enabled } from "../components/race/v6/racePageV6Flag.ts"; // #7778
+import { resolveV6Tab, tacticsCta, v6Overall, v6WhenLabel } from "../components/race/v6/racePageV6Model.ts"; // #7778
+import V6RaceHeroCard, { V6_STRIP_RESERVED_CLASS } from "../components/race/v6/V6RaceHeroCard.tsx"; // #7778 udgave E
+import { EMPTY_RESULTS_CONTROLS, effectiveNation, filterResultRows, isFiltering, mineOnlyFromTeamFilter, resultNations, sharedMineControls, teamFilterAfterMineToggle } from "../components/race/v6/resultsControlsModel.ts"; // #7860 #7865 #7862
+import { getCountryName } from "../lib/countryUtils.js"; // #7862: nationsfilter og søgning på nation
 
 // #3914: FinalKilometrePlayback vises nu bag en stille knap (StoryOfTheStage-
 // Section, "The Final Kilometre") i stedet for altid-øverst — lazy-loadet
@@ -95,6 +101,13 @@ import { fetchStageProfiles } from "../components/race/stagePageV2/stageProfiles
 const FinalKilometrePlayback = lazyWithRetry(() => import("../components/race/FinalKilometrePlayback.jsx"));
 // #6570: etapeside 2.0 i eget chunk (kun modellen, som RaceDetailPage selv bruger, er statisk).
 const StagePageV2 = lazyWithRetry(() => import("../components/race/stagePageV2/StagePageV2.tsx"));
+// #7778: løbssiden v6 trin 1 bag kontakten race_page_v6 (eget chunk; slukket = uændret side).
+const RacePageV6 = lazyWithRetry(() => import("../components/race/v6/RacePageV6.tsx"));
+// #7860/#7865: soegefeltet i resultaterne vises kun med v6 taendt, saa det ligger i sin egen pakke
+// (loebssidens pakke laa 0,1 KB over loftet). Pladsen holdes, mens det hentes.
+const loadV6ResultsControls = () => import("../components/race/v6/V6ResultsControls.tsx");
+const V6ResultsControls = lazyWithRetry(loadV6ResultsControls);
+const V6ResultsNoMatch = lazyWithRetry(() => loadV6ResultsControls().then((m) => ({ default: m.V6ResultsNoMatch })));
 
 // #959 Etape-resultater V1 — detaljeret pr.-etape-visning.
 //
@@ -154,7 +167,7 @@ const JERSEYS = [
 // mountain/young/team) på samme stage_number, hvilket kan nærme sig/overstige
 // PostgREST's 1.000-rækkers-loft — fetchAllRows bruges derfor ubetinget (pagination-
 // safe via delegering, ikke en antaget grænse).
-const RACE_RESULT_SELECT = "id, stage_number, result_type, rank, rider_id, rider_name, team_id, team_name, finish_time, points_earned, prize_money, sprint_points, kom_points, in_breakaway, breakaway_caught, rider:rider_id(id, firstname, lastname, nationality_code, team:team_id(id, name)), team:team_id(id, name)";
+const RACE_RESULT_SELECT = "id, stage_number, result_type, rank, rider_id, rider_name, team_id, team_name, finish_time, points_earned, prize_money, sprint_points, kom_points, in_breakaway, breakaway_caught, rider:rider_id(id, firstname, lastname, nationality_code), team:team_id(id, name)";
 
 function fetchStageResultRows(raceId, stageNumber) {
   return fetchAllRows(() =>
@@ -310,7 +323,7 @@ function byRank(a, b) {
 
 // #2081 Discord-ønske: holdfilter (alle / mit hold / vælg hold) — delt af Samlet-
 // og etape-fanerne, så filteret følger med når man skifter etape.
-function TeamFilterSelect({ value, onChange, teamOptions, hasMyTeam, t }) {
+function TeamFilterSelect({ value, onChange, teamOptions, hasMyTeam, t, className = "" }) {
   return (
     <select
       value={value}
@@ -318,7 +331,7 @@ function TeamFilterSelect({ value, onChange, teamOptions, hasMyTeam, t }) {
       aria-label={t("detail.teamFilter.label")}
       className={`px-3 py-2 rounded-cz text-sm font-medium transition-all border max-w-56 cursor-pointer
         focus:outline-hidden focus:ring-1 focus:ring-cz-accent
-        ${value !== "all" ? "bg-cz-accent/10 border-cz-accent/30 text-cz-accent-t" : "bg-cz-card border-cz-border text-cz-2"}`}>
+        ${value !== "all" ? "bg-cz-accent/10 border-cz-accent/30 text-cz-accent-t" : "bg-cz-card border-cz-border text-cz-2"}${className ? ` ${className}` : ""}`}>
       <option value="all">{t("detail.teamFilter.all")}</option>
       {hasMyTeam && <option value="mine">{t("detail.teamFilter.mine")}</option>}
       {teamOptions.map(team => (
@@ -445,6 +458,8 @@ export default function RaceDetailPage() {
   // stage-roles-svar. Hentes ÉN gang her og sendes ned, i stedet for ét kald pr.
   // fane-skift. Hooken svarer null (henter) / false (fejlede) / objekt.
   const { data: stageRoles, reload: reloadStageRoles } = useStageRoles(raceId);
+  // #7778: v6-rammen (bred side, Resultater først for en kørt etape). Slukket = siden som i dag.
+  const v6 = useRacePageV6Enabled();
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -894,8 +909,8 @@ export default function RaceDetailPage() {
   const teamOptions = useMemo(() => {
     const byId = new Map();
     for (const r of results) {
-      const id = r.rider?.team?.id ?? r.team_id;
-      const name = r.rider?.team?.name ?? r.team_name;
+      const id = r.team_id;
+      const name = resultTeamName(r);
       if (id != null && name && !byId.has(String(id))) byId.set(String(id), { id, name });
     }
     return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -920,8 +935,8 @@ export default function RaceDetailPage() {
   const teamNameById = useMemo(() => {
     const out = new Map();
     for (const r of results) {
-      const id = r.rider?.team?.id ?? r.team_id;
-      const name = r.rider?.team?.name ?? r.team_name;
+      const id = r.team_id;
+      const name = resultTeamName(r);
       if (id != null && name && !out.has(String(id))) out.set(String(id), name);
     }
     return out;
@@ -929,7 +944,7 @@ export default function RaceDetailPage() {
 
   function filterRowsByTeam(rows) {
     if (resolvedTeamFilter == null) return rows;
-    return (rows || []).filter(r => String(r.team_id ?? r.rider?.team?.id) === String(resolvedTeamFilter));
+    return (rows || []).filter(r => String(r.team_id) === String(resolvedTeamFilter));
   }
 
   // #2081 code-review: samme TeamFilterSelect-wiring optrådte identisk i både
@@ -969,9 +984,25 @@ export default function RaceDetailPage() {
   // Full-bleed-ruten får ingen Layout-padding — loading/fejl/not-found-grenene
   // sætter derfor selv side-padding, nu efter T3-kort-revisionens ydre
   // container-opskrift (#2849 bølge 5c: pt-4 md:pt-6, samme som kortet nedenfor).
+  const pageWidth = v6 ? "max-w-[1600px]" : "max-w-5xl";
   if (loading) return (
-    <div className="max-w-5xl mx-auto pt-4 md:pt-6 px-4 md:px-8">
-      <PageLoader />
+    <div aria-busy="true" className="mx-auto max-w-[1600px] px-4 pt-4 md:px-8 md:pt-6">
+      <Skeleton className="mb-3 h-4 w-24" />
+      <section className="overflow-hidden rounded-cz border border-cz-border border-t-2 border-t-cz-accent bg-cz-card">
+        <div className="grid items-center gap-2 px-4 pb-3 pt-3.5 md:px-5 xl:grid-cols-[minmax(0,1fr)_23rem]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Skeleton className="h-9 w-64 max-w-full" />
+            <Skeleton className="h-5 w-40" />
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row xl:justify-end">
+            <Skeleton className="h-11 w-40" />
+            <Skeleton className="h-11 w-40" />
+          </div>
+        </div>
+        <div className="grid min-h-24 grid-cols-2 gap-4 border-t border-cz-border px-4 py-2.5 sm:flex sm:min-h-16 md:px-5">
+          {[1, 2, 3, 4].map(slot => <Skeleton key={slot} className="h-9 w-20" />)}
+        </div>
+      </section>
     </div>
   );
 
@@ -1025,12 +1056,29 @@ export default function RaceDetailPage() {
   // ligger ude i fremtiden) siger chippen hvornår den næste etape starter.
   const nextStageLater = nextStart && nextStart.stageNumber === runningStage && nextStart.date.getTime() > nowMs;
   const focusStage = phase === "before" ? scheduledStage : runningStage;
-  const focusProfile = profileByStage[focusStage] ?? null;
+  // #7862 (valg 13): under v6 følger Hold-fanen etapestriben (den valgte etape).
+  const teamStage = v6 ? v2SelectedStage : focusStage;
+  const focusProfile = profileByStage[teamStage] ?? null;
   // #4979: Hold-fanens profil-raekke findes FOER og UNDER loebet, hvor der er en
   // etape man udtager til eller koerer. EFTER loebet er fanen en historik over
   // alle etaper ("etape for etape"), og een vilkaarlig etapeprofil oeverst ville
   // vaere stoej der ikke svarer paa fanens spoergsmaal.
   const teamTabProfile = phase === "after" ? null : focusProfile;
+  // #7865: v6's hoved er løbets og står stille, når etapestriben skifter etape.
+  const heroStage = v6 ? runningStage : focusStage;
+  const heroProfile = profileByStage[heroStage] ?? null;
+  // Hovedets ene guld-knap og låse-fristen (#7778 valg 8): løbets næste åbne etape.
+  // stageRoles er null (henter), false (fejlede) eller svaret; kun svaret har ryttere.
+  const v6Roles = /** @type {{ riders?: any[], overrides?: any[] } | null | false} */ (stageRoles);
+  const v6Cta = v6 ? tacticsCta({
+    stagesCompleted: ridden,
+    totalStages,
+    raceFinished: phase === "after",
+    schedule,
+    riders: v6Roles ? (v6Roles.riders ?? []) : [],
+    overrides: v6Roles ? (v6Roles.overrides ?? []) : [],
+    nowMs,
+  }) : null;
 
   // Holdets egne tal i hero'en. `stageRoles` kan være null (henter) eller false
   // (hentningen fejlede) — begge giver en blok der UDELADES frem for at lyve.
@@ -1038,24 +1086,26 @@ export default function RaceDetailPage() {
   const gcRows = finalByType.gc?.length ? finalByType.gc : (liveStandings?.byType?.gc ?? []);
   const gcRankByRider = new Map(gcRows.filter((r) => r.rider_id).map((r) => [r.rider_id, r.rank]));
   const myGcRows = myTeamId != null
-    ? gcRows.filter((r) => String(r.team_id ?? r.rider?.team?.id) === String(myTeamId))
+    ? gcRows.filter((r) => String(r.team_id) === String(myTeamId))
     : [];
   const bestGc = myGcRows.length
     ? myGcRows.reduce((a, b) => ((a.rank ?? 9999) <= (b.rank ?? 9999) ? a : b))
     : null;
   const myStageWins = myTeamId != null
     ? results.filter((r) => r.result_type === "stage" && r.rank === 1
-        && String(r.team_id ?? r.rider?.team?.id) === String(myTeamId))
+        && String(r.team_id) === String(myTeamId))
     : [];
   const abandonedCount = squadRiders.filter((r) => r.abandoned).length;
+  // #7778 udgave E: kun under v6 og kun før løbet er slut (bagefter står "Your best").
+  const v6OverallStat = v6 && phase !== "after" ? v6Overall(gcRows, myTeamId) : null;
 
   // profileLabelKey/finaleLabelKey returnerer nøglen UDEN namespace-præfiks
   // ("profileType.rolling"), men strengene bor under `detail.` i races.json.
   // Uden præfikset renderede hero'en den rå nøgle ("profileType.rolling") som
   // terræn-værdi. Samme opslag som TerrainTypeGlyph/StageDetailPanel gør.
-  const terrainKey = focusProfile ? profileLabelKey(focusProfile.profile_type) : null;
+  const terrainKey = heroProfile ? profileLabelKey(heroProfile.profile_type) : null;
   const terrainValue = terrainKey ? t(`detail.${terrainKey}`) : null;
-  const finaleKey = focusProfile ? finaleLabelKey(focusProfile.finale_type) : null;
+  const finaleKey = heroProfile ? finaleLabelKey(heroProfile.finale_type) : null;
 
   // #4613: hero stat-rækken følger fasen (mockup A). Blokke uden ærlig værdi
   // udelades helt — en tom blok med "—" er støj, ikke information.
@@ -1070,17 +1120,17 @@ export default function RaceDetailPage() {
         value: t(`status.${ds}`),
       }]),
       ...(bestGc ? [{
-        label: t("racePage.hero.yourBest"),
+        label: t("racePage.hero.yourBest"), spoiler: true, // #7859
         value: `#${bestGc.rank ?? "—"}`,
         sub: riderName(bestGc),
       }] : []),
       ...(myStageWins.length ? [{
-        label: t("racePage.hero.stageWins"),
+        label: t("racePage.hero.stageWins"), spoiler: true,
         value: String(myStageWins.length),
         sub: myStageWins.map((r) => t("racePage.team.stageShort", { number: r.stage_number ?? 1 })).join(" · "),
       }] : []),
       ...(squadRiders.length ? [{
-        label: t("racePage.hero.finishers"),
+        label: t("racePage.hero.finishers"), spoiler: true,
         value: `${squadRiders.length - abandonedCount} / ${squadRiders.length}`,
         sub: abandonedCount > 0 ? t("racePage.hero.abandons", { count: abandonedCount }) : null,
       }] : []),
@@ -1089,7 +1139,7 @@ export default function RaceDetailPage() {
     : [
       ...(race.race_type === "stage_race" ? [{
         label: t("racePage.hero.stageLabel"),
-        value: `${focusStage} / ${totalStages}`,
+        value: `${heroStage} / ${totalStages}`,
         sub: phase === "during" ? (nextStageLater ? t("racePage.hero.nextStageSub") : t("racePage.hero.racingNow")) : t("racePage.hero.notStarted"),
       }] : [{
         label: t("detail.stat.status"),
@@ -1105,7 +1155,15 @@ export default function RaceDetailPage() {
         value: String(squadRiders.length),
         sub: t(phase === "during" ? "racePage.hero.squadFrozen" : "racePage.hero.squadLockedIn"),
       }] : []),
-      ...(nextStart ? [{
+      // #7778 udgave E: "Samlet" = holdets bedste plads i klassementet og afstanden til
+      // føreren; kun når holdet står i klassementet (v6Overall), ellers udelades tallet.
+      ...(v6OverallStat ? [{
+        label: t("stagePageV2.yourDay.overall"), spoiler: true, // #7859
+        value: `#${v6OverallStat.rank}`,
+        sub: v6OverallStat.gap ? t("racePageV6.hero.gapToLead", { gap: v6OverallStat.gap }) : (v6OverallStat.rank === 1 ? t("stagePageV2.favourites.leadsOverall") : null),
+      }] : []),
+      // #7865: med v6's guld-knap står fristen ved knappen i samme række (ikke to gange).
+      ...(nextStart && !v6Cta ? [{
         label: race.race_type === "stage_race"
           ? t("racePage.hero.stageLocks", { number: nextStart.stageNumber })
           : t("racePage.hero.locks"),
@@ -1132,7 +1190,10 @@ export default function RaceDetailPage() {
   // #6570: fanernes indhold som funktion af fanen, saa etapeside 2.0 kan
   // genbruge Standings/Team/Tactics UAENDRET som slots.
   // tacticsStage: etapen Tactics-fanen skal aabne paa.
-  const renderTabContent = (tab, { tacticsStage = null } = {}) => (
+  // #7865: v6Stage = v6's etapestribe styrer editoren (ingen egen vælger, ingen genstart
+  // pr. etape, så kladden overlever et etapeskift); hideOrdersRecap = ordre-oversigten
+  // står i v6's Taktik, ikke under Stillinger. #7861: hideFilm = filmen og referatet står i v6's Historie.
+  const renderTabContent = (tab, { tacticsStage = null, v6Stage = null, hideOrdersRecap = false, hideFilm = false } = {}) => (
     <>
           {tab === "team" && (
             <RaceTeamTab
@@ -1146,7 +1207,7 @@ export default function RaceDetailPage() {
                  koerende. Etaper-fanen har sin egen fulde profil; de to faner
                  er aldrig synlige samtidig. */
               stageProfile={teamTabProfile}
-              stageProfileLabel={totalStages > 1 ? t("detail.tabStage", { number: focusStage }) : null}
+              stageProfileLabel={totalStages > 1 ? t("detail.tabStage", { number: teamStage }) : null}
               hasClassifications={race.race_type === "stage_race"}
               selectedStageIndex={selectedStageIndexForPanel}
               selectedStageBucket={terrainBucket(profileByStage[scheduledStage]?.profile_type)}
@@ -1160,16 +1221,22 @@ export default function RaceDetailPage() {
               stageStripeStages={stageProfiles}
               stageStripeActiveStage={scheduledStage}
               onSelectStage={changeStage}
+              // #7862: under v6 er hovedkortets etapestribe den ene vælger; fanens egen stribe udgår.
+              hideStageStripe={v6}
+              // #7862 (valg 13): rollerne under løbet følger den valgte etape (etapens holdplan).
+              roleStage={v6 && phase === "during" ? v2SelectedStage : null}
               stageStripeTimes={stripeTimes}
             />
           )}
 
           {tab === "tactics" && (
             <RaceTacticsTab
-              key={tacticsStage ?? "default"}
+              key={v6Stage != null ? "v6" : tacticsStage ?? "default"}
               raceId={race.id}
               profileByStage={profileByStage}
-              initialStage={tacticsStage}
+              initialStage={v6Stage != null ? null : tacticsStage}
+              stage={v6Stage}
+              hideStagePicker={v6Stage != null && race.race_type === "stage_race"}
             />
           )}
 
@@ -1237,7 +1304,7 @@ export default function RaceDetailPage() {
                   ? <StageTab key={n} stage={n} results={results} stagePointsRows={stagePointsRows} profile={profileByStage[n]} profileByStage={profileByStage}
                       filterRows={filterRowsByTeam} myTeamId={resolvedTeamFilter} myOwnTeamId={myTeamId} incidents={incidents}
                       moments={moments} riderNameById={riderNameById} teamNameById={teamNameById}
-                      raceId={race.id} raceName={race.name} raceSquad={race.squad} passages={passages} stageRoles={stageRoles} rulesRevision={rulesRevision} t={t} />
+                      raceId={race.id} raceName={race.name} raceSquad={race.squad} passages={passages} stageRoles={stageRoles} rulesRevision={rulesRevision} t={t} hideOrdersRecap={hideOrdersRecap} hideFilm={hideFilm} />
                   : <Section key={n}><SkeletonLines lines={6} /></Section>
               ))}
             </div>
@@ -1269,17 +1336,17 @@ export default function RaceDetailPage() {
                 </SectionStack>
                 <SectionStack>
                   {/* #6512: endagsløb får samme "story of the stage" + løbsfilm som etapefanen (tidslinjen hentes allerede ovenfor). */}
-                  <StoryOfTheStageSection
+                  {!hideFilm && <StoryOfTheStageSection
                     timeline={oneDayTimeline}
                     raceId={race.id} stageNumber={1} profile={profileByStage[1]}
                     riderNameById={riderNameById} teamNameById={teamNameById}
                     stageLabel={race.name} startlist={oneDayStartlist}
                     ownRiderIds={oneDayOwnRiderIds} effortByRider={undefined} onToggleFinalKm={undefined}
-                  />
-                  {(oneDayTimeline?.timeline_version ?? 1) >= 2 && <StageOrdersRecap raceId={race.id} stageNumber={1} riderIds={oneDayOwnRiderIds ?? []} nameOf={(id) => riderNameById?.get?.(id) ?? null} profileType={profileByStage[1]?.profile_type ?? null} stageRoles={stageRoles} ranAt={oneDayTimeline?.created_at ?? null} />}
+                  />}
+                  {!hideOrdersRecap && (oneDayTimeline?.timeline_version ?? 1) >= 2 && <StageOrdersRecap raceId={race.id} stageNumber={1} riderIds={oneDayOwnRiderIds ?? []} nameOf={(id) => riderNameById?.get?.(id) ?? null} profileType={profileByStage[1]?.profile_type ?? null} stageRoles={stageRoles} ranAt={oneDayTimeline?.created_at ?? null} />}
                   {/* #4373: endagsløb har præcis ÉN etape, så dens profil ER
                       løbets disciplin — en enkeltstart må ikke omtales som spurt. */}
-                  <RaceRecap results={oneDayResults} scopeType="overall" incidents={incidents} profileType={profileByStage[1]?.profile_type ?? null} timelineEvents={oneDayTimeline?.events} teamNameById={teamNameById} startlist={oneDayStartlist} />
+                  {!hideFilm && <RaceRecap results={oneDayResults} scopeType="overall" incidents={incidents} profileType={profileByStage[1]?.profile_type ?? null} timelineEvents={oneDayTimeline?.events} teamNameById={teamNameById} startlist={oneDayStartlist} />}
                   <WhyPanel moments={moments} stageNumber={1} mode="full" riderNameById={riderNameById} t={t} />
                   <DnfSection incidents={incidents} scopeType="overall" raceType={race.race_type} t={t} />
                 </SectionStack>
@@ -1304,44 +1371,103 @@ export default function RaceDetailPage() {
   };
   // #7330: valgte etapes udgaaede, saa egne ikke forsvinder fra "Your riders".
   const v2DnfRows = dnfRowsForStage(incidents, v2SelectedStage, teamIdByRiderFromRows(stagePointsRows));
-  const stagePageV2El = (
-    <StagePageV2
-      isStageRace={v2IsStageRace}
-      totalStages={totalStages}
-      stagesCompleted={ridden}
-      raceFinished={phase === "after"}
-      selectedStage={v2SelectedStage}
-      todayStage={v2TodayStage}
-      onSelectStage={changeStage}
-      activeTab={resolveV2Tab(searchParams.get("tab"))}
-      onChangeTab={changeV2Tab}
-      onOpenTactics={openV2Tactics}
-      profileByStage={profileByStage}
-      schedule={schedule}
-      timeLabelFor={(d) => formatStageTime(d, locale)}
-      results={results}
-      stagePointRows={stagePointsRows}
-      stageLoaded={loadedStages.has(v2SelectedStage)}
-      stageErrorSlot={stageFetchState(v2SelectedStage, { loaded: loadedStages, failed: failedStages }) === "failed" ? stageLoadErrorFor(v2SelectedStage) : null}
-      myTeamId={myTeamId}
-      stageRoles={stageRoles}
-      careerEvents={careerEvents}
-      dnfRows={v2DnfRows}
-      standingsSlot={renderTabContent("results")}
-      teamSlot={renderTabContent("team")}
-      tacticsSlot={renderTabContent("tactics", { tacticsStage: v2TacticsStage })}
-      nowMs={nowMs}
-      raceId={raceId}
-      emptyStageSlot={
-        <EmptyState
-          icon={<FlagIcon size={26} aria-hidden="true" />}
-          title={t("racePage.stages.emptyTitle")}
-          description={t("racePage.stages.emptyHint")}
-          action={<Button size="sm" variant="secondary" onClick={() => changeV2Tab("team")}>{t("stagePageV2.tab.team")}</Button>}
-        />
-      }
-    />
+  // #7778: samme props til etapeside 2.0 og v6-rammen (v6 genbruger fanernes indhold uændret).
+  const stagePageProps = {
+    isStageRace: v2IsStageRace,
+    totalStages,
+    stagesCompleted: ridden,
+    raceFinished: phase === "after",
+    selectedStage: v2SelectedStage,
+    todayStage: v2TodayStage,
+    onSelectStage: changeStage,
+    onChangeTab: changeV2Tab,
+    onOpenTactics: openV2Tactics,
+    profileByStage,
+    schedule,
+    timeLabelFor: (d) => formatStageTime(d, locale),
+    results,
+    stagePointRows: stagePointsRows,
+    stageLoaded: loadedStages.has(v2SelectedStage),
+    stageErrorSlot: stageFetchState(v2SelectedStage, { loaded: loadedStages, failed: failedStages }) === "failed" ? stageLoadErrorFor(v2SelectedStage) : null,
+    myTeamId,
+    stageRoles,
+    careerEvents,
+    dnfRows: v2DnfRows,
+    standingsSlot: renderTabContent("results", { hideOrdersRecap: v6, hideFilm: v6 }),
+    teamSlot: renderTabContent("team"),
+    tacticsSlot: renderTabContent("tactics", { tacticsStage: v2TacticsStage }),
+    nowMs,
+    raceId,
+    emptyStageSlot: (
+      <EmptyState
+        icon={<FlagIcon size={26} aria-hidden="true" />}
+        title={t("racePage.stages.emptyTitle")}
+        description={t("racePage.stages.emptyHint")}
+        action={<Button size="sm" variant="secondary" onClick={() => changeV2Tab("team")}>{t("stagePageV2.tab.team")}</Button>}
+      />
+    ),
+  };
+  const stagePageV2El = <StagePageV2 {...stagePageProps} activeTab={resolveV2Tab(searchParams.get("tab"))} />;
+
+  // #7778: v6-rammen. En kørt etape åbner på Resultater (valg 5); ?tab= vinder, når den er gyldig.
+  const v6Tab = resolveV6Tab(searchParams.get("tab"), { ridden: v2SelectedStage <= ridden, isStageRace: v2IsStageRace });
+  // Resultatlisten for en kørt etape: den eksisterende tabel (StageTab) i v6-layoutet.
+  const renderV6Results = (n, { profileSlot, sideSlot }) => (
+    stageFetchState(n, { loaded: loadedStages, failed: failedStages }) === "failed"
+      ? stageLoadErrorFor(n)
+      : <StageTab key={n} stage={n} results={results} stagePointsRows={stagePointsRows} profile={profileByStage[n]} profileByStage={profileByStage}
+          filterRows={filterRowsByTeam} myTeamId={resolvedTeamFilter} myOwnTeamId={myTeamId} incidents={incidents}
+          moments={moments} riderNameById={riderNameById} teamNameById={teamNameById}
+          raceId={race.id} raceName={race.name} raceSquad={race.squad} passages={passages} stageRoles={stageRoles} rulesRevision={rulesRevision} t={t}
+          v6Layout={{
+            profileSlot,
+            sideSlot,
+            loaded: loadedStages.has(n),
+            teamFilter: <TeamFilterSelect value={teamFilter} onChange={setTeamFilter} teamOptions={teamOptions} hasMyTeam={myTeamId != null} t={t}
+              className="[@media(max-width:640px),(pointer:coarse)]:min-h-11" />,
+            // #7865: knappen "My team" og holdvælgerens "My team" er ét valg.
+            mine: { on: mineOnlyFromTeamFilter(teamFilter), set: (on) => setTeamFilter(teamFilterAfterMineToggle(teamFilter, on)) },
+          }} />
   );
+  // valg 3: bred side, loft 1600 px. #7865: de genbrugte faner står på max-w-5xl inde i RacePageV6.
+  const heroMeta = [
+    showsStageCount(race.race_type) ? t("raceType.stages", { count: race.stages }) : null,
+    race.season?.number != null ? t("library.seasonOption", { number: race.season.number }) : null,
+  ].filter(Boolean).join(" · ");
+  const heroTags = (
+    <>
+      {race.race_class && <CategoryTag>{t(`classOption.${race.race_class}`)}</CategoryTag>}
+      <CategoryTag>{race.race_type === "stage_race" ? t("raceType.stageRace") : t("raceType.oneDayShort")}</CategoryTag>
+    </>
+  );
+  // #7778 udgave E: hoved og etapestribe er ét kort (RacePageV6). Ingen statuschip og
+  // ingen sætning øverst (valg 22): status står som ord i talrækken og i etapens celle.
+  // Fristen og den ene guld-knap står i talrækkens række (valg 8).
+  const v6Hero = v6 ? {
+    name: race.name,
+    tags: heroTags,
+    meta: heroMeta,
+    stats: statBlocks,
+    action: v6Cta ? {
+      lock: v6Cta.locksAt
+        ? t(race.race_type === "stage_race" ? "racePageV6.hero.stageLocks" : "racePageV6.hero.locks", {
+          number: v6Cta.stage, time: formatStageTime(v6Cta.locksAt, locale), countdown: countdownText(v6Cta.locksAt, nowMs, t),
+        })
+        : t("racePageV6.hero.notScheduled", { number: v6Cta.stage }),
+      label: race.race_type === "stage_race"
+        ? t("stagePageV2.cta.setTactics", { number: v6Cta.stage, done: v6Cta.done, total: v6Cta.total })
+        : t("stagePageV2.cta.setTacticsOneDay", { done: v6Cta.done, total: v6Cta.total }),
+      onClick: () => openV2Tactics(v6Cta.stage),
+    } : null,
+  } : null;
+  // Udgave E: et klik i striben fra Stillinger eller Hold åbner etapen på dens fane i ét skridt.
+  const openV6Stage = (n, tab) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("stage", String(n));
+    next.set("tab", tab);
+    setV2TacticsStage(null);
+    setSearchParams(next, { replace: true });
+  };
 
   return (
     // #2253: translate="no" — race-resultat-listerne opdaterer live under løb;
@@ -1355,56 +1481,63 @@ export default function RaceDetailPage() {
           pages without portraits omit the slot). Navn FØRST, tags/meta UNDER (samme
           princip som RiderProfileHero: navnet er sidens vigtigste ord, tags er
           metadata). */}
-      <div className="max-w-5xl mx-auto pt-4 md:pt-6 px-4 md:px-8">
+      <div className={`${pageWidth} mx-auto pt-4 md:pt-6 px-4 md:px-8`}>
         <Link to={backTo} className="inline-flex items-center gap-1 text-xs font-medium text-cz-2 hover:text-cz-1 transition-colors mb-3">
           <ChevronLeftIcon size={13} aria-hidden="true" />
           {backLabel}
         </Link>
 
-        <section className="bg-cz-card border border-cz-border border-t-2 border-t-cz-accent rounded-cz overflow-hidden px-4 md:px-6 pt-5 pb-5">
-          <div className="flex items-start justify-between gap-4 flex-wrap sm:flex-nowrap">
-            <div className="min-w-0">
-              <h1 className="font-display text-[40px] leading-[.92] uppercase text-cz-1 wrap-break-word">{race.name}</h1>
-              <div className="flex items-center gap-2 flex-wrap mt-2.5">
-                {race.race_class && <CategoryTag>{t(`classOption.${race.race_class}`)}</CategoryTag>}
-                <CategoryTag>{race.race_type === "stage_race" ? t("raceType.stageRace") : t("raceType.oneDayShort")}</CategoryTag>
-                <span className="font-data text-2xs uppercase tracking-[.08em] text-cz-3">
+        {/* #7778 udgave E: under v6 tegnes hovedet af RacePageV6 som ét kort med
+            etapestriben som bund (V6RaceHeroCard). Slukket = hovedet som i dag. */}
+        {!v6 && (
+          <section className="bg-cz-card border border-cz-border border-t-2 border-t-cz-accent rounded-cz overflow-hidden px-4 md:px-6 pt-5 pb-5">
+            <div className="flex items-start justify-between gap-4 flex-wrap sm:flex-nowrap">
+              <div className="min-w-0">
+                <h1 className="font-display text-[40px] leading-[.92] uppercase text-cz-1 wrap-break-word">{race.name}</h1>
+                <div className="flex items-center gap-2 flex-wrap mt-2.5">
+                  {heroTags}
                   {/* #7566: et endagsløb gentager ikke typen fra mærket ved siden af. */}
-                  {[
-                    showsStageCount(race.race_type) ? t("raceType.stages", { count: race.stages }) : null,
-                    race.season?.number != null ? t("library.seasonOption", { number: race.season.number }) : null,
-                  ].filter(Boolean).join(" · ")}
-                </span>
+                  <span className="font-data text-2xs uppercase tracking-[.08em] text-cz-3">{heroMeta}</span>
+                </div>
               </div>
+              {/* #4613: hero'ens højre hjørne bærer nu løbets TILSTAND, ikke en
+                  genvejs-knap. Fanerne lige nedenfor har overtaget navigationen,
+                  så "Hop til resultater"/"Gennemgå taktik" var to knapper der
+                  pegede på noget der nu er ét klik væk. Chippen er ren visning —
+                  sidens ENE guld-primær bor i den aktive fane. */}
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-data text-2xs font-semibold uppercase tracking-[.08em] whitespace-nowrap flex-none ${
+                  statusChip.live
+                    ? "border-cz-danger/30 bg-cz-danger/10 text-cz-danger"
+                    : "border-cz-border bg-cz-subtle text-cz-2"
+                }`}
+              >
+                {statusChip.live && <span className="inline-block w-1.5 h-1.5 rounded-full bg-cz-danger" aria-hidden="true" />}
+                {statusChip.text}
+              </span>
             </div>
-            {/* #4613: hero'ens højre hjørne bærer nu løbets TILSTAND, ikke en
-                genvejs-knap. Fanerne lige nedenfor har overtaget navigationen,
-                så "Hop til resultater"/"Gennemgå taktik" var to knapper der
-                pegede på noget der nu er ét klik væk. Chippen er ren visning —
-                sidens ENE guld-primær bor i den aktive fane. */}
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-data text-2xs font-semibold uppercase tracking-[.08em] whitespace-nowrap flex-none ${
-                statusChip.live
-                  ? "border-cz-danger/30 bg-cz-danger/10 text-cz-danger"
-                  : "border-cz-border bg-cz-subtle text-cz-2"
-              }`}
-            >
-              {statusChip.live && <span className="inline-block w-1.5 h-1.5 rounded-full bg-cz-danger" aria-hidden="true" />}
-              {statusChip.text}
-            </span>
-          </div>
-          <div className="flex mt-5 pt-4 border-t border-cz-border overflow-x-auto">
-            {statBlocks.map((b, i) => (
-              <HeroStatBlock key={b.label} label={b.label} value={b.value} sub={b.sub} last={i === statBlocks.length - 1} />
-            ))}
-          </div>
-        </section>
+            <div className="flex mt-5 pt-4 border-t border-cz-border overflow-x-auto">
+              {statBlocks.map((b, i) => (
+                <HeroStatBlock key={b.label} label={b.label} value={b.value} sub={b.sub} last={i === statBlocks.length - 1} />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
 
-      <div className="max-w-5xl mx-auto pt-5 px-4 md:px-8 pb-24 md:pb-16">
+      <div className={`${pageWidth} mx-auto ${v6 ? "pt-0" : "pt-5"} px-4 md:px-8 pb-24 md:pb-16`}>
         <div className="flex flex-col gap-[14px]">
 
-          <Suspense fallback={null}>{stagePageV2El}</Suspense>
+          {/* Udgave E: mens v6-rammen hentes, står hovedkortet allerede (striben med
+              sin højde reserveret), så hovedet ikke hopper. */}
+          <Suspense fallback={v6Hero ? <V6RaceHeroCard hero={v6Hero} strip={v2IsStageRace && totalStages >= 2 ? <div aria-hidden="true" className={V6_STRIP_RESERVED_CLASS} /> : null} /> : null}>
+            {v6
+              ? <RacePageV6 {...stagePageProps} activeTab={v6Tab} renderResults={renderV6Results} tacticsStageRequest={v2TacticsStage} loadStage={startStageFetch}
+                  stageStateFor={(n) => stageFetchState(n, { loaded: loadedStages, failed: failedStages })} stageErrorFor={stageLoadErrorFor}
+                  renderTactics={(n) => renderTabContent("tactics", { v6Stage: n })}
+                  hero={v6Hero} onOpenStage={openV6Stage} whenLabelFor={(d) => v6WhenLabel(d, nowMs, locale)} />
+              : stagePageV2El}
+          </Suspense>
         </div>
       </div>
     </div>
@@ -1554,7 +1687,7 @@ function RaceReportPanel({ raceId, raceName, stageNumber, moments, results, inci
     if (myTeamId == null || !report) return null;
     const stageRows = (results || []).filter((r) =>
       r.result_type === "stage" && (r.stage_number ?? 1) === stageNumber
-      && String(r.team_id ?? r.rider?.team?.id) === String(myTeamId)
+      && String(r.team_id) === String(myTeamId)
     );
     // #7411: et hold hvis ryttere alle udgik, stillede stadig til start.
     if (!stageRows.length) return { none: !blockAbandons };
@@ -1899,7 +2032,11 @@ function LiveOverallTab({ byType, stage, filterRows, myTeamId, myOwnTeamId, mome
   );
 }
 
-function StageTab({ stage, results, stagePointsRows, profile, profileByStage, filterRows, myTeamId, myOwnTeamId, incidents, moments, riderNameById, teamNameById, raceId, raceName, raceSquad = /** @type {string | undefined} */ (undefined), passages, stageRoles = null, rulesRevision = /** @type {string | null} */ (null), t }) {
+/**
+ * #7778: v6-layoutet (layout B) for Resultater på en kørt etape. null = etapefanen som i dag.
+ * @typedef {{ profileSlot: any, sideSlot: any, loaded: boolean, teamFilter: any, mine?: { on: boolean, set: (on: boolean) => void } | null }} StageTabV6Layout
+ */
+function StageTab({ stage, results, stagePointsRows, profile, profileByStage, filterRows, myTeamId, myOwnTeamId, incidents, moments, riderNameById, teamNameById, raceId, raceName, raceSquad = /** @type {string | undefined} */ (undefined), passages, stageRoles = null, rulesRevision = /** @type {string | null} */ (null), t, v6Layout = /** @type {StageTabV6Layout | null} */ (null), hideOrdersRecap = false, hideFilm = false }) {
   // #7031: U23-/juniorløb har ingen Ungdom-fane.
   const classTabs = raceHasYouthClassification(raceSquad) ? STAGE_CLASS_TABS : STAGE_CLASS_TABS.filter((k) => k !== "young");
   const [classTab, setClassTab] = useState("stage");
@@ -1989,6 +2126,11 @@ function StageTab({ stage, results, stagePointsRows, profile, profileByStage, fi
     () => (classTab === "stage" ? groupPassagesForStage(passages, stage) : []),
     [passages, stage, classTab],
   );
+  // #7862 (ejer 16/11): i v6 er mellemspurter og bjergspurter et klassementvalg
+  // ("Sprints & climbs") i stedet for en liste under måltavlen.
+  const isV6 = v6Layout != null;
+  const v6PassageGroups = useMemo(() => (isV6 ? groupPassagesForStage(passages, stage) : []), [isV6, passages, stage]);
+  const v6ClassTabs = v6PassageGroups.length > 0 ? [...classTabs, "passages"] : classTabs;
 
   // #3396/#3914: "The Final Kilometre" er nu skjult bag en stille knap i
   // StoryOfTheStageSection ("ved siden af Watch the race film") i stedet for
@@ -2012,6 +2154,40 @@ function StageTab({ stage, results, stagePointsRows, profile, profileByStage, fi
     ? t("detail.stageFinishOrder", { number: stage })
     : `${t(`detail.classTab.${classTab}`)} — ${t("detail.liveStandings.title", { number: stage })}`;
   const stageLabel = t("detail.tabStage", { number: stage });
+
+  // #7778 (layout B): listen til venstre; profil (fast højde) og "Din dag" til højre.
+  // Mobil først (valg 19): én kolonne i DOM-rækkefølge profil, liste, "Din dag", så
+  // profilen står over listen. Fra containerens 56rem står profilen og "Din dag" i
+  // højre kolonne og listen spænder over begge rækker. Container query, ikke viewport:
+  // layoutet følger den plads siden faktisk har ved siden af app-sidebaren.
+  if (v6Layout) {
+    return (
+      <div className="@container">
+        <div className={`grid grid-cols-1 gap-[14px] items-start @4xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] ${v6Layout.profileSlot ? "@4xl:grid-rows-[auto_1fr]" : ""}`}>
+          {v6Layout.profileSlot && <div className="min-w-0 @4xl:col-start-2 @4xl:row-start-1">{v6Layout.profileSlot}</div>}
+          <div className={`min-w-0 flex flex-col gap-[14px] @4xl:col-start-1 @4xl:row-start-1 ${v6Layout.profileSlot ? "@4xl:row-span-2" : ""}`}>
+            {/* #8253: klassementet er en linse på samme liste, ikke en fane til: Segmented (TASTE),
+                så rækken under sidens understregede faner ser underordnet ud. Ruller vandret på mobil.
+                #7862: "Spurter og stigninger" er en ekstra linse, når etapen har passager. */}
+            <div className="max-w-full overflow-x-auto [scrollbar-width:none]" data-v6-class-switch>
+              <Segmented label={t("detail.classTab.ariaLabel")} value={classTab} onChange={setClassTab}
+                options={v6ClassTabs.map(key => ({ value: key, label: t(`detail.classTab.${key}`) }))} className="whitespace-nowrap" />
+            </div>
+            {v6Layout.loaded && classTab === "passages"
+              ? <PassageList groups={v6PassageGroups} t={t} />
+              : v6Layout.loaded
+              ? <ResultTable title={title} rows={rows} highlightWinner={classTab === "team"} highlightTeamId={myTeamId} myOwnTeamId={myOwnTeamId} moments={moments} stageNumber={stage} pointsTotalByRider={pointsTotalMapForKey(stagePointsTotals, classTab)} raceId={raceId} participationHistory={participationHistory} dnfRows={dnfRows} defaultLimit={25} headerControl={v6Layout.teamFilter} searchable sharedMine={v6Layout.mine ?? null} />
+              : <Section><SkeletonLines lines={10} /></Section>}
+          </div>
+          <div className={`min-w-0 flex flex-col gap-[14px] @4xl:col-start-2 ${v6Layout.profileSlot ? "@4xl:row-start-2" : "@4xl:row-start-1"}`}>
+            {v6Layout.sideSlot}
+            {/* #7862: trøjerne efter etapen i højre kolonne (wireframe v6c), som dagens side har dem. */}
+            {v6Layout.loaded && <V6JerseysCard jerseys={jerseys} teamLeader={classificationRowsForStage(results, stage, "team")[0] ?? null} t={t} />}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-[14px]">
@@ -2049,7 +2225,7 @@ function StageTab({ stage, results, stagePointsRows, profile, profileByStage, fi
               film", nu MED en stille "The Final Kilometre"-knap ved siden af.
               Gater selv på tidslinje-data OG Final Kilometre-availability
               (renderer kun helt intet hvis INGEN af de to findes). */}
-          <StoryOfTheStageSection
+          {!hideFilm && <StoryOfTheStageSection
             timeline={timeline}
             raceId={raceId} stageNumber={stage} profile={profile}
             riderNameById={riderNameById} teamNameById={teamNameById}
@@ -2058,20 +2234,20 @@ function StageTab({ stage, results, stagePointsRows, profile, profileByStage, fi
             finalKmOpen={finalKmOpen}
             onToggleFinalKm={() => setFinalKmOpen(o => !o)}
             ownRiderIds={ownRiderIds} effortByRider={effortByRider} startlist={stageStartlist}
-          />
-          {finalKmOpen && finalKmPlayback.available && (
+          />}
+          {!hideFilm && finalKmOpen && finalKmPlayback.available && (
             <Suspense fallback={null}>
               <FinalKilometrePlayback rows={finalKmRows} moments={moments} stageNumber={stage} stageLabel={stageLabel} />
             </Suspense>
           )}
-          <RaceReportPanel
+          {!hideFilm && <RaceReportPanel
             raceId={raceId} raceName={raceName} stageNumber={stage} moments={moments}
             results={reportResults} incidents={incidents} myTeamId={myTeamId}
             riderNameById={riderNameById} teamNameById={teamNameById} timelineEvents={timeline?.events}
             profileType={profile?.profile_type ?? null} startlist={stageStartlist} ownAbandons={ownAbandons} ownTeamId={myOwnTeamId} t={t}
-          />
-          <StageSplitTimes events={timeline?.events} ownRiderIds={ownRiderIds} effortByRider={effortByRider} riderNameById={riderNameById} teamNameById={teamNameById} t={t} />
-          {isV4Timeline && <StageOrdersRecap raceId={raceId} stageNumber={stage} riderIds={ownRiderIds} nameOf={(id) => riderNameById?.get?.(id) ?? null} profileType={profile?.profile_type ?? null} stageRoles={stageRoles} ranAt={timeline?.created_at ?? null} teamOrders={teamOrders} />}
+          />}
+          {!hideFilm && <StageSplitTimes events={timeline?.events} ownRiderIds={ownRiderIds} effortByRider={effortByRider} riderNameById={riderNameById} teamNameById={teamNameById} climbs={profile?.climbs} t={t} />}
+          {isV4Timeline && !hideOrdersRecap && <StageOrdersRecap raceId={raceId} stageNumber={stage} riderIds={ownRiderIds} nameOf={(id) => riderNameById?.get?.(id) ?? null} profileType={profile?.profile_type ?? null} stageRoles={stageRoles} ranAt={timeline?.created_at ?? null} teamOrders={teamOrders} />}
           <WhyPanel moments={moments} stageNumber={stage} mode="full" riderNameById={riderNameById} t={t} />
           <DnfSection incidents={incidents} scopeType="stage" stageNumber={stage} t={t} />
           {jerseys.length > 0 && (
@@ -2109,6 +2285,49 @@ function StageTab({ stage, results, stagePointsRows, profile, profileByStage, fi
         <StageProfileSlot profile={profile} passages={passages} tier="compact" />
       </CollapsibleSection>
     </div>
+  );
+}
+
+// #7862: v6's trøjekort i højre kolonne: trøjen, bæreren og hans hold, og holdklassementets
+// fører. Samme kilde som dagens trøje-badges (jerseyHoldersForStage); intet kort uden trøjer.
+function V6JerseysCard({ jerseys, teamLeader, t }) {
+  const team = teamLeader ? resultEntity(teamLeader) : null;
+  if (!jerseys.length && !team?.name) return null;
+  return (
+    <Section>
+      <SectionHeader title={t("detail.jerseysAfterStage")} />
+      <table data-sort-exempt="Troejerne staar i spillets faste raekkefoelge" className="w-full text-sm" data-v6-jerseys="">
+        <tbody className="divide-y divide-cz-border">
+          {jerseys.map((j) => (
+            <tr key={j.dayType}>
+              {/* Trøjens navn som ren tekst (wireframe v6c, TASTE: ingen piller, ét guld pr. view). */}
+              <td className="py-2 pe-3 align-middle whitespace-nowrap text-xs text-cz-2">{t(`detail.jersey.${j.dayType}`)}</td>
+              <td className="py-2 pe-2 align-middle">
+                <RiderLink id={j.holder.rider?.id ?? j.holder.rider_id} className="text-cz-1 hover:text-cz-accent-t transition-colors">
+                  {j.holder.rider?.nationality_code && <Flag code={j.holder.rider.nationality_code} className="me-1" title={undefined} />}
+                  {riderName(j.holder)}
+                </RiderLink>
+              </td>
+              <td className="py-2 text-right align-middle text-xs text-cz-3">
+                {(resultTeamName(j.holder)) && (
+                  <TeamLink id={j.holder.team_id} className="hover:text-cz-accent-t transition-colors" tab={undefined}>
+                    {resultTeamName(j.holder)}
+                  </TeamLink>
+                )}
+              </td>
+            </tr>
+          ))}
+          {team?.name && (
+            <tr>
+              <td className="py-2 pe-3 align-middle whitespace-nowrap text-xs text-cz-2">{t("detail.classTab.team")}</td>
+              <td className="py-2 align-middle" colSpan={2}>
+                <TeamLink id={team.linkId} className="text-cz-1 hover:text-cz-accent-t transition-colors" tab={undefined}>{team.name}</TeamLink>
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </Section>
   );
 }
 
@@ -2229,28 +2448,49 @@ function ResultEntityCell({ row, highlightWinner, isMine, t, moments, stageNumbe
  *   pointsTotalByRider?: any, raceId?: string,
  *   participationHistory?: import("../lib/raceParticipationMarkers.ts").StageParticipationHistory | null,
  *   dnfRows?: any[],
+ *   headerControl?: any,
+ *   searchable?: boolean,
+ *   sharedMine?: { on: boolean, set: (on: boolean) => void } | null,
  * }} props
  */
-function ResultTable({ title, rows, highlightWinner = false, highlightTeamId = null, myOwnTeamId = null, defaultLimit = 10, moments = [], stageNumber = null, pointsTotalByRider = undefined, raceId = undefined, participationHistory = null, dnfRows = [] }) {
-  const { t } = useTranslation("races");
+function ResultTable({ title, rows: allRows, highlightWinner = false, highlightTeamId = null, myOwnTeamId = null, defaultLimit = 10, moments = [], stageNumber = null, pointsTotalByRider = undefined, raceId = undefined, participationHistory = null, dnfRows: allDnfRows = [], headerControl = null, searchable = false, sharedMine = null }) {
+  const { t, i18n } = useTranslation("races");
   const [expanded, setExpanded] = useState(false);
+  // #7860: søgning og "Mit hold" kun i v6 (searchable). Uden filter er listen uændret;
+  // kolonnerne afgøres af hele listen, så de ikke hopper mens man søger.
+  // #7865: med sharedMine er "Mit hold" holdvælgerens valg (ét valg, ikke to filtre).
+  const [localControls, setLocalControls] = useState(EMPTY_RESULTS_CONTROLS);
+  const mineControls = sharedMineControls(localControls, sharedMine);
+  // #7862: nationsfilter og søgning på nation (navnet på brugerens sprog og engelsk). Har
+  // listen under to nationer (fx holdklassementet), står vælgeren ikke, og valget gælder ikke.
+  const lang = i18n.language;
+  const nations = useMemo(
+    () => (searchable ? resultNations([...allRows, ...(allDnfRows || [])], (c) => getCountryName(c, lang)) : []),
+    [searchable, allRows, allDnfRows, lang],
+  );
+  const controls = { ...mineControls.filter, nation: effectiveNation(mineControls.filter.nation, nations) };
+  const nationNames = (c) => [getCountryName(c, lang), getCountryName(c, "en")];
+  const filtering = searchable && isFiltering(controls);
+  const rows = filtering ? filterResultRows(allRows, controls, myOwnTeamId, nationNames) : allRows;
+  const dnfRows = filtering ? filterResultRows(allDnfRows, controls, myOwnTeamId, nationNames) : allDnfRows;
+  const allCount = allRows.length + (allDnfRows?.length ?? 0);
   // #3913: points_earned er PRÆMIEpoint for at ramme podiet i DENNE klassement
   // (fx top-3 i point- eller bjergkonkurrencen), ikke antallet af trøje-point
   // rytteren faktisk har samlet i jagten på trøjen. Uden kolonneoverskrifter
   // læste spillere dette tal som trøje-stillingen — se #3913. Kolonnen hedder
   // nu eksplicit "Præmiepoint" og er nedtonet i styling.
-  const showPoints = rows.some(r => (r.points_earned ?? 0) > 0);
+  const showPoints = allRows.some(r => (r.points_earned ?? 0) > 0);
   // #3519: mountain/points-klassementernes FAKTISKE løbende total (sprint_points/
   // kom_points summeret pr. rytter, raceClassificationTotals.js) — DETTE er
   // tallet der forklarer rangordenen i point-/bjergkonkurrencen, altså trøje-
   // point. Vises nu som "Trøjepoint", med den fremhævede accent-styling der
   // tidligere fejlagtigt sad på præmiepoint-kolonnen (#3913).
-  const showPointsTotal = pointsTotalByRider != null && rows.some(r => (pointsTotalByRider.get(r.rider_id) ?? 0) > 0);
+  const showPointsTotal = pointsTotalByRider != null && allRows.some(r => (pointsTotalByRider.get(r.rider_id) ?? 0) > 0);
   // Gap-kolonne kun når motoren har skrevet tider (stage/gc fra Race Engine v2);
   // gamle PCM-løb og point/bjerg/ungdom/hold-klassementer har tom finish_time.
-  const showTime = rows.some(r => r.finish_time);
+  const showTime = allRows.some(r => r.finish_time);
   // Holdklassement (rider_id=null) har ingen rytter-team-kolonne at vise.
-  const showTeamCol = rows.some(r => resultEntity(r).kind === "rider");
+  const showTeamCol = allRows.some(r => resultEntity(r).kind === "rider");
   // #2081 (Discord-ønske): top-10 default + "Show all N"-knap, når feltet er stort.
   // #7411: udgaaede (DNF) staar nederst og taeller med i "Show all N"; i den
   // foldede visning erstattes de af én linje, der folder tabellen ud.
@@ -2259,42 +2499,56 @@ function ResultTable({ title, rows, highlightWinner = false, highlightTeamId = n
   const dnsCount = (dnfRows || []).filter((d) => d.status === "dns").length;
   const didNotFinishCount = dnfCount - dnsCount;
   const totalCount = rows.length + dnfCount;
-  const collapsible = totalCount > defaultLimit;
+  // #7860: et filtreret udsnit vises helt. #7862: i v6 (searchable) står hele listen altid; den
+  // ruller i tabellens egen boks (SCROLLER) i stedet for 25 rækker og "Vis alle".
+  const collapsible = !filtering && !searchable && totalCount > defaultLimit;
   const collapsed = collapsible && !expanded;
   const visibleRows = collapsed ? rows.slice(0, defaultLimit) : rows;
   const showDnfRows = dnfCount > 0 && !collapsed;
   const trailingCols = (showTime ? 1 : 0) + (showPointsTotal ? 1 : 0) + (showPoints ? 1 : 0);
   const leadCols = 2 + (showTeamCol ? 1 : 0);
+  const showAllButton = collapsible && (
+    <button type="button" onClick={() => setExpanded(e => !e)}
+      aria-pressed={expanded}
+      // #7778: i v6 (headerControl) får knappen samme 44 px-trykflade på touch som holdfilteret.
+      className={`inline-flex items-center gap-0.5 text-xs font-medium text-cz-accent-t hover:underline shrink-0${headerControl ? " [@media(max-width:640px),(pointer:coarse)]:min-h-11" : ""}`}>
+      {expanded ? t("detail.showLess") : t("detail.showAll", { count: totalCount })}
+      <ChevronDownIcon size={13} aria-hidden="true"
+        className={`transition-transform duration-150 ${expanded ? "rotate-180" : ""}`} />
+    </button>
+  );
   return (
     <Section>
       <SectionHeader
         title={title}
-        action={collapsible && (
-          <button type="button" onClick={() => setExpanded(e => !e)}
-            aria-pressed={expanded}
-            className="inline-flex items-center gap-0.5 text-xs font-medium text-cz-accent-t hover:underline shrink-0">
-            {expanded ? t("detail.showLess") : t("detail.showAll", { count: totalCount })}
-            <ChevronDownIcon size={13} aria-hidden="true"
-              className={`transition-transform duration-150 ${expanded ? "rotate-180" : ""}`} />
-          </button>
-        )}
+        // #7778: v6 sætter holdfilteret i tabellens hoved (ingen løsreven række over listen).
+        action={headerControl
+          ? <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">{headerControl}{showAllButton}</span>
+          : showAllButton}
       />
+      {/* #7865: står også, når et aktivt Mit hold-valg tømmer listen, så det kan slås fra igen. */}
+      {searchable && (allCount > 0 || isFiltering(mineControls.shown)) && (
+        <Suspense fallback={<div aria-hidden="true" className="mb-3 min-h-11" />}>
+          <V6ResultsControls state={{ ...mineControls.shown, nation: controls.nation }} onChange={(next) => setLocalControls(mineControls.change(next))} counting={filtering} hasMyTeam={myOwnTeamId != null} shown={totalCount} total={allCount} nations={nations} />
+        </Suspense>
+      )}
       {totalCount === 0 ? (
-        <p className="text-center text-cz-3 text-sm py-6">{t("detail.noResults")}</p>
+        searchable && isFiltering(mineControls.shown) ? <Suspense fallback={null}><V6ResultsNoMatch /></Suspense> : <p className="text-center text-cz-3 text-sm py-6">{t("detail.noResults")}</p>
       ) : (
         <div className={WRAP}>
           <div className={SCROLLER}>
             <table data-sort-exempt="Loebsresultat, sorteret paa placering (rank)" className="w-full text-sm">
-              {(showPoints || showPointsTotal) && (
+              {(showPoints || showPointsTotal || searchable) && (
                 // #3913: kun de to point-kolonner har brug for en overskrift —
                 // det er dem der ellers er umulige at kende fra hinanden.
                 // Rank/navn/hold/tid er selvforklarende ved deres placering.
+                // #7862: i v6 (searchable) har alle kolonner overskrift (wireframe v6c, TASTE).
                 <thead>
                   <tr className="text-3xs uppercase tracking-wide text-cz-3">
-                    <th className="ps-3 pe-1 sm:px-4 py-1 font-medium" scope="col"></th>
-                    <th className="ps-1 pe-2 sm:px-2 py-1 font-medium" scope="col"></th>
-                    {showTeamCol && <th className="hidden sm:table-cell ps-1 pe-2 sm:px-2 py-1 font-medium" scope="col"></th>}
-                    {showTime && <th className="ps-1 pe-1.5 sm:px-3 py-1 font-medium" scope="col"></th>}
+                    <th className="ps-3 pe-1 sm:px-4 py-1 text-left font-medium" scope="col">{searchable ? t("detail.table.colPos") : ""}</th>
+                    <th className="ps-1 pe-2 sm:px-2 py-1 text-left font-medium" scope="col">{searchable ? t(rows[0] && resultEntity(rows[0]).kind !== "rider" ? "detail.table.colTeam" : "detail.table.colRider") : ""}</th>
+                    {showTeamCol && <th className="hidden sm:table-cell ps-1 pe-2 sm:px-2 py-1 text-left font-medium" scope="col">{searchable ? t("detail.table.colTeam") : ""}</th>}
+                    {showTime && <th className="ps-1 pe-1.5 sm:px-3 py-1 text-right font-medium" scope="col">{searchable ? t("detail.table.colTime") : ""}</th>}
                     {showPointsTotal && (
                       <th className="ps-1 pe-3 sm:px-4 py-1 text-right font-medium whitespace-nowrap" scope="col">
                         <abbr className="no-underline sm:hidden" title={t("detail.table.jerseyPoints")}>{t("detail.table.jerseyPointsShort")}</abbr>
@@ -2314,7 +2568,8 @@ function ResultTable({ title, rows, highlightWinner = false, highlightTeamId = n
               <tbody className="divide-y divide-cz-border">
                 {visibleRows.map(r => {
                   const isWinner = highlightWinner && r.rank === 1;
-                  const rowTeamId = r.team_id ?? r.rider?.team?.id;
+                  const rowTeamId = r.team_id;
+                  const rowTeamName = resultTeamName(r);
                   const isMyTeam = highlightTeamId != null && String(rowTeamId) === String(highlightTeamId);
                   // #3914 (kontrakt-punkt 4): egen-hold-fremhævning, UAFHÆNGIG af
                   // filteret ovenfor (highlightTeamId) — den kan være null (intet
@@ -2333,9 +2588,9 @@ function ResultTable({ title, rows, highlightWinner = false, highlightTeamId = n
                       {showTeamCol && resultEntity(r).kind === "rider" && (
                         // #6684 (D-047, ejer-go 15/10): på mobil står holdet under rytteren i
                         // stedet for i egen kolonne, så tid og point kan stå uden vandret scroll.
-                        <span className="mt-0.5 block max-w-[11rem] truncate text-xs text-cz-3 sm:hidden" title={r.rider?.team?.name || r.team_name || undefined}>
-                          <TeamLink id={r.rider?.team?.id} className="hover:text-cz-accent-t transition-colors">
-                            {r.rider?.team?.name || r.team_name || t("common.free")}
+                        <span className="mt-0.5 block max-w-[11rem] truncate text-xs text-cz-3 sm:hidden" title={rowTeamName ?? undefined}>
+                          <TeamLink id={rowTeamId} className="hover:text-cz-accent-t transition-colors">
+                            {rowTeamName ?? "—"}
                           </TeamLink>
                         </span>
                       )}
@@ -2345,9 +2600,9 @@ function ResultTable({ title, rows, highlightWinner = false, highlightTeamId = n
                         {resultEntity(r).kind === "rider" && (
                           // #6384: loft over holdnavnet på mobil, så tid-kolonnen kan stå uden at
                           // tabellen scroller; fuldt navn i title.
-                          <span className="block max-w-[6.5rem] truncate sm:max-w-none" title={r.rider?.team?.name || r.team_name || undefined}>
-                            <TeamLink id={r.rider?.team?.id} className="hover:text-cz-accent-t transition-colors">
-                              {r.rider?.team?.name || r.team_name || t("common.free")}
+                          <span className="block max-w-[6.5rem] truncate sm:max-w-none" title={rowTeamName ?? undefined}>
+                            <TeamLink id={rowTeamId} className="hover:text-cz-accent-t transition-colors">
+                              {rowTeamName ?? "—"}
                             </TeamLink>
                           </span>
                         )}

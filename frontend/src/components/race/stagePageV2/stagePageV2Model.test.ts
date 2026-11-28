@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   elevationSeries, elevationAt, gradeBand, colouredSegments, climbDetail, sortedClimbs,
-  surfaceOf, dayDemands, defaultStage, stagePhase, shortName, formatGap, myBestByStage,
+  surfaceOf, sectorKindsOf, dayDemands, defaultStage, stagePhase, shortName, formatGap, myBestByStage,
   yourDay, DAY_TOP_COUNT, lineupFor, tacticsProgress, favouritesFor, winningMargin, tacticsStartStage, todaysStage, todaysStages,
   activeRiders, profileScale, favouriteTerrain, perKmGradeCeil, PER_KM_GRADE_CEIL_PCT,
   type StageProfile, type ResultRow,
@@ -84,6 +84,13 @@ test("surfaceOf: kun naar der er sektorer (ikke asfalt)", () => {
   assert.equal(surfaceOf(MOUNTAIN), null);
   assert.deepEqual(surfaceOf({ sectors: [{ kind: "gravel", length_km: 2.5 }, { kind: "gravel", length_km: 1 }] }), { kind: "gravel", count: 2, km: 3.5 });
   assert.equal(surfaceOf({ sectors: [{ kind: "cobbles", length_km: 1 }] })?.kind, "cobbles");
+});
+
+test("#8259 sectorKindsOf: profilens underlag til forklaringen, fast rækkefølge, tom for asfalt", () => {
+  assert.deepEqual(sectorKindsOf(MOUNTAIN), []);
+  assert.deepEqual(sectorKindsOf(null), []);
+  assert.deepEqual(sectorKindsOf({ sectors: [{ kind: "gravel" }, { kind: "cobbles" }, { kind: "gravel" }] }), ["cobbles", "gravel"]);
+  assert.deepEqual(sectorKindsOf({ sectors: [{ kind: "cobbles" }] }), ["cobbles"]);
 });
 
 test("dayDemands: rang i ord, uden randomness", () => {
@@ -392,4 +399,16 @@ test("#7289: alle tegne-flader hentes fra buildProfileSeries, ingen egen hoejdes
   assert.match(src("stagePageV2/stagePageV2Model.ts"), /buildProfileSeries\(profile\)/);
   assert.doesNotMatch(src("stagePageV2/stagePageV2Model.ts"), /ep\.h\.map/);
   for (const f of ["RaceStageProfileRow.jsx", "StageStripe.jsx"]) assert.match(src(f), /StageProfileGraph/);
+});
+
+test("#8409: a hidden previous classification supplies no Stage favourites", () => {
+  assert.deepEqual(favouritesFor(GC_AFTER_4, STAGES, 5, MINE, 4, PROFILES, undefined, (n) => n === 4), []);
+});
+
+test("#8409: hidden earlier wins do not contribute after the latest stage is opened", () => {
+  const favourites = favouritesFor(GC_AFTER_4, STAGES, 5, MINE, 4, PROFILES, undefined, (n) => n === 1);
+  assert.ok(favourites.length > 0);
+  const reasons = favourites.flatMap((f) => f.reasons);
+  assert.ok(reasons.some((reason) => reason.key === "wonStage" && reason.params.number === 3));
+  assert.ok(!reasons.some((reason) => reason.key === "wonStage" && reason.params.number === 1));
 });

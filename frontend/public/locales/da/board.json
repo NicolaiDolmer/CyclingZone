@@ -112,7 +112,7 @@
     "domesticDominance": "Mindst {target} sejre i hjemlandsløb pr. sæson",
     "required": "Krav",
     "negotiated": "Forhandlet",
-    "tightenedBadge": "🔒 Strammet",
+    "tightenedBadge": "Strammet",
     "tightenedTitle": "Strammet af bestyrelsen pga. tidligere request",
     "cumulative": "Kumulativt",
     "satisfactionBonus": "+{count} tilfredshed",
@@ -145,7 +145,7 @@
     "signature_rider": "Tæller ryttere som bestyrelsen anerkender som stjerneryttere. Når omdømme er slået til, læser den samme optjente omdømmeværdi som rytterfladerne viser.",
     "top_n_finish": "Vurderes på din slutplacering i planens SIDSTE sæson, ikke et gennemsnit over planens sæsoner.",
     "u25_development_delta": "Den gennemsnitlige stat-point-gevinst pr. U25-rytter pr. sæson. Udvikl unge ryttere, så deres stats stiger over sæsonen.",
-    "sponsor_growth": "Sammenligner din sponsors sæson-udbetaling (kontrakt-base, forholdsmæssig hvis dit hold kom til midt i sæsonen, plus løbsdags-indtægt) mellem denne sæson og planens første sæson. Engangsbonusser (signering, resultater, mål) tælles ikke med. Vises først fra planens anden sæson, når der findes et rigtigt grundlag at måle fra."
+    "sponsor_growth": "Sammenligner din sponsors sæson-udbetaling (kontrakt-base, forholdsmæssig hvis dit hold kom til midt i sæsonen, plus løbsdags-indtægt) mellem denne sæson og holdets første afsluttede sæson i planen med sponsorindtægt. Engangsbonusser (signering, resultater, mål) tælles ikke med. Vises først, når sådan en sæson findes, og en sæson uden sponsorindtægt bliver ikke målt."
   },
   "drivers": {
     "heading": "Hvad vægter dette board?",
@@ -442,10 +442,10 @@
     "step3Subtitle": "{plan}, løber over {count, plural, one {1 sæson} other {# sæsoner}}",
     "agreedHeading": "Aftalte mål",
     "signing": "Gemmer...",
-    "sign": "Underskriv kontrakt ✍",
+    "sign": "Underskriv kontrakt",
     "resetNotice": "At underskrive nulstiller planens tællere (gennemførte sæsoner, samlede sejre) og starter et nyt planvindue. Den nulstiller IKKE din bestyrelses-request for denne sæson. Den forbliver låst til næste sæson.",
     "obligatory": "Obligatorisk krav",
-    "negotiatedTick": "Forhandlet ✓",
+    "negotiatedTick": "Forhandlet",
     "steps": {
       "strategy": "Strategi",
       "negotiation": "Forhandling",
@@ -1817,7 +1817,7 @@
       "achievedTarget": "Opnået {achieved} / mål {target}",
       "expandAll": "Fold alle ud",
       "collapseAll": "Fold alle sammen",
-      "stretch": "Stræk",
+      "stretch": "Sværere",
       "discussTarget": "Diskutér mål",
       "discussTargetDisabledHint": "Diskussion af mål åbner på årsmødet.",
       "receipt": {
@@ -1945,20 +1945,21 @@
       "mandate": {
         "title": "Foreslået mandat · fokus: {focus}",
         "meta": "{count, plural, one {# mål} other {# mål}} · {used} af {allowed} justeringer brugt",
-        "reward": "Gevinst +{bonus} tillid · tab -{penalty}",
-        "rewardWas": "Gevinst +{bonus} tillid · tab -{penalty} · var {was}",
+        "previousTarget": "Tidligere mål: {target}",
+        "confidenceEffect": "Bestyrelsen justerer sin tillid efter, hvordan du klarer hele mandatet.",
         "choice": {
           "easier": "Lettere",
           "keep": "Behold",
-          "stretch": "Stræk"
+          "stretch": "Sværere"
         },
         "choiceDisabledEasier": "Dette mål kan ikke lempes yderligere.",
-        "choiceDisabledStretch": "Dette mål kan ikke strækkes yderligere.",
+        "choiceDisabledStretch": "Målet kan ikke gøres sværere.",
         "choiceDisabledBudget": "Du har brugt alle dine justeringer til dette møde.",
         "reactionAttribution": "{name}, der ejer målet"
       },
       "visionSlot": {
         "title": "Bestyrelsen foreslår en ny milepæl",
+        "confidenceEffect": "Når du milepælen inden udgangen af målsæsonen, stiger bestyrelsens tillid. Misser du den, falder tilliden én gang.",
         "targetSeason": "Mål: sæson {season}",
         "accept": "Accepter",
         "decline": "Afvis"
@@ -2026,7 +2027,7 @@
       "min_national_riders": "ryttere fra målets land på dit hold lige nu.",
       "min_riders": "ryttere på dit hold lige nu.",
       "no_outstanding_debt": "din saldo minus aktive lån. Målet er nået, hvis det er nul eller mere ved sæsonens slutning.",
-      "sponsor_growth": "stigningen i sponsorens sæsonudbetaling siden planens første sæson, i procent.",
+      "sponsor_growth": "stigningen i sponsorens sæsonudbetaling siden holdets første sæson i planen med sponsorindtægt, i procent.",
       "monument_podium": "top 3-placeringer i Monuments, eller i klassikere når målet nævner dem. Et bonusmål tælles fra accepten.",
       "signature_rider": "ryttere med højt omdømme på dit hold. Et bonusmål tælles fra accepten.",
       "jersey_wins": "point-, bjerg- og ungdomstrøjer vundet i etapeløb.",

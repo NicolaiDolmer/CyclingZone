@@ -84,6 +84,11 @@
       "sellerTitle": "Transaction annulée",
       "sellerMessage": "{riders} n'a pas changé d'équipe, donc les {amount} CZ$ de la transaction sont retournés à l'autre équipe."
     },
+    "saleEscrow": {
+      "lockedMessage": "{riderName} est vendu pour {price} CZ$. L'argent est bloqué et versé quand il change d'équipe après sa course par étapes.",
+      "releasedTitle": "Vente versée",
+      "releasedMessage": "{riderName} a changé d'équipe. {amount} CZ$ sont maintenant sur ton solde."
+    },
     "admin": {
       "feedbackReply": {
         "title": "Réponse à ton message"
@@ -208,6 +213,10 @@
       "title": "Signature à l'académie terminée",
       "message": "Ton jeune talent a rejoint ton académie."
     },
+    "academySignedSenior": {
+      "title": "Signature à l'académie terminée",
+      "message": "{riderName} a rejoint ton équipe senior."
+    },
     "academyGraduationReady": {
       "title": "Fin de formation à l'académie",
       "message": "{name} est trop âgé pour ton académie. Promeus, vends ou libère avant la date limite."
@@ -316,6 +325,11 @@
     "roadmapDelivered": {
       "title": "Quelque chose pour lequel tu as voté est en ligne",
       "message": "Tu as voté haut pour {item}, et c'est en ligne maintenant. Merci de m'aider à choisir ce qu'il faut construire."
+    },
+    "boardMidSeason": {
+      "title": "Contrôle de mi-saison (saison {season})",
+      "lowSatisfaction": "La direction est inquiète. La satisfaction est descendue à {satisfaction}. Regarde sur la page Direction quels objectifs sont en retard et travaille dessus avant la fin de la saison. Si la pression est financière, tu peux prendre un prêt sur la page Finances.",
+      "manyBehind": "La direction est inquiète. Au moins la moitié des objectifs de cette saison sont en retard. Regarde lesquels sur la page Direction et travaille dessus avant la fin de la saison. Si la pression est financière, tu peux prendre un prêt sur la page Finances."
     },
     "riderRetired": {
       "title": "{name} a pris sa retraite",
@@ -502,6 +516,9 @@
         "sellerNoLongerOwns": "{riderName} n'a pas pu être finalisé car le coureur n'est plus dans l'équipe du vendeur.",
         "sellerSquadTooSmall": "{riderName} n'a pas pu être vendu car le vendeur descendrait sinon sous {minRiders} coureurs en division {division}.",
         "sellerSquadRiskTooSmall": "{riderName} n'a pas pu être vendu car le vendeur descendrait sinon sous {minRiders} coureurs une fois comptés les coureurs qui partent au prochain changement de saison (fin de contrat ou risque de retraite).",
+        "swapClubRosterFull": "L’un des clubs n’a plus de place pour cet échange.",
+        "swapPendingRegistration": "Attendez que le mouvement précédent soit enregistré avant de proposer de nouveau cet échange.",
+        "clubRosterFull": "Le club acheteur n’a plus de place. Vendez ou libérez d’abord un coureur.",
         "buyerSquadFull": "{riderName} n'a pas pu être transféré car l'équipe de l'acheteur est déjà complète.",
         "buyerCannotAfford": "L'accord sur {riderName} n'a pas pu être finalisé car l'acheteur manque de fonds.",
         "offeredMoved": "{offeredName} n'est plus disponible pour l'échange.",
@@ -710,6 +727,14 @@
       "title": "Le coureur est arrivé",
       "message": "{riderName} a rejoint ton équipe. {reason, select, tourFinished {{raceName} est terminée.} tourFinishedUnnamed {Sa course par étapes est terminée.} dealCompleted {Son accord est maintenant finalisé.} other {}}"
     },
+    "riderReleasePending": {
+      "title": "Libération demandée",
+      "message": "{rider} sera libéré après {race}. Les frais de {fee} CZ$ ont été prélevés."
+    },
+    "riderReleaseExecuted": {
+      "title": "Coureur libéré",
+      "message": "{rider} a quitté ton équipe."
+    },
     "squadEnforced": {
       "title": "Taille d'effectif imposée",
       "message": "{purchasedCount, plural, =0 {} one {Achat automatique de # coureur : {purchasedNames}\n} other {Achat automatique de # coureurs : {purchasedNames}\n}}{deferredCount, plural, =0 {} one {# coureur rejoindra l'équipe une fois sa course par étapes en cours terminée : {deferredNames}\n} other {# coureurs rejoindront l'équipe une fois leur course par étapes en cours terminée : {deferredNames}\n}}{soldCount, plural, =0 {} one {Vente automatique de # coureur : {soldNames}\n} other {Vente automatique de # coureurs : {soldNames}\n}}{salesDeferredCount, plural, =0 {} one {# coureur dans une course par étapes en cours sera vendu après la course à la place\n} other {# coureurs dans une course par étapes en cours seront vendus après la course à la place\n}}Amende : {fine} CZ$ · Déduction : {points} points"
@@ -806,7 +831,8 @@
       "transferRejected": "Ton offre sur {rider} a été refusée.",
       "watchlistRiderAuction": "Un coureur de ta liste de suivi est aux enchères : {rider}.",
       "testTitle": "Les MP Discord fonctionnent",
-      "testDescription": "Tu recevras maintenant des MP de Cycling Zone pour les enchères, les transferts et les nouvelles de la direction."
+      "testDescription": "Tu recevras maintenant des MP de Cycling Zone pour les enchères, les transferts et les nouvelles de la direction.",
+      "testPaused": "J'ai désactivé les messages Discord pour le moment, donc aucun message de test n'a été envoyé."
     }
   },
   "push": {

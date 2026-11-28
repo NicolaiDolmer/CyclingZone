@@ -10,7 +10,7 @@
     }
   },
   "badges": {
-    "u23": "Under 23 (U23)",
+    "u23": "U23",
     "u25": "Under 25 (U25)",
     "auction": "Active auction",
     "listed": "Listed on the transfer market",
@@ -25,6 +25,7 @@
     "retireRisk": "High retirement risk: riders typically retire between ages 36 and 40",
     "contractExpiring": "Contract expires at the next season change: this rider becomes a free agent unless the contract is extended first",
     "junior": "Junior rider (on your junior squad)",
+    "leavesAfter": "Leaves after {race}",
     "label": {
       "u23": "U23",
       "u25": "U25",
@@ -55,8 +56,8 @@
     "watchlistToggleFailed": "Could not update your watchlist. Please try again.",
     "compare": "⇄ Compare",
     "compareTitle": "Compare with other riders",
-    "watchlistCount": "👁 {count, plural, one {1 manager follows this rider} other {# managers follow this rider}}",
-    "visitors": "👀 {count, plural, one {1 unique visitor} other {# unique visitors}} (7d)",
+    "watchlistCount": "{count, plural, one {1 manager follows this rider} other {# managers follow this rider}}",
+    "visitors": "{count, plural, one {1 unique visitor} other {# unique visitors}} (7d)",
     "visitors24h": "{count, plural, one {1 in the last 24h} other {# in the last 24h}}",
     "visitorsNew": "New",
     "visitorsTrendUp": "Up {pct}% vs the previous 7 days",
@@ -74,7 +75,7 @@
     "freeAgent": "Free agent",
     "nextSeasonPrefix": "Incoming:",
     "pendingTransfer": "Joining {team} once his current stage race finishes",
-    "activeAuctionBadge": "⚡ Active auction",
+    "activeAuctionBadge": "Active auction",
     "highestBidLabel": "Highest bid: {amount} CZ$",
     "valueLabel": "Value CZ$",
     "contractSalary": "Salary CZ$",
@@ -87,7 +88,7 @@
     "newValueBetaTooltip": "Preview of the upcoming ability-based valuation. Not yet used for buying, selling or salary."
   },
   "blocked": {
-    "pendingTransfer": "🔒 The rider has been traded and joins his new team once his current stage race finishes. He cannot be traded again until then.",
+    "pendingTransfer": "The rider has been traded and joins his new team once his current stage race finishes. He cannot be traded again until then.",
     "retired": "The rider is retired and cannot be traded.",
     "errorFallback": "Something went wrong"
   },
@@ -136,6 +137,7 @@
       "effectNote": "updates daily",
       "noRiskNote": "Higher intensity grows faster, with no risk of losing progress.",
       "restNote": "No ability growth on a rest day; fatigue recovers.",
+      "levelNote": "Hard trains more but tires more. Easy and Medium save energy.",
       "emptyFocus": "Pick a focus to assign training.",
       "actionErrorGeneric": "Could not save. Try again in a moment.",
       "actionErrors": {
@@ -359,8 +361,7 @@
       "eyebrowOther": "Scouting report",
       "provenanceNamed": "Assessed by {name} · Tier {tier} scout",
       "provenanceDefault": "Assessed by your team's default scout (rating {overall})",
-      "recalcNote": "The band shows where he's realistically heading with your training. It reflects your CURRENT scout's precision and is recalculated whenever your scout changes, but the rider's actual abilities are never affected. A better scout narrows the range, but it isn't a guarantee: the true value can occasionally sit just outside it.",
-      "notScoutedTitle": "Not scouted",
+      "recalcNote": "The projection reflects your CURRENT scout's precision and is recalculated whenever your scout changes, but the rider's actual abilities are never affected. A better scout makes it more precise, but it isn't a guarantee.",
       "notScoutedBody": "You don't know this rider's potential yet. Use a scout slot to get your scout's first read on him.",
       "potentialLabel": "Potential",
       "headline_keep_and_develop": "Keep & develop",
@@ -390,10 +391,11 @@
       "naturalRolesLabel": "His natural roles",
       "otherRolesNaturalLabel": "Other roles",
       "otherRolesNote": "Roles share abilities. The order here is an estimate.",
-      "typesLegendNoLoft": "Solid bar = level today. Shaded band = where he's realistically heading with your training: the bottom is steady but unfocused work, the top is dedicated focus every day. Potential decides how fast he gets there. It is an estimate, not a guarantee, and no scout knows a rider exactly. Ratings are comparable across roles - the same number means the same level everywhere.",
-      "precisionNext": "The next scout level narrows the band from ±{half} to ±{next} points.",
-      "precisionUseless": "Another level would not visibly narrow the band for your current chief scout (±{half} points). A better chief scout would.",
-      "precisionAtMax": "This is as narrow as scouting gets him. The band's width now rests on your chief scout's rating (±{half} points).",
+      "typesLegendNoLoft": "Solid bar = level today. The mark = the projection for the type: where he is expected to end up at his peak. It is an estimate, not a guarantee, and no scout knows a rider exactly. Ratings are comparable across roles: the same number means the same level everywhere.",
+      "typesPaceNote": "Each number follows the same rule as the projection above: if he keeps his current pace, he ends up around here at his peak. Your potential estimate sets how far he can go.",
+      "precisionNext": "The next scout level makes the projection more precise: from ±{half} to ±{next} points.",
+      "precisionUseless": "Another level would not visibly sharpen the projection for your current chief scout (±{half} points). A better chief scout would.",
+      "precisionAtMax": "This is as precise as scouting gets him. The precision now rests on your chief scout's rating (±{half} points).",
       "capsMissingTitle": "Report incomplete",
       "capsMissingBody": "Projection data is not available for this rider yet, so the per-type outlook can't be shown.",
       "scoutFailed": "Could not send the scout. Try again in a moment.",
@@ -474,6 +476,9 @@
         "thisSeason": "{delta} this season",
         "abilityPoints": "Ability points gained",
         "trackedSince": "Tracked since"
+      },
+      "xp": {
+        "title": "Abilities and XP"
       },
       "reading": {
         "title": "Reading",
@@ -722,13 +727,13 @@
     }
   },
   "auctionPanel": {
-    "activeLabel": "⚡ Active auction",
+    "activeLabel": "Active auction",
     "badges": {
       "leading": "You're leading",
       "selling": "You're selling",
       "outbid": "You've been outbid",
-      "extended": "⚡ Ext",
-      "flash": "⚡ Flash"
+      "extended": "Ext",
+      "flash": "Flash"
     },
     "highestBid": "Highest bid",
     "leaderFallback": "",
@@ -760,7 +765,7 @@
       "saveAria": "Save auto-bid limit",
       "cancelAria": "Cancel auto-bid editing",
       "error": "Error",
-      "saved": "✓"
+      "saved": "Saved"
     },
     "riderNameFallback": "rider"
   },
@@ -779,7 +784,7 @@
       "free": "Start auction (free agent)"
     },
     "flash": {
-      "label": "⚡ Flash auction (30 min)",
+      "label": "Flash auction (30 min)",
       "hint": "Deadline Day: ends exactly 30 minutes after start"
     },
     "end": {
@@ -789,7 +794,7 @@
     },
     "buttons": {
       "start": "Start auction",
-      "startFlash": "⚡ Start Flash auction",
+      "startFlash": "Start Flash auction",
       "loading": "..."
     },
     "priceError": "Start price must at least match Value ({amount} CZ$)",
@@ -803,8 +808,8 @@
     "submit": "Send offer",
     "sending": "Sending...",
     "toast": {
-      "success": "✅ Offer sent!",
-      "errorPrefix": "❌"
+      "success": "Offer sent!",
+      "errorPrefix": "Error:"
     }
   },
   "sellRider": {
@@ -821,11 +826,19 @@
     "confirmRemove": "Yes, remove",
     "cancel": "Cancel",
     "toast": {
-      "listed": "✅ Listed for sale!",
-      "priceUpdated": "✅ Asking price updated",
-      "removed": "✅ Removed from the transfer list",
-      "errorPrefix": "❌"
-    }
+      "listed": "Listed for sale!",
+      "priceUpdated": "Asking price updated",
+      "removed": "Removed from the transfer list",
+      "errorPrefix": "Error:",
+      "autoNotSaved": "The auto-accept price wasn't saved:"
+    },
+    "editPrices": "Edit prices",
+    "submitUpdatePrices": "Update prices",
+    "autoLabel": "Auto-accept price (CZ$), optional",
+    "autoHelp": "A buyer who can see the auto-accept price can start a public auction by bidding that price or more. The buyer chooses the length (30 min to 24 hours of active time). The sale is binding for you.",
+    "autoInvalid": "The auto-accept price must be at least the asking price.",
+    "autoStatus": "Auto-accept price {amount} CZ$",
+    "autoEditHint": "Existing bids never become an auction. Open negotiations at or above the new price can no longer be accepted if the buyer can see the auto-accept price."
   },
   "manage": {
     "extend": {
@@ -856,7 +869,10 @@
       "working": "Releasing…",
       "cancel": "Cancel",
       "success": "Rider released.",
-      "errorPrefix": "Couldn't release:"
+      "errorPrefix": "Couldn't release:",
+      "pendingLine": "He is riding {race}. He leaves your team after the final stage. The fee is charged now and the release cannot be undone.",
+      "pendingSuccess": "{rider} will be released after {race}. The fee of {fee} CZ$ has been charged.",
+      "pendingRaceFallback": "the stage race"
     },
     "move": {
       "button": "Move squad",
@@ -875,12 +891,12 @@
     "submit": "Send swap",
     "sending": "Sending...",
     "toast": {
-      "success": "✅ Swap proposed!",
-      "errorPrefix": "❌"
+      "success": "Swap proposed!",
+      "errorPrefix": "Error:"
     }
   },
   "celebration": {
-    "title": "You won the auction! 🏆",
+    "title": "You won the auction!",
     "subtitle": "The rider is now on your team"
   },
   "compare": {
@@ -923,11 +939,6 @@
     "levelTitle": "Scouting level. Higher is more precise, up to your own scout's precision limit",
     "potentialBandTitle": "Projected level as {role}: {lo}-{hi}.",
     "potentialBandSubtitle": "Where he realistically lands with your training. Always a range, no scout knows a rider exactly.",
-    "loftShort": "ceiling {value}",
-    "loftTitle": "Role ceiling: up to {value}. Every {role} shares the same ceiling, potential decides how fast he climbs toward it.",
-    "loftPastPeakShort": "ceiling {value} · past peak",
-    "loftPastPeakTitle": "The role's craft ceiling is {value}. He's past his peak and no longer developing toward it - the forecast shows where he actually lands.",
-    "notScouted": "Not scouted",
     "scoutToReveal": "Potential is hidden until you scout this rider",
     "pendingTitle": "Your scout is already working on this rider",
     "pendingShort": "Report in ~{minutes} min",
@@ -988,7 +999,8 @@
     "noSlots": "No focus slots left this season",
     "current": "Current focus",
     "tradeoff": "Other abilities grow a little slower.",
-    "intensity_recovery": "Recovery"
+    "intensity_recovery": "Recovery",
+    "intensity_race": "Race"
   },
   "championJersey": {
     "world": {

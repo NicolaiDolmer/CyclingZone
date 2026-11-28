@@ -28,6 +28,7 @@ import {
   applyRiderEligibilityFilter, raceSquadOf, isRiderInjured, raceSelectionReferenceDateStr,
 } from "./riderEligibility.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
+import { surfaceFatigueNow7801 } from "./raceSelection.js"; // #7801
 
 // #5945: stiller holdet op i løbet? Samme regel som trænings-badget og frontendens
 // partialSquadOutlook (raceStartOutlook.teamWillStart): udtagne + frie egnede ryttere i
@@ -308,6 +309,8 @@ export async function getStageRolesContext({ supabase, race, teamId, now = new D
   // #7715: maerket foer etapen (kun kommende etaper) og forklaringen efter den.
   let timeLimitRiskByRider = {};
   let fatigueOutStageByRider = new Map();
+  /** @type {Map<string, number|null>|null} */
+  let liveFatigue = null; // #7801
   if (riderIds.length) {
     const [abilitiesRes, conditionRes, profileRows] = await Promise.all([
       supabase.from("rider_derived_abilities").select(["rider_id", ...ABILITY_KEYS].join(", ")).in("rider_id", riderIds),
@@ -350,11 +353,21 @@ export async function getStageRolesContext({ supabase, race, teamId, now = new D
       });
     }
     fatigueOutStageByRider = await loadFatigueOutStages7715({ supabase, race, riderIds: riderIds.filter((id) => abandonedRiderIds.has(id)) });
+    // #7801: samme tal som Træningssiden og Udtagelsen, ved løbets næste etape. Slukket: null.
+    // Maerket ovenfor regner selv datoens etaper oveni og bruger derfor stadig aabningen.
+    if (!conditionRes.error) {
+      liveFatigue = await surfaceFatigueNow7801({
+        supabase, race, stages, conditions: conditionRes.data || [], teamId, now,
+        abilityByRider: abilitiesRes.error ? null : new Map((abilitiesRes.data || []).map((ab) => [ab.rider_id, ab])),
+      });
+    }
   }
 
   const riders = (entries || []).map((e) => {
     const r = ridersById.get(e.rider_id);
-    const cond = conditionByRider.get(e.rider_id);
+    const cond = liveFatigue && conditionByRider.has(e.rider_id)
+      ? { ...conditionByRider.get(e.rider_id), fatigue: liveFatigue.get(e.rider_id) ?? null }
+      : conditionByRider.get(e.rider_id);
     return {
       rider_id: e.rider_id,
       name: [r?.firstname, r?.lastname].filter(Boolean).join(" ") || null,
@@ -430,7 +443,7 @@ export async function getStageRolesContext({ supabase, race, teamId, now = new D
  *
  * @param {{supabase, raceId, teamRiderIds: Set<string>, stages: number[], overrides: Array}} args
  */
-export async function saveStageRoleOverrides({ supabase, raceId, teamRiderIds, stages, overrides }) {
+export async function saveStageRoleOverrides({ supabase, raceId, teamRiderIds, stages, overrides, now = new Date() }) {
   const riderIds = [...teamRiderIds];
   if (!Array.isArray(stages) || stages.length === 0) return;
   if (riderIds.length) {
@@ -443,14 +456,13 @@ export async function saveStageRoleOverrides({ supabase, raceId, teamRiderIds, s
     if (delErr) throw new Error(`race_stage_roles delete: ${delErr.message}`);
   }
   if (overrides.length) {
-    const now = new Date().toISOString();
     const rows = overrides.map((o) => ({
       race_id: raceId,
       stage_number: o.stage_number,
       rider_id: o.rider_id,
       race_role: o.race_role,
       effort: o.effort,
-      updated_at: now,
+      updated_at: now.toISOString(),
     }));
     const { error: insErr } = await supabase.from("race_stage_roles").insert(rows);
     if (insErr) throw new Error(`race_stage_roles insert: ${insErr.message}`);

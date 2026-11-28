@@ -5,7 +5,7 @@ import { isAuctionCommitmentTable, auctionCommitmentTable } from "./availableBal
 import { getTeamAcademyCount, runAcademyIntake, runAcademyIntakeForTeam, signAcademyCandidate, rejectAcademyCandidate, seedAcademyCohortForTeam, referenceYearForSeason } from "./academyIntake.js";
 import { makeRng } from "./fictionalRiderGenerator.js";
 import { generateAcademyCandidates } from "./academyGenerator.js";
-import { ageForSeason } from "./riderSeasonAge.js";
+import { ageForSeason, LAUNCH_REFERENCE_YEAR } from "./riderSeasonAge.js";
 import { ACADEMY } from "./academyFlag.js";
 import { computeFrozenSalary } from "./contractSeed.js";
 
@@ -564,6 +564,11 @@ function makeSignRejectSupabase({
   sourceColumnMissing = false, // #5844: select af `source` giver 42703
   teamBalance, // #6261-#6264: holdets rå saldo (undefined = ikke sat; så er fee > saldo)
   leadingAuctions = [], // #6261-#6264: førende bud der låser penge
+  riderBirthdate, // #6155: undefined = ingen fødselsdato (ukendt alder)
+  fullSquads = [], // #6155: trupper hvor RPC'en svarer academy_full
+  legacySenior = false, // #8605: RPC uden migrationen svarer invalid_squad paa senior
+  blockedByReservation = [],
+  rejectLostRace = false,
 } = {}) {
   const riderUpdates = [];
   const intakeUpdates = [];
@@ -583,6 +588,8 @@ function makeSignRejectSupabase({
             intakeUpdates.push(data);
             const upApi = {
               eq() { return upApi; },
+              select() { return upApi; },
+              maybeSingle() { return Promise.resolve({ data: rejectLostRace ? null : { id: "intake-row-1" }, error: null }); },
               then(resolve) { return Promise.resolve({ error: null }).then(resolve); },
             };
             return upApi;
@@ -618,6 +625,7 @@ function makeSignRejectSupabase({
                   data: {
                     id: "rider-X", firstname: "Sander", lastname: "Akademi",
                     team_id: riderTeamId, // #4213: ejerskabs-precheck læser feltet
+                    ...(riderBirthdate !== undefined ? { birthdate: riderBirthdate } : {}),
                     market_value: riderBaseValue, base_value: riderBaseValue, prize_earnings_bonus: 0,
                     ...(currentProductionValue !== undefined ? { current_production_value: currentProductionValue } : {}),
                   },
@@ -680,8 +688,14 @@ function makeSignRejectSupabase({
       if (rpcCode) {
         return Promise.resolve({ data: { ok: false, code: rpcCode }, error: null });
       }
+      if (legacySenior && _args.p_squad === "senior") {
+        return Promise.resolve({ data: { ok: false, code: "invalid_squad" }, error: null });
+      }
       const price = Number(_args.p_price);
-      if (teamAcademyCount >= 8) {
+      if (blockedByReservation.includes(_args.p_squad)) {
+        return Promise.resolve({ data: null, error: { code: "23514", message: "academy_full" } });
+      }
+      if (teamAcademyCount >= 8 || fullSquads.includes(_args.p_squad)) {
         return Promise.resolve({ data: { ok: false, code: "academy_full" }, error: null });
       }
       if (price > 0 && 500000 < price) {
@@ -987,7 +1001,7 @@ function makeDefaultRejectSupabase() {
           select() { return api; },
           eq() { return api; },
           maybeSingle() { return Promise.resolve({ data: { id: "intake-1", status: "offered" }, error: null }); },
-          update(data) { intakeUpdates.push(data); return { eq() { return Promise.resolve({ error: null }); } }; },
+          update(data) { intakeUpdates.push(data); return api; },
         };
         return api;
       }
@@ -1197,5 +1211,114 @@ test("signAcademyCandidate (#6261-#6264): præcis nok disponibelt efter bud → 
     leadingAuctions: [{ id: "a1", current_price: 10 }],
   });
   await signAcademyCandidate(supabase, { teamId: "team-A", riderId: "rider-X", seasonNumber: 1 });
+  assert.equal(supabase._rpcCalls.length, 1);
+});
+
+// ─── #6155: et hentet talent lander på U23, når juniortruppen er fuld ─────────
+const SIGN_SEASON = 4;
+// AGENTS regel 16: fast klokke, saa de nye tests ikke laeser vaeguret (natlige koersler med forskudt ur).
+const SIGN_NOW = new Date("2026-11-12T12:00:00Z");
+const birthdateForSeasonAge = (age) => `${LAUNCH_REFERENCE_YEAR + (SIGN_SEASON - 1) - age}-06-01`;
+
+test("signAcademyCandidate (#6155): junior-alder + plads i junior → junior, ét RPC-kald", async () => {
+  const supabase = makeSignRejectSupabase({ riderBirthdate: birthdateForSeasonAge(17) });
+  const r = await signAcademyCandidate(supabase, { teamId: "team-A", riderId: "rider-X", seasonNumber: SIGN_SEASON, now: SIGN_NOW });
+  assert.equal(r.squad, "junior");
+  assert.deepEqual(supabase._rpcCalls.map((c) => c._args.p_squad), ["junior"]);
+});
+
+test("signAcademyCandidate (#6155): juniortruppen fuld → talentet lander på U23 (samme pris, én debitering)", async () => {
+  const supabase = makeSignRejectSupabase({ riderBirthdate: birthdateForSeasonAge(17), fullSquads: ["junior"], riderBaseValue: 200_000 });
+  const r = await signAcademyCandidate(supabase, { teamId: "team-A", riderId: "rider-X", seasonNumber: SIGN_SEASON, now: SIGN_NOW });
+  assert.equal(r.squad, "u23");
+  assert.deepEqual(supabase._rpcCalls.map((c) => c._args.p_squad), ["junior", "u23"]);
+  const [first, second] = supabase._rpcCalls;
+  assert.equal(second._args.p_squad_cap, 30, "U23-forsøget tælles mod U23-loftet");
+  assert.deepEqual({ ...second._args, p_squad: first._args.p_squad, p_squad_cap: first._args.p_squad_cap }, first._args,
+    "andet forsøg er samme køb (pris, løn, idempotency_key); kun truppen skifter");
+  assert.equal(supabase._riderUpdates.length, 1, "rytteren optages én gang");
+  assert.equal(supabase._intakeUpdates.at(-1).status, "signed");
+});
+
+test("signAcademyCandidate: a reserved junior place still permits the U23 fallback", async () => {
+  const supabase = makeSignRejectSupabase({ riderBirthdate: birthdateForSeasonAge(17), blockedByReservation: ["junior"] });
+  const result = await signAcademyCandidate(supabase, { teamId: "team-A", riderId: "rider-X", seasonNumber: SIGN_SEASON, now: SIGN_NOW });
+  assert.equal(result.squad, "u23");
+  assert.deepEqual(supabase._rpcCalls.map(call => call._args.p_squad), ["junior", "u23"]);
+  assert.equal(supabase._riderUpdates.length, 1);
+});
+
+test("signAcademyCandidate (#6155): bestyrelsens gave-kuld følger samme regel (fuld junior → U23, stadig gratis)", async () => {
+  const supabase = makeSignRejectSupabase({ intakeSource: "board_gift", riderBirthdate: birthdateForSeasonAge(16), fullSquads: ["junior"] });
+  const r = await signAcademyCandidate(supabase, { teamId: "team-A", riderId: "rider-X", seasonNumber: SIGN_SEASON, now: SIGN_NOW });
+  assert.equal(r.squad, "u23");
+  assert.equal(r.fee, 0);
+  assert.ok(supabase._rpcCalls.every((c) => c._args.p_price === 0));
+});
+
+test("signAcademyCandidate (#6155): ingen af de mulige trupper har plads → academy_full, tilbuddet står urørt", async () => {
+  const supabase = makeSignRejectSupabase({ riderBirthdate: birthdateForSeasonAge(17), fullSquads: ["junior", "u23", "senior"] });
+  await assert.rejects(
+    () => signAcademyCandidate(supabase, { teamId: "team-A", riderId: "rider-X", seasonNumber: SIGN_SEASON, now: SIGN_NOW }),
+    /academy_full/,
+  );
+  assert.deepEqual(supabase._rpcCalls.map((c) => c._args.p_squad), ["junior", "u23", "senior"]);
+  assert.equal(supabase._intakeUpdates.length, 0);
+});
+
+test("#8605: a rejection that lost the offer cannot list the rider", async () => {
+  const supabase = makeSignRejectSupabase({ rejectLostRace: true });
+  await assert.rejects(() => rejectAcademyCandidate(supabase, {
+    teamId: "team-A", riderId: "rider-X",
+    listYouthAuction: async () => assert.fail("a signed rider cannot be listed"),
+  }), /not_offered/);
+});
+
+test("#8605: a full U23 squad falls back to senior for the same intake", async () => {
+  const supabase = makeSignRejectSupabase({ riderBirthdate: birthdateForSeasonAge(20), fullSquads: ["u23"] });
+  const result = await signAcademyCandidate(supabase, {
+    teamId: "team-A", riderId: "rider-X", seasonNumber: SIGN_SEASON, now: SIGN_NOW,
+  });
+  assert.equal(result.squad, "senior");
+  assert.deepEqual(supabase._rpcCalls.map(call => call._args.p_squad), ["u23", "senior"]);
+  const [u23, senior] = supabase._rpcCalls.map(call => call._args);
+  assert.deepEqual(senior.p_finance_payload, u23.p_finance_payload);
+  assert.equal(senior.p_finance_payload.academy_intake_id, "intake-row-1");
+  assert.equal(supabase._riderUpdates.length, 1);
+});
+
+test("#8605: before the migration, a senior invalid_squad answers academy_full (409, not 500)", async () => {
+  const supabase = makeSignRejectSupabase({ riderBirthdate: birthdateForSeasonAge(20), fullSquads: ["u23"], legacySenior: true });
+  await assert.rejects(
+    () => signAcademyCandidate(supabase, { teamId: "team-A", riderId: "rider-X", seasonNumber: SIGN_SEASON, now: SIGN_NOW }),
+    /academy_full/,
+  );
+  assert.equal(supabase._intakeUpdates.length, 0);
+});
+
+test("#8605: a senior placement tells the owner he joined the senior squad", async () => {
+  const supabase = makeSignRejectSupabase({ riderBirthdate: birthdateForSeasonAge(20), fullSquads: ["u23"] });
+  await signAcademyCandidate(supabase, { teamId: "team-A", riderId: "rider-X", seasonNumber: SIGN_SEASON, now: SIGN_NOW });
+  const notif = supabase._notificationInserts.find((n) => n.type === "academy_signed");
+  assert.equal(notif.metadata.messageCode, "notif.academySignedSenior.message");
+  assert.ok(notif.metadata.messageParams.riderName);
+  assert.match(notif.message, /senior squad/);
+});
+
+test("signAcademyCandidate (#6155): ukendt alder + fuld junior → academy_full uden gæt op på U23", async () => {
+  const supabase = makeSignRejectSupabase({ fullSquads: ["junior"] });
+  await assert.rejects(
+    () => signAcademyCandidate(supabase, { teamId: "team-A", riderId: "rider-X", seasonNumber: SIGN_SEASON, now: SIGN_NOW }),
+    /academy_full/,
+  );
+  assert.deepEqual(supabase._rpcCalls.map((c) => c._args.p_squad), ["junior"]);
+});
+
+test("signAcademyCandidate (#6155): andre afvisninger end academy_full prøver ikke en ny trup", async () => {
+  const supabase = makeSignRejectSupabase({ riderBirthdate: birthdateForSeasonAge(17), rpcCode: "insufficient_balance" });
+  await assert.rejects(
+    () => signAcademyCandidate(supabase, { teamId: "team-A", riderId: "rider-X", seasonNumber: SIGN_SEASON, now: SIGN_NOW }),
+    /insufficient_balance/,
+  );
   assert.equal(supabase._rpcCalls.length, 1);
 });

@@ -1,3 +1,4 @@
+import { authLandingPlugin } from "./vite-plugins/auth-landing.ts";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -7,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { formatWorktreeId, WORKTREE_ID_PATH } from "./playwright.ports.js";
 import { patchNotesJsonPlugin } from "./vite-plugins/patch-notes-json.js";
+import { patchNotesV2Plugin } from "./vite-plugins/patch-notes-v2.ts"; // #8049
 import { bootAssetsManifestPlugin } from "./vite-plugins/boot-assets-manifest.js";
 // #5493: statisk <script>-tag for Ahrefs Web Analytics, nøgle fra
 // VITE_AHREFS_ANALYTICS_KEY — se vite-plugins/ahrefs-analytics.ts for hvorfor.
@@ -145,6 +147,7 @@ export default defineConfig({
     __CZ_SKEW_BUILD_TIME__: JSON.stringify(skewBuildTime),
   },
   plugins: [
+    authLandingPlugin(),
     react(),
     // #6271: Tailwind 4 via its Vite plugin (replaces the PostCSS plugin +
     // autoprefixer + postcss.config.js). Config lives in src/index.css @theme.
@@ -156,6 +159,7 @@ export default defineConfig({
     worktreeIdPlugin(),
     releaseMetaPlugin(),
     patchNotesJsonPlugin(),
+    patchNotesV2Plugin(),
     // #5493: ungated, cookie-frit — se plugin-filen for ejer-beslutning + hvorfor
     // et statisk tag (ikke JS-injektion som GA4).
     ahrefsAnalyticsPlugin(),
@@ -294,6 +298,14 @@ export default defineConfig({
         // kalder det eksplicit en ejer-beslutning, ikke en ren gevinst.
         codeSplitting: {
           groups: [
+            {
+              // These primitives already share the entry preload graph. Grouping
+              // preserves lazy page boundaries while sharing their gzip dictionary.
+              name: "ui-primitives",
+              test: /src[\\/]components[\\/]ui[\\/](Button|buttonStyles|fieldStyles|SortableTh|DataTable|Segmented|Section|Tabs|Textarea|EmptyState|Modal)\.[jt]sx?$/,
+              includeDependenciesRecursively: false,
+              priority: 25,
+            },
             {
               name: "react-vendor",
               test: /node_modules[\\/](react|react-dom|scheduler|react-is)[\\/]/,

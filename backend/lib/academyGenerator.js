@@ -23,6 +23,7 @@ import { RIDER_TYPES } from "./riderTypes.js";
 import {
   drawYouthBirthAbilities, makeBirthRng, makeYouthBirthMarker,
 } from "./riderBirthPriors.js";
+import { drawAcademyStars, drawPForStars, validatePotentialPParams } from "./potentialP6110.js";
 
 /**
  * @param {number} n
@@ -114,6 +115,7 @@ function pickYouthArchetype(rng, primaryDistribution = null) {
  * @param {"own-priors"|"pcm"} [opts.mode]  #5269: fødsels-tilstand. Default
  *   "own-priors" — kandidaten fødes direkte i evne-rummet fra ungdomsbåndet i
  *   riderBirthPriors.js og får INGEN stat_*. "pcm" er den gamle sti (uændret).
+ * @param {{age:number,share:number,rng:()=>number}|null} [opts.ageFocus] Optional weekly age preference.
  * @param {{min:number,max:number}|null} [opts.ageBand]  (5844) fast aldersbånd
  *   (sæsonalder, inklusiv) i stedet for den gaussiske 16-21-alder. null = uændret.
  * @param {{value:string,weight:number}[]|null} [opts.nationalityWeights]  (5844)
@@ -123,6 +125,10 @@ function pickYouthArchetype(rng, primaryDistribution = null) {
  * @param {number} [opts.topTalentMin]
  * @param {Record<string, number>|null} [opts.primaryArchetypeDistribution]  (6666) akademiets
  *   type-profil: erstatter KUN primærens fordeling. null = uændret.
+ * @param {import("./potentialP6110.js").PotentialPParams|null} [opts.potentialP]  (#8521) P-params
+ *   fra loadAcademyPotentialP (kun når XP-kontakten er tændt). Sat: stjernerne trækkes med
+ *   akademiets faktor, og P (1-99) trækkes i trinnets ankerinterval og skrives som
+ *   base_talent + talent_ceiling ved siden af stjernerne. null = dagens kuld, bit-identisk.
  * @returns {{ is_serious: boolean, rider: object }[]}
  */
 export function generateAcademyCandidates({
@@ -134,13 +140,20 @@ export function generateAcademyCandidates({
   genCfg = YOUTH_GEN_CONFIG,
   mode = DEFAULT_BIRTH_MODE,
   ageBand = null,
+  ageFocus = null,
   nationalityWeights = null,
   topTalentIndex = null,
   topTalentMin = 3,
   primaryArchetypeDistribution = null, // #6666: akademiets type-profil; null = uændret
+  potentialP = null, // #8521: P-params bag XP-kontakten; null = uændret
 }) {
   if (mode !== BIRTH_MODE_OWN_PRIORS && mode !== BIRTH_MODE_PCM) {
     throw new Error(`generateAcademyCandidates: unknown mode ${mode}`);
+  }
+  // Fejl tidligt og højlydt, før et eneste rng()-træk: et halvt kuld med P er værre end intet.
+  if (potentialP) {
+    validatePotentialPParams(potentialP);
+    if (potentialP.academyDecay === undefined) throw new Error("generateAcademyCandidates: potentialP is missing academyDecay");
   }
   const ownPriors = mode === BIRTH_MODE_OWN_PRIORS;
   // ── Antal kandidater ─────────────────────────────────────────────────────────
@@ -180,15 +193,28 @@ export function generateAcademyCandidates({
     // Alder + fødselsdato
     // #5844: ageBand giver et uniformt træk i båndet (U23- eller junior-alder).
     // Uden ageBand er rng-rækkefølgen uændret for de eksisterende kaldere.
-    const age = ageBand
+    const standardAge = ageBand
       ? ageBand.min + Math.floor(rng() * (ageBand.max - ageBand.min + 1))
       : Math.round(clamp(gaussian(rng, 18, 1.6), ACADEMY.MIN_AGE, ACADEMY.MAX_AGE));
+    const age = !ageBand && ageFocus && ageFocus.rng() < ageFocus.share ? ageFocus.age : standardAge;
     const birthdate = `${referenceYear - age}-06-15`;
 
     // Potentiale: geometrisk træk (0.5-trin, 1.0-6.0). 'Seriøs' = pot ≥ 4.5 (afledt).
-    const potentiale = i === topTalentIndex
-      ? drawPotentialeAtLeast(rng, topTalentMin)
-      : drawPotentiale(rng);
+    // #8521: med P-params (XP-kontakten tændt) bruger trækket akademiets private faktor
+    // pr. halvt trin, så tilgangen matcher bestanden, og P trækkes lige efter stjernerne.
+    // Uden P-params er trækkene og deres rækkefølge præcis som før.
+    let potentiale;
+    /** @type {number|null} */
+    let p = null;
+    if (potentialP) {
+      const draw = /** @type {() => number} */ (rng);
+      potentiale = drawAcademyStars(draw, potentialP, i === topTalentIndex ? topTalentMin : POTENTIALE_TIERS[0]);
+      p = drawPForStars(draw, potentialP, potentiale);
+    } else {
+      potentiale = i === topTalentIndex
+        ? drawPotentialeAtLeast(rng, topTalentMin)
+        : drawPotentiale(rng);
+    }
     const is_serious = potentiale >= 4.5;
 
     // Stats: lav, anlægs-formet, talent-skaleret ungdoms-profil (#1791). Anlæg vælges deterministisk
@@ -260,6 +286,8 @@ export function generateAcademyCandidates({
         is_academy: false,
         team_id: null,
         potentiale,
+        // #8521: P sammen med stjernerne (bagudkompatibelt). Kun når XP-kontakten er tændt.
+        ...(p != null ? { base_talent: p, talent_ceiling: p } : {}),
         height,
         weight,
         ...(stats ?? {}),

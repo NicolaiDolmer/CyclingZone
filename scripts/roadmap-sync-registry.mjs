@@ -4,10 +4,12 @@
 // Opretter manglende roadmap-punkter ud fra docs/FEATURE_REGISTRY.yml (#6693).
 //
 // En registerpost med flag + roadmap_en + roadmap_da faar et roadmap_items-
-// punkt (status planned, flag_key = flaget), sidst i planens raekkefoelge.
+// punkt (status active, flag_key = flaget), sidst i planens raekkefoelge.
 // Idempotent paa flag_key: findes der allerede et punkt med samme flag_key -
 // uanset status, ogsaa archived - roeres intet. Teksten paa et eksisterende
 // punkt opdateres heller ikke; det er adminens felt efter oprettelsen.
+// Findes et ikke-arkiveret punkt uden flag_key med issue_ref = postens epic,
+// oprettes intet heller (#8129): det er samme opgave, og den skal kobles.
 //
 // EJER-GATE: punktet oprettes SKJULT (approved = false, publish_on_beta = true).
 // Triggeren roadmap_items_sync_publish (database/2026-10-15-6693-roadmap-sync-
@@ -34,30 +36,33 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { REGISTRY_PATH, parseRegistry, validate } from "./generate-feature-status.mjs";
+import { isFixedRoadmapHorizon, UNSCHEDULED } from "../frontend/src/lib/roadmapModel.ts";
+import { roadmapCategoryEngine } from "../frontend/src/lib/roadmapVoting.js";
 import { isPlayerFacingFlag } from "./feature-registry-roadmap-check.mjs";
 
-/**
- * Registrets area -> roadmap_items.engine (CHECK: races, training, youth,
- * market, club). Alt der ikke er en af de fire motorer, staar under "Klub & verden".
- */
-export const AREA_ENGINE = {
+/** Standardkategori for hver registry-area; admin kan efterfølgende præcisere den. */
+export const AREA_CATEGORY = {
   "race-engine": "races",
   "race-day": "races",
-  stats: "races",
+  stats: "calendar",
   training: "training",
-  academy: "youth",
+  academy: "academy",
   market: "market",
-  squad: "club",
-  season: "club",
+  squad: "selection",
+  season: "calendar",
   economy: "club",
   club: "club",
-  board: "club",
-  social: "club",
-  onboarding: "club",
-  comms: "club",
-  billing: "club",
-  ops: "club",
+  board: "board_sponsors",
+  social: "social",
+  onboarding: "app",
+  comms: "app",
+  billing: "app",
+  ops: "growth",
 };
+
+export const AREA_ENGINE = Object.fromEntries(
+  Object.entries(AREA_CATEGORY).map(([area, category]) => [area, roadmapCategoryEngine(category)]),
+);
 
 /** Afstand mellem punkter i planen; samme som admin-fanens nextSortOrder (frontend/src/lib/roadmapAdminModel.ts). */
 export const SORT_STEP = 10;
@@ -68,13 +73,14 @@ export function itemFromEntry(e, sortOrder = SORT_STEP) {
   if (!engine) throw new Error(`${e.id}: intet engine for area "${e.area}"`);
   return {
     engine,
+    category: AREA_CATEGORY[e.area],
     sort_order: sortOrder,
     title_en: e.roadmap_en,
     title_da: e.roadmap_da,
     approved: false,
     publish_on_beta: true,
-    status: "planned",
-    horizon: e.roadmap_horizon || "unscheduled", // #7895: admin saetter tiden, naar punktet publiceres
+    status: "active",
+    horizon: isFixedRoadmapHorizon(e.roadmap_horizon) ? e.roadmap_horizon : UNSCHEDULED,
     issue_ref: e.epic ? Number(e.epic) : null,
     flag_key: e.flag,
   };
@@ -83,11 +89,12 @@ export function itemFromEntry(e, sortOrder = SORT_STEP) {
 /**
  * Ren planlaegger: ingen I/O. Nye punkter laegges sidst i planen (efter den
  * hoejeste eksisterende sort_order), i registrets raekkefoelge.
- * @param {{ entries: Array<Record<string,string>>, existingFlagKeys: Iterable<string>, maxSortOrder?: number }} args
+ * @param {{ entries: Array<Record<string,string>>, existingFlagKeys: Iterable<string>, existingIssueRefs?: Iterable<number>, maxSortOrder?: number }} args
  * @returns {{ inserts: object[], skipped: Array<{ id: string, reason: string }> }}
  */
-export function planSync({ entries, existingFlagKeys, maxSortOrder = 0 }) {
+export function planSync({ entries, existingFlagKeys, existingIssueRefs = [], maxSortOrder = 0 }) {
   const taken = new Set(existingFlagKeys);
+  const handRefs = new Set([...existingIssueRefs].map(Number));
   const inserts = [];
   const skipped = [];
   let nextSort = (Number.isFinite(maxSortOrder) ? maxSortOrder : 0) + SORT_STEP;
@@ -105,11 +112,26 @@ export function planSync({ entries, existingFlagKeys, maxSortOrder = 0 }) {
       continue;
     }
     if (taken.has(e.flag)) continue;
+    // #8129: et haandlavet punkt for samme opgave (issue_ref = epic, uden flag_key)
+    // maa ikke faa en tom dublet ved siden af sig; det kobles i admin i stedet.
+    if (e.epic && handRefs.has(Number(e.epic))) {
+      skipped.push({ id: e.id, reason: `punkt for #${e.epic} findes uden kontakt: kobl ${e.flag} paa det i admin` });
+      continue;
+    }
     taken.add(e.flag);
     inserts.push({ id: e.id, row: itemFromEntry(e, nextSort) });
     nextSort += SORT_STEP;
   }
   return { inserts, skipped };
+}
+
+/**
+ * issue_ref'er for haandlavede punkter der blokerer en oprettelse (#8065/#8129):
+ * ikke-arkiverede raekker uden flag_key. Flere raekker med samme issue_ref giver
+ * stadig kun en blokering, saa sync aldrig opretter en dublet.
+ */
+export function handmadeIssueRefs(rows) {
+  return rows.filter((r) => !r.flag_key && r.status !== "archived" && r.issue_ref != null).map((r) => Number(r.issue_ref));
 }
 
 export function formatPlan({ inserts, skipped }, { apply }) {
@@ -156,11 +178,12 @@ async function main() {
 
   // Lille tabel (et par hundrede raekker): alt hentes, saa planen kender baade
   // optagne flag_key og den hoejeste sort_order.
-  const existing = await db.from("roadmap_items").select("flag_key, sort_order");
+  const existing = await db.from("roadmap_items").select("flag_key, sort_order, issue_ref, status");
   if (existing.error) throw new Error(`roadmap_items: ${existing.error.message}`);
   const plan = planSync({
     entries,
     existingFlagKeys: existing.data.map((r) => r.flag_key).filter(Boolean),
+    existingIssueRefs: handmadeIssueRefs(existing.data),
     maxSortOrder: existing.data.reduce((m, r) => Math.max(m, Number(r.sort_order) || 0), 0),
   });
   console.log(formatPlan(plan, args));

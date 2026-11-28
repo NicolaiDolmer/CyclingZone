@@ -40,14 +40,16 @@ import { deliverRaceResultNotify, RACE_RESULT_MESSAGE_TYPE } from "./lib/raceNot
 import { isRaceNotifyOutboxEnabled } from "./lib/raceNotifyOutboxFlag.js"; // #3624
 import { runPushSweepOnce } from "./lib/pushService.js"; // #6590
 import { flushDmRunGuard } from "./lib/discordDmRateGuard.js"; // #2571
-import { makeBoardDmNotifier } from "./lib/boardDmMirror.js"; // #2619
+import { makeBoardDmNotifier, makeInAppBoardNotifier } from "./lib/boardDmMirror.js"; // #2619, #8196
 import { syncAllDivisionRoles } from "./lib/discordRoleSync.js";
 import { processSquadEnforcementCron } from "./lib/squadEnforcement.js";
+import { loadSingleActiveSeason } from "./lib/activeSeasonLookup.js";
 import { runSelectionWarningSweep } from "./lib/selectionWarningSweep.js"; // #2180
 import { runSeniorStartReminderSweep } from "./lib/seniorStartReminder.js"; // #5867
 import { createEmergencyLoan } from "./lib/loanEngine.js";
 import { processBoardAutoAcceptCron } from "./lib/boardAutoAccept.js";
 import { processMandateAutoAcceptCron } from "./lib/boardMandateAutoAccept.js";
+import { isParkedTeam } from "./lib/managerParking.js"; // #8110
 import { countStaleActiveMandates } from "./lib/boardMandateEngine.js"; // #6773
 import { processMidSeasonReviewCron } from "./lib/boardMidSeason.js";
 import { processDailySeasonCountCheck } from "./lib/dailySeasonCountCheck.js";
@@ -58,7 +60,6 @@ import { runTrainingDayCloseSweep, createTrainingDayCloseFailureTracker } from "
 import { runAiRecoverySweep } from "./lib/aiRecoverySweep.js";
 import { runScoutSweep } from "./lib/scoutSweep.js";
 import { runWageDeductionSweep } from "./lib/wageDeductionSweep.js";
-import { runAcademyGraduationSweep } from "./lib/academyGraduationSweep.js";
 import { runAutoPrizeSweep } from "./lib/autoPrizeSweep.js";
 import { isAutoPrizeEnabled } from "./lib/autoPrizeFlag.js";
 import { runStageScheduler } from "./lib/stageScheduler.js";
@@ -89,12 +90,14 @@ import { runMarketValueLevelCorrectionGateSweep } from "./lib/marketValueLevelCo
 import { runSundayValueSweep } from "./lib/sundayValueSweep.js"; // #4419
 import { runSundayPotentialEstimateTick } from "./lib/sundayPotentialEstimateSweep.js"; // #7685
 import { runPotentialEstimateTeamChangeTick } from "./lib/potentialEstimateTeamChangeSweep.js"; // #7685
+import { runPrognosisTrendTick } from "./lib/prognosisTrendSweep.js"; // #8604 trend-prognosen
 import { runTalentMarksDailyTick, TALENT_MARKS_TICK } from "./lib/talentMarks7879.js"; // #7879
 import { runBalanceDriftWatch } from "./lib/balanceDriftWatch.js";
 import { runOwnershipInvariantWatch } from "./lib/ownershipInvariantWatch.ts";
 import { runRiderDoubleBookingWatch } from "./lib/riderDoubleBookingWatch.js";
 import { runSquadEntryGateWatch } from "./lib/squadEntryGate.js"; // #6489
 import { buildAlertSignature, shouldAlertOnChange } from "./lib/opsAlertDedupe.js";
+import { configureActionTimingFlush, FLUSH_INTERVAL_MS as ACTION_TIMING_FLUSH_MS } from "./lib/actionTimingMonitor8101.js"; // #8101
 import { runTrainingSlotHealthWatch } from "./lib/trainingSlotHealthWatch.js"; // #3639
 import { runEmailWelcomeSweep } from "./lib/emailWelcomeSweep.js"; // #2725
 import { runEmailDay1Sweep } from "./lib/emailDay1Sweep.js"; // #2725
@@ -224,17 +227,25 @@ export async function checkDebtWarnings({
   notifyUserFn = notifyUserShared,
   captureExceptionFn = sentryCapture,
 } = {}) {
-  const { data: teams } = await supabaseClient
+  const { data: fetchedTeams, error: teamsError } = await supabaseClient
     .from("teams")
-    .select("id, name, balance, user_id")
+    .select("id, name, balance, user_id, parked_at")
     .eq("is_ai", false)
     .eq("is_bank", false)
     .eq("is_frozen", false)
     .lt("balance", 0);
+  if (teamsError) throw teamsError;
+  // #8110 · Bestyrelsen er frosset for parkerede hold (#5902, A): samme filter
+  // som #8068/#8103, og fail-closed hvis parked_at mangler i opslaget.
+  if ((fetchedTeams || []).some((team) => team?.parked_at === undefined)) {
+    throw new Error("debt warnings: teams.parked_at mangler i hold-opslaget, intet sendt (#8110 fail-closed)");
+  }
+  const teams = (fetchedTeams || []).filter((team) => !isParkedTeam(team));
+  const parkedSkipped = (fetchedTeams || []).length - teams.length;
 
   let sent = 0;
   let errors = 0;
-  for (const team of teams || []) {
+  for (const team of teams) {
     try {
       const result = await notifyUserFn({
         supabase: supabaseClient,
@@ -266,6 +277,7 @@ export async function checkDebtWarnings({
   }
 
   if (sent) console.log(`  ⚠️  Debt warnings sent to ${sent} teams`);
+  if (parkedSkipped) console.log(`  ⏸️  Debt warnings: ${parkedSkipped} parkerede hold sprunget over (#8110)`);
   if (errors) console.error(`  ❌ Debt warnings: ${errors} fejl (per-team try/catch isolerede)`);
 }
 
@@ -369,6 +381,7 @@ async function runBoardAutoAcceptCron() {
       // vinkel som #3502). Billig linje pr. 30. minut, matcher mid-season-mønstret.
       console.log(`🪑 Board auto-accept: ${result.teams_checked} hold tjekket — intet at gøre`);
     }
+    if (result.parked_teams_skipped) console.log(`🪑 Board auto-accept: ${result.parked_teams_skipped} parkerede hold sprunget over (#8110)`);
   } catch (err) {
     // #2389 A2: den ydre catch sluger top-level-fejl (window/season/teams-queries)
     // som processBoardAutoAcceptCron's interne per-team-catch aldrig ser — capture,
@@ -399,6 +412,7 @@ async function runBoardMandateAutoAcceptCron() {
     } else {
       console.log(`📋 Mandate auto-accept: ${result.mandates_checked} mandater tjekket — intet at gøre`);
     }
+    if (result.parked_teams_skipped) console.log(`📋 Mandate auto-accept: ${result.parked_teams_skipped} parkerede hold sprunget over (#8110)`);
     // #6773 · Vagt: aktive mandater fra en afsluttet sæson skal altid være 0.
     const watch = await countStaleActiveMandates(supabase);
     if (watch.stale > 0) {
@@ -417,15 +431,15 @@ async function runBoardMandateAutoAcceptCron() {
 // ─── Board Mid-Season Review (S-02g) ────────────────────────────────────────
 // Når race_days_completed krydser midpoint (= floor(race_days_total/2)) tjekker cron
 // hver human team. Hvis satisfaction <50 ELLER ≥50% mål 'behind' → fyrer board_critical-banner.
-// Idempotens: per-board-per-season notif-dedupe via title-match + related_id.
+// Idempotens (#8196): maerket board_profiles.mid_season_notified_season, ikke indbakke-raekken.
+// Beskeden sendes kun i spillet (ejer 15/11): ingen Discord-DM og derfor ingen DM-vagt her.
+const notifyMidSeasonInApp = makeInAppBoardNotifier({ notifyUser: notifyUserShared, supabase });
 
 async function runMidSeasonReviewCron() {
-  // #2571: se flushDmRunGuard-kaldet i runBoardAutoAcceptCron ovenfor.
-  flushDmRunGuard(["board_update", "board_critical"]);
   try {
     const result = await processMidSeasonReviewCron({
       supabase,
-      notifyUser: notifyUserWithBoardDM,
+      notifyUser: notifyMidSeasonInApp,
       captureExceptionFn: sentryCapture,
       now: new Date(),
     });
@@ -434,6 +448,7 @@ async function runMidSeasonReviewCron() {
         `📣 Mid-season review: ${result.teams_checked} hold tjekket — ${result.banners_sent} banner(e) sendt, ${result.errors} fejl`
       );
     }
+    if (result.parked_teams_skipped) console.log(`📣 Mid-season review: ${result.parked_teams_skipped} parkerede hold sprunget over (#8099/#8110)`);
   } catch (err) {
     // #2389 A2: mirror board auto-accept — top-level-fejl skal captures her.
     console.error("Cron error (mid-season review):", err.message);
@@ -619,6 +634,8 @@ async function runStallWatchdogCron() {
 // ─── Squad Enforcement ───────────────────────────────────────────────────────
 
 async function runSquadEnforcementCron() {
+  const season = await loadSingleActiveSeason(supabase, { select: "id, number", tag: "squad-enforcement" });
+  if (!season || season.number >= 6) return;
   const result = await processSquadEnforcementCron({
     supabase,
     notifyTeamOwner,
@@ -784,63 +801,6 @@ async function runWageDeductionSweepCron() {
     sentryCapture(new Error(`wage deduction sweep: ${result.failed} hold fejlede`), {
       tags: { cron: "wage deduction sweep" },
       extra: { swept: result.swept, failed: result.failed },
-    });
-  }
-}
-
-// ─── Akademi-graduering: auto-resolver udløbne pending graduates (#932) ───────
-
-async function runGraduationSweepCron() {
-  const result = await runAcademyGraduationSweep({ supabase, now: new Date() });
-  // #5133: backfillen åbner de override-vinduer sæson-transitionen missede.
-  // Et created > 0 er i sig selv et signal om at detektionen ved sæsonskiftet
-  // svigtede — log det synligt, også når alt andet gik godt.
-  if (result.backfill?.created) {
-    console.log(`🎓 Graduerings-backfill: ${result.backfill.created} akademiryttere fik det override-vindue de aldrig fik ved saesonskiftet`);
-  }
-  if (result.backfill?.notificationsSent) {
-    // Et vindue stod aabent uden at manageren vidste det (insert ok, notify
-    // kastede). Beskeden er nu eftersendt, men tallet er et signal om at
-    // notifikations-vejen svigtede tidligere.
-    console.log(`🎓 Graduerings-backfill: ${result.backfill.notificationsSent} manglende graduerings-notifikation(er) eftersendt`);
-  }
-  if (result.backfill?.error) {
-    // Backfillen faldt helt fra hinanden (typisk en læsefejl mod Supabase).
-    // Sweepet kørte videre, men den løbende redningssti var ude af drift dette
-    // tick — og den er hele pointen med #5133, så den skal ses.
-    console.error(`❌ Graduerings-backfill: ${result.backfill.error}`);
-    sentryCapture(new Error(`missed-graduate sweep: ${result.backfill.error}`), {
-      tags: { cron: "graduation sweep" },
-    });
-  }
-  if (result.backfill?.failed) {
-    console.error(`❌ Graduerings-backfill: ${result.backfill.failed} fejlede (per-rytter try/catch isolerede)`);
-    sentryCapture(new Error(`missed-graduate sweep: ${result.backfill.failed} ryttere fejlede`), {
-      tags: { cron: "graduation sweep" },
-      // #4902/#5132: flade strenge — nestede objekter klippes til "[Object]" af
-      // Sentrys normalizeDepth og gør kortet ubrugeligt.
-      extra: {
-        created: result.backfill.created,
-        failed: result.backfill.failed,
-        errors: (result.backfill.errors || []).map((e) => `${e.riderId}: ${e.message}`),
-      },
-    });
-  }
-  if (result.resolved) {
-    console.log(`🎓 Graduerings-sweep: ${result.resolved} akademiryttere auto-resolveret`);
-  }
-  if (result.alreadyResolved) {
-    // #7474: afgjort efter listen blev læst (manageren eller en anden proces); ingen fejl.
-    console.log(`🎓 Graduerings-sweep: ${result.alreadyResolved} var allerede afgjort`);
-  }
-  if (result.failed) {
-    console.error(`❌ Graduerings-sweep: ${result.failed} fejlede (per-rytter try/catch isolerede)`);
-    // #2389 A2: aggregeret capture pr. tick (mirror entry-generator-mønstret).
-    sentryCapture(new Error(`graduation sweep: ${result.failed} ryttere fejlede`), {
-      tags: { cron: "graduation sweep" },
-      // #4484: errors med — uden dem viser Sentry-kortet kun et tal, og en
-      // fastlåst rytter kræver en DB-udgravning for at findes.
-      extra: { resolved: result.resolved, failed: result.failed, errors: result.errors },
     });
   }
 }
@@ -2061,11 +2021,6 @@ export function startCron() {
     { offsetMs: 35 * 1000, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS }
   );
 
-  // Akademi-graduering: auto-resolver udløbne pending graduates efter kl. 22 (#932)
-  startClockAlignedInterval(
-    trackedTick("graduation sweep", monitorCron("graduation-sweep", runGraduationSweepCron, CRON_MONITOR_5MIN)),
-    { offsetMs: 45 * 1000, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS }
-  );
 
   // Talentspejder: modner scout_assignments (missioner hvert tick, #3997; target-backstop efter kl. 22, #2244)
   startClockAlignedInterval(
@@ -2307,6 +2262,8 @@ export function startCron() {
     { label: "potential-estimate-sunday", shouldStop: isCronSchedulingStopped }
   );
   setInterval(trackedTick("potential-estimate-team-change", () => runPotentialEstimateTeamChangeTick({ supabase })), 60 * 60 * 1000);
+  // #8604: forbereder trend-prognoserne uden for anmodningen (kontakt-gated, idempotent).
+  setInterval(trackedTick("prognosis-trend", () => runPrognosisTrendTick({ supabase })), 60 * 60 * 1000);
   // #7879: talentmærkerne, i et fast natligt vindue (tikket afgør det uden databasekald). Ingen boot-run.
   startClockAlignedInterval(trackedTick("talent-marks-daily", () => runTalentMarksDailyTick({ supabase })), { ...TALENT_MARKS_TICK, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS });
 
@@ -2439,6 +2396,12 @@ export function startCron() {
     5 * 60 * 1000
   );
 
+  // #8101 — svartids-loft: gem kvarterets målinger og alarmér Discord #ops (se lib/actionTimingMonitor8101.js).
+  setInterval(
+    trackedTick("action-timing-flush", monitorCron("action-timing-flush", configureActionTimingFlush({ supabase, sendWebhookFn: sendOpsWebhook, getOpsWebhookFn: getOpsWebhook, captureExceptionFn: sentryCapture }), CRON_MONITOR_15MIN)),
+    ACTION_TIMING_FLUSH_MS
+  );
+
   // Run immediately on start
   trackedTick("auctions", finalizeExpiredAuctions)();
   trackedTick("board auto-accept", runBoardAutoAcceptCron)();
@@ -2503,6 +2466,7 @@ export function startCron() {
   trackedTick("sunday-value-refresh", monitorCron("sunday-value-refresh", runSundayValueSweepCron, CRON_MONITOR_SUNDAY_VALUE))(); // boot-run: claim-idempotent, søndags- + time-gated
   trackedTick("potential-estimate-sunday", () => runSundayPotentialEstimateTick({ supabase }))(); // #7685 boot-run: idempotent, søndags- + time-gated
   trackedTick("potential-estimate-team-change", () => runPotentialEstimateTeamChangeTick({ supabase }))(); // #7685 boot-run: setInterval nulstilles ved hvert deploy
+  trackedTick("prognosis-trend", () => runPrognosisTrendTick({ supabase }))(); // #8604 boot-run: kontakt-gated (slukket = kun kontakten læses), idempotent
 }
 
 // ── Standalone mode ──────────────────────────────────────────────────────────

@@ -1,4 +1,102 @@
 {
+  "racePageV6": {
+    "tab": {
+      "results": "Resultater",
+      "stage": "Etape",
+      "story": "Historie",
+      "tactics": "Taktik",
+      "team": "Hold",
+      "start": "Startliste"
+    },
+    "mode": { "aria": "Etapens visning", "story": "Historie · film og referat", "results": "Resultater · hele listen" },
+    "hero": {
+      "stageLocks": "Etape {number} låses kl. {time} · {countdown}",
+      "locks": "Låses kl. {time} · {countdown}",
+      "notScheduled": "Etape {number} har ingen starttid endnu",
+      "gapToLead": "{gap} til føreren"
+    },
+    "strip": {
+      "earlier": "Tidligere etaper",
+      "later": "Senere etaper",
+      "you": "Du #{rank}",
+      "planSaved": "Gemt",
+      "planDefault": "Standardplan",
+      "planNotSaved": "Ikke gemt"
+    },
+    "route": {
+      "aria": "Etapens rute",
+      "km": "{km} km",
+      "gain": "{gain} m stigning",
+      "elevation": "{gain} m",
+      "climbs": "{count, plural, one {# stigning} other {# stigninger}}",
+      "hide": "Skjul rute",
+      "show": "Vis rute",
+      "saved": "Gemt",
+      "savedHere": "Gemt på denne enhed",
+      "notSaved": "Ikke gemt",
+      "profileTitle": "Ruten"
+    },
+    "yourDay": {
+      "title": "Din dag"
+    },
+    "results": {
+      "notRiddenTitle": "Gør klar til etape {number}",
+      "notRiddenHint": "Resultaterne står her, når etapen er kørt.",
+      "openStage": "Se etapen"
+    },
+    "tacticsAfter": {
+      "title": "Din plan mod det der skete",
+      "metaStage": "Etape {number}",
+      "metaRace": "Løbet",
+      "intro": "Hvert trin i din plan ved siden af det, etapens optegnelse viser. Et trin uden noget i optegnelsen står som ikke set. Det betyder ikke, at det mislykkedes.",
+      "colPlan": "Din plan",
+      "colRecord": "Det optegnelsen viser",
+      "step": "Trin {number}",
+      "km": "km {km}",
+      "noOrders": "Din plan for etapen kunne ikke hentes. Prøv igen senere.",
+      "mark": {
+        "notSeen": "Ikke set i optegnelsen",
+        "notReached": "Ikke nået"
+      },
+      "line": {
+        "attackFoot": "Angriber ved foden af sidste stigning",
+        "attackFootNamed": "Angriber ved foden af {climb}",
+        "attackHeld": "Holder angrebet til toppen",
+        "attackCracked": "Løber tør efter angrebet og bliver sat"
+      }
+    }
+  },
+  "stagePlanReady": {
+    "gc": {
+      "name": "Kør for klassementet",
+      "description": "Hjælperne kører for klassementsrytteren. En delt kaptajn kører samme plan, en fri rolle sit eget løb.",
+      "named": "Kør for klassementet med {name}"
+    },
+    "stage": {
+      "name": "Etapesejr",
+      "description": "Hjælperne kører for den rytter, der passer bedst til dagens rute.",
+      "named": "Etapesejr til {name}"
+    },
+    "sprint": {
+      "name": "Spurt",
+      "description": "Holdet sparer spurteren til målet og kører spurttog de sidste 10 km.",
+      "named": "Spurt til {name}"
+    },
+    "break": {
+      "name": "Gå i udbrud",
+      "description": "To ryttere prøver at komme i udbrud. Resten kører roligt."
+    },
+    "save": {
+      "name": "Spar benene",
+      "description": "Alle kører roligt i mål. Den letteste af de fem planer."
+    },
+    "price": {
+      "easy": "Let",
+      "medium": "Middel",
+      "hard": "Hård",
+      "veryHard": "Meget hård"
+    }
+  },
   "stagePlan": {
     "title": "Etapeplan",
     "help": "Hver rytter får en kort plan langs ruten. Opgaven skifter ved en stigning, på de sidste 10 km eller når han er sat.",
@@ -40,7 +138,11 @@
     "effortNote": "Indsatsen følger opgaven.",
     "huntOption": "{task} · {price}",
     "price": { "hard": "Hård" },
-    "huntNote": "Pointjagt: han kører om spurterne eller stigningerne på sin strækning fra den gruppe, han sidder i. Et udbrud foran tager stadig pointene først. Opgaven køres hårdt og tæller med i hans træthed.",
+    "huntNote": "Pointjagt i spurterne: han kører om de indlagte spurter på sin strækning fra den gruppe, han sidder i. Et udbrud foran tager stadig pointene først. Spurter, han kun kører om på grund af opgaven, lægger lidt oveni hans træthed.",
+    "huntNoteKom": "Bjergpoint tæller kun i et udbrud, aldrig fra feltet.",
+    "huntNoteEnds": "Med et trin 'når han er hentet' kører han det trin, hvis han ikke kommer med i udbruddet eller bliver hentet. Kommer han med i et senere udbrud, kører han stadig om pointene dér.",
+    "huntChoice": { "hunt_points": "Gå i udbrud + Hent point", "hunt_kom": "Gå i udbrud + Hent bjergpoint" },
+    "huntPrice": { "sprint": "{price}, plus lidt pr. spurt", "kom": "{price}, plus lidt pr. stigning" },
 
     "huntOffNote": "Pointjagt er slået fra i dette løb, så han kører i læ på den del af planen.",
     "rulesNote": "Udbrud kan kun være første opgave. Grupetto, kør i mål og sprinttog kommer altid sidst.",
@@ -135,7 +237,7 @@
       "finish": "Mål · {m} m",
       "toGoAxis": "{km} km til mål",
       "drawn": "Tegnet ud fra stigningerne og de samlede højdemeter. Procenterne mellem stigningerne er omtrentlige.",
-      "legend": { "flat": "under 3 %", "band2": "3-6 %", "band3": "6-8 %", "band4": "8-10 %", "band5": "over 10 %", "down": "nedkørsel" },
+      "legend": { "flat": "under 3 %", "band2": "3-6 %", "band3": "6-8 %", "band4": "8-10 %", "band5": "over 10 %", "down": "nedkørsel", "cobbles": "brosten", "gravel": "grus" },
       "sprint": "Spurt km {km}"
     },
     "axes": {
@@ -239,7 +341,7 @@
         "incident": "{name} {kind, select, crash {styrter} mechanical {får defekt} other {har et uheld}}{outcome, select, abandoned { og udgår} loss { og taber {loss}} other {}}",
         "climb": "Toppen af {name}",
         "climbFirst": "{rider} først over {name}",
-        "gap": "Hullet til {group, select, rest {feltet} other {jagten}} {dir, select, grew {vokser} other {skrumper}} fra {before} til {after}",
+        "gap": "{front, select, break {Udbruddet} other {Gruppen forrest}} har nu {after} til {group, select, rest {feltet} other {jagtgruppen}}",
         "split": "{count, plural, one {En gruppe bliver sat} other {# grupper bliver sat}}",
         "dropped": "{count, plural, one {{names} bliver sat af udbruddet} other {{names} bliver sat af udbruddet}}",
         "formedAhead": "{count, plural, one {# rytter kører væk foran feltet} other {# ryttere kører væk foran feltet}}",
@@ -407,7 +509,8 @@
     "tabSelection": "Holdudtagelse",
     "tabForm": "Formplan",
     "tabStrategy": "Strategi",
-    "tabCalendar": "Kalender"
+    "tabCalendar": "Kalender",
+    "tryWorkbench": "Prøv den nye planlægningsside"
   },
   "seasonView": {
     "toggleSeason": "Sæson",
@@ -666,17 +769,6 @@
     },
     "hunterExplainer": {
       "dayLine": "Jægeren prøver at komme med i morgenudbruddet. Om det holder hjem, afgøres af feltet på dagen.",
-      "outlook": {
-        "about": "Motorens bud: udbruddet holder hjem cirka {k} af {n} gange.",
-        "under": "Motorens bud: udbruddet holder hjem under {k} af {n} gange.",
-        "over": "Motorens bud: udbruddet holder hjem over {k} af {n} gange.",
-        "stage": "Etape {stage}",
-        "reason": {
-          "nobodyChases": "Få hold har grund til at jage det.",
-          "fewChase": "Et eller to hold har som regel grund til at jage det.",
-          "manyChase": "Flere hold har som regel grund til at jage det."
-        }
-      },
       "candidatesHint": "Rangeret efter aggression: lysten til at angribe og satse på et ryk.",
       "noCandidates": "Vælg ryttere til løbet for at se dine bedste jægere.",
       "aggression": "Aggression",
@@ -831,7 +923,7 @@
     "type": {
       "Klassement": {
         "label": "Samlet klassement",
-        "desc": "GC-placering i etapeløb"
+        "desc": "Placering i det samlede klassement i etapeløb"
       },
       "Klassiker": {
         "label": "Klassiker",
@@ -1037,6 +1129,7 @@
     "helpRaceDay": "Rollen gælder hele løbet. Intentionen er, hvad du vil have ud af ham på løbsdagen.",
     "colRider": "Rytter",
     "colRole": "Rolle",
+    "colRating": "Rating",
     "colIntention": "Intention · etape {number}",
     "colIntentionRaceDay": "Intention · løbsdag",
     "allRace": "Hele løbet",
@@ -1062,6 +1155,7 @@
     "line": "Standard: {role}. I dag: {today}.",
     "riderAbandoned": "Udgået af løbet",
     "copyToStage": "Kopiér til etape {number}",
+    "copyToStages": "Kopiér til etaperne {numbers}",
     "save": "Gem etape {number}",
     "saveRaceDay": "Gem løbsdagen",
     "saving": "Gemmer…",
@@ -1138,7 +1232,8 @@
 
       "stage_plan_hunt_no_climb": "Hent bjergpoint kræver en kategoriseret stigning på hans strækning. Vælg en anden opgave, eller flyt skiftet.",
 
-      "stage_plan_hunt_after_dropped": "En rytter kan ikke køre efter point, når han er sat. Vælg en anden opgave til det trin."
+      "stage_plan_hunt_after_dropped": "En rytter kan ikke køre efter point, når han er sat. Vælg en anden opgave til det trin.",
+      "stage_plan_hunt_needs_breakaway": "Pointjagt sammen med udbrud findes kun på udbrudsleddet, som første trin. Vælg en 'Gå i udbrud +'-linje og gem igen."
     }
   },
   "tacticsOrders": {
@@ -1563,7 +1658,8 @@
       "points": "Point",
       "mountain": "Bjerg",
       "young": "Ungdom",
-      "team": "Hold"
+      "team": "Hold",
+      "passages": "Spurter og stigninger"
     },
     "teamFilter": {
       "label": "Hold",
@@ -1692,6 +1788,10 @@
         "all_out_cracked": "{rider} kører alt ud og kører sig tom på den sidste stigning.",
         "attack_gain": "{rider} angriber på den sidste stigning og vinder tid.",
         "attack_cracked": "{rider} angriber og kører sig tom på den sidste stigning.",
+        "climb_attack_start": "{rider} angriber ved foden af den sidste stigning.",
+        "climb_attack_start_named": "{rider} angriber ved foden af {climb}.",
+        "climb_attack_held": "{rider} holder angrebet til toppen og har vundet tid på stigningen.",
+        "climb_attack_cracked": "{rider} er løbet tør efter angrebet og bliver sat.",
         "bad_day_fatigue": "{rider} havde en dårlig dag. De hårde dage før sad i benene.",
         "bad_day_form": "{rider} havde en dårlig dag. Formen var der ikke.",
         "bad_day_illness": "{rider} havde en dårlig dag. Han følte sig syg.",
@@ -2147,6 +2247,10 @@
     "table": {
       "prizePoints": "Præmiepoint",
       "jerseyPoints": "Trøjepoint",
+      "colPos": "Nr",
+      "colRider": "Rytter",
+      "colTeam": "Hold",
+      "colTime": "Tid",
       "prizePointsShort": "Præmie",
       "jerseyPointsShort": "Trøje"
     },
@@ -2165,8 +2269,9 @@
     "bestRiders": "Bedste ryttere",
     "bestRidersSub": "Akkumuleret på tværs af alle udgaver",
     "noResultsYet": "Ingen resultater endnu",
-    "statGc": "{count} GC",
-    "statStageWins": "{count} etapesejre",
+    "statGc": "{count, plural, one {# samlet sejr} other {# samlede sejre}}",
+    "statPoints": "{count, plural, one {# point} other {# point}}",
+    "statStageWins": "{count, plural, one {# etapesejr} other {# etapesejre}}",
     "statTop3": "{count} top-3",
     "noWins": "Ingen sejre",
     "accumulatedTitle": "Akkumuleret point-total",

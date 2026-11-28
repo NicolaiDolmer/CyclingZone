@@ -53,7 +53,7 @@
   },
   "sidebar": {
     "balance": "Solde",
-    "balanceTooltip": "Le CZ$ est la monnaie du jeu. Tu en gagnes en jouant, et il ne s'achète pas avec de l'argent réel.",
+    "balanceTooltip": "Ton solde disponible est ce que tu peux dépenser après avoir déduit les montants bloqués par tes meilleures offres et tes enchères automatiques actives.",
     "division": "Division {division}",
     "divisionTooltip": "Ton niveau de ligue. La division 1 est le plus haut niveau, la division 4 le niveau d'entrée.",
     "onlineNow": "{count} en ligne",
@@ -75,6 +75,7 @@
     "save": "Enregistrer",
     "close": "Fermer",
     "hide": "Masquer",
+    "show": "Afficher",
     "clickToClose": "Clique pour fermer",
     "loading": "Chargement…",
     "loadingShort": "…",
@@ -171,7 +172,18 @@
   "table": {
     "fullTable": "Tableau complet",
     "columnsLabel": "Choisir les colonnes",
-    "moreRight": "Plus de colonnes à droite"
+    "moreRight": "Plus de colonnes à droite",
+    "titleBar": {
+      "filters": "Filtres",
+      "closeSearch": "Fermer la recherche",
+      "columns": "Colonnes",
+      "close": "Fermer",
+      "swapHint": "Touchez une colonne pour l'ajouter. Celle ajoutée en premier disparaît."
+    }
+  },
+  "expectedDivision": {
+    "optionExpected": "Division {n} (prévue)",
+    "note": "Affichage de la division {n}, celle où tu es maintenant. Ta division pour la saison {number} est fixée au changement de saison."
   },
   "networkError": "Impossible de joindre le serveur pour le moment. Vérifie ta connexion et réessaie.",
   "push": {

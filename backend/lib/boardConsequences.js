@@ -17,6 +17,7 @@ import { STAR_RIDER_MARKET_VALUE } from "./economyConstants.js";
 import { tierSupportsRaceScope } from "./boardConstants.js";
 import { STAR_BAND_THRESHOLD } from "./reputationConstants.js";
 import { isReputationReadEnabled, readReputationStage } from "./reputationFlag.js";
+import { boardJudgmentHold } from "./boardComeback.js";
 
 const SATISFACTION_THRESHOLDS = {
   SALARY_CAP: 40,
@@ -454,6 +455,7 @@ export async function evaluateAndApplyConsequences({
   goalsTotal,
   planIsComplete,
   seasonId,
+  seasonNumber = /** @type {number | null} */ (null),
   notify,
   consecutiveLowExpirations = 0,
   boardTestMode = false,
@@ -471,6 +473,9 @@ export async function evaluateAndApplyConsequences({
   if (!team?.id || !board?.id) {
     return { applied: [], skipped: [] };
   }
+
+  const hold = boardJudgmentHold(team, seasonId, seasonNumber);
+  if (hold) return { applied: [], skipped: [{ layer: null, reason: hold }] };
 
   const applied = [];
   const skipped = [];

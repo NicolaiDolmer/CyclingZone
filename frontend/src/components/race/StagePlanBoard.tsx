@@ -20,10 +20,12 @@ import { useEffect, useMemo, useState } from "react";
 import { authHeaders, supabase } from "../../lib/supabase";
 import { fetchAllRows } from "../../lib/supabasePagination";
 import { apiFetch } from "../../lib/apiFetch.ts";
-import { waypointsFor } from "../../lib/stageRouteProfile.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js"; // #7636
 import { riderInFrontOrFieldAt, ridersSplitKm, stagePlanContactFacts, type TimelineEvent as SplitTimelineEvent } from "../../lib/stageSplitTimes.ts"; // #7636, #7706
 import SortableTh from "../ui/SortableTh.jsx";
+import { taskCostKey, taskCostWord, teamPlanRouteFromProfile } from "./tacticsReady7864.ts";
+import CostWord from "./CostWord.tsx";
+import { useV6TacticsResultsHidden } from "./v6/v6TacticsSpoiler.ts"; // #8388
 import { Button, CheckIcon, ChevronRightIcon, InfoIcon, LockIcon, MessageIcon, MinusIcon, PlusIcon, Select, XIcon } from "../ui/index.js";
 import {
   clearRiderPlan,
@@ -39,21 +41,23 @@ import {
   stagePlanFeaturesFromRaw,
   stagePlanOutcomes,
   stagePlanRecap,
-  stagePlanRouteFromRaw,
   stagePlanSwitchNotes,
   stagePlanSwitchNoteText,
   suggestStagePlan,
   suggestionReasonKey,
-  taskOptions,
+  legHuntTask,
+  huntEndsWhenCaught7855,
+  taskChoiceKey,
+  taskChoiceOptions,
   triggerKey,
   triggerOptions,
   validateStagePlanLegs,
   withJerseyHunt7855,
   JERSEY_HUNT_TASKS,
 } from "./StagePlanModel.ts";
-import type { StagePlanLeg, StagePlanRecapItem, StagePlanRole, StagePlanRoute, StagePlanTask, StagePlanTrigger } from "./StagePlanModel.ts";
+import type { JerseyHuntTask, StagePlanLeg, StagePlanRecapItem, StagePlanRole, StagePlanRoute, StagePlanTask, StagePlanTrigger } from "./StagePlanModel.ts";
 
-type TFn = (key: string, opts?: Record<string, unknown>) => string;
+type TFn = { (key: string): string; (key: string, opts: Record<string, unknown>): string };
 type PlanRider = { rider_id: string; name?: string | null; abandoned?: boolean };
 type PlanOrderRider = { rider_id: string; plan?: StagePlanLeg[] | null } & Record<string, unknown>;
 type PlanOrder = { riders?: PlanOrderRider[] } & Record<string, unknown>;
@@ -64,14 +68,7 @@ const API = import.meta.env.VITE_API_URL;
 
 /** Etapens rute til planen: profilens egne felter (samme som serveren laeser). */
 function routeForProfile(profile: StageProfile | null | undefined): StagePlanRoute {
-  if (!profile) return stagePlanRouteFromRaw(null);
-  if (Array.isArray(profile.climbs)) return stagePlanRouteFromRaw(profile);
-  // Uden raa climbs: bygget af profilens vejpunkter (samme index-regel).
-  const climbs: unknown[] = [];
-  for (const w of (waypointsFor(profile) as Array<Record<string, unknown>>).filter((p) => p.kind === "kom")) {
-    climbs[w.index as number] = { name: w.name, crest_km: w.km, category: w.category, summit_finish: w.summit_finish };
-  }
-  return stagePlanRouteFromRaw({ distance_km: profile.distance_km, profile_type: profile.profile_type, climbs });
+  return teamPlanRouteFromProfile(profile);
 }
 
 function climbLabel(t: TFn, route: StagePlanRoute, komIndex: number): string {
@@ -87,14 +84,34 @@ function triggerLabel(t: TFn, route: StagePlanRoute, from: StagePlanTrigger | un
   return t(`stagePlan.from.${from.at}`);
 }
 
-function TaskChip({ t, task, dashed = false, compact = false }: { t: TFn; task: StagePlanTask; dashed?: boolean; compact?: boolean }) {
+/** #7855 (ejer 16/11): opgavens navn. Udbrudsleddet med jagt er sin egen linje ("Gaa i udbrud + Hent point"). */
+function taskLabel(t: TFn, task: StagePlanTask, hunt?: JerseyHuntTask): string {
+  return task === "breakaway" && hunt !== undefined ? t(`stagePlan.huntChoice.${hunt}`) : t(`stagePlan.task.${task}`);
+}
+
+/**
+ * #7855: prisordet. Udbrud med jagt koster som udbruddet (samme ord som linjen "Gaa i udbrud") plus et
+ * lille stykke pr. passage, han koerer med om. En jagt-opgave alene koster Haard.
+ */
+function taskPrice(t: TFn, task: StagePlanTask, hunt?: JerseyHuntTask, showCost = true): string | null {
+  if (task === "breakaway" && hunt !== undefined) return t(`stagePlan.huntPrice.${JERSEY_HUNT_TASKS[hunt]}`, { price: t(taskCostKey(task)) });
+  if (showCost) return t(taskCostKey(task));
+  return JERSEY_HUNT_TASKS[task] ? t("stagePlan.price.hard") : null;
+}
+
+function TaskChip({ t, task, hunt, dashed = false, compact = false, showCost = false }: { t: TFn; task: StagePlanTask; hunt?: JerseyHuntTask; dashed?: boolean; compact?: boolean; showCost?: boolean }) {
+  const label = taskLabel(t, task, hunt);
   return (
     <span
       className={`inline-flex items-center rounded-cz border px-2 py-0.5 text-2xs font-medium whitespace-nowrap ${
-        compact ? "min-w-0 truncate" : ""
+        compact && !showCost ? "min-w-0 truncate" : "min-w-0 max-w-full"
       } ${dashed ? "border-dashed border-cz-border text-cz-3" : "border-cz-border bg-cz-subtle text-cz-1"}`}
     >
-      {compact ? <span className="truncate">{t(`stagePlan.task.${task}`)}</span> : t(`stagePlan.task.${task}`)}
+      {compact && !showCost ? <span className="truncate">{label}</span> : <span className="min-w-0 whitespace-normal">{label}</span>}
+      {/* #7855: udbrudsleddet med jagt siger prisen med ord ("Middel, plus lidt pr. spurt"); ellers prisordet (#7638). */}
+      {showCost && (task === "breakaway" && hunt !== undefined
+        ? <span className="ml-1 text-cz-2" data-testid="stage-plan-task-cost">{taskPrice(t, task, hunt)}</span>
+        : <CostWord t={t} word={taskCostWord(task)} className="ml-1" testId="stage-plan-task-cost" />)}
     </span>
   );
 }
@@ -113,16 +130,16 @@ function SuggestionBadge({ t }: { t: TFn }) {
 }
 
 /** Kaeden som chips. `compact` = mobil: én linje, kun opgaverne. */
-function PlanChain({ t, legs, route, dashed = false, compact = false }: { t: TFn; legs: StagePlanLeg[]; route: StagePlanRoute; dashed?: boolean; compact?: boolean }) {
+function PlanChain({ t, legs, route, dashed = false, compact = false, showCost = false }: { t: TFn; legs: StagePlanLeg[]; route: StagePlanRoute; dashed?: boolean; compact?: boolean; showCost?: boolean }) {
   return (
-    <span className={`flex items-center gap-1.5 ${compact ? "min-w-0 overflow-hidden" : "flex-wrap"}`}>
+    <span className={`flex items-center gap-1.5 ${compact && !showCost ? "min-w-0 overflow-hidden" : "min-w-0 flex-wrap"}`}>
       {legs.map((leg, i) => (
         <span key={i} className={`inline-flex items-center gap-1.5 ${compact ? "min-w-0" : ""}`}>
           {i > 0 && <ChevronRightIcon size={12} aria-hidden="true" className="shrink-0 text-cz-3" />}
           {i > 0 && !compact && (
             <span className="text-3xs text-cz-3 whitespace-nowrap">{triggerLabel(t, route, leg.from, legs[i - 1].task)}</span>
           )}
-          <TaskChip t={t} task={leg.task} dashed={dashed} compact={compact} />
+          <TaskChip t={t} task={leg.task} hunt={leg.hunt} dashed={dashed} compact={compact} showCost={showCost} />
         </span>
       ))}
     </span>
@@ -178,10 +195,10 @@ function PlanRecap({ t, legs, route, events, riderId, rank = null, leader = null
               {Icon && <Icon size={12} aria-hidden="true" />}
             </span>
             <span className={mark === "not_reached" ? "text-cz-3" : "text-cz-1"}>
-              <span className="font-medium">{t(`stagePlan.task.${item.task}`)}</span>
+              <span className="font-medium">{taskLabel(t, item.task, legs[i]?.task === item.task ? legs[i].hunt : undefined)}</span>
               {line ? <>{", "}<span className="tabular-nums">{line}</span></> : null}
               {/* Ordet er med, saa markeringen aldrig kun er en farve. Uden bevis staar der intet (#7706). */}
-              {word && <span className="ml-1.5 text-3xs text-cz-3 tabular-nums whitespace-nowrap">{t(word.key, word.params)}</span>}
+              {word && <span className="ml-1.5 text-3xs text-cz-3 tabular-nums whitespace-nowrap">{t(word.key, word.params ?? {})}</span>}
             </span>
           </li>
         );
@@ -191,9 +208,9 @@ function PlanRecap({ t, legs, route, events, riderId, rank = null, leader = null
 }
 
 /** Editoren for én rytter: ét trin pr. linje, kun gyldige valg. */
-function PlanEditor({ t, riderName, legs, role, route, suggestion, showsSuggestion = false, reasonKey = null, disabled, onChange, onClear }: {
+function PlanEditor({ t, riderName, legs, role, route, suggestion, showsSuggestion = false, reasonKey = null, disabled, onChange, onClear, showCost = false }: {
   t: TFn; riderName?: string | null; legs: StagePlanLeg[]; role: StagePlanRole; route: StagePlanRoute;
-  suggestion: StagePlanLeg[] | null; showsSuggestion?: boolean; reasonKey?: string | null; disabled: boolean; onChange: (legs: StagePlanLeg[]) => void; onClear: () => void;
+  suggestion: StagePlanLeg[] | null; showsSuggestion?: boolean; reasonKey?: string | null; disabled: boolean; onChange: (legs: StagePlanLeg[]) => void; onClear: () => void; showCost?: boolean;
 }) {
   const addable = nextLeg(legs, role, route);
   return (
@@ -211,7 +228,7 @@ function PlanEditor({ t, riderName, legs, role, route, suggestion, showsSuggesti
       )}
       <ol>
         {legs.map((leg, i) => {
-          const tasks = taskOptions(legs, i, role, route);
+          const choices = taskChoiceOptions(legs, i, role, route); // #7855: udbrud med jagt er egne linjer
           const triggers = i > 0 ? triggerOptions(legs, i, role, route) : [];
           return (
             <li key={i} className="px-3.5 py-2 border-b border-cz-border flex flex-wrap items-end gap-2">
@@ -238,17 +255,25 @@ function PlanEditor({ t, riderName, legs, role, route, suggestion, showsSuggesti
                   </Select>
                 </label>
               )}
-              <label className="flex-1 min-w-[9rem] sm:flex-none sm:w-56">
+              {/* #7855 (kun med kontakten): bredden foelger den laengste linje ("Gaa i udbrud + Hent bjergpoint" med prisen), mindst som foer. Slukket: som foer. */}
+              <label className={`flex-1 min-w-[9rem] sm:flex-none ${route.jersey_hunt_7855 === true ? "sm:w-auto sm:min-w-56 sm:max-w-full" : "sm:w-56"}`}>
                 <span className="sr-only">{t("stagePlan.taskLabel")}</span>
                 <Select
                   size="sm"
                   disabled={disabled}
-                  value={leg.task}
-                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(setLegTask(legs, i, e.target.value as StagePlanTask, role, route))}
+                  value={taskChoiceKey(leg)}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+                    const choice = choices.find((c) => taskChoiceKey(c) === e.target.value);
+                    if (choice) onChange(setLegTask(legs, i, choice.task, role, route, choice.hunt));
+                  }}
                 >
-                  {tasks.map((task) => (
-                    <option key={task} value={task}>{JERSEY_HUNT_TASKS[task] ? t("stagePlan.huntOption", { task: t(`stagePlan.task.${task}`), price: t("stagePlan.price.hard") }) : t(`stagePlan.task.${task}`)}</option>
-                  ))}
+                  {choices.map((choice) => {
+                    const label = taskLabel(t, choice.task, choice.hunt);
+                    const price = taskPrice(t, choice.task, choice.hunt, showCost);
+                    return (
+                      <option key={taskChoiceKey(choice)} value={taskChoiceKey(choice)}>{price ? t("stagePlan.huntOption", { task: label, price }) : label}</option>
+                    );
+                  })}
                 </Select>
               </label>
               {i > 0 && (
@@ -297,8 +322,11 @@ function PlanEditor({ t, riderName, legs, role, route, suggestion, showsSuggesti
           {t("stagePlan.clearPlan")}
         </button>
       </div>
-      {/* #7855: troejejagten forklaret med ord, kun naar en jagt-opgave er i kaeden. */}
-      {legs.some((l) => JERSEY_HUNT_TASKS[l.task]) && <p className="px-3.5 py-2 border-t border-cz-border text-3xs text-cz-2">{t("stagePlan.huntNote")}</p>}
+      {/* #7855: troejejagten forklaret med ord, kun naar en jagt er i kaeden (ogsaa paa udbrudsleddet). */}
+      {(["hunt_points", "hunt_kom"] as const).filter((h) => legs.some((l) => legHuntTask(l) === h)).map((h) => (
+        <p key={h} className="px-3.5 py-2 border-t border-cz-border text-3xs text-cz-2">{t(h === "hunt_kom" ? "stagePlan.huntNoteKom" : "stagePlan.huntNote")}</p>
+      ))}
+      {huntEndsWhenCaught7855(legs) && <p className="px-3.5 py-2 border-t border-cz-border text-3xs text-cz-2" data-testid="stage-plan-hunt-ends">{t("stagePlan.huntNoteEnds")}</p>}
       <p className="px-3.5 py-2 border-t border-cz-border text-3xs text-cz-3">{t("stagePlan.rulesNote")}</p>
     </div>
   );
@@ -359,6 +387,7 @@ export default function StagePlanBoard({
   roleDefaultFor,
   effortFor,
   routeMatch,
+  ready7864 = false,
 }: {
   t: TFn;
   raceId: string;
@@ -391,11 +420,14 @@ export default function StagePlanBoard({
     renderCell: (rider: PlanRider, opts?: { numberOnly?: boolean }) => React.ReactNode;
     renderMark?: (rider: PlanRider) => React.ReactNode;
   };
+  ready7864?: boolean;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const route = useMemo(() => withJerseyHunt7855(routeForProfile(profile), jerseyHunt7855 === true), [profile, jerseyHunt7855]); // #7855
   const features = useMemo(() => stagePlanFeaturesFromRaw(profile), [profile]); // #7383
-  const { events, ranks } = useStageTimeline(raceId, activeStage, stageCompleted, isOneDay, riders.map((r) => r.rider_id));
+  // #8388: spoiler-skjoldet skjuler etapen = forløbet hentes ikke, og cellen viser kun planen.
+  const resultsHidden = useV6TacticsResultsHidden();
+  const { events, ranks } = useStageTimeline(raceId, activeStage, stageCompleted && !resultsHidden, isOneDay, riders.map((r) => r.rider_id));
   // #7636: kontakten laeses fra GET /api/feature-flags (binaer; fejl = slukket = som foer).
   const [crossCheck7636, setCrossCheck7636] = useState(false);
   useEffect(() => {
@@ -453,11 +485,11 @@ export default function StagePlanBoard({
     const role = planRole(roleFor(rider));
     if (timeTrial) return <span className="text-xs text-cz-3">{t("stagePlan.timeTrial")}</span>;
     if (legs && stageCompleted) {
-      if (events === null) return <PlanChain t={t} legs={legs} route={route} compact={compact} />;
+      if (events === null) return <PlanChain t={t} legs={legs} route={route} compact={compact} showCost={ready7864} />;
       if (!events.length) {
         return (
           <>
-            <PlanChain t={t} legs={legs} route={route} compact={compact} />
+            <PlanChain t={t} legs={legs} route={route} compact={compact} showCost={ready7864} />
             <p className="mt-1 text-3xs text-cz-3">{t("stagePlan.recap.pending")}</p>
           </>
         );
@@ -475,7 +507,7 @@ export default function StagePlanBoard({
       const fits = validateStagePlanLegs(legs, role, route) === null;
       return (
         <>
-          <PlanChain t={t} legs={legs} route={route} compact={compact} />
+          <PlanChain t={t} legs={legs} route={route} compact={compact} showCost={ready7864} />
           {orderRiderById.get(rider.rider_id)?.hunt_off === true && <p className="mt-1 text-3xs text-cz-warning">{t("stagePlan.huntOffNote")}</p>}
           {!fits && <p className="mt-1 text-3xs text-cz-warning">{t("stagePlan.noFit")}</p>}
           {fits && stagePlanSwitchNotes(legs, route, features).map((note) => stagePlanSwitchNoteText(note)).map(({ key, params }) => (
@@ -502,7 +534,7 @@ export default function StagePlanBoard({
           <span className={compact ? "flex min-w-0 flex-col items-start gap-1" : "flex flex-wrap items-center gap-1.5"}>
             <SuggestionBadge t={t} />
             <span className={compact ? "flex w-full min-w-0" : "contents"}>
-              <PlanChain t={t} legs={suggestion} route={route} dashed compact={compact} />
+              <PlanChain t={t} legs={suggestion} route={route} dashed compact={compact} showCost={ready7864} />
             </span>
           </span>
         )}
@@ -530,6 +562,7 @@ export default function StagePlanBoard({
         showsSuggestion={!saved}
         reasonKey={suggestionReasonKey(suggestion, role, isLuxuryHelperRole(roleFor(rider)))}
         disabled={saving}
+        showCost={ready7864}
         onChange={(next) => setPlan(rider.rider_id, next)}
         onClear={() => { onChangeOrder((o) => clearRiderPlan(o, rider.rider_id, roleDefaultFor?.(rider.rider_id))); setOpenId(null); }}
       />

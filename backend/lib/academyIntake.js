@@ -1,3 +1,4 @@
+import { readMarketSpendIssue2176 } from "./marketBeta2176.ts";
 // Akademi-intake (#1308) — genererer kandidat-kuld pr. menneske-hold og
 // indsætter dem i riders + academy_intake. Flag-gated via academyFlag.js;
 // opkalderen (relaunchOrchestrator) checker flaget FØR kald. Idempotent
@@ -9,13 +10,13 @@ import { foldNameNordic } from "./pcmRiderMatcher.js";
 import { makeRng } from "./fictionalRiderGenerator.js";
 import { ACADEMY } from "./academyFlag.js";
 import { calculateRiderMarketValue } from "./marketUtils.js";
-import { computeFrozenSalary } from "./contractSeed.js";
+import { computeFrozenSalary, cappedContractTerm } from "./contractSeed.js";
 import { DUPLICATE_VIOLATION_CODE } from "./balanceRpc.js";
 import { notifyTeamOwner, notifyIfContractExpiresThisSeason } from "./notificationService.js";
 import { checkAvailableSpend, INSUFFICIENT_AVAILABLE_BALANCE } from "./availableBalance.js";
 import { deriveForRiderIds } from "./backfillCores.js";
-import { seasonReferenceYear, LAUNCH_REFERENCE_YEAR } from "./riderSeasonAge.js";
-import { academyPlacementSquad, squadCapRpcArgs } from "./squads.js";
+import { ageForSeason, seasonReferenceYear, LAUNCH_REFERENCE_YEAR } from "./riderSeasonAge.js";
+import { academyIntakePlacementSquads, squadCapRpcArgs, SQUAD_CAPS } from "./squads.js";
 import { isMissingSchemaError, signingFeeForSource } from "./academyIntakeSource.ts";
 
 // Deterministisk 32-bit hash (FNV-1a) — samme algoritme som
@@ -527,7 +528,9 @@ export async function signAcademyCandidate(supabase, { teamId, riderId, seasonNu
   // #3550 punkt 3: intake-signeringer bruger INTAKE_CONTRACT_LENGTH (1 sæson),
   // isoleret fra den delte CONTRACT_LENGTH (3) som demote-stien (academyTransfer.js)
   // og youth-auktionsvinderen (auctionFinalization.js) fortsat bruger uændret.
-  const contractEndSeason = seasonNumber + ACADEMY.INTAKE_CONTRACT_LENGTH - 1;
+  // #7138: samme fælles loft som alle andre oprettelsesveje.
+  const intakeTerm = cappedContractTerm(seasonNumber, ACADEMY.INTAKE_CONTRACT_LENGTH);
+  const contractEndSeason = intakeTerm.contract_end_season;
   const riderName = `${rider.firstname ?? ""} ${rider.lastname ?? ""}`.trim();
   const acquiredAt = now.toISOString();
 
@@ -553,16 +556,21 @@ export async function signAcademyCandidate(supabase, { teamId, riderId, seasonNu
   //
   // #1483: struktureret metadata så Historik-fanen renderer rytternavnet via
   // backendMessages-i18n i stedet for den rå UUID i description-fallbacken.
-  const { data: acq, error: acqErr } = await supabase.rpc("finalize_academy_acquisition", {
+  //
+  // #8605: eligible youth squads keep priority. Capacity failures are
+  // side-effect free, so the same intake can then try a senior seat.
+  /** @param {"junior"|"u23"|"senior"} squad */
+  const finalizeAcquisition = (squad) => supabase.rpc("finalize_academy_acquisition", {
     p_team_id: teamId,
     p_rider_id: riderId,
     p_price: fee,
     p_salary: salary,
-    p_contract_length: ACADEMY.INTAKE_CONTRACT_LENGTH,
+    p_contract_length: intakeTerm.contract_length,
     p_contract_end_season: contractEndSeason,
     p_acquired_at: acquiredAt,
     p_finance_payload: {
       type: "academy_signing",
+      academy_intake_id: intakeRow.id,
       amount: -fee,
       description: riderName
         ? `Akademi-signing af ${riderName}`
@@ -579,16 +587,45 @@ export async function signAcademyCandidate(supabase, { teamId, riderId, seasonNu
     },
     // #5432: kandidaten tælles mod sin ungdomstrups loft (squads.js), og RPC'en
     // skriver truppen i samme række-skrivning som is_academy.
-    ...squadCapRpcArgs(academyPlacementSquad(rider.birthdate, seasonNumber)),
+    ...(squad === "senior"
+      ? { p_squad: squad, p_squad_cap: SQUAD_CAPS.senior }
+      : squadCapRpcArgs(squad)),
   });
 
+  const youthSquads = academyIntakePlacementSquads(rider.birthdate, seasonNumber);
+  const placementSquads = ageForSeason(rider.birthdate, seasonNumber) === null
+    ? youthSquads
+    : [...youthSquads, /** @type {const} */ ("senior")];
+  let placedSquad = placementSquads[0];
+  /** @type {any} */
+  let acq = null;
+  /** @type {any} */
+  let acqErr = null;
+  for (const squad of placementSquads) {
+    placedSquad = squad;
+    ({ data: acq, error: acqErr } = await finalizeAcquisition(squad));
+    if (acqErr?.code === "23514" &&
+        (acqErr.message === "academy_full" || (squad === "senior" && acqErr.message === "squad_full"))) {
+      acq = { ok: false, code: "academy_full" };
+      acqErr = null;
+    }
+    // Before the #8605 migration runs, the RPC rejects a senior placement as
+    // invalid_squad. Both youth squads were full, so answer academy_full (409).
+    if (squad === "senior" && acq?.code === "invalid_squad") acq = { ok: false, code: "academy_full" };
+    if (acqErr || acq?.code !== "academy_full") break;
+  }
+
   if (acqErr) {
+    const issue = readMarketSpendIssue2176(acqErr);
+    if (issue) throw Object.assign(new Error(issue.error), issue);
     // 23505 = denne rytter er allerede optaget (cron-/dobbeltklik-retry). Behandl
     // som idempotent no-op snarere end hård fejl.
+    if (acqErr.message === "club_roster_full") throw new Error("club_roster_full");
     if (acqErr.code === DUPLICATE_VIOLATION_CODE) throw new Error("already_assigned");
     throw acqErr;
   }
   if (acq?.code === "academy_full") throw new Error("academy_full");
+  if (acq?.code === "not_offered") throw new Error("not_offered");
   if (acq?.code === "insufficient_balance") throw new Error("insufficient_balance");
   if (acq?.code === "already_assigned") throw new Error("already_assigned");
   // #4213: RPC'ens ejerskabs-guard slog til (rytteren blev ejet i vinduet mellem
@@ -598,18 +635,21 @@ export async function signAcademyCandidate(supabase, { teamId, riderId, seasonNu
 
   await notifyIfContractExpiresThisSeason({
     supabase, teamId, seasonNumber, now, notify,
-    rider: { ...rider, contract_end_season: contractEndSeason, squad: academyPlacementSquad(rider.birthdate, seasonNumber), is_academy: true },
+    rider: { ...rider, contract_end_season: contractEndSeason, squad: placedSquad, is_academy: placedSquad !== "senior" },
   });
 
   // 4. Opdatér academy_intake → signed. #2793: persistér signing-fee'en som
   // rytterens kostbasis — uden dette kunne hverken akademi-P&L'en (kostbasis
   // pr. rytter) eller transfer-profit-panelet (køb→salg-parring) regne et
   // realiseret salg af en akademi-udviklet rytter.
-  const { error: intakeUpdateErr } = await supabase
-    .from("academy_intake")
-    .update({ status: "signed", resolved_at: now.toISOString(), signing_fee: fee })
-    .eq("id", intakeRow.id);
-  if (intakeUpdateErr) throw new Error(`signAcademyCandidate intake update: ${intakeUpdateErr.message}`);
+  // Older database versions do not resolve the offer in the RPC.
+  if (acq.intake_resolved !== true) {
+    const { error: intakeUpdateErr } = await supabase
+      .from("academy_intake")
+      .update({ status: "signed", resolved_at: now.toISOString(), signing_fee: fee })
+      .eq("id", intakeRow.id);
+    if (intakeUpdateErr) throw new Error(`signAcademyCandidate intake update: ${intakeUpdateErr.message}`);
+  }
 
   // 5. Notifikation til hold-ejeren. notifyTeamOwner henter user_id selv.
   // #4423: RPC'en kan have UDSKUDT selve akademi-optagelsen (rytteren har en
@@ -619,6 +659,8 @@ export async function signAcademyCandidate(supabase, { teamId, riderId, seasonNu
   // udskudt, sender flushDeferredAcademySigningsForRace (raceRunner.js, ved
   // løbs-finalisering) den "han er nu ankommet"-besked senere.
   const deferred = acq?.deferred === true;
+  // #8605: a senior placement never defers and does not join the academy.
+  const senior = placedSquad === "senior";
   await notifyTeamOwner({
     supabase,
     teamId,
@@ -628,7 +670,9 @@ export async function signAcademyCandidate(supabase, { teamId, riderId, seasonNu
     title: deferred ? "Academy signing confirmed" : "Academy signing complete",
     message: deferred
       ? `${riderName || "Your academy prospect"} will join your academy once his current stage race is finished. He keeps racing for your senior squad until then.`
-      : "Your academy prospect has joined your academy.",
+      : senior
+        ? `${riderName || "Your academy prospect"} has joined your senior squad.`
+        : "Your academy prospect has joined your academy.",
     relatedId: riderId,
     metadata: deferred
       ? {
@@ -637,13 +681,19 @@ export async function signAcademyCandidate(supabase, { teamId, riderId, seasonNu
           titleParams: { riderName: riderName || riderId },
           messageParams: { riderName: riderName || riderId },
         }
-      : {
-          titleCode: "notif.academySigned.title",
-          messageCode: "notif.academySigned.message",
-        },
+      : senior
+        ? {
+            titleCode: "notif.academySignedSenior.title",
+            messageCode: "notif.academySignedSenior.message",
+            messageParams: { riderName: riderName || riderId },
+          }
+        : {
+            titleCode: "notif.academySigned.title",
+            messageCode: "notif.academySigned.message",
+          },
   });
 
-  return { riderId, salary, fee, contractEndSeason, deferred };
+  return { riderId, salary, fee, contractEndSeason, deferred, squad: placedSquad };
 }
 
 /**
@@ -680,11 +730,15 @@ export async function rejectAcademyCandidate(supabase, { teamId, riderId, listYo
   if (!intakeRow || intakeRow.status !== "offered") throw new Error("not_offered");
 
   // Opdatér status → rejected.
-  const { error: updateErr } = await supabase
+  const { data: rejected, error: updateErr } = await supabase
     .from("academy_intake")
     .update({ status: "rejected", resolved_at: new Date().toISOString() })
-    .eq("id", intakeRow.id);
+    .eq("id", intakeRow.id)
+    .eq("status", "offered")
+    .select("id")
+    .maybeSingle();
   if (updateErr) throw new Error(`rejectAcademyCandidate update: ${updateErr.message}`);
+  if (!rejected) throw new Error("not_offered");
 
   // Fase B: list rytteren som ungdomsauktion. Ejerskabet ændres ikke her —
   // rytteren forbliver team_id=NULL indtil en auktionsvinder optager ham i sit

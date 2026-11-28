@@ -6,19 +6,43 @@
     "waiting": "L'entraînement du jour se lance tout seul une fois la dernière course terminée, à partir de {hour}:00.",
     "ready": "L'entraînement du jour est prêt. Lance-le maintenant, ou laisse-le se lancer tout seul."
   },
+  "trainNowMoment": {
+    "title": "L'entraînement du jour",
+    "subtitle": "{date} · {count, plural, one {# coureur} other {# coureurs}} · même ordre chaque jour",
+    "skip": "Passer",
+    "openReport": "Voir le rapport",
+    "close": "Fermer",
+    "listLabel": "L'entraînement du jour, coureur par coureur",
+    "age": "{age} ans",
+    "xp": "+{xp} XP",
+    "best": "Meilleur du jour",
+    "waiting": "En course aujourd'hui · réglé après l'étape",
+    "raced": "Jour de course",
+    "rest": "Jour de repos",
+    "points": "{count, plural, one {+# point} other {+# points}}",
+    "summaryRiders": "{count, plural, one {# coureur} other {# coureurs}}",
+    "summaryXp": "{xp} XP au total",
+    "summaryPoints": "{count, plural, one {# point gagné} other {# points gagnés}}",
+    "summaryPaid": "{count, plural, one {# point versé} other {# points versés}} depuis la barre",
+    "fromBar": "depuis la barre"
+  },
   "trainNow": {
     "button": "S'entraîner maintenant",
     "running": "En cours…",
     "helper": "Verrouille l'entraînement du jour et la sélection de course du jour. Le résultat est le même que si tu attends.",
     "helperRace": "Verrouille l'entraînement du jour et la sélection de course du jour ({race}). Le résultat est le même que si tu attends.",
+    "helperInstant": "Applique l'entraînement du jour maintenant. La forme et la fatigue sont mises à jour immédiatement.",
     "locked": "L'entraînement et les engagements du jour sont verrouillés. La fatigue et la forme se mettent à jour au règlement du soir.",
+    "lockedInstant": "L'entraînement est appliqué et la forme et la fatigue sont à jour. Les coureurs qui courent aujourd'hui sont réglés après leur étape ; le reçu affiche le changement final après le règlement du soir.",
     "afterRace": "Les coureurs qui courent aujourd'hui sont réglés après leur étape.",
     "pressResult": "{trained, plural, one {# coureur entraîné maintenant} other {# coureurs entraînés maintenant}}, {waiting, plural, one {# attend sa course} other {# attendent leur course}}.",
     "pressResultAll": "{trained, plural, one {# coureur entraîné maintenant.} other {# coureurs entraînés maintenant.}}",
+    "pressResultInstant": "{trained, plural, one {# coureur entraîné} other {# coureurs entraînés}} maintenant.{waiting, plural, =0 {} one { # d'entre eux court aujourd'hui ; la course est réglée après l'étape.} other { # d'entre eux courent aujourd'hui ; la course est réglée après l'étape.}}",
     "settled": "L'entraînement du jour est réglé.",
     "previousOpen": "L'entraînement d'hier est encore en cours de règlement. Réessaie dans un instant.",
     "noRaceDay": "Il n'y a pas de jour de course aujourd'hui, donc rien à verrouiller.",
     "error": "Impossible de verrouiller aujourd'hui. Réessaie.",
+    "errorInstant": "S'entraîner maintenant n'a pas abouti. Réessaie.",
     "planLocked": "Les champs du jour sont verrouillés. Tu peux encore modifier demain.",
     "shortRace": "{race} : seulement {fit} coureurs aptes sélectionnés sur {min}. Après S'entraîner maintenant, aucun coureur ne peut être ajouté, ton équipe ne prendra donc pas le départ.",
     "shortRaceEmpty": "{race} : aucun coureur sélectionné. Après S'entraîner maintenant, l'assistant ne peut plus en choisir, ton équipe ne prendra donc pas le départ.",
@@ -27,7 +51,10 @@
       "title": "Ton équipe ne prendra pas le départ",
       "titleShort": "Ton équipe prend le départ avec moins de coureurs",
       "go": "S'entraîner quand même",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "titleInstant": "S'entraîner avant les courses du jour ?",
+      "bodyInstant": "L'entraînement modifie dès maintenant la forme et la fatigue de tes coureurs. Cette fatigue passe dans les courses du jour. Les coureurs inclus dans cet entraînement ne peuvent pas être inscrits à de nouvelles courses aujourd'hui. Tes sélections de course existantes sont conservées.",
+      "goNow": "S'entraîner maintenant"
     }
   },
   "trainedToday_you": "Entraîné aujourd'hui (par toi)",
@@ -78,11 +105,11 @@
   },
   "overview": {
     "label": "Aujourd'hui en un coup d'œil",
-    "needsDay": "A besoin d'un jour",
+    "needsDay": "Pas de plan aujourd'hui",
     "racing": "Court aujourd'hui",
     "training": "S'entraîne aujourd'hui",
     "tired": "Fatigué · fatigue {from}+",
-    "needsDayShort": "A besoin d'un jour",
+    "needsDayShort": "Sans plan",
     "racingShort": "En course",
     "trainingShort": "Entraînement",
     "tiredShort": "Fatigué",
@@ -107,7 +134,6 @@
     "colSeasonPoints": "Pts saison",
     "colFatigueTonight": "Fatigue maintenant / ce soir",
     "fatigueTonightAria": "Fatigue maintenant {now}, ce soir environ {value}. {band}",
-    "fatigueAtStart": "{now} maintenant, environ {value} au départ",
     "selectRider": "Sélectionner {name}",
     "applyTo": "Appliquer à {n}",
     "bulkLead": "Fixer le jour du jour pour",
@@ -169,7 +195,48 @@
     "ageRoleLine": "{age} ans · {role}",
     "numbers": "{now} · {lo}-{hi} · plafond {loft}",
     "numbersNoLoft": "{now} · {lo}-{hi}",
+    "numbersSingle": "{now} · {value}",
     "noForecastYet": "Pas encore de prévision"
+  },
+  "developmentXp": {
+    "riders": "{count, plural, one {# coureur} other {# coureurs}}",
+    "xpToday": "XP aujourd'hui",
+    "unsettled": "({count, plural, one {# réglé après l'étape} other {# réglés après l'étape}})",
+    "xp30": "XP par coureur et par jour, 30 jours",
+    "seasonPoints": "points cette saison",
+    "close": "près du prochain point",
+    "footnote": "L'XP est le seul chiffre de progression : aujourd'hui et les 30 derniers jours. Les coureurs atteignent en général leur sommet vers la trentaine.",
+    "howItWorks": "Comment fonctionne la progression",
+    "fixtureNote": "Aperçu : coureurs et chiffres inventés. L'XP n'est pas encore activée.",
+    "abilitiesCol": "Capacités",
+    "colRating": "Note",
+    "colTop": "Potentiel",
+    "colSeason": "Saison",
+    "colXpToday": "XP aujourd'hui",
+    "colXp30": "XP/jour, 30 j",
+    "colXp30Short": "XP/jour",
+    "colNext": "Prochain point",
+    "openAbilities": "Capacités de {name}",
+    "afterStage": "Après l'étape",
+    "soFar": "jusqu'ici",
+    "notYet": "L'entraînement du jour n'a pas encore eu lieu",
+    "pointToday": "+1 {ability}",
+    "xpLine": "{xp} / {price} XP",
+    "xpTitle": "{xp} sur {price} XP vers le prochain point",
+    "dayXpToday": "aujourd'hui +{xp} XP",
+    "dayXpYesterday": "hier +{xp} XP",
+    "dayXpDated": "{date} +{xp} XP",
+    "colLatest": "Dernier",
+    "colRatingSeason": "Note, saison",
+    "colNatural": "Type naturel",
+    "colRoleNow": "Rôle actuel",
+    "columnsHint": "Choisis les colonnes : le type du coureur, son type naturel ou le rôle où sa note est la plus haute en ce moment, et l'évolution de la note sur 30 jours.",
+    "ratingSeasonTitle": "Évolution de la note cette saison : maintenant par rapport au début de saison",
+    "colRating30": "Note, 30 j",
+    "rating30Title": "Évolution de la note sur les 30 derniers jours : maintenant par rapport à il y a 30 jours",
+    "ability": "Capacité",
+    "now": "Actuel",
+    "noAbilities": "Pas encore d'XP sur une capacité."
   },
   "injuryRisk": "Risque de blessure élevé",
   "injured": "Blessé : {days} jour restant",
@@ -284,7 +351,11 @@
     "colNow": "Maintenant",
     "colSeason": "Saison",
     "colProgress": "Progression",
+    "colLatest": "Dernier",
     "nowTooltip": "La valeur actuelle du coureur, pas le plafond. Regarde la barre ou l'étiquette “terminé” pour voir s'il reste à gagner.",
+    "nowTooltipXp": "La valeur actuelle du coureur. La barre montre l'XP vers le prochain point.",
+    "xpLine": "{xp} / {price} XP",
+    "xpTitle": "{xp} sur {price} XP vers le prochain point.",
     "done": "terminé",
     "doneTitle": "Cette aptitude est pleinement développée. L'entraînement fait progresser les autres aptitudes de ce coureur à la place.",
     "inFocusTitle": "Entraînée par l'axe actuel.",
@@ -298,6 +369,9 @@
     "yesterdayGain": "hier +{pct} %",
     "todayGain": "aujourd'hui +{pct} %",
     "datedGain": "{date} +{pct} %",
+    "yesterdayGainXp": "hier +{xp} XP",
+    "todayGainXp": "aujourd'hui +{xp} XP",
+    "datedGainXp": "{date} +{xp} XP",
     "todayContribution": "{pct} % de cette barre vient de la séance d'aujourd'hui.",
     "datedContribution": "{pct} % de cette barre vient de la séance du {date}."
   },
@@ -375,15 +449,23 @@
     },
     "runNow": {
       "title": "Lance l'entraînement du jour",
-      "body": "Lancer maintenant entraîne tout l'effectif aujourd'hui, y compris les coureurs sans jour fixé : ils font ce que ton assistant choisit pour leur type. Appuyer ne donne aucun bonus. Passe ton tour et ton assistant lance la même séance automatiquement."
+      "body": "Lancer maintenant entraîne tout l'effectif aujourd'hui, y compris les coureurs sans jour fixé : ils font ce que ton assistant choisit pour leur type. Passe ton tour et ton assistant lance la même séance automatiquement."
     },
     "runTodayDayClose": {
       "title": "Lance l'entraînement du jour",
-      "body": "Appuie ici pour lancer l'entraînement du jour maintenant plutôt que d'attendre. C'est le même entraînement que le lancement automatique, sans bonus : la journée se lance aussi toute seule une fois la dernière course terminée."
+      "body": "Appuie ici pour lancer l'entraînement du jour maintenant plutôt que d'attendre. La journée se lance aussi toute seule une fois la dernière course terminée."
     },
     "runNowDayClose": {
       "title": "Lance l'entraînement du jour",
-      "body": "Lancer maintenant entraîne tout l'effectif aujourd'hui, y compris les coureurs sans jour fixé : ils font ce que ton assistant choisit pour leur type. C'est le même entraînement que le lancement automatique, sans bonus : la journée se lance aussi toute seule une fois la dernière course terminée."
+      "body": "Lancer maintenant entraîne tout l'effectif aujourd'hui, y compris les coureurs sans jour fixé : ils font ce que ton assistant choisit pour leur type. La journée se lance aussi toute seule une fois la dernière course terminée."
+    },
+    "runTodayDayCloseBonus": {
+      "title": "Lance l'entraînement du jour",
+      "body": "Appuie ici pour lancer l'entraînement du jour maintenant plutôt que d'attendre. L'entraînement que tu lances toi-même donne un petit bonus ; le lancement automatique n'en donne jamais. La journée se lance aussi toute seule une fois la dernière course terminée."
+    },
+    "runNowDayCloseBonus": {
+      "title": "Lance l'entraînement du jour",
+      "body": "Lancer maintenant entraîne tout l'effectif aujourd'hui, y compris les coureurs sans jour fixé : ils font ce que ton assistant choisit pour leur type. L'entraînement que tu lances toi-même donne un petit bonus ; le lancement automatique n'en donne jamais. La journée se lance aussi toute seule une fois la dernière course terminée."
     },
     "runStatus": {
       "title": "Entraîne-toi une fois par jour",
@@ -427,7 +509,7 @@
     "dayTypeNote_recovery": "La fatigue baisse un peu. Un peu de progression en récupération.",
     "dayTypeNote_skill": "Charge faible. Savoir-faire uniquement, et ça se construit lentement.",
     "dayTypeNote_training": "Aptitudes physiques, au niveau de la séance.",
-    "noSession_rest": "Un jour de repos n'a pas de séance. Ton coureur ne s'entraîne pas, et sa fatigue baisse plus vite qu'un autre jour. La séance qu'il suivait est conservée, un clic le remet donc dessus.",
+    "noSession_rest": "Un jour de repos n'a pas de séance. Ton coureur ne s'entraîne pas, et sa fatigue baisse plus vite qu'un autre jour. La séance qu'il suivait est conservée, un clic le remet donc dessus. Le repos baisse la fatigue, mais la forme ne se construit qu'avec un entraînement à charge adaptée.",
     "noSession_recovery": "La récupération active n'a pas de séance. Ton coureur pédale tranquille : la fatigue baisse, mais moins qu'un jour de repos complet, et il gagne un peu en récupération. C'est le seul jour qui baisse la fatigue tout en développant quelque chose.",
     "level_easy": "Facile",
     "level_normal": "Moyenne",
@@ -544,6 +626,12 @@
     "restSelected": "Mettre au repos",
     "pickHint": "Touche les coureurs que tu veux changer."
   },
+  "settleAfterStage": {
+    "ran": "Faite",
+    "ranTitle": "Cette séance est faite et ne peut plus être modifiée",
+    "note": "{n, plural, one {La séance de course de # coureur est réglée après l'étape.} other {Les séances de course de # coureurs sont réglées après l'étape.}} Les séances qui ne sont pas faites peuvent encore être modifiées.",
+    "fatigueNow": "La fatigue affichée inclut déjà la course."
+  },
   "programs": {
     "title": "Programmes d'entraînement",
     "intro": "Choisis un programme et applique-le à un coureur ou à tout l'effectif. Il est copié dans le plan, tu peux donc modifier n'importe quel jour ensuite.",
@@ -592,18 +680,23 @@
       "recorded": "Activités enregistrées"
     },
     "note": {
-      "trainedNow": "Jour de course final, fatigue et forme au règlement du soir.",
+      "trainedNow": "L'entraînement est enregistré et la forme et la fatigue sont à jour maintenant. Le reçu affiche le changement final de fatigue et de forme après le règlement du soir.",
       "complete": "Toutes les activités de cette date sont incluses. La forme et la fatigue sont réglées une seule fois pour la date.",
       "pending": "Cette date n'est pas encore entièrement réglée. Les changements finaux de progression et de condition sont encore en attente.",
       "reconciliation": "Certaines activités demandent un rapprochement. Une preuve manquante n'est jamais affichée comme une progression nulle.",
       "recorded": "Les activités enregistrées sont combinées pour cette date. Les rapports plus anciens peuvent ne pas contenir toute la preuve de progression ou de règlement."
+    },
+    "bonus": {
+      "mark": "Bonus S'entraîner maintenant",
+      "detail": "Tu as appuyé sur S'entraîner maintenant avant le lancement de l'entraînement automatique, donc l'entraînement de ce coureur a reçu le bonus."
     },
     "riderReceipts": "Reçus des coureurs",
     "trainedNow": "{count, plural, one {Entraîné maintenant · jour de course {range}} other {Entraînés maintenant · jours de course {range}}}",
     "trainedNowCount": "Entraînés maintenant",
     "wholePointsSoFar": "Points d'aptitude entiers jusqu'ici",
     "waitingForRace": "En attente de leur course",
-    "activitiesRecorded": "Jours de course enregistrés",
+    "activitiesRecorded": "Créneaux d'entraînement enregistrés",
+    "conditionLater": "Affiché après le règlement du soir",
     "wholePoints": "Points d'aptitude entiers",
     "development": "Progression quotidienne",
     "latestPassScore": "Score de la dernière séance",
@@ -631,6 +724,19 @@
     "loadErrorBody": "Rien n'a été modifié. Vos plans d'entraînement sont en sécurité.",
     "retry": "Réessayer",
     "emptyAction": "Aller à l'entraînement du jour"
+  },
+  "raceSource": {
+    "heading": "D'où vient la progression",
+    "training": "Entraînement",
+    "race": "Course",
+    "total": "Total",
+    "ability": "Aptitude",
+    "whole": "+{count} entier",
+    "barLabel": "Entraînement {training}, course {race}",
+    "foot": "La progression des courses est déjà comprise dans le total du jour.",
+    "shareToday": "Les courses ont apporté {percent} % de la progression de l'équipe aujourd'hui",
+    "shareDate": "Les courses ont apporté {percent} % de la progression de l'équipe ce jour-là",
+    "shareBar": "Entraînement {training} %, courses {race} %"
   },
   "forecast": {
     "label": "Fatigue ce soir",

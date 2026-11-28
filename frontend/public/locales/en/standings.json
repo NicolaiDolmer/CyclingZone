@@ -3,6 +3,9 @@
   "season": "Season {n}",
   "seasonTooltip": "Current season. Standings reset each season.",
   "noActiveSeason": "No active season",
+  "rankings": {
+    "updatedAt": "Updated {time}"
+  },
   "loadError": "Couldn't load the standings. Please try again.",
   "strengthLoadError": "Couldn't load squad strength. Please try again.",
   "retry": "Try again",
@@ -43,9 +46,6 @@
   "onlineNow": "Online now",
   "offline": "Offline",
   "movement": {
-    "label": "Movement",
-    "up": "{count} promoting",
-    "down": "{count} relegating",
     "ruleBoth": "Top {up} go up, bottom {down} go down",
     "ruleBothPerPool": "Top {up} up, bottom {down} down in each of the {pools} pools",
     "ruleDown": "Bottom {down} go down",

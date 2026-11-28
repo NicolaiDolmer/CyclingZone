@@ -4,13 +4,12 @@ import AcademyScoutingPrognosis from "../AcademyScoutingPrognosis";
 // Viser den server-beregnede scouting-rapport (GET /api/riders/:id/scouting-report):
 //   • Scout verdict — klart sprog ("Din spejders vurdering" / "Talentspejder-
 //     rapport"), confidence-chip og 4 understøttende faktorer. Ingen jargon.
-//   • Prognose pr. ryttertype — nuværende rating + skraveret PROGNOSE-BÅND pr. type
-//     (#3746: hvor rytteren realistisk lander med træning, ikke et loft). Prognosen
-//     er ALTID et bånd (#1543 beslutning 3: ingen når 100% præcision, heller
-//     ikke på egne ryttere — beslutning 4).
+//   • Prognose pr. ryttertype — nuværende rating + ÉT prognosetal pr. type med et
+//     mærke på baren (#6110, ejer 23/11: intet bånd; samme regel som den samlede
+//     prognose på kortet).
 //   • Røverkøb? — markedsværdi vs. modellens forventede værdi; kun sammenligningen
 //     og en one-line read, INGEN verdict-label (design-SSOT).
-// Rå potentiale/ability_caps findes ALDRIG i klienten (#1162) — alt er bånd.
+// Rå potentiale/ability_caps findes ALDRIG i klienten (#1162).
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,8 +21,8 @@ import { statPlateStyle } from "../../../lib/statColor";
 import { useScoutCountdown, scoutReadyClock } from "../../../lib/scoutCountdown";
 import { potentialFromReport, potentialRowFromReport } from "../../../lib/potentialDisplay6853";
 import PotentialRoleBox from "../PotentialRoleBox";
-import PotentialEstimate, { CertaintyMeter } from "../PotentialEstimate";
-import { potentialViewOf } from "../../../lib/potentialEstimateDisplay";
+import PotentialEstimate, { CertaintyMeter, PotentialLabel, PrognosisValue } from "../PotentialEstimate";
+import { potentialViewOf, prognosisViewOf } from "../../../lib/potentialEstimateDisplay";
 import I18nReadyGate from "../../I18nReadyGate";
 import { SkeletonLines } from "../../ui/Skeleton.jsx";
 
@@ -61,8 +60,8 @@ function Eyebrow({ children }) {
 //
 // #3666: ABSOLUT, ikke en populations-percentil. Det var 0,99 som et bart tal i
 // bredde-udtrykket før. Værdien er den samme, men grunden til den skal stå et
-// sted: baren viser en MAGNITUDE (og et loft, som går højere end nogen nuværende
-// rating), så den må ikke skaleres efter hvor bestanden tilfældigvis ligger —
+// sted: baren viser en MAGNITUDE (og prognose-mærket, som kan ligge højere end
+// nogen nuværende rating), så den må ikke skaleres efter hvor bestanden tilfældigvis ligger —
 // ellers flytter en rytters bar sig fordi ANDRE ryttere har ændret sig, hvilket
 // er præcis den egenskab omlægningen fjernede fra selve ratingen.
 //
@@ -72,30 +71,50 @@ function Eyebrow({ children }) {
 // modsigelse: radaren sammenligner otte rollers FORM mod hinanden på én
 // rytter, hvor et fælles LINEÆRT 0-99-domæne enten ville klemme polygonen
 // sammen til en prik for de fleste (spændet mellem en typisk lav akse og
-// spillets loft er en faktor ~28) eller klampe toppen falsk. Baren her
-// sammenligner niveau mod loft på én lineær akse hvor loftet skal kunne
-// være med, og der er kun én værdi pr. rytter, ikke otte samtidig, så
+// toppen er en faktor ~28) eller klampe toppen falsk. Baren her
+// sammenligner niveau mod prognosen på én lineær akse, og der er kun én værdi pr. rytter, ikke otte samtidig, så
 // samme spænd-problem opstår ikke her.
 const BAR_SCALE_MAX = 99;
 const barPct = (v) => `${(Math.max(0, Math.min(BAR_SCALE_MAX, v)) / BAR_SCALE_MAX) * 100}%`;
 
-// Én ryttertype-række: navn · bar (nu-fyld + skraveret prognose-bånd) · nu / prognose-tal.
-// #3746: progLo/progHi er prognose-båndets navn; ceilLo/ceilHi er en alias
-// (samme tal) for ældre klient-cache — se backend/routes/api.js.
-function TypeRow({ typeKey, now, progLo, progHi, label }) {
+// #6110 (ejer 23/11): ét prognosetal pr. type, intet bånd. Serveren sender `prog`, regnet
+// med samme regel som den samlede prognose på kortet. Ældre svar uden feltet (kontakten
+// slukket, akademiets sidste trin) har kun båndet; dér vises båndets midte som ét tal.
+// #3746: progLo/progHi er båndets navn; ceilLo/ceilHi er en alias for ældre klient-cache.
+function typePrognosis(row) {
+  if (Number.isFinite(row?.prog)) return row.prog;
+  const lo = row?.progLo ?? row?.ceilLo;
+  const hi = row?.progHi ?? row?.ceilHi;
+  return Number.isFinite(lo) && Number.isFinite(hi) ? Math.round((lo + hi) / 2) : null;
+}
+
+// Bar: fyldt til niveauet i dag og ét mærke ved prognosen.
+function PrognosisBar({ now, prog, height }) {
   return (
-    <div className="flex items-center gap-3" data-type={typeKey}>
-      <span className="w-[110px] shrink-0 text-[12px] text-cz-2 truncate">{label}</span>
-      <div className="relative flex-1 h-[7px] rounded-full bg-cz-subtle overflow-hidden" aria-hidden="true">
+    <div className={`relative ${height}`} aria-hidden="true">
+      <div className="absolute inset-0 rounded-full bg-cz-subtle overflow-hidden">
         <div className="absolute inset-y-0 left-0 bg-cz-accent rounded-full" style={{ width: barPct(now) }} />
-        <div
-          className="absolute inset-y-0 bg-cz-accent/25 border-x border-cz-accent/50"
-          style={{ left: barPct(progLo), width: `calc(${barPct(progHi)} - ${barPct(progLo)})` }}
-        />
       </div>
-      <span className="w-[86px] shrink-0 text-right font-mono tabular-nums text-2xs">
+      {prog != null && (
+        <div
+          className="absolute -top-[2px] -bottom-[2px] w-[2px] -translate-x-1/2 rounded-full bg-cz-1"
+          style={{ left: barPct(prog) }}
+          data-prognosis-mark
+        />
+      )}
+    </div>
+  );
+}
+
+// Én ryttertype-række: navn · bar (nu-fyld + prognose-mærke) · nu / prognose-tal.
+function TypeRow({ typeKey, now, prog, label }) {
+  return (
+    <div className="flex items-center gap-3" data-type={typeKey} data-prog={prog ?? undefined}>
+      <span className="w-[110px] shrink-0 text-[12px] text-cz-2 truncate">{label}</span>
+      <div className="flex-1"><PrognosisBar now={now} prog={prog} height="h-[7px]" /></div>
+      <span className="w-[64px] shrink-0 text-right font-mono tabular-nums text-2xs">
         <span className="text-cz-1 font-bold">{now}</span>
-        <span className="text-cz-3"> · {progLo}–{progHi}</span>
+        {prog != null && <span className="text-cz-3"> · {prog}</span>}
       </span>
     </div>
   );
@@ -105,42 +124,112 @@ function TypeRow({ typeKey, now, progLo, progHi, label }) {
 // svaret på "hvor god er han, og hvor god kan han blive". Ratingen bruger den
 // DELTE statPlateStyle, så tallet her og tallet i heroen er samme plade — de er
 // samme tal, og må ikke kunne se forskellige ud.
-// #3746: progLo/progHi + progressionLabel — se TypeRow.
+// #6110: `prog` + progressionLabel, se TypeRow.
 // #5435: `extra` = anlæggets anden rolle, vist inde i samme sektion.
-function PrimaryTypeRow({ typeKey, now, progLo, progHi, label, roleLabel, progressionLabel, extra = null }) {
+function PrimaryTypeRow({ typeKey, now, prog, label, roleLabel, progressionLabel, extra = null }) {
   return (
-    <div data-type={typeKey} className="border-b border-cz-border pb-3.5 mb-3.5">
+    <div data-type={typeKey} data-prog={prog ?? undefined} className="border-b border-cz-border pb-3.5 mb-3.5">
       <span className="font-mono text-3xs font-bold uppercase tracking-[0.12em] text-cz-3">
         {roleLabel}
       </span>
       <div className="flex items-center gap-3 mt-1.5">
         <span
-          className="inline-flex items-center justify-center min-w-[42px] h-[32px] px-2 rounded-cz font-display text-[19px] tabular-nums"
+          className="inline-flex items-center justify-center min-w-[42px] h-[32px] px-2 rounded-cz font-data text-[17px] font-semibold tabular-nums"
           style={statPlateStyle(now)}
         >
           {now}
         </span>
-        <span className="font-display text-[19px] leading-none tracking-[0.02em] uppercase text-cz-1">
+        <span className="text-[15px] font-semibold leading-tight text-cz-1">
           {label}
         </span>
-        <span className="ms-auto text-right">
-          <span className="block font-mono text-3xs uppercase tracking-[0.12em] text-cz-3">
-            {progressionLabel}
+        {prog != null && (
+          <span className="ms-auto text-right">
+            <span className="block font-mono text-3xs uppercase tracking-[0.12em] text-cz-3">
+              {progressionLabel}
+            </span>
+            <span className="block font-mono tabular-nums text-[15px] text-cz-1 mt-0.5">
+              {prog}
+            </span>
           </span>
-          <span className="block font-mono tabular-nums text-[15px] text-cz-1 mt-0.5">
-            {progLo}–{progHi}
-          </span>
-        </span>
+        )}
       </div>
-      <div className="relative h-[11px] rounded-full bg-cz-subtle overflow-hidden mt-2.5" aria-hidden="true">
-        <div className="absolute inset-y-0 left-0 bg-cz-accent rounded-full" style={{ width: barPct(now) }} />
-        <div
-          className="absolute inset-y-0 bg-cz-accent/25 border-x border-cz-accent/50"
-          style={{ left: barPct(progLo), width: `calc(${barPct(progHi)} - ${barPct(progLo)})` }}
-        />
-      </div>
+      <div className="mt-2.5"><PrognosisBar now={now} prog={prog} height="h-[11px]" /></div>
       {extra}
     </div>
+  );
+}
+
+function RolePrognosis({ types, primaryKey, secondaryKey, children = /** @type {import("react").ReactNode} */ (null) }) {
+  const { t } = useTranslation("rider");
+  const { t: tTypes } = useTranslation("riderTypes");
+  const orderedTypes = TYPE_ORDER
+    .map((key) => types?.find((x) => x.key === key))
+    .filter(Boolean);
+  // #3666 spec §D4: rytterens egen rolle løftes ud og vises stort; resten er
+  // kontekst. `primaryKey` kommer fra serveren (rytterens archetype_draw), ikke
+  // fra "hvilken rolle scorer højest" — en rytter må ikke skifte identitet fordi
+  // et estimat bevægede sig. Mangler den (ældre payload), falder kortet tilbage
+  // til den flade liste af otte, som før.
+  const primaryRow = primaryKey ? orderedTypes.find((r) => r.key === primaryKey) : null;
+  if (!orderedTypes.length) return null;
+
+  // #5435 (D-049, spec §2): listen deles i anlæggets to roller ("His natural
+  // roles") og de seks andre, og loft-tallene er ude (ejer 21/9). Den
+  // naturlige sekundærrolle er rytterens persisterede
+  // secondary_type — samme kilde som badget, så de to aldrig er uenige.
+  const naturalSecondaryRow = primaryRow && secondaryKey && secondaryKey !== primaryRow.key
+    ? orderedTypes.find((r) => r.key === secondaryKey) ?? null
+    : null;
+  const secondaryRows = primaryRow
+    ? orderedTypes.filter((r) => r.key !== primaryRow.key && r.key !== naturalSecondaryRow?.key)
+    : orderedTypes;
+  return (
+    <SectionCard>
+      <div className="flex items-baseline justify-between gap-2 mb-3">
+        <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0">
+          {t("profile.scouting.typesTitle")}
+        </h3>
+        <span className="text-3xs text-cz-3">
+          {t("profile.scouting.typesSubtitleNoLoft")}
+        </span>
+      </div>
+      {primaryRow && (
+        <PrimaryTypeRow
+          typeKey={primaryRow.key}
+          now={primaryRow.now}
+          prog={typePrognosis(primaryRow)}
+          label={tTypes(`types.${primaryRow.key}`)}
+          roleLabel={t("profile.scouting.naturalRolesLabel")}
+          extra={naturalSecondaryRow && (
+            <div className="mt-3" data-testid="scouting-natural-secondary">
+              <TypeRow typeKey={naturalSecondaryRow.key} now={naturalSecondaryRow.now}
+                prog={typePrognosis(naturalSecondaryRow)}
+                label={tTypes(`types.${naturalSecondaryRow.key}`)} />
+            </div>
+          )}
+          progressionLabel={t("profile.scouting.primaryProgressionLabel")}
+        />
+      )}
+      {primaryRow && secondaryRows.length > 0 && (
+        <span className="block font-mono text-3xs font-bold uppercase tracking-[0.12em] text-cz-3 mb-2">
+          {t("profile.scouting.otherRolesNaturalLabel")}
+        </span>
+      )}
+      {primaryRow && secondaryRows.length > 0 && (
+        <p className="text-cz-3 text-3xs mt-0 mb-2">{t("profile.scouting.otherRolesNote")}</p>
+      )}
+      <div className="space-y-2">
+        {secondaryRows.map((row) => (
+          <TypeRow key={row.key} typeKey={row.key} now={row.now}
+            prog={typePrognosis(row)}
+            label={tTypes(`types.${row.key}`)} />
+        ))}
+      </div>
+      <p className="text-cz-3 text-3xs mt-3 mb-0">
+        {t("profile.scouting.typesLegendNoLoft")}
+      </p>
+      {children}
+    </SectionCard>
   );
 }
 
@@ -207,12 +296,23 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
     : scoutMeta?.isDefault === false
       ? t("scouting:potentialEstimate.builtOnNamed", { count: looks, name: scoutMeta.name, tier: scoutMeta.tier })
       : t("scouting:potentialEstimate.builtOnDefault", { count: looks, overall: scoutMeta?.overall ?? "—" });
+  // #8523: egne ryttere får den samlede prognose under skønnet (samme kilde som Udvikling).
+  const prognosisView = prognosisViewOf(report);
   return (
     <SectionCard>
       <div data-testid="scouting-estimate-card">
+        <div className="mb-2 font-mono text-3xs font-bold uppercase tracking-[0.12em] text-cz-3">
+          <PotentialLabel />
+        </div>
         <PotentialEstimate view={view} size="report" />
         <div className="mt-3.5"><CertaintyMeter certainty={view.certainty} /></div>
         <dl className="m-0 mt-3">
+          {prognosisView && (
+            <div className="flex items-baseline justify-between gap-4 border-t border-cz-border py-2.5" data-testid="scouting-prognosis-row">
+              <dt className="text-[12.5px] text-cz-2" title={t("riders:potentialNumber.prognosisTitle")}>{t("riders:potentialNumber.prognosis")}</dt>
+              <dd className="m-0 text-right text-[12.5px] text-cz-1"><PrognosisValue view={prognosisView} /></dd>
+            </div>
+          )}
           <div className="flex items-baseline justify-between gap-4 border-t border-cz-border py-2.5">
             <dt className="text-[12.5px] text-cz-2">{t("scouting:potentialEstimate.builtOnLabel")}</dt>
             <dd className="m-0 text-right text-[12.5px] text-cz-1 tabular-nums">{builtOn}</dd>
@@ -231,9 +331,25 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
   );
 }
 
+// #6110: skønnet er kortet, og prognosen pr. ryttertype står under det igen, for egne og
+// scoutede ryttere: ét tal pr. type med samme regel som den samlede prognose. Serveren
+// sender kun listen, når der er noget at vise; uscoutede, skjulte og AI-holdets ryttere har ingen.
+export function EstimateReport({ view, report, rider, canLookAgain, scoutAction, t, lang }) {
+  return (
+    <div className="space-y-3">
+      <EstimateCard view={view} report={report} canLookAgain={canLookAgain} scoutAction={scoutAction} t={t} />
+      {report.types?.length > 0 && (
+        <RolePrognosis types={report.types} primaryKey={report.primaryKey} secondaryKey={rider?.secondary_type}>
+          <p className="text-cz-3 text-3xs mt-1.5 mb-0" data-testid="scouting-types-pace-note">{t("profile.scouting.typesPaceNote")}</p>
+          {report.precision && <PrecisionNote precision={report.precision} t={t} lang={lang} />}
+        </RolePrognosis>
+      )}
+    </div>
+  );
+}
+
 export default function RiderScoutingTab({ rider, scouting }) {
   const { t, i18n } = useTranslation("rider");
-  const { t: tTypes } = useTranslation("riderTypes");
   const [report, setReport] = useState(/** @type {any} */ (null));   // null = loader, ellers payload
   const [failed, setFailed] = useState(false);
   // #2465: scout() returnerer eksplicit {ok, error} — handlingen koster CZ$, så en
@@ -392,12 +508,14 @@ export default function RiderScoutingTab({ rider, scouting }) {
   if (estimateView && !estimateView.hidden) {
     return (
       <EstimateCopyGate>
-        <EstimateCard
+        <EstimateReport
           view={estimateView}
           report={report}
+          rider={rider}
           canLookAgain={!report.own && level < maxLevel}
           scoutAction={<>{scoutButton("scouting.rescout")}{scoutErrorLine}</>}
           t={t}
+          lang={i18n.language}
         />
       </EstimateCopyGate>
     );
@@ -412,17 +530,31 @@ export default function RiderScoutingTab({ rider, scouting }) {
   }
 
   if (!estimateView && report.academyPrognosis) {
+    if (report.academyPrognosis.stage === "final" && report.types?.length) {
+      return <RolePrognosis types={report.types} primaryKey={report.primaryKey} secondaryKey={rider?.secondary_type} />;
+    }
     return <SectionCard><AcademyScoutingPrognosis prognosis={report.academyPrognosis} /></SectionCard>;
   }
 
+  // #8523: AI-holdenes ryttere kan ikke scoutes. "?" og forklaringen, ingen knap.
+  if (estimateView?.hidden && estimateView.reason === "aiTeam") {
+    return (
+      <SectionCard>
+        <Eyebrow>{t("profile.scouting.eyebrowOther")}</Eyebrow>
+        <div className="mt-2"><PotentialEstimate view={estimateView} size="report" /></div>
+        <p className="text-cz-2 text-[12.5px] leading-[1.55] mt-2 mb-0 max-w-prose" data-testid="scouting-ai-team">
+          {t("riders:potentialNumber.aiTeamTitle")}
+        </p>
+      </SectionCard>
+    );
+  }
+
   // FØR: uscoutet, ikke-egen rytter — intet potentiale, kun invitationen.
+  // Ejer 12/11 (#7932): Scout-knappen er budskabet; ingen overskrift "Ikke scoutet".
   if (report.hidden || estimateView?.hidden) {
     return (
       <SectionCard>
         <Eyebrow>{t("profile.scouting.eyebrowOther")}</Eyebrow>
-        <h3 className="font-display text-[17px] leading-none tracking-[0.02em] uppercase text-cz-1 m-0 mt-2">
-          {t("profile.scouting.notScoutedTitle")}
-        </h3>
         <p className="text-cz-2 text-[12.5px] leading-[1.55] mt-2 mb-3 max-w-prose">
           {t("profile.scouting.notScoutedBody")}
         </p>
@@ -437,29 +569,11 @@ export default function RiderScoutingTab({ rider, scouting }) {
   }
 
   const { verdict, types, stars, own, scout: scoutMeta, precision, primaryKey } = report;
-  const orderedTypes = TYPE_ORDER
-    .map((key) => types?.find((x) => x.key === key))
-    .filter(Boolean);
-  // #3666 spec §D4: rytterens egen rolle løftes ud og vises stort; resten er
-  // kontekst. `primaryKey` kommer fra serveren (rytterens archetype_draw), ikke
-  // fra "hvilken rolle scorer højest" — en rytter må ikke skifte identitet fordi
-  // et estimat bevægede sig. Mangler den (ældre payload), falder kortet tilbage
-  // til den flade liste af otte, som før.
-  const primaryRow = primaryKey ? orderedTypes.find((r) => r.key === primaryKey) : null;
+  const primaryRow = primaryKey ? types?.find((r) => r.key === primaryKey) : null;
   // #6853: det store potentiale-tal står på serverens valgte rolle (bedste
   // rolle) — samme tal som Mit hold og akademiet.
   const potentialRow = potentialRowFromReport(report) ?? primaryRow;
   const potentialShown = potentialFromReport(report);
-  // #5435 (D-049, spec §2): listen deles i anlæggets to roller ("His natural
-  // roles") og de seks andre, og loft-tallene er ude (ejer 21/9). Den
-  // naturlige sekundærrolle er rytterens persisterede
-  // secondary_type — samme kilde som badget, så de to aldrig er uenige.
-  const naturalSecondaryRow = primaryRow && rider?.secondary_type && rider.secondary_type !== primaryRow.key
-    ? orderedTypes.find((r) => r.key === rider.secondary_type) ?? null
-    : null;
-  const secondaryRows = primaryRow
-    ? orderedTypes.filter((r) => r.key !== primaryRow.key && r.key !== naturalSecondaryRow?.key)
-    : orderedTypes;
   // Ukendt/manglende scout-provenance (fx ældre klient-cache) degraderer sikkert
   // til "default"-linjen frem for at interpolere undefined navn/tier.
   const isDefaultScout = scoutMeta?.isDefault !== false;
@@ -482,7 +596,7 @@ export default function RiderScoutingTab({ rider, scouting }) {
                 : t("profile.scouting.provenanceNamed", { name: scoutMeta?.name, tier: scoutMeta?.tier })}
             </p>
             <div className="flex items-center gap-2.5 mt-2 flex-wrap">
-              <h3 className="font-display text-[21px] leading-none tracking-[0.02em] uppercase text-cz-1 m-0">
+              <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0">
                 {verdict ? t(`profile.scouting.headline_${verdict.headlineKey}`) : t("profile.scouting.capsMissingTitle")}
               </h3>
               {verdict && (
@@ -580,67 +694,10 @@ export default function RiderScoutingTab({ rider, scouting }) {
         )}
       </SectionCard>
 
-      {/* Prognose pr. ryttertype — nu + skraveret prognose-bånd. */}
-      {orderedTypes.length > 0 && (
-        <SectionCard>
-          <div className="flex items-baseline justify-between gap-2 mb-3">
-            <h3 className="font-display text-[17px] leading-none tracking-[0.02em] uppercase text-cz-1 m-0">
-              {t("profile.scouting.typesTitle")}
-            </h3>
-            <span className="text-3xs text-cz-3">
-              {t("profile.scouting.typesSubtitleNoLoft")}
-            </span>
-          </div>
-          {primaryRow && (
-            <PrimaryTypeRow
-              typeKey={primaryRow.key}
-              now={primaryRow.now}
-              progLo={primaryRow.progLo ?? primaryRow.ceilLo}
-              progHi={primaryRow.progHi ?? primaryRow.ceilHi}
-              label={tTypes(`types.${primaryRow.key}`)}
-              roleLabel={t("profile.scouting.naturalRolesLabel")}
-              extra={naturalSecondaryRow && (
-                <div className="mt-3" data-testid="scouting-natural-secondary">
-                  <TypeRow typeKey={naturalSecondaryRow.key} now={naturalSecondaryRow.now}
-                    progLo={naturalSecondaryRow.progLo ?? naturalSecondaryRow.ceilLo}
-                    progHi={naturalSecondaryRow.progHi ?? naturalSecondaryRow.ceilHi}
-                    label={tTypes(`types.${naturalSecondaryRow.key}`)} />
-                </div>
-              )}
-              progressionLabel={t("profile.scouting.primaryProgressionLabel")}
-            />
-          )}
-          {primaryRow && secondaryRows.length > 0 && (
-            <span className="block font-mono text-3xs font-bold uppercase tracking-[0.12em] text-cz-3 mb-2">
-              {t("profile.scouting.otherRolesNaturalLabel")}
-            </span>
-          )}
-          {primaryRow && secondaryRows.length > 0 && (
-            <p className="text-cz-3 text-3xs mt-0 mb-2">{t("profile.scouting.otherRolesNote")}</p>
-          )}
-          <div className="space-y-2">
-            {secondaryRows.map((row) => (
-              <TypeRow key={row.key} typeKey={row.key} now={row.now}
-                progLo={row.progLo ?? row.ceilLo} progHi={row.progHi ?? row.ceilHi}
-                label={tTypes(`types.${row.key}`)} />
-            ))}
-          </div>
-          <p className="text-cz-3 text-3xs mt-3 mb-0">
-            {t("profile.scouting.typesLegendNoLoft")}
-          </p>
-          {/* #3334: den forklaring der var savnet i nosyaras sag — hvorfor
-              båndet kan se anderledes ud fra én visning til den næste, og at
-              rytterens egne evner aldrig er berørt af det. */}
-          <p className="text-cz-3 text-3xs mt-1.5 mb-0">{t("profile.scouting.recalcNote")}</p>
-          {/* #3671: hvad køber det næste scout-niveau egentlig? Knappen har hidtil
-              lovet at scouting "snævrer estimatet ind" og taget 1.000 CZ$, uden at
-              kunne vide om spillerens chefscout kan levere en indsnævring. Med det
-              gamle absolutte gulv var svaret for 150 af 203 menneskehold: nul.
-              Linjen siger nu tallet højt — og ved loftet siger den hvad der ER
-              vejen frem (en bedre chefscout), i stedet for at tie. */}
-          {precision && <PrecisionNote precision={precision} t={t} lang={i18n.language} />}
-        </SectionCard>
-      )}
+      <RolePrognosis types={types} primaryKey={primaryKey} secondaryKey={rider?.secondary_type}>
+        <p className="text-cz-3 text-3xs mt-1.5 mb-0">{t("profile.scouting.recalcNote")}</p>
+        {precision && <PrecisionNote precision={precision} t={t} lang={i18n.language} />}
+      </RolePrognosis>
 
       {report.capsMissing && (
         <SectionCard>

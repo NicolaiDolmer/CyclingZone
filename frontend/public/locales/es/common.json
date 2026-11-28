@@ -53,7 +53,7 @@
   },
   "sidebar": {
     "balance": "Saldo",
-    "balanceTooltip": "CZ$ es la moneda del juego. La ganas jugando y no se puede comprar con dinero real.",
+    "balanceTooltip": "Tu saldo disponible es lo que puedes gastar tras descontar lo que tienes bloqueado en las pujas que lideras y en las pujas automáticas activas.",
     "division": "División {division}",
     "divisionTooltip": "Tu nivel de liga. La División 1 es el nivel más alto y la División 4 el de entrada.",
     "onlineNow": "{count} en línea ahora",
@@ -75,6 +75,7 @@
     "save": "Guardar",
     "close": "Cerrar",
     "hide": "Ocultar",
+    "show": "Mostrar",
     "clickToClose": "Haz clic para cerrar",
     "loading": "Cargando…",
     "loadingShort": "…",
@@ -171,7 +172,18 @@
   "table": {
     "fullTable": "Tabla completa",
     "columnsLabel": "Elegir columnas",
-    "moreRight": "Más columnas a la derecha"
+    "moreRight": "Más columnas a la derecha",
+    "titleBar": {
+      "filters": "Filtros",
+      "closeSearch": "Cerrar búsqueda",
+      "columns": "Columnas",
+      "close": "Cerrar",
+      "swapHint": "Toca una columna para añadirla. La que añadiste primero se quita."
+    }
+  },
+  "expectedDivision": {
+    "optionExpected": "División {n} (prevista)",
+    "note": "Se muestra la división {n}, en la que estás ahora. Tu división para la temporada {number} se decide en el cambio de temporada."
   },
   "networkError": "No se puede conectar con el servidor ahora mismo. Comprueba tu conexión e inténtalo de nuevo.",
   "push": {

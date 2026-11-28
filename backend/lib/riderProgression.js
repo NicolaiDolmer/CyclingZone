@@ -21,6 +21,7 @@ import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { abilityMeta } from "./abilityRegistry.js";
 import { CAPS_SHAPING_WEIGHTS } from "./weights/capsShapingWeights.js";
 import { ageForSeason } from "./riderSeasonAge.js";
+import { isXpAgingPercentShape, validateXpAgingPercent, validateXpAgingBrake, agingRateAt } from "./riderWear6110.js";
 
 // ── EJER-JUSTERBARE KONSTANTER (kalibreres i previewRiderProgression.js) ────────
 export const PROGRESSION_CONFIG = Object.freeze({
@@ -636,6 +637,10 @@ export function resolveSeasonRetirement(rider, age, season, cfg = PROGRESSION_CO
 //     mellem sæsoner (ingen migration).
 //   • Pensionen er uændret (samme resolveSeasonRetirement som i dag).
 //   • Lofterne (ability_caps) skrives stadig af motoren som i dag.
+//   • #6110 ejervalg 19/11 (kandidat B): under XP kan sæsonskiftet få en anden cfg
+//     (xpAgingConfig nedenfor, talfilen i private_config): tidligere start
+//     og et valgfrit `late`-fald i teknik og mentale evner fra en sen alder, bremset
+//     som de fysiske. Uden `late` er resultatet bit-identisk med i dag.
 export const AGING_V2_CONFIG = Object.freeze({
   plateauThroughAge: 30,
   declineByYearsPastPlateau: Object.freeze([
@@ -648,6 +653,40 @@ export const AGING_V2_CONFIG = Object.freeze({
   brakeLoadDays: 120,
   hardTrainingDayWeight: 0.5,
 });
+
+// #6110 (ejervalg 19/11): sæsonskiftets cfg under XP. `xpParams` er de validerede
+// XP-params (developmentXp.ts); uden `aging` = null, og sæsonskiftet bruger dagens
+// AGING_V2_CONFIG uændret. Typefaktoren er dagens; bremsen er dagens, medmindre
+// talfilen kalibrerer den (#8531, nedenfor).
+//
+// #8522 (G3a, spec 2026-11-20 §3): har talfilen aldringen i procent-form (kurver,
+// riderWear6110.js), bliver cfg'en `percent`. En ugyldig
+// procent-form kaster: sæsonskiftet venter hellere end at ælde efter en halv model.
+//
+// #8531: talfilens aldring (begge former) kan kalibrere løbsbremsen (brakeLoadDays,
+// hardTrainingDayWeight, riderWear6110.validateXpAgingBrake). Kun de felter, der er
+// sat, erstatter dagens; uden dem er bremsen dagens, bit-identisk. Et ugyldigt felt
+// kaster af samme grund som en ugyldig procent-form.
+export function xpAgingConfig(xpParams) {
+  const aging = xpParams?.aging;
+  if (!aging) return null;
+  if (isXpAgingPercentShape(aging)) {
+    const valid = validateXpAgingPercent(aging);
+    if (!valid) throw new Error("agingXp: invalid percent aging in development_xp_params");
+    // cfg.percent er kun kurverne; bremsen står på cfg'en som i AGING_V2_CONFIG.
+    const { physical, mental, ...brake } = valid;
+    return Object.freeze({ ...AGING_V2_CONFIG, ...brake, percent: Object.freeze({ physical, mental }) });
+  }
+  const brake = validateXpAgingBrake(aging);
+  if (!brake) throw new Error("agingXp: invalid aging brake in development_xp_params");
+  return Object.freeze({
+    ...AGING_V2_CONFIG,
+    plateauThroughAge: aging.plateauThroughAge,
+    declineByYearsPastPlateau: aging.declineByYearsPastPlateau,
+    ...(aging.late ? { late: aging.late } : {}),
+    ...brake,
+  });
+}
 
 // De evner der kan falde med alderen: registrets fysiske evner + brosten.
 // Udledt af evne-registret (ikke en håndholdt liste), så en ny fysisk evne
@@ -716,6 +755,10 @@ export function developRiderSeasonV2(rider, abilities, season, options = {}) {
     next[ability] = Math.round(Number(cur));
   }
 
+  // #8522 (G3a): procent-aldringen under XP har sin egen vej; dagens regel nedenfor
+  // er urørt (frossen golden i riderProgression.test.js).
+  if (cfg.percent) return developPercentAging(rider, next, season, cfg, { age, brake, progressionCfg });
+
   const declining = AGING_V2_DECLINING_ABILITIES.filter((ability) => Number.isFinite(next[ability]));
   const raw = declining.map((ability) => {
     const isSig = signatureFactor(type, ability, progressionCfg) >= 1.0;
@@ -728,20 +771,77 @@ export function developRiderSeasonV2(rider, abilities, season, options = {}) {
 
   const changed = [];
   let totalDrop = 0;
-  declining.forEach((ability, i) => {
-    if (drops[i] <= 0) return;
+  const applyDrops = (abilityList, dropList) => abilityList.forEach((ability, i) => {
+    if (dropList[i] <= 0) return;
     const before = next[ability];
-    const after = clamp(before - drops[i], 0, 99);
+    const after = clamp(before - dropList[i], 0, 99);
     next[ability] = after;
     totalDrop += before - after;
     if (after !== before) changed.push(ability);
   });
+  applyDrops(declining, drops);
+
+  // #6110 ejervalg 19/11: sent fald i teknik og mentale evner, kun når cfg.late er sat
+  // (talfilen under XP). Egen seed, så de fysiske evners afrunding er uændret.
+  const late = cfg.late;
+  if (late && Number.isFinite(age) && age >= late.fromAge) {
+    const lateAbilities = VISIBLE_ABILITIES.filter((ability) =>
+      !AGING_V2_DECLINING_ABILITIES.includes(ability) && Number.isFinite(next[ability]));
+    const lateRaw = lateAbilities.map(() => late.drop * brake);
+    if (lateRaw.reduce((s, d) => s + d, 0) > 0) {
+      applyDrops(lateAbilities, systematicRound(lateRaw, seededUnitMixed(`age2late:${rider.id}:${season}`)));
+    }
+  }
 
   return {
     next,
     changed,
     retirement: resolveSeasonRetirement(rider, age, season, progressionCfg),
     aging: { brake, baseDrop, rawTotal, totalDrop },
+  };
+}
+
+// #8522 (G3a, spec 2026-11-20 §3-4): kroppens aldring i procent ved sæsonskiftet.
+//   • Hver evne taber en andel af sin EGEN værdi, så faldet er proportionalt: de
+//     bedste evner taber flest point, de svage færrest. Derfor ingen typefaktor.
+//   • Andelen glider med kroppens alder i den nye sæson (cfg.percent: to kurver,
+//     riderWear6110.js). De fysiske evner + brosten følger den ene, teknik og de
+//     mentale evner den anden, som taber mindre og senere.
+//   • Belastningen bremser som i dag (agingBrake, seasonDevelopmentLoad.js).
+//   • Brøkerne afrundes systematisk og seedet pr. (rytter, sæson), med hver sin seed
+//     pr. gruppe, så forventningen er præcis den rå brøk.
+// Det tabte bliver slid (motoren gemmer det); her ændres kun evnerne.
+function developPercentAging(rider, next, season, cfg, { age, brake, progressionCfg }) {
+  const physicalRate = agingRateAt(cfg.percent.physical, age);
+  const mentalRate = agingRateAt(cfg.percent.mental, age);
+  const finite = (ability) => Number.isFinite(next[ability]);
+  const groups = [
+    [AGING_V2_DECLINING_ABILITIES.filter(finite), physicalRate, `age3:${rider.id}:${season}`],
+    [VISIBLE_ABILITIES.filter((a) => finite(a) && !AGING_V2_DECLINING_ABILITIES.includes(a)), mentalRate, `age3m:${rider.id}:${season}`],
+  ];
+  const changed = [];
+  let rawTotal = 0;
+  let totalDrop = 0;
+  for (const [abilities, rate, seed] of groups) {
+    const raw = abilities.map((ability) => next[ability] * rate * brake);
+    const sum = raw.reduce((s, d) => s + d, 0);
+    rawTotal += sum;
+    if (!(sum > 0)) continue;
+    const drops = systematicRound(raw, seededUnitMixed(seed));
+    abilities.forEach((ability, i) => {
+      if (drops[i] <= 0) return;
+      const before = next[ability];
+      const after = clamp(before - drops[i], 0, 99);
+      next[ability] = after;
+      totalDrop += before - after;
+      if (after !== before) changed.push(ability);
+    });
+  }
+  return {
+    next,
+    changed,
+    retirement: resolveSeasonRetirement(rider, age, season, progressionCfg),
+    aging: { brake, baseDrop: 0, rawTotal, totalDrop, physicalRate, mentalRate },
   };
 }
 

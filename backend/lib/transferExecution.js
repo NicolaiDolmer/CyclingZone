@@ -11,13 +11,15 @@ import {
   getTeamMarketState,
 } from "./marketUtils.js";
 import { fetchAtRiskCount } from "./squadRiskGuard.js";
-import { countSellerAuctionOutgoing, claimTransferUnderTeamLock, claimSwapUnderTeamLock } from "./autoAccept2176.js"; // #2176
+import { countSellerAuctionOutgoing, claimTransferUnderTeamLock, claimSwapUnderTeamLock, checkAutoAcceptMutation, getOfferAutoAcceptIssue } from "./autoAccept2176.js"; // #2176
 import { applyTransferMarketCommitment6181 } from "./marketCommitment6181.js";
 import { shouldDeferTeamChange } from "./stageRaceTransferDefer.js";
 import { recordRiderOwnershipEvent, RIDER_OWNERSHIP_REASON } from "./riderOwnershipAudit.ts";
 import { buildRiderValueSnapshot, updateDealWithValueSnapshot } from "./dealValueSnapshot.js";
+import { isMarketAtomicPayments2176 } from "./marketBeta2176.ts";
 import { saleEscrowPayment, saleEscrowStatusForDeal, squadRestoreImage } from "./saleEscrowFlow6181.js";
-import { contractOnAcquirePatch } from "./contractSeed.js";
+import { isSaleLockedForDeal, buildSaleLockedSellerNotification } from "./saleEscrowView6181.js";
+import { contractOnAcquirePatch, resolveContractSeasonNumber } from "./contractSeed.js";
 import { resolvePendingGraduationOnSale } from "./academyGraduation.js";
 import { seniorSquadPatch } from "./squads.js";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
@@ -79,17 +81,11 @@ async function fetchActiveSeasonId(supabase) {
   return data?.id ?? null;
 }
 
-// #1309 kontrakt-on-acquire: aktiv sæson-number til contract_end_season-beregning.
-// Default 1 hvis ingen aktiv sæson er registreret (edge-case).
+// #1309 kontrakt-on-acquire: sæson-number til contract_end_season-beregning.
+// #7138 (ejer 26/11): i sæsonpausen er den kommende sæson ankeret. Før faldt en
+// handel i pausen tilbage til sæson 1 og fik en kontrakt, der allerede var udløbet.
 async function fetchActiveSeasonNumber(supabase) {
-  const { data } = await supabase
-    .from("seasons")
-    .select("number")
-    .eq("status", "active")
-    .order("number", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return data?.number ?? 1;
+  return resolveContractSeasonNumber(supabase);
 }
 
 function success(payload) {
@@ -397,6 +393,19 @@ function describeSwapIssue(issue, { offered, requested }) {
   const requestedName = `${requested.firstname} ${requested.lastname}`;
   const cancelTitle = { notificationTitle: "Swap cancelled", notificationTitleCode: "notif.transfer.issue.swapTitle" };
 
+  if (issue.code === "swap_club_roster_full" || issue.code === "swap_pending_registration") {
+    const pending = issue.code === "swap_pending_registration";
+    const error = pending
+      ? "Wait for the earlier rider move to be registered before proposing this swap again."
+      : "One of the clubs has no free places for this swap.";
+    return {
+      ...cancelTitle,
+      error,
+      notificationMessage: error,
+      notificationMessageCode: pending ? "notif.transfer.issue.swapPendingRegistration" : "notif.transfer.issue.swapClubRosterFull",
+    };
+  }
+
   if (issue.code === "offered_rider_moved") {
     return {
       error: "Your offered rider is no longer on your team. The swap was cancelled",
@@ -435,6 +444,14 @@ function describeSwapIssue(issue, { offered, requested }) {
     notificationParams: { offeredName, requestedName },
   };
 }
+
+const clubRosterFull = {
+  error: "The buying club has no free places. Sell or release a rider first.",
+  notificationTitle: "Transfer cancelled",
+  notificationTitleCode: "notif.transfer.issue.title",
+  notificationMessage: "The buying club has no free places. Sell or release a rider first.",
+  notificationMessageCode: "notif.transfer.issue.clubRosterFull",
+};
 
 // #2174 · Byg notify-metadata fra en describe*-issue-payload.
 function issueNotificationMetadata(message, riderId = null) {
@@ -575,12 +592,106 @@ async function executeTransferOffer(supabase, offer, { logActivity = NOOP, notif
   // ellers bestå igen (refusionen fjerner parkeringen), og sælger ville blive
   // krediteret, mens køberens træk springes over som dublet. Så går handlen i
   // stale-grenen i stedet: intet flyttes, ingen betaler.
+  const actorType = auditCtx?.actorType || FINANCE_ACTOR_TYPE.CRON;
+  const actorId = auditCtx?.actorId || null;
+  const transferSeasonId = await fetchActiveSeasonId(supabase);
+  const transferBuyerPayment = {
+    teamId: offer.buyer_team_id,
+    delta: -price,
+    payload: {
+      type: "transfer_out",
+      amount: -price,
+      description: `Købt ${rider.firstname} ${rider.lastname} via transfer`,
+      metadata: {
+        code: "tx.transferBuy",
+        params: { riderName: `${rider.firstname} ${rider.lastname}` },
+      },
+      season_id: transferSeasonId,
+      actor_type: actorType,
+      actor_id: actorId,
+      source_path: "transferExecution.executeTransferOffer.buyer",
+      reason_code: FINANCE_REASON.TRANSFER_PURCHASE,
+      related_entity_type: FINANCE_RELATED_ENTITY.TRANSFER,
+      related_entity_id: offer.id,
+      idempotency_key: `transfer_buyer:${offer.id}`,
+    },
+  };
+  const transferSellerPayment = {
+    teamId: offer.seller_team_id,
+    delta: price,
+    payload: {
+      type: "transfer_in",
+      amount: price,
+      description: `Solgt ${rider.firstname} ${rider.lastname} via transfer`,
+      metadata: {
+        code: "tx.transferSell",
+        params: { riderName: `${rider.firstname} ${rider.lastname}` },
+      },
+      season_id: transferSeasonId,
+      actor_type: actorType,
+      actor_id: actorId,
+      source_path: "transferExecution.executeTransferOffer.seller",
+      reason_code: FINANCE_REASON.TRANSFER_SALE,
+      related_entity_type: FINANCE_RELATED_ENTITY.TRANSFER,
+      related_entity_id: offer.id,
+      idempotency_key: `transfer_seller:${offer.id}`,
+    },
+  };
+
+  const riderRestore = squadRestoreImage(rider, graduatePatch);
   const priorSaleEscrow = await saleEscrowStatusForDeal(supabase, { dealType: "transfer", dealId: offer.id });
-  const lockedClaim = priorSaleEscrow === "refunded" ? null : await claimTransferUnderTeamLock(supabase, {
-    riderId: rider.id, sellerTeamId: offer.seller_team_id, buyerTeamId: offer.buyer_team_id,
-    deferRegistration, now, acquirePatch: { ...transferContractPatch, ...graduatePatch },
-    activeSeasonNumber, maxRiders: buyerState.squad_limits.max,
-  });
+  let lockedClaim, movedRider;
+  try {
+    lockedClaim = priorSaleEscrow === "refunded" ? null : await claimTransferUnderTeamLock(supabase, {
+      riderId: rider.id, sellerTeamId: offer.seller_team_id, buyerTeamId: offer.buyer_team_id,
+      deferRegistration, now, acquirePatch: { ...transferContractPatch, ...graduatePatch },
+      activeSeasonNumber, maxRiders: buyerState.squad_limits.max, price, dealId: offer.id,
+      buyerPayload: transferBuyerPayment.payload, sellerPayload: transferSellerPayment.payload,
+      marketBeta: await isMarketAtomicPayments2176(supabase),
+      riderRestore: riderRestore ? { [rider.id]: riderRestore } : {},
+    });
+    if (!lockedClaim?.issue && !lockedClaim?.boundary) {
+      movedRider = priorSaleEscrow === "refunded"
+        ? null
+        : lockedClaim ? lockedClaim.data : deferRegistration
+        ? await expectMaybeSingle(
+            supabase
+              .from("riders")
+              .update({ pending_team_id: offer.buyer_team_id, updated_at: now.toISOString(), ...transferContractPatch, ...graduatePatch })
+              .eq("id", rider.id)
+              .eq("team_id", offer.seller_team_id)
+              .is("pending_team_id", null)
+              .select("id")
+          )
+        : await expectMaybeSingle(
+            supabase
+              .from("riders")
+              .update({
+                team_id: offer.buyer_team_id,
+                pending_team_id: null,
+                acquired_at: now.toISOString(),
+                ...transferContractPatch,
+                ...graduatePatch,
+              })
+              .eq("id", rider.id)
+              .eq("team_id", offer.seller_team_id)
+              // #6181: en allerede solgt, ventende rytter kan ikke sælges igen.
+              .is("pending_team_id", null)
+              .select("id")
+          );
+    }
+  } catch (error) {
+    if (error && typeof error === "object" && "message" in error && error.message === "club_roster_full") {
+      return failure(409, clubRosterFull.error, "club_roster_full");
+    }
+    if (error && typeof error === "object" && "message" in error && error.message === "squad_full") {
+      lockedClaim = { issue: { code: "buyer_squad_full", maxRiders: buyerState.squad_limits.max } };
+    } else {
+      throw error;
+    }
+  }
+
+  if (lockedClaim?.boundary) return failure(409, undefined, "offer_at_auto_accept_price", { errorParams: lockedClaim.boundary.body.errorParams });
   if (lockedClaim?.issue) {
     const claimIssue = lockedClaim.issue;
     const message = describeTransferIssue(claimIssue, { rider, buyerState, sellerState });
@@ -590,35 +701,6 @@ async function executeTransferOffer(supabase, offer, { logActivity = NOOP, notif
     await notifyTeamOwner(offer.seller_team_id, "transfer_offer_rejected", message.notificationTitle, message.notificationMessage, offer.id, issueMeta);
     return failure(400, message.error, claimIssue.code, "errorParams" in message ? { errorParams: message.errorParams } : {});
   }
-  const movedRider = priorSaleEscrow === "refunded"
-    ? null
-    : lockedClaim ? lockedClaim.data : deferRegistration
-    ? await expectMaybeSingle(
-        supabase
-          .from("riders")
-          .update({ pending_team_id: offer.buyer_team_id, updated_at: now.toISOString(), ...transferContractPatch, ...graduatePatch })
-          .eq("id", rider.id)
-          .eq("team_id", offer.seller_team_id)
-          .is("pending_team_id", null)
-          .select("id")
-      )
-    : await expectMaybeSingle(
-        supabase
-          .from("riders")
-          .update({
-            team_id: offer.buyer_team_id,
-            pending_team_id: null,
-            acquired_at: now.toISOString(),
-            ...transferContractPatch,
-            ...graduatePatch,
-          })
-          .eq("id", rider.id)
-          .eq("team_id", offer.seller_team_id)
-          // #6181: en allerede solgt, ventende rytter kan ikke sælges igen.
-          .is("pending_team_id", null)
-          .select("id")
-      );
-
   if (!movedRider) {
     await withdrawTransferOffer(supabase, offer.id);
     const stalePayload = buildTransferStaleCancelledNotification({
@@ -673,53 +755,12 @@ async function executeTransferOffer(supabase, offer, { logActivity = NOOP, notif
   // cron fra flushWindowPendingOffers). season_id sættes eksplicit fra activeSeason.
   // #19: idempotency_key + allowDuplicate så betalingen aldrig bogføres to gange,
   // uanset hvor mange gange recorden behandles.
-  const actorType = auditCtx?.actorType || FINANCE_ACTOR_TYPE.CRON;
-  const actorId = auditCtx?.actorId || null;
-  const transferSeasonId = await fetchActiveSeasonId(supabase);
-  // #6181: parkeret + sale_escrow_enabled → saelgers penge laases til holdskiftet.
-  const transferPayment = await saleEscrowPayment(supabase, { parked: deferRegistration, dealType: "transfer", dealId: offer.id, riderIds: [rider.id], targetTeamIds: [offer.buyer_team_id], priorEscrow: priorSaleEscrow, riderRestore: [squadRestoreImage(rider, graduatePatch)] });
-  await transferPayment.incrementBalanceWithAudit(supabase, {
-    teamId: offer.buyer_team_id,
-    delta: -price,
-    payload: {
-      type: "transfer_out",
-      amount: -price,
-      description: `Købt ${rider.firstname} ${rider.lastname} via transfer`,
-      metadata: {
-        code: "tx.transferBuy",
-        params: { riderName: `${rider.firstname} ${rider.lastname}` },
-      },
-      season_id: transferSeasonId,
-      actor_type: actorType,
-      actor_id: actorId,
-      source_path: "transferExecution.executeTransferOffer.buyer",
-      reason_code: FINANCE_REASON.TRANSFER_PURCHASE,
-      related_entity_type: FINANCE_RELATED_ENTITY.TRANSFER,
-      related_entity_id: offer.id,
-      idempotency_key: `transfer_buyer:${offer.id}`,
-    },
-  }, { allowDuplicate: true });
-  await transferPayment.incrementBalanceWithAudit(supabase, {
-    teamId: offer.seller_team_id,
-    delta: price,
-    payload: {
-      type: "transfer_in",
-      amount: price,
-      description: `Solgt ${rider.firstname} ${rider.lastname} via transfer`,
-      metadata: {
-        code: "tx.transferSell",
-        params: { riderName: `${rider.firstname} ${rider.lastname}` },
-      },
-      season_id: transferSeasonId,
-      actor_type: actorType,
-      actor_id: actorId,
-      source_path: "transferExecution.executeTransferOffer.seller",
-      reason_code: FINANCE_REASON.TRANSFER_SALE,
-      related_entity_type: FINANCE_RELATED_ENTITY.TRANSFER,
-      related_entity_id: offer.id,
-      idempotency_key: `transfer_seller:${offer.id}`,
-    },
-  }, { allowDuplicate: true });
+  // A7: the RPC explicitly reports payment; legacy/off still uses the original adapter.
+  if (!lockedClaim?.paymentHandled) {
+    const transferPayment = await saleEscrowPayment(supabase, { parked: deferRegistration, dealType: "transfer", dealId: offer.id, riderIds: [rider.id], targetTeamIds: [offer.buyer_team_id], priorEscrow: priorSaleEscrow, riderRestore: [riderRestore] });
+    await transferPayment.incrementBalanceWithAudit(supabase, transferBuyerPayment, { allowDuplicate: true });
+    await transferPayment.incrementBalanceWithAudit(supabase, transferSellerPayment, { allowDuplicate: true });
+  }
 
   await closeTransferListingsForRiders(supabase, [rider.id], "sold");
   await withdrawTransferOffersForRiders(supabase, [rider.id], offer.id);
@@ -747,7 +788,11 @@ async function executeTransferOffer(supabase, offer, { logActivity = NOOP, notif
     riderName: `${rider.firstname} ${rider.lastname}`, price, deferred: deferRegistration, riderId: rider.id,
   });
   await notifyTeamOwner(offer.buyer_team_id, completedPayload.type, completedPayload.title, completedPayload.message, offer.id, completedPayload.metadata);
-  await notifyTeamOwner(offer.seller_team_id, completedPayload.type, completedPayload.title, completedPayload.message, offer.id, completedPayload.metadata);
+  // #6181: er saelgers penge laast til holdskiftet, siger saelgerens besked det.
+  const sellerPayload = (await isSaleLockedForDeal(supabase, { parked: deferRegistration, dealType: "transfer", dealId: offer.id }))
+    ? { ...completedPayload, ...buildSaleLockedSellerNotification({ riderName: `${rider.firstname} ${rider.lastname}`, price, riderId: rider.id, titleCode: "notif.transfer.completed.title" }) }
+    : completedPayload;
+  await notifyTeamOwner(offer.seller_team_id, sellerPayload.type, sellerPayload.title, sellerPayload.message, offer.id, sellerPayload.metadata);
 
   await notifyIfContractExpiresThisSeason({
     supabase, teamId: offer.buyer_team_id, seasonNumber: activeSeasonNumber,
@@ -771,7 +816,7 @@ async function executeTransferOffer(supabase, offer, { logActivity = NOOP, notif
 // #19: samme "betal nu, registrér ved åbning"-model som executeTransferOffer.
 // `deferRegistration=true` (vinduet lukket) parkerer begge ryttere på
 // pending_team_id; den generiske pending-flush registrerer dem ved vindue-åbning.
-async function executeSwapOffer(supabase, swap, { notifyTeamOwner = NOOP, notifyDiscordHistory = NOOP, auditCtx = null, deferRegistration = false }) {
+async function executeSwapOffer(supabase, swap, { notifyTeamOwner = NOOP, notifyDiscordHistory = NOOP, auditCtx = null, deferRegistration = false, now = new Date() }) {
   const cash = getSwapCash(swap);
   // #1309: salary/base_value/prize_earnings_bonus med så contract-on-acquire kan
   // afgøre create-if-missing vs. inherit-if-present for BEGGE ryttere.
@@ -841,6 +886,7 @@ async function executeSwapOffer(supabase, swap, { notifyTeamOwner = NOOP, notify
       cooldownAmount: swapCooldownConfig.transferCooldownAmountCzk,
       amount: Math.abs(cash),
       payingTeamCreatedAt: payerState.created_at,
+      now,
     });
     if (!cooldown.allowed) {
       await withdrawSwapOffer(supabase, swap.id);
@@ -875,7 +921,7 @@ async function executeSwapOffer(supabase, swap, { notifyTeamOwner = NOOP, notify
     return failure(400, message.error, issue.code);
   }
 
-  const swapTimestamp = new Date().toISOString();
+  const swapTimestamp = now.toISOString();
   // #1309 kontrakt-on-acquire: hver rytter erhverves af modparten → opret
   // standard-kontrakt hvis kontraktløs; ellers arves den uændret. Ejede swap-
   // ryttere har normalt allerede en kontrakt (→ {}), men patchen er korrekt og
@@ -896,10 +942,6 @@ async function executeSwapOffer(supabase, swap, { notifyTeamOwner = NOOP, notify
   // Rollback-patchen for det FØRSTE ben: præcis den trup-tilstand rytteren
   // havde før byttet. `squad` udelades hvis rækken ikke bar en (kun muligt før
   // migrationen er applied), så vi aldrig skriver undefined over en god værdi.
-  const offeredSquadRestorePatch = {
-    is_academy: offered.is_academy,
-    ...(offered.squad ? { squad: offered.squad } : {}),
-  };
 
   // #19: parkér = sæt pending_team_id på begge ryttere (kræver at ingen af dem
   // allerede er reserveret til en anden handel); registrér = flyt team_id direkte.
@@ -908,35 +950,86 @@ async function executeSwapOffer(supabase, swap, { notifyTeamOwner = NOOP, notify
   // #6181 ejer-krav 1 (#7871): et bytte, hvis escrow er refunderet, er annulleret
   // (se executeTransferOffer): stale-grenen, intet flyttes, ingen betaler. Kun et
   // bytte med kontanter kan have en escrow.
+  const swapDescription = `Byttehandel kontantbetaling: ${offered.firstname} ${offered.lastname} ↔ ${requested.firstname} ${requested.lastname}`;
+  const swapMetadata = {
+    code: "tx.swapCash",
+    params: {
+      offeredName: `${offered.firstname} ${offered.lastname}`,
+      requestedName: `${requested.firstname} ${requested.lastname}`,
+    },
+  };
+  const payerId = cash > 0 ? swap.proposing_team_id : swap.receiving_team_id;
+  const receiverId = cash > 0 ? swap.receiving_team_id : swap.proposing_team_id;
+  const absCash = Math.abs(cash);
+  const swapActorType = auditCtx?.actorType || FINANCE_ACTOR_TYPE.CRON;
+  const swapActorId = auditCtx?.actorId || null;
+  const swapSeasonId = cash !== 0 ? await fetchActiveSeasonId(supabase) : null;
+  const swapPayerPayment = {
+    teamId: payerId,
+    delta: -absCash,
+    payload: {
+      type: "transfer_out",
+      amount: -absCash,
+      description: swapDescription,
+      metadata: swapMetadata,
+      season_id: swapSeasonId,
+      actor_type: swapActorType,
+      actor_id: swapActorId,
+      source_path: "transferExecution.executeSwapOffer.payer",
+      reason_code: FINANCE_REASON.SWAP_CASH_DELTA,
+      related_entity_type: FINANCE_RELATED_ENTITY.SWAP,
+      related_entity_id: swap.id,
+      idempotency_key: `swap_payer:${swap.id}`,
+    },
+  };
+  const swapReceiverPayment = {
+    teamId: receiverId,
+    delta: absCash,
+    payload: {
+      type: "transfer_in",
+      amount: absCash,
+      description: swapDescription,
+      metadata: swapMetadata,
+      season_id: swapSeasonId,
+      actor_type: swapActorType,
+      actor_id: swapActorId,
+      source_path: "transferExecution.executeSwapOffer.receiver",
+      reason_code: FINANCE_REASON.SWAP_CASH_DELTA,
+      related_entity_type: FINANCE_RELATED_ENTITY.SWAP,
+      related_entity_id: swap.id,
+      idempotency_key: `swap_receiver:${swap.id}`,
+    },
+  };
+  const swapRiderRestore = [squadRestoreImage(offered, offeredGraduatePatch), squadRestoreImage(requested, requestedGraduatePatch)];
   const priorSaleEscrow = cash !== 0 ? await saleEscrowStatusForDeal(supabase, { dealType: "swap", dealId: swap.id }) : "none";
-  // #2176: taendt flyttes begge ben her under holdlaasene; slukket = null og den gamle sti.
+  // The ownership claim is atomic for both payment paths.
   const lockedSwap = priorSaleEscrow === "refunded" ? null : await claimSwapUnderTeamLock(supabase, {
     offeredRiderId: offered.id, requestedRiderId: requested.id,
     proposingTeamId: swap.proposing_team_id, receivingTeamId: swap.receiving_team_id,
     deferRegistration, now: swapTimestamp,
     offeredPatch: { ...offeredContractPatch, ...offeredGraduatePatch },
     requestedPatch: { ...requestedContractPatch, ...requestedGraduatePatch },
+    marketBeta: await isMarketAtomicPayments2176(supabase), dealId: swap.id, cash,
+    payment: cash === 0 ? null : { payer_team_id: payerId, payee_team_id: receiverId, amount: absCash,
+      payer_payload: swapPayerPayment.payload, payee_payload: swapReceiverPayment.payload,
+      rider_restore: Object.fromEntries([offered.id, requested.id].flatMap((id, index) => swapRiderRestore[index] ? [[id, swapRiderRestore[index]]] : [])) },
   });
-  const movedOffered = priorSaleEscrow === "refunded"
-    ? null
-    : lockedSwap ? lockedSwap.data : deferRegistration
-    ? await expectMaybeSingle(
-        supabase
-          .from("riders")
-          .update({ pending_team_id: swap.receiving_team_id, updated_at: swapTimestamp, ...offeredContractPatch, ...offeredGraduatePatch })
-          .eq("id", offered.id)
-          .eq("team_id", swap.proposing_team_id)
-          .is("pending_team_id", null)
-          .select("id")
-      )
-    : await expectMaybeSingle(
-        supabase
-          .from("riders")
-          .update({ team_id: swap.receiving_team_id, pending_team_id: null, acquired_at: swapTimestamp, ...offeredContractPatch, ...offeredGraduatePatch })
-          .eq("id", offered.id)
-          .eq("team_id", swap.proposing_team_id)
-          .select("id")
-      );
+  if (lockedSwap?.issue) {
+    const claimIssue = lockedSwap.issue;
+    const affectedProposing = "teamId" in claimIssue && claimIssue.teamId === swap.proposing_team_id;
+    const incomingRider = affectedProposing ? requested : offered;
+    const message = claimIssue.code === "buyer_squad_full"
+      ? { ...describeTransferIssue(claimIssue, { rider: incomingRider, buyerState: affectedProposing ? proposingState : receivingState, sellerState: affectedProposing ? receivingState : proposingState }),
+        notificationTitle: "Swap cancelled", notificationTitleCode: "notif.transfer.issue.swapTitle" }
+      : describeSwapIssue(claimIssue, { offered, requested });
+    await withdrawSwapOffer(supabase, swap.id);
+    const meta = issueNotificationMetadata(message, incomingRider.id);
+    await notifyTeamOwner(swap.proposing_team_id, "transfer_offer_rejected", message.notificationTitle, message.notificationMessage, swap.id, meta);
+    await notifyTeamOwner(swap.receiving_team_id, "transfer_offer_rejected", message.notificationTitle, message.notificationMessage, swap.id, meta);
+    const status = claimIssue.code === "swap_club_roster_full" || claimIssue.code === "swap_pending_registration" ? 409 : 400;
+    return failure(status, message.error, claimIssue.code, "errorParams" in message ? { errorParams: message.errorParams } : {});
+  }
+  const movedOffered = lockedSwap?.data ?? null;
 
   if (!movedOffered) {
     await withdrawSwapOffer(supabase, swap.id);
@@ -946,46 +1039,6 @@ async function executeSwapOffer(supabase, swap, { notifyTeamOwner = NOOP, notify
     return failure(409, "The offered rider changed status during confirmation. The swap was cancelled", "stale_offered_rider_state");
   }
 
-  const movedRequested = lockedSwap ? lockedSwap.data : deferRegistration
-    ? await expectMaybeSingle(
-        supabase
-          .from("riders")
-          .update({ pending_team_id: swap.proposing_team_id, updated_at: swapTimestamp, ...requestedContractPatch, ...requestedGraduatePatch })
-          .eq("id", requested.id)
-          .eq("team_id", swap.receiving_team_id)
-          .is("pending_team_id", null)
-          .select("id")
-      )
-    : await expectMaybeSingle(
-        supabase
-          .from("riders")
-          .update({ team_id: swap.proposing_team_id, pending_team_id: null, acquired_at: swapTimestamp, ...requestedContractPatch, ...requestedGraduatePatch })
-          .eq("id", requested.id)
-          .eq("team_id", swap.receiving_team_id)
-          .select("id")
-      );
-
-  if (!movedRequested) {
-    // Rul den første ben tilbage så vi ikke efterlader en halv byttehandel.
-    // #2797: is_academy rulles OGSÅ tilbage til den oprindelige værdi — ellers
-    // ville en fejlet swap efterlade en gradueret akademi-rytter hos SIN EGEN
-    // sælger (han bliver aldrig sendt af sted, men mistede sin akademi-plads).
-    // #4619: squad rulles tilbage SAMMEN med is_academy (offeredSquadRestorePatch).
-    if (deferRegistration) {
-      await expectMutation(
-        supabase.from("riders").update({ pending_team_id: null, ...offeredSquadRestorePatch }).eq("id", offered.id)
-      );
-    } else {
-      await expectMutation(
-        supabase.from("riders").update({ team_id: swap.proposing_team_id, acquired_at: swapTimestamp, ...offeredSquadRestorePatch }).eq("id", offered.id)
-      );
-    }
-    await withdrawSwapOffer(supabase, swap.id);
-    const requestedStalePayload = buildSwapCancelledStaleNotification({ riderName: `${requested.firstname} ${requested.lastname}` });
-    await notifyTeamOwner(swap.proposing_team_id, requestedStalePayload.type, requestedStalePayload.title, requestedStalePayload.message, swap.id, requestedStalePayload.metadata);
-    await notifyTeamOwner(swap.receiving_team_id, requestedStalePayload.type, requestedStalePayload.title, requestedStalePayload.message, swap.id, requestedStalePayload.metadata);
-    return failure(409, "The requested rider changed status during confirmation. The swap was cancelled", "stale_requested_rider_state");
-  }
 
   // #1906 defense-in-depth: ryd begge byttede ryttere fremtidige ghost-race_entries.
   // #2579: også i deferRegistration-stien (se executeTransferOffer for begrundelsen) —
@@ -1008,6 +1061,7 @@ async function executeSwapOffer(supabase, swap, { notifyTeamOwner = NOOP, notify
       relatedEntityType: "swap",
       relatedEntityId: swap.id,
       actorType: "api",
+      occurredAt: swapTimestamp,
     });
     await recordRiderOwnershipEvent(supabase, {
       riderId: requested.id,
@@ -1019,66 +1073,14 @@ async function executeSwapOffer(supabase, swap, { notifyTeamOwner = NOOP, notify
       relatedEntityType: "swap",
       relatedEntityId: swap.id,
       actorType: "api",
+      occurredAt: swapTimestamp,
     });
   }
 
-  if (cash !== 0) {
-    // Slice 07c: balance + finance_transactions atomic via RPC.
-    // 07d Fase B / #240: actor via auditCtx (api/cron afhængigt af caller),
-    // season_id eksplicit fra activeSeason.
-    const swapDescription = `Byttehandel kontantbetaling: ${offered.firstname} ${offered.lastname} ↔ ${requested.firstname} ${requested.lastname}`;
-    const swapMetadata = {
-      code: "tx.swapCash",
-      params: {
-        offeredName: `${offered.firstname} ${offered.lastname}`,
-        requestedName: `${requested.firstname} ${requested.lastname}`,
-      },
-    };
-    const payerId = cash > 0 ? swap.proposing_team_id : swap.receiving_team_id;
-    const receiverId = cash > 0 ? swap.receiving_team_id : swap.proposing_team_id;
-    const absCash = Math.abs(cash);
-    const swapActorType = auditCtx?.actorType || FINANCE_ACTOR_TYPE.CRON;
-    const swapActorId = auditCtx?.actorId || null;
-    const swapSeasonId = await fetchActiveSeasonId(supabase);
-    // #6181: parkeret + sale_escrow_enabled → kontanterne laases, til begge ryttere er flyttet.
-    const swapPayment = await saleEscrowPayment(supabase, { parked: deferRegistration, dealType: "swap", dealId: swap.id, riderIds: [offered.id, requested.id], targetTeamIds: [swap.receiving_team_id, swap.proposing_team_id], priorEscrow: priorSaleEscrow, riderRestore: [squadRestoreImage(offered, offeredGraduatePatch), squadRestoreImage(requested, requestedGraduatePatch)] });
-
-    await swapPayment.incrementBalanceWithAudit(supabase, {
-      teamId: payerId,
-      delta: -absCash,
-      payload: {
-        type: "transfer_out",
-        amount: -absCash,
-        description: swapDescription,
-        metadata: swapMetadata,
-        season_id: swapSeasonId,
-        actor_type: swapActorType,
-        actor_id: swapActorId,
-        source_path: "transferExecution.executeSwapOffer.payer",
-        reason_code: FINANCE_REASON.SWAP_CASH_DELTA,
-        related_entity_type: FINANCE_RELATED_ENTITY.SWAP,
-        related_entity_id: swap.id,
-        idempotency_key: `swap_payer:${swap.id}`,
-      },
-    }, { allowDuplicate: true });
-    await swapPayment.incrementBalanceWithAudit(supabase, {
-      teamId: receiverId,
-      delta: absCash,
-      payload: {
-        type: "transfer_in",
-        amount: absCash,
-        description: swapDescription,
-        metadata: swapMetadata,
-        season_id: swapSeasonId,
-        actor_type: swapActorType,
-        actor_id: swapActorId,
-        source_path: "transferExecution.executeSwapOffer.receiver",
-        reason_code: FINANCE_REASON.SWAP_CASH_DELTA,
-        related_entity_type: FINANCE_RELATED_ENTITY.SWAP,
-        related_entity_id: swap.id,
-        idempotency_key: `swap_receiver:${swap.id}`,
-      },
-    }, { allowDuplicate: true });
+  if (cash !== 0 && !lockedSwap?.paymentHandled) {
+    const swapPayment = await saleEscrowPayment(supabase, { parked: deferRegistration, dealType: "swap", dealId: swap.id, riderIds: [offered.id, requested.id], targetTeamIds: [swap.receiving_team_id, swap.proposing_team_id], priorEscrow: priorSaleEscrow, riderRestore: swapRiderRestore });
+    await swapPayment.incrementBalanceWithAudit(supabase, swapPayerPayment, { allowDuplicate: true });
+    await swapPayment.incrementBalanceWithAudit(supabase, swapReceiverPayment, { allowDuplicate: true });
   }
 
   await closeTransferListingsForRiders(
@@ -1114,7 +1116,7 @@ async function executeSwapOffer(supabase, swap, { notifyTeamOwner = NOOP, notify
     [requested, requestedContractPatch, requestedGraduatePatch, swap.proposing_team_id],
   ]) {
     await notifyIfContractExpiresThisSeason({
-      supabase, teamId, seasonNumber: swapSeasonNumber,
+      supabase, teamId, seasonNumber: swapSeasonNumber, now,
       rider: { ...acquired, ...patch, ...squadPatch },
       notify: ({ teamId, type, title, message, relatedId, metadata }) =>
         notifyTeamOwner(teamId, type, title, message, relatedId, metadata),
@@ -1137,7 +1139,7 @@ export async function confirmTransferOffer({
   supabase,
   offerId,
   confirmingTeamId,
-  notifyTeamOwner,
+  notifyTeamOwner = NOOP,
   logActivity = NOOP,
   notifyDiscordHistory = NOOP,
   auditCtx = null,
@@ -1171,13 +1173,17 @@ export async function confirmTransferOffer({
     return failure(400, "Du har allerede bekræftet", "already_confirmed");
   }
 
+  const boundaryIssue = await getOfferAutoAcceptIssue(supabase, { riderId: offer.rider_id, offerAmount: getTransferPrice(offer) });
+  if (boundaryIssue) return failure(boundaryIssue.status, boundaryIssue.body.error, boundaryIssue.body.errorCode, { errorParams: boundaryIssue.body.errorParams });
+
   const updatedFields = isSeller
     ? { seller_confirmed: true }
     : { buyer_confirmed: true };
 
-  await expectMutation(
+  const boundaryWrite = await checkAutoAcceptMutation(
     supabase.from("transfer_offers").update(updatedFields).eq("id", offer.id)
   );
+  if (boundaryWrite) return failure(409, boundaryWrite.body.error, boundaryWrite.body.errorCode, { errorParams: boundaryWrite.body.errorParams });
 
   const confirmedOffer = { ...offer, ...updatedFields };
   const nowSellerConfirmed = Boolean(confirmedOffer.seller_confirmed);
@@ -1211,7 +1217,7 @@ export async function confirmTransferOffer({
   // fleretape-løb; så parkeres selve holdskiftet på pending_team_id og flushes
   // når løbet finaliseres (attribution: hele det aktive løb tilhører sælgeren).
   const deferRegistration = await shouldDeferTeamChange(supabase, [offer.rider_id]);
-  return executeTransferOffer(supabase, confirmedOffer, {
+  const result = await executeTransferOffer(supabase, confirmedOffer, {
     logActivity,
     notifyTeamOwner,
     notifyDiscordHistory,
@@ -1219,6 +1225,28 @@ export async function confirmTransferOffer({
     deferRegistration,
     now,
   });
+  if (!result.ok && (result.code === "offer_at_auto_accept_price" || result.code === "club_roster_full")) {
+    // Reuse the existing terminal withdrawal semantics. This single conditional
+    // UPDATE is a transaction/CAS: only the exact confirmed financial terms
+    // rejected above may be withdrawn. Never overwrite a concurrent new counter,
+    // cancellation, execution, ownership context or confirmation change.
+    let recovery = supabase.from("transfer_offers").update({status:"withdrawn"})
+      .eq("id",confirmedOffer.id).eq("status","awaiting_confirmation")
+      .eq("buyer_confirmed",true).eq("seller_confirmed",true)
+      .eq("rider_id",confirmedOffer.rider_id)
+      .eq("seller_team_id",confirmedOffer.seller_team_id).eq("buyer_team_id",confirmedOffer.buyer_team_id)
+      .eq("offer_amount",confirmedOffer.offer_amount);
+    recovery = confirmedOffer.counter_amount == null ? recovery.is("counter_amount",null)
+      : recovery.eq("counter_amount",confirmedOffer.counter_amount);
+    const withdrawnOffer = await expectMaybeSingle(recovery.select("id"));
+    if (withdrawnOffer && result.code === "club_roster_full") {
+      const meta = issueNotificationMetadata(clubRosterFull, confirmedOffer.rider_id);
+      for (const teamId of [confirmedOffer.buyer_team_id, confirmedOffer.seller_team_id]) {
+        await notifyTeamOwner(teamId, "transfer_offer_rejected", clubRosterFull.notificationTitle, clubRosterFull.notificationMessage, confirmedOffer.id, meta);
+      }
+    }
+  }
+  return result;
 }
 
 export async function confirmSwapOffer({
@@ -1228,6 +1256,7 @@ export async function confirmSwapOffer({
   notifyTeamOwner,
   notifyDiscordHistory = NOOP,
   auditCtx = null,
+  now = new Date(),
 }) {
   const swap = await expectMaybeSingle(
     supabase
@@ -1299,6 +1328,7 @@ export async function confirmSwapOffer({
     notifyDiscordHistory,
     auditCtx,
     deferRegistration,
+    now,
   });
 }
 

@@ -1,4 +1,102 @@
 {
+  "racePageV6": {
+    "tab": {
+      "results": "Uitslagen",
+      "stage": "Etappe",
+      "story": "Verhaal",
+      "tactics": "Tactiek",
+      "team": "Ploeg",
+      "start": "Startlijst"
+    },
+    "mode": { "aria": "Etappeweergave", "story": "Verhaal · film en verslag", "results": "Uitslagen · volledige lijst" },
+    "hero": {
+      "stageLocks": "Etappe {number} sluit om {time} · {countdown}",
+      "locks": "Sluit om {time} · {countdown}",
+      "notScheduled": "Etappe {number} heeft nog geen starttijd",
+      "gapToLead": "{gap} op de leider"
+    },
+    "strip": {
+      "earlier": "Eerdere etappes",
+      "later": "Latere etappes",
+      "you": "Jij #{rank}",
+      "planSaved": "Opgeslagen",
+      "planDefault": "Standaardplan",
+      "planNotSaved": "Niet opgeslagen"
+    },
+    "route": {
+      "aria": "Parcours van de etappe",
+      "km": "{km} km",
+      "gain": "{gain} m klimmen",
+      "elevation": "{gain} m",
+      "climbs": "{count, plural, one {# klim} other {# klimmen}}",
+      "hide": "Parcours verbergen",
+      "show": "Parcours tonen",
+      "saved": "Opgeslagen",
+      "savedHere": "Opgeslagen op dit apparaat",
+      "notSaved": "Niet opgeslagen",
+      "profileTitle": "Het parcours"
+    },
+    "yourDay": {
+      "title": "Jouw dag"
+    },
+    "results": {
+      "notRiddenTitle": "Maak je klaar voor etappe {number}",
+      "notRiddenHint": "De uitslag staat hier zodra de etappe is gereden.",
+      "openStage": "Bekijk de etappe"
+    },
+    "tacticsAfter": {
+      "title": "Jouw plan tegenover wat er gebeurde",
+      "metaStage": "Etappe {number}",
+      "metaRace": "De koers",
+      "intro": "Elke stap van je plan naast wat het verslag van de etappe laat zien. Een stap zonder iets in het verslag staat als niet gezien. Dat betekent niet dat het mislukte.",
+      "colPlan": "Jouw plan",
+      "colRecord": "Wat het verslag laat zien",
+      "step": "Stap {number}",
+      "km": "km {km}",
+      "noOrders": "Je plan voor deze etappe kon niet worden geladen. Probeer het later opnieuw.",
+      "mark": {
+        "notSeen": "Niet gezien in het verslag",
+        "notReached": "Niet bereikt"
+      },
+      "line": {
+        "attackFoot": "Valt aan aan de voet van de laatste klim",
+        "attackFootNamed": "Valt aan aan de voet van {climb}",
+        "attackHeld": "Houdt de aanval vol tot de top",
+        "attackCracked": "Raakt leeg na de aanval en wordt gelost"
+      }
+    }
+  },
+  "stagePlanReady": {
+    "gc": {
+      "name": "Rijden voor het klassement",
+      "description": "De knechten rijden voor je klassementskopman. De gedeelde kopman rijdt hetzelfde plan, de vrije rol rijdt zijn eigen koers.",
+      "named": "Rijden voor het klassement met {name}"
+    },
+    "stage": {
+      "name": "Ritzege",
+      "description": "De knechten werken voor de renner die het best past bij de route van vandaag.",
+      "named": "Ritzege voor {name}"
+    },
+    "sprint": {
+      "name": "Voor de sprint",
+      "description": "De ploeg spaart hem voor de finish, met een trein in de laatste 10 km.",
+      "named": "Sprint voor {name}"
+    },
+    "break": {
+      "name": "De vlucht zoeken",
+      "description": "Twee renners proberen mee te gaan in de vlucht. De rest rijdt rustig."
+    },
+    "save": {
+      "name": "Benen sparen",
+      "description": "Iedereen rijdt rustig binnen. Het lichtste van de vijf plannen."
+    },
+    "price": {
+      "easy": "Licht",
+      "medium": "Gemiddeld",
+      "hard": "Zwaar",
+      "veryHard": "Heel zwaar"
+    }
+  },
   "stagePlan": {
     "title": "Etappeplan",
     "help": "Elke renner krijgt een kort plan langs het parcours. De taak wisselt bij een klim, in de laatste 10 km of als hij gelost wordt.",
@@ -40,7 +138,11 @@
     "effortNote": "De inspanning volgt de taak.",
     "huntOption": "{task} · {price}",
     "price": { "hard": "Zwaar" },
-    "huntNote": "Puntenjacht: hij rijdt om de tussensprints of klimmen op zijn stuk vanuit de groep waarin hij zit. Een vlucht vooruit pakt de punten nog steeds eerst. De taak wordt hard gereden en telt mee in zijn vermoeidheid.",
+    "huntNote": "Puntenjacht in de sprints: hij rijdt om de tussensprints op zijn stuk vanuit de groep waarin hij zit. Een vlucht vooruit pakt de punten nog steeds eerst. Sprints die hij alleen door de taak rijdt, tellen een beetje mee in zijn vermoeidheid.",
+    "huntNoteKom": "Bergpunten tellen alleen in een ontsnapping, nooit vanuit het peloton.",
+    "huntNoteEnds": "Met een stap 'als hij gegrepen is' rijdt hij die stap als hij de vlucht mist of gegrepen wordt. Zit hij later in een nieuwe vlucht, dan rijdt hij daar nog steeds voor de punten.",
+    "huntChoice": { "hunt_points": "Mee in de vlucht + punten pakken in de sprints", "hunt_kom": "Mee in de vlucht + bergpunten pakken" },
+    "huntPrice": { "sprint": "{price}, plus een beetje per sprint", "kom": "{price}, plus een beetje per klim" },
 
     "huntOffNote": "Puntenjacht staat uit in deze koers, dus hij rijdt op dat deel van het plan uit de wind.",
     "rulesNote": "De vlucht kan alleen de eerste taak zijn. Gruppetto, binnenrijden en de sprinttrein komen altijd als laatste.",
@@ -146,7 +248,9 @@
         "band3": "6-8 %",
         "band4": "8-10 %",
         "band5": "boven 10 %",
-        "down": "bergaf"
+        "down": "bergaf",
+        "cobbles": "kasseien",
+        "gravel": "grind"
       },
       "sprint": "Sprint km {km}"
     },
@@ -256,7 +360,7 @@
         "incident": "{name} {kind, select, crash {valt} mechanical {heeft pech} other {heeft een incident}}{outcome, select, abandoned { en geeft op} loss { en verliest {loss}} other {}}",
         "climb": "Top van {name}",
         "climbFirst": "{rider} als eerste over {name}",
-        "gap": "De voorsprong op {group, select, rest {het peloton} other {de achtervolgers}} {dir, select, grew {groeit} other {krimpt}} van {before} naar {after}",
+        "gap": "{front, select, break {De kopgroep} other {De voorste groep}} heeft nu {after} voorsprong op {group, select, rest {het peloton} other {de achtervolgers}}",
         "split": "{count, plural, one {Een groep splitst af} other {# groepen splitsen af}}",
         "dropped": "{count, plural, one {{names} moet lossen uit de ontsnapping} other {{names} moeten lossen uit de ontsnapping}}",
         "formedAhead": "{count, plural, one {# renner rijdt weg voor het peloton} other {# renners rijden weg voor het peloton}}",
@@ -424,7 +528,8 @@
     "tabSelection": "Teamselectie",
     "tabForm": "Vormplan",
     "tabStrategy": "Strategie",
-    "tabCalendar": "Kalender"
+    "tabCalendar": "Kalender",
+    "tryWorkbench": "Probeer de nieuwe planningspagina"
   },
   "seasonView": {
     "toggleSeason": "Seizoen",
@@ -683,17 +788,6 @@
     },
     "hunterExplainer": {
       "dayLine": "Je jager probeert mee te gaan in de vroege ontsnapping. Of die wegblijft, beslist het peloton op de dag zelf.",
-      "outlook": {
-        "about": "Voorspelling van de motor: de ontsnapping blijft ongeveer {k} op {n} keer weg.",
-        "under": "Voorspelling van de motor: de ontsnapping blijft minder dan {k} op {n} keer weg.",
-        "over": "Voorspelling van de motor: de ontsnapping blijft meer dan {k} op {n} keer weg.",
-        "stage": "Etappe {stage}",
-        "reason": {
-          "nobodyChases": "Weinig ploegen hebben een reden om erachteraan te gaan.",
-          "fewChase": "Een of twee ploegen hebben meestal een reden om erachteraan te gaan.",
-          "manyChase": "Meerdere ploegen hebben meestal een reden om erachteraan te gaan."
-        }
-      },
       "candidatesHint": "Gerangschikt op agressie: de drang om aan te vallen en je aan een aanval te committeren.",
       "noCandidates": "Kies renners voor deze koers om je beste jagers te zien.",
       "aggression": "Agressie",
@@ -1054,6 +1148,7 @@
     "helpRaceDay": "De rol loopt de hele koers. De intentie is wat je van hem wilt op de koersdag.",
     "colRider": "Renner",
     "colRole": "Rol",
+    "colRating": "Rating",
     "colIntention": "Intentie · etappe {number}",
     "colIntentionRaceDay": "Intentie · koersdag",
     "allRace": "Hele koers",
@@ -1079,6 +1174,7 @@
     "line": "Standaard {role}. Vandaag: {today}.",
     "riderAbandoned": "Uit de koers",
     "copyToStage": "Kopiëren naar etappe {number}",
+    "copyToStages": "Kopiëren naar etappes {numbers}",
     "save": "Etappe {number} opslaan",
     "saveRaceDay": "Koersdag opslaan",
     "saving": "Opslaan…",
@@ -1155,7 +1251,8 @@
 
       "stage_plan_hunt_no_climb": "Voor bergpunten is een gecategoriseerde klim op zijn stuk nodig. Kies een andere taak of verplaats de wissel.",
 
-      "stage_plan_hunt_after_dropped": "Een gelost renner kan niet voor punten rijden. Kies een andere taak voor die stap."
+      "stage_plan_hunt_after_dropped": "Een gelost renner kan niet voor punten rijden. Kies een andere taak voor die stap.",
+      "stage_plan_hunt_needs_breakaway": "Puntenjacht met de vlucht kan alleen op de vluchtstap, de eerste. Kies een regel 'Mee in de vlucht +' en sla opnieuw op."
     }
   },
   "tacticsOrders": {
@@ -1580,7 +1677,8 @@
       "points": "Punten",
       "mountain": "Berg",
       "young": "Jeugd",
-      "team": "Ploegen"
+      "team": "Ploegen",
+      "passages": "Sprints en beklimmingen"
     },
     "teamFilter": {
       "label": "Team",
@@ -1709,6 +1807,10 @@
         "all_out_cracked": "{rider} gaat volle bak en rijdt zich leeg op de laatste klim.",
         "attack_gain": "{rider} valt aan op de laatste klim en wint tijd.",
         "attack_cracked": "{rider} valt aan en rijdt zich leeg op de laatste klim.",
+        "climb_attack_start": "{rider} valt aan aan de voet van de laatste klim.",
+        "climb_attack_start_named": "{rider} valt aan aan de voet van {climb}.",
+        "climb_attack_held": "{rider} houdt de aanval vol tot de top en heeft tijd gewonnen op de klim.",
+        "climb_attack_cracked": "{rider} is leeg na de aanval en moet lossen.",
         "bad_day_fatigue": "{rider} had een slechte dag. De zware dagen ervoor eisten hun tol.",
         "bad_day_form": "{rider} had een slechte dag. Hij miste vorm.",
         "bad_day_illness": "{rider} had een slechte dag. Hij voelde zich ziek.",
@@ -2164,6 +2266,10 @@
     "table": {
       "prizePoints": "Prijspunten",
       "jerseyPoints": "Truipunten",
+      "colPos": "Pos",
+      "colRider": "Renner",
+      "colTeam": "Ploeg",
+      "colTime": "Tijd",
       "prizePointsShort": "Prijs",
       "jerseyPointsShort": "Trui"
     },
@@ -2182,8 +2288,9 @@
     "bestRiders": "Beste renners",
     "bestRidersSub": "Opgeteld over alle edities",
     "noResultsYet": "Nog geen uitslagen",
-    "statGc": "{count} klassement",
-    "statStageWins": "{count} etappezeges",
+    "statGc": "{count, plural, one {# eindzege} other {# eindzeges}}",
+    "statPoints": "{count, plural, one {# punt} other {# punten}}",
+    "statStageWins": "{count, plural, one {# etappezege} other {# etappezeges}}",
     "statTop3": "{count} top-3",
     "noWins": "Geen zeges",
     "accumulatedTitle": "Opgeteld puntentotaal",

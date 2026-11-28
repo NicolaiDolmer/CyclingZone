@@ -22,6 +22,9 @@ name: YAML validate
 
 on:
   pull_request:
+    # #8802: kladder koerer kun den billige actionlint (hurtig besked ved workflow-aendringer);
+    # yamllint venter, og ready_for_review koerer begge paa samme HEAD.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/**'
       - '.github/ISSUE_TEMPLATE/**'
@@ -56,7 +59,7 @@ jobs:
           persist-credentials: false
 
       - name: Run actionlint via reviewdog
-        uses: reviewdog/action-actionlint@5d802a8ebdcb24d712925118c3a4596f571d8fcd # v1
+        uses: reviewdog/action-actionlint@ae857e78c1b42b3d0a49637181b09d3d56d402b4 # v1
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           reporter: github-check
@@ -68,6 +71,7 @@ jobs:
           level: error
 
   yamllint-issue-templates:
+    if: ${{ !github.event.pull_request.draft }}
     name: yamllint (issue templates)
     runs-on: ubuntu-latest
     permissions:

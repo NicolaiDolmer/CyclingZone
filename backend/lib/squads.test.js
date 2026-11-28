@@ -15,9 +15,11 @@ import {
   isSquad, isYouthSquad, squadForSeasonAge, squadForSeason, squadForReferenceYear,
   capForSquad, wouldExceedSquadCap, hasOutgrownSquad, transitionForRider, seniorSquadPatch,
   squadCapRpcArgs, fitsSquadAge, squadMoveDirection, academyPlacementSquad, ACADEMY_SQUAD_WHEN_AGE_UNKNOWN,
+  academyIntakePlacementSquads,
   SQUAD_SCOPED_RELATIONS, SQUAD_COLUMN, isSeniorSquadRow, onlySeniorSquadRows,
   scopeToSeniorSquad, withSeniorSquadScope,
 } from "./squads.js";
+import { readFileSync } from "node:fs";
 import { ageForSeason, LAUNCH_REFERENCE_YEAR } from "./riderSeasonAge.js";
 import { SENIOR_SQUAD_OR_FILTER } from "./racePoolCatalog.js";
 
@@ -27,18 +29,11 @@ test("SQUADS + DEFAULT_SQUAD matcher migrationens CHECK-constraint", () => {
   assert.ok(Object.isFrozen(SQUADS));
 });
 
-test("SQUAD_CAPS: U23 = 12, junior = 10 (ejer 15/9 §10.6 + YOUTH_RULES §2.4)", () => {
-  assert.equal(SQUAD_CAPS.u23, 12);
-  assert.equal(SQUAD_CAPS.junior, 10);
-  assert.equal(capForSquad("u23"), 12);
-  assert.equal(capForSquad("junior"), 10);
-});
-
-test("senior har INTET eget loft her — divisionens squad_limits.max ejer den cap", () => {
-  assert.equal(capForSquad("senior"), null);
-  assert.equal("senior" in SQUAD_CAPS, false);
-  // Og dermed: senior er aldrig "fuld" efter denne fil.
-  assert.equal(wouldExceedSquadCap({ squad: "senior", currentCount: 999 }), false);
+test("each squad has the same 30-rider ceiling", () => {
+  for (const squad of SQUADS) {
+    assert.equal(SQUAD_CAPS[squad], 30);
+    assert.equal(capForSquad(squad), 30);
+  }
 });
 
 test("squadForSeasonAge: graenserne 18/19 og 22/23", () => {
@@ -113,14 +108,13 @@ test("squadForSeason/squadForReferenceYear: manglende input giver null", () => {
   assert.equal(squadForReferenceYear("2005-03-02", null), null);
 });
 
-test("wouldExceedSquadCap: loftet er inklusivt (12. rytter er tilladt, 13. ikke)", () => {
-  assert.equal(wouldExceedSquadCap({ squad: "u23", currentCount: 11 }), false);
-  assert.equal(wouldExceedSquadCap({ squad: "u23", currentCount: 12 }), true);
-  assert.equal(wouldExceedSquadCap({ squad: "junior", currentCount: 9 }), false);
-  assert.equal(wouldExceedSquadCap({ squad: "junior", currentCount: 10 }), true);
-  // adding > 1
-  assert.equal(wouldExceedSquadCap({ squad: "junior", currentCount: 8, adding: 2 }), false);
-  assert.equal(wouldExceedSquadCap({ squad: "junior", currentCount: 8, adding: 3 }), true);
+test("wouldExceedSquadCap allows the last place in every squad", () => {
+  for (const squad of SQUADS) {
+    assert.equal(wouldExceedSquadCap({ squad, currentCount: 29 }), false);
+    assert.equal(wouldExceedSquadCap({ squad, currentCount: 30 }), true);
+  }
+  assert.equal(wouldExceedSquadCap({ squad: "junior", currentCount: 28, adding: 2 }), false);
+  assert.equal(wouldExceedSquadCap({ squad: "junior", currentCount: 28, adding: 3 }), true);
 });
 
 test("wouldExceedSquadCap: ukendt trup blokerer ikke (cap haandhaeves et andet sted)", () => {
@@ -226,6 +220,37 @@ test("academyPlacementSquad: sæsonalder → ungdomstrup, aldrig null og aldrig 
   assert.equal(academyPlacementSquad(`${year - 30}-06-01`, seasonNumber), "u23", "vokset ud → u23 + Graduation Day, ikke senior");
   assert.equal(academyPlacementSquad(null, seasonNumber), ACADEMY_SQUAD_WHEN_AGE_UNKNOWN);
   assert.equal(ACADEMY_SQUAD_WHEN_AGE_UNKNOWN, "junior");
+});
+
+test("#6155 academyIntakePlacementSquads: et talent i junior-alder kan også lande på U23", () => {
+  const seasonNumber = 2;
+  const year = LAUNCH_REFERENCE_YEAR + 1;
+  const juniorAge = `${year - SQUAD_MAX_AGE.junior}-06-01`;
+  assert.deepEqual(academyIntakePlacementSquads(juniorAge, seasonNumber), ["junior", "u23"]);
+  assert.deepEqual(academyIntakePlacementSquads(`${year - 16}-06-01`, seasonNumber), ["junior", "u23"]);
+  // Aldersplaceringen kommer altid først, så en junior med plads aldrig ryger på U23.
+  assert.equal(academyIntakePlacementSquads(juniorAge, seasonNumber)[0], academyPlacementSquad(juniorAge, seasonNumber));
+});
+
+test("#6155 academyIntakePlacementSquads: U23-alder (og 23+) har kun U23, aldrig senior", () => {
+  const seasonNumber = 2;
+  const year = LAUNCH_REFERENCE_YEAR + 1;
+  assert.deepEqual(academyIntakePlacementSquads(`${year - SQUAD_MAX_AGE.junior - 1}-06-01`, seasonNumber), ["u23"]);
+  assert.deepEqual(academyIntakePlacementSquads(`${year - SQUAD_MAX_AGE.u23}-06-01`, seasonNumber), ["u23"]);
+  assert.deepEqual(academyIntakePlacementSquads(`${year - 30}-06-01`, seasonNumber), ["u23"]);
+});
+
+test("#6155 academyIntakePlacementSquads: ukendt fødselsdato giver kun junior (intet gæt opad); ukendt sæson kaster", () => {
+  assert.deepEqual(academyIntakePlacementSquads(null, 2), [ACADEMY_SQUAD_WHEN_AGE_UNKNOWN]);
+  assert.deepEqual(academyIntakePlacementSquads("ikke-en-dato", 2), [ACADEMY_SQUAD_WHEN_AGE_UNKNOWN]);
+  assert.throws(() => academyIntakePlacementSquads("2005-06-01", null), /season_required/);
+});
+
+test("#6155 drift: frontendens U23-aldersgrænse (squadCaps.ts) er identisk med SQUAD_MAX_AGE.u23", () => {
+  const source = readFileSync(new URL("../../frontend/src/lib/squadCaps.ts", import.meta.url), "utf8");
+  const m = /export const U23_MAX_SEASON_AGE\s*=\s*(\d+)\s*;/.exec(source);
+  assert.ok(m, "squadCaps.ts skal definere U23_MAX_SEASON_AGE som et heltal");
+  assert.equal(Number(m[1]), SQUAD_MAX_AGE.u23);
 });
 
 test("academyPlacementSquad: ukendt SÆSON er en kaldefejl (kaster), ikke en ukendt alder", () => {

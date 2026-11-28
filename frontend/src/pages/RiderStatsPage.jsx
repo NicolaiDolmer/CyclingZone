@@ -1,4 +1,5 @@
 import { retirementBannerSeason } from "../lib/retirementNotice.ts";
+import ReservedBody from "../components/ui/ReservedBody.tsx";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -6,7 +7,10 @@ import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
 import { getAuthedUser } from "../lib/getAuthedUser.js";
 import { apiFetch } from "../lib/apiFetch.ts"; // #5089: Retry-After-respekt for development-historik
 import { formatCz, getRiderMarketValue, getRiderSalary, detectStartPriceTypo, computeBidValueDelta } from "../lib/marketValues.js";
-import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS } from "../lib/sharedRequestCache.js";
+import { refreshMarketBalance } from "../data/marketBalance.ts";
+import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS, invalidateTransferListings2176, transferListingsKeyForHeaders2176 } from "../lib/sharedRequestCache.js";
+import { fetchPlayerFeatureFlags } from "../lib/playerFeatureFlags.js";
+import RiderAutoPriceStrip from "../components/transfers/buyerCard8016/RiderAutoPriceStrip.js"; // #8016
 import { riderBestRole, riderOverallRating } from "../lib/riderRating";
 import { RIDER_TYPE_KEYS } from "../lib/riderTypeKeys.js";
 import { chartColor } from "../lib/chartPalette.js";
@@ -14,6 +18,7 @@ import { formatNumber } from "../lib/intl";
 import { resolveApiError } from "../lib/apiError";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
 import RiderManageActions from "../components/rider/RiderManageActions.jsx";
+import { PanelSlotContext, usePanelSlotState, useExclusivePanel, useAnyPanelOpen } from "../components/rider/panelSlot.ts"; // #8069 T02
 import { useScouting } from "../lib/useScouting";
 import { useTraining } from "../lib/useTraining";
 import { useTrainingHistory } from "../lib/useTrainingHistory";
@@ -42,7 +47,7 @@ import { ABILITY_KEYS, topAbilityKey } from "../lib/abilities.js";
 import { ageForSeason, retirementBidWarningTier, seasonNumberFromReferenceYear } from "../lib/riderAge.js";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { useActionSummary } from "../hooks/useActionSummary.js";
-import { AmountInput, BlockedNote, Button, Card, CheckIcon, ChevronLeftIcon, ErrorState, ExchangeIcon, PageLoader, XIcon } from "../components/ui";
+import { AmountInput, BlockedNote, Button, Card, CheckIcon, ChevronLeftIcon, ErrorState, ExchangeIcon, LightningIcon, LockIcon, PageLoader, XIcon } from "../components/ui";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 import RiderProfileHero from "../components/rider/profile/RiderProfileHero.jsx";
 import RiderSwitcherBar from "../components/rider/profile/RiderSwitcherBar.jsx";
@@ -51,6 +56,7 @@ import RiderAbilityColumns from "../components/rider/profile/RiderAbilityColumns
 import RiderTypeRadar from "../components/rider/profile/RiderTypeRadar.jsx";
 import RiderOverviewPhysiology from "../components/rider/profile/RiderOverviewPhysiology.jsx";
 import RiderPhysiologyTab from "../components/rider/profile/RiderPhysiologyTab.jsx";
+import I18nReadyGate from "../components/I18nReadyGate.jsx";
 import RiderTrainingTab from "../components/rider/profile/RiderTrainingTab.jsx";
 import RiderDevelopmentTab from "../components/rider/profile/RiderDevelopmentTab.jsx";
 import RiderAbilityHistoryPro from "../components/rider/profile/RiderAbilityHistoryPro.jsx";
@@ -60,6 +66,7 @@ import RiderResultsTab from "../components/rider/profile/RiderResultsTab.jsx";
 import RiderPalmaresTab from "../components/rider/profile/RiderPalmaresTab.jsx";
 import RiderInterestTab from "../components/rider/profile/RiderInterestTab.jsx";
 import { useRiderReputation } from "../lib/useRiderReputation.ts";
+import { OwnRiderLeavingBadge } from "../components/rider/LeavingAfterRaceBadge.tsx"; // #8153
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -119,7 +126,7 @@ const ACTION_PANEL = "order-2 w-full";
 
 function SwapOfferButton({ rider, myTeamId }) {
   const { t } = useTranslation("rider");
-  const [show, setShow]         = useState(false);
+  const [show, setShow]         = useExclusivePanel("swap");
   const [myRiders, setMyRiders] = useState([]);
   const [offeredId, setOfferedId] = useState("");
   const [cash, setCash]         = useState(0);
@@ -198,7 +205,7 @@ function SwapOfferButton({ rider, myTeamId }) {
           </div>
           <p className="text-cz-3 text-xs">{t("swapOffer.cashHint")}</p>
           <button onClick={sendSwap} disabled={loading || !offeredId}
-            className="w-full min-h-[44px] py-2 bg-cz-accent text-cz-on-accent font-bold rounded-cz text-sm hover:brightness-110 disabled:opacity-50 transition-all">
+            className={buttonClass({ variant: "primary", fullWidth: true })}>
             {loading ? t("swapOffer.sending") : t("swapOffer.submit")}
           </button>
         </div>
@@ -209,7 +216,10 @@ function SwapOfferButton({ rider, myTeamId }) {
 
 function DirectOfferButton({ rider, seasonYear }) {
   const { t } = useTranslation("rider");
-  const [show, setShow]       = useState(false);
+  const [show, setShow]       = useExclusivePanel("offer");
+  // #8069 T02: guld kun naar ingen formular er aaben; ellers er formularens
+  // afsendeknap sidens ene guld-knap.
+  const anyPanelOpen = useAnyPanelOpen();
   const [amount, setAmount]   = useState(getRiderMarketValue(rider));
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -261,7 +271,7 @@ function DirectOfferButton({ rider, seasonYear }) {
         </div>
       )}
       {/* Primær CTA i scouting-visningen (én accent-knap pr. kontekst). */}
-      <button type="button" onClick={() => setShow(!show)} className={`${triggerClass(false, "primary")} inline-flex items-center gap-1`}>
+      <button type="button" onClick={() => setShow(!show)} className={`${triggerClass(show, anyPanelOpen ? "secondary" : "primary")} inline-flex items-center gap-1`}>
         <ExchangeIcon size={14} aria-hidden="true" />
         {t("directOffer.buttonOpen")}
       </button>
@@ -274,7 +284,7 @@ function DirectOfferButton({ rider, seasonYear }) {
             placeholder={t("directOffer.messagePlaceholder")}
             className="w-full min-h-[44px] bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 text-base sm:text-sm focus:outline-hidden focus:border-cz-accent" />
           <button onClick={sendOffer} disabled={loading || amount <= 0}
-            className="w-full min-h-[44px] py-2 bg-cz-accent text-cz-on-accent font-bold rounded-cz text-sm hover:brightness-110 disabled:opacity-50 transition-all">
+            className={buttonClass({ variant: "primary", fullWidth: true })}>
             {loading ? t("directOffer.sending") : t("directOffer.submit")}
           </button>
         </div>
@@ -303,12 +313,23 @@ function TransferListButton({ rider, onChanged }) {
   const { t } = useTranslation("rider");
   // #5917: U23-/Junior-tabellens Sælg-handling linker hertil med ?sell=1.
   const [searchParams] = useSearchParams();
-  const [show, setShow]       = useState(() => searchParams.get("sell") === "1");
-  const [listing, setListing] = useState(null);
+  const [show, setShow]       = useExclusivePanel("sell", searchParams.get("sell") === "1");
+  const [listing, setListing] = useState(/** @type {any} */ (null));
   const [price, setPrice]     = useState(getRiderMarketValue(rider));
   const [loading, setLoading] = useState(false);
   const [result, setResult]   = useState(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // #2176: saelgerens valgfri auto-pris. Alt nedenfor er bag auto_accept_enabled;
+  // slukket = formularen er uaendret.
+  const [autoEnabled, setAutoEnabled] = useState(false);
+  const [autoPrice, setAutoPrice] = useState(/** @type {number | null} */ (null));
+  const [autoFormatBad, setAutoFormatBad] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchPlayerFeatureFlags().then(flags => { if (active && flags.auto_accept_enabled === true) setAutoEnabled(true); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -316,6 +337,7 @@ function TransferListButton({ rider, onChanged }) {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) return;
+        const headers = { Authorization: `Bearer ${session.access_token}` };
         // GET /api/transfers returnerer åbne listings — find rytterens egen.
         // Fejler kaldet, virker salgs-knappen stadig (POST svarer 409 hvis
         // rytteren allerede er listet).
@@ -323,11 +345,11 @@ function TransferListButton({ rider, onChanged }) {
         // forfra ved hvert eneste profil-mount. Nu deles den via
         // sharedRequestCache med kort TTL; hver mutation nedenfor invaliderer.
         const data = await sharedRequestCache.get(
-          SHARED_KEYS.transferListings,
+          await transferListingsKeyForHeaders2176(headers),
           async () => {
             // catch-ok: bobler ud gennem sharedRequestCache.get() til effektens
             // egen try/catch (salgs-knappen virker stadig, se kommentar ovenfor).
-            const res = await apiFetch(`${API}/api/transfers`, { headers: { Authorization: `Bearer ${session.access_token}` } }); // catch-ok
+            const res = await apiFetch(`${API}/api/transfers`, { headers }); // catch-ok
             if (!res.ok) throw new Error("transfer_listings_failed"); // apiFetch: ok:false ogsaa ved networkError, saa uaendret
             return res.data;
           },
@@ -336,7 +358,10 @@ function TransferListButton({ rider, onChanged }) {
         if (!cancelled && Array.isArray(data)) {
           const own = data.find(l => l.rider?.id === rider.id) || null;
           setListing(own);
-          if (own) setPrice(own.asking_price);
+          if (own) {
+            setPrice(own.asking_price);
+            setAutoPrice(Number(own.auto_accept_price) > 0 ? Number(own.auto_accept_price) : null);
+          }
         }
       } catch { /* bevidst stille — se kommentar ovenfor */ }
     })();
@@ -344,16 +369,54 @@ function TransferListButton({ rider, onChanged }) {
   }, [rider.id]);
 
   const priceInvalid = !Number.isInteger(price) || price <= 0;
+  const savedAutoPrice = listing && Number(listing.auto_accept_price) > 0 ? Number(listing.auto_accept_price) : null;
+  // Auto-prisen skal vaere mindst udbudsprisen (lig med er tilladt).
+  const autoBelowAsking = autoEnabled && autoPrice !== null && !priceInvalid && autoPrice < price;
+  const autoInvalid = autoEnabled && (autoFormatBad || autoBelowAsking);
 
   function flashResult(ok, msg) {
     setResult({ ok, msg });
     setTimeout(() => setResult(null), 4000);
   }
 
+  const autoApiError = (data) => resolveApiError(data || {}, (key, params) => String(t(key, /** @type {any} */ (params))), t("errors:generic.unknown"));
+  // Optimistisk lås: en anden fane har ændret auto-prisen. Adoptér serverens pris, så næste forsøg
+  // sender den rigtige forventede pris; ingen automatisk gentagelse.
+  function serverAutoConflict(data) {
+    if (data?.errorCode !== "auto_accept_price_changed") return null;
+    const next = Number(data.errorParams?.autoAcceptPrice);
+    invalidateTransferListings2176();
+    return { price: next > 0 ? next : null };
+  }
+  // #2176: PUT /api/transfers/:id/auto-accept-price. null fjerner auto-prisen.
+  function putAutoPrice(listingId, token, expected) {
+    return apiFetch(`${API}/api/transfers/${listingId}/auto-accept-price`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ auto_accept_price: autoPrice, expected_auto_accept_price: expected }),
+    });
+  }
+
   async function submit() {
     setLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
+      const autoChanged = autoEnabled && autoPrice !== (listing ? savedAutoPrice : null);
+      // Hæves udbudsprisen, saettes auto-prisen foerst, ellers afviser PATCH at
+      // udbudsprisen overstiger den gamle auto-pris. Ellers PATCH foerst.
+      const autoFirst = !!listing && autoChanged && price > listing.asking_price;
+      if (autoFirst) {
+        const autoRes = await putAutoPrice(listing.id, session?.access_token, savedAutoPrice);
+        if (autoRes.networkError) { flashResult(false, t("auth:error.connectionFailed")); return; }
+        if (!autoRes.ok) {
+          const conflict = serverAutoConflict(autoRes.data);
+          if (conflict) setListing((l) => (l ? { ...l, auto_accept_price: conflict.price } : l));
+          flashResult(false, `${t("sellRider.toast.autoNotSaved")} ${autoApiError(autoRes.data)}`);
+          return;
+        }
+        invalidateTransferListings2176();
+        setListing({ ...listing, auto_accept_price: autoPrice });
+      }
       const res = await apiFetch(
         listing ? `${API}/api/transfers/${listing.id}` : `${API}/api/transfers`,
         {
@@ -372,10 +435,24 @@ function TransferListButton({ rider, onChanged }) {
       if (res.ok) {
         // #5089: den delte transferliste er nu stale — ryd den, saa naeste
         // profil-mount ser den nye/ændrede listing i stedet for TTL-kopien.
-        sharedRequestCache.invalidate(SHARED_KEYS.transferListings);
-        setListing(listing ? { ...listing, asking_price: price } : data);
-        setShow(false);
-        flashResult(true, listing ? t("sellRider.toast.priceUpdated") : t("sellRider.toast.listed"));
+        invalidateTransferListings2176();
+        let nextListing = listing ? { ...listing, asking_price: price, ...(autoFirst ? { auto_accept_price: autoPrice } : {}) } : data;
+        let autoError = /** @type {string | null} */ (null);
+        let keepOpen = false;
+        if (autoChanged && !autoFirst) {
+          // Listingen staar, selv hvis auto-prisen fejler: vis fejlen, ret bagefter.
+          const autoRes = await putAutoPrice(nextListing.id, session?.access_token, listing ? savedAutoPrice : null);
+          if (autoRes.ok) nextListing = { ...nextListing, auto_accept_price: autoPrice };
+          else {
+            const conflict = serverAutoConflict(autoRes.data);
+            if (conflict) { keepOpen = true; nextListing = { ...nextListing, auto_accept_price: conflict.price }; }
+            autoError = autoRes.networkError ? t("auth:error.connectionFailed") : autoApiError(autoRes.data);
+          }
+        }
+        setListing(nextListing);
+        setShow(keepOpen);
+        if (autoError) flashResult(false, `${t("sellRider.toast.autoNotSaved")} ${autoError}`);
+        else flashResult(true, listing ? t("sellRider.toast.priceUpdated") : t("sellRider.toast.listed"));
         // #3490: siden viser nu udbudsprisen i hero-banneret uanset ejerskab —
         // hold det i sync med det man lige listede/ændrede, uden at vente på et
         // fuldt loadRider() (som TransferListButton ellers ikke selv trigger'er).
@@ -406,8 +483,10 @@ function TransferListButton({ rider, onChanged }) {
       }
       const data = res.data || {};
       if (res.ok) {
-        sharedRequestCache.invalidate(SHARED_KEYS.transferListings); // #5089
+        invalidateTransferListings2176(); // #5089
         setListing(null);
+        setAutoPrice(null);
+        setAutoFormatBad(false); // Codex P2: en ugyldig auto-pris maa ikke blokere den naeste formular
         setPrice(getRiderMarketValue(rider));
         setShow(false);
         flashResult(true, t("sellRider.toast.removed"));
@@ -437,6 +516,11 @@ function TransferListButton({ rider, onChanged }) {
           <p className="text-cz-2 text-sm">
             {t("sellRider.listedStatus", { amount: formatNumber(listing.asking_price) })}
           </p>
+          {autoEnabled && savedAutoPrice !== null && (
+            <p className="text-cz-2 text-sm" data-testid="seller-auto-price-status">
+              {t("sellRider.autoStatus", { amount: formatNumber(savedAutoPrice) })}
+            </p>
+          )}
           {confirmRemove ? (
             <div className="flex gap-2">
               <button onClick={removeListing} disabled={loading}
@@ -452,7 +536,7 @@ function TransferListButton({ rider, onChanged }) {
             <div className="flex gap-2">
               <button onClick={() => setShow(!show)}
                 className="flex-1 min-h-[44px] py-2 bg-cz-card text-cz-2 border border-cz-border rounded-cz text-sm font-medium hover:text-cz-1 hover:border-cz-accent/40 transition-all">
-                {show ? t("sellRider.hideEdit") : t("sellRider.editPrice")}
+                {show ? t("sellRider.hideEdit") : t(autoEnabled ? "sellRider.editPrices" : "sellRider.editPrice")}
               </button>
               <button onClick={() => { setShow(false); setConfirmRemove(true); }}
                 className="flex-1 min-h-[44px] py-2 bg-cz-card text-cz-2 border border-cz-border rounded-cz text-sm font-medium hover:bg-cz-danger-bg hover:text-cz-danger hover:border-cz-danger/30 transition-all">
@@ -475,9 +559,24 @@ function TransferListButton({ rider, onChanged }) {
             placeholder={t("sellRider.pricePlaceholder")}
             data-testid="transfer-list-price-input"
             className="w-full min-h-[44px] bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-base sm:text-sm focus:outline-hidden focus:border-cz-accent" />
-          <button onClick={submit} disabled={loading || priceInvalid}
-            className="w-full min-h-[44px] py-2 bg-cz-accent text-cz-on-accent font-bold rounded-cz text-sm hover:brightness-110 disabled:opacity-50 transition-all">
-            {loading ? t("sellRider.sending") : listing ? t("sellRider.submitUpdate") : t("sellRider.submit")}
+          {autoEnabled && (
+            <div className="flex flex-col gap-1">
+              <label htmlFor="transfer-list-auto-price-input" className="text-cz-2 text-xs">{t("sellRider.autoLabel")}</label>
+              <AmountInput value={autoPrice}
+                id="transfer-list-auto-price-input"
+                onValueChange={(v, meta) => { setAutoPrice(v); setAutoFormatBad(!meta.isValid); }}
+                data-testid="transfer-list-auto-price-input" placeholder={undefined} errorMessage={undefined}
+                aria-describedby="transfer-list-auto-price-help"
+                aria-invalid={autoInvalid || undefined}
+                className={`w-full min-h-[44px] bg-cz-subtle border rounded-cz px-3 py-2 text-cz-1 font-mono text-base sm:text-sm focus:outline-hidden ${autoBelowAsking ? "border-cz-danger focus:border-cz-danger" : "border-cz-border focus:border-cz-accent"}`} />
+              {autoBelowAsking && <p role="alert" className="text-cz-danger text-xs" data-testid="transfer-list-auto-price-error">{t("sellRider.autoInvalid")}</p>}
+              <p id="transfer-list-auto-price-help" className="text-cz-3 text-xs">{t("sellRider.autoHelp")}</p>
+              {listing && <p className="text-cz-3 text-xs">{t("sellRider.autoEditHint")}</p>}
+            </div>
+          )}
+          <button onClick={submit} disabled={loading || priceInvalid || autoInvalid}
+            className={buttonClass({ variant: "primary", fullWidth: true })}>
+            {loading ? t("sellRider.sending") : listing ? t(autoEnabled ? "sellRider.submitUpdatePrices" : "sellRider.submitUpdate") : t("sellRider.submit")}
           </button>
         </div>
       )}
@@ -556,7 +655,7 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
   return (
     <div className={`rounded-cz border p-4 ${imWinning ? "border-cz-accent/40 bg-cz-accent/4" : "border-cz-border bg-cz-subtle"}`}>
       <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
-        <p className="text-cz-3 text-xs uppercase tracking-widest">{t("auctionPanel.activeLabel")}</p>
+        <p className="inline-flex items-center gap-1 text-cz-3 text-xs uppercase tracking-widest"><LightningIcon size={12} aria-hidden="true" />{t("auctionPanel.activeLabel")}</p>
         <div className="flex items-center gap-1.5 flex-wrap">
           {imWinning && <span className="text-3xs uppercase bg-cz-accent/15 text-cz-accent-t px-2 py-0.5 rounded font-semibold">{t("auctionPanel.badges.leading")}</span>}
           {isSeller && <span className="text-3xs uppercase bg-cz-info-bg text-cz-info px-2 py-0.5 rounded font-semibold">{t("auctionPanel.badges.selling")}</span>}
@@ -608,11 +707,12 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
               disabled={bidStatus === "loading"}
               {...bidBlock.blockedProps}
               aria-label={imWinning ? t("auctionPanel.bidRaiseAria") : t("auctionPanel.bidPlaceAria")}
-              className={`min-h-[44px] px-4 py-2 rounded-cz text-sm font-bold transition-all whitespace-nowrap
-                ${bidStatus === "error" ? "bg-cz-danger-bg text-cz-danger border border-cz-danger/30" :
-                  bidStatus === "success" ? "bg-cz-success-bg text-cz-success border border-cz-success/30" :
-                  imWinning ? "bg-cz-accent/10 text-cz-accent-t border border-cz-accent/40 hover:bg-cz-accent/25" : "bg-cz-accent text-cz-on-accent hover:brightness-110"}
-                disabled:opacity-50 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed`}>
+              className={`${bidStatus === "error" || bidStatus === "success" || imWinning
+                ? `min-h-[44px] px-4 py-2 rounded-cz text-sm font-semibold transition-colors border ${
+                    bidStatus === "error" ? "bg-cz-danger-bg text-cz-danger border-cz-danger/30" :
+                    bidStatus === "success" ? "bg-cz-success-bg text-cz-success border-cz-success/30" :
+                    "bg-cz-accent/10 text-cz-accent-t border-cz-accent/40 hover:bg-cz-accent/25"} disabled:opacity-50`
+                : buttonClass({ variant: "primary" })} whitespace-nowrap aria-disabled:opacity-50 aria-disabled:cursor-not-allowed`}>
               {bidStatus === "loading" ? t("common:actions.loadingShort") : bidStatus === "error" ? t("auctionPanel.bidError") : bidStatus === "success" ? <CheckIcon size={16} aria-hidden="true" /> : imWinning ? t("auctionPanel.bidRaise") : t("auctionPanel.bidPlace")}
             </button>
           </div>
@@ -714,7 +814,7 @@ function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider }) {
   // Ejer-feedback 3/7: pris-formularen var altid udfoldet og fyldte hero'en —
   // nu en kompakt trigger-knap der folder formularen ud (samme mønster som
   // salgs-/bud-knapperne).
-  const [open, setOpen]             = useState(false);
+  const [open, setOpen]             = useExclusivePanel("auction");
   const [price, setPrice]           = useState(riderValue);
   const [loading, setLoading]       = useState(false);
   const [flash, setFlash]           = useState(false);
@@ -776,7 +876,7 @@ function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider }) {
               <div className="flex items-center gap-2">
                 <input type="checkbox" checked={flash} onChange={e => setFlash(e.target.checked)}
                   className="rounded accent-cz-danger" />
-                <span className="text-sm text-cz-danger font-medium">{t("auctionStart.flash.label")}</span>
+                <span className="inline-flex items-center gap-1 text-sm text-cz-danger font-medium"><LightningIcon size={13} aria-hidden="true" />{t("auctionStart.flash.label")}</span>
               </div>
               <span className="text-xs text-cz-3 sm:ms-0 ms-6">{t("auctionStart.flash.hint")}</span>
             </label>
@@ -831,8 +931,7 @@ function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider }) {
             <button
               onClick={handleSubmit}
               disabled={loading || priceError || Boolean(!(ddActive && flash) && endTimeIssue)}
-              className={`w-full sm:w-auto min-h-[44px] px-4 py-2 font-bold rounded-cz text-sm transition-all disabled:opacity-50
-                ${flash ? "bg-cz-danger text-white hover:brightness-110" : "bg-cz-accent text-cz-on-accent hover:brightness-110"}`}>
+              className={`${buttonClass({ variant: flash ? "danger" : "primary" })} w-full sm:w-auto`}>
               {loading ? t("auctionStart.buttons.loading") : flash ? t("auctionStart.buttons.startFlash") : t("auctionStart.buttons.start")}
             </button>
           </div>
@@ -859,8 +958,37 @@ function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider }) {
 
 export default function RiderStatsPage() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  // #3203: initial fane fra ?tab= hvis gyldig (deep-link fra spejder-historik/
+  // andre flader), ellers uændret default "overview". Kun læst ved mount —
+  // efterfølgende navigation via fanebjælken styrer som hidtil via setTab.
+  const [tab, setTab] = useState(() => {
+    const requested = searchParams.get("tab");
+    return VALID_RIDER_TABS.includes(requested) ? requested : "overview";
+  });
+  const training = useTraining();
+  const trainingHistory = useTrainingHistory();
+  // #8755: rosteret overlever key={id}-remountet, saa switcher-baren ikke
+  // forsvinder (og pile-taster tabes) mens naeste rytters trup hentes igen.
+  const [lastRoster, setLastRoster] = useState(/** @type {Array<{ id: string, firstname?: string, lastname?: string }>} */ ([]));
+  return <RiderStats key={id} tab={tab} setTab={setTab} training={training} trainingHistory={trainingHistory} initialRoster={lastRoster} onRoster={setLastRoster} />;
+}
+
+/**
+ * @param {{
+ *   tab: string | null,
+ *   setTab: (tab: string | null) => void,
+ *   training: ReturnType<typeof useTraining>,
+ *   trainingHistory: ReturnType<typeof useTrainingHistory>,
+ *   initialRoster: Array<{ id: string, firstname?: string, lastname?: string }>,
+ *   onRoster: (roster: Array<{ id: string, firstname?: string, lastname?: string }>) => void,
+ * }} props
+ */
+function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onRoster }) {
+  const { id } = useParams();
+  // #8069 T02: handlingsraekkens formularer deler EN aaben-plads (een guld-knap).
+  const panelSlot = usePanelSlotState();
+  const navigate = useNavigate();
   const { t } = useTranslation("rider");
   const { t: tTypes } = useTranslation("riderTypes");
   const reputationOn = useRiderReputation();
@@ -869,9 +997,6 @@ export default function RiderStatsPage() {
   // #3071: sæson-referenceår (samme mønster som resten af appens sæson-hentning)
   // — erstatter det tidligere wall-clock `new Date().getFullYear()` nedenfor.
   const seasonYear = useActiveSeasonYear();
-  const training = useTraining();
-  // #1533: træningsrapport-historik (egne ryttere) — vises i Development-fanen.
-  const trainingHistory = useTrainingHistory();
   // #3496 punkt 3: genvej til et åbent transfer-tilbud på DENNE rytter, på
   // samme måde som en aktiv auktion allerede vises på rytter-siden (se
   // activeAuction/RiderBidPanel nedenfor). Samme kanoniske "skal handles"-kilde
@@ -889,23 +1014,16 @@ export default function RiderStatsPage() {
   const [retirementStatus, setRetirementStatus] = useState(/** @type {import("../lib/retirementNotice.ts").RetirementStatus | null} */ (null));
   const announcedRetirement = Boolean(retirementStatus?.announced_retirement);
   const [visits, setVisits]                 = useState(null);
-  const [seasonRows, setSeasonRows]         = useState([]);
+  const [seasonResults, setSeasonResults]   = useState(/** @type {Awaited<ReturnType<typeof fetchAllRiderSeasonRows>> | null} */ (null));
   const [reputationEvents, setReputationEvents] = useState([]);
   // Fejl-flag for resultat-hentningen (#1338-princippet): en query-fejl må ikke
   // ligne "ingen resultater" eller stille trunkerede totaler.
-  const [seasonRowsFailed, setSeasonRowsFailed] = useState(false);
+  const [marketLoading, setMarketLoading]   = useState(true);
   // #2000 Interesse: null = loader (fanen viser spinner, ikke "ingen interesse").
   const [interest, setInterest]             = useState(null);
   const [loading, setLoading]               = useState(true);
-  // #3203: initial fane fra ?tab= hvis gyldig (deep-link fra spejder-historik/
-  // andre flader), ellers uændret default "overview". Kun læst ved mount —
-  // efterfølgende navigation via fanebjælken styrer som hidtil via setTab.
-  const [tab, setTab] = useState(() => {
-    const requested = searchParams.get("tab");
-    return VALID_RIDER_TABS.includes(requested) ? requested : "overview";
-  });
   // Roster for switcher-baren (#2000): det VISTE holds trup, til prev/next + index.
-  const [roster, setRoster]                 = useState([]);
+  const [roster, setRoster]                 = useState(initialRoster);
   const [myTeamId, setMyTeamId]             = useState(null);
   const [myBalance, setMyBalance]           = useState(0);
   const [myReservedBalance, setMyReservedBalance] = useState(0);
@@ -975,21 +1093,24 @@ export default function RiderStatsPage() {
 
   // #2000: hent det VISTE holds trup til switcher-baren (prev/next + index).
   // Non-kritisk — fejler stille (switcheren skjules bare hvis rosteret mangler).
+  const riderLoaded = rider != null;
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const teamId = rider?.team_id;
-      if (!teamId) { setRoster([]); return; }
+      // #8755: rytteren er null lige efter remountet; ryd kun for en hentet
+      // rytter uden hold, ellers smides det cachede roster ud for tidligt.
+      if (!teamId) { if (riderLoaded) setRoster([]); return; }
       const { data } = await supabase
         .from("riders")
         .select("id, firstname, lastname")
         .eq("team_id", teamId)
         .or("is_retired.is.null,is_retired.eq.false")
         .order("lastname");
-      if (!cancelled) setRoster(data || []);
+      if (!cancelled) { setRoster(data || []); onRoster(data || []); }
     })();
     return () => { cancelled = true; };
-  }, [rider?.team_id]);
+  }, [rider?.team_id, riderLoaded, onRoster]);
 
   // #2000 stykke 3: divisions-fysiologi-snit til Fysiologi-fanens benchmarks.
   // Hentes lazily når fanen åbnes (backend cacher pr. division). Fri agent/ingen
@@ -1342,7 +1463,7 @@ export default function RiderStatsPage() {
         .order("occurred_at", { ascending: false })
         .limit(5))
       : Promise.resolve({ data: [] });
-    const [riderRes, seasonRowsAll, physRes, abilRes, progressRes, reputationEventsRes] = await Promise.all([
+    const [riderRes, physRes, abilRes, progressRes, reputationEventsRes] = await Promise.all([
       // #1162: eksplicit kolonneliste — `select=*` på riders afvises efter
       // column-privilege-migrationen (potentiale er server-skjult; klienter får
       // kun det maskerede estimat via POST /api/scouting/estimates).
@@ -1358,10 +1479,6 @@ export default function RiderStatsPage() {
         nationality_code, primary_type, secondary_type, team_id, acquired_at, popularity, reputation,
         team:team_id(id, name, is_ai, is_bank, division),
         pending_team:pending_team_id(id, name)`).eq("id", id).single(),
-      // ALLE rækker (pagineret) til Resultater-fanen — både PCS-tabellen og
-      // totalerne bygger på det fulde sæt (en .limit(20) ville trunkere begge).
-      // #2000: den gamle separate "seneste 20"-visningsquery er fjernet.
-      fetchAllRiderSeasonRows(id),
       safe(supabase.from("rider_physiology_profiles").select("*").eq("rider_id", id).maybeSingle()),
       // #1162: eksplicit kolonneliste — hidden_potential er server-skjult (eksakt
       // invertérbar til potentiale: ungdom + seeded støj kan begge beregnes i
@@ -1387,13 +1504,14 @@ export default function RiderStatsPage() {
           abilityProgress: progressRes.data?.ability_progress || null,
         }
       : riderRes.data);
-    setSeasonRows(seasonRowsAll.rows);
-    setSeasonRowsFailed(seasonRowsAll.failed);
     setReputationEvents(reputationOn ? (reputationEventsRes.data || []) : []);
-
-    await Promise.all([loadActiveAuctionFull(riderRes.data), loadTransferListing()]);
-    if (riderFetchIdRef.current !== fetchId) return;
     setLoading(false);
+
+    if (riderRes.data) {
+      void Promise.all([loadActiveAuctionFull(riderRes.data), loadTransferListing()])
+        .then(() => setMarketLoading(false))
+        .catch((error) => console.error("rider market read failed:", error));
+    }
 
     // Log besøg for ALLE ryttere (#963) — ikke kun hold-ejede. Endpointet
     // håndterer både besøgs-logging og det (team-gated) transferrygte internt.
@@ -1471,7 +1589,11 @@ export default function RiderStatsPage() {
       tabFetchedRef.current.keys.add(key);
       load();
     };
-    if (tab === "history") {
+    if (tab === "results" || tab === "palmares") {
+      once("season-results", async () => {
+        setSeasonResults(await fetchAllRiderSeasonRows(id));
+      });
+    } else if (tab === "history") {
       once("history", loadHistory);
     } else if (tab === "development") {
       once("development", loadDevelopmentHistory);
@@ -1594,6 +1716,7 @@ export default function RiderStatsPage() {
       }
     }
     if (res.ok) {
+      refreshMarketBalance();
       apiFetch(`${API}/api/achievements/check`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
@@ -1622,7 +1745,7 @@ export default function RiderStatsPage() {
       body: JSON.stringify({ max_amount: maxAmount }),
     });
     if (res.networkError) throw res.error ?? new Error("Network request failed"); // #5242/#3619, se handleAuctionBid
-    if (res.ok) { loadActiveAuctionFull(rider); return { ok: true }; }
+    if (res.ok) { refreshMarketBalance(); loadActiveAuctionFull(rider); return { ok: true }; }
     const data = res.data || {};
     return { ok: false, error: resolveApiError(data, t, t("auctionPanel.proxyErrorFallback")) };
   }
@@ -1635,7 +1758,7 @@ export default function RiderStatsPage() {
       headers: { Authorization: `Bearer ${session.access_token}` },
     });
     if (res.networkError) throw res.error ?? new Error("Network request failed"); // #5242/#3619, se handleAuctionBid
-    if (res.ok) { loadActiveAuctionFull(rider); return { ok: true }; }
+    if (res.ok) { refreshMarketBalance(); loadActiveAuctionFull(rider); return { ok: true }; }
     const data = res.data || {};
     return { ok: false, error: resolveApiError(data, t, t("auctionPanel.proxyRemoveErrorFallback")) };
   }
@@ -1707,6 +1830,7 @@ export default function RiderStatsPage() {
             points,
           }));
         }
+        refreshMarketBalance();
         navigate("/auctions");
       } else {
         const data = res.data || {};
@@ -1726,9 +1850,13 @@ export default function RiderStatsPage() {
 
   // Full-bleed-ruten får ingen Layout-padding (#2849 bølge 5) — loading/fejl-
   // grenene sætter derfor selv side-padding (RaceDetailPage-mønstret).
+  // Behold profilens fuldbrede yderramme, når React genbruger den ved skift
+  // fra indlæsning eller fejl. Breddeloftet hører til i den indre ramme.
   if (loading) return (
-    <div className="max-w-5xl mx-auto pt-6 px-4 md:px-8">
-      <PageLoader label={t("page.loadingAria")} />
+    <div>
+      <div className="max-w-5xl mx-auto pt-6 px-4 md:px-8">
+        <PageLoader label={t("page.loadingAria")} />
+      </div>
     </div>
   );
 
@@ -1736,15 +1864,17 @@ export default function RiderStatsPage() {
   // hentning) må ikke ligne en tavs blank side — ErrorState med retry (samme
   // loadRider-kald som useEffect'en bruger, ingen ny hente-logik).
   if (!rider) return (
-    <div className="max-w-4xl mx-auto pt-8 px-4 md:px-8">
-      <button onClick={() => navigate(-1)} className="inline-flex items-center gap-1 text-xs font-medium text-cz-2 hover:text-cz-1 transition-colors mb-4">
-        <ChevronLeftIcon size={13} aria-hidden="true" />
-        {t("page.back")}
-      </button>
-      <ErrorState
-        title={t("page.notFound")}
-        action={<Button size="sm" variant="secondary" onClick={loadRider}>{t("page.retry")}</Button>}
-      />
+    <div>
+      <div className="max-w-4xl mx-auto pt-8 px-4 md:px-8">
+        <button onClick={() => navigate(-1)} className="inline-flex items-center gap-1 text-xs font-medium text-cz-2 hover:text-cz-1 transition-colors mb-4">
+          <ChevronLeftIcon size={13} aria-hidden="true" />
+          {t("page.back")}
+        </button>
+        <ErrorState
+          title={t("page.notFound")}
+          action={<Button size="sm" variant="secondary" onClick={loadRider}>{t("page.retry")}</Button>}
+        />
+      </div>
     </div>
   );
 
@@ -1941,7 +2071,7 @@ export default function RiderStatsPage() {
             salaryText={salaryText}
             isAiTeam={isAiRider}
             pendingTeam={pendingTeam}
-            banner={statusBanner}
+            banner={marketLoading ? null : statusBanner}
             scouting={scouting}
             onWatchlist={onWatchlist}
             onToggleWatchlist={toggleWatchlist}
@@ -1952,12 +2082,17 @@ export default function RiderStatsPage() {
                  action row) — udvidede formularer folder ud i fuld bredde under
                  rækken (hver komponents wrapper skifter selv til w-full). Fuld-
                  bredde-elementer (notiser, fejl, bid-panel) er w-full-børn. */
+              <PanelSlotContext.Provider value={panelSlot}>
+              <ReservedBody name="rider-market" loading={marketLoading} rows={3} rowHeight={44}>
               <div className="flex flex-wrap items-start gap-2">
                 {isPendingTransfer && (
                   <p className="w-full text-cz-3 text-xs text-center py-2 bg-cz-subtle rounded-cz border border-cz-border">
+                    <LockIcon size={12} aria-hidden="true" className="inline-block me-1 align-[-2px]" />
                     {t("blocked.pendingTransfer")}
                   </p>
                 )}
+                {/* #8153: frigivelsen er bestilt midt i et etapeloeb; han forlader holdet efter sidste etape. */}
+                {isMyRider && !isRetired && <OwnRiderLeavingBadge riderId={/** @type {any} */ (rider).id} refreshKey={rider} className="w-full justify-center text-center py-2 text-xs" />}
                 {isRetired && (
                   <p className="w-full text-cz-3 text-xs text-center py-2 bg-cz-subtle rounded-cz border border-cz-border">
                     {t("blocked.retired")}
@@ -1973,6 +2108,7 @@ export default function RiderStatsPage() {
                     {watchlistError}
                   </div>
                 )}
+                {transferListing && !isMyRider && <RiderAutoPriceStrip riderId={id} />}
                 {pendingOfferOnRider && (
                   <button type="button" onClick={() => navigate("/transfers")}
                     className="w-full flex items-center justify-between gap-3 px-3 py-2.5 bg-cz-accent/8
@@ -2039,6 +2175,8 @@ export default function RiderStatsPage() {
               {canDirectOffer && <DirectOfferButton rider={rider} seasonYear={seasonYear} />}
               {canDirectOffer && <SwapOfferButton rider={rider} myTeamId={myTeamId} />}
             </div>
+              </ReservedBody>
+              </PanelSlotContext.Provider>
           }
         />
         </section>
@@ -2105,12 +2243,13 @@ export default function RiderStatsPage() {
       {/* #2000 sidste faner — Resultater (PCS-stil: totaler + udfoldelige etapeløb),
           Interesse (ægte interesse-signaler) og Historik (kompakt handels-tabel).
           key={id} nulstiller fanens lokale state (filter/udfoldning) ved rytter-skift. */}
-      {tab === "results" && <RiderResultsTab key={rider.id} seasonRows={seasonRows} loadFailed={seasonRowsFailed} />}
-
-      {/* #1997 S1 — Palmarès: trofæskab + karrieretotaler + sæson-æresliste
-          m. holdet ved hvert resultat (#1993-snapshot). Samme seasonRows som
-          Resultater-fanen, ingen dublet-fetch. */}
-      {tab === "palmares" && <RiderPalmaresTab key={rider.id} riderId={rider.id} seasonRows={seasonRows} loadFailed={seasonRowsFailed} />}
+      {(tab === "results" || tab === "palmares") && (
+        <ReservedBody name="rider-season-results" loading={seasonResults == null} rows={4} rowHeight={44}>
+          {tab === "results"
+            ? <RiderResultsTab key={rider.id} seasonRows={seasonResults?.rows} loadFailed={seasonResults?.failed} />
+            : <RiderPalmaresTab key={rider.id} riderId={rider.id} seasonRows={seasonResults?.rows} loadFailed={seasonResults?.failed} />}
+        </ReservedBody>
+      )}
 
       {tab === "interest" && (
         <RiderInterestTab
@@ -2125,14 +2264,16 @@ export default function RiderStatsPage() {
       {tab === "history" && <RiderHistoryTab events={history} bidTimeline={bidTimeline} />}
 
       {tab === "training" && (
-        <RiderTrainingTab
-          rider={rider}
-          training={training}
-          trainingHistory={trainingHistory}
-          progress={overviewProgress}
-          viewer={isMyRider ? "own" : "scouting"}
-          isRetired={isRetired}
-        />
+        <I18nReadyGate ns="training">
+          <RiderTrainingTab
+            rider={rider}
+            training={training}
+            trainingHistory={trainingHistory}
+            progress={overviewProgress}
+            viewer={isMyRider ? "own" : "scouting"}
+            isRetired={isRetired}
+          />
+        </I18nReadyGate>
       )}
 
       {/* #2000 stykke 5 — Udvikling: registreret rating-udvikling pr. type +
@@ -2146,6 +2287,7 @@ export default function RiderStatsPage() {
           trainingHistory={trainingHistory}
           viewer={isMyRider ? "own" : "scouting"}
           projection={projection}
+          training={training}
         />
       )}
 

@@ -8,6 +8,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
+import { REGISTRY_ABILITY_KEYS } from "./abilityRegistry.js";
+import { CLUB_RIDER_CAP } from "./squads.js";
 import { isPotentialEstimateDisplayEnabled } from "./potentialEstimateFlag.js";
 import {
   buildAcademyFromViews,
@@ -36,7 +38,7 @@ function fakeSupabase(stage) {
     app_config: [{ key: "potential_estimate_display", value: stage }],
     users: [{ id: "user", role: "manager", is_beta_tester: true }],
     riders: [
-      { id: "scouted", team_id: "other", is_academy: false, best_role_rating: 60, birthdate: "2003-01-01", primary_type: "climber" },
+      { id: "scouted", team_id: "other", is_academy: false, best_role_rating: 60, birthdate: "2003-01-01", primary_type: "climber", secondary_type: "gc", potentiale: 5.5 },
       { id: "youth", team_id: TEAM, is_academy: true, best_role_rating: 20, birthdate: "2008-01-01", primary_type: "climber" },
     ],
     rider_potential_estimates: [{
@@ -44,19 +46,27 @@ function fakeSupabase(stage) {
       changed_at: null, uncertainty: 3.5, knowledge_key: "s2t3", ceiling_at_write: 77,
     }],
     training_rider_ticks: [{ rider_id: "youth", team_id: TEAM, tick_date: "2026-11-01", season_id: "s", game_day: 1 }],
-    rider_derived_abilities: [{ rider_id: "scouted", climbing: 50 }],
+    seasons: [{ number: 4, status: "active" }],
+    rider_derived_abilities: [{ rider_id: "scouted", ...Object.fromEntries(REGISTRY_ABILITY_KEYS.map((key) => [key, 50])) }],
   };
   const reads = [];
   return {
     reads,
+    // #8605: /api/academy counts the senior landing like the signing.
+    async rpc(name) {
+      if (name === "count_team_squad_members") return { data: 0, error: null };
+      return { data: null, error: { message: `unexpected rpc ${name}` } };
+    },
     from(table) {
       reads.push(table);
       const filters = [];
-      const rows = () => (tables[table] ?? []).filter((row) => filters.every(([column, values]) => values.includes(row[column])));
+      const rows = () => (tables[table] ?? []).filter((row) => filters.every((filter) => typeof filter === "function" ? filter(row) : filter[1].includes(row[filter[0]])));
       const query = {
         select() { return query; },
         eq(column, value) { filters.push([column, [value]]); return query; },
         in(column, values) { filters.push([column, values]); return query; },
+        gt(column, value) { filters.push((row) => row[column] > value); return query; },
+        gte(column, value) { filters.push((row) => row[column] >= value); return query; },
         order() { return query; },
         range: async () => ({ data: rows(), error: null }),
         maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
@@ -70,6 +80,8 @@ function fakeSupabase(stage) {
 
 const legacy = (name) => () => { throw new Error(`${name} må ikke køre, når skønnet svarer`); };
 
+const ROUTE_NOW = new Date("2026-11-05T12:00:00Z");
+
 function context(supabase, extra = {}) {
   return {
     supabase,
@@ -77,7 +89,11 @@ function context(supabase, extra = {}) {
     requireAuth() {}, presencePulseLimiter() {},
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : ["2026-11-05T12:00:00Z"])); } },
     isPotentialEstimateDisplayEnabled: (client, opts) => isPotentialEstimateDisplayEnabled(client, { ...opts, now: flagClock }),
-    buildAcademyFromViews, buildEstimatesFromViews, buildProjectionFromView, buildScoutingReportFromView,
+    // regel 16: builderne får rutetestens faste ur, ikke vægur-tiden
+    buildAcademyFromViews: (c, o) => buildAcademyFromViews(c, { ...o, clock: ROUTE_NOW }),
+    buildEstimatesFromViews: (c, o) => buildEstimatesFromViews(c, { ...o, clock: ROUTE_NOW }),
+    buildProjectionFromView: (c, o) => buildProjectionFromView(c, { ...o, clock: ROUTE_NOW }),
+    buildScoutingReportFromView: (c, o) => buildScoutingReportFromView(c, { ...o, clock: ROUTE_NOW }),
     SCOUTING_CONFIG: { maxLevel: 3 },
     PEAK_AGE: 28,
     loadScoutState: async () => ({ state: { maxLevel: 3, levels: { scouted: 2 } } }),
@@ -93,6 +109,11 @@ function context(supabase, extra = {}) {
     buildTypePrognosisBands: legacy("buildTypePrognosisBands"),
     buildTypeCeilingBands: legacy("buildTypeCeilingBands"),
     projectCeilingBand: legacy("projectCeilingBand"),
+    loadEstimateDevelopmentXp: legacy("loadEstimateDevelopmentXp"), // #6110 F1
+    // #7455: faldet for tidligere ryttere testes i formerRiderKnowledge.test.js; her ingen afgange.
+    loadFormerRiderSteps: async () => new Map(),
+    applyFormerRiderStepsToEstimates: (estimates) => estimates,
+    withFormerRiderDecay: async (_supabase, _teamId, _rider, _own, report) => report,
     ...extra,
   };
 }
@@ -120,6 +141,7 @@ const legacyEstimates = {
   buildScoutEstimate: () => ({ lo: 3, hi: 4, level: 2 }),
   buildTypePrognosisBands: () => [],
   displayPotentialBand: () => null,
+  loadEstimateDevelopmentXp: async () => null, // #6110 F1: XP-modellen slukket
 };
 
 const touchedEstimates = (supabase) => supabase.reads.filter((table) => ESTIMATE_TABLES.includes(table));
@@ -139,7 +161,10 @@ test("estimates tændt: potentialView pr. rytter, den gamle model kører ikke", 
   assert.deepEqual(out.estimates.scouted, {
     potentialView: { hidden: false, value: 74, certainty: "fair", previousValue: null, previousCertainty: null, changedAt: null },
   });
-  assert.deepEqual(out.estimates.youth, { potentialView: { hidden: true, reason: "learning", trainings: 1, trainingsNeeded: 5 } });
+  assert.deepEqual(out.estimates.youth, {
+    potentialView: { hidden: true, reason: "unscouted" } /* #8855: aldrig Læres; skrivning slukket her, så intet dag ét-skøn */,
+    prognosisView: { hidden: true, reason: "noEstimate" }, // #8523: egen rytter, intet skøn endnu
+  });
   assert.doesNotMatch(JSON.stringify(out), FORBIDDEN);
 });
 
@@ -180,6 +205,26 @@ test("scouting-rapport tændt: et gemt skøn vinder, også uden kig i scout_acti
   assert.doesNotMatch(JSON.stringify(out), FORBIDDEN);
 });
 
+test("scouting-rapport tændt: en scoutet rytter får prognosen pr. ryttertype, uden rå potentiale (#6110)", async () => {
+  let xpLoads = 0;
+  const out = await route("get", "/riders/:id/scouting-report", fakeSupabase("on"), {
+    loadEstimateDevelopmentXp: async () => { xpLoads += 1; return null; },
+  })();
+  assert.equal(out.potentialView.value, 74);
+  assert.equal(out.types.length, 8);
+  assert.ok(out.types.every((row) => Number.isInteger(row.prog) && !("progLo" in row)), "ét tal pr. type, intet bånd");
+  assert.equal(xpLoads, 1);
+  assert.doesNotMatch(JSON.stringify(out), FORBIDDEN);
+  assert.doesNotMatch(JSON.stringify(out), /potentiale"|ability_caps|hidden_potential/);
+});
+
+test("scouting-rapport tændt: uden kig er der ingen liste og intet XP-opslag (#6110)", async () => {
+  const out = await route("get", "/riders/:id/scouting-report", fakeSupabase("on"), {
+    loadScoutState: async () => ({ state: { maxLevel: 3, levels: {} } }),
+  })();
+  assert.ok(!("types" in out));
+});
+
 test("development-projection slukket: uscoutet rytter er dagens skjulte svar uden opslag", async () => {
   const supabase = fakeSupabase("off");
   const out = await route("get", "/riders/:id/development-projection", supabase, {
@@ -189,24 +234,24 @@ test("development-projection slukket: uscoutet rytter er dagens skjulte svar ude
   assert.deepEqual(touchedEstimates(supabase), []);
 });
 
-test("development-projection tændt: estimateLine + potentialView, ingen band/ceil/timing", async () => {
+test("development-projection tændt: potentialView, ingen band/ceil/timing og ingen gammel kurve (#8523)", async () => {
   const out = await route("get", "/riders/:id/development-projection", fakeSupabase("on"))();
   assert.equal(out.potentialView.value, 74);
-  assert.ok(out.estimateLine.length > 1);
-  for (const key of ["band", "ceil", "timing"]) assert.ok(!(key in out));
+  for (const key of ["band", "ceil", "timing", "estimateLine"]) assert.ok(!(key in out));
   assert.doesNotMatch(JSON.stringify(out), FORBIDDEN);
 });
 
 test("development-projection tændt: akademiets gamle tomme svar er væk for egne ungdomsryttere", async () => {
   const out = await route("get", "/riders/:id/development-projection", fakeSupabase("on"))({ params: { id: "youth" } });
-  assert.deepEqual(out.potentialView, { hidden: true, reason: "learning", trainings: 1, trainingsNeeded: 5 });
-  assert.deepEqual(out.estimateLine, []);
+  assert.deepEqual(out.potentialView, { hidden: true, reason: "unscouted" } /* #8855: aldrig Læres; skrivning slukket her, så intet dag ét-skøn */);
+  assert.deepEqual(out.prognosisView, { hidden: true, reason: "noEstimate" });
 });
 
 const academyContext = (buildIntake2View) => ({
   isAcademyEnabled: async () => true,
   youthSquadRooms: async () => ({ junior: { used: 0 }, u23: { used: 0 } }),
-  getTeamMarketState: async () => ({ future_count: 10, squad_limits: { max: 30 } }),
+  getTeamMarketState: async () => ({ future_count: 10, club_count: 10, squad_limits: { max: 30 } }),
+  CLUB_RIDER_CAP,
   isMissingIntakeSourceSchema: () => false,
   REGISTRY_ABILITY_KEYS: ["climbing"],
   SQUAD_CAPS: {},
@@ -232,7 +277,11 @@ test("akademi slukket: dagens svar uden skøn-opslag", async () => {
 
 test("akademi tændt: trup og kandidater svarer fra skønnet", async () => {
   const out = await route("get", "/academy/me", fakeSupabase("on"), academyContext(intake2))();
-  assert.deepEqual(out.roster, [{ id: "youth", potentialView: { hidden: true, reason: "learning", trainings: 1, trainingsNeeded: 5 } }]);
+  assert.deepEqual(out.roster, [{
+    id: "youth",
+    potentialView: { hidden: true, reason: "unscouted" } /* #8855: aldrig Læres; skrivning slukket her, så intet dag ét-skøn */,
+    prognosisView: { hidden: true, reason: "noEstimate" },
+  }]);
   assert.equal(out.intake[0].potentialView.value, 74);
   assert.equal(out.intake[0].potentialBand, null);
   assert.equal(out.intake[0].is_serious, false);

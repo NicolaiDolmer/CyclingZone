@@ -104,7 +104,7 @@ og finalize-gaten håndhæver trup-loftet **hårdt** (§7).
 Målt 30/8: `transfer_windows` har 2 rækker, begge `status='closed'` med `closes_at=NULL` -
 død data. Ingen kode må ankre noget i den tabel (kostede en fejlklasse, se §12).
 Deadline Day-cron'en og Final Whistle-kravet i sæsonskifte-readiness er fjernet (#6120).
-**Sæsonskifte-readiness (#5855, 17/10)** læser ikke `transfer_windows`. Den kræver `no_deferred_transfers` (ingen gennemførte handler der venter på flytning, `riders.pending_team_id`) og at trupperne holder divisionens grænser talt som `future_count` (udskudte indgående tæller på køberen). Åbne forhandlinger blokerer ikke; finalize-gaten (§7) håndhæver trup-loftet efter skiftet. Vindue-markører må aldrig sættes manuelt for at få gaten grøn.
+**Sæsonskifte-readiness (#5855, 17/10)** læser ikke `transfer_windows`. Den kræver `no_deferred_transfers` (ingen gennemførte handler der venter på flytning, `riders.pending_team_id`) og måler divisionens trupgrænser med `future_count` (udskudte indgående tæller på køberen). Seniorryttere, som sæsonskiftet har rykket op og som fortsat tilhører samme klub, giver plads i denne kontrol og i den gamle tvangshåndhævelse (#7323, YOUTH_RULES §2.2). Markedet bruger det faktiske antal ved nye bud og køb. Et vindende bud, der allerede var afgivet ved skiftet, kan afregnes med plads til de senere automatiske oprykninger i køberens måltrup. Åbne forhandlinger blokerer ikke. Vindue-markører må aldrig sættes manuelt for at få gaten grøn.
 
 ---
 
@@ -317,6 +317,8 @@ funktioner og runtime-kontrakter er uændrede.
 | Der er allerede en byder | `current_price + 1` CZ$ |
 | Ingen har budt endnu (udbudspris på egen-rytter-salg) | `current_price` (match tilladt) |
 
+På auktionslisten og i mobilkortet vises prisforskellen fra den estimerede markedsværdi først, når auktionen har en registreret byder (`current_bidder_id`). Markedsestimatet kan stadig vises som en selvstændig værdi.
+
 **`auctions.min_increment` er dekorativ.** Kolonnen skrives fra request-body med default 1
 (`api.js:6229, 6516`), men `getMinimumAuctionBid` bruger et hardkodet `+1` og læser aldrig
 kolonnen. Målt 30/8: **alle 4.483 rækker har `min_increment = 1`** - så divergensen har
@@ -380,40 +382,57 @@ brugt af nogen. `is_guaranteed_sale` **sættes ingen steder i live kode** - grep
 `teamTransferHistory.js:140`). Hele bank-salgs-grenen i finaliseringen er derfor
 uudløselig i dag.
 
-### 5.1 Auto-accept-auktioner ([#2176](https://github.com/NicolaiDolmer/CyclingZone/issues/2176), bag `auto_accept_enabled`, SLUKKET)
+### 5.1 Auto-accept-auktioner ([#2176](https://github.com/NicolaiDolmer/CyclingZone/issues/2176), bag `auto_accept_enabled`, beta fra 11/11)
 
-Bygget i PR 6 (backend + migration M2, `database/2026-11-07-2176-m2-auto-accept.sql`); UI og
-tekster kommer i PR 7. Slukket kontakt = adfærden ovenfor er uændret (bevist i
+Bygget i PR 6 (backend + migration M2, `database/2026-11-07-2176-m2-auto-accept.sql`).
+PR 7 følger skærm-go 9/11: https://github.com/NicolaiDolmer/CyclingZone/issues/2176#issuecomment-6752452233. Slukket kontakt = adfærden ovenfor er uændret (bevist i
 `backend/lib/autoAccept2176.test.js`). Ejer-beslutninger 6/11 og 7/11 på #2176:
 
 Migrationen opretter en manglende `auto_accept_enabled` som `off`, så registry/liveness kan
 følge kontakten efter apply; den ændrer aldrig en eksisterende værdi. Aktivering er særskilt ejer-gated.
 
-- **Pris:** sælger kan give en listing en auto-pris Y over listeprisen
-  (`transfer_listings.auto_accept_price`, CHECK Y > X). Prisen er synlig for alle. Den sættes
+- **Pris:** sælger kan give en listing en auto-pris Y på mindst listeprisen
+  (`transfer_listings.auto_accept_price`, CHECK Y >= X; Y = X tilladt fra ejer 10/11). Med `on` er prisen synlig for alle; beta-afgrænsningen nedenfor gælder før visning og forhandling. Den sættes
   kun via `PUT /api/transfers/:id/auto-accept-price` med den pris, klienten så (forskel = 409);
   klienten kan ikke selv skrive kolonnen (trigger). Alle ændringer på en listing med auto-pris
   logges i `transfer_listing_price_log` til fair play.
 - **Bud under Y** forhandles som i dag. **Bud på Y eller derover** afvises på begge tilbudsruter
   og på købers nye bud (`offer_at_auto_accept_price`) og peger på knappen.
-- **Knappen** (`POST /api/transfers/:id/auto-accept`, RPC `start_auto_accept_auction`): køberen
+- **Modbud:** på/over den aktuelle auto-pris afvises også modbud, accept og bekræftelse.
+  En database-trigger gentager grænsen under hold-/rytter-/listing-låse; den endelige transfer-claim
+  gentager den før ejerskab og betaling. Afvises den endelige claim efter bekræftelse, afsluttes
+  kun det uændrede, bekræftede tilbud som withdrawn via én betinget UPDATE; samtidige nye vilkår bevares. Under grænsen og med kontakten slukket er forhandlingen uændret.
+  Sælger ser listepris, auto-pris og købers bud; modbud på/over grænsen får fejlmarkering og kan ikke sendes.
+- **Knappen** (`POST /api/transfers/:id/auto-accept`, RPC `start_auto_accept_auction_bid`): køberen
   vælger 30 min til 24 t **aktiv tid**; sluttidspunktet regnes med `calculateAuctionEnd` (§2),
   aldrig flash-stien. I én transaktion under holdlåse tjekkes listing, pris (forventet pris,
   ellers 409), rytterstatus, købers penge (saldo minus førende bud og autobud) og plads
-  (fremtidig trup plus førende auktioner) samt sælgers løbsgulv. Så oprettes auktionen
+  (fremtidig trup plus førende auktioner). Sælgers afgang har intet minimum (#8015). Så oprettes auktionen
   (`origin = 'auto_accept'`, `source_listing_id`, `buyer_duration_minutes`) med købers bud som
   førende bud, og listingen sættes på pause (#4211). Ingen penge flyttes ved start; buddet
   binder dem som alle andre førende bud (§8).
-  Kaldet medsender `expected_rider_id` og forventet pris. Listingens rytter er fast efter
+  Kaldet medsender `expected_rider_id`, forventet auto-pris (`expected_price`) og det redigerbare
+  åbningsbud (`bid_amount`, mindst auto-prisen). Forventet pris er kun konfliktkontrol; hele buddet
+  bruges til prisbånd, købsbegrænsninger og atomisk pengereservation. Legacy RPC-signaturer bevares.
+  Dialogens to frie felter vælger timer/minutter; preview læser kun de fire offentlige vinduestimer
+  fra `GET /api/market/auto-accept-config` og følger `calculateAuctionEnd`, inklusive nat og DST.
+  Både spillerflag og konfigurationsrute kræver `market_commitment_6181`; fejl skjuler startstien.
+  Dobbelt-submit, intern rytternavigation og dismiss under request blokeres. Ved submit genberegnes
+  sluttiden med et frisk, eksplicit ur; ændres det viste minut/dato, opdateres preview uden request,
+  og køberen skal klikke igen. Ændret pris kræver tilsvarende refresh og et nyt eksplicit submit.
+  Listingens rytter er fast efter
   oprettelse, sælgeren skal være aktuel ejer, og serveren anvender markedets eksisterende prisbånd.
-- **Sælgers gulv:** med kontakten tændt tæller sælgers ryttere på en aktiv auktion med en anden
-  byder som udgående i gulv-tjekket ved frigivelse, ny auktion og transfer, så sælger ikke kan
-  handle sig under gulvet og få auktionen annulleret ved slut.
-  Frigivelse (`auto_accept_release_rider`) og almindelig transfers ejerskabs-/parkeringsclaim
-  (`auto_accept_claim_transfer`) gentjekker gulvet og muterer under de samme holdlåse som
-  auto-accept-start. Transfer-claim gentjekker også køberplads og auktion på selve rytteren;
-  kontraktarv/gradueringspatch og efterfølgende betalingsflow bevares. Claim er ikke en
-  atomisk betalings-RPC: de eksisterende betalingstrin ligger fortsat bagefter.
+- **Fri trupafgang (ejer 11/11, #8015):** salg, auktion, auto-accept, bytte, fyring og kontraktudløb må føre truppen til nul, også med andre udgående handler eller udløbende kontrakter. `SELLER_SQUAD_FLOOR=0` deaktiverer afgangstjekket i både JS og SQL; et senior-antal på nul må heller ikke blokere en ungdomsrytter. Løbsminimum og varsler er information, ikke handelskrav.
+  Alle egne senior-, U23-, junior- og akademiryttere kan få auto-pris i beta. Akademirytteren beholder sin status ved listing/start og graduerer atomisk til senior hos køber ved salg (#3650).
+  Frigivelse og transfer muterer fortsat under de samme holdlåse som auto-accept-start. Transfer-claim gentjekker køberplads, ejerskab og auktion på selve rytteren;
+  kontraktarv/gradueringspatch bevares. Med pengelåsen tændt bruger kalderen
+  `auto_accept_claim_transfer_paid`: ejerskab/parkering og begge betalingsben
+  gennemføres i samme transaktion under holdlåsene (A7, #2176). Parkeret salg med
+  `sale_escrow_enabled` bruger den eksisterende escrow i samme transaktion, så
+  sælger først får pengene ved levering. Betalingsfejl ruller også ejerskabet tilbage.
+  De eksisterende audit-felter og finance-nøgler bevares. Kun RPC'ens eksplicitte
+  `payment_handled` springer den efterfølgende JS-betaling over. Slukket pengelås
+  bevarer det hidtidige claim og efterfølgende betalingsflow.
 - **Kontaktopslag:** bekræftet off/missing bevarer legacy-stien. Opslagsfejl kastes videre
   før mutation; de må ikke vælge den ulåste frigivelses-/transfersti. Hvert opslag er friskt.
   SQL-reglerne testes i PGlite; ægte samtidighed testes separat med otte PG17-forbindelser
@@ -425,6 +444,22 @@ følge kontakten efter apply; den ændrer aldrig en eksisterende værdi. Aktiver
   De samme ryttere må ikke tælles to gange.
 - **Forudsætning håndhævet i koden:** med `market_commitment_6181` slukket svarer starten 404 (`auto_accept_disabled`), også med `auto_accept_enabled` tændt, fordi almindelige bud ellers ikke tager samme holdlås. `market_commitment_6181` tændes derfor først.
 - **Bytte:** et bytte gennemføres under samme holdlåse og auktionstjek som transfer og frigivelse (`claimSwapUnderTeamLock`, RPC `auto_accept_claim_swap`).
+
+**Beta-kontrakt, ejer 10/11:** [fem regler](https://github.com/NicolaiDolmer/CyclingZone/issues/2176#issuecomment-6773218237), [A og build-go](https://github.com/NicolaiDolmer/CyclingZone/issues/2176#issuecomment-6778060269).
+
+- Beta betyder administrator eller `users.is_beta_tester=true`, knyttet til holdet via `teams.user_id`. Serveren læser medlemskab friskt; SQL gentager kontrollen under lås.
+- I auto-accept-beta kan en beta-sælger sætte prisen. Kun en beta-køber hos en beta-sælger modtager auto-prisen og kan starte. Andre par ser ingen auto-pris og bruger almindelige bud, modbud, accept og bekræftelse, også på/over den skjulte pris.
+- Startede auto-accept-auktioner forbliver offentlige. Beta-rettigheder kræves ikke for bud/autobud dér; samme penge-/pladsregler gælder alle deltagere.
+- M3-beta beskytter beta-hold samt sælger, førende hold og hold med positivt autobud i aktive/forlængede auto-accept-auktioner. Den aktuelle auto-auktion er også omfattet før første deltagelse. Bindingen består efter udtræden af beta eller slukning af auto-accept-oprettelse; den ophører ved ophørt føring/autobud eller inaktiv auktion, hvis holdet ikke har anden binding.
+- En ikke-beta-deltagers binding respekteres ved holdets øvrige køb og gebyrer. Beta bruger samme transaktionelle holdlås for markeds-skrivere før første deltagelse og gentjekker rækkevidden under låsen. Almindelige ikke-beta-hold uden binding får ingen nye finansielle gates.
+- Et eksisterende autobud må sænkes eller genindsendes med samme loft, også hvis holdet nu er overforpligtet. Det bevarer den eksisterende frigivelsesregel i både M3-beta og global M3, også gennem upsert-RPC'ens BEFORE INSERT-sti. Det stående loft læses under holdlåsen; forhøjelser får fortsat pengetjekket.
+- Transfer (A7), kontantbytte, senior-/akademifrigivelse med gebyr og scouting-oprettelse gennemføres atomisk med betalingen i beta. Kun en udtrykkelig betalingskvittering springer den gamle betaling over. Afvist betaling ruller rytter-/opgaveændringen tilbage. Almindelig auktionsoprettelse gentjekker ejerskab under samme lås; afgangsgulvet er deaktiveret (#8015).
+- Den beta-afgrænsede finance-trigger stopper diskretionære debiteringer, der ville bruge en eksisterende auktionsbinding. Anlæg og staff-fratrædelse debiterer før aktivændringen; obligatoriske løn-/driftsbetalinger beholder deres regler. Ansættelse får intet nyt køb/gebyr.
+- Ungdomsauktionens betaling er afregning af en eksisterende binding, ikke et nyt akademikøb. Dens kanoniske auktionspostering er derfor undtaget fra den diskretionære guard i både senior- og akademiplaceringen; ny intake er stadig beskyttet.
+- Direkte Data API-læsning af `transfer_listings` kræver login og er begrænset til de hidtidige seks offentlige kolonner. Anonyme har ingen læseadgang; appens direkte forbrugere ligger bag login. `auto_accept_price` læses kun af serverrollen og vises gennem den brugerafhængige API-projektion, også hvis en klient selv vælger kolonner eller filtre.
+- `on` beholder den globale M3-kontrakt; `off`/manglende beholder de gamle stier. Pengevagten og de atomiske betalinger ovenfor følger `market_atomic_payments_2176()`: ved global M3 gælder de både med auto-accept `beta` og `on`, så tænding for alle fjerner ingen pengebeskyttelse; auto-accept `off` beholder de gamle stier (#2176, 14/11). Ingen migration ændrer kontaktværdier. Auto-accept kræver M3-transport (`on`/`true`/`beta`); escrow er fortsat sin egen binære kontakt.
+- Liste-/tilbudsdata projiceres pr. bruger med private HTTP-cache-headere. Listing-cachen bruger præcis samme auth-header som requesten og invalideres ved ændringer; gamle requests kan ikke genfylde en ryddet cache.
+- Bevis: faktiske migrationer i `marketBeta2176*.pglite.test.js`; uafhængige PG17-forbindelser i `marketBeta2176.pg17.test.js`. Lokal test er opt-in med `AUTO_ACCEPT_PG_BIN`, ikke produktionsevidens.
 
 ---
 
@@ -464,7 +499,7 @@ guards ligger bevidst før pengeflytning.
 | 4 | `cancelled_stale_owner` | rytteren skiftede ejer bag om auktionen | `:947-983` |
 | 5 | `cancelled_insufficient_balance` | vinderen har ikke råd ved hammerslag | `:996-1030` |
 | 6 | `squad_full` | vinderens trup er fuld ved tildeling (hard cap, ingen buffer) | `:1037-1077` |
-| 7 | `seller_squad_floor` | salget ville bringe **sælgeren** under løbs-minimum (#2836) | `:1132` |
+| 7 | `seller_squad_floor` | historisk kompatibilitet for eksplicit positivt RPC-gulv; normale kald sender nul (#8015) | `marketUtils.js` |
 | 8 | `completed` / `no_bids` / `guaranteed_sale` | normalen | `:1392`, `:1510` |
 
 **Ungdomsgrenen, senior-først (ejer-regel 19/7, #2701):** har vinderen plads på
@@ -535,6 +570,10 @@ Der findes **ingen fysisk spærring** af balance ved bud. I stedet regnes en
 
 `computeAvailableBalance = MAX(0, balance − forpligtelse)` (`auctionRules.js:305-309`).
 
+Sidebjælken, dashboardet og auktionssidens hoved bruger den samme holdafgrænsede læsning af disponibel saldo. Bundne bud vises under hovedtallet, når der er en binding. Ved bekræftet nul i bundne bud vises kontobeløbet som Saldo (#8661). Salgsprovenu, der afventer et holdskifte, har sin egen linje.
+Mens holdets kontosaldo genlæses, eller hvis den læsning fejler, vises det senest kendte beløb som Saldo. Til rådighed kræver en bekræftet kontosaldo og et gyldigt svar for bindingen.
+Auktionshovedet reserverer plads til begge saldolinjer under indlæsning, så handlingsknapperne bliver i samme række, når saldoen vises.
+
 **Hvor gaten sidder:** bud (`getAuctionBidIssue`, `:166-191`), proxy-sæt
 (`getProxyMaxIssue`, `:197-225`), og alle faste udgifter - lånebetaling, transfer-køb,
 swap-kontant - via `getSpendIssue` (`:314-325`). Fælles fetch-helper:
@@ -550,7 +589,7 @@ tidspunkt sat mindst ét autobud.
 
 Kontakten seedes **off** af `database/2026-11-07-6181-m3-market-commitment.sql`.
 Off = alt ovenfor gælder uændret (tjekket i JS, så skrevet i flere kald).
-  Kun `on` (eller `true`) tænder; `beta` er off her.
+  `on` (eller `true`) bruger den globale gate. `beta` følger ejer-godkendt A i §5.1.
   Et vellykket opslag uden en række er også off. Fejler selve opslaget, er tilstanden
   ukendt: operationen stopper før en markedsmutation i stedet for at vælge den gamle
   sti. Bud og PATCH proxy læser derfor kontakten før den første skrivning.
@@ -597,10 +636,16 @@ Tændt:
   afhænger af alder); pengene gates altid.
 - **POST /auctions:** startbyderen skal have penge (worst case, også autobud uden
   føring) og plads, ikke kun en advarsel.
-- **Transfer-bekræftelse** tæller købers førende auktioner som pladser.
-- **Sælgers gulv:** holdets egne ryttere på aktiv auktion tæller som udgående
-  (POST /auctions på egen rytter, frigivelse, transfer-bekræftelse) og udelades af
-  risiko-tællingen, så de ikke tælles to gange.
+- **Transfer-bekræftelse** tæller købers førende auktioner som pladser. Med auto-accept også tændt gentager
+  transfer-claimet købers disponible saldo under holdlåsen og betaler, før låsen
+  slippes (`auto_accept_claim_transfer_paid`). Det gælder både direkte og parkeret
+  salg, med og uden escrow, så et samtidigt startbud og et direkte køb ikke begge
+  kan bruge de samme penge. Refunderede eller allerede betalte handler genoptages ikke.
+- **Fyring** (senior og akademi): frikøbsgebyret tjekkes mod disponibel saldo
+  (`insufficient_available_balance`), som de andre faste køb.
+- **Forlængelse** (også med kun auto-accept tændt): et sent bud forlænger aldrig auktionen forbi
+  sæsonskiftet (`fetchSeasonTransitionBoundary`); sluttiden holdes på sidste hele minut før grænsen.
+- **Sælgers afgang:** intet minimum (#8015). Udgående auktioner tælles fortsat til køberplads og markedets øvrige reservationer.
 - Fejl bruger de eksisterende fejlkoder (`insufficient_balance_after_bids`,
   `insufficient_balance_after_proxy`, `start_bid_exceeds_balance`, `squad_full_bid`,
   409 `price_changed`).
@@ -610,6 +655,8 @@ Tændt:
 ---
 
 ## 9. Trup-lofter
+
+Fra udrulningen har hver trup 30 pladser og klubben højst 60 ryttere på tværs (#8034). Nye bud og køb kræver plads under begge grænser. En ført auktion reserverer plads under begge lofter for alle erhvervelsesveje under holdlåsen. Et førerskift frigiver den gamle reservation. Ved overdragelse bruges auktionens egen reservation, også ved afventende registrering. Et bytte én for én er tilladt ved og over lofterne, når ingen trup vokser, også mens et tidligere bytte afventer registrering. Vokser en trup, gælder loftet fortsat. Hvis en afventende rytterregistrering er årsag til afvisningen ved klubloftet, angiver beskeden, at registreringen først skal gennemføres. Begge ben ligger under samme transaktionslås. Intern flytning ændrer ikke klubtallet, men kræver plads i måltruppen. Automatisk oprykning kan overskride trupgrænsen uden at udløse sanktioner. Den gamle trupbøde og tvangssalgskørsel stopper fra sæson 6.
 
 | Regel | Værdi | Hvor låst | Fil |
 |---|---|---|---|
@@ -626,16 +673,15 @@ ekstra plads, så et forsvar blokeres aldrig.
 
 **Ungdomsauktioner har en løsere gate.** `getAuctionBidRoomBlock`
 (`auctionRules.js:387-415`, #2701) blokerer kun når **både** senior og akademi er fulde.
+En ungdomsreservation følger afviklerens aktuelle sæsonalder, også når den kommende sæson bruges i sæsongabet. En ældre føring uden lagret reservation får seniorplads, hvis den stadig er ledig efter eksisterende reservationer. Ellers tæller føringen i den alderssvarende ungdomstrup.
+Ved afvikling af et allerede accepteret bud tæller et udskudt bytte efter den aftalte registrering for både klub- og trupgrænsen. Det gælder også, når det indgående ben registreres først. Genkørsel efter leveret ungdomsrytter fortsætter den idempotente debitering.
 
 **Tællegrundlaget er `future_count`** = ejede nu − på-vej-væk + på-vej-ind
 (`getTeamMarketState`, `marketUtils.js:200-267`). Akademi- og pensionerede ryttere tæller
 ikke mod senior-cap (#1308/#2748). **Samme tæller bruges i bud-gaten og i finalize-gaten** -
 det er hele pointen efter divergensen 22/6 (§12).
 
-**Sælger-gulvet (#2748/#2836):** en manager kan ikke auktionere/sælge sig under
-`MIN_RIDERS_FOR_RACE = 8`, når kontraktudløb og pensionsrisiko ved næste sæsonskifte er
-talt med (`getSquadRiskViolation`, `marketUtils.js:325-335`). Tjekkes både ved oprettelse
-(`api.js:6359-6377`) og ved finalisering (`auctionFinalization.js:1132`).
+**Sælgers afgang (#8015, ejer 11/11):** intet minimum. `MIN_RIDERS_FOR_RACE` tilhører løb og information; `SELLER_SQUAD_FLOOR=0` slår handelsgulvet fra. Salg, auktion, auto-accept, bytte, fyring og kontraktudløb må efterlade nul ryttere. Akademi/U23/junior må handles uden seniorryttere. Køberlofter, penge, ejerskab, etapeløbsparkering og gebyrer er uændrede.
 
 **Restrisiko der bevidst ikke er dækket** (`auctionRules.js:354-357`): fyldes truppen via en
 **anden** kanal (akademi-graduering) efter manageren allerede fører en auktion, kan finalize
@@ -684,7 +730,7 @@ skrive-værn mod kapløb: frigivelsen skriver kun hvis `pending_team_id` stadig 
 givet før parkeringen, kan altså ikke gennemføres bagefter; det afvises med `stale_rider_state`,
 og ingen penge flyttes.
 
-**Sælgers penge låses til holdskiftet (#6181, pengelås PR 3, bag kontakten `sale_escrow_enabled`, slukket).**
+**Sælgers penge låses til holdskiftet (#6181, pengelås PR 3, bag kontakten `sale_escrow_enabled`, tændt 15/11 2026).**
 Med kontakten tændt betaler køberen stadig ved handlen, men ved en parkeret handel (transfer,
 bytte med kontanter, auktion med en sælger) ligger beløbet i `sale_escrows`, og sælgeren
 krediteres først når rytteren faktisk skifter hold. Ved øjeblikkeligt skifte er intet ændret.
@@ -697,19 +743,41 @@ krediteres først når rytteren faktisk skifter hold. Ved øjeblikkeligt skifte 
 | Refusion | frigives en solgt, ventende rytter (pension, kontraktudløb), får køberen pengene tilbage. I refusionens transaktion gendannes trup, kontrakt og graduering, tilmeldinger på et andet hold end rytterens ryddes, handlens status sættes (transfer og bytte `withdrawn`, auktion `cancelled`), og begge parter får besked præcis én gang | `refundSaleEscrowsForReleasedRiders`, triggeren `sale_escrow_restore_on_refund` |
 | Sikkerhedsnet | heal-sweepet afregner enhver holdt escrow, der kan afregnes, også efter at kontakten er slukket igen; beta-reset gør det samme | `reconcileHeldSaleEscrows` |
 | Vagter | sæsonskiftet venter på holdte escrows (`no_deferred_transfers`); invariant H i `ownershipInvariantWatch` melder en escrow, der ikke er afregnet efter 48 t uden et aktivt løb | `seasonTransitionReadiness.js`, `ownershipInvariantWatch.ts` |
+| Fast regel: intet tvunget sæsonskifte | et sæsonskifte tvinges aldrig igennem, mens der står låste salg (ejer 13/11). `POST /api/admin/season-transition` med `force` afvises med 409 `held_sale_escrows`, så længe en escrow er holdt; kan tabellen ikke læses, afvises force også | `countHeldSaleEscrowsForForce` (`saleEscrowView6181.js`) |
+| Visning (udgave A, ejer 13/11) | saldoen er det, holdet kan bruge; under den står "+X CZ$ låst" i menuen, på dashboardets saldokort og på Økonomis saldokort. Økonomi viser boksen "Låst til holdskifte" med én linje pr. salg: rytter, løb, hvor mange dage løbet har tilbage, beløb og "Udbetales, når rytteren skifter hold". Kilde: `GET /api/me/locked-sales` (eget hold). Intet låst = intet vist | `saleEscrowView6181.js`, `LockedSaleEscrows.tsx` |
+| Beskeder til sælgeren | ved en låst transfer eller auktion: "X er solgt for Y CZ$. Pengene er låst og udbetales, når han skifter hold efter sit etapeløb." Ved udbetalingen: "X har skiftet hold. Y CZ$ er nu på din saldo." Samme besked sendes, når admin frigiver et fastlåst bytte (`release`), og nævner kun sælgerens ryttere, der faktisk har skiftet hold. Undtagelse: er ingen af sælgerens egne ryttere leveret, udbetales pengene uden besked (teksten ville være forkert). Refusion giver ingen udbetalingsbesked. Er handlen ikke låst, er beskederne de samme som før | `isSaleLockedForDeal`, `notifySellerSaleEscrowReleased` (`onlyDelivered`) |
+| Hjælp | `transfers.midRaceTransfers` (sælger betales straks) vises med kontakten slukket, tvillingen `midRaceTransfersEscrow` med kontakten tændt | `helpFlagGates.js` |
 | Gentagelse | en handel med en escrow betales aldrig igen af den gamle sti; er escrow'en refunderet, er handlen annulleret (rytteren flyttes ikke, ingen betaler). Databasen afviser en sælger-kredit efter en refusion under holdlåsen | `saleEscrowStatusForDeal`, `2026-11-07-6181-sale-escrow-m2-guards.sql` |
 | Beta-nulstilling | stopper, før noget røres, hvis der findes fastlåste bytter, så en senere refusion ikke lægger gammel betaling oven i den nye startsaldo | `betaResetService.js` |
-| Fastlåst bytte | én rytter leveret, den anden mistet: heal-sweepet kan ikke afregne det. Admin afgør det med `GET /api/admin/sale-escrows` og `POST /api/admin/sale-escrows/:id/resolve` (`release` krediterer modtageren, `refund` giver betaleren beløbet tilbage; ingen rytter flyttes) | `resolveStuckSaleEscrow`, `resolve_stuck_sale_escrow` |
+| Fastlåst bytte | én rytter leveret, den anden mistet: heal-sweepet kan ikke afregne det. Admin afgør det med `GET /api/admin/sale-escrows` og `POST /api/admin/sale-escrows/:id/resolve` (`release` krediterer modtageren, `refund` giver betaleren beløbet tilbage; ingen rytter flyttes). Efter en `release` får modtageren (sælgeren) udbetalingsbeskeden "X har skiftet hold. Y CZ$ er nu på din saldo." med kun de af sælgerens ryttere, der er leveret; er sælgerens egen rytter ikke leveret, udbetales der uden besked. Beskeden er best-effort og ændrer aldrig afgørelsen | `resolveStuckSaleEscrow`, `resolve_stuck_sale_escrow`, `notifySellerAfterAdminRelease` |
 
 Nuværende parkeringer får ingen tilbagevirkning: sælgeren af en handel fra før kontakten blev
-tændt, er allerede krediteret. Visning af låste penge og hjælpetekster kommer i PR 4.
+tændt, er allerede krediteret. Visning, beskeder og hjælp står i tabellen ovenfor.
 
-Målt 30/8: **0 ryttere står parkeret** (`select count(*) from riders where pending_team_id
-is not null`). Heal-sweepen tjekkede sidst ind 20:46:20 UTC med forventet kadence 300 sek.
+Målt 13/11: **1 rytter står parkeret** (`select count(*) from riders where pending_team_id
+is not null`; 30/8 var det 0). Heal-sweepen tjekkede sidst ind 20:46:20 UTC med forventet kadence 300 sek.
 
 Sweepen findes fordi flushen kun kaldes fra ét sted: Vasco Fernandes stod parkeret
 22/6→4/8 (over 40 dage) med en betalt, aldrig-leveret handel, og spilleren rapporterede det
 selv i Discord (#3330, `deferredTransferHealSweep.js:1-22`).
+
+### 10.1 Frigivelse midt i et etapeløb venter (#8153, bag kontakten `release_defer_8153`, tændt for alle 19/11)
+
+Slukket (seed `off`; kun `on` tænder, `beta` tæller som slukket) frigives en rytter straks som i dag. Tændt: fyrer holdet en seniorrytter, der kører et aktivt etapeløb (samme afgrænsning som tabellen ovenfor, og holdet er ikke afmeldt løbet), bestilles frigivelsen i stedet. Rytteren kører løbet færdigt og forlader holdet efter sidste etape.
+
+| Element | Regel | Fil |
+|---|---|---|
+| Bestilling | `POST /riders/:id/release` opretter én aktiv række i `pending_rider_releases`; `team_id` rører sig ikke. Prisoverslaget (`release-quote`) viser `pendingRace` | `riderReleaseDefer8153.js` `orderPendingRelease`, RPC `order_rider_release_8153` |
+| Gebyr | samme buyout-gebyr som en almindelig frigivelse trækkes straks, i samme transaktion som rækken, med nøglen `rider_release_pending:<række-id>`. Saldo minus bundne penge skal kunne bære det | `order_rider_release_8153` |
+| Endelig | en bestilling kan ikke fortrydes, og gebyret refunderes ikke. En ny bestilling på samme rytter afvises (409 `rider_release_already_pending`) | samme |
+| Truppen | rytteren tæller i truppen, til han er væk. I gulvtjekket ved næste frigivelse tæller holdets ventende frigivelser som afgående | `countPendingReleasesForTeam`, `order_rider_release_8153` |
+| Udførelse | ved løbets finalisering frigives rytteren som ved en almindelig frigivelse (hold og kontrakt ryddes, han står som senior uden akademi), åbne salgsopslag lukkes, fremtidige løbstilmeldinger ryddes, og holdet får besked. Kører han et andet aktivt etapeløb, venter den til også det er slut | `executePendingReleasesForRace` (`raceRunner.js`), RPC `execute_pending_rider_release_8153` |
+| Sikkerhedsnet | heal-sweepet (hvert 300. sekund) udfører enhver bestilling, hvis løb er slut, også med kontakten slukket. Har rytteren forladt holdet ad en anden vej, lukkes rækken som `cancelled_by_system` uden at røre ham | `runPendingReleaseHealSweep` |
+| Spærret imens | salg, transferliste, tilbud, bytte og auktion (409 `rider_pending_release_trade`); trupskifte, fx nedrykning til akademiet (409 `rider_pending_release_squad`); udtagelse til løb efter det igangværende (409 `selection_rider_leaving`). Ved bestillingen lukkes åbne opslag og tilbud på ham | `getPendingReleaseTradeIssue`, `getPendingReleaseSquadIssue`, `getPendingReleaseSelectionIssue` |
+| Hård grænse | triggeren `riders_pending_release_guard_8153` afviser ethvert skift af `team_id`, `pending_team_id`, `is_academy` eller `squad`, mens rytteren har en aktiv række, uanset sti | `database/2026-11-15-8153-pending-rider-releases.sql` |
+| Sæsonskifte | venter på ventende frigivelser; `force` afvises med 409 `pending_rider_releases`, så længe der står nogen | `seasonTransitionReadiness.js`, `countPendingReleasesForTransition` |
+| Visning | `GET /api/me/pending-releases` giver holdets ventende frigivelser med løbets navn | `loadPendingReleasesForTeam` |
+| Beta-nulstilling | tømmer tabellen, før rytterne flyttes | `betaResetService.js` |
 
 ---
 
@@ -911,3 +979,7 @@ transferliste- og byttehandels-flowets egen livscyklus (`transferExecution.js`,
 udvælgelse, `academyIntake.js`s tilbuds-udløb, samt `squadEnforcement.js`s bøder
 (`SQUAD_FINE_AMOUNT`, `SQUAD_PENALTY_POINTS`) - sidstnævnte refereres i
 `getAuctionBidWarnings` men er ikke verificeret mod prod her.
+
+## Frontend realtime ownership (#8020 / #6494)
+
+The auction data layer applies committed server price, end, leader and terminal state synchronously to its canonical cache. It preserves unchanged joined identities and private own fields; changed relationship IDs require joined rehydration. Price/end-only events and unrelated public bids do not refetch resources. Public bid amounts do not establish proxy ceilings. Own bid events reconcile the auction-owned snapshot; own settlement also refreshes the exact viewer-team bootstrap. No optimistic balance deduction is performed. Spendable-cash context stays pending until actual fresh reads confirm the new balance and reservation/squad context, including after a failed reconcile/remount. Scope-wide invalidation for existing manual writes remains outside this realtime correction. The detailed client ownership and bounded-read journal contract is in FRONTEND_DATA_RULES.md.

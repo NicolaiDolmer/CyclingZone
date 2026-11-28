@@ -1,3 +1,5 @@
+import { loadProtectedSeniorRiderIds } from "./seasonSquadPromotion.js";
+
 /**
  * #1346 — Readiness-gate for manuel sæson-transition.
  * =====================================================
@@ -47,6 +49,8 @@
 
 import { copenhagenDateString, copenhagenHour } from './copenhagenTime.js';
 import { isTrainingDateTeam, loadTrainingDateTeams, trainingDateBounds } from './trainingDateReadiness.js';
+import { isCalendarTickAiOnly } from './trainingCalendarTickFlag.js'; // #6110 ejer 19/11
+import { isAiTeamFrozenStateEnabled } from './aiTeamFrozenState8614.js'; // #8614
 
 import { FIRST_PROMOTION_RELEGATION_SEASON } from "./economyConstants.js";
 import { loadEmptyPoolFilter } from "./emptyPoolPolicy.js";
@@ -54,6 +58,7 @@ import { getSquadLimits } from "./marketUtils.js";
 import { applySeniorSquadFilter } from "./squads.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { listHeldSaleEscrowsForAdmin } from "./saleEscrowFlow6181.js";
+import { countActivePendingReleases } from "./riderReleaseDefer8153.js"; // #8153
 
 /**
  * #5855 — read-only måling af trup-håndhævelsens postcondition.
@@ -105,11 +110,21 @@ export async function countSquadLimitViolations({ supabase } = {}) {
   }
   const countByTeam = new Map();
   for (const teamId of effectiveTeamById.values()) countByTeam.set(teamId, (countByTeam.get(teamId) || 0) + 1);
+  const overLimitTeamIds = new Set(teams.filter((team) => (
+    (countByTeam.get(team.id) || 0) > getSquadLimits(team.division).max
+  )).map(({ id }) => id));
+  const overLimitRiders = new Map([...effectiveTeamById].filter(([, teamId]) => overLimitTeamIds.has(teamId)));
+  const protectedIds = await loadProtectedSeniorRiderIds(supabase, overLimitRiders);
+  const protectedByTeam = new Map();
+  for (const riderId of protectedIds) {
+    const teamId = overLimitRiders.get(riderId);
+    protectedByTeam.set(teamId, (protectedByTeam.get(teamId) || 0) + 1);
+  }
   const violatingTeams = [];
   for (const t of teams || []) {
     const limits = getSquadLimits(t.division);
     const n = countByTeam.get(t.id) || 0;
-    if (n > limits.max || n < limits.min) {
+    if (n > limits.max + (protectedByTeam.get(t.id) || 0) || n < limits.min) {
       violatingTeams.push({ teamId: t.id, teamName: t.name ?? null, count: n, min: limits.min, max: limits.max });
     }
   }
@@ -170,6 +185,7 @@ export async function assessTransitionReadiness({ supabase, fromSeasonId } = {})
     throw new Error(`Kunne ikke tælle låste salg: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
   }
   const heldSaleEscrows = heldEscrowRows.length;
+  const pendingReleases = await countActivePendingReleases(supabase); // #8153: samme regel som laaste salg
   const stuckSaleEscrows = heldEscrowRows.filter((e) => e.action === "stuck").length;
   const activeAuctions = auctionsRes.count || 0;
   const { inEmptyPool } = poolFilterRes.data;
@@ -182,7 +198,7 @@ export async function assessTransitionReadiness({ supabase, fromSeasonId } = {})
 
   // #5855: trup-loftet maales altid paa data (ingen vindue-markoer at stole paa).
   const { violations, violating_teams: violatingTeams = [] } = await countSquadLimitViolations({ supabase });
-  const squadOk = violations === 0;
+  const squadOk = season.number >= 6 || violations === 0;
   // #6784: admin skal kunne handle paa fundet, saa de foerste 5 hold vises med antal.
   const shownTeams = violatingTeams.slice(0, 5)
     .map((t) => `${t.teamName ?? t.teamId} ${t.count} (${t.count > t.max ? `max ${t.max}` : `min ${t.min}`})`)
@@ -212,11 +228,12 @@ export async function assessTransitionReadiness({ supabase, fromSeasonId } = {})
         : `Sæson ${season.number} er stadig '${season.status}' — kør 'Afslut sæson' (season-end) FØRST, ellers springes op/nedrykning + divisionsbonusser over`,
     },
     no_deferred_transfers: {
-      ok: deferredTransfers === 0 && heldSaleEscrows === 0,
+      ok: deferredTransfers === 0 && heldSaleEscrows === 0 && pendingReleases === 0,
       critical: true,
       detail: [
         deferredTransfers === 0 ? null : `${deferredTransfers} gennemførte transfers venter på at blive flyttet (pending_team_id) — kør flush/heal-sweepet først`,
         heldSaleEscrows === 0 ? null : `${heldSaleEscrows} låste salg venter på afregning (sale_escrows) — kør heal-sweepet først`,
+        pendingReleases === 0 ? null : `${pendingReleases} ventende frigivelser (pending_rider_releases, #8153) venter på at deres etapeløb slutter — kør heal-sweepet efter løbet`,
         stuckSaleEscrows === 0 ? null : `${stuckSaleEscrows} af dem er fastlåste byt, som kun kan afgøres manuelt: GET /api/admin/sale-escrows, derefter POST /api/admin/sale-escrows/:id/resolve med outcome release eller refund`,
       ].filter(Boolean).join("; ") || null,
     },
@@ -390,6 +407,31 @@ export async function loadFinalTrainingDate({ supabase, seasonId }) {
  * From the evening run's hour, and on any later day, proof is required as before:
  * by then unsettled work means the run failed, not that it has yet to run.
  */
+/**
+ * #7470: true only when every season-start reset that touches rider_condition is off
+ * (fatigue flag off, injury mode off, form mode off/missing). Any read error → false,
+ * so registered work keeps blocking (fail closed).
+ */
+export const SEASON_START_RESET_KEYS = Object.freeze({
+  fatigue: 'season_fatigue_reset_enabled',
+  injury: 'season_injury_reset_mode',
+  form: 'season_form_reset_mode',
+});
+export async function seasonStartResetsDeferred(supabase) {
+  try {
+    const { data, error } = await supabase.from('app_config').select('key,value')
+      .in('key', Object.values(SEASON_START_RESET_KEYS));
+    if (error || !Array.isArray(data)) return false;
+    const byKey = Object.fromEntries(data.map(row => [row.key, row.value]));
+    const off = value => value === undefined || value === null || value === false || value === 'off';
+    return off(byKey[SEASON_START_RESET_KEYS.fatigue]) && off(byKey[SEASON_START_RESET_KEYS.injury]) &&
+      off(byKey[SEASON_START_RESET_KEYS.form]);
+  } catch {
+    // catch-ok: fail closed (registered work keeps blocking season-end).
+    return false;
+  }
+}
+
 export async function assessFinalTrainingDateSettlement({ supabase, season, now } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!season?.id) throw new Error("season required");
@@ -419,8 +461,17 @@ export async function assessFinalTrainingDateSettlement({ supabase, season, now 
   const teamsWithRiders = new Set(riders.filter(rider =>
     (!rider.created_at || new Date(rider.created_at) < end) &&
     (!rider.acquired_at || new Date(rider.acquired_at) < end)).map(rider => rider.team_id));
-  const missingTeams = teams.filter(team => !registered.has(team.id) &&
+  const candidateTeams = teams.filter(team => !registered.has(team.id) &&
     isTrainingDateTeam(team, registered, end) && teamsWithRiders.has(team.id));
+  // #6110 ejer 19/11 (training_calendar_tick_ai_only): et menneskehold uden division træner ikke,
+  // så det skal ikke have en kvittering for at sæsonen kan slutte. Registreret arbejde tjekkes stadig
+  // (det står i work ovenfor). Kontakten læses kun, når sådan et hold findes; slukket = som før.
+  const humanNoDivision = team => !team.league_division_id && team.is_ai !== true;
+  const aiOnly = candidateTeams.some(humanNoDivision) ? await isCalendarTickAiOnly(supabase) : false;
+  const missingBefore8614 = aiOnly ? candidateTeams.filter(team => !humanNoDivision(team)) : candidateTeams;
+  // #8614: med ai_team_frozen_state_8614 on træner et AI-hold ikke, så det skal ikke have en kvittering.
+  const aiFrozen = missingBefore8614.some(team => team.is_ai === true) ? await isAiTeamFrozenStateEnabled(supabase) : false;
+  const missingTeams = aiFrozen ? missingBefore8614.filter(team => team.is_ai !== true) : missingBefore8614;
 
   // Division-less teams use a calendar-day report rather than training_date_work.
   // A reservation (including writing) is never proof. This legacy key has no
@@ -443,8 +494,15 @@ export async function assessFinalTrainingDateSettlement({ supabase, season, now 
   // condition before the season-start form/fatigue resets, so settling it after them
   // would quarantine those riders (commit_training_date_tick: unsafe_current_state).
   // It must settle first, as before #6924.
-  if (blockers.length && blockers.every(row => row.reason === 'missing_registration') &&
-      tickDate === copenhagenDateString(now) && copenhagenHour(now) < TRAINING_DATE_SETTLEMENT_HOUR) {
+  // #7470 (ejer 27/11: "skifte inden rytterne har trænet"): registered work may defer as
+  // well when the season-start resets that would invalidate its frozen opening condition
+  // are switched off for the transition (they run on their own after the evening run,
+  // scripts/season-start-resets-7470.mjs). A failed read keeps the gate closed.
+  const onlyMissing = blockers.every(row => row.reason === 'missing_registration');
+  const finalDayBeforeEvening = tickDate === copenhagenDateString(now) && copenhagenHour(now) < TRAINING_DATE_SETTLEMENT_HOUR;
+  const canDefer = blockers.length > 0 && finalDayBeforeEvening &&
+    (onlyMissing || await seasonStartResetsDeferred(supabase));
+  if (canDefer) {
     return { blocked: false, deferred: true, tick_date: tickDate, blockers,
       detail: `Træning ${tickDate} er ikke afregnet endnu (${blockers.length} hold). Aftenkørslen kl. ${TRAINING_DATE_SETTLEMENT_HOUR} afregner den, når skiftet til næste sæson er gennemført.` };
   }

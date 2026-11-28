@@ -26,6 +26,8 @@
 //  3. Cachen hænger på klient-objektet (WeakMap). Tests med deres egne
 //     fake-klienter deler derfor aldrig cache med hinanden eller med prod.
 
+import { isConfigCacheShared, sharedConfigCache, forgetSharedConfig } from "./configCache8143.js";
+
 /** Hvor længe et vellykket opslag genbruges. Issue #7663: 30-60 s. */
 export const FLAG_CACHE_TTL_MS = 60_000;
 
@@ -52,8 +54,10 @@ export const FRESH_FLAG_KEYS = Object.freeze(new Set([
   "let_go_order_7557",
   "itt_no_day_roll_7726",
   "started_field_lock_7733",
+  "peak_leadup_all_rows_8180", // #8180: formtoppens optakt over alle rækker (motorens input)
   "team_chase_7730",
   "jersey_hunt_7855",
+  "hilly_selection_8799",
   "time_limit_fatigue_7715",
   "route_profile_hills",
   "ai_team_retire_enabled",
@@ -76,6 +80,14 @@ export const FRESH_FLAG_KEYS = Object.freeze(new Set([
   "race_day_role_base_day_enabled",
   "race_day_catchup_enabled",
   "fatigue_now_7801", // #7801: træningens regler og assistentens udtagelse på live-tallet
+  "training_settle_race_session", // #7982: løbets session afregnes efter etapen
+  "training_peak_from_ticks_6490", // #6490 trin c: peak-signalets kilde (motorens input)
+  "training_calendar_tick_ai_only", // #6110 ejer 19/11: hold uden division traener ikke (motorens input)
+  "ai_team_frozen_state_8614", // #8614: AI-hold fast traethed og form, intet tick, ingen skader (motorens input)
+  "training_effort_levels", // #7947: indsats pr. programfelt (motorens input)
+  "training_week_priority",
+  "training_rotation",
+  "training_day_override_8592", // #8592: "Kun denne dag" (motorens input)
   // Nødstop for live systemer
   "stage_scheduler_enabled",
   "auto_prize_enabled",
@@ -115,6 +127,18 @@ async function queryFlagValue(supabase, key) {
 }
 
 /**
+ * #8834 Fable punkt 1: som readFlagStage med fresh, men et fejlet opslag kaster i stedet for at
+ * give null (= off). Til motorveje, hvor "off ved læsefejl" ville tabe en spillers valg i stilhed:
+ * kaldet fejler, og datoen prøves igen.
+ */
+export async function readFlagStageStrict(supabase, key) {
+  if (!supabase?.from) throw new Error(`flag ${key}: no client`);
+  const result = await queryFlagValue(supabase, key);
+  if (!result.ok) throw new Error(`flag ${key}: read failed`);
+  return result.value;
+}
+
+/**
  * Læs app_config-værdien for `key`. Fejl → null (fail-safe = off).
  *
  * @param {any} supabase  supabase-klient (eller fake med `.from`)
@@ -127,14 +151,18 @@ export async function readFlagStage(supabase, key, { fresh = false, now = Date.n
 
   if (fresh || FRESH_FLAG_KEYS.has(key)) return (await queryFlagValue(supabase, key)).value;
 
-  const values = mapFor(valueCache, supabase);
+  // #8143 (H): med config_cache_8143 on deler alle klienter én hukommelse; ellers pr. klient som før.
+  const shared = isConfigCacheShared() ? sharedConfigCache() : null;
+  const values = shared ? shared.values : mapFor(valueCache, supabase);
   const hit = values.get(key);
   if (hit && hit.expiresAt > now()) return hit.value;
 
-  const pending = mapFor(inflight, supabase);
+  const pending = shared ? shared.inflight : mapFor(inflight, supabase);
   let promise = pending.get(key);
   if (!promise) {
     promise = queryFlagValue(supabase, key).then((result) => {
+      // #8143 (H): et opslag, der blev glemt undervejs (admin-skrivning), gemmes ikke.
+      if (pending.get(key) !== promise) return result;
       if (result.ok) {
         values.set(key, { value: result.value, expiresAt: now() + FLAG_CACHE_TTL_MS });
       } else {
@@ -143,7 +171,7 @@ export async function readFlagStage(supabase, key, { fresh = false, now = Date.n
       }
       return result;
     }).finally(() => {
-      pending.delete(key);
+      if (pending.get(key) === promise) pending.delete(key);
     });
     pending.set(key, promise);
   }
@@ -159,6 +187,8 @@ export async function readFlagStage(supabase, key, { fresh = false, now = Date.n
  * @param {{ client?: object, key?: string }} [opts]
  */
 export function clearFlagStageCache({ client, key } = {}) {
+  // #8143 (H): den delte hukommelse glemmer altid samme nøgle (eller alt).
+  forgetSharedConfig(client ? key : undefined);
   if (!client) {
     valueCache = new WeakMap();
     inflight = new WeakMap();

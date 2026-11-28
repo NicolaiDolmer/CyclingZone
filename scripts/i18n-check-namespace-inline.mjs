@@ -62,12 +62,22 @@ const INLINE_EXEMPT = new Set([
   "forum", // ForumPage + ForumPostPage — ready-gate
   "results", // ResultaterPage — ready-gate
   "calendar", // CalendarPage (tab i PlanningHubPage) — ready-gate
+  "academyV2", // #8081 udgave A af AcademyPage (bag kontakten academy_page_v2_8081) — I18nReadyGate i AcademyPage
+  "planning", // PlanningWorkbenchPage (#7535, bag kontakten planning_workbench) — ready-gate i App.jsx
   "pro", // ProUpgradePage — ready-gate
   "watchlist", // WatchlistPage — ready-gate
   "staffOverview", // StaffOverviewPage (tab i KlubPage) — ready-gate
+  "dashboard", // #8709: protected game routes
+  "training", // #8709: protected game routes
+  "trainingR5", // #7947 R5 I dag-fanen (TodayR5, bag training_page_r5) — I18nReadyGate i TrainingPage
   "standings",
   "squad", // #5519 SquadPage (U23 team / Junior team): I18nReadyGate i App.jsx
   "pwa", // #6584 InstallPrompt: mountInstallPrompt venter paa loadNamespaces + ready-gate
+  "raceFilm", // #7861 V6RaceFilm (Etape-fanens Historie paa RaceDetailPage) — I18nReadyGate
+  "spoiler", // #7859 spoiler-skjoldet (bag kontakten spoiler_shield_7859): I18nReadyGate i components/spoiler/
+  "academyLedger", // #8060 AcademyLedgerTab (fane i akademisiden udgave A) — ready-gate
+  "tactics", // #8298 det faelles taktikpanel (wireframe v6c, kun loebssiden v6) — I18nReadyGate i RaceTacticsTab
+  "trainingXp", // #7627 TrainingReportXp (lazy, bag XP-kontakten/preview) — ready-gate + skelet
 
   // #4231: backendMessages var det tungeste tilbagevaerende inlinede namespace
   // (56 KB raw da+en, ~15 KB gzipped). Backend sender {code, params}; frontend
@@ -226,7 +236,12 @@ for (const [ns, files] of used) {
 // Uden denne kontrol ville "tilføj til INLINE_EXEMPT" være en tavs måde at
 // genindføre #470 på.
 const gateless = [];
+const sourceCode = srcFiles.map((file) => readFileSync(file, "utf8")).join("\n");
+const gateNamespaceArrays = [...sourceCode.matchAll(/<I18nReadyGate[^>]*\bns\s*=\s*\{\s*\[([^\]]+)\]/g)]
+  .flatMap(([, values]) => [...values.matchAll(/["']([\w-]+)["']/g)].map(([, ns]) => ns));
+
 for (const ns of INLINE_EXEMPT) {
+  if (gateNamespaceArrays.includes(ns)) continue;
   if (!used.has(ns)) continue; // ubrugt namespace kan ikke flashe
   const gateRe = new RegExp(
     `<I18nReadyGate[^>]*\\bns\\s*=\\s*["'\`]${ns}["'\`]` +

@@ -1754,7 +1754,8 @@
         "tradeoff_payload",
         "major_pivot_used_at",
         "season_start_satisfaction",
-        "season_start_anchor_season_id"
+        "season_start_anchor_season_id",
+        "mid_season_notified_season"
       ]
     },
     "board_profiles_4377_backup_20260901": {
@@ -3297,7 +3298,8 @@
         "was_race_day",
         "intention",
         "contributions",
-        "created_at"
+        "created_at",
+        "intensity"
       ]
     },
     "rider_uci_history": {
@@ -4081,7 +4083,8 @@
         "tick_date",
         "team_id",
         "report",
-        "created_at"
+        "created_at",
+        "settled_at"
       ]
     },
     "training_slot_health_daily": {
@@ -4114,7 +4117,8 @@
         "days",
         "created_at",
         "updated_at",
-        "program_key"
+        "program_key",
+        "plan_kind"
       ]
     },
     "transfer_listings": {

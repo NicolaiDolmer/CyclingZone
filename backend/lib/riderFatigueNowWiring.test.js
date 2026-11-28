@@ -110,12 +110,12 @@ test("slotFatiguesNow: hvert felt ser kun etaperne i felterne før sig", () => {
 
 const CONDITIONS = [{ rider_id: "a", fatigue: 55 }, { rider_id: "b", fatigue: null }, { rider_id: "c", fatigue: 80 }];
 
-test("fatigueByRiderNow slukket: præcis dagens map, og intet læses ud over kontakten", async () => {
+test("fatigueByRiderNow slukket: præcis dagens map uden et durable stamp", async () => {
   for (const flag of [undefined, "off", "beta"]) {
     const log = [];
     const got = await fatigueByRiderNow({ supabase: fakeSupabase({ flag, log, ledger: [{ rider_id: "a", tick_date: "2026-11-04", game_day: 41, load: 30, consumed_at: null, duplicate_of_race_id: null }] }), conditions: CONDITIONS, teamId: "t", now: new Date("2026-11-04T15:00:00Z") });
     assert.deepEqual([...got], [...new Map(CONDITIONS.map((c) => [c.rider_id, c.fatigue]))]);
-    assert.deepEqual([...new Set(log)], ["app_config"], `flag=${flag}`);
+    assert.deepEqual([...new Set(log)], ["app_config", "training_train_now_locks"], `flag=${flag}`);
   }
   const empty = await fatigueByRiderNow({ supabase: { from() { throw new Error("må ikke læse"); } }, conditions: [], now: new Date("2026-11-04T15:00:00Z") });
   assert.equal(empty.size, 0);
@@ -162,6 +162,42 @@ test("fatigueOutlookForTeam tændt: næste etape i dag = tallet lige nu; uden et
   assert.ok(a.fatigue > 55);
   assert.equal(a.fatigueAtStart, a.fatigue);
   assert.equal(out.get("c").fatigueAtStart, null);
+});
+
+// Codex P2 (#8054): fejler ledger-læsningen, er trætheden lige nu ukendt ("—"). Skønnet ved
+// start af en etape samme dag må ikke blive Number(null) = 0.
+test("fatigueOutlookForTeam tændt, ledger-læsning fejler + etape i dag: skønnet er også ukendt, ikke 0", async () => {
+  const now = new Date("2026-11-04T15:00:00Z");
+  const supabase = fakeSupabase({
+    flag: "on",
+    abilities: [{ rider_id: "a", recovery: 50 }, { rider_id: "c", recovery: 50 }],
+    schedule: [{ race_id: "R", stage_number: 2, game_day: 42, scheduled_at: "2026-11-04T17:00:00Z" }],
+    entryDays: [
+      { rider_id: "a", race_id: "R", game_day: 42, season_id: "s" },
+      { rider_id: "c", race_id: "R", game_day: 42, season_id: "s" },
+    ],
+  });
+  const from = supabase.from.bind(supabase);
+  supabase.from = (table) => {
+    if (table === "training_race_loads") {
+      const failing = { then: (resolve) => resolve({ data: null, error: { message: "ledger nede" } }) };
+      for (const m of ["select", "in", "eq", "lt", "is", "order"]) failing[m] = () => failing;
+      return failing;
+    }
+    return from(table);
+  };
+  const warn = console.warn;
+  console.warn = () => {};
+  let out;
+  try {
+    out = await fatigueOutlookForTeam({ supabase, team: { id: "t" }, seasonId: "s", conditions: CONDITIONS, now });
+  } finally {
+    console.warn = warn;
+  }
+  for (const id of ["a", "c"]) {
+    assert.equal(out.get(id).fatigue, null, `${id}: tallet lige nu er ukendt`);
+    assert.equal(out.get(id).fatigueAtStart, null, `${id}: skønnet ved start er ukendt, ikke 0`);
+  }
 });
 
 test("loadNextStageByRider: tidligste ikke-startede etape; længere frem end i morgen gives intet", async () => {
@@ -229,7 +265,7 @@ test("fatigueByRiderNow atStage: etapens planlagte start er nu, og kun løbsdage
   const log = [];
   const off = await fatigueByRiderNow({ supabase: fakeSupabase({ flag: "off", ledger, schedule, log }), ...args });
   assert.deepEqual([...off], [...new Map(CONDITIONS.map((c) => [c.rider_id, c.fatigue]))]);
-  assert.deepEqual([...new Set(log)], ["app_config"], "slukket læser ikke planen");
+  assert.deepEqual([...new Set(log)], ["app_config", "training_train_now_locks"], "slukket læser kun kontakten og durable stamps");
 });
 
 test("firstStageNumber: laveste etapenummer; tom liste = etape 1", () => {

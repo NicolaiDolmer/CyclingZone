@@ -1,4 +1,102 @@
 {
+  "racePageV6": {
+    "tab": {
+      "results": "Resultados",
+      "stage": "Etapa",
+      "story": "Historia",
+      "tactics": "Táctica",
+      "team": "Equipo",
+      "start": "Lista de salida"
+    },
+    "mode": { "aria": "Vista de la etapa", "story": "Historia · película y crónica", "results": "Resultados · lista completa" },
+    "hero": {
+      "stageLocks": "La etapa {number} se cierra a las {time} · {countdown}",
+      "locks": "Se cierra a las {time} · {countdown}",
+      "notScheduled": "La etapa {number} aún no tiene hora de salida",
+      "gapToLead": "{gap} del líder"
+    },
+    "strip": {
+      "earlier": "Etapas anteriores",
+      "later": "Etapas siguientes",
+      "you": "Tú #{rank}",
+      "planSaved": "Guardado",
+      "planDefault": "Plan estándar",
+      "planNotSaved": "Sin guardar"
+    },
+    "route": {
+      "aria": "Recorrido de la etapa",
+      "km": "{km} km",
+      "gain": "{gain} m de desnivel",
+      "elevation": "{gain} m",
+      "climbs": "{count, plural, one {# subida} other {# subidas}}",
+      "hide": "Ocultar recorrido",
+      "show": "Mostrar recorrido",
+      "saved": "Guardado",
+      "savedHere": "Guardado en este dispositivo",
+      "notSaved": "No guardado",
+      "profileTitle": "El recorrido"
+    },
+    "yourDay": {
+      "title": "Tu día"
+    },
+    "results": {
+      "notRiddenTitle": "Prepárate para la etapa {number}",
+      "notRiddenHint": "Los resultados aparecen aquí cuando se haya corrido la etapa.",
+      "openStage": "Ver la etapa"
+    },
+    "tacticsAfter": {
+      "title": "Tu plan frente a lo que pasó",
+      "metaStage": "Etapa {number}",
+      "metaRace": "La carrera",
+      "intro": "Cada paso de tu plan junto a lo que muestra el registro de la etapa. Un paso sin nada en el registro aparece como no visto. Eso no significa que fallara.",
+      "colPlan": "Tu plan",
+      "colRecord": "Lo que muestra el registro",
+      "step": "Paso {number}",
+      "km": "km {km}",
+      "noOrders": "No se pudo cargar tu plan para esta etapa. Inténtalo más tarde.",
+      "mark": {
+        "notSeen": "No visto en el registro",
+        "notReached": "No alcanzado"
+      },
+      "line": {
+        "attackFoot": "Ataca al pie de la última subida",
+        "attackFootNamed": "Ataca al pie de {climb}",
+        "attackHeld": "Mantiene el ataque hasta la cima",
+        "attackCracked": "Se vacía tras el ataque y se descuelga"
+      }
+    }
+  },
+  "stagePlanReady": {
+    "gc": {
+      "name": "Correr para la general",
+      "description": "Los gregarios corren para tu líder de la general. El jefe de filas compartido sigue el mismo plan y el rol libre hace su propia carrera.",
+      "named": "Correr para la general con {name}"
+    },
+    "stage": {
+      "name": "Victoria de etapa",
+      "description": "Los gregarios trabajan para el corredor al que mejor le va la ruta de hoy.",
+      "named": "Victoria de etapa para {name}"
+    },
+    "sprint": {
+      "name": "Al sprint",
+      "description": "El equipo lo guarda para la llegada, con un tren en los últimos 10 km.",
+      "named": "Al sprint con {name}"
+    },
+    "break": {
+      "name": "Buscar la fuga",
+      "description": "Dos corredores intentan meterse en la fuga. El resto va tranquilo."
+    },
+    "save": {
+      "name": "Guardar las piernas",
+      "description": "Todos llegan tranquilos a meta. El más suave de los cinco planes."
+    },
+    "price": {
+      "easy": "Suave",
+      "medium": "Media",
+      "hard": "Dura",
+      "veryHard": "Muy dura"
+    }
+  },
   "stagePlan": {
     "title": "Plan de etapa",
     "help": "Cada corredor tiene un plan corto a lo largo del recorrido. La tarea cambia en un puerto, en los últimos 10 km o cuando se descuelga.",
@@ -40,7 +138,11 @@
     "effortNote": "El esfuerzo sigue a la tarea.",
     "huntOption": "{task} · {price}",
     "price": { "hard": "Dura" },
-    "huntNote": "Caza de puntos: disputa los sprints o las subidas de su tramo desde el grupo en el que va. Una fuga por delante se lleva los puntos primero. La tarea se corre fuerte y cuenta en su fatiga.",
+    "huntNote": "Caza de puntos en los sprints: disputa los sprints intermedios de su tramo desde el grupo en el que va. Una fuga por delante se lleva los puntos primero. Los sprints que solo disputa por la tarea suman un poco a su fatiga.",
+    "huntNoteKom": "Los puntos de montaña solo cuentan en una escapada, nunca desde el pelotón.",
+    "huntNoteEnds": "Con un paso 'cuando lo cazan', sigue ese paso si no entra en la fuga o lo cazan. Si entra en una fuga más tarde, sigue yendo a por los puntos allí.",
+    "huntChoice": { "hunt_points": "Meterse en la fuga + ir a por puntos de sprint", "hunt_kom": "Meterse en la fuga + ir a por puntos de montaña" },
+    "huntPrice": { "sprint": "{price}, más un poco por sprint", "kom": "{price}, más un poco por subida" },
 
     "huntOffNote": "La caza de puntos está desactivada en esta carrera, así que irá protegido en esa parte del plan.",
     "rulesNote": "La fuga solo puede ser la primera tarea. La grupeta, llegar a meta y el tren de sprint siempre van al final.",
@@ -146,7 +248,9 @@
         "band3": "6-8 %",
         "band4": "8-10 %",
         "band5": "más del 10 %",
-        "down": "bajada"
+        "down": "bajada",
+        "cobbles": "adoquines",
+        "gravel": "grava"
       },
       "sprint": "Sprint en el km {km}"
     },
@@ -256,7 +360,7 @@
         "incident": "{name} {kind, select, crash {se cae} mechanical {sufre una avería} other {sufre un incidente}}{outcome, select, abandoned { y abandona} loss { y pierde {loss}} other {}}",
         "climb": "Cima de {name}",
         "climbFirst": "{rider} primero en {name}",
-        "gap": "La diferencia con {group, select, rest {el pelotón} other {los perseguidores}} {dir, select, grew {aumenta} other {se reduce}} de {before} a {after}",
+        "gap": "{front, select, break {La fuga} other {El grupo de cabeza}} tiene ahora {after} sobre {group, select, rest {el pelotón} other {los perseguidores}}",
         "split": "{count, plural, one {Un grupo se descuelga} other {# grupos se descuelgan}}",
         "dropped": "{count, plural, one {{names} se descuelga de la escapada} other {{names} se descuelgan de la escapada}}",
         "formedAhead": "{count, plural, one {# corredor se escapa por delante del pelotón} other {# corredores se escapan por delante del pelotón}}",
@@ -424,7 +528,8 @@
     "tabSelection": "Selección del equipo",
     "tabForm": "Plan de forma",
     "tabStrategy": "Estrategia",
-    "tabCalendar": "Calendario"
+    "tabCalendar": "Calendario",
+    "tryWorkbench": "Prueba la nueva página de planificación"
   },
   "seasonView": {
     "toggleSeason": "Temporada",
@@ -683,17 +788,6 @@
     },
     "hunterExplainer": {
       "dayLine": "Tu cazador intenta meterse en la escapada de la mañana. Si llega o no, lo decide el pelotón el día de la carrera.",
-      "outlook": {
-        "about": "Previsión del motor: la escapada llega unas {k} de cada {n} veces.",
-        "under": "Previsión del motor: la escapada llega menos de {k} de cada {n} veces.",
-        "over": "Previsión del motor: la escapada llega más de {k} de cada {n} veces.",
-        "stage": "Etapa {stage}",
-        "reason": {
-          "nobodyChases": "Pocos equipos tienen motivos para perseguirla.",
-          "fewChase": "Uno o dos equipos suelen tener motivos para perseguirla.",
-          "manyChase": "Varios equipos suelen tener motivos para perseguirla."
-        }
-      },
       "candidatesHint": "Ordenados por agresividad: las ganas de atacar y de comprometerse con un movimiento.",
       "noCandidates": "Elige ciclistas para esta carrera para ver a tus mejores cazadores.",
       "aggression": "Agresividad",
@@ -848,7 +942,7 @@
     "type": {
       "Klassement": {
         "label": "Clasificación general",
-        "desc": "Puesto en la general de las carreras por etapas"
+        "desc": "Puesto en la clasificación general de las carreras por etapas"
       },
       "Klassiker": {
         "label": "Clásicas",
@@ -1054,6 +1148,7 @@
     "helpRaceDay": "El rol vale para toda la carrera. La intención es lo que quieres de él el día de carrera.",
     "colRider": "Ciclista",
     "colRole": "Rol",
+    "colRating": "Valoración",
     "colIntention": "Intención · etapa {number}",
     "colIntentionRaceDay": "Intención · día de carrera",
     "allRace": "Toda la carrera",
@@ -1079,6 +1174,7 @@
     "line": "Predeterminado: {role}. Hoy: {today}.",
     "riderAbandoned": "Fuera de la carrera",
     "copyToStage": "Copiar a la etapa {number}",
+    "copyToStages": "Copiar a las etapas {numbers}",
     "save": "Guardar etapa {number}",
     "saveRaceDay": "Guardar día de carrera",
     "saving": "Guardando…",
@@ -1155,7 +1251,8 @@
 
       "stage_plan_hunt_no_climb": "Ir a por puntos de montaña requiere una subida categorizada en su tramo. Elige otra tarea o cambia el punto de cambio.",
 
-      "stage_plan_hunt_after_dropped": "Un corredor descolgado no puede ir a por puntos. Elige otra tarea para ese paso."
+      "stage_plan_hunt_after_dropped": "Un corredor descolgado no puede ir a por puntos. Elige otra tarea para ese paso.",
+      "stage_plan_hunt_needs_breakaway": "La caza de puntos con la fuga solo va en el paso de la fuga, el primero. Elige una línea 'Meterse en la fuga +' y guarda de nuevo."
     }
   },
   "tacticsOrders": {
@@ -1580,7 +1677,8 @@
       "points": "Puntos",
       "mountain": "Montaña",
       "young": "Jóvenes",
-      "team": "Equipos"
+      "team": "Equipos",
+      "passages": "Sprints y puertos"
     },
     "teamFilter": {
       "label": "Equipo",
@@ -1709,6 +1807,10 @@
         "all_out_cracked": "{rider} lo da todo y se queda vacío en la última subida.",
         "attack_gain": "{rider} ataca en la última subida y gana tiempo.",
         "attack_cracked": "{rider} ataca y se queda vacío en la última subida.",
+        "climb_attack_start": "{rider} ataca al pie de la última subida.",
+        "climb_attack_start_named": "{rider} ataca al pie de {climb}.",
+        "climb_attack_held": "{rider} mantiene el ataque hasta la cima y ha ganado tiempo en la subida.",
+        "climb_attack_cracked": "{rider} se ha quedado vacío tras el ataque y se descuelga.",
         "bad_day_fatigue": "{rider} tuvo un mal día. Los días duros anteriores le pasaron factura.",
         "bad_day_form": "{rider} tuvo un mal día. Le faltaba forma.",
         "bad_day_illness": "{rider} tuvo un mal día. No se encontraba bien de salud.",
@@ -2164,6 +2266,10 @@
     "table": {
       "prizePoints": "Puntos de premio",
       "jerseyPoints": "Puntos de maillot",
+      "colPos": "Pos.",
+      "colRider": "Ciclista",
+      "colTeam": "Equipo",
+      "colTime": "Tiempo",
       "prizePointsShort": "Premio",
       "jerseyPointsShort": "Maillot"
     },
@@ -2182,8 +2288,9 @@
     "bestRiders": "Mejores ciclistas",
     "bestRidersSub": "Acumulado de todas las ediciones",
     "noResultsYet": "Aún no hay resultados",
-    "statGc": "{count} general",
-    "statStageWins": "{count} victorias de etapa",
+    "statGc": "{count, plural, one {# victoria en la clasificación general} other {# victorias en la clasificación general}}",
+    "statPoints": "{count, plural, one {# punto} other {# puntos}}",
+    "statStageWins": "{count, plural, one {# victoria de etapa} other {# victorias de etapa}}",
     "statTop3": "{count} top 3",
     "noWins": "Sin victorias",
     "accumulatedTitle": "Total de puntos acumulados",

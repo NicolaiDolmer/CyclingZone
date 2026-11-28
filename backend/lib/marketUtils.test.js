@@ -10,7 +10,7 @@ import {
   getSquadRiskViolation,
   getTeamMarketState,
   MARKET_SQUAD_LIMITS,
-  MIN_RIDERS_FOR_RACE,
+  SELLER_SQUAD_FLOOR,
   RIDER_BASE_VALUE_FALLBACK,
   resolveRiderSalary,
   TRANSFER_WINDOW_SOFT_CAP_BUFFER,
@@ -253,44 +253,16 @@ test("getOutgoingSquadViolation tillader salg helt ned til 0 med division-defaul
   assert.equal(getOutgoingSquadViolation({ division: 1, future_count: 1 }), null);
 });
 
-// ─── getSquadRiskViolation (#2748 — kombineret kontraktudløb + pensionsrisiko) ─
-// Uafhængig af division-min (som er 0 i prod, se testen ovenfor): denne floor er
-// ALTID MIN_RIDERS_FOR_RACE (8), uanset division.
-
-test("getSquadRiskViolation: blokerer når (future_count - outgoingCount - at_risk_count) < MIN_RIDERS_FOR_RACE", () => {
-  const issue = getSquadRiskViolation(
-    { future_count: 9, at_risk_count: 1 },
-    { outgoingCount: 1 }
-  );
-  assert.ok(issue, "9 - 1 (denne handel) - 1 (risiko) = 7 < 8 → skal blokere");
-  assert.equal(issue.projected, 7);
-  assert.equal(issue.atRisk, 1);
-  assert.equal(issue.minRiders, MIN_RIDERS_FOR_RACE);
-});
-
-test("getSquadRiskViolation: tillader PRÆCIST ned til MIN_RIDERS_FOR_RACE, ikke under", () => {
-  assert.equal(
-    getSquadRiskViolation({ future_count: 10, at_risk_count: 1 }, { outgoingCount: 1 }),
-    null,
-    "10 - 1 - 1 = 8 = MIN_RIDERS_FOR_RACE → OK, ingen violation ved selve grænsen"
-  );
-  const blocked = getSquadRiskViolation({ future_count: 9, at_risk_count: 1 }, { outgoingCount: 1 });
-  assert.ok(blocked, "9 - 1 - 1 = 7 < 8 → blokeret");
-});
-
-test("getSquadRiskViolation: ingen at_risk_count (0/undefined) degenererer til en simpel outgoing-check mod 8", () => {
-  assert.equal(getSquadRiskViolation({ future_count: 9 }, { outgoingCount: 1 }), null, "9-1=8, ingen risiko → OK");
-  assert.ok(getSquadRiskViolation({ future_count: 8 }, { outgoingCount: 1 }), "8-1=7 < 8 → blokeret selv uden nogen at_risk_count");
-});
-
-test("getSquadRiskViolation: outgoingCount default er 1 (matcher getOutgoingSquadViolation's default)", () => {
-  const withDefault = getSquadRiskViolation({ future_count: 9, at_risk_count: 0 });
-  assert.equal(withDefault, null, "9-1-0=8 → ingen violation med default outgoingCount");
-});
-
-test("getSquadRiskViolation: falder tilbage til total_count når future_count mangler", () => {
-  const issue = getSquadRiskViolation({ total_count: 8, at_risk_count: 1 }, { outgoingCount: 1 });
-  assert.ok(issue, "8-1-1=6 < 8 → blokeret via total_count-fallback");
+// #8015: race entry minimums never become departure restrictions.
+test("departure floor stays disabled for the last rider, youth-only rosters and expiring contracts", () => {
+  assert.equal(SELLER_SQUAD_FLOOR, 0);
+  for (const count of [0, 1, 7, 8, 9, 30]) {
+    for (const atRisk of [0, 1, count]) {
+      assert.equal(getSquadRiskViolation({ future_count: count, at_risk_count: atRisk }), null);
+      assert.equal(getSquadRiskViolation({ total_count: count, at_risk_count: atRisk }, { outgoingCount: 2 }), null);
+    }
+  }
+  assert.equal(getOutgoingSquadViolation({ future_count: 0, squad_limits: { min: 0, max: 30 } }), null);
 });
 
 // #268: outgoingCount-query bruger chained .eq + .not + .neq for at finde
@@ -312,6 +284,14 @@ function createTeamMarketStateSupabase({
   function ridersQuery() {
     const filters = { eq: {}, notIsNull: new Set(), neq: {} };
     const builder = {
+      or(expression) {
+        assert.equal(expression, `team_id.eq.${team.id},pending_team_id.eq.${team.id}`);
+        return { eq: async (column, value) => {
+          assert.equal(column, "is_retired");
+          assert.equal(value, false);
+          return { count: riderCount + pendingCount, error: null };
+        } };
+      },
       eq(col, val) { filters.eq[col] = val; return promiseOrBuilder(); },
       not(col, op, val) {
         if (op === "is" && val === null) filters.notIsNull.add(col);
@@ -395,6 +375,7 @@ test("getTeamMarketState sums rider + pending counts in the total squad count", 
   assert.equal(teamState.pending_count, 1);
   assert.equal(teamState.outgoing_count, 0);
   assert.equal(teamState.total_count, 15);
+  assert.equal(teamState.club_count, 15);
   assert.equal(teamState.future_count, 15);
   assert.deepEqual(teamState.squad_limits, { min: 0, max: 30 });
 });
@@ -494,7 +475,7 @@ test("resolveRiderSalary: NULL salary + NULL current_production_value → fallba
 test("#1308: getTeamMarketState — akademiryttere udelades fra alle tre tælle-queries", async () => {
   const TEAM_ID = "team-academy";
   const SENIOR_COUNT = 30;
-  const _ACADEMY_COUNT = 5; // skal aldrig bidrage til rider_count
+  const ACADEMY_COUNT = 5; // klubloftet inkluderer akademiryttere
 
   // Assertiv mock: verificerer at is_academy=false ER i eq-filtrene.
   function createAcademyAwareSupabase() {
@@ -503,6 +484,14 @@ test("#1308: getTeamMarketState — akademiryttere udelades fra alle tre tælle-
       const notIsNullCols = new Set();
       const neqFilters = {};
       const builder = {
+        or(expression) {
+          assert.equal(expression, `team_id.eq.${TEAM_ID},pending_team_id.eq.${TEAM_ID}`);
+          return { eq: async (column, value) => {
+            assert.equal(column, "is_retired");
+            assert.equal(value, false);
+            return { count: SENIOR_COUNT + ACADEMY_COUNT, error: null };
+          } };
+        },
         eq(col, val) { eqFilters[col] = val; return promiseOrBuilder(); },
         not(col, op, val) {
           if (op === "is" && val === null) notIsNullCols.add(col);

@@ -1,4 +1,5 @@
 // #5259 · Statefuld preview-mock for beta-adgang (samme princip som
+import { stagePlanPreviewActive } from "../components/race/StagePlanPreviewMock.ts"; // #8298
 // clubMock/plannerMock): POST/PATCH muterer en in-memory tilstand, GET spejler
 // den. Så et screenshot-par kan tages på ægte klik i stedet for to statiske
 // payloads, og ejeren kan klikke fladen igennem på et preview uden prod-data.
@@ -9,6 +10,8 @@
 // og (#4948) spiller-svaret GET /api/feature-flags, afledt af SAMME tavle.
 
 import { previewPotentialEstimateEnabled } from "./potentialEstimateMock.ts";
+import { previewXpLinesActive } from "./xpLinesPreviewMock.ts"; // #8540
+import "../components/training/r5/todayR5PreviewSeed.ts"; // #7947: ?trainingR5=1 giver I dag R5 et fuldt hold
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -40,6 +43,7 @@ let flags = [
   { key: "board_mandate_model_enabled", area: "board", label: "Bestyrelse — mandat-modellen", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
   { key: "academy_enabled", area: "academy", label: "Akademi", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
   { key: "academy_intake_pull_enabled", area: "academy", label: "Akademi — træk af nye talenter", stage: "off", raw_value: "off", boolean_only: false, configured: true, unknown_value: false },
+  { key: "academy_page_v2_8081", area: "academy", label: "Akademisiden udgave A + aldersfokus", stage: "off", raw_value: "off", boolean_only: false, configured: true, unknown_value: false },
   { key: "daily_training_enabled", area: "training", label: "Daglig træning", stage: "on", raw_value: true, boolean_only: true, configured: true, unknown_value: false },
   { key: "training_score_visible", area: "training", label: "Træningsscore 1-99 (visning)", stage: "off", raw_value: "false", boolean_only: false, configured: true, unknown_value: true },
   { key: "peak_planner_enabled", area: "training", label: "Form-planlægger", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
@@ -53,8 +57,11 @@ let flags = [
   { key: "rider_why_button", area: "race-day", label: "Hvorfor?-knappen ved rytterne (Your day)", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
   { key: "talent_marks_7879", area: "squad", label: "Talentmærker ved rytternavne (Toptalent, Næste generation)", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
   { key: "rider_hover_card", area: "squad", label: "Hover-miniprofil på ryttere", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
+  { key: "planning_workbench", area: "race-day", label: "Ny planlægningsside (/planning/workbench)", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
   { key: "day_words_7725", area: "race-engine", label: "Dagsform i ord efter etapen", stage: "off", raw_value: "off", boolean_only: false, configured: true, unknown_value: false },
   { key: "fatigue_now_7801", area: "training", label: "Træthed lige nu — flader og regler", stage: "off", raw_value: "off", boolean_only: false, configured: true, unknown_value: false },
+  { key: "sale_escrow_enabled", area: "market", label: "Pengelås — sælgers penge låses til holdskiftet", stage: "off", raw_value: "off", boolean_only: false, configured: true, unknown_value: false },
+  { key: "training_history_from_ticks_6490", area: "training", label: "Træningshistorik fra kvitteringerne", stage: "off", raw_value: "off", boolean_only: false, configured: true, unknown_value: false },
 ];
 
 function readBody(init) {
@@ -67,6 +74,7 @@ function readBody(init) {
 // ejeren, som også ser admin-tavlen, og admin tæller som beta-tester
 // (isViewerBetaTester), så `beta` er synligt her ligesom `on`.
 const PLAYER_VISIBLE_FLAG_KEYS = [
+  "auto_accept_enabled", // #2176: absent stage keeps the local preview off.
   "race_engine_v4",
   "board_mandate_model_enabled",
   "training_tick_per_race_day",
@@ -80,14 +88,22 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "development_curve_b", // #3564 Hjaelp
   "stage_page_v2", // 7.361
   "training_bulk_day", // 7.361 (kun patch-noten)
+  "training_week_forecast", // 7.496 (dagsvaelgeren, #8580)
   "academy_intake_pull_enabled", // #6666
   "development_v2_aging_enabled", // #6110 Hjaelp
   "potential_single_number", // #6110 Hjaelp
   "potential_estimate_display", // #7684 (flader + Hjaelp i byggetrin 6)
   "champion_jerseys_7824", // #7824
   "rider_why_button", // #7717
+  "race_page_v6", // #7778 (off; ?racePageV6=on paa preview)
+  "spoiler_shield_7859", // #7859 (off)
   "talent_marks_7879", // #7879
+  "tactics_ready_7864", // Missing stage keeps this preview feature off.
   "rider_hover_card", // #2009
+  "training_rotation", // #8548 (patch note 7.506)
+  "training_week_priority", // #8549 (patch note 7.506)
+  "training_day_override_8592", // #8592 (patch note 7.535)
+  "planning_workbench", // #7535
   "ability_cap_per_date_enabled", // #6110 Hjaelp
   "training_decision_card", // #6110 Hjaelp
   "training_catalog_v3", // #5319 vaelgere + Hjaelp
@@ -96,10 +112,20 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "stage_plan_dropped_front_7635", // #7636 etapeplanens resume
   "day_words_7725", // #7725 Hjaelp
   "fatigue_now_7801", // #7801 Hjaelp
+  "training_train_now_instant", // #8031 (kun patch-noten om Traen nu-kvitteringen)
+  "sale_escrow_enabled", // #6181 Hjaelp (binaert, som pengelaasen)
+  "training_history_from_ticks_6490", // #6490 traeningssidens laesevej (binaert)
+  "academy_page_v2_8081", // #8081 akademisiden udgave A (off)
+  "training_train_now_bonus", // #7741 bonusmaerket og teksterne (off paa preview; ?trainNowBonus=on viser dem)
+  "patch_notes_v2_8049", // #8049 (off; ?patchNotesV2=on paa preview)
+  "jersey_hunt_7855", // #7855 Hjaelp og patch-noten (binaert, off)
+  "development_xp_model", // #6110 Hjaelp XP-tvillingerne (binaert, off)
+  "training_page_r5", // #7947 I dag-fanen R5 (binaert, off; ?trainingR5=1 viser den)
+  "training_effort_levels", // #8570 Hjaelp Let/Mellem/Haard (binaert, off)
 ];
 
 // Spejler PLAYER_VISIBLE_BINARY_FLAG_KEYS i backenden: "beta" er off.
-const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801"];
+const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_page_r5", "training_effort_levels"];
 
 // #5319: træningskatalog v3 er OFF på preview (som i prod), men kan tændes med
 // ?catalogV3=on for at se de nye sessioner i vælgerne. Huskes i localStorage
@@ -130,9 +156,72 @@ function previewChampionJerseysEnabled() {
 // Læses ved indlæsning, så parameteren virker, før en side omskriver URL'en.
 previewChampionJerseysEnabled();
 
+// #7778: løbssiden v6 er OFF på preview (som i prod), men ?racePageV6=on viser
+// den nye ramme; ?racePageV6=off slukker igen. Huskes i localStorage.
+function previewRacePageV6Enabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("racePageV6");
+    if (param === "on") localStorage.setItem("cz_mock_race_page_v6", "1");
+    if (param === "off") localStorage.setItem("cz_mock_race_page_v6", "0");
+    return localStorage.getItem("cz_mock_race_page_v6") === "1";
+  } catch {
+    return false;
+  }
+}
+previewRacePageV6Enabled();
+
+// #8049: den nye patch notes-side er OFF på preview (som i prod); ?patchNotesV2=on viser den.
+function previewPatchNotesV2Enabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("patchNotesV2");
+    if (param === "on") localStorage.setItem("cz_mock_patch_notes_v2", "1");
+    if (param === "off") localStorage.setItem("cz_mock_patch_notes_v2", "0");
+    return localStorage.getItem("cz_mock_patch_notes_v2") === "1";
+  } catch {
+    return false;
+  }
+}
+previewPatchNotesV2Enabled();
+
+// #7741: Træn nu-bonussen er OFF på preview (som i prod), men ?trainNowBonus=on viser mærket og teksterne.
+export function previewTrainNowBonusEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("trainNowBonus");
+    if (param === "on") localStorage.setItem("cz_mock_train_now_bonus", "1");
+    if (param === "off") localStorage.setItem("cz_mock_train_now_bonus", "0");
+    return localStorage.getItem("cz_mock_train_now_bonus") === "1";
+  } catch {
+    return false;
+  }
+}
+
+// #7947: I dag-fanen R5 er OFF på preview (som i prod); ?trainingR5=1 viser den, ?trainingR5=0 slukker.
+export function previewTrainingR5Enabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("trainingR5");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_training_r5", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_training_r5", "0");
+    return localStorage.getItem("cz_mock_training_r5") === "1";
+  } catch {
+    return false;
+  }
+}
+previewTrainingR5Enabled();
+
+// #7778: visningsvalg på brugeren (GET/PUT /api/me/ui-prefs), i hukommelsen.
+let uiPrefs = {};
+
 function playerFlags() {
   return Object.fromEntries(PLAYER_VISIBLE_FLAG_KEYS.map((key) => {
+    if (key === "race_page_v6") return [key, previewRacePageV6Enabled()];
+    if (key === "patch_notes_v2_8049") return [key, previewPatchNotesV2Enabled()];
+    // #8298: holdplanerne (Today's plan) foelger ?stagePlan=1 paa preview; i prod er kontakten taendt.
+    if (key === "tactics_ready_7864" && stagePlanPreviewActive()) return [key, true];
     if (key === "training_catalog_v3") return [key, previewCatalogV3Enabled()];
+    if (key === "training_train_now_bonus") return [key, previewTrainNowBonusEnabled()];
+    if (key === "training_page_r5") return [key, previewTrainingR5Enabled()];
+    // #8540: ?xp=1 taender XP-kontakten paa preview, saa profilens Udvikling-fane kan ses med XP-linjer.
+    if (key === "development_xp_model" && previewXpLinesActive()) return [key, true];
     if (key === "champion_jerseys_7824") return [key, previewChampionJerseysEnabled()];
     if (key === "potential_estimate_display") return [key, previewPotentialEstimateEnabled()];
     const stage = flags.find((f) => f.key === key)?.stage;
@@ -145,6 +234,16 @@ export function betaAccessMockRoute(url, method, init) {
   if (/\/api\/me\/beta-access$/.test(url) && method === "GET") return json(playerState);
 
   if (/\/api\/feature-flags(\?.*)?$/.test(url) && method === "GET") return json({ flags: playerFlags() });
+
+  if (/\/api\/me\/ui-prefs$/.test(url) && method === "GET") return json({ prefs: uiPrefs, available: true });
+  if (/\/api\/me\/ui-prefs$/.test(url) && method === "PUT") {
+    const prefs = readBody(init).prefs;
+    if (!prefs || typeof prefs !== "object" || typeof prefs.race_route_hidden !== "boolean") {
+      return json({ error: "Invalid value for: race_route_hidden", errorCode: "ui_prefs_invalid_value" }, 400);
+    }
+    uiPrefs = { ...uiPrefs, race_route_hidden: prefs.race_route_hidden };
+    return json({ ok: true, prefs: uiPrefs, available: true });
+  }
 
   if (/\/api\/me\/beta-access\/request$/.test(url) && method === "POST") {
     playerState = {

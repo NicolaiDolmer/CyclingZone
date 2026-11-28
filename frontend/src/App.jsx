@@ -5,7 +5,7 @@ import { parseAuthErrorHash, isExpiredOrDeniedAuthError } from "./lib/authErrorH
 // recoverable (retry + genkendelig ChunkLoadError -> auto-reload via SentryBoundary).
 import { lazyWithRetry as lazy } from "./lib/lazyWithRetry.js";
 import { supabase } from "./lib/supabase";
-import CookieBanner from "./components/CookieBanner.jsx";
+import DeferredCookieBanner from "./components/DeferredCookieBanner.tsx";
 // #5033/#5159: opdag et nyt frontend-deploy mens fanen er aaben, og genindlaes
 // paa et sikkert punkt — aldrig oven i ugemt arbejde. Banneret er den manuelle
 // udvej naar det sikre punkt ikke er kommet endnu.
@@ -20,7 +20,7 @@ import { logSessionStart } from "./lib/logEvent";
 import { setSentryUser, clearSentryUser, AnalyticsBoundary } from "./lib/sentry.jsx";
 import { sharedRequestCache } from "./lib/sharedRequestCache.js";
 import { safeNextPath } from "./lib/safeNextPath.js";
-import { setSessionCookie, clearSessionCookie } from "./lib/sessionCookie.js";
+import AuthLoading from "./components/ui/AuthLoading.tsx";
 
 // Layout + analytics integrations lazy-loaded for #479: public routes
 // (/founder-supporter, /login, /privacy-*) ikke betaler for app-shell + Clarity/Vercel
@@ -41,7 +41,8 @@ const TrafficBeacon = lazy(() => import("./components/TrafficBeacon.jsx"));
 
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
-const DashboardPage = lazy(() => import("./pages/DashboardPage"));
+const importDashboardPage = () => import("./pages/DashboardPage");
+const DashboardPage = lazy(importDashboardPage);
 const RidersPage = lazy(() => import("./pages/RidersPage"));
 const AuctionsPage = lazy(() => import("./pages/AuctionsPage"));
 const AuctionHistoryPage = lazy(() => import("./pages/AuctionHistoryPage"));
@@ -117,13 +118,15 @@ const AcademyPage = lazy(() => import("./pages/AcademyPage"));
 // `.js`-endelsen er TypeScripts egen konvention for et .tsx-modul og det
 // moenster TransfersPage allerede bruger paa TradeListPage.tsx — naboerne
 // herover er .jsx-filer og staar derfor uden endelse.
-const GraduationDayPage = lazy(() => import("./pages/GraduationDayPage.js"));
 // #5519: U23 team- og Junior team-siden (én side, trup i URL'en).
 const SquadPage = lazy(() => import("./pages/SquadPage.js"));
 const YouthRacesPage = lazy(() => import("./pages/YouthRacesPage.js"));
 const KlubPage = lazy(() => import("./pages/KlubPage"));
 const ScoutingCentralPage = lazy(() => import("./pages/ScoutingCentralPage"));
 const PlanningHubPage = lazy(() => import("./pages/PlanningHubPage"));
+// #7535: den nye planlaegningsside. Egen lazy chunk; ruten sender videre til /planning, naar kontakten
+// planning_workbench er slukket (standard), saa den nuvaerende side er uaendret.
+const PlanningWorkbenchPage = lazy(() => import("./pages/PlanningWorkbenchPage.js"));
 const StaffProfilePage = lazy(() => import("./pages/StaffProfilePage"));
 
 // #3102 etape 3: /races er opløst — kalender-fanen (holdudtagelses-boardet) bor
@@ -149,27 +152,19 @@ function PlannerLegacyRedirect() {
 }
 
 function LoadingScreen() {
-  return (
-    <div className="min-h-screen bg-cz-body flex items-center justify-center">
-      <div className="w-8 h-8 border-2 border-cz-accent border-t-transparent rounded-full animate-spin" />
-    </div>
-  );
+  return <AuthLoading fullPage />;
 }
 
 function RouteFallback() {
-  return (
-    <div className="min-h-[50vh] flex items-center justify-center">
-      <div className="w-7 h-7 border-2 border-cz-accent border-t-transparent rounded-full animate-spin" />
-    </div>
-  );
+  return <AuthLoading />;
 }
 
 function ProtectedRoute({ children, session }) {
   const location = useLocation();
   // #1347: session === undefined = endnu ukendt (getSession kører). Vis loader frem
   // for straks at redirecte, så en allerede indlogget bruger ikke blinker forbi login.
-  // Var tidligere en GLOBAL gate i App; flyttet hertil så de offentlige ruter
-  // (landing/login) kan males straks — forudsætning for ren prerender-hydration på "/".
+  // Root/login har også en ukendt-auth-gate; anonym root-hydration får først
+  // en afklaret initialSession fra main.jsx (#5250).
   if (session === undefined) return <LoadingScreen />;
   if (!session) {
     // #2042: bevar deep-link-destinationen så cold trafik der opretter en konto
@@ -184,18 +179,28 @@ function ProtectedRoute({ children, session }) {
 // oprettet konto / logget ind) sendes til sin oprindelige ?next-destination.
 function LoginRoute({ session }) {
   const [params] = useSearchParams();
+  if (session === undefined) return <LoadingScreen />;
   if (session) {
     return <Navigate to={safeNextPath(params.get("next")) || "/dashboard"} replace />;
   }
   return <LoginPage />;
 }
 
-export default function App() {
-  const [session, setSession] = useState(undefined);
+/** @param {{ initialSession?: import("@supabase/supabase-js").Session | null }} props */
+export default function App({ initialSession = undefined }) {
+  const [session, setSession] = useState(initialSession);
   // Client-only mount-flag: holder lazy/analytics-Suspense ude af prerenderens
   // server-render (renderToString kan ikke fuldføre en lazy boundary → React #419).
   const [mounted, setMounted] = useState(false);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (pathname.replace(/\/+$/, "").toLowerCase() !== "/dashboard") return;
+    // Start the dashboard chunk alongside auth and Layout on a direct visit.
+    // The lazy route still owns retries and error handling when it renders.
+    void importDashboardPage().catch(() => {});
+  }, [pathname]);
 
   // #5033/#5159: proaktivt lag over lazyWithRetry. Tjekker ved route-skift, ved
   // tab-fokus efter >5 min og hvert 5. minut om der er deployet en ny frontend,
@@ -228,12 +233,6 @@ export default function App() {
         // "Affected users"-counter virker. Initial session-restore-path.
         setSentryUser(session.user?.id);
         logSessionStart();
-        // #4067 — forny markør-cookien ved hvert vellykket session-restore, så
-        // Vercel-rewriten på "/" ikke sender en aktiv spiller til marketing
-        // efter en periode uden besøg.
-        setSessionCookie();
-      } else {
-        clearSessionCookie();
       }
     }).catch((err) => {
       // #1347 — getSession() kan reject ved offline/network-fejl eller en
@@ -243,22 +242,18 @@ export default function App() {
       // login-flowet i stedet for at strande på en uendelig spinner.
       console.warn("[auth] initial getSession() fejlede — falder tilbage til unauthenticated", err);
       setSession(null);
-      clearSessionCookie();
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
       if (event === "SIGNED_IN") {
         setSentryUser(session?.user?.id);
         logSessionStart();
-        setSessionCookie();
       } else if (event === "TOKEN_REFRESHED" && session?.user?.id) {
         // Token-refresh kan ske efter cold-start uden SIGNED_IN — sørg for at
         // user-context aldrig taber sig pga. en refresh.
         setSentryUser(session.user.id);
-        setSessionCookie();
       } else if (event === "SIGNED_OUT") {
         clearSentryUser();
-        clearSessionCookie();
         // #5089: det delte request-cache holder holdbunden tilstand
         // (scout-slots, egne transferlistings). Naeste bruger paa samme
         // enhed maa ALDRIG kunne se en TTL-kopi af den forriges data.
@@ -272,10 +267,7 @@ export default function App() {
     setMounted(true);
   }, []);
 
-  // Ingen global session-gate længere: offentlige ruter (/, /login, ...) renderer
-  // straks (session === undefined → falsy → landing/login). Beskyttede ruter venter
-  // på session i ProtectedRoute. Forudsætning for at den prerendrede landing kan
-  // hydreres rent — klientens første render på "/" giver LandingPage.
+  // Unknown auth never renders marketing or the login form.
   return (
     // Routeren leveres af entry'et (BrowserRouter i main.jsx, StaticRouter i
     // entry-server.jsx). #969 v7_startTransition bor nu på den BrowserRouter.
@@ -308,7 +300,7 @@ export default function App() {
           <Route path="/terms" element={<TermsPageEn />} />
           <Route path="/founder-supporter" element={<I18nReadyGate ns="founder"><FounderSupporterPage /></I18nReadyGate>} />
           <Route path="/ui" element={<KitchenSinkPage />} />
-          <Route path="/ui/season-experience" element={<I18nReadyGate ns="seasonEnd"><SeasonExperiencePreviewPage /></I18nReadyGate>} />
+          <Route path="/ui/season-experience" element={<I18nReadyGate ns={["seasonEnd", "dashboard", "training"]}><SeasonExperiencePreviewPage /></I18nReadyGate>} />
           {/* #4557 — draft-only mockup-preview, DEV-only (se App.jsx's import
               ovenfor + BoardroomPreviewPage.jsx). Fjernes ved flip. Registreret
               her, langt før "/" og catch-all'en nedenfor, saa den aldrig
@@ -318,14 +310,15 @@ export default function App() {
           )}
           {/* Bart domæne (#672): ikke-loggede-ind ser den offentlige landing,
               loggede-ind ryger til appen. */}
-          <Route path="/" element={session ? <Navigate to="/dashboard" replace /> : <LandingPage />} />
+          <Route path="/da" element={<Navigate to="/" replace />} />
+          <Route path="/" element={session === undefined ? <LoadingScreen /> : session ? <Navigate to="/dashboard" replace /> : <LandingPage />} />
 
           {/* App-flader: pathless protected layout-route — URL'erne (/dashboard, /riders ...)
               er uændrede, men "/" er ikke længere forælder, så landing kan eje roden. */}
           <Route element={
             <ProtectedRoute session={session}><Layout /></ProtectedRoute>
           }>
-            <Route path="dashboard" element={<DashboardPage />} />
+            <Route path="dashboard" element={<Suspense fallback={<RouteFallback />}><DashboardPage /></Suspense>} />
             <Route path="riders" element={<RidersPage />} />
             <Route path="riders/:id" element={<RiderStatsPage />} />
             {/* #3104 etape C: personale-oversigten er en fane i Klub nu (~400
@@ -376,6 +369,7 @@ export default function App() {
                 Strategi · Kalender). De fire gamle ruter redirecter med
                 fane-mapping. */}
             <Route path="planning" element={<PlanningHubPage />} />
+            <Route path="planning/workbench" element={<I18nReadyGate ns="planning"><PlanningWorkbenchPage /></I18nReadyGate>} />
             <Route path="races" element={<RacesLegacyRedirect />} />
             <Route path="races/strategy" element={<Navigate to="/planning?tab=strategy" replace />} />
             <Route path="races/:raceId" element={<RaceDetailPage />} />
@@ -440,10 +434,10 @@ export default function App() {
             <Route path="admin/sprint-metrics" element={<Navigate to="/admin/growth?tab=sprint" replace />} />
             <Route path="admin/attribution" element={<Navigate to="/admin/growth?tab=attribution" replace />} />
             <Route path="admin/retention" element={<Navigate to="/admin/growth?tab=retention" replace />} />
-            <Route path="training" element={<TrainingPage />} />
+            <Route path="training" element={<I18nReadyGate ns="training"><TrainingPage /></I18nReadyGate>} />
             <Route path="planner" element={<PlannerLegacyRedirect />} />
             <Route path="academy" element={<AcademyPage />} />
-            <Route path="academy/graduation" element={<GraduationDayPage />} />
+            <Route path="academy/graduation" element={<Navigate to="/academy" replace />} />
             {/* #5519: /squads/u23 og /squads/junior. Kontakten youth_squad_pages
                 gater siden server-side (409 → videre til /team). */}
             <Route path="squads/:squad" element={<I18nReadyGate ns="squad"><SquadPage /></I18nReadyGate>} />
@@ -482,7 +476,7 @@ export default function App() {
             EN-prerendrede landing til dansk. Se lib/prerenderHydration.ts. */}
         <PrerenderHydrationMarker />
       </Suspense>
-      <CookieBanner />
+      {mounted && <DeferredCookieBanner />}
       {/* #5159 (review-fund 5): de to stacking-gates — cookie-banneret og "anonym
           paa forsiden" — ligger inde i banneret selv, ikke her. App er roden, og
           et abonnement dér (samtykke-contexten, useLocation) gen-renderer HELE

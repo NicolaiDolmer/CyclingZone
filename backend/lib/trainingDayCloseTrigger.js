@@ -56,6 +56,8 @@ import { resolveCalendarRaceDayTarget } from "./trainingRaceDayTick.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { isTrainingConditionPerDateEnabled } from './trainingDateConditionFlag.js';
 import { isLegacyCalendarTickTeam, runNormalizedTrainingDateSweep } from './trainingDateClose.js';
+import { isCalendarTickAiOnly } from './trainingCalendarTickFlag.js'; // #6110 ejer 19/11
+import { startRaceSessionSettlementAfterStages } from './trainingSettleRaceSession7982.js';
 
 /**
  * Fjern den indlejrede `races`-join fra etape-rækkerne, så resten af filen ser
@@ -617,13 +619,14 @@ export async function loadDayCloseSpans({
  */
 export function buildSweepPlan({
   teams, gameDaysByDivisionMap, alreadyRanRaceDayKeys, alreadyRanLegacyTeamIds, squad = DEFAULT_SQUAD,
+  calendarTickAiOnly = false, // #6110 ejer 19/11: kun AI-hold uden division faar reservevejens tick
 }) {
   const plan = [];
   for (const team of teams ?? []) {
     if (team.parked_at != null) continue; // samme regel som managerParking.isParkedTeam
     const divisionId = team.league_division_id ?? null;
     if (!divisionId) {
-      if (isLegacyCalendarTickTeam(team) && !alreadyRanLegacyTeamIds.has(team.id)) {
+      if (isLegacyCalendarTickTeam(team, { aiOnly: calendarTickAiOnly }) && !alreadyRanLegacyTeamIds.has(team.id)) {
         plan.push({ teamId: team.id, gameDay: null, squad });
       }
       continue;
@@ -658,7 +661,7 @@ export function buildSweepPlan({
  * @returns {Promise<{closed: boolean, reason: string, gameDays: number[], pending: number}>}
  */
 export async function resolveDayCloseStatus({
-  supabase, seasonId, now = new Date(), divisionId = null, seasonNumber = undefined,
+  supabase, seasonId, now = new Date(), divisionId = null, seasonNumber = undefined, includeStages = false,
 }) {
   const empty = { closed: false, reason: "unknown", gameDays: [], pending: 0 };
   if (!supabase?.from || !seasonId) return { ...empty, reason: "bad_args" };
@@ -725,10 +728,16 @@ export async function resolveDayCloseStatus({
       [...spansByDivision.values()].flatMap((s) => s.gameDays),
     )].sort((a, b) => a - b);
 
+    const stageContext = includeStages ? {
+      stages: todaysStages,
+      divisionRaceIds: [...raceById.keys()],
+      hasRecordedStage: todaysStages.some((stage) =>
+        Number(raceById.get(stage.race_id)?.stages_completed) >= Number(stage.stage_number)),
+    } : {};
     if (pending.length > 0) {
-      return { closed: false, reason: "awaiting_finalization", gameDays, pending: pending.length };
+      return { closed: false, reason: "awaiting_finalization", gameDays, pending: pending.length, ...stageContext };
     }
-    return { closed: true, reason: "closed", gameDays, pending: 0 };
+    return { closed: true, reason: "closed", gameDays, pending: 0, ...stageContext };
   } catch {
     // best-effort: en netvaerks-/synkron fejl maa ALDRIG kunne AABNE knappen eller
     // sweepen. En ukendt tilstand svarer "ikke lukket"; naeste cron-tick (5 min)
@@ -1007,6 +1016,9 @@ async function runTrainingDayCloseSweepGuarded({
       gameDaysByDivisionMap: byDivision,
       alreadyRanRaceDayKeys,
       alreadyRanLegacyTeamIds,
+      // #6110 ejer 19/11: kun laest, naar et hold uden division findes (ellers intet ekstra kald).
+      calendarTickAiOnly: (teams ?? []).some((team) => !team.league_division_id && team.parked_at == null)
+        ? await isCalendarTickAiOnly(supabase) : false,
     });
 
     // ── Eksekvering ───────────────────────────────────────────────────────────
@@ -1116,7 +1128,13 @@ async function runTrainingDayCloseSweepGuarded({
 export function startTrainingDayCloseAfterStages({
   supabase, stagesRan, captureExceptionFn = null, clock = () => new Date(),
   runSweep = runTrainingDayCloseSweep, logger = console,
+  // #7982: loebets session afregnes straks efter etapen (egen slukket kontakt, egen catch).
+  settleRaceSession = startRaceSessionSettlementAfterStages,
 }) {
+  // Startes kun naar aftenkoerslen ikke koerer; den samler alt op, der mangler.
+  if (stagesRan > 0 && supabase?.from && !sweepRunning) {
+    settleRaceSession({ supabase, stagesRan, clock, logger, captureExceptionFn, loadDaySpans: loadDayCloseSpans });
+  }
   if (!(stagesRan > 0) || !supabase?.from || sweepRunning) return null;
   const now = clock();
   if (!shouldSweepNow(now)) return null;

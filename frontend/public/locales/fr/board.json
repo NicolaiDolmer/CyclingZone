@@ -145,7 +145,7 @@
     "signature_rider": "Compte les coureurs que la direction reconnaît comme des stars. Avec la réputation activée, cela lit la même valeur de réputation acquise que celle affichée sur les surfaces des coureurs.",
     "top_n_finish": "Évalué sur ta place finale lors de la dernière saison du plan, pas sur une moyenne des saisons du plan.",
     "u25_development_delta": "Le gain moyen de points de stat par coureur U25 et par saison. Fais progresser les jeunes coureurs pour que leurs stats montent au cours de la saison.",
-    "sponsor_growth": "Compare le versement de saison de ton sponsor (base du contrat, au prorata si ton équipe a rejoint en cours de saison, plus le revenu des jours de course) entre cette saison et la première saison du plan. Les primes uniques (signature, résultats, objectifs) ne sont pas comptées. Affiché seulement à partir de la deuxième saison du plan, une fois qu'une vraie saison de référence existe."
+    "sponsor_growth": "Compare le versement de saison de ton sponsor (base du contrat, au prorata si ton équipe a rejoint en cours de saison, plus le revenu des jours de course) entre cette saison et la première saison terminée du plan où ton équipe a eu des revenus de sponsor. Les primes uniques (signature, résultats, objectifs) ne sont pas comptées. Affiché seulement une fois qu'une telle saison existe, et une saison sans revenus de sponsor n'est pas mesurée."
   },
   "drivers": {
     "heading": "Qu'est-ce qui pilote cette direction ?",
@@ -1817,7 +1817,7 @@
       "achievedTarget": "Atteint {achieved} / objectif {target}",
       "expandAll": "Tout développer",
       "collapseAll": "Tout réduire",
-      "stretch": "Défi",
+      "stretch": "Plus difficile",
       "discussTarget": "Discuter de l'objectif",
       "discussTargetDisabledHint": "La discussion des objectifs ouvre à l'assemblée annuelle.",
       "receipt": {
@@ -1945,20 +1945,21 @@
       "mandate": {
         "title": "Mandat proposé · axe : {focus}",
         "meta": "{count, plural, one {# objectif} other {# objectifs}} · {used} ajustements utilisés sur {allowed}",
-        "reward": "Récompense +{bonus} de confiance · raté -{penalty}",
-        "rewardWas": "Récompense +{bonus} de confiance · raté -{penalty} · était {was}",
+        "previousTarget": "Objectif précédent : {target}",
+        "confidenceEffect": "Le conseil ajuste sa confiance selon tes résultats sur l’ensemble du mandat.",
         "choice": {
           "easier": "Plus facile",
           "keep": "Garder",
-          "stretch": "Défi"
+          "stretch": "Plus difficile"
         },
         "choiceDisabledEasier": "Cet objectif ne peut pas être assoupli davantage.",
-        "choiceDisabledStretch": "Cet objectif ne peut pas être relevé davantage.",
+        "choiceDisabledStretch": "Cet objectif ne peut pas être rendu plus difficile.",
         "choiceDisabledBudget": "Tu as utilisé tous tes ajustements pour cette assemblée.",
         "reactionAttribution": "{name}, qui porte cet objectif"
       },
       "visionSlot": {
         "title": "La direction propose une nouvelle étape",
+        "confidenceEffect": "Atteins ce jalon avant la fin de la saison cible pour gagner la confiance du conseil. Si tu le rates, cette confiance baisse une fois.",
         "targetSeason": "Cible : saison {season}",
         "accept": "Accepter",
         "decline": "Refuser"
@@ -2026,7 +2027,7 @@
       "min_national_riders": "coureurs du pays de l'objectif dans ton équipe en ce moment.",
       "min_riders": "coureurs dans ton équipe en ce moment.",
       "no_outstanding_debt": "ton solde moins les emprunts actifs. L'objectif est atteint si c'est zéro ou plus en fin de saison.",
-      "sponsor_growth": "la hausse du versement de saison de ton sponsor depuis la première saison du plan, en pourcentage.",
+      "sponsor_growth": "la hausse du versement de saison de ton sponsor depuis la première saison du plan où ton équipe a eu des revenus de sponsor, en pourcentage.",
       "monument_podium": "places dans le top 3 en Monument, ou en classique quand l'objectif les nomme. Un objectif de prime compte à partir de l'acceptation.",
       "signature_rider": "coureurs de grande renommée dans ton équipe. Un objectif de prime compte à partir de l'acceptation.",
       "jersey_wins": "maillots des points, de la montagne et des jeunes gagnés en courses par étapes.",

@@ -30,7 +30,7 @@
     "loanReceivedShort": "Kort lån optaget (gebyr: {fee} CZ$)",
     "loanReceivedLong": "Langt lån optaget (gebyr: {fee} CZ$)",
     "loanRepayment": "Lånrate betalt",
-    "loanRepaymentFinal": "Lånrate betalt. Lån fuldt tilbagebetalt! 🎉",
+    "loanRepaymentFinal": "Lånrate betalt. Lån fuldt tilbagebetalt!",
     "loanRepaymentRemaining": "Lånrate betalt (resterende: {remaining} CZ$)",
     "forcedDebtRepaymentFinal": "Provenu fra tvangssalg afdrog dit lån fuldt ud",
     "forcedDebtRepaymentRemaining": "Provenu fra tvangssalg afdrog gæld (resterende: {remaining} CZ$)",
@@ -84,6 +84,11 @@
       "sellerTitle": "Handlen er annulleret",
       "sellerMessage": "{riders} skiftede ikke hold, så de {amount} CZ$ fra handlen gik tilbage til det andet hold."
     },
+    "saleEscrow": {
+      "lockedMessage": "{riderName} er solgt for {price} CZ$. Pengene er låst og udbetales, når han skifter hold efter sit etapeløb.",
+      "releasedTitle": "Salget er udbetalt",
+      "releasedMessage": "{riderName} har skiftet hold. {amount} CZ$ er nu på din saldo."
+    },
     "admin": {
       "feedbackReply": {
         "title": "Svar på din besked"
@@ -118,11 +123,11 @@
       "message": "Du har optaget et langt lån på {principal} CZ$. Gebyr: {fee} CZ$. Samlet tilbagebetaling: {totalOwed} CZ$."
     },
     "emergencyLoan": {
-      "title": "⚠️ Nødlån oprettet",
+      "title": "Nødlån oprettet",
       "message": "Dit hold havde ikke midler til at betale løn. Der er automatisk oprettet et nødlån på {amount} CZ$ med {feeRate}% gebyr og {interestRate}% rente. Samlet gæld: {totalOwed} CZ$."
     },
     "emergencyLoanBreach": {
-      "title": "🚨 Gældsloft overskredet",
+      "title": "Gældsloft overskredet",
       "message": "Dit nødlån presser holdets gæld {breachAmount} CZ$ over divisions-loftet på {ceiling} CZ$. Du kan stadig drive klubben videre, men du SKAL reducere udgifterne (sælg ryttere, fyr stjernekontrakter) inden næste sæsonslut for at undgå spiral."
     },
     "emergencyLoanEscalation": {
@@ -142,7 +147,7 @@
       "message": "Din gæld på {debt} CZ$ har været over divisionsloftet på {ceiling} CZ$ i {streak} sæsoner i træk, så bestyrelsen solgte {riders} for {proceeds} CZ$ og satte pengene direkte i dine lån. Din gæld er nu {remainingDebt} CZ$, og transfers forbliver frosset, indtil du er under loftet igen. Er du stadig over det ved næste sæsonskifte, sælger bestyrelsen igen. Betal lån af, sælg selv ryttere, eller skær ned på lønnen inden da."
     },
     "loanPaidOff": {
-      "title": "✅ Lån tilbagebetalt",
+      "title": "Lån tilbagebetalt",
       "message": "Tillykke! Du har fuldt tilbagebetalt dit lån."
     },
     "boardPlanExpired": {
@@ -181,7 +186,7 @@
       "message": "Bestyrelsen er imponeret ({satisfaction}% tilfredshed, {goalsMet}/{goalsTotal} mål nået). De tilbyder +{bonusAmount} CZ$ mod ekstra-mål: {goalLabel}. Acceptér eller afvis på Bestyrelse-siden."
     },
     "divisionPromoted": {
-      "title": "Oprykket! 🎉",
+      "title": "Oprykket!",
       "message": "Tillykke! Dit hold rykker op til Division {division}."
     },
     "divisionRelegated": {
@@ -207,6 +212,10 @@
     "academySigned": {
       "title": "Akademi-signing gennemført",
       "message": "Din akademikandidat er nu en del af dit akademi."
+    },
+    "academySignedSenior": {
+      "title": "Akademi-signing gennemført",
+      "message": "{riderName} er nu en del af din seniortrup."
     },
     "academyGraduationReady": {
       "title": "Akademi-graduering",
@@ -317,14 +326,19 @@
       "title": "Noget du stemte på er live",
       "message": "Du stemte højt på {itemDa}, og det er live nu. Tak fordi du hjælper mig med at vælge, hvad jeg bygger."
     },
+    "boardMidSeason": {
+      "title": "Halvsæson-tjek (sæson {season})",
+      "lowSatisfaction": "Bestyrelsen er bekymret. Tilfredsheden er nede på {satisfaction}. Se på Bestyrelse-siden, hvilke mål der er bagud, og arbejd med dem, inden sæsonen slutter. Er presset økonomisk, kan du optage et lån på Økonomi-siden.",
+      "manyBehind": "Bestyrelsen er bekymret. Mindst halvdelen af sæsonens mål er bagud. Se hvilke på Bestyrelse-siden, og arbejd med dem, inden sæsonen slutter. Er presset økonomisk, kan du optage et lån på Økonomi-siden."
+    },
     "riderRetired": {
       "title": "{name} har indstillet karrieren",
       "message": "{name} har indstillet sin karriere som professionel cykelrytter som {age}-årig. Hans plads i truppen er nu fri."
     },
     "seasonTransitionRisk": {
       "title": "Sæsonskifte: kontrakt- og pensionsrisiko",
-      "messageBoth": "Din trup er berørt af det kommende sæsonskifte: {expiringCount} rytter(e) bliver frigivet som fri agenter, fordi deres kontrakt udløber, og {retirementRiskCount} rytter(e) (36+ år) er i risiko for at pensionere sig. Forlæng kontrakterne før skiftet på fanen Kontrakter på Mit hold, hvor du kan forlænge flere ryttere med 1 til 3 sæsoner ad gangen. Pensionering kan ikke forhindres, men du kan byde på erstatninger, når sæsonen skifter.",
-      "messageExpiringOnly": "Din trup er berørt af det kommende sæsonskifte: {expiringCount} rytter(e) bliver frigivet som fri agenter, fordi deres kontrakt udløber. Forlæng dem før skiftet på fanen Kontrakter på Mit hold, hvor du kan forlænge flere ryttere med 1 til 3 sæsoner ad gangen.",
+      "messageBoth": "Din trup er berørt af det kommende sæsonskifte: {expiringCount} rytter(e) bliver frigivet som fri agenter, fordi deres kontrakt udløber, og {retirementRiskCount} rytter(e) (36+ år) er i risiko for at pensionere sig. Forlæng kontrakterne før skiftet på fanen Kontrakter på Mit hold, hvor du kan forlænge flere ryttere med 1 eller 2 sæsoner ad gangen. Pensionering kan ikke forhindres, men du kan byde på erstatninger, når sæsonen skifter.",
+      "messageExpiringOnly": "Din trup er berørt af det kommende sæsonskifte: {expiringCount} rytter(e) bliver frigivet som fri agenter, fordi deres kontrakt udløber. Forlæng dem før skiftet på fanen Kontrakter på Mit hold, hvor du kan forlænge flere ryttere med 1 eller 2 sæsoner ad gangen.",
       "messageRetirementOnly": "Din trup er berørt af det kommende sæsonskifte: {retirementRiskCount} rytter(e) (36+ år) er i risiko for at pensionere sig. Pensionering kan ikke forhindres, men du kan byde på erstatninger, når sæsonen skifter.",
       "messageBothWithRoster": "{expiringCount} kontrakter udløber ved sæsonskiftet, og {retirementRiskCount} andre ryttere kan gå på pension. Forlæng kontrakter på fanen Kontrakter under Mit hold.\n{contractRiders}",
       "messageExpiringOnlyWithRoster": "{expiringCount} kontrakter udløber ved sæsonskiftet. Forlæng dem på fanen Kontrakter under Mit hold.\n{contractRiders}"
@@ -410,7 +424,7 @@
       "message": "{winnerName} snuppede {rider} for {price} CZ$, {overBid} CZ$ over dit højeste bud på {yourMax} CZ$."
     },
     "debtWarning": {
-      "title": "⚠️ Negativ saldo",
+      "title": "Negativ saldo",
       "message": "Dit hold har negativ saldo. Tjek Økonomi-siden for detaljer."
     },
     "deadlineDay": {
@@ -502,6 +516,9 @@
         "sellerNoLongerOwns": "{riderName} kunne ikke gennemføres, fordi rytteren ikke længere står på sælgers hold.",
         "sellerSquadTooSmall": "{riderName} kunne ikke sælges, fordi sælgeren ellers ville komme under {minRiders} ryttere i Division {division}.",
         "sellerSquadRiskTooSmall": "{riderName} kunne ikke sælges, fordi sælgeren ellers ville komme under {minRiders} ryttere, når ryttere der forlader holdet ved næste sæsonskifte (kontraktudløb eller pensionsrisiko) tælles med.",
+        "swapClubRosterFull": "En af klubberne har ingen ledige pladser til byttet.",
+        "swapPendingRegistration": "Vent på, at det tidligere rytterskifte bliver registreret, før du foreslår byttet igen.",
+        "clubRosterFull": "Køberens klub har ingen ledige pladser. Sælg eller frigiv en rytter først.",
         "buyerSquadFull": "{riderName} kunne ikke overdrages, fordi købers hold allerede er fuldt.",
         "buyerCannotAfford": "Handlen på {riderName} kunne ikke gennemføres, fordi køber mangler midler.",
         "offeredMoved": "{offeredName} er ikke længere tilgængelig til byttehandlen.",
@@ -710,6 +727,14 @@
       "title": "Rytteren er ankommet",
       "message": "{riderName} er nu skiftet til dit hold. {reason, select, tourFinished {{raceName} er kørt færdigt.} tourFinishedUnnamed {Hans etapeløb er kørt færdigt.} dealCompleted {Hans handel er nu gennemført.} other {}}"
     },
+    "riderReleasePending": {
+      "title": "Frigivelse bestilt",
+      "message": "{rider} frigives efter {race}. Gebyret på {fee} CZ$ er trukket."
+    },
+    "riderReleaseExecuted": {
+      "title": "Rytter frigivet",
+      "message": "{rider} har forladt dit hold."
+    },
     "squadEnforced": {
       "title": "Holdstørrelse håndhævet",
       "message": "{purchasedCount, plural, =0 {} one {Auto-købte # rytter: {purchasedNames}\n} other {Auto-købte # ryttere: {purchasedNames}\n}}{deferredCount, plural, =0 {} one {# rytter kommer til holdet, når hans igangværende etapeløb er slut: {deferredNames}\n} other {# ryttere kommer til holdet, når deres igangværende etapeløb er slut: {deferredNames}\n}}{soldCount, plural, =0 {} one {Auto-solgte # rytter: {soldNames}\n} other {Auto-solgte # ryttere: {soldNames}\n}}{salesDeferredCount, plural, =0 {} one {# rytter i et igangværende etapeløb sælges i stedet efter løbet\n} other {# ryttere i et igangværende etapeløb sælges i stedet efter løbet\n}}Bøde: {fine} CZ$ · Fradrag: {points} point"
@@ -806,7 +831,8 @@
       "transferRejected": "Dit tilbud på {rider} blev afvist.",
       "watchlistRiderAuction": "En rytter fra din ønskeliste er på auktion: {rider}.",
       "testTitle": "Discord-DM virker",
-      "testDescription": "Du modtager nu DM'er fra Cycling Zone om auktioner, transfers og bestyrelsen."
+      "testDescription": "Du modtager nu DM'er fra Cycling Zone om auktioner, transfers og bestyrelsen.",
+      "testPaused": "Jeg har slået Discord-beskeder fra indtil videre, så der blev ikke sendt en testbesked."
     }
   },
   "push": {

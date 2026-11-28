@@ -1,5 +1,5 @@
 {
-  "active": true,
+  "active": false,
   "since": "2026-10-29",
   "loft": {
     "areas": [
@@ -57,6 +57,56 @@
     ]
   },
   "finishList": [
+    {
+      "issue": 7739,
+      "area": "udvikling-2",
+      "why": "Ejer 7/11 på #6110 (intet +1-loft pr. dato under XP) og ejer 12/11: #6110 bygges færdig hurtigst muligt. https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6819749354"
+    },
+    {
+      "issue": 7757,
+      "area": "udvikling-2",
+      "why": "Ejer 7/11 på #6110 (næste prøvekørsel på motorens pakke) og ejer 12/11: #6110 bygges færdig hurtigst muligt. https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6819749354"
+    },
+    {
+      "issue": 6494,
+      "area": "web-experience",
+      "why": "Ejer-go 12/11 i PC1-storsessionen (AskUserQuestion: Ja, sæt den på): fælles datalag er første skridt i Web 5x, masterplanen 11/11. Bundle-loftet hæves ikke (valg A). https://github.com/NicolaiDolmer/CyclingZone/pull/8020#issuecomment-6819489721"
+    },
+    {
+      "issue": 7982,
+      "area": "udvikling-2",
+      "why": "Ejerens valg A 12/11: ret Træn nu-svartiden nu (tidsmåling + smal læser), storsession v3 punkt 3. https://github.com/NicolaiDolmer/CyclingZone/issues/7982#issuecomment-6819486504"
+    },
+    {
+      "issue": 6584,
+      "area": "web-experience",
+      "why": "Ejerens eksplicitte natmandat 12/11: installerbar PWA trin 1, offline/netvaerksrettelser som draft uden merge eller prod. https://github.com/NicolaiDolmer/CyclingZone/issues/6584#issuecomment-6810434974 . Ejer 13/11 i Claude-session om Google Play (PR #8059) paa kortet luk/goer klar/lad staa: '2 - på en fremragende og verdensklasse måde.e langsigtet og professionelt' (mulighed 2 = 'Ja, gør den klar'); kontotype, kontosletning, betalingsmodel og merge er ejerens egne kort, ingen udgift uden ejerens ja."
+    },
+    {
+      "issue": 8019,
+      "area": "web-experience",
+      "why": "Ejerens direkte nat-build-go 12/11: Dashboard og transfermarked/auktioner, stabil indlaesning og CLS under 0,05 ved 375px og desktop. https://github.com/NicolaiDolmer/CyclingZone/issues/8019#issuecomment-6811577431"
+    },
+    {
+      "issue": 8015,
+      "area": "transfer-market",
+      "why": "Ejerens eksplicitte build-go 11/11: auto-pris for alle egne ryttere og fri trupafgang til nul. https://github.com/NicolaiDolmer/CyclingZone/issues/8015#issuecomment-6806314390"
+    },
+    {
+      "issue": 2230,
+      "area": "web-experience",
+      "why": "Ejerens build-go 11/11: valg A, stille fælles skeletons og reserveret plads; sammenlignelige browsermålinger og preview-go før merge. https://github.com/NicolaiDolmer/CyclingZone/issues/2230#issuecomment-6795797186"
+    },
+    {
+      "issue": 7993,
+      "area": "web-quality",
+      "why": "Ejer-go 11/11: første tekniske byggeklods, axe-gaten, som egen PR efter #2230. https://github.com/NicolaiDolmer/CyclingZone/issues/7993#issuecomment-6797641139"
+    },
+    {
+      "issue": 5250,
+      "area": "web-experience",
+      "why": "Ejerens eksplicitte build-go 11/11: login-landing med stille skeleton, testplan og preview-go før merge. https://github.com/NicolaiDolmer/CyclingZone/issues/5250#issuecomment-6791717299"
+    },
     {
       "issue": 7445,
       "area": "race-engine"
@@ -288,9 +338,231 @@
     {
       "issue": 6570,
       "area": "race-engine"
+    },
+    {
+      "issue": 8400,
+      "area": "academy",
+      "why": "Ejer-go 18/11 eftermiddag (PC1-session, Codex-listen på #8374). Kun del 1: prognose pr. rolle ved endeligt bud. Ejer-go 18/11 aften (PC1, overdragelsen på #8374). Opfølgning A: kun roster-API'ets payload (fjern prognosis.types fra /api/academy/me-rosteren)."
+    },
+    {
+      "issue": 5153,
+      "area": "web-quality",
+      "why": "Ejer-go 18/11 eftermiddag (PC1-session, Codex-listen på #8374)"
+    },
+    {
+      "issue": 8236,
+      "area": "web-experience",
+      "why": "Ejer-go 18/11 eftermiddag (PC1-session, Codex-listen på #8374)"
+    },
+    {
+      "issue": 8337,
+      "area": "web-experience",
+      "why": "Ejer-go 18/11 eftermiddag (PC1-session, Codex-listen på #8374). Dokument med UX top 10."
+    },
+    {
+      "issue": 8547,
+      "area": "training-r5",
+      "why": "Ejer-go 21/11 eftermiddag (PC1, AskUserQuestion): 'Den nye side til træningsprogrammerne vil jeg også gerne have lavet færdigt'; valgt omfang: telefonudgaven, rotation, prioritet + låst pas, egne programmer + ugens løb og træthed. Skitser nu, byg efter tændingen."
+    },
+    {
+      "issue": 8548,
+      "area": "training-r5",
+      "why": "Ejer-go 21/11 eftermiddag (PC1, AskUserQuestion): 'Den nye side til træningsprogrammerne vil jeg også gerne have lavet færdigt'; valgt omfang: telefonudgaven, rotation, prioritet + låst pas, egne programmer + ugens løb og træthed. Skitser nu, byg efter tændingen."
+    },
+    {
+      "issue": 8549,
+      "area": "training-r5",
+      "why": "Ejer-go 21/11 eftermiddag (PC1, AskUserQuestion): 'Den nye side til træningsprogrammerne vil jeg også gerne have lavet færdigt'; valgt omfang: telefonudgaven, rotation, prioritet + låst pas, egne programmer + ugens løb og træthed. Skitser nu, byg efter tændingen."
+    },
+    {
+      "issue": 8550,
+      "area": "training-r5",
+      "why": "Ejer-go 21/11 eftermiddag (PC1, AskUserQuestion): 'Den nye side til træningsprogrammerne vil jeg også gerne have lavet færdigt'; valgt omfang: telefonudgaven, rotation, prioritet + låst pas, egne programmer + ugens løb og træthed. Skitser nu, byg efter tændingen."
+    },
+    {
+      "issue": 8560,
+      "area": "training-r5",
+      "why": "Ejer-go 21/11 aften (PC1, AskUserQuestion efter skitser forslag-1-2 og forslag-3-5): Forslag 2 gruppestyring: \"Ja, byg det\". Paritetstjek mod de gamle træningssider. Byg på Dolmer PC (ejer: PC1 kun koordinering og merge)."
+    },
+    {
+      "issue": 8561,
+      "area": "training-r5",
+      "why": "Ejer-go 21/11 aften (PC1, AskUserQuestion efter skitser forslag-1-2 og forslag-3-5): Forslag 3 henter/tom/fejl + Kassér: \"Godkendt til byg\". Paritetstjek mod de gamle træningssider. Byg på Dolmer PC (ejer: PC1 kun koordinering og merge)."
+    },
+    {
+      "issue": 8562,
+      "area": "training-r5",
+      "why": "Ejer-go 21/11 aften (PC1, AskUserQuestion efter skitser forslag-1-2 og forslag-3-5): Forslag 4 Skift fokus + Rapport: \"Ja, byg det\". Paritetstjek mod de gamle træningssider. Byg på Dolmer PC (ejer: PC1 kun koordinering og merge)."
+    },
+    {
+      "issue": 8563,
+      "area": "training-r5",
+      "why": "Ejer-go 21/11 aften (PC1, AskUserQuestion efter skitser forslag-1-2 og forslag-3-5): Forslag 5 I dag telefon + Nulstil filtre: \"Ja, byg det\". Paritetstjek mod de gamle træningssider. Byg på Dolmer PC (ejer: PC1 kun koordinering og merge)."
+    },
+    {
+      "issue": 8546,
+      "area": "udvikling-2",
+      "why": "Ejer-go 21/11 aften (PC1, AskUserQuestion): \"Ja, begge nu (anbefalet)\" - rettelser til det taendte (udvikling 2.0 / Let-Mellem-Haard). Byg paa Dolmer PC."
+    },
+    {
+      "issue": 8570,
+      "area": "udvikling-2",
+      "why": "Ejer-go 21/11 aften (PC1, AskUserQuestion): \"Ja, begge nu (anbefalet)\" - rettelser til det taendte (udvikling 2.0 / Let-Mellem-Haard). Byg paa Dolmer PC."
+    },
+    {
+      "issue": 8580,
+      "area": "training-r5",
+      "why": "Ejer-go 22/11 formiddag (PC1, AskUserQuestion): \"Ja, byg #8580\" - I dag R5 dagsvælgeren med pile. Følger dommer-scenarierne UGE-1..7 i docs/audits/7456-program-dommer-scenarier.md. Byg på Dolmer PC (opgave #8584)."
+    },
+    {
+      "issue": 8584,
+      "area": "plan-og-vaekst",
+      "why": "Ejer-go 23/11 (PC1, chat): \"Ja de maa gerne komme paa listen\" - kun Codex G roadmap-model + faste tidspunkter (PR #8616), H saesonskifte-mails 26+29/11 (PR #8619), J annoncepakke, N tracking foer annoncer. Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8386,
+      "area": "taktik",
+      "why": "Ejer-go 23/11 (PC1, AskUserQuestion, valg af PC1-laner): \"Taktik paa telefon B #8393\" - foer PR #8393 til doers (rebase, build, billeder 390). Merge kraever ejerens ordrette merge efter billeder."
+    },
+    {
+      "issue": 8396,
+      "area": "plan-og-vaekst",
+      "why": "Ejer-go 23/11 (PC1, AskUserQuestion): \"Ja, loeft begge nu\" - S6-mails 26/11 + 29/11 til best practice paa PR #8619 (billede/GIF, personlige felter, dybt link, preheader/A-B, 3 grupper, Resend-tjek). Intet sendes uden ejerens godkendelse."
+    },
+    {
+      "issue": 8100,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8585,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8473,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 7866,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 7986,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8545,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8592,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8586,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8174,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8073,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8324,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 7137,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8325,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8326,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 7988,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8394,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8610,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8474,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8084,
+      "area": "prioritering-2311",
+      "why": "Ejer 23/11 (PC1, prioriteringssessionen, AskUserQuestion pr. punkt): placeret i denne uge, uge 49 eller december; ordret pr. punkt paa #8584 (runde 1 og 3). Merge kraever stadig ejerens ordrette merge."
+    },
+    {
+      "issue": 8023,
+      "area": "web-experience",
+      "why": "Ejer-go 25/11 (PC1, AskUserQuestion: 'Codex PR i dag'): offline-siden lover 'genindlæser selv' men gør det kun ved online-event. https://github.com/NicolaiDolmer/CyclingZone/issues/8584#issuecomment-7158022792"
+    },
+    {
+      "issue": 8605,
+      "area": "web-experience",
+      "why": "Ejer-go 25/11 (PC1): akademioptag direkte på seniortruppen, før sæsonskiftet 28/11, med #8668. https://github.com/NicolaiDolmer/CyclingZone/issues/8584"
+    },
+    {
+      "issue": 5249,
+      "area": "web-experience",
+      "why": "Ejer-go 25/11 (PC1): forsiden statisk + CDN-cachet, byg i dag. https://github.com/NicolaiDolmer/CyclingZone/issues/8584"
+    },
+    {
+      "issue": 8660,
+      "area": "web-experience",
+      "why": "Ejer-go 25/11 (PC1): flag-løkken rettes i dag. https://github.com/NicolaiDolmer/CyclingZone/issues/8584"
+    },
+    {
+      "issue": 8687,
+      "area": "udvikling-2",
+      "why": "Ejer-go 25/11 (PC1): evnenavne i skift-dialogen rettes nu. https://github.com/NicolaiDolmer/CyclingZone/issues/8584"
     }
   ],
   "cleanupList": [
+    {
+      "issue": 4016,
+      "why": "Multi-AI-gaten ved sessionsstart talte idle faner og planlagte opgaver som aktive sessioner og bad ejeren STOP ved hver start; ejer-go 23/11 (PC1, AskUserQuestion): \"Ja, cleanupList (Anbefalet)\". PR #8618"
+    },
+    {
+      "issue": 8206,
+      "why": "Interne hook-vagter (secret, sletning, branch, preflight) blev stille sprunget over, naar cwd ikke var repo-roden; ejer-go 15/11 i hook-sessionen: 'Ja, cleanupList (Anbefalet)', og i hovedsessionen: 'Ja, paa listen'. PR #8207"
+    },
+    {
+      "issue": 8001,
+      "why": "Intern Discord-formatter: bevar eksisterende patchnote-tekst ved indlejret spoergsmaalstegn; ejer-go 11/11 i Codex-koeen, plan paa #8001 kommentar 6798588808"
+    },
     {
       "issue": 7833,
       "why": "Intern betalingsvagt: falsk alarm ved opsagt uden periodeslut, ejer-go 7/11 i Codex' prioriterede ops-mandat"
@@ -545,9 +817,146 @@
     {
       "issue": 6165,
       "why": "Mindre kode for spilleren at hente, ejer-valg 9/11 ved kodegrænsen 1356 KB (#7911)"
+    },
+    {
+      "issue": 7984,
+      "why": "Merge-koe: beskyt stablede PR'er foer base-branch slettes (#7972), ejer-go 10/11 i Claude-session (cleanupList i samme PR)"
+    },
+    {
+      "issue": 8126,
+      "why": "Funktionsregistret, statustavlen og masterplanens statuslinjer rettes til prod (kun docs, ingen spillertekst), ejer-go 13/11 i Claude-session paa kortet 'Maa den bygges?': 'Ja, ret dem'"
+    },
+    {
+      "issue": 8129,
+      "why": "Roadmap-pakke 13/11 (forkert info paa den offentlige roadmap, ingen tekst aendres), ejer-go 13/11 i Claude-session paa fire kort: 'Ja, behold den med stemmerne', 'Planlagt og flyt til naeste uge', 'I gang, koblet til kontakten', 'Ja, kobl alle fire'"
+    },
+    {
+      "issue": 8101,
+      "why": "Svartids-alarm for de ti vigtigste handlinger (internt maalevaerktoej, intet synligt), ejer-go 13/11 i Claude-session paa to kort: 'Ja, den liste' og 'Ja, byg den'"
+    },
+    {
+      "issue": 8143,
+      "why": "Fundament: direkte linje til databasen, foerst en ren maaleproeve uden virkning for spillerne; ejer 13/11 i Claude-session paa kort: 'A: direkte linje, mål først (Recommended)'. Hver senere flytning af en tung handling kraever dommer og eget ejer-kort."
+    },
+    {
+      "issue": 8149,
+      "why": "Stop Discord-beskeder til spillerne, flyt til browser-notifikationer. Ejer 13/11 i Claude-session: 'Jeg vil ikke have flere beskeder til spillerne via discord. Vi skal bruge browser notifikationer i stedet - og senere fra app. Discord botten skal stoppes med at bruges' og paa kortet om raekkefoelgen: 'Flyt spillerne først, stop så (Recommended)' (hovedafbryder, opfordring i spillet, daekning; selve slukningen er ejerens koer, og alt synligt kraever ejerens billede-go)."
+    },
+    {
+      "issue": 8152,
+      "why": "Forsiden viser vinder og tilmeldte ca. 7 sekunder for sent, naar det valgfrie profil-opslag fejler (bibliotekets gentagelser ved 503). Ejer 13/11 i Claude-session paa kort om, hvornaar den skal rettes: 'I morgen på PC1, først (Recommended)'. Ingen ny spillertekst."
+    },
+    {
+      "issue": 8359,
+      "why": "Rester af kontakter, der aldrig kommer i brug (markeds-eftersynets tre rækker og tomme logtabel, auktions-adgang for nye konti, spørgeskema-banneret). Ejer 17/11 (PC1, AskUserQuestion, én kontakt ad gangen): 'Ja, fjern resterne', 'Fjern rækken', 'Fjern de to rækker'. Én migration + ét oprydningscommit."
+    },
+    {
+      "issue": 8341,
+      "why": "Ejer-go 19/11 (PC1, gennemgang af skitse-PR'erne): gamle skitse-PR'er merges som arkiv eller lukkes med note; fund bliver issues før lukning."
+    },
+    {
+      "issue": 8568,
+      "why": "Perf-gaten (first load) var roed paa main efter #8556 og blokerede alle PRer; ejer-go 21/11 aften (PC1, AskUserQuestion): \"Ja, haev til 417 (anbefalet)\" + \"Du maa gerne ordne dette efter best practice\". PR #8569 haever loftet midlertidigt; lettelsen og saenkningen tilbage er resten af #8568."
+    },
+    {
+      "issue": 6205,
+      "why": "Ejer-go 23/11 (PC1, AskUserQuestion, arbejdsforbedringer): Ejet svar opdaterer alt: beslutning til issue + MASTERPLAN + roadmap i én kommando. Bygges som PC1-spor; merge kraever ejerens ordrette merge."
+    },
+    {
+      "issue": 8633,
+      "why": "Ejer-go 23/11 (PC1, AskUserQuestion, arbejdsforbedringer): Discord-vagt: ejer-direktiver uden plads i planen. Bygges som PC1-spor; merge kraever ejerens ordrette merge."
+    },
+    {
+      "issue": 8634,
+      "why": "Ejer-go 23/11 (PC1, AskUserQuestion, arbejdsforbedringer): Fast Codex-prompt-skabelon. Bygges som PC1-spor; merge kraever ejerens ordrette merge."
     }
   ],
   "brandList": [
+    {
+      "issue": 8050,
+      "reason": "Patch notes 12/11: dagens noter, fire manglende og ni omskrivninger. Ejer 12/11: 'Ja, læg dem ind' og 'Ja, skriv de 9 om'. https://github.com/NicolaiDolmer/CyclingZone/issues/8050",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 8051,
+      "reason": "Roadmappet skal passe til spillet (forkert info): sammenlægninger, status og fire nye punkter. Ejer 12/11: 'Ja som foreslået, dog ikke denne'. https://github.com/NicolaiDolmer/CyclingZone/issues/8051",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 8049,
+      "reason": "Ny patch notes-side efter område og uge, arkiv pr. måned, 'set' husket på brugeren. Ejer 12/11: 'Ja det vil jeg gerne have bygget'. https://github.com/NicolaiDolmer/CyclingZone/issues/8049",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 7535,
+      "reason": "Én planlægningsside, trin 1 bag beta-flag. Ejer 12/11: 'Dette skal stadig laves denne uge' (afløser 2/11-forbeholdet). https://github.com/NicolaiDolmer/CyclingZone/issues/8051 . Ejer 13/11 om PR #8056: 'Jeg vil gerne gå videre med den side. Den måde ikke være dårligere end wireframet nogle steder og den må ikke være dårligere end nuværende formsider, formål anlægning, holdudtaglesesider mv. de'. Merge og tænding er ejerens egne kort.",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 8034,
+      "reason": "Trupgrænser 30/30/30, højst 60 i alt, vist som midlertidige. Ejer 9/11 og bekræftet 12/11 (valg A). https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6819749354",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 8035,
+      "reason": "Flervalg og højreklik-flyt mellem trupper. Ejer 9/11 (Discord, #7932) og 12/11. https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6819749354",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 6155,
+      "reason": "Akademiflowet: der findes intet akademihold, rytterlisten ud og talent direkte til trup med plads. Ejer 4/10, 9/11 (Discord, #7932) og 12/11 (planlægges ind). https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6819749354",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 7932,
+      "reason": "Akademiflowet: rytterlofter vises ikke, Scout-knap, ordet Potentiale overalt, trupper 30/30/30 maks 60. Ejer 9/11 og 12/11. https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6819749354",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 7455,
+      "reason": "Scouting-viden bevares efter salg og falder pr. sæson. Ejer 12/11 (valg A). https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6819749354",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 7962,
+      "reason": "Forkert info: TWK/LDR vises som streg på Transferlisten, selv om tallene findes. Ejer 12/11, storsession v3 punkt 4b (rettes uden go). https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6818122648",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 7963,
+      "reason": "Forkert info: bestyrelsens økonomimål viser 31 % på dashboard og 28 % i Boardroom. Ejer 12/11, storsession v3 punkt 4b. https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6818122648",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 7964,
+      "reason": "Forkert info: sponsor-milepælen i visionen kan ikke nås, fordi sammenligningsåret mangler tal. Ejer 12/11, storsession v3 punkt 4b. https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6818122648",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 7965,
+      "reason": "Forkert info: angrebet på sidste stigning vises på målstregen i løbsfilmen. Ejer 12/11, storsession v3 punkt 4b. https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6818122648",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 8024,
+      "reason": "Forkert info: købt U23-rytter vises fuldt scoutet. Ejer 12/11, storsession v3 punkt 4b. https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6818122648",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 8025,
+      "reason": "Træning: modstridende statustekster efter Træn nu (spillerfeedback 10-12/11). Ejer 12/11, storsession v3 punkt 4a. https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6818122648",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 8026,
+      "reason": "Træning: programmet overstyrer dagens valg uden besked (spillerfeedback 10-12/11). Ejer 12/11, storsession v3 punkt 4a. https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6818122648",
+      "since": "2026-11-12"
+    },
+    {
+      "issue": 7987,
+      "reason": "Træning: filteret Needs a day læses som hviledag (spillerfeedback 10-12/11). Ejer 12/11, storsession v3 punkt 4a. https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6818122648",
+      "since": "2026-11-12"
+    },
     {
       "issue": 7439,
       "reason": "Træning: nye træningstyper forsvinder ved faneskift (egomadsen 1/11), ejer-go 1/11",
@@ -595,7 +1004,7 @@
     },
     {
       "issue": 6912,
-      "reason": "Motor: udbrud får op til 15 min, og jagten lukker dem ikke",
+      "reason": "Motor: udbrud får op til 15 min, og jagten lukker dem ikke. Ejer 13/11 om det slukkede udbrudsbud (race_breakaway_outlook): 'Fjern buddet' (kun buddet fjernes; bjergrettelsen er ikke omfattet).",
       "since": "2026-10-29"
     },
     {
@@ -945,7 +1354,7 @@
     },
     {
       "issue": 7659,
-      "reason": "Supabase uden fejl: DB genstartede 25/10 og 4/11 med fejlsvar til spillerne; ejer valgte retning A 4/11 (MASTERPLAN Brand)",
+      "reason": "Supabase uden fejl: DB genstartede 25/10 og 4/11 med fejlsvar til spillerne; ejer valgte retning A 4/11 (MASTERPLAN Brand) Ejer-go 18/11 eftermiddag (PC1-session, Codex-listen på #8374). Dagens mandat dækker de fem langsomste SQL-kald.",
       "since": "2026-11-04"
     },
     {
@@ -955,12 +1364,12 @@
     },
     {
       "issue": 7663,
-      "reason": "#7659 trin 4: kontakt-cache + lokalt login-tjek (JWT)",
+      "reason": "#7659 trin 4: kontakt-cache + lokalt login-tjek (JWT) Ejer-go 18/11 eftermiddag (PC1-session, Codex-listen på #8374)",
       "since": "2026-11-04"
     },
     {
       "issue": 7664,
-      "reason": "#7659 trin 3: team_race_points_mv billigere (målt før/efter)",
+      "reason": "#7659 trin 3: team_race_points_mv billigere (målt før/efter) Ejer-go 18/11 eftermiddag (PC1-session, Codex-listen på #8374)",
       "since": "2026-11-04"
     },
     {
@@ -1212,6 +1621,361 @@
       "issue": 3797,
       "reason": "Ejer-go 9/11 i SEO-sessionen: GSC-servicekonto, scripts/gsc-report.mjs og privat ugentlig rapport. Maaling foerst jf. #7911; ingen spillertekst, UI, DB eller merge-go. https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6739961826",
       "since": "2026-11-09"
+    },
+    {
+      "issue": 7971,
+      "reason": "Ejer-go 10/11 (PC1-session): roadmap-admin uden hop til toppen, vendt graf, samlet score og faste kategorier",
+      "since": "2026-11-10"
+    },
+    {
+      "issue": 6515,
+      "reason": "Ejer-go 14/11 (Claude Code, Dolmer PC, go/no go-liste): gule prikker for patch notes og roadmap følger brugeren; Discord-løfte #6947",
+      "since": "2026-11-14"
+    },
+    {
+      "issue": 8153,
+      "reason": "Ejer-go 15/11 (Claude Code, Dolmer PC): natbølge 15.-16/11, se #7911",
+      "since": "2026-11-15"
+    },
+    {
+      "issue": 8016,
+      "reason": "Ejer-go 15/11 (Claude Code, Dolmer PC): natbølge 15.-16/11, se #7911",
+      "since": "2026-11-15"
+    },
+    {
+      "issue": 6944,
+      "reason": "Ejer-go 15/11 (Claude Code, Dolmer PC): natbølge 15.-16/11, se #7911",
+      "since": "2026-11-15"
+    },
+    {
+      "issue": 7627,
+      "reason": "Ejer-go 15/11 (Claude Code, Dolmer PC): natbølge 15.-16/11, se #7911",
+      "since": "2026-11-15"
+    },
+    {
+      "issue": 7947,
+      "reason": "Ejer-go 15/11 (Claude Code, Dolmer PC): natbølge 15.-16/11, se #7911",
+      "since": "2026-11-15"
+    },
+    {
+      "issue": 7860,
+      "reason": "Ejer-go 15/11 (Claude Code, Dolmer PC): natbølge 15.-16/11, se #7911",
+      "since": "2026-11-15"
+    },
+    {
+      "issue": 7868,
+      "reason": "Ejer-go 15/11 (Claude Code, Dolmer PC): natbølge 15.-16/11, se #7911",
+      "since": "2026-11-15"
+    },
+    {
+      "issue": 6365,
+      "reason": "Ejer-go 15/11 (Claude Code, Dolmer PC): natbølge 15.-16/11, se #7911",
+      "since": "2026-11-15"
+    },
+    {
+      "issue": 7865,
+      "reason": "Ejer-go 15/11 (Claude Code, Dolmer PC): natbølge 15.-16/11, se #7911",
+      "since": "2026-11-15"
+    },
+    {
+      "issue": 8013,
+      "reason": "Ejer-go 15/11 (Claude Code, Dolmer PC): natbølge 15.-16/11, se #7911",
+      "since": "2026-11-15"
+    },
+    {
+      "issue": 8188,
+      "reason": "Ejer-go 15/11 (Claude Code, Dolmer PC): Discord-fund, boelge i baggrunden, se #2758",
+      "since": "2026-11-15"
+    },
+    {
+      "issue": 8189,
+      "reason": "Ejer-go 15/11 (Claude Code, Dolmer PC): Discord-fund, boelge i baggrunden, se #2758",
+      "since": "2026-11-15"
+    },
+    {
+      "issue": 8190,
+      "reason": "Ejer-go 15/11 (Claude Code, Dolmer PC): Discord-fund, boelge i baggrunden, se #2758",
+      "since": "2026-11-15"
+    },
+    {
+      "issue": 5841,
+      "reason": "Næste sæsons kalender + divisionsvalg synlige før S6-skiftet. Ejer-go 16/11 (Claude Code, Dolmer PC, AskUserQuestion: Ja, alle tre); arbejdsfordeling i referatet: https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6914665328",
+      "since": "2026-11-16"
+    },
+    {
+      "issue": 5865,
+      "reason": "Skader nulstilles ved sæsonskiftet (bag kontakt). Ejer-go 16/11 (Claude Code, Dolmer PC, AskUserQuestion: Ja, alle tre); arbejdsfordeling i referatet: https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6914665328",
+      "since": "2026-11-16"
+    },
+    {
+      "issue": 8081,
+      "reason": "Akademiet som ét designvalg (+#8060, #8036, #6944). Ejer-go 16/11 (Claude Code, Dolmer PC, AskUserQuestion: Ja, alle tre); arbejdsfordeling i referatet: https://github.com/NicolaiDolmer/CyclingZone/issues/7911#issuecomment-6914665328",
+      "since": "2026-11-16"
+    },
+    {
+      "issue": 8060,
+      "reason": "Akademiets regnskab pr. sæson på akademisiden (fanen Akademi-regnskab), parallelt med udgave A. Ejer-go 16/11 PC1 (AskUserQuestion: \"Ja, parallelt nu\"; placering A).",
+      "since": "2026-11-16"
+    },
+    {
+      "issue": 8069,
+      "reason": "Designsystem og TASTE: regler F1-F8. Ejer-go 16/11 PC1 (AskUserQuestion: \"Ja, tilføj #8069\"; F1=A, F2-F8 \"merge\").",
+      "since": "2026-11-16"
+    },
+    {
+      "issue": 8278,
+      "reason": "Mobil rettelse 1, 8, 13. Del af #8073. Ejer-go 16/11 PC1 (AskUserQuestion: \"Ja, sæt i gang\").",
+      "since": "2026-11-16"
+    },
+    {
+      "issue": 8279,
+      "reason": "Mobil rettelse 3, 11, 15. Del af #8073. Ejer-go 16/11 PC1 (AskUserQuestion: \"Ja, sæt i gang\").",
+      "since": "2026-11-16"
+    },
+    {
+      "issue": 8280,
+      "reason": "Skitser: tabel-kontroller og indbakke (mobil 6, 9). Del af #8073. Ejer-go 16/11 PC1 (AskUserQuestion: \"Ja, sæt i gang\").",
+      "since": "2026-11-16"
+    },
+    {
+      "issue": 8281,
+      "reason": "Skitser: rytterprofil med billede (mobil 7). Del af #8073. Ejer-go 16/11 PC1 (AskUserQuestion: \"Ja, sæt i gang\").",
+      "since": "2026-11-16"
+    },
+    {
+      "issue": 8116,
+      "reason": "Forkert info: halvsæson-beskeden henviser til 'board request', der ikke findes. Ejer-go 17/11 PC1 natplan (AskUserQuestion 9/12: Bestyrelsen #7963/#8116/#8118).",
+      "since": "2026-11-17"
+    },
+    {
+      "issue": 8118,
+      "reason": "Forkert info: bestyrelsen utilfreds selvom alle mål er nået. Ejer-go 17/11 PC1 natplan (AskUserQuestion 9/12: Bestyrelsen #7963/#8116/#8118).",
+      "since": "2026-11-17"
+    },
+    {
+      "issue": 8003,
+      "reason": "Ranglisten venter ~13 min efter et løb (uge 47-milestone, MASTERPLAN). Ejer-go 17/11 PC1 natplan (AskUserQuestion 9/12: Ranglisten #8003); måling + design før første PR. Ejer-go 18/11 eftermiddag (PC1-session, Codex-listen på #8374)",
+      "since": "2026-11-17"
+    },
+    {
+      "issue": 8327,
+      "reason": "Ejer 17/11 morgen (PC1, AskUserQuestion): 'Løft 2 KB nu + trim som opfølgning'. Loftet for første indlæsning +2 KB (#8328), main ved loftet blokerede PR'er bag slukkede kontakter; trim index-chunken og sænk loftet igen. Ejer-go 18/11 eftermiddag (PC1-session, Codex-listen på #8374)",
+      "since": "2026-11-17"
+    },
+    {
+      "issue": 8331,
+      "reason": "CI-planen trin 1-5 (samleissue; trin 1 er PR #8330). Ejer 17/11 (PC1): 'Ja, trin 1-4' om morgenen (#8331) og 'Ja, start' i PC1-dirigentens session (AskUserQuestion). Merges må aldrig gå i stå igen: GitHubs kø er flaskehalsen.",
+      "since": "2026-11-17"
+    },
+    {
+      "issue": 8346,
+      "reason": "CI-trin 2: patch notes som fragmenter pr. PR, nummer ved merge (del af #8331). Ejer 17/11 (PC1): 'Ja, trin 1-4' om morgenen (#8331) og 'Ja, start' i PC1-dirigentens session (AskUserQuestion). Merges må aldrig gå i stå igen: GitHubs kø er flaskehalsen.",
+      "since": "2026-11-17"
+    },
+    {
+      "issue": 8347,
+      "reason": "CI-trin 3: små vagter samlet i 2-3 jobs, e2e bygget én gang; Fable-design først (del af #8331). Ejer 17/11 (PC1): 'Ja, trin 1-4' om morgenen (#8331) og 'Ja, start' i PC1-dirigentens session (AskUserQuestion). Merges må aldrig gå i stå igen: GitHubs kø er flaskehalsen. Ejer-go 18/11 eftermiddag (PC1-session, Codex-listen på #8374)",
+      "since": "2026-11-17"
+    },
+    {
+      "issue": 8348,
+      "reason": "CI-trin 4: snapshots på Linux i låst container + label der fornyer dem (del af #8331). Ejer 17/11 (PC1): 'Ja, trin 1-4' om morgenen (#8331) og 'Ja, start' i PC1-dirigentens session (AskUserQuestion). Merges må aldrig gå i stå igen: GitHubs kø er flaskehalsen.",
+      "since": "2026-11-17"
+    },
+    {
+      "issue": 7456,
+      "reason": "Træningsprogrammer som rotation og ugeblokke (fanen Program på træningssiden). Ejer 17/11 (PC1) med de to godkendte wireframes: 'som selvfølgelig også skal planlægges ind i de ting vi skal følge helt til dørs disse dage ... sørge for også, at den prioriteres meget højt'.",
+      "since": "2026-11-17"
+    },
+    {
+      "issue": 8364,
+      "reason": "Farveskala overalt: form som rating, træthed varm skala, rutematch som tal på plade. Ejer 17/11 (PC1, AskUserQuestion med tre viste forslag): 'C: form som rating'. Rating må ikke ændres nu.",
+      "since": "2026-11-17"
+    },
+    {
+      "issue": 8357,
+      "reason": "Til rådighed i sidebjælken og på auktionssiden (to forskellige saldotal). Ejer 17/11 (PC1): 'Byg dette i næste uge som anbefalet'; fører den gamle aftale fra #3508 (7/8) ud de sidste to steder.",
+      "since": "2026-11-17"
+    },
+    {
+      "issue": 8363,
+      "reason": "Træn nu-øjeblikket med ejerens animation, i egen visning som også er kvitteringen. Ejer 17/11 (PC1): 'B: egen visning = kvitteringen' og 'Vi venter til at Xp er færdigt'; bygges når XP er tændt.",
+      "since": "2026-11-17"
+    },
+    {
+      "issue": 8336,
+      "reason": "Ejer-go 18/11 aften (PC1, overdragelsen på #8374). B: flag på rytterprofilen.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8335,
+      "reason": "Ejer-go 18/11 aften (PC1, overdragelsen på #8374). B: Bebas kun på navnet i Klub-korttitler og RiderSwitcherBar.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8340,
+      "reason": "Ejer-go 18/11 aften (PC1, overdragelsen på #8374). D: arkivér de to hints efter regel 38 og flyt first_bid_recommendation_clicked ind i rundvisningen.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8401,
+      "reason": "Ejer-go 18/11 aften (PC1, overdragelsen på #8374). E: godkendt forklaring under spærrede holdplankort, desktop og mobil, EN/DA/ES/FR/NL.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 6850,
+      "reason": "Ejer-go 19/11 morgen (PC1, AskUserQuestion: \"Ja, ret den som fejl\"). Holdpoint og resultater viser holdet på løbsdagen. Måling + design før første PR.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8425,
+      "reason": "Ejer-go 19/11 morgen (PC1, AskUserQuestion: \"Forkert info nu\"). Grøn below est. value ved startpris er vildledende.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 7032,
+      "reason": "Ejer-go 19/11 morgen (PC1, roadmap-gennemgang): resten er bygget i #7118; kun flag på fanen Udvikling mangler (lille rettelse, ikke afstemning).",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 7233,
+      "reason": "Ejer-go 19/11 (PC1, roadmap-gennemgang: \"Byg den (lille)\"). JR/U23-mærket fra træningssiden genbruges på Mit hold, så U23 og junior kan skelnes under filteret Akademi.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8427,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af UX 1/4 første oplevelse, PR #8286): fund 1 \"Nu, før S5-tilmeldingen\", fund 3 \"I denne uge\".",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8428,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af UX 1/4 første oplevelse, PR #8286): login \"I denne uge\".",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8429,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af UX 1/4 første oplevelse, PR #8286): rundvisningen \"I denne uge\", sammen med #8340.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8430,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af UX 1/4 første oplevelse, PR #8286): små tekster fund 12-15 \"I denne uge\".",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8431,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af UX 1/4 første oplevelse, PR #8286): forsiden \"Næste uge med forsiden\" (#8285).",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8433,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af skitse-PR'erne): guld-kontrast \"nu\" (PR #8283).",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8434,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af skitse-PR'erne): UX hold og udvikling (PR #8283), uge 48.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8435,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af skitse-PR'erne): UX hold og udvikling (PR #8283), uge 48.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8436,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af skitse-PR'erne): UX hold og udvikling (PR #8283), uge 48.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8437,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af skitse-PR'erne): UX hold og udvikling (PR #8283), uge 48.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8438,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af skitse-PR'erne): UX marked og økonomi (PR #8284), uge 48.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8439,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af skitse-PR'erne): UX marked og økonomi (PR #8284), uge 48.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8440,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af skitse-PR'erne): UX marked og økonomi (PR #8284), uge 48.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8441,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af skitse-PR'erne): UX marked og økonomi (PR #8284), uge 48.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8442,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af skitse-PR'erne): mobil-rest (PR #8236), Codex uge 48.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8230,
+      "reason": "Ejer-go 19/11 (PC1, gennemgang af skitse-PR'erne): plan-hul-tjek \"Færdiggør og kør hver mandag\" (PR #8231), inkl. AGENTS-regel 42.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8282,
+      "reason": "Ejer-go 19/11 (PC1): velkommen tilbage står på roadmappets Næste uge (lovet); UX 1/4 fund 2.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8300,
+      "reason": "Ejer-go 19/11 (PC1): dashboardet retning C, design nu med brugerdata (GitHub, Discord, Clarity), telefon først; ud på roadmappet som idéer til afstemning.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8447,
+      "reason": "Ejer-go 19/11 (PC1, dashboard-gennemgang): \"9+10 rettes som fejl\".",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8448,
+      "reason": "Ejer-go 19/11 (PC1, dashboard-gennemgang): \"Ja, først i Codex dashboardspor\".",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8419,
+      "reason": "Ejer-go 19/11 (PC1): planlægningens seks beta-forslag som levende skitser, ét ad gangen til ejeren.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8449,
+      "reason": "Ejer-go 19/11 (PC1): patch notes-siden med datoer, færre kolonner og tydeligt nyt før tænding for alle.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8458,
+      "reason": "Ejer-go 19/11 (PC1): advarsel ved Kør roligt i mål for kaptajner.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8446,
+      "reason": "Ejer-go 19/11 (PC1): rytterens top A + popularitet som ord + store mærker, design og byg uge 48.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8450,
+      "reason": "Ejer-go 19/11 (PC1 + ejer 18/11 i staff-chat): startlisten viser ratings, ikke konkurrenternes rutematch.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8476,
+      "reason": "Ejer-go 19/11 (PC1, AskUserQuestion): \"Rettelser af forkert info\" + \"Træn nu-animationen (A)\" + \"Ny træningsside: Udvikling\" + \"Program med programmer\" (skitse). Gennemgang af alle trænings- og udviklingsvisninger før XP-tænding; forkert info rettes straks.",
+      "since": "2026-11-19"
+    },
+    {
+      "issue": 8608,
+      "reason": "Ejer-go 23/11 (PC1, AskUserQuestion): \"Vi foelger din anbefaling nu. Alt angaaende trænings-ui skal laves faerdigt i dag og vaere live i dag\". Program R5 laegger forvalgt Sprinter paa uden at sige det, og ryttere er svaere at melde ind i grupper (spillerrapport 22/11). Codex O.",
+      "since": "2026-11-23"
     }
   ]
 }

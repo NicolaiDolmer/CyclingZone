@@ -42,6 +42,10 @@
     },
     "board": {
       "label": "Direction",
+      "afterBreak": {
+        "title": "Repartir après une pause",
+        "text": "Lorsque votre club revient après une pause, la direction lève les sanctions imposées avant votre départ. Elle reprend son évaluation du club la saison suivante."
+      },
       "whatBoard": {
         "title": "Que fait la direction ?",
         "text": "La direction fixe des objectifs à ton équipe et suit ta saison en direct : la satisfaction se met à jour après chaque week-end de course (elle bouge de 5 points au maximum par week-end) vers ce que donnerait une évaluation complète de la saison. La satisfaction détermine ton modificateur de sponsor, c'est-à-dire la part du revenu de sponsor qui est versée, et le modificateur suit la satisfaction en direct. Les conséquences dures (plafond salarial, restriction de signature, vente forcée) ne sont évaluées qu'à deux points de contrôle prévisibles : la mi-saison et la fin de saison. Tu ne peux pas être renvoyé ; les conséquences sont graduelles et toujours prévisibles. Tu peux suivre ça course par course dans les détails du plan sur la page Direction, où un historique week-end par week-end montre si la satisfaction a monté ou baissé et quel domaine d'objectif l'a fait bouger."
@@ -225,6 +229,10 @@
       "squadAndAuctions": {
         "title": "Taille de l'effectif et enchères",
         "text": "Les limites d'effectif s'appliquent toujours par division. Les enchères en cours où tu mènes réservent à la fois du solde et une place potentielle dans l'effectif, tu ne peux donc pas mener plus d'enchères que ton effectif ne peut en accueillir."
+      },
+      "availableBalance": {
+        "title": "Solde disponible",
+        "text": "Ton solde disponible est ce que tu peux dépenser après avoir déduit les montants bloqués par tes meilleures offres et tes enchères automatiques actives."
       }
     },
     "transfers": {
@@ -240,6 +248,10 @@
       "sellOnTransferList": {
         "title": "Vendre via la liste des transferts",
         "text": "Tu peux mettre tes propres coureurs en vente à un prix demandé fixe, soit depuis Mon équipe, soit directement depuis la page de profil du coureur. Tant qu'un coureur est en vente, tu peux modifier le prix demandé ou retirer l'annonce à tout moment, depuis la page Transferts comme depuis le profil du coureur. Les acheteurs peuvent trier ou filtrer le marché par prix demandé, en plus de trier par annonces les plus récentes."
+      },
+      "autoAcceptPrice": {
+        "title": "Prix d'acceptation automatique : une offre à ton prix lance une enchère",
+        "text": "Quand tu mets un coureur en vente, tu peux fixer un prix d'acceptation automatique facultatif, au moins égal au prix demandé. Si tu vois un prix d'acceptation automatique, tu peux négocier en dessous ou lancer une enchère publique en offrant ce prix ou plus : l'acheteur choisit la durée (de 30 minutes à 24 heures de temps actif, 08-24) et voit l'heure de fin exacte, et les autres managers peuvent enchérir. La vente t'engage. Tant qu'une offre mène, son montant est réservé et réduit ce que tu peux dépenser pour d'autres achats. Changer le prix ne transforme jamais les offres existantes en enchère, mais si le prix d'acceptation automatique est visible pour l'acheteur, une négociation en cours au nouveau prix ou plus ne peut plus être acceptée : l'acheteur doit lancer l'enchère depuis l'annonce. Cela fonctionne pour tous tes coureurs, y compris ceux de l'académie, les U23 et les juniors. Un coureur de l'académie vendu ainsi rejoint l'effectif senior de l'acheteur."
       },
       "bulkEditPrices": {
         "title": "Modifier plusieurs prix d'un coup",
@@ -279,6 +291,10 @@
       "midRaceTransfers": {
         "title": "Transferts pendant une course par étapes en cours",
         "text": "Si un coureur est transféré (transfert, échange ou enchère) alors qu'il est en pleine course par étapes, l'accord et le paiement se concluent immédiatement, mais il termine la course pour son équipe vendeuse et rejoint sa nouvelle équipe juste après l'arrivée. Son profil montre entre-temps l'équipe à venir, et il ne peut pas être transféré à nouveau tant que le changement n'est pas terminé. Les courses qui n'ont pas encore commencé ne sont pas touchées : le coureur change tout de suite. Un jour de course déjà utilisé pour l'équipe précédente reste occupé après le changement. Il peut s'engager dans les courses des jours de course suivants."
+      },
+      "midRaceTransfersEscrow": {
+        "title": "Transferts pendant une course par étapes en cours",
+        "text": "Si un coureur est transféré (transfert, échange ou enchère) alors qu'il est en pleine course par étapes, l'acheteur paie tout de suite, mais l'argent du vendeur est bloqué jusqu'à ce que le coureur change d'équipe. Il termine la course pour son équipe vendeuse et rejoint sa nouvelle équipe juste après l'arrivée, et à ce moment l'argent est versé au vendeur. D'ici là, le montant apparaît comme bloqué sous le solde et dans Finances, sous Bloqué jusqu'au changement d'équipe. Son profil montre entre-temps l'équipe à venir, et il ne peut pas être transféré à nouveau tant que le changement n'est pas terminé. S'il est libéré avant de changer d'équipe, l'acheteur récupère l'argent. Les courses qui n'ont pas encore commencé ne sont pas touchées : le coureur change tout de suite et le vendeur est payé immédiatement. Un jour de course déjà utilisé pour l'équipe précédente reste occupé après le changement. Il peut s'engager dans les courses des jours de course suivants."
       },
       "negotiation": {
         "title": "Négociation d'aller-retour",
@@ -681,283 +697,283 @@
             "Type et signature"
           ],
           [
-            "Tour des Volcans d'Auvergne (Div. 1)",
+            "Tour des Volcans d'Auvergne (Division 1)",
             "Course de grimpeurs · Arrivée au sommet : Puy de Chalardès"
           ],
           [
-            "La Course au Soleil (Div. 1)",
+            "La Course au Soleil (Division 1)",
             "Polyvalente · Arrivée au sommet : Col de la Brasque + contre-la-montre plat"
           ],
           [
-            "Tour of South Australia (Div. 1)",
+            "Tour of South Australia (Division 1)",
             "Course de grimpeurs · Arrivée au sommet : Mount Kerrawong"
           ],
           [
-            "Tour du Hedjaz (Div. 1)",
+            "Tour du Hedjaz (Division 1)",
             "Course de sprinteurs · Montée : Aqabat Nuwayma"
           ],
           [
-            "Giro delle Alpi Orientali (Div. 1)",
+            "Giro delle Alpi Orientali (Division 1)",
             "Montagne d'abord · Arrivée au sommet : Monte Zoncolaro"
           ],
           [
-            "Tour de la Haute-Savoie (Div. 1)",
+            "Tour de la Haute-Savoie (Division 1)",
             "Course sur gravier · Secteur de gravier : Piste des Aravis Blanches + secteur de gravier : Chemin du Plan-Bois lors de la dernière étape"
           ],
           [
-            "Volta Catalana (Div. 1)",
+            "Volta Catalana (Division 1)",
             "Course vallonnée · Arrivée en côte : Coll de Montbrú"
           ],
           [
-            "Vuelta al Alto Aragón (Div. 1)",
+            "Vuelta al Alto Aragón (Division 1)",
             "Course de sprinteurs · Montée : Alto de Monegrillo"
           ],
           [
-            "Tour de la Vistule (Div. 1)",
+            "Tour de la Vistule (Division 1)",
             "Course de grimpeurs · Arrivée au sommet : Wierch Sokolnicki"
           ],
           [
-            "La Corsa dei Due Mari (Div. 1)",
+            "La Corsa dei Due Mari (Division 1)",
             "Polyvalente · Arrivée au sommet : Monte Sassotorto + contre-la-montre vallonné"
           ],
           [
-            "Vuelta Vasca (Div. 1)",
+            "Vuelta Vasca (Division 1)",
             "Course vallonnée · Arrivée en côte : Alto de Mendibeltz lors de la dernière étape"
           ],
           [
-            "Ronde van Noord-Frankrijk (Div. 1)",
+            "Ronde van Noord-Frankrijk (Division 1)",
             "Pavés/Benelux · Secteur pavé : Pavé du Moulin-Brûlé + secteur pavé : Chemin des Quatre-Vents lors de la dernière étape"
           ],
           [
-            "Tour du Léman (Div. 1)",
+            "Tour du Léman (Division 1)",
             "Course contre-la-montre · Prologue + contre-la-montre vallonné lors de la dernière étape"
           ],
           [
-            "Tour des Émirats (Div. 2)",
+            "Tour des Émirats (Division 2)",
             "Polyvalente · Arrivée au sommet : Jebel Hafira"
           ],
           [
-            "Vuelta a Sierra Nevada (Div. 2)",
+            "Vuelta a Sierra Nevada (Division 2)",
             "Course de grimpeurs · Arrivée au sommet : Alto de la Veletilla"
           ],
           [
-            "Vuelta a los Pirineos (Div. 2)",
+            "Vuelta a los Pirineos (Division 2)",
             "Course de grimpeurs · Arrivée au sommet : Port de Peyrafita"
           ],
           [
-            "Giro dell'Appennino Ligure (Div. 2)",
+            "Giro dell'Appennino Ligure (Division 2)",
             "Course vallonnée · Montée : Salita di Monte Ravàro"
           ],
           [
-            "Tour du Massif des Vosges (Div. 2)",
+            "Tour du Massif des Vosges (Division 2)",
             "Montagne d'abord · Arrivée au sommet : Ballon des Belles-Fées"
           ],
           [
-            "Tour des Grandes Alpes (Div. 2)",
+            "Tour des Grandes Alpes (Division 2)",
             "Course de grimpeurs · Arrivée au sommet : Col de la Madelonne"
           ],
           [
-            "Tour of South China (Div. 2)",
+            "Tour of South China (Division 2)",
             "Course de sprinteurs · Montée : Qingluo Ridge"
           ],
           [
-            "Giro della Sila (Div. 2)",
+            "Giro della Sila (Division 2)",
             "Course vallonnée · Montée : Salita di Monte Botterello"
           ],
           [
-            "Tour du Tyrol (Div. 2)",
+            "Tour du Tyrol (Division 2)",
             "Montagne d'abord · Arrivée au sommet : Hochtaler Joch"
           ],
           [
-            "Tour d'Anatolie (Div. 2)",
+            "Tour d'Anatolie (Division 2)",
             "Course de sprinteurs · Montée : Karakaya Tepesi"
           ],
           [
-            "Tour du Danube (Div. 2)",
+            "Tour du Danube (Division 2)",
             "Pavés/Benelux · Secteur pavé : Pflasterweg Donauleiten + secteur pavé : Alte Treppelstraße lors de la dernière étape"
           ],
           [
-            "Vuelta a Somiedo (Div. 2)",
+            "Vuelta a Somiedo (Division 2)",
             "Polyvalente · Arrivée au sommet : Alto de Valdecuerna + contre-la-montre plat"
           ],
           [
-            "Giro dell'Irpinia (Div. 2)",
+            "Giro dell'Irpinia (Division 2)",
             "Course vallonnée · Arrivée en côte : Muro di Montevergello lors de la dernière étape"
           ],
           [
-            "Tour Wallon (Div. 2)",
+            "Tour Wallon (Division 2)",
             "Pavés/Benelux · Secteur pavé : Pavés de Thieumont + secteur pavé : Chemin de la Hulpière lors de la dernière étape"
           ],
           [
-            "Giro dell'Alta Valtellina (Div. 2)",
+            "Giro dell'Alta Valtellina (Division 2)",
             "Polyvalente · Arrivée au sommet : Passo della Gaviola + contre-la-montre vallonné"
           ],
           [
-            "Rundfahrt der Hohen Tauern (Div. 2)",
+            "Rundfahrt der Hohen Tauern (Division 2)",
             "Course contre-la-montre · Prologue + contre-la-montre vallonné lors de la dernière étape"
           ],
           [
-            "Tour des Hauts Plateaux (Div. 2)",
+            "Tour des Hauts Plateaux (Division 2)",
             "Course sur gravier · Secteur de gravier : Piste des Yaks Noirs"
           ],
           [
-            "Danmark Rundt (Div. 2)",
+            "Danmark Rundt (Division 2)",
             "Course contre-la-montre · Prologue + contre-la-montre vallonné lors de la dernière étape"
           ],
           [
-            "Volta ao Alentejo (Div. 2)",
+            "Volta ao Alentejo (Division 2)",
             "Course de sprinteurs · Montée : Alto de Monsarrinho"
           ],
           [
-            "Vuelta Valenciana (Div. 3)",
+            "Vuelta Valenciana (Division 3)",
             "Polyvalente · Arrivée au sommet : Alto de Xorret del Pinós + contre-la-montre plat"
           ],
           [
-            "Volta Algarvia (Div. 3)",
+            "Volta Algarvia (Division 3)",
             "Polyvalente · Arrivée au sommet : Alto do Malhãozinho + contre-la-montre vallonné"
           ],
           [
-            "Volta Galega (Div. 3)",
+            "Volta Galega (Division 3)",
             "Course vallonnée · Arrivée en côte : Monte do Castrelo lors de la dernière étape"
           ],
           [
-            "Giro della Lucania (Div. 3)",
+            "Giro della Lucania (Division 3)",
             "Course de grimpeurs · Arrivée au sommet : Monte Sirinetto"
           ],
           [
-            "Tour Belge (Div. 3)",
+            "Tour Belge (Division 3)",
             "Pavés/Benelux · Secteur pavé : Kasseiweg van Ronsbeke + secteur pavé : Holle Kasseistraat lors de la dernière étape"
           ],
           [
-            "Tour du Larzac (Div. 3)",
+            "Tour du Larzac (Division 3)",
             "Course sur gravier · Secteur de gravier : Piste des Brebis Grises"
           ],
           [
-            "Vuelta Burgalesa (Div. 3)",
+            "Vuelta Burgalesa (Division 3)",
             "Course de grimpeurs · Arrivée au sommet : Lagunas de Neilón"
           ],
           [
-            "Turul Carpaților (Div. 3)",
+            "Turul Carpaților (Division 3)",
             "Montagne d'abord · Arrivée au sommet : Vârful Negruța"
           ],
           [
-            "Volta Portuguesa (Div. 3)",
+            "Volta Portuguesa (Division 3)",
             "Polyvalente · Arrivée au sommet : Alto da Senhora dos Ventos + contre-la-montre plat"
           ],
           [
-            "Tour de l'Yonne (Div. 3)",
+            "Tour de l'Yonne (Division 3)",
             "Course de sprinteurs · Montée : Côte de Vézelière"
           ],
           [
-            "Vuelta a Gredos (Div. 3)",
+            "Vuelta a Gredos (Division 3)",
             "Course contre-la-montre · Contre-la-montre vallonné lors de la dernière étape"
           ],
           [
-            "Tour Adriatique (Div. 3)",
+            "Tour Adriatique (Division 3)",
             "Course vallonnée · Montée : Uspon na Gradinu"
           ],
           [
-            "Tour de Malaisie (Div. 3)",
+            "Tour de Malaisie (Division 3)",
             "Course de sprinteurs · Montée : Bukit Selasih"
           ],
           [
-            "Tour des Fjords (Div. 3)",
+            "Tour des Fjords (Division 3)",
             "Course vallonnée · Arrivée en côte : Stavnesbakken lors de la dernière étape"
           ],
           [
-            "Ronde van Zeeland (Div. 3)",
+            "Ronde van Zeeland (Division 3)",
             "Pavés/Benelux · Secteur pavé : Dijkweg van Oosterhaven"
           ],
           [
-            "Tour de Silésie (Div. 3)",
+            "Tour de Silésie (Division 3)",
             "Course de sprinteurs · Montée : Wzgórze Opolskie"
           ],
           [
-            "Vuelta a los Picos (Div. 4)",
+            "Vuelta a los Picos (Division 4)",
             "Course de grimpeurs · Arrivée au sommet : Lagos de Peñavera"
           ],
           [
-            "Tour de la Somme (Div. 4)",
+            "Tour de la Somme (Division 4)",
             "Course de sprinteurs · Montée : Côte de Bellencourt"
           ],
           [
-            "Ronde van Overijssel (Div. 4)",
+            "Ronde van Overijssel (Division 4)",
             "Pavés/Benelux · Secteur pavé : Kasseiweg van Holterberg"
           ],
           [
-            "Giro del Piceno (Div. 4)",
+            "Giro del Piceno (Division 4)",
             "Course vallonnée · Arrivée en côte : Muro di Castelvento lors de la dernière étape"
           ],
           [
-            "Giro del Monferrato (Div. 4)",
+            "Giro del Monferrato (Division 4)",
             "Course sur gravier · Secteur de gravier : Sterrato delle Vigne Alte"
           ],
           [
-            "Tour de l'Allier (Div. 4)",
+            "Tour de l'Allier (Division 4)",
             "Polyvalente · Contre-la-montre plat"
           ],
           [
-            "Vuelta a Navarra Nueva (Div. 4)",
+            "Vuelta a Navarra Nueva (Division 4)",
             "Polyvalente · Arrivée au sommet : Alto de Erroizar + contre-la-montre vallonné"
           ],
           [
-            "Étoile de Bessèges Mineure (Div. 4)",
+            "Étoile de Bessèges Mineure (Division 4)",
             "Course contre-la-montre · Contre-la-montre vallonné lors de la dernière étape"
           ],
           [
-            "Tour de la Provence Verte (Div. 4)",
+            "Tour de la Provence Verte (Division 4)",
             "Course vallonnée · Montée : Côte des Baux-Blancs"
           ],
           [
-            "Volta ao Ribatejo (Div. 4)",
+            "Volta ao Ribatejo (Division 4)",
             "Course de sprinteurs · Montée : Alto de Almourinho"
           ],
           [
-            "Giro del Trentino Nuovo (Div. 4)",
+            "Giro del Trentino Nuovo (Division 4)",
             "Montagne d'abord · Arrivée au sommet : Monte Bondanello"
           ],
           [
-            "Giro d'Abruzzo Nuovo (Div. 4)",
+            "Giro d'Abruzzo Nuovo (Division 4)",
             "Course de grimpeurs · Arrivée au sommet : Altopiano di Roccaserra"
           ],
           [
-            "Tour du Jura (Div. 4)",
+            "Tour du Jura (Division 4)",
             "Polyvalente · Contre-la-montre vallonné"
           ],
           [
-            "Giro dei Monti Sibillini (Div. 4)",
+            "Giro dei Monti Sibillini (Division 4)",
             "Course vallonnée · Montée : Salita di Forca Rosata"
           ],
           [
-            "Tour de Bretagne Sud (Div. 4)",
+            "Tour de Bretagne Sud (Division 4)",
             "Course de sprinteurs · Montée : Côte de Kerhuel"
           ],
           [
-            "Ronde van Vlaams-Brabant (Div. 4)",
+            "Ronde van Vlaams-Brabant (Division 4)",
             "Pavés/Benelux · Secteur pavé : Kasseistrook van Bertembos + secteur pavé : Holle Weg van Ottenrode lors de la dernière étape"
           ],
           [
-            "Tour de l'Ain Nouveau (Div. 4)",
+            "Tour de l'Ain Nouveau (Division 4)",
             "Course contre-la-montre · Prologue + contre-la-montre vallonné lors de la dernière étape"
           ],
           [
-            "Milano–Riviera (Div. 1)",
+            "Milano–Riviera (Division 1)",
             "Monument, parcours fixe · Cipressina et Poggio dei Fiori avant l'arrivée"
           ],
           [
-            "De Vlaamse Ronde (Div. 1)",
+            "De Vlaamse Ronde (Division 1)",
             "Monument, parcours fixe · Oude Kwaremberg et Paterhelling avant l'arrivée, plus des secteurs pavés"
           ],
           [
-            "L'Enfer du Nord (Div. 1)",
+            "L'Enfer du Nord (Division 1)",
             "Monument, parcours fixe · Secteurs pavés de la Trouée d'Arembourg au Carrefour du Chêne"
           ],
           [
-            "La Doyenne des Ardennes (Div. 1)",
+            "La Doyenne des Ardennes (Division 1)",
             "Monument, parcours fixe · Côte de la Redoutière et Côte de la Roche-aux-Corbeaux, arrivée en côte"
           ],
           [
-            "La Classica d'Autunno (Div. 1)",
+            "La Classica d'Autunno (Division 1)",
             "Monument, parcours fixe · Madonna del Ghisello, puis Salita di Valtorta et une descente vers l'arrivée"
           ]
         ]
@@ -1045,7 +1061,7 @@
           "Chaque coureur prend un an.",
           "La forme décroît vers 50 : environ 25 % de la forme de fin de saison de chaque coureur sont reportés dans la nouvelle saison.",
           "La fatigue repasse à 0 pour chaque coureur.",
-          "Les blessures ne sont PAS remises à zéro. Elles sont reportées telles quelles.",
+          "Toutes les blessures et maladies sont effacées. Chaque coureur commence la nouvelle saison en forme.",
           "Les plans de pic ne sont pas touchés par le changement.",
           "Les salaires de la saison sont payés pendant le changement. Les valeurs des coureurs se mettent à jour une fois, juste après la fin du changement, puis lors de la mise à jour normale du dimanche.",
           "La nouvelle saison commence après une courte pause entre les saisons, votée par les managers. La date de la première étape figure au calendrier des courses, tu as donc le temps de choisir tes équipes."
@@ -1180,6 +1196,10 @@
     },
     "riders": {
       "label": "Coureurs",
+      "rankingWins": {
+        "title": "Compare les victoires au classement des coureurs",
+        "text": "Ouvre le classement des coureurs et choisis Victoires dans le tableau. Les victoires au général sont les victoires au classement général des courses par étapes. Les victoires en classiques sont les victoires dans les courses d’un jour. Le total inclut aussi les victoires d’étape et celles des classements par points, de la montagne et des jeunes. Sélectionne un en-tête pour trier cette colonne."
+      },
       "valueAndPrice": {
         "title": "Valeur et prix",
         "text": "La valeur de marché d'un coureur vient du modèle de valorisation du jeu : il estime la production que le coureur devrait fournir pour le reste de sa carrière, mesurée par rapport au calendrier de saison du jeu et ajustée selon l'âge et la progression. Il est construit à partir des mêmes aptitudes que la note de sa fiche et calculé de la même façon pour chaque coureur, quel que soit son type : quand ses aptitudes bougent, sa valeur suit. Les jeunes talents portent de la valeur pour les saisons qui les attendent ; les vétérans sont cotés sur ce qu'il leur reste ; l'élite absolue du jeu porte des prix de star bien au-delà du budget de n'importe quelle équipe. Le prix de départ d'une enchère doit au minimum égaler la valeur du coureur. Les valeurs sont recalculées une fois par semaine, chaque dimanche à partir de 14:00 heure danoise, la valeur d'un coureur bouge donc par paliers hebdomadaires plutôt que jour après jour. L'entraînement change ses aptitudes tout de suite ; sa valeur suit à la mise à jour du dimanche suivant. La valeur peut déjà commencer à glisser vers la fin de la vingtaine, avant qu'une aptitude ne tourne : elle cote toute sa carrière restante, pas seulement son niveau actuel. Un coureur encore à son meilleur peut quand même voir sa valeur baisser, simplement parce qu'il lui reste moins de saisons pour le vendre."
@@ -1291,6 +1311,10 @@
         "title": "Ce que signifie vraiment le type de coureur",
         "text": "Le type principal et secondaire d'un coureur (Grimpeur, Sprinteur, Général, etc.) montre ce qu'il peut devenir à son plafond, pas ce pour quoi il est le meilleur aujourd'hui. Il est fixé une fois et reste le même pour le reste de sa carrière, le type d'un jeune coureur ne bascule donc pas à chaque saison au fil de l'évolution de ses stats. C'est voulu : le type est une lecture du talent, pas un rapport de forme. Si tu veux savoir qui convient le mieux à une course précise en ce moment, consulte le score d'adéquation sur l'écran de sélection de l'équipe ; il est calculé à neuf à partir des aptitudes actuelles de chaque coureur et du terrain de la course. Le type et l'adéquation répondent à deux questions différentes : le type dit qui est un coureur, l'adéquation dit qui convient à cette course aujourd'hui."
       },
+      "riderTypeXp": {
+        "title": "Ce que signifie vraiment le type de coureur",
+        "text": "Le type principal et secondaire d'un coureur (Grimpeur, Sprinteur, Général, etc.) montre ce pour quoi il est fait, pas ce pour quoi il est le meilleur aujourd'hui. Il est fixé une fois et reste le même pour le reste de sa carrière, le type d'un jeune coureur ne bascule donc pas à chaque saison au fil de l'évolution de ses stats. C'est voulu : le type est une lecture du talent, pas un rapport de forme. Si tu veux savoir qui convient le mieux à une course précise en ce moment, consulte le score d'adéquation sur l'écran de sélection de l'équipe ; il est calculé à neuf à partir des aptitudes actuelles de chaque coureur et du terrain de la course. Le type et l'adéquation répondent à deux questions différentes : le type dit qui est un coureur, l'adéquation dit qui convient à cette course aujourd'hui."
+      },
       "typeOverview": {
         "title": "Les 8 types de coureur",
         "text": "Chaque type est construit autour d'un ensemble d'aptitudes de spécialité, qui progressent le plus vite quand tu les travailles avec la bonne séance lors d'un jour d'entraînement ou technique (voir Entraînement quotidien). Le type large “Homme de classement” n'a pas qu'une seule bonne séance ; il en utilise plusieurs.",
@@ -1354,13 +1378,17 @@
         "title": "Âge et déclin",
         "text": "Les coureurs gardent leur niveau jusqu'à 30 ans. À partir de la saison suivante, leurs capacités physiques et les pavés baissent un peu à chaque changement de saison, et la baisse augmente à mesure qu'ils s'éloignent de 30 ans. La technique, la tactique et les autres capacités mentales ne baissent jamais. Courir freine le déclin : chaque jour de course de la saison qui vient de se terminer compte, et les jours d'entraînement dur aident aussi. Un coureur avec une saison complète de courses derrière lui garde l'essentiel de ses jambes. Personne ne progresse au changement de saison lui-même ; tes coureurs progressent grâce à l'entraînement quotidien."
       },
+      "agingV2Xp": {
+        "title": "Âge et déclin",
+        "text": "Les coureurs atteignent leur meilleur niveau vers la trentaine. Ensuite, le corps vieillit doucement : à chaque changement de saison, ses capacités physiques et les pavés baissent un peu, et la baisse augmente avec l'âge. En fin de carrière, la technique, la tactique et les autres capacités mentales baissent aussi un peu. Courir freine tout cela : chaque jour de course de la saison qui vient de se terminer compte, et les jours d'entraînement dur aident aussi, donc un coureur qui court garde son niveau plus longtemps. Personne ne progresse au changement de saison lui-même ; tes coureurs progressent grâce à l'entraînement quotidien, et il gagne la même XP jusque tard dans sa carrière, donc un vétéran peut encore progresser quand le travail est là. Ce vieillissement commence au premier changement de saison après l'activation du nouveau développement par XP ; d'ici là, l'ancienne règle s'applique."
+      },
       "aiRidersV2": {
         "title": "Coureurs de l'IA et agents libres",
         "text": "Les coureurs des équipes de l'IA et ceux sans contrat ne progressent pas. Ils vieillissent quand même comme tout le monde. Quand l'un d'eux rejoint ton équipe, il commence à progresser avec ton entraînement dès le lendemain."
       },
       "potentialBestRoleEstimate": {
         "title": "Le potentiel dans tout le jeu",
-        "text": "Partout dans le jeu, le potentiel d'un coureur est un seul nombre sur la même échelle que sa note, avec un mot à côté : Incertain, Correct ou Sûr. Le nombre est l'estimation de ton équipe de ce qu'il peut atteindre dans son rôle naturel, et le mot dit à quel point tu peux t'y fier. Plus d'observations, un meilleur recruteur et, pour tes propres coureurs, plus d'entraînement dans ton équipe la rendent plus sûre. Elle ne bouge que quand ton équipe apprend quelque chose de nouveau, à la mise à jour du dimanche ou quand il change d'équipe."
+        "text": "Partout dans le jeu, le potentiel d'un coureur s'appelle Potentiel, avec le sous-titre estimation du scout. Il s'affiche comme un nombre et un mot, par exemple Potentiel 74 · Correct. Le nombre est l'estimation de ton équipe de ce qu'il peut atteindre dans son rôle naturel, sur la même échelle que sa note, et le mot dit à quel point tu peux t'y fier : Incertain, Correct ou Sûr, Sûr étant le plus haut. Quand le mot est Incertain, le nombre s'affiche comme env. 74 dans une couleur atténuée. Le vrai nombre n'est jamais affiché. Pour tes propres coureurs, la colonne Pronostic montre une seule note : où il finira autour de son pic s'il garde son rythme actuel, basée sur ses 30 derniers jours. Plus d'observations, un meilleur recruteur et, pour tes propres coureurs, plus d'entraînement dans ton équipe rendent l'estimation plus sûre. Elle ne bouge que quand ton équipe apprend quelque chose de nouveau, à la mise à jour du dimanche ou quand il change d'équipe. Aucun autre endroit du jeu n'annonce un changement ; l'explication est ici."
       },
       "potentialBestRole": {
         "title": "Le potentiel dans tout le jeu",
@@ -1370,13 +1398,17 @@
         "title": "Axe d'entraînement",
         "text": "Depuis le profil d'un de tes propres coureurs, tu peux fixer un axe d'entraînement pour toute la saison : une direction (VO2max, Seuil/CLM, Sprint, Endurance, Technique, Aéro ou Sens de la course). L'effort vient avec le type de séance et n'est pas un choix séparé : les intervalles, le seuil et le sprint sont durs, le tempo est moyen, le reste est facile. Les aptitudes entraînées progressent plus vite vers leur plafond grâce à l'entraînement quotidien qui se lance chaque soir, tandis que les autres aptitudes progressent un peu plus lentement. Les séances dures accumulent plus de fatigue mais ne comportent aucun risque de perdre ses acquis. Tu peux fixer un axe d'entraînement sur autant de tes coureurs que tu veux ; changer un axe existant ne coûte rien. L'entraînement est gratuit et ne coûte pas d'argent. Les coureurs qui courent progressent grâce à la course plutôt qu'à leur séance prévue, y compris les courses d'un jour. Les coureurs sélectionnés qui ne prennent pas le départ suivent leur programme, sous réserve de blessures. La fatigue, la forme et le risque de blessure à l'entraînement sont évalués à partir de l'activité combinée de course et d'entraînement de la journée lors de la mise à jour du soir. Les écarts entre les étapes n'ajoutent pas de récupération supplémentaire. Un entraînement dur reste plus fatigant qu'un entraînement normal."
       },
+      "trainingFocusXp": {
+        "title": "Axe d'entraînement",
+        "text": "Depuis le profil d'un de tes propres coureurs, tu peux fixer un axe d'entraînement pour toute la saison : une direction (VO2max, Seuil/CLM, Sprint, Endurance, Technique, Aéro ou Sens de la course). Chaque type de séance a un effort standard : les intervalles, le seuil et le sprint sont durs, le tempo est moyen, le reste est facile. Tu peux choisir toi-même Facile, Moyen ou Dur pour n'importe quelle séance : Dur entraîne davantage mais fatigue plus, et seul Dur comporte un risque de blessure. Les aptitudes entraînées gagnent de l'XP plus vite grâce à l'entraînement quotidien qui se lance chaque soir, tandis que les autres aptitudes progressent un peu plus lentement. Les séances dures accumulent plus de fatigue mais ne comportent aucun risque de perdre ses acquis. Tu peux fixer un axe d'entraînement sur autant de tes coureurs que tu veux ; changer un axe existant ne coûte rien. L'entraînement est gratuit et ne coûte pas d'argent. Les coureurs qui courent progressent grâce à la course plutôt qu'à leur séance prévue, y compris les courses d'un jour. Les coureurs sélectionnés qui ne prennent pas le départ suivent leur programme, sous réserve de blessures. La fatigue, la forme et le risque de blessure à l'entraînement sont évalués à partir de l'activité combinée de course et d'entraînement de la journée lors de la mise à jour du soir. Les écarts entre les étapes n'ajoutent pas de récupération supplémentaire. Un entraînement dur reste plus fatigant qu'un entraînement normal."
+      },
       "scoutingEstimate": {
         "title": "Détecter le potentiel",
         "text": "Le potentiel d'un coureur est masqué tant que tu ne l'as pas détecté : les coureurs non détectés d'autres équipes affichent Pas détecté et aucun nombre. Chaque équipe a un recruteur de talents, un vrai membre du staff si tu en as recruté un, sinon un recruteur par défaut, qui prend en charge des missions depuis la page Détection ou le profil d'un coureur. Une mission ciblée enquête sur un coureur et fait son rapport en 30 minutes environ, à tout niveau de recruteur ; une mission couvre une division, un pays, les coureurs U23 ou un championnat national pour établir une présélection, plus un rapport gratuit sur la meilleure trouvaille. Quand tu lances une mission, tu choisis aussi qui elle cible : des agents libres (coureurs sans contrat, recommandé, signe-les tout de suite) ou des coureurs d'autres équipes (du talent qui appartient à un autre manager, où les signer passe par une enchère ou une négociation). Les missions coûtent des frais de déplacement, et ton recruteur ne peut mener qu'une ou deux missions à la fois selon sa note. Chaque observation rend ton estimation plus sûre, et un meilleur recruteur y arrive plus vite. L'estimation glisse vers la vérité à mesure que tu en sais plus, au lieu de sauter sur un nouveau nombre au hasard, et son mot ne devient jamais moins sûr. Les estimations sont propres à ton équipe, deux managers peuvent donc lire différemment le même talent, et ce sont les résultats de course qui tranchent qui avait raison. Un rapport ne peut jamais faire référence à un coureur devenu indisponible entre-temps (signé ailleurs, ou en plein transfert) : il reflète toujours qui est réellement disponible en ce moment, et montre le statut actuel de chaque coureur. L'onglet Détection du profil du coureur montre le nombre, le mot, le nombre d'observations sur lesquelles il repose et ce qu'une observation de plus apporterait. Aucun recruteur ne connaît jamais un coureur exactement : c'est une estimation, pas une certitude."
       },
       "scouting": {
         "title": "Détecter le potentiel",
-        "text": "Le potentiel d'un coureur est masqué tant que tu ne l'as pas détecté : les coureurs non détectés d'autres équipes n'affichent aucune estimation. Chaque équipe a un recruteur de talents, un vrai membre du staff si tu en as recruté un, sinon un recruteur par défaut, qui prend en charge des missions depuis la page Détection ou le profil d'un coureur. Une mission ciblée enquête sur un coureur et fait son rapport en 30 minutes environ, à tout niveau de recruteur ; une mission couvre une division, un pays, les coureurs U23 ou un championnat national pour établir une présélection, plus un rapport gratuit sur la meilleure trouvaille. Quand tu lances une mission, tu choisis aussi qui elle cible : des agents libres (coureurs sans contrat, recommandé, signe-les tout de suite) ou des coureurs d'autres équipes (du talent qui appartient à un autre manager, où les signer passe par une enchère ou une négociation). Les missions coûtent des frais de déplacement, et ton recruteur ne peut mener qu'une ou deux missions à la fois selon sa note. Un meilleur recruteur resserre davantage ses estimations, et sa note fixe une limite de précision qu'il ne peut pas dépasser. Chaque niveau de détection achète quand même un peu de précision, et l'onglet Détection t'indique exactement ce que le suivant ajouterait. Aucun recruteur ne connaît jamais un coureur exactement : même les coureurs entièrement détectés, et ton propre effectif, affichent une fourchette étroite plutôt qu'un chiffre exact. Les estimations sont propres à ton équipe, deux managers peuvent donc lire différemment le même talent, et ce sont les résultats de course qui tranchent qui avait raison. Un rapport ne peut jamais faire référence à un coureur devenu indisponible entre-temps (signé ailleurs, ou en plein transfert) : il reflète toujours qui est réellement disponible en ce moment, et montre le statut actuel de chaque coureur. L'onglet Détection du profil du coureur rassemble le rapport complet : le verdict, une fourchette de potentiel par type de coureur et une comparaison de valeur. Le potentiel global est affiché sous forme d'une fourchette de note et d'un verdict, dans la même unité que la note du coureur elle-même, ce qui te permet de comparer les deux. Les lignes par type montrent aussi son niveau d'aujourd'hui et le plafond du rôle : le plus haut que ce rôle permet, le même pour chaque coureur de ce rôle, jamais masqué. La fourchette de potentiel à côté se resserre avec un meilleur recruteur, mais ce n'est pas une garantie : c'est une projection construite sur les résultats d'entraînement par-dessus une estimation masquée, et pour un coureur très bien détecté la vraie valeur peut parfois se situer juste en dehors, par conception."
+        "text": "Le potentiel d'un coureur est masqué tant que tu ne l'as pas détecté : les coureurs non détectés d'autres équipes n'affichent aucune estimation. Chaque équipe a un recruteur de talents, un vrai membre du staff si tu en as recruté un, sinon un recruteur par défaut, qui prend en charge des missions depuis la page Détection ou le profil d'un coureur. Une mission ciblée enquête sur un coureur et fait son rapport en 30 minutes environ, à tout niveau de recruteur ; une mission couvre une division, un pays, les coureurs U23 ou un championnat national pour établir une présélection, plus un rapport gratuit sur la meilleure trouvaille. Quand tu lances une mission, tu choisis aussi qui elle cible : des agents libres (coureurs sans contrat, recommandé, signe-les tout de suite) ou des coureurs d'autres équipes (du talent qui appartient à un autre manager, où les signer passe par une enchère ou une négociation). Les missions coûtent des frais de déplacement, et ton recruteur ne peut mener qu'une ou deux missions à la fois selon sa note. Un meilleur recruteur resserre davantage ses estimations, et sa note fixe une limite de précision qu'il ne peut pas dépasser. Chaque niveau de détection achète quand même un peu de précision, et l'onglet Détection t'indique exactement ce que le suivant ajouterait. Aucun recruteur ne connaît jamais un coureur exactement : même les coureurs entièrement détectés, et ton propre effectif, affichent une fourchette étroite plutôt qu'un chiffre exact. Les estimations sont propres à ton équipe, deux managers peuvent donc lire différemment le même talent, et ce sont les résultats de course qui tranchent qui avait raison. Un rapport ne peut jamais faire référence à un coureur devenu indisponible entre-temps (signé ailleurs, ou en plein transfert) : il reflète toujours qui est réellement disponible en ce moment, et montre le statut actuel de chaque coureur. L'onglet Détection du profil du coureur rassemble le rapport complet : le verdict, une fourchette de potentiel par type de coureur et une comparaison de valeur. Le potentiel global est affiché sous forme d'une fourchette de note et d'un verdict, dans la même unité que la note du coureur elle-même, ce qui te permet de comparer les deux. Les lignes par type montrent aussi son niveau d'aujourd'hui. La fourchette de potentiel à côté se resserre avec un meilleur recruteur, mais ce n'est pas une garantie : c'est une projection construite sur les résultats d'entraînement par-dessus une estimation masquée, et pour un coureur très bien détecté la vraie valeur peut parfois se situer juste en dehors, par conception."
       },
       "talentMarks": {
         "title": "Marques de talent",
@@ -1404,16 +1436,28 @@
           "Trouve un coureur et choisis le genre de jour : Repos, Récupération active, Jour technique ou Entraînement.",
           "Un jour d'entraînement, choisis la séance : Sortie longue (facile), Tempo (moyenne), ou Intervalles mixtes, Intervalles en grimpe, Intervalles de punch, Seuil, Sprint, Secteurs pavés, Exercices de bordures ou Répétitions d'attaques (dures). Un jour technique : Technique, Aéro ou Sens de la course.",
           "Enregistre. Le jour se répète chaque jour jusqu'à ce que tu le changes.",
-          "Il n'y a pas de plafond au nombre de coureurs pouvant avoir un programme : tu peux en fixer un pour tout ton effectif."
+          "Il n'y a pas de plafond au nombre de coureurs pouvant avoir un programme : tu peux en fixer un pour tout ton effectif.",
+          "Dans Programme, réglez le Type de plan sur Rotation et placez les séances dans l’ordre souhaité. Une course, une blessure ou un repos imposé par la limite de fatigue suspend la rotation. Si la même séance est effectuée avec un effort léger, la rotation avance.",
+          "Utilisez Aller à la séance pour changer la position d’un coureur. Copier une rotation de même longueur conserve sa position, sauf si vous choisissez Repartir de la séance 1. Une longueur différente le ramène à la séance 1. La rotation propre à un coureur l’emporte sur les blocs hebdomadaires du groupe.",
+          "Dans Programme, réglez le Type de plan sur Blocs hebdomadaires. Classez les séances de chaque jour par priorité et verrouillez une séance ce jour-là. Les courses prennent la priorité la plus basse, et Séances écartées par les courses indique les séances qui n’ont pas trouvé de créneau. Une séance verrouillée reste dans son propre créneau. Si une course s’y trouve, elle passe au créneau libre le plus proche.",
+          "Lorsque Seulement ce jour est disponible, choisis l’un des 7 prochains jours dans le sélecteur de jours d’Aujourd’hui et donne à un coureur, à plusieurs ou à tout un groupe une autre séance ce jour-là seulement. Cela fonctionne avec ou sans programme. Le plan de la semaine ne change pas, et le plan reprend le lendemain. Une course gagne toujours, et la rotation attend le lendemain. Ta limite de fatigue décide toujours, sauf si le sélecteur de jours montrait déjà que la limite remplace ce jour quand tu as choisi. Revenir au plan retire le choix."
         ]
       },
       "dayTypes": {
         "title": "Les quatre genres de jour",
         "text": "Le repos fait baisser la fatigue le plus et ne développe rien. La récupération active la fait baisser un peu moins et donne un petit gain en Récupération, ce qui en fait le seul jour qui fait les deux. Un jour technique est à faible charge et ne construit que le savoir-faire, à un rythme fixe et plus lent quelle que soit la nature du coureur, il ne peut donc jamais battre un jour dur dans sa propre spécialité. L'entraînement développe les aptitudes physiques au niveau de la séance que tu choisis."
       },
+      "dayTypesXp": {
+        "title": "Les quatre genres de jour",
+        "text": "Le repos fait baisser la fatigue le plus et ne rapporte pas de nouvelle XP, même si l'XP déjà mise de côté sur une barre peut encore être versée. La récupération active la fait baisser un peu moins et donne un petit gain en Récupération, ce qui en fait le seul jour qui fait les deux. Un jour technique est à faible charge et ne construit que le savoir-faire, à un rythme fixe et plus lent quelle que soit la nature du coureur, il ne peut donc jamais battre un jour dur dans sa propre spécialité. L'entraînement développe les aptitudes physiques au niveau de la séance que tu choisis."
+      },
       "focusAbilities": {
         "title": "Ce que chaque séance entraîne",
         "text": "Chaque séance fait progresser plus vite un ensemble précis d'aptitudes vers leur plafond, tandis que les autres aptitudes d'un coureur continuent de s'améliorer un peu plus lentement. La sortie longue entraîne l'Endurance, la Récupération et la Durabilité. Le tempo entraîne le Tempo, le Plat et la Durabilité. Les intervalles mixtes entraînent la Grimpe, le Punch et le Tempo à parts égales. Les intervalles en grimpe entraînent la Grimpe et le Tempo, et la Grimpe y gagne plus que dans la séance mixte, mais le Punch n'est pas entraîné du tout. Les intervalles de punch sont l'image inverse : Punch et Tempo, le Punch gagnant plus et la Grimpe laissée de côté. Les trois couvrent la même quantité de travail, en choisir un plutôt qu'un autre déplace tes gains, cela n'en ajoute pas. Le Seuil entraîne le Contre-la-montre et le Tempo. Le Sprint entraîne le Sprint et l'Accélération. Les Secteurs pavés entraînent les Pavés, la Durabilité et le Placement, les Pavés gagnant le plus. Les Exercices de bordures entraînent le Plat, le Placement et la Durabilité, le Plat gagnant le plus. Les Répétitions d'attaques entraînent l'Agressivité, le Punch et l'Accélération, l'Agressivité gagnant le plus. La Technique entraîne la Descente et les Pavés. L'Aéro entraîne le Contre-la-montre et le Plat. Le Sens de la course entraîne le Placement, la Tactique et l'Agressivité. L'effort vient avec la séance et n'est pas un choix séparé : une sortie longue est facile, le tempo est moyen, et les intervalles, le seuil, le sprint, les Secteurs pavés, les Exercices de bordures et les Répétitions d'attaques sont tous durs ; la technique, l'aéro et le sens de la course sont tous faciles. Les séances dures accumulent plus de fatigue que les faciles, mais ne comportent aucun risque de perdre ses acquis."
+      },
+      "focusAbilitiesXp": {
+        "title": "Ce que chaque séance entraîne",
+        "text": "Chaque séance donne le plus d'XP à un ensemble précis d'aptitudes, et un peu au reste des aptitudes du coureur. La sortie longue entraîne l'Endurance, la Récupération et la Durabilité. Le tempo entraîne le Tempo, le Plat et la Durabilité. Les intervalles mixtes entraînent la Grimpe, le Punch et le Tempo à parts égales. Les intervalles en grimpe entraînent la Grimpe et le Tempo, et la Grimpe y gagne plus que dans la séance mixte, mais le Punch n'est pas entraîné du tout. Les intervalles de punch sont l'image inverse : Punch et Tempo, le Punch gagnant plus et la Grimpe laissée de côté. Les trois couvrent la même quantité de travail, en choisir un plutôt qu'un autre déplace tes gains, cela n'en ajoute pas. Le Seuil entraîne le Contre-la-montre et le Tempo. Le Sprint entraîne le Sprint et l'Accélération. Les Secteurs pavés entraînent les Pavés, la Durabilité et le Placement, les Pavés gagnant le plus. Les Exercices de bordures entraînent le Plat, le Placement et la Durabilité, le Plat gagnant le plus. Les Répétitions d'attaques entraînent l'Agressivité, le Punch et l'Accélération, l'Agressivité gagnant le plus. La Technique entraîne la Descente et les Pavés. L'Aéro entraîne le Contre-la-montre et le Plat. Le Sens de la course entraîne le Placement, la Tactique et l'Agressivité. Chaque séance a un effort standard : une sortie longue est facile, le tempo est moyen, et les intervalles, le seuil, le sprint, les Secteurs pavés, les Exercices de bordures et les Répétitions d'attaques sont tous durs ; la technique, l'aéro et le sens de la course sont tous faciles. Tu peux choisir toi-même Facile, Moyen ou Dur pour n'importe quelle séance : Dur entraîne davantage mais fatigue plus, et seul Dur comporte un risque de blessure. Les séances dures accumulent plus de fatigue que les faciles, mais ne comportent aucun risque de perdre ses acquis."
       },
       "typeGating": {
         "title": "Pourquoi un axe progresse-t-il plus vite chez certains coureurs ?",
@@ -1427,13 +1471,29 @@
         "title": "Pourquoi un axe progresse-t-il plus vite chez certains coureurs ?",
         "text": "Chaque coureur a un type principal ET un type secondaire (Sprinteur, Grimpeur, CLM, Classement général, etc.) et un potentiel, tous fixés à la création du coureur. Son type décide quelles capacités peuvent monter le plus haut : une capacité pour laquelle son type principal est fait monte le plus haut et progresse le plus vite, et son type secondaire suit de près. Le placement et la tactique relèvent du métier : personne ne naît avec, donc tout coureur peut atteindre un niveau correct, mais ils progressent lentement. Une capacité hors de ses deux rôles reste basse et progresse lentement, et une capacité que son type contrarie bouge à peine. Chaque type couvre plusieurs capacités, pas seulement celle de son nom : un type Classement général couvre aussi le contre-la-montre. Son potentiel décide jusqu'où il peut monter au total, et un plus grand talent y arrive aussi plus vite. Chaque point coûte plus cher à mesure que la capacité monte, donc les derniers points viennent le plus lentement. Regarde ses deux badges de type avant de choisir un axe. Le rythme est ajusté de temps en temps dans le cadre de l'équilibrage du jeu, donc la progression quotidienne peut sembler différente d'une mise à jour à l'autre."
       },
+      "typeGatingXp": {
+        "title": "Pourquoi un axe progresse-t-il plus vite chez certains coureurs ?",
+        "text": "Chaque coureur a un type principal ET un type secondaire (Sprinteur, Grimpeur, Rouleur, Général, etc.) et un potentiel, tous fixés à la création du coureur. Son type décide combien d'XP chaque aptitude gagne : une aptitude pour laquelle son type principal est fait gagne le plus, son type secondaire suit de près, les aptitudes de métier comme le placement et la tactique sont entre les deux, et les aptitudes hors de ses rôles gagnent moins. Tout peut s'entraîner, mais un pur sprinteur ne deviendra pas un grand grimpeur. Son potentiel décide combien d'XP il gagne par jour, et chaque point coûte plus cher plus une aptitude est déjà haute, donc les derniers points viennent le plus lentement. Son type fait partie de lui et ne change pas quand tu le réentraînes ; son meilleur rôle suit ses aptitudes. Vérifie les deux badges de type avant de choisir un axe."
+      },
       "ceilingReachedCurveB": {
         "title": "L'aptitude de mon coureur a cessé de monter",
         "text": "La progression ralentit à mesure qu'une capacité monte et qu'elle approche du plafond fixé par son type et son potentiel, mais elle ne s'arrête jamais là : au-dessus de ce plafond, une capacité continue de progresser lentement. Une valeur qui reste immobile quelques jours, c'est le plus souvent juste une progression lente. Si une capacité s'est vraiment arrêtée, c'est presque toujours pour l'une de deux raisons. Soit le coureur a passé son sommet, et ses capacités baissent au changement de saison au lieu de progresser. Soit la capacité a atteint le niveau le plus haut que permet son rôle. Le nombre à côté d'une capacité est toujours sa valeur actuelle, jamais le plafond, qui n'est jamais affiché comme un nombre nulle part dans le jeu."
       },
+      "ceilingReachedXp": {
+        "title": "L'aptitude de mon coureur a cessé de monter",
+        "text": "Une aptitude n'a pas de plafond fixe, mais près du sommet un point coûte beaucoup d'XP, donc une aptitude élevée peut passer de nombreux jours entre deux points pendant que sa barre continue de se remplir. Si une aptitude s'est vraiment arrêtée, c'est presque toujours l'une de trois choses : son potentiel est bas et il gagne peu d'XP, ses séances ne travaillent pas cette aptitude et elle ne reçoit qu'un peu d'XP, ou il a passé son pic, et ses aptitudes physiques baissent au changement de saison au lieu de progresser. Le chiffre à côté d'une aptitude est toujours sa valeur actuelle."
+      },
       "longTermGrowthCurveB": {
         "title": "Progression à long terme",
         "text": "Trois choses décident où une capacité finit. Son type décide quelles capacités peuvent monter le plus haut. Son potentiel décide jusqu'où : un plus grand talent a un plafond plus haut et progresse aussi plus vite. Et le niveau lui-même : chaque point coûte plus cher à mesure que la capacité monte, donc un coureur avance vite à bas niveau et lentement près du sommet. L'âge ne fait progresser personne plus vite. Les plus jeunes coureurs ne supportent pas encore une charge d'entraînement complète, donc à niveau égal ils avancent un peu plus lentement, jusqu'à ce qu'ils la supportent. Près de son plafond, la progression ralentit sans jamais s'arrêter, jusqu'au niveau le plus haut que permet son rôle."
+      },
+      "developmentXp": {
+        "title": "Progression avec l'XP",
+        "text": "Chaque aptitude progresse grâce à l'XP. Chaque jour où ton coureur s'entraîne ou court, il gagne de l'XP : le plus dans les aptitudes que la séance ou l'étape travaille, et un peu dans les autres. Son potentiel décide combien d'XP il gagne par jour, et il reste le même toute sa carrière. Chaque aptitude a une barre. Quand la barre est pleine, l'aptitude monte d'un point, et l'XP restante continue vers le point suivant, donc rien n'est perdu. Chaque point coûte plus d'XP plus l'aptitude est déjà haute, et le prix est le même pour tous les coureurs : un grand talent arrive donc plus vite parce qu'il gagne plus, pas parce que ses points coûtent moins cher. Près du sommet, un point coûte simplement beaucoup. Il n'y a pas de limite au nombre de points qu'une aptitude peut gagner sur une date : le prix le freine de lui-même, donc en pratique une aptitude monte d'un point à la fois. Les aptitudes hors de son type gagnent un peu moins d'XP. Il n'y a plus de plafond fixe, donc les aptitudes les plus faibles d'un coureur continuent de progresser, simplement plus lentement que ses meilleures. Il gagne la même XP jusque tard dans sa carrière : ce n'est pas l'âge qui décide de sa vitesse de progression, c'est le prix. Ce que l'âge change, c'est le corps : les coureurs atteignent leur meilleur niveau vers la trentaine, et ensuite ses aptitudes physiques baissent un peu à chaque changement de saison, moins s'il court, et son entraînement quotidien en récupère une partie. En fin de carrière, les aptitudes mentales baissent aussi un peu. Quand tu appuies toi-même sur S'entraîner maintenant, le bonus S'entraîner maintenant ajoute de l'XP ce jour-là. L'XP qu'il gagne varie d'un jour à l'autre, alors juge un coureur sur plusieurs semaines, pas sur un seul jour."
+      },
+      "longTermGrowthXp": {
+        "title": "Progression à long terme",
+        "text": "Trois choses décident où une aptitude finit. Son potentiel décide combien d'XP il gagne par jour. Le prix décide jusqu'où va cette XP : chaque point coûte plus cher plus l'aptitude est déjà haute, pareil pour tous les coureurs, donc un coureur avance vite à un niveau bas et lentement près du sommet. Et son type : les aptitudes pour lesquelles son type est fait gagnent le plus d'XP, celles en dehors un peu moins. L'âge ne lui donne aucune vitesse en plus et ne fait pas baisser son XP : il gagne la même XP jusque tard dans sa carrière, pendant que son corps vieillit doucement à partir du début de la trentaine. Il n'y a pas de plafond fixe : près du sommet, un point coûte simplement beaucoup."
       },
       "trainToday": {
         "title": "Lancer l'entraînement du jour maintenant",
@@ -1441,7 +1501,23 @@
       },
       "runDayNow": {
         "title": "Lancer l'entraînement du jour maintenant",
-        "text": "À partir de la saison 4, l'entraînement du jour se lance tout seul, en une fois, dès que la dernière course du jour est terminée et pas avant 20:00. Chaque jour de course de cette journée est entraîné dans le même lancement, rien n'est donc perdu à ne pas être en ligne. “Lancer l'entraînement du jour maintenant” n'est là que si tu ne veux pas attendre : il lance exactement le même entraînement, sans bonus ni avantage, et il s'ouvre au même moment que le lancement automatique. Une fois la journée entraînée, elle ne peut pas être relancée. Avec S'entraîner maintenant (bêta), l'appui verrouille aussi la sélection de course du jour pour les coureurs qui se sont entraînés : ils ne peuvent être ni ajoutés ni retirés de la course du jour. Les coureurs que tu achètes ou fais monter après l'appui peuvent encore courir. Avec S'entraîner maintenant, un coureur qui n'a plus de course aujourd'hui est entraîné pour toute la journée d'un coup. Un coureur dont la course n'a pas encore été courue attend et est entraîné après sa course. Le lancement du soir à 20:00 n'entraîne jamais un coureur deux fois."
+        "text": "À partir de la saison 4, l'entraînement du jour se lance tout seul, en une fois, dès que la dernière course du jour est terminée et pas avant 20:00. Chaque jour de course de cette journée est entraîné dans le même lancement, que tu sois en ligne ou non. “Lancer l'entraînement du jour maintenant” n'est là que si tu ne veux pas attendre : il lance le même entraînement et il s'ouvre au même moment que le lancement automatique. Une fois la journée entraînée, elle ne peut pas être relancée."
+      },
+      "trainNowBeta": {
+        "title": "S'entraîner maintenant",
+        "text": "S'entraîner maintenant applique dès l'appui les créneaux d'entraînement libres du jour. La forme et la fatigue sont mises à jour immédiatement, et les courses du jour utilisent la condition à jour. Une course occupe toujours son propre créneau ; elle est réglée après la course. Tu ne reçois jamais l'entraînement deux fois pour le même créneau. Les coureurs inclus dans l'appui ne peuvent pas être inscrits à de nouvelles courses aujourd'hui. Les coureurs inclus dans l'appui ne peuvent pas non plus être retirés des courses du jour, et le plan d'entraînement du jour est verrouillé après l'appui. Les coureurs que tu recrutes ou promeus après l'appui peuvent encore courir aujourd'hui. Tu peux toujours planifier des dates ultérieures. Si tu n'appuies pas sur S'entraîner maintenant, l'entraînement se lance automatiquement après les courses du jour, comme d'habitude. Le lancement du soir à 20:00 n'entraîne jamais un coureur deux fois. Pendant la bêta, cela s'applique aux appuis des bêta-testeurs ; pour les autres managers, un coureur qui court aujourd'hui s'entraîne après sa course, comme avant."
+      },
+      "trainNowInstant": {
+        "title": "S'entraîner maintenant",
+        "text": "S'entraîner maintenant applique dès l'appui les créneaux d'entraînement libres du jour. La forme et la fatigue sont mises à jour immédiatement, et les courses du jour utilisent la condition à jour. Une course occupe toujours son propre créneau ; elle est réglée après la course. Tu ne reçois jamais l'entraînement deux fois pour le même créneau. Les coureurs inclus dans l'appui ne peuvent pas être inscrits à de nouvelles courses aujourd'hui. Les coureurs inclus dans l'appui ne peuvent pas non plus être retirés des courses du jour, et le plan d'entraînement du jour est verrouillé après l'appui. Les coureurs que tu recrutes ou promeus après l'appui peuvent encore courir aujourd'hui. Tu peux toujours planifier des dates ultérieures. Si tu n'appuies pas sur S'entraîner maintenant, l'entraînement se lance automatiquement après les courses du jour, comme d'habitude. Le lancement du soir à 20:00 n'entraîne jamais un coureur deux fois."
+      },
+      "trainNowBonus": {
+        "title": "Bonus S'entraîner maintenant",
+        "text": "Quand le bonus de S'entraîner maintenant est activé, les coureurs que tu entraînes toi-même avec S'entraîner maintenant reçoivent un petit bonus supplémentaire sur la progression d'entraînement du jour. Il ne compte que si tu appuies toi-même sur S'entraîner maintenant, avant que l'entraînement automatique de ton équipe ait tourné ce jour-là. L'entraînement lancé automatiquement ne donne jamais le bonus. Le reçu marque les coureurs qui l'ont obtenu. Les plafonds de capacités tiennent toujours : le bonus ne fait jamais dépasser à un coureur ce qu'il peut atteindre."
+      },
+      "trainNowBonusXp": {
+        "title": "Bonus S'entraîner maintenant",
+        "text": "Quand le bonus de S'entraîner maintenant est activé, les coureurs que tu entraînes toi-même avec S'entraîner maintenant reçoivent un bonus supplémentaire sur l'XP d'entraînement du jour. Il ne compte que si tu appuies toi-même sur S'entraîner maintenant, avant que l'entraînement automatique de ton équipe ait tourné ce jour-là. L'entraînement lancé automatiquement ne donne jamais le bonus. Le reçu marque les coureurs qui l'ont obtenu. Le bonus s'ajoute à l'XP du jour."
       },
       "raceDays": {
         "title": "Jours de course et entraînement",
@@ -1450,6 +1526,10 @@
       "raceDaysPerRaceDay": {
         "title": "Jours de course et entraînement",
         "text": "Un jour de course, ton coureur court ou s'entraîne, jamais les deux. Quand il court, son programme ne se déroule pas pour ce jour de course, et la course apporte sa propre fatigue à la place. Une course par étapes le retient de la première à la dernière étape, jours de repos compris, il ne s'entraîne donc pas avant qu'elle soit terminée. Courir le fait aussi progresser : un jour de course apporte ce qu'une séance dure apporterait dans les aptitudes que le profil de l'étape exige, plus un petit supplément, une étape de montagne entraîne donc la grimpe et une étape de plat entraîne le sprint, plafonné à un point par aptitude et par jour de course. Son rôle décide où va le supplément : un leader ou un chasseur d'échappée progresse surtout dans l'aptitude qui décide l'étape, un équipier dans les aptitudes qu'il utilise pour aider, et un coureur en rôle libre reçoit un mélange. Ton plan d'entraînement ne change pas ce que la course apporte ; l'étape et son rôle le font. Chaque division a 140 jours de course par saison, et chaque jour de course sans course pour ton coureur est un jour d'entraînement. Surveille la fatigue des coureurs que tu engages souvent, et donne-leur des séances plus faciles ou du repos entre leurs courses."
+      },
+      "raceDaysPerRaceDayXp": {
+        "title": "Jours de course et entraînement",
+        "text": "Un jour de course, ton coureur court ou s'entraîne, jamais les deux. Quand il court, son programme ne se déroule pas pour ce jour de course, et la course apporte sa propre fatigue à la place. Une course par étapes le retient de la première à la dernière étape, jours de repos compris, il ne s'entraîne donc pas avant qu'elle soit terminée. Courir le fait aussi progresser : un jour de course apporte ce qu'une séance dure apporterait dans les aptitudes que le profil de l'étape exige, plus un petit supplément, une étape de montagne entraîne donc la grimpe et une étape de plat entraîne le sprint. Son rôle décide où va le supplément : un leader ou un chasseur d'échappée progresse surtout dans l'aptitude qui décide l'étape, un équipier dans les aptitudes qu'il utilise pour aider, et un coureur en rôle libre reçoit un mélange. Ton plan d'entraînement ne change pas ce que la course apporte ; l'étape et son rôle le font. Chaque division a 140 jours de course par saison, et chaque jour de course sans course pour ton coureur est un jour d'entraînement. Surveille la fatigue des coureurs que tu engages souvent, et donne-leur des séances plus faciles ou du repos entre leurs courses."
       },
       "smartDefault": {
         "title": "Que s'entraîne un coureur sans axe fixé ?",
@@ -1461,11 +1541,11 @@
       },
       "formFatigue": {
         "title": "Forme et fatigue",
-        "text": "Chaque coureur a une valeur de forme et une valeur de fatigue, toutes deux sur une échelle de 0 à 100, visibles sur le profil du coureur. L'entraînement et la course accumulent de la fatigue. Une fois par jour de course, après la dernière course du jour et à partir de 20:00 heure danoise (ou quand tu lances toi-même la séance une fois ouverte), chaque coureur récupère aussi un peu de fatigue : le repos et les jours faciles récupèrent le plus, l'entraînement normal se stabilise à un niveau soutenable, et l'entraînement dur en accumule quand même sur la journée. Avec un calendrier de courses chargé et une charge de travail dure, la fatigue peut encore s'agglutiner près de 100 car la récupération ne suit pas toujours ; c'est un point d'équilibrage connu sur lequel je travaille. Une bonne note de Récupération accélère la récupération quotidienne. La forme suit l'équilibre entre les deux : une fatigue élevée garde la forme basse, tandis que la forme d'un coureur bien reposé monte. Les deux valeurs se mettent à jour chaque jour. En course (actif depuis le relancement de la saison 1), la forme donne un petit avantage de score et la fatigue une petite pénalité, plafonnés à environ ±3 % pour que les favoris gagnent toujours grâce à leurs aptitudes. Les jours de course accumulent de la fatigue selon le profil de l'étape : les étapes de montagne coûtent le plus, les étapes de plat le moins. Les coureurs blessés ne sont pas engagés automatiquement en course."
+        "text": "Chaque coureur a une valeur de forme et une valeur de fatigue, toutes deux sur une échelle de 0 à 100, visibles sur le profil du coureur. L'entraînement et la course accumulent de la fatigue. Une fois par jour de course, après la dernière course du jour et à partir de 20:00 heure danoise (ou quand tu lances toi-même la séance une fois ouverte), chaque coureur récupère aussi un peu de fatigue : les jours où le coureur est sur Repos dans le plan d'entraînement et les jours faciles récupèrent le plus, l'entraînement normal se stabilise à un niveau soutenable, et l'entraînement dur en accumule quand même sur la journée. Avec un calendrier de courses chargé et une charge de travail dure, la fatigue peut encore s'agglutiner près de 100 car la récupération ne suit pas toujours ; c'est un point d'équilibrage connu sur lequel je travaille. Une bonne note de Récupération accélère la récupération quotidienne. La forme suit l'équilibre entre les deux : une fatigue élevée garde la forme basse. La forme se construit quand la fatigue se situe dans une zone intermédiaire, et elle y monte chaque jour. Quand un coureur fatigué se repose, la forme monte le premier jour pendant que la fatigue baisse. Une fois complètement reposé, il perd un peu de forme chaque jour. Si tu veux reconstruire la forme, donne-lui un entraînement normal ou dur. Le repos réduit la fatigue, mais la forme ne se construit que par un entraînement à charge adaptée. Les deux valeurs se mettent à jour chaque jour. En course (actif depuis le relancement de la saison 1), la forme donne un petit avantage de score et la fatigue une petite pénalité, plafonnés à environ ±3 % pour que les favoris gagnent toujours grâce à leurs aptitudes. Les jours de course accumulent de la fatigue selon le profil de l'étape : les étapes de montagne coûtent le plus, les étapes de plat le moins. Les coureurs blessés ne sont pas engagés automatiquement en course."
       },
       "formFatiguePerRaceDay": {
         "title": "Forme et fatigue",
-        "text": "Les nouveaux coureurs reçoivent leur condition de départ en rejoignant une équipe, y compris les coureurs achetés avant leur première activité. Leur première course n'empêche pas la mise à jour du soir de se lancer. Chaque coureur a une valeur de forme et une valeur de fatigue, toutes deux sur une échelle de 0 à 100, visibles sur le profil du coureur. L'entraînement et la course accumulent de la fatigue. Après chaque jour de course, chaque coureur récupère un peu de fatigue, jours de course avec une course compris : le repos et les jours de course faciles récupèrent le plus, l'entraînement normal se stabilise à un niveau soutenable, et l'entraînement dur en accumule quand même. Les jours de course de la journée sont entraînés et récupérés en un seul lancement, une fois la dernière course de la journée terminée et pas avant 20:00 heure danoise. Avec un calendrier de courses chargé et une charge de travail dure, la fatigue peut encore s'agglutiner près de 100 car la récupération ne suit pas toujours ; c'est un point d'équilibrage connu sur lequel je travaille. Une bonne note de Récupération accélère la récupération. La forme suit l'équilibre entre les deux : une fatigue élevée garde la forme basse, tandis que la forme d'un coureur bien reposé monte. Les deux valeurs se mettent à jour après chaque jour de course. En course (actif depuis le relancement de la saison 1), la forme donne un petit avantage de score et la fatigue une petite pénalité, plafonnés à environ ±3 % pour que les favoris gagnent toujours grâce à leurs aptitudes. Les courses accumulent de la fatigue selon le profil de l'étape : les étapes de montagne coûtent le plus, les étapes de plat le moins. Les coureurs blessés ne sont pas engagés automatiquement en course."
+        "text": "Les nouveaux coureurs reçoivent leur condition de départ en rejoignant une équipe, y compris les coureurs achetés avant leur première activité. Leur première course n'empêche pas la mise à jour du soir de se lancer. Chaque coureur a une valeur de forme et une valeur de fatigue, toutes deux sur une échelle de 0 à 100, visibles sur le profil du coureur. L'entraînement et la course accumulent de la fatigue. Après chaque jour de course, chaque coureur récupère un peu de fatigue, jours de course avec une course compris : les jours où le coureur est sur Repos dans le plan d'entraînement et les jours faciles récupèrent le plus, l'entraînement normal se stabilise à un niveau soutenable, et l'entraînement dur en accumule quand même. Les jours de course de la journée sont entraînés et récupérés en un seul lancement, une fois la dernière course de la journée terminée et pas avant 20:00 heure danoise. Avec un calendrier de courses chargé et une charge de travail dure, la fatigue peut encore s'agglutiner près de 100 car la récupération ne suit pas toujours ; c'est un point d'équilibrage connu sur lequel je travaille. Une bonne note de Récupération accélère la récupération. La forme suit l'équilibre entre les deux : une fatigue élevée garde la forme basse. La forme se construit quand la fatigue se situe dans une zone intermédiaire, et elle y monte chaque jour. Quand un coureur fatigué se repose, la forme monte le premier jour pendant que la fatigue baisse. Une fois complètement reposé, il perd un peu de forme chaque jour. Si tu veux reconstruire la forme, donne-lui un entraînement normal ou dur. Le repos réduit la fatigue, mais la forme ne se construit que par un entraînement à charge adaptée. Les deux valeurs se mettent à jour après chaque jour de course. En course (actif depuis le relancement de la saison 1), la forme donne un petit avantage de score et la fatigue une petite pénalité, plafonnés à environ ±3 % pour que les favoris gagnent toujours grâce à leurs aptitudes. Les courses accumulent de la fatigue selon le profil de l'étape : les étapes de montagne coûtent le plus, les étapes de plat le moins. Les coureurs blessés ne sont pas engagés automatiquement en course."
       },
       "raceDateTrainingDay": {
         "title": "Courir et s'entraîner le même jour",
@@ -1473,11 +1553,15 @@
       },
       "injuryRisk": {
         "title": "Risque de blessure",
-        "text": "Un entraînement dur à forte fatigue comporte un risque de blessure. Vérifie le badge de risque avant de t'entraîner. Une blessure légère coûte normalement 1 à 5 jours calendaires. Quand la fiche de ton coureur compte en jours de course, la durée suit le calendrier de la saison et la date de retour est approximative. En saison 4, cela signifie 5 à 25 jours d'entraînement manqués. Normal ou Repos supprime le risque."
+        "text": "Un entraînement dur à forte fatigue comporte un risque de blessure. Vérifie le badge de risque avant de t'entraîner. Une blessure légère coûte normalement 1 à 5 jours calendaires. Quand la fiche de ton coureur compte en jours de course, la durée suit le calendrier de la saison et la date de retour est approximative. En saison 4, cela signifie 5 à 25 jours d'entraînement manqués. Facile, Moyen ou Repos suppriment le risque ; seul Dur le comporte."
       },
       "progressBars": {
         "title": "Barres de progression et points d'aptitude",
         "text": "Les profils de coureurs montrent une barre de progression pour chaque aptitude entraînée. La barre se remplit à mesure que l'entraînement s'accumule. Quand la barre est pleine, le coureur gagne +1 dans cette aptitude et la barre repart vers le point SUIVANT, donc juste après un gain, une barre basse ou presque vide est un bon signe, pas une perte. La page Entraînement affiche aussi un badge “+N aujourd'hui” sur les coureurs qui ont gagné des points entiers lors de la séance du jour. Chaque aptitude a un plafond à vie caché fixé par le type et l'âge du coureur ; une aptitude qui l'a atteint affiche “terminé” sur sa propre ligne au lieu d'une barre. L'onglet Entraînement du profil du coureur liste les 17 aptitudes avec ce que chacune vaut maintenant, combien de points entiers le coureur a gagnés cette saison et où en est le prochain point. Change d'axe si un autre domaine a encore de la marge, ou profite du coureur à pleine force. Les coureurs plus âgés après leur pic de carrière n'ont naturellement que peu ou pas de marge. Un pourcentage comme “Plat +10 %” dans un rapport d'entraînement est la progression du jour comptée en points d'aptitude : 100 % égale un point entier. La progression se reporte d'un jour à l'autre. Rien ne se remet à zéro en cours de saison. Le compte “cette saison” ne couvre que les jours à l'intérieur de la saison active. Entre deux saisons, il affiche la date de début au lieu d'un nombre, tandis que les valeurs d'aptitude et les barres continuent de compter chaque séance. Le compte d'une nouvelle saison démarre vide et se remplit dès son premier jour d'entraînement."
+      },
+      "progressBarsXp": {
+        "title": "Barres de progression et points d'aptitude",
+        "text": "Les profils de coureurs montrent une barre de progression pour chaque aptitude entraînée. La barre se remplit à mesure que l'entraînement s'accumule. Quand la barre est pleine, le coureur gagne +1 dans cette aptitude et la barre repart vers le point SUIVANT, donc juste après un gain, une barre basse ou presque vide est un bon signe, pas une perte. La page Entraînement affiche aussi un badge “+N aujourd'hui” sur les coureurs qui ont gagné des points entiers lors de la séance du jour. Il n'y a pas de plafond fixe : chaque aptitude continue de gagner de l'XP, mais près du sommet un point coûte beaucoup. L'onglet Entraînement du profil du coureur liste les 17 aptitudes avec ce que chacune vaut maintenant, combien de points entiers le coureur a gagnés cette saison et où en est le prochain point. Dans un rapport d'entraînement, chaque aptitude montre sa progression en XP : 'x sur y XP' est ce qui est sur la barre et ce que coûte le prochain point. La progression que les coureurs de votre équipe avaient gardée sur leurs barres avant le nouveau développement est versée en entier lors de leur premier jour de développement avec XP. La progression se reporte d'un jour à l'autre. Rien ne se remet à zéro en cours de saison. Le compte “cette saison” ne couvre que les jours à l'intérieur de la saison active. Entre deux saisons, il affiche la date de début au lieu d'un nombre, tandis que les valeurs d'aptitude et les barres continuent de compter chaque séance. Le compte d'une nouvelle saison démarre vide et se remplit dès son premier jour d'entraînement."
       },
       "trainingScore": {
         "title": "Le score d'entraînement",
@@ -1486,6 +1570,10 @@
       "maxOnePerDay": {
         "title": "Au plus +1 par capacité et par jour",
         "text": "Une capacité peut progresser d'au plus 1 point par jour, entraînement et jours de course compris. La progression au-delà n'est pas perdue : elle passe au jour suivant."
+      },
+      "maxOnePerDayXp": {
+        "title": "Pas de limite par date",
+        "text": "Il n'y a pas de limite au nombre de points qu'une aptitude peut gagner sur une date, en comptant S'entraîner maintenant, l'entraînement automatique et les jours de course. Le prix le freine de lui-même, donc en pratique une aptitude monte d'un point à la fois."
       },
       "todaysDecision": {
         "title": "La décision du jour (bêta)",
@@ -1498,6 +1586,10 @@
       "readingReport": {
         "title": "Lire le rapport d'entraînement",
         "text": "Une fois l'entraînement lancé, le rapport s'ouvre sur un résumé du jour : combien de coureurs se sont entraînés, combien ont eu une percée (une aptitude a gagné +1), et combien sont au pic de forme. Chaque ligne montre la progression de l'aptitude de l'axe vers son prochain +1, et une percée est mise en évidence avec le saut réel, par exemple 71 à 72. Le tableau de l'effectif montre la même barre de progression, tu peux donc orienter un axe vers un coureur proche d'une percée."
+      },
+      "raceSource": {
+        "title": "D'où vient la progression",
+        "text": "Ouvre un coureur dans le rapport d'entraînement pour voir d'où vient sa progression, aptitude par aptitude : Entraînement, Course et Total. La progression des courses est hachurée dans une couleur neutre et elle est déjà comprise dans le total du jour, elle n'est donc jamais comptée deux fois. Un coureur qui s'est seulement entraîné n'affiche qu'Entraînement, et un coureur qui a seulement couru n'affiche que Course. Quand une aptitude a gagné un point entier, la ligne l'indique avec le saut, par exemple de 54 à 56. Un jour où ton équipe a couru, une ligne sous les chiffres clés indique quelle part de la progression de l'équipe vient des courses. Les anciens rapports qui n'enregistraient pas chaque activité séparément gardent les anciennes listes et n'affichent pas de répartition."
       },
       "trainingHistory": {
         "title": "Historique d'entraînement",
@@ -1513,7 +1605,7 @@
       },
       "fatigueNow": {
         "title": "Fatigue en ce moment",
-        "text": "Le chiffre de fatigue de la page Entraînement indique à quel point ton coureur est fatigué en ce moment. Il compte déjà les étapes qu'il a courues plus tôt aujourd'hui, même si la mise à jour du soir n'a pas encore tourné, le chiffre n'a donc jamais un jour de retard. Chaque étape courue ajoute sa charge et lui laisse récupérer un peu, comme la mise à jour du soir ; la récupération suit ce qui se passe dans le jeu, pas l'horloge. Si ton coureur a une étape aujourd'hui ou demain, une seconde ligne affiche l'estimation pour le départ de cette étape, par exemple “62 maintenant, environ 70 au départ”. L'estimation ne regarde que jusqu'à sa prochaine étape, car au-delà le plan n'est qu'une supposition. Pour une étape de demain, c'est le même chiffre que Fatigue ce soir. La séance d'entraînement du jour compte une fois la mise à jour du soir passée. Quand l'assistant remplit une composition, il calcule la fatigue à partir du départ de la première étape de la course, et non du moment où tu appuies sur le bouton, la sélection est donc la même quel que soit le moment. Les étapes courues plus tôt à la même date que ce départ comptent, car le coureur les emporte dans la course. Si le chiffre en direct ne peut pas être lu, la page revient au chiffre du début de la journée."
+        "text": "Le chiffre de fatigue de la page Entraînement indique à quel point ton coureur est fatigué en ce moment. La sélection de l'équipe, l'onglet Équipe de la course et la fiche du coureur affichent le même chiffre. Il compte déjà les étapes qu'il a courues plus tôt aujourd'hui, même si la mise à jour du soir n'a pas encore tourné, le chiffre n'a donc jamais un jour de retard. Chaque étape ajoute sa charge et donne une journée de récupération, comme la mise à jour du soir, le chiffre peut donc baisser après une étape facile ; la récupération suit ce qui se passe dans le jeu, pas l'horloge. L'entraînement automatique compte à la mise à jour du soir. S'entraîner maintenant compte dès que tu appuies. Quand l'assistant remplit une composition, il calcule la fatigue à partir du départ de la première étape de la course, et non du moment où tu appuies sur le bouton, la sélection est donc la même quel que soit le moment. Les étapes courues plus tôt à la même date que ce départ comptent, car le coureur les emporte dans la course. Si le chiffre en direct ne peut pas être lu, tu vois un tiret à la place d'un chiffre. La sélection de l'assistant utilise alors le chiffre du début de la journée."
       },
       "fatigueLimit": {
         "title": "Limite de fatigue",
@@ -1601,6 +1693,10 @@
     },
     "academy": {
       "label": "Académie",
+      "pageOverview": {
+        "title": "La page de l’académie",
+        "text": "La page de l’académie s’ouvre sur un aperçu du recrutement de la semaine, de vos effectifs juniors et U23, de vos talents et de votre ciblage d’âge. En dessous se trouvent quatre onglets. Recrutement de la semaine permet de faire venir et de signer des candidats. Tes talents liste les coureurs que vous avez signés à partir des offres de votre propre académie, avec leur type de coureur. Les coureurs issus des enchères de jeunes et des transferts ne figurent pas dans cette liste, mais ils comptent toujours dans les limites d’effectif. Les comptes de l’académie et le ciblage d’âge ont leurs propres réponses dans la FAQ."
+      },
       "whatAcademy": {
         "title": "Qu'est-ce que l'académie ?",
         "text": "L'académie te permet de former tes propres jeunes talents au lieu d'acheter des coureurs confirmés sur le marché libre. Chaque saison, ton club reçoit une cohorte de jeunes talents au début de la saison. Tu les passes en revue, tu en signes 0 à 2 dans ton académie, et tu les fais progresser en interne. L'académie est séparée de ton effectif senior et est active, en ligne depuis le relancement de la saison 1."
@@ -1615,7 +1711,7 @@
       },
       "prognosisTrainingEstimate": {
         "title": "Découvrir le potentiel d'un jeune talent",
-        "text": "Un nouveau jeune coureur n'a pas encore de nombre de potentiel : il affiche En apprentissage et combien de ses 5 premiers entraînements il a faits. Un entraînement compte quand une date est réglée dans ton équipe, avec Train now ou avec l'entraînement automatique. Après 5, tu reçois une première estimation, et elle devient plus sûre à mesure qu'il s'entraîne chez toi. Un meilleur staff et de meilleures installations accélèrent les choses, mais ne changent pas son talent."
+        "text": "Chaque coureur de ton équipe affiche une estimation du potentiel dès le premier jour, y compris un jeune que tu viens d'accueillir ou un coureur que tu viens d'acheter. La première estimation correspond à ce que ton recruteur voit en une observation, elle est donc approximative. Elle devient plus sûre à mesure qu'il s'entraîne chez toi : un entraînement compte quand une date de ton équipe est réglée, avec Train now ou l'entraînement automatique. Un meilleur staff et de meilleures installations accélèrent les choses, mais ne changent pas son talent."
       },
       "prognosisTraining": {
         "title": "Découvrir le potentiel d'un jeune talent",
@@ -1632,7 +1728,7 @@
       },
       "academySize": {
         "title": "Taille de l'académie (par équipe)",
-        "text": "Ton académie compte deux équipes, chacune avec son propre plafond : jusqu'à {u23SquadCap} coureurs dans ton équipe U23 et jusqu'à {juniorSquadCap} dans ton équipe juniors. Un coureur prend une place dans l'équipe où son âge le place. Ces places sont totalement séparées de ton plafond d'effectif senior de {squadCap}. Les coureurs de l'académie ne comptent jamais dans ta limite d'effectif senior et ne courent jamais dans les courses seniors ; à partir de la saison 4, ils courent à la place dans leurs propres courses de jeunes."
+        "text": "Chaque équipe peut compter jusqu’à {squadCap} coureurs et le club peut en compter jusqu’à {clubRiderCap} au total. Les enchères, les achats et les échanges exigent une place dans une équipe où le coureur peut courir. Si le club a atteint sa limite, vendez ou libérez un coureur avant d’en recruter un autre. Vous pouvez toujours échanger un coureur contre un autre si les limites des équipes sont respectées. Un transfert interne demande une place dans l’équipe de destination. Une promotion automatique peut dépasser la limite de l’équipe. Vous pouvez toujours courir, entraîner et vendre des coureurs."
       },
       "dailyTrainingBoost": {
         "title": "Entraînement quotidien à l'académie",
@@ -1641,6 +1737,10 @@
       "dailyTrainingBoostCurveB": {
         "title": "Entraînement quotidien à l'académie",
         "text": "Les coureurs de l'académie suivent exactement le même modèle d'entraînement que ton équipe senior. Il n'y a pas de système à part pour l'académie : choisis un axe et une intensité, et les gains s'accumulent jour après jour de la même façon. Les capacités basses coûtent peu à construire, donc un jeune coureur avance encore vite au début. L'âge ne donne aucune vitesse en plus. La seule différence, c'est que les plus jeunes coureurs ne supportent pas encore une charge d'entraînement complète, donc ils progressent un peu plus lentement qu'un coureur plus âgé du même niveau, jusqu'à ce qu'ils la supportent. Leur type décide quelles capacités peuvent monter le plus haut, et leur potentiel décide jusqu'où ils montent et à quelle vitesse : un plus grand talent monte plus haut et y arrive plus tôt, tandis qu'un talent plus modeste devient un équipier solide."
+      },
+      "dailyTrainingBoostXp": {
+        "title": "Entraînement quotidien à l'académie",
+        "text": "Les coureurs de l'académie suivent exactement le même modèle d'entraînement que ton équipe senior. Il n'y a pas de système séparé pour l'académie : choisis un axe et une intensité, et l'XP s'accumule jour après jour de la même façon. Les aptitudes basses ne coûtent pas cher, donc un jeune coureur avance vite au début. L'âge ne donne aucune vitesse en plus. Son potentiel décide combien d'XP il gagne par jour, donc un plus grand talent va plus loin et plus vite, tandis qu'un talent plus modeste devient un solide équipier. Un grand talent sur une aptitude très basse peut monter de +2 sur une date ; tous les autres coureurs montent au plus de +1."
       },
       "youthAuctions": {
         "title": "Enchères de jeunes",
@@ -1651,21 +1751,12 @@
         "text": "À partir de la saison 5, l'académie n'a plus de coût d'entretien par place. Tes coureurs de l'académie ne coûtent que leur salaire."
       },
       "graduation": {
-        "title": "Jour de la remise des diplômes",
-        "text": "Les coureurs qui ont dépassé leur effectif passent à l'étape suivante au changement de saison. Un junior qui a 19 ans passe dans ton équipe U23, et un coureur U23 qui a 23 ans passe dans ton équipe senior. La liste ouvre la semaine avant le changement de saison, et la date limite est le changement lui-même. Tant que tu n'as pas déplacé un coureur, il s'entraîne et court dans son ancien effectif. Pour chaque coureur, tu choisis Monter (demande une place libre dans l'effectif où il va, et il garde son contrat exactement tel quel), Vendre sur le marché des transferts, ou Libérer comme agent libre. Si tu ne fais rien, le club choisit pour toi au changement : monter quand il y a de la place, sinon vendre. Ton coach donne un court avis sur chaque coureur, et ce n'est jamais qu'un avis, jamais une promesse."
-      },
-      "graduationDayPage": {
-        "title": "Où faire le choix",
-        "steps": [
-          "Une bannière apparaît sur la page Académie, et tu reçois un message dans ta boîte de réception, quand des coureurs attendent.",
-          "Ouvre le Jour de la remise des diplômes depuis l'un ou l'autre.",
-          "Chaque transition a sa propre carte, avec une ligne par coureur : note, potentiel, contrat et avis de ton coach.",
-          "Choisis Monter, Vendre ou Libérer pour chaque coureur, puis appuie sur Tout confirmer."
-        ]
+        "title": "Promotion automatique dans un autre effectif",
+        "text": "Au changement de saison, je fais passer les juniors dans l’équipe U23 à 19 ans et les U23 dans l’équipe senior à 23 ans, selon leur âge de saison. Les coureurs qui restent dans ton club conservent leur contrat et leur salaire. Leurs enchères et annonces de transfert se poursuivent. Je les fais monter même si l’effectif est complet. Tu peux continuer à courir, à t’entraîner et à vendre. Tu peux de nouveau recruter dans cet effectif dès qu’une place se libère. Les promotions figurent dans ton message de changement de saison."
       },
       "promoteDemote": {
         "title": "Déplacer des coureurs entre les effectifs",
-        "text": "Utilise Changer d'effectif sur la page d'un coureur ou dans Mon équipe pour le placer dans ton effectif senior, U23 ou juniors. La boîte de dialogue liste les trois effectifs avec les places utilisées et libres, marque son effectif actuel, et grise un effectif pour lequel il est trop âgé ou qui est complet, avec la raison. Monter est toujours autorisé, un junior peut donc être dans l'équipe U23. Descendre ne fonctionne que dans la limite d'âge de l'effectif : junior jusqu'à l'âge de saison 18 ans, U23 jusqu'à 22 ans. Chaque effectif de jeunes a un plafond : {u23SquadCap} dans l'équipe U23 et {juniorSquadCap} dans l'équipe juniors. Un coureur qui a déjà un contrat le garde exactement tel quel, dans un sens comme dans l'autre ; seul un coureur sans contrat reçoit un contrat standard en montant dans l'effectif senior. Faire descendre un coureur le retire de toutes les courses à venir auxquelles il était engagé. La boîte de dialogue montre tout l'effet avant que tu confirmes. Tu peux aussi prolonger un contrat ou libérer un coureur directement depuis la page du coureur, et la prolongation fonctionne aussi directement sur les jeunes coureurs."
+        "text": "Utilise Changer d'effectif sur la page d'un coureur ou dans Mon équipe pour le placer dans ton effectif senior, U23 ou juniors. La boîte de dialogue liste les trois effectifs avec les places utilisées et libres, marque son effectif actuel, et grise un effectif pour lequel il est trop âgé ou qui est complet, avec la raison. Monter est toujours autorisé, un junior peut donc être dans l'équipe U23. Descendre ne fonctionne que dans la limite d'âge de l'effectif : junior jusqu'à l'âge de saison 18 ans, U23 jusqu'à 22 ans. Chaque effectif de jeunes a un plafond : {u23SquadCap} dans l'équipe U23 et {juniorSquadCap} dans l'équipe juniors. Un coureur qui a déjà un contrat le garde exactement tel quel, dans un sens comme dans l'autre ; seul un coureur sans contrat reçoit un contrat standard en montant dans l'effectif senior. Faire descendre un coureur le retire de toutes les courses à venir auxquelles il était engagé. La boîte de dialogue montre tout l'effet avant que tu confirmes. Tu peux aussi prolonger un contrat ou libérer un coureur directement depuis la page du coureur, et la prolongation fonctionne aussi directement sur les jeunes coureurs. Si tu libères un coureur pendant une course à étapes qu'il dispute, il termine d'abord la course et part juste après. D'ici là, son profil indique quand il part, et il ne peut pas être sélectionné pour une nouvelle course."
       }
     },
     "youthSquads": {
@@ -1683,8 +1774,8 @@
         "text": "Oui, monter est toujours autorisé s'il y a une place libre : un coureur de 17 ans peut être dans l'équipe U23, un coureur de 20 ans dans l'équipe senior, quand tu veux. Descendre ne fonctionne que dans la limite d'âge propre à l'effectif : un coureur de 19 ans ne peut pas retourner chez les juniors, et un coureur de 23 ans ne peut pas retourner en U23."
       },
       "graduationDayAt23": {
-        "title": "Que se passe-t-il quand un coureur dépasse l'âge de son effectif ?",
-        "text": "Au changement de saison, les coureurs qui ont dépassé leur effectif passent à l'étape suivante : de juniors à l'équipe U23 à l'âge de saison 19 ans, de U23 à senior à l'âge de saison 23 ans. Tu as le premier choix au Jour de la remise des diplômes ; si tu ne fais rien avant la date limite, le club le fait monter quand il y a de la place et que tu en as les moyens, sinon le vend, sinon le libère comme agent libre. Au changement de saison, les contrats qui expirent prennent fin d'abord : seuls les coureurs encore sous contrat peuvent monter. Prolonge le contrat d'un jeune coureur avant la fin de la saison si tu veux qu'il monte."
+        "title": "Promotion automatique dans un autre effectif",
+        "text": "Au changement de saison, je fais passer les juniors dans l’équipe U23 à 19 ans et les U23 dans l’équipe senior à 23 ans, selon leur âge de saison. Les coureurs qui restent dans ton club conservent leur contrat et leur salaire. Leurs enchères et annonces de transfert se poursuivent. Je les fais monter même si l’effectif est complet. Tu peux continuer à courir, à t’entraîner et à vendre. Tu peux de nouveau recruter dans cet effectif dès qu’une place se libère. Les promotions figurent dans ton message de changement de saison."
       },
       "youthRacesFromS4": {
         "title": "L'équipe U23 et l'équipe juniors courent-elles vraiment ?",
@@ -1803,9 +1894,25 @@
         "title": "Courses par étapes : rôles et effort par étape",
         "text": "Dans les courses par étapes, la page de la course a un tableau de tactique étape par étape. Les étapes terminées sont verrouillées et montrent ce qui s'est passé ; les étapes à venir peuvent encore être modifiées pendant que la course se déroule. Chaque coureur peut avoir un rôle différent par étape, plus un effort pour la journée. Les paliers d'effort ont leur propre paragraphe juste en dessous. Si un coureur prend le maillot de leader, un raccourci dans l'onglet Équipe de la page de la course en fait le leader pour toutes les étapes restantes en un clic pendant que la course se déroule, en faisant passer tout autre leader de ces étapes à équipier. Les étapes où tu ne fixes rien utilisent simplement le rôle de course du coureur. Un plan d'étape peut changer la tâche d'un coureur au sommet d'une montée, dans les 10 derniers km ou quand il est lâché. Le changement des 10 derniers km se fait exactement à 10 km de l'arrivée, même au milieu d'une montée ou d'un secteur pavé. Quand ce point tombe dans une descente, le changement se fait plutôt en haut ou en bas de celle-ci, selon ce qui est le plus proche. Si la descente mène jusqu’à l’arrivée, le travail d’équipe (Imprimer le tempo, Garder le leader devant) change en haut de celle-ci, pour que le travail soit fait avant la ligne. Après l'étape, le plan montre ce qu'il a vraiment fait, étape par étape. J'écris seulement ce que le film de la course et le résultat peuvent montrer : sa place, qu'il est arrivé, qu'il a attaqué ou avec qui il a roulé. Quand rien ne peut être montré, je n'écris rien. Une coche veut dire que le travail est fait, une croix que ça n'a pas marché et un tiret qu'il n'a jamais atteint ce point du plan. Le petit i est un simple fait, pas un verdict."
       },
+      "oppositeOrders": {
+        "title": "Des ordres qui tirent en sens inverse",
+        "text": "Un coureur ne peut pas recevoir deux ordres qui tirent en sens inverse sur la même étape. Dans un plan d'étape, il fait une tâche à la fois, et un plan qui commence par Prendre l'échappée ne peut pas passer à Train de sprint plus tard. Dans les courses aux anciennes règles, où il n'y a pas de plan d'étape, quatre combinaisons sont bloquées : Autobus avec Tenter l'échappée, Autobus avec Train de sprint, Travailler avec Tenter l'échappée pour un équipier ou un chasseur d'échappée, et Train de sprint avec Tenter l'échappée. Le choix qui entrerait en conflit est grisé, avec une courte ligne qui dit pourquoi. Un ordre enregistré avant cette règle peut toujours être désactivé, c'est donc toi qui choisis lequel reste. Train de sprint ne compte que si ton équipe a un leader sprint sur l'étape, et jamais pour le leader sprint lui-même."
+      },
       "effortSteps": {
         "title": "Paliers d'effort",
         "text": "Chaque coureur reçoit un effort pour l'étape que tu as ouverte. Cinq paliers vont du plus facile au plus dur. Autobus rentre dans le groupe de fond et ne lui rapporte jamais un résultat à lui. Il ne part jamais dans l'échappée, et ce qu'il économise dépend de l'étape : peu sur une journée de plat, le plus en montagne. Rouler tranquille reste dans le peloton et garde ses jambes pour les jours qui comptent. Normal est sa course normale. Le quatrième palier porte le nom de la mission : Travailler pour un équipier ou un chasseur d'échappée, qui roule pour le leader et subit une vraie fatigue ; Suivre les attaques pour un leader ou un leader sprint, qui répond à chaque attaque et dépense plus de jambes ; Rouler à l'offensive pour un coureur en rôle libre, qui met la pression dans les montées et au final. À fond met tout sur la journée et c'est le jour le plus dur pour ses jambes. Un palier plus dur coûte toujours plus de fatigue qu'un plus facile, quelle que soit la force du coureur. Un équipier à fond roule pour lui-même et cesse d'aider le leader. Dans les courses aux règles les plus récentes, un coureur n'attaque dans une descente que si ses consignes le permettent : en Normal ou À fond il peut, en Autobus, Rouler tranquille ou au quatrième palier il reste dans le groupe. Avec un plan d'étape, c'est la tâche qui décide : Rester à l'abri, Garder le leader devant, Imprimer le tempo, Train de sprint, Gruppetto et Rentrer à l'arrivée n'attaquent jamais dans une descente."
+      },
+      "teamPlans": {
+        "title": "Plans d'équipe et mots de prix",
+        "text": "Dans l'onglet Tactique, tu peux choisir un plan d'équipe pour l'étape que tu as ouverte : Rouler pour le général, Victoire d'étape, Pour le sprint, Tenter l'échappée ou Économiser les jambes. Un plan d'équipe n'est qu'une proposition. Il remplit les rôles et les tâches de tes coureurs, et tu peux tout changer avant d'enregistrer. Rien n'est enregistré tant que tu n'appuies pas sur enregistrer. Victoire d'étape travaille pour le coureur à qui le parcours du jour convient le mieux, et Tenter l'échappée envoie deux coureurs qui ne sont pas leaders. Chaque tâche affiche un mot de prix : Facile, Moyenne, Dure ou Très dure. Le mot suit l'effort avec lequel la tâche est courue, donc deux tâches avec le même mot coûtent à peu près la même chose aux jambes. L'échappée est la seule exception et affiche Dure : le temps passé devant coûte plus, et une échappée reprise coûte encore davantage. Quand une tâche change au sommet d'une montée, le changement affiche le nom de la montée si le parcours en a un. Dans une course par étapes, un bouton copie le plan vers les prochaines étapes du même type. Chaque étape copiée est enregistrée à part. Si l'une d'elles n'est pas enregistrée, elle est marquée comme non enregistrée et ton brouillon reste."
+      },
+      "taskPrices": {
+        "title": "Ce que coûte chaque tâche",
+        "text": "Dans les courses avec un plan d'étape, chaque tâche affiche son mot de prix dans le plan et dans la liste des tâches, pour que tu voies le prix avant de choisir. Le mot est un prix pour les jambes, jamais un chiffre. Facile : Gruppetto, Rester à l'abri et Rentrer tranquillement. Moyenne : Garder le leader devant, Courir pour un résultat et Train de sprint. Dure : Imprimer le tempo, Suivre les attaques, Prendre l'échappée, et Chasser les points des sprints ou Chasser les points de la montagne quand la course en a. Très dure : Attaquer. Quand un plan change de tâche en route, chaque étape du plan affiche son propre mot. Un coureur plus fort ne fait pas passer une tâche à un mot plus facile. Le même mot, dans la même couleur, s'affiche partout où un ordre a un prix : les niveaux d'effort en contre-la-montre et dans les courses sans plan d'étape (Autobus et Rouler tranquille : Facile, Normal : Moyenne, le niveau de travail : Dure, À fond : Très dure), les boutons Tenter l'échappée (Dure) et Train de sprint (Moyenne), et la réponse de l'équipe à l'échappée. Là, le mot est le prix pour les coureurs qui chassent : Chasser est Dure, parce que tout coureur qui n'est pas leader roule ; Lire la course est Moyenne, parce que l'équipe ne travaille que quand la course le demande, comme une échappée qui menace son leader ; Laisser la chasse aux autres est Facile, parce que l'équipe reste en dehors de la chasse."
+      },
+      "jerseyHunt": {
+        "title": "Chasse aux maillots : points des sprints et de la montagne",
+        "text": "Dans les courses par étapes, le plan d'étape peut envoyer un coureur chercher des points pour le maillot du classement par points et le maillot de la montagne. Chasser les points des sprints est une tâche à part : il dispute les sprints intermédiaires de son tronçon depuis le groupe où il se trouve, et la tâche n'existe que si son tronçon a un sprint intermédiaire. Une échappée devant prend toujours les points en premier. La première étape du plan a deux lignes de plus : Prendre l'échappée + points des sprints et Prendre l'échappée + points de la montagne. Il tente de prendre l'échappée et chasse les points depuis là. Les points de la montagne ne comptent qu'en échappée, jamais depuis le peloton. S'il rate l'échappée, il chasse les points des sprints depuis son groupe, sauf si le plan a une étape 'quand il est repris'. Il suit alors cette étape, et s'il entre dans une échappée plus tard, il chasse encore les points là-bas. Chasser les points des sprints peut aller au capitaine sprinteur, aux équipiers, au chasseur d'échappée et à un coureur en rôle libre, la ligne de la montagne aux équipiers, au chasseur d'échappée et au rôle libre. Les capitaines roulent pour le général et ne les reçoivent jamais. Le prix : Chasser les points des sprints est Dure. Prendre l'échappée + points coûte comme l'échappée, plus un peu pour chaque sprint ou côte qu'il ne dispute qu'à cause de la tâche. Courses par étapes seulement : une course d'un jour ne donne pas de points en route."
       },
       "effortStepsThree": {
         "title": "Paliers d'effort",
@@ -1834,6 +1941,10 @@
       "scouting": {
         "title": "Observer les autres divisions",
         "text": "Passe le hub des courses sur “Ma division” ou “Autres divisions” pour parcourir en lecture seule les prochaines listes de départ de n'importe quel groupe. Les listes de départ ouvrent sept jours avant chaque course et n'affichent que les effectifs bruts (quels coureurs une équipe a engagés), tu peux donc évaluer le peloton attendu. Les rôles, la forme et la fatigue restent masqués, et les courses plus éloignées restent verrouillées jusqu'à l'ouverture de leur liste de départ."
+      },
+      "spoilerShield": {
+        "title": "Bouclier anti-spoiler",
+        "text": "Le bouclier anti-spoiler garde les vainqueurs et les classements hors de tes notifications jusqu'à ce que tu décides de regarder. Active-le dans Paramètres, sous Notifications, dans la carte Résultats et spoilers (Bouclier anti-spoiler pour toutes les courses). Il est désactivé par défaut. Avec le bouclier activé, la boîte de réception, la cloche et les notifications du navigateur disent seulement qu'une étape est terminée. Elles ne nomment ni vainqueur ni place. La nouvelle page de course ajoute un interrupteur pour chaque course et y masque le résultat jusqu'à ce que tu appuies sur Afficher les résultats. Tant que la nouvelle page de course n'est pas activée pour toi, la page de course affiche le résultat comme avant."
       }
     },
     "raceDay": {
@@ -2009,9 +2120,17 @@
       "q": "Comment entraîner un coureur ?",
       "a": "Ouvrez l'un de vos coureurs et choisissez un axe d'entraînement sous “Axe d'entraînement” sur le profil : choisissez une direction et une intensité. Les capacités entraînées progressent plus vite vers leur plafond, jour après jour pendant l'entraînement. Vous pouvez définir un axe pour autant de coureurs que vous voulez. Une intensité plus élevée entraîne plus vite et génère plus de fatigue, mais ne risque jamais de faire perdre de la progression ; changer un axe existant ne coûte rien, et l'entraînement est gratuit."
     },
+    "trainingFocusXpFaq": {
+      "q": "Comment entraîner un coureur ?",
+      "a": "Ouvrez l'un de vos coureurs et choisissez un axe d'entraînement sous “Axe d'entraînement” sur le profil : choisissez une séance, et l'intensité vient avec elle. Les capacités entraînées gagnent le plus d'XP, jour après jour pendant l'entraînement. Vous pouvez définir un axe pour autant de coureurs que vous voulez. Les séances dures entraînent davantage et génèrent plus de fatigue, mais ne risquent jamais de faire perdre de la progression ; changer un axe existant ne coûte rien, et l'entraînement est gratuit."
+    },
     "restForDevelopedFaq": {
       "q": "Mon coureur est entièrement développé. Dois-je simplement le mettre au repos ?",
-      "a": "Une fois que chaque aptitude de l'axe choisi d'un coureur a atteint son plafond à vie, chaque ligne de cet axe affiche “terminé”, et s'entraîner davantage là-dessus n'apporte rien : le gain quotidien vient de l'écart entre l'aptitude actuelle et le plafond, et à écart nul il reste nul à n'importe quelle intensité. Normal ou Dur sur un coureur au maximum accumule quand même de la fatigue, et Dur comporte toujours le même risque de blessure, sans aucun gain d'aptitude en retour, donc le Repos est le choix le plus sûr : il retire de la fatigue au lieu d'en ajouter. Le déclin d'un coureur après son pic, à partir d'environ 28 ans, suit à chaque changement de saison le même rythme fixe lié à l'âge quelle que soit l'intensité à laquelle tu l'as entraîné, ni l'entraînement ni le Repos ne l'accélèrent ou ne le ralentissent. Si un autre axe a encore de la marge, y passer vaut mieux que se reposer."
+      "a": "En général il reste quelque chose à gagner : plus une aptitude est déjà haute, plus chaque point coûte cher, donc la progression près du sommet est lente, mais elle continue jusqu'à ce que l'aptitude atteigne le niveau le plus haut que permet son rôle ; à partir de là, l'entraîner n'apporte plus rien. Normal ou Dur accumule quand même de la fatigue, et Dur comporte le risque de blessure habituel, donc le Repos a du sens quand la fatigue est élevée ou que le gain est trop faible pour valoir la charge. Le Repos ne donne aucun développement un jour d'entraînement, donc sinon un axe sur des aptitudes encore plus basses le fait progresser plus vite. Les coureurs gardent leur niveau jusqu'à 30 ans inclus ; à partir de la saison suivante, leurs capacités physiques baissent un peu à chaque changement de saison. Les jours de course et les jours d'entraînement dur freinent cette baisse, le Repos non."
+    },
+    "restForDevelopedXpFaq": {
+      "q": "Mon coureur est entièrement développé. Dois-je simplement le mettre au repos ?",
+      "a": "Aucune aptitude n'est jamais entièrement développée : l'entraînement rapporte toujours de l'XP, mais près du sommet un point coûte beaucoup. Le repos ne rapporte pas de nouvelle XP, mais l'XP qu'il a mise de côté sur une barre peut encore être versée. Le repos a du sens quand la Fatigue est élevée ou que le gain est trop petit pour valoir la charge ; sinon, un axe sur des aptitudes encore plus basses le fait avancer plus vite. Son déclin avec l'âge a lieu au changement de saison : les jours de course et les jours d'entraînement dur le freinent, le Repos non."
     },
     "raceDayIntensityFaq": {
       "q": "L'intensité que j'ai choisie compte-t-elle encore un jour où mon coureur court ?",
@@ -2032,6 +2151,10 @@
     "raceDayAcademyPerRaceDayFaq": {
       "q": "Vaut-il la peine de faire courir les jeunes talents de l'académie, ou l'entraînement à l'académie est-il toujours meilleur ?",
       "a": "Les deux le font progresser, de façons différentes. Un jour de course, ton talent court ou s'entraîne, jamais les deux. Un jour de course où il court compte comme une séance dure dans les aptitudes que l'étape exige, plus un petit supplément selon son rôle, plafonné à un point par aptitude et par jour de course. Un jour d'entraînement te laisse choisir exactement ce qu'il travaille, mais dans les aptitudes que l'étape exige, une course rapporte plus. Une course par étapes prend chaque jour de course de la première à la dernière étape, et les jours de repos il ne gagne rien. Il n'y a aucune pénalité propre à l'académie : la même règle s'applique à chaque coureur. Si une aptitude compte plus que tout, entraîne-la ; si tu veux qu'il progresse largement pendant qu'il apprend à courir, fais-le courir sur des étapes qui lui conviennent."
+    },
+    "raceDayAcademyPerRaceDayXpFaq": {
+      "q": "Vaut-il la peine de faire courir les jeunes talents de l'académie, ou l'entraînement à l'académie est-il toujours meilleur ?",
+      "a": "Les deux le font progresser, de façons différentes. Un jour de course, ton talent court ou s'entraîne, jamais les deux. Un jour de course où il court compte comme une séance dure dans les aptitudes que l'étape exige, plus un petit supplément selon son rôle. Un jour d'entraînement te laisse choisir exactement ce qu'il travaille, mais dans les aptitudes que l'étape exige, une course rapporte plus. Une course par étapes prend chaque jour de course de la première à la dernière étape, et les jours de repos il ne gagne pas de nouvelle XP. Il n'y a aucune pénalité propre à l'académie : la même règle s'applique à chaque coureur. Si une aptitude compte plus que tout, entraîne-la ; si tu veux qu'il progresse largement pendant qu'il apprend à courir, fais-le courir sur des étapes qui lui conviennent."
     },
     "lowerDivisionTrainingFaq": {
       "q": "Les divisions inférieures s'entraînent-elles davantage ?",
@@ -2075,7 +2198,7 @@
     },
     "scoutedBandGuaranteeFaq": {
       "q": "La bande détectée est-elle une garantie ?",
-      "a": "Non, pour deux raisons. La bande n'essaie même pas de cerner un seul chiffre caché : le bas suppose un coureur entraîné régulièrement mais sans axe, le haut suppose un axe ciblé chaque jour de sa carrière. Une bande large signifie simplement que sa progression est entre tes mains, pas que le recruteur est incertain. Mais le potentiel sous la bande n'est lui non plus jamais connu avec précision. Un meilleur recruteur resserre l'intervalle, mais le décalage caché qui garde le chiffre secret reste de la même taille quel que soit le niveau du recruteur, exprès : cela empêche que deux niveaux de recruteur sur le même coureur soient combinés pour donner une réponse exacte. Le résultat est qu'une bande très étroite, un coureur entièrement détecté, un recruteur très bien noté, ou ton propre effectif, peuvent parfois se situer un peu à côté de la vraie valeur. Le plafond de rôle affiché à côté de la bande est une autre chose : c'est le plus haut que le rôle permet, le même pour tous ceux de ce rôle, et jamais masqué."
+      "a": "Non, pour deux raisons. La bande n'essaie même pas de cerner un seul chiffre caché : le bas suppose un coureur entraîné régulièrement mais sans axe, le haut suppose un axe ciblé chaque jour de sa carrière. Une bande large signifie simplement que sa progression est entre tes mains, pas que le recruteur est incertain. Mais le potentiel sous la bande n'est lui non plus jamais connu avec précision. Un meilleur recruteur resserre l'intervalle, mais le décalage caché qui garde le chiffre secret reste de la même taille quel que soit le niveau du recruteur, exprès : cela empêche que deux niveaux de recruteur sur le même coureur soient combinés pour donner une réponse exacte. Le résultat est qu'une bande très étroite, un coureur entièrement détecté, un recruteur très bien noté, ou ton propre effectif, peuvent parfois se situer un peu à côté de la vraie valeur."
     },
     "seasonChangeMoneyFaq": {
       "q": "Qu'arrive-t-il à mon argent au changement de saison ?",
@@ -2239,7 +2362,7 @@
     },
     "midSeasonCheckFaq": {
       "q": "Qu'est-ce que le contrôle de mi-saison, et pourquoi reçois-je une notification “Action requise” en cours de saison ?",
-      "a": "Quand la moitié des jours de course de la saison sont passés, la direction vérifie l'état de ton plan. Si la satisfaction est sous 50 % OU si au moins la moitié des objectifs de ton plan sont “en retard” à la mi-temps -> tu reçois une notification “Contrôle de mi-saison” dans la boîte de réception “Action requise”. La notification est informative : la direction est inquiète mais n'agit pas automatiquement. Tu peux réagir en envoyant une demande à la direction (réorienter les objectifs du plan), en demandant un emprunt de budget sur la page Économie, ou simplement en affûtant l'axe pour le reste de la saison. La bannière ne se déclenche qu'une fois par saison et par direction."
+      "a": "Quand la moitié des jours de course de la saison sont passés, la direction vérifie l'état de ton plan. Si la satisfaction est sous 50 % OU si au moins la moitié des objectifs de ton plan sont “en retard” à la mi-temps -> tu reçois une notification “Contrôle de mi-saison” dans la boîte de réception “Action requise”. La notification est informative : la direction est inquiète mais n'agit pas automatiquement. La notification indique lequel des deux l'a déclenchée. Le plan de la saison est signé, donc tu réagis en travaillant sur les objectifs en retard (la page Direction montre lesquels), ou en prenant un prêt sur la page Finances si la pression est financière. La bannière ne se déclenche qu'une fois par saison et par direction."
     },
     "majorPivotCooldown": {
       "q": "Qu'est-ce que le délai de changement de cap et un “changement majeur” ?",
@@ -2305,6 +2428,18 @@
       "q": "À quelle fréquence ai-je de nouveaux jeunes talents d'académie, et la détection se remet-elle à zéro ?",
       "a": "Tu reçois une petite cohorte de jeunes talents quand tu mets ton équipe en place, et en plus de nouveaux candidats de l'académie arrivent chaque dimanche. Passe en revue chaque candidat et signe-le ou refuse-le à ton rythme, mais n'attends pas trop longtemps : les offres ouvertes expirent après 7 jours. La détection fonctionne différemment : tu as 15 actions de détection par saison, réapprovisionnées automatiquement au début de la saison suivante, et tu peux les dépenser sur n'importe quel coureur, pas seulement sur tes propres jeunes talents d'académie, pour préciser à quel point ils sont vraiment bons."
     },
+    "academyAgeFocusFaq": {
+      "q": "Comment cibler un âge pour le recrutement de la semaine à l’académie ?",
+      "a": "Dans l’onglet Profil et âge, choisissez un âge pour le rendre plus probable dans le recrutement de la semaine. Les autres âges restent possibles. Le choix mixte conserve la répartition habituelle. Les changements prennent effet après quatorze jours."
+    },
+    "academyLedgerFaq": {
+      "q": "Que comptent les comptes de l’académie ?",
+      "a": "Les comptes montrent une saison à la fois. Les dépenses et les ventes concernent les mêmes coureurs : tous ceux que vous avez signés à partir d’une offre de l’académie ou remportés lors d’une enchère de jeunes. Les dépenses sont affichées avec un signe moins, et les frais de fonctionnement ont leur propre ligne. Les ventes listent chaque coureur vendu, son origine et s’il est parti par enchère ou par transfert."
+    },
+    "weekBlocksLockFaq": {
+      "q": "Que devient une séance verrouillée quand une course ou une blessure s’y oppose ?",
+      "a": "Une course se déroule toujours dans ses créneaux fixes, donc la séance verrouillée passe au créneau libre le plus proche ce jour-là, et au plus tardif si deux sont à égale distance. Si le coureur est blessé dans ce créneau mais de nouveau apte plus tard le même jour, la séance passe au premier créneau où il est apte et la semaine indique d’où elle vient. Une séance prise par une course n’est pas rattrapée, et une séance ne se déroule jamais deux fois. La limite de fatigue l’emporte toujours sur le verrouillage."
+    },
     "academyIntakeExpiryFaq": {
       "q": "Les offres de recrutement de l'académie expirent-elles ?",
       "a": "Oui. Une offre de recrutement ouverte expire automatiquement après 7 jours si tu ne la signes ni ne la refuses. Une exception : les offres marquées Un merci de la direction sont un cadeau unique de la direction. Elles durent 14 jours et ne coûtent rien à signer, et celles que tu ne choisis pas quittent le jeu discrètement, sans enchère de jeunes. Cela évite que des jeunes talents restent cachés pour toujours sur une offre dont personne ne s'occupe. Si ton offre expire, le jeune talent est proposé aux autres clubs dans une enchère de jeunes qui dure 24 heures pleines (les enchères ordinaires sont bien plus courtes), il vaut donc la peine de décider dans la fenêtre. Si l'enchère se termine par une vente, tu reçois l'enchère gagnante complète en compensation de la décision manquée. Si personne n'enchérit, le coureur reste dans le jeu comme agent libre et peut être repris plus tard. C'est différent du fait de refuser activement un jeune talent toi-même : cela l'envoie à la place dans une enchère de jeunes à la durée normale de 1 heure, et un coureur invendu là-bas quitte le jeu pour de bon, la durée de l'enchère elle-même te dit donc si un jeune talent a été refusé ou simplement manqué. Dans les deux cas, remporter une enchère de jeunes est une vraie seconde voie vers un jeune coureur à fort potentiel au-delà de ton propre recrutement hebdomadaire, puisque chaque jeune talent y a été généré par le même système d'académie que ta propre cohorte."
@@ -2339,7 +2474,7 @@
     },
     "contractExpiryRetirementFaq": {
       "q": "Qu'arrive-t-il aux contrats qui expirent et aux coureurs plus âgés au changement de saison ?",
-      "a": "À la fin d'une saison, les coureurs dont le contrat est arrivé à terme sont libérés comme agents libres, et les coureurs de 36 ans ou plus peuvent décider de prendre leur retraite. La retraite ne peut pas être évitée, mais un contrat qui expire peut l'être : prolonge-le depuis le profil du coureur, ou plusieurs à la fois depuis l'onglet Contrats de Mon équipe, avant le changement. Si ton effectif est concerné, tu reçois une notification d'avertissement avant le changement de saison, et le jeu bloque les ventes, les libérations et les mises aux enchères qui pourraient laisser ton équipe sous la marge de sécurité de marché de 8 coureurs, en comptant ensemble les contrats qui expirent et le risque de retraite. Six coureurs seniors sont nécessaires pour prendre le départ d'une course. La page de ton effectif affiche un badge “contrat bientôt expiré” ou “risque de retraite” à côté de chaque coureur qui compte dans ce risque, et une vente bloquée nomme les coureurs précis pour que tu voies exactement pourquoi."
+      "a": "À la fin d'une saison, les coureurs dont le contrat est arrivé à terme sont libérés comme agents libres, et les coureurs de 36 ans ou plus peuvent décider de prendre leur retraite. La retraite ne peut pas être évitée, mais un contrat qui expire peut l'être : prolonge-le depuis le profil du coureur, ou plusieurs à la fois depuis l'onglet Contrats de Mon équipe, avant le changement. Si ton effectif est concerné, tu reçois une notification d'avertissement avant le changement de saison. La taille de l'effectif ne bloque jamais les ventes, les libérations ni les mises aux enchères : le jeu peut t'avertir d'abord, mais le choix t'appartient. Six coureurs seniors sont nécessaires pour prendre le départ d'une course. La page de ton effectif affiche un badge “contrat bientôt expiré” ou “risque de retraite” à côté de chaque coureur qui compte dans ce risque."
     },
     "seniorStartReminderFaq": {
       "q": "Pourquoi mon tableau de bord dit-il que j'ai besoin de plus de coureurs seniors pour prendre le départ ?",
@@ -2395,7 +2530,7 @@
     },
     "trainWeaknessesFaq": {
       "q": "Dois-je entraîner mes capacités faibles ?",
-      "a": "En général non. Le type d'un coureur fixe un plafond par capacité, et une faiblesse a un plafond bas, donc elle cesse vite de progresser. Plus une capacité approche de son plafond, moins chaque jour d'entraînement apporte. Entraîne les capacités pour lesquelles son type est fait, et mets les faiblesses en second. Une capacité faible compte quand même dans une étape, mais surtout là où l'étape l'exige."
+      "a": "En général pas en premier. Son type décide à quelle vitesse chaque capacité se développe : les capacités pour lesquelles ses types principal et secondaire sont faits se développent le plus vite, et celles en dehors de ses rôles plus lentement. Chaque point coûte aussi plus cher à mesure qu'une capacité est déjà haute. Entraîne les capacités pour lesquelles son type est fait, et mets les faiblesses en second. Une capacité faible compte quand même dans une étape, mais surtout là où l'étape l'exige."
     },
     "raceFatigueSameFatigueFaq": {
       "q": "La fatigue de l'effort en course est-elle la même que la Fatigue de la page d'entraînement ?",
@@ -2412,6 +2547,10 @@
     "teamworkLeadershipTrainingCurveBFaq": {
       "q": "Qu'est-ce qui contrôle la vitesse d'entraînement de l'Esprit d'équipe et du Leadership, et ont-ils un potentiel caché ?",
       "a": "L'Esprit d'équipe et le Leadership s'entraînent via le même système quotidien que toute autre aptitude : chaque point coûte plus cher à mesure que l'aptitude monte, et la progression s'estompe quand le coureur approche de son plafond. La plupart des aptitudes ont un plafond façonné par leur importance pour le type du coureur, donc le plafond en montée d'un grimpeur est bien au-dessus de celui d'un sprinteur. L'Esprit d'équipe et le Leadership ne fonctionnent pas ainsi : chaque coureur s'entraîne vers le même plafond commun, quel que soit son type. Son potentiel décide ensuite jusqu'où il peut monter et à quelle vitesse il y arrive, sur chaque aptitude, Esprit d'équipe et Leadership compris. Donc oui, un coureur à fort potentiel a aussi plus de marge sur ces deux-là."
+    },
+    "teamworkLeadershipTrainingXpFaq": {
+      "q": "Qu'est-ce qui contrôle la vitesse d'entraînement de l'Esprit d'équipe et du Leadership, et ont-ils un potentiel caché ?",
+      "a": "L'Esprit d'équipe et le Leadership gagnent de l'XP comme toutes les autres aptitudes et suivent la même grille de prix : chaque point coûte plus cher plus l'aptitude est déjà haute. Ils ne font partie d'aucune séance d'entraînement, donc ils progressent surtout en course, selon son rôle, et un peu avec le reste de son entraînement. Son potentiel décide aussi ici combien d'XP il gagne par jour, et en fin de carrière elles baissent un peu, comme les autres aptitudes mentales."
     },
     "riderPoolNationalityFaq": {
       "q": "Pourquoi certaines nations comme la Corée du Sud, la Chine et le Japon sont-elles si visibles dans le vivier de coureurs ?",

@@ -5,7 +5,10 @@
 // De fire delte typer ejes af spillersiden (lib/roadmapModel.ts, #6150, planens
 // "Fælles kontrakt") og gen-eksporteres her, så admin-fladens importer er uændrede.
 import type { RoadmapStatus, RoadmapHorizon, IssueStatus, IssueArea } from "./roadmapModel.ts";
-import { HORIZON_ORDER, UNSCHEDULED, parseHorizon } from "./roadmapModel.ts";
+import { HORIZON_ORDER, UNSCHEDULED, isFixedRoadmapHorizon, parseHorizon } from "./roadmapModel.ts";
+import { ROADMAP_CATEGORIES, isCategoryKey, resolveRoadmapCategory, roadmapCategoryLabel } from "./roadmapVoting.js";
+import { formatRoadmapHorizon } from "../components/roadmap/roadmapFormat.ts";
+export { ROADMAP_CATEGORIES, isCategoryKey };
 export type { RoadmapStatus, RoadmapHorizon, IssueStatus, IssueArea };
 
 // Standardafvigelse på vigtighed, hvor "Deler spillerne" vises (spec §4).
@@ -171,6 +174,18 @@ export function movePatches(planned: ScoreRow[], itemId: string, dir: -1 | 1) {
     .sort((x, y) => (x.item_id === itemId ? -1 : y.item_id === itemId ? 1 : 0));
 }
 
+// Optimistisk opdatering på stedet (#7971): læg ændringen oven på de rækker, der
+// allerede står på skærmen, så en række ikke skifter plads, mens skrivningen
+// kører. Kun de nævnte rækker får en ny værdi; resten er det samme objekt.
+export function patchRows<T extends ScoreRow>(rows: T[], patches: ({ item_id: string } & Partial<ScoreRow>)[]): T[] {
+  if (patches.length === 0) return rows;
+  const byId = new Map(patches.map((p) => [p.item_id, p]));
+  return rows.map((r) => {
+    const p = byId.get(r.item_id);
+    return p ? { ...r, ...p } : r;
+  });
+}
+
 export function mergeItemRows<T extends ScoreRow>(rows: T[], items: ItemFlagRow[]) {
   const byId = new Map(items.map((i) => [i.id, i]));
   return rows.map((r) => {
@@ -215,16 +230,13 @@ export function isAdminTab(value: unknown): value is AdminTab {
 export const HORIZONS: readonly string[] = [...HORIZON_ORDER, UNSCHEDULED];
 export type AdminHorizon = string;
 
-/** Dansk navn på en horisont til admin ("Sæson 5", "Q1 2027"). */
 export function horizonLabel(horizon: string | null | undefined): string {
-  const h = parseHorizon(horizon);
-  switch (h.kind) {
-    case "week": return h.key === "this_week" ? "Denne uge" : "Næste uge";
-    case "season": return `Sæson ${h.season}`;
-    case "quarter": return `Q${h.quarter} ${h.year}`;
-    case "year": return String(h.year);
-    default: return "Uden tid";
-  }
+  return formatRoadmapHorizon(horizon, "da") || "Uden tid";
+}
+
+export function validRoadmapPlan(status: string, issueRef: number | null | undefined, horizon: string | null | undefined): boolean {
+  return status !== "planned" || (Number.isInteger(issueRef) && Number(issueRef) > 0
+    && Number(issueRef) <= 2_147_483_647 && isFixedRoadmapHorizon(horizon));
 }
 
 export const HORIZON_LABELS: Record<string, string> = Object.fromEntries(HORIZONS.map((h) => [h, horizonLabel(h)]));
@@ -276,7 +288,7 @@ function matchesIssue(ref: number | null | undefined, query: string): boolean {
 export function filterItems<T extends ScoreRow>(rows: T[], f: RowFilters): T[] {
   const area = clean(f.area), status = clean(f.status), horizon = clean(f.horizon), issue = clean(f.issue);
   return rows.filter((r) =>
-    (!area || r.engine === area)
+    (!area || resolveRoadmapCategory(r) === area)
     && (!status || r.status === status)
     && (!horizon || r.horizon === horizon)
     && matchesIssue(r.issue_ref, issue));
@@ -293,9 +305,18 @@ export function filterIssueRows<T extends IssueScoreRow>(rows: T[], f: RowFilter
 export type SortDir = "asc" | "desc";
 export interface SortState { key: string; dir: SortDir }
 
+// Samlet vurdering som i spørgeskemaet (prioritetsscoren): gennemsnitlig God idé
+// gange gennemsnitlig Vigtighed, på 1 decimal. Mangler den ene, er der ingen
+// samlet vurdering (null, som sorteres sidst og vises som tankestreg).
+export function totalScore(idea: Num, importance: Num): number | null {
+  const a = num(idea), b = num(importance);
+  if (a === null || b === null) return null;
+  return Math.round(a * b * 10) / 10;
+}
+
 // Standardsortering pr. fane: det samme som tabellerne havde før fanerne.
 export const DEFAULT_SORT: Record<AdminTab, SortState> = {
-  ideas: { key: "score", dir: "desc" },
+  ideas: { key: "total", dir: "desc" },
   planned: { key: "importance", dir: "desc" },
   in_progress: { key: "own", dir: "asc" },
   shipped: { key: "date", dir: "desc" },
@@ -320,10 +341,11 @@ const ACCESSORS: Record<string, Accessor> = {
   importance: numAcc("avg_importance"),
   idea: numAcc("avg_idea"),
   score: numAcc("steering_score"),
+  total: (r) => totalScore(r.avg_idea as Num, r.avg_importance as Num),
   own: numAcc("sort_order"),
   status: strAcc("status"),
   horizon: strAcc("horizon"),
-  area: (r) => strAcc("engine")(r) ?? strAcc("area")(r),
+  area: (r) => "engine" in r ? categoryOf(r as unknown as ScoreRow) : strAcc("area")(r),
   issue: numAcc("issue_ref"),
   sd: numAcc("sd_importance"),
   reports: numAcc("reports"),
@@ -529,11 +551,12 @@ function pointFromAcc(key: string, label: string, category: string, acc: Acc): C
   };
 }
 
-// Kategorien på grafen: admins egen, ellers punktets område.
-export function categoryOf(row: ScoreRow, areaLabel: (engine: string) => string): string {
-  const own = typeof row.category === "string" ? row.category.trim() : "";
-  if (own) return own;
-  return areaLabel(row.engine ?? "other");
+export function categoryLabel(value: string | null | undefined): string {
+  return roadmapCategoryLabel(value, "da");
+}
+
+export function categoryOf(row: ScoreRow): string {
+  return categoryLabel(resolveRoadmapCategory(row));
 }
 
 export function mergeCategories<T extends ScoreRow>(
@@ -547,12 +570,12 @@ const titleOf = (r: ScoreRow) => r.title_da || r.title_en;
 
 // Ét punkt pr. række. Med stemme-rækker regnes snittene på de filtrerede
 // stemmer; uden dem bruges viewets tal (ufiltreret).
-export function itemPoints(rows: ScoreRow[], votes: VoteTuple[] | null, areaLabel: (engine: string) => string): ChartPoint[] {
+export function itemPoints(rows: ScoreRow[], votes: VoteTuple[] | null): ChartPoint[] {
   if (!votes) {
     return rows.map((r) => {
       const sd = num(r.sd_importance);
       return {
-        key: r.item_id, label: titleOf(r), category: categoryOf(r, areaLabel), item: r,
+        key: r.item_id, label: titleOf(r), category: categoryOf(r), item: r,
         x: num(r.avg_idea), y: num(r.avg_importance),
         voters: num(r.votes) ?? 0, dontKnow: num(r.dont_know) ?? 0, sd, split: isSplit(sd),
       };
@@ -565,7 +588,7 @@ export function itemPoints(rows: ScoreRow[], votes: VoteTuple[] | null, areaLabe
     accs.set(v[0], acc);
   }
   return rows.map((r) => ({
-    ...pointFromAcc(r.item_id, titleOf(r), categoryOf(r, areaLabel), accs.get(r.item_id) ?? newAcc()),
+    ...pointFromAcc(r.item_id, titleOf(r), categoryOf(r), accs.get(r.item_id) ?? newAcc()),
     item: r,
   }));
 }
@@ -574,16 +597,16 @@ export function itemPoints(rows: ScoreRow[], votes: VoteTuple[] | null, areaLabe
 // stemmer vejer mere end et med få), og stemmere tælles én gang pr. kategori.
 // Uden stemme-rækker vægtes viewets snit med punktets antal stemmer, og
 // stemmerne lægges sammen (samme manager kan da tælle flere gange).
-export function categoryPoints(rows: ScoreRow[], votes: VoteTuple[] | null, areaLabel: (engine: string) => string): ChartPoint[] {
+export function categoryPoints(rows: ScoreRow[], votes: VoteTuple[] | null): ChartPoint[] {
   const cats = new Map<string, { rows: ScoreRow[]; acc: Acc }>();
   for (const r of rows) {
-    const c = categoryOf(r, areaLabel);
+    const c = categoryOf(r);
     const entry = cats.get(c) ?? { rows: [], acc: newAcc() };
     entry.rows.push(r);
     cats.set(c, entry);
   }
   if (votes) {
-    const catByItem = new Map(rows.map((r) => [r.item_id, categoryOf(r, areaLabel)]));
+    const catByItem = new Map(rows.map((r) => [r.item_id, categoryOf(r)]));
     for (const v of votes) {
       const c = catByItem.get(v[0]);
       if (c !== undefined) addVote(cats.get(c)!.acc, v);

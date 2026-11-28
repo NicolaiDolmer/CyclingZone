@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { fetchActiveOpsNotices, pickNoticeCopy, pickSeasonChangeNotice } from "../lib/opsNotices.js";
 import { formatDate } from "../lib/intl.js";
 import { Card, ExchangeIcon, TagIcon, CheckIcon, FlagIcon, BikeIcon, BriefcaseIcon, ChevronRightIcon } from "./ui";
+import ReservedBody from "./ui/ReservedBody.tsx";
 
 /**
  * "Næste træk" — prioriteret liste over hvad der venter på manageren, samlet
@@ -30,6 +31,8 @@ export default function NextActionsCard({
   squadSelectionMissingRace = null, notTrainedToday = false, boardPlanMissing = false,
 }) {
   const { t, i18n } = useTranslation("dashboard");
+  const [hasLoaded, setHasLoaded] = useState(!loading);
+  useEffect(() => { if (!loading) setHasLoaded(true); }, [loading]);
   const counts = pending?.counts || { transfer_offers: 0, swap_offers: 0, total: 0 };
 
   // #7153 (ejer 25/10): et aktivt sæsonskifte-banner (ops_notices) står også her,
@@ -88,9 +91,8 @@ export default function NextActionsCard({
         )}
       </div>
 
-      {loading && items.length === 0 ? (
-        <p className="text-cz-3 text-sm">{t("nextActions.loading")}</p>
-      ) : items.length === 0 ? (
+      <ReservedBody name="nextActions" loading={loading && !hasLoaded} rows={6} rowHeight={52}>
+      {items.length === 0 ? (
         <p className="text-cz-3 text-sm flex items-center gap-2">
           <CheckIcon size={14} className="text-cz-success" />
           {t("nextActions.allClear")}
@@ -124,6 +126,7 @@ export default function NextActionsCard({
           {intakeWhen && <p>{t("nextActions.nextAcademyIntake", { when: intakeWhen })}</p>}
         </div>
       )}
+      </ReservedBody>
     </Card>
   );
 }

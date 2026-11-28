@@ -20,7 +20,7 @@ Flyttet fra `NOW.md` 2026-05-14 (Phase 4 af `scalable-wobbling-blossom`) for at 
     - Contract flows (fornyelse, udløb→auktion, release, re-signing-formel) er fast-follow i markedspakken (#1310).
   - **Akademi (#1308, cutover ved relaunch 2026-06-20):**
     - **Akademiryttere (`is_academy=true`) tæller ALDRIG mod senior 30-cap** og auto-sælges ALDRIG af squad-enforcement. De udelukkes fra alle senior-squad-cap-tællinger og løb-berettigelse, men INDGÅR i daglig træning (med ungdoms-multiplikator fra `ACADEMY.YOUTH_MULTIPLIER`).
-    - **Loft PR. UNGDOMSTRUP håndhæves på enhver akademi-tilføjelse** (signering, auktionsgevinst, fri-agent-signering, demote). Grundloftet er `SQUAD_CAPS` i `backend/lib/squads.js` — U23 12, junior 10 (ejer 15/9, spec `2026-09-15-u23-kalender-og-trup-datamodel-design.md` §10.6; sim-startpunkt der kalibreres efter S4's første økonomidata sammen med D-032's facilitetstrin). Fejlkoden er uændret `academy_full` (frontend-kompatibilitet), men betyder nu "mål-truppen er fuld". **Erstatter den flade 8-plads-cap** (#4619, YOUTH_RULES §2.4 + §7 modsigelse 4). Håndhævet i SQL under holdets advisory-lås (#5432): `demote_rider_to_academy`, `finalize_academy_acquisition` og `move_academy_rider_squad` tæller pr. MÅL-trup via `count_team_squad_members` og får truppen + loftet som argument fra `squads.squadCapRpcArgs` — SQL indeholder intet loft-tal. `squad` skrives i samme række-skrivning som `is_academy`. Før #4619-backfill'en tæller en akademirytter med `squad = 'senior'` i begge ungdomstrupper (gaten kan kun blive strengere, aldrig mildere).
+    - **Trupgrænser (#8034):** 30 i hver trup og 60 i alt. Nye bud og køb kræver plads under begge grænser. Akademiets tilgange og frivillige flytninger tjekker måltruppens plads. Det samlede loft håndhæves på nye ejerskaber og udskudte tilgange under holdets eksisterende transaktionslås. I et atomisk bytte tæller én afgang mod én tilgang, også ved udskudt registrering. Aldersoprykning ved sæsonskifte kan bringe en trup over grænsen uden at ændre klubtallet (#7323).
     - **Ungdomsauktion (Fase B, `auctions.is_youth=true`) har INGEN sælger** (`seller_team_id=NULL`): en afvist intake-kandidat. Vinderen optager rytteren i SIT akademi (`is_academy=true`, ungdomskontrakt) og betaler sit bud som `academy_signing` — en SINK (ingen seller-payout, ingen rytter går retur til en sælger). Akademi fyldt / for lav balance → auktionen annulleres og rytteren forbliver fri ungdom. Ingen bud → fri ungdom (`team_id=NULL`). Akademiryttere bypasser transfervindue-pending (sættes direkte på vinderen).
     - **Akademi-drift = `ACADEMY.DRIFT_PER_SEASON` (5 000 CZ$) per besat akademi-slot**, opkrævet ved sæsonlønkørslen (`processSeasonStart`), idempotent per sæson+hold via `academy_drift`-finance-type. Drift gælder kun hold med `academy_enabled=true`.
     - Feature-flagget `academy_enabled` er OFF indtil relaunchen; al akademi-kode er gated bag flaget og må IKKE aktiveres uden ejer-godkendelse.
@@ -155,7 +155,8 @@ i separate transaktioner, så dette lover ikke én atomisk fem-view-publicering.
 
 Cron checker work hvert minut og kører ingen full refresh på clean state.
 Finalization-hooken planlægger en samlet baggrundswakeup og returnerer straks.
-Træningsprioritet må udskyde indtil to minutter fra den holdbare ældste ændring;
+Træningsprioritet må udskyde indtil to minutter fra den holdbare ældste ændring
+(plus #7664-holdevinduet nedenfor, når læserne bruger skyggen);
 ventetid/genstart nulstiller ikke alderen. Safe er en eksplicit forced repair og
 kvitterer ikke busy som færdig. Watchdog bruger pending work, ikke alene import-
 timestamp; et clean snapshot får ikke en ny beregningstid på uændrede ticks.
@@ -171,8 +172,29 @@ Sæsonskiftets særskilte [læser-/snapshot-bevis](audits/5692-season-rollover-s
 viser samme snapshots og læsning under concurrent writer-lock; begge forsøg
 rulles tilbage. Det er ikke en fuld løbsdagsmåling.
 
+**Legacy-holdpoint (#7664).** Den uafhængige team_race_points_mv summerer præmier pr. løb og rytter og slår derefter rytterens nuværende hold op. Kun seniorløb tæller. NULL-summer og sæsonnøgler bevares. Migrationen bevarer viewets læsenavn, indeksnøgler og adgang for de eksisterende læsere. Den skifter navnene i én transaktion under ranglistens writerlås og afviser en aktiv lease, afvigende grants eller afhængige katalogobjekter. Den gamle definition opbevares med ejeradgang til rollback.
+
 **Inkrementel M1-skygge (#6765, design PR #6849, build-mandat 19/10):**
-De eksisterende matviews serverer fortsat; dette er ingen M2-aktivering.
+De eksisterende matviews serverer læserne, medmindre #7664's betingede
+læsekilde nedenfor er tændt; selve skyggen er ingen M2-aktivering.
+Den særskilte `ranking_shadow_decoupled_6765` seedes off. Off, manglende
+konfiguration eller opslagsfejl bevarer den hidtidige rækkefølge. On forsøger
+skyggepasset efter legacy-publicering og coordinatorens finish, også efter
+legacy-fejl. Cooldown, træningsudskydelse eller manglende claim tillader ligeledes
+et begrænset skyggepas. Returnerer kaldet uden en køplads, starter reservepasset
+kun atomisk i en ledig lokal kø; en aktiv kø springer det over til et senere tick.
+Reservearbejde erstatter aldrig ventende legacy-arbejde. Clean-ticks med on bruger samme coordinator-kø og
+paritet kræver et autoritativt clean-claim. Den afsluttede lease/token/version genbruges aldrig;
+Den lokale køplads beholdes under skyggepasset, så næste legacy-pas ikke
+konkurrerer om writerlåsen. SQL-writerlåsen og `ranking_shadow_enabled` gælder stadig.
+Skyggearbejde kvitterer aldrig legacy-versionen eller heartbeatet. Returværdien
+beskriver fortsat legacy-publicering; skyggefejl rapporteres særskilt. Et
+selvstændigt pas sammenligner først med legacy på en senere clean tick, så
+forventet legacy-lag ikke rapporteres som paritetsfejl. Versionens eksisterende
+watermark-drain under lease bevares i off-stien. On bruger det eksisterende
+uleasede batch-/tidsbudget og efterlader restarbejde til senere ticks; legacy
+kan derfor være publiceret, mens skyggen stadig har kø. Delte queued callers
+genbruger et allerede forsøgt pas frem for hver at starte et ekstra drain.
 ranking_race_contrib aggregerer pr. løb/rytter/registreret hold. Summarierne
 bevarer alle kolonner, NULL-summer og nullable sæsonnøgler. Senior/ungdom følger
 løbets trup. Holdpoint følger fortsat rytterens nuværende hold; holdenes ekstra
@@ -232,6 +254,45 @@ Sentry (queue-stall).
 Supabase-branch-bevis: audits/2026-10-19-6765-operational-readiness.md.
 M2 kræver stadig
 staging T7 og designets særskilte observations-/ejerporte.
+
+**Betinget læsekilde (#7664, ejer-valg 13/11, `backend/lib/rankingRead7664.js`):**
+Rangliste-ruterne og forsidens top 5 læser skyggetabellerne
+(`ranking_rider_season`, `ranking_youth_rider_season`, `ranking_team_season_ext`,
+`ranking_team_race_points`) i stedet for de fire matviews KUN når både
+`ranking_shadow_decoupled_6765` og `ranking_shadow_enabled` tillader engineWrite,
+databasen har bekræftet, at seneste genopbygning er helt færdig
+(`get_ranking_shadow_read_ready()`, database/2026-11-13-7664-ranking-shadow-read-ready.sql:
+en `rebuild`-post nulstiller; færdig først når posten er foldet ud og alle poster
+til og med vandmærket = køens max(id) i det øjeblik er behandlet), og skyggekøens
+ældste post højst er 30 minutter gammel. Køens alder alene er intet bevis: de
+udfoldede poster får nye tidsstempler. Under en genopbygning læses matviews, der
+vises ingen "Opdateret kl.", forsiden bruger dagens RPC, og holdevinduet er 0. Ellers, og ved enhver fejl
+i kildevalget, læses matviews som før. `global_rank_mv` har ingen skygge og læses
+altid som før. Kildevalget huskes 10 sekunder pr. backend-klient.
+Nødvej: fejler forsidens læsning i skyggen, eller tager hele den nye vej
+(kildevalg + læsninger) over 1,5 sekunder, afbrydes den, fejlen rapporteres én
+gang til Sentry (kun når skyggevejen var valgt; et hængende kildevalg giver
+dagens RPC uden rapport), og forsiden bruger dagens `dashboard_rider_ranking`-RPC (intet
+500-svar). Rækkefølge: point faldende, rækker uden point (NULL) efter 0, lige
+point afgøres af rytter-id som på rytterranglisten (dagens RPC: laveste
+resultat-id).
+Nødvej for ruterne (#7664 opfølgning 14/11): ender en rangliste-rute i et 5xx-svar efter at have
+læst en skyggetabel, sendes svaret ikke; ruten køres én gang til mod matviews, og spilleren får
+det svar. Efter en skyggefejl (ruter eller forsiden) læses matviews i 5 minutter (ingen
+"Opdateret kl." i vinduet), og Sentry får højst én rapport pr. vindue pr. backend-proces.
+Slukket kontakt: routeren køres direkte som før; intet svar opfanges.
+Holdevindue: mens kilden er skyggen, kører cron/vækkeur ikke den fulde
+matview-genberegning, før den ældste ventende ændring er 15 minutter gammel;
+træningens udskydelsesloft forlænges med samme 15 minutter. Tvungne
+genberegninger (Safe) holdes ikke. Watchdoggens matview-grænse (5 minutter) får
+samme 15 minutter lagt til, kun mens kilden er skyggen. Med kontakten slukket er
+holdevinduet 0, og alle grænser er som ovenfor. `/api/rankings/freshness`
+returnerer `current_as_of` (nu ved tom kø, ellers den ældste ventende ændrings
+tidspunkt) kun når kilden er skyggen; frontendens "Opdateret kl." vises kun da,
+på rytterranglisten og (ejer-valg 14/11) holdranglisten, hvor det beskriver
+holdkonkurrence, podier, præmier og forløbsgrafen (pointkolonnen kommer fra
+`season_standings`, som skrives ved finaliseringen), i Europe/Copenhagen-tid, og kun når opslaget,
+der startes før tallene læses, har svaret, inden tallene er hentet.
 
 **Concurrent RPC-overloads (#5692, separat SQL-forberedelse):**
 `database/2026-10-05-5692-ranking-refresh.sql` tilfoejer de fem refresh-funktioners

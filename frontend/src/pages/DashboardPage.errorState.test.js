@@ -17,24 +17,9 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(join(__dirname, "DashboardPage.jsx"), "utf8");
+const dataSource = readFileSync(join(__dirname, "..", "data", "dashboardData.ts"), "utf8"); // #6494: server data moved to the data layer
 
-test("#3510 loadAll() sætter error-state i stedet for kun at console.error'e fejlen", () => {
-  assert.match(
-    source,
-    /const \[error, setError\] = useState\(null\);/,
-    "skal deklarere et error-state til loadAll-fejl",
-  );
-  assert.match(
-    source,
-    /async function loadAll\(\) \{\s*setError\(null\);/,
-    "loadAll skal nulstille error-state ved hvert (re)load, inkl. retry",
-  );
-  assert.match(
-    source,
-    /catch \(e\) \{\s*console\.error\("Dashboard load failed:", e\);\s*setError\(e\);/,
-    "catch-blokken skal sætte error-state, ikke kun logge",
-  );
-});
+// #2230: load failure behavior is covered in 5312-dashboard-offline-error.spec.js.
 
 test("#3510 fejlet load renderer den kanoniske ErrorState med retry, ikke et tomt dashboard", () => {
   assert.match(
@@ -56,117 +41,53 @@ test("#3510 fejlet load renderer den kanoniske ErrorState med retry, ikke et tom
   );
   assert.match(
     source,
-    /onClick=\{\(\) => \{ setLoading\(true\); loadAll\(\); \}\}/,
-    "retry-knappen skal genkalde loadAll (samme mønster som StandingsPage/#2175)",
+    /onClick=\{\(\) => \{ void dashboard\.retry\(\); \}\}/,
+    "retry-knappen skal genhente de fejlede ressourcer (#6494, tidligere loadAll)",
   );
   // Retry er ALTID secondary, aldrig gold (PAGE_TEMPLATES.md §Canonical states).
   assert.match(
     source,
-    /<Button size="sm" variant="secondary" onClick=\{\(\) => \{ setLoading\(true\); loadAll\(\); \}\}>\{t\("dashboard:retry"\)\}<\/Button>/,
+    /<Button size="sm" variant="secondary" onClick=\{\(\) => \{ void dashboard\.retry\(\); \}\}>\{t\("dashboard:retry"\)\}<\/Button>/,
     "retry-knappen skal være secondary sm, aldrig gold",
   );
 });
 
-test("#5322 et 'naaede aldrig serveren'-resultat loeftes til sidens fejlflade, ikke stille til null", () => {
-  // apiFetch kaster ikke laengere ved en transportfejl (#5322). Uden dette
-  // loeft ville de to BLOKERENDE kald falde ned i deres `res.ok`-gren, og
-  // spilleren ville se et halvtomt dashboard i stedet for "kan ikke naa
-  // serveren" — praecis den tilstand #5312 handlede om.
+test("#5322/#8019 bestyrelsen er et modul: en transportfejl skjuler kortet, aldrig hele siden", () => {
+  // apiFetch kaster ikke laengere ved en transportfejl (#5322). Bestyrelsens
+  // laesning kaster den selv, saa Query beholder kendte data ved en refresh.
   assert.match(
-    source,
-    /function failOnUnreachable\(res\) \{\s*if \(res\.networkError\) throw res;\s*return res;\s*\}/,
-    "der skal findes en helper der kaster apiFetch-resultatet videre ved networkError",
+    dataSource,
+    /apiFetch\("\/api\/board\/status"[\s\S]{0,120}?if \(res\.networkError\) throw res;/,
+    "board/status skal kaste et netvaerks-resultat, ikke laese det som 'ingen bestyrelse'",
   );
-  assert.match(
-    source,
-    /apiFetch\(`\$\{API\}\/api\/board\/status`[\s\S]{0,200}?\.then\(failOnUnreachable\)/,
-    "board/status (blokerende) skal loefte et netvaerks-resultat til fejlfladen",
-  );
-  assert.match(
-    source,
-    /apiFetch\(`\$\{API\}\/api\/transfers\/my-offers`[\s\S]{0,200}?\.then\(failOnUnreachable\)/,
-    "my-offers (blokerende) skal loefte et netvaerks-resultat til fejlfladen",
-  );
+  // #8019 (ejer 20/11): sidens fejlflade kommer KUN fra kernen og holdets
+  // bootstrap (DASHBOARD_RULES.md §3: et modul maa aldrig vaelte dashboardet).
+  assert.match(dataSource, /const error = bootstrapError \?\? coreError \?\? null;/);
+  assert.doesNotMatch(dataSource, /boardQuery\.error/, "bestyrelsens fejl maa ikke naa sidens fejlflade");
+  // #2230: my-offers is independent; failure must not replace the whole page.
+});
+
+test("#5312/#8019 kernen siger selv til, naar spillets server ikke kan naas", () => {
+  // Bestyrelsen var det eneste kald paa den blokerende sti der kunne vise
+  // offline-tilstanden. Nu er kernen selv utilgaengelig, naar BAADE holdlisten
+  // og rytterlisten fejler, i stedet for et stille halvtomt dashboard.
+  assert.match(dataSource, /if \(teamsRes\.error && ridersRes\.error\) throw ridersRes\.error;/);
 });
 
 test("#3510 recentResults + riderRanking defaulter til null (ikke []), så post-paint-fetch kan skelnes fra bekræftet tom", () => {
-  assert.match(
-    source,
-    /const \[recentResults, setRecentResults\] = useState\(null\);/,
-    "recentResults skal default til null (loading), ikke [] (empty)",
-  );
-  assert.match(
-    source,
-    /const \[riderRanking, setRiderRanking\] = useState\(null\);/,
-    "riderRanking skal default til null (loading), ikke [] (empty)",
-  );
+  // #6494: null until the first answer; a failed read with nothing known settles to [].
+  // Behaviour is tested with a real QueryClient in data/dashboardQueryPolicy.test.ts.
+  assert.match(dataSource, /recentResults: settledList\(recentQuery, EMPTY_ROWS\)/);
+  assert.match(dataSource, /riderRanking: settledList\(rankingQuery, EMPTY_ROWS\)/);
 });
 
-function blockBetween(str, startMarker, endMarker) {
-  const start = str.indexOf(startMarker);
-  assert.ok(start >= 0, `marker not found: ${startMarker}`);
-  const end = str.indexOf(endMarker, start);
-  assert.ok(end >= 0, `end marker not found: ${endMarker}`);
-  return str.slice(start, end);
-}
+// #2230: placeholder/content geometry is tested in dashboard-stable-loading.spec.ts.
 
-test("#3510 begge post-paint-moduler renderer skeleton for null og empty-state kun for bekræftet []", () => {
-  const recentResultsBlock = blockBetween(
-    source, "recentResults === null ? (", ") : recentResults.length === 0 ? (",
-  );
-  assert.match(
-    recentResultsBlock,
-    /<SkeletonLines lines=\{3\} \/>/,
-    "recentResults === null skal vise SkeletonLines, ikke empty-state",
-  );
-
-  const riderRankingBlock = blockBetween(
-    source, "riderRanking === null ? (", ") : riderRanking.length === 0 ? (",
-  );
-  assert.match(
-    riderRankingBlock,
-    /<SkeletonLines lines=\{3\} \/>/,
-    "riderRanking === null skal vise SkeletonLines, ikke empty-state",
-  );
-});
-
-test("#3510/#5242 en fejlet/ikke-ok/limited post-paint-fetch falder eksplicit tilbage til [] (undgår evig skeleton)", () => {
-  // #5242: kaldene gik via apiFetch — res.data er allerede parset, og en
-  // limited/unauthorized (429/401) returnes tidligt (`if (cancelled ||
-  // r.limited || r.unauthorized) return;`) FØR denne linje, med samme
-  // "stille backoff, ingen fejlboks"-effekt som apiFetch.ts's kontrakt kræver.
-  assert.match(
-    source,
-    /setRecentResults\(r\.ok \? r\.data\.races \|\| \[\] : \[\]\);/,
-    "recentResults skal sættes til [] når responsen ikke er ok",
-  );
-  assert.match(
-    source,
-    /if \(cancelled \|\| r\.limited \|\| r\.unauthorized\) return;/,
-    "en 429/401 skal returnere tidligt (stille backoff), ikke falde igennem til r.ok-tjekket",
-  );
-  assert.match(
-    source,
-    /catch \{ if \(!cancelled\) setRecentResults\(\[\]\); \}/,
-    "netværksfejl skal også falde tilbage til [] for recentResults",
-  );
-  assert.match(
-    source,
-    /setRiderRanking\(r\.ok \? r\.data\.riders \|\| \[\] : \[\]\);/,
-    "riderRanking skal sættes til [] når responsen ikke er ok",
-  );
-  assert.match(
-    source,
-    /catch \{ if \(!cancelled\) setRiderRanking\(\[\]\); \}/,
-    "netværksfejl skal også falde tilbage til [] for riderRanking",
-  );
-});
-
-test("#3510 ErrorState/Button/SkeletonLines er importeret fra den kanoniske ui-barrel", () => {
+test("#3510 ErrorState/Button er importeret fra den kanoniske ui-barrel", () => {
   const uiImportMatch = source.match(/import \{([\s\S]*?)\} from "\.\.\/components\/ui";/);
   assert.ok(uiImportMatch, "skal have et import { ... } from \"../components/ui\"");
   const imported = uiImportMatch[1];
-  for (const name of ["Button", "ErrorState", "SkeletonLines"]) {
+  for (const name of ["Button", "ErrorState"]) {
     assert.match(
       imported,
       new RegExp(`\\b${name}\\b`),

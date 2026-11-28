@@ -16,13 +16,15 @@
 #   2. Tjekker at alle PAAKRAEVEDE checks er groenne (`gh pr checks --required`).
 #      23/10 (ejer: "een PR ad gangen"): er de ikke groenne endnu, stilles PR'en
 #      bagerst een gang, saa klare PR'er merges foerst. Naar den er forrest igen,
-#      ventes op til -WaitPendingMinutes; er den bagud for main OG fejler et
-#      paakraevet check, opdateres KUN den PR (gh pr update-branch + @codex review).
+#      ventes op til -WaitPendingMinutes. Ved bevist stale-base-fejl i et
+#      paakraevet check kan kun den forreste PR bruge opdateringspladsen.
 #      Stadig ikke groen = SKIP (koeen fortsaetter, exit 2 til sidst). Overlap med
 #      en koerende boelge = SKIP. Aldrig masseopdatering af alle PR'er: 23/10 fyldte
 #      12 samtidige opdateringer Actions-koeen i over en time. -StopOnRedPr = gammel
 #      adfaerd (en ikke-groen PR stopper hele koeen). Roed main stopper altid.
-#   3. Merger med `gh pr merge <N> --squash --delete-branch --admin`.
+#   3. Flytter aabne stablede PR'ers base til main og genlaeser dem FOER
+#      merge/sletning af deres base-branch (#7911). Ukendt/fejl stopper koeen.
+#      Merger med `gh pr merge <N> --squash --delete-branch --admin`.
 #   4. Venter paa at hovedrepoets CI-workflow (ci.yml) er groent for den nye
 #      main-HEAD (den commit merges skabte).
 #   5. Roerer PR'en backend-PRODUKTIONSKODE (scripts/merge-queue-files.mjs;
@@ -83,7 +85,8 @@ param(
   [Parameter(Mandatory)]
   [string] $Pr,
   [switch] $DryRun,
-  # Codex P1 (#7657): auto-toget sender det vurderede/godkendte hoved; et andet hoved = STOP foer merge (kun med een PR).
+  # Codex P1 (#7657): auto-toget sender det vurderede/godkendte hoved pr. PR (komma-liste i
+  # samme raekkefoelge som -Pr); et andet hoved merges aldrig (SKIP, eller STOP lige foer merge).
   [string] $ExpectHead = "",
   # Owner renewal 28/10: real CodeRabbit instead of Claude for #7313 only.
   [switch] $CodeRabbitNight,
@@ -109,7 +112,10 @@ param(
   [string] $Repo = "NicolaiDolmer/CyclingZone",
   # #6318: over deploy-verify.yml's timeout-minutes (100) + oprettelses-slack.
   [int] $DeployVerifyTimeoutMinutes = 140,
-  [int] $CiTimeoutMinutes = 25,
+  # CI-plan trin 1 (ejer 17/11): main-CI tog 76-110 min i koe-spidser 16-17/11; 25 min gav
+  # falske timeouts, der laaste auto-toget. Stall-vagten (45 min uden fremskridt) stopper stadig
+  # et reelt haengende tog.
+  [int] $CiTimeoutMinutes = 90,
   # 23/10 (ejer: "een PR ad gangen"): en PR hvis checks ikke er groenne endnu, stilles
   # bagerst i koeen een gang (klar-foerst). Naar den igen er forrest, ventes hoejst saa
   # mange minutter. Stadig ikke groen = PR'en springes over (SKIP), koeen fortsaetter.
@@ -131,13 +137,20 @@ $ErrorActionPreference = "Stop"
 
 . (Join-Path $PSScriptRoot 'lib\gh-retry.ps1')
 . (Join-Path $PSScriptRoot 'lib\league-check.ps1')
+. (Join-Path $PSScriptRoot 'lib\stacked-prs.ps1')
+$script:stackedPreviewBases = @{}
 # #7587 punkt 6: close-out-modulet (scriptniveau, saa funktionen kan testes udtrukket).
 $script:CloseOutScript = Join-Path $PSScriptRoot 'merge-queue-closeout.mjs'
 $script:ActiveMarkerScript = Join-Path $PSScriptRoot 'merge-queue-active-marker.mjs'
 
 $PrNumbers = @($Pr -split '[,\s]+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
 if ($PrNumbers.Count -eq 0) { Write-Error "Ingen gyldige PR-numre i -Pr '$Pr'."; exit 1 }
-if ($ExpectHead -and ($PrNumbers.Count -ne 1 -or $ExpectHead -notmatch '^[0-9a-f]{40}$')) { Write-Error "-ExpectHead kraever praecis een PR og en fuld SHA."; exit 1 }
+$ExpectHeads = @{}
+if ($ExpectHead) {
+  $expectList = @($ExpectHead -split '[,\s]+' | Where-Object { $_ })
+  if ($expectList.Count -ne $PrNumbers.Count -or @($expectList | Where-Object { $_ -notmatch '^[0-9a-f]{40}$' }).Count -gt 0) { Write-Error "-ExpectHead kraever een fuld SHA pr. PR i samme raekkefoelge som -Pr."; exit 1 }
+  for ($i = 0; $i -lt $PrNumbers.Count; $i++) { $ExpectHeads["$($PrNumbers[$i])"] = $expectList[$i] }
+}
 
 if ($CodeRabbitNight -and ($Repo -ne 'NicolaiDolmer/CyclingZone' -or @($PrNumbers | Where-Object { $_ -notin @(7313) }).Count -gt 0)) {
   throw 'CodeRabbitNight er kun ejer-godkendt for #7313 i CyclingZone.'
@@ -162,6 +175,16 @@ if ($waveEvidenceFailure) { throw $waveEvidenceFailure }
 $wavePolicyOutput | ForEach-Object { Write-Host $_ }
 if ($wavePolicyExit -ne 0) { throw 'Aktiv boelgemarkoer: merge-koeen er blokeret.' }
 
+function Get-PrCheckSnapshot([int]$number, [string]$head, [switch]$RequiredOnly) {
+  $argsForChecks = @($Repo, "$number", $head)
+  if ($RequiredOnly) { $argsForChecks += '--required' }
+  try {
+    $json = & node (Join-Path $PSScriptRoot 'lib/pr-checks.mjs') @argsForChecks
+    if ($LASTEXITCODE -ne 0 -or -not $json) { return $null }
+    return (($json -join '') | ConvertFrom-Json -ErrorAction Stop)
+  } catch { return $null }
+}
+
 function Get-PrPlanEntry([int]$number) {
   # Read-only: PR-metadata + required-checks-status. Sikkert at koere i -DryRun.
   $checksExit = 0
@@ -170,50 +193,44 @@ function Get-PrPlanEntry([int]$number) {
   $reviewDeadlineMs = 0
   # Bind required checks and the review gate to the same HEAD as the audit and metadata.
   $startHead = ((Invoke-GhWithRetry @('pr', 'view', "$number", '--repo', $Repo, '--json', 'headRefOid', '--jq', '.headRefOid') -TolerateFailure) -join '').Trim()
-  try {
-    & gh pr checks $number --repo $Repo --required *> $null
-    $checksExit = $LASTEXITCODE
-  } catch {
-    $checksExit = 1
+  $snapshot = Get-PrCheckSnapshot $number $startHead
+  $checksExit = 1
+  if ($snapshot -and @($snapshot.required).Count -gt 0) {
+    $blocked = @($snapshot.required | Where-Object { $_.bucket -notin @('pass', 'skipping') })
+    if ($blocked.Count -eq 0) { $checksExit = 0 }
+    elseif (@($blocked | Where-Object { $_.bucket -ne 'pending' }).Count -eq 0) { $checksExit = 8 }
   }
-  # #4753: the production invariant is mandatory even before GitHub settings
-  # are updated. Missing, pending, skipped and failing all stop this queue.
+  # #4753: the production invariant is mandatory even before GitHub settings are updated.
   if ($checksExit -eq 0) {
-    $leagueJson = & gh pr checks $number --repo $Repo --json name,bucket,startedAt,event
-    $leagueExit = $LASTEXITCODE
     try {
-      if ($leagueExit -notin @(0, 1, 8)) {
-        $checksExit = 1
-      } else {
-        $allChecks = @(($leagueJson -join "") | ConvertFrom-Json)
-        # #7312: statusCheckRollup hides audits in skipped suites. REST is authoritative.
-        $auditHead = ((Invoke-GhWithRetry @('pr', 'view', "$number", '--repo', $Repo, '--json', 'headRefOid', '--jq', '.headRefOid') -TolerateFailure) -join '').Trim()
-        $leagueCode = 1
-        if ($auditHead -match '^[0-9a-f]{40}$') {
-          $auditJson = Invoke-GhWithRetry @('api', "repos/$Repo/commits/$auditHead/check-runs?check_name=league-size-invariant&filter=latest&per_page=100", '--paginate', '--slurp') -TolerateFailure
-          if ($auditJson) {
-            $auditPages = @(($auditJson -join '') | ConvertFrom-Json)
-            $auditChecks = @($auditPages | ForEach-Object { $_.check_runs } | Where-Object { $null -ne $_ })
-            $leagueCode = Get-LeagueRestCheckExitCode -Checks $auditChecks -HeadSha $auditHead
-          }
+      $allChecks = @($snapshot.all)
+      # #7312: statusCheckRollup hides audits in skipped suites. REST is authoritative.
+      $auditHead = ((Invoke-GhWithRetry @('pr', 'view', "$number", '--repo', $Repo, '--json', 'headRefOid', '--jq', '.headRefOid') -TolerateFailure) -join '').Trim()
+      $leagueCode = 1
+      if ($auditHead -match '^[0-9a-f]{40}$') {
+        $auditJson = Invoke-GhWithRetry @('api', "repos/$Repo/commits/$auditHead/check-runs?check_name=league-size-invariant&filter=latest&per_page=100", '--paginate', '--slurp') -TolerateFailure
+        if ($auditJson) {
+          $auditPages = @(($auditJson -join '') | ConvertFrom-Json)
+          $auditChecks = @($auditPages | ForEach-Object { $_.check_runs } | Where-Object { $null -ne $_ })
+          $leagueCode = Get-LeagueRestCheckExitCode -Checks $auditChecks -HeadSha $auditHead
         }
-        # #6654: review-gate (rule 35) stopper koeen ogsaa foer ejeren goer den
-        # required. Rod/mangler = stop, afventer = vent (scripts/lib/league-check.ps1).
-        $gateCode = Get-ReviewGateCheckExitCode -Checks $allChecks
-        if ($CodeRabbitNight) {
-          $gateCode = 1
-          $rabbitOutput = @(& node (Join-Path $PSScriptRoot 'lib/review-coderabbit-night.mjs') --pr "$number" --head $auditHead)
-          $rabbitExit = $LASTEXITCODE
-          if ($rabbitExit -eq 0 -and $rabbitOutput.Count -eq 1) {
-            $rabbit = $rabbitOutput[0] | ConvertFrom-Json
-            if ($rabbit.ok -and $rabbit.secondReviewer -eq 'CodeRabbit' -and $rabbit.headSha -eq $auditHead -and [long]$rabbit.expiresAt -gt 0) { $gateCode = 0; $reviewDeadlineMs = [long]$rabbit.expiresAt }
-          }
-          Write-Host "      PR #${number}: ejerautoriseret CodeRabbit-erstatning (kun #7313, udloeber 29/10 kl. 23)."
+      }
+      # #6654: review-gate (rule 35) stopper koeen ogsaa foer ejeren goer den
+      # required. Rod/mangler = stop, afventer = vent (scripts/lib/league-check.ps1).
+      $gateCode = Get-ReviewGateCheckExitCode -Checks $allChecks
+      if ($CodeRabbitNight) {
+        $gateCode = 1
+        $rabbitOutput = @(& node (Join-Path $PSScriptRoot 'lib/review-coderabbit-night.mjs') --pr "$number" --head $auditHead)
+        $rabbitExit = $LASTEXITCODE
+        if ($rabbitExit -eq 0 -and $rabbitOutput.Count -eq 1) {
+          $rabbit = $rabbitOutput[0] | ConvertFrom-Json
+          if ($rabbit.ok -and $rabbit.secondReviewer -eq 'CodeRabbit' -and $rabbit.headSha -eq $auditHead -and [long]$rabbit.expiresAt -gt 0) { $gateCode = 0; $reviewDeadlineMs = [long]$rabbit.expiresAt }
         }
-        $checksExit = $(if ($leagueCode -eq 1 -or $gateCode -eq 1) { 1 } elseif ($leagueCode -eq 8 -or $gateCode -eq 8) { 8 } else { 0 })
-        if (-not $CodeRabbitNight -and @($allChecks | Where-Object { Test-TrustedReviewGateCheck $_ }).Count -eq 0) {
-          Write-Host "      (PR #${number}: intet review-gate-check fra pull_request_target - push et commit eller skift en label for at starte det, #6654)" -ForegroundColor DarkYellow
-        }
+        Write-Host "      PR #${number}: ejerautoriseret CodeRabbit-erstatning (kun #7313, udloeber 29/10 kl. 23)."
+      }
+      $checksExit = $(if ($leagueCode -eq 1 -or $gateCode -eq 1) { 1 } elseif ($leagueCode -eq 8 -or $gateCode -eq 8) { 8 } else { 0 })
+      if (-not $CodeRabbitNight -and @($allChecks | Where-Object { Test-TrustedReviewGateCheck $_ }).Count -eq 0) {
+        Write-Host "      (PR #${number}: intet review-gate-check fra pull_request_target - push et commit eller skift en label for at starte det, #6654)" -ForegroundColor DarkYellow
       }
     } catch { $checksExit = 1 }
   }
@@ -397,6 +414,7 @@ function Wait-ForWorkflowRun {
     [string] $Sha,
     [int] $TimeoutMinutes,
     [string] $Label,
+    [string] $SuccessJob = '',
     # #6859: haenger-alarm (0 = slaaet fra). Sat af kalderen til -StallMinutes.
     [double] $StallMinutes = 0,
     [scriptblock] $Now = { Get-Date },
@@ -451,7 +469,7 @@ function Wait-ForWorkflowRun {
     $viewJson = Invoke-GhWithRetry @('run', 'view', "$runId", '--repo', $Repo, '--json', 'headSha,status,conclusion,jobs') -TolerateFailure
     $run = $null
     if ($viewJson) { try { $run = ($viewJson -join "") | ConvertFrom-Json } catch {} }
-    if ($WorkflowFile -eq 'auto-migrate.yml' -and $run -and $run.headSha -ne $Sha) {
+    if (($WorkflowFile -eq 'auto-migrate.yml' -or $SuccessJob) -and $run -and $run.headSha -ne $Sha) {
       $script:workflowRunState = 'blocked'
       Write-Host "  [STOP] '$Label': workflow SHA matcher ikke $Sha." -ForegroundColor Red
       return $false
@@ -460,6 +478,21 @@ function Wait-ForWorkflowRun {
       $ok = ($run.conclusion -eq 'success')
       $script:workflowRunState = if ($ok) { 'success' } elseif ($run.conclusion -eq 'failure') { 'failure' } else { 'blocked' }
       break
+    }
+    if ($SuccessJob -and $run) {
+      $finished = @($run.jobs | Where-Object { $_.status -eq 'completed' })
+      $failed = $finished | Where-Object { $_.conclusion -notin @('success', 'skipped', 'neutral') } | Select-Object -First 1
+      if ($failed) {
+        $script:workflowRunState = if ($failed.conclusion -eq 'failure') { 'failure' } else { 'blocked' }
+        Write-Host "  '$Label' job '$($failed.name)' afsluttet med $($failed.conclusion)."
+        break
+      }
+      $job = $finished | Where-Object { $_.name -eq $SuccessJob } | Select-Object -First 1
+      if ($job -and $job.conclusion -eq 'success') {
+        $ok = $true
+        $script:workflowRunState = 'success'
+        break
+      }
     }
     $sig = "ulaeselig"
     if ($run) {
@@ -661,9 +694,45 @@ function Invoke-TrainCloseOut {
     $code = $LASTEXITCODE
     foreach ($line in $out) { Write-Host "  $line" -ForegroundColor DarkCyan }
     if ($code -ne 0) { Write-Host "  (close-out exit ${code}: merge og verifikation er uaendrede; koer scripts/merge-queue-closeout.mjs manuelt)" -ForegroundColor DarkYellow }
+    # #8346 (Codex P1, PR #8353): patch notes-nummereringen laver et NYT main-commit efter
+    # togets verifikation. Dets SHA gives tilbage til kalderen, som verificerer det.
+    $patchNotesSha = $null
+    foreach ($line in $out) { if ("$line".Trim() -match '^PATCH-NOTES-SHA: ([0-9a-f]{40})$') { $patchNotesSha = $Matches[1] } }
+    return $patchNotesSha
   } catch {
     Write-Host '  (close-out fejlede; merget er stadig verificeret. Koer scripts/merge-queue-closeout.mjs manuelt.)' -ForegroundColor DarkYellow
   }
+}
+
+# #8346 (Codex P1, PR #8353; AGENTS regel 20): patch notes-commit'et fra close-out er et nyt
+# main-commit med spillersynlig tekst (frontend/ = Vercel-deploy). Close-out er foerst faerdig,
+# naar datatesten og deploy-verifikation er groenne for netop den SHA. Mangler datatesten, bruges hele CI.
+function Confirm-PatchNotesCommit([string]$Sha) {
+  $short = $Sha.Substring(0, [Math]::Min(8, $Sha.Length))
+  Write-Host "  Patch notes-commit ${short}: verificerer patch notes-CI + deploy for det nye main-commit, foer close-out er faerdig." -ForegroundColor Cyan
+  # Egne variabelnavne: merge-queue-train.test.mjs laeser togets foerste `$ciOk`/`$gate`-blok som tekst.
+  $patchCiOk = Wait-ForWorkflowRun -WorkflowFile 'ci.yml' -Sha $Sha -TimeoutMinutes $CiTimeoutMinutes -Label "CI (main) patch notes $short" -SuccessJob 'patch-notes-numbering' -StallMinutes $StallMinutes
+  if (-not $patchCiOk) {
+    if ($script:queueStall) { Stop-QueueStall }
+    if ($script:workflowRunState -eq 'failure') {
+      Write-Host "STOP: patch notes-CI er ROED for patch notes-commit $short. Fix main FOER naeste merge i koeen." -ForegroundColor Red
+    } else {
+      Write-Host "STOP: patch notes-CI er endnu ikke verificeret groen for patch notes-commit $short. Kontroller koerslen foer naeste merge." -ForegroundColor Yellow
+    }
+    exit 1
+  }
+  $patchDeployState = Wait-ForDeployVerification -Sha $Sha -TimeoutMinutes $DeployVerifyTimeoutMinutes -StallMinutes $StallMinutes
+  if ($patchDeployState -eq 'stalled') { Stop-QueueStall }
+  $patchGate = Get-DeployGateAction $patchDeployState
+  if ($patchGate -eq 'pending') {
+    Write-Host "AFVENTER: deploy-verifikation for patch notes-commit $short er ikke faerdig. Ingen naeste merge." -ForegroundColor Yellow
+    exit 75
+  }
+  if ($patchGate -ne 'continue') {
+    Write-Host "STOP: deploy-verifikation for patch notes-commit $short er $patchDeployState. Ingen naeste merge uden positivt bevis." -ForegroundColor Red
+    exit 1
+  }
+  Write-Host "  [ok] patch notes-commit ${short}: patch notes-CI + deploy-verifikation groenne." -ForegroundColor Green
 }
 
 # #7587: tog-markoer (.claude/run/merge-queue-active.json, scripts/merge-queue-active-marker.mjs),
@@ -923,19 +992,107 @@ $script:trainNeedsRailway = $false
 $script:updated = @{}
 $script:skipped = @()
 
-function Test-RequiredCheckFailed([int]$number) {
-  # Et AFSLUTTET roedt paakraevet check (ikke afventende eller manglende).
-  $json = Invoke-GhWithRetry @('pr', 'checks', "$number", '--repo', $Repo, '--required', '--json', 'name,bucket') -TolerateFailure
-  if (-not $json) { return $false }
-  try { return [bool](@((($json -join "") | ConvertFrom-Json) | Where-Object { $_.bucket -eq 'fail' }).Count -gt 0) } catch { return $false }
+# Kun ét forsøg per tog, også hvis GitHubs asynkrone svar er tvetydigt.
+$script:frontPr = 0
+$script:branchUpdateAttempted = $false
+$script:branchUpdateSlot = $null
+$script:branchUpdateSlotLogged = $false
+
+function Test-RequiredCheckFailedBecauseBehind([int]$number, [string]$head) {
+  # BEHIND alene fortæller intet om årsagen til et rødt check.
+  $snapshot = Get-PrCheckSnapshot $number $head -RequiredOnly
+  if (-not $snapshot) { return $false }
+  foreach ($check in $snapshot.required) {
+    if ($check.bucket -ne 'fail' -or $check.state -ne 'FAILURE' -or $check.link -notmatch '/actions/runs/\d+/job/(\d+)$') { continue }
+    $jobId = $Matches[1]
+    $checkRunUrl = (Invoke-GhWithRetry @('api', "repos/$Repo/actions/jobs/$jobId", '--jq', '.check_run_url') -TolerateFailure) -join ''
+    if ($checkRunUrl -notmatch ("^https://api\.github\.com/repos/" + [regex]::Escape($Repo) + "/check-runs/(\d+)$")) { continue }
+    $checkRunId = $Matches[1]
+    $details = Invoke-GhWithRetry @('api', "repos/$Repo/check-runs/$checkRunId", '--jq', '{head_sha,name,conclusion,title:.output.title}') -TolerateFailure
+    if (-not $details) { continue }
+    try { $run = ($details -join '') | ConvertFrom-Json -ErrorAction Stop } catch { continue }
+    if ($run.head_sha -eq $head -and $run.name -eq $check.name -and $run.conclusion -eq 'failure' -and
+        $run.title -match '^Branch is (behind|out of date with) the base branch\.?$') { return $true }
+  }
+  return $false
 }
 
-function Invoke-PrUpdateBehind([int]$number) {
-  # Opdaterer EEN PR med main og bestiller Codex paa det nye hoved. Returnerer $true hvis opdateret.
-  Write-Host "  PR #$number fejler et paakraevet check og er bagud for main: opdaterer kun denne PR med main." -ForegroundColor Yellow
-  $out = Invoke-GhWithRetry @('pr', 'update-branch', "$number", '--repo', $Repo) -TolerateFailure
-  if (-not $out -and $LASTEXITCODE -ne 0) { return $false }
-  Invoke-GhWithRetry @('pr', 'comment', "$number", '--repo', $Repo, '--body', '@codex review') -TolerateFailure | Out-Null
+function Test-BranchUpdateSlotOpen([scriptblock]$Now = { Get-Date }) {
+  # Shared across worktrees and read under the queue lock. Legacy reservations age from the file mtime.
+  if (-not $script:branchUpdateSlot) { return $false }
+  if (-not (Test-Path -LiteralPath $script:branchUpdateSlot)) { return $true }
+  $open = $false
+  $label = 'ukendt PR'
+  $expiryText = 'ukendt udløb'
+  try {
+    $prior = $null
+    try { $prior = Get-Content -LiteralPath $script:branchUpdateSlot -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop } catch { }
+    if ($prior -and $prior.PSObject.Properties['number'] -and $prior.number -gt 0) { $label = "PR #$($prior.number)" }
+    $expires = $null
+    if ($prior -and $prior.PSObject.Properties['expiresAt']) {
+      try { $expires = [datetimeoffset]$prior.expiresAt } catch { }
+    }
+    if (-not $expires) {
+      $expires = ([datetimeoffset](Get-Item -LiteralPath $script:branchUpdateSlot -ErrorAction Stop).LastWriteTimeUtc).AddHours(2)
+    }
+    $expiryText = 'udløber ' + $expires.UtcDateTime.ToString('yyyy-MM-dd HH:mm:ss') + ' UTC'
+    if ([datetimeoffset](& $Now) -ge $expires) { $open = $true; return $true }
+    if (-not $prior -or $prior.repo -ne $Repo -or $prior.number -le 0 -or $prior.head -notmatch '^[0-9a-f]{40}$') { return $false }
+    $json = Invoke-GhWithRetry @('pr', 'view', "$($prior.number)", '--repo', $Repo, '--json', 'state,headRefOid') -TolerateFailure
+    if (-not $json) { return $false }
+    $pr = ($json -join '') | ConvertFrom-Json -ErrorAction Stop
+    if ($pr.state -in @('CLOSED', 'MERGED')) { $open = $true; return $true }
+    if ($pr.state -ne 'OPEN' -or $pr.headRefOid -notmatch '^[0-9a-f]{40}$' -or $pr.headRefOid -eq $prior.head) { return $false }
+    $snapshot = Get-PrCheckSnapshot $prior.number $pr.headRefOid -RequiredOnly
+    if (-not $snapshot -or -not $prior.checks) { return $false }
+    $checks = @($snapshot.required)
+    if (@($checks | Where-Object { $_.bucket -notin @('pass', 'fail', 'skipping', 'cancel') }).Count -gt 0) { return $false }
+    foreach ($name in $prior.checks) {
+      if ($name -notin @($checks | ForEach-Object { $_.name })) { return $false }
+    }
+    $head = (Invoke-GhWithRetry @('pr', 'view', "$($prior.number)", '--repo', $Repo, '--json', 'headRefOid', '--jq', '.headRefOid') -TolerateFailure) -join ''
+    $open = ($head -eq $pr.headRefOid)
+    return $open
+  } catch { return $false }
+  finally {
+    if (-not $open -and -not $script:branchUpdateSlotLogged) {
+      Write-Host "  vagt: branch-opdateringspladsen er optaget af $label ($expiryText)." -ForegroundColor Yellow
+      $script:branchUpdateSlotLogged = $true
+    }
+  }
+}
+
+function Invoke-PrUpdateBehind([int]$number, [string]$head, [scriptblock]$Now = { Get-Date }) {
+  $viewJson = Invoke-GhWithRetry @('pr', 'view', "$number", '--repo', $Repo, '--json', 'baseRefName,headRefOid,isDraft,mergeStateStatus,state') -TolerateFailure
+  if (-not $viewJson) { return $false }
+  try { $pr = ($viewJson -join '') | ConvertFrom-Json -ErrorAction Stop } catch { return $false }
+  if ($pr.baseRefName -ne 'main' -or $pr.headRefOid -ne $head -or $pr.isDraft -ne $false -or
+      $pr.mergeStateStatus -ne 'BEHIND' -or $pr.state -ne 'OPEN') { return $false }
+
+  # Reservér før GitHub-kaldet. 202 betyder kun at GitHub har modtaget anmodningen.
+  $json = Invoke-GhWithRetry @('pr', 'checks', "$number", '--repo', $Repo, '--required', '--json', 'name') -TolerateFailure
+  if (-not $json) { return $false }
+  try {
+    $required = @(($json -join '') | ConvertFrom-Json -ErrorAction Stop | ForEach-Object { $_.name })
+    if (-not $required) { return $false }
+    @{ repo = $Repo; number = $number; head = $head; checks = $required; expiresAt = ([datetimeoffset](& $Now)).ToUniversalTime().AddHours(2).ToString('o') } | ConvertTo-Json -Compress |
+      Set-Content -LiteralPath $script:branchUpdateSlot -Encoding utf8 -ErrorAction Stop
+  } catch {
+    Write-Warning "Branch-opdatering stoppet: reservationen kunne ikke gemmes."
+    return $false
+  }
+  Write-Host "  PR #$number fejler et paakraevet check paa grund af branch-drift. Opdaterer kun denne PR." -ForegroundColor Yellow
+  $response = & gh api --method PUT "repos/$Repo/pulls/$number/update-branch" -f "expected_head_sha=$head" --include 2>$null
+  $status = $response | Where-Object { $_ -match '^HTTP/\S+ \d{3}\b' } | Select-Object -Last 1
+  if ($status -match '^HTTP/\S+ 4\d{2}\b') {
+    Remove-Item -LiteralPath $script:branchUpdateSlot -ErrorAction Stop
+    Write-Warning "GitHub afviste branch-opdateringen ($status)."
+    return $false
+  }
+  if (-not $status -or $status -notmatch '^HTTP/\S+ 202\b') {
+    Write-Warning "GitHub bekraeftede ikke branch-opdateringen. Reservationen bevares, indtil tilstanden er verificeret."
+    return $false
+  }
   $script:updated["$number"] = $true
   return $true
 }
@@ -945,13 +1102,22 @@ function Wait-PrGreen([int]$number, [int]$Minutes, [scriptblock]$Now = { Get-Dat
   # Uret og pausen injiceres (hard rule 16, Codex P1 #7104), saa timeout kan testes.
   $deadline = (& $Now).AddMinutes($Minutes)
   $last = Get-PrPlanEntry $number
+  $updatedFrom = $null
   while ($last.checksExit -ne 0 -and (& $Now) -lt $deadline) {
-    if (-not $NoUpdateBehind -and -not $script:updated.ContainsKey("$number") -and $last.mergeState -eq 'BEHIND' -and (Test-RequiredCheckFailed $number)) {
-      [void](Invoke-PrUpdateBehind $number)
+    if (-not $NoUpdateBehind -and -not $script:branchUpdateAttempted -and $script:frontPr -eq $number -and
+        -not $script:updated.ContainsKey("$number") -and $last.mergeState -eq 'BEHIND' -and
+        $last.headSha -match '^[0-9a-f]{40}$' -and (Test-BranchUpdateSlotOpen -Now $Now) -and
+        (Test-RequiredCheckFailedBecauseBehind $number $last.headSha)) {
+      $script:branchUpdateAttempted = $true
+      if (Invoke-PrUpdateBehind $number $last.headSha -Now $Now) { $updatedFrom = $last.headSha }
     }
     Write-Host "  venter paa PR #$number ($($last.checksSummary)), hoejst til $($deadline.ToString('HH:mm'))..." -ForegroundColor DarkGray
     & $Pause 60
     $last = Get-PrPlanEntry $number
+    if ($updatedFrom -and $last.headSha -match '^[0-9a-f]{40}$' -and $last.headSha -ne $updatedFrom) {
+      Invoke-GhWithRetry @('pr', 'comment', "$number", '--repo', $Repo, '--body', '@codex review') -TolerateFailure | Out-Null
+      $updatedFrom = $null
+    }
   }
   return $last
 }
@@ -1020,15 +1186,47 @@ function Close-OpenTrain {
 
   Write-Host "  [ok] $batchLabel faerdig - klar til naeste i koeen." -ForegroundColor Green
   # #7587 punkt 6: foerst nu er toget verificeret. Fail-soft (ogsaa hvis funktionen mangler).
-  try { Invoke-TrainCloseOut -Entries $closeOutEntries -DeployVerified $closeOutDeploys }
+  $patchNotesSha = $null
+  try { $patchNotesSha = Invoke-TrainCloseOut -Entries $closeOutEntries -DeployVerified $closeOutDeploys }
   catch { Write-Host '  (close-out kunne ikke startes; merget er stadig verificeret.)' -ForegroundColor DarkYellow }
+  # #8346: nyt patch notes-commit = datatest + deploy-verifikation foer koeen gaar videre.
+  if ($patchNotesSha) { Confirm-PatchNotesCommit $patchNotesSha }
   # #7585: loesrevet auto-bevis (dry-run foerste uge) for togets PR'er efter close-out. Fail-soft, ingen ventetid, gater aldrig koeen.
   try { $proofPrs = (@($closeOutEntries | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_.number }) -join ','); if ($proofPrs) { Start-Process -FilePath node -ArgumentList @((Join-Path $PSScriptRoot 'til-doers-proof.mjs'), 'run', '--pr', $proofPrs, '--dry-run', '--repo', $Repo) -WindowStyle Hidden | Out-Null } } catch {}
 }
 
+# CI-plan trin 1 (ejer 17/11): kun EEN koe ad gangen, haandhaevet i koden (ikke kun en
+# hukommelses-regel). 16/11 blokerede manuelle koeer auto-toget i timevis, og to samtidige
+# koeer genstarter hinandens CI. En levende markoer fra en anden proces = stop foer noget merges.
+# Codex P2 (#8330): markoeren TAGES atomisk (`acquire` laeser, afviser en levende ejer og
+# skriver i eet trin under en fil-laas), saa to koeer der starter samtidig ikke begge kommer
+# ind. Uden bevist ejerskab merges intet (fail-closed). -DryRun tager ingen markoer.
+if (-not $DryRun) {
+  $acquireOut = @()
+  $acquireExit = 4
+  try {
+    $acquireOut = @(& node $script:ActiveMarkerScript acquire --prs ($PrNumbers -join ',') --pid "$PID" 2>&1 | ForEach-Object { "$_" })
+    $acquireExit = $LASTEXITCODE
+  } catch { $acquireExit = 4 }
+  $acquireMsg = ($acquireOut -join ' ').Trim()
+  if ($acquireExit -eq 3) {
+    Write-Host "STOP: en anden merge-koe koerer allerede ($acquireMsg). Vent til den er faerdig; koer aldrig to koeer samtidig." -ForegroundColor Red
+    exit 3
+  }
+  if ($acquireExit -ne 0) {
+    Write-Host "STOP: koe-markoeren kunne ikke tages ($acquireMsg). Intet merges; koer koeen igen." -ForegroundColor Red
+    exit 1
+  }
+}
 # #7587: markoeren lever fra foerste merge-forsoeg til koeen slutter; finally (nederst) fjerner den ogsaa ved STOP/exit.
-Invoke-ActiveMarker @('start', '--prs', ($PrNumbers -join ','))
 try {
+if (-not $DryRun) {
+  $commonDir = & git -C $PSScriptRoot rev-parse --path-format=absolute --git-common-dir
+  if ($LASTEXITCODE -eq 0 -and $commonDir) {
+    $script:branchUpdateSlot = Join-Path $commonDir 'merge-queue-branch-update.json'
+    [void](Test-BranchUpdateSlotOpen)
+  }
+}
 for ($idx = 0; $idx -lt $plan.Count; $idx++) {
   $entry = $plan[$idx]
   $n = $entry.number
@@ -1075,8 +1273,15 @@ for ($idx = 0; $idx -lt $plan.Count; $idx++) {
 
   $fresh = Get-PrPlanEntry $n
   # Codex P1 (#7657): hovedet skal vaere det, kalderen vurderede; ellers merges et ikke-godkendt commit.
-  if ($ExpectHead -and $fresh.headSha -ne $ExpectHead) {
-    Write-Host "STOP: PR #$n har hoved $($fresh.headSha) - ikke det godkendte $ExpectHead. Intet merges." -ForegroundColor Red
+  # Samlet tog (#8331): kun den PR springes over; resten af toget fortsaetter (-StopOnRedPr = STOP).
+  $expectedHead = $ExpectHeads["$n"]
+  if ($expectedHead -and $fresh.headSha -ne $expectedHead) {
+    if (-not $StopOnRedPr -and -not $DryRun) {
+      Write-Host "SKIP: PR #$n har hoved $($fresh.headSha) - ikke det godkendte $expectedHead. Den merges ikke; koeen fortsaetter." -ForegroundColor Yellow
+      $script:skipped += $n
+      continue
+    }
+    Write-Host "STOP: PR #$n har hoved $($fresh.headSha) - ikke det godkendte $expectedHead. Intet merges." -ForegroundColor Red
     Exit-Queue 1
   }
   # #7628: konflikt KUN i TS-baseline-filerne loeses af modulet (exit 0); alt andet = uaendret adfaerd.
@@ -1097,7 +1302,9 @@ for ($idx = 0; $idx -lt $plan.Count; $idx++) {
     # Codex P1 #7104: et aabent tog lukkes (CI + deploy) foer der ventes paa en udskudt PR,
     # saa en ny merge aldrig lander oven paa en uverificeret eller roed main.
     if ($script:batchMerged.Count -gt 0) { Close-OpenTrain }
-    $fresh = Wait-PrGreen $n $WaitPendingMinutes
+    $script:frontPr = $n
+    try { $fresh = Wait-PrGreen $n $WaitPendingMinutes }
+    finally { $script:frontPr = 0 }
     if ($fresh.checksExit -ne 0) {
       Write-Host "SKIP: PR #$n er ikke groen efter $WaitPendingMinutes min ($($fresh.checksSummary)). Springes over; koeen fortsaetter." -ForegroundColor Red
       $script:skipped += $n
@@ -1125,6 +1332,12 @@ for ($idx = 0; $idx -lt $plan.Count; $idx++) {
   # (hvad SIDSTE merge-SHA faar verificeret) maa kun bygge paa den friske diff.
   $entryNeedsRailway = [bool]($entry.needRailway -or $fresh.needRailway)
   $coversTrain = ((-not $script:batchVercel) -or [bool]$fresh.touchesVercel) -and ((-not $script:trainNeedsRailway) -or [bool]$fresh.needRailway)
+  if ($DryRun -and $script:dryBatchSize -gt 0 -and ($entrySolo -or -not $coversTrain)) {
+    Write-Host "  [dry-run] ville lukke toget foer PR #$n og verificere dets deploy-maal." -ForegroundColor DarkGray
+    $script:dryBatchSize = 0; $script:trainDeploys = 0; $script:trainNeedsRailway = $false
+    $script:batchRailway = $false; $script:batchBackend = $false; $script:batchVercel = $false
+    $batchWithNext = Test-MergeWithNext ([bool]$NoBatch) $idx $plan.Count 0 $MaxBatch
+  }
   if (-not $DryRun -and $script:batchMerged.Count -gt 0 -and ($entrySolo -or -not $coversTrain)) {
     Write-Host "  PR #$n $(if ($entrySolo) { 'koerer alene (migration/motor)' } else { 'daekker ikke togets deploy-maal' }): lukker det aabne tog foerst." -ForegroundColor DarkYellow
     Close-OpenTrain
@@ -1134,22 +1347,28 @@ for ($idx = 0; $idx -lt $plan.Count; $idx++) {
   if ($entryDeploys) { $script:trainDeploys++ }
 
   if ($DryRun) {
+    try { Protect-StackedPullRequests -Number $n -Repo $Repo -ExpectedHead $fresh.headSha -Preview -PreviewBases $script:stackedPreviewBases }
+    catch {
+      Write-Host "STOP: Stablede PR'er kunne ikke kontrolleres for #$n. Ingen merge; kontroller base-relationerne." -ForegroundColor Red
+      Exit-Queue 1
+    }
     Write-Host "  [dry-run] ville merge nu: gh pr merge $n --squash --delete-branch --admin" -ForegroundColor DarkGray
     # #7587: forhaandsvisning af close-out efter verifikation (read-only, --dry-run).
-    try { Invoke-TrainCloseOut -Entries @([pscustomobject]@{ number = $n; sha = $null }) }
+    try { $null = Invoke-TrainCloseOut -Entries @([pscustomobject]@{ number = $n; sha = $null }) }
     catch { Write-Host '  (close-out-forhaandsvisning kunne ikke startes.)' -ForegroundColor DarkYellow }
     if ($entryRailway) { $script:batchRailway = $true }
     if ($entryBackend) { $script:batchBackend = $true }
     if ($entryVercel) { $script:batchVercel = $true }
+    if ($entryNeedsRailway) { $script:trainNeedsRailway = $true }
     if ($batchWithNext) {
       $script:dryBatchSize++
       Write-Host "  [dry-run] ville merge videre uden at vente; CI (main) og evt. Deploy verify ventes EEN gang efter raekken (maks $MaxBatch)." -ForegroundColor DarkGray
     } elseif ($script:batchBackend -or $script:batchRailway -or $script:batchVercel) {
       Write-Host "  [dry-run] sidste i raekken: ville vente paa CI (main) + 'Deploy verify' for hele raekken." -ForegroundColor DarkGray
-      $script:dryBatchSize = 0; $script:trainDeploys = 0; $script:batchRailway = $false; $script:batchBackend = $false; $script:batchVercel = $false
+      $script:dryBatchSize = 0; $script:trainDeploys = 0; $script:trainNeedsRailway = $false; $script:batchRailway = $false; $script:batchBackend = $false; $script:batchVercel = $false
     } else {
       Write-Host "  [dry-run] ville derefter vente paa CI (main) + mindst $MinWaitMinutesNoBackend min (roerer ikke backend/)." -ForegroundColor DarkGray
-      $script:dryBatchSize = 0; $script:trainDeploys = 0; $script:batchRailway = $false; $script:batchVercel = $false
+      $script:dryBatchSize = 0; $script:trainDeploys = 0; $script:trainNeedsRailway = $false; $script:batchRailway = $false; $script:batchVercel = $false
     }
     continue
   }
@@ -1158,6 +1377,13 @@ for ($idx = 0; $idx -lt $plan.Count; $idx++) {
   if ($script:queueStall) { Stop-QueueStall }
   if ($failedRuns.Count -gt 0) {
     Write-Host "STOP: en tidligere overdraget Deploy verify-koersel er ikke groen: $($failedRuns -join ', '). Se koerslen og PR-kommentaren foer naeste merge." -ForegroundColor Red
+    Exit-Queue 1
+  }
+  # #7911: preserve children before the parent branch can be deleted. Final
+  # tick-window/HEAD/check guards below also cover time spent retargeting.
+  try { Protect-StackedPullRequests -Number $n -Repo $Repo -ExpectedHead $fresh.headSha }
+  catch {
+    Write-Host "STOP: Stablede PR'er kunne ikke sikres for #$n. Intet parent-merge; genlaes boernenes baser foer genforsoeg." -ForegroundColor Red
     Exit-Queue 1
   }
   # Codex P2 (#6861 runde 3): ventetiden paa release checks kan flytte merget
@@ -1173,8 +1399,8 @@ for ($idx = 0; $idx -lt $plan.Count; $idx++) {
   }
   # Codex P1 (#7657): sidste vagt lige foer merge - et push under Wait-PrGreen eller en
   # baseline-loesning maa aldrig merge et andet hoved end det, kalderen godkendte.
-  if ($ExpectHead -and $recheck.headSha -ne $ExpectHead) {
-    Write-Host "STOP: PR #$n har hoved $($recheck.headSha) lige foer merge - ikke det godkendte $ExpectHead. Intet merges." -ForegroundColor Red
+  if ($expectedHead -and $recheck.headSha -ne $expectedHead) {
+    Write-Host "STOP: PR #$n har hoved $($recheck.headSha) lige foer merge - ikke det godkendte $expectedHead. Intet merges." -ForegroundColor Red
     Exit-Queue 1
   }
   Write-Host "  Merger: gh pr merge $n --squash --delete-branch --admin"
@@ -1235,7 +1461,7 @@ for ($idx = 0; $idx -lt $plan.Count; $idx++) {
   $script:batchShas += $sha
   # #7587: merge-SHA i markoeren + SHA-kommentar STRAKS (verifikation afventer; Close-OpenTrain opdaterer den).
   Invoke-ActiveMarker @('merged', '--pr', "$n", '--sha', $sha)
-  try { Invoke-TrainCloseOut -Entries @([pscustomobject]@{ number = $n; sha = $sha }) -Phase 'merged' } catch {}
+  try { $null = Invoke-TrainCloseOut -Entries @([pscustomobject]@{ number = $n; sha = $sha }) -Phase 'merged' } catch {}
   $script:trainEntries += [pscustomobject]@{ number = $n; sha = $sha; needsMigration = [bool]($entry.needsMigration -or $fresh.needsMigration); touchesBackend = [bool]$entryBackend; touchesRailway = [bool]$entryRailway; touchesVercel = [bool]($entry.touchesVercel -or $fresh.touchesVercel) }
   if ($entryRailway) { $script:batchRailway = $true }
   if ($entryBackend) { $script:batchBackend = $true }

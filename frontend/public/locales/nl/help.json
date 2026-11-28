@@ -42,6 +42,10 @@
     },
     "board": {
       "label": "Bestuur",
+      "afterBreak": {
+        "title": "Een nieuwe start na een pauze",
+        "text": "Wanneer je club terugkeert na een pauze, trekt het bestuur de straffen van vóór je vertrek in. Het bestuur beoordeelt je club pas weer in het volgende seizoen."
+      },
       "whatBoard": {
         "title": "Wat doet het bestuur?",
         "text": "Het bestuur stelt doelen voor je team en volgt je seizoen live: de tevredenheid wordt nu na elk koersweekend bijgewerkt (hij beweegt maximaal 5 punten per weekend) richting wat een volledige seizoensbeoordeling zou geven. De tevredenheid bepaalt je sponsormodifier, oftewel hoeveel van de sponsorinkomsten wordt uitbetaald, en de modifier volgt de tevredenheid live. Harde gevolgen (salarisplafond, contracteerbeperking, gedwongen verkoop) worden alleen op twee voorspelbare controlemomenten beoordeeld: halverwege het seizoen en aan het eind van het seizoen. Je kunt niet worden ontslagen; gevolgen zijn gradueel en altijd voorspelbaar. Je kunt dit koers voor koers volgen in de plandetails op de pagina Bestuur, waar een weekend-voor-weekendgeschiedenis laat zien of de tevredenheid steeg of daalde en welk doelgebied daarvoor zorgde."
@@ -225,6 +229,10 @@
       "squadAndAuctions": {
         "title": "Selectiegrootte en veilingen",
         "text": "Selectielimieten gelden nog steeds per divisie. Actieve veilingen waarin je aan de leiding staat, reserveren zowel saldo als een mogelijke selectieplek, dus je kunt niet in meer veilingen leiden dan je selectie kan bevatten."
+      },
+      "availableBalance": {
+        "title": "Beschikbaar saldo",
+        "text": "Je beschikbare saldo is wat je kunt uitgeven na aftrek van het bedrag dat vastzit in je winnende biedingen en actieve automatische biedingen."
       }
     },
     "transfers": {
@@ -240,6 +248,10 @@
       "sellOnTransferList": {
         "title": "Verkopen via de transferlijst",
         "text": "Je kunt je eigen renners voor een vaste vraagprijs te koop zetten, vanuit Mijn team of rechtstreeks vanaf de profielpagina van de renner. Zolang een renner op de lijst staat, kun je de vraagprijs op elk moment aanpassen of de aanbieding verwijderen, zowel vanaf de pagina Transfers als vanaf het profiel van de renner. Kopers kunnen de markt sorteren of filteren op vraagprijs, naast sorteren op nieuwste aanbiedingen."
+      },
+      "autoAcceptPrice": {
+        "title": "Auto-accepteerprijs: een bod op jouw prijs start een veiling",
+        "text": "Als je een renner te koop zet, kun je ook een optionele auto-accepteerprijs instellen, minstens even hoog als de vraagprijs. Als je een auto-accepteerprijs ziet, kun je daaronder onderhandelen of een openbare veiling starten door die prijs of meer te bieden: de koper kiest de duur (30 minuten tot 24 uur actieve tijd, 08-24) en ziet het exacte eindtijdstip, en andere managers kunnen meebieden. De verkoop is bindend voor jou. Zolang een bod leidt, wordt het bedrag gereserveerd en afgetrokken van wat je aan andere aankopen kunt besteden. Een gewijzigde prijs maakt bestaande biedingen nooit tot een veiling, maar als de auto-accepteerprijs voor de koper zichtbaar is, kan een lopende onderhandeling op of boven de nieuwe prijs niet meer worden geaccepteerd: de koper moet de veiling vanaf de advertentie starten. Dit werkt voor al je renners, ook academie-, U23- en juniorrenners. Een academierenner die zo wordt verkocht, gaat naar de seniorenselectie van de koper."
       },
       "bulkEditPrices": {
         "title": "Veel prijzen tegelijk aanpassen",
@@ -279,6 +291,10 @@
       "midRaceTransfers": {
         "title": "Transfers tijdens een lopende etappekoers",
         "text": "Als een renner wordt verhandeld (transfer, ruil of veiling) terwijl hij halverwege een lopende etappekoers zit, worden de deal en de betaling direct afgerond, maar hij rijdt de koers uit voor zijn verkopende team en sluit zich direct na de finish bij zijn nieuwe team aan. Zijn profiel toont ondertussen het komende team, en hij kan niet opnieuw worden verhandeld tot de overgang is voltooid. Koersen die nog niet zijn begonnen, worden niet geraakt: de renner verhuist direct. Een koersdag die al voor het vorige team is gebruikt, blijft na de overgang bezet. Hij kan zich inschrijven voor koersen op latere koersdagen."
+      },
+      "midRaceTransfersEscrow": {
+        "title": "Transfers tijdens een lopende etappekoers",
+        "text": "Als een renner wordt verhandeld (transfer, ruil of veiling) terwijl hij halverwege een lopende etappekoers zit, betaalt de koper direct, maar het geld van de verkoper staat vast tot de renner van ploeg wisselt. Hij rijdt de koers uit voor zijn verkopende team en sluit zich direct na de finish bij zijn nieuwe team aan, en op dat moment wordt het geld aan de verkoper uitbetaald. Tot dan staat het bedrag als vast onder het saldo en bij Financiën onder Vast tot de ploegwissel. Zijn profiel toont ondertussen het komende team, en hij kan niet opnieuw worden verhandeld tot de overgang is voltooid. Wordt hij vrijgegeven voordat hij van ploeg wisselt, dan krijgt de koper het geld terug. Koersen die nog niet zijn begonnen, worden niet geraakt: de renner verhuist en de verkoper wordt direct betaald. Een koersdag die al voor het vorige team is gebruikt, blijft na de overgang bezet. Hij kan zich inschrijven voor koersen op latere koersdagen."
       },
       "negotiation": {
         "title": "Heen-en-weer onderhandelen",
@@ -681,283 +697,283 @@
             "Type en kenmerk"
           ],
           [
-            "Tour des Volcans d'Auvergne (Div. 1)",
+            "Tour des Volcans d'Auvergne (Divisie 1)",
             "Klimkoers · Bergaankomst op Puy de Chalardès"
           ],
           [
-            "La Course au Soleil (Div. 1)",
+            "La Course au Soleil (Divisie 1)",
             "Allround · Bergaankomst op Col de la Brasque + vlakke tijdrit"
           ],
           [
-            "Tour of South Australia (Div. 1)",
+            "Tour of South Australia (Divisie 1)",
             "Klimkoers · Bergaankomst op Mount Kerrawong"
           ],
           [
-            "Tour du Hedjaz (Div. 1)",
+            "Tour du Hedjaz (Divisie 1)",
             "Sprintkoers · Helling: Aqabat Nuwayma"
           ],
           [
-            "Giro delle Alpi Orientali (Div. 1)",
+            "Giro delle Alpi Orientali (Divisie 1)",
             "Bergen eerst · Bergaankomst op Monte Zoncolaro"
           ],
           [
-            "Tour de la Haute-Savoie (Div. 1)",
+            "Tour de la Haute-Savoie (Divisie 1)",
             "Gravelkoers · Gravelstrook: Piste des Aravis Blanches + gravelstrook: Chemin du Plan-Bois in de laatste etappe"
           ],
           [
-            "Volta Catalana (Div. 1)",
+            "Volta Catalana (Divisie 1)",
             "Heuvelkoers · Aankomst bergop op Coll de Montbrú"
           ],
           [
-            "Vuelta al Alto Aragón (Div. 1)",
+            "Vuelta al Alto Aragón (Divisie 1)",
             "Sprintkoers · Helling: Alto de Monegrillo"
           ],
           [
-            "Tour de la Vistule (Div. 1)",
+            "Tour de la Vistule (Divisie 1)",
             "Klimkoers · Bergaankomst op Wierch Sokolnicki"
           ],
           [
-            "La Corsa dei Due Mari (Div. 1)",
+            "La Corsa dei Due Mari (Divisie 1)",
             "Allround · Bergaankomst op Monte Sassotorto + heuvelachtige tijdrit"
           ],
           [
-            "Vuelta Vasca (Div. 1)",
+            "Vuelta Vasca (Divisie 1)",
             "Heuvelkoers · Aankomst bergop op Alto de Mendibeltz in de laatste etappe"
           ],
           [
-            "Ronde van Noord-Frankrijk (Div. 1)",
+            "Ronde van Noord-Frankrijk (Divisie 1)",
             "Kasseien/Benelux · Kasseistrook: Pavé du Moulin-Brûlé + kasseistrook: Chemin des Quatre-Vents in de laatste etappe"
           ],
           [
-            "Tour du Léman (Div. 1)",
+            "Tour du Léman (Divisie 1)",
             "Tijdritkoers · Proloog + heuvelachtige tijdrit in de laatste etappe"
           ],
           [
-            "Tour des Émirats (Div. 2)",
+            "Tour des Émirats (Divisie 2)",
             "Allround · Bergaankomst op Jebel Hafira"
           ],
           [
-            "Vuelta a Sierra Nevada (Div. 2)",
+            "Vuelta a Sierra Nevada (Divisie 2)",
             "Klimkoers · Bergaankomst op Alto de la Veletilla"
           ],
           [
-            "Vuelta a los Pirineos (Div. 2)",
+            "Vuelta a los Pirineos (Divisie 2)",
             "Klimkoers · Bergaankomst op Port de Peyrafita"
           ],
           [
-            "Giro dell'Appennino Ligure (Div. 2)",
+            "Giro dell'Appennino Ligure (Divisie 2)",
             "Heuvelkoers · Helling: Salita di Monte Ravàro"
           ],
           [
-            "Tour du Massif des Vosges (Div. 2)",
+            "Tour du Massif des Vosges (Divisie 2)",
             "Bergen eerst · Bergaankomst op Ballon des Belles-Fées"
           ],
           [
-            "Tour des Grandes Alpes (Div. 2)",
+            "Tour des Grandes Alpes (Divisie 2)",
             "Klimkoers · Bergaankomst op Col de la Madelonne"
           ],
           [
-            "Tour of South China (Div. 2)",
+            "Tour of South China (Divisie 2)",
             "Sprintkoers · Helling: Qingluo Ridge"
           ],
           [
-            "Giro della Sila (Div. 2)",
+            "Giro della Sila (Divisie 2)",
             "Heuvelkoers · Helling: Salita di Monte Botterello"
           ],
           [
-            "Tour du Tyrol (Div. 2)",
+            "Tour du Tyrol (Divisie 2)",
             "Bergen eerst · Bergaankomst op Hochtaler Joch"
           ],
           [
-            "Tour d'Anatolie (Div. 2)",
+            "Tour d'Anatolie (Divisie 2)",
             "Sprintkoers · Helling: Karakaya Tepesi"
           ],
           [
-            "Tour du Danube (Div. 2)",
+            "Tour du Danube (Divisie 2)",
             "Kasseien/Benelux · Kasseistrook: Pflasterweg Donauleiten + kasseistrook: Alte Treppelstraße in de laatste etappe"
           ],
           [
-            "Vuelta a Somiedo (Div. 2)",
+            "Vuelta a Somiedo (Divisie 2)",
             "Allround · Bergaankomst op Alto de Valdecuerna + vlakke tijdrit"
           ],
           [
-            "Giro dell'Irpinia (Div. 2)",
+            "Giro dell'Irpinia (Divisie 2)",
             "Heuvelkoers · Aankomst bergop op Muro di Montevergello in de laatste etappe"
           ],
           [
-            "Tour Wallon (Div. 2)",
+            "Tour Wallon (Divisie 2)",
             "Kasseien/Benelux · Kasseistrook: Pavés de Thieumont + kasseistrook: Chemin de la Hulpière in de laatste etappe"
           ],
           [
-            "Giro dell'Alta Valtellina (Div. 2)",
+            "Giro dell'Alta Valtellina (Divisie 2)",
             "Allround · Bergaankomst op Passo della Gaviola + heuvelachtige tijdrit"
           ],
           [
-            "Rundfahrt der Hohen Tauern (Div. 2)",
+            "Rundfahrt der Hohen Tauern (Divisie 2)",
             "Tijdritkoers · Proloog + heuvelachtige tijdrit in de laatste etappe"
           ],
           [
-            "Tour des Hauts Plateaux (Div. 2)",
+            "Tour des Hauts Plateaux (Divisie 2)",
             "Gravelkoers · Gravelstrook: Piste des Yaks Noirs"
           ],
           [
-            "Danmark Rundt (Div. 2)",
+            "Danmark Rundt (Divisie 2)",
             "Tijdritkoers · Proloog + heuvelachtige tijdrit in de laatste etappe"
           ],
           [
-            "Volta ao Alentejo (Div. 2)",
+            "Volta ao Alentejo (Divisie 2)",
             "Sprintkoers · Helling: Alto de Monsarrinho"
           ],
           [
-            "Vuelta Valenciana (Div. 3)",
+            "Vuelta Valenciana (Divisie 3)",
             "Allround · Bergaankomst op Alto de Xorret del Pinós + vlakke tijdrit"
           ],
           [
-            "Volta Algarvia (Div. 3)",
+            "Volta Algarvia (Divisie 3)",
             "Allround · Bergaankomst op Alto do Malhãozinho + heuvelachtige tijdrit"
           ],
           [
-            "Volta Galega (Div. 3)",
+            "Volta Galega (Divisie 3)",
             "Heuvelkoers · Aankomst bergop op Monte do Castrelo in de laatste etappe"
           ],
           [
-            "Giro della Lucania (Div. 3)",
+            "Giro della Lucania (Divisie 3)",
             "Klimkoers · Bergaankomst op Monte Sirinetto"
           ],
           [
-            "Tour Belge (Div. 3)",
+            "Tour Belge (Divisie 3)",
             "Kasseien/Benelux · Kasseistrook: Kasseiweg van Ronsbeke + kasseistrook: Holle Kasseistraat in de laatste etappe"
           ],
           [
-            "Tour du Larzac (Div. 3)",
+            "Tour du Larzac (Divisie 3)",
             "Gravelkoers · Gravelstrook: Piste des Brebis Grises"
           ],
           [
-            "Vuelta Burgalesa (Div. 3)",
+            "Vuelta Burgalesa (Divisie 3)",
             "Klimkoers · Bergaankomst op Lagunas de Neilón"
           ],
           [
-            "Turul Carpaților (Div. 3)",
+            "Turul Carpaților (Divisie 3)",
             "Bergen eerst · Bergaankomst op Vârful Negruța"
           ],
           [
-            "Volta Portuguesa (Div. 3)",
+            "Volta Portuguesa (Divisie 3)",
             "Allround · Bergaankomst op Alto da Senhora dos Ventos + vlakke tijdrit"
           ],
           [
-            "Tour de l'Yonne (Div. 3)",
+            "Tour de l'Yonne (Divisie 3)",
             "Sprintkoers · Helling: Côte de Vézelière"
           ],
           [
-            "Vuelta a Gredos (Div. 3)",
+            "Vuelta a Gredos (Divisie 3)",
             "Tijdritkoers · Heuvelachtige tijdrit in de laatste etappe"
           ],
           [
-            "Tour Adriatique (Div. 3)",
+            "Tour Adriatique (Divisie 3)",
             "Heuvelkoers · Helling: Uspon na Gradinu"
           ],
           [
-            "Tour de Malaisie (Div. 3)",
+            "Tour de Malaisie (Divisie 3)",
             "Sprintkoers · Helling: Bukit Selasih"
           ],
           [
-            "Tour des Fjords (Div. 3)",
+            "Tour des Fjords (Divisie 3)",
             "Heuvelkoers · Aankomst bergop op Stavnesbakken in de laatste etappe"
           ],
           [
-            "Ronde van Zeeland (Div. 3)",
+            "Ronde van Zeeland (Divisie 3)",
             "Kasseien/Benelux · Kasseistrook: Dijkweg van Oosterhaven"
           ],
           [
-            "Tour de Silésie (Div. 3)",
+            "Tour de Silésie (Divisie 3)",
             "Sprintkoers · Helling: Wzgórze Opolskie"
           ],
           [
-            "Vuelta a los Picos (Div. 4)",
+            "Vuelta a los Picos (Divisie 4)",
             "Klimkoers · Bergaankomst op Lagos de Peñavera"
           ],
           [
-            "Tour de la Somme (Div. 4)",
+            "Tour de la Somme (Divisie 4)",
             "Sprintkoers · Helling: Côte de Bellencourt"
           ],
           [
-            "Ronde van Overijssel (Div. 4)",
+            "Ronde van Overijssel (Divisie 4)",
             "Kasseien/Benelux · Kasseistrook: Kasseiweg van Holterberg"
           ],
           [
-            "Giro del Piceno (Div. 4)",
+            "Giro del Piceno (Divisie 4)",
             "Heuvelkoers · Aankomst bergop op Muro di Castelvento in de laatste etappe"
           ],
           [
-            "Giro del Monferrato (Div. 4)",
+            "Giro del Monferrato (Divisie 4)",
             "Gravelkoers · Gravelstrook: Sterrato delle Vigne Alte"
           ],
           [
-            "Tour de l'Allier (Div. 4)",
+            "Tour de l'Allier (Divisie 4)",
             "Allround · Vlakke tijdrit"
           ],
           [
-            "Vuelta a Navarra Nueva (Div. 4)",
+            "Vuelta a Navarra Nueva (Divisie 4)",
             "Allround · Bergaankomst op Alto de Erroizar + heuvelachtige tijdrit"
           ],
           [
-            "Étoile de Bessèges Mineure (Div. 4)",
+            "Étoile de Bessèges Mineure (Divisie 4)",
             "Tijdritkoers · Heuvelachtige tijdrit in de laatste etappe"
           ],
           [
-            "Tour de la Provence Verte (Div. 4)",
+            "Tour de la Provence Verte (Divisie 4)",
             "Heuvelkoers · Helling: Côte des Baux-Blancs"
           ],
           [
-            "Volta ao Ribatejo (Div. 4)",
+            "Volta ao Ribatejo (Divisie 4)",
             "Sprintkoers · Helling: Alto de Almourinho"
           ],
           [
-            "Giro del Trentino Nuovo (Div. 4)",
+            "Giro del Trentino Nuovo (Divisie 4)",
             "Bergen eerst · Bergaankomst op Monte Bondanello"
           ],
           [
-            "Giro d'Abruzzo Nuovo (Div. 4)",
+            "Giro d'Abruzzo Nuovo (Divisie 4)",
             "Klimkoers · Bergaankomst op Altopiano di Roccaserra"
           ],
           [
-            "Tour du Jura (Div. 4)",
+            "Tour du Jura (Divisie 4)",
             "Allround · Heuvelachtige tijdrit"
           ],
           [
-            "Giro dei Monti Sibillini (Div. 4)",
+            "Giro dei Monti Sibillini (Divisie 4)",
             "Heuvelkoers · Helling: Salita di Forca Rosata"
           ],
           [
-            "Tour de Bretagne Sud (Div. 4)",
+            "Tour de Bretagne Sud (Divisie 4)",
             "Sprintkoers · Helling: Côte de Kerhuel"
           ],
           [
-            "Ronde van Vlaams-Brabant (Div. 4)",
+            "Ronde van Vlaams-Brabant (Divisie 4)",
             "Kasseien/Benelux · Kasseistrook: Kasseistrook van Bertembos + kasseistrook: Holle Weg van Ottenrode in de laatste etappe"
           ],
           [
-            "Tour de l'Ain Nouveau (Div. 4)",
+            "Tour de l'Ain Nouveau (Divisie 4)",
             "Tijdritkoers · Proloog + heuvelachtige tijdrit in de laatste etappe"
           ],
           [
-            "Milano–Riviera (Div. 1)",
+            "Milano–Riviera (Divisie 1)",
             "Monument, vast parcours · Cipressina en Poggio dei Fiori voor de finish"
           ],
           [
-            "De Vlaamse Ronde (Div. 1)",
+            "De Vlaamse Ronde (Divisie 1)",
             "Monument, vast parcours · Oude Kwaremberg en Paterhelling voor de finish, plus kasseistroken"
           ],
           [
-            "L'Enfer du Nord (Div. 1)",
+            "L'Enfer du Nord (Divisie 1)",
             "Monument, vast parcours · Kasseistroken van de Trouée d'Arembourg tot de Carrefour du Chêne"
           ],
           [
-            "La Doyenne des Ardennes (Div. 1)",
+            "La Doyenne des Ardennes (Divisie 1)",
             "Monument, vast parcours · Côte de la Redoutière en Côte de la Roche-aux-Corbeaux, aankomst bergop"
           ],
           [
-            "La Classica d'Autunno (Div. 1)",
+            "La Classica d'Autunno (Divisie 1)",
             "Monument, vast parcours · Madonna del Ghisello, dan Salita di Valtorta en een afdaling naar de finish"
           ]
         ]
@@ -1045,7 +1061,7 @@
           "Elke renner wordt een jaar ouder.",
           "Vorm zakt richting 50: ongeveer 25% van de vorm van elke renner aan het eind van het seizoen gaat mee naar het nieuwe seizoen.",
           "Vermoeidheid gaat voor elke renner terug naar 0.",
-          "Blessures worden NIET gereset. Ze gaan ongewijzigd mee.",
+          "Alle blessures en ziektes worden gewist. Elke renner begint het nieuwe seizoen fit.",
           "Piekplannen worden niet geraakt door de wissel.",
           "Seizoenslonen worden tijdens de wissel betaald. Rennerswaarden worden één keer bijgewerkt, direct nadat de wissel klaar is, en daarna bij de normale zondagse update.",
           "Het nieuwe seizoen begint na een korte pauze tussen de seizoenen, waarover de managers hebben gestemd. De datum van de eerste etappe staat op de koerskalender, dus je hebt tijd om je selecties te kiezen."
@@ -1180,6 +1196,10 @@
     },
     "riders": {
       "label": "Renners",
+      "rankingWins": {
+        "title": "Vergelijk zeges op de rennersranglijst",
+        "text": "Open de rennersranglijst en kies Zeges in de tabel. Klassementszeges zijn eindzeges in rittenkoersen. Klassiekerzeges zijn zeges in eendagskoersen. Het totaal telt ook ritzeges en zeges in het punten-, berg- en jongerenklassement mee. Kies een kolomkop om op die kolom te sorteren."
+      },
       "valueAndPrice": {
         "title": "Waarde en prijs",
         "text": "De marktwaarde van een renner komt uit het waarderingsmodel van het spel: het schat de productie die de renner naar verwachting de rest van zijn carrière levert, afgemeten aan de eigen seizoenskalender van het spel en aangepast voor leeftijd en ontwikkeling. Het is opgebouwd uit dezelfde vaardigheden als de rating op zijn kaart en wordt voor elke renner op dezelfde manier berekend, welk type hij ook is, dus als zijn vaardigheden bewegen, volgt zijn waarde. Jonge talenten dragen waarde voor de seizoenen die voor hen liggen; veteranen worden geprijsd op wat ze nog hebben; de absolute elite van het spel draagt sterrenprijzen ver boven het budget van elk team. De startprijs van een veiling moet minstens gelijk zijn aan de Waarde van de renner. Waarden worden eenmaal per week herberekend, elke zondag vanaf 14:00 Deense tijd, dus de waarde van een renner beweegt in wekelijkse stappen in plaats van dag voor dag. Training verandert zijn vaardigheden meteen; zijn waarde volgt bij de volgende zondagse update. De waarde kan al in de late twintig gaan zakken, voordat een vaardigheid omslaat: ze prijst zijn hele resterende carrière, niet alleen zijn huidige niveau. Een renner die nog op zijn scherpst is, kan zijn waarde toch zien dalen, puur omdat er minder seizoenen over zijn om hem in te verkopen."
@@ -1291,6 +1311,10 @@
         "title": "Wat rennerstype echt betekent",
         "text": "Het primaire en secundaire type van een renner (Klimmer, Sprinter, Klassementsrenner enzovoort) laat zien wat hij op zijn plafond kan worden, niet waar hij vandaag toevallig het best in is. Het wordt eenmaal vastgesteld en blijft de rest van zijn carrière hetzelfde, dus het type van een jonge renner wisselt niet elk seizoen naarmate zijn vaardigheden zich ontwikkelen. Dat is bewust: het type is een talentinschatting, geen vormrapport. Als je wilt weten wie op dit moment het best bij een specifieke koers past, kijk dan naar de geschiktheidsscore op het teamselectiescherm; die wordt vers berekend uit de huidige vaardigheden van elke renner en het terrein van de koers. Type en geschiktheid beantwoorden twee verschillende vragen: type is wie een renner is, geschiktheid is wie vandaag bij deze koers past."
       },
+      "riderTypeXp": {
+        "title": "Wat rennerstype echt betekent",
+        "text": "Het primaire en secundaire type van een renner (Klimmer, Sprinter, Klassementsrenner enzovoort) laat zien waarvoor hij gebouwd is, niet waar hij vandaag toevallig het best in is. Het wordt eenmaal vastgesteld en blijft de rest van zijn carrière hetzelfde, dus het type van een jonge renner wisselt niet elk seizoen naarmate zijn vaardigheden zich ontwikkelen. Dat is bewust: het type is een talentinschatting, geen vormrapport. Als je wilt weten wie op dit moment het best bij een specifieke koers past, kijk dan naar de geschiktheidsscore op het teamselectiescherm; die wordt vers berekend uit de huidige vaardigheden van elke renner en het terrein van de koers. Type en geschiktheid beantwoorden twee verschillende vragen: type is wie een renner is, geschiktheid is wie vandaag bij deze koers past."
+      },
       "typeOverview": {
         "title": "De 8 rennerstypes",
         "text": "Elk type is opgebouwd rond een set specialistische vaardigheden, die het snelst groeien als je ze raakt met de juiste sessie op een Training- of Techniekdag (zie Dagelijkse training). Het brede type klassementsrenner heeft niet één juiste sessie; hij gebruikt er meerdere.",
@@ -1354,13 +1378,17 @@
         "title": "Leeftijd en achteruitgang",
         "text": "Renners houden hun niveau tot en met 30. Vanaf het seizoen daarna gaan hun fysieke vaardigheden en kasseien bij elke seizoenswissel een beetje achteruit, en dat wordt meer naarmate ze verder voorbij de 30 zijn. Techniek, tactiek en de andere mentale vaardigheden gaan nooit achteruit. Koersen remt de achteruitgang af: elke koersdag in het net afgelopen seizoen telt mee, en zware trainingsdagen helpen ook. Een renner met een volledig koersseizoen achter de rug houdt het meeste van zijn benen. Niemand groeit bij de seizoenswissel zelf; je renners ontwikkelen zich via hun dagelijkse training."
       },
+      "agingV2Xp": {
+        "title": "Leeftijd en achteruitgang",
+        "text": "Renners zijn op hun best rond hun dertigste. Daarna wordt het lichaam langzaam ouder: bij elke seizoenswissel gaan zijn fysieke vaardigheden en kasseien een beetje achteruit, en dat wordt meer naarmate hij ouder wordt. Aan het eind van zijn carrière gaan ook techniek, tactiek en de andere mentale vaardigheden een beetje achteruit. Koersen remt dat allemaal af: elke koersdag in het net afgelopen seizoen telt mee, en zware trainingsdagen helpen ook, dus een renner die koerst houdt zijn niveau langer vast. Niemand groeit bij de seizoenswissel zelf; je renners ontwikkelen zich via hun dagelijkse training, en hij verdient dezelfde XP tot laat in zijn carrière, dus een veteraan kan nog steeds beter worden als het werk er is. Deze veroudering begint bij de eerste seizoenswissel nadat de nieuwe XP-ontwikkeling is ingeschakeld; tot dan geldt de eerdere regel."
+      },
       "aiRidersV2": {
         "title": "AI-renners en vrije renners",
         "text": "Renners van AI-ploegen en renners zonder contract ontwikkelen zich niet. Ze worden wel ouder zoals iedereen. Als een van hen bij je ploeg komt, begint hij zich vanaf de volgende dag te ontwikkelen via jouw training."
       },
       "potentialBestRoleEstimate": {
         "title": "Potentieel in het hele spel",
-        "text": "Overal in het spel is het potentieel van een renner één getal op dezelfde schaal als zijn rating, met één woord ernaast: Onzeker, Redelijk of Zeker. Het getal is de schatting van je team van hoe hoog hij kan komen in zijn natuurlijke rol, en het woord zegt hoeveel je erop kunt vertrouwen. Meer blikken, een betere scout en, bij je eigen renners, meer training bij je team maken haar zekerder. Ze beweegt alleen als je team iets nieuws leert, bij de zondagse update of als hij van team wisselt."
+        "text": "Overal in het spel heet het potentieel van een renner Potentieel, met de ondertitel inschatting van de scout. Het wordt getoond als één getal en één woord, bijvoorbeeld Potentieel 74 · Redelijk. Het getal is de schatting van je team van hoe hoog hij kan komen in zijn natuurlijke rol, op dezelfde schaal als zijn rating, en het woord zegt hoeveel je erop kunt vertrouwen: Onzeker, Redelijk of Zeker, waarbij Zeker het hoogste is. Is het woord Onzeker, dan staat het getal als ca. 74 in een gedempte kleur. Het echte getal wordt nooit getoond. Bij je eigen renners toont de kolom Prognose één rating: waar hij rond zijn hoogtepunt uitkomt als hij zijn huidige tempo vasthoudt, gebaseerd op zijn laatste 30 dagen. Meer blikken, een betere scout en, bij je eigen renners, meer training bij je team maken de schatting zekerder. Ze beweegt alleen als je team iets nieuws leert, bij de zondagse update of als hij van team wisselt. Nergens anders in het spel wordt een wijziging aangekondigd; hier staat de uitleg."
       },
       "potentialBestRole": {
         "title": "Potentieel in het hele spel",
@@ -1370,13 +1398,17 @@
         "title": "Trainingsfocus",
         "text": "Vanaf het profiel van een van je eigen renners kun je een trainingsfocus voor het hele seizoen instellen: een richting (VO2max, Drempel/TT, Sprint, Uithoudingsvermogen, Techniek, Aero of Koersinzicht). De inspanning hoort bij het sessietype en is geen aparte keuze: intervallen, drempel en sprint zijn zwaar, tempo is gemiddeld, de rest is licht. Getrainde vaardigheden ontwikkelen zich sneller richting hun plafond via de dagelijkse training die elke avond draait, terwijl andere vaardigheden iets langzamer groeien. Zware sessies bouwen meer vermoeidheid op maar brengen geen risico op verlies van voortgang met zich mee. Je kunt een trainingsfocus instellen op zoveel van je renners als je wilt; een bestaande focus wijzigen kost niets. Training is gratis en kost geen geld. Renners die koersen, ontwikkelen zich uit de koers in plaats van uit hun geplande sessie, ook in eendagskoersen. Geselecteerde renners die niet starten, volgen hun programma, behoudens blessures. Vermoeidheid, vorm en het blessurerisico door training worden bij de avondupdate beoordeeld op basis van de gecombineerde koers- en trainingsactiviteit van de dag. Tussenpozen tussen etappes leveren geen extra herstel op. Zware training blijft vermoeiender dan normale training."
       },
+      "trainingFocusXp": {
+        "title": "Trainingsfocus",
+        "text": "Vanaf het profiel van een van je eigen renners kun je een trainingsfocus voor het hele seizoen instellen: een richting (VO2max, Drempel/TT, Sprint, Uithoudingsvermogen, Techniek, Aero of Koersinzicht). Elk sessietype heeft een standaardinspanning: intervallen, drempel en sprint zijn zwaar, tempo is gemiddeld, de rest is licht. Je kunt voor elke sessie zelf Licht, Gemiddeld of Zwaar kiezen: Zwaar traint meer maar vermoeit meer, en alleen Zwaar geeft blessurerisico. Getrainde vaardigheden verdienen sneller XP via de dagelijkse training die elke avond draait, terwijl andere vaardigheden iets langzamer groeien. Zware sessies bouwen meer vermoeidheid op maar brengen geen risico op verlies van voortgang met zich mee. Je kunt een trainingsfocus instellen op zoveel van je renners als je wilt; een bestaande focus wijzigen kost niets. Training is gratis en kost geen geld. Renners die koersen, ontwikkelen zich uit de koers in plaats van uit hun geplande sessie, ook in eendagskoersen. Geselecteerde renners die niet starten, volgen hun programma, behoudens blessures. Vermoeidheid, vorm en het blessurerisico door training worden bij de avondupdate beoordeeld op basis van de gecombineerde koers- en trainingsactiviteit van de dag. Tussenpozen tussen etappes leveren geen extra herstel op. Zware training blijft vermoeiender dan normale training."
+      },
       "scoutingEstimate": {
         "title": "Potentieel scouten",
         "text": "Het potentieel van een renner blijft verborgen tot je hem scout: ongescoute renners van andere teams tonen Niet gescout en geen getal. Elk team heeft een talentscout, een echt staflid als je er een hebt aangenomen, anders een standaardscout, die opdrachten uitvoert vanaf de pagina Scouting of het profiel van een renner. Een gerichte opdracht onderzoekt één renner en rapporteert na ongeveer 30 minuten terug, op elk scoutniveau; een missie dekt een divisie, een land, U23-renners of een nationaal kampioenschap voor een shortlist, plus één gratis rapport over de beste vondst. Als je een missie start, kies je ook op wie hij gericht is: transfervrije renners (renners zonder contract, aanbevolen, direct te contracteren) of renners bij andere teams (talent van een andere manager, waarbij contracteren bieden of onderhandelen betekent). Opdrachten kosten reisgeld, en je scout kan afhankelijk van zijn rating maar een of twee opdrachten tegelijk uitvoeren. Elke blik maakt je schatting zekerder, en een betere scout komt er sneller. De schatting schuift naar de waarheid naarmate je meer weet, in plaats van naar een nieuw willekeurig getal te springen, en haar woord wordt nooit minder zeker. Schattingen zijn persoonlijk voor je team, dus twee managers kunnen hetzelfde talent verschillend lezen, en koersuitslagen bepalen wie gelijk had. Een rapport kan nooit verwijzen naar een renner die inmiddels niet meer beschikbaar is (elders getekend, of midden in een transfer): het weerspiegelt altijd wie nu echt beschikbaar is en toont de huidige status van elke renner. Het tabblad Scouting op het rennersprofiel toont het getal, het woord, op hoeveel blikken het gebaseerd is en wat nog een blik zou doen. Geen enkele scout kent een renner exact: het is een schatting, geen feit."
       },
       "scouting": {
         "title": "Potentieel scouten",
-        "text": "Het potentieel van een renner blijft verborgen tot je hem scout: ongescoute renners van andere teams tonen helemaal geen schatting. Elk team heeft een talentscout, een echt staflid als je er een hebt aangenomen, anders een standaardscout, die opdrachten uitvoert vanaf de pagina Scouting of het profiel van een renner. Een gerichte opdracht onderzoekt één renner en rapporteert na ongeveer 30 minuten terug, op elk scoutniveau; een missie dekt een divisie, een land, U23-renners of een nationaal kampioenschap voor een shortlist, plus één gratis rapport over de beste vondst. Als je een missie start, kies je ook op wie hij gericht is: transfervrije renners (renners zonder contract, aanbevolen, direct te contracteren) of renners bij andere teams (talent van een andere manager, waarbij contracteren bieden of onderhandelen betekent). Opdrachten kosten reisgeld, en je scout kan afhankelijk van zijn rating maar een of twee opdrachten tegelijk uitvoeren. Een betere scout maakt zijn schattingen smaller, en zijn rating bepaalt een nauwkeurigheidsgrens die hij niet kan overschrijden. Elk scoutingniveau koopt nog steeds wat nauwkeurigheid, en het tabblad Scouting vertelt precies hoeveel het volgende erbij zou leveren. Geen enkele scout kent een renner exact: zelfs volledig gescoute renners, en je eigen selectie, tonen een smal bereik in plaats van een exact getal. Schattingen zijn persoonlijk voor je team, dus twee managers kunnen hetzelfde talent verschillend lezen, en koersuitslagen bepalen wie gelijk had. Een rapport kan nooit verwijzen naar een renner die inmiddels niet meer beschikbaar is (elders getekend, of midden in een transfer): het weerspiegelt altijd wie nu echt beschikbaar is en toont de huidige status van elke renner. Het tabblad Scouting op het rennersprofiel verzamelt het volledige rapport: het oordeel, een potentieelbereik per rennerstype en een waardevergelijking. Het totale potentieel wordt getoond als een ratingbereik en een oordeel, in dezelfde eenheid als de rating van de renner zelf, zodat je de twee naast elkaar kunt leggen. De rijen per type tonen ook zijn niveau van vandaag en het plafond van de rol: het hoogste dat die rol toestaat, voor elke renner daarin hetzelfde, nooit afgeschermd. Het potentieelbereik ernaast wordt smaller met een betere scout, maar het is geen garantie: het is een verwachting op basis van trainingsuitkomsten bovenop een afgeschermde schatting, en voor een zeer goed gescoute renner kan de ware waarde af en toe net buiten het bereik vallen, bewust zo ontworpen."
+        "text": "Het potentieel van een renner blijft verborgen tot je hem scout: ongescoute renners van andere teams tonen helemaal geen schatting. Elk team heeft een talentscout, een echt staflid als je er een hebt aangenomen, anders een standaardscout, die opdrachten uitvoert vanaf de pagina Scouting of het profiel van een renner. Een gerichte opdracht onderzoekt één renner en rapporteert na ongeveer 30 minuten terug, op elk scoutniveau; een missie dekt een divisie, een land, U23-renners of een nationaal kampioenschap voor een shortlist, plus één gratis rapport over de beste vondst. Als je een missie start, kies je ook op wie hij gericht is: transfervrije renners (renners zonder contract, aanbevolen, direct te contracteren) of renners bij andere teams (talent van een andere manager, waarbij contracteren bieden of onderhandelen betekent). Opdrachten kosten reisgeld, en je scout kan afhankelijk van zijn rating maar een of twee opdrachten tegelijk uitvoeren. Een betere scout maakt zijn schattingen smaller, en zijn rating bepaalt een nauwkeurigheidsgrens die hij niet kan overschrijden. Elk scoutingniveau koopt nog steeds wat nauwkeurigheid, en het tabblad Scouting vertelt precies hoeveel het volgende erbij zou leveren. Geen enkele scout kent een renner exact: zelfs volledig gescoute renners, en je eigen selectie, tonen een smal bereik in plaats van een exact getal. Schattingen zijn persoonlijk voor je team, dus twee managers kunnen hetzelfde talent verschillend lezen, en koersuitslagen bepalen wie gelijk had. Een rapport kan nooit verwijzen naar een renner die inmiddels niet meer beschikbaar is (elders getekend, of midden in een transfer): het weerspiegelt altijd wie nu echt beschikbaar is en toont de huidige status van elke renner. Het tabblad Scouting op het rennersprofiel verzamelt het volledige rapport: het oordeel, een potentieelbereik per rennerstype en een waardevergelijking. Het totale potentieel wordt getoond als een ratingbereik en een oordeel, in dezelfde eenheid als de rating van de renner zelf, zodat je de twee naast elkaar kunt leggen. De rijen per type tonen ook zijn niveau van vandaag. Het potentieelbereik ernaast wordt smaller met een betere scout, maar het is geen garantie: het is een verwachting op basis van trainingsuitkomsten bovenop een afgeschermde schatting, en voor een zeer goed gescoute renner kan de ware waarde af en toe net buiten het bereik vallen, bewust zo ontworpen."
       },
       "talentMarks": {
         "title": "Talentmarkeringen",
@@ -1404,16 +1436,28 @@
           "Zoek een renner en kies wat voor dag het is: Rust, Actief herstel, een Techniekdag of Training.",
           "Kies op een trainingsdag de sessie: Lange rit (licht), Tempo (gemiddeld), of Gemengde intervallen, Klimintervallen, Punch-intervallen, Drempel, Sprint, Kasseienstroken, Waaieroefeningen of Aanvalsherhalingen (zwaar). Op een techniekdag: Techniek, Aero of Koersinzicht.",
           "Sla op. De dag draait elke dag tot je hem wijzigt.",
-          "Er is geen limiet op hoeveel renners een programma kunnen hebben: je kunt er een instellen voor je hele selectie."
+          "Er is geen limiet op hoeveel renners een programma kunnen hebben: je kunt er een instellen voor je hele selectie.",
+          "Zet in Programma het Plantype op Rotatie en zet de sessies in de gewenste volgorde. Een wedstrijd, blessure of rust door de vermoeidheidslimiet onderbreekt de reeks. Als de renner dezelfde sessie licht uitvoert, gaat de rotatie verder.",
+          "Gebruik Naar sessie om de positie van een renner te veranderen. Een kopie van dezelfde lengte behoudt zijn positie, tenzij je kiest voor Vanaf sessie 1 beginnen. Een andere lengte begint bij sessie 1. De eigen rotatie van een renner gaat vóór de weekblokken van de groep.",
+          "Zet in Programma het Plantype op Weekblokken. Rangschik de sessies van elke dag op prioriteit en zet één sessie die dag vast. Wedstrijden krijgen de laagste prioriteit, en Vervallen door wedstrijden toont de sessies waarvoor geen tijdvak overbleef. Een vastgezette sessie blijft in haar eigen tijdvak. Staat daar een wedstrijd, dan schuift ze door naar het dichtstbijzijnde vrije tijdvak.",
+          "Als Alleen deze dag beschikbaar is, kies je in de dagkiezer onder Vandaag een van de komende 7 dagen en geef je een renner, meerdere renners of een hele groep alleen die dag een andere sessie. Het werkt met en zonder programma. Het weekplan verandert niet, en de dag erna loopt het plan weer. Een koers wint altijd, en de rotatie wacht tot de volgende dag. Je vermoeidheidsgrens beslist nog steeds, tenzij de dagkiezer al liet zien dat de grens die dag vervangt toen je koos. Terug naar het plan haalt de keuze weg."
         ]
       },
       "dayTypes": {
         "title": "De vier soorten dagen",
         "text": "Rust laat de vermoeidheid het meest dalen en ontwikkelt niets. Actief herstel laat hem iets minder dalen en geeft een kleine winst op Herstel, wat het de enige dag maakt die beide doet. Een techniekdag heeft lage belasting en bouwt alleen vakmanschap op, met een vaste langzamere snelheid, waar de renner ook voor gebouwd is, dus hij kan nooit een zware dag op zijn eigen specialiteit verslaan. Training ontwikkelt fysieke vaardigheden op het niveau van de sessie die je kiest."
       },
+      "dayTypesXp": {
+        "title": "De vier soorten dagen",
+        "text": "Rust laat de vermoeidheid het meest dalen en levert geen nieuwe XP op, al kan XP die al op een balk is opgespaard nog worden uitbetaald. Actief herstel laat hem iets minder dalen en geeft een kleine winst op Herstel, wat het de enige dag maakt die beide doet. Een techniekdag heeft lage belasting en bouwt alleen vakmanschap op, met een vaste langzamere snelheid, waar de renner ook voor gebouwd is, dus hij kan nooit een zware dag op zijn eigen specialiteit verslaan. Training ontwikkelt fysieke vaardigheden op het niveau van de sessie die je kiest."
+      },
       "focusAbilities": {
         "title": "Wat elke sessie traint",
         "text": "Elke sessie ontwikkelt een specifieke set vaardigheden sneller richting hun plafond, terwijl de andere vaardigheden van een renner iets langzamer blijven verbeteren. Lange rit traint Uithoudingsvermogen, Herstel en Weerbaarheid. Tempo traint Tempo, Vlak en Weerbaarheid. Gemengde intervallen trainen Klimmen, Punch en Tempo in gelijke delen. Klimintervallen trainen Klimmen en Tempo, en Klimmen wint meer dan in de gemengde sessie, maar Punch wordt helemaal niet getraind. Punch-intervallen zijn het spiegelbeeld: Punch en Tempo, waarbij Punch meer wint en Klimmen buiten beeld blijft. De drie dekken evenveel werk, dus de ene boven de andere kiezen verschuift je winst, het voegt er niets aan toe. Drempel traint Tijdrit en Tempo. Sprint traint Sprint en Acceleratie. Kasseienstroken trainen Kasseien, Weerbaarheid en Positionering, waarbij Kasseien het meest wint. Waaieroefeningen trainen Vlak, Positionering en Weerbaarheid, waarbij Vlak het meest wint. Aanvalsherhalingen trainen Agressie, Punch en Acceleratie, waarbij Agressie het meest wint. Techniek traint Afdalen en Kasseien. Aero traint Tijdrit en Vlak. Koersinzicht traint Positionering, Tactiek en Agressie. De inspanning hoort bij de sessie en is geen aparte keuze: een lange rit is licht, tempo is gemiddeld, en intervallen, drempel, sprint, Kasseienstroken, Waaieroefeningen en Aanvalsherhalingen zijn allemaal zwaar; techniek, aero en koersinzicht zijn allemaal licht. Zware sessies bouwen meer vermoeidheid op dan lichte, maar brengen geen risico op verlies van voortgang met zich mee."
+      },
+      "focusAbilitiesXp": {
+        "title": "Wat elke sessie traint",
+        "text": "Elke sessie geeft de meeste XP aan een specifieke set vaardigheden, en een beetje aan de rest van de vaardigheden van de renner. Lange rit traint Uithoudingsvermogen, Herstel en Weerbaarheid. Tempo traint Tempo, Vlak en Weerbaarheid. Gemengde intervallen trainen Klimmen, Punch en Tempo in gelijke delen. Klimintervallen trainen Klimmen en Tempo, en Klimmen wint meer dan in de gemengde sessie, maar Punch wordt helemaal niet getraind. Punch-intervallen zijn het spiegelbeeld: Punch en Tempo, waarbij Punch meer wint en Klimmen buiten beeld blijft. De drie dekken evenveel werk, dus de ene boven de andere kiezen verschuift je winst, het voegt er niets aan toe. Drempel traint Tijdrit en Tempo. Sprint traint Sprint en Acceleratie. Kasseienstroken trainen Kasseien, Weerbaarheid en Positionering, waarbij Kasseien het meest wint. Waaieroefeningen trainen Vlak, Positionering en Weerbaarheid, waarbij Vlak het meest wint. Aanvalsherhalingen trainen Agressie, Punch en Acceleratie, waarbij Agressie het meest wint. Techniek traint Afdalen en Kasseien. Aero traint Tijdrit en Vlak. Koersinzicht traint Positionering, Tactiek en Agressie. Elke sessie heeft een standaardinspanning: een lange rit is licht, tempo is gemiddeld, en intervallen, drempel, sprint, Kasseienstroken, Waaieroefeningen en Aanvalsherhalingen zijn allemaal zwaar; techniek, aero en koersinzicht zijn allemaal licht. Je kunt voor elke sessie zelf Licht, Gemiddeld of Zwaar kiezen: Zwaar traint meer maar vermoeit meer, en alleen Zwaar geeft blessurerisico. Zware sessies bouwen meer vermoeidheid op dan lichte, maar brengen geen risico op verlies van voortgang met zich mee."
       },
       "typeGating": {
         "title": "Waarom groeit een focus bij sommige renners sneller?",
@@ -1427,13 +1471,29 @@
         "title": "Waarom groeit een focus bij sommige renners sneller?",
         "text": "Elke renner heeft een primair EN een secundair type (Sprinter, Klimmer, Tijdrijder, Klassementsrenner enzovoort) en een potentieel, allemaal vastgelegd bij het aanmaken van de renner. Zijn type bepaalt welke vaardigheden het hoogst kunnen komen: een vaardigheid waarvoor zijn primaire type gebouwd is, komt het hoogst en groeit het snelst, en zijn secundaire type volgt kort daarachter. Positionering en tactiek zijn vakmanschap: niemand wordt ermee geboren, dus elke renner kan een behoorlijk niveau halen, maar ze groeien langzaam. Een vaardigheid buiten beide rollen blijft laag en groeit langzaam, en een vaardigheid waar zijn type tegenin werkt, komt nauwelijks van zijn plaats. Elk type dekt meerdere vaardigheden, niet alleen die in zijn naam: een klassementstype dekt ook tijdrijden. Zijn potentieel bepaalt hoe hoog hij in totaal kan komen, en een groter talent komt er ook sneller. Elk punt kost meer naarmate de vaardigheid al hoger staat, dus de laatste punten komen het langzaamst. Bekijk beide typebadges voordat je een focus kiest. Het tempo wordt af en toe bijgesteld als onderdeel van de balans van het spel, dus de dagelijkse vooruitgang kan van update tot update anders aanvoelen."
       },
+      "typeGatingXp": {
+        "title": "Waarom groeit een focus bij sommige renners sneller?",
+        "text": "Elke renner heeft een primair EN een secundair type (Sprinter, Klimmer, Tijdrijder, Klassementsrenner enzovoort) en een potentieel, allemaal vastgelegd toen de renner werd gemaakt. Zijn type bepaalt hoeveel XP elke vaardigheid verdient: een vaardigheid waarvoor zijn primaire type gebouwd is verdient het meest, zijn secundaire type volgt kort daarna, vakmanschap zoals positionering en tactiek zit daartussen, en vaardigheden buiten zijn rollen verdienen minder. Alles kan getraind worden, maar een pure sprinter wordt geen topklimmer. Zijn potentieel bepaalt hoeveel XP hij per dag verdient, en elk punt kost meer naarmate een vaardigheid al hoger is, dus de laatste punten komen het langzaamst. Zijn type hoort bij wie hij is en verandert niet als je hem anders traint; zijn beste rol volgt zijn vaardigheden. Bekijk beide typebadges voordat je een focus kiest."
+      },
       "ceilingReachedCurveB": {
         "title": "De vaardigheid van mijn renner stijgt niet meer",
         "text": "De vooruitgang vertraagt naarmate een vaardigheid al hoger staat en dichter bij het plafond komt dat zijn type en potentieel bepalen, maar hij staat daar nooit stil: boven dat plafond groeit een vaardigheid langzaam door. Een waarde die een paar dagen stilstaat, is meestal gewoon trage vooruitgang. Is een vaardigheid echt gestopt, dan is het bijna altijd een van twee dingen. Of de renner is over zijn piek heen, en zijn vaardigheden gaan bij de seizoenswissel achteruit in plaats van te groeien. Of de vaardigheid heeft het hoogste niveau bereikt dat zijn rol toelaat. Het getal naast een vaardigheid is altijd de huidige waarde, nooit het plafond, dat nergens in het spel als getal wordt getoond."
       },
+      "ceilingReachedXp": {
+        "title": "De vaardigheid van mijn renner stijgt niet meer",
+        "text": "Een vaardigheid heeft geen vast plafond, maar dicht bij de top kost een punt veel XP, dus een hoge vaardigheid kan veel dagen tussen twee punten zitten terwijl de balk blijft vollopen. Is een vaardigheid echt gestopt, dan is het bijna altijd een van drie dingen: zijn potentieel is laag en hij verdient weinig XP, zijn sessies werken niet aan die vaardigheid zodat die maar een beetje XP krijgt, of hij is voorbij zijn hoogtepunt, waar fysieke vaardigheden bij de seizoenswissel dalen in plaats van groeien. Het getal naast een vaardigheid is altijd de huidige waarde."
+      },
       "longTermGrowthCurveB": {
         "title": "Groei op lange termijn",
         "text": "Drie dingen bepalen waar een vaardigheid uitkomt. Zijn type bepaalt welke vaardigheden het hoogst kunnen komen. Zijn potentieel bepaalt hoe hoog: een groter talent heeft een hoger plafond en ontwikkelt zich ook sneller. En het niveau zelf: elk punt kost meer naarmate de vaardigheid al hoger staat, dus een renner gaat snel op een laag niveau en langzaam vlak bij de top. Leeftijd laat niemand sneller ontwikkelen. De jongste renners kunnen nog geen volle trainingsbelasting aan, dus op hetzelfde niveau gaan ze iets langzamer tot ze dat wel kunnen. Dicht bij zijn plafond neemt de vooruitgang af, maar hij staat nooit stil, tot het hoogste niveau dat zijn rol toelaat."
+      },
+      "developmentXp": {
+        "title": "Ontwikkeling met XP",
+        "text": "Elke vaardigheid groeit met XP. Elke dag dat je renner traint of koerst, verdient hij XP: het meest in de vaardigheden waaraan de sessie of etappe werkt, en een beetje in de rest. Zijn potentieel bepaalt hoeveel XP hij per dag verdient, en dat blijft zijn hele carrière hetzelfde. Elke vaardigheid heeft een balk. Als de balk vol is, stijgt de vaardigheid één punt, en de overgebleven XP gaat door naar het volgende punt, dus er gaat niets verloren. Elk punt kost meer XP naarmate de vaardigheid al hoger is, en de prijs is voor elke renner gelijk: een groot talent komt er dus sneller omdat hij meer verdient, niet omdat zijn punten goedkoper zijn. Dicht bij de top kost een punt gewoon veel. Er is geen grens aan hoeveel punten een vaardigheid op één datum kan stijgen: de prijs remt hem vanzelf af, dus in de praktijk stijgt een vaardigheid één punt tegelijk. Vaardigheden buiten zijn type verdienen iets minder XP. Er is geen vast plafond meer, dus de zwakkere vaardigheden van een renner blijven stijgen, alleen langzamer dan zijn beste. Hij verdient dezelfde XP tot laat in zijn carrière, dus niet zijn leeftijd bepaalt hoe snel hij zich ontwikkelt, maar de prijs. Wat leeftijd verandert, is zijn lichaam: renners zijn op hun best rond hun dertigste, en daarna gaan zijn fysieke vaardigheden bij elke seizoenswissel een beetje achteruit, minder als hij koerst, en zijn dagelijkse training haalt een deel ervan terug. Aan het eind van zijn carrière gaan ook de mentale vaardigheden een beetje achteruit. Als je zelf op Nu trainen drukt, voegt de bonus Nu trainen die dag extra XP toe. De XP die hij verdient wisselt van dag tot dag, dus beoordeel een renner over meerdere weken, niet over één dag."
+      },
+      "longTermGrowthXp": {
+        "title": "Groei op lange termijn",
+        "text": "Drie dingen bepalen waar een vaardigheid eindigt. Zijn potentieel bepaalt hoeveel XP hij per dag verdient. De prijs bepaalt hoe ver die XP reikt: elk punt kost meer naarmate de vaardigheid al hoger is, voor elke renner gelijk, dus een renner gaat snel vooruit op een laag niveau en langzaam dicht bij de top. En zijn type: vaardigheden waarvoor zijn type gebouwd is verdienen de meeste XP, vaardigheden daarbuiten iets minder. Leeftijd geeft geen extra snelheid en verlaagt zijn XP niet: hij verdient dezelfde XP tot laat in zijn carrière, terwijl zijn lichaam vanaf zijn vroege dertiger jaren langzaam ouder wordt. Er is geen vast plafond: dicht bij de top kost een punt gewoon veel."
       },
       "trainToday": {
         "title": "De training van vandaag nu draaien",
@@ -1441,7 +1501,23 @@
       },
       "runDayNow": {
         "title": "De training van vandaag nu draaien",
-        "text": "Vanaf seizoen 4 draait de training van de dag vanzelf, in één keer, zodra de laatste koers van de dag klaar is en niet eerder dan 20:00. Elke koersdag van die dag wordt in dezelfde run getraind, dus er gaat niets verloren door niet online te zijn. 'De training van vandaag nu draaien' is er alleen als je niet wilt wachten: het draait precies dezelfde training, zonder bonus en zonder voordeel, en het opent op hetzelfde moment als de automatische run. Zodra de dag is getraind, kan hij niet opnieuw worden gedraaid. Met Nu trainen (beta) vergrendelt het indrukken ook de koersselectie van vandaag voor de renners die getraind hebben: ze kunnen niet aan de koers van vandaag worden toegevoegd of eruit worden gehaald. Renners die je na het indrukken koopt of doorschuift, kunnen nog wel koersen. Met Nu trainen wordt een renner die vandaag geen koers meer heeft in één keer voor de hele dag getraind. Een renner wiens koers nog niet gereden is, wacht en wordt na zijn koers getraind. De avondrun om 20:00 traint een renner nooit twee keer."
+        "text": "Vanaf seizoen 4 draait de training van de dag vanzelf, in één keer, zodra de laatste koers van de dag klaar is en niet eerder dan 20:00. Elke koersdag van die dag wordt in dezelfde run getraind, of je nu online bent of niet. 'De training van vandaag nu draaien' is er alleen als je niet wilt wachten: het draait dezelfde training en het opent op hetzelfde moment als de automatische run. Zodra de dag is getraind, kan hij niet opnieuw worden gedraaid."
+      },
+      "trainNowBeta": {
+        "title": "Nu trainen",
+        "text": "Nu trainen voert de vrije trainingsvakken van vandaag uit zodra je op de knop drukt. Vorm en vermoeidheid worden direct bijgewerkt en de koersen van vandaag gebruiken de bijgewerkte conditie. Een koers neemt nog steeds zijn eigen vak in; die wordt na de koers afgerekend. Je krijgt nooit twee keer training voor hetzelfde vak. Renners die bij het indrukken zijn meegenomen, kunnen vandaag niet worden ingeschreven voor nieuwe koersen. Renners die zijn meegenomen kunnen ook niet uit de koersen van vandaag worden gehaald, en het trainingsplan van vandaag is na het indrukken vergrendeld. Renners die je na het indrukken koopt of promoveert, kunnen vandaag nog wel koersen. Je kunt wel latere datums plannen. Als je niet op Nu trainen drukt, loopt de training zoals altijd automatisch na de koersen van vandaag. De avondrun om 20:00 traint een renner nooit twee keer. Tijdens de bèta geldt dit voor de klikken van bètatesters; voor andere managers traint een renner met een koers vandaag na zijn koers, zoals voorheen."
+      },
+      "trainNowInstant": {
+        "title": "Nu trainen",
+        "text": "Nu trainen voert de vrije trainingsvakken van vandaag uit zodra je op de knop drukt. Vorm en vermoeidheid worden direct bijgewerkt en de koersen van vandaag gebruiken de bijgewerkte conditie. Een koers neemt nog steeds zijn eigen vak in; die wordt na de koers afgerekend. Je krijgt nooit twee keer training voor hetzelfde vak. Renners die bij het indrukken zijn meegenomen, kunnen vandaag niet worden ingeschreven voor nieuwe koersen. Renners die zijn meegenomen kunnen ook niet uit de koersen van vandaag worden gehaald, en het trainingsplan van vandaag is na het indrukken vergrendeld. Renners die je na het indrukken koopt of promoveert, kunnen vandaag nog wel koersen. Je kunt wel latere datums plannen. Als je niet op Nu trainen drukt, loopt de training zoals altijd automatisch na de koersen van vandaag. De avondrun om 20:00 traint een renner nooit twee keer."
+      },
+      "trainNowBonus": {
+        "title": "Bonus Nu trainen",
+        "text": "Als de bonus van Nu trainen aan staat, krijgen renners die je zelf traint met Nu trainen een kleine extra bonus op de trainingsvoortgang van die dag. Hij telt alleen als je zelf op Nu trainen drukt, voordat de automatische training van je team die dag heeft gedraaid. Training die automatisch draait geeft nooit de bonus. De uitslag markeert de renners die hem kregen. De plafonds van vaardigheden blijven gelden: de bonus tilt een renner nooit boven wat hij kan bereiken."
+      },
+      "trainNowBonusXp": {
+        "title": "Bonus Nu trainen",
+        "text": "Als de bonus van Nu trainen aan staat, krijgen renners die je zelf traint met Nu trainen een extra bonus op de trainings-XP van die dag. Hij telt alleen als je zelf op Nu trainen drukt, voordat de automatische training van je team die dag heeft gedraaid. Training die automatisch draait geeft nooit de bonus. De uitslag markeert de renners die hem kregen. De bonus komt bovenop de XP van die dag."
       },
       "raceDays": {
         "title": "Koersdagen en training",
@@ -1450,6 +1526,10 @@
       "raceDaysPerRaceDay": {
         "title": "Koersdagen en training",
         "text": "Op een koersdag koerst je renner of hij traint, nooit allebei. Als hij koerst, draait zijn programma niet voor die koersdag, en de koers brengt in plaats daarvan zijn eigen vermoeidheid. Een etappekoers bindt hem van de eerste etappe tot de laatste, rustdagen inbegrepen, dus hij traint niet tot hij voorbij is. Koersen ontwikkelt hem ook: een koersdag geeft wat een zware sessie zou geven in de vaardigheden die het etappeprofiel vraagt, plus een klein extraatje, dus een bergetappe traint klimmen en een vlakke etappe traint sprinten, begrensd op één punt per vaardigheid per koersdag. Zijn rol bepaalt waar het extraatje terechtkomt: een kopman of ontsnappingsjager wint vooral in de vaardigheid die de etappe beslist, een knecht in de vaardigheden die hij gebruikt om te helpen, en een renner in een vrije rol krijgt een mix. Je trainingsplan verandert niet wat de koers geeft; de etappe en zijn rol doen dat. Elke divisie heeft 140 koersdagen per seizoen, en elke koersdag zonder koers voor je renner is een trainingsdag. Houd Vermoeidheid in de gaten voor de renners die je vaak inschrijft, en geef ze lichtere sessies of rust tussen hun koersen."
+      },
+      "raceDaysPerRaceDayXp": {
+        "title": "Koersdagen en training",
+        "text": "Op een koersdag koerst je renner of hij traint, nooit allebei. Als hij koerst, draait zijn programma niet voor die koersdag, en de koers brengt in plaats daarvan zijn eigen vermoeidheid. Een etappekoers bindt hem van de eerste etappe tot de laatste, rustdagen inbegrepen, dus hij traint niet tot hij voorbij is. Koersen ontwikkelt hem ook: een koersdag geeft wat een zware sessie zou geven in de vaardigheden die het etappeprofiel vraagt, plus een klein extraatje, dus een bergetappe traint klimmen en een vlakke etappe traint sprinten. Zijn rol bepaalt waar het extraatje terechtkomt: een kopman of ontsnappingsjager wint vooral in de vaardigheid die de etappe beslist, een knecht in de vaardigheden die hij gebruikt om te helpen, en een renner in een vrije rol krijgt een mix. Je trainingsplan verandert niet wat de koers geeft; de etappe en zijn rol doen dat. Elke divisie heeft 140 koersdagen per seizoen, en elke koersdag zonder koers voor je renner is een trainingsdag. Houd Vermoeidheid in de gaten voor de renners die je vaak inschrijft, en geef ze lichtere sessies of rust tussen hun koersen."
       },
       "smartDefault": {
         "title": "Wat traint een renner zonder ingestelde focus?",
@@ -1461,11 +1541,11 @@
       },
       "formFatigue": {
         "title": "Vorm en vermoeidheid",
-        "text": "Elke renner heeft een Vorm- en een Vermoeidheidswaarde, beide op een schaal van 0-100, zichtbaar op het rennersprofiel. Training en koersen bouwen Vermoeidheid op. Eenmaal per koersdag, na de laatste koers van de dag en vanaf 20:00 Deense tijd (of wanneer je de sessie zelf draait zodra hij opent), herstelt elke renner ook wat Vermoeidheid: rust en lichte dagen herstellen het meest, normale training stabiliseert op een houdbaar niveau, en zware training bouwt hem over de dag nog steeds op. Onder een zware koerskalender en hoge werkbelasting kan Vermoeidheid nog steeds opeenhopen rond 100 omdat herstel niet altijd bijblijft; dat is een bekend balansgebied waaraan ik werk. Een hoge Herstel-rating versnelt het dagelijkse herstel. Vorm volgt de balans tussen de twee: hoge Vermoeidheid houdt Vorm laag, terwijl de Vorm van een goed uitgeruste renner stijgt. Beide waarden worden dagelijks bijgewerkt. In koersen (actief sinds de relaunch van seizoen 1) geeft vorm een klein scorevoordeel en vermoeidheid een kleine straf, begrensd op ongeveer ±3% zodat favorieten op vaardigheid blijven winnen. Koersdagen bouwen vermoeidheid op naar etappeprofiel: bergetappes kosten het meest, vlakke etappes het minst. Geblesseerde renners worden niet automatisch in koersen ingeschreven."
+        "text": "Elke renner heeft een Vorm- en een Vermoeidheidswaarde, beide op een schaal van 0-100, zichtbaar op het rennersprofiel. Training en koersen bouwen Vermoeidheid op. Eenmaal per koersdag, na de laatste koers van de dag en vanaf 20:00 Deense tijd (of wanneer je de sessie zelf draait zodra hij opent), herstelt elke renner ook wat Vermoeidheid: dagen waarop de renner op Rust staat in het trainingsplan en lichte dagen herstellen het meest, normale training stabiliseert op een houdbaar niveau, en zware training bouwt hem over de dag nog steeds op. Onder een zware koerskalender en hoge werkbelasting kan Vermoeidheid nog steeds opeenhopen rond 100 omdat herstel niet altijd bijblijft; dat is een bekend balansgebied waaraan ik werk. Een hoge Herstel-rating versnelt het dagelijkse herstel. Vorm volgt de balans tussen de twee: hoge Vermoeidheid houdt Vorm laag. Vorm wordt opgebouwd wanneer Vermoeidheid in een middenbereik zit, en daar stijgt hij elke dag. Als een vermoeide renner rust, stijgt Vorm op de eerste dag terwijl Vermoeidheid daalt. Zodra hij volledig uitgerust is, verliest hij elke dag een beetje Vorm. Wil je Vorm weer opbouwen, geef hem dan normale of zware training. Rust verlaagt Vermoeidheid, maar Vorm wordt alleen opgebouwd door training met een passende belasting. Beide waarden worden dagelijks bijgewerkt. In koersen (actief sinds de relaunch van seizoen 1) geeft vorm een klein scorevoordeel en vermoeidheid een kleine straf, begrensd op ongeveer ±3% zodat favorieten op vaardigheid blijven winnen. Koersdagen bouwen vermoeidheid op naar etappeprofiel: bergetappes kosten het meest, vlakke etappes het minst. Geblesseerde renners worden niet automatisch in koersen ingeschreven."
       },
       "formFatiguePerRaceDay": {
         "title": "Vorm en vermoeidheid",
-        "text": "Nieuwe renners krijgen hun startconditie wanneer ze zich bij een team aansluiten, ook renners die vóór hun eerste activiteit zijn gekocht. Hun eerste koers voorkomt niet dat de avondupdate draait. Elke renner heeft een Vorm- en een Vermoeidheidswaarde, beide op een schaal van 0-100, zichtbaar op het rennersprofiel. Training en koersen bouwen Vermoeidheid op. Na elke koersdag herstelt elke renner wat Vermoeidheid, koersdagen met een koers inbegrepen: rust en lichte koersdagen herstellen het meest, normale training stabiliseert op een houdbaar niveau, en zware training bouwt hem nog steeds op. De koersdagen van de dag worden in één run getraind en hersteld, zodra de laatste koers van de dag klaar is en niet eerder dan 20:00 Deense tijd. Onder een zware koerskalender en hoge werkbelasting kan Vermoeidheid nog steeds opeenhopen rond 100 omdat herstel niet altijd bijblijft; dat is een bekend balansgebied waaraan ik werk. Een hoge Herstel-rating versnelt het herstel. Vorm volgt de balans tussen de twee: hoge Vermoeidheid houdt Vorm laag, terwijl de Vorm van een goed uitgeruste renner stijgt. Beide waarden worden na elke koersdag bijgewerkt. In koersen (actief sinds de relaunch van seizoen 1) geeft vorm een klein scorevoordeel en vermoeidheid een kleine straf, begrensd op ongeveer ±3% zodat favorieten op vaardigheid blijven winnen. Koersen bouwen vermoeidheid op naar etappeprofiel: bergetappes kosten het meest, vlakke etappes het minst. Geblesseerde renners worden niet automatisch in koersen ingeschreven."
+        "text": "Nieuwe renners krijgen hun startconditie wanneer ze zich bij een team aansluiten, ook renners die vóór hun eerste activiteit zijn gekocht. Hun eerste koers voorkomt niet dat de avondupdate draait. Elke renner heeft een Vorm- en een Vermoeidheidswaarde, beide op een schaal van 0-100, zichtbaar op het rennersprofiel. Training en koersen bouwen Vermoeidheid op. Na elke koersdag herstelt elke renner wat Vermoeidheid, koersdagen met een koers inbegrepen: dagen waarop de renner op Rust staat in het trainingsplan en lichte dagen herstellen het meest, normale training stabiliseert op een houdbaar niveau, en zware training bouwt hem nog steeds op. De koersdagen van de dag worden in één run getraind en hersteld, zodra de laatste koers van de dag klaar is en niet eerder dan 20:00 Deense tijd. Onder een zware koerskalender en hoge werkbelasting kan Vermoeidheid nog steeds opeenhopen rond 100 omdat herstel niet altijd bijblijft; dat is een bekend balansgebied waaraan ik werk. Een hoge Herstel-rating versnelt het herstel. Vorm volgt de balans tussen de twee: hoge Vermoeidheid houdt Vorm laag. Vorm wordt opgebouwd wanneer Vermoeidheid in een middenbereik zit, en daar stijgt hij elke dag. Als een vermoeide renner rust, stijgt Vorm op de eerste dag terwijl Vermoeidheid daalt. Zodra hij volledig uitgerust is, verliest hij elke dag een beetje Vorm. Wil je Vorm weer opbouwen, geef hem dan normale of zware training. Rust verlaagt Vermoeidheid, maar Vorm wordt alleen opgebouwd door training met een passende belasting. Beide waarden worden na elke koersdag bijgewerkt. In koersen (actief sinds de relaunch van seizoen 1) geeft vorm een klein scorevoordeel en vermoeidheid een kleine straf, begrensd op ongeveer ±3% zodat favorieten op vaardigheid blijven winnen. Koersen bouwen vermoeidheid op naar etappeprofiel: bergetappes kosten het meest, vlakke etappes het minst. Geblesseerde renners worden niet automatisch in koersen ingeschreven."
       },
       "raceDateTrainingDay": {
         "title": "Koersen en trainen op dezelfde dag",
@@ -1473,11 +1553,15 @@
       },
       "injuryRisk": {
         "title": "Blessurerisico",
-        "text": "Zware training bij hoge Vermoeidheid brengt een blessurerisico met zich mee. Controleer de risicobadge voordat je traint. Een lichte blessure kost normaal 1-5 kalenderdagen. Wanneer de kaart van je renner koersdagen telt, volgt de duur de seizoenskalender en is de terugkeerdatum bij benadering. In seizoen 4 betekent dat 5-25 gemiste trainingsdagen. Normaal of Rust haalt het risico weg."
+        "text": "Zware training bij hoge Vermoeidheid brengt een blessurerisico met zich mee. Controleer de risicobadge voordat je traint. Een lichte blessure kost normaal 1-5 kalenderdagen. Wanneer de kaart van je renner koersdagen telt, volgt de duur de seizoenskalender en is de terugkeerdatum bij benadering. In seizoen 4 betekent dat 5-25 gemiste trainingsdagen. Licht, Gemiddeld of Rust haalt het risico weg; alleen Zwaar geeft het."
       },
       "progressBars": {
         "title": "Voortgangsbalken en vaardigheidspunten",
         "text": "Rennersprofielen tonen een voortgangsbalk voor elke vaardigheid die wordt getraind. De balk vult zich naarmate de training zich opstapelt. Wanneer de balk vol is, wint de renner +1 in die vaardigheid en begint de balk opnieuw richting het VOLGENDE punt, dus direct na een winst is een lage of bijna lege balk een goed teken, geen verloren voortgang. De pagina Training toont ook een badge '+N vandaag' bij renners die in de sessie van vandaag hele punten wonnen. Elke vaardigheid heeft een verborgen levenslang plafond dat door het type en de leeftijd van de renner wordt bepaald; een vaardigheid die dat heeft bereikt, leest 'klaar' op zijn eigen regel in plaats van een balk. Het tabblad Training van het rennersprofiel somt alle 17 vaardigheden op met wat elk nu is, hoeveel hele punten de renner dit seizoen won en hoe ver het volgende punt is. Wissel van focus als een ander gebied nog ruimte heeft, of geniet van de renner op volle sterkte. Oudere renners voorbij hun carrièrehoogtepunt hebben vanzelf weinig of geen ruimte meer. Een percentage als 'Vlak +10%' in een trainingsrapport is de voortgang van de dag in vaardigheidspunten: 100% is één heel punt. Voortgang gaat van dag tot dag mee. Er wordt halverwege het seizoen niets gereset. De telling 'dit seizoen' omvat alleen dagen binnen het actieve seizoen. Tussen twee seizoenen toont hij de begindatum in plaats van een getal, terwijl de vaardigheidswaarden en de balken elke sessie blijven tellen. De telling van een nieuw seizoen begint leeg en vult zich vanaf de eerste trainingsdag."
+      },
+      "progressBarsXp": {
+        "title": "Voortgangsbalken en vaardigheidspunten",
+        "text": "Rennersprofielen tonen een voortgangsbalk voor elke vaardigheid die wordt getraind. De balk vult zich naarmate de training zich opstapelt. Wanneer de balk vol is, wint de renner +1 in die vaardigheid en begint de balk opnieuw richting het VOLGENDE punt, dus direct na een winst is een lage of bijna lege balk een goed teken, geen verloren voortgang. De pagina Training toont ook een badge '+N vandaag' bij renners die in de sessie van vandaag hele punten wonnen. Er is geen vast plafond: elke vaardigheid blijft XP verdienen, maar dicht bij de top kost een punt veel. Het tabblad Training van het rennersprofiel somt alle 17 vaardigheden op met wat elk nu is, hoeveel hele punten de renner dit seizoen won en hoe ver het volgende punt is. In een trainingsrapport toont elke vaardigheid haar voortgang in XP: 'x van y XP' is wat er op de balk staat en wat het volgende punt kost. Voortgang die de renners van je team vóór de nieuwe ontwikkeling op hun balken hadden staan, wordt volledig uitbetaald op hun eerste ontwikkelingsdag met XP. Voortgang gaat van dag tot dag mee. Er wordt halverwege het seizoen niets gereset. De telling 'dit seizoen' omvat alleen dagen binnen het actieve seizoen. Tussen twee seizoenen toont hij de begindatum in plaats van een getal, terwijl de vaardigheidswaarden en de balken elke sessie blijven tellen. De telling van een nieuw seizoen begint leeg en vult zich vanaf de eerste trainingsdag."
       },
       "trainingScore": {
         "title": "De trainingsscore",
@@ -1486,6 +1570,10 @@
       "maxOnePerDay": {
         "title": "Hoogstens +1 per vaardigheid per dag",
         "text": "Een vaardigheid kan hoogstens 1 punt per dag groeien, training en koersdagen samen. Wat daarboven gaat, is niet verloren: het schuift door naar de volgende dag."
+      },
+      "maxOnePerDayXp": {
+        "title": "Geen grens per datum",
+        "text": "Er is geen grens aan hoeveel punten een vaardigheid op één datum kan stijgen, over Nu trainen, de automatische training en koersdagen heen. De prijs remt hem vanzelf af, dus in de praktijk stijgt een vaardigheid één punt tegelijk."
       },
       "todaysDecision": {
         "title": "Beslissing van vandaag (bèta)",
@@ -1498,6 +1586,10 @@
       "readingReport": {
         "title": "Het trainingsrapport lezen",
         "text": "Nadat de training is gedraaid, opent het rapport met een daguitsplitsing: hoeveel renners hebben getraind, hoeveel een doorbraak hadden (een vaardigheid steeg +1) en hoeveel in topvorm zijn. Elke rij toont de voortgang van de focusvaardigheid richting zijn volgende +1, en een doorbraak wordt gemarkeerd met de echte sprong, bijvoorbeeld 71 naar 72. De selectietabel toont dezelfde voortgangsbalk, zodat je een focus kunt sturen richting een renner die dicht bij een doorbraak zit."
+      },
+      "raceSource": {
+        "title": "Waar de voortgang vandaan kwam",
+        "text": "Klap een renner open in het trainingsrapport om te zien waar zijn voortgang vandaan kwam, vaardigheid per vaardigheid: Training, Koers en Totaal. Voortgang uit koersen wordt gearceerd getoond in een neutrale kleur en zit al in het dagtotaal, dus hij telt nooit twee keer. Een renner die alleen trainde toont alleen Training, en een renner die alleen koerste toont alleen Koers. Als een vaardigheid een heel punt erbij kreeg, toont de rij dat met de sprong, bijvoorbeeld 54 naar 56. Op een dag waarop je ploeg koerste, staat onder de kerncijfers hoeveel van de voortgang van de ploeg uit koersen kwam. Oudere rapporten die niet elke activiteit apart bewaarden, houden de oude lijsten en tonen geen verdeling."
       },
       "trainingHistory": {
         "title": "Trainingsgeschiedenis",
@@ -1513,7 +1605,7 @@
       },
       "fatigueNow": {
         "title": "Vermoeidheid op dit moment",
-        "text": "Het getal bij Vermoeidheid op de pagina Training laat zien hoe moe je renner nu is. Het telt de etappes die hij eerder vandaag heeft gereden al mee, ook al is de avondupdate nog niet gedraaid, dus het getal loopt nooit een dag achter. Elke etappe die hij gereden heeft telt zijn belasting erbij en laat hem een beetje herstellen, op dezelfde manier als de avondupdate; herstel volgt wat er in het spel gebeurt, niet de klok. Heeft je renner vandaag of morgen een etappe, dan toont een tweede regel de schatting voor de start van die etappe, bijvoorbeeld “62 nu, circa 70 bij de start”. De schatting kijkt alleen tot zijn volgende etappe, want verder vooruit is het plan een gok. Voor een etappe morgen is het hetzelfde getal als Vermoeidheid vanavond. De trainingssessie van vandaag telt mee zodra de avondupdate gedraaid heeft. Als de assistent een opstelling invult, rekent hij de vermoeidheid vanaf de start van de eerste etappe van de koers en niet vanaf het moment dat je op de knop drukt, dus de keuze is hetzelfde wanneer je ook drukt. Etappes die eerder op dezelfde datum als die start zijn gereden tellen mee, want die neemt de renner mee de koers in. Kan het live-getal niet gelezen worden, dan valt de pagina terug op het getal van het begin van de dag."
+        "text": "Het getal bij Vermoeidheid op de pagina Training laat zien hoe moe je renner nu is. Teamselectie, het tabblad Team van de koers en de rennerkaart tonen hetzelfde getal. Het telt de etappes die hij eerder vandaag heeft gereden al mee, ook al is de avondupdate nog niet gedraaid, dus het getal loopt nooit een dag achter. Elke etappe telt zijn belasting erbij en geeft een dag herstel, op dezelfde manier als de avondupdate, dus het getal kan dalen na een makkelijke etappe; herstel volgt wat er in het spel gebeurt, niet de klok. Automatische training telt mee bij de avondupdate. Nu trainen telt mee op het moment dat je drukt. Als de assistent een opstelling invult, rekent hij de vermoeidheid vanaf de start van de eerste etappe van de koers en niet vanaf het moment dat je op de knop drukt, dus de keuze is hetzelfde wanneer je ook drukt. Etappes die eerder op dezelfde datum als die start zijn gereden tellen mee, want die neemt de renner mee de koers in. Kan het live-getal niet gelezen worden, dan zie je een streepje in plaats van een getal. De opstelling van de assistent gebruikt dan het getal van het begin van de dag."
       },
       "fatigueLimit": {
         "title": "Vermoeidheidslimiet",
@@ -1601,6 +1693,10 @@
     },
     "academy": {
       "label": "Academie",
+      "pageOverview": {
+        "title": "De academiepagina",
+        "text": "De academiepagina opent met een overzicht van de instroom van deze week, je junioren- en U23-selectie, je talenten en je leeftijdsvoorkeur. Daaronder staan vier tabbladen. Instroom van deze week is waar je kandidaten binnenhaalt en tekent. Jouw talenten toont de renners die je hebt getekend uit de aanbiedingen van je eigen academie, met hun rennerstype. Renners uit jeugdveilingen en transfers staan niet in die lijst, maar tellen wel mee voor de selectielimieten. De academieboekhouding en de leeftijdsvoorkeur hebben hun eigen antwoorden in de veelgestelde vragen."
+      },
       "whatAcademy": {
         "title": "Wat is de Academie?",
         "text": "Met de Academie ontwikkel je je eigen jonge talent in plaats van gevestigde renners op de open markt te kopen. Elk seizoen ontvangt je club aan het begin van het seizoen een lichting talenten. Je beoordeelt ze, contracteert er 0-2 in je Academie en ontwikkelt ze intern. De Academie staat los van je seniorenselectie en is actief, live sinds de relaunch van seizoen 1."
@@ -1615,7 +1711,7 @@
       },
       "prognosisTrainingEstimate": {
         "title": "Het potentieel van een talent leren kennen",
-        "text": "Een nieuwe jeugdrenner heeft nog geen potentieelgetal: hij toont Leert en hoeveel van zijn eerste 5 trainingen hij heeft gedaan. Een training telt als een datum bij je team is afgerekend, met Train now of met de automatische training. Na 5 krijg je een eerste schatting, en ze wordt zekerder naarmate hij langer bij je traint. Betere trainersstaf en faciliteiten maken dat sneller, maar veranderen zijn talent niet."
+        "text": "Elke renner in je ploeg toont vanaf dag één een schatting van het potentieel, ook een jeugdrenner die je net hebt binnengehaald of een renner die je net hebt gekocht. De eerste schatting is wat je scout bij één observatie ziet, dus die is grof. Ze wordt zekerder naarmate hij langer bij je traint: een training telt wanneer een datum van je ploeg is afgerekend, met Train now of de automatische training. Betere trainers en faciliteiten maken het sneller, maar veranderen zijn talent niet."
       },
       "prognosisTraining": {
         "title": "Het potentieel van een talent leren kennen",
@@ -1632,7 +1728,7 @@
       },
       "academySize": {
         "title": "Grootte van de Academie (per team)",
-        "text": "Je Academie heeft twee teams, elk met een eigen limiet: maximaal {u23SquadCap} renners in je U23-team en maximaal {juniorSquadCap} in je juniorenteam. Een renner neemt een plek in op het team waar zijn leeftijd hem plaatst. Deze plekken staan volledig los van je seniorenlimiet van {squadCap}. Academierenners tellen nooit mee voor je seniorenlimiet en koersen nooit in seniorenkoersen; vanaf seizoen 4 koersen ze in plaats daarvan in hun eigen jeugdkoersen."
+        "text": "Elk team mag maximaal {squadCap} renners hebben en de club mag er in totaal {clubRiderCap} hebben. Voor biedingen, aankopen en ruilen is plek nodig in een geschikt team. Als de club vol is, verkoop of ontsla je eerst een renner voordat je er een toevoegt. Je kunt nog steeds één renner voor één andere ruilen als de teams na de ruil binnen hun limieten blijven. Voor een interne overstap moet er ruimte zijn in het ontvangende team. Automatische promoties kunnen de teamlimiet overschrijden. Je kunt blijven koersen, trainen en renners verkopen."
       },
       "dailyTrainingBoost": {
         "title": "Dagelijkse training in de academie",
@@ -1641,6 +1737,10 @@
       "dailyTrainingBoostCurveB": {
         "title": "Dagelijkse training in de academie",
         "text": "Academierenners volgen precies hetzelfde trainingsmodel als je seniorenteam. Er is geen apart academiesysteem: kies een focus en een intensiteit, en de winst stapelt zich dag na dag op dezelfde manier op. Lage vaardigheden zijn goedkoop om op te bouwen, dus een jonge renner gaat in het begin nog snel vooruit. Leeftijd geeft geen extra snelheid. Het enige verschil is dat de jongste renners nog geen volle trainingsbelasting aankunnen, dus ze ontwikkelen zich iets langzamer dan een oudere renner op hetzelfde niveau, tot ze dat wel kunnen. Hun type bepaalt welke vaardigheden het hoogst kunnen komen, en hun potentieel bepaalt hoe hoog ze komen en hoe snel, dus een groter talent komt hoger en is er eerder, terwijl een kleiner talent uitgroeit tot een degelijke knecht."
+      },
+      "dailyTrainingBoostXp": {
+        "title": "Dagelijkse training in de academie",
+        "text": "Academy-renners volgen precies hetzelfde trainingsmodel als je seniorenploeg. Er is geen apart academysysteem: kies een focus en een intensiteit, en de XP bouwt zich dag na dag op dezelfde manier op. Lage vaardigheden zijn goedkoop, dus een jonge renner gaat in het begin snel vooruit. Leeftijd geeft geen extra snelheid. Zijn potentieel bepaalt hoeveel XP hij per dag verdient, dus een groter talent komt verder en sneller, terwijl een kleiner talent uitgroeit tot een solide knecht. Een toptalent op een heel lage vaardigheid kan +2 stijgen op één datum; alle andere renners stijgen hoogstens +1."
       },
       "youthAuctions": {
         "title": "Jeugdveilingen",
@@ -1651,21 +1751,12 @@
         "text": "Vanaf seizoen 5 heeft de academie geen onderhoudskosten per plek. Je academierenners kosten alleen hun salaris."
       },
       "graduation": {
-        "title": "Graduation Day",
-        "text": "Renners die aan hun selectie zijn ontgroeid, gaan bij de seizoenswissel door. Een junior die 19 wordt, gaat naar je U23-team, en een U23-renner die 23 wordt, gaat naar je seniorenteam. De lijst opent in de week voordat het seizoen wisselt, en de deadline is de wissel zelf. Tot je een renner verplaatst, traint hij in zijn oude selectie, maar hij is te oud voor die selectie en kan er niet voor koersen. Voor elke renner kies je Doorschuiven (vereist een vrije plek in de selectie waar hij naartoe gaat, en hij houdt zijn contract precies zoals het is), Verkopen op de transfermarkt, of Vrijgeven als transfervrije renner. Als je niets doet, kiest de club voor je bij de wissel: doorschuiven als er ruimte is. Is die selectie vol, dan wacht hij onder Wacht op promotie en blijft hij trainen in zijn huidige selectie op hetzelfde contract, maar kan hij niet koersen tot je een plek vrijmaakt en op Promoveren drukt. Je coach geeft een korte inschatting van elke renner, en het is altijd maar een inschatting, nooit een belofte."
-      },
-      "graduationDayPage": {
-        "title": "Waar je de keuze maakt",
-        "steps": [
-          "Op de Academiepagina verschijnt een banner, en je krijgt een bericht in je inbox, wanneer er renners wachten.",
-          "Open Graduation Day vanuit een van beide.",
-          "Elke overgang krijgt een eigen kaart, met een rij per renner: rating, potentieel, contract en de inschatting van je coach.",
-          "Stel per renner Doorschuiven, Verkopen of Vrijgeven in en druk dan op Alles bevestigen."
-        ]
+        "title": "Automatische promotie naar een andere ploeg",
+        "text": "Bij de seizoenswisseling zet ik junioren met een seizoensleeftijd van 19 over naar de U23-ploeg en U23-renners van 23 naar de seniorenploeg. Renners die bij je club blijven, houden hun contract en salaris. Hun veilingen en transferadvertenties lopen door. Ik zet ze ook over als de ploeg vol is. Je kunt blijven koersen, trainen en verkopen. Zodra er een plek vrijkomt, kun je weer renners aan die ploeg toevoegen. De promoties staan in je bericht over de seizoenswisseling."
       },
       "promoteDemote": {
         "title": "Renners tussen selecties verplaatsen",
-        "text": "Gebruik Selectie wisselen op de pagina van een renner of bij Mijn team om hem in je senioren-, U23- of juniorenselectie te plaatsen. De dialoog toont alle drie de selecties met gebruikte en vrije plekken, markeert zijn huidige selectie en maakt een selectie waar hij te oud voor is of die vol is grijs, met de reden. Omhoog mag altijd, dus een junior kan in het U23-team zitten. Omlaag werkt alleen binnen de leeftijdsgrens van de selectie: junioren tot seizoensleeftijd 18, U23 tot 22. Elke jeugdselectie heeft een limiet: {u23SquadCap} in het U23-team en {juniorSquadCap} in het juniorenteam. Een renner die al een contract heeft, houdt het precies zoals het is, in beide richtingen; alleen een renner zonder contract krijgt op weg omhoog naar de seniorenselectie een standaardcontract. Een renner omlaag verplaatsen haalt hem uit alle komende koersen waarvoor hij was ingeschreven. De dialoog toont het volledige effect voordat je bevestigt. Je kunt ook een contract verlengen of een renner vrijgeven rechtstreeks vanaf de eigen pagina van de renner, en verlengen werkt ook rechtstreeks bij jeugdrenners."
+        "text": "Gebruik Selectie wisselen op de pagina van een renner of bij Mijn team om hem in je senioren-, U23- of juniorenselectie te plaatsen. De dialoog toont alle drie de selecties met gebruikte en vrije plekken, markeert zijn huidige selectie en maakt een selectie waar hij te oud voor is of die vol is grijs, met de reden. Omhoog mag altijd, dus een junior kan in het U23-team zitten. Omlaag werkt alleen binnen de leeftijdsgrens van de selectie: junioren tot seizoensleeftijd 18, U23 tot 22. Elke jeugdselectie heeft een limiet: {u23SquadCap} in het U23-team en {juniorSquadCap} in het juniorenteam. Een renner die al een contract heeft, houdt het precies zoals het is, in beide richtingen; alleen een renner zonder contract krijgt op weg omhoog naar de seniorenselectie een standaardcontract. Een renner omlaag verplaatsen haalt hem uit alle komende koersen waarvoor hij was ingeschreven. De dialoog toont het volledige effect voordat je bevestigt. Je kunt ook een contract verlengen of een renner vrijgeven rechtstreeks vanaf de eigen pagina van de renner, en verlengen werkt ook rechtstreeks bij jeugdrenners. Laat je een renner gaan terwijl hij een etappekoers rijdt, dan rijdt hij de koers eerst uit en vertrekt hij direct daarna. Tot dan toont zijn profiel wanneer hij vertrekt, en kan hij niet voor een nieuwe koers worden gekozen."
       }
     },
     "youthSquads": {
@@ -1683,8 +1774,8 @@
         "text": "Ja, omhoog verplaatsen mag altijd als er een vrije plek is: een 17-jarige kan in het U23-team staan, een 20-jarige in het Seniorenteam, wanneer je maar wilt. Omlaag verplaatsen werkt alleen binnen de leeftijdsgrens van de selectie zelf: een 19-jarige kan niet terug naar het Juniorenteam, en een 23-jarige kan niet terug naar het U23-team."
       },
       "graduationDayAt23": {
-        "title": "Wat gebeurt er als een renner uit zijn selectie groeit?",
-        "text": "Bij de seizoenswissel gaan renners die aan hun selectie zijn ontgroeid verder: junioren naar het U23-team op seizoensleeftijd 19, U23 naar senioren op seizoensleeftijd 23. Op Graduation Day heb je de eerste keuze; als je voor de deadline niets doet, schuift de club hem door als er ruimte is en je het kunt betalen. Is de selectie vol, dan wacht hij onder Wacht op promotie tot je een plek vrijmaakt. Is er ruimte maar kan de club hem niet betalen, dan verkoopt ze hem, en als niemand hem koopt, geeft ze hem vrij als transfervrije renner. Bij de seizoenswissel lopen aflopende contracten eerst af, dus alleen renners die nog een contract hebben kunnen doorschuiven. Verleng het contract van een jeugdrenner voor het einde van het seizoen als je wilt dat hij doorschuift."
+        "title": "Automatische promotie naar een andere ploeg",
+        "text": "Bij de seizoenswisseling zet ik junioren met een seizoensleeftijd van 19 over naar de U23-ploeg en U23-renners van 23 naar de seniorenploeg. Renners die bij je club blijven, houden hun contract en salaris. Hun veilingen en transferadvertenties lopen door. Ik zet ze ook over als de ploeg vol is. Je kunt blijven koersen, trainen en verkopen. Zodra er een plek vrijkomt, kun je weer renners aan die ploeg toevoegen. De promoties staan in je bericht over de seizoenswisseling."
       },
       "youthRacesFromS4": {
         "title": "Koersen het U23-team en het Juniorenteam echt?",
@@ -1803,9 +1894,25 @@
         "title": "Etappekoersen: rollen en inspanning per etappe",
         "text": "In etappekoersen heeft de koerspagina een tactiekbord per etappe. Afgeronde etappes zijn vergrendeld en tonen wat er gebeurde; komende etappes kun je nog wijzigen terwijl de koers loopt. Elke renner kan per etappe een andere rol rijden, plus een inspanning voor de dag. De inspanningstrappen hebben hun eigen alinea hieronder. Als een renner de leiderstrui pakt, maakt een snelkoppeling op het tabblad Team van de koerspagina hem met één klik kopman voor alle resterende etappes terwijl de koers loopt, waarbij elke andere kopman in die etappes een knecht wordt. Etappes waarvoor je niets instelt, gebruiken gewoon de koersrol van de renner. Een etappeplan kan de taak van een renner wisselen op de top van een klim, in de laatste 10 km of als hij gelost wordt. De wissel voor de laatste 10 km gebeurt precies 10 km voor de finish, ook midden op een klim of een kasseistrook. Valt dat punt op een afdaling, dan gebeurt de wissel bovenaan of onderaan die afdaling, afhankelijk van wat het dichtst bij ligt. Loopt de afdaling door tot de finish, dan wisselt ploegwerk (Tempo maken, Kopman vooraan houden) bovenaan de afdaling, zodat het werk vóór de streep gebeurt. Na de etappe laat het plan stap voor stap zien wat hij echt deed. Ik schrijf alleen wat de koersfilm en de uitslag kunnen laten zien: zijn plaats, dat hij finishte, dat hij aanviel of met wie hij reed. Als er niets te laten zien is, schrijf ik niets. Een vinkje betekent dat de taak gedaan is, een kruis dat het niet lukte en een streepje dat hij die stap nooit bereikte. De kleine i is een feit, geen oordeel."
       },
+      "oppositeOrders": {
+        "title": "Orders die tegen elkaar in gaan",
+        "text": "Een renner kan op dezelfde etappe geen twee orders krijgen die tegen elkaar in gaan. In een etappeplan doet hij één taak tegelijk, en een plan dat begint met Mee in de vlucht kan later niet overschakelen op Sprinttrein. In koersen met oudere regels, waar geen etappeplan is, zijn vier combinaties geblokkeerd: Grupetto met Probeer de ontsnapping, Grupetto met Sprinttrein, Werken met Probeer de ontsnapping voor een knecht of ontsnappingsjager, en Sprinttrein met Probeer de ontsnapping. De keuze die zou botsen is grijs, met een korte regel waarom. Een order die vóór deze regel is opgeslagen, kun je altijd uitzetten, zodat jij kiest welke blijft. Sprinttrein telt alleen als je ploeg een sprintkopman op de etappe heeft, en nooit voor de sprintkopman zelf."
+      },
       "effortSteps": {
         "title": "Inspanningstrappen",
         "text": "Elke renner krijgt een inspanning voor de etappe die je open hebt. Vijf trappen lopen van makkelijkst naar zwaarst. Grupetto rijdt hem uit in de achterste groep en levert hem nooit een eigen resultaat op. Hij gaat nooit mee in de ontsnapping, en wat hij spaart hangt af van de etappe: weinig op een vlakke dag, het meest in de bergen. Rustig rijden rijdt mee en spaart de benen voor de dagen die tellen. Normaal is zijn gewone koers. De vierde trap heet naar de taak: Werken voor een knecht of ontsnappingsjager, die voor de leider rijdt en echte vermoeidheid oploopt; Aanvallen volgen voor een kopman of sprintkopman, die op elke aanval antwoordt en meer benen kost; Offensief rijden voor een renner met een vrije rol, die druk zet op de klimmen en in de finale. Volle inzet zet alles op vandaag en is de zwaarste dag voor zijn benen. Een zwaardere trap kost altijd meer vermoeidheid dan een lichtere, hoe sterk de renner ook is. Een knecht op Volle inzet rijdt voor zichzelf en helpt de leider niet meer. In koersen met de nieuwste regels valt een renner in een afdaling alleen aan als zijn opdracht dat toelaat: op Normaal of Volle inzet kan hij, op Grupetto, Rustig rijden of de vierde trap blijft hij in de groep. Met een etappeplan beslist de taak: Uit de wind blijven, Kopman vooraan houden, Tempo maken, Sprinttrein, Gruppetto en Binnenrijden vallen nooit aan in een afdaling."
+      },
+      "teamPlans": {
+        "title": "Ploegplannen en prijswoorden",
+        "text": "Op het tabblad Tactiek kun je een ploegplan kiezen voor de etappe die je open hebt: Rijden voor het klassement, Ritzege, Voor de sprint, De vlucht zoeken of Benen sparen. Een ploegplan is alleen een voorstel. Het vult rollen en taken in voor je renners, en je kunt alles nog wijzigen voordat je opslaat. Er wordt niets opgeslagen tot je op opslaan drukt. Ritzege werkt voor de renner die het best past bij de route van vandaag, en De vlucht zoeken stuurt twee renners mee die geen kopman zijn. Elke taak toont een prijswoord: Licht, Gemiddeld, Zwaar of Heel zwaar. Het woord volgt de inspanning waarmee de taak gereden wordt, dus twee taken met hetzelfde woord kosten de benen ongeveer evenveel. De vlucht is de enige uitzondering en staat op Zwaar: tijd op kop kost extra, en een vlucht die wordt ingelopen kost nog meer. Wisselt een taak op de top van een klim, dan toont de wissel de naam van de klim als de route er een heeft. In een etappekoers kopieert één knop het plan naar de komende etappes van hetzelfde type. Elke gekopieerde etappe wordt apart opgeslagen. Lukt dat bij een ervan niet, dan staat die als niet opgeslagen en blijft je concept bewaard."
+      },
+      "taskPrices": {
+        "title": "Wat elke taak kost",
+        "text": "In koersen met een etappeplan toont elke taak haar prijswoord in het plan en in de lijst met taken, zodat je de prijs ziet voordat je kiest. Het woord is een prijs voor de benen, nooit een getal. Licht: Gruppetto, Uit de wind blijven en Rustig binnenrijden. Gemiddeld: Kopman vooraan houden, Rijden voor een uitslag en Sprinttrein. Zwaar: Tempo maken, Aanvallen volgen, Mee in de vlucht, en Punten pakken in de sprints of Bergpunten pakken als de koers ze heeft. Heel zwaar: Aanvallen. Als een plan onderweg van taak wisselt, toont elke stap zijn eigen woord. Een sterkere renner zet een taak niet op een lichter woord. Hetzelfde woord, in dezelfde kleur, staat overal waar een order een prijs heeft: de inspanningsstappen in een tijdrit en in koersen zonder etappeplan (Grupetto en Rustig rijden: Licht, Normaal: Gemiddeld, de werkstap: Zwaar, Volle inzet: Heel zwaar), de knoppen Probeer de ontsnapping (Zwaar) en Sprinttrein (Gemiddeld), en het antwoord van de ploeg op de vlucht. Daar is het woord de prijs voor de renners die najagen: Najagen is Zwaar, omdat elke renner die geen kopman is meetrekt; De koers lezen is Gemiddeld, omdat de ploeg alleen werkt als de koers erom vraagt, zoals een vlucht die de kopman bedreigt; Het najagen aan anderen overlaten is Licht, omdat de ploeg buiten de jacht blijft."
+      },
+      "jerseyHunt": {
+        "title": "Truienjacht: sprintpunten en bergpunten",
+        "text": "In etappekoersen kan het etappeplan een renner op punten af sturen voor de puntentrui en de bergtrui. Punten pakken in de sprints is een eigen taak: hij rijdt om de tussensprints op zijn stuk vanuit de groep waarin hij zit, en de taak bestaat alleen als zijn stuk een tussensprint heeft. Een vlucht vooruit pakt de punten nog steeds eerst. De eerste stap heeft nog twee regels: Mee in de vlucht + punten pakken in de sprints en Mee in de vlucht + bergpunten pakken. Hij probeert mee te gaan in de vlucht en rijdt van daaruit om de punten. Bergpunten tellen alleen in een ontsnapping, nooit vanuit het peloton. Mist hij de vlucht, dan rijdt hij om de sprintpunten vanuit zijn groep, tenzij het plan een stap 'als hij gegrepen is' heeft. Dan rijdt hij die stap, en zit hij later in een nieuwe vlucht, dan rijdt hij daar nog steeds om de punten. Punten pakken in de sprints kan naar de sprintkopman, knechten, de ontsnappingsjager en een renner met een vrije rol, de bergregel naar knechten, de ontsnappingsjager en de vrije rol. Kopmannen rijden voor het klassement en krijgen ze nooit. De prijs: Punten pakken in de sprints is Zwaar. Mee in de vlucht + punten kost hetzelfde als de vlucht, plus een beetje voor elke sprint of klim waar hij alleen door de taak om rijdt. Alleen etappekoersen: een eendagskoers geeft onderweg geen punten."
       },
       "effortStepsThree": {
         "title": "Inspanningstrappen",
@@ -1834,6 +1941,10 @@
       "scouting": {
         "title": "Andere divisies scouten",
         "text": "Zet het koershub op 'Mijn divisie' of 'Andere divisies' om de komende startlijsten van elke poule te bekijken, alleen-lezen. Startlijsten openen zeven dagen voor elke koers en tonen alleen brutoselecties (welke renners een team heeft ingeschreven), zodat je het verwachte veld kunt inschatten. Rollen, vorm en vermoeidheid blijven verborgen, en koersen verder weg blijven vergrendeld tot hun startlijst opent."
+      },
+      "spoilerShield": {
+        "title": "Spoilerschild",
+        "text": "Het spoilerschild houdt winnaars en plaatsen buiten je meldingen, tot jij zelf wilt kijken. Zet het aan in Instellingen, onder Meldingen, in de kaart Uitslagen en spoilers (Spoilerschild voor alle koersen). Het staat standaard uit. Met het schild aan zeggen de inbox, de bel en browsermeldingen alleen dat een etappe gereden is. Ze noemen geen winnaar en geen plaats. De nieuwe koerspagina krijgt een schakelaar voor elke koers en verbergt daar de uitslag tot je op Toon uitslagen drukt. Zolang de nieuwe koerspagina niet voor jou aanstaat, toont de koerspagina de uitslag zoals voorheen."
       }
     },
     "raceDay": {
@@ -2009,9 +2120,17 @@
       "q": "Hoe train ik een renner?",
       "a": "Open een van je eigen renners en stel een trainingsfocus in onder 'Trainingsfocus' op het profiel: kies een richting en een intensiteit. De getrainde vaardigheden ontwikkelen zich sneller richting hun plafond, dag na dag terwijl de training loopt. Je kunt bij zoveel renners een focus instellen als je wilt. Hogere intensiteit traint sneller en bouwt meer vermoeidheid op, maar je verliest nooit vooruitgang; een bestaande focus wijzigen kost niets en training is gratis."
     },
+    "trainingFocusXpFaq": {
+      "q": "Hoe train ik een renner?",
+      "a": "Open een van je eigen renners en stel een trainingsfocus in onder 'Trainingsfocus' op het profiel: kies een sessie, en de intensiteit hoort bij de sessie. De getrainde vaardigheden verdienen de meeste XP, dag na dag terwijl de training loopt. Je kunt bij zoveel renners een focus instellen als je wilt. Zware sessies trainen meer en bouwen meer vermoeidheid op, maar je verliest nooit vooruitgang; een bestaande focus wijzigen kost niets en training is gratis."
+    },
     "restForDevelopedFaq": {
       "q": "Mijn renner is volledig ontwikkeld. Moet ik hem gewoon op Rust zetten?",
-      "a": "Zodra elke vaardigheid in de gekozen focus van een renner zijn levenslange plafond heeft bereikt, leest elke regel in die focus 'klaar', en meer training daar voegt niets toe: de dagelijkse winst komt uit het verschil tussen huidige vaardigheid en plafond, en bij nul verschil blijft die nul op elke intensiteit. Normaal of Zwaar op een renner die is uitgemaxt bouwt nog steeds Vermoeidheid op, en Zwaar draagt nog steeds hetzelfde gebruikelijke blessurerisico, zonder vaardigheidswinst in ruil, dus Rust is de veiligere keuze: het haalt Vermoeidheid weg in plaats van toe te voegen. De achteruitgang van een renner na zijn hoogtepunt vanaf ongeveer 28 jaar verloopt bij elke seizoenswissel met hetzelfde vaste, leeftijdsafhankelijke tempo, ongeacht met welke intensiteit je trainde, dus noch training noch Rust versnelt of vertraagt het. Als een andere focus nog ruimte heeft, is daarheen wisselen beter dan rusten."
+      "a": "Meestal valt er nog iets te halen: hoe hoger een vaardigheid al staat, hoe meer elk punt kost, dus vooruitgang dicht bij de top gaat langzaam, maar gaat door tot de vaardigheid het hoogste niveau bereikt dat zijn rol toelaat; vanaf daar levert trainen ervan niets meer op. Normaal of Zwaar bouwt nog steeds Vermoeidheid op, en Zwaar draagt het gebruikelijke blessurerisico, dus Rust is zinvol als de Vermoeidheid hoog is of de winst te klein is om de belasting waard te zijn. Rust geeft geen ontwikkeling op een trainingsdag, dus anders brengt een focus op vaardigheden die nog lager staan hem sneller vooruit. Renners houden hun niveau tot en met 30; vanaf het seizoen daarna gaan zijn fysieke vaardigheden bij elke seizoenswissel een beetje achteruit. Wedstrijddagen en zware trainingsdagen remmen die achteruitgang, Rust niet."
+    },
+    "restForDevelopedXpFaq": {
+      "q": "Mijn renner is volledig ontwikkeld. Moet ik hem gewoon op Rust zetten?",
+      "a": "Geen enkele vaardigheid is ooit volledig ontwikkeld: training levert altijd XP op, maar dicht bij de top kost een punt veel. Rust levert geen nieuwe XP op, al kan XP die hij op een balk heeft opgespaard nog worden uitbetaald. Rust heeft zin als de Vermoeidheid hoog is of de winst te klein is om de belasting waard te zijn; anders brengt een focus op vaardigheden die nog lager zijn hem sneller vooruit. Zijn achteruitgang door leeftijd gebeurt bij de seizoenswissel: koersdagen en zware trainingsdagen remmen die af, Rust niet."
     },
     "raceDayIntensityFaq": {
       "q": "Doet mijn gekozen intensiteit nog iets op een dag dat mijn renner koerst?",
@@ -2032,6 +2151,10 @@
     "raceDayAcademyPerRaceDayFaq": {
       "q": "Is het de moeite waard om jonge Academy-talenten te laten koersen, of is Academy-training altijd beter?",
       "a": "Beide ontwikkelen hem, op verschillende manieren. Op een koersdag koerst je talent of hij traint, nooit allebei. Een koersdag waarop hij koerst, telt als een zware sessie in de vaardigheden die de etappe vraagt, plus een klein extraatje volgens zijn rol, begrensd op één punt per vaardigheid per koersdag. Op een trainingsdag kies je precies waar hij aan werkt, maar in de vaardigheden die de etappe vraagt geeft een koers meer. Een etappekoers neemt elke koersdag van de eerste etappe tot de laatste, en op de rustdagen wint hij niets. Er is geen Academy-specifieke straf: dezelfde regel geldt voor elke renner. Als één vaardigheid het meest telt, train die; als je wilt dat hij zich breed ontwikkelt terwijl hij leert koersen, laat hem dan koersen in etappes die erbij passen."
+    },
+    "raceDayAcademyPerRaceDayXpFaq": {
+      "q": "Is het de moeite waard om jonge Academy-talenten te laten koersen, of is Academy-training altijd beter?",
+      "a": "Beide ontwikkelen hem, op verschillende manieren. Op een koersdag koerst je talent of hij traint, nooit allebei. Een koersdag waarop hij koerst, telt als een zware sessie in de vaardigheden die de etappe vraagt, plus een klein extraatje volgens zijn rol. Op een trainingsdag kies je precies waar hij aan werkt, maar in de vaardigheden die de etappe vraagt geeft een koers meer. Een etappekoers neemt elke koersdag van de eerste etappe tot de laatste, en op de rustdagen verdient hij geen nieuwe XP. Er is geen Academy-specifieke straf: dezelfde regel geldt voor elke renner. Als één vaardigheid het meest telt, train die; als je wilt dat hij zich breed ontwikkelt terwijl hij leert koersen, laat hem dan koersen in etappes die erbij passen."
     },
     "lowerDivisionTrainingFaq": {
       "q": "Krijgen lagere divisies meer training?",
@@ -2075,7 +2198,7 @@
     },
     "scoutedBandGuaranteeFaq": {
       "q": "Is de gescoute band een garantie?",
-      "a": "Nee, om twee redenen. De band probeert niet eens één verborgen getal vast te pinnen: de onderkant gaat uit van een renner die regelmatig maar zonder focus trainde, de bovenkant van toegewijde focus elke dag van zijn carrière. Een brede band betekent gewoon dat zijn ontwikkeling in jouw handen ligt, niet dat de scout onzeker is. Maar het potentieel onder de band is ook nooit precies bekend. Een betere scout maakt het interval smaller, maar de verborgen afwijking die het getal geheim houdt, blijft even groot, ongeacht het scoutniveau, met opzet: het voorkomt dat twee scoutniveaus op dezelfde renner tot een exact antwoord kunnen worden gecombineerd. Het gevolg is dat een zeer smalle band, een volledig gescoute renner, een hooggewaardeerde scout of je eigen selectie af en toe wat naast de ware waarde kan zitten. Het plafond van de rol dat naast de band wordt getoond, is iets anders: het is het hoogste dat de rol toestaat, voor iedereen in die rol hetzelfde, en nooit afgeschermd."
+      "a": "Nee, om twee redenen. De band probeert niet eens één verborgen getal vast te pinnen: de onderkant gaat uit van een renner die regelmatig maar zonder focus trainde, de bovenkant van toegewijde focus elke dag van zijn carrière. Een brede band betekent gewoon dat zijn ontwikkeling in jouw handen ligt, niet dat de scout onzeker is. Maar het potentieel onder de band is ook nooit precies bekend. Een betere scout maakt het interval smaller, maar de verborgen afwijking die het getal geheim houdt, blijft even groot, ongeacht het scoutniveau, met opzet: het voorkomt dat twee scoutniveaus op dezelfde renner tot een exact antwoord kunnen worden gecombineerd. Het gevolg is dat een zeer smalle band, een volledig gescoute renner, een hooggewaardeerde scout of je eigen selectie af en toe wat naast de ware waarde kan zitten."
     },
     "seasonChangeMoneyFaq": {
       "q": "Wat gebeurt er met mijn geld bij de seizoenswissel?",
@@ -2239,7 +2362,7 @@
     },
     "midSeasonCheckFaq": {
       "q": "Wat is de controle halverwege het seizoen, en waarom krijg ik halverwege het seizoen een melding 'Actie vereist'?",
-      "a": "Als de helft van de koersdagen van het seizoen voorbij is, controleert het bestuur de status van je plan. Als de tevredenheid onder 50% ligt OF minstens de helft van je plandoelen na de rust 'achter' ligt -> krijg je een melding 'Controle halverwege het seizoen' in de inbox 'Actie vereist'. De melding is informatief: het bestuur maakt zich zorgen maar handelt niet automatisch. Je kunt reageren door een verzoek aan het bestuur te sturen (plandoelen bijsturen), een budgetlening aan te vragen op de pagina Economie, of gewoon de focus voor de rest van het seizoen aan te scherpen. De banner verschijnt maar één keer per seizoen per bestuur."
+      "a": "Als de helft van de koersdagen van het seizoen voorbij is, controleert het bestuur de status van je plan. Als de tevredenheid onder 50% ligt OF minstens de helft van je plandoelen na de rust 'achter' ligt -> krijg je een melding 'Controle halverwege het seizoen' in de inbox 'Actie vereist'. De melding is informatief: het bestuur maakt zich zorgen maar handelt niet automatisch. De melding zegt welke van de twee hem activeerde. Het plan voor het seizoen is getekend, dus je reageert door te werken aan de doelen die achterlopen (de pagina Bestuur laat zien welke), of door een lening af te sluiten op de pagina Financiën als de druk financieel is. De banner verschijnt maar één keer per seizoen per bestuur."
     },
     "majorPivotCooldown": {
       "q": "Wat is de afkoelperiode voor bijsturen en een 'grote koerswijziging'?",
@@ -2305,6 +2428,18 @@
       "q": "Hoe vaak krijg ik nieuwe Academie-talenten, en wordt scouten gereset?",
       "a": "Je krijgt een kleine lichting talenten wanneer je je team voor het eerst opzet, en daarbovenop komen er elke zondag nieuwe academiekandidaten bij. Bekijk elke kandidaat en contracteer of wijs af in je eigen tempo, maar wacht niet te lang: openstaande aanbiedingen verlopen na 7 dagen. Scouten werkt anders: je krijgt 15 scoutacties per seizoen, automatisch aangevuld bij de volgende seizoensstart, en je kunt ze aan elke renner besteden, niet alleen aan je eigen Academie-talenten, om te verfijnen hoe goed ze echt zijn."
     },
+    "academyAgeFocusFaq": {
+      "q": "Hoe werkt de leeftijdsvoorkeur voor de wekelijkse jeugdinstroom?",
+      "a": "Kies op het tabblad Profiel en leeftijd een leeftijd om die kans bij de wekelijkse instroom te vergroten. Andere leeftijden blijven mogelijk. Gemengd behoudt de gebruikelijke verdeling. Wijzigingen gaan na veertien dagen in."
+    },
+    "academyLedgerFaq": {
+      "q": "Wat telt de academieboekhouding mee?",
+      "a": "De boekhouding toont één seizoen per keer. Kosten en verkopen tellen dezelfde renners: iedereen die je hebt getekend uit een academieaanbieding of hebt gewonnen op een jeugdveiling. Kosten staan met een minteken, en lopende kosten hebben een eigen regel. Bij verkopen staat elke verkochte renner, waar de renner vandaan kwam en of de verkoop via een veiling of een transfer ging."
+    },
+    "weekBlocksLockFaq": {
+      "q": "Wat gebeurt er met een vastgezette sessie als een wedstrijd of blessure in de weg zit?",
+      "a": "Een wedstrijd wordt altijd in zijn vaste tijdvakken gereden, dus de vastgezette sessie schuift naar het dichtstbijzijnde vrije tijdvak van die dag, en naar het latere als twee tijdvakken even dichtbij zijn. Is de renner in dat tijdvak geblesseerd maar later die dag weer fit, dan schuift de sessie naar het eerste tijdvak waarin hij fit is en de week laat zien waar ze vandaan kwam. Een sessie die een wedstrijd heeft weggenomen wordt niet ingehaald, en een sessie wordt nooit twee keer uitgevoerd. De vermoeidheidslimiet blijft zwaarder wegen dan het vastzetten."
+    },
     "academyIntakeExpiryFaq": {
       "q": "Verlopen aanbiedingen uit de Academie-instroom?",
       "a": "Ja. Een openstaande aanbieding uit de instroom verloopt automatisch na 7 dagen als je hem niet contracteert en niet afwijst. Eén uitzondering: de aanbiedingen gemarkeerd met Een bedankje van het bestuur zijn een eenmalig cadeau van het bestuur. Ze lopen 14 dagen en kosten niets om te contracteren, en degene die je niet kiest verlaten het spel stilletjes, zonder jeugdveiling. Zo blijven talenten niet eeuwig verborgen zitten op een aanbieding waar niemand iets mee doet. Als je aanbieding verloopt, wordt het talent voor andere clubs in een jeugdveiling gezet die volle 24 uur loopt (gewone veilingen lopen veel korter), dus het loont om binnen het venster te beslissen. Als de veiling in een verkoop eindigt, ontvang je het volledige winnende bod als compensatie voor de gemiste beslissing. Als niemand biedt, blijft de renner als transfervrije renner in het spel en kan hij later weer worden opgepikt. Dit is anders dan zelf een talent actief afwijzen: dat stuurt hem naar een Jeugdveiling met de normale duur van 1 uur, en een onverkochte renner daar verlaat het spel voorgoed, dus de lengte van de veiling zelf vertelt je of een talent is afgewezen of gewoon gemist. Hoe dan ook, een Jeugdveiling winnen is een echte tweede weg naar een jonge renner met hoog potentieel naast je eigen wekelijkse instroom, omdat elk talent daar door hetzelfde Academiesysteem is gegenereerd als je eigen lichting."
@@ -2339,7 +2474,7 @@
     },
     "contractExpiryRetirementFaq": {
       "q": "Wat gebeurt er met aflopende contracten en oudere renners bij de seizoenswissel?",
-      "a": "Wanneer een seizoen eindigt, worden renners van wie het contract is verlopen als transfervrije renners vrijgegeven, en renners van 36 jaar of ouder kunnen besluiten te stoppen. Stoppen kan niet worden voorkomen, maar een aflopend contract wel: verleng het vanaf het profiel van de renner, of meerdere tegelijk vanaf het tabblad Contracten bij Mijn team, vóór de wissel. Als je selectie wordt geraakt, krijg je een waarschuwingsmelding voordat het seizoen wisselt, en het spel blokkeert verkopen, vrijgaves en veilingaanbiedingen die je team onder de marktveiligheidsbuffer van 8 renners zouden kunnen brengen, waarbij aflopende contracten en pensioenrisico samen worden meegeteld. Zes seniorenrenners zijn nodig om een koers te starten. Je selectiepagina toont een badge 'contract loopt af' of 'pensioenrisico' naast elke renner die meetelt voor dat risico, en een geblokkeerde verkoop noemt de specifieke renners zodat je precies kunt zien waarom."
+      "a": "Wanneer een seizoen eindigt, worden renners van wie het contract is verlopen als transfervrije renners vrijgegeven, en renners van 36 jaar of ouder kunnen besluiten te stoppen. Stoppen kan niet worden voorkomen, maar een aflopend contract wel: verleng het vanaf het profiel van de renner, of meerdere tegelijk vanaf het tabblad Contracten bij Mijn team, vóór de wissel. Als je selectie wordt geraakt, krijg je een waarschuwingsmelding voordat het seizoen wisselt. De grootte van je selectie blokkeert nooit verkopen, vrijgaves of veilingen: het spel kan je eerst waarschuwen, maar de keuze is aan jou. Zes seniorenrenners zijn nodig om een koers te starten. Je selectiepagina toont een badge 'contract loopt af' of 'pensioenrisico' naast elke renner die meetelt voor dat risico."
     },
     "seniorStartReminderFaq": {
       "q": "Waarom zegt mijn dashboard dat ik meer seniorenrenners nodig heb om te starten?",
@@ -2395,7 +2530,7 @@
     },
     "trainWeaknessesFaq": {
       "q": "Moet ik mijn zwakke eigenschappen trainen?",
-      "a": "Meestal niet. Het type van een renner bepaalt een plafond per eigenschap, en een zwakte heeft een laag plafond, dus die groeit al snel niet meer. Hoe dichter een eigenschap bij het plafond komt, hoe minder elke trainingsdag oplevert. Train de eigenschappen waarvoor zijn type gebouwd is en zet zwaktes op de tweede plaats. Een zwakke eigenschap telt nog steeds mee in een etappe, maar vooral waar de etappe erom vraagt."
+      "a": "Meestal niet als eerste. Zijn type bepaalt hoe snel elke eigenschap zich ontwikkelt: de eigenschappen waarvoor zijn primaire en secundaire type gebouwd zijn ontwikkelen het snelst, en eigenschappen buiten zijn rollen langzamer. Elk punt kost ook meer naarmate een eigenschap al hoger staat. Train de eigenschappen waarvoor zijn type gebouwd is en zet zwaktes op de tweede plaats. Een zwakke eigenschap telt nog steeds mee in een etappe, maar vooral waar de etappe erom vraagt."
     },
     "raceFatigueSameFatigueFaq": {
       "q": "Is vermoeidheid door inspanning in de koers dezelfde als de Vermoeidheid op de trainingspagina?",
@@ -2412,6 +2547,10 @@
     "teamworkLeadershipTrainingCurveBFaq": {
       "q": "Wat bepaalt hoe snel Samenwerking en Leiderschap trainen, en hebben ze verborgen potentieel?",
       "a": "Samenwerking en Leiderschap trainen via hetzelfde dagelijkse systeem als elke andere vaardigheid: elk punt kost meer naarmate de vaardigheid al hoger staat, en de vooruitgang neemt af naarmate de renner dicht bij zijn plafond komt. De meeste vaardigheden hebben een plafond dat bepaald wordt door hoe centraal die vaardigheid is voor het type van de renner, dus het klimplafond van een klimmer ligt ver boven dat van een sprinter. Samenwerking en Leiderschap werken niet zo: elke renner traint naar hetzelfde gedeelde plafond, ongeacht zijn type. Zijn potentieel bepaalt daarna hoe hoog hij kan komen en hoe snel hij er komt, op elke vaardigheid, ook Samenwerking en Leiderschap. Dus ja, een renner met veel potentieel heeft ook meer ruimte op deze twee."
+    },
+    "teamworkLeadershipTrainingXpFaq": {
+      "q": "Wat bepaalt hoe snel Samenwerking en Leiderschap trainen, en hebben ze verborgen potentieel?",
+      "a": "Samenwerking en Leiderschap verdienen XP zoals elke andere vaardigheid en volgen dezelfde prijslijst: elk punt kost meer naarmate de vaardigheid al hoger is. Ze horen bij geen enkele trainingssessie, dus ze groeien vooral door te koersen, gevormd door zijn rol, en een beetje door de rest van zijn training. Zijn potentieel bepaalt ook hier hoeveel XP hij per dag verdient, en aan het eind van zijn carrière gaan ze een beetje achteruit, net als de andere mentale vaardigheden."
     },
     "riderPoolNationalityFaq": {
       "q": "Waarom zijn sommige landen zoals Zuid-Korea, China en Japan zo zichtbaar in de rennerspool?",

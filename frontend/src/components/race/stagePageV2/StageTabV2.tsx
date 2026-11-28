@@ -13,6 +13,7 @@ import {
 } from "./stagePageV2Model.ts";
 import StageProfileV2, { GradientLegend } from "./StageProfileV2.tsx";
 import ClimbCard from "./ClimbCard.tsx";
+import I18nReadyGate from "../../I18nReadyGate.jsx";
 import YourDayCard, { type CareerEvent, type RowWhy } from "./YourDayCard.tsx";
 import { riderWhy, routeFitsAtRaceTime } from "../../../lib/riderWhyModel.ts"; // #7717
 import { stageRouteMatch } from "../../../lib/lineupInsight.js"; // #7717
@@ -22,6 +23,8 @@ import RaceStoryCard from "./RaceStoryCard.tsx";
 import { castFrom, ownOutSentences, type RaceStory, type StoryNarrativeContext } from "./raceStoryModel.ts";
 import { stageWeather, type StageWeather } from "./stageWeather.ts";
 import { WeatherTag } from "./WeatherTag.tsx";
+import { useSpoilerStory } from "../../spoiler/spoilerStoryContext.ts"; // #7859
+import { SpoilerStoryResultsNote } from "../../spoiler/SpoilerShield.tsx"; // #7859
 import { Button, Flag, RiderLink, Section, SectionHeader, SectionStack, SkeletonLines, TerrainTypeGlyph } from "./ui.ts";
 
 function FitBar({ fit }: { fit: number }) {
@@ -75,7 +78,7 @@ function ProfileCard({ profile, stageLabel, band, selectedClimb, onSelectClimb, 
         ? <StageProfileV2 profile={profile} series={series} climbs={climbs} selectedClimb={band ? null : selectedClimb} onSelectClimb={onSelectClimb} band={band} />
         : null}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <GradientLegend />
+        <GradientLegend profile={profile} />
         {sprint && <span className="ml-auto font-data text-2xs tabular-nums text-cz-3">{t("stagePageV2.profile.sprint", { km: formatNumber(Math.round(Number(sprint.km))) })}</span>}
       </div>
       {series?.source === "synthetic" && !band && <p className="m-0 mt-2 text-xs text-cz-3">{t("stagePageV2.profile.drawn")}</p>}
@@ -136,7 +139,8 @@ export default function StageTabV2({
   const riders = useMemo(() => (stageRoles ? stageRoles.riders ?? [] : []), [stageRoles]);
   const overrides = stageRoles ? stageRoles.overrides ?? [] : [];
   const lineup = lineupFor(riders, overrides, stageNumber);
-  const favourites = favouritesFor(results, stagePointRows, stageNumber, myTeamId, stagesCompleted, profileByStage);
+  const spoiler = useSpoilerStory();
+  const favourites = favouritesFor(results, stagePointRows, stageNumber, myTeamId, stagesCompleted, profileByStage, undefined, spoiler.isStageHidden);
   const fitById = new Map(lineup.map((r) => [r.riderId, r.fit]));
   const demands = dayDemands(profile?.demand_vector);
   const climbIndex = Math.min(selectedClimb, Math.max(0, climbs.length - 1));
@@ -157,20 +161,22 @@ export default function StageTabV2({
   if (phase === "after") {
     return (
       <SectionStack>
-        {stageErrorSlot ?? (
-          <YourDayCard
-            results={results}
-            stageNumber={stageNumber}
-            isStageRace={isStageRace}
-            loaded={stageLoaded}
-            myTeamId={myTeamId}
-            careerEvents={careerEvents}
-            dnfRows={outRows}
-            primaryAction={tacticsAction}
-            onOpenStandings={onOpenStandings}
-            why={why}
-          />
-        )}
+        {stageErrorSlot ?? (spoiler.active ? null : (
+          <I18nReadyGate ns="dashboard">
+            <YourDayCard
+              results={results}
+              stageNumber={stageNumber}
+              isStageRace={isStageRace}
+              loaded={stageLoaded}
+              myTeamId={myTeamId}
+              careerEvents={careerEvents}
+              dnfRows={outRows}
+              primaryAction={tacticsAction}
+              onOpenStandings={onOpenStandings}
+              why={why}
+            />
+          </I18nReadyGate>
+        ))}
         {story ? (
           <RaceStoryCard
             story={story}
@@ -188,6 +194,7 @@ export default function StageTabV2({
             onOpenStandings={onOpenStandings}
           />
         ) : profile && series && <ProfileCard profile={profile} stageLabel={stageLabel} band selectedClimb={climbIndex} onSelectClimb={setSelectedClimb} />}
+        {spoiler.active && !stageErrorSlot && <SpoilerStoryResultsNote onShow={spoiler.showResults} />}
       </SectionStack>
     );
   }

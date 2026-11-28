@@ -15,6 +15,10 @@ import {
   createStagePlanRuntime,
   stagePlanEntrants,
   stagePlanFinalEfforts,
+  stagePlanHuntTasks7855,
+  stagePlanHuntWindows7855,
+  stagePlanLoadEfforts,
+  stagePlanCurrentTasks,
   observeGroups7635,
   isRiderBehindFront7635,
   type Front7635State,
@@ -350,4 +354,134 @@ test("#7635 observeGroups7635: en rigtig opdeling er aldrig et angreb; et spring
   // Splittes en angriber ud af et angreb, er han stadig et angreb.
   observeGroups7635(f, [g7635("solo-3900", ["x"], 0, { kind: "solo" }), g7635("peloton-0", ["cap", "h1", "y", "z"], GAP)]);
   assert.deepEqual([...f.attackGroups], ["solo-3900"]);
+});
+
+// #7855 (ejer 12/11 valg A og C): udbrudsleddet med jagt i motorens runtime.
+const HUNT_ROUTE_7855 = {
+  distance_km: 120, profile_type: "mountain",
+  waypoints: [
+    { kind: "kom", index: 0, name: "Col A", km: 30, category: "2", summit_finish: false },
+    { kind: "kom", index: 1, name: "Col B", km: 90, category: "1", summit_finish: false },
+    { kind: "finish", index: 0, name: "Finish", km: 120 },
+  ],
+} as unknown as RouteV2;
+const huntOrder7855 = (legs: unknown) => [{ team_id: "A", kind: STAGE_PLAN_ORDER_KIND, params: { riders: [{ rider_id: "h1", legs }] } }] as unknown as TeamOrder[];
+const seg7855 = (from_km: number, to_km: number) => ({ from_km, to_km, kind: "climb" }) as unknown as Segment;
+const groups7855 = (inBreak: boolean): EngineState => {
+  const groups: RaceGroup[] = inBreak
+    ? [{ id: "b", kind: "breakaway", origin: "breakaway", rider_ids: ["h1"], gap_seconds: 0, cohesion: 1 } as RaceGroup, { id: "p0", kind: "peloton", rider_ids: ["cap", "x"], gap_seconds: 200, cohesion: 1 }]
+    : [{ id: "p0", kind: "peloton", rider_ids: ["cap", "h1", "x"], gap_seconds: 0, cohesion: 1 }];
+  const riders: EngineState["riders"] = {};
+  for (const id of ["cap", "h1", "x"]) riders[id] = { rider_id: id, status: "racing" } as EngineState["riders"][string];
+  return { km: 0, groups, riders, virtual_gc: {} } as unknown as EngineState;
+};
+/** #7855 hul 1: dagens udbrud ligger paa vejen, uden h1. */
+const breakWithout7855 = (): EngineState => {
+  const state = groups7855(false);
+  return { ...state, groups: [{ id: "b", kind: "breakaway", origin: "breakaway", rider_ids: ["x"], gap_seconds: 0, cohesion: 1 } as RaceGroup, { id: "p0", kind: "peloton", rider_ids: ["cap", "h1"], gap_seconds: 200, cohesion: 1 } as RaceGroup] } as EngineState;
+};
+
+test("#7855 valg A: udbrudsleddet med jagt proever udbruddet og jager fra start; slukket findes jagten ikke", () => {
+  const legs = [{ task: "breakaway", hunt: "hunt_kom" }];
+  const on = createStagePlanRuntime(huntOrder7855(legs), HUNT_ROUTE_7855, ENTRANTS, { jerseyHunt7855: true })!;
+  assert.equal(stagePlanCurrentTasks(on)["h1"], "breakaway", "opgaven er stadig udbruddet");
+  assert.deepEqual(stagePlanHuntTasks7855(on), { h1: "hunt_kom" }, "jagten gaelder fra start");
+  assert.deepEqual(stagePlanHuntWindows7855(on), { h1: { fromKm: 0, toKm: Infinity } });
+  assert.deepEqual(stagePlanLoadEfforts(on), { h1: "normal" }, "udbrudsleddets indsats; prisen er passagerne");
+  // Slukket: planen er ugyldig og ignoreres (uden gemt tilbagefald), som i merge-basen.
+  assert.equal(createStagePlanRuntime(huntOrder7855(legs), HUNT_ROUTE_7855, ENTRANTS), null);
+  // Uden jagt i planen: ingen jaegere, saa passagerne er uroerte.
+  const plain = createStagePlanRuntime(huntOrder7855([{ task: "breakaway" }]), HUNT_ROUTE_7855, ENTRANTS, { jerseyHunt7855: true })!;
+  assert.equal(stagePlanHuntTasks7855(plain), undefined);
+});
+
+test("#7855 valg A + ejer 19/11: ikke med i udbruddet = jager fra sin gruppe; efter sat-leddet kun i et senere udbrud", () => {
+  const alone = createStagePlanRuntime(huntOrder7855([{ task: "breakaway", hunt: "hunt_kom" }]), HUNT_ROUTE_7855, ENTRANTS, { jerseyHunt7855: true })!;
+  advanceStagePlan(alone, { state: groups7855(false), segment: seg7855(0, 30), segmentIndex: 0, entrants: ENTRANTS });
+  advanceStagePlan(alone, { state: groups7855(false), segment: seg7855(30, 90), segmentIndex: 1, entrants: ENTRANTS });
+  assert.deepEqual(stagePlanHuntTasks7855(alone), { h1: "hunt_kom" }, "uden sat-led jager han hele strækningen fra feltet");
+  const withDropped = createStagePlanRuntime(huntOrder7855([{ task: "breakaway", hunt: "hunt_kom" }, { task: "ride_in", from: { at: "dropped" } }]), HUNT_ROUTE_7855, ENTRANTS, { jerseyHunt7855: true })!;
+  advanceStagePlan(withDropped, { state: groups7855(false), segment: seg7855(0, 30), segmentIndex: 0, entrants: ENTRANTS });
+  const events = advanceStagePlan(withDropped, { state: breakWithout7855(), segment: seg7855(30, 90), segmentIndex: 1, entrants: ENTRANTS });
+  assert.deepEqual(events.map((e) => e.params), [{ rider_id: "h1", leg: 1, task: "ride_in", reason: "missed_break" }]);
+  // Ejer 19/11: kom han ikke med, koerer han sat-leddet, men udbrudsleddets jagt gaelder stadig i et
+  // senere udbrud paa udbrudsleddets straekning (vinduet er kun-i-udbrud).
+  assert.deepEqual(stagePlanHuntTasks7855(withDropped), { h1: "hunt_kom" });
+  assert.deepEqual(stagePlanHuntWindows7855(withDropped), { h1: { fromKm: 0, toKm: Infinity, inBreakOnly: true } });
+  assert.equal(stagePlanCurrentTasks(withDropped)["h1"], "ride_in", "uden for et udbrud styrer sat-leddet");
+  assert.deepEqual(advanceStagePlan(withDropped, { state: groups7855(true), segment: seg7855(90, 120), segmentIndex: 2, entrants: ENTRANTS }), [], "et senere udbrud skifter ikke led");
+  assert.deepEqual(stagePlanHuntTasks7855(withDropped), { h1: "hunt_kom" }, "jagten staar i et senere udbrud");
+  // Med i udbruddet bliver han paa udbrudsleddet og jager videre.
+  const inBreak = createStagePlanRuntime(huntOrder7855([{ task: "breakaway", hunt: "hunt_kom" }, { task: "ride_in", from: { at: "dropped" } }]), HUNT_ROUTE_7855, ENTRANTS, { jerseyHunt7855: true })!;
+  advanceStagePlan(inBreak, { state: groups7855(true), segment: seg7855(0, 30), segmentIndex: 0, entrants: ENTRANTS });
+  assert.deepEqual(advanceStagePlan(inBreak, { state: groups7855(true), segment: seg7855(30, 90), segmentIndex: 1, entrants: ENTRANTS }), []);
+  assert.deepEqual(stagePlanHuntTasks7855(inBreak), { h1: "hunt_kom" });
+  // Hentet: planen gaar videre til sat-leddet; jagten gaelder kun, hvis han kommer med i et nyt udbrud.
+  const caught = advanceStagePlan(inBreak, { state: groups7855(false), segment: seg7855(90, 120), segmentIndex: 2, entrants: ENTRANTS });
+  assert.deepEqual(caught.map((e) => e.params), [{ rider_id: "h1", leg: 1, task: "ride_in", reason: "caught" }]);
+  assert.deepEqual(stagePlanHuntWindows7855(inBreak), { h1: { fromKm: 0, toKm: Infinity, inBreakOnly: true } });
+});
+
+test("#7855 ejer 19/11: efter skiftet beholder udbrudsjagten udbrudsleddets straekning, og kun udbrudsleddet baerer den", () => {
+  // Et rutepunkt efter udbrudsleddet afgraenser straekningen ogsaa efter skiftet.
+  const plan = [{ task: "breakaway", hunt: "hunt_kom" }, { task: "tempo", from: { at: "kom", kom_index: 1 } }, { task: "ride_in", from: { at: "dropped" } }];
+  const rt = createStagePlanRuntime(huntOrder7855(plan), HUNT_ROUTE_7855, ENTRANTS, { jerseyHunt7855: true })!;
+  advanceStagePlan(rt, { state: groups7855(false), segment: seg7855(0, 30), segmentIndex: 0, entrants: ENTRANTS });
+  const ev = advanceStagePlan(rt, { state: breakWithout7855(), segment: seg7855(30, 90), segmentIndex: 1, entrants: ENTRANTS });
+  assert.deepEqual(ev.map((e) => e.params.reason), ["missed_break"]);
+  assert.deepEqual(stagePlanHuntWindows7855(rt), { h1: { fromKm: 0, toKm: 90, inBreakOnly: true } });
+  // Et rent udbrud uden jagt faar intet.
+  const plain = createStagePlanRuntime(huntOrder7855([{ task: "breakaway" }, plan[2]]), HUNT_ROUTE_7855, ENTRANTS, { jerseyHunt7855: true })!;
+  advanceStagePlan(plain, { state: groups7855(false), segment: seg7855(0, 30), segmentIndex: 0, entrants: ENTRANTS });
+  advanceStagePlan(plain, { state: breakWithout7855(), segment: seg7855(30, 90), segmentIndex: 1, entrants: ENTRANTS });
+  assert.equal(stagePlanHuntTasks7855(plain), undefined);
+  assert.equal(stagePlanHuntWindows7855(plain), undefined);
+  // Slukket findes jagten ikke (planen er ugyldig uden kontakten og ignoreres).
+  assert.equal(createStagePlanRuntime(huntOrder7855(plan), HUNT_ROUTE_7855, ENTRANTS), null);
+});
+
+test("#7855 hul 1 (ejer 16/11 + 17/11): udbrudsleddet med jagt venter, til udbruddet er dannet", () => {
+  const plan = [{ task: "breakaway", hunt: "hunt_kom" }, { task: "ride_in", from: { at: "dropped" } }];
+  const rt = createStagePlanRuntime(huntOrder7855(plan), HUNT_ROUTE_7855, ENTRANTS, { jerseyHunt7855: true })!;
+  advanceStagePlan(rt, { state: groups7855(false), segment: seg7855(0, 30), segmentIndex: 0, entrants: ENTRANTS });
+  // Intet udbrud paa vejen endnu: planen venter, og jagten staar.
+  assert.deepEqual(advanceStagePlan(rt, { state: groups7855(false), segment: seg7855(30, 90), segmentIndex: 1, entrants: ENTRANTS }), []);
+  assert.deepEqual(stagePlanHuntTasks7855(rt), { h1: "hunt_kom" });
+  // Udbruddet dannes, og han kom med: han bliver paa udbrudsleddet.
+  assert.deepEqual(advanceStagePlan(rt, { state: groups7855(true), segment: seg7855(90, 120), segmentIndex: 2, entrants: ENTRANTS }), []);
+  assert.deepEqual(stagePlanHuntTasks7855(rt), { h1: "hunt_kom" });
+  // Uden jagt i planen (og slukket) er reglen som foer: ikke i et udbrud = "kom ikke med" ved foerste graense.
+  for (const [legs, opts] of [[[{ task: "breakaway" }, plan[1]], { jerseyHunt7855: true }], [[{ task: "breakaway" }, plan[1]], {}]] as const) {
+    const plain = createStagePlanRuntime(huntOrder7855(legs), HUNT_ROUTE_7855, ENTRANTS, opts)!;
+    advanceStagePlan(plain, { state: groups7855(false), segment: seg7855(0, 30), segmentIndex: 0, entrants: ENTRANTS });
+    const ev = advanceStagePlan(plain, { state: groups7855(false), segment: seg7855(30, 90), segmentIndex: 1, entrants: ENTRANTS });
+    assert.deepEqual(ev.map((e) => e.params.reason), ["missed_break"]);
+  }
+});
+
+// #7855 valg 1 (ejer 13/11): "Hent bjergpoint" er ikke laengere et eget led, saa jagt-ledet i de to
+// naeste tests er "Hent point" paa samme rute med en spurt mellem de to toppe.
+const HUNT_ROUTE_7855_SPRINT = {
+  ...HUNT_ROUTE_7855,
+  waypoints: [...HUNT_ROUTE_7855.waypoints.slice(0, 1), { kind: "sprint", index: 0, name: "Spurt", km: 60 }, ...HUNT_ROUTE_7855.waypoints.slice(1)],
+} as unknown as RouteV2;
+
+test("#7855 valg C: et jagt-led taeller med sin egen indsats i dagens haardeste indsats; tempo bagefter taeller stadig", () => {
+  const huntOnly = createStagePlanRuntime(huntOrder7855([{ task: "hunt_points" }]), HUNT_ROUTE_7855_SPRINT, ENTRANTS, { jerseyHunt7855: true })!;
+  assert.deepEqual(stagePlanLoadEfforts(huntOnly), { h1: "protect" }, "passagerne koster oveni, aldrig i stedet for");
+  assert.equal(stagePlanEntrants(huntOnly, ENTRANTS)["h1"].effort, "protect", "i loebet koerer han opgavens indsats");
+  const thenTempo = createStagePlanRuntime(huntOrder7855([{ task: "hunt_points" }, { task: "tempo", from: { at: "kom", kom_index: 1 } }]), HUNT_ROUTE_7855_SPRINT, ENTRANTS, { jerseyHunt7855: true })!;
+  advanceStagePlan(thenTempo, { state: groups7855(false), segment: seg7855(0, 30), segmentIndex: 0, entrants: ENTRANTS });
+  advanceStagePlan(thenTempo, { state: groups7855(false), segment: seg7855(30, 90), segmentIndex: 1, entrants: ENTRANTS });
+  advanceStagePlan(thenTempo, { state: groups7855(false), segment: seg7855(90, 120), segmentIndex: 2, entrants: ENTRANTS });
+  assert.deepEqual(stagePlanLoadEfforts(thenTempo), { h1: "protect" });
+});
+
+test("#7855 frikort (dom 2): et jagt-led taeller aldrig lettere i traetheden end den indsats, det koeres med i loebet", () => {
+  // Jagten koeres i loebet paa samme indsats som foelg med og tempo. Talte leddet lettere bagefter, var
+  // opgaven en billigere vej til samme loeb for en rytter, der kaemper om passagerne i forvejen.
+  const huntOnly = createStagePlanRuntime(huntOrder7855([{ task: "hunt_points" }]), HUNT_ROUTE_7855_SPRINT, ENTRANTS, { jerseyHunt7855: true })!;
+  const tempoOnly = createStagePlanRuntime(huntOrder7855([{ task: "tempo" }]), HUNT_ROUTE_7855_SPRINT, ENTRANTS, { jerseyHunt7855: true })!;
+  assert.equal(stagePlanEntrants(huntOnly, ENTRANTS)["h1"].effort, stagePlanEntrants(tempoOnly, ENTRANTS)["h1"].effort, "samme indsats i loebet");
+  assert.deepEqual(stagePlanLoadEfforts(huntOnly), stagePlanLoadEfforts(tempoOnly), "og aldrig lettere i traetheden");
 });

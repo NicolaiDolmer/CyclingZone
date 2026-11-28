@@ -12,9 +12,10 @@ on:
 
 jobs:
   claude:
-    # Offentligt repo: kun ejer/medlem/collaborator maa starte jobbet (#7029). Actionen
-    # tjekker selv skriveadgang, men saa naar en fremmed aldrig ind i et job med secrets.
+    # Ejerbeslutning #4189: kun ejeren maa starte jobbet med repoets secrets.
+    # Tjek afsenderen foer eventets eksisterende tag- og author-association-regler.
     if: |
+      github.event.sender.login == 'NicolaiDolmer' &&
       (
         (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
         (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
@@ -39,7 +40,7 @@ jobs:
 
       - name: Run Claude Code
         id: claude
-        uses: anthropics/claude-code-action@d70510b174a1244958df0b03166a54912811f3e6 # v1
+        uses: anthropics/claude-code-action@c84e279f859e2591391e95bd309286eb111c345f # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           track_progress: true

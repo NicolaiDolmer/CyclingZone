@@ -20,8 +20,10 @@
 // springes over). Flash-stien (vaegur) bruges aldrig.
 
 import { evaluateFlagStage } from "./featureStage.js";
+import { isAutoAcceptActorEnabled2176, isAutoAcceptPairEnabled2176, isMarketTransportEnabled2176, readMarketFlag2176, readMarketSpendIssue2176 } from "./marketBeta2176.ts";
 import { calculateAuctionEnd, getAuctionSeasonBoundaryIssue } from "./auctionEngine.js";
-import { getTeamMarketState, MIN_RIDERS_FOR_RACE, calculateRiderMarketValue } from "./marketUtils.js";
+import { getTeamMarketState, SELLER_SQUAD_FLOOR, sellerFloorRiskIds, calculateRiderMarketValue } from "./marketUtils.js";
+import { CLUB_RIDER_CAP, SQUAD_CAPS } from "./squads.js";
 import { readTransferPriceBandConfig, getPriceBandViolation } from "./transferPriceBand.js";
 import { buildAtRiskErrorParams, fetchAtRiskRiders } from "./squadRiskGuard.js";
 import { assertSigningAllowed } from "./boardConsequences.js";
@@ -29,7 +31,6 @@ import { fetchSeasonTransitionBoundary } from "./seasonTransitionBoundary.js";
 import { notifyNewAuction, notifyWatchlistRiderAuction } from "./discordNotifier.js";
 import { applySeniorSquadFilter } from "./squads.js";
 import { captureException } from "./sentry.js";
-import { isMarketCommitment6181On } from "./marketCommitment6181.js";
 import { recordIdentityEvent } from "./identityTelemetry.js";
 import { buildWatchlistAuctionNotification } from "./transferNotifications.js";
 
@@ -40,13 +41,8 @@ export const AUTO_ACCEPT_MAX_MINUTES = 24 * 60;
 const MAX_PRICE = 2147483647;
 
 /** Kun "on" (eller true) taender. Ingen beta-stage: reglen skal gaelde ens for koeber og saelger. */
-export async function isAutoAcceptEnabled(supabase) {
-  // An unknown state must not select the unlocked release/legacy offer path.
-  // Read freshly: cached on/off must not outlive an operational flag change.
-  const { data, error } = await supabase.from("app_config").select("value")
-    .eq("key", AUTO_ACCEPT_FLAG_KEY).maybeSingle();
-  if (error) throw error;
-  return evaluateFlagStage(data?.value ?? null);
+export async function isAutoAcceptEnabled(supabase, actor = {}) {
+  return isAutoAcceptActorEnabled2176(supabase, actor);
 }
 
 const isWholePrice = (value) => Number.isInteger(value) && value > 0 && value <= MAX_PRICE;
@@ -83,10 +79,12 @@ export function getOfferAutoAcceptConflict(listing, offerAmount) {
  * Et bud paa Y eller derover afvises og peger paa knappen, der starter auktionen.
  * Slukket kontakt: kun kontakten laeses, intet andet opslag.
  *
- * @returns {Promise<{status: number, body: object} | null>}
+ * @returns {Promise<{status: number, body: {error: string, errorCode: string, errorParams: {autoAcceptPrice: number, listingId: string}}} | null>}
  */
-export async function getOfferAutoAcceptIssue(supabase, { riderId, listing = null, offerAmount }) {
-  if (!(await isAutoAcceptEnabled(supabase))) return null;
+export async function getOfferAutoAcceptIssue(supabase, { riderId, listing = null, offerAmount, buyerTeamId = null }) {
+  const stage = await readMarketFlag2176(supabase, AUTO_ACCEPT_FLAG_KEY);
+  if (stage !== "beta" && !evaluateFlagStage(stage)) return null;
+  if (stage === "beta" && !buyerTeamId) return null;
   let row = listing;
   if (!row) {
     // schema-columns-ok: auto_accept_price kommer med database/2026-11-07-2176-m2-auto-accept.sql og laeses kun med kontakten taendt (efter apply).
@@ -99,6 +97,7 @@ export async function getOfferAutoAcceptIssue(supabase, { riderId, listing = nul
     if (error) throw error;
     row = data;
   }
+  if (stage === "beta" && row && !(await isAutoAcceptPairEnabled2176(supabase, { sellerTeamId: row.seller_team_id, buyerTeamId }))) return null;
   const conflict = getOfferAutoAcceptConflict(row, offerAmount);
   if (!conflict) return null;
   const listingRiderId = row?.rider_id ?? riderId;
@@ -117,6 +116,21 @@ export async function getOfferAutoAcceptIssue(supabase, { riderId, listing = nul
   };
 }
 
+// Supabase mutations return errors instead of throwing. A rejected trigger
+// must never be followed by success notifications or confirmation/payment.
+export async function checkAutoAcceptMutation(query) {
+  const { error } = await query;
+  if (!error) return null;
+  if (error.message !== "offer_at_auto_accept_price") throw error;
+  let detail;
+  try { detail = JSON.parse(error.details); } catch {
+    // best-effort: optional database detail may be absent; preserve the authoritative boundary rejection below.
+    detail = {};
+  }
+  return { status: 409, body: { error: error.message, errorCode: "offer_at_auto_accept_price",
+    errorParams: { autoAcceptPrice: Number(detail.auto_accept_price), listingId: detail.listing_id } } };
+}
+
 /**
  * Saelgers ryttere paa en aktiv auktion med en anden byder taeller som
  * udgaaende i gulv-tjekket (#2176: ellers kan saelger handle sig under
@@ -132,7 +146,7 @@ export async function getOfferAutoAcceptIssue(supabase, { riderId, listing = nul
  * @returns {Promise<number>}
  */
 export async function countSellerAuctionOutgoing(supabase, teamId, { skipRiderIds = [], atRiskSeasonNumber = null } = {}) {
-  if (!teamId || !(await isAutoAcceptEnabled(supabase))) return 0;
+  if (!teamId || !(await isAutoAcceptEnabled(supabase, { teamId }))) return 0;
   // pagination-safe: eet holds senior-trup, begraenset af trup-loftet.
   const { data: riders, error: riderError } = await applySeniorSquadFilter(
     supabase.from("riders").select("id").eq("team_id", teamId)
@@ -153,6 +167,26 @@ export async function countSellerAuctionOutgoing(supabase, teamId, { skipRiderId
   return new Set((auctions || []).map((a) => a.rider_id)).size;
 }
 
+// Ejer 10/11 ("Bekraeft igen"): koeberen binder penge mod det sluttidspunkt, dialogen viste.
+// Regner serveren et andet minut (ur-forskel, minutskifte, aktiv tid der lukker), afvises
+// buddet, og dialogen viser den nye tid. Intet bud og ingen reservation mod en uset sluttid.
+const END_CHANGED = (calculatedEnd, serverNow) => ({
+  status: 409,
+  body: {
+    error: "The auction end time changed. Check the new time and confirm again",
+    errorCode: "auto_accept_end_changed",
+    // serverNow lader dialogen rette sit ur, saa den viste tid foelger serverens (review 10/11).
+    errorParams: { endsAt: calculatedEnd.toISOString(), serverNow: serverNow.toISOString() },
+  },
+});
+
+/** PURE: samme minut som den viste sluttid? Dialogen viser minutter, ikke sekunder. */
+export function autoAcceptEndMatches(expectedEndAt, calculatedEnd) {
+  const expected = typeof expectedEndAt === "string" ? new Date(expectedEndAt) : null;
+  if (!expected || !Number.isFinite(expected.getTime())) return false;
+  return Math.floor(expected.getTime() / 60000) === Math.floor(calculatedEnd.getTime() / 60000);
+}
+
 const PRICE_CHANGED = (autoAcceptPrice) => ({
   status: 409,
   body: {
@@ -170,6 +204,7 @@ const RIDER_UNAVAILABLE = {
 /** Oversaetter start_auto_accept_auction's status til et HTTP-svar. */
 export function mapStartAutoAcceptResult(result) {
   switch (result?.status) {
+    case "disabled": return { status: 404, body: DISABLED };
     case "started":
       return { status: 201, body: result };
     case "listing_not_found":
@@ -205,6 +240,7 @@ export function mapStartAutoAcceptResult(result) {
 /** Oversaetter set_listing_auto_accept_price's status til et HTTP-svar. */
 export function mapSetAutoAcceptPriceResult(result) {
   switch (result?.status) {
+    case "disabled": return { status: 404, body: DISABLED };
     case "updated":
     case "unchanged":
       return { status: 200, body: { listing_id: result.listing_id, auto_accept_price: result.auto_accept_price ?? null, status: result.status } };
@@ -216,8 +252,9 @@ export function mapSetAutoAcceptPriceResult(result) {
       return { status: 400, body: { error: "This listing is already closed", errorCode: "listing_already_closed" } };
     case "price_changed":
       return PRICE_CHANGED(result.auto_accept_price);
+    case "below_asking": // #2176 ejer 10/11: Y >= X; "not_above_asking" er den gamle SQL-status før migrationen
     case "not_above_asking":
-      return { status: 400, body: { error: "The auto-accept price must be above the asking price", errorCode: "auto_accept_not_above_asking", errorParams: { askingPrice: Number(result.asking_price) } } };
+      return { status: 400, body: { error: "The auto-accept price must be at least the asking price", errorCode: "auto_accept_below_asking", errorParams: { askingPrice: Number(result.asking_price) } } };
     case "price_too_high":
       return { status: 400, body: { error: "Invalid auto-accept price", errorCode: "auto_accept_invalid_price" } };
     case "rider_not_with_seller":
@@ -242,7 +279,11 @@ async function rpc(supabase, name, args) {
 export function mapReleaseUnderTeamLockResult(result, atRiskRiders = []) {
   switch (result?.status) {
     case "released":
-      return { data: [{ id: result.rider_id }] };
+      return { data: [{ id: result.rider_id }], ...(result.payment_handled === true ? { paymentHandled: true } : {}) };
+    case "cannot_afford_release":
+      return { error: { status: 400, body: { errorCode: "cannot_afford_release", errorParams: { fee: result.fee, balance: result.balance } } } };
+    case "insufficient_available_balance":
+      return { error: { status: 400, body: { errorCode: "insufficient_available_balance", errorParams: { fee: result.fee, available: result.available, locked: result.locked } } } };
     case "rider_state_changed":
       return { error: { status: 409, body: { error: "This rider is no longer on your team", errorCode: "rider_state_changed" } } };
     case "rider_on_auction":
@@ -280,35 +321,53 @@ export function mapReleaseUnderTeamLockResult(result, atRiskRiders = []) {
  * egen opdatering uaendret. Taendt: { data: [{ id }] } (frigivet) eller
  * { error: { status, body } }.
  */
-export async function releaseRiderUnderTeamLock(supabase, { riderId, teamId, atRiskRiders = [] }) {
+export async function releaseRiderUnderTeamLock(supabase, { riderId, teamId, atRiskRiders = [], marketBeta = false, fee = 0, feePayload = null, academy = false }) {
+  if (marketBeta) {
+    try {
+      const result = await rpc(supabase, "auto_accept_release_paid_2176", {
+        p_rider_id: riderId, p_team_id: teamId, p_min_riders: SELLER_SQUAD_FLOOR,
+        p_at_risk_rider_ids: sellerFloorRiskIds(atRiskRiders), p_academy: academy, p_fee: fee, p_finance_payload: feePayload,
+      });
+      if (result?.status !== "legacy") return mapReleaseUnderTeamLockResult(result, atRiskRiders);
+    } catch (error) {
+      const issue = readMarketSpendIssue2176(error);
+      if (issue) return { error: { status: 400, body: { errorCode: issue.error, errorParams: { fee, ...issue } } } };
+      throw error;
+    }
+  }
+  if (academy) return null; // Its existing on/off path has no senior roster floor.
   if (!(await isAutoAcceptEnabled(supabase))) return null;
   const result = await rpc(supabase, "auto_accept_release_rider", {
     p_rider_id: riderId,
     p_team_id: teamId,
-    p_min_riders: MIN_RIDERS_FOR_RACE,
-    p_at_risk_rider_ids: (atRiskRiders || []).map((r) => r.id),
+    p_min_riders: SELLER_SQUAD_FLOOR,
+    p_at_risk_rider_ids: sellerFloorRiskIds(atRiskRiders),
   });
   return mapReleaseUnderTeamLockResult(result, atRiskRiders);
 }
 
 // Claim ownership/parking under the same team locks as an auto-accept start.
-// Payment remains in the existing transfer flow; this is not a payment RPC.
+// With the money gate on, ownership and payment share one transaction (A7).
 export async function claimTransferUnderTeamLock(supabase, {
   riderId, sellerTeamId, buyerTeamId, deferRegistration, now, acquirePatch,
-  activeSeasonNumber, maxRiders,
+  activeSeasonNumber, maxRiders, price, dealId, buyerPayload, sellerPayload, riderRestore, marketBeta = false,
 }) {
-  if (!(await isAutoAcceptEnabled(supabase))) return null;
+  if (!marketBeta && !(await isAutoAcceptEnabled(supabase))) return null;
   const atRisk = await fetchAtRiskRiders(supabase, sellerTeamId, activeSeasonNumber, { excludeRiderIds: [riderId] });
-  const result = await rpc(supabase, "auto_accept_claim_transfer", {
+  const result = await rpc(supabase, "auto_accept_claim_transfer_paid", {
     p_rider_id: riderId, p_seller_team_id: sellerTeamId, p_buyer_team_id: buyerTeamId,
     p_defer_registration: deferRegistration, p_now: now.toISOString(),
-    p_acquire_patch: acquirePatch, p_min_seller_riders: MIN_RIDERS_FOR_RACE,
-    p_seller_at_risk_rider_ids: atRisk.map(rider => rider.id), p_max_riders: maxRiders,
+    p_acquire_patch: acquirePatch, p_min_seller_riders: SELLER_SQUAD_FLOOR,
+    p_seller_at_risk_rider_ids: sellerFloorRiskIds(atRisk), p_max_riders: maxRiders, p_price: price,
+    p_deal_id: dealId, p_buyer_payload: buyerPayload, p_seller_payload: sellerPayload,
+    p_rider_restore: riderRestore,
   });
   switch (result?.status) {
-    case "claimed": return { data: { id: result.rider_id } };
+    case "claimed": return { data: { id: result.rider_id }, paymentHandled: result.payment_handled === true };
     case "seller_squad_floor": return { issue: { code: "seller_squad_risk_too_small", minRiders: result.min_riders } };
     case "squad_full": return { issue: { code: "buyer_squad_full", maxRiders: result.max_riders } };
+    case "buyer_insufficient_balance": return { issue: { code: "buyer_insufficient_balance" } }; // #6181: pengetjek under holdlåsen
+    case "offer_at_auto_accept_price": return { boundary: { status: 409, body: { errorCode: "offer_at_auto_accept_price", errorParams: { autoAcceptPrice: Number(result.auto_accept_price), listingId: result.listing_id } } } };
     case "rider_state_changed":
     case "rider_on_auction": return { data: null };
     default: throw new Error(`auto_accept_claim_transfer: unexpected status ${result?.status}`);
@@ -320,15 +379,48 @@ export async function claimTransferUnderTeamLock(supabase, {
 // Slukket kontakt: null efter kun at have laest kontakten.
 export async function claimSwapUnderTeamLock(supabase, {
   offeredRiderId, requestedRiderId, proposingTeamId, receivingTeamId,
-  deferRegistration, now, offeredPatch, requestedPatch,
+  deferRegistration, now, offeredPatch, requestedPatch, marketBeta = false, dealId = null, cash = 0,
+  payment = /** @type {import('./marketBeta2176.ts').MarketSwapPayment2176 | null} */ (null),
 }) {
-  if (!(await isAutoAcceptEnabled(supabase))) return null;
+  const capacityIssue = (error) => {
+    if (error?.message === "club_roster_full") return { code: "swap_club_roster_full", teamId: error.details };
+    if (error?.message === "swap_pending_registration") return { code: "swap_pending_registration", teamId: error.details };
+    if (error?.message === "swap_destination_squad_full") {
+      return { code: "buyer_squad_full", teamId: error.details, maxRiders: SQUAD_CAPS.senior };
+    }
+    return null;
+  };
+  if (marketBeta) {
+    try {
+      const result = await rpc(supabase, "auto_accept_claim_swap_paid", {
+        p_offered_rider_id: offeredRiderId, p_requested_rider_id: requestedRiderId,
+        p_proposing_team_id: proposingTeamId, p_receiving_team_id: receivingTeamId,
+        p_defer_registration: deferRegistration, p_now: now, p_offered_patch: offeredPatch, p_requested_patch: requestedPatch,
+        p_deal_id: dealId, p_cash: cash, p_payment: payment,
+      });
+      if (result?.status === "claimed") return { data: { id: result.offered_rider_id }, paymentHandled: result.payment_handled === true };
+      if (["rider_state_changed", "rider_on_auction"].includes(result?.status)) return { data: null };
+      if (result?.status === "payer_insufficient_balance") return { issue: { code: result.payer_team_id === proposingTeamId ? "proposing_insufficient_balance" : "receiving_insufficient_balance" } };
+      if (result?.status === "swap_squad_full") return { issue: { code: "buyer_squad_full", teamId: result.team_id, maxRiders: result.max_riders } };
+      if (result?.status !== "legacy") throw new Error(`auto_accept_claim_swap_paid: unexpected status ${result?.status}`);
+    } catch (error) {
+      const issue = capacityIssue(error);
+      if (issue) return { issue };
+      if (readMarketSpendIssue2176(error)) return { issue: { code: cash > 0 ? "proposing_insufficient_balance" : "receiving_insufficient_balance" } };
+      throw error;
+    }
+  }
   const result = await rpc(supabase, "auto_accept_claim_swap", {
     p_offered_rider_id: offeredRiderId, p_requested_rider_id: requestedRiderId,
     p_proposing_team_id: proposingTeamId, p_receiving_team_id: receivingTeamId,
     p_defer_registration: deferRegistration, p_now: now,
     p_offered_patch: offeredPatch, p_requested_patch: requestedPatch,
+  }).catch((error) => {
+    const issue = capacityIssue(error);
+    if (issue) return { issue };
+    throw error;
   });
+  if (result?.issue) return { issue: result.issue };
   switch (result?.status) {
     case "claimed": return { data: { id: result.offered_rider_id } };
     case "rider_state_changed":
@@ -347,7 +439,7 @@ export function getListingPriceUpdateErrorResponse(error) {
   if (error?.code !== "23514") return null;
   const message = String(error.message || "");
   if (message.includes("transfer_listings_auto_accept_price_check")) {
-    return { status: 400, body: { error: "The asking price must stay below the auto-accept price", errorCode: "asking_price_not_below_auto_accept" } };
+    return { status: 400, body: { error: "The asking price can't be above the auto-accept price", errorCode: "asking_price_above_auto_accept" } };
   }
   if (message.includes("listing_owner_mismatch")) {
     return { status: 409, body: { error: "This rider is no longer on your team", errorCode: "rider_state_changed" } };
@@ -372,7 +464,7 @@ const INVALID_PRICE = { error: "Invalid auto-accept price", errorCode: "auto_acc
  */
 export function makeSetAutoAcceptPriceHandler({ supabase }) {
   return async (req, res) => {
-    if (!(await isAutoAcceptEnabled(supabase))) return res.status(404).json(DISABLED);
+    if (!(await isAutoAcceptEnabled(supabase, { teamId: req.team?.id, userId: req.user?.id }))) return res.status(404).json(DISABLED);
     if (!req.team) return res.status(400).json({ error: "No team found" });
     const price = parseOptionalPrice(req.body?.auto_accept_price);
     const expected = parseOptionalPrice(req.body?.expected_auto_accept_price);
@@ -391,7 +483,8 @@ export function makeSetAutoAcceptPriceHandler({ supabase }) {
 
 /**
  * POST /api/transfers/:id/auto-accept
- * body: { expected_rider_id: string, expected_price: number, duration_minutes: number }
+ * body: { expected_rider_id: string, expected_price: number, duration_minutes: number,
+ *         expected_end_at: string (ISO; sluttiden dialogen viste) }
  *
  * deps fra api.js: getAuctionConfig, getActiveSeasonNumber, logActivity. De
  * resterende (opslag i andre moduler) kan erstattes i tests.
@@ -405,11 +498,11 @@ export function makeStartAutoAcceptHandler({
   recordIdentity = recordIdentityEvent,
 }) {
   return async (req, res) => {
-    if (!(await isAutoAcceptEnabled(supabase))) return res.status(404).json(DISABLED);
+    if (!(await isAutoAcceptEnabled(supabase, { teamId: req.team?.id, userId: req.user?.id }))) return res.status(404).json(DISABLED);
     // Uden pengelaasen tager almindelige bud ikke holdlaasen, og et samtidigt bud
     // kan bruge de samme penge eller den samme plads som starten. Kontakterne
     // skal derfor ikke kunne staa forkert i forhold til hinanden.
-    if (!(await isMarketCommitment6181On(supabase))) return res.status(404).json(DISABLED);
+    if (!(await isMarketTransportEnabled2176(supabase))) return res.status(404).json(DISABLED);
     if (!req.team) return res.status(400).json({ error: "No team found" });
 
     const durationIssue = getAutoAcceptDurationIssue(req.body?.duration_minutes);
@@ -423,6 +516,8 @@ export function makeStartAutoAcceptHandler({
     const minutes = Number(req.body.duration_minutes);
     const expected = parseOptionalPrice(req.body?.expected_price);
     if (!expected.ok || expected.value === null) return res.status(400).json(INVALID_PRICE);
+    const bid = req.body?.bid_amount === undefined ? expected : parseOptionalPrice(req.body.bid_amount);
+    if (!bid.ok || bid.value === null || bid.value < expected.value) return res.status(400).json(INVALID_PRICE);
 
     // schema-columns-ok: auto_accept_price is added by database/2026-11-07-2176-m2-auto-accept.sql; this read is behind the enabled gate after apply.
     const { data: listing, error: listingError } = await supabase
@@ -432,6 +527,7 @@ export function makeStartAutoAcceptHandler({
       .maybeSingle();
     if (listingError) throw listingError;
     if (!listing) return res.status(404).json({ error: "Listing not found", errorCode: "listing_not_found" });
+    if (!(await isAutoAcceptPairEnabled2176(supabase, { sellerTeamId: listing.seller_team_id, buyerTeamId: req.team.id }))) return res.status(404).json(DISABLED);
     if (listing.seller_team_id === req.team.id) {
       return res.status(400).json({ error: "You can't bid on your own listing", errorCode: "cannot_bid_own_listing" });
     }
@@ -450,14 +546,14 @@ export function makeStartAutoAcceptHandler({
     if (riderError) throw riderError;
     if (!rider || rider.team_id !== listing.seller_team_id) return res.status(409).json(RIDER_UNAVAILABLE.body);
     const band = await priceBandConfig(supabase);
-    const bandIssue = getPriceBandViolation({ price: Number(listing.auto_accept_price),
+    const bandIssue = getPriceBandViolation({ price: bid.value,
       marketValue: Math.max(calculateRiderMarketValue(rider), 1), ...band });
     if (bandIssue) return res.status(400).json(buildPriceBandErrorBody(bandIssue,
       { codePrefix: "auction_start", label: "auction starting price" }));
 
     // Samme loftsregel som board-konsekvenserne paa alle andre koeb.
     const signingBlock = await signingAllowed({
-      supabase, buyerTeamId: req.team.id, riderId: listing.rider_id, purchasePrice: expected.value,
+      supabase, buyerTeamId: req.team.id, riderId: listing.rider_id, purchasePrice: bid.value,
     });
     if (signingBlock) {
       return res.status(403).json({ error: signingBlock.reason, code: signingBlock.code, layer: signingBlock.layer });
@@ -471,6 +567,10 @@ export function makeStartAutoAcceptHandler({
       getActiveSeasonNumber(),
     ]);
     const calculatedEnd = autoAcceptAuctionEnd(startedAt, cfg, minutes);
+    if (!autoAcceptEndMatches(req.body?.expected_end_at, calculatedEnd)) {
+      const changed = END_CHANGED(calculatedEnd, startedAt);
+      return res.status(changed.status).json(changed.body);
+    }
     const boundaryIssue = getAuctionSeasonBoundaryIssue(calculatedEnd, boundary);
     if (boundaryIssue) {
       const boundaryText = new Intl.DateTimeFormat("en-GB", {
@@ -486,7 +586,7 @@ export function makeStartAutoAcceptHandler({
       excludeRiderIds: [listing.rider_id],
     });
 
-    const result = await rpc(supabase, "start_auto_accept_auction", {
+    const result = await rpc(supabase, "start_auto_accept_auction_bid", {
       p_listing_id: listing.id,
       p_buyer_team_id: req.team.id,
       p_expected_rider_id: expectedRiderId,
@@ -494,12 +594,17 @@ export function makeStartAutoAcceptHandler({
       p_expected_rider_value: { market_value: rider.market_value ?? null,
         base_value: rider.base_value ?? null, prize_earnings_bonus: rider.prize_earnings_bonus ?? null },
       p_expected_price: expected.value,
+      p_bid_amount: bid.value,
       p_duration_minutes: minutes,
       p_calculated_end: calculatedEnd.toISOString(),
       p_max_riders: buyerState.squad_limits.max,
-      p_min_seller_riders: MIN_RIDERS_FOR_RACE,
-      p_seller_at_risk_rider_ids: atRisk.map((r) => r.id),
+      p_min_seller_riders: SELLER_SQUAD_FLOOR,
+      p_seller_at_risk_rider_ids: sellerFloorRiskIds(atRisk),
       p_now: startedAt.toISOString(),
+    }).catch((error) => {
+      if (error?.message === "club_roster_full") return { status: "squad_full", max_riders: CLUB_RIDER_CAP };
+      if (error?.message === "market_gate_6181:squad_full") return { status: "squad_full", max_riders: SQUAD_CAPS.senior };
+      throw error;
     });
     const mapped = mapStartAutoAcceptResult(result);
     if (result.status === "started") {
@@ -580,6 +685,16 @@ async function announceAutoAcceptAuction({ supabase, logActivity, result, calcul
  */
 export function registerAutoAcceptRoutes(router, deps) {
   const { supabase, requireAuth, marketWriteLimiter, assertMarketOpen, assertTeamNotTransferFrozen } = deps;
+  router.get("/market/auto-accept-config", autoAcceptRouteGate(supabase), requireAuth, async (req, res) => {
+    if (!(await isAutoAcceptEnabled(supabase, { teamId: req.team?.id, userId: req.user?.id }))) return res.status(404).json(DISABLED);
+    if (!(await isMarketTransportEnabled2176(supabase))) return res.status(404).json(DISABLED);
+    const { data, error } = await supabase.from("auction_timing_config")
+      .select("weekday_open_hour,weekday_close_hour,weekend_open_hour,weekend_close_hour").eq("id", 1).single();
+    if (error) throw error;
+    if (!data) return res.status(503).json({ errorCode: "auto_accept_rider_unavailable" });
+    res.set("Cache-Control", "no-store");
+    return res.json(data);
+  });
   const start = makeStartAutoAcceptHandler(deps);
   const setPrice = makeSetAutoAcceptPriceHandler(deps);
   router.post("/transfers/:id/auto-accept", autoAcceptRouteGate(supabase), requireAuth, marketWriteLimiter, async (req, res) => {
@@ -599,7 +714,9 @@ export function registerAutoAcceptRoutes(router, deps) {
  */
 export function autoAcceptRouteGate(supabase) {
   return async (req, res, next) => {
-    if (await isAutoAcceptEnabled(supabase)) return next();
+    const value = await readMarketFlag2176(supabase, AUTO_ACCEPT_FLAG_KEY);
+    // Resolve a beta actor after requireAuth; never trust client-side claims.
+    if (value === "beta" || evaluateFlagStage(value)) return next();
     return next("route");
   };
 }

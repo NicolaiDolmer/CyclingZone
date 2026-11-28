@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import {
   runTrainNow, loadTrainNowStatus,
   createTrainNowPlanLock, sameWeekdayCell, TRAIN_NOW_FLAG_KEY, trainNowShortRaces, loadTrainNowShortRaces,
-  loadTodayRacesForTeam,
+  loadTodayRacesForTeam, TRAIN_NOW_INSTANT_FLAG_KEY,
 } from "./trainNow.js";
 import {
   TRAIN_NOW_LOCK_TABLE, loadRaceTrainNowLock, loadTrainNowLockedRidersByDate, lockedRidersOnDates, raceStageDates,
@@ -246,6 +246,22 @@ test("status: available before the press, locked after, settled in the evening",
   assert.deepEqual([evening.settled, evening.reason], [true, "date_settled"]);
 });
 
+test("status (#7737): instant follows the instant switch; beta only for beta testers (owner 10/11)", async () => {
+  const read = async (value, isBetaTester = false) => {
+    const state = baseState();
+    if (value !== undefined) state.app_config.push({ key: TRAIN_NOW_INSTANT_FLAG_KEY, value });
+    return loadTrainNowStatus({ supabase: fakeSupabase(state), team: TEAM, seasonId: SEASON.id, now: MORNING, isBetaTester });
+  };
+  assert.equal((await read(undefined)).instant, false, "no row is off");
+  assert.equal((await read("off")).instant, false);
+  assert.equal((await read("beta")).instant, false, "beta, not a beta tester");
+  assert.equal((await read("beta", true)).instant, true, "beta tester");
+  assert.equal((await read("off", true)).instant, false);
+  assert.equal((await read("on")).instant, true);
+  const flagOff = await loadTrainNowStatus({ supabase: fakeSupabase(baseState("off")), team: TEAM, seasonId: SEASON.id, now: MORNING });
+  assert.equal(flagOff.instant, false, "no press, no instant copy");
+});
+
 test("status: beta flag is visible to beta testers only", async () => {
   const state = baseState("beta");
   const supabase = fakeSupabase(state);
@@ -328,6 +344,19 @@ test("#7505 a started stage race the team has entries in, and a U23 race with a 
   const status = await loadTrainNowStatus({ supabase: fakeSupabase(state), team: TEAM_7505, seasonId: SEASON.id, now: MORNING });
   // sorted by name: Espoirs, Ronde, Trofeo
   assert.deepEqual(status.todayRaces.map((race) => race.id), ["u23", "started", "single"]);
+});
+
+test("#7737 a race whose stage today already ran is marked stageRun, a race with the stage still to run is not", async () => {
+  const state = scenario7505();
+  state.race_entries.push({ race_id: "started", rider_id: "r2", team_id: TEAM.id });
+  state.race_stage_schedule = [
+    { race_id: "single", stage_number: 1, scheduled_at: "2026-10-01T12:00:00Z" },
+    { race_id: "started", stage_number: 3, scheduled_at: "2026-10-01T12:00:00Z" },
+  ];
+  const run = async () => (await loadTrainNowStatus({ supabase: fakeSupabase(state), team: TEAM_7505, seasonId: SEASON.id, now: MORNING })).todayRaces;
+  assert.deepEqual(await run(), [{ id: "started", name: "Ronde", stageRun: true }, { id: "single", name: "Trofeo" }]);
+  state.races.find((r) => r.id === "started").stages_completed = 2; // stage 3 is still to run
+  assert.deepEqual(await run(), [{ id: "started", name: "Ronde" }, { id: "single", name: "Trofeo" }]);
 });
 
 test("#7505 another team's entries in a started race do not make it reachable", async () => {
@@ -757,4 +786,37 @@ test("#7282: bridge dates the team was not eligible for are no prerequisite", as
   later.riders = later.riders.map((rider) => ({ ...rider, acquired_at: "2026-10-28T07:00:00Z" }));
   const pressed = await runTrainNow({ ...h.deps, now: new Date("2026-10-28T09:00:00Z"), loadContext: async () => later });
   assert.equal(pressed.status, 200);
+});
+
+// #7982 part 1: one private timing line per press, with every step and no ids or payload.
+test("#7982 timing: one line per press with each step, the readers, no team or rider id", async () => {
+  const state = baseState();
+  const { deps } = harness(state);
+  const lines = [];
+  let reads = 0;
+  const result = await runTrainNow({
+    ...deps, logger: { info: (line) => lines.push(line) },
+    loadContext: async ({ onReader }) => { reads += 1; onReader?.("rpc"); return fakeContext(); },
+  });
+  assert.equal(result.status, 200);
+  assert.equal(reads, 3, "the three fresh reads stay three");
+  assert.equal(lines.length, 1);
+  const [line] = lines;
+  assert.match(line, /^\[train-now-timing\] req=[0-9a-f]{8} status=200 total_ms=\d+ /);
+  for (const step of ["gates", "date_work", "earlier_date", "locks_read", "short_races", "context_1", "bridge_check", "register",
+    "instant_flags", "lock_write", "context_2", "frozen_retry", "context_3", "whole_day_mark", "run_day_1", "run_day_5"]) {
+    assert.match(line, new RegExp(` ${step}_ms=\\d+`), step);
+  }
+  assert.match(line, / reader_1=rpc reader_2=rpc reader_3=rpc /);
+  for (const secret of [TEAM.id, SEASON.id, "r1", "r2", TODAY]) assert.ok(!line.includes(secret), secret);
+});
+
+test("#7982 timing: a failed press still logs its steps; a broken logger never changes the answer", async () => {
+  const state = baseState();
+  const { deps } = harness(state);
+  const lines = [];
+  await assert.rejects(runTrainNow({ ...deps, logger: { info: (line) => lines.push(line) }, loadContext: async () => { throw new Error("read down"); } }), /read down/);
+  assert.match(lines[0], /status=error .* context_1_ms=\d+/);
+  const result = await runTrainNow({ ...harness(baseState()).deps, logger: { info: () => { throw new Error("log down"); } } });
+  assert.equal(result.status, 200);
 });

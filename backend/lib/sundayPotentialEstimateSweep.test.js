@@ -8,6 +8,10 @@ import { runSundayPotentialEstimateSweep, runSundayPotentialEstimateTick } from 
 import { POTENTIAL_ESTIMATE_SUNDAY_WALL_CLOCK } from "./cronMonitorRegistry.js";
 import { SUNDAY_VALUE_FROM_HOUR } from "./economyConstants.js";
 import { createFakeSupabase } from "./testUtils/fakeSupabase.js";
+import { validateDevelopmentXpParams } from "./developmentXp.ts";
+import { expectedTopRating } from "./developmentXpExpectedTop.ts";
+import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
+import { ageForSeason } from "./riderSeasonAge.js";
 
 const PARAMS = Object.freeze({
   salt: "test",
@@ -77,13 +81,18 @@ test("i dag: alle ryttere har talent_ceiling NULL, så intet skrives", async () 
   assert.equal(estimates(sb).length, 0);
 });
 
-test("egne ryttere: første skøn ved grænsen, ingen under den", async () => {
+// #8855: under grænsen har en egen rytter dag ét-skønnet (ét kig med standardscouten),
+// så tællingen ses på nøglen: own0 = de egne træninger har nået grænsen.
+const DAY_ONE_KEY = `s1t${PARAMS.scout.defaultTier}`;
+const keys = (sb) => estimates(sb).map((row) => row.knowledge_key);
+
+test("egne ryttere: egne træninger ved grænsen, dag ét-skønnet under den (#8855)", async () => {
   const sb = client({
     riders: [{ id: "r1", team_id: "t1", talent_ceiling: 70, is_retired: false }, { id: "r2", team_id: "t1", talent_ceiling: 60, is_retired: false }],
     training_rider_ticks: [...ticks("r1", "t1", 5), ...ticks("r2", "t1", 4)],
   });
-  assert.equal((await run(sb)).written, 1);
-  assert.deepEqual(estimates(sb).map((r) => [r.rider_id, r.write_reason]), [["r1", "sunday"]]);
+  assert.equal((await run(sb)).written, 2);
+  assert.deepEqual(estimates(sb).map((r) => [r.rider_id, r.write_reason, r.knowledge_key]), [["r1", "sunday", "own0"], ["r2", "sunday", DAY_ONE_KEY]]);
 });
 
 test("datoer tælles, ikke løbsdage, og kun på dette hold", async () => {
@@ -92,7 +101,8 @@ test("datoer tælles, ikke løbsdage, og kun på dette hold", async () => {
     riders: [{ id: "r1", team_id: "t1", talent_ceiling: 70, is_retired: false }],
     training_rider_ticks: [...sameDate, ...ticks("r1", "t9", 8)],
   });
-  assert.equal((await run(sb)).written, 0);
+  await run(sb);
+  assert.deepEqual(keys(sb), [DAY_ONE_KEY]);
 });
 
 // Rækker fra før dato-afregningen: rider_training_scores (løbsdags-stien) og
@@ -109,7 +119,8 @@ test("træning fra de gamle stier tæller med", async () => {
     rider_training_scores: legacyScores("r1", "t1", 3),
     training_day_runs: [legacyRun("t1", "2026-07-01", [trained("r1")]), legacyRun("t1", "2026-07-02", [trained("r1")])],
   });
-  assert.equal((await run(sb)).written, 1);
+  await run(sb);
+  assert.deepEqual(keys(sb), ["own0"]);
 });
 
 // De to næste står med 4 sikre datoer, så én ekstra dato fra et lækket filter giver et skøn.
@@ -120,7 +131,8 @@ test("samme dato i flere kilder tæller én gang", async () => {
     rider_training_scores: [{ id: "a", rider_id: "r1", team_id: "t1", tick_date: "2026-10-01" }],
     training_day_runs: [legacyRun("t1", "2026-10-02", [trained("r1")])],
   });
-  assert.equal((await run(sb)).written, 0);
+  await run(sb);
+  assert.deepEqual(keys(sb), [DAY_ONE_KEY]);
 });
 
 test("gammel træning på et andet hold, hviledage og uafsluttede rapporter tæller ikke", async () => {
@@ -136,7 +148,8 @@ test("gammel træning på et andet hold, hviledage og uafsluttede rapporter tæl
       legacyRun("t1", "2026-10-20", [trained("r1")], 7),
     ],
   });
-  assert.equal((await run(sb)).written, 0);
+  await run(sb);
+  assert.deepEqual(keys(sb), [DAY_ONE_KEY]);
 });
 
 test("fremmed rytter: kun når loftet har flyttet sig", async () => {
@@ -240,4 +253,60 @@ test("tick: tændt flag uden kalibrering er en alarm, slukket flag er ikke", asy
   await runSundayPotentialEstimateTick({ supabase: client({ params: null }), now: new Date("2026-11-22T13:30:00.000Z"), capture });
   assert.equal(captured.length, 1);
   assert.match(captured[0], /calibration/);
+});
+
+// ── #7684: XP-modellen, det sande tal er forventet topniveau ───────────────
+// Syntetiske XP-tal, ikke kalibreringen (privat, hard rule 17).
+
+const XP_RAW = Object.freeze({
+  price: { base: 10, exponent: 2 },
+  potentialXp: [{ at: 1, value: 10 }, { at: 3, value: 30 }, { at: 6, value: 90 }],
+  ageShare: {
+    physical: [{ at: 28, value: 1 }, { at: 32, value: 0.5 }, { at: 36, value: 0.1 }],
+    mental: [{ at: 32, value: 1 }, { at: 36, value: 0.5 }, { at: 40, value: 0.2 }],
+  },
+  offFocusShare: 0.1,
+  raceOffFocusShare: 0.2,
+  typeShare: { signatur: 1, sekundaer: 0.8, haandvaerk: 0.5, andenRolle: 0.3, svaghed: 0.1 },
+});
+const XP_ABILITIES = Object.fromEntries(VISIBLE_ABILITIES.map((a) => [a, 45]));
+const xpRider = (id, teamId) => ({
+  id, team_id: teamId, talent_ceiling: null, is_retired: false,
+  potentiale: 4, birthdate: "2005-06-01", primary_type: "climber", secondary_type: "puncheur",
+});
+const xpClient = ({ fromDate = "2026-11-08", ...tables } = {}) => client({
+  app_config: [
+    { key: "potential_estimate_writes", value: "on" },
+    { key: "development_xp_model", value: "on" },
+    { key: "development_xp_from_date", value: fromDate },
+  ],
+  private_config: [
+    { key: POTENTIAL_ESTIMATE_PARAMS_KEY, value: PARAMS },
+    { key: "development_xp_params", value: XP_RAW },
+  ],
+  seasons: [{ id: "s1", number: 1, status: "active" }],
+  riders: [xpRider("r1", "t1"), xpRider("r2", "t2")],
+  rider_derived_abilities: [{ rider_id: "r1", ...XP_ABILITIES }, { rider_id: "r2", ...XP_ABILITIES }],
+  training_rider_ticks: ticks("r1", "t1", 6),
+  scout_actions: [{ id: "a1", team_id: "t1", rider_id: "r2" }],
+  ...tables,
+});
+const xpTruth = (id) => expectedTopRating({
+  id, abilities: XP_ABILITIES, age: ageForSeason("2005-06-01", 1), potentiale: 4, primaryType: "climber", secondaryType: "puncheur",
+}, validateDevelopmentXpParams(XP_RAW));
+
+test("XP: søndag skriver egne og scoutede ryttere uden talent_ceiling over forventet topniveau", async () => {
+  const sb = xpClient();
+  const result = await run(sb);
+  assert.equal(result.written, 2);
+  const byRider = Object.fromEntries(estimates(sb).map((row) => [row.rider_id, row]));
+  assert.equal(byRider.r1.ceiling_at_write, xpTruth("r1"));
+  assert.equal(byRider.r2.ceiling_at_write, xpTruth("r2"));
+});
+
+test("XP: kørslens egen dato vælger model, ikke vægurets", async () => {
+  // Startdatoen ligger dagen efter søndagen: kørslen for søndagen er stadig dagens model.
+  const sb = xpClient({ fromDate: "2026-11-09" });
+  assert.equal((await run(sb)).written, 0);
+  assert.equal(estimates(sb).length, 0);
 });

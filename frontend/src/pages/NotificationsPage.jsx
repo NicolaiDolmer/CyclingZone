@@ -1,8 +1,8 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
 import { subscribeAuthedChannel } from "../lib/realtimeChannel";
-import { Link as RouterLink, useNavigate, useSearchParams } from "react-router";
+import { Link as RouterLink, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router";
 import DiscordJoinLink from "../components/DiscordJoinLink.jsx"; // #2761
 import ActivityPage from "./ActivityPage.jsx";
 import MessagesPanel from "../components/messages/MessagesPanel.jsx"; // #3200
@@ -17,6 +17,7 @@ import { resolveNotificationLink, aggregateCtaKey } from "../lib/notificationLin
 import { resolveAggregateLink } from "../components/notifications/aggregateLink.ts"; // #5417
 import { notifyUnreadChanged, subscribeUnreadSync } from "../components/notifications/unreadSync.js"; // #6473
 import { findSupersededUnreadIds } from "../components/notifications/supersededUnread.js"; // #6385
+import SeasonSquadPromotions from "../components/notifications/SeasonSquadPromotions.js";
 import { DISCORD_INVITE_URL } from "../lib/externalLinks.js"; // #5130
 import { formatNumber, formatDate } from "../lib/intl";
 import { renderBackendMessage } from "../lib/backendMessage";
@@ -191,7 +192,7 @@ const TYPE_CONFIG = {
   academy_signed:            { Icon: CheckIcon,        color: "text-cz-success",  bg: "bg-cz-success/8 border-cz-success/15", link: "/academy" },
   academy_rejected:          { Icon: XIcon,            color: "text-cz-2",        bg: "bg-cz-subtle border-cz-border",           link: "/academy" },
   // #2491: valget bor paa Graduation Day-siden, ikke laengere paa Academy.
-  academy_graduation_ready:  { Icon: RocketIcon,       color: "text-cz-accent-t", bg: "bg-cz-accent/10 border-cz-accent/15",     link: "/academy/graduation" },
+  academy_graduation_ready:  { Icon: RocketIcon,       color: "text-cz-accent-t", bg: "bg-cz-accent/10 border-cz-accent/15",     link: "/academy" },
   academy_graduated:         { Icon: RocketIcon,       color: "text-cz-success",  bg: "bg-cz-success/8 border-cz-success/15", link: "/academy" },
   // Forfremmelse/degradering flytter rytteren mellem akademi og seniortrup —
   // truppen er stedet hvor spilleren ser resultatet.
@@ -199,7 +200,8 @@ const TYPE_CONFIG = {
   academy_demoted:           { Icon: UndoIcon,         color: "text-cz-2",        bg: "bg-cz-subtle border-cz-border",           link: "/team" },
   academy_intake_expired_compensation: { Icon: CoinIcon, color: "text-cz-warning", bg: "bg-cz-warning/8 border-cz-warning/15", link: "/academy" },
   auction_cancelled:         { Icon: UndoIcon,         color: "text-cz-2",        bg: "bg-cz-subtle border-cz-border",           link: "/auctions" },
-  auction_proxy_outbid:      { Icon: AlertTriangleIcon, color: "text-cz-danger",   bg: "bg-cz-danger/8 border-cz-danger/15",    link: "/auctions" },
+  // #8260: neutral tone gælder kun når autobuddet HOLDT føringen (se proxyLeadHeldConfig); stoppet/annulleret/udtømt forbliver rød.
+  auction_proxy_outbid:      { Icon: LightningIcon,    color: "text-cz-accent-t", bg: "bg-cz-accent/10 border-cz-accent/15",     link: "/auctions" },
   contract_expired_release:  { Icon: UndoIcon,         color: "text-cz-warning",  bg: "bg-cz-warning/8 border-cz-warning/15", link: "/team?tab=contracts" },
   deadline_day_warning:      { Icon: AlertTriangleIcon, color: "text-cz-warning",  bg: "bg-cz-warning/8 border-cz-warning/15", link: "/transfers" },
   emergency_loan_breach:     { Icon: AlertTriangleIcon, color: "text-cz-danger",   bg: "bg-cz-danger/8 border-cz-danger/15",    link: "/finance" },
@@ -279,11 +281,21 @@ function isLegacyWatchlistAuctionNotification(notification, _i18n) {
   return text.includes("auktion") || text.includes("auction");
 }
 
+// #8260: auction_proxy_outbid dækker både "autobuddet holdt føringen" (god nyhed,
+// neutral) og stoppet/annulleret/udtømt autobud (reelle advarsler, rød). Kun beskeden
+// med hævnings-koden er neutral; alt andet (også ældre rækker uden kode) bevarer rød.
+function proxyLeadHeldConfig(type, metadata) {
+  if (type === "auction_proxy_outbid" && metadata?.titleCode !== "notif.autoBidRaised.title") {
+    return TYPE_CONFIG.auction_outbid;
+  }
+  return TYPE_CONFIG[type] || DEFAULT_TYPE_CONFIG;
+}
+
 function getNotificationConfig(notification, i18n) {
   if (isLegacyWatchlistAuctionNotification(notification, i18n)) {
     return TYPE_CONFIG.watchlist_rider_auction;
   }
-  return TYPE_CONFIG[notification.type] || DEFAULT_TYPE_CONFIG;
+  return proxyLeadHeldConfig(notification.type, notification.metadata);
 }
 
 // Build feed-event label using i18n. Falls back to event.type if no labelKey.
@@ -339,8 +351,13 @@ function renderNotificationMessage(notification, tBackend) {
   return notification.message;
 }
 
+/** @type {Map<string, {top: number, expanded: Set<string>}>} */
+const inboxScrollByEntry = new Map();
+
 export default function NotificationsPage() {
   const navigate = useNavigate();
+  const { key: entryKey } = useLocation();
+  const navigationType = useNavigationType();
   const { t, i18n } = useTranslation("notifications");
   const { t: tBackend } = useTranslation("backendMessages");
   const timeAgo = buildTimeAgo(t, i18n);
@@ -410,9 +427,12 @@ export default function NotificationsPage() {
   // tidligere tavst tilbage til en tom liste (data || []), umuligt at skelne fra
   // "ingen notifikationer". ErrorState + retry gør fejlen synlig.
   const [notifLoadError, setNotifLoadError] = useState(false);
-  const [mineFilter, setMineFilter] = useState("all");
+  const mineFilterParam = searchParams.get("mineFilter");
+  const mineFilter = mineFilterParam && (mineFilterParam === "unread" || Object.hasOwn(MINE_FILTER_TYPES, mineFilterParam))
+    ? mineFilterParam
+    : "all";
   const [markingAll, setMarkingAll] = useState(false);
-  const [expandedAggregates, setExpandedAggregates] = useState(() => new Set());
+  const [expandedAggregates, setExpandedAggregates] = useState(() => inboxScrollByEntry.get(entryKey)?.expanded ?? new Set());
   // #4332: userId er STATE, ikke en ref. Realtime-effekten nedenfor skal
   // gen-subscribe når bruger-id'et lander, og en ref udløser ingen re-render —
   // den gamle `[userIdRef.current]`-dependency virkede kun fordi
@@ -439,12 +459,60 @@ export default function NotificationsPage() {
   const [feedLoading, setFeedLoading] = useState(false);
   const [feedLoaded, setFeedLoaded] = useState(false);
   const [feedLoadError, setFeedLoadError] = useState(false);
-  const [feedFilter, setFeedFilter] = useState("all");
+  const feedFilterParam = searchParams.get("feedFilter");
+  const feedFilter = feedFilterParam && Object.hasOwn(FEED_FILTER_TYPES, feedFilterParam) ? feedFilterParam : "all";
 
   // Skal handles tab — kanonisk "kræver handling"-summary (#271 Slice A).
   // Hook'en henter + realtime-opdaterer via /api/inbox/pending, så badge-tallet
   // matcher Dashboard "Næste træk" og Min Aktivitet uden duplikeret logik.
   const { pending, loading: pendingLoading, loaded: pendingLoaded } = useActionSummary();
+
+  /**
+   * @param {"mineFilter" | "feedFilter"} key
+   * @param {string} value
+   */
+  function setInboxFilter(key, value) {
+    setSearchParams(previous => {
+      const next = new URLSearchParams(previous);
+      if (value === "all") next.delete(key);
+      else next.set(key, value);
+      return next;
+    }, { replace: true });
+  }
+
+  function rememberInboxPosition() {
+    // Store the history entry's position before the destination unmounts the list.
+    inboxScrollByEntry.set(entryKey, { top: window.scrollY, expanded: expandedAggregates });
+    const oldest = inboxScrollByEntry.keys().next().value;
+    if (inboxScrollByEntry.size > 20 && oldest !== undefined) inboxScrollByEntry.delete(oldest);
+  }
+
+  /** @param {string} destination */
+  function navigateFromInbox(destination) {
+    rememberInboxPosition();
+    navigate(destination);
+  }
+
+  /** @param {import("react").MouseEvent<HTMLDivElement>} event */
+  function rememberEmbeddedLink(event) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+        !(event.target instanceof Element)) return;
+    const link = event.target.closest("a[href]");
+    if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== "_self") ||
+        link.origin !== window.location.origin || link.pathname === window.location.pathname) return;
+    rememberInboxPosition();
+  }
+
+  const listReady = (tab === "mine" && !notifLoading && !notifLoadError) ||
+    (tab === "ligaen" && feedLoaded && !feedLoading && !feedLoadError) ||
+    (tab === "skal_handles" && pendingLoaded && !pendingLoading);
+  useLayoutEffect(() => {
+    if (navigationType !== "POP" || !listReady) return;
+    const saved = inboxScrollByEntry.get(entryKey);
+    if (!saved) return;
+    inboxScrollByEntry.delete(entryKey);
+    window.scrollTo({ top: saved.top, behavior: "instant" });
+  }, [entryKey, listReady, navigationType]);
 
   useEffect(() => { loadNotifications(); }, []);
 
@@ -681,7 +749,7 @@ export default function NotificationsPage() {
   ].sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="max-w-4xl mx-auto" onClickCapture={rememberEmbeddedLink}>
       {/* #2849 bølge 6: kanonisk PageHeader. actions-slotten bærer "marker alle
           læst" (secondary) + "slet læste" (danger) uændret — bevidst afvigelse
           fra action-cluster-kontraktens "max 1 select + 1 primær knap", samme
@@ -719,7 +787,7 @@ export default function NotificationsPage() {
 
       {/* Primary tabs */}
       <Tabs value={tab} onChange={setTab} className="mb-4">
-        <TabList label={t("page.title")}>
+        <TabList label={t("page.title")} overflowHint>
           {[
             { key: "mine",         label: t("tabs.mine"),    badge: unreadCount },
             { key: "skal_handles", label: t("tabs.handle"),  badge: pending.counts.total },
@@ -759,7 +827,7 @@ export default function NotificationsPage() {
               size="sm"
               aria-label={t("filter.mineSelectLabel")}
               value={mineFilter}
-              onChange={e => setMineFilter(e.target.value)}
+              onChange={e => setInboxFilter("mineFilter", e.target.value)}
               className="w-full sm:w-56"
             >
               <option value="all">{t("filter.all", { count: notifications.length })}</option>
@@ -789,7 +857,7 @@ export default function NotificationsPage() {
               title={mineFilter === "unread" ? t("empty.noneUnread") : t("empty.noneInCategory")}
               description={t("empty.noneHint")}
               action={
-                <Button size="sm" variant="secondary" onClick={() => setMineFilter("all")}>
+                <Button size="sm" variant="secondary" onClick={() => setInboxFilter("mineFilter", "all")}>
                   {t("empty.showAllCta")}
                 </Button>
               }
@@ -828,7 +896,7 @@ export default function NotificationsPage() {
                           logEvent("discord_invite_clicked", { source: "notification" });
                           window.open(link, "_blank", "noopener,noreferrer");
                         } else {
-                          navigate(link);
+                          navigateFromInbox(link);
                         }
                       } : undefined}>
                       <div className={`w-9 h-9 rounded-cz bg-cz-subtle flex items-center justify-center
@@ -848,6 +916,12 @@ export default function NotificationsPage() {
                             {renderNotificationMessage(n, tBackend)}
                           </RiderLink>
                         </p>
+                        {n.type === "season_started" && (
+                          <SeasonSquadPromotions
+                            promotions={n.metadata?.squadPromotions}
+                            onOpenSquad={() => { if (!n.is_read) markRead(n.id); }}
+                          />
+                        )}
                         {n.type === "discord_welcome" && (
                           <DiscordWelcomeExtras notification={n} onRead={markRead} tBackend={tBackend} />
                         )}
@@ -868,7 +942,7 @@ export default function NotificationsPage() {
                   );
                 }
                 // Aggregate
-                const config = TYPE_CONFIG[entry.type] || DEFAULT_TYPE_CONFIG;
+                const config = proxyLeadHeldConfig(entry.type, entry.sample_metadata);
                 const AggIcon = config.Icon;
                 const isExpanded = expandedAggregates.has(entry.key);
                 const allRead = !entry.any_unread;
@@ -980,7 +1054,7 @@ export default function NotificationsPage() {
                         </ul>
                         {aggregateLink && (
                           <Button variant="secondary" size="sm" className="self-end inline-flex items-center gap-1"
-                            onClick={e => { e.stopPropagation(); navigate(aggregateLink); }}>
+                            onClick={e => { e.stopPropagation(); navigateFromInbox(aggregateLink); }}>
                             {/* #5384: bøtten dækker nu også race_completed (race_result/
                                 stage_result/career_milestone), ikke kun auktioner.
                                 Teksten afgøres af DESTINATIONEN, ikke bøtte-navnet —
@@ -1021,7 +1095,7 @@ export default function NotificationsPage() {
                 return (
                 <div key={`${item.kind}-${item.id}`}
                   className="flex items-start gap-3 p-3 sm:p-4 rounded-cz border border-cz-accent/30 bg-cz-accent/5 hover:bg-cz-accent/10 transition-colors cursor-pointer"
-                  onClick={() => { logEvent("notification_clicked", { kind: item.kind }); navigate(item.link); }}>
+                  onClick={() => { logEvent("notification_clicked", { kind: item.kind }); navigateFromInbox(item.link); }}>
                   <div className="w-9 h-9 rounded-cz bg-cz-subtle flex items-center justify-center text-cz-accent-t shrink-0 mt-0.5">
                     {PendingIcon ? <PendingIcon size={18} /> : <InfoIcon size={18} aria-hidden="true" />}
                   </div>
@@ -1062,7 +1136,7 @@ export default function NotificationsPage() {
               size="sm"
               aria-label={t("filter.feedSelectLabel")}
               value={feedFilter}
-              onChange={e => setFeedFilter(e.target.value)}
+              onChange={e => setInboxFilter("feedFilter", e.target.value)}
               className="w-full sm:w-56"
             >
               <option value="all">{t("filter.all", { count: events.length })}</option>

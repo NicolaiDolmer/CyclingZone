@@ -34,6 +34,8 @@ _Flyttet hertil fra `CLAUDE.md` 2026-08-31 per [#2682](https://github.com/Nicola
 
 Merge-køens main-CI-status (#6081): kun observeret completed/failure er rød. queued/in_progress og midlertidigt ulæselige svar afventes. Timeout, STALL og øvrige afslutninger uden success stopper fortsat køen uden at udpege en CI-fejl; kun success frigiver næste merge.
 
+Stablede PR'er (#7911): før en base-PR merges, finder køen åbne PR'er med dens head-branch som base, flytter dem til main og genlæser baserne. Ukendt/ufuldstændig liste, fejlet flytning eller resterende børn stopper køen; en delvis flytning kan genoptages. Dry-run viser kun flytningerne. Børnenes checks/review skal vurderes mod den nye base, før de selv merges. Ingen atomisk GitHub-lås dækker nye børn oprettet efter sidste kontrol.
+
 **Altid, på alle PR'er:** `pwsh -File scripts/preflight-pr.ps1` FØR push. Den spejler CI's billige vagter lokalt (i18n-keys, swallowed-catch, dropped-supabase-error, unchecked-mutation, unguarded-fetch); PR-body-kravene står i scriptets header.
 
 **Rørte du `frontend/`:** build + warning-budget + i18n-keys + `npm run lint` + frontend unit-tests (`node --test` kørt i `frontend/`). Genvej for backend+frontend-tests+build i ét: `scripts/verify-local.ps1`.
@@ -90,6 +92,17 @@ Omdøb aldrig `frontend-smoke`-jobbet: navnet er en kontrakt med branch protecti
 
 **Natbølger:** der er ét serielt e2e-slot pr. maskine, og orkestratoren ejer det — parallelle workers kører aldrig fuld lokal suite samtidig.
 
+### Kladde-PR'er kører ingen tung CI ([#8802](https://github.com/NicolaiDolmer/CyclingZone/issues/8802), ejer 26/11)
+
+Målt 26/11: 130 kørsler i kø, hver lane-push startede 15-20 workflows, og main's CI efter en merge ventede bag dem. Nu:
+
+- **Kladde = ingen tunge jobs.** Hvert job i et `pull_request`-workflow har `!github.event.pull_request.draft` i sin `if` (job-niveau, aldrig workflow-niveau). Et oversprunget job er "skipped", som GitHub regner som grønt for et required check; et workflow der slet ikke starter, efterlader checket som "expected" og blokerer køen. Kladder kan ikke merges.
+- **Klar = hele suiten på samme HEAD.** Alle workflows har `ready_for_review` i `pull_request.types`, så `gh pr ready <N>` starter alt. Concurrency (`cancel-in-progress` pr. PR, #7582) annullerer en kørende kladde-kørsel.
+- **Undtaget (kører også på kladder):** `registry-freshness` (sekunder), `actionlint` (kun ved workflow-ændringer), `gitleaks` (offentligt repo: en lækket nøgle fanges ved første push) og `review-gate.yml` (røres ikke). Listen står i `DRAFT_ALLOWED` i [`scripts/check-workflow-draft-skip.mjs`](../scripts/check-workflow-draft-skip.mjs) med grund; nye undtagelser skal være under 1 minut og give besked, preflight ikke giver lokalt.
+- **Auto-toget merger aldrig på kladdens skipped:** lige efter `gh pr ready` er kladdens kørsel den nyeste, til ready-kørslen er oprettet. [`scripts/lib/pr-checks.mjs`](../scripts/lib/pr-checks.mjs) slår PR'ens seneste `ready_for_review` op og gør et oversprunget required check fra en ældre `pull_request`-kørsel `pending` (merge-autotrain og merge-queue.ps1 bruger begge den). Et check der faktisk kørte på kladden (fx `gitleaks`), målte samme HEAD og står ved magt. Tørt gennemløb mod en rigtig kladde-PR med et syntetisk ready-event: alle 29 required checks blev `pending`.
+- **Vagten:** `node scripts/check-workflow-draft-skip.mjs` (preflight + `ops-script-tests`) fejler, hvis et PR-workflow mangler `ready_for_review` eller har et job der kan køre på en kladde. Et job der kun `needs` et oversprunget job, arver skip; et job med `always()`/`!cancelled()` gør ikke og skal selv have draft-betingelsen.
+- **Lanerne verificerer stadig lokalt** (preflight + `verify-lock.ps1`): CI er gaten, når PR'en er klar, ikke lanens feedback undervejs.
+
 ---
 
 ## Supabase security-advisors — 7-dages regel
@@ -118,7 +131,11 @@ Migrationer der lukker advisor-fund kører som alle andre: idempotent fil i
 
 ## CodeRabbit — review-allowance (målt 7/9)
 
-CodeRabbit (plan Essentials, `.coderabbit.yaml` `auto_review.enabled=true`) tæller hvert push til en **ikke-draft** PR som ét review-forsøg; allowance skrumper med antal forsøg over de seneste 7 dage (108 forsøg over 7 dage → 1 review/time). Derfor: PR'er oprettes som **draft** ved første push (`gh pr create --draft`), wip-commits pushes mod draften uden at trigge review, FØR PR'en markeres klar kører workeren desuden CodeRabbit CLI (`coderabbit review --base main --committed`, egen kvote adskilt fra sky-reviewet, ~2,5 min) og retter ægte fund; finder reviewet noget, commit + push + kør reviewet igen på den endelige diff. PR'en må ikke markeres klar før et rent (eller kun-støj) CLI-review foreligger. Først derefter sidste handling: `gh pr ready <N>` — se `scripts/make-wave-brief.mjs` og `docs/NIGHT_WAVE_RUNBOOK.md`. `@coderabbitai review` i en PR-kommentar er en manuel trigger og tæller separat fra draft/ready-flowet. Spending cap og plan-valg styres af ejeren i CodeRabbits eget billing-fane — ikke noget Claude ændrer.
+**CodeRabbit er valgfri** jf. [den gældende review-gate](GITHUB_WORKFLOW.md#review-gate-6654) og hard rule 35 (#6654). Den tidligere kvotemåling fra 7/9 forklarer historikken bag draft-flowet; den er hverken et ekstra review-krav eller dokumentation for den aktuelle kvote.
+
+PR'er oprettes som draft ved første push, og WIP-commits pushes løbende, jf. regel 39. `gh pr ready <N>` starter fuld CI og automatisk Codex-review. Før merge skal review-gaten være opfyldt på aktuelt HEAD: Codex på alle PR'er og også Claudes markør ved høj risiko.
+
+Hvis valgfri CodeRabbit CLI-review bruges, kan det fx køres med `coderabbit review --base main --committed`; ret ægte fund på den endelige diff. CLI-login eller manglende CLI-review blokerer ikke ready. Spending cap og planvalg tilhører ejeren; agenten ændrer dem ikke.
 
 ---
 
@@ -154,6 +171,19 @@ _Flyttet hertil fra `AGENTS.md` regel 9 den 2026-09-17 per [#5331](https://githu
 - **Sæt en værdi, kun på ejerens ordrette go:** læg JSON-filen uden for repoet (`balance-internals/`, gitignoreret), kør fra `backend/` `infisical run --env=prod -- node scripts/ops/setPrivateConfig.mjs --key <nøgle> --file <fil> --dry-run`, vis ejeren hash + felterne der ændres, og kør igen uden `--dry-run` efter "kør". Scriptet validerer, skriver med service-rollen, læser tilbage og bekræfter hashen. Værdierne skrives aldrig i chat, issues, PR'er eller logs.
 - **Talentmærker (#7879):** læser `talent_marks_params` (andele, vinduer, vægt; form i `backend/lib/talentMarksParams.js`). Mangler rækken eller er den ugyldig, beregnes der ingen mærker, og loggen advarer uden at nævne tallene. Værdierne sættes af dirigenten efter merge, aldrig i repoet.
 - **Kurve B:** læser KUN `development_curve_b_params` (#7390). Railway-reserven `DEVELOPMENT_CURVE_B_PARAMS` er fjernet fra koden; variablen kan slettes i Railway (ejer). Mangler rækken eller er den ugyldig: dagens model + advarsel i loggen.
+
+---
+
+## Direkte databaselinje og måleprøven ([#8143](https://github.com/NicolaiDolmer/CyclingZone/issues/8143))
+
+Serverens anden vej til databasen (`backend/lib/directDb.ts`), ved siden af web-adgangen. Trin 1: kun måleprøven bruger den. Design: [`superpowers/specs/2026-11-13-8143-direkte-databaselinje-design.md`](superpowers/specs/2026-11-13-8143-direkte-databaselinje-design.md).
+
+- **Hemmeligheden:** `DIRECT_DB_URL` (forbindelsen for rollen `cz_direct` gennem databasens fælles fordeler, den tilstand der er til servere, som kører hele tiden). Bor KUN i Infisical (prod) og hos serverens udbyder (Railway). Aldrig i repo, chat, issues eller logs; vis aldrig værdien (ingen `railway variables`, ingen `infisical secrets`). Mangler den, er linjen slukket. Valgfri, ikke hemmelig: `DIRECT_DB_CA_PEM` (udbyderens offentlige rod-certifikat), hvis tjekket af modpartens bevis ellers fejler.
+- **Første gang (ejer):** sæt adgangskoden med `\password cz_direct` i psql som `postgres`, byg adressen, gem den i Infisical og hos Railway som `DIRECT_DB_URL`, og udrul. Rollen oprettes uden adgangskode af `database/2026-11-13-8143-direct-db-role.sql` og kan ikke logge ind før dette.
+- **Udskiftning:** ny adgangskode med `\password cz_direct`, opdatér værdien begge steder, udrul. Den gamle virker ikke længere i det øjeblik, `\password` er kørt, så gør det i ét stræk; prøven tæller fejl imens, spillerne mærker intet.
+- **Tænd prøven (ejerens "kør"):** `UPDATE public.app_config SET value = '"on"' WHERE key = 'direct_db_probe_8143';` Prøven læser kontakten hvert minut; uden `DIRECT_DB_URL` starter den slet ikke.
+- **Læs:** `DIRECT_DB_PROBE_READOUT_SQL` i `backend/lib/directDbProbe.ts` (én SELECT: midterværdi, 95 % og fejl pr. vej pr. time fra `public.direct_db_probe_samples`). Kriterium: den direkte linje mindst tre gange hurtigere pr. spørgsmål (`median_ms`) og stabil i syv dage; ellers vej B.
+- **Sluk:** `UPDATE public.app_config SET value = '"off"' WHERE key = 'direct_db_probe_8143';` Rækker ældre end 14 dage slettes af prøven selv. Linjen helt fra: fjern `DIRECT_DB_URL` hos Railway og udrul.
 
 ---
 

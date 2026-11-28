@@ -37,7 +37,7 @@
 //      aktuelle sæson og forkortede dermed enhver kontrakt med udløb længere ude.
 
 import { notifyTeamOwner, notifyIfContractExpiresThisSeason } from "./notificationService.js";
-import { computeFrozenSalary, computeContractEndSeason, contractOnAcquirePatch } from "./contractSeed.js";
+import { computeFrozenSalary, cappedContractTerm, contractOnAcquirePatch } from "./contractSeed.js";
 import { getTeamMarketState } from "./marketUtils.js";
 import { ACADEMY } from "./academyFlag.js";
 import { LAUNCH_REFERENCE_YEAR } from "./riderProgressionEngine.js";
@@ -47,6 +47,9 @@ import { ageForSeason } from "./riderSeasonAge.js";
 import { ACTIVE_AUCTION_STATUSES } from "./auctionRules.ts";
 import { getRidersInActiveStageRace } from "./stageRaceTransferDefer.js";
 import { clearOffSquadEntries, clearOffSquadEntriesSafe } from "./squadEntryCleanup.js";
+import {
+  PENDING_RELEASE_SQUAD_CODE, isPendingReleaseGuardError, getPendingReleaseSquadIssue, pendingReleaseSquadResponse,
+} from "./riderReleaseDefer8153.js";
 import {
   SQUAD_MAX_AGE, DEFAULT_SQUAD, ACADEMY_SQUAD_WHEN_AGE_UNKNOWN,
   isSquad, isYouthSquad, squadForSeason, squadCapRpcArgs, effectiveSquad,
@@ -140,7 +143,7 @@ export async function promote(supabase, {
   // Cap-guard: en promotion må ikke bringe future_count over division-cap'en.
   const state = await getMarketState(supabase, teamId);
   const cap = state?.squad_limits?.max ?? 30;
-  const future = state?.future_count ?? state?.rider_count ?? 0;
+  const future = Math.max(state?.rider_count ?? 0, state?.future_count ?? 0);
   if (future + 1 > cap) throw new Error("squad_cap_violation");
 
   // #2881/#1309: kun kontraktløse ryttere (salary == null) får en ny kontrakt;
@@ -155,7 +158,12 @@ export async function promote(supabase, {
     is_academy: false,
     ...contractPatch,
   }).eq("id", riderId);
-  if (error) throw new Error(`promote update: ${error.message}`);
+  if (error) {
+    // #8153: vagten paa riders afviser trupskiftet for en rytter med en ventende frigivelse.
+    if (isPendingReleaseGuardError(error)) throw new Error(PENDING_RELEASE_SQUAD_CODE);
+    if (error.code === "23514" && error.message === "squad_full") throw new Error("squad_full");
+    throw new Error(`promote update: ${error.message}`);
+  }
   await notifyIfContractExpiresThisSeason({
     supabase, teamId, seasonNumber, now, notify,
     rider: { ...rider, ...contractPatch, squad: "senior", is_academy: false },
@@ -283,10 +291,10 @@ export async function demote(supabase, {
   // ændre lønnen.
   const hasContract = hasCompleteContract(rider);
   const newSalary = resolveDemoteSalary(rider);
-  const contractLength = hasContract ? rider.contract_length : ACADEMY.CONTRACT_LENGTH;
-  const contractEnd = hasContract
-    ? rider.contract_end_season
-    : computeContractEndSeason(seasonNumber, ACADEMY.CONTRACT_LENGTH);
+  // #7138: en ny akademi-aftale følger det fælles loft (indeværende + 1).
+  const newTerm = cappedContractTerm(seasonNumber, ACADEMY.CONTRACT_LENGTH);
+  const contractLength = hasContract ? rider.contract_length : newTerm.contract_length;
+  const contractEnd = hasContract ? rider.contract_end_season : newTerm.contract_end_season;
 
   const { data, error } = await supabase.rpc("demote_rider_to_academy", {
     p_team_id: teamId,
@@ -298,7 +306,11 @@ export async function demote(supabase, {
     ...squadArgs,
     p_squad_max_age: SQUAD_MAX_AGE[targetSquad],
   });
-  if (error) throw new Error(`demote rpc: ${error.message}`);
+  if (error) {
+    // #8153: vagten paa riders afviser nedrykningen, mens frigivelsen venter.
+    if (isPendingReleaseGuardError(error)) throw new Error(PENDING_RELEASE_SQUAD_CODE);
+    throw new Error(`demote rpc: ${error.message}`);
+  }
 
   if (!data || data.ok !== true) {
     const code = data?.code;
@@ -414,7 +426,10 @@ async function moveWithinAcademy(supabase, { teamId, riderId, fromSquad, targetS
     p_rider_id: riderId,
     ...squadCapRpcArgs(targetSquad),
   });
-  if (error) throw new Error(`move rpc: ${error.message}`);
+  if (error) {
+    if (isPendingReleaseGuardError(error)) throw new Error(PENDING_RELEASE_SQUAD_CODE); // #8153
+    throw new Error(`move rpc: ${error.message}`);
+  }
   if (!data || data.ok !== true) {
     const code = data?.code;
     if (MOVE_RPC_ERROR_CODES.has(code)) throw new Error(code);
@@ -579,21 +594,27 @@ export function moveSquadErrorStatus(code) {
  *
  * @param {any} supabase
  * @param {{teamId:string, riderId:string, body:any, seasonNumber:number,
- *   move?:typeof moveRider, moveDeps?:Record<string, any>}} args
+ *   move?:typeof moveRider, moveDeps?:Record<string, any>,
+ *   pendingReleaseIssue?:typeof getPendingReleaseSquadIssue}} args
  * @returns {Promise<{status:number, body:Record<string, any>}>}
  */
 export async function handleMoveSquadRequest(supabase, {
   teamId, riderId, body, seasonNumber, move = moveRider, moveDeps = {},
+  pendingReleaseIssue = getPendingReleaseSquadIssue,
 } = /** @type {any} */ ({})) {
   const squad = body?.squad;
   if (!isSquad(squad)) {
     return { status: 400, body: { error: "invalid_squad", errorCode: "invalid_squad" } };
   }
+  // #8153: en rytter, hvis frigivelse venter, skifter ikke trup. Slukket kontakt = null.
+  const pendingIssue = await pendingReleaseIssue(supabase, riderId);
+  if (pendingIssue) return pendingIssue;
   try {
     const result = await move(supabase, { ...moveDeps, teamId, riderId, targetSquad: squad, seasonNumber });
     return { status: 200, body: result };
   } catch (err) {
     const code = /** @type {any} */ (err)?.message ?? "";
+    if (code === PENDING_RELEASE_SQUAD_CODE) return pendingReleaseSquadResponse(supabase, riderId);
     const status = moveSquadErrorStatus(code);
     if (status === null) throw err;
     return { status, body: { error: code, errorCode: code } };
