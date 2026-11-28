@@ -29,3 +29,12 @@ Trend-prognosen tændes ikke, før et nyt skift-bevis viser stabile tal.
 Ét skift uden løkke, force kun på `no_active_auctions`, snapshots før "Afslut sæson",
 nulstillingerne efter aftenens træning (#8886), kontakterne tilbage i samme skridt,
 H0-paritet før H1/H2, og en uafhængig gennemgang mod alle tidligere læringer.
+
+## 4. H2 brød formprogram-tavlen i 2 timer (21:52 → 23:48)
+**Hvad:** `training_peak_from_ticks_6490` tændt 21:05. Kvitteringsvejen sorterede RPC-svaret på
+`game_day`, som ikke var i select-listen; PostgREST afviser det ("column record.game_day does not
+exist"). `/api/peak-plans/board` fejlede for alle; spillere kunne ikke lave trupper/formprogrammer.
+Testene brugte en fake, der accepterede alt. Ejeren opdagede det, ikke vi.
+**Forebyggelse:** efter hver tænding kaldes de spillervendte endpoints, der læser kontakten
+(her tavlen), og Sentry tjekkes 15 min efter, FØR næste skridt. Fakes for RPC skal afvise en
+sortering på en kolonne, der ikke er valgt (test i #8896). Slukket 23:48; gen-tænding = ejer-go.
