@@ -169,7 +169,9 @@ export async function loadTeamTrainingRuns({ supabase, teamIds, startDate, endDa
     const { data, error } = useTicks
       ? await fetchAllRows(() => supabase
         .rpc(TRAINING_RUNS_FROM_TICKS_RPC, { p_team_ids: slice, p_since: startDate, p_until: endDate, p_slim: true })
-        .select("team_id, tick_date, report")
+        // PostgREST sorterer et RPC-svar i en ydre forespørgsel, der kun kender de valgte kolonner:
+        // game_day og id skal derfor med i select, ellers "column record.game_day does not exist" (prod 28/11).
+        .select("team_id, tick_date, report, game_day, id")
         .order("team_id").order("tick_date").order("game_day").order("id"))
         .then((rows) => ({ data: rows, error: null }), (err) => ({ data: null, error: err }))
       : allRows === true
