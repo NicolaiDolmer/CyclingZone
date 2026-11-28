@@ -152,6 +152,38 @@ test("#8045 stigningen topper før mål: holder til toppen, hentes senere på ne
   assert.equal(entries[2].gap_seconds, 30);
 });
 
+test("#8045 angriberen i flertallet, der falder bagud, er sat af dem foran", () => {
+  const events = [
+    { km: 0, type: "stage_start", params: { distance_km: 100, field_count: 10 } },
+    gap(90, "peloton-0", 9000, 0),
+    leg(90, "r1", "attack"),
+    { km: 95, type: "peloton_splits", params: { group_id: "peloton-1", source_group_id: "peloton-0", rider_ids: ["r1", "r2", "r3", "r4", "r5", "r6"], gap_seconds: 20, exact_km: 93, exact_time: 9300 } },
+    gap(100, "peloton-0", 10000, 0),
+    gap(100, "peloton-1", 10020, 20),
+  ];
+  const entries = attackStory8045(events, { timelineVersion: 2, climbs: [{ name: "Col", crest_km: 100, length_km: 15 }], distanceKm: 100 });
+  assert.deepEqual(entries.map((e) => [e.phase, e.km]), [["started", 90], ["dropped", 93]]);
+});
+
+test("#8045 Codex P2: toppens egen tid bruges før nedkørsel til mål", () => {
+  const events = [
+    { km: 0, type: "stage_start", params: { distance_km: 100, field_count: 10 } },
+    gap(50, "peloton-0", 5000, 0),
+    leg(50, "r1", "attack"),
+    { km: 55, type: "peloton_splits", params: { group_id: "solo-1", source_group_id: "peloton-0", rider_ids: ["r1"], gap_seconds: -30, exact_km: 52.5, exact_time: 5250 } },
+    { km: 60, type: "all_out_gain", params: { rider_id: "r1", exact_km: 60, exact_time: 6000 } },
+    gap(60, "peloton-0", 6030, 30),
+    gap(100, "solo-1", 10000, 0),
+    gap(100, "peloton-0", 10040, 40),
+  ];
+  const entries = attackStory8045(events, { timelineVersion: 2, climbs: [{ name: "Col", crest_km: 60, length_km: 10 }], distanceKm: 100 });
+  const held = entries.find((e) => e.phase === "held");
+  assert.ok(held, "udfaldet ved toppen er ikke tabt");
+  assert.equal(held.at, "top");
+  assert.equal(held.km, 60);
+  assert.equal(held.gap_seconds, 30);
+});
+
 test("#8045 kører op til udbruddet foran", () => {
   const events = [
     { km: 0, type: "stage_start", params: { distance_km: 100, field_count: 10 } },

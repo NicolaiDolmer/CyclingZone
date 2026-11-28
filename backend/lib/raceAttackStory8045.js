@@ -294,9 +294,10 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   const riderTimeAt = (s, times, km) => {
     const g = road.groupOf(s.id);
     if (times.has(g)) return times.get(g);
-    // I mål har motoren rytterens egen sluttid på "alt ud"-hændelsen og vinderens på målet.
+    // "Alt ud"-hændelsen står på stigningens top med rytterens egen tid (Codex P2, #8812):
+    // den gælder ved toppen, også når der er nedkørsel til mål. Vinderens tid gælder kun i mål.
     const rec = allOut.get(s.id);
-    if (nearFinish(km) && rec?.gainTime != null) return rec.gainTime;
+    if (Math.abs(km - topKm) <= EPS_KM && rec?.gainTime != null) return rec.gainTime;
     if (nearFinish(km) && winner.riderId === s.id) return winner.time;
     return null;
   };
@@ -333,6 +334,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       const follow = riders.length * 2 > s.refSize;
       const mineAfter = road.groupOf(s.id);
       if (moved.has(s.id)) {
+        // Et split med positivt hul lægger ham bag ryttere fra sin egen gruppe: sat, også når
+        // han er i flertallet (motorens knuste felt: 132 af ~170 falder 12 min tilbage, #8812).
         if (gap > 0) {
           emit(s, "dropped", km, time, { cause: causeOf(s, e), group: labelOf(road, src) });
           s.phase = "done";
