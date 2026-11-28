@@ -18,10 +18,10 @@ den læring (L4), drejebogen skulle forhindre.
 (`scripts/merge-queue.ps1` har intet stoptidspunkt). Kandidat til en `-StopAt`-parameter.
 
 ## 3. Prognosen hopper ved skiftet, fordi motoren ældes på én gang
-**Hvad:** skift-beviset for trend-prognosen (#8604) viste, at halvdelen af rytterne flyttede sig
-mere end 2 point (p5 -12, p95 +16). Det skyldtes ikke faktor-målingen (kontrolkørsel med fast
-faktor gav samme spredning). Motoren ældede ryttere cirka 10 % i de fysiske evner ved skiftet,
-mens prognosen regner med løbende aldring.
+**Hvad:** skift-beviset for trend-prognosen (#8604) viste, at mange ryttere flyttede sig mærkbart
+ved skiftet. Det skyldtes ikke faktor-målingen (en kontrolkørsel med fast faktor gav samme
+spredning). Motoren ældede rytterne på én gang ved skiftet, mens prognosen regner med løbende
+aldring. Tallene står privat (AGENTS regel 17), ikke her.
 **Forebyggelse:** ejer 28/11: daglig aldring (design + målt baseline + Fable før første PR).
 Trend-prognosen tændes ikke, før et nyt skift-bevis viser stabile tal.
 
