@@ -23,7 +23,7 @@ test("simultaneous anonymous flag consumers share one network request", async (t
   ]);
   assert.equal(requests, 1);
 });
-import { invalidatePlayerReads, readAcademyMenuVisibility, readPlayerFeatureFlags } from "./featureFlagRequests.ts";
+import { SESSION_READ_TTL_MS, invalidatePlayerReads, readAcademyMenuVisibility, readPlayerFeatureFlags, sessionRead } from "./featureFlagRequests.ts";
 
 test("viewer tokens, refreshes and anonymous calls stay isolated", async (t) => {
   const requests: string[] = [];
@@ -133,4 +133,17 @@ test("academy visibility preserves unknown network and malformed-200 results and
   assert.equal(await readAcademyMenuVisibility(headers), null);
   assert.equal(await readAcademyMenuVisibility(headers), false);
   assert.equal(calls, 3);
+});
+
+test("a successful read is reused only within the TTL, then fetched fresh (review 28/11)", async () => {
+  let clock = 1_000;
+  let calls = 0;
+  const read = sessionRead(async () => { calls += 1; return { flag: calls }; }, () => clock);
+  const headers = { Authorization: "Bearer opaque-token" };
+  assert.deepEqual(await read(headers), { flag: 1 });
+  clock += SESSION_READ_TTL_MS - 1;
+  assert.deepEqual(await read(headers), { flag: 1 }, "within the TTL the read is shared");
+  clock += 2;
+  assert.deepEqual(await read(headers), { flag: 2 }, "after the TTL a flipped flag reaches the open tab");
+  assert.equal(calls, 2);
 });

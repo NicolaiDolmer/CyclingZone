@@ -28,8 +28,13 @@ function authorizationScope(authorization: string): string {
   return authorization;
 }
 
-function sessionRead<T>(read: (headers: Headers) => Promise<T | null>) {
+// Review 28/11: a successful read is reused for at most this long, so an owner flipping a flag
+// (or making a user beta) reaches open tabs within a minute, without a reload.
+export const SESSION_READ_TTL_MS = 60_000;
+
+export function sessionRead<T>(read: (headers: Headers) => Promise<T | null>, now: () => number = () => Date.now()) {
   let entries = new Map<string, Promise<T | null>>();
+  const startedAt = new Map<string, number>();
   let entriesGeneration = -1;
   let previousAuthorization = "";
   return (headers: Headers): Promise<T | null> => {
@@ -44,7 +49,9 @@ function sessionRead<T>(read: (headers: Headers) => Promise<T | null>) {
     }
     const cache = entries;
     const existing = cache.get(authorization);
-    if (existing) return existing;
+    const age = now() - (startedAt.get(authorization) ?? -Infinity);
+    if (existing && age < SESSION_READ_TTL_MS) return existing;
+    startedAt.set(authorization, now());
 
     // catch-ok: a failed network read is unknown and is removed from the cache.
     const request = read(headers).catch(() => null).then((result) => {
