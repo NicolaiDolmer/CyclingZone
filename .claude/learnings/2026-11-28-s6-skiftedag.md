@@ -1,0 +1,31 @@
+# Skiftedagen S5→S6 (28/11): tre ting der gik galt, og hvad der forhindrer dem næste gang
+
+## 1. Main blev rød efter en patch note med en ny kontakt (#8881 → #8888)
+**Hvad:** patch note 7.535 gatede på `training_day_override_8592`. Main-CI (patch-notes-numbering)
+blev rød, fordi kontakten manglede i `PLAYER_VISIBLE_FLAG_KEYS`. Rettelsen krævede yderligere to
+kopier: preview-mockens allowlist (`frontend/src/preview/betaAccessMock.js`) og de forventede
+nøgler i `backend/api/featureFlagsApi.test.js`. Bagefter blev `registry-flags` rød på alle PR'er,
+fordi `docs/FEATURE_REGISTRY.yml` stadig stod på `building`, mens kontakten var on.
+**Forebyggelse:** når en spillersynlig kontakt tændes, sker fire ting i SAMME PR som patch noten:
+`PLAYER_VISIBLE_FLAG_KEYS` + preview-mockens kopi + featureFlagsApi-testens lister + registry
+`state: live` (+ `node scripts/generate-feature-status.mjs`). Kør `node --test
+frontend/src/lib/patchNotes.test.js backend/api/featureFlagsApi.test.js` før merge.
+
+## 2. Merge-stoppet blev brudt med 7 minutter (#8867 merget 15:07)
+**Hvad:** merge-køen ventede på CI og fortsatte selv efter kl. 15. Ingen skade, men det var præcis
+den læring (L4), drejebogen skulle forhindre.
+**Forebyggelse:** start sidste kø senest 14:15 på en skiftedag, og stop køen manuelt kl. 15
+(`scripts/merge-queue.ps1` har intet stoptidspunkt). Kandidat til en `-StopAt`-parameter.
+
+## 3. Prognosen hopper ved skiftet, fordi motoren ældes på én gang
+**Hvad:** skift-beviset for trend-prognosen (#8604) viste, at halvdelen af rytterne flyttede sig
+mere end 2 point (p5 -12, p95 +16). Det skyldtes ikke faktor-målingen (kontrolkørsel med fast
+faktor gav samme spredning). Motoren ældede ryttere cirka 10 % i de fysiske evner ved skiftet,
+mens prognosen regner med løbende aldring.
+**Forebyggelse:** ejer 28/11: daglig aldring (design + målt baseline + Fable før første PR).
+Trend-prognosen tændes ikke, før et nyt skift-bevis viser stabile tal.
+
+## Gik godt
+Ét skift uden løkke, force kun på `no_active_auctions`, snapshots før "Afslut sæson",
+nulstillingerne efter aftenens træning (#8886), kontakterne tilbage i samme skridt,
+H0-paritet før H1/H2, og en uafhængig gennemgang mod alle tidligere læringer.
