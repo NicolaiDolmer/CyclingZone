@@ -13,7 +13,8 @@ const SIDE = /^\s*(?:[-*]\s+|#{3,6}\s+)?\**(Før|Efter)\**\s*(?::\**\s*|$)/gim;
 const IMAGE = /\[[^\]]*\]\(([^)]+\.(?:png|jpe?g|webp|avif)(?:[?#][^)]*)?|https:\/\/(?:github\.com\/user-attachments\/assets|private-user-images\.githubusercontent\.com)\/[^)\s]+)\)/gi;
 // AGENTS regel 26: preview, ordret tekst eller "ingen synlig ændring" er også gyldige beviser.
 // Skrives som en linje "UI-bevis: preview <url>" / "UI-bevis: tekst ..." / "UI-bevis: ingen synlig ændring, ...".
-const UI_EVIDENCE_LINE = /^\s*(?:[-*]\s+)?\**UI-bevis\**\s*:\s*\S.{5,}/im;
+// Review 28/11: kun på samme linje (ingen \s over linjeskift) og kun de tre gyldige former.
+const UI_EVIDENCE_LINE = /^[ \t]*(?:[-*][ \t]+)?\**UI-bevis\**[ \t]*:[ \t]*\**[ \t]*(?:preview[ \t]+https?:\/\/\S+|tekst[ \t]*:?[ \t]*["“][^\n]{5,}|ingen synlig ændring\b[^\n]{3,})/im;
 const BEFORE_AFTER = /(?:før\s*(?:\/|og|[-–])\s*efter|before\s*(?:\/|and|[-–])\s*after)/i;
 
 function activeMarkdown(body) {

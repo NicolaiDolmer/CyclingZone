@@ -31,7 +31,10 @@ test('AGENTS 26 alternatives: preview, verbatim copy or no visible change (Codex
   const files = ['frontend/src/components/TrainingPanel.tsx'];
   assert.deepEqual(findings({ files, body: 'UI-bevis: preview https://cycling-zone-git-x.vercel.app/training' }), []);
   assert.deepEqual(findings({ files, body: '- **UI-bevis:** ingen synlig ændring, CSS-værdierne er byte-identiske' }), []);
+  assert.deepEqual(findings({ files, body: 'UI-bevis: tekst "Formtoppen tæller al din træning"' }), []);
   assert.match(findings({ files, body: 'UI-bevis:' })[0], /før\/efter-billede/);
+  assert.match(findings({ files, body: 'UI-bevis:\n## Næste sektion her' })[0], /før\/efter-billede/, 'tom linje må ikke låne næste linje');
+  assert.match(findings({ files, body: 'UI-bevis: tbd tbd' })[0], /før\/efter-billede/, 'kun de tre gyldige former');
 });
 
 test('migration SQL rejects dotted settings, preserving ordinary SET and comments', () => {
