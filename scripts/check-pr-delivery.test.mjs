@@ -22,6 +22,18 @@ test('UI source needs a linked before/after image, while UI tests alone do not',
   assert.deepEqual(findings({ files: ['frontend/src/components/TrainingPanel.test.tsx'] }), []);
 });
 
+test('GitHub attachment URLs without a file extension count as the before/after image (Codex P2)', () => {
+  const files = ['frontend/src/components/TrainingPanel.tsx'];
+  assert.deepEqual(findings({ files, body: '![Før/efter](https://github.com/user-attachments/assets/0b1c2d3e-4f5a-6b7c-8d9e-0f1a2b3c4d5e)' }), []);
+});
+
+test('AGENTS 26 alternatives: preview, verbatim copy or no visible change (Codex P2, review 28/11)', () => {
+  const files = ['frontend/src/components/TrainingPanel.tsx'];
+  assert.deepEqual(findings({ files, body: 'UI-bevis: preview https://cycling-zone-git-x.vercel.app/training' }), []);
+  assert.deepEqual(findings({ files, body: '- **UI-bevis:** ingen synlig ændring, CSS-værdierne er byte-identiske' }), []);
+  assert.match(findings({ files, body: 'UI-bevis:' })[0], /før\/efter-billede/);
+});
+
 test('migration SQL rejects dotted settings, preserving ordinary SET and comments', () => {
   const path = 'supabase/migrations/20261126_test.sql';
   assert.match(findings({ migrations: [{ path, sql: "SET LOCAL cz.foo = 'on';" }] })[0], /cz\.foo/);

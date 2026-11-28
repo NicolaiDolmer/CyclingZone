@@ -10,7 +10,10 @@ const MIGRATION = /^(?:database|supabase\/migrations)\/.*\.sql$/i;
 const FIX = /^fix(?:\([^)]*\))?!?:\s/i;
 const PROD_SECTION = /^## +Fejlens effekt i prod\s*$/m;
 const SIDE = /^\s*(?:[-*]\s+|#{3,6}\s+)?\**(Før|Efter)\**\s*(?::\**\s*|$)/gim;
-const IMAGE = /\[[^\]]*\]\(([^)]+\.(?:png|jpe?g|webp|avif)(?:[?#][^)]*)?)\)/gi;
+const IMAGE = /\[[^\]]*\]\(([^)]+\.(?:png|jpe?g|webp|avif)(?:[?#][^)]*)?|https:\/\/(?:github\.com\/user-attachments\/assets|private-user-images\.githubusercontent\.com)\/[^)\s]+)\)/gi;
+// AGENTS regel 26: preview, ordret tekst eller "ingen synlig ændring" er også gyldige beviser.
+// Skrives som en linje "UI-bevis: preview <url>" / "UI-bevis: tekst ..." / "UI-bevis: ingen synlig ændring, ...".
+const UI_EVIDENCE_LINE = /^\s*(?:[-*]\s+)?\**UI-bevis\**\s*:\s*\S.{5,}/im;
 const BEFORE_AFTER = /(?:før\s*(?:\/|og|[-–])\s*efter|before\s*(?:\/|and|[-–])\s*after)/i;
 
 function activeMarkdown(body) {
@@ -47,8 +50,8 @@ export function deliveryFindings({ title = '', body = '', files = [], migrations
   const linkedBeforeAfter = [...markdown.matchAll(IMAGE)].some((match) =>
     BEFORE_AFTER.test(match[0]) || (BEFORE_AFTER.test(markdown) && /(?:^|\/)pr-screens\//i.test(match[1]))
   );
-  if (touchesUi && !linkedBeforeAfter) {
-    findings.push('Link til ét annoteret før/efter-billede for frontend-UI i PR-body, fx [Før/efter](pr-screens/ændring.png).');
+  if (touchesUi && !linkedBeforeAfter && !UI_EVIDENCE_LINE.test(markdown)) {
+    findings.push('Link til ét annoteret før/efter-billede for frontend-UI i PR-body, fx [Før/efter](pr-screens/ændring.png), eller skriv en linje "UI-bevis: preview <url>" / "UI-bevis: tekst ..." / "UI-bevis: ingen synlig ændring, ..." (AGENTS 26).');
   }
   for (const { path, sql } of migrations) {
     for (const { setting, line } of findFunctionSettings(sql, path, { includeTopLevel: true })) {
@@ -92,8 +95,12 @@ function main([prTitle = '', prBodyFile = ''], cwd = process.cwd()) {
   const metadataFinding = missingPrMetadata({ files, title, bodyKnown: Boolean(prBodyFile || pr) });
   const migrations = files.filter((file) => MIGRATION.test(file) && existsSync(resolve(cwd, file)))
     .map((file) => ({ path: file, sql: readFileSync(resolve(cwd, file), 'utf8') }));
-  const findings = deliveryFindings({ title, body, files, migrations });
-  if (metadataFinding) findings.unshift(metadataFinding);
+  // Review 28/11: preflight køres FØR push, ofte før PR'en findes. Uden PR-tekst er det en
+  // advarsel, og kun migrations-tjekket (som ikke afhænger af teksten) kan gøre den rød.
+  const findings = metadataFinding
+    ? deliveryFindings({ files: [], migrations })
+    : deliveryFindings({ title, body, files, migrations });
+  if (metadataFinding) process.stderr.write(`ADVARSEL: ${metadataFinding} PR-tekstens tjek springes over.\n`);
   for (const finding of findings) process.stderr.write(`${finding}\n`);
   return findings.length ? 1 : 0;
 }
