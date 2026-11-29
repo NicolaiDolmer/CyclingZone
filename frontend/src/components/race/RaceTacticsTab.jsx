@@ -1307,7 +1307,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const namedClimbs = waypointsFor(profileByStage[/** @type {number} */ (activeStage)] ?? null)
       .filter((w) => w.kind === "kom")
       .map((w) => ({ km: Number(w.km), name: w.name ?? null, summit: w.summit_finish === true }));
-    const parts = stagePlanOn ? routeParts(planRoute, namedClimbs) : [];
+    // #8828 (Fable-dom 28/11): en rutedel pr. stigning kun når løbet tager imod "Angrib på"; slukket er delene som før.
+    const parts = stagePlanOn ? routeParts(planRoute, namedClimbs, { everyClimb: !!orders?.longAttack7884 }) : [];
     // #8828: "Angrib på"-stederne for etapen, kun når løbet tager imod dem (ellers null og intet valg).
     const places7884 = stagePlanOn ? stagePlaces7884(orders?.longAttack7884, activeStage) : null;
     const setRiderPlan7884 = (o, id, plan) => { const next = setRiderPlan(o, id, plan); return { ...next, riders: (next.riders ?? []).map((r) => (r.rider_id === id ? withAttackRoute7884(r, places7884?.fingerprint ?? null) : r)) }; };
