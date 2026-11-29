@@ -446,6 +446,11 @@ function SplitTimeReportLine({ line, current, cast, text, onJump }: {
   let sentence = "";
   if (line.precise && leaders) sentence = t("stagePageV2.story.splitLine.leads", { names: leaders, count: leaderCount });
   else if (firstName) sentence = t("stagePageV2.story.splitLine.firstOver", { name: firstName });
+  // #8343 (Codex P2): med præcise tider må rytteren, der kom først over toppen (bjergpointene), ikke forsvinde,
+  // når gruppen er feltet eller flere navne. Én navngiven fører er allerede den første over.
+  const firstOver = line.precise && leaders && firstName && (line.leaderIsPeloton || leaderCount > 1)
+    ? t("stagePageV2.story.splitLine.firstOver", { name: firstName })
+    : "";
   let mine = "";
   if (mineName && line.myGap) {
     mine = line.myGap.inFront || line.myGap.gapS <= 0
@@ -467,7 +472,7 @@ function SplitTimeReportLine({ line, current, cast, text, onJump }: {
         </span>
         <span className="text-sm text-cz-1">
           <span className="block font-semibold">{pointLabel}</span>
-          {sentence && <span className="block">{sentence}</span>}
+          {sentence && <span className="block">{sentence}{firstOver && <> {firstOver}</>}</span>}
           {mine && <span data-split-mine className="mt-0.5 block text-xs font-semibold tabular-nums text-cz-1">{mine}</span>}
         </span>
       </button>
