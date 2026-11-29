@@ -9,33 +9,21 @@
 // SMAL (Resultater-kolonnen og mobil), hvor kun mærke + nummer står på profilen
 // og km står i listen. Profilen tegnes i den bredde, kolonnen faktisk har, så
 // tekst aldrig skaleres. Reglerne bor i v6RouteModel.ts.
+//
+// #8857 (ejer 26/11, "should be available everywhere theres a stage profile"): stigningerne står
+// under profilen som planlægningssidens StageClimbList (nummer, kategori, navn, top, længde,
+// gennemsnit og km til mål) i stedet for som punkter i listen; listen har nu spurterne og målet.
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatNumber } from "../../../lib/intl.js";
 import StageProfileV2, { GradientLegend, type ProfileGeometry } from "../stagePageV2/StageProfileV2.tsx";
 import { elevationSeries, sortedClimbs, type StageProfile } from "../stagePageV2/stagePageV2Model.ts";
+import StageClimbList from "../../planning/StageClimbList.tsx"; // #8857
 import { FlagIcon } from "./v6Ui.ts";
 import {
   v6RouteKm, v6RouteLabelPlan, v6RoutePoints, v6RouteSize, v6SummitFinish, v6TextWidth,
-  type V6RouteClimb, type V6RoutePoints,
+  type V6RoutePoints,
 } from "./v6RouteModel.ts";
-
-/** Kategori-mærket som Etape-fanen tegner det (HC og 1 mørkere end 2-4). */
-function climbMarkFill(cat: string): string {
-  return cat === "HC" || cat === "1" ? "rgb(var(--climb-grad-4))" : "rgb(var(--climb-grad-3))";
-}
-
-function CategoryMark({ cat }: { cat: string }) {
-  return (
-    <span
-      className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-[3px] px-0.5 font-data text-3xs font-bold leading-none text-white"
-      style={{ background: climbMarkFill(cat) }}
-      aria-hidden="true"
-    >
-      {cat}
-    </span>
-  );
-}
 
 function SprintMark() {
   return (
@@ -92,10 +80,6 @@ function RouteLabels({ geo, points, finishText }: { geo: ProfileGeometry; points
   );
 }
 
-function climbRowText(c: V6RouteClimb): string {
-  return `#${c.number}${c.name ? ` ${c.name}` : ""} · km ${formatNumber(v6RouteKm(c.km))}`;
-}
-
 export interface V6RouteProps {
   profile: StageProfile;
 }
@@ -122,13 +106,17 @@ export default function V6Route({ profile }: V6RouteProps) {
         climbText={false}
         overlay={(geo) => <RouteLabels geo={geo} points={points} finishText={finishText} />}
       />
+      {/* #8857: stigningerne med navn, længde og gennemsnit (samme liste som planlægningssiden).
+          Nummeret svarer til mærket på profilen; et klik vælger stigningen og omvendt. */}
+      <StageClimbList
+        profile={profile}
+        series={series}
+        climbs={climbs}
+        selected={selected ?? undefined}
+        onSelect={(i) => setSelected((cur) => (cur === i ? null : i))}
+        numbered
+      />
       <ol data-route-points className="m-0 mt-3 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 font-data text-xs tabular-nums text-cz-2">
-        {points.climbs.map((c, i) => (
-          <li key={`c-${c.number}`} className={`inline-flex items-center gap-1.5 ${selected === i ? "font-semibold text-cz-1" : ""}`}>
-            <CategoryMark cat={c.cat} />
-            <span>{climbRowText(c)}</span>
-          </li>
-        ))}
         {points.sprints.map((s) => (
           <li key={`s-${s.number}`} className="inline-flex items-center gap-1.5">
             <SprintMark />
