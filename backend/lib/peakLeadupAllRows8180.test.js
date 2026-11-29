@@ -308,3 +308,23 @@ test("raceRunner: begge afviklingsveje binder optakten foer peak-konteksten", ()
   assert.equal(binds.length, 2, "helt-løb-stien og etape-stien");
   assert.match(binds.join("\n"), /firstStageClaim: true, dryRun/, "helt-løb-stien er første claim");
 });
+
+test("kvitteringsvejen (#6490): hver sorteringskolonne er valgt, ellers afviser PostgREST RPC-svaret (prod 28/11)", async () => {
+  // PostgREST sorterer et RPC-svar i en ydre forespørgsel, der kun kender de valgte kolonner.
+  let selected = [];
+  const supabase = {
+    rpc: () => {
+      const chain = {
+        select: (cols) => { selected = cols.split(",").map((c) => c.trim()); return chain; },
+        order: (col) => {
+          if (!selected.includes(col)) throw new Error(`column record.${col} does not exist`);
+          return chain;
+        },
+        range: () => Promise.resolve({ data: [], error: null }),
+      };
+      return chain;
+    },
+  };
+  await peak.loadTeamTrainingRuns({ supabase, teamIds: ["team-01"], startDate: "2026-10-01", endDate: "2026-10-15", fromTicks: true });
+  assert.ok(selected.includes("game_day") && selected.includes("id"));
+});

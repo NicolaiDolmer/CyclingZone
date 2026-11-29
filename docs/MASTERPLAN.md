@@ -16,6 +16,16 @@
 - **Doktrin:** spilleren ser det, spillet regner på. Styrke straffes aldrig. Én rytter, ét løb pr. løbsdag. Simulér før ship. Gulv ≠ godkendt mål. Synlige ratings falder ikke uden ejeren. Én motor; revision/flag er ejer-gated.
 - **Rutiner:** rapport → issue + svarudkast; ejeren poster. Hver tænding: patch note, EN/DA Hjælp ved mekanik, registry/status. Nyt i kernefunktioner → mail til tidligere spillere (kun samtykke).
 
+## Rangering søndag 29/11 (ejer, ét punkt ad gangen, #8719; går forud for ældre lister herunder)
+
+- **Først i dag (afslut):** live-fejl #8902 · prognosen #8889/#8604 merge + tænd ASAP · akademirytter uden hold (Sentry AW, datarettelse, ejer ser rækken) · Claude.
+- **Lovet 29/11:** planlægning #8826 + #8871 + stigninger #8857 i samme spor, FØR/EFTER før merge · motor #7645 #8189 #7644 + tidsgrænse #7715 + angrebsfilm #8045 tændes i dag (Fable-gentjek + ejer-go) · H2 `training_peak_from_ticks_6490` gentændes før aftenkørslen (ejer-go, tjek 15 min).
+- **Lovet 30/11:** taktik: Angrib på #8835/#7884 · advarsler #7866 #8458 · telefon #8386 prod-tjek · mellemtider #8343 i dagens bølge · H3 #6490 ~11:05. Hvis-så #5574 + opgaveskift #7417 → uge 49.
+- **PR-bunken i dag (én ad gangen):** #8745 · #8734 · #8692 (afstemt, vagt mod nyeste main) · #8679 (tør kørsel → ejer-tal) · #8843 sidst. Billede-go: #8859 · #8670 · #8740 · #8743 · #8701. Mail 1+2 slås sammen (#8883). #8827 rettes sammen med ejeren. #8765 lukkes (afløst). CodeQL-fund som lille spor.
+- **Tales om i dag:** ungdomsfelterne (117 af 198 ungdomsløb uden ryttere) · #8024 · stash-arkiv i aften. AI-hold #8614 tjekkes efter aftenkørslen.
+- **Uge 49:** #8824 → #5101 · patch notes-design #8449 · stabilitet #6917 (måling) · første dage #8084 + velkommen tilbage #8282 · daglig aldring: design + baseline + Fable · Infisical-sync #8879 · menu #8832.
+- **Uge 50:** #6912 (efter motoren er set virke) · Android #6584 · #3813 + #1833 samlet · farveblind #7988 med design-løft #8737.
+
 ## Denne uge: uge 48 (23.-29/11)
 
 **Faste datoer**
