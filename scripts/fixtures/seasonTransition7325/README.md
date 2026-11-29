@@ -20,6 +20,9 @@ or external delivery evidence. See the investigation report for measured native
 outcomes and exact remaining rider/payroll/board/notification dependency closure.
 Existing evidence directories are preserved and rejected for reuse.
 
+The seeded seasons are numbered 6 -> 7 to match the next real cutover; the
+clock and dates are synthetic placeholders, not a forecast.
+
 The current guarded rerun verifies identity in the same psql session as every
 SQL operation, including maintenance database creation and restore. Restore
 bytes cannot reconnect the client. Every child attempt uses exclusive stdout,
