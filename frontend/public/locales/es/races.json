@@ -387,6 +387,12 @@
         "finish": "Meta",
         "none": "No hay puertos, sprints ni meta en el registro de carrera."
       },
+      "splitLine": {
+        "leads": "{names} {count, plural, one {lidera} other {lideran}}.",
+        "firstOver": "{name} pasa primero.",
+        "mineBehind": "Tu mejor corredor, {name}, está a {gap}.",
+        "mineFront": "Tu mejor corredor, {name}, va en cabeza."
+      },
       "report": {
         "title": "Crónica",
         "formed": "{count, plural, one {# ciclista se escapó} other {# ciclistas se escaparon}} en el km {km}.",
