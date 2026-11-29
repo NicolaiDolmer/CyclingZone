@@ -368,6 +368,12 @@
         "finish": "Mål",
         "none": "Ingen stigninger, spurter eller mål i løbsloggen."
       },
+      "splitLine": {
+        "leads": "{names} fører.",
+        "firstOver": "{name} først over.",
+        "mineBehind": "Din bedste, {name}, er {gap} efter.",
+        "mineFront": "Din bedste, {name}, er forrest."
+      },
       "report": {
         "title": "Referat",
         "formed": "{count, plural, one {# rytter kørte væk} other {# ryttere kørte væk}} ved km {km}.",

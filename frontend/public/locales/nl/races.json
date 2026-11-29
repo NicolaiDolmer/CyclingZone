@@ -387,6 +387,12 @@
         "finish": "Finish",
         "none": "Geen klimmen, sprints of finish in het koerslogboek."
       },
+      "splitLine": {
+        "leads": "{names} {count, plural, one {leidt} other {leiden}}.",
+        "firstOver": "{name} is als eerste over.",
+        "mineBehind": "Je beste renner, {name}, ligt {gap} achter.",
+        "mineFront": "Je beste renner, {name}, leidt."
+      },
       "report": {
         "title": "Verslag",
         "formed": "{count, plural, one {# renner reed weg} other {# renners reden weg}} bij km {km}.",

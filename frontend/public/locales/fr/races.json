@@ -387,6 +387,12 @@
         "finish": "Arrivée",
         "none": "Aucun col, sprint ni arrivée dans le journal de course."
       },
+      "splitLine": {
+        "leads": "{names} {count, plural, one {mène} other {mènent}}.",
+        "firstOver": "{name} passe en tête.",
+        "mineBehind": "Ton meilleur coureur, {name}, est à {gap}.",
+        "mineFront": "Ton meilleur coureur, {name}, est en tête."
+      },
       "report": {
         "title": "Compte rendu",
         "formed": "{count, plural, one {# coureur s'est extrait} other {# coureurs se sont extraits}} au km {km}.",
