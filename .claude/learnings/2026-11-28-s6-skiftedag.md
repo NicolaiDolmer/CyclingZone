@@ -38,3 +38,10 @@ Testene brugte en fake, der accepterede alt. Ejeren opdagede det, ikke vi.
 **Forebyggelse:** efter hver tænding kaldes de spillervendte endpoints, der læser kontakten
 (her tavlen), og Sentry tjekkes 15 min efter, FØR næste skridt. Fakes for RPC skal afvise en
 sortering på en kolonne, der ikke er valgt (test i #8896). Slukket 23:48; gen-tænding = ejer-go.
+
+## 5. Main rød i en time efter #8806 (00:08 → 01:00, 29/11)
+**Hvad:** #8806 strammede pagineringsvagten og var grøn på sin egen base. #8836 var merget ind i
+mellemtiden med to opslag, som den strammere vagt fangede; main-CI (static-guards) blev rød.
+Rettet i #8897 (`pagination-safe`-begrundelser, prod-max 46 løb pr. sæson/division).
+**Forebyggelse:** en PR, der strammer en vagt, skal køre vagten mod frisk main lige før merge
+(update-branch), ikke kun mod sin oprindelige base.
