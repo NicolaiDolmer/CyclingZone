@@ -18,7 +18,13 @@ const UI_EVIDENCE_LINE = /^[ \t]*(?:[-*][ \t]+)?\**UI-bevis\**[ \t]*:[ \t]*\**[ 
 const BEFORE_AFTER = /(?:før\s*(?:\/|og|[-–])\s*efter|before\s*(?:\/|and|[-–])\s*after)/i;
 
 function activeMarkdown(body) {
-  return body.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*```[^\n]*\n[\s\S]*?^\s*```\s*$/gm, '');
+  // Gentag til fixpunkt, så indlejrede kommentarer (<!<!-- -->--> ) ikke efterlader en ny kommentar.
+  let stripped = body;
+  for (let previous = null; previous !== stripped;) {
+    previous = stripped;
+    stripped = stripped.replace(/<!--[\s\S]*?-->/g, '');
+  }
+  return stripped.replace(/^\s*```[^\n]*\n[\s\S]*?^\s*```\s*$/gm, '');
 }
 
 function hasProdEffect(body) {
