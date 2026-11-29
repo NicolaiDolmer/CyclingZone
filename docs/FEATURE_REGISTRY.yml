@@ -1108,12 +1108,12 @@ features:
     area: training
     title_en: "Trend prognosis"
     title_da: "Trend-prognose"
-    state: building
+    state: live
     flag: prognosis_trend_8604
     ssot: docs/PROGRESSION_RULES.md
     epic: 6110
-    verified: 2026-11-27
-    note: "Seedet off."
+    verified: 2026-11-29
+    note: "Tændt 29/11 19:38 (ejer-go efter tør kørsel med FØR/EFTER + Fable-gentjek). Første fulde kørsel inden for en time; derefter én pr. dag efter kl. 05."
     decision: goer-faerdigt
     decide_by: 2026-12-06
 
