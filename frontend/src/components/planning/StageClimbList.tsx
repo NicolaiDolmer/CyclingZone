@@ -55,11 +55,11 @@ export default function StageClimbList({
   if (!ready || !climbs.length) return null;
   const rows = climbRows(profile, series, climbs);
   return (
-    <section aria-label={t("climbList.title")} data-testid="stage-climb-list" className="mt-3">
+    <section aria-label={t("climbList.title")} data-testid="stage-climb-list" className="@container mt-3">
       <h4 className="mb-1.5 text-xs font-semibold text-cz-1">{t("climbList.title")}</h4>
       <div className="overflow-hidden rounded-cz border border-cz-border">
         <table data-sort-exempt="etapens stigninger i km-raekkefoelge, ikke en sorterbar liste" className="w-full border-collapse text-xs">
-          <thead className="hidden sm:table-header-group">
+          <thead className="hidden @[30rem]:table-header-group">
             <tr className="bg-cz-subtle text-2xs text-cz-3">
               <th scope="col" className="px-2.5 py-1.5 text-left font-medium">{t("climbList.name")}</th>
               <th scope="col" className="px-2.5 py-1.5 text-right font-medium">{t("climbList.top")}</th>
@@ -84,7 +84,7 @@ export default function StageClimbList({
                 <tr
                   key={`${row.name}-${row.index}`}
                   data-selected={on ? "true" : undefined}
-                  className={`border-t border-cz-border first:border-t-0 sm:first:border-t ${on ? "bg-cz-subtle" : ""}`}
+                  className={`border-t border-cz-border first:border-t-0 @[30rem]:first:border-t ${on ? "bg-cz-subtle" : ""}`}
                 >
                   <td className="px-2.5 py-1.5">
                     {onSelect ? (
@@ -100,8 +100,9 @@ export default function StageClimbList({
                     ) : (
                       nameCell
                     )}
-                    {/* Mobil: tallene staar under navnet med fuld tekst (ingen smalle kolonner). */}
-                    <span className="mt-0.5 block font-data text-2xs tabular-nums text-cz-2 sm:hidden">
+                    {/* Smal plads (mobil eller en smal kolonne paa loebssiden): tallene staar under navnet med
+                        fuld tekst. Kolonnerne foelger listens egen bredde (container query), ikke skaermens. */}
+                    <span className="mt-0.5 block font-data text-2xs tabular-nums text-cz-2 @[30rem]:hidden">
                       {t("climbList.mobileFacts", {
                         km: formatNumber(row.topKm),
                         length: one(row.lengthKm),
@@ -110,10 +111,10 @@ export default function StageClimbList({
                       })}
                     </span>
                   </td>
-                  <td className="hidden px-2.5 py-1.5 text-right font-data tabular-nums text-cz-2 sm:table-cell">{formatNumber(row.topKm)}</td>
-                  <td className="hidden px-2.5 py-1.5 text-right font-data tabular-nums text-cz-1 sm:table-cell">{one(row.lengthKm)} km</td>
-                  <td className="hidden px-2.5 py-1.5 text-right font-data tabular-nums text-cz-1 sm:table-cell">{one(row.avgGradient)} %</td>
-                  <td className="hidden px-2.5 py-1.5 text-right font-data tabular-nums text-cz-2 sm:table-cell">{formatNumber(row.kmToGo)} km</td>
+                  <td className="hidden px-2.5 py-1.5 text-right font-data tabular-nums text-cz-2 @[30rem]:table-cell">{formatNumber(row.topKm)}</td>
+                  <td className="hidden px-2.5 py-1.5 text-right font-data tabular-nums text-cz-1 @[30rem]:table-cell">{one(row.lengthKm)} km</td>
+                  <td className="hidden px-2.5 py-1.5 text-right font-data tabular-nums text-cz-1 @[30rem]:table-cell">{one(row.avgGradient)} %</td>
+                  <td className="hidden px-2.5 py-1.5 text-right font-data tabular-nums text-cz-2 @[30rem]:table-cell">{formatNumber(row.kmToGo)} km</td>
                 </tr>
               );
             })}

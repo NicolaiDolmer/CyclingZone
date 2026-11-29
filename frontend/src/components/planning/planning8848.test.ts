@@ -126,4 +126,7 @@ test("#8857 the race page's shared route (V6Route) shows the same climb list, nu
   // planning-navnerummet lazy-loades paa loebssiden: listen venter paa det, ingen raa noegler.
   assert.match(listSrc, /const \{ t, ready \} = useTranslation\("planning"\);/);
   assert.match(listSrc, /if \(!ready \|\| !climbs\.length\) return null;/);
+  // Kolonnerne foelger listens egen bredde (loebssidens smalle hoejrekolonne), ikke skaermens.
+  assert.match(listSrc, /className="@container mt-3"/);
+  assert.doesNotMatch(listSrc, /\bsm:(table|hidden|first)/);
 });
