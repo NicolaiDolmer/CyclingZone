@@ -31,7 +31,7 @@ export const LONG_ATTACK_7884_FLAG_KEY = "long_attack_7884";
  * imod stederne, naar loebet vil koere med dem (stagePlanApi.longAttack7884OpenForRaceApi). Saettes
  * den tilbage til false, tager API'et ikke imod stederne, uanset kontakten.
  */
-export const LONG_ATTACK_7884_ENGINE_READY = true;
+export const LONG_ATTACK_7884_ENGINE_READY = false; // ejer/Fable 29/11: laast til trin 5/6/8 (jagt, traethed, kalibrering) er bygget
 
 const CATEGORIES = new Set(["HC", "1", "2", "3", "4"]);
 const ALL_ROLES = new Set(["captain", "co_captain", "sprint_captain", "helper", "hunter", "free_role"]);

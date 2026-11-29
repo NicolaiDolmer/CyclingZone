@@ -281,7 +281,7 @@ test("D15: slukket erstattes et angreb paa et sted af den forrige opgave; result
 
 test("D16: taendt foer motorens trin findes = som slukket; kun taendt OG klar koerer stederne", () => {
   // #8828 trin 3: motorens trin er tilsluttet (stagePlanEngine + startstemplet); kontakten er stadig slukket.
-  assert.equal(LONG_ATTACK_7884_ENGINE_READY, true);
+  assert.equal(LONG_ATTACK_7884_ENGINE_READY, false); // laast til trin 5/6/8 (29/11)
   const legs = [{ task: "stay_sheltered" }, { task: "attack", from: atClimb(1) }];
   assert.deepEqual(effectivePlan7884({ flagValue: "on", legs, engineReady: false }), [{ task: "stay_sheltered" }]);
   assert.equal(effectivePlan7884({ flagValue: "on", legs, engineReady: true }), legs);
@@ -365,9 +365,10 @@ test("D23: API'et tager kun imod stederne med kontakten on, etapeplanens revisio
   let asked = 0;
   const openForRace = async () => { asked += 1; return true; };
   const race = { engine_rules_revision: "s5_profiles_v3", stages_completed: 0 };
-  assert.equal(await stagePlanApi.longAttack7884OpenForRaceApi({ supabase: null, race, openForRace }), true);
+  // Laast 29/11 (LONG_ATTACK_7884_ENGINE_READY = false til trin 5/6/8): API'et er lukket uden opslag.
+  assert.equal(await stagePlanApi.longAttack7884OpenForRaceApi({ supabase: null, race, openForRace }), LONG_ATTACK_7884_ENGINE_READY);
   assert.equal(await stagePlanApi.longAttack7884OpenForRaceApi({ supabase: null, race: { engine_rules_revision: "official_times_v5", stages_completed: 0 }, openForRace }), false);
-  assert.equal(asked, 1);
+  assert.equal(asked, LONG_ATTACK_7884_ENGINE_READY ? 1 : 0);
 });
 
 test("D24: med stederne aabne valideres og gemmes planen; et sted uden konteksten er et ukendt punkt som i dag", () => {
