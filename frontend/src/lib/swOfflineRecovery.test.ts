@@ -7,7 +7,9 @@ const serviceWorker = readFileSync(new URL("../../public/sw.js", import.meta.url
 const worker = createContext({ self: new EventTarget() });
 runInContext(serviceWorker, worker);
 const html: string = runInContext("offlineHtml(OFFLINE_COPY.en)", worker);
-const offlineScript = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+const scriptStart = html.indexOf("<script>") + "<script>".length;
+const scriptEnd = html.indexOf("</script", scriptStart);
+const offlineScript = scriptStart >= "<script>".length && scriptEnd > -1 ? html.slice(scriptStart, scriptEnd) : undefined;
 assert.ok(offlineScript);
 
 function offlinePage(visibilityState = "visible", session = new Map<string, string>(), rejectStorageWrite = false) {
