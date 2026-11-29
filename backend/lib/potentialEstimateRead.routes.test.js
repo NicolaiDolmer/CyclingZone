@@ -122,7 +122,7 @@ function route(method, path, supabase, extra) {
   let handler;
   const ctx = context(supabase, extra);
   ctx.router[method] = (...args) => { handler = args.at(-1); };
-  const helpers = block("async function isViewerBetaTester(req)", "\n}\n") + block("function isPotentialEstimateOn(req)", "\n}\n");
+  const helpers = block("async function isViewerBetaTester(req", "\n}\n") + block("function isPotentialEstimateOn(req)", "\n}\n");
   vm.runInNewContext(helpers + block(`router.${method}("${path}"`, "\n});"), ctx);
   return async (req = {}) => {
     let status = 200;
