@@ -438,6 +438,6 @@ test("loadRacingTodayByRider: entries laeses kun for DAGENS loeb, aldrig hele sa
 test("loadRacingTodayByRider: ingen etaper i dag -> entries slaas slet ikke op (#8797)", async () => {
   const entryQueries = [];
   const supabase = fakeSupabase({ entryQueries, sched: [], entries: [{ race_id: "x", rider_id: "rider-1" }] });
-  assert.deepEqual(await loadRacingTodayByRider(supabase, "team-1", ["rider-1"], new Date()), {});
+  assert.deepEqual(await loadRacingTodayByRider(supabase, "team-1", ["rider-1"], new Date("2026-08-10T10:00:00Z")), {});
   assert.equal(entryQueries.length, 0);
 });
