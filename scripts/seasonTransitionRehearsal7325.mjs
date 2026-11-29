@@ -10,7 +10,28 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SELF = fileURLToPath(import.meta.url);
 export const NOW = '2026-11-28T19:00:00.000Z';
 export const id = n => '00000000-0000-0000-0000-' + n.toString(16).padStart(12, '0');
-const FROM = id(4), TO = id(5), TEAM = id(101), RIDER = id(201);
+// The next real cutover is S6 -> S7, so the synthetic seasons carry those numbers.
+// The clock and dates stay synthetic placeholders; they are no forecast of the cutover.
+export const FROM_NUMBER = 6, TO_NUMBER = 7;
+const FROM = id(FROM_NUMBER), TO = id(TO_NUMBER), TEAM = id(101), RIDER = id(201);
+// Placeholder for service env names; deliberately not a credential-shaped literal.
+const SYNTHETIC_LOCAL_VALUE = 'synthetic-rehearsal7325';
+// Owning sources hashed into the evidence. The phases added since 10/11 (squad
+// promotion, injury reset hook, AI frozen-state reset, paged reads) are included.
+export const REHEARSAL_SOURCES = Object.freeze([
+  'backend/lib/seasonTransition.js','backend/lib/seasonCarryOver.js','backend/lib/seasonStartHooks.js',
+  'backend/lib/seasonSquadPromotion.js','backend/lib/aiTeamFrozenState8614.js','backend/lib/dbChunk.js',
+  'database/2026-06-08-training-l2-teaser.sql','database/2026-07-17-global-rank.sql',
+  'database/2026-10-06-5692-ranking-refresh-events.sql','database/2026-05-26-backend-message-codes.sql',
+]);
+// Production entry points the runner and its observer import unchanged.
+export const REHEARSAL_ENTRY_POINTS = Object.freeze({
+  'backend/lib/seasonTransition.js':['transitionToNextSeason','resolveTransitionSourceSeason'],
+  'backend/lib/seasonCarryOver.js':['carryOverManagerSetup'],
+  'backend/lib/activeSeasonLookup.js':['loadSingleActiveSeason'],
+  'backend/lib/training.js':['deriveTrainingState'],
+  'backend/lib/__fixtures__/saleEscrow6181Schema.js':['balanceRpcFrom'],
+});
 const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([key]) =>
   /^(PATH|SystemRoot|WINDIR|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA)$/i.test(key)));
 const identifier = text => {
@@ -254,9 +275,9 @@ export async function installNoNetworkBoundary() {
   // dotenv in legacy modules must not replace the service boundary with a live URL.
   Object.assign(process.env,{
     SUPABASE_URL:'http://127.0.0.1:1',
-    SUPABASE_SERVICE_KEY:'synthetic-rehearsal7325',
-    SUPABASE_SERVICE_ROLE_KEY:'synthetic-rehearsal7325',
-    SUPABASE_ANON_KEY:'synthetic-rehearsal7325',
+    SUPABASE_SERVICE_KEY:SYNTHETIC_LOCAL_VALUE,
+    SUPABASE_SERVICE_ROLE_KEY:SYNTHETIC_LOCAL_VALUE,
+    SUPABASE_ANON_KEY:SYNTHETIC_LOCAL_VALUE,
     DISCORD_LIVE_MESSAGING:'deny',
   });
   return attempts;
@@ -315,7 +336,7 @@ function tableDDL(source, name) {
 }
 function seed(sql) {
   sql("ALTER TABLE teams ADD COLUMN u23_league_division_id integer, ADD COLUMN junior_league_division_id integer, ADD COLUMN assistant_autopick_enabled boolean DEFAULT false, ADD COLUMN created_at timestamptz DEFAULT '2026-10-01T00:00:00Z', ADD COLUMN comeback_at timestamptz; ALTER TABLE riders ADD COLUMN is_academy boolean DEFAULT false, ADD COLUMN pending_team_id uuid;");
-  sql("INSERT INTO seasons(id,number,status,start_date,end_date) VALUES ('"+FROM+"',4,'active','2026-10-01',NULL),('"+TO+"',5,'upcoming','2026-11-29',NULL);"+
+  sql("INSERT INTO seasons(id,number,status,start_date,end_date) VALUES ('"+FROM+"',"+FROM_NUMBER+",'active','2026-10-01',NULL),('"+TO+"',"+TO_NUMBER+",'upcoming','2026-11-29',NULL);"+
     "INSERT INTO teams(id,user_id,name,division,league_division_id) VALUES ('"+TEAM+"','"+id(301)+"','Synthetic A',1,1);"+
     "INSERT INTO riders(id,team_id,contract_end_season) VALUES ('"+RIDER+"','"+TEAM+"',99),('"+id(202)+"','"+TEAM+"',99),('"+id(203)+"','"+TEAM+"',99);"+
     "INSERT INTO league_divisions(id,tier) VALUES (1,1);"+
@@ -325,7 +346,7 @@ function seed(sql) {
     "INSERT INTO training_date_work VALUES ('"+TEAM+"','"+FROM+"','2026-11-28','complete');"+
     "INSERT INTO training_plans(team_id,rider_id,season_id,focus,intensity) VALUES ('"+TEAM+"','"+RIDER+"','"+FROM+"','climbing','normal'),('"+TEAM+"','"+id(202)+"','"+FROM+"','sprint','rest'),('"+TEAM+"','"+id(203)+"','"+FROM+"','sprint','normal');"+
     "UPDATE riders SET team_id=NULL WHERE id='"+id(203)+"';"+
-    "INSERT INTO sponsor_contracts(team_id,sponsor_name,guaranteed_base,length_seasons,start_season,expires_after_season,status,variant,guaranteed_fraction,race_day_share) VALUES ('"+TEAM+"','Synthetic sponsor',100,1,5,5,'pending','safe',1,0);");
+    "INSERT INTO sponsor_contracts(team_id,sponsor_name,guaranteed_base,length_seasons,start_season,expires_after_season,status,variant,guaranteed_fraction,race_day_share) VALUES ('"+TEAM+"','Synthetic sponsor',100,1,"+TO_NUMBER+","+TO_NUMBER+",'pending','safe',1,0);");
 }
 async function observe(options) {
   const sql=connection(options),client=nativeClient(sql),warnings=[];
@@ -417,8 +438,8 @@ export async function rehearse(input) {
   mkdirSync(options.scratch,{recursive:true});
   writeFileSync(marker,JSON.stringify({format:'season-transition-7325',root:ROOT,data,port:options.port}));
   const networkAttempts=await installNoNetworkBoundary();
-  const report={networkPolicy:'All JavaScript network denied; only owned native PG binaries use verified loopback',networkAttempts,scope:'partial synthetic native PG17 copy, not full production copy',clock:NOW,scenarios:[],sourceHashes:{}};
-  for(const name of ['backend/lib/seasonTransition.js','backend/lib/seasonCarryOver.js','database/2026-06-08-training-l2-teaser.sql','database/2026-07-17-global-rank.sql','database/2026-10-06-5692-ranking-refresh-events.sql','database/2026-05-26-backend-message-codes.sql']) {
+  const report={networkPolicy:'All JavaScript network denied; only owned native PG binaries use verified loopback',networkAttempts,scope:'partial synthetic native PG17 copy, not full production copy',clock:NOW,seasons:{from:FROM_NUMBER,to:TO_NUMBER},scenarios:[],sourceHashes:{}};
+  for(const name of REHEARSAL_SOURCES) {
     report.sourceHashes[name]=createHash('sha256').update(readFileSync(join(ROOT,name))).digest('hex');
   }
   let started=false,ownPid;
@@ -518,6 +539,6 @@ if(process.argv[1]&&resolve(process.argv[1])===SELF) {
   else {
     const args=Object.fromEntries(process.argv.slice(2).map(a=>{const i=a.indexOf('=');if(i<0)throw Error('Use --name=value');return [a.slice(2,i),a.slice(i+1)];}));
     const report=await rehearse({bin:args.bin,scratch:args.scratch,database:'rehearsal7325_admin',port:Number(args.port)});
-    console.log(JSON.stringify({scope:report.scope,version:report.version,identityRegression:report.identityRegression,scenarios:report.scenarios.map(s=>({scenario:s.scenario,interrupted:s.interrupted,resumed:s.resumed,plans:s.afterAgain.target_plans})),stop:report.stop},null,2));
+    console.log(JSON.stringify({scope:report.scope,version:report.version,seasons:report.seasons,identityRegression:report.identityRegression,scenarios:report.scenarios.map(s=>({scenario:s.scenario,interrupted:s.interrupted,resumed:s.resumed,plans:s.afterAgain.target_plans})),stop:report.stop},null,2));
   }
 }

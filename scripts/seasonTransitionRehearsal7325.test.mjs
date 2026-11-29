@@ -109,6 +109,17 @@ test('restore validation accepts SQL bodies, quoted data and balanced dump restr
   assert.throws(()=>validateSqlScript('\\restrict local7325\nSELECT 1;'),/Unterminated/);
   assert.throws(()=>validateSqlScript('\\restrict local7325\n\\unrestrict different7325\n'),/Mismatched/);
 });
+test('rehearsal is aligned with the current transition code and the S6 -> S7 cutover',async()=>{
+  const {REHEARSAL_SOURCES,REHEARSAL_ENTRY_POINTS,FROM_NUMBER,TO_NUMBER}=await import('./seasonTransitionRehearsal7325.mjs');
+  const {readFileSync,existsSync}=await import('node:fs');
+  assert.deepEqual([FROM_NUMBER,TO_NUMBER],[6,7]);
+  const root=new URL('../',import.meta.url);
+  for(const file of REHEARSAL_SOURCES) assert.ok(existsSync(new URL(file,root)),'hashed source missing on main: '+file);
+  for(const [file,names] of Object.entries(REHEARSAL_ENTRY_POINTS)) {
+    const source=readFileSync(new URL(file,root),'utf8');
+    for(const name of names) assert.match(source,new RegExp('export (async )?function '+name+'\\('),file+' no longer exports '+name);
+  }
+});
 test('attempt IDs allocate separate output paths and reject path traversal',async()=>{
   const {attemptFiles}=await import('./seasonTransitionRehearsal7325.mjs');
   const first=attemptFiles('C:/scratch/7325','activation-01-transition-resume');
