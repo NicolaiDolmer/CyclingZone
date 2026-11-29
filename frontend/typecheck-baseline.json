@@ -161,7 +161,6 @@
     "TS2339": 8
   },
   "../backend/lib/dbChunk.js": {
-    "TS2339": 1,
     "TS2349": 1
   },
   "../backend/lib/discordDeadConnection.js": {
@@ -295,9 +294,7 @@
     "TS2741": 1
   },
   "../backend/lib/raceCalendarLanePacker.js": {
-    "TS18047": 3,
-    "TS2322": 4,
-    "TS2339": 15,
+    "TS2339": 4,
     "TS2345": 6
   },
   "../backend/lib/raceClassifications.js": {
@@ -437,8 +434,7 @@
     "TS2345": 1
   },
   "../backend/lib/s5TierTerrainQuota.js": {
-    "TS2322": 1,
-    "TS2339": 14
+    "TS2339": 3
   },
   "../backend/lib/seasonDevelopmentLoad.js": {
     "TS2322": 2
@@ -2616,7 +2612,7 @@
     "TS18046": 5,
     "TS18047": 6,
     "TS2339": 29,
-    "TS2345": 5,
+    "TS2345": 3,
     "TS2698": 4
   },
   "src/pages/admin/AdminEconomyTab.jsx": {

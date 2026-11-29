@@ -45,6 +45,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "fatigue_now_7801", area: "training", label: "Træthed lige nu — flader og regler" },
   // #6110 ejer 19/11: "hold uden division skal ikke træne". Seedet off; ejer-only flip.
   { key: "training_calendar_tick_ai_only", area: "training", label: "Kalenderdagens tick kun for AI-hold uden division" },
+  // #8614 ejer 23/11 + 26/11 (valg B): AI-hold fast træthed og form, intet tick, ingen skader. Seedet off; ejer-only flip.
+  { key: "ai_team_frozen_state_8614", area: "training", label: "AI-hold: fast træthed og form, intet tick, ingen skader" },
   // #7947: alle træninger på Let/Mellem/Hård. Seedet off; kun "on" tænder (trainingEffortLevels.js). Ejer-only flip.
   { key: "training_effort_levels", area: "training", label: "Alle træninger på Let/Mellem/Hård" },
   { key: "training_score_visible", area: "training", label: "Træningsscore 1-99 (visning)" },
@@ -57,6 +59,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "training_week_priority", area: "training", label: "Træning — Week blocks: prioritet og låst pas" },
   // #8580 / #8550 del 3: den rullende uge (i dag + 7 dage) til dagsvælgeren. Seedet off; ejer-only flip.
   { key: "training_week_forecast", area: "training", label: "Træning — den rullende uge (dagsvælgeren)" },
+  // #8592 / #8819: "Kun denne dag" (et pas på én dato). Seedet off; ejer-only flip.
+  { key: "training_day_override_8592", area: "training", label: "Træning — Kun denne dag (et pas på én dato)" },
   // #1140: "Your first race"-kort for nye hold paa dashboardet. Seedet off.
   { key: "first_race_card", area: "onboarding", label: "Dit første løb — kort på dashboardet (nye hold)" },
   // #6523: ingen kode laeser den laengere; raekken bliver kun for patch-noten (se PLAYER_VISIBLE_FLAG_KEYS).
@@ -138,6 +142,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "planning_workbench", area: "race-day", label: "Ny planlægningsside (/planning/workbench)" },
   // #8049: den nye patch notes-side (uge for uge, efter område, arkiv pr. måned). Kun visning, seedet off.
   { key: "patch_notes_v2_8049", area: "onboarding", label: "Patch notes: ny side efter område og uge" },
+  // #8045: løbsfilmen fortæller angrebet, mens det sker. Kun visning, seedet off.
+  { key: "attack_story_8045", area: "race-day", label: "Løbsfilm: angrebet fortalt mens det sker (forspring, hentet eller holder)" },
 
   // ── Motorer og batch-jobs (spilleren ser resultatet, ikke kontakten) ──────
   { key: "race_engine_v2_enabled", area: "race-engine", label: "Løbsmotor v2" },
@@ -234,6 +240,8 @@ export const STAGE_FLAGS = Object.freeze([
   // #7685: søndagsjob, holdskifte og nye kig skriver gemte potentiale-skøn. Fail-safe OFF;
   // "beta" læses som off. Ikke spiller-synlig; kræver private_config-kalibreringen. Ejer-only flip.
   { key: "potential_estimate_writes", area: "training", label: "Udvikling 2.0 — gemte potentiale-skøn (skrivning)" },
+  // #8604: trend-prognosen (batch + læsning af rider_prognosis_trend). Seedet off; "beta" læses som off. Ejer-only flip.
+  { key: "prognosis_trend_8604", area: "training", label: "Trend-prognose — hvor han topper, hvis han træner som hidtil" },
   { key: "race_day_catchup_enabled", area: "training", label: "Udvikling 2.0 — catch-up via løb (løbsdagens ekstra ens for alle hold)" },
   // #5950: løbsdag = hård dag + rolle-vægtet tillæg (raceDayRoleYield5950.js). Fail-safe OFF; tal i private_config. Ejer-only flip.
   { key: "race_day_role_yield_enabled", area: "race-day", label: "Udvikling 2.0 — løbsdag = hård dag + tillæg efter rolle" },
@@ -361,6 +369,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "rider_hover_card",
   // #8049: patch notes-siden vaelger den nye side paa dette flag (ogsaa for udloggede, naar det er on).
   "patch_notes_v2_8049",
+  // #8045: loebsfilmen fortaeller angrebet kronologisk paa dette flag.
+  "attack_story_8045",
   // #7725: Hjaelp viser svaret om dagsformen i ord paa dette flag (binaert, som motoren).
   "day_words_7725",
   // #7801: Hjaelp viser traethed lige nu og regel-teksten paa dette flag (binaert, som motoren).
@@ -369,6 +379,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   // saa maerket skifter til "Now for everyone", naar de er on for alle.
   "training_rotation",
   "training_week_priority",
+  // #8592: patch note 7.535 ("Kun denne dag") gater paa denne kontakt (taendt 28/11).
+  "training_day_override_8592",
   // #7535: den nye planlaegningsside (/planning/workbench) findes kun paa dette flag.
   "planning_workbench",
   // #8031: beta-noten om Træn nu-kvitteringen skifter til "Now for everyone", naar kontakten er on for alle.
