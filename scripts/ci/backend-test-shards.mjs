@@ -460,7 +460,16 @@ export function collectBackendRelevantRefs(repoRoot = REPO_ROOT, { extraTopNames
 }
 
 /** @returns {{file: string, rule: string} | null} */
+// Ejer 28/11: rene tekst- og billedfiler udløser ikke backend-suiten. Ventende patch note-fragmenter
+// læses af ingen backend-kode (kun patch-notes-numbering/-check), og pr-screens er PR-billeder.
+// De fanges ellers af det grove "frontend/src"-præfiks.
+export const NEVER_BACKEND_PREFIXES = Object.freeze([
+  "frontend/src/data/patch-notes/pending/",
+  "pr-screens/",
+]);
+
 export function relevanceOf(file, refs) {
+  if (NEVER_BACKEND_PREFIXES.some((p) => file.startsWith(p))) return null;
   if (ALWAYS_RELEVANT_PREFIXES.some((p) => file === p || file.startsWith(p))) return { file, rule: "altid relevant" };
   if (ANY_TEST_FILE_RE.test(file)) return { file, rule: "testfil (promisedTestFilesExist laeser alle testfil-navne)" };
   for (const { ref, cut, topLevelExt } of refs) {
