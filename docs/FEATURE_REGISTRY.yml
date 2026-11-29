@@ -199,14 +199,12 @@ features:
     area: race-engine
     title_en: Form peak lead-up reads every team
     title_da: Formtoppens optakt læser alle hold
-    state: dormant
+    state: live
     flag: peak_leadup_all_rows_8180
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 8180
-    verified: 2026-11-26
-    note: "Slukket; tændes af ejeren efter Fable-dom. Kun løb der starter efter tænding."
-    decision: ejer-beslutning
-    decide_by: 2026-12-10
+    verified: 2026-11-28
+    note: "Tændt 28/11 efter skiftet (ejer-go)."
 
   - id: race-team-chase-7730
     area: race-engine
@@ -587,6 +585,18 @@ features:
     note: "On for alle 21/11 aften (ejer-go)."
     roadmap_en: "New race page: the race film, your orders and the results in one place"
     roadmap_da: "Ny løbsside: løbsfilmen, dine ordrer og resultaterne samlet ét sted"
+
+  - id: race-film-attack-story-8045
+    area: race-day
+    title_en: Race film tells the attack as it happens
+    title_da: Løbsfilmen fortæller angrebet, mens det sker
+    state: building
+    ssot: docs/superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md
+    epic: 8045
+    verified: 2026-11-26
+    note: "Kun visning."
+    decision: ejer-beslutning
+    decide_by: 2026-12-10
 
   - id: spoiler-shield
     area: race-day
@@ -1109,14 +1119,14 @@ features:
 
   - id: training-day-override-8592
     area: training
-    title_en: Only this day, one session on one date
-    title_da: Kun denne dag, et pas på én dato
-    state: building
+    title_en: Only this day, one session for a rider, several riders or a group on one date
+    title_da: Kun denne dag, et pas for en rytter, flere eller en gruppe på én dato
+    state: live
     flag: training_day_override_8592
     ssot: docs/TRAINING_RULES.md
     epic: 7456
-    verified: 2026-11-26
-    note: "Seedet off. Løb, binding og skade vinder."
+    verified: 2026-11-28
+    note: "Tændt for alle 28/11 11:06 (ejer-go efter preview-billeder); patch note 7.535. Løb, binding og skade vinder; virker uden program (#8819)."
     decision: goer-faerdigt
     decide_by: 2026-12-10
 

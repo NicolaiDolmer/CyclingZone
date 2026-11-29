@@ -1,5 +1,54 @@
 export const PATCHES = [
 {
+  "version": "7.537",
+  "date": "2026-11-28",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Season",
+      "area": "development",
+      "en": {
+        "title": "Season 6 has started",
+        "body": "The first stages run on Monday 30 November. Riders whose contracts ended with Season 5 have been released and are free agents now, so check the Market if you want someone back. Older riders lost some of their physical abilities at the season change. I'm changing this so riders age a little every day through the season instead of all at once. Fatigue, injuries and form are reset for the new season, and the Season 6 champion jerseys are handed out."
+      },
+      "da": {
+        "title": "Sæson 6 er startet",
+        "body": "De første etaper køres mandag den 30. november. Ryttere, hvis kontrakt sluttede med sæson 5, er frigivet og er nu kontraktfrie, så tjek Markedet, hvis du vil have nogen tilbage. Ældre ryttere har mistet noget af deres fysiske evner ved sæsonskiftet. Det laver jeg om, så rytterne ældes lidt hver dag gennem sæsonen i stedet for på én gang. Træthed, skader og form er nulstillet til den nye sæson, og mestertrøjerne for sæson 6 er delt ud."
+      },
+      "refs": [
+        8719,
+        8522
+      ]
+    }
+  ]
+},
+{
+  "version": "7.536",
+  "date": "2026-11-28",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Training",
+      "area": "engine",
+      "en": {
+        "title": "Peak form counts all your training in big fields",
+        "body": "In races with many teams, some teams lost part of their training lead-up when the race worked out their peak form. Now every team's full lead-up counts. It applies to races that start from today, so races already under way keep their rules."
+      },
+      "da": {
+        "title": "Formtoppen tæller al din træning i store felter",
+        "body": "I løb med mange hold mistede nogle hold en del af deres træningsoptakt, når løbet regnede formtoppen ud. Nu tæller hele optakten for alle hold. Det gælder løb, der starter fra i dag, så løb, der allerede er i gang, beholder deres regler."
+      },
+      "refs": [
+        8180
+      ]
+    }
+  ]
+},
+{
   "version": "7.535",
   "date": "2026-11-28",
   "changes": [
