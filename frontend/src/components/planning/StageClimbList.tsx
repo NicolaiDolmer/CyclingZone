@@ -1,7 +1,11 @@
 // #8857 · Stigningsdetaljerne paa en etapeprofil (egomadsen 26/11, ejer: "should be available everywhere
 // theres a stage profile"). Alle etapens kategoriserede stigninger i km-raekkefoelge: kategori, navn,
 // top ved km, laengde, gennemsnit og km til maal. Genbrugelig: tager kun etapens profil (samme felter
-// som race_stage_profiles) og kan bruges under enhver etapeprofil; planlaegningssiden er den foerste.
+// som race_stage_profiles) og kan bruges under enhver etapeprofil: planlaegningssiden og loebssidens
+// faelles rute (V6Route: Resultater, loebsfilmen og Taktik).
+//
+// Teksterne bor i planning-navnerummet, som lazy-loades; listen venter paa det (ready-gaten), saa
+// loebssiden aldrig viser raa noegler.
 //
 // Med onSelect er hver raekke et valg af stigningen, synkront med profilens egen markering (samme
 // valgte stigning som profilen og finaledetaljerne). Uden onSelect er listen ren laesning.
@@ -35,6 +39,7 @@ export default function StageClimbList({
   climbs,
   selected,
   onSelect,
+  numbered = false,
 }: {
   profile: StageProfile;
   series?: ElevationSeries | null;
@@ -43,9 +48,11 @@ export default function StageClimbList({
   /** Den valgte stigning (indeks i climbs), naar listen foelger profilens markering. */
   selected?: number;
   onSelect?: (index: number) => void;
+  /** Vis stigningens nummer (#1, #2 ...), naar profilen over listen kun viser nummeret (V6Route). */
+  numbered?: boolean;
 }) {
-  const { t } = useTranslation("planning");
-  if (!climbs.length) return null;
+  const { t, ready } = useTranslation("planning");
+  if (!ready || !climbs.length) return null;
   const rows = climbRows(profile, series, climbs);
   return (
     <section aria-label={t("climbList.title")} data-testid="stage-climb-list" className="mt-3">
@@ -68,6 +75,7 @@ export default function StageClimbList({
               const label = row.name ?? t("climbList.category", { cat });
               const nameCell = (
                 <span className="flex min-w-0 items-center gap-2">
+                  {numbered && <span className="shrink-0 font-data text-2xs font-semibold tabular-nums text-cz-2">#{row.index + 1}</span>}
                   <CategoryBadge cat={cat} />
                   <span className="truncate font-medium text-cz-1">{label}</span>
                 </span>

@@ -116,3 +116,14 @@ test("#8857 the climb list sits under the planning profile and follows its selec
   assert.doesNotMatch(listSrc, /planningWorkbench|usePlanner|PlanningWorkbenchPage/);
   assert.match(listSrc, /data-sort-exempt=/);
 });
+
+test("#8857 the race page's shared route (V6Route) shows the same climb list, numbered like its markers", () => {
+  const v6Route = readFileSync(here("../race/v6/V6Route.tsx"), "utf8");
+  assert.match(v6Route, /import StageClimbList from "\.\.\/\.\.\/planning\/StageClimbList\.tsx";/);
+  assert.match(v6Route, /<StageClimbList\s+profile=\{profile\}\s+series=\{series\}\s+climbs=\{climbs\}\s+selected=\{selected \?\? undefined\}\s+onSelect=\{\(i\) => setSelected\(\(cur\) => \(cur === i \? null : i\)\)\}\s+numbered\s+\/>/);
+  // Stigningerne staar kun eet sted: punktlisten under profilen har spurterne og maalet.
+  assert.doesNotMatch(v6Route, /points\.climbs\.map\(\(c, i\) => \(\s*<li/);
+  // planning-navnerummet lazy-loades paa loebssiden: listen venter paa det, ingen raa noegler.
+  assert.match(listSrc, /const \{ t, ready \} = useTranslation\("planning"\);/);
+  assert.match(listSrc, /if \(!ready \|\| !climbs\.length\) return null;/);
+});
