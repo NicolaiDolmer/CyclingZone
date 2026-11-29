@@ -60,11 +60,18 @@ REVOKE ALL ON FUNCTION public.training_compensation_6061_source_hashes(uuid[],uu
 GRANT EXECUTE ON FUNCTION public.training_compensation_6061_source_hashes(uuid[],uuid[],uuid[],date) TO service_role;
 COMMIT;
 
--- Same signature as the 3/10 writer. The payload is the slim apply file
--- (plans + scope + per-table hashes); raw source rows never reach the RPC.
-CREATE OR REPLACE FUNCTION public.apply_training_compensation_6061(
- p_plan_text text,p_approved_hash text,p_now timestamptz
-) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=public,pg_temp AS $$
+-- apply_training_compensation_6061: prod's current definition, copied verbatim
+-- from the newest migration on main that defines it
+-- (database/2026-11-13-8089-ny-rytter-starttilstand.sql, which carries #6490's
+-- rider_training_seen lookup and #8089's start condition). The ONLY change is
+-- required_tables, so apply checks the same tables the source-hash function
+-- above digests. backend/scripts/dev/compensation6061Migration.test.mjs enforces
+-- that nothing else drifts.
+CREATE OR REPLACE FUNCTION public.apply_training_compensation_6061(p_plan_text text, p_approved_hash text, p_now timestamp with time zone)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
 DECLARE plan jsonb;item jsonb;day jsonb;current_rider public.riders%ROWTYPE;
  actual jsonb;before_condition jsonb;assignments text;field text;expected integer;lock_table text;changed text;
  scope_riders uuid[];scope_teams uuid[];scope_seasons uuid[];
@@ -166,10 +173,10 @@ BEGIN
   IF item->'current_condition'='null'::jsonb OR NOT(item ? 'current_condition') THEN
    IF EXISTS(SELECT 1 FROM public.training_rider_ticks WHERE rider_id=(item->>'rider_id')::uuid)
     OR EXISTS(SELECT 1 FROM public.training_condition_settlements WHERE rider_id=(item->>'rider_id')::uuid)
-    OR EXISTS(SELECT 1 FROM public.training_day_runs WHERE report->'riders' @> jsonb_build_array(jsonb_build_object('rider_id',item->>'rider_id'))) THEN
+    OR EXISTS(SELECT 1 FROM public.rider_training_seen WHERE rider_id=(item->>'rider_id')::uuid) THEN
     RAISE EXCEPTION 'Missing state has applied history; administrative review required';
    END IF;
-   INSERT INTO public.rider_condition(rider_id,form,fatigue,updated_at) VALUES((item->>'rider_id')::uuid,50,0,p_now);
+   INSERT INTO public.rider_condition(rider_id,form,fatigue,updated_at) VALUES((item->>'rider_id')::uuid,50,20,p_now);
    initialized:=initialized+1;
    -- Only the current date can resume from this first-use default. Historical
    -- quarantines remain historical evidence, not fabricated settlements.
@@ -192,7 +199,7 @@ BEGIN
  END LOOP;
  RETURN jsonb_build_object('already_applied',false,'rider_days',written,'initialized_conditions',initialized);
 END;
-$$;
+$function$;
 BEGIN;
 REVOKE ALL ON FUNCTION public.apply_training_compensation_6061(text,text,timestamptz) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.apply_training_compensation_6061(text,text,timestamptz) TO service_role;

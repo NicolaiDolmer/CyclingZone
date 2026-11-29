@@ -7,6 +7,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {buildApplyPayload,SOURCE_HASH_TABLES} from '../scripts/dev/compensation6061Source.mjs';
+import {NEW_RIDER_START_CONDITION} from './riderCondition.js';
 let db;
 const rid='00000000-0000-0000-0000-000000000001',team='00000000-0000-0000-0000-000000000002',season='00000000-0000-0000-0000-000000000003';
 const user='00000000-0000-0000-0000-000000000004',raceA='00000000-0000-0000-0000-00000000000a',raceB='00000000-0000-0000-0000-00000000000b',other='00000000-0000-0000-0000-000000000009';
@@ -27,6 +28,7 @@ before(async()=>{
  CREATE TABLE training_rider_ticks(rider_id uuid,season_id uuid,game_day integer,tick_date date,team_id uuid,report jsonb);
  CREATE TABLE training_condition_settlements(rider_id uuid,season_id uuid,tick_date date,team_id uuid,status text,opening_condition jsonb,applied_condition jsonb,missing_evidence jsonb);
  CREATE TABLE training_day_runs(report jsonb);
+ CREATE TABLE rider_training_seen(rider_id uuid PRIMARY KEY,first_seen_date date,first_team_id uuid,first_run_id uuid);
  CREATE TABLE training_date_work(team_id uuid,season_id uuid,tick_date date,game_days integer[],expected_rider_ids uuid[],deadline_at timestamptz,status text,missing_evidence jsonb,opening_conditions jsonb,quarantined_rider_ids uuid[],quarantine_evidence jsonb,updated_at timestamptz);
  CREATE TABLE training_plans(id uuid,team_id uuid,rider_id uuid,season_id uuid,focus text,intensity text,updated_at timestamptz);
  CREATE TABLE training_week_plans(id uuid,team_id uuid,rider_id uuid,days jsonb,program_key text,updated_at timestamptz);
@@ -55,7 +57,7 @@ before(async()=>{
 });
 after(async()=>db?.close());
 beforeEach(async()=>{
- await db.exec(`TRUNCATE app_config,private_config,rider_ownership_events,development_curve_b_transition_members,teams,users,riders,seasons,rider_derived_abilities,rider_condition,training_race_loads,training_rider_ticks,training_condition_settlements,training_day_runs,training_date_work,training_plans,training_week_plans,team_training_rules,training_groups,training_group_members,team_facilities,team_staff,staff_derived_abilities,races,race_stage_schedule,race_stage_profiles,race_simulation_runs,race_results,race_entry_days,training_compensation_receipts;
+ await db.exec(`TRUNCATE app_config,private_config,rider_ownership_events,development_curve_b_transition_members,teams,users,riders,seasons,rider_derived_abilities,rider_condition,training_race_loads,training_rider_ticks,training_condition_settlements,training_day_runs,rider_training_seen,training_date_work,training_plans,training_week_plans,team_training_rules,training_groups,training_group_members,team_facilities,team_staff,staff_derived_abilities,races,race_stage_schedule,race_stage_profiles,race_simulation_runs,race_results,race_entry_days,training_compensation_receipts;
  INSERT INTO app_config(key,value) VALUES('training_condition_per_date','"on"'),('training_tick_per_race_day','"on"');
  INSERT INTO users VALUES('${user}','manager',false,'2026-10-03T08:00:00Z','2026-10-03','2026-10-01T08:00:00Z',10);
  INSERT INTO teams VALUES('${team}','${user}',NULL,NULL,1000);
@@ -224,4 +226,17 @@ test('#8679 binds historical eligibility, transition membership and XP receipts 
  const before=await hashes();
  await db.exec("UPDATE training_rider_ticks SET report='{}'::jsonb");
  assert.notEqual((await hashes()).training_rider_ticks,before.training_rider_ticks);
+});
+
+test('#8606 first-use state uses the shared new-rider start condition (#8089)',async()=>{
+ assert.equal((await apply(await plan())).initialized_conditions,1);
+ const row=(await db.query('SELECT form,fatigue FROM rider_condition WHERE rider_id=$1',[rid])).rows[0];
+ assert.deepEqual({form:row.form,fatigue:row.fatigue},{...NEW_RIDER_START_CONDITION});
+});
+
+test('#8606 training history in rider_training_seen blocks first-use state (#6490)',async()=>{
+ await db.query("INSERT INTO rider_training_seen VALUES($1,'2026-09-30',$2,NULL)",[rid,team]);
+ await assert.rejects(apply(await plan()),/applied history/);
+ assert.equal(await climbing(),50);assert.equal(await receipts(),0);
+ assert.equal((await db.query('SELECT count(*)::int AS n FROM rider_condition')).rows[0].n,0);
 });
