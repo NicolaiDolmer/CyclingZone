@@ -16,13 +16,23 @@
 - **Doktrin:** spilleren ser det, spillet regner på. Styrke straffes aldrig. Én rytter, ét løb pr. løbsdag. Simulér før ship. Gulv ≠ godkendt mål. Synlige ratings falder ikke uden ejeren. Én motor; revision/flag er ejer-gated.
 - **Rutiner:** rapport → issue + svarudkast; ejeren poster. Hver tænding: patch note, EN/DA Hjælp ved mekanik, registry/status. Nyt i kernefunktioner → mail til tidligere spillere (kun samtykke).
 
+## Rangering søndag 29/11 (ejer, ét punkt ad gangen, #8719; går forud for ældre lister herunder)
+
+- **Først i dag (afslut):** live-fejl #8902 · prognosen #8889/#8604 merge + tænd ASAP · akademirytter uden hold (Sentry AW, datarettelse, ejer ser rækken) · Claude.
+- **Lovet 29/11:** planlægning #8826 + #8871 + stigninger #8857 i samme spor, FØR/EFTER før merge · motor #7645 #8189 #7644 + tidsgrænse #7715 + angrebsfilm #8045 tændes i dag (Fable-gentjek + ejer-go) · H2 `training_peak_from_ticks_6490` gentændes før aftenkørslen (ejer-go, tjek 15 min).
+- **Lovet 30/11:** taktik: Angrib på #8835/#7884 · advarsler #7866 #8458 · telefon #8386 prod-tjek · mellemtider #8343 i dagens bølge · H3 #6490 ~11:05. Hvis-så #5574 + opgaveskift #7417 → uge 49.
+- **PR-bunken i dag (én ad gangen):** #8745 · #8734 · #8692 (afstemt, vagt mod nyeste main) · #8679 (tør kørsel → ejer-tal) · #8843 sidst. Billede-go: #8859 · #8670 · #8740 · #8743 · #8701. Mail 1+2 slås sammen (#8883). #8827 rettes sammen med ejeren. #8765 lukkes (afløst). CodeQL-fund som lille spor.
+- **Tales om i dag:** ungdomsfelterne (117 af 198 ungdomsløb uden ryttere) · #8024 · stash-arkiv i aften. AI-hold #8614 tjekkes efter aftenkørslen.
+- **Uge 49:** #8824 → #5101 · patch notes-design #8449 · stabilitet #6917 (måling) · første dage #8084 + velkommen tilbage #8282 · daglig aldring: design + baseline + Fable · Infisical-sync #8879 · menu #8832.
+- **Uge 50:** #6912 (efter motoren er set virke) · Android #6584 · #3813 + #1833 samlet · farveblind #7988 med design-løft #8737.
+
 ## Denne uge: uge 48 (23.-29/11)
 
 **Faste datoer**
 - **man 23/11 · træning live (ejer):** programfælden #8608 · live (#8622) · saldoen #8357 · live (#8466) · ugeblokke #8549 · PR #8601 Fable godkendt m. bemærkninger, ejer "merge" bag slukket kontakt; før tænding: fund A (pas to gange) + regel B (lås i skadesfelt flyttes til første raske felt) · Claude · rotation #8548 · PR #8624 + #8625 stables på #8601 · Claude (Codex nede) · `training_week_priority` · ejer tænder.
 - **Træning først (ejer 23/11):** I dag, Rapport, Program og Udvikling færdige før nyt; siderne må kun blive samme eller bedre (paritet #8631). Én linje pr. rytter, egne kolonner, **ingen forkortelser** #7947 · Claude-spor. Ingen skjult holdplan (fast træning pr. rytter, overgang = dagens træning) #8026 · design + Fable før byg. **Med #7947 (start 25/11, Codex):** #8688 #8684 #8607 #8685 #8686 (egen fane) #8690 · #8689 (kun forventet hårdhed, billede først). #8687 nu · Codex.
 - **tir 24/11:** S6-kalender #5841 · Claude.
-- **tor 26/11 · sæsonskifte-session** · ejer + Claude: prøveskifte på kopi #7325 · samlet besked #8397 (inkl. oprykninger) · AI-hold fryses #8614 · **mail 1** #8619 · patch notes-siden #8449 (dato pr. note + kategorier, efter gennemgang af de bedste spil, ejer 24/11) · selektion #7645 (hvor meget nås før skiftet) · motor/taktik #8189 #8609 #8663 #4596 #7644 · #8081 med #8668.
+- **tor 26/11** · ejer + Claude: kontraktloft #7138 først · prøveskifte #7325 · mail 1 #8619 · AI-hold #8614 · **træning live** (W1, rotation, #8549, #8678; #7947) · motor #8189 #4596 #7645 · #8081 · patch notes-siden #8449 (Codex). Ejer 25/11: byggestop slukket (#8729), design-løft #8737.
 - **før 28/11 · skiftets rester** · Claude/Codex · byg + prøvekørsel: **automatisk oprykning i stedet for Graduation Day #7323** (junior→U23 ved 19, U23→senior ved 23; fuld trup = ryk op alligevel, ingen nye køb over loftet; salg fortsætter; ejer 24/11) · **lofter 30/30/30, maks 60 #8034** · **bestyrelsen efter pause #8100** (ejer 24/11) · skader nulstilles #5865 · aldring #8522 (tændt) · aftenafregningen #6490 + deploy-vindue #8422 · ungdom #6882 (tre trupper, intet akademi) · trupstørrelser #7490 · seniortrup-optag #8605 (med #8668) · kontraktloft #7138/#8691: Codex undersøger, ejer torsdag.
 - **Efter skiftet, ejerens rækkefølge 24/11** (afslut startet → designet → nyt): 1 rotation #7456 (beta 24/11) · 2 solgte ryttere #7455 · 3 taktik på telefon #8386 · 4 bjergudbrud #6912 · 5 træthed og tidsgrænse #7715 · 6 aftenkørsel #6490 · 7 stabilitet #6917 · 8 Android #6584 · 9 kort pr. rytter #5101 · 10 selektion #7645 · 11 #7866 · 12 #8458 · 13 #8419 · 14 #8024 · 15 #8440 · 16 #8592 · 17 #8545 · 18 #7986. Brænder i dag: prognosefald #8604 + gammel score/løbsudvikling #8476 (Claude 24/11).
 - #6528 før 28/11 · moms #4511 fre 27/11.
@@ -62,6 +72,20 @@
 - Sentry-rodårsager (Codex M): små PR'er; motor/træning = Fable · uge 48. Flag-løkke #8660 · Codex.
 - Udgiftsliste med pris/brug/nedgrader/sluk · Claude · uge 48; ejeren opsiger selv.
 - Bestyrelsen tændes ved rigtige skyggetal + ejer-go.
+
+## Tidsplan fra prioriteringstavlen 26/11 (ejer, #8719; roadmappet opdateret samme dag)
+- **I dag tor 26/11 (byg i laner, ejer designer med):** planlægningssiden samlet #8419 + sæson-linser #8781 (live før skiftet) · prognose Model 2 + ryttere uden tal #8604 · ungdomskalender som mini-udgaver #7471 · S6-kalender regler + regelmatrix #5841 · afslutninger opad, færre flade, ikoniske ruter #8259 · kun denne dag #8592 · rækkeloft i formtop-optakt #8180 (+ audit af 1000-rækkeloftet) · AI-hold #8614 · motor #8189 #7645 #7644 #6912 · træning #8549 #7456 W1 #7947 #8776 · akademi #8060 #6944 · kontraktloft #7138 · mail 1+2 #8396 (ejer tjekker mailen senere i dag) · Platform v2 #8709 · design-løft #8737 (start; færdig 7-13/12) · prøveskifte #7325 · hjælp om form og hvile #8789. Live: løbsfilm-angreb #8045, "Sværere" #5850.
+- **I morgen fre 27/11:** Pro 2.0 #8085 + moms/Stripe #4511 · patch notes-siden #8449 (med Claude) · aldring #8522 · bestyrelsen efter pause #8100 · (spejder-skøn og Android flyttet 26/11, se nedenfor).
+- **Lør 28/11:** sæsonskiftet S5→S6 #7325 · advarsel før lås #7866 · taktik på telefon #8386 · "Angrib på" motor/gem/skærm #8828 (al taktik live før første S6-løb man 30/11, ejer 26/11) · årsag til jagt/forsvar i filmen #8824 (fre/lør).
+- **Søn 29/11:** mellemtider i referatet #8343 (før sæsonstart, ejer 26/11) · kaptajn-advarsel #8458 · mail 2.
+- **Man 30/11:** stabilitet #6917 · aftenkørsel #6490 · Postgres #6528. Kort pr. rytter #5101, hvis-så #5574 og opgaveskift #7417 afgøres sammen med taktik-opdateringerne (ejer 26/11).
+- **Næste uge (2-6/12):** markedet samlet ét sted #8440 (design med ejer først) + spejder-skøn #7986 #7455 #8024 · tidsgrænse ved træthed #7715  · spejdet potentiale-sortering #7924 · udvikling fra løb #5950.
+- **Ugen efter (7-13/12):** design-løft v2 færdig #8737 · farveblind #7988 · Android #6584. · **Onboarding-pakke:** #8282 #8084 #1140 #961 #1833 #7708 #3813 · **Motor runde 2:** #7715 #7565.
+- **Uge 51 (14-20/12):** **Udvikling runde 2:** #5950 (med roller) #7892 · **Ungdom runde 2:** #7096 #8829 · **Klub og profil-udseende med Pro 2.0:** #5113 (logo, farver, portrætter).
+- **December (S6):** potentiale 1-99 #8545 · roller pr. evne #3813 · præmiepenge i ungdomsløb · klub-udseende og portrætter #5113 · evner forklaret #1833 · ungdom i bestyrelseslokalet #7096 · etapeløbsguide #7708 · hjælp i kontekst #961 · guidet første session #1140 · enkeltstart-positionering #7565 · Pro 2.0 med tre pakker #8085.
+- **2027 Q1:** nationale mesterskaber #934 · mentorer #1177 · formtræning for færdigudviklede #5238 · træningslejr #5063 · U23- og junior-op/nedrykning #4620 #4621 · TTT #3463 · omdømme #4957 #5106 · værdi efter vist niveau #2798 · indstillingsside #3984.
+- **Fortsat fra 25/11 (uændret):** triage-byg #8661 #8399 #7925 #8501 #8398 #8610 #8395 #7928 · regler #8718 · mistet træning #8606/#8421 (fre) · auto-tog #8711 · udgifter #8712 (fre) · instant feel #8714 · Discord #8715 · oprydning #8716 · versaler #8725 (i lane).
+- **Nye issues 26/11 (ejerens kanal):** trænings-streak #8782 · achievements #8783 · notifikationer #8784 · spred etaperne #8785 · testhold ud af målinger #8786. Idé, ikke planlagt endnu.
 
 ## Næste uge: uge 49 (30/11-6/12)
 

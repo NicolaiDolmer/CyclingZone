@@ -13,11 +13,22 @@
 # i Brugerverifikation-sektionen ELLER label docs-only/backend-only).
 # Husk også: ingen em-dash i PR-bodies og issue-kommentarer (samme tone-regel).
 
+param(
+  [string] $PrTitle = "",
+  [string] $PrBodyFile = ""
+)
+
 $ErrorActionPreference = "Stop"
 $root = (& git rev-parse --show-toplevel).Trim()
 Push-Location $root
 $failed = @()
 try {
+  Write-Host "== PR-evidence: Refs, production effect, UI screenshots, migration settings ==" -ForegroundColor Cyan
+  node --test scripts/check-pr-delivery.test.mjs
+  if ($LASTEXITCODE -ne 0) { $failed += "pr-delivery-tests" }
+  node scripts/check-pr-delivery.mjs "$PrTitle" "$PrBodyFile"
+  if ($LASTEXITCODE -ne 0) { $failed += "pr-delivery" }
+
   Write-Host "== check:i18n (keys/ICU/duplicates + tone-em-dash i player-copy) ==" -ForegroundColor Cyan
   npm run check:i18n
   if ($LASTEXITCODE -ne 0) { $failed += "check:i18n" }
@@ -170,6 +181,18 @@ try {
   Write-Host "== required-ci-jobs-guard (tabte required check-navne, #4330) ==" -ForegroundColor Cyan
   node scripts/check-required-ci-jobs.mjs
   if ($LASTEXITCODE -ne 0) { $failed += "required-ci-jobs-guard" }
+
+  # #8802: CI'ens kopi koerer ikke paa kladder (ops-script-tests springes over),
+  # saa lanen faar besked her, foer PR'en markeres klar.
+  Write-Host "== workflow-draft-skip-guard (kladder uden tung CI, #8802) ==" -ForegroundColor Cyan
+  node scripts/check-workflow-draft-skip.mjs
+  if ($LASTEXITCODE -ne 0) { $failed += "workflow-draft-skip-guard" }
+
+  Write-Host "== retired-route-links-guard (#8398) ==" -ForegroundColor Cyan
+  node --test scripts/check-retired-route-links.test.mjs frontend/src/App.racesLegacyRedirect.test.js
+  if ($LASTEXITCODE -ne 0) { $failed += "retired-route-links-guard (selvtest)" }
+  node scripts/check-retired-route-links.mjs
+  if ($LASTEXITCODE -ne 0) { $failed += "retired-route-links-guard" }
 
   # #5369: guarden fandtes fra #5048, men blev ikke koert noget sted og stod roed
   # paa en ren main uden at nogen saa det. CI koerer den i frontend-build

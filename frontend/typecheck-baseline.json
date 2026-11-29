@@ -161,7 +161,6 @@
     "TS2339": 8
   },
   "../backend/lib/dbChunk.js": {
-    "TS2339": 1,
     "TS2349": 1
   },
   "../backend/lib/discordDeadConnection.js": {
@@ -295,9 +294,7 @@
     "TS2741": 1
   },
   "../backend/lib/raceCalendarLanePacker.js": {
-    "TS18047": 3,
-    "TS2322": 4,
-    "TS2339": 15,
+    "TS2339": 4,
     "TS2345": 6
   },
   "../backend/lib/raceClassifications.js": {
@@ -437,8 +434,7 @@
     "TS2345": 1
   },
   "../backend/lib/s5TierTerrainQuota.js": {
-    "TS2322": 1,
-    "TS2339": 14
+    "TS2339": 3
   },
   "../backend/lib/seasonDevelopmentLoad.js": {
     "TS2322": 2
@@ -653,8 +649,8 @@
   },
   "src/components/Layout.jsx": {
     "TS18046": 3,
-    "TS2339": 12,
-    "TS2345": 5,
+    "TS2339": 6,
+    "TS2345": 4,
     "TS2741": 2
   },
   "src/components/MyLatestResultCard.jsx": {
@@ -2429,7 +2425,7 @@
   },
   "src/pages/RaceHistoryPage.jsx": {
     "TS2322": 1,
-    "TS2339": 36,
+    "TS2339": 35,
     "TS2345": 3,
     "TS2739": 1,
     "TS2741": 3
@@ -2457,7 +2453,7 @@
   },
   "src/pages/RiderComparePage.jsx": {
     "TS2322": 1,
-    "TS2339": 23,
+    "TS2339": 18,
     "TS2345": 3,
     "TS2739": 1,
     "TS2741": 2
@@ -2472,8 +2468,8 @@
   "src/pages/RiderStatsPage.jsx": {
     "TS18047": 9,
     "TS2322": 24,
-    "TS2339": 115,
-    "TS2345": 47,
+    "TS2339": 114,
+    "TS2345": 45,
     "TS2353": 18,
     "TS2362": 2,
     "TS2363": 2,
@@ -2616,7 +2612,7 @@
     "TS18046": 5,
     "TS18047": 6,
     "TS2339": 29,
-    "TS2345": 5,
+    "TS2345": 3,
     "TS2698": 4
   },
   "src/pages/admin/AdminEconomyTab.jsx": {

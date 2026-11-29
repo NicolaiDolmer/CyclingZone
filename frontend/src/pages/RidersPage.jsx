@@ -10,6 +10,7 @@ import {
   saveFiltersToSession,
 } from "../lib/ridersUrlState";
 import { supabase } from "../lib/supabase";
+import { loadRiderNationalities } from "../lib/riderNationalities.ts";
 import { statStyle, statPlateStyle } from "../lib/statColor";
 import { riderOverallRating } from "../lib/riderRating";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
@@ -57,6 +58,7 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
+  Skeleton,
   SkeletonLines,
   BikeIcon,
   ToastViewport,
@@ -327,12 +329,8 @@ export default function RidersPage() {
   }, []);
 
   useEffect(() => {
-    supabase.from("riders").select("nationality_code").eq("is_retired", false).neq("nationality_code", null)
-      .then(({ data }) => {
-        if (!data) return;
-        const codes = [...new Set(data.map(r => r.nationality_code))].sort();
-        setNationalities(codes);
-      });
+    // #8797: distinct i databasen (viewet), ikke over afkortede rytterrækker.
+    loadRiderNationalities(supabase).then((codes) => { if (codes.length) setNationalities(codes); });
   }, []);
 
   // #3012: læs { error } fra begge writes. Var tidligere en tavs fejl — UI'et
@@ -376,14 +374,30 @@ export default function RidersPage() {
     // potentiale), så ingen ny migration er nødvendig.
     const riderSelect = "id, firstname, lastname, birthdate, salary, market_value, prize_earnings_bonus, current_production_value, is_u25, nationality_code, primary_type, secondary_type, popularity, reputation, team:team_id(id, name), pending_team:pending_team_id(id, name)";
     try {
-      const [{ rows, count }, { data: auctionData }] = await Promise.all([
-        fetchRidersPage(supabase, { filters: { ...filters, sort: displaySort }, page: filters.page, pageSize: 50, riderSelect, seasonYear }),
-        supabase.from("auctions").select("rider_id").in("status", ["active", "extended"]),
-      ]);
+      const { rows, count } = await fetchRidersPage(supabase, {
+        filters: { ...filters, sort: displaySort }, page: filters.page, pageSize: 50, riderSelect, seasonYear,
+      });
       if (request !== loadSequence.current) return;
       setRiders(rows);
       setTotal(count);
-      setActiveAuctionRiders(new Set((auctionData || []).map(a => a.rider_id)));
+      // Publish the search independently. Only query auction status for visible riders.
+      setActiveAuctionRiders(new Set());
+      if (rows.length === 0) return;
+      void Promise.resolve(supabase.from("auctions").select("rider_id")
+        .in("status", ["active", "extended"]).in("rider_id", rows.map(row => row.id)))
+        .then(({ data, error: auctionError }) => {
+          if (request !== loadSequence.current) return;
+          if (auctionError) {
+            console.error("load rider auction badges failed:", auctionError.message);
+            return;
+          }
+          setActiveAuctionRiders(new Set((data ?? []).map(auction => auction.rider_id)));
+        })
+        .catch((auctionError) => {
+          if (request === loadSequence.current) {
+            console.error("load rider auction badges failed:", auctionError);
+          }
+        });
     } catch (err) {
       if (request !== loadSequence.current) return;
       console.error("loadRiders failed:", err.message);
@@ -719,7 +733,9 @@ export default function RidersPage() {
           action-cluster — kontrakten tillader op til TO saadanne uden en primaer. */}
       <PageHeader
         title={t("page.title")}
-        subtitle={t("page.subtitle", { count: formatNumber(total) })}
+        subtitle={loading || error
+          ? <Skeleton className="inline-block h-3 w-20" />
+          : t("page.subtitle", { count: formatNumber(total) })}
         actions={
           <>
             {/* #8280: på computer er evne-kolonnerne en del af kolonne-knappen i tabellens
