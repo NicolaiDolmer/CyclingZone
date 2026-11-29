@@ -7042,6 +7042,105 @@ test("#2982 · crash mellem kreditering og rytterflyt: næste kørsel fuldfører
   assert.equal(repayLoansCalls[0][1], 500_000);
 });
 
+// ─── #2257 · Tvangssalget må ikke efterlade en strandet akademi-fri-agent ────
+//
+// Sæsonskiftet 28/11: tvangssalget satte team_id=null på en akademirytter men
+// lod is_academy=true stå. Resultatet er præcis klassen ownershipInvariantWatch
+// melder som invariant D (is_academy uden tilhørsforhold): rytteren afvises af
+// auktions-gaten, men er ikke i noget akademi. En fri agent med akademi-mærke
+// findes ikke i spillet, så dispositionen skal fjerne mærket (og et evt.
+// udskudt akademi-signeringsflag) i SAMME skrivning som team_id-flytningen.
+
+function makeAcademyForcedSaleTeam(teamId) {
+  return {
+    id: teamId,
+    name: "Academy Forced D3",
+    division: 3,
+    balance: 0,
+    debt_breach_streak: 1, // bliver streak 2, altså tvangssalg
+    transfer_frozen: false,
+    riders: [
+      {
+        id: "rider-academy",
+        firstname: "Academy",
+        lastname: "Prospect",
+        market_value: 500_000,
+        salary: 0,
+        ai_team_id: null,
+        team_id: teamId,
+        squad: "u23",
+        is_academy: true,
+      },
+    ],
+  };
+}
+
+test("#2257 · tvangssalg af en akademirytter til fri agent fjerner akademi-mærket", async () => {
+  const teamId = "team-2257-first-run";
+  const ctx = createDebtClusterSupabase({ teamId });
+
+  await processTeamSeasonPayroll(makeAcademyForcedSaleTeam(teamId), "season-2257", {
+    supabase: ctx.supabase,
+    processLoanInterest: async () => ({ charged: [] }),
+    createEmergencyLoan: async () => {},
+    getTotalDebt: async () => 700_000,
+    repayLoansFromForcedSale: async () => ({ totalRepaid: 0, loans: [] }),
+  });
+
+  assert.equal(ctx.riderUpdates.length, 1);
+  const { id, payload } = ctx.riderUpdates[0];
+  assert.equal(id, "rider-academy");
+  assert.equal(payload.team_id, null, "rytteren forlader holdet som fri agent");
+  assert.equal(payload.is_academy, false, "en fri agent må ikke beholde akademi-mærket (invariant D)");
+  assert.equal(payload.pending_academy_signing, false, "et udskudt akademi-signeringsflag må heller ikke hænge ved");
+});
+
+test("#2257 · #2982-resume-grenen fjerner også akademi-mærket", async () => {
+  const teamId = "team-2257-resume";
+  const seasonId = "season-2257-resume";
+  const ctx = createDebtClusterSupabase({ teamId, enforceIdempotency: true });
+
+  // Kørsel 1 krediterer, men rytterflytningen kaster (samme crash som #2982-testen).
+  let riderUpdateAttempts = 0;
+  const baseFrom = ctx.supabase.from.bind(ctx.supabase);
+  const originalRidersHandle = baseFrom("riders");
+  ctx.supabase.from = (table) => {
+    if (table !== "riders") return baseFrom(table);
+    return {
+      ...originalRidersHandle,
+      update(payload) {
+        riderUpdateAttempts += 1;
+        if (riderUpdateAttempts === 1) {
+          return { eq: () => Promise.resolve({ error: { message: "simulated crash mid-disposition" } }) };
+        }
+        return originalRidersHandle.update(payload);
+      },
+    };
+  };
+
+  const deps = {
+    supabase: ctx.supabase,
+    processLoanInterest: async () => ({ charged: [] }),
+    createEmergencyLoan: async () => {},
+    getTotalDebt: async () => 700_000,
+    repayLoansFromForcedSale: async () => ({ totalRepaid: 0, loans: [] }),
+  };
+
+  await assert.rejects(() => processTeamSeasonPayroll(makeAcademyForcedSaleTeam(teamId), seasonId, deps));
+  await processTeamSeasonPayroll(makeAcademyForcedSaleTeam(teamId), seasonId, deps);
+
+  assert.equal(
+    ctx.financeRows.filter(r => r.type === "forced_debt_sale").length,
+    1,
+    "resume må stadig ikke kreditere to gange",
+  );
+  assert.equal(ctx.riderUpdates.length, 1, "resume fuldfører dispositionen");
+  const { payload } = ctx.riderUpdates[0];
+  assert.equal(payload.team_id, null);
+  assert.equal(payload.is_academy, false, "resume-grenen skal også fjerne akademi-mærket");
+  assert.equal(payload.pending_academy_signing, false);
+});
+
 // ─── #2976 · Tvangssalg + varsel må ikke være tavse ───────────────────────────
 //
 // Tvangssalget (breach-streak >= 2) tog holdets dyreste rytter uden at sende
