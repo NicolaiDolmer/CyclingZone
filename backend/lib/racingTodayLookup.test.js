@@ -61,7 +61,7 @@ function chain(rows) {
 }
 
 function fakeSupabase({ entries, sched, races, entryError, schedError, raceError, conditions, conditionError, riders,
-  withdrawals, results, locks, lockSched, runs, windowSched } = {}) {
+  withdrawals, results, locks, lockSched, runs, windowSched, entryQueries } = {}) {
   const roster = riders ?? SIX_IDS.map((id) => ({ id, squad: "senior" }));
   return {
     from(table) {
@@ -87,7 +87,10 @@ function fakeSupabase({ entries, sched, races, entryError, schedError, raceError
         return {
           select: () => ({
             eq: () => ({
-              in: async () => ({ data: entries ?? [], error: entryError ?? null }),
+              in: async (col, vals) => {
+                entryQueries?.push({ col, vals });
+                return { data: entries ?? [], error: entryError ?? null };
+              },
             }),
           }),
         };
@@ -411,4 +414,30 @@ test("computeRacingTodayByRider: en skadet udtaget rytter løber ikke, selv om h
     raceNameById: new Map([["leman", "Tour du Léman"]]), startsByRaceId: new Map([["leman", true]]),
   });
   assert.deepEqual(started, { hurt: { race: "Tour du Léman" } });
+});
+
+test("loadRacingTodayByRider: entries laeses kun for DAGENS loeb, aldrig hele saesonen (#8797, CYCLINGZONE-BM)", async () => {
+  // Prod 29/11: holdets entries for hele saesonen ramte 1.000-raekkers-loftet paa /api/training/me.
+  const entryQueries = [];
+  const supabase = fakeSupabase({
+    entryQueries,
+    sched: [{ race_id: "race-today" }],
+    entries: [
+      { race_id: "race-today", rider_id: "rider-1" },
+      { race_id: "race-today", rider_id: "other-team-rider" },
+    ],
+    races: [{ id: "race-today", name: "Today GP" }],
+  });
+  const out = await loadRacingTodayByRider(supabase, "team-1", SIX_IDS, new Date("2026-08-10T10:00:00Z"));
+  assert.equal(entryQueries.length, 1);
+  assert.equal(entryQueries[0].col, "race_id");
+  assert.deepEqual(entryQueries[0].vals, ["race-today"]);
+  assert.ok(!("other-team-rider" in out), "kun de anmodede ryttere kommer med");
+});
+
+test("loadRacingTodayByRider: ingen etaper i dag -> entries slaas slet ikke op (#8797)", async () => {
+  const entryQueries = [];
+  const supabase = fakeSupabase({ entryQueries, sched: [], entries: [{ race_id: "x", rider_id: "rider-1" }] });
+  assert.deepEqual(await loadRacingTodayByRider(supabase, "team-1", ["rider-1"], new Date("2026-08-10T10:00:00Z")), {});
+  assert.equal(entryQueries.length, 0);
 });

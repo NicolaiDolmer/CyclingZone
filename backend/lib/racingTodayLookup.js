@@ -68,9 +68,8 @@ export function computeRacingTodayByRider({ entryRows = [], todayRaceIds = [], r
   return out;
 }
 
-// I/O-wrapper: 2 uafhængige queries (holdets entries + dagens globale etape-vindue)
-// batched i ét Promise.all, + én opfølgende races-select for KUN de ramte løb —
-// ingen N+1. race_stage_schedule-queryen er ikke team-scoped (globalt "hvilke løb
+// I/O-wrapper: dagens globale etape-vindue først, derefter holdets entries KUN for
+// dagens løb (#8797), + én opfølgende races-select for KUN de ramte løb — ingen N+1. race_stage_schedule-queryen er ikke team-scoped (globalt "hvilke løb
 // har en etape i dag"-vindue, tabellen har et indeks på scheduled_at), men
 // afgrænset til ét kalenderdøgn ad gangen — samme størrelsesorden som andre
 // dags-scopede sweeps i repoet.
@@ -79,26 +78,26 @@ export async function loadRacingTodayByRider(supabase, teamId, riderIds, now = n
   try {
     const dayStart = copenhagenMidnightUTC(now);
     const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
-    const [{ data: entryRows, error: entryErr }, { data: schedRows, error: schedErr }] = await Promise.all([
-      // pagination-safe: .eq("team_id")+.in("rider_id", riderIds) bounds this to
-      // ÉT holds egen rytter-trup (typisk < 30, langt under PostgREST's 1000-
-      // rækkers-loft) — samme mønster som dailyTrainingEngine.js's day-scopede loads.
-      supabase.from("race_entries").select("race_id, rider_id").eq("team_id", teamId).in("rider_id", riderIds),
-      // pagination-safe: dags-scopet (ét Copenhagen-kalenderdøgn), IKKE hele
-      // tabellen — bundet af hvor mange etaper der reelt er planlagt til at køre
-      // I DAG på tværs af hele spillet (typisk højst nogle titaller, langt under
-      // 1000). Samme størrelsesorden/filosofi som riderDoubleBookingWatch's og
-      // dailyTrainingEngine's dags-vinduer; fail-safe by construction (se modul-
-      // kommentaren) hvis antagelsen alligevel skulle vise sig forkert en dag.
-      supabase.from("race_stage_schedule").select("race_id")
-        .gte("scheduled_at", dayStart.toISOString())
-        .lt("scheduled_at", dayEnd.toISOString()),
-    ]);
-    if (entryErr || schedErr) return {};
+    // pagination-safe: dagens etape-vindue FØRST, dags-scopet (ét Copenhagen-kalenderdøgn), bundet af hvor
+    // mange etaper der reelt kører I DAG på tværs af spillet (typisk højst nogle titaller).
+    const { data: schedRows, error: schedErr } = await supabase.from("race_stage_schedule").select("race_id")
+      .gte("scheduled_at", dayStart.toISOString())
+      .lt("scheduled_at", dayEnd.toISOString());
+    if (schedErr) return {};
 
     const todayRaceIds = [...new Set((schedRows ?? []).map((r) => r.race_id))];
     if (!todayRaceIds.length) return {};
     const todaySet = new Set(todayRaceIds);
+
+    // pagination-safe: (#8797, CYCLINGZONE-BM 29/11) holdets entries afgrænses til DAGENS løb.
+    // Før læste vi holdets entries for HELE sæsonen (.in("rider_id")), og et hold med en fuld
+    // kalender ramte PostgREST's 1.000-rækkers-loft, så en rytter der kører i dag kunne mangle.
+    // Nu: højst (dagens løb) x (holdets udtagne), langt under loftet.
+    const riderSet = new Set(riderIds);
+    const { data: entryRowsAll, error: entryErr } = await supabase.from("race_entries")
+      .select("race_id, rider_id").eq("team_id", teamId).in("race_id", todayRaceIds);
+    if (entryErr) return {};
+    const entryRows = (entryRowsAll ?? []).filter((e) => riderSet.has(e.rider_id));
 
     const raceIdsNeeded = [...new Set((entryRows ?? []).filter((e) => todaySet.has(e.race_id)).map((e) => e.race_id))];
     if (!raceIdsNeeded.length) return {};

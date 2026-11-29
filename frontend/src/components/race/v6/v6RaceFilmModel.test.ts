@@ -282,3 +282,71 @@ test("et kørt endagsløbs Resultater har \"Din dag\" med Hvorfor? for egne rytt
   const page = read("./RacePageV6.tsx");
   assert.match(page, /\} else if \(!isStageRace\) \{[\s\S]{0,700}data-race-section="standings"[\s\S]{0,200}phase === "after" && <V6YourDay results=\{oneDayDayResults\} stageNumber=\{selectedStage\}/);
 });
+
+// ── #8343 · mellemtiderne som linjer i referatet ──
+import { isSplitTimeLine, v6SplitLines, v6SplitPointText, v6WithSplitLines } from "./v6RaceFilmModel.ts";
+import type { RaceStory } from "../stagePageV2/raceStoryModel.ts";
+
+const grp = (id: string, gap: number, riders: string[], rest = false) => ({ group_id: id, gap_s: gap, time_s: null, rider_ids: riders, includes_rest: rest, size: riders.length || 40 });
+function cp(kind: "climb" | "sprint" | "finish", km: number, name: string | null, groups: ReturnType<typeof grp>[], leaderIds: string[], extra: Record<string, unknown> = {}) {
+  return { kind, km, name, category: null, top: leaderIds[0] ? [{ rider_id: leaderIds[0] }] : [], leader_time_s: km * 60, leader_group_id: groups[0].group_id, leader_rider_ids: leaderIds, groups, groups_from_km: null, interpolated: false, out_rider_ids: [], pending_rider_ids: [], ...extra };
+}
+const splitStory = (precise: boolean) => ({
+  version: 1, precise_times: precise, moments: [], snapshots: [],
+  checkpoints: [
+    cp("sprint", 20, "Intermediate Sprint", [grp("f", 0, ["x"]), grp("p", 30, ["a"], true)], ["x"]),
+    cp("climb", 60, "Climb of Col Test", [grp("f", 0, ["x"]), grp("g", 25, ["b"]), grp("p", 90, ["a"], true)], ["x"]),
+    cp("finish", 120, null, [grp("f", 0, ["b"]), grp("p", 40, ["a"], true)], ["b"]),
+  ],
+}) as unknown as RaceStory;
+
+test("#8343: toppe og mellemspurter bliver linjer med fører og din bedste ved punktet; målet er ikke en linje", () => {
+  const lines = v6SplitLines(splitStory(true), new Set(["a", "b"]));
+  assert.deepEqual(lines.map((l) => [l.point, l.km]), [["sprint", 20], ["climb", 60]]);
+  assert.ok(lines.every(isSplitTimeLine));
+  assert.deepEqual(lines[0].riderIds, ["x"]);
+  assert.equal(lines[0].time, 1200, "førerens tid ved punktet");
+  // Ved sprinten lå a (30 s) bedre end b (i resten, 30 s også): neutral orden, laveste id; ved toppen lå b (25 s) før a (90 s),
+  // selvom b ender bedst: navnet er det punktets egne tal viser, ikke slutresultatet.
+  assert.deepEqual(lines[1].mineIds, ["b"]);
+  assert.deepEqual(lines[1].myGap, { gapS: 25, inFront: false });
+});
+
+test("#8343: uden præcise tider kun hvem der var først over; ingen tid og intet hul", () => {
+  const [sprint] = v6SplitLines(splitStory(false), new Set(["a"]));
+  assert.equal(sprint.precise, false);
+  assert.equal(sprint.time, null);
+  assert.equal(sprint.firstId, "x");
+  assert.deepEqual(sprint.mineIds, []);
+  assert.equal(sprint.myGap, null);
+});
+
+test("#8343: mellemtidslinjerne flettes efter km, før målet, og erstatter en top-linje på samme sted", () => {
+  const story = splitStory(true);
+  const splits = v6SplitLines(story, new Set(["a"]));
+  const base = [
+    { id: "formed", kind: "formed", km: 5 },
+    { id: "kom", kind: "climb", km: 60.2 },
+    { id: "attack", kind: "attack", km: 60.2 },
+    { id: "crack", kind: "crack", km: 90 },
+    { id: "fin", kind: "finish", km: 120 },
+  ];
+  const merged = v6WithSplitLines(base, splits);
+  assert.deepEqual(merged.map((l) => l.id), ["formed", splits[0].id, splits[1].id, "attack", "crack", "fin"]);
+  assert.deepEqual(v6WithSplitLines(base, []).map((l) => l.id), base.map((l) => l.id), "uden mellemtider uændret");
+});
+
+test("#8343: punktets navn: standardnavne oversættes, rigtige stednavne står som de er", () => {
+  assert.deepEqual(v6SplitPointText({ point: "sprint", name: "Intermediate Sprint" }, "climb"), { key: "stagePageV2.story.splits.sprint", params: {} });
+  assert.deepEqual(v6SplitPointText({ point: "sprint", name: "Sprint i Byen" }, "climb"), { literal: "Sprint i Byen" });
+  assert.deepEqual(v6SplitPointText({ point: "climb", name: "Climb of Col Test" }, "climb"), { key: "stagePageV2.story.splits.topOfPlace", params: { place: "Col Test" } });
+  assert.deepEqual(v6SplitPointText({ point: "climb", name: "Côte de X" }, "climb"), { key: "stagePageV2.story.splits.top", params: { name: "Côte de X" } });
+  assert.deepEqual(v6SplitPointText({ point: "climb", name: null }, "stigning"), { key: "stagePageV2.story.splits.top", params: { name: "stigning" } });
+});
+
+test("#8343: koblingen: referatet flettes og vises i filmen, ikke med skjoldet eller på en enkeltstart", () => {
+  const film = read("./V6RaceFilm.tsx");
+  assert.match(film, /timeTrial \|\| spoiler\.active \? \[\] : v6SplitLines\(story, cast\.mine\)/);
+  assert.match(film, /v6WithSplitLines\(baseLines, splitLines\)/);
+  assert.match(film, /isSplitTimeLine\(l\)\n?\s*\? <SplitTimeReportLine/);
+});

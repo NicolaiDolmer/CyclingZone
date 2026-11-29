@@ -368,6 +368,12 @@
         "finish": "Finish",
         "none": "No climbs, sprints or finish in the race log."
       },
+      "splitLine": {
+        "leads": "{names} {count, plural, one {leads} other {lead}}.",
+        "firstOver": "{name} first over.",
+        "mineBehind": "Your best, {name}, is {gap} behind.",
+        "mineFront": "Your best, {name}, is in the lead."
+      },
       "report": {
         "title": "Report",
         "formed": "{count, plural, one {# rider went clear} other {# riders went clear}} at km {km}.",

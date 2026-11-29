@@ -1,11 +1,9 @@
-// #8383: Din dag-sætningen, mellemtiderne og spoiler-reglen 7/11 under løbsfilmen i Historie.
+// #8383: Din dag-sætningen og spoiler-reglen 7/11 under løbsfilmen i Historie (mellemtiderne er linjer i referatet, #8343).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import type { SplitRow } from "../stagePageV2/raceStoryModel.ts";
 import type { ResultRow } from "../stagePageV2/stagePageV2Model.ts";
-import { markV6ResultsSeen, v6DaySentences, v6ExtrasView, v6ResultsSeen, v6ResultsShown, v6SplitRider } from "./v6StoryExtrasModel.ts";
-import type { RaceStory } from "../stagePageV2/raceStoryModel.ts";
+import { markV6ResultsSeen, v6DaySentences, v6ExtrasView, v6ResultsSeen, v6ResultsShown } from "./v6StoryExtrasModel.ts";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -21,11 +19,6 @@ const RESULTS: ResultRow[] = [
   row("s3", "stage", 2, 3, "Simon Kranjc", OTHER, "+0:24"),
   row("s6", "stage", 2, 6, "Ana Ibarra", MINE, "+1:10"),
 ];
-
-function split(key: string, kind: SplitRow["kind"], km: number): SplitRow {
-  return { key, kind, name: null, category: null, km, leaderTime: null, leaderIds: [], leaderIsPeloton: false, leaderSize: null, firstId: null, myGap: null };
-}
-const SPLITS = [split("c1", "climb", 40), split("s1", "sprint", 90), split("c2", "climb", 140), split("f", "finish", 160)];
 
 test("Din dag-sætningen: vinderen, hullet til nummer to og din bedste, som YourDayCard", () => {
   const out = v6DaySentences({ results: RESULTS, stageNumber: 2, isStageRace: true, myTeamId: MINE });
@@ -47,36 +40,16 @@ test("Din dag-sætningen: et ulæseligt hul giver ingen vinder-sætning (gætter
   assert.deepEqual(v6DaySentences({ results: odd, stageNumber: 2, isStageRace: true, myTeamId: null }), []);
 });
 
-test("7/11-reglen: før mål kun mellemtider op til filmen, aldrig målet; ingen Din dag", () => {
-  const v = v6ExtrasView({ km: 100, distanceKm: 160, spoilerActive: false, resultsSeen: false, splitRows: SPLITS });
-  assert.equal(v.full, false);
-  assert.equal(v.day, false);
-  assert.deepEqual(v.rows.map((r) => r.key), ["c1", "s1"]);
-  const start = v6ExtrasView({ km: 0, distanceKm: 160, spoilerActive: false, resultsSeen: false, splitRows: SPLITS });
-  assert.deepEqual(start.rows, [], "filmen starter ved start: intet er passeret");
-});
-
-test("7/11-reglen: et mål før distancen (afrundet km) står ikke, før filmen er i mål", () => {
-  const rows = [split("c1", "climb", 40), split("f", "finish", 159.6)];
-  const v = v6ExtrasView({ km: 159.8, distanceKm: 160, spoilerActive: false, resultsSeen: false, splitRows: rows });
-  assert.deepEqual(v.rows.map((r) => r.key), ["c1"]);
-});
-
-test("filmen i mål: alle mellemtider, referat og Din dag", () => {
-  const v = v6ExtrasView({ km: 160, distanceKm: 160, spoilerActive: false, resultsSeen: false, splitRows: SPLITS });
-  assert.deepEqual(v, { full: true, day: true, rows: SPLITS });
-});
-
-test("Resultater set: Din dag-sætningen står før mål, resten følger stadig filmen", () => {
-  const v = v6ExtrasView({ km: 20, distanceKm: 160, spoilerActive: false, resultsSeen: true, splitRows: SPLITS });
-  assert.equal(v.day, true);
-  assert.equal(v.full, false);
-  assert.deepEqual(v.rows, []);
+test("7/11-reglen: før mål står hverken Din dag eller målet; i mål står de; Resultater set åbner kun Din dag", () => {
+  const before = v6ExtrasView({ km: 100, distanceKm: 160, spoilerActive: false, resultsSeen: false });
+  assert.deepEqual(before, { full: false, day: false });
+  assert.deepEqual(v6ExtrasView({ km: 159.8, distanceKm: 160, spoilerActive: false, resultsSeen: false }), { full: false, day: false }, "afrundet km før distancen er ikke i mål");
+  assert.deepEqual(v6ExtrasView({ km: 160, distanceKm: 160, spoilerActive: false, resultsSeen: false }), { full: true, day: true });
+  assert.deepEqual(v6ExtrasView({ km: 20, distanceKm: 160, spoilerActive: false, resultsSeen: true }), { full: false, day: true });
 });
 
 test("spoiler-skjoldet: intet afslørende, heller ikke når Resultater er set", () => {
-  const v = v6ExtrasView({ km: 160, distanceKm: 160, spoilerActive: true, resultsSeen: true, splitRows: SPLITS });
-  assert.deepEqual(v, { full: false, day: false, rows: [] });
+  assert.deepEqual(v6ExtrasView({ km: 160, distanceKm: 160, spoilerActive: true, resultsSeen: true }), { full: false, day: false });
 });
 
 test("Resultater set huskes pr. løb og etape, aldrig uden løb", () => {
@@ -97,8 +70,8 @@ test("kobling: filmen viser delene under sig, siden husker Resultater og sender 
   assert.doesNotMatch(page, /if \(activeTab === "results"\) markV6ResultsSeen/);
   assert.match(page, /<V6RaceFilm [^\n]*dnfRows=\{dnfRows\}/);
   const extras = read("./V6StoryExtras.tsx");
-  // Den gamle sides egne dele, ikke kopier: mellemtidstabellen, tabt tid og vejret.
-  assert.match(extras, /import \{ SplitTable \} from "\.\.\/stagePageV2\/RaceStoryCard\.tsx";/);
+  // Den gamle sides egne dele, ikke kopier: tabt tid og vejret (mellemtiderne er linjer i referatet, #8343).
+  assert.doesNotMatch(extras, /SplitTable/);
   assert.match(extras, /import \{ LossRow \} from "\.\.\/StageSplitTimes\.jsx";/);
   assert.match(extras, /import \{ WeatherTag, weatherSentenceKey \} from "\.\.\/stagePageV2\/WeatherTag\.tsx";/);
 });
@@ -112,22 +85,4 @@ test("#8387: Resultater tæller kun som set, når de rigtige resultater står p�
   assert.equal(v6ResultsShown({ ...base, shielded: true }), false, "skjoldets Show results-flade");
   assert.equal(v6ResultsShown({ ...base, phase: "before" }), false, "kommende etape");
   assert.equal(v6ResultsShown({ ...base, activeTab: "stage" }), false, "Historie er åben");
-});
-
-test("#8387 review: 'din' rytter i mellemtiderne afslører ikke den endelige placering før målet", () => {
-  // "b" ender bedst (finalBest), men lå bagerst ved km 50; "a" og "b" i feltet ved km 20.
-  const grp = (id: string, gap: number, riders: string[], rest = false) => ({ group_id: id, gap_s: gap, time_s: null, rider_ids: riders, includes_rest: rest });
-  const story = {
-    checkpoints: [
-      { kind: "sprint", km: 20, groups: [grp("p", 0, [], true)] },
-      { kind: "climb", km: 50, groups: [grp("f", 0, ["a"]), grp("p", 40, [], true)] },
-      { kind: "finish", km: 100, groups: [grp("f", 0, ["b"]), grp("p", 30, [], true)] },
-    ],
-  } as unknown as RaceStory;
-  const mine = new Set(["b", "a"]); // Settet følger resultatlisten: b først
-  assert.equal(v6SplitRider(story, mine, 10, false, "b"), "a", "intet punkt vist: neutral orden, ikke resultatlisten");
-  assert.equal(v6SplitRider(story, mine, 30, false, "b"), "a", "lige ved km 20: neutral orden");
-  assert.equal(v6SplitRider(story, mine, 60, false, "b"), "a", "a lå forrest ved km 50");
-  assert.equal(v6SplitRider(story, mine, 100, true, "b"), "b", "i mål: bedste endelige placering");
-  assert.equal(v6SplitRider(story, new Set(["b"]), 30, false, "b"), "b", "én rytter afslører intet");
 });
