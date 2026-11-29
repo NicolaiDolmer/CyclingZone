@@ -187,12 +187,12 @@ features:
     area: race-engine
     title_en: Hilly stages - selection and finishes decided by the day
     title_da: Kuperet - selektion og afslutninger efter dagens hårdhed
-    state: dormant
+    state: live
     flag: hilly_selection_8799
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 8799
-    verified: 2026-11-26
-    note: "Slukket; ejer 26/11: tændes før S6's første løb efter samlet måling og Fable-dom. Kun løb der starter efter tænding."
+    verified: 2026-11-29
+    note: "Tændt 29/11 19:06 (ejer-go efter FØR/EFTER + Fable-gentjek). Virker for løb, hvis første etape køres efter tænding (fra man 30/11 11:00)."
     decision: ejer-beslutning
     decide_by: 2026-11-28
   - id: race-peak-leadup-all-rows-8180
