@@ -1,0 +1,14 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": { "title": "Choices respond instantly", "body": "Training and intensity choices now change the moment you pick them, and Mark as read in the inbox does too. If saving fails, only that one choice goes back and you get a message." },
+      "da": { "title": "Valg reagerer med det samme", "body": "Valg af træning og intensitet skifter nu, i samme øjeblik du vælger, og det samme gør Markér som læst i indbakken. Fejler en gemning, går kun det ene valg tilbage, og du får besked." },
+      "refs": [8714]
+    }
+  ]
+}
