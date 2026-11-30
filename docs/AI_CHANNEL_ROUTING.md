@@ -35,8 +35,8 @@ Risiko styrer model og indsats. `model` sættes eksplicit i hvert Agent- og Work
 
 | Indsats | Bruges til |
 |---|---|
-| Høj | Motor, økonomi, datareparationer, Fable-domme |
-| Mellem | Standard |
+| Høj | Motor, økonomi, datareparationer, Fable-domme · dirigenten, når den selv træffer en beslutning om motor, økonomi eller data |
+| Mellem | Standard, også dirigenten |
 | Lav | Mekaniske opgaver |
 | Max | Kun efter ejerens ja |
 
