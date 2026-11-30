@@ -17,6 +17,7 @@ import {
   hasTeamReadyMarker,
   writeTeamReadyMarker,
   safeLocalStorage,
+  isNewAccount,
   type TeamSetupProgress,
 } from "../lib/teamSetupProgress.ts";
 
@@ -43,9 +44,17 @@ type TeamRow = {
   starter_squad_allocated_at: string | null;
 };
 
-export default function TeamReadyGate({ viewerId, children }: { viewerId?: string | null; children: ReactNode }) {
+export default function TeamReadyGate({
+  viewerId,
+  accountCreatedAt,
+  children,
+}: { viewerId?: string | null; accountCreatedAt?: string | null; children: ReactNode }) {
+  // Kun en ny konto (under et døgn) uden markør på denne enhed tjekkes; alle
+  // andre spillere går lige igennem til spillet som før.
   const [phase, setPhase] = useState<Phase>(() =>
-    !viewerId || hasTeamReadyMarker(safeLocalStorage(), viewerId) ? "ready" : "checking");
+    !viewerId
+      || !isNewAccount(accountCreatedAt, Date.now())
+      || hasTeamReadyMarker(safeLocalStorage(), viewerId) ? "ready" : "checking");
   const [progress, setProgress] = useState<TeamSetupProgress | null>(null);
   const [finished, setFinished] = useState(false);
   const [prefill, setPrefill] = useState({ teamName: "", managerName: "" });
@@ -53,8 +62,16 @@ export default function TeamReadyGate({ viewerId, children }: { viewerId?: strin
   useEffect(() => {
     if (phase === "ready") return undefined;
     let cancelled = false;
-    const startedAt = performance.now();
-    const pastHardCap = () => performance.now() - startedAt > TEAM_SETUP_HARD_CAP_MS;
+    // Selvstændigt loft (Codex P1): frigiver spillet, også mens et database- eller
+    // API-kald stadig hænger. Alt herefter i effekten ser `cancelled` og bailer.
+    // Slås fra, når spilleren står i SetupWizard (de skal kunne skrive i fred).
+    let deadline: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      if (cancelled) return;
+      cancelled = true;
+      console.warn("[team-ready-gate] hard cap reached, showing the game");
+      setPhase("ready");
+    }, TEAM_SETUP_HARD_CAP_MS);
+    const clearDeadline = () => { if (deadline) { clearTimeout(deadline); deadline = null; } };
     const sleep = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
 
     const finish = (userId: string, complete: boolean) => {
@@ -62,11 +79,17 @@ export default function TeamReadyGate({ viewerId, children }: { viewerId?: strin
       // Markøren skrives kun når holdet faktisk er klar; et fail-open efter
       // loftet giver næste besøg samme tjek igen.
       if (complete) writeTeamReadyMarker(safeLocalStorage(), userId);
+      clearDeadline();
       setPhase("ready");
     };
+    const toWizard = () => {
+      if (cancelled) return;
+      clearDeadline();
+      setPhase("wizard");
+    };
 
-    // Læser fremskridtet igen og igen, til `isDone` siger stop, loftet nås, eller
-    // komponenten forsvinder.
+    // Læser fremskridtet igen og igen, til `isDone` siger stop, eller loftet /
+    // afmonteringen sætter `cancelled`.
     async function pollUntil(userId: string, isDone: (p: TeamSetupProgress | null) => boolean) {
       let last: TeamSetupProgress | null = null;
       for (;;) {
@@ -75,7 +98,6 @@ export default function TeamReadyGate({ viewerId, children }: { viewerId?: strin
         if (cancelled) return { progress: last, done: false };
         if (next) { last = next; setProgress(next); }
         if (isDone(next)) return { progress: last, done: true };
-        if (pastHardCap()) return { progress: last, done: false };
         await sleep(TEAM_SETUP_POLL_MS);
       }
     }
@@ -89,7 +111,7 @@ export default function TeamReadyGate({ viewerId, children }: { viewerId?: strin
     async function run() {
       const { data: { session } } = await supabase.auth.getSession();
       if (cancelled) return;
-      if (!session) { setPhase("ready"); return; }
+      if (!session) { finish("", false); return; }
       const userId = session.user.id;
       const meta = (session.user.user_metadata || {}) as Record<string, unknown>;
       const metaTeamName = String(meta.team_name ?? "").trim();
@@ -151,7 +173,11 @@ export default function TeamReadyGate({ viewerId, children }: { viewerId?: strin
           }
         })();
 
-        const result = await pollUntil(userId, (p) => putSettled || (Boolean(p) && isTeamSetupComplete(p, Date.now())));
+        // Codex P1: serveren gør mere efter sponsoren (akademi, AI-fyld, kalender
+        // for en sovende pulje, ungdomsgrupper). Siderne cacher fx puljens
+        // kalender, så spillet vises først, når vores egen PUT har svaret.
+        // Loftet ovenfor er fallback, hvis svaret aldrig kommer.
+        const result = await pollUntil(userId, () => putSettled);
         if (cancelled) return;
         if (putSettled && !putOk && !(result.progress && isTeamSetupComplete(result.progress, Date.now()))) {
           // Fejlede (fx holdnavnet blev taget): findes der alligevel et hold med
@@ -159,7 +185,7 @@ export default function TeamReadyGate({ viewerId, children }: { viewerId?: strin
           const after = await readTeamSetupProgress(supabase, userId).catch(() => null);
           if (cancelled) return;
           if (after?.team) { finish(userId, false); return; }
-          setPhase("wizard");
+          toWizard();
           return;
         }
         if (putSettled) {
@@ -168,22 +194,22 @@ export default function TeamReadyGate({ viewerId, children }: { viewerId?: strin
           if (cancelled) return;
           if (final) setProgress(final);
         }
-        const complete = result.done;
+        const complete = result.done && putOk;
         await showLastTick(complete);
         finish(userId, complete);
         return;
       }
 
       // Hold uden navne, eller ingen metadata at oprette fra.
-      setPhase("wizard");
+      toWizard();
     }
 
     run().catch((err) => {
       // Aldrig en evig skærm: ved en uventet fejl vises spillet.
       console.warn("[team-ready-gate] setup check failed", err);
-      if (!cancelled) setPhase("ready");
+      if (!cancelled) { clearDeadline(); setPhase("ready"); }
     });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; clearDeadline(); };
     // Kører én gang pr. montering; fasen styres herinde.
   }, []);
 

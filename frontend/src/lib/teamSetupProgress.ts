@@ -25,6 +25,19 @@ export const SPONSOR_GRACE_MS = 25_000;
  */
 export const TEAM_SETUP_HARD_CAP_MS = 45_000;
 
+/**
+ * Kun konti yngre end dette kan møde klar-skærmen. Alle andre spillere går lige
+ * igennem, præcis som før (ingen ekstra ventetid, ingen ny loader).
+ */
+export const NEW_ACCOUNT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** Er kontoen ny nok til, at holdet kan mangle eller være under oprettelse? */
+export function isNewAccount(accountCreatedAt: string | null | undefined, nowMs: number): boolean {
+  const createdMs = Date.parse(accountCreatedAt ?? "");
+  if (!Number.isFinite(createdMs)) return false;
+  return nowMs - createdMs <= NEW_ACCOUNT_WINDOW_MS;
+}
+
 /** Hvor ofte klar-skærmen læser fremskridtet. */
 export const TEAM_SETUP_POLL_MS = 800;
 

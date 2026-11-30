@@ -27,9 +27,26 @@ import AuthLoading from "./components/ui/AuthLoading.tsx";
 // SDK'er i main-bundlen. Analytics-komponenterne er allerede consent-gated så ingen
 // netværkskald før samtykke; lazy-load tager dem også ud af cold-start payload.
 import I18nReadyGate from "./components/I18nReadyGate.jsx"; // #3697
+import { isNewAccount, hasTeamReadyMarker, safeLocalStorage } from "./lib/teamSetupProgress.ts"; // #8940
 const Layout = lazy(() => import("./components/Layout"));
-// #8940: klar-skærmen for nye managere står over Layout (lazy som Layout).
+// #8940: klar-skærmen for nye managere står over Layout. Kun en ny konto (under
+// et døgn) uden markør på enheden henter gate-chunken; alle andre spillere får
+// Layout direkte, præcis som før (ingen ekstra lazy-trin foran spillet).
 const TeamReadyGate = lazy(() => import("./components/TeamReadyGate.tsx"));
+
+/** @param {{ session: import("@supabase/supabase-js").Session | null | undefined }} props */
+function ManagerShell({ session }) {
+  const viewerId = session?.user?.id;
+  const [gated] = useState(() => Boolean(viewerId)
+    && isNewAccount(session?.user?.created_at, Date.now())
+    && !hasTeamReadyMarker(safeLocalStorage(), viewerId));
+  if (!gated) return <Layout viewerId={viewerId} />;
+  return (
+    <TeamReadyGate viewerId={viewerId} accountCreatedAt={session?.user?.created_at}>
+      <Layout viewerId={viewerId} />
+    </TeamReadyGate>
+  );
+}
 const ClarityIntegration = lazy(() => import("./lib/clarityIntegration.jsx"));
 const WebVitalsIntegration = lazy(() => import("./lib/webVitalsIntegration.jsx"));
 const VercelAnalyticsIntegration = lazy(() => import("./lib/vercelAnalyticsIntegration.jsx"));
@@ -330,7 +347,7 @@ export default function App({ initialSession = undefined }) {
           {/* App-flader: pathless protected layout-route — URL'erne (/dashboard, /riders ...)
               er uændrede, men "/" er ikke længere forælder, så landing kan eje roden. */}
           <Route element={
-            <ProtectedRoute session={session}><TeamReadyGate viewerId={session?.user?.id}><Layout viewerId={session?.user?.id} /></TeamReadyGate></ProtectedRoute>
+            <ProtectedRoute session={session}><ManagerShell session={session} /></ProtectedRoute>
           }>
             <Route path="dashboard" element={<Suspense fallback={<RouteFallback />}><DashboardPage /></Suspense>} />
             <Route path="riders" element={<RidersPage />} />

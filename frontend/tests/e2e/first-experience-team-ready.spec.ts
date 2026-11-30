@@ -1,3 +1,4 @@
+import type { Route } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, json, login, stabilizePage, TEST_TEAM, TEST_USER } from "./fixtures.js";
 
@@ -8,6 +9,8 @@ import { installNetworkMocks, json, login, stabilizePage, TEST_TEAM, TEST_USER }
 
 const NEW_USER = {
   ...TEST_USER,
+  // Kontoen er lige oprettet (bekræftet 15:11:10), så gaten tjekker holdet.
+  created_at: "2026-11-30T15:10:17.000Z",
   user_metadata: { ...(TEST_USER.user_metadata || {}), team_name: "Testhold", manager_name: "Test Manager" },
 };
 
@@ -25,14 +28,21 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/auth/v1/user**", (route) => json(route, NEW_USER));
 });
 
+// Fast tidslinje (AGENTS.md: tests læser aldrig vægur). Browserens ur står fast
+// 7 s efter holdets oprettelse, så alders-tjekkene i gaten er deterministiske.
+const TEAM_CREATED_AT = "2026-11-30T15:11:13.000Z";
+const SQUAD_ALLOCATED_AT = "2026-11-30T15:11:17.000Z";
+const BROWSER_NOW = new Date("2026-11-30T15:11:20.000Z");
+
 test("new manager sees one calm ready screen, then the dashboard without a reload (#8940)", async ({ page }) => {
+  await page.clock.setFixedTime(BROWSER_NOW);
   const state = { created: false, squad: false, sponsor: false };
   const team = () => ({
     ...TEST_TEAM,
     name: "Testhold",
     manager_name: "Test Manager",
-    created_at: new Date().toISOString(),
-    starter_squad_allocated_at: state.squad ? new Date().toISOString() : null,
+    created_at: TEAM_CREATED_AT,
+    starter_squad_allocated_at: state.squad ? SQUAD_ALLOCATED_AT : null,
   });
   let dashboardCallsBeforeReady = 0;
 
@@ -45,7 +55,7 @@ test("new manager sees one calm ready screen, then the dashboard without a reloa
     }
     return route.fallback();
   });
-  const headCount = (n) => (route) => route.fulfill({
+  const headCount = (n: number) => (route: Route) => route.fulfill({
     status: 200,
     headers: { "Content-Range": n > 0 ? `0-${n - 1}/${n}` : "*/0", "Access-Control-Expose-Headers": "Content-Range" },
     contentType: "application/json",
@@ -62,8 +72,8 @@ test("new manager sees one calm ready screen, then the dashboard without a reloa
     });
   }
 
-  let releasePut;
-  const putReleased = new Promise((resolve) => { releasePut = resolve; });
+  let releasePut: () => void = () => {};
+  const putReleased = new Promise<void>((resolve) => { releasePut = resolve; });
   await page.route("**/api/teams/my", async (route) => {
     if (route.request().method() !== "PUT") return route.fallback();
     state.created = true;
@@ -76,7 +86,7 @@ test("new manager sees one calm ready screen, then the dashboard without a reloa
   const heading = page.getByRole("heading", { name: "Gør Testhold klar" });
   await expect(heading).toBeVisible();
   // Markør på vinduet: forsvinder den, er siden blevet genindlæst.
-  await page.evaluate(() => { window.__czNoReload = true; });
+  await page.evaluate(() => { (window as unknown as { __czNoReload?: boolean }).__czNoReload = true; });
 
   // Trinene hakkes af efterhånden som data findes, mens dashboardet ikke findes.
   await expect(page.locator('[data-step="team"]')).toHaveAttribute("data-state", "done");
@@ -91,5 +101,5 @@ test("new manager sees one calm ready screen, then the dashboard without a reloa
   await expect(heading).toBeHidden();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.locator("aside").first()).toBeAttached();
-  expect(await page.evaluate(() => window.__czNoReload === true)).toBe(true);
+  expect(await page.evaluate(() => (window as unknown as { __czNoReload?: boolean }).__czNoReload === true)).toBe(true);
 });

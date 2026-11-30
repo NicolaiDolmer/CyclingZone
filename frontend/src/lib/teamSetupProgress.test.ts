@@ -9,6 +9,8 @@ import {
   readTeamSetupProgress,
   hasTeamReadyMarker,
   writeTeamReadyMarker,
+  isNewAccount,
+  NEW_ACCOUNT_WINDOW_MS,
 } from "./teamSetupProgress.ts";
 
 const NOW = Date.parse("2026-11-30T15:11:20Z");
@@ -109,4 +111,11 @@ test("ready marker is per user and survives blocked storage", () => {
   assert.equal(hasTeamReadyMarker(blocked, "u1"), false);
   assert.doesNotThrow(() => writeTeamReadyMarker(blocked, "u1"));
   assert.equal(hasTeamReadyMarker(storage, null), false);
+});
+
+test("only accounts younger than a day can meet the ready screen", () => {
+  assert.equal(isNewAccount(createdAgo(60_000), NOW), true);
+  assert.equal(isNewAccount(createdAgo(NEW_ACCOUNT_WINDOW_MS + 1), NOW), false);
+  assert.equal(isNewAccount(null, NOW), false);
+  assert.equal(isNewAccount("not a date", NOW), false);
 });
