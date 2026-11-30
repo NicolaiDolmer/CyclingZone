@@ -5,16 +5,17 @@
 // Designplan (TASTE.md + BRAND_BRIEF; marketing-fladen er light/"chalk"):
 //   - Ét display-element: Bebas kun på H1. Sektionsoverskrifter er Inter Tight
 //     (stram, 600-700), brødtekst DM Sans, tal tabulære.
-//   - Billedsproget er spillet selv: ægte, beskårne udsnit fra et rigtigt hold og
-//     en rigtig etape (Bad At Names, Vuelta al Alto Aragón etape 6, taget 15/10),
-//     vist i spillets lyse tema (ejer 15/10: lys side = lyse billeder). Ingen mock, intet
-//     redigeret, ingen stock, ingen gradienter, ingen skygger (hairline + 5 px).
+//   - Billedsproget er spillet selv: hele skærmbilleder fra den live app (sæson 6,
+//     taget 30/11) i spillets lyse tema (ejer 15/10: lys side = lyse billeder), vist som
+//     en almindelig spiller ser dem. Kontonavne og økonomifelter er maskeret, antal
+//     online og rullebjælker skjult. Ingen mock, ingen stock, ingen gradienter, ingen
+//     skygger (hairline + 5 px).
 //   - Guld er rationeret: kun "Create your team" (top, kom i gang, afslutning;
 //     aldrig to på samme skærm). Ingen guld-tal, ingen bjælker.
 //   - Discord (ejer 20/10): sekundær knap ved siden af guld-knappen i toppen og en
 //     rigtig knap i "Made by one person". Aldrig guld.
-//   - Mobil: tekst og knap før billedet; telefon-udsnit (taget ved 520 px, så
-//     spillets tidsgab ikke skæres af) via <picture>, desktop-udsnit fra 768 px.
+//   - Mobil: tekst og knap før billedet; telefonbilleder (390x550 i 2x)
+//     via <picture>, desktopbilleder (1120x740 i 2x) fra 768 px.
 //   - Kun links der virker uden konto (app-siderne help/rules/pro kræver login).
 
 import { makeT, type Dict } from "@/lib/t";
@@ -37,18 +38,18 @@ const PATHS = {
   privacy: { en: `${APP}/privacy-policy`, da: `${APP}/privatlivspolitik` },
 } as const;
 
-// Billedernes egne mål (2x-udsnit), så browseren reserverer pladsen (ingen CLS).
+// Billedernes egne mål, så browseren reserverer pladsen (ingen CLS).
 // Hvert sprog har sine egne billeder, så /da viser spillet på dansk.
 const SHOTS = {
   en: {
-    team: { d: ["/landing/team-desktop.webp", 1735, 1222], m: ["/landing/team-mobile.webp", 1040, 1240] },
-    plan: { d: ["/landing/plan-desktop.webp", 1965, 905], m: ["/landing/plan-mobile.webp", 1022, 1000] },
-    result: { d: ["/landing/result-desktop.webp", 1400, 1071], m: ["/landing/result-mobile.webp", 976, 1445] },
+    team: { d: ["/landing/team-desktop-v2.webp", 1120, 740], m: ["/landing/team-mobile-v2.webp", 390, 550] },
+    plan: { d: ["/landing/plan-desktop-v2.webp", 1120, 740], m: ["/landing/plan-mobile-v2.webp", 390, 550] },
+    result: { d: ["/landing/result-desktop-v2.webp", 1120, 740], m: ["/landing/result-mobile-v2.webp", 390, 550] },
   },
   da: {
-    team: { d: ["/landing/team-desktop-da.webp", 1735, 1222], m: ["/landing/team-mobile-da.webp", 1040, 1240] },
-    plan: { d: ["/landing/plan-desktop-da.webp", 1965, 905], m: ["/landing/plan-mobile-da.webp", 1022, 1000] },
-    result: { d: ["/landing/result-desktop-da.webp", 1400, 1071], m: ["/landing/result-mobile-da.webp", 976, 1445] },
+    team: { d: ["/landing/team-desktop-da-v2.webp", 1120, 740], m: ["/landing/team-mobile-da-v2.webp", 390, 550] },
+    plan: { d: ["/landing/plan-desktop-da-v2.webp", 1120, 740], m: ["/landing/plan-mobile-da-v2.webp", 390, 550] },
+    result: { d: ["/landing/result-desktop-da-v2.webp", 1120, 740], m: ["/landing/result-mobile-da-v2.webp", 390, 550] },
   },
 } as const;
 
