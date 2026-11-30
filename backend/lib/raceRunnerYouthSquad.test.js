@@ -160,6 +160,20 @@ test("#5645 startfelt: committede entries krydses mod løbets trup (senior i U23
   for (let i = 0; i < 6; i++) assert.ok(ids.includes(`t1-u23${i}`), `U23-rytter t1-u23${i} blev tabt`);
 });
 
+// #8931: et parkeret hold mister sin U23-plads (FK = null) efter at være tilmeldt et
+// ikke-startet løb. Dets committede rækker starter ikke, heller ikke uden autofyld.
+test("#8931 startfelt: et hold uden U23-plads starter ikke, selv med committede entries", async () => {
+  const state = youthState();
+  const race = { id: "raceU", race_type: "single", season_id: "s1", league_division_id: 10, squad: "u23" };
+  state.race_entries = [
+    ...Array.from({ length: 6 }, (_, i) => ({ race_id: "raceU", team_id: "t1", rider_id: `t1-u23${i}`, race_role: i === 0 ? "captain" : "helper" })),
+    ...Array.from({ length: 6 }, (_, i) => ({ race_id: "raceU", team_id: "t2", rider_id: `t2-u23${i}`, race_role: i === 0 ? "captain" : "helper" })),
+  ];
+  const entrants = await loadEntrantsForRace({ supabase: makeSupabase(state), race, stages, persist: false, allowAutofill: false });
+  const teams = [...new Set(entrants.map((e) => e.team_id))];
+  assert.deepEqual(teams, ["t1"], "holdet uden pulje-FK er ikke i feltet");
+});
+
 test("#5645 resolveRaceSquad: bærer race-objektet squad, slås intet op", async () => {
   let queried = false;
   const supabase = { from() { queried = true; throw new Error("ingen opslag forventet"); } };

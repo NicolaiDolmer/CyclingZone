@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748 · slet `backup_7401_20261101_riders`, `backup_7488_20261102_riders`, `backup_7508_20261102_notif_ids` (forfaldne) · slet `backup_5902_20261112_*` ~26/11 · slet `backup_8078/8080/8099_20261113_*` ~27/11.
 >
-> **🎯 Next action (man 30/11):** ✅ **Træning S6 live** (#8915 `c0c3a579`, note 7.540): højst 5 pr. dato, design A; prod-bevis 08:11 (løbsdag 1-5), Sentry BQ stille. Efter kl. 20: tjek sweep for alle hold. **Kø (ejer-go/grøn gate):** #8918 #8919 #8920 #8859 #8743. **#8917** kalendervagt: Fable PASS → konflikt → markør → kø. **#8701** nye billeder uden admin. #8386 lukket. **Tændt 29/11:** `hilly_selection_8799`, `training_peak_from_ticks_6490`, `prognosis_trend_8604` (top dæmpes, #8604). **Mandag også:** ungdomsfelter (117 af 198) + #8024 + #7715-valg + #7866/#8458 (tjek om designet) · #8827 med ejeren · stash'erne · #8679-tal + #8910 · Dependabot #8843 (build rød) · billeder #8859 #8670 #8740 #8743 #8701 · mail 1+2 efter første løb · ~11:05 H3.
+> **🎯 Next action (30/11 aften):** **Følg til dørs** ([#8719](https://github.com/NicolaiDolmer/CyclingZone/issues/8719#issuecomment-7279172427)). Tilbage: #8931-reparation (ejer gav "kør"; klassifikatoren blokerede Claude, ejeren kører `--apply --owner-go` selv) → Claude post-verificerer (AI-hold ≥ 6) → S6-mail: ejeren tjekker 6 testmails → modtagerantal → ejerens "send" → #8941 klar-skærm (ejer "merge", egen session) → W1 v2 beta-patch note → #8936 (langsigtet, efter #8935). 10x-spor kører (#8944): CI-analyse, merge-sikkerhed, arbejdsregler, slop-gate. Nyt: #8945 hastighed. Merget 30/11: … #8938 #8937 #8883 #8943 #8935.
 >
-> **🤖 Working agent:** Claude (DOLMERPC) 30/11, merge-kø + #8917 i gang.
+> **🤖 Working agent:** Claude (følg til dørs 30/11, merge-kø kører).
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 

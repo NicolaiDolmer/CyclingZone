@@ -1,5 +1,125 @@
 export const PATCHES = [
 {
+  "version": "7.547",
+  "date": "2026-11-30",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Calendar",
+      "area": "races",
+      "en": {
+        "title": "Youth stage races in Season 6",
+        "body": "Junior and U23 riders get their own short stage races this season. Junior stage races have one time trial, on the last stage."
+      },
+      "da": {
+        "title": "Etapeløb for ungdom i sæson 6",
+        "body": "Junior- og U23-ryttere får deres egne korte etapeløb i denne sæson. Junior-etapeløbene har én enkeltstart, på sidste etape."
+      },
+      "refs": [
+        8836
+      ]
+    }
+  ]
+},
+{
+  "version": "7.546",
+  "date": "2026-11-30",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Race page",
+      "area": "races",
+      "en": {
+        "title": "Climb details on every stage profile",
+        "body": "Under the route on the race page you now see each climb: category, length, average gradient and km to the finish. Tap a row to find it on the profile. The planning page also lists cobbled and gravel sectors."
+      },
+      "da": {
+        "title": "Stigningsdetaljer på alle etapeprofiler",
+        "body": "Under ruten på løbssiden ser du nu hver stigning: kategori, længde, gennemsnit og km til mål. Tryk på en række for at finde den på profilen. Planlægningssiden viser også brosten og grus."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+},
+{
+  "version": "7.545",
+  "date": "2026-11-30",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Race film",
+      "area": "races",
+      "en": {
+        "title": "Split times in the race story",
+        "body": "Split times now show as lines in the race story at each climb and intermediate sprint: who led and where your best rider was. They replace the table under the race film."
+      },
+      "da": {
+        "title": "Mellemtider i referatet",
+        "body": "Mellemtiderne står nu som linjer i referatet ved hver top og mellemspurt: hvem der førte, og hvor din bedste rytter lå. De afløser tabellen under løbsfilmen."
+      },
+      "refs": [
+        8343
+      ]
+    }
+  ]
+},
+{
+  "version": "7.544",
+  "date": "2026-11-30",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Profiles",
+      "area": "mobile",
+      "en": {
+        "title": "Easier Back button on profiles",
+        "body": "The Back button on rider and team profiles is easier to tap on your phone."
+      },
+      "da": {
+        "title": "Nemmere Tilbage-knap på profiler",
+        "body": "Tilbage-knappen på rytter- og holdprofiler er nemmere at ramme på telefonen."
+      },
+      "refs": [
+        8073
+      ]
+    }
+  ]
+},
+{
+  "version": "7.543",
+  "date": "2026-11-30",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "market",
+      "en": {
+        "title": "You remember riders who left",
+        "body": "After you sell or release a rider, you keep his potential estimate for the rest of the season. After that, your scout's confidence drops one step per season. The same applies to riders you have scouted."
+      },
+      "da": {
+        "title": "Du husker ryttere, der har forladt holdet",
+        "body": "Når du sælger eller frigiver en rytter, beholder du skønnet over hans potentiale resten af sæsonen. Derefter falder spejderens sikkerhed ét trin pr. sæson. Det samme gælder ryttere, du har scoutet."
+      },
+      "refs": [
+        7455
+      ]
+    }
+  ]
+},
+{
   "version": "7.542",
   "date": "2026-11-30",
   "changes": [
@@ -58,12 +178,12 @@ export const PATCHES = [
       "topic": "Training",
       "area": "training",
       "en": {
-        "title": "Training works again",
-        "body": "Evening training and Train now failed on the first days of Season 6. Fixed: every evening gives the usual five sessions again."
+        "title": "Train now works again",
+        "body": "Train now failed this morning for a few teams on the first day of Season 6. It is fixed, so press it again if it failed for you. Evening training runs as usual."
       },
       "da": {
-        "title": "Træningen virker igen",
-        "body": "Aftenens træning og Træn nu fejlede i de første dage af sæson 6. Rettet: hver aften giver igen de sædvanlige fem omgange."
+        "title": "Træn nu virker igen",
+        "body": "Træn nu fejlede i morges for nogle hold på sæson 6's første dag. Det er rettet, så tryk igen, hvis det fejlede for dig. Aftenens træning kører som normalt."
       },
       "refs": [
         8719
@@ -1110,17 +1230,16 @@ export const PATCHES = [
     {
       "category": "improved",
       "audience": "player",
-      "rollout": "beta",
-      "flag": "race_page_v6",
+      "rollout": "live",
       "topic": "Tactics",
       "area": "tactics",
       "en": {
         "title": "One line per rider on your phone",
-        "body": "On the new race page, tactics on a phone now show one line per rider with Easy, Normal and Hard written out, so you can set the whole team without opening anything. The team plan and Chase the break each open a sheet from the bottom. You can sort the riders by role, route match, rating, form or fatigue. Tap a rider to see all his orders and step to the next one without closing the sheet. Save stays at the bottom, and a thin bar tells you when another stage has changes you have not saved. The computer view is unchanged."
+        "body": "On the race page, tactics on a phone now show one line per rider with Easy, Normal and Hard written out, so you can set the whole team without opening anything. The team plan and Chase the break each open a sheet from the bottom. You can sort the riders by role, route match, rating, form or fatigue. Tap a rider to see all his orders and step to the next one without closing the sheet. Save stays at the bottom, and a thin bar tells you when another stage has changes you have not saved. The computer view is unchanged."
       },
       "da": {
         "title": "Én linje pr. rytter på telefonen",
-        "body": "På den nye løbsside viser taktikken på telefonen nu én linje pr. rytter med Let, Normal og Hård skrevet ud, så du kan sætte hele holdet uden at åbne noget. Holdets plan og jagten på udbruddet åbner hver et ark fra bunden. Du kan sortere rytterne efter rolle, rutematch, rating, form eller træthed. Tryk på en rytter for at se alle hans ordrer, og gå videre til den næste uden at lukke arket. Gem står fast i bunden, og en tynd bjælke siger, når en anden etape har ændringer, du ikke har gemt. Computervisningen er uændret."
+        "body": "På løbssiden viser taktikken på telefonen nu én linje pr. rytter med Let, Normal og Hård skrevet ud, så du kan sætte hele holdet uden at åbne noget. Holdets plan og jagten på udbruddet åbner hver et ark fra bunden. Du kan sortere rytterne efter rolle, rutematch, rating, form eller træthed. Tryk på en rytter for at se alle hans ordrer, og gå videre til den næste uden at lukke arket. Gem står fast i bunden, og en tynd bjælke siger, når en anden etape har ændringer, du ikke har gemt. Computervisningen er uændret."
       },
       "refs": [
         8386

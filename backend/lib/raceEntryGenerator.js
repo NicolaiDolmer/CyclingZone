@@ -574,7 +574,7 @@ export async function runRaceEntryGenerator({
   // #5645: ungdomspuljernes kolonner hentes kun når der er ungdomsløb i spil.
   const { data: allTeams, error: teamErr } = await supabase
     .from("teams").select(youthSquadsInPlay.length
-      ? "id, is_ai, pending_removal_at, is_test_account, is_frozen, league_division_id, u23_league_division_id, junior_league_division_id, user_id"
+      ? "id, is_ai, pending_removal_at, is_test_account, is_frozen, parked_at, league_division_id, u23_league_division_id, junior_league_division_id, user_id"
       : "id, is_ai, pending_removal_at, is_test_account, is_frozen, league_division_id, user_id")
     .or("is_test_account.is.null,is_test_account.eq.false");
   if (teamErr) throw new Error(`teams: ${teamErr.message}`);
@@ -634,6 +634,10 @@ export async function runRaceEntryGenerator({
   const trainOnlyKeys = youthSquadsInPlay.length ? await loadOptedOutKeys(supabase) : new Set();
   for (const t of eligibleTeams) {
     addTeamToPool(t.league_division_id ?? null, t);
+    // #8931: et parkeret hold har ingen ungdomsplads, heller ikke hvis en gammel
+    // gruppe-FK hænger ved (parkering ryddede før kun seniordivisionen). Uden dette
+    // late-fyldte sweepen parkerede hold ind i ungdomsløb, de aldrig skulle køre.
+    if (t.parked_at != null) continue;
     for (const squad of youthSquadsInPlay) {
       const poolId = teamPoolIdForSquad(t, squad);
       if (poolId == null || trainOnlyKeys.has(optOutKey(t.id, squad))) continue;
