@@ -20,7 +20,7 @@ import { YOUTH_SEAT_SQUADS, isStartableCount, loadStartableYouthCounts } from ".
  * PURE: split the short races into the ones the press can cost (`shortRaces`) and the
  * ones the squad can never field (`cannotStartRaceIds`). Senior races and races without a
  * known count stay warned about (fail toward the warning).
- * @param {{ shortRaces: Array<{id:string}>, squadByRace: Map<string,string>, counts: {u23:number, junior:number} | null }} args
+ * @param {{ shortRaces: Array<{id:string, startsShort?:boolean}>, squadByRace: Map<string,string>, counts: {u23:number, junior:number} | null }} args
  */
 export function splitShortRacesByStartFloor({ shortRaces, squadByRace, counts }) {
   const keep = [];
@@ -28,7 +28,9 @@ export function splitShortRacesByStartFloor({ shortRaces, squadByRace, counts })
   for (const race of shortRaces ?? []) {
     const squad = squadByRace.get(race.id);
     const youth = YOUTH_SEAT_SQUADS.includes(squad);
-    if (youth && counts && !isStartableCount(counts[squad] ?? 0)) cannotStartRaceIds.push(race.id);
+    // Rule B (#6740): a team that had the floor and lost it to injuries still starts short
+    // (`startsShort`); that warning stays, the race is not "never started".
+    if (youth && counts && !race.startsShort && !isStartableCount(counts[squad] ?? 0)) cannotStartRaceIds.push(race.id);
     else keep.push(race);
   }
   return { shortRaces: keep, cannotStartRaceIds };

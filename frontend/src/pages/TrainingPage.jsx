@@ -667,6 +667,8 @@ export default function TrainingPage() {
   const [runError, setRunError] = useState(null);
   // #6740: ask before a Train now press that costs one of today's race starts.
   const [confirmTrainNow, setConfirmTrainNow] = useState(false);
+  // #8933: the read-only check right before a press; the button waits for it.
+  const [trainNowChecking, setTrainNowChecking] = useState(false);
   // #7737 part 3: the instant dialog on its own (no short-race warning), so it gets its own title and button.
   const instantOnly = trainNowInstantConfirm(trainNow.status) && trainNow.status.shortRaces.length === 0;
 
@@ -869,7 +871,9 @@ export default function TrainingPage() {
     if (trainNow.status.enabled) {
       // #8933: the read-only check runs again right before the press (the page may be hours old),
       // so the question names exactly the races the press can cost now.
-      const fresh = (await trainNow.reload()) ?? trainNow.status;
+      setTrainNowChecking(true);
+      let fresh;
+      try { fresh = (await trainNow.reload()) ?? trainNow.status; } finally { setTrainNowChecking(false); }
       if (trainNowNeedsConfirm(fresh)) { setConfirmTrainNow(true); return; }
       // #6740: the server re-checks at the press; something changed since the page loaded.
       const pressed = await trainNow.press();
@@ -1431,7 +1435,7 @@ export default function TrainingPage() {
   // #6523: linjen "Set today's day for ..." — intet markeret = alle i visningen.
   const bulkScope = resolveBulkScope(selected, filterIds, selectableRiders.map((r) => r.id));
   const runTodayLabel = trainNow.running ? t("trainNow.running")
-    : running || trainNow.pressing ? t("loading")
+    : running || trainNow.pressing || trainNowChecking ? t("loading")
     : trainNow.status.enabled ? t("trainNow.button") : (dayClose ? t("runDayNow") : t("trainToday"));
   const primaryLabel = primaryAction.kind === "setDays"
     ? t("primary.setDays", { n: primaryAction.riders })
@@ -1801,7 +1805,7 @@ export default function TrainingPage() {
           // Kun optaget mens kørslen eller en mængde-ændring står på; ellers er
           // knappen aldrig grå (Clarity: den grå "Train today" var en af sidens
           // største kilder til døde klik).
-          disabled={running || trainNow.pressing || trainNow.running || bulkApplying}
+          disabled={running || trainNow.pressing || trainNowChecking || trainNow.running || bulkApplying}
           loading={trainNow.running && primaryAction.kind === "run"}
           // min-h-11 = #1602's 44px tryk-mål på telefonen.
           className={isMobile ? "min-h-11 flex-1" : ""}
@@ -1818,7 +1822,7 @@ export default function TrainingPage() {
             size={isMobile ? "md" : "sm"}
             iconLeft={<PlayIcon size={12} aria-hidden="true" />}
             onClick={handleRunToday}
-            disabled={running || trainNow.pressing || trainNow.running || bulkApplying}
+            disabled={running || trainNow.pressing || trainNowChecking || trainNow.running || bulkApplying}
             loading={trainNow.running}
             className={isMobile ? "min-h-11 flex-none" : ""}
             data-testid="training-run-now"
@@ -1853,7 +1857,7 @@ export default function TrainingPage() {
             size="sm"
             iconLeft={<PlayIcon size={12} aria-hidden="true" />}
             onClick={handleRunToday}
-            disabled={running || trainNow.pressing || trainNow.running}
+            disabled={running || trainNow.pressing || trainNowChecking || trainNow.running}
             loading={trainNow.running}
             data-testid="training-run-now"
           >

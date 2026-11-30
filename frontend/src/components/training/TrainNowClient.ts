@@ -39,6 +39,8 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
     const headers = await authHeaders();
     if (!headers || signal?.aborted) return null;
     const res = await apiFetch(PATH, { headers, signal }, { source: "training-train-now" });
+    // #8933 (review): an unconfirmed list never rides along; the press's own re-check then asks.
+    if (!res.ok) cannotStart.current = [];
     if (!res.ok || signal?.aborted) return null;
     const next = parseTrainNowStatus(res.data);
     cannotStart.current = next.cannotStartRaceIds;

@@ -79,3 +79,11 @@ test("loader: a failed read keeps every warning (never hides one by error)", asy
     loadCounts: async () => { throw new Error("boom"); },
   }), { shortRaces: short, cannotStartRaceIds: [] });
 });
+
+test("Rule B (#6740): a race the team starts short after injuries keeps its warning", () => {
+  const short = [{ id: "jun", startsShort: true }];
+  assert.deepEqual(
+    splitShortRacesByStartFloor({ shortRaces: short, squadByRace: SQUADS, counts: { u23: 6, junior: 5 } }),
+    { shortRaces: short, cannotStartRaceIds: [] },
+  );
+});

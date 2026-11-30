@@ -13,7 +13,8 @@ const source = stripTypeScriptTypes(readFileSync(new URL('./TrainNowClient.ts', 
 // The hook runs in its own realm: compare plain copies.
 const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
 type Reply = { ok: boolean; status: number; data: unknown };
-function harness({ statuses, presses }: { statuses: unknown[]; presses: Reply[] }) {
+function harness({ statuses, presses, failStatusAfter = Infinity }: { statuses: unknown[]; presses: Reply[]; failStatusAfter?: number }) {
+  let gets = 0;
   const sent: string[][] = [];
   const states: unknown[] = [];
   let stateIndex = 0;
@@ -31,6 +32,7 @@ function harness({ statuses, presses }: { statuses: unknown[]; presses: Reply[] 
         sent.push(JSON.parse(options.body ?? '{}').confirmedShortRaceIds);
         return presses.shift();
       }
+      if (++gets > failStatusAfter) return { ok: false, status: 500, data: null };
       return { ok: true, status: 200, data: statuses.length > 1 ? statuses.shift() : statuses[0] };
     },
     setTimeout: () => 0, clearTimeout: () => {},
@@ -83,4 +85,20 @@ test('#8933 a second 409 after the retry still asks (never loops)', async () => 
   assert.deepEqual(plain(await h.api.press()), { ok: false, error: 'short_races_confirm' });
   assert.equal(h.sent.length, 2);
   assert.deepEqual(plain(h.status().shortRaces.map((r) => r.id)), ['jun'], 'never an empty question');
+});
+
+test('#8933 a failed check right before the press drops the old cannot-start list (never hides a warning)', async () => {
+  const h = harness({ statuses: [{ ...base, shortRaces: [], cannotStartRaceIds: ['jun'] }], presses: [short(['jun'])], failStatusAfter: 1 });
+  await h.api.reload();
+  assert.equal(await h.api.reload(), null);
+  assert.deepEqual(plain(await h.api.press()), { ok: false, error: 'short_races_confirm' });
+  assert.deepEqual(plain(h.sent), [[]], 'jun is not sent as answered');
+  assert.deepEqual(plain(h.status().shortRaces.map((r) => r.id)), ['jun'], 'the player is asked about jun');
+});
+
+test('#8933 the dialog yes carries the cannot-start races too', async () => {
+  const h = harness({ statuses: [{ ...base, shortRaces: [], cannotStartRaceIds: ['u23'] }], presses: [ok] });
+  await h.api.reload();
+  assert.deepEqual(plain(await h.api.press({ confirmedShortRaceIds: ['senior'] })), { ok: true });
+  assert.deepEqual(plain(h.sent), [['senior', 'u23']]);
 });
