@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   parseArgs, applyRepair, restoreRepair, loadRepairState, buildRepairPlan, summarize,
+  assertNoPriorRiderRepair, assertFloorReached,
 } from "./repairYouthSeats8931.mjs";
 import { seasonReferenceYear } from "../lib/riderSeasonAge.js";
 import { AI_JUNIOR_TARGET } from "../lib/youthSeatPlan.js";
@@ -21,10 +22,11 @@ function makeDb(state) {
     if (op === "is") return v === val;
     if (op === "gte") return v != null && v >= val;
     if (op === "lt") return v != null && v < val;
+    if (op === "like") return v != null && String(v).startsWith(String(val).replace(/%$/, ""));
     return true;
   });
   function builder(table) {
-    const q = { mode: "select", filters: [], patch: null, returning: false };
+    const q = { mode: "select", filters: [], patch: null, returning: false, head: false };
     const rows = () => (state[table] ||= []);
     const run = () => {
       if (q.mode === "select") return rows().filter((r) => match(r, q.filters)).map((r) => ({ ...r }));
@@ -41,7 +43,8 @@ function makeDb(state) {
       return [];
     };
     const api = {
-      select() { if (q.mode !== "select") q.returning = true; return api; },
+      select(_cols, opts) { if (q.mode !== "select") q.returning = true; if (opts?.head) q.head = true; return api; },
+      like(c, v) { q.filters.push(["like", c, v]); return api; },
       eq(c, v) { q.filters.push(["eq", c, v]); return api; },
       neq(c, v) { q.filters.push(["neq", c, v]); return api; },
       in(c, v) { q.filters.push(["in", c, v]); return api; },
@@ -62,7 +65,12 @@ function makeDb(state) {
         for (const r of payload) if (!have.has(key(r))) rows().push({ ...r });
         return Promise.resolve({ error: null });
       },
-      then(resolve, reject) { try { resolve({ data: run(), error: null }); } catch (e) { reject(e); } },
+      then(resolve, reject) {
+        try {
+          const data = run();
+          resolve(q.head ? { data: null, count: data.length, error: null } : { data, error: null });
+        } catch (e) { reject(e); }
+      },
     };
     return api;
   }
@@ -218,4 +226,25 @@ test("#8931 script: restore springer en rytter over der har kørt løb siden", a
   const res = await restoreRepair({ supabase: db, record, apply: true });
   assert.equal(res.ridersSkipped, 1);
   assert.equal(state.riders.find((r) => r.id === raced.riderId).team_id, raced.teamId, "bliver på AI-holdet");
+});
+
+test("#8931 (Codex P2): et løb for en tidligere klub eller sæson stopper ikke tilbagerulningen", async () => {
+  const state = seedState();
+  const db = makeDb(state);
+  let record = null;
+  await applyRepair({ supabase: db, now: NOW, writeRestore: async (rec) => { record = rec; return "r.json"; } });
+  const rider = record.assignments[0];
+  state.races.push({ id: "ROLD", squad: "junior", status: "completed", stages_completed: 3, season_id: "s5" });
+  state.race_entries.push({ race_id: "ROLD", rider_id: rider.riderId, team_id: "old-club", is_auto_filled: true });
+  const res = await restoreRepair({ supabase: db, record, apply: true });
+  assert.equal(res.ridersSkipped, 0);
+  assert.equal(state.riders.find((r) => r.id === rider.riderId).team_id, null, "rullet tilbage til ledig");
+});
+
+test("#8931: rytter-tildelingen køres kun én gang; apply afvises under gulvet", () => {
+  assert.throws(() => assertNoPriorRiderRepair({ priorAssignments: 3, plannedAssignments: 1 }), /allerede kørt/);
+  assert.doesNotThrow(() => assertNoPriorRiderRepair({ priorAssignments: 3, plannedAssignments: 0 }));
+  assert.doesNotThrow(() => assertNoPriorRiderRepair({ priorAssignments: 0, plannedAssignments: 5 }));
+  assert.throws(() => assertFloorReached({ shortfalls: { juniorAiBelowMin: ["aiX"] } }), /under gulvet/);
+  assert.doesNotThrow(() => assertFloorReached({ shortfalls: { juniorAiBelowMin: [] } }));
 });

@@ -231,6 +231,25 @@ async function deleteEntry(supabase, e) {
 }
 
 /**
+ * #8931 (uafhængigt review af #8935): den beskyttede top af puljen regnes af de
+ * ryttere, der er ledige NU. Efter en apply er puljen mindre, så en ny apply
+ * ville kunne udlevere ryttere, der var beskyttet første gang. Rytter-tildeling
+ * køres derfor kun én gang: findes der allerede tildelinger fra reparationen,
+ * afvises en ny tildeling.
+ */
+export function assertNoPriorRiderRepair({ priorAssignments, plannedAssignments }) {
+  if (Number(priorAssignments) > 0 && plannedAssignments > 0) {
+    throw new Error("Rytter-tildelingen fra #8931 er allerede kørt én gang; en ny tildeling afvises (top-beskyttelsen gælder kun første kørsel).");
+  }
+}
+
+/** Ejer 30/11: ingen apply, hvis et AI-hold i en juniorgruppe ender under gulvet. */
+export function assertFloorReached(plan) {
+  const below = plan?.shortfalls?.juniorAiBelowMin?.length ?? 0;
+  if (below > 0) throw new Error(`${below} AI-hold i juniorgrupperne ville ende under gulvet; apply afvises.`);
+}
+
+/**
  * Apply. Skriver restore-filen FØR første skrivning (writeRestore), og læser
  * alt igen bagefter. Genkørsel efter en fuld apply giver 0 skrivninger.
  */
@@ -239,6 +258,11 @@ export async function applyRepair({ supabase, now = new Date(), writeRestore }) 
   const built = await buildRepairPlan({ supabase, state });
   const { plan, stale } = built;
   if (built.writes === 0) return { writes: 0, restoreFile: null, summary: summarize(built), verify: null };
+  const { count: priorAssignments, error: priorError } = await supabase.from("rider_ownership_events")
+    .select("id", { count: "exact", head: true }).like("idempotency_key", "repair_8931:%");
+  if (priorError) throw new Error(`rider_ownership_events: ${priorError.message}`);
+  assertNoPriorRiderRepair({ priorAssignments, plannedAssignments: plan.riderAssignments.length });
+  assertFloorReached(plan);
 
   const teamById = new Map(state.teams.map((t) => [t.id, t]));
   const riderIds = plan.riderAssignments.map((a) => a.riderId);
@@ -288,14 +312,22 @@ export async function verifyAfterApply({ supabase, now = new Date() }) {
   };
 }
 
-async function startedRaceRiderIds(supabase, riderIds) {
+// #8931 (Codex P2 på #8935): kun løb rytteren har kørt for det hold, reparationen
+// gav ham, i reparationens sæson. Ældre løb for en tidligere klub eller sæson
+// tæller ikke, ellers springer tilbagerulningen ham fejlagtigt over.
+export async function startedRaceRiderIds(supabase, { assignedTeam, seasonId }) {
+  const riderIds = [...assignedTeam.keys()];
   const entries = await fetchAllRowsChunkedIn(riderIds, (chunk) => supabase.from("race_entries")
-    .select("race_id, rider_id").in("rider_id", chunk).order("race_id").order("rider_id"));
-  const raceIds = [...new Set(entries.map((e) => e.race_id))];
+    .select("race_id, rider_id, team_id").in("rider_id", chunk).order("race_id").order("rider_id"));
+  const sinceRepair = entries.filter((e) => e.team_id === assignedTeam.get(e.rider_id));
+  const raceIds = [...new Set(sinceRepair.map((e) => e.race_id))];
   const races = await fetchAllRowsChunkedIn(raceIds, (chunk) => supabase.from("races")
-    .select("id, status, stages_completed").in("id", chunk).order("id"));
-  const started = new Set(races.filter((r) => r.status !== "scheduled" || Number(r.stages_completed ?? 0) > 0).map((r) => r.id));
-  return new Set(entries.filter((e) => started.has(e.race_id)).map((e) => e.rider_id));
+    .select("id, season_id, status, stages_completed").in("id", chunk).order("id"));
+  const started = new Set(races
+    .filter((r) => (seasonId == null || r.season_id === seasonId)
+      && (r.status !== "scheduled" || Number(r.stages_completed ?? 0) > 0))
+    .map((r) => r.id));
+  return new Set(sinceRepair.filter((e) => started.has(e.race_id)).map((e) => e.rider_id));
 }
 
 /**
@@ -318,7 +350,7 @@ export async function restoreRepair({ supabase, record, apply = false }) {
   const riderIds = record.riders.map((r) => r.id);
   const current = await fetchAllRowsChunkedIn(riderIds, (chunk) => supabase.from("riders").select("id, team_id").in("id", chunk).order("id"));
   const currentTeam = new Map(current.map((r) => [r.id, r.team_id]));
-  const raced = await startedRaceRiderIds(supabase, riderIds);
+  const raced = await startedRaceRiderIds(supabase, { assignedTeam, seasonId: record.seasonId });
   const ridersToRestore = record.riders.filter((r) => currentTeam.get(r.id) === assignedTeam.get(r.id) && !raced.has(r.id));
   result.riders = ridersToRestore.length;
   result.ridersSkipped = record.riders.length - ridersToRestore.length;

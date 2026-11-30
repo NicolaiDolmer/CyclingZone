@@ -226,7 +226,7 @@ export function planYouthSeatRepair({
   };
 
   const fills = [];
-  const fillSquad = (squad, ordered) => {
+  const fillSquad = (squad, ordered, canSeat = (/** @type {any} */ _team) => true) => {
     const groups = groupsBySquad.get(squad) || [];
     const queue = [...ordered];
     for (;;) {
@@ -235,6 +235,7 @@ export function planYouthSeatRepair({
       open.sort((a, b) => a.starters - b.starters || a.poolIndex - b.poolIndex);
       const g = open[0];
       const team = queue.shift();
+      if (!canSeat(team)) continue;
       g.members.push(team.id);
       g.filled += 1;
       if (isStarter(team, squad)) g.starters += 1;
@@ -244,8 +245,24 @@ export function planYouthSeatRepair({
     return groups.reduce((n, g) => n + Math.max(0, groupSize - g.members.length), 0);
   };
 
-  // Junior først: kandidaten skal kunne nå gulvet med ledige juniorer inden for lofterne.
-  const juniorFeasible = (t) => countOf(t.id, "junior") + juniorRoom(t.id) >= MIN_RACE_ENTRIES;
+  // #8931 ejer 30/11 (Codex P1 på #8935): et AI-hold i en juniorgruppe skal have
+  // mindst MIN_RACE_ENTRIES startbare juniorer. Pladsen gives kun, hvis de manglende
+  // kan RESERVERES blandt de konkrete ledige juniorer, ikke alene ud fra trupplads.
+  // AI-hold der allerede sidder i en juniorgruppe reserverer først.
+  const toFloor = (t) => Math.max(0, MIN_RACE_ENTRIES - countOf(t.id, "junior"));
+  let juniorSupplyLeft = freeJuniorCandidates.length;
+  for (const k of seatAfter.keys()) {
+    if (!k.endsWith("|junior")) continue;
+    const t = teamById.get(k.slice(0, -"|junior".length));
+    if (t && t.is_ai === true && isEligibleAiTeam(t)) juniorSupplyLeft -= Math.min(toFloor(t), juniorRoom(t.id));
+  }
+  const juniorFeasible = (t) => toFloor(t) <= juniorRoom(t.id);
+  const reserveJuniors = (t) => {
+    const needed = toFloor(t);
+    if (needed > juniorSupplyLeft || needed > juniorRoom(t.id)) return false;
+    juniorSupplyLeft -= needed;
+    return true;
+  };
   const juniorCandidates = candidateAi.filter((t) => !hasSeat(t.id, "junior") && juniorFeasible(t));
   const juniorOrdered = [
     ...juniorCandidates.filter((t) => hasSeat(t.id, "u23")),
@@ -255,7 +272,7 @@ export function planYouthSeatRepair({
       Number(isStartableCount(countOf(b.id, "u23"))) - Number(isStartableCount(countOf(a.id, "u23")))
     ) || byId(a.id, b.id)),
   ];
-  const juniorSeatsOpen = fillSquad("junior", juniorOrdered);
+  const juniorSeatsOpen = fillSquad("junior", juniorOrdered, reserveJuniors);
 
   // U23: først de AI-hold der allerede sad i en juniorgruppe, så dem der lige har
   // fået en juniorplads (samme klubber i begge trupper), så de øvrige.
@@ -281,17 +298,24 @@ export function planYouthSeatRepair({
   const given = new Map(juniorAi.map((t) => [t.id, 0]));
   const givenTo = (id) => given.get(id) ?? 0;
   const riderAssignments = [];
-  for (const riderId of freeJuniorCandidates) {
-    /** @type {{ id: string, left: number } | null} */
-    let best = null;
-    for (const t of juniorAi) {
-      const left = (need.get(t.id) ?? 0) - givenTo(t.id);
-      if (left <= 0) continue;
-      if (!best || left > best.left) best = { id: t.id, left };
+  // To runder (ejer 30/11): først op til gulvet for alle, derefter mod målet.
+  // Inden for en runde går rytteren til holdet med størst mangel.
+  const floorNeed = (t) => Math.min(toFloor(t), need.get(t.id) ?? 0);
+  const queue = [...freeJuniorCandidates];
+  for (const capOf of [floorNeed, (t) => need.get(t.id) ?? 0]) {
+    while (queue.length) {
+      /** @type {{ id: string, left: number } | null} */
+      let best = null;
+      for (const t of juniorAi) {
+        const left = capOf(t) - givenTo(t.id);
+        if (left <= 0) continue;
+        if (!best || left > best.left) best = { id: t.id, left };
+      }
+      if (!best) break;
+      const riderId = /** @type {string} */ (queue.shift());
+      given.set(best.id, givenTo(best.id) + 1);
+      riderAssignments.push({ riderId, teamId: best.id });
     }
-    if (!best) break;
-    given.set(best.id, givenTo(best.id) + 1);
-    riderAssignments.push({ riderId, teamId: best.id });
   }
   const juniorAiAfter = juniorAi.map((t) => ({ teamId: t.id, before: countOf(t.id, "junior"), after: countOf(t.id, "junior") + givenTo(t.id) }));
 

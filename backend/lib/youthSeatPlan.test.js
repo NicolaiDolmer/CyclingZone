@@ -51,7 +51,8 @@ test("#8931 plan: parkerede pladser byttes plads for plads i samme gruppe; aktiv
   teams.push(ai("ai1"), ai("ai2"), ai("ai3"));
   const startable = new Map([["ai1", { u23: 8, junior: 6 }], ["ai2", { u23: 7, junior: 4 }], ["ai3", { u23: 6, junior: 0 }]]);
 
-  const plan = planYouthSeatRepair({ pools, teams, startable });
+  const riders = Array.from({ length: 20 }, (_, i) => `r${i}`);
+  const plan = planYouthSeatRepair({ pools, teams, startable, freeJuniorCandidates: riders });
 
   assert.deepEqual(plan.releases.map((r) => `${r.teamId}|${r.squad}`).sort(),
     ["parked1|junior", "parked1|u23", "parked2|junior", "parked2|u23"]);
@@ -90,7 +91,8 @@ test("#8931 plan: AI der kun sidder i én trup tager den anden først; gruppelø
     ["aiU23only", { u23: 8, junior: 1 }], ["aiJonly", { u23: 7, junior: 3 }],
     ["aiFewJ", { u23: 6, junior: 1 }], ["aiManyJ", { u23: 6, junior: 5 }],
   ]);
-  const plan = planYouthSeatRepair({ pools, teams, startable, groupSize: 4 });
+  const riders = Array.from({ length: 30 }, (_, i) => `r${i}`);
+  const plan = planYouthSeatRepair({ pools, teams, startable, freeJuniorCandidates: riders, groupSize: 4 });
   const juniorFills = plan.fills.filter((f) => f.squad === "junior").map((f) => f.teamId);
   assert.deepEqual(juniorFills, ["aiU23only", "aiManyJ", "aiFewJ"], "U23-only først, så flest egne juniorer");
   const u23Fills = plan.fills.filter((f) => f.squad === "u23").map((f) => f.teamId);
@@ -164,8 +166,43 @@ test("#8931 plan: et gruppeløst AI-hold der ikke kan nå gulvet under lofterne 
   const startable = new Map([["aiCapped", { u23: 0, junior: 2 }], ["aiRoom", { u23: 0, junior: 0 }]]);
   const plan = planYouthSeatRepair({
     pools, teams, startable, rosterCounts: new Map([["aiCapped", { total: 58, junior: 2 }]]), groupSize: 1,
+    freeJuniorCandidates: Array.from({ length: 10 }, (_, i) => `r${i}`),
   });
   assert.deepEqual(plan.fills.map((f) => f.teamId), ["aiRoom"]);
+});
+
+test("#8931 ejer 30/11 (Codex P1): for få ledige juniorer giver ingen plads; AI-hold ender aldrig under gulvet", () => {
+  const pools = [pool("J0", "junior", 0)];
+  const teams = [
+    manager("p1", { junior: "J0" }, { parked_at: "2026-11-01T00:00:00Z" }),
+    manager("p2", { junior: "J0" }, { parked_at: "2026-11-01T00:00:00Z" }),
+    ai("aiNeeds6"), ai("aiNeeds4"),
+  ];
+  const startable = new Map([["aiNeeds6", { u23: 0, junior: 0 }], ["aiNeeds4", { u23: 0, junior: 2 }]]);
+  // Kun 5 ledige: nok til aiNeeds4 (mangler 4), ikke også aiNeeds6 (mangler 6).
+  const plan = planYouthSeatRepair({
+    pools, teams, startable, groupSize: 2, freeJuniorCandidates: ["r1", "r2", "r3", "r4", "r5"],
+  });
+  assert.deepEqual(plan.fills.map((f) => f.teamId), ["aiNeeds4"]);
+  assert.deepEqual(plan.shortfalls.juniorAiBelowMin, []);
+  assert.equal(plan.juniorAi.find((r) => r.teamId === "aiNeeds4").after >= MIN_RACE_ENTRIES, true);
+});
+
+test("#8931 ejer 30/11: siddende AI-hold reserverer først; nye pladser får kun det, der er tilbage", () => {
+  const pools = [pool("J0", "junior", 0)];
+  const teams = [
+    ai("aiSeated", { junior: "J0" }),
+    manager("p1", { junior: "J0" }, { parked_at: "2026-11-01T00:00:00Z" }),
+    ai("aiNew"),
+  ];
+  const startable = new Map([["aiSeated", { u23: 0, junior: 1 }], ["aiNew", { u23: 0, junior: 3 }]]);
+  // 6 ledige: aiSeated mangler 5 og reserverer dem; aiNew mangler 3, men kun 1 er tilbage.
+  const plan = planYouthSeatRepair({
+    pools, teams, startable, groupSize: 2, freeJuniorCandidates: ["r1", "r2", "r3", "r4", "r5", "r6"],
+  });
+  assert.deepEqual(plan.fills, []);
+  assert.equal(plan.riderAssignments.filter((a) => a.teamId === "aiSeated").length >= 5, true);
+  assert.deepEqual(plan.shortfalls.juniorAiBelowMin, []);
 });
 
 test("#8931 plan: idempotent - planen anvendt giver en ny plan uden skrivninger", () => {
