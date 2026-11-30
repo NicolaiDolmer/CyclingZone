@@ -269,7 +269,7 @@ function buildNavGroups(t, academyEnabled = false, facilitiesEnabled = false, sc
         // UI'et. Sponsor-forhandlingen laa paa Board-fladen; den har nu sin egen
         // side ved siden af Board — kontrakten for adskillelsen er BOARD_RULES.md §5.
         { to: "/sponsors",       label: t("nav.item.sponsors") },
-        // #8816 (ejer 26/11): Spejder flyttet til Marked, ruten er uændret.
+        // #8816 (ejer 26/11): Spejder stod her før; nu i Marked-gruppen nedenfor (ruten uændret).
         ...facilitiesNavItem(facilitiesEnabled, t),                    // 612
         // #3104 etape C: Personale (~400 sessions) er en fane i Klub nu
         // (/klub?tab=staff) — eget nav-punkt udgik, Klubhus 10 → 9 punkter.
