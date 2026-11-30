@@ -494,11 +494,11 @@
   },
   "onboardingComplete": {
     "title": "You're ready. The basics are done",
-    "body": "All four getting-started steps are checked off. Next phase is building your team across multiple seasons. Deliver on the board's targets and fight for promotion.",
+    "body": "All four steps are complete. Now build your team over the coming seasons: meet the board's targets and go for promotion.",
     "nextLinks": {
       "board": {
         "label": "Board",
-        "desc": "Negotiate 1yr/3yr/5yr plans in parallel"
+        "desc": "Negotiate your 1-year, 3-year and 5-year plans"
       },
       "help": {
         "label": "Help and rules",

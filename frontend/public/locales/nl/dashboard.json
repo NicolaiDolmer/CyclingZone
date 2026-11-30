@@ -494,11 +494,11 @@
   },
   "onboardingComplete": {
     "title": "Je bent klaar. De basis zit erop",
-    "body": "Alle vier de startstappen zijn afgevinkt. De volgende fase is je team over meerdere seizoenen opbouwen. Haal de doelen van het bestuur en vecht voor promotie.",
+    "body": "Alle vier de stappen zijn klaar. Bouw je team nu op over de komende seizoenen: haal de doelen van het bestuur en ga voor promotie.",
     "nextLinks": {
       "board": {
         "label": "Bestuur",
-        "desc": "Onderhandel parallel over plannen van 1, 3 en 5 jaar"
+        "desc": "Onderhandel over je plannen van 1, 3 en 5 jaar"
       },
       "help": {
         "label": "Help en regels",

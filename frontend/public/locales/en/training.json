@@ -32,6 +32,7 @@
     "helper": "Locks today's training and today's race selection. The result is the same as if you wait.",
     "helperRace": "Locks today's training and today's race selection ({race}). The result is the same as if you wait.",
     "helperInstant": "Apply today's training now. Form and fatigue update immediately.",
+    "helperInstantBonus": "Run today's training now instead of this evening, and the riders you train get extra development. Form and fatigue update immediately.",
     "locked": "Today's training and entries are locked. Fatigue and form update at the evening settlement.",
     "lockedInstant": "Training is applied and form and fatigue are updated. Riders racing today are settled after their stage; the receipt shows the final change after the evening settlement.",
     "afterRace": "Riders racing today are settled after their stage.",

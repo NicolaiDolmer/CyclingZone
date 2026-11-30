@@ -494,15 +494,15 @@
   },
   "onboardingComplete": {
     "title": "Du er klar. Grundforløbet er gennemført",
-    "body": "Alle fire kom-i-gang-trin er afkrydset. Næste fase er at bygge dit hold over flere sæsoner. Lever på bestyrelsens mål, og kæmp for oprykning.",
+    "body": "Alle fire trin er klaret. Byg nu dit hold op over de næste sæsoner: nå bestyrelsens mål, og gå efter oprykning.",
     "nextLinks": {
       "board": {
         "label": "Bestyrelse",
-        "desc": "Forhandl 1yr/3yr/5yr-planer parallelt"
+        "desc": "Forhandl dine 1-års-, 3-års- og 5-årsplaner"
       },
       "help": {
         "label": "Hjælp og regler",
-        "desc": "Lær hvordan økonomi, racing og taktik fungerer"
+        "desc": "Lær, hvordan økonomi, løb og taktik fungerer"
       }
     },
     "dismissAria": "Skjul"

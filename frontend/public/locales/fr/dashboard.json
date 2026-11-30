@@ -494,11 +494,11 @@
   },
   "onboardingComplete": {
     "title": "Tu es prêt. Les bases sont acquises",
-    "body": "Les quatre étapes de démarrage sont cochées. La phase suivante consiste à construire ton équipe sur plusieurs saisons. Tiens les objectifs de la direction et bats-toi pour la promotion.",
+    "body": "Les quatre étapes sont faites. Construis maintenant ton équipe sur les prochaines saisons : atteins les objectifs de la direction et vise la promotion.",
     "nextLinks": {
       "board": {
         "label": "Direction",
-        "desc": "Négocie des plans à 1/3/5 ans en parallèle"
+        "desc": "Négocie tes plans à 1, 3 et 5 ans"
       },
       "help": {
         "label": "Aide et règles",

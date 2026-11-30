@@ -32,6 +32,7 @@
     "helper": "Vergrendelt de training van vandaag en de koersselectie van vandaag. Het resultaat is hetzelfde als wanneer je wacht.",
     "helperRace": "Vergrendelt de training van vandaag en de koersselectie van vandaag ({race}). Het resultaat is hetzelfde als wanneer je wacht.",
     "helperInstant": "Voer de training van vandaag nu uit. Vorm en vermoeidheid worden direct bijgewerkt.",
+    "helperInstantBonus": "Voer de training van vandaag nu uit in plaats van vanavond, dan krijgen de renners die je traint extra ontwikkeling. Vorm en vermoeidheid worden direct bijgewerkt.",
     "locked": "De training en inschrijvingen van vandaag zijn vergrendeld. Vermoeidheid en vorm worden bij de avondafrekening bijgewerkt.",
     "lockedInstant": "De training is verwerkt en vorm en vermoeidheid zijn bijgewerkt. Renners die vandaag koersen, worden na hun etappe afgerekend; het overzicht toont de definitieve verandering na de avondafrekening.",
     "afterRace": "Renners die vandaag koersen, worden na hun etappe verwerkt.",

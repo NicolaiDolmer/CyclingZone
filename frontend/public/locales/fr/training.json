@@ -32,6 +32,7 @@
     "helper": "Verrouille l'entraînement du jour et la sélection de course du jour. Le résultat est le même que si tu attends.",
     "helperRace": "Verrouille l'entraînement du jour et la sélection de course du jour ({race}). Le résultat est le même que si tu attends.",
     "helperInstant": "Applique l'entraînement du jour maintenant. La forme et la fatigue sont mises à jour immédiatement.",
+    "helperInstantBonus": "Lance l'entraînement du jour maintenant plutôt que ce soir, et les coureurs que tu entraînes bénéficient d'une progression supplémentaire. La forme et la fatigue sont mises à jour immédiatement.",
     "locked": "L'entraînement et les engagements du jour sont verrouillés. La fatigue et la forme se mettent à jour au règlement du soir.",
     "lockedInstant": "L'entraînement est appliqué et la forme et la fatigue sont à jour. Les coureurs qui courent aujourd'hui sont réglés après leur étape ; le reçu affiche le changement final après le règlement du soir.",
     "afterRace": "Les coureurs qui courent aujourd'hui sont réglés après leur étape.",

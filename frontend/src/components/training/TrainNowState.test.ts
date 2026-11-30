@@ -136,6 +136,9 @@ test("instant (#7737): parse reads only an exact true, off keeps the old page", 
 test("instant (#7737): the line under the button replaces the lock helper, also with a named race", () => {
   assert.deepEqual(trainNowNoteKeys(instantRace, null, null), ["trainNow.helperInstant"]);
   assert.deepEqual(trainNowNoteKeys({ ...available, instant: true }, null, null), ["trainNow.helperInstant"]);
+  // #8430: with the bonus on, the line names it; the old lock model never mentions it.
+  assert.deepEqual(trainNowNoteKeys({ ...available, instant: true }, null, null, true), ["trainNow.helperInstantBonus"]);
+  assert.deepEqual(trainNowNoteKeys(available, null, null, true), ["trainNow.helper"]);
   assert.deepEqual(trainNowNoteKeys({ ...instantRace, instant: false }, null, null), ["trainNow.helperRace"], "off is unchanged");
 });
 

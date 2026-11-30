@@ -494,11 +494,11 @@
   },
   "onboardingComplete": {
     "title": "Estás listo. Lo básico está hecho",
-    "body": "Los cuatro pasos para empezar están completados. La siguiente fase es construir tu equipo a lo largo de varias temporadas. Cumple los objetivos de la directiva y lucha por el ascenso.",
+    "body": "Los cuatro pasos están hechos. Ahora construye tu equipo en las próximas temporadas: cumple los objetivos de la directiva y ve a por el ascenso.",
     "nextLinks": {
       "board": {
         "label": "Directiva",
-        "desc": "Negocia planes a 1, 3 y 5 años en paralelo"
+        "desc": "Negocia tus planes a 1, 3 y 5 años"
       },
       "help": {
         "label": "Ayuda y reglas",
