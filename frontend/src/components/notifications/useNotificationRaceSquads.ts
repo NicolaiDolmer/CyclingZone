@@ -30,7 +30,7 @@ export function useNotificationRaceSquads(
         const { data, error } = await supabase
           .from("races")
           .select("id, squad")
-          .in("id", list.slice(i, i + CHUNK));
+          .in("id", list.slice(i, i + CHUNK)); // pagination-safe: races.id er primærnøgle, højst CHUNK rækker pr. kald
         if (error) {
           console.warn("notification race squads lookup failed:", error.message);
           return;
