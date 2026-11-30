@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.540",
+  "date": "2026-11-30",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training works again",
+        "body": "Evening training and Train now failed on the first days of Season 6. Fixed: every evening gives the usual five sessions again."
+      },
+      "da": {
+        "title": "Træningen virker igen",
+        "body": "Aftenens træning og Træn nu fejlede i de første dage af sæson 6. Rettet: hver aften giver igen de sædvanlige fem omgange."
+      },
+      "refs": [
+        8719
+      ]
+    }
+  ]
+},
+{
   "version": "7.539",
   "date": "2026-11-30",
   "changes": [
