@@ -1,0 +1,138 @@
+{
+  "$comment": [
+    "Forbudsliste for AI-slop i spillertekst (Refs #8944 punkt 4). Laeses af scripts/tone-check-slop.mjs.",
+    "Listen VOKSER: hver gang ejeren afviser en formulering i spillertekst, tilfoejes moenstret her samme dag",
+    "med dato og kilde. Tilfoej kun moenstre med lav risiko for falske fund (test dem mod hele repoet foerst:",
+    "node scripts/tone-check-slop.mjs --summary).",
+    "Felter: id (unik), lang (da/en), regex (JavaScript, flag i), why (hvorfor det er slop), suggestion",
+    "(hvad man skriver i stedet), added (dato), source (hvor ejeren afviste det)."
+  ],
+  "patterns": [
+    {
+      "id": "da-fra-bunden",
+      "lang": "da",
+      "regex": "\\b(?:bygget|lavet|skrevet|tænkt|designet)\\s+(?:[^\\s.,!?]+\\s+)?(?:om|op)\\s+fra bunden\\b",
+      "why": "Kliché. Siger ingenting om hvad der faktisk er ændret.",
+      "suggestion": "Sig konkret hvad du har lavet om, fx 'Jeg har lavet træning og udvikling om.'",
+      "added": "2026-11-30",
+      "source": "S6-mailen, ejer-afvisning (#8944)"
+    },
+    {
+      "id": "en-ground-up",
+      "lang": "en",
+      "regex": "\\bfrom the ground up\\b",
+      "why": "Cliché. Says nothing about what actually changed.",
+      "suggestion": "Name the change, e.g. 'I've reworked training and development.'",
+      "added": "2026-11-30",
+      "source": "S6-mailen, ejer-afvisning (#8944)"
+    },
+    {
+      "id": "da-helt-ny",
+      "lang": "da",
+      "regex": "\\bhelt ny(?:t|e)?\\b",
+      "why": "Hype-forstærker. 'ny' er nok, og det nye skal vises, ikke råbes.",
+      "suggestion": "Skriv bare 'ny', eller sig hvad der er nyt.",
+      "added": "2026-11-30",
+      "source": "S6-mailen, ejer-afvisning (#8944)"
+    },
+    {
+      "id": "en-brand-new",
+      "lang": "en",
+      "regex": "\\b(?:brand[ -]new|all[ -]new|completely new)\\b",
+      "why": "Hype intensifier, the English twin of 'helt nyt'.",
+      "suggestion": "Just write 'new', or say what is new.",
+      "added": "2026-11-30",
+      "source": "Engelsk modstykke til 'helt nyt' (#8944)"
+    },
+    {
+      "id": "da-det-stoerste-er",
+      "lang": "da",
+      "regex": "\\bdet største er,",
+      "why": "Opsætning + afsløring. Bygger spænding op i stedet for at sige sagen.",
+      "suggestion": "Sig det i en almindelig sætning, fx 'den største forskel er, at ...'.",
+      "added": "2026-11-30",
+      "source": "S6-mailen, ejer-afvisning (#8944)"
+    },
+    {
+      "id": "en-the-biggest-colon",
+      "lang": "en",
+      "regex": "\\bthe biggest (?:change|thing|news|update|difference)\\s*:",
+      "why": "Setup + reveal. Builds suspense instead of saying the thing.",
+      "suggestion": "Say it in a plain sentence, e.g. 'the biggest difference is that ...'.",
+      "added": "2026-11-30",
+      "source": "S6-mailen, ejer-afvisning (#8944)"
+    },
+    {
+      "id": "da-spejl-slogan",
+      "lang": "da",
+      "regex": "\\bdet, [^.!?]{1,60}, er det, ",
+      "why": "Spejl-slogan ('Det, X, er det, Y'). Lyder som en reklame, ikke som Dolmer.",
+      "suggestion": "Sig faktum direkte, fx 'Der er ikke længere et loft over dine rytteres evner.'",
+      "added": "2026-11-30",
+      "source": "S6-mailen, ejer-afvisning (#8944)"
+    },
+    {
+      "id": "en-mirror-slogan",
+      "lang": "en",
+      "regex": "\\bwhat [^.!?,]{1,60} is what\\b",
+      "why": "Mirror slogan ('What X is what Y'). Reads like an ad, not like Dolmer.",
+      "suggestion": "State the fact, e.g. 'Your riders no longer have a cap on their abilities.'",
+      "added": "2026-11-30",
+      "source": "S6-mailen, ejer-afvisning (#8944)"
+    },
+    {
+      "id": "da-ikke-bare-men",
+      "lang": "da",
+      "regex": "\\bikke bare\\b[^.!?]{0,60}\\bmen\\b",
+      "why": "'ikke bare X, men Y' er en AI-skabelon der puster Y op.",
+      "suggestion": "Sig Y direkte.",
+      "added": "2026-11-30",
+      "source": "Ejer-afvisning 30/11 (#8944)"
+    },
+    {
+      "id": "en-not-just-but",
+      "lang": "en",
+      "regex": "\\bnot just\\b[^.!?]{0,60}(?:\\bbut\\b|[.;]\\s*it['’]?s\\b)",
+      "why": "'not just X, but Y' / 'It's not just X. It's Y.' is an AI template that inflates Y.",
+      "suggestion": "Say Y directly.",
+      "added": "2026-11-30",
+      "source": "Ejer-afvisning 30/11 (#8944)"
+    },
+    {
+      "id": "da-venter-paa-dig",
+      "lang": "da",
+      "regex": "\\b(?:hold(?:et)?|ryttere|rytterne|sæson(?:en)?|spillet|klubben|alt|eventyret|pladsen|stolen)\\b[^.!?]{0,30}\\bventer (?:stadig )?på dig\\b",
+      "why": "Sentimental win-back-floskel ('dit hold venter på dig'). Tæller-tekster som '1 samtale venter på dig' er ikke ramt.",
+      "suggestion": "Sig hvad der er sket, fx 'Dit hold og dine ryttere er der stadig.'",
+      "added": "2026-11-30",
+      "source": "S6-mailen, ejer-afvisning (#8944)"
+    },
+    {
+      "id": "en-waiting-for-you",
+      "lang": "en",
+      "regex": "\\b(?:team|riders|squad|season|game|club|everything|adventure|seat|spot)\\b[^.!?]{0,30}(?:\\b(?:is|are)|['’]s) (?:still )?waiting for you\\b",
+      "why": "Sentimental win-back line ('your team is waiting for you'). Counters like '2 conversations waiting for you' are not hit.",
+      "suggestion": "Say what is true, e.g. 'Your team and riders are still there.'",
+      "added": "2026-11-30",
+      "source": "S6-mailen, ejer-afvisning (#8944)"
+    },
+    {
+      "id": "en-thanks-part-of-it",
+      "lang": "en",
+      "regex": "\\bthanks? (?:you )?for being (?:a )?part of (?:it|this|the journey|the community)\\b",
+      "why": "Sentimental sign-off.",
+      "suggestion": "'Thanks for playing.' (ejer-godkendt 30/11)",
+      "added": "2026-11-30",
+      "source": "S6-mailen, ejer-afvisning (#8944)"
+    },
+    {
+      "id": "en-theres-more",
+      "lang": "en",
+      "regex": "\\bthere['’]?s more(?:\\s*[.:!…]|\\s+to come\\b)",
+      "why": "Teaser line that promises without saying anything.",
+      "suggestion": "Name the rest, or link to the patch notes: 'The rest is in the patch notes.'",
+      "added": "2026-11-30",
+      "source": "S6-mailen, ejer-afvisning (#8944)"
+    }
+  ]
+}
