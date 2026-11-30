@@ -9,11 +9,11 @@ import assert from "node:assert/strict";
 
 import {
   checkTrainingCalendarFit, guardDivisionsFromPools, guardDivisionsFromGoldenSnapshot,
-  dryRunTomorrowTrainingDate, trainingDateContractApplies, TRAINING_DATE_CONTRACT_FIRST_SEASON,
+  trainingDateContractApplies, TRAINING_DATE_CONTRACT_FIRST_SEASON,
   formatTrainingCalendarBreaches,
 } from "./trainingCalendarGuard8914.js";
 import {
-  MAX_TRAINING_DAYS_PER_DATE, resolveDayCloseStatus, makeLoggedDayCloseSpanLoader,
+  MAX_TRAINING_DAYS_PER_DATE, resolveDayCloseStatus, makeLoggedDayCloseSpanLoader, dryRunTomorrowTrainingDate,
   __resetDayCloseStatusCaptureForTests, __resetTrainingDayCloseStateForTests,
 } from "./trainingDayCloseTrigger.js";
 import { s6GuardDivisions, S6_RACE_DAYS_PER_SEASON } from "./__fixtures__/s6TrainingCalendar8914.js";

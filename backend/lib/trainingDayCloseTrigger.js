@@ -52,13 +52,23 @@ import { isDailyTrainingEnabled } from "./dailyTrainingFlag.js";
 import { isRaceDayEngineEnabled } from "./raceDayEngineFlag.js";
 import { isTrainingTickPerRaceDayEnabled } from "./trainingTickRaceDayFlag.js";
 import { runTeamTrainingDay, isLegacyLoadingReservation, isReclaimableLegacyReservation } from "./dailyTrainingEngine.js";
-import { resolveCalendarRaceDayTarget, TRAINING_RACE_DAY_CONFIG } from "./trainingRaceDayTick.js";
+import { resolveCalendarRaceDayTarget } from "./trainingRaceDayTick.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { isTrainingConditionPerDateEnabled } from './trainingDateConditionFlag.js';
 import { isLegacyCalendarTickTeam, runNormalizedTrainingDateSweep } from './trainingDateClose.js';
 import { isCalendarTickAiOnly } from './trainingCalendarTickFlag.js'; // #6110 ejer 19/11
 import { startRaceSessionSettlementAfterStages } from './trainingSettleRaceSession7982.js';
 import { captureException as sentryCapture } from "./sentry.js"; // #8914
+import { trainingDateContractApplies } from "./trainingCalendarGuard8914.js"; // #8914
+// #8914: spaend-reglen bor i et rent modul (genbruges af kalendervagten); re-eksporteret her.
+import {
+  MAX_GAME_DAY_CATCH_UP, MAX_TRAINING_DAYS_PER_DATE, TrainingDateSpanError, NO_PRIOR_GAME_DAY,
+  gameDaysByDivision, gameDaySpansByDivision,
+} from "./trainingDateSpans.js";
+export {
+  MAX_GAME_DAY_CATCH_UP, MAX_TRAINING_DAYS_PER_DATE, TrainingDateSpanError, NO_PRIOR_GAME_DAY,
+  gameDaysByDivision, gameDaySpansByDivision,
+};
 
 /**
  * Fjern den indlejrede `races`-join fra etape-rækkerne, så resten af filen ser
@@ -160,73 +170,6 @@ export async function resolveTeamConcurrency(supabase) {
   }
 }
 
-/**
- * Hvor mange loebsdage én kalenderdags sweep hoejst maa daekke pr. division.
- *
- * #4847 (ejer-regel 4, 18/9): en loebsdag UDEN loeb er en ren traeningsdag og skal
- * have sit tick. Den findes ikke i `race_stage_schedule`, saa den kan kun udledes af
- * HULLET mellem gaarsdagens sidste loebsdag og dagens (se `gameDaySpansByDivision`).
- * Med den jaevne pakning (#5267, 140/28) er spaendet normalt praecis datoens egne 5
- * loebsdage. Loftet her er en OPS-sikring, ikke et design-tal: har en division ligget
- * stille laenge (kalender-rebuild, frossen saeson, en sweep der ikke har koert i en
- * uge), maa én aften ikke pludselig skrive tyve loebsdage for hele bestanden.
- * Overskrides loftet, koeres de NYESTE loebsdage og resten rapporteres som
- * `skippedGameDays` — synligt, ikke tavst.
- *
- * Forlaengelsen paa saesonens sidste loebsdato (#4846) er IKKE et efterslaeb og kan
- * aldrig koste aftenens egne loebsdage en plads under loftet: den er alt-eller-intet
- * (se `gameDaySpansByDivision`).
- */
-export const MAX_GAME_DAY_CATCH_UP = 8;
-
-/**
- * Hoejst saa mange traeningsdage giver én kalenderdato pr. division (#8719, ejer-
- * beslutning 30/11, design A).
- *
- * Traeningen er bygget paa en fast dato-kontrakt: hele dato-registreringen og dens
- * commit/depart/quarantine-RPC'er kraever datoens PRAECISE antal loebsdage
- * (`TRAINING_RACE_DAY_CONFIG.raceDaysPerDate`). En saeson hvis kalender har flere
- * loebsdage end datoer x kontrakten, laegger de overskydende loebsdage paa de
- * foerste datoer. Uden et loft her fik de datoer et spaend den kontrakt afviser, og
- * baade aftenens sweep og "Traen nu" fejlede for alle menneskehold.
- *
- * Reglen: er datoens spaend laengere end kontrakten, springes datoens FOERSTE
- * loebsdag(e) over, saa de SENESTE beholdes. En loebsdag der springes over maa
- * aldrig have en etape for divisionen; har den det, kastes `TrainingDateSpanError`
- * i stedet for at droppe den tavst (se `gameDaySpansByDivision`).
- */
-export const MAX_TRAINING_DAYS_PER_DATE = TRAINING_RACE_DAY_CONFIG.raceDaysPerDate;
-
-/**
- * Datoens spaend ville springe en loebsdag MED en etape over (#8719). Kalenderen
- * bryder den antagelse design A hviler paa, og det skal ses (Sentry via kalderens
- * capture), ikke droppes tavst. Ops-tekst, ingen spillertekst.
- */
-export class TrainingDateSpanError extends Error {
-  constructor({ divisionId, droppedGameDays, stagedGameDays }) {
-    super(
-      `training date span: division ${divisionId} would skip race day(s) with a stage `
-      + `(${stagedGameDays.join(", ")}); per-date cap ${MAX_TRAINING_DAYS_PER_DATE}, `
-      + `dropped ${droppedGameDays.join(", ")}`,
-    );
-    this.name = "TrainingDateSpanError";
-    this.code = "TRAINING_DATE_SPAN_STAGE_DROPPED";
-    this.divisionId = divisionId;
-    this.droppedGameDays = droppedGameDays;
-    this.stagedGameDays = stagedGameDays;
-  }
-}
-
-/**
- * "Divisionen har BEVISLIGT ingen loebsdag foer i dag" (#4846).
- *
- * Aksen er 0-baseret (CALENDAR_RULES §0b), saa "sidste loebsdag foer i dag var -1"
- * betyder at spaendet aabner paa loebsdag 0. Vaerdien er noget ANDET end `null`:
- * null er "ved det ikke" (query-fejl) og beholder fail-safen (kun dagens egne
- * loebsdage). Kun et VELLYKKET, tomt opslag giver denne vaerdi.
- */
-export const NO_PRIOR_GAME_DAY = -1;
-
 // ── Modul-lokal tilstand (lag a + b i idempotens-kaskaden) ───────────────────
 let sweepRunning = false;
 let lastCompletedDate = null;
@@ -303,33 +246,6 @@ export function pendingStagesFor(stageRows, raceById) {
 }
 
 /**
- * PUR: divisions-id → dagens loebsdage, stigende.
- *
- * `game_day` LAESES (akse-faelden, CALENDAR_RULES §0). Raekker uden division eller
- * uden et endeligt game_day springes over — de kan ikke placeres paa en akse.
- *
- * @param {Array<{race_id: string, game_day: number}>} stageRows
- * @param {Map<string, string|null>} divisionByRace
- * @returns {Map<string, number[]>}
- */
-export function gameDaysByDivision(stageRows, divisionByRace) {
-  const byDivision = new Map();
-  for (const row of stageRows ?? []) {
-    const divisionId = divisionByRace.get(row.race_id) ?? null;
-    if (!divisionId) continue;
-    const gd = Number(row.game_day);
-    if (!Number.isFinite(gd)) continue;
-    if (!byDivision.has(divisionId)) byDivision.set(divisionId, new Set());
-    byDivision.get(divisionId).add(gd);
-  }
-  const out = new Map();
-  for (const [divisionId, set] of byDivision) {
-    out.set(divisionId, [...set].sort((a, b) => a - b));
-  }
-  return out;
-}
-
-/**
  * PUR: divisions-id → divisionens loeb-id'er. Input til det per-divisions opslag
  * af "sidste loebsdag foer i dag". Loeb uden division springes over — de hoerer
  * ikke til en akse (samme semantik som `gameDaysByDivision`).
@@ -344,146 +260,6 @@ export function groupRaceIdsByDivision(raceRows) {
     if (!divisionId || !row.id) continue;
     if (!out.has(divisionId)) out.set(divisionId, []);
     out.get(divisionId).push(row.id);
-  }
-  return out;
-}
-
-/**
- * PUR: divisions-id → ALLE loebsdage denne kalenderdag lukker, stigende.
- *
- * #4847, EJER-REGEL 4 (18/9): "Alle divisioner faar lige mange loebsdage; loebsdage
- * uden loeb er rene traeningsdage." `gameDaysByDivision` ovenfor ser kun de loebsdage
- * der HAR en etape i dag — en ren traeningsdag har ingen raekke i
- * `race_stage_schedule` og fik derfor intet tick. Det var ejerens tredje fund i denne
- * PR 18/9.
- *
- * LOESNINGEN ER AKSENS MONOTONI, ikke et gaet. `game_day` vokser monotont hen over
- * kalenderdatoerne inden for en division. Er divisionens sidste loebsdag FOER i dag
- * nr. P, og dagens hoejeste loebsdag med loeb nr. E, saa er HELE spaendet P+1..E
- * lukket i aften — og de af dem der ikke havde et loeb, er praecis de rene
- * traeningsdage. Ingen loebsdag udledes af `scheduled_at` (akse-faelden,
- * CALENDAR_RULES §0): baade P og E er LAESTE `race_stage_schedule.game_day`-vaerdier,
- * og `scheduled_at` bruges kun til at vaelge HVILKE raekker der er "foer i dag" og
- * "i dag".
- *
- * TRE KANTER (#4846 — ejerens laaste regel: PRAECIS 140 tickede loebsdage i hver
- * division, lige mange overalt):
- *   · SAESONENS FOERSTE LOEBSDATO. Pakkeren (#5267) lae­gger tomme loebsdage FORAN
- *     datoens foerste loeb, ogsaa paa loebsdag 0. Har divisionen BEVISLIGT ingen
- *     loebsdag foer i dag (prior = NO_PRIOR_GAME_DAY, et vellykket tomt opslag),
- *     starter spaendet derfor paa loebsdag 0. Er prior `null` (opslaget FEJLEDE),
- *     tickes kun dagens egne loebsdage: fail-safen opfinder aldrig en loebsdag paa
- *     et gaet, og i vaerste fald taber vi de tomme dage foran.
- *   · SAESONENS SIDSTE LOEBSDATO. Positionen EFTER aksens sidste loeb arver den sidste
- *     dato, saa de tomme loebsdage dér har ingen senere dato der kan lukke dem. Har
- *     divisionen ingen etaper efter i dag, forlaenges spaendet derfor til aksens sidste
- *     loebsdag (`axisEndByDivision`, = kalenderens eget saesonmaal - 1). Ukendt ⇒ ingen
- *     forlaengelse. Forlaengelsen er ALT-ELLER-INTET: kan hele aftenens spaend inkl.
- *     forlaengelsen ikke vaere under ops-loftet, kan forlaengelsen ikke bevises. Enten
- *     passer aksen ikke til maalet (kalenderen er pakket uden det eller med et andet),
- *     eller aftenen baerer et efterslaeb (en dato uden loeb foran i dag); loftet alene
- *     kan ikke skelne de to. Saa droppes forlaengelsen helt og rapporteres i
- *     `droppedExtensionGameDays`, og aftenen koerer praecis som uden forlaengelse. Paa
- *     sidste loebsdato kan de dage ikke hentes igen, men en loebsdag der maaske ikke
- *     findes tickes aldrig paa et gaet. Forlaengelsen kan dermed aldrig skubbe dagens
- *     egne loebsdage ud i `skippedGameDays` (diff-tjekket af PR #5608: med et arvet maal
- *     paa en kortere akse tikkede loftet 8 loebsdage der ikke fandtes og sprang dagens
- *     egne over).
- *     BEGRAENSNING: en akse der kun er LIDT kortere end maalet (forlaengelsen passer
- *     stadig under loftet) kan ikke skelnes fra en rigtig her — den pakkede akses laengde
- *     gemmes ikke, saa sweepen kender kun maalet. Det lukkes i kalenderen (en gate der
- *     kraever aksen = maalet i alle divisioner), ikke i traenings-lukningen.
- *   · Ingen loeb i divisionen i dag ⇒ INTET spaend. E er ukendt. I en kalender med
- *     eksakt kvote (§1b: hver dato baerer praecis `density` etaper) opstaar kanten
- *     ikke; ellers samles dagene op af naeste dato med loeb.
- *
- * @param {Array<{race_id: string, game_day: number}>} todaysStageRows
- * @param {Map<string, string|null>} divisionByRace
- * @param {Map<string, number|null>} priorMaxGameDayByDivision — hoejeste loebsdag
- *   FOER dagens doegn, pr. division. NO_PRIOR_GAME_DAY ⇒ saesonens foerste loebsdato;
- *   null/ukendt ⇒ fail-safe (kun dagens egne).
- * DATO-LOFTET (#8719, design A): hver kalenderdato giver hoejst `maxPerDate`
- *   traeningsdage. Er aftenens eget spaend (hullet + dagens loebsdage) laengere,
- *   springes de FOERSTE over og rapporteres i `perDateSkippedGameDays`; de seneste
- *   beholdes. Har en af dem en etape for divisionen, kastes `TrainingDateSpanError`
- *   (aldrig et tavst drop). Forlaengelsen (sidste loebsdato) taeller med under
- *   dato-loftet og er stadig alt-eller-intet. Spaend paa loftet eller kortere er
- *   uroerte.
- *
- * @param {{maxCatchUp?: number, maxPerDate?: number, axisEndByDivision?: Map<string, number|null>|null}} [opts]
- *   `axisEndByDivision` — aksens sidste loebsdag for de divisioner hvor i dag er den
- *   sidste loebsdato. Mangler/null ⇒ spaendet slutter paa dagens hoejeste loebsdag.
- *   `maxPerDate` — dato-loftet; default `MAX_TRAINING_DAYS_PER_DATE`.
- * @returns {Map<string, {gameDays: number[], skippedGameDays: number[], droppedExtensionGameDays: number[], perDateSkippedGameDays: number[]}>}
- */
-export function gameDaySpansByDivision(
-  todaysStageRows, divisionByRace, priorMaxGameDayByDivision,
-  { maxCatchUp = MAX_GAME_DAY_CATCH_UP, maxPerDate = MAX_TRAINING_DAYS_PER_DATE, axisEndByDivision = null } = {},
-) {
-  const todaysByDivision = gameDaysByDivision(todaysStageRows, divisionByRace);
-  const out = new Map();
-  for (const [divisionId, todaysDays] of todaysByDivision) {
-    if (!todaysDays.length) continue;
-    const todaysLast = todaysDays[todaysDays.length - 1];
-    // `Number(null)` er 0, ikke NaN — en division med UKENDT tidligere loebsdag ville
-    // derfor blive laest som "sidste loebsdag var 0" og traekke hele spaendet fra
-    // loebsdag 1 med. null/undefined skal vaere NaN her.
-    const priorRaw = priorMaxGameDayByDivision?.get(divisionId);
-    const prior = priorRaw === null || priorRaw === undefined ? NaN : Number(priorRaw);
-    // Hullet aabner ved prior+1 (NO_PRIOR_GAME_DAY ⇒ loebsdag 0). `Math.min` mod dagens
-    // foerste loebsdag holder spaendet korrekt ogsaa hvis prior af en eller anden grund
-    // ligger EFTER dagens egne loebsdage (kalender-rebuild, omlagt schedule): saa falder
-    // vi tilbage til dagens egne dage i stedet for at producere et tomt eller bagvendt
-    // spaend. `Math.max(0, ...)`: aksen har ingen negative loebsdage.
-    const start = Number.isFinite(prior)
-      ? Math.max(0, Math.min(prior + 1, todaysDays[0]))
-      : todaysDays[0];
-    // Aftenens EGET spaend: hullet foran + dagens loebsdage.
-    const uncappedCore = [];
-    for (let gd = start; gd <= todaysLast; gd += 1) uncappedCore.push(gd);
-
-    // #8719 dato-loftet: de FOERSTE loebsdage over loftet springes over, de seneste
-    // beholdes. Hullet foran dagens foerste etape har per konstruktion ingen etape;
-    // naar loftet ind i dagens egne etapedage, er kalenderen ikke som design A
-    // forudsaetter, og saa fejler vi hoejt i stedet for at miste en loebsdag med loeb.
-    const perDateExcess = Number.isFinite(maxPerDate) && uncappedCore.length > maxPerDate
-      ? uncappedCore.length - maxPerDate
-      : 0;
-    const perDateSkippedGameDays = uncappedCore.slice(0, perDateExcess);
-    if (perDateSkippedGameDays.length) {
-      const staged = new Set(todaysDays);
-      const stagedGameDays = perDateSkippedGameDays.filter((gd) => staged.has(gd));
-      if (stagedGameDays.length) {
-        throw new TrainingDateSpanError({ divisionId, droppedGameDays: perDateSkippedGameDays, stagedGameDays });
-      }
-    }
-    const core = uncappedCore.slice(perDateExcess);
-
-    // Forlaengelsen (saesonens sidste loebsdato). `Number(null)` er 0, ikke NaN — derfor
-    // det eksplicitte null-tjek, ogsaa her. Kun FREM: en akse-ende der ligger foer dagens
-    // egne loebsdage (kalender laengere end maalet) giver ingen forlaengelse — vi
-    // afkorter aldrig dagens loebsdage.
-    const axisEndRaw = axisEndByDivision?.get(divisionId);
-    const axisEnd = axisEndRaw === null || axisEndRaw === undefined ? NaN : Number(axisEndRaw);
-    const extension = [];
-    if (Number.isFinite(axisEnd)) {
-      for (let gd = todaysLast + 1; gd <= axisEnd; gd += 1) extension.push(gd);
-    }
-    // ALT-ELLER-INTET (se doc-blokken): forlaengelsen maa aldrig kunne fortraenge
-    // aftenens egne loebsdage under loftet. Faar den ikke plads, droppes den synligt —
-    // aarsagen (akse != maal eller efterslaeb) kan loftet ikke afgoere. #8719: dato-
-    // loftet gaelder ogsaa her, saa forlaengelsen aldrig kan give datoen flere
-    // traeningsdage end dato-kontrakten.
-    const extensionRoom = Number.isFinite(maxPerDate) ? Math.min(maxCatchUp, maxPerDate) : maxCatchUp;
-    const extensionFits = core.length + extension.length <= extensionRoom;
-    const full = extensionFits ? [...core, ...extension] : core;
-    const droppedExtensionGameDays = extensionFits ? [] : extension;
-
-    // Ops-loft paa efterslaebet: koer de NYESTE, rapportér resten frem for at skrive
-    // dem tavst.
-    const skippedGameDays = full.length > maxCatchUp ? full.slice(0, full.length - maxCatchUp) : [];
-    const gameDays = full.length > maxCatchUp ? full.slice(full.length - maxCatchUp) : full;
-    out.set(divisionId, { gameDays, skippedGameDays, droppedExtensionGameDays, perDateSkippedGameDays });
   }
   return out;
 }
@@ -1346,4 +1122,101 @@ export function createTrainingDayCloseFailureTracker() {
       return { capture, level, failures, repeated: unchanged && !capture };
     },
   };
+}
+
+// ─── #8914 punkt 4: dagligt varsel for MORGENDAGENS traeningsdato ─────────────
+
+/**
+ * I/O, READ-ONLY: proev morgendagens traeningsdato af, som aftenens sweep vil se den, uden
+ * at skrive noget. Samme loader som sweepen og "Traen nu" (`loadDayCloseSpans`), saa et
+ * `TrainingDateSpanError` her er praecis det sweepen vil kaste i morgen aften. Derudover
+ * doemmes dato-kontrakten for divisioner med hold (seniorpuljerne): et spaend med et
+ * andet antal loebsdage end kontrakten afvises af dato-registreringen, og en division
+ * uden etaper paa en saesondato faar intet spaend.
+ *
+ * Kaster ved query-fejl (kalderen sender dem til Sentry); svaret er ellers altid
+ * defineret.
+ *
+ * @param {{supabase: object, now?: Date, maxPerDate?: number}} args
+ * @returns {Promise<{ran: boolean, skipped?: string, tickDate: string, seasonNumber?: number|null,
+ *   divisionsChecked?: number, breaches: Array<{divisionId: string, date: string, code: string, message: string, gameDays?: number[]}>,
+ *   perDateSkippedGameDays: Array<{divisionId: string, gameDays: number[]}>}>}
+ */
+export async function dryRunTomorrowTrainingDate({ supabase, now = new Date(), maxPerDate = MAX_TRAINING_DAYS_PER_DATE } = {}) {
+  const todayStart = copenhagenMidnightUTC(now);
+  // Naeste danske doegn, DST-robust: +36 t lander altid paa naeste dato.
+  const dayStart = copenhagenMidnightUTC(new Date(todayStart.getTime() + 36 * 3600 * 1000));
+  const dayEnd = copenhagenMidnightUTC(new Date(dayStart.getTime() + 36 * 3600 * 1000));
+  const tickDate = copenhagenDateString(dayStart);
+  const empty = { tickDate, breaches: [], perDateSkippedGameDays: [] };
+
+  const { data: season, error: seasonError } = await supabase
+    .from("seasons").select("id, number").eq("status", "active").maybeSingle();
+  if (seasonError) throw new Error(`seasons: ${seasonError.message}`);
+  if (!season) return { ran: false, skipped: "no_active_season", ...empty };
+
+  const { data: races, error: racesError } = await supabase
+    .from("races").select("id, league_division_id").eq("season_id", season.id);
+  if (racesError) throw new Error(`races: ${racesError.message}`);
+  const raceRows = races ?? [];
+  if (!raceRows.length) return { ran: false, skipped: "no_races", seasonNumber: season.number ?? null, ...empty };
+  const raceIds = new Set(raceRows.map((r) => r.id));
+
+  // pagination-safe: saeson + ét dansk kalenderdoegn (samme afgraensning som sweepen).
+  const { data: stageRows, error: stageError } = await supabase
+    .from("race_stage_schedule") // pagination-safe: season + one Danish calendar day, well below 1000 stages.
+    .select("race_id, stage_number, game_day, scheduled_at, races!inner(season_id)")
+    .eq("races.season_id", season.id)
+    .gte("scheduled_at", dayStart.toISOString())
+    .lt("scheduled_at", dayEnd.toISOString());
+  if (stageError) throw new Error(`race_stage_schedule: ${stageError.message}`);
+  const todaysStages = (stageRows ?? []).filter((row) => raceIds.has(row.race_id));
+  if (!todaysStages.length) return { ran: true, skipped: "no_stages_tomorrow", seasonNumber: season.number ?? null, divisionsChecked: 0, ...empty };
+
+  const breaches = [];
+  let spans;
+  try {
+    spans = await loadDayCloseSpans({
+      supabase, raceRows, todaysStages, dayStart, dayEnd,
+      raceDaysPerSeason: () => resolveCalendarRaceDayTarget({ seasonNumber: season.number }),
+    });
+  } catch (err) {
+    if (!(err instanceof TrainingDateSpanError)) throw err;
+    // Sweepen ville kaste for HELE bestanden i morgen aften.
+    breaches.push({
+      divisionId: String(err.divisionId), date: tickDate, code: "stage_day_dropped", gameDays: err.droppedGameDays,
+      message: `division ${err.divisionId} ${tickDate}: ${err.message}`,
+    });
+    return { ran: true, tickDate, seasonNumber: season.number ?? null, divisionsChecked: 0, breaches, perDateSkippedGameDays: [] };
+  }
+
+  const perDateSkippedGameDays = [...spans]
+    .filter(([, span]) => span?.perDateSkippedGameDays?.length)
+    .map(([divisionId, span]) => ({ divisionId: String(divisionId), gameDays: span.perDateSkippedGameDays }));
+
+  let divisionsChecked = 0;
+  if (trainingDateContractApplies(season.number)) {
+    const { data: divisions, error: divisionsError } = await supabase
+      .from("league_divisions").select("id, squad");
+    if (divisionsError) throw new Error(`league_divisions: ${divisionsError.message}`);
+    // Kun puljer med hold traener paa divisionens akse: senioren (ungdomsgrupperne har
+    // ingen hold, se gameDaySpansByDivision-kalderne).
+    const senior = new Set((divisions ?? []).filter((d) => (d.squad ?? "senior") === "senior").map((d) => String(d.id)));
+    const seasonDivisions = new Set(raceRows.map((r) => r.league_division_id).filter((id) => id != null).map(String));
+    for (const divisionId of [...seasonDivisions].filter((id) => senior.has(id)).sort()) {
+      divisionsChecked += 1;
+      const span = spans.get(divisionId) ?? spans.get(Number(divisionId));
+      if (!span) {
+        breaches.push({ divisionId, date: tickDate, code: "no_span", message: `division ${divisionId} ${tickDate}: no stage, no training span` });
+        continue;
+      }
+      if (span.gameDays.length !== maxPerDate) {
+        breaches.push({
+          divisionId, date: tickDate, code: "cardinality", gameDays: span.gameDays,
+          message: `division ${divisionId} ${tickDate}: training span has ${span.gameDays.length} race day(s), the date contract requires ${maxPerDate}`,
+        });
+      }
+    }
+  }
+  return { ran: true, tickDate, seasonNumber: season.number ?? null, divisionsChecked, breaches, perDateSkippedGameDays };
 }
