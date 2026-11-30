@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748 · slet `backup_7401_20261101_riders`, `backup_7488_20261102_riders`, `backup_7508_20261102_notif_ids` (forfaldne) · slet `backup_5902_20261112_*` ~26/11 · slet `backup_8078/8080/8099_20261113_*` ~27/11.
 >
-> **🎯 Next action (30/11 aften):** **Følg til dørs** ([#8719](https://github.com/NicolaiDolmer/CyclingZone/issues/8719#issuecomment-7279172427)). Tilbage: #8931-reparation (ejer gav "kør"; klassifikatoren blokerede Claude, ejeren kører `--apply --owner-go` selv) → Claude post-verificerer (AI-hold ≥ 6) → S6-mail: ejeren tjekker 6 testmails → modtagerantal → ejerens "send" → #8941 klar-skærm (ejer "merge", egen session) → W1 v2 beta-patch note → #8936 (langsigtet, efter #8935). 10x-spor kører (#8944): CI-analyse, merge-sikkerhed, arbejdsregler, slop-gate. Nyt: #8945 hastighed. Merget 30/11: … #8938 #8937 #8883 #8943 #8935.
+> **🎯 Next action (1/12):** (1) Tjek at de 35 S6-mails gik ud i nat efter Resends døgngrænse (100/dag, gratis-plan), og slå `winback_send_enabled` fra ([#8957](https://github.com/NicolaiDolmer/CyclingZone/issues/8957)); byg derefter kampagne-fordeling over flere døgn (ejer 30/11: bliv på gratis-planen, ikke Pro). (2) #8936 Træn nu-advarsel: afventer Opus+Codex på HEAD, så får ejeren billede + go-kort; merge først på ordret "merge". (3) W1 v2 beta-patch note EN+DA. (4) UTM-test før annoncer (#8817). Ejer-only: gør `review-gate` påkrævet i branch protection; læs CI-analysen (#8948). Merget 30/11: #8938 #8937 #8883 #8943 #8935 #8941 #8946 #8949 #8947 #8950 #8832 #8953 #8955 #8942; #8956 i kø.
 >
-> **🤖 Working agent:** Claude (følg til dørs 30/11, merge-kø kører).
+> **🤖 Working agent:** Ingen aktiv session.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 
