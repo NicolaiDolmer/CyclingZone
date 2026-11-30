@@ -102,7 +102,9 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "rider_hover_card", // #2009
   "training_rotation", // #8548 (patch note 7.506)
   "training_week_priority", // #8549 (patch note 7.506)
+  "training_day_override_8592", // #8592 (patch note 7.535)
   "planning_workbench", // #7535
+  "planning_v2_default_8419", // #8419 (off paa preview: /planning er den gamle side)
   "ability_cap_per_date_enabled", // #6110 Hjaelp
   "training_decision_card", // #6110 Hjaelp
   "training_catalog_v3", // #5319 vaelgere + Hjaelp
@@ -117,15 +119,17 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "academy_page_v2_8081", // #8081 akademisiden udgave A (off)
   "training_train_now_bonus", // #7741 bonusmaerket og teksterne (off paa preview; ?trainNowBonus=on viser dem)
   "patch_notes_v2_8049", // #8049 (off; ?patchNotesV2=on paa preview)
+  "attack_story_8045", // #8045 (off; ?attackStory=on paa preview)
   "jersey_hunt_7855", // #7855 Hjaelp og patch-noten (binaert, off)
   "development_xp_model", // #6110 Hjaelp XP-tvillingerne (binaert, off)
   "training_page_r5", // #7947 I dag-fanen R5 (binaert, off; ?trainingR5=1 viser den)
   "training_effort_levels", // #8570 Hjaelp Let/Mellem/Haard (binaert, off)
   "sentence_case_8725", // #8725 (off; ?sentenceCase=on paa preview)
+  "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, off; ?trainingW1=1 viser den)
 ];
 
 // Spejler PLAYER_VISIBLE_BINARY_FLAG_KEYS i backenden: "beta" er off.
-const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_page_r5", "training_effort_levels"];
+const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_page_r5", "training_effort_levels", "training_w1_v2"];
 
 // #5319: træningskatalog v3 er OFF på preview (som i prod), men kan tændes med
 // ?catalogV3=on for at se de nye sessioner i vælgerne. Huskes i localStorage
@@ -183,6 +187,19 @@ function previewPatchNotesV2Enabled() {
 }
 previewPatchNotesV2Enabled();
 
+// #8045: angrebets forløb i løbsfilmen er OFF på preview (som i prod); ?attackStory=on viser det.
+function previewAttackStory8045Enabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("attackStory");
+    if (param === "on") localStorage.setItem("cz_mock_attack_story_8045", "1");
+    if (param === "off") localStorage.setItem("cz_mock_attack_story_8045", "0");
+    return localStorage.getItem("cz_mock_attack_story_8045") === "1";
+  } catch {
+    return false;
+  }
+}
+previewAttackStory8045Enabled();
+
 // #7741: Træn nu-bonussen er OFF på preview (som i prod), men ?trainNowBonus=on viser mærket og teksterne.
 export function previewTrainNowBonusEnabled() {
   try {
@@ -219,7 +236,21 @@ function previewSentenceCaseEnabled() {
     return false;
   }
 }
+
+// #7947 W1 v2: Program-ugen + Grupper-fanen er OFF på preview (som i prod); ?trainingW1=1 viser den
+// (sammen med ?trainingR5=1), ?trainingW1=0 slukker. Huskes i localStorage.
+export function previewTrainingW1Enabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("trainingW1");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_training_w1", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_training_w1", "0");
+    return localStorage.getItem("cz_mock_training_w1") === "1";
+  } catch {
+    return false;
+  }
+}
 previewSentenceCaseEnabled();
+previewTrainingW1Enabled();
 
 // #7778: visningsvalg på brugeren (GET/PUT /api/me/ui-prefs), i hukommelsen.
 let uiPrefs = {};
@@ -228,12 +259,14 @@ function playerFlags() {
   return Object.fromEntries(PLAYER_VISIBLE_FLAG_KEYS.map((key) => {
     if (key === "race_page_v6") return [key, previewRacePageV6Enabled()];
     if (key === "patch_notes_v2_8049") return [key, previewPatchNotesV2Enabled()];
+    if (key === "attack_story_8045") return [key, previewAttackStory8045Enabled()];
     // #8298: holdplanerne (Today's plan) foelger ?stagePlan=1 paa preview; i prod er kontakten taendt.
     if (key === "tactics_ready_7864" && stagePlanPreviewActive()) return [key, true];
     if (key === "training_catalog_v3") return [key, previewCatalogV3Enabled()];
     if (key === "training_train_now_bonus") return [key, previewTrainNowBonusEnabled()];
     if (key === "training_page_r5") return [key, previewTrainingR5Enabled()];
     if (key === "sentence_case_8725") return [key, previewSentenceCaseEnabled()];
+    if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
     // #8540: ?xp=1 taender XP-kontakten paa preview, saa profilens Udvikling-fane kan ses med XP-linjer.
     if (key === "development_xp_model" && previewXpLinesActive()) return [key, true];
     if (key === "champion_jerseys_7824") return [key, previewChampionJerseysEnabled()];

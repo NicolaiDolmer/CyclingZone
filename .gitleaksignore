@@ -53,3 +53,9 @@ pr-screens/2230/README.md:generic-api-key:10
 # Falsk positiv (13/11, #6110): dommerens fixture havde i sit foerste commit en navngiven proeve-noegle
 # til dagsvariationen ("kun til proever, ikke en rigtig noegle"). Rettet i dommerens v2; kun historikken matcher.
 c5996630eaa3f3dde2b508e6b6ecdb3bbfafbdd0:backend/lib/dommer6110.fixtures.mjs:generic-api-key:58
+# Falsk positiv (11/11, #7325): syntetiske pladsholder-env-værdier ('synthetic-…') mod 127.0.0.1 i lokal
+# sæsonskifte-prøve, kun i PR #8692's FOERSTE commit. Kilden er omskrevet (29/11), saa den nuvaerende fil
+# ikke matcher; kun den historiske commit allowlistes, pinnet til commit-SHA (ingen globale fil-moenstre).
+b20c6d4f777ea43fb9b352657337c1977c2f8dfc:scripts/seasonTransitionRehearsal7325.mjs:generic-api-key:257
+b20c6d4f777ea43fb9b352657337c1977c2f8dfc:scripts/seasonTransitionRehearsal7325.mjs:generic-api-key:258
+b20c6d4f777ea43fb9b352657337c1977c2f8dfc:scripts/seasonTransitionRehearsal7325.mjs:generic-api-key:259

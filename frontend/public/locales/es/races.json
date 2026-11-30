@@ -1,4 +1,10 @@
 {
+  "raceLevel": {
+    "u23": "U23",
+    "junior": "Júnior",
+    "u23Title": "Carrera U23",
+    "juniorTitle": "Carrera júnior"
+  },
   "racePageV6": {
     "tab": {
       "results": "Resultados",
@@ -248,7 +254,9 @@
         "band3": "6-8 %",
         "band4": "8-10 %",
         "band5": "más del 10 %",
-        "down": "bajada"
+        "down": "bajada",
+        "cobbles": "adoquines",
+        "gravel": "grava"
       },
       "sprint": "Sprint en el km {km}"
     },
@@ -384,6 +392,12 @@
         "sprint": "Sprint intermedio",
         "finish": "Meta",
         "none": "No hay puertos, sprints ni meta en el registro de carrera."
+      },
+      "splitLine": {
+        "leads": "{names} {count, plural, one {lidera} other {lideran}}.",
+        "firstOver": "{name} pasa primero.",
+        "mineBehind": "Tu mejor corredor, {name}, está a {gap}.",
+        "mineFront": "Tu mejor corredor, {name}, va en cabeza."
       },
       "report": {
         "title": "Crónica",
@@ -593,9 +607,26 @@
       "entries": "Inscripciones",
       "routeMatch": "Encaje con el recorrido",
       "formPeak": "Forma y pico",
-      "load": "Carga"
+      "load": "Carga",
+      "form": "Forma"
     },
     "problemsOnly": "Solo problemas",
+    "lensLabel": "Vista",
+    "lensHelpAria": "Sobre esta vista",
+    "lensHelp": {
+      "entries": "Quién corre cada carrera. Toca una celda para seleccionar a un corredor o cambiar su rol.",
+      "routeMatch": "Lo bien que encaja cada corredor con el recorrido, de 0 a 100. El mejor número de cada carrera aparece resaltado.",
+      "form": "El plan de forma de toda la temporada: hasta {max} objetivos por corredor, el borrador del asistente y la curva de forma, donde se ve el bajón tras un pico.",
+      "load": "Días de carrera por corredor esta temporada."
+    },
+    "formRacesLabel": "Carreras",
+    "routeGrid": {
+      "rider": "Corredor",
+      "cellAria": "{rider}, {race}: encaje {score}",
+      "bestAria": "{rider}, {race}: encaje {score}, el mejor del equipo",
+      "noScore": "{rider}, {race}: aún sin encaje",
+      "openRace": "Abrir {race}"
+    },
     "save": "Guardar plan",
     "saveCount": "{count, plural, one {Guardar plan · # cambio} other {Guardar plan · # cambios}}",
     "saving": "Guardando...",

@@ -544,6 +544,7 @@ const SECTION_DEFS = [
     blocks: [
       { id: "what", kind: "text" },
       { id: "seasonOverview", kind: "text" },
+      { id: "planningPage", kind: "text", flag: "planning_workbench" }, // #8419 den samlede planlaegningsside
       // #4162: a stage race finishing in fewer dates than it has stages reads
       // like a broken calendar unless the two axes are explained once.
       { id: "stagesPerDay", kind: "text" },
@@ -674,6 +675,7 @@ const FAQ_KEYS = [
   "raceRouteRealismFaq",
   "dayFormFaq",
   "dayWordsFaq",
+  "attackStoryFaq", // #8045
   "whyButtonFaq", // #7717
   "crashesFaq",
   "newPlayerEconomyFaq",

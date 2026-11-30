@@ -188,7 +188,7 @@ function FocusCard({ rider, training, t, onOpenPanel, actionError, levelsOn = fa
           <EffortPickerR5
             value={planEffort(plan)}
             onPick={onPickEffort}
-            disabled={training.savingId === rider.id}
+            disabled={training.savingIds.has(rider.id)}
             scope={`${rider.firstname} ${rider.lastname}`}
             full
             testId="profile-training-effort"
@@ -661,7 +661,7 @@ export default function RiderTrainingTab({ rider, training, trainingHistory, pro
   // tomme tilstand — ellers ville fladen falde tilbage til den boks kortet
   // netop ERSTATTER, og to ryttere paa samme hold ville vise to forskellige
   // kort-typer.
-  const scoreVisible = training.trainingScore != null;
+  const scoreVisible = !developmentXp && training.trainingScore != null;
   const riderScore = training.trainingScore?.[rider.id] ?? {};
   const condition = training.condition?.[rider.id] ?? null;
   const plan = training.planFor(rider.id);
@@ -715,7 +715,7 @@ export default function RiderTrainingTab({ rider, training, trainingHistory, pro
         intensity={plan?.intensity ?? "normal"}
         trainability={training.trainability?.[rider.id] ?? null}
         assistantFocus={training.smartDefaultFocus?.[rider.id] ?? null}
-        saving={training.savingId === rider.id}
+        saving={training.savingIds.has(rider.id)}
         error={actionError}
         onSave={handlePanelSave}
         onClear={handlePanelClear}

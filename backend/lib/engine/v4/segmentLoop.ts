@@ -92,14 +92,16 @@ import { isOfficialTimesV4OrLater, isOrdersGcRulesRevision, isOrdersGcV2OrLater,
 import { findChaseGroup, isMorningRegroupCatch, noteFormationRiders, teamChase7730On } from "./mechanics/chaseGroup.ts";
 import { annotateExactPlaces } from "./exactPlace.ts";
 import { finalClimbStartIndex, mountainSelectionKnobsFor, mountainSelectionPhaseFor, phaseClimbNeutralShare } from "./mechanics/mountainSelection.ts";
-import { finishDescentIndexFor, runInOpenOnlyTempo, timeModelTuningFor, valleyRegroupTempoV3 } from "./mechanics/timeModel.ts";
+import { finishDescentIndexFor, runInOpenOnlyTempo, timeModelTuningFor, valleyRegroupTempoV3, valleySelection7645For, valleySelectionTempo7645 } from "./mechanics/timeModel.ts";
 import { rollingBreakawayV2For } from "./mechanics/rollingBreakaway.ts";
 import { compareIds } from "../../compareIds.ts";
 import { queenStageGap7236On } from "./mechanics/queenStageGap7236.ts"; // #7236
 import { descentRegroupCap7644On, descentRegroupTempo6486, descentRegroupTuning7236 } from "./mechanics/descentRegroup6486.ts"; // #6486, #7236, #7644
-import { advanceStagePlan, advanceStagePlanAtFinish, createStagePlanRuntime, stagePlanCurrentTasks, stagePlanEntrants, stagePlanFinalEfforts, stagePlanHuntTasks7855, stagePlanHuntWindows7855, stagePlanLoadEfforts } from "../../stagePlanEngine.ts"; // #7003, #7380, #7855
+import { advanceStagePlan, advanceStagePlanAtFinish, createStagePlanRuntime, stagePlanCurrentTasks, stagePlanEntrants, stagePlanFinalEfforts, stagePlanHuntTasks7855, stagePlanHuntWindows7855, stagePlanLoadEfforts, stagePlanLongAttackStart7884, stagePlanLongAttackers7884 } from "../../stagePlanEngine.ts"; // #7003, #7380, #7855, #8828
+import { longAttackStep7884 } from "./mechanics/longAttack7884.ts"; // #8828 (slukket)
 import { applyDayForm6649, dayForm6649Events, dayForm6649On } from "./mechanics/dayForm6649.ts"; // #6649
 import { breakawayCurve6912On } from "./mechanics/breakawayCurve6912.ts"; // #6912
+import { hillyFinish8189On } from "./mechanics/hillyFinish8189.ts"; // #8189
 import { finalKmTerrainPiece7383, routeWithFinalKmBoundary7383 } from "./adapters/finalKmBoundary7383.ts"; // #7383
 
 function clamp(n: number, lo: number, hi: number): number {
@@ -826,11 +828,13 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
   // kort stykke uden stigning (finishDescentIndexFor). Ellers etapens sidste segment.
   const finishDescentIndex = timeModelV3 ? finishDescentIndexFor(route, loopTimeModel) : route.segments.length - 1;
   const finalClimbStart = finalClimbStartIndex(route.segments);
+  // #7645 (KUN kontakten hilly_selection_8799, slukket): dalens selektion paa kuperet og mellembjerg.
+  const valleySelection7645 = valleySelection7645For(input, route.profile_type);
   let entrantsById: Record<string, Entrant> = {};
   for (const entrant of startlist) entrantsById[entrant.rider_id] = entrant;
   // #7003 (KUN s5_profiles_v3, slukket): etapeplanen langs ruten (lib/stagePlanEngine.ts). Uden plan: null, loopet uroert.
   const baseEntrantsById = entrantsById;
-  const stagePlan = isS5ProfilesV3OrLater(rulesRevision) ? createStagePlanRuntime(orders, route, baseEntrantsById, { ...(input.stage_plan_dropped_front_7635 === true ? { droppedFront7635: true } : {}), ...(input.jersey_hunt_7855 === true ? { jerseyHunt7855: true } : {}) }) : null; // #7635, #7855 (slukket)
+  const stagePlan = isS5ProfilesV3OrLater(rulesRevision) ? createStagePlanRuntime(orders, route, baseEntrantsById, { ...(input.stage_plan_dropped_front_7635 === true ? { droppedFront7635: true } : {}), ...(input.jersey_hunt_7855 === true ? { jerseyHunt7855: true } : {}), ...(input.long_attack_7884 === true ? { longAttack7884: true } : {}) }) : null; // #7635, #7855, #8828 (slukket)
 
   const rngForFn = boundRngFor(seed);
   // #4885: feltets reference-CP pr. terraen — fart-modellens nulpunkt. Regnet
@@ -896,6 +900,8 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
     if (stagePlan) {
       timeline.push(...advanceStagePlan(stagePlan, { state, segment, segmentIndex, isLastSegment: segmentIndex === segments.length - 1, entrants: baseEntrantsById }));
       entrantsById = stagePlanEntrants(stagePlan, baseEntrantsById);
+      // #8828 (KUN et loeb stemplet til long_attack_7884): "Angrib paa" saetter af ved foden, fra hans egen gruppe.
+      if (stagePlan.longAttack7884) state = { ...state, groups: stagePlanLongAttackStart7884(stagePlan, state.groups, segmentIndex) };
     }
     // #6200 (KUN official_times_v3): stykket uden stigning efter nedkoerslen mod maal.
     const runInAfterFinishDescent = timeModelV3 && finishDescentIndex >= 0 && segmentIndex > finishDescentIndex;
@@ -936,6 +942,23 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       );
       tempoByGroup.set(group.id, tempo);
     }
+    // #8828 (KUN et loeb stemplet til long_attack_7884, kun ryttere med et aktivt "Angrib paa"): farten
+    // over egen evne betales af reserven (mechanics/longAttack7884.longAttackStep7884). Tillaegget
+    // ganges paa hans CP for segmentet (samme plads som holdets faktor), og prisen traekkes efter
+    // tick'et. Ingen angriber = ingen aendring.
+    const longAttackCost7884 = new Map<string, number>();
+    for (const riderId of stagePlanLongAttackers7884(stagePlan)) {
+      const rs = state.riders[riderId];
+      const group = state.groups.find((g) => g.rider_ids.includes(riderId));
+      const tempo = group ? tempoByGroup.get(group.id) : undefined;
+      if (!rs || rs.status !== "racing" || !group || !tempo) continue;
+      const step = longAttackStep7884({ wprime: rs.wprime, wprimeMax: rs.wprimeMax, dtSeconds: tempo.dtSeconds });
+      if (!(step.cpMultiplier > 1)) continue;
+      const teamFactor = Number.isFinite(rs.team_cp_factor) ? (rs.team_cp_factor as number) : 1;
+      const boosted = { ...state.riders, [riderId]: { ...rs, team_cp_factor: teamFactor * step.cpMultiplier } };
+      tempoByGroup.set(group.id, computeGroupTempo(group, boosted, entrantsById, segment, tuning, route.weather, referenceCp[segment.kind], wheelSitterIds));
+      longAttackCost7884.set(riderId, Math.max(0, rs.wprime - step.wprimeAfter));
+    }
     // #5581: grupettoen regner paa tidsgraensen (applyGrupettoPaceFloor). Skal
     // ske FOER tick'et, saa et haevet grupetto-tempo ogsaa koster af reserven.
     // Tempo-beregningen laeser kun state.riders fra segmentets indgang, saa
@@ -960,7 +983,12 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
         loopTimeModel.letGoMinChaseRiders ?? undefined); // #5578: official_times_v2's egen felt-graense
 
       // #6200 (KUN official_times_v3): ingen dal paa stykket efter nedkoerslen mod maal (se nedenfor).
-      if (!runInAfterFinishDescent) tempoByGroup = valleyRegroupTempoV3(state.groups, tempoByGroup, segments, segmentIndex, state.incident_chasers, loopTimeModel);
+      if (!runInAfterFinishDescent && valleySelection7645 && ordersGcV3) {
+        // #7645 (KUN kontakten, slukket): raekkevidden mod forgruppen + jagten med en aarsag.
+        const valley = valleySelectionTempo7645({ groups: state.groups, tempoByGroup, segments, segmentIndex, incidentChasers: state.incident_chasers, entrants: entrantsById, riders: state.riders, finaleType: route.finale_type, profileType: route.profile_type, workKm: state.valley_work_km_7645, t: loopTimeModel });
+        tempoByGroup = valley.tempo;
+        if (valley.workKm !== state.valley_work_km_7645 && valley.workKm !== undefined) state = { ...state, valley_work_km_7645: valley.workKm };
+      } else if (!runInAfterFinishDescent) tempoByGroup = valleyRegroupTempoV3(state.groups, tempoByGroup, segments, segmentIndex, state.incident_chasers, loopTimeModel);
       if (segment.kind === "descent") {
         const lengthKm = Math.max(0, segment.to_km-segment.from_km);
         const minimumDurations = new Map(state.groups.map(group => {
@@ -981,6 +1009,11 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       if (!tempo) continue;
       const patch = tickGroupRiders(group, state.riders, entrantsById, segment, tempo, tuning, sharedGroupTime, effortCostTuningFor(rulesRevision));
       nextRiders = { ...nextRiders, ...patch };
+    }
+    // #8828: reservens pris for tillaegget (kun ryttere med et aktivt "Angrib paa"). Tom reserve = 0.
+    for (const [riderId, cost] of longAttackCost7884) {
+      const r = nextRiders[riderId];
+      if (r && cost > 0) nextRiders = { ...nextRiders, [riderId]: { ...r, wprime: Math.max(0, r.wprime - cost) } };
     }
     const ridersBeforeTick = state.riders; // #5582: jagtens om-tick starter herfra
     state = { ...state, riders: nextRiders };
@@ -1056,7 +1089,8 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
     // #6200 (KUN official_times_v3): paa stykket efter nedkoerslen mod maal lukkes
     // intet ved tempo (loftet gaelder fra toppen til stregen); ellers dalen.
     if (runInAfterFinishDescent) tempoByGroup = runInOpenOnlyTempo(state.groups, tempoByGroup, state.incident_chasers);
-    else if (ordersGcV3) tempoByGroup = valleyRegroupTempoV3(state.groups, tempoByGroup, segments, segmentIndex, state.incident_chasers, loopTimeModel);
+    // #7645 (KUN kontakten): dalen er allerede afgjort foer tick'et (ovenfor); kaeden koeres ikke igen.
+    else if (ordersGcV3 && !(sharedGroupTime && valleySelection7645)) tempoByGroup = valleyRegroupTempoV3(state.groups, tempoByGroup, segments, segmentIndex, state.incident_chasers, loopTimeModel);
     // #6486 (KUN s5_profiles_v3, slukket): grupper samler sig efter sidste top paa bjerg uden topankomst.
     // #7236 (KUN kontakten): greb topgabets loft (kort vej fra sidste top til maal), regrupperer de lidt staerkere.
     if (isS5ProfilesV3OrLater(rulesRevision)) tempoByGroup = descentRegroupTempo6486(state.groups, tempoByGroup, route, segmentIndex, state.incident_chasers, descentRegroupTuning7236(state.queen_cap_7236 === true && queenStageGap7236On(input), route), descentRegroupCap7644On(input)); // #7644 (slukket)
@@ -1140,6 +1174,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       ...(dayForm6649On(input) ? { dayForm6649: true as const } : {}), // #6649
       ...(breakawayCurve6912On(input) ? { breakawayCurve6912: true as const } : {}), // #6912
       ...(teamChase7730On(input) ? { teamChase7730: true as const } : {}), // #7730
+      ...(hillyFinish8189On(input) ? { hillyFinish8189: true as const } : {}), // #8189 (slukket)
       ...(stagePlan ? { stagePlanTasks: stagePlanCurrentTasks(stagePlan) } : {}), // #7380: runtimens opgave ved segmentets start
       ...(stagePlan && stagePlanHuntWindows7855(stagePlan) ? { stagePlanHuntWindows7855: stagePlanHuntWindows7855(stagePlan)! } : {}), // #7855 (slukket = udeladt)
       ...(stagePlan && stagePlanHuntTasks7855(stagePlan) ? { stagePlanHuntTasks7855: stagePlanHuntTasks7855(stagePlan)! } : {}), // #7855 valg A (slukket = udeladt)

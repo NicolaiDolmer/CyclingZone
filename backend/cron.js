@@ -56,7 +56,7 @@ import { processDailySeasonCountCheck } from "./lib/dailySeasonCountCheck.js";
 import { checkSeasonTransitionKeyDrift } from "./lib/seasonTransitionKeyGuard.js"; // #4129
 import { processDiscordBotTokenCheck } from "./lib/discordBotTokenCheck.js";
 import { runTrainingSweep } from "./lib/trainingSweep.js";
-import { runTrainingDayCloseSweep, createTrainingDayCloseFailureTracker } from "./lib/trainingDayCloseTrigger.js"; // #4847
+import { runTrainingDayCloseSweep, createTrainingDayCloseFailureTracker, dryRunTomorrowTrainingDate } from "./lib/trainingDayCloseTrigger.js"; // #4847, #8914
 import { runAiRecoverySweep } from "./lib/aiRecoverySweep.js";
 import { runScoutSweep } from "./lib/scoutSweep.js";
 import { runWageDeductionSweep } from "./lib/wageDeductionSweep.js";
@@ -90,6 +90,7 @@ import { runMarketValueLevelCorrectionGateSweep } from "./lib/marketValueLevelCo
 import { runSundayValueSweep } from "./lib/sundayValueSweep.js"; // #4419
 import { runSundayPotentialEstimateTick } from "./lib/sundayPotentialEstimateSweep.js"; // #7685
 import { runPotentialEstimateTeamChangeTick } from "./lib/potentialEstimateTeamChangeSweep.js"; // #7685
+import { runPrognosisTrendTick } from "./lib/prognosisTrendSweep.js"; // #8604 trend-prognosen
 import { runTalentMarksDailyTick, TALENT_MARKS_TICK } from "./lib/talentMarks7879.js"; // #7879
 import { runBalanceDriftWatch } from "./lib/balanceDriftWatch.js";
 import { runOwnershipInvariantWatch } from "./lib/ownershipInvariantWatch.ts";
@@ -740,6 +741,68 @@ async function runTrainingDayCloseCron() {
       tags: { cron: "training-day-close" },
       extra: { swept: result.swept, failed: result.failed, failures: tracked.failures },
     });
+  }
+}
+
+// ─── Varsel for morgendagens træningsdato (#8914, ejer 30/11 punkt 4) ─────────
+// Prøver morgendagens træningsdato af som aftenens sweep vil se den (samme loader),
+// Selve prøven er READ-ONLY (ingen spil-data skrives). Vil datoen fejle, alarmeres
+// Discord-ops + Sentry dagen FØR, så kalenderen kan rettes inden sweepen rammer den
+// (S6 30/11 blev først opdaget, da træningen fejlede for alle). Kører hver time og ved
+// boot, så en kalenderændring i løbet af dagen også ses. Dedup (Fable-fund): samme
+// (dato, brud) alarmeres én gang pr. proces OG højst hver 6. time på tværs af deploys
+// via den eksisterende ops_alert_state (#2730-mønsteret, fail-open), så boot-kørslen ikke
+// gentager alarmen ved hvert deploy, mens et brud står.
+const TRAINING_DATE_FORECAST_ALERT_KEY = "training-date-forecast";
+const TRAINING_DATE_FORECAST_REALERT_MS = 6 * 60 * 60 * 1000;
+let lastTrainingDateForecastSignature = null;
+async function runTrainingDateForecastWatchCron() {
+  const result = await dryRunTomorrowTrainingDate({ supabase, now: new Date() });
+  if (!result.ran) return;
+  if (result.perDateSkippedGameDays.length) {
+    console.log(`  ↳ træningsdato-varsel ${result.tickDate}: dato-loftet springer løbsdag(e) uden etape over i ${result.perDateSkippedGameDays.length} division(er)`);
+  }
+  if (!result.breaches.length) {
+    lastTrainingDateForecastSignature = null;
+    return;
+  }
+  const signature = buildAlertSignature([result.tickDate, ...result.breaches.map((b) => `${b.divisionId}:${b.code}`)]);
+  console.error(`❌ Træningsdato-varsel ${result.tickDate}: ${result.breaches.length} brud`, result.breaches.slice(0, 10).map((b) => b.message));
+  if (signature === lastTrainingDateForecastSignature) return;
+  const { alert } = await shouldAlertOnChange({
+    supabase,
+    alertKey: TRAINING_DATE_FORECAST_ALERT_KEY,
+    signature,
+    reAlertAfterMs: TRAINING_DATE_FORECAST_REALERT_MS,
+    captureExceptionFn: sentryCapture,
+  });
+  lastTrainingDateForecastSignature = signature;
+  if (!alert) return;
+  const lines = result.breaches.slice(0, 10).map((b) => `• ${b.message}`);
+  if (result.breaches.length > 10) lines.push(`… og ${result.breaches.length - 10} flere`);
+  sentryCapture(new Error(`training date forecast: ${result.tickDate} will fail (${result.breaches.length} breach(es))`), {
+    level: "error",
+    tags: { cron: "training-date-forecast" },
+    fingerprint: ["training-date-forecast", result.tickDate],
+    tickDate: result.tickDate,
+    breaches: result.breaches.slice(0, 20).map((b) => b.message),
+  });
+  try {
+    const url = await getOpsWebhook();
+    if (url) {
+      await sendOpsWebhook(url, {
+        embeds: [{
+          title: `⚠️ Træningsdato-varsel: ${result.tickDate} vil fejle`,
+          description: "Morgendagens træningsdato passer ikke med dato-kontrakten (5 løbsdage pr. dato). Read-only tjek, intet er skrevet. Ret kalenderen før aftenens sweep (#8914).",
+          color: 0xe74c3c,
+          fields: [{ name: "Brud", value: lines.join("\n").slice(0, 1000) }],
+        }],
+      });
+    }
+  } catch (err) {
+    // best-effort: Sentry-capturen ovenfor er allerede sendt; en fejlende webhook må
+    // ikke vælte cron-tick'et.
+    sentryCapture(err, { tags: { cron: "training-date-forecast", step: "ops-webhook" } });
   }
 }
 
@@ -2014,6 +2077,12 @@ export function startCron() {
     { offsetMs: 25 * 1000, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS }
   );
 
+  // #8914: varsel for morgendagens træningsdato (read-only dry-run), hver time.
+  setInterval(
+    trackedTick("training-date-forecast", monitorCron("training-date-forecast", runTrainingDateForecastWatchCron, CRON_MONITOR_60MIN)),
+    60 * 60 * 1000
+  );
+
   // AI-rytter-restitution: dagligt recovery-tick, samme kl.22-vindue som trænings-sweepen (#3015)
   startClockAlignedInterval(
     trackedTick("ai recovery sweep", monitorCron("ai-recovery-sweep", runAiRecoverySweepCron, CRON_MONITOR_5MIN)),
@@ -2261,6 +2330,8 @@ export function startCron() {
     { label: "potential-estimate-sunday", shouldStop: isCronSchedulingStopped }
   );
   setInterval(trackedTick("potential-estimate-team-change", () => runPotentialEstimateTeamChangeTick({ supabase })), 60 * 60 * 1000);
+  // #8604: forbereder trend-prognoserne uden for anmodningen (kontakt-gated, idempotent).
+  setInterval(trackedTick("prognosis-trend", () => runPrognosisTrendTick({ supabase })), 60 * 60 * 1000);
   // #7879: talentmærkerne, i et fast natligt vindue (tikket afgør det uden databasekald). Ingen boot-run.
   startClockAlignedInterval(trackedTick("talent-marks-daily", () => runTalentMarksDailyTick({ supabase })), { ...TALENT_MARKS_TICK, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS });
 
@@ -2438,6 +2509,8 @@ export function startCron() {
   // #3639: upsert på (snapshot_date, focus) + edge-triggered alarm-dedup → boot-run
   // er idempotent og kan ikke re-spamme ops ved gentagne deploys.
   trackedTick("training-slot-health-watch", runTrainingSlotHealthWatchCron)();
+  // #8914: read-only dry-run, ingen writes. Boot-run giver varslet straks efter et deploy.
+  trackedTick("training-date-forecast", runTrainingDateForecastWatchCron)();
   // #2627: samme idempotens-begrundelse (WHERE status='offered') — boot-run gør
   // 24h-monitoren ærlig og fylder ikke ventende tilbud unødigt hvis en deploy
   // rammer lige efter det normale tick.
@@ -2463,6 +2536,7 @@ export function startCron() {
   trackedTick("sunday-value-refresh", monitorCron("sunday-value-refresh", runSundayValueSweepCron, CRON_MONITOR_SUNDAY_VALUE))(); // boot-run: claim-idempotent, søndags- + time-gated
   trackedTick("potential-estimate-sunday", () => runSundayPotentialEstimateTick({ supabase }))(); // #7685 boot-run: idempotent, søndags- + time-gated
   trackedTick("potential-estimate-team-change", () => runPotentialEstimateTeamChangeTick({ supabase }))(); // #7685 boot-run: setInterval nulstilles ved hvert deploy
+  trackedTick("prognosis-trend", () => runPrognosisTrendTick({ supabase }))(); // #8604 boot-run: kontakt-gated (slukket = kun kontakten læses), idempotent
 }
 
 // ── Standalone mode ──────────────────────────────────────────────────────────

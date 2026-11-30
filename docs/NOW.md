@@ -6,10 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748 · slet `backup_7401_20261101_riders`, `backup_7488_20261102_riders`, `backup_7508_20261102_notif_ids` (forfaldne) · slet `backup_5902_20261112_*` ~26/11 · slet `backup_8078/8080/8099_20261113_*` ~27/11.
 >
-> **🎯 Next action (tor 26/11, PC1 alene; Dolmer PC lukket):** 1) Kontraktloft #7138/#8691 (ejer beslutter først) → 2) sæsonskifte lør: prøveskifte på lokal PG17-kopi #7325 (aldrig dårligere end normalt), heal-sweep for 1 transfer/1 escrow/1 frigivelse, S6-kalender, **mail 1 kl. 17-18** på ejerens ja, AI-hold fryses #8614 (Codex) → 3) **træning live**: W1 + rotation til alle + #8549 + #8678 efter Fable (#7947) → 4) prognoser #8604/#8476 → 5) motor #8189+#4596+#7645 (Claude) → 6) akademisiden #8081 tændes efter billeder → 7) annonce med store UI-billeder → 8) design-løft #8737 (fundament først). Codex-bølgen på PC1: se #8719.
-> **25/11 aften:** 11 PR'er merget (bl.a. #8728 migrationsrettelse + #8727 seniorplads, begge verificeret i prod). Byggestop slukkes (#8729/#8735). Readiness uden force: ikke klar (S5 aktiv). Usynlige PR'er merger Claude selv; synlige vises ejeren (#8719). **Åbent:** `backup_7153_wander_*` må ikke slettes · #8734 blokeret (akademimenu mister cache).
+> **🎯 Next action (30/11 aften):** **Følg til dørs** ([#8719](https://github.com/NicolaiDolmer/CyclingZone/issues/8719#issuecomment-7279172427)). Tilbage: #8931-reparation (ejer gav "kør"; klassifikatoren blokerede Claude, ejeren kører `--apply --owner-go` selv) → Claude post-verificerer (AI-hold ≥ 6) → S6-mail: ejeren tjekker 6 testmails → modtagerantal → ejerens "send" → #8941 klar-skærm (ejer "merge", egen session) → W1 v2 beta-patch note → #8936 (langsigtet, efter #8935). 10x-spor kører (#8944): CI-analyse, merge-sikkerhed, arbejdsregler, slop-gate. Nyt: #8945 hastighed. Merget 30/11: … #8938 #8937 #8883 #8943 #8935.
 >
-> **🤖 Working agent:** Ingen aktiv session.
+> **🤖 Working agent:** Claude (følg til dørs 30/11, merge-kø kører).
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 

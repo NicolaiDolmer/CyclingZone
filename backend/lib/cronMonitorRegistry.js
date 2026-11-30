@@ -225,6 +225,8 @@ export const ALL_CRON_MONITORS = [
   ["squad-entry-gate-watch", CRON_MONITOR_24H],
   // #3639: trænings-slot-vagt — daglig tælling af træningsfokus uden hovedrum.
   ["training-slot-health-watch", CRON_MONITOR_24H],
+  // #8914: varsel for morgendagens træningsdato (read-only dry-run), hver time.
+  ["training-date-forecast", CRON_MONITOR_60MIN],
   ["intake-offer-expiry", CRON_MONITOR_24H],
   ["email-welcome", CRON_MONITOR_5MIN],
   ["email-day1", CRON_MONITOR_60MIN],
@@ -310,6 +312,8 @@ export const UNMONITORED_CRON_TICKS = [
   // det samlede event i modulernes tick-funktioner.
   "potential-estimate-sunday",
   "potential-estimate-team-change",
+  // #8604: trend-prognosen er flag-gated og idempotent; fejl når Sentry via tick-funktionen.
+  "prognosis-trend",
   // #7879: talentmærkerne er flag-gated (startstadie off) og idempotente pr. dato.
   // Samme begrundelse; fejl når Sentry via captureException i tick-funktionen.
   "talent-marks-daily",

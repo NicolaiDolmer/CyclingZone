@@ -7,7 +7,7 @@
 //          vinderen først står der, når filmen er nået til mål.
 // Kun data siden allerede har (ruteprofilen og løbshistoriens linjer). Opfinder intet.
 import type { Climb } from "../stagePageV2/stagePageV2Model.ts";
-import type { StoryLine } from "../stagePageV2/raceStoryModel.ts";
+import { checkpointGapForRider, splitRows, type RaceStory, type StoryLine } from "../stagePageV2/raceStoryModel.ts";
 import { exactEventKm, honestTimelineEvents, type SpanClimb, type SpanTimelineEvent } from "../../../lib/stageTimelineKmSpan.ts";
 import { withAttackWording, type NarrativeEvent, type OrderEfforts } from "../../../../../backend/lib/engine/v4/mechanics/narrativeCauses6469.ts";
 
@@ -347,4 +347,114 @@ export function v6ReportLines(story: readonly StoryLine[], attacks: readonly V6C
       || Number(a.line.kind === "finish") - Number(b.line.kind === "finish")
       || a.i - b.i)
     .map(({ line }) => line);
+}
+
+// ── #8343 · Mellemtiderne som linjer i referatet ───────────────────────────
+// Ejerens princip 17/11: alt tekst om løbet samles i ét referat, så man ikke skal hoppe rundt.
+// Hver top og hver mellemspurt bliver en linje på sin plads i rækken ("km 62 · Top Col de X ·
+// Duda fører, din bedste +0:25"). Intet nyt data: samme checkpoints som den gamle tabel
+// (splitRows), og målet står ikke her (vinderen står først i Resultater, spec 7/11).
+
+export interface V6SplitLine {
+  id: string;
+  kind: "splitTime";
+  km: number;
+  kmTo: null;
+  span: false;
+  /** Førerens tid ved punktet (kun med præcise tider). */
+  time: number | null;
+  riderIds: string[];
+  /** Din bedste rytter ved dette punkt (tom uden præcise tider eller uden egne ryttere). */
+  mineIds: string[];
+  point: "climb" | "sprint";
+  name: string | null;
+  leaderIsPeloton: boolean;
+  leaderSize: number | null;
+  /** Først over toppen/spurten (kendt også uden præcise tider). */
+  firstId: string | null;
+  precise: boolean;
+  myGap: { gapS: number; inFront: boolean } | null;
+}
+
+export function isSplitTimeLine(line: { kind: string }): line is V6SplitLine {
+  return line.kind === "splitTime";
+}
+
+/**
+ * Din bedste rytter ved ét punkt er den, der lå bedst lige dér (et tal linjen selv viser), aldrig
+ * den der ender bedst: ellers ville navnet afsløre slutresultatet. Lige gode: laveste id (neutral orden).
+ */
+function bestOwnAt(checkpoint: Parameters<typeof checkpointGapForRider>[0], mine: ReadonlySet<string>): { id: string; gapS: number; inFront: boolean } | null {
+  let best: { id: string; gapS: number; inFront: boolean } | null = null;
+  for (const id of [...mine].sort()) {
+    const g = checkpointGapForRider(checkpoint, id);
+    if (!g) continue;
+    const gapS = g.in_front ? 0 : g.gap_s;
+    if (!best || gapS < best.gapS) best = { id, gapS, inFront: g.in_front };
+  }
+  return best;
+}
+
+/** Tidens mellemtider som referat-linjer: toppe og mellemspurter, aldrig målet. Tom uden checkpoints. */
+export function v6SplitLines(story: RaceStory, mine: ReadonlySet<string>): V6SplitLine[] {
+  const rows = splitRows(story, null);
+  const out: V6SplitLine[] = [];
+  story.checkpoints.forEach((c, i) => {
+    if (c.kind === "finish") return;
+    const row = rows[i];
+    const own = story.precise_times ? bestOwnAt(c, mine) : null;
+    out.push({
+      id: row.key,
+      kind: "splitTime",
+      km: row.km,
+      kmTo: null,
+      span: false,
+      time: row.leaderTime,
+      riderIds: row.leaderIds,
+      mineIds: own ? [own.id] : [],
+      point: c.kind,
+      name: row.name,
+      leaderIsPeloton: row.leaderIsPeloton,
+      leaderSize: row.leaderSize,
+      firstId: row.firstId,
+      precise: story.precise_times,
+      myGap: own ? { gapS: own.gapS, inFront: own.inFront } : null,
+    });
+  });
+  return out;
+}
+
+/** Samme sted som en top-linje fra løbshistorien (kom_passage): mellemtidslinjen erstatter den. */
+const SAME_POINT_KM = 0.5;
+
+/**
+ * Fletter mellemtidslinjerne ind i referatets rækkefølge efter km. De står efter det andet på samme
+ * km og før målet; en top-linje fra løbshistorien på samme sted erstattes (mellemtiden siger mere).
+ * Rækkefølgen af de øvrige linjer er uændret.
+ */
+export function v6WithSplitLines<T extends { km: number; kind: string }>(lines: readonly T[], splits: readonly V6SplitLine[]): Array<T | V6SplitLine> {
+  if (!splits.length) return [...lines];
+  const kept = lines.filter((l) => !(l.kind === "climb" && splits.some((s) => s.point === "climb" && Math.abs(s.km - l.km) <= SAME_POINT_KM)));
+  const out: Array<T | V6SplitLine> = [...kept];
+  for (const s of splits) {
+    let at = out.length;
+    for (let i = 0; i < out.length; i += 1) {
+      const l = out[i];
+      if (l.km > s.km + EPS || (l.kind === "finish" && l.km >= s.km - EPS)) { at = i; break; }
+    }
+    out.splice(at, 0, s);
+  }
+  return out;
+}
+
+/** Punktets navn som tekstnøgle + parametre: rute-generatorens standardnavne oversættes, rigtige stednavne står som de er. */
+const GENERIC_SPRINT = /^intermediate sprint$/i;
+const GENERIC_CLIMB = /^(?:climb|ascent|hill) of (.+)$/i;
+
+export function v6SplitPointText(line: Pick<V6SplitLine, "point" | "name">, climbWord: string): { key: string; params: Record<string, string> } | { literal: string } {
+  if (line.point === "sprint") return !line.name || GENERIC_SPRINT.test(line.name) ? { key: "stagePageV2.story.splits.sprint", params: {} } : { literal: line.name };
+  const place = line.name ? GENERIC_CLIMB.exec(line.name)?.[1] : null;
+  return place
+    ? { key: "stagePageV2.story.splits.topOfPlace", params: { place } }
+    : { key: "stagePageV2.story.splits.top", params: { name: line.name ?? climbWord } };
 }

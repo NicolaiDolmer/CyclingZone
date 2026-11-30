@@ -164,11 +164,14 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     talent_marks_7879: false,
     rider_hover_card: false,
     patch_notes_v2_8049: false, // #8049
+    attack_story_8045: false, // #8045
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,
     training_week_priority: false,
+    training_day_override_8592: false,
     planning_workbench: false,
+    planning_v2_default_8419: false, // #8419
     training_train_now_instant: false,
     training_train_now_bonus: false, // #7741
     sale_escrow_enabled: false, // #6181
@@ -176,6 +179,7 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     training_page_r5: false, // #7947 I dag R5 (binaert)
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
+    training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
   });
   assert.equal(f.betaLookups(), 0, "en anonym forespoergsel maa ikke slaa en bruger op");
 });
@@ -251,11 +255,14 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     talent_marks_7879: false,
     rider_hover_card: false,
     patch_notes_v2_8049: false, // #8049
+    attack_story_8045: false, // #8045
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,
     training_week_priority: false,
+    training_day_override_8592: false,
     planning_workbench: false,
+    planning_v2_default_8419: false, // #8419
     training_train_now_instant: false,
     training_train_now_bonus: false, // #7741
     sale_escrow_enabled: false, // #6181
@@ -263,6 +270,7 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     training_page_r5: false, // #7947 I dag R5 (binaert)
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
+    training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
   });
 });
 
@@ -346,11 +354,14 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     talent_marks_7879: false,
     rider_hover_card: false,
     patch_notes_v2_8049: false, // #8049
+    attack_story_8045: false, // #8045
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,
     training_week_priority: false,
+    training_day_override_8592: false,
     planning_workbench: false,
+    planning_v2_default_8419: false, // #8419
     training_train_now_instant: false,
     training_train_now_bonus: false, // #7741
     sale_escrow_enabled: false, // #6181
@@ -358,6 +369,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_page_r5: false, // #7947 I dag R5 (binaert)
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
+    training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
   });
   assert.deepEqual(await readPlayerFeatureFlags(supabase, { isBetaTester: true }), {
     auto_accept_enabled: false,
@@ -402,11 +414,14 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     talent_marks_7879: false,
     rider_hover_card: false,
     patch_notes_v2_8049: false, // #8049
+    attack_story_8045: false, // #8045
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,
     training_week_priority: false,
+    training_day_override_8592: false,
     planning_workbench: false,
+    planning_v2_default_8419: false, // #8419
     training_train_now_instant: false,
     training_train_now_bonus: false, // #7741
     sale_escrow_enabled: false, // #6181
@@ -414,6 +429,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_page_r5: false, // #7947 I dag R5 (binaert)
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
+    training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
   });
 });
 
@@ -631,4 +647,13 @@ test("Codex P2 #8376: development_xp_model er kun true, naar motoren faar en XP-
   assert.equal(await flag({ ...full, development_xp_params: {} }, START), false, "ugyldige params");
   assert.equal(await flag(full, START, { failKeys: ["development_xp_params"] }), false, "ulaeselig raekke");
   assert.equal(await flag({ ...full, development_xp_model: "beta" }, START), false, "binaer: beta er off");
+});
+
+test("#7947: training_w1_v2 er kun skaermen, saa beta taender for beta-testere (ejer 30/11)", async () => {
+  assert.ok(!PLAYER_VISIBLE_BINARY_FLAG_KEYS.includes("training_w1_v2"));
+  const beta = fakeSupabase({ training_w1_v2: "beta" });
+  assert.equal((await readPlayerFeatureFlags(beta, { isBetaTester: true })).training_w1_v2, true);
+  assert.equal((await readPlayerFeatureFlags(beta, { isBetaTester: false })).training_w1_v2, false);
+  assert.equal((await readPlayerFeatureFlags(fakeSupabase({ training_w1_v2: "on" }))).training_w1_v2, true);
+  assert.equal((await readPlayerFeatureFlags(fakeSupabase({ training_w1_v2: "off" }), { isBetaTester: true })).training_w1_v2, false);
 });
