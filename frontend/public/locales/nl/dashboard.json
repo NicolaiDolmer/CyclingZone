@@ -509,7 +509,7 @@
   },
   "devTransition": {
     "title": "De ontwikkelingsweergave is veranderd",
-    "intro": "Je renners zijn niet veranderd. Vaardigheden, ratings en uitslagen zijn precies als gisteren. Wat nieuw is, is wat het getal toont: eerder toonde het profiel een theoretisch plafond. Nu toont het zowel het plafond als waar elke renner met jouw training realistisch uitkomt.",
+    "intro": "Je renners zijn niet veranderd. Vaardigheden, ratings en uitslagen zijn precies als gisteren. Alleen het getal op het profiel is veranderd. Eerder toonde het een theoretisch plafond. Nu toont het zowel het plafond als waar elke renner met jouw training realistisch uitkomt.",
     "factAbilitiesTitle": "Vaardigheden en uitslagen",
     "factAbilitiesSub": "ongewijzigd voor elke renner",
     "factCeilingsTitle": "Plafonds verhoogd",

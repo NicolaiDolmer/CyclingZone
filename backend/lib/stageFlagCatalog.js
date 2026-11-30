@@ -140,6 +140,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "talent_marks_7879", area: "squad", label: "Talentmærker ved rytternavne (Toptalent, Næste generation)" },
   // #2009: hover-miniprofil på rytternavne. Kun visning, seedet off; beta først (ejer 7/11).
   { key: "rider_hover_card", area: "squad", label: "Hover-miniprofil på ryttere" },
+  // #8725 (TASTE v2 M1): små labels i sentence case i stedet for versaler. Kun visning, seedet off; beta først.
+  { key: "sentence_case_8725", area: "squad", label: "Design: små labels uden versaler (sentence case)" },
   // #7535: den nye planlægningsside (løbsliste, ugeoversigt, trup-tabel, ruteprofil). Kun visning, beta først.
   { key: "planning_workbench", area: "race-day", label: "Ny planlægningsside (/planning/workbench)" },
   // #8419: den samlede planlægningsside som standard på /planning (kræver planning_workbench). Kun visning, seedet off.
@@ -407,6 +409,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "training_page_r5",
   // #8570: Hjaelp gater Let/Mellem/Haard-teksterne paa dette flag (binaert: motoren laeser kun "on").
   "training_effort_levels",
+  // #8725: Layout saetter data-sentence-case paa <html> paa dette flag (kittets labels i sentence case).
+  "sentence_case_8725",
   // #7947 W1 v2: Program-fanens ugeplan og Grupper-fanen paa dette flag. Kun skaermen, ingen
   // regler, saa "beta" viser den for beta-testere (ejer 30/11: beta foerst).
   "training_w1_v2",

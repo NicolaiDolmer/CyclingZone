@@ -6,7 +6,7 @@
       "marked": "Marked",
       "resultater": "Resultater",
       "min": "Min",
-      "accountHelp": "Konto & hjælp",
+      "accountHelp": "Konto og hjælp",
       "admin": "Admin"
     },
     "item": {
@@ -210,6 +210,26 @@
       "accept": "Ja tak",
       "later": "Ikke nu",
       "done": "Klaret. Du kan altid ændre det under Profil, Notifikationer."
+    }
+  },
+  "teamSetup": {
+    "title": "Gør {team} klar",
+    "titleNoName": "Gør dit hold klar",
+    "subtitle": "Holdet gøres klar til sine første løb.",
+    "footnote": "Det tager normalt omkring 15 sekunder.",
+    "steps": {
+      "team": {
+        "pending": "Registrerer dit hold",
+        "done": "Hold registreret"
+      },
+      "riders": {
+        "pending": "Henter dine første ryttere",
+        "done": "{count, plural, one {# rytter på kontrakt} other {# ryttere på kontrakt}}"
+      },
+      "sponsor": {
+        "pending": "Underskriver sponsoraftalen",
+        "done": "Sponsoraftale underskrevet"
+      }
     }
   }
 }

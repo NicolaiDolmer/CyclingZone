@@ -509,7 +509,7 @@
   },
   "devTransition": {
     "title": "The development view has changed",
-    "intro": "Your riders have not changed. Abilities, ratings and results are exactly as yesterday. What is new is what the number shows: before, the profile showed a theoretical ceiling. Now it shows both the ceiling and where each rider realistically lands with your training.",
+    "intro": "Your riders have not changed. Abilities, ratings and results are exactly as yesterday. Only the number on the profile has changed. Before, it showed a theoretical ceiling. Now it shows both the ceiling and where each rider realistically lands with your training.",
     "factAbilitiesTitle": "Abilities and results",
     "factAbilitiesSub": "unchanged for every rider",
     "factCeilingsTitle": "Ceilings raised",

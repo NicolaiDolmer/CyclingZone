@@ -12,7 +12,7 @@
     "ctaDiscord": "Kom med på Discord",
     "micro": "Gratis at spille. CZ Pro er et valgfrit abonnement.",
     "caption": "Dit hold i Cycling Zone",
-    "imageAlt": "Holdoversigt i Cycling Zone med managerens ryttere, deres rating, rolle, alder, potentiale og værdi"
+    "imageAlt": "Trup og rytterevner i Cycling Zone"
   },
   "race": {
     "title": "Planlæg dit løb.",
@@ -20,8 +20,8 @@
     "scenario": "En bjergetape. Hvem kører du for?",
     "beforeCaption": "Før løbet: ruten og holdets plan.",
     "afterCaption": "Efter løbet: dine ryttere i resultatlisten.",
-    "beforeAlt": "Løbsforhåndsvisning i Cycling Zone: profilen af en 170 km lang bjergetape med tre stigninger, og holdets plan med kaptajn og spurttog",
-    "afterAlt": "Etapeoversigt i Cycling Zone: top 3 og managerens egne ryttere, den bedste på femtepladsen, 1:29 efter vinderen"
+    "beforeAlt": "Etapeprofil på taktikfanen i Cycling Zone",
+    "afterAlt": "Resultatlisten i Cycling Zone med managerens ryttere øverst, tidsforskelle og point"
   },
   "develop": {
     "title": "Udvikl dit hold sæson efter sæson.",
@@ -68,7 +68,7 @@
     "title": "Lavet af én person, helt åbent",
     "paragraphs": [
       "Jeg hedder Dolmer, er fra Danmark og bygger Cycling Zone alene. Det startede i 2025 som en multiplayer-liga i Pro Cycling Manager, holdt sammen af delte dokumenter.",
-      "Jeg ville have et cykelmanagerspil, hvor man ikke bare klikker sig igennem nogle tal, men bygger noget op over tid: strategi, udvikling, konkurrence og følelsen af at følge sit hold fra små fremskridt til store resultater. Så jeg byggede mit eget spil, med sin egen løbsmotor og sine egne ryttere.",
+      "Jeg ville have et cykelmanagerspil, hvor man bygger noget op over tid: strategi, udvikling, konkurrence og følelsen af at følge sit hold fra små fremskridt til store resultater. Så jeg byggede mit eget spil, med sin egen løbsmotor og sine egne ryttere.",
       "I maj 2026 besluttede jeg at give det en reel chance og arbejde seriøst med det, med håbet om en dag at kunne leve af det. Spillet har været i åben beta siden, og spillerne på Discord er med til at bestemme, hvad jeg bygger næste gang."
     ],
     "link": "Kom med på Discord"

@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.548",
+  "date": "2026-11-30",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Onboarding",
+      "area": "interface",
+      "en": {
+        "title": "A calm start for new managers",
+        "body": "After you confirm your email, one screen shows your team being set up: team, riders and sponsor deal, each ticked off when it's done. The dashboard opens once it's ready, instead of jumping around and reloading."
+      },
+      "da": {
+        "title": "En rolig start for nye managere",
+        "body": "Når du har bekræftet din e-mail, viser én skærm, at dit hold gøres klar: hold, ryttere og sponsoraftale, hvert hakket af, når det er på plads. Dashboardet åbner, når alt er klar, i stedet for at hoppe rundt og genindlæse."
+      },
+      "refs": [
+        8940
+      ]
+    }
+  ]
+},
+{
   "version": "7.547",
   "date": "2026-11-30",
   "changes": [

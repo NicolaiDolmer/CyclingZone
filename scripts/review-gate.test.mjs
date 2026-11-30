@@ -31,6 +31,7 @@ import {
   gateRunName,
   GATE_RUN_NAME_RE,
   filesTruncated,
+  mergeVerdict,
   CODEX_SUMMARY_MARKER,
 } from "./review-gate.mjs";
 
@@ -789,8 +790,8 @@ test("classifyFile: nye kontos finans-gates og de oevrige penge-, sikkerheds- og
   assert.equal(classifyRisk(["backend/lib/newAccountGates.js"]).level, "high", "en PR der kun roerer gaten er hoejrisiko");
   assert.equal(classifyRisk(["backend/lib/newAccountGates.js"]).reasons[0], "penge: backend/lib/newAccountGates.js");
   // Bevidst lav risiko: gameplay/kosmetik i samme familier.
-  for (const f of ["backend/lib/boardGoals.js", "backend/lib/academyFlag.js", "backend/lib/managerParking.js", "backend/lib/seasonLookup.js",
-    "backend/lib/seasonFormReset.js", "backend/lib/squadEntryGate.js", "backend/lib/humanTeamFilter.js"]) {
+  // #8944 (ejer 30/11): academyFlag, seasonFormReset og squadEntryGate er nu traening/data og dermed hoejrisiko.
+  for (const f of ["backend/lib/boardGoals.js", "backend/lib/managerParking.js", "backend/lib/seasonLookup.js", "backend/lib/humanTeamFilter.js"]) {
     assert.equal(classifyFile(f), null, `${f} er gameplay, ikke penge/sikkerhed`);
   }
 });
@@ -1003,4 +1004,74 @@ test('renewal rejects the expired mandate marker even on the same HEAD',()=>{
 });
 test('renewal remains valid immediately before its fixed deadline',()=>{
  assert.equal(evaluateCodeRabbitNight(nightInput({now:Date.parse('2026-10-29T21:59:59Z')})).ok,true);
+});
+
+// ── #8944 punkt 1 (ejer 30/11): traening og data kraever Codex + Claude ─────
+
+const TRAINING_DATA_8944 = Object.freeze({
+  "backend/lib/training.js": "traening",
+  "backend/lib/dailyTraining.js": "traening",
+  "backend/lib/trainNow.js": "traening",
+  "backend/lib/trainingWeekPriority.js": "traening",
+  "backend/lib/developmentXp.ts": "traening",
+  "backend/lib/riderProgression.js": "traening",
+  "backend/lib/potentialEstimateWriter.js": "traening",
+  "backend/lib/riderFatigueNow.js": "traening",
+  "backend/lib/seasonInjuryReset.js": "traening",
+  "backend/lib/riderWear6110.js": "traening",
+  "backend/lib/archetypePhysiology.js": "traening",
+  "backend/lib/youthSeatPlan.js": "data",
+  "backend/lib/youthPoolAssignment.js": "data",
+  "backend/lib/academyGenerator.js": "data",
+  "backend/lib/aiTeamRetirement.js": "data",
+  "backend/lib/starterSquadAllocator.js": "data",
+  "backend/lib/calendarGameDayRepair.js": "data",
+  "backend/lib/riderOwnershipAudit.ts": "data",
+  "backend/lib/riderRelease8153.js": "data",
+  "backend/lib/countriesSeed.js": "data",
+  "backend/lib/peakLeadupAllRows8180Flag.js": "traening",
+  "backend/lib/riderPrognosis.js": "traening",
+  "backend/lib/conditionModelV2.js": "traening",
+  "backend/lib/medicalEffects.js": "traening",
+  "backend/lib/conditionIllness.js": "traening",
+  "backend/lib/trainNowInstantRecovery7737.js": "traening",
+});
+
+test("classifyFile: traening/udvikling og data er hoejrisiko (#8944)", () => {
+  for (const [f, reason] of Object.entries(TRAINING_DATA_8944)) assert.equal(classifyFile(f), reason, f);
+  // Tests er stadig tests; mere specifikke aarsager vinder paa navnet.
+  assert.equal(classifyFile("backend/lib/training.test.js"), null);
+  assert.equal(classifyFile("backend/scripts/backfillRiderTypes.js"), "prod-script");
+  assert.equal(classifyFile("backend/lib/betaResetService.js"), "database");
+  assert.equal(classifyFile("backend/lib/academyIntake.js"), "penge");
+  // Visning uden for backend er ikke traening/data.
+  assert.equal(classifyFile("frontend/src/pages/TrainingPage.jsx"), null);
+  assert.equal(classifyFile("backend/lib/fictionalRiderMixPresets.js"), null, "Presets er ikke reset");
+  // #8935-filerne: ungdomspladser er data, og hele PR'en kraever Claude oven i Codex.
+  assert.equal(classifyRisk(["backend/lib/youthSeatPlan.js", "docs/YOUTH_RULES.md"]).level, "high");
+  const head = "e".repeat(40);
+  const codexOnHead = { author: "chatgpt-codex-connector[bot]", body: "Codex Review: Didn't find any major issues.", commit: head };
+  const gate = evaluateGate({ author: "x", files: ["backend/lib/youthSeatPlan.js"], reviews: [codexOnHead], headSha: head });
+  assert.equal(gate.codex.ok, true, "Codex er groen");
+  const medical = evaluateGate({ author: "x", files: ["backend/lib/medicalEffects.js"], reviews: [codexOnHead], headSha: head });
+  assert.equal(medical.ok, false, "Codex alene er ikke nok paa skade-/restitutionsberegning (Codex P1 #8949)");
+  assert.equal(gate.ok, false, "Codex alene er ikke nok paa data");
+  assert.match(gate.claude.detail, /mangler Claude-review-markoer/);
+});
+
+test("mergeVerdict: groen kun naar gaten er groen paa praecis det pinnede hoved (#8944)", () => {
+  const head = "c".repeat(40);
+  const green = { ok: true, risk: { level: "high" }, summary: "OK" };
+  const red = { ok: false, risk: { level: "high" }, summary: "BLOKERET (hoejrisiko): Codex - 3 uloest(e) P0/P1-fund fra Codex" };
+  assert.deepEqual(mergeVerdict(green, head, head), { ok: true, headSha: head, reason: "review-gate groen paa HEAD ccccccc (hoejrisiko: Codex + Claude)" });
+  assert.equal(mergeVerdict(green, head, "").ok, true, "uden pinnet hoved gaelder det aktuelle");
+  assert.equal(mergeVerdict(green, head.toUpperCase(), head).ok, true);
+  const r = mergeVerdict(red, head, head);
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /roed paa HEAD ccccccc: BLOKERET.*3 uloest/);
+  assert.equal(mergeVerdict(green, head, "d".repeat(40)).ok, false, "andet hoved end det pinnede");
+  assert.equal(mergeVerdict(green, null, head).ok, false, "ukendt hoved");
+  assert.equal(mergeVerdict(green, "cccccccc", "").ok, false, "forkortet hoved godtages ikke");
+  assert.equal(mergeVerdict(null, head, head).ok, false, "ingen evaluering");
+  assert.equal(mergeVerdict({ ok: "true" }, head, head).ok, false, "kun boolsk true");
 });

@@ -41,6 +41,9 @@ on:
       - 'scripts/tone-check-em-dash.test.mjs'
       - 'scripts/tone-check-terms.mjs'
       - 'scripts/tone-check-terms.test.mjs'
+      - 'scripts/tone-check-slop.mjs'
+      - 'scripts/tone-check-slop.test.mjs'
+      - 'scripts/tone-slop-patterns.json'
       - 'marketing/locales/**'
       - 'docs/TONE_OF_VOICE.md'
       - 'docs/COMMS_PLAYBOOK.md'
@@ -413,6 +416,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -424,3 +428,14 @@ jobs:
 
       - name: Run tone terms guard
         run: node scripts/tone-check-terms.mjs
+
+      # Refs #8944 punkt 4: AI-slop i spillertekst (forbudsliste i
+      # scripts/tone-slop-patterns.json, vokser ved hver ejer-afvisning).
+      # Kun NY slop paa linjer, PR'en tilfoejer, blokerer. HEAD er PR'ens
+      # merge-commit, saa HEAD^1 er main-spidsen (kraever fetch-depth 2).
+      - name: Test tone slop guard
+        run: node --test scripts/tone-check-slop.test.mjs
+
+      - name: Run tone slop guard (PR, kun nye linjer)
+        if: github.event_name == 'pull_request'
+        run: node scripts/tone-check-slop.mjs --base-ref HEAD^1
