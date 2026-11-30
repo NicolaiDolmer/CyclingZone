@@ -53,10 +53,14 @@ test("new manager sees one calm ready screen, then the dashboard without a reloa
   });
   await page.route("**/rest/v1/riders**", (route) => headCount(state.squad ? 12 : 0)(route));
   await page.route("**/rest/v1/sponsor_contracts**", (route) => headCount(state.sponsor ? 1 : 0)(route));
-  await page.route("**/api/dashboard/**", (route) => {
-    if (!state.sponsor) dashboardCallsBeforeReady += 1;
-    return route.fallback();
-  });
+  // Både sidernes kald og Layouts egne (Klub/Scouting-nav, indbakke) må først
+  // ske, når holdet er klar; ellers får de "intet hold" og henter aldrig igen.
+  for (const pattern of ["**/api/dashboard/**", "**/api/club/facilities**", "**/api/scouting/me**", "**/api/inbox/pending**"]) {
+    await page.route(pattern, (route) => {
+      if (!state.sponsor) dashboardCallsBeforeReady += 1;
+      return route.fallback();
+    });
+  }
 
   let releasePut;
   const putReleased = new Promise((resolve) => { releasePut = resolve; });

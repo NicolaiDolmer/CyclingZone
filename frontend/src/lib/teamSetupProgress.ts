@@ -18,6 +18,13 @@ export const TEAM_SETUP_WINDOW_MS = 90_000;
  */
 export const SPONSOR_GRACE_MS = 25_000;
 
+/**
+ * Klar-skærmen står aldrig længere end dette (målt på enhedens eget ur, ikke
+ * serverens): så vises spillet, fail-open, uanset hvad netværket gør. Målt
+ * normaltid er ca. 12 s.
+ */
+export const TEAM_SETUP_HARD_CAP_MS = 45_000;
+
 /** Hvor ofte klar-skærmen læser fremskridtet. */
 export const TEAM_SETUP_POLL_MS = 800;
 

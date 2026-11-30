@@ -28,6 +28,8 @@ import AuthLoading from "./components/ui/AuthLoading.tsx";
 // netværkskald før samtykke; lazy-load tager dem også ud af cold-start payload.
 import I18nReadyGate from "./components/I18nReadyGate.jsx"; // #3697
 const Layout = lazy(() => import("./components/Layout"));
+// #8940: klar-skærmen for nye managere står over Layout (lazy som Layout).
+const TeamReadyGate = lazy(() => import("./components/TeamReadyGate.tsx"));
 const ClarityIntegration = lazy(() => import("./lib/clarityIntegration.jsx"));
 const WebVitalsIntegration = lazy(() => import("./lib/webVitalsIntegration.jsx"));
 const VercelAnalyticsIntegration = lazy(() => import("./lib/vercelAnalyticsIntegration.jsx"));
@@ -328,7 +330,7 @@ export default function App({ initialSession = undefined }) {
           {/* App-flader: pathless protected layout-route — URL'erne (/dashboard, /riders ...)
               er uændrede, men "/" er ikke længere forælder, så landing kan eje roden. */}
           <Route element={
-            <ProtectedRoute session={session}><Layout viewerId={session?.user?.id} /></ProtectedRoute>
+            <ProtectedRoute session={session}><TeamReadyGate viewerId={session?.user?.id}><Layout viewerId={session?.user?.id} /></TeamReadyGate></ProtectedRoute>
           }>
             <Route path="dashboard" element={<Suspense fallback={<RouteFallback />}><DashboardPage /></Suspense>} />
             <Route path="riders" element={<RidersPage />} />
