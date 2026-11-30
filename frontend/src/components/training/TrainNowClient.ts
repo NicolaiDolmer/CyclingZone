@@ -22,6 +22,7 @@ export const TRAIN_NOW_STATUS_TIMEOUT_MS = 8_000;
 export const TRAIN_NOW_DROP_FOLLOW_UP_MS = [15_000, 45_000] as const;
 // #8933 (review): the cannot-start list a press sends is at most this old; older, the check runs again.
 export const TRAIN_NOW_CHECK_MAX_AGE_MS = 15_000;
+const trainNowClock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> | void } = {}) {
   const [status, setStatus] = useState<TrainNowStatus>(TRAIN_NOW_OFF);
@@ -36,15 +37,20 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
   const heldWhileLocked = useRef(false);
   // #8933: the latest read-only check's races the squad can never field, sent with every press.
   const cannotStart = useRef<string[]>([]);
+  // #8933 (review): order by a counter and age by a monotonic clock (a phone's wall clock can jump).
+  const checkSeq = useRef(0);
+  const appliedSeq = useRef(0);
   const checkedAt = useRef(0);
+  const latest = useRef<TrainNowStatus | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal): Promise<TrainNowStatus | null> => {
     // #8933 (review): the check's age counts from when it was asked, and an older answer that
-    // lands after a newer one never overwrites it.
-    const startedAt = Date.now();
+    // lands after a newer one never overwrites it (the caller gets the newer status instead).
+    const seq = ++checkSeq.current;
+    const startedAt = trainNowClock();
     const forget = () => {
       // An unconfirmed list never rides along; the press's own re-check then asks.
-      if (startedAt >= checkedAt.current) { cannotStart.current = []; checkedAt.current = startedAt; }
+      if (seq >= appliedSeq.current) { cannotStart.current = []; appliedSeq.current = seq; checkedAt.current = startedAt; }
     };
     const headers = await authHeaders();
     if (!headers) { forget(); return null; }
@@ -52,10 +58,12 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
     const res = await apiFetch(PATH, { headers, signal }, { source: "training-train-now" });
     if (!res.ok) forget();
     if (!res.ok || signal?.aborted) return null;
-    if (startedAt < checkedAt.current) return null;
+    if (seq < appliedSeq.current) return latest.current;
     const next = parseTrainNowStatus(res.data);
     cannotStart.current = next.cannotStartRaceIds;
+    appliedSeq.current = seq;
     checkedAt.current = startedAt;
+    latest.current = next;
     setStatus(next);
     return next;
   }, []);
@@ -146,7 +154,7 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
       }, { source: "training-train-now" });
       // #8933: the yes also covers the races the squad can never field (nothing to decide there),
       // from a check that is seconds old (a dialog can stay open while the squad changes).
-      if (Date.now() - checkedAt.current > TRAIN_NOW_CHECK_MAX_AGE_MS) await load();
+      if (trainNowClock() - checkedAt.current > TRAIN_NOW_CHECK_MAX_AGE_MS) await load();
       let sentIds = trainNowConfirmIds(confirmedShortRaceIds, cannotStart.current);
       let res = await send(sentIds);
       let data = (res.data ?? {}) as PressData;

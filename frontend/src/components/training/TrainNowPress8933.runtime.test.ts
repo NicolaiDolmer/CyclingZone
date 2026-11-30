@@ -151,10 +151,66 @@ useTrainNow`, {
     now += 1000;
     await api.reload();
     release(null);
-    assert.equal(await first, null, 'the older answer is dropped');
+    assert.deepEqual(plain((await first)?.cannotStartRaceIds), [], 'the older answer is dropped; the caller gets the newer status');
     assert.deepEqual(plain(await api.press()), { ok: true });
     assert.deepEqual(plain(sent), [[]]);
   } finally {
     Date.now = realNow;
   }
+});
+
+test('#8936 review: an older success landing after a newer failure does not bring the old list back', async () => {
+  const sent: string[][] = [];
+  let release: (v: unknown) => void = () => {};
+  const slow = new Promise((r) => { release = r; });
+  let gets = 0;
+  const states: unknown[] = [];
+  let i = 0;
+  const hook = runInNewContext(`${source}
+useTrainNow`, {
+    ...state, AbortController, DOMException, Date,
+    useCallback: (fn: unknown) => fn, useRef: (v: unknown) => ({ current: v }),
+    useState: (v: unknown) => { const k = i++; states[k] = v; return [states[k], (n: unknown) => { states[k] = typeof n === 'function' ? (n as (p: unknown) => unknown)(states[k]) : n; }]; },
+    useEffect: () => {}, authHeaders: async () => ({}),
+    apiFetch: async (_p: string, o: { method?: string; body?: string }) => {
+      if (o.method === 'POST') { sent.push(JSON.parse(o.body ?? '{}').confirmedShortRaceIds); return short(['jun']); }
+      gets += 1;
+      if (gets === 1) { await slow; return { ok: true, status: 200, data: { ...base, shortRaces: [], cannotStartRaceIds: ['jun'] } }; }
+      return { ok: false, status: 500, data: null };
+    },
+    setTimeout: () => 0, clearTimeout: () => {},
+  });
+  const api = hook({});
+  const first = api.reload();
+  assert.equal(await api.reload(), null);
+  release(null);
+  await first;
+  assert.deepEqual(plain(await api.press()), { ok: false, error: 'short_races_confirm' });
+  assert.deepEqual(plain(sent[0]), [], 'jun is asked about, not sent as answered');
+});
+
+test('#8936 review: a missing login clears the list', async () => {
+  let authed = true;
+  const sent: string[][] = [];
+  const states: unknown[] = [];
+  let i = 0;
+  const hook = runInNewContext(`${source}
+useTrainNow`, {
+    ...state, AbortController, DOMException, Date,
+    useCallback: (fn: unknown) => fn, useRef: (v: unknown) => ({ current: v }),
+    useState: (v: unknown) => { const k = i++; states[k] = v; return [states[k], (n: unknown) => { states[k] = typeof n === 'function' ? (n as (p: unknown) => unknown)(states[k]) : n; }]; },
+    useEffect: () => {}, authHeaders: async () => (authed ? {} : null),
+    apiFetch: async (_p: string, o: { method?: string; body?: string }) => {
+      if (o.method === 'POST') { sent.push(JSON.parse(o.body ?? '{}').confirmedShortRaceIds); return ok; }
+      return { ok: true, status: 200, data: { ...base, shortRaces: [], cannotStartRaceIds: ['jun'] } };
+    },
+    setTimeout: () => 0, clearTimeout: () => {},
+  });
+  const api = hook({});
+  await api.reload();
+  authed = false;
+  assert.equal(await api.reload(), null);
+  authed = true;
+  await api.press();
+  assert.deepEqual(plain(sent), [[]]);
 });
