@@ -251,9 +251,13 @@ export function planYouthSeatRepair({
   ];
   const juniorSeatsOpen = fillSquad("junior", juniorOrdered);
 
+  // U23: først de AI-hold der allerede sad i en juniorgruppe, så dem der lige har
+  // fået en juniorplads (samme klubber i begge trupper), så de øvrige.
+  const newJunior = new Set(fills.filter((f) => f.squad === "junior").map((f) => f.teamId));
   const u23Candidates = candidateAi.filter((t) => !hasSeat(t.id, "u23") && isStartableCount(countOf(t.id, "u23")));
   const u23Ordered = [
-    ...u23Candidates.filter((t) => hasSeat(t.id, "junior")),
+    ...u23Candidates.filter((t) => hasSeat(t.id, "junior") && !newJunior.has(t.id)),
+    ...u23Candidates.filter((t) => newJunior.has(t.id)),
     ...u23Candidates.filter((t) => !hasSeat(t.id, "junior")),
   ];
   const u23SeatsOpen = fillSquad("u23", u23Ordered);
