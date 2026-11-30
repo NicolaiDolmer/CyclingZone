@@ -27,7 +27,30 @@ import AuthLoading from "./components/ui/AuthLoading.tsx";
 // SDK'er i main-bundlen. Analytics-komponenterne er allerede consent-gated så ingen
 // netværkskald før samtykke; lazy-load tager dem også ud af cold-start payload.
 import I18nReadyGate from "./components/I18nReadyGate.jsx"; // #3697
+import { isNewAccount, hasTeamReadyMarker, safeLocalStorage } from "./lib/teamSetupProgress.ts"; // #8940
 const Layout = lazy(() => import("./components/Layout"));
+// #8940: klar-skærmen for nye managere står over Layout. Kun en ny konto (under
+// et døgn) uden markør på enheden henter gate-chunken; alle andre spillere får
+// Layout direkte, præcis som før (ingen ekstra lazy-trin foran spillet).
+const TeamReadyGate = lazy(() => import("./components/TeamReadyGate.tsx"));
+
+/** @param {{ session: import("@supabase/supabase-js").Session | null | undefined }} props */
+function ManagerShell({ session }) {
+  const viewerId = session?.user?.id;
+  // Målt fra bekræftelsen (ikke tilmeldingen): en spiller der bekræfter mailen
+  // dage efter signup, skal stadig have holdet oprettet automatisk.
+  const confirmedAt = session?.user?.confirmed_at ?? session?.user?.email_confirmed_at ?? session?.user?.created_at;
+  const [gated] = useState(() => Boolean(viewerId)
+    && isNewAccount(confirmedAt, Date.now())
+    && !hasTeamReadyMarker(safeLocalStorage(), viewerId));
+  const layout = <Layout viewerId={session?.user?.id} />;
+  if (!gated) return layout;
+  return (
+    <TeamReadyGate viewerId={viewerId} accountCreatedAt={confirmedAt}>
+      {layout}
+    </TeamReadyGate>
+  );
+}
 const ClarityIntegration = lazy(() => import("./lib/clarityIntegration.jsx"));
 const WebVitalsIntegration = lazy(() => import("./lib/webVitalsIntegration.jsx"));
 const VercelAnalyticsIntegration = lazy(() => import("./lib/vercelAnalyticsIntegration.jsx"));
@@ -102,6 +125,15 @@ const SeasonExperiencePreviewPage = lazy(() => import("./pages/SeasonExperienceP
 // (perf-gate-fund, CI-run 33534726425). Findes KUN i dev.
 const BoardroomPreviewPage = import.meta.env.DEV
   ? lazy(() => import("./pages/BoardroomPreviewPage"))
+  : null;
+// #8940: forhåndsvisning af klar-skærmen (vises ellers kun ved en ny
+// tilmelding), så ejeren kan se den før merge. Kun i dev og på Vercels
+// PR-previews (*.vercel.app), aldrig på cyclingzone.org. Lille lazy chunk.
+const SHOW_TEAM_SETUP_PREVIEW = import.meta.env.DEV || (typeof window !== "undefined"
+  && window.location.hostname.endsWith(".vercel.app")
+  && window.location.hostname !== "cycling-zone.vercel.app");
+const TeamSetupPreviewPage = SHOW_TEAM_SETUP_PREVIEW
+  ? lazy(() => import("./pages/TeamSetupPreviewPage.tsx"))
   : null;
 const SeasonEndPage = lazy(() => import("./pages/SeasonEndPage"));
 const ResultaterPage = lazy(() => import("./pages/ResultaterPage"));
@@ -308,6 +340,9 @@ export default function App({ initialSession = undefined }) {
           {import.meta.env.DEV && (
             <Route path="/ui/boardroom" element={<I18nReadyGate ns="board"><BoardroomPreviewPage /></I18nReadyGate>} />
           )}
+          {TeamSetupPreviewPage && (
+            <Route path="/ui/team-setup" element={<TeamSetupPreviewPage />} />
+          )}
           {/* Bart domæne (#672): ikke-loggede-ind ser den offentlige landing,
               loggede-ind ryger til appen. */}
           <Route path="/da" element={<Navigate to="/" replace />} />
@@ -316,7 +351,7 @@ export default function App({ initialSession = undefined }) {
           {/* App-flader: pathless protected layout-route — URL'erne (/dashboard, /riders ...)
               er uændrede, men "/" er ikke længere forælder, så landing kan eje roden. */}
           <Route element={
-            <ProtectedRoute session={session}><Layout viewerId={session?.user?.id} /></ProtectedRoute>
+            <ProtectedRoute session={session}><ManagerShell session={session} /></ProtectedRoute>
           }>
             <Route path="dashboard" element={<Suspense fallback={<RouteFallback />}><DashboardPage /></Suspense>} />
             <Route path="riders" element={<RidersPage />} />

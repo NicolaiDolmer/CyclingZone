@@ -7,7 +7,7 @@
 //     "Resolve conversation"). Review-bevis fra et aeldre commit taeller ikke.
 //   - HOEJRISIKO (motor, database/migrationer/RLS, penge/oekonomi, betaling/
 //     abonnement, auth/sikkerhed/webhooks/CORS/rate-limit, cron, backend-routes/API
-//     (inkl. *Handlers), workflows og CI-vagt-scripts, review-gaten selv (inkl.
+//     (inkl. *Handlers), traening/udvikling og data (#8944), workflows og CI-vagt-scripts, review-gaten selv (inkl.
 //     .coderabbit.yaml og merge-koeen), review-/CI-konfiguration (CODEOWNERS, hooks, lokale vagter,
 //     baselines), scripts der skriver til prod, deploy-konfiguration, nye kontos finans-gates og
 //     andre moduler der debiterer/krediterer penge, en AFKORTET PR-filliste (GitHub max 3000 filer;
@@ -24,6 +24,7 @@
 //
 //   node scripts/review-gate.mjs evaluate --pr 6654 [--repo owner/name]
 //   node scripts/review-gate.mjs post-claude-review --pr 6654 --verdict clean [--note "..."] [--expect-sha <sha>]
+//   node scripts/review-gate.mjs merge-check --pr 6654 [--head <sha>]  # merge-koeens live-vagt (#8944)
 //   node scripts/review-gate.mjs refresh [--pr 6654]          # genkoer gaten (CI)
 //   node scripts/review-gate.mjs escaped-report [--since 2026-10-01] [--until 2026-11-01]
 //
@@ -141,6 +142,15 @@ const HIGH_RISK_RULES = Object.freeze([
   // samt rod-scripts hvis navn siger slet/reparer/refunder/send/import. Koeres med service-role.
   { reason: "prod-script", re: /^(backend\/(scripts|lib\/dev)\/|scripts\/(ops|oneoff|migrations-manual|staging)\/)/ },
   { reason: "prod-script", re: /^scripts\/[^/]*(delete|repair|wipe|purge|-send|trainingRecovery|run-value-event|sync-dyn)[^/]*$|^scripts\/(sweep-|import_)[^/]*$/ },
+  // Efter de specifikke aarsager (penge, database, auth, prod-script ...), saa de vinder paa navnet.
+  // #8944 punkt 1 (ejer 30/11): traening og udvikling er tillid paa linje med motor og penge.
+  // Daglig traening, traen-nu, ugeplaner, udvikling/XP, potentiale, progression, traethed,
+  // skader, form og slid. Foer #8944 var ca. 200 af disse filer lav risiko (kun Codex).
+  { reason: "traening", re: backendName("train|develop|progression|potential|fatigue|physiolog|injur|condition|medical|illness|recover|riderWear|dayForm|formReset|peak|prognos") },
+  // #8944 punkt 1: data - kode der skaber, flytter, rydder op i eller reparerer spillerdata
+  // (ryttere, hold, trupper, ungdom/akademi) uden et menneske i loopet: generatorer, sweeps,
+  // seeding, reparation, oprydning, pensionering, frigivelse og import.
+  { reason: "data", re: backendName("sweep|seed|backfill|generator|retire|cleanup|repair|youth|academy|squad|aiTeam|starter|riderOwnership|riderRelease|riderDerive|import") },
 ]);
 
 const norm = (p) => String(p || "").replace(/\\/g, "/").replace(/^\.\//, "");
@@ -396,6 +406,25 @@ export function evaluateGate({ author, draft = false, files = [], changedFiles =
   const ok = codex.ok && claude.ok;
   const summary = `${ok ? "OK" : "BLOKERET"} (${risk.level === "high" ? "hoejrisiko" : "lav risiko"}): Codex - ${codex.detail}; Claude - ${claude.detail}`;
   return { ok, risk, exempt: false, codex, claude, summary };
+}
+
+/**
+ * #8944 punkt 1: merge-koeens sidste vagt. Koeen evaluerer gaten LIVE lige foer merget (ikke kun
+ * check-status, der kan vaere foraeldet mens en refresh venter i Actions-koeen) og kraever at
+ * evalueringen gaelder praecis det hoved, koeen har pinnet. Fail-closed: ukendt/forkert hoved = nej.
+ * @returns {{ok: boolean, headSha: string|null, reason: string}}
+ */
+export function mergeVerdict(result, headSha, expectedHead) {
+  const head = String(headSha || "").toLowerCase();
+  const expected = String(expectedHead || "").toLowerCase();
+  if (!/^[0-9a-f]{40}$/.test(head)) return { ok: false, headSha: null, reason: "review-gate: PR-hovedet kunne ikke laeses" };
+  if (expected && head !== expected) {
+    return { ok: false, headSha: head, reason: `review-gate: hovedet er ${short(head)}, ikke det pinnede ${short(expected)}` };
+  }
+  if (!result || result.ok !== true) {
+    return { ok: false, headSha: head, reason: `review-gate roed paa HEAD ${short(head)}: ${result?.summary || "ingen evaluering"}` };
+  }
+  return { ok: true, headSha: head, reason: `review-gate groen paa HEAD ${short(head)} (${result.risk?.level === "high" ? "hoejrisiko: Codex + Claude" : result.exempt ? "undtaget" : "lav risiko: Codex"})` };
 }
 
 export function formatReport(result, pr) {
@@ -722,6 +751,15 @@ export function main(argv = process.argv.slice(2)) {
     return result.ok ? 0 : 1;
   }
 
+  if (cmd === "merge-check") {
+    // #8944: read-only, koeres af scripts/merge-queue.ps1 foer hver merge. Een JSON-linje paa stdout.
+    if (!Number.isInteger(pr) || pr <= 0) { console.error("--pr <N> kraeves"); return 2; }
+    const data = fetchPrData(repo, pr);
+    const verdict = mergeVerdict(evaluateGate(data), data.headSha, typeof args.head === "string" ? args.head : "");
+    console.log(JSON.stringify(verdict));
+    return verdict.ok ? 0 : 1;
+  }
+
   if (cmd === "post-claude-review") {
     if (!Number.isInteger(pr) || pr <= 0) { console.error("--pr <N> kraeves"); return 2; }
     const head = ghJson(["api", `repos/${repo}/pulls/${pr}`]).head.sha;
@@ -756,7 +794,7 @@ export function main(argv = process.argv.slice(2)) {
     return 0;
   }
 
-  console.error("Brug: review-gate.mjs evaluate|post-claude-review|refresh|escaped-report [--pr N] (se filens header)");
+  console.error("Brug: review-gate.mjs evaluate|merge-check|post-claude-review|refresh|escaped-report [--pr N] (se filens header)");
   return 2;
 }
 

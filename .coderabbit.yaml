@@ -35,7 +35,7 @@ reviews:
     base_branches:
       - "main"
 
-  # KUN højrisiko-stier (#6654): motor, database/RLS, penge/økonomi,
+  # KUN højrisiko-stier (#6654): motor, træning/udvikling og data (#8944), database/RLS, penge/økonomi,
   # betaling/abonnement, auth/sikkerhed/webhooks/CORS/rate-limit, cron,
   # backend-routes/API (inkl. *Handlers), workflows, CI-vagt-scripts og
   # review-gaten selv. Hold i sync med
@@ -177,6 +177,39 @@ reviews:
     - "backend/**/*[Ff]inaliz*"
     - "backend/**/*[Ss]imulat*"
     - "backend/**/*[Ee]ngine*"
+    # #8944 punkt 1 (ejer 30/11): traening/udvikling og data (generatorer, sweeps, reparation, ungdom/akademi, trupper).
+    - "backend/**/*[Tt]rain*"
+    - "backend/**/*[Dd]evelop*"
+    - "backend/**/*[Pp]rogression*"
+    - "backend/**/*[Pp]otential*"
+    - "backend/**/*[Ff]atigue*"
+    - "backend/**/*[Pp]hysiolog*"
+    - "backend/**/*[Ii]njur*"
+    - "backend/**/*[Rr]ider[Ww]ear*"
+    - "backend/**/*[Cc]ondition*"
+    - "backend/**/*[Mm]edical*"
+    - "backend/**/*[Ii]llness*"
+    - "backend/**/*[Rr]ecover*"
+    - "backend/**/*[Dd]ay[Ff]orm*"
+    - "backend/**/*[Ff]orm[Rr]eset*"
+    - "backend/**/*[Pp]eak*"
+    - "backend/**/*[Pp]rognos*"
+    - "backend/**/*[Ss]weep*"
+    - "backend/**/*[Ss]eed*"
+    - "backend/**/*[Bb]ackfill*"
+    - "backend/**/*[Gg]enerator*"
+    - "backend/**/*[Rr]etire*"
+    - "backend/**/*[Cc]leanup*"
+    - "backend/**/*[Rr]epair*"
+    - "backend/**/*[Yy]outh*"
+    - "backend/**/*[Aa]cademy*"
+    - "backend/**/*[Ss]quad*"
+    - "backend/**/*[Aa]i[Tt]eam*"
+    - "backend/**/*[Ss]tarter*"
+    - "backend/**/*[Rr]ider[Oo]wnership*"
+    - "backend/**/*[Rr]ider[Rr]elease*"
+    - "backend/**/*[Rr]ider[Dd]erive*"
+    - "backend/**/*[Ii]mport*"
     - "backend/**/*[Rr]pc*"
     - "backend/**/*[Cc]ron*"
     - "backend/**/*[Ss]cheduler*"

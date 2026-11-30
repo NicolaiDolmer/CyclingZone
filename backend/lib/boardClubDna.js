@@ -43,7 +43,7 @@ export const BOARD_CLUB_DNA = {
     emoji: "🌲",
     short_description: "Youth, balance and Nordic heritage",
     short_description_key: "dna.skandinavisk_udvikling.shortDescription",
-    long_description: "We build riders from the ground up: patience, structure and Nordic work ethic. Sponsors expect development, not fireworks.",
+    long_description: "We develop our own riders: patience, structure and Nordic work ethic. Sponsors expect development, not fireworks.",
     long_description_key: "dna.skandinavisk_udvikling.longDescription",
     policy_axes: {
       results_pressure: "low",

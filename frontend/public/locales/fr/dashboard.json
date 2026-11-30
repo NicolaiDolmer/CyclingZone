@@ -509,7 +509,7 @@
   },
   "devTransition": {
     "title": "La vue de progression a changé",
-    "intro": "Tes coureurs n'ont pas changé. Les aptitudes, les notes et les résultats sont exactement comme hier. Ce qui est nouveau, c'est ce que le chiffre montre : avant, le profil affichait un plafond théorique. Maintenant il affiche à la fois le plafond et le niveau où chaque coureur se situe de façon réaliste avec ton entraînement.",
+    "intro": "Tes coureurs n'ont pas changé. Les aptitudes, les notes et les résultats sont exactement comme hier. Seul le chiffre du profil a changé. Avant, il affichait un plafond théorique. Maintenant il affiche à la fois le plafond et le niveau où chaque coureur se situe de façon réaliste avec ton entraînement.",
     "factAbilitiesTitle": "Aptitudes et résultats",
     "factAbilitiesSub": "inchangés pour chaque coureur",
     "factCeilingsTitle": "Plafonds relevés",

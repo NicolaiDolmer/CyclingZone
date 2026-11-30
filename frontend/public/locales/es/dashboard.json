@@ -509,7 +509,7 @@
   },
   "devTransition": {
     "title": "La vista de desarrollo ha cambiado",
-    "intro": "Tus ciclistas no han cambiado. Las habilidades, valoraciones y resultados son exactamente los de ayer. Lo nuevo es lo que muestra el número: antes, el perfil mostraba un techo teórico. Ahora muestra tanto el techo como dónde acaba realistamente cada ciclista con tu entrenamiento.",
+    "intro": "Tus ciclistas no han cambiado. Las habilidades, valoraciones y resultados son exactamente los de ayer. Solo ha cambiado el número del perfil. Antes mostraba un techo teórico. Ahora muestra tanto el techo como dónde acaba realistamente cada ciclista con tu entrenamiento.",
     "factAbilitiesTitle": "Habilidades y resultados",
     "factAbilitiesSub": "sin cambios para todos los ciclistas",
     "factCeilingsTitle": "Techos elevados",

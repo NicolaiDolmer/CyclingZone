@@ -211,5 +211,25 @@
       "later": "Pas maintenant",
       "done": "C'est fait. Tu peux le changer à tout moment dans Profil, Notifications."
     }
+  },
+  "teamSetup": {
+    "title": "Préparation de {team}",
+    "titleNoName": "Préparation de votre équipe",
+    "subtitle": "Votre équipe se prépare pour ses premières courses.",
+    "footnote": "Cela prend généralement environ 15 secondes.",
+    "steps": {
+      "team": {
+        "pending": "Enregistrement de votre équipe",
+        "done": "Équipe enregistrée"
+      },
+      "riders": {
+        "pending": "Signature de vos premiers coureurs",
+        "done": "{count, plural, one {# coureur sous contrat} other {# coureurs sous contrat}}"
+      },
+      "sponsor": {
+        "pending": "Signature du contrat de sponsoring",
+        "done": "Contrat de sponsoring signé"
+      }
+    }
   }
 }

@@ -226,5 +226,25 @@
       "later": "Ahora no",
       "done": "Hecho. Cámbialo cuando quieras en Perfil, Notificaciones."
     }
+  },
+  "teamSetup": {
+    "title": "Preparando {team}",
+    "titleNoName": "Preparando tu equipo",
+    "subtitle": "Tu equipo se está preparando para sus primeras carreras.",
+    "footnote": "Suele tardar unos 15 segundos.",
+    "steps": {
+      "team": {
+        "pending": "Registrando tu equipo",
+        "done": "Equipo registrado"
+      },
+      "riders": {
+        "pending": "Fichando a tus primeros corredores",
+        "done": "{count, plural, one {# corredor fichado} other {# corredores fichados}}"
+      },
+      "sponsor": {
+        "pending": "Firmando el contrato de patrocinio",
+        "done": "Contrato de patrocinio firmado"
+      }
+    }
   }
 }
