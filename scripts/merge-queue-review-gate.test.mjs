@@ -1,0 +1,135 @@
+// #8944 punkt 1 (ejer 30/11): merge-koeen maa aldrig merge en PR med roed eller manglende
+// review-gate. Haendelsen: #8935 stod i koeen med groenne paakraevede checks, mens gaten var
+// roed med uloeste Codex-P1-fund. Testene koerer den RIGTIGE Get-PrPlanEntry fra
+// merge-queue.ps1 (samme funktion bruges i planen, i frisk-tjekket og lige foer merget) med
+// GitHub og node mocket ud, og Get-LiveReviewGateVerdict fra scripts/lib/league-check.ps1.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const HEAD = 'a'.repeat(40);
+const OTHER = 'b'.repeat(40);
+const queuePath = fileURLToPath(new URL('./merge-queue.ps1', import.meta.url));
+const libPath = fileURLToPath(new URL('./lib/league-check.ps1', import.meta.url));
+const quote = (value) => "'" + String(value).replaceAll("'", "''") + "'";
+
+function pwsh(script) {
+  const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  return JSON.parse(result.stdout.trim().split(/\r?\n/).pop());
+}
+
+function liveVerdict(lines, exitCode, head = HEAD) {
+  return pwsh(`
+$ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
+. ${quote(libPath)}
+$out = @(${lines.map(quote).join(',')})
+Get-LiveReviewGateVerdict -Output $out -ExitCode ${exitCode} -HeadSha ${quote(head)} | ConvertTo-Json -Compress
+`);
+}
+
+test('Get-LiveReviewGateVerdict: kun ok=true paa det pinnede hoved med exit 0 er groent', () => {
+  const ok = JSON.stringify({ ok: true, headSha: HEAD, reason: 'review-gate groen paa HEAD aaaaaaa (hoejrisiko: Codex + Claude)' });
+  assert.equal(liveVerdict([ok], 0).code, 0);
+});
+
+test('Get-LiveReviewGateVerdict: roed live-gate giver SKIP-aarsagen fra gaten', () => {
+  const red = JSON.stringify({ ok: false, headSha: HEAD, reason: 'review-gate roed paa HEAD aaaaaaa: 3 uloest(e) P0/P1-fund fra Codex' });
+  const v = liveVerdict([red], 1);
+  assert.equal(v.code, 1);
+  assert.match(v.reason, /3 uloest\(e\) P0\/P1-fund fra Codex/);
+});
+
+test('Get-LiveReviewGateVerdict: fail-closed ved andet hoved, modsigende exit, stoej eller intet svar', () => {
+  const okOther = JSON.stringify({ ok: true, headSha: OTHER, reason: 'groen' });
+  assert.equal(liveVerdict([okOther], 0).code, 1, 'groen for et andet commit taeller ikke');
+  const ok = JSON.stringify({ ok: true, headSha: HEAD, reason: 'groen' });
+  assert.equal(liveVerdict([ok], 1).code, 1, 'exit != 0 vinder over ok=true');
+  assert.equal(liveVerdict(['noget stoej', ok], 0).code, 1, 'kun praecis een JSON-linje godtages');
+  assert.equal(liveVerdict([], 0).code, 1, 'intet svar = roed');
+  assert.equal(liveVerdict(['{ikke json'], 0).code, 1);
+  assert.equal(liveVerdict([ok], 0, 'kort').code, 1, 'ukendt pinnet hoved = roed');
+});
+
+// Koerer merge-queue.ps1's rigtige Get-PrPlanEntry. $gateBucket = review-gate-checkets status,
+// $live = merge-check-svaret (null = merge-check maa ikke kaldes).
+function planEntry({ gateBucket, live, liveExit = live?.ok ? 0 : 1, required = 'pass' }) {
+  const script = `
+$ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
+$ast=[Management.Automation.Language.Parser]::ParseFile(${quote(queuePath)},[ref]$null,[ref]$null)
+$fn=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-PrPlanEntry'},$true)
+Invoke-Expression ($fn.Extent.Text.Replace('$PSScriptRoot', '$global:QueueRoot').Replace('} catch { $checksExit = 1 }', '} catch { $script:planError = "$_ @ $($_.InvocationInfo.PositionMessage)"; $checksExit = 1 }'))
+$script:planError = $null
+. ${quote(libPath)}
+$Repo='NicolaiDolmer/CyclingZone'; $CodeRabbitNight=$false; $global:QueueRoot=${quote(fileURLToPath(new URL('.', import.meta.url)))}
+$script:head=${quote(HEAD)}; $script:liveCalls=0
+function Get-PrCheckSnapshot { [pscustomobject]@{
+  required=@([pscustomobject]@{ name='ci'; bucket=${quote(required)} })
+  all=@([pscustomobject]@{ name='ci'; bucket=${quote(required)} }, [pscustomobject]@{ name='review-gate'; bucket=${quote(gateBucket)}; startedAt='2026-11-30T13:07:00Z'; event='pull_request_target' }) } }
+function Invoke-GhWithRetry { param([object[]]$GhArgs, [switch]$TolerateFailure)
+  $joined = $GhArgs -join ' '
+  if ($joined -match '--jq \\.headRefOid') { return $script:head }
+  if ($joined -match 'check-runs') { return (ConvertTo-Json -Depth 6 -Compress -InputObject @(@{ check_runs=@(@{ name='league-size-invariant'; head_sha=$script:head; external_id="league-audit:$($script:head)"; app=@{ slug='github-actions' }; status='completed'; conclusion='success' }) })) }
+  if ($joined -match 'pulls/\\d+/files') { return "backend/lib/training.js\`t" }
+  return (@{ title='fix(traening): x'; mergeable='MERGEABLE'; isDraft=$false; headRefOid=$script:head; mergeStateStatus='CLEAN'; changedFiles=1; files=@() } | ConvertTo-Json -Compress)
+}
+function node {
+  if ($args[0] -match 'review-gate\\.mjs$') {
+    $script:liveCalls++
+    $global:LASTEXITCODE = ${liveExit}
+    return ${live ? quote(JSON.stringify(live)) : "''"}
+  }
+  if ($args[0] -match 'merge-queue-files\\.mjs$') { $global:LASTEXITCODE = 0; return '{"touchesBackend":true,"touchesRailway":true,"touchesVercel":false,"solo":false,"needRailway":true}' }
+  throw "uventet node-kald: $($args -join ' ')"
+}
+$e = Get-PrPlanEntry 8935
+[pscustomobject]@{ checksExit=$e.checksExit; checksSummary=$e.checksSummary; liveCalls=$script:liveCalls; planError=$script:planError } | ConvertTo-Json -Compress
+`;
+  return pwsh(script);
+}
+
+test('FOER/EFTER #8935: groent check men uloeste Codex-fund paa HEAD -> koeen merger IKKE', () => {
+  const entry = planEntry({
+    gateBucket: 'pass',
+    live: { ok: false, headSha: HEAD, reason: 'review-gate roed paa HEAD aaaaaaa: 3 uloest(e) P0/P1-fund fra Codex' },
+  });
+  assert.equal(entry.liveCalls, 1, 'gaten evalueres live, ikke kun via check-status');
+  assert.equal(entry.checksExit, 1, 'roed = ikke klar til merge (SKIP i koeen)');
+  assert.match(entry.checksSummary, /ROED.*3 uloest\(e\) P0\/P1-fund fra Codex/, 'SKIP-beskeden siger hvorfor');
+});
+
+test('roedt review-gate-check stopper uden live-kald og med klar besked', () => {
+  const entry = planEntry({ gateBucket: 'fail', live: null });
+  assert.equal(entry.checksExit, 1);
+  assert.equal(entry.liveCalls, 0);
+  assert.match(entry.checksSummary, /review-gate-check roed eller mangler paa HEAD/);
+});
+
+test('review-gate-check der afventer = vent (8), ikke merge', () => {
+  const entry = planEntry({ gateBucket: 'pending', live: null });
+  assert.equal(entry.checksExit, 8);
+  assert.match(entry.checksSummary, /AFVENTER.*review-gate-check afventer/);
+});
+
+test('live-svar for et andet hoved end det pinnede = roed', () => {
+  const entry = planEntry({ gateBucket: 'pass', live: { ok: true, headSha: OTHER, reason: 'groen' } });
+  assert.equal(entry.checksExit, 1);
+  assert.match(entry.checksSummary, /live-evalueringen gaelder/);
+});
+
+test('groent check + groen live-gate paa HEAD = klar til merge', () => {
+  const entry = planEntry({ gateBucket: 'pass', live: { ok: true, headSha: HEAD, reason: 'review-gate groen paa HEAD aaaaaaa (hoejrisiko: Codex + Claude)' } });
+  assert.equal(entry.planError, null);
+  assert.equal(entry.checksExit, 0);
+  assert.equal(entry.checksSummary, 'GROEN');
+});
+
+test('koeen genlaeser Get-PrPlanEntry (inkl. live-gaten) lige foer selve merget', () => {
+  const source = readFileSync(queuePath, 'utf8').replace(/\r\n/g, '\n');
+  const recheck = source.indexOf('  $recheck = Get-PrPlanEntry $n');
+  const merge = source.indexOf("& node (Join-Path $PSScriptRoot 'wave-policy.mjs') assert-merge-allowed --pr \"$n\" --repo $Repo\n  if ($LASTEXITCODE -ne 0) {\n    Write-Host \"STOP: Boelgen har aendret sig siden preflight");
+  assert.ok(recheck > 0 && merge > recheck, 'recheck sker efter alle ventetider og foer merge-kaldet');
+  assert.match(source, /if \(\$recheck\.checksExit -ne 0 -or/);
+});

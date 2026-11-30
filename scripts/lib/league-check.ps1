@@ -35,6 +35,27 @@ function Get-ReviewGateCheckExitCode {
   return 1
 }
 
+# #8944 punkt 1 (ejer 30/11): check-status alene er ikke nok. En groen review-gate-koersel kan
+# vaere foraeldet (Codex-fund paa samme HEAD, refresh i Actions-koe), saa koeen evaluerer gaten
+# LIVE lige foer merget: `node scripts/review-gate.mjs merge-check --pr N --head <sha>`.
+# Kun exit 0 + praecis een JSON-linje med ok=true for det pinnede hoved giver 0; alt andet = 1.
+function Get-LiveReviewGateVerdict {
+  param([object[]] $Output, [int] $ExitCode, [string] $HeadSha)
+  $fail = { param($why) [pscustomobject]@{ code = 1; reason = $why } }
+  if ($HeadSha -notmatch "^[0-9a-f]{40}$") { return (& $fail "review-gate: PR-hovedet er ukendt") }
+  $lines = @($Output | Where-Object { $null -ne $_ -and ([string]$_).Trim() } | ForEach-Object { ([string]$_).Trim() })
+  $verdict = $null
+  if ($lines.Count -eq 1) { try { $verdict = $lines[0] | ConvertFrom-Json -ErrorAction Stop } catch { $verdict = $null } }
+  if ($null -eq $verdict -or -not $verdict.PSObject.Properties["ok"]) {
+    return (& $fail "review-gate: live-evalueringen gav intet laesbart svar (exit $ExitCode)")
+  }
+  $reason = if ($verdict.PSObject.Properties["reason"] -and $verdict.reason) { [string]$verdict.reason } else { "review-gate roed" }
+  $liveHead = if ($verdict.PSObject.Properties["headSha"]) { [string]$verdict.headSha } else { "" }
+  if ($ExitCode -ne 0 -or $verdict.ok -ne $true) { return (& $fail $reason) }
+  if ($liveHead -ne $HeadSha) { return (& $fail "review-gate: live-evalueringen gaelder $liveHead, ikke HEAD $HeadSha") }
+  return [pscustomobject]@{ code = 0; reason = $reason }
+}
+
 # #7312: gh pr checks omits a green audit inside a skipped Actions suite.
 # Read the actual checks on the pinned PR head; never infer success from the suite.
 function Get-LeagueRestCheckExitCode {

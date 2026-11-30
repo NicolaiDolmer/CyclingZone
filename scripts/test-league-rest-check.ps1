@@ -64,6 +64,13 @@ function Invoke-GhWithRetry {
   if ($GhArgs[0] -eq 'api' -and $GhArgs[1] -like '*/files') { return 'docs/test.md' }
   return $null
 }
+# #8944: the queue also evaluates the review gate live (review-gate.mjs merge-check). Keep this
+# fixture offline: a green live verdict for the pinned head; every other node call is real.
+$script:realNode = Get-Command node -CommandType Application | Select-Object -First 1
+function node {
+  if ($args[0] -like '*review-gate.mjs') { $global:LASTEXITCODE = 0; return (ConvertTo-Json -Compress @{ ok = $true; headSha = $sha; reason = 'review-gate groen' }) }
+  & $script:realNode @args
+}
 $script:metadataHead = $sha
 $entry = Get-PrPlanEntry 7309
 if ($entry.checksExit -ne 0) { throw "Queue must accept the actual green REST audit when rollup omits it: $($entry.checksExit)" }
