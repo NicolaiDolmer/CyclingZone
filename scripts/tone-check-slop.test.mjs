@@ -8,6 +8,7 @@ import {
   textsForJsonLines,
   parseAddedLines,
   pickBlocking,
+  parseBasePaths,
 } from "./tone-check-slop.mjs";
 
 const cfg = loadPatterns(
@@ -137,4 +138,26 @@ test("pickBlocking: eksisterende slop i en redigeret linje blokerer ikke", () =>
   const f = (line, id) => ({ file: "h.json", line, id });
   const added = new Map([["h.json", new Set([3])]]);
   assert.deepEqual(pickBlocking([f(3, "en-mirror-slogan")], [f(3, "en-mirror-slogan")], added), []);
+});
+
+test("parseBasePaths: omdoebte filer laeses under den gamle sti, nye filer springes over", () => {
+  const ns = [
+    "M\tfrontend/public/locales/da/help.json",
+    "R100\tfrontend/public/locales/en/old.json\tfrontend/public/locales/en/new.json",
+    "A\tfrontend/public/locales/en/brand-new-file.json",
+    "D\tmarketing/locales/da/landing.json",
+    "M\tfrontend/src/pages/Other.jsx",
+  ].join("\n");
+  assert.deepEqual(parseBasePaths(ns), [
+    "frontend/public/locales/da/help.json",
+    "frontend/public/locales/en/old.json",
+    "marketing/locales/da/landing.json",
+  ]);
+});
+
+test("pickBlocking: tekst flyttet til en anden fil blokerer ikke", () => {
+  const added = new Map([["new.json", new Set([4])]]);
+  const current = [{ file: "new.json", line: 4, id: "da-helt-ny" }];
+  const base = [{ file: "old.json", line: 9, id: "da-helt-ny" }];
+  assert.deepEqual(pickBlocking(current, base, added), []);
 });

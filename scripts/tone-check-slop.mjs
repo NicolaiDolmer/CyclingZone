@@ -180,12 +180,36 @@ function resolveBase(baseRef) {
   }
 }
 
-function gitAddedLines(base, files) {
+const PATHSPECS = [...LOCALE_DIRS, ...SOURCE_FILES];
+
+export function isTarget(path) {
+  if (SOURCE_FILES.includes(path)) return true;
+  return path.endsWith(".json") && LOCALE_DIRS.some((d) => path.startsWith(`${d}/`));
+}
+
+function gitAddedLines(base) {
   const diff = git([
-    "diff", "--unified=0", "--no-color", "--no-ext-diff",
-    "--src-prefix=a/", "--dst-prefix=b/", base, "HEAD", "--", ...files,
+    "diff", "--unified=0", "--no-color", "--no-ext-diff", "-M",
+    "--src-prefix=a/", "--dst-prefix=b/", base, "HEAD", "--", ...PATHSPECS,
   ]);
   return parseAddedLines(diff);
+}
+
+// Stier paa base-siden for alle aendrede/omdoebte/slettede spillertekst-filer.
+// Omdoebte filer laeses under deres GAMLE sti, saa flyttet tekst ikke ser ny ud.
+export function parseBasePaths(nameStatus) {
+  const paths = [];
+  for (const line of nameStatus.split("\n")) {
+    const parts = line.split("\t");
+    const status = parts[0]?.[0];
+    if (!status || status === "A") continue;
+    paths.push(parts[1]);
+  }
+  return paths.filter(isTarget);
+}
+
+function gitBasePaths(base) {
+  return parseBasePaths(git(["diff", "--name-status", "-M", base, "HEAD", "--", ...PATHSPECS]));
 }
 
 function gitShow(base, file) {
@@ -196,11 +220,13 @@ function gitShow(base, file) {
   }
 }
 
-// Et fund blokerer, naar (fil, moenster) optraeder flere gange end paa base
-// OG fundet staar paa en linje PR'en tilfoejer. Saa blokerer en redigering af
-// en lang hjaelpetekst-linje ikke paa gammel slop, der allerede stod der.
+// Et fund blokerer, naar moenstret optraeder flere gange i de aendrede filer
+// end paa base OG fundet staar paa en linje PR'en tilfoejer. Saa blokerer
+// hverken en redigering af en linje med gammel slop eller en omdoebt/flyttet
+// fil. Taelles pr. moenster (ikke pr. fil), saa tekst flyttet mellem filer
+// ikke ser ny ud.
 export function pickBlocking(current, baseFindings, addedLines) {
-  const key = (f) => `${f.file}\u0000${f.id}`;
+  const key = (f) => f.id;
   const baseCount = new Map();
   for (const f of baseFindings) baseCount.set(key(f), (baseCount.get(key(f)) ?? 0) + 1);
   const groups = new Map();
@@ -280,10 +306,9 @@ function main(argv) {
   }
 
   const base = resolveBase(baseRef);
-  const added = gitAddedLines(base, files);
+  const added = gitAddedLines(base);
   const baseFindings = [];
-  for (const f of files) {
-    if (!added.has(f)) continue; // uaendret fil: samme fund som base
+  for (const f of gitBasePaths(base)) {
     const src = gitShow(base, f);
     if (src !== null) baseFindings.push(...scanSource(src, f, cfg));
   }
