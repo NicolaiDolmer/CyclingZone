@@ -49,6 +49,7 @@ import { loadWithdrawnRaceIdsForTeam } from "./raceWithdrawal.js"; // #6740
 import { settleWholeDayPress } from "./trainNowWholeDay.js"; // #6461 B
 import { TRAIN_NOW_BONUS_FLAG_KEY } from './trainNowBonus7737.ts';
 import { loadTrainNowDateContext } from "./trainNowDateContext.js"; // #7982
+import { loadTrainNowStartFloor } from "./trainNowStartFloor.js"; // #8933 (status only)
 import { CACHE_OWNER_CLIENT } from "./privateConfig.ts"; // #7982 step 2
 import { randomUUID } from "node:crypto";
 
@@ -154,47 +155,26 @@ async function filterRacesTeamCanJoin({ supabase, team, races, together = false 
       .eq("team_id", team.id).in("race_id", started.map((race) => race.id)), "today's started race entries");
     for (const row of entries ?? []) enteredStartedIds.add(row.race_id);
   };
-  // #8933: a not-yet-started race only counts when the team can field the start floor from
-  // that squad: eligible riders in the squad who are not already entered in another of today's
-  // races (the engine drops a rider who rides another race the same day). One read per squad
-  // that still matters (a squad is a few dozen riders), plus the team's entries in today's races.
+  // One existence read per squad that still matters (no roster scan). A started race is
+  // never asked about, so these reads do not depend on the entries read above.
   const squads = [...new Set(races.filter((race) => !started.includes(race)).map(raceSquadOf))];
-  const squadRiderIds = new Map();
+  const squadHasRiders = new Map();
   const readSquad = async (squad) => {
     const riders = await checked(applyRosterVisibilityFilter(
       supabase.from("riders").select("id").eq("team_id", team.id), { squad },
-    ).limit(500), "squad riders");
-    squadRiderIds.set(squad, (riders ?? []).map((rider) => rider.id));
-  };
-  const entriesByRace = new Map();
-  const readTodayEntries = async () => {
-    if (!squads.length) return;
-    // pagination-safe: one team's entries in today's races (a few squads of <= 9).
-    const entries = await checked(supabase.from("race_entries").select("race_id, rider_id")
-      .eq("team_id", team.id).in("race_id", races.map((race) => race.id)), "today's race entries");
-    for (const row of entries ?? []) {
-      if (!entriesByRace.has(row.race_id)) entriesByRace.set(row.race_id, new Set());
-      entriesByRace.get(row.race_id).add(row.rider_id);
-    }
+    ).limit(1), "squad riders");
+    squadHasRiders.set(squad, (riders ?? []).length > 0);
   };
   // #7982 step 3: the press (`together`) sends them at once; the status reads them one by one, as before.
   if (together) {
-    await Promise.all([readStartedEntries(), readTodayEntries(), ...squads.map(readSquad)]);
+    await Promise.all([readStartedEntries(), ...squads.map(readSquad)]);
   } else {
     await readStartedEntries();
-    await readTodayEntries();
     for (const squad of squads) await readSquad(squad);
   }
-  const freeRiderCount = (race) => {
-    const takenElsewhere = new Set();
-    for (const [raceId, riderIds] of entriesByRace) {
-      if (raceId !== race.id) for (const id of riderIds) takenElsewhere.add(id);
-    }
-    return (squadRiderIds.get(raceSquadOf(race)) ?? []).filter((id) => !takenElsewhere.has(id)).length;
-  };
   return races.filter((race) => {
     if (started.includes(race)) return enteredStartedIds.has(race.id);
-    return freeRiderCount(race) >= MIN_RACE_ENTRIES;
+    return squadHasRiders.get(raceSquadOf(race)) === true;
   });
 }
 
@@ -330,7 +310,7 @@ async function defaultLoadShortRaces({ supabase, team, tickDate }) {
 
 /**
  * Read-only state for the panel. Cheap: no roster scan; one small read of today's races.
- * @returns {Promise<{enabled:boolean, available:boolean, reason:string|null, tickDate:string, locked:boolean, lockedAt:string|null, settled:boolean, todayRaces:Array<{id:string,name:string|null}>, instant:boolean}>}
+ * @returns {Promise<{enabled:boolean, available:boolean, reason:string|null, tickDate:string, locked:boolean, lockedAt:string|null, settled:boolean, todayRaces:Array<{id:string,name:string|null}>, cannotStartRaceIds?:string[], instant:boolean}>}
  */
 export async function loadTrainNowStatus({ supabase, team, seasonId, isBetaTester = false, now = new Date() }) {
   const tickDate = copenhagenDateString(now);
@@ -352,8 +332,11 @@ export async function loadTrainNowStatus({ supabase, team, seasonId, isBetaTeste
   const settled = SETTLED_STATUSES.has(work?.status);
   const reason = settled ? "date_settled" : locked ? "locked" : earlierOpen ? "previous_date_open" : null;
   // #6740: only while the press is still possible; afterwards there is nothing to warn about.
-  const shortRaces = reason === null ? await loadTrainNowShortRaces({ supabase, team, todayRaces, tickDate }) : [];
-  return { ...enabled, available: reason === null, reason, locked, lockedAt, settled, todayRaces, shortRaces, instant };
+  const belowFloor = reason === null ? await loadTrainNowShortRaces({ supabase, team, todayRaces, tickDate }) : [];
+  // #8933: a youth race the squad can never field is not the press's doing: no warning, and the
+  // page sends it with its yes (cannotStartRaceIds). Read-only, here only, never in the press.
+  const { shortRaces, cannotStartRaceIds } = await loadTrainNowStartFloor({ supabase, team, shortRaces: belowFloor, tickDate });
+  return { ...enabled, available: reason === null, reason, locked, lockedAt, settled, todayRaces, shortRaces, cannotStartRaceIds, instant };
 }
 
 /**

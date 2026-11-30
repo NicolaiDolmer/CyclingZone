@@ -867,7 +867,10 @@ export default function TrainingPage() {
     setRunError(null);
     // #4847: fejl og laast-status vises af TrainNowNote under knappen.
     if (trainNow.status.enabled) {
-      if (trainNowNeedsConfirm(trainNow.status)) { setConfirmTrainNow(true); return; }
+      // #8933: the read-only check runs again right before the press (the page may be hours old),
+      // so the question names exactly the races the press can cost now.
+      const fresh = (await trainNow.reload()) ?? trainNow.status;
+      if (trainNowNeedsConfirm(fresh)) { setConfirmTrainNow(true); return; }
       // #6740: the server re-checks at the press; something changed since the page loaded.
       const pressed = await trainNow.press();
       if (pressed?.error === "short_races_confirm") setConfirmTrainNow(true);

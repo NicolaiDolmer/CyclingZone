@@ -18,6 +18,9 @@ export type TrainNowStatus = {
   todayRaces: Array<{ id: string; name: string | null; stageRun?: boolean }>;
   // #6740: today's races where a press leaves the team below the start floor (fit = fit riders selected).
   shortRaces: TrainNowShortRace[];
+  // #8933: today's youth races the squad can never field (below the start floor whatever the press
+  // does). Not warned about; the page sends them with its yes so the press does not ask about them.
+  cannotStartRaceIds: string[];
   // #7737 part 3: the instant switch is on, so the press trains now and the copy says so.
   instant: boolean;
 };
@@ -59,7 +62,7 @@ export function trainNowPressCounts(
 
 export const TRAIN_NOW_OFF: TrainNowStatus = {
   enabled: false, available: false, reason: "flag_off", tickDate: null, locked: false, lockedAt: null, settled: false,
-  todayRaces: [], shortRaces: [], instant: false,
+  todayRaces: [], shortRaces: [], cannotStartRaceIds: [], instant: false,
 };
 
 // `=== true` everywhere: an older backend without the route gives the old page.
@@ -81,6 +84,9 @@ export function parseTrainNowStatus(data: unknown): TrainNowStatus {
         .map((r) => ({ id: r.id, name: typeof r.name === "string" ? r.name : null, ...(r.stageRun === true ? { stageRun: true } : {}) }))
       : [],
     shortRaces: parseShortRaces(d.shortRaces),
+    cannotStartRaceIds: Array.isArray(d.cannotStartRaceIds)
+      ? d.cannotStartRaceIds.filter((id): id is string => typeof id === "string")
+      : [],
     instant: d.instant === true,
   };
 }
@@ -199,4 +205,21 @@ export function trainNowRaceNames(status: TrainNowStatus): string {
  */
 export function trainNowSaveErrorKey(error: string | null | undefined, fallbackKey: string): string {
   return error === "train_now_locked" ? "trainNow.planLocked" : fallbackKey;
+}
+
+/**
+ * #8933: the ids a press sends as already answered: the races the page asked about (the
+ * player's yes) plus the races the squad can never field (nothing for the player to decide).
+ */
+export function trainNowConfirmIds(confirmed: string[], cannotStartRaceIds: string[]): string[] {
+  return [...new Set([...(confirmed ?? []), ...(cannotStartRaceIds ?? [])])];
+}
+
+/**
+ * #8933: the press's own re-check lists every race below the floor. Drop the ones the fresh
+ * read-only check says the squad can never field; what is left is for the player to decide.
+ */
+export function trainNowShortRacesToAsk(serverShortRaces: TrainNowShortRace[], cannotStartRaceIds: string[]): TrainNowShortRace[] {
+  const cannot = new Set(cannotStartRaceIds ?? []);
+  return (serverShortRaces ?? []).filter((race) => !cannot.has(race.id));
 }

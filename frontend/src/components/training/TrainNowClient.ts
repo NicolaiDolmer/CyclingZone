@@ -8,6 +8,7 @@ import { authHeaders } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiFetch.ts";
 import {
   TRAIN_NOW_OFF, parseTrainNowStatus, parseShortRaces, trainNowPressDropped, trainNowPressLanded,
+  trainNowConfirmIds, trainNowShortRacesToAsk,
   type TrainNowPressResult, type TrainNowStatus,
 } from "./TrainNowState.ts";
 
@@ -31,6 +32,8 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
   // Then "locked" is not a finish line. Otherwise a lock that appears while we wait
   // is a competing press (another tab) that completed: stop and show it.
   const heldWhileLocked = useRef(false);
+  // #8933: the latest read-only check's races the squad can never field, sent with every press.
+  const cannotStart = useRef<string[]>([]);
 
   const load = useCallback(async (signal?: AbortSignal): Promise<TrainNowStatus | null> => {
     const headers = await authHeaders();
@@ -38,6 +41,7 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
     const res = await apiFetch(PATH, { headers, signal }, { source: "training-train-now" });
     if (!res.ok || signal?.aborted) return null;
     const next = parseTrainNowStatus(res.data);
+    cannotStart.current = next.cannotStartRaceIds;
     setStatus(next);
     return next;
   }, []);
@@ -119,13 +123,29 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
     try {
       const headers = await authHeaders();
       if (!headers) return { ok: false, error: "auth" };
-      const res = await apiFetch(PATH, {
-        method: "POST", headers, body: JSON.stringify({ confirmedShortRaceIds }),
-      }, { source: "training-train-now" });
-      const data = (res.data ?? {}) as {
+      type PressData = {
         error?: string; locked?: boolean; lockedAt?: string; settledRiderIds?: string[]; afterRaceRiderIds?: string[]; settledGameDays?: number[]; instantRiderIds?: string[];
         shortRaces?: unknown;
       };
+      const send = (ids: string[]) => apiFetch(PATH, {
+        method: "POST", headers, body: JSON.stringify({ confirmedShortRaceIds: ids }),
+      }, { source: "training-train-now" });
+      // #8933: the yes also covers the races the squad can never field (nothing to decide there).
+      let sentIds = trainNowConfirmIds(confirmedShortRaceIds, cannotStart.current);
+      let res = await send(sentIds);
+      let data = (res.data ?? {}) as PressData;
+      if (!res.ok && data.error === "short_races_confirm") {
+        // #8933: something changed since the page's check. Run the read-only check again; when
+        // every race the press asks about is one the squad can never field, press once more.
+        const fresh = await load();
+        const toAsk = trainNowShortRacesToAsk(parseShortRaces(data.shortRaces), fresh?.cannotStartRaceIds ?? cannotStart.current);
+        const nextIds = trainNowConfirmIds(sentIds, cannotStart.current);
+        if (toAsk.every((race) => sentIds.includes(race.id)) && nextIds.length > sentIds.length) {
+          sentIds = nextIds;
+          res = await send(sentIds);
+          data = (res.data ?? {}) as PressData;
+        }
+      }
       if (!res.ok && data.error === "training_in_progress") {
         // #6839: not an error. The page shows "Running…" and updates by itself.
         heldWhileLocked.current = data.locked === true;
@@ -133,7 +153,10 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
         return { ok: false, error: "training_in_progress" };
       }
       if (!res.ok && data.error === "short_races_confirm") {
-        setStatus((prev) => ({ ...prev, shortRaces: parseShortRaces(data.shortRaces) }));
+        const listed = parseShortRaces(data.shortRaces);
+        const toAsk = trainNowShortRacesToAsk(listed, cannotStart.current);
+        // Never an empty question: when the check cannot explain the press's list, show the list.
+        setStatus((prev) => ({ ...prev, shortRaces: toAsk.length ? toAsk : listed }));
         return { ok: false, error: "short_races_confirm" };
       }
       if (!res.ok) {

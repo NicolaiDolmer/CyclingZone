@@ -1,0 +1,86 @@
+// #8933: the press sends the races the squad can never field with its yes, and a 409 that
+// only names such races is answered by the fresh read-only check, not by a question.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
+import { runInNewContext } from 'node:vm';
+import * as state from './TrainNowState.ts';
+
+const source = stripTypeScriptTypes(readFileSync(new URL('./TrainNowClient.ts', import.meta.url), 'utf8'))
+  .replace(/^import[\s\S]*?from\s+"[^"]+";\s*/gm, '').replaceAll('export ', '');
+
+// The hook runs in its own realm: compare plain copies.
+const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
+type Reply = { ok: boolean; status: number; data: unknown };
+function harness({ statuses, presses }: { statuses: unknown[]; presses: Reply[] }) {
+  const sent: string[][] = [];
+  const states: unknown[] = [];
+  let stateIndex = 0;
+  const hook = runInNewContext(`${source}\nuseTrainNow`, {
+    ...state, AbortController, DOMException,
+    useCallback: (fn: unknown) => fn, useRef: (v: unknown) => ({ current: v }),
+    useState: (v: unknown) => {
+      const i = stateIndex++; states[i] = v;
+      return [states[i], (next: unknown) => { states[i] = typeof next === 'function' ? (next as (p: unknown) => unknown)(states[i]) : next; }];
+    },
+    useEffect: () => {},
+    authHeaders: async () => ({}),
+    apiFetch: async (_path: string, options: { method?: string; body?: string }) => {
+      if (options.method === 'POST') {
+        sent.push(JSON.parse(options.body ?? '{}').confirmedShortRaceIds);
+        return presses.shift();
+      }
+      return { ok: true, status: 200, data: statuses.length > 1 ? statuses.shift() : statuses[0] };
+    },
+    setTimeout: () => 0, clearTimeout: () => {},
+  });
+  const api = hook({});
+  return { api, sent, status: () => states[0] as state.TrainNowStatus };
+}
+
+const base = { enabled: true, available: true, todayRaces: [], instant: false };
+const ok: Reply = { ok: true, status: 200, data: { lockedAt: 'x', settledRiderIds: [], afterRaceRiderIds: [] } };
+const short = (ids: string[]): Reply => ({
+  ok: false, status: 409,
+  data: { error: 'short_races_confirm', shortRaces: ids.map((id) => ({ id, name: id, fit: 0, entered: 0, min: 6 })) },
+});
+
+test('#8933 the press sends the page check\'s cannot-start races with the yes', async () => {
+  const h = harness({ statuses: [{ ...base, shortRaces: [], cannotStartRaceIds: ['u23'] }], presses: [ok] });
+  await h.api.reload();
+  assert.deepEqual(plain(await h.api.press()), { ok: true });
+  assert.deepEqual(plain(h.sent), [['u23']]);
+});
+
+test('#8933 a 409 naming only a race the fresh check says can never start is pressed again, once', async () => {
+  const h = harness({
+    statuses: [{ ...base, shortRaces: [], cannotStartRaceIds: [] }, { ...base, shortRaces: [], cannotStartRaceIds: ['jun'] }],
+    presses: [short(['jun']), ok],
+  });
+  await h.api.reload();
+  assert.deepEqual(plain(await h.api.press()), { ok: true });
+  assert.deepEqual(plain(h.sent), [[], ['jun']]);
+});
+
+test('#8933 a 409 with a race the player must decide asks, and only about that race', async () => {
+  const h = harness({
+    statuses: [{ ...base, shortRaces: [], cannotStartRaceIds: ['u23'] }],
+    presses: [short(['senior', 'u23'])],
+  });
+  await h.api.reload();
+  assert.deepEqual(plain(await h.api.press()), { ok: false, error: 'short_races_confirm' });
+  assert.deepEqual(plain(h.sent), [['u23']], 'no second press: the player has a question to answer');
+  assert.deepEqual(plain(h.status().shortRaces.map((r) => r.id)), ['senior']);
+});
+
+test('#8933 a second 409 after the retry still asks (never loops)', async () => {
+  const h = harness({
+    statuses: [{ ...base, shortRaces: [], cannotStartRaceIds: [] }, { ...base, shortRaces: [], cannotStartRaceIds: ['jun'] }],
+    presses: [short(['jun']), short(['jun'])],
+  });
+  await h.api.reload();
+  assert.deepEqual(plain(await h.api.press()), { ok: false, error: 'short_races_confirm' });
+  assert.equal(h.sent.length, 2);
+  assert.deepEqual(plain(h.status().shortRaces.map((r) => r.id)), ['jun'], 'never an empty question');
+});

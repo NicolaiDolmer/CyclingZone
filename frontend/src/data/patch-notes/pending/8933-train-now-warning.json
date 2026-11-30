@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Train now no longer warns about races your squad could never start",
+        "body": "If your U23 or junior squad has fewer than 6 riders who can race, that squad does not start, whether you press Train now or not. The warning under Train now no longer names those races."
+      },
+      "da": {
+        "title": "Træn nu advarer ikke længere om løb, truppen aldrig kunne starte i",
+        "body": "Har din U23- eller juniortrup færre end 6 ryttere, der kan køre løb, starter truppen ikke, uanset om du trykker Træn nu. Advarslen under Træn nu nævner ikke længere de løb."
+      },
+      "refs": [
+        8933
+      ]
+    }
+  ]
+}

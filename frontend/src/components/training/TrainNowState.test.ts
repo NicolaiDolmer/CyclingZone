@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import {
   TRAIN_NOW_OFF, parseTrainNowStatus, trainNowNoteKeys, trainNowPressCounts, trainNowRunGate,
   trainNowRaceNames, trainNowSaveErrorKey, trainNowWarnings, trainNowNeedsConfirm, trainNowInstantConfirm,
-  trainNowPressDropped, trainNowPressLanded, type TrainNowStatus,
+  trainNowPressDropped, trainNowPressLanded, trainNowConfirmIds, trainNowShortRacesToAsk, type TrainNowStatus,
 } from "./TrainNowState.ts";
 import { trainNowClock } from "./trainNowClock.ts";
 
 const available: TrainNowStatus = {
   enabled: true, available: true, reason: null, tickDate: "2026-10-01", locked: false, lockedAt: null, settled: false,
-  todayRaces: [], shortRaces: [], instant: false,
+  todayRaces: [], shortRaces: [], cannotStartRaceIds: [], instant: false,
 };
 const locked: TrainNowStatus = { ...available, available: false, reason: "locked", locked: true, lockedAt: "2026-10-01T06:00:00Z" };
 
@@ -218,4 +218,30 @@ test("#7982: after a drop, a locked or settled status means the press landed", (
 test("#7982: the instant press never says 'could not be locked'", () => {
   assert.deepEqual(trainNowNoteKeys({ ...available, instant: true }, null, "network"), ["trainNow.errorInstant"]);
   assert.deepEqual(trainNowNoteKeys(available, null, "network"), ["trainNow.error"]);
+});
+
+// #8933: races the squad can never field are not the press's doing.
+test("#8933 cannotStartRaceIds is parsed (strings only) and empty for an older backend", () => {
+  assert.deepEqual(parseTrainNowStatus({ enabled: true, cannotStartRaceIds: ["u23", 4, null, "jun"] }).cannotStartRaceIds, ["u23", "jun"]);
+  assert.deepEqual(parseTrainNowStatus({ enabled: true }).cannotStartRaceIds, []);
+  assert.deepEqual(TRAIN_NOW_OFF.cannotStartRaceIds, []);
+});
+
+test("#8933 a status with only races the squad can never field asks nothing", () => {
+  assert.equal(trainNowNeedsConfirm({ ...available, shortRaces: [], cannotStartRaceIds: ["u23"] }), false);
+  assert.deepEqual(trainNowWarnings({ ...available, shortRaces: [], cannotStartRaceIds: ["u23"] }), []);
+});
+
+test("#8933 the press's yes covers the asked races plus the ones that can never start, once each", () => {
+  assert.deepEqual(trainNowConfirmIds(["a", "u23"], ["u23", "jun"]), ["a", "u23", "jun"]);
+  assert.deepEqual(trainNowConfirmIds([], []), []);
+});
+
+test("#8933 a 409 list is narrowed to what the player decides", () => {
+  const listed = [
+    { id: "a", name: "A", fit: 3, entered: 3, min: 6 },
+    { id: "u23", name: "U", fit: 0, entered: 0, min: 6 },
+  ];
+  assert.deepEqual(trainNowShortRacesToAsk(listed, ["u23"]).map((r) => r.id), ["a"]);
+  assert.deepEqual(trainNowShortRacesToAsk(listed, []).map((r) => r.id), ["a", "u23"]);
 });

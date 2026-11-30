@@ -294,11 +294,6 @@ test("I3 lock (#6139): only riders with a lock row are locked, and only for race
     "a rider who trained today cannot race today on any team; the time is only the viewer's own press");
 });
 
-// #8933: n riders of one squad on TEAM, ids prefix1..prefixN.
-function squadRiders(n, prefix, squad) {
-  return Array.from({ length: n }, (_, i) => ({ id: prefix + (i + 1), team_id: TEAM.id, squad, is_academy: false }));
-}
-
 test("#6139 status names today's races in the team's pools (the button says what the press locks)", async () => {
   const state = lockedState();
   state.races = [
@@ -307,7 +302,7 @@ test("#6139 status names today's races in the team's pools (the button says what
     { id: "race-tomorrow", name: "Tour C", squad: "senior", league_division_id: TEAM.league_division_id },
   ];
   state.race_stage_schedule.push({ race_id: "race-other-pool", scheduled_at: "2026-10-01T12:00:00Z" });
-  state.riders = squadRiders(6, "r", "senior");
+  state.riders = [{ id: "r1", team_id: TEAM.id, squad: "senior", is_academy: false }];
   const status = await loadTrainNowStatus({ supabase: fakeSupabase(state), team: TEAM, seasonId: SEASON.id, now: MORNING });
   assert.deepEqual(status.todayRaces, [{ id: "race-today", name: "Tour A" }]);
 });
@@ -329,10 +324,50 @@ function scenario7505() {
     { race_id: "started", scheduled_at: "2026-10-01T12:00:00Z" },
     { race_id: "u23", scheduled_at: "2026-10-01T12:00:00Z" },
   );
-  state.riders = squadRiders(7, "r", "senior");
+  state.riders = [
+    { id: "r1", team_id: TEAM.id, squad: "senior", is_academy: false },
+    { id: "r2", team_id: TEAM.id, squad: "senior", is_academy: false },
+  ];
   state.race_entries = [{ race_id: "single", rider_id: "r1", team_id: TEAM.id }];
   return state;
 }
+
+// #8933 (owner 30/11): the warning moves out of the press into the page's read-only check.
+// A U23 race where the squad has fewer than 6 race-eligible riders is never started, press or
+// not: no warning, and the race is listed in cannotStartRaceIds for the page's yes.
+function scenario8933(u23Riders) {
+  const state = baseState();
+  state.seasons = [{ id: SEASON.id, number: SEASON.number, status: "active" }];
+  state.races = [{ id: "u23", name: "Espoirs", squad: "u23", league_division_id: "div-u23", stages_completed: 0, status: "active" }];
+  state.race_stage_schedule = [{ race_id: "u23", scheduled_at: "2026-10-01T12:00:00Z" }];
+  state.riders = Array.from({ length: u23Riders }, (_, i) => ({
+    id: `u${i + 1}`, team_id: TEAM.id, squad: "u23", is_academy: false, is_retired: false, pending_team_id: null, birthdate: "2008-03-01",
+  }));
+  state.race_entries = [];
+  return state;
+}
+
+test("#8933 status: a U23 squad that cannot reach the floor gets no warning; the race is in cannotStartRaceIds", async () => {
+  const status = await loadTrainNowStatus({ supabase: fakeSupabase(scenario8933(3)), team: TEAM_7505, seasonId: SEASON.id, now: MORNING });
+  assert.equal(status.available, true);
+  assert.deepEqual(status.todayRaces.map((race) => race.id), ["u23"], "the button still names the race");
+  assert.deepEqual(status.shortRaces, [], "three riders can never start: Train now takes no blame");
+  assert.deepEqual(status.cannotStartRaceIds, ["u23"]);
+});
+
+test("#8933 status: six race-eligible U23 riders and nobody entered keeps the warning", async () => {
+  const status = await loadTrainNowStatus({ supabase: fakeSupabase(scenario8933(6)), team: TEAM_7505, seasonId: SEASON.id, now: MORNING });
+  assert.deepEqual(status.shortRaces.map((race) => race.id), ["u23"]);
+  assert.deepEqual(status.cannotStartRaceIds, []);
+});
+
+test("#8933 status: riders too old for the U23 race do not count (the shared age rule)", async () => {
+  const state = scenario8933(6);
+  for (const rider of state.riders.slice(0, 2)) rider.birthdate = "1999-01-01";
+  const status = await loadTrainNowStatus({ supabase: fakeSupabase(state), team: TEAM_7505, seasonId: SEASON.id, now: MORNING });
+  assert.deepEqual(status.shortRaces, []);
+  assert.deepEqual(status.cannotStartRaceIds, ["u23"]);
+});
 
 test("#7505 status names only the race the team is in (not a started stage race it is not in, not a U23 race without U23 riders)", async () => {
   const status = await loadTrainNowStatus({ supabase: fakeSupabase(scenario7505()), team: TEAM_7505, seasonId: SEASON.id, now: MORNING });
@@ -342,7 +377,7 @@ test("#7505 status names only the race the team is in (not a started stage race 
 test("#7505 a started stage race the team has entries in, and a U23 race with a U23 rider, are still named", async () => {
   const state = scenario7505();
   state.race_entries.push({ race_id: "started", rider_id: "r2", team_id: TEAM.id });
-  state.riders.push(...squadRiders(6, "u", "u23"));
+  state.riders.push({ id: "u1", team_id: TEAM.id, squad: "u23", is_academy: false });
   const status = await loadTrainNowStatus({ supabase: fakeSupabase(state), team: TEAM_7505, seasonId: SEASON.id, now: MORNING });
   // sorted by name: Espoirs, Ronde, Trofeo
   assert.deepEqual(status.todayRaces.map((race) => race.id), ["u23", "started", "single"]);
@@ -359,31 +394,6 @@ test("#7737 a race whose stage today already ran is marked stageRun, a race with
   assert.deepEqual(await run(), [{ id: "started", name: "Ronde", stageRun: true }, { id: "single", name: "Trofeo" }]);
   state.races.find((r) => r.id === "started").stages_completed = 2; // stage 3 is still to run
   assert.deepEqual(await run(), [{ id: "started", name: "Ronde" }, { id: "single", name: "Trofeo" }]);
-});
-
-test("#8933 a team with too few riders in the squad gets no race (and so no short-race warning); 6 free riders still do", async () => {
-  const run = async (state) => {
-    const supabase = fakeSupabase(state);
-    const todayRaces = await loadTodayRacesForTeam({ supabase, team: TEAM_7505, tickDate: TODAY, strict: true });
-    const short = await loadTrainNowShortRaces({ supabase, team: TEAM_7505, todayRaces, tickDate: TODAY, strict: true });
-    return { todayRaces: todayRaces.map((race) => race.id), short: short.map((race) => race.id) };
-  };
-  const few = scenario7505();
-  few.riders = squadRiders(2, "r", "senior");
-  few.race_entries = [];
-  assert.deepEqual(await run(few), { todayRaces: [], short: [] }, "two riders can never reach the floor");
-  const six = scenario7505();
-  six.riders = squadRiders(6, "r", "senior");
-  six.race_entries = [];
-  assert.deepEqual(await run(six), { todayRaces: ["single"], short: ["single"] }, "six free riders and nobody entered: the warning stays");
-});
-
-test("#8933 riders already entered in another race the same day are not free", async () => {
-  const state = scenario7505();
-  state.riders = squadRiders(6, "r", "senior");
-  state.race_entries = [{ race_id: "started", rider_id: "r1", team_id: TEAM.id }];
-  const todayRaces = await loadTodayRacesForTeam({ supabase: fakeSupabase(state), team: TEAM_7505, tickDate: TODAY, strict: true });
-  assert.deepEqual(todayRaces.map((race) => race.id), ["started"], "only 5 riders are free for the second race");
 });
 
 test("#7505 another team's entries in a started race do not make it reachable", async () => {
