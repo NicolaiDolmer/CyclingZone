@@ -515,7 +515,7 @@
   "../backend/lib/teamProfileEngine.js": {
     "TS18048": 2,
     "TS2322": 1,
-    "TS2339": 37,
+    "TS2339": 35,
     "TS2353": 5,
     "TS2532": 3,
     "TS2739": 1
