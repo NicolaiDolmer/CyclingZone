@@ -225,6 +225,8 @@ export const ALL_CRON_MONITORS = [
   ["squad-entry-gate-watch", CRON_MONITOR_24H],
   // #3639: trænings-slot-vagt — daglig tælling af træningsfokus uden hovedrum.
   ["training-slot-health-watch", CRON_MONITOR_24H],
+  // #8914: varsel for morgendagens træningsdato (read-only dry-run), hver time.
+  ["training-date-forecast", CRON_MONITOR_60MIN],
   ["intake-offer-expiry", CRON_MONITOR_24H],
   ["email-welcome", CRON_MONITOR_5MIN],
   ["email-day1", CRON_MONITOR_60MIN],

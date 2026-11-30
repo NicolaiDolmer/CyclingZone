@@ -2066,7 +2066,10 @@ export function startCron() {
   );
 
   // #8914: varsel for morgendagens træningsdato (read-only dry-run), hver time.
-  setInterval(trackedTick("training-date-forecast", runTrainingDateForecastWatchCron), 60 * 60 * 1000);
+  setInterval(
+    trackedTick("training-date-forecast", monitorCron("training-date-forecast", runTrainingDateForecastWatchCron, CRON_MONITOR_60MIN)),
+    60 * 60 * 1000
+  );
 
   // AI-rytter-restitution: dagligt recovery-tick, samme kl.22-vindue som trænings-sweepen (#3015)
   startClockAlignedInterval(

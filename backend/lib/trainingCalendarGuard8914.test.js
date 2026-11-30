@@ -188,6 +188,8 @@ function fakeSupabase(tables) {
         in(col, vs) { const set = new Set(vs); filters.push((row) => set.has(valueOf(row, col))); return builder; },
         order(col, { ascending = true } = {}) { order = { col, asc: ascending }; return builder; },
         limit(n) { limit = n; return builder; },
+        // withSeniorSquadScope: "squad IS NULL OR squad = senior".
+        or(expr) { assert.match(expr, /squad/); filters.push((row) => row.squad == null || row.squad === "senior"); return builder; },
         async maybeSingle() { const { data } = run(); return { data: data[0] ?? null, error: null }; },
         then(resolve, reject) { return Promise.resolve(run()).then(resolve, reject); },
       };

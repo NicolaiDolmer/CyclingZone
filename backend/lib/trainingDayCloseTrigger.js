@@ -60,6 +60,7 @@ import { isCalendarTickAiOnly } from './trainingCalendarTickFlag.js'; // #6110 e
 import { startRaceSessionSettlementAfterStages } from './trainingSettleRaceSession7982.js';
 import { captureException as sentryCapture } from "./sentry.js"; // #8914
 import { trainingDateContractApplies } from "./trainingCalendarGuard8914.js"; // #8914
+import { withSeniorSquadScope } from "./squads.js"; // #8914
 // #8914: spaend-reglen bor i et rent modul (genbruges af kalendervagten); re-eksporteret her.
 import {
   MAX_GAME_DAY_CATCH_UP, MAX_TRAINING_DAYS_PER_DATE, TrainingDateSpanError, NO_PRIOR_GAME_DAY,
@@ -1196,12 +1197,12 @@ export async function dryRunTomorrowTrainingDate({ supabase, now = new Date(), m
 
   let divisionsChecked = 0;
   if (trainingDateContractApplies(season.number)) {
-    const { data: divisions, error: divisionsError } = await supabase
-      .from("league_divisions").select("id, squad");
-    if (divisionsError) throw new Error(`league_divisions: ${divisionsError.message}`);
     // Kun puljer med hold traener paa divisionens akse: senioren (ungdomsgrupperne har
-    // ingen hold, se gameDaySpansByDivision-kalderne).
-    const senior = new Set((divisions ?? []).filter((d) => (d.squad ?? "senior") === "senior").map((d) => String(d.id)));
+    // ingen hold). Samme senior-scope som alle andre puljelaesere (#5517).
+    const { data: divisions, error: divisionsError } = await withSeniorSquadScope((senior) =>
+      senior(supabase.from("league_divisions").select("id")));
+    if (divisionsError) throw new Error(`league_divisions: ${divisionsError.message}`);
+    const senior = new Set((divisions ?? []).map((d) => String(d.id)));
     const seasonDivisions = new Set(raceRows.map((r) => r.league_division_id).filter((id) => id != null).map(String));
     for (const divisionId of [...seasonDivisions].filter((id) => senior.has(id)).sort()) {
       divisionsChecked += 1;

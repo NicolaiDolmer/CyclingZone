@@ -1236,7 +1236,9 @@ export async function materializeTierCalendars({
       breaches: formatTrainingCalendarBreaches(trainingFit, 20),
       perDateSkippedCount: trainingFit.perDateSkippedGameDays.length,
     };
-    if (!trainingFit.ok) for (const line of formatTrainingCalendarBreaches(trainingFit)) log(`  #8914 ${line}`);
+    // `log` er typet som 0-arg af sin default (() => {}); kaldet her er en ops-linje.
+    const logLine = /** @type {(line: string) => void} */ (log);
+    if (!trainingFit.ok) for (const line of formatTrainingCalendarBreaches(trainingFit)) logLine(`  #8914 ${line}`);
     if (!dryRun && !trainingFit.ok) {
       throw new Error(`training date contract violated (apply refused, #8914): ${formatTrainingCalendarBreaches(trainingFit).join(" · ")}`);
     }

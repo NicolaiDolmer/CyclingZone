@@ -13,13 +13,13 @@
 // inkl. design A's dato-loft). Den er ikke en kopi af reglen: aendres reglen, aendres
 // vagten med. For hver division og dato spoerges:
 //
-//   · stage_day_dropped — dato-loftet ville springe en loebsdag MED etape over
+//   · stage_day_dropped: dato-loftet ville springe en loebsdag MED etape over
 //     (`TrainingDateSpanError`). Det vaelter sweepen for HELE bestanden, saa det er et
 //     brud i alle divisioner, ogsaa ungdommens.
-//   · cardinality — datoens spaend har ikke praecis kontraktens antal loebsdage. Kun i
+//   · cardinality: datoens spaend har ikke praecis kontraktens antal loebsdage. Kun i
 //     divisioner med hold (senioren): ungdomsgrupperne har ingen hold, der traener paa
 //     deres akse.
-//   · no_span — divisionen har ingen etape paa en af saesonens datoer, saa sweepen kan
+//   · no_span: divisionen har ingen etape paa en af saesonens datoer, saa sweepen kan
 //     ikke bygge et spaend den aften (holdene faar ingen traeningsdato). Kun senioren.
 //
 // Datoer hvor design A springer en loebsdag UDEN etape over, er IKKE et brud (ejer-
@@ -61,8 +61,8 @@ export function trainingDateContractApplies(seasonNumber) {
  * PUR: passer kalenderen til traeningens dato-kontrakt?
  *
  * @param {object} args
- * @param {GuardDivision[]} args.divisions
- * @param {number|null} [args.raceDaysPerSeason] — kalenderens eget saesonmaal
+ * @param {GuardDivision[]} [args.divisions]
+ * @param {number|null} [args.raceDaysPerSeason]: kalenderens eget saesonmaal
  *   (`resolveCalendarRaceDayTarget`), som sweepen forlaenger sidste dato med. null ⇒
  *   ingen forlaengelse, praecis som sweepen.
  * @param {number} [args.maxPerDate]
@@ -158,7 +158,7 @@ function continuousDates(dates) {
  * kalenderdato af `scheduled_at`, samme doegn sweepen laeser etaperne paa.
  *
  * @param {Array<{leagueDivisionId: string|number, stageRows: Array<{scheduled_at: string, game_day: number}>}>} pools
- * @param {{requireTrainingEveryDate?: boolean}} [opts] — true for senioren (hold traener
+ * @param {{requireTrainingEveryDate?: boolean}} [opts]: true for senioren (hold traener
  *   paa divisionens akse), false for en trups grupper.
  * @returns {GuardDivision[]}
  */
