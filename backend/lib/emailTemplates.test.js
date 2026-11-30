@@ -899,11 +899,12 @@ for (const edition of ["before-start", "started"]) {
           for (const tag of mail.html.match(/<table\b[^>]*>/g)) assert.match(tag, /role="presentation"/);
 
           // Hero: hosted PNG with an absolute URL, real alt text, and the file exists.
-          const hero = mail.html.match(/<img class="cz-hero" src="([^"]+)" alt="([^"]+)"/);
-          assert.ok(hero, "hero image");
-          assert.equal(hero[1], `https://cyclingzone.org/email/s6/s6-hero-${language}-v2.png`);
-          assert.ok(hero[2].length > 60);
-          assert.ok(existsSync(new URL(`s6-hero-${language}-v2.png`, S6_HERO_FILES)));
+          // #8396 ejer 30/11: "started" leads with the training page and shows the route profile in a card.
+          const images = [...mail.html.matchAll(/<img class="cz-hero" src="([^"]+)" alt="([^"]+)"/g)];
+          const expected = isStart ? ["s6-traening-v1.png", "s6-ruteprofil-v1.png"] : [`s6-hero-${language}-v3.png`];
+          assert.deepEqual(images.map(([, src]) => src), expected.map((f) => `https://cyclingzone.org/email/s6/${f}`));
+          for (const [, , alt] of images) assert.ok(alt.length > 60, alt);
+          for (const file of expected) assert.ok(existsSync(new URL(file, S6_HERO_FILES)), file);
           for (const img of mail.html.match(/<img\b[^>]*>/g)) assert.match(img, /\salt="[^"]+"/);
 
           // Personal fields: team name in the greeting and the team line with the division.
@@ -912,12 +913,14 @@ for (const edition of ["before-start", "started"]) {
             // #8396 ejer 26/11: the S6 division is unknown before the switch, so mail 1 names none.
             assert.ok(!mail.html.includes("Division 2"), "before-start names no division");
             assert.ok(!mail.text.includes("Division 2"), "before-start text names no division");
-            assert.match(mail.html, /<h2[^>]*>(What&#39;s new in the game|De nyeste funktioner i spillet)<\/h2>/);
-            assert.match(mail.text, /(udviklingssystem|development system)/);
+            assert.match(mail.html, /<h2[^>]*>(What you can do now|Det kan du nu)<\/h2>/);
+            assert.match(mail.text, /(Lofterne er væk|No more caps)/);
             assert.match(mail.text, /(Planlægning|Planning)\./);
           } else {
-            assert.match(mail.html, /Hold A (starts|starter|rides|kører) (Season|sæson) 6 i?n? ?Division 2\./);
-            assert.match(mail.text, /Division 2/);
+            // #8396 ejer 30/11: no team line; no caps is said early, before the image.
+            assert.ok(!mail.text.includes("Division 2"), "started names no division");
+            assert.match(mail.text.split("\n\n")[2], /(no caps anymore|ikke er lofter mere)/);
+            assert.match(mail.html, /<h2[^>]*>(What you can do now|Det kan du nu)<\/h2>/);
           }
 
           // One primary button, 16px label, tall enough to tap (44px or more).
@@ -927,13 +930,17 @@ for (const edition of ["before-start", "started"]) {
           assert.match(buttons[0], /font-size:16px;line-height:20px/);
           assert.match(mail.html, /class="cz-body"[^>]*font-size:16px;/);
 
-          // List: four news items before the start (#8396 ejer 26/11), three steps once it is underway.
-          assert.equal((mail.html.match(/<li\b/g) ?? []).length, isStart ? 3 : 4);
-          assert.match(mail.html, isStart ? /<ol\b/ : /<ul\b/);
+          // List: six news items before the start (#8396 ejer 27/11: training and development first), three steps once it is underway.
+          // #8396 ejer 30/11: two news items once the season is underway.
+          assert.equal((mail.html.match(/<li\b/g) ?? []).length, isStart ? 2 : 6);
+          assert.match(mail.html, /<ul\b/);
 
           // Links: the deep-linked CTA, the roadmap vote and the unsubscribe, all with UTM.
-          const hrefs = s6Hrefs(mail.html);
-          assert.equal(hrefs.length, 3);
+          // "started" adds planning, patch notes and Discord (Discord carries no UTM).
+          const allHrefs = s6Hrefs(mail.html);
+          assert.equal(allHrefs.filter((url) => url.hostname === "discord.gg").length, isStart ? 1 : 0);
+          const hrefs = allHrefs.filter((url) => url.hostname !== "discord.gg");
+          assert.equal(hrefs.length, isStart ? 5 : 3);
           for (const url of hrefs) {
             assert.equal(url.searchParams.get("utm_source"), "email");
             assert.equal(url.searchParams.get("utm_medium"), "email");
@@ -941,10 +948,13 @@ for (const edition of ["before-start", "started"]) {
             assert.equal(url.searchParams.get("utm_content"), `${audience}-${subjectVariant}`);
             assert.ok(mail.text.includes(url.href), url.href);
           }
-          const [cta, roadmap, unsub] = hrefs;
+          const [cta] = hrefs;
+          const roadmap = hrefs.at(-2);
+          const unsub = hrefs.at(-1);
           if (isStart) {
-            assert.equal(cta.pathname, "/planning");
-            assert.equal(cta.searchParams.get("tab"), "calendar");
+            // #8396 ejer 30/11: the button opens the training page; planning and patch notes are text links.
+            assert.equal(cta.pathname, "/training");
+            assert.deepEqual(hrefs.slice(1, 3).map((url) => url.pathname), ["/planning/workbench", "/patch-notes"]);
           } else {
             // #8396 ejer 26/11: "Gør holdet klar til sæson 6" åbner forsiden.
             assert.equal(cta.pathname, "/dashboard");
@@ -959,7 +969,7 @@ for (const edition of ["before-start", "started"]) {
           assert.match(mail.html, /Dolmer Digital, CVR 46524861/);
           assert.match(mail.text, /Dolmer Digital, CVR 46524861/);
           assert.match(mail.html, /class="cz-muted"[^>]*font-size:14px;/);
-          assert.doesNotMatch(all, /discord/i);
+          if (!isStart) assert.doesNotMatch(all, /discord/i);
 
           // Away readers get the note about their old account; the others do not.
           assert.equal(/same account|samme konto/.test(mail.text), audience === "away");
@@ -980,7 +990,7 @@ test("S6 drafts give every audience its own opening per edition and language", a
   for (const edition of S6_EDITIONS) {
     for (const language of ["en", "da"]) {
       const texts = S6_AUDIENCES.map(
-        (audience) => buildS6SeasonEmail({ edition, audience, language, unsubscribeUrl: S6_UNSUB }).text.split("\n\n")[edition === "before-start" ? 2 : 3]
+        (audience) => buildS6SeasonEmail({ edition, audience, language, unsubscribeUrl: S6_UNSUB }).text.split("\n\n")[2]
       );
       assert.equal(new Set(texts).size, S6_AUDIENCES.length, `${edition}/${language}`);
     }
@@ -990,16 +1000,16 @@ test("S6 drafts give every audience its own opening per edition and language", a
 test("S6 drafts fall back to neutral wording without a team or division", async () => {
   const { buildS6SeasonEmail } = await import("./emailTemplates.js");
   const cases = [
-    // #8396 ejer 26/11: only the started edition has a team line; mail 1 (before-start) has none.
-    [{ language: "en" }, /Hi,/, /Here&#39;s how to get your team racing\./],
-    [{ language: "da" }, /Hej,/, /Sådan kommer dit hold til start\./],
-    [{ language: "en", teamName: "Hold B" }, /Hi Hold B,/, /Here&#39;s how to get Hold B racing\./],
-    [{ language: "da", teamName: "  ", divisionName: "Division 3" }, /Hej,/, /Dit hold kører sæson 6 i Division 3\./],
+    // #8396 ejer 30/11: no team line in either edition; only the greeting is personal.
+    [{ language: "en" }, /Hi,/],
+    [{ language: "da" }, /Hej,/],
+    [{ language: "en", teamName: "Hold B" }, /Hi Hold B,/],
+    [{ language: "da", teamName: "  ", divisionName: "Division 3" }, /Hej,/],
   ];
-  for (const [input, greeting, teamLine] of cases) {
+  for (const [input, greeting] of cases) {
     const mail = buildS6SeasonEmail({ edition: "started", audience: "active", unsubscribeUrl: S6_UNSUB, ...input });
     assert.match(mail.html, greeting);
-    assert.match(mail.html, teamLine);
+    assert.ok(!mail.html.includes("Division 3"));
     assert.doesNotMatch(mail.html + mail.text, /undefined|null/);
   }
 });
