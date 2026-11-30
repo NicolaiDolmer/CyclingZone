@@ -6,9 +6,17 @@
       "rollout": "live",
       "topic": "Training",
       "area": "training",
-      "en": { "title": "Training choices respond instantly", "body": "A rider's training choice now changes the moment you pick it, and Mark as read in the inbox does too. If saving fails, only that one choice goes back and you get a message." },
-      "da": { "title": "Træningsvalg reagerer med det samme", "body": "En rytters valg af træning skifter nu, i samme øjeblik du vælger, og det samme gør Markér som læst i indbakken. Fejler en gemning, går kun det ene valg tilbage, og du får besked." },
-      "refs": [8714]
+      "en": {
+        "title": "Training choices respond instantly",
+        "body": "A rider's training choice now changes the moment you pick it. If saving fails, only that one choice goes back and you get a message."
+      },
+      "da": {
+        "title": "Træningsvalg reagerer med det samme",
+        "body": "En rytters træningsvalg skifter nu i samme øjeblik, du vælger. Fejler gemningen, går kun det ene valg tilbage, og du får besked."
+      },
+      "refs": [
+        8714
+      ]
     }
   ]
 }
