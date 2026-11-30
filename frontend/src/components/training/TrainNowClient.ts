@@ -50,7 +50,7 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
     const startedAt = trainNowClock();
     const forget = () => {
       // An unconfirmed list never rides along; the press's own re-check then asks.
-      if (seq >= appliedSeq.current) { cannotStart.current = []; appliedSeq.current = seq; checkedAt.current = startedAt; }
+      if (seq >= appliedSeq.current) { cannotStart.current = []; latest.current = null; appliedSeq.current = seq; checkedAt.current = startedAt; }
     };
     const headers = await authHeaders();
     if (!headers) { forget(); return null; }
