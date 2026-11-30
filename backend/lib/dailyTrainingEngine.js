@@ -40,6 +40,7 @@ import { loadRaceDayStagesByRider, loadRiderIdsWithStageOnGameDays } from "./rac
 import { resolveDayProgram, programSlotForRaceDay, weekDaysHaveSessions } from "./trainingPrograms.js";
 import { isTrainingWeekPriorityEnabledForTeam, loadPlannedStageDaysByRider, weekPrioritySourceSlot, winningWeekEntry } from "./trainingWeekPriority.js"; // #8549
 import { loadRotationPlans, loadRotationReceipts, rotationProgram, stampRotation } from "./trainingRotationProgress.js";
+import { isDayOverrideEnabledForTeam, loadEngineDateOverrides, overrideBeatsFatigueRule, overrideProgram, overrideStamp } from "./trainingDayOverride8592.js"; // #8592
 // #5932: felterne har eget flag (training_program_cells), med training_programs som fallback.
 import { isTrainingCellsEnabledForTeam } from "./trainingWeekPlanCellsFlag.js";
 import { isTrainingEffortLevelsEnabled, executedEffortForScore } from "./trainingEffortLevels.js"; // #7947
@@ -487,6 +488,30 @@ async function loadRaceStageProfiles(supabase, raceIds) {
 // its first day field the same way and remembers it (trainNowPressMemory.js); its later day fields
 // are fetched from that memory. The helpers below hold the rules both ways of fetching use, so a
 // rule lives in one place and the two ways can only differ in where the numbers come from.
+
+/**
+ * PURE (#8606): the development-model part of a tick's arguments. Both training ticks and race
+ * days get curve B (#3564) and the rider's transition (#7382); under the XP model (#6110) also the
+ * date's earlier gains and bar (bar_paid), the stored-bar payout and the rider's ceiling and
+ * fatigue at the date's start (G3a, #8520). Without XP nothing new is added, so today's model is
+ * untouched. The engine and the compensation repair (scripts/dev/repair5912LostTraining.mjs) both
+ * build the arguments here, so a repair can never pass a different model than the engine did.
+ * `dateUsedGains` is a function, read only under XP.
+ */
+export function developmentModelTickArgs({
+  rider, curveB, curveBTransition, developmentXp, dateUsedGains, xpStoredBarPayout, xpDateStart, preFatigue,
+}) {
+  return {
+    curveB,
+    curveBTransition,
+    developmentXp, // null = dagens model
+    // #6110: datoens kvitteringer under XP (bar_paid); ingen graense pr. dato efter G3a (#8520). Kun med XP, saa dagens model er uroert.
+    // #6110 (ejervalg B 19/11): ogsaa paa rytterens foerste XP-dato, naar han ikke udviklede sig paa startdatoen.
+    ...(developmentXp ? { xpDateUsedGains: dateUsedGains(), xpStoredBarPayout: xpStoredBarPayout === true, xpDateStart: xpDateStart?.dateStart ?? null,
+      // #6110 G3a (#8520): potentialet P og traetheden ved datoens start til XP-afstanden og traetheden.
+      xpRider: { ceiling: rider.talent_ceiling == null ? null : Number(rider.talent_ceiling), fatigue: preFatigue } } : {}),
+  };
+}
 
 /** PURE: the per-race-day keys of a day field (which slot, which seed, does it close the date). */
 export function raceDayFrame({ useRaceDayKey, conditionPerDate, raceDay, dateDays, dateGameDays, seasonId, tickDate }) {
@@ -1340,6 +1365,7 @@ export async function runTeamTrainingDay({
   let weekPriorityOn = false; // #8549: kun med programceller OG en plan med plan_kind 'week'
   let plannedStageDaysByRider = {}; // #8549: { riderId: [game_day] } datoens planlagte etaper
   let rotationByRider = null, rotationReceiptsByRider = null;
+  let dateOverrideByRider = null; // #8592
   let effortLevelsOn = false; // #7947
   let fatigueRules = null, stageYesterdayRiderIds = new Set();
   let trainingFacilityTier, trainingStaff, teamMedicalBonus = 0, illnessHistoryByRider = new Map();
@@ -1520,11 +1546,13 @@ export async function runTeamTrainingDay({
   // aldringsbremsen talte sessionens tabel-niveau i stedet for det han koerte. Uden programceller
   // roerer kontakten ikke traeningen (resolveDayProgram svarer den gamle sti), kun kvitteringen.
   // Opslaget holdes uden for #7982's frosne facit (harness: effortSwitchReads).
-  [programsOn, effortLevelsOn] = await Promise.all([
+  let dayOverrideOn = false; // #8819: kontakten læses for alle hold (ejer: virker altid, også uden program)
+  [programsOn, effortLevelsOn, dayOverrideOn] = await Promise.all([
     (Array.isArray(weekPlanRow) ? weekPlanRow : []).some((r) => weekDaysHaveSessions(r.days))
       ? isTrainingCellsEnabledForTeam(supabase, teamId)
       : false,
     isTrainingEffortLevelsEnabled(supabase),
+    isDayOverrideEnabledForTeam(supabase, teamId),
   ]);
   // #8549: Week blocks. Uden en 'week'-plan intet opslag; kontakten off = dagens kald (OFF-1).
   weekPriorityOn = programsOn && (Array.isArray(weekPlanRow) ? weekPlanRow : []).some((r) => r.plan_kind === "week")
@@ -1541,6 +1569,8 @@ export async function runTeamTrainingDay({
     });
     rotationReceiptsByRider = await loadRotationReceipts({ supabase, teamId, tickDate, rotationByRider, dateReceipts });
   }
+  // #8592/#8819: "Kun denne dag". Kontakten off = intet opslag i tabellen (DO-8).
+  dateOverrideByRider = await loadEngineDateOverrides({ supabase, teamId, tickDate, gate: dayOverrideOn });
   },
   async () => {
   // #5319: traeningskatalog v3 (beta: holdets ejer er beta-tester). Off = programmet uroert.
@@ -1617,6 +1647,7 @@ export async function runTeamTrainingDay({
     effortLevelsOn, // #7947
     weekPriorityOn, plannedStageDaysByRider, // #8549
     rotationByRider, rotationReceiptsByRider,
+    dateOverrideByRider, // #8592
     stageOnDateRiderIds, fatigueRules, stageYesterdayRiderIds, trainingFacilityTier, trainingStaff,
     teamMedicalBonus, illnessOn, illnessHistoryByRider,
     // #7982 (afregning efter etapen): marks the race session's receipts (race_session_7982).
@@ -1827,6 +1858,7 @@ export function computeTrainingDayTick(input) {
     effortLevelsOn = false, // #7947
     weekPriorityOn = false, plannedStageDaysByRider = {}, // #8549
     rotationByRider = null, rotationReceiptsByRider = null,
+    dateOverrideByRider = null, // #8592
   } = input;
   const settlingRiderIds = new Set();
   const abilityByRider = new Map((abilityRows ?? []).map((a) => [a.rider_id, a]));
@@ -1920,8 +1952,10 @@ export function computeTrainingDayTick(input) {
     // field, so the placement and the stamp agree and no pass runs twice. A known non-starter
     // has no planned stages at all (fund E: loadPlannedStageDaysByRider uses the start field release).
     const stageFieldTrains = !injuredToday && !rodeToday && !raceLoadToday && !unknownSlot && (!boundToday || stageDateFree);
-    const rotation = rotationByRider?.get(rider.id);
-    const weekPriority = weekPriorityOn && !rotation
+    // #8592 (DO-3/DO-4): datoens valg vinder over rotationen (den venter) og ugeblokken.
+    const dateOverride = dateOverrideByRider?.get(rider.id) ?? null;
+    const rotation = dateOverride ? undefined : rotationByRider?.get(rider.id);
+    const weekPriority = weekPriorityOn && !rotation && !dateOverride
       ? weekPrioritySourceSlot({
         winning: winningWeekEntry({ weekday, riderRow: riderWeekRowByRider.get(rider.id) ?? null, teamRow: teamWeekRow, hasExplicitPlan }),
         programSlot,
@@ -1963,10 +1997,14 @@ export function computeTrainingDayTick(input) {
       previousFocus: program.focus, catalogV3: catalogV3On, effortLevels: effortLevelsOn,
     }) : null;
     if (rotationChoice && !rodeToday && !raceLoadToday) Object.assign(program, rotationChoice.program);
+    const dateOverrideProgram = dateOverride && !rodeToday && !raceLoadToday
+      ? overrideProgram({ override: dateOverride, previousFocus: program.focus, catalogV3: catalogV3On, effortLevels: effortLevelsOn }) : null;
+    if (dateOverrideProgram) Object.assign(program, dateOverrideProgram); // #8592 DO-1
     // #4854: reglen vurderes paa traethed ved DATOENS START og retter aldrig planen.
     // #7801: med kontakten paa trætheden lige nu (aabningen plus datoens koerte etaper).
     const fatigueRuleResult = fatigueRules ? applyFatigueRules({
-      program, rule: fatigueRules.forRider(rider.id),
+      // #8819 DO-10: et valg truffet efter grænsens markering går forud for grænsen.
+      program, rule: overrideBeatsFatigueRule(dateOverride, dateOverrideProgram) ? null : fatigueRules.forRider(rider.id),
       fatigueAtDateStart: fatigueNowOn ? fatigueNowBeforeGameDay({
         openingFatigue: Number(conditionBeforeDate.fatigue ?? 0), loadRows: canonicalLoadRows, riderId: rider.id,
         beforeGameDay: raceDay, recoveryAbility: Number(abRow.recovery ?? 50), medicalBonus: teamMedicalBonus,
@@ -2170,15 +2208,13 @@ export function computeTrainingDayTick(input) {
         tickSeedKey,
         budgetDivisor,
         hardDailyCap,
-        // #3564: baade traeningsdagen og loebsdagen (applyDailyTick nedenfor) faar kurven.
-        curveB,
-        curveBTransition: riderCurveBTransition, // #7382
-        developmentXp, // #6110: null = dagens model
-        // #6110: datoens kvitteringer under XP (bar_paid); ingen graense pr. dato efter G3a (#8520). Kun med XP, saa dagens model er uroert.
-        // #6110 (ejervalg B 19/11): ogsaa paa rytterens foerste XP-dato, naar han ikke udviklede sig paa startdatoen.
-        ...(developmentXp ? { xpDateUsedGains: dateUsedGains(), xpStoredBarPayout: developmentXpIgnition === true || xpPayoutRiderIds?.has(rider.id) === true, xpDateStart: xpDateStart?.dateStart ?? null,
-          // #6110 G3a (#8520): potentialet P og traetheden ved datoens start til XP-afstanden og traetheden.
-          xpRider: { ceiling: rider.talent_ceiling == null ? null : Number(rider.talent_ceiling), fatigue: preFatigue } } : {}),
+        // #3564 kurve B, #7382 overgangen og #6110 XP-modellen: samme byggesten som
+        // kompensationsvejen (#8606), saa de to aldrig kan sende forskellige modeller.
+        ...developmentModelTickArgs({
+          rider, curveB, curveBTransition: riderCurveBTransition, developmentXp, dateUsedGains,
+          xpStoredBarPayout: developmentXpIgnition === true || xpPayoutRiderIds?.has(rider.id) === true,
+          xpDateStart, preFatigue,
+        }),
       };
       if (racedToday) {
         // #4850 variant A (ejer 24/9, S1 valgt efter simuleringen i #5640):
@@ -2589,6 +2625,9 @@ export function computeTrainingDayTick(input) {
       ...(weekPriority.applied && weekPriority.sourceSlot != null && !rodeToday && !raceLoadToday
         && !unknownSlot && !injuredToday && !boundRestToday ? { source_slot: weekPriority.sourceSlot } : {}),
       ...(rotationReceipt ? { rotation: rotationReceipt } : {}),
+      // #8592: markeringen af datoens valg i feltet (fx "race", saa skaermen kan sige, at loebet vandt).
+      ...(dateOverride ? { date_override: overrideStamp({ override: dateOverride, raced: racedToday || rodeToday || !!raceLoadToday,
+        boundRest: boundRestToday, injured: injuredToday, unknown: unknownSlot, fatigueRule: fatigueRuleResult?.stamp, applied: !!dateOverrideProgram }) } : {}),
       // #4854: kun naar holdet har regler; stemplet kun naar programmet faktisk koertes.
       ...(fatigueRuleResult ? {
         fatigue_rule: fatigueRuleResult.stamp && !raceLoadToday && !unknownSlot && !injuredToday && !racedToday && !boundRestToday

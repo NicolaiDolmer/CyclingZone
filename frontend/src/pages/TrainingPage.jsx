@@ -620,7 +620,14 @@ export default function TrainingPage() {
   }, [todayRun]);
 
   // #1895 PR 1: dagens ugedag (display) + lokalt draft-state for ugerytme-panelet.
-  const todayWeekday = useMemo(() => weekdayKeyForDate(new Date()), []);
+  const forecastDate = fatigueForecast.forecast?.tickDate;
+  const todayWeekday = useMemo(() => {
+    if (forecastDate) {
+      const weekday = new Date(`${forecastDate}T00:00:00Z`).getUTCDay();
+      if (Number.isInteger(weekday)) return WEEKDAY_KEYS[(weekday + 6) % 7];
+    }
+    return weekdayKeyForDate(new Date());
+  }, [forecastDate]);
   const [weekDraft, setWeekDraft] = useState(null); // null = ikke redigeret endnu (spejler weekPlan)
   const [weekPlanMsg, setWeekPlanMsg] = useState(null);
   const activeWeekDays = weekDraft ?? weekPlan;
@@ -2526,6 +2533,7 @@ export default function TrainingPage() {
     onPlan: handlePlanChange, onBulk: applyBulkChoice, onPickSession: setFocusPanelRiderId, onReset: handleResetToTeamProgram, onClearPlan: handleClearPlan,
     onOpenPlan: openOwnPlan, onOpenPrograms: () => setSub("programs"), onEditFatigueRule: openFatigueRule,
     week: trainingWeek.week, onEditWeekday: openProgramWeekday, // #8580
+    onWeekChanged: () => { trainingWeek.reload(); reloadForecast(); }, // #8592
     onOpenAssistant: handleOpenAssistantPanel, renderCard: renderRiderCard,
     effortLevels: training.effortLevels === true, // #7947 PR 3: Let/Mellem/Haard (training_effort_levels)
   } : null;

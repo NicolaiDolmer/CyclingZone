@@ -235,6 +235,7 @@ import {
   computeContractExtension,
   maxAllowedContractEndSeason,
   contractExtensionCapInfo,
+  resolveContractSeasonNumber,
 } from "../lib/contractSeed.js";
 import { quoteBatchExtension, applyBatchExtension } from "../lib/contractBatchExtension.js"; // #6855
 import { buildRiderHistory } from "../lib/riderHistory.js";
@@ -309,7 +310,7 @@ import { resolveSelectionWarnings } from "../lib/selectionWarningResolve.ts"; //
 import { validateTeamOrder, getTeamOrdersContext, saveTeamOrder, normalizeTeamOrder, isStageLocked, sprintTrainFlatOnlyForRace, loadStageRoleByRider, loadStageRoleRows } from "../lib/raceTeamOrdersApi.js";
 import { loadTacticsStageCapability7864, writeTacticsStages7864, roleSnapshot7864, entrySnapshot7864, tacticsSaveFailure7864 } from "../lib/tacticsStageSave7864.ts";
 import { fillRaceTactics7864 } from "../lib/raceTacticsBulk7864.js";
-import { isStagePlanEnabled, loadStagePlanContext, orderHasStagePlan, stagePlanRevisionOk } from "../lib/stagePlanApi.js"; // #7003
+import { isStagePlanEnabled, loadLongAttack7884Places, loadStagePlanContext, longAttack7884OpenForRaceApi, orderHasStagePlan, stagePlanRevisionOk } from "../lib/stagePlanApi.js"; // #7003, #8828
 import { jerseyHunt7855OpenForRace } from "../lib/jerseyHunt7855Flag.js"; // #7855
 import { isRaceLineupLocked, isRaceLineupLockedNow, firstStageStartsFromSchedule, loadLockedRaceIds } from "../lib/raceStartLock.js";
 import { loadTeamBindingContext, findRiderBindingConflicts, mapRiderBindingDetails, resolveBindingConflictDetails, teamInRacePool, teamInRaceSquadPool, raceTimeWindow, raceBindingWindow, raceGameDaySpan, isRiderDayInvariantViolation } from "../lib/raceBinding.js";
@@ -357,6 +358,7 @@ import { academyEstimate, loadAcademyPrognoses, isAcademyKnowledgeEnabled } from
 import { buildIntake2View } from "../lib/academyIntake2View.ts"; // #6666
 import { isPotentialEstimateDisplayEnabled } from "../lib/potentialEstimateFlag.js"; // #7684
 import { buildAcademyFromViews, buildEstimatesFromViews, buildProjectionFromView, buildScoutingReportFromView, sortScoutedRiderPage } from "../lib/potentialEstimateRead.js"; // #7684
+import { applyFormerRiderStepsToEstimates, loadFormerRiderSteps, withFormerRiderDecay } from "../lib/formerRiderKnowledge.js"; // #7455
 import { saveAcademyProfile } from "../lib/academyIntakeProfile.ts"; // #6666
 import { createAcademyV2Router } from "../lib/academyAgeFocus.ts"; // #8081
 import { computeFrozenSalary } from "../lib/contractSeed.js";
@@ -605,7 +607,7 @@ import { ABILITY_KEYS as RACE_SIM_ABILITY_KEYS } from "../lib/raceSimulator.js";
 import { fatigueByRiderNow, fatigueByRiderForRaces, fatigueOutlookForTeam, openingFatigueMap } from "../lib/riderFatigueNow.js"; // #7801
 import { riderCardFatigueNow7801 } from "../lib/riderCardFatigueNow7801.js"; // #7801
 import { REGISTRY_ABILITY_KEYS } from "../lib/abilityRegistry.js";
-import { selectInChunks } from "../lib/dbChunk.js";
+import { selectInChunks, fetchAllPaged } from "../lib/dbChunk.js";
 import { terrainBucket, raceTerrainBucket } from "../lib/raceTerrain.js";
 import { loadTeamStrategy, bucketSuitabilities, diffAssignments } from "../lib/raceStrategy.js";
 import { pickLatestTeamRace, summarizeTeamRace, trimRecapRows, buildSeasonHistory, buildPrizeBreakdown, buildSponsorPayoutLine } from "../lib/myTeamLatestResult.js";
@@ -1157,13 +1159,14 @@ async function isViewerAdmin(req) {
 // Beta-status for den aktuelle viewer (admin ELLER users.is_beta_tester). Bruges
 // til at gate beta-funktioner per-bruger uden at eksponere dem for alle. Spejler
 // isViewerAdmin. Ét opslag pr. request — beregn én gang og send til flag-kald.
-async function isViewerBetaTester(req) {
+async function isViewerBetaTester(req, { requireRead = false } = {}) {
   if (!req.user?.id) return false;
-  const { data: u } = await supabase
+  const { data: u, error } = await supabase
     .from("users")
     .select("role, is_beta_tester")
     .eq("id", req.user.id)
     .single();
+  if (error && requireRead) throw error;
   return u?.role === "admin" || u?.is_beta_tester === true;
 }
 
@@ -1992,7 +1995,7 @@ router.get("/riders/:id/release-quote", requireAuth, async (req, res) => {
   if (auctionGuard.error) return res.status(auctionGuard.error.status).json(auctionGuard.error.body);
   const releaseDefer = await releaseDeferContext8153(supabase, rider.id); // #8153: null = slukket, svaret som i dag
   if (releaseDefer?.issue) return res.status(releaseDefer.issue.status).json(releaseDefer.issue.body);
-  const currentSeason = await getActiveSeasonNumber();
+  const currentSeason = await resolveContractSeasonNumber(supabase); // #7138
   const fee = computeReleaseBuyoutFee({
     salary: rider.salary,
     contractEndSeason: rider.contract_end_season,
@@ -2008,7 +2011,7 @@ router.get("/riders/:id/extend-quote", requireAuth, async (req, res) => {
   const result = await loadOwnedRiderForExtension(req, req.params.id);
   if (result.error) return res.status(result.error.status).json(result.error.body);
   const { rider } = result;
-  const currentSeason = await getActiveSeasonNumber();
+  const currentSeason = await resolveContractSeasonNumber(supabase); // #7138: kommende sæson i pausen
   const next = computeContractExtension({ ...rider, currentSeason });
   const capError = contractExtensionCapError(next, currentSeason);
   // #3186: tælleren skal være synlig FØR spilleren handler — udregnet fra
@@ -2121,7 +2124,8 @@ router.post("/riders/:id/release", requireAuth, marketWriteLimiter, async (req, 
 
   const { data: season } = await supabase
     .from("seasons").select("id, number").eq("status", "active").maybeSingle();
-  const currentSeason = season?.number ?? 1;
+  // #7138: fyringsgebyret regnes mod kontraktens sæson (kommende sæson i pausen).
+  const currentSeason = await resolveContractSeasonNumber(supabase);
   const fee = computeReleaseBuyoutFee({
     salary: rider.salary,
     contractEndSeason: rider.contract_end_season,
@@ -2244,7 +2248,7 @@ router.get("/riders/:id/academy-release-quote", requireAuth, async (req, res) =>
   // den samme entity ellers ville matche her.
   const auctionGuard = await assertRiderNotOnActiveAuction(rider.id);
   if (auctionGuard.error) return res.status(auctionGuard.error.status).json(auctionGuard.error.body);
-  const currentSeason = await getActiveSeasonNumber();
+  const currentSeason = await resolveContractSeasonNumber(supabase); // #7138
   const fee = computeReleaseBuyoutFee({
     salary: rider.salary,
     contractEndSeason: rider.contract_end_season,
@@ -2280,7 +2284,8 @@ router.post("/riders/:id/academy-release", requireAuth, marketWriteLimiter, asyn
   const { data: season, error: seasonErr } = await supabase
     .from("seasons").select("id, number").eq("status", "active").maybeSingle();
   if (seasonErr) captureException(new Error(`academy-release season lookup (${rider.id}): ${seasonErr.message}`));
-  const currentSeason = season?.number ?? 1;
+  // #7138: fyringsgebyret regnes mod kontraktens sæson (kommende sæson i pausen).
+  const currentSeason = await resolveContractSeasonNumber(supabase);
   const fee = computeReleaseBuyoutFee({
     salary: rider.salary,
     contractEndSeason: rider.contract_end_season,
@@ -2400,7 +2405,7 @@ router.post("/riders/:id/extend-contract", requireAuth, marketWriteLimiter, asyn
   if (result.error) return res.status(result.error.status).json(result.error.body);
   const { rider } = result;
 
-  const currentSeason = await getActiveSeasonNumber();
+  const currentSeason = await resolveContractSeasonNumber(supabase); // #7138: kommende sæson i pausen
   const next = computeContractExtension({ ...rider, currentSeason });
 
   // #3143: hårdt loft — afvis eksplicit i stedet for at clampe stille (se
@@ -2548,7 +2553,11 @@ router.post("/scouting/estimates", requireAuth, presencePulseLimiter, async (req
   if (ids.length > 500) return res.status(400).json({ error: "too_many_riders", max: 500 });
   try {
     if (await isPotentialEstimateOn(req)) {
-      const estimates = await buildEstimatesFromViews(supabase, { teamId: req.team.id, riderIds: ids });
+      const [views, formerSteps] = await Promise.all([
+        buildEstimatesFromViews(supabase, { teamId: req.team.id, riderIds: ids }),
+        loadFormerRiderSteps(supabase, { teamId: req.team.id, riderIds: ids }), // #7455
+      ]);
+      const estimates = applyFormerRiderStepsToEstimates(views, formerSteps);
       return res.json({ teamId: req.team.id, maxLevel: SCOUTING_CONFIG.maxLevel, estimates });
     }
     // #2454: `ability_caps` hentes nu med. Uden dem kunne POTENTIEL RATING slet
@@ -2932,11 +2941,11 @@ router.get("/riders/:id/scouting-report", requireAuth, async (req, res) => {
     const own = rider.team_id != null && rider.team_id === req.team.id;
     const level = own ? state.maxLevel : (state.levels[rider.id] ?? 0);
     if (await isPotentialEstimateOn(req)) {
-      return res.json(await buildScoutingReportFromView(supabase, {
+      return res.json(await withFormerRiderDecay(supabase, req.team.id, rider, own, await buildScoutingReportFromView(supabase, { // #7455
         teamId: req.team.id, rider, own, level, maxLevel: state.maxLevel, looks: state.levels[rider.id] ?? 0,
         age: ageForSeason(rider.birthdate, await getActiveSeasonNumber()), scout: scoutMeta, generatedAt,
         bandScout: scout, loadDevelopmentXp: () => loadEstimateDevelopmentXp(supabase), // #6110: prognose pr. ryttertype
-      }));
+      })));
     }
     if (!own && level <= 0) {
       return res.json({ hidden: true, level: 0, maxLevel: state.maxLevel, own: false });
@@ -3070,10 +3079,10 @@ router.get("/riders/:id/development-projection", requireAuth, async (req, res) =
     const own = rider.team_id != null && rider.team_id === req.team.id;
     const level = own ? state.maxLevel : (state.levels[rider.id] ?? 0);
     if (await isPotentialEstimateOn(req)) {
-      return res.json(await buildProjectionFromView(supabase, {
+      return res.json(await withFormerRiderDecay(supabase, req.team.id, rider, own, await buildProjectionFromView(supabase, {
         teamId: req.team.id, rider, own, level, maxLevel: state.maxLevel,
         age: scoutBandAge(rider.birthdate, await resolveScoutBandSeasonNumber(supabase)),
-      }));
+      })));
     }
     if (own && rider.is_academy && await isAcademyKnowledgeEnabled(supabase)) {
       return res.json({ own: true, capsMissing: true });
@@ -3374,6 +3383,7 @@ router.get("/training/me", requireAuth, async (req, res) => {
         form: outlook?.form ?? row.form,
         fatigue,
         ...(outlook ? { fatigue_at_start: outlook.fatigueAtStart ?? null } : {}),
+        ...(outlook?.fatigueAtStartIsForecast ? { fatigue_at_start_is_forecast: true } : {}),
         injured_until: row.injured_until ?? null,
         // #5462: resterende LOEBSDAGE inkl. i dag. null = skaden ejes af
         // kalenderdagen (flag off, eller skrevet foer flippet).
@@ -5353,7 +5363,7 @@ async function fetchTeamRaceEntriesWithRider(supabase, teamId, raceIds) {
   if (!raceIds.length) return [];
   const { data, error } = await selectInChunks({
     supabase, table: "race_entries", columns: "race_id, rider_id, race_role",
-    inColumn: "race_id", ids: raceIds, extra: (q) => q.eq("team_id", teamId),
+    inColumn: "race_id", ids: raceIds, extra: (q) => q.eq("team_id", teamId), orderBy: ["race_id", "rider_id"], // #8797
   });
   if (error) throw new Error(`race_entries (selection/season): ${error.message}`);
   return data;
@@ -5783,8 +5793,10 @@ router.get("/races/distribution", requireAuth, async (req, res) => {
       supabase,
       // ANY_SQUAD: en U23-/juniorentry binder også rytterens løbsdag (#5645).
       squad: ANY_SQUAD,
+      paged: true, // #8797 pagination-safe: paged → fetchAllPaged; holdets entries passerer 1.000 rækker
       baseQuery: () => supabase
-        .from("race_entries").select("race_id, rider_id, team_id, is_auto_filled").eq("team_id", req.team.id),
+        .from("race_entries").select("race_id, rider_id, team_id, is_auto_filled").eq("team_id", req.team.id)
+        .order("race_id").order("rider_id"),
     });
     if (teamEntriesErr) throw new Error(`race_entries (external bindings): ${teamEntriesErr.message}`);
     // #3041: samme regel som ovenfor for kolonnerne — en auto-udtaget entry i et løb der
@@ -5920,8 +5932,9 @@ router.get("/races/distribution/browse", requireAuth, async (req, res) => {
     // nationalitet fra riders (intet form/træthed/egnethed). Hold-navne fra teams.
     const squadsByRace = new Map();
     if (visibleIds.length) {
-      const { data: entries } = await supabase
-        .from("race_entries").select("race_id, team_id, rider_id").in("race_id", visibleIds);
+      // #8797: synlige startlister tilsammen kan passere 1.000 rækker → chunk + paginér.
+      const entries = await fetchAllRowsChunkedIn(visibleIds, (chunk) => supabase
+        .from("race_entries").select("race_id, team_id, rider_id").in("race_id", chunk).order("race_id").order("rider_id"));
       // #5301: et AFMELDT hold må ikke stå på startlisten. race_entries bevares
       // bevidst ved afmelding (#4306), så denne flade — som er den eneste der viser
       // ANDRE managers' opstillinger — viste et fantom-hold til hele puljen og lod
@@ -5935,7 +5948,7 @@ router.get("/races/distribution/browse", requireAuth, async (req, res) => {
       const ids = [...new Set(entryRows.map((e) => e.rider_id))];
       const teamIds = [...new Set(entryRows.map((e) => e.team_id).filter(Boolean))];
       const [{ data: riders }, { data: teams }] = await Promise.all([
-        ids.length ? supabase.from("riders").select("id, firstname, lastname, nationality_code").in("id", ids) : Promise.resolve({ data: [] }),
+        fetchAllRowsChunkedIn(ids, (chunk) => supabase.from("riders").select("id, firstname, lastname, nationality_code").in("id", chunk).order("id")).then((data) => ({ data })),
         teamIds.length ? supabase.from("teams").select("id, name").in("id", teamIds) : Promise.resolve({ data: [] }),
       ]);
       const ridersById = new Map((riders || []).map((r) => [r.id, r]));
@@ -6820,6 +6833,8 @@ router.get("/races/:raceId/team-orders", requireAuth, async (req, res) => {
         && await isStagePlanEnabled(supabase, { isBetaTester: (await isViewerBetaTester(req)) === true }),
       // #7855: troejejagtens opgaver kan vaelges (kontakten + loebet koerer med dem). Kun en boolean.
       jersey_hunt_7855: stagePlanRevisionOk(race) && await jerseyHunt7855OpenForRace({ supabase, race }),
+      // #8828: "Angrib paa"-stederne pr. etape med rutens fingeraftryk, kun naar loebet tager imod dem. Ellers false.
+      long_attack_7884: stagePlanRevisionOk(race) && await longAttack7884OpenForRaceApi({ supabase, race }) ? await loadLongAttack7884Places({ supabase, raceId: race.id }) : false,
     });
   } catch (err) {
     captureException(err);
@@ -6847,7 +6862,7 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
     const stagePlan = orderHasStagePlan(req.body) && stagePlanRevisionOk(race)
       && Number.isInteger(stageNumber) && stageNumber >= 1 && stageNumber <= ctx.stage_count
       && await isStagePlanEnabled(supabase, { isBetaTester: (await isViewerBetaTester(req)) === true })
-      ? await loadStagePlanContext({ supabase, raceId: race.id, stageNumber, baseRoleByRider: ctx.baseRoleByRider, jerseyHunt7855: await jerseyHunt7855OpenForRace({ supabase, race }), overrideRows }) // #7855
+      ? await loadStagePlanContext({ supabase, raceId: race.id, stageNumber, baseRoleByRider: ctx.baseRoleByRider, jerseyHunt7855: await jerseyHunt7855OpenForRace({ supabase, race }), longAttack7884: await longAttack7884OpenForRaceApi({ supabase, race }), overrideRows }) // #7855, #8828
       : null;
     const roleByRider = await loadStageRoleByRider({ supabase, raceId: race.id, stageNumber, baseRoleByRider: ctx.baseRoleByRider, overrideRows }); // #7003
     const result = validateTeamOrder({
@@ -6865,7 +6880,7 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
     });
     if (!result.ok) {
       const code = result.errors[0];
-      const status = code === "team_orders_race_completed" || code === "team_orders_stage_locked" ? 409 : 400;
+      const status = code === "team_orders_race_completed" || code === "team_orders_stage_locked" || code === "long_attack_route_changed" ? 409 : 400; // #8828
       return res.status(status).json({ error: code, errors: result.errors });
     }
 
@@ -7533,7 +7548,9 @@ router.post("/races/strategy/preview", requireAuth, marketWriteLimiter, async (r
     const [{ data: abilities }, { data: conditions }, { data: allEntries }] = await Promise.all([
       supabase.from("rider_derived_abilities").select(abilityCols).in("rider_id", teamRiderIds),
       supabase.from("rider_condition").select("rider_id, fatigue").in("rider_id", teamRiderIds),
-      supabase.from("race_entries").select("race_id, rider_id, race_role, is_auto_filled").eq("team_id", req.team.id),
+      // #8797: holdets entries i al historik passerer 1.000 rækker → paginér.
+      fetchAllRows(() => supabase.from("race_entries").select("race_id, rider_id, race_role, is_auto_filled").eq("team_id", req.team.id)
+        .order("race_id").order("rider_id")).then((data) => ({ data })),
     ]);
     const abById = new Map((abilities || []).map((a) => [a.rider_id, a]));
     const fatById = openingFatigueMap(conditions); // #7801: pr. løb ved etapestart, se assignRaces
@@ -7601,7 +7618,8 @@ router.get("/auctions", requireAuth, async (req, res) => {
   const { status = "active" } = req.query;
 
   // schema-columns-ok: riders.best_role/best_role_rating tilføjet af database/2026-09-22-5443-best-role-data.sql (#5487, applied); snapshottet er ældre (#4142)
-  const { data, error } = await supabase
+  // #8797: status=completed passerer 1.000 auktioner → paginér (id som unik andennøgle).
+  const { data, error } = await fetchAllPaged(() => supabase
     .from("auctions")
     .select(`
       id, starting_price, current_price, calculated_end, actual_end,
@@ -7613,7 +7631,7 @@ router.get("/auctions", requireAuth, async (req, res) => {
       current_bidder:current_bidder_id(id, name)
     `)
     .eq("status", status)
-    .order("calculated_end", { ascending: true });
+    .order("calculated_end", { ascending: true }).order("id"));
 
   if (error) return res.status(500).json({ error: error.message });
   res.json(data);
@@ -9964,10 +9982,15 @@ router.post("/admin/override-rider", requireAdmin, adminWriteLimiter, async (req
     // Fejlen SKAL håndteres: sæsonnummeret bestemmer kontraktens udløbssæson,
     // og et tavst fald tilbage til 1 ville skrive en allerede-udløbet kontrakt
     // uden at nogen opdagede det.
-    const { data: activeSeason, error: seasonError } = await supabase
-      .from("seasons").select("number").eq("status", "active").maybeSingle();
-    if (seasonError) return res.status(500).json({ error: seasonError.message });
-    contractPatch = contractOnAcquirePatch(rider, activeSeason?.number ?? 1);
+    // #7138: kommende sæson i pausen; et opslagsfejl kastes og bliver til 500.
+    let contractSeason;
+    try {
+      contractSeason = await resolveContractSeasonNumber(supabase);
+    } catch (seasonError) {
+      captureException(seasonError);
+      return res.status(500).json({ error: seasonError.message });
+    }
+    contractPatch = contractOnAcquirePatch(rider, contractSeason);
   }
   // #2264: admin-flyt er altid en SENIOR-flytning (frigivelse eller senior-trup).
   // is_academy nulstilles, ellers strander rytteren som "akademi-rytter uden hold"
@@ -12928,6 +12951,9 @@ router.get("/admin/seasons/:id/generate-calendar/preview", requireAdmin, async (
     const { tierPlans } = buildTierMaterializationPlan({
       pools: poolsWithCounts, catalog: catalog || [], from, realDays, baseSeed,
       raceDayTarget: SEASON_RACE_DAY_TARGET[Number(season.number)] ?? null,
+      // #5841: SAMME sæsonnummer som materializeTierCalendars (resolvedSeasonNumber), så
+      // S6+-previewet pakkes med placeringsreglerne og viser de samme invariant-brud.
+      seasonNumber: Number(season.number),
     });
 
     // Flad tier-planen ud til den pulje-orienterede form admin-UI'et renderer.
@@ -13875,20 +13901,21 @@ router.get("/races", requireAuth, cached({ namespace: "races", ttlMs: CACHE_TTL.
 
     // #5517: løbslisten er seniorernes — ungdomsløb får deres egen flade
     // ("Youth races", spec §7), ikke en plads i denne liste (squads.withSeniorSquadScope).
-    const { data, error } = await withSeniorSquadScope((senior) => {
+    // #8797: uden sæsonfilter passerer listen 1.000 løb → paginér (id som unik andennøgle).
+    const { data, error } = await withSeniorSquadScope((senior) => fetchAllPaged(() => {
       let query = senior(supabase
         .from("races")
         .select(
           "id, name, race_type, race_class, stages, status, edition_year, pool_race:pool_race_id(date_text), season:season_id(id, number, status)"
         ))
-        .order("name", { ascending: true });
+        .order("name", { ascending: true }).order("id");
 
       if (seasonId) query = query.eq("season_id", seasonId);
       if (raceClass) query = query.eq("race_class", raceClass);
       if (status) query = query.eq("status", status);
       if (q) query = query.ilike("name", `%${q}%`);
       return query;
-    });
+    }));
     if (error) return res.status(500).json({ error: error.message });
     res.json(data || []);
   } catch (e) {
@@ -14019,7 +14046,7 @@ router.get("/dashboard/rider-ranking", requireAuth, cached({
     if (!season) return res.json({ riders: [] });
     // #7664: kontakten taendt -> samme tabel og omfang som "Fuld rangliste"; slukket eller fejl i
     // den nye vej -> null (fejlen rapporteres til Sentry), og dagens RPC nedenfor bruges.
-    const shadowRiders = await readDashboardTopRiders7664(supabase, { seasonId: season.id, leagueDivisionId: req.team.league_division_id ?? null, captureExceptionFn: captureException });
+    const shadowRiders = await readDashboardTopRiders7664(supabase, { seasonId: season.id, leagueDivisionId: req.team.league_division_id ?? null, captureExceptionFn: captureException, preferRpc: true });
     if (shadowRiders) return res.json({ riders: shadowRiders });
 
     // Aggregeringen kører nu i Postgres via dashboard_rider_ranking-RPC'en
@@ -17682,14 +17709,15 @@ router.get("/board/status", requireAuth, async (req, res) => {
         supabase.from("board_plan_snapshots").select("*")
           .in("board_id", boardIds)
           .order("season_within_plan", { ascending: true }),
-        supabase.from("board_request_log")
+        // #8797: historikken passerer 1.000 hændelser → paginér (id som unik andennøgle).
+        fetchAllPaged(() => supabase.from("board_request_log")
           .select("id, board_id, request_type, outcome, title, summary, tradeoff_summary, request_payload, board_changes, season_number, created_at")
           .in("board_id", boardIds)
-          .order("created_at", { ascending: false }),
-        supabase.from("board_satisfaction_events")
+          .order("created_at", { ascending: false }).order("id", { ascending: false })),
+        fetchAllPaged(() => supabase.from("board_satisfaction_events")
           .select("id, board_id, race_name, race_days_completed, satisfaction_before, satisfaction_after, satisfaction_delta, goals_met, goals_total, reason_category, created_at")
           .in("board_id", boardIds)
-          .order("created_at", { ascending: false }),
+          .order("created_at", { ascending: false }).order("id", { ascending: false })),
       ]);
 
       if (snapshotsRes.error) return res.status(500).json({ error: snapshotsRes.error.message });
@@ -19183,6 +19211,20 @@ router.post("/admin/beta/full-reset", requireAdmin, adminWriteLimiter, async (re
 
 // ═══ #1308: AKADEMI ══════════════════════════════════════════════════════════
 
+router.get("/academy/visibility", requireAuth, presencePulseLimiter, async (req, res) => {
+  if (!req.team) return res.json({ visible: false });
+  try {
+    const { data, error } = await supabase.from("app_config").select("value").eq("key", ACADEMY.FLAG_KEY).maybeSingle();
+    if (error) throw error;
+    const stage = data?.value;
+    const isBetaTester = stage === "beta" && await isViewerBetaTester(req, { requireRead: true });
+    return res.json({ visible: evaluateFlagStage(stage, { isBetaTester }) });
+  } catch (error) {
+    captureException(error, { tags: { route: "/academy/visibility" } });
+    return res.status(500).json({ error: error.message });
+  }
+});
+
 // GET /api/academy/me — holdets akademi-state: pladser, aktive akademiryttere,
 // og tilbudte intake-kandidater med potentiale-estimat (aldrig raw potentiale, #1162).
 router.get("/academy/me", requireAuth, async (req, res) => {
@@ -19594,13 +19636,8 @@ router.post("/academy/sign", requireAuth, marketWriteLimiter, async (req, res) =
     const { riderId } = req.body || {};
     if (!riderId) return res.status(400).json({ error: "riderId required" });
 
-    // Aktiv sæson-nummer til kontrakt-beregning.
-    const { data: season } = await supabase
-      .from("seasons")
-      .select("number")
-      .eq("status", "active")
-      .maybeSingle();
-    const seasonNumber = season?.number ?? 1;
+    // #7138: kontraktens sæson (kommende sæson i pausen, aldrig sæson 1).
+    const seasonNumber = await resolveContractSeasonNumber(supabase);
 
     const result = await signAcademyCandidate(supabase, {
       teamId: req.team.id,
@@ -19671,9 +19708,8 @@ router.post("/academy/promote", requireAuth, marketWriteLimiter, async (req, res
     const { riderId } = req.body || {};
     if (!riderId) return res.status(400).json({ error: "riderId required" });
 
-    const { data: season } = await supabase
-      .from("seasons").select("number").eq("status", "active").maybeSingle();
-    const seasonNumber = season?.number ?? 1;
+    // #7138: kontraktens sæson (kommende sæson i pausen, aldrig sæson 1).
+    const seasonNumber = await resolveContractSeasonNumber(supabase);
 
     const result = await promoteAcademyRider(supabase, {
       teamId: req.team.id,
@@ -19707,9 +19743,8 @@ router.post("/academy/demote", requireAuth, marketWriteLimiter, async (req, res)
     const { riderId } = req.body || {};
     if (!riderId) return res.status(400).json({ error: "riderId required" });
 
-    const { data: season } = await supabase
-      .from("seasons").select("number").eq("status", "active").maybeSingle();
-    const seasonNumber = season?.number ?? 1;
+    // #7138: kontraktens sæson (kommende sæson i pausen, aldrig sæson 1).
+    const seasonNumber = await resolveContractSeasonNumber(supabase);
 
     // #8153: en rytter, hvis frigivelse venter, koerer etapeloebet faerdigt som senior. Slukket = null.
     const pendingIssue = await getPendingReleaseSquadIssue(supabase, riderId);
@@ -19751,7 +19786,7 @@ router.post("/riders/:id/squad", requireAuth, marketWriteLimiter, async (req, re
     const enabled = await isAcademyEnabled(supabase, { isBetaTester });
     if (!enabled) return res.status(409).json({ error: "academy_disabled", errorCode: "academy_disabled" });
 
-    const seasonNumber = await getActiveSeasonNumber();
+    const seasonNumber = await resolveContractSeasonNumber(supabase); // #7138: kommende sæson i pausen
     const out = await handleMoveSquadRequest(supabase, {
       teamId: req.team.id,
       riderId: req.params.id,
