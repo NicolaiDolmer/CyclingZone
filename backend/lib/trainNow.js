@@ -154,26 +154,47 @@ async function filterRacesTeamCanJoin({ supabase, team, races, together = false 
       .eq("team_id", team.id).in("race_id", started.map((race) => race.id)), "today's started race entries");
     for (const row of entries ?? []) enteredStartedIds.add(row.race_id);
   };
-  // One existence read per squad that still matters (no roster scan). A started race is
-  // never asked about, so these reads do not depend on the entries read above.
+  // #8933: a not-yet-started race only counts when the team can field the start floor from
+  // that squad: eligible riders in the squad who are not already entered in another of today's
+  // races (the engine drops a rider who rides another race the same day). One read per squad
+  // that still matters (a squad is a few dozen riders), plus the team's entries in today's races.
   const squads = [...new Set(races.filter((race) => !started.includes(race)).map(raceSquadOf))];
-  const squadHasRiders = new Map();
+  const squadRiderIds = new Map();
   const readSquad = async (squad) => {
     const riders = await checked(applyRosterVisibilityFilter(
       supabase.from("riders").select("id").eq("team_id", team.id), { squad },
-    ).limit(1), "squad riders");
-    squadHasRiders.set(squad, (riders ?? []).length > 0);
+    ).limit(500), "squad riders");
+    squadRiderIds.set(squad, (riders ?? []).map((rider) => rider.id));
+  };
+  const entriesByRace = new Map();
+  const readTodayEntries = async () => {
+    if (!squads.length) return;
+    // pagination-safe: one team's entries in today's races (a few squads of <= 9).
+    const entries = await checked(supabase.from("race_entries").select("race_id, rider_id")
+      .eq("team_id", team.id).in("race_id", races.map((race) => race.id)), "today's race entries");
+    for (const row of entries ?? []) {
+      if (!entriesByRace.has(row.race_id)) entriesByRace.set(row.race_id, new Set());
+      entriesByRace.get(row.race_id).add(row.rider_id);
+    }
   };
   // #7982 step 3: the press (`together`) sends them at once; the status reads them one by one, as before.
   if (together) {
-    await Promise.all([readStartedEntries(), ...squads.map(readSquad)]);
+    await Promise.all([readStartedEntries(), readTodayEntries(), ...squads.map(readSquad)]);
   } else {
     await readStartedEntries();
+    await readTodayEntries();
     for (const squad of squads) await readSquad(squad);
   }
+  const freeRiderCount = (race) => {
+    const takenElsewhere = new Set();
+    for (const [raceId, riderIds] of entriesByRace) {
+      if (raceId !== race.id) for (const id of riderIds) takenElsewhere.add(id);
+    }
+    return (squadRiderIds.get(raceSquadOf(race)) ?? []).filter((id) => !takenElsewhere.has(id)).length;
+  };
   return races.filter((race) => {
     if (started.includes(race)) return enteredStartedIds.has(race.id);
-    return squadHasRiders.get(raceSquadOf(race)) === true;
+    return freeRiderCount(race) >= MIN_RACE_ENTRIES;
   });
 }
 
