@@ -20,7 +20,6 @@ import { s6GuardDivisions, S6_RACE_DAYS_PER_SEASON } from "./__fixtures__/s6Trai
 import { evaluateTrainingFit, runGoldenDiff } from "../scripts/dev/calendarGoldenDiff.mjs";
 
 const N = MAX_TRAINING_DAYS_PER_DATE;
-const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const dateAt = (i) => new Date(Date.UTC(2026, 10, 30 + i)).toISOString().slice(0, 10);
 
 /** En kalender hvor hver dato baerer praecis kontrakten, med etaper paa datoens sidste loebsdag. */
