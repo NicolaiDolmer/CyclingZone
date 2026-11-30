@@ -37,12 +37,15 @@ const TeamReadyGate = lazy(() => import("./components/TeamReadyGate.tsx"));
 /** @param {{ session: import("@supabase/supabase-js").Session | null | undefined }} props */
 function ManagerShell({ session }) {
   const viewerId = session?.user?.id;
+  // Målt fra bekræftelsen (ikke tilmeldingen): en spiller der bekræfter mailen
+  // dage efter signup, skal stadig have holdet oprettet automatisk.
+  const confirmedAt = session?.user?.confirmed_at ?? session?.user?.email_confirmed_at ?? session?.user?.created_at;
   const [gated] = useState(() => Boolean(viewerId)
-    && isNewAccount(session?.user?.created_at, Date.now())
+    && isNewAccount(confirmedAt, Date.now())
     && !hasTeamReadyMarker(safeLocalStorage(), viewerId));
   if (!gated) return <Layout viewerId={viewerId} />;
   return (
-    <TeamReadyGate viewerId={viewerId} accountCreatedAt={session?.user?.created_at}>
+    <TeamReadyGate viewerId={viewerId} accountCreatedAt={confirmedAt}>
       <Layout viewerId={viewerId} />
     </TeamReadyGate>
   );
