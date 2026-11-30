@@ -139,7 +139,8 @@ const roundKm = (km) => Math.round(km * 10) / 10;
  */
 export function scaleAuthoredRoute(route, factor) {
   if (route == null || factor === 1) return route;
-  const distance = roundKm(route.distance_km * factor);
+  // race_stage_profiles.distance_km er et heltal: junior-apply 27/11 fejlede paa "119.4".
+  const distance = Math.max(1, Math.round(route.distance_km * factor));
   const pos = (km) => Math.min(distance, roundKm(km * factor));
   const climbs = route.climbs.map((c) => {
     const crest = c.summit_finish ? distance : pos(c.crest_km);
@@ -492,7 +493,7 @@ export async function loadSeniorMiniAnchors({ supabase, seasonId }) {
   if (poolId == null) return [];
   const { data: races, error: rErr } = await withSeniorSquadScope((senior) =>
     senior(supabase.from("races").select("id, pool_race_id, name, race_class, race_type, stages"))
-      .eq("season_id", seasonId).eq("league_division_id", poolId));
+      .eq("season_id", seasonId).eq("league_division_id", poolId)); // pagination-safe: én sæson og én senior-D1-pulje, et kalenderår har langt under 1000 løb
   if (rErr) throw new Error(`#7471 senior D1 races: ${rErr.message}`);
   const raceIds = (races ?? []).map((r) => r.id);
   const poolRaceIds = [...new Set((races ?? []).map((r) => r.pool_race_id).filter(Boolean))];
@@ -501,7 +502,7 @@ export async function loadSeniorMiniAnchors({ supabase, seasonId }) {
   const schedule = await fetchAllRowsChunkedIn(raceIds, (chunk) => supabase.from("race_stage_schedule")
     .select("race_id, stage_number, game_day, scheduled_at").in("race_id", chunk).order("race_id").order("stage_number"));
   const { data: pool, error: cErr } = poolRaceIds.length
-    ? await supabase.from("race_pool").select("id, external_id").in("id", poolRaceIds)
+    ? await supabase.from("race_pool").select("id, external_id").in("id", poolRaceIds) // pagination-safe: højst ét katalogløb pr. løb ovenfor
     : { data: [], error: null };
   if (cErr) throw new Error(`#7471 senior D1 catalog: ${cErr.message}`);
   const externalIdByPoolRace = new Map((pool ?? []).map((c) => [c.id, c.external_id]));

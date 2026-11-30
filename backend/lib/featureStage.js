@@ -58,6 +58,7 @@ export const FRESH_FLAG_KEYS = Object.freeze(new Set([
   "team_chase_7730",
   "jersey_hunt_7855",
   "hilly_selection_8799",
+  "long_attack_7884", // #8828: "Angrib paa"-stederne (motorens input, startstempel)
   "time_limit_fatigue_7715",
   "route_profile_hills",
   "ai_team_retire_enabled",
@@ -83,9 +84,11 @@ export const FRESH_FLAG_KEYS = Object.freeze(new Set([
   "training_settle_race_session", // #7982: løbets session afregnes efter etapen
   "training_peak_from_ticks_6490", // #6490 trin c: peak-signalets kilde (motorens input)
   "training_calendar_tick_ai_only", // #6110 ejer 19/11: hold uden division traener ikke (motorens input)
+  "ai_team_frozen_state_8614", // #8614: AI-hold fast traethed og form, intet tick, ingen skader (motorens input)
   "training_effort_levels", // #7947: indsats pr. programfelt (motorens input)
   "training_week_priority",
   "training_rotation",
+  "training_day_override_8592", // #8592: "Kun denne dag" (motorens input)
   // Nødstop for live systemer
   "stage_scheduler_enabled",
   "auto_prize_enabled",
@@ -125,14 +128,33 @@ async function queryFlagValue(supabase, key) {
 }
 
 /**
+ * #8834 Fable punkt 1: som readFlagStage med fresh, men et fejlet opslag kaster i stedet for at
+ * give null (= off). Til motorveje, hvor "off ved læsefejl" ville tabe en spillers valg i stilhed:
+ * kaldet fejler, og datoen prøves igen.
+ */
+export async function readFlagStageStrict(supabase, key) {
+  if (!supabase?.from) throw new Error(`flag ${key}: no client`);
+  const result = await queryFlagValue(supabase, key);
+  if (!result.ok) throw new Error(`flag ${key}: read failed`);
+  return result.value;
+}
+
+/**
  * Læs app_config-værdien for `key`. Fejl → null (fail-safe = off).
  *
  * @param {any} supabase  supabase-klient (eller fake med `.from`)
  * @param {string} key
- * @param {{ fresh?: boolean, now?: () => number }} [opts]
+ * @param {{ fresh?: boolean, strict?: boolean, now?: () => number }} [opts]
  *   `fresh: true` springer cachen over for dette ene opslag.
+ *   `strict: true` læser frisk og kaster ved fejl.
  */
-export async function readFlagStage(supabase, key, { fresh = false, now = Date.now } = {}) {
+export async function readFlagStage(supabase, key, { fresh = false, strict = false, now = Date.now } = {}) {
+  if (strict) {
+    if (!supabase?.from) throw new Error(`Cannot read feature flag: ${key}`);
+    const result = await queryFlagValue(supabase, key);
+    if (!result.ok) throw new Error(`Cannot read feature flag: ${key}`);
+    return result.value;
+  }
   if (!supabase?.from) return null;
 
   if (fresh || FRESH_FLAG_KEYS.has(key)) return (await queryFlagValue(supabase, key)).value;
