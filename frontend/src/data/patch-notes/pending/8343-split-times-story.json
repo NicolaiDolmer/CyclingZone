@@ -1,0 +1,14 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Race film",
+      "area": "races",
+      "en": { "title": "Split times in the race story", "body": "Split times now show as lines in the race story at each climb and intermediate sprint: who led and where your best rider was. They replace the table under the race film." },
+      "da": { "title": "Mellemtider i referatet", "body": "Mellemtiderne står nu som linjer i referatet ved hver top og mellemspurt: hvem der førte, og hvor din bedste rytter lå. De afløser tabellen under løbsfilmen." },
+      "refs": [8343]
+    }
+  ]
+}

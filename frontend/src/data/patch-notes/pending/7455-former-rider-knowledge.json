@@ -1,0 +1,14 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "market",
+      "en": { "title": "You remember riders who left", "body": "After you sell or release a rider, you keep his potential estimate for the rest of the season. After that, your scout's confidence drops one step per season. The same applies to riders you have scouted." },
+      "da": { "title": "Du husker ryttere, der har forladt holdet", "body": "Når du sælger eller frigiver en rytter, beholder du skønnet over hans potentiale resten af sæsonen. Derefter falder spejderens sikkerhed ét trin pr. sæson. Det samme gælder ryttere, du har scoutet." },
+      "refs": [7455]
+    }
+  ]
+}

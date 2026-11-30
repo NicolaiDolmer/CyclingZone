@@ -34,12 +34,12 @@ export const PATCHES = [
       "topic": "Training",
       "area": "training",
       "en": {
-        "title": "Training works again",
-        "body": "Evening training and Train now failed on the first days of Season 6. Fixed: every evening gives the usual five sessions again."
+        "title": "Train now works again",
+        "body": "Train now failed this morning for a few teams on the first day of Season 6. It is fixed, so press it again if it failed for you. Evening training runs as usual."
       },
       "da": {
-        "title": "Træningen virker igen",
-        "body": "Aftenens træning og Træn nu fejlede i de første dage af sæson 6. Rettet: hver aften giver igen de sædvanlige fem omgange."
+        "title": "Træn nu virker igen",
+        "body": "Træn nu fejlede i morges for nogle hold på sæson 6's første dag. Det er rettet, så tryk igen, hvis det fejlede for dig. Aftenens træning kører som normalt."
       },
       "refs": [
         8719
@@ -1086,17 +1086,16 @@ export const PATCHES = [
     {
       "category": "improved",
       "audience": "player",
-      "rollout": "beta",
-      "flag": "race_page_v6",
+      "rollout": "live",
       "topic": "Tactics",
       "area": "tactics",
       "en": {
         "title": "One line per rider on your phone",
-        "body": "On the new race page, tactics on a phone now show one line per rider with Easy, Normal and Hard written out, so you can set the whole team without opening anything. The team plan and Chase the break each open a sheet from the bottom. You can sort the riders by role, route match, rating, form or fatigue. Tap a rider to see all his orders and step to the next one without closing the sheet. Save stays at the bottom, and a thin bar tells you when another stage has changes you have not saved. The computer view is unchanged."
+        "body": "On the race page, tactics on a phone now show one line per rider with Easy, Normal and Hard written out, so you can set the whole team without opening anything. The team plan and Chase the break each open a sheet from the bottom. You can sort the riders by role, route match, rating, form or fatigue. Tap a rider to see all his orders and step to the next one without closing the sheet. Save stays at the bottom, and a thin bar tells you when another stage has changes you have not saved. The computer view is unchanged."
       },
       "da": {
         "title": "Én linje pr. rytter på telefonen",
-        "body": "På den nye løbsside viser taktikken på telefonen nu én linje pr. rytter med Let, Normal og Hård skrevet ud, så du kan sætte hele holdet uden at åbne noget. Holdets plan og jagten på udbruddet åbner hver et ark fra bunden. Du kan sortere rytterne efter rolle, rutematch, rating, form eller træthed. Tryk på en rytter for at se alle hans ordrer, og gå videre til den næste uden at lukke arket. Gem står fast i bunden, og en tynd bjælke siger, når en anden etape har ændringer, du ikke har gemt. Computervisningen er uændret."
+        "body": "På løbssiden viser taktikken på telefonen nu én linje pr. rytter med Let, Normal og Hård skrevet ud, så du kan sætte hele holdet uden at åbne noget. Holdets plan og jagten på udbruddet åbner hver et ark fra bunden. Du kan sortere rytterne efter rolle, rutematch, rating, form eller træthed. Tryk på en rytter for at se alle hans ordrer, og gå videre til den næste uden at lukke arket. Gem står fast i bunden, og en tynd bjælke siger, når en anden etape har ændringer, du ikke har gemt. Computervisningen er uændret."
       },
       "refs": [
         8386
