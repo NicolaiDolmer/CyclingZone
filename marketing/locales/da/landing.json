@@ -21,7 +21,7 @@
     "beforeCaption": "Før løbet: ruten og holdets plan.",
     "afterCaption": "Efter løbet: dine ryttere i resultatlisten.",
     "beforeAlt": "Etapeprofil på taktikfanen i Cycling Zone",
-    "afterAlt": "Resultatlisten i Cycling Zone med managerens ryttere øverst, sluttider og point"
+    "afterAlt": "Resultatlisten i Cycling Zone med managerens ryttere øverst, tidsforskelle og point"
   },
   "develop": {
     "title": "Udvikl dit hold sæson efter sæson.",
