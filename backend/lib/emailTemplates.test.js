@@ -919,7 +919,7 @@ for (const edition of ["before-start", "started"]) {
           } else {
             // #8396 ejer 30/11: no team line; no caps is said early, before the image.
             assert.ok(!mail.text.includes("Division 2"), "started names no division");
-            assert.match(mail.text.split("\n\n")[2], /(no caps anymore|ikke er lofter mere)/);
+            assert.match(mail.text.split("\n\n")[2], /(no longer have a cap|ikke længere et loft)/);
             assert.match(mail.html, /<h2[^>]*>(What you can do now|Det kan du nu)<\/h2>/);
           }
 
@@ -972,7 +972,7 @@ for (const edition of ["before-start", "started"]) {
           if (!isStart) assert.doesNotMatch(all, /discord/i);
 
           // Away readers get the note about their old account; the others do not.
-          assert.equal(/same account|samme konto/.test(mail.text), audience === "away");
+          assert.equal(/log in the same way|logger ind som før/.test(mail.text), audience === "away");
 
           // Tone: no em dash, no "we", no emoji.
           assert.doesNotMatch(all, /—/u);
