@@ -746,11 +746,15 @@ async function runTrainingDayCloseCron() {
 
 // ─── Varsel for morgendagens træningsdato (#8914, ejer 30/11 punkt 4) ─────────
 // Prøver morgendagens træningsdato af som aftenens sweep vil se den (samme loader),
-// READ-ONLY: ingen skrivning, heller ikke ops_alert_state. Vil datoen fejle, alarmeres
+// Selve prøven er READ-ONLY (ingen spil-data skrives). Vil datoen fejle, alarmeres
 // Discord-ops + Sentry dagen FØR, så kalenderen kan rettes inden sweepen rammer den
-// (S6 30/11 blev først opdaget, da træningen fejlede for alle). Kører hver time, så en
-// kalenderændring i løbet af dagen også ses; samme (dato, brud) alarmeres én gang pr.
-// proces.
+// (S6 30/11 blev først opdaget, da træningen fejlede for alle). Kører hver time og ved
+// boot, så en kalenderændring i løbet af dagen også ses. Dedup (Fable-fund): samme
+// (dato, brud) alarmeres én gang pr. proces OG højst hver 6. time på tværs af deploys
+// via den eksisterende ops_alert_state (#2730-mønsteret, fail-open), så boot-kørslen ikke
+// gentager alarmen ved hvert deploy, mens et brud står.
+const TRAINING_DATE_FORECAST_ALERT_KEY = "training-date-forecast";
+const TRAINING_DATE_FORECAST_REALERT_MS = 6 * 60 * 60 * 1000;
 let lastTrainingDateForecastSignature = null;
 async function runTrainingDateForecastWatchCron() {
   const result = await dryRunTomorrowTrainingDate({ supabase, now: new Date() });
@@ -765,7 +769,15 @@ async function runTrainingDateForecastWatchCron() {
   const signature = buildAlertSignature([result.tickDate, ...result.breaches.map((b) => `${b.divisionId}:${b.code}`)]);
   console.error(`❌ Træningsdato-varsel ${result.tickDate}: ${result.breaches.length} brud`, result.breaches.slice(0, 10).map((b) => b.message));
   if (signature === lastTrainingDateForecastSignature) return;
+  const { alert } = await shouldAlertOnChange({
+    supabase,
+    alertKey: TRAINING_DATE_FORECAST_ALERT_KEY,
+    signature,
+    reAlertAfterMs: TRAINING_DATE_FORECAST_REALERT_MS,
+    captureExceptionFn: sentryCapture,
+  });
   lastTrainingDateForecastSignature = signature;
+  if (!alert) return;
   const lines = result.breaches.slice(0, 10).map((b) => `• ${b.message}`);
   if (result.breaches.length > 10) lines.push(`… og ${result.breaches.length - 10} flere`);
   sentryCapture(new Error(`training date forecast: ${result.tickDate} will fail (${result.breaches.length} breach(es))`), {

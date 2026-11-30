@@ -621,7 +621,10 @@ export async function resolveDayCloseStatus({
     // `TrainingDateSpanError` heler ikke sig selv (kalenderen er forkert), og S6 viste,
     // at knappen kan staa lukket for alle uden spor. Den gaar til Sentry, droslet pr.
     // besked, fordi status-opslaget koeres ved hver sidevisning.
-    captureDayCloseStatusError(err, { seasonId, divisionId }, captureExceptionFn);
+    // Det injicerede ur styrer ogsaa drosslingen (AGENTS regel 16): ingen skjult
+    // `Date.now()`, saa testene kan rykke uret forbi intervallet.
+    const nowMs = now instanceof Date ? now.getTime() : Number(new Date(now));
+    captureDayCloseStatusError(err, { seasonId, divisionId }, captureExceptionFn, Number.isFinite(nowMs) ? nowMs : Date.now());
     // Samme `reason` som foer: fladerne kender kun "exception" (ingen ny spillertekst).
     return { ...empty, reason: "exception" };
   }
@@ -1128,6 +1131,24 @@ export function createTrainingDayCloseFailureTracker() {
 // ─── #8914 punkt 4: dagligt varsel for MORGENDAGENS traeningsdato ─────────────
 
 /**
+ * I/O, READ-ONLY: ligger datoen [dayStart, dayEnd) strengt inde i saesonens etape-raekke,
+ * altsaa med mindst én etape foer OG mindst én etape efter? To opslag med `limit(1)`.
+ */
+async function isMidSeasonDate({ supabase, seasonId, dayStart, dayEnd }) {
+  const edge = async (ascending) => {
+    let query = supabase
+      .from("race_stage_schedule") // pagination-safe: limit(1).
+      .select("scheduled_at, races!inner(season_id)")
+      .eq("races.season_id", seasonId);
+    query = ascending ? query.lt("scheduled_at", dayStart.toISOString()) : query.gte("scheduled_at", dayEnd.toISOString());
+    const { data, error } = await query.order("scheduled_at", { ascending }).limit(1);
+    if (error) throw new Error(`race_stage_schedule: ${error.message}`);
+    return (data ?? []).length > 0;
+  };
+  return (await edge(true)) && (await edge(false));
+}
+
+/**
  * I/O, READ-ONLY: proev morgendagens traeningsdato af, som aftenens sweep vil se den, uden
  * at skrive noget. Samme loader som sweepen og "Traen nu" (`loadDayCloseSpans`), saa et
  * `TrainingDateSpanError` her er praecis det sweepen vil kaste i morgen aften. Derudover
@@ -1171,23 +1192,31 @@ export async function dryRunTomorrowTrainingDate({ supabase, now = new Date(), m
     .lt("scheduled_at", dayEnd.toISOString());
   if (stageError) throw new Error(`race_stage_schedule: ${stageError.message}`);
   const todaysStages = (stageRows ?? []).filter((row) => raceIds.has(row.race_id));
-  if (!todaysStages.length) return { ran: true, skipped: "no_stages_tomorrow", seasonNumber: season.number ?? null, divisionsChecked: 0, ...empty };
-
   const breaches = [];
   let spans;
-  try {
-    spans = await loadDayCloseSpans({
-      supabase, raceRows, todaysStages, dayStart, dayEnd,
-      raceDaysPerSeason: () => resolveCalendarRaceDayTarget({ seasonNumber: season.number }),
-    });
-  } catch (err) {
-    if (!(err instanceof TrainingDateSpanError)) throw err;
-    // Sweepen ville kaste for HELE bestanden i morgen aften.
-    breaches.push({
-      divisionId: String(err.divisionId), date: tickDate, code: "stage_day_dropped", gameDays: err.droppedGameDays,
-      message: `division ${err.divisionId} ${tickDate}: ${err.message}`,
-    });
-    return { ran: true, tickDate, seasonNumber: season.number ?? null, divisionsChecked: 0, breaches, perDateSkippedGameDays: [] };
+  if (!todaysStages.length) {
+    // #8914 (Codex P2 + Fable): en dato uden etaper er kun sund UDEN FOR saesonen (foer
+    // foerste eller efter sidste etape). Midt i saesonen faar INGEN division et spaend,
+    // og dato-registreringen kan ikke bygge datoen; seniorpuljerne doemmes nedenfor som
+    // `no_span` paa samme maade som naar én pulje mangler etaper.
+    const midSeason = await isMidSeasonDate({ supabase, seasonId: season.id, dayStart, dayEnd });
+    if (!midSeason) return { ran: true, skipped: "no_stages_tomorrow", seasonNumber: season.number ?? null, divisionsChecked: 0, ...empty };
+    spans = new Map();
+  } else {
+    try {
+      spans = await loadDayCloseSpans({
+        supabase, raceRows, todaysStages, dayStart, dayEnd,
+        raceDaysPerSeason: () => resolveCalendarRaceDayTarget({ seasonNumber: season.number }),
+      });
+    } catch (err) {
+      if (!(err instanceof TrainingDateSpanError)) throw err;
+      // Sweepen ville kaste for HELE bestanden i morgen aften.
+      breaches.push({
+        divisionId: String(err.divisionId), date: tickDate, code: "stage_day_dropped", gameDays: err.droppedGameDays,
+        message: `division ${err.divisionId} ${tickDate}: ${err.message}`,
+      });
+      return { ran: true, tickDate, seasonNumber: season.number ?? null, divisionsChecked: 0, breaches, perDateSkippedGameDays: [] };
+    }
   }
 
   const perDateSkippedGameDays = [...spans]

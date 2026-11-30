@@ -15,6 +15,7 @@ import {
 import {
   MAX_TRAINING_DAYS_PER_DATE, resolveDayCloseStatus, makeLoggedDayCloseSpanLoader, dryRunTomorrowTrainingDate,
   __resetDayCloseStatusCaptureForTests, __resetTrainingDayCloseStateForTests,
+  DAY_CLOSE_STATUS_CAPTURE_INTERVAL_MS,
 } from "./trainingDayCloseTrigger.js";
 import { s6GuardDivisions, S6_RACE_DAYS_PER_SEASON } from "./__fixtures__/s6TrainingCalendar8914.js";
 import { evaluateTrainingFit, runGoldenDiff } from "../scripts/dev/calendarGoldenDiff.mjs";
@@ -158,6 +159,18 @@ describe("#8914 calendarGoldenDiff: traenings-sektionen", () => {
     assert.equal(exitCode, 1);
     assert.match(rapport, /ROED/);
   });
+
+  it("samme praedikat som materializeren: S7 uden eget maal DOEMMES, S4/S5 ikke", () => {
+    const s7 = evaluateTrainingFit({ seasonNumber: 7, ny: snapshot });
+    assert.equal(s7.raceDaysPerSeason, null, "praemissen: S7 har intet akse-maal");
+    assert.equal(s7.judged, true);
+    assert.equal(runGoldenDiff({ gylden: snapshot, ny: snapshot, trainingFit: s7 }).exitCode, 1);
+    for (const seasonNumber of [4, 5]) {
+      const fit = evaluateTrainingFit({ seasonNumber, ny: snapshot });
+      assert.equal(fit.judged, false, `S${seasonNumber} doemmes ikke`);
+      assert.equal(runGoldenDiff({ gylden: snapshot, ny: snapshot, trainingFit: fit }).exitCode, 0);
+    }
+  });
 });
 
 // ─── Et lille in-memory PostgREST til dry-runnet og status-opslaget ───────────
@@ -257,6 +270,27 @@ describe("#8914 dagligt varsel: dryRunTomorrowTrainingDate", () => {
     assert.deepEqual(result.breaches.map((b) => [b.divisionId, b.code]), [["1", "no_span"]]);
   });
 
+  it("en dato midt i saesonen, hvor ALLE divisioner mangler etaper, giver no_span for hver seniorpulje", async () => {
+    const tables = s6Tables({ mutate: (divisions) => { for (const d of divisions) d.dates.splice(3, 1); } });
+    const seniorIds = tables.league_divisions.filter((d) => d.squad === "senior").map((d) => String(d.id)).sort();
+    const result = await dryRunTomorrowTrainingDate({ supabase: fakeSupabase(tables), now: dayBefore(tables.dates[3]) });
+    assert.equal(result.ran, true);
+    assert.equal(result.skipped, undefined, "midt i saesonen er datoen ikke sund");
+    assert.equal(result.divisionsChecked, seniorIds.length);
+    assert.deepEqual(result.breaches.map((b) => [b.divisionId, b.code]), seniorIds.map((id) => [id, "no_span"]));
+  });
+
+  it("en dato uden etaper foer eller efter saesonen er et defineret skip, ikke et brud", async () => {
+    const tables = s6Tables();
+    const after = new Date(Date.parse(`${tables.dates.at(-1)}T11:00:00Z`));
+    const before = new Date(Date.parse(`${tables.dates[0]}T11:00:00Z`) - 2 * 24 * 3600 * 1000);
+    for (const now of [after, before]) {
+      const result = await dryRunTomorrowTrainingDate({ supabase: fakeSupabase(tables), now });
+      assert.equal(result.skipped, "no_stages_tomorrow", result.tickDate);
+      assert.deepEqual(result.breaches, []);
+    }
+  });
+
   it("ingen aktiv saeson = defineret skip", async () => {
     const result = await dryRunTomorrowTrainingDate({ supabase: fakeSupabase({ seasons: [] }), now: new Date("2026-11-29T11:00:00Z") });
     assert.equal(result.ran, false);
@@ -285,6 +319,25 @@ describe("#8914 Fables fund i trainingDayCloseTrigger.js", () => {
     assert.equal(captured.length, 1, "samme fejl captures én gang pr. interval");
     assert.equal(captured[0].err.code, "TRAINING_DATE_SPAN_STAGE_DROPPED");
     assert.equal(captured[0].ctx.tags.area, "training-day-close-status");
+  });
+
+  it("drosslingen foelger det injicerede ur: ny capture foerst naar intervallet er udloebet", async () => {
+    const tables = s6Tables({
+      mutate: (divisions) => { divisions[0].dates[2].gameDays = [divisions[0].dates[1].gameDays.at(-1) + 1, ...divisions[0].dates[2].gameDays]; },
+    });
+    const captured = [];
+    const t0 = Date.parse(`${tables.dates[2]}T19:00:00Z`);
+    const at = (ms) => resolveDayCloseStatus({
+      supabase: fakeSupabase(tables), seasonId: "s6", now: new Date(ms), divisionId: 1, seasonNumber: 6,
+      captureExceptionFn: (err) => captured.push(err),
+    });
+    await at(t0);
+    await at(t0 + DAY_CLOSE_STATUS_CAPTURE_INTERVAL_MS - 1);
+    assert.equal(captured.length, 1, "inden for intervallet: ingen ny capture");
+    await at(t0 + DAY_CLOSE_STATUS_CAPTURE_INTERVAL_MS);
+    assert.equal(captured.length, 2, "intervallet udloebet: ny capture");
+    await at(t0 + DAY_CLOSE_STATUS_CAPTURE_INTERVAL_MS + 1);
+    assert.equal(captured.length, 2, "nyt interval regnes fra seneste capture");
   });
 
   it("sweepens loader logger dato-loftets spring én gang pr. (dato, indhold)", async () => {

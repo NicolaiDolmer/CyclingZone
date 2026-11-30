@@ -60,6 +60,7 @@ import {
 } from "../../lib/s5BenchmarkGate.js";
 import {
   checkTrainingCalendarFit, guardDivisionsFromGoldenSnapshot, formatTrainingCalendarBreaches,
+  trainingDateContractApplies,
 } from "../../lib/trainingCalendarGuard8914.js";
 import { resolveCalendarRaceDayTarget } from "../../lib/trainingRaceDayTick.js";
 
@@ -125,9 +126,10 @@ export function runGoldenDiff({ gylden, ny, failOnDiff = false, s5Benchmark = nu
 
 /**
  * #8914: traeningens dato-kontrakt maalt paa kandidaten (lib/trainingCalendarGuard8914.js,
- * samme regel som aftenens sweep). Den DOEMMER (exit 1 ved brud) naar saesonen har et
- * eget loebsdagsmaal, dvs. er pakket til traeningens 5 pr. dato. Den gyldne S3-kalender er
- * pakket foer kontrakten fandtes; dér er sektionen maalt, ikke doemt.
+ * samme regel som aftenens sweep). Den DOEMMER (exit 1 ved brud) for de saesoner,
+ * materializeren doemmer (`trainingDateContractApplies`: S6 og frem), ogsaa uden eget
+ * loebsdagsmaal. Den gyldne S3-kalender og S4/S5 er pakket foer kontrakten fandtes; dér er
+ * sektionen maalt, ikke doemt.
  *
  * @param {{seasonNumber?: number|null, ny: object}} args
  * @returns {{judged: boolean, seasonNumber: number|null, raceDaysPerSeason: number|null, result: object}}
@@ -135,7 +137,9 @@ export function runGoldenDiff({ gylden, ny, failOnDiff = false, s5Benchmark = nu
 export function evaluateTrainingFit({ seasonNumber = null, ny }) {
   const raceDaysPerSeason = resolveCalendarRaceDayTarget({ seasonNumber });
   const result = checkTrainingCalendarFit({ divisions: guardDivisionsFromGoldenSnapshot(ny), raceDaysPerSeason });
-  return { judged: raceDaysPerSeason != null, seasonNumber, raceDaysPerSeason, result };
+  // Samme anvendelses-praedikat som materializeren (`trainingDateContractApplies`): et
+  // manglende akse-maal (fx S7) slaar ikke dommen fra, og S4/S5 doemmes ikke.
+  return { judged: trainingDateContractApplies(seasonNumber), seasonNumber, raceDaysPerSeason, result };
 }
 
 function formatTrainingFitSection(trainingFit) {
