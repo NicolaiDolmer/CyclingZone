@@ -1,0 +1,14 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Profiles",
+      "area": "mobile",
+      "en": { "title": "Easier Back button on profiles", "body": "The Back button on rider and team profiles is easier to tap on your phone." },
+      "da": { "title": "Nemmere Tilbage-knap på profiler", "body": "Tilbage-knappen på rytter- og holdprofiler er nemmere at ramme på telefonen." },
+      "refs": [8073]
+    }
+  ]
+}

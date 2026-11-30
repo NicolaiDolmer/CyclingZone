@@ -1,0 +1,14 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Race page",
+      "area": "races",
+      "en": { "title": "Climb details on every stage profile", "body": "Under the route on the race page you now see each climb: category, length, average gradient and km to the finish. Tap a row to find it on the profile. The planning page also lists cobbled and gravel sectors." },
+      "da": { "title": "Stigningsdetaljer på alle etapeprofiler", "body": "Under ruten på løbssiden ser du nu hver stigning: kategori, længde, gennemsnit og km til mål. Tryk på en række for at finde den på profilen. Planlægningssiden viser også brosten og grus." },
+      "refs": [8419]
+    }
+  ]
+}
