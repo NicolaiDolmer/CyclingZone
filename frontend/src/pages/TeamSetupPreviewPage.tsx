@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import TeamSetupScreen from "../components/TeamSetupScreen.tsx";
 import { deriveTeamSetupSteps, type TeamSetupProgress } from "../lib/teamSetupProgress.ts";
 
-// DEV-only forhåndsvisning af klar-skærmen (første oplevelse 30/11). Skærmen
+// Forhåndsvisning af klar-skærmen (#8940, kun dev + Vercel-previews). Skærmen
 // vises ellers kun lige efter en ny tilmelding. Trinnene følger den målte
 // tidslinje fra testkontoen 30/11 (hold 0 s, 12 ryttere 4 s, sponsor 6 s, færdig
 // 12 s). ?step=0..3 fryser et trin til skærmbilleder.

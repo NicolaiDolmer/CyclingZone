@@ -103,9 +103,13 @@ const SeasonExperiencePreviewPage = lazy(() => import("./pages/SeasonExperienceP
 const BoardroomPreviewPage = import.meta.env.DEV
   ? lazy(() => import("./pages/BoardroomPreviewPage"))
   : null;
-// Første oplevelse 30/11: DEV-only forhåndsvisning af klar-skærmen (samme
-// tree-shake-mønster som BoardroomPreviewPage ovenfor).
-const TeamSetupPreviewPage = import.meta.env.DEV
+// #8940: forhåndsvisning af klar-skærmen (vises ellers kun ved en ny
+// tilmelding), så ejeren kan se den før merge. Kun i dev og på Vercels
+// PR-previews (*.vercel.app), aldrig på cyclingzone.org. Lille lazy chunk.
+const SHOW_TEAM_SETUP_PREVIEW = import.meta.env.DEV || (typeof window !== "undefined"
+  && window.location.hostname.endsWith(".vercel.app")
+  && window.location.hostname !== "cycling-zone.vercel.app");
+const TeamSetupPreviewPage = SHOW_TEAM_SETUP_PREVIEW
   ? lazy(() => import("./pages/TeamSetupPreviewPage.tsx"))
   : null;
 const SeasonEndPage = lazy(() => import("./pages/SeasonEndPage"));
