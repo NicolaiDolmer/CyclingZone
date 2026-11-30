@@ -104,7 +104,7 @@ export function resolveCalendarRaceDayTarget({ seasonNumber = null, table = SEAS
  * dev-scripts) sender den, og fordi "deleren for saeson N" stadig er det rigtige
  * spoergsmaal at stille: svaret er bare det samme for alle N.
  *
- * @param {{seasonNumber?: number|null, cfg?: object}} [args]
+ * @param {{seasonNumber?: number|null, cfg?: typeof TRAINING_RACE_DAY_CONFIG}} [args]
  * @returns {number}
  */
 export function resolveRaceDayBudgetDivisor({ cfg = TRAINING_RACE_DAY_CONFIG } = {}) {
@@ -147,7 +147,7 @@ export function raceDaySeedKey({ seasonId, gameDay }) {
  * opslaget "seneste loebsdag der er gaaet i gang", hvilket er praecis nok til at
  * mutexen kan forhindre dobbelt-tick paa samme loebsdag.
  *
- * @param {{supabase: object, teamId: string, seasonId: string, now?: Date}} args
+ * @param {{supabase: any, teamId: string, seasonId: string, now?: Date}} args
  * @returns {Promise<{gameDay: number|null, reason: string}>}
  */
 export async function resolveTeamRaceDay({ supabase, teamId, seasonId, now = new Date() }) {
@@ -223,7 +223,7 @@ export async function resolveTeamRaceDay({ supabase, teamId, seasonId, now = new
  * fejlen, og kald-stedet KASTER i stedet for at gaette. Tick'et er idempotent og
  * dags-claimen saettes kun ved `failed === 0`, saa naeste cron-tick (5 min) proever igen.
  *
- * @param {{supabase: object, riderIds: string[], seasonId: string, gameDay: number}} args
+ * @param {{supabase: any, riderIds: string[], seasonId: string, gameDay: number, releaseDns?: boolean}} args
  * @returns {Promise<{data: Set<string>|null, error: unknown}>}
  */
 export async function loadBoundRiderIdsForRaceDay({ supabase, riderIds, seasonId, gameDay, releaseDns = true }) {
@@ -312,7 +312,7 @@ const raceExitKey = (riderId, raceId) => `${riderId}:${raceId}`;
  * Errors are RETURNED (same contract as the binding): the engine refuses to tick
  * rather than guess.
  *
- * @param {{supabase: object, rows: Array<{rider_id: string, race_id: string}>}} args
+ * @param {{supabase: any, rows: Array<{rider_id: string, race_id: string}>}} args
  * @returns {Promise<{data: Map<string, number>|null, error: unknown}>}
  *   key `${rider_id}:${race_id}` -> earliest exit game_day
  */
@@ -415,7 +415,7 @@ export async function loadRaceExitGameDays({ supabase, rows }) {
  * Pure; shared by the engine's binding and the fatigue forecast.
  *
  * @param {Array<{rider_id: string, race_id: string, game_day?: number}>} rows
- * @param {Map<string, number>} exits from loadRaceExitGameDays
+ * @param {Map<string, number>|null} exits from loadRaceExitGameDays
  * @param {number} [gameDay] the race day for rows without their own game_day
  */
 export function dropBindingsAfterRaceExit(rows, exits, gameDay) {

@@ -38,6 +38,7 @@ import {
 import { useTrainingCatalogV3 } from "../lib/useTrainingCatalogV3.ts";
 import { useTrainNowBonusEnabled } from "../lib/trainNowBonusFlag.ts";
 import { copenhagenDayKey } from "../lib/raceCentre.js";
+import { raceDevelopmentBeforeTraining } from "../lib/trainingDailyReceipt.ts";
 import { todayGainTotal, seasonAbilityGains, focusAbilityReceipt, latestReceiptRun, reportRowsByRider, receiptGainDay, SEASON_RECEIPT_RUNNING, SEASON_RECEIPT_NOT_STARTED, SEASON_RECEIPT_NO_DAYS, SEASON_RECEIPT_NOTE_KEY } from "../lib/trainingReport.js";
 import { formatDate } from "../lib/intl.js";
 import { formatClock24 } from "../lib/intlLocale.ts";
@@ -103,6 +104,7 @@ import { useDevelopmentXpEnabled } from "../lib/developmentXpFlag.ts"; // #8476
 import { earnedGainTotal } from "../lib/trainingEarnedGains.ts"; // #8476
 import I18nReadyGate from "../components/I18nReadyGate.jsx"; // #7947: trainingR5 er lazy
 import { useTrainingPageR5 } from "../components/training/r5/trainingPageR5Flag.ts"; // #7947/#7456: training_page_r5
+import { useTrainingW1V2 } from "../components/training/r5/trainingW1V2Flag.ts"; // #7947 W1 v2: training_w1_v2
 // #6030: fanerne Program, Development og Report hentes foerst naar de aabnes
 // (lazyWithRetry, #5014), saa foerste visning af Today henter mindre. Fallback er den
 // kanoniske skelet-markup (PAGE_TEMPLATES: aldrig en spinner i kort).
@@ -127,6 +129,9 @@ const TrainNowMoment = lazyWithRetry(() => import("../components/training/TrainN
 const TodayR5Lazy = lazyWithRetry(() => import("../components/training/r5/TodayR5.tsx"));
 // #7456: R5's Program tab behind training_page_r5 (own chunk, loaded only when the switch is on).
 const ProgramR5 = lazyWithRetry(() => import("../components/training/r5/ProgramR5.tsx"));
+// #7947 W1 v2 (ejer 26/11): Program-ugen og Grupper-fanen bag training_w1_v2 (egne chunks).
+const ProgramWeekV2 = lazyWithRetry(() => import("../components/training/r5/ProgramWeekV2.tsx"));
+const GroupsTabV2 = lazyWithRetry(() => import("../components/training/r5/GroupsTabV2.tsx"));
 
 // Skelet mens en lazy fane hentes (samme markup som Development-fanens egen
 // indlaesning: Card + SkeletonLines).
@@ -148,7 +153,7 @@ import { buildRaceDayColumns } from "../lib/trainingMobileModel.ts";
 // #5485 (ejer-go 23/9): fanerne hedder Today / Week plan / Development /
 // Report — History og dagens rapport er samlet i Report. Et gammelt
 // ?tab=history-link (bogmaerker, notifikationer) lander paa Report.
-const TRAINING_TABS = ["today", "weekplan", "development", "report"];
+const TRAINING_TABS = ["today", "weekplan", "groups", "development", "report"]; // "groups" kun med training_w1_v2 (#7947)
 const LEGACY_TAB_ALIASES = { history: "report" };
 
 // #5485 (23/9): hvor længe en rytter hvis dag lige er gemt, bliver stående i
@@ -450,6 +455,7 @@ export default function TrainingPage() {
 
   const tTypes = useTranslation("riderTypes").t;
   const trainingR5 = useTrainingPageR5(); // #7947
+  const trainingW1 = useTrainingW1V2() && trainingR5; // #7947 W1 v2: training_w1_v2 (kun sammen med R5)
 
   // #3721: tre faner, ?tab=-synkroniseret efter samme mønster som FinancePage/
   // RiderStatsPage (VALID_TABS-fallback). Kun læst ved mount for den initiale
@@ -457,7 +463,7 @@ export default function TrainingPage() {
   // spam pr. fane-klik).
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = LEGACY_TAB_ALIASES[searchParams.get("tab")] ?? searchParams.get("tab");
-  const activeTab = TRAINING_TABS.includes(requestedTab) ? requestedTab : "today";
+  const activeTab = TRAINING_TABS.includes(requestedTab) && (requestedTab !== "groups" || trainingW1) ? requestedTab : "today";
   const setTab = (tab) =>
     setSearchParams((prev) => {
       const p = new URLSearchParams(prev);
@@ -516,7 +522,7 @@ export default function TrainingPage() {
   const training = useTraining();
   const {
     enabled, todayRun, condition, progress, capped, trainability, smartDefaultFocus, loading,
-    savingId, running, bulkApplying, setPlan, setPlanBulk, clearPlan, planFor, runToday,
+    savingIds, pendingChoices, running, bulkApplying, setPlan, setPlanBulk, clearPlan, planFor, runToday,
     weekPlan, savingWeekPlan, setWeekPlan, clearWeekPlan,
     riderWeekPlans, savingRiderWeekPlanId, setRiderWeekPlan, clearRiderWeekPlan,
     // #4851: null naar training_score_visible er off ⇒ kolonnen findes ikke.
@@ -648,7 +654,7 @@ export default function TrainingPage() {
   );
   useReloadBlock(
     // #6839: "Kører…" venter på aftenkørslen; et reload ville afbryde opfølgningen.
-    Boolean(savingWeekPlan || savingRiderWeekPlanId || savingId || bulkApplying || running || trainNow.running),
+    Boolean(savingWeekPlan || savingRiderWeekPlanId || savingIds.size || bulkApplying || running || trainNow.running),
     RELOAD_BLOCK_REASONS.BUSY,
   );
 
@@ -790,7 +796,7 @@ export default function TrainingPage() {
   // eller een rytters egen plan (hans id).
   const [weekPlanFor, setWeekPlanFor] = useState("team");
   // #8533 Codex P2: R5-programfanen har sit eget valg; "Rediger plan" og "Rediger graense" skal naa ind i den.
-  const [r5ProgramRequest, setR5ProgramRequest] = useState(/** @type {{ kind: "rider" | "limit" | "weekday"; id?: string; weekday?: string; n: number } | null} */ (null));
+  const [r5ProgramRequest, setR5ProgramRequest] = useState(/** @type {{ kind: "rider" | "group" | "limit" | "weekday"; id?: string; weekday?: string; n: number } | null} */ (null));
   const clearR5ProgramRequest = useCallback(() => setR5ProgramRequest(null), []);
   // #5932: fejl fra en felt-rettelse i Plan-kortet (felter gemmes med det samme).
   const [planCellError, setPlanCellError] = useState(null);
@@ -953,7 +959,9 @@ export default function TrainingPage() {
   }
 
   // Bestem hvilken trained-today label der vises (med klokkeslæt når det kendes).
+  const raceBeforeTraining = raceDevelopmentBeforeTraining(todayRun);
   function trainedTodayLabel() {
+    if (raceBeforeTraining) return t("dailyReceipt.raceBeforeTraining");
     const by = todayRun?.executed_by;
     const who = by === "assistant" || by === "cron" ? "assistant" : "you";
     const time = trainedTime();
@@ -1496,7 +1504,7 @@ export default function TrainingPage() {
       <ResetToTeamProgram
         visible={hasOwnProgram({ weekDays: riderWeekPlans[riderId], plan: planFor(riderId) }).any}
         locked={rowLocked({ trainedToday: runGate.trainedToday })}
-        busy={savingId === riderId || savingRiderWeekPlanId === riderId || bulkApplying}
+        busy={savingIds.has(riderId) || savingRiderWeekPlanId === riderId || bulkApplying}
         onReset={() => handleResetToTeamProgram(riderId)}
         compact={compact}
       />
@@ -1601,7 +1609,7 @@ export default function TrainingPage() {
           pacePerWeek={pacePerWeek({ gainedPoints: seasonPointsFor(riderId), daysElapsed: seasonDaysElapsed })}
           seasonPoints={seasonPointsFor(riderId)}
           onChangeDay={() => setFocusPanelRiderId(riderId)}
-          changeDisabled={savingId === riderId || bulkApplying}
+          changeDisabled={savingIds.has(riderId) || bulkApplying}
           changeLabel={t("card.changeDay")}
           score={scoreVisible ? scoreCellFor(riderId) : null}
           scoreSpark={riderScore?.spark ? [...riderScore.spark] : null}
@@ -1739,7 +1747,7 @@ export default function TrainingPage() {
             onChoose={handleOneTapChoice}
             renderReset={(riderId) => renderResetFor(riderId, true)}
             errorFor={(riderId) => (planActionError?.riderId === riderId ? planActionError.error : null)}
-            busyFor={(riderId) => savingId === riderId || bulkApplying}
+            busyFor={(riderId) => savingIds.has(riderId) || bulkApplying}
             locked={rowLocked({ trainedToday: runGate.trainedToday })}
             selectedRiderId={mobileRiderId}
             onSelectRider={(riderId) => setMobileRiderId((prev) => (prev === riderId ? null : riderId))}
@@ -2043,7 +2051,7 @@ export default function TrainingPage() {
         {canUseSmart && (
           <button
             type="button"
-            disabled={savingId === riderId || bulkApplying}
+            disabled={savingIds.has(riderId) || bulkApplying}
             onClick={() => handleDayChoice(riderId, smart)}
             className="text-xs font-medium text-cz-accent-t hover:underline disabled:opacity-50"
           >
@@ -2192,6 +2200,14 @@ export default function TrainingPage() {
   }
 
   function renderProgramTab() {
+    if (trainingW1) return ( // #7947 W1 v2: samme data og kladder som R5, ejerens ugeplan-design
+      <I18nReadyGate ns="trainingR5" fallback={<TabFallback />}><ProgramWeekV2 riders={riders} weekdays={WEEKDAY_KEYS} todayWeekday={todayWeekday} todayLocked={trainNow.status.locked && !trainNow.status.settled}
+        riderWeekPlans={riderWeekPlans} programs={programs} groups={trainingGroups} forecast={fatigueForecast.forecast} fatigueRules={fatigueRules}
+        catalogV3={catalogV3} effortLevels={training.effortLevels === true} mobile={isMobile} onClearRider={clearRiderWeekPlan}
+        drafts={programR5Drafts} onDrafts={setProgramR5Drafts} onOpenGroups={() => setTab("groups")}
+        rotationDrafts={rotationDrafts} setRotationDrafts={setRotationDrafts} weekDrafts={weekBlockDrafts} setWeekDrafts={setWeekBlockDrafts}
+        request={r5ProgramRequest} onRequestHandled={clearR5ProgramRequest} /></I18nReadyGate>
+    );
     if (programR5) return ( // #7456: R5's Program tab behind training_page_r5
       <I18nReadyGate ns="trainingR5" fallback={<TabFallback />}><ProgramR5 riders={riders} weekdays={WEEKDAY_KEYS} todayWeekday={todayWeekday} todayLocked={trainNow.status.locked && !trainNow.status.settled}
         riderWeekPlans={riderWeekPlans} programs={programs} groups={trainingGroups} forecast={fatigueForecast.forecast} fatigueRules={fatigueRules}
@@ -2293,7 +2309,8 @@ export default function TrainingPage() {
         <TrainingDaySelect
           riderName={rider ? `${rider.firstname} ${rider.lastname}` : ""}
           plan={planFor(riderId)}
-          busy={savingId === riderId || bulkApplying}
+          pendingChoice={pendingChoices.get(riderId)?.choice}
+          busy={savingIds.has(riderId) || bulkApplying}
           error={planActionError && planActionError.riderId === riderId ? planActionError.error : null}
           onChoose={(choice) => handleDayChoice(riderId, choice)}
           dataTour={isFirst ? "training-focus" : undefined}
@@ -2502,7 +2519,7 @@ export default function TrainingPage() {
     ? (
       <>
         <span className="text-cz-success font-medium">{trainedTodayLabel()}</span>
-        {phoneLayout && (
+        {phoneLayout && !raceBeforeTraining && (
           <span className="block text-cz-3" title={t("tickModelDone")} data-testid="training-tick-model-note">
             {t("overview.changesTomorrow")}
           </span>
@@ -2527,7 +2544,7 @@ export default function TrainingPage() {
     settledToday: todayRowByRider, // #7947 Codex P2: koerte felter fra kvitteringen, ikke fra planen
     settledGameDays: /** @type {{ expected_game_days?: number[] | null } | null} */ (todayRun)?.expected_game_days ?? null, // #8533 Codex P2: felt = datoens loebsdag, ikke kvitteringens raekkefoelge
     racingToday, forecast: fatigueForecast.forecast, programAssigned: programs.assigned, programCatalog: programs.catalog ?? [], groups: trainingGroups.groups ?? [],
-    fatigueDays70: training.fatigueDays70, smartDefaultFocus, trainedToday: runGate.trainedToday, savingId, bulkApplying, justSaved: lingerIds,
+    fatigueDays70: training.fatigueDays70, smartDefaultFocus, trainedToday: runGate.trainedToday, savingIds, pendingChoices, bulkApplying, justSaved: lingerIds,
     planError: planActionError, runError, decisionRows: decisionCardOn ? decisionRows : null, fatigueRules: fatigueRules.data, assistantPanel, bulkMessage: bulkMsgNode,
     onPlan: handlePlanChange, onBulk: applyBulkChoice, onPickSession: setFocusPanelRiderId, onReset: handleResetToTeamProgram, onClearPlan: handleClearPlan,
     onOpenPlan: openOwnPlan, onOpenPrograms: () => setSub("programs"), onEditFatigueRule: openFatigueRule,
@@ -2614,6 +2631,7 @@ export default function TrainingPage() {
             )}
           </Tab>
           <Tab value="weekplan">{t("tabs.program")}</Tab>
+          {trainingW1 && <Tab value="groups">{t("groups.section_groups")}</Tab>}
           <Tab value="development">{t("tabs.development")}</Tab>
           <Tab value="report">{t("tabs.report")}</Tab>
         </TabList>
@@ -2674,6 +2692,12 @@ export default function TrainingPage() {
         {renderProgramTab()}
         </Suspense>
       </TabPanel>
+      {trainingW1 && <TabPanel value="groups">{/* #7947 W1 v2 (#8686): grupperne i deres egen fane */}
+        <I18nReadyGate ns="trainingR5" fallback={<TabFallback />}><Suspense fallback={<TabFallback />}><GroupsTabV2 riders={riders} riderWeekPlans={riderWeekPlans}
+          programs={programs} groups={trainingGroups} fatigueRules={fatigueRules} mobile={isMobile}
+          setDrafts={setProgramR5Drafts} setRotationDrafts={setRotationDrafts} setWeekDrafts={setWeekBlockDrafts}
+          onOpenWeek={(s) => { setR5ProgramRequest((prev) => ({ kind: s.kind, id: s.id, n: (prev?.n ?? 0) + 1 })); setTab("weekplan"); }} /></Suspense></I18nReadyGate>
+      </TabPanel>}
 
       {/* #3721: Development-fanen — én række pr. rytter i truppen: navn+alder,
           udviklings-glyffen (DevelopmentGlyph, FAST 0-99-skala), tallene
@@ -2717,7 +2741,7 @@ export default function TrainingPage() {
                 const age = ageForSeason(rider.birthdate, seasonYear);
                 const estimate = estimateFor(rider.id);
                 const plan = planFor(rider.id);
-                const busy = savingId === rider.id || bulkApplying;
+                const busy = savingIds.has(rider.id) || bulkApplying;
                 const hasBand = estimate && estimate.now != null && estimate.prog
                   && Number.isFinite(estimate.prog.lo) && Number.isFinite(estimate.prog.hi);
                 const estimateView = potentialViewOf(estimate); // #6110: tal + ord
@@ -2849,7 +2873,7 @@ export default function TrainingPage() {
         intensity={focusPanelRider ? planFor(focusPanelRider.id)?.intensity ?? "normal" : "normal"}
         trainability={focusPanelRider ? trainability[focusPanelRider.id] ?? null : null}
         assistantFocus={focusPanelRider ? smartDefaultFocus[focusPanelRider.id] ?? null : null}
-        saving={savingId === focusPanelRiderId}
+        saving={savingIds.has(focusPanelRiderId)}
         error={planActionError?.riderId === focusPanelRiderId ? planActionError.error : null}
         onSave={handleFocusPanelSave}
         onClear={handleFocusPanelClear}

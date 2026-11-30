@@ -41,6 +41,7 @@ import { withSeniorSquadScope } from "./squads.js";
 import { captureException } from "./sentry.js";
 import { ensureMandateForReturningTeam } from "./boardMandateEngine.js";
 import { YOUTH_POOL_SQUADS, YOUTH_GROUP_TIER, YOUTH_GROUP_SIZE, pickYouthGroupForNewTeam } from "./youthPoolAssignment.js";
+import { loadStartableYouthCountsForTeam, newTeamSeatDecision } from "./youthSeatPlan.js";
 
 // Fejl med en HTTP-status, så route-filen kan oversætte uden at kende detaljerne.
 export class ComebackError extends Error {
@@ -254,13 +255,27 @@ async function evictAiIfGroupIsFull({ supabase, squad, group }) {
   return outId;
 }
 
-export async function assignYouthGroupsForComebackTeam({ supabase, team } = {}) {
+// #8931 (ejer 30/11): comeback giver plads igen, men først ved startbar trup; et
+// ikke-startbart hold får ingen plads, og intet AI-hold viger for det.
+/**
+ * @param {{ supabase?: any, team?: any, loadStartable?: (args: { supabase: any, teamId: string }) => Promise<{ u23: number, junior: number }> }} [args]
+ */
+export async function assignYouthGroupsForComebackTeam({ supabase, team, loadStartable = loadStartableYouthCountsForTeam } = {}) {
   if (!team?.id) return { assigned: {} };
+  /** @type {Record<string, any>} */
   const assigned = {};
+  /** @type {{ u23: number, junior: number } | null} */
+  let startable = null;
   for (const squad of YOUTH_POOL_SQUADS) {
     const col = youthFkColumn(squad);
     if (team[col] != null) {
       assigned[squad] = { skipped: "already_assigned" };
+      continue;
+    }
+    startable ??= await loadStartable({ supabase, teamId: team.id });
+    const gate = newTeamSeatDecision(startable?.[squad]);
+    if (!gate.allowed) {
+      assigned[squad] = { skipped: gate.reason, missing: gate.missing };
       continue;
     }
     const { pools, groups } = await loadYouthGroupCandidates(supabase, squad);

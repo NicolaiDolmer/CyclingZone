@@ -2707,6 +2707,20 @@ test("#5944 generator: Train only-trup udtages ikke til U23-løbet, seniorløbet
   assert.deepEqual(sTeams, ["t1", "t2"], "seniorer er upåvirkede");
 });
 
+// #8931: et parkeret hold med en hængende U23-FK må ikke late-fyldes ind i U23-løbet;
+// seniorsiden og de aktive hold er uændrede.
+test("#8931 generator: parkeret hold med gammel U23-FK får ingen U23-entries (late_fill)", async () => {
+  const state = youthGeneratorState();
+  state.teams = state.teams.map((t) => ({ ...t, user_id: `user-${t.id}`, u23_league_division_id: 10 }));
+  state.teams.find((t) => t.id === "t2").parked_at = "2026-06-01T00:00:00Z";
+  await runRaceEntryGenerator({
+    supabase: makeSupabase(state), seasonId: "season1", dryRun: false, mode: "late_fill", lateFillHours: 24,
+    now: Date.parse("2026-07-01T06:00:00Z"),
+  });
+  const uTeams = [...new Set(state.race_entries.filter((e) => e.race_id === "U").map((e) => e.team_id))];
+  assert.deepEqual(uTeams, ["t1"], "kun det aktive hold står i U23-løbet");
+});
+
 test("#6680 (Codex P2): a live run clears the calendar cache, a dry run does not", async () => {
   const { getCacheStats, __testing__ } = await import("./responseCache.js");
   __testing__.setMaxEntries("calendar", 100); // the bucket exists once the calendar route has served

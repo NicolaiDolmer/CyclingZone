@@ -1587,6 +1587,9 @@ test("#4183: hold markeret til fjernelse frigiver sin plads (modsat frosne)", as
 
 // ── #5676 (Y3 opfølgning): nye hold i ungdomsgrupper ────────────────────────
 
+// #8931: gaten "plads kun ved startbar trup" testes for sig; her er truppen startbar.
+const startableEverywhere = async () => ({ u23: 6, junior: 6 });
+
 function seedYouthGroups({ squad, count, poolIndexStart = 0 }) {
   return Array.from({ length: count }, (_, index) => ({
     id: `${squad}-youth-${poolIndexStart + index}`,
@@ -1613,7 +1616,7 @@ test("#5676 assignYouthGroupsForNewTeam: nyt hold placeres i ÉN u23- og ÉN jun
     ],
   });
 
-  const result = await assignYouthGroupsForNewTeam({ supabase, team: { id: "new-team-1" } });
+  const result = await assignYouthGroupsForNewTeam({ supabase, team: { id: "new-team-1" }, loadStartable: startableEverywhere });
 
   assert.equal(result.assigned.u23.leagueDivisionId, u23Groups[0].id);
   assert.equal(result.assigned.junior.leagueDivisionId, juniorGroups[0].id);
@@ -1634,7 +1637,7 @@ test("#6667 assignYouthGroupsForNewTeam: en lukket (retired) ungdomsgruppe vælg
     ],
   });
 
-  const result = await assignYouthGroupsForNewTeam({ supabase, team: { id: "new-team-1" } });
+  const result = await assignYouthGroupsForNewTeam({ supabase, team: { id: "new-team-1" }, loadStartable: startableEverywhere });
 
   assert.equal(result.assigned.u23.leagueDivisionId, active.id);
   const stored = supabase.state.teams.find((t) => t.id === "new-team-1");
@@ -1651,6 +1654,7 @@ test("#5676 assignYouthGroupsForNewTeam: rører ALDRIG et hold der allerede har 
   const result = await assignYouthGroupsForNewTeam({
     supabase,
     team: { id: "already-placed", u23_league_division_id: u23Groups[1].id },
+    loadStartable: startableEverywhere,
   });
 
   assert.equal(result.assigned.u23.skipped, "already_assigned");
@@ -1668,7 +1672,7 @@ test("#5676 assignYouthGroupsForNewTeam (CodeRabbit-fund): fuld gruppe MED en AI
     teams: [{ id: "new-team-evict", division: MANAGER_ENTRY_DIVISION }, ...managers, ai],
   });
 
-  const result = await assignYouthGroupsForNewTeam({ supabase, team: { id: "new-team-evict" } });
+  const result = await assignYouthGroupsForNewTeam({ supabase, team: { id: "new-team-evict" }, loadStartable: startableEverywhere });
 
   assert.equal(result.assigned.u23.leagueDivisionId, fullGroupWithAi.id);
   assert.equal(result.assigned.u23.evictedAiTeamId, "ai-to-evict");
@@ -1687,7 +1691,7 @@ test("#5676 assignYouthGroupsForNewTeam: fuld gruppe uden AI → næste mindste 
     teams: [{ id: "new-team-2", division: MANAGER_ENTRY_DIVISION }, ...fullManagers],
   });
 
-  const result = await assignYouthGroupsForNewTeam({ supabase, team: { id: "new-team-2" } });
+  const result = await assignYouthGroupsForNewTeam({ supabase, team: { id: "new-team-2" }, loadStartable: startableEverywhere });
 
   assert.equal(result.assigned.junior.leagueDivisionId, roomyGroup.id, "fuld gruppe (ingen AI at overtage) udelades");
 });
@@ -1695,10 +1699,32 @@ test("#5676 assignYouthGroupsForNewTeam: fuld gruppe uden AI → næste mindste 
 test("#5676 assignYouthGroupsForNewTeam: ingen grupper seedet endnu → springes stille over, kaster ikke", async () => {
   const supabase = createSupabaseDouble({ teams: [{ id: "new-team-3", division: MANAGER_ENTRY_DIVISION }] });
 
-  const result = await assignYouthGroupsForNewTeam({ supabase, team: { id: "new-team-3" } });
+  const result = await assignYouthGroupsForNewTeam({ supabase, team: { id: "new-team-3" }, loadStartable: startableEverywhere });
 
   assert.equal(result.assigned.u23.skipped, "no_group_available");
   assert.equal(result.assigned.junior.skipped, "no_group_available");
+});
+
+// #8931 (ejer 30/11): plads først ved startbar trup; et nyt hold skubber aldrig et AI-hold ud for en ikke-starter.
+test("#8931 assignYouthGroupsForNewTeam: ingen plads uden startbar trup, intet AI-hold viger", async () => {
+  const fullGroupWithAi = seedYouthGroups({ squad: "u23", count: 1 })[0];
+  const juniorGroup = seedYouthGroups({ squad: "junior", count: 1 })[0];
+  const managers = Array.from({ length: 23 }, (_, i) => seedYouthOccupant({ id: `m${i}`, squad: "u23", poolId: fullGroupWithAi.id, isAi: false }));
+  const ai = seedYouthOccupant({ id: "ai-starter", squad: "u23", poolId: fullGroupWithAi.id, isAi: true });
+  const supabase = createSupabaseDouble({
+    leagueDivisions: [fullGroupWithAi, juniorGroup],
+    teams: [{ id: "new-team-weak", division: MANAGER_ENTRY_DIVISION }, ...managers, ai],
+  });
+
+  const result = await assignYouthGroupsForNewTeam({
+    supabase, team: { id: "new-team-weak" }, loadStartable: async () => ({ u23: 0, junior: 6 }),
+  });
+
+  assert.equal(result.assigned.u23.skipped, "not_startable");
+  assert.equal(result.assigned.u23.missing, 6);
+  assert.equal(result.assigned.junior.leagueDivisionId, juniorGroup.id, "den startbare trup får sin plads");
+  assert.equal(supabase.state.teams.find((t) => t.id === "ai-starter").u23_league_division_id, fullGroupWithAi.id, "AI-holdet bliver");
+  assert.equal(supabase.state.teams.find((t) => t.id === "new-team-weak").u23_league_division_id ?? null, null);
 });
 
 test("#5676 upsertOwnTeamProfile: kobler ungdomsgruppe-placeringen ind for et NYT hold", async () => {
@@ -1711,7 +1737,7 @@ test("#5676 upsertOwnTeamProfile: kobler ungdomsgruppe-placeringen ind for et NY
     userId: "user-youth-wiring",
     name: "Youth Wiring Team",
     managerName: "Manager",
-    assignYouthGroups: assignYouthGroupsForNewTeam,
+    assignYouthGroups: (args) => assignYouthGroupsForNewTeam({ ...args, loadStartable: startableEverywhere }),
   });
 
   assert.equal(result.created, true);

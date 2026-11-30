@@ -77,6 +77,8 @@ function baseState({ rank = 30, points = 1000, parkedAt = PARKED_AT, contract = 
 
 // Fake credit: skriver en finance-række og afviser en gentaget idempotency_key, som
 // DB'ens unikke indeks gør (allowDuplicate → skipped).
+const startableEverywhere = async () => ({ u23: 6, junior: 6 });
+
 function makeDeps(supabase, overrides = {}) {
   const calls = { credit: [], ai: [], calendar: [], midSeason: [], errors: [] };
   const deps = {
@@ -91,6 +93,8 @@ function makeDeps(supabase, overrides = {}) {
     reconcilePoolCalendarFn: async (args) => { calls.calendar.push(args.poolId); return { skipped: "has-calendar" }; },
     ensureMidSeasonSponsorFn: async ({ team }) => { calls.midSeason.push(team.id); return { paid: true, amount: 123 }; },
     captureExceptionFn: (err) => { calls.errors.push(err); },
+    // #8931: gaten "plads kun ved startbar trup" er testet for sig; her er truppen startbar.
+    assignYouthGroupsFn: (args) => assignYouthGroupsForComebackTeam({ ...args, loadStartable: startableEverywhere }),
     ...overrides,
   };
   return { deps, calls };
@@ -429,7 +433,7 @@ test("#5676 assignYouthGroupsForComebackTeam (CodeRabbit-fund): fuld gruppe MED 
     ],
   });
 
-  const result = await assignYouthGroupsForComebackTeam({ supabase, team: { id: "comeback-evict" } });
+  const result = await assignYouthGroupsForComebackTeam({ supabase, team: { id: "comeback-evict" }, loadStartable: startableEverywhere });
 
   assert.equal(result.assigned.u23.leagueDivisionId, fullGroup.id);
   assert.equal(result.assigned.u23.evictedAiTeamId, "ai-to-evict");
@@ -454,11 +458,31 @@ test("#5676 assignYouthGroupsForComebackTeam (ren enhedstest): vælger gruppen m
     ],
   });
 
-  const result = await assignYouthGroupsForComebackTeam({ supabase, team: { id: "comeback-team" } });
+  const result = await assignYouthGroupsForComebackTeam({ supabase, team: { id: "comeback-team" }, loadStartable: startableEverywhere });
 
   assert.equal(result.assigned.u23.leagueDivisionId, "u23-y", "gruppen med to AI-hold vinder over gruppen med ét");
   const team = supabase.state.teams.find((t) => t.id === "comeback-team");
   assert.equal(team.u23_league_division_id, "u23-y");
+});
+
+// #8931 (ejer 30/11): et comeback uden startbar trup får ingen plads, og intet AI-hold viger.
+test("#8931 assignYouthGroupsForComebackTeam: ingen plads uden startbar trup, intet AI-hold viger", async () => {
+  const fullGroup = { id: "u23-full", squad: "u23", tier: YOUTH_GROUP_TIER, pool_index: 0 };
+  const managers = Array.from({ length: 23 }, (_, i) => ({ id: `m${i}`, is_ai: false, u23_league_division_id: fullGroup.id }));
+  const supabase = fakeDb({
+    league_divisions: [fullGroup],
+    teams: [{ id: "comeback-weak", is_ai: false }, { id: "ai-starter", is_ai: true, u23_league_division_id: fullGroup.id }, ...managers],
+  });
+
+  const result = await assignYouthGroupsForComebackTeam({
+    supabase, team: { id: "comeback-weak" }, loadStartable: async () => ({ u23: 2, junior: 0 }),
+  });
+
+  assert.equal(result.assigned.u23.skipped, "not_startable");
+  assert.equal(result.assigned.u23.missing, 4);
+  assert.equal(result.assigned.junior.skipped, "not_startable");
+  assert.equal(supabase.state.teams.find((t) => t.id === "ai-starter").u23_league_division_id, fullGroup.id, "AI-holdet bliver");
+  assert.equal(supabase.state.teams.find((t) => t.id === "comeback-weak").u23_league_division_id ?? null, null);
 });
 
 // #6811: comeback_at er træningens varige grænse for parkeringsperioden.

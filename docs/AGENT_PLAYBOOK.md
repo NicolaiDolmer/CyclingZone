@@ -1,22 +1,23 @@
 # Agent-playbook — hvordan vi bruger agenter
 
-> **On-demand doc.** Auto-loader IKKE. Læs før du planlægger en bølge, skriver en spawn-prompt, eller er i tvivl om Fable/Opus/Sonnet-valg. Destilleret fra backlog-auditen 23/7 ([#2823](https://github.com/NicolaiDolmer/CyclingZone/issues/2823): 117 agenter over to runder) + natbølge-postmortems. Ingen duplikering: mekanik og protokol-detaljer bor i [`NIGHT_WAVE_RUNBOOK.md`](NIGHT_WAVE_RUNBOOK.md) (natbølger) og [`PARALLEL_WORKTREE_ORCHESTRATION.md`](PARALLEL_WORKTREE_ORCHESTRATION.md) (7-step protokol + fuld sub-agent-skabelon); denne doc er den kortere "hvorfor og hvornår" ovenpå.
+> **On-demand doc.** Auto-loader IKKE. Læs før du planlægger en bølge, skriver en spawn-prompt, eller er i tvivl om Fable/Opus/Sonnet-valg (SSOT for model og indsats: [`AI_CHANNEL_ROUTING.md`](AI_CHANNEL_ROUTING.md)). Destilleret fra backlog-auditen 23/7 ([#2823](https://github.com/NicolaiDolmer/CyclingZone/issues/2823): 117 agenter over to runder) + natbølge-postmortems. Ingen duplikering: mekanik og protokol-detaljer bor i [`NIGHT_WAVE_RUNBOOK.md`](NIGHT_WAVE_RUNBOOK.md) (natbølger) og [`PARALLEL_WORKTREE_ORCHESTRATION.md`](PARALLEL_WORKTREE_ORCHESTRATION.md) (7-step protokol + fuld sub-agent-skabelon); denne doc er den kortere "hvorfor og hvornår" ovenpå.
 
 ## 1. Rolle-matrix
 
 | Rolle | Gør | Gør ALDRIG |
 |---|---|---|
-| **Fable** | Læser issues/SSOT, beslutter scope, skriver spawn-prompter, reviewer PR'er, merger | Implementerer selv i en bølge; det er workernes job |
+| **Dirigent** (Opus) | Læser issues/SSOT, beslutter scope, skriver spawn-prompter, reviewer PR'er, merger | Implementerer selv i en bølge; det er workernes job |
+| **Fable** | Kun irreversible beslutninger der rammer mange spillere, eller når Opus har fejlet, efter bevispakke fra Opus | Daglig orkestrering, byg, rutine-review |
 | **Opus** | Tunge/uklare spor: cross-domain refactor, ny motor-logik, migration med kontrakt-implikationer, adversariel modbevisnings-agent | Trivielle enkeltfil-fixes (spild af budget) |
-| **Sonnet** | Afgrænsede spor: klar root cause, enkelt-fil bugfix, docs, isoleret UI-diff | Uklar spec eller kontrakt-ændring uden Fable-oplæg først |
+| **Sonnet** | Afgrænsede spor: klar root cause, enkelt-fil bugfix, docs, isoleret UI-diff | Uklar spec eller kontrakt-ændring uden Opus-oplæg først |
 
-**Bindende (ejer 2/9):** `model` sættes EKSPLICIT i Agent-tool-kald OG i hver Workflow-`agent()`-kald. Ellers arver agenten Fables model. Bidt hårdt 2/9: 7 workflow-agenter kørte utilsigtet på Fable i en hel bølge, uden at nogen bemærkede det før close-out.
+**Bindende (ejer 2/9):** `model` sættes EKSPLICIT i Agent-tool-kald OG i hver Workflow-`agent()`-kald. Ellers arver agenten hovedsessionens model. Bidt hårdt 2/9: 7 workflow-agenter kørte utilsigtet på Fable i en hel bølge, uden at nogen bemærkede det før close-out.
 
 ## 2. Én agent, eller en bølge?
 
 - **Én agent:** opgaven har ét scope, én fil-familie, ingen anden agent kan kollidere med den.
 - **Relaterede issues i samme rod-domæne (fil-overlap) = ÉN agent**, ikke fan-out. Tjek fil-overlap før du spawner flere.
-- **Bølge:** 2+ issues uden fil-overlap, nok volumen til at retfærdiggøre preflight + stall-watch-overheadet. Fuldt protokol: `PARALLEL_WORKTREE_ORCHESTRATION.md` (dagbølge, 3+ spor) eller `NIGHT_WAVE_RUNBOOK.md` (natbølge, ejer sover).
+- **Bølge:** 3+ uafhængige issues uden fil-overlap (ejer 30/11, #8944). Dynamisk workflow kun efter ejerens ja. Fuldt protokol: `PARALLEL_WORKTREE_ORCHESTRATION.md` (dagbølge, 3+ spor) eller `NIGHT_WAVE_RUNBOOK.md` (natbølge, ejer sover).
 - **Hard cap (opdateret 22/9, ejer-beslutning variant B, #5510 — PR-loftet på 8 fjernet):** **4 laner** og **verifikations-semafor 2** — maks 2 tunge kørsler ad gangen på tværs af alle worktrees via `scripts/verify-lock.ps1` (afløser "maks 3 samtidige tunge frontend-verifikationer", regel 24) er bremsen (AGENTS.md regel 12).
 - **Ét kald, ikke chunks (opdateret 11/9, #5142):** bølgen startes med ét `Workflow({ scriptPath: ".claude/workflows/wave.js", ... })`-kald, og alle spor kører gennem dets lane-pool på 4. Det gamle chunk-råd (6-8 agenter pr. kald) hørte til den store `parallel()`-barriere og gælder ikke længere. Et frosset spor stopper i stedet bølgen, som rapporterer de ustartede spor til relancering (se §6).
 

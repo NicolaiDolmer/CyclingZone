@@ -148,7 +148,12 @@ test("dedupe: an attempted mail 1 blocks a rerun; dry_run and other mails do not
 });
 
 test("dedupe: unknown edition is refused", () => {
-  assert.throws(() => select({ edition: "started" }), /unknown S6 mail edition/);
+  assert.throws(() => select({ edition: "later" }), /unknown S6 mail edition/);
+});
+
+test("dedupe: #8396 ejer 30/11 the started edition is wired up with its own key", () => {
+  assert.equal(s6MailDedupeKey("started", "user-1"), "s6_season:started:user-1");
+  assert.doesNotThrow(() => select({ edition: "started" }));
 });
 
 // ── audience ────────────────────────────────────────────────────────────
