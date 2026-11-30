@@ -11,6 +11,20 @@ import { LockedSalesLine, LOCKED_SALES_REFRESH_EVENT } from "./finance/LockedSal
 import { refreshMarketBalance, useMarketBalance } from "../data/marketBalance.ts";
 import { ACTIVE_SURVEY_SLUG } from "../lib/survey.js"; // #4943
 import SetupWizardModal from "./SetupWizardModal";
+import TeamSetupScreen from "./TeamSetupScreen.tsx";
+import AuthLoading from "./ui/AuthLoading.tsx";
+import {
+  TEAM_SETUP_POLL_MS,
+  TEAM_SETUP_WINDOW_MS,
+  TEAM_SETUP_FINAL_BEAT_MS,
+  readTeamSetupProgress,
+  isTeamStillBeingSetUp,
+  isTeamSetupComplete,
+  deriveTeamSetupSteps,
+  hasTeamReadyMarker,
+  writeTeamReadyMarker,
+  safeLocalStorage,
+} from "../lib/teamSetupProgress.ts"; // #8940 første oplevelse
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 // #2602 · lazy: modalen aabnes kun ved klik paa Kontakt — dens kode (+i18n-traek)
 // skal ikke belaste hovedbundlet (perf-gate: 888 KB > 885 KB-loftet uden lazy).
@@ -575,6 +589,17 @@ export default function Layout({ viewerId } = {}) {
   // ikke kan fuldføre stille (fx holdnavnet blev taget i mellemtiden) — modalen
   // skal så starte forudfyldt med det spilleren skrev ved signup, ikke tomt.
   const [setupPrefill, setSetupPrefill]     = useState({ teamName: "", managerName: "" });
+  // Første oplevelse (30/11): "checking" = vi ved endnu ikke om holdet findes
+  // (kun på en enhed der aldrig har set brugerens hold), "creating" = holdet
+  // oprettes lige nu (klar-skærmen), "ready" = vis spillet. Siderne monteres
+  // først i "ready", så en ny spiller aldrig ser et tomt dashboard der hopper.
+  const [setupPhase, setSetupPhase]         = useState(() =>
+    !viewerId || hasTeamReadyMarker(safeLocalStorage(), viewerId) ? "ready" : "checking");
+  const [setupProgress, setSetupProgress]   = useState(/** @type {import("../lib/teamSetupProgress.ts").TeamSetupProgress | null} */ (null));
+  const [setupFinished, setSetupFinished]   = useState(false);
+  // Remonterer siderne én gang efter SetupWizard-fallbacken, så de henter holdet
+  // (afløser #2102's hårde reload).
+  const [outletEpoch, setOutletEpoch]       = useState(0);
   // Init fra cache (#1792-klasse): vis akademiet med det samme hvis brugeren har
   // set det før, så et forbigående fetch-hikke ikke skjuler et fungerende akademi.
   const academyViewer = viewerId;
@@ -684,15 +709,60 @@ export default function Layout({ viewerId } = {}) {
   }, [isAdmin, session]);
 
   useEffect(() => {
+    let cancelled = false;
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const markReady = (userId) => {
+      writeTeamReadyMarker(safeLocalStorage(), userId);
+      if (!cancelled) setSetupPhase("ready");
+    };
+    // Læser fremskridtet igen og igen, til `isDone` siger stop eller effekten dør.
+    async function pollSetupProgress(userId, isDone) {
+      for (;;) {
+        if (cancelled) return null;
+        const progress = await readTeamSetupProgress(supabase, userId).catch(() => null);
+        if (cancelled) return null;
+        if (progress) setSetupProgress(progress);
+        if (isDone(progress)) return progress;
+        await sleep(TEAM_SETUP_POLL_MS);
+      }
+    }
+    const readTeamRow = (userId) => supabase.from("teams").select("id, name, balance, division, manager_name, created_at, starter_squad_allocated_at").eq("user_id", userId).maybeSingle();
+
     supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session) return;
+      if (!session) { if (!cancelled) setSetupPhase("ready"); return; }
       setLegacyAcademyViewer((viewer) => viewer ?? session.user.id);
       setSession(session);
+      const userId = session.user.id;
+      const knownDevice = hasTeamReadyMarker(safeLocalStorage(), userId);
 
-      const { data: teamData } = await supabase.from("teams").select("id, name, balance, division, manager_name").eq("user_id", session.user.id).maybeSingle();
+      let { data: teamData } = await readTeamRow(userId);
+      if (cancelled) return;
+      // Kun et helt nyt hold kan være midt i oprettelsen; alle andre springer
+      // det ekstra opslag over.
+      if (teamData && !knownDevice
+        && Date.now() - Date.parse(teamData.created_at ?? "") <= TEAM_SETUP_WINDOW_MS) {
+        // Siden blev indlæst mens serveren stadig opretter holdet (fx genindlæst
+        // af spilleren): holdrækken findes, men trup/sponsor mangler. Vis
+        // klar-skærmen og vent på de ægte data i stedet for et halvt hold.
+        const progress = await readTeamSetupProgress(supabase, userId).catch(() => null);
+        if (progress && isTeamStillBeingSetUp(progress, Date.now())) {
+          setSetupProgress(progress);
+          setSetupPhase("creating");
+          const done = await pollSetupProgress(userId, (p) => Boolean(p)
+            && (isTeamSetupComplete(p, Date.now()) || !isTeamStillBeingSetUp(p, Date.now())));
+          if (cancelled) return;
+          setSetupFinished(true);
+          if (done) setSetupProgress(done);
+          await sleep(TEAM_SETUP_FINAL_BEAT_MS);
+          if (cancelled) return;
+          ({ data: teamData } = await readTeamRow(userId));
+        }
+      }
+      if (cancelled) return;
       if (teamData) {
         setTeam(teamData);
         setBalance(teamData.balance);
+        markReady(userId);
       } else {
         // #2068: ingen hold endnu — dette er (næsten altid) en confirm-on-bruger
         // der lige har klikket bekræftelseslinket. Signup gemte team_name +
@@ -707,6 +777,12 @@ export default function Layout({ viewerId } = {}) {
         setSetupPrefill({ teamName: metaTeamName, managerName: metaManagerName });
 
         if (metaTeamName && metaManagerName && API) {
+          // Klar-skærmen i stedet for et tomt dashboard: siderne monteres først,
+          // når holdet er oprettet, så #2102's tomme sider (og den hårde reload,
+          // der fulgte) ikke kan opstå. Fremskridtet læses parallelt med PUT'en.
+          setSetupPhase("creating");
+          let putSettled = false;
+          const polling = pollSetupProgress(userId, () => putSettled);
           try {
             const h = await authHeaders();
             // #4347/#4348: vi kom kun hertil fordi der VAR en session ovenfor, så
@@ -727,30 +803,35 @@ export default function Layout({ viewerId } = {}) {
                 attribution: resolveSignupAttribution(meta.attribution),
               }),
             }, { source: "team-bootstrap" });
+            putSettled = true;
+            await polling;
+            if (cancelled) return;
             if (res.ok) {
               const bootstrapped = res.data;
+              // Ét sidste ægte opslag, så alle hak står rigtigt, og en kort pause
+              // så spilleren når at se det sidste hak før dashboardet.
+              const final = await readTeamSetupProgress(supabase, userId).catch(() => null);
+              if (cancelled) return;
+              if (final) setSetupProgress(final);
+              setSetupFinished(true);
+              await sleep(TEAM_SETUP_FINAL_BEAT_MS);
+              if (cancelled) return;
               setTeam(bootstrapped.team);
               setBalance(bootstrapped.team.balance);
-              // #2102: siderne (fx DashboardPage) mountede PARALLELT med denne
-              // bootstrap og fandt intet hold i deres egen fetch — de bailer
-              // stille og refetcher aldrig → spilleren så et tomt spil med
-              // holdnavn i topbaren (Team CSC 2/7). Én hård reload efter
-              // succesfuld oprettelse remounter alt med holdet i DB.
-              // sessionStorage-guard: reload højst én gang pr. session, så en
-              // utænkelig teamData-læsefejl + ok-PUT (upsert) aldrig kan loope.
-              if (!sessionStorage.getItem("cz-bootstrap-reloaded")) {
-                sessionStorage.setItem("cz-bootstrap-reloaded", "1");
-                window.location.reload();
-                return;
-              }
+              markReady(userId);
             } else {
               console.warn("[auto-bootstrap] holdoprettelse fejlede, falder tilbage til SetupWizard", res.status);
             }
           } catch (err) {
             console.warn("[auto-bootstrap] holdoprettelse fejlede, falder tilbage til SetupWizard", err);
+          } finally {
+            putSettled = true;
           }
         }
+        // Fejlet eller manglende metadata: spillet vises med SetupWizard ovenpå.
+        if (!cancelled) setSetupPhase("ready");
       }
+      if (cancelled) return;
       setTeamLoaded(true);
       setUnread(await fetchUnreadCount(session.user.id));
 
@@ -771,7 +852,12 @@ export default function Layout({ viewerId } = {}) {
         headers: h,
         body: JSON.stringify({ context: "team_update", data: {} }),
       }).catch(() => {});
+    }).catch((err) => {
+      // Aldrig en evig klar-/indlæsningsskærm: ved en uventet fejl vises spillet.
+      console.warn("[layout] mount load failed", err);
+      if (!cancelled) setSetupPhase("ready");
     });
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -962,6 +1048,10 @@ export default function Layout({ viewerId } = {}) {
   function handleSetupComplete(updatedTeam) {
     setTeam(updatedTeam);
     setBalance(updatedTeam.balance);
+    writeTeamReadyMarker(safeLocalStorage(), updatedTeam?.user_id ?? session?.user?.id);
+    // Siderne bag modalen blev monteret uden hold; monter dem én gang igen, så
+    // de henter det nye hold (afløser #2102's hårde reload).
+    setOutletEpoch((n) => n + 1);
   }
 
   const baseGroups = buildNavGroups(t, academyEnabled, facilitiesEnabled, scoutSystemEnabled, youthSquadPagesEnabled, boardMandateBeta);
@@ -992,6 +1082,18 @@ export default function Layout({ viewerId } = {}) {
     onOpenFeedback: () => setFeedbackOpen(true),
     contactLabel: t("nav.item.contact"),
   };
+
+  // Første oplevelse (30/11): ingen sider, menu eller tomme kort, før vi ved at
+  // holdet findes og er færdigt. Står efter alle hooks (fast hook-rækkefølge).
+  if (setupPhase === "checking") return <AuthLoading fullPage />;
+  if (setupPhase === "creating") {
+    return (
+      <TeamSetupScreen
+        teamName={setupPrefill.teamName || setupProgress?.team?.name || ""}
+        steps={deriveTeamSetupSteps(setupProgress, { finished: setupFinished })}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-cz-body flex">
@@ -1086,7 +1188,7 @@ export default function Layout({ viewerId } = {}) {
           ? ""
           : `pt-4 px-4 pb-24 md:pt-7 md:px-8 md:pb-16 mx-auto ${isWideContent ? "max-w-full" : "max-w-6xl"}`}>
           {/* #5435: rating-kontakten — alle sider skifter model samtidig. */}
-          <RiderRatingModeGate>
+          <RiderRatingModeGate key={outletEpoch}>
             <Outlet />
           </RiderRatingModeGate>
         </div>

@@ -226,5 +226,25 @@
       "later": "Niet nu",
       "done": "Klaar. Wijzig het altijd onder Profiel, Meldingen."
     }
+  },
+  "teamSetup": {
+    "title": "{team} wordt klaargemaakt",
+    "titleNoName": "Je ploeg wordt klaargemaakt",
+    "subtitle": "Je ploeg wordt klaargemaakt voor de eerste koersen.",
+    "footnote": "Dit duurt meestal ongeveer 15 seconden.",
+    "steps": {
+      "team": {
+        "pending": "Je ploeg wordt geregistreerd",
+        "done": "Ploeg geregistreerd"
+      },
+      "riders": {
+        "pending": "Je eerste renners worden vastgelegd",
+        "done": "{count, plural, one {# renner onder contract} other {# renners onder contract}}"
+      },
+      "sponsor": {
+        "pending": "Sponsorcontract wordt getekend",
+        "done": "Sponsorcontract getekend"
+      }
+    }
   }
 }

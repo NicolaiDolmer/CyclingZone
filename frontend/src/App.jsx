@@ -103,6 +103,11 @@ const SeasonExperiencePreviewPage = lazy(() => import("./pages/SeasonExperienceP
 const BoardroomPreviewPage = import.meta.env.DEV
   ? lazy(() => import("./pages/BoardroomPreviewPage"))
   : null;
+// Første oplevelse 30/11: DEV-only forhåndsvisning af klar-skærmen (samme
+// tree-shake-mønster som BoardroomPreviewPage ovenfor).
+const TeamSetupPreviewPage = import.meta.env.DEV
+  ? lazy(() => import("./pages/TeamSetupPreviewPage.tsx"))
+  : null;
 const SeasonEndPage = lazy(() => import("./pages/SeasonEndPage"));
 const ResultaterPage = lazy(() => import("./pages/ResultaterPage"));
 const RaceCentrePage = lazy(() => import("./pages/RaceCentrePage"));
@@ -307,6 +312,9 @@ export default function App({ initialSession = undefined }) {
               rammer et auth-redirect uanset session-state. */}
           {import.meta.env.DEV && (
             <Route path="/ui/boardroom" element={<I18nReadyGate ns="board"><BoardroomPreviewPage /></I18nReadyGate>} />
+          )}
+          {TeamSetupPreviewPage && (
+            <Route path="/ui/team-setup" element={<TeamSetupPreviewPage />} />
           )}
           {/* Bart domæne (#672): ikke-loggede-ind ser den offentlige landing,
               loggede-ind ryger til appen. */}
