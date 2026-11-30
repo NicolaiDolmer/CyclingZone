@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(join(__dirname, "RaceTacticsTab.jsx"), "utf8");
 
-function handlerBody(name) {
+function handlerBody(name: string): string {
   const start = source.indexOf(`${name}: (`);
   assert.ok(start > -1, `${name} findes i RaceTacticsTab.jsx`);
   const end = source.indexOf("followTeam:", start);
