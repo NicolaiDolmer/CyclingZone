@@ -1409,7 +1409,11 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           onLevel: null,
           onQuickEffort: (picked) => {
             const next = quickPlans.get(picked)?.legs;
-            if (editable && next) updateOrder((o) => setRiderPlan(o, id, next));
+            if (!editable || !next) return;
+            // #8912: som writeTasks: stedet følger med, når det stadig passer i den nye plans rækkefølge.
+            const withAttack = attackPlace ? planWithAttack7884(next, attackPlace, planRoute) : null;
+            if (withAttack) { updateOrder((o) => setRiderPlan7884(o, id, withAttack)); return; }
+            updateOrder((o) => setRiderPlan(o, id, next));
           },
           followTeam: editable && legs && medium && JSON.stringify(legs) !== JSON.stringify(medium) ? () => updateOrder((o) => setRiderPlan(o, id, medium)) : null,
           onPart: (index, task) => writeTasks(setPartTask(tasks, index, task)),
