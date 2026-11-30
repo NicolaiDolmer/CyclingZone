@@ -31,9 +31,10 @@ import V6StoryExtras, { type V6FilmPosition } from "./V6StoryExtras.tsx"; // #83
 import { useSpoilerStory } from "../../spoiler/spoilerStoryContext.ts"; // #7859
 import { SpoilerFinaleAhead, SpoilerStoryResultsNote } from "../../spoiler/SpoilerShield.tsx"; // #7859
 import { filmAtFinish } from "../../spoiler/spoilerShieldModel.ts"; // #7859
+import AttackStoryReportLine, { attackStoryFilmLines, isAttackStoryLine, reportLinesWithAttackStory, useAttackStory8045Enabled, type AttackStoryLine } from "../AttackStory8045.tsx"; // #8045
 import {
-  isClimbAttackLine, v6ChapterAt, v6ClimbAttackCopyKey, v6ClimbAttackLines, v6CurrentLine, v6FilmChapters, v6FilmProfileGeometry, v6MoreAhead,
-  v6NextChapter, v6PlayStep, v6ReportLines, v6VisibleLines, type V6Chapter, type V6ClimbAttackLine,
+  isClimbAttackLine, isSplitTimeLine, v6ChapterAt, v6ClimbAttackCopyKey, v6ClimbAttackLines, v6CurrentLine, v6FilmChapters, v6FilmProfileGeometry, v6MoreAhead,
+  v6NextChapter, v6PlayStep, v6ReportLines, v6SplitLines, v6SplitPointText, v6VisibleLines, v6WithSplitLines, type V6Chapter, type V6ClimbAttackLine, type V6FilmLine, type V6SplitLine,
 } from "./v6RaceFilmModel.ts";
 
 export interface V6RaceFilmProps {
@@ -159,7 +160,13 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
     timelineVersion, climbs: profile?.climbs ?? null, mine: cast.mine, ownRiderIds: ownRiders,
     effortByRider: (narrative.effortByRider ?? null) as NonNullable<Parameters<typeof v6ClimbAttackLines>[1]>["effortByRider"], profileType: profile?.profile_type ?? null,
   })), [timeTrial, narrative, timelineVersion, profile, cast, ownRiders]);
-  const lines = useMemo(() => v6ReportLines(storyLines, attackLines), [storyLines, attackLines]);
+  // #8045 (kontakt attack_story_8045): angrebets forløb fortalt på de steder, det skete. Slukket, eller
+  // uden noget at fortælle (gamle etaper), står dagens angrebslinjer.
+  const attackStoryOn = useAttackStory8045Enabled();
+  const attackStory = useMemo(() => (timeTrial || !attackStoryOn ? [] : attackStoryFilmLines(narrative.events, {
+    timelineVersion, climbs: profile?.climbs ?? null, distanceKm: D || null, mine: cast.mine,
+  })), [timeTrial, attackStoryOn, narrative, timelineVersion, profile, D, cast]);
+  const baseLines = useMemo<Array<V6FilmLine | AttackStoryLine>>(() => (attackStory.length ? reportLinesWithAttackStory(storyLines, attackStory) : v6ReportLines(storyLines, attackLines)), [storyLines, attackStory, attackLines]);
   const chapters = useMemo(() => v6FilmChapters({ distanceKm: D, climbs, sprints: profile?.sprints ?? [], lines: storyLines }), [D, climbs, profile, storyLines]);
   const frames = useMemo(() => wholeStageFrames(story), [story]);
 
@@ -183,6 +190,10 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
   // samme regel som den hidtidige film. Filmen starter altid ved start, så referatet allerede
   // stopper ved positionen; vinderen står først, når filmen er i mål.
   const spoiler = useSpoilerStory();
+  // #8343: mellemtiderne er linjer i det ene referat. Med skjoldet står de ikke (som før): de følger
+  // filmen, og målet er ikke en af dem, så de åbnes, når filmen er i mål.
+  const splitLines = useMemo(() => (timeTrial || spoiler.active ? [] : v6SplitLines(story, cast.mine)), [timeTrial, spoiler.active, story, cast.mine]);
+  const lines = useMemo<Array<V6FilmLine | AttackStoryLine | V6SplitLine>>(() => v6WithSplitLines(baseLines, splitLines), [baseLines, splitLines]);
   const filmBelowFinish = useRef(false);
   useEffect(() => {
     if (!spoiler.active) { filmBelowFinish.current = false; return; }
@@ -312,7 +323,11 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
             <p className="m-0 border-t border-cz-border py-3 text-sm text-cz-2">{t("raceFilm:report.empty")}</p>
           ) : (
             <ol className="m-0 list-none p-0">
-              {visible.map((l) => (isClimbAttackLine(l)
+              {visible.map((l) => (isAttackStoryLine(l)
+                ? <AttackStoryReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} kmLabel={t("stagePageV2.story.kmAt", { km: text.km(l.km) })} onJump={() => jump(l.km)} />
+                : isSplitTimeLine(l)
+                ? <SplitTimeReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km)} />
+                : isClimbAttackLine(l)
                 ? <ClimbAttackReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km)} />
                 : <ReportLine key={l.id} line={l} current={current?.id === l.id} text={text} onJump={() => jump(lineReplayKm(l, D || null))} />))}
             </ol>
@@ -404,6 +419,61 @@ function ClimbAttackReportLine({ line, current, cast, text, onJump }: {
               <span className="rounded-cz bg-cz-1 px-1.5 py-0.5 font-data text-3xs font-bold uppercase tracking-[.08em] text-cz-body">{t("stagePageV2.story.you")}</span>
             </span>
           )}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** #8343: en top eller mellemspurt i referatet: hvem der fører, og hvor din bedste ligger. */
+function SplitTimeReportLine({ line, current, cast, text, onJump }: {
+  line: V6SplitLine;
+  current: boolean;
+  cast: ReturnType<typeof castFrom>;
+  text: ReturnType<typeof useStoryText>;
+  onJump: () => void;
+}) {
+  const { t } = useTranslation("races");
+  const point = v6SplitPointText(line, t("stagePageV2.story.splits.climb"));
+  const pointLabel = "literal" in point ? point.literal : t(point.key, point.params);
+  const leaders = line.leaderIsPeloton
+    ? t("stagePageV2.story.group.peloton")
+    : namesList(line.riderIds, cast, 2, line.leaderSize) || (line.leaderSize ? t("stagePageV2.story.group.riders", { count: line.leaderSize }) : "");
+  const leaderCount = line.leaderIsPeloton ? 1 : (line.leaderSize ?? line.riderIds.length) || 1;
+  const firstName = line.firstId ? cast.nameOf(line.firstId) : null;
+  const mineId = line.mineIds[0] ?? null;
+  const mineName = mineId ? cast.nameOf(mineId) : null;
+  let sentence = "";
+  if (line.precise && leaders) sentence = t("stagePageV2.story.splitLine.leads", { names: leaders, count: leaderCount });
+  else if (firstName) sentence = t("stagePageV2.story.splitLine.firstOver", { name: firstName });
+  // #8343 (Codex P2): med præcise tider må rytteren, der kom først over toppen (bjergpointene), ikke forsvinde,
+  // når gruppen er feltet eller flere navne. Én navngiven fører er allerede den første over.
+  const firstOver = line.precise && leaders && firstName && (line.leaderIsPeloton || leaderCount > 1)
+    ? t("stagePageV2.story.splitLine.firstOver", { name: firstName })
+    : "";
+  let mine = "";
+  if (mineName && line.myGap) {
+    mine = line.myGap.inFront || line.myGap.gapS <= 0
+      ? t("stagePageV2.story.splitLine.mineFront", { name: mineName })
+      : t("stagePageV2.story.splitLine.mineBehind", { name: mineName, gap: formatClock(line.myGap.gapS) });
+  }
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onJump}
+        aria-current={current ? "step" : undefined}
+        data-film-line="split-time"
+        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t border-cz-border px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
+      >
+        <span className="flex flex-col font-data text-xs font-semibold tabular-nums text-cz-1">
+          <span>{t("stagePageV2.story.kmAt", { km: text.km(line.km) })}</span>
+          {line.time != null && <span className="font-normal text-cz-3">{formatClock(line.time)}</span>}
+        </span>
+        <span className="text-sm text-cz-1">
+          <span className="block font-semibold">{pointLabel}</span>
+          {sentence && <span className="block">{sentence}{firstOver && <> {firstOver}</>}</span>}
+          {mine && <span data-split-mine className="mt-0.5 block text-xs font-semibold tabular-nums text-cz-1">{mine}</span>}
         </span>
       </button>
     </li>

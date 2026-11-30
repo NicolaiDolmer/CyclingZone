@@ -471,6 +471,7 @@ const SECTION_DEFS = [
     key: "academy",
     Icon: BookOpenIcon,
     blocks: [
+      { id: "pageOverview", kind: "text" }, // #8549 (HELP_BLOCK_FLAGS.academy)
       { id: "whatAcademy", kind: "text" },
       { id: "intakeCohort", kind: "text" },
       // #6666: optag 2.0 (faciliteten, profilen, prognose gennem træning) vises
@@ -543,6 +544,7 @@ const SECTION_DEFS = [
     blocks: [
       { id: "what", kind: "text" },
       { id: "seasonOverview", kind: "text" },
+      { id: "planningPage", kind: "text", flag: "planning_workbench" }, // #8419 den samlede planlaegningsside
       // #4162: a stage race finishing in fewer dates than it has stages reads
       // like a broken calendar unless the two axes are explained once.
       { id: "stagesPerDay", kind: "text" },
@@ -626,6 +628,8 @@ const FAQ_KEYS = [
   "riderDevelopment",
   "academyIntakeScoutingFaq",
   "academyAgeFocusFaq",
+  "academyLedgerFaq", // #8549 (HELP_FAQ_FLAGS)
+  "weekBlocksLockFaq", // #8549 (HELP_FAQ_FLAGS)
   "academyIntakeExpiryFaq",
   "academySigningMidRaceFaq",
   "howToWinRace",
@@ -671,6 +675,7 @@ const FAQ_KEYS = [
   "raceRouteRealismFaq",
   "dayFormFaq",
   "dayWordsFaq",
+  "attackStoryFaq", // #8045
   "whyButtonFaq", // #7717
   "crashesFaq",
   "newPlayerEconomyFaq",

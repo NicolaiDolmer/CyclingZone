@@ -38,6 +38,7 @@ import {
 import { useTrainingCatalogV3 } from "../lib/useTrainingCatalogV3.ts";
 import { useTrainNowBonusEnabled } from "../lib/trainNowBonusFlag.ts";
 import { copenhagenDayKey } from "../lib/raceCentre.js";
+import { raceDevelopmentBeforeTraining } from "../lib/trainingDailyReceipt.ts";
 import { todayGainTotal, seasonAbilityGains, focusAbilityReceipt, latestReceiptRun, reportRowsByRider, receiptGainDay, SEASON_RECEIPT_RUNNING, SEASON_RECEIPT_NOT_STARTED, SEASON_RECEIPT_NO_DAYS, SEASON_RECEIPT_NOTE_KEY } from "../lib/trainingReport.js";
 import { formatDate } from "../lib/intl.js";
 import { formatClock24 } from "../lib/intlLocale.ts";
@@ -625,7 +626,14 @@ export default function TrainingPage() {
   }, [todayRun]);
 
   // #1895 PR 1: dagens ugedag (display) + lokalt draft-state for ugerytme-panelet.
-  const todayWeekday = useMemo(() => weekdayKeyForDate(new Date()), []);
+  const forecastDate = fatigueForecast.forecast?.tickDate;
+  const todayWeekday = useMemo(() => {
+    if (forecastDate) {
+      const weekday = new Date(`${forecastDate}T00:00:00Z`).getUTCDay();
+      if (Number.isInteger(weekday)) return WEEKDAY_KEYS[(weekday + 6) % 7];
+    }
+    return weekdayKeyForDate(new Date());
+  }, [forecastDate]);
   const [weekDraft, setWeekDraft] = useState(null); // null = ikke redigeret endnu (spejler weekPlan)
   const [weekPlanMsg, setWeekPlanMsg] = useState(null);
   const activeWeekDays = weekDraft ?? weekPlan;
@@ -951,7 +959,9 @@ export default function TrainingPage() {
   }
 
   // Bestem hvilken trained-today label der vises (med klokkeslæt når det kendes).
+  const raceBeforeTraining = raceDevelopmentBeforeTraining(todayRun);
   function trainedTodayLabel() {
+    if (raceBeforeTraining) return t("dailyReceipt.raceBeforeTraining");
     const by = todayRun?.executed_by;
     const who = by === "assistant" || by === "cron" ? "assistant" : "you";
     const time = trainedTime();
@@ -2508,7 +2518,7 @@ export default function TrainingPage() {
     ? (
       <>
         <span className="text-cz-success font-medium">{trainedTodayLabel()}</span>
-        {phoneLayout && (
+        {phoneLayout && !raceBeforeTraining && (
           <span className="block text-cz-3" title={t("tickModelDone")} data-testid="training-tick-model-note">
             {t("overview.changesTomorrow")}
           </span>
@@ -2538,6 +2548,7 @@ export default function TrainingPage() {
     onPlan: handlePlanChange, onBulk: applyBulkChoice, onPickSession: setFocusPanelRiderId, onReset: handleResetToTeamProgram, onClearPlan: handleClearPlan,
     onOpenPlan: openOwnPlan, onOpenPrograms: () => setSub("programs"), onEditFatigueRule: openFatigueRule,
     week: trainingWeek.week, onEditWeekday: openProgramWeekday, // #8580
+    onWeekChanged: () => { trainingWeek.reload(); reloadForecast(); }, // #8592
     onOpenAssistant: handleOpenAssistantPanel, renderCard: renderRiderCard,
     effortLevels: training.effortLevels === true, // #7947 PR 3: Let/Mellem/Haard (training_effort_levels)
   } : null;

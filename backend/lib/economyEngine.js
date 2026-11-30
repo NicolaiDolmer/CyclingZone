@@ -97,6 +97,7 @@ import {
 } from "./sponsorEngine.js";
 import { getActiveContract } from "./sponsorContractsService.js";
 import { fetchAllRows } from "./supabasePagination.js";
+import { fetchAllPaged } from "./dbChunk.js";
 import { withSupabaseRetry } from "./supabaseErrorNormalize.js";
 import { createSupabaseFetchWithRetry } from "./supabaseFetchRetry.js";
 import { captureException } from "./sentry.js";
@@ -974,7 +975,8 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
         // Tvunget salg: sælg højeste-market_value rytter(e) indtil gæld <= ceiling
         // eller ingen ryttere tilbage. Spejler squadEnforcement.executeAutoSale:
         //   1. credit market_value til holdet via incrementBalanceWithAudit
-        //   2. sæt rider.team_id = rider.ai_team_id || null (disposition)
+        //   2. sæt rider.team_id = rider.ai_team_id || null (disposition);
+        //      ved fri agent fjernes akademi-mærket samtidig (#2257)
         //   3. luk åbne transfer_listings for rytteren
         const sortedRiders = [...(team.riders || [])]
           .sort((a, b) => (b.market_value || 0) - (a.market_value || 0));
@@ -1047,11 +1049,23 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
             console.warn(`  🩹  ${team.name}: forced_debt_sale for ${rider.firstname} ${rider.lastname} var allerede krediteret (sæson ${seasonId}), men rytteren stod stadig på holdet — fuldfører dispositionen nu (#2982 resume, ingen ny kreditering).`);
           }
 
+          // #2257: går rytteren til fri agent, fjernes akademi-mærket i SAMME
+          // skrivning. En fri agent med is_academy=true er invariant D i
+          // ownershipInvariantWatch (strandet akademi-fri-agent): auktions-gaten
+          // afviser ham, men han er ikke i noget akademi. Patchen sættes
+          // ubetinget ved fri-agent-destination (ikke kun når snapshot'et siger
+          // is_academy=true), så både første kørsel og #2982-resume-grenen
+          // ovenfor lander i samme rene tilstand uanset snapshot'ets felter.
+          // Samme regel som contractExpiryRelease (#5864): squad bevares.
+          const destinationTeamId = rider.ai_team_id || null;
           const { error: riderUpdateError } = await supabaseClient
             .from("riders")
             .update({
-              team_id: rider.ai_team_id || null,
+              team_id: destinationTeamId,
               pending_team_id: null,
+              ...(destinationTeamId === null
+                ? { is_academy: false, pending_academy_signing: false }
+                : {}),
             })
             .eq("id", rider.id);
           throwIfSupabaseError(riderUpdateError, `Could not move rider ${rider.id} after forced debt sale`);
@@ -3054,8 +3068,9 @@ export async function updateStandings(seasonId, raceId = null, deps = {}) {
     ), "Could not load teams for standings recalculation"),
     // #5536: kun seniorløb, samme prædikat som RPC'en (#5535). Et ungdomsløb må ikke
     // give point i seniorstillingen, heller ikke i fallback-vinduet.
-    withSeniorSquadScope((senior) =>
-      senior(supabaseClient.from("races").select("id")).eq("season_id", seasonId)),
+    // #8797: en sæsons løb nærmer sig 1.000 rækker → paginér.
+    withSeniorSquadScope((senior) => fetchAllPaged(() =>
+      senior(supabaseClient.from("races").select("id")).eq("season_id", seasonId).order("id"))),
   ]);
 
   if (racesError) throw new Error(racesError.message);

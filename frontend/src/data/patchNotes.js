@@ -1,5 +1,516 @@
 export const PATCHES = [
 {
+  "version": "7.540",
+  "date": "2026-11-30",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training works again",
+        "body": "Evening training and Train now failed on the first days of Season 6. Fixed: every evening gives the usual five sessions again."
+      },
+      "da": {
+        "title": "Træningen virker igen",
+        "body": "Aftenens træning og Træn nu fejlede i de første dage af sæson 6. Rettet: hver aften giver igen de sædvanlige fem omgange."
+      },
+      "refs": [
+        8719
+      ]
+    }
+  ]
+},
+{
+  "version": "7.539",
+  "date": "2026-11-30",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Race development and training shown separately",
+        "body": "The daily report separates progress from races and from training. Rider profiles no longer show the old training score when riders develop through experience points."
+      },
+      "da": {
+        "title": "Løbsudvikling og træning vises hver for sig",
+        "body": "Dagens rapport viser fremgang fra løb og træning hver for sig. Rytterprofiler viser ikke længere den gamle træningsscore, når rytterne udvikler sig med erfaringspoint."
+      },
+      "refs": [
+        8476
+      ]
+    }
+  ]
+},
+{
+  "version": "7.538",
+  "date": "2026-11-29",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Development",
+      "area": "development",
+      "en": {
+        "title": "Prognosis follows your training",
+        "body": "Your riders' prognosis now follows the training they actually get. It looks at how fast each rider has developed recently and projects that pace forward, so hard-working young riders can now show a higher prognosis. Riders who had no prognosis before now have one. The numbers are still learning while there are only a few weeks of data, so they can move a bit."
+      },
+      "da": {
+        "title": "Prognosen følger din træning",
+        "body": "Dine rytteres prognose følger nu den træning, de faktisk får. Den ser på, hvor hurtigt hver rytter har udviklet sig på det seneste, og fremskriver den fart, så unge ryttere, der træner hårdt, nu kan vise en højere prognose. Ryttere, der ikke havde en prognose før, har nu en. Tallene lærer stadig, så længe der kun er få ugers data, så de kan flytte sig lidt."
+      },
+      "refs": [
+        8604
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Race engine",
+      "area": "engine",
+      "en": {
+        "title": "More selection on hilly stages",
+        "body": "Hilly and medium-mountain stages split the field more. Teams chase or defend with a reason, breakaways can hold on hard days, and a reduced sprint is won more often by a puncheur. Mountain, flat, cobbled and time trial stages are unchanged. This applies to races that start from Monday 30 November."
+      },
+      "da": {
+        "title": "Mere selektion på kuperede etaper",
+        "body": "Kuperede etaper og mellembjerg splitter feltet mere op. Holdene jagter eller forsvarer med en grund, udbrud kan holde hjem på hårde dage, og en reduceret spurt vindes oftere af en puncheur. Bjerg-, flade, brostens- og enkeltstartsetaper er uændrede. Det gælder løb, der starter fra mandag den 30. november."
+      },
+      "refs": [
+        8799,
+        7645,
+        8189
+      ]
+    }
+  ]
+},
+{
+  "version": "7.537",
+  "date": "2026-11-28",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Season",
+      "area": "development",
+      "en": {
+        "title": "Season 6 has started",
+        "body": "The first stages run on Monday 30 November. Riders whose contracts ended with Season 5 have been released and are free agents now, so check the Market if you want someone back. Older riders lost some of their physical abilities at the season change. I'm changing this so riders age a little every day through the season instead of all at once. Fatigue, injuries and form are reset for the new season, and the Season 6 champion jerseys are handed out."
+      },
+      "da": {
+        "title": "Sæson 6 er startet",
+        "body": "De første etaper køres mandag den 30. november. Ryttere, hvis kontrakt sluttede med sæson 5, er frigivet og er nu kontraktfrie, så tjek Markedet, hvis du vil have nogen tilbage. Ældre ryttere har mistet noget af deres fysiske evner ved sæsonskiftet. Det laver jeg om, så rytterne ældes lidt hver dag gennem sæsonen i stedet for på én gang. Træthed, skader og form er nulstillet til den nye sæson, og mestertrøjerne for sæson 6 er delt ud."
+      },
+      "refs": [
+        8719,
+        8522
+      ]
+    }
+  ]
+},
+{
+  "version": "7.536",
+  "date": "2026-11-28",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Training",
+      "area": "engine",
+      "en": {
+        "title": "Peak form counts all your training in big fields",
+        "body": "In races with many teams, some teams lost part of their training lead-up when the race worked out their peak form. Now every team's full lead-up counts. It applies to races that start from today, so races already under way keep their rules."
+      },
+      "da": {
+        "title": "Formtoppen tæller al din træning i store felter",
+        "body": "I løb med mange hold mistede nogle hold en del af deres træningsoptakt, når løbet regnede formtoppen ud. Nu tæller hele optakten for alle hold. Det gælder løb, der starter fra i dag, så løb, der allerede er i gang, beholder deres regler."
+      },
+      "refs": [
+        8180
+      ]
+    }
+  ]
+},
+{
+  "version": "7.535",
+  "date": "2026-11-28",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "training_day_override_8592",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Change one day's training without touching the week plan",
+        "body": "In the day picker, pick riders and a session that apply to one date only. Your week plan stays as it is. Races still come first, and if the fatigue limit has replaced the day, a session you choose afterwards wins."
+      },
+      "da": {
+        "title": "Skift én dags træning uden at røre ugeplanen",
+        "body": "I dagsvælgeren vælger du ryttere og et pas, der kun gælder én dato. Din ugeplan forbliver, som den er. Løb går stadig forud, og har træthedsgrænsen erstattet dagen, gælder et pas, du vælger bagefter."
+      },
+      "refs": [
+        8592,
+        8819
+      ]
+    }
+  ]
+},
+{
+  "version": "7.534",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Development",
+      "area": "development",
+      "en": {
+        "title": "Your own riders show their potential from day one",
+        "body": "Some of your own riders showed a question mark instead of their potential, often riders you had just bought. Now every rider on your team shows the scout's estimate of his potential from the day he joins. The forecast still learns from his training with you."
+      },
+      "da": {
+        "title": "Dine egne ryttere viser deres potentiale fra første dag",
+        "body": "Nogle af dine egne ryttere viste et spørgsmålstegn i stedet for deres potentiale, ofte ryttere du lige havde købt. Nu viser alle ryttere på dit hold spejderens skøn over deres potentiale fra den dag, de kommer til holdet. Prognosen lærer stadig af hans træning hos dig."
+      },
+      "refs": [
+        8855
+      ]
+    }
+  ]
+},
+{
+  "version": "7.533",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "See exactly what each session trained",
+        "body": "The training report shows each session on its own line with the name from the day picker. Hover or tap the name to see the ability, level and note."
+      },
+      "da": {
+        "title": "Se præcis, hvad hvert pas trænede",
+        "body": "Træningsrapporten viser hvert pas på sin egen linje med navnet fra dagsvælgeren. Hold musen over navnet, eller tryk på det, for at se evne, niveau og note."
+      },
+      "refs": [
+        8856
+      ]
+    }
+  ]
+},
+{
+  "version": "7.532",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Help",
+      "area": "help",
+      "en": {
+        "title": "Help explains Form on rest days correctly",
+        "body": "Help now describes Rest days as days when the rider is set to Rest in the training plan. Rest lowers Fatigue, but Form is only built by training."
+      },
+      "da": {
+        "title": "Hjælp forklarer Form på hviledage rigtigt",
+        "body": "Hjælp beskriver nu hviledage som dage, hvor rytteren står på Hvile i træningsplanen. Hvile sænker Trætheden, men Form bygges kun af træning."
+      },
+      "refs": [
+        8789
+      ]
+    }
+  ]
+},
+{
+  "version": "7.531",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "flag": "training_week_priority",
+      "replaces": "7.523#0",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Week blocks with priority, now for everyone",
+        "body": "Set Plan type to Week blocks to order each day's passes by priority and lock one pass per day. Races take the lowest priority, and Races took lists the passes that did not fit. It only applies to plans where you chose Week blocks yourself."
+      },
+      "da": {
+        "title": "Ugeblokke med prioritet, nu for alle",
+        "body": "Sæt Plantype til Ugeblokke for at sætte dagens pas i prioritetsrækkefølge og låse ét pas pr. dag. Løb tager laveste prioritet, og Løb tog viser de pas, der ikke blev plads til. Det gælder kun planer, hvor du selv har valgt Ugeblokke."
+      },
+      "refs": [
+        8549
+      ]
+    }
+  ]
+},
+{
+  "version": "7.530",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "The Tactics tab stays on the stage you picked",
+        "body": "When you open Tactics from a future stage, it now shows that stage instead of jumping back to the next one."
+      },
+      "da": {
+        "title": "Taktikfanen bliver på den etape, du har valgt",
+        "body": "Når du åbner Taktik fra en kommende etape, viser den nu den etape i stedet for at hoppe tilbage til den næste."
+      },
+      "refs": [
+        8800
+      ]
+    }
+  ]
+},
+{
+  "version": "7.529",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "interface",
+      "en": {
+        "title": "Next and previous rider work again",
+        "body": "On a rider's profile, the arrows to your team's next and previous rider no longer disappear when you switch rider."
+      },
+      "da": {
+        "title": "Næste og forrige rytter virker igen",
+        "body": "På en rytters profil forsvinder pilene til holdets næste og forrige rytter ikke længere, når du skifter rytter."
+      },
+      "refs": [
+        8755
+      ]
+    }
+  ]
+},
+{
+  "version": "7.528",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "New riders train from the day they join",
+        "body": "A rider who joins your team after the day's squad was set, for example from the academy or as a free agent, now gets that day's training in the evening run."
+      },
+      "da": {
+        "title": "Nye ryttere træner fra den dag, de kommer",
+        "body": "En rytter, der kommer på holdet, efter dagens trup er låst, fx fra akademiet eller som fri agent, får nu dagens træning i aftenkørslen."
+      },
+      "refs": [
+        8606
+      ]
+    }
+  ]
+},
+{
+  "version": "7.527",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Results show the team a rider rode for",
+        "body": "Stage results, latest results and race history now show the team the rider was on in that race, also after he changed team."
+      },
+      "da": {
+        "title": "Resultater viser holdet, rytteren kørte for",
+        "body": "Etaperesultater, seneste resultater og løbshistorik viser nu det hold, rytteren kørte for i løbet, også efter et holdskifte."
+      },
+      "refs": [
+        8399
+      ]
+    }
+  ]
+},
+{
+  "version": "7.526",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "mobile",
+      "en": {
+        "title": "Rider comparison fits on your phone",
+        "body": "On narrow screens the comparison stacks, so you no longer scroll sideways."
+      },
+      "da": {
+        "title": "Rytter-sammenligningen passer på telefonen",
+        "body": "På smalle skærme stables sammenligningen, så du ikke længere skal scrolle til siden."
+      },
+      "refs": [
+        7925
+      ]
+    }
+  ]
+},
+{
+  "version": "7.525",
+  "date": "2026-11-26",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "The training forecast follows your lineup.",
+        "body": "A rider you have picked for a race now counts as racing that day, also when the assistant picked him. A rider who does not start shows \"Did not start\" with his training, and the forecast no longer says \"pending\"."
+      },
+      "da": {
+        "title": "Træningsprognosen følger din udtagelse.",
+        "body": "En rytter, du har udtaget til et løb, tæller nu som løb den dag, også når assistenten har udtaget ham. En rytter, der ikke starter, viser \"Starter ikke\" med sin træning, og prognosen skriver ikke længere \"afventer\"."
+      },
+      "refs": [
+        8646,
+        8666
+      ]
+    }
+  ]
+},
+{
+  "version": "7.524",
+  "date": "2026-11-26",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Balance",
+      "area": "economy",
+      "en": {
+        "title": "Your balance without leading bids",
+        "body": "When you are not leading any bids, the game shows your actual balance."
+      },
+      "da": {
+        "title": "Din saldo uden førende bud",
+        "body": "Når du ikke fører nogen bud, viser spillet din faktiske saldo."
+      },
+      "refs": [
+        8661
+      ]
+    }
+  ]
+},
+{
+  "version": "7.523",
+  "date": "2026-11-26",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "training_week_priority",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Week blocks with priority, now in beta",
+        "body": "Beta teams can set Plan type to Week blocks, order each day's passes by priority and lock one pass per day. Races take the lowest priority, and Races took lists the passes that did not fit. It only applies to plans where you chose Week blocks yourself."
+      },
+      "da": {
+        "title": "Ugeblokke med prioritet, nu i beta",
+        "body": "Beta-hold kan sætte Plantype til Ugeblokke, sætte dagens pas i prioritetsrækkefølge og låse ét pas pr. dag. Løb tager laveste prioritet, og Løb tog viser de pas, der ikke blev plads til. Det gælder kun planer, hvor du selv har valgt Ugeblokke."
+      },
+      "refs": [
+        8549
+      ]
+    }
+  ]
+},
+{
+  "version": "7.522",
+  "date": "2026-11-26",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "flag": "training_rotation",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training rotation is now live for everyone",
+        "body": "Set Plan type to Rotation in Program and put your passes in the order you want them to run. A race, an injury or rest from the fatigue limit pauses the sequence. A rider's own rotation wins over the group's week blocks."
+      },
+      "da": {
+        "title": "Træningsrotation er nu for alle",
+        "body": "Sæt Plantype til Rotation under Program, og stil passene i den rækkefølge, de skal køres. Et løb, en skade eller hvile fra træthedsgrænsen sætter rotationen på pause. En rytters egen rotation vinder over gruppens ugeblokke."
+      },
+      "refs": [
+        8548,
+        8549
+      ]
+    }
+  ]
+},
+{
+  "version": "7.521",
+  "date": "2026-11-26",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "academy_page_v2_8081",
+      "topic": "Academy",
+      "area": "academy",
+      "en": {
+        "title": "The new Academy page is switched on",
+        "body": "The Academy page opens with an overview of this week's intake, your junior and U23 squads, your talents and your age focus. Below it are four tabs, including the Academy ledger with costs and sales per season."
+      },
+      "da": {
+        "title": "Den nye akademiside er tændt",
+        "body": "Akademisiden åbner med et overblik over ugens optag, dine junior- og U23-trupper, dine talenter og dit aldersfokus. Under det ligger fire faner, blandt andet Akademi-regnskabet med udgifter og salg pr. sæson."
+      },
+      "refs": [
+        8081,
+        8549
+      ]
+    }
+  ]
+},
+{
   "version": "7.520",
   "date": "2026-11-26",
   "changes": [
