@@ -1,6 +1,6 @@
 # AI-kanaler og opgaveansvar
 
-Læs ved kanalvalg. Roller/claims: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md). Mandat: [AGENTS.md](../AGENTS.md). Resultatansvar/pilot: [CODEX_WORKFLOWS.md](CODEX_WORKFLOWS.md). Opdateret 6/10/2026, Refs #605 #1341 #5467.
+Læs ved kanalvalg. Roller/claims: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md). Mandat: [AGENTS.md](../AGENTS.md). Resultatansvar/pilot: [CODEX_WORKFLOWS.md](CODEX_WORKFLOWS.md). Opdateret 30/11/2026, Refs #605 #1341 #5467 #8944.
 
 Claude Code og Codex kan begge eje et helt godkendt forløb: undersøgelse, design, implementation, verifikation, reviewkoordinering og release efter mandat. Vælg efter faktisk adgang og opgavens behov; et ekstra kanalskift kræves ikke af opgavetypen alene. Ejeren skal ikke transportere prompts mellem agenter.
 
@@ -16,43 +16,37 @@ Claude Code og Codex kan begge eje et helt godkendt forløb: undersøgelse, desi
 
 **Arbejdsform besluttet 24/9:** specs kan forberedes i cloud dagen før; lokal implementering følger den færdige godkendte spec. UI-kort bærer preview-link og desktop-/mobilbilleder, så ejeren kan give go fra telefonen. Denne mulighed består; den kræver ikke et nyt kanal-hop, hvis den valgte hovedsession allerede har design og mandat.
 
-## Fordeling Claude Code ↔ Codex (ejer 6/10, skærpet 8/10)
+## Codex' rolle (ejer 30/11, #8944)
 
-**Ejer 8/10:** Claude Code ejer alle seks masterplan-spor. Codex er ikke fast ejer af noget spor. Claude foreslår Codex, når Codex vurderes bedre til netop den opgave for projektet på langt sigt (fx et uafhængigt review af Claudes egen kode eller en lang, isoleret ops-opgave mens bølgens laner er fulde), eller for at sprede token-forbruget. Claude skriver prompten og beder ejeren starte Codex. Reglerne nedenfor gælder for de opgaver, Codex så får.
+**Standard:** Codex er uafhængig reviewer på GitHub. Tungt byg går til Claude-sessioner og bølger. Ejeren bruger Codex til byg, når ejeren vil (fx når Claude mangler tokens). Codex er aldrig eneste byggevej.
 
-Målt 6/10: Codex brugte 4-5 timer på #5692 (25 filer, +2.200 linjer, staging-målinger, flere reviewrunder). Grundigt, men for langsomt til store tværgående eller hastende opgaver.
+Når Codex får en byggeopgave: prompten har en prioriteret liste, tidsgrænse (målestok: ca. 1 time pr. opgave) og stopregel; status som PR-kommentar hvert 30. min; ikke klar til tiden = push draft og skriv hvad der mangler. Claude reviewer og merger Codex' PR'er efter de almindelige merge-regler.
 
-| Opgavetype | Kanal | Regel |
-|---|---|---|
-| Brand, hastende, spillervendt, stor/tværgående (motor, træning, nye features) | Claude Code-bølge (`Workflow({name:"wave"})`, op til 4 laner) | Parallelle laner, reviewer pr. spor, Claude merger efter rule 35 |
-| Små, afgrænsede ops/infra/CI-opgaver, én PR hver | Codex | Max ca. 1 time pr. opgave; status som PR-kommentar hvert 30. min; ikke klar efter 90 min → push draft, skriv hvad der mangler, næste opgave |
-| Måle- eller staging-tunge undersøgelser | Den kanal der har adgangen; tidsgrænse skrives i prompten | Kun berørte tests + preflight lokalt; CI er den fulde gate |
+## Model og effort pr. opgave (ejer 30/11, #8944)
 
-Prompten til Codex har altid en prioriteret liste, tidsgrænsen og stopreglen. Claude reviewer og merger Codex' PR'er.
+Risiko styrer model og indsats. `model` sættes eksplicit i hvert Agent- og Workflow-kald, ellers arves hovedsessionens model.
 
-**Ejer 9/11, de kommende dage:** Codex bygger også spillervendt og større arbejde, bag slukket kontakt, fordi der er mange Codex-tokens og få Claude-tokens. Claude planlægger, reviewer og merger. Køen står på [#7911](https://github.com/NicolaiDolmer/CyclingZone/issues/7911). Merge kun på ejerens ordrette "merge", når det er spillervendt.
+| Model | Bruges til |
+|---|---|
+| **Fable** | **Kun** irreversible beslutninger der rammer mange spillere, eller når Opus har fejlet. Opus laver en bevispakke først. Én dom pr. motorpakke |
+| **Opus** | Byg og review af motor, økonomi, træning, data og al spillertekst · dommer · dirigent og prioritering |
+| **Sonnet** | Almindeligt byg, tests og rutine-review. Opus overtager efter 2 fejl |
+| **Haiku** | Kun læsning |
 
-## Model og effort pr. opgave (ejer 8/10)
+| Indsats | Bruges til |
+|---|---|
+| Høj | Motor, økonomi, datareparationer, Fable-domme |
+| Mellem | Standard |
+| Lav | Mekaniske opgaver |
+| Max | Kun efter ejerens ja |
 
-Princip: kvaliteten må aldrig afhænge af, at nogen husker at vælge den rigtige model. Risiko styrer modellen; gates fanger det mekaniske, så dyre modeller bruges på dømmekraft.
+Fable-reglen afløser "Fable-dommer før merge på motor, træning og penge" (ejer 10/11). Kravet om en uafhængig dommer består (AGENTS.md regel 40); dommeren er normalt Opus. Reglen går forud for ældre "Fable"-noter i planer og SSOT'er.
 
-| Opgave | Model | Effort |
-|---|---|---|
-| Daglig orkestrering, PR-gennemgang, prioritering | Opus | høj |
-| Store designs/arkitektur (fx Udvikling 2.0, motorens tidsmodel) | Fable, én session | max |
-| Lanes der rører motor, migrationer/RLS, penge, sikkerhed | Opus, **håndhæves i `wave.js` ud fra filerne** | høj |
-| UI, ops, docs, små fixes | Sonnet | medium |
-| Review af hver lane | Opus; **Fable som én dommer før motor-tænding** | høj/max |
-| Root-cause-audits / inventar-audits | Opus / Sonnet | høj / medium |
-| Mekaniske deltrin med skema og automatisk efterkontrol | Haiku (se nedenfor) | lav |
+**Haiku** får desuden kun opgaver med fast skema, automatisk efterkontrol og ingen skriveadgang (#6058). Kandidater: i18n-paritet · klassificering af loglinjer · feedback-sweep (kategori, sprog, issue-match) · done-flip-kandidater · CI-fejllog til fejlende test · patch-note-punkt mod merget PR · frys-probe i bølgen. Aldrig spillertekst, prod-skrivning, review eller beslutningskort.
 
-**Haiku bruges kun når alle tre gælder:** (1) output har fast skema, (2) noget kontrollerer output automatisk bagefter (test, script eller stærkere model), (3) ingen dømmekraft og snævre værktøjer (agentType uden skrive-adgang). #6058 viste, at Haiku fulgte en videresendt prompt i stedet for sin egen.
+**Bølger:** `wave.js` tvinger Opus/høj på motor, migrationer/RLS, penge og sikkerhed ud fra filerne. For træning, data og spillertekst sætter orkestratoren selv `model: "opus"`.
 
-Haiku-kandidater: i18n-paritet (manglende/ekstra nøgler, pladsholdere, ICU-plural) · klassificering af Sentry-/Railway-/Supabase-loglinjer i kendte fejlklasser · Discord-/feedback-sweep → kategori + sprog + issue-match (Claude skriver svaret) · done-flip-kandidater (merget PR med `Refs #N`) · CI-fejllog → fejlende test + første fejllinje · patch-note-punkt ↔ merget PR-match · frys-probe i bølgen (4 git-tal).
-
-Ikke Haiku: endelig spillertekst og oversættelse (tone, `TONE_OF_VOICE.md`; Sonnet skriver, Opus-review), alt der skriver til prod, motor/økonomi, review, beslutningskort.
-
-**Høj kvalitet, effektivitet og fart på én gang:** færdiggør før nyt (merge-først, åbne PR'er før ny bølge) · design godkendt før byg, så intet bygges to gange · regler som gates, ikke prosa · maks 4 laner + verifikations-semafor 2 · subagenter til brede læsninger, så hovedsessionen holder konteksten · korte prompter der peger på SSOT i stedet for at kopiere den.
+**Fart uden kvalitetstab:** færdiggør før nyt · design godkendt før byg · regler som gates, ikke prosa · subagenter til brede læsninger · korte prompter der peger på SSOT.
 
 ## Handoff og værktøjer
 
