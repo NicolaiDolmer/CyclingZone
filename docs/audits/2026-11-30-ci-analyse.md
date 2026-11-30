@@ -91,3 +91,11 @@ Hvad de bedste gør: påkrævede checks gælder også administratorer og bots; i
 | Perf-budget i CI | Almindeligt | Ja (Lighthouse perf-gate) |
 | Secret-scan, dependency review, pinned actions | Standard | Ja |
 | Restore-drill | De bedste | Ja (månedligt) |
+
+## 6. Ejerens prioritering (30/11)
+
+1. Luk `--admin`-hullet (nr. 1 + 5): ligger hos merge-sikkerhedssporet.
+2. Migrationer mod rigtig Postgres i PR (nr. 2).
+3. Ryd de røde planlagte vagter (nr. 3).
+4. Flaky-register (nr. 4).
+5. Derefter støj-oprydning (nr. 6), cache (nr. 8) og hurtigere CI (nr. 7).
