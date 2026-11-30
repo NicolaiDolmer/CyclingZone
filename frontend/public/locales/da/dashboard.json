@@ -509,7 +509,7 @@
   },
   "devTransition": {
     "title": "Udviklingsvisningen er lagt om",
-    "intro": "Dine ryttere er ikke ændret. Evner, ratings og resultater er præcis som i går. Det nye er hvad tallet viser: før viste profilen et teoretisk loft. Nu viser den både loftet og hvor hver rytter realistisk lander med din træning.",
+    "intro": "Dine ryttere er ikke ændret. Evner, ratings og resultater er præcis som i går. Kun tallet på profilen er ændret. Før viste det et teoretisk loft. Nu viser den både loftet og hvor hver rytter realistisk lander med din træning.",
     "factAbilitiesTitle": "Evner og resultater",
     "factAbilitiesSub": "uændrede for alle ryttere",
     "factCeilingsTitle": "Lofterne er hævet",
