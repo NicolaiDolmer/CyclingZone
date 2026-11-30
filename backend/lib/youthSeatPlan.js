@@ -7,9 +7,9 @@
 //   - Et AI-hold der kun sidder i den ene trup tager også den anden; dernæst
 //     gruppeløse AI-hold (til junior: flest egne juniorer først).
 //   - AI-hold i juniorgrupper fyldes op til AI_JUNIOR_TARGET juniorer fra de ledige
-//     ryttere på juniorernes aldersloft. Aldrig yngre ledige, aldrig den øverste
-//     tiendedel på markedsværdi; deterministisk rækkefølge, round-robin efter
-//     størst mangel.
+//     ryttere på juniorernes aldersloft. Aldrig yngre ledige, aldrig de mest
+//     værdifulde ledige (de bliver på markedet); deterministisk rækkefølge,
+//     først op til gulvet for alle, så round-robin efter størst mangel.
 //   - Et nyt hold får først en ungdomsplads, når truppen er startbar.
 //
 // "Startbar" er ÉN regel, delt med raceEntryGenerator og raceRunner: mindst
