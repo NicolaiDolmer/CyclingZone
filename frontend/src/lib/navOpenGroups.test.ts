@@ -48,3 +48,17 @@ test("read/write går gennem samme nøgle og tåler et lager der kaster", () => 
   assert.doesNotThrow(() => writeOpenGroups({ klubhus: true }, broken));
   assert.deepEqual(readOpenGroups(null), {});
 });
+
+test("et lager hvis selve opslaget kaster (SecurityError) vælter ikke menuen", (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() { throw new Error("SecurityError: adgang nægtet"); },
+  });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else delete (globalThis as { localStorage?: Storage }).localStorage;
+  });
+  assert.deepEqual(readOpenGroups(), {});
+  assert.doesNotThrow(() => writeOpenGroups({ marked: true }));
+});

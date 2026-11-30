@@ -27,17 +27,25 @@ export function parseOpenGroups(raw: string | null | undefined): OpenGroups {
   }
 }
 
-export function readOpenGroups(storage: Pick<Storage, "getItem"> | null | undefined = globalThis.localStorage): OpenGroups {
+// Selve opslaget i globalThis.localStorage kan kaste (SecurityError ved blokeret
+// lager), så det sker inde i try-blokken og aldrig som default-argument.
+function defaultStorage(): Storage | undefined {
+  return globalThis.localStorage;
+}
+
+export function readOpenGroups(storage?: Pick<Storage, "getItem"> | null): OpenGroups {
   try {
-    return parseOpenGroups(storage?.getItem(NAV_OPEN_GROUPS_KEY));
+    const store = storage === undefined ? defaultStorage() : storage;
+    return parseOpenGroups(store?.getItem(NAV_OPEN_GROUPS_KEY));
   } catch {
     return {};
   }
 }
 
-export function writeOpenGroups(groups: OpenGroups, storage: Pick<Storage, "setItem"> | null | undefined = globalThis.localStorage): void {
+export function writeOpenGroups(groups: OpenGroups, storage?: Pick<Storage, "setItem"> | null): void {
   try {
-    storage?.setItem(NAV_OPEN_GROUPS_KEY, JSON.stringify(groups));
+    const store = storage === undefined ? defaultStorage() : storage;
+    store?.setItem(NAV_OPEN_GROUPS_KEY, JSON.stringify(groups));
   } catch {
     // Kun en bekvemmelighed: uden lager huskes valget bare ikke.
   }
