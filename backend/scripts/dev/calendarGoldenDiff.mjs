@@ -26,6 +26,8 @@
 //   node scripts/dev/calendarGoldenDiff.mjs --candidate <fil>  # og/eller en anden kandidat
 //   node scripts/dev/calendarGoldenDiff.mjs --profile-model s5 # #6367: S5-sektionen DØMMER
 //   node scripts/dev/calendarGoldenDiff.mjs --motor-bench <fil> # #6367: rigtig motor-bench til del (4)
+//   node scripts/dev/calendarGoldenDiff.mjs --candidate <fil> --season <n> # #8914: DØM traeningens
+//                                                                  dato-kontrakt for saeson n
 //
 // #6367 — S5 BENCHMARK-SEKTIONEN. Rapporten slutter med S5 benchmark-gaten
 // (lib/s5BenchmarkGate.js) målt på den offline kalenders etaper: type == B+, matrix,
@@ -56,6 +58,11 @@ import { makeS5TierProfileGenerator } from "../../lib/s5TierTerrainQuota.js";
 import {
   evaluateS5BenchmarkGate, loadS5Benchmark, loadMotorGapFile, S5_PROFILE_MODEL,
 } from "../../lib/s5BenchmarkGate.js";
+import {
+  checkTrainingCalendarFit, guardDivisionsFromGoldenSnapshot, formatTrainingCalendarBreaches,
+  trainingDateContractApplies,
+} from "../../lib/trainingCalendarGuard8914.js";
+import { resolveCalendarRaceDayTarget } from "../../lib/trainingRaceDayTick.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_GOLDEN_PATH = join(__dirname, "..", "..", "lib", "__fixtures__", "calendarGoldenSnapshot.s3.json");
@@ -107,12 +114,44 @@ export function buildOfflineS5GateRaces({ profileModel = "v5" } = {}) {
  * @param {{gylden: object, ny: object, failOnDiff?: boolean, s5Benchmark?: {result: object, judged: boolean}|null}} args
  * @returns {{diff: object, hårdeBrud: string[], exitCode: number, rapport: string}}
  */
-export function runGoldenDiff({ gylden, ny, failOnDiff = false, s5Benchmark = null } = {}) {
+export function runGoldenDiff({ gylden, ny, failOnDiff = false, s5Benchmark = null, trainingFit = null } = {}) {
   const diff = summarizeGoldenDiff(gylden, ny);
   const hårdeBrud = detectHardInvariantBreaches(ny);
   const s5Rød = Boolean(s5Benchmark?.judged && s5Benchmark?.result && !s5Benchmark.result.green);
-  const exitCode = hårdeBrud.length > 0 || (failOnDiff && !diff.uændret) || s5Rød ? 1 : 0;
-  return { diff, hårdeBrud, exitCode, rapport: formatGoldenDiffReport(diff, hårdeBrud, { s5Benchmark }) };
+  const træningRød = Boolean(trainingFit?.judged && trainingFit?.result && !trainingFit.result.ok);
+  const exitCode = hårdeBrud.length > 0 || (failOnDiff && !diff.uændret) || s5Rød || træningRød ? 1 : 0;
+  const rapport = [formatGoldenDiffReport(diff, hårdeBrud, { s5Benchmark }), ...formatTrainingFitSection(trainingFit)].join("\n");
+  return { diff, hårdeBrud, exitCode, rapport };
+}
+
+/**
+ * #8914: traeningens dato-kontrakt maalt paa kandidaten (lib/trainingCalendarGuard8914.js,
+ * samme regel som aftenens sweep). Den DOEMMER (exit 1 ved brud) for de saesoner,
+ * materializeren doemmer (`trainingDateContractApplies`: S6 og frem), ogsaa uden eget
+ * loebsdagsmaal. Den gyldne S3-kalender og S4/S5 er pakket foer kontrakten fandtes; dér er
+ * sektionen maalt, ikke doemt.
+ *
+ * @param {{seasonNumber?: number|null, ny: object}} args
+ * @returns {{judged: boolean, seasonNumber: number|null, raceDaysPerSeason: number|null, result: object}}
+ */
+export function evaluateTrainingFit({ seasonNumber = null, ny }) {
+  const raceDaysPerSeason = resolveCalendarRaceDayTarget({ seasonNumber });
+  const result = checkTrainingCalendarFit({ divisions: guardDivisionsFromGoldenSnapshot(ny), raceDaysPerSeason });
+  // Samme anvendelses-praedikat som materializeren (`trainingDateContractApplies`): et
+  // manglende akse-maal (fx S7) slaar ikke dommen fra, og S4/S5 doemmes ikke.
+  return { judged: trainingDateContractApplies(seasonNumber), seasonNumber, raceDaysPerSeason, result };
+}
+
+function formatTrainingFitSection(trainingFit) {
+  if (!trainingFit?.result) return [];
+  const { result, judged, seasonNumber } = trainingFit;
+  const head = `── Traeningens dato-kontrakt (#8914)${seasonNumber != null ? `, saeson ${seasonNumber}` : ""}: `
+    + (judged ? (result.ok ? "groen" : `ROED, ${result.breaches.length} brud`) : `maalt, ikke doemt (${result.breaches.length} afvigelser)`);
+  const lines = [head];
+  // Brud-listen kun naar den doemmer: en saeson pakket foer kontrakten afviger paa naesten
+  // hver dato, og listen ville drukne resten af rapporten.
+  if (judged && !result.ok) for (const line of formatTrainingCalendarBreaches(result)) lines.push(`  · ${line}`);
+  return lines;
 }
 
 function argOf(flag) {
@@ -148,13 +187,29 @@ if (isMain) {
     }),
   };
 
-  const { diff, hårdeBrud, exitCode, rapport } = runGoldenDiff({ gylden, ny, failOnDiff, s5Benchmark });
+  // #8914: hvilken saeson kandidaten er (til traeningens dato-kontrakt). Udeladt = den
+  // gyldne S3-kalender, som er pakket foer kontrakten og derfor maales uden dom.
+  const seasonArg = argOf("--season");
+  const seasonNumber = seasonArg == null ? null : Number(seasonArg);
+  if (seasonArg != null && !Number.isSafeInteger(seasonNumber)) {
+    console.error(`--season: "${seasonArg}" er ikke et heltal`); process.exit(2);
+  }
+  const trainingFit = evaluateTrainingFit({ seasonNumber, ny });
+
+  const { diff, hårdeBrud, exitCode, rapport } = runGoldenDiff({ gylden, ny, failOnDiff, s5Benchmark, trainingFit });
 
   if (asJson) {
-    console.log(JSON.stringify({ diff, hårdeBrud, exitCode, s5Benchmark: { judged: s5Benchmark.judged, green: s5Benchmark.result.green, blocking: s5Benchmark.result.blocking } }, null, 2));
+    console.log(JSON.stringify({
+      diff, hårdeBrud, exitCode,
+      s5Benchmark: { judged: s5Benchmark.judged, green: s5Benchmark.result.green, blocking: s5Benchmark.result.blocking },
+      trainingFit: { judged: trainingFit.judged, ok: trainingFit.result.ok, breaches: trainingFit.result.breaches.map((b) => b.message) },
+    }, null, 2));
   } else {
     console.log(rapport);
     console.log("");
+    if (trainingFit.judged && !trainingFit.result.ok) {
+      console.log("❌ TRAENINGENS DATO-KONTRAKT ER BRUDT — kalenderen må IKKE genereres (#8914).");
+    }
     if (s5Benchmark.judged && !s5Benchmark.result.green) {
       console.log("❌ S5 BENCHMARK-GATEN ER RØD — S5-kalenderen må IKKE genereres på denne kode (#6367).");
     }

@@ -666,13 +666,13 @@ describe("gameDaySpansByDivision (#4847 regel 4: rene traeningsdage faar ogsaa e
     const today = [132, 133, 134, 135, 136].map((game_day) => ({ race_id: "r1", game_day }));
     const prior = new Map([["d1", 131]]);
     const fits = gameDaySpansByDivision(today, div, prior, {
-      axisEndByDivision: new Map([["d1", 139]]), maxCatchUp: 8,
+      axisEndByDivision: new Map([["d1", 139]]), maxCatchUp: 8, maxPerDate: Infinity,
     }).get("d1");
     assert.deepEqual(fits.gameDays, [132, 133, 134, 135, 136, 137, 138, 139]);
     assert.deepEqual(fits.droppedExtensionGameDays, []);
 
     const over = gameDaySpansByDivision(today, div, prior, {
-      axisEndByDivision: new Map([["d1", 139]]), maxCatchUp: 7,
+      axisEndByDivision: new Map([["d1", 139]]), maxCatchUp: 7, maxPerDate: Infinity,
     }).get("d1");
     assert.deepEqual(over.gameDays, [132, 133, 134, 135, 136], "aldrig et delvist stykke af forlaengelsen");
     assert.deepEqual(over.droppedExtensionGameDays, [137, 138, 139]);
@@ -682,7 +682,8 @@ describe("gameDaySpansByDivision (#4847 regel 4: rene traeningsdage faar ogsaa e
   it("#4846 et efterslaeb over loftet paa sidste loebsdato: loftet som hidtil, forlaengelsen droppes", () => {
     const out = gameDaySpansByDivision(
       [{ race_id: "r1", game_day: 136 }], div, new Map([["d1", 120]]),
-      { axisEndByDivision: new Map([["d1", 139]]) },
+      // #8719: dato-loftet slukket, saa ops-loftet testes alene.
+      { axisEndByDivision: new Map([["d1", 139]]), maxPerDate: Infinity },
     ).get("d1");
     assert.equal(out.gameDays.at(-1), 136, "dagens hoejeste loebsdag er altid med");
     assert.equal(out.gameDays.length, MAX_GAME_DAY_CATCH_UP);
@@ -722,16 +723,16 @@ describe("gameDaySpansByDivision (#4847 regel 4: rene traeningsdage faar ogsaa e
   it("ops-loftet koerer de NYESTE loebsdage og RAPPORTERER resten (aldrig tavst)", () => {
     const out = gameDaySpansByDivision(
       [{ race_id: "r1", game_day: 60 }], div, new Map([["d1", 40]]),
-      { maxCatchUp: 3 },
+      { maxCatchUp: 3, maxPerDate: Infinity },
     );
     assert.deepEqual(out.get("d1").gameDays, [58, 59, 60]);
     assert.equal(out.get("d1").skippedGameDays[0], 41);
     assert.equal(out.get("d1").skippedGameDays.at(-1), 57);
   });
 
-  it("MAX_GAME_DAY_CATCH_UP er default-loftet", () => {
+  it("MAX_GAME_DAY_CATCH_UP er default-ops-loftet (dato-loftet slukket, #8719)", () => {
     const out = gameDaySpansByDivision(
-      [{ race_id: "r1", game_day: 100 }], div, new Map([["d1", 1]]),
+      [{ race_id: "r1", game_day: 100 }], div, new Map([["d1", 1]]), { maxPerDate: Infinity },
     );
     assert.equal(out.get("d1").gameDays.length, MAX_GAME_DAY_CATCH_UP);
     assert.equal(out.get("d1").gameDays.at(-1), 100);

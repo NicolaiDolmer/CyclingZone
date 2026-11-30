@@ -164,6 +164,10 @@
       "backend/lib/discordNotifier.js",
       "backend/lib/trainingSlotHealthWatch.js"
     ],
+    "training-date-forecast": [
+      "backend/lib/discordNotifier.js",
+      "backend/lib/trainingDayCloseTrigger.js"
+    ],
     "intake-offer-expiry": [
       "backend/lib/academyIntakeExpirySweep.js"
     ],

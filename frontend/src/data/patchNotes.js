@@ -1,5 +1,77 @@
 export const PATCHES = [
 {
+  "version": "7.541",
+  "date": "2026-11-30",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "U23 and junior races are clearly marked",
+        "body": "A U23 or Junior badge now shows next to youth races everywhere you see a race: the race page, your inbox, race history, rider results and palmarès, and team results."
+      },
+      "da": {
+        "title": "U23- og juniorløb er tydeligt markeret",
+        "body": "Et U23- eller Junior-mærke står nu ved ungdomsløb overalt, hvor du ser et løb: løbssiden, indbakken, løbshistorikken, rytterens resultater og palmarès samt holdets resultater."
+      },
+      "refs": [
+        8853
+      ]
+    }
+  ]
+},
+{
+  "version": "7.540",
+  "date": "2026-11-30",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training works again",
+        "body": "Evening training and Train now failed on the first days of Season 6. Fixed: every evening gives the usual five sessions again."
+      },
+      "da": {
+        "title": "Træningen virker igen",
+        "body": "Aftenens træning og Træn nu fejlede i de første dage af sæson 6. Rettet: hver aften giver igen de sædvanlige fem omgange."
+      },
+      "refs": [
+        8719
+      ]
+    }
+  ]
+},
+{
+  "version": "7.539",
+  "date": "2026-11-30",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Race development and training shown separately",
+        "body": "The daily report separates progress from races and from training. Rider profiles no longer show the old training score when riders develop through experience points."
+      },
+      "da": {
+        "title": "Løbsudvikling og træning vises hver for sig",
+        "body": "Dagens rapport viser fremgang fra løb og træning hver for sig. Rytterprofiler viser ikke længere den gamle træningsscore, når rytterne udvikler sig med erfaringspoint."
+      },
+      "refs": [
+        8476
+      ]
+    }
+  ]
+},
+{
   "version": "7.538",
   "date": "2026-11-29",
   "changes": [

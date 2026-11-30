@@ -83,7 +83,7 @@ INSERT INTO race_stage_schedule VALUES
   ('${R2B}',1,10,'2026-11-08T10:00:00Z'), ('${R2}',1,30,'2026-11-12T10:00:00Z'),
   ('${RU}',1,30,'2026-11-12T09:00:00Z'),
   ('${RN}',1,32,'2026-11-12T13:00:00Z'),
-  ('${RX}',1,153,'2026-11-19T15:00:00Z'), ('${R3}',1,154,'2026-11-20T15:00:00Z');
+  ('${RX}',1,155,'2026-11-19T15:00:00Z'), ('${R3}',1,156,'2026-11-20T15:00:00Z');
 INSERT INTO race_simulation_runs VALUES
   ('${R2}',1,'["${p1}","${r(6)}"]'),
   ('${RU}',1,'["${r(5)}", 7]');
@@ -228,7 +228,9 @@ test("#7982 oracle: other dates (next race date, the division's last race date, 
   // The division's last race date: its race days run on to the end of the season's axis.
   const last = await compare(db, DATE_LAST);
   const days = last.newCtx.gameDaysByDivision.get(D1);
-  assert.ok(days.length > 1 && days[0] === 154, "last race date extends past today's race day");
+  // #8719: the extension counts under the per-date cap, so the fixture's last date has
+  // room for it (today's race day plus the empty days to the axis end).
+  assert.ok(days.length > 1 && days[0] === 156, "last race date extends past today's race day");
   // On a bridge date the old loader gives every team's division the bridge days; the press
   // reads only its own division, which must match.
   const { oldCtx, newCtx } = await compare(db, DATE_BRIDGE, { wholeCalendar: false });
@@ -249,6 +251,26 @@ test("#7982 oracle: no own entries and autopick off; first race date of a divisi
     DELETE FROM race_stage_schedule WHERE race_id IN ('${R0}') OR (race_id = '${R1}' AND stage_number = 1);`);
   const { newCtx } = await compare(db, DATE_A);
   assert.ok(newCtx.gameDaysByDivision.get(D1)?.length > 2, "first race date takes the race days in front of today");
+});
+
+// #8719 (S6, design A): a date whose span holds one race day more than the date contract.
+// The sweep's reader (loadTrainingDateContext + loadDayCloseSpans) and the press's reader
+// (the RPC bundle) must both keep the latest race days and skip the first, empty one.
+test("#8719 oracle: a date with one race day too many gives sweep and press the same latest days", async (t) => {
+  const db = await database(t);
+  // The division's last race day before DATE_A becomes 25, so DATE_A spans 26..31: six
+  // race days, of which 26 has no stage on the date.
+  await db.exec(`UPDATE race_stage_schedule SET game_day = 25 WHERE race_id = '${R1}' AND stage_number = 1`);
+  const { oldCtx, newCtx } = await compare(db, DATE_A);
+  assert.deepEqual(oldCtx.gameDaysByDivision.get(D1), [27, 28, 29, 30, 31], "sweep keeps the latest race days");
+  assert.deepEqual(newCtx.gameDaysByDivision.get(D1), [27, 28, 29, 30, 31], "press keeps the same race days");
+});
+
+test("#8719 oracle: a date that already fits the contract is unchanged", async (t) => {
+  const db = await database(t);
+  const { oldCtx, newCtx } = await compare(db, DATE_A);
+  assert.deepEqual(oldCtx.gameDaysByDivision.get(D1), [27, 28, 29, 30, 31]);
+  assert.deepEqual(newCtx.gameDaysByDivision.get(D1), [27, 28, 29, 30, 31]);
 });
 
 test("#7982: the function is read-only, service-only, SECURITY INVOKER with a locked search_path", async (t) => {

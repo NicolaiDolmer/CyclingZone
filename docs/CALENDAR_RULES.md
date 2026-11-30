@@ -232,6 +232,18 @@ Bindingen bærer allerede den nye ordlyd: `race_entry_days_rebuild()` binder ryt
 
 **Synkroniserede etapeløbs-blokke (R13) er afvist med tal og fjernet fra koden.** Antallet af samtidige etapeløb skal gå op i divisionens etaper pr. dato; kun D2 kan det. Målt 19/9: D1 fandt ingen lovlig pakning, D3 faldt til 27,3 % og D4 til 35,5 % mod overlap-gulvet på 40 %. Med den jævne fordeling er etapeløbs-kæden ikke længere et problem der skal løses i søgningen. Detaljer: [`2026-09-19-5267-proevepakning.md`](audits/2026-09-19-5267-proevepakning.md) §3.
 
+#### 1e-c. Træningens dato-kontrakt dømmer kalenderen fra S6 ([#8914](https://github.com/NicolaiDolmer/CyclingZone/issues/8914), ejer 30/11)
+
+Træningen afregner højst **5 træningsdage pr. kalenderdato** (dato-loftet, [`TRAINING_RULES.md` §13.3b](TRAINING_RULES.md)). En kalender med flere løbsdage end datoer × 5 mister derfor de overskydende løbsdage: datoens første løbsdage uden etape springes over (S6: 135 trænede løbsdage af 140, ejer-godkendt design A 30/11). Ville en oversprunget løbsdag have en etape, fejler træningen højt (`TrainingDateSpanError`) i stedet for at droppe den.
+
+Fra S6 (`trainingDateContractApplies`) dømmer kalendervagten (`backend/lib/trainingCalendarGuard8914.js`) den planlagte seniorkalender med samme regel som sweepen:
+
+- hver dato giver præcis 5 træningsdage (`cardinality`);
+- ingen løbsdag med etape springes over (`stage_day_dropped`, gælder også ungdommen);
+- ingen seniorpulje mangler etape på en dato inde i sæsonen (`no_span`).
+
+`tierCalendarMaterializer.js` nægter `--apply` ved brud (tørkørslen viser dem), og den gyldne kalender-diff dømmer med `--season N` efter samme prædikat; S3-S5 måles, men dømmes ikke. Morgendagens dato prøves desuden hver time af et read-only varsel (cron `training-date-forecast`), der alarmerer Sentry og Discord-ops dagen før. Kompensation for S6's 5 løbsdage er ikke besluttet (afgøres efter 4/12).
+
 ### 1f. Hvilke puljer får en kalender fra S4, og truppernes egen kalender ([#5644](https://github.com/NicolaiDolmer/CyclingZone/issues/5644), ejer 24/9)
 
 **Seniorpyramiden er 1/2/4/4 fra S4** ([#4592](https://github.com/NicolaiDolmer/CyclingZone/issues/4592), ejer 24/9): *"D4 går fra 8 til 4 puljer, fyldes med AI-hold fra start og har løb fra dag ét."* Derfor:

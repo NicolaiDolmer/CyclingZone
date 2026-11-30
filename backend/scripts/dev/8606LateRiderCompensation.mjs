@@ -124,20 +124,31 @@ export function buildDevelopmentContexts({ riderIds, ticks = [], model }) {
   return contexts;
 }
 
-/** Read-only: the engine's loaders for every listed date, in the engine's order (strict reads). */
-export async function loadDevelopmentModel(supabase, { dates, riderIds, riders, abilityRows }) {
+/**
+ * Read-only: the engine's loaders for every listed date, in the engine's order (strict reads).
+ * #8910: every setting read here must be bound by the source hash, so the payload cannot be
+ * applied on top of a model that changed after the dry-run. The app_config keys, private_config
+ * keys and tables are locked against training_compensation_6061_source_hashes in
+ * compensation6061Migration.test.mjs.
+ */
+export async function loadDevelopmentModel(supabase, { dates, riderIds, riders, abilityRows, now = Date.now }) {
   const capPerDateOn = await readConditionWriterFlag(supabase, ABILITY_CAP_PER_DATE_FLAG_KEY);
   const [developmentScoreB, raceCatchUp] = await Promise.all([
     loadDevelopmentScoreB({ supabase, strict: true, capPerDateOn }),
     loadRaceCatchUp({ supabase, strict: true, capPerDateOn }),
   ]);
-  const curveB = await loadDevelopmentCurveB({ supabase, strict: true });
+  // #8910: Udviklingsscore B and catch-up take their parameters from the process environment,
+  // which no database hash can bind. Refuse instead of computing a payload from unbound inputs.
+  if (developmentScoreB || raceCatchUp) {
+    throw new Error('Udviklingsscore B or catch-up is active; its parameters come from the environment and are not bound by the source hash. Compensation refuses to run');
+  }
+  const curveB = await loadDevelopmentCurveB({ supabase, strict: true, now });
   // Read the ignition stamp only (the engine's ensureCurveBIgnition would write a missing one).
   const ignitedOn = curveB ? await readCurveBIgnitedOn(supabase, { strict: true }) : null;
   const curveBTransitionByRider = {};
   const xpByDate = {};
   for (const date of dates) {
-    xpByDate[date] = await loadDevelopmentXp({ supabase, tickDate: date, strict: true, developmentScoreB, raceCatchUp });
+    xpByDate[date] = await loadDevelopmentXp({ supabase, tickDate: date, strict: true, developmentScoreB, raceCatchUp, now });
     const transition = curveB ? curveBTransitionForDate({ ignitedOn, tickDate: date }) : null;
     if (!transition) continue;
     const roster = await loadCurveBTransitionRoster(supabase, { transition, riderIds, strict: true });

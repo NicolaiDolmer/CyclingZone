@@ -1882,3 +1882,30 @@ test("#6367 gate: en pulje der vaagner i S5 med roed gate faar INGEN kalender (r
   );
   assert.equal(writtenRows(sb), 0);
 });
+
+// #8914 (ejer 30/11): traeningens dato-kontrakt er BLOKERENDE i generatoren for saesoner der
+// traener paa den (fra TRAINING_DATE_CONTRACT_FIRST_SEASON). Den syntetiske tier 3-kalender her
+// er pakket uden kontrakten, saa den har datoer med faerre loebsdage end kontrakten: apply skal
+// naegte FOER foerste insert, dry-run skal rapportere bruddet, og en saeson uden nummer er uroert.
+test("#8914 gate: dato-kontrakten naegter apply af en seniorsaeson der ikke passer; dry-run rapporterer", async () => {
+  const state = () => ({
+    league_divisions: [{ id: 4, tier: 3, pool_index: 0, label: "Division 3 — A" }, { id: 5, tier: 3, pool_index: 1, label: "Division 3 — B" }],
+    teams: [mgrTeam("a1", 4), mgrTeam("b1", 5)],
+    race_pool: fullCatalog(),
+  });
+  const args = { seasonId: "s6", seasonStartDate: "2026-06-22", from: FROM, tiers: [3], ...LEGACY_MIX };
+
+  const dry = await materializeTierCalendars({ supabase: makeSupabase(state()), ...args, seasonNumber: 6, dryRun: true });
+  assert.equal(dry.trainingCalendarFit?.ok, false, "dry-run skal doemme kontrakten for saeson 6");
+  assert.ok(dry.trainingCalendarFit.breachCount > 0);
+
+  const sb = makeSupabase(state());
+  await assert.rejects(
+    () => materializeTierCalendars({ supabase: sb, ...args, seasonNumber: 6, dryRun: false }),
+    /training date contract violated \(apply refused, #8914\)/,
+  );
+  assert.equal(writtenRows(sb), 0, "intet maa vaere skrevet");
+
+  const legacy = await materializeTierCalendars({ supabase: makeSupabase(state()), ...args, dryRun: true });
+  assert.equal(legacy.trainingCalendarFit, undefined, "en saeson uden kendt nummer doemmes ikke");
+});
