@@ -8,7 +8,7 @@ import {
   textsForJsonLines,
   parseAddedLines,
   pickBlocking,
-  parseBasePaths,
+  parseChangedPaths,
 } from "./tone-check-slop.mjs";
 
 const cfg = loadPatterns(
@@ -140,7 +140,7 @@ test("pickBlocking: eksisterende slop i en redigeret linje blokerer ikke", () =>
   assert.deepEqual(pickBlocking([f(3, "en-mirror-slogan")], [f(3, "en-mirror-slogan")], added), []);
 });
 
-test("parseBasePaths: omdoebte filer laeses under den gamle sti, nye filer springes over", () => {
+test("parseChangedPaths: omdoebte filer taeller under gammel sti paa base og ny sti nu", () => {
   const ns = [
     "M\tfrontend/public/locales/da/help.json",
     "R100\tfrontend/public/locales/en/old.json\tfrontend/public/locales/en/new.json",
@@ -148,11 +148,18 @@ test("parseBasePaths: omdoebte filer laeses under den gamle sti, nye filer sprin
     "D\tmarketing/locales/da/landing.json",
     "M\tfrontend/src/pages/Other.jsx",
   ].join("\n");
-  assert.deepEqual(parseBasePaths(ns), [
-    "frontend/public/locales/da/help.json",
-    "frontend/public/locales/en/old.json",
-    "marketing/locales/da/landing.json",
-  ]);
+  assert.deepEqual(parseChangedPaths(ns), {
+    basePaths: [
+      "frontend/public/locales/da/help.json",
+      "frontend/public/locales/en/old.json",
+      "marketing/locales/da/landing.json",
+    ],
+    currentPaths: [
+      "frontend/public/locales/da/help.json",
+      "frontend/public/locales/en/new.json",
+      "frontend/public/locales/en/brand-new-file.json",
+    ],
+  });
 });
 
 test("pickBlocking: tekst flyttet til en anden fil blokerer ikke", () => {
@@ -160,4 +167,29 @@ test("pickBlocking: tekst flyttet til en anden fil blokerer ikke", () => {
   const current = [{ file: "new.json", line: 4, id: "da-helt-ny" }];
   const base = [{ file: "old.json", line: 9, id: "da-helt-ny" }];
   assert.deepEqual(pickBlocking(current, base, added), []);
+});
+
+test("to forekomster af samme moenster i en linje giver to fund", () => {
+  const found = scanSource('const s = "A brand new race film. A brand new training page.";', "x.js", cfg);
+  assert.deepEqual(ids(found), ["en-brand-new", "en-brand-new"]);
+});
+
+test("pickBlocking: en ekstra forekomst i en linje, der allerede havde moenstret, blokerer", () => {
+  const f = (id) => ({ file: "p.js", line: 7, id });
+  const added = new Map([["p.js", new Set([7])]]);
+  const current = [f("en-brand-new"), f("en-brand-new")];
+  const base = [f("en-brand-new")];
+  assert.equal(pickBlocking(current, base, added).length, 2);
+});
+
+test("pickBlocking: ren omdoebning opvejer ikke ny slop i en anden fil", () => {
+  // Omdoebt fil (ingen hunks) taeller nu paa begge sider: 1 paa base, 1 nu.
+  // Ny forekomst i help.json giver 2 mod 1, saa den blokerer.
+  const added = new Map([["help.json", new Set([3])]]);
+  const current = [
+    { file: "new.json", line: 9, id: "en-brand-new" },
+    { file: "help.json", line: 3, id: "en-brand-new" },
+  ];
+  const base = [{ file: "old.json", line: 9, id: "en-brand-new" }];
+  assert.deepEqual(pickBlocking(current, base, added), [{ file: "help.json", line: 3, id: "en-brand-new" }]);
 });

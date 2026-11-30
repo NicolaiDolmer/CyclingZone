@@ -56,7 +56,7 @@ export function loadPatterns(raw) {
     }
     if (seen.has(p.id)) throw new Error(`tone-slop-patterns: dublet-id ${p.id}`);
     seen.add(p.id);
-    return { ...p, re: new RegExp(p.regex, "iu") };
+    return { ...p, re: new RegExp(p.regex, "giu") };
   });
   return { patterns, allow: data.allow ?? [] };
 }
@@ -128,8 +128,11 @@ export function findSlop(texts, file, { patterns, allow }) {
   for (const { line, text } of texts) {
     if (allowed.some((a) => text.includes(a.contains))) continue;
     for (const p of patterns) {
-      const m = text.match(p.re);
-      if (m) found.push({ file, line, id: p.id, match: m[0], why: p.why, suggestion: p.suggestion, text });
+      // Hver forekomst er et fund, saa en ekstra forekomst i en linje, der
+      // allerede havde moenstret, faar antallet til at stige.
+      for (const m of text.matchAll(p.re)) {
+        found.push({ file, line, id: p.id, match: m[0], why: p.why, suggestion: p.suggestion, text });
+      }
     }
   }
   return found;
@@ -195,21 +198,34 @@ function gitAddedLines(base) {
   return parseAddedLines(diff);
 }
 
-// Stier paa base-siden for alle aendrede/omdoebte/slettede spillertekst-filer.
-// Omdoebte filer laeses under deres GAMLE sti, saa flyttet tekst ikke ser ny ud.
-export function parseBasePaths(nameStatus) {
-  const paths = [];
+// Aendrede spillertekst-filer paa hver side af sammenligningen. En omdoebt
+// fil taeller under sin GAMLE sti paa base og sin NYE sti nu, ogsaa ved en ren
+// omdoebning uden hunks, saa dens eksisterende fund hverken ser nye ud eller
+// kan opveje ny slop andre steder. Slettede filer taeller kun paa base.
+export function parseChangedPaths(nameStatus) {
+  const basePaths = [];
+  const currentPaths = [];
   for (const line of nameStatus.split("\n")) {
     const parts = line.split("\t");
     const status = parts[0]?.[0];
-    if (!status || status === "A") continue;
-    paths.push(parts[1]);
+    if (!status) continue;
+    if (status === "R" || status === "C") {
+      if (status === "R") basePaths.push(parts[1]);
+      currentPaths.push(parts[2]);
+    } else if (status === "A") {
+      currentPaths.push(parts[1]);
+    } else if (status === "D") {
+      basePaths.push(parts[1]);
+    } else {
+      basePaths.push(parts[1]);
+      currentPaths.push(parts[1]);
+    }
   }
-  return paths.filter(isTarget);
+  return { basePaths: basePaths.filter(isTarget), currentPaths: currentPaths.filter(isTarget) };
 }
 
-function gitBasePaths(base) {
-  return parseBasePaths(git(["diff", "--name-status", "-M", base, "HEAD", "--", ...PATHSPECS]));
+function gitChangedPaths(base) {
+  return parseChangedPaths(git(["diff", "--name-status", "-M", base, "HEAD", "--", ...PATHSPECS]));
 }
 
 function gitShow(base, file) {
@@ -307,12 +323,14 @@ function main(argv) {
 
   const base = resolveBase(baseRef);
   const added = gitAddedLines(base);
+  const { basePaths, currentPaths } = gitChangedPaths(base);
   const baseFindings = [];
-  for (const f of gitBasePaths(base)) {
+  for (const f of basePaths) {
     const src = gitShow(base, f);
     if (src !== null) baseFindings.push(...scanSource(src, f, cfg));
   }
-  const blocking = pickBlocking(all.filter((f) => added.has(f.file)), baseFindings, added);
+  const changed = new Set(currentPaths);
+  const blocking = pickBlocking(all.filter((f) => changed.has(f.file)), baseFindings, added);
   const existing = all.length - blocking.length;
 
   if (blocking.length) {
