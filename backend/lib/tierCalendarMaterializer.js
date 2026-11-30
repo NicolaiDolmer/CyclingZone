@@ -55,6 +55,12 @@ import {
   loadS5Benchmark, loadMotorGapFile, DEFAULT_MOTOR_STUB_PATH,
 } from "./s5BenchmarkGate.js";
 
+// #8914: traeningens dato-kontrakt (5 loebsdage pr. dato) doemt paa den planlagte kalender.
+import {
+  checkTrainingCalendarFit, guardDivisionsFromPools, formatTrainingCalendarBreaches, trainingDateContractApplies,
+} from "./trainingCalendarGuard8914.js";
+import { resolveCalendarRaceDayTarget } from "./trainingRaceDayTick.js";
+
 export { TIER_CLASS_WHITELIST };
 
 /**
@@ -1215,6 +1221,28 @@ export async function materializeTierCalendars({
   // Et udsnit af saesonen (en del af divisionerne, eller en trup) doemmes med scope "partial".
   const liveTiers = new Set(pools.filter((p) => p.retiredAt == null).map((p) => p.tier));
   const fullSeason = isSenior && [...liveTiers].every((t) => targetTiers.has(t));
+  // #8914 (ejer 30/11): traeningens dato-kontrakt, BLOKERENDE paa hele seniorsaesonen.
+  // Vagten simulerer aftenens sweep dato for dato med samme regel som sweepen
+  // (trainingCalendarGuard8914.js). Kun naar hele senioren planlaegges: et udsnit (en
+  // pulje der aktiveres midt i saesonen, en trup) har ingen fuld akse at doemme. Og kun
+  // for saesoner der traener paa kontrakten (TRAINING_DATE_CONTRACT_FIRST_SEASON).
+  if (fullSeason && trainingDateContractApplies(resolvedSeasonNumber)) {
+    const trainingFit = checkTrainingCalendarFit({
+      divisions: guardDivisionsFromPools(preparedTiers.flatMap((p) => p.tierPlan.pools ?? [])),
+      raceDaysPerSeason: resolveCalendarRaceDayTarget({ seasonNumber: resolvedSeasonNumber }),
+    });
+    summary.trainingCalendarFit = {
+      ok: trainingFit.ok, breachCount: trainingFit.breaches.length,
+      breaches: formatTrainingCalendarBreaches(trainingFit, 20),
+      perDateSkippedCount: trainingFit.perDateSkippedGameDays.length,
+    };
+    // `log` er typet som 0-arg af sin default (() => {}); kaldet her er en ops-linje.
+    const logLine = /** @type {(line: string) => void} */ (log);
+    if (!trainingFit.ok) for (const line of formatTrainingCalendarBreaches(trainingFit)) logLine(`  #8914 ${line}`);
+    if (!dryRun && !trainingFit.ok) {
+      throw new Error(`training date contract violated (apply refused, #8914): ${formatTrainingCalendarBreaches(trainingFit).join(" · ")}`);
+    }
+  }
   const s5 = runS5BenchmarkGateForPlan({
     plan: { planTiers: preparedTiers.map((p) => p.tierPlan), archetypeByPoolRace },
     seasonNumber: resolvedSeasonNumber,
