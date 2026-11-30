@@ -1,12 +1,12 @@
 // #7947 · Kontakten training_w1_v2: Program-fanen efter ejerens W1-design 26/11
 // (ugeplanen foerst, "Plan for" med Alle ryttere, egen Grupper-fane, indsats som tre knapper).
-// Gaelder kun sammen med training_page_r5. Svaret evalueres server-side (GET /api/feature-flags,
-// binaert: kun "on" taender). Fejl eller manglende svar = off, saa Program ser ud som i dag.
+// Gaelder kun sammen med training_page_r5. Svaret evalueres server-side (GET /api/feature-flags):
+// "on" taender for alle, "beta" kun for beta-testere (ejer 30/11). Fejl eller manglende svar = off.
 import { useEffect, useState } from "react";
 
 export const TRAINING_W1_V2_FLAG_KEY = "training_w1_v2";
 
-/** Kun et eksplicit true taender; alt andet (manglende noegle, fejl, "beta") er off. */
+/** Kun et eksplicit true fra serveren taender; alt andet (manglende noegle, fejl) er off. */
 export function trainingW1V2On(flags: Record<string, unknown> | null | undefined): boolean {
   return flags?.[TRAINING_W1_V2_FLAG_KEY] === true;
 }
