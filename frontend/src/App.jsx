@@ -43,10 +43,11 @@ function ManagerShell({ session }) {
   const [gated] = useState(() => Boolean(viewerId)
     && isNewAccount(confirmedAt, Date.now())
     && !hasTeamReadyMarker(safeLocalStorage(), viewerId));
-  if (!gated) return <Layout viewerId={viewerId} />;
+  const layout = <Layout viewerId={session?.user?.id} />;
+  if (!gated) return layout;
   return (
     <TeamReadyGate viewerId={viewerId} accountCreatedAt={confirmedAt}>
-      <Layout viewerId={viewerId} />
+      {layout}
     </TeamReadyGate>
   );
 }
