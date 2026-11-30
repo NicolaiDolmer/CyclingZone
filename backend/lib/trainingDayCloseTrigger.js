@@ -58,6 +58,7 @@ import { isTrainingConditionPerDateEnabled } from './trainingDateConditionFlag.j
 import { isLegacyCalendarTickTeam, runNormalizedTrainingDateSweep } from './trainingDateClose.js';
 import { isCalendarTickAiOnly } from './trainingCalendarTickFlag.js'; // #6110 ejer 19/11
 import { startRaceSessionSettlementAfterStages } from './trainingSettleRaceSession7982.js';
+import { captureException as sentryCapture } from "./sentry.js"; // #8914
 
 /**
  * Fjern den indlejrede `races`-join fra etape-rækkerne, så resten af filen ser
@@ -231,12 +232,15 @@ let sweepRunning = false;
 let lastCompletedDate = null;
 // #4848: off-season logges ÉN gang pr. dansk dato (se runTrainingDayCloseSweep).
 let lastOffSeasonLogDate = null;
+// #8914: dato-loftets spring logges én gang pr. (dato, indhold) (makeLoggedDayCloseSpanLoader).
+let lastPerDateSkipLogKey = null;
 
 /** Kun til test: nulstil overlap-guard, dags-claim og off-season-loggen. */
 export function __resetTrainingDayCloseStateForTests() {
   sweepRunning = false;
   lastCompletedDate = null;
   lastOffSeasonLogDate = null;
+  lastPerDateSkipLogKey = null;
 }
 
 /** Kun til test/ops: er en sweep i gang lige nu? */
@@ -655,6 +659,33 @@ export async function loadDayCloseSpans({
 }
 
 /**
+ * #8914 (Fables fund): sweepens loader med en synlig linje naar design A's dato-loft
+ * springer en loebsdag uden etape over (`perDateSkippedGameDays`). Samme spaend som
+ * `loadDayCloseSpans`; kun loggen er ny. Een linje pr. (dato, indhold) pr. proces
+ * (modul-tilstand): sweepen spoerger hvert 5. minut, og samme spring maa ikke fylde
+ * loggen. ASCII-only: ops-log.
+ */
+export function makeLoggedDayCloseSpanLoader({ logger = console, load = loadDayCloseSpans } = {}) {
+  return async (args) => {
+    const spans = await load(args);
+    const skipped = [...(spans ?? new Map())]
+      .filter(([, span]) => span?.perDateSkippedGameDays?.length)
+      .map(([divisionId, span]) => `${divisionId}:${span.perDateSkippedGameDays.join("/")}`)
+      .sort();
+    if (skipped.length) {
+      const key = `${args?.dayStart?.toISOString?.() ?? "?"}|${skipped.join(",")}`;
+      if (key !== lastPerDateSkipLogKey) {
+        lastPerDateSkipLogKey = key;
+        logger.warn?.(
+          `  Traenings-lukning: dato-loftet (${MAX_TRAINING_DAYS_PER_DATE} pr. dato) sprang loebsdag(e) uden etape over i ${skipped.length} division(er): ${skipped.slice(0, 20).join(", ")}`,
+        );
+      }
+    }
+    return spans;
+  };
+}
+
+/**
  * PUR: hvad skal koeres, for hvem?
  *
  * Bygger den fulde arbejdsliste FOER foerste write, saa kapaciteten (G6) kan maales
@@ -729,6 +760,7 @@ export function buildSweepPlan({
  */
 export async function resolveDayCloseStatus({
   supabase, seasonId, now = new Date(), divisionId = null, seasonNumber = undefined, includeStages = false,
+  captureExceptionFn = sentryCapture,
 }) {
   const empty = { closed: false, reason: "unknown", gameDays: [], pending: 0 };
   if (!supabase?.from || !seasonId) return { ...empty, reason: "bad_args" };
@@ -805,11 +837,44 @@ export async function resolveDayCloseStatus({
       return { closed: false, reason: "awaiting_finalization", gameDays, pending: pending.length, ...stageContext };
     }
     return { closed: true, reason: "closed", gameDays, pending: 0, ...stageContext };
-  } catch {
+  } catch (err) {
     // best-effort: en netvaerks-/synkron fejl maa ALDRIG kunne AABNE knappen eller
     // sweepen. En ukendt tilstand svarer "ikke lukket"; naeste cron-tick (5 min)
-    // spoerger igen. Fejlen er derfor selv-helbredende og ikke Sentry-vaerdig.
+    // spoerger igen. #8914 (Fables fund): fejlen sluges ikke laengere tavst. En
+    // `TrainingDateSpanError` heler ikke sig selv (kalenderen er forkert), og S6 viste,
+    // at knappen kan staa lukket for alle uden spor. Den gaar til Sentry, droslet pr.
+    // besked, fordi status-opslaget koeres ved hver sidevisning.
+    captureDayCloseStatusError(err, { seasonId, divisionId }, captureExceptionFn);
+    // Samme `reason` som foer: fladerne kender kun "exception" (ingen ny spillertekst).
     return { ...empty, reason: "exception" };
+  }
+}
+
+/** #8914: hoejst én Sentry-capture pr. fejlbesked pr. interval (status-opslaget er hyppigt). */
+export const DAY_CLOSE_STATUS_CAPTURE_INTERVAL_MS = 10 * 60 * 1000;
+const dayCloseStatusCapturedAt = new Map();
+
+/** Kun til test: nulstil drosslingen af status-opslagets Sentry-captures. */
+export function __resetDayCloseStatusCaptureForTests() {
+  dayCloseStatusCapturedAt.clear();
+}
+
+function captureDayCloseStatusError(err, { seasonId, divisionId }, captureExceptionFn, nowMs = Date.now()) {
+  if (typeof captureExceptionFn !== "function") return;
+  const key = `${err?.code ?? err?.name ?? "Error"}|${err?.message ?? ""}`;
+  const last = dayCloseStatusCapturedAt.get(key);
+  if (last !== undefined && nowMs - last < DAY_CLOSE_STATUS_CAPTURE_INTERVAL_MS) return;
+  dayCloseStatusCapturedAt.set(key, nowMs);
+  if (dayCloseStatusCapturedAt.size > 200) dayCloseStatusCapturedAt.delete(dayCloseStatusCapturedAt.keys().next().value);
+  try {
+    captureExceptionFn(err instanceof Error ? err : new Error(String(err)), {
+      tags: { area: "training-day-close-status", code: err?.code ?? "exception" },
+      fingerprint: ["training-day-close-status", err?.code ?? err?.name ?? "exception"],
+      seasonId, divisionId,
+    });
+  } catch {
+    // best-effort: en fejlende alarm maa aldrig vaelte status-opslaget (fail-safe svaret
+    // er allerede bestemt).
   }
 }
 
@@ -876,7 +941,7 @@ async function runTrainingDayCloseSweepGuarded({
   if (await isTrainingConditionPerDateEnabled(supabase)) {
     if (!await isDailyTrainingEnabled(supabase)) return { ran: false, skipped: 'daily_training_off' };
     const teamConcurrency = await resolveTeamConcurrency(supabase);
-    return await runNormalized({ supabase, now, runDay, onAlarm, logger, loadDaySpans: loadDayCloseSpans, teamConcurrency,
+    return await runNormalized({ supabase, now, runDay, onAlarm, logger, loadDaySpans: makeLoggedDayCloseSpanLoader({ logger }), teamConcurrency,
       loadLegacyRuns: loadLegacyRunBlockingTeamIds });
   }
 
@@ -959,7 +1024,7 @@ async function runTrainingDayCloseSweepGuarded({
     // og den sidste forlaenges til aksens sidste loebsdag (kalenderens eget saesonmaal
     // - 1), saa hver division ender paa PRAECIS maalet (140) tickede loebsdage. En
     // saeson uden eget maal i kalenderen forlaenges ikke (resolveCalendarRaceDayTarget).
-    const spansByDivision = await loadDayCloseSpans({
+    const spansByDivision = await makeLoggedDayCloseSpanLoader({ logger })({
       supabase, raceRows, todaysStages, dayStart, dayEnd,
       raceDaysPerSeason: () => resolveCalendarRaceDayTarget({ seasonNumber: season.number }),
     });

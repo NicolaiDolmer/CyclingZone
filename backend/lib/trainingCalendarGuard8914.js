@@ -25,14 +25,30 @@
 // Datoer hvor design A springer en loebsdag UDEN etape over, er IKKE et brud (ejer-
 // beslutning 30/11); de taelles i `perDateSkippedGameDays`, saa de kan ses.
 //
-// Ren: ingen DB, intet ur, ingen fil-I/O. Ops-tekst, ingen spillertekst.
+// Vagten er ren (ingen DB, intet ur, ingen fil-I/O). Det daglige varsel for morgendagens
+// dato (dryRunTomorrowTrainingDate, punkt 4) er READ-ONLY I/O. Ops-tekst, ingen spillertekst.
 // Refs #8914 #8719
 // ============================================================
 
 import {
-  gameDaySpansByDivision, TrainingDateSpanError, MAX_TRAINING_DAYS_PER_DATE, NO_PRIOR_GAME_DAY,
+  gameDaySpansByDivision, loadDayCloseSpans, TrainingDateSpanError, MAX_TRAINING_DAYS_PER_DATE, NO_PRIOR_GAME_DAY,
 } from "./trainingDayCloseTrigger.js";
-import { copenhagenDateString } from "./copenhagenTime.js";
+import { copenhagenDateString, copenhagenMidnightUTC } from "./copenhagenTime.js";
+import { resolveCalendarRaceDayTarget } from "./trainingRaceDayTick.js";
+
+/**
+ * Foerste saeson vagten DOEMMER i kalendergeneratoren. S6 er den foerste saeson, hvis
+ * traening koerer paa dato-kontrakten (Maade B, #8719); aeldre saesoners kalendere er
+ * pakket foer kontrakten fandtes og kan ikke opfylde den. En saeson uden kendt nummer
+ * doemmes ikke (generatoren kender da heller ikke saesonens profil-model).
+ */
+export const TRAINING_DATE_CONTRACT_FIRST_SEASON = 6;
+
+/** Skal kalenderen for denne saeson opfylde traeningens dato-kontrakt? */
+export function trainingDateContractApplies(seasonNumber) {
+  const n = seasonNumber === null || seasonNumber === undefined ? NaN : Number(seasonNumber);
+  return Number.isSafeInteger(n) && n >= TRAINING_DATE_CONTRACT_FIRST_SEASON;
+}
 
 /**
  * @typedef {{divisionId: string, requireTrainingEveryDate?: boolean,
@@ -163,6 +179,102 @@ export function guardDivisionsFromGoldenSnapshot(snapshot) {
     requireTrainingEveryDate: true,
     dates: (t.dage ?? []).map((dag) => ({ date: String(dag.dato), gameDays: (dag.etaper ?? []).map((e) => Number(e.game_day)) })),
   }));
+}
+
+// ─── #8914 punkt 4: dagligt varsel for MORGENDAGENS traeningsdato ─────────────
+
+/**
+ * I/O, READ-ONLY: proev morgendagens traeningsdato af, som aftenens sweep vil se den, uden
+ * at skrive noget. Samme loader som sweepen og "Traen nu" (`loadDayCloseSpans`), saa et
+ * `TrainingDateSpanError` her er praecis det sweepen vil kaste i morgen aften. Derudover
+ * doemmes dato-kontrakten for divisioner med hold (seniorpuljerne): et spaend med et
+ * andet antal loebsdage end kontrakten afvises af dato-registreringen, og en division
+ * uden etaper paa en saesondato faar intet spaend.
+ *
+ * Kaster ved query-fejl (kalderen sender dem til Sentry); svaret er ellers altid
+ * defineret.
+ *
+ * @param {{supabase: object, now?: Date, maxPerDate?: number}} args
+ * @returns {Promise<{ran: boolean, skipped?: string, tickDate: string, seasonNumber?: number|null,
+ *   divisionsChecked?: number, breaches: GuardBreach[], perDateSkippedGameDays: Array<{divisionId: string, gameDays: number[]}>}>}
+ */
+export async function dryRunTomorrowTrainingDate({ supabase, now = new Date(), maxPerDate = MAX_TRAINING_DAYS_PER_DATE } = {}) {
+  const todayStart = copenhagenMidnightUTC(now);
+  // Naeste danske doegn, DST-robust: +36 t lander altid paa naeste dato.
+  const dayStart = copenhagenMidnightUTC(new Date(todayStart.getTime() + 36 * 3600 * 1000));
+  const dayEnd = copenhagenMidnightUTC(new Date(dayStart.getTime() + 36 * 3600 * 1000));
+  const tickDate = copenhagenDateString(dayStart);
+  const empty = { tickDate, breaches: [], perDateSkippedGameDays: [] };
+
+  const { data: season, error: seasonError } = await supabase
+    .from("seasons").select("id, number").eq("status", "active").maybeSingle();
+  if (seasonError) throw new Error(`seasons: ${seasonError.message}`);
+  if (!season) return { ran: false, skipped: "no_active_season", ...empty };
+
+  const { data: races, error: racesError } = await supabase
+    .from("races").select("id, league_division_id").eq("season_id", season.id);
+  if (racesError) throw new Error(`races: ${racesError.message}`);
+  const raceRows = races ?? [];
+  if (!raceRows.length) return { ran: false, skipped: "no_races", seasonNumber: season.number ?? null, ...empty };
+  const raceIds = new Set(raceRows.map((r) => r.id));
+
+  // pagination-safe: saeson + ét dansk kalenderdoegn (samme afgraensning som sweepen).
+  const { data: stageRows, error: stageError } = await supabase
+    .from("race_stage_schedule") // pagination-safe: season + one Danish calendar day, well below 1000 stages.
+    .select("race_id, stage_number, game_day, scheduled_at, races!inner(season_id)")
+    .eq("races.season_id", season.id)
+    .gte("scheduled_at", dayStart.toISOString())
+    .lt("scheduled_at", dayEnd.toISOString());
+  if (stageError) throw new Error(`race_stage_schedule: ${stageError.message}`);
+  const todaysStages = (stageRows ?? []).filter((row) => raceIds.has(row.race_id));
+  if (!todaysStages.length) return { ran: true, skipped: "no_stages_tomorrow", seasonNumber: season.number ?? null, divisionsChecked: 0, ...empty };
+
+  const breaches = [];
+  let spans;
+  try {
+    spans = await loadDayCloseSpans({
+      supabase, raceRows, todaysStages, dayStart, dayEnd,
+      raceDaysPerSeason: () => resolveCalendarRaceDayTarget({ seasonNumber: season.number }),
+    });
+  } catch (err) {
+    if (!(err instanceof TrainingDateSpanError)) throw err;
+    // Sweepen ville kaste for HELE bestanden i morgen aften.
+    breaches.push({
+      divisionId: String(err.divisionId), date: tickDate, code: "stage_day_dropped", gameDays: err.droppedGameDays,
+      message: `division ${err.divisionId} ${tickDate}: ${err.message}`,
+    });
+    return { ran: true, tickDate, seasonNumber: season.number ?? null, divisionsChecked: 0, breaches, perDateSkippedGameDays: [] };
+  }
+
+  const perDateSkippedGameDays = [...spans]
+    .filter(([, span]) => span?.perDateSkippedGameDays?.length)
+    .map(([divisionId, span]) => ({ divisionId: String(divisionId), gameDays: span.perDateSkippedGameDays }));
+
+  let divisionsChecked = 0;
+  if (trainingDateContractApplies(season.number)) {
+    const { data: divisions, error: divisionsError } = await supabase
+      .from("league_divisions").select("id, squad");
+    if (divisionsError) throw new Error(`league_divisions: ${divisionsError.message}`);
+    // Kun puljer med hold traener paa divisionens akse: senioren (ungdomsgrupperne har
+    // ingen hold, se gameDaySpansByDivision-kalderne).
+    const senior = new Set((divisions ?? []).filter((d) => (d.squad ?? "senior") === "senior").map((d) => String(d.id)));
+    const seasonDivisions = new Set(raceRows.map((r) => r.league_division_id).filter((id) => id != null).map(String));
+    for (const divisionId of [...seasonDivisions].filter((id) => senior.has(id)).sort()) {
+      divisionsChecked += 1;
+      const span = spans.get(divisionId) ?? spans.get(Number(divisionId));
+      if (!span) {
+        breaches.push({ divisionId, date: tickDate, code: "no_span", message: `division ${divisionId} ${tickDate}: no stage, no training span` });
+        continue;
+      }
+      if (span.gameDays.length !== maxPerDate) {
+        breaches.push({
+          divisionId, date: tickDate, code: "cardinality", gameDays: span.gameDays,
+          message: `division ${divisionId} ${tickDate}: training span has ${span.gameDays.length} race day(s), the date contract requires ${maxPerDate}`,
+        });
+      }
+    }
+  }
+  return { ran: true, tickDate, seasonNumber: season.number ?? null, divisionsChecked, breaches, perDateSkippedGameDays };
 }
 
 /** Kompakt ops-linje pr. brud (til fejlbeskeder og rapporter). */

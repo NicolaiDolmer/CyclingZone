@@ -55,6 +55,12 @@ import {
   loadS5Benchmark, loadMotorGapFile, DEFAULT_MOTOR_STUB_PATH,
 } from "./s5BenchmarkGate.js";
 
+// #8914: traeningens dato-kontrakt (5 loebsdage pr. dato) doemt paa den planlagte kalender.
+import {
+  checkTrainingCalendarFit, guardDivisionsFromPools, formatTrainingCalendarBreaches, trainingDateContractApplies,
+} from "./trainingCalendarGuard8914.js";
+import { resolveCalendarRaceDayTarget } from "./trainingRaceDayTick.js";
+
 export { TIER_CLASS_WHITELIST };
 
 /**
@@ -1226,6 +1232,26 @@ export async function materializeTierCalendars({
     const shown = s5.blocking.slice(0, 10).join(" · ");
     const more = s5.blocking.length > 10 ? ` · ... og ${s5.blocking.length - 10} flere` : "";
     throw new Error(`S5 benchmark gate red (apply refused, #6367): ${s5.blocking.length} brud — ${shown}${more}`);
+  }
+  // #8914 (ejer 30/11): traeningens dato-kontrakt, BLOKERENDE paa hele seniorsaesonen.
+  // Vagten simulerer aftenens sweep dato for dato med samme regel som sweepen
+  // (trainingCalendarGuard8914.js). Kun naar hele senioren planlaegges: et udsnit (en
+  // pulje der aktiveres midt i saesonen, en trup) har ingen fuld akse at doemme. Og kun
+  // for saesoner der traener paa kontrakten (TRAINING_DATE_CONTRACT_FIRST_SEASON).
+  if (fullSeason && trainingDateContractApplies(resolvedSeasonNumber)) {
+    const trainingFit = checkTrainingCalendarFit({
+      divisions: guardDivisionsFromPools(preparedTiers.flatMap((p) => p.tierPlan.pools ?? [])),
+      raceDaysPerSeason: resolveCalendarRaceDayTarget({ seasonNumber: resolvedSeasonNumber }),
+    });
+    summary.trainingCalendarFit = {
+      ok: trainingFit.ok, breachCount: trainingFit.breaches.length,
+      breaches: formatTrainingCalendarBreaches(trainingFit, 20),
+      perDateSkippedCount: trainingFit.perDateSkippedGameDays.length,
+    };
+    if (!trainingFit.ok) for (const line of formatTrainingCalendarBreaches(trainingFit)) log(`  #8914 ${line}`);
+    if (!dryRun && !trainingFit.ok) {
+      throw new Error(`training date contract violated (apply refused, #8914): ${formatTrainingCalendarBreaches(trainingFit).join(" · ")}`);
+    }
   }
   // Apply-summary'en logges i admin-loggen (seasonTransition) og holdes kompakt.
   summary.s5Benchmark = dryRun
