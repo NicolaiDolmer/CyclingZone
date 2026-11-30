@@ -872,29 +872,40 @@ const S6_COPY = {
       cta: "Get your team ready for Season 6",
     },
     started: {
-      subjects: { a: "Season 6 is underway", b: "Pick your team for Season 6" },
-      preheader: "Your Season 6 calendar is ready. Pick your lineup for the next race.",
+      // #8396 ejer 30/11: the season began before mail 1 went out. One mail:
+      // the training page first, no caps early, the planning page as a card.
+      subjects: {
+        a: {
+          active: "Season 6 is underway",
+          dormant: "Your team is waiting in Season 6",
+          away: "A lot is new in Cycling Zone",
+        },
+        b: "No caps on training in Season 6",
+      },
+      preheader: "Training and development are rebuilt, and there are no caps anymore.",
       heading: "Season 6 is underway",
-      teamLine: (team, division) =>
-        division ? `${team || "Your team"} rides Season 6 in ${division}.` : `Here's how to get ${team || "your team"} racing.`,
+      teamLine: null,
       openings: {
-        active: "The new season has begun. I'd start with the calendar and get your team ready for its next race.",
-        dormant: "It's not too late to join in. Three steps get your team ready for its next race.",
-        away: "If you're coming back after a long break, I'd start with one race. Three steps get you there.",
+        active: "Training and development are rebuilt from the ground up. The biggest change: there are no caps anymore. What your riders train and race is what they become.",
+        dormant: "It's been a while since you were in. Training and development are rebuilt from the ground up. The biggest change: there are no caps anymore. What your riders train and race is what they become.",
+        away: "It's been a long time since you were in, and a lot is new. Training and development are rebuilt from the ground up. The biggest change: there are no caps anymore. What your riders train and race is what they become.",
       },
-      steps: {
-        default: [
-          "Open the calendar and find your division's next race.",
-          "Look at the route and decide which riders suit it.",
-          "Pick your lineup in Planning and save it.",
-        ],
-        away: [
-          "Log in and open the calendar.",
-          "Find your division's next race.",
-          "Pick a lineup for that race in Planning and save it.",
-        ],
-      },
-      cta: "See your Season 6 calendar",
+      imageIntro: "This is the new training page:",
+      trainingAlt: "The training page in Cycling Zone: the next seven days with the race days, the Train now button and the riders with form and fatigue.",
+      newsHeading: "What you can do now",
+      news: [
+        ["Plan a week ahead.", "You see the next seven days with the race days, so you know who races and who trains."],
+        ["Train now and watch it work.", "XP counts up rider by rider, and the abilities that rise are marked."],
+      ],
+      cta: "Set your team's training",
+      planningTitle: "New planning page",
+      planningBody: "See climbs and cobbles before you pick your team. Here is Vlaamse Doortocht, one of this week's races.",
+      planningAlt: "Route profile of Vlaamse Doortocht in the new planning page, coloured by gradient, with cobbled sectors and categorised climbs.",
+      planningLink: "Open planning",
+      moreBefore: "There's more, including an academy with its own page. It's all in the",
+      moreLink: "patch notes",
+      discordBefore: "If something bugs you or you have an idea, write to me on",
+      thanks: "Thanks for being part of it.",
     },
   },
   da: {
@@ -941,29 +952,40 @@ const S6_COPY = {
       cta: "Gør holdet klar til sæson 6",
     },
     started: {
-      subjects: { a: "Sæson 6 er i gang", b: "Udtag dit hold til sæson 6" },
-      preheader: "Din kalender for sæson 6 er klar. Udtag holdet til næste løb.",
+      // #8396 ejer 30/11: sæsonen startede før mail 1 gik ud. Én mail:
+      // træningssiden først, ingen lofter tidligt, planlægningssiden som kort.
+      subjects: {
+        a: {
+          active: "Sæson 6 er i gang",
+          dormant: "Dit hold venter i sæson 6",
+          away: "Meget er nyt i Cycling Zone",
+        },
+        b: "Ingen lofter på træningen i sæson 6",
+      },
+      preheader: "Træning og udvikling er bygget om, og der er ingen lofter mere.",
       heading: "Sæson 6 er i gang",
-      teamLine: (team, division) =>
-        division ? `${team || "Dit hold"} kører sæson 6 i ${division}.` : `Sådan kommer ${team || "dit hold"} til start.`,
+      teamLine: null,
       openings: {
-        active: "Den nye sæson er skudt i gang. Jeg ville starte med kalenderen og gøre dit hold klar til næste løb.",
-        dormant: "Det er ikke for sent at komme med. Tre trin gør dit hold klar til næste løb.",
-        away: "Hvis du vender tilbage efter en lang pause, ville jeg begynde med ét løb. Tre trin får dig derhen.",
+        active: "Træning og udvikling er bygget om fra bunden. Det største er, at der ikke er lofter mere. Det, dine ryttere træner og kører, er det, de bliver til.",
+        dormant: "Det er et stykke tid siden, du var inde. Træning og udvikling er bygget om fra bunden. Det største er, at der ikke er lofter mere. Det, dine ryttere træner og kører, er det, de bliver til.",
+        away: "Det er længe siden, du var inde, og meget er nyt. Træning og udvikling er bygget om fra bunden. Det største er, at der ikke er lofter mere. Det, dine ryttere træner og kører, er det, de bliver til.",
       },
-      steps: {
-        default: [
-          "Åbn kalenderen, og find næste løb i din division.",
-          "Se på ruten, og vælg de ryttere, der passer til den.",
-          "Sæt holdet i Planlægning, og gem din udtagelse.",
-        ],
-        away: [
-          "Log ind, og åbn kalenderen.",
-          "Find næste løb i din division.",
-          "Sæt holdet til det løb i Planlægning, og gem din udtagelse.",
-        ],
-      },
-      cta: "Se din kalender for sæson 6",
+      imageIntro: "Sådan ser den nye træningsside ud:",
+      trainingAlt: "Træningssiden i Cycling Zone: de næste syv dage med løbsdagene, knappen Træn nu og rytterne med form og træthed.",
+      newsHeading: "Det kan du nu",
+      news: [
+        ["Planlæg en uge frem.", "Du ser de næste syv dage med løbsdagene, så du ved, hvem der kører, og hvem der træner."],
+        ["Træn nu, og se det virke.", "XP tæller op rytter for rytter, og de evner, der stiger, bliver markeret."],
+      ],
+      cta: "Sæt træningen for dit hold",
+      planningTitle: "Ny planlægningsside",
+      planningBody: "Se stigninger og brosten, før du vælger hold. Her er Vlaamse Doortocht, et af denne uges løb.",
+      planningAlt: "Ruteprofilen for Vlaamse Doortocht på den nye planlægningsside, farvet efter stigning, med brostensafsnit og kategoriserede stigninger.",
+      planningLink: "Åbn planlægningen",
+      moreBefore: "Der er mere nyt, blandt andet et akademi med egen side. Det hele står i",
+      moreLink: "patch notes",
+      discordBefore: "Driller noget, eller har du en idé, så skriv til mig på",
+      thanks: "Tak fordi du er med.",
     },
   },
 };
@@ -972,7 +994,7 @@ const S6_COPY = {
 // player back to the same path afterwards.
 const S6_CTA_PATH = {
   "before-start": "/dashboard",
-  started: "/planning?tab=calendar",
+  started: "/training",
 };
 
 // utm_source/utm_medium/utm_campaign are the names the channel pipeline reads
@@ -1006,6 +1028,16 @@ function s6HeroHtml(lang, alt) {
         </td>
       </tr>
     </table>`;
+}
+
+// #8396 ejer 30/11: skærmbilleder fra spillet i "started". Kilderne er 2x-rastre
+// beskåret fra ejerens hold (træning) og planlægningssiden (ruteprofil).
+const S6_TRAINING_HEIGHT = 390; // 784x554 kilde vist i 552 bredde
+const S6_PROFILE_WIDTH = 518; // inde i kortet med 16px luft
+const S6_PROFILE_HEIGHT = 242; // 752x352 kilde vist i 518 bredde
+
+function s6ImageHtml(src, alt, height, margin, width = S6_HERO_WIDTH) {
+  return `<img class="cz-hero" src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" width="${width}" height="${height}" style="display:block;width:100%;max-width:${width}px;height:auto;margin:${margin};border:1px solid #e5e0d5;border-radius:${RADIUS};outline:none;text-decoration:none;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:${TEXT};">`;
 }
 
 const S6_EXTRA_CSS = [
@@ -1048,16 +1080,56 @@ export function buildS6SeasonEmail({
   const teamLine = version.teamLine ? version.teamLine(team, division) : null;
   const opening = version.openings[audience];
 
-  const listHtml = started
-    ? `<ol style="margin:0 0 24px;padding-left:24px;">${(audience === "away" ? version.steps.away : version.steps.default)
-        .map((step) => `<li style="margin:0 0 8px;">${escapeHtml(step)}</li>`)
-        .join("")}</ol>`
-    : `<ul style="margin:0 0 24px;padding-left:24px;">${version.news
-        .map(([title, body]) => `<li style="margin:0 0 8px;"><strong>${escapeHtml(title)}</strong> ${escapeHtml(body)}</li>`)
-        .join("")}</ul>`;
-  const listText = started
-    ? (audience === "away" ? version.steps.away : version.steps.default).map((step, i) => `${i + 1}. ${step}`)
-    : version.news.map(([title, body]) => `- ${title} ${body}`);
+  const listHtml = `<ul style="margin:0 0 24px;padding-left:24px;">${version.news
+    .map(([title, body]) => `<li style="margin:0 0 8px;"><strong>${escapeHtml(title)}</strong> ${escapeHtml(body)}</li>`)
+    .join("")}</ul>`;
+  const listText = version.news.map(([title, body]) => `- ${title} ${body}`);
+
+  // #8396 ejer 30/11: "started" er den ene mail efter sæsonstart. Træningssiden
+  // fra kant til kant øverst, to nyheder, én knap til træningen, planlægnings-
+  // siden som kort med ruteprofilen, derefter patch notes, Discord og roadmap.
+  if (started) {
+    const planningUrl = s6CampaignUrl("/planning/workbench", edition, audience, subjectVariant);
+    const patchNotesUrl = s6CampaignUrl("/patch-notes", edition, audience, subjectVariant);
+    const link = (url, label) => `<a href="${escapeHtml(url)}" style="color:inherit;">${escapeHtml(label)}</a>`;
+    const startedHtml = `
+    <h1 class="cz-text" style="margin:0 0 20px;font-size:24px;line-height:1.25;font-weight:700;color:${TEXT};">${escapeHtml(version.heading)}</h1>
+    <p style="margin:0 0 16px;">${escapeHtml(greeting)}</p>
+    <p style="margin:0 0 16px;">${escapeHtml(opening)}</p>${audience === "away" ? `
+    <p style="margin:0 0 16px;">${escapeHtml(copy.awayNote)}</p>` : ""}
+    <p style="margin:0 0 12px;">${escapeHtml(version.imageIntro)}</p>
+    ${s6ImageHtml(`${S6_ASSET_BASE}/s6-traening-v1.png`, version.trainingAlt, S6_TRAINING_HEIGHT, "0 0 24px")}
+    <h2 class="cz-text" style="margin:0 0 12px;font-size:18px;line-height:1.3;font-weight:700;color:${TEXT};">${escapeHtml(version.newsHeading)}</h2>
+    ${listHtml}
+    <p style="margin:0 0 28px;">${s6ButtonHtml(ctaUrl, version.cta)}</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;border:1px solid #e5e0d5;border-radius:${RADIUS};">
+      <tr><td style="padding:16px;">
+        <p style="margin:0 0 4px;"><strong>${escapeHtml(version.planningTitle)}</strong></p>
+        <p style="margin:0 0 12px;">${escapeHtml(version.planningBody)}</p>
+        ${s6ImageHtml(`${S6_ASSET_BASE}/s6-ruteprofil-v1.png`, version.planningAlt, S6_PROFILE_HEIGHT, "0 0 12px", S6_PROFILE_WIDTH)}
+        <p style="margin:0;">${link(planningUrl, version.planningLink)}</p>
+      </td></tr>
+    </table>
+    <p style="margin:0 0 16px;">${escapeHtml(version.moreBefore)} ${link(patchNotesUrl, version.moreLink)}.</p>
+    <p style="margin:0 0 16px;">${escapeHtml(version.discordBefore)} ${link(DISCORD_URL, "Discord")}. ${escapeHtml(copy.roadmapIntro)} ${link(roadmapUrl, copy.roadmap)}.</p>
+    <p style="margin:0 0 24px;">${escapeHtml(version.thanks)}</p>
+  `.trim();
+    const startedText = [
+      version.heading,
+      greeting,
+      opening,
+      ...(audience === "away" ? [copy.awayNote] : []),
+      version.newsHeading,
+      listText.join("\n"),
+      `${version.cta}: ${ctaUrl}`,
+      `${version.planningTitle}. ${version.planningBody} ${version.planningLink}: ${planningUrl}`,
+      `${version.moreBefore} ${version.moreLink}: ${patchNotesUrl}`,
+      `${version.discordBefore} Discord: ${DISCORD_URL}`,
+      `${copy.roadmapIntro} ${copy.roadmap}: ${roadmapUrl}`,
+      version.thanks,
+    ].join("\n\n");
+    return finishS6Email({ copy, version, audience, edition, subjectVariant, unsubscribeUrl, lang, bodyHtml: startedHtml, bodyText: startedText });
+  }
 
   const bodyHtml = `
     ${s6HeroHtml(lang, copy.heroAlt)}
@@ -1086,6 +1158,11 @@ export function buildS6SeasonEmail({
     `${copy.roadmapIntro} ${copy.roadmap}: ${roadmapUrl}`,
   ].join("\n\n");
 
+  return finishS6Email({ copy, version, audience, edition, subjectVariant, unsubscribeUrl, lang, bodyHtml, bodyText });
+}
+
+// Subject, preheader, footer and wrapping are the same for both editions.
+function finishS6Email({ copy, version, audience, edition, subjectVariant, unsubscribeUrl, lang, bodyHtml, bodyText }) {
   const pickSubject = (entry) => (typeof entry === "string" ? entry : entry[audience]);
   const subject = pickSubject(version.subjects[subjectVariant]);
   const footer = {
