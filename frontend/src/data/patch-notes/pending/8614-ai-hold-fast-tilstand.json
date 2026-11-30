@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "AI teams",
+      "area": "training",
+      "en": {
+        "title": "AI teams keep the same fatigue and form",
+        "body": "Teams run by the game no longer train, tire or get injured during the season. Their fatigue and form stay the same, so they are a steady opponent. They are reset once at the season change."
+      },
+      "da": {
+        "title": "AI-hold har samme træthed og form",
+        "body": "Hold, som spillet styrer, træner ikke længere, bliver ikke trætte og kommer ikke til skade i løbet af sæsonen. Deres træthed og form er den samme hele tiden, så de er en stabil modstander. De nulstilles én gang ved sæsonskiftet."
+      },
+      "refs": [
+        8614
+      ]
+    }
+  ]
+}
