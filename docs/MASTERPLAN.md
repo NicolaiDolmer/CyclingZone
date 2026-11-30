@@ -16,6 +16,9 @@
 - **Doktrin:** spilleren ser det, spillet regner på. Styrke straffes aldrig. Én rytter, ét løb pr. løbsdag. Simulér før ship. Gulv ≠ godkendt mål. Synlige ratings falder ikke uden ejeren. Én motor; revision/flag er ejer-gated.
 - **Rutiner:** rapport → issue + svarudkast; ejeren poster. Hver tænding: patch note, EN/DA Hjælp ved mekanik, registry/status. Nyt i kernefunktioner → mail til tidligere spillere (kun samtykke).
 
+## Luft i planen 30/11 (ejer, ét punkt ad gangen)
+Uge 49: #7644 #7884 (trin 5/6/8) #8824 #8084 #8045 #7866 #8458 + akut træning 5 pr. dato (#8915) · uge 50: #6917 #6912 #7988+#8737 #8024 #5101 #8449 #8282 · uge 51: #5574 #7417 #3813 #1833 #7096 · S6: Android #6584 · Q1 2027: #5113 · S7: #5950 · idé: #7715. Leveret efter prod-bevis: #8604 #7645 #8189 #8343 #8419 #8781 #8609 #8857 #8386 #6490.
+
 ## Rangering søndag 29/11 (ejer, ét punkt ad gangen, #8719; går forud for ældre lister herunder)
 
 - **Først i dag (afslut):** live-fejl #8902 · prognosen #8889/#8604 merge + tænd ASAP · akademirytter uden hold (Sentry AW, datarettelse, ejer ser rækken) · Claude.
