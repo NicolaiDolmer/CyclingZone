@@ -211,5 +211,25 @@
       "later": "Not now",
       "done": "Done. Change it any time under Profile, Notifications."
     }
+  },
+  "teamSetup": {
+    "title": "Getting {team} ready",
+    "titleNoName": "Getting your team ready",
+    "subtitle": "Setting up your team for its first races.",
+    "footnote": "This usually takes about 15 seconds.",
+    "steps": {
+      "team": {
+        "pending": "Registering your team",
+        "done": "Team registered"
+      },
+      "riders": {
+        "pending": "Signing your first riders",
+        "done": "{count, plural, one {# rider signed} other {# riders signed}}"
+      },
+      "sponsor": {
+        "pending": "Signing your sponsor deal",
+        "done": "Sponsor deal signed"
+      }
+    }
   }
 }

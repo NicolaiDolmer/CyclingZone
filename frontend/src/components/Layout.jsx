@@ -46,7 +46,6 @@ import {
 import { syncSeenMarkers } from "../lib/seenMarkers6515.ts"; // #6515: prikkerne foelger brugeren
 import ProBadge from "./ProBadge";
 import { useSubscription } from "../lib/useSubscription";
-import { resolveSignupAttribution } from "../lib/attribution";
 import { useActionSummary } from "../hooks/useActionSummary";
 import { useSelectionReminder } from "../hooks/useSelectionReminder.js"; // #4983
 import { resolveNavDotTone, NAV_DOT_TONE_CLASS } from "../lib/selectionReminder.js"; // #4983
@@ -694,62 +693,16 @@ export default function Layout({ viewerId } = {}) {
         setTeam(teamData);
         setBalance(teamData.balance);
       } else {
-        // #2068: ingen hold endnu — dette er (næsten altid) en confirm-on-bruger
-        // der lige har klikket bekræftelseslinket. Signup gemte team_name +
-        // manager_name i auth-metadata; brug dem til at oprette holdet STILLE her
-        // i stedet for at bede spilleren skrive navnene igen i SetupWizard.
-        // Fejler det (fx holdnavnet blev taget i mellemtiden, eller metadata
-        // mangler for en ældre/anden konto-type) falder vi tilbage til modalen,
-        // forudfyldt med det vi har.
+        // #8940: holdet oprettes nu af TeamReadyGate (App.jsx), FØR Layout
+        // monteres, så siderne og Layouts egne hooks (Klub/Scouting-nav m.fl.)
+        // aldrig kører uden hold, og #2102's hårde reload er væk. Når vi alligevel
+        // står her uden hold (fx holdrækken blev slettet), vises SetupWizard
+        // forudfyldt fra signup-metadata som før.
         const meta = session.user.user_metadata || {};
-        const metaTeamName = (meta.team_name || "").trim();
-        const metaManagerName = (meta.manager_name || "").trim();
-        setSetupPrefill({ teamName: metaTeamName, managerName: metaManagerName });
-
-        if (metaTeamName && metaManagerName && API) {
-          try {
-            const h = await authHeaders();
-            // #4347/#4348: vi kom kun hertil fordi der VAR en session ovenfor, så
-            // at den er væk nu er en ægte undtagelse — lad den eksisterende catch
-            // logge fallback'en til SetupWizard i stedet for at PUT'e uden token.
-            if (!h) throw new Error("ingen session ved auto-bootstrap");
-            const res = await apiFetch(`${API}/api/teams/my`, {
-              method: "PUT",
-              headers: h,
-              body: JSON.stringify({
-                name: metaTeamName,
-                manager_name: metaManagerName,
-                // #2079: confirm-linket åbnes tit på en anden enhed end signup'et
-                // (mobil-mailapp) — localStorage er tom dér. Fald tilbage til
-                // attribution-snapshottet som LoginPage gemte i auth-metadata.
-                // #5304: begge grene skal saniteres — click-ids må ikke sendes
-                // videre til backend uden ejer-go, se attribution.js.
-                attribution: resolveSignupAttribution(meta.attribution),
-              }),
-            }, { source: "team-bootstrap" });
-            if (res.ok) {
-              const bootstrapped = res.data;
-              setTeam(bootstrapped.team);
-              setBalance(bootstrapped.team.balance);
-              // #2102: siderne (fx DashboardPage) mountede PARALLELT med denne
-              // bootstrap og fandt intet hold i deres egen fetch — de bailer
-              // stille og refetcher aldrig → spilleren så et tomt spil med
-              // holdnavn i topbaren (Team CSC 2/7). Én hård reload efter
-              // succesfuld oprettelse remounter alt med holdet i DB.
-              // sessionStorage-guard: reload højst én gang pr. session, så en
-              // utænkelig teamData-læsefejl + ok-PUT (upsert) aldrig kan loope.
-              if (!sessionStorage.getItem("cz-bootstrap-reloaded")) {
-                sessionStorage.setItem("cz-bootstrap-reloaded", "1");
-                window.location.reload();
-                return;
-              }
-            } else {
-              console.warn("[auto-bootstrap] holdoprettelse fejlede, falder tilbage til SetupWizard", res.status);
-            }
-          } catch (err) {
-            console.warn("[auto-bootstrap] holdoprettelse fejlede, falder tilbage til SetupWizard", err);
-          }
-        }
+        setSetupPrefill({
+          teamName: (meta.team_name || "").trim(),
+          managerName: (meta.manager_name || "").trim(),
+        });
       }
       setTeamLoaded(true);
       setUnread(await fetchUnreadCount(session.user.id));
