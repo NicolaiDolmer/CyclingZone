@@ -8,9 +8,16 @@ Gælder også Claude Code (AGENTS.md auto-loades ikke her): verificér repo-root
 
 **Byggestop slukket (ejer 25/11, #8729);** spillervendt vises ejeren før merge (AGENTS 37).
 
-## Orkestrator-standard (ejer 11/9, #5142)
+## Arbejdsform (ejer 30/11, #8944)
 
-Claude: `Workflow({ scriptPath: "C:\Dev\CyclingZone\.claude\workflows\wave.js", args: { tracks: [...] } })` (LF, `.gitattributes`). Codex: `node scripts/codex-wave.mjs plan.json --run` (#5467). Faelles admission og boelgelaas. Ingen håndskrevne Agent-spawns; `guard-agent-spawn.sh` blokerer dem (fritaget: `WAVE-*:`-præfikser, `READ-ONLY:`, `Explore`/`Plan`). Loft: **laner pr. maskine** (`scripts/wave-capacity.json`: default 4, NICOLAIPC 6), semafor 2 (`verify-lock.ps1 -Max 2 -- <kommando>`), livstegn (draft-PR 30 min, push 15 min, timeout 120 min, frys = branch-tavshed (#5178), recovery i samme worktree). Bekræftet frys stopper bølgen. Se [`PARALLEL_WORKTREE_ORCHESTRATION.md`](docs/PARALLEL_WORKTREE_ORCHESTRATION.md).
+- **Dirigent + spor:** én dirigent-session pr. dag; ét spor pr. emne med én ejer.
+- **Værktøj:** review/research/målinger = subagent · ét emne med egen PR = ny session · 3+ uafhængige issues = workflow `wave.js` · dynamisk workflow kun efter ejerens ja.
+- **Beslutninger:** spørg straks, stop aldrig (sporene arbejder videre), glem aldrig: hvert svar straks i områdets issue + `docs/NOW.md`; åbne spørgsmål på synlig liste.
+- **Model, indsats og Codex:** læs [`docs/AI_CHANNEL_ROUTING.md`](docs/AI_CHANNEL_ROUTING.md) før modelvalg.
+
+## Bølger (ejer 11/9, #5142)
+
+Claude: `Workflow({ scriptPath: "C:\Dev\CyclingZone\.claude\workflows\wave.js", args: { tracks: [...] } })` (LF, `.gitattributes`). Codex: `node scripts/codex-wave.mjs plan.json --run` (#5467). Faelles admission og boelgelaas. Ingen håndskrevne Agent-spawns; `guard-agent-spawn.sh` blokerer dem (fritaget: `WAVE-*:`-præfikser, `READ-ONLY:`, `Explore`/`Plan`). Loft: **laner pr. maskine** (`scripts/wave-capacity.json`: default 4, NICOLAIPC 6), semafor 2 (`verify-lock.ps1 -Max 2 -- <kommando>`), draft-PR 30 min, push 15 min. Bekræftet frys stopper bølgen. Frys, timeout og recovery: [`PARALLEL_WORKTREE_ORCHESTRATION.md`](docs/PARALLEL_WORKTREE_ORCHESTRATION.md).
 
 ## Page templates (binding — ejer-godkendt 23/7, #2849)
 
@@ -37,28 +44,21 @@ Fuld doc-index: [`docs/META_DOCS_INDEX.md`](docs/META_DOCS_INDEX.md). Top-hits:
 - `docs/AGENT_ARCHITECTURE.md` — parallel-session safety, cross-agent failure-modes
 - `docs/WORKTREE_WORKFLOW.md` — parallelle sessioner via `scripts/new-worktree.ps1`
 - `docs/NIGHT_WAVE_RUNBOOK.md` — natbølge-protokol. Læs FØR enhver natbølge.
-- `docs/AI_CHANNEL_ROUTING.md` — kanal-til-task-matrix; læs ved tvivl
 - `database/schema-snapshot.json` — kolonnenavne i `relations.<tabel>.columns`. Slå op FØR ad-hoc SQL via MCP; gæt fylder prod-loggen (#3769). `riders`: `firstname`/`lastname`/`birthdate`, ikke `name`/`age`.
 
 ## Close-out (per session)
 
 1. **Issue:** `gh issue comment N --body "..."` eller `gh issue close N --reason completed` hvis verificeret. Claude/Codex lukker selv med prod-bevis (`GITHUB_WORKFLOW.md`).
-2. **NOW.md:** opdatér ved hvert merge; budget **maks ~1.200 tok** (#1275). Trim gamle blokke direkte (historik = git-log + issues); opret IKKE `docs/archive/NOW-*.md` (#684/#750). **Obligatorisk:** opdatér **🎯 Next action** + nulstil **🤖 Working agent** til "Ingen aktiv session" (#558/#559).
+2. **NOW.md:** opdatér ved hvert merge; budget **maks ~1.200 tok**. Trim gamle blokke direkte; opret IKKE `docs/archive/NOW-*.md`. **Obligatorisk:** opdatér **🎯 Next action** + nulstil **🤖 Working agent** til "Ingen aktiv session".
 3. **MASTERPLAN.md:** opdatér hvis den prioriterede kø ændrede sig (budget ≤4.500 tok, #8718; rækkefølgen er ejer-godkendt — spørg før omprioritering). **FEATURE_REGISTRY.yml:** opdatér ved flag-flip, feature-luk eller ny kernefunktion, og kør `node scripts/generate-feature-status.mjs` (FEATURE_STATUS.md er genereret, aldrig håndredigeret).
 4. **PatchNotesPage.jsx:** opdatér ved enhver brugerrettet ændring (eller skriv hvorfor ikke). Samme rutine for `help.json` (en+da) ved ny/ændret spilmekanik (#1171).
 5. **Postmortem:** ved bugfix → `.claude/learnings/<dato>-<slug>.md`.
-6. **Token-hygiejne (obligatorisk):** kør `pwsh -File scripts/check-agent-token-hygiene.ps1` — den `exit 1`'er hvis MEMORY.md/NOW.md/docs er over budget. Demotér nye lav-frekvens-HOT-entries til `MEMORY_REFERENCE.md` FØR du lukker.
-7. **Boelge-processer:** `pwsh -File scripts/close-out-cleanup.ps1` (dry-run, `-Execute` ved fund — dræber efterladte `gh --watch`/vite/playwright-processer, #4920).
-8. **STATUS_BOARD.md:** koer `node scripts/generate-status-board.mjs` ved close-out (#5674).
-
-Ingen lokal-only handoff: state i GitHub (`docs/NOW.md`, issues) eller OneDrive-context.
+6. **Token-hygiejne (obligatorisk):** kør `pwsh -File scripts/check-agent-token-hygiene.ps1` (`exit 1` ved budgetbrud). Demotér nye lav-frekvens-HOT-entries til `MEMORY_REFERENCE.md` FØR du lukker.
+7. **Boelge-processer:** `pwsh -File scripts/close-out-cleanup.ps1` (dry-run, `-Execute` ved fund; efterladte processer, #4920).
+8. **STATUS_BOARD.md:** koer `node scripts/generate-status-board.mjs` ved close-out.
 
 ## Session-rytme
 
 - Signalér 🟢/🟡/🔴/🆕 ved break-points
 - Ét issue pr. worker; hovedsessionen ejer afslutningen ([workflow](docs/CODEX_WORKFLOWS.md))
 - Handoff på issue; fortsæt efter commit
-
-## Token-budget
-
-Master: [`docs/AI_OPS_TOKEN_BUDGET.md`](docs/AI_OPS_TOKEN_BUDGET.md) + #605.

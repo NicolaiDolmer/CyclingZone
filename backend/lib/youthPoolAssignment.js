@@ -262,6 +262,8 @@ export function planYouthGroups({
  * mindste"). null hvis trup ingen brugbare grupper har.
  * Grupper kan give aiTeamIds/managerTeamIds (arrays), size (tal) eller
  * aiCount (tal) — samme fleksible facade som før.
+ * #8931: kalderen spørger FØRST gaten youthSeatPlan.newTeamSeatDecision. Et hold
+ * uden startbar trup når aldrig hertil, så intet AI-hold viger for en ikke-starter.
  */
 export function pickYouthGroupForNewTeam({ groups, squad, groupSize = YOUTH_GROUP_SIZE } = {}) {
   assertYouthSquad(squad);

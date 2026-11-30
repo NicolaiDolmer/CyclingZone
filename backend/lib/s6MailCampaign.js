@@ -42,8 +42,8 @@ import { ALREADY_CONTACTED_STATUSES, WINBACK_EMAIL_KIND, hasWinbackConsent } fro
 
 export const S6_MAIL_EMAIL_KIND = "s6_season";
 export const S6_MAIL_APP_CONFIG_KEY = "winback_send_enabled";
-// Only mail 1 is wired up in this sender; mail 2 gets its own go.
-export const S6_MAIL_EDITIONS = Object.freeze(["before-start"]);
+// #8396 ejer 30/11: saesonen startede foer mail 1, saa "started" er den ene mail.
+export const S6_MAIL_EDITIONS = Object.freeze(["before-start", "started"]);
 export const S6_MAIL_DEFAULT_EDITION = "before-start";
 export const S6_MAIL_SUBJECT_VARIANT = "a";
 export const S6_MAIL_LANGUAGES = Object.freeze(["en", "da"]);

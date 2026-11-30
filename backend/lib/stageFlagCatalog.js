@@ -53,6 +53,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "training_mobile_table", area: "training", label: "Træningssiden på mobil — ny tabel" },
   // #7947 ejer 20/11: træningssidens I dag-fane i R5-udgaven. Seedet off; kun "on" tænder. Ejer-only flip.
   { key: "training_page_r5", area: "training", label: "Træningssiden: I dag-fanen i R5-udgaven" },
+  // #7947 W1 v2 (ejer 26/11): Program-ugen + egen Grupper-fane. Seedet off; kun "on" tænder. Ejer-only flip.
+  { key: "training_w1_v2", area: "training", label: "Træningssiden: Program W1 v2 (ugeplan, Grupper-fane)" },
   // #8548: rotation (pas 1..N der venter ved hvile og løb). Seedet off; ejer-only flip.
   { key: "training_rotation", area: "training", label: "Træning — rotation (pas der venter ved hvile og løb)" },
   // #8549 PR 2: Week blocks i motoren (prioritet pr. felt, ét låst pas pr. dag). Seedet off; ejer-only flip.
@@ -405,6 +407,9 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "training_page_r5",
   // #8570: Hjaelp gater Let/Mellem/Haard-teksterne paa dette flag (binaert: motoren laeser kun "on").
   "training_effort_levels",
+  // #7947 W1 v2: Program-fanens ugeplan og Grupper-fanen paa dette flag. Kun skaermen, ingen
+  // regler, saa "beta" viser den for beta-testere (ejer 30/11: beta foerst).
+  "training_w1_v2",
 ]);
 
 // #3564: spiller-synlige flag som serveren selv laeser binaert (kun "on" taender,
