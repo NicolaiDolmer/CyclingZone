@@ -249,7 +249,10 @@ export default function ProgramWeekV2({
   })) : {};
   // R5's celle-model kender kun sessionen; indsatsen laeses ved siden af (programWeekV2Model).
   const sessionDraft = Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, typeof value === "string" ? value : value.session]));
-  const cells = weekCells({ days: gridDays, draft: sessionDraft, weekdays, todayWeekday, raceToday, pendingToday, lockedToday, placements });
+  const cells = weekCells({
+    days: gridDays, draft: sessionDraft, weekdays, todayWeekday, raceToday, pendingToday, lockedToday, placements,
+    pendingNonStarterSessions: riderForecast?.pendingNonStarterSessions, // #8678: som ProgramR5
+  });
   const tonight = (subject?.kind === "rider"
     ? forecast?.riders?.[subject.id] ?? null
     : groupForecastEntry(forecast?.riders, memberIds)) as ForecastEntry | null;
@@ -921,7 +924,7 @@ function PassV2({
   onSession: (session: string) => void;
   onEffort: (effort: ProgramEffort) => void;
 }) {
-  const { t } = useTranslation("training");
+  const { t } = useTranslation(["training", "races"]);
   const { t: tR5 } = useTranslation("trainingR5");
   const raceDay = tR5("programW1.raceDay", { n: slot + 1 });
   const label = `${dayName} · ${raceDay}`;
@@ -930,12 +933,31 @@ function PassV2({
 
   if (cell.kind === "race") {
     return (
-      <li className={`${row} bg-cz-subtle`} data-testid={cell.pending ? "program-w1-pending" : "program-w1-race"}>
+      <li className={`${row} bg-cz-subtle`} data-testid="program-w1-race">
         {head}
         <span className="inline-flex min-h-11 items-center gap-1 text-xs text-cz-2 sm:min-h-9">
           <FlagIcon size={11} aria-hidden="true" className="shrink-0" />
-          {cell.pending ? t("dailyReceipt.status.pending") : tR5("programR5.race")}
+          {tR5("programR5.race")}
         </span>
+      </li>
+    );
+  }
+  // #8678 (main): et ventende loebsfelt i dag er enten "startede ikke · pas" eller ukendt, som i ProgramR5.
+  if (cell.kind === "nonStarter") {
+    return (
+      <li className={row} data-testid="program-w1-non-starter">
+        {head}
+        <span className="inline-flex min-h-11 items-center text-xs text-cz-2 sm:min-h-9">
+          <span className="min-w-0 break-words">{t("races:racehub.status.didNotStart")} · {sessionLabel(cell.session)}</span>
+        </span>
+      </li>
+    );
+  }
+  if (cell.kind === "unavailable") {
+    return (
+      <li className={row}>
+        {head}
+        <span className="inline-flex min-h-11 items-center text-xs text-cz-3 sm:min-h-9">–</span>
       </li>
     );
   }
