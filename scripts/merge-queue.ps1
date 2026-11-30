@@ -13,7 +13,9 @@
 #
 # Hvad scriptet goer pr. PR i den angivne raekkefolge:
 #   1. Venter til uden for etape-tick-vinduet (HH:57 - HH:03).
-#   2. Tjekker at alle PAAKRAEVEDE checks er groenne (`gh pr checks --required`).
+#   2. Tjekker at alle PAAKRAEVEDE checks er groenne (`gh pr checks --required`), at
+#      review-gate-checket er groent OG at gaten evalueret LIVE er groen paa det pinnede
+#      hoved (`review-gate.mjs merge-check`, #8944) - ogsaa lige foer selve merget.
 #      23/10 (ejer: "een PR ad gangen"): er de ikke groenne endnu, stilles PR'en
 #      bagerst een gang, saa klare PR'er merges foerst. Naar den er forrest igen,
 #      ventes op til -WaitPendingMinutes. Ved bevist stale-base-fejl i et
@@ -191,6 +193,7 @@ function Get-PrPlanEntry([int]$number) {
   $checksSummary = "ukendt"
   $auditHead = $null
   $reviewDeadlineMs = 0
+  $gateReason = $null
   # Bind required checks and the review gate to the same HEAD as the audit and metadata.
   $startHead = ((Invoke-GhWithRetry @('pr', 'view', "$number", '--repo', $Repo, '--json', 'headRefOid', '--jq', '.headRefOid') -TolerateFailure) -join '').Trim()
   $snapshot = Get-PrCheckSnapshot $number $startHead
@@ -228,6 +231,16 @@ function Get-PrPlanEntry([int]$number) {
         }
         Write-Host "      PR #${number}: ejerautoriseret CodeRabbit-erstatning (kun #7313, udloeber 29/10 kl. 23)."
       }
+      if ($gateCode -eq 1) { $gateReason = "review-gate-check roed eller mangler paa HEAD" }
+      elseif ($gateCode -eq 8) { $gateReason = "review-gate-check afventer" }
+      # #8944 punkt 1: groent check er ikke nok - evaluer gaten LIVE paa det pinnede hoved, saa
+      # et Codex-fund der er kommet efter seneste gate-koersel aldrig merges (SKIP med aarsag).
+      # -CodeRabbitNight (kun #7313, udloeb 29/10) har sin egen bindende erstatning ovenfor.
+      if (-not $CodeRabbitNight -and $gateCode -eq 0) {
+        $liveOutput = @(& node (Join-Path $PSScriptRoot "review-gate.mjs") merge-check --pr "$number" --head $auditHead --repo $Repo 2>$null)
+        $live = Get-LiveReviewGateVerdict -Output $liveOutput -ExitCode $LASTEXITCODE -HeadSha $auditHead
+        if ($live.code -ne 0) { $gateCode = 1; $gateReason = $live.reason }
+      }
       $checksExit = $(if ($leagueCode -eq 1 -or $gateCode -eq 1) { 1 } elseif ($leagueCode -eq 8 -or $gateCode -eq 8) { 8 } else { 0 })
       if (-not $CodeRabbitNight -and @($allChecks | Where-Object { Test-TrustedReviewGateCheck $_ }).Count -eq 0) {
         Write-Host "      (PR #${number}: intet review-gate-check fra pull_request_target - push et commit eller skift en label for at starte det, #6654)" -ForegroundColor DarkYellow
@@ -237,6 +250,7 @@ function Get-PrPlanEntry([int]$number) {
   if ($checksExit -eq 0) { $checksSummary = "GROEN" }
   elseif ($checksExit -eq 8) { $checksSummary = "AFVENTER" }
   else { $checksSummary = "ROED/mangler" }
+  if ($gateReason -and $checksExit -ne 0) { $checksSummary += " - $gateReason" }
 
   $filesJson = Invoke-GhWithRetry @('pr', 'view', "$number", '--repo', $Repo, '--json', 'files,changedFiles,title,mergeable,isDraft,headRefOid,mergeStateStatus') -TolerateFailure
   $touchesBackend = $false
