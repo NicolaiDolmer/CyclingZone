@@ -5,7 +5,7 @@
 > Regenerér: `node scripts/generate-feature-status.mjs`
 > Flag-gate mod prod: `node scripts/check-feature-registry-flags.mjs`
 
-171 poster: live 141 · dormant 7 · building 12 · spec 1 · idea 2 · retired 8. Tilstand afledes af kode og prod-flag, aldrig af prosa.
+172 poster: live 141 · dormant 7 · building 13 · spec 1 · idea 2 · retired 8. Tilstand afledes af kode og prod-flag, aldrig af prosa.
 
 Epic-numre er issues i NicolaiDolmer/CyclingZone. Flag er noegler i prod `app_config`.
 Live vises samlet (navn + dato) pr. omraade; fulde raekker (flag/SSOT/epic/note) er kun for ikke-live (#5430).
@@ -37,9 +37,9 @@ Arkiv = live verificeret over 14 dage foer registrets nyeste dato: kun id (#5319
 
 ## market
 
-**live:** Auto-accept price (`market-auto-accept`) 2026-11-15 · Release waits for the end of a stage race (`release-defer-stage-race`) 2026-11-19 · Sale escrow (`sale-escrow`) 2026-11-15
+**live:** Release waits for the end of a stage race (`release-defer-stage-race`) 2026-11-19
 
-**arkiv:** `auctions` · `direct-transfers` · `market-commitment` · `rider-swaps` · `rider-valuation-v5`
+**arkiv:** `auctions` · `direct-transfers` · `market-auto-accept` · `market-commitment` · `rider-swaps` · `rider-valuation-v5` · `sale-escrow`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
@@ -55,6 +55,7 @@ Arkiv = live verificeret over 14 dage foer registrets nyeste dato: kun id (#5319
 |-|-|-|-|-|-|-|
 |Teamwork and Leadership abilities (`mental-abilities-teamwork-leadership`)|building|-|[holdarbejde-og-lederskab-evner-design](superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md)|#1177|2026-11-04|Kun data bygget (#5268); motor (#5348), mentorpar (#5349) mangler.|
 |New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[RIDER_GENERATION](RIDER_GENERATION.md)|#8696|2026-11-25|Ejer 25/11: #5327 indgår i #8696 om rytterfødsel fra spillets egne priors. Eksisterende ryttere ændres ikke.|
+|Sentence case labels (`sentence-case-labels`)|building|-|[TASTE](design/TASTE.md)|#8725|2026-11-30|Off.|
 
 ## training
 
@@ -150,4 +151,4 @@ Arkiv = live verificeret over 14 dage foer registrets nyeste dato: kun id (#5319
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
-|Survey banner (`survey-banner`)|retired|-|-|#2467|2026-10-15|SurveyBanner.jsx slettet (#2467).|
+|Survey banner (`survey-banner`)|retired|-|-|#2467|2026-10-15|Slettet.|

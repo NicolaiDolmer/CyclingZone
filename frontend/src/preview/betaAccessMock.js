@@ -124,6 +124,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "development_xp_model", // #6110 Hjaelp XP-tvillingerne (binaert, off)
   "training_page_r5", // #7947 I dag-fanen R5 (binaert, off; ?trainingR5=1 viser den)
   "training_effort_levels", // #8570 Hjaelp Let/Mellem/Haard (binaert, off)
+  "sentence_case_8725", // #8725 (off; ?sentenceCase=on paa preview)
   "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, off; ?trainingW1=1 viser den)
 ];
 
@@ -224,6 +225,18 @@ export function previewTrainingR5Enabled() {
 }
 previewTrainingR5Enabled();
 
+// #8725: små labels i sentence case er OFF på preview (som i prod); ?sentenceCase=on viser dem, ?sentenceCase=off slukker.
+function previewSentenceCaseEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("sentenceCase");
+    if (param === "on") localStorage.setItem("cz_mock_sentence_case", "1");
+    if (param === "off") localStorage.setItem("cz_mock_sentence_case", "0");
+    return localStorage.getItem("cz_mock_sentence_case") === "1";
+  } catch {
+    return false;
+  }
+}
+
 // #7947 W1 v2: Program-ugen + Grupper-fanen er OFF på preview (som i prod); ?trainingW1=1 viser den
 // (sammen med ?trainingR5=1), ?trainingW1=0 slukker. Huskes i localStorage.
 export function previewTrainingW1Enabled() {
@@ -236,6 +249,7 @@ export function previewTrainingW1Enabled() {
     return false;
   }
 }
+previewSentenceCaseEnabled();
 previewTrainingW1Enabled();
 
 // #7778: visningsvalg på brugeren (GET/PUT /api/me/ui-prefs), i hukommelsen.
@@ -251,6 +265,7 @@ function playerFlags() {
     if (key === "training_catalog_v3") return [key, previewCatalogV3Enabled()];
     if (key === "training_train_now_bonus") return [key, previewTrainNowBonusEnabled()];
     if (key === "training_page_r5") return [key, previewTrainingR5Enabled()];
+    if (key === "sentence_case_8725") return [key, previewSentenceCaseEnabled()];
     if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
     // #8540: ?xp=1 taender XP-kontakten paa preview, saa profilens Udvikling-fane kan ses med XP-linjer.
     if (key === "development_xp_model" && previewXpLinesActive()) return [key, true];
