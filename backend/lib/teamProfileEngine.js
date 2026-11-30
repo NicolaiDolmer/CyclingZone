@@ -541,9 +541,14 @@ async function evictAiIfGroupIsFull({ supabase, squad, group }) {
 // #8931 (ejer 30/11): plads først ved startbar trup. Et hold uden mindst
 // MIN_RACE_ENTRIES løbsberettigede i truppen får ingen plads, og intet AI-hold
 // viger for det.
+/**
+ * @param {{ supabase?: any, team?: any, loadStartable?: (args: { supabase: any, teamId: string }) => Promise<{ u23: number, junior: number }> }} [args]
+ */
 export async function assignYouthGroupsForNewTeam({ supabase, team, loadStartable = loadStartableYouthCountsForTeam } = {}) {
   if (!team?.id) return { assigned: {} };
+  /** @type {Record<string, any>} */
   const assigned = {};
+  /** @type {{ u23: number, junior: number } | null} */
   let startable = null;
   for (const squad of YOUTH_POOL_SQUADS) {
     const col = youthFkColumn(squad);

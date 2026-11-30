@@ -59,7 +59,8 @@ export function isStartableCount(count) {
  */
 export function isRaceEligibleYouthRider(rider, { squad, seasonNumber, todayStr, injuredUntil = null }) {
   if (!rider || rider.pending_team_id != null) return false;
-  if (!isEligibleRider(rider, { squad, seasonNumber })) return false;
+  // isEligibleRider's JSDoc mangler seasonNumber (aldersgaten, #6964); argumentet er gyldigt.
+  if (!isEligibleRider(rider, /** @type {any} */ ({ squad, seasonNumber }))) return false;
   return !isRiderInjured(injuredUntil, todayStr);
 }
 
@@ -148,14 +149,16 @@ function seatOf(team, squad, activePoolIds) {
 /**
  * Engangsplanen for S6 (#8931). Ren og deterministisk.
  *
- * @param {object} p
- * @param {Array<{id, squad, pool_index, tier?, retired_at?}>} p.pools  ungdomsgrupper
- * @param {Array} p.teams  alle hold (is_ai, parked_at, retired_at, ... + begge FK'er)
- * @param {Map<string,{u23:number,junior:number}>} p.startable  løbsberettigede pr. hold og trup
+ * @param {object} [p]
+ * @param {Array<any>} [p.pools]  ungdomsgrupper ({ id, squad, pool_index, tier?, retired_at? })
+ * @param {Array<any>} [p.teams]  alle hold (is_ai, parked_at, retired_at, ... + begge FK'er)
+ * @param {Map<string,{u23:number,junior:number}>} [p.startable]  løbsberettigede pr. hold og trup
  * @param {(teamId:string, squad:string)=>boolean} [p.isTrainOnly]  managerens "Train only"
  * @param {Set<string>} [p.raceBoundTeamIds]  hold i et startet, uafsluttet ungdomsløb (vælges ikke)
  * @param {Map<string,{total:number,junior:number}>} [p.rosterCounts]  hele truppen (til lofterne)
  * @param {string[]} [p.freeJuniorCandidates]  ordnede rytter-id'er fra selectFreeJuniorCandidates
+ * @param {number} [p.groupSize]
+ * @param {number} [p.juniorTarget]
  * @returns plan med releases, fills, riderAssignments, groups og shortfalls
  */
 export function planYouthSeatRepair({
@@ -183,7 +186,10 @@ export function planYouthSeatRepair({
   for (const squad of YOUTH_SEAT_SQUADS) {
     const groups = activePools.filter((p) => p.squad === squad)
       .sort((a, b) => a.pool_index - b.pool_index)
-      .map((p) => ({ poolId: p.id, poolIndex: p.pool_index, squad, members: [], sizeBefore: 0, startersBefore: 0, filled: 0 }));
+      .map((p) => ({
+        poolId: p.id, poolIndex: p.pool_index, squad, members: /** @type {string[]} */ ([]),
+        sizeBefore: 0, startersBefore: 0, starters: 0, filled: 0,
+      }));
     const byPool = new Map(groups.map((g) => [g.poolId, g]));
     for (const t of [...teamById.values()].sort((a, b) => byId(a.id, b.id))) {
       const g = byPool.get(seatOf(t, squad, activePoolIds));
@@ -271,20 +277,23 @@ export function planYouthSeatRepair({
   const need = new Map(juniorAi.map((t) => [
     t.id, Math.max(0, Math.min(juniorTarget - countOf(t.id, "junior"), juniorRoom(t.id))),
   ]));
+  /** @type {Map<string, number>} */
   const given = new Map(juniorAi.map((t) => [t.id, 0]));
+  const givenTo = (id) => given.get(id) ?? 0;
   const riderAssignments = [];
   for (const riderId of freeJuniorCandidates) {
+    /** @type {{ id: string, left: number } | null} */
     let best = null;
     for (const t of juniorAi) {
-      const left = need.get(t.id) - given.get(t.id);
+      const left = (need.get(t.id) ?? 0) - givenTo(t.id);
       if (left <= 0) continue;
       if (!best || left > best.left) best = { id: t.id, left };
     }
     if (!best) break;
-    given.set(best.id, given.get(best.id) + 1);
+    given.set(best.id, givenTo(best.id) + 1);
     riderAssignments.push({ riderId, teamId: best.id });
   }
-  const juniorAiAfter = juniorAi.map((t) => ({ teamId: t.id, before: countOf(t.id, "junior"), after: countOf(t.id, "junior") + given.get(t.id) }));
+  const juniorAiAfter = juniorAi.map((t) => ({ teamId: t.id, before: countOf(t.id, "junior"), after: countOf(t.id, "junior") + givenTo(t.id) }));
 
   const groups = [];
   for (const [squad, gs] of groupsBySquad) {
@@ -337,6 +346,7 @@ export function selectStaleYouthEntries({ entries = [], races = [], releasedTeam
  * Løbsberettigede ungdomsryttere pr. hold for de givne hold (gaten for nye hold
  * og comebacks). Sæsonen er den, hvis løb kommer næste gang (aktiv, ellers den
  * kommende); dagen er dansk dato.
+ * @param {{ supabase?: any, teamIds?: string[], seasonNumber?: number, todayStr?: string }} [args]
  * @returns {Promise<Map<string,{u23:number,junior:number}>>}
  */
 export async function loadStartableYouthCounts({ supabase, teamIds, seasonNumber, todayStr } = {}) {
@@ -348,7 +358,7 @@ export async function loadStartableYouthCounts({ supabase, teamIds, seasonNumber
   for (const squad of YOUTH_SEAT_SQUADS) {
     const rows = await fetchAllRowsChunkedIn(ids, (chunk) => applyRiderEligibilityFilter(
       supabase.from("riders").select("id, team_id, squad, is_academy, is_retired, birthdate, pending_team_id").in("team_id", chunk),
-      { squad, seasonNumber: season },
+      /** @type {any} */ ({ squad, seasonNumber: season }),
     ).order("id"));
     riders.push(...rows);
   }
