@@ -1031,6 +1031,10 @@ const TRAINING_DATA_8944 = Object.freeze({
   "backend/lib/countriesSeed.js": "data",
   "backend/lib/peakLeadupAllRows8180Flag.js": "traening",
   "backend/lib/riderPrognosis.js": "traening",
+  "backend/lib/conditionModelV2.js": "traening",
+  "backend/lib/medicalEffects.js": "traening",
+  "backend/lib/conditionIllness.js": "traening",
+  "backend/lib/trainNowInstantRecovery7737.js": "traening",
 });
 
 test("classifyFile: traening/udvikling og data er hoejrisiko (#8944)", () => {
@@ -1049,6 +1053,8 @@ test("classifyFile: traening/udvikling og data er hoejrisiko (#8944)", () => {
   const codexOnHead = { author: "chatgpt-codex-connector[bot]", body: "Codex Review: Didn't find any major issues.", commit: head };
   const gate = evaluateGate({ author: "x", files: ["backend/lib/youthSeatPlan.js"], reviews: [codexOnHead], headSha: head });
   assert.equal(gate.codex.ok, true, "Codex er groen");
+  const medical = evaluateGate({ author: "x", files: ["backend/lib/medicalEffects.js"], reviews: [codexOnHead], headSha: head });
+  assert.equal(medical.ok, false, "Codex alene er ikke nok paa skade-/restitutionsberegning (Codex P1 #8949)");
   assert.equal(gate.ok, false, "Codex alene er ikke nok paa data");
   assert.match(gate.claude.detail, /mangler Claude-review-markoer/);
 });

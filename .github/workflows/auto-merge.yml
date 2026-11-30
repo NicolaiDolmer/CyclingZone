@@ -198,14 +198,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
+          set -euo pipefail
           HEAD_SHA=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json headRefOid --jq .headRefOid)
-          set +e
-          VERDICT=$(node scripts/review-gate.mjs merge-check --pr "$PR_NUMBER" --head "$HEAD_SHA" --repo "${{ github.repository }}")
-          CODE=$?
-          set -e
+          CODE=0
+          VERDICT=$(node scripts/review-gate.mjs merge-check --pr "$PR_NUMBER" --head "$HEAD_SHA" --repo "${{ github.repository }}") || CODE=$?
           echo "$VERDICT"
-          if [ "$CODE" -ne 0 ] || [ "$(echo "$VERDICT" | jq -r .ok 2>/dev/null)" != "true" ]; then
-            REASON=$(echo "$VERDICT" | jq -r '.reason // empty' 2>/dev/null)
+          if [ "$CODE" -ne 0 ] || [ "$(echo "$VERDICT" | jq -r .ok 2>/dev/null || true)" != "true" ]; then
+            REASON=$(echo "$VERDICT" | jq -r '.reason // empty' 2>/dev/null || true)
             [ -n "$REASON" ] || REASON="review-gate kunne ikke evalueres (exit $CODE)"
             gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "⛔ **Auto-merge stoppet**: $REASON. Ret fundet (eller skriv Claude-markoeren) og tilfoej label auto-merge igen."
             exit 1

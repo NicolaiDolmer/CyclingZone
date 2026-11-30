@@ -146,7 +146,7 @@ const HIGH_RISK_RULES = Object.freeze([
   // #8944 punkt 1 (ejer 30/11): traening og udvikling er tillid paa linje med motor og penge.
   // Daglig traening, traen-nu, ugeplaner, udvikling/XP, potentiale, progression, traethed,
   // skader, form og slid. Foer #8944 var ca. 200 af disse filer lav risiko (kun Codex).
-  { reason: "traening", re: backendName("train|develop|progression|potential|fatigue|physiolog|injur|riderWear|riderCondition|dayForm|formReset|peak|prognos") },
+  { reason: "traening", re: backendName("train|develop|progression|potential|fatigue|physiolog|injur|condition|medical|illness|recover|riderWear|dayForm|formReset|peak|prognos") },
   // #8944 punkt 1: data - kode der skaber, flytter, rydder op i eller reparerer spillerdata
   // (ryttere, hold, trupper, ungdom/akademi) uden et menneske i loopet: generatorer, sweeps,
   // seeding, reparation, oprydning, pensionering, frigivelse og import.
