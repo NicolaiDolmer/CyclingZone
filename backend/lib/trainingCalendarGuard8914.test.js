@@ -167,6 +167,7 @@ function fakeSupabase(tables) {
       const filters = [];
       let order = null;
       let limit = null;
+      let offset = 0;
       let join = false;
       const raceById = () => new Map((tables.races ?? []).map((r) => [r.id, r]));
       const valueOf = (row, col) => {
@@ -175,8 +176,8 @@ function fakeSupabase(tables) {
       };
       const run = () => {
         let rows = (tables[table] ?? []).filter((row) => filters.every((f) => f(row)));
-        if (order) rows = [...rows].sort((a, b) => (order.asc ? 1 : -1) * (Number(a[order.col]) - Number(b[order.col])));
-        if (limit != null) rows = rows.slice(0, limit);
+        if (order) rows = [...rows].sort((a, b) => (order.asc ? 1 : -1) * (typeof a[order.col] === "number" ? a[order.col] - b[order.col] : String(a[order.col]).localeCompare(String(b[order.col]))));
+        if (limit != null) rows = rows.slice(offset, offset + limit);
         if (join) rows = rows.map((row) => ({ ...row, races: { ...raceById().get(row.race_id) } }));
         return { data: rows, error: null };
       };
@@ -188,6 +189,7 @@ function fakeSupabase(tables) {
         in(col, vs) { const set = new Set(vs); filters.push((row) => set.has(valueOf(row, col))); return builder; },
         order(col, { ascending = true } = {}) { order = { col, asc: ascending }; return builder; },
         limit(n) { limit = n; return builder; },
+        range(from, to) { offset = from; limit = to - from + 1; return builder; },
         // withSeniorSquadScope: "squad IS NULL OR squad = senior".
         or(expr) { assert.match(expr, /squad/); filters.push((row) => row.squad == null || row.squad === "senior"); return builder; },
         async maybeSingle() { const { data } = run(); return { data: data[0] ?? null, error: null }; },

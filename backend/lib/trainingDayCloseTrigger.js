@@ -1156,10 +1156,9 @@ export async function dryRunTomorrowTrainingDate({ supabase, now = new Date(), m
   if (seasonError) throw new Error(`seasons: ${seasonError.message}`);
   if (!season) return { ran: false, skipped: "no_active_season", ...empty };
 
-  const { data: races, error: racesError } = await supabase
-    .from("races").select("id, league_division_id").eq("season_id", season.id);
-  if (racesError) throw new Error(`races: ${racesError.message}`);
-  const raceRows = races ?? [];
+  // Pagineret: en saeson med ungdomsloebene kan naerme sig PostgREST's 1000-raekkers-loft.
+  const raceRows = await fetchAllRows(() => supabase
+    .from("races").select("id, league_division_id").eq("season_id", season.id).order("id", { ascending: true }));
   if (!raceRows.length) return { ran: false, skipped: "no_races", seasonNumber: season.number ?? null, ...empty };
   const raceIds = new Set(raceRows.map((r) => r.id));
 
