@@ -835,7 +835,7 @@ const S6_COPY = {
       "Three screens from Cycling Zone: the Training page with the coming week, the new planning page, and the race page with the race film.",
     roadmapIntro: "I'd like to know what you want me to build next.",
     roadmap: "Vote on the roadmap",
-    awayNote: "Your team and your riders are still there. You log in with the same account as before.",
+    awayNote: "Your team and riders are still there, and you log in the same way as before.",
     unsubLine: "You're receiving this because you opted in to emails about season updates.",
     unsubLinkText: "Unsubscribe",
     companyLine: "Cycling Zone is run by Dolmer Digital, CVR 46524861, Denmark.",
@@ -877,35 +877,35 @@ const S6_COPY = {
       subjects: {
         a: {
           active: "Season 6 is underway",
-          dormant: "Your team is waiting in Season 6",
-          away: "A lot is new in Cycling Zone",
+          dormant: "Season 6 has started, and your team is still there",
+          away: "A lot has happened in Cycling Zone",
         },
-        b: "No caps on training in Season 6",
+        b: "No cap on rider abilities in Season 6",
       },
-      preheader: "Training and development are rebuilt, and there are no caps anymore.",
+      preheader: "New training, no cap on abilities and a new planning page.",
       heading: "Season 6 is underway",
       teamLine: null,
       openings: {
-        active: "Training and development are rebuilt from the ground up. The biggest change: there are no caps anymore. What your riders train and race is what they become.",
-        dormant: "It's been a while since you were in. Training and development are rebuilt from the ground up. The biggest change: there are no caps anymore. What your riders train and race is what they become.",
-        away: "It's been a long time since you were in, and a lot is new. Training and development are rebuilt from the ground up. The biggest change: there are no caps anymore. What your riders train and race is what they become.",
+        active: "I've reworked training and development. Your riders no longer have a cap on their abilities.",
+        dormant: "It's been a while since you last logged in. I've reworked training and development. Your riders no longer have a cap on their abilities.",
+        away: "It's been a long time since you last logged in, and a lot has happened in the game. I've reworked training and development. Your riders no longer have a cap on their abilities.",
       },
       imageIntro: "This is the new training page:",
       trainingAlt: "The training page in Cycling Zone: the next seven days with the race days, the Train now button and the riders with form and fatigue.",
       newsHeading: "What you can do now",
       news: [
-        ["Plan a week ahead.", "You see the next seven days with the race days, so you know who races and who trains."],
-        ["Train now and watch it work.", "XP counts up rider by rider, and the abilities that rise are marked."],
+        ["", "You can see the next seven days and which of them have races, so you know who races and who trains."],
+        ["", "When you train, you see XP count up rider by rider, and the abilities that go up are marked."],
       ],
       cta: "Set your team's training",
       planningTitle: "New planning page",
-      planningBody: "See climbs and cobbles before you pick your team. Here is Vlaamse Doortocht, one of this week's races.",
+      planningBody: "On the new planning page you can see the climbs and cobbles in a race before you pick your team. Here is Vlaamse Doortocht, one of this week's races:",
       planningAlt: "Route profile of Vlaamse Doortocht in the new planning page, coloured by gradient, with cobbled sectors and categorised climbs.",
       planningLink: "Open planning",
-      moreBefore: "There's more, including an academy with its own page. It's all in the",
+      moreBefore: "The academy has its own page now. The rest is in the",
       moreLink: "patch notes",
       discordBefore: "If something bugs you or you have an idea, write to me on",
-      thanks: "Thanks for being part of it.",
+      thanks: "Thanks for playing.",
     },
   },
   da: {
@@ -913,9 +913,9 @@ const S6_COPY = {
     greeting: (team) => (team ? `Hej ${team},` : "Hej,"),
     heroAlt:
       "Tre skærmbilleder fra Cycling Zone: træningssiden med den kommende uge, den nye planlægningsside og løbssiden med løbsfilmen.",
-    roadmapIntro: "Jeg vil gerne høre, hvad du synes, jeg skal bygge næste gang.",
+    roadmapIntro: "Jeg vil gerne høre, hvad du synes, jeg skal bygge som det næste.",
     roadmap: "Stem på roadmappet",
-    awayNote: "Dit hold og dine ryttere er der stadig. Du logger ind med den samme konto som før.",
+    awayNote: "Dit hold og dine ryttere er der stadig, og du logger ind som før.",
     unsubLine: "Du får denne mail, fordi du har sagt ja til e-mails om sæsonopdateringer.",
     unsubLinkText: "Afmeld e-mails",
     companyLine: "Cycling Zone drives af Dolmer Digital, CVR 46524861, Danmark.",
@@ -957,32 +957,32 @@ const S6_COPY = {
       subjects: {
         a: {
           active: "Sæson 6 er i gang",
-          dormant: "Dit hold venter i sæson 6",
-          away: "Meget er nyt i Cycling Zone",
+          dormant: "Sæson 6 er startet, og dit hold er der stadig",
+          away: "Der er sket meget i Cycling Zone",
         },
-        b: "Ingen lofter på træningen i sæson 6",
+        b: "Intet loft over rytternes evner i sæson 6",
       },
-      preheader: "Træning og udvikling er bygget om, og der er ingen lofter mere.",
+      preheader: "Ny træning, intet loft over evnerne og en ny planlægningsside.",
       heading: "Sæson 6 er i gang",
       teamLine: null,
       openings: {
-        active: "Træning og udvikling er bygget om fra bunden. Det største er, at der ikke er lofter mere. Det, dine ryttere træner og kører, er det, de bliver til.",
-        dormant: "Det er et stykke tid siden, du var inde. Træning og udvikling er bygget om fra bunden. Det største er, at der ikke er lofter mere. Det, dine ryttere træner og kører, er det, de bliver til.",
-        away: "Det er længe siden, du var inde, og meget er nyt. Træning og udvikling er bygget om fra bunden. Det største er, at der ikke er lofter mere. Det, dine ryttere træner og kører, er det, de bliver til.",
+        active: "Jeg har lavet træning og udvikling om. Der er ikke længere et loft over dine rytteres evner.",
+        dormant: "Det er et stykke tid siden, du sidst var inde. Jeg har lavet træning og udvikling om. Der er ikke længere et loft over dine rytteres evner.",
+        away: "Det er længe siden, du sidst var inde, og der er sket meget i spillet. Jeg har lavet træning og udvikling om. Der er ikke længere et loft over dine rytteres evner.",
       },
       imageIntro: "Sådan ser den nye træningsside ud:",
       trainingAlt: "Træningssiden i Cycling Zone: de næste syv dage med løbsdagene, knappen Træn nu og rytterne med form og træthed.",
       newsHeading: "Det kan du nu",
       news: [
-        ["Planlæg en uge frem.", "Du ser de næste syv dage med løbsdagene, så du ved, hvem der kører, og hvem der træner."],
-        ["Træn nu, og se det virke.", "XP tæller op rytter for rytter, og de evner, der stiger, bliver markeret."],
+        ["", "Du kan se de næste syv dage, og hvornår der er løb, så du ved, hvem der skal køre, og hvem der skal træne."],
+        ["", "Når du træner, kan du se XP tælle op rytter for rytter, og de evner, der stiger, bliver markeret."],
       ],
       cta: "Sæt træningen for dit hold",
       planningTitle: "Ny planlægningsside",
-      planningBody: "Se stigninger og brosten, før du vælger hold. Her er Vlaamse Doortocht, et af denne uges løb.",
+      planningBody: "På den nye planlægningsside kan du se stigninger og brosten i et løb, før du udtager holdet. Her er Vlaamse Doortocht, et af denne uges løb:",
       planningAlt: "Ruteprofilen for Vlaamse Doortocht på den nye planlægningsside, farvet efter stigning, med brostensafsnit og kategoriserede stigninger.",
       planningLink: "Åbn planlægningen",
-      moreBefore: "Der er mere nyt, blandt andet et akademi med egen side. Det hele står i",
+      moreBefore: "Akademiet har fået sin egen side. Resten står i",
       moreLink: "patch notes",
       discordBefore: "Driller noget, eller har du en idé, så skriv til mig på",
       thanks: "Tak fordi du er med.",
@@ -1081,9 +1081,10 @@ export function buildS6SeasonEmail({
   const opening = version.openings[audience];
 
   const listHtml = `<ul style="margin:0 0 24px;padding-left:24px;">${version.news
-    .map(([title, body]) => `<li style="margin:0 0 8px;"><strong>${escapeHtml(title)}</strong> ${escapeHtml(body)}</li>`)
+    .map(([title, body]) => `<li style="margin:0 0 8px;">${title ? `<strong>${escapeHtml(title)}</strong> ` : ""}${escapeHtml(body)}</li>`)
     .join("")}</ul>`;
-  const listText = version.news.map(([title, body]) => `- ${title} ${body}`);
+  // #8396 ejer 30/11: "started" har punkter uden fed overskrift (ingen slogans).
+  const listText = version.news.map(([title, body]) => `- ${title ? `${title} ` : ""}${body}`);
 
   // #8396 ejer 30/11: "started" er den ene mail efter sæsonstart. Træningssiden
   // fra kant til kant øverst, to nyheder, én knap til træningen, planlægnings-
