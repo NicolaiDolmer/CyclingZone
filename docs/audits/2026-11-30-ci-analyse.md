@@ -94,7 +94,7 @@ Hvad de bedste gør: påkrævede checks gælder også administratorer og bots; i
 
 ## 6. Ejerens prioritering (30/11)
 
-1. Luk `--admin`-hullet (nr. 1 + 5): ligger hos merge-sikkerhedssporet.
+1. Luk `--admin`-hullet (nr. 1 + 5): merge-sikkerhedssporet, PR #8949 (live review-gate i auto-merge og merge-kø; ejeren gemmer branch protection-indstillingerne; fjernelse af `--admin` i en opfølgnings-PR).
 2. Migrationer mod rigtig Postgres i PR (nr. 2).
 3. Ryd de røde planlagte vagter (nr. 3).
 4. Flaky-register (nr. 4).
