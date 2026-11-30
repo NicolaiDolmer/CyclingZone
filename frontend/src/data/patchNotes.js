@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.542",
+  "date": "2026-11-30",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training choices respond instantly",
+        "body": "A rider's training choice now changes the moment you pick it. If saving fails, only that one choice goes back and you get a message."
+      },
+      "da": {
+        "title": "Træningsvalg reagerer med det samme",
+        "body": "En rytters træningsvalg skifter nu i samme øjeblik, du vælger. Fejler gemningen, går kun det ene valg tilbage, og du får besked."
+      },
+      "refs": [
+        8714
+      ]
+    }
+  ]
+},
+{
   "version": "7.541",
   "date": "2026-11-30",
   "changes": [
