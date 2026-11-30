@@ -6,7 +6,7 @@
 
 | Kanal | Ejer | Rører aldrig |
 |---|---|---|
-| **Claude Code** (orkestrator) | §Morgen, §Aften, §Søndag, mandag · merge-køen · prod-skrivninger efter ordret go · UI, spillertekst, designkort · `NOW.md` + `MASTERPLAN.md` · spor 2-5 (byg via `wave.js`) | Codex' åbne PR'er og claims |
+| **Claude Code** (orkestrator) | §Morgen, §Aften, §Søndag, mandag · merge-køen · prod-skrivninger efter ordret go · UI, spillertekst, designkort · `NOW.md` + `MASTERPLAN.md` · alle seks spor, medmindre ejeren sætter Codex til byg (byg via `wave.js`) | Codex' åbne PR'er og claims |
 | **Codex** (standard: uafhængig reviewer; byg når ejeren vil, ejer 30/11) | Ved byg: spor 1 + 6 + Fabrikken · backend-fix med låst spec · PR, reviewrettelser og afslutning efter mandat; bevis på issuet | `NOW.md`, `MASTERPLAN.md`, spillertekst, prod-skrivning uden ejer-go, status-docs-PR'er |
 
 Claim = `claude:in-progress` + kommentar "Codex/Claude Code: <plan>" på issuet. Begge respekterer fælles bølgelås og loft (4 laner, verify-semafor 2).

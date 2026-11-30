@@ -11,7 +11,7 @@
 | **Opus** | Tunge/uklare spor: cross-domain refactor, ny motor-logik, migration med kontrakt-implikationer, adversariel modbevisnings-agent | Trivielle enkeltfil-fixes (spild af budget) |
 | **Sonnet** | Afgrænsede spor: klar root cause, enkelt-fil bugfix, docs, isoleret UI-diff | Uklar spec eller kontrakt-ændring uden Opus-oplæg først |
 
-**Bindende (ejer 2/9):** `model` sættes EKSPLICIT i Agent-tool-kald OG i hver Workflow-`agent()`-kald. Ellers arver agenten Fables model. Bidt hårdt 2/9: 7 workflow-agenter kørte utilsigtet på Fable i en hel bølge, uden at nogen bemærkede det før close-out.
+**Bindende (ejer 2/9):** `model` sættes EKSPLICIT i Agent-tool-kald OG i hver Workflow-`agent()`-kald. Ellers arver agenten hovedsessionens model. Bidt hårdt 2/9: 7 workflow-agenter kørte utilsigtet på Fable i en hel bølge, uden at nogen bemærkede det før close-out.
 
 ## 2. Én agent, eller en bølge?
 

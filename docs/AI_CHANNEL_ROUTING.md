@@ -18,9 +18,9 @@ Claude Code og Codex kan begge eje et helt godkendt forløb: undersøgelse, desi
 
 ## Codex' rolle (ejer 30/11, #8944)
 
-**Standard:** Codex er uafhængig reviewer på GitHub. Tungt byg går til Claude-sessioner og bølger. Ejeren bruger Codex til byg, når ejeren vil (fx når Claude mangler tokens). Codex er aldrig eneste byggevej.
+**Standard:** Codex er uafhængig reviewer på GitHub. Tungt byg går til Claude-sessioner og bølger. Ejeren bruger Codex til byg, når ejeren vil (fx når Claude mangler tokens).
 
-Når Codex får en byggeopgave: prompten har en prioriteret liste, tidsgrænse (målestok: ca. 1 time pr. opgave) og stopregel; status som PR-kommentar hvert 30. min; ikke klar til tiden = push draft og skriv hvad der mangler. Claude reviewer og merger Codex' PR'er efter de almindelige merge-regler.
+Når Codex får en byggeopgave: prompten har en prioriteret liste, tidsgrænse (ca. 1 time pr. opgave) og stopregel; status som PR-kommentar hvert 30. min; ikke klar efter 90 min = push draft, skriv hvad der mangler, næste opgave. Claude reviewer og merger Codex' PR'er efter de almindelige merge-regler.
 
 ## Model og effort pr. opgave (ejer 30/11, #8944)
 
@@ -52,6 +52,6 @@ Fable-reglen afløser "Fable-dommer før merge på motor, træning og penge" (ej
 
 Behold én hovedsession som ansvarlig, indtil resultatet er verificeret eller et konkret handoff er nødvendigt. Delt handoff ligger på GitHub: mål, låste beslutninger, SHA/PR, verifikation og næste handling. Lokale caches er regenererbare.
 
-Vælg model/effort efter opgave og måling i den faktisk tilgængelige runtime. Ingen fast leverandørrolle eller modelnavn fra en gammel matrix er et mandat. Bølger bruger de godkendte indgange og fælles kapacitetsgrænser. Skills bruges efter konkret behov; deres proces må ikke genåbne allerede givne godkendelser.
+Model og indsats vælges efter tabellen ovenfor; ældre matricer er ikke et mandat. Bølger bruger de godkendte indgange og fælles kapacitetsgrænser. Skills bruges efter konkret behov; deres proces må ikke genåbne allerede givne godkendelser.
 
 Historiske kanalmatricer findes i git-historikken. De tidligere forbud mod coding-agenter til strategi, review og deploykontrol gælder ikke som generelle regler.
