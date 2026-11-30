@@ -72,7 +72,9 @@ export function trainingDateContractApplies(seasonNumber) {
 export function checkTrainingCalendarFit({
   divisions = [], raceDaysPerSeason = null, maxPerDate = MAX_TRAINING_DAYS_PER_DATE,
 } = {}) {
-  const allDates = [...new Set(divisions.flatMap((d) => (d.dates ?? []).map((x) => String(x.date))))].sort();
+  // Hele saesonens kalenderdatoer fra foerste til sidste, ogsaa en dato INGEN division har
+  // etaper paa: den aften har sweepen intet spaend for nogen.
+  const allDates = continuousDates(divisions.flatMap((d) => (d.dates ?? []).map((x) => String(x.date))));
   const target = raceDaysPerSeason === null || raceDaysPerSeason === undefined ? NaN : Number(raceDaysPerSeason);
   const breaches = [];
   const perDateSkippedGameDays = [];
@@ -137,6 +139,17 @@ export function checkTrainingCalendarFit({
   }
 
   return { ok: breaches.length === 0, breaches, dates: allDates, perDateSkippedGameDays };
+}
+
+function continuousDates(dates) {
+  const sorted = [...new Set(dates)].sort();
+  if (!sorted.length) return [];
+  const out = [];
+  const end = Date.parse(`${sorted[sorted.length - 1]}T12:00:00Z`);
+  for (let ms = Date.parse(`${sorted[0]}T12:00:00Z`); ms <= end; ms += 86_400_000) {
+    out.push(new Date(ms).toISOString().slice(0, 10));
+  }
+  return out;
 }
 
 /**

@@ -144,7 +144,9 @@ function formatTrainingFitSection(trainingFit) {
   const head = `── Traeningens dato-kontrakt (#8914)${seasonNumber != null ? `, saeson ${seasonNumber}` : ""}: `
     + (judged ? (result.ok ? "groen" : `ROED, ${result.breaches.length} brud`) : `maalt, ikke doemt (${result.breaches.length} afvigelser)`);
   const lines = [head];
-  if (!result.ok) for (const line of formatTrainingCalendarBreaches(result)) lines.push(`  · ${line}`);
+  // Brud-listen kun naar den doemmer: en saeson pakket foer kontrakten afviger paa naesten
+  // hver dato, og listen ville drukne resten af rapporten.
+  if (judged && !result.ok) for (const line of formatTrainingCalendarBreaches(result)) lines.push(`  · ${line}`);
   return lines;
 }
 
