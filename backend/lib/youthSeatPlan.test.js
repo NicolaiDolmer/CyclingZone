@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  AI_JUNIOR_TARGET, countStartableBySquad, isRaceEligibleYouthRider, newTeamSeatDecision,
+  AI_JUNIOR_TARGET, countStartableBySquad, isRaceEligibleYouthRider, newTeamSeatDecision, loadStartableYouthCounts,
   planYouthSeatRepair, selectFreeJuniorCandidates, selectStaleYouthEntries, stableRiderOrderKey,
   youthSeatColumn,
 } from "./youthSeatPlan.js";
@@ -240,6 +240,38 @@ test("#8931 gate for nye hold: ingen plads uden startbar trup", () => {
   assert.equal(no.allowed, false);
   assert.equal(no.missing, MIN_RACE_ENTRIES - 2);
   assert.equal(newTeamSeatDecision(undefined).allowed, false);
+});
+
+test("#8931 læse-adapter: tæller holdets løbsberettigede ungdomsryttere med samme filter som generatoren", async () => {
+  const rows = {
+    riders: [
+      ...Array.from({ length: 6 }, (_, i) => ({ id: `j${i}`, team_id: "t", squad: "junior", is_academy: true, is_retired: false, birthdate: bornAtAge(17), pending_team_id: null })),
+      { id: "jOld", team_id: "t", squad: "junior", is_academy: true, is_retired: false, birthdate: bornAtAge(19), pending_team_id: null },
+      { id: "jSold", team_id: "t", squad: "junior", is_academy: true, is_retired: false, birthdate: bornAtAge(17), pending_team_id: "x" },
+      { id: "u0", team_id: "t", squad: "u23", is_academy: true, is_retired: false, birthdate: bornAtAge(20), pending_team_id: null },
+      { id: "other", team_id: "o", squad: "junior", is_academy: true, is_retired: false, birthdate: bornAtAge(17), pending_team_id: null },
+    ],
+    rider_condition: [{ rider_id: "j0", injured_until: TODAY }],
+  };
+  const db = {
+    from(table) {
+      const f = [];
+      const api = {
+        select: () => api,
+        eq: (c, v) => { f.push((r) => r[c] === v); return api; },
+        in: (c, v) => { f.push((r) => v.includes(r[c])); return api; },
+        is: (c, v) => { f.push((r) => (r[c] ?? null) === v); return api; },
+        gte: (c, v) => { f.push((r) => r[c] != null && r[c] >= v); return api; },
+        or: () => { f.push((r) => r.is_retired !== true); return api; },
+        order: () => api,
+        range: (a, b) => Promise.resolve({ data: rows[table].filter((r) => f.every((p) => p(r))).slice(a, b + 1), error: null }),
+      };
+      return api;
+    },
+  };
+  const counts = await loadStartableYouthCounts({ supabase: db, teamIds: ["t"], seasonNumber: SEASON, todayStr: TODAY });
+  assert.deepEqual(counts.get("t"), { u23: 1, junior: 5 }, "for gammel, solgt og skadet tæller ikke");
+  assert.equal(newTeamSeatDecision(counts.get("t").junior).allowed, false);
 });
 
 test("#8931 tilmeldinger: kun parkerede holds auto-rækker i ikke-startede ungdomsløb slettes", () => {

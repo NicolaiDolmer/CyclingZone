@@ -12,6 +12,7 @@ import { captureException as sentryCapture } from "./sentry.js";
 import { ensureMidSeasonSponsor } from "./midSeasonSponsor.js";
 import { ensureMandateForTeamFormation } from "./boardMandateEngine.js";
 import { YOUTH_POOL_SQUADS, YOUTH_GROUP_TIER, YOUTH_GROUP_SIZE, pickYouthGroupForNewTeam } from "./youthPoolAssignment.js";
+import { loadStartableYouthCountsForTeam, newTeamSeatDecision } from "./youthSeatPlan.js";
 import {
   INITIAL_BALANCE,
   MANAGER_ENTRY_DIVISION,
@@ -537,13 +538,23 @@ async function evictAiIfGroupIsFull({ supabase, squad, group }) {
 // er et separat spor) → springes stille over pr. trup; et hold uden
 // ungdomsgruppe er en genoprettelig blindgyde (backfill kan rette det senere),
 // ikke en blokeret hold-oprettelse.
-export async function assignYouthGroupsForNewTeam({ supabase, team } = {}) {
+// #8931 (ejer 30/11): plads først ved startbar trup. Et hold uden mindst
+// MIN_RACE_ENTRIES løbsberettigede i truppen får ingen plads, og intet AI-hold
+// viger for det.
+export async function assignYouthGroupsForNewTeam({ supabase, team, loadStartable = loadStartableYouthCountsForTeam } = {}) {
   if (!team?.id) return { assigned: {} };
   const assigned = {};
+  let startable = null;
   for (const squad of YOUTH_POOL_SQUADS) {
     const col = youthFkColumn(squad);
     if (team[col] != null) {
       assigned[squad] = { skipped: "already_assigned" };
+      continue;
+    }
+    startable ??= await loadStartable({ supabase, teamId: team.id });
+    const gate = newTeamSeatDecision(startable?.[squad]);
+    if (!gate.allowed) {
+      assigned[squad] = { skipped: gate.reason, missing: gate.missing };
       continue;
     }
     const { pools, groups } = await loadYouthGroupCandidates(supabase, squad);
