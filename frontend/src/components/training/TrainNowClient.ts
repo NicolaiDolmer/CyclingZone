@@ -20,6 +20,8 @@ export const TRAIN_NOW_STATUS_TIMEOUT_MS = 8_000;
 // #7982: after a dropped-but-landed press, refresh the page again at these delays,
 // so form, fatigue and the receipt catch up once the server's training finishes.
 export const TRAIN_NOW_DROP_FOLLOW_UP_MS = [15_000, 45_000] as const;
+// #8933 (review): the cannot-start list a press sends is at most this old; older, the check runs again.
+export const TRAIN_NOW_CHECK_MAX_AGE_MS = 15_000;
 
 export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> | void } = {}) {
   const [status, setStatus] = useState<TrainNowStatus>(TRAIN_NOW_OFF);
@@ -34,16 +36,18 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
   const heldWhileLocked = useRef(false);
   // #8933: the latest read-only check's races the squad can never field, sent with every press.
   const cannotStart = useRef<string[]>([]);
+  const checkedAt = useRef(0);
 
   const load = useCallback(async (signal?: AbortSignal): Promise<TrainNowStatus | null> => {
     const headers = await authHeaders();
     if (!headers || signal?.aborted) return null;
     const res = await apiFetch(PATH, { headers, signal }, { source: "training-train-now" });
     // #8933 (review): an unconfirmed list never rides along; the press's own re-check then asks.
-    if (!res.ok) cannotStart.current = [];
+    if (!res.ok) { cannotStart.current = []; checkedAt.current = Date.now(); }
     if (!res.ok || signal?.aborted) return null;
     const next = parseTrainNowStatus(res.data);
     cannotStart.current = next.cannotStartRaceIds;
+    checkedAt.current = Date.now();
     setStatus(next);
     return next;
   }, []);
@@ -132,7 +136,9 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
       const send = (ids: string[]) => apiFetch(PATH, {
         method: "POST", headers, body: JSON.stringify({ confirmedShortRaceIds: ids }),
       }, { source: "training-train-now" });
-      // #8933: the yes also covers the races the squad can never field (nothing to decide there).
+      // #8933: the yes also covers the races the squad can never field (nothing to decide there),
+      // from a check that is seconds old (a dialog can stay open while the squad changes).
+      if (Date.now() - checkedAt.current > TRAIN_NOW_CHECK_MAX_AGE_MS) await load();
       let sentIds = trainNowConfirmIds(confirmedShortRaceIds, cannotStart.current);
       let res = await send(sentIds);
       let data = (res.data ?? {}) as PressData;

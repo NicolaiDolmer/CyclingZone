@@ -44,7 +44,7 @@ test("loader: reads nothing without short races; only one race read when no yout
   let counted = 0;
   const out = await loadTrainNowStartFloor({
     supabase: senior, team: { id: "t" }, shortRaces: [{ id: "sen" }], tickDate: "2026-10-01",
-    loadCounts: async () => { counted += 1; return new Map(); },
+    loadCounts: async () => { counted += 1; return new Map(); }, raceSeasonNumber: async () => 6,
   });
   assert.deepEqual(out, { shortRaces: [{ id: "sen" }], cannotStartRaceIds: [] });
   assert.equal(counted, 0, "no roster read for a senior race");
@@ -55,16 +55,16 @@ test("loader: uses the shared count for the team and the page's date", async () 
   const out = await loadTrainNowStartFloor({
     supabase: fakeRaces([{ id: "u23", squad: "u23" }, { id: "jun", squad: "junior" }]),
     team: { id: "t" }, shortRaces: [{ id: "u23" }, { id: "jun" }], tickDate: "2026-10-01",
-    loadCounts: async (args) => { seen.push(args); return new Map([["t", { u23: 2, junior: 7 }]]); },
+    loadCounts: async (args) => { seen.push(args); return new Map([["t", { u23: 2, junior: 7 }]]); }, raceSeasonNumber: async () => 6,
   });
   assert.deepEqual(out, { shortRaces: [{ id: "jun" }], cannotStartRaceIds: ["u23"] });
-  assert.deepEqual(seen.map(({ teamIds, todayStr }) => ({ teamIds, todayStr })), [{ teamIds: ["t"], todayStr: "2026-10-01" }]);
+  assert.deepEqual(seen.map(({ teamIds, todayStr, seasonNumber }) => ({ teamIds, todayStr, seasonNumber })), [{ teamIds: ["t"], todayStr: "2026-10-01", seasonNumber: 6 }]);
 });
 
 test("loader: a team with no eligible youth riders at all is below the floor", async () => {
   const out = await loadTrainNowStartFloor({
     supabase: fakeRaces([{ id: "u23", squad: "u23" }]), team: { id: "t" }, shortRaces: [{ id: "u23" }], tickDate: "2026-10-01",
-    loadCounts: async () => new Map(),
+    loadCounts: async () => new Map(), raceSeasonNumber: async () => 6,
   });
   assert.deepEqual(out.cannotStartRaceIds, ["u23"]);
 });
@@ -76,7 +76,7 @@ test("loader: a failed read keeps every warning (never hides one by error)", asy
   }), { shortRaces: short, cannotStartRaceIds: [] });
   assert.deepEqual(await loadTrainNowStartFloor({
     supabase: fakeRaces([{ id: "u23", squad: "u23" }]), team: { id: "t" }, shortRaces: short, tickDate: "2026-10-01",
-    loadCounts: async () => { throw new Error("boom"); },
+    loadCounts: async () => { throw new Error("boom"); }, raceSeasonNumber: async () => 6,
   }), { shortRaces: short, cannotStartRaceIds: [] });
 });
 
@@ -86,4 +86,17 @@ test("Rule B (#6740): a race the team starts short after injuries keeps its warn
     splitShortRacesByStartFloor({ shortRaces: short, squadByRace: SQUADS, counts: { u23: 6, junior: 5 } }),
     { shortRaces: short, cannotStartRaceIds: [] },
   );
+});
+
+test("review #8936: each race is counted in its own season (season change-over), unknown season keeps the warning", async () => {
+  const seen = [];
+  const out = await loadTrainNowStartFloor({
+    supabase: fakeRaces([{ id: "old", squad: "junior", season_id: "s5" }, { id: "new", squad: "junior", season_id: "s6" }, { id: "lost", squad: "junior", season_id: "x" }]),
+    team: { id: "t" }, shortRaces: [{ id: "old" }, { id: "new" }, { id: "lost" }], tickDate: "2026-10-01",
+    raceSeasonNumber: async ({ race }) => ({ s5: 5, s6: 6 })[race.season_id] ?? null,
+    loadCounts: async ({ seasonNumber }) => { seen.push(seasonNumber); return new Map([["t", { u23: 0, junior: seasonNumber === 5 ? 6 : 5 }]]); },
+  });
+  assert.deepEqual(seen.sort(), [5, 6]);
+  assert.deepEqual(out.cannotStartRaceIds, ["new"], "S5 still has 6 juniors; S6 has 5");
+  assert.deepEqual(out.shortRaces.map((r) => r.id), ["old", "lost"]);
 });

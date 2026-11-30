@@ -338,7 +338,7 @@ function scenario7505() {
 function scenario8933(u23Riders) {
   const state = baseState();
   state.seasons = [{ id: SEASON.id, number: SEASON.number, status: "active" }];
-  state.races = [{ id: "u23", name: "Espoirs", squad: "u23", league_division_id: "div-u23", stages_completed: 0, status: "active" }];
+  state.races = [{ id: "u23", name: "Espoirs", squad: "u23", league_division_id: "div-u23", stages_completed: 0, status: "active", season_id: SEASON.id }];
   state.race_stage_schedule = [{ race_id: "u23", scheduled_at: "2026-10-01T12:00:00Z" }];
   state.riders = Array.from({ length: u23Riders }, (_, i) => ({
     id: `u${i + 1}`, team_id: TEAM.id, squad: "u23", is_academy: false, is_retired: false, pending_team_id: null, birthdate: "2008-03-01",

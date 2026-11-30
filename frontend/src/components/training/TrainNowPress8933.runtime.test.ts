@@ -19,7 +19,7 @@ function harness({ statuses, presses, failStatusAfter = Infinity }: { statuses: 
   const states: unknown[] = [];
   let stateIndex = 0;
   const hook = runInNewContext(`${source}\nuseTrainNow`, {
-    ...state, AbortController, DOMException,
+    ...state, AbortController, DOMException, Date,
     useCallback: (fn: unknown) => fn, useRef: (v: unknown) => ({ current: v }),
     useState: (v: unknown) => {
       const i = stateIndex++; states[i] = v;
@@ -101,4 +101,22 @@ test('#8933 the dialog yes carries the cannot-start races too', async () => {
   await h.api.reload();
   assert.deepEqual(plain(await h.api.press({ confirmedShortRaceIds: ['senior'] })), { ok: true });
   assert.deepEqual(plain(h.sent), [['senior', 'u23']]);
+});
+
+test('#8936 review: a check older than 15 s runs again before the press', async () => {
+  const realNow = Date.now;
+  let now = 1_000_000;
+  Date.now = () => now;
+  try {
+    const h = harness({
+      statuses: [{ ...base, shortRaces: [], cannotStartRaceIds: ['jun'] }, { ...base, shortRaces: [], cannotStartRaceIds: [] }],
+      presses: [ok],
+    });
+    await h.api.reload();
+    now += 60_000;
+    assert.deepEqual(plain(await h.api.press({ confirmedShortRaceIds: ['senior'] })), { ok: true });
+    assert.deepEqual(plain(h.sent), [['senior']], 'jun now has 6 riders: not sent as answered');
+  } finally {
+    Date.now = realNow;
+  }
 });
