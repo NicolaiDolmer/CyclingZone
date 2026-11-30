@@ -120,3 +120,41 @@ test('#8936 review: a check older than 15 s runs again before the press', async 
     Date.now = realNow;
   }
 });
+
+test('#8936 review: an older status answer landing after a newer one is ignored', async () => {
+  const realNow = Date.now;
+  let now = 1_000_000;
+  Date.now = () => now;
+  try {
+    const sent: string[][] = [];
+    let release: (v: unknown) => void = () => {};
+    const slow = new Promise((r) => { release = r; });
+    let gets = 0;
+    const states: unknown[] = [];
+    let i = 0;
+    const hook = runInNewContext(`${source}
+useTrainNow`, {
+      ...state, AbortController, DOMException, Date,
+      useCallback: (fn: unknown) => fn, useRef: (v: unknown) => ({ current: v }),
+      useState: (v: unknown) => { const k = i++; states[k] = v; return [states[k], (n: unknown) => { states[k] = typeof n === 'function' ? (n as (p: unknown) => unknown)(states[k]) : n; }]; },
+      useEffect: () => {}, authHeaders: async () => ({}),
+      apiFetch: async (_p: string, o: { method?: string; body?: string }) => {
+        if (o.method === 'POST') { sent.push(JSON.parse(o.body ?? '{}').confirmedShortRaceIds); return ok; }
+        gets += 1;
+        if (gets === 1) { await slow; return { ok: true, status: 200, data: { ...base, shortRaces: [], cannotStartRaceIds: ['old'] } }; }
+        return { ok: true, status: 200, data: { ...base, shortRaces: [], cannotStartRaceIds: [] } };
+      },
+      setTimeout: () => 0, clearTimeout: () => {},
+    });
+    const api = hook({});
+    const first = api.reload();
+    now += 1000;
+    await api.reload();
+    release(null);
+    assert.equal(await first, null, 'the older answer is dropped');
+    assert.deepEqual(plain(await api.press()), { ok: true });
+    assert.deepEqual(plain(sent), [[]]);
+  } finally {
+    Date.now = realNow;
+  }
+});

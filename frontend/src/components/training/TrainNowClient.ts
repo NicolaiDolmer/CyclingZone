@@ -39,15 +39,23 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
   const checkedAt = useRef(0);
 
   const load = useCallback(async (signal?: AbortSignal): Promise<TrainNowStatus | null> => {
+    // #8933 (review): the check's age counts from when it was asked, and an older answer that
+    // lands after a newer one never overwrites it.
+    const startedAt = Date.now();
+    const forget = () => {
+      // An unconfirmed list never rides along; the press's own re-check then asks.
+      if (startedAt >= checkedAt.current) { cannotStart.current = []; checkedAt.current = startedAt; }
+    };
     const headers = await authHeaders();
-    if (!headers || signal?.aborted) return null;
+    if (!headers) { forget(); return null; }
+    if (signal?.aborted) return null;
     const res = await apiFetch(PATH, { headers, signal }, { source: "training-train-now" });
-    // #8933 (review): an unconfirmed list never rides along; the press's own re-check then asks.
-    if (!res.ok) { cannotStart.current = []; checkedAt.current = Date.now(); }
+    if (!res.ok) forget();
     if (!res.ok || signal?.aborted) return null;
+    if (startedAt < checkedAt.current) return null;
     const next = parseTrainNowStatus(res.data);
     cannotStart.current = next.cannotStartRaceIds;
-    checkedAt.current = Date.now();
+    checkedAt.current = startedAt;
     setStatus(next);
     return next;
   }, []);
