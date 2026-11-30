@@ -45,6 +45,7 @@ export async function loadTrainNowStartFloor({ supabase, team, shortRaces, tickD
   const unchanged = { shortRaces: shortRaces ?? [], cannotStartRaceIds: [] };
   if (!shortRaces?.length || !team?.id) return unchanged;
   try {
+    // pagination-safe: only today's short races for one team (a handful of ids).
     const { data, error } = await supabase.from("races").select("id, squad").in("id", shortRaces.map((race) => race.id));
     if (error) throw new Error(`start floor races: ${error.message ?? error}`);
     const squadByRace = new Map((data ?? []).map((race) => [race.id, raceSquadOf(race)]));
