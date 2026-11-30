@@ -24,7 +24,8 @@ export const TRAIN_NOW_DROP_FOLLOW_UP_MS = [15_000, 45_000] as const;
 export const TRAIN_NOW_CHECK_MAX_AGE_MS = 15_000;
 const trainNowClock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
-export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> | void } = {}) {
+// `now` (#8936 review): an injectable monotonic clock, so tests control the check's age.
+export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: () => Promise<unknown> | void; now?: () => number } = {}) {
   const [status, setStatus] = useState<TrainNowStatus>(TRAIN_NOW_OFF);
   const [result, setResult] = useState<TrainNowPressResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
     // #8933 (review): the check's age counts from when it was asked, and an older answer that
     // lands after a newer one never overwrites it (the caller gets the newer status instead).
     const seq = ++checkSeq.current;
-    const startedAt = trainNowClock();
+    const startedAt = now();
     const forget = () => {
       // An unconfirmed list never rides along; the press's own re-check then asks.
       if (seq >= appliedSeq.current) { cannotStart.current = []; latest.current = null; appliedSeq.current = seq; checkedAt.current = startedAt; }
@@ -66,7 +67,7 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
     latest.current = next;
     setStatus(next);
     return next;
-  }, []);
+  }, [now]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -154,17 +155,20 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
       }, { source: "training-train-now" });
       // #8933: the yes also covers the races the squad can never field (nothing to decide there),
       // from a check that is seconds old (a dialog can stay open while the squad changes).
-      if (trainNowClock() - checkedAt.current > TRAIN_NOW_CHECK_MAX_AGE_MS) await load();
+      if (now() - checkedAt.current > TRAIN_NOW_CHECK_MAX_AGE_MS) await load();
       let sentIds = trainNowConfirmIds(confirmedShortRaceIds, cannotStart.current);
       let res = await send(sentIds);
       let data = (res.data ?? {}) as PressData;
       if (!res.ok && data.error === "short_races_confirm") {
         // #8933: something changed since the page's check. Run the read-only check again; when
         // every race the press asks about is one the squad can never field, press once more.
-        const fresh = await load();
-        const toAsk = trainNowShortRacesToAsk(parseShortRaces(data.shortRaces), fresh?.cannotStartRaceIds ?? cannotStart.current);
-        const nextIds = trainNowConfirmIds(sentIds, cannotStart.current);
-        if (toAsk.every((race) => sentIds.includes(race.id)) && nextIds.length > sentIds.length) {
+        // The retry is rebuilt from the player's own yes plus the FRESH list only: a race the
+        // fresh check no longer calls unstartable is asked about, never carried over (#8936 Codex).
+        await load();
+        const toAsk = trainNowShortRacesToAsk(parseShortRaces(data.shortRaces), cannotStart.current);
+        const nextIds = trainNowConfirmIds(confirmedShortRaceIds, cannotStart.current);
+        const changed = nextIds.length !== sentIds.length || nextIds.some((id) => !sentIds.includes(id));
+        if (toAsk.every((race) => confirmedShortRaceIds.includes(race.id)) && changed) {
           sentIds = nextIds;
           res = await send(sentIds);
           data = (res.data ?? {}) as PressData;
@@ -219,7 +223,7 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
       inFlight.current = false;
       setPressing(false);
     }
-  }, [load, onSettled]);
+  }, [load, onSettled, now]);
 
   return { status, result, error, pressing, running, press, reload: load };
 }

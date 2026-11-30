@@ -12,14 +12,18 @@ const source = stripTypeScriptTypes(readFileSync(new URL('./TrainNowClient.ts', 
 
 // The hook runs in its own realm: compare plain copies.
 const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
+// #8936 review (AGENTS 16): every test drives the hook's clock; nothing reads wall-clock time.
+let clockNow = 0;
+const now = () => clockNow;
 type Reply = { ok: boolean; status: number; data: unknown };
 function harness({ statuses, presses, failStatusAfter = Infinity }: { statuses: unknown[]; presses: Reply[]; failStatusAfter?: number }) {
+  clockNow = 0;
   let gets = 0;
   const sent: string[][] = [];
   const states: unknown[] = [];
   let stateIndex = 0;
   const hook = runInNewContext(`${source}\nuseTrainNow`, {
-    ...state, AbortController, DOMException, Date,
+    ...state, AbortController, DOMException,
     useCallback: (fn: unknown) => fn, useRef: (v: unknown) => ({ current: v }),
     useState: (v: unknown) => {
       const i = stateIndex++; states[i] = v;
@@ -37,7 +41,7 @@ function harness({ statuses, presses, failStatusAfter = Infinity }: { statuses: 
     },
     setTimeout: () => 0, clearTimeout: () => {},
   });
-  const api = hook({});
+  const api = hook({ now });
   return { api, sent, status: () => states[0] as state.TrainNowStatus };
 }
 
@@ -104,28 +108,22 @@ test('#8933 the dialog yes carries the cannot-start races too', async () => {
 });
 
 test('#8936 review: a check older than 15 s runs again before the press', async () => {
-  const realNow = Date.now;
-  let now = 1_000_000;
-  Date.now = () => now;
-  try {
+  clockNow = 1_000_000;
+  {
     const h = harness({
       statuses: [{ ...base, shortRaces: [], cannotStartRaceIds: ['jun'] }, { ...base, shortRaces: [], cannotStartRaceIds: [] }],
       presses: [ok],
     });
     await h.api.reload();
-    now += 60_000;
+    clockNow += 60_000;
     assert.deepEqual(plain(await h.api.press({ confirmedShortRaceIds: ['senior'] })), { ok: true });
     assert.deepEqual(plain(h.sent), [['senior']], 'jun now has 6 riders: not sent as answered');
-  } finally {
-    Date.now = realNow;
   }
 });
 
 test('#8936 review: an older status answer landing after a newer one is ignored', async () => {
-  const realNow = Date.now;
-  let now = 1_000_000;
-  Date.now = () => now;
-  try {
+  clockNow = 1_000_000;
+  {
     const sent: string[][] = [];
     let release: (v: unknown) => void = () => {};
     const slow = new Promise((r) => { release = r; });
@@ -134,7 +132,7 @@ test('#8936 review: an older status answer landing after a newer one is ignored'
     let i = 0;
     const hook = runInNewContext(`${source}
 useTrainNow`, {
-      ...state, AbortController, DOMException, Date,
+      ...state, AbortController, DOMException,
       useCallback: (fn: unknown) => fn, useRef: (v: unknown) => ({ current: v }),
       useState: (v: unknown) => { const k = i++; states[k] = v; return [states[k], (n: unknown) => { states[k] = typeof n === 'function' ? (n as (p: unknown) => unknown)(states[k]) : n; }]; },
       useEffect: () => {}, authHeaders: async () => ({}),
@@ -146,20 +144,19 @@ useTrainNow`, {
       },
       setTimeout: () => 0, clearTimeout: () => {},
     });
-    const api = hook({});
+    const api = hook({ now });
     const first = api.reload();
-    now += 1000;
+    clockNow += 1000;
     await api.reload();
     release(null);
     assert.deepEqual(plain((await first)?.cannotStartRaceIds), [], 'the older answer is dropped; the caller gets the newer status');
     assert.deepEqual(plain(await api.press()), { ok: true });
     assert.deepEqual(plain(sent), [[]]);
-  } finally {
-    Date.now = realNow;
   }
 });
 
 test('#8936 review: an older success landing after a newer failure does not bring the old list back', async () => {
+  clockNow = 0;
   const sent: string[][] = [];
   let release: (v: unknown) => void = () => {};
   const slow = new Promise((r) => { release = r; });
@@ -168,7 +165,7 @@ test('#8936 review: an older success landing after a newer failure does not brin
   let i = 0;
   const hook = runInNewContext(`${source}
 useTrainNow`, {
-    ...state, AbortController, DOMException, Date,
+    ...state, AbortController, DOMException,
     useCallback: (fn: unknown) => fn, useRef: (v: unknown) => ({ current: v }),
     useState: (v: unknown) => { const k = i++; states[k] = v; return [states[k], (n: unknown) => { states[k] = typeof n === 'function' ? (n as (p: unknown) => unknown)(states[k]) : n; }]; },
     useEffect: () => {}, authHeaders: async () => ({}),
@@ -180,7 +177,7 @@ useTrainNow`, {
     },
     setTimeout: () => 0, clearTimeout: () => {},
   });
-  const api = hook({});
+  const api = hook({ now });
   const first = api.reload();
   assert.equal(await api.reload(), null);
   release(null);
@@ -190,13 +187,14 @@ useTrainNow`, {
 });
 
 test('#8936 review: a missing login clears the list', async () => {
+  clockNow = 0;
   let authed = true;
   const sent: string[][] = [];
   const states: unknown[] = [];
   let i = 0;
   const hook = runInNewContext(`${source}
 useTrainNow`, {
-    ...state, AbortController, DOMException, Date,
+    ...state, AbortController, DOMException,
     useCallback: (fn: unknown) => fn, useRef: (v: unknown) => ({ current: v }),
     useState: (v: unknown) => { const k = i++; states[k] = v; return [states[k], (n: unknown) => { states[k] = typeof n === 'function' ? (n as (p: unknown) => unknown)(states[k]) : n; }]; },
     useEffect: () => {}, authHeaders: async () => (authed ? {} : null),
@@ -206,11 +204,22 @@ useTrainNow`, {
     },
     setTimeout: () => 0, clearTimeout: () => {},
   });
-  const api = hook({});
+  const api = hook({ now });
   await api.reload();
   authed = false;
   assert.equal(await api.reload(), null);
   authed = true;
   await api.press();
   assert.deepEqual(plain(sent), [[]]);
+});
+
+test('#8936 Codex: a race the fresh check no longer calls unstartable is asked about, not carried into the retry', async () => {
+  const h = harness({
+    statuses: [{ ...base, shortRaces: [], cannotStartRaceIds: ['u23'] }, { ...base, shortRaces: [], cannotStartRaceIds: ['jun'] }],
+    presses: [short(['u23', 'jun'])],
+  });
+  await h.api.reload();
+  assert.deepEqual(plain(await h.api.press()), { ok: false, error: 'short_races_confirm' });
+  assert.deepEqual(plain(h.sent), [['u23']], 'no retry: U23 gained a rider and the player must decide');
+  assert.deepEqual(plain(h.status().shortRaces.map((r) => r.id)), ['u23']);
 });
