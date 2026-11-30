@@ -131,7 +131,7 @@ export function buildDevelopmentContexts({ riderIds, ticks = [], model }) {
  * keys and tables are locked against training_compensation_6061_source_hashes in
  * compensation6061Migration.test.mjs.
  */
-export async function loadDevelopmentModel(supabase, { dates, riderIds, riders, abilityRows }) {
+export async function loadDevelopmentModel(supabase, { dates, riderIds, riders, abilityRows, now = Date.now }) {
   const capPerDateOn = await readConditionWriterFlag(supabase, ABILITY_CAP_PER_DATE_FLAG_KEY);
   const [developmentScoreB, raceCatchUp] = await Promise.all([
     loadDevelopmentScoreB({ supabase, strict: true, capPerDateOn }),
@@ -142,13 +142,13 @@ export async function loadDevelopmentModel(supabase, { dates, riderIds, riders, 
   if (developmentScoreB || raceCatchUp) {
     throw new Error('Udviklingsscore B or catch-up is active; its parameters come from the environment and are not bound by the source hash. Compensation refuses to run');
   }
-  const curveB = await loadDevelopmentCurveB({ supabase, strict: true });
+  const curveB = await loadDevelopmentCurveB({ supabase, strict: true, now });
   // Read the ignition stamp only (the engine's ensureCurveBIgnition would write a missing one).
   const ignitedOn = curveB ? await readCurveBIgnitedOn(supabase, { strict: true }) : null;
   const curveBTransitionByRider = {};
   const xpByDate = {};
   for (const date of dates) {
-    xpByDate[date] = await loadDevelopmentXp({ supabase, tickDate: date, strict: true, developmentScoreB, raceCatchUp });
+    xpByDate[date] = await loadDevelopmentXp({ supabase, tickDate: date, strict: true, developmentScoreB, raceCatchUp, now });
     const transition = curveB ? curveBTransitionForDate({ ignitedOn, tickDate: date }) : null;
     if (!transition) continue;
     const roster = await loadCurveBTransitionRoster(supabase, { transition, riderIds, strict: true });

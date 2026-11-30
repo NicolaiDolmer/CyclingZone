@@ -191,7 +191,10 @@ function fullModelStore({ scoreB = 'off', catchUp = 'off' } = {}) {
     teams: [{ id: 'team-a', user_id: 'user-a', is_ai: false, is_bank: false, is_test_account: false }],
   };
 }
+// Fixed test clock (AGENTS rule 16): the loaders and their private_config cache never read Date.now.
+const FIXED_NOW_MS = Date.parse('2026-11-30T12:00:00Z');
 const MODEL_ARGS = {
+  now: () => FIXED_NOW_MS,
   dates: ['2026-11-20', '2026-11-21'],
   riderIds: ['r1', 'r2'],
   riders: [{ id: 'r1', team_id: 'team-b' }, { id: 'r2', team_id: 'team-b' }],
