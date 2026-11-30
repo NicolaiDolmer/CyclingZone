@@ -32,6 +32,7 @@
     "helper": "Bloquea el entrenamiento de hoy y la selección de carrera de hoy. El resultado es el mismo que si esperas.",
     "helperRace": "Bloquea el entrenamiento de hoy y la selección de carrera de hoy ({race}). El resultado es el mismo que si esperas.",
     "helperInstant": "Aplica ahora el entrenamiento de hoy. La forma y la fatiga se actualizan al instante.",
+    "helperInstantBonus": "Haz el entrenamiento de hoy ahora en lugar de esta noche y los corredores que entrenes tendrán un progreso extra. La forma y la fatiga se actualizan al instante.",
     "locked": "El entrenamiento y las inscripciones de hoy están bloqueados. La fatiga y la forma se actualizan en la liquidación de la tarde.",
     "lockedInstant": "El entrenamiento está aplicado y la forma y la fatiga están actualizadas. Los ciclistas que corren hoy se liquidan después de su etapa; el recibo muestra el cambio final tras la liquidación de la tarde.",
     "afterRace": "El entrenamiento de los ciclistas que corren hoy se procesa después de su etapa.",

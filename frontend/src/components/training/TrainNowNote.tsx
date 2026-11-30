@@ -11,15 +11,17 @@ import {
 } from "./TrainNowState.ts";
 
 export default function TrainNowNote({
-  status, result = null, error = null, className = "",
+  status, result = null, error = null, bonusOn = false, className = "",
 }: {
   status: TrainNowStatus;
   result?: TrainNowPressResult | null;
   error?: string | null;
+  /** #8430: training_train_now_bonus is on for the viewer. */
+  bonusOn?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation("training");
-  const keys = trainNowNoteKeys(status, result, error);
+  const keys = trainNowNoteKeys(status, result, error, bonusOn);
   if (!keys.length) return null;
   const decided = status.locked || status.settled;
   // #6740: one line per race the press would leave below the start floor. A consequence,
