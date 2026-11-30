@@ -47,6 +47,8 @@ test('Get-LiveReviewGateVerdict: fail-closed ved andet hoved, modsigende exit, s
   assert.equal(liveVerdict([okOther], 0).code, 1, 'groen for et andet commit taeller ikke');
   const ok = JSON.stringify({ ok: true, headSha: HEAD, reason: 'groen' });
   assert.equal(liveVerdict([ok], 1).code, 1, 'exit != 0 vinder over ok=true');
+  assert.equal(liveVerdict([JSON.stringify({ ok: 'true', headSha: HEAD })], 0).code, 1, 'kun boolsk true godtages');
+  assert.equal(liveVerdict([JSON.stringify({ ok: 1, headSha: HEAD })], 0).code, 1);
   assert.equal(liveVerdict(['noget stoej', ok], 0).code, 1, 'kun praecis een JSON-linje godtages');
   assert.equal(liveVerdict([], 0).code, 1, 'intet svar = roed');
   assert.equal(liveVerdict(['{ikke json'], 0).code, 1);
@@ -60,6 +62,7 @@ function planEntry({ gateBucket, live, liveExit = live?.ok ? 0 : 1, required = '
 $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
 $ast=[Management.Automation.Language.Parser]::ParseFile(${quote(queuePath)},[ref]$null,[ref]$null)
 $fn=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-PrPlanEntry'},$true)
+if (-not $fn.Extent.Text.Contains('} catch { $checksExit = 1 }')) { throw 'fixture: catch-teksten i Get-PrPlanEntry er aendret; opdater testens planError-indsaetning' }
 Invoke-Expression ($fn.Extent.Text.Replace('$PSScriptRoot', '$global:QueueRoot').Replace('} catch { $checksExit = 1 }', '} catch { $script:planError = "$_ @ $($_.InvocationInfo.PositionMessage)"; $checksExit = 1 }'))
 $script:planError = $null
 . ${quote(libPath)}

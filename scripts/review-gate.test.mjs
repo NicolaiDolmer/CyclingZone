@@ -1029,6 +1029,8 @@ const TRAINING_DATA_8944 = Object.freeze({
   "backend/lib/riderOwnershipAudit.ts": "data",
   "backend/lib/riderRelease8153.js": "data",
   "backend/lib/countriesSeed.js": "data",
+  "backend/lib/peakLeadupAllRows8180Flag.js": "traening",
+  "backend/lib/riderPrognosis.js": "traening",
 });
 
 test("classifyFile: traening/udvikling og data er hoejrisiko (#8944)", () => {
@@ -1040,6 +1042,7 @@ test("classifyFile: traening/udvikling og data er hoejrisiko (#8944)", () => {
   assert.equal(classifyFile("backend/lib/academyIntake.js"), "penge");
   // Visning uden for backend er ikke traening/data.
   assert.equal(classifyFile("frontend/src/pages/TrainingPage.jsx"), null);
+  assert.equal(classifyFile("backend/lib/fictionalRiderMixPresets.js"), null, "Presets er ikke reset");
   // #8935-filerne: ungdomspladser er data, og hele PR'en kraever Claude oven i Codex.
   assert.equal(classifyRisk(["backend/lib/youthSeatPlan.js", "docs/YOUTH_RULES.md"]).level, "high");
   const head = "e".repeat(40);

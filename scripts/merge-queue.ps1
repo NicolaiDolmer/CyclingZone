@@ -235,6 +235,7 @@ function Get-PrPlanEntry([int]$number) {
       elseif ($gateCode -eq 8) { $gateReason = "review-gate-check afventer" }
       # #8944 punkt 1: groent check er ikke nok - evaluer gaten LIVE paa det pinnede hoved, saa
       # et Codex-fund der er kommet efter seneste gate-koersel aldrig merges (SKIP med aarsag).
+      # -CodeRabbitNight (kun #7313, udloeb 29/10) har sin egen bindende erstatning ovenfor.
       if (-not $CodeRabbitNight -and $gateCode -eq 0) {
         $liveOutput = @(& node (Join-Path $PSScriptRoot "review-gate.mjs") merge-check --pr "$number" --head $auditHead --repo $Repo 2>$null)
         $live = Get-LiveReviewGateVerdict -Output $liveOutput -ExitCode $LASTEXITCODE -HeadSha $auditHead

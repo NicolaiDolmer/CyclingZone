@@ -51,7 +51,7 @@ function Get-LiveReviewGateVerdict {
   }
   $reason = if ($verdict.PSObject.Properties["reason"] -and $verdict.reason) { [string]$verdict.reason } else { "review-gate roed" }
   $liveHead = if ($verdict.PSObject.Properties["headSha"]) { [string]$verdict.headSha } else { "" }
-  if ($ExitCode -ne 0 -or $verdict.ok -ne $true) { return (& $fail $reason) }
+  if ($ExitCode -ne 0 -or -not ($verdict.ok -is [bool] -and $verdict.ok)) { return (& $fail $reason) }
   if ($liveHead -ne $HeadSha) { return (& $fail "review-gate: live-evalueringen gaelder $liveHead, ikke HEAD $HeadSha") }
   return [pscustomobject]@{ code = 0; reason = $reason }
 }
