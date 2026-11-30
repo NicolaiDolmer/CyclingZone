@@ -471,6 +471,7 @@ const SECTION_DEFS = [
     key: "academy",
     Icon: BookOpenIcon,
     blocks: [
+      { id: "pageOverview", kind: "text" }, // #8549 (HELP_BLOCK_FLAGS.academy)
       { id: "whatAcademy", kind: "text" },
       { id: "intakeCohort", kind: "text" },
       // #6666: optag 2.0 (faciliteten, profilen, prognose gennem træning) vises
@@ -486,9 +487,6 @@ const SECTION_DEFS = [
       { id: "youthAuctions", kind: "text" },
       { id: "upkeepCost", kind: "text" },
       { id: "graduation", kind: "text" },
-      // #2491: hvor selve valget traeffes (Graduation Day-siden). Prosaen bor
-      // her, ikke paa fladen (ejer 20/8: kort tekst paa UI, manualer i Hjaelp).
-      { id: "graduationDayPage", kind: "steps" },
       // #4066: wired in — promoting/demoting between academy and senior
       // squad outside graduation already had translated copy but no
       // reachable docs.
@@ -498,7 +496,7 @@ const SECTION_DEFS = [
   // #5519 · U23 team og Junior team faar egne sider (Clubhouse-navigationen,
   // ved siden af My Team), bag youth_squad_pages (HELP_SECTION_FLAGS i
   // ./helpFlagGates.js). Sektionen supplerer academy-sektionen ovenfor, den
-  // erstatter den ikke: intake, Graduation Day og trup-flyt er stadig beskrevet
+  // erstatter den ikke: optag, automatisk oprykning og trup-flyt er stadig beskrevet
   // der og aendrer sig ikke. Denne sektion forklarer kun det nye: at trupperne
   // har faaet egne sider, og at ungdomsloeb koerer fra S4.
   {
@@ -546,6 +544,7 @@ const SECTION_DEFS = [
     blocks: [
       { id: "what", kind: "text" },
       { id: "seasonOverview", kind: "text" },
+      { id: "planningPage", kind: "text", flag: "planning_workbench" }, // #8419 den samlede planlaegningsside
       // #4162: a stage race finishing in fewer dates than it has stages reads
       // like a broken calendar unless the two axes are explained once.
       { id: "stagesPerDay", kind: "text" },
@@ -629,6 +628,8 @@ const FAQ_KEYS = [
   "riderDevelopment",
   "academyIntakeScoutingFaq",
   "academyAgeFocusFaq",
+  "academyLedgerFaq", // #8549 (HELP_FAQ_FLAGS)
+  "weekBlocksLockFaq", // #8549 (HELP_FAQ_FLAGS)
   "academyIntakeExpiryFaq",
   "academySigningMidRaceFaq",
   "howToWinRace",
@@ -674,6 +675,7 @@ const FAQ_KEYS = [
   "raceRouteRealismFaq",
   "dayFormFaq",
   "dayWordsFaq",
+  "attackStoryFaq", // #8045
   "whyButtonFaq", // #7717
   "crashesFaq",
   "newPlayerEconomyFaq",

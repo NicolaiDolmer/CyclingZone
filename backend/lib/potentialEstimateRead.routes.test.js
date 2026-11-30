@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 import { REGISTRY_ABILITY_KEYS } from "./abilityRegistry.js";
+import { CLUB_RIDER_CAP } from "./squads.js";
 import { isPotentialEstimateDisplayEnabled } from "./potentialEstimateFlag.js";
 import {
   buildAcademyFromViews,
@@ -51,6 +52,11 @@ function fakeSupabase(stage) {
   const reads = [];
   return {
     reads,
+    // #8605: /api/academy counts the senior landing like the signing.
+    async rpc(name) {
+      if (name === "count_team_squad_members") return { data: 0, error: null };
+      return { data: null, error: { message: `unexpected rpc ${name}` } };
+    },
     from(table) {
       reads.push(table);
       const filters = [];
@@ -104,6 +110,10 @@ function context(supabase, extra = {}) {
     buildTypeCeilingBands: legacy("buildTypeCeilingBands"),
     projectCeilingBand: legacy("projectCeilingBand"),
     loadEstimateDevelopmentXp: legacy("loadEstimateDevelopmentXp"), // #6110 F1
+    // #7455: faldet for tidligere ryttere testes i formerRiderKnowledge.test.js; her ingen afgange.
+    loadFormerRiderSteps: async () => new Map(),
+    applyFormerRiderStepsToEstimates: (estimates) => estimates,
+    withFormerRiderDecay: async (_supabase, _teamId, _rider, _own, report) => report,
     ...extra,
   };
 }
@@ -112,7 +122,7 @@ function route(method, path, supabase, extra) {
   let handler;
   const ctx = context(supabase, extra);
   ctx.router[method] = (...args) => { handler = args.at(-1); };
-  const helpers = block("async function isViewerBetaTester(req)", "\n}\n") + block("function isPotentialEstimateOn(req)", "\n}\n");
+  const helpers = block("async function isViewerBetaTester(req", "\n}\n") + block("function isPotentialEstimateOn(req)", "\n}\n");
   vm.runInNewContext(helpers + block(`router.${method}("${path}"`, "\n});"), ctx);
   return async (req = {}) => {
     let status = 200;
@@ -152,7 +162,7 @@ test("estimates tændt: potentialView pr. rytter, den gamle model kører ikke", 
     potentialView: { hidden: false, value: 74, certainty: "fair", previousValue: null, previousCertainty: null, changedAt: null },
   });
   assert.deepEqual(out.estimates.youth, {
-    potentialView: { hidden: true, reason: "learning", trainings: 1, trainingsNeeded: 5 },
+    potentialView: { hidden: true, reason: "unscouted" } /* #8855: aldrig Læres; skrivning slukket her, så intet dag ét-skøn */,
     prognosisView: { hidden: true, reason: "noEstimate" }, // #8523: egen rytter, intet skøn endnu
   });
   assert.doesNotMatch(JSON.stringify(out), FORBIDDEN);
@@ -233,14 +243,15 @@ test("development-projection tændt: potentialView, ingen band/ceil/timing og in
 
 test("development-projection tændt: akademiets gamle tomme svar er væk for egne ungdomsryttere", async () => {
   const out = await route("get", "/riders/:id/development-projection", fakeSupabase("on"))({ params: { id: "youth" } });
-  assert.deepEqual(out.potentialView, { hidden: true, reason: "learning", trainings: 1, trainingsNeeded: 5 });
+  assert.deepEqual(out.potentialView, { hidden: true, reason: "unscouted" } /* #8855: aldrig Læres; skrivning slukket her, så intet dag ét-skøn */);
   assert.deepEqual(out.prognosisView, { hidden: true, reason: "noEstimate" });
 });
 
 const academyContext = (buildIntake2View) => ({
   isAcademyEnabled: async () => true,
   youthSquadRooms: async () => ({ junior: { used: 0 }, u23: { used: 0 } }),
-  getTeamMarketState: async () => ({ future_count: 10, squad_limits: { max: 30 } }),
+  getTeamMarketState: async () => ({ future_count: 10, club_count: 10, squad_limits: { max: 30 } }),
+  CLUB_RIDER_CAP,
   isMissingIntakeSourceSchema: () => false,
   REGISTRY_ABILITY_KEYS: ["climbing"],
   SQUAD_CAPS: {},
@@ -268,7 +279,7 @@ test("akademi tændt: trup og kandidater svarer fra skønnet", async () => {
   const out = await route("get", "/academy/me", fakeSupabase("on"), academyContext(intake2))();
   assert.deepEqual(out.roster, [{
     id: "youth",
-    potentialView: { hidden: true, reason: "learning", trainings: 1, trainingsNeeded: 5 },
+    potentialView: { hidden: true, reason: "unscouted" } /* #8855: aldrig Læres; skrivning slukket her, så intet dag ét-skøn */,
     prognosisView: { hidden: true, reason: "noEstimate" },
   }]);
   assert.equal(out.intake[0].potentialView.value, 74);

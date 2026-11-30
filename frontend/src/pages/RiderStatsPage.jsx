@@ -1,4 +1,5 @@
 import { retirementBannerSeason } from "../lib/retirementNotice.ts";
+import ReservedBody from "../components/ui/ReservedBody.tsx";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -55,6 +56,7 @@ import RiderAbilityColumns from "../components/rider/profile/RiderAbilityColumns
 import RiderTypeRadar from "../components/rider/profile/RiderTypeRadar.jsx";
 import RiderOverviewPhysiology from "../components/rider/profile/RiderOverviewPhysiology.jsx";
 import RiderPhysiologyTab from "../components/rider/profile/RiderPhysiologyTab.jsx";
+import I18nReadyGate from "../components/I18nReadyGate.jsx";
 import RiderTrainingTab from "../components/rider/profile/RiderTrainingTab.jsx";
 import RiderDevelopmentTab from "../components/rider/profile/RiderDevelopmentTab.jsx";
 import RiderAbilityHistoryPro from "../components/rider/profile/RiderAbilityHistoryPro.jsx";
@@ -955,11 +957,38 @@ function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider }) {
 }
 
 export default function RiderStatsPage() {
+  const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  // #3203: initial fane fra ?tab= hvis gyldig (deep-link fra spejder-historik/
+  // andre flader), ellers uændret default "overview". Kun læst ved mount —
+  // efterfølgende navigation via fanebjælken styrer som hidtil via setTab.
+  const [tab, setTab] = useState(() => {
+    const requested = searchParams.get("tab");
+    return VALID_RIDER_TABS.includes(requested) ? requested : "overview";
+  });
+  const training = useTraining();
+  const trainingHistory = useTrainingHistory();
+  // #8755: rosteret overlever key={id}-remountet, saa switcher-baren ikke
+  // forsvinder (og pile-taster tabes) mens naeste rytters trup hentes igen.
+  const [lastRoster, setLastRoster] = useState(/** @type {Array<{ id: string, firstname?: string, lastname?: string }>} */ ([]));
+  return <RiderStats key={id} tab={tab} setTab={setTab} training={training} trainingHistory={trainingHistory} initialRoster={lastRoster} onRoster={setLastRoster} />;
+}
+
+/**
+ * @param {{
+ *   tab: string | null,
+ *   setTab: (tab: string | null) => void,
+ *   training: ReturnType<typeof useTraining>,
+ *   trainingHistory: ReturnType<typeof useTrainingHistory>,
+ *   initialRoster: Array<{ id: string, firstname?: string, lastname?: string }>,
+ *   onRoster: (roster: Array<{ id: string, firstname?: string, lastname?: string }>) => void,
+ * }} props
+ */
+function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onRoster }) {
+  const { id } = useParams();
   // #8069 T02: handlingsraekkens formularer deler EN aaben-plads (een guld-knap).
   const panelSlot = usePanelSlotState();
-  const { id } = useParams();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const { t } = useTranslation("rider");
   const { t: tTypes } = useTranslation("riderTypes");
   const reputationOn = useRiderReputation();
@@ -968,9 +997,6 @@ export default function RiderStatsPage() {
   // #3071: sæson-referenceår (samme mønster som resten af appens sæson-hentning)
   // — erstatter det tidligere wall-clock `new Date().getFullYear()` nedenfor.
   const seasonYear = useActiveSeasonYear();
-  const training = useTraining();
-  // #1533: træningsrapport-historik (egne ryttere) — vises i Development-fanen.
-  const trainingHistory = useTrainingHistory();
   // #3496 punkt 3: genvej til et åbent transfer-tilbud på DENNE rytter, på
   // samme måde som en aktiv auktion allerede vises på rytter-siden (se
   // activeAuction/RiderBidPanel nedenfor). Samme kanoniske "skal handles"-kilde
@@ -988,23 +1014,16 @@ export default function RiderStatsPage() {
   const [retirementStatus, setRetirementStatus] = useState(/** @type {import("../lib/retirementNotice.ts").RetirementStatus | null} */ (null));
   const announcedRetirement = Boolean(retirementStatus?.announced_retirement);
   const [visits, setVisits]                 = useState(null);
-  const [seasonRows, setSeasonRows]         = useState([]);
+  const [seasonResults, setSeasonResults]   = useState(/** @type {Awaited<ReturnType<typeof fetchAllRiderSeasonRows>> | null} */ (null));
   const [reputationEvents, setReputationEvents] = useState([]);
   // Fejl-flag for resultat-hentningen (#1338-princippet): en query-fejl må ikke
   // ligne "ingen resultater" eller stille trunkerede totaler.
-  const [seasonRowsFailed, setSeasonRowsFailed] = useState(false);
+  const [marketLoading, setMarketLoading]   = useState(true);
   // #2000 Interesse: null = loader (fanen viser spinner, ikke "ingen interesse").
   const [interest, setInterest]             = useState(null);
   const [loading, setLoading]               = useState(true);
-  // #3203: initial fane fra ?tab= hvis gyldig (deep-link fra spejder-historik/
-  // andre flader), ellers uændret default "overview". Kun læst ved mount —
-  // efterfølgende navigation via fanebjælken styrer som hidtil via setTab.
-  const [tab, setTab] = useState(() => {
-    const requested = searchParams.get("tab");
-    return VALID_RIDER_TABS.includes(requested) ? requested : "overview";
-  });
   // Roster for switcher-baren (#2000): det VISTE holds trup, til prev/next + index.
-  const [roster, setRoster]                 = useState([]);
+  const [roster, setRoster]                 = useState(initialRoster);
   const [myTeamId, setMyTeamId]             = useState(null);
   const [myBalance, setMyBalance]           = useState(0);
   const [myReservedBalance, setMyReservedBalance] = useState(0);
@@ -1074,21 +1093,24 @@ export default function RiderStatsPage() {
 
   // #2000: hent det VISTE holds trup til switcher-baren (prev/next + index).
   // Non-kritisk — fejler stille (switcheren skjules bare hvis rosteret mangler).
+  const riderLoaded = rider != null;
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const teamId = rider?.team_id;
-      if (!teamId) { setRoster([]); return; }
+      // #8755: rytteren er null lige efter remountet; ryd kun for en hentet
+      // rytter uden hold, ellers smides det cachede roster ud for tidligt.
+      if (!teamId) { if (riderLoaded) setRoster([]); return; }
       const { data } = await supabase
         .from("riders")
         .select("id, firstname, lastname")
         .eq("team_id", teamId)
         .or("is_retired.is.null,is_retired.eq.false")
         .order("lastname");
-      if (!cancelled) setRoster(data || []);
+      if (!cancelled) { setRoster(data || []); onRoster(data || []); }
     })();
     return () => { cancelled = true; };
-  }, [rider?.team_id]);
+  }, [rider?.team_id, riderLoaded, onRoster]);
 
   // #2000 stykke 3: divisions-fysiologi-snit til Fysiologi-fanens benchmarks.
   // Hentes lazily når fanen åbnes (backend cacher pr. division). Fri agent/ingen
@@ -1441,7 +1463,7 @@ export default function RiderStatsPage() {
         .order("occurred_at", { ascending: false })
         .limit(5))
       : Promise.resolve({ data: [] });
-    const [riderRes, seasonRowsAll, physRes, abilRes, progressRes, reputationEventsRes] = await Promise.all([
+    const [riderRes, physRes, abilRes, progressRes, reputationEventsRes] = await Promise.all([
       // #1162: eksplicit kolonneliste — `select=*` på riders afvises efter
       // column-privilege-migrationen (potentiale er server-skjult; klienter får
       // kun det maskerede estimat via POST /api/scouting/estimates).
@@ -1457,10 +1479,6 @@ export default function RiderStatsPage() {
         nationality_code, primary_type, secondary_type, team_id, acquired_at, popularity, reputation,
         team:team_id(id, name, is_ai, is_bank, division),
         pending_team:pending_team_id(id, name)`).eq("id", id).single(),
-      // ALLE rækker (pagineret) til Resultater-fanen — både PCS-tabellen og
-      // totalerne bygger på det fulde sæt (en .limit(20) ville trunkere begge).
-      // #2000: den gamle separate "seneste 20"-visningsquery er fjernet.
-      fetchAllRiderSeasonRows(id),
       safe(supabase.from("rider_physiology_profiles").select("*").eq("rider_id", id).maybeSingle()),
       // #1162: eksplicit kolonneliste — hidden_potential er server-skjult (eksakt
       // invertérbar til potentiale: ungdom + seeded støj kan begge beregnes i
@@ -1486,13 +1504,14 @@ export default function RiderStatsPage() {
           abilityProgress: progressRes.data?.ability_progress || null,
         }
       : riderRes.data);
-    setSeasonRows(seasonRowsAll.rows);
-    setSeasonRowsFailed(seasonRowsAll.failed);
     setReputationEvents(reputationOn ? (reputationEventsRes.data || []) : []);
-
-    await Promise.all([loadActiveAuctionFull(riderRes.data), loadTransferListing()]);
-    if (riderFetchIdRef.current !== fetchId) return;
     setLoading(false);
+
+    if (riderRes.data) {
+      void Promise.all([loadActiveAuctionFull(riderRes.data), loadTransferListing()])
+        .then(() => setMarketLoading(false))
+        .catch((error) => console.error("rider market read failed:", error));
+    }
 
     // Log besøg for ALLE ryttere (#963) — ikke kun hold-ejede. Endpointet
     // håndterer både besøgs-logging og det (team-gated) transferrygte internt.
@@ -1570,7 +1589,11 @@ export default function RiderStatsPage() {
       tabFetchedRef.current.keys.add(key);
       load();
     };
-    if (tab === "history") {
+    if (tab === "results" || tab === "palmares") {
+      once("season-results", async () => {
+        setSeasonResults(await fetchAllRiderSeasonRows(id));
+      });
+    } else if (tab === "history") {
       once("history", loadHistory);
     } else if (tab === "development") {
       once("development", loadDevelopmentHistory);
@@ -1827,9 +1850,13 @@ export default function RiderStatsPage() {
 
   // Full-bleed-ruten får ingen Layout-padding (#2849 bølge 5) — loading/fejl-
   // grenene sætter derfor selv side-padding (RaceDetailPage-mønstret).
+  // Behold profilens fuldbrede yderramme, når React genbruger den ved skift
+  // fra indlæsning eller fejl. Breddeloftet hører til i den indre ramme.
   if (loading) return (
-    <div className="max-w-5xl mx-auto pt-6 px-4 md:px-8">
-      <PageLoader label={t("page.loadingAria")} />
+    <div>
+      <div className="max-w-5xl mx-auto pt-6 px-4 md:px-8">
+        <PageLoader label={t("page.loadingAria")} />
+      </div>
     </div>
   );
 
@@ -1837,15 +1864,17 @@ export default function RiderStatsPage() {
   // hentning) må ikke ligne en tavs blank side — ErrorState med retry (samme
   // loadRider-kald som useEffect'en bruger, ingen ny hente-logik).
   if (!rider) return (
-    <div className="max-w-4xl mx-auto pt-8 px-4 md:px-8">
-      <button onClick={() => navigate(-1)} className="inline-flex items-center gap-1 text-xs font-medium text-cz-2 hover:text-cz-1 transition-colors mb-4">
-        <ChevronLeftIcon size={13} aria-hidden="true" />
-        {t("page.back")}
-      </button>
-      <ErrorState
-        title={t("page.notFound")}
-        action={<Button size="sm" variant="secondary" onClick={loadRider}>{t("page.retry")}</Button>}
-      />
+    <div>
+      <div className="max-w-4xl mx-auto pt-8 px-4 md:px-8">
+        <button onClick={() => navigate(-1)} className="inline-flex items-center gap-1 text-xs font-medium text-cz-2 hover:text-cz-1 transition-colors mb-4">
+          <ChevronLeftIcon size={13} aria-hidden="true" />
+          {t("page.back")}
+        </button>
+        <ErrorState
+          title={t("page.notFound")}
+          action={<Button size="sm" variant="secondary" onClick={loadRider}>{t("page.retry")}</Button>}
+        />
+      </div>
     </div>
   );
 
@@ -2009,7 +2038,7 @@ export default function RiderStatsPage() {
       <div className="max-w-5xl mx-auto pt-4 md:pt-6 px-4 md:px-8">
         <button
           onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-1 text-xs font-medium text-cz-2 hover:text-cz-1 transition-colors mb-3"
+          className="cz-profile-back-target inline-flex items-center gap-1 text-xs font-medium text-cz-2 hover:text-cz-1 transition-colors"
         >
           <ChevronLeftIcon size={13} aria-hidden="true" />
           {t("page.back")}
@@ -2042,7 +2071,7 @@ export default function RiderStatsPage() {
             salaryText={salaryText}
             isAiTeam={isAiRider}
             pendingTeam={pendingTeam}
-            banner={statusBanner}
+            banner={marketLoading ? null : statusBanner}
             scouting={scouting}
             onWatchlist={onWatchlist}
             onToggleWatchlist={toggleWatchlist}
@@ -2054,6 +2083,7 @@ export default function RiderStatsPage() {
                  rækken (hver komponents wrapper skifter selv til w-full). Fuld-
                  bredde-elementer (notiser, fejl, bid-panel) er w-full-børn. */
               <PanelSlotContext.Provider value={panelSlot}>
+              <ReservedBody name="rider-market" loading={marketLoading} rows={3} rowHeight={44}>
               <div className="flex flex-wrap items-start gap-2">
                 {isPendingTransfer && (
                   <p className="w-full text-cz-3 text-xs text-center py-2 bg-cz-subtle rounded-cz border border-cz-border">
@@ -2145,6 +2175,7 @@ export default function RiderStatsPage() {
               {canDirectOffer && <DirectOfferButton rider={rider} seasonYear={seasonYear} />}
               {canDirectOffer && <SwapOfferButton rider={rider} myTeamId={myTeamId} />}
             </div>
+              </ReservedBody>
               </PanelSlotContext.Provider>
           }
         />
@@ -2212,12 +2243,13 @@ export default function RiderStatsPage() {
       {/* #2000 sidste faner — Resultater (PCS-stil: totaler + udfoldelige etapeløb),
           Interesse (ægte interesse-signaler) og Historik (kompakt handels-tabel).
           key={id} nulstiller fanens lokale state (filter/udfoldning) ved rytter-skift. */}
-      {tab === "results" && <RiderResultsTab key={rider.id} seasonRows={seasonRows} loadFailed={seasonRowsFailed} />}
-
-      {/* #1997 S1 — Palmarès: trofæskab + karrieretotaler + sæson-æresliste
-          m. holdet ved hvert resultat (#1993-snapshot). Samme seasonRows som
-          Resultater-fanen, ingen dublet-fetch. */}
-      {tab === "palmares" && <RiderPalmaresTab key={rider.id} riderId={rider.id} seasonRows={seasonRows} loadFailed={seasonRowsFailed} />}
+      {(tab === "results" || tab === "palmares") && (
+        <ReservedBody name="rider-season-results" loading={seasonResults == null} rows={4} rowHeight={44}>
+          {tab === "results"
+            ? <RiderResultsTab key={rider.id} seasonRows={seasonResults?.rows} loadFailed={seasonResults?.failed} />
+            : <RiderPalmaresTab key={rider.id} riderId={rider.id} seasonRows={seasonResults?.rows} loadFailed={seasonResults?.failed} />}
+        </ReservedBody>
+      )}
 
       {tab === "interest" && (
         <RiderInterestTab
@@ -2232,14 +2264,16 @@ export default function RiderStatsPage() {
       {tab === "history" && <RiderHistoryTab events={history} bidTimeline={bidTimeline} />}
 
       {tab === "training" && (
-        <RiderTrainingTab
-          rider={rider}
-          training={training}
-          trainingHistory={trainingHistory}
-          progress={overviewProgress}
-          viewer={isMyRider ? "own" : "scouting"}
-          isRetired={isRetired}
-        />
+        <I18nReadyGate ns="training">
+          <RiderTrainingTab
+            rider={rider}
+            training={training}
+            trainingHistory={trainingHistory}
+            progress={overviewProgress}
+            viewer={isMyRider ? "own" : "scouting"}
+            isRetired={isRetired}
+          />
+        </I18nReadyGate>
       )}
 
       {/* #2000 stykke 5 — Udvikling: registreret rating-udvikling pr. type +

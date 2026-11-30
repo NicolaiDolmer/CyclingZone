@@ -213,6 +213,10 @@
       "title": "Akademi-signing gennemført",
       "message": "Din akademikandidat er nu en del af dit akademi."
     },
+    "academySignedSenior": {
+      "title": "Akademi-signing gennemført",
+      "message": "{riderName} er nu en del af din seniortrup."
+    },
     "academyGraduationReady": {
       "title": "Akademi-graduering",
       "message": "{name} er vokset ud af dit akademi. Ryk ham op, sælg ham eller slip ham, inden fristen udløber."
@@ -333,8 +337,8 @@
     },
     "seasonTransitionRisk": {
       "title": "Sæsonskifte: kontrakt- og pensionsrisiko",
-      "messageBoth": "Din trup er berørt af det kommende sæsonskifte: {expiringCount} rytter(e) bliver frigivet som fri agenter, fordi deres kontrakt udløber, og {retirementRiskCount} rytter(e) (36+ år) er i risiko for at pensionere sig. Forlæng kontrakterne før skiftet på fanen Kontrakter på Mit hold, hvor du kan forlænge flere ryttere med 1 til 3 sæsoner ad gangen. Pensionering kan ikke forhindres, men du kan byde på erstatninger, når sæsonen skifter.",
-      "messageExpiringOnly": "Din trup er berørt af det kommende sæsonskifte: {expiringCount} rytter(e) bliver frigivet som fri agenter, fordi deres kontrakt udløber. Forlæng dem før skiftet på fanen Kontrakter på Mit hold, hvor du kan forlænge flere ryttere med 1 til 3 sæsoner ad gangen.",
+      "messageBoth": "Din trup er berørt af det kommende sæsonskifte: {expiringCount} rytter(e) bliver frigivet som fri agenter, fordi deres kontrakt udløber, og {retirementRiskCount} rytter(e) (36+ år) er i risiko for at pensionere sig. Forlæng kontrakterne før skiftet på fanen Kontrakter på Mit hold, hvor du kan forlænge flere ryttere med 1 eller 2 sæsoner ad gangen. Pensionering kan ikke forhindres, men du kan byde på erstatninger, når sæsonen skifter.",
+      "messageExpiringOnly": "Din trup er berørt af det kommende sæsonskifte: {expiringCount} rytter(e) bliver frigivet som fri agenter, fordi deres kontrakt udløber. Forlæng dem før skiftet på fanen Kontrakter på Mit hold, hvor du kan forlænge flere ryttere med 1 eller 2 sæsoner ad gangen.",
       "messageRetirementOnly": "Din trup er berørt af det kommende sæsonskifte: {retirementRiskCount} rytter(e) (36+ år) er i risiko for at pensionere sig. Pensionering kan ikke forhindres, men du kan byde på erstatninger, når sæsonen skifter.",
       "messageBothWithRoster": "{expiringCount} kontrakter udløber ved sæsonskiftet, og {retirementRiskCount} andre ryttere kan gå på pension. Forlæng kontrakter på fanen Kontrakter under Mit hold.\n{contractRiders}",
       "messageExpiringOnlyWithRoster": "{expiringCount} kontrakter udløber ved sæsonskiftet. Forlæng dem på fanen Kontrakter under Mit hold.\n{contractRiders}"
@@ -512,6 +516,9 @@
         "sellerNoLongerOwns": "{riderName} kunne ikke gennemføres, fordi rytteren ikke længere står på sælgers hold.",
         "sellerSquadTooSmall": "{riderName} kunne ikke sælges, fordi sælgeren ellers ville komme under {minRiders} ryttere i Division {division}.",
         "sellerSquadRiskTooSmall": "{riderName} kunne ikke sælges, fordi sælgeren ellers ville komme under {minRiders} ryttere, når ryttere der forlader holdet ved næste sæsonskifte (kontraktudløb eller pensionsrisiko) tælles med.",
+        "swapClubRosterFull": "En af klubberne har ingen ledige pladser til byttet.",
+        "swapPendingRegistration": "Vent på, at det tidligere rytterskifte bliver registreret, før du foreslår byttet igen.",
+        "clubRosterFull": "Køberens klub har ingen ledige pladser. Sælg eller frigiv en rytter først.",
         "buyerSquadFull": "{riderName} kunne ikke overdrages, fordi købers hold allerede er fuldt.",
         "buyerCannotAfford": "Handlen på {riderName} kunne ikke gennemføres, fordi køber mangler midler.",
         "offeredMoved": "{offeredName} er ikke længere tilgængelig til byttehandlen.",

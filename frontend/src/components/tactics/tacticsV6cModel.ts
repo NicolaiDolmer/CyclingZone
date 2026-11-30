@@ -22,6 +22,8 @@ import {
 
 export type RoutePartLabel =
   | { key: "toClimb"; name: string }
+  // #8828 (ejer 26/11): en stigning uden navn vises med kategori og km ("Kat. 3 ved km 87").
+  | { key: "toClimbUnnamed"; category: string; km: number }
   | { key: "toLastTen" }
   | { key: "lastTen" };
 
@@ -37,12 +39,44 @@ export interface RoutePart {
 export interface NamedClimb { km: number; name: string | null; summit: boolean }
 
 /**
- * Wireframets rutedele (legNames i v6c): to stigninger eller flere giver "To <første>",
- * "To <sidste>", "Last 10 km"; én stigning "To <den>", "To the last 10 km", "Last 10 km";
- * ingen stigninger "To the last 10 km", "Last 10 km". Delene begynder ved et skift-punkt,
- * motoren kender (toppen af den første stigning, 10 km fra mål), så kæden kan gemmes.
+ * Rutedelene. Uden "Angrib på" (kontakten `long_attack_7884` slukket, eller løbet tager ikke imod
+ * stederne) er de wireframets faste dele, præcis som før #8828 (legNames i v6c): to stigninger eller
+ * flere giver "To <første>", "To <sidste>", "Last 10 km"; én stigning "To <den>", "To the last 10 km",
+ * "Last 10 km"; ingen stigninger "To the last 10 km", "Last 10 km".
+ *
+ * Med "Angrib på" (`everyClimb`, #8828, ejer 26/11, K1 på #7884) er HVER kategoriseret stigning før
+ * de sidste 10 km en grænse, så ingen stigning skjules: "To <stigning 1>", "To <stigning 2>", ...,
+ * derefter "To <målstigningen>" ved en topafslutning (ellers "To the last 10 km"), og "Last 10 km";
+ * en stigning uden navn vises med kategori og km. Fable-dom 28/11: rutedelene ligger bag samme
+ * kontakt som resten af "Angrib på", så skærmen er uændret med kontakten slukket.
+ *
+ * Hver del begynder ved et skift-punkt motoren kender (toppen af forrige stigning, 10 km fra mål),
+ * så kæden kan gemmes.
  */
-export function routeParts(route: StagePlanRoute, named: readonly NamedClimb[] = []): RoutePart[] {
+export function routeParts(route: StagePlanRoute, named: readonly NamedClimb[] = [], { everyClimb = false }: { everyClimb?: boolean } = {}): RoutePart[] {
+  if (!everyClimb) return fixedRouteParts(route, named);
+  const finalKm = triggerKm({ at: "final_km" }, route) ?? 0;
+  const lastTen: RoutePart = { km: finalKm, from: { at: "final_km" }, label: { key: "lastTen" } };
+  const climbs = [...route.climbs].filter((c) => c.km < finalKm).sort((a, b) => a.km - b.km || a.index - b.index);
+  if (!climbs.length) return [{ km: 0, from: null, label: { key: "toLastTen" } }, lastTen];
+  const allNamed = [...named].sort((a, b) => a.km - b.km);
+  const nameOf = (km: number, fallback: string | null) => allNamed.find((c) => Math.abs(c.km - km) < 0.05)?.name || fallback || null;
+  const climbLabel = (c: (typeof climbs)[number]): RoutePartLabel => {
+    const name = nameOf(c.km, c.name);
+    return name ? { key: "toClimb", name } : { key: "toClimbUnnamed", category: c.category, km: Math.round(c.km) };
+  };
+  const lastClimb = climbs[climbs.length - 1];
+  const last = allNamed.length ? allNamed[allNamed.length - 1] : null;
+  const afterLast: RoutePartLabel = last && last.km > lastClimb.km + 0.05 && last.name ? { key: "toClimb", name: last.name } : { key: "toLastTen" };
+  return [
+    { km: 0, from: null, label: climbLabel(climbs[0]) },
+    ...climbs.map((c, i): RoutePart => ({ km: c.km, from: { at: "kom", kom_index: c.index }, label: i + 1 < climbs.length ? climbLabel(climbs[i + 1]) : afterLast })),
+    lastTen,
+  ];
+}
+
+/** De faste dele fra før #8828 (uændret; se routeParts). */
+function fixedRouteParts(route: StagePlanRoute, named: readonly NamedClimb[]): RoutePart[] {
   const finalKm = triggerKm({ at: "final_km" }, route) ?? 0;
   const lastTen: RoutePart = { km: finalKm, from: { at: "final_km" }, label: { key: "lastTen" } };
   const climbs = [...route.climbs].filter((c) => c.km < finalKm).sort((a, b) => a.km - b.km);
@@ -128,13 +162,28 @@ export function legsFromParts(tasks: readonly StagePlanTask[], parts: readonly R
 
 const PICKABLE: readonly StagePlanTask[] = STAGE_PLAN_TASKS.filter((t) => t !== "hunt_points" && t !== "hunt_kom");
 
-/** De opgaver en rutedel kan få for rollen: kun dem kæden kan gemme med. */
+/**
+ * Om kæden læses tilbage som præcis de ønskede opgaver på HVER rutedel. Kæden har et loft over led
+ * (STAGE_PLAN_MAX_LEGS), og legsFromParts reparerer en for lang kæde ved at skære enden af; så kan en
+ * ændring i én del stille fjerne en senere ordre (Codex P1 på #8835: fx "kør ind" på de sidste 10 km,
+ * når en midterste del får sin egen opgave på en etape med flere stigninger).
+ */
+export function keepsEveryPart(legs: readonly StagePlanLeg[], wanted: readonly StagePlanTask[], route: StagePlanRoute, parts: readonly RoutePart[]): boolean {
+  const back = partTasks(legs, route, parts);
+  return !!back && back.length === wanted.length && wanted.every((task, i) => back[i] === task);
+}
+
+/**
+ * De opgaver en rutedel kan få for rollen: kun dem kæden kan gemme med, og (Codex P1 på #8835) kun
+ * dem der ikke stille klipper ordrer i de andre dele. Delens nuværende opgave står altid på listen.
+ */
 export function partTaskOptions(tasks: readonly StagePlanTask[], index: number, parts: readonly RoutePart[], role: StagePlanRole, route: StagePlanRoute, original: readonly StagePlanLeg[] | null = null): StagePlanTask[] {
   return PICKABLE.filter((task) => {
     if (!TASK_ROLES[task].includes(role)) return false;
     const next = setPartTask(tasks, index, task);
     const legs = legsFromParts(next, parts, role, route, null, original);
-    return validateStagePlanLegs(legs, role, route) === null && partTasks(legs, route, parts)?.[index] === task;
+    if (validateStagePlanLegs(legs, role, route) !== null || partTasks(legs, route, parts)?.[index] !== task) return false;
+    return task === tasks[index] || keepsEveryPart(legs, next, route, parts);
   });
 }
 

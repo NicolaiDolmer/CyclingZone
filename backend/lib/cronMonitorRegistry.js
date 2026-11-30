@@ -197,7 +197,6 @@ export const ALL_CRON_MONITORS = [
   // doegnet"-moenster som sunday-value-refresh, saa 5MIN ikke false-positiver.
   ["training-day-close", CRON_MONITOR_5MIN],
   ["ai-recovery-sweep", CRON_MONITOR_5MIN],
-  ["graduation-sweep", CRON_MONITOR_5MIN],
   ["scout-sweep", CRON_MONITOR_5MIN],
   ["wage-deduction-sweep", CRON_MONITOR_5MIN],
   ["starter-squad-heal", CRON_MONITOR_5MIN],
@@ -311,6 +310,8 @@ export const UNMONITORED_CRON_TICKS = [
   // det samlede event i modulernes tick-funktioner.
   "potential-estimate-sunday",
   "potential-estimate-team-change",
+  // #8604: trend-prognosen er flag-gated og idempotent; fejl når Sentry via tick-funktionen.
+  "prognosis-trend",
   // #7879: talentmærkerne er flag-gated (startstadie off) og idempotente pr. dato.
   // Samme begrundelse; fejl når Sentry via captureException i tick-funktionen.
   "talent-marks-daily",

@@ -6,10 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748 · slet `backup_7401_20261101_riders`, `backup_7488_20261102_riders`, `backup_7508_20261102_notif_ids` (forfaldne) · slet `backup_5902_20261112_*` ~26/11 · slet `backup_8078/8080/8099_20261113_*` ~27/11.
 >
-> **🎯 Next action (tor 26/11, #8584):** 1) Facebook-annonce (ejeren vælger 1 af 3 i Codex' varianter.png; Claude udfylder i Chrome, ejeren trykker Udgiv) → 2) sæsonskifte (#8668+#8605, S6-kalender, mail 1, akademisiden #8081) → 3) #8678 med ejeren → 4) motor (#6649 #7715 #8189 #8609 #8663 #4596 #7644) → 5) W1-W4 (#7947). Fre: moms #4511 + Founder + udgifter + Play Store. Man 30/11: ejer-liste.
-> **24/11:** #8606-migration verificeret. `academy_age_focus_params` = 0,4; akademisiden IKKE tændt (billeder + ejerens ja). Division 4 A/B/C 25 hold løst selv 17:26 (AI-trim efter løb). **Åbent:** `backup_7153_wander_*` må ikke slettes.
+> **🎯 Next action (man 30/11):** 🔴 **Træning S6 FØR kl. 20** (Sentry BQ): 30/11-4/12 har 6 løbsdage pr. dato, træningen kræver 5 → sweep + "Træn nu" fejler for alle menneskehold. Ejer valgte design A (højst 5, datoens første løbsdag uden løb springes over); bølge bygger `fix/s6-traening-5-pr-dato` → Fable → ejer-go + kort note → merge. Vagt + dagligt varsel: #8914 (uge 49). **Tændt 29/11:** `hilly_selection_8799`, `training_peak_from_ticks_6490`, `prognosis_trend_8604` (top dæmpes, #8604). **Merget 29-30/11 (17):** roadmap #8903 #8906 #8911 · #8745 #8902 #8904 #8889 #8734 #8907 #8909 #8692 #8908 #8679 #8835 (slukket + motor låst, trin 5/6/8 uge 49) #8905 #8826 #8913. **Mandag også:** ungdomsfelter (117 af 198) + #8024 + #7715-valg + #7866/#8458 (tjek om designet) · #8827 med ejeren · stash'erne · #8679-tal + #8910 · Dependabot #8843 (build rød) · billeder #8859 #8670 #8740 #8743 #8701 · mail 1+2 efter første løb · ~11:05 H3.
 >
-> **🤖 Working agent:** Ingen aktiv session.
+> **🤖 Working agent:** Claude (DOLMERPC) 29-30/11, akut træningsfix i gang.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 

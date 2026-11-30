@@ -37,7 +37,7 @@
 //      aktuelle sæson og forkortede dermed enhver kontrakt med udløb længere ude.
 
 import { notifyTeamOwner, notifyIfContractExpiresThisSeason } from "./notificationService.js";
-import { computeFrozenSalary, computeContractEndSeason, contractOnAcquirePatch } from "./contractSeed.js";
+import { computeFrozenSalary, cappedContractTerm, contractOnAcquirePatch } from "./contractSeed.js";
 import { getTeamMarketState } from "./marketUtils.js";
 import { ACADEMY } from "./academyFlag.js";
 import { LAUNCH_REFERENCE_YEAR } from "./riderProgressionEngine.js";
@@ -143,7 +143,7 @@ export async function promote(supabase, {
   // Cap-guard: en promotion må ikke bringe future_count over division-cap'en.
   const state = await getMarketState(supabase, teamId);
   const cap = state?.squad_limits?.max ?? 30;
-  const future = state?.future_count ?? state?.rider_count ?? 0;
+  const future = Math.max(state?.rider_count ?? 0, state?.future_count ?? 0);
   if (future + 1 > cap) throw new Error("squad_cap_violation");
 
   // #2881/#1309: kun kontraktløse ryttere (salary == null) får en ny kontrakt;
@@ -161,6 +161,7 @@ export async function promote(supabase, {
   if (error) {
     // #8153: vagten paa riders afviser trupskiftet for en rytter med en ventende frigivelse.
     if (isPendingReleaseGuardError(error)) throw new Error(PENDING_RELEASE_SQUAD_CODE);
+    if (error.code === "23514" && error.message === "squad_full") throw new Error("squad_full");
     throw new Error(`promote update: ${error.message}`);
   }
   await notifyIfContractExpiresThisSeason({
@@ -290,10 +291,10 @@ export async function demote(supabase, {
   // ændre lønnen.
   const hasContract = hasCompleteContract(rider);
   const newSalary = resolveDemoteSalary(rider);
-  const contractLength = hasContract ? rider.contract_length : ACADEMY.CONTRACT_LENGTH;
-  const contractEnd = hasContract
-    ? rider.contract_end_season
-    : computeContractEndSeason(seasonNumber, ACADEMY.CONTRACT_LENGTH);
+  // #7138: en ny akademi-aftale følger det fælles loft (indeværende + 1).
+  const newTerm = cappedContractTerm(seasonNumber, ACADEMY.CONTRACT_LENGTH);
+  const contractLength = hasContract ? rider.contract_length : newTerm.contract_length;
+  const contractEnd = hasContract ? rider.contract_end_season : newTerm.contract_end_season;
 
   const { data, error } = await supabase.rpc("demote_rider_to_academy", {
     p_team_id: teamId,
