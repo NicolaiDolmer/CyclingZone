@@ -97,6 +97,8 @@ Kommandoen kontrollerer ejerskab og Windows-boot-identitet. Naar arbejde har vae
 
 Foer nogen dispatch kan samme-boot recovery frigive efter et frisk procesoverblik, hvis ejeren og kendte efterkommere er doede. Ukendt boot/PID, ufuldstaendig spawn, fejlet maaling eller aendret markoer bevarer laasen. Efter genstart roeres ingen gammel watch-PID, som kan vaere genbrugt af en anden proces. Recovery-laasen er boot-kvalificeret, saa et crash under recovery ikke blokerer naeste boot. Bevis gemmes under `waves/<waveId>/recovery.json`. Worktrees og dirty/ikke-pushet arbejde roeres ikke.
 
+Windows CIM-proben bruger op til tre forsoeg ved en midlertidig CIM-undtagelse eller et PowerShell-timeout (#8986). Hvert forsoeg skal levere frisk, komplet dokumentation. Hvis alle forsoeg fejler, bevares markoeren.
+
 Alle markoer-skrivere serialiserer read/modify/replace med samme boot-kvalificerede state-laas; temp + rename beskytter laesere mod halve JSON-filer. En state-laas efter et hard-crash overtages ikke paa tid eller PID-gaet. Naeste boot bruger en ny laas, og recovery kan frigive den gamle boelge med ovenstaaende kommando.
 
 Claude-ejerens PID hentes fra harness-registret ved admission. Begge indgange registrerer boot-identitet og om dispatch er begyndt. Codex registrerer child-spawn foer start og PID/terminaltilstand bagefter. Manglende procesidentitet kan ikke bruges som bevis paa ophoer; en ny boot er det konservative bevis ved et hard-crash. Processer startet uden om indgangen er ikke registreret her.
