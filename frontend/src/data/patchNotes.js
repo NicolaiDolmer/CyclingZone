@@ -1,24 +1,48 @@
 export const PATCHES = [
 {
-  "version": "7.555",
+  "version": "7.556",
   "date": "2026-12-01",
   "changes": [
     {
       "category": "fixed",
       "audience": "player",
       "rollout": "live",
-      "topic": "Returning teams",
-      "area": "interface",
+      "topic": "Help",
+      "area": "help",
       "en": {
-        "title": "Come back with a race-ready squad",
-        "body": "When you return to the league, starter riders bring your senior squad up to 8 if your club has room. You keep your existing riders. The Dashboard welcomes you back with your division, squad and a link to select your line-up for your first race."
+        "title": "Help no longer mentions gold contracts",
+        "body": "Help described a 'gold contract', which does not exist in the game. I have removed it. The answer now explains what actually happens: salary is set at signing and stays the same until the contract runs out, and an extension sets it again from the rider's current production."
       },
       "da": {
-        "title": "Vend tilbage med en løbsklar trup",
-        "body": "Når du vender tilbage til ligaen, fylder starterryttere seniortruppen op til 8, hvis klubben har plads. Du beholder dine egne ryttere. På Dashboard byder velkomstkortet dig tilbage med din division, din trup og et link til at udtage holdet til dit første løb."
+        "title": "Hjælp nævner ikke længere guldkontrakter",
+        "body": "Hjælp beskrev en 'guldkontrakt', som ikke findes i spillet. Jeg har fjernet den. Svaret forklarer nu, hvad der faktisk sker: lønnen fastsættes ved signering og står fast, indtil kontrakten udløber, og en forlængelse fastsætter den igen ud fra rytterens nuværende produktion."
       },
       "refs": [
-        8970
+        8990
+      ]
+    }
+  ]
+},
+{
+  "version": "7.555",
+  "date": "2026-12-01",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Roadmap",
+      "area": "interface",
+      "en": {
+        "title": "New ideas to vote on, and a clearer roadmap",
+        "body": "I have added 40 new ideas to the roadmap, many of them from player requests. The categories are more precise, and an item can now sit in up to three of them. On the Vote tab you see the newest ideas with few votes first, and planned items ask the same two questions as ideas."
+      },
+      "da": {
+        "title": "Nye idéer at stemme på, og et tydeligere roadmap",
+        "body": "Jeg har lagt 40 nye idéer på roadmappet, mange af dem ud fra spillernes ønsker. Kategorierne er mere præcise, og et punkt kan nu stå i op til tre af dem. Under Stem ser du først de nyeste idéer med få stemmer, og planlagte punkter stiller de samme to spørgsmål som idéerne."
+      },
+      "refs": [
+        8719
       ]
     }
   ]

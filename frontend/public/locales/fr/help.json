@@ -1671,8 +1671,8 @@
         "text": "Chaque coureur sous contrat a un contrat : un salaire figé, une durée (1 à 3 saisons) et une saison d'expiration. Le salaire est verrouillé au moment de la signature et ne change pas automatiquement à mesure que le coureur progresse. Les agents libres (coureurs sans équipe) n'ont pas de contrat tant qu'ils ne sont pas signés. Si tu remportes une enchère pour un coureur sans contrat après la fin d'une saison mais avant le début de la suivante, son contrat compte à partir de la saison à venir, il n'expire donc pas au changement. Un coureur qui a déjà un contrat le garde inchangé."
       },
       "frozenSalary": {
-        "title": "Pourquoi le salaire est figé (contrats en or et fardeaux)",
-        "text": "Comme le salaire est verrouillé à la signature, un jeune coureur qui devient un meilleur joueur devient une affaire : tu paies un tarif de début de carrière pour un coureur désormais plus fort. C'est un “contrat en or”. L'inverse est vrai aussi : une star sur le déclin signée à sa valeur maximale reste à un salaire élevé même si son niveau baisse, et devient un fardeau financier. Repérer ces situations tôt est une part essentielle de la gestion d'effectif."
+        "title": "Pourquoi le salaire est figé",
+        "text": "Le salaire est fixé à la signature, d'après la production actuelle du coureur, et ne change pas jusqu'à la fin du contrat. Si le coureur progresse ou régresse pendant le contrat, tu continues de payer le salaire qu'il a signé. Un contrat court au plus tard jusqu'à la fin de la saison prochaine. Quand tu le prolonges, le salaire est de nouveau fixé d'après sa production à ce moment-là (voir “Prolonger un contrat”)."
       },
       "contractOnTrade": {
         "title": "Les contrats suivent le coureur",

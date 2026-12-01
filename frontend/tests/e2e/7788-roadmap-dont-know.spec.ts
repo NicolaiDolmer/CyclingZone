@@ -107,10 +107,14 @@ test("Plan: Ved ikke virker på et planlagt punkt og kan skiftes til et tal", as
   await expect(dontKnow(planned)).toHaveAttribute("aria-pressed", "true");
   expect(posts[0]).toMatchObject({ item_id: PLANNED_ID, idea_score: null, importance_score: null });
 
-  await planned.getByRole("radio", { name: "3" }).click();
+  // Ejer 30/11 (#8719): planen stiller samme to spørgsmål som Stem, så et tal
+  // gemmes først, når begge er besvaret.
+  await planned.getByRole("radiogroup", { name: "God idé?" }).getByRole("radio", { name: "3" }).click();
   await expect(dontKnow(planned)).toHaveAttribute("aria-pressed", "false");
-  expect(posts[1]).toMatchObject({ item_id: PLANNED_ID, importance_score: 3 });
-  expect("idea_score" in posts[1]).toBe(false);
+  expect(posts).toHaveLength(1);
+  await planned.getByRole("radiogroup", { name: "Vigtigt for dig?" }).getByRole("radio", { name: "5" }).click();
+  await expect.poll(() => posts.length).toBe(2);
+  expect(posts[1]).toMatchObject({ item_id: PLANNED_ID, idea_score: 3, importance_score: 5 });
 });
 
 test("Et gemt Ved ikke er besvaret: punktet er væk fra kun ubedømte ved næste besøg", async ({ page }) => {

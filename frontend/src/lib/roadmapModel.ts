@@ -106,6 +106,7 @@ export interface RoadmapItem {
   beta_since: string | null; beta_soon: boolean; live_soon: boolean;
   created_at: string; shipped_at: string | null;
   issue_ref?: number | null;
+  secondary_categories?: string[] | null;
 }
 export interface RoadmapVote { item_id: string; idea_score: number | null; importance_score: number | null; }
 export interface KnownIssue {
@@ -203,6 +204,34 @@ export function countUnrated(items: RoadmapItem[], votes: Map<string, RoadmapVot
     if (item.status === "planned") plan += 1; else vote += 1;
   }
   return { plan, vote, total, rated: total - plan - vote };
+}
+
+/** Idéer med så mange stemmer (eller flere) gemmes bag en knap (ejer 30/11). */
+export const POPULAR_VOTES = 10;
+
+// Nyeste først. Idéer med færre end 10 stemmer vises først, resten bag en knap.
+// Har spilleren svaret på alle dem med få stemmer, kommer de ubesvarede med
+// mange stemmer frem af sig selv. Kendes stemmetallene ikke, vises alt.
+export function splitIdeaDeck(
+  ideas: RoadmapItem[],
+  voteCounts: Map<string, number> | null,
+  votes: Map<string, RoadmapVote>,
+  loggedIn: boolean,
+  ratedThisVisit: ReadonlySet<string> = new Set(),
+): { first: RoadmapItem[]; rest: RoadmapItem[] } {
+  const newest = [...ideas].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "") || a.sort_order - b.sort_order);
+  if (!voteCounts) return { first: newest, rest: [] };
+  const popular = (item: RoadmapItem) => (voteCounts.get(item.id) ?? 0) >= POPULAR_VOTES;
+  const few = newest.filter((item) => !popular(item));
+  const many = newest.filter(popular);
+  const answeredAllFew = loggedIn && few.every((item) => isRated(item, votes.get(item.id)));
+  // Et punkt, der kom frem af sig selv, bliver stående, når det besvares.
+  const opened = answeredAllFew
+    ? many.filter((item) => ratedThisVisit.has(item.id) || !isRated(item, votes.get(item.id)))
+    : [];
+  const first = [...few, ...opened];
+  const rest = many.filter((item) => !opened.includes(item));
+  return first.length === 0 ? { first: rest, rest: [] } : { first, rest };
 }
 
 export function filterUnrated(items: RoadmapItem[], votes: Map<string, RoadmapVote>, onlyUnrated: boolean) {

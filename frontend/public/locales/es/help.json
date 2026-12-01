@@ -1671,8 +1671,8 @@
         "text": "Todo ciclista con propietario tiene un contrato: un salario fijado, una duración (de 1 a 3 temporadas) y una temporada de vencimiento. El salario se fija en el momento de la firma y no cambia automáticamente a medida que el ciclista se desarrolla. Los agentes libres (ciclistas sin equipo) no tienen contrato hasta que se los ficha. Si ganas una subasta por un ciclista sin contrato después de que haya terminado una temporada pero antes de que empiece la siguiente, su contrato cuenta desde la temporada que viene, así que no caduca en el cambio. Un ciclista que ya tiene contrato lo conserva sin cambios."
       },
       "frozenSalary": {
-        "title": "Por qué el salario está fijado (contratos de oro y cargas)",
-        "text": "Como el salario se fija al firmar, un ciclista joven que se desarrolla hasta ser un jugador mejor se convierte en una ganga: pagas una tarifa de principio de carrera por un ciclista ahora más fuerte. Es un “contrato de oro”. Lo contrario también es cierto: una estrella en declive fichada en su valor máximo sigue con un salario alto aunque su habilidad baje, convirtiéndose en una carga financiera. Detectar estas situaciones pronto es una parte esencial de la gestión de la plantilla."
+        "title": "Por qué el salario está fijado",
+        "text": "El salario se fija al firmar, según la producción actual del ciclista, y no cambia hasta que vence el contrato. Si el ciclista mejora o empeora durante el contrato, sigues pagando el salario que firmó. Un contrato dura como máximo hasta el final de la próxima temporada. Cuando lo amplías, el salario se vuelve a fijar según su producción en ese momento (consulta “Ampliar un contrato”)."
       },
       "contractOnTrade": {
         "title": "Los contratos siguen al ciclista",

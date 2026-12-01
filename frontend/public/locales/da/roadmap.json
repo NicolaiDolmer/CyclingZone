@@ -73,6 +73,7 @@
     "pending": "Anmodning sendt"
   },
   "vote": {
+    "showPopular": "Vis idéer med {votes} stemmer eller flere ({count})",
     "title": "Idéer jeg overvejer",
     "hint": "Dine bedømmelser afgør, hvad der rykker op på planen",
     "areaLabel": "Område",

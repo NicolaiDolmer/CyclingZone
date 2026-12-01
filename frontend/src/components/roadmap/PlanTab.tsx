@@ -9,9 +9,9 @@ import {
   type PlanGroup, type RoadmapHorizon, type RoadmapItem, type RoadmapVote,
 } from "../../lib/roadmapModel.ts";
 import { CollapsibleSection, EmptyState, Section, SectionHeader, Button, StatusBadge } from "./roadmapUi.ts";
-import ScoreScale, { DontKnowButton } from "./ScoreScale.tsx";
-import { categoryCounts, isDontKnow, resolveRoadmapCategory, roadmapCategoryLabel } from "../../lib/roadmapVoting.js";
-import { RowMeta, RowTitle, SaveNote, SkeletonRows, ROW, ROW_LIST } from "./RoadmapRows.tsx";
+import VoteControls, { type VoteDraft } from "./VoteControls.tsx";
+import { categoryCounts, itemCategories, roadmapCategoryLabel } from "../../lib/roadmapVoting.js";
+import { RowMeta, RowTitle, SkeletonRows, ROW, ROW_LIST } from "./RoadmapRows.tsx";
 import { formatRoadmapHorizon, itemCategoryTitle, localTitle, type SaveState } from "./roadmapFormat.ts";
 import { CheckIcon, ClipboardIcon, Select } from "../ui/index.js";
 
@@ -30,7 +30,8 @@ export interface PlanTabProps {
   saveState: Record<string, SaveState>;
   canVote: boolean;
   isNew: (item: RoadmapItem) => boolean;
-  onRate: (item: RoadmapItem, value: number) => void;
+  drafts: Record<string, VoteDraft>;
+  onScore: (item: RoadmapItem, axis: "idea" | "importance", value: number) => void;
   onDontKnow: (item: RoadmapItem) => void;
   onShowAll: () => void;
   onGoVote: () => void;
@@ -47,7 +48,7 @@ export default function PlanTab(props: PlanTabProps) {
   const categories = categoryCounts(groups.flatMap((group) => group.items));
   const selected = categories.some(({ key }) => key === category) ? category : "all";
   const filteredGroups = selected === "all" ? groups : groups.map((group) => ({
-    ...group, items: group.items.filter((item) => resolveRoadmapCategory(item) === selected),
+    ...group, items: group.items.filter((item) => itemCategories(item).includes(selected)),
   })).filter((group) => group.items.length > 0);
 
   if (loading) {
@@ -72,8 +73,6 @@ export default function PlanTab(props: PlanTabProps) {
 
   const renderRow = (item: RoadmapItem) => {
     const planned = item.status === "planned";
-    const vote = props.votes.get(item.id);
-    const state = props.saveState[item.id];
     return (
       <li key={item.id} id={roadmapRowId(item.id)} className={`${ROW} flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4`}>
         <div className="flex-1 min-w-0 flex gap-3">
@@ -87,20 +86,15 @@ export default function PlanTab(props: PlanTabProps) {
           </div>
         </div>
         {planned && props.canVote && (
-          <div className="ps-8 sm:ps-0 sm:w-auto flex flex-col gap-1">
-            <ScoreScale
-              label={t("voting.importance")}
-              value={vote?.importance_score}
-              disabled={state === "saving"}
-              onSelect={(n) => props.onRate(item, n)}
+          <div className="ps-8 sm:ps-0 sm:w-auto">
+            <VoteControls
+              item={item}
+              draft={props.drafts[item.id]}
+              vote={props.votes.get(item.id)}
+              state={props.saveState[item.id]}
+              onScore={props.onScore}
+              onDontKnow={props.onDontKnow}
             />
-            <DontKnowButton
-              label={t("voting.dontKnow")}
-              pressed={isDontKnow(vote)}
-              disabled={state === "saving"}
-              onSelect={() => props.onDontKnow(item)}
-            />
-            <SaveNote state={state} savedLabel={t("voting.saved")} errorLabel={t("voting.error")} />
           </div>
         )}
       </li>

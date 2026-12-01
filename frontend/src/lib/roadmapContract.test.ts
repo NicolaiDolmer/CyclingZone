@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { categoryCounts, resolveRoadmapCategory, roadmapCategoryLabel } from "./roadmapVoting.js";
-import { parseHorizon, horizonRank } from "./roadmapModel.ts";
+import { categoryCounts, itemCategories, resolveRoadmapCategory, roadmapCategoryLabel } from "./roadmapVoting.js";
+import { parseHorizon, horizonRank, splitIdeaDeck } from "./roadmapModel.ts";
 import { ROADMAP_CATEGORIES, validRoadmapPlan } from "./roadmapAdminModel.ts";
 import { formatRoadmapHorizon } from "../components/roadmap/roadmapFormat.ts";
 
 test("admin and player category filters share the taxonomy, including legacy items", () => {
-  assert.equal(ROADMAP_CATEGORIES.length, 16);
+  assert.equal(ROADMAP_CATEGORIES.length, 19);
   assert.equal(resolveRoadmapCategory({ engine: "youth" }), "academy");
   assert.equal(resolveRoadmapCategory({ engine: "races", category: "race_film" }), "races");
   assert.deepEqual(categoryCounts([
@@ -51,4 +51,27 @@ test("planned needs an issue and a fixed horizon", () => {
   assert.equal(validRoadmapPlan("planned", 8584, "unscheduled"), false);
   assert.equal(validRoadmapPlan("planned", 8584, "next_week"), false);
   assert.equal(validRoadmapPlan("active", null, "unscheduled"), true);
+});
+
+test("an item counts in its main category and at most two extra ones", () => {
+  assert.deepEqual(
+    itemCategories({ category: "help", engine: "club", secondary_categories: ["races", "help", "growth", "races", "tech", "market"] }),
+    ["help", "races", "tech"],
+  );
+  assert.deepEqual(itemCategories({ category: "app", engine: "club" }), ["navigation"]);
+});
+
+test("vote deck: newest first, ideas with ten or more votes behind a button", () => {
+  const idea = (id: string, created_at: string) => ({ id, created_at, sort_order: 0, status: "active" }) as never;
+  const ideas = [idea("old", "2026-01-01"), idea("popular", "2026-03-01"), idea("new", "2026-02-01")];
+  const counts = new Map([["popular", 10], ["old", 9]]);
+  const ids = (list: { id: string }[]) => list.map((i) => i.id);
+  const fresh = splitIdeaDeck(ideas, counts, new Map(), true);
+  assert.deepEqual([ids(fresh.first), ids(fresh.rest)], [["new", "old"], ["popular"]]);
+  const dontKnow = (item_id: string) => ({ item_id, idea_score: null, importance_score: null });
+  const done = splitIdeaDeck(ideas, counts, new Map([["new", dontKnow("new")], ["old", dontKnow("old")]]), true);
+  assert.deepEqual([ids(done.first), ids(done.rest)], [["new", "old", "popular"], []]);
+  assert.deepEqual(ids(splitIdeaDeck(ideas, null, new Map(), true).first), ["popular", "new", "old"]);
+  const all = new Map(["new", "old", "popular"].map((id) => [id, dontKnow(id)]));
+  assert.deepEqual(ids(splitIdeaDeck(ideas, counts, all, true, new Set(["popular"])).first), ["new", "old", "popular"]);
 });

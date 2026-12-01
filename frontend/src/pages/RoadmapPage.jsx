@@ -24,6 +24,7 @@ import {
   ROADMAP_ITEM_COLUMNS,
   PUBLIC_ROADMAP_CATEGORY_FILTER,
   resolveRoadmapCategory,
+  mergeSecondaryCategories,
   isValidScore,
   buildVotePayload,
   buildImportancePayload,
@@ -149,6 +150,8 @@ export default function RoadmapPage() {
   const revealedNonce = useRef(0);
   // #7666: patch notes pr. GitHub-issue. Hentes først når Done åbnes (filen er
   // stor og caches af CDN'en); null = ikke hentet, tomt Map = fejlede.
+  // Stemmer pr. punkt (kun antal). null = ukendt, og så skjules ingen idéer.
+  const [voteCounts, setVoteCounts] = useState(/** @type {Map<string, number> | null} */ (null));
   const [patchIndex, setPatchIndex] = useState(
     /** @type {Map<number, import("../lib/roadmapModel.ts").PatchNoteRef[]> | null} */ (null),
   );
@@ -169,24 +172,34 @@ export default function RoadmapPage() {
     (async () => {
       // Fejl på known_issues behandles som tom liste, så en manglende tabel
       // aldrig vælter Plan/Vote.
-      const [{ data: itemData }, { data: issueData }, { data: updateData }, { data: auth }] = await Promise.all([
+      const [{ data: itemData }, { data: issueData }, { data: updateData }, { data: auth }, { data: extraData }] = await Promise.all([
         supabase.from("roadmap_items").select(ITEM_COLUMNS)
           .eq("approved", true).or(PUBLIC_ROADMAP_CATEGORY_FILTER).in("status", ["active", "planned", "in_progress", "shipped"]).order("sort_order"),
         fetchKnownIssues(),
         supabase.from("known_issue_updates")
           .select("id, issue_id, body_en, body_da, created_at").order("created_at", { ascending: false }),
         supabase.auth.getUser(),
+        // Egen forespørgsel: svigter den, vises punkterne blot uden ekstra kategorier.
+        // pagination-safe: kun punkter med ekstra kategorier, en lille del af tabellen.
+        /** @type {any} */ (supabase).from("roadmap_items").select("id, secondary_categories").eq("approved", true).neq("secondary_categories", "{}"),
       ]);
       if (cancelled) return;
       // The generated schema predates the existing roadmap_items.category column.
       const fetchedItems = /** @type {import("../lib/roadmapModel.ts").RoadmapItem[]} */ (/** @type {unknown} */ (itemData ?? []));
-      const publicItems = fetchedItems.filter((item) => resolveRoadmapCategory(item) !== "growth");
+      const publicItems = mergeSecondaryCategories(fetchedItems, /** @type {any[] | null} */ (/** @type {unknown} */ (extraData)))
+        .filter((item) => resolveRoadmapCategory(item) !== "growth");
       const all = [...publicItems, ...(issueData ?? [])];
       setItems(publicItems);
       setIssues(issueData ?? []);
       setUpdates(updateData ?? []);
       // #5673: besøg nulstiller nav-prikken (Layout.jsx genberegner den).
       writeLastSeenRoadmap(latestRoadmapCreatedAt(all));
+      // Ikke awaited: egne stemmer skal ikke vente på tallene. Funktionen er nyere
+      // end de genererede databasetyper.
+      /** @type {any} */ (supabase).rpc("roadmap_vote_counts").then(({ data: countData, error: countError }) => {
+        if (cancelled || countError || !Array.isArray(countData)) return;
+        setVoteCounts(new Map(countData.map((row) => [row.item_id, Number(row.votes)])));
+      });
       const uid = auth?.user?.id ?? null;
       setUserId(uid);
 
@@ -296,26 +309,27 @@ export default function RoadmapPage() {
     setRatedThisVisit((prev) => (prev.has(itemId) ? prev : new Set(prev).add(itemId)));
   }
 
-  // Plan-fanen: kun "Important to you?". idea_score sendes ikke og bevares.
-  async function rateImportance(item, value) {
-    if (!userId) return;
-    markRated(item.id);
-    setVotes((prev) => new Map(prev).set(item.id, {
-      ...(prev.get(item.id) ?? { item_id: item.id, idea_score: null }),
-      importance_score: value,
-    }));
-    setSaveState((prev) => ({ ...prev, [item.id]: "saving" }));
-    const { error } = await supabase.from("roadmap_votes")
-      .upsert(buildImportancePayload({ itemId: item.id, userId, importanceScore: value }), { onConflict: "user_id,item_id" });
-    setSaveState((prev) => ({ ...prev, [item.id]: error ? "error" : "saved" }));
-  }
-
-  // Vote-fanen: gem først når begge akser er valgt (uændret fra #954).
+  // Plan og Stem: gem først, når begge akser er valgt (#954, ejer 30/11).
   async function handleScore(item, axis, value) {
     const draft = { idea: null, importance: null, ...(drafts[item.id] ?? {}), [axis]: value };
     setDrafts((prev) => ({ ...prev, [item.id]: draft }));
     markRated(item.id);
-    if (!isValidScore(draft.idea) || !isValidScore(draft.importance) || !userId) return;
+    if (!userId) return;
+    // En gammel plan-stemme har kun "vigtig for dig". Rettes den, gemmes den
+    // alene, så svaret ikke forsvinder, fordi "God idé?" endnu er tom.
+    const importanceOnly = axis === "importance" && !isValidScore(draft.idea)
+      && isValidScore(votes.get(item.id)?.importance_score);
+    if (importanceOnly) {
+      setSaveState((prev) => ({ ...prev, [item.id]: "saving" }));
+      const { error: onlyError } = await supabase.from("roadmap_votes")
+        .upsert(buildImportancePayload({ itemId: item.id, userId, importanceScore: value }), { onConflict: "user_id,item_id" });
+      if (!onlyError) {
+        setVotes((prev) => new Map(prev).set(item.id, { item_id: item.id, idea_score: null, importance_score: value }));
+      }
+      setSaveState((prev) => ({ ...prev, [item.id]: onlyError ? "error" : "saved" }));
+      return;
+    }
+    if (!isValidScore(draft.idea) || !isValidScore(draft.importance)) return;
 
     setSaveState((prev) => ({ ...prev, [item.id]: "saving" }));
     const { error } = await supabase.from("roadmap_votes").upsert(
@@ -440,7 +454,8 @@ export default function RoadmapPage() {
             saveState={saveState}
             canVote={canVote}
             isNew={isNew}
-            onRate={rateImportance}
+            drafts={drafts}
+            onScore={handleScore}
             onDontKnow={markDontKnow}
             onShowAll={() => setOnlyUnrated(false)}
             onGoVote={() => setTab("vote")}
@@ -460,6 +475,9 @@ export default function RoadmapPage() {
         <TabPanel value="vote">
           <VoteTab
             key={revealKey("vote")}
+            voteCounts={voteCounts}
+            ratedThisVisit={ratedThisVisit}
+            revealId={revealId("vote")}
             loading={votingLoading}
             ideas={visible(parts.ideas)}
             ideasTotal={parts.ideas.length}

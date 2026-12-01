@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { once } from 'node:events';
+import { Worker } from 'node:worker_threads';
 import { acquireWave as acquireWaveLive, releaseWave, checkCapacity, validateTracks, handleHook as handleHookLive, updateWave, withIdleWaveLock, withWaveStateLock, stopWaveWatch,
   ownershipPrefix, ownershipOverlaps, activeTracks, enqueueTracks as enqueueTracksLive, intakeTracks as intakeTracksLive, finishTracks, readTracksFile, assertMergeAllowed, guardedMerge,
   flattenPrFilePages, findOwnershipConflicts, MAX_PENDING_TRACKS, assertCompatibleWithActive, sharedTouchPlan, trackTouches,
@@ -852,16 +854,44 @@ test('#5562: intake waits out a merge that holds the state lock longer than the 
   const { dir } = runningWave(t);
   enqueueTracks(dir, 'rolling-wave', [trackWith(2, ['docs/two.md'])], ownSnapshot);
   const moduleUrl = new URL('./wave-policy.mjs', import.meta.url).href;
-  const ready = path.join(dir, 'holder-ready');
-  // A separate process holds the lock for ~7 s - longer than the ~5 s default.
-  const holder = spawn(process.execPath, ['--input-type=module', '-e', `import { writeFileSync } from 'node:fs';
+  const releaseSignal = new Int32Array(new SharedArrayBuffer(4));
+  const holderSource = `
+    import { parentPort, workerData } from 'node:worker_threads';
     import { withWaveStateLock } from ${JSON.stringify(moduleUrl)};
-    withWaveStateLock(${JSON.stringify(dir)}, () => { writeFileSync(${JSON.stringify(ready)}, 'x'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 7000); });`], { windowsHide: true });
-  const exited = new Promise(resolve => holder.once('close', resolve));
-  while (!existsSync(ready)) await new Promise(r => setTimeout(r, 25));
-  assert.throws(() => updateWave(dir, 'rolling-wave', w => w), /lock busy/, 'default callers still give up');
-  const taken = intakeTracks(dir, 'rolling-wave', [], ownSnapshot);
-  assert.deepEqual(taken.taken.map(x => x.issue), [2]);
+    const { dir, releaseSignal } = workerData;
+    withWaveStateLock(dir, () => {
+      parentPort.postMessage('locked');
+      Atomics.wait(releaseSignal, 0, 0);
+    });`;
+  const holder = new Worker(new URL(`data:text/javascript,${encodeURIComponent(holderSource)}`), {
+    workerData: { dir, releaseSignal },
+  });
+  const exited = new Promise(resolve => holder.once('exit', resolve));
+  const release = () => {
+    Atomics.store(releaseSignal, 0, 1);
+    Atomics.notify(releaseSignal, 0);
+  };
+  const realWait = Atomics.wait;
+  try {
+    assert.deepEqual(await once(holder, 'message'), ['locked']);
+    // Count retries instead of racing the scheduler against a fixed release time.
+    const shortWait = t.mock.method(Atomics, 'wait', () => 'timed-out');
+    assert.throws(() => updateWave(dir, 'rolling-wave', w => w), /lock busy/, 'default callers still give up');
+    const shortBudget = shortWait.mock.callCount();
+    shortWait.mock.restore();
+    let retries = 0;
+    t.mock.method(Atomics, 'wait', (...args) => {
+      retries++;
+      if (retries <= shortBudget) return 'timed-out';
+      release();
+      return realWait(...args);
+    });
+    const taken = intakeTracks(dir, 'rolling-wave', [], ownSnapshot);
+    assert.deepEqual(taken.taken.map(x => x.issue), [2]);
+  } finally {
+    release();
+    await exited;
+  }
   assert.equal(await exited, 0);
 });
 

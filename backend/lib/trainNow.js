@@ -51,7 +51,10 @@ import { TRAIN_NOW_BONUS_FLAG_KEY } from './trainNowBonus7737.ts';
 import { loadTrainNowDateContext } from "./trainNowDateContext.js"; // #7982
 import { loadTrainNowStartFloor } from "./trainNowStartFloor.js"; // #8933 (status only)
 import { CACHE_OWNER_CLIENT } from "./privateConfig.ts"; // #7982 step 2
+import { evaluateTrainNowInstantFlag, TRAIN_NOW_INSTANT_FLAG_KEY } from "./trainNowFlagStages.js";
 import { randomUUID } from "node:crypto";
+
+export { evaluateTrainNowInstantFlag, TRAIN_NOW_INSTANT_FLAG_KEY } from "./trainNowFlagStages.js";
 
 export const TRAIN_NOW_FLAG_KEY = "training_train_now";
 // #7737: the press trains a race rider's free race days straight away. "on" turns it on for
@@ -59,9 +62,6 @@ export const TRAIN_NOW_FLAG_KEY = "training_train_now";
 // Read fresh, not from the flag cache, because it changes training results. The engine and
 // readers follow the durable stamp of each press, so a beta press is settled the same way
 // for every viewer. The owner flips it.
-export const TRAIN_NOW_INSTANT_FLAG_KEY = "training_train_now_instant";
-export const evaluateTrainNowInstantFlag = (value, { isBetaTester = false } = {}) =>
-  value === "on" || (value === "beta" && isBetaTester === true);
 export async function isTrainNowInstantEnabled(supabase, { isBetaTester = false } = {}) {
   return evaluateTrainNowInstantFlag(await readFlagStage(supabase, TRAIN_NOW_INSTANT_FLAG_KEY, { fresh: true }), { isBetaTester });
 }

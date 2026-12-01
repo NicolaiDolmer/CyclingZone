@@ -84,6 +84,7 @@ function validHorizon(horizon) {
 const EMPTY_ITEM = {
   title_en: "", title_da: "", status: "active", horizon: UNSCHEDULED,
   issue_ref: "", approved: false, flag_key: "", beta_soon: false, live_soon: false, category: "races",
+  extra1: "", extra2: "",
 };
 
 function itemDraft(item, initialStatus) {
@@ -99,6 +100,8 @@ function itemDraft(item, initialStatus) {
     beta_soon: Boolean(item.beta_soon),
     live_soon: Boolean(item.live_soon),
     category: resolveRoadmapCategory(item),
+    extra1: item.secondary_categories?.[0] ?? "",
+    extra2: item.secondary_categories?.[1] ?? "",
   };
 }
 
@@ -145,6 +148,10 @@ export function ItemFormModal({ open, item, initialStatus, flags, planned, onClo
     if (!item || item.status !== form.status) Object.assign(payload, statusPatch(form.status, now));
     if (item && form.status === "planned" && item.status !== "planned") payload.sort_order = nextSortOrder(planned ?? []);
     if (!item || resolveRoadmapCategory(item) !== form.category) payload.category = form.category;
+    // Ingen dubletter og aldrig hovedkategorien igen. Skrives kun ved ændring.
+    const extra = [...new Set([form.extra1, form.extra2])]
+      .filter((key) => key && key !== form.category && key !== "growth");
+    if (extra.join() !== (item?.secondary_categories ?? []).join()) payload.secondary_categories = extra;
     const query = item
       ? supabase.from("roadmap_items").update(payload).eq("id", item.item_id)
       : supabase.from("roadmap_items").insert({ ...payload, sort_order: nextSortOrder(planned ?? []) });
@@ -170,6 +177,15 @@ export function ItemFormModal({ open, item, initialStatus, flags, planned, onClo
               {ROADMAP_CATEGORIES.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
             </Select>
           </Field>
+          {["extra1", "extra2"].map((field, i) => (
+            <Field key={field} label={`Ekstra kategori ${i + 1}`} htmlFor={`${uid}-${field}`} error={undefined} helper={undefined}>
+              <Select id={`${uid}-${field}`} size="sm" value={form[field]} onChange={(e) => set(field, e.target.value)}>
+                <option value="">Ingen</option>
+                {ROADMAP_CATEGORIES.filter(({ key }) => key !== "growth" && key !== form.category)
+                  .map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+              </Select>
+            </Field>
+          ))}
           <Field label="Status" htmlFor={`${uid}-status`}>
             <Select id={`${uid}-status`} size="sm" value={form.status} onChange={(e) => set("status", e.target.value)}>
               {ROADMAP_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}

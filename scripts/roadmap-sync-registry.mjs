@@ -50,13 +50,13 @@ export const AREA_CATEGORY = {
   market: "market",
   squad: "selection",
   season: "calendar",
-  economy: "club",
+  economy: "economy",
   club: "club",
-  board: "board_sponsors",
+  board: "board",
   social: "social",
-  onboarding: "app",
-  comms: "app",
-  billing: "app",
+  onboarding: "help",
+  comms: "tech",
+  billing: "club",
   ops: "growth",
 };
 

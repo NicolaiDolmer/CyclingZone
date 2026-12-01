@@ -1671,8 +1671,8 @@
         "text": "Elke renner met een eigenaar heeft een contract: een vastgezet salaris, een looptijd (1 tot 3 seizoenen) en een vervalseizoen. Het salaris wordt op het moment van tekenen vastgelegd en verandert niet automatisch naarmate de renner zich ontwikkelt. Transfervrije renners (renners zonder team) hebben geen contract tot ze worden gecontracteerd. Als je een veiling wint voor een renner zonder contract nadat een seizoen is afgelopen maar voordat het volgende begint, telt zijn contract vanaf het komende seizoen, dus het loopt niet af bij de wissel. Een renner die al een contract heeft, houdt het ongewijzigd."
       },
       "frozenSalary": {
-        "title": "Waarom het salaris vastligt (gouden contracten en lasten)",
-        "text": "Omdat het salaris bij het tekenen wordt vastgezet, wordt een jonge renner die zich tot een betere speler ontwikkelt een koopje: je betaalt een tarief uit het begin van zijn carrière voor een nu sterkere renner. Dit is een 'gouden contract'. Het omgekeerde is ook waar: een vervagende ster die op het toppunt van zijn waarde is getekend, blijft op een hoog salaris terwijl zijn vaardigheid daalt, en wordt een financiële last. Zulke situaties vroeg opmerken is een kernonderdeel van selectiebeheer."
+        "title": "Waarom het salaris vastligt",
+        "text": "Het salaris wordt bij het tekenen vastgesteld op basis van de huidige productie van de renner en blijft gelijk tot het contract afloopt. Wordt de renner tijdens het contract beter of slechter, dan betaal je nog steeds het salaris waarvoor hij tekende. Een contract loopt hoogstens tot het einde van volgend seizoen. Als je het verlengt, wordt het salaris opnieuw vastgesteld op basis van zijn productie op dat moment (zie 'Een contract verlengen')."
       },
       "contractOnTrade": {
         "title": "Contracten volgen de renner",
