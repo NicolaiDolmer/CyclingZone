@@ -9,6 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { readPlayerFeatureFlags } from "../api/featureFlagsApi.js";
 
 const file = async (name) => (await readFile(new URL(`../../database/${name}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
@@ -72,6 +73,39 @@ test("#7741: triggeren godkender bonus-kontakten paa beta efter migrationen, res
     assert.equal((await db.query("SELECT train_now_bonus FROM training_train_now_locks")).rows[0].train_now_bonus, false);
     const description = (await db.query("SELECT description FROM app_config WHERE key='training_train_now_bonus'")).rows[0].description;
     assert.match(description, /"beta" = only beta testers/);
+  } finally {
+    await db.close();
+  }
+});
+
+test("#8959: player flag stages match the bonus trigger for either Train now switch", async () => {
+  const db = await newDb();
+  try {
+    await db.exec(await file("2026-11-16-7741-train-now-bonus-beta.sql"));
+    const supabase = {
+      from: (table) => ({
+        select: () => ({
+          async in(_column, keys) {
+            assert.equal(table, "app_config");
+            const { rows } = await db.query("SELECT key, value FROM app_config WHERE key = ANY($1::text[])", [keys]);
+            return { data: rows, error: null };
+          },
+        }),
+      }),
+    };
+
+    for (const stage of ["on", "beta", "off", true, false, null, "true", "ON", " beta ", 1]) {
+      for (const [bonus, instant] of [[stage, "on"], ["on", stage]]) {
+        const accepted = await firstPressBonus(db, { bonus, instant });
+        // The trigger sees the press after the server has checked beta eligibility.
+        const flags = await readPlayerFeatureFlags(supabase, { isBetaTester: true });
+        assert.deepEqual(
+          [flags.training_train_now_bonus, flags.training_train_now_instant],
+          [bonus === "on" || accepted, instant === "on" || accepted],
+          JSON.stringify({ bonus, instant }),
+        );
+      }
+    }
   } finally {
     await db.close();
   }

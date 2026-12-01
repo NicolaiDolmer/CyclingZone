@@ -657,3 +657,37 @@ test("#7947: training_w1_v2 er kun skaermen, saa beta taender for beta-testere (
   assert.equal((await readPlayerFeatureFlags(fakeSupabase({ training_w1_v2: "on" }))).training_w1_v2, true);
   assert.equal((await readPlayerFeatureFlags(fakeSupabase({ training_w1_v2: "off" }), { isBetaTester: true })).training_w1_v2, false);
 });
+
+test("#8959: Train now flags accept only trigger stages and respect beta access", async (t) => {
+  const cases = [
+    ["on", true, true],
+    ["beta", false, true],
+    ["off", false, false],
+    [true, false, false],
+    [false, false, false],
+    [null, false, false],
+    [undefined, false, false],
+    ["true", false, false],
+    ["ON", false, false],
+    [" beta ", false, false],
+    [1, false, false],
+  ];
+
+  for (const [stage, forPublic, forBeta] of cases) {
+    await t.test(String(JSON.stringify(stage)), async () => {
+      const flags = {
+        training_train_now_bonus: stage,
+        training_train_now_instant: stage,
+      };
+      const rows = stage === undefined ? {} : flags;
+      const client = fakeSupabase({ ...rows, training_w1_v2: true });
+      for (const [isBetaTester, expected] of [[false, forPublic], [true, forBeta]]) {
+        const response = await readPlayerFeatureFlags(client, { isBetaTester });
+        for (const key of Object.keys(flags)) {
+          assert.equal(response[key], expected, key);
+        }
+        assert.equal(response.training_w1_v2, true);
+      }
+    });
+  }
+});

@@ -23,13 +23,13 @@
 //   - med header: den kanoniske requireAuth (et ugyldigt token faar 401 som
 //     alle andre ruter), og derefter samme laese-gate som /board/room:
 //     admin/beta-tester ser ogsaa beta-stadiet.
-// Evalueringen er featureStage.js' evaluateFlagStage, praecis
-// som de tre *Flag.js-moduler bag noeglerne, saa svaret ikke kan afvige fra
-// det serveren selv beslutter for den samme viewer.
+// Flag evalueres med den relevante serverregel for den samme viewer.
 import { isMarketTransportEnabled2176 } from "../lib/marketBeta2176.ts";
 import express from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { evaluateFlagStage } from "../lib/featureStage.js";
+import { TRAIN_NOW_BONUS_FLAG_KEY } from "../lib/trainNowBonus7737.ts";
+import { evaluateTrainNowInstantFlag, TRAIN_NOW_INSTANT_FLAG_KEY } from "../lib/trainNowFlagStages.js";
 import { PLAYER_VISIBLE_BINARY_FLAG_KEYS, PLAYER_VISIBLE_FLAG_KEYS } from "../lib/stageFlagCatalog.js";
 import { DEVELOPMENT_CURVE_B_FLAG_KEY, readDevelopmentCurveBParams } from "../lib/developmentCurveBFlag.ts";
 import { DEVELOPMENT_XP_FLAG_KEY, loadDevelopmentXp } from "../lib/developmentXpFlag.ts";
@@ -64,9 +64,16 @@ export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, r
     reportError(error, { tags: { route: "/feature-flags", read: "app_config" } });
   }
   // #3564: et binaert flag evalueres som for en anonym viewer (kun "on" er true).
-  const flags = Object.fromEntries(keys.map((key) => [key, evaluateFlagStage(stages.get(key), {
-    isBetaTester: PLAYER_VISIBLE_BINARY_FLAG_KEYS.includes(key) ? false : isBetaTester,
-  })]));
+  const flags = Object.fromEntries(keys.map((key) => {
+    const stage = stages.get(key);
+    // #8959: follow the strict stages enforced by the Train now database guards.
+    const enabled = key === TRAIN_NOW_INSTANT_FLAG_KEY || key === TRAIN_NOW_BONUS_FLAG_KEY
+      ? evaluateTrainNowInstantFlag(stage, { isBetaTester })
+      : evaluateFlagStage(stage, {
+        isBetaTester: PLAYER_VISIBLE_BINARY_FLAG_KEYS.includes(key) ? false : isBetaTester,
+      });
+    return [key, enabled];
+  }));
   // Codex #7192: kurve B er kun reelt taendt, naar motoren ogsaa har gyldige params
   // (loadDevelopmentCurveB falder ellers tilbage til dagens model). Hjaelp foelger
   // motoren, saa teksten aldrig beskriver en kurve der ikke koerer.

@@ -466,6 +466,9 @@ testers' own presses (`evaluateTrainNowInstantFlag(value, { isBetaTester })`); a
 off. Every reader after the press follows the durable stamp, not the switch. The database
 entry guard and the bonus choice treat `"beta"` like `"on"`
 (`database/2026-11-10-7737-train-now-instant-beta.sql`).
+The bonus switch uses the same stage rule. For both switches, `GET /api/feature-flags`
+uses the same strict evaluation as the server press path, including viewer beta access.
+JSON boolean `true` is off for both switches (#8959).
 
 `status()` returns `instant` (for this viewer) and, per today's race, `stageRun: true` when
 today's stage is already run. With `instant`, the page shows the instant copy and a
