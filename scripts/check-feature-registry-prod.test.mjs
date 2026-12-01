@@ -32,11 +32,22 @@ test('read uses only GET, paginates deterministically and never returns partial 
   const first = Array.from({ length: 1000 }, (_, i) => ({ key: `key_${i}`, value: false }));
   const fetchImpl = async (url, options) => {
     calls.push([new URL(url), options]);
-    return { ok: true, json: async () => calls.length === 1 ? first : [{ key: 'last_key', value: 'on' }] };
+    return { ok: true, json: async () => calls.length === 1 ? first : calls.length === 2 ? [{ key: 'last_key', value: 'on' }] : [] };
   };
   assert.equal((await readConfig({ url: 'https://example.supabase.co', key: 'synthetic', fetchImpl })).length, 1001);
-  assert.deepEqual(calls.map(([url, options]) => [url.searchParams.get('offset'), url.searchParams.get('order'), options.method]), [['0', 'key.asc', 'GET'], ['1000', 'key.asc', 'GET']]);
+  assert.deepEqual(calls.map(([url, options]) => [url.searchParams.get('offset'), url.searchParams.get('order'), options.method]), [['0', 'key.asc', 'GET'], ['1000', 'key.asc', 'GET'], ['1001', 'key.asc', 'GET']]);
   await assert.rejects(readConfig({ url: 'https://example.supabase.co', key: 'synthetic', fetchImpl: async () => ({ ok: false }) }), /read failed/);
   await assert.rejects(readConfig({ url: '', key: '' }), /required/);
   await assert.rejects(readConfig({ url: 'https://example.supabase.co', key: 'synthetic', fetchImpl: async () => ({ ok: true, json: async () => ({}) }) }), /invalid/);
+});
+
+test('a server page cap below the requested limit cannot hide contacts', async () => {
+  const offsets = [];
+  const fetchImpl = async url => {
+    offsets.push(new URL(url).searchParams.get('offset'));
+    return { ok: true, json: async () => offsets.length <= 2 ? [{ key: `key_${offsets.length}`, value: true }] : [] };
+  };
+  assert.equal((await readConfig({ url: 'https://example.supabase.co', key: 'synthetic', fetchImpl })).length, 2);
+  assert.deepEqual(offsets, ['0', '1', '2']);
+  await assert.rejects(readConfig({ url: 'https://example.supabase.co', key: 'synthetic', fetchImpl: async () => ({ ok: true, json: async () => [{ key: 'same_key', value: true }] }) }), /pagination invalid/);
 });

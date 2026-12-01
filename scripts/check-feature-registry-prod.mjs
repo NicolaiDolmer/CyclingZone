@@ -33,7 +33,7 @@ export async function readConfig({ url, key, fetchImpl = fetch }) {
   endpoint.searchParams.set('limit', '1000');
   const rows = [];
   const seen = new Set();
-  for (let offset = 0; ; offset += 1000) {
+  for (let offset = 0; ;) {
     endpoint.searchParams.set('offset', String(offset));
     let response;
     let page;
@@ -56,7 +56,10 @@ export async function readConfig({ url, key, fetchImpl = fetch }) {
       seen.add(row.key);
       rows.push(row);
     }
-    if (page.length < 1000) return rows;
+    // The server may cap pages below the requested limit. Only an empty page
+    // proves exhaustion; advance by the actual response size to avoid gaps.
+    if (page.length === 0) return rows;
+    offset += page.length;
   }
 }
 
