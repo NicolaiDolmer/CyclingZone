@@ -113,7 +113,9 @@ export const TYPE_WRITE_FILES = Object.freeze({
 // ---------------------------------------------------------------------------
 export const IDENTITY_ANCHORS = Object.freeze([
   { file: "lib/backfillCores.js", fn: "runRiderTypesBackfill" },
-  { file: "lib/backfillCores.js", fn: "deriveForRiderIds" },
+  { file: "lib/backfillCores.js", fn: "deriveRiderRows" },
+  { file: "lib/backfillCores.js", fn: "deriveForRiderIds", callee: "deriveRiderRows" },
+  { file: "lib/backfillCores.js", fn: "deriveNewRiderRows", callee: "deriveRiderRows" },
   { file: "lib/riderValueRefresh.js", fn: "recomputeRiderValue" },
 ]);
 
@@ -475,10 +477,11 @@ export function scanBackend(root = BACKEND_ROOT, {
     const raw = readFileSync(join(root, anchor.file), "utf8");
     const masked = maskNonCode(raw);
     const body = functionBody(masked, anchor.fn);
+    const callee = anchor.callee ?? IDENTITY_FN;
     if (body == null) {
       anchorFindings.push({ ...anchor, problem: "funktionen findes ikke længere" });
-    } else if (!body.includes(`${IDENTITY_FN}(`)) {
-      anchorFindings.push({ ...anchor, problem: `kalder ikke ${IDENTITY_FN}()` });
+    } else if (!body.includes(`${callee}(`)) {
+      anchorFindings.push({ ...anchor, problem: `kalder ikke ${callee}()` });
     }
   }
 
