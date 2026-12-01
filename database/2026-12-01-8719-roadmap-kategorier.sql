@@ -110,7 +110,20 @@ WITH mapping (id, category, secondary_categories) AS (VALUES
   ('00006149-0000-4000-8000-000000000001'::uuid, 'social', '{}'::text[]),
   ('c3273c5d-a0c3-4e31-a067-fc6f6468a4a4'::uuid, 'social', '{}'::text[]),
   ('ccbcd844-f250-4a81-b913-7f5db3a2b50b'::uuid, 'rider_profile', '{}'::text[]),
-  ('c861b75c-c687-4838-ad7b-cbd5a12bc3b5'::uuid, 'board', ARRAY['academy']::text[])
+  ('c861b75c-c687-4838-ad7b-cbd5a12bc3b5'::uuid, 'board', ARRAY['academy']::text[]),
+  -- Afstemningerne fra 1/12 (2026-12-01-8719-roadmap-afstemninger.sql)
+  ('00008719-0000-4000-8000-000000000001'::uuid, 'economy', '{}'::text[]),
+  ('00008719-0000-4000-8000-000000000002'::uuid, 'economy', '{}'::text[]),
+  ('00008719-0000-4000-8000-000000000003'::uuid, 'economy', '{}'::text[]),
+  ('00008719-0000-4000-8000-000000000005'::uuid, 'economy', ARRAY['market']::text[]),
+  ('00008719-0000-4000-8000-000000000006'::uuid, 'economy', '{}'::text[]),
+  ('00008719-0000-4000-8000-000000000007'::uuid, 'economy', '{}'::text[]),
+  ('00008719-0000-4000-8000-000000000021'::uuid, 'navigation', ARRAY['races']::text[]),
+  ('00008719-0000-4000-8000-000000000024'::uuid, 'club', ARRAY['training']::text[]),
+  ('00008719-0000-4000-8000-000000000028'::uuid, 'navigation', '{}'::text[]),
+  ('00008719-0000-4000-8000-000000000030'::uuid, 'economy', ARRAY['races']::text[]),
+  ('00008719-0000-4000-8000-000000000031'::uuid, 'club', ARRAY['training']::text[]),
+  ('00008719-0000-4000-8000-000000000039'::uuid, 'club', '{}'::text[])
 )
 UPDATE public.roadmap_items AS item
 SET category = mapping.category,
@@ -121,6 +134,28 @@ FROM mapping
 WHERE item.id = mapping.id
   AND item.category IN ('app', 'club', 'board_sponsors', 'staff')
   AND (item.category, item.secondary_categories) IS DISTINCT FROM (mapping.category, mapping.secondary_categories);
+
+-- Ekstra kategorier til de nye afstemninger, hvis hovedkategori ikke skifter.
+UPDATE public.roadmap_items AS item
+SET secondary_categories = extra.secondary_categories, updated_at = now()
+FROM (VALUES
+  ('00008719-0000-4000-8000-000000000008'::uuid, ARRAY['economy']::text[]),
+  ('00008719-0000-4000-8000-000000000017'::uuid, ARRAY['form']::text[]),
+  ('00008719-0000-4000-8000-000000000026'::uuid, ARRAY['development']::text[]),
+  ('00008719-0000-4000-8000-000000000029'::uuid, ARRAY['navigation']::text[]),
+  ('00008719-0000-4000-8000-000000000033'::uuid, ARRAY['selection']::text[]),
+  ('00008719-0000-4000-8000-000000000037'::uuid, ARRAY['navigation']::text[]),
+  ('00008719-0000-4000-8000-000000000038'::uuid, ARRAY['market']::text[]),
+  ('00008719-0000-4000-8000-000000000040'::uuid, ARRAY['tactics']::text[]),
+  ('00008719-0000-4000-8000-000000000042'::uuid, ARRAY['races']::text[]),
+  ('00008719-0000-4000-8000-000000000044'::uuid, ARRAY['form']::text[]),
+  ('00008719-0000-4000-8000-000000000045'::uuid, ARRAY['market']::text[]),
+  ('00008719-0000-4000-8000-000000000046'::uuid, ARRAY['races']::text[]),
+  ('00008719-0000-4000-8000-000000000047'::uuid, ARRAY['selection']::text[]),
+  ('00008719-0000-4000-8000-000000000048'::uuid, ARRAY['development']::text[])
+) AS extra (id, secondary_categories)
+WHERE item.id = extra.id AND item.secondary_categories = '{}'::text[]
+  AND NOT (item.category = ANY (extra.secondary_categories));
 
 -- Rækker, der er kommet til siden opgørelsen, får den nærmeste nye nøgle.
 UPDATE public.roadmap_items
