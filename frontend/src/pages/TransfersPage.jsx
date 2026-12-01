@@ -42,7 +42,7 @@ import { useBlockedAction } from "../lib/useBlockedAction.js";
 // men tabellen konverteres IKKE til <DataTable> — se kommentar ved MarketTable
 // (bulk-select-checkbokse + en expander-handlingsrække pr. listing er uden for
 // DataTable's API, ligesom AuctionsPage's sticky bud-kolonne i bølge 1).
-import { WRAP } from "../components/ui/dataTableStyles.js";
+import { MOBILE_SCROLLER, SCROLLER, WRAP } from "../components/ui/dataTableStyles.js";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { FullTableToggle } from "../components/ui/MobileTableChips.jsx";
 import { ABILITY_KEYS } from "../lib/abilities";
@@ -2026,7 +2026,7 @@ export default function TransfersPage() {
                   <FullTableToggle fullTable={marketFullTable} onToggle={() => setMarketFullTable((v) => !v)} />
                 )}
                 <div className={WRAP}>
-                  <div className={`overflow-y-auto max-h-[calc(100vh-260px)] ${isMobile && !marketFullTable ? "overflow-x-hidden" : "overflow-x-auto"}`}>
+                  <div className={isMobile && !marketFullTable ? MOBILE_SCROLLER : `${SCROLLER} [--table-sticky-offset:260px]`}>
                     <table data-sortable className="w-full text-xs">
                       <thead className="sticky top-0 z-table-head bg-cz-card">
                         <tr className="border-b border-cz-border">

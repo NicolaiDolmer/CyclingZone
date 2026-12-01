@@ -105,6 +105,43 @@ test("mobil 393px: markeds-tabellen scroller aldrig vandret, og bulk-select + 'T
   await page.screenshot({ path: evidenceShotPath(`pr-screens/5124-transfers-mobile-393-fulltable-${testInfo.project.name}.png`), fullPage: false });
 });
 
+test("390px: siden ruller til sidste markedsrække, også med Fuld tabel", async ({ page }) => {
+  const listings = Array.from({ length: 12 }, (_, index) => ({
+    ...MARKET_LISTING,
+    id: `listing-mobile-${index}`,
+    rider: { ...MARKET_RIDER, id: `rider-mobile-${index}`, lastname: `Lund ${index + 1}` },
+  }));
+  await page.route("**/api/transfers", (route) => {
+    if (route.request().method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
+    }
+    return json(route, listings);
+  });
+  await login(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/transfers?tab=market");
+
+  const table = page.locator("table[data-sortable]");
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(listings.length);
+  for (const fullTable of [false, true]) {
+    if (fullTable) await page.getByRole("button", { name: "Fuld tabel" }).click();
+    const scroll = await table.evaluate((element) => {
+      const wrapper = element.parentElement;
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      return {
+        vertical: wrapper.scrollHeight - wrapper.clientHeight,
+        horizontal: wrapper.scrollWidth - wrapper.clientWidth,
+        pageTop: window.scrollY,
+      };
+    });
+    expect(scroll.vertical).toBe(0);
+    expect(scroll.horizontal > 0).toBe(fullTable);
+    expect(scroll.pageTop).toBeGreaterThan(0);
+    await expect(rows.last()).toBeInViewport();
+  }
+});
+
 test("desktop 1280px: uændret — evne-kolonner synlige uden 'Fuld tabel'-knap", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "Desktop-only regressionstjek — dækket af mobile-projekterne ovenfor.");
   await login(page);
