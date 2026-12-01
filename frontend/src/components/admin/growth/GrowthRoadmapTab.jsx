@@ -31,7 +31,7 @@ import {
   dontKnowTotal, fmtScore, filterIssueRows, filterItems, isAdminTab, isSplit, latestUpdateByIssue, mergeItemRows, movePatches,
   nextSort, ownOrder, patchRows, sortRows, statusPatch, tabCounts, tabRows, visibleIdeaCount, ROADMAP_STATUSES,
   CHART_SCOPES, UNKNOWN_DIVISION, categoryPoints, chartRows, filterVotes, itemPoints, mergeCategories, parseVotePayload,
-  plottable, voterDivisions, votesForItems, distinctVoters, categoryOf, horizonLabel, validRoadmapPlan, ROADMAP_CATEGORIES, totalScore,
+  plottable, voterDivisions, withMinVotes, CHART_MIN_VOTES, votesForItems, distinctVoters, categoryOf, horizonLabel, validRoadmapPlan, ROADMAP_CATEGORIES, totalScore,
 } from "../../../lib/roadmapAdminModel.ts";
 import RoadmapAdminChart from "./RoadmapAdminChart.tsx";
 import {
@@ -113,7 +113,7 @@ function TableSkeleton() {
 // division regnes på stemme-rækkerne (lib/roadmapAdminModel.ts). Vælg en boble
 // for tallene og for at flytte horisonten med ét klik.
 const CHART_VIEWS = [{ value: "items", label: "Punkter" }, { value: "categories", label: "Kategorier" }];
-const EMPTY_CHART_FILTERS = { scope: "open", activeOnly: false, division: "", category: "" };
+const EMPTY_CHART_FILTERS = { scope: "open", activeOnly: false, division: "", category: "", minVotes: 0 };
 const divisionLabel = (d) => (d === UNKNOWN_DIVISION ? "Uden hold" : `Division ${d}`);
 
 function ChartStat({ label, value }) {
@@ -150,7 +150,7 @@ function RoadmapChartSection({ rows, votePayload, loading, busy, onMoveHorizon, 
     () => (votePayload ? filterVotes(votePayload, { activeOnly: f.activeOnly, division: f.division }) : null),
     [votePayload, f.activeOnly, f.division],
   );
-  const scopeRows = useMemo(() => chartRows(rows, f.scope), [rows, f.scope]);
+  const scopeRows = useMemo(() => withMinVotes(chartRows(rows, f.scope), f.minVotes), [rows, f.scope, f.minVotes]);
   const points = useMemo(() => {
     if (view === "categories") return categoryPoints(scopeRows, votes);
     const all = itemPoints(scopeRows, votes);
@@ -167,7 +167,7 @@ function RoadmapChartSection({ rows, votePayload, loading, busy, onMoveHorizon, 
   }, [view, scopeRows, f.category]);
   const voterCount = votes ? distinctVoters(votesForItems(votes, shownItemIds)) : null;
   const point = shown.find((p) => p.key === selected) ?? null;
-  const filtersActive = f.scope !== EMPTY_CHART_FILTERS.scope || f.activeOnly || f.division !== "" || f.category !== "";
+  const filtersActive = f.scope !== EMPTY_CHART_FILTERS.scope || f.activeOnly || f.division !== "" || f.category !== "" || f.minVotes > 0;
 
   const switchView = (next) => { setView(next); setSelected(null); if (next === "categories") setF((prev) => ({ ...prev, category: "" })); };
   const showCategory = (category) => { setView("items"); setF((prev) => ({ ...prev, category })); setSelected(null); };
@@ -265,6 +265,11 @@ function RoadmapChartSection({ rows, votePayload, loading, busy, onMoveHorizon, 
         <Segmented label="Vis" value={view} onChange={switchView} options={CHART_VIEWS} />
         <Select size="sm" aria-label="Hvilke punkter" value={f.scope} onChange={(e) => setFilter("scope", e.target.value)}>
           {CHART_SCOPES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+        </Select>
+        <Select size="sm" aria-label="Antal stemmer" value={f.minVotes ? String(f.minVotes) : ""}
+          onChange={(e) => setFilter("minVotes", Number(e.target.value) || 0)}>
+          <option value="">Alle stemmetal</option>
+          <option value={String(CHART_MIN_VOTES)}>Mindst {CHART_MIN_VOTES} stemmer</option>
         </Select>
         <Select size="sm" aria-label="Managere" value={f.activeOnly ? "active" : ""} disabled={!canSegment}
           onChange={(e) => setFilter("activeOnly", e.target.value === "active")}>
