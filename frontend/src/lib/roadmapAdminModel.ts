@@ -6,7 +6,7 @@
 // "Fælles kontrakt") og gen-eksporteres her, så admin-fladens importer er uændrede.
 import type { RoadmapStatus, RoadmapHorizon, IssueStatus, IssueArea } from "./roadmapModel.ts";
 import { HORIZON_ORDER, UNSCHEDULED, isFixedRoadmapHorizon, parseHorizon } from "./roadmapModel.ts";
-import { ROADMAP_CATEGORIES, isCategoryKey, resolveRoadmapCategory, roadmapCategoryLabel } from "./roadmapVoting.js";
+import { ROADMAP_CATEGORIES, isCategoryKey, itemCategories, resolveRoadmapCategory, roadmapCategoryLabel } from "./roadmapVoting.js";
 import { formatRoadmapHorizon } from "../components/roadmap/roadmapFormat.ts";
 export { ROADMAP_CATEGORIES, isCategoryKey };
 export type { RoadmapStatus, RoadmapHorizon, IssueStatus, IssueArea };
@@ -53,6 +53,8 @@ export interface ScoreRow {
   shipped_at?: string | null;
   // #7789: admins egen kategori (roadmap_items.category), se mergeCategories.
   category?: string | null;
+  // 1/12: op til to ekstra kategorier.
+  secondary_categories?: string[] | null;
 }
 
 export interface IssueScoreRow {
@@ -288,7 +290,7 @@ function matchesIssue(ref: number | null | undefined, query: string): boolean {
 export function filterItems<T extends ScoreRow>(rows: T[], f: RowFilters): T[] {
   const area = clean(f.area), status = clean(f.status), horizon = clean(f.horizon), issue = clean(f.issue);
   return rows.filter((r) =>
-    (!area || resolveRoadmapCategory(r) === area)
+    (!area || itemCategories(r).includes(area))
     && (!status || r.status === status)
     && (!horizon || r.horizon === horizon)
     && matchesIssue(r.issue_ref, issue));
@@ -559,11 +561,24 @@ export function categoryOf(row: ScoreRow): string {
   return categoryLabel(resolveRoadmapCategory(row));
 }
 
+// Hovedkategori og ekstra som visningsnavne. Et punkt tæller i alle sine
+// kategorier, så man kan se, om fx Hjælp generelt eller Træning er problemet.
+export function categoriesOf(row: ScoreRow): string[] {
+  return itemCategories(row).map((key) => categoryLabel(key));
+}
+
 export function mergeCategories<T extends ScoreRow>(
   rows: T[], items: { id: string; category: string | null }[],
 ): (T & { category: string | null })[] {
   const byId = new Map(items.map((i) => [i.id, i.category]));
   return rows.map((r) => ({ ...r, category: byId.get(r.item_id) ?? null }));
+}
+
+export function mergeSecondaryRows<T extends ScoreRow>(
+  rows: T[], extra: { id: string; secondary_categories?: string[] | null }[] | null | undefined,
+): T[] {
+  const byId = new Map((extra ?? []).map((i) => [i.id, i.secondary_categories ?? []]));
+  return rows.map((r) => ({ ...r, secondary_categories: byId.get(r.item_id) ?? [] }));
 }
 
 const titleOf = (r: ScoreRow) => r.title_da || r.title_en;
@@ -600,16 +615,16 @@ export function itemPoints(rows: ScoreRow[], votes: VoteTuple[] | null): ChartPo
 export function categoryPoints(rows: ScoreRow[], votes: VoteTuple[] | null): ChartPoint[] {
   const cats = new Map<string, { rows: ScoreRow[]; acc: Acc }>();
   for (const r of rows) {
-    const c = categoryOf(r);
-    const entry = cats.get(c) ?? { rows: [], acc: newAcc() };
-    entry.rows.push(r);
-    cats.set(c, entry);
+    for (const c of categoriesOf(r)) {
+      const entry = cats.get(c) ?? { rows: [], acc: newAcc() };
+      entry.rows.push(r);
+      cats.set(c, entry);
+    }
   }
   if (votes) {
-    const catByItem = new Map(rows.map((r) => [r.item_id, categoryOf(r)]));
+    const catsByItem = new Map(rows.map((r) => [r.item_id, categoriesOf(r)]));
     for (const v of votes) {
-      const c = catByItem.get(v[0]);
-      if (c !== undefined) addVote(cats.get(c)!.acc, v);
+      for (const c of catsByItem.get(v[0]) ?? []) addVote(cats.get(c)!.acc, v);
     }
     return [...cats.entries()].map(([c, { rows: rs, acc }]) => ({ ...pointFromAcc(c, c, c, acc), items: rs.length }));
   }

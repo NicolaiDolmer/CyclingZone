@@ -249,6 +249,7 @@ export const ROADMAP_ITEMS = [
     title_da: "En løbsmotor bygget til historier.",
     approved: true,
     status: "active",
+    created_at: "2026-09-22T00:00:00Z",
   },
   {
     id: "rm-market-1",
@@ -258,6 +259,7 @@ export const ROADMAP_ITEMS = [
     title_da: "Deadlineday-drama.",
     approved: true,
     status: "active",
+    created_at: "2026-09-21T00:00:00Z",
   },
   // #6150 (roadmap-hub): et punkt pr. fane, så preview viser alle fem faner med
   // indhold. Eksempeltekst, ikke et roadmap-tilsagn.

@@ -73,6 +73,7 @@
     "pending": "Demande envoyée"
   },
   "vote": {
+    "showPopular": "Voir les idées avec {votes} votes ou plus ({count})",
     "title": "Les idées que j'envisage",
     "hint": "Tes notes décident de ce qui passe dans le plan",
     "areaLabel": "Domaine",

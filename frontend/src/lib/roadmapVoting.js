@@ -14,7 +14,9 @@ export const PUBLIC_ROADMAP_CATEGORY_FILTER = "category.is.null,category.neq.gro
 const CATEGORY_BY_KEY = new Map(ROADMAP_CATEGORIES.map((category) => [category.key, category]));
 const LEGACY_CATEGORY = new Map([
   ["race_film", "races"], ["race_engine", "races"], ["scouting", "market"],
-  ["messages", "social"], ["onboarding", "app"], ["dashboard", "app"], ["youth", "academy"],
+  ["messages", "social"], ["onboarding", "help"], ["dashboard", "navigation"], ["youth", "academy"],
+  // Nøgler fra før 1/12, som en række kan have, indtil migrationen er kørt.
+  ["app", "navigation"], ["board_sponsors", "board"], ["staff", "club"],
 ]);
 
 export function isCategoryKey(value) {
@@ -46,11 +48,34 @@ export function roadmapCategoryEngine(key) {
   return CATEGORY_BY_KEY.get(key)?.engine;
 }
 
+export const MAX_SECONDARY_CATEGORIES = 2;
+
+/**
+ * Hovedkategorien først, derefter gyldige ekstra kategorier uden dubletter.
+ * @param {{ category?: string | null, engine?: string, secondary_categories?: string[] | null }} item
+ * @returns {string[]}
+ */
+export function itemCategories(item) {
+  const primary = resolveRoadmapCategory(item);
+  const extra = (item.secondary_categories ?? [])
+    .filter((key) => key !== primary && key !== "growth" && isCategoryKey(key));
+  return [primary, ...new Set(extra)].slice(0, 1 + MAX_SECONDARY_CATEGORIES);
+}
+
+/**
+ * Læg de ekstra kategorier på punkterne. Mangler kolonnen endnu, er rows tom.
+ * @param {any[]} items
+ * @param {{ id: string, secondary_categories?: string[] | null }[] | null | undefined} rows
+ */
+export function mergeSecondaryCategories(items, rows) {
+  const byId = new Map((rows ?? []).map((r) => [r.id, r.secondary_categories ?? []]));
+  return items.map((item) => ({ ...item, secondary_categories: byId.get(item.id) ?? [] }));
+}
+
 export function categoryCounts(items) {
   const counts = new Map();
   for (const item of items) {
-    const key = resolveRoadmapCategory(item);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    for (const key of itemCategories(item)) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return PUBLIC_ROADMAP_CATEGORIES
     .filter(({ key }) => counts.has(key))

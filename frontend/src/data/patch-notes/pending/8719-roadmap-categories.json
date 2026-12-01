@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Roadmap",
+      "area": "interface",
+      "en": {
+        "title": "New ideas to vote on, and a clearer roadmap",
+        "body": "I have added 40 new ideas to the roadmap, many of them from player requests. The categories are more precise, and an item can now sit in up to three of them. On the Vote tab you see the newest ideas with few votes first, and planned items ask the same two questions as ideas."
+      },
+      "da": {
+        "title": "Nye idéer at stemme på, og et tydeligere roadmap",
+        "body": "Jeg har lagt 40 nye idéer på roadmappet, mange af dem ud fra spillernes ønsker. Kategorierne er mere præcise, og et punkt kan nu stå i op til tre af dem. Under Stem ser du først de nyeste idéer med få stemmer, og planlagte punkter stiller de samme to spørgsmål som idéerne."
+      },
+      "refs": [8719]
+    }
+  ]
+}

@@ -292,7 +292,7 @@ test("categoryPoints: faste kategorier, stemmere tælles én gang pr. kategori, 
   const film = cats.find((c) => c.key === "Løb")!;
   // a: 6, 2 (+ Ved ikke); b: 4, 5. Stemmer 0 og 2 stemte på begge.
   assert.deepEqual([film.y, film.x, film.voters, film.dontKnow, film.items], [4.25, 3, 3, 1, 2]);
-  const none = cats.find((c) => c.key === "Klub & økonomi")!;
+  const none = cats.find((c) => c.key === "Klubben")!;
   assert.deepEqual([none.voters, none.items, none.x], [0, 1, null]);
 });
 
@@ -318,18 +318,19 @@ test("chartRows og categoryOf", () => {
   assert.deepEqual(chartRows(rows, "planned").map((r) => r.item_id), ["b"]);
   assert.equal(CHART_SCOPES.length, 3);
   assert.equal(categoryOf(row({ category: "race_engine" })), "Løb");
-  assert.equal(categoryOf(row({ category: null })), "Klub & økonomi");
+  assert.equal(categoryOf(row({ category: null })), "Klubben");
   // Gammel fritekst er ikke en fast kategori.
-  assert.equal(categoryOf(row({ category: " Live " })), "Klub & økonomi");
+  assert.equal(categoryOf(row({ category: " Live " })), "Klubben");
 });
 
-test("de 16 faste kategorier har unikke nøgler og navne og passer i kolonnen (1-40 tegn)", () => {
-  assert.equal(ROADMAP_CATEGORIES.length, 16);
-  assert.equal(new Set(ROADMAP_CATEGORIES.map((c) => c.key)).size, 16);
-  assert.equal(new Set(ROADMAP_CATEGORIES.map((c) => c.label)).size, 16);
+test("de 19 faste kategorier har unikke nøgler og navne og passer i kolonnen (1-40 tegn)", () => {
+  assert.equal(ROADMAP_CATEGORIES.length, 19);
+  assert.equal(new Set(ROADMAP_CATEGORIES.map((c) => c.key)).size, 19);
+  assert.equal(new Set(ROADMAP_CATEGORIES.map((c) => c.label)).size, 19);
   for (const c of ROADMAP_CATEGORIES) assert.ok(c.key.length >= 1 && c.key.length <= 40, c.key);
   assert.equal(categoryLabel("rider_profile"), "Rytterprofil & historik");
-  assert.equal(categoryLabel("app"), "App, mobil & hjælp");
+  assert.equal(categoryLabel("tech"), "Teknik og udseende");
+  assert.equal(isCategoryKey("app"), false);
   assert.equal(isCategoryKey("social"), true);
   assert.equal(isCategoryKey("Socialt & forum"), false);
   assert.equal(isCategoryKey(null), false);

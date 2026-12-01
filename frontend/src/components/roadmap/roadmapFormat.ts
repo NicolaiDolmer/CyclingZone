@@ -3,10 +3,13 @@ import { parseHorizon, type RoadmapVote } from "../../lib/roadmapModel.ts";
 import { intlLocale } from "../../lib/intlLocale.ts";
 import { roadmapLanguage, type RoadmapLanguage } from "../../lib/roadmapCategories.ts";
 
-import { resolveRoadmapCategory, roadmapCategoryLabel } from "../../lib/roadmapVoting.js";
+import { itemCategories, roadmapCategoryLabel } from "../../lib/roadmapVoting.js";
 
-export function itemCategoryTitle(item: { engine: string; category?: string | null }, language: string | undefined): string {
-  return roadmapCategoryLabel(resolveRoadmapCategory(item), language);
+export function itemCategoryTitle(
+  item: { engine: string; category?: string | null; secondary_categories?: string[] | null },
+  language: string | undefined,
+): string {
+  return itemCategories(item).map((key) => roadmapCategoryLabel(key, language)).join(" · ");
 }
 
 function dayMonth(key: string): string {
