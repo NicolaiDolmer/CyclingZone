@@ -148,7 +148,8 @@ jobs:
 
           EXISTING=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
           if [ -n "$EXISTING" ]; then
-            gh pr edit "$EXISTING" --body-file pr-body.md
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/pulls/${EXISTING}" \
+              --field body=@pr-body.md --silent
             PR="$EXISTING"
           else
             PR_URL=$(gh pr create --base main --head "$BRANCH" \

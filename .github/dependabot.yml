@@ -21,7 +21,11 @@ updates:
         update-types:
           - minor
           - patch
-    # Ingen ignore-entries: major-bumps lever som separate, ejer-gatede PRs.
+    ignore:
+      # PGlite 0.6 embeds PostgreSQL 19; readiness tests support 17/18.
+      # Revisit test-Postgres alignment in #6901. #8963 - review 2026-12-14
+      - dependency-name: "@electric-sql/pglite"
+        versions: [">=0.6.0"]
     # Express-ignoren er fjernet 2026-09-11 sammen med migrationen til
     # express@5 (#4565) — Dependabot følger nu Express som alt andet.
 

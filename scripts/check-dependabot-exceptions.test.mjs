@@ -146,8 +146,8 @@ test('ingen kommentar overhovedet giver "ingen kommentarblok"-besked', () => {
 test('repoets NUVÆRENDE .github/dependabot.yml + dependency-review.yml er fri for fejlklassen', () => {
   const { dependabotYml, dependencyReviewYml } = defaultTargets();
   const findings = [
-    ...scanDependabotIgnores(readFileSync(dependabotYml, 'utf8'), 'dependabot.yml'),
-    ...scanDependencyReviewAllowlist(readFileSync(dependencyReviewYml, 'utf8'), 'dependency-review.yml'),
+    ...scanDependabotIgnores(readFileSync(dependabotYml, 'utf8'), 'dependabot.yml', NOW),
+    ...scanDependencyReviewAllowlist(readFileSync(dependencyReviewYml, 'utf8'), 'dependency-review.yml', NOW),
   ];
   assert.deepEqual(
     findings.map((f) => `${f.file}:${f.line} ${f.name}`), [],
