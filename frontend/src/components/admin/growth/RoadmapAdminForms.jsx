@@ -178,7 +178,7 @@ export function ItemFormModal({ open, item, initialStatus, flags, planned, onClo
             </Select>
           </Field>
           {["extra1", "extra2"].map((field, i) => (
-            <Field key={field} label={`Ekstra kategori ${i + 1}`} htmlFor={`${uid}-${field}`}>
+            <Field key={field} label={`Ekstra kategori ${i + 1}`} htmlFor={`${uid}-${field}`} error={undefined} helper={undefined}>
               <Select id={`${uid}-${field}`} size="sm" value={form[field]} onChange={(e) => set(field, e.target.value)}>
                 <option value="">Ingen</option>
                 {ROADMAP_CATEGORIES.filter(({ key }) => key !== "growth" && key !== form.category)
