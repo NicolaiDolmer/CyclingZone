@@ -107,6 +107,37 @@ test('CIM exhaustion is precise, bounded and has no raw error output', () => {
   assert.equal(waits.length, 2);
 });
 
+const timedOutProbe = () => Object.assign(new Error('private-command-fixture'), { code: 'ETIMEDOUT' });
+
+test('Windows timeout retries and uses only the successful probe result', () => {
+  let calls = 0;
+  const waits = [];
+  const result = measureBootIdentity({ platform: 'win32', wait: ms => waits.push(ms), probe: () => {
+    if (++calls === 1) throw timedOutProbe();
+    return JSON.stringify({ bootId: markerTicks, kernelStart: '123456' });
+  } });
+  assert.equal(result.lockKey, 'kernel:123456');
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [250]);
+});
+
+test('Windows timeout exhaustion preserves the caller error code without leaking probe output', () => {
+  let calls = 0;
+  const waits = [];
+  const code = 'WAVE_PROCESS_SNAPSHOT_UNAVAILABLE';
+  assert.throws(() => windowsEvidenceProbe('fixture', { code, wait: ms => waits.push(ms), probe: () => {
+    calls++;
+    throw timedOutProbe();
+  } }), error => {
+    assert.equal(error.code, code);
+    assert.match(error.message, /wave state retained/);
+    assert.doesNotMatch(error.stack, /private-command-fixture/);
+    return true;
+  });
+  assert.equal(calls, 3);
+  assert.deepEqual(waits, [250, 500]);
+});
+
 test('other probe programming failures are propagated without retry', () => {
   for (const failure of [new TypeError('fixture programming error'), new SyntaxError('fixture syntax error')]) {
   assert.throws(() => measureBootIdentity({ platform: 'win32', probe: () => { throw failure; }, wait: () => assert.fail('unexpected wait') }), error => error === failure);

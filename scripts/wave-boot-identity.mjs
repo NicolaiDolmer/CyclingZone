@@ -64,7 +64,7 @@ export function bootLockKey(bootId, kernelStart) {
 const WINDOWS_BOOT_PROBE = '$ErrorActionPreference="Stop"; $kernel = Get-CimInstance Win32_Process -Filter "ProcessId = 4"; '
   + `@{ bootId=${WINDOWS_BOOT_TICKS_EXPRESSION}; kernelStart=$(if ($kernel -and $kernel.CreationDate) { $kernel.CreationDate.ToUniversalTime().Ticks.ToString() } else { "" }) } | ConvertTo-Json -Compress`;
 
-// Mark only CIM exceptions, so syntax and programming errors are never retried.
+// Mark CIM exceptions explicitly. Retry these and subprocess timeouts, while surfacing programming errors immediately.
 const CIM_CATCH = ' catch [Microsoft.Management.Infrastructure.CimException] { [Console]::Error.WriteLine("WAVE_CIM_TRANSIENT"); exit 74 }';
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 export function windowsEvidenceProbe(script, { probe = command => execFileSync('pwsh', ['-NoProfile', '-Command', command], { encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'pipe'] }), wait = sleep, code = 'WAVE_BOOT_IDENTITY_UNAVAILABLE' } = {}) {
@@ -72,7 +72,9 @@ export function windowsEvidenceProbe(script, { probe = command => execFileSync('
     try {
       return probe(`try { ${script} }${CIM_CATCH}`);
     } catch (error) {
-      if (error?.status !== 74 || String(error.stderr).trim() !== 'WAVE_CIM_TRANSIENT') throw error;
+      const timedOut = error?.code === 'ETIMEDOUT';
+      const transientCimError = error?.status === 74 && String(error.stderr).trim() === 'WAVE_CIM_TRANSIENT';
+      if (!timedOut && !transientCimError) throw error;
       if (attempt === 3) throw Object.assign(new Error(`${code}: Windows CIM probe failed after 3 attempts; wave state retained`), { code });
       wait(attempt * 250);
     }
