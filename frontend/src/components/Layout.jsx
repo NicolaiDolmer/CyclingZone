@@ -444,7 +444,7 @@ function NavItem({ to, label, badge, beta, dot, dotLabel, dotLabelUrgent, onClic
       {showDot && (!showBadge || dotTone === "urgent") && (
         <span className="shrink-0" title={dotText}>
           <span aria-hidden="true" className={`block w-2 h-2 rounded-full ${dotToneClass}`} />
-          <span className="sr-only">{dotText}</span>
+          {!showBadge && <span className="sr-only">{dotText}</span>}
         </span>
       )}
       {/* #481 PR-2: hover indicator — the wordmark's short thick accent-dash, scales
