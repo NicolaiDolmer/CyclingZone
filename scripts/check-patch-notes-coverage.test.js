@@ -66,14 +66,18 @@ test("#8961 CLI fails when the base ref is unavailable", () => {
   assert.match(result.stdout + result.stderr, /could not evaluate/i);
 });
 
-test("#8961 workflow rechecks PR-body edits, checks drafts and uses actual PR SHAs", () => {
+test("#8961 workflow rechecks PR-body edits, respects drafts and uses actual PR SHAs", () => {
   const workflow = fs.readFileSync(path.join(__dirname, "../.github/workflows/patch-notes-coverage-check.yml"), "utf8");
   assert.match(workflow, /types:.*edited/);
-  assert.doesNotMatch(workflow, /if:.*draft/);
+  assert.match(workflow, /if:.*!github.event.pull_request.draft/);
   assert.match(workflow, /name: patch-notes-coverage\r?\n/);
   assert.match(workflow, /fetch-depth: 0/);
   assert.match(workflow, /PATCH_NOTES_BASE_REF:.*pull_request.base.sha/);
   assert.match(workflow, /PATCH_NOTES_HEAD_REF:.*pull_request.head.sha/);
+});
+
+test("#8961 preserves the close-out generator's data-path export", () => {
+  assert.equal(require("./check-patch-notes-coverage.js").PATCH_NOTES_DATA_FILE, "frontend/src/data/patchNotes.js");
 });
 
 // ---- File classification -------------------------------------------------

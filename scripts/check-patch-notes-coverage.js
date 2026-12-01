@@ -5,6 +5,9 @@
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 
+// Compatibility for the close-out draft generator; touching this log alone
+// does not satisfy coverage for a new player-facing change.
+const PATCH_NOTES_DATA_FILE = "frontend/src/data/patchNotes.js";
 const PATCH_NOTES_FRAGMENT = /^frontend\/src\/data\/patch-notes\/pending\/[^/]+\.json$/;
 const NON_RUNTIME = /(?:^|\/)(?:__tests__|__fixtures__|tests?|fixtures|e2e)(?:\/|$)|\.(?:test|spec)\.[^/]+$|\.d\.[cm]?ts$/i;
 const BACKEND_RUNTIME = /^backend\/(?:(?:lib|api|routes|services|middleware|utils|config|locales)\/|[^/]+\.[cm]?[jt]s$)/;
@@ -104,5 +107,5 @@ function main(options = {}) {
   }
 }
 
-module.exports = { isUserFacingFile, classifyFiles, hasOptOut, evaluate, main };
+module.exports = { PATCH_NOTES_DATA_FILE, isUserFacingFile, classifyFiles, hasOptOut, evaluate, main };
 if (require.main === module) process.exitCode = main();

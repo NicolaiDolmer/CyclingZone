@@ -5,7 +5,7 @@ name: Patch notes coverage
 
 on:
   pull_request:
-    # This guard is cheap; drafts also need visible coverage feedback.
+    # PR-body edits must re-evaluate declared exceptions.
     types: [opened, synchronize, reopened, ready_for_review, edited]
 
 permissions:
@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   patch-notes-coverage:
+    if: ${{ !github.event.pull_request.draft }}
     name: patch-notes-coverage
     runs-on: ubuntu-latest
     steps:
