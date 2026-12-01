@@ -30,7 +30,7 @@ test("roadmap waits for the initial votes before accepting a vote (#7800)", asyn
     if (request.method() === "POST") {
       const vote = request.postDataJSON();
       expect(new URL(request.url()).searchParams.get("on_conflict")).toBe("user_id,item_id");
-      expect(vote).toMatchObject({ user_id: TEST_USER.id, item_id: "rm-plan-1", importance_score: 4 });
+      expect(vote).toMatchObject({ user_id: TEST_USER.id, item_id: "rm-plan-1", idea_score: 4, importance_score: 4 });
       storedVotes.set(vote.user_id + ":" + vote.item_id, vote);
       writes += 1;
       return json(route, []);
@@ -48,7 +48,10 @@ test("roadmap waits for the initial votes before accepting a vote (#7800)", asyn
   await page.goto("/roadmap?tab=issues");
   await firstRead.promise;
   const row = page.locator("li", { hasText: "Eksempel på et planlagt punkt." });
+  // Planen stiller samme to spørgsmål som Stem (#8719), så svaret er to tryk.
   const rating = row.getByRole("radio", { name: "4", exact: true });
+  const idea = row.getByRole("radiogroup", { name: "God idé?" }).getByRole("radio", { name: "4", exact: true });
+  const importance = row.getByRole("radiogroup", { name: "Vigtigt for dig?" }).getByRole("radio", { name: "4", exact: true });
   try {
     await expect(page.getByText("Eksempel på en bekræftet fejl.")).toBeVisible();
     await page.getByRole("searchbox").fill("Eksempel på et planlagt punkt");
@@ -62,7 +65,8 @@ test("roadmap waits for the initial votes before accepting a vote (#7800)", asyn
 
   await expect(page.getByText("Bedømt 0 af 4")).toBeVisible();
   await expect(row).toHaveAttribute("data-test-reveal-scrolled", "true");
-  await rating.tap();
+  await idea.tap();
+  await importance.tap();
   await expect(row.getByText("Gemt")).toBeVisible();
   await expect(page.getByText("Bedømt 1 af 4")).toBeVisible();
   expect(writes).toBe(1);
