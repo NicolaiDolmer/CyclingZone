@@ -1671,8 +1671,8 @@
         "text": "Alle ejede ryttere har en kontrakt: en frossen løn, en længde (normalt 1 eller 2 sæsoner) og en udløbssæson. Lønnen låses fast i det øjeblik rytteren signeres og ændrer sig ikke automatisk efterhånden som rytteren udvikler sig. Free agents (ryttere uden hold) har ingen kontrakt, før de signeres. Vinder du en auktion på en rytter uden kontrakt, efter en sæson er slut og før den næste begynder, gælder hans kontrakt fra den kommende sæson, så den ikke udløber ved skiftet. Alle nye kontrakter følger samme loft som en forlængelse, uanset hvordan rytteren kommer til dig (starttrup, ungdomsauktion, Akademi eller køb): de løber højst til udgangen af næste sæson. En rytter, der allerede har en kontrakt, beholder den uændret."
       },
       "frozenSalary": {
-        "title": "Hvorfor lønnen er frossen (guldkontrakter og byrder)",
-        "text": "Fordi lønnen låses ved signering, bliver en ung rytter der udvikler sig til en stærkere spiller et røverkøb: du betaler en tidlig-karriere-løn for en nu-stærkere rytter. Det er en 'guldkontrakt'. Det modsatte gælder også: en falmende stjerne signeret på toppens løn forbliver på høj løn selv om evnerne falder, og bliver en økonomisk byrde. At spotte disse situationer tidligt er en central del af holdledelsen."
+        "title": "Hvorfor lønnen er frossen",
+        "text": "Lønnen fastsættes ved signering ud fra rytterens nuværende produktion og står fast, indtil kontrakten udløber. Bliver rytteren bedre eller dårligere undervejs, betaler du stadig den løn, han skrev under på. En kontrakt løber højst til udgangen af næste sæson. Når du forlænger den, fastsættes lønnen igen ud fra hans produktion på det tidspunkt (se 'Forlængelse af en kontrakt')."
       },
       "contractOnTrade": {
         "title": "Kontrakter følger rytteren",
