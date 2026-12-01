@@ -27,7 +27,7 @@ function classifyFiles(files, noteFiles = files) {
   };
 }
 
-function hasOptOut(body) {
+function hasCoverageOptOut(body) {
   // Ignore template instructions and examples, which are not declarations.
   const prose = (body || "").replace(/<!--[\s\S]*?(?:-->|$)/g, "");
   let fence = null;
@@ -45,11 +45,17 @@ function hasOptOut(body) {
   return false;
 }
 
+function hasOptOut(body) {
+  // The close-out tool also reads historical PRs under the old convention.
+  // New coverage decisions deliberately use only hasCoverageOptOut below.
+  return hasCoverageOptOut(body) || /^\s*patch-notes:\s*n\/a\s*[-–—]+\s*\S.*$/im.test(body || "");
+}
+
 function evaluate({ changedFiles, noteFiles = changedFiles, prBody }) {
   const { userFacingFiles, patchNoteTouched } = classifyFiles(changedFiles, noteFiles);
   if (userFacingFiles.length === 0) return { flagged: false, reason: "no-user-facing-files", userFacingFiles };
   if (patchNoteTouched) return { flagged: false, reason: "patch-notes-updated", userFacingFiles };
-  if (hasOptOut(prBody)) return { flagged: false, reason: "opt-out-line", userFacingFiles };
+  if (hasCoverageOptOut(prBody)) return { flagged: false, reason: "opt-out-line", userFacingFiles };
   return { flagged: true, reason: "missing-patch-note", userFacingFiles };
 }
 
@@ -107,5 +113,5 @@ function main(options = {}) {
   }
 }
 
-module.exports = { PATCH_NOTES_DATA_FILE, isUserFacingFile, classifyFiles, hasOptOut, evaluate, main };
+module.exports = { PATCH_NOTES_DATA_FILE, isUserFacingFile, classifyFiles, hasOptOut, hasCoverageOptOut, evaluate, main };
 if (require.main === module) process.exitCode = main();

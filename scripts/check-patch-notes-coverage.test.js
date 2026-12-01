@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const {
   isUserFacingFile,
   classifyFiles,
-  hasOptOut,
+  hasCoverageOptOut: hasOptOut,
   evaluate,
 } = require("./check-patch-notes-coverage.js");
 
@@ -78,6 +78,12 @@ test("#8961 workflow rechecks PR-body edits, respects drafts and uses actual PR 
 
 test("#8961 preserves the close-out generator's data-path export", () => {
   assert.equal(require("./check-patch-notes-coverage.js").PATCH_NOTES_DATA_FILE, "frontend/src/data/patchNotes.js");
+});
+
+test("#8961 historical close-out parsing cannot bypass new coverage decisions", () => {
+  const body = "patch-notes: n/a - historical internal change";
+  assert.equal(require("./check-patch-notes-coverage.js").hasOptOut(body), true);
+  assert.equal(evaluate({changedFiles: ["frontend/src/App.jsx"], prBody: body}).flagged, true);
 });
 
 // ---- File classification -------------------------------------------------
