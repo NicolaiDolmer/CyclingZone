@@ -34,7 +34,7 @@ test("#3509 DashboardPage bruger den delte computeDashboardGoldCta i stedet for 
 test("#3509 TeamSelectionCtaCard's primary-prop er styret af prioritetskæden, ikke kun firstRaceMomentActive", () => {
   assert.match(
     source,
-    /<TeamSelectionCtaCard[\s\S]{0,400}?primary=\{squadCtaActive && !comebackLineupCta\}/,
+    /<TeamSelectionCtaCard[\s\S]{0,400}?primary=\{squadCtaActive\}/,
     "TeamSelectionCtaCard skal modtage primary={squadCtaActive} (nedgraderes bag first-race-moment)",
   );
 });
@@ -58,4 +58,9 @@ test("[epic #4592] SeasonSignupCard modtager en primary-prop fra prioritetskæde
 test("the comeback line-up link uses the single dashboard selection slot", () => {
   assert.match(source, /squadCtaEligible: comebackLineupCta \|\| showTeamSelectionCta/);
   assert.match(source, /<ComebackGuideCard[^>]+primary=\{squadCtaActive\}/);
+});
+
+test("the ordinary selection card yields to the comeback guide, including without a race", () => {
+  assert.match(source, /const showTeamSelectionCta = Boolean\(squadSelectionMissingRace\) && !firstRaceCardModel && !dashboardComeback/);
+  assert.match(source, /const nextActionsVisible = isVisible\("nextActions"\);/);
 });

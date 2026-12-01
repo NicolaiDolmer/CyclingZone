@@ -473,8 +473,8 @@ export default function DashboardPage() {
     : null;
   // #7507: backend saetter feedback.expired kun for en plan der har vaeret i kraft.
   const boardPlanExpired = /** @type {any} */ (boardOutlook)?.feedback?.headline_key === "feedback.expired.headline";
-  // "Pick your race squad" skjules MENS kortet vises (ingen to guldknapper); "Next move" er uroert.
-  const showTeamSelectionCta = Boolean(squadSelectionMissingRace) && !firstRaceCardModel;
+  // The standalone selection card yields to the first-race and comeback guides.
+  const showTeamSelectionCta = Boolean(squadSelectionMissingRace) && !firstRaceCardModel && !dashboardComeback;
   // #1140: det TOMME "How your team did" (race: null) skjules mens "Your first race" vises,
   // saa budskabet ikke staar to gange. Har holdet et resultat (preview), er kortet uaendret.
   const myLatestResultEmptyHidden = Boolean(firstRaceCardModel) && myLatestResult?.race === null;
@@ -765,7 +765,7 @@ export default function DashboardPage() {
                 nextRace={squadSelectionMissingRace}
                 startAtMs={squadSelectionMissingRace ? nextStageByRace[squadSelectionMissingRace.id] : null}
                 nowMs={nowMs}
-                primary={squadCtaActive && !comebackLineupCta}
+                primary={squadCtaActive}
               />
             </div>
           )}

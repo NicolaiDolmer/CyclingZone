@@ -11,11 +11,11 @@ export const PATCHES = [
       "area": "interface",
       "en": {
         "title": "Come back with a race-ready squad",
-        "body": "When you return to the league, starter riders bring your senior squad up to 8 if your club has room. You keep your existing riders. The Dashboard shows your division, squad and first race."
+        "body": "When you return to the league, starter riders bring your senior squad up to 8 if your club has room. You keep your existing riders. The Dashboard welcomes you back with your division, squad and a link to select your line-up for your first race."
       },
       "da": {
         "title": "Vend tilbage med en løbsklar trup",
-        "body": "Når du vender tilbage til ligaen, fylder starterryttere seniortruppen op til 8, hvis klubben har plads. Du beholder dine egne ryttere. På Dashboard kan du se din division, trup og dit første løb."
+        "body": "Når du vender tilbage til ligaen, fylder starterryttere seniortruppen op til 8, hvis klubben har plads. Du beholder dine egne ryttere. På Dashboard byder velkomstkortet dig tilbage med din division, din trup og et link til at udtage holdet til dit første løb."
       },
       "refs": [
         8970
