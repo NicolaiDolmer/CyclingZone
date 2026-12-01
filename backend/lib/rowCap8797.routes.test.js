@@ -40,7 +40,19 @@ test("#8927 deadline-readiness counts senior riders beyond the row cap", async (
     { id: "unowned", team_id: null, squad: "senior", is_academy: false },
   ];
   const supabase = createFakeSupabase({ riders: [...excluded, ...seniors].reverse() });
-  const result = await deadlineRidersQuery(supabase);
+  // The shared fake lacks .not(); this query only uses NOT IS NULL.
+  const client = { from(table) {
+    return { select(columns) {
+      const query = supabase.from(table).select(columns);
+      query.not = (column, operator, value) => {
+        assert.equal(operator, "is");
+        assert.equal(value, null);
+        return query.neq(column, value);
+      };
+      return query;
+    } };
+  } };
+  const result = await deadlineRidersQuery(client);
   const data = Array.isArray(result) ? result : result.data;
   assert.equal(data.length, seniors.length);
   assert.equal(data.filter(r => r.team_id === "team-b").length, 305);
