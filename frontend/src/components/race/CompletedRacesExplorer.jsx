@@ -96,17 +96,25 @@ export default function CompletedRacesExplorer() {
     // #1792: udløbet/ugyldig session → user=null; stop før user.id (auth-flow redirecter til /login)
     if (!user) { setLoading(false); return; }
 
-    const [racesRes, racePointsRes, myTeamRes] = await Promise.all([
+    const [allRaces, racePointsRes, myTeamRes] = await Promise.all([
       // #1715: league_division_id med, så listen kan filtrere til spillerens pulje.
       // #3297: season:season_id(number) med, så sortRacesByDateDesc kan sortere
       // på sæson FØR dato — listen henter afsluttede løb på tværs af sæsoner,
       // og dato-nøglen alene (dd/mm uden årstal) blander S1- og S2-løb tilfældigt.
-      supabase.from("races").select("*, league_division_id, results:race_results(id), pool_race:pool_race_id(date_text), season:season_id(number)").order("name"),
+      // #8926: the catalogue crosses PostgREST's row cap before the pool filter.
+      fetchAllRows(() => supabase.from("races")
+        .select("*, league_division_id, results:race_results(id), pool_race:pool_race_id(date_text), season:season_id(number)")
+        .order("name")
+        .order("id"))
+        .catch((error) => {
+          console.warn("Completed races fetch failed:", error.message);
+          return [];
+        }),
       supabase.from("race_points").select("race_class, result_type, rank, points"),
       supabase.from("teams").select("league_division_id").eq("user_id", user.id).maybeSingle(),
     ]);
 
-    setRaces(racesRes.data || []);
+    setRaces(allRaces);
     setRacePoints(racePointsRes.data || []);
     setMyPoolId(myTeamRes.data?.league_division_id ?? null);
     setLoading(false);
