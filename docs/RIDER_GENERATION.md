@@ -88,6 +88,8 @@ from public.riders group by nationality_code having count(*) >= 100 order by pct
 | `STARTER_SQUAD` | 8 | 4 | **12** | manager-holds start-trup |
 | `AI_SQUAD` | 8 | 16 | **24** | AI-holds trup (ejer 2026-06-30: "op til 24 ryttere på holdene") |
 
+**Comeback (#8970).** Hver tilbagevenden fylder seniortruppen op til otte med ryttere fra den svage starttrupskerne, så langt klubloftet giver plads. Egne seniorryttere tæller med og røres ikke. Det gælder både strakstilbagevenden og sæsonskiftets genindplacering. I comeback-sæsonen kan et Dashboard-besøg udføre en manglende opfyldning. Ryttere, evner, kontrakter og kvittering gemmes i samme transaktion. Kvitteringen følger tilbagevenden, så et senere salg ikke udløser en ny opfyldning.
+
 Kernen er 8 = `MIN_RIDERS_FOR_RACE` (løbs-minimum) i begge tilfælde. AI-væksten ligger udelukkende i halen, så kerne-fairness-logikken er urørt. `STARTER_SQUAD` har desuden `YOUTH_PER_TEAM: 4`, `DOMESTIQUE_PER_TEAM: 4`, ungdomsalder 18-21 og `YOUNG_POTENTIAL_MIN: 4.0`.
 
 ## 4. AI-hold: fyld-politik (frossen, #1688)

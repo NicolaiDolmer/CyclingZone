@@ -10,13 +10,8 @@
 // GET /api/season/signup-status og POST'er /api/season/signup, best-effort
 // (forsvinder stille ved fejl, docs/DASHBOARD_RULES.md §3).
 //
-// #5643 (spor A4): for et PARKERET hold henter knappen holdet tilbage i ligaen
-// med det samme (POST /api/season/comeback), placeret efter Global Rank, og
-// kortet viser den nye division. Kaldet bor her i kortet og ikke i
-// DashboardPage.jsx, fordi dashboard-siden er i gang i andre spor; tilstanden er
-// lokal for kortet og overlever ikke et reload — det behøver den ikke: efter et
-// comeback er holdet ikke længere parkeret, og kortet vises ikke igen.
-//
+// #8970: after the server confirms the return, refresh Dashboard's team and
+// comeback data so the guide also persists across a reload.
 // Placering (ejer-go 23/9, #452): øverst i indholdsflowet, lige under trup-/
 // kontrakt-advarslerne og over dagens etaper — samme konto-risiko-klasse som
 // dem (DASHBOARD_RULES.md §2). Før lå kortet blandt de betingede engangskort
@@ -38,14 +33,18 @@ import { apiFetch } from "../lib/apiFetch.ts";
 export async function requestSeasonComeback() {
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token;
-  if (!token) return null;
+  if (!token) return { error: "comeback_failed" };
   const res = await apiFetch("/api/season/comeback", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
   }, { source: "season-comeback" });
-  const division = Number(res.data?.division);
-  if (!res.ok || !Number.isFinite(division)) return null;
-  return { division };
+  const data = /** @type {{ division?: number | null, error?: string } | null} */ (res.data);
+  const division = Number(data?.division);
+  if (data?.error === "not_parked") return { returned: true };
+  if (!res.ok || data?.division == null || !Number.isFinite(division)) {
+    return { error: data?.error ?? "comeback_failed" };
+  }
+  return { returned: true, division };
 }
 
 export default function SeasonSignupCard({
@@ -55,35 +54,35 @@ export default function SeasonSignupCard({
   submitting = false,
   primary = true,
   onSignUp,
+  onComeback,
   requestComeback = requestSeasonComeback,
 }) {
   const { t } = useTranslation("dashboard");
-  const [comeback, setComeback] = useState(null);
   const [comebackSubmitting, setComebackSubmitting] = useState(false);
-  const [comebackFailed, setComebackFailed] = useState(false);
+  const [comebackError, setComebackError] = useState(/** @type {string | null} */ (null));
 
   async function handleComeback() {
     setComebackSubmitting(true);
-    setComebackFailed(false);
+    setComebackError(null);
     try {
       const result = await requestComeback();
-      if (result) setComeback(result);
-      else setComebackFailed(true);
+      if (result?.returned) await onComeback?.();
+      else setComebackError(result?.error ?? "comeback_failed");
     } catch {
-      setComebackFailed(true);
+      setComebackError("comeback_failed");
     } finally {
       setComebackSubmitting(false);
     }
   }
 
-  const done = parked ? comeback != null : signedUp;
+  const done = !parked && signedUp;
+  const errorKey = comebackError === "no_active_season" ? "comeback.noActiveSeason"
+    : comebackError === "no_pool_available" ? "comeback.noPool" : "seasonSignup.comebackError";
   let title;
   let body;
   if (parked) {
-    title = done ? t("seasonSignup.comebackTitle") : t("seasonSignup.titleParked");
-    body = done
-      ? t("seasonSignup.comebackConfirmed", { division: comeback.division })
-      : t("seasonSignup.bodyParkedComeback");
+    title = t("seasonSignup.titleParked");
+    body = t("comeback.beforeClick");
   } else {
     title = t("seasonSignup.titleDormant", { number: nextSeasonNumber });
     body = signedUp
@@ -100,8 +99,8 @@ export default function SeasonSignupCard({
         <div className="min-w-0">
           <h2 className="font-semibold text-cz-1 text-sm">{title}</h2>
           <p className="text-cz-3 text-xs mt-0.5" aria-live="polite">{body}</p>
-          {parked && comebackFailed && !done && (
-            <p className="text-cz-danger text-xs mt-1" role="alert">{t("seasonSignup.comebackError")}</p>
+          {parked && comebackError && (
+            <p className="text-cz-danger text-xs mt-1" role="alert">{t(errorKey)}</p>
           )}
         </div>
       </div>

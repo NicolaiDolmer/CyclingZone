@@ -80,6 +80,7 @@ import { readSeasonWrapDismissed, writeSeasonWrapDismissed } from "../lib/season
 import {
   readContractExpiryDismissed, writeContractExpiryDismissed, shouldShowContractExpiryNotice,
 } from "../lib/contractExpiryNotice";
+import ComebackGuideCard from "../components/ComebackGuideCard.tsx";
 import SeasonSignupCard from "../components/SeasonSignupCard"; // [epic #4592 del 3] #452
 import { computeDashboardGoldCta } from "../lib/dashboardGoldCta.js";
 import { useMarketBalance } from "../data/marketBalance.ts";
@@ -181,7 +182,7 @@ export default function DashboardPage() {
   useDashboardCardEvents(cardTrackingRoot, dashboard.scope.viewerId);
   const {
     team, loading, error, allAuctions, activeOffers, cardReady, teamRaceIds, teamRaceIdsLoaded,
-    forecast, onboardingProgress, seasonSignupStatus, optionalModulesSettled, annualMeeting,
+    forecast, onboardingProgress, seasonSignupStatus, dashboardComeback, optionalModulesSettled, annualMeeting,
     nextStageByRace, squadSelectionMissingRace, selectionReady, notTrainedToday,
     seasonStartCounts, completedSeasonRecap, recentResults, riderRanking, myLatestResult,
   } = dashboard;
@@ -497,7 +498,8 @@ export default function DashboardPage() {
   // UDEN at gennemføre et eneste af de 4 kom-i-gang-trin kan sagtens være
   // 30-dages-inaktiv — og er netop den manager kortet skal nå. At skjule det
   // bag onboarding ville gemme det for præcis dem der har mest brug for det.
-  const showSeasonSignupCard = Boolean(seasonSignupStatus?.enabled && seasonSignupStatus?.eligible);
+  const showSeasonSignupCard = !dashboardComeback && Boolean(seasonSignupStatus?.enabled && seasonSignupStatus?.eligible);
+  const comebackLineupCta = Boolean(dashboardComeback?.nextRace && !racePause);
 
   // #3509 — gold-CTA prioritetskæde (docs/design/PAGE_TEMPLATES.md: maks ÉN gold
   // primary-knap pr. view). Rækkefølge: first-race-moment > squad-selection-CTA >
@@ -508,7 +510,7 @@ export default function DashboardPage() {
   // for dækning af alle kombinationer.
   const { squadCtaActive, seasonSignupPrimary, seasonWrapPrimary } = computeDashboardGoldCta({
     firstRaceMomentActive: firstRaceMomentActive || Boolean(firstRaceCardModel?.showCta), // #1140: kortets knap ejer guldet
-    squadCtaEligible: showTeamSelectionCta,
+    squadCtaEligible: comebackLineupCta || showTeamSelectionCta,
     seasonSignupEligible: showSeasonSignupCard,
     seasonWrapVisible: showSeasonWrapNudge,
   });
@@ -664,6 +666,10 @@ export default function DashboardPage() {
           og guld-knappen følger uændret computeDashboardGoldCta — står
           holdudtagelsen eller første-løbs-øjeblikket med guld længere nede,
           er knappen her sekundær (én guld pr. view). */}
+      {dashboardComeback && (
+        <ComebackGuideCard comeback={dashboardComeback} nowMs={nowMs} primary={squadCtaActive}
+          racePaused={Boolean(racePause)} />
+      )}
       {showSeasonSignupCard && (
         <div data-dashboard-card="seasonSignup" className="contents">
           <SeasonSignupCard
@@ -673,6 +679,7 @@ export default function DashboardPage() {
             submitting={seasonSignupSubmitting}
             primary={seasonSignupPrimary}
             onSignUp={handleSeasonSignup}
+            onComeback={dashboard.refreshAfterComeback}
           />
         </div>
       )}
@@ -758,7 +765,7 @@ export default function DashboardPage() {
                 nextRace={squadSelectionMissingRace}
                 startAtMs={squadSelectionMissingRace ? nextStageByRace[squadSelectionMissingRace.id] : null}
                 nowMs={nowMs}
-                primary={squadCtaActive}
+                primary={squadCtaActive && !comebackLineupCta}
               />
             </div>
           )}

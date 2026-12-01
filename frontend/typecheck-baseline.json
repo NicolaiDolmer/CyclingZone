@@ -34,7 +34,6 @@
     "TS18046": 2,
     "TS2322": 1,
     "TS2339": 11,
-    "TS2353": 1,
     "TS2739": 1,
     "TS2741": 1
   },
@@ -53,9 +52,9 @@
   "../backend/lib/backfillCores.js": {
     "TS18048": 6,
     "TS2322": 2,
-    "TS2339": 11,
+    "TS2339": 6,
     "TS2345": 2,
-    "TS2554": 13
+    "TS2554": 11
   },
   "../backend/lib/betaResetService.js": {
     "TS2353": 1
@@ -255,7 +254,7 @@
   "../backend/lib/managerParking.js": {
     "TS18047": 3,
     "TS2322": 1,
-    "TS2339": 33,
+    "TS2339": 32,
     "TS2345": 2,
     "TS2739": 1
   },
@@ -705,11 +704,6 @@
     "TS1127": 1,
     "TS2322": 3,
     "TS2786": 1
-  },
-  "src/components/SeasonSignupCard.jsx": {
-    "TS18047": 1,
-    "TS2339": 1,
-    "TS2345": 1
   },
   "src/components/SeasonStartGuideCard.jsx": {
     "TS2322": 1,

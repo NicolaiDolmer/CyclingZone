@@ -27,13 +27,15 @@ test("sovende: knappen bruger stadig onSignUp fra DashboardPage", () => {
   assert.match(source, /t\(parked \? "seasonSignup\.ctaComeback" : "seasonSignup\.cta"\)/);
 });
 
-test("bekræftelsen viser divisionen fra serverens svar, ikke et optimistisk flueben", () => {
-  assert.match(source, /comebackConfirmed", \{ division: comeback\.division \}/);
-  assert.match(source, /if \(result\) setComeback\(result\)/);
+test("server success refreshes Dashboard and an already-returned team is not an error", () => {
+  assert.match(source, /if \(result\?\.returned\) await onComeback\?\.\(\)/);
+  assert.match(source, /error === "not_parked"\) return \{ returned: true \}/);
 });
 
-test("en fejl vises som tekst, og knappen bliver stående", () => {
-  assert.match(source, /parked && comebackFailed && !done/);
+test("errors remain visible beside the button and have cause-specific copy", () => {
+  assert.match(source, /parked && comebackError/);
+  assert.match(source, /no_active_season" \? "comeback.noActiveSeason"/);
+  assert.match(source, /no_pool_available" \? "comeback.noPool"/);
   assert.match(source, /\{!done && \(/);
 });
 

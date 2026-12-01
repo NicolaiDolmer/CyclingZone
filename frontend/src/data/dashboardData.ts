@@ -44,9 +44,9 @@ function boundedSignal(parent: AbortSignal, ms: number) {
 
 /** Best-effort JSON from an API module: limited/unauthorized/failed reads are an error
  * (Query keeps known data), never a successful empty value. */
-async function readApi(runtime: DataRuntime, scope: DataScope, path: string, signal?: AbortSignal): Promise<any> {
+async function readApi(runtime: DataRuntime, scope: DataScope, path: string, signal?: AbortSignal, method = "GET"): Promise<any> {
   const revision = await runtime.beforeRead(signal);
-  const result = await apiFetch(path, { signal, headers: await scopedHeaders(runtime, scope, false) });
+  const result = await apiFetch(path, { method, signal, headers: await scopedHeaders(runtime, scope, false) });
   runtime.assertReadCurrent(scope, revision);
   if (!result.ok || result.limited || result.unauthorized) {
     throw new DataError(result.limited ? "limited" : result.unauthorized ? "unauthorized" : result.networkError ? "network" : "http", result.status, result.retryAt ?? null);
@@ -256,6 +256,18 @@ export function useDashboardData(options: DashboardOptions) {
     queryFn: ({ signal }) => readApi(runtime, scope, "/api/me/onboarding-progress", signal) }, client);
   const signupQuery = useQuery({ queryKey: viewerKey(scope, "dashboard:signup"), enabled: viewer,
     queryFn: ({ signal }) => readApi(runtime, scope, "/api/season/signup-status", signal) }, client);
+  const comebackTeam = team as Row | null;
+  const comebackQuery = useQuery({
+    queryKey: privateKey(scope, "dashboard:comeback"),
+    enabled: hasTeam && !comebackTeam?.parked_at && Boolean(comebackTeam?.comeback_at || comebackTeam?.comeback_season_id),
+    queryFn: async ({ signal }) => {
+      const result = await readApi(runtime, scope, "/api/season/comeback/dashboard", signal, "POST");
+      if (result?.comeback?.filledNow) {
+        void client.invalidateQueries({ queryKey: privateKey(scope, "dashboard:core") });
+      }
+      return result?.comeback?.completed ? null : result?.comeback ?? null;
+    },
+  }, client);
   const optionalModulesSettled = signedOut || (viewer && ([
     [forecastQuery, true], [discordQuery, !options.discordNudgeDismissed], [onboardingQuery, options.onboardingNeeded], [signupQuery, true],
   ] as const).every(([query, enabled]) => !enabled || query.data !== undefined || query.isError));
@@ -433,6 +445,14 @@ export function useDashboardData(options: DashboardOptions) {
   }, [client, runtime, scope]);
 
   const signupStatus = signupQuery.data ?? null;
+  const refreshAfterComeback = useCallback(async () => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: viewerKey(scope, "team") }),
+      client.invalidateQueries({ queryKey: viewerKey(scope, "dashboard:signup") }),
+      client.invalidateQueries({ queryKey: privateKey(scope, "dashboard:comeback") }),
+    ]);
+    await client.invalidateQueries({ queryKey: privateKey(scope, "dashboard:core") });
+  }, [client, scope]);
   const submitSeasonSignup = useCallback(async () => {
     const res = await write("/api/season/signup");
     // Server-confirmed only: a failed POST never shows a false confirmation.
@@ -469,6 +489,8 @@ export function useDashboardData(options: DashboardOptions) {
     discordStatus: discordQuery.data ?? null,
     onboardingProgress: onboardingQuery.data ?? null,
     seasonSignupStatus: signupStatus,
+    dashboardComeback: comebackQuery.data ?? null,
+    refreshAfterComeback,
     optionalModulesSettled,
     annualMeeting: meetingQuery.data ?? null,
     nextStageByRace,

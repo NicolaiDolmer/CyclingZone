@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.555",
+  "date": "2026-12-01",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Returning teams",
+      "area": "interface",
+      "en": {
+        "title": "Come back with a race-ready squad",
+        "body": "When you return to the league, starter riders bring your senior squad up to 8 if your club has room. You keep your existing riders. The Dashboard shows your division, squad and first race."
+      },
+      "da": {
+        "title": "Vend tilbage med en løbsklar trup",
+        "body": "Når du vender tilbage til ligaen, fylder starterryttere seniortruppen op til 8, hvis klubben har plads. Du beholder dine egne ryttere. På Dashboard kan du se din division, trup og dit første løb."
+      },
+      "refs": [
+        8970
+      ]
+    }
+  ]
+},
+{
   "version": "7.554",
   "date": "2026-12-01",
   "changes": [

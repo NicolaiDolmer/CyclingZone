@@ -530,5 +530,19 @@
     "subtitle": "Beoordeel elk idee twee keer. Het duurt ongeveer 5 minuten.",
     "cta": "Nu beantwoorden",
     "dismissAria": "De enquêtekaart verbergen"
+  },
+  "comeback": {
+    "beforeClick": "Keer nu terug naar de competitie. Heb je minder dan 8 seniorrenners, dan kunnen startrenners je ploeg aanvullen tot 8 als je club plek heeft.",
+    "welcomeTitle": "Welkom terug",
+    "divisionTitle": "Divisie {division}",
+    "divisionBody": "Je team is terug in de competitie.",
+    "squadTitle": "Je ploeg",
+    "squadAdded": "{count, plural, one {Er is één startrenner bijgekomen. Je hebt nu {total} seniorrenners.} other {Er zijn # startrenners bijgekomen. Je hebt nu {total} seniorrenners.}}",
+    "viewSquad": "Bekijk je ploeg",
+    "firstRaceTitle": "Je eerste koers",
+    "noRacesThisSeason": "Je eerste koers is volgend seizoen.",
+    "setLineup": "Stel je ploeg op",
+    "noActiveSeason": "Er is geen actief seizoen. Probeer het opnieuw zodra het volgende seizoen begint.",
+    "noPool": "Er is nu geen vrije plek in de competitie. Probeer het later opnieuw."
   }
 }

@@ -27,7 +27,6 @@
 // comeback_season_id er markøren for spor A5 (ingen bestyrelsesdom i comeback-sæsonen).
 // Den læses ikke her ud over genoptagelses-grenen nedenfor.
 
-import { isMissingBoardComebackColumn } from "./boardComebackSchema.js";
 import { resolveComebackRank, tierForGlobalRank, pickComebackPool } from "./comebackPlacement.js";
 import { proRataShare, proRataAmount, ensureMidSeasonSponsor } from "./midSeasonSponsor.js";
 import { getActiveContract } from "./sponsorContractsService.js";
@@ -35,6 +34,7 @@ import { incrementBalanceWithAudit } from "./balanceRpc.js";
 import { FINANCE_ACTOR_TYPE, FINANCE_REASON, FINANCE_RELATED_ENTITY } from "./economyConstants.js";
 import { reconcileAiTeamsForPool } from "./aiTeamGenerator.js";
 import { reconcilePoolCalendarOnActivation } from "./tierCalendarMaterializer.js";
+import { fillComebackSquad, readComebackSquadReceipt } from "./comebackSquad.js";
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { withSeniorSquadScope } from "./squads.js";
@@ -66,13 +66,6 @@ export function seasonSponsorKeys(seasonId, teamId) {
     `sponsor:${teamId}:${seasonId}`,
     `midseason_sponsor:${seasonId}:${teamId}`,
   ];
-}
-
-// #6811: svarer databasen at teams.comeback_at ikke findes endnu (42703 fra Postgres,
-// PGRST204 fra PostgREST's skema-cache)? Kun fejl der nævner kolonnen tæller.
-export function isMissingComebackAtColumn(error) {
-  if (!error || (error.code !== "42703" && error.code !== "PGRST204")) return false;
-  return String(error.message ?? "").includes("comeback_at");
 }
 
 // Kolonnerne pickComebackPool læser pr. hold.
@@ -363,6 +356,8 @@ export async function returnParkedTeam({ supabase, teamId, now = new Date(), dep
     captureExceptionFn = captureException,
     assignYouthGroupsFn = assignYouthGroupsForComebackTeam,
     ensureReturningMandateFn = ensureMandateForReturningTeam,
+    fillComebackSquadFn = fillComebackSquad,
+    readComebackSquadReceiptFn = readComebackSquadReceipt,
     ...sponsorDeps
   } = deps;
 
@@ -383,6 +378,7 @@ export async function returnParkedTeam({ supabase, teamId, now = new Date(), dep
   // opfølgning køres igen, og begge er idempotente.
   if (team.parked_at == null) {
     if (team.comeback_season_id != null && String(team.comeback_season_id) === String(season.id)) {
+      const receipt = await readComebackSquadReceiptFn(supabase, team.id, season.number);
       const sponsor = await paySponsorSafely({ supabase, team, season, deps: sponsorDeps, captureExceptionFn });
       await assignYouthGroupsSafely({ supabase, team, assignYouthGroupsFn, captureExceptionFn });
       // #6773: idempotent, så en genoptagelse retter et mandat der fejlede første gang.
@@ -401,6 +397,7 @@ export async function returnParkedTeam({ supabase, teamId, now = new Date(), dep
         placementReason: null,
         sponsor,
         followUp: null,
+        squad: receipt ? { added: receipt.added, seniorCount: receipt.senior_count } : null,
       };
     }
     throw new ComebackError("not_parked", 409);
@@ -412,45 +409,14 @@ export async function returnParkedTeam({ supabase, teamId, now = new Date(), dep
   const placement = pickComebackPool({ tier, pools, teams });
   if (!placement) throw new ComebackError("no_pool_available", 409);
 
-  const moveFields = {
-    league_division_id: placement.poolId,
-    division: placement.tier,
-    parked_at: null,
-    next_season_signup_at: null,
-    comeback_season_id: season.id,
-  };
-  const moveTeam = (fields) => supabase
-    .from("teams")
-    .update(fields)
-    .eq("id", team.id)
-    // Compare-and-swap: kun hvis holdet stadig er parkeret med præcis den værdi vi læste.
-    .eq("parked_at", team.parked_at)
-    .select("id");
-  // The API and migrations can roll out separately. Drop only the optional
-  // field PostgREST identifies, and keep the legacy comeback season marker.
-  let includeBoardSeason = true;
-  let includeComebackAt = true;
-  let moved, moveError;
-  for (;;) {
-    ({ data: moved, error: moveError } = await moveTeam({
-      ...moveFields,
-      ...(includeBoardSeason ? { comeback_board_season_number: season.number } : {}),
-      ...(includeComebackAt ? { comeback_at: now.toISOString() } : {}),
-    }));
-    if (includeBoardSeason && isMissingBoardComebackColumn(moveError)) {
-      includeBoardSeason = false;
-    } else if (includeComebackAt && isMissingComebackAtColumn(moveError)) {
-      includeComebackAt = false;
-    } else {
-      break;
-    }
-  }
-  if (moveError) throw new Error(`teams (comeback ${team.id}): ${moveError.message}`);
-  if (!Array.isArray(moved) || moved.length === 0) {
-    // Et samtidigt kald nåede først, og holdet er ikke længere parkeret. Intet flyttes
-    // igen; et nyt kald rammer genoptagelses-grenen ovenfor.
-    throw new ComebackError("not_parked", 409);
-  }
+  const squad = await fillComebackSquadFn({
+    supabase,
+    team,
+    season,
+    returnedAt: now.toISOString(),
+    placement: { division: placement.tier, leagueDivisionId: placement.poolId },
+  });
+  if (!squad) throw new ComebackError("not_parked", 409);
 
   const placedTeam = { ...team, league_division_id: placement.poolId, division: placement.tier, parked_at: null };
   const sponsor = await paySponsorSafely({ supabase, team: placedTeam, season, deps: sponsorDeps, captureExceptionFn });
@@ -486,5 +452,6 @@ export async function returnParkedTeam({ supabase, teamId, now = new Date(), dep
     placementReason: placement.reason,
     sponsor,
     followUp,
+    squad,
   };
 }

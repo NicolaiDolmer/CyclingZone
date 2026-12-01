@@ -9,7 +9,7 @@ import type { DataScope } from "./queryRuntime.ts";
  * strip keep their own freshness. */
 export const LIVE_RESOURCES: ReadonlySet<string> = new Set([
   "team", "dashboard:season", "dashboard:core", "dashboard:board-status", "dashboard:auctions", "transfer-offers",
-  "dashboard:team-race-entries", "dashboard:forecast", "dashboard:discord", "dashboard:onboarding", "dashboard:signup",
+  "dashboard:team-race-entries", "dashboard:forecast", "dashboard:discord", "dashboard:onboarding", "dashboard:signup", "dashboard:comeback",
   // Derived reads the legacy effects re-ran: a finished stage moves the countdown to the next
   // stage, and an auto-filled squad clears the selection nudge.
   "dashboard:next-stage", "dashboard:squad-selection",

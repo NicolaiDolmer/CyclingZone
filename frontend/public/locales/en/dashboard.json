@@ -530,5 +530,19 @@
     "subtitle": "Rate each idea twice. It takes about 5 minutes.",
     "cta": "Answer now",
     "dismissAria": "Hide the survey card"
+  },
+  "comeback": {
+    "beforeClick": "Return to the league now. If you have fewer than 8 senior riders, starter riders can bring your squad up to 8 if your club has room.",
+    "welcomeTitle": "Welcome back",
+    "divisionTitle": "Division {division}",
+    "divisionBody": "Your team is back in the league.",
+    "squadTitle": "Your squad",
+    "squadAdded": "{count, plural, one {One starter rider joined, bringing your senior squad to {total}.} other {# starter riders joined, bringing your senior squad to {total}.}}",
+    "viewSquad": "View squad",
+    "firstRaceTitle": "Your first race",
+    "noRacesThisSeason": "Your first race will be next season.",
+    "setLineup": "Set your line-up",
+    "noActiveSeason": "There is no active season. Try again when the next season starts.",
+    "noPool": "There is no place in the league right now. Try again later."
   }
 }

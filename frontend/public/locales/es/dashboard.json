@@ -530,5 +530,19 @@
     "subtitle": "Valora cada idea dos veces. Lleva unos 5 minutos.",
     "cta": "Responder ahora",
     "dismissAria": "Ocultar la tarjeta de la encuesta"
+  },
+  "comeback": {
+    "beforeClick": "Vuelve a la liga ahora. Si tienes menos de 8 ciclistas sénior, los ciclistas iniciales podrán completar la plantilla hasta 8 si hay sitio en el club.",
+    "welcomeTitle": "Te damos la bienvenida de nuevo",
+    "divisionTitle": "División {division}",
+    "divisionBody": "Tu equipo ha vuelto a la liga.",
+    "squadTitle": "Tu plantilla",
+    "squadAdded": "{count, plural, one {Se incorporó un ciclista inicial. Ahora tienes {total} ciclistas sénior.} other {Se incorporaron # ciclistas iniciales. Ahora tienes {total} ciclistas sénior.}}",
+    "viewSquad": "Ver plantilla",
+    "firstRaceTitle": "Tu primera carrera",
+    "noRacesThisSeason": "Tu primera carrera será la próxima temporada.",
+    "setLineup": "Preparar la alineación",
+    "noActiveSeason": "No hay ninguna temporada activa. Vuelve a intentarlo cuando empiece la próxima.",
+    "noPool": "Ahora no hay plazas libres en la liga. Vuelve a intentarlo más tarde."
   }
 }

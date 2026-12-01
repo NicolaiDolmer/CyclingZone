@@ -530,5 +530,19 @@
     "subtitle": "Giv hver idé to karakterer. Det tager cirka 5 minutter.",
     "cta": "Svar nu",
     "dismissAria": "Skjul spørgeskema-kortet"
+  },
+  "comeback": {
+    "beforeClick": "Vend tilbage til ligaen nu. Har du færre end 8 seniorryttere, kan starterryttere fylde truppen op til 8, hvis klubben har plads.",
+    "welcomeTitle": "Velkommen tilbage",
+    "divisionTitle": "Division {division}",
+    "divisionBody": "Dit hold er tilbage i ligaen.",
+    "squadTitle": "Din trup",
+    "squadAdded": "{count, plural, one {Én starterrytter er kommet til, så du har {total} seniorryttere.} other {# starterryttere er kommet til, så du har {total} seniorryttere.}}",
+    "viewSquad": "Se truppen",
+    "firstRaceTitle": "Dit første løb",
+    "noRacesThisSeason": "Dit første løb bliver i næste sæson.",
+    "setLineup": "Udtag holdet",
+    "noActiveSeason": "Der er ingen aktiv sæson. Prøv igen, når næste sæson starter.",
+    "noPool": "Der er ingen ledig plads i ligaen lige nu. Prøv igen senere."
   }
 }

@@ -14,6 +14,7 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { AUTH_FAILURE_RESPONSES, verifyBearerToken } from "../lib/authTokenVerification.js";
 import { isSeasonSignupEnabled } from "../lib/seasonSignupFlag.js";
 import { returnParkedTeam, ComebackError } from "../lib/comebackService.js";
+import { readDashboardComeback } from "../lib/comebackDashboard.js";
 import { marketWriteLimiter } from "../lib/rateLimiters.js";
 import { captureException, setSentryUser } from "../lib/sentry.js";
 
@@ -81,6 +82,7 @@ export async function isViewerBetaTester(supabase, req) {
  * @param {Function} [deps.isSignupEnabled]      (supabase, { isBetaTester }) => Promise<boolean>
  * @param {Function} [deps.isBetaTester]         (supabase, req) => Promise<boolean>
  * @param {Function} [deps.returnParkedTeamFn]   comebackService.returnParkedTeam
+ * @param {typeof readDashboardComeback} [deps.readDashboardComebackFn]
  * @param {Function} [deps.captureExceptionFn]   captureException i prod
  */
 export function createComebackRouter({
@@ -90,6 +92,7 @@ export function createComebackRouter({
   isSignupEnabled = isSeasonSignupEnabled,
   isBetaTester = isViewerBetaTester,
   returnParkedTeamFn = returnParkedTeam,
+  readDashboardComebackFn = readDashboardComeback,
   captureExceptionFn = captureException,
 } = {}) {
   if (!supabase?.from) throw new Error("createComebackRouter: a Supabase client is required");
@@ -134,6 +137,7 @@ export function createComebackRouter({
         league_division_id: result.leagueDivisionId,
         pool_label: result.poolLabel,
         season_number: result.seasonNumber,
+        squad: result.squad ?? null,
         sponsor: {
           paid: Boolean(result.sponsor?.paid),
           amount: Number(result.sponsor?.amount) || 0,
@@ -144,6 +148,20 @@ export function createComebackRouter({
         return res.status(err.status).json({ error: err.code });
       }
       captureExceptionFn(err, { tags: { flow: "season_comeback", stage: "route" } });
+      return res.status(500).json({ error: "comeback_failed" });
+    }
+  });
+
+  // Dashboard is the only caller. POST makes the one-time catch-up explicit.
+  router.post("/dashboard", comebackIpLimiter, requireAuth, limiter, async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    if (!req.team) return res.json({ comeback: null });
+    try {
+      const canFill = await isSignupEnabled(supabase, { isBetaTester: await isBetaTester(supabase, req) });
+      const comeback = await readDashboardComebackFn({ supabase, team: req.team, now: new Date(), canFill });
+      return res.json({ comeback });
+    } catch (err) {
+      captureExceptionFn(err, { tags: { flow: "season_comeback", stage: "dashboard" } });
       return res.status(500).json({ error: "comeback_failed" });
     }
   });

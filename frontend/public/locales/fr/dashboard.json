@@ -530,5 +530,19 @@
     "subtitle": "Note chaque idée deux fois. Ça prend environ 5 minutes.",
     "cta": "Répondre maintenant",
     "dismissAria": "Masquer la carte du sondage"
+  },
+  "comeback": {
+    "beforeClick": "Revenez dans la ligue dès maintenant. Si vous avez moins de 8 coureurs seniors, des coureurs de départ peuvent compléter votre effectif jusqu’à 8 si votre club a de la place.",
+    "welcomeTitle": "Bon retour",
+    "divisionTitle": "Division {division}",
+    "divisionBody": "Votre équipe est de retour dans la ligue.",
+    "squadTitle": "Votre effectif",
+    "squadAdded": "{count, plural, one {Un coureur de départ a rejoint votre équipe. Vous avez maintenant {total} coureurs seniors.} other {# coureurs de départ ont rejoint votre équipe. Vous avez maintenant {total} coureurs seniors.}}",
+    "viewSquad": "Voir l’effectif",
+    "firstRaceTitle": "Votre première course",
+    "noRacesThisSeason": "Votre première course aura lieu la saison prochaine.",
+    "setLineup": "Composer l’équipe",
+    "noActiveSeason": "Aucune saison n’est en cours. Réessayez au début de la prochaine saison.",
+    "noPool": "Il n’y a aucune place libre dans la ligue pour le moment. Réessayez plus tard."
   }
 }

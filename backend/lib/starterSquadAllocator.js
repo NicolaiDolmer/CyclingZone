@@ -16,6 +16,7 @@
 //     forbliver fuldt frit → managere bygger op via auktion/træning/ungdom.
 //   • Stratificeret-lige: snake-draft på base_value → ~lige (svage) hold.
 
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,12 +29,12 @@ import { MIN_RIDERS_FOR_RACE } from "./marketUtils.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { LAUNCH_POPULATION } from "./fictionalLaunchPopulation.js";
 import { foldNameNordic } from "./pcmRiderMatcher.js";
-import { deriveForRiderIds } from "./backfillCores.js";
+import { deriveForRiderIds, deriveNewRiderRows } from "./backfillCores.js";
 import { seedPhysiologyFromLegacy } from "./physiologySeeding.js";
 import {
   deriveAbilities, FILL_TAIL_GENERATION_TAG, FILL_TAIL_MAX_POTENTIALE, FILL_CAP_MODE_SCALED, withScaledFillCap,
 } from "./abilityDerivation.js";
-import { writeBestRoleCacheForRiders } from "./riderBestRoleCache.js";
+import { bestRoleForAbilities, writeBestRoleCacheForRiders } from "./riderBestRoleCache.js";
 import { computeRiderTypes, resolveRiderTypes, NEUTRAL_BASELINE } from "./riderTypes.js";
 import { selectTypesBaseline } from "./riderTypesBaselineSelect.js";
 import { buildCapsForRider } from "./riderProgression.js";
@@ -575,6 +576,13 @@ async function fetchActiveSeasonNumber(supabase) {
 // computeFrozenSalary (current_production_value × den globale sats, #3989) +
 // computeContractEndSeason (startSeason + length - 1). Genbruger de eksporterede
 // pure helpers direkte — duplikerer ALDRIG formlen.
+function starterContractFields(rider, startSeason, rng) {
+  return {
+    salary: computeFrozenSalary({ current_production_value: rider.current_production_value }),
+    ...cappedContractTerm(startSeason, pickStarterContractLength(rng)),
+  };
+}
+
 async function applyContractFieldsForRiders(supabase, riderIds, { startSeason, rng }) {
   if (!riderIds || riderIds.length === 0) return 0;
   const rows = await fetchAllRows(() =>
@@ -583,11 +591,7 @@ async function applyContractFieldsForRiders(supabase, riderIds, { startSeason, r
   for (let i = 0; i < rows.length; i += WRITE_CONCURRENCY) {
     const batch = rows.slice(i, i + WRITE_CONCURRENCY);
     await Promise.all(batch.map((r) => {
-      const length = pickStarterContractLength(rng);
-      const patch = {
-        salary: computeFrozenSalary({ current_production_value: r.current_production_value }),
-        ...cappedContractTerm(startSeason, length),
-      };
+      const patch = starterContractFields(r, startSeason, rng);
       return supabase.from("riders").update(patch).eq("id", r.id).then(({ error }) => {
         if (error) throw new Error(`contract-fields ${r.id}: ${error.message}`);
       });
@@ -675,6 +679,41 @@ async function insertWeakSquadForTeam(supabase, teamId, {
   // KRÆVER current_production_value, som først findes efter derive ovenfor.
   await applyContractFieldsForRiders(supabase, insertedIds, { startSeason, rng: contractRng });
   return insertedIds;
+}
+
+// Comeback fills from the same weak pool as the playable core of a new team.
+export async function prepareComebackStarterRiders(supabase, { teamId, seasonNumber, returnedAt }) {
+  const existingFoldedNames = await fetchExistingFoldedNames(supabase);
+  const primaryTypeMode = await readPrimaryTypeMode(supabase);
+  const seed = deriveTeamSeed((Date.parse(returnedAt) + LAUNCH_POPULATION.seed) >>> 0, teamId);
+  const riders = buildWeakStarterPool({
+    count: STARTER_SQUAD.CORE_SIZE,
+    seed,
+    referenceYear: seasonReferenceYear(seasonNumber),
+    existingFoldedNames,
+    primaryTypeMode,
+    fillCapMode: FILL_CAP_MODE_SCALED,
+  }).map((rider) => ({ ...rider, id: randomUUID() }));
+  const { profiles, abilities, riderUpdates } = await deriveNewRiderRows(supabase, riders, {
+    seasonNumber,
+    now: returnedAt,
+  });
+  const contractRng = makeRng((seed + 2894) >>> 0);
+  return riders.map((rider, index) => {
+    const update = riderUpdates[index];
+    if (update.base_value == null || update.current_production_value == null) {
+      throw new Error("Comeback starter valuation failed");
+    }
+    const role = bestRoleForAbilities(abilities[index], {
+      primaryType: update.primary_type,
+      secondaryType: update.secondary_type,
+    });
+    return {
+      rider: { ...rider, ...update, ...role, ...starterContractFields(update, seasonNumber, contractRng) },
+      profile: profiles[index],
+      abilities: abilities[index],
+    };
+  });
 }
 
 // #1560/#1563 — SINGLE-TEAM-allokering, robust mod delvis/transient fejl.

@@ -44,7 +44,7 @@
       "label": "Direction",
       "afterBreak": {
         "title": "Repartir après une pause",
-        "text": "Lorsque votre club revient après une pause, la direction lève les sanctions imposées avant votre départ. Elle reprend son évaluation du club la saison suivante."
+        "text": "Lorsque votre club revient après une pause, la direction lève les sanctions imposées avant votre départ. Elle reprend son évaluation du club la saison suivante. Quand une équipe en pause revient dans la ligue, des coureurs de départ complètent son effectif senior jusqu’à 8 si votre club a de la place, y compris au changement de saison. Vous gardez vos coureurs et ne recevez des coureurs de départ qu’une fois par retour. Si vous êtes déjà revenu cette saison et que votre effectif n’a pas été complété, il le sera à l’ouverture du tableau de bord. Vous y verrez votre division, votre effectif et votre première course."
       },
       "whatBoard": {
         "title": "Que fait la direction ?",
