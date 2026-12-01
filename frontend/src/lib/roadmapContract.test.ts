@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { categoryCounts, resolveRoadmapCategory, roadmapCategoryLabel } from "./roadmapVoting.js";
+import { categoryCounts, itemCategories, resolveRoadmapCategory, roadmapCategoryLabel } from "./roadmapVoting.js";
 import { parseHorizon, horizonRank } from "./roadmapModel.ts";
 import { ROADMAP_CATEGORIES, validRoadmapPlan } from "./roadmapAdminModel.ts";
 import { formatRoadmapHorizon } from "../components/roadmap/roadmapFormat.ts";
 
 test("admin and player category filters share the taxonomy, including legacy items", () => {
-  assert.equal(ROADMAP_CATEGORIES.length, 16);
+  assert.equal(ROADMAP_CATEGORIES.length, 19);
   assert.equal(resolveRoadmapCategory({ engine: "youth" }), "academy");
   assert.equal(resolveRoadmapCategory({ engine: "races", category: "race_film" }), "races");
   assert.deepEqual(categoryCounts([
@@ -51,4 +51,12 @@ test("planned needs an issue and a fixed horizon", () => {
   assert.equal(validRoadmapPlan("planned", 8584, "unscheduled"), false);
   assert.equal(validRoadmapPlan("planned", 8584, "next_week"), false);
   assert.equal(validRoadmapPlan("active", null, "unscheduled"), true);
+});
+
+test("an item counts in its main category and at most two extra ones", () => {
+  assert.deepEqual(
+    itemCategories({ category: "help", engine: "club", secondary_categories: ["races", "help", "growth", "races", "tech", "market"] }),
+    ["help", "races", "tech"],
+  );
+  assert.deepEqual(itemCategories({ category: "app", engine: "club" }), ["navigation"]);
 });

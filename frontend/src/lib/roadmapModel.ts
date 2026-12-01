@@ -106,6 +106,7 @@ export interface RoadmapItem {
   beta_since: string | null; beta_soon: boolean; live_soon: boolean;
   created_at: string; shipped_at: string | null;
   issue_ref?: number | null;
+  secondary_categories?: string[] | null;
 }
 export interface RoadmapVote { item_id: string; idea_score: number | null; importance_score: number | null; }
 export interface KnownIssue {

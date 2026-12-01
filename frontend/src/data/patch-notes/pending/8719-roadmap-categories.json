@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Roadmap",
+      "area": "interface",
+      "en": {
+        "title": "Clearer categories on the roadmap",
+        "body": "I have split the roadmap into more precise categories, for example Finances, Sponsors, Board, Navigation and Tech & appearance. An item can now sit in up to three of them, so you find it where you look."
+      },
+      "da": {
+        "title": "Tydeligere kategorier på roadmappet",
+        "body": "Jeg har delt roadmappet i mere præcise kategorier, blandt andet Økonomi, Sponsorer, Bestyrelse, Navigation og Teknik og udseende. Et punkt kan nu stå i op til tre af dem, så du finder det, hvor du leder."
+      },
+      "refs": [8719]
+    }
+  ]
+}

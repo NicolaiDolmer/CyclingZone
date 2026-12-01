@@ -24,6 +24,7 @@ import {
   ROADMAP_ITEM_COLUMNS,
   PUBLIC_ROADMAP_CATEGORY_FILTER,
   resolveRoadmapCategory,
+  mergeSecondaryCategories,
   isValidScore,
   buildVotePayload,
   buildImportancePayload,
@@ -169,18 +170,21 @@ export default function RoadmapPage() {
     (async () => {
       // Fejl på known_issues behandles som tom liste, så en manglende tabel
       // aldrig vælter Plan/Vote.
-      const [{ data: itemData }, { data: issueData }, { data: updateData }, { data: auth }] = await Promise.all([
+      const [{ data: itemData }, { data: issueData }, { data: updateData }, { data: auth }, { data: extraData }] = await Promise.all([
         supabase.from("roadmap_items").select(ITEM_COLUMNS)
           .eq("approved", true).or(PUBLIC_ROADMAP_CATEGORY_FILTER).in("status", ["active", "planned", "in_progress", "shipped"]).order("sort_order"),
         fetchKnownIssues(),
         supabase.from("known_issue_updates")
           .select("id, issue_id, body_en, body_da, created_at").order("created_at", { ascending: false }),
         supabase.auth.getUser(),
+        // Egen forespørgsel: svigter den, vises punkterne blot uden ekstra kategorier.
+        supabase.from("roadmap_items").select("id, secondary_categories").eq("approved", true),
       ]);
       if (cancelled) return;
       // The generated schema predates the existing roadmap_items.category column.
       const fetchedItems = /** @type {import("../lib/roadmapModel.ts").RoadmapItem[]} */ (/** @type {unknown} */ (itemData ?? []));
-      const publicItems = fetchedItems.filter((item) => resolveRoadmapCategory(item) !== "growth");
+      const publicItems = mergeSecondaryCategories(fetchedItems, /** @type {any[] | null} */ (/** @type {unknown} */ (extraData)))
+        .filter((item) => resolveRoadmapCategory(item) !== "growth");
       const all = [...publicItems, ...(issueData ?? [])];
       setItems(publicItems);
       setIssues(issueData ?? []);

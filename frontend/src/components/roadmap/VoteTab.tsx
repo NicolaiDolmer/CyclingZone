@@ -6,7 +6,7 @@ import { useState, type ChangeEvent } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { roadmapRowId, type RoadmapItem, type RoadmapVote } from "../../lib/roadmapModel.ts";
-import { categoryCounts, isDontKnow, isValidScore, resolveRoadmapCategory, roadmapCategoryLabel } from "../../lib/roadmapVoting.js";
+import { categoryCounts, isDontKnow, isValidScore, itemCategories, roadmapCategoryLabel } from "../../lib/roadmapVoting.js";
 import { Button, EmptyState, Section, SectionHeader } from "./roadmapUi.ts";
 import ScoreScale, { DontKnowButton } from "./ScoreScale.tsx";
 import { RowMeta, RowTitle, SaveNote, SkeletonRows, ROW, ROW_LIST } from "./RoadmapRows.tsx";
@@ -63,7 +63,7 @@ export default function VoteTab(props: VoteTabProps) {
 
   const counts = categoryCounts(ideas);
   const activeArea = counts.some((entry) => entry.key === area) ? area : "all";
-  const shown = activeArea === "all" ? ideas : ideas.filter((item) => resolveRoadmapCategory(item) === activeArea);
+  const shown = activeArea === "all" ? ideas : ideas.filter((item) => itemCategories(item).includes(activeArea));
 
   return (
     <Section aria-busy={loading || undefined}>

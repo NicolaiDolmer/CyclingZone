@@ -10,7 +10,7 @@ import {
 } from "../../lib/roadmapModel.ts";
 import { CollapsibleSection, EmptyState, Section, SectionHeader, Button, StatusBadge } from "./roadmapUi.ts";
 import ScoreScale, { DontKnowButton } from "./ScoreScale.tsx";
-import { categoryCounts, isDontKnow, resolveRoadmapCategory, roadmapCategoryLabel } from "../../lib/roadmapVoting.js";
+import { categoryCounts, isDontKnow, itemCategories, roadmapCategoryLabel } from "../../lib/roadmapVoting.js";
 import { RowMeta, RowTitle, SaveNote, SkeletonRows, ROW, ROW_LIST } from "./RoadmapRows.tsx";
 import { formatRoadmapHorizon, itemCategoryTitle, localTitle, type SaveState } from "./roadmapFormat.ts";
 import { CheckIcon, ClipboardIcon, Select } from "../ui/index.js";
@@ -47,7 +47,7 @@ export default function PlanTab(props: PlanTabProps) {
   const categories = categoryCounts(groups.flatMap((group) => group.items));
   const selected = categories.some(({ key }) => key === category) ? category : "all";
   const filteredGroups = selected === "all" ? groups : groups.map((group) => ({
-    ...group, items: group.items.filter((item) => resolveRoadmapCategory(item) === selected),
+    ...group, items: group.items.filter((item) => itemCategories(item).includes(selected)),
   })).filter((group) => group.items.length > 0);
 
   if (loading) {

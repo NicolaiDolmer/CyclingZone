@@ -30,7 +30,7 @@ import {
   ADMIN_TABS, DEFAULT_ADMIN_TAB, DEFAULT_SORT, HORIZONS, HORIZON_LABELS, IDEA_TARGET, ISSUE_STATUSES,
   dontKnowTotal, fmtScore, filterIssueRows, filterItems, isAdminTab, isSplit, latestUpdateByIssue, mergeItemRows, movePatches,
   nextSort, ownOrder, patchRows, sortRows, statusPatch, tabCounts, tabRows, visibleIdeaCount, ROADMAP_STATUSES,
-  CHART_SCOPES, UNKNOWN_DIVISION, categoryPoints, chartRows, filterVotes, itemPoints, mergeCategories, parseVotePayload,
+  CHART_SCOPES, UNKNOWN_DIVISION, categoryPoints, chartRows, filterVotes, itemPoints, mergeCategories, mergeSecondaryRows, parseVotePayload,
   plottable, voterDivisions, withMinVotes, CHART_MIN_VOTES, votesForItems, distinctVoters, categoryOf, horizonLabel, validRoadmapPlan, ROADMAP_CATEGORIES, totalScore,
 } from "../../../lib/roadmapAdminModel.ts";
 import RoadmapAdminChart from "./RoadmapAdminChart.tsx";
@@ -353,7 +353,7 @@ export default function GrowthRoadmapTab() {
     if (loadedRef.current) setRefreshing(true); else setLoading(true);
     setLoadError("");
     try {
-      const [statsRes, scoresRes, itemsRes, issuesRes, updatesRes] = await Promise.all([
+      const [statsRes, scoresRes, itemsRes, issuesRes, updatesRes, extraRes] = await Promise.all([
         apiFetch(`${API}/api/admin/roadmap/stats`, { headers: await getAuth() }, { source: "admin-roadmap-stats" }),
         supabase.from("roadmap_item_scores").select("*"),
         supabase.from("roadmap_items")
@@ -361,6 +361,8 @@ export default function GrowthRoadmapTab() {
         supabase.from("known_issue_scores").select("*"),
         supabase.from("known_issue_updates").select("issue_id, body_da, created_at")
           .order("created_at", { ascending: false }).limit(500),
+        // Egen forespørgsel, så panelet også virker, før kolonnen findes.
+        supabase.from("roadmap_items").select("id, secondary_categories"),
       ]);
       if (!statsRes.ok) throw new Error(statsRes.data?.error || "Forbindelsen fejlede");
       const failed = [scoresRes, itemsRes, issuesRes, updatesRes].find((r) => r.error);
@@ -373,7 +375,8 @@ export default function GrowthRoadmapTab() {
       const scoreRows = /** @type {import("../../../lib/roadmapAdminModel.ts").ScoreRow[]} */ (
         /** @type {unknown} */ (scoresRes.data ?? [])
       );
-      setRows(mergeCategories(mergeItemRows(scoreRows, metadata), metadata));
+      const extra = /** @type {any[] | null} */ (/** @type {unknown} */ (extraRes.data));
+      setRows(mergeSecondaryRows(mergeCategories(mergeItemRows(scoreRows, metadata), metadata), extra));
       setIssues(issuesRes.data ?? []);
       setUpdates(updatesRes.data ?? []);
       loadedRef.current = true;
