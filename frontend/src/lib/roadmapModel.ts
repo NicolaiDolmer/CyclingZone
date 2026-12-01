@@ -219,7 +219,7 @@ export function splitIdeaDeck(
   loggedIn: boolean,
   ratedThisVisit: ReadonlySet<string> = new Set(),
 ): { first: RoadmapItem[]; rest: RoadmapItem[] } {
-  const newest = [...ideas].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.sort_order - b.sort_order);
+  const newest = [...ideas].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "") || a.sort_order - b.sort_order);
   if (!voteCounts) return { first: newest, rest: [] };
   const popular = (item: RoadmapItem) => (voteCounts.get(item.id) ?? 0) >= POPULAR_VOTES;
   const few = newest.filter((item) => !popular(item));

@@ -67,7 +67,8 @@ test("RoadmapPage læser fanen fra URL'en via parseTab og skifter med replace (#
 });
 
 test("Plan og Stem gemmer begge karakterer på samme måde (ejer 30/11, #8719)", () => {
-  assert.doesNotMatch(source, /buildImportancePayload/);
+  // Kun en gammel plan-stemme uden "God idé?" gemmes på vigtighed alene.
+  assert.match(source, /buildImportancePayload\(\{ itemId: item\.id, userId, importanceScore: value \}\)/);
   assert.equal(source.split("onScore={handleScore}").length - 1, 2);
   assert.match(source, /buildVotePayload\(\{ itemId: item\.id, userId, ideaScore: draft\.idea, importanceScore: draft\.importance \}\)/);
 });

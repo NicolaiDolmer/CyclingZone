@@ -27,6 +27,7 @@ import {
   mergeSecondaryCategories,
   isValidScore,
   buildVotePayload,
+  buildImportancePayload,
   buildDontKnowPayload,
   votesByItemId,
 } from "../lib/roadmapVoting.js";
@@ -179,7 +180,8 @@ export default function RoadmapPage() {
           .select("id, issue_id, body_en, body_da, created_at").order("created_at", { ascending: false }),
         supabase.auth.getUser(),
         // Egen forespørgsel: svigter den, vises punkterne blot uden ekstra kategorier.
-        supabase.from("roadmap_items").select("id, secondary_categories").eq("approved", true),
+        // pagination-safe: kun punkter med ekstra kategorier, en lille del af tabellen.
+        /** @type {any} */ (supabase).from("roadmap_items").select("id, secondary_categories").eq("approved", true).neq("secondary_categories", "{}"),
       ]);
       if (cancelled) return;
       // The generated schema predates the existing roadmap_items.category column.
@@ -192,11 +194,12 @@ export default function RoadmapPage() {
       setUpdates(updateData ?? []);
       // #5673: besøg nulstiller nav-prikken (Layout.jsx genberegner den).
       writeLastSeenRoadmap(latestRoadmapCreatedAt(all));
-      // Funktionen er nyere end de genererede databasetyper.
-      const { data: countData, error: countError } = await /** @type {any} */ (supabase).rpc("roadmap_vote_counts");
-      if (!cancelled && !countError && Array.isArray(countData)) {
+      // Ikke awaited: egne stemmer skal ikke vente på tallene. Funktionen er nyere
+      // end de genererede databasetyper.
+      /** @type {any} */ (supabase).rpc("roadmap_vote_counts").then(({ data: countData, error: countError }) => {
+        if (cancelled || countError || !Array.isArray(countData)) return;
         setVoteCounts(new Map(countData.map((row) => [row.item_id, Number(row.votes)])));
-      }
+      });
       const uid = auth?.user?.id ?? null;
       setUserId(uid);
 
@@ -311,7 +314,22 @@ export default function RoadmapPage() {
     const draft = { idea: null, importance: null, ...(drafts[item.id] ?? {}), [axis]: value };
     setDrafts((prev) => ({ ...prev, [item.id]: draft }));
     markRated(item.id);
-    if (!isValidScore(draft.idea) || !isValidScore(draft.importance) || !userId) return;
+    if (!userId) return;
+    // En gammel plan-stemme har kun "vigtig for dig". Rettes den, gemmes den
+    // alene, så svaret ikke forsvinder, fordi "God idé?" endnu er tom.
+    const importanceOnly = axis === "importance" && !isValidScore(draft.idea)
+      && isValidScore(votes.get(item.id)?.importance_score);
+    if (importanceOnly) {
+      setSaveState((prev) => ({ ...prev, [item.id]: "saving" }));
+      const { error: onlyError } = await supabase.from("roadmap_votes")
+        .upsert(buildImportancePayload({ itemId: item.id, userId, importanceScore: value }), { onConflict: "user_id,item_id" });
+      if (!onlyError) {
+        setVotes((prev) => new Map(prev).set(item.id, { item_id: item.id, idea_score: null, importance_score: value }));
+      }
+      setSaveState((prev) => ({ ...prev, [item.id]: onlyError ? "error" : "saved" }));
+      return;
+    }
+    if (!isValidScore(draft.idea) || !isValidScore(draft.importance)) return;
 
     setSaveState((prev) => ({ ...prev, [item.id]: "saving" }));
     const { error } = await supabase.from("roadmap_votes").upsert(

@@ -362,7 +362,8 @@ export default function GrowthRoadmapTab() {
         supabase.from("known_issue_updates").select("issue_id, body_da, created_at")
           .order("created_at", { ascending: false }).limit(500),
         // Egen forespørgsel, så panelet også virker, før kolonnen findes.
-        supabase.from("roadmap_items").select("id, secondary_categories"),
+        // pagination-safe: kun punkter med ekstra kategorier, en lille del af tabellen.
+        /** @type {any} */ (supabase).from("roadmap_items").select("id, secondary_categories").neq("secondary_categories", "{}"),
       ]);
       if (!statsRes.ok) throw new Error(statsRes.data?.error || "Forbindelsen fejlede");
       const failed = [scoresRes, itemsRes, issuesRes, updatesRes].find((r) => r.error);

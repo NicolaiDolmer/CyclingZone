@@ -7,7 +7,8 @@
 -- en ny kategori "Teknik og udseende".
 --
 -- Stab & assistent og Bestyrelse & sponsorer udgår som nøgler. Den gamle nøgle
--- gemmes i legacy_category. Stemmer røres ikke. Idempotent.
+-- gemmes i legacy_category,
+-- medmindre rækken allerede har en ældre nøgle dér. Stemmer røres ikke. Idempotent.
 -- APPLY IKKE her: auto-migrate.yml applier post-merge (#2642).
 -- =============================================================================
 

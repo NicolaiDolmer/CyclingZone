@@ -16,6 +16,7 @@ import {
 const PLANNED_TITLE = "Eksempel på et planlagt punkt.";
 const CONFIRMED_TITLE = "Eksempel på en bekræftet fejl.";
 const IMPORTANCE = "Vigtigt for dig?";
+const IDEA = "God idé?";
 
 async function routeVotes(page, { posts = [], votes = [] } = {}) {
   await page.route("**/rest/v1/roadmap_votes*", route => {
@@ -66,18 +67,19 @@ test("fane-skift opdaterer URL'en, og et dyb-link åbner den rigtige fane", asyn
   await expect(page.getByText("Eksempel på et punkt i gang.")).toBeVisible();
 });
 
-test("Plan sender kun importance_score, og filteret skjuler et besvaret punkt ved næste besøg", async ({ page }) => {
+test("Plan stiller samme to spørgsmål som Stem, og filteret husker svaret", async ({ page }) => {
   const posts = [];
   await loggedIn(page, { posts });
   await page.goto("/roadmap");
   await expect(page.getByText("Bedømt 0 af 4")).toBeVisible();
 
   const row = page.locator("li", { hasText: PLANNED_TITLE });
+  await row.getByRole("radiogroup", { name: IDEA }).getByRole("radio", { name: "5", exact: true }).click();
+  expect(posts).toHaveLength(0);
   await row.getByRole("radiogroup", { name: IMPORTANCE }).getByRole("radio", { name: "4", exact: true }).click();
   await expect(row.getByText("Gemt")).toBeVisible();
   expect(posts).toHaveLength(1);
-  expect(posts[0]).toMatchObject({ item_id: "rm-plan-1", user_id: TEST_USER.id, importance_score: 4 });
-  expect("idea_score" in posts[0]).toBe(false);
+  expect(posts[0]).toMatchObject({ item_id: "rm-plan-1", user_id: TEST_USER.id, idea_score: 5, importance_score: 4 });
   // Tælleren falder med det samme; punktet bliver stående resten af besøget.
   await expect(page.getByText("Bedømt 1 af 4")).toBeVisible();
 });
