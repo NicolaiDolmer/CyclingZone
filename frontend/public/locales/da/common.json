@@ -52,6 +52,14 @@
     }
   },
   "sidebar": {
+    "nextDeadline": "Næste frist",
+    "searchLabel": "Søg ryttere og hold",
+    "searchSubmit": "Søg",
+    "searchEmpty": "Ingen ryttere eller hold fundet.",
+    "searchError": "Søgning utilgængelig.",
+    "searchFound": "{count} resultater",
+    "searchRider": "Rytter",
+    "searchTeam": "Hold",
     "balance": "Balance",
     "balanceTooltip": "Til rådighed er det, du kan bruge, når der er taget højde for dine førende bud og aktive autobud.",
     "division": "Division {division}",
