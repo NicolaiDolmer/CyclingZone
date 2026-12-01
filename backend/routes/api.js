@@ -541,6 +541,7 @@ import { recordIdentityEvent } from "../lib/identityTelemetry.js";
 import { aggregateAttribution } from "../lib/attributionDashboard.js";
 import { computeRetentionCohorts } from "../lib/retentionScorecard.js";
 import { buildCustomerRows, partitionSubscriptions, summarizeNps } from "../lib/growthSnapshot.js";
+import { growthSnapshotDates, unfinishedGrowthSnapshotDates } from "../lib/growthSnapshotLifecycle.js";
 import { buildSurveyResults, SEGMENT_DIMENSIONS } from "../lib/surveyResults.js";
 import { BALANCE_DRIFT_BANDS, ALARM_ELIGIBLE_METRICS, findConsecutiveBreaches, findConsecutiveTierBreaches } from "../lib/balanceDriftMetrics.js";
 import { isBotUserAgent } from "../lib/botDetection.js";
@@ -10485,7 +10486,7 @@ router.get("/admin/retention", requireAdmin, async (req, res) => {
 // ── Samlet vækst-dashboard (#3196, ejer-direktiv 31/7 — subsumerer #2089) ────
 // growth_metric_snapshots er service_role-only (RLS uden policies, se
 // database/2026-08-03-growth-snapshots-3196.sql) — disse tre endpoints er den
-// ENESTE dør ind til historikken/kunde-/NPS-data. Skrives dagligt af
+// ENESTE dør ind til historikken/kunde-/NPS-data. Skrives af
 // backend/cron.js runGrowthSnapshotCron + backfilles én gang af
 // backend/scripts/backfill-growth-snapshots.js.
 
@@ -10498,7 +10499,9 @@ router.get("/admin/growth/snapshots", requireAdmin, async (req, res) => {
   try {
     const daysParam = parseInt(req.query.days, 10);
     const days = [7, 30, 90].includes(daysParam) ? daysParam : 30;
-    const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    const now = new Date();
+    const { today } = growthSnapshotDates(now);
+    const since = new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
 
     const { data, error } = await supabase
       .from("growth_metric_snapshots")
@@ -10507,7 +10510,13 @@ router.get("/admin/growth/snapshots", requireAdmin, async (req, res) => {
       .order("snapshot_date", { ascending: true });
     if (error) throw error;
 
-    res.json({ days, snapshots: data || [] });
+    const snapshots = data || [];
+    res.json({
+      days,
+      todayUtc: today,
+      snapshots,
+      unfinishedDates: unfinishedGrowthSnapshotDates(snapshots, since, today),
+    });
   } catch (error) {
     captureException(error);
     res.status(500).json({ error: error.message || "Kunne ikke hente vækst-snapshots" });

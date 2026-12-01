@@ -134,6 +134,7 @@ import {
   CRON_MONITOR_15MIN,
   CRON_MONITOR_30MIN,
   CRON_MONITOR_60MIN,
+  CRON_MONITOR_GROWTH_SNAPSHOT,
   CRON_MONITOR_24H,
   CRON_MONITOR_SUNDAY_VALUE,
   CRON_MONITOR_SUNDAY_START,
@@ -146,6 +147,7 @@ import {
 } from "./lib/cronMonitorRegistry.js";
 // #6858 — job med fast tidspunkt planlaegges efter dansk vaegur, ikke fra proces-start.
 import { startWallClockSchedule, DEPLOY_OVERLAP_GRACE_MS } from "./lib/wallClockScheduler.js";
+import { growthSnapshotDates, runGrowthSnapshotTick, unfinishedGrowthSnapshotDates } from "./lib/growthSnapshotLifecycle.js";
 import { createSupabaseFetchWithRetry } from "./lib/supabaseFetchRetry.js";
 const __envdir = dirname(fileURLToPath(import.meta.url));
 // cron.js ligger i backend/-roden: ".env" er backend/.env (som server.js). "../.env" pegede
@@ -1426,21 +1428,24 @@ async function runIdentityEventsRetentionCron() {
   }
 }
 
-// ─── Vækst-snapshot (#3196, ejer-direktiv 31/7 — samlet vækst-dashboard) ─────
-// Skriver dagens DAU/WAU/MAU/D1/D7/D30/abonnement/LTV/NPS-snapshot til
-// growth_metric_snapshots (database/2026-08-03-growth-snapshots-3196.sql), så
-// admin-dashboardet kan tegne trends over 7/30/90 dage i stedet for kun "lige
-// nu". UPSERT på snapshot_date i selve SQL-funktionen → idempotent, tryg selvom
-// tick'et løber flere gange samme dag (fx ved en deploy-genstart). Historik
-// FØR denne feature backfilles separat, én gang, via
-// backend/scripts/backfill-growth-snapshots.js (ikke en del af cron'en — et
-// engangs-script skal ikke risikere at genkøre en tung loop ved hvert boot).
+// Compute today's open row and finalize the previous UTC day if needed.
 async function runGrowthSnapshotCron() {
-  const { error } = await supabase.rpc("compute_daily_growth_snapshot");
-  if (error) {
-    console.error("  ❌ growth-snapshot fejlede:", error.message);
-    sentryCapture(error, { tags: { cron: "growth snapshot" } });
-  }
+  const now = new Date();
+  await runGrowthSnapshotTick({ supabase, now });
+
+  // Check recently closed dates once per day, independently of dashboard traffic.
+  if (now.getUTCHours() !== 0) return;
+  const { today } = growthSnapshotDates(now);
+  const since = new Date(now.getTime() - 7 * 86_400_000).toISOString().slice(0, 10);
+  const { data, error } = await supabase
+    .from("growth_metric_snapshots")
+    .select("snapshot_date, generated_at")
+    .gte("snapshot_date", since)
+    .lt("snapshot_date", today);
+  if (error) throw new Error(`Growth snapshot UTC-day check: ${error.message}`);
+
+  const unfinished = unfinishedGrowthSnapshotDates(data ?? [], since, today);
+  if (unfinished.length) console.warn("Growth snapshot UTC-day check: unfinished dates", unfinished.join(", "));
 }
 
 // ─── Balance-drift-vagt (#2414) ───────────────────────────────────────────────
@@ -2225,13 +2230,11 @@ export function startCron() {
     24 * 60 * 60 * 1000
   );
 
-  // Every 24 hours: vækst-snapshot (#3196) — DAU/WAU/MAU/D1/D7/D30/abonnement/
-  // LTV/NPS til growth_metric_snapshots, til admin-vækst-dashboardets trends.
-  // Idempotent upsert på snapshot_date → tryg selvom tick'et løber flere gange
-  // samme dag (fx ved en deploy-genstart).
-  setInterval(
-    trackedTick("growth snapshot", monitorCron("growth-snapshot", runGrowthSnapshotCron, CRON_MONITOR_24H)),
-    24 * 60 * 60 * 1000
+  // #8975: 00:05 UTC closes yesterday; later hourly slots refresh today.
+  startWallClockSchedule(
+    trackedTick("growth snapshot", monitorCron("growth-snapshot", runGrowthSnapshotCron, CRON_MONITOR_GROWTH_SNAPSHOT)),
+    CRON_MONITOR_GROWTH_SNAPSHOT.wallClock,
+    { label: "growth-snapshot", shouldStop: isCronSchedulingStopped }
   );
 
   // Every 24 hours: ownership-invariant-vagt (#2647) — daglig READ-ONLY safety-net
@@ -2518,14 +2521,8 @@ export function startCron() {
   // #3138: idempotent upsert på dedup-nøgle + tavs skip før migration — boot-run
   // gør 24h-monitoren ærlig uden risiko for dubletter eller støj.
   trackedTick("fairplay scoring-sweep", runFairplayScoringCron)();
-  // #4644 — de to sidste 24h-jobs uden boot-run, målt reelt døde (growth-
-  // snapshot sporadisk siden 2/8, global-rank-weekly kun ét distinct captured_at
-  // siden 12/8): setInterval(24h) nulstilles ved hvert deploy, og backend
-  // deployer typisk flere gange dagligt. Begge sikre at boot-runne: growth-
-  // snapshot UPSERT'er på snapshot_date (database/2026-09-02-growth-snapshot-
-  // paying-only-4636.sql), global-rank-weekly no-op'er selv medmindre >= 7 dage
-  // er gået siden seneste snapshot (database/2026-07-17-global-rank.sql) —
-  // ingen af dem kan lave dubletter ved et boot-run lige efter et normalt tick.
+  // #8975: recover yesterday if needed and refresh the current UTC day at boot.
+  // #4644: the rank snapshot skips boot unless the last one is at least a week old.
   trackedTick("growth snapshot", runGrowthSnapshotCron)();
   trackedTick("global rank weekly snapshot", runGlobalRankWeeklySnapshotCron)();
   trackedTick("champion-titles", () => runChampionTitlesTick({ supabase, now: new Date() }))(); // #7824 boot-run: idempotent pr. sæson

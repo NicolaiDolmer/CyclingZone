@@ -245,6 +245,10 @@ Navnene her er **bindende**. Bruger et dashboard, et script eller en issue-komme
 
 ### 4a. Aktivitet
 
+**Vækstoversigtens dagsrækker (#8975).** Jobbet beregner dagens foreløbige UTC-række ved boot og hver time ved minut 05. Kl. 00.05 UTC afsluttes gårsdagen, og boot indhenter et manglende snapshot eller en åben række fra den nye livscyklus. Allerede afsluttede rækker og ældre, eksisterende snapshots fra før livscyklussen bevares. Adminfladen viser dagens beregningstid i UTC og advarer om manglende rækker eller beregninger fra før døgnets udløb i det valgte interval. Ved døgnskiftet logger jobbet også en advarsel for uafsluttede datoer i den seneste uge.
+
+**Historisk rekonstruktion.** Tidsstemplede `player_events` kan genberegnes, hvor de er bevaret. `users.last_seen` gemmer kun seneste kontakt, så presence uden et bevaret event kan gå tabt, også hvis den overskrives kort efter midnat, før jobbet kører. En genberegning efter døgnets udløb betyder, at perioden er lukket for almindelige opdateringer. Den er ikke en garanti for fuld historisk dækning. Feltet kan også påvirke de rullende aktivitets- og retentionstal. En bred historisk backfill kræver en separat vurdering og ejerbeslutning.
+
 **Kanonisk aktivitet** er en union af alle kilder, ikke `player_events` alene (7/9-audit, `docs/audits/launch-cohort-dropoff-2026-09-07.md`):
 
 ```
@@ -333,7 +337,7 @@ Alt herunder er noget der **aktivt gør et tal forkert i dag**. Læs listen før
 | 4 | **GA4 Enhanced Measurement er uverificeret** | Appen er en SPA uden manuel `page_view`-wiring. Er "Page changes based on browser history events" slået FRA i GA4-admin, får vi tavst 1 pageview pr. session. Ingen fejl, ingen advarsel, bare forkerte tal | ❓ kun ejeren kan tjekke det (GA4-admin, ingen MCP). Røgtest: åbn sitet, klik gennem 3-4 sider, se om GA4 Realtime tæller op |
 | 5 | **Vercel Web Analytics svarer 404** | Ingen programmatisk adgang til sidevisningerne. Ejer siger integrationen er tændt | ❓ målt 27/8, 30/8 og 8/9. Årsag ukendt (plan eller scope) |
 | 6 | **LTV bruger forkert halvårspris** | 26500 øre i koden mod faktisk 21200. LTV-kolonnen i `/admin/growth` er systematisk for høj | 📄 [#5051](https://github.com/NicolaiDolmer/CyclingZone/issues/5051) oprettet 8/9. Tre steder: `growthSnapshot.js:18` plus to SQL-migrationer |
-| 7 | **`/admin/growth` opdateres ikke automatisk** | Dashboardet kan vise forældede tal uden at sige det | 📄 [#3453](https://github.com/NicolaiDolmer/CyclingZone/issues/3453). Snapshot-cron'en kører dagligt (`compute_daily_growth_snapshot`), men fladen har ikke en synlig friskheds-markør |
+| 7 | **`/admin/growth` opdateres ikke automatisk** | Dashboardet kan vise forældede tal uden at sige det | 📄 [#3453](https://github.com/NicolaiDolmer/CyclingZone/issues/3453). §4a beskriver UTC-planen og friskhedsmarkeringen for vækstoversigten |
 | 8 | **`users.browser_language` er næsten tom** | ✅ målt 8/9: 4 af 263 rækker udfyldt. Kolonnen kom 3/9 og skrives KUN af `handle_new_user()` ved nye signups | 📄 [#4811](https://github.com/NicolaiDolmer/CyclingZone/issues/4811). Konsistent med kolonnens alder, ikke nødvendigvis en fejl. Sprogfordeling for eksisterende brugere skal tages fra `users.language`, ikke herfra |
 | 9 | **Sprint-metrics-snapshottet kører ikke** | `.github/workflows/sprint-metrics-snapshot.yml.disabled`. Der findes ingen automatisk historik på DAU/WAU/MAU ud over `growth_metric_snapshots` | 📄 bevidst deaktiveret. `backend/scripts/snapshot-sprint-metrics.mjs` findes og kan køres manuelt |
 | 10 | **PostHog-projektet er tomt** | 0 events nogensinde. Ethvert PostHog-tal er indtil videre ikke-eksisterende, ikke lavt | ❓ SDK'et er wiret (variant A, §1a); ingestion starter først når `VITE_POSTHOG_KEY` er sat i Vercel ([#4321](https://github.com/NicolaiDolmer/CyclingZone/issues/4321)) |
