@@ -213,6 +213,10 @@ Når en bug i prod viser sig at være indført af en merget PR: sæt label `esca
 
 ## Sådan samarbejder vi via issues
 
+### Åbne spørgsmål til ejeren (ejer 1/12, #8944)
+
+Hvert åbent spørgsmål får labelen `needs-decision` på sit issue. Dirigenten viser listen dagligt og stiller spørgsmålene i dirigent-chatten, ét ad gangen. Ejeren skal aldrig ind på GitHub. Liste: `gh issue list --label needs-decision --state open`.
+
 ### Manus-dispatch uden copy-paste
 
 Den anbefalede arbejdsgang er nu beskrevet i [`docs/AGENT_DISPATCH.md`](AGENT_DISPATCH.md). Kort fortalt skriver brugeren korte kommandoer som `Prepare #327`, `Dispatch #327`, `Review agent queue` eller `Block #328 pending #327`. Manus omsætter derefter beslutningen til GitHub issue-comments, labels og handoff, så Claude/Codex læser GitHub i stedet for lange videresendte chatbeskeder.
