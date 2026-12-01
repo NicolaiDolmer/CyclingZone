@@ -21,10 +21,26 @@ test('explicit flags retain live/off, beta, dormant and missing-key rules', () =
 });
 
 test('notes match whole existing keys, without duplicates or arbitrary substrings', () => {
-  const rows = evaluateProduction([{ id: 'a', state: 'building', flag: 'feature_a', note: 'feature_a and `feature_b`; removed_key; prefix_feature_c_suffix' }], [
+  const rows = evaluateProduction([{ id: 'a', state: 'building', note: 'feature_a and `feature_b`; removed_key; prefix_feature_c_suffix' }], [
     { key: 'feature_a', value: 'off' }, { key: 'feature_b', value: 'on' }, { key: 'feature_c', value: 'on' },
   ]);
   assert.deepEqual(rows.map(r => [r.flag, r.level]), [['feature_a', 'OK'], ['feature_b', 'FAIL']]);
+});
+
+test('a structured flag does not assign its feature state to note dependencies or dates', () => {
+  const rows = evaluateProduction([{ id: 'week-plan', state: 'building', flag: 'week_plan', note: 'Requires training_page; effective_from is the start date.' }], [
+    { key: 'week_plan', value: 'beta' }, { key: 'training_page', value: 'on' }, { key: 'effective_from', value: '2026-11-22' },
+  ]);
+  assert.deepEqual(rows.map(r => [r.flag, r.level]), [['week_plan', 'OK']]);
+});
+
+test('note-only contacts exclude model/date settings and respect explicit kill-switch state', () => {
+  const entry = { id: 'mail', state: 'live', note: 'Model model_key = version-name; effective_from is a date. send_enabled=false is an operational kill switch.' };
+  const config = [{ key: 'model_key', value: 'version-name' }, { key: 'effective_from', value: '2026-11-22' }, { key: 'send_enabled', value: 'off' }];
+  assert.deepEqual(evaluateProduction([entry], config).map(r => [r.flag, r.level]), [['send_enabled', 'OK']]);
+  assert.equal(evaluateProduction([entry], [{ key: 'send_enabled', value: true }])[0].level, 'FAIL');
+  assert.equal(evaluateProduction([entry], [])[0].level, 'OK');
+  assert.equal(evaluateProduction([{ ...entry, note: 'send_enabled=on' }], [])[0].level, 'FAIL');
 });
 
 test('read uses only GET, paginates deterministically and never returns partial data on error', async () => {

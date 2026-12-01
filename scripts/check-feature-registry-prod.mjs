@@ -9,19 +9,45 @@ import { evaluateFlags, normalizeFlagValue } from './check-feature-registry-flag
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
+function switchValue(value) {
+  if (value === 'on' || value === 'true') return 'on';
+  if (value === 'off' || value === 'false') return 'off';
+  return value === 'beta' ? 'beta' : null;
+}
+
 export function evaluateProduction(entries, config) {
   const values = new Map(config.map(row => [row.key, normalizeFlagValue(row.value)]));
-  const contacts = [];
+  const rows = [];
   for (const entry of entries) {
-    const keys = new Set(entry.flag ? [entry.flag] : []);
-    // Whole identifiers only: prose, removed code constants and partial key
-    // matches must not manufacture a production contact.
-    for (const token of (entry.note || '').matchAll(/\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b/g)) {
-      if (values.has(token[0])) keys.add(token[0]);
+    // The structured flag is authoritative. Other keys in its note may be
+    // dependencies or dates, and do not inherit this feature's state.
+    if (entry.flag) {
+      rows.push(...evaluateFlags([entry], values));
+      continue;
     }
-    for (const flag of keys) contacts.push({ ...entry, flag });
+    const assigned = new Map();
+    for (const match of (entry.note || '').matchAll(/\b([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+)\s*=\s*(on|off|true|false|beta)\b/gi)) {
+      assigned.set(match[1], switchValue(normalizeFlagValue(match[2])));
+    }
+    const keys = new Set(assigned.keys());
+    // Note-only switches close the historical omission. Model names, dates
+    // and numeric settings are configuration, not boolean feature contacts.
+    for (const token of (entry.note || '').matchAll(/\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b/g)) {
+      if (switchValue(values.get(token[0]))) keys.add(token[0]);
+    }
+    for (const flag of keys) {
+      if (!assigned.has(flag)) {
+        rows.push(...evaluateFlags([{ ...entry, flag }], values));
+        continue;
+      }
+      // An explicitly documented operational kill switch has its own state.
+      // A deliberately absent note-only contact is off by the registry contract.
+      const actual = values.has(flag) ? switchValue(values.get(flag)) : 'off';
+      const matches = actual === assigned.get(flag);
+      rows.push({ id: entry.id, flag, state: entry.state, value: values.get(flag) ?? '', level: matches ? 'OK' : 'FAIL', reason: matches ? '' : 'explicit note contact value does not match production' });
+    }
   }
-  return evaluateFlags(contacts, values);
+  return rows;
 }
 
 export async function readConfig({ url, key, fetchImpl = fetch }) {
