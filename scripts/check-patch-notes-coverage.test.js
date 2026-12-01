@@ -13,6 +13,12 @@ const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
+test("#8961 marketing/lib runtime cannot bypass coverage", () => {
+  assert.equal(isUserFacingFile("marketing/lib/t.ts"), true);
+  assert.equal(evaluate({changedFiles: ["marketing/lib/t.ts"], prBody: ""}).flagged, true);
+  assert.equal(isUserFacingFile("marketing/lib/attribution.test.ts"), false);
+});
+
 test("#8961 covers backend runtime, marketing and non-code frontend assets", () => {
   for (const file of ["backend/lib/aiTeamFrozenState8614.js", "backend/api/flags.js", "backend/cron.js",
     "marketing/src/pages/index.astro", "marketing/public/hero.webp", "frontend/public/favicon.svg", "frontend/src/data/config.json"]) {

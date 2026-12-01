@@ -11,7 +11,7 @@ const PATCH_NOTES_DATA_FILE = "frontend/src/data/patchNotes.js";
 const PATCH_NOTES_FRAGMENT = /^frontend\/src\/data\/patch-notes\/pending\/[^/]+\.json$/;
 const NON_RUNTIME = /(?:^|\/)(?:__tests__|__fixtures__|tests?|fixtures|e2e)(?:\/|$)|\.(?:test|spec)\.[^/]+$|\.d\.[cm]?ts$/i;
 const BACKEND_RUNTIME = /^backend\/(?:(?:lib|api|routes|services|middleware|utils|config|locales)\/|[^/]+\.[cm]?[jt]s$)/;
-const MARKETING_RUNTIME = /^marketing\/(?:(?:src|public|app|pages|components|styles|locales)\/|[^/]+\.(?:html|css|[cm]?[jt]sx?|astro)$)/;
+const MARKETING_RUNTIME = /^marketing\/(?:(?:src|public|app|pages|components|lib|styles|locales)\/|[^/]+\.(?:html|css|[cm]?[jt]sx?|astro)$)/;
 
 function isUserFacingFile(file) {
   if (PATCH_NOTES_FRAGMENT.test(file)) return false;
