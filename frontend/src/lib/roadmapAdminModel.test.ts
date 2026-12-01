@@ -7,7 +7,7 @@ import {
   tabRows, filterItems, filterIssueRows, sortRows, nextSort, tabCounts, dontKnowTotal,
   parseVotePayload, voterDivisions, filterVotes, itemPoints, categoryPoints, plottable, chartRows, categoryOf,
   ROADMAP_CATEGORIES, categoryLabel, isCategoryKey, totalScore, patchRows,
-  mergeCategories, bubbleRadius, coincidentIndex, votesForItems, distinctVoters, CHART_SCOPES, SCORE_MIN, SCORE_MAX, UNKNOWN_DIVISION,
+  mergeCategories, bubbleRadius, withMinVotes, CHART_MIN_VOTES, coincidentIndex, votesForItems, distinctVoters, CHART_SCOPES, SCORE_MIN, SCORE_MAX, UNKNOWN_DIVISION,
 } from "./roadmapAdminModel.ts";
 
 const row = (over = {}) => ({ item_id: "a", status: "planned", title_en: "A", title_da: "A", votes: 10,
@@ -301,6 +301,13 @@ test("categoryPoints uden stemme-rækker vægter viewets snit med antal stemmer"
     row({ item_id: "b", category: "training", avg_importance: 2, avg_idea: 2, votes: 1, idea_votes: 1 })];
   const [c] = categoryPoints(rows, null);
   assert.deepEqual([c.y, c.x, c.voters], [5, 4, 4]);
+});
+
+test("withMinVotes: kun punkter med mindst 10 stemmer (#8969)", () => {
+  const rows = [row({ item_id: "a", votes: 9 }), row({ item_id: "b", votes: 10 }),
+    row({ item_id: "c", votes: "25" }), row({ item_id: "d", votes: null })];
+  assert.deepEqual(withMinVotes(rows, CHART_MIN_VOTES).map((r) => r.item_id), ["b", "c"]);
+  assert.equal(withMinVotes(rows, 0).length, 4);
 });
 
 test("chartRows og categoryOf", () => {

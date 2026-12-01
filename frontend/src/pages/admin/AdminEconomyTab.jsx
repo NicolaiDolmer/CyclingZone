@@ -7,6 +7,7 @@ import AdminSection from "../../components/admin/shared/AdminSection";
 import AdminMessageBanner from "../../components/admin/shared/AdminMessageBanner";
 import { adminErrorMessage, readAdminJson, useAdminAuth } from "../../components/admin/shared/useAdminAuth";
 import { apiFetch } from "../../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej; readAdminJson tager begge former
+import { splitPrizeSettlements } from "../../lib/adminPrizeSettlements.ts";
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -24,8 +25,8 @@ export default function AdminEconomyTab() {
   const [balAmount, setBalAmount] = useState("");
   const [balReason, setBalReason] = useState("");
   const [prizePayoutSeason, setPrizePayoutSeason] = useState("");
-  const [prizePreview, setPrizePreview] = useState(null);
-  const [prizePayResult, setPrizePayResult] = useState(null);
+  const [prizePreview, setPrizePreview] = useState(/** @type {any} */ (null));
+  const [prizePayResult, setPrizePayResult] = useState(/** @type {any} */ (null));
   const [loading, setLoading] = useState({});
 
   function setLoad(k, v) { setLoading(l => ({ ...l, [k]: v })); }
@@ -120,7 +121,11 @@ export default function AdminEconomyTab() {
     const pendingRaces = prizePreview?.pending_payment?.length ?? 0;
     const pendingTotal = prizePreview?.total_pending ?? 0;
     if (pendingRaces === 0) { showMsg("❌ Ingen udestående præmier — kør forhåndsvisning først", "error"); return; }
-    if (!confirm(`Udbetal ${pendingTotal.toLocaleString("da-DK")} CZ$ i præmiepenge til hold på tværs af ${pendingRaces} løb?\n\nDette krediterer holdenes balance med det samme og kan ikke fortrydes.`)) return;
+    const { paying, zeroCash } = splitPrizeSettlements(prizePreview?.pending_payment);
+    const question = paying.length > 0
+      ? `Udbetal ${pendingTotal.toLocaleString("da-DK")} CZ$ i præmiepenge til hold på tværs af ${paying.length} løb?\n\nDette krediterer holdenes balance med det samme og kan ikke fortrydes.`
+      : `Luk ${zeroCash.length} løb uden udbetaling?`;
+    if (!confirm(question)) return;
     setLoad("prize_pay", true);
     try {
       const res = await apiFetch(`${API}/api/admin/pay-prizes-to-date`, {
@@ -131,7 +136,7 @@ export default function AdminEconomyTab() {
       if (res.ok) {
         setPrizePayResult(data);
         setPrizePreview(null);
-        showMsg(`✅ ${data.races_paid} løb betalt — i alt ${data.total_paid.toLocaleString("da-DK")} CZ$`);
+        showMsg(`✅ ${splitPrizeSettlements(data.by_race).paying.length} løb betalt — i alt ${data.total_paid.toLocaleString("da-DK")} CZ$`);
       } else {
         showMsg(`❌ ${adminErrorMessage(data, res)}`, "error");
       }
@@ -418,19 +423,26 @@ export default function AdminEconomyTab() {
             {prizePreview.pending_payment.length > 0 && (
               <div className="bg-cz-accent/10 border border-cz-accent/30 rounded-cz px-4 py-3 text-xs space-y-2">
                 <p className="text-cz-accent-t font-semibold">
-                  Udestående præmier — {prizePreview.pending_payment.length} løb · i alt {prizePreview.total_pending.toLocaleString("da-DK")} CZ$
+                  Udestående præmier — {splitPrizeSettlements(prizePreview.pending_payment).paying.length} løb · i alt {prizePreview.total_pending.toLocaleString("da-DK")} CZ$
                 </p>
                 <div className="space-y-1">
-                  {prizePreview.pending_payment.map(r => (
+                  {splitPrizeSettlements(prizePreview.pending_payment).paying.map(r => (
                     <div key={r.race_id} className="flex justify-between text-cz-accent-t">
                       <span>{r.race_name}</span>
                       <span className="font-mono">{r.total_prize.toLocaleString("da-DK")} CZ$</span>
                     </div>
                   ))}
                 </div>
+                {splitPrizeSettlements(prizePreview.pending_payment).zeroCash.length > 0 && (
+                  <p className="text-cz-3">
+                    Derudover lukkes {splitPrizeSettlements(prizePreview.pending_payment).zeroCash.length} løb uden udbetaling (se advarslerne).
+                  </p>
+                )}
                 <button onClick={handlePayPrizes} disabled={loading.prize_pay}
                   className="mt-2 px-4 py-2 bg-cz-accent text-white rounded-cz text-sm font-medium hover:bg-cz-accent/80 disabled:opacity-50 transition-all">
-                  {loading.prize_pay ? "Udbetaler..." : `Udbetal ${prizePreview.total_pending.toLocaleString("da-DK")} CZ$ til alle hold`}
+                  {loading.prize_pay ? "Udbetaler..." : prizePreview.total_pending > 0
+                    ? `Udbetal ${prizePreview.total_pending.toLocaleString("da-DK")} CZ$ til alle hold`
+                    : "Luk løbene uden udbetaling"}
                 </button>
               </div>
             )}
@@ -465,9 +477,9 @@ export default function AdminEconomyTab() {
         {prizePayResult && (
           <div className="bg-cz-success-bg border border-cz-success/30 rounded-cz px-4 py-3 text-xs space-y-1">
             <p className="text-cz-success font-semibold">
-              Udbetaling gennemført — {prizePayResult.races_paid} løb · {prizePayResult.total_paid.toLocaleString("da-DK")} CZ$
+              Udbetaling gennemført — {splitPrizeSettlements(prizePayResult.by_race).paying.length} løb · {prizePayResult.total_paid.toLocaleString("da-DK")} CZ$
             </p>
-            {prizePayResult.by_race?.map(r => (
+            {splitPrizeSettlements(prizePayResult.by_race).paying.map(r => (
               <div key={r.race_name} className="flex justify-between text-cz-success">
                 <span>{r.race_name}</span>
                 <span className="font-mono">{r.total_prize.toLocaleString("da-DK")} CZ$</span>

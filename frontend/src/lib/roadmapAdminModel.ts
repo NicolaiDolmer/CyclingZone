@@ -643,6 +643,15 @@ export const CHART_SCOPES: { key: ChartScope; label: string }[] = [
   { key: "planned", label: "Planlagt" },
 ];
 
+// #8969 (ejer 30/11): grafen kan nøjes med punkter, der har fået mindst 10
+// stemmer. Tærsklen gælder punktets stemmer i alt, ikke kun de filtrerede
+// managere, så et punkt ikke falder ud, blot fordi man vælger en division.
+export const CHART_MIN_VOTES = 10;
+
+export function withMinVotes<T extends ScoreRow>(rows: T[], minVotes: number): T[] {
+  return minVotes > 0 ? rows.filter((r) => (num(r.votes) ?? 0) >= minVotes) : rows;
+}
+
 export function chartRows<T extends ScoreRow>(rows: T[], scope: ChartScope | string): T[] {
   if (scope === "ideas") return rows.filter((r) => r.status === "active");
   if (scope === "planned") return rows.filter((r) => r.status === "planned");
