@@ -63,14 +63,14 @@
     "nextAcademyIntake": "Prochain recrutement de l'académie : {when}"
   },
   "seasonStart": {
-    "title": "Saison {number} : c'est parti",
+    "title": "Liste des tâches de la saison {number}",
     "dismissAria": "Fermer le guide de début de saison",
     "done": "Terminé",
     "progress": "{done} décisions prises sur {total}",
     "items": {
       "squad": {
         "title": "Constitue ton effectif",
-        "desc": "La plupart des équipes démarrent une saison avec un effectif trop court. Enchéris dans les enchères en direct pour combler les trous."
+        "desc": "Réunissez {target} coureurs seniors pour terminer cette tâche. Cherchez des coureurs aux enchères."
       },
       "training": {
         "title": "Fixe le plan d'entraînement",
@@ -493,8 +493,8 @@
     "dismissAria": "Masquer"
   },
   "onboardingComplete": {
-    "title": "Tu es prêt. Les bases sont acquises",
-    "body": "Les quatre étapes sont faites. Construis maintenant ton équipe sur les prochaines saisons : atteins les objectifs de la direction et vise la promotion.",
+    "title": "Initiation des nouveaux managers terminée",
+    "body": "Vous avez terminé les quatre étapes de l’initiation. Visez maintenant les objectifs du conseil et la promotion.",
     "nextLinks": {
       "board": {
         "label": "Direction",

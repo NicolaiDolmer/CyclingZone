@@ -149,3 +149,12 @@ test("resolveBoardStartItem: available:false uden reason (ukendt/manglende) → 
     { to: "/board", done: false },
   );
 });
+
+test("#8982 the squad checklist exposes the same target it uses for completion", () => {
+  const [standard] = buildSeasonStartItems({ squadCount: 17 });
+  assert.equal(standard.target, 18);
+  assert.equal(standard.done, false);
+  const [custom] = buildSeasonStartItems({ squadCount: 16, squadTarget: 16 });
+  assert.equal(custom.target, 16);
+  assert.equal(custom.done, true);
+});
