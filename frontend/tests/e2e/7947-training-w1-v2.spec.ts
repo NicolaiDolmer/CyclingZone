@@ -23,7 +23,7 @@ async function shot(page: import("@playwright/test").Page, testInfo: import("@pl
   await testInfo.attach(name, { path: file, contentType: "image/png" });
 }
 
-async function setup(page: import("@playwright/test").Page, flags: Record<string, boolean>, programsExtra: Record<string, unknown> = {}) {
+async function setup(page: import("@playwright/test").Page, flags: Record<string, boolean>, programsExtra: Record<string, unknown> = {}, language = "en") {
   const writes: { method: string; path: string; body: Record<string, unknown> }[] = [];
   await stabilizePage(page);
   await page.clock.setFixedTime(new Date("2026-11-23T12:00:00Z"));
@@ -61,9 +61,35 @@ async function setup(page: import("@playwright/test").Page, flags: Record<string
     return json(route, { ok: true, groups });
   });
   await login(page);
-  await page.addInitScript(() => window.localStorage.setItem("cz_lang", "en"));
+  await page.addInitScript((locale) => window.localStorage.setItem("cz_lang", locale), language);
   return writes;
 }
+
+test("W1 v2: the Train now explanation follows the action", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await setup(page, { training_w1_v2: true }, {}, "da");
+  await page.route("**/api/training/train-now**", (route) => json(route, {
+    enabled: true, available: true, locked: false, settled: false, instant: true,
+    tickDate: "2026-11-23", todayRaces: [], shortRaces: [],
+  }));
+  const action = page.getByRole("button", { name: "Træn nu", exact: true });
+  const note = page.getByTestId("training-train-now-note");
+
+  await page.goto("/training?tab=today");
+  await expect(action).toBeVisible();
+  await expect(note).toBeVisible();
+
+  await page.getByRole("tab", { name: "Program", exact: true }).click();
+  await expect(page.getByTestId("program-w1")).toBeVisible();
+  await expect(page.getByText("Løbsdag 1", { exact: true }).first()).toBeVisible();
+  await expect(action).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("program.png"), animations: "disabled" });
+  await expect(note).toHaveCount(0, { timeout: 1_000 });
+
+  await page.getByRole("tab", { name: /^I dag/ }).click();
+  await expect(action).toBeVisible();
+  await expect(note).toBeVisible();
+});
 
 test("W1 v2: the week fills Program, effort sits under each pass and Save plan sends it", async ({ page }, testInfo) => {
   test.setTimeout(120_000);

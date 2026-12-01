@@ -1788,7 +1788,13 @@ export default function TrainingPage() {
   // står "Run now" i overblikkets statuscelle; telefonens overblik (compact og
   // chips) har ingen statuscelle, så knappen står dér ved siden af guld-knappen
   // i samme række (ingen ekstra højde, CodeRabbit på #5564).
-  const runNowBesidePrimary = overviewVariant !== "desktop" && runnable && primaryAction.kind === "setDays";
+  const showHeaderTrainingActions = !(programR5 && activeTab === "weekplan");
+  const showSecondaryRunNow = runnable && primaryAction.kind === "setDays";
+  const runNowBesidePrimary = overviewVariant !== "desktop" && showSecondaryRunNow;
+  const runNowInOverview = overviewVariant === "desktop" && activeTab === "today" && !trainingR5 && showSecondaryRunNow;
+  const showTrainNowExplanation = runNowInOverview || (
+    showHeaderTrainingActions && (primaryAction.kind === "run" || runNowBesidePrimary)
+  );
   // #2819/#5485: tour-ankeret sidder på det tryk der KØRER dagen (tourTarget).
   // Wrapper-span frem for data-tour på <Button>, så ankeret overlever uanset om
   // Button videresender data-*.
@@ -1849,7 +1855,7 @@ export default function TrainingPage() {
           </div>
         )}
       </div>
-      {runnable && primaryAction.kind === "setDays" && (
+      {runNowInOverview && (
         <span data-tour={tourAnchor("runNow")} className="inline-flex flex-none">
           <Button
             type="button"
@@ -2580,11 +2586,11 @@ export default function TrainingPage() {
         // bredde under sidehovedet (44 px tryk-mål), ellers her. "Get
         // suggestions from the assistant" er flyttet til tabellens
         // værktøjslinje, så sidehovedet kun bærer den ene handling.
-        actions={programR5 && activeTab === "weekplan" ? <span ref={setProgramR5Actions} /> : isMobile ? null : primaryButton}
+        actions={showHeaderTrainingActions ? (isMobile ? null : primaryButton) : <span ref={setProgramR5Actions} />}
       />
 
-      {isMobile && !(programR5 && activeTab === "weekplan") && primaryButton}
-      <TrainNowNote status={trainNow.status} result={trainNow.result} error={trainNow.error} bonusOn={bonusSwitchOn} className="mb-3" />
+      {isMobile && showHeaderTrainingActions && primaryButton}
+      <TrainNowNote status={trainNow.status} result={trainNow.result} error={trainNow.error} bonusOn={bonusSwitchOn} showExplanation={showTrainNowExplanation} className="mb-3" />
       {trainNowMomentOpen && <Suspense fallback={null}><TrainNowMoment open onClose={() => setTrainNowMomentOpen(false)}
         onOpenReport={() => { setTrainNowMomentOpen(false); setReportKey((k) => k + 1); setTab("report"); }} runs={receiptRuns} roster={riders}
         seasonYear={seasonYear} tickDate={trainNow.status.tickDate} result={trainNow.result} /></Suspense>}
