@@ -530,7 +530,7 @@ function SidebarContent({ nextDeadline, onNav, navigate, team, balance, marketBa
         {lockActiveGroup && !isAnonymous && (
           <>
             {nextDeadline && (
-              <Link to={"/races/" + nextDeadline.id + "#selection"} onClick={onNav}
+              <Link to={`/races/${nextDeadline.id}#selection`} onClick={onNav}
                 className="mx-2 mb-2 flex items-start gap-2.5 rounded-cz border border-cz-sidebar-border px-3 py-2 text-sm text-cz-sidebar-1 hover:bg-cz-sidebar-hover">
                 <ClockIcon size={16} className="mt-0.5 shrink-0" />
                 <span className="min-w-0">
