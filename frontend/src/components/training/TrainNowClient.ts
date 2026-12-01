@@ -8,6 +8,7 @@ import { authHeaders } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiFetch.ts";
 import {
   TRAIN_NOW_OFF, parseTrainNowStatus, parseShortRaces, trainNowPressDropped, trainNowPressLanded,
+  trainNowConfirmIds, trainNowShortRacesToAsk,
   type TrainNowPressResult, type TrainNowStatus,
 } from "./TrainNowState.ts";
 
@@ -19,8 +20,12 @@ export const TRAIN_NOW_STATUS_TIMEOUT_MS = 8_000;
 // #7982: after a dropped-but-landed press, refresh the page again at these delays,
 // so form, fatigue and the receipt catch up once the server's training finishes.
 export const TRAIN_NOW_DROP_FOLLOW_UP_MS = [15_000, 45_000] as const;
+// #8933 (review): the cannot-start list a press sends is at most this old; older, the check runs again.
+export const TRAIN_NOW_CHECK_MAX_AGE_MS = 15_000;
+const trainNowClock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
-export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> | void } = {}) {
+// `now` (#8936 review): an injectable monotonic clock, so tests control the check's age.
+export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: () => Promise<unknown> | void; now?: () => number } = {}) {
   const [status, setStatus] = useState<TrainNowStatus>(TRAIN_NOW_OFF);
   const [result, setResult] = useState<TrainNowPressResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,16 +36,38 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
   // Then "locked" is not a finish line. Otherwise a lock that appears while we wait
   // is a competing press (another tab) that completed: stop and show it.
   const heldWhileLocked = useRef(false);
+  // #8933: the latest read-only check's races the squad can never field, sent with every press.
+  const cannotStart = useRef<string[]>([]);
+  // #8933 (review): order by a counter and age by a monotonic clock (a phone's wall clock can jump).
+  const checkSeq = useRef(0);
+  const appliedSeq = useRef(0);
+  const checkedAt = useRef(0);
+  const latest = useRef<TrainNowStatus | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal): Promise<TrainNowStatus | null> => {
+    // #8933 (review): the check's age counts from when it was asked, and an older answer that
+    // lands after a newer one never overwrites it (the caller gets the newer status instead).
+    const seq = ++checkSeq.current;
+    const startedAt = now();
+    const forget = () => {
+      // An unconfirmed list never rides along; the press's own re-check then asks.
+      if (seq >= appliedSeq.current) { cannotStart.current = []; latest.current = null; appliedSeq.current = seq; checkedAt.current = startedAt; }
+    };
     const headers = await authHeaders();
-    if (!headers || signal?.aborted) return null;
+    if (!headers) { forget(); return null; }
+    if (signal?.aborted) return null;
     const res = await apiFetch(PATH, { headers, signal }, { source: "training-train-now" });
+    if (!res.ok) forget();
     if (!res.ok || signal?.aborted) return null;
+    if (seq < appliedSeq.current) return latest.current;
     const next = parseTrainNowStatus(res.data);
+    cannotStart.current = next.cannotStartRaceIds;
+    appliedSeq.current = seq;
+    checkedAt.current = startedAt;
+    latest.current = next;
     setStatus(next);
     return next;
-  }, []);
+  }, [now]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -119,13 +146,34 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
     try {
       const headers = await authHeaders();
       if (!headers) return { ok: false, error: "auth" };
-      const res = await apiFetch(PATH, {
-        method: "POST", headers, body: JSON.stringify({ confirmedShortRaceIds }),
-      }, { source: "training-train-now" });
-      const data = (res.data ?? {}) as {
+      type PressData = {
         error?: string; locked?: boolean; lockedAt?: string; settledRiderIds?: string[]; afterRaceRiderIds?: string[]; settledGameDays?: number[]; instantRiderIds?: string[];
         shortRaces?: unknown;
       };
+      const send = (ids: string[]) => apiFetch(PATH, {
+        method: "POST", headers, body: JSON.stringify({ confirmedShortRaceIds: ids }),
+      }, { source: "training-train-now" });
+      // #8933: the yes also covers the races the squad can never field (nothing to decide there),
+      // from a check that is seconds old (a dialog can stay open while the squad changes).
+      if (now() - checkedAt.current > TRAIN_NOW_CHECK_MAX_AGE_MS) await load();
+      let sentIds = trainNowConfirmIds(confirmedShortRaceIds, cannotStart.current);
+      let res = await send(sentIds);
+      let data = (res.data ?? {}) as PressData;
+      if (!res.ok && data.error === "short_races_confirm") {
+        // #8933: something changed since the page's check. Run the read-only check again; when
+        // every race the press asks about is one the squad can never field, press once more.
+        // The retry is rebuilt from the player's own yes plus the FRESH list only: a race the
+        // fresh check no longer calls unstartable is asked about, never carried over (#8936 Codex).
+        await load();
+        const toAsk = trainNowShortRacesToAsk(parseShortRaces(data.shortRaces), cannotStart.current);
+        const nextIds = trainNowConfirmIds(confirmedShortRaceIds, cannotStart.current);
+        const changed = nextIds.length !== sentIds.length || nextIds.some((id) => !sentIds.includes(id));
+        if (toAsk.every((race) => confirmedShortRaceIds.includes(race.id)) && changed) {
+          sentIds = nextIds;
+          res = await send(sentIds);
+          data = (res.data ?? {}) as PressData;
+        }
+      }
       if (!res.ok && data.error === "training_in_progress") {
         // #6839: not an error. The page shows "Running…" and updates by itself.
         heldWhileLocked.current = data.locked === true;
@@ -133,7 +181,10 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
         return { ok: false, error: "training_in_progress" };
       }
       if (!res.ok && data.error === "short_races_confirm") {
-        setStatus((prev) => ({ ...prev, shortRaces: parseShortRaces(data.shortRaces) }));
+        const listed = parseShortRaces(data.shortRaces);
+        const toAsk = trainNowShortRacesToAsk(listed, cannotStart.current);
+        // Never an empty question: when the check cannot explain the press's list, show the list.
+        setStatus((prev) => ({ ...prev, shortRaces: toAsk.length ? toAsk : listed }));
         return { ok: false, error: "short_races_confirm" };
       }
       if (!res.ok) {
@@ -172,7 +223,7 @@ export function useTrainNow({ onSettled }: { onSettled?: () => Promise<unknown> 
       inFlight.current = false;
       setPressing(false);
     }
-  }, [load, onSettled]);
+  }, [load, onSettled, now]);
 
   return { status, result, error, pressing, running, press, reload: load };
 }

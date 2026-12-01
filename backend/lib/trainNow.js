@@ -49,6 +49,7 @@ import { loadWithdrawnRaceIdsForTeam } from "./raceWithdrawal.js"; // #6740
 import { settleWholeDayPress } from "./trainNowWholeDay.js"; // #6461 B
 import { TRAIN_NOW_BONUS_FLAG_KEY } from './trainNowBonus7737.ts';
 import { loadTrainNowDateContext } from "./trainNowDateContext.js"; // #7982
+import { loadTrainNowStartFloor } from "./trainNowStartFloor.js"; // #8933 (status only)
 import { CACHE_OWNER_CLIENT } from "./privateConfig.ts"; // #7982 step 2
 import { randomUUID } from "node:crypto";
 
@@ -309,7 +310,7 @@ async function defaultLoadShortRaces({ supabase, team, tickDate }) {
 
 /**
  * Read-only state for the panel. Cheap: no roster scan; one small read of today's races.
- * @returns {Promise<{enabled:boolean, available:boolean, reason:string|null, tickDate:string, locked:boolean, lockedAt:string|null, settled:boolean, todayRaces:Array<{id:string,name:string|null}>, instant:boolean}>}
+ * @returns {Promise<{enabled:boolean, available:boolean, reason:string|null, tickDate:string, locked:boolean, lockedAt:string|null, settled:boolean, todayRaces:Array<{id:string,name:string|null}>, cannotStartRaceIds?:string[], instant:boolean}>}
  */
 export async function loadTrainNowStatus({ supabase, team, seasonId, isBetaTester = false, now = new Date() }) {
   const tickDate = copenhagenDateString(now);
@@ -331,8 +332,11 @@ export async function loadTrainNowStatus({ supabase, team, seasonId, isBetaTeste
   const settled = SETTLED_STATUSES.has(work?.status);
   const reason = settled ? "date_settled" : locked ? "locked" : earlierOpen ? "previous_date_open" : null;
   // #6740: only while the press is still possible; afterwards there is nothing to warn about.
-  const shortRaces = reason === null ? await loadTrainNowShortRaces({ supabase, team, todayRaces, tickDate }) : [];
-  return { ...enabled, available: reason === null, reason, locked, lockedAt, settled, todayRaces, shortRaces, instant };
+  const belowFloor = reason === null ? await loadTrainNowShortRaces({ supabase, team, todayRaces, tickDate }) : [];
+  // #8933: a youth race the squad can never field is not the press's doing: no warning, and the
+  // page sends it with its yes (cannotStartRaceIds). Read-only, here only, never in the press.
+  const { shortRaces, cannotStartRaceIds } = await loadTrainNowStartFloor({ supabase, team, shortRaces: belowFloor, tickDate });
+  return { ...enabled, available: reason === null, reason, locked, lockedAt, settled, todayRaces, shortRaces, cannotStartRaceIds, instant };
 }
 
 /**

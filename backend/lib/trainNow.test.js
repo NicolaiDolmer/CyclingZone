@@ -332,6 +332,43 @@ function scenario7505() {
   return state;
 }
 
+// #8933 (owner 30/11): the warning moves out of the press into the page's read-only check.
+// A U23 race where the squad has fewer than 6 race-eligible riders is never started, press or
+// not: no warning, and the race is listed in cannotStartRaceIds for the page's yes.
+function scenario8933(u23Riders) {
+  const state = baseState();
+  state.seasons = [{ id: SEASON.id, number: SEASON.number, status: "active" }];
+  state.races = [{ id: "u23", name: "Espoirs", squad: "u23", league_division_id: "div-u23", stages_completed: 0, status: "active", season_id: SEASON.id }];
+  state.race_stage_schedule = [{ race_id: "u23", scheduled_at: "2026-10-01T12:00:00Z" }];
+  state.riders = Array.from({ length: u23Riders }, (_, i) => ({
+    id: `u${i + 1}`, team_id: TEAM.id, squad: "u23", is_academy: false, is_retired: false, pending_team_id: null, birthdate: "2008-03-01",
+  }));
+  state.race_entries = [];
+  return state;
+}
+
+test("#8933 status: a U23 squad that cannot reach the floor gets no warning; the race is in cannotStartRaceIds", async () => {
+  const status = await loadTrainNowStatus({ supabase: fakeSupabase(scenario8933(3)), team: TEAM_7505, seasonId: SEASON.id, now: MORNING });
+  assert.equal(status.available, true);
+  assert.deepEqual(status.todayRaces.map((race) => race.id), ["u23"], "the button still names the race");
+  assert.deepEqual(status.shortRaces, [], "three riders can never start: Train now takes no blame");
+  assert.deepEqual(status.cannotStartRaceIds, ["u23"]);
+});
+
+test("#8933 status: six race-eligible U23 riders and nobody entered keeps the warning", async () => {
+  const status = await loadTrainNowStatus({ supabase: fakeSupabase(scenario8933(6)), team: TEAM_7505, seasonId: SEASON.id, now: MORNING });
+  assert.deepEqual(status.shortRaces.map((race) => race.id), ["u23"]);
+  assert.deepEqual(status.cannotStartRaceIds, []);
+});
+
+test("#8933 status: riders too old for the U23 race do not count (the shared age rule)", async () => {
+  const state = scenario8933(6);
+  for (const rider of state.riders.slice(0, 2)) rider.birthdate = "1999-01-01";
+  const status = await loadTrainNowStatus({ supabase: fakeSupabase(state), team: TEAM_7505, seasonId: SEASON.id, now: MORNING });
+  assert.deepEqual(status.shortRaces, []);
+  assert.deepEqual(status.cannotStartRaceIds, ["u23"]);
+});
+
 test("#7505 status names only the race the team is in (not a started stage race it is not in, not a U23 race without U23 riders)", async () => {
   const status = await loadTrainNowStatus({ supabase: fakeSupabase(scenario7505()), team: TEAM_7505, seasonId: SEASON.id, now: MORNING });
   assert.deepEqual(status.todayRaces, [{ id: "single", name: "Trofeo" }]);
