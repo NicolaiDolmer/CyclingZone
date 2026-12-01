@@ -13,6 +13,7 @@ import { mergeStandings } from "../lib/standingsMerge";
 import { fetchAllRows } from "../lib/supabasePagination";
 import { fetchTeamStandings, fetchTeamRacePoints } from "../lib/rankingsApi.ts";
 import { useRealtimeRefetch } from "../hooks/useRealtimeRefetch";
+import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import useFlipRows from "../hooks/useFlipRows";
 import {
   EmptyState, ErrorState, Input, Select, Button, DataTable, ZonePill, SkeletonLines, PodiumIcon, BlockedNote,
@@ -96,6 +97,7 @@ function ShareBar({ pct, color }) {
 export default function StandingsPage() {
   const navigate = useNavigate();
   const { t } = useTranslation("standings");
+  const isMobile = useIsMobileViewport();
   const [searchParams, setSearchParams] = useSearchParams();
   const [standings, setStandings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -761,108 +763,133 @@ export default function StandingsPage() {
     ? ["points", "stageWins", "prize"]
     : ["squadValue", "riders", "u25"];
 
+  const choices = [
+    {
+      key: "division",
+      ariaLabel: t("divisionSelectLabel"),
+      value: divTab,
+      onChange: (e) => { setDivTab(Number(e.target.value)); setPoolTab(POOL_ALL); },
+      options: divCounts.map(({ div, count }) => ({
+        value: div,
+        label: `${t("division", { n: div })} (${count})`,
+      })),
+    },
+    ...(hasPoolSubtabs ? [{
+      key: "pool",
+      ariaLabel: t("poolSelectLabel"),
+      value: poolTab,
+      onChange: (e) => setPoolTab(e.target.value),
+      options: [
+        { value: POOL_ALL, label: t("poolAll") },
+        ...tierPools.map((pool) => {
+          const count = standings.filter((row) => row.team?.division === divTab && rowPoolId(row) === pool.id).length;
+          return { value: pool.id, label: `${pool.label} (${count})` };
+        }),
+      ],
+    }] : []),
+    {
+      key: "lens",
+      ariaLabel: t("lensSelectLabel"),
+      value: lens,
+      onChange: (e) => selectLens(e.target.value),
+      options: [
+        { value: LENS_STANDINGS, label: t("lens.standings") },
+        { value: LENS_STRENGTH, label: t("lens.strength") },
+      ],
+    },
+  ];
+  const seasonContext = (
+    <>
+      {season ? t("season", { n: season.number }) : t("noActiveSeason")}
+      {season && <UpdatedAtLine at={updatedAt} ns="standings" />}
+    </>
+  );
+  // #8279: compare appears after selection and keeps its blocked-state explanation.
+  const compareControls = selected.length > 0 ? (
+    <div className="ms-auto flex flex-col items-end gap-1">
+      {/* #4749: fast tæller ("1 af 2 valgt") uafhængigt af blokeret-tilstanden
+          nedenfor — den skal vise fremdrift ved 0/1/2 valgte, ikke kun forklare
+          hvorfor knappen er låst. */}
+      <p className="text-cz-3 text-3xs tabular-nums">
+        {t("compare.counter", { count: selected.length, max: 2 })}
+      </p>
+      <Button
+        variant="secondary" size="sm"
+        onClick={compareBlock.guard(openCompare)}
+        {...compareBlock.blockedProps}
+      >
+        {t("compare.action", { count: selected.length })}
+      </Button>
+      {compareBlock.blocked && compareBlock.pulseKey > 0 && (
+        <BlockedNote id={compareBlock.reasonId} pulseKey={compareBlock.pulseKey} className="text-3xs">
+          {compareBlock.reason}
+        </BlockedNote>
+      )}
+    </div>
+  ) : null;
+  const strengthUnavailable = lens === LENS_STRENGTH && strengthError;
+  const emptyState = strengthUnavailable ? (
+    <ErrorState
+      title={t("strengthLoadError")}
+      action={<Button size="sm" variant="secondary" onClick={() => setStrengthError(false)}>{t("retry")}</Button>}
+    />
+  ) : (
+    <EmptyState
+      icon={<PodiumIcon size={26} aria-hidden="true" />}
+      title={search ? t("noMatch") : t("noData", { n: divTab })}
+    />
+  );
+  const hasRows = divStandings.length > 0 && !strengthUnavailable;
+  const titleBar = isMobile ? {
+    page: "standings",
+    choices,
+    className: "px-1! [&_label]:h-11! [&_label]:min-w-11 [&_label]:gap-0.5! [&_label]:px-0.5! [&_label]:text-xs! [&_button]:h-11! [&_button]:min-w-11! [&_input]:min-h-11",
+    search: {
+      value: search,
+      onChange: (e) => setSearch(e.target.value),
+      placeholder: t("searchPlaceholder"),
+      testId: "standings-search",
+    },
+  } : null;
+
   return (
     // #2253: translate="no" — standings-tabellerne re-renderer hyppigt;
     // browser-oversættere muterede tekst-noderne og udløste NotFoundError-crashes
     // (Sentry-events med url=/standings). Se PR #2272.
     <div translate="no">
-      {/* #3104 etape C: sæson-konteksten fra det tidligere PageHeader-subtitle
-          som fane-intro (RacePointsPage-mønsteret) — hubbens sidehoved er fælles
-          for tre faner og kan ikke bære den. */}
-      <p className="mb-3 text-[13px] text-cz-2">
-        {season ? t("season", { n: season.number }) : t("noActiveSeason")}
-        {season && <UpdatedAtLine at={updatedAt} ns="standings" />}{/* #7664: kun naar de nye tabeller laeses */}
-      </p>
+      {!isMobile && (
+        <>
+          <p className="mb-3 text-[13px] text-cz-2">{seasonContext}</p>
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            {choices.map(({ key, ariaLabel, value, onChange, options }) => (
+              <Select key={key} size="sm" aria-label={ariaLabel} value={value} onChange={onChange}>
+                {options.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </Select>
+            ))}
+            <div className="w-60">
+              <Input type="text" size="sm" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("searchPlaceholder")} />
+            </div>
+            {compareControls}
+          </div>
+        </>
+      )}
 
-      {/* Filter-bar (T2-recept): op til 3 Selects + search Input, compare-handling
-          højrestillet. Division-select boede før i PageHeader-actions; den flyttede
-          hertil som første kontrol da sidehovedet blev hubbens (#3104 etape C).
-          Pulje-select er kun med når tieren har flere puljer. */}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Select
-          size="sm"
-          aria-label={t("divisionSelectLabel")}
-          value={divTab}
-          onChange={(e) => { setDivTab(Number(e.target.value)); setPoolTab(POOL_ALL); }}
-        >
-          {divCounts.map(({ div, count }) => (
-            <option key={div} value={div}>{t("division", { n: div })} ({count})</option>
-          ))}
-        </Select>
-        {hasPoolSubtabs && (
-          <Select
-            size="sm"
-            aria-label={t("poolSelectLabel")}
-            value={poolTab}
-            onChange={(e) => setPoolTab(e.target.value)}
-          >
-            <option value={POOL_ALL}>{t("poolAll")}</option>
-            {tierPools.map(p => {
-              const poolCount = standings.filter(s => s.team?.division === divTab && rowPoolId(s) === p.id).length;
-              return <option key={p.id} value={p.id}>{p.label} ({poolCount})</option>;
-            })}
-          </Select>
-        )}
-        <Select size="sm" aria-label={t("lensSelectLabel")} value={lens} onChange={(e) => selectLens(e.target.value)}>
-          <option value={LENS_STANDINGS}>{t("lens.standings")}</option>
-          <option value={LENS_STRENGTH}>{t("lens.strength")}</option>
-        </Select>
-        {/* controlClass er w-full — bredden styres af wrapperen (T2: search ~240px) */}
-        <div className="w-60">
-          <Input
-            type="text" size="sm" value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("searchPlaceholder")}
-          />
-        </div>
-        {/* #8279 (rettelse 11): Compare er en valg-tilstand. Gruppen vises først, når
-            et hold er valgt (rang-badgen er checkboxen, #4749), og begrundelsen
-            (#3012) først efter et blokeret tryk, så ingen står med en gul advarsel
-            uden at have gjort noget (P8). Knappen er aria-disabled, aldrig død. */}
-        {selected.length > 0 && (
-        <div className="ms-auto flex flex-col items-end gap-1">
-          {/* #4749: fast tæller ("1 af 2 valgt") uafhængigt af blokeret-tilstanden
-              nedenfor — den skal vise fremdrift ved 0/1/2 valgte, ikke kun forklare
-              hvorfor knappen er låst. */}
-          <p className="text-cz-3 text-3xs tabular-nums">
-            {t("compare.counter", { count: selected.length, max: 2 })}
-          </p>
-          <Button
-            variant="secondary" size="sm"
-            onClick={compareBlock.guard(openCompare)}
-            {...compareBlock.blockedProps}
-          >
-            {t("compare.action", { count: selected.length })}
-          </Button>
-          {compareBlock.blocked && compareBlock.pulseKey > 0 && (
-            <BlockedNote id={compareBlock.reasonId} pulseKey={compareBlock.pulseKey} className="text-3xs">
-              {compareBlock.reason}
-            </BlockedNote>
-          )}
-        </div>
-        )}
-      </div>
-
-      {lens === LENS_STRENGTH && strengthError ? (
-        <ErrorState
-          title={t("strengthLoadError")}
-          action={<Button size="sm" variant="secondary" onClick={() => setStrengthError(false)}>{t("retry")}</Button>}
-        />
-      ) : divStandings.length === 0 ? (
-        <EmptyState
-          icon={<PodiumIcon size={26} aria-hidden="true" />}
-          title={search ? t("noMatch") : t("noData", { n: divTab })}
-        />
-      ) : (
+      {!isMobile && !hasRows ? emptyState : (
         <DataTable data-sort-exempt="stilling: placeringen er selve indholdet"
           label={t("title")}
           columns={columns}
-          rows={divStandings}
+          rows={hasRows ? divStandings : []}
           rowKey={(s) => s.id}
           mobileDefaults={mobileDefaults}
           rowZone={(s) => (isPromotionRow(s) ? "success" : isRelegationRow(s) ? "danger" : null)}
           rowProps={rowProps}
+          titleBar={titleBar}
+          toolbar={/** @type {any} */ (isMobile ? compareControls : null)}
+          empty={/** @type {any} */ (emptyState)}
           count={
-            lens === LENS_STANDINGS ? (
+            !hasRows ? null : lens === LENS_STANDINGS ? (
               <div className="flex flex-wrap items-center gap-4">
                 <span className="inline-flex items-center gap-1.5 text-cz-accent-t">
                   <span className="h-2 w-2 rounded-sm bg-cz-accent" /> {t("legendLeader")}
@@ -896,6 +923,8 @@ export default function StandingsPage() {
           }
         />
       )}
+
+      {isMobile && <p className="mt-2 text-[13px] text-cz-2">{seasonContext}</p>}
 
       {compareTeams && (
         <CompareDrawer

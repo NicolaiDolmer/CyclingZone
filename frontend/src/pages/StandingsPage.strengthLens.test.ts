@@ -37,7 +37,8 @@ test("#6322 fejlet fetch efterlader ikke linsen i loading", () => {
 
 test("#6322 (Codex) fejlet fetch viser en fejl med 'Proev igen', ikke nuller", () => {
   assert.match(block, /setStrengthError\(true\)/);
-  assert.match(source, /lens === LENS_STRENGTH && strengthError \? \(/);
+  assert.match(source, /const strengthUnavailable = lens === LENS_STRENGTH && strengthError/);
+  assert.match(source, /const emptyState = strengthUnavailable \? \(\s*<ErrorState/);
   assert.match(source, /t\("strengthLoadError"\)/);
   assert.match(source, /onClick=\{\(\) => setStrengthError\(false\)\}/);
 });
