@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Menu",
+      "area": "interface",
+      "en": {
+        "title": "Scouting is now under Market",
+        "body": "You'll find Scouting under Market in the menu, after Watchlist. It used to be under Clubhouse."
+      },
+      "da": {
+        "title": "Spejder ligger nu under Marked",
+        "body": "Du finder Spejder under Marked i menuen, efter Ønskeliste. Den lå før under Klubhus."
+      },
+      "refs": [
+        8816
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Speed",
+      "area": "interface",
+      "en": {
+        "title": "Pages load faster and more calmly",
+        "body": "The race page no longer jumps around while it loads. Search results and the top of a rider's profile show up first, and logging in and moving between pages are quicker."
+      },
+      "da": {
+        "title": "Siderne indlæser hurtigere og roligere",
+        "body": "Løbssiden hopper ikke længere rundt, mens den indlæser. Søgeresultater og toppen af en rytters profil vises først, og det går hurtigere at logge ind og skifte side."
+      },
+      "refs": [
+        8709
+      ]
+    }
+  ]
+}
