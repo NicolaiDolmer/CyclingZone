@@ -168,6 +168,7 @@ export function trainNowNoteKeys(
   result: TrainNowPressResult | null,
   error: string | null,
   bonusOn = false,
+  showExplanation = true,
 ): string[] {
   if (!status.enabled) return [];
   if (error) {
@@ -191,6 +192,7 @@ export function trainNowNoteKeys(
   }
   if (status.reason === "previous_date_open") return ["trainNow.previousOpen"];
   if (status.reason === "no_race_day_today") return ["trainNow.noRaceDay"];
+  if (!showExplanation) return [];
   // #8430: with the Train now bonus on, the line before the press names the one reason to press.
   if (status.instant) return [bonusOn ? "trainNow.helperInstantBonus" : "trainNow.helperInstant"];
   return [status.todayRaces.some((r) => r.name) ? "trainNow.helperRace" : "trainNow.helper"];
