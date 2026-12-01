@@ -26,6 +26,7 @@
 import { publicEstimateView } from "./potentialEstimate.js";
 import { ESTIMATE_RIDER_COLUMNS, loadEstimateWriteConfig, writeTeamEstimates } from "./potentialEstimateWriter.js"; // #8855
 import { captureException } from "./sentry.js";
+import { isParkedTeam } from "./managerParking.js";
 import { PEAK_AGE } from "./developmentProjection.js";
 import { loadPastPeakAging, pastPeakFromAging } from "./pastPeakView.js"; // #7947: efter peak som motoren
 import { mergeDevelopmentSnapshots } from "./riderDevelopmentReceipt.js";
@@ -368,6 +369,27 @@ export function buildTypePrognoses({ bands, rider, liveAbilities, snapshots, tod
   });
 }
 
+async function wasReleasedFromParkedTeam(supabase, rider) {
+  if (rider.team_id !== null) return false;
+
+  const { data: events, error: eventError } = await supabase.from("rider_ownership_events")
+    .select("from_team_id, to_team_id")
+    .eq("rider_id", rider.id)
+    .order("occurred_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(1);
+  if (eventError) throw eventError;
+  const lastChange = events?.[0];
+  if (!lastChange?.from_team_id || lastChange.to_team_id !== null) return false;
+
+  const { data: team, error: teamError } = await supabase.from("teams")
+    .select("parked_at")
+    .eq("id", lastChange.from_team_id)
+    .maybeSingle();
+  if (teamError) throw teamError;
+  return isParkedTeam(team);
+}
+
 // GET /riders/:id/scouting-report. `level` er knappens niveau (egen rytter = maxLevel);
 // `looks` er de kig holdet faktisk har taget ("bygger på", spec §3.6).
 // `bandScout` er holdets rigtige spejder (til båndbredden), `scout` er kun visningens udsnit.
@@ -377,12 +399,16 @@ export async function buildScoutingReportFromView(supabase, { teamId, rider, own
   const potentialView = context.views.get(rider.id) ?? UNSCOUTED;
   const rating = context.ratings.get(rider.id) ?? null;
   const liveAbilities = context.abilities.get(rider.id);
+  const formerTeamParked = !potentialView.hidden && await wasReleasedFromParkedTeam(supabase, rider).catch((error) => {
+    captureException(error, { tags: { flow: "scouting", stage: "free_agent_former_team" } });
+    return false;
+  });
   // Codex P2 (#8645): typerne bruger samme referencesæson som prognosisView, så en
   // sæsonpause (ingen aktiv sæson) aldrig gør rytteren yngre i fremskrivningen.
   const typesAge = rider.birthdate
     ? scoutBandAge(rider.birthdate, await resolveScoutBandSeasonNumber(supabase)) ?? age
     : age;
-  const bands = await loadRoleBands({
+  const bands = formerTeamParked ? [] : await loadRoleBands({
     rider, abilities: liveAbilities, own, level, teamId, age: typesAge, bandScout, loadDevelopmentXp, potentialView,
   });
   const today = isoDay(clock);
@@ -399,6 +425,7 @@ export async function buildScoutingReportFromView(supabase, { teamId, rider, own
     level, maxLevel, own, looks,
     primaryKey: rider.primary_type ?? null,
     ...(types.length ? { types } : {}),
+    ...(formerTeamParked ? { prognosisHiddenReason: "formerTeamParked" } : {}),
     verdict: estimateVerdict({ view: potentialView, age, own, level, maxLevel, rating }),
     pastPeak: pastPeakFromAging(age, await loadPastPeakAging(supabase, { now: clock })), // regel 16: uret injiceres
     scout, generatedAt,
