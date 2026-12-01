@@ -1,5 +1,77 @@
 export const PATCHES = [
 {
+  "version": "7.553",
+  "date": "2026-12-01",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Menu",
+      "area": "interface",
+      "en": {
+        "title": "Scouting is now under Market",
+        "body": "You'll find Scouting under Market in the menu, after Watchlist. It used to be under Clubhouse."
+      },
+      "da": {
+        "title": "Spejder ligger nu under Marked",
+        "body": "Du finder Spejder under Marked i menuen, efter Ønskeliste. Den lå før under Klubhus."
+      },
+      "refs": [
+        8816
+      ]
+    }
+  ]
+},
+{
+  "version": "7.552",
+  "date": "2026-12-01",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Speed",
+      "area": "interface",
+      "en": {
+        "title": "Pages load faster and more calmly",
+        "body": "The race page no longer jumps around while it loads. Search results and the top of a rider's profile show up first, and logging in and moving between pages are quicker."
+      },
+      "da": {
+        "title": "Siderne indlæser hurtigere og roligere",
+        "body": "Løbssiden hopper ikke længere rundt, mens den indlæser. Søgeresultater og toppen af en rytters profil vises først, og det går hurtigere at logge ind og skifte side."
+      },
+      "refs": [
+        8709
+      ]
+    }
+  ]
+},
+{
+  "version": "7.551",
+  "date": "2026-12-01",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "AI teams",
+      "area": "training",
+      "en": {
+        "title": "AI teams keep the same fatigue and form",
+        "body": "Teams run by the game no longer train, tire or get injured during the season. Their fatigue and form stay the same, so they are a steady opponent."
+      },
+      "da": {
+        "title": "AI-hold har samme træthed og form",
+        "body": "Hold, som spillet styrer, træner ikke længere, bliver ikke trætte og kommer ikke til skade i løbet af sæsonen. Deres træthed og form er den samme hele tiden, så de er en stabil modstander."
+      },
+      "refs": [
+        8614
+      ]
+    }
+  ]
+},
+{
   "version": "7.550",
   "date": "2026-12-01",
   "changes": [
