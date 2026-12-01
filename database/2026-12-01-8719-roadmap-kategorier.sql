@@ -211,6 +211,14 @@ $fn$;
 REVOKE ALL ON FUNCTION public.roadmap_split_item(uuid,text,text,text,text,integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.roadmap_split_item(uuid,text,text,text,text,integer) TO service_role;
 
+-- Ejer 1/12: én afstemning mere om automatisk forlængelse (DA ordret godkendt).
+INSERT INTO public.roadmap_items (id, engine, category, secondary_categories, sort_order, title_en, title_da, approved, status, horizon)
+VALUES ('00008719-0000-4000-8000-000000000050'::uuid, 'club', 'economy', ARRAY['club']::text[], 1970,
+  'I can ask my assistant to extend chosen riders, so I never lose one because I forgot.',
+  'Jeg kan bede min assistent forlænge udvalgte ryttere, så jeg aldrig mister en rytter, fordi jeg glemte det.',
+  true, 'active', 'unscheduled')
+ON CONFLICT (id) DO NOTHING;
+
 -- Stemmeflow (ejer 30/11): spillersiden skal kende antallet af stemmer pr. idé.
 -- Kun antal for synlige punkter; ingen brugere og ingen karakterer. Et "Ved ikke"
 -- tæller ikke som stemme, samme optælling som viewet roadmap_item_scores.
