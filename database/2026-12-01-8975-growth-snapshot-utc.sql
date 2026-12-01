@@ -1,4 +1,7 @@
 -- #8975: lifecycle for new UTC snapshots. No historical data updates at apply.
+BEGIN;
+SET LOCAL lock_timeout = '3s';
+
 ALTER TABLE public.growth_metric_snapshots
   ADD COLUMN IF NOT EXISTS managed_utc boolean NOT NULL DEFAULT false;
 
@@ -50,3 +53,5 @@ REVOKE ALL ON FUNCTION public.refresh_growth_snapshot_utc(date, boolean) FROM PU
 GRANT EXECUTE ON FUNCTION public.refresh_growth_snapshot_utc(date, boolean) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
+
+COMMIT;

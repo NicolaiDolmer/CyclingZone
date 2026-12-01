@@ -1441,7 +1441,8 @@ async function runGrowthSnapshotCron() {
     .from("growth_metric_snapshots")
     .select("snapshot_date, generated_at")
     .gte("snapshot_date", since)
-    .lt("snapshot_date", today);
+    .lt("snapshot_date", today)
+    .limit(7); // snapshot_date is the primary key, with seven dates in [since, today).
   if (error) throw new Error(`Growth snapshot UTC-day check: ${error.message}`);
 
   const unfinished = unfinishedGrowthSnapshotDates(data ?? [], since, today);
