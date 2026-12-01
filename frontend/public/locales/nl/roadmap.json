@@ -73,6 +73,7 @@
     "pending": "Aanvraag verstuurd"
   },
   "vote": {
+    "showPopular": "Toon ideeën met {votes} stemmen of meer ({count})",
     "title": "Ideeën die ik overweeg",
     "hint": "Jouw beoordelingen bepalen wat naar het plan gaat",
     "areaLabel": "Gebied",

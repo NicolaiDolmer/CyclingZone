@@ -5,18 +5,18 @@
 import { useState, type ChangeEvent } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { roadmapRowId, type RoadmapItem, type RoadmapVote } from "../../lib/roadmapModel.ts";
-import { categoryCounts, isDontKnow, isValidScore, itemCategories, roadmapCategoryLabel } from "../../lib/roadmapVoting.js";
+import { roadmapRowId, splitIdeaDeck, POPULAR_VOTES, type RoadmapItem, type RoadmapVote } from "../../lib/roadmapModel.ts";
+import { categoryCounts, itemCategories, roadmapCategoryLabel } from "../../lib/roadmapVoting.js";
 import { Button, EmptyState, Section, SectionHeader } from "./roadmapUi.ts";
-import ScoreScale, { DontKnowButton } from "./ScoreScale.tsx";
-import { RowMeta, RowTitle, SaveNote, SkeletonRows, ROW, ROW_LIST } from "./RoadmapRows.tsx";
+import VoteControls, { type VoteDraft } from "./VoteControls.tsx";
+import { RowMeta, RowTitle, SkeletonRows, ROW, ROW_LIST } from "./RoadmapRows.tsx";
 import { itemCategoryTitle, localTitle, type SaveState } from "./roadmapFormat.ts";
 import { buttonClass } from "../ui/buttonStyles.js";
 import { CheckIcon, MessageIcon, Select } from "../ui/index.js";
 
 export const FORUM_ROADMAP_PATH = "/forum?category=roadmap";
 
-export interface VoteDraft { idea: number | null; importance: number | null }
+export type { VoteDraft };
 
 export interface VoteTabProps {
   loading: boolean;
@@ -36,11 +36,16 @@ export interface VoteTabProps {
   onScore: (item: RoadmapItem, axis: "idea" | "importance", value: number) => void;
   onDontKnow: (item: RoadmapItem) => void;
   onShowAll: () => void;
+  /** Stemmer pr. idé; null = ukendt, og så vises alle idéer. */
+  voteCounts: Map<string, number> | null;
+  /** Punktet et søgehit åbnede; gemmer det sig bag knappen, åbnes listen. */
+  revealId?: string | null;
 }
 
 export default function VoteTab(props: VoteTabProps) {
   const { t, i18n } = useTranslation("roadmap");
   const [area, setArea] = useState("all");
+  const [showPopular, setShowPopular] = useState(false);
   const { loading, ideas, ideasTotal, onlyUnrated } = props;
 
   const forumLink = (
@@ -63,7 +68,10 @@ export default function VoteTab(props: VoteTabProps) {
 
   const counts = categoryCounts(ideas);
   const activeArea = counts.some((entry) => entry.key === area) ? area : "all";
-  const shown = activeArea === "all" ? ideas : ideas.filter((item) => itemCategories(item).includes(activeArea));
+  const inArea = activeArea === "all" ? ideas : ideas.filter((item) => itemCategories(item).includes(activeArea));
+  const { first, rest } = splitIdeaDeck(inArea, props.voteCounts, props.votes, props.canVote);
+  const open = showPopular || rest.some((item) => item.id === props.revealId);
+  const shown = open ? [...first, ...rest] : first;
 
   return (
     <Section aria-busy={loading || undefined}>
@@ -100,10 +108,6 @@ export default function VoteTab(props: VoteTabProps) {
           )}
           <ul className={ROW_LIST}>
             {shown.map((item) => {
-              const draft = props.drafts[item.id] ?? { idea: null, importance: null };
-              const state = props.saveState[item.id];
-              // Trin 2 folder ud, når "Good idea?" er besvaret (også fra en gemt stemme).
-              const showImportance = isValidScore(draft.idea) || isValidScore(draft.importance);
               return (
                 <li key={item.id} id={roadmapRowId(item.id)} className={`${ROW} flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4`}>
                   <div className="flex-1 min-w-0">
@@ -111,35 +115,26 @@ export default function VoteTab(props: VoteTabProps) {
                     <RowMeta>{itemCategoryTitle(item, i18n.language)}</RowMeta>
                   </div>
                   {props.canVote && (
-                    <div className="flex flex-col gap-1.5">
-                      <ScoreScale
-                        label={t("voting.idea")}
-                        value={draft.idea}
-                        disabled={state === "saving"}
-                        onSelect={(n) => props.onScore(item, "idea", n)}
-                      />
-                      {showImportance && (
-                        <ScoreScale
-                          label={t("voting.importance")}
-                          value={draft.importance}
-                          disabled={state === "saving"}
-                          onSelect={(n) => props.onScore(item, "importance", n)}
-                        />
-                      )}
-                      {/* Et valgt tal er en ny stemme på vej, så knappen slukker straks. */}
-                      <DontKnowButton
-                        label={t("voting.dontKnow")}
-                        pressed={!showImportance && isDontKnow(props.votes.get(item.id))}
-                        disabled={state === "saving"}
-                        onSelect={() => props.onDontKnow(item)}
-                      />
-                      <SaveNote state={state} savedLabel={t("voting.saved")} errorLabel={t("voting.error")} />
-                    </div>
+                    <VoteControls
+                      item={item}
+                      draft={props.drafts[item.id]}
+                      vote={props.votes.get(item.id)}
+                      state={props.saveState[item.id]}
+                      onScore={props.onScore}
+                      onDontKnow={props.onDontKnow}
+                    />
                   )}
                 </li>
               );
             })}
           </ul>
+          {!open && rest.length > 0 && (
+            <div className="mt-3">
+              <Button variant="secondary" size="sm" onClick={() => setShowPopular(true)}>
+                {t("vote.showPopular", { votes: POPULAR_VOTES, count: rest.length })}
+              </Button>
+            </div>
+          )}
         </>
       )}
       <div className="mt-4 pt-3 border-t border-cz-border">{forumLink}</div>

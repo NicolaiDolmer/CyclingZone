@@ -73,6 +73,7 @@
     "pending": "Solicitud enviada"
   },
   "vote": {
+    "showPopular": "Mostrar ideas con {votes} votos o más ({count})",
     "title": "Ideas que estoy considerando",
     "hint": "Tus valoraciones deciden qué pasa al plan",
     "areaLabel": "Área",

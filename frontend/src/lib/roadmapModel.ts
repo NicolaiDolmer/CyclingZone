@@ -206,6 +206,30 @@ export function countUnrated(items: RoadmapItem[], votes: Map<string, RoadmapVot
   return { plan, vote, total, rated: total - plan - vote };
 }
 
+/** Idéer med så mange stemmer (eller flere) gemmes bag en knap (ejer 30/11). */
+export const POPULAR_VOTES = 10;
+
+// Nyeste først. Idéer med færre end 10 stemmer vises først, resten bag en knap.
+// Har spilleren svaret på alle dem med få stemmer, kommer de ubesvarede med
+// mange stemmer frem af sig selv. Kendes stemmetallene ikke, vises alt.
+export function splitIdeaDeck(
+  ideas: RoadmapItem[],
+  voteCounts: Map<string, number> | null,
+  votes: Map<string, RoadmapVote>,
+  loggedIn: boolean,
+): { first: RoadmapItem[]; rest: RoadmapItem[] } {
+  const newest = [...ideas].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.sort_order - b.sort_order);
+  if (!voteCounts) return { first: newest, rest: [] };
+  const popular = (item: RoadmapItem) => (voteCounts.get(item.id) ?? 0) >= POPULAR_VOTES;
+  const few = newest.filter((item) => !popular(item));
+  const many = newest.filter(popular);
+  const answeredAllFew = loggedIn && few.every((item) => isRated(item, votes.get(item.id)));
+  const opened = answeredAllFew ? many.filter((item) => !isRated(item, votes.get(item.id))) : [];
+  const first = [...few, ...opened];
+  const rest = many.filter((item) => !opened.includes(item));
+  return first.length === 0 ? { first: rest, rest: [] } : { first, rest };
+}
+
 export function filterUnrated(items: RoadmapItem[], votes: Map<string, RoadmapVote>, onlyUnrated: boolean) {
   return onlyUnrated ? items.filter((i) => !isRated(i, votes.get(i.id))) : items;
 }

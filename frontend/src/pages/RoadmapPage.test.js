@@ -66,8 +66,9 @@ test("RoadmapPage læser fanen fra URL'en via parseTab og skifter med replace (#
   }
 });
 
-test("Plan-fanen gemmer kun importance_score; Vote-fanen gemmer begge (#6150)", () => {
-  assert.match(source, /buildImportancePayload\(\{ itemId: item\.id, userId, importanceScore: value \}\)/);
+test("Plan og Stem gemmer begge karakterer på samme måde (ejer 30/11, #8719)", () => {
+  assert.doesNotMatch(source, /buildImportancePayload/);
+  assert.equal(source.match(/onScore=\{handleScore\}/g).length, 2);
   assert.match(source, /buildVotePayload\(\{ itemId: item\.id, userId, ideaScore: draft\.idea, importanceScore: draft\.importance \}\)/);
 });
 

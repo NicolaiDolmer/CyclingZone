@@ -27,7 +27,6 @@ import {
   mergeSecondaryCategories,
   isValidScore,
   buildVotePayload,
-  buildImportancePayload,
   buildDontKnowPayload,
   votesByItemId,
 } from "../lib/roadmapVoting.js";
@@ -150,6 +149,8 @@ export default function RoadmapPage() {
   const revealedNonce = useRef(0);
   // #7666: patch notes pr. GitHub-issue. Hentes først når Done åbnes (filen er
   // stor og caches af CDN'en); null = ikke hentet, tomt Map = fejlede.
+  // Stemmer pr. punkt (kun antal). null = ukendt, og så skjules ingen idéer.
+  const [voteCounts, setVoteCounts] = useState(/** @type {Map<string, number> | null} */ (null));
   const [patchIndex, setPatchIndex] = useState(
     /** @type {Map<number, import("../lib/roadmapModel.ts").PatchNoteRef[]> | null} */ (null),
   );
@@ -191,6 +192,11 @@ export default function RoadmapPage() {
       setUpdates(updateData ?? []);
       // #5673: besøg nulstiller nav-prikken (Layout.jsx genberegner den).
       writeLastSeenRoadmap(latestRoadmapCreatedAt(all));
+      // Funktionen er nyere end de genererede databasetyper.
+      const { data: countData, error: countError } = await /** @type {any} */ (supabase).rpc("roadmap_vote_counts");
+      if (!cancelled && !countError && Array.isArray(countData)) {
+        setVoteCounts(new Map(countData.map((row) => [row.item_id, Number(row.votes)])));
+      }
       const uid = auth?.user?.id ?? null;
       setUserId(uid);
 
@@ -300,21 +306,7 @@ export default function RoadmapPage() {
     setRatedThisVisit((prev) => (prev.has(itemId) ? prev : new Set(prev).add(itemId)));
   }
 
-  // Plan-fanen: kun "Important to you?". idea_score sendes ikke og bevares.
-  async function rateImportance(item, value) {
-    if (!userId) return;
-    markRated(item.id);
-    setVotes((prev) => new Map(prev).set(item.id, {
-      ...(prev.get(item.id) ?? { item_id: item.id, idea_score: null }),
-      importance_score: value,
-    }));
-    setSaveState((prev) => ({ ...prev, [item.id]: "saving" }));
-    const { error } = await supabase.from("roadmap_votes")
-      .upsert(buildImportancePayload({ itemId: item.id, userId, importanceScore: value }), { onConflict: "user_id,item_id" });
-    setSaveState((prev) => ({ ...prev, [item.id]: error ? "error" : "saved" }));
-  }
-
-  // Vote-fanen: gem først når begge akser er valgt (uændret fra #954).
+  // Plan og Stem: gem først, når begge akser er valgt (#954, ejer 30/11).
   async function handleScore(item, axis, value) {
     const draft = { idea: null, importance: null, ...(drafts[item.id] ?? {}), [axis]: value };
     setDrafts((prev) => ({ ...prev, [item.id]: draft }));
@@ -444,7 +436,8 @@ export default function RoadmapPage() {
             saveState={saveState}
             canVote={canVote}
             isNew={isNew}
-            onRate={rateImportance}
+            drafts={drafts}
+            onScore={handleScore}
             onDontKnow={markDontKnow}
             onShowAll={() => setOnlyUnrated(false)}
             onGoVote={() => setTab("vote")}
@@ -464,6 +457,8 @@ export default function RoadmapPage() {
         <TabPanel value="vote">
           <VoteTab
             key={revealKey("vote")}
+            voteCounts={voteCounts}
+            revealId={revealId("vote")}
             loading={votingLoading}
             ideas={visible(parts.ideas)}
             ideasTotal={parts.ideas.length}
