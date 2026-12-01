@@ -25,8 +25,8 @@ export default function AdminEconomyTab() {
   const [balAmount, setBalAmount] = useState("");
   const [balReason, setBalReason] = useState("");
   const [prizePayoutSeason, setPrizePayoutSeason] = useState("");
-  const [prizePreview, setPrizePreview] = useState(null);
-  const [prizePayResult, setPrizePayResult] = useState(null);
+  const [prizePreview, setPrizePreview] = useState(/** @type {any} */ (null));
+  const [prizePayResult, setPrizePayResult] = useState(/** @type {any} */ (null));
   const [loading, setLoading] = useState({});
 
   function setLoad(k, v) { setLoading(l => ({ ...l, [k]: v })); }
