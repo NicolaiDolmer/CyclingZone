@@ -124,6 +124,10 @@ test("quick scout needs no column switch or horizontal scroll and stays on the f
   expect(bounds).not.toBeNull();
   expect(bounds!.x).toBeGreaterThanOrEqual(0);
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  if (await page.evaluate(() => matchMedia("(max-width: 640px), (pointer: coarse)").matches)) {
+    expect(bounds!.width).toBeGreaterThanOrEqual(44);
+    expect(bounds!.height).toBeGreaterThanOrEqual(44);
+  }
   const filteredUrl = page.url();
   await page.screenshot({ path: evidenceShotPath(`pr-screens/5292-riders-${testInfo.project.name}.png`), fullPage: true });
   await scout.click();
