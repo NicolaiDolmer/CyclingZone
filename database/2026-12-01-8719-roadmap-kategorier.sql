@@ -211,13 +211,14 @@ REVOKE ALL ON FUNCTION public.roadmap_split_item(uuid,text,text,text,text,intege
 GRANT EXECUTE ON FUNCTION public.roadmap_split_item(uuid,text,text,text,text,integer) TO service_role;
 
 -- Stemmeflow (ejer 30/11): spillersiden skal kende antallet af stemmer pr. idé.
--- Kun antal for synlige punkter; ingen brugere og ingen karakterer.
+-- Kun antal for synlige punkter; ingen brugere og ingen karakterer. Et "Ved ikke"
+-- tæller ikke som stemme, samme optælling som viewet roadmap_item_scores.
 -- secdef-lint: allow roadmap_vote_counts (aggregate counts of approved public items only)
 CREATE OR REPLACE FUNCTION public.roadmap_vote_counts()
 RETURNS TABLE (item_id uuid, votes bigint)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
 AS $fn$
-  SELECT v.item_id, count(*)
+  SELECT v.item_id, count(v.importance_score)
   FROM public.roadmap_votes v
   JOIN public.roadmap_items i ON i.id = v.item_id
   WHERE i.approved AND i.category IS DISTINCT FROM 'growth' AND i.status <> 'archived'

@@ -72,4 +72,6 @@ test("vote deck: newest first, ideas with ten or more votes behind a button", ()
   const done = splitIdeaDeck(ideas, counts, new Map([["new", dontKnow("new")], ["old", dontKnow("old")]]), true);
   assert.deepEqual([ids(done.first), ids(done.rest)], [["new", "old", "popular"], []]);
   assert.deepEqual(ids(splitIdeaDeck(ideas, null, new Map(), true).first), ["popular", "new", "old"]);
+  const all = new Map(["new", "old", "popular"].map((id) => [id, dontKnow(id)]));
+  assert.deepEqual(ids(splitIdeaDeck(ideas, counts, all, true, new Set(["popular"])).first), ["new", "old", "popular"]);
 });

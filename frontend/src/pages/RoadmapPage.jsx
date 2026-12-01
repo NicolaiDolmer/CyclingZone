@@ -458,6 +458,7 @@ export default function RoadmapPage() {
           <VoteTab
             key={revealKey("vote")}
             voteCounts={voteCounts}
+            ratedThisVisit={ratedThisVisit}
             revealId={revealId("vote")}
             loading={votingLoading}
             ideas={visible(parts.ideas)}

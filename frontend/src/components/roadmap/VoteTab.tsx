@@ -38,6 +38,8 @@ export interface VoteTabProps {
   onShowAll: () => void;
   /** Stemmer pr. idé; null = ukendt, og så vises alle idéer. */
   voteCounts: Map<string, number> | null;
+  /** Punkter besvaret i dette besøg; de skjules ikke igen. */
+  ratedThisVisit: ReadonlySet<string>;
   /** Punktet et søgehit åbnede; gemmer det sig bag knappen, åbnes listen. */
   revealId?: string | null;
 }
@@ -69,7 +71,7 @@ export default function VoteTab(props: VoteTabProps) {
   const counts = categoryCounts(ideas);
   const activeArea = counts.some((entry) => entry.key === area) ? area : "all";
   const inArea = activeArea === "all" ? ideas : ideas.filter((item) => itemCategories(item).includes(activeArea));
-  const { first, rest } = splitIdeaDeck(inArea, props.voteCounts, props.votes, props.canVote);
+  const { first, rest } = splitIdeaDeck(inArea, props.voteCounts, props.votes, props.canVote, props.ratedThisVisit);
   const open = showPopular || rest.some((item) => item.id === props.revealId);
   const shown = open ? [...first, ...rest] : first;
 

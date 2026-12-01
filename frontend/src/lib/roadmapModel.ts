@@ -217,6 +217,7 @@ export function splitIdeaDeck(
   voteCounts: Map<string, number> | null,
   votes: Map<string, RoadmapVote>,
   loggedIn: boolean,
+  ratedThisVisit: ReadonlySet<string> = new Set(),
 ): { first: RoadmapItem[]; rest: RoadmapItem[] } {
   const newest = [...ideas].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.sort_order - b.sort_order);
   if (!voteCounts) return { first: newest, rest: [] };
@@ -224,7 +225,10 @@ export function splitIdeaDeck(
   const few = newest.filter((item) => !popular(item));
   const many = newest.filter(popular);
   const answeredAllFew = loggedIn && few.every((item) => isRated(item, votes.get(item.id)));
-  const opened = answeredAllFew ? many.filter((item) => !isRated(item, votes.get(item.id))) : [];
+  // Et punkt, der kom frem af sig selv, bliver stående, når det besvares.
+  const opened = answeredAllFew
+    ? many.filter((item) => ratedThisVisit.has(item.id) || !isRated(item, votes.get(item.id)))
+    : [];
   const first = [...few, ...opened];
   const rest = many.filter((item) => !opened.includes(item));
   return first.length === 0 ? { first: rest, rest: [] } : { first, rest };
