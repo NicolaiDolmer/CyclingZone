@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { parseRegistry } from './generate-feature-status.mjs';
+import { evaluateProduction, readConfig } from './check-feature-registry-prod.mjs';
+
+test('old #8614 note-only contact is checked against production', () => {
+  const entries = parseRegistry(readFileSync(new URL('../docs/FEATURE_REGISTRY.yml', import.meta.url), 'utf8'));
+  const old = { ...entries.find(e => e.id === 'ai-team-frozen-state-8614'), state: 'building', note: 'ai_team_frozen_state_8614 seedes off' };
+  delete old.flag;
+  const rows = evaluateProduction([old], [{ key: 'ai_team_frozen_state_8614', value: 'on' }]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].level, 'FAIL');
+  assert.equal(evaluateProduction([{ ...old, state: 'live' }], [{ key: 'ai_team_frozen_state_8614', value: true }])[0].level, 'OK');
+});
+
+test('explicit flags retain live/off, beta, dormant and missing-key rules', () => {
+  const entries = ['live', 'beta', 'dormant'].map(state => ({ id: state, state, flag: state }));
+  assert.deepEqual(evaluateProduction(entries, [{ key: 'live', value: false }, { key: 'beta', value: 'beta' }, { key: 'dormant', value: 'on' }]).map(r => r.level), ['FAIL', 'OK', 'FAIL']);
+  assert.equal(evaluateProduction([entries[0]], [])[0].level, 'FAIL');
+});
+
+test('notes match whole existing keys, without duplicates or arbitrary substrings', () => {
+  const rows = evaluateProduction([{ id: 'a', state: 'building', flag: 'feature_a', note: 'feature_a and `feature_b`; removed_key; prefix_feature_c_suffix' }], [
+    { key: 'feature_a', value: 'off' }, { key: 'feature_b', value: 'on' }, { key: 'feature_c', value: 'on' },
+  ]);
+  assert.deepEqual(rows.map(r => [r.flag, r.level]), [['feature_a', 'OK'], ['feature_b', 'FAIL']]);
+});
+
+test('read uses only GET, paginates deterministically and never returns partial data on error', async () => {
+  const calls = [];
+  const first = Array.from({ length: 1000 }, (_, i) => ({ key: `key_${i}`, value: false }));
+  const fetchImpl = async (url, options) => {
+    calls.push([new URL(url), options]);
+    return { ok: true, json: async () => calls.length === 1 ? first : [{ key: 'last_key', value: 'on' }] };
+  };
+  assert.equal((await readConfig({ url: 'https://example.supabase.co', key: 'synthetic', fetchImpl })).length, 1001);
+  assert.deepEqual(calls.map(([url, options]) => [url.searchParams.get('offset'), url.searchParams.get('order'), options.method]), [['0', 'key.asc', 'GET'], ['1000', 'key.asc', 'GET']]);
+  await assert.rejects(readConfig({ url: 'https://example.supabase.co', key: 'synthetic', fetchImpl: async () => ({ ok: false }) }), /read failed/);
+  await assert.rejects(readConfig({ url: '', key: '' }), /required/);
+  await assert.rejects(readConfig({ url: 'https://example.supabase.co', key: 'synthetic', fetchImpl: async () => ({ ok: true, json: async () => ({}) }) }), /invalid/);
+});
