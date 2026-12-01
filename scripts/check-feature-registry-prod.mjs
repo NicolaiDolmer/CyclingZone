@@ -17,6 +17,9 @@ function switchValue(value) {
 
 export function evaluateProduction(entries, config) {
   const values = new Map(config.map(row => [row.key, normalizeFlagValue(row.value)]));
+  const switches = new Map(config.map(({ key, value }) => [
+    key, typeof value === 'boolean' || typeof value === 'string' ? switchValue(values.get(key)) : null,
+  ]));
   const rows = [];
   for (const entry of entries) {
     // The structured flag is authoritative. Other keys in its note may be
@@ -30,19 +33,35 @@ export function evaluateProduction(entries, config) {
       assigned.set(match[1], switchValue(normalizeFlagValue(match[2])));
     }
     const keys = new Set(assigned.keys());
-    // Note-only switches close the historical omission. Model names, dates
-    // and numeric settings are configuration, not boolean feature contacts.
-    for (const token of (entry.note || '').matchAll(/\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b/g)) {
-      if (switchValue(values.get(token[0]))) keys.add(token[0]);
+    // Discover documented contacts independently of their production value.
+    // Keep inferring unlabelled contacts from valid values for older notes.
+    const note = (entry.note || '').replace(/`/g, '');
+    const keyPattern = '[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+';
+    const contactPatterns = [
+      new RegExp('\\b(?:kontakt(?:en)?|kodekontakt(?:en)?|switch|flag(?:et)?|nøgle)\\s+(' + keyPattern + ')\\b', 'gi'),
+      new RegExp('\\b(' + keyPattern + ')(?:,\\s*|\\s+)(?:seedes?|seedet|seeded)\\s+(?:on|off|true|false|beta)\\b', 'gi'),
+      new RegExp('\\b(' + keyPattern + ')\\s+(?:is an?\\s+)?(?:kill[- ]switch)\\b', 'gi'),
+    ];
+    for (const pattern of contactPatterns) {
+      for (const [, flag] of note.matchAll(pattern)) {
+        if (values.has(flag)) keys.add(flag);
+      }
+    }
+    for (const [flag] of note.matchAll(new RegExp('\\b' + keyPattern + '\\b', 'g'))) {
+      if (switches.get(flag)) keys.add(flag);
     }
     for (const flag of keys) {
+      if (values.has(flag) && !switches.get(flag)) {
+        rows.push({ id: entry.id, flag, state: entry.state, value: '', level: 'FAIL', reason: 'note contact has an unsupported production value' });
+        continue;
+      }
       if (!assigned.has(flag)) {
         rows.push(...evaluateFlags([{ ...entry, flag }], values));
         continue;
       }
       // An explicitly documented operational kill switch has its own state.
       // A deliberately absent note-only contact is off by the registry contract.
-      const actual = values.has(flag) ? switchValue(values.get(flag)) : 'off';
+      const actual = values.has(flag) ? switches.get(flag) : 'off';
       const matches = actual === assigned.get(flag);
       rows.push({ id: entry.id, flag, state: entry.state, value: values.get(flag) ?? '', level: matches ? 'OK' : 'FAIL', reason: matches ? '' : 'explicit note contact value does not match production' });
     }

@@ -14,6 +14,23 @@ test('old #8614 note-only contact is checked against production', () => {
   assert.equal(evaluateProduction([{ ...old, state: 'live' }], [{ key: 'ai_team_frozen_state_8614', value: true }])[0].level, 'OK');
 });
 
+test('note-only contacts flag unsupported production values regardless of feature state', () => {
+  const fixtures = [
+    { id: 'planner', state: 'building', note: 'planner_v2 seedes off' },
+    { id: 'discord', state: 'live', note: 'Intern kontakt discord_player_dm, seedes on af migration' },
+    { id: 'mail', state: 'live', note: 'mail_send_enabled is a kill switch.' },
+  ];
+  const config = [
+    { key: 'planner_v2', value: 'paused' },
+    { key: 'discord_player_dm', value: null },
+    { key: 'mail_send_enabled', value: ['on'] },
+  ];
+  assert.deepEqual(evaluateProduction(fixtures, config).map(({ flag, level }) => [flag, level]), [
+    ['planner_v2', 'FAIL'], ['discord_player_dm', 'FAIL'], ['mail_send_enabled', 'FAIL'],
+  ]);
+  assert.deepEqual(evaluateProduction(fixtures, []), []);
+});
+
 test('explicit flags retain live/off, beta, dormant and missing-key rules', () => {
   const entries = ['live', 'beta', 'dormant'].map(state => ({ id: state, state, flag: state }));
   assert.deepEqual(evaluateProduction(entries, [{ key: 'live', value: false }, { key: 'beta', value: 'beta' }, { key: 'dormant', value: 'on' }]).map(r => r.level), ['FAIL', 'OK', 'FAIL']);
@@ -66,4 +83,15 @@ test('a server page cap below the requested limit cannot hide contacts', async (
   assert.equal((await readConfig({ url: 'https://example.supabase.co', key: 'synthetic', fetchImpl })).length, 2);
   assert.deepEqual(offsets, ['0', '1', '2']);
   await assert.rejects(readConfig({ url: 'https://example.supabase.co', key: 'synthetic', fetchImpl: async () => ({ ok: true, json: async () => [{ key: 'same_key', value: true }] }) }), /pagination invalid/);
+});
+
+test('dormant note-only keys in the actual registry flag an invalid row', () => {
+  const registry = parseRegistry(readFileSync(new URL('../docs/FEATURE_REGISTRY.yml', import.meta.url), 'utf8'));
+  const ids = ['race-time-limit-fatigue-7715', 'race-long-attack-7884'];
+  const contacts = registry.filter(entry => ids.includes(entry.id));
+  const rows = evaluateProduction(contacts, [
+    { key: 'time_limit_fatigue_7715', value: 'paused' },
+    { key: 'long_attack_7884', value: null },
+  ]);
+  assert.deepEqual(rows.map(({ id, level }) => [id, level]), ids.map(id => [id, 'FAIL']));
 });
