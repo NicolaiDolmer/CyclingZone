@@ -108,7 +108,8 @@ function TabLabel({ label, count }) {
   );
 }
 
-export default function RoadmapPage() {
+/** @param {{ isGuest: boolean }} props */
+export default function RoadmapPage({ isGuest }) {
   const { t, i18n } = useTranslation("roadmap");
   // Per-route head (#5494). Ruten ligger bag <I18nReadyGate ns="roadmap">.
   useDocumentHead({
@@ -405,8 +406,8 @@ export default function RoadmapPage() {
         ) : null}
       />
 
-      {!canVote && !loading && (
-        <p className="mb-4 text-cz-2 text-sm">
+      {!canVote && (isGuest || !loading) && (
+        <p className={`mb-4 text-cz-2 text-sm${loading ? " invisible" : ""}`}>
           {t("loginToVote.text")}{" "}
           <Link to="/login" className="font-medium text-cz-accent-t hover:underline">{t("loginToVote.link")}</Link>
         </p>

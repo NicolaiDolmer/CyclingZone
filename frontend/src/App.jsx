@@ -500,7 +500,12 @@ export default function App({ initialSession = undefined }) {
             <Route path="help" element={<HelpPage />} />
             <Route path="rules" element={<RulesPage />} />
             <Route path="patch-notes" element={<PatchNotesPage />} />
-            <Route path="roadmap" element={<I18nReadyGate ns="roadmap"><RoadmapPage /></I18nReadyGate>} />
+            <Route
+              path="roadmap"
+              element={session === undefined ? <RouteFallback /> : (
+                <I18nReadyGate ns="roadmap"><RoadmapPage isGuest={session === null} /></I18nReadyGate>
+              )}
+            />
           </Route>
 
           <Route path="*" element={<Navigate to="/login" replace />} />
