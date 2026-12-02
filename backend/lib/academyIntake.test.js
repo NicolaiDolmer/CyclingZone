@@ -121,6 +121,18 @@ function makeIntakeSupabase({
               _inIds: null,
               in(_col, ids) { readApi._inIds = ids; return readApi; },
               order() { return readApi; },
+              gte(_col, id) { readApi.lowerId = id; return readApi; },
+              gt(_col, id) { readApi.afterId = id; return readApi; },
+              lt(_col, id) { readApi.upperId = id; return readApi; },
+              limit(limit) {
+                const data = existingRiders
+                  .map((rider, i) => ({ id: String(i).padStart(8, "0") + "-0000-0000-0000-000000000000", ...rider }))
+                  .filter(({ id }) =>
+                    (!readApi.lowerId || id >= readApi.lowerId)
+                    && (!readApi.afterId || id > readApi.afterId)
+                    && (!readApi.upperId || id < readApi.upperId));
+                return Promise.resolve({ data: data.slice(0, limit), error: null });
+              },
               range() {
                 if (readApi._inIds) {
                   const byId = new Map(riderInserts.map((r) => [r._mockId, r]));
