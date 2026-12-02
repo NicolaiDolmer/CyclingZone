@@ -282,6 +282,7 @@ Bruges i slice 2 på hver af de 63 sider, i lys, mørk og mobil. **Hvert "nej" e
 **Tilføjet 16/11 (#8076)**
 22. Ville siden kunne genkendes som Cycling Zone på den anden skærm (web, mobil, app), og bruger den kun kittets komponenter? (P20)
 23. Står tabellens kontroller i rammen med kolonneknappen, uden chip-række på computer og med chips på telefon under 640 px, og brydes hvert rytternavn kun ved ordgrænser? (P21)
+23a. Har Rytterdatabasen under 640 px én titellinje med valg, søgning og kolonneknap, med Fuld tabel og Overblik i kolonnearket, samt én vandret række med «Filtre N», fjernbare aktive filtre og derefter gemte filtre? Vises et scroll-hint ved overløb, egne bogmærke-chips for Pro og en trykbar «Gemte filtre»-chip med stroke-lås for gratis? Åbner låsen et lille ark med «Se Pro» som eneste guld-primærknap og «Ikke nu» som neutral lukning? (P7, P8, P21)
 
 **Bonus-spørgsmålet der afgør verdensklasse**
 17. Ville en Football Manager-spiller der ser siden i 5 sekunder tro at den var lavet af nogen der elsker cykelsport? Hvis nej: hvad mangler? Skriv det som fundet.
