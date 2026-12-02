@@ -55,6 +55,11 @@
 #   andre states   + flag → flagværdi må IKKE være on/true
 #   flag der ikke findes i app_config → fail
 #   verified ældre end 60 dage → advarsel (ikke fail)
+# Daglig prod-audit: check-feature-registry-prod.mjs bruger flag som autoritativt.
+# Uden flag tjekkes navngivne note-kontakter (fx "kontakt flag_navn") og nøgler
+# med on/off/true/false/beta. Ukendte værdier på note-kontakter giver fail. Model-/datonøgler
+# er ikke kontakter. En eksplicit note-tildeling (fx kill-switch=false) har egen
+# forventet tilstand, uafhængigt af feature-tilstanden. Manglende note-kontakt = off.
 #
 # HARD RULE 30 (e): flag-flip, feature-luk/retire eller ny kernefunktion
 # opdaterer denne fil i SAMME PR.
