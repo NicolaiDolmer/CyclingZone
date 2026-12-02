@@ -24,6 +24,7 @@ import {
   BACKEND_ROOT,
   TYPE_WRITE_FILES,
   IDENTITY_ANCHORS,
+  IDENTITY_FN,
   OPT_OUT,
   maskNonCode,
   findTypeKeySites,
@@ -51,12 +52,13 @@ test("inventaret matcher den dokumenterede allowlist præcist", () => {
   assert.deepEqual(res.inventory.sort(), Object.keys(TYPE_WRITE_FILES).sort());
 });
 
-test("alle tre identitets-ankre kalder faktisk resolveRiderTypes", () => {
+test("each identity anchor calls its expected identity source", () => {
   for (const anchor of IDENTITY_ANCHORS) {
     const masked = maskNonCode(readFileSync(join(BACKEND_ROOT, anchor.file), "utf8"));
     const body = functionBody(masked, anchor.fn);
     assert.ok(body, `${anchor.file}: ${anchor.fn} findes`);
-    assert.match(body, /resolveRiderTypes\(/, `${anchor.file}: ${anchor.fn}`);
+    const callee = anchor.callee ?? IDENTITY_FN;
+    assert.ok(body.includes(callee + "("), anchor.file + ": " + anchor.fn + " must call " + callee);
   }
 });
 

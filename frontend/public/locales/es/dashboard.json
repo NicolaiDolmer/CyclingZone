@@ -113,13 +113,10 @@
   "seasonSignup": {
     "titleParked": "Tu equipo se aparcó",
     "titleDormant": "Conserva tu plaza para la temporada {number}",
-    "bodyParkedComeback": "Llevar un tiempo sin iniciar sesión sacó a tu equipo de la liga. Vuelve ahora y correrás de nuevo esta temporada, colocado según tu Ranking global.",
     "bodyDormant": "Llevas un tiempo fuera. Apúntate ahora para asegurar tu plaza en la temporada {number}.",
     "cta": "Apuntarme a la próxima temporada",
     "ctaComeback": "Volver a la liga",
     "confirmed": "Estás apuntado a la temporada {number}",
-    "comebackTitle": "Bienvenido de nuevo",
-    "comebackConfirmed": "Tu equipo vuelve a estar en la División {division} y corre de nuevo esta temporada.",
     "comebackError": "No se pudo devolver tu equipo. Inténtalo de nuevo.",
     "error": "No se pudo completar la inscripción. Inténtalo de nuevo."
   },
@@ -530,5 +527,19 @@
     "subtitle": "Valora cada idea dos veces. Lleva unos 5 minutos.",
     "cta": "Responder ahora",
     "dismissAria": "Ocultar la tarjeta de la encuesta"
+  },
+  "comeback": {
+    "beforeClick": "Vuelve a la liga ahora. Si tienes menos de 8 ciclistas sénior, los ciclistas iniciales podrán completar la plantilla hasta 8 si hay sitio en el club.",
+    "welcomeTitle": "Te damos la bienvenida de nuevo",
+    "divisionTitle": "División {division}",
+    "divisionBody": "Tu equipo ha vuelto a la liga.",
+    "squadTitle": "Tu plantilla",
+    "squadAdded": "{count, plural, one {Se incorporó un ciclista inicial. Ahora tienes {total} ciclistas sénior.} other {Se incorporaron # ciclistas iniciales. Ahora tienes {total} ciclistas sénior.}}",
+    "viewSquad": "Ver plantilla",
+    "firstRaceTitle": "Tu primera carrera",
+    "noRacesThisSeason": "Tu primera carrera será la próxima temporada.",
+    "setLineup": "Preparar la alineación",
+    "noActiveSeason": "No hay ninguna temporada activa. Vuelve a intentarlo cuando empiece la próxima.",
+    "noPool": "Ahora no hay plazas libres en la liga. Vuelve a intentarlo más tarde."
   }
 }

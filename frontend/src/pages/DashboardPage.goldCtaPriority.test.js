@@ -54,3 +54,13 @@ test("[epic #4592] SeasonSignupCard modtager en primary-prop fra prioritetskæde
     "SeasonSignupCard skal modtage primary={seasonSignupPrimary} — den må ikke altid rendere gold",
   );
 });
+
+test("the comeback line-up link uses the single dashboard selection slot", () => {
+  assert.match(source, /squadCtaEligible: comebackLineupCta \|\| showTeamSelectionCta/);
+  assert.match(source, /<ComebackGuideCard[^>]+primary=\{squadCtaActive\}/);
+});
+
+test("the ordinary selection card yields to the comeback guide, including without a race", () => {
+  assert.match(source, /const showTeamSelectionCta = Boolean\(squadSelectionMissingRace\) && !firstRaceCardModel && !dashboardComeback/);
+  assert.match(source, /const nextActionsVisible = isVisible\("nextActions"\);/);
+});

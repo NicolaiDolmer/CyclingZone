@@ -9,7 +9,6 @@ import {
   seasonSponsorKeys,
   ComebackError,
   assignYouthGroupsForComebackTeam,
-  isMissingComebackAtColumn,
 } from "./comebackService.js";
 import { YOUTH_GROUP_TIER } from "./youthPoolAssignment.js";
 
@@ -82,6 +81,20 @@ const startableEverywhere = async () => ({ u23: 6, junior: 6 });
 function makeDeps(supabase, overrides = {}) {
   const calls = { credit: [], ai: [], calendar: [], midSeason: [], errors: [] };
   const deps = {
+    fillComebackSquadFn: async ({ team, season, returnedAt, placement }) => {
+      const { data, error } = await supabase.from("teams").update({
+        parked_at: null,
+        next_season_signup_at: null,
+        comeback_at: returnedAt,
+        comeback_season_id: season.id,
+        comeback_board_season_number: season.number,
+        division: placement.division,
+        league_division_id: placement.leagueDivisionId,
+      }).eq("id", team.id).eq("parked_at", team.parked_at).select("id");
+      if (error) throw new Error(error.message);
+      return data?.length ? { added: 8, seniorCount: 8 } : null;
+    },
+    readComebackSquadReceiptFn: async () => ({ added: 8, senior_count: 8 }),
     creditFn: async (client, { teamId, delta, payload }, opts) => {
       calls.credit.push({ teamId, delta, payload, opts });
       const rows = client.state.finance_transactions;
@@ -498,67 +511,35 @@ test("comeback sætter comeback_at til tidspunktet for tilbagevenden", async () 
   assert.equal(team.parked_at, null);
 });
 
-test("deploy-vinduet: mangler teams.comeback_at, flyttes holdet alligevel", async () => {
+test("a failed roster write leaves the team parked and can be retried", async () => {
   const supabase = fakeDb(baseState());
-  const from = supabase.from;
-  const payloads = [];
-  supabase.from = (table) => {
-    const t = from(table);
-    if (table !== "teams") return t;
-    const update = t.update;
-    t.update = (payload) => {
-      payloads.push(payload);
-      if ("comeback_at" in payload) {
-        const q = { eq() { return q; }, select: async () => ({ data: null, error: { code: "PGRST204", message: "Could not find the 'comeback_at' column of 'teams' in the schema cache" } }) };
-        return q;
-      }
-      return update(payload);
-    };
-    return t;
-  };
-  const { deps } = makeDeps(supabase);
-  const warn = console.warn; console.warn = () => {};
-  try {
-    const result = await returnParkedTeam({ supabase, teamId: TEAM, now: new Date("2026-10-12T08:00:00Z"), deps });
-    assert.equal(result.returned, true);
-  } finally { console.warn = warn; }
-  const team = supabase.state.teams.find((t) => t.id === TEAM);
-  assert.equal(team.parked_at, null);
-  assert.equal(team.comeback_season_id, SEASON);
-  assert.equal(payloads.filter((p) => "parked_at" in p).length, 2, "én gentagelse uden kolonnen");
+  const { deps, calls } = makeDeps(supabase);
+  const now = new Date("2026-10-12T08:00:00Z");
+  await assert.rejects(() => returnParkedTeam({
+    supabase, teamId: TEAM, now,
+    deps: { ...deps, fillComebackSquadFn: async () => { throw new Error("write failed"); } },
+  }), /write failed/);
+  assert.equal(supabase.state.teams[0].parked_at, PARKED_AT);
+  assert.equal(calls.credit.length, 0);
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now, deps });
+  assert.deepEqual(result.squad, { added: 8, seniorCount: 8 });
 });
 
-test("the deploy fallback retries each missing optional comeback column separately", async () => {
-  const supabase = fakeDb(baseState());
-  const from = supabase.from;
-  const failedFields = [];
-  supabase.from = (table) => {
-    const t = from(table);
-    if (table !== "teams") return t;
-    const update = t.update;
-    t.update = (payload) => {
-      const missing = ["comeback_board_season_number", "comeback_at"].find(field => field in payload);
-      if (!missing) return update(payload);
-      failedFields.push(missing);
-      const q = { eq() { return q; }, select: async () => ({
-        data: null, error: { code: "PGRST204", message: `Could not find the '${missing}' column of 'teams'` },
-      }) };
-      return q;
-    };
-    return t;
-  };
-  const { deps } = makeDeps(supabase);
-  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: new Date("2026-10-12T08:00:00Z"), deps });
-  assert.equal(result.returned, true);
-  const team = supabase.state.teams.find(t => t.id === TEAM);
-  assert.equal(team.parked_at, null);
-  assert.equal(team.comeback_season_id, SEASON);
-  assert.deepEqual(failedFields, ["comeback_board_season_number", "comeback_at"]);
-});
-
-test("isMissingComebackAtColumn: kun fejl om netop kolonnen tæller", () => {
-  assert.equal(isMissingComebackAtColumn({ code: "42703", message: "column teams.comeback_at does not exist" }), true);
-  assert.equal(isMissingComebackAtColumn({ code: "42703", message: "column teams.other does not exist" }), false);
-  assert.equal(isMissingComebackAtColumn({ code: "23505", message: "comeback_at" }), false);
-  assert.equal(isMissingComebackAtColumn(null), false);
-});
+for (const recordedSeasonId of [null, "season-3"]) {
+  test("POST comeback resumes a season rollover with the previous season marker " + recordedSeasonId, async () => {
+    const state = baseState({ parkedAt: null });
+    Object.assign(state.teams[0], { comeback_board_season_number: 4, comeback_season_id: recordedSeasonId, division: 2, league_division_id: 3 });
+    const db = fakeDb(state);
+    const { deps, calls } = makeDeps(db, {
+      fillComebackSquadFn: async () => assert.fail("a resumed comeback cannot generate starters"),
+    });
+    const result = await returnParkedTeam({ supabase: db, teamId: TEAM, now: new Date("2026-10-12T08:00:00Z"), deps });
+    assert.equal(result.alreadyReturned, true);
+    assert.equal(result.division, 2);
+    assert.equal(result.leagueDivisionId, 3);
+    assert.deepEqual(result.squad, { added: 8, seniorCount: 8 });
+    assert.deepEqual(calls.credit, []);
+    assert.deepEqual(calls.ai, []);
+    assert.deepEqual(calls.calendar, []);
+  });
+}

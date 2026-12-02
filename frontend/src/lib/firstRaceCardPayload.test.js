@@ -38,9 +38,9 @@ test("normalizeFirstRaceCardPayload: fail-safe til intet kort", () => {
 
 test("DashboardPage: kortet skjuler holdudtagelses-kortet og ejer guldet kun mens det vises", () => {
   const src = readFileSync(resolve(__dirname, "../pages/DashboardPage.jsx"), "utf8");
-  assert.match(src, /const showTeamSelectionCta = Boolean\(squadSelectionMissingRace\) && !firstRaceCardModel;/);
+  assert.match(src, /const showTeamSelectionCta = Boolean\(squadSelectionMissingRace\) && !firstRaceCardModel && !dashboardComeback;/);
   assert.match(src, /firstRaceMomentActive: firstRaceMomentActive \|\| Boolean\(firstRaceCardModel\?\.showCta\)/);
-  assert.match(src, /squadCtaEligible: showTeamSelectionCta/);
+  assert.match(src, /squadCtaEligible: comebackLineupCta \|\| showTeamSelectionCta,/);
   // Aldrig sammen med first-race-momentet (#3310).
   assert.match(src, /Boolean\(firstRaceCard\) && !firstRaceMomentActive/);
 });

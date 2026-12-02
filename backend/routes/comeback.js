@@ -14,7 +14,8 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { AUTH_FAILURE_RESPONSES, verifyBearerToken } from "../lib/authTokenVerification.js";
 import { isSeasonSignupEnabled } from "../lib/seasonSignupFlag.js";
 import { returnParkedTeam, ComebackError } from "../lib/comebackService.js";
-import { marketWriteLimiter } from "../lib/rateLimiters.js";
+import { readDashboardComeback } from "../lib/comebackDashboard.js";
+import { comebackDashboardLimiter, marketWriteLimiter } from "../lib/rateLimiters.js";
 import { captureException, setSentryUser } from "../lib/sentry.js";
 
 /**
@@ -77,19 +78,23 @@ export async function isViewerBetaTester(supabase, req) {
  * @param {object} deps
  * @param {object} deps.supabase                 service-klienten
  * @param {Function} [deps.requireAuth]          auth-middleware (default: createRequireAuth)
+ * @param {Function} [deps.dashboardLimiter]     separate Dashboard status rate limiter
  * @param {Function} [deps.limiter]              rate-limiter (default: marketWriteLimiter)
  * @param {Function} [deps.isSignupEnabled]      (supabase, { isBetaTester }) => Promise<boolean>
  * @param {Function} [deps.isBetaTester]         (supabase, req) => Promise<boolean>
  * @param {Function} [deps.returnParkedTeamFn]   comebackService.returnParkedTeam
+ * @param {typeof readDashboardComeback} [deps.readDashboardComebackFn]
  * @param {Function} [deps.captureExceptionFn]   captureException i prod
  */
 export function createComebackRouter({
   supabase,
   requireAuth = createRequireAuth({ supabase }),
   limiter = marketWriteLimiter,
+  dashboardLimiter = comebackDashboardLimiter,
   isSignupEnabled = isSeasonSignupEnabled,
   isBetaTester = isViewerBetaTester,
   returnParkedTeamFn = returnParkedTeam,
+  readDashboardComebackFn = readDashboardComeback,
   captureExceptionFn = captureException,
 } = {}) {
   if (!supabase?.from) throw new Error("createComebackRouter: a Supabase client is required");
@@ -134,6 +139,7 @@ export function createComebackRouter({
         league_division_id: result.leagueDivisionId,
         pool_label: result.poolLabel,
         season_number: result.seasonNumber,
+        squad: result.squad ?? null,
         sponsor: {
           paid: Boolean(result.sponsor?.paid),
           amount: Number(result.sponsor?.amount) || 0,
@@ -144,6 +150,19 @@ export function createComebackRouter({
         return res.status(err.status).json({ error: err.code });
       }
       captureExceptionFn(err, { tags: { flow: "season_comeback", stage: "route" } });
+      return res.status(500).json({ error: "comeback_failed" });
+    }
+  });
+
+  // Dashboard reads the recorded comeback and its first race.
+  router.post("/dashboard", comebackIpLimiter, requireAuth, dashboardLimiter, async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    if (!req.team) return res.json({ comeback: null });
+    try {
+      const comeback = await readDashboardComebackFn({ supabase, team: req.team, now: new Date() });
+      return res.json({ comeback });
+    } catch (err) {
+      captureExceptionFn(err, { tags: { flow: "season_comeback", stage: "dashboard" } });
       return res.status(500).json({ error: "comeback_failed" });
     }
   });

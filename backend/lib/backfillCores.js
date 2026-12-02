@@ -246,20 +246,20 @@ export async function runRiderTypesBackfill(supabase, { dryRun = true, baseline,
 //
 // Genbruger de samme rene kerner (seedPhysiologyFromLegacy + deriveAbilities +
 // computeRiderTypes + predictBaseValue) som den globale backfill — ÉN sandhed.
-export async function deriveForRiderIds(supabase, riderIds, {
-  dryRun = false,
-  typesBaseline,
-  youthTypesBaseline,
-  valuationModel,
-  productionValuationModel,
-  now,
-  log = noop,
+/** @typedef {{
+ * typesBaseline?: ReturnType<typeof JSON.parse>,
+ * youthTypesBaseline?: ReturnType<typeof JSON.parse>,
+ * valuationModel?: Awaited<ReturnType<typeof loadValuationModel>>,
+ * productionValuationModel?: Awaited<ReturnType<typeof loadProductionValueModel>>
+ * }} RiderDeriveModels */
+
+/**
+ * @param {import("@supabase/supabase-js").SupabaseClient} supabase
+ * @param {RiderDeriveModels} [options]
+ */
+async function loadRiderDeriveModels(supabase, {
+  typesBaseline, youthTypesBaseline, valuationModel, productionValuationModel,
 } = {}) {
-  const ids = Array.from(new Set((riderIds || []).filter((id) => id != null)));
-  if (ids.length === 0) {
-    return { riders: 0, profiles: 0, abilities: 0, typed: 0, valued: 0, dryRun };
-  }
-  const stamp = now || new Date().toISOString();
   const typesModel = typesBaseline || JSON.parse(readFileSync(TYPES_BASELINE_PATH, "utf8"));
   // #3570: OPT-IN via param (samme fallback-mønster som backfillRiderTypes-stien) —
   // callere der ikke sender youthTypesBaseline eksplicit får den committede JSON
@@ -285,34 +285,21 @@ export async function deriveForRiderIds(supabase, riderIds, {
   // #5497: den typefri model (v6) har hverken fit.a/b eller a/b i roden — dens
   // bærende koefficient er `scale`. Uden denne gren kastede guarden på HVER derive
   // efter flippet til v6 (26/9), så nye ryttere og heal-sweepen stod stille.
+  const modelShape = /** @type {{
+    scale?: unknown, version?: number, fit?: { a?: number, b?: number }, a?: number, b?: number
+  }} */ (valModel);
   const valModelUsable = isTypefreeModel(valModel)
-    ? typeof valModel.scale === "number" && Number.isFinite(valModel.scale) // null/"" må ikke blive 0
-    : Number(valModel?.version) >= 4 && valModel?.fit
-      ? Number.isFinite(Number(valModel.fit.a)) && Number.isFinite(Number(valModel.fit.b))
-      : Number.isFinite(Number(valModel?.a)) && Number.isFinite(Number(valModel?.b));
+    ? typeof modelShape.scale === "number" && Number.isFinite(modelShape.scale) // null/"" må ikke blive 0
+    : Number(modelShape?.version) >= 4 && modelShape?.fit
+      ? Number.isFinite(Number(modelShape.fit.a)) && Number.isFinite(Number(modelShape.fit.b))
+      : Number.isFinite(Number(modelShape?.a)) && Number.isFinite(Number(modelShape?.b));
   if (!valModelUsable) {
     throw new Error("deriveForRiderIds: valuation model unusable (a/b or scale are not finite numbers) - aborting BEFORE any write, no rider could be valued");
   }
-  // #3570: seasonNumber flyttet HERTIL (var tidligere kun hentet ved trin 5) — trin 4
-  // (ENDELIG type) skal nu også kende alderen for at vælge baseline.
-  const seasonNumber = await activeSeasonNumber(supabase);
+  return { typesModel, youthTypesModel, valModel, prodModel };
+}
 
-  // Hent de berørte ryttere (legacy stat-felter + krop til physiology-seed).
-  // #3345: valuation_type med i selectet — se trin 5's kommentar for hvorfor
-  // (denne sti dækker BÅDE helt nye ryttere OG re-derive af eksisterende/strandede
-  // ryttere, og de to skal behandles forskelligt).
-  // #3570 fase 2: archetype_draw med i selectet — det TRUKNE ungdoms-anlæg (skrevet
-  // af academyIntake.js ved rytter-insert). Ryttere UDEN et draw (alle voksne, PCM-
-  // import, alt eksisterende) har NULL her → uændret bootstrap-adfærd (trin 2/3).
-  // generation_tag med i selectet (#4311): samme grund som runPhysiologyBackfill
-  // ovenfor — uden den her kan deriveAbilities ikke klemme et fyld-kulds evner ved
-  // en re-derive (fx starterSquadHealSweep/riderDeriveHealSweep), og en tidligere
-  // klemt tactics 57 kunne genopstaa.
-  const select = ["id", "height", "weight", "birthdate", "potentiale", "valuation_type", "archetype_draw", "generation_tag", ...STAT_KEYS].join(", ");
-  const riders = await selectByIdsBatched(ids, (chunk) => fetchAllRows(() =>
-    supabase.from("riders").select(select).in("id", chunk).order("id", { ascending: true })));
-  log(`deriveForRiderIds: ${riders.length}/${ids.length} ryttere fundet`);
-
+function deriveRiderRows(riders, existingById, { typesModel, youthTypesModel, valModel, prodModel }, { seasonNumber, stamp }) {
   // 1) Physiology + abilities (rene transformationer).
   //
   // #5269 (ejer 15/9, "fremadrettet skal det stoppe"): en rytter FØDT af
@@ -380,15 +367,6 @@ export async function deriveForRiderIds(supabase, riderIds, {
   //
   // progress BEVARES derimod: det ER akkumuleret træning (heal-sweep #1673 må ikke
   // nulstille en rytters optjente fremgang). Vi læser eksisterende og fylder kun NULL.
-  const existingById = new Map();
-  {
-    const existing = await selectByIdsBatched(ids, (chunk) => fetchAllRows(() =>
-      supabase.from("rider_derived_abilities")
-        .select("rider_id, ability_caps, ability_progress")
-        .in("rider_id", chunk)
-        .order("rider_id", { ascending: true })));
-    for (const e of existing) existingById.set(e.rider_id, e);
-  }
   const riderById = new Map(riders.map((r) => [r.id, r]));
   const progressInit = buildProgressInit();
   const capsByRider = new Map();
@@ -488,6 +466,70 @@ export async function deriveForRiderIds(supabase, riderIds, {
     };
   });
 
+  return { profiles, abilities: abilitiesWithCaps, typeByRider, riderUpdates };
+}
+
+// Prepare newborn riders in memory so their callers can commit the full birth atomically.
+export async function deriveNewRiderRows(supabase, riders, { seasonNumber, now }) {
+  const models = await loadRiderDeriveModels(supabase);
+  return deriveRiderRows(riders, new Map(), models, { seasonNumber, stamp: now });
+}
+
+/**
+ * @param {import("@supabase/supabase-js").SupabaseClient} supabase
+ * @param {string[]} riderIds
+ * @param {RiderDeriveModels & { dryRun?: boolean, now?: string, log?: (message: string) => void }} [options]
+ */
+export async function deriveForRiderIds(supabase, riderIds, {
+  dryRun = false,
+  typesBaseline,
+  youthTypesBaseline,
+  valuationModel,
+  productionValuationModel,
+  now,
+  log = noop,
+} = {}) {
+  const ids = Array.from(new Set((riderIds || []).filter((id) => id != null)));
+  if (ids.length === 0) {
+    return { riders: 0, profiles: 0, abilities: 0, typed: 0, valued: 0, dryRun };
+  }
+  const stamp = now || new Date().toISOString();
+  const models = await loadRiderDeriveModels(supabase, {
+    typesBaseline, youthTypesBaseline, valuationModel, productionValuationModel,
+  });
+  // #3570: seasonNumber flyttet HERTIL (var tidligere kun hentet ved trin 5) — trin 4
+  // (ENDELIG type) skal nu også kende alderen for at vælge baseline.
+  const seasonNumber = await activeSeasonNumber(supabase);
+
+  // Hent de berørte ryttere (legacy stat-felter + krop til physiology-seed).
+  // #3345: valuation_type med i selectet — se trin 5's kommentar for hvorfor
+  // (denne sti dækker BÅDE helt nye ryttere OG re-derive af eksisterende/strandede
+  // ryttere, og de to skal behandles forskelligt).
+  // #3570 fase 2: archetype_draw med i selectet — det TRUKNE ungdoms-anlæg (skrevet
+  // af academyIntake.js ved rytter-insert). Ryttere UDEN et draw (alle voksne, PCM-
+  // import, alt eksisterende) har NULL her → uændret bootstrap-adfærd (trin 2/3).
+  // generation_tag med i selectet (#4311): samme grund som runPhysiologyBackfill
+  // ovenfor — uden den her kan deriveAbilities ikke klemme et fyld-kulds evner ved
+  // en re-derive (fx starterSquadHealSweep/riderDeriveHealSweep), og en tidligere
+  // klemt tactics 57 kunne genopstaa.
+  const select = ["id", "height", "weight", "birthdate", "potentiale", "valuation_type", "archetype_draw", "generation_tag", ...STAT_KEYS].join(", ");
+  const riders = await selectByIdsBatched(ids, (chunk) => fetchAllRows(() =>
+    supabase.from("riders").select(select).in("id", chunk).order("id", { ascending: true })));
+  log(`deriveForRiderIds: ${riders.length}/${ids.length} ryttere fundet`);
+
+  const existingById = new Map();
+  {
+    const existing = await selectByIdsBatched(ids, (chunk) => fetchAllRows(() =>
+      supabase.from("rider_derived_abilities")
+        .select("rider_id, ability_caps, ability_progress")
+        .in("rider_id", chunk)
+        .order("rider_id", { ascending: true })));
+    for (const e of existing) existingById.set(e.rider_id, e);
+  }
+  const { profiles, abilities, typeByRider, riderUpdates } = deriveRiderRows(
+    riders, existingById, models, { seasonNumber, stamp },
+  );
+
   if (dryRun) {
     return {
       riders: riders.length,
@@ -501,7 +543,7 @@ export async function deriveForRiderIds(supabase, riderIds, {
   }
 
   await upsertBatched(supabase, "rider_physiology_profiles", profiles, "rider_id");
-  await upsertBatched(supabase, "rider_derived_abilities", abilitiesWithCaps, "rider_id");
+  await upsertBatched(supabase, "rider_derived_abilities", abilities, "rider_id");
   const typedWritten = await updateRidersConcurrent(supabase, riderUpdates);
 
   // ── Kilde-guard (#1673): verificér at ALLE input-id'er faktisk blev derived ──

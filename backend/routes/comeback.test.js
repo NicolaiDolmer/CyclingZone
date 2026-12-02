@@ -16,8 +16,9 @@ async function fixture(t, {
   team = { id: "team-a", parked_at: "2026-09-27T20:00:00Z" },
   serviceResult,
   serviceError,
+  marketLimiter = passThrough,
 } = {}) {
-  const calls = { service: [], flag: [], reported: [] };
+  const calls = { service: [], flag: [], dashboard: [], reported: [] };
   const app = express();
   app.use(express.json());
   app.use("/api/season/comeback", createComebackRouter({
@@ -28,7 +29,12 @@ async function fixture(t, {
       req.team = team;
       return next();
     },
-    limiter: passThrough,
+    limiter: marketLimiter,
+    dashboardLimiter: passThrough,
+    readDashboardComebackFn: async ({ team: currentTeam }) => {
+      calls.dashboard.push(currentTeam.id);
+      return { completed: true };
+    },
     isBetaTester: async () => false,
     isSignupEnabled: async (_supabase, opts) => { calls.flag.push(opts); return enabled; },
     returnParkedTeamFn: async (args) => {
@@ -50,7 +56,10 @@ async function fixture(t, {
   t.after(() => server.close());
   const { port } = server.address();
   const post = (headers = {}) => fetch(`http://127.0.0.1:${port}/api/season/comeback`, { method: "POST", headers });
-  return { post, calls };
+  const postDashboard = (headers = {}) => fetch(
+    "http://127.0.0.1:" + port + "/api/season/comeback/dashboard", { method: "POST", headers },
+  );
+  return { post, postDashboard, calls };
 }
 
 test("401 uden login, og servicen kaldes ikke", async (t) => {
@@ -168,4 +177,20 @@ test("isViewerBetaTester kaster ved en læsefejl i stedet for at svare 'ikke bet
 
 test("createComebackRouter kræver en Supabase-klient", () => {
   assert.throws(() => createComebackRouter({}), /Supabase client is required/);
+});
+
+test("Dashboard status works independently of the market limiter and signup flag", async (t) => {
+  const { post, postDashboard, calls } = await fixture(t, {
+    enabled: false,
+    marketLimiter: (_req, res) => res.sendStatus(429),
+  });
+  const auth = { Authorization: "Bearer valid" };
+  assert.equal((await post(auth)).status, 429);
+  assert.equal((await postDashboard()).status, 401);
+  const response = await postDashboard(auth);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(await response.json(), { comeback: { completed: true } });
+  assert.deepEqual(calls.dashboard, ["team-a"]);
+  assert.deepEqual(calls.flag, []);
 });

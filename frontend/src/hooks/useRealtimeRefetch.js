@@ -26,15 +26,17 @@ import { subscribeAuthedChannel } from "../lib/realtimeChannel";
  *                              reference (modul-konstant), ikke et inline-array,
  *                              så effekten ikke re-subscriber hver render.
  * @param {() => void} refetch   Kaldes når data ændrer sig.
- * @param {{ debounceMs?: number }} [opts]
+ * @param {{ debounceMs?: number, onEvent?: (payload: unknown) => void }} [opts]
  */
-export function useRealtimeRefetch(channelName, tables, refetch, { debounceMs = 400 } = {}) {
+export function useRealtimeRefetch(channelName, tables, refetch, { debounceMs = 400, onEvent } = {}) {
   const refetchRef = useRef(refetch);
-  useEffect(() => { refetchRef.current = refetch; });
+  const onEventRef = useRef(onEvent);
+  useEffect(() => { refetchRef.current = refetch; onEventRef.current = onEvent; });
 
   useEffect(() => {
     let timer = null;
-    const schedule = () => {
+    const schedule = (payload) => {
+      onEventRef.current?.(payload);
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => { refetchRef.current?.(); }, debounceMs);
     };

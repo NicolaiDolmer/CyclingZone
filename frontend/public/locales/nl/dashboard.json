@@ -113,13 +113,10 @@
   "seasonSignup": {
     "titleParked": "Je team is geparkeerd",
     "titleDormant": "Hou je plek vast voor seizoen {number}",
-    "bodyParkedComeback": "Doordat je een tijd niet bent ingelogd, is je team uit de competitie gehaald. Kom nu terug en je koerst dit seizoen weer mee, geplaatst op basis van je Global Rank.",
     "bodyDormant": "Je bent een tijdje weg geweest. Meld je nu aan om je plek voor seizoen {number} vast te leggen.",
     "cta": "Aanmelden voor volgend seizoen",
     "ctaComeback": "Terug naar de competitie",
     "confirmed": "Je bent aangemeld voor seizoen {number}",
-    "comebackTitle": "Welkom terug",
-    "comebackConfirmed": "Je team zit weer in Divisie {division} en koerst dit seizoen weer mee.",
     "comebackError": "Je team kon niet worden teruggehaald. Probeer het opnieuw.",
     "error": "Aanmelden is niet gelukt. Probeer het opnieuw."
   },
@@ -530,5 +527,19 @@
     "subtitle": "Beoordeel elk idee twee keer. Het duurt ongeveer 5 minuten.",
     "cta": "Nu beantwoorden",
     "dismissAria": "De enquêtekaart verbergen"
+  },
+  "comeback": {
+    "beforeClick": "Keer nu terug naar de competitie. Heb je minder dan 8 seniorrenners, dan kunnen startrenners je ploeg aanvullen tot 8 als je club plek heeft.",
+    "welcomeTitle": "Welkom terug",
+    "divisionTitle": "Divisie {division}",
+    "divisionBody": "Je team is terug in de competitie.",
+    "squadTitle": "Je ploeg",
+    "squadAdded": "{count, plural, one {Er is één startrenner bijgekomen. Je hebt nu {total} seniorrenners.} other {Er zijn # startrenners bijgekomen. Je hebt nu {total} seniorrenners.}}",
+    "viewSquad": "Bekijk je ploeg",
+    "firstRaceTitle": "Je eerste koers",
+    "noRacesThisSeason": "Je eerste koers is volgend seizoen.",
+    "setLineup": "Stel je ploeg op",
+    "noActiveSeason": "Er is geen actief seizoen. Probeer het opnieuw zodra het volgende seizoen begint.",
+    "noPool": "Er is nu geen vrije plek in de competitie. Probeer het later opnieuw."
   }
 }

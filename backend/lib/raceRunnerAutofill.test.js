@@ -2,6 +2,7 @@
 // #1307: per-hold autopick. Mock-builder følger raceFatigue.test.js-mønstret.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { prepareComebackStarterRiders } from "./starterSquadAllocator.js";
 import { loadEntrantsForRace, fillMissingTeamEntries } from "./raceRunner.js";
 
 const ab = (v) => ({
@@ -479,4 +480,26 @@ test("#5246 (a): kolonnen auto_filled_source findes ikke endnu (PGRST204) → ra
   const written = state.race_entries.filter((e) => e.race_id === "race1");
   assert.equal(written.length, picked.length);
   assert.ok(written.every((r) => r.is_auto_filled === true && !("auto_filled_source" in r)));
+});
+
+test("#8970: a returned empty team with starter riders makes the first race start list", async () => {
+  const state = baseState();
+  state.teams = [{ ...state.teams[0], parked_at: null }];
+  state.riders = [];
+  state.rider_derived_abilities = [];
+  const supabase = makeSupabase(state);
+  const today = "2026-12-01";
+
+  assert.deepEqual(await loadEntrantsForRace({ supabase, race, stages, today, persist: false }), []);
+  const births = await prepareComebackStarterRiders(supabase, {
+    teamId: "t1", seasonNumber: 6, returnedAt: "2026-12-01T10:00:00Z",
+  });
+  assert.equal(births.length, 8);
+  assert.ok(births.every(({ rider }) => rider.base_value > 0 && rider.salary > 0 && rider.contract_end_season >= 6));
+  state.riders = births.map(({ rider }) => ({ ...rider, team_id: "t1", squad: "senior", is_retired: false, is_academy: false }));
+  state.rider_derived_abilities = births.map(({ abilities }) => abilities);
+  const startList = await loadEntrantsForRace({ supabase, race, stages, today, persist: true });
+  assert.equal(startList.length, 8);
+  assert.ok(startList.every(({ team_id }) => team_id === "t1"));
+  assert.equal(state.race_entries.filter(({ team_id }) => team_id === "t1").length, 8);
 });

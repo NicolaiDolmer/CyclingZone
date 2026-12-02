@@ -1,5 +1,5 @@
 // #5643 (epik #4592, spor A4) — et parkeret hold vender tilbage fra
-// tilmeldingskortet med det samme, og kortet viser den nye division.
+// tilmeldingskortet med det samme, og velkomstkortet viser den nye division.
 //
 // Guarden holder på det kortet LOVER:
 //   1) Parkeret: knappen hedder "Return to the league" og POST'er
@@ -20,6 +20,8 @@ import {
   corsHeaders,
   evidenceShotPath,
   waitForStableSnapshotTarget,
+  ACTIVE_SEASON,
+  TEST_TEAM,
 } from "./fixtures.js";
 
 const PARKED = { enabled: true, eligible: true, parked: true, signed_up: false, next_season_number: 5 };
@@ -33,10 +35,25 @@ type ComebackCalls = { comeback: number; signup: number };
 
 async function mockSeasonEndpoints(page: Page, { comebackStatus = 200 }: { comebackStatus?: number } = {}) {
   const calls: ComebackCalls = { comeback: 0, signup: 0 };
+  let returned = false;
+  const returnedAt = "2026-12-01T10:00:00Z";
+  await page.route(/\/rest\/v1\/teams\?.*user_id=/, (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+    const team = {
+      ...TEST_TEAM,
+      division: returned ? 3 : TEST_TEAM.division,
+      league_division_id: returned ? 12 : null,
+      parked_at: returned ? null : "2026-11-25T10:00:00Z",
+      comeback_at: returned ? returnedAt : null,
+      comeback_season_id: returned ? ACTIVE_SEASON.id : null,
+    };
+    return json(route, request.headers().accept?.includes("vnd.pgrst.object") ? team : [team]);
+  });
   await page.route("**/api/season/signup-status**", (route: Route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
-    return json(route, PARKED);
+    return json(route, returned ? { ...PARKED, eligible: false, parked: false } : PARKED);
   });
   await page.route("**/api/season/signup", (route: Route) => {
     const request = route.request();
@@ -49,6 +66,7 @@ async function mockSeasonEndpoints(page: Page, { comebackStatus = 200 }: { comeb
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
     calls.comeback += 1;
     if (comebackStatus !== 200) return json(route, { error: "comeback_failed" }, comebackStatus);
+    returned = true;
     return json(route, {
       ok: true,
       returned: true,
@@ -59,6 +77,11 @@ async function mockSeasonEndpoints(page: Page, { comebackStatus = 200 }: { comeb
       season_number: 4,
       sponsor: { paid: true, amount: 150000 },
     });
+  });
+  await page.route("**/api/season/comeback/dashboard", (route: Route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+    return json(route, { comeback: returned ? { division: 3, squad: null, nextRace: null } : null });
   });
   // Ingen planlagte løb: holdudtagelses-kortet vises ikke, og tilmeldingen ejer guldet.
   await page.route("**/rest/v1/races?**", (route: Route) => {
@@ -98,7 +121,7 @@ for (const size of SIZES) {
     const card = page.getByTestId("season-signup-card");
     await expect(card).toBeVisible();
     await expect(card).toContainText(/Your team was parked/);
-    await expect(card).toContainText(/placed by your Global Rank/);
+    await expect(card).toContainText(/starter riders can bring your squad up to 8/);
     const button = card.getByRole("button", { name: /Return to the league/ });
     await expect(button).toBeVisible();
     if (writesEvidence()) {
@@ -107,9 +130,10 @@ for (const size of SIZES) {
 
     await button.click();
 
-    await expect(card).toContainText(/Welcome back/);
-    await expect(card).toContainText(/Your team is back in Division 3/);
-    await expect(card.getByRole("button")).toHaveCount(0);
+    const guide = page.getByTestId("comeback-guide");
+    await expect(guide.getByRole("heading", { name: /Welcome back/ })).toBeVisible();
+    await expect(guide).toContainText(/Division 3/);
+    await expect(card).toHaveCount(0);
     expect(calls.comeback).toBe(1);
     expect(calls.signup).toBe(0);
     if (writesEvidence()) {

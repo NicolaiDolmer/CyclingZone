@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Returning teams",
+      "area": "interface",
+      "en": {
+        "title": "Come back with a race-ready squad",
+        "body": "When you return to the league, starter riders bring your senior squad up to 8 if your club has room. You keep your existing riders. The Dashboard shows your division and squad, with a link to pick your line-up for your first race."
+      },
+      "da": {
+        "title": "Vend tilbage med en løbsklar trup",
+        "body": "Når du vender tilbage til ligaen, fylder starterryttere seniortruppen op til 8, hvis klubben har plads. Du beholder dine egne ryttere. På Dashboard viser velkomstkortet din division og trup og giver dig et link til at udtage holdet til dit første løb."
+      },
+      "refs": [
+        8970
+      ]
+    }
+  ]
+}

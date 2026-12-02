@@ -34,6 +34,14 @@
 // selectActiveSubscriptionTeamIds) — ingen DB, letter unit-test og genbrug i
 // scripts/parkingDryRun.js (read-only) uden duplikeret udvælgelseslogik.
 
+import { fillComebackSquad } from "./comebackSquad.js";
+/** @typedef {{
+ *   team: Parameters<typeof fillComebackSquad>[0]["team"],
+ *   season: Parameters<typeof fillComebackSquad>[0]["season"],
+ *   now: Date,
+ *   fill: typeof fillComebackSquad
+ * }} SeasonComeback */
+
 import { isMissingBoardComebackColumn } from "./boardComebackSchema.js";
 import { isDormantManager } from "./managerActivity.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
@@ -289,7 +297,7 @@ export async function parkDormantTeams({ supabase, teams, users, subscriptions, 
  *
  * @param {{ supabase: object, teamId: string, pickDivision?: Function,
  *           reconcileAiTeams?: Function, mandateSeasonNumber?: number|null,
- *           ensureReturningMandate?: Function }} args
+ *           ensureReturningMandate?: Function, comeback?: SeasonComeback | null }} args
  * @returns {Promise<{ unparked: boolean, division: number, leagueDivisionId: any }>}
  */
 export async function unparkTeam({
@@ -299,32 +307,46 @@ export async function unparkTeam({
   reconcileAiTeams = reconcileAiTeamsForPool,
   mandateSeasonNumber = null,
   ensureReturningMandate = ensureMandateForReturningTeam,
+  comeback = null,
 }) {
   const client = /** @type {import("@supabase/supabase-js").SupabaseClient} */ (supabase);
   if (!client?.from) throw new Error("Supabase client required");
   const { division, leagueDivisionId } = await pickDivision(supabase);
-  const move = (/** @type {number | null} */ boardSeason, legacySeasonId = /** @type {string | null} */ (null)) => client
-    .from("teams")
-    .update({
-      parked_at: null,
-      division,
-      league_division_id: leagueDivisionId,
-      ...(boardSeason == null ? {} : { comeback_board_season_number: boardSeason }),
-      ...(legacySeasonId == null ? {} : { comeback_season_id: legacySeasonId }),
-    })
-    .eq("id", teamId)
-    .not("parked_at", "is", null)
-    .select("id");
-  let { data, error } = await move(mandateSeasonNumber);
-  if (mandateSeasonNumber != null && isMissingBoardComebackColumn(error)) {
-    // Never clear parked_at unless a receiving-season marker can be written.
-    const { season } = await findSeasonByNumber({ supabase, number: mandateSeasonNumber, columns: "id" });
-    const receivingSeasonId = /** @type {{ id?: string } | null} */ (season)?.id;
-    if (!receivingSeasonId) throw new Error(`teams (unparkTeam ${teamId}): receiving season is not available during rollout`);
-    ({ data, error } = await move(null, receivingSeasonId));
+  let unparked;
+  if (comeback) {
+    const squad = await comeback.fill({
+      supabase: client,
+      team: comeback.team,
+      season: comeback.season,
+      returnedAt: comeback.now.toISOString(),
+      placement: { division, leagueDivisionId },
+      clearSignup: false,
+    });
+    unparked = squad != null;
+  } else {
+    const move = (/** @type {number | null} */ boardSeason, legacySeasonId = /** @type {string | null} */ (null)) => client
+      .from("teams")
+      .update({
+        parked_at: null,
+        division,
+        league_division_id: leagueDivisionId,
+        ...(boardSeason == null ? {} : { comeback_board_season_number: boardSeason }),
+        ...(legacySeasonId == null ? {} : { comeback_season_id: legacySeasonId }),
+      })
+      .eq("id", teamId)
+      .not("parked_at", "is", null)
+      .select("id");
+    let { data, error } = await move(mandateSeasonNumber);
+    if (mandateSeasonNumber != null && isMissingBoardComebackColumn(error)) {
+      // Never clear parked_at unless a receiving-season marker can be written.
+      const { season } = await findSeasonByNumber({ supabase, number: mandateSeasonNumber, columns: "id" });
+      const receivingSeasonId = /** @type {{ id?: string } | null} */ (season)?.id;
+      if (!receivingSeasonId) throw new Error(`teams (unparkTeam ${teamId}): receiving season is not available during rollout`);
+      ({ data, error } = await move(null, receivingSeasonId));
+    }
+    if (error) throw new Error(`teams (unparkTeam ${teamId}): ${error.message}`);
+    unparked = Array.isArray(data) && data.length > 0;
   }
-  if (error) throw new Error(`teams (unparkTeam ${teamId}): ${error.message}`);
-  const unparked = Array.isArray(data) && data.length > 0;
 
   if (unparked && leagueDivisionId != null) {
     try {
@@ -348,19 +370,33 @@ export async function unparkTeam({
  *
  * @param {{ supabase: object, teams: object[], pickDivision?: Function,
  *           reconcileAiTeams?: Function, mandateSeasonNumber?: number|null,
- *           ensureReturningMandate?: Function }} args
+ *           ensureReturningMandate?: Function, now?: Date, fill?: typeof fillComebackSquad }} args
  * @returns {Promise<{ candidates: number, unparked: number, skipped: number,
  *           failedTeamIds: string[], placements: Array<{ teamId: string,
  *           division: number, leagueDivisionId: any }> }>}
  */
-export async function unparkSignedUpTeams({ supabase, teams, pickDivision, reconcileAiTeams, mandateSeasonNumber = null, ensureReturningMandate }) {
+export async function unparkSignedUpTeams({
+  supabase, teams, pickDivision, reconcileAiTeams, mandateSeasonNumber = null, ensureReturningMandate,
+  now, fill = fillComebackSquad,
+}) {
   const candidates = selectTeamsToUnpark({ teams });
+  /** @type {Omit<SeasonComeback, "team"> | null} */
+  let receiving = null;
+  if (candidates.length && mandateSeasonNumber != null && now) {
+    const { season } = await findSeasonByNumber({ supabase, number: mandateSeasonNumber, columns: "id" });
+    const row = /** @type {{ id?: string } | null} */ (season);
+    receiving = { season: { id: row?.id ?? null, number: mandateSeasonNumber }, now, fill };
+  }
   const placements = [];
   const failedTeamIds = [];
   let skipped = 0;
   for (const team of candidates) {
     try {
-      const result = await unparkTeam({ supabase, teamId: team.id, pickDivision, reconcileAiTeams, mandateSeasonNumber, ensureReturningMandate });
+      const candidate = /** @type {SeasonComeback["team"]} */ (team);
+      const result = await unparkTeam({
+        supabase, teamId: candidate.id, pickDivision, reconcileAiTeams, mandateSeasonNumber, ensureReturningMandate,
+        comeback: receiving ? { ...receiving, team: candidate } : null,
+      });
       if (result.unparked) {
         placements.push({ teamId: team.id, division: result.division, leagueDivisionId: result.leagueDivisionId });
       } else {
@@ -492,7 +528,7 @@ export async function runParkingSweep({
     : await loadParkingInputs({ supabase });
 
   const park = await parkDormantTeams({ supabase, ...inputs, now, days });
-  const unpark = await unparkSignedUpTeams({ supabase, teams: inputs.teams, pickDivision, reconcileAiTeams, mandateSeasonNumber, ensureReturningMandate });
+  const unpark = await unparkSignedUpTeams({ supabase, teams: inputs.teams, pickDivision, reconcileAiTeams, mandateSeasonNumber, ensureReturningMandate, now });
 
   let signupsReset = null;
   let signupsResetError = null;
