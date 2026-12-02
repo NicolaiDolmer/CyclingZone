@@ -217,7 +217,7 @@ export default function DashboardPage() {
 
   // #783/#3035: saeson-fremskridt og loebsfinalisering opdaterer uden hard reload. Kun de
   // ressourcer den gamle loadAll laeste genhentes; resten har egen friskhed.
-  useRealtimeRefetch("dashboard-live", REALTIME_TABLES, dashboard.refreshLive);
+  useRealtimeRefetch("dashboard-live", REALTIME_TABLES, dashboard.refreshLive, { onEvent: dashboard.refreshComebackOnEvent });
   // #6569: paa topniveau (foer early-return) saa stribens fetch starter naar team er kendt.
   const todayStages = withoutPausedUpcoming(useTodayStagesData(), Boolean(racePause)); // #6970
   const surveyInvite = useSurveyInviteData();

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { QueryObserver } from "@tanstack/react-query";
 import { createDataRuntime, privateKey, viewerKey, type DataScope } from "./queryRuntime.ts";
-import { LIVE_RESOURCES, isScopeResource, cancelledWithoutData, settledList, sameScopePlaceholder } from "./dashboardQueryPolicy.ts";
+import { LIVE_RESOURCES, isScopeResource, cancelledWithoutData, settledList, sameScopePlaceholder, shouldRefreshComeback } from "./dashboardQueryPolicy.ts";
 
 const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
 
@@ -135,4 +135,20 @@ test("list modules distinguish unknown, confirmed empty and failed-with-nothing-
   assert.equal(settledList({ data: undefined, isError: false }, empty), null, "skeleton while unknown");
   assert.equal(settledList({ data: undefined, isError: true }, empty), empty, "empty state after a failure with nothing known");
   assert.deepEqual(settledList({ data: ["a"], isError: true }, empty), ["a"], "known rows survive a failed refresh");
+});
+
+test("comeback status refreshes on own pool completion or season activation and stops at completion", () => {
+  assert.equal(LIVE_RESOURCES.has("dashboard:comeback"), false);
+  const active = { completed: false };
+  const finish = { table: "races", new: { status: "completed", league_division_id: 3, season_id: "s6" } };
+  assert.equal(shouldRefreshComeback(active, finish, 3, "s6"), true);
+  assert.equal(shouldRefreshComeback(active, finish, 2, "s6"), false);
+  assert.equal(shouldRefreshComeback(active, finish, 3, "s7"), false);
+  assert.equal(shouldRefreshComeback(active, { ...finish, old: { status: "completed" } }, 3, "s6"), false);
+  assert.equal(shouldRefreshComeback(active, { ...finish, new: { ...finish.new, status: "live" } }, 3, "s6"), false);
+  const activation = { table: "seasons", new: { id: "s7", status: "active" } };
+  assert.equal(shouldRefreshComeback(active, activation, 3, "s6"), true);
+  assert.equal(shouldRefreshComeback(active, activation, 3, "s7"), false);
+  assert.equal(shouldRefreshComeback({ completed: true }, finish, 3, "s6"), false);
+  assert.equal(shouldRefreshComeback({ completed: true }, activation, 3, "s6"), false);
 });

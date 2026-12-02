@@ -16,9 +16,11 @@ import { STARTER_SQUAD, prepareComebackStarterRiders } from "./starterSquadAlloc
  * }} input
  */
 export async function fillComebackSquad({ supabase, team, season, returnedAt, placement = null, clearSignup = true }) {
-  const { count, error: countError } = await supabase.from("riders")
+  const roster = supabase.from("riders")
     .select("id", { count: "exact", head: true }).eq("team_id", team.id)
     .is("pending_team_id", null).or(SENIOR_SQUAD_OR_FILTER).not("is_retired", "is", true);
+  // The receiving season is known before the old contracts are released.
+  const { count, error: countError } = await (clearSignup ? roster : roster.gte("contract_end_season", season.number));
   if (countError || count == null) {
     throw new Error("comeback squad count: " + (countError?.message ?? "missing count"));
   }

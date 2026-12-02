@@ -13,7 +13,7 @@ const fixture = await readFile(new URL("../../database/schema-snapshot.json", im
 const { relations } = JSON.parse(fixture);
 const table = (name, constraints = "") => {
   const UUID = new Set(["id", "team_id", "rider_id", "comeback_season_id", "pending_team_id", "current_bidder_id"]);
-  const INTEGER = new Set(["division", "league_division_id", "number", "comeback_board_season_number"]);
+  const INTEGER = new Set(["division", "league_division_id", "number", "comeback_board_season_number", "contract_end_season"]);
   const BOOLEAN = new Set(["is_ai", "is_bank", "is_retired", "is_academy"]);
   const names = name === "teams" ? [...relations[name].columns, "comeback_at", "comeback_board_season_number"] : relations[name].columns;
   const columns = names.map((column) => {
@@ -90,5 +90,43 @@ test("comeback fill is atomic, only counts seniors and never replenishes a sale"
   assert.deepEqual(await apply(births.slice(7).concat(births.slice(0, 7)), parked, fullClub), { added: 0, seniorCount: 6 });
   assert.equal((await db.query("SELECT parked_at FROM teams WHERE id = $1", [fullClub])).rows[0].parked_at, null);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM riders WHERE team_id = $1", [fullClub])).rows[0].n, 60);
+
+  const rollover = "00000000-0000-0000-0000-000000000006";
+  const signup = "2026-11-30T10:00:00Z";
+  await db.query("INSERT INTO teams (id, parked_at, next_season_signup_at) VALUES ($1, $2, $3)", [rollover, parked, signup]);
+  await db.query(`
+    INSERT INTO riders (id, team_id, squad, contract_end_season)
+    SELECT md5('rollover-rider-' || n)::uuid, $1, CASE WHEN n = 9 THEN 'u23' ELSE 'senior' END,
+      CASE WHEN n = 1 OR n = 9 THEN 7 WHEN n = 8 THEN NULL ELSE 6 END
+    FROM generate_series(1,9) AS n
+  `, [rollover]);
+  const rolloverBirths = births.map((_, i) => {
+    const id = "00000000-0000-0000-0000-00000000002" + i;
+    return { rider: { id, contract_end_season: 7 }, profile: { rider_id: id }, abilities: { rider_id: id } };
+  });
+  const result = await db.query(
+    "SELECT public.fill_comeback_senior_squad($1,NULL,$2,$3,4,1,$4::jsonb,7,false) AS result",
+    [rollover, returned, parked, JSON.stringify(rolloverBirths)],
+  );
+  assert.deepEqual(result.rows[0].result, { added: 7, seniorCount: 8 });
+  const { rows: [placed] } = await db.query(
+    "SELECT parked_at, comeback_season_id, comeback_board_season_number, next_season_signup_at FROM teams WHERE id=$1", [rollover],
+  );
+  assert.equal(placed.parked_at, null);
+  assert.equal(placed.comeback_season_id, null);
+  assert.equal(placed.comeback_board_season_number, 7);
+  assert.equal(placed.next_season_signup_at.toISOString(), new Date(signup).toISOString());
+  const { rows: [remaining] } = await db.query(
+    "SELECT count(*)::int AS n FROM riders WHERE team_id=$1 AND squad='senior' AND contract_end_season>=7", [rollover],
+  );
+  assert.equal(remaining.n, 8);
+
+  const preDeploy = "00000000-0000-0000-0000-000000000007";
+  await db.query("INSERT INTO teams (id, comeback_at, comeback_season_id) VALUES ($1,$2,$3)", [preDeploy, returned, season]);
+  assert.equal(await apply(births, null, preDeploy), null);
+  const { rows: [legacy] } = await db.query(
+    "SELECT count(*)::int AS n FROM comeback_squad_fills WHERE team_id=$1", [preDeploy],
+  );
+  assert.equal(legacy.n, 0);
 
 });

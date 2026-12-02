@@ -15,7 +15,7 @@ const source = readFileSync(join(here, "SeasonSignupCard.jsx"), "utf8");
 const locale = (lang: string) =>
   JSON.parse(readFileSync(join(here, "..", "..", "public", "locales", lang, "dashboard.json"), "utf8")).seasonSignup;
 
-const COMEBACK_KEYS = ["bodyParkedComeback", "ctaComeback", "comebackTitle", "comebackConfirmed", "comebackError"];
+const COMEBACK_KEYS = ["ctaComeback", "comebackError"];
 
 test("parkeret: knappen kalder /api/season/comeback gennem apiFetch", () => {
   assert.match(source, /apiFetch\("\/api\/season\/comeback"/);
@@ -51,7 +51,6 @@ for (const lang of ["en", "da"]) {
       assert.ok(copy[key].length > 0);
       assert.doesNotMatch(copy[key], /—/, `${lang}.seasonSignup.${key} må ikke have em-dash`);
     }
-    assert.match(copy.comebackConfirmed, /\{division\}/);
   });
 }
 

@@ -9,11 +9,29 @@ import type { DataScope } from "./queryRuntime.ts";
  * strip keep their own freshness. */
 export const LIVE_RESOURCES: ReadonlySet<string> = new Set([
   "team", "dashboard:season", "dashboard:core", "dashboard:board-status", "dashboard:auctions", "transfer-offers",
-  "dashboard:team-race-entries", "dashboard:forecast", "dashboard:discord", "dashboard:onboarding", "dashboard:signup", "dashboard:comeback",
+  "dashboard:team-race-entries", "dashboard:forecast", "dashboard:discord", "dashboard:onboarding", "dashboard:signup",
   // Derived reads the legacy effects re-ran: a finished stage moves the countdown to the next
   // stage, and an auto-filled squad clears the selection nudge.
   "dashboard:next-stage", "dashboard:squad-selection",
 ]);
+
+/** Only a result in the team's own pool or an active-season change can move this guide on. */
+export function shouldRefreshComeback(
+  guide: { completed?: boolean } | null | undefined,
+  event: unknown,
+  poolId: number | null,
+  activeSeasonId: string | null,
+) {
+  if (!guide || guide.completed || !event || typeof event !== "object") return false;
+  const { table, new: row, old } = event as {
+    table?: string;
+    new?: { status?: string; season_id?: string; league_division_id?: number; id?: string };
+    old?: { status?: string };
+  };
+  if (table === "seasons") return row?.status === "active" && row.id != null && row.id !== activeSeasonId;
+  return table === "races" && poolId != null && row?.league_division_id === poolId
+    && row.season_id === activeSeasonId && row.status === "completed" && old?.status !== "completed";
+}
 
 /** keepPreviousData, but only inside the same auth generation, viewer and team: a parameter
  * change (season, race ids) keeps the known value until the new read lands (no skeleton

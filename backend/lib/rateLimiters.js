@@ -69,6 +69,14 @@ export const marketWriteLimiter = buildLimiter({
   errorCode: "rate_market",
 });
 
+export const comebackDashboardLimiter = buildLimiter({
+  name: "comeback-dashboard",
+  windowMs: 60_000,
+  max: 20,
+  message: "Too many requests in a short time. Wait a moment.",
+  errorCode: "rate_request",
+});
+
 // Board interactions — proposals, signs, requests, bonus accept/decline, DNA.
 // User flow is one decision at a time; tight limit catches scripted abuse.
 export const boardWriteLimiter = buildLimiter({

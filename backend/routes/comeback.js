@@ -15,7 +15,7 @@ import { AUTH_FAILURE_RESPONSES, verifyBearerToken } from "../lib/authTokenVerif
 import { isSeasonSignupEnabled } from "../lib/seasonSignupFlag.js";
 import { returnParkedTeam, ComebackError } from "../lib/comebackService.js";
 import { readDashboardComeback } from "../lib/comebackDashboard.js";
-import { marketWriteLimiter } from "../lib/rateLimiters.js";
+import { comebackDashboardLimiter, marketWriteLimiter } from "../lib/rateLimiters.js";
 import { captureException, setSentryUser } from "../lib/sentry.js";
 
 /**
@@ -78,6 +78,7 @@ export async function isViewerBetaTester(supabase, req) {
  * @param {object} deps
  * @param {object} deps.supabase                 service-klienten
  * @param {Function} [deps.requireAuth]          auth-middleware (default: createRequireAuth)
+ * @param {Function} [deps.dashboardLimiter]     separate Dashboard status rate limiter
  * @param {Function} [deps.limiter]              rate-limiter (default: marketWriteLimiter)
  * @param {Function} [deps.isSignupEnabled]      (supabase, { isBetaTester }) => Promise<boolean>
  * @param {Function} [deps.isBetaTester]         (supabase, req) => Promise<boolean>
@@ -89,6 +90,7 @@ export function createComebackRouter({
   supabase,
   requireAuth = createRequireAuth({ supabase }),
   limiter = marketWriteLimiter,
+  dashboardLimiter = comebackDashboardLimiter,
   isSignupEnabled = isSeasonSignupEnabled,
   isBetaTester = isViewerBetaTester,
   returnParkedTeamFn = returnParkedTeam,
@@ -152,13 +154,12 @@ export function createComebackRouter({
     }
   });
 
-  // Dashboard is the only caller. POST makes the one-time catch-up explicit.
-  router.post("/dashboard", comebackIpLimiter, requireAuth, limiter, async (req, res) => {
+  // Dashboard reads the recorded comeback and its first race.
+  router.post("/dashboard", comebackIpLimiter, requireAuth, dashboardLimiter, async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     if (!req.team) return res.json({ comeback: null });
     try {
-      const canFill = await isSignupEnabled(supabase, { isBetaTester: await isBetaTester(supabase, req) });
-      const comeback = await readDashboardComebackFn({ supabase, team: req.team, now: new Date(), canFill });
+      const comeback = await readDashboardComebackFn({ supabase, team: req.team, now: new Date() });
       return res.json({ comeback });
     } catch (err) {
       captureExceptionFn(err, { tags: { flow: "season_comeback", stage: "dashboard" } });

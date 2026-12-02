@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { Comeback } from "../components/ComebackGuideCard.tsx";
 import { supabase } from "../lib/supabase.ts";
 import { apiFetch } from "../lib/apiFetch.ts";
 import { timeoutSignal } from "../lib/timeoutSignal.ts";
@@ -18,7 +19,7 @@ import { privateKey, viewerKey, type DataRuntime, type DataScope } from "./query
 import { useDataScope, scopedHeaders } from "./useDataScope.ts";
 import { DataError } from "./apiQuery.ts";
 import { transferOffersQuery } from "./marketData.ts";
-import { LIVE_RESOURCES, isScopeResource, cancelledWithoutData, settledList, sameScopePlaceholder } from "./dashboardQueryPolicy.ts";
+import { LIVE_RESOURCES, isScopeResource, cancelledWithoutData, settledList, sameScopePlaceholder, shouldRefreshComeback } from "./dashboardQueryPolicy.ts";
 import { MARKET_BALANCE_RESOURCES } from "./marketBalance.ts";
 
 // #6494: the Dashboard's page-owned server data. Every resource is one Query key under the
@@ -29,6 +30,7 @@ import { MARKET_BALANCE_RESOURCES } from "./marketBalance.ts";
 // status is such a module now; a failed board read hides only the board card.
 
 type Row = Record<string, any>;
+type ComebackStatus = { completed: true } | (Comeback & { completed?: false });
 type SupabaseResult = { data: any; error?: unknown; count?: number | null };
 
 // #5301: measured lookahead for the squad nudge (see the legacy comment kept in git history).
@@ -257,17 +259,27 @@ export function useDashboardData(options: DashboardOptions) {
   const signupQuery = useQuery({ queryKey: viewerKey(scope, "dashboard:signup"), enabled: viewer,
     queryFn: ({ signal }) => readApi(runtime, scope, "/api/season/signup-status", signal) }, client);
   const comebackTeam = team as Row | null;
-  const comebackQuery = useQuery({
-    queryKey: privateKey(scope, "dashboard:comeback"),
-    enabled: hasTeam && !comebackTeam?.parked_at && Boolean(comebackTeam?.comeback_at || comebackTeam?.comeback_season_id),
-    queryFn: async ({ signal }) => {
+  const comebackAt = comebackTeam?.comeback_at ?? null;
+  const comebackSeason = comebackTeam?.comeback_season_id ?? comebackTeam?.comeback_board_season_number ?? null;
+  const comebackKey = useMemo(() => privateKey(scope, "dashboard:comeback", comebackAt, comebackSeason),
+    [scope, comebackAt, comebackSeason]);
+  const canReadComeback = hasTeam && !comebackTeam?.parked_at && (comebackAt != null || comebackSeason != null);
+  const comebackQuery = useQuery<ComebackStatus | null>({
+    queryKey: comebackKey,
+    enabled: (query) => canReadComeback && query.state.data?.completed !== true,
+    gcTime: Infinity,
+    queryFn: async ({ signal }): Promise<ComebackStatus | null> => {
       const result = await readApi(runtime, scope, "/api/season/comeback/dashboard", signal, "POST");
-      if (result?.comeback?.filledNow) {
-        void client.invalidateQueries({ queryKey: privateKey(scope, "dashboard:core") });
-      }
-      return result?.comeback?.completed ? null : result?.comeback ?? null;
+      return result?.comeback ?? null;
     },
   }, client);
+  const poolId = comebackTeam?.league_division_id ?? null;
+  const activeSeasonId = season?.id ?? null;
+  const refreshComebackOnEvent = useCallback((event: unknown) => {
+    if (canReadComeback && shouldRefreshComeback(client.getQueryData<ComebackStatus | null>(comebackKey), event, poolId, activeSeasonId)) {
+      void client.invalidateQueries({ queryKey: comebackKey, exact: true }, { cancelRefetch: false });
+    }
+  }, [activeSeasonId, canReadComeback, client, comebackKey, poolId]);
   const optionalModulesSettled = signedOut || (viewer && ([
     [forecastQuery, true], [discordQuery, !options.discordNudgeDismissed], [onboardingQuery, options.onboardingNeeded], [signupQuery, true],
   ] as const).every(([query, enabled]) => !enabled || query.data !== undefined || query.isError));
@@ -473,6 +485,7 @@ export function useDashboardData(options: DashboardOptions) {
     error,
     retry,
     refreshLive,
+    refreshComebackOnEvent,
     season,
     core,
     boardStatus: boardQuery.data ?? null,
@@ -489,7 +502,7 @@ export function useDashboardData(options: DashboardOptions) {
     discordStatus: discordQuery.data ?? null,
     onboardingProgress: onboardingQuery.data ?? null,
     seasonSignupStatus: signupStatus,
-    dashboardComeback: comebackQuery.data ?? null,
+    dashboardComeback: comebackQuery.data?.completed ? null : comebackQuery.data ?? null,
     refreshAfterComeback,
     optionalModulesSettled,
     annualMeeting: meetingQuery.data ?? null,

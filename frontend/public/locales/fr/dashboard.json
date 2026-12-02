@@ -113,13 +113,10 @@
   "seasonSignup": {
     "titleParked": "Ton équipe a été mise en pause",
     "titleDormant": "Garde ta place pour la saison {number}",
-    "bodyParkedComeback": "Une absence prolongée a sorti ton équipe de la ligue. Reviens maintenant et tu cours de nouveau cette saison, placé selon ton classement mondial.",
     "bodyDormant": "Tu es absent depuis un moment. Inscris-toi maintenant pour garder ta place pour la saison {number}.",
     "cta": "S'inscrire pour la saison prochaine",
     "ctaComeback": "Retourner dans la ligue",
     "confirmed": "Tu es inscrit pour la saison {number}",
-    "comebackTitle": "Content de te revoir",
-    "comebackConfirmed": "Ton équipe est de retour en division {division} et court de nouveau cette saison.",
     "comebackError": "Impossible de ramener ton équipe. Réessaie.",
     "error": "Impossible de t'inscrire. Réessaie."
   },

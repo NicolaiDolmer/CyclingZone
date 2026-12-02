@@ -4,7 +4,7 @@ import { Card, CheckIcon, FlagIcon } from "./ui";
 import { buttonClass } from "./ui/buttonStyles.js";
 import { formatCountdown } from "../lib/stageScheduleConfig.js";
 
-type Comeback = {
+export type Comeback = {
   division: number;
   squad: { added: number; seniorCount: number } | null;
   nextRace: { id: string; name: string; startsAt: string } | null;

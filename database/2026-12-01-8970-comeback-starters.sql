@@ -65,7 +65,7 @@ BEGIN
 
   SELECT * INTO v_receipt FROM public.comeback_squad_fills WHERE team_id = p_team_id;
   IF p_parked_at IS NULL THEN
-    -- Dashboard catch-up and retries can only touch this comeback.
+    -- Replays can only read the receipt of a committed return.
     IF v_team.parked_at IS NOT NULL
        OR v_team.comeback_at IS DISTINCT FROM p_returned_at
        OR (v_team.comeback_season_id IS DISTINCT FROM p_season_id
@@ -75,13 +75,15 @@ BEGIN
     IF v_receipt.season_number = v_season_number AND v_receipt.comeback_at IS NOT DISTINCT FROM p_returned_at THEN
       RETURN jsonb_build_object('added', v_receipt.added, 'seniorCount', v_receipt.senior_count);
     END IF;
+    RETURN NULL;
   ELSIF v_team.parked_at IS DISTINCT FROM p_parked_at THEN
     RETURN NULL;
   END IF;
 
   SELECT count(*) INTO v_seniors FROM public.riders
   WHERE team_id = p_team_id AND pending_team_id IS NULL
-    AND is_retired IS NOT TRUE AND (squad = 'senior' OR squad IS NULL);
+    AND is_retired IS NOT TRUE AND (squad = 'senior' OR squad IS NULL)
+    AND (p_clear_signup OR contract_end_season >= v_season_number);
   v_missing := greatest(0, 8 - v_seniors);
   IF jsonb_typeof(p_births) IS DISTINCT FROM 'array' OR v_missing > jsonb_array_length(p_births) THEN
     RAISE EXCEPTION 'Insufficient prepared comeback riders';

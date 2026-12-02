@@ -113,13 +113,10 @@
   "seasonSignup": {
     "titleParked": "Tu equipo se aparcó",
     "titleDormant": "Conserva tu plaza para la temporada {number}",
-    "bodyParkedComeback": "Llevar un tiempo sin iniciar sesión sacó a tu equipo de la liga. Vuelve ahora y correrás de nuevo esta temporada, colocado según tu Ranking global.",
     "bodyDormant": "Llevas un tiempo fuera. Apúntate ahora para asegurar tu plaza en la temporada {number}.",
     "cta": "Apuntarme a la próxima temporada",
     "ctaComeback": "Volver a la liga",
     "confirmed": "Estás apuntado a la temporada {number}",
-    "comebackTitle": "Bienvenido de nuevo",
-    "comebackConfirmed": "Tu equipo vuelve a estar en la División {division} y corre de nuevo esta temporada.",
     "comebackError": "No se pudo devolver tu equipo. Inténtalo de nuevo.",
     "error": "No se pudo completar la inscripción. Inténtalo de nuevo."
   },

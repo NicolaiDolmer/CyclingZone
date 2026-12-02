@@ -35,6 +35,7 @@ import { FINANCE_ACTOR_TYPE, FINANCE_REASON, FINANCE_RELATED_ENTITY } from "./ec
 import { reconcileAiTeamsForPool } from "./aiTeamGenerator.js";
 import { reconcilePoolCalendarOnActivation } from "./tierCalendarMaterializer.js";
 import { fillComebackSquad, readComebackSquadReceipt } from "./comebackSquad.js";
+import { isComebackSeason } from "./boardComeback.js";
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { withSeniorSquadScope } from "./squads.js";
@@ -377,9 +378,12 @@ export async function returnParkedTeam({ supabase, teamId, now = new Date(), dep
   // en tidligere kørsel hvor sponsoren fejlede). Ingen ny placering; sponsor og pulje-
   // opfølgning køres igen, og begge er idempotente.
   if (team.parked_at == null) {
-    if (team.comeback_season_id != null && String(team.comeback_season_id) === String(season.id)) {
+    if (isComebackSeason(team, season.id, season.number)) {
       const receipt = await readComebackSquadReceiptFn(supabase, team.id, season.number);
-      const sponsor = await paySponsorSafely({ supabase, team, season, deps: sponsorDeps, captureExceptionFn });
+      // A rollover recorded by season number was already handled by season finance.
+      const sponsor = team.comeback_season_id !== season.id
+        ? { paid: false, amount: 0 }
+        : await paySponsorSafely({ supabase, team, season, deps: sponsorDeps, captureExceptionFn });
       await assignYouthGroupsSafely({ supabase, team, assignYouthGroupsFn, captureExceptionFn });
       // #6773: idempotent, så en genoptagelse retter et mandat der fejlede første gang.
       await ensureReturningMandateFn(supabase, { teamId: team.id, seasonNumber: season.number, now, captureExceptionFn });

@@ -1,3 +1,4 @@
+import { fillComebackSquad } from "./comebackSquad.js";
 // [epic #4592 del 2] Tests for managerParking.js — de rene udvælgelser
 // (selectTeamsToPark/selectTeamsToUnpark/selectActiveSubscriptionTeamIds) og
 // write-skridtene (parkTeam/unparkTeam/resetSeasonSignups/runParkingSweep) mod
@@ -613,4 +614,52 @@ test("runParkingSweep: kan markøren ikke skrives, nulstilles tilmeldingerne IKK
 test("runParkingSweep: kræver seasonId (idempotens pr. sæson)", async () => {
   const db = makeFakeDb({ teams: [], users: [] });
   await assert.rejects(() => runParkingSweep({ supabase: db, now: NOW }), /seasonId required/);
+});
+
+test("unparkSignedUpTeams counts contracts in the receiving season even before its row exists", async () => {
+  const teamRow = team({ id: "rollover", parked_at: daysAgo(90), next_season_signup_at: daysAgo(1), league_division_id: null });
+  const counts = [];
+  const rpcCalls = [];
+  const contracts = [...Array(8).fill(7), 6, null];
+  const options = {
+    from(table) {
+      if (table === "seasons") return {
+        select() { return this; },
+        eq(column, value) { assert.deepEqual([column, value], ["number", 7]); return this; },
+        async maybeSingle() { return { data: null, error: null }; },
+      };
+      assert.equal(table, "riders");
+      let eligible = contracts;
+      return {
+        select() { return this; },
+        eq() { return this; },
+        is() { return this; },
+        or() { return this; },
+        not() { return this; },
+        gte(column, value) {
+          counts.push([column, value]);
+          eligible = eligible.filter((end) => end != null && end >= value);
+          return this;
+        },
+        then(resolve) { resolve({ count: eligible.length, error: null }); },
+      };
+    },
+    async rpc(name, args) {
+      assert.equal(name, "fill_comeback_senior_squad");
+      rpcCalls.push(args);
+      return { data: { added: 0, seniorCount: 8 }, error: null };
+    },
+  };
+  const result = await unparkSignedUpTeams({
+    supabase: options, teams: [teamRow], mandateSeasonNumber: 7, now: NOW, fill: fillComebackSquad,
+    pickDivision: async () => ({ division: 3, leagueDivisionId: 42 }),
+    reconcileAiTeams: async () => {}, ensureReturningMandate: async () => {},
+  });
+  assert.equal(result.unparked, 1);
+  assert.deepEqual(counts, [["contract_end_season", 7]]);
+  assert.equal(rpcCalls.length, 1);
+  assert.equal(rpcCalls[0].p_season_id, null);
+  assert.equal(rpcCalls[0].p_season_number, 7);
+  assert.equal(rpcCalls[0].p_clear_signup, false);
+  assert.deepEqual(rpcCalls[0].p_births, []);
 });

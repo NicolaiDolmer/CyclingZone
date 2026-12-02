@@ -524,3 +524,22 @@ test("a failed roster write leaves the team parked and can be retried", async ()
   const result = await returnParkedTeam({ supabase, teamId: TEAM, now, deps });
   assert.deepEqual(result.squad, { added: 8, seniorCount: 8 });
 });
+
+for (const recordedSeasonId of [null, "season-3"]) {
+  test("POST comeback resumes a season rollover with the previous season marker " + recordedSeasonId, async () => {
+    const state = baseState({ parkedAt: null });
+    Object.assign(state.teams[0], { comeback_board_season_number: 4, comeback_season_id: recordedSeasonId, division: 2, league_division_id: 3 });
+    const db = fakeDb(state);
+    const { deps, calls } = makeDeps(db, {
+      fillComebackSquadFn: async () => assert.fail("a resumed comeback cannot generate starters"),
+    });
+    const result = await returnParkedTeam({ supabase: db, teamId: TEAM, now: new Date("2026-10-12T08:00:00Z"), deps });
+    assert.equal(result.alreadyReturned, true);
+    assert.equal(result.division, 2);
+    assert.equal(result.leagueDivisionId, 3);
+    assert.deepEqual(result.squad, { added: 8, seniorCount: 8 });
+    assert.deepEqual(calls.credit, []);
+    assert.deepEqual(calls.ai, []);
+    assert.deepEqual(calls.calendar, []);
+  });
+}
