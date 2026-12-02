@@ -18,7 +18,7 @@ import TrendLineChart from "./TrendLineChart";
 // jeg kan se det i større perioder, end kun henover en uge."
 //
 // Datakilde: GET /api/admin/growth/snapshots (growth_metric_snapshots,
-// skrevet dagligt af backend/cron.js runGrowthSnapshotCron). Tabellen er TOM
+// skrevet af backend/cron.js runGrowthSnapshotCron). Tabellen er TOM
 // indtil migrationen er kørt + cron'en/backfill-scriptet har kørt mindst én
 // gang — falder da YNDEFULDT tilbage til GET /api/admin/growth/sprint-metrics
 // (get_sprint_metrics ad hoc) for at vise DAGENS tal, med en tydelig "ingen
@@ -66,11 +66,16 @@ function KpiCard({ label, value, sub, tooltip }) {
   );
 }
 
+/** @typedef {import("../../../types/database.types.ts").Database["public"]["Tables"]["growth_metric_snapshots"]["Row"]} GrowthSnapshot */
+/** @typedef {{ snapshots: GrowthSnapshot[], todayUtc?: string, unfinishedDates?: string[] }} GrowthSnapshotReport */
+/** @typedef {Pick<GrowthSnapshot, "dau" | "wau" | "mau" | "d7_retention_pct"> & { total_registered: number }} SprintMetrics */
+
 export default function GrowthOverviewTab() {
   const { getAuth } = useAdminAuth();
   const [days, setDays] = useState(30);
-  const [snapshots, setSnapshots] = useState(null);
-  const [fallback, setFallback] = useState(null); // ad hoc get_sprint_metrics når snapshots er tom
+  const [snapshotReport, setSnapshotReport] = useState(/** @type {GrowthSnapshotReport | null} */ (null));
+  const snapshots = snapshotReport?.snapshots;
+  const [fallback, setFallback] = useState(/** @type {SprintMetrics | null} */ (null)); // ad hoc get_sprint_metrics når snapshots er tom
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -85,7 +90,7 @@ export default function GrowthOverviewTab() {
         setError(adminErrorMessage(json, res));
         return;
       }
-      setSnapshots(json.snapshots || []);
+      setSnapshotReport(json);
 
       if (!json.snapshots || json.snapshots.length === 0) {
         // Ingen historik endnu — vis dagens ad hoc-tal via samme admin-endpoint
@@ -108,7 +113,10 @@ export default function GrowthOverviewTab() {
 
   useEffect(() => { loadData(); }, [loadData]);
 
-  const hasHistory = (snapshots || []).length > 0;
+  const hasHistory = snapshots && snapshots.length > 0;
+  const latestSnapshot = snapshots?.at(-1);
+  const todaySnapshot = snapshots?.find(row => row.snapshot_date === snapshotReport?.todayUtc);
+  const unfinishedDates = snapshotReport?.unfinishedDates ?? [];
 
   return (
     <div className="space-y-6">
@@ -163,17 +171,35 @@ export default function GrowthOverviewTab() {
         </div>
       )}
 
+      {!error && unfinishedDates.length > 0 && (
+        <p className="text-cz-2 text-sm" role="status">
+          Uafsluttede UTC-døgn: {unfinishedDates.join(", ")}.
+        </p>
+      )}
+
       {!error && hasHistory && (
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <KpiCard label="DAU (seneste)" value={fmtNumber(snapshots.at(-1)?.dau)} />
-            <KpiCard label="WAU (seneste)" value={fmtNumber(snapshots.at(-1)?.wau)} />
-            <KpiCard label="MAU (seneste)" value={fmtNumber(snapshots.at(-1)?.mau)} />
-            <KpiCard label="D7 retention (seneste)" value={fmtPct(snapshots.at(-1)?.d7_retention_pct)} />
+            <KpiCard label="DAU (seneste)" value={fmtNumber(latestSnapshot?.dau)} />
+            <KpiCard label="WAU (seneste)" value={fmtNumber(latestSnapshot?.wau)} />
+            <KpiCard label="MAU (seneste)" value={fmtNumber(latestSnapshot?.mau)} />
+            <KpiCard label="D7 retention (seneste)" value={fmtPct(latestSnapshot?.d7_retention_pct)} />
           </div>
 
           <Card className="p-4">
             <p className="text-cz-3 text-xs uppercase tracking-wide mb-3">Daglige/ugentlige/månedlige aktive brugere</p>
+            {todaySnapshot?.generated_at && (
+              <p className="text-cz-2 text-sm mb-3">
+                Dagens tal er foreløbige · beregnet kl.{" "}
+                <time dateTime={todaySnapshot.generated_at}>
+                  {new Date(todaySnapshot.generated_at).toLocaleTimeString("da-DK", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    timeZone: "UTC",
+                  })}{" "}UTC
+                </time>
+              </p>
+            )}
             <TrendLineChart
               data={snapshots}
               lines={[
@@ -206,9 +232,9 @@ export default function GrowthOverviewTab() {
               ]}
             />
             <p className="text-cz-3 text-xs mt-2">
-              LTV-total (seneste): {fmtCents(snapshots.at(-1)?.ltv_total_cents)} · gennemsnit pr. kunde: {fmtCents(snapshots.at(-1)?.ltv_avg_cents)}
-              {snapshots.at(-1)?.snapshot_date != null && (
-                <> · {snapshots.at(-1).snapshot_date < "2026-09-14" ? "inkl. moms" : "ekskl. moms"}</>
+              LTV-total (seneste): {fmtCents(latestSnapshot?.ltv_total_cents)} · gennemsnit pr. kunde: {fmtCents(latestSnapshot?.ltv_avg_cents)}
+              {latestSnapshot?.snapshot_date != null && (
+                <> · {latestSnapshot.snapshot_date < "2026-09-14" ? "inkl. moms" : "ekskl. moms"}</>
               )}
             </p>
           </Card>

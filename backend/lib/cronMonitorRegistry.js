@@ -24,6 +24,7 @@
  */
 
 import { crontabFromWallClock } from "./wallClockScheduler.js";
+import { GROWTH_SNAPSHOT_WALL_CLOCK } from "./growthSnapshotLifecycle.js";
 import { SUNDAY_VALUE_FROM_HOUR } from "./economyConstants.js";
 
 // #2077 — Sentry cron-monitor-configs. Udebliver et tick (proces død/deploy-hang)
@@ -95,6 +96,10 @@ export const CRON_MONITOR_60MIN = {
   maxRuntime: 60,
   failureIssueThreshold: 2,
   timezone: "Etc/UTC",
+};
+export const CRON_MONITOR_GROWTH_SNAPSHOT = {
+  ...CRON_MONITOR_60MIN,
+  wallClock: GROWTH_SNAPSHOT_WALL_CLOCK,
 };
 // 24h-ticks: margin 3 timer — setInterval-baseret døgn-rytme drifter med deploys,
 // og en deploy-genstart + immediate-run checker ind længe før marginen rammes.
@@ -215,7 +220,7 @@ export const ALL_CRON_MONITORS = [
   ["traffic-retention", CRON_MONITOR_24H],
   ["identity-events-retention", CRON_MONITOR_24H],
   ["balance-drift-watch", CRON_MONITOR_24H],
-  ["growth-snapshot", CRON_MONITOR_24H],
+  ["growth-snapshot", CRON_MONITOR_GROWTH_SNAPSHOT],
   ["entry-generator", CRON_MONITOR_60MIN],
   ["ownership-invariant-watch", CRON_MONITOR_24H],
   ["rider-double-booking-watch", CRON_MONITOR_24H],

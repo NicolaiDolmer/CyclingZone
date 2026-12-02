@@ -69,7 +69,8 @@ const SEARCH_DAYS = 8; // en uge + den dag vi staar i
  */
 export function normalizeWallClockSpec(spec) {
   if (!spec || typeof spec !== "object") throw new RangeError("vaegur-skema mangler");
-  const { hour, minute = 0, weekdays = null, repeatHourly = false } = spec;
+  const { hour, minute = 0, weekdays = null, repeatHourly = false, timeZone = "Europe/Copenhagen" } = spec;
+  if (!["Europe/Copenhagen", "UTC"].includes(timeZone)) throw new RangeError("Ukendt tidszone");
   if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw new RangeError(`hour skal vaere et heltal 0-23 (fik ${hour})`);
   if (!Number.isInteger(minute) || minute < 0 || minute > 59) throw new RangeError(`minute skal vaere et heltal 0-59 (fik ${minute})`);
   if (weekdays !== null) {
@@ -78,7 +79,7 @@ export function normalizeWallClockSpec(spec) {
       if (!WEEKDAY_KEYS.includes(key)) throw new RangeError(`ukendt ugedag "${key}"`);
     }
   }
-  return { hour, minute, weekdays: weekdays ? [...new Set(weekdays)] : null, repeatHourly: Boolean(repeatHourly) };
+  return { hour, minute, weekdays: weekdays ? [...new Set(weekdays)] : null, repeatHourly: Boolean(repeatHourly), timeZone };
 }
 
 function addDays(dateStr, days) {
@@ -96,16 +97,20 @@ function addDays(dateStr, days) {
  */
 export function nextWallClockSlotMs(afterMs, spec, { primaryOnly = false } = {}) {
   if (!Number.isFinite(afterMs)) throw new RangeError(`afterMs skal vaere et tal (fik ${afterMs})`);
-  const { hour, minute, weekdays, repeatHourly } = normalizeWallClockSpec(spec);
+  const { hour, minute, weekdays, repeatHourly, timeZone } = normalizeWallClockSpec(spec);
   const hours = [];
   for (let h = hour; h <= (repeatHourly && !primaryOnly ? 23 : hour); h++) hours.push(h);
 
-  const startDate = copenhagenDateString(new Date(afterMs));
+  const isUtc = timeZone === "UTC";
+  const after = new Date(afterMs);
+  const startDate = isUtc ? after.toISOString().slice(0, 10) : copenhagenDateString(after);
   for (let d = 0; d <= SEARCH_DAYS; d++) {
     const dateStr = addDays(startDate, d);
     if (weekdays && !weekdays.includes(copenhagenWeekdayKey(dateStr))) continue;
     for (const h of hours) {
-      const slot = copenhagenWallTimeToUTC(dateStr, h, minute);
+      const slot = isUtc
+        ? new Date(Date.parse(dateStr) + (h * 60 + minute) * 60_000)
+        : copenhagenWallTimeToUTC(dateStr, h, minute);
       if (slot && slot.getTime() > afterMs) return slot.getTime();
     }
   }
