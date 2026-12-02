@@ -22,7 +22,7 @@
 | 14 | Evner pr. naturlig rolle | #3813 | - | planlagt | Lander med XP |
 | 15 | Indsatskort efter etapen | #5101 | - | planlagt | Mockup først |
 | 16 | Spoiler-skjold | #7859 | - | planlagt | Design |
-| 17 | Stabilt og hurtigere spil | #6917 (#6494, #7659) | - | i gang | Web 5x: værdi pr. trin med ejeren |
+| 17 | Stabilt og hurtigere spil (Hurtigt spil: mobil + web 10x, ejer 2/12) | #6917 (#6494, #7659, #6916, #8243) | - | i gang | Bølge 1 Codex uge 49-50: #9020 #9021 #9022 · bølge 2: #9023 #9024 #8568 · bølge 3 januar: #6494 #6915 #8714 #8737 #8386 · design først S7: #9017 #9018 |
 | - | Til dørs | #7638, #7003 | - | bygget og merget | Hjælp, patch note, bevis i prod |
 
 Næste uge: #7708, #5850, #7096, #8034, #1833, #6944, #7924, #7455, #7805 (+ #7139, #7325 i masterplanen). Sæson 5: motor #6912, #7644, #8045, #7884.
