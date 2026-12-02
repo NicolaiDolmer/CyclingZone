@@ -23,7 +23,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const teamPageSource = readFileSync(join(here, "TeamPage.jsx"), "utf8");
+const teamPageSource = readFileSync(join(here, "TeamPage.jsx"), "utf8")
+  .replace(/\r\n/g, "\n");
 const localesDir = join(here, "..", "..", "public", "locales");
 
 // #8278: meta-linjen er nu kittets HeroStats (rettelse 8). Blokken er fra
