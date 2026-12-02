@@ -14,10 +14,61 @@ import { createFakeSupabase } from "./testUtils/fakeSupabase.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { fetchAllPaged } from "./dbChunk.js";
 import { loadEligibleEntries } from "./raceEntriesLoader.js";
+import { applySeniorSquadFilter } from "./squads.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const apiSource = readFileSync(resolve(__dirname, "../routes/api.js"), "utf8");
 const runnerSource = readFileSync(resolve(__dirname, "raceRunner.js"), "utf8");
+
+// Execute the route's actual query, so removing pagination breaks this test.
+async function deadlineRidersQuery(supabase) {
+  const block = routeBlock('router.get("/admin/deadline-readiness"');
+  const start = block.indexOf("      // #4619:");
+  const expression = block.slice(start).split(/\r?\n/)[1].trim().replace(/,$/, "");
+  return new Function("supabase", "applySeniorSquadFilter", "fetchAllRows", `return (${expression});`)(
+    supabase, applySeniorSquadFilter, fetchAllRows,
+  );
+}
+
+test("#8927 deadline-readiness counts senior riders beyond the row cap", async () => {
+  const seniors = Array.from({ length: 1305 }, (_, i) => ({
+    id: `r-${String(i).padStart(5, "0")}`, team_id: i < 1000 ? "team-a" : "team-b",
+    squad: "senior", is_academy: false,
+  }));
+  const excluded = [
+    { id: "youth", team_id: "team-b", squad: "u23", is_academy: true },
+    { id: "unowned", team_id: null, squad: "senior", is_academy: false },
+  ];
+  const supabase = createFakeSupabase({ riders: [...excluded, ...seniors].reverse() });
+  // The shared fake lacks .not(); this query only uses NOT IS NULL.
+  const client = { from(table) {
+    return { select(columns) {
+      const query = supabase.from(table).select(columns);
+      query.not = (column, operator, value) => {
+        assert.equal(operator, "is");
+        assert.equal(value, null);
+        return query.neq(column, value);
+      };
+      return query;
+    } };
+  } };
+  const result = await deadlineRidersQuery(client);
+  const data = Array.isArray(result) ? result : result.data;
+  assert.equal(data.length, seniors.length);
+  assert.equal(data.filter(r => r.team_id === "team-b").length, 305);
+  assert.ok(data.every(r => r.team_id != null));
+  assert.match(routeBlock('router.get("/admin/deadline-readiness"'), /fetchAllRows\(\(\) => applySeniorSquadFilter\([^\n]+\.order\("id"\)\)/);
+});
+
+test("#8927 deadline-readiness does not report partial counts after a query error", async () => {
+  const failure = new Error("deadline rider read failed");
+  const query = {
+    select() { return this; }, not() { return this; }, eq() { return this; }, order() { return this; },
+    range() { return Promise.resolve({ data: null, error: failure }); },
+    then(resolve) { return Promise.resolve({ data: null, error: failure }).then(resolve); },
+  };
+  await assert.rejects(() => deadlineRidersQuery({ from: () => query }), /deadline rider read failed/);
+});
 
 function routeBlock(marker, len = 16000) {
   const start = apiSource.indexOf(marker);

@@ -15363,7 +15363,7 @@ router.get("/admin/deadline-readiness", requireAdmin, async (req, res) => {
       { count: windowPendingTransfersCount },
       { count: pendingSwapsCount },
       { data: teams },
-      { data: riders },
+      riders,
       { data: nextSeason },
     ] = await Promise.all([
       supabase.from("transfer_windows")
@@ -15385,7 +15385,7 @@ router.get("/admin/deadline-readiness", requireAdmin, async (req, res) => {
         .select("id, name, division").eq("is_bank", false).eq("is_ai", false).not("user_id", "is", null),
       // #1308: akademiryttere tæller ikke mod senior-cap i squad-violations-check
       // #4619: trup-leddet er delt (squads.applySeniorSquadFilter).
-      applySeniorSquadFilter(supabase.from("riders").select("team_id").not("team_id", "is", null)),
+      fetchAllRows(() => applySeniorSquadFilter(supabase.from("riders").select("team_id").not("team_id", "is", null)).order("id")),
       supabase.from("seasons")
         .select("id, number, status").order("number", { ascending: false }).limit(2),
     ]);
