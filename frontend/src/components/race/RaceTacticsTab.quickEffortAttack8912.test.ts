@@ -40,7 +40,7 @@ test("genvejsordrer genpålægger og gemmer angrebsstedet, når det passer", () 
 test("rutedelens ordre genpålægger angrebsstedet eller spærrer valget", () => {
   const start = source.indexOf("const orderParts =");
   const choices = source.slice(start, source.indexOf("const tryExtraPlan =", start));
-  assert.match(choices, /const withAttack = planWithAttack7884\(option.legs, attackPlace, planRoute\);/);
-  assert.match(choices, /return withAttack \? \{ \.\.\.option, legs: withAttack \} : \{ \.\.\.option, error: "stage_plan_invalid_leg" \}/);
-  assert.match(source, /attackPlace \? setRiderPlan7884\(o, id, picked.legs\) : setRiderPlan\(o, id, picked.legs\)/);
+  assert.match(choices, /const attackLegs = planWithAttack7884\(option.legs, attackPlace, planRoute\);/);
+  assert.match(choices, /return \{ \.\.\.option, attackLegs, error: attackLegs \? null : "stage_plan_invalid_leg" \}/);
+  assert.match(source, /attackLegs \? setRiderPlan7884\(o, id, attackLegs\) : setRiderPlan\(o, id, pickedLegs\)/);
 });

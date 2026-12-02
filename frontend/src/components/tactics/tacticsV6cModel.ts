@@ -222,7 +222,7 @@ export function partTaskChoices(
     const { task, hunt } = choice;
     if (task === "hunt_kom") return [{ choice, error: "stage_plan_hunt_needs_breakaway", legs: [] }];
     if (taskChoiceKey(choice) === key) return [{ choice, error: null, legs: [...(original ?? [])] }];
-    const isHunt = hunt || task === "hunt_points" || task === "hunt_kom";
+    const isHunt = hunt || task === "hunt_points";
     if (!isHunt && !TASK_ROLES[task].includes(role)) return [];
     // A displayed breakaway on a later part can only be inherited from the opening leg.
     const next = keepExact && index === 0 && current.task === "breakaway"

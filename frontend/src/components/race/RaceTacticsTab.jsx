@@ -369,7 +369,7 @@ function TogglePill({ t, label, ariaLabel, active, disabled, onClick, title, cos
 // skjuler fanens egen vælger. Begge default = uændret.
 export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders: showOrdersProp = false, initialStage = null, stage = null, hideStagePicker = false }) {
   const { t } = useTranslation("races");
-  const { hasConsent } = useConsent();
+  const { hasConsent } = /** @type {{ hasConsent: (category: "analytics") => boolean }} */ (useConsent());
   // #8297: "v6c" under løbssiden v6 (provider i RacePageV6), ellers "classic" = uændret.
   const layout = useTacticsLayout();
   const routeOverride = useTacticsRoute(); // løbssiden v6: den farvede rute (V6Route)
@@ -1375,9 +1375,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           choice,
           editable,
           options: editable ? partTaskChoices(tasks, index, parts, role, planRoute, shown).map((option) => {
-            if (option.error || !attackPlace || taskChoiceKey(option.choice) === taskChoiceKey(choice)) return option;
-            const withAttack = planWithAttack7884(option.legs, attackPlace, planRoute);
-            return withAttack ? { ...option, legs: withAttack } : { ...option, error: "stage_plan_invalid_leg" };
+            if (option.error || !attackPlace || taskChoiceKey(option.choice) === taskChoiceKey(choice)) return { ...option, attackLegs: null };
+            const attackLegs = planWithAttack7884(option.legs, attackPlace, planRoute);
+            return { ...option, attackLegs, error: attackLegs ? null : "stage_plan_invalid_leg" };
           }) : [],
         }));
         const tryExtraPlan = (next) => {
@@ -1440,7 +1440,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             if (!editable || !part || taskChoiceKey(part.choice) === choiceKey) return;
             const picked = part.options.find((option) => taskChoiceKey(option.choice) === choiceKey && !option.error);
             if (!picked) return;
-            updateOrder((o) => attackPlace ? setRiderPlan7884(o, id, picked.legs) : setRiderPlan(o, id, picked.legs));
+            const { attackLegs, legs: pickedLegs } = picked;
+            updateOrder((o) => attackLegs ? setRiderPlan7884(o, id, attackLegs) : setRiderPlan(o, id, pickedLegs));
             trackJerseyHuntSelection(choiceKey, hasConsent("analytics"));
           },
         };
