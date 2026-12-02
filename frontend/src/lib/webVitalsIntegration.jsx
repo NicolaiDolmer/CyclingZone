@@ -1,7 +1,13 @@
 import { useEffect } from "react";
 import { onCLS, onINP, onLCP, onFCP, onTTFB } from "web-vitals";
+import {
+  onCLS as onCLSWithAttribution,
+  onINP as onINPWithAttribution,
+  onLCP as onLCPWithAttribution,
+} from "web-vitals/attribution";
 import { readStoredConsent, useConsent } from "./consent.jsx";
 import { capturePosthogWebVital, POSTHOG_ENABLED } from "./posthogClient.js";
+import { deviceType } from "./trafficBeacon.js";
 import { buildWebVitalProperties, WEB_VITALS_PRODUCTION_ORIGIN } from "./webVitalsPosthog.ts";
 import { useUserProfile } from "./userProfile.jsx";
 
@@ -34,7 +40,7 @@ function sendToGa({ name, delta, value, id }) {
 function sendToPosthog(metric) {
   const account = activeAccount;
   if (!account) return;
-  const properties = buildWebVitalProperties(metric);
+  const properties = buildWebVitalProperties(metric, deviceType());
   if (properties) capturePosthogWebVital(properties, account.userId, () =>
     activeAccount === account && readStoredConsent()?.analytics === true,
   );
@@ -51,9 +57,9 @@ function registerWebVitals() {
 
   if (POSTHOG_ENABLED && window.location.origin === WEB_VITALS_PRODUCTION_ORIGIN) {
     const options = { reportSoftNavs: true };
-    onCLS(sendToPosthog, options);
-    onINP(sendToPosthog, options);
-    onLCP(sendToPosthog, options);
+    onCLSWithAttribution(sendToPosthog, options);
+    onINPWithAttribution(sendToPosthog, options);
+    onLCPWithAttribution(sendToPosthog, options);
   }
 }
 

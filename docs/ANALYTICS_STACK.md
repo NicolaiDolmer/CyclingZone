@@ -199,6 +199,8 @@ Grupper efter `route_template`, `metric_name`, `navigation_scope` og enhedstype.
 
 LCP og INP er i ms. CLS er et decimaltal, og målt nul bevares. Brug senest modtagne hele `metric_value` pr. `metric_id` og vis antal gyldige målinger sammen med p75. `cz_frontend` skelner builds i før/efter-sammenligninger. En manglende måling er ukendt. Eksempelvis har INP ingen værdi uden en målt interaktion. Feltaggregater og målegrundlag deles privat.
 
+#9020 tilføjer `device_profile` fra den eksisterende enhedsklassificering og et begrænset sæt tal fra web-vitals' attribution-build. LCP- og INP-faserne er i ms. `cls_largest_shift` er dimensionsløs. Manglende faser udelades. DOM-elementer, selectorer, URL'er og rå performance entries fra attribution sendes ikke. Ældre events uden `device_profile` kan opgøres efter en separat OS-proxy.
+
 ### Dashboard (kun PostHog, #8448)
 
 `dashboard_card_viewed` registrerer første synlighed af et kort pr. dashboardbesøg. `dashboard_card_clicked` registrerer klik i kortet, også hvor der ingen aktiv handling er. Begge har den faste, ikke-personlige egenskab `card_id`. Hændelserne bruger PostHogs eksisterende samtykke- og kontogate og skrives ikke til `player_events`.

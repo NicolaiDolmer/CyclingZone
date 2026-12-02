@@ -48,3 +48,45 @@ test("allows measured zero and omits unsupported metrics, corrupt readings and o
     assert.equal(buildWebVitalProperties({ ...sample, ...changes }), null);
   }
 });
+
+test("sends selected LCP timings without exposing a URL, target or entry", () => {
+  const attribution = {
+    timeToFirstByte: 100,
+    resourceLoadDelay: 0,
+    resourceLoadDuration: 140,
+    elementRenderDelay: 20,
+    url: "https://cyclingzone.org/private-image",
+    target: "#private-rider",
+    lcpEntry: { element: "private" },
+  };
+  assert.deepEqual(buildWebVitalProperties({ ...sample, attribution }, "mobile"), {
+    ...buildWebVitalProperties(sample),
+    device_profile: "mobile",
+    lcp_ttfb_ms: 100,
+    lcp_resource_delay_ms: 0,
+    lcp_resource_duration_ms: 140,
+    lcp_render_delay_ms: 20,
+  });
+});
+
+test("keeps unavailable attribution absent and omits invalid timing values", () => {
+  const attribution = {
+    inputDelay: 12,
+    processingDuration: NaN,
+    presentationDelay: -1,
+    interactionTarget: "#private-rider",
+    largestShiftValue: 0.015,
+  };
+  const inp = { ...sample, name: "INP", attribution };
+  const cls = { ...sample, name: "CLS", value: 0.03, attribution };
+  assert.deepEqual(buildWebVitalProperties(inp, "tablet"), {
+    ...buildWebVitalProperties({ ...sample, name: "INP" }),
+    device_profile: "tablet",
+    inp_input_delay_ms: 12,
+  });
+  assert.deepEqual(buildWebVitalProperties(cls, "desktop"), {
+    ...buildWebVitalProperties({ ...sample, name: "CLS", value: 0.03 }),
+    device_profile: "desktop",
+    cls_largest_shift: 0.015,
+  });
+});
