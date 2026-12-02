@@ -8,6 +8,8 @@
 
 ---
 
+Se [mobilstandarden](MOBILE_TASTE.md) for tabeller, filtre og rækkehandlinger på telefon.
+
 ## 0. Én sætning
 
 **Cycling Zone skal se ud som om det er lavet af folk der elsker cykelsport og data, ikke af en skabelon.**
@@ -82,6 +84,7 @@ En tom flade er første indtryk for 73 % af nye spillere der aldrig kommer igen.
 
 Vi har ét stroke-ikonsæt (16/20/24 px). Emoji, unicode-pile (→ ← ↔ ↑ ↓), tekst-glyffer (✓ ✕ ✦ ▲ ▼) og "ⓘ" er ikke ikoner. De arver linjehøjde, rammer ikke baseline, kan ikke farves konsistent og ser forskellige ud på hver platform. Det er detaljen der adskiller "pænt" fra "professionelt".
 
+- Luk/fjern og flere handlinger bruger stroke-ikoner fra kittet med tilgængelige navne.
 - **Forkert i dag:** `dashboard-desktop-light.png`: "Fuld rangliste → ›" har både en tekst-pil OG et rigtigt chevron-ikon. "← Forrige / Næste →" i pagination. "↔ Sæt til salg" i rytterprofilens knap. 559 forekomster i 153 filer (25/7).
 - **Rigtigt i dag:** `SectionAction`-primitiven med `chevron-right 13px`. Findes, bruges bare ikke overalt.
 - **Undtagelse (ejer 6/11, #7824/#7879):** talentmærkerne (slebet guldstjerne, slebet diamant) og mestertrøjerne er fyldte, flerfarvede symboler og bruger guld uden for rationeringen. Kun disse mærker, 16 px i tabeller og 24 px på profilen.
@@ -91,6 +94,7 @@ Vi har ét stroke-ikonsæt (16/20/24 px). Emoji, unicode-pile (→ ← ↔ ↑ �
 
 Vi har fire måder at sige "vigtigt": guld-knap, `StatusBadge`, tælle-pille, guld-keyline. Fire er nok. Hver ny måde (farvet bjælke, fed baggrund, udråbstegn, blinkende prik) udvander de fire. Status-flader har ÉN opskrift (`bg-cz-{status}-bg`, 8 % alpha), og succes/fare/advarsel bruges kun når noget faktisk er godt/farligt/kræver handling.
 
+- Filterchips og "Compare (N)" / "Sammenlign (N)" er neutrale kontroller. Genbrug `Chip.jsx` og `MobileTableChips.jsx` fra `components/ui` (P20). Hold kontrollerne adskilt fra status-badges.
 - **Forkert i dag:** `riders-desktop-light.png` viser "U25" i blå pille og "AUK" i en anden blå pille med anden form; type-badges ("Sprinter", "Bjergrytter / Etapeløbsrytter") i en tredje stil. Tre pille-sprog i én række.
 - **Rigtigt i dag:** `standings-desktop-light.png`: zone-forklaringen bruger tre små farvede kvadrater (guld/grøn/rød) og den samme farve i rækkerne. Ét sprog.
 - **Spørgsmål:** Bruger siden kun de fire prioritetssignaler, og har alle piller/badges på siden samme anatomi?
@@ -104,11 +108,11 @@ En sætning på fladen, resten bag et Hjælp-link (ejer 20/8, #4025). Introtekst
 
 ### P10 · Mobil er det samme spil, ikke et resumé
 
-41 WAU og 8 DAU betyder at hver mobil-session tæller. Mobil-skærmen skal vise de samme tal som desktop, bare i en anden geometri: navnekolonne pinned, numeriske kolonner scroller vandret under den, filterbar kollapset til søg + to halve selects. Den må ikke skjule det man sammenligner ryttere på.
+Mobil viser de samme data og funktioner som computeren. Under 640 px samles aktive og hyppige filtre i chips på én vandret række med et scroll-hint. Søgning åbnes med et forstørrelsesglas. Geometrien følger P21 og [mobilstandarden](MOBILE_TASTE.md).
 
 - **Forkert i dag:** `riders-mobile-light.png`: værdi, løn, alder, evner er væk. Ingen vandret scroll. Spilleren kan ikke gøre det siden er til.
 - **Rigtigt i dag:** `standings-mobile-light.png` og `rider-profile-mobile-light.png`: samme data, stablet.
-- **Ejer-retning 10/9 (fork 6, D-047 — afløser 2/9's "pinned navn + vandret scroll"):** mobil viser navnekolonnen + **præcis tre datakolonner uden vandret scroll**. Ejerens svar ordret: *"1 - Jeg vil gerne følge din anbefaling. Husk at tjekke for ai slop."* De tre er tal som udgangspunkt, men en side må bruge den ene plads på rækkens handlingskolonne (Akademiet, Stab og Ønskelisten gør — sidens primære handling må ikke ligge bag "Fuld tabel" på en telefon), og spilleren må bytte en ind. **Mit hold → Trup → Overblik viser rating, værdi og Status som standard** (ejer 24/11, #7233). Løn kan fortsat vælges i kolonnevælgeren. Handlingen ("Sælg / Auktion") er dér ét chip-tryk væk og findes desuden på rytterprofilen, som rækken selv linker til. **Ingen vandret scroll er håndhævet:** standardtilstanden ligger i en `overflow-x: hidden`-beholder, og navnecellen wrapper i stedet for at stå på én nowrap-linje. *(Afløst 19/11 af P21: kolonne-knappen og overskrifterne bytter kolonner; chip-rækken udgår.)* En **chip-række** over tabellen bytter kolonner (`text-2xs` i sentence case efter #8725, hairline, 999 px-pille — det ENE sted pille-radius er tilladt; aktiv chip = `--text-1`-kant); rækkens orden er frosset mens tabellen er åben, så et tryk aldrig flytter chippen under fingeren. Valget huskes pr. **kolonnesæt** (bevidst ikke pr. oversat label, som skifter med sprog og rækketal og deles af to linser på samme side). **"Fuld tabel"** er **neutral `--text-1`, aldrig gold** — sidens ene gold primary er allerede brugt, og en kolonne-kontrol er ikke sidens primære handling — og åbner alle kolonner som **to-lags**: navneblokken er sin egen kolonne ved siden af en scrollbar datablok, *ikke* CSS sticky, så #5060's fejlklasse ikke kan opstå igen. "Mere til højre"-mærket er opak kort-baggrund + hairline: ingen gradient, ingen skygge, ingen rå hex (§3). Sortering og kolonneorden = desktop; **ingen zoom-knap** (telefonens knib-zoom virker som altid). Nation/alder folder stadig ind i navnecellens underlinje. Bygges én gang i `DataTable`; hver side angiver kun sine tre standardkolonner (`mobileDefaults`) og markerer sin entity-kolonne `sticky: true`. Kort-pr.-rytter (variant A) og to-lags alene (variant C) afvist som standard; en til/fra-knap for navnekolonnen afvist (den ville styre noget der aldrig kan slås fra). Kilde: ejerens beslutning i #5102 (D-047) — GDD'ens `DECISIONS.md` ligger uden for dette repo, så ordlyden står her og i `PAGE_TEMPLATES.md`. **Den gamle regel (2/9, valg A) er trukket tilbage** — pinned kolonne + vandret scroll som DEFAULT-tilstand findes ikke længere.
+- **Ejer-retning 10/9 (fork 6, D-047 · afløser 2/9's "pinned navn + vandret scroll"):** mobil viser navnekolonnen + **præcis tre datakolonner uden vandret scroll**. Ejerens svar ordret: *"1 - Jeg vil gerne følge din anbefaling. Husk at tjekke for ai slop."* De tre er tal som udgangspunkt, men en side må bruge den ene plads på rækkens handlingskolonne (Akademiet, Stab og Ønskelisten gør · sidens primære handling må ikke ligge bag "Fuld tabel" på en telefon), og spilleren må bytte en ind. **Mit hold → Trup → Overblik viser rating, værdi og Status som standard** (ejer 24/11, #7233). Løn kan fortsat vælges i kolonnevælgeren. Handlingen ("Sælg / Auktion") er dér ét chip-tryk væk og findes desuden på rytterprofilen, som rækken selv linker til. **Ingen vandret scroll er håndhævet:** standardtilstanden ligger i en `overflow-x: hidden`-beholder, og navnecellen wrapper i stedet for at stå på én nowrap-linje. Kolonneknappen og kolonneoverskrifterne giver adgang til valg og sortering (P21). Valget huskes pr. **kolonnesæt**. **"Fuld tabel"** er **neutral `--text-1`, aldrig gold** · sidens ene gold primary er allerede brugt, og en kolonne-kontrol er ikke sidens primære handling · og åbner alle kolonner som **to-lags**: navneblokken er sin egen kolonne ved siden af en scrollbar datablok, *ikke* CSS sticky, så #5060's fejlklasse ikke kan opstå igen. "Mere til højre"-mærket er opak kort-baggrund + hairline: ingen gradient, ingen skygge, ingen rå hex (§3). Sortering og kolonneorden = desktop; **ingen zoom-knap** (telefonens knib-zoom virker som altid). Nation/alder folder stadig ind i navnecellens underlinje. Bygges én gang i `DataTable`; hver side angiver kun sine tre standardkolonner (`mobileDefaults`) og markerer sin entity-kolonne `sticky: true`. Kort-pr.-rytter (variant A) og to-lags alene (variant C) afvist som standard; en til/fra-knap for navnekolonnen afvist (den ville styre noget der aldrig kan slås fra). Kilde: ejerens beslutning i #5102 (D-047) · GDD'ens `DECISIONS.md` ligger uden for dette repo, så ordlyden står her og i `PAGE_TEMPLATES.md`. **Den gamle regel (2/9, valg A) er trukket tilbage** · pinned kolonne + vandret scroll som DEFAULT-tilstand findes ikke længere.
 - **Undtagelsen (ejer 18/9, #3643 — træningssiden):** D-047 er standarden for en tabel hvor rækkens kolonner er rytterens EGENSKABER. Træningssiden er ikke det: dér er kolonnerne **dagens løbsdage**, og rækken svarer på ét spørgsmål — kører han løb eller træner han, og hvad. Ejeren valgte 18/9 mockup 2 (`docs/design/mockups-training-mobile-2026-09-18/m2-table.html`) og svarede samtidig **ja** til at mobil må vise sit eget UDVALG af tal. Formen er derfor: navnekolonne (forkortet fornavn + én dæmpet linje med type, form, træthed) + **én kolonne pr. løbsdag**, ca. 9 ryttere pr. skærm, ingen chip-bytter og ingen "Fuld tabel" — der er ikke fem kolonner at vælge imellem. Den rytter man trykker på får sit **fulde kort ÉN gang, foldet ud lige under sin egen række** (ejer-beslutning 21/9, variant A, efter beta-feedback 19/9: "Der bliver meget scrolleri når rytteren folder sig ud under tabellen"; målt 201 px fra række til kort ved rytter nr. 6 af 10 — placeringen under hele tabellen er dermed trukket tilbage, alt andet i mockup 2 står fast). Ingen rytter er foldet ud ved indlæsning, og tryk på den samme rytter igen lukker kortet. Kortet bærer: form, træthed, alder, fremgang pr. evne, rollens opskrift som chips (loftet altid med, også uden for top-4), tempo som hastighed, og "Skift" der åbner det samme dagspanel som desktop. **Intet tal forsvinder helt** — det flytter ét tryk. Antallet af kolonner er divisionsafhængigt (kalendertætheden er låst pr. division, 5/4/3/3), og træningens tick pr. løbsdag er OFF i prod, så modellen bærer 1-5 kolonner og viser aldrig et hårdkodet sæson-tal; med `training_tick_per_race_day` OFF er der præcis én kolonne, "I dag". "Gruppér efter type" er væk på mobil og bliver stående på desktop. Bygget som egne `.tsx` i `components/training/mobile/`. **Udrulning (ejer 19/9, ordret):** *"Jeg vil have det kun live for beta testere i starten, sådan at vi kan snakke om det og tilpasse, hvor vi derefter gør den bedre og bedre løbende"* — fladen ligger derfor bag stadie-flaget `training_mobile_table` i stadie **beta**; alle andre ser D-047-grenen uændret, og den gamle gren i `TrainingPage.jsx` slettes først når flaget går til `on`.
 - **Spørgsmål:** Kan spilleren udføre sidens primære handling på 375 px UDEN først at åbne "Fuld tabel", og står sidens tre vigtigste kolonner i standardtilstanden uden vandret scroll, med resten et tryk væk? (Er kolonnerne ikke rytter-egenskaber men en tidsakse, gælder træningssidens undtagelse ovenfor.)
 
@@ -123,7 +127,7 @@ Ingen falske tal, ingen mock-ryttere, ingen "Coming soon" som fejl-fallback, ing
 
 Et rytternavn og et holdnavn er altid et link til profilen, på samme måde på hver side, medmindre der er en relevant undtagelse (fx navnet i profilens egen hero). Tabeller med samme slags indhold ser ens ud i hele spillet: samme kolonnerækkefølge for de samme ting, samme rækkehøjde, samme sortering (§4 spørgsmål 7a).
 
-- **Navnecellens rækkefølge (ejer 7/11):** nation · hover-ikon · navn · mærker (ejer 9/11, #7879: ikonet til venstre, mærkerne lige til højre for navnet på samme linje) (mestertrøje eller talentmærke, højst ét af hver) · status-mærker (U25, AI, LIST, INJ…) · evt. ryttertype, placeret som de typisk står i dag. Mærkerne bruger spillets egne komponenter (`RiderBadges`, `RiderTypeBadge`), aldrig nye pille-stile (P8).
+- **Navnecellens rækkefølge (ejer 7/11):** nation · hover-ikon · navn · mærker (ejer 9/11, #7879: ikonet til venstre, mærkerne lige til højre for navnet på samme linje) (mestertrøje eller talentmærke, højst ét af hver) · status-mærker (U25, AI, LIST, INJ…) · evt. ryttertype, placeret som de typisk står i dag. På telefon ligger opslaget i bundarket (P16 og P18). Mærkerne bruger spillets egne komponenter (`RiderBadges`, `RiderTypeBadge`), aldrig nye pille-stile (P8).
 - **Mestertrøjerne er en undtagelse fra P7 og guld-rationeringen (ejer 6/11, #7824):** de små trøjer ved navnet (verdensmester, U23-verdensmester, kontinentmester, national mester) er fyldte, flerfarvede tegninger med faste farver, og verdensmestertrøjens guldbånd tæller ikke som guld-signal. Undtagelsen gælder kun disse trøjer (`ChampionJersey.tsx`), 16 px i tabeller og 24 px på profilen, aldrig andre ikoner. Ingen regnbuebånd (UCI-varemærke); den nationale trøje er rytterens flag i trøjens form.
 - **Spørgsmål:** Er hvert rytter- og holdnavn et link til profilen med samme udseende som resten af spillet, og følger navnecellen den faste rækkefølge?
 
@@ -151,7 +155,7 @@ Et fagord på fladen kan være prikket understreget: tryk eller hover viser én 
 
 ### P16 · Fingre på mobil (ejer 7/11)
 
-Trykflader er mindst 44 × 44 px (WCAG 2.2 kræver mindst 24 × 24; 44 er det anbefalede niveau og Apples). Den synlige knap må være mindre, men trykfladen er 44. Langt tryk på en rytterrække åbner højreklik-menuen som et ark nederst; Safari på iOS sender ikke `contextmenu` ved langt tryk, så det laves med en timer på pointer-events. Fordi langt tryk er svært at opdage, findes de samme handlinger altid også via et tryk på hover-ikonet.
+Trykflader er mindst 44 × 44 CSS-px på touch og overlapper aldrig. På telefon har rytterrækken tre trykmål: navn til profilen, stjerne til ønskelisten og en synlig knap til flere handlinger. Knappen og langt tryk åbner samme bundark (P18). Arket samler det separate opslagsikon og rækkemenuen for at give navnet plads. Alle handlinger kan nås uden langt tryk.
 
 ### P17 · Designbilleder fortæller sandheden (ejer 7/11)
 
@@ -159,7 +163,9 @@ Billeder, vi beslutter ud fra, følger samme krav som spillet: ægte data fra sp
 
 ### P18 · Overlays: hover-kort, højreklik-menu, tooltip (ejer 7/11, valg A)
 
-På computeren svæver kortet ved siden af det, man holder musen over (384 px bredt, opskrift i §5a); listen bliver stående. På telefonen glider samme kort op fra bunden som et ark efter et tryk. Overlays bruger Inter Tight/DM Sans (aldrig Bebas, P4), spillets egne mærker (P8), hairline + 5 px radius + én skygge (§3 tillader skygge her), Esc lukker, fokus holdes inde, og de bygges med browserens popover og ankerpositionering (Googles menu-vejledning). Sidepanel og "fold ud under rækken" er afvist som standard.
+På computeren ligger hover-kortet ved udløseren (384 px, §5a), og højreklik åbner rækkemenuen. På telefon samles opslag og menu i ét bundark fra den synlige knap til flere handlinger eller langt tryk. Opslagskortet står øverst, derefter "Compare" / "Sammenlign" og "Wishlist" / "Ønskeliste". Arkets ene guld-knap er "Open profile" / "Åbn profil". Brug spillets fonte, mærker, hairline og 5 px radius. Escape lukker, og fokus vender tilbage til udløseren. [Mobilstandarden](MOBILE_TASTE.md) beskriver arkets adfærd og test.
+
+Nyt bygges på best practice. Gammelt flyttes, når det nye er målt og godt. Brug Modern Web Guidance og ét fælles ark i `components/ui` baseret på native `<dialog>` og `showModal()`.
 
 ### P19 · Ruteprofilen: én tegning, to størrelser (ejer 7/11, valg A)
 
@@ -173,11 +179,11 @@ Ejerens ord 12/11: *"Jeg vil have, at hele hjemmesiden, mobilsiden og senere en 
 
 ### P21 · Kontrollerne bor i tabellen (ejer 19/11, #8280, valg C + kolonne-knappen fra B)
 
-Alt, der kun styrer én tabel, står i **én titellinje inde i tabellens ramme**: valgene som ord med en lille pil ("Division 2 · All · Standings", hvert ord åbner sit eget valg), filter-ikon for resten, søg yderst til højre (ikon på telefonen, felt på computeren) og **kolonne-knappen** (tabel-ikon + "3/5"), der åbner et ark til at vælge, hvilke kolonner der står. Et tryk på en kolonneoverskrift sorterer. Ingen chip-række, ingen pille-radius og ingen kasse-selects eller forklaringsbokse over tabellen: sæson, regler og zoner står i tællelinjen under tabellen (P9). Sidens egne handlinger bliver i sidehovedet. Mål: højst én linje (ca. 44 px) mellem fanerne og tabellens overskrift på 390 og 1440.
+Tabellens egne kontroller står i rammen. Computeren bruger én titellinje uden chips, med ord og pil til de synlige valg, filterikon til resten, søgefelt og kolonneknap. Ved 1440 px er målet højst én linje (ca. 44 px) fra faner til tabeloverskrifter. Sæson, regler og zoner står i tællelinjen under tabellen (P9). Under 640 px får aktive og hyppige filtre en vandret chip-række i samme ramme (P10 og P20). Brug kittets kontroller og tokens på begge skærme. Kolonneknappen åbner kolonnearket, og sorterbare overskrifter sorterer. Sidens egne handlinger bliver i sidehovedet. Computeren tages som en særskilt beslutning efter mobilmålingen, med før/efter-billeder pr. side.
 
 - **Standardvalgene er de mest brugte:** de filtre og kolonner, der står fremme fra start, vælges ud fra spillernes faktiske brug (målt, ikke gættet); resten ligger bag filter-ikonet og kolonne-knappen.
 - **Navnet står altid pænt:** navnecellen viser kun navnet, brydes aldrig midt i et ord og får plads før andre kolonner; typen står i sin egen kolonne (ejer 17/11).
-- **Spørgsmål:** Står alle tabellens kontroller i én titellinje inde i rammen, med kolonne-knappen og uden chip-række, og står hvert rytternavn helt?
+- **Spørgsmål:** Står tabellens kontroller i rammen med kolonneknappen, titellinje uden chips på computer og filterchips på telefon under 640 px? Brydes rytternavne kun ved ordgrænser?
 
 ---
 
@@ -225,6 +231,7 @@ Alt her er et fund uden diskussion. Kolonnen "sådan opdages det" er input til C
 | Centreret-alt hero, ens-kort-grids, "feature-tiles" med ikon + overskrift + sætning | AI-landing-tells | visuel dom |
 | Data-slop: samme tal tre steder, tal uden enhed, procent uden nævner, tankestreg som værdi uden forklaring, tre decimaler hvor én rækker | P2/P11 | visuel dom i audit |
 | Introtekst mellem sidehoved og indhold, forklarings-kort før data | P1/P9 | visuel dom; "chrome før data"-måling i px |
+| Mere end 130 CSS-px fra sidehovedets underkant til første række eller færre end seks hele rækker uden rul på 375 × 667 | Data skal frem på telefon | Mål begge dele i hver UI-PR med en mobilliste |
 | Løsrevne knaprækker under sidehovedet | PAGE_TEMPLATES "no orphan action rows" | visuel dom |
 | Nummererede overskrifter ("01 / 02 / 03"), en række store nøgletal lige under en hero ("stat strip"), kort inde i kort, knapvægge med mange ligeværdige knapper | AI-tells (ejer 25/11, efter Googles gemini-frontend-design). Rytterprofilens stat-række vises før/efter, næste gang profilen ændres | visuel dom |
 | Fyldord: "seamless", "elevate", "unlock", "sømløs", "løft" | AI-tells i copy (ejer 25/11) | tone-review |
@@ -239,6 +246,7 @@ Bruges i slice 2 på hver af de 63 sider, i lys, mørk og mobil. **Hvert "nej" e
 **Struktur**
 1. Følger siden én af T1/T2/T3 uden egne opfindelser (sidehoved, bredde, padding, radius)? (PAGE_TEMPLATES)
 2. Står sidens primære data over folden på 1280×900, med under 250 px chrome før første datarække? (P1) Etapestriben på løbs- og planlægningssider er data (P2), ikke chrome, og tælles ikke med; hovedet over den skal stadig holde sig under 250 px.
+2a. Starter første række højst 130 px under sidehovedet på 375 × 667, og er mindst 6 hele rækker synlige uden rul? (§3)
 3. Overholder siden fold-disciplinen: sidehoved + faner + højst 2 kort før 1000 px? (PAGE_TEMPLATES)
 4. Er der ingen løsrevne knaprækker og ingen introtekst mellem sidehoved og indhold? (P1, P9)
 
@@ -249,31 +257,31 @@ Bruges i slice 2 på hver af de 63 sider, i lys, mørk og mobil. **Hvert "nej" e
 7a. Kan hver datatabel sorteres på alle kolonner fra første dag, med navnet som link i stedet for en "Åbn"-knap? Undtaget er kun tabeller hvor rækkefølgen er selve indholdet (rangliste, stilling, rute), og de bærer `data-sort-exempt="<grund>"`. Håndhævet af `frontend/src/tableSortIntent.test.js`. (P5; ejer 2/11, #7533)
 
 **Chrome**
-8. Er der præcis ét guld-primært element (plus ledermarkører) på skærmen? (P3)
+8. Er der præcis ét guld-primært element pr. visning (plus ledermarkører), med "Open profile" / "Åbn profil" som mobilarkets ene guld-knap og "Compare (N)" / "Sammenlign (N)" som neutral kontrol? (P3, P18)
 9. Er der nul skygger, gradienter, glow, bjælker og off-token radier? (P3, §3)
 10. Er alle ikoner stroke-ikoner, uden emoji, unicode-pile eller tekst-glyffer? (P7)
-11. Har alle piller/badges på siden samme anatomi, og bruges kun de fire prioritetssignaler? (P8)
+11. Bruger status-badges den fælles anatomi og kun de fire prioritetssignaler, og bruger filterchips og sammenligningskontrollen de eksisterende neutrale chipkomponenter? (P8, P20)
 12. Optræder Bebas kun i hero-navnet/-titlen? (P4)
 
 **Copy**
 13. Er hver tom tilstand en handlings-sætning med én knap? (P6)
-14. Er al tekst på fladen label, værdi, handling eller én linje kontekst, sentence case, uden em-dash, EN først? (P9, TONE)
+14. Er al tekst label, værdi, handling eller én linje kontekst, i sentence case, EN først og uden em-dash? Er antallet tabulært med korrekt ental og flertal i "Show 1 rider" / "Vis 1 rytter" og "Show N riders" / "Vis N ryttere"? (P9, P13, TONE)
 
 **Mobil og mørk**
-15. Viser 375 px-udgaven navnekolonnen + tre kolonner uden vandret scroll — heriblandt sidens handling, hvis rækken har en — med chip-rækken og "Fuld tabel" (neutral, aldrig gold) til resten, og 16 px sidepadding? (P10 / D-047)
+15. Viser 375 px-udgaven navn og tre kolonner uden vandret rul i standardvisningen, inkl. sidens primære rækkehandling hvor relevant, med neutral "Full table" / "Fuld tabel" til resten og 16 px sidepadding? (P10 / D-047)
 16a. Er der skærmbilleder på 1440 og 390×844 i både lys og mørk, er alle fund rettet i én omgang, og ligger før/efter-billedet på PR'en til ejerens godkendelse? (ejer 25/11)
-16b. Har dæmpet tekst mindst 4,5:1 kontrast mod baggrunden i både lys og mørk, og store tal og overskrifter mindst 3:1 (WCAG AA)? (ejer 25/11)
+16b. Har dæmpet tekst og aktiv chiptekst mindst 4,5:1 kontrast, og har inaktive chipkanter, store tal og store overskrifter mindst 3:1 i lys og mørk? (P8, WCAG AA)
 16. Holder mørk tilstand samme hierarki (ingen flader der forsvinder, ingen guld-tekst der ikke er `--accent-t`-ækvivalent)? (GUIDELINES §2)
 
 **Tilføjet 7/11 (ejer)**
 18. Er hvert rytter- og holdnavn et ensartet link, og følger navnecellen den faste rækkefølge? (P12)
 19. Er hvert tal skrevet på sin ene rigtige måde? (P13)
-20. Har hver trykflade på mobil mindst 44 × 44 px, og når man alle handlinger uden langt tryk? (P16)
-21. Følger overlays reglen: svævende kort på computeren, ark på telefonen, spillets fonte og mærker, Esc lukker? (P18)
+20. Har hver trykflade på mobil mindst 44 × 44 px, og gør den synlige knap til flere handlinger alle rækkehandlinger tilgængelige uden langt tryk? (P16)
+21. Følger overlays P18 med hover-kort og rækkemenu på computeren, ét fælles ark på telefonen og korrekt lukning og fokusretur?
 
 **Tilføjet 16/11 (#8076)**
 22. Ville siden kunne genkendes som Cycling Zone på den anden skærm (web, mobil, app), og bruger den kun kittets komponenter? (P20)
-23. Står tabellens kontroller i én titellinje inde i rammen med kolonne-knappen, uden chip-række, og står hvert rytternavn helt uden brud midt i ordet? (P21)
+23. Står tabellens kontroller i rammen med kolonneknappen, uden chip-række på computer og med chips på telefon under 640 px, og brydes hvert rytternavn kun ved ordgrænser? (P21)
 
 **Bonus-spørgsmålet der afgør verdensklasse**
 17. Ville en Football Manager-spiller der ser siden i 5 sekunder tro at den var lavet af nogen der elsker cykelsport? Hvis nej: hvad mangler? Skriv det som fundet.
@@ -304,7 +312,7 @@ Bruges i slice 2 på hver af de 63 sider, i lys, mørk og mobil. **Hvert "nej" e
 - **Kant og skygge:** hairline + 5 px radius som alle kort. `shadow-overlay` er tilladt HER (§3: popover/modal) og ingen andre steder; ingen guld-keyline (den er T3-heroens).
 - **Guld:** et overlay ligger oven på en side, der allerede har sin ene guld-knap, så overlayets knapper er sekundære. Undtagelse: mobilens bundark er en selvstændig flade og må have én guld-knap ("Åbn profil").
 - **Åbning:** desktop: hover på en lille stroke-ikon-trigger (forsinkelse ca. 250 ms), klik fastlåser; højreklik åbner menuen. Tastatur: fokus/Shift+F10/kontekst-tast, Esc lukker, fokus-fælde i menuen, fokus tilbage til navnet.
-- **Mobil:** intet hover. Tryk på ikonet = bundark (fuld bredde, max 85 % højde, luk-knap 36 px); langt tryk på navnet = menuen. Et tryk på selve navnet gør det samme som i dag.
+- **Mobil:** den synlige knap til flere handlinger og langt tryk åbner samme ark i fuld bredde (højst 85 % højde). Lukkeknappen har mindst 44 × 44 px trykflade. Navnet åbner stadig profilen direkte.
 
 ---
 
@@ -319,7 +327,7 @@ Otte forks blev vist som mockup-varianter (A/B/C) og afgjort af ejeren 2/9 2026.
 | 3 | Guld | **B · som i dag** (én knap, leder-markører, guld-tekst på quiet actions og aktiv fane, keyline kun T3) | Guld-tal, guld-tints og keyline på almindelige kort er fund |
 | 4 | Tomme flader | **A · handling + én knap** | ~15 tomme tilstande skrives om i én tone-runde (EN først) |
 | 5 | Dataviz | **A · monokrom streg + slutpunkt** | Én `Sparkline`-primitiv; farve kun i deltaet; søjler kun som supplement til diskrete værdier |
-| 6 | Mobil-tabel | ~~A · pinned navn + vandret scroll~~ **Afløst 10/9 af D-047:** navn + tre kolonner uden vandret scroll, chip-række og "Fuld tabel" (P10) | Bygget én gang i `DataTable`; gælder alle T2-sider. Tabeller med tidsakse er undtaget (12/11, regel 4) |
+| 6 | Mobil-tabel | ~~A · pinned navn + vandret scroll~~ **Afløst 10/9 af D-047:** navn + tre kolonner uden vandret scroll og med "Fuld tabel" (P10) | Bygget én gang i `DataTable`; gælder alle T2-sider. Tabeller med tidsakse er undtaget (12/11, regel 4) |
 | 7 | Genre-anker ved konflikt | **Football Manager** | Tæthed vinder over ro; roen kommer fra typografi |
 | 8 | Tjeklistens strenghed | **Som skrevet** (17 spørgsmål, tre bånd, fire vejer dobbelt) | Fund = hvert nej; rangering = manglende point × trafik |
 

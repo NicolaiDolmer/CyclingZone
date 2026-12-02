@@ -1,6 +1,6 @@
 # Mobilvisning i Cycling Zone
 
-Kladde til ejerens billedreview for mobilweb og Android-appen. Brug samme komponenter, tokens, fonte og ikoner på begge flader. Nye mobilfunktioner må kun være det samme eller bedre end dagens. Intet fjernes uden aftale. Aftal enhver yderligere afvigelse med ejeren først. [Ejerens beslutninger 2/12](https://github.com/NicolaiDolmer/CyclingZone/pull/9005#issuecomment-7341905884) · [TASTE](TASTE.md) · [PAGE_TEMPLATES](PAGE_TEMPLATES.md) · [D-047 / #5102](https://github.com/NicolaiDolmer/CyclingZone/issues/5102).
+Brug samme komponenter, tokens, fonte og ikoner på mobilweb og i Android-appen. En ny flade skal bevare alle funktioner, der er live. Aftal enhver afvigelse med ejeren først. [TASTE](TASTE.md) · [PAGE_TEMPLATES](PAGE_TEMPLATES.md) · [D-047 / #5102](https://github.com/NicolaiDolmer/CyclingZone/issues/5102) · [Ejerbeslutninger 2/12](https://github.com/NicolaiDolmer/CyclingZone/pull/9005#issuecomment-7343839635).
 
 ## Vælg visning efter opgaven
 
@@ -12,68 +12,74 @@ Kladde til ejerens billedreview for mobilweb og Android-appen. Brug samme kompon
 
 ## Mønstre
 
-### Sammenligningstabellen · D-047 og P21
+### Sammenligningstabellen · D-047, P10 og P21
 
-- **Regel.** Giv navnet plads først, og vis præcis tre datakolonner uden vandret rul ved 375 og 390 CSS-px. En af de tre må være sidens primære rækkehandling. Lad lange navne bryde ved ordgrænser, bevar P21’s typografi og typekolonne, og højrestil tabulære tal med samme formatter som desktop. Rating vises som tal uden pil. Potentiale vises som ét fast tal uden bjælke eller interval.
-- **Hvorfor.** Spilleren skal kunne skanne flere ryttere og sammenligne de samme værdier på én skærm.
-- **Bevares.** Trup → Overblik viser rating, værdi og status. Løn er fortsat valgfri. Akademiet, Stab og Ønskelisten kan bruge én plads til den primære rækkehandling. Kolonneknappen med antal, fx `3/5`, åbner kolonnearket. Standardvalget og rækkefølgen måles. Sorterbare overskrifter sorterer, og tabeller med fast faglig rækkefølge beholder den. Eksisterende Overblik/Evner-chips er fortsat tilgængelige. Bevar `cz:table-cols:v2:*`, `cz.riderRankings.columns`, `cz-planning-squadColumns`, `cz-training-development-xp-columns` og `cz-auctions-*`.
-- **Afvigelse fra i dag.** D-047-layoutet står fast. Filterchips nedenfor er den besluttede mobilafvigelse fra P21’s enkeltlinje og erstatter ingen kolonnevælger. Frit rul (B) og kort (D) er afvist som tabelstandard. Visningsfaner Overblik/Kontrakt/Udvikling er parkeret, til mobil er målt separat.
+- **Regel.** Giv navnet plads først, og vis tre datakolonner uden vandret rul ved 375 og 390 CSS-px. En af dem må være sidens primære rækkehandling. Bryd navne ved ordgrænser. Højrestil tabulære tal med samme formattering som på computer. Vis rating som tal uden pil og potentiale som ét fast tal uden bjælke eller interval.
+- **Hvorfor.** Spilleren kan sammenligne de samme værdier på én skærm.
+- **Bevares.** Trup → Overblik viser rating, værdi og status. Løn kan vælges. Akademiet, Stab og Ønskelisten kan bruge én kolonne til sidens primære rækkehandling. Kolonneknappen med antal, fx `3/5`, åbner kolonnearket. Standardvalget og rækkefølgen måles. Tabeller med fast faglig rækkefølge bevarer den. Bevar `cz:table-cols:v2:*`, `cz.riderRankings.columns`, `cz-planning-squadColumns`, `cz-training-development-xp-columns` og `cz-auctions-*`.
+- **Afvigelse fra i dag.** P21 giver filtre deres egen vandrette række under 640 px. Kolonnevalg følger D-047. Visningsfaner Overblik/Kontrakt/Udvikling genovervejes efter mobilmålingen.
 
 ### Fuld tabel og tidsakse · D-047
 
-- **Regel.** Fuld tabel åbnes med en neutral kontrol. Hold navneblokken stationær, synkronisér dens rækker med datablokken, og begræns vandret rul til datablokken. Vis en diskret indikator for mere indhold til højre. For en tidsakse bevares den aftalte rækkefølge med én kolonne pr. dag eller etape.
-- **Hvorfor.** Spilleren kan se ekstra egenskaber uden at miste rækkens navn, og en tidsakse beholder sin kronologi.
-- **Bevares.** Fuld tabel er uændret, inkl. eksisterende Sammenlign og ønskeliste, desktoprækkefølge, aktuelt udsnit og sortering. De særlige træningsregler følger TASTE P10 og PAGE_TEMPLATES.
+- **Regel.** Åbn Fuld tabel med en neutral kontrol. Hold navneblokken stationær og synkronisér dens rækker med datablokken. Kun datablokken ruller vandret. Vis en indikator for mere indhold til højre. For tidsakser følges rækkefølgen med én kolonne pr. dag eller etape.
+- **Hvorfor.** Spilleren kan se ekstra egenskaber og beholde rækkens navn.
+- **Bevares.** Fuld tabel med dens nuværende Sammenlign og Ønskeliste, sortering, kolonneorden og aktuelt udsnit. Særlige træningsregler følger TASTE P10 og PAGE_TEMPLATES.
 - **Afvigelse fra i dag.** Ingen.
 
-### Filtre, søgning og sticky kolonneoverskrifter · P21 og beslutning 2/12
+### Filtre, søgning og sticky kolonneoverskrifter · P7, P8, P10, P20 og P21
 
-- **Regel.** Vis de mest brugte filtre som chips. Rækkefølgen lærer af spillerens egen brug. Filterkontrollen åbner et lavt bundark med live »Vis N ryttere«. Aktive filtre vises som chips, der kan fjernes med ✕. Et forstørrelsesglas folder søgefeltet ud øverst. Ved scroll ned skjules kun filterchips og søgning. De kommer tilbage ved scroll op. Kolonneoverskrifterne forbliver sticky, og den lodrette rulning tilhører siden. Kolonneknap og øvrige kontroller omfattes ikke af skjulningen.
-- **Hvorfor.** Spilleren får hurtigt adgang til sine filtre, kan se effekten før lukning og kan stadig læse kolonnerne længere nede.
-- **Bevares.** URL- og sessionstilstand for filtre, sortering og side via `ridersUrlState.js`. Bundarket beholder focus-trap, Escape og `aria-modal` fra `TableTitleBar.tsx`. Bulkpris på Transfers, kontrakt-bulk, træningens bulk-dag, Auktioners sticky budkolonne og skjul-overbudt bevares.
-- **Afvigelse fra i dag.** Lærende filterchips, fjernbare aktive chips, live antal og vis/skjul ved rul. De aktive chips erstatter titellinjens aktive-filtertal.
+- **Regel.** Under 640 px vises aktive og hyppige filtre i én vandret chip-række inde i tabelrammen. Nye spillere starter med de hyppigste filtre fra eksisterende, aggregeret brug. Rækkefølgen tilpasses gradvist spillerens egen brug og ligger fast, mens listen betjenes. Aktive chips kan fjernes med kittets stroke-ikon. Brug kittets `Chip.jsx` og `MobileTableChips.jsx`, adskilt fra status-badges. Inaktive kanter har mindst 3:1 kontrast, aktiv tekst mindst 4,5:1 i lys og mørk. Filterknappen åbner et lavt ark med tabulært live-antal i sentence case, EN først: "Show N riders" / "Vis N ryttere" og "Show 1 rider" / "Vis 1 rytter".
+- **Regel for rul.** Et forstørrelsesglas folder søgefeltet ud øverst. Ved rul ned skjules kun filterchips og søgning, og ved rul op eller fokus i området vises de igen. Kolonneoverskrifterne forbliver sticky. Brug en passiv scroll-lytter, kun `transform` og `opacity` til bevægelse og ingen animation ved `prefers-reduced-motion` (P14, WCAG 2.4.11).
+- **Hvorfor.** Spilleren kan se og fjerne sine filtre, se effekten før lukning og læse kolonnerne under rul.
+- **Bevares.** Computerens titellinje med ord og pil, URL- og sessionstilstand for filtre, sortering og side via `ridersUrlState.js` samt kolonneknappen.
+- **Afvigelse fra i dag.** De aktive chips erstatter titellinjens aktive-filtertal. Lærende chips, live-antal og vis/skjul indføres først i Rytterdatabasen.
 
 ### Gemte filtre · Rytterdatabasen
 
-- **Regel.** Gemte filtre bliver i filterarket som i dag. Tilføj en række ét-tryk-chips over listen. Gratisbrugere ser en låst chip med opgraderingsbesked.
-- **Hvorfor.** Spilleren kan genbruge en søgning med ét tryk.
-- **Bevares.** Kun Rytterdatabasen. Pro-adgang via `hasProFeatureAccess`, højst 10 gemte filtre og eksisterende opgraderingsvej fra `SavedFiltersBar.jsx`.
-- **Afvigelse fra i dag.** Genvejsrækken og den låste chip over listen.
+- **Regel.** Læg gemte filtre som ét-tryk-chips til højre for de aktive filtre i samme vandrette række. Vis mere indhold med et scroll-hint og en fallback, der virker uden scroll-drevet CSS. Gratisbrugere får en låst chip med opgraderingsbesked.
+- **Hvorfor.** Spilleren kan genbruge en søgning med ét tryk uden at bruge en ekstra række over data.
+- **Bevares.** Gemte filtre i filterarket, Pro-adgang via `hasProFeatureAccess`, højst 10 gemte filtre og eksisterende opgraderingsvej fra `SavedFiltersBar.jsx`.
+- **Afvigelse fra i dag.** Genvejene i den fælles chip-række.
 
-### Rækketryk, sammenligning og ønskeliste · P16 og P18
+### Række og opslag · P7, P8, P16 og P18
 
-- **Regel.** Tryk på rækken åbner profilen direkte. Stjernen ligger altid i rækken. Et synligt ⋯ yderst, med 44 × 44 CSS-px trykflade, åbner bundarket med Sammenlign, ønskeliste og Åbn profil. Sammenlign har højst tre ryttere. Vis »Sammenlign (N)« som pille, når en eller flere er valgt.
-- **Hvorfor.** Profilen er ét tryk væk, og rækkens øvrige handlinger er synlige og kan nås med touch.
-- **Bevares.** Direkte profilnavigation, eksisterende primære rækkehandlinger og Fuld tabel med dens nuværende funktioner.
-- **Afvigelse fra i dag.** Stjerne, handlingsark og sammenligningspille gør funktionerne tilgængelige i mobilstandarden. I dag nås sammenligning og ønskeliste på telefon gennem Fuld tabel.
+- **Regel.** Tre trykmål: navnet åbner profilen, stjernen styrer ønskelisten, og den synlige knap til flere handlinger åbner bundarket. Knappen og langt tryk åbner samme ark. Vis opslagskortet øverst, derefter "Compare" / "Sammenlign" og "Wishlist" / "Ønskeliste" og én guld-knap "Open profile" / "Åbn profil". Sammenlign højst tre ryttere. Vis "Compare (N)" / "Sammenlign (N)" som neutral chip ved et aktivt valg.
+- **Tilgængelighed.** Tegn flere handlinger med stroke-ikonet med tre prikker. Knappen er altid synlig, har 44 × 44 CSS-px trykflade, navn med rytteren (fx "Actions for A. Pedersen" / "Handlinger for A. Pedersen"), `aria-expanded` og `aria-haspopup="dialog"` til bundarket. `aria-haspopup="menu"` hører til en menu. Alle handlinger kan nås uden langt tryk (Q20).
+- **Bevares.** Profilen er ét tryk væk. Computeren beholder hover-kort og højrekliksmenu. Fuld tabel bevarer sine funktioner.
+- **Afvigelse fra i dag.** På telefon samles det separate opslagsikon og rækkemenuen i ét ark for at frigøre plads omkring navnet.
 
-### Bevægelse, trykflader og læsbarhed · P14, P16 og P20
+### Bundark · P18 og P20
 
-- **Regel.** Brug blød animation, skeleton ved indlæsning og let vibration på touch. Undgå blink. Alle mobillister har mindst 44 × 44 CSS-px trykflader på touch, safe-area og plads over tastaturet, scroll-hint med fallback, `tabindex` på scrollområder, tastatursortering på sorterbare kolonneoverskrifter og respekt for OS-tekststørrelsen.
-- **Hvorfor.** Spilleren kan læse og betjene listen med touch og tastatur, også med større tekst og med åbent tastatur.
-- **Bevares.** Sideskabelonens afstande, ikoner og typografi, eksisterende bundhandlinger og systemets sikre områder. Hold nabokontrollernes trykflader adskilt.
-- **Afvigelse fra i dag.** De ensartede feedback- og tilgængelighedskrav omfatter tastatursortering, som DataTable mangler i dag. Filtersøgning på naturligt sprog er parkeret til fase 2.
+Nyt bygges på best practice. Gammelt flyttes, når det nye er målt og godt.
 
-Teknisk reference · Modern Web Guidance, `responsive-table`, `form-factor-adaptation`, `scrollability-affordance-hints` og `respect-os-text-scale`.
+- Brug én fælles arkkomponent i `components/ui`, bygget på native `<dialog>` og `showModal()`. Navngiv den med `aria-labelledby`, og sæt `autofocus` på første kontrol. Native dialog står for modal semantik, fokusafgrænsning og inaktiv baggrund. Brug kun `closedby="any"` til ark, hvor tryk udenfor skal lukke.
+- Lås sidens scroll, mens arket er åbent. Brug `overscroll-behavior: contain` på dialogen og dens `::backdrop`. Giv baggrunden `overflow: hidden` på `::backdrop`, så den kan standse scroll-kædning. Kontrollér også scroll fra et kort ark og over baggrunden. Bevar safe-area og plads over tastaturet. Test fysisk Android: tilbagebevægelsen lukker arket og bliver på siden.
+- Fastlås Escape, fokus tilbage til udløseren og baggrundens scroll-lås i test mod den adfærd, `useModalA11y` leverer i eksisterende ark. Planlæg migrering af de eksisterende ark i ét opfølgningsissue, ét ark ad gangen efter måling af det nye.
 
-## Måling og åbne punkter før byg
+### Trykflader, rulleområder og sortering · P14, P16 og P20
 
-- [ ] **Målekrav.** `table_control_used` skal logge enhedstype og hvilket filter eller hvilken kolonne der blev brugt. Begræns nyttelasten til enhedstype, side, kontrolnavn og værdi-nøgle. Udelad persondata og fri søgetekst. Mål telefonbrug særskilt før ny vurdering af visningsfaner.
-- [ ] **Live antal.** Mål svartid og korrekthed for Rytterdatabasens server-total (`count: exact`) og det klientfiltrerede antal på Auktioner, Transfers og Ranglister. Ved realtime-opdatering skal bundarket forblive åbent med filtrene intakte, også ved Rytterdatabasens silent reload.
-- [ ] **Rul og sticky.** Kontrollér på fysisk Android, at overskrifterne forbliver sticky, når filterchips og søgning skjules og kommer tilbage.
-- [ ] **Aktive filtre.** Bekræft, at fjernbare chips erstatter filtertallet i `RiderFilters.jsx`’s titleline-layout, mens det aktive filter fortsat kan aflæses og fjernes.
-- [ ] **Evnevalg.** Kortlæg telefonens StatsToggle og kolonneark. Et eventuelt fælles valg skal bevare evnevalget.
-- [ ] **Kendt hul.** `DevelopmentTabXp` mangler sortering og kolonnevalg under 1024 px. Dokumentet registrerer hullet. Afklaring ligger før et eventuelt byg i den visning.
+- Brug mindst 44 × 44 CSS-px til touch, respektér OS-tekstskalering, og giv plads til sikkert område og åbent tastatur. Brug blød animation, skeleton ved indlæsning og undgå blink.
+- Navngiv selvstændige rulleområder fra deres overskrift med `role="region"`, `aria-labelledby` og `tabindex="0"`. Giv vandret rul et scroll-hint med fallback.
+- Brug `<button type="button">` i hver sorterbar `<th scope="col">`, `aria-sort` kun på den aktive overskrift og lokaliseret `aria-description` ("Sortable" / "Kan sorteres") på sorteringsknappen. Bevar kolonnenavnet og fokus. Bevar `<tbody>` og dens eksisterende noder ved omordning.
+- Teknisk reference: Modern Web Guidance, `responsive-table`, `form-factor-adaptation`, `scrollability-affordance-hints`, `respect-os-text-scale`, `sortable-table`, `context-menu`, `dialog`, `platform-controls-dismiss-dialog` og `prevent-page-scroll-under-modal-dialog`.
+
+## Første byg og måling
+
+- Første byg omfatter kun Rytterdatabasen. StatsToggle og kolonnearket bevares uændret. En eventuel samling er en særskilt beslutning efter måling. Auktioner og Transfers følger efter måling, derefter Ranglister, Trup og øvrige sider. Bevar deres eksisterende funktioner, herunder bulkhandlinger, sticky budkolonne og skjul-overbudt. Filtersøgning på naturligt sprog ligger i fase 2.
+- Kendt hul: `DevelopmentTabXp` skal have afklaret sortering og kolonnevalg under 1024 px. Telefonlisten mangler egne sorteringskontroller. Det fælles kolonneark står i titellinjen, og valgene bruges i de udfoldede detaljer. Telefonlistens kolonner er faste. Følges i [#9036](https://github.com/NicolaiDolmer/CyclingZone/issues/9036).
+- Lever logning og byg i samme runde. Registrér enhedstype, side, kontrolnavn og værdi-nøgle i `table_control_used` for brug af filtre og kolonner, åbning af arket, valgt handling og lukkemåde (knap, Escape, tryk udenfor eller tilbage). Mål også, om spilleren forlader siden lige efter. Brug hverken rytter-id, persondata eller fri søgetekst i hændelserne.
+- Sammenlign tre tal før og efter på telefon: andel sessioner der bruger et filter, andel der forlader listen uden at se en profil, og antal tryk fra liste til profil. Behold ændringen, hvis mindst to forbedres og ingen forværres. Ved få observationer vurderes retningen. Stil ét kort spørgsmål efter en uge: "Is it easier to find riders now?" / "Er det nemmere at finde ryttere nu?".
+- Mål live-antallet mod Rytterdatabasens server-total (`count: exact`) og kontrollér svartid. Ved silent reload skal det åbne ark og de valgte filtre overleve. Kontrollér sticky overskrifter ved retningsskift på fysisk Android.
 
 ## Visuelt bevis og test
 
-![Syntetiske wireframes. Før og efter står side om side ved 390 px med røde rammer omkring ændringerne.](../../pr-screens/8243-mobile-audit/mobile-taste-before-after-390.png)
+![Rytterdatabasen før og efter ved 390 px i lys og mørk, med rækkearket og røde rammer om ændringerne.](../../pr-screens/8243-mobile-audit/mobile-taste-before-after-390.png)
 
-Skitsen viser Rytterdatabasen med samme syntetiske rækker før og efter. Følg P17 med ét annoteret før/efter-billede pr. senere UI-PR. Ejeren ser billederne og giver go før merge.
+Skitsen viser samme syntetiske rækker før og efter og bruger rigtige flagbilleder (P17). Ejeren ser det annoterede billede og giver go før merge.
 
-1. Brug samme data, fane og filtertilstand før og efter ved 390 × 844 og 1440 × 900 i lys og mørk. Brug syntetiske data på GitHub.
-2. Prøv 375 px, dansk og engelsk, lange navne, store lokaliserede tal, OS-tekstskalering og en liste der kan rulles til sidste række. Mål faner til kolonneoverskrifter, første rækkes placering og trykflader.
-3. Prøv filtrering, søgning, gemte filtre med og uden Pro, tastatursortering, profiltryk, ⋯, stjerne og sammenligning. Kontrollér fokus og Escape i bundark, state efter realtime-opdatering og målingen for faktisk brug af filtre og kolonner.
-4. Prøv Fuld tabel ved vandret rul. Navn og data skal følges ad. Udsnit og sortering skal holde ved skift tilbage.
-5. Kontrollér sticky overskrifter, bundnavigation, tastatur, sikre områder og sidste række på fysisk Android i portræt og landskab.
-6. Ved en senere implementering bruges relevant UI-testtier og preview med før/efter. Ved større pakker gennemføres en testerrunde på staging som del af build-planen.
+1. Mål fra sidehovedets underkant til overkanten af første række i hver UI-PR med en mobilliste. Ved 375 × 667 må afstanden højst være 130 CSS-px, og mindst seks hele rækker skal være synlige uden rul (TASTE §3 og Q2a). Brug standardtekststørrelse til budgetmålingen og test tekstskalering særskilt.
+2. Brug samme data, fane og filtertilstand før og efter ved 390 × 844 og 1440 × 900 i lys og mørk. Kontrollér afstande, trykflader, kontrast, dansk og engelsk, lange navne og lokaliserede tal.
+3. Prøv filtre, søgning, gemte filtre med og uden Pro, tastatursortering, profiltryk, flere handlinger, stjerne og sammenligning. Kontrollér fokus, Escape, lukkemåder, scroll-lås, live-antal og hændelser.
+4. Prøv Fuld tabel med vandret rul. Hold navn og data synkroniseret, og bevar udsnit og sortering ved skift tilbage.
+5. Kontrollér sticky overskrifter, tilbagebevægelse, bundnavigation, tastatur, sikre områder og sidste række på fysisk Android i portræt og landskab.
+6. Brug relevant UI-testtier og preview med ét annoteret før/efter-billede. Planlæg testerrunde på staging ved større pakker.
