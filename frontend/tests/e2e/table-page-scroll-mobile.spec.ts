@@ -48,6 +48,34 @@ async function horizontalPageOverflow(page: Page): Promise<number> {
 }
 
 test.describe("ranglisten", () => {
+  test("390px: tabelvalg bliver på én linje og søgning kan gendanne en tom tabel", async ({ page }) => {
+    await page.setViewportSize(PORTRAIT);
+    await openStandings(page, { founders: false });
+
+    const toolbar = page.getByTestId("table-title-bar");
+    const bounds = await toolbar.boundingBox();
+    expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    expect(bounds?.height).toBeLessThanOrEqual(46);
+    await expect(toolbar.getByRole("combobox", { name: "Division" })).toBeVisible();
+    await expect(toolbar.getByRole("combobox", { name: "Visning" })).toBeVisible();
+
+    await toolbar.getByTestId("standings-search-open").click();
+    const search = toolbar.getByRole("searchbox");
+    await search.fill("ingen-hold-matcher");
+    await expect(page.getByText(TEAMS[0].name, { exact: true })).toHaveCount(0);
+    await expect(search).toBeFocused();
+    await search.fill("");
+    await expect(page.getByText(TEAMS[0].name, { exact: true })).toBeVisible();
+    await toolbar.getByTestId("table-search-close").click();
+    await toolbar.getByTestId("table-columns-open").click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.setViewportSize({ width: 640, height: 844 });
+    const division = await toolbar.getByRole("combobox", { name: "Division" }).boundingBox();
+    expect(division?.height).toBeGreaterThanOrEqual(44);
+  });
+
   for (const vp of VIEWPORTS) {
     test(`ingen boks, siden scroller til sidste hold (${vp.name})`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
