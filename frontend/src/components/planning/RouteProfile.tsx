@@ -98,7 +98,7 @@ function IntermediateSprints({ profile }: { profile: StageProfile }) {
 }
 
 /** Den store profil for én etape (etape-fanens tegning), med den sidste stigning valgt som dér. */
-function BigProfile({ profile }: { profile: StageProfile }) {
+function BigProfile({ profile, tactics }: { profile: StageProfile; tactics: boolean }) {
   const series = useMemo(() => elevationSeries(profile), [profile]);
   const climbs = useMemo(() => sortedClimbs(profile), [profile]);
   const [selectedClimb, setSelectedClimb] = useState(() => Math.max(0, climbs.length - 1));
@@ -118,7 +118,7 @@ function BigProfile({ profile }: { profile: StageProfile }) {
         onSelectClimb={setSelectedClimb}
         overlay={sectorRow ? (geo) => <SectorHighlight geo={geo} row={sectorRow} /> : undefined}
       />
-      <IntermediateSprints profile={profile} />
+      {tactics && <IntermediateSprints profile={profile} />}
       <FinaleFacts profile={profile} series={series} climb={climbs[index] ?? null} />
       <StageClimbList profile={profile} series={series} climbs={climbs} selected={index} onSelect={setSelectedClimb} />
       <StageSectorList rows={sectors} selected={selectedSector} onSelect={setSelectedSector} />
@@ -133,6 +133,7 @@ export default function RouteProfile({
   hidden,
   onToggleHidden,
   hasClassifications,
+  tactics = false,
   index: controlledIndex,
   onIndex,
 }: {
@@ -142,6 +143,7 @@ export default function RouteProfile({
   hidden: boolean;
   onToggleHidden: () => void;
   hasClassifications: boolean;
+  tactics?: boolean;
   /** Den viste etape (0-baseret), naar fladen selv styrer den (Taktik foelger profilens etape). */
   index?: number;
   onIndex?: (index: number) => void;
@@ -227,7 +229,7 @@ export default function RouteProfile({
           ) : !profile ? (
             <p className="text-[13px] text-cz-2">{t("profile.unavailable")}</p>
           ) : big ? (
-            <BigProfile key={`${raceId}-${safe}`} profile={profile as StageProfile} />
+            <BigProfile key={`${raceId}-${safe}`} profile={profile as StageProfile} tactics={tactics} />
           ) : hasRouteData(profile) ? (
             <>
               <StageProfileCard
@@ -235,9 +237,9 @@ export default function RouteProfile({
                 stageLabel={multi ? t("profile.stageOf", { n: safe + 1, total }) : t("profile.oneDay")}
                 tier="compact"
                 asCard={false}
-                hasClassifications={hasClassifications}
+                hasClassifications={hasClassifications && !tactics}
               />
-              <IntermediateSprints profile={profile as StageProfile} />
+              {tactics && <IntermediateSprints profile={profile as StageProfile} />}
               <FinaleFacts profile={profile as StageProfile} series={null} climb={sortedClimbs(profile as StageProfile).at(-1) ?? null} />
               <StageClimbList profile={profile as StageProfile} climbs={sortedClimbs(profile as StageProfile)} />
               <StageSectorList rows={sectorRows(profile as StageProfile)} />
