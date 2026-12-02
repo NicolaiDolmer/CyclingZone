@@ -82,7 +82,7 @@ export function _resetVisitContext() {
   visitContext = null;
 }
 
-export function deviceType() {
+function deviceType() {
   if (typeof navigator === "undefined") return null;
   const ua = navigator.userAgent || "";
   if (/Mobi|Android|iPhone/i.test(ua)) return "mobile";
