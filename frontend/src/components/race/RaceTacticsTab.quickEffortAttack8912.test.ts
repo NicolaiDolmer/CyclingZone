@@ -18,7 +18,7 @@ function handlerBody(name: string): string {
   return source.slice(start, end);
 }
 
-test("onQuickEffort lægger angrebsstedet på igen, som writeTasks", () => {
+test("onQuickEffort lægger angrebsstedet på igen", () => {
   const body = handlerBody("onQuickEffort");
   assert.match(body, /attackPlace \? planWithAttack7884\(next, attackPlace, planRoute\) : null/);
   assert.match(body, /setRiderPlan7884\(o, id, withAttack\)/);
@@ -29,12 +29,18 @@ test("onQuickEffort falder tilbage til den rene plan, når stedet ikke passer", 
   assert.match(body, /setRiderPlan\(o, id, next\)/);
 });
 
-test("onQuickEffort og writeTasks bruger samme genpålægning", () => {
-  const quick = handlerBody("onQuickEffort");
-  const writeStart = source.indexOf("const writeTasks = (next) =>");
-  const write = source.slice(writeStart, source.indexOf("const firstOff", writeStart));
-  for (const body of [quick, write]) {
-    assert.match(body, /planWithAttack7884\(/);
-    assert.match(body, /setRiderPlan7884\(/);
-  }
+test("genvejsordrer genpålægger og gemmer angrebsstedet, når det passer", () => {
+  const start = source.indexOf("const tryExtraPlan =");
+  const write = source.slice(start, source.indexOf("const firstOff", start));
+  assert.match(write, /attackPlace \? planWithAttack7884\(legsNext, attackPlace, planRoute\) : null/);
+  assert.match(write, /return withAttack \? \{ legs: withAttack, withAttack: true \} : \{ legs: legsNext, withAttack: false \}/);
+  assert.match(write, /next.withAttack \? setRiderPlan7884\(o, id, next.legs\) : setRiderPlan\(o, id, next.legs\)/);
+});
+
+test("rutedelens ordre genpålægger angrebsstedet eller spærrer valget", () => {
+  const start = source.indexOf("const orderParts =");
+  const choices = source.slice(start, source.indexOf("const tryExtraPlan =", start));
+  assert.match(choices, /const withAttack = planWithAttack7884\(option.legs, attackPlace, planRoute\);/);
+  assert.match(choices, /return withAttack \? \{ \.\.\.option, legs: withAttack \} : \{ \.\.\.option, error: "stage_plan_invalid_leg" \}/);
+  assert.match(source, /attackPlace \? setRiderPlan7884\(o, id, picked.legs\) : setRiderPlan\(o, id, picked.legs\)/);
 });

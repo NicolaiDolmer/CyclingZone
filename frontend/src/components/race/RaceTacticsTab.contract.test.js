@@ -311,8 +311,14 @@ test("#8297/#8298: panelet bruger samme gem, kopi, holdplaner og spærrede valg 
   has(panelV6c, "rolePicker: rolePickerFor(rider),");
   has(panelV6c, "teamPlan={ready7864 && stagePlanOn ? {");
   // Etapeplanen skrives som serverens kæde (setRiderPlan), valideret af modellen.
-  has(panelV6c, "updateOrder((o) => setRiderPlan(o, id, legsNext));");
-  has(panelV6c, "const legsNext = legsFromParts(next, parts, role, planRoute, droppedLeg(legs ?? shown), legs ?? shown);");
+  has(panelV6c, "options: editable ? partTaskChoices(tasks, index, parts, role, planRoute, shown)");
+  const partPicker = panelV6c.slice(panelV6c.indexOf("onPart: (index, choiceKey)"), panelV6c.indexOf("// Uden etapeplan"));
+  assert.match(partPicker, /const part = orderParts\[index\];\s*if \(!editable \|\| !part \|\| taskChoiceKey\(part.choice\) === choiceKey\) return;/);
+  assert.match(partPicker, /const picked = part.options.find\(\(option\) => taskChoiceKey\(option.choice\) === choiceKey && !option.error\);\s*if \(!picked\) return;/);
+  has(partPicker, "updateOrder((o) => attackPlace ? setRiderPlan7884(o, id, picked.legs) : setRiderPlan(o, id, picked.legs));");
+  has(panelV6c, "const legsNext = legsFromParts(next, parts, role, planRoute, droppedLeg(shown), shown);");
+  has(panelV6c, "if (!preservesHuntAndDropped(shown, legsNext)) return null;");
+  has(panelV6c, "updateOrder((o) => next.withAttack ? setRiderPlan7884(o, id, next.legs) : setRiderPlan(o, id, next.legs));");
   // Udgået rytter og låst etape: ingen vælgere, kun det der blev sendt.
   has(panelV6c, "if (rider.abandoned) {");
   has(panelV6c, "levelText: stageLocked ?");
