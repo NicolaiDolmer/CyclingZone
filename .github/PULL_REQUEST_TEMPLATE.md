@@ -7,6 +7,13 @@ Refs #
 ## Hvorfor
 <!-- Kort kontekst — kan udelades hvis det dækkes af issuet -->
 
+## Patch notes
+<!-- Spillerkode (frontend, backend-runtime og marketing) kræver et fragment i
+frontend/src/data/patch-notes/pending/ eller en selvstændig linje i PR-body:
+Ingen patch note: <grund>
+Er funktionen bag en slukket kontakt, angiv kontaktnavnet og skriv noten ved tænding.
+docs-only/backend-only fritager ikke spillerkode. Skriv erklæringen uden for denne kommentar. -->
+
 ## Test plan
 - [ ] Frontend build: `npm run build --prefix frontend` passerer
 - [ ] Backend tests: `npm test --prefix backend` passerer
@@ -58,7 +65,7 @@ Refs #
 ## Close-out (efter merge til main)
 <!-- Tjekliste der gælder både @claude-bot OG manuel session. Drop punkter der ikke gælder. -->
 
-- [ ] **Patch note** som ét nyt fragment `frontend/src/data/patch-notes/pending/<issue>-<slug>.json` uden version og dato (format i `frontend/src/data/patch-notes/README.md`; merge-toget giver nummer og dato, #8346) — påkrævet ved enhver brugerrettet ændring (ellers `patch-notes: n/a - <grund>` i PR-body). Rør ikke `patchNotes.js` direkte.
+- [ ] **Patch note** som ét nyt fragment `frontend/src/data/patch-notes/pending/<issue>-<slug>.json` uden version og dato (format i `frontend/src/data/patch-notes/README.md`; merge-toget giver nummer og dato, #8346) — påkrævet ved enhver brugerrettet ændring (ellers en selvstændig `Ingen patch note: <grund>`-linje i PR-body). Rør ikke `patchNotes.js` direkte.
 - [ ] **`docs/NOW.md`** opdateret: tilføj entry i "Senest leveret", flyt issue ud af "Næste session" hvis listet, hold filen ≤ 30 linjer (arkivér til `docs/archive/` ved behov)
 - [ ] **`docs/FEATURE_REGISTRY.yml`** opdateret hvis et flag er flippet, en feature er lukket/retired eller en ny kernefunktion er født (`docs/FEATURE_STATUS.md` genereres: `node scripts/generate-feature-status.mjs`)
 - [ ] **`.claude/learnings/<dato>-<slug>.md`** oprettet hvis denne PR fixer en bug (root cause + fix + læring)

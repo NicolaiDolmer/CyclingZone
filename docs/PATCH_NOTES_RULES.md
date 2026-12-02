@@ -29,9 +29,11 @@
   fragment med de samme regler som en ny post (rollout, `flag` på beta-noter, em-dash, døde produkttermer,
   læk-mønster). Lokalt: `node scripts/patch-notes-number.mjs check`. En ny version direkte i `patchNotes.js`
   accepteres stadig i en overgang, men vagten skriver en note om at bruge et fragment.
-- `scripts/check-patch-notes-coverage.js` er **rådgivende, ikke blokerende** ([#3638](https://github.com/NicolaiDolmer/CyclingZone/issues/3638),
-  eksplicit ejer-beslutning: *"Flaggeren bør foreslå, ikke blokere"*): den flager sandsynlige manglende
-  entries på frontend-ændringer, exitcode 0 altid.
+- `scripts/check-patch-notes-coverage.js` er **blokerende** ([#8961](https://github.com/NicolaiDolmer/CyclingZone/issues/8961)).
+  En PR med ændringer i spillerkode (frontend, backend-runtime eller marketing) skal have et nyt eller
+  ændret pending-fragment eller en selvstændig linje i PR-beskrivelsen med en konkret begrundelse:
+  `Ingen patch note: <grund>`. Labels og ændringer i den nummererede log giver ingen fritagelse.
+  Jobbet `patch-notes-coverage` kører for PR'er klar til review. Manglende dækning giver exitkode 1.
 - `scripts/patchnotes-audit.sh` er efterkontrol-værktøjet: sammenligner merged PR'er mod entries i
   `patchNotes.js`. Brugt til 7-dages-auditten 2/9 ([#4605](https://github.com/NicolaiDolmer/CyclingZone/pull/4605));
   se §5.
@@ -177,7 +179,7 @@ at Discord er kommet bagud.
 | Udsnit-praksis (eksempel) | [`docs/drafts/discord-patch-notes-2026-09-17.md`](drafts/discord-patch-notes-2026-09-17.md) |
 | Fragmenter + nummer ved merge | §1, [#8346](https://github.com/NicolaiDolmer/CyclingZone/issues/8346), `scripts/patch-notes-number.mjs`, `frontend/src/data/patch-notes/README.md` |
 | CI-gate (version + fragmenter) | `scripts/check-patch-notes-version.js` |
-| Advisory coverage-guard | `scripts/check-patch-notes-coverage.js`, [#3638](https://github.com/NicolaiDolmer/CyclingZone/issues/3638) |
+| Blokerende coverage-vagt | `scripts/check-patch-notes-coverage.js`, [#8961](https://github.com/NicolaiDolmer/CyclingZone/issues/8961) |
 | Efterkontrol-værktøj | `scripts/patchnotes-audit.sh` |
 | Ejeren poster selv | Issue [#4521](https://github.com/NicolaiDolmer/CyclingZone/issues/4521) kommentarer 2/9 + 6/9; memory `feedback_never_send_player_messages_on_owners_behalf.md` |
 | Bølge-lane-PR skriver sit eget fragment (afløser "ingen patch note i bølge-lane-PR") | §3, [#8346](https://github.com/NicolaiDolmer/CyclingZone/issues/8346) |
