@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.557",
+  "date": "2026-12-02",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "The Results page shows all races again",
+        "body": "Some races could be missing from the Results page after the list grew very long. They show again now."
+      },
+      "da": {
+        "title": "Resultatsiden viser alle løb igen",
+        "body": "Nogle løb kunne mangle på resultatsiden, efter listen blev meget lang. De vises nu."
+      },
+      "refs": [
+        8926
+      ]
+    }
+  ]
+},
+{
   "version": "7.556",
   "date": "2026-12-01",
   "changes": [
