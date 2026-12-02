@@ -21,7 +21,7 @@ Claude: `Workflow({ scriptPath: "C:\Dev\CyclingZone\.claude\workflows\wave.js", 
 
 ## Page templates (binding — ejer-godkendt 23/7, #2849)
 
-Enhver manager-app-side bruger én af de 3 kanoniske skabeloner i [`docs/design/PAGE_TEMPLATES.md`](docs/design/PAGE_TEMPLATES.md) — læs den FØR du bygger eller ændrer en side: T1 standard content (max-w-4xl), T2 wide data (cap 1600px), T3 profile/detail (hero + tabs, max-w-5xl). **Smagen** står i [`docs/design/TASTE.md`](docs/design/TASTE.md) (#4623): skabelonen er gulvet, TASTE er målet; enhver UI-PR skal kunne svare ja på tjeklisten. Opfind ALDRIG eget sidehoved, container-bredde, padding, radius, typografi-trin eller loading/empty/error-markup. Bindende: én gold primary-knap pr. view, hairline-borders (ingen skygger), 5px card-radius, tabular figures på al numerik, stroke-ikoner (aldrig emoji).
+Manager-appens sider følger [PAGE_TEMPLATES](docs/design/PAGE_TEMPLATES.md): T1 standard (max-w-4xl), T2 brede data (cap 1600px), T3 profil (hero + tabs, max-w-5xl). Læs skabelonen før ændringer. [TASTE](docs/design/TASTE.md) (#4623) er målet, og alle UI-PR'er skal bestå tjeklisten. Følg [mobilstandarden](docs/design/MOBILE_TASTE.md) på telefon. Genbrug skabelonens sidehoved, bredde, padding, radius, typografi og loading/empty/error. Bindende: én gold primary pr. view, hairlines uden skygger, 5px card-radius, tabulære tal og stroke-ikoner uden emoji.
 
 ## Auto-loaded (intet at gøre)
 
