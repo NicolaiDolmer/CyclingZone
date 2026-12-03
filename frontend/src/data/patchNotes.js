@@ -1,5 +1,53 @@
 export const PATCHES = [
 {
+  "version": "7.564",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Divisions",
+      "area": "interface",
+      "en": {
+        "title": "Where new and returning teams start",
+        "body": "New teams now start in Division 3 or 4, in the group with the fewest managers. A team that comes back from a break starts in the best division it has raced in, at least Division 3. With fewer than 6 of its own senior riders it cannot start in Division 1, and if the group already has 16 or more managers it starts one division lower, never below Division 3. Teams already in the league do not move."
+      },
+      "da": {
+        "title": "Hvor nye og hjemvendte hold starter",
+        "body": "Nye hold starter nu i Division 3 eller 4, i gruppen med færrest managere. Et hold, der vender tilbage efter en pause, starter i den bedste division, det har kørt i, dog mindst Division 3. Med under 6 egne seniorryttere kan det ikke starte i Division 1, og har gruppen allerede 16 eller flere managere, starter det én division lavere, aldrig under Division 3. Hold, der allerede er i ligaen, flyttes ikke."
+      },
+      "refs": [
+        8967
+      ]
+    }
+  ]
+},
+{
+  "version": "7.563",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Unread dots",
+      "area": "interface",
+      "en": {
+        "title": "New accounts start with nothing unread",
+        "body": "If you just signed up, Patch Notes, Roadmap and Forum no longer show a dot for things that were posted before your account existed. Only what is new after you joined counts as unread."
+      },
+      "da": {
+        "title": "Nye konti starter uden ulæste ting",
+        "body": "Hvis du lige har oprettet dig, viser Patch Notes, Roadmap og Forum ikke længere en prik for ting, der blev skrevet, før din konto fandtes. Kun det, der er nyt efter du kom med, tæller som ulæst."
+      },
+      "refs": [
+        8968
+      ]
+    }
+  ]
+},
+{
   "version": "7.562",
   "date": "2026-12-03",
   "changes": [
