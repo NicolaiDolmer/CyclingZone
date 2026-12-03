@@ -138,7 +138,7 @@ Alle interaktive komponenter skal vise og teste:
 | Filtre og søgning | `FilterBar` + `TableTitleBar` | Findes | I tabellens ramme (P21). Chips på telefon, kolonneknap på computer. |
 | Tabel | `DataTable` | Findes | Se §5. Rå `<table>` forbydes på sider, der er flyttet over. |
 | Tal | `Num` (nyt) | Nyt | Wrapper om `formatCz` og venner: tabulære tal, enhed, højrestillet, ét format pr. slags tal (P13). |
-| Rytternavn | `RiderNameCell` (nyt, samler eksisterende) | Nyt | Person-ikonet (rytterkortet) foran navnet, navnet som link, mestertrøje og talentmærke efter navnet. Nation, alder, status og type har hver deres kolonne, også på mobil (ejer 3/12, #9065). Ikoner må ikke falde ud. Bryder kun ved ordgrænser. |
+| Rytternavn | `RiderNameCell` (nyt, samler eksisterende) | Nyt | Person-ikonet (rytterkortet) foran navnet, navnet som link, mestertrøje og talentmærke til højre for navnet på samme linje, også på mobil. Navnet afkortes med "...", mærkerne aldrig. Nation, alder, status og type har hver deres kolonne, også på mobil (ejer 3/12, #9065). Ikoner må ikke falde ud. Bryder kun ved ordgrænser. |
 | Status | `StatusBadge` | Findes | Fire prioritetssignaler (P8), altid ikon eller tekst ud over farve. |
 | Kategori og filterchip | `CategoryTag`, `Chip` | Findes | Neutrale. Aldrig runde "AI-piller" som knapper (#8280). |
 | Tom | `EmptyState` | Findes | Én handlingssætning og én knap (P6). |
@@ -166,7 +166,8 @@ Alle interaktive komponenter skal vise og teste:
 `DataTable` er den eneste tabel. Reglerne er TASTE P5, P10, P12, P13, P21 og MOBILE_TASTE (#9005), samlet:
 
 - **Struktur:** semantisk `<table>`, `<caption>` eller `aria-label`, kolonneoverskrifter i sentence case, rytterens navn som rækkeoverskrift.
-- **Sortering:** alle kolonner fra dag ét (`tableSortIntent.test.js`), undtagen hvor rækkefølgen er indholdet (`data-sort-exempt`).
+- **Sortering:** alle kolonner fra dag ét (`tableSortIntent.test.js`), undtagen hvor rækkefølgen er indholdet (`data-sort-exempt`). Kun den aktive sortering viser en pil. Hover og fokus viser en svag pil (ejer 3/12, #9065). Mønsteret er modern-web-guidance `sortable-table`: en `<button type="button">` i hver `<th scope="col">`, `aria-sort` kun på den aktive `<th>`, `aria-description="Sortable"` på knappen, og pilen er `aria-hidden` og styres af `th[aria-sort]`.
+- **Standardkolonner:** De kolonner, spillerne bruger mest, afgjort ud fra målte data (`table_control_used`). Uden data vælges en midlertidig standard, og målingen nævnes i PR’en.
 - **Sticky:** overskriften klæber; navnekolonnen klæber vandret på computer.
 - **Tal:** højrestillet, tabulære, enhed i overskriften, ikke i hver celle.
 - **Tæthed:** `comfortable` (44 px) som standard, `dense` (36 px) til lange lister på computer. Telefon er altid mindst 44 px.
