@@ -1,6 +1,6 @@
 # Roadmap contribution preview
 
-This local branch, `draft/contributions-preview`, reuses draft `cb7bd8d4` on main `5008c5b7735756a590432bf44c121f85df24935e`. Main includes #9043 at `94811a92`. On 3 December 2026 the public GitHub API showed #9051 open at `3d69d7a6b`. That branch seeds `player_ideas_6923` off. Runtime flag state was outside the scope of this check.
+This local branch, `draft/contributions-preview`, reuses draft `cb7bd8d4` on main `1314436c4dbd0a0700e7224ea17465ca324630c8`. Main includes #9043 at `94811a92`. On 3 December 2026 the public GitHub API showed #9051 open at `0bf5d4fec` (previous check: `3d69d7a6b`). That branch seeds `player_ideas_6923` off. Runtime flag state was outside the scope of this check.
 
 ## Run privately
 
@@ -22,7 +22,7 @@ Open the local Roadmap at `http://127.0.0.1:4186/roadmap` and choose the leaderb
 - #9051 was inspected read-only. Its private canonical relation uses `author`, `item_id` and accepted status, with separate public byline opt-in and follows. The mock replays a verified canonical acceptance event and distinguishes a duplicate sharing the same item ID, a follower and an anonymous byline. Planned/beta carries no live-release receipt. No real #9051 functions, author identities or production records were used.
 - A public response contains the handle and four counts only. The SQL reader cannot query private evidence tables. Neither public cards nor public responses expose a per-item author relationship. A rare release can still allow inference from changes to public aggregate counts over time. The preview does not establish protection against that inference.
 - Historic duplicate IDs, the latest upsert and its client timestamp, and high-voter notification receipts are excluded as launch proof. No historical reconciliation was run.
-- Browser verification covers the 10/20/30 queue cap and filters, failed save/retry, default season, all-time view, both sort directions, 44px controls, touch emulation, painted keyboard focus and no mobile horizontal overflow. Eight combinations cover Danish/English, 390×844/1440×900, and light/dark. Guest denial, private own-score and public formal-decline separation were exercised in both languages. [Screenshots and 11-second recording](../../pr-screens/roadmap-contributions/preview).
+- Browser verification covers the 10/20/30 queue cap and filters, failed save/retry, default season, all-time view, both sort directions, 44px controls, touch emulation, painted keyboard focus and no mobile horizontal overflow. Eight combinations cover Danish/English, 390×844/1440×900, and light/dark. Guest denial, private own-score and public formal-decline separation were exercised in both languages. [Screenshots and 10-second recording](../../pr-screens/roadmap-contributions/preview).
 - 129 targeted Node tests passed. PostgreSQL 17.12 assertions and the captured-ballot replay passed. To reproduce the browser matrix on the running fixture:
 
 ```sh
