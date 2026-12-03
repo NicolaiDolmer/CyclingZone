@@ -653,10 +653,10 @@ export default function RidersPage() {
       key: "badges",
       header: t("table.badges"),
       sortKey: "is_u25",
-      // #9065 (ejer godkendt 01c 3/12): status har sin egen kolonne, også på
-      // telefon (ikke foldet ind i navnecellen), med kittets Badge. Telefonen
-      // bruger den korte tekst ("Auction"), fordi "On auction" ikke er plads til.
-      mobilePinned: true,
+      // #9065 (ejer godkendt 01c 3/12): status har sin egen kolonne med kittets
+      // Badge og står aldrig i navnecellen. Ejer 3/12 (01d, valg A): på telefon
+      // ligger Status i kolonnevælgeren, så navnet får plads. Vælges den, bruger
+      // telefonen den korte tekst ("Auction"), fordi "On auction" ikke er plads til.
       render: (r) => (
         <div className="flex flex-wrap items-center gap-1">
           <RiderBadges
@@ -853,8 +853,9 @@ export default function RidersPage() {
           )}
           empty={/** @type {any} */ (tableEmpty)}
           /* #9065 (ejer godkendt 01c 3/12): standardsættet indtil der er data er
-             Nation, Rytter, Alder, Rating, Værdi, Status. Nation, alder og status er
-             faste på telefon, så der er to byttepladser; Potentiale (med Scout) er
+             Nation, Rytter, Alder, Rating, Værdi, Status. På telefon (ejer 3/12, 01d valg
+             A) er flag og alder faste, Rating og Værdi er de to byttepladser, og
+             Status ligger i kolonnevælgeren; Potentiale (med Scout) er
              ét tryk væk i kolonnevælgeren. Målingen nedenfor afgør næste valg. */
           mobileDefaults={["rating", "value"]}
           mobileColumnCount={2}
