@@ -769,8 +769,7 @@ function staleTargets(repo) {
       status = verifiedGateStateOn(repo, target.pr, target.sha);
     } catch (err) {
       // Een ulaeselig PR (slettet koersel, API-fejl) maa ikke stoppe refresh af de andre: skriv den paa ny.
-      console.error(`#${target.pr}: status kunne ikke efterproeves (${String(err.message).split("
-")[0]})`);
+      console.error(`#${target.pr}: status kunne ikke efterproeves (${String(err.message).split(/\r?\n/)[0]})`);
     }
     const fresh = evaluateGate(fetchPrData(repo, target.pr));
     const decision = needsRefresh(status, fresh.ok);
