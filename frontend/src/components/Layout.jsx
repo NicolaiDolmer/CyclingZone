@@ -52,6 +52,7 @@ import {
   isRoadmapUnread, readLastSeenRoadmap, latestRoadmapCreatedAt,
 } from "../lib/roadmapUnread.ts"; // #5673: samme prik-recipe som patch notes
 import { syncSeenMarkers } from "../lib/seenMarkers6515.ts"; // #6515: prikkerne foelger brugeren
+import { setAccountFloor, clearAccountFloor } from "../lib/accountFloor8968.ts"; // #8968: intet fra før kontoen er ulæst
 import ProBadge from "./ProBadge";
 import { useSubscription } from "../lib/useSubscription";
 import { useActionSummary } from "../hooks/useActionSummary";
@@ -791,6 +792,8 @@ export default function Layout({ viewerId } = {}) {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (!session) return;
       setLegacyAcademyViewer((viewer) => viewer ?? session.user.id);
+      setAccountFloor(session.user.created_at); // #8968
+      setSeenSync((n) => n + 1); // genberegn prikkerne med gulvet
       setSession(session);
 
       const { data: teamData } = await supabase.from("teams").select("id, name, balance, division, manager_name").eq("user_id", session.user.id).maybeSingle();
@@ -1010,6 +1013,7 @@ export default function Layout({ viewerId } = {}) {
   async function signOut() {
     // #6590: slet enhedens push-abonnement foer sessionen forsvinder (hoejst 1,5 s).
     await import("../pwa/push/pushApi.ts").then((m) => m.forgetPushOnThisDevice()).catch(() => {});
+    clearAccountFloor(); // #8968
     const { error } = await supabase.auth.signOut();
     if (error) reportActionFailure("auth_sign_out", { reason: error.message });
     navigate("/login");
