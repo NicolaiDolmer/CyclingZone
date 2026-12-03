@@ -358,6 +358,10 @@
         "title": "Qui poste dans la catégorie Feuille de route ?",
         "text": "Je suis le seul à poster de nouveaux fils dans Feuille de route, et c'est là que je te dis où va le jeu. Tout le monde peut répondre, alors pose tes questions et contredis-moi juste sous chaque message."
       },
+      "playerIdeas": {
+        "title": "Comment proposer une idée pour la feuille de route ?",
+        "text": "Sur la page Roadmap, ouvre Vote et choisis Suggest an idea. Écris un titre court et une explication en anglais, puis choisis une catégorie. Pendant que tu écris, je te montre les idées publiques qui se ressemblent, pour que tu puisses en suivre une au lieu d'envoyer deux fois la même idée. Ton idée reste privée jusqu'à ce que je l'aie lue et approuvé le texte exact. Si je veux changer ce qu'elle dit, tu approuves d'abord ma version. Ton nom de manager n'apparaît sur la carte publique que si tu coches la case. Tu reçois un message dans ta boîte de réception quand ton idée est ouverte au vote, quand elle est planifiée et quand elle est en ligne."
+      },
       "mentions": {
         "title": "Comment fonctionnent les @-mentions ?",
         "text": "Tape @ et les premières lettres d'un nom de manager dans un message ou une réponse, puis choisis le nom dans la liste. Ce manager reçoit un message dans sa boîte de réception avec un lien direct vers ton message. Le nom est cliquable dans le message et mène à son profil de manager."

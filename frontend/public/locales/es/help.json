@@ -358,6 +358,10 @@
         "title": "¿Quién publica en la categoría Hoja de ruta?",
         "text": "Solo yo abro hilos nuevos en la Hoja de ruta, y es donde te cuento hacia dónde va el juego. Todo el mundo puede responder, así que pregunta y rebate justo debajo de cada publicación."
       },
+      "playerIdeas": {
+        "title": "¿Cómo propongo una idea para la hoja de ruta?",
+        "text": "En la página Roadmap, abre Votar y elige Suggest an idea. Escribe un título corto y una explicación en inglés y elige una categoría. Mientras escribes, te muestro ideas públicas parecidas, para que puedas seguir una de ellas en lugar de enviar la misma idea dos veces. Tu idea es privada hasta que yo la haya leído y aprobado el texto exacto. Si quiero cambiar lo que dice, primero apruebas mi versión. Tu nombre de mánager solo aparece en la tarjeta pública si marcas la casilla. Recibes un mensaje en tu bandeja de entrada cuando tu idea se abre a votación, cuando se planifica y cuando está en vivo."
+      },
       "mentions": {
         "title": "¿Cómo funcionan las @-menciones?",
         "text": "Escribe @ y las primeras letras del nombre de un mánager en una publicación o respuesta, y luego elige el nombre de la lista. Ese mánager recibe un mensaje en su bandeja de entrada con un enlace directo a tu publicación. El nombre se puede pulsar en la publicación y lleva a su perfil de mánager."

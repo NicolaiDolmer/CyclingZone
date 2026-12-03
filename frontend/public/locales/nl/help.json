@@ -358,6 +358,10 @@
         "title": "Wie plaatst er in de categorie Roadmap?",
         "text": "Alleen ik plaats nieuwe gesprekken in Roadmap, en daar vertel ik waar het spel naartoe gaat. Iedereen kan reageren, dus vraag en geef tegengas direct onder elk bericht."
       },
+      "playerIdeas": {
+        "title": "Hoe stel ik een idee voor de roadmap voor?",
+        "text": "Open op de Roadmap-pagina Stemmen en kies Suggest an idea. Schrijf een korte titel en uitleg in het Engels en kies een categorie. Terwijl je typt, laat ik openbare ideeën zien die erop lijken, zodat je er een kunt volgen in plaats van hetzelfde idee twee keer te sturen. Je idee blijft privé tot ik het heb gelezen en de exacte tekst heb goedgekeurd. Wil ik veranderen wat er staat, dan keur jij eerst mijn versie goed. Je managernaam staat alleen op de openbare kaart als je het vakje aanvinkt. Je krijgt een bericht in je inbox wanneer je idee openstaat voor stemmen, wanneer het gepland is en wanneer het live is."
+      },
       "mentions": {
         "title": "Hoe werken @-tags?",
         "text": "Typ @ en de eerste letters van een managernaam in een bericht of reactie en kies de naam dan uit de lijst. Die manager krijgt een bericht in zijn of haar inbox met een link rechtstreeks naar jouw bericht. De naam is aanklikbaar in het bericht en leidt naar het managerprofiel."

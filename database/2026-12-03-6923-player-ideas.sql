@@ -144,6 +144,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS
       WHERE r.approved AND r.category IS DISTINCT FROM 'growth' AND r.status IN ('active','planned','in_progress','shipped') AND i.status IN ('voting','planned','live')), '[]'::jsonb)
 $$;
 REVOKE ALL ON FUNCTION public.player_ideas_public() FROM PUBLIC, anon, authenticated;
+-- secdef-lint: allow player_ideas_public (roadmap-siden laeser kun godkendte offentlige kort; ingen private kolonner, ingen argumenter)
 GRANT EXECUTE ON FUNCTION public.player_ideas_public() TO anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.player_ideas(action text,payload jsonb DEFAULT '{}')
@@ -287,6 +288,7 @@ EXCEPTION WHEN check_violation OR not_null_violation THEN
 END $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA community_ideas FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.player_ideas(text,jsonb) FROM PUBLIC,anon,authenticated;
+-- secdef-lint: allow player_ideas (spilleren og Growth kalder den som RPC; auth.uid() afgoer ejerskab, kontakten og is_beta_tester afgoer adgang, admin-handlinger afviser andre med 42501)
 GRANT EXECUTE ON FUNCTION public.player_ideas(text,jsonb) TO authenticated;
 
 -- Del 2: foelg et eksisterende kort. Only a voluntary follow takes an existing, unshipped card out of the legacy
@@ -499,6 +501,8 @@ END $$;
 REVOKE ALL ON FUNCTION community_ideas.legacy_dated_plan(public.roadmap_items),community_ideas.legacy_follow_started(),community_ideas.legacy_deliver(public.roadmap_items,text),
   community_ideas.legacy_status_changed(),community_ideas.legacy_flag_live() FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.player_ideas_legacy_review(),public.player_ideas_legacy_live(uuid,boolean) FROM PUBLIC,anon,authenticated;
+-- secdef-lint: allow player_ideas_legacy_review (Growth kalder den som RPC; afviser alle andre end admin med 42501)
+-- secdef-lint: allow player_ideas_legacy_live (Growth kalder den som RPC; afviser alle andre end admin med 42501)
 GRANT EXECUTE ON FUNCTION public.player_ideas_legacy_review(),public.player_ideas_legacy_live(uuid,boolean) TO authenticated;
 
 DROP TRIGGER IF EXISTS legacy_follow_started ON community_ideas.follows;
