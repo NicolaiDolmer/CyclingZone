@@ -105,6 +105,8 @@ const RiderComparePage = lazy(() => import("./pages/RiderComparePage"));
 const WatchlistPage = lazy(() => import("./pages/WatchlistPage"));
 const HelpPage = lazy(() => import("./pages/HelpPage"));
 const PatchNotesPage = lazy(() => import("./pages/PatchNotesPage"));
+const DeclineDraftPage = import.meta.env.DEV ? lazy(() => import("./components/roadmapContributions/DeclineDraftPage")) : null;
+const ContributionLeaderboard = import.meta.env.DEV ? lazy(() => import("./components/roadmapContributions/ContributionLeaderboard")) : null;
 const RoadmapPage = lazy(() => import("./pages/RoadmapPage"));
 const SurveyPage = lazy(() => import("./pages/SurveyPage")); // #4943
 const RulesPage = lazy(() => import("./pages/RulesPage"));
@@ -499,6 +501,9 @@ export default function App({ initialSession = undefined }) {
           <Route element={<Layout viewerId={session?.user?.id} />}>
             <Route path="help" element={<HelpPage />} />
             <Route path="rules" element={<RulesPage />} />
+            {DeclineDraftPage && <Route path="roadmap/feedback" element={<I18nReadyGate ns="roadmap"><DeclineDraftPage /></I18nReadyGate>} />}
+            {DeclineDraftPage && <Route path="roadmap/my-feedback" element={<I18nReadyGate ns="roadmap"><DeclineDraftPage own /></I18nReadyGate>} />}
+            {ContributionLeaderboard && <Route path="roadmap/contributions" element={<I18nReadyGate ns="roadmap"><ContributionLeaderboard /></I18nReadyGate>} />}
             <Route path="patch-notes" element={<PatchNotesPage />} />
             <Route
               path="roadmap"

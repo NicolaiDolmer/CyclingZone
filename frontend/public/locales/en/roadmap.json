@@ -1,4 +1,43 @@
 {
+  "contributions": {
+    "title": "Roadmap contributions",
+    "intro": "Ideas rated and community suggestions that reached the game.",
+    "manager": "Manager",
+    "period": "Period",
+    "season": "This season",
+    "all": "All time",
+    "sort": "Sort by",
+    "highest": "Highest first",
+    "lowest": "Lowest first",
+    "rated": "Ideas rated",
+    "shipped": "Rated before launch",
+    "strong": "Rated 5–6 at launch",
+    "authored": "Own ideas live",
+    "how": "How contributions count",
+    "loading": "Loading contributions…",
+    "empty": "No verified contributions for this period.",
+    "error": "Contributions could not be loaded.",
+    "retry": "Try again",
+    "history": "Earlier contributions appear only where the evidence can be verified.",
+    "explain": {
+      "rated": "Each idea counts once, in the season of the first verified rating from 1 to 6. Edits and “Don’t know” add nothing.",
+      "shipped": "Ideas that went live count in their launch season if the manager gave a verified numeric rating before launch.",
+      "strong": "Ideas that went live count in their launch season if the manager’s verified idea score at launch was 5 or 6.",
+      "authored": "An accepted community suggestion counts for its original manager when the idea goes live. Following or submitting a duplicate adds nothing."
+    },
+    "feedback": {
+      "privateTitle": "Your feedback",
+      "publicTitle": "Community feedback",
+      "guest": "Sign in to see your own rating.",
+      "error": "Your rating could not be loaded.",
+      "loading": "Loading your rating…",
+      "unspecified": "This idea was declined after community feedback.",
+      "mixed": "Community feedback was mixed. The idea was declined.",
+      "low-support": "Community feedback showed limited support for this idea. The idea was declined.",
+      "ownScore": "Your idea rating was {score} out of 6.",
+      "noScore": "You have no verified numeric rating for this idea."
+    }
+  },
   "meta": {
     "title": "Roadmap · Cycling Zone",
     "description": "What is being built in Cycling Zone, what players can vote on, what is in beta and which issues are being fixed."
