@@ -326,6 +326,9 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
           )}
         </dl>
         {canLookAgain && <div className="mt-1.5">{scoutAction}</div>}
+        {report.prognosisHiddenReason === "formerTeamParked" && (
+          <p className="text-cz-2 text-sm mt-3 mb-0">{t("scouting:potentialEstimate.formerTeamParked")}</p>
+        )}
         <p className="text-cz-3 text-3xs mt-3 mb-0">{t("scouting:potentialEstimate.notAFactLong")}</p>
       </div>
     </SectionCard>

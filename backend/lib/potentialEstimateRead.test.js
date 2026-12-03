@@ -47,12 +47,13 @@ function fakeSupabase(tables) {
     from(table) {
       const filters = [];
       let columns = "*";
+      let limit = Infinity;
       const project = (row) => (columns === "*"
         ? row
         : Object.fromEntries(columns.split(",").map((c) => c.trim()).map((c) => [c, row[c]])));
       const rows = () => (tables[table] ?? [])
         .filter((row) => filters.every(({ column, values, test: match }) => (match ? match(row[column]) : values.includes(row[column]))))
-        .map(project);
+        .slice(0, limit).map(project);
       const query = {
         select(selected) { columns = selected; reads.push({ table, columns: selected }); return query; },
         eq(column, value) { filters.push({ column, values: [value] }); return query; },
@@ -61,6 +62,7 @@ function fakeSupabase(tables) {
         gte(column, value) { filters.push({ column, test: (cell) => cell >= value }); return query; },
         then(resolve, reject) { return Promise.resolve({ data: rows(), error: null }).then(resolve, reject); },
         order() { return query; },
+        limit(value) { limit = value; return query; },
         range: async () => ({ data: rows(), error: null }),
         maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
       };
@@ -270,6 +272,37 @@ test("scouting-rapporten: scoutet fremmed rytter får ét prognosetal pr. rytter
   assert.ok(report.types.some((row) => row.key === "climber"));
   assert.doesNotMatch(JSON.stringify(report), /progLo|progHi|ceilLo|ceilHi|loft/);
   assert.doesNotMatch(JSON.stringify(report), FORBIDDEN);
+});
+
+test("a scouted free agent from a parked team keeps the estimate without projections", async () => {
+  const rider = { ...roleInput().rider, team_id: null };
+  const owners = [{ rider_id: rider.id, from_team_id: OTHER_TEAM, to_team_id: null }];
+  const supabase = world({
+    riders: [{ ...rider, best_role_rating: 60 }],
+    rider_ownership_events: owners,
+    teams: [{ id: OTHER_TEAM, parked_at: "2026-11-18T12:00:00Z" }],
+  });
+  const report = await buildScoutingReportFromView(supabase, roleInput({ rider }));
+  assert.equal(report.potentialView.value, 74);
+  assert.equal(report.prognosisHiddenReason, "formerTeamParked");
+  assert.equal(report.types, undefined);
+  assert.equal(report.prognosisView, undefined);
+  const paceTables = new Set(["rider_derived_ability_history", "rider_ability_race_day_history"]);
+  assert.ok(!supabase.reads.some(({ table }) => paceTables.has(table)));
+});
+
+test("a free agent without a confirmed parked former team still has role projections", async () => {
+  const rider = { ...roleInput().rider, team_id: null };
+  const input = roleInput({ rider });
+  for (const owners of [[], [{ rider_id: rider.id, from_team_id: OTHER_TEAM, to_team_id: null }]]) {
+    const report = await buildScoutingReportFromView(world({
+      riders: [{ ...rider, best_role_rating: 60 }],
+      rider_ownership_events: owners,
+      teams: [{ id: OTHER_TEAM, parked_at: null }],
+    }), input);
+    assert.ok(report.types?.length > 0);
+    assert.equal(report.prognosisHiddenReason, undefined);
+  }
 });
 
 test("scouting-rapporten: egen rytter får hele listen", async () => {

@@ -184,6 +184,9 @@ Ejer-beslutning 13/8, "tredje vej" (**historisk: potentialet vises nu altid som 
 
 ## 6. Rating og scouting
 
+**Frie ryttere fra parkerede hold (#8900):** Scouting viser fortsat managerens gemte potentialeskøn. Når seneste ejerskabshændelse ender hos en fri rytter, og det sidste hold er parkeret, udelades prognosen pr. ryttertype og rapporten forklarer hvorfor. Kilderne er ejerskabshistorikken og den eksisterende parkeringsmarkering.
+
+
 **Rytterdatabasens potentialesortering (#7924):** Med det gemte holdskøn i visningen sorteres hele det filtrerede sæt efter det viste skøn inklusive ratinggulvet, før siden afgrænses. Skjulte skøn ligger sidst i begge retninger. Sorteringen bruger kun det aktuelle holds skøn.
 
 **Nyere beslutning har afløst støjkravet nedenfor:** TRAINING_RULES §13, ejer 6/9,
