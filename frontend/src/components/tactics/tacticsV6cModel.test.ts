@@ -279,7 +279,8 @@ test("#9032 the two breakaway choices keep the exact saved stretch and the dropp
     assert.equal(noSprintOptions.find(({ choice }) => taskChoiceKey(choice) === key)?.error, "stage_plan_hunt_no_sprint");
   }
   assert.equal(noSprintOptions.find(({ choice }) => choice.hunt === "hunt_kom")?.error, null);
-  const off = partTaskChoices(tasks, 0, huntParts, "hunter", { ...huntRoute, jersey_hunt_7855: false }, saved);
+  const { jersey_hunt_7855: _huntOn, ...huntOff } = huntRoute; // kontakten slukket = feltet mangler
+  const off = partTaskChoices(tasks, 0, huntParts, "hunter", huntOff, saved);
   assert.ok(off.every(({ choice }) => !choice.hunt && !choice.task.startsWith("hunt_")));
 });
 
