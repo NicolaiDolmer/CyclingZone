@@ -261,3 +261,12 @@ test("#5384 aggregateCtaKey — manglende link giver den generiske tekst", () =>
     "kun auktionshuset hedder 'Vis auktion'",
   );
 });
+
+test("revision notices open the signed-in manager's private roadmap list", () => {
+  assert.equal(resolveNotificationLink({
+    type: "admin_notice", metadata: { communityIdeaAction: "review_revision" },
+  }, null), "/roadmap?tab=ideas&myIdeas=1");
+  assert.equal(resolveNotificationLink({
+    type: "admin_notice", metadata: { communityIdeaAction: "https://example.invalid/" },
+  }, null), null);
+});

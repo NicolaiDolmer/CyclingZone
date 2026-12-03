@@ -38,7 +38,8 @@
     "beta": "Beta",
     "vote": "Stemmen",
     "issues": "Bekende problemen",
-    "done": "Klaar"
+    "done": "Klaar",
+    "ideas": "Ideeën"
   },
   "voting": {
     "idea": "Goed idee?",
@@ -91,7 +92,8 @@
     "areaLabel": "Gebied",
     "all": "Alle",
     "unrated": "{unrated} van {total} wachten op je antwoord",
-    "forum": "Heb je een eigen idee? Plaats het op het forum"
+    "forum": "Heb je een eigen idee? Plaats het op het forum",
+    "suggestIdea": "Heb je zelf een idee? Stel het voor onder Ideeën"
   },
   "issues": {
     "areaLabel": "Gebied",
@@ -203,5 +205,56 @@
     "other": {
       "title": "Overig"
     }
+  },
+  "playerIdeas": {
+    "heading": "Jouw ideeën voor het spel",
+    "intro": "Stel iets voor wat je graag in Cycling Zone wilt zien. Ik lees elk idee privé voordat het naar een openbare stemming kan.",
+    "suggest": "Een idee voorstellen",
+    "closeForm": "Formulier sluiten",
+    "checkSaved": "Opgeslagen inzending controleren",
+    "previewHeading": "Voorbeeld van de openbare kaart",
+    "titleLabel": "Titel in het Engels",
+    "explanationLabel": "Korte uitleg in het Engels",
+    "englishNote": "Schrijf je idee in het Engels, zodat elke manager het kan lezen en erop kan stemmen.",
+    "categoryLabel": "Categorie",
+    "chooseCategory": "Kies een categorie",
+    "similarHeading": "Vergelijkbare openbare ideeën",
+    "similarHint": "Dekt een van deze je idee? Volg die dan.",
+    "showName": "Mijn openbare managernaam tonen ({name})",
+    "showNameNoHandle": "Mijn openbare managernaam tonen",
+    "edit": "Bewerken",
+    "previewIdea": "Idee bekijken",
+    "submit": "Insturen voor beoordeling",
+    "mineHeading": "Mijn ideeën",
+    "mineHint": "Alleen jij en ik kunnen ze zien.",
+    "mineEmpty": "Je hebt nog geen idee voorgesteld.",
+    "followingHeading": "Ideeën die je volgt",
+    "followedFallback": "Een idee dat je eerder volgde",
+    "follow": "Volgen",
+    "unfollow": "Niet meer volgen",
+    "saveFailed": "Opslaan mislukt. Probeer het opnieuw.",
+    "nameHidden": "Je managernaam is verborgen",
+    "nameShown": "Getoond met je managernaam: {name}",
+    "nameShownPending": "Getoond met je managernaam",
+    "issueDate": "Issue #{issue} · {date}",
+    "approveRevision": "Deze herziening goedkeuren (versie {version})",
+    "received": "Idee ontvangen. Ik lees het snel.",
+    "alreadyReceived": "Ik heb “{title}” al.",
+    "notFound": "Ik vond geen opgeslagen idee voor deze inzending. Controleer je tekst en naamkeuze en stuur het opnieuw.",
+    "checkFailed": "Kon deze inzending niet controleren. Probeer het opnieuw.",
+    "submitFailed": "Kon je idee niet bevestigen. Controleer wat is opgeslagen voordat je bewerkt of het opnieuw probeert.",
+    "revisionApproved": "Herziening goedgekeurd.",
+    "approveFailed": "Kon deze herziening niet goedkeuren. Bekijk de huidige versie en probeer het opnieuw.",
+    "cardLabel": "Idee van een speler",
+    "cardBy": "Idee van {name}",
+    "writtenInEnglish": "In het Engels geschreven",
+    "statusReceived": "Ontvangen",
+    "statusNeedsApproval": "Wacht op jouw akkoord",
+    "statusVoting": "Open voor stemming",
+    "statusPlanned": "Gepland",
+    "statusLive": "Live",
+    "statusDuplicate": "Staat al op de roadmap",
+    "statusNotSelected": "Niet gekozen",
+    "statusArchived": "Gearchiveerd"
   }
 }

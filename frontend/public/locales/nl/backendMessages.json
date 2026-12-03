@@ -756,6 +756,13 @@
     "contractReleasedSummary": {
       "title": "Renners vrijgegeven: contracten afgelopen",
       "message": "Deze renners werden transfervrij nadat hun contract aan het einde van seizoen {season} afliep. Bekijk je resterende contracten bij Mijn ploeg.\n{contractRiders}"
+    },
+    "communityIdea": {
+      "revisionTitle": "Bekijk de herziene versie van je idee",
+      "votingTitle": "Je idee staat open voor stemming",
+      "plannedTitle": "Een idee van een speler is gepland",
+      "liveTitle": "Een idee van een speler is live",
+      "archivedTitle": "Je idee is gearchiveerd"
     }
   },
   "error": {

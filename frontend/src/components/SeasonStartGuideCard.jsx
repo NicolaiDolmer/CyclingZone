@@ -32,7 +32,7 @@ const ITEM_ICONS = {
 /**
  * @param {object} p
  * @param {number} p.seasonNumber
- * @param {Array<{key:string,to:string,done:boolean|null}>} p.items  fra buildSeasonStartItems
+ * @param {Array<{key:string,to:string,done:boolean|null,target?:number}>} p.items  fra buildSeasonStartItems
  * @param {() => void} p.onDismiss
  */
 export default function SeasonStartGuideCard({ seasonNumber, items = [], onDismiss }) {
@@ -128,7 +128,7 @@ export default function SeasonStartGuideCard({ seasonNumber, items = [], onDismi
                     )}
                   </span>
                   <span className="mt-0.5 block text-[13px] text-cz-2">
-                    {t(`seasonStart.items.${copyKey}.desc`)}
+                    {t(`seasonStart.items.${copyKey}.desc`, { target: item.target })}
                   </span>
                 </span>
                 <ChevronRightIcon

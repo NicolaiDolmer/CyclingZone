@@ -5,7 +5,7 @@
 > Regenerér: `node scripts/generate-feature-status.mjs`
 > Flag-gate mod prod: `node scripts/check-feature-registry-flags.mjs`
 
-172 poster: live 142 · dormant 7 · building 12 · spec 1 · idea 2 · retired 8. Tilstand afledes af kode og prod-flag, aldrig af prosa.
+173 poster: live 143 · dormant 7 · building 12 · spec 1 · idea 2 · retired 8. Tilstand afledes af kode og prod-flag, aldrig af prosa.
 
 Epic-numre er issues i NicolaiDolmer/CyclingZone. Flag er noegler i prod `app_config`.
 Live vises samlet (navn + dato) pr. omraade; fulde raekker (flag/SSOT/epic/note) er kun for ikke-live (#5430).
@@ -59,9 +59,9 @@ Arkiv = live verificeret over 14 dage foer registrets nyeste dato: kun id (#5319
 
 ## training
 
-**live:** AI teams keep a fixed fatigue and form (`ai-team-frozen-state-8614`) 2026-12-01 · Development XP (`development-xp-model`) 2026-11-21 · One potential source (`potential-estimate-display`) 2026-11-22 · Stored potential estimates (`potential-estimate-writes`) 2026-11-22 · Trend prognosis (`prognosis-trend-8604`) 2026-11-29 · Race session settles when the stage is decided (`settle-race-session-after-stage`) 2026-11-20 · Train now bonus (`train-now-bonus`) 2026-11-17 · Only this day, one session for a rider, several riders or a group on one date (`training-day-override-8592`) 2026-11-28 · Every session at easy, normal or hard (`training-effort-levels-7947`) 2026-11-21 · Fatigue now counts today's earlier stages (`training-fatigue-now-7801`) 2026-11-20 · Teams without a division do not train (`training-no-division-human-no-tick-6110`) 2026-11-20 · New Training page (R5) (`training-page-r5`) 2026-11-21 · Rotation plans that wait on rest and races (`training-rotation-8548`) 2026-11-26 · The rolling training week for the day picker (`training-week-forecast-8580`) 2026-11-22 · Week blocks with priority and one locked session per day (`training-week-priority-8549`) 2026-11-27
+**live:** AI teams keep a fixed fatigue and form (`ai-team-frozen-state-8614`) 2026-12-01 · Development XP (`development-xp-model`) 2026-11-21 · One potential source (`potential-estimate-display`) 2026-11-22 · Stored potential estimates (`potential-estimate-writes`) 2026-11-22 · Trend prognosis (`prognosis-trend-8604`) 2026-11-29 · Race session settles when the stage is decided (`settle-race-session-after-stage`) 2026-11-20 · Only this day, one session for a rider, several riders or a group on one date (`training-day-override-8592`) 2026-11-28 · Every session at easy, normal or hard (`training-effort-levels-7947`) 2026-11-21 · Fatigue now counts today's earlier stages (`training-fatigue-now-7801`) 2026-11-20 · Teams without a division do not train (`training-no-division-human-no-tick-6110`) 2026-11-20 · New Training page (R5) (`training-page-r5`) 2026-11-21 · Rotation plans that wait on rest and races (`training-rotation-8548`) 2026-11-26 · Program tab week plan and Groups tab (W1 v2) (`training-w1-v2-7947`) 2026-12-03 · The rolling training week for the day picker (`training-week-forecast-8580`) 2026-11-22 · Week blocks with priority and one locked session per day (`training-week-priority-8549`) 2026-11-27
 
-**arkiv:** `ability-cap-per-date` · `condition-model-v2` · `condition-v2-race-date-training-day` · `daily-training` · `development-curve-b` · `peak-planner` · `potential-single-number` · `race-day-role-yield` · `season-fatigue-reset` · `train-now-instant` · `train-now-whole-day` · `training-bulk-day` · `training-catalog-v3` · `training-condition-per-date` · `training-daily-receipt` · `training-decision-card` · `training-fatigue-rules` · `training-groups` · `training-hard-sessions-cobbles-echelon-attack` · `training-mobile-table` · `training-program-cells` · `training-programs` · `training-score` · `training-tick-per-race-day` · `training-tick-system` · `training-train-now`
+**arkiv:** `ability-cap-per-date` · `condition-model-v2` · `condition-v2-race-date-training-day` · `daily-training` · `development-curve-b` · `peak-planner` · `potential-single-number` · `race-day-role-yield` · `season-fatigue-reset` · `train-now-bonus` · `train-now-instant` · `train-now-whole-day` · `training-bulk-day` · `training-catalog-v3` · `training-condition-per-date` · `training-daily-receipt` · `training-decision-card` · `training-fatigue-rules` · `training-groups` · `training-hard-sessions-cobbles-echelon-attack` · `training-mobile-table` · `training-program-cells` · `training-programs` · `training-score` · `training-tick-per-race-day` · `training-tick-system` · `training-train-now`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
@@ -69,7 +69,6 @@ Arkiv = live verificeret over 14 dage foer registrets nyeste dato: kun id (#5319
 |Catch-up via racing (`race-day-catchup`)|dormant|`race_day_catchup_enabled`|[TRAINING_RULES](TRAINING_RULES.md)|#6950|2026-10-25|Ejer, med Udvikling 2.0.|
 |Race day role base day (`race-day-role-base-day`)|dormant|`race_day_role_base_day_enabled`|[TRAINING_RULES](TRAINING_RULES.md)|#6110|2026-11-03|#5950 løsning A (ejer 3/11), underkontakt til race-day-role-yield. Off.|
 |Injuries heal over the off-season (`season-injury-reset`)|building|`season_injury_reset_mode`|[TRAINING_RULES](TRAINING_RULES.md)|#5865|2026-11-25|Prod 25/11: season_injury_reset_mode = clear. Selve nulstillingen efterprøves ved S5→S6.|
-|Program tab week plan and Groups tab (W1 v2) (`training-w1-v2-7947`)|building|`training_w1_v2`|[TRAINING_RULES](TRAINING_RULES.md)|#7947|2026-11-26|Ejerens W1-design 26/11. Seedet off; preview ?trainingR5=1&trainingW1=1. Kræver training_page_r5. Ejer ser preview før tænding.|
 
 ## academy
 
@@ -121,6 +120,10 @@ Arkiv = live verificeret over 14 dage foer registrets nyeste dato: kun id (#5319
 ## social
 
 **arkiv:** `forum` · `forum-pulse` · `notifications`
+
+|Feature|State|Flag|SSOT|Epic|Verified|Note|
+|-|-|-|-|-|-|-|
+|Suggest your own roadmap ideas (`player-ideas-6923`)|building|-|[player-ideas-6923](slices/player-ideas-6923.md)|#6923|2026-12-03|Kontakt player_ideas_6923 (off, beta, on) seedes off af migrationen 2026-12-03-6923 efter merge (PR #9051). Tænding for betagruppen kræver eget ejer-ja.|
 
 ## stats
 

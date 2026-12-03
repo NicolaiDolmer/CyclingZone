@@ -20,7 +20,7 @@ export function teamPlanRouteFromProfile(profile: Record<string,unknown> | null 
   for (const w of (waypointsFor(profile) as Array<Record<string,unknown>>).filter(p=>p.kind==='kom')) {
     climbs[w.index as number]={name:w.name,crest_km:w.km,category:w.category,summit_finish:w.summit_finish};
   }
-  return stagePlanRouteFromRaw({distance_km:profile.distance_km,profile_type:profile.profile_type,climbs});
+  return stagePlanRouteFromRaw({distance_km:profile.distance_km,profile_type:profile.profile_type,climbs,sprints:profile.sprints});
 }
 
 const leaders = new Set<StagePlanRole>(['captain', 'co_captain', 'sprint_captain']);

@@ -1,14 +1,15 @@
 // #8298 · Wireframe v6c's små kontroller i taktik-rækken: rollen som knap, Easy | Medium |
 // Hard på én linje, rutedelens dropdown med prisordet i farve, og "Extra orders"-chips.
 // Kontrollerne ejer ingen regler: valgene og hvad der er spærret kommer fra værten.
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useDismiss } from "../ui/useDismiss.js";
-import { ChevronDownIcon as ChevronDownIconJs } from "../ui/index.js";
+import { CheckIcon as CheckIconJs, ChevronDownIcon as ChevronDownIconJs } from "../ui/index.js";
 import type { TaskCostWord } from "../race/tacticsReady7864.ts";
 import { COST_CLASS } from "./TacticsRiderTable.tsx";
 import { EFFORT_LEVELS, type EffortLevel } from "./tacticsV6cModel.ts";
 
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
+const CheckIcon = CheckIconJs as unknown as (props: IconProps) => ReactNode;
 const ChevronDownIcon = ChevronDownIconJs as unknown as (props: IconProps) => ReactNode;
 const useDismissTyped = useDismiss as unknown as (ref: { current: HTMLElement | null }, onDismiss: () => void, active: boolean) => void;
 
@@ -51,13 +52,56 @@ export function LevelSegmented({ label, value, labelFor, disabled, onPick, fill 
   );
 }
 
-export interface PickOption { value: string; label: string; cost: TaskCostWord | null }
+export interface PickOption {
+  value: string;
+  label: string;
+  cost: TaskCostWord | null;
+  reason?: string | null;
+  reasonCode?: string | null;
+}
 
 /** Rutedelens opgave som dropdown: "Stay sheltered Easy ▾", prisordet i sin farve. */
 export function PartPicker({ value, options, costLabel, ariaLabel, disabled, onPick }: { value: PickOption; options: PickOption[]; costLabel: (c: TaskCostWord) => string; ariaLabel: string; disabled: boolean; onPick: (v: string) => void }) {
   const [open, setOpen] = useState(false);
+  const currentLabelId = useId();
   const ref = useRef<HTMLDivElement | null>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const menu = useRef<HTMLDivElement | null>(null);
+  const focusOnOpen = useRef<"selected" | "first" | "last">("selected");
+  const entries = () => [...(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])];
+  const closeAndFocus = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
   useDismissTyped(ref, () => setOpen(false), open);
+  useEffect(() => {
+    if (!open) return;
+    const items = entries();
+    const target = focusOnOpen.current === "last" ? items.at(-1)
+      : focusOnOpen.current === "first" ? items[0] : items.find((item) => item.dataset.taskChoice === value.value) ?? items[0];
+    target?.focus();
+    focusOnOpen.current = "selected";
+  }, [open, value.value]);
+  const handleMenuKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeAndFocus();
+      return;
+    }
+    const items = entries();
+    const current = items.findIndex((item) => item === event.target);
+    let next;
+    switch (event.key) {
+      case "ArrowDown": next = (current + 1) % items.length; break;
+      case "ArrowUp": next = (current - 1 + items.length) % items.length; break;
+      case "Home": next = 0; break;
+      case "End": next = items.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    items[next]?.focus();
+  };
   const text = (o: PickOption) => (
     <>
       <span className="truncate">{o.label}</span>
@@ -66,23 +110,47 @@ export function PartPicker({ value, options, costLabel, ariaLabel, disabled, onP
   );
   if (disabled) return <span className="inline-flex items-center gap-1.5 text-xs text-cz-1">{text(value)}</span>;
   return (
-    <div ref={ref} className="relative inline-block max-w-full">
-      <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={ariaLabel} onClick={() => setOpen((v) => !v)} className={TRIGGER}>
-        {text(value)}
+    <div ref={ref} className="relative inline-block max-w-full" onBlur={(event) => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
+      <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open} aria-label={ariaLabel} aria-describedby={currentLabelId}
+        onClick={() => setOpen((v) => !v)}
+        onKeyDown={(event) => {
+          if (open || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+          event.preventDefault();
+          focusOnOpen.current = event.key === "ArrowUp" ? "last" : "first";
+          setOpen(true);
+        }}
+        className={TRIGGER}
+      >
+        <span id={currentLabelId} className="inline-flex min-w-0 items-center gap-1.5">{text(value)}</span>
         <ChevronDownIcon size={11} aria-hidden="true" />
       </button>
       {open && (
-        <div role="menu" className="cz-menu-panel absolute left-0 z-dropdown mt-1 min-w-full rounded-cz border border-cz-border bg-cz-elevated py-1">
+        <div ref={menu} role="menu" aria-label={ariaLabel} onKeyDown={handleMenuKey} className="cz-menu-panel absolute left-0 z-dropdown mt-1 min-w-full w-max max-w-[min(18rem,calc(100vw-2rem))] rounded-cz border border-cz-border bg-cz-elevated py-1">
           {options.map((o) => (
             <button
               key={o.value}
               type="button"
               role="menuitemradio"
+              tabIndex={-1}
+              data-task-choice={o.value}
+              data-disabled-reason={o.reasonCode ?? undefined}
               aria-checked={o.value === value.value}
-              onClick={() => { setOpen(false); if (o.value !== value.value) onPick(o.value); }}
-              className={`flex w-full items-center justify-between gap-3 whitespace-nowrap px-2.5 py-1.5 text-left text-xs hover:bg-cz-subtle ${o.value === value.value ? "bg-cz-accent/10 text-cz-accent-t" : "text-cz-1"}`}
+              aria-disabled={o.reason ? true : undefined}
+              onClick={() => {
+                if (o.reason) return;
+                closeAndFocus();
+                if (o.value !== value.value) onPick(o.value);
+              }}
+              className={`block w-full px-2.5 py-1.5 text-left text-xs [@media(max-width:640px),(pointer:coarse)]:min-h-11 ${o.reason ? "cursor-not-allowed" : "hover:bg-cz-subtle"} ${o.value === value.value ? "bg-cz-accent/10 text-cz-accent-t" : o.reason ? "text-cz-3" : "text-cz-1"}`}
             >
-              {text(o)}
+              <span className="flex items-center gap-2">
+                <span className="shrink-0 w-3.5">{o.value === value.value && <CheckIcon size={14} aria-hidden="true" />}</span>
+                <span className="flex-1">{o.label}</span>
+                {o.cost && !o.reason && <span className={`font-semibold ${COST_CLASS[o.cost]}`}>{costLabel(o.cost)}</span>}
+              </span>
+              {o.reason && <span className="mt-0.5 block ms-5 text-3xs text-cz-3">{o.reason}</span>}
             </button>
           ))}
         </div>

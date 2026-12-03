@@ -52,6 +52,13 @@
     }
   },
   "sidebar": {
+    "searchLabel": "Zoek renners en teams",
+    "searchSubmit": "Zoeken",
+    "searchEmpty": "Geen renners of teams gevonden.",
+    "searchError": "Zoeken is niet beschikbaar.",
+    "searchFound": "{count} resultaten",
+    "searchRider": "Renner",
+    "searchTeam": "Team",
     "balance": "Saldo",
     "balanceTooltip": "Je beschikbare saldo is wat je kunt uitgeven na aftrek van het bedrag dat vastzit in je winnende biedingen en actieve automatische biedingen.",
     "division": "Divisie {division}",

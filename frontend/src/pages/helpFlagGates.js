@@ -106,6 +106,10 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     scouting: POTENTIAL_ESTIMATE_OFF,
     scoutingEstimate: POTENTIAL_ESTIMATE_ON,
   }),
+  // #6923: spillernes roadmap-idéer. Teksten ligger klar og vises foerst ved taendingen.
+  forum: Object.freeze({
+    playerIdeas: Object.freeze({ flag: "player_ideas_6923", when: true }),
+  }),
   dailytraining: Object.freeze({
     runDayNow: RACE_DAY_TICK_ON,
     // #7737: Traen nu med beta-forbeholdet indtil kontakten er on for viewer'en, saa uden.

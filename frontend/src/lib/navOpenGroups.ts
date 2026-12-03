@@ -56,3 +56,27 @@ export function isGroupOpen(key: string, openGroups: OpenGroups, activeKey: stri
   if (lockActive && key === activeKey) return true;
   return Boolean(openGroups[key]);
 }
+
+interface NavGroupLike<I extends { to: string }> { key: string; items: I[] }
+
+const YOUTH_SQUAD_ROUTES = ["/squads/junior", "/squads/u23"];
+
+/**
+ * #9007 (ejer 3/12): bag kontakten har Planlægning ingen egen gruppe. Punktet
+ * står i Klubhus lige under Juniorhold (eller under Mit hold, når ungdomsholdene
+ * er slukket) og viser tælleren for udtagelser. Ren funktion: input ændres ikke.
+ */
+export function movePlanningIntoClubhouse<I extends { to: string }, G extends NavGroupLike<I>>(groups: G[]): G[] {
+  const planning = groups.find((g) => g.key === "planlaegning");
+  const clubhouse = groups.find((g) => g.key === "klubhus");
+  if (!planning || !clubhouse) return groups;
+  const items = [...clubhouse.items];
+  const anchor = [...YOUTH_SQUAD_ROUTES, "/team"]
+    .map((to) => items.findIndex((item) => item.to === to))
+    .find((index) => index >= 0);
+  const at = anchor === undefined ? items.length : anchor + 1;
+  items.splice(at, 0, ...planning.items.map((item) => ({ ...item, badge: true })));
+  return groups
+    .filter((g) => g !== planning)
+    .map((g) => (g === clubhouse ? { ...g, items } : g));
+}

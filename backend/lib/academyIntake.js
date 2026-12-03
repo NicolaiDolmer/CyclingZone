@@ -6,7 +6,7 @@ import { readMarketSpendIssue2176 } from "./marketBeta2176.ts";
 
 import { generateAcademyCandidates } from "./academyGenerator.js";
 import { fetchAllRows } from "./supabasePagination.js";
-import { foldNameNordic } from "./pcmRiderMatcher.js";
+import { fetchExistingFoldedRiderNames } from "./riderNamePool.js";
 import { makeRng } from "./fictionalRiderGenerator.js";
 import { ACADEMY } from "./academyFlag.js";
 import { calculateRiderMarketValue } from "./marketUtils.js";
@@ -128,16 +128,7 @@ async function setAcademyMarker(supabase, teamId, nowIso) {
   if (error) throw new Error(`set academy-intake marker ${teamId}: ${error.message}`);
 }
 
-/**
- * Byg sættet af foldede navne på ALLE eksisterende ryttere (navne-unikhed).
- * Delt af batch- og per-hold-stien.
- */
-export async function fetchExistingFoldedRiderNames(supabase) {
-  const existingRiders = await fetchAllRows(() =>
-    supabase.from("riders").select("firstname,lastname").order("id")
-  );
-  return new Set(existingRiders.map((r) => foldNameNordic(`${r.firstname} ${r.lastname}`)));
-}
+export { fetchExistingFoldedRiderNames };
 
 /**
  * DELT KERNE (batch + per-hold): generér ét kuld for ÉT hold, indsæt ryttere
@@ -409,7 +400,7 @@ export async function runAcademyIntakeForTeam(supabase, teamId, {
   }
 
   const referenceYear = referenceYearForSeason(season);
-  const existingNames = await fetchExistingFoldedRiderNames(supabase);
+  const existingNames = await fetchExistingFoldedRiderNames(supabase, { forTeamBootstrap: true });
 
   // Per-hold seed: basis-seed XOR hash(teamId) → varieret men reproducerbart kuld.
   const teamSeed = (((seed >>> 0) ^ hashStringToSeed(teamId)) >>> 0);

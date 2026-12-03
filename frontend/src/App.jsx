@@ -452,7 +452,7 @@ export default function App({ initialSession = undefined }) {
               <Route path="system"  element={<AdminSystemTab />} />
               <Route path="*"       element={<Navigate to="/admin/season" replace />} />
             </Route>
-            <Route path="admin/growth" element={<AdminGrowthPage />} />
+            <Route path="admin/growth" element={<AdminGrowthPage key={session?.user?.id ?? "guest"} />} />
             <Route path="admin/fairplay" element={<AdminFairplayPage />} /> {/* #3138 */}
             <Route path="admin/value-transition" element={<AdminValueTransitionPage />} /> {/* #3750/#4000 */}
             <Route path="admin/value-preview" element={<I18nReadyGate ns="admin"><AdminValuePreviewPage /></I18nReadyGate>} /> {/* #5686 */}
@@ -503,7 +503,7 @@ export default function App({ initialSession = undefined }) {
             <Route
               path="roadmap"
               element={session === undefined ? <RouteFallback /> : (
-                <I18nReadyGate ns="roadmap"><RoadmapPage isGuest={session === null} /></I18nReadyGate>
+                <I18nReadyGate ns="roadmap"><RoadmapPage key={session?.user?.id ?? "guest"} isGuest={session === null} /></I18nReadyGate>
               )}
             />
           </Route>

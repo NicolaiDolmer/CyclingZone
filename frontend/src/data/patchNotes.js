@@ -1,5 +1,53 @@
 export const PATCHES = [
 {
+  "version": "7.566",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "Jersey hunt: sprint points and KOM points",
+        "body": "The first step has two more lines: Go in the break + sprint points and Go in the break + KOM points. He tries to make the break and goes for the points from there. KOM points only count in a break, never from the bunch."
+      },
+      "da": {
+        "title": "Trøjejagt: Hent point og Hent bjergpoint",
+        "body": "På første trin står to linjer mere: Gå i udbrud + Hent point og Gå i udbrud + Hent bjergpoint. Han prøver at komme med i udbruddet og kører om pointene derfra. Bjergpoint tæller kun i et udbrud, aldrig fra feltet."
+      },
+      "refs": [
+        9032
+      ]
+    }
+  ]
+},
+{
+  "version": "7.565",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Dashboard",
+      "area": "interface",
+      "en": {
+        "title": "Clearer season checklist",
+        "body": "The squad task in the season checklist now says why you need more riders: two races can run on the same day, and a rider can only ride one. The card is called the season checklist, and the card you see after the introduction says the four introductory steps are done."
+      },
+      "da": {
+        "title": "Tydeligere sæsontjekliste",
+        "body": "Trup-punktet i sæsontjeklisten siger nu, hvorfor du skal bruge flere ryttere: to løb kan køre samme dag, og en rytter kan kun køre ét af dem. Kortet hedder sæsontjeklisten, og kortet efter introduktionen siger, at de fire introduktionstrin er klaret."
+      },
+      "refs": [
+        8982
+      ]
+    }
+  ]
+},
+{
   "version": "7.564",
   "date": "2026-12-03",
   "changes": [
