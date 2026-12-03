@@ -790,9 +790,8 @@ export default function GrowthRoadmapTab() {
         </div>
       </div>
 
-      {import.meta.env.DEV && import.meta.env.VITE_LOCAL_PLAYER_IDEAS === "true" && (
-        <PlayerIdeaReview cards={baseRows} flags={flags} onRoadmapChange={load} />
-      )}
+      {/* #6923: admin-only og foldet sammen; henter foerst ved aabning. Spillerdelen styres af player_ideas_6923. */}
+      <PlayerIdeaReview cards={baseRows} flags={flags} onRoadmapChange={load} />
 
       {loadError && (
         <ErrorState

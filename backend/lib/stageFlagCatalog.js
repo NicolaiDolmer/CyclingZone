@@ -265,6 +265,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "release_defer_8153", area: "market", label: "Frigivelse midt i etapeløb venter til løbets slut" },
   { key: "rider_primary_type_from_distribution", area: "squad", label: "Rytter-generator: primær type fra mål-fordelingen" },
   { key: "alunta_reconcile_enabled", area: "billing", label: "Alunta-afstemning" },
+  // #6923: spillernes roadmap-idéer (indsendelse og følg). Seedet off af migrationen; databasen læser samme række.
+  { key: "player_ideas_6923", area: "social", label: "Roadmap: spillernes egne idéer (indsendelse og følg)" },
 ]);
 
 const STAGE_FLAG_KEY_SET = new Set(STAGE_FLAGS.map((f) => f.key));
@@ -414,6 +416,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   // #7947 W1 v2: Program-fanens ugeplan og Grupper-fanen paa dette flag. Kun skaermen, ingen
   // regler, saa "beta" viser den for beta-testere (ejer 30/11: beta foerst).
   "training_w1_v2",
+  // #6923: roadmap-siden viser indsendelse og følg paa dette flag; databasen haandhaever samme raekke.
+  "player_ideas_6923",
 ]);
 
 // #3564: spiller-synlige flag som serveren selv laeser binaert (kun "on" taender,

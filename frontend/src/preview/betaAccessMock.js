@@ -126,6 +126,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "training_effort_levels", // #8570 Hjaelp Let/Mellem/Haard (binaert, off)
   "sentence_case_8725", // #8725 (off; ?sentenceCase=on paa preview)
   "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, off; ?trainingW1=1 viser den)
+  "player_ideas_6923", // #6923 spillernes roadmap-idéer (off; ?playerIdeas=1 viser dem)
 ];
 
 // Spejler PLAYER_VISIBLE_BINARY_FLAG_KEYS i backenden: "beta" er off.
@@ -239,6 +240,18 @@ function previewSentenceCaseEnabled() {
 
 // #7947 W1 v2: Program-ugen + Grupper-fanen er OFF på preview (som i prod); ?trainingW1=1 viser den
 // (sammen med ?trainingR5=1), ?trainingW1=0 slukker. Huskes i localStorage.
+// #6923: ?playerIdeas=1 taender spillernes roadmap-idéer paa preview (huskes i localStorage).
+export function previewPlayerIdeasEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("playerIdeas");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_player_ideas", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_player_ideas", "0");
+    return localStorage.getItem("cz_mock_player_ideas") === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function previewTrainingW1Enabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("trainingW1");
@@ -267,6 +280,7 @@ function playerFlags() {
     if (key === "training_page_r5") return [key, previewTrainingR5Enabled()];
     if (key === "sentence_case_8725") return [key, previewSentenceCaseEnabled()];
     if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
+    if (key === "player_ideas_6923") return [key, previewPlayerIdeasEnabled()];
     // #8540: ?xp=1 taender XP-kontakten paa preview, saa profilens Udvikling-fane kan ses med XP-linjer.
     if (key === "development_xp_model" && previewXpLinesActive()) return [key, true];
     if (key === "champion_jerseys_7824") return [key, previewChampionJerseysEnabled()];

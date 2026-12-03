@@ -4,22 +4,24 @@ import { PUBLIC_ROADMAP_CATEGORIES as categories, roadmapCategoryLabel } from ".
 import { controlClass } from "../ui/fieldStyles.js";
 import { similarPublicIdeas, type RoadmapItem } from "../../lib/roadmapModel.ts";
 import { buttonClass } from "../ui/buttonStyles.js";
+import { usePlayerIdeasFlag } from "../../lib/usePlayerIdeasFlag.ts";
 import { loadPublicIdeas, loadPlayerIdeas, findSubmittedIdea, submitIdea, approveIdea, setIdeaFollow, type PlayerState, type PrivateIdea, type PublicIdea } from "../../lib/playerIdeas.ts";
 
-const enabled = import.meta.env.DEV && import.meta.env.VITE_LOCAL_PLAYER_IDEAS === "true";
 const secondary = buttonClass({ variant: "secondary", size: "sm" }) + " min-h-11 min-w-11";
 const inputStyle = controlClass() + " mt-1 block min-h-11";
 const categoryName = (key: string) => roadmapCategoryLabel(key, "en") || key;
 const blankState: PlayerState = { eligible: false, handle: "", mine: [], follows: [] };
 const IdeasContext = createContext<{
-  userId: string | null; player: PlayerState; cards: PublicIdea[]; reload: () => void;
-}>({ userId: null, player: blankState, cards: [], reload: () => {} });
+  enabled: boolean; userId: string | null; player: PlayerState; cards: PublicIdea[]; reload: () => void;
+}>({ enabled: false, userId: null, player: blankState, cards: [], reload: () => {} });
 
+// #6923: kontakten player_ideas_6923 styrer hele spillerfladen. Slukket kaldes ingen idé-RPC'er.
 export function PlayerIdeasProvider({ userId, children }: { userId: string | null; children: ReactNode }) {
-  return <AccountIdeas key={userId ?? "guest"} userId={userId}>{children}</AccountIdeas>;
+  const enabled = usePlayerIdeasFlag();
+  return <AccountIdeas key={userId ?? "guest"} enabled={enabled} userId={userId}>{children}</AccountIdeas>;
 }
 
-function AccountIdeas({ userId, children }: { userId: string | null; children: ReactNode }) {
+function AccountIdeas({ enabled, userId, children }: { enabled: boolean; userId: string | null; children: ReactNode }) {
   const [player, setPlayer] = useState(blankState);
   const [cards, setCards] = useState<PublicIdea[]>([]);
   const [revision, setRevision] = useState(0);
@@ -31,8 +33,8 @@ function AccountIdeas({ userId, children }: { userId: string | null; children: R
       if (active) setPlayer(next);
     }).catch(() => { if (active) setPlayer(blankState); });
     return () => { active = false; };
-  }, [revision, userId]);
-  return <IdeasContext.Provider value={{ userId, player, cards, reload: () => setRevision(n => n + 1) }}>{children}</IdeasContext.Provider>;
+  }, [enabled, revision, userId]);
+  return <IdeasContext.Provider value={{ enabled, userId, player, cards, reload: () => setRevision(n => n + 1) }}>{children}</IdeasContext.Provider>;
 }
 
 function Follow({ itemId, allowNew = true }: { itemId: string; allowNew?: boolean }) {
@@ -58,7 +60,8 @@ function Follow({ itemId, allowNew = true }: { itemId: string; allowNew?: boolea
 }
 
 export function CommunityIdeaDetails({ itemId, allowNewFollow = true }: { itemId: string; allowNewFollow?: boolean }) {
-  const { cards } = useContext(IdeasContext);
+  const { enabled, cards } = useContext(IdeasContext);
+  if (!enabled) return null;
   const card = cards.find(row => row.item_id === itemId);
   if (!card) return null;
   return <div lang="en" className="mt-1 space-y-1 break-words text-sm text-cz-2">
@@ -92,7 +95,7 @@ function creditLabel(idea: PrivateIdea): string {
 export function PlayerIdeasPanel({ items, openMine = false }: { items: RoadmapItem[]; openMine?: boolean }) {
   const { i18n } = useTranslation("roadmap");
   const lang = i18n.language?.slice(0, 2);
-  const { userId, player, reload } = useContext(IdeasContext);
+  const { enabled, userId, player, reload } = useContext(IdeasContext);
   const [form, setForm] = useState(false);
   const [title, setTitle] = useState("");
   const [explanation, setExplanation] = useState("");
