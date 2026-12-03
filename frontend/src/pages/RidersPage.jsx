@@ -854,10 +854,10 @@ export default function RidersPage() {
           empty={/** @type {any} */ (tableEmpty)}
           /* #9065 (ejer godkendt 01c 3/12): standardsættet indtil der er data er
              Nation, Rytter, Alder, Rating, Værdi, Status. På telefon (ejer 3/12, 01d valg
-             A) er flag og alder faste, Rating og Værdi er de to byttepladser, og
-             Status ligger i kolonnevælgeren; Potentiale (med Scout) er
-             ét tryk væk i kolonnevælgeren. Målingen nedenfor afgør næste valg. */
-          mobileDefaults={["rating", "value"]}
+             A og 01f valg B) er flag og alder faste, Rating og Potentiale er de to
+             byttepladser, så Scout-knappen står fremme som før (#5292). Værdi og
+             Status ligger i kolonnevælgeren. Målingen nedenfor afgør næste valg. */
+          mobileDefaults={["rating", "potential"]}
           mobileColumnCount={2}
           onVisibleColumns={trackVisibleColumns}
           rowProps={(r) => ({ onClick: () => navigate(`/riders/${r.id}`), className: "cursor-pointer" })}
