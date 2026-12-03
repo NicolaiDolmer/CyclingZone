@@ -29,7 +29,7 @@
           "Create an account and log in.",
           "Pick a team name and a manager name in the welcome wizard. Both fields are required before you can continue.",
           "The welcome modal opens automatically the first time and walks you through the three core features: Market, Auctions and Board. It links directly to Help & Rules.",
-          "You start in Division 4 with a starting budget of {startingBalance} CZ$.",
+          "You start in Division 3 or 4 with a starting budget of {startingBalance} CZ$.",
           "Go to Riders and find free riders you want to bid on.",
           "Start an auction on a rider. If you win the auction, the rider is yours.",
           "You begin with a {initialSquad}-rider starting squad. No minimum squad size is enforced, but you need riders on your roster to field a team in races."
@@ -1130,7 +1130,7 @@
       "label": "Divisions",
       "overview": {
         "title": "Division overview",
-        "text": "The game has 4 divisions. Division 1 is the highest. New teams start in Division 4."
+        "text": "The game has 4 divisions. Division 1 is the highest. New teams start in Division 3 or 4, in the group with the fewest managers. A team that returns from a break starts in the best division it has raced in, at least Division 3. With fewer than 6 of its own senior riders it cannot start in Division 1. If the group it would join already has 16 or more managers, it starts one division lower, but never below Division 3. If a division has no free place, the team starts one division lower."
       },
       "sizePerDivision": {
         "title": "Squad size per division",
@@ -1525,11 +1525,11 @@
       },
       "raceDaysPerRaceDay": {
         "title": "Race days and training",
-        "text": "On a race day your rider either races or trains, never both. When he races, his program doesn't run for that race day, and the race brings its own fatigue instead. A stage race binds him from the first stage to the last, rest days included, so he doesn't train until it's over. Racing develops him too: a race day gives what a hard session would give in the abilities the stage profile demands, plus a little extra, so a mountain stage trains climbing and a flat stage trains sprinting, capped at one point per ability per race day. His role decides where the extra lands: a captain or breakaway hunter gains most in the ability that decides the stage, a domestique in the abilities he uses to help, and a rider on free role gets a mix. Your training plan doesn't change what the race gives; the stage and his role do. Every division has 140 race days per season, and every race day without a race for your rider is a training day. Keep an eye on Fatigue for the riders you enter often, and give them easier sessions or rest between their races."
+        "text": "On a race day your rider either races or trains, never both. When he races, his program doesn't run for that race day, and the race brings its own fatigue instead. A stage race binds him from the first stage to the last, rest days included. A stage trains him instead of his program, and a rest day is rest. Racing develops him too: a race day gives what a hard session would give in the abilities the stage profile demands, plus a little extra, so a mountain stage trains climbing and a flat stage trains sprinting, capped at one point per ability per race day. His role decides where the extra lands: a captain or breakaway hunter gains most in the ability that decides the stage, a domestique in the abilities he uses to help, and a rider on free role gets a mix. Your training plan doesn't change what the race gives; the stage and his role do. Every division has 140 race days per season, and every race day without a race for your rider is a training day. Keep an eye on Fatigue for the riders you enter often, and give them easier sessions or rest between their races."
       },
       "raceDaysPerRaceDayXp": {
         "title": "Race days and training",
-        "text": "On a race day your rider either races or trains, never both. When he races, his program doesn't run for that race day, and the race brings its own fatigue instead. A stage race binds him from the first stage to the last, rest days included, so he doesn't train until it's over. Racing develops him too: a race day gives the XP a hard session would give in the abilities the stage profile demands, plus a little extra, so a mountain stage trains climbing and a flat stage trains sprinting. His role decides where the extra lands: a captain or breakaway hunter gains most in the ability that decides the stage, a domestique in the abilities he uses to help, and a rider on free role gets a mix. Your training plan doesn't change what the race gives; the stage and his role do. Every division has 140 race days per season, and every race day without a race for your rider is a training day. Keep an eye on Fatigue for the riders you enter often, and give them easier sessions or rest between their races."
+        "text": "On a race day your rider either races or trains, never both. When he races, his program doesn't run for that race day, and the race brings its own fatigue instead. A stage race binds him from the first stage to the last, rest days included. A stage trains him instead of his program, and a rest day is rest. Racing develops him too: a race day gives the XP a hard session would give in the abilities the stage profile demands, plus a little extra, so a mountain stage trains climbing and a flat stage trains sprinting. His role decides where the extra lands: a captain or breakaway hunter gains most in the ability that decides the stage, a domestique in the abilities he uses to help, and a rider on free role gets a mix. Your training plan doesn't change what the race gives; the stage and his role do. Every division has 140 race days per season, and every race day without a race for your rider is a training day. Keep an eye on Fatigue for the riders you enter often, and give them easier sessions or rest between their races."
       },
       "smartDefault": {
         "title": "What trains a rider with no focus set?",
@@ -1618,6 +1618,10 @@
       "trainingGroups": {
         "title": "Training groups",
         "text": "A group lets you make one training decision for several riders. If you see the Program library, pick a program from the full list, then use 'Copy to riders' or '+ Group or rider'. Check the program and who gets it before you confirm. Under 'Groups and riders', use 'Members' to edit a group or 'Move to group' on a rider's row. For a rider with no program, choose 'Add to group'. On your phone, open 'Programs' or 'Change program' to find the library. Create one with '+ New group' in the library. In the older Program view, open 'Plan for' under Plan and pick '+ New group'. Give it a name and start from a rider type or pick the riders yourself. A rider can be in one group. A change in a field then applies to the whole group, and riders with a stage keep the stage. 'Fatigue tonight' shows the most tired rider in the group. The order is fixed: a rider's own plan first, then his group's plan, then the team plan. If you change one rider's own fields, his plan wins until you choose 'Follow group' again. You can also put a program on a group under Programs, and give a group its own exception under Fatigue limit."
+      },
+      "trainingGroupsV2": {
+        "title": "Training groups",
+        "text": "A group lets you make one training decision for several riders. Open the Groups tab and choose 'New group'. Give it a name and start from a rider type or pick the riders yourself. You can set the group fatigue limit there too. A rider can be in one group. Use 'Members' on a group to change who is in it, 'Move to group' on a rider's row, or 'Add to group' for a rider without a group. To plan the group's week, open Program and pick the group under 'Plan for'. A change then applies to the whole group, and riders with a stage keep the stage. 'Copy to riders' gives each chosen rider his own copy of the plan. The order is fixed: a rider's own plan first, then his group's plan, then the team plan. If you change one rider's own plan, it wins until you choose 'Follow the group again'."
       },
       "catalogV3": {
         "title": "Two hard sessions for every rider type",
@@ -2426,7 +2430,7 @@
     },
     "newPlayerEconomyFaq": {
       "q": "How much money do I start with, and when should I take a loan?",
-      "a": "You start with a {startingBalance} CZ$ budget in Division 4. Prize money from races, sponsor payouts at season start and rider sales all add income; salaries and loan interest are deducted automatically at the start of each season, and so is upkeep unless it is paid per race day as Travel & staff. If your balance and sponsor income can't cover that season's salaries, the game takes an automatic emergency loan to cover the shortfall, so you're never blocked from paying wages. You can also take a loan yourself from the Finances page if you want to bid big on a rider before your income catches up. Each division has a debt ceiling (Division 4: 400,000 CZ$) that caps how much you can borrow at once. From season 5 upkeep, Travel & staff, facility upkeep and academy upkeep are removed, so those lines no longer appear."
+      "a": "You start with a {startingBalance} CZ$ budget in Division 3 or 4. Prize money from races, sponsor payouts at season start and rider sales all add income; salaries and loan interest are deducted automatically at the start of each season, and so is upkeep unless it is paid per race day as Travel & staff. If your balance and sponsor income can't cover that season's salaries, the game takes an automatic emergency loan to cover the shortfall, so you're never blocked from paying wages. You can also take a loan yourself from the Finances page if you want to bid big on a rider before your income catches up. Each division has a debt ceiling (Division 4: 400,000 CZ$) that caps how much you can borrow at once. From season 5 upkeep, Travel & staff, facility upkeep and academy upkeep are removed, so those lines no longer appear."
     },
     "academyIntakeScoutingFaq": {
       "q": "How often do I get new Academy prospects, and does scouting reset?",

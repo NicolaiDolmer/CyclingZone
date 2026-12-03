@@ -7,8 +7,8 @@
  *   - abonnement-skip: hold der ellers var parkeret, men har et beskyttende
  *     abonnement (managerParking.selectActiveSubscriptionTeamIds)
  *   - genindplaceringer: parkerede hold hvis manager har tilmeldt sig igen, og
- *     hvilken pulje de lander i (teamProfileEngine.choosePoolForNewTeam — samme
- *     regel som et nyt hold, simuleret ét hold ad gangen)
+ *     hvilken pulje de lander i (comebackPlacement.pickReturningPool — #8967:
+ *     samme regel som sweepen, simuleret ét hold ad gangen)
  *   - forventet puljestørrelse: pladser optaget pr. pulje før og efter sweepen,
  *     FØR AI-fyldet eventuelt lukker huller (se rækkefølge-valget i PR #4592)
  *
@@ -33,11 +33,11 @@ import {
   selectTeamsToPark,
   selectTeamsToUnpark,
 } from '../lib/managerParking.js';
-import { choosePoolForNewTeam, NEW_TEAM_PLACEMENT_TEAM_COLUMNS } from '../lib/teamProfileEngine.js';
+import { pickReturningPool } from '../lib/comebackPlacement.js';
+import { PLACEMENT_TEAM_COLUMNS, loadBestRacedDivision } from '../lib/returningPlacement.js';
+import { countComebackSeniorRiders } from '../lib/comebackSquad.js';
 import { daysSinceLastSeen } from '../lib/managerActivity.js';
-import { MANAGER_ENTRY_DIVISION, POOL_TARGET_SIZE } from '../lib/economyConstants.js';
-import { isPoolRetired } from '../lib/aiTeamGenerator.js';
-import { isYouthSquad } from '../lib/squads.js';
+import { POOL_TARGET_SIZE } from '../lib/economyConstants.js';
 
 const wantJson = process.argv.includes('--json');
 
@@ -54,7 +54,7 @@ function mdTable(headers, rows) {
   ].join('\n');
 }
 
-// Samme "optager en plads"-regel som choosePoolForNewTeam (#4183): alt der ikke
+// Samme "optager en plads"-regel som placeringen (#4183): alt der ikke
 // er banken og ikke er markeret til fjernelse.
 function holdsSeat(team) {
   return team.is_bank !== true && team.pending_removal_at == null;
@@ -62,9 +62,10 @@ function holdsSeat(team) {
 
 /**
  * Ren simulering af sweepen på et øjebliksbillede. Eksporteret så den kan
- * testes uden DB.
+ * testes uden DB. returningInputs: teamId → { bestDivision, ownSeniorRiders }
+ * (#8967); mangler et hold, regnes det uden historik og uden egne ryttere.
  */
-export function simulateParkingSweep({ humanTeams, users, subscriptions, pools, seatTeams, now }) {
+export function simulateParkingSweep({ humanTeams, users, subscriptions, pools, seatTeams, now, returningInputs = new Map() }) {
   const activeSubscriptionTeamIds = selectActiveSubscriptionTeamIds(subscriptions, now);
   const wouldPark = selectTeamsToPark({ teams: humanTeams, users, now, activeSubscriptionTeamIds });
   const wouldParkIds = new Set(wouldPark.map((t) => t.id));
@@ -73,23 +74,24 @@ export function simulateParkingSweep({ humanTeams, users, subscriptions, pools, 
   const wouldUnpark = selectTeamsToUnpark({ teams: humanTeams });
 
   // Pladserne efter sweepen: parkering frigør, genindplacering optager — ét
-  // hold ad gangen, præcis som unparkSignedUpTeams (pickDivisionForNewTeam
-  // læser occupancy forfra før hvert hold).
+  // hold ad gangen, præcis som unparkSignedUpTeams (placeringen læser occupancy
+  // forfra før hvert hold).
   const simTeams = seatTeams.map((t) => ({ ...t }));
   const simById = new Map(simTeams.map((t) => [t.id, t]));
   for (const t of wouldPark) {
     const sim = simById.get(t.id);
     if (sim) sim.league_division_id = null;
   }
-  // Samme mål som pickDivisionForNewTeam: aktive seniorpuljer i entry-tieren. #6650: entry
-  // er D4, hvor E-H er pensioneret (#5642); ungdomspuljer deler tier (#5536).
-  const placementPools = pools.filter((p) => p.tier === MANAGER_ENTRY_DIVISION && !isPoolRetired(p) && !isYouthSquad(p.squad));
+  // #8967: samme regel som unparkTeam. pickReturningPool springer selv pensionerede
+  // puljer (#5642) og ungdomspuljer (#5536) over.
   const placements = [];
   for (const t of wouldUnpark) {
-    const choice = choosePoolForNewTeam({ pools: placementPools, teams: simTeams });
+    const inputs = returningInputs.get(t.id) ?? {};
+    const choice = pickReturningPool({ ...inputs, pools, teams: simTeams });
+    if (!choice) continue;
     const sim = simById.get(t.id);
-    if (sim) sim.league_division_id = choice.leagueDivisionId;
-    placements.push({ team: t, division: choice.division, leagueDivisionId: choice.leagueDivisionId });
+    if (sim) sim.league_division_id = choice.poolId;
+    placements.push({ team: t, division: choice.tier, leagueDivisionId: choice.poolId, reason: choice.reason });
   }
 
   const poolById = new Map(pools.map((p) => [p.id, p]));
@@ -139,10 +141,24 @@ async function main() {
   );
   // ALLE hold (også AI) — pladser tæller uanset hvem der sidder på dem.
   const seatTeams = await fetchAllRows(() =>
-    supabase.from('teams').select(`id, ${NEW_TEAM_PLACEMENT_TEAM_COLUMNS}`).order('id')
+    supabase.from('teams').select(PLACEMENT_TEAM_COLUMNS).order('id')
   );
 
-  const sim = simulateParkingSweep({ humanTeams, users, subscriptions, pools, seatTeams, now });
+  // #8967: bedste division + egne ryttere pr. tilmeldt parkeret hold. Sweepen tæller
+  // kun kontrakter der rækker ind i den modtagende sæson (aktiv sæson + 1).
+  const { data: activeSeason } = await supabase.from('seasons').select('number').eq('status', 'active').maybeSingle();
+  const receivingNumber = activeSeason?.number != null ? Number(activeSeason.number) + 1 : null;
+  const returningInputs = new Map();
+  for (const t of selectTeamsToUnpark({ teams: humanTeams })) {
+    returningInputs.set(t.id, {
+      bestDivision: await loadBestRacedDivision(supabase, t.id),
+      ownSeniorRiders: await countComebackSeniorRiders(supabase, {
+        teamId: t.id, seasonNumber: receivingNumber ?? 0, clearSignup: receivingNumber == null,
+      }),
+    });
+  }
+
+  const sim = simulateParkingSweep({ humanTeams, users, subscriptions, pools, seatTeams, now, returningInputs });
   const userById = new Map(users.map((u) => [u.id, u]));
   const poolLabel = (id) => (id == null ? '—' : sim.poolById.get(id)?.label ?? `(ukendt pulje ${id})`);
   const daysFor = (t) => {

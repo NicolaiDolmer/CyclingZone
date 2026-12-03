@@ -70,7 +70,7 @@ $Repo='NicolaiDolmer/CyclingZone'; $CodeRabbitNight=$false; $global:QueueRoot=${
 $script:head=${quote(HEAD)}; $script:liveCalls=0
 function Get-PrCheckSnapshot { [pscustomobject]@{
   required=@([pscustomobject]@{ name='ci'; bucket=${quote(required)} })
-  all=@([pscustomobject]@{ name='ci'; bucket=${quote(required)} }, [pscustomobject]@{ name='review-gate'; bucket=${quote(gateBucket)}; startedAt='2026-11-30T13:07:00Z'; event='pull_request_target' }) } }
+  all=@([pscustomobject]@{ name='ci'; bucket=${quote(required)} }, [pscustomobject]@{ name='review-gate'; bucket=${quote(gateBucket)}; startedAt='2026-11-30T13:07:00Z'; event='review-gate-status-verified' }) } }
 function Invoke-GhWithRetry { param([object[]]$GhArgs, [switch]$TolerateFailure)
   $joined = $GhArgs -join ' '
   if ($joined -match '--jq \\.headRefOid') { return $script:head }

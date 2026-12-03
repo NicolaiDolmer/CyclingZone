@@ -159,7 +159,7 @@
       "blocks": {
         "structure": {
           "title": "Estructura de divisiones",
-          "text": "Hay {divisions} divisiones. La División {minDivision} es la más alta; la División {maxDivision} es la más baja y ahí empiezan los equipos nuevos."
+          "text": "Hay {divisions} divisiones. La División {minDivision} es la más alta; la División {maxDivision} es la más baja. Los equipos nuevos empiezan en la División 3 o {maxDivision}, en el grupo con menos mánagers."
         },
         "promotion": {
           "title": "Ascensos y descensos",

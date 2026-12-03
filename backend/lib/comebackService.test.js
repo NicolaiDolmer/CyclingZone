@@ -1,4 +1,6 @@
 // #5643 · comebackService.returnParkedTeam: placering, pro rata sponsor, idempotens.
+// #8967: placeringen er bedste division + egne ryttere (resolveReturningPlacement);
+// testene her bruger den rigtige loader med en tæller for egne ryttere.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createFakeSupabase } from "./testUtils/fakeSupabase.js";
@@ -11,10 +13,11 @@ import {
   assignYouthGroupsForComebackTeam,
 } from "./comebackService.js";
 import { YOUTH_GROUP_TIER } from "./youthPoolAssignment.js";
+import { resolveReturningPlacement } from "./returningPlacement.js";
 
 // createFakeSupabase kender ikke PostgREST's .or(); withSeniorSquadScope bruger den til
 // senior-scopet (#5517). Her registreres kaldet og ignoreres, så puljefiltreringen testes
-// i pickComebackPool (som også selv springer ungdomspuljer over).
+// i pickReturningPool (som også selv springer ungdomspuljer over).
 function fakeDb(state) {
   const supabase = createFakeSupabase(state);
   const from = supabase.from.bind(supabase);
@@ -34,13 +37,16 @@ function fakeDb(state) {
 
 const SEASON = "season-4";
 const TEAM = "team-a";
+// Fast ur: testene må aldrig afhænge af maskinens tid (AGENTS.md, deterministiske tests).
+const FIXED_NOW = new Date("2026-10-12T08:00:00Z");
 const PARKED_AT = "2026-09-27T20:00:00+00:00";
 
 function aiTeam(id, poolId) {
   return { id, league_division_id: poolId, is_ai: true, is_bank: false, retired_at: null, pending_removal_at: null };
 }
 
-function baseState({ rank = 30, points = 1000, parkedAt = PARKED_AT, contract = true, extraFinance = [], extraRank = [] } = {}) {
+// `best` = bedste division holdet har kørt løb i (season_standings); null = ingen historik.
+function baseState({ best = 2, parkedAt = PARKED_AT, contract = true, extraFinance = [] } = {}) {
   return {
     seasons: [
       { id: SEASON, number: 4, status: "active", race_days_total: 140, race_days_completed: 35 },
@@ -52,6 +58,8 @@ function baseState({ rank = 30, points = 1000, parkedAt = PARKED_AT, contract = 
         parked_at: parkedAt, next_season_signup_at: "2026-09-26T10:00:00+00:00",
         league_division_id: null, division: 3, comeback_season_id: null,
       },
+      // 2A har ét menneskehold, så 2B (ingen) er målgruppen i Division 2.
+      { id: "human-2a", is_ai: false, is_bank: false, retired_at: null, pending_removal_at: null, league_division_id: 2 },
       aiTeam("ai-2a", 2),
       aiTeam("ai-3a-1", 3),
       aiTeam("ai-3a-2", 3),
@@ -63,9 +71,10 @@ function baseState({ rank = 30, points = 1000, parkedAt = PARKED_AT, contract = 
       { id: 3, tier: 2, pool_index: 1, label: "2B" },
       { id: 4, tier: 3, pool_index: 0, label: "3A" },
     ],
-    global_rank_mv: [
-      { team_id: TEAM, global_rank: rank, global_points: points },
-      ...extraRank,
+    season_standings: best == null ? [] : [
+      { team_id: TEAM, season_id: "season-3", division: best, races_completed: 12 },
+      // Et løb-løst ophold i Division 1 tæller ikke.
+      { team_id: TEAM, season_id: "season-2", division: 1, races_completed: 0 },
     ],
     sponsor_contracts: contract
       ? [{ id: "contract-a", team_id: TEAM, status: "active", sponsor_name: "Sponsor A", guaranteed_base: 400000 }]
@@ -79,7 +88,7 @@ function baseState({ rank = 30, points = 1000, parkedAt = PARKED_AT, contract = 
 const startableEverywhere = async () => ({ u23: 6, junior: 6 });
 
 function makeDeps(supabase, overrides = {}) {
-  const calls = { credit: [], ai: [], calendar: [], midSeason: [], errors: [] };
+  const calls = { credit: [], ai: [], calendar: [], midSeason: [], errors: [], placement: [] };
   const deps = {
     fillComebackSquadFn: async ({ team, season, returnedAt, placement }) => {
       const { data, error } = await supabase.from("teams").update({
@@ -95,6 +104,10 @@ function makeDeps(supabase, overrides = {}) {
       return data?.length ? { added: 8, seniorCount: 8 } : null;
     },
     readComebackSquadReceiptFn: async () => ({ added: 8, senior_count: 8 }),
+    resolvePlacementFn: (args) => {
+      calls.placement.push({ ...args, supabase: undefined });
+      return resolveReturningPlacement({ ...args, countOwnFn: async () => 8 });
+    },
     creditFn: async (client, { teamId, delta, payload }, opts) => {
       calls.credit.push({ teamId, delta, payload, opts });
       const rows = client.state.finance_transactions;
@@ -113,16 +126,18 @@ function makeDeps(supabase, overrides = {}) {
   return { deps, calls };
 }
 
-test("parkeret hold med rang 30 lander i D2-puljen med flest AI-pladser", async () => {
-  const supabase = fakeDb(baseState({ rank: 30 }));
+test("#8967: bedste division 2 → Division 2-gruppen med færrest menneskehold", async () => {
+  const supabase = fakeDb(baseState());
   const { deps, calls } = makeDeps(supabase);
 
-  const result = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
 
   assert.equal(result.returned, true);
   assert.equal(result.alreadyReturned, false);
   assert.equal(result.division, 2);
-  assert.equal(result.leagueDivisionId, 3, "2B har to AI-hold, 2A har ét");
+  assert.equal(result.leagueDivisionId, 3, "2B har ingen menneskehold, 2A har ét");
+  assert.deepEqual(calls.placement.map(({ teamId, seasonNumber, clearSignup }) => ({ teamId, seasonNumber, clearSignup })),
+    [{ teamId: TEAM, seasonNumber: 4, clearSignup: true }], "egne ryttere tælles for den aktive sæson, før opfyldningen");
   const team = supabase.state.teams.find((t) => t.id === TEAM);
   assert.equal(team.league_division_id, 3);
   assert.equal(team.division, 2);
@@ -138,7 +153,7 @@ test("pro rata sponsor: garanteret base × resterende andel af løbsdagene", asy
   const supabase = fakeDb(baseState());
   const { deps, calls } = makeDeps(supabase);
 
-  const result = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
 
   // 105 af 140 løbsdage tilbage → 75 % af den garanterede base.
   assert.equal(calls.credit.length, 1);
@@ -153,8 +168,8 @@ test("idempotens: to kald giver én betaling og én placering", async () => {
   const supabase = fakeDb(baseState());
   const { deps, calls } = makeDeps(supabase);
 
-  await returnParkedTeam({ supabase, teamId: TEAM, deps });
-  const second = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
+  const second = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
 
   assert.equal(second.alreadyReturned, true);
   assert.equal(second.division, 2);
@@ -171,7 +186,7 @@ test("ingen dobbelt sponsor: holdet fik allerede sæsonstartens sponsor", async 
   }));
   const { deps, calls } = makeDeps(supabase);
 
-  const result = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
 
   assert.equal(result.returned, true);
   assert.equal(calls.credit.length, 0);
@@ -185,7 +200,7 @@ test("ingen dobbelt sponsor: holdet fik allerede midt-sæson-sponsoren", async (
   }));
   const { deps, calls } = makeDeps(supabase);
 
-  await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
   assert.equal(calls.credit.length, 0);
 });
 
@@ -193,7 +208,7 @@ test("uden aktiv kontrakt: kontrakt og betaling som for et nyt hold", async () =
   const supabase = fakeDb(baseState({ contract: false }));
   const { deps, calls } = makeDeps(supabase);
 
-  const result = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
 
   assert.deepEqual(calls.midSeason, [TEAM]);
   assert.equal(calls.credit.length, 0);
@@ -206,33 +221,45 @@ test("sæsonen er slut: ingen sponsor, men holdet kommer tilbage", async () => {
   const supabase = fakeDb(state);
   const { deps, calls } = makeDeps(supabase);
 
-  const result = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
   assert.equal(result.returned, true);
   assert.equal(result.sponsor.skipped, "season_over");
   assert.equal(calls.credit.length, 0);
 });
 
-test("NULL-rang: rangeres på point blandt menneskehold", async () => {
-  const above = Array.from({ length: 80 }, (_, i) => ({ team_id: `h-${i}`, global_rank: i + 1, global_points: 5000 }));
-  const supabase = fakeDb(baseState({ rank: null, points: 900, extraRank: above }));
+test("#8967: uden løbshistorik → Division 3", async () => {
+  const supabase = fakeDb(baseState({ best: null }));
   const { deps } = makeDeps(supabase);
 
-  const result = await returnParkedTeam({ supabase, teamId: TEAM, deps });
-  assert.equal(result.rank, 81);
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
   assert.equal(result.tier, 3);
+  assert.equal(result.division, 3);
   assert.equal(result.leagueDivisionId, 4);
 });
 
-test("NULL-rang uden point går til bunden (D4)", async () => {
-  const state = baseState({ rank: null, points: 0 });
+test("#8967: bedste division 4 → mindst Division 3", async () => {
+  const supabase = fakeDb(baseState({ best: 4 }));
+  const { deps } = makeDeps(supabase);
+
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
+  assert.equal(result.division, 3);
+});
+
+test("ingen plads i Division 3 → én ned til Division 4", async () => {
+  const state = baseState({ best: 3 });
+  state.teams = state.teams.filter((t) => t.league_division_id !== 4);
+  for (let i = 0; i < 24; i += 1) {
+    state.teams.push({ id: `h3-${i}`, is_ai: false, is_bank: false, retired_at: null, pending_removal_at: null, league_division_id: 4 });
+  }
   state.league_divisions.push({ id: 5, tier: 4, pool_index: 0, label: "4A" });
   state.teams.push(aiTeam("ai-4b", 5));
   const supabase = fakeDb(state);
   const { deps } = makeDeps(supabase);
 
-  const result = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
   assert.equal(result.division, 4);
   assert.equal(result.leagueDivisionId, 5);
+  assert.equal(result.placementReason, "no_room_step_down");
 });
 
 test("ikke parkeret → ComebackError not_parked (409), intet ændres", async () => {
@@ -240,7 +267,7 @@ test("ikke parkeret → ComebackError not_parked (409), intet ændres", async ()
   const { deps, calls } = makeDeps(supabase);
 
   await assert.rejects(
-    () => returnParkedTeam({ supabase, teamId: TEAM, deps }),
+    () => returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps }),
     (err) => err instanceof ComebackError && err.code === "not_parked" && err.status === 409,
   );
   assert.equal(calls.credit.length, 0);
@@ -253,7 +280,7 @@ test("ingen aktiv sæson → no_active_season (409)", async () => {
   const { deps } = makeDeps(supabase);
 
   await assert.rejects(
-    () => returnParkedTeam({ supabase, teamId: TEAM, deps }),
+    () => returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps }),
     (err) => err instanceof ComebackError && err.code === "no_active_season",
   );
   assert.notEqual(supabase.state.teams.find((t) => t.id === TEAM).parked_at, null);
@@ -263,7 +290,7 @@ test("ukendt hold → team_not_found (404)", async () => {
   const supabase = fakeDb(baseState());
   const { deps } = makeDeps(supabase);
   await assert.rejects(
-    () => returnParkedTeam({ supabase, teamId: "ghost", deps }),
+    () => returnParkedTeam({ supabase, teamId: "ghost", now: FIXED_NOW, deps }),
     (err) => err instanceof ComebackError && err.status === 404,
   );
 });
@@ -278,13 +305,13 @@ test("en fejlet sponsor-udbetaling vælter ikke comebacket, og et nyt kald betal
     return realCredit(...args);
   };
 
-  const first = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const first = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
   assert.equal(first.returned, true);
   assert.equal(first.sponsor.paid, false);
   assert.equal(calls.errors.length, 1);
 
   fail = false;
-  const retry = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const retry = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
   assert.equal(retry.alreadyReturned, true);
   assert.equal(retry.sponsor.paid, true);
   assert.equal(supabase.state.finance_transactions.length, 1);
@@ -296,7 +323,7 @@ test("fejl i AI- eller kalender-opfølgning er ikke-fatal", async () => {
     reconcileAiTeamsFn: async () => { throw new Error("ai boom"); },
     reconcilePoolCalendarFn: async () => { throw new Error("cal boom"); },
   });
-  const result = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
   assert.equal(result.returned, true);
   assert.equal(result.followUp.aiReconcile.error, "ai boom");
   assert.equal(result.followUp.calendar.error, "cal boom");
@@ -333,11 +360,11 @@ function withYouthGroups(state) {
 }
 
 test("#5676 comeback: holdet overtager AI-holdets eksisterende u23- og junior-gruppe", async () => {
-  const { state, u23Pool, juniorPool } = withYouthGroups(baseState({ rank: 30 }));
+  const { state, u23Pool, juniorPool } = withYouthGroups(baseState());
   const supabase = fakeDb(state);
   const { deps } = makeDeps(supabase);
 
-  const result = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
 
   assert.equal(result.returned, true);
   const team = supabase.state.teams.find((t) => t.id === TEAM);
@@ -346,7 +373,7 @@ test("#5676 comeback: holdet overtager AI-holdets eksisterende u23- og junior-gr
 });
 
 test("#6667 comeback: en lukket (retired) ungdomsgruppe vælges aldrig", async () => {
-  const state = baseState({ rank: 30 });
+  const state = baseState();
   // Uden filteret ville den tomme, lukkede gruppe vinde (færrest hold, ingen AI i nogen af dem).
   const retired = { id: "u23-closed", squad: "u23", tier: YOUTH_GROUP_TIER, pool_index: 0, label: "U23 Group A", retired_at: "2026-10-23T15:00:00Z" };
   const active = { id: "u23-open", squad: "u23", tier: YOUTH_GROUP_TIER, pool_index: 1, label: "U23 Group B", retired_at: null };
@@ -355,7 +382,7 @@ test("#6667 comeback: en lukket (retired) ungdomsgruppe vælges aldrig", async (
   const supabase = fakeDb(state);
   const { deps } = makeDeps(supabase);
 
-  const result = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
 
   assert.equal(result.returned, true);
   const team = supabase.state.teams.find((t) => t.id === TEAM);
@@ -363,14 +390,14 @@ test("#6667 comeback: en lukket (retired) ungdomsgruppe vælges aldrig", async (
 });
 
 test("#5676 comeback: rører ALDRIG et hold der allerede har en ungdomsgruppe (idempotent)", async () => {
-  const { state, juniorPool } = withYouthGroups(baseState({ rank: 30 }));
+  const { state, juniorPool } = withYouthGroups(baseState());
   const otherU23Pool = { id: "u23-b", squad: "u23", tier: YOUTH_GROUP_TIER, pool_index: 1, label: "U23 Group B" };
   state.league_divisions.push(otherU23Pool);
   state.teams.find((t) => t.id === TEAM).u23_league_division_id = otherU23Pool.id;
   const supabase = fakeDb(state);
   const { deps } = makeDeps(supabase);
 
-  const result = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
 
   assert.equal(result.returned, true);
   const team = supabase.state.teams.find((t) => t.id === TEAM);
@@ -379,13 +406,13 @@ test("#5676 comeback: rører ALDRIG et hold der allerede har en ungdomsgruppe (i
 });
 
 test("#5676 comeback: en genoptagelse (allerede vendt tilbage i sæsonen) forsøger også ungdomsgruppe-placering", async () => {
-  const { state, u23Pool, juniorPool } = withYouthGroups(baseState({ rank: 30 }));
+  const { state, u23Pool, juniorPool } = withYouthGroups(baseState());
   const supabase = fakeDb(state);
   const { deps } = makeDeps(supabase);
 
-  await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
   // Andet kald rammer alreadyReturned-grenen (holdet er ikke længere parkeret).
-  const second = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const second = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
 
   assert.equal(second.alreadyReturned, true);
   const team = supabase.state.teams.find((t) => t.id === TEAM);
@@ -394,10 +421,10 @@ test("#5676 comeback: en genoptagelse (allerede vendt tilbage i sæsonen) forsø
 });
 
 test("#5676 comeback: ingen ungdomsgrupper seedet endnu → ikke-fatal, comebacket lykkes stadig", async () => {
-  const supabase = fakeDb(baseState({ rank: 30 }));
+  const supabase = fakeDb(baseState());
   const { deps } = makeDeps(supabase);
 
-  const result = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
 
   assert.equal(result.returned, true);
   const team = supabase.state.teams.find((t) => t.id === TEAM);
@@ -406,7 +433,7 @@ test("#5676 comeback: ingen ungdomsgrupper seedet endnu → ikke-fatal, comeback
 });
 
 test("#6773 comeback: holdet får et mandat for den aktive sæson, også i genoptagelses-grenen", async () => {
-  const supabase = fakeDb(baseState({ rank: 30 }));
+  const supabase = fakeDb(baseState());
   const mandateCalls = [];
   const { deps } = makeDeps(supabase, {
     ensureReturningMandateFn: async (client, args) => { assert.equal(client, supabase); mandateCalls.push(args.teamId + ":" + args.seasonNumber); return {}; },
@@ -422,13 +449,13 @@ test("#6773 comeback: holdet får et mandat for den aktive sæson, også i genop
 });
 
 test("#5676 assignYouthGroupsForComebackTeam: fejl er ikke-fatal for selve comebacket", async () => {
-  const { state } = withYouthGroups(baseState({ rank: 30 }));
+  const { state } = withYouthGroups(baseState());
   const supabase = fakeDb(state);
   const { deps, calls } = makeDeps(supabase, {
     assignYouthGroupsFn: async () => { throw new Error("youth boom"); },
   });
 
-  const result = await returnParkedTeam({ supabase, teamId: TEAM, deps });
+  const result = await returnParkedTeam({ supabase, teamId: TEAM, now: FIXED_NOW, deps });
 
   assert.equal(result.returned, true);
   assert.ok(calls.errors.some((e) => e.message === "youth boom"));

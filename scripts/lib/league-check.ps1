@@ -12,13 +12,15 @@ function Get-LeagueCheckExitCode {
 # GitHubs nul-dato, er endnu ikke startet og regnes som nyest). Rod, skippet og
 # MANGLENDE check = stop (1): en PR uden gate-koersel har intet review-bevis.
 # Afventer = vent (8).
-# Kun checks fra event pull_request_target taeller (Codex-fund #6657): dér kommer
-# YAML'en fra main. Et job med samme navn i en PR-styret workflow (pull_request)
-# kan ikke efterligne gaten. Inputtet er `gh pr checks --json name,bucket,startedAt,event`.
+# Kun den raekke scripts/lib/pr-checks.mjs har efterproevet taeller (#9055, Codex-fund #6657):
+# commit-statussen `review-gate` skrevet af mains workflow_run-koersel, hvis gate-job hedder
+# `review-gate PR#<N> <HEAD>` (review-gate.mjs readTrustedGateStatus). Event-feltet er da
+# 'review-gate-status-verified', som intet GitHub-event hedder; et raat check med samme navn fra en
+# PR-styret workflow kan derfor ikke efterligne gaten. Inputtet er pr-checks.mjs' `all`-liste.
 function Test-TrustedReviewGateCheck($Check) {
   if ($Check.name -ne 'review-gate') { return $false }
   $eventProp = $Check.PSObject.Properties['event']
-  return [bool]($eventProp -and $eventProp.Value -eq 'pull_request_target')
+  return [bool]($eventProp -and $eventProp.Value -eq 'review-gate-status-verified')
 }
 
 function Get-ReviewGateCheckExitCode {

@@ -7,6 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { TRUSTED_GATE_EVENT } from './review-gate.mjs';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -49,7 +50,7 @@ import {
 const HEAD = 'a'.repeat(40);
 const OWNER = 'NicolaiDolmer';
 const GREEN_REQUIRED = [{ name: 'backend-tests', bucket: 'pass' }, { name: 'gitleaks', bucket: 'pass' }];
-const GREEN_ALL = [{ name: 'review-gate', bucket: 'pass', event: 'pull_request_target', startedAt: '2026-11-04T10:00:00Z' }];
+const GREEN_ALL = [{ name: 'review-gate', bucket: 'pass', event: 'review-gate-status-verified', startedAt: '2026-11-04T10:00:00Z' }];
 const STANDING = { category: 'c', label: '(c) Dependabot/docs/CI-hooks-test', reason: 'docs uden spillertekst', ownerGo: false };
 const OWNER_GO = { category: 'ejer-go', label: 'kraever ejer-go', reason: 'UI: frontend/src/x.jsx', ownerGo: true };
 
@@ -78,22 +79,27 @@ describe('requiredChecksStatus', () => {
 });
 
 describe('reviewGateStatus', () => {
-  it('kun pull_request_target taeller', () => {
+  it('kun den efterproevede status taeller (#9055); raa checks og gamle pull_request_target-raekker afvises', () => {
     assert.equal(reviewGateStatus([{ name: 'review-gate', bucket: 'pass', event: 'pull_request' }]).green, false);
+    assert.equal(reviewGateStatus([{ name: 'review-gate', bucket: 'pass', event: 'pull_request_target' }]).green, false);
+    assert.equal(reviewGateStatus([{ name: 'review-gate', bucket: 'pass', event: '' }]).green, false);
+    assert.equal(reviewGateStatus([{ name: 'review-gate', bucket: 'pass', event: TRUSTED_GATE_EVENT }]).green, true);
+    assert.match(reviewGateStatus([{ name: 'review-gate', bucket: 'fail', event: TRUSTED_GATE_EVENT, reason: 'review-gate-status ikke betroet (x)' }]).reason, /ikke betroet/);
+    assert.match(reviewGateStatus([]).reason, /intet betroet review-gate/);
     assert.equal(reviewGateStatus([]).green, false);
   });
   it('nyeste koersel afgoer', () => {
     const runs = [
-      { name: 'review-gate', bucket: 'pass', event: 'pull_request_target', startedAt: '2026-11-04T09:00:00Z' },
-      { name: 'review-gate', bucket: 'fail', event: 'pull_request_target', startedAt: '2026-11-04T10:00:00Z' },
+      { name: 'review-gate', bucket: 'pass', event: 'review-gate-status-verified', startedAt: '2026-11-04T09:00:00Z' },
+      { name: 'review-gate', bucket: 'fail', event: 'review-gate-status-verified', startedAt: '2026-11-04T10:00:00Z' },
     ];
     assert.equal(reviewGateStatus(runs).green, false);
     assert.equal(reviewGateStatus([runs[1], { ...runs[0], startedAt: '2026-11-04T11:00:00Z' }]).green, true);
   });
   it('en koersel uden starttid regnes som nyest (som league-check.ps1)', () => {
     const runs = [
-      { name: 'review-gate', bucket: 'pass', event: 'pull_request_target', startedAt: '2026-11-04T10:00:00Z' },
-      { name: 'review-gate', bucket: 'pending', event: 'pull_request_target', startedAt: '0001-01-01T00:00:00Z' },
+      { name: 'review-gate', bucket: 'pass', event: 'review-gate-status-verified', startedAt: '2026-11-04T10:00:00Z' },
+      { name: 'review-gate', bucket: 'pending', event: 'review-gate-status-verified', startedAt: '0001-01-01T00:00:00Z' },
     ];
     assert.match(reviewGateStatus(runs).reason, /afventer/);
   });
@@ -511,7 +517,7 @@ describe('merge-vagt: klassifikation (guardFindings)', () => {
     const red = one(guardEval({}, { requiredChecks: [{ name: 'backend-tests', bucket: 'fail' }] }))[0];
     assert.equal(red.reason, REASON.RED);
     assert.match(red.detail, /backend-tests/);
-    const review = [{ name: 'review-gate', bucket: 'fail', event: 'pull_request_target', startedAt: '2026-11-20T10:00:00Z' }];
+    const review = [{ name: 'review-gate', bucket: 'fail', event: 'review-gate-status-verified', startedAt: '2026-11-20T10:00:00Z' }];
     assert.equal(one(guardEval({}, { allChecks: review }))[0].reason, REASON.REVIEW);
     assert.equal(one(guardEval({ mergeable: 'CONFLICTING' }))[0].reason, REASON.CONFLICT);
     assert.equal(one(guardEval({ isDraft: true }))[0].reason, REASON.DRAFT);
@@ -579,7 +585,7 @@ describe('merge-vagt: taeller, nulstilling og alerts', () => {
     assert.deepEqual(s2.alerts, []);
   });
   it('review-gate i koe er "afventer", ikke "review mangler"', () => {
-    const queued = [{ name: 'review-gate', bucket: 'pending', event: 'pull_request_target', startedAt: '2026-11-20T10:00:00Z' }];
+    const queued = [{ name: 'review-gate', bucket: 'pending', event: 'review-gate-status-verified', startedAt: '2026-11-20T10:00:00Z' }];
     const [f] = guardFindings({ evaluations: [guardEval({}, { allChecks: queued })], now: GUARD_NOW });
     assert.equal(f.reason, REASON.PENDING);
   });
@@ -833,7 +839,7 @@ describe('#7654 decideCodexRerequest', () => {
 
 describe('#7654 codexReviewCandidates', () => {
   const marker = { comments: [markerComment(HEAD)] };
-  const notReady = (overrides = {}, ctx = {}) => evalWith(overrides, { allChecks: [{ name: 'review-gate', bucket: 'fail', event: 'pull_request_target', startedAt: '2026-11-04T10:00:00Z' }], ...ctx });
+  const notReady = (overrides = {}, ctx = {}) => evalWith(overrides, { allChecks: [{ name: 'review-gate', bucket: 'fail', event: 'review-gate-status-verified', startedAt: '2026-11-04T10:00:00Z' }], ...ctx });
   const numbers = (evs) => codexReviewCandidates(evs).map((e) => e.number);
 
   it('evaluatePr bevarer kategorien, naar review-gaten er roed (forudsaetning for lavrisiko-udvaelgelsen)', () => {
@@ -892,7 +898,7 @@ function fakeReviewGh(prs) {
 }
 
 describe('#7654 requestStaleCodexReviews (gh injiceret)', () => {
-  const stale = (n, overrides = {}) => evalWith({ number: n, ...overrides }, { allChecks: [{ name: 'review-gate', bucket: 'fail', event: 'pull_request_target', startedAt: '2026-11-04T10:00:00Z' }] });
+  const stale = (n, overrides = {}) => evalWith({ number: n, ...overrides }, { allChecks: [{ name: 'review-gate', bucket: 'fail', event: 'review-gate-status-verified', startedAt: '2026-11-04T10:00:00Z' }] });
 
   it('stale review: skriver EN @codex review, logger linjen, og flytter aldrig en markoer', () => {
     const f = fakeReviewGh({ 10: { comments: [codexSummary(OLD_HEAD), markerComment(OLD)] } });
@@ -1001,6 +1007,7 @@ it('admits REST mergeable true only for the same open PR head and base', () => {
   const delays = [];
   const result = evaluateOne(candidate, {repo:'o/r', ownerLogin:OWNER, pause:ms=>delays.push(ms), gh:{json(args) {
     if (args[0] === 'pr') return [];
+    if (/\/statuses\?/.test(args.at(-1))) return [[]]; // #9055: ingen review-gate-status paa HEAD
     return {state:'open', head:{sha:HEAD}, base:{ref:'main'}, mergeable:true};
   }}});
   assert.match(result.reason, /^checks:/);

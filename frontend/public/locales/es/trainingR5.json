@@ -160,10 +160,12 @@
       "remove": "Eliminar la sesión {n}",
       "add": "Añadir sesión",
       "jump": "Ir a la sesión",
+      "startsHere": "Empieza aquí",
       "keepPlace": "Mantener la posición actual",
       "restart": "Empezar en la sesión 1",
       "preview": "Semana del ciclista",
       "nextWeek": "La próxima semana empieza en la sesión {n}",
+      "previewSaved": "Muestra tu plan guardado. Guarda para ver la semana con tus cambios.",
       "race": "Carrera",
       "pickRider": "Elige un ciclista o un grupo para definir una rotación.",
       "copyBody": "Cada ciclista conserva su posición si la rotación tiene la misma duración. Si cambia la duración, vuelve a la sesión 1."

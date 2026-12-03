@@ -142,7 +142,9 @@ export const MAX_DIVISION = 4;
 // og spredes jævnt på dens aktive puljer (færrest rigtige managere først). Fra #1688
 // (22/6) var entry div 3, men S4-pyramiden 1/2/4/4 (#5642) fyldte alle D3-puljer med AI,
 // så D3 altid var mættet og hver tilmelding siden 28/9 faldt igennem til D4 alligevel.
-// Konstanten siger nu det, placeringen reelt gør.
+// #8967 (ejer 1/12): nye managere lander nu i Division 3 ELLER 4 efter færrest
+// menneskehold (comebackPlacement.pickNewManagerPool). Konstanten er kun fallback-
+// divisionen, når der slet ingen aktive puljer findes, og beta-reset-målet.
 export const MANAGER_ENTRY_DIVISION = MAX_DIVISION;
 
 // Mål-antal "rigtige" hold pr. division for fyld-fra-toppen (#962). Kun aktive,

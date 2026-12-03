@@ -3,7 +3,9 @@ name: Auto-add to project
 on:
   issues:
     types: [opened, reopened, transferred]
-  pull_request_target:
+  # pull_request (ikke pull_request_target, som GitHub blokerer i offentlige repos fra 2/12-2026, #9055):
+  # samme-repo-branches faar secrets; fork-PR'er og Dependabot faar dem ikke og springes over.
+  pull_request:
     types: [opened, reopened, ready_for_review]
 
 permissions:
@@ -13,7 +15,10 @@ jobs:
   add-to-project:
     name: Add to CyclingZone Roadmap
     runs-on: ubuntu-latest
-    if: github.event_name == 'issues' || github.event.pull_request.user.login != 'dependabot[bot]'
+    if: >-
+      github.event_name == 'issues' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.user.login != 'dependabot[bot]')
     steps:
       # Bekvemmeligheds-automation, IKKE en korrektheds-gate: den spejler nye issues/PR'er
       # over på roadmap-boardet. Den er bevidst `continue-on-error`, fordi et udløbet

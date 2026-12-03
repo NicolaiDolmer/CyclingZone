@@ -55,7 +55,7 @@
     "balance": "Balance",
     "balanceTooltip": "Til rådighed er det, du kan bruge, når der er taget højde for dine førende bud og aktive autobud.",
     "division": "Division {division}",
-    "divisionTooltip": "Dit ligatrin. Division 1 er øverste niveau, Division 4 er startniveauet.",
+    "divisionTooltip": "Dit ligatrin. Division 1 er øverste niveau, Division 4 er nederste niveau.",
     "onlineNow": "{count} online nu",
     "joinDiscord": "Join Discord"
   },

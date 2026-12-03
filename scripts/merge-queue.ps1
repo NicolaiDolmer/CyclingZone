@@ -243,7 +243,7 @@ function Get-PrPlanEntry([int]$number) {
       }
       $checksExit = $(if ($leagueCode -eq 1 -or $gateCode -eq 1) { 1 } elseif ($leagueCode -eq 8 -or $gateCode -eq 8) { 8 } else { 0 })
       if (-not $CodeRabbitNight -and @($allChecks | Where-Object { Test-TrustedReviewGateCheck $_ }).Count -eq 0) {
-        Write-Host "      (PR #${number}: intet review-gate-check fra pull_request_target - push et commit eller skift en label for at starte det, #6654)" -ForegroundColor DarkYellow
+        Write-Host "      (PR #${number}: intet betroet review-gate paa HEAD - push et commit, skift en label eller koer node scripts/review-gate.mjs refresh --pr ${number}, #9055)" -ForegroundColor DarkYellow
       }
     } catch { $checksExit = 1 }
   }
