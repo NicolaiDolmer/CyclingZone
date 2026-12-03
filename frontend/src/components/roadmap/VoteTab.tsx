@@ -2,6 +2,7 @@
 // som i dag, men i to trin (ejer 4/10): først kun "Good idea?"; når den er
 // valgt, eller der allerede er en stemme, folder "Important to you?" ud. Kun
 // rækken selv vokser. Stemmen gemmes, når begge er valgt (buildVotePayload).
+import { CommunityIdeaDetails } from "./PlayerIdeas.tsx";
 import { useState, type ChangeEvent } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -114,6 +115,7 @@ export default function VoteTab(props: VoteTabProps) {
                 <li key={item.id} id={roadmapRowId(item.id)} className={`${ROW} flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4`}>
                   <div className="flex-1 min-w-0">
                     <RowTitle isNew={props.isNew(item)} newLabel={t("labels.new")}>{localTitle(item, i18n.language)}</RowTitle>
+                    <CommunityIdeaDetails itemId={item.id} />
                     <RowMeta>{itemCategoryTitle(item, i18n.language)}</RowMeta>
                   </div>
                   {props.canVote && (

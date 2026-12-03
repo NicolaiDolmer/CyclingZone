@@ -46,6 +46,10 @@ export function resolveNotificationLink(notification, fallbackLink) {
   const n = notification || {};
   const meta = n.metadata || {};
 
+  if (n.type === "admin_notice" && meta.communityIdeaAction === "review_revision") {
+    return "/roadmap?tab=vote&myIdeas=1";
+  }
+
   if (TRANSFER_DECISION_TYPES.has(n.type)) {
     return fallbackLink ?? null;
   }

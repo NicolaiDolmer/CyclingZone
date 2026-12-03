@@ -195,3 +195,55 @@ test("en andens claim ældre end vinduet lukker punktet; præcis på grænsen t�
   assert.equal(store.state.items[0].done, true);
 });
 
+
+test("the sweep only opens approved shipments whose inbox delivery is still pending", async () => {
+  const card = { status: "shipped", approved: true, delivery_notified_at: null };
+  const rows = [
+    { ...card, id: "legacy-shipped" },
+    { ...card, id: "hidden", approved: false },
+    { ...card, id: "beta", status: "in_progress" },
+    { ...card, id: "already-handled", delivery_notified_at: NOW.toISOString() },
+  ];
+  const supabase = {
+    from(table) {
+      assert.equal(table, "roadmap_items");
+      let matching = rows;
+      return {
+        select() { return this; },
+        eq(column, value) {
+          matching = matching.filter(row => row[column] === value);
+          return this;
+        },
+        is(column, value) {
+          assert.equal(value, null);
+          return this.eq(column, value);
+        },
+        order() { return this; },
+        limit(count) { return { data: matching.slice(0, count), error: null }; },
+      };
+    },
+  };
+  const open = await defaultRoadmapDeliveredStore.listOpenItems({ supabase, limit: 10 });
+  assert.deepEqual(open.map(row => row.id), ["legacy-shipped"]);
+});
+
+test("the local draft drains the frozen LIVE recipients on the existing tick", async () => {
+  const store = makeStore({ items: [] });
+  const calls = [];
+  const supabase = { rpc: async name => { calls.push(name); return { data: 2, error: null }; } };
+  assert.equal((await runRoadmapDeliveredNotify({ supabase, now: NOW, store, retryLocalIdeas: false })).sent, 0);
+  assert.deepEqual(calls, []);
+  assert.equal((await runRoadmapDeliveredNotify({ supabase, now: NOW, store, retryLocalIdeas: true })).sent, 2);
+  assert.deepEqual(calls, ["player_ideas_retry_live"]);
+});
+
+test("an unavailable local retry RPC leaves the ordinary high-voter sweep operational", async () => {
+  const supabase = { rpc: async () => ({ error: new Error("local migration pending") }) };
+  const store = makeStore({ items: [ITEM], voters: { "item-1": ["u1"] } });
+  const sent = [];
+  const result = await runRoadmapDeliveredNotify({
+    supabase, now: NOW, store, retryLocalIdeas: true, notify: async ({ userId }) => sent.push(userId),
+  });
+  assert.deepEqual(sent, ["u1"]);
+  assert.equal(result.failed, 1);
+});

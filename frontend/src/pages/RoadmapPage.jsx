@@ -59,6 +59,7 @@ import BetaTab from "../components/roadmap/BetaTab.tsx";
 import VoteTab from "../components/roadmap/VoteTab.tsx";
 import KnownIssuesTab from "../components/roadmap/KnownIssuesTab.tsx";
 import DoneTab from "../components/roadmap/DoneTab.tsx";
+import { PlayerIdeasProvider, PlayerIdeasPanel } from "../components/roadmap/PlayerIdeas.tsx";
 import SearchResults from "../components/roadmap/SearchResults.tsx";
 
 // Feedback-fladen (samme modal som sidebarens "Kontakt") til Known issues'
@@ -387,6 +388,7 @@ export default function RoadmapPage({ isGuest }) {
   );
 
   return (
+    <PlayerIdeasProvider userId={userId}>
     <div className="max-w-4xl mx-auto">
       <PageHeader
         title={t("page.title")}
@@ -405,6 +407,8 @@ export default function RoadmapPage({ isGuest }) {
           </div>
         ) : null}
       />
+
+      <PlayerIdeasPanel items={items ?? []} openMine={searchParams.get("myIdeas") === "1"} />
 
       {!canVote && (isGuest || !loading) && (
         <p className={`mb-4 text-cz-2 text-sm${loading ? " invisible" : ""}`}>
@@ -531,5 +535,6 @@ export default function RoadmapPage({ isGuest }) {
         </Suspense>
       )}
     </div>
+    </PlayerIdeasProvider>
   );
 }

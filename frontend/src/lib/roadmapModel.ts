@@ -440,6 +440,27 @@ export function searchRoadmap(
   return hits.sort((a, b) => WHERE_ORDER.indexOf(a.where) - WHERE_ORDER.indexOf(b.where));
 }
 
+/** Similar public cards reuse the cross-tab search. Prefer the complete phrase,
+ * then cards that share the most distinct words with the proposed English title. */
+export function similarPublicIdeas(title: string, items: RoadmapItem[]): SearchHit[] {
+  const phrase = normalizeSearch(title);
+  if (phrase.length < SEARCH_MIN_CHARS) return [];
+  const publicItems = items.filter(item => item.approved && resolveRoadmapCategory(item) !== "growth");
+  const words = new Set(phrase.match(/[\p{L}\p{N}]+/gu) ?? []);
+  const common = new Set(["the", "and", "for", "with", "that", "from", "this", "into"]);
+  const ranked = new Map<string, { hit: SearchHit; score: number }>();
+  for (const hit of searchRoadmap(phrase, publicItems, [])) {
+    ranked.set(hit.id, { hit, score: words.size + 1 });
+  }
+  for (const word of words) {
+    if (word.length < 3 || common.has(word)) continue;
+    for (const hit of searchRoadmap(word, publicItems, [])) {
+      ranked.set(hit.id, { hit, score: (ranked.get(hit.id)?.score ?? 0) + 1 });
+    }
+  }
+  return [...ranked.values()].sort((a, b) => b.score - a.score).slice(0, 5).map(row => row.hit);
+}
+
 // ── Et hit åbnes: punktet skal stå synligt på sin fane (Codex-fund, #7668) ──
 
 /** Det hit spilleren trykkede på. nonce skifter ved hvert tryk, også på samme punkt. */

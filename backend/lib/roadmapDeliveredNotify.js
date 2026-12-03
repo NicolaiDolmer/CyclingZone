@@ -133,7 +133,7 @@ export const defaultRoadmapDeliveredStore = Object.freeze({
  * Behandl leverede punkter der endnu ikke er meldt ud.
  *
  * @param {{ supabase: object, now?: Date, notify?: typeof notifyUserWithKeys,
- *           store?: typeof defaultRoadmapDeliveredStore, limit?: number }} args
+ *           store?: typeof defaultRoadmapDeliveredStore, limit?: number, retryLocalIdeas?: boolean }} args
  */
 export async function runRoadmapDeliveredNotify({
   supabase,
@@ -141,9 +141,22 @@ export async function runRoadmapDeliveredNotify({
   notify = notifyUserWithKeys,
   store = defaultRoadmapDeliveredStore,
   limit = ROADMAP_DELIVERED_ITEMS_PER_TICK,
+  retryLocalIdeas = process.env.NODE_ENV === "development" && process.env.LOCAL_PLAYER_IDEAS_DRAFT === "true",
 }) {
   const nowIso = now.toISOString();
   const result = { items: 0, sent: 0, skipped: 0, failed: 0, pending: false };
+
+  // Local-only proposal. Piggyback on this tick so no additional timer is needed.
+  if (retryLocalIdeas) {
+    try {
+      const { data, error } = await supabase.rpc("player_ideas_retry_live");
+      if (error) throw error;
+      result.sent += Number(data);
+    } catch (error) {
+      result.failed += 1;
+      captureException(error, { tags: { flow: "notifications", stage: "local-ideas-live-retry" } });
+    }
+  }
 
   let items;
   try {

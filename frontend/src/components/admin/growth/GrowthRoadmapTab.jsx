@@ -33,6 +33,7 @@ import {
   CHART_SCOPES, UNKNOWN_DIVISION, categoryPoints, chartRows, filterVotes, itemPoints, mergeCategories, mergeSecondaryRows, parseVotePayload,
   plottable, voterDivisions, withMinVotes, CHART_MIN_VOTES, votesForItems, distinctVoters, categoryOf, horizonLabel, validRoadmapPlan, ROADMAP_CATEGORIES, totalScore,
 } from "../../../lib/roadmapAdminModel.ts";
+import PlayerIdeaReview from "./PlayerIdeaReview.tsx";
 import RoadmapAdminChart from "./RoadmapAdminChart.tsx";
 import {
   AREA_LABELS, FLAG_STAGE_LABELS, ISSUE_STATUS_LABELS, STATUS_LABELS,
@@ -788,6 +789,10 @@ export default function GrowthRoadmapTab() {
           </Button>
         </div>
       </div>
+
+      {import.meta.env.DEV && import.meta.env.VITE_LOCAL_PLAYER_IDEAS === "true" && (
+        <PlayerIdeaReview cards={baseRows} flags={flags} onRoadmapChange={load} />
+      )}
 
       {loadError && (
         <ErrorState
