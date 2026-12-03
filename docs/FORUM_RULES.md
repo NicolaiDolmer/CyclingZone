@@ -43,7 +43,7 @@ Normal benchmark for skrivende deltagere i et community er 1-9 %. Forummet lå a
 | Tabel | Rolle | RLS |
 |---|---|---|
 | `forum_posts`, `forum_replies` | tråde og svar, soft delete via `deleted_at` | backend-only skrivning, deny for klienten |
-| `forum_thread_reads` | "sidst læst" pr. (bruger, tråd). Ulæst = `coalesce(last_reply_at, created_at) > last_read_at`, eller ingen række | bruger ser/skriver **kun egne rækker** (`user_id = auth.uid()`) |
+| `forum_thread_reads` | "sidst læst" pr. (bruger, tråd). Ulæst = `coalesce(last_reply_at, created_at)` er nyere end gulvet = `max(last_read_at, kontoens created_at)`; ingen række betyder kun kontoens oprettelse som gulv, så alt fra før kontoen er læst (#8968) | bruger ser/skriver **kun egne rækker** (`user_id = auth.uid()`) |
 | `forum_reactions` | opbakning, én pr. bruger pr. mål, toggle | som `forum_thread_reads` |
 | `forum_poll_options`, `forum_poll_votes` | afstemninger, kun admin kan oprette | — |
 | `forum_reports` | rapportering + moderation-indbakke | — |
