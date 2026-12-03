@@ -52,6 +52,13 @@
     }
   },
   "sidebar": {
+    "searchLabel": "Rechercher des coureurs et des équipes",
+    "searchSubmit": "Rechercher",
+    "searchEmpty": "Aucun coureur ni aucune équipe trouvés.",
+    "searchError": "Recherche indisponible.",
+    "searchFound": "{count} résultats",
+    "searchRider": "Coureur",
+    "searchTeam": "Équipe",
     "balance": "Solde",
     "balanceTooltip": "Ton solde disponible est ce que tu peux dépenser après avoir déduit les montants bloqués par tes meilleures offres et tes enchères automatiques actives.",
     "division": "Division {division}",

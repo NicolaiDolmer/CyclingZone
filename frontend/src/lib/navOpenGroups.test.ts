@@ -62,3 +62,27 @@ test("et lager hvis selve opslaget kaster (SecurityError) vælter ikke menuen", 
   assert.deepEqual(readOpenGroups(), {});
   assert.doesNotThrow(() => writeOpenGroups({ marked: true }));
 });
+
+// #9007: Planlægning flyttes ind i Klubhus under Juniorhold (ejer 3/12).
+test("Planlægning står i Klubhus lige under Juniorhold og har tæller", async () => {
+  const { movePlanningIntoClubhouse } = await import("./navOpenGroups.ts");
+  const groups = [
+    { key: "klubhus", items: [{ to: "/dashboard" }, { to: "/team" }, { to: "/squads/u23" }, { to: "/squads/junior" }, { to: "/training" }] },
+    { key: "planlaegning", items: [{ to: "/planning", dot: true }] },
+    { key: "marked", items: [{ to: "/riders" }] },
+  ];
+  const out = movePlanningIntoClubhouse(groups);
+  assert.deepEqual(out.map((g) => g.key), ["klubhus", "marked"]);
+  assert.deepEqual(out[0].items.map((i) => i.to), ["/dashboard", "/team", "/squads/u23", "/squads/junior", "/planning", "/training"]);
+  assert.equal((out[0].items[4] as { badge?: boolean }).badge, true);
+  assert.equal(groups.length, 3, "input ændres ikke");
+});
+
+test("uden ungdomshold står Planlægning under Mit hold", async () => {
+  const { movePlanningIntoClubhouse } = await import("./navOpenGroups.ts");
+  const out = movePlanningIntoClubhouse([
+    { key: "klubhus", items: [{ to: "/dashboard" }, { to: "/team" }, { to: "/training" }] },
+    { key: "planlaegning", items: [{ to: "/planning" }] },
+  ]);
+  assert.deepEqual(out[0].items.map((i) => i.to), ["/dashboard", "/team", "/planning", "/training"]);
+});

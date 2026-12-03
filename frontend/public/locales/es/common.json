@@ -52,6 +52,13 @@
     }
   },
   "sidebar": {
+    "searchLabel": "Buscar ciclistas y equipos",
+    "searchSubmit": "Buscar",
+    "searchEmpty": "No se encontraron ciclistas ni equipos.",
+    "searchError": "Búsqueda no disponible.",
+    "searchFound": "{count} resultados",
+    "searchRider": "Ciclista",
+    "searchTeam": "Equipo",
     "balance": "Saldo",
     "balanceTooltip": "Tu saldo disponible es lo que puedes gastar tras descontar lo que tienes bloqueado en las pujas que lideras y en las pujas automáticas activas.",
     "division": "División {division}",

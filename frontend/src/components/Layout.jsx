@@ -27,9 +27,10 @@ import DiscordJoinLink from "./DiscordJoinLink";
 import {
   MenuIcon, BellIcon, ChevronDownIcon, ChevronLeftIcon,
   // #8816: ét stroke-ikon pr. menupunkt (navIconFor nedenfor)
-  BikeIcon, InboxIcon, MessageIcon, TeamIcon, JerseyIcon, StopwatchIcon, CoinIcon, StarIcon,
-  ClipboardIcon, BriefcaseIcon, EyeIcon, FlagIcon, CalendarIcon, SearchIcon, GavelIcon,
-  ExchangeIcon, TagIcon, HeartIcon, PlayIcon, PodiumIcon, TrophyIcon, ChartLineIcon, UserIcon,
+  DashboardIcon, CyclingHelmetIcon, WalletIcon, AcademyIcon, ClubIcon,
+  InboxIcon, MessageIcon, TeamIcon, JerseyIcon, StopwatchIcon, StarIcon,
+  ClipboardIcon, BriefcaseIcon, EyeIcon, CalendarIcon, SearchIcon, GavelIcon,
+  ExchangeIcon, TagIcon, PlayIcon, PodiumIcon, TrophyIcon, ChartLineIcon, UserIcon,
   SettingsIcon, CrownIcon, InfoIcon, BookOpenIcon, RoadIcon, RocketIcon, EditIcon, LockIcon,
   ArrowUpIcon, AlertTriangleIcon, CheckIcon, RefreshIcon,
 } from "./ui/icons";
@@ -66,8 +67,9 @@ import { loadFeatureFlagStages, isBetaStage } from "../lib/featureStage.ts"; // 
 import BetaBadge from "./ui/BetaBadge.tsx"; // #5404
 import { SENTENCE_CASE_FLAG_KEY, isSentenceCaseOn, applySentenceCase } from "../lib/sentenceCaseFlag.ts"; // #8725
 import { SENTENCE_CASE } from "./ui/sentenceCase.ts"; // #8725
-import { isGroupOpen, readOpenGroups, writeOpenGroups } from "../lib/navOpenGroups.ts"; // #8816
+import { isGroupOpen, movePlanningIntoClubhouse, readOpenGroups, writeOpenGroups } from "../lib/navOpenGroups.ts"; // #8816
 import { useAppBadge } from "../pwa/appBadge.ts"; // #6584
+const SidebarSearch = lazyWithRetry(() => import("./navigation/SidebarSearch.tsx")); // #8816
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -120,23 +122,24 @@ function isFullBleedRoute(pathname) {
 // Slås op på ruten, så punkterne fra lib/*NavVisibility ikke skal kende ikonerne.
 // Vises kun bag kontakten sentence_case_8725; slukket står prikken som før.
 const NAV_ICONS = {
-  "/dashboard": BikeIcon,
+  "/dashboard": DashboardIcon,
   "/notifications": InboxIcon,
   "/forum": MessageIcon,
   "/team": TeamIcon,
   "/training": StopwatchIcon,
-  "/finance": CoinIcon,
-  "/academy": StarIcon,
+  "/finance": WalletIcon,
+  "/academy": AcademyIcon,
   "/board": ClipboardIcon,
   "/sponsors": BriefcaseIcon,
   "/scouting": EyeIcon,
-  "/klub": FlagIcon,
+  "/klub": ClubIcon,
   "/planning": CalendarIcon,
+  "/squads/junior": CyclingHelmetIcon,
   "/riders": SearchIcon,
   "/auctions": GavelIcon,
   "/transfers": ExchangeIcon,
   "/transfers?tab=market": TagIcon,
-  "/watchlist": HeartIcon,
+  "/watchlist": StarIcon,
   "/race-centre": PlayIcon,
   "/resultater": PodiumIcon,
   "/standings": TrophyIcon,
@@ -430,17 +433,18 @@ function NavItem({ to, label, badge, beta, dot, dotLabel, dotLabelUrgent, onClic
         {beta && <BetaBadge stage="beta" className="shrink-0" />}
       </span>
       {showBadge && (
-        <span className="bg-cz-accent text-cz-on-accent text-3xs font-black px-1.5 py-0.5 rounded-full leading-none shrink-0 tabular-nums">
+        <span className="bg-cz-accent text-cz-on-accent text-3xs font-black px-1.5 py-0.5 rounded-full leading-none shrink-0 tabular-nums" title={dotText}>
           {formatNavBadgeCount(badgeValue)}
+          {dotText && <span className="sr-only"> {dotText}</span>}
         </span>
       )}
       {/* #3811: ulæst-prik — bevidst en ren prik (ikke et tal, "hvor mange nye
           patch notes" er ikke en meningsfuld optælling for spilleren), samme
           guld som badgen ovenfor. Forsvinder når /patch-notes åbnes (Layout()). */}
-      {showDot && (
+      {showDot && (!showBadge || dotTone === "urgent") && (
         <span className="shrink-0" title={dotText}>
           <span aria-hidden="true" className={`block w-2 h-2 rounded-full ${dotToneClass}`} />
-          <span className="sr-only">{dotText}</span>
+          {!showBadge && <span className="sr-only">{dotText}</span>}
         </span>
       )}
       {/* #481 PR-2: hover indicator — the wordmark's short thick accent-dash, scales
@@ -522,8 +526,10 @@ function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineC
         </div>
       )}
 
-      {/* Nav groups */}
       <nav className="flex-1 overflow-x-hidden overflow-y-auto py-2">
+        {lockActiveGroup && !isAnonymous && (
+          <Suspense fallback={null}><SidebarSearch onNavigate={onNav} /></Suspense>
+        )}
         {navGroups.map(group => {
           // #8816: bag kontakten er gruppen med den aktive side altid åben og kan
           // ikke foldes sammen; de andre følger spillerens eget valg.
@@ -1030,7 +1036,9 @@ export default function Layout({ viewerId } = {}) {
     setBalance(updatedTeam.balance);
   }
 
-  const baseGroups = buildNavGroups(t, academyEnabled, facilitiesEnabled, scoutSystemEnabled, youthSquadPagesEnabled, boardMandateBeta);
+  const builtGroups = buildNavGroups(t, academyEnabled, facilitiesEnabled, scoutSystemEnabled, youthSquadPagesEnabled, boardMandateBeta);
+  // #9007 (ejer 3/12): bag kontakten står Planlægning i Klubhus under Juniorhold.
+  const baseGroups = sentenceCaseOn ? movePlanningIntoClubhouse(builtGroups) : builtGroups;
   const navGroups = isAdmin ? [...baseGroups, buildAdminGroup(t, isOwner)] : baseGroups;
   const bottomItems = buildBottomItems(t, team);
   const activeGroupKey = navGroups.find(g => g.items.some(i => pathMatchesNavItem(location, i)))?.key ?? null; // #8816
@@ -1052,7 +1060,9 @@ export default function Layout({ viewerId } = {}) {
   // #4983: samme kort-recipe, men tonen (gul/rød) i stedet for kun "vis den".
   const dotTones = { "/planning": selectionReminder.tone };
   const sidebarProps = {
-    navigate, team, balance, marketBalance, onlineCount, navGroups, bottomItems, openGroups, toggleGroup, signOut, location, badgeCounts, dotFlags, dotTones,
+    navigate, team, balance, marketBalance, onlineCount, navGroups, bottomItems, openGroups, toggleGroup, signOut, location,
+    badgeCounts: sentenceCaseOn ? { ...badgeCounts, "/planning": selectionReminder.count } : badgeCounts,
+    dotFlags, dotTones,
     activeGroupKey, lockActiveGroup: sentenceCaseOn, // #8816
     logoutLabel: t("nav.item.logout"),
     loginLabel: t("landing:nav.login"),
