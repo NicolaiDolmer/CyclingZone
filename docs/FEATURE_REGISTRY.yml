@@ -1696,6 +1696,18 @@ features:
     verified: 2026-09-06
     note: ~55 typer, notificationTypes.js.
 
+  - id: player-ideas-6923
+    area: social
+    title_en: Suggest your own roadmap ideas
+    title_da: Foreslå dine egne roadmap-idéer
+    state: building
+    ssot: docs/slices/player-ideas-6923.md
+    epic: 6923
+    verified: 2026-12-03
+    note: "Kontakt player_ideas_6923 (off, beta, on) seedes off af migrationen 2026-12-03-6923 efter merge (PR #9051). Tænding for betagruppen kræver eget ejer-ja."
+    decision: ejer-beslutning
+    decide_by: 2026-12-17
+
   # --- stats ---------------------------------------------------------------
   - id: ranking-shadow
     area: ops

@@ -756,6 +756,13 @@
     "contractReleasedSummary": {
       "title": "Ciclistas liberados: contratos caducados",
       "message": "Estos ciclistas quedaron libres al caducar sus contratos al final de la temporada {season}. Revisa tus contratos restantes en Mi equipo.\n{contractRiders}"
+    },
+    "communityIdea": {
+      "revisionTitle": "Revisa la versión corregida de tu idea",
+      "votingTitle": "Tu idea está abierta a votación",
+      "plannedTitle": "Una idea de un jugador está planificada",
+      "liveTitle": "Una idea de un jugador ya está disponible",
+      "archivedTitle": "Tu idea se ha archivado"
     }
   },
   "error": {

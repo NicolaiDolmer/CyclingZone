@@ -5,7 +5,7 @@
 > Regenerér: `node scripts/generate-feature-status.mjs`
 > Flag-gate mod prod: `node scripts/check-feature-registry-flags.mjs`
 
-172 poster: live 143 · dormant 7 · building 11 · spec 1 · idea 2 · retired 8. Tilstand afledes af kode og prod-flag, aldrig af prosa.
+173 poster: live 143 · dormant 7 · building 12 · spec 1 · idea 2 · retired 8. Tilstand afledes af kode og prod-flag, aldrig af prosa.
 
 Epic-numre er issues i NicolaiDolmer/CyclingZone. Flag er noegler i prod `app_config`.
 Live vises samlet (navn + dato) pr. omraade; fulde raekker (flag/SSOT/epic/note) er kun for ikke-live (#5430).
@@ -120,6 +120,10 @@ Arkiv = live verificeret over 14 dage foer registrets nyeste dato: kun id (#5319
 ## social
 
 **arkiv:** `forum` · `forum-pulse` · `notifications`
+
+|Feature|State|Flag|SSOT|Epic|Verified|Note|
+|-|-|-|-|-|-|-|
+|Suggest your own roadmap ideas (`player-ideas-6923`)|building|-|[player-ideas-6923](slices/player-ideas-6923.md)|#6923|2026-12-03|Kontakt player_ideas_6923 (off, beta, on) seedes off af migrationen 2026-12-03-6923 efter merge (PR #9051). Tænding for betagruppen kræver eget ejer-ja.|
 
 ## stats
 

@@ -2,6 +2,7 @@
 // som i dag, men i to trin (ejer 4/10): først kun "Good idea?"; når den er
 // valgt, eller der allerede er en stemme, folder "Important to you?" ud. Kun
 // rækken selv vokser. Stemmen gemmes, når begge er valgt (buildVotePayload).
+import { CommunityIdeaDetails, usePlayerIdeasTab } from "./PlayerIdeas.tsx";
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -60,10 +61,12 @@ export default function VoteTab(props: VoteTabProps) {
   const [wasSavedAtReveal] = useState(() => !!props.revealId && props.saveState[props.revealId] === "saved");
   const { loading, ideas, ideasTotal, onlyUnrated } = props;
 
+  // #6923: med fanen Ideas peger linket dertil i stedet for forummet.
+  const ideasTab = usePlayerIdeasTab().visible;
   const forumLink = (
-    <Link to={FORUM_ROADMAP_PATH} className="inline-flex items-center gap-1.5 text-xs font-medium text-cz-accent-t hover:underline">
+    <Link to={ideasTab ? "/roadmap?tab=ideas" : FORUM_ROADMAP_PATH} className="inline-flex items-center gap-1.5 text-xs font-medium text-cz-accent-t hover:underline">
       <MessageIcon size={13} aria-hidden="true" />
-      {t("vote.forum")}
+      {t(ideasTab ? "vote.suggestIdea" : "vote.forum")}
     </Link>
   );
 
@@ -184,6 +187,7 @@ export default function VoteTab(props: VoteTabProps) {
                 <li key={item.id} id={roadmapRowId(item.id)} tabIndex={-1} onFocusCapture={() => { focusRow.current = item.id; }} className="relative sm:pointer-fine:flex sm:pointer-fine:items-start sm:pointer-fine:gap-4 sm:pointer-fine:py-3 lg:pointer-fine:grid lg:pointer-fine:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_6rem_minmax(19rem,auto)]">
                   <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center pe-6 sm:pointer-fine:block sm:pointer-fine:min-h-0 sm:pointer-fine:pe-0">
                     <div id={`${rowId}-title`} className="[&_.leading-relaxed]:leading-5">{title}</div>
+                    <CommunityIdeaDetails itemId={item.id} />
                     <div className="lg:pointer-fine:hidden">{meta}</div>
                   </div>
                   <div className="hidden min-w-0 pt-1 text-xs text-cz-3 lg:pointer-fine:block">{category}</div>

@@ -3,6 +3,7 @@
 // #7666 (#6923 pkt. 1): "Leveret de sidste 7 dage" står øverst i sit eget
 // kort, og hvert punkt med en patch note kan foldes ud til noten. Kortet
 // "Done" under viser resten, 30 ad gangen bag "Show more".
+import { CommunityIdeaDetails } from "./PlayerIdeas.tsx";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -88,6 +89,7 @@ export default function DoneTab({ loading, entries, patchIndex, onGoPlan, votes,
         </span>
         <div className="flex-1 min-w-0">
           <span className="text-cz-1 text-sm leading-relaxed">{localTitle(entry, i18n.language)}</span>
+          {entry.kind === "feature" && <CommunityIdeaDetails itemId={entry.id} allowNewFollow={false} />}
           {note && <PatchNote note={note} />}
         </div>
         <span className="shrink-0 pt-0.5 flex flex-wrap items-center justify-end gap-1.5">

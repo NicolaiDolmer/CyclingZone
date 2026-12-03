@@ -180,6 +180,7 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
+    player_ideas_6923: false, // #6923 spillernes roadmap-idéer
   });
   assert.equal(f.betaLookups(), 0, "en anonym forespoergsel maa ikke slaa en bruger op");
 });
@@ -271,6 +272,7 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
+    player_ideas_6923: false, // #6923 spillernes roadmap-idéer
   });
 });
 
@@ -370,6 +372,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
+    player_ideas_6923: false, // #6923 spillernes roadmap-idéer
   });
   assert.deepEqual(await readPlayerFeatureFlags(supabase, { isBetaTester: true }), {
     auto_accept_enabled: false,
@@ -430,6 +433,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
+    player_ideas_6923: false, // #6923 spillernes roadmap-idéer
   });
 });
 
