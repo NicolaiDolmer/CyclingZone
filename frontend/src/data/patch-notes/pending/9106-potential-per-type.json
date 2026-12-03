@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Scouting reports show potential per rider type",
+        "body": "For riders on other teams and free agents, the scouting report now shows his potential in each rider type: how far he can go if he develops fully. It is built on your scout's estimate, not on his recent training, so a free agent from an inactive team gets a full list too. Your own riders keep the projection per type. When there is too little training on your team to measure, I show his potential per type until there is. No type number can be higher than his potential."
+      },
+      "da": {
+        "title": "Scoutingrapporter viser potentiale pr. ryttertype",
+        "body": "For ryttere på andre hold og frie ryttere viser scoutingrapporten nu hans potentiale i hver ryttertype: hvor langt han kan nå, hvis han udvikler sig fuldt. Det bygger på din spejders skøn, ikke på hans seneste træning, så en fri rytter fra et inaktivt hold også får en hel liste. Dine egne ryttere beholder prognosen pr. type. Er der for lidt træning på dit hold at måle på, viser jeg hans potentiale pr. type, indtil der er. Intet typetal kan være højere end hans potentiale."
+      },
+      "refs": [9106]
+    }
+  ]
+}

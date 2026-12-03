@@ -89,8 +89,9 @@ function typePrognosis(row) {
   return Number.isFinite(lo) && Number.isFinite(hi) ? Math.round((lo + hi) / 2) : null;
 }
 
-// Bar: fyldt til niveauet i dag og ét mærke ved prognosen.
-function PrognosisBar({ now, prog, height }) {
+// Bar: fyldt til niveauet i dag og ét mærke ved prognosen. #9106: potentiale pr. type
+// har et stiplet mærke, så de to tal aldrig ligner hinanden.
+function PrognosisBar({ now, prog, height, dashed = false }) {
   return (
     <div className={`relative ${height}`} aria-hidden="true">
       <div className="absolute inset-0 rounded-full bg-cz-subtle overflow-hidden">
@@ -98,9 +99,12 @@ function PrognosisBar({ now, prog, height }) {
       </div>
       {prog != null && (
         <div
-          className="absolute -top-[2px] -bottom-[2px] w-[2px] -translate-x-1/2 rounded-full bg-cz-1"
+          className={dashed
+            ? "absolute -top-[2px] -bottom-[2px] w-0 -translate-x-1/2 border-l-2 border-dashed border-cz-1"
+            : "absolute -top-[2px] -bottom-[2px] w-[2px] -translate-x-1/2 rounded-full bg-cz-1"}
           style={{ left: barPct(prog) }}
           data-prognosis-mark
+          data-mark-kind={dashed ? "potential" : "prognosis"}
         />
       )}
     </div>
@@ -108,14 +112,14 @@ function PrognosisBar({ now, prog, height }) {
 }
 
 // Én ryttertype-række: navn · bar (nu-fyld + prognose-mærke) · nu / prognose-tal.
-function TypeRow({ typeKey, now, prog, label }) {
+function TypeRow({ typeKey, now, prog, label, dashed = false }) {
   return (
     <div className="flex items-center gap-3" data-type={typeKey} data-prog={prog ?? undefined}>
       <span className="w-[110px] shrink-0 text-[12px] text-cz-2 truncate">{label}</span>
-      <div className="flex-1"><PrognosisBar now={now} prog={prog} height="h-[7px]" /></div>
+      <div className="flex-1"><PrognosisBar now={now} prog={prog} height="h-[7px]" dashed={dashed} /></div>
       <span className="w-[64px] shrink-0 text-right font-mono tabular-nums text-2xs">
         <span className="text-cz-1 font-bold">{now}</span>
-        {prog != null && <span className="text-cz-3"> · {prog}</span>}
+        {prog != null && !(dashed && prog === now) && <span className="text-cz-3"> · {prog}</span>}
       </span>
     </div>
   );
@@ -127,7 +131,7 @@ function TypeRow({ typeKey, now, prog, label }) {
 // samme tal, og må ikke kunne se forskellige ud.
 // #6110: `prog` + progressionLabel, se TypeRow.
 // #5435: `extra` = anlæggets anden rolle, vist inde i samme sektion.
-function PrimaryTypeRow({ typeKey, now, prog, label, roleLabel, progressionLabel, extra = null }) {
+function PrimaryTypeRow({ typeKey, now, prog, label, roleLabel, progressionLabel, extra = null, dashed = false }) {
   return (
     <div data-type={typeKey} data-prog={prog ?? undefined} className="border-b border-cz-border pb-3.5 mb-3.5">
       <span className={`font-mono text-3xs font-bold uppercase tracking-[0.12em] text-cz-3 ${SENTENCE_CASE}`}>
@@ -154,13 +158,15 @@ function PrimaryTypeRow({ typeKey, now, prog, label, roleLabel, progressionLabel
           </span>
         )}
       </div>
-      <div className="mt-2.5"><PrognosisBar now={now} prog={prog} height="h-[11px]" /></div>
+      <div className="mt-2.5"><PrognosisBar now={now} prog={prog} height="h-[11px]" dashed={dashed} /></div>
       {extra}
     </div>
   );
 }
 
-function RolePrognosis({ types, primaryKey, secondaryKey, children = /** @type {import("react").ReactNode} */ (null) }) {
+// #9106 (ejer 3/12, retning B): `basis` = "potential" (andres og frie ryttere, og egne uden
+// træningsgrundlag) eller "prognosis" (egne ryttere med grundlag, som før).
+function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", fallback = null, children = /** @type {import("react").ReactNode} */ (null) }) {
   const { t } = useTranslation("rider");
   const { t: tTypes } = useTranslation("riderTypes");
   const orderedTypes = TYPE_ORDER
@@ -184,16 +190,22 @@ function RolePrognosis({ types, primaryKey, secondaryKey, children = /** @type {
   const secondaryRows = primaryRow
     ? orderedTypes.filter((r) => r.key !== primaryRow.key && r.key !== naturalSecondaryRow?.key)
     : orderedTypes;
+  const potential = basis === "potential";
   return (
     <SectionCard>
-      <div className="flex items-baseline justify-between gap-2 mb-3">
+      <div className="flex items-baseline justify-between gap-2 mb-3" data-testid="scouting-types-head" data-types-basis={basis}>
         <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0">
-          {t("profile.scouting.typesTitle")}
+          {t(potential ? "profile.scouting.typesTitlePotential" : "profile.scouting.typesTitle")}
         </h3>
         <span className="text-3xs text-cz-3">
-          {t("profile.scouting.typesSubtitleNoLoft")}
+          {t(potential ? "profile.scouting.typesSubtitlePotential" : "profile.scouting.typesSubtitleNoLoft")}
         </span>
       </div>
+      {fallback === "noTrainingBasis" && (
+        <p className="text-cz-2 text-[12.5px] leading-[1.55] mt-0 mb-3" data-testid="scouting-types-no-basis">
+          {t("profile.scouting.typesNoTrainingBasis")}
+        </p>
+      )}
       {primaryRow && (
         <PrimaryTypeRow
           typeKey={primaryRow.key}
@@ -204,11 +216,12 @@ function RolePrognosis({ types, primaryKey, secondaryKey, children = /** @type {
           extra={naturalSecondaryRow && (
             <div className="mt-3" data-testid="scouting-natural-secondary">
               <TypeRow typeKey={naturalSecondaryRow.key} now={naturalSecondaryRow.now}
-                prog={typePrognosis(naturalSecondaryRow)}
+                prog={typePrognosis(naturalSecondaryRow)} dashed={potential}
                 label={tTypes(`types.${naturalSecondaryRow.key}`)} />
             </div>
           )}
-          progressionLabel={t("profile.scouting.primaryProgressionLabel")}
+          progressionLabel={t(potential ? "profile.scouting.primaryPotentialLabel" : "profile.scouting.primaryProgressionLabel")}
+          dashed={potential}
         />
       )}
       {primaryRow && secondaryRows.length > 0 && (
@@ -222,12 +235,12 @@ function RolePrognosis({ types, primaryKey, secondaryKey, children = /** @type {
       <div className="space-y-2">
         {secondaryRows.map((row) => (
           <TypeRow key={row.key} typeKey={row.key} now={row.now}
-            prog={typePrognosis(row)}
+            prog={typePrognosis(row)} dashed={potential}
             label={tTypes(`types.${row.key}`)} />
         ))}
       </div>
       <p className="text-cz-3 text-3xs mt-3 mb-0">
-        {t("profile.scouting.typesLegendNoLoft")}
+        {t(potential ? "profile.scouting.typesLegendPotential" : "profile.scouting.typesLegendNoLoft")}
       </p>
       {children}
     </SectionCard>
@@ -343,8 +356,11 @@ export function EstimateReport({ view, report, rider, canLookAgain, scoutAction,
     <div className="space-y-3">
       <EstimateCard view={view} report={report} canLookAgain={canLookAgain} scoutAction={scoutAction} t={t} />
       {report.types?.length > 0 && (
-        <RolePrognosis types={report.types} primaryKey={report.primaryKey} secondaryKey={rider?.secondary_type}>
-          <p className="text-cz-3 text-3xs mt-1.5 mb-0" data-testid="scouting-types-pace-note">{t("profile.scouting.typesPaceNote")}</p>
+        <RolePrognosis types={report.types} primaryKey={report.primaryKey} secondaryKey={rider?.secondary_type}
+          basis={report.typesBasis ?? "prognosis"} fallback={report.typesFallback ?? null}>
+          {report.typesBasis !== "potential" && (
+            <p className="text-cz-3 text-3xs mt-1.5 mb-0" data-testid="scouting-types-pace-note">{t("profile.scouting.typesPaceNote")}</p>
+          )}
           {report.precision && <PrecisionNote precision={report.precision} t={t} lang={lang} />}
         </RolePrognosis>
       )}
