@@ -652,7 +652,8 @@ export default function RiderScoutingTab({ rider, scouting }) {
             {t("profile.scouting.verdictIsRead")}
           </p>
         )}
-        {!own && level < maxLevel && (
+        {/* #9106: hint og knap følger samme regel, så teksten aldrig står uden knap. */}
+        {!own && level < maxLevel && (canScout || busy || pending) && (
           <div className="mt-3.5 pt-3 border-t border-cz-border flex items-center gap-3 flex-wrap">
             <p className="text-cz-3 text-[12px] m-0">{t("profile.scouting.rescoutHint")}</p>
             {scoutButton("scouting.rescout")}
