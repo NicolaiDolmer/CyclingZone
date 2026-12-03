@@ -70,9 +70,11 @@ fi
 
 MSG="gh-lint warning (token-economy):"
 for w in "${WARNINGS[@]}"; do
-  MSG="${MSG}\\n- ${w}"
+  MSG="${MSG}"$'\n'"- ${w}"
 done
 
-# Emit systemMessage but approve the call (exit 0).
-printf '{"systemMessage": "%s"}\n' "$MSG"
+# Emit systemMessage but approve the call (exit 0). JSON skrives med en encoder,
+# ikke string-sammensaetning: --comments-advarslen indeholder anfoerselstegn, som
+# gav ugyldig JSON, saa beskeden gik tabt (3/12-2026).
+node -e 'process.stdout.write(JSON.stringify({ systemMessage: process.argv[1] }) + "\n")' "$MSG"
 exit 0
