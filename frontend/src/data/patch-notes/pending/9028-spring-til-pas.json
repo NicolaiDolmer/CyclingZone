@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Jump to pass shows where the rider starts",
+        "body": "When you pick a pass in Jump to pass, that pass is now marked Starts here. The rider's week below shows your saved plan, and a line now says so until you save. Thanks for the report."
+      },
+      "da": {
+        "title": "Spring til pas viser, hvor rytteren starter",
+        "body": "Når du vælger et pas i Spring til pas, er det pas nu markeret med Starter her. Rytterens uge nedenunder viser din gemte plan, og en linje siger det nu, indtil du gemmer. Tak for meldingen."
+      },
+      "refs": [9028]
+    }
+  ]
+}

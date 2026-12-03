@@ -160,10 +160,12 @@
       "remove": "Fjern pas {n}",
       "add": "Tilføj pas",
       "jump": "Spring til pas",
+      "startsHere": "Starter her",
       "keepPlace": "Behold nuværende plads",
       "restart": "Start fra pas 1",
       "preview": "Rytterens uge",
       "nextWeek": "Næste uge starter ved pas {n}",
+      "previewSaved": "Viser din gemte plan. Gem for at se ugen med dine ændringer.",
       "race": "Løb",
       "pickRider": "Vælg en rytter eller gruppe for at sætte en rotation.",
       "copyBody": "Hver rytter beholder sin plads, når rotationen har samme længde. Ved en ny længde starter rytteren ved pas 1."
