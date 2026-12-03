@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.567",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "No misleading projection for free agents from inactive teams",
+        "body": "When a free agent comes from a team that is no longer active, his scouting report no longer shows a projection per rider type. His recent training does not give a reliable basis. I show the potential estimate as before and explain why the projection is missing."
+      },
+      "da": {
+        "title": "Ingen misvisende prognose for frie ryttere fra inaktive hold",
+        "body": "Når en fri rytter kommer fra et hold, der ikke længere er aktivt, viser scoutingrapporten ikke længere en prognose pr. ryttertype. Hans seneste træning giver ikke et sikkert grundlag. Potentialeskønnet vises som før, og jeg forklarer, hvorfor prognosen mangler."
+      },
+      "refs": [
+        8900
+      ]
+    }
+  ]
+},
+{
   "version": "7.566",
   "date": "2026-12-03",
   "changes": [
