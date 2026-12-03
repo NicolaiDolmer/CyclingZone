@@ -7,7 +7,7 @@ const queries = new Map([["season", "2"], ["all", "NULL"]]);
 
 // The container has no network and contains only the two synthetic seasons.
 // Project fields explicitly at the SQL boundary, even if the reader evolves.
-async function readRows(period) {
+export async function readRows(period, database = "leaderboard_draft") {
   const season = queries.get(period);
   const statement = `BEGIN READ ONLY;
     SET LOCAL ROLE leaderboard_reader;
@@ -18,7 +18,7 @@ async function readRows(period) {
     COMMIT;`;
   const { stdout } = await exec("docker", [
     "exec", "cz-roadmap-preview-pg17", "psql", "-XqAt", "-v", "ON_ERROR_STOP=1",
-    "-U", "postgres", "-d", "leaderboard_draft", "-c", statement,
+    "-U", "postgres", "-d", database, "-c", statement,
   ], { timeout: 5000, maxBuffer: 2 * 1024 * 1024 });
   return JSON.parse(stdout);
 }
