@@ -931,6 +931,15 @@ jobs:
       - name: Run anti-drift guard
         if: ${{ !cancelled() }}
         run: node scripts/lint-ui-slop.mjs
+      # #9065 (ejer 3/12): rytternavne vises kun via RiderNameCell. Ratchet mod
+      # scripts/rider-name-baseline.json (maa kun skrumpe); samme job, ingen npm ci.
+      - name: Test rider-name guard
+        if: ${{ !cancelled() }}
+        run: node --test scripts/lint-rider-name.test.mjs
+
+      - name: Run rider-name guard
+        if: ${{ !cancelled() }}
+        run: node scripts/lint-rider-name.mjs
 
       - name: Test anti-slop guard
         if: ${{ !cancelled() }}
