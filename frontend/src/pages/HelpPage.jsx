@@ -426,6 +426,8 @@ const SECTION_DEFS = [
       { id: "fatigueNow", kind: "text", flag: "fatigue_now_7801" },
       // #6000: traeningsgrupper, kun naar flaget er taendt for viewereren.
       { id: "trainingGroups", kind: "text", flag: "training_groups" },
+      // #7947: tvillingen til den nye traeningsside (Grupper-fane + Plan for), HELP_BLOCK_FLAGS.
+      { id: "trainingGroupsV2", kind: "text", flag: "training_groups" },
       // #5319: traeningskatalog v3, kun naar flaget er taendt for viewereren.
       { id: "catalogV3", kind: "text", flag: "training_catalog_v3" },
       { id: "injuryRisk", kind: "text" },
