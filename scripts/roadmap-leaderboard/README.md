@@ -1,39 +1,37 @@
-# Roadmap contribution leaderboard — local review draft
+# Roadmap contribution preview
 
-Base main is `763757e4d4a585b1944e40fcfaff389bb5eb09d9`. The isolated branch is `draft/roadmap-contributions`. Its current revision is available with `git rev-parse draft/roadmap-contributions`. All verification uses synthetic data. The endpoints and routes serve a local review build only.
+This local branch, `draft/contributions-preview`, reuses draft `cb7bd8d4` on main `5008c5b7735756a590432bf44c121f85df24935e`. Main includes #9043 at `94811a92`. On 3 December 2026 the public GitHub API showed #9051 open at `3d69d7a6b`. That branch seeds `player_ideas_6923` off. Runtime flag state was outside the scope of this check.
 
-## Review the draft
+## Run privately
 
-Use the [PostgreSQL 17 instructions](../../database/proposals/roadmap-leaderboard/README.md) to recreate the private fixture and run its assertions in a new network-isolated container. The checked-out frontend uses its lockfile. In `frontend/`, run `npm ci` if needed, then:
+Set up the [network-isolated PostgreSQL 17 fixture](../../database/proposals/roadmap-leaderboard/README.md). From the repository root:
 
 ```sh
+node scripts/roadmap-leaderboard/replay-queue.mjs queue-ballot.json
+cd frontend
+npm ci
 CZ_DRAFT_VIEWER_TOKEN=synthetic-review-browser node scripts/local-roadmap-leaderboard.mjs
 ```
 
-The server binds to loopback port 4186. Open `/roadmap/contributions` for the default seasonal list and the separate all-time tab. Open `/roadmap/feedback` for the public formal-decline explanation and `/roadmap/my-feedback` for the authenticated self-score fixture. The browser test supplies the synthetic session cookie for the private route. The launcher supplies loopback service URLs and restricts browser requests to its origin.
+Open the local Roadmap at `http://127.0.0.1:4186/roadmap` and choose the leaderboard link. The launcher binds to loopback and restricts the browser to the local origin. `/roadmap/feedback` shows the formal public decision fixture. `/roadmap/my-feedback` reads the private session fixture. The test provides its synthetic cookie.
 
-## Verification
+## Evidence and boundaries
 
-- Native PostgreSQL 17.12 ran all SQL assertions, including the first verifiable numeric season, exact launch snapshot, strict pre-launch cutoff, prior-season ratings, low and neutral scores, edits, withdrawal and canonical authorship. Six public handles have qualifying contributions in the test data.
-- An exact numeric launch snapshot supplies dated evidence for the rated column. By itself it cannot earn strictly pre-launch credit. A pre-launch numeric rating on either ballot axis proves participation; only an exact 5 or 6 on the idea axis at launch earns the third column.
-- The local reader saw five public fields. Attempts to read private snapshot/author data failed. The local publisher could record an atomic first launch and could neither append another individual score nor replace a release. Withdrawn pre-launch ideas earned no delivery credit. The mock of a later retirement preserved the original verified delivery.
-- 125 targeted Node tests passed across existing roadmap behavior, sorting, HTTP projection, error handling and private fixture authorization. One additional EN/DA rendered-component test covered formal decline, all six private scores, absent score, rotation, hiding, withdrawal, and open state.
-- Chromium used the actual app route and the local PG-backed API at 390×844 and 1440×900, in light and dark. It exercised both periods, all four sort choices and directions, checked 44px controls and horizontal overflow, and exercised the separate public and private feedback views. Mobile touch was emulated. The four captures are in [pr-screens/roadmap-contributions](../../pr-screens/roadmap-contributions).
-- Frontend TypeScript checking and the repository frontend lint command passed. The draft received a local read-only code review. Both findings were corrected and rechecked.
-
-From the repository root:
+- The existing queue was exercised through `/roadmap?tab=vote` with synthetic login and mocked persistence. A successful browser POST with idea score 4 and importance 6 was captured. The replay reads only the synthetic identifiers and score axes. It replays this observation through a separate local PG database, applies a pre-live edit to 5, crosses a season boundary, records the first public release, then applies a post-live edit to 2. Assertions read the actual public HTTP adapter at each step. The replay explicitly supplies trusted test times and seasons. It does not trust a client timestamp.
+- The first verifiable numerical idea score establishes the rating season. A snapshot can establish a numerical rating at live. Strictly earlier evidence is required for pre-live credit. Importance alone and “Ved ikke” contribute zero ideas. Support additionally requires the verified pre-live 5–6 to match the frozen first-live snapshot. A later vote cannot establish support retroactively.
+- #9051 was inspected read-only. Its private canonical relation uses `author`, `item_id` and accepted status, with separate public byline opt-in and follows. The mock replays a verified canonical acceptance event and distinguishes a duplicate sharing the same item ID, a follower and an anonymous byline. Planned/beta carries no live-release receipt. No real #9051 functions, author identities or production records were used.
+- A public response contains the handle and four counts only. The SQL reader cannot query private evidence tables. Neither public cards nor public responses expose a per-item author relationship. A rare release can still allow inference from changes to public aggregate counts over time. The preview does not establish protection against that inference.
+- Historic duplicate IDs, the latest upsert and its client timestamp, and high-voter notification receipts are excluded as launch proof. No historical reconciliation was run.
+- Browser verification covers the 10/20/30 queue cap and filters, failed save/retry, default season, all-time view, both sort directions, 44px controls, touch emulation, painted keyboard focus and no mobile horizontal overflow. Eight combinations cover Danish/English, 390×844/1440×900, and light/dark. Guest denial, private own-score and public formal-decline separation were exercised in both languages. [Screenshots and 11-second recording](../../pr-screens/roadmap-contributions/preview).
+- 129 targeted Node tests passed. PostgreSQL 17.12 assertions and the captured-ballot replay passed. To reproduce the browser matrix on the running fixture:
 
 ```sh
-node --test frontend/src/lib/roadmap*.test.* frontend/src/pages/RoadmapPage.test.js frontend/src/components/roadmapContributions/publicRows.test.ts scripts/roadmap-leaderboard/*.test.mjs frontend/tests/e2e/roadmap-decline-contract.test.ts
 cd frontend
-npm run typecheck
 CZ_DRAFT_VIEWER_TOKEN=synthetic-review-browser node tests/e2e/roadmap-contribution-draft.shots.ts
 ```
 
-## Integration and release gates
+## Before beta
 
-The local season adapter uses fixture season 2. Production needs an authoritative game-season resolver, verified public handle directory, dated canonical evidence and a transactional capture at actual launch. Phase 1’s vote writer and Phase 2’s private accepted original-author relationship require integration and review. The mock distinguishes acceptance from first live delivery. Card bylines and follower/duplicate records cannot establish that relationship. The formal decision and authenticated own-score source are also synthetic contracts.
+The real vote transaction needs a private append-only observation with server time, canonical ID and game season. The first verified player-live transaction needs to freeze the score snapshot and author milestone. The handle directory, real authenticated own-score reader, formal editorial decisions and permissions need their production mappings. The local adapter uses fixture season 2 and a fixed synthetic reviewer. Production permissions, device hardware, other browser engines, end-to-end integration with the real Phase 2 implementation and release CI remain unverified. Independent review and separate approval precede beta. Patch notes are deferred until release.
 
-The historical duplicate-ID incident (#6324), client-dated latest-row upserts and the idea-or-importance receipt (#7792) cannot establish an exact pre-launch idea score. The draft deliberately performs no history reconciliation. Displayed tallies cover verifiable contributions; they cannot establish how complete the historical record is.
-
-Browser evidence covers Chromium with emulated touch. Physical devices, production permission mapping, release copy, repository-wide release CI and production behavior remain unverified. Patch notes are deferred until a release is proposed. Independent release review and separate owner approval are required.
+Planning estimate after the necessary source contracts and staging permissions are available: 3–5 engineering days elapsed, excluding waits for #9051, review scheduling and owner approval. Evidence capture/season resolution (1–2 days) and the private Phase 2 author and live adapter (1–2 days) can proceed in parallel. Private viewer/auth integration and UI regression checks can also proceed separately. Allow another 1–2 days for integrated PG/staging verification, review of disclosure risk and device testing. Waiting for actual delivery proof can take longer than the engineering work; a counter only shows verifiable contributions.

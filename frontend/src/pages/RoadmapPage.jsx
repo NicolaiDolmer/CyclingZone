@@ -412,6 +412,20 @@ export default function RoadmapPage({ isGuest }) {
     }
   }
 
+  const voteCountControls = showVoteCounts ? (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <Checkbox
+        id="roadmap-only-unrated"
+        label={t("filter.onlyUnrated")}
+        checked={onlyUnratedPref}
+        onChange={(e) => setOnlyUnrated(e.target.checked)}
+      />
+      <span className="font-data tabular-nums text-xs text-cz-3">
+        {t("filter.rated", { rated: counts.rated, total: counts.total })}
+      </span>
+    </div>
+  ) : null;
+
   const issuesEmptyAction = canVote ? (
     <button type="button" onClick={() => setFeedbackOpen(true)} className={buttonClass({ variant: "secondary", size: "sm" })}>
       {t("empty.issues.action")}
@@ -426,21 +440,14 @@ export default function RoadmapPage({ isGuest }) {
         title={t("page.title")}
         className={tab === "vote" ? "max-sm:mb-2 max-sm:gap-1" : undefined}
         subtitle={t("page.subtitle")}
-        actions={<div className="flex flex-wrap items-center gap-x-4">
-          {import.meta.env.DEV && <Link to="/roadmap/contributions" className="inline-flex min-h-11 items-center font-medium text-sm text-cz-accent-t underline">{t("contributions.title")}</Link>}
-          {showVoteCounts ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <Checkbox
-              id="roadmap-only-unrated"
-              label={t("filter.onlyUnrated")}
-              checked={onlyUnratedPref}
-              onChange={(e) => setOnlyUnrated(e.target.checked)}
-            />
-            <span className="font-data tabular-nums text-xs text-cz-3">
-              {t("filter.rated", { rated: counts.rated, total: counts.total })}
-            </span>
+        actions={import.meta.env.DEV ? (
+          <div className="flex flex-wrap items-center gap-x-4">
+            <Link to="/roadmap/contributions" className="inline-flex min-h-11 items-center font-medium text-sm text-cz-accent-t underline">
+              {t("contributions.title")}
+            </Link>
+            {voteCountControls}
           </div>
-        ) : null}</div>}
+        ) : voteCountControls}
       />
 
       {!canVote && (isGuest || !loading) && (
