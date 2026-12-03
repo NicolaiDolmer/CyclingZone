@@ -52,7 +52,6 @@
     }
   },
   "sidebar": {
-    "nextDeadline": "Prochaine échéance",
     "searchLabel": "Rechercher des coureurs et des équipes",
     "searchSubmit": "Rechercher",
     "searchEmpty": "Aucun coureur ni aucune équipe trouvés.",

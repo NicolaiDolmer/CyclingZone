@@ -52,7 +52,6 @@
     }
   },
   "sidebar": {
-    "nextDeadline": "Próximo plazo",
     "searchLabel": "Buscar ciclistas y equipos",
     "searchSubmit": "Buscar",
     "searchEmpty": "No se encontraron ciclistas ni equipos.",

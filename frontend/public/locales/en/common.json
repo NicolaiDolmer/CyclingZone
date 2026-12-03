@@ -52,7 +52,6 @@
     }
   },
   "sidebar": {
-    "nextDeadline": "Next deadline",
     "searchLabel": "Search riders and teams",
     "searchSubmit": "Search",
     "searchEmpty": "No riders or teams found.",

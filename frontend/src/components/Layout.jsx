@@ -6,7 +6,7 @@ import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
 import { startPresenceHeartbeat, readOnlineCountFromPresence } from "../lib/presenceHeartbeat.ts"; // #6343
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej (afløser den lokale expireSessionIfRejected, se #5233 fund 2)
 import { subscribeAuthedChannel } from "../lib/realtimeChannel";
-import { formatDateTime, formatNumber } from "../lib/intl";
+import { formatNumber } from "../lib/intl";
 import { LockedSalesLine, LOCKED_SALES_REFRESH_EVENT } from "./finance/LockedSaleEscrows.tsx"; // #6181
 import { refreshMarketBalance, useMarketBalance } from "../data/marketBalance.ts";
 import { ACTIVE_SURVEY_SLUG } from "../lib/survey.js"; // #4943
@@ -27,7 +27,7 @@ import DiscordJoinLink from "./DiscordJoinLink";
 import {
   MenuIcon, BellIcon, ChevronDownIcon, ChevronLeftIcon,
   // #8816: ét stroke-ikon pr. menupunkt (navIconFor nedenfor)
-  DashboardIcon, CyclingHelmetIcon, WalletIcon, AcademyIcon, ClubIcon, ClockIcon,
+  DashboardIcon, CyclingHelmetIcon, WalletIcon, AcademyIcon, ClubIcon,
   InboxIcon, MessageIcon, TeamIcon, JerseyIcon, StopwatchIcon, StarIcon,
   ClipboardIcon, BriefcaseIcon, EyeIcon, CalendarIcon, SearchIcon, GavelIcon,
   ExchangeIcon, TagIcon, PlayIcon, PodiumIcon, TrophyIcon, ChartLineIcon, UserIcon,
@@ -66,10 +66,9 @@ import { loadFeatureFlagStages, isBetaStage } from "../lib/featureStage.ts"; // 
 import BetaBadge from "./ui/BetaBadge.tsx"; // #5404
 import { SENTENCE_CASE_FLAG_KEY, isSentenceCaseOn, applySentenceCase } from "../lib/sentenceCaseFlag.ts"; // #8725
 import { SENTENCE_CASE } from "./ui/sentenceCase.ts"; // #8725
-import { isGroupOpen, readOpenGroups, writeOpenGroups } from "../lib/navOpenGroups.ts"; // #8816
-import { pickNextSidebarDeadline } from "../lib/sidebarDeadline.ts";
-import { useAppBadge } from "../pwa/appBadge.ts";
-const SidebarSearch = lazyWithRetry(() => import("./navigation/SidebarSearch.tsx")); // #6584
+import { isGroupOpen, movePlanningIntoClubhouse, readOpenGroups, writeOpenGroups } from "../lib/navOpenGroups.ts"; // #8816
+import { useAppBadge } from "../pwa/appBadge.ts"; // #6584
+const SidebarSearch = lazyWithRetry(() => import("./navigation/SidebarSearch.tsx")); // #8816
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -457,7 +456,7 @@ function NavItem({ to, label, badge, beta, dot, dotLabel, dotLabelUrgent, onClic
   );
 }
 
-function SidebarContent({ nextDeadline, onNav, navigate, team, balance, marketBalance, onlineCount, navGroups, bottomItems, openGroups, toggleGroup, activeGroupKey, lockActiveGroup, signOut, location, badgeCounts, dotFlags, dotTones, logoutLabel, loginLabel, isAnonymous, onOpenFeedback, contactLabel }) {
+function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineCount, navGroups, bottomItems, openGroups, toggleGroup, activeGroupKey, lockActiveGroup, signOut, location, badgeCounts, dotFlags, dotTones, logoutLabel, loginLabel, isAnonymous, onOpenFeedback, contactLabel }) {
   const { t } = useTranslation(["common", "finance"]);
   const { isPro, isFounder } = useSubscription(team?.id);
   return (
@@ -528,29 +527,9 @@ function SidebarContent({ nextDeadline, onNav, navigate, team, balance, marketBa
 
       <nav className="flex-1 overflow-x-hidden overflow-y-auto py-2">
         {lockActiveGroup && !isAnonymous && (
-          <>
-            {nextDeadline && (
-              <Link to={`/races/${nextDeadline.id}#selection`} onClick={onNav}
-                className="mx-2 mb-2 flex items-start gap-2.5 rounded-cz border border-cz-sidebar-border px-3 py-2 text-sm text-cz-sidebar-1 hover:bg-cz-sidebar-hover">
-                <ClockIcon size={16} className="mt-0.5 shrink-0" />
-                <span className="min-w-0">
-                  <span className="block font-semibold">{t("sidebar.nextDeadline")}</span>
-                  <span className="block break-words text-cz-sidebar-2">{nextDeadline.name}</span>
-                  <time className="block text-cz-sidebar-2 tabular-nums" dateTime={nextDeadline.deadline_at}>
-                    {formatDateTime(nextDeadline.deadline_at)}
-                  </time>
-                </span>
-              </Link>
-            )}
-            <Suspense fallback={null}><SidebarSearch onNavigate={onNav} /></Suspense>
-          </>
+          <Suspense fallback={null}><SidebarSearch onNavigate={onNav} /></Suspense>
         )}
         {navGroups.map(group => {
-          if (lockActiveGroup && group.key === "planlaegning") {
-            const [planning] = group.items;
-            return <NavItem key={group.key} {...planning} badge onClick={onNav} location={location}
-              badgeCounts={badgeCounts} dotFlags={dotFlags} dotTones={dotTones} />;
-          }
           // #8816: bag kontakten er gruppen med den aktive side altid åben og kan
           // ikke foldes sammen; de andre følger spillerens eget valg.
           const lockedOpen = lockActiveGroup && group.key === activeGroupKey;
@@ -737,12 +716,6 @@ export default function Layout({ viewerId } = {}) {
   // #4983: den synlige paamindelse foer udtagelsesfristen. Read-only og
   // fail-safe: uden svar er tonen "none", og navigationen ser ud som foer.
   const { reminder: selectionReminder } = useSelectionReminder();
-  const [sidebarClock, setSidebarClock] = useState(Date.now);
-  useEffect(() => {
-    if (!sentenceCaseOn || !selectionReminder.races.length) return;
-    const clock = setInterval(() => setSidebarClock(Date.now()), 30_000);
-    return () => clearInterval(clock);
-  }, [sentenceCaseOn, selectionReminder.races.length]);
 
   // #6343: ét kald i stedet for presence + online-count. Presence-svaret bærer
   // online-tallet; mangler feltet (gammel backend under deploy) falder vi
@@ -1059,7 +1032,9 @@ export default function Layout({ viewerId } = {}) {
     setBalance(updatedTeam.balance);
   }
 
-  const baseGroups = buildNavGroups(t, academyEnabled, facilitiesEnabled, scoutSystemEnabled, youthSquadPagesEnabled, boardMandateBeta);
+  const builtGroups = buildNavGroups(t, academyEnabled, facilitiesEnabled, scoutSystemEnabled, youthSquadPagesEnabled, boardMandateBeta);
+  // #9007 (ejer 3/12): bag kontakten står Planlægning i Klubhus under Juniorhold.
+  const baseGroups = sentenceCaseOn ? movePlanningIntoClubhouse(builtGroups) : builtGroups;
   const navGroups = isAdmin ? [...baseGroups, buildAdminGroup(t, isOwner)] : baseGroups;
   const bottomItems = buildBottomItems(t, team);
   const activeGroupKey = navGroups.find(g => g.items.some(i => pathMatchesNavItem(location, i)))?.key ?? null; // #8816
@@ -1080,9 +1055,7 @@ export default function Layout({ viewerId } = {}) {
   };
   // #4983: samme kort-recipe, men tonen (gul/rød) i stedet for kun "vis den".
   const dotTones = { "/planning": selectionReminder.tone };
-  const nextDeadline = sentenceCaseOn ? pickNextSidebarDeadline(selectionReminder.races, sidebarClock) : null;
   const sidebarProps = {
-    nextDeadline,
     navigate, team, balance, marketBalance, onlineCount, navGroups, bottomItems, openGroups, toggleGroup, signOut, location,
     badgeCounts: sentenceCaseOn ? { ...badgeCounts, "/planning": selectionReminder.count } : badgeCounts,
     dotFlags, dotTones,

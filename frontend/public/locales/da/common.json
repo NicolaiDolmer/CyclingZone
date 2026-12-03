@@ -52,7 +52,6 @@
     }
   },
   "sidebar": {
-    "nextDeadline": "Næste frist",
     "searchLabel": "Søg ryttere og hold",
     "searchSubmit": "Søg",
     "searchEmpty": "Ingen ryttere eller hold fundet.",

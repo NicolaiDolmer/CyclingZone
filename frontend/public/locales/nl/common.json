@@ -52,7 +52,6 @@
     }
   },
   "sidebar": {
-    "nextDeadline": "Volgende deadline",
     "searchLabel": "Zoek renners en teams",
     "searchSubmit": "Zoeken",
     "searchEmpty": "Geen renners of teams gevonden.",
