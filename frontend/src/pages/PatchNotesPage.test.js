@@ -105,7 +105,7 @@ test("#8049: kontakten læses med viewerens login, og ukendt/fejl er den gamle s
   // Den gamle side henter stadig hele patch-notes.json, som før.
   assert.match(src, /function LegacyPatchNotesPage\(\{ arrivalMarker = undefined \}\)[\s\S]*loadPatches\(\)/);
   // Også den gamle side bruger "sidst set" fra ankomsten (menuen kan nå at markere imens).
-  assert.match(src, /if \(arrivalMarker !== undefined\) return arrivalMarker;/);
+  assert.match(src, /if \(arrivalMarker !== undefined\) return readFlooredMarker\("patch_notes", arrivalMarker\);/);
 });
 
 test("#8049: mærkerne er firkantede (5px), aldrig piller; ingen guld-knap; stroke-ikoner", () => {

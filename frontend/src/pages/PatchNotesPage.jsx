@@ -114,7 +114,8 @@ function LegacyPatchNotesPage({ arrivalMarker = undefined }) {
   );
 
   const [lastSeen, setLastSeen] = useState(() => {
-    if (arrivalMarker !== undefined) return arrivalMarker;
+    // #8968: gulvet lægges på igen her; børnene monteres efter at Layout har sendt sit event.
+    if (arrivalMarker !== undefined) return readFlooredMarker("patch_notes", arrivalMarker);
     try { return readFlooredMarker("patch_notes", localStorage.getItem(LAST_SEEN_KEY)); } catch { return null; } // #8968
   });
   useSeenMarkersSynced("patch_notes", setLastSeen); // #6515: set paa en anden enhed = ikke "ny"

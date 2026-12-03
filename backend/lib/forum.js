@@ -326,6 +326,20 @@ const POST_LIST_COLUMNS =
 // er null når kaldet ikke kender brugeren (fx tests uden userId) — falder
 // til "ulæst", som er den korrekte default for en bruger der aldrig har set
 // tråden.
+// #8968: lokal JWT-verifikation (userFromClaims) giver ikke created_at på req.user, så
+// oprettelsestiden slås op på public.users og huskes pr. proces (den ændrer sig aldrig).
+const accountCreatedAtCache = new Map();
+export async function resolveAccountCreatedAt({ supabase, userId, userCreatedAt = null }) {
+  if (userCreatedAt) return userCreatedAt;
+  if (!userId) return null;
+  if (accountCreatedAtCache.has(userId)) return accountCreatedAtCache.get(userId);
+  const { data, error } = await supabase.from("users").select("created_at").eq("id", userId).maybeSingle();
+  if (error || !data?.created_at) return null; // uden gulv: som før, aldrig en fejl for spilleren
+  if (accountCreatedAtCache.size > 5000) accountCreatedAtCache.clear();
+  accountCreatedAtCache.set(userId, data.created_at);
+  return data.created_at;
+}
+
 // #8968: alt fra før kontoen blev oprettet regnes som læst. Gulvet er den seneste af
 // last_read_at og kontoens oprettelse; kun aktivitet EFTER gulvet kan være ulæst.
 // Uden kendt oprettelsestid (tests, ældre kald) er adfærden uændret.

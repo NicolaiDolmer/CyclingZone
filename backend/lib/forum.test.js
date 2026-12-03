@@ -31,6 +31,7 @@ import {
   markForumThreadRead,
   markAllForumThreadsRead,
   getForumUnreadStatus,
+  resolveAccountCreatedAt,
   toggleForumReaction,
   normalizeForumImages,
   shapeForumImages,
@@ -394,6 +395,14 @@ test("#8968: nav-prikken er slukket for ny konto uden nyere tråde, tændt når 
   assert.equal((await getForumUnreadStatus({ supabase: old, userId: "u1" })).has_unread, true); // eksisterende adfærd uden gulv
   const fresh = createFakeSupabase(seedState({ forum_posts: [post({ id: "new", seq: 1, created_at: "2026-09-02T10:00:00Z" })] }));
   assert.equal((await getForumUnreadStatus({ supabase: fresh, userId: "u1", accountCreatedAt })).has_unread, true);
+});
+
+test("#8968: resolveAccountCreatedAt slår oprettelsestiden op på users når req.user ikke har den", async () => {
+  const fake = createFakeSupabase(seedState({ users: [{ id: "u-new", created_at: "2026-09-01T00:00:00Z" }] }));
+  assert.equal(await resolveAccountCreatedAt({ supabase: fake, userId: "u-new" }), "2026-09-01T00:00:00Z");
+  assert.equal(await resolveAccountCreatedAt({ supabase: fake, userId: "u-x", userCreatedAt: "2026-01-01T00:00:00Z" }), "2026-01-01T00:00:00Z");
+  assert.equal(await resolveAccountCreatedAt({ supabase: fake, userId: "ukendt" }), null);
+  assert.equal(await resolveAccountCreatedAt({ supabase: fake, userId: null }), null);
 });
 
 test("listForumPosts: uden userId (fx tests) er intet markeret ulæst", async () => {
