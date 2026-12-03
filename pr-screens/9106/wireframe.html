@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>#9106 scoutingrapport: potentiale pr. ryttertype</title>
+<style>
+:root{--bg:#0e0f15;--card:#161824;--sub:#14161e;--el:#1f2233;--bd:#2a2d3a;--bds:#6a6e86;--acc:rgb(232,197,71);--t1:#ecebf2;--t2:#b4b3c4;--t3:#7f7e93;--red:#e5484d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.45 Inter,system-ui,sans-serif;padding:24px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:28px 0 4px}.lede{color:var(--t2);margin:0 0 14px;max-width:1100px}
+.row{display:grid;gap:18px;align-items:start}.c2{grid-template-columns:repeat(2,420px)}
+.col h3{font:600 12px/1 ui-monospace,monospace;letter-spacing:.06em;color:var(--t3);margin:0 0 8px}
+.col h3 b{color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:5px;padding:16px;margin-bottom:12px}
+.lbl{font:700 10.5px/1 ui-monospace,monospace;letter-spacing:.1em;color:var(--t3);margin-bottom:8px}
+.big{font:600 34px/1 "Bebas Neue",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.big small{font:500 12px Inter;color:var(--t2);margin-left:8px;border-bottom:1px dotted var(--t3)}
+.meter{display:flex;gap:4px;margin-top:12px}.meter i{flex:1;height:5px;border-radius:3px;background:var(--el)}.meter i.on{background:var(--acc)}
+dl{margin:12px 0 0}dl div{display:flex;justify-content:space-between;border-top:1px solid var(--bd);padding:9px 0;font-size:12.5px}dt{color:var(--t2)}dd{margin:0;font-variant-numeric:tabular-nums}
+.fine{color:var(--t3);font-size:11px;margin:10px 0 0}.note{color:var(--t2);font-size:13px;margin:10px 0 0}
+.th{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}.th h4{margin:0;font-size:15px}.th span{font-size:11px;color:var(--t3)}
+.prim{border-bottom:1px solid var(--bd);padding-bottom:13px;margin-bottom:13px}
+.ph{display:flex;align-items:center;gap:12px;margin-top:6px}.plate{min-width:42px;height:32px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font:600 17px ui-monospace,monospace;background:#2b2a1b;color:var(--acc)}
+.pn{font-size:15px;font-weight:600}.pr{margin-left:auto;text-align:right}.pr span{display:block;font:10.5px ui-monospace,monospace;color:var(--t3);letter-spacing:.08em}.pr b{font:15px ui-monospace,monospace}
+.bar{position:relative;height:7px;margin:0}.bar.lg{height:11px;margin-top:10px}.bar .tr{position:absolute;inset:0;background:var(--sub);border-radius:9px;overflow:hidden}.bar .f{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:9px}.bar .m{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--t1);transform:translateX(-50%);border-radius:2px}
+.bar .m.pot{background:none;border-left:2px dashed var(--t1);width:0}
+.tr2{display:flex;align-items:center;gap:12px;margin:8px 0}.tr2 .n{width:120px;font-size:12px;color:var(--t2)}.tr2 .bar{flex:1}.tr2 .v{width:64px;text-align:right;font:11.5px ui-monospace,monospace}.tr2 .v b{color:var(--t1)}.tr2 .v s{text-decoration:none;color:var(--t3)}
+.sec{font:700 10.5px ui-monospace,monospace;letter-spacing:.1em;color:var(--t3);margin:4px 0 6px}
+.new{outline:2px solid var(--red);outline-offset:4px;border-radius:5px}
+.tag{display:inline-block;font:600 10px ui-monospace,monospace;color:var(--red);margin-bottom:4px}
+.da{color:var(--t3);font-size:11px;font-style:italic;margin-top:2px}
+.btn{display:inline-block;border:1px solid var(--bds);border-radius:5px;padding:6px 12px;font-size:12.5px;color:var(--t1);margin-top:6px}
+.empty{color:var(--t3);font-size:12.5px;border:1px dashed var(--bd);border-radius:5px;padding:18px;text-align:center}
+</style></head><body>
+<h1>#9106 Scoutingrapport: altid noget pr. ryttertype</h1>
+<p class="lede">Ægte data fra prod 3/12 (kun læst). Typetallene er regnet med spillets egen kode (<code>buildTypePrognosisBands</code> + skønnet). Rød ramme = det der ændres. Spillertekst EN først, DA i kursiv under.</p>
+
+<h2>1 · Fri rytter fra et inaktivt hold: Corentin Brunet (FR, 18, baroudeur). Holdets skøn: 73, Rimelig, 2 kig</h2>
+<p class="lede">Det tilfælde ejeren og thelamba ramte. I dag viser rapporten en flad prognose (= niveauet i dag, fordi han ikke træner). Med #9009 forsvinder listen helt. Efter: potentiale pr. type, samme i A og B.</p>
+<div class="row c2">
+ <div class="col"><h3>FØR · I DAG MED #9009</h3>
+  <div class="card"><div class="lbl">Potential</div><div class="big">73<small>Fair</small></div><div class="meter"><i class="on"></i><i class="on"></i><i></i></div>
+   <dl><div><dt>Built on</dt><dd>2 looks by your default scout</dd></div><div><dt>Next look</dt><dd>makes the estimate more certain</dd></div></dl>
+   <span class="btn">Scout again</span>
+   <p class="note">This free agent’s former team is inactive. Recent training does not provide a reliable projection.</p>
+   <p class="fine">An estimate, not a fact. Even a confident read can land slightly off.</p></div>
+  <div class="empty">Ingen liste pr. ryttertype.<br>Spilleren ved kun "73 i bedste rolle", ikke om han er 50 eller 70 som rouleur.</div>
+  <p class="fine">Uden #9009 (prod i dag): listen viser 51·51, 41·41 … en prognose der står stille, fordi han ikke træner.</p>
+ </div>
+ <div class="col"><h3>EFTER · <b>A og B</b> (ens for andres og frie ryttere)</h3>
+  <div class="card"><div class="lbl">Potential</div><div class="big">73<small>Fair</small></div><div class="meter"><i class="on"></i><i class="on"></i><i></i></div>
+   <dl><div><dt>Built on</dt><dd>2 looks by your default scout</dd></div><div><dt>Next look</dt><dd>makes the estimate more certain</dd></div></dl>
+   <span class="btn">Scout again</span>
+   <p class="fine">An estimate, not a fact. Even a confident read can land slightly off.</p></div>
+  <div class="card new"><span class="tag">NY</span>
+   <div class="th"><h4>Potential per rider type</h4><span>how far he can go</span></div>
+   <div class="da" style="margin:-8px 0 10px">Potentiale pr. ryttertype · hvor langt han kan nå</div>
+   <div class="prim"><div class="lbl" style="margin:0">His natural roles</div>
+    <div class="ph"><span class="plate">51</span><span class="pn">Baroudeur</span><span class="pr"><span>Potential</span><b>73</b></span></div>
+    <div class="bar lg"><div class="tr"><div class="f" style="width:51.5%"></div></div><div class="m pot" style="left:73.7%"></div></div>
+    <div class="tr2" style="margin-top:12px"><span class="n">Rouleur</span><div class="bar"><div class="tr"><div class="f" style="width:41.4%"></div></div><div class="m pot" style="left:60.6%"></div></div><span class="v"><b>41</b><s> · 60</s></span></div></div>
+   <div class="sec">Other roles</div>
+   <div class="tr2"><span class="n">Puncheur</span><div class="bar"><div class="tr"><div class="f" style="width:37.4%"></div></div><div class="m pot" style="left:56.6%"></div></div><span class="v"><b>37</b><s> · 56</s></span></div>
+   <div class="tr2"><span class="n">Time-trialist</span><div class="bar"><div class="tr"><div class="f" style="width:42.4%"></div></div><div class="m pot" style="left:48.5%"></div></div><span class="v"><b>42</b><s> · 48</s></span></div>
+   <div class="tr2"><span class="n">Cobbles specialist</span><div class="bar"><div class="tr"><div class="f" style="width:32.3%"></div></div><div class="m pot" style="left:48.5%"></div></div><span class="v"><b>32</b><s> · 48</s></span></div>
+   <div class="tr2"><span class="n">GC contender</span><div class="bar"><div class="tr"><div class="f" style="width:32.3%"></div></div><div class="m pot" style="left:46.5%"></div></div><span class="v"><b>32</b><s> · 46</s></span></div>
+   <div class="tr2"><span class="n">Sprinter</span><div class="bar"><div class="tr"><div class="f" style="width:33.3%"></div></div><div class="m pot" style="left:43.4%"></div></div><span class="v"><b>33</b><s> · 43</s></span></div>
+   <div class="tr2"><span class="n">Climber</span><div class="bar"><div class="tr"><div class="f" style="width:26.3%"></div></div><div class="m pot" style="left:40.4%"></div></div><span class="v"><b>26</b><s> · 40</s></span></div>
+   <p class="fine">Solid bar = level today. The dashed mark = his potential in that type: how far he can go if he develops fully. It comes from your scout’s estimate, so it gets sharper with more looks. It does not depend on how his old team trained him.</p>
+   <p class="da">Fyldt bar = niveau i dag. Stiplet mærke = hans potentiale i typen: hvor langt han kan nå, hvis han udvikler sig fuldt. Det bygger på din spejders skøn og bliver skarpere med flere kig. Det afhænger ikke af, hvordan hans gamle hold trænede ham.</p>
+  </div>
+ </div>
+</div>
+
+<h2>2 · Egen rytter med træning: en ung baroudeur på et aktivt managerhold (ES, 17; navn skjult, holdets eget skøn). Eget skøn: 91, Sikker</h2>
+<p class="lede">Her skilles A og B. B lader egne ryttere være som i dag (prognose pr. type, ejer 23/11). A viser potentiale pr. type for alle, så listen altid betyder det samme.</p>
+<div class="row c2">
+ <div class="col"><h3>I DAG = <b>B</b> (uændret for egne ryttere)</h3>
+  <div class="card"><div class="lbl">Potential</div><div class="big">91<small>Sure</small></div><div class="meter"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+   <dl><div><dt>Prognosis</dt><dd>80</dd></div><div><dt>Built on</dt><dd>your own training data</dd></div></dl></div>
+  <div class="card"><div class="th"><h4>Projection per rider type</h4><span>potential sets the pace</span></div>
+   <div class="prim"><div class="lbl" style="margin:0">His natural roles</div>
+    <div class="ph"><span class="plate">56</span><span class="pn">Baroudeur</span><span class="pr"><span>Projected</span><b>71</b></span></div>
+    <div class="bar lg"><div class="tr"><div class="f" style="width:56.6%"></div></div><div class="m" style="left:71.7%"></div></div>
+    <div class="tr2" style="margin-top:12px"><span class="n">Cobbles specialist</span><div class="bar"><div class="tr"><div class="f" style="width:59.6%"></div></div><div class="m" style="left:80.8%"></div></div><span class="v"><b>59</b><s> · 80</s></span></div></div>
+   <div class="sec">Other roles</div>
+   <div class="tr2"><span class="n">Rouleur</span><div class="bar"><div class="tr"><div class="f" style="width:49.5%"></div></div><div class="m" style="left:67.7%"></div></div><span class="v"><b>49</b><s> · 67</s></span></div>
+   <div class="tr2"><span class="n">Puncheur</span><div class="bar"><div class="tr"><div class="f" style="width:44.4%"></div></div><div class="m" style="left:65.7%"></div></div><span class="v"><b>44</b><s> · 65</s></span></div>
+   <div class="tr2"><span class="n">Climber</span><div class="bar"><div class="tr"><div class="f" style="width:47.5%"></div></div><div class="m" style="left:58.6%"></div></div><span class="v"><b>47</b><s> · 58</s></span></div>
+   <div class="tr2"><span class="n">Sprinter</span><div class="bar"><div class="tr"><div class="f" style="width:36.4%"></div></div><div class="m" style="left:55.6%"></div></div><span class="v"><b>36</b><s> · 55</s></span></div>
+   <div class="tr2"><span class="n">GC contender</span><div class="bar"><div class="tr"><div class="f" style="width:43.4%"></div></div><div class="m" style="left:55.6%"></div></div><span class="v"><b>43</b><s> · 55</s></span></div>
+   <div class="tr2"><span class="n">Time-trialist</span><div class="bar"><div class="tr"><div class="f" style="width:38.4%"></div></div><div class="m" style="left:50.5%"></div></div><span class="v"><b>38</b><s> · 50</s></span></div>
+   <p class="fine">Solid bar = level today. The mark = the projection for the type: where he is expected to end up at his peak.</p>
+  </div>
+  <div class="card new"><span class="tag">B · NY FALLBACK</span><p class="note" style="margin:0">Når en egen rytter endnu ikke har træningsgrundlag (fx købt i går), viser B samme liste som i sektion 1 med denne linje:</p>
+   <p class="note">Not enough training on your team for a projection yet. Until then I show his potential per type.</p>
+   <p class="da">Endnu for lidt træning på dit hold til en prognose. Indtil da viser jeg hans potentiale pr. type.</p></div>
+ </div>
+ <div class="col"><h3><b>A</b> · POTENTIALE PR. TYPE FOR ALLE</h3>
+  <div class="card"><div class="lbl">Potential</div><div class="big">91<small>Sure</small></div><div class="meter"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+   <dl><div><dt>Prognosis</dt><dd>80</dd></div><div><dt>Built on</dt><dd>your own training data</dd></div></dl></div>
+  <div class="card new"><span class="tag">ÆNDRET</span>
+   <div class="th"><h4>Potential per rider type</h4><span>how far he can go</span></div>
+   <div class="prim"><div class="lbl" style="margin:0">His natural roles</div>
+    <div class="ph"><span class="plate">56</span><span class="pn">Baroudeur</span><span class="pr"><span>Potential</span><b>91</b></span></div>
+    <div class="bar lg"><div class="tr"><div class="f" style="width:56.6%"></div></div><div class="m pot" style="left:91.9%"></div></div>
+    <div class="tr2" style="margin-top:12px"><span class="n">Cobbles specialist</span><div class="bar"><div class="tr"><div class="f" style="width:59.6%"></div></div><div class="m pot" style="left:86.9%"></div></div><span class="v"><b>59</b><s> · 86</s></span></div></div>
+   <div class="sec">Other roles</div>
+   <div class="tr2"><span class="n">Rouleur</span><div class="bar"><div class="tr"><div class="f" style="width:49.5%"></div></div><div class="m pot" style="left:80.8%"></div></div><span class="v"><b>49</b><s> · 80</s></span></div>
+   <div class="tr2"><span class="n">Puncheur</span><div class="bar"><div class="tr"><div class="f" style="width:44.4%"></div></div><div class="m pot" style="left:77.8%"></div></div><span class="v"><b>44</b><s> · 77</s></span></div>
+   <div class="tr2"><span class="n">Climber</span><div class="bar"><div class="tr"><div class="f" style="width:47.5%"></div></div><div class="m pot" style="left:71.7%"></div></div><span class="v"><b>47</b><s> · 71</s></span></div>
+   <div class="tr2"><span class="n">GC contender</span><div class="bar"><div class="tr"><div class="f" style="width:43.4%"></div></div><div class="m pot" style="left:67.7%"></div></div><span class="v"><b>43</b><s> · 67</s></span></div>
+   <div class="tr2"><span class="n">Sprinter</span><div class="bar"><div class="tr"><div class="f" style="width:36.4%"></div></div><div class="m pot" style="left:63.6%"></div></div><span class="v"><b>36</b><s> · 63</s></span></div>
+   <div class="tr2"><span class="n">Time-trialist</span><div class="bar"><div class="tr"><div class="f" style="width:38.4%"></div></div><div class="m pot" style="left:57.6%"></div></div><span class="v"><b>38</b><s> · 57</s></span></div>
+   <p class="fine">Prognosen står kun som det samlede tal (80) på kortet. Typelisten viser altid potentiale.</p>
+  </div>
+ </div>
+</div>
+</body></html>
