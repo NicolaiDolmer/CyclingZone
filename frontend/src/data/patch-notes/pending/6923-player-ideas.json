@@ -9,11 +9,11 @@
       "area": "interface",
       "en": {
         "title": "Suggest your own ideas for the roadmap, now in beta",
-        "body": "Beta managers can now suggest an idea from the new Ideas tab on the Roadmap. While you write, I show public ideas that look similar, so you can follow one instead of sending it twice. Your idea stays private until I have read it and approved the exact wording, and your manager name is only shown if you tick the box. You get a message when your idea opens for voting, is planned and goes live."
+        "body": "Beta managers can now suggest ideas for the game from the new Ideas tab on the Roadmap. Your idea stays private until I have read it, and if I change the wording, you approve it first. You get a message when it opens for voting, is planned and goes live."
       },
       "da": {
         "title": "Foreslå dine egne idéer til roadmappen, nu i beta",
-        "body": "Beta-managere kan nu foreslå en idé fra den nye Idéer-fane på Roadmap. Mens du skriver, viser jeg offentlige idéer, der ligner, så du kan følge en af dem i stedet for at sende den to gange. Din idé er privat, indtil jeg har læst den og godkendt den præcise ordlyd, og dit managernavn vises kun, hvis du sætter flueben. Du får en besked, når din idé åbner for afstemning, bliver planlagt og går live."
+        "body": "Beta-managere kan nu foreslå idéer til spillet fra den nye Idéer-fane på Roadmap. Din idé er privat, indtil jeg har læst den, og ændrer jeg ordlyden, godkender du den først. Du får en besked, når den åbner for afstemning, bliver planlagt og går live."
       },
       "refs": [6923, 7796, 7792]
     }
