@@ -764,7 +764,14 @@ function staleTargets(repo) {
   for (const pull of ghLines(`repos/${repo}/pulls?state=open&per_page=100`)) {
     const target = gateTargetFor(pull, { repo });
     if (!target) continue;
-    const status = verifiedGateStateOn(repo, target.pr, target.sha);
+    let status = null;
+    try {
+      status = verifiedGateStateOn(repo, target.pr, target.sha);
+    } catch (err) {
+      // Een ulaeselig PR (slettet koersel, API-fejl) maa ikke stoppe refresh af de andre: skriv den paa ny.
+      console.error(`#${target.pr}: status kunne ikke efterproeves (${String(err.message).split("
+")[0]})`);
+    }
     const fresh = evaluateGate(fetchPrData(repo, target.pr));
     const decision = needsRefresh(status, fresh.ok);
     console.error(`#${target.pr}: ${decision.refresh ? "skrives" : "springes over"} (${decision.why})`);
