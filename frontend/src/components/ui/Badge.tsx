@@ -1,3 +1,4 @@
+import type { HTMLAttributes, ReactNode } from "react";
 import { badgeClass } from "./badgeStyles.js";
 
 // #9065 — kittets ENE badge (anatomien står i badgeStyles.js og
@@ -5,16 +6,16 @@ import { badgeClass } from "./badgeStyles.js";
 // aria-hidden); teksten er altid det, der bærer betydningen. `title` og
 // `aria-label` kan sættes af kalderen, når den korte tekst har en længere
 // forklaring (fx "On auction" → "Active auction").
-/**
- * @param {{
- *   tone?: "neutral" | "info" | "success" | "warning" | "danger",
- *   icon?: import("react").ReactNode,
- *   className?: string,
- *   children?: import("react").ReactNode,
- *   [key: string]: any,
- * }} props
- */
-export default function Badge({ tone = "neutral", icon = null, className = "", children, ...rest }) {
+export type BadgeTone = "neutral" | "info" | "success" | "warning" | "danger";
+
+type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
+  tone?: BadgeTone;
+  icon?: ReactNode;
+  className?: string;
+  children?: ReactNode;
+};
+
+export default function Badge({ tone = "neutral", icon = null, className = "", children, ...rest }: BadgeProps) {
   return (
     <span className={`${badgeClass(tone)} ${className}`} {...rest}>
       {icon}

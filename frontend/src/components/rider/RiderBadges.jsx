@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import Badge from "../ui/Badge.jsx";
+import Badge from "../ui/Badge.tsx";
 import { GavelIcon } from "../ui/icons/index.jsx";
 
 // Centrale rytter-badges som korte tekst-labels (#837 — superseder #801's
