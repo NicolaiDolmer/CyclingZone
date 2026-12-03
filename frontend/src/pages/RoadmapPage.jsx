@@ -426,7 +426,9 @@ export default function RoadmapPage({ isGuest }) {
         title={t("page.title")}
         className={tab === "vote" ? "max-sm:mb-2 max-sm:gap-1" : undefined}
         subtitle={t("page.subtitle")}
-        actions={showVoteCounts ? (
+        actions={<div className="flex flex-wrap items-center gap-x-4">
+          {import.meta.env.DEV && <Link to="/roadmap/contributions" className="inline-flex min-h-11 items-center font-medium text-sm text-cz-accent-t underline">{t("contributions.title")}</Link>}
+          {showVoteCounts ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <Checkbox
               id="roadmap-only-unrated"
@@ -438,7 +440,7 @@ export default function RoadmapPage({ isGuest }) {
               {t("filter.rated", { rated: counts.rated, total: counts.total })}
             </span>
           </div>
-        ) : null}
+        ) : null}</div>}
       />
 
       {!canVote && (isGuest || !loading) && (

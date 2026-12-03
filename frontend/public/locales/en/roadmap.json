@@ -1,7 +1,6 @@
 {
   "contributions": {
-    "title": "Roadmap contributions",
-    "intro": "Ideas rated and community suggestions that reached the game.",
+    "title": "Roadmap leaderboard",
     "manager": "Manager",
     "period": "Period",
     "season": "This season",
@@ -10,8 +9,8 @@
     "highest": "Highest first",
     "lowest": "Lowest first",
     "rated": "Ideas rated",
-    "shipped": "Rated before launch",
-    "strong": "Rated 5–6 at launch",
+    "shipped": "Shipped ideas rated",
+    "strong": "Shipped ideas supported",
     "authored": "Own ideas live",
     "how": "How contributions count",
     "loading": "Loading contributions…",
@@ -20,9 +19,9 @@
     "retry": "Try again",
     "history": "Earlier contributions appear only where the evidence can be verified.",
     "explain": {
-      "rated": "Each idea counts once, in the season of the first verified rating from 1 to 6. Edits and “Don’t know” add nothing.",
-      "shipped": "Ideas that went live count in their launch season if the manager gave a verified numeric rating before launch.",
-      "strong": "Ideas that went live count in their launch season if the manager’s verified idea score at launch was 5 or 6.",
+      "rated": "An idea counts in the season of the first verified idea rating from 1 to 6. Edits never count twice. “Don’t know” and importance ratings are excluded.",
+      "shipped": "An idea counts in its launch season if the manager gave it a verified idea rating from 1 to 6 before it went live.",
+      "strong": "An idea counts in its launch season if its last verified idea rating before launch was 5 or 6. Later edits do not count.",
       "authored": "An accepted community suggestion counts for its original manager when the idea goes live. Following or submitting a duplicate adds nothing."
     },
     "feedback": {

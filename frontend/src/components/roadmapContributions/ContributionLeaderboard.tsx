@@ -156,8 +156,8 @@ export default function ContributionLeaderboard() {
   const { t } = useTranslation("roadmap", { keyPrefix: "contributions" });
   const [period, setPeriod] = useState<Period>("season");
   return (
-    <section className="mx-auto max-w-[1600px] px-4 pt-7 pb-16 text-cz-1 sm:px-8">
-      <PageHeader title={t("title")} subtitle={t("intro")} />
+    <section className="mx-auto max-w-[1600px] pb-16 text-cz-1">
+      <PageHeader title={t("title")} />
       <Tabs value={period} onChange={setPeriod}>
         <TabList label={t("period")}>
           {(["season", "all"] as const).map((key) => (

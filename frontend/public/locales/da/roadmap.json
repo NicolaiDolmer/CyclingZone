@@ -1,18 +1,17 @@
 {
   "contributions": {
-    "title": "Bidrag til roadmappet",
-    "intro": "Bedømte idéer og forslag fra fællesskabet, som er kommet med i spillet.",
+    "title": "Roadmappets rangliste",
     "manager": "Manager",
     "period": "Periode",
     "season": "Denne sæson",
-    "all": "Alle sæsoner",
+    "all": "Alle tider",
     "sort": "Sortér efter",
     "highest": "Højeste først",
     "lowest": "Laveste først",
-    "rated": "Bedømte idéer",
-    "shipped": "Bedømt før lancering",
-    "strong": "5–6 ved lancering",
-    "authored": "Egne idéer i spillet",
+    "rated": "Idéer bedømt",
+    "shipped": "Leverede idéer bedømt",
+    "strong": "Leverede idéer støttet",
+    "authored": "Egne idéer live",
     "how": "Sådan tæller bidrag",
     "loading": "Henter bidrag…",
     "empty": "Ingen dokumenterede bidrag i denne periode.",
@@ -20,9 +19,9 @@
     "retry": "Prøv igen",
     "history": "Tidligere bidrag vises kun, når de kan dokumenteres.",
     "explain": {
-      "rated": "Hver idé tæller én gang i sæsonen med den første dokumenterede karakter fra 1 til 6. Rettelser og “Ved ikke” giver ingen ekstra bidrag.",
-      "shipped": "En lanceret idé tæller i lanceringssæsonen, hvis manageren gav en dokumenteret talkarakter inden lanceringen.",
-      "strong": "En lanceret idé tæller i lanceringssæsonen, hvis managerens dokumenterede idékarakter var 5 eller 6 ved lanceringen.",
+      "rated": "En idé tæller i sæsonen med den første dokumenterede idékarakter fra 1 til 6. En rettelse tæller ikke igen. “Ved ikke” og vigtighed tæller ikke.",
+      "shipped": "En idé tæller i lanceringssæsonen, hvis manageren gav den en dokumenteret idékarakter fra 1 til 6, før den gik live.",
+      "strong": "En idé tæller i lanceringssæsonen, hvis den senest dokumenterede idékarakter før lanceringen var 5 eller 6. Senere ændringer tæller ikke.",
       "authored": "Et accepteret forslag fra fællesskabet tæller for den oprindelige forslagsstiller, når idéen kommer med i spillet. Følgere og dubletter giver ingen bidrag."
     },
     "feedback": {
