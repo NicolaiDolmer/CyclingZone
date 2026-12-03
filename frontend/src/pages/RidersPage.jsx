@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { useTranslation } from "react-i18next";
 import RiderFilters, { DEFAULT_FILTERS } from "../components/RiderFilters";
 import { fetchRidersPage } from "../lib/useRiderFilters";
+import { loadPlayerHiddenRiderIds } from "../lib/riderDbScope.js";
 import { ABILITY_STATS as STATS } from "../lib/abilities";
 import {
   filtersToSearchParams,
@@ -236,6 +237,9 @@ export default function RidersPage() {
   const [watchlist, setWatchlist] = useState(new Set());
   const [activeAuctionRiders, setActiveAuctionRiders] = useState(new Set());
   const [userId, setUserId] = useState(null);
+  // #9118: admin ser spillerens rytterliste. null = endnu ukendt (listen venter),
+  // [] = intet at skjule (alle spillere). Se riderDbScope.js.
+  const [hiddenRiderIds, setHiddenRiderIds] = useState(null);
   const [filters, setFilters] = useState(() =>
     initialFiltersFromUrlOrSession(searchParams, FILTER_DEFAULTS),
   );
@@ -292,6 +296,7 @@ export default function RidersPage() {
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
+      loadPlayerHiddenRiderIds(supabase, user?.id).then(setHiddenRiderIds);
       if (!user) return;
       setUserId(user.id);
       supabase.from("rider_watchlist").select("rider_id").eq("user_id", user.id)
@@ -365,6 +370,7 @@ export default function RidersPage() {
     : reputationSortKey(filters.sort, reputationOn);
   const loadSequence = useRef(0);
   const loadRiders = useCallback(async ({ silent = false } = {}) => {
+    if (hiddenRiderIds === null) return;
     const request = ++loadSequence.current;
     if (!silent) { setLoading(true); setError(null); }
     // Evnerne hentes via join + flades op på rytter-objektet i fetchRidersPage (#1529).
@@ -375,7 +381,7 @@ export default function RidersPage() {
     const riderSelect = "id, firstname, lastname, birthdate, salary, market_value, prize_earnings_bonus, current_production_value, is_u25, nationality_code, primary_type, secondary_type, popularity, reputation, team:team_id(id, name), pending_team:pending_team_id(id, name)";
     try {
       const { rows, count } = await fetchRidersPage(supabase, {
-        filters: { ...filters, sort: displaySort }, page: filters.page, pageSize: 50, riderSelect, seasonYear,
+        filters: { ...filters, sort: displaySort }, page: filters.page, pageSize: 50, riderSelect, seasonYear, hiddenRiderIds,
       });
       if (request !== loadSequence.current) return;
       setRiders(rows);
@@ -413,7 +419,7 @@ export default function RidersPage() {
     } finally {
       if (request === loadSequence.current) setLoading(false);
     }
-  }, [filters, seasonYear, displaySort]);
+  }, [filters, seasonYear, displaySort, hiddenRiderIds]);
 
   useEffect(() => { loadRiders(); return () => { loadSequence.current += 1; }; }, [loadRiders]);
 
