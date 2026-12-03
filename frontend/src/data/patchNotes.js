@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.565",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Dashboard",
+      "area": "interface",
+      "en": {
+        "title": "Clearer season checklist",
+        "body": "The squad task in the season checklist now says why you need more riders: two races can run on the same day, and a rider can only ride one. The card is called the season checklist, and the card you see after the introduction says the four introductory steps are done."
+      },
+      "da": {
+        "title": "Tydeligere sæsontjekliste",
+        "body": "Trup-punktet i sæsontjeklisten siger nu, hvorfor du skal bruge flere ryttere: to løb kan køre samme dag, og en rytter kan kun køre ét af dem. Kortet hedder sæsontjeklisten, og kortet efter introduktionen siger, at de fire introduktionstrin er klaret."
+      },
+      "refs": [
+        8982
+      ]
+    }
+  ]
+},
+{
   "version": "7.564",
   "date": "2026-12-03",
   "changes": [
