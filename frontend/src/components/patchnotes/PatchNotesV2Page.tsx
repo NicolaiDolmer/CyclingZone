@@ -82,7 +82,7 @@ export default function PatchNotesV2Page({ liveFlags = null, initialMarker }: { 
 
   // "Sidst set" ved ankomst (#6515): fanges før siden markerer, så prikkerne viser
   // hvad der var nyt, da spilleren kom. Rykker kun frem, når en anden enhed har set mere.
-  const [marker, setMarker] = useState<string | null>(() => readFlooredMarker("patch_notes", initialMarker !== undefined ? initialMarker : readLocalSeenMarker("patch_notes")) // #8968);
+  const [marker, setMarker] = useState<string | null>(() => readFlooredMarker("patch_notes", initialMarker !== undefined ? initialMarker : readLocalSeenMarker("patch_notes"))); // #8968
   useSeenMarkersSynced("patch_notes", setMarker);
   useEffect(() => {
     if (recent?.seenKey) markSeen("patch_notes", recent.seenKey);
