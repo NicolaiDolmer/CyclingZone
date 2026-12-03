@@ -51,7 +51,10 @@ export default function RiderTypeBadge({ primaryType, secondaryType, size = "sm"
   // almindelig tekst, ikke en guld-tonet pille. Guld er sidens ene primary.
   if (appearance === "text") {
     return (
-      <span aria-label={full} title={full} className={`inline-block whitespace-nowrap text-cz-2 ${className}`}>
+      // Ingen aria-label på en rolleløs span (axe aria-prohibited-attr); skærmlæseren
+      // får den fulde tekst via sr-only, de synlige linjer er aria-hidden.
+      <span title={full} className={`inline-block whitespace-nowrap text-cz-2 ${className}`}>
+        <span className="sr-only">{full}</span>
         <span aria-hidden="true">{primaryLabel}</span>
         {secondaryLabel && (
           <span aria-hidden="true" className="block text-2xs leading-tight text-cz-3">{secondaryLabel}</span>

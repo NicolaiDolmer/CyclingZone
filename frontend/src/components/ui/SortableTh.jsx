@@ -46,7 +46,7 @@ export function ariaSortFor(active, dir) {
 
 /** Klasserne på sorteringsknappen inde i <th>: fylder cellen, 24px mål, fokusring. */
 export const SORT_BUTTON =
-  "group/sort -my-1 inline-block min-h-6 cursor-pointer select-none rounded-cz border-0 bg-transparent py-1 text-inherit [text-transform:inherit] [letter-spacing:inherit] transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-cz-accent-t/60";
+  "group/sort -my-1 block w-full [text-align:inherit] min-h-6 cursor-pointer select-none rounded-cz border-0 bg-transparent py-1 text-inherit [text-transform:inherit] [letter-spacing:inherit] transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-cz-accent-t/60";
 
 // #4989-fund (CodeRabbit): en <th onClick> uden fokuserbart element/tastatur-
 // handler kan ikke betjenes af tastatur-brugere. Klikket flyttes derfor til en

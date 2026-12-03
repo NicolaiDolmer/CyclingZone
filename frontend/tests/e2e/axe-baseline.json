@@ -32,7 +32,6 @@
     },
     "desktop-chromium/riders": {
       "[\"color-contrast\",[\".hover\\\\:text-cz-sidebar-2\"]]": 1,
-      "[\"color-contrast\",[\".text-cz-accent-t\\\\/80\"]]": 1,
       "[\"empty-table-header\",[\"thead > tr > .text-left:nth-child(4)\"]]": 1,
       "[\"label-content-name-mismatch\",[\".gap-1:nth-child(2) > .relative.inline-block > .focus\\\\:outline-hidden.focus\\\\:ring-2.focus\\\\:ring-cz-accent\"]]": 1
     },
@@ -63,7 +62,6 @@
     },
     "mobile-chromium/rider": {},
     "mobile-chromium/riders": {
-      "[\"color-contrast\",[\".text-cz-accent-t\\\\/80\"]]": 1,
       "[\"label-content-name-mismatch\",[\"a[aria-label=\\\"Ada Pedersen\\\"]\"]]": 1,
       "[\"label-content-name-mismatch\",[\"a[aria-label=\\\"Mikkel Hansen\\\"]\"]]": 1
     },
@@ -90,7 +88,6 @@
     },
     "mobile-webkit/rider": {},
     "mobile-webkit/riders": {
-      "[\"color-contrast\",[\".text-cz-accent-t\\\\/80\"]]": 1,
       "[\"label-content-name-mismatch\",[\"a[aria-label=\\\"Ada Pedersen\\\"]\"]]": 1,
       "[\"label-content-name-mismatch\",[\"a[aria-label=\\\"Mikkel Hansen\\\"]\"]]": 1
     },
