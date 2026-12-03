@@ -529,7 +529,7 @@
     "dismissAria": "Hide the survey card"
   },
   "comeback": {
-    "beforeClick": "Return to the league now. If you have fewer than 8 senior riders, starter riders can bring your squad up to 8 if your club has room.",
+    "beforeClick": "Return to the league now. Your team starts in the best division it has raced in, at least Division 3. If you have fewer than 8 senior riders, starter riders can bring your squad up to 8 if your club has room.",
     "welcomeTitle": "Welcome back",
     "divisionTitle": "Division {division}",
     "divisionBody": "Your team is back in the league.",

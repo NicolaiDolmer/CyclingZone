@@ -29,7 +29,7 @@
           "Crea una cuenta e inicia sesión.",
           "Elige el nombre de tu equipo y el de mánager en el asistente de bienvenida. Los dos campos son obligatorios para poder continuar.",
           "La ventana de bienvenida se abre sola la primera vez y te guía por las tres funciones principales: Mercado, Subastas y Directiva. Enlaza directamente con Ayuda y reglas.",
-          "Empiezas en la División 4 con un presupuesto inicial de {startingBalance} CZ$.",
+          "Empiezas en la División 3 o 4 con un presupuesto inicial de {startingBalance} CZ$.",
           "Ve a Ciclistas y busca ciclistas libres por los que quieras pujar.",
           "Inicia una subasta por un ciclista. Si ganas la subasta, el ciclista es tuyo.",
           "Empiezas con una plantilla inicial de {initialSquad} ciclistas. No se exige un tamaño mínimo de plantilla, pero necesitas ciclistas en tu plantilla para sacar un equipo en las carreras."
@@ -1130,7 +1130,7 @@
       "label": "Divisiones",
       "overview": {
         "title": "Resumen de las divisiones",
-        "text": "El juego tiene 4 divisiones. La División 1 es la más alta. Los equipos nuevos empiezan en la División 4."
+        "text": "El juego tiene 4 divisiones. La División 1 es la más alta. Los equipos nuevos empiezan en la División 3 o 4, en el grupo con menos mánagers. Un equipo que vuelve tras una pausa empieza en la mejor división en la que ha corrido, como mínimo la División 3. Con menos de 6 ciclistas sénior propios no puede empezar en la División 1. Si el grupo al que iría ya tiene 16 mánagers o más, empieza una división más abajo, pero nunca por debajo de la División 3."
       },
       "sizePerDivision": {
         "title": "Tamaño de la plantilla por división",
@@ -2426,7 +2426,7 @@
     },
     "newPlayerEconomyFaq": {
       "q": "¿Con cuánto dinero empiezo y cuándo debería contratar un préstamo?",
-      "a": "Empiezas con un presupuesto de {startingBalance} CZ$ en la División 4. Los premios en metálico de las carreras, los pagos de patrocinio al inicio de la temporada y las ventas de ciclistas suman ingresos; los salarios y los intereses de los préstamos se descuentan automáticamente al inicio de cada temporada, y el mantenimiento también, salvo que se pague por día de carrera como Viajes y personal. Si tu saldo y tus ingresos de patrocinio no pueden cubrir los salarios de esa temporada, el juego contrata un préstamo de emergencia automático para cubrir el déficit, así que nunca te quedas sin poder pagar los salarios. También puedes contratar tú mismo un préstamo desde la página de Finanzas si quieres pujar fuerte por un ciclista antes de que tus ingresos te alcancen. Cada división tiene un techo de deuda (División 4: 400.000 CZ$) que limita cuánto puedes pedir prestado a la vez. Desde la temporada 5 se eliminan el mantenimiento, Viajes y personal y el mantenimiento de instalaciones y academia, así que esas líneas ya no aparecen."
+      "a": "Empiezas con un presupuesto de {startingBalance} CZ$ en la División 3 o 4. Los premios en metálico de las carreras, los pagos de patrocinio al inicio de la temporada y las ventas de ciclistas suman ingresos; los salarios y los intereses de los préstamos se descuentan automáticamente al inicio de cada temporada, y el mantenimiento también, salvo que se pague por día de carrera como Viajes y personal. Si tu saldo y tus ingresos de patrocinio no pueden cubrir los salarios de esa temporada, el juego contrata un préstamo de emergencia automático para cubrir el déficit, así que nunca te quedas sin poder pagar los salarios. También puedes contratar tú mismo un préstamo desde la página de Finanzas si quieres pujar fuerte por un ciclista antes de que tus ingresos te alcancen. Cada división tiene un techo de deuda (División 4: 400.000 CZ$) que limita cuánto puedes pedir prestado a la vez. Desde la temporada 5 se eliminan el mantenimiento, Viajes y personal y el mantenimiento de instalaciones y academia, así que esas líneas ya no aparecen."
     },
     "academyIntakeScoutingFaq": {
       "q": "¿Cada cuánto recibo promesas nuevas para la Academia y se reinicia el ojeo?",

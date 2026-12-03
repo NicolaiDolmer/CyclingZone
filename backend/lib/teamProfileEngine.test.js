@@ -486,14 +486,49 @@ test("#5642 choosePoolForNewTeam: en pensioneret pulje tæller hverken i mætnin
   assert.equal(choice.leagueDivisionId, active[0].id, "lige fordelt → deterministisk den første aktive pulje");
 });
 
-test("#6650 choosePoolForNewTeam: puljer i andre tiers end entry ignoreres", () => {
+test("#8967 choosePoolForNewTeam: Division 3-gruppen med færrest menneskehold vinder over Division 4", () => {
   const pools = seedDiv4Pools().slice(0, 2);
   const d3 = { id: 50, tier: 3, pool_index: 0, retired_at: null };
-  const teams = pools.flatMap((pool) => seedAiFilledPool(pool, 1));
+  const teams = [...pools.flatMap((pool) => seedAiFilledPool(pool, 1)), ...seedAiFilledPool(d3, 0)];
 
   const choice = choosePoolForNewTeam({ pools: [d3, ...pools], teams });
 
-  assert.equal(choice.leagueDivisionId, pools[0].id, "en tom D3-pulje er aldrig et nyt holds mål");
+  assert.deepEqual(choice, { division: 3, leagueDivisionId: d3.id });
+});
+
+test("#8967 choosePoolForNewTeam: Division 1 og 2 er aldrig et nyt holds mål, heller ikke tomme", () => {
+  const pools = seedDiv4Pools().slice(0, 2);
+  const d1 = { id: 60, tier: 1, pool_index: 0, retired_at: null };
+  const d2 = { id: 61, tier: 2, pool_index: 0, retired_at: null };
+  const teams = pools.flatMap((pool) => seedAiFilledPool(pool, 5));
+
+  const choice = choosePoolForNewTeam({ pools: [d1, d2, ...pools], teams });
+
+  assert.equal(choice.division, 4);
+  assert.ok(pools.some((p) => p.id === choice.leagueDivisionId));
+});
+
+test("#8967 choosePoolForNewTeam: Division 3 og 4 lige → Division 3", () => {
+  const d4 = seedDiv4Pools()[0];
+  const d3 = { id: 50, tier: 3, pool_index: 0, retired_at: null };
+  const teams = [...seedAiFilledPool(d4, 2), ...seedAiFilledPool(d3, 2)];
+
+  assert.deepEqual(choosePoolForNewTeam({ pools: [d4, d3], teams }), { division: 3, leagueDivisionId: d3.id });
+});
+
+test("#8967 pickDivisionForNewTeam: læser Division 3 og 4 og lander i Division 3 ved færrest menneskehold", async () => {
+  const d4Pools = seedS4Div4Pools();
+  const d3 = { id: 70, tier: 3, pool_index: 0, retired_at: null, label: "Division 3 — A" };
+  const teams = [
+    ...d4Pools.filter((p) => p.retired_at == null).flatMap((pool) => seedAiFilledPool(pool, 4)),
+    ...seedAiFilledPool(d3, 1),
+  ];
+  const supabase = createSupabaseDouble({ leagueDivisions: [...d4Pools, d3], teams });
+
+  const result = await upsert({ supabase, userId: "user-d3", name: "Division Three", managerName: "Manager" });
+
+  assert.equal(result.team.division, 3);
+  assert.equal(result.team.league_division_id, d3.id);
 });
 
 test("#5536 pickDivisionForNewTeam: en ungdomspulje med samme tier er aldrig et nyt holds pulje", async () => {

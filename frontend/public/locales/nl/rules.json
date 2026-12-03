@@ -159,7 +159,7 @@
       "blocks": {
         "structure": {
           "title": "Divisiestructuur",
-          "text": "Er zijn {divisions} divisies. Divisie {minDivision} is de hoogste. Divisie {maxDivision} is de laagste, en daar beginnen nieuwe teams."
+          "text": "Er zijn {divisions} divisies. Divisie {minDivision} is de hoogste. Divisie {maxDivision} is de laagste. Nieuwe teams beginnen in Divisie 3 of {maxDivision}, in de groep met de minste managers."
         },
         "promotion": {
           "title": "Promotie & degradatie",

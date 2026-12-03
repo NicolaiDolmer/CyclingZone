@@ -13,8 +13,8 @@
 //   1. parkér inaktive hold (parkDormantTeams) — aldrig et hold med et aktivt
 //      abonnement (#4592-audit 3/9: en betalende kunde må ikke parkeres)
 //   2. genindplacér parkerede hold hvis manager har tilmeldt sig igen
-//      (unparkSignedUpTeams) — samme placeringsregel som et nyt hold
-//      (teamProfileEngine.pickDivisionForNewTeam), ingen kopi
+//      (unparkSignedUpTeams) — #8967: samme regel som straks-comeback
+//      (returningPlacement.resolveReturningPlacement), ingen kopi
 //   3. nulstil next_season_signup_at (resetSeasonSignups): tilmeldingen gælder
 //      ÉN sæson, og sweepen har nu brugt den
 //
@@ -47,7 +47,7 @@ import { isDormantManager } from "./managerActivity.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { captureException } from "./sentry.js";
 import { computeIsPro } from "./entitlement.js";
-import { pickDivisionForNewTeam } from "./teamProfileEngine.js";
+import { resolveReturningPlacement } from "./returningPlacement.js";
 import { reconcileAiTeamsForPool } from "./aiTeamGenerator.js";
 import { ensureMandateForReturningTeam } from "./boardMandateEngine.js";
 import { findSeasonByNumber } from "./seasonLookup.js";
@@ -284,8 +284,8 @@ export async function parkDormantTeams({ supabase, teams, users, subscriptions, 
 
 /**
  * Genindplacerer ÉT parkeret hold: parked_at=null + division/league_division_id
- * efter PRÆCIS samme regel som et nyt hold (pickDivisionForNewTeam: entry-
- * divisionen hvis der er plads efter occupancy, ellers overflow-divisionen).
+ * efter PRÆCIS samme regel som et straks-comeback (#8967, ejer-antagelse i issuet:
+ * genindplacering ved sæsonskiftet følger samme regel). Se pickReturningDivision.
  *
  * Bagefter reconciles AI-fyldet i den pulje holdet landede i — samme opfølgning
  * som signup-flowet (#1739), så puljen ikke vokser over målstørrelsen. Den er
@@ -300,10 +300,24 @@ export async function parkDormantTeams({ supabase, teams, users, subscriptions, 
  *           ensureReturningMandate?: Function, comeback?: SeasonComeback | null }} args
  * @returns {Promise<{ unparked: boolean, division: number, leagueDivisionId: any }>}
  */
+/**
+ * #8967: standard-placeringen for et hold der kommer tilbage ved sæsonskiftet.
+ * Egne ryttere tælles som i fill_comeback_senior_squad: med en modtagende sæson
+ * (clearSignup=false) kun kontrakter der rækker ind i den.
+ * @param {any} supabase
+ * @param {{ teamId: string, seasonNumber?: number|null, clearSignup?: boolean }} args
+ * @returns {Promise<{ division: number, leagueDivisionId: any }>}
+ */
+export async function pickReturningDivision(supabase, { teamId, seasonNumber = null, clearSignup = true }) {
+  const placement = await resolveReturningPlacement({ supabase, teamId, seasonNumber: seasonNumber ?? 0, clearSignup });
+  if (!placement) throw new Error(`unparkTeam ${teamId}: no pool available`);
+  return { division: placement.tier, leagueDivisionId: placement.poolId };
+}
+
 export async function unparkTeam({
   supabase,
   teamId,
-  pickDivision = pickDivisionForNewTeam,
+  pickDivision = pickReturningDivision,
   reconcileAiTeams = reconcileAiTeamsForPool,
   mandateSeasonNumber = null,
   ensureReturningMandate = ensureMandateForReturningTeam,
@@ -311,7 +325,11 @@ export async function unparkTeam({
 }) {
   const client = /** @type {import("@supabase/supabase-js").SupabaseClient} */ (supabase);
   if (!client?.from) throw new Error("Supabase client required");
-  const { division, leagueDivisionId } = await pickDivision(supabase);
+  const { division, leagueDivisionId } = await pickDivision(supabase, {
+    teamId,
+    seasonNumber: comeback?.season?.number ?? mandateSeasonNumber,
+    clearSignup: comeback == null,
+  });
   let unparked;
   if (comeback) {
     const squad = await comeback.fill({
@@ -364,7 +382,7 @@ export async function unparkTeam({
 
 /**
  * Genindplacerer alle parkerede hold hvis manager har tilmeldt sig igen
- * (selectTeamsToUnpark), ét ad gangen: pickDivisionForNewTeam læser occupancy
+ * (selectTeamsToUnpark), ét ad gangen: placeringen læser occupancy
  * forfra hver gang, så to genindplaceringer i træk ikke lander på samme sidste
  * plads.
  *

@@ -129,7 +129,7 @@
       "blocks": {
         "structure": {
           "title": "Structure des divisions",
-          "text": "Il y a {divisions} divisions. La division {minDivision} est la plus haute ; la division {maxDivision} est la plus basse, et les nouvelles équipes y démarrent."
+          "text": "Il y a {divisions} divisions. La division {minDivision} est la plus haute ; la division {maxDivision} est la plus basse. Les nouvelles équipes démarrent en division 3 ou {maxDivision}, dans le groupe qui compte le moins de managers."
         },
         "promotion": {
           "title": "Promotion et relégation",

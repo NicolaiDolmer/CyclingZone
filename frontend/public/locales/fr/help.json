@@ -29,7 +29,7 @@
           "Crée un compte et connecte-toi.",
           "Choisis un nom d'équipe et un nom de manager dans l'assistant de bienvenue. Les deux champs sont obligatoires avant de continuer.",
           "La fenêtre de bienvenue s'ouvre automatiquement la première fois et te présente les trois fonctions de base : Marché, Enchères et Direction. Elle renvoie directement vers Aide et règles.",
-          "Tu démarres en division 4 avec un budget de départ de {startingBalance} CZ$.",
+          "Tu démarres en division 3 ou 4 avec un budget de départ de {startingBalance} CZ$.",
           "Va dans Coureurs et trouve des coureurs libres sur lesquels tu veux enchérir.",
           "Lance une enchère sur un coureur. Si tu remportes l'enchère, le coureur est à toi.",
           "Tu commences avec un effectif de départ de {initialSquad} coureurs. Aucune taille minimale d'effectif n'est imposée, mais il te faut des coureurs dans ton effectif pour aligner une équipe en course."
@@ -1130,7 +1130,7 @@
       "label": "Divisions",
       "overview": {
         "title": "Aperçu des divisions",
-        "text": "Le jeu compte 4 divisions. La division 1 est la plus haute. Les nouvelles équipes démarrent en division 4."
+        "text": "Le jeu compte 4 divisions. La division 1 est la plus haute. Les nouvelles équipes démarrent en division 3 ou 4, dans le groupe qui compte le moins de managers. Une équipe qui revient après une pause démarre dans la meilleure division où elle a couru, au minimum la division 3. Avec moins de 6 coureurs seniors à elle, elle ne peut pas démarrer en division 1. Si le groupe qu'elle rejoindrait compte déjà 16 managers ou plus, elle démarre une division plus bas, mais jamais sous la division 3."
       },
       "sizePerDivision": {
         "title": "Taille de l'effectif par division",
@@ -2426,7 +2426,7 @@
     },
     "newPlayerEconomyFaq": {
       "q": "Avec combien d'argent je démarre, et quand dois-je souscrire un emprunt ?",
-      "a": "Tu démarres avec un budget de {startingBalance} CZ$ en division 4. Les gains des courses, les versements de sponsor au début de la saison et les ventes de coureurs ajoutent tous du revenu ; les salaires et les intérêts d'emprunt sont déduits automatiquement au début de chaque saison, tout comme l'entretien, sauf s'il est payé par jour de course sous forme de Déplacements et staff. Si ton solde et ton revenu de sponsor ne peuvent pas couvrir les salaires de la saison, le jeu contracte un emprunt d'urgence automatique pour couvrir le manque, tu n'es donc jamais empêché de payer les salaires. Tu peux aussi souscrire un emprunt toi-même depuis la page Finances si tu veux enchérir gros sur un coureur avant que tes revenus ne suivent. Chaque division a un plafond de dette (division 4 : 400 000 CZ$) qui limite ce que tu peux emprunter en une fois. À partir de la saison 5, l'entretien, Voyages et staff et l'entretien des installations et de l'académie sont supprimés, ces lignes n'apparaissent donc plus."
+      "a": "Tu démarres avec un budget de {startingBalance} CZ$ en division 3 ou 4. Les gains des courses, les versements de sponsor au début de la saison et les ventes de coureurs ajoutent tous du revenu ; les salaires et les intérêts d'emprunt sont déduits automatiquement au début de chaque saison, tout comme l'entretien, sauf s'il est payé par jour de course sous forme de Déplacements et staff. Si ton solde et ton revenu de sponsor ne peuvent pas couvrir les salaires de la saison, le jeu contracte un emprunt d'urgence automatique pour couvrir le manque, tu n'es donc jamais empêché de payer les salaires. Tu peux aussi souscrire un emprunt toi-même depuis la page Finances si tu veux enchérir gros sur un coureur avant que tes revenus ne suivent. Chaque division a un plafond de dette (division 4 : 400 000 CZ$) qui limite ce que tu peux emprunter en une fois. À partir de la saison 5, l'entretien, Voyages et staff et l'entretien des installations et de l'académie sont supprimés, ces lignes n'apparaissent donc plus."
     },
     "academyIntakeScoutingFaq": {
       "q": "À quelle fréquence ai-je de nouveaux jeunes talents d'académie, et la détection se remet-elle à zéro ?",
