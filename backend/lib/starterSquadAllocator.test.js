@@ -128,6 +128,17 @@ function createRidersMock({ seedRiders = [], teamMarkers = {}, activeSeasonNumbe
         eq(col, val) { if (col === "team_id") teamFilter = val; return builder; },
         in(_c, ids) { inIds = ids; return builder; },
         order() { return builder; },
+        gte(_col, id) { builder.lowerId = id; return builder; },
+        gt(_col, id) { builder.afterId = id; return builder; },
+        lt(_col, id) { builder.upperId = id; return builder; },
+        async limit(limit) {
+          const { data } = await builder.range();
+          const withinRange = data.filter(({ id }) =>
+            (!builder.lowerId || id >= builder.lowerId)
+            && (!builder.afterId || id > builder.afterId)
+            && (!builder.upperId || id < builder.upperId));
+          return { data: withinRange.slice(0, limit), error: null };
+        },
         range() {
           let rows = [...store.values()];
           if (teamFilter !== undefined) rows = rows.filter((r) => r.team_id === teamFilter);
@@ -453,6 +464,9 @@ test("runStarterSquadAllocation (#1487): generér svag pulje, derive (data-hale)
         eq() { return api; },
         in(_c, ids) { inIds = ids; return api; },
         order() { return api; },
+        gte() { return api; },
+        lt() { return api; },
+        limit() { return Promise.resolve({ data: [], error: null }); },
         range() {
           if (cols && cols.includes("firstname")) return Promise.resolve({ data: [], error: null }); // navne-fetch
           if (inIds) {
