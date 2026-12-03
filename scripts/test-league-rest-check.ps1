@@ -48,7 +48,7 @@ function Get-PrCheckSnapshot {
   if ($script:requiredExit -ne 0) { return $null }
   return @{
     required = @(@{name='CI';bucket='pass'})
-    all = @([pscustomobject]@{name='review-gate';bucket=$script:reviewBucket;startedAt='2026-10-27T20:00:00Z';event='pull_request_target'})
+    all = @([pscustomobject]@{name='review-gate';bucket=$script:reviewBucket;startedAt='2026-10-27T20:00:00Z';event='review-gate-status-verified'})
   }
 }
 function Invoke-GhWithRetry {

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gateRunsPath, pickGateRun } from '../review-gate.mjs';
+import { GATE_CONTEXT, readTrustedGateStatus } from '../review-gate.mjs';
 
 const SHA_RE = /^[a-f0-9]{40}$/i;
 const CHECK_FIELDS = 'name,bucket,state,link,workflow,event,startedAt';
@@ -28,16 +28,6 @@ function apiRows(json, path, key) {
   return pages.flatMap(page => page[key]);
 }
 
-function latestReviewGateRun(json, repo, number) {
-  for (let page = 1; page <= 5; page++) {
-    const rows = json(['api', gateRunsPath(repo, page)])?.workflow_runs;
-    if (!Array.isArray(rows)) throw new Error('GitHub returned an incomplete review-gate response');
-    const run = pickGateRun(rows, number);
-    if (run || rows.length < 100) return run;
-  }
-  return null;
-}
-
 /** Seneste ready_for_review paa PR'en (ISO-tid), eller null hvis den aldrig var kladde. */
 function latestReadyAt(json, repo, number) {
   const pages = json(['api', '--paginate', '--slurp', 'repos/' + repo + '/issues/' + number + '/events?per_page=100']);
@@ -58,25 +48,48 @@ function currentJob(row, job, run) {
     bucket, state: (conclusion || job.status || 'pending').toUpperCase() };
 }
 
+/**
+ * #9055: review-gaten er en commit-status (context `review-gate`) fra mains workflow_run-koersel.
+ * Raa `review-gate`-raekker fra `gh pr checks` bruges ALDRIG: de erstattes af een efterproevet raekke
+ * fra readTrustedGateStatus (event = TRUSTED_GATE_EVENT), eller ingen hvis statussen mangler.
+ */
+function withTrustedGate({ required, all, gateRequired, requiredOnly, gate }) {
+  const req = [...required];
+  if (gateRequired) req.push(gate() ?? { name: GATE_CONTEXT, bucket: 'pending' });
+  if (requiredOnly) return { required: req, all: req };
+  const rest = [...all];
+  const row = gate();
+  if (row) rest.push(row);
+  return { required: req, all: rest };
+}
+
 /** Use Actions run creation (not job start times) on the exact PR head. */
 export function readLatestPrChecks({ repo, number, headSha, json, requiredOnly = false }) {
   if (!SHA_RE.test(headSha)) throw new Error('Missing PR head for check lookup');
+  let gateRow;
+  const gate = () => (gateRow === undefined
+    ? (gateRow = readTrustedGateStatus({ json, repo, pr: number, headSha }))
+    : gateRow);
+  const snapshot = readActionChecks({ repo, number, headSha, json, requiredOnly });
+  return withTrustedGate({ ...snapshot, requiredOnly, gate });
+}
+
+function readActionChecks({ repo, number, headSha, json, requiredOnly }) {
   const args = ['pr', 'checks', String(number), '--repo', repo];
   const options = { allowExit: [0, 1, 8] };
-  const required = json([...args, '--required', '--json', CHECK_FIELDS], options) ?? [];
-  const all = requiredOnly ? required : json([...args, '--json', CHECK_FIELDS], options) ?? [];
-  if (!Array.isArray(required) || !Array.isArray(all)) throw new Error('GitHub returned an invalid PR check list');
+  const rawRequired = json([...args, '--required', '--json', CHECK_FIELDS], options) ?? [];
+  const rawAll = requiredOnly ? rawRequired : json([...args, '--json', CHECK_FIELDS], options) ?? [];
+  if (!Array.isArray(rawRequired) || !Array.isArray(rawAll)) throw new Error('GitHub returned an invalid PR check list');
+  // The gate is handled by withTrustedGate; keep it out of the Actions bookkeeping below.
+  const required = rawRequired.filter(row => row?.name !== GATE_CONTEXT);
+  const all = rawAll.filter(row => row?.name !== GATE_CONTEXT);
+  const gateRequired = rawRequired.length !== required.length;
 
   const rows = [...required, ...all];
-  if (!rows.some(row => actionJob(row?.link, repo))) return { required, all };
-  const linkedGate = (row) => row?.name === 'review-gate' && row.event === 'pull_request_target' && actionJob(row.link, repo);
-  const gateRun = rows.some(linkedGate) ? latestReviewGateRun(json, repo, number) : null;
-  const ordinaryActions = rows.some(row => actionJob(row?.link, repo) && !linkedGate(row));
-  const runs = ordinaryActions
-    ? apiRows(json, 'repos/' + repo + '/actions/runs?head_sha=' + headSha + '&per_page=100', 'workflow_runs')
-      .filter(run => run.head_sha === headSha && run.workflow_id && run.event && run.head_repository?.id && run.head_branch &&
-        (!run.pull_requests?.length || run.pull_requests.some(pr => pr.number === Number(number))))
-    : [];
+  if (!rows.some(row => actionJob(row?.link, repo))) return { required, all, gateRequired };
+  const runs = apiRows(json, 'repos/' + repo + '/actions/runs?head_sha=' + headSha + '&per_page=100', 'workflow_runs')
+    .filter(run => run.head_sha === headSha && run.workflow_id && run.event && run.head_repository?.id && run.head_branch &&
+      (!run.pull_requests?.length || run.pull_requests.some(pr => pr.number === Number(number))));
   const byId = new Map(runs.map(run => [run.id, run]));
   const newest = new Map();
   for (const run of runs) {
@@ -95,12 +108,6 @@ export function readLatestPrChecks({ repo, number, headSha, json, requiredOnly =
   const keep = (row) => {
     const action = actionJob(row?.link, repo);
     if (!action) return true; // Non-Actions status checks still come from the PR.
-    if (linkedGate(row)) {
-      // A target run uses the base SHA. It must both belong to the PR and
-      // have a result attached to the current PR check snapshot.
-      return gateRun?.id === action.run &&
-        (gateRun.run_attempt <= 1 || jobsFor(gateRun).some(job => job.id === action.job));
-    }
     const run = byId.get(action.run);
     return Boolean(run && newest.get(scope(run)).id === run.id &&
       (run.run_attempt <= 1 || jobsFor(run).some(job => job.id === action.job)));
@@ -113,13 +120,8 @@ export function readLatestPrChecks({ repo, number, headSha, json, requiredOnly =
     const run = runFor(row);
     return run ? [context(row, run)] : [];
   }));
-  const pendingGate = { name: 'review-gate', event: 'pull_request_target', bucket: 'pending' };
   const onlyUnknown = new Set();
   for (const row of required) {
-    if (linkedGate(row)) {
-      if (!filteredRequired.some(linkedGate) && !filteredRequired.includes(pendingGate)) filteredRequired.push(pendingGate);
-      continue;
-    }
     const run = runFor(row);
     if (!run) {
       const action = actionJob(row?.link, repo);
@@ -142,7 +144,6 @@ export function readLatestPrChecks({ repo, number, headSha, json, requiredOnly =
     }
     seen.add(context(row, run));
   }
-  if (filteredAll && rows.some(linkedGate) && !filteredAll.some(linkedGate)) filteredAll.push(pendingGate);
 
   // #8802: paa en kladde springes jobs over (skipped = groent hos GitHub). Lige
   // efter `gh pr ready` er kladdens pull_request-koersel stadig den nyeste, til
@@ -156,7 +157,8 @@ export function readLatestPrChecks({ repo, number, headSha, json, requiredOnly =
   const current = readyAt
     ? filteredRequired.map(row => (stale(row) ? { name: row.name, bucket: 'pending' } : row))
     : filteredRequired;
-  return { required: current, all: filteredAll ?? current };
+  // A required gate row is re-added by withTrustedGate from the verified status.
+  return { required: current, all: filteredAll ?? current, gateRequired };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

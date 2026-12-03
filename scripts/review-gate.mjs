@@ -25,13 +25,15 @@
 //   node scripts/review-gate.mjs evaluate --pr 6654 [--repo owner/name]
 //   node scripts/review-gate.mjs post-claude-review --pr 6654 --verdict clean [--note "..."] [--expect-sha <sha>]
 //   node scripts/review-gate.mjs merge-check --pr 6654 [--head <sha>]  # merge-koeens live-vagt (#8944)
-//   node scripts/review-gate.mjs refresh [--pr 6654]          # genkoer gaten (CI)
+//   node scripts/review-gate.mjs refresh [--pr 6654]          # start mains gate-workflow (workflow_dispatch)
+//   node scripts/review-gate.mjs targets                      # CI: hvilke (PR, HEAD) skal evalueres
+//   node scripts/review-gate.mjs gate --pr 6654 --head <sha> [--pending]  # CI: skriv status paa HEAD
 //   node scripts/review-gate.mjs escaped-report [--since 2026-10-01] [--until 2026-11-01]
 //
 // Tests: node --test scripts/review-gate.test.mjs
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 export const DEFAULT_REPO = "NicolaiDolmer/CyclingZone";
@@ -578,82 +580,230 @@ export function fetchPrData(repo, pr) {
   };
 }
 
-/**
- * Skal den seneste gate-koersel genkoeres? Kun naar dens udfald ikke laengere
- * matcher en frisk evaluering (spar runner-tid og stoej i Actions-listen).
- */
-export function shouldRerun(run, freshOk) {
-  if (!run) return { rerun: false, why: "ingen gate-koersel for PR'en endnu (naeste push, label eller ready-skift opretter den)" };
-  if (run.status !== "completed") return { rerun: false, why: `koersel ${run.id} koerer allerede` };
-  if (run.conclusion === "skipped") return { rerun: false, why: "seneste koersel var draft (skipped)" };
-  const wasOk = run.conclusion === "success";
-  if (wasOk === freshOk) return { rerun: false, why: `uaendret (${freshOk ? "groen" : "roed"})` };
-  return { rerun: true, why: freshOk ? "nu groen" : "nu roed" };
+// ── Gate-status paa PR'ens HEAD (#9055: workflow_run i stedet for pull_request_target) ──
+//
+// Tillidsmodel (se ogsaa headeren i .github/workflows/review-gate.yml):
+//   - Gaten skriver en COMMIT-STATUS med context `review-gate` paa PR'ens HEAD. Status-API'et
+//     binder ikke statussen til den koersel der skrev den, saa statussen alene beviser intet:
+//     enhver workflow med `statuses: write` (fx en PR-styret pull_request-workflow paa en
+//     samme-repo-branch) kunne skrive samme context.
+//   - Derfor regnes en GROEN status kun som groen, naar den kan efterproeves: skrevet af
+//     github-actions[bot], target_url peger paa en koersel af .github/workflows/review-gate.yml i
+//     dette repo, koerslens event er et af dem hvor YAML'en ALTID kommer fra main (workflow_run,
+//     schedule, issue_comment; workflow_dispatch kun paa main), og koerslen har et afsluttet,
+//     groent job med navnet gateJobName(PR, HEAD). Jobnavnet saettes af mains YAML fra
+//     resolve-jobbets output, og gate-jobbet ender kun groent naar det selv skrev `success` for
+//     praecis det PR-nummer og den SHA.
+//   - Roed og afventende status kraever ingen bevis: de kan kun blokere.
+//   - Rest-risiko: en konto med skriveadgang kan gen-poste en AELDRE, aegte groen dom for samme
+//     PR+HEAD. Merge-koeen evaluerer derfor stadig gaten live lige foer merget (merge-check, #8944).
+
+/** Context-navnet paa commit-statussen (= check-navnet i `gh pr checks`). */
+export const GATE_CONTEXT = "review-gate";
+/** Sti til gate-workflowen; koersler herfra er de eneste der kan certificere en groen status. */
+export const GATE_WORKFLOW_PATH = `.github/workflows/${WORKFLOW_FILE}`;
+/** Events hvor GitHub altid bruger default-branchens YAML. */
+export const TRUSTED_GATE_EVENTS = Object.freeze(["workflow_run", "schedule", "issue_comment"]);
+/** Markoer paa en raekke der er efterproevet af readTrustedGateStatus (aldrig et GitHub-event-navn). */
+export const TRUSTED_GATE_EVENT = "review-gate-status-verified";
+export const ACTIONS_BOT = "github-actions[bot]";
+const SHA40_RE = /^[0-9a-f]{40}$/;
+
+/** Gate-jobbets navn i en koersel: binder dommen til PR-nummer OG HEAD-SHA. */
+export const gateJobName = (pr, sha) => `review-gate PR#${Number(pr)} ${String(sha).toLowerCase()}`;
+
+/** Commit-status-payload for en dom. Beskrivelsen er max 140 tegn (GitHub-graense). */
+export function gateStatusPayload(result, { pr, runUrl, pending = false }) {
+  const state = pending ? "pending" : result?.ok ? "success" : "failure";
+  const text = pending ? `PR#${Number(pr)}: evaluerer` : `PR#${Number(pr)}: ${result?.summary || "ingen evaluering"}`;
+  const description = text.length > 140 ? `${text.slice(0, 139)}…` : text;
+  return { state, context: GATE_CONTEXT, description, target_url: runUrl };
 }
 
-/** Event gate-check'et produceres af. Kun koersler herfra taeller (merge-koeen filtrerer ogsaa paa det). */
-export const GATE_EVENT = "pull_request_target";
+/** Nyeste `review-gate`-status paa et commit (GitHub lister nyeste foerst; id bryder uafgjort). */
+export function pickGateStatus(statuses = []) {
+  const rank = (s) => `${String(s.created_at || s.updated_at || "")}|${String(s.id ?? "").padStart(20, "0")}`;
+  return statuses.filter((s) => s?.context === GATE_CONTEXT).sort((a, b) => rank(b).localeCompare(rank(a)))[0] || null;
+}
 
-/**
- * Koerslens navn (run-name i review-gate.yml, sat af main-YAML'en): bindes til PR-NUMMERET.
- * pull_request_target-koersler har tom pull_requests-liste, run.head_sha = base-branchens
- * seneste commit (IKKE PR'ens HEAD) og run.head_branch = base-branchen, saa hverken SHA
- * eller branch kan identificere PR'en (Codex-fund #6657, runde 8). Navnet kan en PR ikke
- * forfalske: event=pull_request_target-koersler bruger altid mains workflow-fil.
- */
-export const GATE_RUN_NAME_RE = /^review-gate PR#(\d+)(?:\s|$)/;
-export const gateRunName = (pr, action = "") => `review-gate PR#${Number(pr)}${action ? ` ${action}` : ""}`;
-
-/**
- * Find PR'ens seneste koersel af gaten, uafhaengigt af PR'ens head-SHA. En koersel hoerer til
- * PR'en hvis (a) dens pull_requests-liste indeholder PR'en, eller (b) listen er tom og
- * koerselsnavnet siger "review-gate PR#<nr>". En koersel der er associeret med en ANDEN PR
- * eller navngivet efter en anden PR bruges aldrig; kun GATE_EVENT-koersler taeller. Nyeste vinder.
- */
-export function pickGateRun(runs = [], pr) {
-  const n = Number(pr);
-  const belongs = (r) => {
-    if (r.event && r.event !== GATE_EVENT) return false;
-    const assoc = r.pull_requests || [];
-    if (assoc.length > 0) return assoc.some((p) => Number(p.number) === n);
-    const named = GATE_RUN_NAME_RE.exec(String(r.display_title || r.name || ""));
-    return Boolean(named) && Number(named[1]) === n;
-  };
-  const rank = (r) => `${String(r.created_at)}|${String(r.id ?? "").padStart(20, "0")}`;
-  return runs.filter(belongs).sort((a, b) => rank(b).localeCompare(rank(a)))[0] || null;
+/** Koersels-id fra en status' target_url, kun for dette repo. */
+export function gateRunIdFromUrl(url, repo) {
+  const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/actions\/runs\/(\d+)(?:\/attempts\/\d+)?\/?$/i.exec(String(url || ""));
+  return m && m[1].toLowerCase() === String(repo).toLowerCase() ? Number(m[2]) : null;
 }
 
 /**
- * API-sti til gatens koersler (side for side, nyeste foerst). pull_request_target koerer i
- * base-branchens kontekst: der filtreres aldrig paa head.ref eller head_sha (begge er
- * base-branchens); PR'en findes bagefter via pickGateRun.
+ * Er koerslen en betroet gate-koersel (YAML fra main)? workflow_dispatch kan startes paa en
+ * vilkaarlig ref med den refs YAML. Den taeller kun paa default-branchen OG naar koerslens commit
+ * er paa default-branchen (dispatchOnDefault, maalt via compare-API'et): et tag der hedder
+ * "main" paa et commit uden for main giver ogsaa head_branch "main" (review-fund #9055).
  */
-export function gateRunsPath(repo, page = 1) {
-  const p = Number.isInteger(page) && page > 0 ? page : 1;
-  return `repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?event=${GATE_EVENT}&per_page=100&page=${p}`;
+export function isTrustedGateRun(run, { repo, defaultBranch = "main", dispatchOnDefault = false } = {}) {
+  if (!run) return false;
+  if (String(run.repository?.full_name || "").toLowerCase() !== String(repo).toLowerCase()) return false;
+  if (String(run.path || "").split("@")[0] !== GATE_WORKFLOW_PATH) return false;
+  if (TRUSTED_GATE_EVENTS.includes(run.event)) return true;
+  return run.event === "workflow_dispatch" && run.head_branch === defaultBranch && dispatchOnDefault === true;
 }
 
-/** Genkoer seneste pull_request_target-koersel af gaten for PR'en (check'et opdateres paa stedet). */
-function rerunGate(repo, pr) {
-  const meta = ghJson(["api", `repos/${repo}/pulls/${pr}`]);
-  if (meta.state !== "open" || meta.draft) return `#${pr}: springes over (${meta.state}${meta.draft ? ", draft" : ""})`;
-  // Nyeste target-koersler foerst, side for side, til PR'ens koersel er fundet (identificeres
-  // via koerselsnavnet, aldrig via SHA: target-koerslens head_sha er base-branchens).
+/**
+ * Efterproev den nyeste gate-status paa HEAD (ren funktion; I/O i readTrustedGateStatus).
+ * @returns {{bucket: "pass"|"fail"|"pending", reason: string}|null} null = ingen status.
+ */
+export function verifyGateStatus({ status, run, jobs = [], pr, headSha, repo, defaultBranch = "main", dispatchOnDefault = false }) {
+  if (!status) return null;
+  if (status.state === "pending") return { bucket: "pending", reason: "review-gate afventer" };
+  if (status.state !== "success") return { bucket: "fail", reason: `review-gate roed: ${status.description || status.state}` };
+  const untrusted = (why) => ({ bucket: "fail", reason: `review-gate-status ikke betroet (${why})` });
+  if (status.creator?.login !== ACTIONS_BOT) return untrusted(`skrevet af ${status.creator?.login || "ukendt"}`);
+  if (!SHA40_RE.test(String(headSha || "").toLowerCase())) return untrusted("ukendt HEAD");
+  const runId = gateRunIdFromUrl(status.target_url, repo);
+  if (!runId || Number(run?.id) !== runId) return untrusted("peger ikke paa en gate-koersel");
+  if (!isTrustedGateRun(run, { repo, defaultBranch, dispatchOnDefault })) return untrusted(`koersel ${runId} er ikke mains gate-workflow`);
+  const name = gateJobName(pr, headSha);
+  const job = jobs.find((j) => j?.name === name);
+  if (!job) return untrusted(`koersel ${runId} evaluerede ikke PR#${Number(pr)} paa HEAD`);
+  if (job.status !== "completed") return { bucket: "pending", reason: "review-gate afventer" };
+  if (job.conclusion !== "success") return untrusted(`gate-jobbet i koersel ${runId} er ${job.conclusion}`);
+  return { bucket: "pass", reason: "review-gate groen" };
+}
+
+function pagesOf(value, key) {
+  if (!Array.isArray(value) || !value.length) throw new Error("GitHub returned an incomplete review-gate response");
+  return value.flatMap((page) => {
+    const rows = key ? page?.[key] : page;
+    if (!Array.isArray(rows)) throw new Error("GitHub returned an incomplete review-gate response");
+    return rows;
+  });
+}
+
+/**
+ * Laes og efterproev review-gaten paa PR'ens HEAD. `json(args)` koerer `gh` og parser JSON.
+ * Returnerer en check-raekke ({name, event: TRUSTED_GATE_EVENT, bucket, ...}) eller null (ingen status).
+ */
+export function readTrustedGateStatus({ json, repo, pr, headSha }) {
+  const head = String(headSha || "").toLowerCase();
+  if (!SHA40_RE.test(head)) throw new Error("Missing PR head for review-gate lookup");
+  const statuses = pagesOf(json(["api", "--paginate", "--slurp", `repos/${repo}/commits/${head}/statuses?per_page=100`]));
+  const status = pickGateStatus(statuses);
+  if (!status) return null;
   let run = null;
-  for (let page = 1; page <= 5 && !run; page += 1) {
-    const runs = ghJson(["api", gateRunsPath(repo, page)]).workflow_runs || [];
-    run = pickGateRun(runs, pr);
-    if (runs.length < 100) break;
+  let jobs = [];
+  let defaultBranch = "main";
+  let dispatchOnDefault = false;
+  const runId = status.state === "success" ? gateRunIdFromUrl(status.target_url, repo) : null;
+  if (runId) {
+    run = json(["api", `repos/${repo}/actions/runs/${runId}`]);
+    if (run?.event === "workflow_dispatch" && SHA40_RE.test(String(run.head_sha || ""))) {
+      defaultBranch = json(["api", `repos/${repo}`])?.default_branch || "main";
+      // identical/behind = koerslens commit er paa default-branchen (YAML'en har vaeret paa main).
+      const cmp = json(["api", `repos/${repo}/compare/${defaultBranch}...${run.head_sha}`]);
+      dispatchOnDefault = cmp?.status === "identical" || cmp?.status === "behind";
+    }
+    if (isTrustedGateRun(run, { repo, defaultBranch, dispatchOnDefault })) {
+      jobs = pagesOf(json(["api", "--paginate", "--slurp", `repos/${repo}/actions/runs/${runId}/jobs?filter=latest&per_page=100`]), "jobs");
+    }
   }
-  const fresh = evaluateGate(fetchPrData(repo, pr));
-  const decision = shouldRerun(run, fresh.ok);
-  if (!decision.rerun) return `#${pr}: ${decision.why}`;
-  try {
-    gh(["api", "-X", "POST", `repos/${repo}/actions/runs/${run.id}/rerun`]);
-    return `#${pr}: genkoert ${run.id} (${decision.why})`;
-  } catch (err) {
-    return `#${pr}: genkoersel fejlede (${String(err.stderr || err.message).trim().split("\n")[0]})`;
+  const verdict = verifyGateStatus({ status, run, jobs, pr, headSha: head, repo, defaultBranch, dispatchOnDefault });
+  return { name: GATE_CONTEXT, event: TRUSTED_GATE_EVENT, bucket: verdict.bucket, reason: verdict.reason,
+    startedAt: status.created_at || null, link: status.target_url || "" };
+}
+
+/**
+ * Skal en planlagt refresh skrive en ny status? Kun naar der ingen gate-status er, den afventer,
+ * eller dens udfald ikke laengere matcher en frisk evaluering (spar runner-tid og stoej).
+ */
+export function needsRefresh(status, freshOk) {
+  if (!status) return { refresh: true, why: "ingen review-gate-status paa HEAD" };
+  if (status.state === "pending") return { refresh: true, why: "status afventer" };
+  const wasOk = status.state === "success";
+  if (wasOk === freshOk) return { refresh: false, why: `uaendret (${freshOk ? "groen" : "roed"})` };
+  return { refresh: true, why: freshOk ? "nu groen" : "nu roed" };
+}
+
+/** Kan PR'en evalueres nu? Kun aabne, ready PR'er i dette repo paa netop den SHA (hvis givet). */
+export function gateTargetFor(pull, { repo, sha = null } = {}) {
+  if (!pull || pull.state !== "open" || pull.draft) return null;
+  if (String(pull.base?.repo?.full_name || repo).toLowerCase() !== String(repo).toLowerCase()) return null;
+  const head = String(pull.head?.sha || "").toLowerCase();
+  if (!SHA40_RE.test(head)) return null;
+  if (sha && head !== String(sha).toLowerCase()) return null; // HEAD er flyttet: nyere signal tager den.
+  return { pr: Number(pull.number), sha: head };
+}
+
+/** Unikke maal, sorteret paa PR-nummer (matrix-input). */
+export function uniqueTargets(targets = []) {
+  const byPr = new Map();
+  for (const t of targets) if (t && Number.isInteger(t.pr) && t.pr > 0) byPr.set(t.pr, t);
+  return [...byPr.values()].sort((a, b) => a.pr - b.pr);
+}
+
+/** Kandidat-PR-numre fra en workflow_run-payload (pull_requests kan vaere tom, fx fork-PR'er). */
+export function workflowRunPrNumbers(workflowRun) {
+  return [...new Set((workflowRun?.pull_requests || []).map((p) => Number(p?.number)).filter((n) => Number.isInteger(n) && n > 0))];
+}
+
+/** Workflowen hvis afslutning starter gaten (navnet staar ogsaa i review-gate.yml's workflow_run). */
+export const SIGNAL_WORKFLOW_NAME = "Review gate signal";
+
+function readEventPayload() {
+  const path = process.env.GITHUB_EVENT_PATH;
+  return path ? JSON.parse(readFileSync(path, "utf8")) : {};
+}
+
+/** Den efterproevede gate-status paa HEAD som {state}, eller null (review-fund #9055: aldrig raa status). */
+function verifiedGateStateOn(repo, pr, sha) {
+  const row = readTrustedGateStatus({ json: ghJson, repo, pr, headSha: sha });
+  if (!row) return null;
+  return { state: row.bucket === "pass" ? "success" : row.bucket === "pending" ? "pending" : "failure" };
+}
+
+/** Alle aabne, ready PR'er hvis gate-status skal skrives paa ny (planlagt/manuel refresh). */
+function staleTargets(repo) {
+  const out = [];
+  for (const pull of ghLines(`repos/${repo}/pulls?state=open&per_page=100`)) {
+    const target = gateTargetFor(pull, { repo });
+    if (!target) continue;
+    let status = null;
+    try {
+      status = verifiedGateStateOn(repo, target.pr, target.sha);
+    } catch (err) {
+      // Een ulaeselig PR (slettet koersel, API-fejl) maa ikke stoppe refresh af de andre: skriv den paa ny.
+      console.error(`#${target.pr}: status kunne ikke efterproeves (${String(err.message).split(/\r?\n/)[0]})`);
+    }
+    const fresh = evaluateGate(fetchPrData(repo, target.pr));
+    const decision = needsRefresh(status, fresh.ok);
+    console.error(`#${target.pr}: ${decision.refresh ? "skrives" : "springes over"} (${decision.why})`);
+    if (decision.refresh) out.push(target);
   }
+  return out;
+}
+
+/** Hvilke (PR, HEAD) skal gate-jobbet evaluere for dette event? */
+function resolveTargets(repo, eventName, payload) {
+  if (eventName === "workflow_run") {
+    const run = payload.workflow_run || {};
+    const sha = String(run.head_sha || "").toLowerCase();
+    if (!SHA40_RE.test(sha)) return [];
+    let numbers = workflowRunPrNumbers(run);
+    if (!numbers.length) numbers = ghLines(`repos/${repo}/commits/${sha}/pulls?per_page=100`).map((p) => Number(p.number));
+    if (!numbers.length) {
+      // Fork-PR'er: commit-opslaget kender ikke altid PR'en; find den paa HEAD-SHA blandt aabne PR'er.
+      numbers = ghLines(`repos/${repo}/pulls?state=open&per_page=100`)
+        .filter((p) => String(p.head?.sha || "").toLowerCase() === sha).map((p) => Number(p.number));
+    }
+    return uniqueTargets(numbers.map((n) => gateTargetFor(ghJson(["api", `repos/${repo}/pulls/${n}`]), { repo, sha })));
+  }
+  if (eventName === "issue_comment") {
+    const n = Number(payload.issue?.number);
+    if (!payload.issue?.pull_request || !Number.isInteger(n)) return [];
+    return uniqueTargets([gateTargetFor(ghJson(["api", `repos/${repo}/pulls/${n}`]), { repo })]);
+  }
+  if (eventName === "workflow_dispatch" && /^\d+$/.test(String(payload.inputs?.pr || "").trim())) {
+    return uniqueTargets([gateTargetFor(ghJson(["api", `repos/${repo}/pulls/${Number(payload.inputs.pr)}`]), { repo })]);
+  }
+  if (eventName === "schedule" || eventName === "workflow_dispatch") return uniqueTargets(staleTargets(repo));
+  return [];
 }
 
 function parseArgs(argv) {
@@ -774,12 +924,47 @@ export function main(argv = process.argv.slice(2)) {
     return 0;
   }
 
+  if (cmd === "targets") {
+    // CI (review-gate.yml, resolve-jobbet): skriver targets=<JSON> til GITHUB_OUTPUT (matrix-input).
+    const targets = resolveTargets(repo, process.env.GITHUB_EVENT_NAME || "", readEventPayload());
+    const line = `targets=${JSON.stringify(targets)}`;
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${line}
+`);
+    console.log(line);
+    return 0;
+  }
+
+  if (cmd === "gate") {
+    // CI (review-gate.yml, gate-jobbet `review-gate PR#N <sha>`): evaluer og skriv status paa HEAD.
+    // Exit 0 KUN naar `success` er skrevet for praecis denne PR og SHA (bindingen i verifyGateStatus).
+    const head = String(args.head || "").toLowerCase();
+    if (!Number.isInteger(pr) || pr <= 0 || !SHA40_RE.test(head)) { console.error("--pr <N> og --head <sha> kraeves"); return 2; }
+    const runId = process.env.GITHUB_RUN_ID;
+    if (!/^\d+$/.test(String(runId || ""))) { console.error("gate koerer kun i GitHub Actions (GITHUB_RUN_ID mangler)"); return 2; }
+    const runUrl = `https://github.com/${repo}/actions/runs/${runId}`;
+    const post = (payload) => gh(["api", "-X", "POST", `repos/${repo}/statuses/${head}`, "--input", "-"], { input: JSON.stringify(payload) });
+    if (args.pending) post(gateStatusPayload(null, { pr, runUrl, pending: true }));
+    const data = fetchPrData(repo, pr);
+    if (String(data.headSha || "").toLowerCase() !== head) {
+      console.log(`#${pr}: HEAD er flyttet til ${short(data.headSha)}; en nyere koersel evaluerer det (ingen dom paa ${short(head)}).`);
+      return 1;
+    }
+    if (data.draft) { console.log(`#${pr}: kladde; gaten evalueres naar PR'en er ready.`); return 1; }
+    const result = evaluateGate(data);
+    const report = formatReport(result, pr);
+    console.log(report);
+    writeSummary(report);
+    post(gateStatusPayload(result, { pr, runUrl }));
+    return result.ok ? 0 : 1;
+  }
+
   if (cmd === "refresh") {
-    const prs = Number.isInteger(pr) && pr > 0
-      ? [pr]
-      : ghJson(["pr", "list", "--repo", repo, "--state", "open", "--limit", "100", "--json", "number,isDraft"])
-        .filter((p) => !p.isDraft).map((p) => p.number);
-    for (const n of prs) console.log(rerunGate(repo, n));
+    // Lokalt: bed mains workflow om at skrive gaten paa ny (samme vej som den planlagte refresh).
+    const ref = ghJson(["api", `repos/${repo}`]).default_branch || "main";
+    const wf = ["workflow", "run", WORKFLOW_FILE, "--repo", repo, "--ref", ref];
+    if (Number.isInteger(pr) && pr > 0) wf.push("-f", `pr=${pr}`);
+    gh(wf);
+    console.log(`review-gate.yml startet paa ${ref}${Number.isInteger(pr) && pr > 0 ? ` for #${pr}` : " (alle aabne ready PR'er)"}.`);
     return 0;
   }
 
@@ -794,7 +979,7 @@ export function main(argv = process.argv.slice(2)) {
     return 0;
   }
 
-  console.error("Brug: review-gate.mjs evaluate|merge-check|post-claude-review|refresh|escaped-report [--pr N] (se filens header)");
+  console.error("Brug: review-gate.mjs evaluate|merge-check|post-claude-review|refresh|targets|gate|escaped-report [--pr N] (se filens header)");
   return 2;
 }
 

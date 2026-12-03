@@ -1,0 +1,34 @@
+name: Review gate signal
+
+# Udloeser for review-gaten (#9055). Workflowen goer intet andet end at afslutte;
+# dens afslutning starter review-gate.yml paa `workflow_run`, som koerer mains YAML
+# og script og skriver `review-gate` paa PR'ens HEAD. Den koerer PR'ens YAML, saa
+# den har ingen rettigheder og koerer ingen kode: en PR der aendrer den, kan hoejst
+# undlade at starte gaten (saa mangler statussen, og tog/koe stopper).
+# Kladder springes over; ready_for_review starter gaten.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}-${{ github.event_name == 'pull_request' && 'pr' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  signal:
+    name: review-gate-signal
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Signal til review-gate.yml (workflow_run)
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          echo "review-gate evalueres for PR nr. $PR_NUMBER paa $HEAD_SHA af mains review-gate.yml"

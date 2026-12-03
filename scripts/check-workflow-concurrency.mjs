@@ -68,7 +68,7 @@ export const KNOWN_EXCEPTIONS = {
   },
   'add-to-project.yml': {
     rules: ['pr-cancel-missing'],
-    reason: 'pull_request_target (opened/reopened/ready_for_review) uden concurrency; kort bekvemmeligheds-job, uden for sporets fil-ejerskab, opfølgning',
+    reason: 'pull_request (opened/reopened/ready_for_review, #9055) uden concurrency; kort bekvemmeligheds-job, ready_for_review giver ingen forældet kørsel af betydning',
   },
   'roadmap-sync.yml': {
     rules: ['non-pr-group-shared'],
