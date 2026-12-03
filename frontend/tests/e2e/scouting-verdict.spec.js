@@ -24,12 +24,13 @@ test.beforeEach(async ({ page }) => {
   await installNetworkMocks(page);
 });
 
-test("#3667 chippen beskriver scouting-graden, ikke tillid — og forklarer at bredden hænger på spejderen", async ({ page }, testInfo) => {
+test("#3667/#9106 chippen viser sikkerhedsordet, aldrig tillid, og forklarer at bredden hænger på spejderen", async ({ page }, testInfo) => {
   collectBrowserErrors(page, testInfo);
   await login(page);
   await page.goto(`/riders/${OWN_RIDER}?tab=scouting`);
 
-  const chip = page.getByText(/^Fuldt scoutet$/);
+  // #9106 (ejer 3/12): chippen viser sikkerhedsordet i stedet for "Fuldt scoutet".
+  const chip = page.getByText(/^Sikker$/);
   await expect(chip).toBeVisible();
 
   // Selve fejlen: mærkatet må ikke love tillid eller præcision, fordi feltet

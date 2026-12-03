@@ -181,7 +181,11 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
     </span>
   );
 
-  const scoutButton = showScout && !pending && (
+  // Ejer 3/12 (#9106), tabelreglen: uscoutet = kun Scout. "Scout again" står kun,
+  // når den kan bruges lige nu; ved maks niveau eller uden ledig spejder er der
+  // ingen knap, og knappen viser aldrig en tæller som "3/3".
+  const showButton = level === 0 || (level < maxLevel && (canScout || busy));
+  const scoutButton = showScout && !pending && showButton && (
     <button
       type="button"
       onClick={handleScout}
@@ -203,7 +207,6 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
           {level > 0 ? t("rider:scouting.rescout") : t("rider:scouting.scout")}
         </>
       )}
-      {!scoutSystemEnabled && slots && <span className="ms-1 text-cz-3">{slots.remaining}/{slots.total}</span>}
     </button>
   );
 

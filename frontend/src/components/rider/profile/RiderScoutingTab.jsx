@@ -35,6 +35,10 @@ const TYPE_ORDER = [
   "rouleur", "tt", "gc", "climber",
 ];
 
+// Ejer 3/12 (#9106): chippen viser sikkerhedsordet (Uncertain/Fair/Confident), samme
+// ord som skønnet bruger overalt, i stedet for "Fully/Partly/Barely scouted".
+const CERTAINTY_WORD = { high: "sure", medium: "fair", low: "unsure" };
+
 const CONFIDENCE_STYLE = {
   high: "bg-cz-success-bg text-cz-success border-cz-success/30",
   medium: "bg-cz-subtle text-cz-2 border-cz-border",
@@ -475,6 +479,8 @@ export default function RiderScoutingTab({ rider, scouting }) {
         </span>
       );
     }
+    // Ejer 3/12 (#9106): "Scout again" kun når den kan bruges; Scout ved uscoutet står altid.
+    if (labelKey === "scouting.rescout" && !canScout && !busy) return null;
     return (
       <button
         type="button"
@@ -499,7 +505,6 @@ export default function RiderScoutingTab({ rider, scouting }) {
           : scoutSystemEnabled
             ? t("scouting.sendScoutJob", { minutes: TARGET_JOB_MINUTES, cost: TARGET_JOB_COST })
             : t(labelKey)}
-        {!scoutSystemEnabled && slots && <span className="text-cz-3 font-mono text-3xs">{slots.remaining}/{slots.total}</span>}
       </button>
     );
   };
@@ -629,7 +634,7 @@ export default function RiderScoutingTab({ rider, scouting }) {
                   title={t(`profile.scouting.confidenceTitle_${verdict.confidence}`)}
                   className={`text-3xs font-mono font-bold uppercase tracking-[0.08em] px-2 py-0.5 rounded-cz border ${CONFIDENCE_STYLE[verdict.confidence] ?? CONFIDENCE_STYLE.medium} ${SENTENCE_CASE}`}
                 >
-                  {t(`profile.scouting.confidence_${verdict.confidence}`)}
+                  {t(`potentialEstimate.certainty.${CERTAINTY_WORD[verdict.confidence] ?? "fair"}`)}
                 </span>
               )}
             </div>
