@@ -20,7 +20,7 @@ export type RotationPreviewDay = {
 
 export default function RotationEditor({
   passes, sessionOrder, sessionLabel, effortLevels, startIndex, disabled, mobile, preview, nextIndex, canJump,
-  onPasses, onJump,
+  unsaved = false, onPasses, onJump,
 }: {
   passes: RotationPass[];
   sessionOrder: readonly string[];
@@ -32,6 +32,8 @@ export default function RotationEditor({
   preview: RotationPreviewDay[];
   nextIndex?: number;
   canJump: boolean;
+  /** #9028: ugevisningen bygger paa den gemte plan; ugemte aendringer vises foerst efter Gem. */
+  unsaved?: boolean;
   onPasses: (passes: RotationPass[]) => void;
   onJump: (index: number | null) => void;
 }) {
@@ -103,6 +105,10 @@ export default function RotationEditor({
                   <option value="hard">{t("hard")}</option>
                 </Select>
               )}
+              {startIndex === index && (
+                <span className="rounded-cz border border-cz-border px-1.5 py-0.5 text-2xs font-medium text-cz-1"
+                  data-testid="program-r5-rotation-starts-here">{t("startsHere")}</span>
+              )}
               <span className="ml-auto flex items-center">
                 <Button variant="ghost" size="sm" disabled={disabled || index === 0} onClick={() => move(index, index - 1)}
                   aria-label={t("moveUp", { n: index + 1 })}><ChevronUpIcon size={14} aria-hidden="true" /></Button>
@@ -137,6 +143,9 @@ export default function RotationEditor({
             <h3 className="text-sm font-semibold text-cz-1">{t("preview")}</h3>
             {nextIndex != null && <span className="font-data text-xs tabular-nums text-cz-2">{t("nextWeek", { n: nextIndex + 1 })}</span>}
           </div>
+          {unsaved && (
+            <p className="text-xs text-cz-2" role="status" data-testid="program-r5-rotation-preview-saved">{t("previewSaved")}</p>
+          )}
           <div className="grid gap-1 md:grid-cols-7">
             {preview.map((day) => (
               <div key={day.date} className="min-w-0 rounded-cz border border-cz-border bg-cz-card">

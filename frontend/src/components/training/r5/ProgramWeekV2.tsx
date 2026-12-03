@@ -331,6 +331,7 @@ export default function ProgramWeekV2({
       preview={rotationPreview}
       nextIndex={rotationNext}
       canJump={subject.kind === "rider"}
+      unsaved={rotationDirty}
       onPasses={(passes) => setRotationDrafts((prev) => ({
         ...prev, [sKey]: { passes, startIndex: prev[sKey]?.startIndex != null && prev[sKey].startIndex < passes.length ? prev[sKey].startIndex : undefined },
       }))}
@@ -1106,7 +1107,8 @@ function AllRidersTable({
   const order = daysFromToday(weekdays, todayWeekday);
   const [today, tomorrow, ...later] = order;
   const th = "border-b border-cz-border bg-cz-subtle px-3 py-2 text-start text-xs font-medium text-cz-2";
-  const td = "border-t border-cz-border px-3 py-2 align-top text-xs";
+  // #7947: lange pasnavne (Angrebsintervaller) loeb ind i naeste kolonne paa mobil; ombryd i cellen.
+  const td = "border-t border-cz-border px-3 py-2 align-top text-xs break-words hyphens-auto";
   const dayText = (row: (typeof rows)[number], weekday: string) => {
     const list = row.sessions[weekday] ?? [];
     const races = weekday === todayWeekday ? raceSlotsFor(forecast, row.id).size : 0;

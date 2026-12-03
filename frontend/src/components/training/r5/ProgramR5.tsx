@@ -334,6 +334,7 @@ export default function ProgramR5({
       preview={rotationPreview}
       nextIndex={rotationNext}
       canJump={subject.kind === "rider"}
+      unsaved={rotationDirty}
       onPasses={(passes) => setRotationDrafts((prev) => ({
         ...prev, [sKey]: { passes, startIndex: prev[sKey]?.startIndex != null && prev[sKey].startIndex < passes.length ? prev[sKey].startIndex : undefined },
       }))}

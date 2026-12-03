@@ -145,6 +145,18 @@ test("#7801: fatigueNow vises kun bag fatigue_now_7801, og fatigueLimit har en t
   assert.equal(twin?.flag, "training_fatigue_rules", "tvillingen kraever ogsaa spillerens traethedsgraense");
 });
 
+test("#7947: gruppeteksten foelger traeningssiden: trainingGroups uden training_w1_v2, trainingGroupsV2 med", () => {
+  const on = { training_groups: true, training_w1_v2: true };
+  const off = { training_groups: true, training_w1_v2: false };
+  assert.equal(isHelpBlockVisible("dailytraining", "trainingGroupsV2", on), true);
+  assert.equal(isHelpBlockVisible("dailytraining", "trainingGroups", on), false);
+  assert.equal(isHelpBlockVisible("dailytraining", "trainingGroupsV2", off), false);
+  assert.equal(isHelpBlockVisible("dailytraining", "trainingGroups", off), true);
+  assert.equal(isHelpBlockVisible("dailytraining", "trainingGroups", null), false, "skjult mens svaret hentes");
+  const twin = sectionDefsBlockFlags().find((b) => b.id === "trainingGroupsV2");
+  assert.equal(twin?.flag, "training_groups", "tvillingen kraever ogsaa grupperne");
+});
+
 test("hvert flag Hjaelp-siden gater paa staar i backendens allowlist", () => {
   const extraKeys = sectionDefsBlockFlags().map((b) => b.flag);
   const missing = helpGateFlagKeys(extraKeys).filter((key) => !PLAYER_VISIBLE_FLAG_KEYS.includes(key));
