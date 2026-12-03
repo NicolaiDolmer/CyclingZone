@@ -201,3 +201,24 @@ test("review-fund 5: hoejst fem idéer venter paa gennemgang pr. forfatter", asy
   for (let i = 0; i < 5; i++) await as(author, "submit", submission({ title: `Cap idea ${i}` }));
   await assert.rejects(as(author, "submit", submission({ title: "Cap idea 6" })), /Too many ideas waiting for review/);
 });
+
+test("ejer-rettelse: admin kan arkivere et offentligt spillerkort, og kortet kan derefter haandteres som ethvert andet", async () => {
+  await setFlag("beta");
+  await as(ADMIN, "submit", submission({ title: "Archive me" }));
+  let idea = (await as(ADMIN, "review")).find((r) => r.title === "Archive me");
+  await as(ADMIN, "moderate", { id: idea.id, version: idea.version, decision: "voting" });
+  idea = (await as(ADMIN, "review")).find((r) => r.id === idea.id);
+  await assert.rejects(as(ADMIN, "moderate", { id: idea.id, version: idea.version, decision: "archive" }), /Private reason required/);
+  await assert.rejects(as(PLAIN, "moderate", { id: idea.id, version: idea.version, decision: "archive", reason: "x" }), /Admin required/);
+  assert.deepEqual(await as(ADMIN, "moderate", { id: idea.id, version: idea.version, decision: "archive", reason: "Covered by another plan" }), { ok: true });
+  const card = await db.query("SELECT status FROM roadmap_items WHERE id = $1", [idea.item_id]);
+  assert.equal(card.rows[0].status, "archived");
+  const publicCards = await as(null, "public");
+  assert.equal(publicCards.some((c) => c.item_id === idea.item_id), false);
+  const after = (await as(ADMIN, "review")).find((r) => r.id === idea.id);
+  assert.equal(after.status, "archived");
+  assert.equal(after.reason, "Covered by another plan");
+  await db.query("UPDATE roadmap_items SET title_en = 'Freed card' WHERE id = $1", [idea.item_id]);
+  const inbox = await db.query("SELECT metadata->>'titleCode' AS code FROM notifications WHERE user_id = $1 AND related_id = $2 ORDER BY created_at", [ADMIN, idea.item_id]);
+  assert.deepEqual(inbox.rows.map((r) => r.code), ["notif.communityIdea.votingTitle", "notif.communityIdea.archivedTitle"]);
+});

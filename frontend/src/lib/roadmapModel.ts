@@ -16,9 +16,9 @@ export type RoadmapStatus = "active" | "planned" | "in_progress" | "shipped" | "
 export type RoadmapHorizon = string;
 export type IssueStatus = "checking" | "confirmed" | "fixing" | "fixed" | "dismissed";
 export type IssueArea = "races" | "training" | "youth" | "market" | "club" | "other";
-export type RoadmapTab = "plan" | "beta" | "vote" | "issues" | "done";
+export type RoadmapTab = "plan" | "beta" | "vote" | "ideas" | "issues" | "done";
 
-export const ROADMAP_TABS: RoadmapTab[] = ["plan", "beta", "vote", "issues", "done"];
+export const ROADMAP_TABS: RoadmapTab[] = ["plan", "beta", "vote", "ideas", "issues", "done"];
 export const ISSUE_AREA_ORDER: IssueArea[] = ["races", "training", "youth", "market", "club", "other"];
 /** Faste milepæle, som admin kan vælge uden at indtaste en uge eller dato. */
 export const HORIZON_ORDER = ["season_6_start", "season_6", "q1_2027"];

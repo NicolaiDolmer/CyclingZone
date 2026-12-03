@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS community_ideas.ideas (
   category text NOT NULL CHECK(category IN ('races','tactics','selection','training','development','form','academy','market','economy','sponsors','board','club','rider_profile','calendar','social','navigation','help','tech')),
   public_name boolean NOT NULL DEFAULT false,
   handle text,
-  status text NOT NULL DEFAULT 'received' CHECK(status IN ('received','needs_author_approval','voting','planned','live','duplicate','not_selected')),
+  status text NOT NULL DEFAULT 'received' CHECK(status IN ('received','needs_author_approval','voting','planned','live','duplicate','not_selected','archived')),
   version integer NOT NULL DEFAULT 1,
   item_id uuid REFERENCES public.roadmap_items(id) ON DELETE SET NULL,
   reason text CHECK(length(trim(reason)) BETWEEN 1 AND 600),
@@ -232,7 +232,7 @@ BEGIN
         status=CASE WHEN decision='propose' THEN 'needs_author_approval' ELSE status END WHERE id=subject.id;
       IF decision='propose' THEN
         PERFORM community_ideas.notify(subject.id,subject.author,'revision-'||(subject.version+1),'Review your revised idea',title_text,
-          jsonb_build_object('communityIdeaAction','review_revision'));
+          jsonb_build_object('communityIdeaAction','review_revision','titleCode','notif.communityIdea.revisionTitle','titleParams','{}'::jsonb));
       END IF;
     ELSIF action='moderate' AND decision IN ('duplicate','not_selected') AND subject.status IN ('received','needs_author_approval') THEN
       IF nullif(trim(payload->>'reason'),'') IS NULL THEN RAISE EXCEPTION 'Private reason required'; END IF;
@@ -248,7 +248,18 @@ BEGIN
           WHEN subject.category='market' THEN 'market' ELSE 'club' END,'unscheduled',subject.title,subject.title,true,'active',subject.category,now())
         RETURNING id INTO item;
       UPDATE community_ideas.ideas SET status='voting',item_id=item,version=version+1 WHERE id=subject.id;
-      PERFORM community_ideas.notify(item,subject.author,'voting','Your idea is open for voting',subject.title);
+      PERFORM community_ideas.notify(item,subject.author,'voting','Your idea is open for voting',subject.title,
+        jsonb_build_object('itemId',item,'titleCode','notif.communityIdea.votingTitle','titleParams','{}'::jsonb));
+    -- #6923: et offentliggjort spillerkort kan arkiveres fra Growth. Idéen slipper kortet foerst,
+    -- saa guard_item ikke laengere beskytter det; derefter arkiveres kortet som ethvert andet.
+    ELSIF action='moderate' AND decision='archive' AND subject.status IN ('voting','planned') THEN
+      IF nullif(trim(payload->>'reason'),'') IS NULL THEN RAISE EXCEPTION 'Private reason required'; END IF;
+      item:=subject.item_id;
+      UPDATE community_ideas.ideas SET status='archived',reason=trim(payload->>'reason'),version=version+1 WHERE id=subject.id;
+      UPDATE public.roadmap_items SET status='archived' WHERE id=item;
+      DELETE FROM community_ideas.follows WHERE item_id=item;
+      IF subject.author IS NOT NULL THEN PERFORM community_ideas.notify(item,subject.author,'archived','Your idea was archived',subject.title,
+        jsonb_build_object('itemId',item,'communityIdeaAction','archived','titleCode','notif.communityIdea.archivedTitle','titleParams','{}'::jsonb)); END IF;
     ELSIF action='moderate' AND ((decision='planned' AND subject.status='voting') OR (decision='live' AND subject.status='planned')) THEN
       item:=subject.item_id;
       SELECT * INTO STRICT card FROM public.roadmap_items WHERE id=item FOR UPDATE;
@@ -280,7 +291,9 @@ BEGIN
                WHEN recipient.interested THEN subject.title ELSE 'You voted high on '||subject.title||', and it is live now. Thank you for helping me choose what to build.' END,
           CASE WHEN decision='live' AND NOT recipient.interested THEN jsonb_build_object('itemId',item,'titleCode','notif.roadmapDelivered.title',
             'titleParams','{}'::jsonb,'messageCode','notif.roadmapDelivered.message',
-            'messageParams',jsonb_build_object('item',card.title_en,'itemDa',card.title_da)) END);
+            'messageParams',jsonb_build_object('item',card.title_en,'itemDa',card.title_da))
+            ELSE jsonb_build_object('itemId',item,'titleCode',CASE WHEN decision='planned' THEN 'notif.communityIdea.plannedTitle' ELSE 'notif.communityIdea.liveTitle' END,
+            'titleParams','{}'::jsonb) END);
       END LOOP;
     ELSE RAISE EXCEPTION 'Invalid review transition';
     END IF;

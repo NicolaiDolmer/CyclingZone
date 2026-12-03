@@ -360,7 +360,7 @@
       },
       "playerIdeas": {
         "title": "Comment proposer une idée pour la feuille de route ?",
-        "text": "Sur la page Roadmap, ouvre Vote et choisis Suggest an idea. Écris un titre court et une explication en anglais, puis choisis une catégorie. Pendant que tu écris, je te montre les idées publiques qui se ressemblent, pour que tu puisses en suivre une au lieu d'envoyer deux fois la même idée. Ton idée reste privée jusqu'à ce que je l'aie lue et approuvé le texte exact. Si je veux changer ce qu'elle dit, tu approuves d'abord ma version. Ton nom de manager n'apparaît sur la carte publique que si tu coches la case. Tu reçois un message dans ta boîte de réception quand ton idée est ouverte au vote, quand elle est planifiée et quand elle est en ligne."
+        "text": "Sur la page Roadmap, ouvre Idées et choisis Proposer une idée. Écris un titre court et une explication en anglais, puis choisis une catégorie. Pendant que tu écris, je te montre les idées publiques qui se ressemblent, pour que tu puisses en suivre une au lieu d'envoyer deux fois la même idée. Ton idée reste privée jusqu'à ce que je l'aie lue et approuvé le texte exact. Si je veux changer ce qu'elle dit, tu approuves d'abord ma version. Ton nom de manager n'apparaît sur la carte publique que si tu coches la case. Tu reçois un message dans ta boîte de réception quand ton idée est ouverte au vote, quand elle est planifiée et quand elle est en ligne."
       },
       "mentions": {
         "title": "Comment fonctionnent les @-mentions ?",

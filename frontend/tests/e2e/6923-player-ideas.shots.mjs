@@ -64,15 +64,17 @@ const REVIEW = [
     category: "selection", submitted_at: "2026-12-03T07:40:00Z" },
   { id: "idea-1", version: 2, status: "needs_author_approval", title: MINE[0].title, explanation: MINE[0].explanation,
     category: "races", submitted_at: "2026-12-02T18:10:00Z" },
+  { id: "idea-2", version: 3, status: "voting", title: MINE[1].title, explanation: MINE[1].explanation,
+    category: "training", submitted_at: "2026-12-01T09:00:00Z" },
 ];
 const NOTIFICATIONS = [{
   id: "notif-6923-revision", user_id: TEST_USER.id, type: "admin_notice", title: "Review your revised idea",
   message: MINE[0].title, related_id: "idea-1", is_read: false, created_at: new Date(Date.now() - 2 * 3600_000).toISOString(),
-  metadata: { communityIdeaAction: "review_revision" },
+  metadata: { communityIdeaAction: "review_revision", titleCode: "notif.communityIdea.revisionTitle", titleParams: {} },
 }, {
   id: "notif-6923-voting", user_id: TEST_USER.id, type: "admin_notice", title: "Your idea is open for voting",
   message: MINE[1].title, related_id: COMMUNITY_CARD.id, is_read: true, created_at: new Date(Date.now() - 26 * 3600_000).toISOString(),
-  metadata: { itemId: COMMUNITY_CARD.id },
+  metadata: { itemId: COMMUNITY_CARD.id, titleCode: "notif.communityIdea.votingTitle", titleParams: {} },
 }];
 
 const ok = (route, body, extra = {}) => route.fulfill({
@@ -127,17 +129,17 @@ async function installRoutes(page, { admin }) {
   }
 }
 
-async function open(browser, base, { width, height, admin = false }) {
+async function open(browser, base, { width, height, admin = false, lang = "en" }) {
   const isMobile = width < 500;
   const context = await browser.newContext({ baseURL: base, viewport: { width, height }, deviceScaleFactor: 2, colorScheme: "light", isMobile, hasTouch: isMobile });
   const page = await context.newPage();
   await installNetworkMocks(page);
   await installRoutes(page, { admin });
   await stabilizePage(page);
-  await page.addInitScript(() => {
-    if (sessionStorage.getItem("cz_shot_en") === "1") localStorage.setItem("cz_lang", "en");
+  await page.addInitScript((shotLang) => {
+    if (sessionStorage.getItem("cz_shot_en") === "1") localStorage.setItem("cz_lang", shotLang);
     localStorage.setItem("cz_roadmap_last_seen", "2026-12-03T00:00:00.000Z");
-  });
+  }, lang);
   await login(page);
   await page.evaluate(() => sessionStorage.setItem("cz_shot_en", "1"));
   return { context, page };
@@ -151,60 +153,105 @@ const rect = (loc) => loc.first().evaluate((el) => {
 const VIEWPORTS = [{ name: "desktop", width: 1280, height: 900 }, { name: "mobile", width: 390, height: 844 }];
 const browser = await chromium.launch();
 const boxes = {};
+// Helsidebilleder paa mobil: den faste bundmenu ville ellers staa midt i billedet. Den flyttes til
+// sidens bund, som naar man har scrollet helt ned. Kun billedteknik; appen er uaendret.
+const pinFixedToBottom = (page) => page.evaluate(() => {
+  document.body.style.position = "relative";
+  for (const el of document.querySelectorAll("body *")) {
+    const cs = getComputedStyle(el);
+    if (cs.position === "fixed" && cs.bottom === "0px" && el.getBoundingClientRect().height < 200) el.style.position = "absolute";
+  }
+});
 const settle = (page) => page.waitForLoadState("networkidle").catch(() => {}).then(() => page.waitForTimeout(1200));
 
+async function fillForm(page, t) {
+  await page.getByRole("button", { name: t.suggest }).click();
+  await page.getByLabel(t.title).fill("Team kit colours");
+  await page.getByLabel(t.explanation).fill("Let me choose my team colours so riders are easy to spot in the race.");
+  await page.getByLabel(t.category).selectOption("club");
+  await page.getByText(t.similar).waitFor();
+}
+const EN = { suggest: "Suggest an idea", title: "Title in English", explanation: "Short explanation in English", category: "Category", similar: "Similar public ideas", tab: "Ideas", mine: "My ideas" };
+const DA = { suggest: "Foreslå en idé", title: "Titel på engelsk", explanation: "Kort forklaring på engelsk", category: "Kategori", similar: "Lignende offentlige idéer", tab: "Idéer", mine: "Mine idéer" };
+
 for (const vp of VIEWPORTS) {
-  // ---- 1. Spillerens indsendelse (Vote-fanen)
+  // ---- 1. Egen fane "Ideas": formular med lignende idéer (FØR: Vote-fanen på main, ingen fane)
+  for (const [label, base] of [["foer", BEFORE], ["efter", AFTER]]) {
+    const { context, page } = await open(browser, base, vp);
+    await page.goto(label === "efter" ? "/roadmap?tab=ideas" : "/roadmap?tab=vote");
+    await settle(page);
+    if (label === "efter") {
+      await fillForm(page, EN);
+      boxes[`ideas-${vp.name}`] = [await rect(page.getByRole("tab", { name: EN.tab })), await rect(page.getByText(EN.similar).locator(".."))];
+    }
+    await pinFixedToBottom(page);
+    await page.screenshot({ path: resolve(OUT, `1-ideer-fane-${vp.name}-${label}.png`), fullPage: true });
+    await context.close();
+  }
+
+  // ---- 2. Vote-fanen: kompakt community-linje i stemmerækken, ingen formular over fanerne
   for (const [label, base] of [["foer", BEFORE], ["efter", AFTER]]) {
     const { context, page } = await open(browser, base, vp);
     await page.goto("/roadmap?tab=vote");
     await settle(page);
     if (label === "efter") {
-      await page.getByRole("button", { name: "Suggest an idea" }).click();
-      await page.getByLabel("Title in English").fill("Team kit colours");
-      await page.getByLabel("Short explanation in English").fill("Let me choose my team colours so riders are easy to spot in the race.");
-      await page.getByLabel("Suggested category").selectOption("club");
-      await page.getByText("Similar public ideas").waitFor();
-      const panel = page.locator("section").filter({ hasText: "Community ideas" }).first();
-      await panel.scrollIntoViewIfNeeded();
-      boxes[`submit-${vp.name}`] = [await rect(panel), await rect(page.getByText("Similar public ideas").locator(".."))];
+      boxes[`vote-${vp.name}`] = [
+        await rect(page.getByText("Player idea from Lea Hansen").locator("..").locator("..")),
+        await rect(page.getByRole("tab", { name: EN.tab })),
+        await rect(page.getByRole("link", { name: /Suggest it under Ideas/ })),
+      ];
     }
-    await page.screenshot({ path: resolve(OUT, `1-indsendelse-${vp.name}-${label}.png`), fullPage: vp.name === "desktop" });
+    await pinFixedToBottom(page);
+    await page.screenshot({ path: resolve(OUT, `2-stem-fane-${vp.name}-${label}.png`), fullPage: true });
     await context.close();
   }
 
-  // ---- 2. Opfølgning i indbakken: beskeden og Mine idéer (åbnet fra beskeden)
+  // ---- 3. Opfølgning: beskeden i indbakken og Mine idéer (åbnet fra beskeden)
   for (const [label, base] of [["foer", BEFORE], ["efter", AFTER]]) {
     const { context, page } = await open(browser, base, vp);
     await page.goto("/notifications");
     await settle(page);
-    await page.screenshot({ path: resolve(OUT, `2a-indbakke-${vp.name}-${label}.png`) });
-    await page.goto("/roadmap?tab=vote&myIdeas=1");
+    await page.screenshot({ path: resolve(OUT, `3a-indbakke-${vp.name}-${label}.png`) });
+    await page.goto(label === "efter" ? "/roadmap?tab=ideas&myIdeas=1" : "/roadmap?tab=vote&myIdeas=1");
     await settle(page);
     if (label === "efter") {
-      const mine = page.locator("details").filter({ hasText: "My ideas" }).first();
-      await mine.scrollIntoViewIfNeeded();
-      boxes[`inbox-${vp.name}`] = [await rect(mine), await rect(page.getByRole("button", { name: /Approve this exact revision/ }))];
+      boxes[`mine-${vp.name}`] = [await rect(page.locator("#my-ideas"))];
     }
-    await page.screenshot({ path: resolve(OUT, `2b-mine-ideer-${vp.name}-${label}.png`), fullPage: vp.name === "desktop" });
+    await pinFixedToBottom(page);
+    await page.screenshot({ path: resolve(OUT, `3b-mine-ideer-${vp.name}-${label}.png`), fullPage: true });
+    await context.close();
+  }
+
+  // ---- 4. Dansk: samme fane oversat (i18n)
+  for (const [label, base] of [["foer", BEFORE], ["efter", AFTER]]) {
+    const { context, page } = await open(browser, base, { ...vp, lang: "da" });
+    await page.goto(label === "efter" ? "/roadmap?tab=ideas" : "/roadmap?tab=vote");
+    await settle(page);
+    if (label === "efter") {
+      await fillForm(page, DA);
+      boxes[`dansk-${vp.name}`] = [await rect(page.getByRole("tab", { name: DA.tab })), await rect(page.getByText(DA.similar).locator("..").locator(".."))];
+    }
+    await pinFixedToBottom(page);
+    await page.screenshot({ path: resolve(OUT, `4-dansk-${vp.name}-${label}.png`), fullPage: true });
     await context.close();
   }
 }
 
-// ---- 3. Admin-godkendelse i Growth (kun desktop: admin-fladen)
+// ---- 5. Admin i Growth: arkivér et offentligt spillerkort (kun desktop: admin-fladen)
 for (const [label, base] of [["foer", BEFORE], ["efter", AFTER]]) {
   const { context, page } = await open(browser, base, { width: 1280, height: 900, admin: true });
   await page.goto("/admin/growth?tab=roadmap");
   await settle(page);
+  await page.getByRole("button", { name: /Spilleridéer/ }).click().catch(() => {});
+  await page.getByLabel("Vælg idé").selectOption("idea-2").catch(() => {});
+  await page.waitForTimeout(600);
   if (label === "efter") {
-    await page.getByRole("button", { name: /Spilleridéer/ }).click();
-    await page.getByLabel("Vælg idé").selectOption("idea-9");
-    await page.waitForTimeout(600);
+    await page.getByLabel("Handling").selectOption("archive");
+    await page.getByLabel("Privat begrundelse til forfatteren").fill("Covered by the new squad rest plan on the roadmap.");
     const section = page.locator('section[aria-label="Spilleridéer"]');
-    await section.scrollIntoViewIfNeeded();
-    boxes["growth-desktop"] = [await rect(section)];
+    boxes["growth-desktop"] = [await rect(section.locator("form"))];
   }
-  await page.screenshot({ path: resolve(OUT, `3-growth-desktop-${label}.png`), fullPage: true });
+  await page.screenshot({ path: resolve(OUT, `5-growth-arkiv-desktop-${label}.png`), fullPage: true });
   await context.close();
 }
 

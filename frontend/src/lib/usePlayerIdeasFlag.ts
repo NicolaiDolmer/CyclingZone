@@ -11,7 +11,12 @@ export const PLAYER_IDEAS_FLAG_KEY = "player_ideas_6923";
 
 /** @returns true kun naar kontakten er taendt for denne spiller; false under hentning og ved fejl. */
 export function usePlayerIdeasFlag(): boolean {
-  const [enabled, setEnabled] = useState(false);
+  return usePlayerIdeasFlagState() === true;
+}
+
+/** @returns null under hentning, ellers om kontakten er taendt (fejl = slukket). */
+export function usePlayerIdeasFlagState(): boolean | null {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
   useEffect(() => {
     let cancelled = false;
     fetchPlayerFeatureFlags().then((all: Record<string, boolean> | null | undefined) => {

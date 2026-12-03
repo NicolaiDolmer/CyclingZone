@@ -360,7 +360,7 @@
       },
       "playerIdeas": {
         "title": "How do I suggest an idea for the roadmap?",
-        "text": "On the Roadmap page, open Vote and pick Suggest an idea. Write a short title and explanation in English and choose a category. While you type, I show public ideas that look similar, so you can follow one of them instead of sending the same idea twice. Your idea stays private until I have read it and approved the exact wording. If I want to change what it says, you approve my version first. Your manager name is only shown on the public card if you tick the box. You get a message in your inbox when your idea opens for voting, when it is planned and when it is live."
+        "text": "On the Roadmap page, open Ideas and pick Suggest an idea. Write a short title and explanation in English and choose a category. While you type, I show public ideas that look similar, so you can follow one of them instead of sending the same idea twice. Your idea stays private until I have read it and approved the exact wording. If I want to change what it says, you approve my version first. Your manager name is only shown on the public card if you tick the box. You get a message in your inbox when your idea opens for voting, when it is planned and when it is live."
       },
       "mentions": {
         "title": "How do @-tags work?",

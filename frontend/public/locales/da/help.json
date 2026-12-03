@@ -360,7 +360,7 @@
       },
       "playerIdeas": {
         "title": "Hvordan foreslår jeg en idé til roadmappen?",
-        "text": "Åbn Stem på Roadmap-siden, og vælg Suggest an idea. Skriv en kort titel og forklaring på engelsk, og vælg en kategori. Mens du skriver, viser jeg offentlige idéer, der ligner, så du kan følge en af dem i stedet for at sende den samme idé to gange. Din idé er privat, indtil jeg har læst den og godkendt den præcise ordlyd. Vil jeg ændre, hvad den siger, godkender du min version først. Dit managernavn står kun på det offentlige kort, hvis du sætter flueben. Du får en besked i din indbakke, når din idé åbner for afstemning, når den bliver planlagt, og når den er live."
+        "text": "Åbn Idéer på Roadmap-siden, og vælg Foreslå en idé. Skriv en kort titel og forklaring på engelsk, og vælg en kategori. Mens du skriver, viser jeg offentlige idéer, der ligner, så du kan følge en af dem i stedet for at sende den samme idé to gange. Din idé er privat, indtil jeg har læst den og godkendt den præcise ordlyd. Vil jeg ændre, hvad den siger, godkender du min version først. Dit managernavn står kun på det offentlige kort, hvis du sætter flueben. Du får en besked i din indbakke, når din idé åbner for afstemning, når den bliver planlagt, og når den er live."
       },
       "mentions": {
         "title": "Hvordan virker @-tags?",

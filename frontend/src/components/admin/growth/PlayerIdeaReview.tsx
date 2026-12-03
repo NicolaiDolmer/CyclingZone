@@ -14,6 +14,7 @@ const statusLabels = {
   live: "Live",
   duplicate: "Dublet",
   not_selected: "Ikke udvalgt",
+  archived: "Arkiveret",
 };
 type Status = keyof typeof statusLabels;
 type Row = {
@@ -28,7 +29,7 @@ type Row = {
   issue?: number;
   date?: string;
 };
-type Action = "correct" | "propose" | "voting" | "duplicate" | "not_selected" | "planned" | "live";
+type Action = "correct" | "propose" | "voting" | "duplicate" | "not_selected" | "planned" | "live" | "archive";
 const actionLabels: Record<Action, string> = {
   correct: "Ret mellemrum eller kategori",
   propose: "Bed forfatteren godkende ændringen",
@@ -37,12 +38,13 @@ const actionLabels: Record<Action, string> = {
   not_selected: "Registrér som ikke udvalgt",
   planned: "Registrér som planlagt",
   live: "Bekræft leveret til spillerne",
+  archive: "Arkivér det offentlige kort",
 };
 const allowedActions: Partial<Record<Status, Action[]>> = {
   received: ["voting", "propose", "correct", "duplicate", "not_selected"],
   needs_author_approval: ["propose", "duplicate", "not_selected"],
-  voting: ["planned"],
-  planned: ["live"],
+  voting: ["planned", "archive"],
+  planned: ["live", "archive"],
 };
 type Payload = Record<string, unknown>;
 const control = controlClass() + " min-h-11";
@@ -71,7 +73,7 @@ function ReviewForm({ row, cards, flags, onSave, busy }: {
     let payload: Payload = {};
     if (editing) payload = { title: title.trim(), explanation: explanation.trim(), category };
     if (action === "duplicate") payload = { item_id: canonical, reason: reason.trim() };
-    if (action === "not_selected") payload = { reason: reason.trim() };
+    if (action === "not_selected" || action === "archive") payload = { reason: reason.trim() };
     if (action === "planned") payload = { issue: Number(issue), date, flag_key: releaseFlag || null };
     if (action === "live") {
       if (!confirmedLive) return;
@@ -106,7 +108,8 @@ function ReviewForm({ row, cards, flags, onSave, busy }: {
           <option value="">Vælg kort</option>
           {cards.filter((c) => c.approved === true && c.category !== "growth" && ["active", "planned", "in_progress", "shipped"].includes(c.status)).map((c) => <option key={c.item_id} value={c.item_id}>{c.title_en}</option>)}
         </select></label>}
-        {(action === "duplicate" || action === "not_selected") && <label className="block text-sm">Privat begrundelse til forfatteren<textarea className={control} required rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
+        {action === "archive" && <p className="text-sm text-cz-2">Kortet fjernes fra den offentlige roadmap, følgerne fjernes, og forfatteren får besked. Begrundelsen ser kun forfatteren.</p>}
+        {(action === "duplicate" || action === "not_selected" || action === "archive") && <label className="block text-sm">Privat begrundelse til forfatteren<textarea className={control} required rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
         {action === "planned" && <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm">Issue-nummer<input className={control} type="number" min={1} required value={issue} onChange={(e) => setIssue(e.target.value)} /></label>
           <label className="block text-sm">Planlagt dato<input className={control} type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></label>
