@@ -634,21 +634,23 @@ export function gateRunIdFromUrl(url, repo) {
 
 /**
  * Er koerslen en betroet gate-koersel (YAML fra main)? workflow_dispatch kan startes paa en
- * vilkaarlig branch med branchens YAML, saa den taeller kun paa default-branchen.
+ * vilkaarlig ref med den refs YAML. Den taeller kun paa default-branchen OG naar koerslens commit
+ * er paa default-branchen (dispatchOnDefault, maalt via compare-API'et): et tag der hedder
+ * "main" paa et commit uden for main giver ogsaa head_branch "main" (review-fund #9055).
  */
-export function isTrustedGateRun(run, { repo, defaultBranch = "main" } = {}) {
+export function isTrustedGateRun(run, { repo, defaultBranch = "main", dispatchOnDefault = false } = {}) {
   if (!run) return false;
   if (String(run.repository?.full_name || "").toLowerCase() !== String(repo).toLowerCase()) return false;
   if (String(run.path || "").split("@")[0] !== GATE_WORKFLOW_PATH) return false;
   if (TRUSTED_GATE_EVENTS.includes(run.event)) return true;
-  return run.event === "workflow_dispatch" && run.head_branch === defaultBranch;
+  return run.event === "workflow_dispatch" && run.head_branch === defaultBranch && dispatchOnDefault === true;
 }
 
 /**
  * Efterproev den nyeste gate-status paa HEAD (ren funktion; I/O i readTrustedGateStatus).
  * @returns {{bucket: "pass"|"fail"|"pending", reason: string}|null} null = ingen status.
  */
-export function verifyGateStatus({ status, run, jobs = [], pr, headSha, repo, defaultBranch = "main" }) {
+export function verifyGateStatus({ status, run, jobs = [], pr, headSha, repo, defaultBranch = "main", dispatchOnDefault = false }) {
   if (!status) return null;
   if (status.state === "pending") return { bucket: "pending", reason: "review-gate afventer" };
   if (status.state !== "success") return { bucket: "fail", reason: `review-gate roed: ${status.description || status.state}` };
@@ -657,7 +659,7 @@ export function verifyGateStatus({ status, run, jobs = [], pr, headSha, repo, de
   if (!SHA40_RE.test(String(headSha || "").toLowerCase())) return untrusted("ukendt HEAD");
   const runId = gateRunIdFromUrl(status.target_url, repo);
   if (!runId || Number(run?.id) !== runId) return untrusted("peger ikke paa en gate-koersel");
-  if (!isTrustedGateRun(run, { repo, defaultBranch })) return untrusted(`koersel ${runId} er ikke mains gate-workflow`);
+  if (!isTrustedGateRun(run, { repo, defaultBranch, dispatchOnDefault })) return untrusted(`koersel ${runId} er ikke mains gate-workflow`);
   const name = gateJobName(pr, headSha);
   const job = jobs.find((j) => j?.name === name);
   if (!job) return untrusted(`koersel ${runId} evaluerede ikke PR#${Number(pr)} paa HEAD`);
@@ -688,15 +690,21 @@ export function readTrustedGateStatus({ json, repo, pr, headSha }) {
   let run = null;
   let jobs = [];
   let defaultBranch = "main";
+  let dispatchOnDefault = false;
   const runId = status.state === "success" ? gateRunIdFromUrl(status.target_url, repo) : null;
   if (runId) {
     run = json(["api", `repos/${repo}/actions/runs/${runId}`]);
-    if (run?.event === "workflow_dispatch") defaultBranch = json(["api", `repos/${repo}`])?.default_branch || "main";
-    if (isTrustedGateRun(run, { repo, defaultBranch })) {
+    if (run?.event === "workflow_dispatch" && SHA40_RE.test(String(run.head_sha || ""))) {
+      defaultBranch = json(["api", `repos/${repo}`])?.default_branch || "main";
+      // identical/behind = koerslens commit er paa default-branchen (YAML'en har vaeret paa main).
+      const cmp = json(["api", `repos/${repo}/compare/${defaultBranch}...${run.head_sha}`]);
+      dispatchOnDefault = cmp?.status === "identical" || cmp?.status === "behind";
+    }
+    if (isTrustedGateRun(run, { repo, defaultBranch, dispatchOnDefault })) {
       jobs = pagesOf(json(["api", "--paginate", "--slurp", `repos/${repo}/actions/runs/${runId}/jobs?filter=latest&per_page=100`]), "jobs");
     }
   }
-  const verdict = verifyGateStatus({ status, run, jobs, pr, headSha: head, repo, defaultBranch });
+  const verdict = verifyGateStatus({ status, run, jobs, pr, headSha: head, repo, defaultBranch, dispatchOnDefault });
   return { name: GATE_CONTEXT, event: TRUSTED_GATE_EVENT, bucket: verdict.bucket, reason: verdict.reason,
     startedAt: status.created_at || null, link: status.target_url || "" };
 }
@@ -743,8 +751,11 @@ function readEventPayload() {
   return path ? JSON.parse(readFileSync(path, "utf8")) : {};
 }
 
-function gateStatusOn(repo, sha) {
-  return pickGateStatus(ghLines(`repos/${repo}/commits/${sha}/statuses?per_page=100`));
+/** Den efterproevede gate-status paa HEAD som {state}, eller null (review-fund #9055: aldrig raa status). */
+function verifiedGateStateOn(repo, pr, sha) {
+  const row = readTrustedGateStatus({ json: ghJson, repo, pr, headSha: sha });
+  if (!row) return null;
+  return { state: row.bucket === "pass" ? "success" : row.bucket === "pending" ? "pending" : "failure" };
 }
 
 /** Alle aabne, ready PR'er hvis gate-status skal skrives paa ny (planlagt/manuel refresh). */
@@ -753,9 +764,9 @@ function staleTargets(repo) {
   for (const pull of ghLines(`repos/${repo}/pulls?state=open&per_page=100`)) {
     const target = gateTargetFor(pull, { repo });
     if (!target) continue;
-    const status = gateStatusOn(repo, target.sha);
+    const status = verifiedGateStateOn(repo, target.pr, target.sha);
     const fresh = evaluateGate(fetchPrData(repo, target.pr));
-    const decision = needsRefresh(status?.creator?.login === ACTIONS_BOT ? status : null, fresh.ok);
+    const decision = needsRefresh(status, fresh.ok);
     console.error(`#${target.pr}: ${decision.refresh ? "skrives" : "springes over"} (${decision.why})`);
     if (decision.refresh) out.push(target);
   }

@@ -613,7 +613,7 @@ test("review-gate.yml: ingen pull_request_target, gaten koerer paa workflow_run 
   assert.doesNotMatch(signal, /uses:|actions\/checkout/, "signal-workflowen koerer ingen kode");
   // Kun gate-jobbet maa skrive statusser, og dispatch kun paa default-branchen.
   assert.equal((yml.match(/statuses: write/g) || []).length, 1);
-  assert.match(yml, /github\.event_name == 'workflow_dispatch' && github\.ref_name == github\.event\.repository\.default_branch/);
+  assert.match(yml, /github\.event_name == 'workflow_dispatch' && github\.ref == format\('refs\/heads\/\{0\}', github\.event\.repository\.default_branch\)/);
   // Gate-jobbene checker scriptet ud fra main, aldrig PR'ens kode.
   const gateJobs = yml.split(/\n  unit-tests:/)[0];
   for (const m of gateJobs.matchAll(/uses: actions\/checkout@[^\n]+\n\s+with:\n\s+ref: ([^\n]+)/g)) {
@@ -659,7 +659,9 @@ test("isTrustedGateRun: kun mains YAML-events; dispatch kun paa default-branchen
   for (const event of ["pull_request", "pull_request_review", "push", "pull_request_target", "merge_group"]) {
     assert.equal(isTrustedGateRun(trustedRun({ event }), { repo: REPO }), false, event);
   }
-  assert.equal(isTrustedGateRun(trustedRun({ event: "workflow_dispatch" }), { repo: REPO }), true);
+  assert.equal(isTrustedGateRun(trustedRun({ event: "workflow_dispatch" }), { repo: REPO, dispatchOnDefault: true }), true);
+  assert.equal(isTrustedGateRun(trustedRun({ event: "workflow_dispatch" }), { repo: REPO }), false,
+    "et tag der hedder main paa et commit uden for main giver ogsaa head_branch main (review-fund #9055)");
   assert.equal(isTrustedGateRun(trustedRun({ event: "workflow_dispatch", head_branch: "evil" }), { repo: REPO }), false);
   assert.equal(isTrustedGateRun(trustedRun({ path: ".github/workflows/review-gate-signal.yml" }), { repo: REPO }), false);
   assert.equal(isTrustedGateRun(trustedRun({ repository: { full_name: "fork/r" } }), { repo: REPO }), false);
@@ -705,6 +707,8 @@ test("readTrustedGateStatus: I/O-kaeden giver een efterproevet raekke; pending h
     if (/\/actions\/runs\/77\/jobs/.test(args.at(-1))) return [{ jobs }];
     if (/\/actions\/runs\/77$/.test(args.at(-1))) return run;
     if (/^repos\/o\/r$/.test(args.at(-1))) return { default_branch: "main" };
+    if (/\/compare\/main\.\.\.c{40}$/.test(args.at(-1))) return { status: "diverged" };
+    if (/\/compare\/main\.\.\./.test(args.at(-1))) return { status: "behind" };
     throw new Error(`uventet kald ${args.join(" ")}`);
   };
   const row = readTrustedGateStatus({ json: json([okStatus()]), repo: REPO, pr: 42, headSha: HEAD });
@@ -714,7 +718,11 @@ test("readTrustedGateStatus: I/O-kaeden giver een efterproevet raekke; pending h
   assert.equal(readTrustedGateStatus({ json: json([okStatus({ state: "pending" })]), repo: REPO, pr: 42, headSha: HEAD }).bucket, "pending");
   assert.equal(calls.length, 1, "kun status-opslaget");
   assert.equal(readTrustedGateStatus({ json: json([okStatus()], trustedRun({ event: "pull_request" })), repo: REPO, pr: 42, headSha: HEAD }).bucket, "fail");
-  assert.equal(readTrustedGateStatus({ json: json([okStatus()], trustedRun({ event: "workflow_dispatch" })), repo: REPO, pr: 42, headSha: HEAD }).bucket, "pass");
+  const dispatch = (sha) => trustedRun({ event: "workflow_dispatch", head_sha: sha });
+  assert.equal(readTrustedGateStatus({ json: json([okStatus()], dispatch(OLD)), repo: REPO, pr: 42, headSha: HEAD }).bucket, "pass");
+  assert.equal(readTrustedGateStatus({ json: json([okStatus()], dispatch("c".repeat(40))), repo: REPO, pr: 42, headSha: HEAD }).bucket, "fail",
+    "dispatch fra et commit uden for main (fx tag 'main') er ikke betroet");
+  assert.equal(readTrustedGateStatus({ json: json([okStatus()], dispatch(undefined)), repo: REPO, pr: 42, headSha: HEAD }).bucket, "fail");
   assert.throws(() => readTrustedGateStatus({ json: json([]), repo: REPO, pr: 42, headSha: "nope" }), /Missing PR head/);
   assert.throws(() => readTrustedGateStatus({ json: () => [{ message: "rate limit" }], repo: REPO, pr: 42, headSha: HEAD }), /incomplete/);
 });

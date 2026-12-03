@@ -31,7 +31,8 @@ name: Review gate
 #     i gate-jobbene (kun unit-tests-jobbet paa pull_request koerer PR'ens tests,
 #     uden skrive-rettigheder af betydning for gaten).
 #   - workflow_dispatch bruger den valgte refs YAML. Jobbene koerer derfor kun naar
-#     github.ref er default-branchen, og tog/koe godtager kun dispatch-koersler fra main.
+#     github.ref er default-branchen, og tog/koe godtager kun dispatch-koersler hvis commit
+#     er paa main (compare-API'et; et tag ved navn "main" giver ellers head_branch "main").
 #   - Commit-statussen binder ikke sig selv til en koersel, saa en groen status
 #     taeller i tog og koe (scripts/lib/pr-checks.mjs -> readTrustedGateStatus i
 #     review-gate.mjs) KUN hvis den er skrevet af github-actions[bot], target_url
@@ -76,7 +77,7 @@ jobs:
     if: >-
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'skipped') ||
       (github.event_name == 'schedule' && github.event.schedule == '7,37 * * * *') ||
-      (github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
         (github.event.comment.user.login == 'chatgpt-codex-connector[bot]' ||
          contains(github.event.comment.body, '<!-- claude-review:')))
