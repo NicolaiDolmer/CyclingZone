@@ -221,8 +221,8 @@ for (const vp of VIEWPORTS) {
     await settle(page);
     if (label === "efter") {
       boxes[`indbakke-${vp.name}`] = [
-        await rect(page.getByText("Review your revised idea").locator("xpath=ancestor::*[self::a or self::button or self::li][1]")),
-        await rect(page.getByText("Your idea is open for voting").locator("xpath=ancestor::*[self::a or self::button or self::li][1]")),
+        await rect(page.getByText("Review your revised idea").locator("../..")),
+        await rect(page.getByText("Your idea is open for voting").locator("../..")),
       ];
     }
     await page.screenshot({ path: resolve(OUT, `3a-indbakke-${vp.name}-${label}.png`) });
