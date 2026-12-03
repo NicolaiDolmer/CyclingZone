@@ -70,7 +70,7 @@
     "items": {
       "squad": {
         "title": "Build your squad",
-        "desc": "Reach {target} senior riders to complete this task. Find riders in the auctions."
+        "desc": "Two races can run on the same day, and a rider can only ride one. Bid in the auctions to get enough riders for both."
       },
       "training": {
         "title": "Set the training plan",

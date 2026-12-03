@@ -63,14 +63,14 @@
     "nextAcademyIntake": "Næste akademi-intake: {when}"
   },
   "seasonStart": {
-    "title": "Sæson {number}: Tjekliste",
+    "title": "Sæson {number}: tjekliste",
     "dismissAria": "Skjul kom i gang-guiden",
     "done": "Klaret",
     "progress": "{done} af {total} beslutninger taget",
     "items": {
       "squad": {
         "title": "Byg din trup",
-        "desc": "Nå op på {target} seniorryttere for at fuldføre punktet. Find ryttere på auktionerne."
+        "desc": "To løb kan køre samme dag, og en rytter kan kun køre ét af dem. Byd på auktionerne, så du har ryttere nok til begge."
       },
       "training": {
         "title": "Læg træningsplanen",

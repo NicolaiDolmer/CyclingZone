@@ -70,7 +70,7 @@
     "items": {
       "squad": {
         "title": "Bouw je selectie",
-        "desc": "Breng je selectie op {target} seniorrenners om deze taak af te ronden. Zoek renners op de veilingen."
+        "desc": "Twee koersen kunnen op dezelfde dag vallen, en een renner kan er maar één rijden. Bied op de veilingen om genoeg renners voor beide te hebben."
       },
       "training": {
         "title": "Stel het trainingsplan in",

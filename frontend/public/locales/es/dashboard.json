@@ -70,7 +70,7 @@
     "items": {
       "squad": {
         "title": "Monta tu plantilla",
-        "desc": "Reúne a {target} ciclistas sénior para completar esta tarea. Busca ciclistas en las subastas."
+        "desc": "Dos carreras pueden disputarse el mismo día, y un ciclista solo puede correr una. Puja en las subastas para tener ciclistas suficientes para ambas."
       },
       "training": {
         "title": "Define el plan de entrenamiento",

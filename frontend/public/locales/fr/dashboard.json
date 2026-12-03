@@ -70,7 +70,7 @@
     "items": {
       "squad": {
         "title": "Constitue ton effectif",
-        "desc": "Réunissez {target} coureurs seniors pour terminer cette tâche. Cherchez des coureurs aux enchères."
+        "desc": "Deux courses peuvent avoir lieu le même jour, et un coureur ne peut en courir qu'une. Enchéris pour avoir assez de coureurs pour les deux."
       },
       "training": {
         "title": "Fixe le plan d'entraînement",
@@ -493,8 +493,8 @@
     "dismissAria": "Masquer"
   },
   "onboardingComplete": {
-    "title": "Initiation des nouveaux managers terminée",
-    "body": "Vous avez terminé les quatre étapes de l’initiation. Visez maintenant les objectifs du conseil et la promotion.",
+    "title": "Initiation terminée",
+    "body": "Tu as terminé les quatre étapes de l'initiation. Vise maintenant les objectifs de la direction et la promotion.",
     "nextLinks": {
       "board": {
         "label": "Direction",
