@@ -214,7 +214,7 @@
     "previewIdea": "Voir l'idée",
     "submit": "Envoyer pour examen",
     "mineHeading": "Mes idées",
-    "mineHint": "Toi seul et moi pouvons les voir.",
+    "mineHint": "Seuls toi et moi voyons les idées en attente d'examen. Quand j'en ouvre une au vote, tout le monde peut la voir.",
     "mineEmpty": "Tu n'as pas encore proposé d'idée.",
     "followingHeading": "Idées que tu suis",
     "followedFallback": "Une idée que tu suivais",

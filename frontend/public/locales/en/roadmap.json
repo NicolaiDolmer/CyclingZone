@@ -214,7 +214,7 @@
     "previewIdea": "Preview idea",
     "submit": "Submit for review",
     "mineHeading": "My ideas",
-    "mineHint": "Only you and I can see these.",
+    "mineHint": "Ideas waiting for review are only visible to you and me. Once I open one for voting, everyone can see it.",
     "mineEmpty": "You haven't suggested an idea yet.",
     "followingHeading": "Ideas you follow",
     "followedFallback": "An idea you followed earlier",

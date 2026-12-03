@@ -226,7 +226,7 @@
     "previewIdea": "Ver la idea",
     "submit": "Enviar para revisión",
     "mineHeading": "Mis ideas",
-    "mineHint": "Solo tú y yo podemos verlas.",
+    "mineHint": "Solo tú y yo vemos las ideas que esperan revisión. Cuando abro una a votación, todos pueden verla.",
     "mineEmpty": "Todavía no has propuesto ninguna idea.",
     "followingHeading": "Ideas que sigues",
     "followedFallback": "Una idea que seguiste antes",

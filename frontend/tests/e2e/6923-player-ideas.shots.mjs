@@ -76,12 +76,20 @@ const NOTIFICATIONS = [{
   message: MINE[1].title, related_id: COMMUNITY_CARD.id, is_read: true, created_at: new Date(Date.now() - 26 * 3600_000).toISOString(),
   metadata: { itemId: COMMUNITY_CARD.id, titleCode: "notif.communityIdea.votingTitle", titleParams: {} },
 }];
+// En almindelig besked, der findes paa main i dag. FOER viser kun den (main kender ikke idé-beskederne),
+// EFTER viser de to nye idé-beskeder oven over den.
+const OLD_NOTIFICATION = {
+  id: "notif-old-auction", user_id: TEST_USER.id, type: "auction_won", title: "You won the auction",
+  message: "Your bid on a rider won.", related_id: null, is_read: true, created_at: new Date(Date.now() - 50 * 3600_000).toISOString(),
+  metadata: {},
+};
 
 const ok = (route, body, extra = {}) => route.fulfill({
   status: 200, contentType: "application/json", headers: { ...corsHeaders(route.request()), ...extra }, body: JSON.stringify(body),
 });
 
-async function installRoutes(page, { admin }) {
+async function installRoutes(page, { admin, ideaNotifs = true }) {
+  const notifs = ideaNotifs ? [...NOTIFICATIONS, OLD_NOTIFICATION] : [OLD_NOTIFICATION];
   await page.route(/\/rest\/v1\/(roadmap_items|roadmap_votes|roadmap_item_scores|known_issues|known_issue_updates|known_issue_reports|known_issue_scores)(\?|$)/, (route) => {
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(req) });
@@ -116,7 +124,7 @@ async function installRoutes(page, { admin }) {
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(req) });
     if (req.method() !== "GET") return ok(route, []);
-    return ok(route, NOTIFICATIONS, { "Content-Range": `0-1/${NOTIFICATIONS.length}` });
+    return ok(route, notifs, { "Content-Range": `0-${notifs.length - 1}/${notifs.length}` });
   });
   if (admin) {
     await page.route(/\/rest\/v1\/users/, (route) => {
@@ -129,12 +137,12 @@ async function installRoutes(page, { admin }) {
   }
 }
 
-async function open(browser, base, { width, height, admin = false, lang = "en" }) {
+async function open(browser, base, { width, height, admin = false, lang = "en", ideaNotifs = true }) {
   const isMobile = width < 500;
   const context = await browser.newContext({ baseURL: base, viewport: { width, height }, deviceScaleFactor: 2, colorScheme: "light", isMobile, hasTouch: isMobile });
   const page = await context.newPage();
   await installNetworkMocks(page);
-  await installRoutes(page, { admin });
+  await installRoutes(page, { admin, ideaNotifs });
   await stabilizePage(page);
   await page.addInitScript((shotLang) => {
     if (sessionStorage.getItem("cz_shot_en") === "1") localStorage.setItem("cz_lang", shotLang);
@@ -208,9 +216,15 @@ for (const vp of VIEWPORTS) {
 
   // ---- 3. Opfølgning: beskeden i indbakken og Mine idéer (åbnet fra beskeden)
   for (const [label, base] of [["foer", BEFORE], ["efter", AFTER]]) {
-    const { context, page } = await open(browser, base, vp);
+    const { context, page } = await open(browser, base, { ...vp, ideaNotifs: label === "efter" });
     await page.goto("/notifications");
     await settle(page);
+    if (label === "efter") {
+      boxes[`indbakke-${vp.name}`] = [
+        await rect(page.getByText("Review your revised idea").locator("xpath=ancestor::*[self::a or self::button or self::li][1]")),
+        await rect(page.getByText("Your idea is open for voting").locator("xpath=ancestor::*[self::a or self::button or self::li][1]")),
+      ];
+    }
     await page.screenshot({ path: resolve(OUT, `3a-indbakke-${vp.name}-${label}.png`) });
     await page.goto(label === "efter" ? "/roadmap?tab=ideas&myIdeas=1" : "/roadmap?tab=vote&myIdeas=1");
     await settle(page);

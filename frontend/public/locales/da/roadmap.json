@@ -214,7 +214,7 @@
     "previewIdea": "Se idéen før indsendelse",
     "submit": "Send til gennemgang",
     "mineHeading": "Mine idéer",
-    "mineHint": "Kun du og jeg kan se dem.",
+    "mineHint": "Idéer, der venter på gennemgang, kan kun du og jeg se. Når jeg åbner en for afstemning, kan alle se den.",
     "mineEmpty": "Du har ikke foreslået en idé endnu.",
     "followingHeading": "Idéer du følger",
     "followedFallback": "En idé du fulgte tidligere",

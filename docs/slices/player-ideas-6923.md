@@ -4,7 +4,9 @@ PR #9051. Codex built the first draft on 2 December 2026 (design go 2/12; the or
 
 ## What it does
 
-- A beta manager submits an idea from `/roadmap?tab=vote`. It stays private until an admin approves the exact wording in `/admin/growth?tab=roadmap`.
+- A beta manager submits an idea from its own roadmap tab, `/roadmap?tab=ideas` (form, similar ideas, My ideas, followed ideas). The tab only shows for managers with access; without access it falls back to Plan once login has resolved. The idea stays private until an admin approves the exact wording in `/admin/growth?tab=roadmap`.
+- Vote list contract: an approved idea becomes a normal vote card (title, category, formatted Added date and vote buttons like every other row). Below the title it adds one compact line: "Player idea from {name}" (or "Player idea" without the name opt-in), a one-line English explanation, and Follow. A "Written in English" marker is added only when the UI language is not English. All labels come from i18n (en, da, es, fr, nl); the ideas themselves stay in English.
+- An admin can archive a published player card from Growth (private reason to the author; followers removed).
 - While typing, the manager sees similar public cards (`searchRoadmap`, #7796) and can follow one instead of creating a duplicate.
 - Showing the manager name publicly is an explicit opt-in, checked against the current name at submit time.
 - The author and followers get inbox notices when the idea opens for voting, is planned and goes live (#7792 receipts, one per item and recipient).
