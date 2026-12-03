@@ -529,7 +529,7 @@
     "dismissAria": "De enquêtekaart verbergen"
   },
   "comeback": {
-    "beforeClick": "Keer nu terug naar de competitie. Je team begint in de beste divisie waarin het heeft gereden, minstens Divisie 3. Heb je minder dan 8 seniorrenners, dan kunnen startrenners je ploeg aanvullen tot 8 als je club plek heeft.",
+    "beforeClick": "Keer nu terug naar de competitie. Je team begint in een divisie op basis van de beste divisie waarin het heeft gereden en de ploeg. Help, Divisies legt de regels uit. Heb je minder dan 8 seniorrenners, dan kunnen startrenners je ploeg aanvullen tot 8 als je club plek heeft.",
     "welcomeTitle": "Welkom terug",
     "divisionTitle": "Divisie {division}",
     "divisionBody": "Je team is terug in de competitie.",

@@ -1130,7 +1130,7 @@
       "label": "Divisions",
       "overview": {
         "title": "Aperçu des divisions",
-        "text": "Le jeu compte 4 divisions. La division 1 est la plus haute. Les nouvelles équipes démarrent en division 3 ou 4, dans le groupe qui compte le moins de managers. Une équipe qui revient après une pause démarre dans la meilleure division où elle a couru, au minimum la division 3. Avec moins de 6 coureurs seniors à elle, elle ne peut pas démarrer en division 1. Si le groupe qu'elle rejoindrait compte déjà 16 managers ou plus, elle démarre une division plus bas, mais jamais sous la division 3."
+        "text": "Le jeu compte 4 divisions. La division 1 est la plus haute. Les nouvelles équipes démarrent en division 3 ou 4, dans le groupe qui compte le moins de managers. Une équipe qui revient après une pause démarre dans la meilleure division où elle a couru, au minimum la division 3. Avec moins de 6 coureurs seniors à elle, elle ne peut pas démarrer en division 1. Si le groupe qu'elle rejoindrait compte déjà 16 managers ou plus, elle démarre une division plus bas, mais jamais sous la division 3. Si une division n'a pas de place libre, l'équipe démarre une division plus bas."
       },
       "sizePerDivision": {
         "title": "Taille de l'effectif par division",

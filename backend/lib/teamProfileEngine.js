@@ -7,6 +7,7 @@ import { runAcademyIntakeForTeam } from "./academyIntake.js";
 import { isAcademyEnabled } from "./academyFlag.js";
 import { reconcileAiTeamsForPool, withPoolRetiredColumn } from "./aiTeamGenerator.js";
 import { pickNewManagerPool, NEW_MANAGER_TIERS } from "./comebackPlacement.js";
+import { fetchAllRows } from "./supabasePagination.js";
 import { withSeniorSquadScope } from "./squads.js";
 import { reconcilePoolCalendarOnActivation } from "./tierCalendarMaterializer.js";
 import { captureException as sentryCapture } from "./sentry.js";
@@ -193,22 +194,26 @@ export async function pickDivisionForNewTeam(supabase) {
     return { division: MANAGER_ENTRY_DIVISION, leagueDivisionId: null };
   }
 
-  const { data: teams, error: teamsError } = await supabase
-    .from("teams")
-    .select(NEW_TEAM_PLACEMENT_TEAM_COLUMNS);
-
-  if (teamsError) {
-    throw createHttpError(500, teamsError.message);
+  // #8967-review: pagineret (PostgREST-loftet på 1000 rækker, #3331); alle hold læses,
+  // så tællingen af menneskehold pr. gruppe aldrig afkortes stille.
+  let teams;
+  try {
+    teams = await fetchAllRows(() => supabase
+      .from("teams")
+      .select(NEW_TEAM_PLACEMENT_TEAM_COLUMNS)
+      .order("id", { ascending: true }));
+  } catch (teamsError) {
+    throw createHttpError(500, teamsError?.message || String(teamsError));
   }
 
-  return choosePoolForNewTeam({ pools: allPools, teams: teams || [] });
+  return choosePoolForNewTeam({ pools: allPools, teams: teams.filter((t) => t.league_division_id != null) });
 }
 
 // Kolonnerne choosePoolForNewTeam læser pr. hold. Samlet ét sted, så et read-only
 // dry-run (scripts/parkingDryRun.js) henter præcis det samme grundlag som den
 // rigtige placering.
 export const NEW_TEAM_PLACEMENT_TEAM_COLUMNS =
-  "league_division_id, is_ai, is_test_account, is_frozen, is_bank, retired_at, pending_removal_at";
+  "id, league_division_id, is_ai, is_test_account, is_frozen, is_bank, retired_at, pending_removal_at";
 
 /**
  * Ren del af pickDivisionForNewTeam: givet puljerne og ALLE holds placerings-felter,

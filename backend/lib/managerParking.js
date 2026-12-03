@@ -283,6 +283,20 @@ export async function parkDormantTeams({ supabase, teams, users, subscriptions, 
 }
 
 /**
+ * #8967: standard-placeringen for et hold der kommer tilbage ved sæsonskiftet.
+ * Egne ryttere tælles som i fill_comeback_senior_squad: med en modtagende sæson
+ * (clearSignup=false) kun kontrakter der rækker ind i den.
+ * @param {any} supabase
+ * @param {{ teamId: string, seasonNumber?: number|null, clearSignup?: boolean }} args
+ * @returns {Promise<{ division: number, leagueDivisionId: any }>}
+ */
+export async function pickReturningDivision(supabase, { teamId, seasonNumber = null, clearSignup = true }) {
+  const placement = await resolveReturningPlacement({ supabase, teamId, seasonNumber: seasonNumber ?? 0, clearSignup });
+  if (!placement) throw new Error(`unparkTeam ${teamId}: no pool available`);
+  return { division: placement.tier, leagueDivisionId: placement.poolId };
+}
+
+/**
  * Genindplacerer ÉT parkeret hold: parked_at=null + division/league_division_id
  * efter PRÆCIS samme regel som et straks-comeback (#8967, ejer-antagelse i issuet:
  * genindplacering ved sæsonskiftet følger samme regel). Se pickReturningDivision.
@@ -300,20 +314,6 @@ export async function parkDormantTeams({ supabase, teams, users, subscriptions, 
  *           ensureReturningMandate?: Function, comeback?: SeasonComeback | null }} args
  * @returns {Promise<{ unparked: boolean, division: number, leagueDivisionId: any }>}
  */
-/**
- * #8967: standard-placeringen for et hold der kommer tilbage ved sæsonskiftet.
- * Egne ryttere tælles som i fill_comeback_senior_squad: med en modtagende sæson
- * (clearSignup=false) kun kontrakter der rækker ind i den.
- * @param {any} supabase
- * @param {{ teamId: string, seasonNumber?: number|null, clearSignup?: boolean }} args
- * @returns {Promise<{ division: number, leagueDivisionId: any }>}
- */
-export async function pickReturningDivision(supabase, { teamId, seasonNumber = null, clearSignup = true }) {
-  const placement = await resolveReturningPlacement({ supabase, teamId, seasonNumber: seasonNumber ?? 0, clearSignup });
-  if (!placement) throw new Error(`unparkTeam ${teamId}: no pool available`);
-  return { division: placement.tier, leagueDivisionId: placement.poolId };
-}
-
 export async function unparkTeam({
   supabase,
   teamId,

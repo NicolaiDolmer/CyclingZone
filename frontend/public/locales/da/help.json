@@ -1130,7 +1130,7 @@
       "label": "Divisioner",
       "overview": {
         "title": "Divisionsoversigt",
-        "text": "Spillet har 4 divisioner. Division 1 er den højeste. Nye hold starter i Division 3 eller 4, i gruppen med færrest managere. Et hold, der vender tilbage efter en pause, starter i den bedste division, det har kørt i, dog mindst Division 3. Med under 6 egne seniorryttere kan det ikke starte i Division 1. Har gruppen, det skulle i, allerede 16 eller flere managere, starter det én division lavere, men aldrig under Division 3."
+        "text": "Spillet har 4 divisioner. Division 1 er den højeste. Nye hold starter i Division 3 eller 4, i gruppen med færrest managere. Et hold, der vender tilbage efter en pause, starter i den bedste division, det har kørt i, dog mindst Division 3. Med under 6 egne seniorryttere kan det ikke starte i Division 1. Har gruppen, det skulle i, allerede 16 eller flere managere, starter det én division lavere, men aldrig under Division 3. Er der ingen ledig plads i en division, starter holdet én division lavere."
       },
       "sizePerDivision": {
         "title": "Holdstørrelse per division",

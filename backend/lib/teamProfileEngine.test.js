@@ -134,11 +134,16 @@ function createSupabaseDouble({ teams = [], boardProfiles = [], leagueDivisions 
   function createSelectQuery(table) {
     const filters = [];
     let limitCount = null;
+    let rangeFrom = null;
+    let rangeTo = null;
 
     const execute = () => {
       let rows = clone(state[table] || []).filter((row) => matchesFilters(row, filters));
       if (limitCount !== null) {
         rows = rows.slice(0, limitCount);
+      }
+      if (rangeFrom !== null) {
+        rows = rows.slice(rangeFrom, rangeTo + 1);
       }
 
       return { data: rows, error: null };
@@ -169,6 +174,12 @@ function createSupabaseDouble({ teams = [], boardProfiles = [], leagueDivisions 
       },
       limit(value) {
         limitCount = value;
+        return query;
+      },
+      // #8967-review: pickDivisionForNewTeam paginerer holdene (fetchAllRows).
+      range(from, to) {
+        rangeFrom = from;
+        rangeTo = to;
         return query;
       },
       single() {

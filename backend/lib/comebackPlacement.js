@@ -75,7 +75,7 @@ function byPoolIndex(a, b) {
  * En pulje har plads, når den har en fri computerplads (holdet overtager den) eller
  * står under POOL_TARGET_SIZE (fx en Division 3-gruppe uden mennesker og uden AI).
  *
- * @param {{ pools?: object[], teams?: object[] }} args
+ * @param {{ pools?: any[], teams?: any[] }} args
  * @returns {Array<{ pool: object, tier: number, humans: number, occupancy: number,
  *                   aiSlots: number, hasRoom: boolean }>}
  */
@@ -107,6 +107,10 @@ function compareTargetGroups(a, b) {
   return (a.humans - b.humans) || compareSameHumans(a, b);
 }
 
+// Målgruppen vælges blandt grupperne MED plads: en fuld gruppe kan ikke modtage holdet,
+// så dens menneskehold er ikke relevante for 16-reglen (review-fund, tolkning af issuet).
+// Pladsmangel og 16-reglen er to uafhængige trin og kan tilsammen give to trin ned
+// (fx fuld Division 1 → Division 2 med 16+ → Division 3); vist for ejeren i PR'en.
 function targetGroupInTier(summary, tier) {
   const candidates = summary.filter((s) => s.tier === tier && s.hasRoom).sort(compareTargetGroups);
   return candidates[0] ?? null;
@@ -142,7 +146,7 @@ export function returningStartTier({ bestDivision = null, ownSeniorRiders = 0 } 
  * Puljen et hjemvendt hold lander i.
  *
  * @param {{ bestDivision?: number|null, ownSeniorRiders?: number|null,
- *           pools?: object[], teams?: object[] }} args
+ *           pools?: any[], teams?: any[] }} args
  *   pools: league_divisions-rækker ({ id, tier, pool_index, label?, retired_at?, squad? })
  *   teams: holdrækker ({ league_division_id, is_ai, is_bank, is_test_account,
  *          is_frozen, retired_at, pending_removal_at })
@@ -185,7 +189,7 @@ export function pickReturningPool({ bestDivision = null, ownSeniorRiders = 0, po
  * menneskehold; Division 3 ved lighed. Uden plads nogen steder: den mindst fyldte
  * gruppe i Division 4. Uden puljer overhovedet: null.
  *
- * @param {{ pools?: object[], teams?: object[] }} args
+ * @param {{ pools?: any[], teams?: any[] }} args
  * @returns {{ poolId: any, tier: number, poolIndex: number|null, label: string|null,
  *             aiSlots: number, humans: number, reason: "fewest_humans"|"bottom_fallback" }|null}
  */

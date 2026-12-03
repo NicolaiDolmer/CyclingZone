@@ -1130,7 +1130,7 @@
       "label": "Divisiones",
       "overview": {
         "title": "Resumen de las divisiones",
-        "text": "El juego tiene 4 divisiones. La División 1 es la más alta. Los equipos nuevos empiezan en la División 3 o 4, en el grupo con menos mánagers. Un equipo que vuelve tras una pausa empieza en la mejor división en la que ha corrido, como mínimo la División 3. Con menos de 6 ciclistas sénior propios no puede empezar en la División 1. Si el grupo al que iría ya tiene 16 mánagers o más, empieza una división más abajo, pero nunca por debajo de la División 3."
+        "text": "El juego tiene 4 divisiones. La División 1 es la más alta. Los equipos nuevos empiezan en la División 3 o 4, en el grupo con menos mánagers. Un equipo que vuelve tras una pausa empieza en la mejor división en la que ha corrido, como mínimo la División 3. Con menos de 6 ciclistas sénior propios no puede empezar en la División 1. Si el grupo al que iría ya tiene 16 mánagers o más, empieza una división más abajo, pero nunca por debajo de la División 3. Si una división no tiene plaza libre, el equipo empieza una división más abajo."
       },
       "sizePerDivision": {
         "title": "Tamaño de la plantilla por división",

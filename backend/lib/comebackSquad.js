@@ -6,16 +6,6 @@ import { STARTER_SQUAD, prepareComebackStarterRiders } from "./starterSquadAlloc
 /** @typedef {{ division: number, leagueDivisionId: number | null }} ComebackPlacement */
 
 /**
- * @param {{
- *   supabase: import("@supabase/supabase-js").SupabaseClient,
- *   team: ComebackTeam,
- *   season: ComebackSeason,
- *   returnedAt: string,
- *   placement?: ComebackPlacement | null,
- *   clearSignup?: boolean
- * }} input
- */
-/**
  * Own senior riders before any starter fill (#8967: placement counts these too).
  * At a season change (clearSignup=false) only contracts that reach the receiving
  * season count, because the old contracts are released before the fill.
@@ -34,6 +24,16 @@ export async function countComebackSeniorRiders(supabase, { teamId, seasonNumber
   return count;
 }
 
+/**
+ * @param {{
+ *   supabase: import("@supabase/supabase-js").SupabaseClient,
+ *   team: ComebackTeam,
+ *   season: ComebackSeason,
+ *   returnedAt: string,
+ *   placement?: ComebackPlacement | null,
+ *   clearSignup?: boolean
+ * }} input
+ */
 export async function fillComebackSquad({ supabase, team, season, returnedAt, placement = null, clearSignup = true }) {
   const count = await countComebackSeniorRiders(supabase, { teamId: team.id, seasonNumber: season.number, clearSignup });
 

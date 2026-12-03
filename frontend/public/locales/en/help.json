@@ -1130,7 +1130,7 @@
       "label": "Divisions",
       "overview": {
         "title": "Division overview",
-        "text": "The game has 4 divisions. Division 1 is the highest. New teams start in Division 3 or 4, in the group with the fewest managers. A team that returns from a break starts in the best division it has raced in, at least Division 3. With fewer than 6 of its own senior riders it cannot start in Division 1. If the group it would join already has 16 or more managers, it starts one division lower, but never below Division 3."
+        "text": "The game has 4 divisions. Division 1 is the highest. New teams start in Division 3 or 4, in the group with the fewest managers. A team that returns from a break starts in the best division it has raced in, at least Division 3. With fewer than 6 of its own senior riders it cannot start in Division 1. If the group it would join already has 16 or more managers, it starts one division lower, but never below Division 3. If a division has no free place, the team starts one division lower."
       },
       "sizePerDivision": {
         "title": "Squad size per division",
