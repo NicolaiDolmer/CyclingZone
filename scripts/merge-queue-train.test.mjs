@@ -130,11 +130,13 @@ test('deploy-verify: the queue gate is its own job, the cron proof runs in its o
   assert.match(checks, /^ {4}needs: release$/m);
   assert.match(report, /^ {4}needs: \[release, release-checks\]$/m);
   assert.match(report, /^ {4}if: \$\{\{ !cancelled\(\)/m);
-  const alarm = report.slice(report.indexOf('- name: Alarm Discord ops'));
+  const alarm = report.slice(report.indexOf('- name: Collect alarm in digest issue'));
   // !cancelled(): a failed PR comment step must never suppress the alarm (Codex review).
   assert.match(alarm, /if: \$\{\{ !cancelled\(\) && \(needs\.release\.outputs\.cron_proof != 'success' \|\| needs\.release-checks\.result != 'success'\) \}\}/);
-  assert.match(alarm, /DISCORD_OPS_WEBHOOK_URL: \$\{\{ secrets\.DISCORD_OPS_WEBHOOK_URL \}\}/);
-  // The alarm never fails the run: a missing webhook or a failed POST only warns.
+  // #9031: no Discord ping; the alarm is a comment on digest issue #9056.
+  assert.match(alarm, /gh issue comment 9056/);
+  assert.doesNotMatch(alarm, /DISCORD/);
+  // The alarm never fails the run: a failed comment only warns.
   assert.doesNotMatch(alarm, /exit 1/);
   // One deploy-verify run per SHA; a newer merge never cancels an older proof.
   assert.match(workflow, /^ {2}group: deploy-verify-\$\{\{ github\.event\.inputs\.sha \|\| github\.sha \}\}$/m);
@@ -144,9 +146,10 @@ test('deploy-verify: the queue gate is its own job, the cron proof runs in its o
   assert.ok(stepNames(proof).includes('Verify affected cron check-ins'));
   // No shared concurrency group: a rerun's proof (new READY boundary) never waits behind an old one.
   assert.doesNotMatch(proofWorkflow, /^concurrency:/m);
-  const proofAlarm = proof.slice(proof.indexOf('- name: Alarm Discord ops'));
+  const proofAlarm = proof.slice(proof.indexOf('- name: Collect alarm in digest issue'));
   assert.match(proofAlarm, /if: \$\{\{ !cancelled\(\) && steps\.crons\.outcome != 'success' \}\}/);
-  assert.match(proofAlarm, /DISCORD_OPS_WEBHOOK_URL: \$\{\{ secrets\.DISCORD_OPS_WEBHOOK_URL \}\}/);
+  assert.match(proofAlarm, /gh issue comment 9056/);
+  assert.doesNotMatch(proofAlarm, /DISCORD/);
   assert.doesNotMatch(proofAlarm, /exit 1/);
 });
 

@@ -301,6 +301,9 @@ export async function getOpsWebhook() {
 /** sendWebhook der auto-prepender ops-@mention (DISCORD_OPS_MENTION). */
 export const sendOpsWebhook = makeSendOpsWebhook(sendWebhook);
 
+/** #9031: samme digest-gate som sendOpsWebhook, men uden at prepende @mention (mail-alarmerne styrer selv mention). */
+export const sendOpsWebhookNoMention = makeSendOpsWebhook(sendWebhook, () => null);
+
 // ── Discord DM (Bot REST) ─────────────────────────────────────────────────────
 // Requires DISCORD_BOT_TOKEN in env. Bot must share a server with recipient
 // and recipient must have "Allow DMs from server members" enabled.

@@ -33,6 +33,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { postOwnerDigest, summarizePayload } from "../backend/lib/ownerAlertRouting.js";
 import { RULES, checkStage, publicFinding, summarize } from "./lib/race-truth-rules.mjs";
 
 export const DEFAULT_LOOKBACK_HOURS = 36;
@@ -306,16 +307,24 @@ export async function run({
     } else {
       warn("RACE_TRUTH_TRACKING_ISSUE er ikke sat; ingen issue-kommentar.");
     }
+    // #9031: workflowet sætter ikke længere webhooken (ejer-beslutning 3/12): fundene står som
+    // kommentar på tracking-issuet ovenfor og samles i digest-issuet til sessionsstart.
     const webhook = String(env.DISCORD_OPS_WEBHOOK_URL ?? "").trim();
     if (webhook) {
       const ok = await postJson(fetchFn, webhook, buildDiscordPayload(findings, { runUrl, issueUrl }));
       log(ok ? "Besked sendt til #ops" : "Besked til #ops FEJLEDE");
       if (!ok) warn("Sandhedsvagten kunne ikke sende til #ops.");
       reported = reported || ok;
+    } else if (env.GITHUB_TOKEN && env.GITHUB_REPOSITORY) {
+      const { title, detail } = summarizePayload(buildDiscordPayload(findings, { runUrl, issueUrl }));
+      const ok = await postOwnerDigest({ fetchFn, env, source: "race-truth-guard", title, detail, url: runUrl });
+      log(ok ? "Fund samlet i digest-issuet" : "Digest-kommentar FEJLEDE");
+      if (!ok) warn("Sandhedsvagten kunne ikke skrive til digest-issuet.");
+      reported = reported || ok;
     }
     // Nåede ingen af modtagerne frem, er alarmen ikke afleveret: etaperne med
     // fund kvitteres ikke, så næste kørsel tjekker og melder dem igen.
-    const configured = (issueNumber > 0 && env.GITHUB_TOKEN && env.GITHUB_REPOSITORY) || webhook;
+    const configured = (issueNumber > 0 && env.GITHUB_TOKEN && env.GITHUB_REPOSITORY) || webhook || (env.GITHUB_TOKEN && env.GITHUB_REPOSITORY);
     if (configured && !reported) for (const key of withFindings) delete state.checked[key];
   }
 
