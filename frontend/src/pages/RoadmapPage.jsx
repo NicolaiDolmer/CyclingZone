@@ -128,7 +128,7 @@ export default function RoadmapPage({ isGuest }) {
   const [items, setItems] = useState(/** @type {import("../lib/roadmapModel.ts").RoadmapItem[] | null} */ (null)); // null = ikke hentet endnu (skeleton)
   const [issues, setIssues] = useState([]);
   const [updates, setUpdates] = useState([]);
-  const [betaState, setBetaState] = useState(null);
+  const [betaState, setBetaState] = useState(/** @type {import("../components/roadmap/BetaTab.tsx").BetaState} */ (null));
   // #5673: lastSeen SOM DEN VAR ved ankomst, fanget ÉN gang ved mount, FØR
   // hentningen nedenfor overskriver nøglen. Prikkerne bliver stående dette besøg.
   const [lastSeenBeforeVisit, setLastSeenBeforeVisit] = useState(() => readLastSeenRoadmap());
@@ -147,8 +147,8 @@ export default function RoadmapPage({ isGuest }) {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   // ?q= åbner siden med en søgning (et link fra Discord eller Hjælp kan pege på et emne).
   const [voteSearchOpen, setVoteSearchOpen] = useState(false);
-  const roadmapSearchInput = useRef(null);
-  const voteSearchToggle = useRef(null);
+  const roadmapSearchInput = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const voteSearchToggle = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   // Det hit spilleren sidst åbnede. Bliver stående, så en fold ikke lukker ved
   // næste render; revealedNonce sørger for, at der kun scrolles én gang pr. tryk.
@@ -157,7 +157,7 @@ export default function RoadmapPage({ isGuest }) {
     if (voteSearchOpen && tab === "vote") roadmapSearchInput.current?.focus();
   }, [voteSearchOpen, tab]);
   const revealedNonce = useRef(0);
-  const followedIdeaLink = useRef(null);
+  const followedIdeaLink = useRef(/** @type {string | null} */ (null));
   // #7666: patch notes pr. GitHub-issue. Hentes først når Done åbnes (filen er
   // stor og caches af CDN'en); null = ikke hentet, tomt Map = fejlede.
   // Stemmer pr. punkt (kun antal). null = ukendt, og så skjules ingen idéer.
@@ -245,7 +245,8 @@ export default function RoadmapPage({ isGuest }) {
         const headers = await authHeaders({ json: false });
         if (!headers) return;
         const res = await apiFetch(`${API}/api/me/beta-access`, { headers }, { source: "roadmap-beta-access" });
-        if (!cancelled && res.ok && res.data?.state) setBetaState(res.data.state);
+        const betaAccess = /** @type {{ state?: import("../components/roadmap/BetaTab.tsx").BetaState } | null} */ (res.data);
+        if (!cancelled && res.ok && betaAccess?.state) setBetaState(betaAccess.state);
       } catch {
         /* best-effort */
       }
