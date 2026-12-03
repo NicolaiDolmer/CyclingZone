@@ -193,11 +193,9 @@ Navne med præfikset `feature_` grupperes af `get_sprint_metrics` som "top featu
 
 ### Core Web Vitals i PostHog (#8584)
 
-`web_vital_measured` er Web Vitals for identificerede konti på produktionsdomænet med aktivt analytics-ja. PostHogs eksisterende kontogate udelukker admin og testhold. Målingen genbruger klientens EU-ingest og ændrer ikke GA4-strømmen.
+PR #9035 fjerner browserens PostHog-afsendelse af `web_vital_measured`. PostHog-klienten afviser også eventet før netværksafsendelse. Den tidligere transport tilføjede selv konto- eller klient-id og sessions-id, også med en begrænset payload. Historiske PostHog-målinger kan derfor være knyttet til en konto.
 
-Grupper efter `route_template`, `metric_name`, `navigation_scope` og enhedstype. Navigation og ruteskabelon kommer fra web-vitals' `navigationURL`. Observerens soft-navigation-målinger holdes adskilt fra dokumentmålingerne. Dokumentmålinger på browsere uden soft-navigation-støtte kan dække flere SPA-sider. Vis derfor den gruppe som målinger for indgangsruten og hold den adskilt fra SPA-målinger. Kun kendte spillerruter må sendes. Ruteskabelonen udelader konkrete id'er, URL-parametre og fragmenter.
-
-LCP og INP er i ms. CLS er et decimaltal, og målt nul bevares. Brug senest modtagne hele `metric_value` pr. `metric_id` og vis antal gyldige målinger sammen med p75. `cz_frontend` skelner builds i før/efter-sammenligninger. En manglende måling er ukendt. Eksempelvis har INP ingen værdi uden en målt interaktion. Feltaggregater og målegrundlag deles privat.
+Ejerens feltliste for anonym telemetri omfatter hændelsesnavn, enhedstype, side og filter- eller kolonnenavn. Med de felter kan et nyt event ikke måle p75 for LCP, INP eller CLS. Den eksisterende GA4-strøm fortsætter under sit hidtidige samtykke.
 
 ### Dashboard (kun PostHog, #8448)
 

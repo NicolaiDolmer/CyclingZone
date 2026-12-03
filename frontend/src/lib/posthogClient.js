@@ -173,7 +173,11 @@ export function buildPosthogEventProperties(name, properties, attribution, searc
   return { ...properties, ...contextualUtms };
 }
 
-function stripClickIdsFromPosthogUrls(event) {
+function preparePosthogEvent(event) {
+  // The SDK adds distinct and session IDs after application properties.
+  // Web Vitals cannot use this transport under the anonymous-only contract.
+  if (event.event === WEB_VITAL_EVENT) return null;
+
   for (const key of ["$current_url", "$referrer"]) {
     const value = event.properties?.[key];
     if (typeof value !== "string" || !value) continue;
@@ -204,8 +208,7 @@ function frontendIdProperty() {
 }
 
 function capture(name, properties) {
-  const eventProperties = name === WEB_VITAL_EVENT ? properties
-    : buildPosthogEventProperties(name, properties, identifiedAttribution, globalThis.window?.location?.search);
+  const eventProperties = buildPosthogEventProperties(name, properties, identifiedAttribution, globalThis.window?.location?.search);
   client.capture(name, { ...eventProperties, ...frontendIdProperty() });
 }
 
@@ -237,14 +240,6 @@ function shouldSkipForAutomation() {
 // PostHog-konstruktøren); vagtet runtime i posthogIntegration.test.js.
 function memoryOnlyClass(PostHog) {
   return class MemoryOnlyPostHog extends PostHog {
-    fetch(url, options) {
-      // Core's uncompressed batch has no keepalive by default. Web Vitals
-      // emits final samples as the document is hidden or navigated away.
-      const body = options?.body;
-      const isVitalBatch = typeof body === "string" && body.length <= 16_000 && body.includes('"event":"' + WEB_VITAL_EVENT + '"');
-      return super.fetch(url, isVitalBatch ? { ...options, keepalive: true } : options);
-    }
-
     constructor(apiKey, options) {
       super(apiKey, options);
       this.czConstructed = true;
@@ -289,7 +284,7 @@ export const POSTHOG_OPTIONS = Object.freeze({
   // payloaden er et enkelt event ad gangen — komprimeringen ville spare
   // nogle hundrede bytes mod en uverificeret proxy-antagelse.
   disableCompression: true,
-  before_send: stripClickIdsFromPosthogUrls,
+  before_send: preparePosthogEvent,
 });
 
 // Bygger klienten. Adskilt fra startPosthog() så testen kan køre den mod den
@@ -363,27 +358,12 @@ export function capturePosthogEvent(name, properties, { userId } = {}) {
   } catch { /* best-effort — spejlingen må aldrig påvirke spillet */ }
 }
 
-// LCP can become final before the SDK or account gate is ready.
-export function capturePosthogWebVital(properties, userId, canSend) {
-  if (!POSTHOG_ENABLED || !userId || posthogOptedOut || !canSend()) return;
-  const id = String(userId);
-  if (!isPosthogCapturing() || identifiedUserId !== id) {
-    if (pendingUserEvents.length < MAX_PENDING_USER_EVENTS) {
-      pendingUserEvents.push({ userId: id, name: WEB_VITAL_EVENT, properties, canSend });
-    }
-    return;
-  }
-  try {
-    capture(WEB_VITAL_EVENT, properties);
-  } catch { /* best-effort: telemetry must not interrupt the app */ }
-}
-
 function flushPendingUserEvents() {
   const queued = pendingUserEvents.splice(0, pendingUserEvents.length);
   for (const ev of queued) {
     // Events fra en anden bruger (logout/login på samme fane før identify)
     // smides væk frem for at blive bundet til den forkerte person.
-    if (ev.userId !== identifiedUserId || (ev.canSend && !ev.canSend())) continue;
+    if (ev.userId !== identifiedUserId) continue;
     try {
       capture(ev.name, ev.properties);
     } catch { /* best-effort */ }
