@@ -150,8 +150,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ matrix.pr }}
           HEAD_SHA: ${{ matrix.sha }}
-          PENDING_FIRST: ${{ github.event_name == 'workflow_run' && '--pending' || '' }}
-        run: node scripts/review-gate.mjs gate --pr "$PR_NUMBER" --head "$HEAD_SHA" $PENDING_FIRST
+          PENDING_FIRST: ${{ github.event_name == 'workflow_run' }}
+        run: |
+          if [ "$PENDING_FIRST" = "true" ]; then
+            node scripts/review-gate.mjs gate --pr "$PR_NUMBER" --head "$HEAD_SHA" --pending
+          else
+            node scripts/review-gate.mjs gate --pr "$PR_NUMBER" --head "$HEAD_SHA"
+          fi
 
   unit-tests:
     # Gatens egne tests paa PR'ens kode (gaten selv koerer mains version).

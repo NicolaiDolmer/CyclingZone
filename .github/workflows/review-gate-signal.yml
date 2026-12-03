@@ -30,4 +30,5 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: echo "review-gate evalueres for PR #$PR_NUMBER paa $HEAD_SHA af mains review-gate.yml"
+        run: |
+          echo "review-gate evalueres for PR nr. $PR_NUMBER paa $HEAD_SHA af mains review-gate.yml"
