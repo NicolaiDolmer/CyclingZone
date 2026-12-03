@@ -202,6 +202,32 @@ test("review-fund 5: hoejst fem idéer venter paa gennemgang pr. forfatter", asy
   await assert.rejects(as(author, "submit", submission({ title: "Cap idea 6" })), /Too many ideas waiting for review/);
 });
 
+test("Codex P2: samtidige indsendelser med forskellige request_id ved loftet giver hoejst fem ventende", async () => {
+  await setFlag("beta");
+  const author = randomUUID();
+  await db.query("INSERT INTO auth.users (id) VALUES ($1)", [author]);
+  await db.query("INSERT INTO public.users (id, email, username, role, is_beta_tester) VALUES ($1, $2, 'racer', 'manager', true)", [author, `${author}@example.test`]);
+  await db.query("INSERT INTO public.teams (user_id, name, manager_name, is_ai) VALUES ($1, 'Race Team', 'Race Manager', false)", [author]);
+  for (let i = 0; i < 4; i++) await as(author, "submit", submission({ title: `Race idea ${i}` }));
+  // To kald paa én gang med hver sin request_id, mens forfatteren har 4 ventende.
+  const results = await Promise.allSettled([
+    as(author, "submit", submission({ title: "Race idea A" })),
+    as(author, "submit", submission({ title: "Race idea B" })),
+  ]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  assert.match(String(results.find((r) => r.status === "rejected")?.reason), /Too many ideas waiting for review/);
+  const pending = await db.query(
+    "SELECT count(*)::int AS n FROM community_ideas.ideas WHERE author = $1 AND status IN ('received','needs_author_approval')", [author]);
+  assert.equal(pending.rows[0].n, 5);
+  // PGlite har kun én forbindelse og kan ikke vise et ægte kapløb. Derfor tjekkes ogsaa, at
+  // funktionen tager forfatter-laasen FØR optaellingen, saa to forbindelser i Postgres serialiseres.
+  const { rows } = await db.query("SELECT pg_get_functiondef('public.player_ideas(text,jsonb)'::regprocedure) AS d");
+  const body = rows[0].d;
+  const lockAt = body.indexOf("'player_idea_author:'");
+  const countAt = body.indexOf("Too many ideas waiting for review");
+  assert.ok(lockAt > 0 && lockAt < countAt, "forfatter-laasen skal tages foer loftet tjekkes");
+});
+
 test("ejer-rettelse: admin kan arkivere et offentligt spillerkort, og kortet kan derefter haandteres som ethvert andet", async () => {
   await setFlag("beta");
   await as(ADMIN, "submit", submission({ title: "Archive me" }));

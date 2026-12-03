@@ -210,6 +210,9 @@ BEGIN
       RETURN '{"ok":true}'::jsonb;
     END IF;
     IF NOT eligible THEN RAISE EXCEPTION 'Beta manager required' USING ERRCODE='42501'; END IF;
+    -- Serialiser alle indsendelser fra samme forfatter (uanset request_id), saa to samtidige kald
+    -- ikke begge ser under 5 ventende og indsaetter hver sin (Codex P2 paa #9051).
+    PERFORM pg_advisory_xact_lock(hashtextextended('player_idea_author:' || actor::text,0));
     -- Loft: hoejst 5 idéer, der venter paa gennemgang, pr. forfatter (RPC'en gaar uden om backendens rate limiter).
     IF (SELECT count(*) FROM community_ideas.ideas i WHERE i.author=actor
         AND i.status IN ('received','needs_author_approval')) >= 5 THEN
