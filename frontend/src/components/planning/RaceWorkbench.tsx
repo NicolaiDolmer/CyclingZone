@@ -712,6 +712,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     body = (
       <>
         <RouteProfile
+          tactics={view === "tactics"}
           raceId={race.id}
           profiles={profiles}
           loading={profilesLoading}

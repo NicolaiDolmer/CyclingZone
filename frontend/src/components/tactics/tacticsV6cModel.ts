@@ -14,8 +14,8 @@
 //   alt ud. Et udbrud er det ene navngivne undtagelse, som prisordet (TASK_COST_EXCEPTIONS):
 //   motoren lægger ekstra arbejde til for tid i en front-gruppe, så det er mindst en hård dag.
 import {
-  STAGE_PLAN_TASKS, TASK_ROLES, TERMINAL_TASKS, hardestPlanEffort, repairLegs, triggerKm, validateStagePlanLegs,
-  type StagePlanEffort, type StagePlanLeg, type StagePlanRole, type StagePlanRoute, type StagePlanTask, type StagePlanTrigger,
+  STAGE_PLAN_TASKS, TASK_ROLES, TERMINAL_TASKS, hardestPlanEffort, legHuntTask, repairLegs, taskChoiceKey, taskChoiceOptions, triggerKm, validateStagePlanLegs,
+  type StagePlanEffort, type StagePlanLeg, type StagePlanRole, type StagePlanRoute, type StagePlanTask, type StagePlanTaskChoice, type StagePlanTrigger,
 } from "../race/StagePlanModel.ts";
 
 // ── Rutedelene ───────────────────────────────────────────────────────────────
@@ -96,16 +96,20 @@ function fixedRouteParts(route: StagePlanRoute, named: readonly NamedClimb[]): R
 
 /** Den opgave hver rutedel kører i kæden. Et led der begynder inde i en del, gælder for delen. */
 export function partTasks(legs: readonly StagePlanLeg[] | null | undefined, route: StagePlanRoute, parts: readonly RoutePart[]): StagePlanTask[] | null {
-  if (!Array.isArray(legs) || legs.length === 0) return null;
+  return partChoices(legs, route, parts)?.map((leg) => leg.task) ?? null;
+}
+
+export function partChoices(legs: readonly StagePlanLeg[] | null | undefined, route: StagePlanRoute, parts: readonly RoutePart[]): StagePlanTaskChoice[] | null {
+  if (!legs?.length) return null;
   const positioned = legs
-    .map((leg, i) => ({ task: leg.task, km: i === 0 ? 0 : triggerKm(leg.from, route) }))
-    .filter((l): l is { task: StagePlanTask; km: number } => l.km !== null);
+    .map((leg, i) => ({ leg, km: i === 0 ? 0 : triggerKm(leg.from, route) }))
+    .filter((l): l is { leg: StagePlanLeg; km: number } => l.km !== null);
   return parts.map((part, i) => {
     const end = parts[i + 1]?.km ?? Infinity;
     const inside = positioned.filter((l) => l.km >= part.km && l.km < end);
-    if (inside.length) return inside[inside.length - 1].task;
     const before = positioned.filter((l) => l.km <= part.km);
-    return (before[before.length - 1] ?? positioned[0]).task;
+    const { task, hunt } = (inside[inside.length - 1] ?? before[before.length - 1] ?? positioned[0]).leg;
+    return hunt ? { task, hunt } : { task };
   });
 }
 
@@ -115,8 +119,14 @@ export function droppedLeg(legs: readonly StagePlanLeg[] | null | undefined): St
   return last && last.from?.at === "dropped" ? last : null;
 }
 
+/** Shortcut chips must preserve the hunt and any conditional order in the existing plan. */
+export function preservesHuntAndDropped(original: readonly StagePlanLeg[] | null, next: readonly StagePlanLeg[]): boolean {
+  return !original?.some((leg) => (legHuntTask(leg) !== null || leg.from?.at === "dropped") && !next.includes(leg));
+}
+
 /** Et led som kædens første: uden skift-punkt, men med al anden metadata (fx trøjejagten `hunt`). */
 function openingLeg(leg: StagePlanLeg): StagePlanLeg {
+  if (leg.from === undefined) return leg;
   const { from: _from, ...rest } = leg;
   return rest;
 }
@@ -132,6 +142,15 @@ function openingLeg(leg: StagePlanLeg): StagePlanLeg {
  * skift-punkt.
  */
 export function legsFromParts(tasks: readonly StagePlanTask[], parts: readonly RoutePart[], role: StagePlanRole, route: StagePlanRoute, keepDropped: StagePlanLeg | null = null, original: readonly StagePlanLeg[] | null = null): StagePlanLeg[] {
+  const legs = buildPartLegs(tasks, parts, route, original);
+  if (keepDropped && !TERMINAL_TASKS.has(legs[legs.length - 1].task)) {
+    const withDropped = [...legs, keepDropped];
+    if (validateStagePlanLegs(withDropped, role, route) === null) return withDropped;
+  }
+  return repairLegs(legs, role, route);
+}
+
+function buildPartLegs(tasks: readonly StagePlanTask[], parts: readonly RoutePart[], route: StagePlanRoute, original: readonly StagePlanLeg[] | null): StagePlanLeg[] {
   const before = original ? partTasks(original, route, parts) : null;
   const positioned = (original ?? [])
     .map((leg, i) => ({ leg, km: i === 0 ? 0 : triggerKm(leg.from, route) }))
@@ -153,14 +172,10 @@ export function legsFromParts(tasks: readonly StagePlanTask[], parts: readonly R
     // Første led har intet skift-punkt, men beholder resten (Codex P1 #8298: udbrudsleddets `hunt`).
     legs.push(i === 0 || legs.length === 0 ? openingLeg(leg) : leg);
   });
-  if (keepDropped && !TERMINAL_TASKS.has(legs[legs.length - 1].task)) {
-    const withDropped = [...legs, keepDropped];
-    if (validateStagePlanLegs(withDropped, role, route) === null) return withDropped;
-  }
-  return repairLegs(legs, role, route);
+  return legs;
 }
 
-const PICKABLE: readonly StagePlanTask[] = STAGE_PLAN_TASKS.filter((t) => t !== "hunt_points" && t !== "hunt_kom");
+const PICKABLE: readonly StagePlanTask[] = STAGE_PLAN_TASKS.filter((t) => t !== "hunt_kom");
 
 /**
  * Om kæden læses tilbage som præcis de ønskede opgaver på HVER rutedel. Kæden har et loft over led
@@ -178,12 +193,68 @@ export function keepsEveryPart(legs: readonly StagePlanLeg[], wanted: readonly S
  * dem der ikke stille klipper ordrer i de andre dele. Delens nuværende opgave står altid på listen.
  */
 export function partTaskOptions(tasks: readonly StagePlanTask[], index: number, parts: readonly RoutePart[], role: StagePlanRole, route: StagePlanRoute, original: readonly StagePlanLeg[] | null = null): StagePlanTask[] {
-  return PICKABLE.filter((task) => {
-    if (!TASK_ROLES[task].includes(role)) return false;
-    const next = setPartTask(tasks, index, task);
-    const legs = legsFromParts(next, parts, role, route, null, original);
-    if (validateStagePlanLegs(legs, role, route) !== null || partTasks(legs, route, parts)?.[index] !== task) return false;
-    return task === tasks[index] || keepsEveryPart(legs, next, route, parts);
+  return partTaskChoices(tasks, index, parts, role, route, original)
+    .filter(({ choice, error }) => !error && !choice.hunt)
+    .map(({ choice }) => choice.task);
+}
+
+export type PartTaskChoice = { choice: StagePlanTaskChoice; error: string | null; legs: StagePlanLeg[] };
+
+export function partTaskChoices(
+  tasks: readonly StagePlanTask[], index: number, parts: readonly RoutePart[], role: StagePlanRole,
+  route: StagePlanRoute, original: readonly StagePlanLeg[] | null = null,
+): PartTaskChoice[] {
+  const current = partChoices(original, route, parts)?.[index] ?? { task: tasks[index] };
+  const key = taskChoiceKey(current);
+  const candidates: StagePlanTaskChoice[] = PICKABLE.flatMap((task): StagePlanTaskChoice[] => {
+    if (task === "hunt_points" && !route.jersey_hunt_7855) return [];
+    if (task === "breakaway" && route.jersey_hunt_7855 && index === 0) {
+      return [{ task }, { task, hunt: "hunt_points" }, { task, hunt: "hunt_kom" }];
+    }
+    return [{ task }];
+  });
+  if (route.jersey_hunt_7855) candidates.push({ task: "hunt_kom" });
+  if (!candidates.some((choice) => taskChoiceKey(choice) === key)) candidates.push(current);
+
+  const dropped = droppedLeg(original);
+  const keepExact = route.jersey_hunt_7855 || dropped !== null || original?.some((leg) => legHuntTask(leg) !== null);
+  return candidates.flatMap((choice): PartTaskChoice[] => {
+    const { task, hunt } = choice;
+    if (task === "hunt_kom") return [{ choice, error: "stage_plan_hunt_needs_breakaway", legs: [] }];
+    if (taskChoiceKey(choice) === key) return [{ choice, error: null, legs: [...(original ?? [])] }];
+    const isHunt = hunt || task === "hunt_points";
+    if (!isHunt && !TASK_ROLES[task].includes(role)) return [];
+    // A displayed breakaway on a later part can only be inherited from the opening leg.
+    const next = keepExact && index === 0 && current.task === "breakaway"
+      ? setPartTask(tasks, index, task).map((previousTask) => previousTask === "breakaway" ? task : previousTask)
+      : setPartTask(tasks, index, task);
+    const legs = keepExact
+      ? buildPartLegs(next, parts, route, original)
+      : legsFromParts(next, parts, role, route, dropped, original);
+    if (index === 0 && legs[0]?.task === "breakaway") {
+      if (hunt) legs[0] = { task, hunt };
+      else legs[0] = { task };
+    }
+    if (keepExact && dropped) legs.push(dropped);
+    let error = validateStagePlanLegs(legs, role, route);
+    const part = parts[index];
+    const end = parts[index + 1]?.km ?? Infinity;
+    if (keepExact && !error) {
+      const changed = (original ?? []).findLastIndex((leg, i) => {
+        const km = i === 0 ? 0 : triggerKm(leg.from, route);
+        return km !== null && km >= part.km && km < end;
+      });
+      if (original?.some((leg, i) => i !== changed && !legs.includes(leg))) error = "stage_plan_invalid_leg";
+    }
+    if (!error && !keepsEveryPart(legs, next, route, parts)) error = "stage_plan_invalid_leg";
+    if (!error && isHunt) {
+      const selectedLeg = legs.findIndex((leg, i) => {
+        const km = i === 0 ? 0 : triggerKm(leg.from, route);
+        return km !== null && km >= part.km && km < end && taskChoiceKey(leg) === taskChoiceKey(choice);
+      });
+      if (selectedLeg < 0 || !taskChoiceOptions(legs, selectedLeg, role, route).some((option) => taskChoiceKey(option) === taskChoiceKey(choice))) error = "stage_plan_invalid_leg";
+    }
+    return error && !isHunt ? [] : [{ choice, error, legs }];
   });
 }
 
@@ -265,16 +336,16 @@ export function fatigueTone(value: number | null | undefined): { tone: "neutral"
 // ── "Today" (wireframets say) ────────────────────────────────────────────────
 
 export type TodayLine =
-  | { key: "breakaway" }
+  | { key: "breakaway"; hunt?: StagePlanTaskChoice["hunt"] }
   | { key: "attack"; climb: string } | { key: "attackFinale" } | { key: "attackUnspecified" }
   | { key: "shelterLeader"; leader: string | null }
   | { key: Exclude<StagePlanTask, "attack" | "shelter_leader" | "breakaway" | "hunt_points" | "hunt_kom"> }
-  | { key: "huntPoints" };
+  | { key: "huntPoints" } | { key: "huntKom" };
 
 /** Dagens plan i rækkefølge. Ordren ved afsætning vises under ordrer. */
 export function todayTasks(legs: readonly StagePlanLeg[], climbs: StagePlanRoute["climbs"], leader: string | null): TodayLine[] {
   const positioned = legs.filter((leg) => leg.from?.at !== "dropped");
-  return (positioned.length ? positioned : legs).map(({ task, from }): TodayLine => {
+  return (positioned.length ? positioned : legs).map(({ task, from, hunt }): TodayLine => {
     switch (task) {
       case "attack": {
         if (from?.at === "final_km") return { key: "attackFinale" };
@@ -282,8 +353,9 @@ export function todayTasks(legs: readonly StagePlanLeg[], climbs: StagePlanRoute
         return climb ? { key: "attack", climb } : { key: "attackUnspecified" };
       }
       case "shelter_leader": return { key: "shelterLeader", leader };
-      case "hunt_points":
-      case "hunt_kom": return { key: "huntPoints" };
+      case "breakaway": return hunt ? { key: task, hunt } : { key: task };
+      case "hunt_points": return { key: "huntPoints" };
+      case "hunt_kom": return { key: "huntKom" };
       default: return { key: task };
     }
   });

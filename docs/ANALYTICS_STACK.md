@@ -24,7 +24,7 @@ Hvert værktøj ejer ÉT tal. Er to værktøjer uenige om "det samme", så slå 
 | **GA4** | Adfærd efter landing, sessions, engagement, koblingen til Search Console | Ranking-position; absolutte brugertal | 📄 i drift, beholdes ved siden af PostHog (ejer 8/9). SPA-pageviews afhænger af en admin-toggle, se §6 |
 | **Google Search Console** | Søgning: impressions, klik, CTR, gennemsnitsposition, query-liste, indeksdækning | Adfærd efter landing; konvertering | 📄 property DNS-verificeret 30/6. Programmatisk adgang: service-konto planlagt, `scripts/gsc-report.mjs` klar, se §7 |
 | **Microsoft Clarity** | Kvalitativ friktion: replay, heatmaps, dead clicks, rage clicks, JS-fejl | Bruger- og sessionstal (se §6) | 📄 i drift. **Revurderes efter fire ugers PostHog-drift** ([#4321](https://github.com/NicolaiDolmer/CyclingZone/issues/4321)) |
-| **Vercel Web Analytics** | Sidevisninger, cookie-frit | Alt andet | ❓ ejer siger tændt; MCP-API'et svarer 404 "Web Analytics not found" (målt 27/8, 30/8 og 8/9). Årsag ukendt |
+| **Vercel Web Analytics** | Sidevisninger og samtykkebaserede trøjejagtvalg, cookie-frit | Alt andet | ❓ ejer siger tændt; MCP-API'et svarer 404 "Web Analytics not found" (målt 27/8, 30/8 og 8/9). Årsag ukendt |
 | **Sentry** | Fejl og exceptions i frontend og backend | Adfærd; trafik | 📄 i drift. **Ikke samtykke-gatet** (fejl er drift, ikke adfærd), bærer kun UUID |
 | **Traffic beacon** | Anonym engagement på offentlige sider (`traffic_events`) | Indloggede brugere; identitet | 📄 i drift, cookie-fri og storage-less, ikke samtykke-gatet |
 | **Lighthouse-CI** | LAB Core Web Vitals + bundle-budget som CI-gate | Field-CWV; trafik; ranking | 📄 i drift |
@@ -62,6 +62,8 @@ Tommelfingerregler ved konflikt:
 | Vercel Web Analytics | ❌ 404 | Se §6 |
 | GA4 | ❌ ingen MCP | Kun ejerens browser. Derfor er GA4 aldrig en kilde Claude kan verificere en påstand imod |
 | Google Search Console | ❌ ingen MCP i dag | `scripts/gsc-report.mjs` lukker hullet så snart service-kontoen findes (§7) |
+
+**Trøjejagtvalg i v6c ([#9032](https://github.com/NicolaiDolmer/CyclingZone/issues/9032)).** `jersey_hunt_order_selected` sendes via Vercel Web Analytics ved et nyt, gyldigt valg i Race eller Planning og kun med analytics-samtykke. Appens eneste eventfelt er `task` med en af de tre tilladte ordrevarianter. Den aktuelle URL begrænses til sit origin for custom events fra de to flader. Gem, genindlæsning og spærrede valg udløser ingen event. Modtagelse i Vercels dashboard er ikke verificeret.
 
 ## 2. Samtykke: hvad der er gatet, og hvad der ikke er
 
