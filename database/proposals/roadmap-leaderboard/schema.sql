@@ -22,7 +22,7 @@ CREATE TABLE leaderboard_private.manager (
 CREATE TABLE leaderboard_private.canonical_idea (idea_id integer PRIMARY KEY);
 
 -- Only a trusted server-side adapter may attest an observation and its game
--- season. Ved ikke has neither axis. Either numeric axis proves participation.
+-- season. Ved ikke has neither axis. Only the numeric idea axis establishes an idea rating.
 -- No alias or speculative duplicate mapping is accepted at this boundary.
 CREATE TABLE leaderboard_private.vote_observation (
   event_key text PRIMARY KEY,
@@ -53,6 +53,7 @@ CREATE TABLE leaderboard_private.launch_vote (
   idea_id integer REFERENCES leaderboard_private.live_release,
   manager_id integer REFERENCES leaderboard_private.manager,
   idea_score smallint CHECK (idea_score BETWEEN 1 AND 6),
+  supported_before_live boolean NOT NULL,
   PRIMARY KEY (idea_id, manager_id)
 );
 
@@ -64,8 +65,20 @@ CREATE FUNCTION leaderboard_private.record_launch(
 BEGIN
   INSERT INTO leaderboard_private.live_release VALUES (canonical_id, actual_live_at, release_season);
   INSERT INTO leaderboard_private.launch_vote
-    SELECT canonical_id, s.manager_id, s.idea_score
-    FROM jsonb_to_recordset(snapshot) AS s(manager_id integer, idea_score smallint);
+    SELECT canonical_id, s.manager_id, s.idea_score,
+           coalesce(s.idea_score BETWEEN 5 AND 6 AND prior.matches_snapshot, false)
+    FROM jsonb_to_recordset(snapshot) AS s(manager_id integer, idea_score smallint)
+    LEFT JOIN LATERAL (
+      -- Keep all events at the latest instant. Conflicting tied events and
+      -- withdrawals cannot prove the exact high score was already in effect.
+      SELECT bool_and(last_vote.idea_score IS NOT DISTINCT FROM s.idea_score) AS matches_snapshot
+      FROM (
+        SELECT v.idea_score FROM leaderboard_private.vote_observation v
+        WHERE v.idea_id = canonical_id AND v.manager_id = s.manager_id
+          AND v.observed_at < actual_live_at
+        ORDER BY v.observed_at DESC FETCH FIRST 1 ROW WITH TIES
+      ) last_vote
+    ) prior ON true;
 END $$;
 
 CREATE FUNCTION leaderboard_private.reject_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -86,7 +99,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
   WITH dated_ratings AS (
     SELECT v.manager_id, v.idea_id, v.observed_at, v.season
     FROM leaderboard_private.vote_observation v
-    WHERE v.idea_score IS NOT NULL OR v.importance_score IS NOT NULL
+    WHERE v.idea_score IS NOT NULL
     UNION ALL
     SELECT s.manager_id, s.idea_id, r.live_at, r.season
     FROM leaderboard_private.launch_vote s JOIN leaderboard_private.live_release r USING (idea_id)
@@ -103,7 +116,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
     UNION ALL
     SELECT s.manager_id, r.season, 0, 0, 1, 0
     FROM leaderboard_private.launch_vote s JOIN leaderboard_private.live_release r USING (idea_id)
-    WHERE s.idea_score BETWEEN 5 AND 6
+    WHERE s.supported_before_live
     UNION ALL
     SELECT a.author_id, r.season, 0, 0, 0, 1
     FROM leaderboard_private.accepted_suggestion a JOIN leaderboard_private.live_release r USING (idea_id)

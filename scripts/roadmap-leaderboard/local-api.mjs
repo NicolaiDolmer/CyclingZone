@@ -17,7 +17,7 @@ async function readRows(period) {
     ) AS t;
     COMMIT;`;
   const { stdout } = await exec("docker", [
-    "exec", "cz-roadmap-final-pg17", "psql", "-XqAt", "-v", "ON_ERROR_STOP=1",
+    "exec", "cz-roadmap-preview-pg17", "psql", "-XqAt", "-v", "ON_ERROR_STOP=1",
     "-U", "postgres", "-d", "leaderboard_draft", "-c", statement,
   ], { timeout: 5000, maxBuffer: 2 * 1024 * 1024 });
   return JSON.parse(stdout);

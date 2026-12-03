@@ -34,5 +34,5 @@ INSERT INTO leaderboard_private.rejected_source VALUES
  ('duplicate historical ballot', 1011, 1, '6'), ('latest legacy upsert / client time', 14, 7, '6'),
  ('high importance receipt', 14, 2, '6'), ('duplicate submitter', 11, 7, 'accepted'),
  ('follower', 11, 4, 'joined'), ('optional card byline', 13, 5, 'false'),
- ('withdrawn before launch', 15, 1, 'submitted'), ('retired after launch', 11, 3, 'retired');
+ ('beta-only exposure', 15, 1, 'beta'), ('withdrawn before launch', 15, 1, 'submitted'), ('retired after launch', 11, 3, 'retired');
 COMMIT;
