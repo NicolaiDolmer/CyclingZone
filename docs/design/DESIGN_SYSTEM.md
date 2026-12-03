@@ -138,7 +138,7 @@ Alle interaktive komponenter skal vise og teste:
 | Filtre og søgning | `FilterBar` + `TableTitleBar` | Findes | I tabellens ramme (P21). Chips på telefon, kolonneknap på computer. |
 | Tabel | `DataTable` | Findes | Se §5. Rå `<table>` forbydes på sider, der er flyttet over. |
 | Tal | `Num` (nyt) | Nyt | Wrapper om `formatCz` og venner: tabulære tal, enhed, højrestillet, ét format pr. slags tal (P13). |
-| Rytternavn | `RiderNameCell` (nyt, samler eksisterende) | Nyt | Flag, navn som link, mærker (U23, JR) efter navnet, type i egen kolonne (navnecelle-reglen 17/11). Bryder kun ved ordgrænser. |
+| Rytternavn | `RiderNameCell` (nyt, samler eksisterende) | Nyt | Person-ikonet (rytterkortet) foran navnet, navnet som link, mestertrøje og talentmærke efter navnet. Nation, alder, status og type har hver deres kolonne, også på mobil (ejer 3/12, #9065). Ikoner må ikke falde ud. Bryder kun ved ordgrænser. |
 | Status | `StatusBadge` | Findes | Fire prioritetssignaler (P8), altid ikon eller tekst ud over farve. |
 | Kategori og filterchip | `CategoryTag`, `Chip` | Findes | Neutrale. Aldrig runde "AI-piller" som knapper (#8280). |
 | Tom | `EmptyState` | Findes | Én handlingssætning og én knap (P6). |
@@ -266,7 +266,7 @@ Ud fra opgørelsen (flest varianter × flest sider):
 
 | # | Komponent | Hvorfor først | Status |
 |---|---|---|---|
-| 1 | **Badge** (én anatomi) + **RiderNameCell** | 6 modeller, ca. 37 lokale komponenter; står i hver rytterliste | Wireframe vist 3/12 |
+| 1 | **Badge** (én anatomi) + **RiderNameCell** | 6 modeller, ca. 37 lokale komponenter; står i hver rytterliste | 01 vist 3/12, ejerens rettelser i 01b (#9065) |
 | 2 | **Button** (alle varianter + `loading`, `disabledReason`) | 690 håndrullede, 7 modeller | Næste wireframe |
 | 3 | **Tilstande**: `Skeleton`, `EmptyState`, `ErrorState` | 4-6 opskrifter hver, på næsten alle sider | |
 | 4 | **PageHeader** på alle sider | 13 sider uden, 9 opskrifter | |
