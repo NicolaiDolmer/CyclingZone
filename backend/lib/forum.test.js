@@ -371,6 +371,31 @@ test("listForumPosts: is_unread pr. tråd — ingen læse-række, nyere aktivite
   assert.equal(byId["fully-read"], false);
 });
 
+test("#8968: ny konto — tråde fra før kontoens oprettelse er læst, tråde efter er ulæst", async () => {
+  const fake = createFakeSupabase(seedState({
+    forum_posts: [
+      post({ id: "before", seq: 1, created_at: "2026-08-20T10:00:00Z" }),
+      post({ id: "replied-after", seq: 2, created_at: "2026-08-20T09:00:00Z", last_reply_at: "2026-09-02T10:00:00Z" }),
+      post({ id: "after", seq: 3, created_at: "2026-09-03T10:00:00Z" }),
+    ],
+  }));
+  const accountCreatedAt = "2026-09-01T00:00:00Z";
+  const result = await listForumPosts({ supabase: fake, userId: "u1", accountCreatedAt, now: LIST_NOW });
+  const byId = Object.fromEntries(result.items.map((p) => [p.id, p.is_unread]));
+  assert.equal(byId.before, false);
+  assert.equal(byId["replied-after"], true);
+  assert.equal(byId.after, true);
+});
+
+test("#8968: nav-prikken er slukket for ny konto uden nyere tråde, tændt når en tråd kommer efter oprettelsen", async () => {
+  const accountCreatedAt = "2026-09-01T00:00:00Z";
+  const old = createFakeSupabase(seedState({ forum_posts: [post({ id: "old", seq: 1, created_at: "2026-08-20T10:00:00Z" })] }));
+  assert.equal((await getForumUnreadStatus({ supabase: old, userId: "u1", accountCreatedAt })).has_unread, false);
+  assert.equal((await getForumUnreadStatus({ supabase: old, userId: "u1" })).has_unread, true); // eksisterende adfærd uden gulv
+  const fresh = createFakeSupabase(seedState({ forum_posts: [post({ id: "new", seq: 1, created_at: "2026-09-02T10:00:00Z" })] }));
+  assert.equal((await getForumUnreadStatus({ supabase: fresh, userId: "u1", accountCreatedAt })).has_unread, true);
+});
+
 test("listForumPosts: uden userId (fx tests) er intet markeret ulæst", async () => {
   const fake = createFakeSupabase(seedState({ forum_posts: [post({ id: "p1" })] }));
   const result = await listForumPosts({ supabase: fake, now: LIST_NOW });

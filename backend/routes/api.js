@@ -16652,7 +16652,7 @@ router.post("/admin/feedback/:id/reply", requireAdmin, adminWriteLimiter, async 
 router.get("/forum/posts", requireAuth, async (req, res) => {
   try {
     const { category, limit, cursor } = req.query;
-    res.json(await listForumPosts({ supabase, category, limit, cursor, userId: req.user.id }));
+    res.json(await listForumPosts({ supabase, category, limit, cursor, userId: req.user.id, accountCreatedAt: req.user.created_at }));
   } catch (e) {
     captureException(e);
     res.status(500).json({ error: e.message });
@@ -16681,7 +16681,7 @@ router.get("/forum/mentionable-managers", requireAuth, presencePulseLimiter, asy
 // GET /api/forum/unread-status — billig nav-prik-kilde (#3451): {has_unread}.
 router.get("/forum/unread-status", requireAuth, async (req, res) => {
   try {
-    res.json(await getForumUnreadStatus({ supabase, userId: req.user.id }));
+    res.json(await getForumUnreadStatus({ supabase, userId: req.user.id, accountCreatedAt: req.user.created_at }));
   } catch (e) {
     captureException(e);
     res.status(500).json({ error: e.message });

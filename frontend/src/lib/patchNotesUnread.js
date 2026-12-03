@@ -7,6 +7,7 @@
 // patch-notes-meta.json ({version, date} for nyeste patch), emitteret af
 // vite-plugins/patch-notes-json.js ved siden af patch-notes.json.
 import { markSeen, SEEN_MARKER_LOCAL_KEYS } from "./seenMarkers6515.ts";
+import { readFlooredMarker } from "./accountFloor8968.ts";
 
 export const PATCH_NOTES_META_URL = "/patch-notes-meta.json";
 
@@ -57,7 +58,8 @@ export function pickPatchNotesMarker(meta, v2Stage) {
 }
 
 export function readLastSeenPatchNotes() {
-  try { return localStorage.getItem(LAST_SEEN_KEY); } catch { return null; }
+  // #8968: kontoens oprettelse er et gulv — alt fra før regnes som læst.
+  try { return readFlooredMarker("patch_notes", localStorage.getItem(LAST_SEEN_KEY)); } catch { return null; }
 }
 
 // #6515: markøren rykker kun frem og sendes op på brugeren (lib/seenMarkers6515.ts),

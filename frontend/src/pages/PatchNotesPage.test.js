@@ -99,7 +99,7 @@ test("#8049: kontakten læses med viewerens login, og ukendt/fejl er den gamle s
   assert.match(src, /\.catch\(\(\) => \{ if \(active\) setStage\("off"\); \}\)/);
   assert.ok(src.includes("isPatchNotesV2Stage(stage) ? <PatchNotesV2Route arrivalMarker={arrivalMarker} /> : <LegacyPatchNotesPage arrivalMarker={arrivalMarker} />"));
   // "Sidst set" fanges ved ankomst, før menuen når at markere siden som set.
-  assert.match(src, /const \[arrivalMarker\] = useState\(\(\) => readLocalSeenMarker\("patch_notes"\)\)/);
+  assert.match(src, /const \[arrivalMarker\] = useState\(\(\) => readFlooredMarker\("patch_notes", readLocalSeenMarker\("patch_notes"\)\)\)/); // #8968: kontogulv under markøren
   // Den nye side er sin egen chunk: den gamle side henter ikke et byte mere.
   assert.match(src, /lazyWithRetry\(\(\) => import\("\.\.\/components\/patchnotes\/PatchNotesV2Page\.tsx"\)\)/);
   // Den gamle side henter stadig hele patch-notes.json, som før.
