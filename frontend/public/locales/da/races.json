@@ -1257,12 +1257,12 @@
 
       "stage_plan_unknown_task": "En af opgaverne findes ikke i dette løb. Vælg en anden opgave, og gem igen.",
 
-      "stage_plan_hunt_no_sprint": "Hent point kræver en indlagt spurt på hans strækning. Vælg en anden opgave, eller flyt skiftet.",
+      "stage_plan_hunt_no_sprint": "Der er ingen mellemspurt på hans del af etapen. Vælg en anden opgave, eller flyt det sted, hvor han skifter opgave.",
 
-      "stage_plan_hunt_no_climb": "Hent bjergpoint kræver en kategoriseret stigning på hans strækning. Vælg en anden opgave, eller flyt skiftet.",
+      "stage_plan_hunt_no_climb": "Der er ingen kategoriseret stigning på hans del af etapen. Vælg en anden opgave, eller flyt det sted, hvor han skifter opgave.",
 
       "stage_plan_hunt_after_dropped": "En rytter kan ikke køre efter point, når han er sat. Vælg en anden opgave til det trin.",
-      "stage_plan_hunt_needs_breakaway": "Pointjagt sammen med udbrud findes kun på udbrudsleddet, som første trin. Vælg en 'Gå i udbrud +'-linje og gem igen."
+      "stage_plan_hunt_needs_breakaway": "Kan kun vælges sammen med Gå i udbrud. Vælg 'Gå i udbrud + Hent bjergpoint' i hans første opgave."
     }
   },
   "tacticsOrders": {

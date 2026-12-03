@@ -1276,12 +1276,12 @@
 
       "stage_plan_unknown_task": "Una de las tareas no está disponible en esta carrera. Elige otra y guarda de nuevo.",
 
-      "stage_plan_hunt_no_sprint": "Ir a por puntos de sprint requiere un sprint intermedio en su tramo. Elige otra tarea o cambia el punto de cambio.",
+      "stage_plan_hunt_no_sprint": "No hay sprint intermedio en su parte de la etapa. Elige otra tarea o mueve el punto donde cambia de tarea.",
 
-      "stage_plan_hunt_no_climb": "Ir a por puntos de montaña requiere una subida categorizada en su tramo. Elige otra tarea o cambia el punto de cambio.",
+      "stage_plan_hunt_no_climb": "No hay subida categorizada en su parte de la etapa. Elige otra tarea o mueve el punto donde cambia de tarea.",
 
       "stage_plan_hunt_after_dropped": "Un corredor descolgado no puede ir a por puntos. Elige otra tarea para ese paso.",
-      "stage_plan_hunt_needs_breakaway": "La caza de puntos con la fuga solo va en el paso de la fuga, el primero. Elige una línea 'Meterse en la fuga +' y guarda de nuevo."
+      "stage_plan_hunt_needs_breakaway": "Solo funciona junto con Meterse en la fuga. Elige 'Meterse en la fuga + ir a por puntos de montaña' en su primera tarea."
     }
   },
   "tacticsOrders": {
