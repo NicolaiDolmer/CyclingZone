@@ -175,3 +175,29 @@ test("kontosletning fjerner private idéer og anonymiserer offentliggjorte", asy
   assert.ok(cards.length >= 2, "offentliggjorte kort bliver staaende");
   for (const card of cards) assert.equal(card.handle, null);
 });
+
+test("review-fund 1: en stemmegiver uden public.users-raekke vaelter ikke live-markeringen", async () => {
+  await setFlag("beta");
+  const orphan = randomUUID();
+  await db.query("INSERT INTO auth.users (id) VALUES ($1)", [orphan]);
+  await as(ADMIN, "submit", submission({ title: "Orphan voter idea" }));
+  let idea = (await as(ADMIN, "review")).find((r) => r.title === "Orphan voter idea");
+  await as(ADMIN, "moderate", { id: idea.id, version: idea.version, decision: "voting" });
+  idea = (await as(ADMIN, "review")).find((r) => r.id === idea.id);
+  await db.query("INSERT INTO roadmap_votes (item_id, user_id, idea_score, importance_score) VALUES ($1, $2, 5, 5)", [idea.item_id, orphan]);
+  await as(ADMIN, "moderate", { id: idea.id, version: idea.version, decision: "planned", issue: 6923, date: "2026-12-20" });
+  idea = (await as(ADMIN, "review")).find((r) => r.id === idea.id);
+  assert.deepEqual(await as(ADMIN, "moderate", { id: idea.id, version: idea.version, decision: "live", player_live: true }), { ok: true });
+  const orphanInbox = await db.query("SELECT count(*)::int AS n FROM notifications WHERE user_id = $1", [orphan]);
+  assert.equal(orphanInbox.rows[0].n, 0);
+});
+
+test("review-fund 5: hoejst fem idéer venter paa gennemgang pr. forfatter", async () => {
+  await setFlag("beta");
+  const author = randomUUID();
+  await db.query("INSERT INTO auth.users (id) VALUES ($1)", [author]);
+  await db.query("INSERT INTO public.users (id, email, username, role, is_beta_tester) VALUES ($1, $2, 'capper', 'manager', true)", [author, `${author}@example.test`]);
+  await db.query("INSERT INTO public.teams (user_id, name, manager_name, is_ai) VALUES ($1, 'Cap Team', 'Cap Manager', false)", [author]);
+  for (let i = 0; i < 5; i++) await as(author, "submit", submission({ title: `Cap idea ${i}` }));
+  await assert.rejects(as(author, "submit", submission({ title: "Cap idea 6" })), /Too many ideas waiting for review/);
+});

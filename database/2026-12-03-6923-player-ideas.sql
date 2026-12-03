@@ -5,8 +5,9 @@
 -- for at lave en dublet. Offentligt navn er et aktivt tilvalg.
 --
 -- Kontakt: app_config.player_ideas_6923 (off|beta|on), seedet "off". Slukket
--- afviser serveren nye indsendelser og nye foelg; tidligere forfattere kan
--- stadig laese egen historik, og admin kan moderere eksisterende idéer.
+-- afviser serveren nye indsendelser og nye foelg, og spillerfladen er skjult
+-- (frontend kalder ingen idé-RPC'er). Serveren tillader stadig at laese egen
+-- historik og at stoppe et foelg; admin kan moderere eksisterende idéer.
 --
 -- Idempotent: CREATE ... IF NOT EXISTS, CREATE OR REPLACE, DROP TRIGGER IF
 -- EXISTS og ON CONFLICT DO NOTHING. Genkoersel sender ingen beskeder.
@@ -14,7 +15,6 @@
 -- Kontosletning: BEFORE DELETE paa public.users sletter private idéer og
 -- anonymiserer offentliggjorte (erase_author).
 BEGIN;
-SET LOCAL lock_timeout = '5s';
 SET LOCAL lock_timeout = '5s';
 CREATE SCHEMA IF NOT EXISTS community_ideas;
 REVOKE ALL ON SCHEMA community_ideas FROM PUBLIC, anon, authenticated;
@@ -155,7 +155,7 @@ DECLARE
   fingerprint bytea; previous_fingerprint bytea; submission_id uuid; share_name boolean; expected_name text;
   decision text := payload->>'decision'; response jsonb; recipient record;
   title_text text := trim(payload->>'title'); body_text text := trim(payload->>'explanation');
-  category_text text := trim(payload->>'category'); item uuid; flag text;
+  category_text text := trim(payload->>'category'); item uuid; flag text; failed_table text;
 BEGIN
   stage := community_ideas.intake_stage();
   SELECT u.role='admin' INTO adm FROM public.users u WHERE u.id=actor;
@@ -210,6 +210,11 @@ BEGIN
       RETURN '{"ok":true}'::jsonb;
     END IF;
     IF NOT eligible THEN RAISE EXCEPTION 'Beta manager required' USING ERRCODE='42501'; END IF;
+    -- Loft: hoejst 5 idéer, der venter paa gennemgang, pr. forfatter (RPC'en gaar uden om backendens rate limiter).
+    IF (SELECT count(*) FROM community_ideas.ideas i WHERE i.author=actor
+        AND i.status IN ('received','needs_author_approval')) >= 5 THEN
+      RAISE EXCEPTION 'Too many ideas waiting for review' USING ERRCODE='P0001';
+    END IF;
     IF share_name AND manager IS DISTINCT FROM expected_name THEN RAISE EXCEPTION 'Preview your current public name again'; END IF;
     INSERT INTO community_ideas.ideas(author,request_id,request_fingerprint,title,explanation,category,public_name,handle)
       VALUES(actor,submission_id,fingerprint,title_text,body_text,category_text,share_name,expected_name);
@@ -266,7 +271,7 @@ BEGIN
         SELECT user_id,bool_or(interested) AS interested FROM (
           SELECT subject.author AS user_id,true AS interested WHERE subject.author IS NOT NULL UNION ALL
           SELECT f.user_id,true FROM community_ideas.follows f WHERE f.item_id=item UNION ALL
-          SELECT v.user_id,false FROM public.roadmap_votes v WHERE decision='live' AND v.item_id=item AND (v.idea_score>=5 OR v.importance_score>=5)
+          SELECT v.user_id,false FROM public.roadmap_votes v JOIN public.users vu ON vu.id=v.user_id WHERE decision='live' AND v.item_id=item AND (v.idea_score>=5 OR v.importance_score>=5)
         ) recipients GROUP BY user_id ORDER BY user_id
       LOOP
         PERFORM community_ideas.notify(item,recipient.user_id,decision,
@@ -282,9 +287,14 @@ BEGIN
   ELSE RAISE EXCEPTION 'Unknown action';
   END IF;
   RETURN '{"ok":true}'::jsonb;
-EXCEPTION WHEN check_violation OR not_null_violation THEN
+EXCEPTION WHEN check_violation OR not_null_violation OR foreign_key_violation OR unique_violation THEN
   -- Postgres constraint DETAIL can contain the entire private row, including author.
-  RAISE EXCEPTION 'Invalid idea fields' USING ERRCODE='22023';
+  -- Kun fejl fra idé-tabellerne maskeres; roadmap_items' egne regler (fx plan-kravet) vises som de er.
+  GET STACKED DIAGNOSTICS failed_table = TABLE_NAME;
+  IF failed_table IN ('ideas','follows','receipts') OR failed_table = '' THEN
+    RAISE EXCEPTION 'Invalid idea fields' USING ERRCODE='22023';
+  END IF;
+  RAISE;
 END $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA community_ideas FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.player_ideas(text,jsonb) FROM PUBLIC,anon,authenticated;
@@ -410,7 +420,8 @@ BEGIN
       SELECT f.user_id,true AS following FROM community_ideas.follows f JOIN public.users u ON u.id=f.user_id
         WHERE stage<>'off' AND f.item_id=card.id AND (stage='on' OR u.is_beta_tester IS TRUE OR u.role='admin')
       UNION ALL
-      SELECT v.user_id,false FROM public.roadmap_votes v
+      -- Kun stemmegivere med en public.users-raekke (en halvt slettet konto maa ikke vaelte leveringen).
+      SELECT v.user_id,false FROM public.roadmap_votes v JOIN public.users vu ON vu.id=v.user_id
         WHERE v.item_id=card.id AND (v.importance_score>=5 OR v.idea_score>=5)
     ), recipients AS (SELECT user_id,bool_or(following) AS following FROM interested GROUP BY user_id)
     INSERT INTO community_ideas.legacy_live_queue(item_id,user_id,title,message,metadata)
@@ -458,14 +469,21 @@ CREATE OR REPLACE FUNCTION community_ideas.legacy_flag_live()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE card public.roadmap_items%ROWTYPE;
 BEGIN
+  -- Samme regel som app_config_sync_roadmap: fejl eller laase her maa aldrig vaelte
+  -- eller holde selve flippet. Et kort der springes over, leveres ved naeste flip/admin-bekraeftelse.
   IF (NEW.value #>> '{}') IN ('on','true') THEN
-    FOR card IN SELECT r.* FROM public.roadmap_items r
-      JOIN community_ideas.legacy_milestones m ON m.item_id=r.id
-      WHERE r.flag_key=NEW.key AND r.status='shipped' AND m.reserved AND NOT m.live_seen
-      ORDER BY r.id FOR NO KEY UPDATE OF r
-    LOOP
-      PERFORM community_ideas.legacy_deliver(card,'live');
-    END LOOP;
+    BEGIN
+      PERFORM set_config('lock_timeout','200ms',true);
+      FOR card IN SELECT r.* FROM public.roadmap_items r
+        JOIN community_ideas.legacy_milestones m ON m.item_id=r.id
+        WHERE r.flag_key=NEW.key AND r.status='shipped' AND m.reserved AND NOT m.live_seen
+        ORDER BY r.id FOR NO KEY UPDATE OF r SKIP LOCKED
+      LOOP
+        PERFORM community_ideas.legacy_deliver(card,'live');
+      END LOOP;
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'player ideas: live delivery for flag % skipped (%)', NEW.key, SQLSTATE;
+    END;
   END IF;
   RETURN NEW;
 END $$;
@@ -516,3 +534,5 @@ CREATE TRIGGER legacy_follow_flag_live AFTER INSERT OR UPDATE OF value ON public
   FOR EACH ROW EXECUTE FUNCTION community_ideas.legacy_flag_live();
 
 COMMIT;
+
+NOTIFY pgrst, 'reload schema';
