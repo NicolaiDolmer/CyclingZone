@@ -628,7 +628,7 @@ export default function RidersPage() {
       header: tRider("header.potential"),
       sortKey: potentialSortOn ? "potential" : undefined,
       render: (r) => (
-        <span className="contents [@media(max-width:640px),(pointer:coarse)]:[&_button]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:[&_button]:min-w-11">
+        <span className="contents [@media(max-width:640px),(pointer:coarse)]:[&_button]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:[&_button:not([data-potential-value])]:min-w-11">
           <ScoutablePotentiale rider={r} scouting={scouting} showScout />
         </span>
       ),

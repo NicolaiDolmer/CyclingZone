@@ -19,3 +19,14 @@ test("Scout-knappen vises kun for fremmede ryttere under maks-niveau", () => {
   assert.match(scoutable, /const scoutable = !ownRider && level < maxLevel;/);
   assert.match(scoutable, /const scoutButton = showScout && scoutable && !pending &&/);
 });
+
+const estimate = readFileSync(join(here, "PotentialEstimate.tsx"), "utf8");
+
+test("uscoutet med Scout-knap viser kun knappen; '?' kun uden knap (ejer 3/12, valg A)", () => {
+  assert.match(estimate, /if \(!aiTeam && action\) \{/);
+});
+
+test("sikkerhedsordet ligger i en Tooltip, der åbner ved tryk, ikke i title=", () => {
+  assert.match(estimate, /<Tooltip label=\{`\$\{certaintyWord\}/);
+  assert.doesNotMatch(estimate, /title=\{`\$\{certaintyWord\}/);
+});
