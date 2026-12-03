@@ -4,9 +4,9 @@
 
 ## Aktiv styring
 
-> **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748 · forfaldne backup-tabeller (liste + arkiv på #8741, ejer-ja pr. liste).
+> **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748 · slet `backup_7401_20261101_riders`, `backup_7488_20261102_riders`, `backup_7508_20261102_notif_ids` (forfaldne) · slet `backup_5902_20261112_*` ~26/11 · slet `backup_8078/8080/8099_20261113_*` ~27/11.
 >
-> **🎯 Next action (3/12):** Review-gaten er blokeret af GitHubs `pull_request_target`-stop. Rettelsen er #9058 (workflow_run). Når den er merget: få toget i gang igen for #9054 (W1 v2, ejer-go "merge + tænd": tænd `training_w1_v2` efter deploy), #9053 og #9043 (ejer-go, opfølgning #9057). **Spor:** #8967, #8968, #9031 og TASTE-designsystemet (ejer 3/12: designsystemet først, ingen forværring, #8737). **Ejer-beslutninger 3/12:** #8681 tilmeldingsmailen bliver som den er (måling er stadig åben). Discord-alarmer kun når spillerne rammes. **Man 7/12:** fair play-design (#3131/#5431/#5226) + moms #4511. **Også åbent:** motor #7644/#7260, spillersvar #8982-#8984, backup-sletning #8741, Hall of Fame #8999, PR #8973/#8976/#8977. **Hurtigt spil b1:** #9020-#9022. **Codex-køen:** #4815, #5177/#2230/#8945, #8816, #8900.
+> **🎯 Next action (2/12):** Ejer fri ons; annoncestart med Codex (#8817). **Tor 3/12:** (1) ny træningsside W1 v2 for alle: Træn nu-tekst først (#7947, Codex), før/efter-billeder i OneDrive `private-handoffs/2026-12-01-dirigent`, ejer-go, patch note + hjælp, tænd `training_w1_v2`; (2) motor starter først tor: #7644 delt grænse, motorliste #7260; (3) spillersvar (3 løfter #8982-#8984), backup-sletning (9 tabeller arkiveret i OneDrive, ejer-ja pr. liste, #8741), tilslutninger #2680; (4) Hall of Fame #8999 (wireframes, Codex-dataundersøgelse). **Åbne PR'er:** #8973/#8976, #8977. **Hurtigt spil b1:** #9020-#9022. **Codex-køen:** cross-spawn #89-91, #4815, #5177/#2230/#8945, #8816, #8900. **Design:** #8967 (Fyld først, godkendt), #8993 auktion ved udløb, #8991 inaktive.
 >
 > **🤖 Working agent:** Ingen aktiv session.
 
