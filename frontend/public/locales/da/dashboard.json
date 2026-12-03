@@ -63,14 +63,14 @@
     "nextAcademyIntake": "Næste akademi-intake: {when}"
   },
   "seasonStart": {
-    "title": "Sæson {number}: kom i gang",
+    "title": "Sæson {number}: tjekliste",
     "dismissAria": "Skjul kom i gang-guiden",
     "done": "Klaret",
     "progress": "{done} af {total} beslutninger taget",
     "items": {
       "squad": {
         "title": "Byg din trup",
-        "desc": "De fleste hold starter en sæson med for få ryttere. Byd i de live auktioner og fyld hullerne."
+        "desc": "To løb kan køre samme dag, og en rytter kan kun køre ét af dem. Byd på auktionerne, så du har ryttere nok til begge."
       },
       "training": {
         "title": "Læg træningsplanen",
@@ -490,8 +490,8 @@
     "dismissAria": "Skjul"
   },
   "onboardingComplete": {
-    "title": "Du er klar. Grundforløbet er gennemført",
-    "body": "Alle fire trin er klaret. Byg nu dit hold op over de næste sæsoner: nå bestyrelsens mål, og gå efter oprykning.",
+    "title": "Introduktionen er gennemført",
+    "body": "Du har klaret alle fire introduktionstrin. Næste skridt er at nå bestyrelsens mål og gå efter oprykning.",
     "nextLinks": {
       "board": {
         "label": "Bestyrelse",

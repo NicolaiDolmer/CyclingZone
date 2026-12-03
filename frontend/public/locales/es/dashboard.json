@@ -63,14 +63,14 @@
     "nextAcademyIntake": "Próxima captación de la academia: {when}"
   },
   "seasonStart": {
-    "title": "Temporada {number}: ponte en marcha",
+    "title": "Lista de tareas de la temporada {number}",
     "dismissAria": "Descartar la guía de inicio de temporada",
     "done": "Hecho",
     "progress": "{done} de {total} decisiones tomadas",
     "items": {
       "squad": {
         "title": "Monta tu plantilla",
-        "desc": "La mayoría de los equipos empiezan la temporada cortos de ciclistas. Puja en las subastas en directo para cubrir los huecos."
+        "desc": "Dos carreras pueden disputarse el mismo día, y un ciclista solo puede correr una. Puja en las subastas para tener ciclistas suficientes para ambas."
       },
       "training": {
         "title": "Define el plan de entrenamiento",
@@ -490,8 +490,8 @@
     "dismissAria": "Ocultar"
   },
   "onboardingComplete": {
-    "title": "Estás listo. Lo básico está hecho",
-    "body": "Los cuatro pasos están hechos. Ahora construye tu equipo en las próximas temporadas: cumple los objetivos de la directiva y ve a por el ascenso.",
+    "title": "Introducción para nuevos mánagers completada",
+    "body": "Has completado los cuatro pasos de la introducción. Ahora, cumple los objetivos de la directiva y lucha por el ascenso.",
     "nextLinks": {
       "board": {
         "label": "Directiva",

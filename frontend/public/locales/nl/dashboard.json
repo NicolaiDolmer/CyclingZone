@@ -63,14 +63,14 @@
     "nextAcademyIntake": "Volgende academie-instroom: {when}"
   },
   "seasonStart": {
-    "title": "Seizoen {number}: aan de slag",
+    "title": "Checklist voor seizoen {number}",
     "dismissAria": "De gids voor de seizoensstart sluiten",
     "done": "Klaar",
     "progress": "{done} van {total} beslissingen genomen",
     "items": {
       "squad": {
         "title": "Bouw je selectie",
-        "desc": "De meeste teams beginnen een seizoen met te weinig renners. Bied in de live veilingen om de gaten te vullen."
+        "desc": "Twee koersen kunnen op dezelfde dag vallen, en een renner kan er maar één rijden. Bied op de veilingen om genoeg renners voor beide te hebben."
       },
       "training": {
         "title": "Stel het trainingsplan in",
@@ -490,8 +490,8 @@
     "dismissAria": "Verbergen"
   },
   "onboardingComplete": {
-    "title": "Je bent klaar. De basis zit erop",
-    "body": "Alle vier de stappen zijn klaar. Bouw je team nu op over de komende seizoenen: haal de doelen van het bestuur en ga voor promotie.",
+    "title": "Introductie voor nieuwe managers afgerond",
+    "body": "Je hebt alle vier de introductiestappen voltooid. Haal nu de doelen van het bestuur en ga voor promotie.",
     "nextLinks": {
       "board": {
         "label": "Bestuur",

@@ -77,12 +77,13 @@ async function gotoDashboardInEnglish(page) {
   await expect.poll(() => page.evaluate(() => window.__i18n?.language)).toBe("en");
 }
 
-test("season start guide lists the four cutover decisions with working deep links", async ({ page }) => {
+test("season start checklist explains the squad need without a number and links to the cutover tasks", async ({ page }) => {
   await gotoDashboardInEnglish(page);
 
   const card = page.getByTestId("season-start-guide");
   await expect(card).toBeVisible();
-  await expect(card).toContainText(/Season 2: get started/i);
+  await expect(card).toContainText(/Season 2 checklist/i);
+  await expect(card.getByRole("link", { name: /Build your squad/i })).toContainText("Two races can run on the same day");
 
   // Alle fire beslutninger, hver med den rute beslutningen faktisk træffes på.
   const expected = [

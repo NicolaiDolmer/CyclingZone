@@ -63,14 +63,14 @@
     "nextAcademyIntake": "Next academy intake: {when}"
   },
   "seasonStart": {
-    "title": "Season {number}: get started",
+    "title": "Season {number} checklist",
     "dismissAria": "Dismiss the season start guide",
     "done": "Done",
     "progress": "{done} of {total} decisions made",
     "items": {
       "squad": {
         "title": "Build your squad",
-        "desc": "Most teams start a season short of riders. Bid in the live auctions to fill the gaps."
+        "desc": "Two races can run on the same day, and a rider can only ride one. Bid in the auctions to get enough riders for both."
       },
       "training": {
         "title": "Set the training plan",
@@ -490,8 +490,8 @@
     "dismissAria": "Hide"
   },
   "onboardingComplete": {
-    "title": "You're ready. The basics are done",
-    "body": "All four steps are complete. Now build your team over the coming seasons: meet the board's targets and go for promotion.",
+    "title": "New manager setup complete",
+    "body": "You finished all four introductory steps. Next, meet the board's targets and go for promotion.",
     "nextLinks": {
       "board": {
         "label": "Board",
