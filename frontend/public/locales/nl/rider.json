@@ -42,6 +42,10 @@
       "contractExpiring": "AFL",
       "listed": "LIJST",
       "junior": "JR"
+    },
+    "text": {
+      "auction": "Op veiling",
+      "auction_short": "Veiling"
     }
   },
   "page": {

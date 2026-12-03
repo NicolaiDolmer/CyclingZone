@@ -42,6 +42,10 @@
       "contractExpiring": "UDLØB",
       "listed": "LISTE",
       "junior": "JR"
+    },
+    "text": {
+      "auction": "På auktion",
+      "auction_short": "Auktion"
     }
   },
   "page": {

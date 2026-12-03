@@ -42,6 +42,10 @@
       "contractExpiring": "CAD",
       "listed": "VENTA",
       "junior": "JÚN"
+    },
+    "text": {
+      "auction": "En subasta",
+      "auction_short": "Subasta"
     }
   },
   "page": {

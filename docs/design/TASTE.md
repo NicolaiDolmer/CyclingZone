@@ -187,6 +187,24 @@ Tabellens egne kontroller står i rammen. Computeren bruger én titellinje uden 
 
 ---
 
+### P22 · Ét tabelsystem, bedre end det bedste derude (ejer 3/12, #9065)
+
+Alle nye tabeller bygges efter moderne best practice og skal være bedre end de bedste tabeller i genren. Teknisk valg (dirigent 3/12): TASTE-tabellen bygges på `@tanstack/react-table` (headless; vores egen styling med `Badge` og `RiderNameCell`) og `@tanstack/react-virtual`, hvor lister kan blive lange (rytterdatabasen, auktioner). Der er én genbrugelig `DataTable`, og den skal kunne:
+
+- **Sortering:** knap i `<th>`, `aria-sort` kun på den aktive kolonne, og kun den aktive viser en pil; svag pil ved hover og fokus (01c, modern-web-guidance `sortable-table`).
+- **Kolonnevalg:** kolonnevælger med valget gemt pr. bruger.
+- **Fastlåsning:** sticky overskrift og sticky navnekolonne.
+- **Betjening:** tastaturnavigation og synlige fokusringe.
+- **Tal og tilstande:** tabulære tal; samme loading, tom og fejl som skabelonen (PAGE_TEMPLATES).
+- **Mobil:** efter [mobilstandarden](MOBILE_TASTE.md), og aldrig klemt. Navnet må ikke klippes, fordi der er for mange kolonner.
+- **Måling:** målingen af kolonnebrug og sortering bor i samme komponent; kun kolonnenøgler, aldrig spillerdata.
+
+**Ingen tabel må blive dårligere end i dag:** hver migreret tabel får et før/efter-billede. Rytterdatabasen er første forbruger.
+
+**Åbent ejervalg:** dirigentens formulering 3/12 siger "kort eller vandret rul" på mobil, men D-047 (P10) forbyder vandret scroll i standardtilstanden. D-047 gælder, til ejeren har valgt.
+
+- **Spørgsmål:** Er tabellen bygget på den fælles TanStack-`DataTable`? Opfylder den alle punkter ovenfor? Findes der et før/efter-billede, der viser, at intet er blevet dårligere?
+
 ## 2. Genre-referencer: hvad de gør bedre, hvad vi ikke vil
 
 | Reference | Det de gør bedre end os (lær) | Det vi IKKE vil have (undgå) |
@@ -283,6 +301,7 @@ Bruges i slice 2 på hver af de 63 sider, i lys, mørk og mobil. **Hvert "nej" e
 22. Ville siden kunne genkendes som Cycling Zone på den anden skærm (web, mobil, app), og bruger den kun kittets komponenter? (P20)
 23. Står tabellens kontroller i rammen med kolonneknappen, uden chip-række på computer og med chips på telefon under 640 px, og brydes hvert rytternavn kun ved ordgrænser? (P21)
 23a. Har Rytterdatabasen under 640 px én titellinje med valg, søgning og kolonneknap, med Fuld tabel og Overblik i kolonnearket, samt én vandret række med «Filtre N», fjernbare aktive filtre og derefter gemte filtre? Vises et scroll-hint ved overløb, egne bogmærke-chips for Pro og en trykbar «Gemte filtre»-chip med stroke-lås for gratis? Åbner låsen et lille ark med «Se Pro» som eneste guld-primærknap og «Ikke nu» som neutral lukning? (P7, P8, P21)
+23b. Er tabellen bygget på den fælles TanStack-`DataTable` med aktiv-pil-sortering, gemt kolonnevalg, sticky overskrift og navn, tastatur og fokus, tabulære tal, skabelonens tilstande og målingen indbygget? Findes der et før/efter-billede, der viser, at intet er blevet dårligere? (P22)
 
 **Bonus-spørgsmålet der afgør verdensklasse**
 17. Ville en Football Manager-spiller der ser siden i 5 sekunder tro at den var lavet af nogen der elsker cykelsport? Hvis nej: hvad mangler? Skriv det som fundet.

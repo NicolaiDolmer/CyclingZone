@@ -42,6 +42,10 @@
       "contractExpiring": "EXP",
       "listed": "LIST",
       "junior": "JR"
+    },
+    "text": {
+      "auction": "On auction",
+      "auction_short": "Auction"
     }
   },
   "page": {
