@@ -160,10 +160,12 @@
       "remove": "Sessie {n} verwijderen",
       "add": "Sessie toevoegen",
       "jump": "Naar sessie",
+      "startsHere": "Begint hier",
       "keepPlace": "Huidige positie behouden",
       "restart": "Vanaf sessie 1 beginnen",
       "preview": "Week van de renner",
       "nextWeek": "Volgende week begint bij sessie {n}",
+      "previewSaved": "Toont je opgeslagen plan. Sla op om de week met je wijzigingen te zien.",
       "race": "Wedstrijd",
       "pickRider": "Kies een renner of groep om een rotatie in te stellen.",
       "copyBody": "Elke renner behoudt zijn positie bij een rotatie van dezelfde lengte. Bij een andere lengte begint hij bij sessie 1."

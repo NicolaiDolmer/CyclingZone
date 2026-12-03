@@ -160,10 +160,12 @@
       "remove": "Retirer la séance {n}",
       "add": "Ajouter une séance",
       "jump": "Aller à la séance",
+      "startsHere": "Commence ici",
       "keepPlace": "Garder la position actuelle",
       "restart": "Repartir de la séance 1",
       "preview": "Semaine du coureur",
       "nextWeek": "La semaine prochaine commence à la séance {n}",
+      "previewSaved": "Affiche votre plan enregistré. Enregistrez pour voir la semaine avec vos modifications.",
       "race": "Course",
       "pickRider": "Sélectionnez un coureur ou un groupe pour définir une rotation.",
       "copyBody": "Chaque coureur garde sa position si la rotation a la même longueur. Si la longueur change, il repart de la séance 1."
