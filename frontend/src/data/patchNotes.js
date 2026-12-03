@@ -1,5 +1,103 @@
 export const PATCHES = [
 {
+  "version": "7.562",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Help",
+      "area": "help",
+      "en": {
+        "title": "Help explains training during a stage race",
+        "body": "Help said a rider in a stage race doesn't train until it's over. That was misleading: a stage trains him instead of his program, and a rest day is rest. Thanks for the report."
+      },
+      "da": {
+        "title": "Hjælp forklarer træning under et etapeløb",
+        "body": "Hjælp skrev, at en rytter i et etapeløb ikke træner, før løbet er slut. Det var misvisende: en etape træner ham i stedet for hans program, og en hviledag er hvile. Tak for meldingen."
+      },
+      "refs": [
+        9046
+      ]
+    }
+  ]
+},
+{
+  "version": "7.561",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Jump to pass shows where the rider starts",
+        "body": "When you pick a pass in Jump to pass, that pass is now marked Starts here. The rider's week below shows your saved plan, and a line now says so until you save. Thanks for the report."
+      },
+      "da": {
+        "title": "Spring til pas viser, hvor rytteren starter",
+        "body": "Når du vælger et pas i Spring til pas, er det pas nu markeret med Starter her. Rytterens uge nedenunder viser din gemte plan, og en linje siger det nu, indtil du gemmer. Tak for meldingen."
+      },
+      "refs": [
+        9028
+      ]
+    }
+  ]
+},
+{
+  "version": "7.560",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "flag": "training_w1_v2",
+      "replaces": "7.554#0",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Program shows the week first, now for everyone",
+        "body": "Program now opens on a seven-day week, Monday to Sunday, for the group or rider picked in Plan for. Pick All riders to see one line per rider with today, tomorrow and the next days, and tap a rider to open his week. Easy, Medium and Hard sit as three small buttons under each pass, and Save plan stays at the bottom while you scroll. Groups have their own tab, where you make groups, move riders and set a group's fatigue limit. Thanks to the beta teams who tried it first."
+      },
+      "da": {
+        "title": "Program viser ugen først, nu for alle",
+        "body": "Program åbner nu på en uge med syv dage, mandag til søndag, for den gruppe eller rytter, der er valgt i Plan for. Vælg Alle ryttere for at se én linje pr. rytter med i dag, i morgen og de næste dage, og tryk på en rytter for at åbne hans uge. Let, Mellem og Hård står som tre små knapper under hvert pas, og Gem plan bliver stående i bunden, mens du ruller. Grupper har deres egen fane, hvor du laver grupper, flytter ryttere og sætter gruppens træthedsgrænse. Tak til beta-holdene, der prøvede den først."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.559",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Roadmap",
+      "area": "interface",
+      "en": {
+        "title": "Easier voting on the Roadmap",
+        "body": "The voting list now shows at most 30 ideas at a time and makes room for new ones as you vote. On mobile, open an idea to rate it. You can also sort by newest."
+      },
+      "da": {
+        "title": "Nemmere at stemme på roadmappet",
+        "body": "Stemmelisten viser nu højst 30 idéer ad gangen og gør plads til nye, når du stemmer. På mobil åbner du en idé for at bedømme den. Du kan også sortere efter nyeste."
+      },
+      "refs": [
+        6958
+      ]
+    }
+  ]
+},
+{
   "version": "7.558",
   "date": "2026-12-02",
   "changes": [
