@@ -138,10 +138,18 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
   // findes); kun en neutral "ikke scoutet"-markør + den valgfrie scout-knap.
   const hidden = estimate.hidden === true;
 
-  const level = estimate.level ?? 0;
+  // #9065 (ejer 3/12): estimatet med `potentialView` bærer intet niveau, så niveauet
+  // læses også fra /scouting/me (`levelFor`). Uden det stod en "Scout"-knap ved alle
+  // scoutede og egne ryttere, og serveren afviste klikket (max_level/own_rider).
+  const level = estimate.level ?? scouting.levelFor?.(riderId) ?? 0;
   const busy = scoutingId === riderId;
   const remaining = scoutSystemEnabled ? Math.max(0, jobCapacity - jobActiveCount) : (slots?.remaining ?? 0);
   const canScout = remaining > 0 && level < maxLevel && !busy && !pending;
+  const riderTeamId = rider?.team_id ?? rider?.team?.id ?? null;
+  const ownRider = Boolean(scouting.teamId && riderTeamId === scouting.teamId);
+  // Ejer 3/12 (#9065): en knap, der ikke kan bruges, vises ikke. Fuldt scoutede og
+  // egne ryttere har ingen Scout-knap; en optaget spejder forklares stadig i tooltip'en.
+  const scoutable = !ownRider && level < maxLevel;
 
   // Kompakt kontekst (kort/tabelrække) → et lille fejl-mærke i stedet for en
   // fuld banner (samme kontrakt som RiderScoutingTab.jsx).
@@ -181,7 +189,7 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
     </span>
   );
 
-  const scoutButton = showScout && !pending && (
+  const scoutButton = showScout && scoutable && !pending && (
     <button
       type="button"
       onClick={handleScout}
