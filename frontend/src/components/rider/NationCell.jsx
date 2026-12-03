@@ -12,13 +12,13 @@ export default function NationCell({ code, className = "", flagOnly = false }) {
   if (flagOnly) {
     return (
       <span className={`inline-flex items-center ${className}`}>
-        <Flag code={code} className="shrink-0" />
+        <Flag code={code} className="shrink-0" title={undefined} />
       </span>
     );
   }
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${className}`}>
-      <Flag code={code} className="shrink-0" />
+      <Flag code={code} className="shrink-0" title={undefined} />
       <span className="text-cz-3 text-xs font-mono">{code3}</span>
     </span>
   );

@@ -94,7 +94,7 @@ const BADGE_ICON = {
  */
 export default function RiderBadges({ badges = [], className = "", appearance = "pill", short = false }) {
   const { t } = useTranslation("rider");
-  const list = badges.filter((key) => BADGE_DEFS[key]);
+  const list = /** @type {string[]} */ (badges.filter((key) => key && BADGE_DEFS[key]));
   if (list.length === 0) return null;
 
   if (appearance === "badge") {

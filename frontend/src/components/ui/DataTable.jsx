@@ -115,7 +115,8 @@ export function DataTable({
   const foldCols = columns.filter((c) => c.fold);
   const entityCol = columns.find((c) => c.sticky) ?? null;
   const swappable = mobileSwappableColumns(columns);
-  const leadCols = mobileLeadColumns(columns);
+  // Kolonnerne bærer render/tight m.m. ud over MobileColumnLike; typen følger kalderen.
+  const leadCols = /** @type {any[]} */ (mobileLeadColumns(columns));
   const columnCount = mobileColumnCount;
 
   // #4625 → D-047: navnekolonnen er stadig den kolonne alt andet hænger på —
@@ -197,10 +198,10 @@ export function DataTable({
   const hasChips = mobileStandard && swappable.length > columnCount;
   // #9065: faste kolonner (mobilePinned) står med i begge tilstande; uden chips er
   // alle byttebare kolonner "valgt". "Fuld tabel" viser alle datakolonner.
-  const visibleMobileCols = orderMobileColumns(
+  const visibleMobileCols = /** @type {any[]} */ (orderMobileColumns(
     columns,
     hasChips && !fullTable ? mobileKeys : swappable.map((c) => c.key)
-  );
+  ));
   const fullTableCols = columns.filter((c) => !c.sticky && !c.fold);
   // #9065: flere synlige kolonner end standardens tre (faste + lead) => smal
   // gutter (px-1) paa datacellerne, som 01c's 4 px. Ellers presser luften
