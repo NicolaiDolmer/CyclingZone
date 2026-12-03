@@ -73,6 +73,18 @@
     "pending": "Demande envoyée"
   },
   "vote": {
+    "sort": "Trier les idées",
+    "priority": "Peu de votes en premier",
+    "newest": "Plus récentes en premier",
+    "popular": "Au moins 10 votes",
+    "ideaColumn": "Idée",
+    "categoryColumn": "Catégorie",
+    "dateColumn": "Ajoutée",
+    "expandQueue": "Afficher jusqu’à {count}",
+    "prevQueue": "Idées précédentes",
+    "nextQueue": "Idées suivantes",
+    "noIdeasHere": "Aucune idée dans cette vue.",
+    "savedIdea": "Enregistré : {title}",
     "showPopular": "Voir les idées avec {votes} votes ou plus ({count})",
     "title": "Les idées que j'envisage",
     "hint": "Tes notes décident de ce qui passe dans le plan",

@@ -73,6 +73,18 @@
     "pending": "Anmodning sendt"
   },
   "vote": {
+    "sort": "Sortér idéer",
+    "priority": "Få stemmer først",
+    "newest": "Nyeste først",
+    "popular": "Mindst 10 stemmer",
+    "ideaColumn": "Idé",
+    "categoryColumn": "Kategori",
+    "dateColumn": "Tilføjet",
+    "expandQueue": "Vis op til {count}",
+    "prevQueue": "Forrige idéer",
+    "nextQueue": "Næste idéer",
+    "noIdeasHere": "Ingen idéer i denne visning.",
+    "savedIdea": "Gemt: {title}",
     "showPopular": "Vis idéer med {votes} stemmer eller flere ({count})",
     "title": "Idéer jeg overvejer",
     "hint": "Dine bedømmelser afgør, hvad der rykker op på planen",

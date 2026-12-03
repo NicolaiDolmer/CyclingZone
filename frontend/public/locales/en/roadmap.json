@@ -73,6 +73,18 @@
     "pending": "Request sent"
   },
   "vote": {
+    "sort": "Sort ideas",
+    "priority": "Few votes first",
+    "newest": "Newest first",
+    "popular": "At least 10 votes",
+    "ideaColumn": "Idea",
+    "categoryColumn": "Category",
+    "dateColumn": "Added",
+    "expandQueue": "Show up to {count}",
+    "prevQueue": "Previous ideas",
+    "nextQueue": "Next ideas",
+    "noIdeasHere": "No ideas in this view.",
+    "savedIdea": "Saved: {title}",
     "showPopular": "Show ideas with {votes} or more votes ({count})",
     "title": "Ideas I am considering",
     "hint": "Your ratings decide what moves to the plan",
