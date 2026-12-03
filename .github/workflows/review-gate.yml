@@ -1,11 +1,5 @@
 name: Review gate
 
-# Koerselsnavnet bindes til PR-NUMMERET (scripts/review-gate.mjs, gateRunName/pickGateRun):
-# en pull_request_target-koersel har tom pull_requests-liste og head_sha/head_branch fra
-# base-branchen, saa PR'en kan ikke genkendes paa SHA eller branch (Codex-fund #6657).
-# Navnet saettes af mains YAML (target-event) og kan ikke forfalskes af en PR.
-run-name: ${{ github.event_name == 'pull_request_target' && format('review-gate PR#{0} {1}', github.event.pull_request.number, github.event.action) || format('{0} ({1})', github.workflow, github.event_name) }}
-
 # Risikostyret review-gate (#6654, ejer 15/10). Regel: AGENTS.md hard rule 35 +
 # docs/GITHUB_WORKFLOW.md "Review-gate". Logik + tests: scripts/review-gate.mjs.
 #
@@ -14,44 +8,61 @@ run-name: ${{ github.event_name == 'pull_request_target' && format('review-gate 
 #     risk:high/security): derudover Claude-review-markoer uden blokerende fund.
 #   - CodeRabbit er bonus, aldrig krav. Dependabot er undtaget (rule 35 c).
 #
-# Check'et hedder `review-gate` og produceres KUN af pull_request_target-jobbet
-# herunder (eet stabilt check-navn). Codex-kommentarer, Claude-markoerer, reviews
-# og loeste traade aendrer ikke HEAD; de genkoerer i stedet den seneste
-# review-gate-koersel for PR'ens HEAD (refresh-jobbet). Traad-"Resolve" har
-# ingen workflow-trigger, saa en planlagt refresh samler dem op hver halve
-# time; vil man ikke vente:
-#   gh workflow run review-gate.yml -f pr=<N>
+# Siden #9055 (3/12-2026) bruger gaten IKKE pull_request_target: GitHub blokerer
+# eventet som standard i offentlige repos fra 2/12-2026, og ejeren valgte at
+# flytte vaek fra det frem for at aabne en Actions-politik.
 #
-# Tillid (Codex-fund #6657): gate-jobbet koerer paa pull_request_target, saa
-# baade DENNE YAML og scriptet kommer fra main. En PR kan hverken aendre
-# klassifikatoren eller erstatte evaluerings-steppet med en no-op; en PR der
-# aendrer filen her, er selv hoejrisiko og evalueres af mains version. Jobbet
-# checker aldrig PR'ens kode ud og har kun laese-rettigheder. Merge-koeen
-# (scripts/lib/league-check.ps1) taeller kun review-gate-checks fra
-# pull_request_target, saa et job med samme navn i en PR-styret workflow ikke
-# kan efterligne gaten. Foer filen er paa main, findes check'et ikke (bootstrap).
+# Flow:
+#   1. `Review gate signal` (review-gate-signal.yml) koerer paa PR-events og
+#      reviews og goer intet andet end at afslutte.
+#   2. Dens afslutning starter DENNE workflow paa `workflow_run`. Codex-kommentarer
+#      og Claude-markoerer starter den direkte (issue_comment). Traad-"Resolve" har
+#      ingen trigger, saa schedule samler op hver halve time; vil man ikke vente:
+#        gh workflow run review-gate.yml -f pr=<N>   (eller review-gate.mjs refresh --pr N)
+#   3. `resolve` finder (PR, HEAD) der skal evalueres; `gate` koerer een gang pr.
+#      maal med navnet `review-gate PR#<N> <HEAD-sha>` og skriver commit-statussen
+#      `review-gate` paa PR'ens HEAD (success/failure; pending ved nyt HEAD).
+#
+# Tillid (Codex-fund #6657, #9055):
+#   - workflow_run, schedule og issue_comment bruger ALTID default-branchens YAML,
+#     og alle jobs her henter scriptet fra main. En PR kan hverken aendre
+#     klassifikatoren eller erstatte evalueringen; en PR der aendrer filen her, er
+#     selv hoejrisiko og evalueres af mains version. PR'ens kode checkes aldrig ud
+#     i gate-jobbene (kun unit-tests-jobbet paa pull_request koerer PR'ens tests,
+#     uden skrive-rettigheder af betydning for gaten).
+#   - workflow_dispatch bruger den valgte refs YAML. Jobbene koerer derfor kun naar
+#     github.ref er default-branchen, og tog/koe godtager kun dispatch-koersler fra main.
+#   - Commit-statussen binder ikke sig selv til en koersel, saa en groen status
+#     taeller i tog og koe (scripts/lib/pr-checks.mjs -> readTrustedGateStatus i
+#     review-gate.mjs) KUN hvis den er skrevet af github-actions[bot], target_url
+#     peger paa en koersel af DENNE fil med et af ovenstaaende events, og koerslen
+#     har et groent job med praecis navnet `review-gate PR#<N> <HEAD-sha>`. Et job
+#     med samme navn i en PR-styret workflow (pull_request/push) kan derfor ikke
+#     efterligne gaten. gate-jobbet ender kun groent naar det selv skrev `success`
+#     for netop den PR og SHA.
+#   - Merge-koeen evaluerer desuden gaten live lige foer merget (merge-check, #8944).
+#   - Foer filen er paa main, findes statussen ikke (bootstrap).
 #
 # Required-check er EJERENS indstilling (branch protection) - se PR #6657.
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  workflow_run:
+    workflows: ['Review gate signal']
+    types: [completed]
   pull_request:
-    # Kun gatens egne unit-tests (paa PR'ens kode); selve gaten er pull_request_target.
+    # Kun gatens egne unit-tests (paa PR'ens kode); selve gaten er workflow_run.
     types: [opened, synchronize, reopened, ready_for_review]
-  pull_request_review:
-    types: [submitted, edited, dismissed]
   issue_comment:
     types: [created, edited]
   schedule:
-    # Refresh af aabne, roede gates (traad-resolve har ingen trigger).
+    # Refresh af aabne PR'er hvis status mangler eller er skiftet (traad-resolve har ingen trigger).
     - cron: '7,37 * * * *'
     # Maanedlig escaped-defect-rapport (fanget/misset pr. reviewer).
     - cron: '0 6 1 * *'
   workflow_dispatch:
     inputs:
       pr:
-        description: 'PR-nummer der skal genevalueres (tom = alle aabne ready PR-er)'
+        description: 'PR-nummer der skal genevalueres (tom = alle aabne ready PR-er hvis status er skiftet)'
         required: false
         default: ''
 
@@ -59,19 +70,25 @@ permissions:
   contents: read
 
 jobs:
-  review-gate:
-    name: review-gate
-    # pull_request_target: YAML + script fra main (se headeren). Checker ALDRIG PR'ens kode ud.
-    if: github.event_name == 'pull_request_target' && github.event.pull_request.draft == false
+  resolve:
+    name: review-gate-resolve
+    # Kun events hvor YAML'en er mains (se headeren). issue_comment kun for Codex og Claude-markoerer.
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'skipped') ||
+      (github.event_name == 'schedule' && github.event.schedule == '7,37 * * * *') ||
+      (github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+        (github.event.comment.user.login == 'chatgpt-codex-connector[bot]' ||
+         contains(github.event.comment.body, '<!-- claude-review:')))
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: read
       issues: read
-    concurrency:
-      group: review-gate-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
+      pull-requests: read
+      statuses: read
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
     steps:
       - name: Hent gate-scriptet fra main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -86,11 +103,54 @@ jobs:
         with:
           node-version: 24
 
-      - name: Evaluer review-gate
+      - name: Find PR'er og HEAD der skal evalueres
+        id: targets
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: node scripts/review-gate.mjs evaluate --pr "$PR_NUMBER"
+        run: node scripts/review-gate.mjs targets
+
+  review-gate:
+    # Navnet binder dommen til PR + HEAD; tog/koe kraever praecis dette navn (gateJobName).
+    name: review-gate PR#${{ matrix.pr }} ${{ matrix.sha }}
+    needs: resolve
+    if: needs.resolve.outputs.targets != '' && needs.resolve.outputs.targets != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.resolve.outputs.targets) }}
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: write
+    concurrency:
+      # Een evaluering ad gangen pr. PR; den nyeste ventende erstatter aeldre ventende (alle evaluerer live).
+      group: review-gate-${{ matrix.pr }}
+      cancel-in-progress: false
+    steps:
+      - name: Hent gate-scriptet fra main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/review-gate.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+
+      - name: Evaluer review-gate og skriv status paa HEAD
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ matrix.pr }}
+          HEAD_SHA: ${{ matrix.sha }}
+          PENDING_FIRST: ${{ github.event_name == 'workflow_run' && '--pending' || '' }}
+        run: node scripts/review-gate.mjs gate --pr "$PR_NUMBER" --head "$HEAD_SHA" $PENDING_FIRST
 
   unit-tests:
     # Gatens egne tests paa PR'ens kode (gaten selv koerer mains version).
@@ -118,52 +178,6 @@ jobs:
 
       - name: node --test scripts/review-gate.test.mjs
         run: node --test scripts/review-gate.test.mjs
-
-  refresh:
-    name: review-gate-refresh
-    if: >-
-      github.event_name == 'pull_request_review' ||
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'schedule' && github.event.schedule == '7,37 * * * *') ||
-      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
-        (github.event.comment.user.login == 'chatgpt-codex-connector[bot]' ||
-         contains(github.event.comment.body, '<!-- claude-review:')))
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      actions: write
-      contents: read
-      issues: read
-      pull-requests: read
-    concurrency:
-      group: review-gate-refresh-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr || 'all' }}
-      cancel-in-progress: false
-    steps:
-      - name: Hent gate-scriptet fra main
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-          sparse-checkout: scripts/review-gate.mjs
-          sparse-checkout-cone-mode: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: 24
-
-      - name: Genkoer review-gate
-        # Foer #6654 er merget, findes scriptet ikke paa main og der er intet at genkoere.
-        if: hashFiles('scripts/review-gate.mjs') != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number || inputs.pr }}
-        run: |
-          if [ -n "$PR_NUMBER" ]; then
-            node scripts/review-gate.mjs refresh --pr "$PR_NUMBER"
-          else
-            node scripts/review-gate.mjs refresh
-          fi
 
   escaped-report:
     name: escaped-defect-report

@@ -15,9 +15,9 @@ foreach ($case in $cases) {
   if ($actual -ne $case.Expected) { throw "$($case.Name): expected $($case.Expected), got $actual" }
 }
 
-# #6654: review-gate. Formen matcher `gh pr checks --json name,bucket,startedAt,event`
+# #6654/#9055: review-gate. Formen matcher pr-checks.mjs' efterproevede raekke
 # (ConvertFrom-Json giver pscustomobject med startedAt altid til stede).
-function Gate([string]$bucket, $startedAt, [string]$event = 'pull_request_target') { [pscustomobject]@{ name = 'review-gate'; bucket = $bucket; startedAt = $startedAt; event = $event } }
+function Gate([string]$bucket, $startedAt, [string]$event = 'review-gate-status-verified') { [pscustomobject]@{ name = 'review-gate'; bucket = $bucket; startedAt = $startedAt; event = $event } }
 # Uden event-felt (gammelt JSON-format): kan ikke bevises at komme fra main.
 $gateNoEvent = [pscustomobject]@{ name = 'review-gate'; bucket = 'pass'; startedAt = '2026-10-15T10:00:00Z' }
 $league = [pscustomobject]@{ name = 'league-size-invariant'; bucket = 'pass'; startedAt = '2026-10-15T10:00:00Z' }
@@ -32,7 +32,9 @@ $gateCases = @(
   @{ Name='newest run wins (old pass, new fail)'; Checks=@((Gate 'pass' '2026-10-15T09:00:00Z'), (Gate 'fail' '2026-10-15T11:00:00Z')); Expected=1 },
   @{ Name='unstarted run counts as newest (null)'; Checks=@((Gate 'pass' '2026-10-15T09:00:00Z'), (Gate 'pending' $null)); Expected=8 },
   @{ Name='unstarted run counts as newest (zero date)'; Checks=@((Gate 'pass' '2026-10-15T09:00:00Z'), (Gate 'pending' '0001-01-01T00:00:00Z')); Expected=8 },
-  # Codex-fund #6657: et PR-styret job (pull_request) med samme navn kan ikke efterligne gaten.
+  # Codex-fund #6657 + #9055: kun raekken pr-checks.mjs har efterproevet taeller; et PR-styret job
+  # (pull_request) eller en gammel pull_request_target-raekke med samme navn kan ikke efterligne gaten.
+  @{ Name='old pull_request_target row is untrusted'; Checks=@($league, (Gate 'pass' '2026-10-15T10:00:00Z' 'pull_request_target')); Expected=1 },
   @{ Name='spoofed pull_request check alone = missing'; Checks=@($league, (Gate 'pass' '2026-10-15T10:00:00Z' 'pull_request')); Expected=1 },
   @{ Name='spoofed newer pass ignored, trusted fail wins'; Checks=@((Gate 'fail' '2026-10-15T09:00:00Z'), (Gate 'pass' '2026-10-15T11:00:00Z' 'pull_request')); Expected=1 },
   @{ Name='check without event field is untrusted'; Checks=@($league, $gateNoEvent); Expected=1 }
