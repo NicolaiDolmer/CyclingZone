@@ -109,6 +109,23 @@ test("#7664 source: one lookup per client within the cache window", async () => 
   assert.deepEqual(client.rpcs, Array(2).fill(["get_ranking_shadow_read_ready", "get_ranking_shadow_metrics"]).flat());
 });
 
+test("#9049 source: 'rebuild finished' and the queue age are one round trip, not two in a row", async () => {
+  reset();
+  const client = recordingClient({ flags: BOTH_ON });
+  const answer = client.rpc.bind(client);
+  let inFlight = 0, maxInFlight = 0;
+  client.rpc = async (name, args) => {
+    inFlight += 1;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    inFlight -= 1;
+    return answer(name, args);
+  };
+  const value = await resolveRankingReadSource(client, { now: () => NOW });
+  assert.equal(value.source, "shadow");
+  assert.equal(maxInFlight, 2, "both lookups are in flight at the same time");
+});
+
 test("#7664 read client: outside a request and when legacy, every table name is passed through unchanged", async () => {
   const client = recordingClient();
   const proxied = createRankingReadClient(client);
@@ -884,7 +901,16 @@ test("#7664 rebuild: the switch waits for the database's own 'rebuild finished';
     assert.equal(captured.length, reports);
     if (expected === "legacy") {
       assert.equal(value.currentAsOf, null, "no 'updated at' for the old numbers");
-      assert.ok(!client.rpcs.includes("get_ranking_shadow_metrics"), "a young queue cannot override an unfinished rebuild");
+      // #9049: the queue age is fetched alongside, but a young (or failing)
+      // queue cannot override an unfinished rebuild.
+      reset();
+      const youngQueue = recordingClient({ flags: BOTH_ON, ready, readyError, metrics: { queue_length: 0, oldest_age_s: 0 } });
+      assert.equal((await resolveRankingReadSource(youngQueue, { now: () => NOW })).source, "legacy");
+      reset();
+      const failingQueue = recordingClient({ flags: BOTH_ON, ready, readyError, metricsError: "boom" });
+      const failingReports = [];
+      assert.equal((await resolveRankingReadSource(failingQueue, { now: () => NOW, captureExceptionFn: (e) => failingReports.push(e) })).source, "legacy");
+      assert.equal(failingReports.length, reports, "a queue error during a rebuild is not reported");
       // The dashboard uses today's RPC: no shadow read at all.
       client.tables.length = 0;
       assert.equal(await readDashboardTopRiders7664(client, { seasonId: SEASON, leagueDivisionId: 1, now: () => NOW }), null);
