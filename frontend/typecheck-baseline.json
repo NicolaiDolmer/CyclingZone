@@ -2477,7 +2477,6 @@
     "TS2741": 2
   },
   "src/pages/RoadmapPage.jsx": {
-    "TS2339": 2,
     "TS2345": 3
   },
   "src/pages/RulesPage.jsx": {

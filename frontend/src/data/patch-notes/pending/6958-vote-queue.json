@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Roadmap",
+      "area": "interface",
+      "en": {
+        "title": "Easier voting on the Roadmap",
+        "body": "The voting list now shows at most 30 ideas at a time and makes room for new ones as you vote. On mobile, open an idea to rate it. You can also sort by newest."
+      },
+      "da": {
+        "title": "Nemmere at stemme på roadmappet",
+        "body": "Stemmelisten viser nu højst 30 idéer ad gangen og gør plads til nye, når du stemmer. På mobil åbner du en idé for at bedømme den. Du kan også sortere efter nyeste."
+      },
+      "refs": [
+        6958
+      ]
+    }
+  ]
+}

@@ -73,6 +73,18 @@
     "pending": "Solicitud enviada"
   },
   "vote": {
+    "sort": "Ordenar ideas",
+    "priority": "Menos votos primero",
+    "newest": "Más recientes primero",
+    "popular": "Al menos 10 votos",
+    "ideaColumn": "Idea",
+    "categoryColumn": "Categoría",
+    "dateColumn": "Añadida",
+    "expandQueue": "Mostrar hasta {count}",
+    "prevQueue": "Ideas anteriores",
+    "nextQueue": "Siguientes ideas",
+    "noIdeasHere": "No hay ideas en esta vista.",
+    "savedIdea": "Guardado: {title}",
     "showPopular": "Mostrar ideas con {votes} votos o más ({count})",
     "title": "Ideas que estoy considerando",
     "hint": "Tus valoraciones deciden qué pasa al plan",
