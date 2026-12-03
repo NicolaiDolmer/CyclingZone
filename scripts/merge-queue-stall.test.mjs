@@ -149,6 +149,7 @@ test('Stop-QueueStall writes the STALL line with the cause and merged PRs, alarm
     $ErrorActionPreference='Stop'; $StallMinutes=15; $script:batchMerged=@(41,42);
     $script:queueStall="Deploy verify (run 10, attempt 1): 'waiting' uden job- eller trin-skift";
     ${load(['Send-QueueStallAlarm', 'Stop-QueueStall'])}
+    function Send-QueueStallAlarm { param([string]$Message) 'sent' }
     Stop-QueueStall
     Write-Output 'NOT REACHED'`, { DISCORD_OPS_WEBHOOK_URL: '' });
   assert.equal(res.status, 1);

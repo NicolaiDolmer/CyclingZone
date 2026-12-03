@@ -37,6 +37,7 @@
  * ikke kun bogstavet 'sent'.
  */
 
+import { markDigestInfo } from "./ownerAlertRouting.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { copenhagenDateString, copenhagenHour } from "./copenhagenTime.js";
 import { EMAIL_LOOP_TYPE_KEYS } from "./emailLoopFlag.js";
@@ -331,6 +332,7 @@ export async function runEmailHealthReport({
 
   const breaches = evaluateEmailHealthThresholds({ window24h, retryQueue, types24h, types48h });
   const payload = buildHealthReportEmbed({ window24h, window7d, types24h, retryQueue, breaches, now });
+  if (breaches.length === 0) markDigestInfo(payload); // #9031: rolig rapport er ingen logvagt-fund
 
   // @mention KUN ved brud — se filhovedet. postOpsEmbed paalaegger mention'en,
   // saa den rene rapport sendes uden. `sendWebhookFn` SKAL derfor vaere den

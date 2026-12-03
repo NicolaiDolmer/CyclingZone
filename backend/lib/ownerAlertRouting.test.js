@@ -32,7 +32,7 @@ test("routing — kun 'spillerne rammes'-alarmer er markeret (udfald, tavse stal
   assert.match(read("./stallWatchdog.js"), /markOwnerAlert\(\{\s*embeds/);
   assert.match(read("./balanceDriftWatch.js"), /markOwnerAlert\(withOpsMention/);
   // Alt andet er digest: ingen anden lib markerer.
-  for (const f of ["./cronHeartbeat.js", "./emailOpsAlert.js", "./actionTimingMonitor8101.js", "./trainingSlotHealthWatch.js", "./resendWebhook.js", "./trainingDateClose.js", "./discordNotifier.js"]) {
+  for (const f of ["./emailOpsAlert.js", "./actionTimingMonitor8101.js", "./trainingSlotHealthWatch.js", "./resendWebhook.js", "./trainingDateClose.js", "./discordNotifier.js"]) {
     assert.doesNotMatch(read(f), /markOwnerAlert\(/, `${f} må ikke pinge ejeren`);
   }
 });
@@ -67,4 +67,18 @@ test("postOwnerDigest — kommenterer på digest-issuet; uden token sker intet; 
   assert.ok(JSON.parse(calls[0].init.body).body.startsWith(DIGEST_MARKER));
   assert.equal(await postOwnerDigest({ fetchFn, env: {}, source: "s", title: "t" }), false);
   assert.equal(await postOwnerDigest({ fetchFn: async () => { throw new Error("net"); }, env, source: "s", title: "t" }), false);
+});
+
+test("digestLogLine — rolige rapporter (markDigestInfo) får et ignore-tag, resten [ops-digest]", async () => {
+  const { markDigestInfo } = await import("./ownerAlertRouting.js");
+  assert.match(digestLogLine(markDigestInfo({ embeds: [{ title: "Mail-rapport" }] })), /^\[ops-digest-info\] /);
+  assert.match(digestLogLine({ embeds: [{ title: "Brud" }] }), /^\[ops-digest\] /);
+});
+
+test("cronHeartbeat — kun spil-kritiske jobs pinger ejeren", async () => {
+  const { OWNER_CRITICAL_CRON_SLUGS } = await import("./cronHeartbeat.js");
+  for (const slug of ["auctions", "stage-scheduler", "race-finalize-watch", "auto-prize", "wage-deduction-sweep", "stall-watchdog"]) {
+    assert.ok(OWNER_CRITICAL_CRON_SLUGS.has(slug), slug);
+  }
+  assert.equal(OWNER_CRITICAL_CRON_SLUGS.has("email-retry-sweep"), false);
 });

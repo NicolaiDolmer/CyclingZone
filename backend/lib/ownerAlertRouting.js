@@ -38,6 +38,14 @@ export function markOwnerAlert(payload) {
   return payload;
 }
 
+const DIGEST_INFO = Symbol.for("cz.digestInfo");
+
+/** Markerer en rolig statusrapport (intet fund): logges uden at tælle som logvagt-fund. */
+export function markDigestInfo(payload) {
+  if (payload && typeof payload === "object") payload[DIGEST_INFO] = true;
+  return payload;
+}
+
 /** @param {unknown} payload */
 export function isOwnerAlert(payload) {
   return Boolean(payload && typeof payload === "object" && payload[OWNER_ALERT] === true);
@@ -59,7 +67,9 @@ export function summarizePayload(payload) {
 /** Logline for en digest-alarm i backend (tag `ops-digest` er i logvagtens tærskelfil). */
 export function digestLogLine(payload) {
   const { title, detail } = summarizePayload(payload);
-  return `[ops-digest] ${title}${detail ? ` | ${detail}` : ""}`;
+  // Rolige statusrapporter (markDigestInfo) bruger et tag på logvagtens ignore-liste, så de ikke bliver et dagligt fund.
+  const tag = payload && payload[DIGEST_INFO] === true ? "ops-digest-info" : "ops-digest";
+  return `[${tag}] ${title}${detail ? ` | ${detail}` : ""}`;
 }
 
 /**

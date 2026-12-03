@@ -112,9 +112,11 @@
     "discord-dm:no-recipient",
     "discord-dm:muted",
     "discord-dm:stdout",
-    "train-now-timing"
+    "train-now-timing",
+    "ops-digest-info"
   ],
   "_ignoreNotes": {
+    "ops-digest-info": "#9031: rolige statusrapporter (fx dagens mail-rapport uden brud) via ownerAlertRouting.markDigestInfo. Ingen fund.",
     "shutdown": "SIGTERM-forloeb ved hver deploy. Tilstandsbesked, ikke fejl.",
     "sentry": "Init-advarsel ved opstart.",
     "discord:live-guard": "Guard der bevidst undlader at sende i ikke-live-miljoeer.",
