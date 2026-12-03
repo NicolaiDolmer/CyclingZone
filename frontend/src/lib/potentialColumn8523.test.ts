@@ -36,7 +36,8 @@ test("trup-listens Prognose-sortering: ryttere uden prognose står sidst i begge
 
 test("ejer 27/11 (#8873): feltet viser kun tallet; sikkerheden står i tooltip'en, Usikker er afdæmpet", () => {
   assert.match(estimate, /unsure \? "text-cz-3" : "text-cz-1"/);
-  assert.match(estimate, /title=\{`\$\{certaintyWord\}\. \$\{t\("rider:potentialEstimate\.notAFact"\)\}`\}/);
+  // Ejer 3/12 (#9104): tooltip'en er nu Tooltip-komponenten, så den også åbner ved tryk.
+  assert.match(estimate, /<Tooltip label=\{`\$\{certaintyWord\}\. \$\{t\("rider:potentialEstimate\.notAFact"\)\}`\}/);
   assert.doesNotMatch(estimate.slice(estimate.indexOf("export default function PotentialEstimate")), /<CertaintyWord/);
   assert.doesNotMatch(estimate.slice(estimate.indexOf("export default function PotentialEstimate")), /potentialNumber\.approx/);
 });

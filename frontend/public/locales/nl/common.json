@@ -177,6 +177,7 @@
     "parsedPreview": "= {amount} CZ$"
   },
   "table": {
+    "sortable": "Sorteerbaar",
     "fullTable": "Volledige tabel",
     "columnsLabel": "Kolommen kiezen",
     "moreRight": "Meer kolommen aan de rechterkant",

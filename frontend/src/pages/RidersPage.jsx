@@ -18,6 +18,8 @@ import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { WithBestRole } from "../components/rider/BestRoleTag.jsx";
 import { useNavigate, Link, useSearchParams, useLocation, useNavigationType } from "react-router";
 import NationCell from "../components/rider/NationCell";
+import { logEvent } from "../lib/logEvent.js";
+import { tableControlPayload } from "../components/ui/tableTitleBar.ts";
 import RiderNameCell from "../components/rider/RiderNameCell";
 import { riderShortName } from "../lib/riderName.ts";
 import RiderBadges from "../components/rider/RiderBadges";
@@ -485,11 +487,30 @@ export default function RidersPage() {
     setFilters({ ...FILTER_DEFAULTS });
   }
 
+  // #9065: mål hvilke kolonner der faktisk står fremme (standardvalget skal
+  // afgøres af brug, ikke gæt). Kun kolonnenøgler og visning (telefon/computer),
+  // og kun én gang pr. kolonnesæt pr. session, så målingen ikke støjer.
+  const trackVisibleColumns = useCallback(({ viewport, keys }) => {
+    const item = `${viewport}:${keys.join(",")}`;
+    try {
+      const storeKey = "cz:riders-column-set-logged";
+      const seen = JSON.parse(window.sessionStorage.getItem(storeKey) ?? "[]");
+      if (Array.isArray(seen) && seen.includes(item)) return;
+      window.sessionStorage.setItem(storeKey, JSON.stringify([...(Array.isArray(seen) ? seen : []), item].slice(-20)));
+    } catch {
+      // Privat vindue: mål alligevel, bare uden dedup på tværs af genindlæsninger.
+    }
+    logEvent("table_control_used", tableControlPayload("rider_database", "column_set", item));
+  }, []);
+
   function handleSort(key) {
     // #1755: delt cyklus-logik (klik aktiv nøgle = vend retning; ny nøgle =
     // skift + default-retning) så alle rytter-tabeller opfører sig ens.
     const next = cycleSortState({ sort: displaySort, dir: filters.sort_dir }, key);
     setFilters(f => ({ ...f, sort: next.sort, sort_dir: next.dir, page: 1 }));
+    // #9065: mål hvilke kolonner spillere sorterer på (kun kolonnenøgle og
+    // retning; ingen rytter-, hold- eller bruger-data i payloaden).
+    logEvent("table_control_used", tableControlPayload("rider_database", "sort", `${next.sort}:${next.dir}`));
   }
 
   // #3045 — DataTable-kolonner (T2 wide-data-recipe). Sticky navnekolonne +
@@ -508,7 +529,11 @@ export default function RidersPage() {
       key: "nation",
       header: t("table.nation"),
       sortKey: "nationality_code",
-      render: (r) => <NationCell code={r.nationality_code} />,
+      // #9065 (ejer godkendt 01c 3/12): kun flaget (landets navn ligger i flagets
+      // aria-label/title). På telefon står flaget foran navnet (mobileLead).
+      render: (r) => <NationCell code={r.nationality_code} flagOnly />,
+      mobileLead: true,
+      mobileHeader: <span className="sr-only">{t("table.nation")}</span>,
     },
     {
       key: "name",
@@ -595,14 +620,15 @@ export default function RidersPage() {
       header: t("table.value"),
       sortKey: "value",
       numeric: true,
-      render: (r) => <span className="text-cz-accent-t font-bold">{formatNumber(getRiderMarketValue(r))}</span>,
+      // #9065: værdien står i almindelig blæk; guld er sidens ene primary (TASTE).
+      render: (r) => <span className="text-cz-1 font-semibold max-sm:text-[13px]">{formatNumber(getRiderMarketValue(r))}</span>,
     },
     {
       key: "potential",
       header: tRider("header.potential"),
       sortKey: potentialSortOn ? "potential" : undefined,
       render: (r) => (
-        <span className="contents [@media(max-width:640px),(pointer:coarse)]:[&_button]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:[&_button]:min-w-11">
+        <span className="contents [@media(max-width:640px),(pointer:coarse)]:[&_button]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:[&_button:not([data-potential-value])]:min-w-11">
           <ScoutablePotentiale rider={r} scouting={scouting} showScout />
         </span>
       ),
@@ -627,14 +653,18 @@ export default function RidersPage() {
       key: "badges",
       header: t("table.badges"),
       sortKey: "is_u25",
-      fold: true,
-      foldValue: (r) => {
-        const keys = [ageBadgeKey(r, seasonYear), activeAuctionRiders.has(r.id) && "auction"].filter(Boolean);
-        return keys.map((k) => tRider(`badges.label.${k}`)).join("/");
-      },
+      // #9065 (ejer godkendt 01c 3/12): status har sin egen kolonne med kittets
+      // Badge og står aldrig i navnecellen. Ejer 3/12 (01d, valg A): på telefon
+      // ligger Status i kolonnevælgeren, så navnet får plads. Vælges den, bruger
+      // telefonen den korte tekst ("Auction"), fordi "On auction" ikke er plads til.
       render: (r) => (
         <div className="flex flex-wrap items-center gap-1">
-          <RiderBadges badges={[ageBadgeKey(r, seasonYear), activeAuctionRiders.has(r.id) && "auction"]} />
+          <RiderBadges
+            appearance="badge"
+            short={isMobile}
+            className={isMobile ? "px-1!" : ""}
+            badges={[ageBadgeKey(r, seasonYear), activeAuctionRiders.has(r.id) && "auction"]}
+          />
         </div>
       ),
     },
@@ -644,8 +674,9 @@ export default function RidersPage() {
       header: t("table.age"),
       sortKey: "birthdate",
       numeric: true,
-      fold: true,
-      foldValue: (r) => String(getRiderAge(r.birthdate, seasonYear) ?? "—"),
+      // #9065: alder er sin egen kolonne på telefon, lige efter navnet.
+      mobilePinned: true,
+      mobileOrder: -1,
       render: (r) => <span className="text-cz-2 text-xs">{getRiderAge(r.birthdate, seasonYear) ?? "—"}</span>,
     },
     {
@@ -660,7 +691,7 @@ export default function RidersPage() {
       mobileLabel: typeColumnLabel,
       render: (r) => isMobile
         ? <span className="whitespace-normal text-xs text-cz-2">{[r.primary_type, r.secondary_type !== r.primary_type ? r.secondary_type : null].filter(Boolean).map((k) => tTypes(`short.${k}`)).join("/\u200b")}</span>
-        : <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} />,
+        : <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="text" />,
     },
     {
       key: "salary",
@@ -821,9 +852,14 @@ export default function RidersPage() {
             />
           )}
           empty={/** @type {any} */ (tableEmpty)}
-          /* #5292, design A: scouting is available without opening a
-             profile. Salary and abilities remain one column-pick away. */
-          mobileDefaults={["rating", "value", "potential"]}
+          /* #9065 (ejer godkendt 01c 3/12): standardsættet indtil der er data er
+             Nation, Rytter, Alder, Rating, Værdi, Status. På telefon (ejer 3/12, 01d valg
+             A og 01f valg B) er flag og alder faste, Rating og Potentiale er de to
+             byttepladser, så Scout-knappen står fremme som før (#5292). Værdi og
+             Status ligger i kolonnevælgeren. Målingen nedenfor afgør næste valg. */
+          mobileDefaults={["rating", "potential"]}
+          mobileColumnCount={2}
+          onVisibleColumns={trackVisibleColumns}
           rowProps={(r) => ({ onClick: () => navigate(`/riders/${r.id}`), className: "cursor-pointer" })}
           sort={displaySort}
           sortDir={filters.sort_dir}

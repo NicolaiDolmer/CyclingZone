@@ -100,15 +100,27 @@ function prognosisFor(view: PotentialView): PrognosisView {
   return view.hidden ? { hidden: true, reason: "noEstimate" } : { hidden: false, value: Math.max(0, view.value - 4) };
 }
 
+// #9065: som i prod (buildEstimatesFromViews) bærer estimatet intet niveau; det står
+// i /scouting/me's `levels` (previewScoutLevels nedenfor).
 export function previewEstimate(id: string, seed?: SeedEstimate) {
   const view = viewFor(id);
   return {
-    level: view.hidden ? 0 : seed?.level || 1,
     role: seed?.role ?? null,
     now: seed?.now ?? null,
     potentialView: view,
     ...(OWN_IDS.has(id) ? { prognosisView: prognosisFor(view) } : {}),
   };
+}
+
+// #9065: scout-niveauet pr. fremmed rytter med synligt skøn, som /scouting/me sender
+// det i prod. Egne ryttere og skjulte skøn står ikke i listen (niveau 0).
+export function previewScoutLevels(seeds: Record<string, SeedEstimate> = {}): Record<string, number> {
+  const levels: Record<string, number> = {};
+  for (const rider of RIDERS as Array<{ id: string }>) {
+    if (OWN_IDS.has(rider.id) || viewFor(rider.id).hidden) continue;
+    levels[rider.id] = seeds[rider.id]?.level || 1;
+  }
+  return levels;
 }
 
 // GET /academy/me: truppen er altid egne ryttere og får skøn + prognose; den gamle
