@@ -178,7 +178,7 @@ async function main() {
   // transfer_windows.board_negotiation_state ('pending_5yr').
 
   // (a) Pyramide-allokering (#1608/#1690/#1688): 15 puljer (tier-antal 1/2/4/8). ALLE ægte-
-  //     manager-hold placeres i MANAGER_ENTRY_DIVISION (=3, ejer-besluttet 22/6) — IKKE den
+  //     manager-hold placeres i MANAGER_ENTRY_DIVISION (beta-reset-målet; nye tilmeldinger følger #8967) — IKKE den
   //     strukturelle bund (tier 4), som forbliver tom headroom (ingen managers, ingen AI).
   const { data: poolRows } = await supabase.from("league_divisions").select("id, tier");
   const pools = poolRows || [];

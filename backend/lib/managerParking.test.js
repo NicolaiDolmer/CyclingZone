@@ -369,7 +369,12 @@ test("unparkTeam: genindplacerer via placeringsreglen og reconciler AI i puljen"
   const result = await unparkTeam({
     supabase: db,
     teamId: "t1",
-    pickDivision: async (client) => { assert.equal(client, db); return { division: 3, leagueDivisionId: "pool-d3a" }; },
+    pickDivision: async (client, args) => {
+      assert.equal(client, db);
+      // #8967: samme hjemvendt-regel som straks-comeback; uden modtagende sæson tælles alle egne ryttere.
+      assert.deepEqual(args, { teamId: "t1", seasonNumber: null, clearSignup: true });
+      return { division: 3, leagueDivisionId: "pool-d3a" };
+    },
     reconcileAiTeams: async ({ supabase, poolId }) => { assert.equal(supabase, db); reconciled.push(poolId); },
   });
   assert.deepEqual(result, { unparked: true, division: 3, leagueDivisionId: "pool-d3a" });
@@ -620,6 +625,7 @@ test("unparkSignedUpTeams counts contracts in the receiving season even before i
   const teamRow = team({ id: "rollover", parked_at: daysAgo(90), next_season_signup_at: daysAgo(1), league_division_id: null });
   const counts = [];
   const rpcCalls = [];
+  const placementArgs = [];
   const contracts = [...Array(8).fill(7), 6, null];
   const options = {
     from(table) {
@@ -652,7 +658,11 @@ test("unparkSignedUpTeams counts contracts in the receiving season even before i
   };
   const result = await unparkSignedUpTeams({
     supabase: options, teams: [teamRow], mandateSeasonNumber: 7, now: NOW, fill: fillComebackSquad,
-    pickDivision: async () => ({ division: 3, leagueDivisionId: 42 }),
+    pickDivision: async (_client, args) => {
+      // #8967: ved sæsonskiftet tælles kun kontrakter ind i den modtagende sæson.
+      placementArgs.push(args);
+      return { division: 3, leagueDivisionId: 42 };
+    },
     reconcileAiTeams: async () => {}, ensureReturningMandate: async () => {},
   });
   assert.equal(result.unparked, 1);
@@ -662,4 +672,5 @@ test("unparkSignedUpTeams counts contracts in the receiving season even before i
   assert.equal(rpcCalls[0].p_season_number, 7);
   assert.equal(rpcCalls[0].p_clear_signup, false);
   assert.deepEqual(rpcCalls[0].p_births, []);
+  assert.deepEqual(placementArgs, [{ teamId: teamRow.id, seasonNumber: 7, clearSignup: false }]);
 });

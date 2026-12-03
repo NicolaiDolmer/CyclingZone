@@ -29,7 +29,7 @@
           "Create an account and log in.",
           "Pick a team name and a manager name in the welcome wizard. Both fields are required before you can continue.",
           "The welcome modal opens automatically the first time and walks you through the three core features: Market, Auctions and Board. It links directly to Help & Rules.",
-          "You start in Division 4 with a starting budget of {startingBalance} CZ$.",
+          "You start in Division 3 or 4 with a starting budget of {startingBalance} CZ$.",
           "Go to Riders and find free riders you want to bid on.",
           "Start an auction on a rider. If you win the auction, the rider is yours.",
           "You begin with a {initialSquad}-rider starting squad. No minimum squad size is enforced, but you need riders on your roster to field a team in races."
@@ -1130,7 +1130,7 @@
       "label": "Divisions",
       "overview": {
         "title": "Division overview",
-        "text": "The game has 4 divisions. Division 1 is the highest. New teams start in Division 4."
+        "text": "The game has 4 divisions. Division 1 is the highest. New teams start in Division 3 or 4, in the group with the fewest managers. A team that returns from a break starts in the best division it has raced in, at least Division 3. With fewer than 6 of its own senior riders it cannot start in Division 1. If the group it would join already has 16 or more managers, it starts one division lower, but never below Division 3. If a division has no free place, the team starts one division lower."
       },
       "sizePerDivision": {
         "title": "Squad size per division",
@@ -2430,7 +2430,7 @@
     },
     "newPlayerEconomyFaq": {
       "q": "How much money do I start with, and when should I take a loan?",
-      "a": "You start with a {startingBalance} CZ$ budget in Division 4. Prize money from races, sponsor payouts at season start and rider sales all add income; salaries and loan interest are deducted automatically at the start of each season, and so is upkeep unless it is paid per race day as Travel & staff. If your balance and sponsor income can't cover that season's salaries, the game takes an automatic emergency loan to cover the shortfall, so you're never blocked from paying wages. You can also take a loan yourself from the Finances page if you want to bid big on a rider before your income catches up. Each division has a debt ceiling (Division 4: 400,000 CZ$) that caps how much you can borrow at once. From season 5 upkeep, Travel & staff, facility upkeep and academy upkeep are removed, so those lines no longer appear."
+      "a": "You start with a {startingBalance} CZ$ budget in Division 3 or 4. Prize money from races, sponsor payouts at season start and rider sales all add income; salaries and loan interest are deducted automatically at the start of each season, and so is upkeep unless it is paid per race day as Travel & staff. If your balance and sponsor income can't cover that season's salaries, the game takes an automatic emergency loan to cover the shortfall, so you're never blocked from paying wages. You can also take a loan yourself from the Finances page if you want to bid big on a rider before your income catches up. Each division has a debt ceiling (Division 4: 400,000 CZ$) that caps how much you can borrow at once. From season 5 upkeep, Travel & staff, facility upkeep and academy upkeep are removed, so those lines no longer appear."
     },
     "academyIntakeScoutingFaq": {
       "q": "How often do I get new Academy prospects, and does scouting reset?",

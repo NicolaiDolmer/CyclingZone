@@ -29,7 +29,7 @@
           "Maak een account aan en log in.",
           "Kies in de welkomstwizard een teamnaam en een managernaam. Beide velden zijn verplicht voordat je verder kunt.",
           "De welkomstmodal opent de eerste keer automatisch en leidt je door de drie kernfuncties: Markt, Veilingen en Bestuur. Hij verwijst rechtstreeks naar Help & Regels.",
-          "Je begint in Divisie 4 met een startbudget van {startingBalance} CZ$.",
+          "Je begint in Divisie 3 of 4 met een startbudget van {startingBalance} CZ$.",
           "Ga naar Renners en zoek transfervrije renners waarop je wilt bieden.",
           "Start een veiling op een renner. Als je de veiling wint, is de renner van jou.",
           "Je begint met een startselectie van {initialSquad} renners. Er geldt geen minimale selectiegrootte, maar je hebt renners in je selectie nodig om een team in koersen te kunnen opstellen."
@@ -1130,7 +1130,7 @@
       "label": "Divisies",
       "overview": {
         "title": "Divisie-overzicht",
-        "text": "Het spel heeft 4 divisies. Divisie 1 is de hoogste. Nieuwe teams beginnen in Divisie 4."
+        "text": "Het spel heeft 4 divisies. Divisie 1 is de hoogste. Nieuwe teams beginnen in Divisie 3 of 4, in de groep met de minste managers. Een team dat terugkeert na een pauze begint in de beste divisie waarin het heeft gereden, minstens Divisie 3. Met minder dan 6 eigen seniorrenners kan het niet in Divisie 1 beginnen. Heeft de groep waar het in zou komen al 16 of meer managers, dan begint het één divisie lager, maar nooit onder Divisie 3. Heeft een divisie geen vrije plek, dan begint het team één divisie lager."
       },
       "sizePerDivision": {
         "title": "Selectiegrootte per divisie",
@@ -2430,7 +2430,7 @@
     },
     "newPlayerEconomyFaq": {
       "q": "Met hoeveel geld begin ik, en wanneer moet ik een lening nemen?",
-      "a": "Je begint met een budget van {startingBalance} CZ$ in Divisie 4. Prijzengeld uit koersen, sponsoruitbetalingen bij de seizoensstart en rennersverkopen voegen allemaal inkomsten toe; salarissen en leningrente worden automatisch afgeschreven aan het begin van elk seizoen, en onderhoud ook, tenzij het per koersdag wordt betaald als Reis & staf. Als je saldo en sponsorinkomsten de salarissen van dat seizoen niet kunnen dekken, neemt het spel een automatische noodlening om het tekort te dekken, zodat je nooit wordt geblokkeerd bij het betalen van lonen. Je kunt zelf ook een lening nemen via de pagina Financiën als je groot wilt bieden op een renner voordat je inkomsten bijkomen. Elke divisie heeft een schuldenplafond (Divisie 4: 400.000 CZ$) dat begrenst hoeveel je tegelijk kunt lenen. Vanaf seizoen 5 zijn onderhoud, Reizen en staf en het onderhoud van faciliteiten en academie verwijderd, dus die regels verschijnen niet meer."
+      "a": "Je begint met een budget van {startingBalance} CZ$ in Divisie 3 of 4. Prijzengeld uit koersen, sponsoruitbetalingen bij de seizoensstart en rennersverkopen voegen allemaal inkomsten toe; salarissen en leningrente worden automatisch afgeschreven aan het begin van elk seizoen, en onderhoud ook, tenzij het per koersdag wordt betaald als Reis & staf. Als je saldo en sponsorinkomsten de salarissen van dat seizoen niet kunnen dekken, neemt het spel een automatische noodlening om het tekort te dekken, zodat je nooit wordt geblokkeerd bij het betalen van lonen. Je kunt zelf ook een lening nemen via de pagina Financiën als je groot wilt bieden op een renner voordat je inkomsten bijkomen. Elke divisie heeft een schuldenplafond (Divisie 4: 400.000 CZ$) dat begrenst hoeveel je tegelijk kunt lenen. Vanaf seizoen 5 zijn onderhoud, Reizen en staf en het onderhoud van faciliteiten en academie verwijderd, dus die regels verschijnen niet meer."
     },
     "academyIntakeScoutingFaq": {
       "q": "Hoe vaak krijg ik nieuwe Academie-talenten, en wordt scouten gereset?",

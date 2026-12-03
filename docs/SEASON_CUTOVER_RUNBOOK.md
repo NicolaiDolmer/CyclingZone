@@ -395,7 +395,7 @@ H-numrene er handlingernes numre i #5506. Handling 10 er delt i 10a (backfill) o
 - **Kontrol bagefter:** `GET /api/season/signup-status` som inaktiv konto. Forventet: `"enabled": true, "eligible": true`.
 - **Fortryd:**
   - Flag-tavlen -> `off` før "Afslut sæson": så parkeres ingen.
-  - Efter parkering: spilleren henter selv holdet tilbage med ét tryk på dashboardet (comeback, #5643 lukket 25/9: `backend/routes/comeback.js`, placering efter Global Rank i `backend/lib/comebackPlacement.js`, pro rata sponsor i `comebackService.js`). Ved næste "Afslut sæson" genindplaceres tilmeldte parkerede hold desuden af `unparkSignedUpTeams` (`managerParking.js:331`).
+  - Efter parkering: spilleren henter selv holdet tilbage med ét tryk på dashboardet (comeback, #5643 lukket 25/9: `backend/routes/comeback.js`, placering efter bedste division (#8967, før: Global Rank) i `backend/lib/comebackPlacement.js`, pro rata sponsor i `comebackService.js`). Ved næste "Afslut sæson" genindplaceres tilmeldte parkerede hold desuden af `unparkSignedUpTeams` (`managerParking.js:331`).
 - **Status 26/9:** on (ejer: parkering ved S4 = ja). Tørkørslen (`parkingDryRun.js`) køres af ejeren før "Afslut sæson"; klassifikatoren blokerer Claudes prod-scripts.
 
 ### Trin 6 (H10a): Bestyrelses-backfill (#4857)

@@ -6,6 +6,25 @@ import { STARTER_SQUAD, prepareComebackStarterRiders } from "./starterSquadAlloc
 /** @typedef {{ division: number, leagueDivisionId: number | null }} ComebackPlacement */
 
 /**
+ * Own senior riders before any starter fill (#8967: placement counts these too).
+ * At a season change (clearSignup=false) only contracts that reach the receiving
+ * season count, because the old contracts are released before the fill.
+ * @param {import("@supabase/supabase-js").SupabaseClient} supabase
+ * @param {{ teamId: string, seasonNumber: number, clearSignup?: boolean }} args
+ * @returns {Promise<number>}
+ */
+export async function countComebackSeniorRiders(supabase, { teamId, seasonNumber, clearSignup = true }) {
+  const roster = supabase.from("riders")
+    .select("id", { count: "exact", head: true }).eq("team_id", teamId)
+    .is("pending_team_id", null).or(SENIOR_SQUAD_OR_FILTER).not("is_retired", "is", true);
+  const { count, error: countError } = await (clearSignup ? roster : roster.gte("contract_end_season", seasonNumber));
+  if (countError || count == null) {
+    throw new Error("comeback squad count: " + (countError?.message ?? "missing count"));
+  }
+  return count;
+}
+
+/**
  * @param {{
  *   supabase: import("@supabase/supabase-js").SupabaseClient,
  *   team: ComebackTeam,
@@ -16,14 +35,7 @@ import { STARTER_SQUAD, prepareComebackStarterRiders } from "./starterSquadAlloc
  * }} input
  */
 export async function fillComebackSquad({ supabase, team, season, returnedAt, placement = null, clearSignup = true }) {
-  const roster = supabase.from("riders")
-    .select("id", { count: "exact", head: true }).eq("team_id", team.id)
-    .is("pending_team_id", null).or(SENIOR_SQUAD_OR_FILTER).not("is_retired", "is", true);
-  // The receiving season is known before the old contracts are released.
-  const { count, error: countError } = await (clearSignup ? roster : roster.gte("contract_end_season", season.number));
-  if (countError || count == null) {
-    throw new Error("comeback squad count: " + (countError?.message ?? "missing count"));
-  }
+  const count = await countComebackSeniorRiders(supabase, { teamId: team.id, seasonNumber: season.number, clearSignup });
 
   const births = count < STARTER_SQUAD.CORE_SIZE
     ? await prepareComebackStarterRiders(supabase, { teamId: team.id, seasonNumber: season.number, returnedAt })
