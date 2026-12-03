@@ -100,7 +100,7 @@ function PrognosisBar({ now, prog, height, dashed = false }) {
       {prog != null && (
         <div
           className={dashed
-            ? "absolute -top-[2px] -bottom-[2px] w-0 -translate-x-1/2 border-l-2 border-dashed border-cz-1"
+            ? "absolute -top-[5px] -bottom-[5px] w-0 -translate-x-1/2 border-l-2 border-dashed border-cz-1"
             : "absolute -top-[2px] -bottom-[2px] w-[2px] -translate-x-1/2 rounded-full bg-cz-1"}
           style={{ left: barPct(prog) }}
           data-prognosis-mark
