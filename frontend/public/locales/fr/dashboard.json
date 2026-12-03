@@ -529,7 +529,7 @@
     "dismissAria": "Masquer la carte du sondage"
   },
   "comeback": {
-    "beforeClick": "Revenez dans la ligue dès maintenant. Si vous avez moins de 8 coureurs seniors, des coureurs de départ peuvent compléter votre effectif jusqu’à 8 si votre club a de la place.",
+    "beforeClick": "Revenez dans la ligue dès maintenant. Votre équipe démarre dans une division fixée selon la meilleure division où elle a couru et son effectif. Aide, Divisions explique les règles. Si vous avez moins de 8 coureurs seniors, des coureurs de départ peuvent compléter votre effectif jusqu’à 8 si votre club a de la place.",
     "welcomeTitle": "Bon retour",
     "divisionTitle": "Division {division}",
     "divisionBody": "Votre équipe est de retour dans la ligue.",

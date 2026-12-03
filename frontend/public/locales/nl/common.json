@@ -55,7 +55,7 @@
     "balance": "Saldo",
     "balanceTooltip": "Je beschikbare saldo is wat je kunt uitgeven na aftrek van het bedrag dat vastzit in je winnende biedingen en actieve automatische biedingen.",
     "division": "Divisie {division}",
-    "divisionTooltip": "Jouw competitieniveau. Divisie 1 is het hoogste niveau, Divisie 4 het instapniveau.",
+    "divisionTooltip": "Jouw competitieniveau. Divisie 1 is het hoogste niveau, Divisie 4 het laagste.",
     "onlineNow": "{count} nu online",
     "joinDiscord": "Join Discord"
   },

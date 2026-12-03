@@ -1,9 +1,4 @@
 {
-  "../backend/lib/academyGenerator.js": {
-    "TS1127": 2,
-    "TS2322": 1,
-    "TS2345": 2
-  },
   "../backend/lib/academyGraduation.js": {
     "TS18046": 4,
     "TS18047": 1,
@@ -11,14 +6,6 @@
     "TS2339": 50,
     "TS2353": 3,
     "TS2741": 1,
-    "TS8032": 1
-  },
-  "../backend/lib/academyIntake.js": {
-    "TS1127": 1,
-    "TS2322": 2,
-    "TS2339": 12,
-    "TS2353": 3,
-    "TS2739": 1,
     "TS8032": 1
   },
   "../backend/lib/activeSeasonLookup.js": {
@@ -45,9 +32,6 @@
   },
   "../backend/lib/auctionEngine.js": {
     "TS2339": 4
-  },
-  "../backend/lib/availableBalance.js": {
-    "TS2339": 3
   },
   "../backend/lib/backfillCores.js": {
     "TS18048": 6,
@@ -134,24 +118,6 @@
   },
   "../backend/lib/boardTestMode.js": {
     "TS2339": 4
-  },
-  "../backend/lib/calendarActivationRaceDays.js": {
-    "TS2322": 3,
-    "TS2367": 1
-  },
-  "../backend/lib/calendarCompositionTargets.js": {
-    "TS2339": 5,
-    "TS2741": 2
-  },
-  "../backend/lib/calendarPlanningWindow.js": {
-    "TS2322": 3,
-    "TS2339": 1,
-    "TS2741": 1
-  },
-  "../backend/lib/calendarRaceDayTargets.js": {
-    "TS2322": 2,
-    "TS2741": 1,
-    "TS4104": 1
   },
   "../backend/lib/contractOfferEligibility.js": {
     "TS2739": 1
@@ -261,9 +227,6 @@
   "../backend/lib/marketUtils.js": {
     "TS2339": 1
   },
-  "../backend/lib/midSeasonSponsor.js": {
-    "TS2339": 6
-  },
   "../backend/lib/newAccountGates.js": {
     "TS2339": 1
   },
@@ -291,10 +254,6 @@
     "TS2322": 1,
     "TS2339": 1,
     "TS2741": 1
-  },
-  "../backend/lib/raceCalendarLanePacker.js": {
-    "TS2339": 4,
-    "TS2345": 6
   },
   "../backend/lib/raceClassifications.js": {
     "TS2339": 2,
@@ -343,16 +302,6 @@
     "TS18047": 1,
     "TS2339": 2,
     "TS2538": 1
-  },
-  "../backend/lib/raceRouteRealismDraw.js": {
-    "TS18046": 1,
-    "TS18047": 4,
-    "TS2322": 1,
-    "TS2339": 16,
-    "TS2345": 1,
-    "TS2353": 2,
-    "TS2739": 1,
-    "TS2741": 1
   },
   "../backend/lib/raceSimulator.js": {
     "TS2322": 2,
@@ -427,24 +376,12 @@
     "TS2322": 1,
     "TS2538": 2
   },
-  "../backend/lib/s5BenchmarkGate.js": {
-    "TS1131": 1,
-    "TS2339": 20,
-    "TS2345": 1
-  },
-  "../backend/lib/s5TierTerrainQuota.js": {
-    "TS2339": 3
-  },
   "../backend/lib/seasonDevelopmentLoad.js": {
     "TS2322": 2
   },
   "../backend/lib/seasonLookup.js": {
     "TS2339": 1,
     "TS2739": 2
-  },
-  "../backend/lib/seasonPhaseProfiles.js": {
-    "TS18047": 1,
-    "TS2345": 1
   },
   "../backend/lib/seasonTransitionBoundary.js": {
     "TS2339": 5,
@@ -467,11 +404,6 @@
     "TS2339": 13,
     "TS2739": 1
   },
-  "../backend/lib/squadCalendarPacker.js": {
-    "TS2322": 3,
-    "TS2345": 3,
-    "TS2739": 1
-  },
   "../backend/lib/squadEnforcement.js": {
     "TS18046": 1,
     "TS2554": 2
@@ -489,9 +421,6 @@
     "TS2339": 3,
     "TS2345": 1,
     "TS8032": 2
-  },
-  "../backend/lib/stageOrderMetrics.js": {
-    "TS2339": 1
   },
   "../backend/lib/stageRaceTransferDefer.js": {
     "TS2322": 1,
@@ -511,38 +440,12 @@
     "TS2339": 13,
     "TS2345": 2
   },
-  "../backend/lib/teamProfileEngine.js": {
-    "TS18048": 2,
-    "TS2322": 1,
-    "TS2339": 35,
-    "TS2353": 5,
-    "TS2532": 3,
-    "TS2739": 1
-  },
-  "../backend/lib/tierCalendarGuarantees.js": {
-    "TS2339": 4,
-    "TS2739": 1
-  },
-  "../backend/lib/tierCalendarMaterializer.js": {
-    "TS18046": 4,
-    "TS18047": 8,
-    "TS2322": 12,
-    "TS2339": 87,
-    "TS2345": 4,
-    "TS2353": 9,
-    "TS2554": 7,
-    "TS2739": 3,
-    "TS2741": 1
-  },
   "../backend/lib/tierRaceSelection.js": {
     "TS18048": 1,
     "TS2322": 2,
     "TS2339": 4,
     "TS2345": 5,
     "TS2739": 1
-  },
-  "../backend/lib/tierUniformFillerTilt.js": {
-    "TS2741": 1
   },
   "../backend/lib/training.js": {
     "TS2322": 1,
@@ -565,21 +468,6 @@
   },
   "../backend/lib/wageDeductionConfig.js": {
     "TS2339": 2
-  },
-  "../backend/lib/youthMarket.js": {
-    "TS1127": 3,
-    "TS18047": 1,
-    "TS2339": 5,
-    "TS2741": 1
-  },
-  "../backend/lib/youthPoolAssignment.js": {
-    "TS18047": 2,
-    "TS2339": 11,
-    "TS2345": 2,
-    "TS2353": 2,
-    "TS2532": 1,
-    "TS2561": 1,
-    "TS2739": 1
   },
   "src/App.jsx": {
     "TS18047": 2,

@@ -55,7 +55,7 @@
     "balance": "Balance",
     "balanceTooltip": "Your available balance is what you can spend after allowing for leading bids and active automatic bids.",
     "division": "Division {division}",
-    "divisionTooltip": "Your league tier. Division 1 is the top tier, Division 4 the entry tier.",
+    "divisionTooltip": "Your league tier. Division 1 is the top tier, Division 4 the bottom tier.",
     "onlineNow": "{count} online now",
     "joinDiscord": "Join Discord"
   },

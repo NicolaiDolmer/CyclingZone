@@ -13,6 +13,7 @@
 // Layout.jsx (nav-prikken) + RoadmapPage.jsx (prikken på det enkelte punkt).
 
 import { markSeen, SEEN_MARKER_LOCAL_KEYS } from "./seenMarkers6515.ts";
+import { readFlooredMarker } from "./accountFloor8968.ts";
 
 // #6515: nøglen bor nu i seenMarkers6515.ts (uændret værdi).
 export const LAST_SEEN_KEY = SEEN_MARKER_LOCAL_KEYS.roadmap; // "cz_roadmap_last_seen"
@@ -64,7 +65,8 @@ export function latestRoadmapCreatedAt(
 
 export function readLastSeenRoadmap(): string | null {
   try {
-    return localStorage.getItem(LAST_SEEN_KEY);
+    // #8968: kontoens oprettelse er et gulv — alt fra før regnes som læst.
+    return readFlooredMarker("roadmap", localStorage.getItem(LAST_SEEN_KEY));
   } catch {
     return null;
   }
