@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.566",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "Jersey hunt: sprint points and KOM points",
+        "body": "The first step has two more lines: Go in the break + sprint points and Go in the break + KOM points. He tries to make the break and goes for the points from there. KOM points only count in a break, never from the bunch."
+      },
+      "da": {
+        "title": "Trøjejagt: Hent point og Hent bjergpoint",
+        "body": "På første trin står to linjer mere: Gå i udbrud + Hent point og Gå i udbrud + Hent bjergpoint. Han prøver at komme med i udbruddet og kører om pointene derfra. Bjergpoint tæller kun i et udbrud, aldrig fra feltet."
+      },
+      "refs": [
+        9032
+      ]
+    }
+  ]
+},
+{
   "version": "7.565",
   "date": "2026-12-03",
   "changes": [
