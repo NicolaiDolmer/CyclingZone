@@ -42,6 +42,10 @@
       "contractExpiring": "EXP",
       "listed": "ANN",
       "junior": "JUN"
+    },
+    "text": {
+      "auction": "Aux enchères",
+      "auction_short": "Enchères"
     }
   },
   "page": {

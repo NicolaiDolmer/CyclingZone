@@ -170,6 +170,7 @@
     "parsedPreview": "= {amount} CZ$"
   },
   "table": {
+    "sortable": "Kan sorteres",
     "fullTable": "Fuld tabel",
     "columnsLabel": "Vælg kolonner",
     "moreRight": "Flere kolonner til højre",

@@ -170,6 +170,7 @@
     "parsedPreview": "= {amount} CZ$"
   },
   "table": {
+    "sortable": "Sortable",
     "fullTable": "Full table",
     "columnsLabel": "Choose columns",
     "moreRight": "More columns to the right",
