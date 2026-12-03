@@ -8,11 +8,11 @@
       "area": "interface",
       "en": {
         "title": "Scouting reports show potential per rider type",
-        "body": "For riders on other teams and free agents, the scouting report now shows his potential in each rider type: how far he can go if he develops fully. It is built on your scout's estimate, not on his recent training, so a free agent from an inactive team gets a full list too. Your own riders keep the projection per type. When there is too little training on your team to measure, I show his potential per type until there is. No type number can be higher than his potential."
+        "body": "For riders on other teams and free agents, the scouting report now shows his potential in each rider type: how far he can go if he develops fully. It is built on your scout's estimate, not on his recent training. A free agent from an inactive team used to show no list. He now gets his potential per type too, and the note about the missing projection is gone. Your own riders keep the projection per type. When there is too little training on your team to measure, I show his potential per type until there is. No type number can be higher than his potential."
       },
       "da": {
         "title": "Scoutingrapporter viser potentiale pr. ryttertype",
-        "body": "For ryttere på andre hold og frie ryttere viser scoutingrapporten nu hans potentiale i hver ryttertype: hvor langt han kan nå, hvis han udvikler sig fuldt. Det bygger på din spejders skøn, ikke på hans seneste træning, så en fri rytter fra et inaktivt hold også får en hel liste. Dine egne ryttere beholder prognosen pr. type. Er der for lidt træning på dit hold at måle på, viser jeg hans potentiale pr. type, indtil der er. Intet typetal kan være højere end hans potentiale."
+        "body": "For ryttere på andre hold og frie ryttere viser scoutingrapporten nu hans potentiale i hver ryttertype: hvor langt han kan nå, hvis han udvikler sig fuldt. Det bygger på din spejders skøn, ikke på hans seneste træning. En fri rytter fra et inaktivt hold viste før ingen liste. Nu får han også sit potentiale pr. type, og noten om den manglende prognose er væk. Dine egne ryttere beholder prognosen pr. type. Er der for lidt træning på dit hold at måle på, viser jeg hans potentiale pr. type, indtil der er. Intet typetal kan være højere end hans potentiale."
       },
       "refs": [
         9106
@@ -26,11 +26,11 @@
       "area": "interface",
       "en": {
         "title": "Clearer Scout button and certainty word",
-        "body": "On the rider profile, the Scout again button only shows when you can use it right now. It is gone when the rider is fully scouted, and it never shows a counter like 3/3. An unscouted rider still shows Scout. On the Scouting tab, the verdict chip now shows the same certainty word as the estimate: Uncertain, Fair or Confident."
+        "body": "On the rider profile, the Scout again button only shows when you can use it right now. It is gone when the rider is fully scouted, and it never shows a counter like 3/3. An unscouted rider still shows Scout. On the Scouting tab, the verdict chip now shows the same certainty word as the estimate: Uncertain, Fair or Confident. The verdict card no longer shows a potential range or a scouting level like 2/3."
       },
       "da": {
         "title": "Tydeligere Scout-knap og sikkerhedsord",
-        "body": "På rytterprofilen står Scout igen kun, når du kan bruge den lige nu. Knappen er væk, når rytteren er fuldt scoutet, og den viser aldrig en tæller som 3/3. En uscoutet rytter viser stadig Scout. På Scouting-fanen viser dommens mærkat nu samme sikkerhedsord som skønnet: Usikker, Rimelig eller Sikker."
+        "body": "På rytterprofilen står Scout igen kun, når du kan bruge den lige nu. Knappen er væk, når rytteren er fuldt scoutet, og den viser aldrig en tæller som 3/3. En uscoutet rytter viser stadig Scout. På Scouting-fanen viser dommens mærkat nu samme sikkerhedsord som skønnet: Usikker, Rimelig eller Sikker. Dommens kort viser ikke længere et potentialeinterval eller et scoutingniveau som 2/3."
       },
       "refs": [
         9106

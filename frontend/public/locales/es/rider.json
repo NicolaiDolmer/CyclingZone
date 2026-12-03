@@ -373,7 +373,6 @@
       "confidenceTitle_medium": "Tu ojeador ha informado más de una vez, pero no de todo lo que puede. Vuelve a ojearlo para completar la lectura.",
       "confidenceTitle_low": "Solo una primera lectura. Vuelve a ojearlo antes de actuar con ella.",
       "verdictIsRead": "Esta es la lectura de tu ojeador, no un hecho. Se basa en su nivel proyectado, así que el ojeador de otro mánager puede llegar a una conclusión distinta sobre el mismo ciclista.",
-      "verdictTextNoLoft": "Con el entrenamiento adecuado lo veo llegando a {progLo}-{progHi}, pero exige un enfoque dedicado todo el camino.",
       "factor_age_upside": "Lo bastante joven como para tener temporadas de crecimiento por delante",
       "factor_ceiling_gap": "Diferencia clara entre el nivel de hoy y el que se proyecta que alcance",
       "factor_near_ceiling": "Ya está cerca de su nivel proyectado, queda poco por ganar",

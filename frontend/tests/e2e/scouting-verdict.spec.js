@@ -40,6 +40,11 @@ test("#3667/#9106 chippen viser sikkerhedsordet, aldrig tillid, og forklarer at 
   // Rettelsen: titlen skal pege på spejderens rating som det der styrer bredden.
   await expect(chip).toHaveAttribute("title", /spejders rating/i);
 
+  // #9106 (ejer 3/12, #6110): dom-kortet viser aldrig et potentiale-interval eller et niveau "x/y".
+  const verdictCard = page.locator('[data-testid="scouting-verdict-card"]');
+  await expect(verdictCard).toBeVisible();
+  expect(await verdictCard.innerText()).not.toMatch(/\d+\s*[–-]\s*\d+|\d+\s*\/\s*\d+/);
+
   // Dommen står ikke længere som en kendsgerning.
   await expect(page.getByText(/ikke en kendsgerning/i)).toBeVisible();
 

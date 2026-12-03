@@ -373,7 +373,6 @@
       "confidenceTitle_medium": "Your scout has reported more than once, but not everything he can. Scout again to complete the read.",
       "confidenceTitle_low": "A first read only. Scout again before you act on it.",
       "verdictIsRead": "This is your scout's read, not a fact. It is built on his projected level, so another manager's scout can reach a different conclusion about the same rider.",
-      "verdictTextNoLoft": "With the right training I see him landing at {progLo}-{progHi}, but it takes dedicated focus all the way.",
       "factor_age_upside": "Young enough to have seasons of growth ahead",
       "factor_ceiling_gap": "Clear gap between today's level and where he's projected to land",
       "factor_near_ceiling": "Already close to his projected level, little left to gain",

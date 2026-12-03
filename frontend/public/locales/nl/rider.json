@@ -373,7 +373,6 @@
       "confidenceTitle_medium": "Je scout heeft meer dan eens gerapporteerd, maar niet alles wat hij kan. Scout opnieuw om de inschatting compleet te maken.",
       "confidenceTitle_low": "Alleen een eerste inschatting. Scout opnieuw voordat je erop handelt.",
       "verdictIsRead": "Dit is de inschatting van je scout, geen feit. Ze is gebouwd op zijn verwachte niveau, dus de scout van een andere manager kan over dezelfde renner tot een andere conclusie komen.",
-      "verdictTextNoLoft": "Met de juiste training zie ik hem uitkomen op {progLo}-{progHi}, maar dat vraagt de hele weg gerichte focus.",
       "factor_age_upside": "Jong genoeg om nog seizoenen van groei voor zich te hebben",
       "factor_ceiling_gap": "Duidelijk verschil tussen het niveau van vandaag en waar hij naar verwachting uitkomt",
       "factor_near_ceiling": "Zit al dicht bij zijn verwachte niveau, er valt weinig meer te winnen",
