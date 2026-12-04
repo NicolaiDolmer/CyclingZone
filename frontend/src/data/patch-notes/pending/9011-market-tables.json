@@ -8,11 +8,11 @@
       "area": "market",
       "en": {
         "title": "Transfers and Auctions use the rider database table",
-        "body": "The Market tab and Auctions now use the same table as the rider database: one title line, all 15 abilities, Rating and Potential. On a computer the bid block stays on the right while you scroll. On a phone, ··· opens a sheet where you bid or send an offer. My bids and Hide outbid are now quick filters."
+        "body": "The Market tab and Auctions now use the same table as the rider database: one title line, all 15 abilities, Rating and Potential. On a computer the bid block stays on the right while you scroll. On a phone, ··· opens a sheet where you bid or send an offer. My bids and Hide outbid are now quick filters. You can set an auto-bid straight from the auction row, and your auto-bid limit shows in the list. When a seller has an auto-accept price, you see it next to the asking price before you buy."
       },
       "da": {
         "title": "Transfers og Auktioner bruger rytterdatabasens tabel",
-        "body": "Fanen Marked og Auktioner bruger nu samme tabel som rytterdatabasen: én titellinje, alle 15 evner, Rating og Potentiale. På computeren bliver byd-blokken stående til højre, mens du scroller. På telefonen åbner ··· et ark, hvor du byder eller sender et tilbud. Mine bud og Skjul overbudte er nu hurtige filtre."
+        "body": "Fanen Marked og Auktioner bruger nu samme tabel som rytterdatabasen: én titellinje, alle 15 evner, Rating og Potentiale. På computeren bliver byd-blokken stående til højre, mens du scroller. På telefonen åbner ··· et ark, hvor du byder eller sender et tilbud. Mine bud og Skjul overbudte er nu hurtige filtre. Du kan sætte autobud direkte fra auktionens række, og dit autobud-loft står i listen. Har sælgeren en auto-pris, ser du den ved udbudsprisen, før du køber."
       },
       "refs": [
         9011

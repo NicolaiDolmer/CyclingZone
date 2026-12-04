@@ -47,7 +47,7 @@ import ValueDeltaBadge from "../components/rider/ValueDeltaBadge";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 import { DataTable, MoreIcon } from "../components/ui";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
-import SavedFiltersBar from "../components/rider/SavedFiltersBar.jsx";
+import SavedFilters from "../components/filters/SavedFilters.tsx";
 import { riderOverallRating } from "../lib/riderRating";
 import { useScouting } from "../lib/useScouting.js";
 import useStatsToggle from "../lib/useStatsToggle";
@@ -131,6 +131,7 @@ function MarketSortControl({ sort, sortDir, onSort, statCols, t }) {
     { key: "seller", label: t("marketRow.seller") },
     { key: "age", label: t("marketRow.age") },
     { key: "listed", label: t("marketRow.listed") },
+    { key: "rating", label: t("marketRow.rating") },
     { key: "value", label: t("marketRow.value") },
     { key: "salary", label: t("marketRow.salary") },
     { key: "price", label: t("marketRow.price") },
@@ -1252,7 +1253,7 @@ export default function TransfersPage() {
   const marketAbilityCols = useAbilityColumns(marketStats);
   // Telefonens listevalg i titellinjen ("Alle opslag ▾", wireframe 02b punkt 1).
   const [marketList, setMarketList] = useState("all");
-  // Gemte filtre gemmes pr. bruger (SavedFiltersBar).
+  // Gemte filtre gemmes på kontoen (SavedFilters, #9116).
   const [userId, setUserId] = useState(/** @type {string | null} */ (null));
   useEffect(() => {
     let current = true;
@@ -1607,7 +1608,13 @@ export default function TransfersPage() {
       sticky: true,
       sortKey: "rider",
       render: (l) => marketNameCell(l),
-      subline: (l) => (l.seller?.id === myTeamId ? t("marketRow.ownListing") : null),
+      // Telefon: markeringsfeltet står i underlinjen ved "Dit opslag", så
+      // rytterens fulde navn har hele cellens bredde (ejer 4/12).
+      subline: (l) => (l.seller?.id === myTeamId
+        ? (isMobile
+          ? <span className="inline-flex items-center gap-1.5">{listingSelectBox(l)}{t("marketRow.ownListing")}</span>
+          : t("marketRow.ownListing"))
+        : null),
     },
     {
       key: "seller",
@@ -1691,6 +1698,13 @@ export default function TransfersPage() {
             short={isMobile}
             className="whitespace-nowrap text-3xs"
           />
+          {/* Ejer 4/12: auto-accept skal kunne ses, når man vil købe. Kun for
+              køberen og kun når serveren har sendt auto-prisen (#8016). */}
+          {autoAccept && l.seller?.id !== myTeamId && Number(l.auto_accept_price) > 0 && (
+            <span className="whitespace-nowrap text-3xs font-medium text-cz-accent-t" data-testid={`market-auto-price-${l.id}`}>
+              {t("autoAccept.autoPrice")} {formatNumber(Number(l.auto_accept_price))}
+            </span>
+          )}
         </span>
       ),
     },
@@ -1741,25 +1755,31 @@ export default function TransfersPage() {
     const rider = l.rider;
     return (
       <>
-        {/* #2451: egne opslag kan markeres til bulk-prisredigering. */}
-        {isOwn && (
-          <input
-            type="checkbox"
-            data-testid={`bulk-select-${l.id}`}
-            aria-label={t("marketRow.selectAria", { riderName: marketRiderName(l) })}
-            checked={selectedListingIds.has(l.id)}
-            onChange={() => toggleListingSelection(l.id)}
-            className="h-[18px] w-[18px] min-w-[18px] flex-none cursor-pointer accent-cz-accent"
-          />
-        )}
+        {/* #2451: egne opslag kan markeres til bulk-prisredigering. Telefon:
+            feltet står i underlinjen (se navnekolonnens subline). */}
+        {isOwn && !isMobile && listingSelectBox(l)}
         <RiderNameCell
           id={rider?.id}
           firstname={rider?.firstname}
           lastname={rider?.lastname}
           stopPropagation
+          wrap={isMobile}
           className="text-cz-1 transition-colors hover:text-cz-accent-t"
         />
       </>
+    );
+  }
+
+  function listingSelectBox(l) {
+    return (
+      <input
+        type="checkbox"
+        data-testid={`bulk-select-${l.id}`}
+        aria-label={t("marketRow.selectAria", { riderName: marketRiderName(l) })}
+        checked={selectedListingIds.has(l.id)}
+        onChange={() => toggleListingSelection(l.id)}
+        className="h-[18px] w-[18px] min-w-[18px] flex-none cursor-pointer accent-cz-accent"
+      />
     );
   }
 
@@ -2099,10 +2119,11 @@ export default function TransfersPage() {
                     }]}
                     saved={{
                       children: (
-                        <SavedFiltersBar
+                        <SavedFilters
                           userId={userId}
                           teamId={myTeamId}
                           filters={riderFilters.filters}
+                          defaults={DEFAULT_FILTERS}
                           onApply={(saved) => riderFilters.setFilters({ ...DEFAULT_FILTERS, ...saved })}
                         />
                       ),
@@ -2154,7 +2175,7 @@ export default function TransfersPage() {
                     <span>{t("marketRow.countLine", { shown: filteredListings.length, total: listings.length })}</span>
                     {/* #2451: "Markér alle" er en stille kontrol, kun når der er egne opslag blandt de viste. */}
                     {selectedListingIds.size === 0 && myVisibleListings.length > 0 && (
-                      <button type="button" onClick={selectAllVisibleMine} className="min-h-11 text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline sm:min-h-0">
+                      <button type="button" data-testid="market-select-all" onClick={selectAllVisibleMine} className="min-h-11 text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline sm:min-h-0">
                         {t("bulkPrice.selectAllVisible", { count: myVisibleListings.length })}
                       </button>
                     )}

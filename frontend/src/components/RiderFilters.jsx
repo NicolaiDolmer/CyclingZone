@@ -628,6 +628,20 @@ export default function RiderFilters({
           children: (
             <div className="flex flex-col gap-4">
               {sheetExtra}
+              {/* Land og ryttertype står i filterarket, når de ikke står i
+                  linjen (Auktioner; telefonens listevalg på Transfers). */}
+              {!landRoleInLine && (
+                <>
+                  <div>
+                    <label className={labelClass()}>{t("fields.country")}</label>
+                    {countrySelect}
+                  </div>
+                  <div>
+                    <label className={labelClass()}>{typeFilterLabel}</label>
+                    {typeSelect}
+                  </div>
+                </>
+              )}
               <div>
                 <label className={labelClass()}>{tTypes("bestRole.label")}</label>
                 {bestRoleSelect}

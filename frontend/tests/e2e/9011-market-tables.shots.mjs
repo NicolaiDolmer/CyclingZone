@@ -54,7 +54,8 @@ const now = Date.now();
 const hrs = (h) => new Date(now + h * 3600000).toISOString();
 const LISTINGS = [
   { id: "l9011-a", rider: R.a, asking_price: 1250000, seller: RIVAL, created_at: hrs(-30) },
-  { id: "l9011-b", rider: R.b, asking_price: 1100000, seller: RIVAL2, created_at: hrs(-50) },
+  // Auto-accept (#8016): køberen ser auto-prisen (ejer 4/12).
+  { id: "l9011-b", rider: R.b, asking_price: 1100000, auto_accept_price: 1000000, seller: RIVAL2, created_at: hrs(-50) },
   { id: "l9011-c", rider: R.c, asking_price: 600000, seller: RIVAL, created_at: hrs(-8) },
   { id: "l9011-d", rider: R.d, asking_price: 720000, seller: { id: TEST_TEAM.id, name: TEST_TEAM.name }, created_at: hrs(-3) },
 ];
@@ -86,7 +87,11 @@ async function install(page) {
     if (url.includes("status=eq.completed")) return ok(route, []);
     return ok(route, AUCTIONS);
   });
-  await page.route("**/api/feature-flags*", (route) => ok(route, { potential_estimate_display: true }));
+  const flags = { potential_estimate_display: true, auto_accept_enabled: true };
+  await page.route("**/api/feature-flags*", (route) => ok(route, { ...flags, flags }));
+  await page.route("**/api/market/auto-accept-config", (route) => ok(route, { weekday_open_hour: 0, weekday_close_hour: 24, weekend_open_hour: 0, weekend_close_hour: 24 }));
+  // Eget autobud på Tobias Lund (ejer 4/12: autobud skal være let at se og sætte).
+  await page.route("**/rest/v1/auction_proxy_bids*", (route) => ok(route, [{ auction_id: "a9011-a", max_amount: 1600000 }]));
   await page.route("**/api/scouting/estimates", (route) => {
     let ids = [];
     try { ids = JSON.parse(route.request().postData() || "{}").riderIds || []; } catch { /* tom */ }
@@ -132,7 +137,7 @@ async function frame(page, boxes) {
   }, boxes);
 }
 
-async function shoot(browser, { path, width, height, name, frames, afterLoad }) {
+async function shoot(browser, { path, width, height, name, frames, afterLoad, crops }) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: "da-DK" });
   const page = await context.newPage();
   await page.addInitScript(() => {
@@ -150,6 +155,21 @@ async function shoot(browser, { path, width, height, name, frames, afterLoad }) 
   const file = resolve(OUT, `9011-${MODE}-${name}-${width}.png`);
   await page.screenshot({ path: file, fullPage: false });
   console.log(file);
+  // Udsnit pr. afvigelse (ejer 4/12: ét spørgsmål ad gangen, hvert med sit billede).
+  for (const c of crops ?? []) {
+    const box = await page.evaluate(({ selector, pad }) => {
+      const nodes = [...document.querySelectorAll(selector)].filter((n) => n.getBoundingClientRect().width > 0);
+      if (nodes.length === 0) return null;
+      const rs = nodes.map((n) => n.getBoundingClientRect());
+      const x = Math.max(0, Math.min(...rs.map((r) => r.left)) - pad), y = Math.max(0, Math.min(...rs.map((r) => r.top)) - pad);
+      return { x, y, width: Math.min(innerWidth - x, Math.max(...rs.map((r) => r.right)) - x + pad), height: Math.min(innerHeight - y, Math.max(...rs.map((r) => r.bottom)) - y + pad) };
+    }, { selector: c.selector, pad: c.pad ?? 28 });
+    if (!box) { console.log(`MISSING crop ${c.name}`); continue; }
+    const cropFile = resolve(OUT, "afvigelser", `9011-${c.name}.png`);
+    mkdirSync(dirname(cropFile), { recursive: true });
+    await page.screenshot({ path: cropFile, clip: box });
+    console.log(cropFile);
+  }
   await context.close();
 }
 
@@ -157,27 +177,48 @@ const browser = await chromium.launch();
 const desktop = { width: 1440, height: 900 };
 const phone = { width: 390, height: 844 };
 const after = MODE === "after";
+const openFirst = (sel, n = 0) => async (page) => { await page.locator(sel).nth(n).evaluate((el) => el.click()); await page.waitForTimeout(600); };
 
 await shoot(browser, {
   ...desktop, name: "transfers", path: "/transfers?tab=market",
   frames: after
     ? [
       { selector: "[data-testid='table-title-bar']", label: "Én titellinje" },
+      { selector: "[data-testid^='market-auto-price-']", label: "Auto-pris synlig for køber", all: true },
       { selector: "table[data-sortable] thead th:nth-last-child(-n+16)", label: "15 evner + handling", all: true },
     ]
     : [{ selector: "main table", label: "Gammel tabel" }],
+  crops: after ? [
+    { name: "afv-13-marker-alle-i-taellelinjen", selector: "[data-testid='market-select-all']", pad: 60 },
+  ] : [],
 });
 await shoot(browser, {
   ...phone, name: "transfers", path: "/transfers?tab=market",
   frames: after
-    ? [{ selector: "[data-testid='table-chip-row']", label: "Chips" }, { selector: "[data-testid^='market-more-']", label: "···", all: true }]
+    ? [
+      { selector: "[data-testid='table-chip-row']", label: "Chips" },
+      { selector: "main table tbody tr:first-child td:nth-child(2)", label: "Fuldt navn" },
+      { selector: "[data-testid^='market-auto-price-']", label: "Auto-pris", all: true },
+      { selector: "[data-testid^='market-more-']", label: "···", all: true },
+    ]
     : [{ selector: "main table", label: "Gammel tabel" }],
+  crops: after ? [
+    { name: "afv-03-chips-skjules-ikke-ved-scroll", selector: "[data-testid='table-chip-row']" },
+    { name: "afv-04-nation-som-flagkolonne", selector: "main table tbody tr:nth-child(-n+2) td:nth-child(-n+2)" },
+    { name: "afv-08-kompakt-scout-igen-lup", selector: "main table tbody tr:nth-child(3)" },
+  ] : [],
 });
 if (after) {
   await shoot(browser, {
     ...phone, name: "transfers-sheet", path: "/transfers?tab=market",
-    afterLoad: async (page) => { await page.locator("[data-testid^='market-more-']").first().click(); await page.waitForTimeout(400); },
-    frames: [{ selector: "[data-testid='market-listing-sheet']", label: "Bundark" }],
+    afterLoad: openFirst("[data-testid^='market-more-']", 3),
+    frames: [{ selector: "[data-testid='market-listing-sheet']", label: "Bundark: auto-pris for køber" }],
+  });
+  await shoot(browser, {
+    ...phone, name: "transfers-filtersheet", path: "/transfers?tab=market",
+    afterLoad: openFirst("[data-testid='table-chip-row'] button", 0),
+    frames: [{ selector: "[role='dialog']", label: "Filtre: sortering, land, type" }],
+    crops: [{ name: "afv-14-sortering-i-filterarket-telefon", selector: "[role='dialog']", pad: 0 }],
   });
 }
 await shoot(browser, {
@@ -185,21 +226,43 @@ await shoot(browser, {
   frames: after
     ? [
       { selector: "[data-testid='auction-toggle-wishlist'], [data-testid='auction-toggle-hide-outbid']", label: "Ønskeliste · Mine bud · Skjul overbudte", all: true },
-      { selector: "table[data-sortable] thead th:last-child, table[data-sortable] tbody td:last-child", label: "Fast byd-blok", all: true },
+      { selector: "table[data-sortable] thead th:last-child, table[data-sortable] tbody td:last-child", label: "Byd-blok: + Autobud, autobud-status, afvigelse", all: true },
     ]
     : [{ selector: ".auction-bid-cell", label: "Gammel byd-kolonne", all: true }],
+  crops: after ? [
+    { name: "afv-01-byd-blok-autobud-og-mere", selector: "table[data-sortable] tbody tr:nth-child(-n+2) td:last-child" },
+    { name: "afv-02-maerker-under-navnet", selector: "table[data-sortable] tbody tr:nth-child(-n+3) td:nth-child(-n+2)" },
+    { name: "afv-06-skjul-overbudte-chip", selector: "[data-testid='auction-toggle-wishlist'], [data-testid='auction-toggle-hide-outbid']" },
+  ] : [],
 });
 await shoot(browser, {
   ...phone, name: "auctions", path: "/auctions?tab=all",
   frames: after
-    ? [{ selector: "[data-testid='table-chip-row']", label: "Chips" }, { selector: "[data-testid^='auction-more-']", label: "···", all: true }]
+    ? [
+      { selector: "[data-testid='table-chip-row']", label: "Chips" },
+      { selector: "main table tbody tr td:nth-child(2)", label: "Fulde navne + fører", all: true },
+      { selector: "[data-testid^='auction-more-']", label: "···", all: true },
+    ]
     : [{ selector: "[data-auction-row]", label: "Gamle kort", all: true }],
+  crops: after ? [
+    { name: "afv-07-bud-paa-telefon-via-ark", selector: "main table tbody tr:nth-child(-n+2)" },
+    { name: "afv-12-sektioner-som-raekketoner", selector: "main table tbody tr:nth-child(-n+3)" },
+  ] : [],
 });
 if (after) {
   await shoot(browser, {
     ...phone, name: "auctions-sheet", path: "/auctions?tab=all",
-    afterLoad: async (page) => { await page.locator("[data-testid^='auction-more-']").nth(1).click(); await page.waitForTimeout(400); },
-    frames: [{ selector: "[data-testid='auction-sheet']", label: "Bundark" }],
+    afterLoad: openFirst("[data-testid^='auction-more-']", 0),
+    frames: [{ selector: "[data-testid='auction-sheet']", label: "Bundark: autobud under Byd, mærker, type, popularitet" }],
+    crops: [
+      { name: "afv-05-type-popularitet-kontrakt-i-arket", selector: "[data-testid='auction-sheet'] dl", pad: 12 },
+      { name: "afv-09-oenskeliste-stjerne-i-arket", selector: "[data-testid='auction-sheet'] > p:first-child", pad: 12 },
+    ],
+  });
+  await shoot(browser, {
+    ...desktop, name: "auctions-autobud", path: "/auctions?tab=all",
+    afterLoad: openFirst("[data-testid^='auction-proxy-']", 1),
+    frames: [{ selector: "[data-testid='auction-sheet-proxy']", label: "Autobud klar efter ét klik" }],
   });
 }
 await browser.close();
