@@ -1,0 +1,119 @@
+// #9153 · Venstremenuen bag sentence_case_8725: grupperne er lukket som
+// standard, gruppen man står i foldes ud og kan lukkes, Konto og hjælp kan
+// foldes, søgefeltet står bag en lup, og telefonens skuffe gentager ikke
+// bundbjælken. #9156: med et husket svar tegnes den nye menu straks, uden at
+// vente på /api/feature-flags (ingen hop fra gammel til ny menu).
+//
+// Kører i alle tre projekter: på computer er menuen den faste sidebar, på
+// telefon åbnes skuffen fra topbjælken.
+import { test, expect } from "./e2e-base.js";
+import { installNetworkMocks, login, stabilizePage, corsHeaders } from "./fixtures.js";
+
+async function mockSentenceCase(page, { delayMs = 0 } = {}) {
+  await page.route("**/api/feature-flags**", async (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+    if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+    return route.fulfill({
+      status: 200, contentType: "application/json", headers: corsHeaders(request),
+      body: JSON.stringify({ flags: { sentence_case_8725: true } }),
+    }).catch(() => {});
+  });
+}
+
+// Selve menuen for projektet: sidebaren på computer, skuffen på telefon.
+async function openMenu(page, isMobile) {
+  if (!isMobile) return page.locator("aside").first();
+  await page.getByRole("button", { name: /^Åbn menu/ }).click();
+  return page.locator("div.fixed.inset-0 aside");
+}
+
+function groupButton(menu, name) {
+  return menu.getByRole("button", { name: new RegExp(`^${name}`) });
+}
+
+test.describe("Venstremenuen klar til alle (#9153)", () => {
+  test.beforeEach(async ({ page }) => {
+    await stabilizePage(page);
+    await installNetworkMocks(page);
+    await mockSentenceCase(page);
+  });
+
+  test("grupperne er lukket, den aktive foldes ud og kan lukkes, Konto og hjælp kan foldes", async ({ page, isMobile }) => {
+    await login(page);
+    await expect(page.locator("html")).toHaveAttribute("data-sentence-case", "");
+    const menu = await openMenu(page, isMobile);
+
+    const klubhus = groupButton(menu, "Klubhus");
+    await expect(klubhus).toHaveAttribute("aria-expanded", "true");
+    await expect(groupButton(menu, "Marked")).toHaveAttribute("aria-expanded", "false");
+    await expect(groupButton(menu, "Resultater")).toHaveAttribute("aria-expanded", "false");
+    const konto = groupButton(menu, "Konto og hjælp");
+    await expect(konto).toHaveAttribute("aria-expanded", "false");
+    await expect(menu.getByRole("link", { name: "Hjælp", exact: true })).toHaveCount(0);
+
+    await klubhus.click();
+    await expect(klubhus).toHaveAttribute("aria-expanded", "false");
+    await expect(menu.getByRole("link", { name: /Daglig træning/ })).toHaveCount(0);
+
+    await konto.click();
+    await expect(konto).toHaveAttribute("aria-expanded", "true");
+    await expect(menu.getByRole("link", { name: "Hjælp", exact: true })).toBeVisible();
+  });
+
+  test("lupen åbner søgefeltet med fokus, og Escape lukker det igen", async ({ page, isMobile }) => {
+    await login(page);
+    const menu = await openMenu(page, isMobile);
+    await expect(menu.getByRole("searchbox")).toHaveCount(0);
+
+    const lupe = menu.getByRole("button", { name: "Åbn søgning" });
+    await lupe.click();
+    const field = menu.getByRole("searchbox");
+    await expect(field).toBeVisible();
+    await expect(field).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(menu.getByRole("searchbox")).toHaveCount(0);
+    await expect(lupe).toBeFocused();
+  });
+
+  test("telefonens skuffe gentager ikke bundbjælken; computeren viser alle punkter", async ({ page, isMobile }) => {
+    await login(page);
+    const menu = await openMenu(page, isMobile);
+    await expect(groupButton(menu, "Klubhus")).toHaveAttribute("aria-expanded", "true");
+    await expect(menu.getByRole("link", { name: /Forum/ })).toBeVisible();
+    // Dashboard og Indbakke står i bundbjælken på telefonen.
+    await expect(menu.getByRole("link", { name: "Dashboard", exact: true })).toHaveCount(isMobile ? 0 : 1);
+    await expect(menu.getByRole("link", { name: /^Indbakke/ })).toHaveCount(isMobile ? 0 : 1);
+  });
+});
+
+test.describe("Ingen hop ved indlæsning (#9156)", () => {
+  test("med husket svar står den nye menu, mens kontakternes svar stadig venter", async ({ page, isMobile }) => {
+    await stabilizePage(page);
+    await installNetworkMocks(page);
+    await login(page);
+    // Første besøg har husket svaret. Nu holdes kontakternes svar tilbage, til
+    // testen har set menuen: den nye menu må ikke vente på det.
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    let answered = false;
+    await page.route("**/api/feature-flags**", async (route) => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+      await gate;
+      answered = true;
+      return route.fulfill({
+        status: 200, contentType: "application/json", headers: corsHeaders(request),
+        body: JSON.stringify({ flags: { sentence_case_8725: true } }),
+      }).catch(() => {});
+    });
+    await page.addInitScript(() => window.localStorage.setItem("cz_sentence_case_8725", "1"));
+    await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+    const menu = await openMenu(page, isMobile);
+    await expect(menu.getByRole("button", { name: "Åbn søgning" })).toBeVisible();
+    expect(await page.locator("html").getAttribute("data-sentence-case")).toBe("");
+    expect(answered, "menuen stod, før kontakterne svarede").toBe(false);
+    release();
+  });
+});

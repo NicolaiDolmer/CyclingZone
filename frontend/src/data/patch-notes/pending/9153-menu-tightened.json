@@ -1,0 +1,24 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "sentence_case_8725",
+      "topic": "Menu",
+      "area": "interface",
+      "en": {
+        "title": "A tighter menu you can fold away",
+        "body": "Every menu group starts closed, also Clubhouse and Account and help, and you can close the group you are in. A closed group shows a dot or a number when something new is inside. Search sits behind the magnifier and opens when you tap it. The text is smaller with less space between headings and items, and stat labels like Team value are easier to read. On the phone the menu no longer repeats the buttons in the bottom bar, and it no longer jumps while the page loads."
+      },
+      "da": {
+        "title": "En strammere menu, du kan folde sammen",
+        "body": "Alle menuens grupper starter lukket, også Klubhus og Konto og hjælp, og du kan lukke den gruppe, du står i. En lukket gruppe viser en prik eller et tal, når der er nyt inde i den. Søgningen står bag luppen og åbner, når du trykker på den. Teksten er mindre med mindre luft mellem overskrifter og punkter, og stat-labels som Holdværdi er lettere at læse. På telefonen gentager menuen ikke længere knapperne i bundbjælken, og den hopper ikke længere, mens siden indlæses."
+      },
+      "refs": [
+        9153,
+        9156
+      ]
+    }
+  ]
+}

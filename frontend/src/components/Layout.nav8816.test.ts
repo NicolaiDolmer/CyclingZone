@@ -37,12 +37,8 @@ test("hvert fast menupunkt har et stroke-ikon fra spillets sæt", () => {
   assert.match(src, /YOUTH_SQUAD_PATHS\.includes\(to\)\) return JerseyIcon/);
 });
 
-test("menuens nye stil (15 px, ikoner, luft) står kun bag sentence:-varianten", () => {
-  assert.equal(
-    src.match(/const NAV_ITEM_TYPE_8816 = "([^"]+)"/)?.[1].split(" ").every((c: string) => c.startsWith("sentence:")),
-    true,
-  );
-  for (const name of ["NAV_GROUP_HEADER_8816", "NAV_GROUP_LABEL_8816"]) {
+test("menuens nye stil (13 px, ikoner, luft, 44 px på touch) står kun bag sentence:-varianten", () => {
+  for (const name of ["NAV_ITEM_TOUCH_9153", "NAV_GROUP_HEADER_8816", "NAV_GROUP_LABEL_8816"]) {
     const classes = src.match(new RegExp(`const ${name} = "([^"]+)"`))?.[1];
     assert.ok(classes, `${name} skal findes`);
     assert.ok(classes.split(" ").every((c: string) => c.startsWith("sentence:")), `${name} må kun bruge sentence:-klasser`);
