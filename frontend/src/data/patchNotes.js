@@ -1,5 +1,89 @@
 export const PATCHES = [
 {
+  "version": "7.584",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "A clearer Board page",
+        "body": "The vision now shows where you are, with finished seasons on one line you can open. The board plan says it applies this season. Each board member says why they are happy or unhappy, and the minutes no longer repeat the same quote."
+      },
+      "da": {
+        "title": "En tydeligere Bestyrelse-side",
+        "body": "Visionen viser nu, hvor du er, med afsluttede sæsoner på én linje, du kan folde ud. Bestyrelsesplanen siger, at den gælder denne sæson. Hvert bestyrelsesmedlem siger, hvorfor de er tilfredse eller utilfredse, og referatet gentager ikke længere samme citat."
+      },
+      "refs": [
+        7928
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Annual meeting",
+      "area": "board",
+      "en": {
+        "title": "Easier and harder show the new target",
+        "body": "At the annual meeting, the Easier and Harder buttons show the target you get. When less than a day is left, the deadline shows hours."
+      },
+      "da": {
+        "title": "Lettere og Sværere viser det nye mål",
+        "body": "På årsmødet viser knapperne Lettere og Sværere det mål, du får. Når der er under en dag tilbage, viser fristen timer."
+      },
+      "refs": [
+        7928
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sponsor offers",
+      "area": "economy",
+      "en": {
+        "title": "See where you stand on the sponsor goal",
+        "body": "A sponsor offer with a division goal now shows your place in the division right now."
+      },
+      "da": {
+        "title": "Se hvor du står på sponsorens mål",
+        "body": "Et sponsortilbud med et divisionsmål viser nu din placering i divisionen lige nu."
+      },
+      "refs": [
+        7928
+      ]
+    }
+  ]
+},
+{
+  "version": "7.583",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "Board plan instead of mandate",
+        "body": "The board's targets for the season are now called the board plan in notifications, on the Dashboard, in error messages and in the bonus offer. Help explains the board plan, the annual meeting and the four tabs on the Board page, and the help sections about the old 1-, 3- and 5-year plans are gone."
+      },
+      "da": {
+        "title": "Bestyrelsesplan i stedet for mandat",
+        "body": "Bestyrelsens mål for sæsonen hedder nu bestyrelsesplan i notifikationer, på Dashboard, i fejlbeskeder og i bonustilbuddet. Hjælp forklarer bestyrelsesplanen, årsmødet og de fire faner på Bestyrelse-siden, og hjælpeafsnittene om de gamle 1-, 3- og 5-årsplaner er væk."
+      },
+      "refs": [
+        7928
+      ]
+    }
+  ]
+},
+{
   "version": "7.582",
   "date": "2026-12-04",
   "changes": [
