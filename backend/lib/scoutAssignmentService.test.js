@@ -984,3 +984,20 @@ test("#3854 ON: getScoutState viser begge spejdere med eget loft og antal i gang
   assert.deepEqual(state.scouts.map((s) => [s.id, s.capacity, s.activeCount]), [["s-top", 2, 1], ["s-weak", 1, 1]]);
   assert.equal(state.scout.id, "s-top");
 });
+
+test("#3854 ON: kapløb om den valgte spejder → næste ledige spejder tager opgaven", async () => {
+  const db = twoScoutDb({ scoutPerStaff: "on" });
+  db.state.abilities[1].overall = 60; // s-top: kapacitet 1 (under 80)
+  const original = db.rpc.bind(db);
+  let raced = false;
+  db.rpc = (name, params) => {
+    if (name === "scout_assignment_insert_guarded_3854" && !raced) {
+      raced = true; // et samtidigt klik tog s-top's eneste plads
+      db.state.assignments.push({ id: "race-1", team_id: "team-1", status: "active", staff_id: "s-top" });
+    }
+    return original(name, params);
+  };
+  const result = await startTargetAssignment({ teamId: "team-1", riderId: "r1", seasonId: "season-1" }, db, NOW);
+  assert.equal(result.ok, true);
+  assert.equal(db.state.assignments.at(-1).staff_id, "s-weak");
+});

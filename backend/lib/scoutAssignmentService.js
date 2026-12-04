@@ -97,8 +97,8 @@ export async function loadScoutById(staffId, supabaseClient) {
 }
 
 // #3854 A2: spejderen bag rapporten om én rytter. Med kontakten tændt: den, der
-// lavede det seneste kig med kendt spejder (også efter fyring). Ellers, eller for
-// kig fra før kontakten og egne ryttere: holdets stærkeste som før.
+// lavede det seneste kig (også efter fyring). Kig uden spejder (standardspejderen
+// eller fra før kontakten), egne ryttere og kontakten slukket: holdets stærkeste.
 export async function loadReportScout(teamId, riderId, supabaseClient) {
   if (await isScoutPerStaffEnabled(supabaseClient)) {
     const { data, error } = await supabaseClient
@@ -106,7 +106,6 @@ export async function loadReportScout(teamId, riderId, supabaseClient) {
       .select("staff_id, created_at")
       .eq("team_id", teamId)
       .eq("rider_id", riderId)
-      .not("staff_id", "is", null)
       .order("created_at", { ascending: false })
       .limit(1);
     if (error) throw new Error(`scoutAssignmentService: could not load latest look for ${teamId}/${riderId}: ${error.message}`);
@@ -126,10 +125,13 @@ function planAssignmentScout({ perStaff, scouts, active }) {
     return { scout: strongest, teamCapacity: scoutCapacity(strongest), staffCapacity: null };
   }
   const scout = pickScoutForAssignment(scouts, active);
+  const list = scouts.length ? scouts : [{ ...DEFAULT_SCOUT }];
   return {
     scout,
     teamCapacity: teamScoutCapacity(scouts),
     staffCapacity: scout ? scoutCapacity(scout) : null,
+    // Valgt spejder først, derefter resten i styrke-rækkefølge (kapløbs-genforsøg).
+    alternatives: scout ? [scout, ...list.filter((s) => s !== scout)] : [],
   };
 }
 
@@ -138,7 +140,25 @@ function planAssignmentScout({ perStaff, scouts, active }) {
 // over loftet. Findes funktionen ikke endnu (deploy før migration), bruges den
 // gamle INSERT, som før.
 const MISSING_FUNCTION_CODES = new Set(["PGRST202", "42883"]);
-async function insertAssignmentGuarded(supabaseClient, assignment, { teamCapacity, staffCapacity }) {
+//
+// Med kontakten tændt: afviser guarden den valgte spejder (et samtidigt klik tog
+// pladsen), prøves de næste spejdere i rækkefølge, før "capacity" gives.
+async function insertAssignmentGuarded(supabaseClient, assignment, plan) {
+  const candidates = plan.alternatives?.length ? plan.alternatives : [null];
+  let last = null;
+  for (const alt of candidates) {
+    if (alt) {
+      assignment.staff_id = alt.isDefault ? null : alt.id;
+      last = await insertAssignmentOnce(supabaseClient, assignment, { teamCapacity: plan.teamCapacity, staffCapacity: scoutCapacity(alt) });
+    } else {
+      last = await insertAssignmentOnce(supabaseClient, assignment, plan);
+    }
+    if (!last.refused) return last;
+  }
+  return last;
+}
+
+async function insertAssignmentOnce(supabaseClient, assignment, { teamCapacity, staffCapacity }) {
   const { data, error } = await supabaseClient.rpc("scout_assignment_insert_guarded_3854", {
     p_team_id: assignment.team_id,
     p_assignment: assignment,
