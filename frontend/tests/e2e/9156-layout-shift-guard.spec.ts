@@ -26,9 +26,10 @@ type ShiftSource = { sidebar: boolean; anchor: boolean; dy: number; label: strin
 type Shift = { value: number; hadRecentInput: boolean; sources: ShiftSource[] };
 type Setup = (page: Page) => Promise<unknown>;
 
+// Hashed on the path only, so the order is the same on every port (CI 4173, worktrees others).
 function delayFor(url: string) {
   let hash = 0;
-  for (const char of url.replace(/[?].*/, "")) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  for (const char of new URL(url).pathname) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return 120 + (hash % 7) * 90;
 }
 
@@ -122,8 +123,12 @@ const withOwnAuction: Setup = (page) => page.route("**/rest/v1/auctions**", (rou
 
 // The Train now check says the day is decided, slower than every other answer:
 // the note it brings used to land after first paint.
+// It answers 900 ms after the request in total (the shared delay included), under the
+// page's 1.5 s cap with margin, so the page waits for it.
+const DECIDED_DAY_ANSWER_MS = 900;
 const withDecidedDay: Setup = (page) => page.route("**/api/training/train-now**", async (route) => {
-  await new Promise((resolve) => setTimeout(resolve, 900));
+  const remaining = DECIDED_DAY_ANSWER_MS - delayFor(route.request().url());
+  await new Promise((resolve) => setTimeout(resolve, Math.max(0, remaining)));
   await json(route, { enabled: true, available: false, locked: true, settled: false, tickDate: "2026-11-11", todayRaces: [], instant: true });
 });
 
