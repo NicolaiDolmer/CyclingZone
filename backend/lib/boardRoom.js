@@ -604,7 +604,8 @@ export async function buildBoardRoomPayload({
         .select("amount, metadata")
         .eq("team_id", teamId)
         .eq("season_id", season.id)
-        .eq("type", "sponsor");
+        .eq("type", "sponsor")
+        .limit(200); // pagination-safe: sponsor-raekker for ét hold i én saeson er faa
       if (error) throw new Error(`sponsor effect lookup failed: ${error.message}`);
       return summarizeBoardSponsorEffect(data ?? [], season.number ?? null);
     })

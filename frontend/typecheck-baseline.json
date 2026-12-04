@@ -516,8 +516,7 @@
   },
   "src/components/FinanceForecastCard.jsx": {
     "TS2345": 2,
-    "TS2739": 7,
-    "TS2741": 2
+    "TS2741": 1
   },
   "src/components/ForumHighlightsCard.jsx": {
     "TS2322": 2,
@@ -605,8 +604,7 @@
   },
   "src/components/SponsorContractPanel.jsx": {
     "TS18047": 1,
-    "TS2322": 1,
-    "TS2339": 23
+    "TS2322": 1
   },
   "src/components/SponsorIncomeBreakdown.jsx": {
     "TS18047": 1,
@@ -1817,14 +1815,11 @@
     "TS2339": 6
   },
   "src/lib/sponsorPayments.js": {
-    "TS2339": 2,
-    "TS2739": 1
+    "TS2339": 2
   },
   "src/lib/sponsorPayments.test.js": {
     "TS18047": 1,
-    "TS2322": 6,
-    "TS2739": 1,
-    "TS2741": 1
+    "TS2322": 6
   },
   "src/lib/staffAbilities.test.js": {
     "TS18047": 5
@@ -2393,9 +2388,8 @@
   "src/pages/SponsorsPage.jsx": {
     "TS18046": 2,
     "TS18047": 3,
-    "TS2322": 17,
-    "TS2339": 29,
-    "TS2345": 5,
+    "TS2322": 7,
+    "TS2345": 4,
     "TS2741": 3
   },
   "src/pages/StaffOverviewPage.jsx": {
@@ -2555,7 +2549,6 @@
   },
   "src/pages/boardroom/ConfidenceCard.jsx": {
     "TS2322": 2,
-    "TS2339": 9,
     "TS2741": 1
   },
   "src/pages/boardroom/DnaChoiceCard.jsx": {

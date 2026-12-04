@@ -14756,7 +14756,7 @@ router.get("/sponsor/offers", requireAuth, async (req, res) => {
           const { data: boards, error: boardsError } = await supabase
             .from("board_profiles")
             .select("negotiation_status, budget_modifier")
-            .eq("team_id", req.team.id);
+            .eq("team_id", req.team.id); // pagination-safe: unik (team_id, plan_type), faa raekker pr. hold
           if (boardsError) throw boardsError;
           boardModifier = computeBoardBaseModifier(boards || []);
         }

@@ -17,6 +17,7 @@ const API = import.meta.env.VITE_API_URL;
 // bonusklausuler og hvad aftalen faktisk har indbragt (earnings pr. kilde).
 // Henter selv sine data; cleanup via alive-flag.
 // #4265: sponsornavnet er indgangen til den fulde flade — ét link, ingen ny CTA.
+/** @param {{ label: any, value: any, tone?: string | null }} props */
 function Row({ label, value, tone = null }) {
   const valueTone = tone === "success" ? "text-cz-success" : tone === "danger" ? "text-cz-danger" : "text-cz-1";
   return (
@@ -36,10 +37,10 @@ const CLAUSE_ICONS = {
 
 export default function SponsorContractPanel() {
   const { t } = useTranslation("sponsor");
-  const [contract, setContract] = useState(null);
-  const [earnings, setEarnings] = useState(null);
+  const [contract, setContract] = useState(/** @type {any} */ (null));
+  const [earnings, setEarnings] = useState(/** @type {any} */ (null));
   // #7928 W1: bestyrelsens tillaeg paa denne saesons sponsorudbetaling.
-  const [boardEffect, setBoardEffect] = useState(null);
+  const [boardEffect, setBoardEffect] = useState(/** @type {ReturnType<typeof deriveBoardSponsorEffect>} */ (null));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -59,7 +60,7 @@ export default function SponsorContractPanel() {
         // (status 0) — alle tre ender i den eksisterende ErrorState nedenfor,
         // præcis som den kastede fetch-fejl gjorde før.
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const body = res.data ?? {};
+        const body = /** @type {any} */ (res.data ?? {});
         if (alive) {
           setContract(body.contract ?? null);
           setEarnings(body.earnings ?? null);

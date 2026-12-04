@@ -79,6 +79,9 @@ function signedMoney(n) {
 // 11px uppercase meta-linje, adskilt af 1px top-regler).
 // #7928: `labelLink` = stille tekstlink efter meta-linjen (fx til Bestyrelsen),
 // `tone` farver beloebet (success/danger), `strong` = sumraekke i et regnestykke.
+/**
+ * @param {{ label: any, labelSub?: any, labelLink?: any, value: any, valueSub?: any, tone?: string | null, strong?: boolean }} props
+ */
 function DealRow({ label, labelSub = null, labelLink = null, value, valueSub = null, tone = null, strong = false }) {
   const valueTone = tone === "success" ? "text-cz-success" : tone === "danger" ? "text-cz-danger" : "text-cz-1";
   return (
@@ -131,9 +134,9 @@ export default function SponsorsPage() {
   const tabParam = searchParams.get("tab");
   const tab = VALID_TABS.includes(tabParam) ? tabParam : "overview";
 
-  const [contract, setContract] = useState(null);
-  const [season, setSeason] = useState(null);
-  const [offersState, setOffersState] = useState(null);
+  const [contract, setContract] = useState(/** @type {any} */ (null));
+  const [season, setSeason] = useState(/** @type {any} */ (null));
+  const [offersState, setOffersState] = useState(/** @type {any} */ (null));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -144,7 +147,7 @@ export default function SponsorsPage() {
   const [confirming, setConfirming] = useState(null);
   // #7928 (W2): på telefon står bekræftelsen under kortene; rul den frem,
   // så et tryk på et kort ikke ser ud til at gøre ingenting.
-  const confirmRef = useRef(null);
+  const confirmRef = useRef(/** @type {HTMLElement | null} */ (null));
   useEffect(() => {
     if (confirming && confirmRef.current?.scrollIntoView) {
       confirmRef.current.scrollIntoView({ block: "nearest", behavior: "smooth" });

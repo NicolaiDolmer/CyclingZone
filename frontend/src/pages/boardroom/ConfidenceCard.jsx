@@ -45,6 +45,7 @@ function SponsorEffectLine({ passiveModifier, sponsorEffect, t }) {
   );
 }
 
+/** @param {{ confidence: any, lastMovement?: any, passiveModifier?: any, sponsorEffect?: any }} props */
 export default function ConfidenceCard({ confidence, lastMovement = null, passiveModifier = null, sponsorEffect = null }) {
   const { t } = useTranslation("board");
   const { value, updatedAt, categories = [], consequence } = confidence;

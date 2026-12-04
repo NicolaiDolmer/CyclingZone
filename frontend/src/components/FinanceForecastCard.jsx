@@ -63,6 +63,10 @@ function InlineBadge({ children }) {
 // Mobil: kun ÉN kolonne vises ad gangen, styret af forælderens segmenterede
 // toggle (`activeCol`) — layoutet stacker i stedet for at klemme to tal sammen
 // på en smal skærm (issue-krav "kolonner bliver segmenteret toggle").
+/**
+ * @param {{ label: any, value: any, accent?: any, detail?: any, badge?: any,
+ *   dualColumn?: boolean, s2Value?: any, activeCol?: any }} props
+ */
 function Row({ label, value, accent, detail, badge, dualColumn, s2Value, activeCol }) {
   return (
     <div className="flex items-center justify-between py-1.5 border-b border-cz-border last:border-0 gap-3">

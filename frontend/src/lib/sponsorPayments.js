@@ -33,11 +33,11 @@ function toAmount(v) {
 }
 
 /**
- * @param {object} args
- * @param {object|null} args.contract  aktiv kontrakt (GET /api/sponsor/contract → contract)
- * @param {number|null} args.seasonNumber
- * @param {Array} args.transactions    sæson-scopede rå-rækker (season.transactions)
- * @param {number|null} args.stagesTotal  sæsonens etapetal for holdets pulje (season.stagesTotal)
+ * @param {object} [args]
+ * @param {object|null} [args.contract]  aktiv kontrakt (GET /api/sponsor/contract → contract)
+ * @param {number|null} [args.seasonNumber]
+ * @param {Array} [args.transactions]    sæson-scopede rå-rækker (season.transactions)
+ * @param {number|null} [args.stagesTotal]  sæsonens etapetal for holdets pulje (season.stagesTotal)
  */
 export function buildSponsorPayments({
   contract = null,
@@ -127,6 +127,7 @@ export function buildSponsorPayments({
 export function deriveBoardSponsorEffect(rows = []) {
   let contractBase = 0;
   let paid = 0;
+  /** @type {number|null} */
   let modifier = null;
   let found = false;
   for (const r of rows || []) {
