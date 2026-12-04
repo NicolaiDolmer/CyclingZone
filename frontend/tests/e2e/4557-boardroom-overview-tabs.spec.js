@@ -93,7 +93,7 @@ test("overblikket er default, og fanerne skifter indhold + ?tab= (#4557)", async
   await expect(page.getByRole("button", { name: /Åbn bestyrelsesplanen/ })).toBeVisible();
 
   // Bestyrelses-fanen: medlemmerne og referatet.
-  await page.getByRole("tab", { name: "Bestyrelse" }).click();
+  await page.getByRole("tab", { name: "Bestyrelse", exact: true }).click();
   await expect(page).toHaveURL(/\?tab=board/);
   await expect(page.getByRole("heading", { name: "Bestyrelsen" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bestyrelsens tillid" })).toHaveCount(0);
