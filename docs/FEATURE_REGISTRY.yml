@@ -1213,6 +1213,8 @@ features:
     ssot: docs/YOUTH_RULES.md
     epic: 3854
     verified: 2026-12-04
+    decision: ejer-beslutning
+    decide_by: 2026-12-31
 
   - id: academy-sunday-drip
     area: academy
