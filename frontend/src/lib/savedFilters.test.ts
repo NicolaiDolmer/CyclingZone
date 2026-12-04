@@ -208,3 +208,27 @@ test("#9139: en sletning midt i en genhentning bliver ikke overskrevet af det ga
   await reload;
   assert.deepEqual(store.getState().items.map((f) => f.name), ["Y"]);
 });
+
+test("#9139: to hurtige sletninger mens et overskydende filter flyttes, mister ikke det flyttede", async () => {
+  let full = true;
+  const fb = fakeBackend({
+    server: [{ id: "s-1", name: "Old1", filters: {} }, { id: "s-2", name: "Old2", filters: {} }],
+    local: [{ id: "f-1", name: "A", filters: {} }],
+    importStatus: () => (full ? "over_limit" : "imported"),
+  });
+  const store = createSavedFiltersStore(fb.backend);
+  await store.ensureLoaded("u1", true);
+  assert.equal(store.getState().leftover, 1);
+  full = false;
+  let open: () => void = () => {};
+  const first = store.remove("s-1"); // starter en flytning (fresh)
+  assert.equal(await first, true);
+  fb.ctl.gate = new Promise<void>((r) => { open = r; });
+  const second = store.remove("s-2"); // midt i flytningens hentning
+  fb.ctl.gate = null;
+  open();
+  assert.equal(await second, true);
+  await store.ensureLoaded("u1", true);
+  assert.deepEqual(store.getState().items.map((f) => f.name), ["A"]);
+  assert.deepEqual(fb.getLocal(), []);
+});

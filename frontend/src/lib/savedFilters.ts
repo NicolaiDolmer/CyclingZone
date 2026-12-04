@@ -125,9 +125,16 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
         }
       }
       if (state.userId !== userId) return;
-      // Et gem eller en sletning undervejs gør svaret forældet: behold den viste
-      // liste (den er opdateret af handlingen); næste besøg henter igen.
-      const items = generation === startGen ? (res.filters ?? []) : state.items;
+      // Et gem eller en sletning undervejs gør svaret forældet. Hent én gang til
+      // (uden import), så et netop flyttet filter ikke mangler; er også det svar
+      // forældet, beholdes den viste liste, og næste besøg henter igen.
+      let items = res.filters ?? [];
+      if (generation !== startGen) {
+        const retryGen = generation;
+        const again = await backend.list().catch(() => null);
+        if (state.userId !== userId) return;
+        items = again && again.ok && again.available && generation === retryGen ? (again.filters ?? []) : state.items;
+      }
       setState({ userId, status: "server", items, leftover });
     })().finally(() => { loading = null; loadingKey = null; });
     return loading;
@@ -140,11 +147,11 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
       setState({ ...state, items: backend.local.add(userId, name, filters) });
       return "saved";
     }
-    generation += 1;
     const res = await backend.create(name, filters).catch(() => null);
     if (state.userId !== userId) return "failed";
     const item = res?.ok ? res.item : undefined;
     if (item) {
+      generation += 1; // kun et lykket gem gør en igangværende hentning forældet
       setState({ ...state, items: [item, ...state.items.filter((f) => f.id !== item.id)] });
       return "saved";
     }
