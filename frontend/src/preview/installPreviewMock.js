@@ -166,6 +166,17 @@ function applyNoActiveSeasonParam() {
   }
 }
 
+
+// #9116: preview-mockens gemte filtre på "kontoen". Ligger i sessionStorage, så
+// de overlever en genindlæsning ligesom en rigtig konto.
+const PREVIEW_SAVED_FILTERS_KEY = "cz_mock_account_saved_filters";
+function readPreviewSavedFilters() {
+  try { return JSON.parse(sessionStorage.getItem(PREVIEW_SAVED_FILTERS_KEY) || "[]"); } catch { return []; }
+}
+function writePreviewSavedFilters(list) {
+  try { sessionStorage.setItem(PREVIEW_SAVED_FILTERS_KEY, JSON.stringify(list)); } catch { /* kun preview */ }
+}
+
 export function installPreviewMock() {
   applyNoActiveSeasonParam();
   const realFetch = window.fetch.bind(window);
@@ -513,6 +524,45 @@ export function installPreviewMock() {
           next_season_signup_at: new Date().toISOString(),
           next_season_number: ACTIVE_SEASON.number + 1,
         });
+      }
+
+      // #9116 · Gemte filtre på kontoen, i hukommelsen (samme regler som
+      // backenden: Pro til at gemme/flytte, loft 10, unikke navne).
+      if (/\/api\/me\/saved-filters(\/|$)/.test(url)) {
+        let previewSavedFilters = readPreviewSavedFilters();
+        const list = previewSavedFilters;
+        if (method === "GET") return jsonResponse({ available: true, filters: list });
+        if (method === "DELETE") {
+          const id = decodeURIComponent(url.split("/api/me/saved-filters/")[1] || "");
+          const before = list.length;
+          previewSavedFilters = list.filter((f) => f.id !== id);
+          writePreviewSavedFilters(previewSavedFilters);
+          return jsonResponse({ ok: true, deleted: previewSavedFilters.length < before });
+        }
+        if (method === "POST") {
+          if (!mockProEnabled()) return jsonResponse({ error: "Pro required", errorCode: "pro_required" }, 403);
+          const body = JSON.parse(String(init?.body || "{}"));
+          const add = (name, filters, clientId) => {
+            if (clientId && list.some((f) => f.client_id === clientId)) return "already";
+            if (previewSavedFilters.some((f) => f.name.toLowerCase() === name.toLowerCase())) return "duplicate_name";
+            if (previewSavedFilters.length >= 10) return "over_limit";
+            const item = { id: `00000000-0000-4000-8000-${String(Date.now() + previewSavedFilters.length).slice(-12).padStart(12, "0")}`, name, filters, client_id: clientId ?? null, created_at: new Date().toISOString() };
+            previewSavedFilters = [item, ...previewSavedFilters];
+            writePreviewSavedFilters(previewSavedFilters);
+            return item;
+          };
+          if (/\/import$/.test(url)) {
+            const results = (body.items || []).map((it) => {
+              const r = add(String(it.name || "").trim(), it.filters || {}, it.client_id);
+              return { client_id: it.client_id, status: typeof r === "string" ? r : "imported" };
+            });
+            return jsonResponse({ ok: true, results });
+          }
+          const r = add(String(body.name || "").trim(), body.filters || {}, null);
+          if (r === "duplicate_name") return jsonResponse({ errorCode: "saved_filter_duplicate" }, 409);
+          if (r === "over_limit") return jsonResponse({ errorCode: "saved_filters_limit" }, 422);
+          return jsonResponse({ ok: true, item: r }, 201);
+        }
       }
 
       // #4649 · Pro v1.1-ruter. Ny funktionalitet (ingen eksisterende preview/

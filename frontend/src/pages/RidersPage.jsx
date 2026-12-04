@@ -36,7 +36,7 @@ import { getRiderMarketValue, getRiderSalary } from "../lib/marketValues.js";
 import RidersEmptyState from "../components/RidersEmptyState";
 import OnboardingTour from "../components/OnboardingTour";
 import WatchlistStar from "../components/WatchlistStar";
-import SavedFiltersBar from "../components/rider/SavedFiltersBar.jsx";
+import SavedFilters from "../components/filters/SavedFilters.tsx";
 import { CompareToggle, CompareBar, MAX_COMPARE } from "../components/CompareSelection";
 import StatsToggle from "../components/StatsToggle";
 import useStatsToggle from "../lib/useStatsToggle";
@@ -280,6 +280,8 @@ export default function RidersPage() {
   }
   const [nationalities, setNationalities] = useState([]);
   const [myTeam, setMyTeam] = useState(null);
+  // #9116: holdets id til de gemte filtre (myTeam er utypet null-state).
+  const myTeamId = /** @type {{ id?: string } | null} */ (myTeam)?.id ?? null;
   const [showEmptyState, setShowEmptyState] = useState(false);
   const [compareIds, setCompareIds] = useState([]);
   // #3012: fejl-feedback når en watchlist-toggle fejler, så den ikke tavst
@@ -844,8 +846,9 @@ export default function RidersPage() {
           (valg som ord, filter-ikon, kolonne-knap, søg). Tabellen er ALTID monteret:
           loading, fejl og "ingen resultater" vises i tabellens egen tomme række, så
           titellinjen (og søgefeltets fokus) står urørt mens listen hentes igen, og
-          et filter der tømmer tabellen kan slås fra igen. Gemte filtre og
-          mobil-sortering ligger i filter-arket i stedet for som løse rækker. */}
+          et filter der tømmer tabellen kan slås fra igen. Mobil-sortering ligger i
+          filter-arket; gemte filtre står både i arket og i en ét-tryk-række under
+          titellinjen (#9116, MOBILE_TASTE). */}
       {/* #9118: over loftet kan admin-visningen ikke skjule kandidaterne. Sig det
           åbent, så admin ikke tror, spillerne ser dem. Kun admin ser noten. */}
       {hiddenScope?.overCap && (
@@ -860,6 +863,7 @@ export default function RidersPage() {
           rows={showRows ? riders : []}
           rowKey={(r) => r.id}
           titleBar={(columnsControl) => (
+            <>
             <RiderFilters
               layout="titleline"
               filters={filters}
@@ -884,16 +888,30 @@ export default function RidersPage() {
                     statCols={visibleStatCols}
                     t={t}
                   />
-                  {/* #4649: gemte filtre (Pro v1.1 del C). */}
-                  <SavedFiltersBar
+                  {/* #9116: MOBILE_TASTE §Gemte filtre bevarer listen i filterarket ud over
+                      rækken under titellinjen. Samme fælles liste og samme lager. */}
+                  <SavedFilters
                     userId={userId}
+                    teamId={myTeamId}
                     filters={filters}
+                    defaults={filterDefaults}
                     onApply={(saved) => setFilters({ ...filterDefaults, ...saved, page: 1 })}
-                    teamId={myTeam?.id}
                   />
                 </>
               }
             />
+            {/* #9116 (ejer-go 4/12): gemte filtre på kontoen som synlig ét-tryk-række
+                lige under titellinjen, på computer og telefon. Samme liste som på
+                Auktioner og Transfermarked. */}
+            <SavedFilters
+              userId={userId}
+              teamId={myTeamId}
+              filters={filters}
+              defaults={filterDefaults}
+              onApply={(saved) => setFilters({ ...filterDefaults, ...saved, page: 1 })}
+              className="border-b border-cz-border px-3 py-2 sm:px-4"
+            />
+            </>
           )}
           empty={/** @type {any} */ (tableEmpty)}
           /* #9065 (ejer godkendt 01c 3/12): standardsættet indtil der er data er
