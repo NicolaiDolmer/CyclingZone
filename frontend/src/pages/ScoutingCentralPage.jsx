@@ -23,7 +23,7 @@
 // kortets 15/600-titel (P4).
 import { useState, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useNavigate, Link } from "react-router";
 import {
   EmptyState, ErrorState, PageLoader, PageHeader, Button, Select,
   Section, SectionStack, SectionHeader, ChevronRightIcon,
@@ -53,6 +53,14 @@ function ScoutCard({ scout, capacity, t }) {
           <p className="text-cz-2 text-[12.5px] leading-[1.55] mt-2 mb-0 max-w-prose">
             {t("scoutCard.defaultBody", { overall: scout?.overall ?? 40 })}
           </p>
+          {/* #9119 fund 5: vejen fra standardspejderen til ansættelse. Åbner
+              ansættelsesdialogen i Klub direkte (KlubPage ?staff=scouting). */}
+          <Link
+            to="/klub?staff=scouting"
+            className="inline-block text-[12.5px] text-cz-accent-t underline underline-offset-2 mt-2"
+          >
+            {t("scoutCard.hireLink")}
+          </Link>
         </>
       ) : (
         <>
@@ -222,7 +230,7 @@ function TargetPoolCard({ id, name, title, subtitle, recommended, selected, onSe
   );
 }
 
-function MissionForm({ onSubmit, busy, jobConfig, t, tTypes }) {
+function MissionForm({ onSubmit, busy, jobConfig, atCapacity, freeAt, t, tTypes }) {
   const { i18n } = useTranslation();
   const countryLocale = i18n.language;
   // Discord 3/12: landene stod i den interne tabels rækkefølge (Andorra først).
@@ -310,10 +318,17 @@ function MissionForm({ onSubmit, busy, jobConfig, t, tTypes }) {
             </Select>
           </div>
         )}
-        <Button type="submit" variant="primary" size="sm" loading={busy}>
+        <Button type="submit" variant="primary" size="sm" loading={busy} disabled={atCapacity}>
           {t("mission.form.submit")}
         </Button>
       </form>
+      {/* #9119 fund 4: før kunne spilleren klikke og først bagefter få
+          kapacitets-fejlen. Nu er knappen grå, og teksten siger hvornår. */}
+      {atCapacity && (
+        <p className="text-cz-2 text-2xs mt-2 mb-0 tabular-nums" role="status">
+          {busyLabel(freeAt, t)}
+        </p>
+      )}
       {/* Varighed/pris fra jobConfig (SSOT: backend scoutEngine.SCOUT_JOB_CONFIG); fallbacks dækker kun før første fetch. */}
       <p className="text-cz-3 text-3xs mt-2.5 mb-0">
         {/* #3652: fallback rettet 14→1 (var stale siden #2458's 14→2-rebalance i
@@ -329,6 +344,27 @@ function MissionForm({ onSubmit, busy, jobConfig, t, tTypes }) {
       )}
     </Section>
   );
+}
+
+// Hvornår er spejderen ledig igen? Tidligste ready_at blandt de aktive opgaver,
+// vist som "i dag/i morgen kl." (samme dagslogik som missionReadyLabel).
+/** @param {Array<{ ready_at?: string | null }> | null | undefined} active @returns {string | null} */
+function earliestActiveReadyAt(active) {
+  let bestMs = Infinity;
+  for (const a of active ?? []) {
+    const ms = a?.ready_at ? Date.parse(a.ready_at) : NaN;
+    if (Number.isFinite(ms) && ms < bestMs) bestMs = ms;
+  }
+  return Number.isFinite(bestMs) ? new Date(bestMs).toISOString() : null;
+}
+
+function busyLabel(freeAt, t) {
+  const label = missionReadyLabel(freeAt);
+  if (!label) return t("mission.form.busy");
+  if (label.state === "due") return t("mission.form.busyDue");
+  if (label.state === "today") return t("mission.form.busyToday", { time: label.time });
+  if (label.state === "tomorrow") return t("mission.form.busyTomorrow", { time: label.time });
+  return t("mission.form.busyOn", { date: formatDate(label.date), time: label.time });
 }
 
 function ShortlistFeed({ completed, riderNames, t, tTypes }) {
@@ -535,7 +571,15 @@ export default function ScoutingCentralPage() {
       <SectionStack>
         <ScoutCard scout={central.scout} capacity={central.capacity} t={t} />
         <ActiveQueue active={central.active} riderNames={riderNames} onCancel={handleCancel} cancellingId={cancellingId} jobConfig={central.jobConfig} t={t} tTypes={tTypes} />
-        <MissionForm onSubmit={central.startMission} busy={central.busy} jobConfig={central.jobConfig} t={t} tTypes={tTypes} />
+        <MissionForm
+          onSubmit={central.startMission}
+          busy={central.busy}
+          jobConfig={central.jobConfig}
+          atCapacity={central.active.length >= (central.capacity ?? 1)}
+          freeAt={earliestActiveReadyAt(central.active)}
+          t={t}
+          tTypes={tTypes}
+        />
         <ShortlistFeed completed={central.completed} riderNames={riderNames} t={t} tTypes={tTypes} />
         <TeamScoutHistory teamHistory={central.teamHistory ?? []} riderNames={riderNames} t={t} />
       </SectionStack>

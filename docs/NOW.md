@@ -15,7 +15,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **02/12** · #9041 (`63dfc01f`) · Windows-testrettelse i TeamPage-tests; main-CI + deploy-verifikation grønne.
+- **04/12** · #9123 (`e817eb23`) · Stemmelog til roadmappets rangliste (#9108) live og post-verificeret i prod; UI, beta og flag stadig låst.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).

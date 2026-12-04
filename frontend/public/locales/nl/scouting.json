@@ -14,7 +14,8 @@
     "ratingLabel": "Rating",
     "capacityLabel": "{capacity, plural, one {1 opdracht tegelijk} other {# opdrachten tegelijk}}",
     "capacityHintLocked": "Een tweede opdracht tegelijk vraagt om een hoofdscout met een totale rating van ongeveer 80. Alleen het Scoutingnetwerk bouwen geeft dat niet.",
-    "viewProfile": "Profiel bekijken"
+    "viewProfile": "Profiel bekijken",
+    "hireLink": "Een scout aannemen"
   },
   "queue": {
     "title": "Lopende opdrachten",
@@ -53,6 +54,11 @@
       "countryLabel": "Land",
       "typeLabel": "Renner-type",
       "submit": "Scout sturen",
+      "busy": "Je scout is bezet. De knop wordt vrijgegeven zodra een opdracht terugmeldt.",
+      "busyDue": "Er is een rapport klaar. Ververs de pagina om je scout vrij te maken.",
+      "busyToday": "Je scout is bezet. Vandaag rond {time} weer vrij.",
+      "busyTomorrow": "Je scout is bezet. Morgen rond {time} weer vrij.",
+      "busyOn": "Je scout is bezet. Weer vrij op {date} rond {time}.",
       "costNote": "Je scout rapporteert ongeveer {hours} uur nadat je hem hebt gestuurd, en deze missie kost {cost, number} CZ$ aan reisgeld uit je budget. Geen terugbetaling bij annuleren."
     },
     "scope": {
