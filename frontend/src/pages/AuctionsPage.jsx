@@ -30,7 +30,7 @@ import { BidConfirmModal } from "../components/BidConfirmModal";
 import StatsToggle from "../components/StatsToggle";
 import useStatsToggle from "../lib/useStatsToggle";
 import { logEvent } from "../lib/logEvent";
-import { computeBidRoom } from "../lib/auctionBidRoom";
+import { computeBidRoom, holdsSeniorSeat } from "../lib/auctionBidRoom";
 
 import { BidRoomBlockNotice, BidDestinationHint } from "../components/AuctionBidRoomNotice";
 import {
@@ -238,7 +238,7 @@ function AuctionRow({ auction, myTeamId, myBalance, reservedBalance, seniorCount
   const canBid    = !isMyRider && auction.status !== "completed";
   // #2701 bud-gate: ung rytter egnet til både senior og akademi. Et forsvars-bud
   // (imWinning) blokeres aldrig — du fører allerede.
-  const bidRoom   = computeBidRoom({ isYouth: auction.is_youth, seniorCount, seniorLeads, leadsThis: imWinning, academySquadCounts, birthdate: r?.birthdate, seasonYear });
+  const bidRoom   = computeBidRoom({ isYouth: auction.is_youth, seniorCount, seniorLeads, leadsThis: imWinning && holdsSeniorSeat(auction), academySquadCounts, birthdate: r?.birthdate, seasonYear });
   const roomBlocked = canBid && !imWinning && bidRoom.blocked;
   const onWatchlist = r?.id ? watchlist?.has(r.id) : false;
   const visibleStatsArr = STATS.filter(k => visibleStats?.has(k));
@@ -599,7 +599,7 @@ function AuctionCard({ auction, myTeamId, myBalance, reservedBalance, seniorCoun
   const isOverbid = isOverbidForMe(auction, myTeamId);
   const canBid = !isMyRider && auction.status !== "completed";
   // #2701 bud-gate (samme logik som AuctionRow).
-  const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount, seniorLeads, leadsThis: imWinning, academySquadCounts, birthdate: r?.birthdate, seasonYear });
+  const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount, seniorLeads, leadsThis: imWinning && holdsSeniorSeat(auction), academySquadCounts, birthdate: r?.birthdate, seasonYear });
   const roomBlocked = canBid && !imWinning && bidRoom.blocked;
   // #3071: sæson-år (fra seasonYear-prop, useActiveSeasonYear i AuctionsPage), ikke wall-clock.
   const age = ageForSeason(r?.birthdate, seasonYear);
@@ -1679,7 +1679,7 @@ export default function AuctionsPage() {
           myBalance={myBalance}
           reservedBalance={reservedBalance}
           seniorCount={currentRiderCount}
-          seniorLeads={myLeadingAuctions.length}
+          seniorLeads={myLeadingAuctions.filter(holdsSeniorSeat).length}
           academySquadCounts={academySquadCounts}
           watchlist={watchlist}
           toggleWatchlist={toggleWatchlist}

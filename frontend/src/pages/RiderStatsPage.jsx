@@ -36,7 +36,7 @@ import {
   computeWorstCaseReservation,
 } from "../lib/auctionLogic";
 import { useAuctionBidding } from "../lib/useAuctionBidding";
-import { computeBidRoom } from "../lib/auctionBidRoom";
+import { computeBidRoom, holdsSeniorSeat } from "../lib/auctionBidRoom";
 import { fetchAcademySquadCounts, EMPTY_SQUAD_COUNTS } from "../lib/squadCaps.ts"; // #5568
 import { BidRoomBlockNotice, BidDestinationHint } from "../components/AuctionBidRoomNotice";
 import { useAuctionEndTimeSelector } from "../lib/useAuctionEndTimeSelector.js";
@@ -636,7 +636,7 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
   // rytterprofilens bud-panel manglede den helt, så et bud der er GARANTERET
   // afvist af serveren (fuld trup) kunne sendes uden forklaring. Et forsvars-
   // bud (imWinning) blokeres aldrig — du fører allerede.
-  const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount, seniorLeads, leadsThis: imWinning, academySquadCounts, birthdate: riderBirthdate, seasonYear });
+  const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount, seniorLeads, leadsThis: imWinning && holdsSeniorSeat(auction), academySquadCounts, birthdate: riderBirthdate, seasonYear });
   const roomBlocked = canBid && !imWinning && bidRoom.blocked;
 
   const {
@@ -1357,11 +1357,11 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
         supabase.from("riders").select("id", { count: "exact", head: true })
           .eq("team_id", t.id).eq("is_academy", false).eq("is_retired", false),
         fetchAcademySquadCounts(supabase, t.id),
-        supabase.from("auctions").select("id", { count: "exact", head: true })
+        supabase.from("auctions").select("is_youth, reservation_squad")
           .eq("current_bidder_id", t.id).in("status", ["active", "extended"]),
       ]);
       if (seniorCountRes.count !== null && seniorCountRes.count !== undefined) setSeniorCount(seniorCountRes.count);
-      if (Number.isInteger(leadsRes?.count)) setSeniorLeads(leadsRes.count);
+      if (Array.isArray(leadsRes?.data)) setSeniorLeads(leadsRes.data.filter(holdsSeniorSeat).length);
       setAcademySquadCounts(academySquadCountsRes);
     }
 

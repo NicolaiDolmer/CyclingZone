@@ -25,9 +25,17 @@ export const SENIOR_CAP = 30; // squad_limits.max, alle divisioner (backend MARK
 //   academySquad  → ungdomstruppen rytteren lander i ved akademi-fallback
 //                   ("u23" | "junior"), null hvis sæsonen endnu ikke er hentet.
 // seniorCount/academySquadCounts kan være null (endnu ikke hentet) → "ikke fuld".
-// #9158: seniorLeads = auctions the team leads; each holds a senior seat until
-// the senior squad is full (team_seat_commitment). leadsThis drops this
-// auction's own lead so a defending bid is not counted twice.
+// #9158: does this lead hold a senior seat (as team_seat_commitment counts it)?
+// The reservation trigger stores the squad; a lead without one is senior on the
+// normal market and youth-first only at a youth auction.
+export function holdsSeniorSeat(auction) {
+  if (auction?.reservation_squad) return auction.reservation_squad === "senior";
+  return !auction?.is_youth;
+}
+
+// #9158: seniorLeads = auctions the team leads that hold a senior seat.
+// leadsThis drops this auction's own senior seat so a defending bid is not
+// counted twice.
 export function computeBidRoom({ isYouth, seniorCount, seniorLeads = 0, leadsThis = false, academySquadCounts = null, birthdate = null, seasonYear = null }) {
   const otherLeads = Math.max(0, (Number.isFinite(seniorLeads) ? seniorLeads : 0) - (leadsThis ? 1 : 0));
   const seniorFull = Number.isFinite(seniorCount) && seniorCount + otherLeads >= SENIOR_CAP;

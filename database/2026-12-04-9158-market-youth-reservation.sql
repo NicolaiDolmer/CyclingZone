@@ -291,20 +291,29 @@ DECLARE
   def text;
   old_check constant text := 'IF v_buyer_count + 1 > p_max_riders THEN';
   new_check constant text := 'IF v_buyer_count + 1 > p_max_riders AND NOT public.market_youth_seat_available_9158(p_buyer_team_id, r.id, NULL) THEN';
+  covered integer := 0;
 BEGIN
   FOR candidate IN
     SELECT p.oid, p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public' AND p.proname IN ('start_auto_accept_auction_bid', 'start_auto_accept_auction')
   LOOP
     def := pg_get_functiondef(candidate.oid);
-    IF strpos(def, new_check) > 0 THEN CONTINUE; END IF;
+    IF strpos(def, new_check) > 0 THEN covered := covered + 1; CONTINUE; END IF;
     IF strpos(def, old_check) = 0 THEN CONTINUE; END IF; -- signature-only wrapper
     IF (length(def) - length(replace(def, old_check, ''))) <> length(old_check)
        OR strpos(def, 'INSERT INTO public.auctions') = 0 OR strpos(def, 'r public.riders;') = 0 THEN
       RAISE EXCEPTION '#9158: unexpected auto-accept seat check in %', candidate.proname;
     END IF;
     EXECUTE replace(def, old_check, new_check);
+    covered := covered + 1;
   END LOOP;
+  -- Never leave auto-accept on the senior-only rule without saying so.
+  IF covered = 0 AND EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'start_auto_accept_auction_bid'
+  ) THEN
+    RAISE EXCEPTION '#9158: no auto-accept seat check was patched';
+  END IF;
 END
 $autoaccept9158$;
 

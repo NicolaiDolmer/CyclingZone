@@ -509,15 +509,15 @@ async function getAuctionIncomingSquadViolation(supabase, auction, bidderId, buy
   return getIncomingSquadViolation(buyer, { softCapBuffer: allowance }) ? violation : null;
 }
 
-// #9158: the youth squad a normal-market winner lands in, or null for a senior
-// landing. Only the winning lead's own stored reservation counts (the database
-// set it under the club lock when the senior squad was full).
 // #9158: the "you won" message names the youth squad a market rider lands in.
 const WON_MESSAGE_CODES = Object.freeze({
   now: { senior: "notif.auction.wonMessage", junior: "notif.auction.wonMessageJunior", u23: "notif.auction.wonMessageU23" },
   deferred: { senior: "notif.auction.wonMessageDeferred", junior: "notif.auction.wonMessageDeferredJunior", u23: "notif.auction.wonMessageDeferredU23" },
 });
 
+// #9158: the youth squad a normal-market winner lands in, or null for a senior
+// landing. Only the winning lead's own stored reservation counts (the database
+// set it under the club lock when the senior squad was full).
 /**
  * @param {any} auction
  * @param {string} bidderId
