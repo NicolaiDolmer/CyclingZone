@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Loading",
+      "area": "interface",
+      "en": {
+        "title": "My team and Daily training stay still while they load",
+        "body": "The squad table on My team no longer drops down when the line about your riders on auction arrives. On Daily training the tabs no longer jump when the gold button or the Train now note appears. I now hold the space or wait for the answer before the page shows."
+      },
+      "da": {
+        "title": "Mit hold og Daglig træning står stille, mens de indlæses",
+        "body": "Trup-tabellen på Mit hold rykker ikke længere ned, når linjen om dine ryttere på auktion kommer. På Daglig træning hopper fanerne ikke længere, når guld-knappen eller Træn nu-noten dukker op. Jeg holder nu pladsen eller venter på svaret, før siden vises."
+      },
+      "refs": [
+        9156
+      ]
+    }
+  ]
+}

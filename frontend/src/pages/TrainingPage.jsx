@@ -52,7 +52,7 @@ import { readTour } from "../lib/onboardingTour.js";
 import { useSortState, sortRows } from "../lib/useTableSort.js";
 import {
   PageHeader, Card, Button, Select, Checkbox,
-  PageLoader, EmptyState, SkeletonLines, ChevronDownIcon, TeamIcon,
+  PageLoader, EmptyState, Skeleton, SkeletonLines, ChevronDownIcon, TeamIcon,
   ArrowUpIcon, ArrowDownIcon, StarIcon, ChevronRightIcon, PlayIcon,
   Tabs, TabList, Tab, TabPanel, Modal,
 } from "../components/ui";
@@ -989,7 +989,10 @@ export default function TrainingPage() {
   // hydrerer bagefter i deres eget skelet.
   // PAGE_TEMPLATES.md, "Canonical states": "The card header and border stay
   // mounted; only the body swaps between loading / empty / error / content."
-  const isLoading = loading;
+  // #9156: also wait for the first Train now check (capped in useTrainNow). The gold
+  // button and its note above the tabs depend on it; landing after first paint, it
+  // pushed the tabs and the table down (27 px, measured with a locked day).
+  const isLoading = loading || !trainNow.checked;
 
   // Dagligt udviklings-moment (#2484, H3): ÉN kurateret historie i stedet for
   // kun rå tal. latestRun = dagens kørsel hvis den allerede er kørt, ellers
@@ -2589,7 +2592,12 @@ export default function TrainingPage() {
         actions={showHeaderTrainingActions ? (isMobile ? null : primaryButton) : <span ref={setProgramR5Actions} />}
       />
 
-      {isMobile && showHeaderTrainingActions && primaryButton}
+      {/* #9156: on the phone the gold button stands in its own row above the tabs, and
+          whether it shows depends on the roster (riders without a day). Until the
+          roster arrives the row is reserved at the button's height, so the tabs and
+          the table do not drop 56 px when it appears (CLS 0.065 measured). */}
+      {isMobile && showHeaderTrainingActions && (primaryButton
+        ?? (ridersLoading && !runGate.trainedToday ? <Skeleton className="mb-3 h-11 w-full" /> : null))}
       <TrainNowNote status={trainNow.status} result={trainNow.result} error={trainNow.error} bonusOn={bonusSwitchOn} showExplanation={showTrainNowExplanation} className="mb-3" />
       {trainNowMomentOpen && <Suspense fallback={null}><TrainNowMoment open onClose={() => setTrainNowMomentOpen(false)}
         onOpenReport={() => { setTrainNowMomentOpen(false); setReportKey((k) => k + 1); setTab("report"); }} runs={receiptRuns} roster={riders}

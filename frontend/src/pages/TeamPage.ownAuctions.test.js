@@ -27,7 +27,7 @@ test("TeamPage henter aktive/forlængede auktioner på egne ryttere (#2183)", ()
 test("TeamPage kalder loadOwnAuctions fra loadAll (#2183)", () => {
   assert.match(
     teamPageSource,
-    /loadOwnAuctions\(currentRiders\.map\(r => r\.id\)\)/,
+    /const riderIds = currentRiders\.map\(r => r\.id\);\s*await Promise\.all\(\[loadOwnAuctions\(riderIds\), loadOwnTransferListings\(riderIds\)\]\)/,
     "ownAuctions skal genindlæses hver gang loadAll() kører (fx efter en ny auktion er startet fra RiderActionModal)",
   );
 });

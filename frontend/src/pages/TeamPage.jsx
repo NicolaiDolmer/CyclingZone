@@ -1246,9 +1246,13 @@ export function TeamPage() {
     }));
     const incomingRiders = (pendingRes.data || []).map(r => ({ ...flattenCondition(flattenAbilities(r)), _isIncoming: true }));
 
+    // #9156: auktions-linjen ("N of your riders are on auction") står OVER
+    // fanerne og trup-tabellen. Kom den først efter siden var vist, skubbede den
+    // faner og tabel 56 px ned (CLS målt 0,010 desktop / 0,020 telefon). Siden
+    // vises derfor først, når begge opslag er svaret; de fejler stille selv.
+    const riderIds = currentRiders.map(r => r.id);
+    await Promise.all([loadOwnAuctions(riderIds), loadOwnTransferListings(riderIds)]);
     setRiders([...currentRiders, ...incomingRiders]);
-    loadOwnAuctions(currentRiders.map(r => r.id));
-    loadOwnTransferListings(currentRiders.map(r => r.id));
     setLoading(false);
   }, [loadOwnAuctions, loadOwnTransferListings]);
 
