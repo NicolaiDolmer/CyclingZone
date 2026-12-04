@@ -147,7 +147,11 @@ function sameFilters(a, b) {
  */
 export function legacyImportName(name) {
   const trimmed = normalizeName(name);
-  return trimmed.length > NAME_MAX_LENGTH ? trimmed.slice(0, NAME_MAX_LENGTH).trimEnd() : trimmed;
+  if (trimmed.length <= NAME_MAX_LENGTH) return trimmed;
+  let cut = trimmed.slice(0, NAME_MAX_LENGTH);
+  // Et tegn uden for BMP (fx emoji) må ikke skæres over: en halv surrogat kan ikke gemmes.
+  if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
+  return cut.trimEnd();
 }
 
 /** client_id'er der allerede ligger på kontoen (null = tabellen mangler). */

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  sanitizeFilters, sanitizeSavedFilterInput, createSavedFiltersHandlers, ALLOWED_FILTER_KEYS,
+  sanitizeFilters, sanitizeSavedFilterInput, createSavedFiltersHandlers, ALLOWED_FILTER_KEYS, legacyImportName,
 } from "./userSavedFilters.js";
 
 // Fast ur: tests maa aldrig laese vaeguret (AGENTS.md).
@@ -74,4 +74,14 @@ test("sletning afviser et id der ikke er et uuid", async () => {
   const res2 = fakeRes();
   await h.remove({ user: { id: "u" }, params: { id: "-".repeat(36) } }, res2);
   assert.equal(res2.statusCode, 400, "#9139: 36 bindestreger er ikke et uuid");
+});
+
+test("#9139: forkortelse skærer aldrig et emoji over (gyldig Unicode, inden for loftet)", () => {
+  const name = legacyImportName(`${"a".repeat(49)}\u{1F6B4}bc`);
+  assert.equal(name, "a".repeat(49));
+  assert.ok(name.isWellFormed());
+  assert.equal(sanitizeSavedFilterInput({ name }).errorCode, undefined);
+  const exact = legacyImportName(`${"a".repeat(48)}\u{1F6B4}bc`);
+  assert.equal(exact, `${"a".repeat(48)}\u{1F6B4}`);
+  assert.ok(exact.isWellFormed());
 });
