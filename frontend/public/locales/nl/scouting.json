@@ -53,13 +53,13 @@
       "scopeLabel": "Bereik",
       "countryLabel": "Land",
       "typeLabel": "Renner-type",
-      "submit": "Missie starten",
+      "submit": "Scout sturen",
       "busy": "Je scout is bezet. De knop wordt vrijgegeven zodra een opdracht terugmeldt.",
       "busyDue": "Er is een rapport klaar. Ververs de pagina om je scout vrij te maken.",
       "busyToday": "Je scout is bezet. Vandaag rond {time} weer vrij.",
       "busyTomorrow": "Je scout is bezet. Morgen rond {time} weer vrij.",
       "busyOn": "Je scout is bezet. Weer vrij op {date} rond {time}.",
-      "costNote": "Je scout rapporteert ongeveer {hours} uur nadat je hem hebt gestuurd, en deze missie kost {cost, number} aan reisgeld uit je budget. Geen terugbetaling bij annuleren."
+      "costNote": "Je scout rapporteert ongeveer {hours} uur nadat je hem hebt gestuurd, en deze missie kost {cost, number} CZ$ aan reisgeld uit je budget. Geen terugbetaling bij annuleren."
     },
     "scope": {
       "u23": "U23-renners",

@@ -275,7 +275,53 @@
         "event": "Begivenhed",
         "amount": "Beløb"
       },
-      "loadError": "Handelshistorikken kunne ikke hentes lige nu."
+      "loadError": "Historikken kunne ikke hentes lige nu.",
+      "career": {
+        "title": "Karrierevej",
+        "now": "nu",
+        "freeAgent": "Fri agent",
+        "retired": "Stoppet",
+        "via": {
+          "academy": "Akademi",
+          "auction": "Auktion",
+          "transfer": "Transfer",
+          "swap": "Bytte",
+          "signing": "Hentet som fri agent",
+          "release": "Frigivet",
+          "sanction": "Frigivet efter brud på Financial Fair Play",
+          "retirement": "Stoppet",
+          "origin": "Kom til før historikken startede"
+        }
+      },
+      "chip": {
+        "academy": "Akademi",
+        "promotion": "Rykket op",
+        "release": "Frigivet",
+        "sanction": "Frigivet",
+        "retirement": "Stoppet",
+        "signing": "Hentet"
+      },
+      "event": {
+        "academy": {
+          "intake": "hentede ham fra sit ungdomsoptag",
+          "pull": "hentede ham til sit akademi",
+          "board_gift": "fik ham til sit akademi som gave fra bestyrelsen"
+        },
+        "promotion": "rykkede ham op fra {from} til {to}",
+        "promotionGeneric": "rykkede ham op fra akademiet",
+        "squad": {
+          "junior": "juniorholdet",
+          "u23": "U23-holdet",
+          "senior": "senior-truppen"
+        },
+        "releaseBefore": "Forlod",
+        "releaseAfter": "som fri agent",
+        "sanctionBefore": "Frigivet:",
+        "sanctionAfter": "brød reglerne for Financial Fair Play",
+        "retirementBefore": "Stoppede karrieren på",
+        "signing": "hentede ham som fri agent"
+      },
+      "freeAgentsSeller": "Frie agenter"
     },
     "results": {
       "totalsTitle": "Sæson-totaler",
@@ -953,7 +999,7 @@
     "pendingJobCountdown": "Spejderen arbejder, rapport om {minutes, plural, one {1 min} other {# min}}",
     "pendingJobDue": "Rapporten er klar. Genindlæs for at åbne den.",
     "pendingReadyAtTitle": "Rapporten er klar kl. {time} dansk tid",
-    "sendScoutJob": "Send spejder (~{minutes} min, {cost, number})"
+    "sendScoutJob": "Send spejder (~{minutes} min, {cost, number} CZ$)"
   },
   "condition": {
     "form": "Form",
