@@ -540,3 +540,13 @@ test("#9157 canSetTrainingToday: en loebsrytters vaelger aabner kun, naar progno
   assert.equal(canSetTrainingToday({ racing: true, fields, raceFieldsKnown: false }), false);
   assert.equal(canSetTrainingToday({ racing: true, fields, raceFieldsKnown: true, ranSlots: new Set([0, 2, 3, 4]) }), false, "alle frie felter er koert");
 });
+
+test("#9157 canSetTrainingToday: loebsrytter uden loebsfelt i prognosen bevarer laasen (Opus-review P3-1)", () => {
+  // racingToday siger loeb, men prognosen viser intet loebsfelt: kilderne er uenige, saa
+  // skaermen ved ikke hvilke felter han traener. Laast, i samme aand som P2-a.
+  const noRace = ["tempo", "tempo", "tempo", "tempo", "tempo"];
+  assert.equal(canSetTrainingToday({ racing: true, fields: noRace, raceFieldsKnown: true }), false);
+  assert.equal(canSetTrainingToday({ racing: false, fields: noRace }), true, "ikke i loeb: uaendret");
+  const pending = ["tempo", PENDING_9157, "tempo", "tempo", "tempo"];
+  assert.equal(canSetTrainingToday({ racing: true, fields: pending, raceFieldsKnown: true }), true, "ukendt loeb taeller som loebsfelt");
+});

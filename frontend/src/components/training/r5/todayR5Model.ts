@@ -324,11 +324,13 @@ export function trainsBesideRace(fields: readonly Field[], ranSlots: ReadonlySet
  * dagens loebsdage. For en loebsrytter skal prognosen have VIST hans loebsfelter
  * (`raceFieldsKnown`): uden den (indlaesning, fejl, ingen fuld dato) ved skaermen ikke hvilke
  * felter han traener, og saa bevares den gamle laas i stedet for at vise en vaelger der lyver
- * (Opus-review P2-a paa #9157).
+ * (Opus-review P2-a paa #9157). Viser prognosen intet loebsfelt (STAGE/PENDING) for en rytter
+ * der er i loeb, er kilderne uenige, og laasen bevares ogsaa (P3-1).
  */
 export function canSetTrainingToday(row: Pick<R5Row, "racing" | "fields" | "raceFieldsKnown" | "ranSlots">): boolean {
   if (!row.racing) return true;
-  return row.raceFieldsKnown === true && trainsBesideRace(row.fields, row.ranSlots);
+  const showsRace = row.fields.some((f) => f === STAGE || f === PENDING);
+  return row.raceFieldsKnown === true && showsRace && trainsBesideRace(row.fields, row.ranSlots);
 }
 
 /**
