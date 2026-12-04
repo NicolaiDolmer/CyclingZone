@@ -173,7 +173,8 @@
     "podium": "{amount} CZ$ por podio (2.º-3.º)",
     "podiumCapped": "{amount} CZ$ por podio (2.º-3.º). Tope de primas: {cap} CZ$ por temporada",
     "seasonObjective": "Terminar en la mitad superior de tu división: {amount} CZ$ al final de la temporada",
-    "seasonObjectiveTop40": "Terminar en el 40 % superior de tu división: {amount} CZ$ al final de la temporada"
+    "seasonObjectiveTop40": "Terminar en el 40 % superior de tu división: {amount} CZ$ al final de la temporada",
+    "standingNow": "Ahora eres {rank} de {pool}, top {pct} %."
   },
   "field": {
     "guaranteedBase": "Garantizado al inicio de la temporada",

@@ -73,6 +73,8 @@ function transform(pathname: string, body: Json | null): unknown {
       stageCounts: { byTier: { 1: 124, 2: 108, 3: 96 }, fallbackDays: 60 },
       teamDivision: 2,
       boardModifier: MODIFIER,
+      // #7928 (F10) · Placering lige nu ved saesonmaalet (opdigtet).
+      divisionStanding: { rank: 9, poolSize: 20 },
     };
   }
   if (!body) return undefined;

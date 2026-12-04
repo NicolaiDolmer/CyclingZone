@@ -112,3 +112,8 @@ test("Økonomi viser kun et kort sponsor-resumé med link til aftalen (#7928 F13
   assert.match(financePanel, /buildSponsorPayments/);
   assert.doesNotMatch(financePanel, /bonus_clauses/);
 });
+
+test("#7928 F10 saesonmaalet viser placeringen lige nu (divisionStanding fra /sponsor/offers)", () => {
+  assert.match(src, /offersState\?\.divisionStanding/);
+  assert.match(src, /t\("clause\.standingNow"/);
+});

@@ -759,6 +759,35 @@ async function creditSigningBonus({ supabase, contract }) {
 // fulde løbetid — frosne klausuler må ALDRIG ændres retroaktivt.
 const OBJECTIVE_THRESHOLD_FRACTION = { top_half: 0.5, top_40pct: 0.4 };
 
+// #7928 (F10, ejer 4/12) · Holdets placering i sin pulje lige nu, til
+// "Du er nr. 9 af 20, top 45 %" ved saesonmaals-klausulen. Samme pulje-regel som
+// evaluateSeasonObjectives (league_division_id, rank_in_division). null uden en
+// placering (ingen standing endnu, eller ingen pulje).
+export function divisionStandingFromRows(rows = [], teamId) {
+  const own = (rows || []).find((r) => r?.team_id === teamId);
+  const rank = Number(own?.rank_in_division);
+  if (!own || own.league_division_id == null || !Number.isFinite(rank) || rank < 1) return null;
+  const poolSize = (rows || []).filter((r) => r?.league_division_id === own.league_division_id).length;
+  if (poolSize < 1) return null;
+  return { rank, poolSize };
+}
+
+export async function loadDivisionStanding({ supabase, teamId, seasonNumber }) {
+  if (!Number.isInteger(seasonNumber)) return null;
+  const { data: season, error: seasonError } = await supabase
+    .from("seasons").select("id").eq("number", seasonNumber).maybeSingle();
+  if (seasonError || !season?.id) return null;
+  const { data: own, error: ownError } = await supabase
+    .from("season_standings").select("team_id, league_division_id, rank_in_division")
+    .eq("season_id", season.id).eq("team_id", teamId).maybeSingle();
+  if (ownError || !own || own.league_division_id == null) return null;
+  const { data: pool, error: poolError } = await supabase
+    .from("season_standings").select("team_id, league_division_id, rank_in_division")
+    .eq("season_id", season.id).eq("league_division_id", own.league_division_id);
+  if (poolError) return null;
+  return divisionStandingFromRows(pool || [], teamId);
+}
+
 // Sæsonmåls-klausul (#2948): "slut i top-X af din division" → engangs-
 // beløb ved sæsonafslutning. Evalueres for ALLE aktive kontrakter med klausulen
 // (flersæsons-aftaler tjener den hver sæson), FØR expireAndRenewContracts flipper

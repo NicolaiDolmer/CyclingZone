@@ -383,6 +383,7 @@ import {
   acceptOfferImmediately,
   loadSeasonStageCounts,
   DEFAULT_RENEW_VARIANT,
+  loadDivisionStanding,
 } from "../lib/sponsorContractsService.js";
 import {
   resolveActiveSeason as resolveFacilitySeason,
@@ -14765,7 +14766,15 @@ router.get("/sponsor/offers", requireAuth, async (req, res) => {
         boardModifier = null;
       }
     }
-    res.json({ ...state, stageCounts, teamDivision: req.team.division ?? null, boardModifier });
+    // #7928 (F10) · Placering lige nu ved saesonmaals-klausulen. Best-effort:
+    // en fejl giver bare ingen linje.
+    let divisionStanding = null;
+    try {
+      divisionStanding = await loadDivisionStanding({ supabase, teamId: req.team.id, seasonNumber: currentSeasonNumber });
+    } catch (err) {
+      captureException(err);
+    }
+    res.json({ ...state, stageCounts, teamDivision: req.team.division ?? null, boardModifier, divisionStanding });
   } catch (e) { captureApiRouteError(e, req); res.status(500).json({ error: e.message }); }
 });
 
