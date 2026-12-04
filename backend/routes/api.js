@@ -379,10 +379,10 @@ import {
   getActiveContract,
   getPendingContract,
   getNegotiationState,
+  getDefaultRenewOffer,
   acceptOffer,
   acceptOfferImmediately,
   loadSeasonStageCounts,
-  DEFAULT_RENEW_VARIANT,
   loadDivisionStanding,
 } from "../lib/sponsorContractsService.js";
 import {
@@ -11538,7 +11538,10 @@ async function loadForecastDefaultContract({ teamId, currentSeasonNumber, active
   try {
     const state = await getNegotiationState({ supabase, teamId, currentSeasonNumber });
     if (!state?.negotiable || state.immediate || state.upcomingSeasonNumber !== nextSeason) return null;
-    const safe = (state.offers || []).find((o) => o.variant === DEFAULT_RENEW_VARIANT);
+    // #7928 F1: samme pris som sæsonskiftets default-fornyelse (vindues-minimum,
+    // #4860 D), ikke det levende tilbud. Ellers lover prognosen et hold i fremgang
+    // en højere garanti, end det faktisk får, hvis det ikke vælger.
+    const safe = await getDefaultRenewOffer({ supabase, teamId, newSeasonNumber: nextSeason });
     if (!safe || !Number.isFinite(Number(safe.guaranteedBase))) return null;
     const length = Number(safe.lengthSeasons) || 1;
     return {
