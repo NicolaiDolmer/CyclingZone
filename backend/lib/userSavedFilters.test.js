@@ -71,4 +71,7 @@ test("sletning afviser et id der ikke er et uuid", async () => {
   const res = fakeRes();
   await h.remove({ user: { id: "u" }, params: { id: "1; drop" } }, res);
   assert.equal(res.statusCode, 400);
+  const res2 = fakeRes();
+  await h.remove({ user: { id: "u" }, params: { id: "-".repeat(36) } }, res2);
+  assert.equal(res2.statusCode, 400, "#9139: 36 bindestreger er ikke et uuid");
 });

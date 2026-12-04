@@ -60,7 +60,8 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
   let state: SavedFiltersState = { userId: null, status: "idle", items: [], leftover: 0 };
   const listeners = new Set<() => void>();
   let loading: Promise<void> | null = null;
-  let loadedKey: string | null = null;
+  let loadingKey: string | null = null;
+  let canWriteFor: { userId: string; canWrite: boolean } | null = null;
 
   function setState(next: SavedFiltersState) {
     state = next;
@@ -73,18 +74,28 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
 
   /**
    * Hent kontoens liste; med Pro flyttes enhedens v1-filtre først.
+   * #9139: hentes igen ved hvert besøg (sidens mount), så filtre fra en anden
+   * enhed dukker op uden fuld genindlæsning, og overskydende v1-filtre prøves
+   * igen. Samtidige kald (flere komponenter på samme side) deler ét kald, og
+   * listen der allerede vises, bliver stående mens den hentes igen.
    * @param canWrite aktiv Pro (flytning kræver Pro på serveren)
    */
   async function ensureLoaded(userId: string | null, canWrite: boolean): Promise<void> {
     if (!userId) return;
+    canWriteFor = { userId, canWrite };
     const key = `${userId}:${canWrite ? 1 : 0}`;
-    if (loading) { await loading; if (loadedKey === key) return; }
-    if (loadedKey === key) return;
+    if (loading && loadingKey === key) return loading;
+    if (loading) await loading;
     if (state.userId !== userId) setState({ userId, status: "loading", items: [], leftover: 0 });
+    loadingKey = key;
     loading = (async () => {
       let res = await backend.list().catch(() => null);
       if (state.userId !== userId) return;
-      if (!res || !res.ok || !res.available) { useLocal(userId); loadedKey = res && res.ok ? key : null; return; }
+      if (!res || !res.ok || !res.available) {
+        // En kontoliste der allerede vises, skiftes ikke ud med enhedens ved et netværksbump.
+        if (!(state.status === "server" && !res)) useLocal(userId);
+        return;
+      }
 
       let leftover = 0;
       const local = canWrite ? backend.local.load(userId) : [];
@@ -96,13 +107,14 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
           backend.local.archive(userId, moved);
           leftover = out.results.length - moved.length;
           res = (await backend.list().catch(() => null)) ?? res;
+        } else if (state.userId === userId) {
+          // Netværk o.l.: intet ændres lokalt; næste besøg prøver igen.
+          leftover = state.leftover;
         }
-        // Ellers (netværk o.l.): intet ændres lokalt; næste besøg prøver igen.
       }
       if (state.userId !== userId) return;
-      loadedKey = key;
       setState({ userId, status: "server", items: res.filters ?? [], leftover });
-    })().finally(() => { loading = null; });
+    })().finally(() => { loading = null; loadingKey = null; });
     return loading;
   }
 
@@ -132,10 +144,22 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
       setState({ ...state, items: backend.local.remove(userId, id) });
       return true;
     }
-    const before = state.items;
-    setState({ ...state, items: before.filter((f) => f.id !== id) });
+    const index = state.items.findIndex((f) => f.id === id);
+    const removed = index >= 0 ? state.items[index] : null;
+    setState({ ...state, items: state.items.filter((f) => f.id !== id) });
     const res = await backend.remove(id).catch(() => null);
-    if (!res?.ok && state.userId === userId) setState({ ...state, items: before });
+    if (state.userId !== userId) return false;
+    if (!res?.ok) {
+      // #9139: kun det slettede filter sættes tilbage; et filter gemt imens bliver stående.
+      if (removed && !state.items.some((f) => f.id === id)) {
+        const items = [...state.items];
+        items.splice(Math.min(index, items.length), 0, removed);
+        setState({ ...state, items });
+      }
+    } else if (state.leftover > 0 && canWriteFor?.userId === userId) {
+      // #9139: der er blevet plads, så enhedens overskydende filtre flyttes nu.
+      void ensureLoaded(userId, canWriteFor.canWrite);
+    }
     return Boolean(res?.ok);
   }
 

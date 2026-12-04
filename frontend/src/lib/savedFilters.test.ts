@@ -14,13 +14,14 @@ const backendBlock = backendSrc.slice(backendSrc.indexOf("BASE_FILTER_KEYS = Obj
 const BACKEND_KEYS = new Set([...backendBlock.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]));
 const DEFAULT_FILTERS = { q: "", sort: "value", sort_dir: "desc", rider_type: "", u25: false };
 
-interface FakeOpts { server?: SavedFilter[]; local?: SavedFilter[]; available?: boolean; importStatus?: (it: ImportItem) => string; listFails?: boolean }
+interface FakeOpts { server?: SavedFilter[]; local?: SavedFilter[]; available?: boolean; importStatus?: (it: ImportItem) => string; listFails?: boolean; removeFails?: boolean }
 
-function fakeBackend({ server = [], local = [], available = true, importStatus = () => "imported", listFails = false }: FakeOpts = {}) {
-  const calls: { imported: ImportItem[] | null; archived: string[] | null } = { imported: null, archived: null };
+function fakeBackend({ server = [], local = [], available = true, importStatus = () => "imported", listFails = false, removeFails = false }: FakeOpts = {}) {
+  const calls: { imported: ImportItem[] | null; archived: string[] | null; lists: number } = { imported: null, archived: null, lists: 0 };
   let localList = [...local];
   const backend: SavedFiltersBackend = {
     async list() {
+      calls.lists += 1;
       if (listFails) return null;
       return { ok: true, status: 200, available, filters: [...server] };
     },
@@ -30,6 +31,7 @@ function fakeBackend({ server = [], local = [], available = true, importStatus =
       return { ok: true, status: 201, item };
     },
     async remove(id) {
+      if (removeFails) return { ok: false, status: 500 };
       const i = server.findIndex((f) => f.id === id);
       if (i >= 0) server.splice(i, 1);
       return { ok: true, status: 200 };
@@ -121,4 +123,49 @@ test("gem og slet på kontoen", async () => {
   assert.equal(await store.remove(id), true);
   assert.deepEqual(store.getState().items, []);
   assert.equal(server.length, 0);
+});
+
+test("#9139: hvert besøg henter listen igen, så filtre fra en anden enhed dukker op", async () => {
+  const fb = fakeBackend();
+  const store = createSavedFiltersStore(fb.backend);
+  await store.ensureLoaded("u1", true);
+  assert.deepEqual(store.getState().items, []);
+  fb.server.unshift({ id: "s-other", name: "From phone", filters: {} });
+  await store.ensureLoaded("u1", true);
+  assert.deepEqual(store.getState().items.map((f) => f.name), ["From phone"]);
+});
+
+test("#9139: samtidige kald på samme side deler ét kald", async () => {
+  const fb = fakeBackend();
+  const store = createSavedFiltersStore(fb.backend);
+  await Promise.all([store.ensureLoaded("u1", true), store.ensureLoaded("u1", true)]);
+  assert.equal(fb.calls.lists, 1);
+});
+
+test("#9139: når et filter slettes, flyttes enhedens overskydende filtre", async () => {
+  let full = true;
+  const fb = fakeBackend({
+    server: [{ id: "s-1", name: "Old", filters: {} }],
+    local: [{ id: "f-1", name: "A", filters: {} }],
+    importStatus: () => (full ? "over_limit" : "imported"),
+  });
+  const store = createSavedFiltersStore(fb.backend);
+  await store.ensureLoaded("u1", true);
+  assert.equal(store.getState().leftover, 1);
+  full = false;
+  assert.equal(await store.remove("s-1"), true);
+  await store.ensureLoaded("u1", true); // venter på flytningen remove() startede
+  assert.equal(store.getState().leftover, 0);
+  assert.deepEqual(store.getState().items.map((f) => f.name), ["A"]);
+  assert.deepEqual(fb.getLocal(), []);
+});
+
+test("#9139: fejler sletningen, kommer kun det slettede filter tilbage", async () => {
+  const fb = fakeBackend({ server: [{ id: "s-1", name: "Keep", filters: {} }], removeFails: true });
+  const store = createSavedFiltersStore(fb.backend);
+  await store.ensureLoaded("u1", true);
+  const pending = store.remove("s-1");
+  assert.equal(await store.save("New", {}), "saved");
+  assert.equal(await pending, false);
+  assert.deepEqual(store.getState().items.map((f) => f.name).sort(), ["Keep", "New"]);
 });
