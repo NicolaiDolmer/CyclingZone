@@ -1,5 +1,8 @@
 import type { Decorator, Preview } from "@storybook/react-vite";
 import { useEffect } from "react";
+import { MemoryRouter } from "react-router";
+import { I18nextProvider } from "react-i18next";
+import i18n from "../src/i18n";
 import "../src/index.css";
 
 // Temaet sættes som i appen (src/lib/theme.jsx): data-theme="dark" på <html>.
@@ -16,15 +19,35 @@ const withTheme: Decorator = (Story, context) => {
   );
 };
 
+// #9065 komponent 2: navnecellen er et link og har oversat tekst (tooltips,
+// skærmlæsernavne). Sproget vælges i værktøjslinjen: engelsk først, dansk under.
+const withAppContext: Decorator = (Story, context) => {
+  const locale = context.globals.locale === "da" ? "da" : "en";
+  useEffect(() => {
+    if (i18n.language !== locale) void i18n.changeLanguage(locale);
+  }, [locale]);
+  return (
+    <I18nextProvider i18n={i18n}>
+      <MemoryRouter>
+        <Story />
+      </MemoryRouter>
+    </I18nextProvider>
+  );
+};
+
 const preview: Preview = {
-  decorators: [withTheme],
+  decorators: [withTheme, withAppContext],
   globalTypes: {
     theme: {
       description: "Tema",
       toolbar: { title: "Tema", icon: "contrast", items: [{ value: "light", title: "Lys" }, { value: "dark", title: "Mørk" }], dynamicTitle: true },
     },
+    locale: {
+      description: "Sprog",
+      toolbar: { title: "Sprog", icon: "globe", items: [{ value: "en", title: "English" }, { value: "da", title: "Dansk" }], dynamicTitle: true },
+    },
   },
-  initialGlobals: { theme: "light" },
+  initialGlobals: { theme: "light", locale: "en" },
   parameters: {
     layout: "fullscreen",
     // TASTE: computer 1440 og telefon 390 (MOBILE_TASTE).
