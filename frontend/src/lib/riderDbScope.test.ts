@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ABILITY_SELECT_INNER } from "./abilities.js";
+import { ABILITY_KEYS, ABILITY_SELECT_INNER } from "./abilities.js";
+import { applyNameSearch } from "./riderNameSearch.js";
 import { EMPTY_HIDDEN_RIDER_SCOPE, HIDDEN_RIDER_ID_CAP, excludeRiderIds, isAdminProfile, loadAdminHiddenRiderScope } from "./riderDbScope.ts";
 
 // #9118: rytterdatabasen viser admin det samme som en spiller. RLS giver admin
@@ -112,7 +113,7 @@ test("RidersPage viser admin-noten over loftet", () => {
   assert.match(pageSource, /t\("adminIntakeOverCap", \{ cap: HIDDEN_RIDER_ID_CAP \}\)/);
 });
 
-test("loftet holder den rigtige rytter-URL under 8 KB med plads til filtre", () => {
+test("loftet holder den rigtige rytter-URL under 8 KB, også med tunge filtre", () => {
   // Byg URL'en som postgrest-js gør (searchParams koder komma og parenteser),
   // med sidens egen select-streng og evne-joinet (den længste gren).
   const riderSelect = pageSource.match(/const riderSelect = "([^"]+)"/)?.[1];
@@ -125,7 +126,19 @@ test("loftet holder den rigtige rytter-URL under 8 KB med plads til filtre", () 
   url.searchParams.append("order", "market_value.desc.nullslast");
   url.searchParams.append("offset", "0");
   url.searchParams.append("limit", "50");
+  // Tunge brugerfiltre: navnesøgning på to ord med accenter (sidens egen
+  // applyNameSearch), nation, type og fem evne-intervaller.
+  const orParams: string[] = [];
+  const fakeQuery = { or(value: string) { orParams.push(value); return fakeQuery; } };
+  applyNameSearch(fakeQuery, "Jean-Christophe Péraud");
+  assert.ok(orParams.length >= 2, "navnesøgningen giver et or-filter pr. ord");
+  for (const value of orParams) url.searchParams.append("or", `(${value})`);
+  url.searchParams.append("nationality_code", "eq.FR");
+  url.searchParams.append("primary_type", "eq.climber");
+  for (const key of ABILITY_KEYS.slice(0, 5)) {
+    url.searchParams.append(`rider_derived_abilities.${key}`, "gte.60");
+    url.searchParams.append(`rider_derived_abilities.${key}`, "lte.85");
+  }
   const length = url.toString().length;
-  // 1 KB margen til brugerens egne filtre (søgning, nation, evne-intervaller).
-  assert.ok(length < 7000, `${length} tegn`);
+  assert.ok(length < 8000, `${length} tegn`);
 });

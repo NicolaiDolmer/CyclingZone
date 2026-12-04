@@ -9,15 +9,17 @@
 //
 // Loftet: id'erne sendes som `id=not.in.(...)` i URL'en. postgrest-js koder
 // komma og parenteser (%2C, %28, %29), så hvert id koster ca. 39 tegn. Med
-// sidens fulde select og 150 id'er er URL'en ca. 6,5 KB, under de almindelige
-// 8 KB-grænser (postgrest-js advarer selv over 8000) med plads til filtre.
+// sidens fulde select og 100 id'er er grund-URL'en ca. 4,6 KB. Navnesøgningen
+// er dyr (accent-klasser, ca. 1,1 KB for to ord), så loftet er sat, så et fuldt
+// navn plus nation, type og evne-intervaller stadig holder sig under 8 KB
+// (postgrest-js advarer selv over 8000). Låst i riderDbScope.test.ts.
 // Mængden har været ~1,6k (8/10), så over loftet springer siden
 // udelukkelsen over og viser admin en note i stedet for at knække forespørgslen.
 // En server-side løsning er opfølgeren, hvis tallet nærmer sig loftet.
 //
 // Rent modul (ingen JSX eller Vite-env), så node --test kan importere det.
 
-export const HIDDEN_RIDER_ID_CAP = 150;
+export const HIDDEN_RIDER_ID_CAP = 100;
 
 export type HiddenRiderScope = {
   /** Id'er der udelukkes i forespørgslen. Tom ved fejl eller over loftet. */
