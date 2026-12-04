@@ -7,6 +7,7 @@ import {
   getCountryDisplay,
   getCountryName,
   getFlagEmoji,
+  sortCountryCodesByName,
 } from "./countryUtils.js";
 
 test("getCountryName — returnerer engelsk landenavn for EN-locale", () => {
@@ -134,4 +135,14 @@ test("getCountryDisplay — fallback-label for manglende kode er stabil", () => 
     name: "",
     label: "Ukendt land",
   });
+});
+
+test("sortCountryCodesByName — alfabetisk efter det viste navn, pr. sprog", () => {
+  const codes = ["ad", "at", "ch", "de", "dk", "se"];
+  // Engelsk: Andorra, Austria, Denmark, Germany, Sweden, Switzerland
+  assert.deepEqual(sortCountryCodesByName(codes, "en"), ["ad", "at", "dk", "de", "se", "ch"]);
+  // Dansk: Andorra, Danmark, Schweiz, Sverige, Tyskland, Østrig (Ø sidst)
+  assert.deepEqual(sortCountryCodesByName(codes, "da"), ["ad", "dk", "ch", "se", "de", "at"]);
+  // Muterer ikke input
+  assert.deepEqual(codes, ["ad", "at", "ch", "de", "dk", "se"]);
 });

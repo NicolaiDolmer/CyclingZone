@@ -102,10 +102,10 @@
     "candidates": "Candidates",
     "addAnother": "+ Hire another",
     "slotsFull": "Both positions are filled. Release one to hire someone new.",
-    "candidate": "Tier {tier} · {amount}/season",
+    "candidate": "Tier {tier} · {amount} CZ$/season",
     "hire": "Hire",
     "release": "Release",
-    "severance": "Severance {amount}",
+    "severance": "Severance {amount} CZ$",
     "tierGate": "Higher tiers unlock as you upgrade the facility",
     "billNote": "Salary is billed at season start"
   },
