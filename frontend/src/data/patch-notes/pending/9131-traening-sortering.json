@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "interface",
+      "en": {
+        "title": "Development sorts potential like the squad page",
+        "body": "Sorting by expected top on the Development tab now uses the same rule as the squad page, so the two lists agree. Academy riders no longer always land at the bottom. The Danish help text now calls the ability Modstandskraft everywhere."
+      },
+      "da": {
+        "title": "Udvikling sorterer potentiale som Trup",
+        "body": "Sortering efter forventet top på Udvikling-fanen bruger nu samme regel som Trup, så de to lister er enige. Akademiryttere havner ikke længere altid nederst. Den danske hjælpetekst kalder nu evnen Modstandskraft alle steder."
+      },
+      "refs": [
+        9131
+      ]
+    }
+  ]
+}

@@ -114,10 +114,18 @@ export function bandText(top: { lo: number; hi: number }): string {
   return top.lo === top.hi ? String(top.hi) : `${top.lo}-${top.hi}`;
 }
 
-/** A number to sort expected top on: the estimate, or the band's top. */
+/**
+ * A number to sort expected top on, the same way the squad page sorts (scoutSortValue):
+ * the estimate, or the middle of the band. An academy rider sorts on the middle of his
+ * academy band, so he is not always last.
+ */
 export function topSortValue(top: TopValue): number | null {
   if (top.kind === "view") return top.value;
-  if (top.kind === "band") return top.hi;
+  if (top.kind === "band") return (top.lo + top.hi) / 2;
+  if (top.kind === "academy") {
+    const band = (top.prognosis as { band?: { lo?: unknown; hi?: unknown } } | null | undefined)?.band;
+    return band && finite(band.lo) && finite(band.hi) ? (band.lo + band.hi) / 2 : null;
+  }
   return null;
 }
 
