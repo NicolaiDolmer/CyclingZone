@@ -1808,7 +1808,13 @@
         "identity": "Identity",
         "ranking": "Ranking"
       },
-      "noConsequenceDefault": "No active consequences. Wage cap activates below 40."
+      "noConsequenceDefault": "No active consequences. Wage cap activates below 40.",
+      "sponsorEffect": {
+        "bonus": "+{pct}% on the sponsor guarantee",
+        "cut": "-{pct}% on the sponsor guarantee",
+        "amount": "{amount} in season {season}.",
+        "link": "Sponsors"
+      }
     },
     "mandate": {
       "cardTitle": "Season mandate · S{season}",

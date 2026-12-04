@@ -1808,7 +1808,13 @@
         "identity": "Identidad",
         "ranking": "Clasificación"
       },
-      "noConsequenceDefault": "No hay consecuencias activas. El tope salarial se activa por debajo de 40."
+      "noConsequenceDefault": "No hay consecuencias activas. El tope salarial se activa por debajo de 40.",
+      "sponsorEffect": {
+        "bonus": "+{pct} % sobre la garantía del patrocinador",
+        "cut": "-{pct} % sobre la garantía del patrocinador",
+        "amount": "{amount} en la temporada {season}.",
+        "link": "Patrocinadores"
+      }
     },
     "mandate": {
       "cardTitle": "Mandato de temporada · T{season}",

@@ -1,0 +1,58 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sponsor money",
+      "area": "economy",
+      "en": {
+        "title": "See your board bonus on the sponsor money",
+        "body": "Your board's bonus or cut on the sponsor guarantee now has its own line under Sponsors, Board and the finance forecast. The forecast counts the safe deal you get if you don't choose."
+      },
+      "da": {
+        "title": "Se bestyrelsens tillæg på sponsorpengene",
+        "body": "Bestyrelsens tillæg eller fradrag på sponsorens garanti har nu sin egen linje under Sponsorer, Bestyrelse og økonomiprognosen. Prognosen regner med den sikre aftale, du får, hvis du ikke vælger."
+      },
+      "refs": [
+        7928
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sponsor offers",
+      "area": "mobile",
+      "en": {
+        "title": "Sponsor offers sorted by what they pay",
+        "body": "Each sponsor offer now shows what the sponsor pays if you ride every stage, with the highest amount first. On your phone, each offer is a card you tap to review and sign."
+      },
+      "da": {
+        "title": "Sponsortilbud sorteret efter, hvad de betaler",
+        "body": "Hvert sponsortilbud viser nu, hvad sponsoren betaler, hvis du kører alle etaper, med det højeste beløb først. På telefonen er hvert tilbud et kort, du trykker på for at gennemgå og skrive under."
+      },
+      "refs": [
+        7928
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sponsor money",
+      "area": "economy",
+      "en": {
+        "title": "Sponsor money in one place",
+        "body": "Finance, Sponsor now shows only the season total, the guarantee and the stages you have ridden, with a link to the full deal under Sponsors. The forecast also shows what the sponsor pays if you ride every stage."
+      },
+      "da": {
+        "title": "Sponsorpengene ét sted",
+        "body": "Økonomi, Sponsor viser nu kun sæsonens sum, garantien og de etaper, du har kørt, med et link til hele aftalen under Sponsorer. Prognosen viser også, hvad sponsoren betaler, hvis du kører alle etaper."
+      },
+      "refs": [
+        7928
+      ]
+    }
+  ]
+}

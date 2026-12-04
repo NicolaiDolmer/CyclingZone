@@ -1808,7 +1808,13 @@
         "identity": "Identitet",
         "ranking": "Rangliste"
       },
-      "noConsequenceDefault": "Ingen aktive konsekvenser. Lønloft aktiveres under 40."
+      "noConsequenceDefault": "Ingen aktive konsekvenser. Lønloft aktiveres under 40.",
+      "sponsorEffect": {
+        "bonus": "+{pct} % på sponsorens garanti",
+        "cut": "-{pct} % på sponsorens garanti",
+        "amount": "{amount} i sæson {season}.",
+        "link": "Sponsorer"
+      }
     },
     "mandate": {
       "cardTitle": "Sæsonmandat · S{season}",
