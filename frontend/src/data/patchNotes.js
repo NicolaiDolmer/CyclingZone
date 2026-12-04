@@ -1,5 +1,761 @@
 export const PATCHES = [
 {
+  "version": "7.584",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "A clearer Board page",
+        "body": "The vision now shows where you are, with finished seasons on one line you can open. The board plan says it applies this season. Each board member says why they are happy or unhappy, and the minutes no longer repeat the same quote."
+      },
+      "da": {
+        "title": "En tydeligere Bestyrelse-side",
+        "body": "Visionen viser nu, hvor du er, med afsluttede sæsoner på én linje, du kan folde ud. Bestyrelsesplanen siger, at den gælder denne sæson. Hvert bestyrelsesmedlem siger, hvorfor de er tilfredse eller utilfredse, og referatet gentager ikke længere samme citat."
+      },
+      "refs": [
+        7928
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Annual meeting",
+      "area": "board",
+      "en": {
+        "title": "Easier and harder show the new target",
+        "body": "At the annual meeting, the Easier and Harder buttons show the target you get. When less than a day is left, the deadline shows hours."
+      },
+      "da": {
+        "title": "Lettere og Sværere viser det nye mål",
+        "body": "På årsmødet viser knapperne Lettere og Sværere det mål, du får. Når der er under en dag tilbage, viser fristen timer."
+      },
+      "refs": [
+        7928
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sponsor offers",
+      "area": "economy",
+      "en": {
+        "title": "See where you stand on the sponsor goal",
+        "body": "A sponsor offer with a division goal now shows your place in the division right now."
+      },
+      "da": {
+        "title": "Se hvor du står på sponsorens mål",
+        "body": "Et sponsortilbud med et divisionsmål viser nu din placering i divisionen lige nu."
+      },
+      "refs": [
+        7928
+      ]
+    }
+  ]
+},
+{
+  "version": "7.583",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "Board plan instead of mandate",
+        "body": "The board's targets for the season are now called the board plan in notifications, on the Dashboard, in error messages and in the bonus offer. Help explains the board plan, the annual meeting and the four tabs on the Board page, and the help sections about the old 1-, 3- and 5-year plans are gone."
+      },
+      "da": {
+        "title": "Bestyrelsesplan i stedet for mandat",
+        "body": "Bestyrelsens mål for sæsonen hedder nu bestyrelsesplan i notifikationer, på Dashboard, i fejlbeskeder og i bonustilbuddet. Hjælp forklarer bestyrelsesplanen, årsmødet og de fire faner på Bestyrelse-siden, og hjælpeafsnittene om de gamle 1-, 3- og 5-årsplaner er væk."
+      },
+      "refs": [
+        7928
+      ]
+    }
+  ]
+},
+{
+  "version": "7.582",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sponsor money",
+      "area": "economy",
+      "en": {
+        "title": "See your board bonus on the sponsor money",
+        "body": "Your board's bonus or cut on the sponsor guarantee now has its own line under Sponsors, Board and the finance forecast. The forecast counts the safe deal you get if you don't choose."
+      },
+      "da": {
+        "title": "Se bestyrelsens tillæg på sponsorpengene",
+        "body": "Bestyrelsens tillæg eller fradrag på sponsorens garanti har nu sin egen linje under Sponsorer, Bestyrelse og økonomiprognosen. Prognosen regner med den sikre aftale, du får, hvis du ikke vælger."
+      },
+      "refs": [
+        7928
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sponsor offers",
+      "area": "mobile",
+      "en": {
+        "title": "Sponsor offers sorted by what they pay",
+        "body": "Each sponsor offer now shows what the sponsor pays if you ride every stage, with the highest amount first. On your phone, each offer is a card you tap to review and sign."
+      },
+      "da": {
+        "title": "Sponsortilbud sorteret efter, hvad de betaler",
+        "body": "Hvert sponsortilbud viser nu, hvad sponsoren betaler, hvis du kører alle etaper, med det højeste beløb først. På telefonen er hvert tilbud et kort, du trykker på for at gennemgå og skrive under."
+      },
+      "refs": [
+        7928
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sponsor money",
+      "area": "economy",
+      "en": {
+        "title": "Sponsor money in one place",
+        "body": "Finance, Sponsor now shows only the season total, the guarantee and the stages you have ridden, with a link to the full deal under Sponsors. The forecast also shows what the sponsor pays if you ride every stage."
+      },
+      "da": {
+        "title": "Sponsorpengene ét sted",
+        "body": "Økonomi, Sponsor viser nu kun sæsonens sum, garantien og de etaper, du har kørt, med et link til hele aftalen under Sponsorer. Prognosen viser også, hvad sponsoren betaler, hvis du kører alle etaper."
+      },
+      "refs": [
+        7928
+      ]
+    }
+  ]
+},
+{
+  "version": "7.581",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Roadmap",
+      "area": "interface",
+      "en": {
+        "title": "Everyone can suggest ideas for the roadmap",
+        "body": "Every manager can now suggest ideas for the game from the Ideas tab on the Roadmap. Your idea stays private until I have read it, and if I change the wording, you approve it first. You get a message when it opens for voting, is planned and goes live."
+      },
+      "da": {
+        "title": "Alle kan foreslå idéer til roadmappen",
+        "body": "Alle managere kan nu foreslå idéer til spillet fra Idéer-fanen på Roadmap. Din idé er privat, indtil jeg har læst den, og ændrer jeg ordlyden, godkender du den først. Du får en besked, når den åbner for afstemning, bliver planlagt og går live."
+      },
+      "refs": [
+        6923
+      ]
+    }
+  ]
+},
+{
+  "version": "7.580",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "interface",
+      "en": {
+        "title": "Open a rider in a new tab",
+        "body": "The right-click menu on a rider now starts with Open in new tab. Ctrl or Cmd click and middle click on a menu option open it in a new tab too."
+      },
+      "da": {
+        "title": "Åbn en rytter i ny fane",
+        "body": "Højreklik-menuen på en rytter starter nu med Åbn i ny fane. Ctrl- eller Cmd-klik og midterklik på et menupunkt åbner det også i en ny fane."
+      },
+      "refs": [
+        9029
+      ]
+    }
+  ]
+},
+{
+  "version": "7.579",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider database",
+      "area": "interface",
+      "en": {
+        "title": "Saved filters follow your account",
+        "body": "Pro: your saved filters are now stored on your account, so the same list shows on your phone, your computer and any browser. They sit in a row above the rider list, and one tap applies a filter. Filters you saved in this browser move over by themselves the first time. You can save up to 10."
+      },
+      "da": {
+        "title": "Gemte filtre følger din konto",
+        "body": "Pro: dine gemte filtre ligger nu på din konto, så den samme liste vises på telefon, computer og i enhver browser. De står i en række over rytterlisten, og ét tryk bruger et filter. Filtre, du har gemt i denne browser, flytter selv over første gang. Du kan gemme op til 10."
+      },
+      "refs": [
+        9116
+      ]
+    }
+  ]
+},
+{
+  "version": "7.578",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Scout capacity explained when you hire",
+        "body": "The hiring dialog for talent scouts now says how many scouting jobs can run at once: 1, or 2 when your best scout has a rating of 80 or more. Before, this was only shown in the Scouting central. Staff dialogs also have a plainer title, such as \"Staff · scouting network\"."
+      },
+      "da": {
+        "title": "Spejderens kapacitet står ved ansættelsen",
+        "body": "Ansættelsen af talentspejdere fortæller nu, hvor mange opgaver der kan køre ad gangen: 1, eller 2 når din bedste spejder har en rating på 80 eller mere. Før stod det kun i Scouting-centralen. Stabsdialogerne har også fået en roligere overskrift, fx \"Stab · spejdernetværk\"."
+      },
+      "refs": [
+        3854,
+        9119
+      ]
+    }
+  ]
+},
+{
+  "version": "7.577",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider profile",
+      "area": "interface",
+      "en": {
+        "title": "A rider's whole career on the History tab",
+        "body": "The History tab on a rider now starts with his career path: every team he has ridden for, when and how he got there. New rows show his first team when he came through an academy (with the signing fee), academy promotions, releases, retirement and free agent signings. A youth rider who never moved no longer shows an empty history. Riders taken from teams that broke the Financial Fair Play rules say so. Fixed: a rider bought at auction as a free agent showed the seller as Unknown."
+      },
+      "da": {
+        "title": "Hele rytterens karriere på fanen Historik",
+        "body": "Fanen Historik på en rytter starter nu med hans karrierevej: hvert hold, han har kørt for, hvornår og hvordan han kom dertil. Nye rækker viser hans første hold, når han kom fra et akademi (med signeringsgebyret), oprykninger i akademiet, frigivelser, karrierestop og kontrakter som fri agent. En ungdomsrytter, der aldrig har skiftet hold, står ikke længere med en tom historik. Ryttere, der blev taget fra hold, som brød reglerne for Financial Fair Play, siger det. Rettet: en rytter købt på auktion som fri agent viste sælgeren som Ukendt."
+      },
+      "refs": [
+        9117
+      ]
+    }
+  ]
+},
+{
+  "version": "7.576",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Scouting costs show CZ$",
+        "body": "The travel cost of a scouting mission and the cost on the Send scout button now show CZ$. The button that starts a mission is now called Send scout too, the same as on the rider profile."
+      },
+      "da": {
+        "title": "Spejderudgifter viser CZ$",
+        "body": "Rejseudgiften for en spejdermission og prisen på knappen Send spejder viser nu CZ$. Knappen, der starter en mission, hedder nu også Send spejder, ligesom på rytterprofilen."
+      },
+      "refs": [
+        9119
+      ]
+    }
+  ]
+},
+{
+  "version": "7.575",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Standings",
+      "area": "mobile",
+      "en": {
+        "title": "Standings tabs on one line",
+        "body": "On your phone the tab choice in Standings now fits on one line."
+      },
+      "da": {
+        "title": "Stillingens faner på én linje",
+        "body": "På telefonen står fanerne i Stillingen nu på én linje."
+      },
+      "refs": [
+        9013
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "mobile",
+      "en": {
+        "title": "Easier Scout button on phones",
+        "body": "The Scout button is bigger and easier to tap on your phone."
+      },
+      "da": {
+        "title": "Nemmere Scout-knap på telefonen",
+        "body": "Scout-knappen er større og nemmere at trykke på på telefonen."
+      },
+      "refs": [
+        9012
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "My team",
+      "area": "mobile",
+      "en": {
+        "title": "Squad status first on your phone",
+        "body": "My team now opens with the squad status columns on your phone."
+      },
+      "da": {
+        "title": "Trupstatus først på telefonen",
+        "body": "Mit hold åbner nu med trupstatus på telefonen."
+      },
+      "refs": [
+        8674
+      ]
+    }
+  ]
+},
+{
+  "version": "7.574",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Clearer when your scout is busy",
+        "body": "When your scout is already on a job, the Start mission button is greyed out and tells you when he is free again, instead of showing an error after you click. Without a hired scout, the scout card now has a Hire a scout link that opens the hiring dialog in Club."
+      },
+      "da": {
+        "title": "Tydeligt når din spejder er optaget",
+        "body": "Når din spejder allerede er i gang med en opgave, er knappen Start mission grå og fortæller, hvornår han er ledig igen, i stedet for at vise en fejl efter klik. Uden en ansat spejder har spejderkortet nu et Ansæt en spejder-link, der åbner ansættelsen i Klub."
+      },
+      "refs": [
+        9119
+      ]
+    }
+  ]
+},
+{
+  "version": "7.573",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider database",
+      "area": "interface",
+      "en": {
+        "title": "Rider database sorts by rating on mobile",
+        "body": "On mobile the rider database now sorts by rating by default, so the arrow sits on a column you can see. On desktop it still sorts by value."
+      },
+      "da": {
+        "title": "Rytterdatabasen sorterer efter rating på mobil",
+        "body": "På mobil sorteres rytterdatabasen nu efter rating som standard, så pilen står ved en kolonne, du kan se. På computer sorteres der stadig efter værdi."
+      },
+      "refs": [
+        9065
+      ]
+    }
+  ]
+},
+{
+  "version": "7.572",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "Tactics text shows words again",
+        "body": "Fixed: some texts on the tactics page showed a code instead of words."
+      },
+      "da": {
+        "title": "Taktikteksten viser ord igen",
+        "body": "Rettet: nogle tekster på taktiksiden viste en kode i stedet for ord."
+      },
+      "refs": [
+        9128
+      ]
+    }
+  ]
+},
+{
+  "version": "7.571",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Scouting reports show potential per rider type",
+        "body": "For riders on other teams and free agents, the scouting report now shows his potential in each rider type: how far he can go if he develops fully. It is built on your scout's estimate, not on his recent training. A free agent from an inactive team used to show no list. He now gets his potential per type too, and the note about the missing projection is gone. Your own riders keep the projection per type. When there is too little training on your team to measure, I show his potential per type until there is. No type number can be higher than his potential."
+      },
+      "da": {
+        "title": "Scoutingrapporter viser potentiale pr. ryttertype",
+        "body": "For ryttere på andre hold og frie ryttere viser scoutingrapporten nu hans potentiale i hver ryttertype: hvor langt han kan nå, hvis han udvikler sig fuldt. Det bygger på din spejders skøn, ikke på hans seneste træning. En fri rytter fra et inaktivt hold viste før ingen liste. Nu får han også sit potentiale pr. type, og noten om den manglende prognose er væk. Dine egne ryttere beholder prognosen pr. type. Er der for lidt træning på dit hold at måle på, viser jeg hans potentiale pr. type, indtil der er. Intet typetal kan være højere end hans potentiale."
+      },
+      "refs": [
+        9106
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Clearer Scout button and certainty word",
+        "body": "On the rider profile, the Scout again button only shows when you can use it right now. It is gone when the rider is fully scouted, and it never shows a counter like 3/3. An unscouted rider still shows Scout. On the Scouting tab, the verdict chip now shows the same certainty word as the estimate: Uncertain, Fair or Confident. The verdict card no longer shows a potential range or a scouting level like 2/3."
+      },
+      "da": {
+        "title": "Tydeligere Scout-knap og sikkerhedsord",
+        "body": "På rytterprofilen står Scout igen kun, når du kan bruge den lige nu. Knappen er væk, når rytteren er fuldt scoutet, og den viser aldrig en tæller som 3/3. En uscoutet rytter viser stadig Scout. På Scouting-fanen viser dommens mærkat nu samme sikkerhedsord som skønnet: Usikker, Rimelig eller Sikker. Dommens kort viser ikke længere et potentialeinterval eller et scoutingniveau som 2/3."
+      },
+      "refs": [
+        9106
+      ]
+    }
+  ]
+},
+{
+  "version": "7.570",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Countries in alphabetical order",
+        "body": "When you start a scouting mission by country, the list is now in alphabetical order in your language. Scout salaries and severance in the hiring dialog now show CZ$."
+      },
+      "da": {
+        "title": "Lande i alfabetisk rækkefølge",
+        "body": "Når du starter en spejdermission efter land, står listen nu i alfabetisk rækkefølge på dit sprog. Løn og fratrædelse for spejdere i ansættelsesdialogen viser nu CZ$."
+      },
+      "refs": [
+        9119
+      ]
+    }
+  ]
+},
+{
+  "version": "7.569",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "player_ideas_6923",
+      "topic": "Roadmap",
+      "area": "interface",
+      "en": {
+        "title": "Suggest your own ideas for the roadmap, now in beta",
+        "body": "Beta managers can now suggest ideas for the game from the new Ideas tab on the Roadmap. Your idea stays private until I have read it, and if I change the wording, you approve it first. You get a message when it opens for voting, is planned and goes live."
+      },
+      "da": {
+        "title": "Foreslå dine egne idéer til roadmappen, nu i beta",
+        "body": "Beta-managere kan nu foreslå idéer til spillet fra den nye Idéer-fane på Roadmap. Din idé er privat, indtil jeg har læst den, og ændrer jeg ordlyden, godkender du den først. Du får en besked, når den åbner for afstemning, bliver planlagt og går live."
+      },
+      "refs": [
+        6923,
+        7796,
+        7792
+      ]
+    }
+  ]
+},
+{
+  "version": "7.568",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider database",
+      "area": "interface",
+      "en": {
+        "title": "Cleaner rider database",
+        "body": "Status labels like U25 and On auction now share one look in their own column, and the nation column shows just the flag. Only the column you sort by shows an arrow. On mobile, the flag sits before the name, age has its own column, Potential with the Scout button stays in view, and Value and Status are one tap away in the column picker, so names get more room. Your saved mobile columns are reset once. Fixed: the Scout button showed on every scouted rider and on your own riders. It now only shows when you can use it, and an unscouted rider shows just the button. Tap a potential number to see how sure the estimate is."
+      },
+      "da": {
+        "title": "Ryddeligere rytterdatabase",
+        "body": "Statusmærker som U25 og På auktion har nu ét fælles udseende i deres egen kolonne, og nationskolonnen viser kun flaget. Kun den kolonne, du sorterer efter, viser en pil. På mobil står flaget foran navnet, alder har sin egen kolonne, Potentiale med Scout-knappen står fremme, og Værdi og Status ligger ét tryk væk i kolonnevælgeren, så navnene får mere plads. Dine gemte mobilkolonner nulstilles én gang. Rettet: Scout-knappen stod ved alle scoutede ryttere og ved dine egne. Nu vises den kun, når du kan bruge den, og en uscoutet rytter viser kun knappen. Tryk på et potentialetal for at se, hvor sikkert skønnet er."
+      },
+      "refs": [
+        9065
+      ]
+    }
+  ]
+},
+{
+  "version": "7.567",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "No misleading projection for free agents from inactive teams",
+        "body": "When a free agent comes from a team that is no longer active, his scouting report no longer shows a projection per rider type. His recent training does not give a reliable basis. I show the potential estimate as before and explain why the projection is missing."
+      },
+      "da": {
+        "title": "Ingen misvisende prognose for frie ryttere fra inaktive hold",
+        "body": "Når en fri rytter kommer fra et hold, der ikke længere er aktivt, viser scoutingrapporten ikke længere en prognose pr. ryttertype. Hans seneste træning giver ikke et sikkert grundlag. Potentialeskønnet vises som før, og jeg forklarer, hvorfor prognosen mangler."
+      },
+      "refs": [
+        8900
+      ]
+    }
+  ]
+},
+{
+  "version": "7.566",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "Jersey hunt: sprint points and KOM points",
+        "body": "The first step has two more lines: Go in the break + sprint points and Go in the break + KOM points. He tries to make the break and goes for the points from there. KOM points only count in a break, never from the bunch."
+      },
+      "da": {
+        "title": "Trøjejagt: Hent point og Hent bjergpoint",
+        "body": "På første trin står to linjer mere: Gå i udbrud + Hent point og Gå i udbrud + Hent bjergpoint. Han prøver at komme med i udbruddet og kører om pointene derfra. Bjergpoint tæller kun i et udbrud, aldrig fra feltet."
+      },
+      "refs": [
+        9032
+      ]
+    }
+  ]
+},
+{
+  "version": "7.565",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Dashboard",
+      "area": "interface",
+      "en": {
+        "title": "Clearer season checklist",
+        "body": "The squad task in the season checklist now says why you need more riders: two races can run on the same day, and a rider can only ride one. The card is called the season checklist, and the card you see after the introduction says the four introductory steps are done."
+      },
+      "da": {
+        "title": "Tydeligere sæsontjekliste",
+        "body": "Trup-punktet i sæsontjeklisten siger nu, hvorfor du skal bruge flere ryttere: to løb kan køre samme dag, og en rytter kan kun køre ét af dem. Kortet hedder sæsontjeklisten, og kortet efter introduktionen siger, at de fire introduktionstrin er klaret."
+      },
+      "refs": [
+        8982
+      ]
+    }
+  ]
+},
+{
+  "version": "7.564",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Divisions",
+      "area": "interface",
+      "en": {
+        "title": "Where new and returning teams start",
+        "body": "New teams now start in Division 3 or 4, in the group with the fewest managers. A team that comes back from a break starts in the best division it has raced in, at least Division 3. With fewer than 6 of its own senior riders it cannot start in Division 1, and if the group already has 16 or more managers it starts one division lower, never below Division 3. Teams already in the league do not move."
+      },
+      "da": {
+        "title": "Hvor nye og hjemvendte hold starter",
+        "body": "Nye hold starter nu i Division 3 eller 4, i gruppen med færrest managere. Et hold, der vender tilbage efter en pause, starter i den bedste division, det har kørt i, dog mindst Division 3. Med under 6 egne seniorryttere kan det ikke starte i Division 1, og har gruppen allerede 16 eller flere managere, starter det én division lavere, aldrig under Division 3. Hold, der allerede er i ligaen, flyttes ikke."
+      },
+      "refs": [
+        8967
+      ]
+    }
+  ]
+},
+{
+  "version": "7.563",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Unread dots",
+      "area": "interface",
+      "en": {
+        "title": "New accounts start with nothing unread",
+        "body": "If you just signed up, Patch Notes, Roadmap and Forum no longer show a dot for things that were posted before your account existed. Only what is new after you joined counts as unread."
+      },
+      "da": {
+        "title": "Nye konti starter uden ulæste ting",
+        "body": "Hvis du lige har oprettet dig, viser Patch Notes, Roadmap og Forum ikke længere en prik for ting, der blev skrevet, før din konto fandtes. Kun det, der er nyt efter du kom med, tæller som ulæst."
+      },
+      "refs": [
+        8968
+      ]
+    }
+  ]
+},
+{
+  "version": "7.562",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Help",
+      "area": "help",
+      "en": {
+        "title": "Help explains training during a stage race",
+        "body": "Help said a rider in a stage race doesn't train until it's over. That was misleading: a stage trains him instead of his program, and a rest day is rest. Thanks for the report."
+      },
+      "da": {
+        "title": "Hjælp forklarer træning under et etapeløb",
+        "body": "Hjælp skrev, at en rytter i et etapeløb ikke træner, før løbet er slut. Det var misvisende: en etape træner ham i stedet for hans program, og en hviledag er hvile. Tak for meldingen."
+      },
+      "refs": [
+        9046
+      ]
+    }
+  ]
+},
+{
+  "version": "7.561",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Jump to pass shows where the rider starts",
+        "body": "When you pick a pass in Jump to pass, that pass is now marked Starts here. The rider's week below shows your saved plan, and a line now says so until you save. Thanks for the report."
+      },
+      "da": {
+        "title": "Spring til pas viser, hvor rytteren starter",
+        "body": "Når du vælger et pas i Spring til pas, er det pas nu markeret med Starter her. Rytterens uge nedenunder viser din gemte plan, og en linje siger det nu, indtil du gemmer. Tak for meldingen."
+      },
+      "refs": [
+        9028
+      ]
+    }
+  ]
+},
+{
+  "version": "7.560",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "flag": "training_w1_v2",
+      "replaces": "7.554#0",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Program shows the week first, now for everyone",
+        "body": "Program now opens on a seven-day week, Monday to Sunday, for the group or rider picked in Plan for. Pick All riders to see one line per rider with today, tomorrow and the next days, and tap a rider to open his week. Easy, Medium and Hard sit as three small buttons under each pass, and Save plan stays at the bottom while you scroll. Groups have their own tab, where you make groups, move riders and set a group's fatigue limit. Thanks to the beta teams who tried it first."
+      },
+      "da": {
+        "title": "Program viser ugen først, nu for alle",
+        "body": "Program åbner nu på en uge med syv dage, mandag til søndag, for den gruppe eller rytter, der er valgt i Plan for. Vælg Alle ryttere for at se én linje pr. rytter med i dag, i morgen og de næste dage, og tryk på en rytter for at åbne hans uge. Let, Mellem og Hård står som tre små knapper under hvert pas, og Gem plan bliver stående i bunden, mens du ruller. Grupper har deres egen fane, hvor du laver grupper, flytter ryttere og sætter gruppens træthedsgrænse. Tak til beta-holdene, der prøvede den først."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.559",
+  "date": "2026-12-03",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Roadmap",
+      "area": "interface",
+      "en": {
+        "title": "Easier voting on the Roadmap",
+        "body": "The voting list now shows at most 30 ideas at a time and makes room for new ones as you vote. On mobile, open an idea to rate it. You can also sort by newest."
+      },
+      "da": {
+        "title": "Nemmere at stemme på roadmappet",
+        "body": "Stemmelisten viser nu højst 30 idéer ad gangen og gør plads til nye, når du stemmer. På mobil åbner du en idé for at bedømme den. Du kan også sortere efter nyeste."
+      },
+      "refs": [
+        6958
+      ]
+    }
+  ]
+},
+{
   "version": "7.558",
   "date": "2026-12-02",
   "changes": [

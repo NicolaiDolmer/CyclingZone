@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readLatestPrChecks } from './pr-checks.mjs';
+import { readLatestPrChecks as readChecks } from './pr-checks.mjs';
+import { gateJobName, TRUSTED_GATE_EVENT } from '../review-gate.mjs';
 
 const repo = 'o/r';
 const head = 'a'.repeat(40);
@@ -13,6 +14,14 @@ const run = (id, extra = {}) => ({
   run_attempt: 1, ...extra,
 });
 const EVENTS_RE = /issues\/42\/events/;
+const STATUSES_RE = /\/commits\/[0-9a-f]{40}\/statuses\?/;
+// Default: no review-gate status on HEAD. Tests that cover the gate pass their own json.
+function readLatestPrChecks({ json, ...rest }) {
+  return readChecks({ ...rest, json(args, options) {
+    if (STATUSES_RE.test(args.at(-1))) return [[]];
+    return json(args, options);
+  } });
+}
 function read(required, all, runs, events = []) {
   return readLatestPrChecks({repo, number:42, headSha:head, json(args) {
     if (args[0] === 'pr') return args.includes('--required') ? required : all;
@@ -81,20 +90,72 @@ test('unbound Actions jobs cannot lend a green required context to a different h
   assert.deepEqual(result.all,[]);
 });
 
-test('the latest PR-bound target review gate wins even when an older green rerun started later', () => {
-  const old = {...job(11,1,'review-gate','pass'), event:'pull_request_target', startedAt:'2026-11-24T12:00:00Z'};
-  const fresh = {...job(12,2,'review-gate','fail'), event:'pull_request_target', startedAt:'2026-11-24T11:30:00Z'};
-  const check = (all) => readLatestPrChecks({repo, number:42, headSha:head, json(args) {
-    if (args[0] === 'pr') return args.includes('--required') ? [] : all;
-    assert.match(args[1], /review-gate\.yml\/runs\?event=pull_request_target/);
-    return {workflow_runs:[
-      {id:13,run_attempt:1,event:'pull_request_target',pull_requests:[{number:43}],created_at:'2026-11-24T11:50:00Z'},
-      {id:12,run_attempt:1,event:'pull_request_target',pull_requests:[],display_title:'review-gate PR#42',created_at:'2026-11-24T11:30:00Z'},
-      {id:11,run_attempt:2,event:'pull_request_target',pull_requests:[{number:42}],created_at:'2026-11-24T11:00:00Z'},
-    ]};
-  }});
-  assert.deepEqual(check([old,fresh]).all,[fresh]);
-  assert.deepEqual(check([old]).all,[{name:'review-gate',event:'pull_request_target',bucket:'pending'}]);
+// #9055: review-gaten er en commit-status fra mains workflow_run-koersel. Kun en efterproevet
+// status taeller; raa `review-gate`-raekker (fx fra en PR-styret workflow) erstattes altid.
+const GATE_RUN = 77;
+const gateUrl = (id = GATE_RUN) => 'https://github.com/o/r/actions/runs/' + id;
+const gateStatus = (state, extra = {}) => ({ id: 5, context: 'review-gate', state, description: 'PR#42: x',
+  target_url: gateUrl(), created_at: '2026-12-03T10:00:00Z', creator: { login: 'github-actions[bot]' }, ...extra });
+const gateRun = (extra = {}) => ({ id: GATE_RUN, event: 'workflow_run', head_branch: 'main',
+  path: '.github/workflows/review-gate.yml', repository: { full_name: 'o/r' }, ...extra });
+const gateJob = (extra = {}) => ({ name: gateJobName(42, head), status: 'completed', conclusion: 'success', ...extra });
+function readGate({ statuses, runRow = gateRun(), jobs = [gateJob()], required = [], all = [], calls = [] }) {
+  return readChecks({ repo, number: 42, headSha: head, json(args) {
+    calls.push(args.at(-1));
+    if (args[0] === 'pr') return args.includes('--required') ? required : all;
+    if (STATUSES_RE.test(args.at(-1))) return [statuses];
+    if (/actions\/runs\/77\/jobs/.test(args.at(-1))) return [{ jobs }];
+    if (/actions\/runs\/77$/.test(args.at(-1))) return runRow;
+    throw new Error('unexpected ' + args.join(' '));
+  } });
+}
+const spoof = { name: 'review-gate', bucket: 'pass', event: 'pull_request', link: 'https://example.test/x' };
+
+test('a verified green review-gate status becomes the only gate row', () => {
+  const result = readGate({ statuses: [gateStatus('success')], all: [spoof] });
+  assert.deepEqual(result.all.map(({ name, event, bucket }) => [name, event, bucket]), [['review-gate', TRUSTED_GATE_EVENT, 'pass']]);
+  assert.deepEqual(result.required, []);
+});
+
+test('raw review-gate rows never count, and no status means no gate row', () => {
+  const result = readGate({ statuses: [], all: [spoof] });
+  assert.deepEqual(result.all, []);
+});
+
+test('newest status wins; pending and failure need no proof', () => {
+  const older = gateStatus('success', { id: 1, created_at: '2026-12-03T09:00:00Z' });
+  const calls = [];
+  const pending = readGate({ statuses: [older, gateStatus('pending')], calls });
+  assert.equal(pending.all[0].bucket, 'pending');
+  assert.ok(!calls.some(c => /actions\/runs\/77/.test(c)), 'pending is not verified against Actions');
+  assert.equal(readGate({ statuses: [older, gateStatus('failure')] }).all[0].bucket, 'fail');
+});
+
+test('a green status that cannot be traced to the gate job on main for PR + HEAD is not trusted', () => {
+  const bad = (opts) => readGate({ statuses: [gateStatus('success')], ...opts }).all[0];
+  assert.equal(bad({ statuses: [gateStatus('success', { creator: { login: 'someone' } })] }).bucket, 'fail');
+  assert.equal(bad({ statuses: [gateStatus('success', { target_url: 'https://github.com/evil/r/actions/runs/77' })] }).bucket, 'fail');
+  assert.equal(bad({ runRow: gateRun({ event: 'pull_request' }) }).bucket, 'fail', 'PR-styret koersel af samme fil');
+  assert.equal(bad({ runRow: gateRun({ event: 'push' }) }).bucket, 'fail');
+  assert.equal(bad({ runRow: gateRun({ path: '.github/workflows/evil.yml' }) }).bucket, 'fail');
+  assert.equal(bad({ jobs: [gateJob({ name: gateJobName(43, head) })] }).bucket, 'fail', 'andet PR-nummer');
+  assert.equal(bad({ jobs: [gateJob({ name: gateJobName(42, 'b'.repeat(40)) })] }).bucket, 'fail', 'anden SHA');
+  assert.equal(bad({ jobs: [gateJob({ conclusion: 'failure' })] }).bucket, 'fail', 'jobbet var roedt');
+  assert.equal(bad({ jobs: [gateJob({ status: 'in_progress', conclusion: null })] }).bucket, 'pending');
+  assert.match(bad({ runRow: gateRun({ event: 'pull_request' }) }).reason, /ikke betroet/);
+});
+
+test('a required review-gate context is replaced by the verified row, or pending when missing', () => {
+  const required = [{ name: 'review-gate', bucket: 'pass', link: gateUrl() }];
+  assert.equal(readGate({ statuses: [gateStatus('success')], required, all: required }).required[0].event, TRUSTED_GATE_EVENT);
+  assert.deepEqual(readGate({ statuses: [], required, all: required }).required, [{ name: 'review-gate', bucket: 'pending' }]);
+});
+
+test('an unreadable status response fails closed', () => {
+  assert.throws(() => readChecks({ repo, number: 42, headSha: head, json(args) {
+    if (args[0] === 'pr') return [];
+    return [{ message: 'rate limited' }];
+  } }), /incomplete review-gate response/);
 });
 
 // #8802: kladder springer jobs over (skipped = groent). Lige efter `gh pr ready`

@@ -1097,12 +1097,12 @@ features:
     area: training
     title_en: Program tab week plan and Groups tab (W1 v2)
     title_da: Program-fanens ugeplan og Grupper-fanen (W1 v2)
-    state: building
+    state: live
     flag: training_w1_v2
     ssot: docs/TRAINING_RULES.md
     epic: 7947
-    verified: 2026-11-26
-    note: "Ejerens W1-design 26/11. Seedet off; preview ?trainingR5=1&trainingW1=1. Kræver training_page_r5. Ejer ser preview før tænding."
+    verified: 2026-12-03
+    note: "On for alle 3/12 kl. 15:17 efter ejer-go. Set live 3/12: ugestriben først, ingen konsolfejl, Sentry 0 uløste. Kræver training_page_r5."
     decision: goer-faerdigt
     decide_by: 2026-12-10
 
@@ -1203,6 +1203,18 @@ features:
     flag: scout_system_enabled
     ssot: docs/YOUTH_RULES.md
     verified: 2026-09-06
+
+  - id: scout-per-staff-capacity
+    area: academy
+    title_en: Capacity per scout
+    title_da: Kapacitet pr. spejder
+    state: building
+    flag: scout_per_staff_3854
+    ssot: docs/YOUTH_RULES.md
+    epic: 3854
+    verified: 2026-12-04
+    decision: ejer-beslutning
+    decide_by: 2026-12-31
 
   - id: academy-sunday-drip
     area: academy
@@ -1695,6 +1707,16 @@ features:
     ssot: docs/SOCIAL_RULES.md
     verified: 2026-09-06
     note: ~55 typer, notificationTypes.js.
+
+  - id: player-ideas-6923
+    area: social
+    title_en: Suggest your own roadmap ideas
+    title_da: Foreslå dine egne roadmap-idéer
+    state: live
+    ssot: docs/slices/player-ideas-6923.md
+    epic: 6923
+    verified: 2026-12-04
+    note: "Kontakt player_ideas_6923: beta 3/12, on for alle 4/12 kl. 12:20 UTC på ejerens go (dirigent-session)."
 
   # --- stats ---------------------------------------------------------------
   - id: ranking-shadow

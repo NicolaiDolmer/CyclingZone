@@ -51,7 +51,15 @@
       "seasonObjective": "Sæsonmålsbonus",
       "seasonObjectiveTop40": "Slut i øverste 40% af din division",
       "seasonObjectiveTopHalf": "Slut i øverste halvdel af din division",
-      "runsThrough": "Løber sæson {season} ud"
+      "runsThrough": "Løber sæson {season} ud",
+      "contractGuarantee": "Kontraktens garanti",
+      "contractGuaranteeSub": "Fast beløb i aftalen",
+      "boardBonus": "Bestyrelsens tillæg +{pct} %",
+      "boardCut": "Bestyrelsens fradrag -{pct} %",
+      "boardBonusSub": "Følger bestyrelsens tillid",
+      "boardLink": "Bestyrelsen",
+      "paidAtSeasonStart": "Udbetalt ved sæsonstart",
+      "stagesRiddenOf": "{ridden} af {total} etaper kørt"
     },
     "payments": {
       "title": "Udbetalt i denne sæson",
@@ -86,20 +94,31 @@
       "metaEstimated": "{count, plural, one {# tilbud} other {# tilbud}} · division {division} · {stages} etaper (estimat)",
       "metaClosed": "Tilbuddene åbner når sæson {season} slutter",
       "dealType": "{variant} · {count, plural, one {# sæson} other {# sæsoner}}",
-      "ifEveryStage": "{amount} CZ$ hvis du kører hver etape",
       "noBonuses": "Ingen",
       "pricingTitle": "Sådan prissættes tilbuddene",
       "column": {
         "sponsor": "Sponsor",
         "guaranteed": "Garanteret",
         "perStage": "Pr. etape",
-        "bonuses": "Bonusser oveni"
+        "bonuses": "Bonusser oveni",
+        "allStages": "Ved alle etaper"
       },
       "empty": {
         "title": "Tilbuddene åbner når sæson {season} slutter",
         "description": "Alle fem tilbud åbner den dag din nuværende aftale slutter.",
         "action": "Læs sponsorreglerne"
-      }
+      },
+      "summary": "{count, plural, one {# tilbud} other {# tilbud}} til sæson {season}. Det store tal er det, sponsoren betaler, hvis du kører alle {stages} etaper.",
+      "summaryNoStages": "{count, plural, one {# tilbud} other {# tilbud}} til sæson {season}.",
+      "summaryDefault": "Vælger du ikke, får du {sponsor}.",
+      "summaryBoardBonus": "Bestyrelsen lægger {pct} % oveni garantien ved sæsonstart, så længe tilliden holder.",
+      "summaryBoardCut": "Bestyrelsen trækker {pct} % fra garantien ved sæsonstart, indtil tilliden er tilbage.",
+      "boardOnTop": "{amount} fra bestyrelsen ({pct} %)",
+      "card": {
+        "guarantee": "Garanti",
+        "noBonuses": "Ingen bonusser"
+      },
+      "guaranteedLine": "{amount} CZ$ garanteret"
     }
   },
   "cta": {
@@ -154,7 +173,8 @@
     "podium": "{amount} CZ$ pr. podieplads (2.–3.)",
     "podiumCapped": "{amount} CZ$ pr. podieplads (2.–3.). Bonusloft: {cap} CZ$ pr. sæson",
     "seasonObjective": "Slut i øverste halvdel af din division: {amount} CZ$ ved sæsonafslutning",
-    "seasonObjectiveTop40": "Slut i top-40% af din division: {amount} CZ$ ved sæsonafslutning"
+    "seasonObjectiveTop40": "Slut i top-40% af din division: {amount} CZ$ ved sæsonafslutning",
+    "standingNow": "Du er nr. {rank} af {pool} nu, top {pct} %."
   },
   "field": {
     "guaranteedBase": "Garanteret ved sæsonstart",
@@ -166,63 +186,32 @@
     "length": "Længde",
     "seasons": "{count, plural, one {# sæson} other {# sæsoner}}"
   },
-  "contract": {
-    "title": "Nuværende sponsor",
-    "loading": "Indlæser sponsorkontrakt",
-    "errorTitle": "Kunne ikke indlæse din sponsorkontrakt",
+  "finance": {
+    "title": "Sponsorpenge denne sæson",
+    "loading": "Indlæser sponsorpenge",
+    "errorTitle": "Jeg kunne ikke indlæse dine sponsorpenge",
     "error": "Intet er gået tabt, og din kontrakt er i god behold. Prøv igen.",
     "retry": "Prøv igen",
-    "none": "Ingen aktiv sponsorkontrakt.",
-    "runsThrough": "Løber sæson {season} ud",
-    "sponsorName": "Sponsor",
-    "clausesTitle": "Bonusklausuler",
-    "earningsTitle": "Tjent på denne kontrakt",
-    "earningsBase": "Sæsonstart",
-    "earningsSigning": "Underskriftsbonus",
-    "earningsRaceDays": "Etaper",
-    "earningsResults": "Resultatbonusser",
-    "earningsObjective": "Sæsonmål",
-    "earningsTotal": "I alt"
+    "none": "Du har ingen aktiv sponsorkontrakt.",
+    "total": "I alt denne sæson",
+    "guaranteed": "Garanteret",
+    "guaranteedBoardBonus": "Inkl. bestyrelsens tillæg +{pct} %",
+    "guaranteedBoardCut": "Inkl. bestyrelsens fradrag -{pct} %",
+    "stages": "Etaper",
+    "stagesRidden": "{ridden} af {total} kørt",
+    "bonuses": "Bonusser",
+    "link": "Se hele aftalen under Sponsorer"
   },
   "income": {
-    "title": "Sponsorindtægt",
-    "meta": "{sponsor} · denne sæson",
-    "metaNoSponsor": "Denne sæson",
-    "loading": "Indlæser sponsorindtægt",
-    "errorTitle": "Kunne ikke indlæse din sponsorindtægt",
-    "error": "Intet er gået tabt, og din saldo er i god behold. Prøv igen.",
-    "retry": "Prøv igen",
-    "totalLabel": "I alt denne sæson",
-    "split": "Garanteret {guaranteed} · tjent oveni {earned}",
     "group": {
-      "fixed": {
-        "title": "Fast indtægt",
-        "row": "Sæsonbase (kontraktgaranti)"
-      },
       "raceDays": {
-        "title": "Etaper",
-        "row": "{raceName} · {days, plural, one {# etape} other {# etaper}} à {rate} CZ$",
-        "unknownRace": "Løb",
-        "showAll": "Vis alle {count} løb",
-        "showLess": "Vis færre"
+        "unknownRace": "Løb"
       },
       "bonuses": {
-        "title": "Bonusser",
-        "stageWin": "Etapesejr-bonus · {raceName}",
-        "podium": "Podie-bonus · {raceName}",
-        "signing": "Underskriftsbonus",
+        "capLine": "Resultatbonus-loft denne sæson: {used} af {limit} brugt",
         "objective": "Sæsonmål-bonus",
-        "generic": "Resultatbonus · {raceName}",
-        "capLine": "Resultatbonus-loft denne sæson: {used} af {limit} brugt"
+        "signing": "Underskriftsbonus"
       }
-    },
-    "footer": {
-      "full": "Sådan får du penge: din kontrakt garanterer en sæsonbase, betaler pr. etape dit hold stiller til start i, og lægger bonusser oveni for etapesejre og podiepladser.",
-      "noBonuses": "Sådan får du penge: din kontrakt garanterer en sæsonbase og betaler pr. etape dit hold stiller til start i."
-    },
-    "empty": {
-      "title": "Ingen sponsorindtægt endnu",
-      "description": "Indtægten vises her, når din sæsonbase er krediteret og dit hold begynder at køre løb."
     }
   }
 }

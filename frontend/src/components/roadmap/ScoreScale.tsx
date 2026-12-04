@@ -1,6 +1,6 @@
 // #6150: én 1-6-skala ("Good idea?" eller "Important to you?"). Den tidligere
 // VoteAxis fra RoadmapPage.jsx flyttet ud, så Plan- og Vote-fanen deler den.
-// Knapperne er 28 px på desktop og mindst 34 px på telefon (spec §3.6).
+// Knapperne er 28 px på desktop og mindst 44 px ved berøring.
 // Skalaens venstrekant står fast (etiketten har fast bredde fra sm), så Vote-
 // fanens rækker med og uden andet trin flugter (spec §3.2).
 import { SCALE } from "../../lib/roadmapVoting.js";
@@ -12,7 +12,7 @@ export interface ScoreScaleProps {
   onSelect: (value: number) => void;
 }
 
-const OPTION = "rounded-cz text-xs font-semibold border transition-colors disabled:opacity-50";
+const OPTION = "rounded-cz text-xs font-semibold border transition-colors aria-disabled:opacity-50";
 const OPTION_ON = "bg-cz-accent text-cz-on-accent border-cz-accent";
 const OPTION_OFF = "bg-transparent text-cz-2 border-cz-border hover:border-cz-accent";
 
@@ -31,9 +31,9 @@ export function DontKnowButton({ label, pressed, disabled = false, onSelect }: D
       <button
         type="button"
         aria-pressed={pressed}
-        disabled={disabled}
-        onClick={pressed ? undefined : onSelect}
-        className={`min-h-[34px] sm:min-h-0 sm:h-7 px-2.5 ${OPTION} ${pressed ? OPTION_ON : OPTION_OFF}`}
+        aria-disabled={disabled || undefined}
+        onClick={pressed || disabled ? undefined : onSelect}
+        className={`min-h-[44px] sm:min-h-0 sm:h-7 [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:min-w-[44px] px-2.5 ${OPTION} ${pressed ? OPTION_ON : OPTION_OFF}`}
       >
         {label}
       </button>
@@ -54,9 +54,9 @@ export default function ScoreScale({ label, value, disabled = false, onSelect }:
             type="button"
             role="radio"
             aria-checked={value === n}
-            disabled={disabled}
-            onClick={() => onSelect(n)}
-            className={`min-w-[34px] min-h-[34px] sm:min-w-0 sm:min-h-0 sm:w-7 sm:h-7 font-data tabular-nums ${OPTION} ${value === n ? OPTION_ON : OPTION_OFF}`}
+            aria-disabled={disabled || undefined}
+            onClick={disabled ? undefined : () => onSelect(n)}
+            className={`min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-7 sm:h-7 [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:min-w-[44px] font-data tabular-nums ${OPTION} ${value === n ? OPTION_ON : OPTION_OFF}`}
           >
             {n}
           </button>

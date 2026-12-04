@@ -154,7 +154,7 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-dangerous-secret-commands.sh\"",
-            "timeout": 5
+            "timeout": 30
           }
         ]
       },
@@ -164,12 +164,12 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/hooks/block-unsafe-delete.sh\"",
-            "timeout": 10
+            "timeout": 30
           },
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/block-direct-pr-update.mjs\"",
-            "timeout": 5
+            "timeout": 30
           }
         ]
       },
@@ -179,7 +179,7 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/hooks/block-branch-switch-in-main-checkout.sh\"",
-            "timeout": 10
+            "timeout": 30
           },
           {
             "type": "command",
@@ -201,7 +201,7 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/hooks/block-blocking-shell-commands.sh\"",
-            "timeout": 10
+            "timeout": 30
           }
         ]
       },
@@ -272,7 +272,7 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/sanitize-secrets.sh\"",
-            "timeout": 10
+            "timeout": 30
           }
         ]
       },
@@ -282,7 +282,7 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/sanitize-secrets.sh\"",
-            "timeout": 10
+            "timeout": 30
           }
         ]
       },
@@ -292,7 +292,7 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/sanitize-secrets.sh\"",
-            "timeout": 10
+            "timeout": 30
           }
         ]
       },
@@ -302,7 +302,7 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/sanitize-secrets.sh\"",
-            "timeout": 10
+            "timeout": 30
           }
         ]
       }

@@ -21,6 +21,11 @@ const IDEA = "God idé?";
 const IMPORTANCE = "Vigtigt for dig?";
 const ONLY_UNRATED = "Kun det jeg ikke har bedømt";
 
+async function expandIdea(row) {
+  const toggle = row.locator("[data-idea-toggle]");
+  if (await toggle.isVisible() && (await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+}
+
 async function setup(page, votePosts, votes = [EXISTING_VOTE]) {
   await stabilizePage(page);
   await installNetworkMocks(page);
@@ -53,6 +58,7 @@ test("idéer viser skalaen i to trin og gemmer først når begge er sat (#954, #
 
   const racesItem = page.locator("li", { hasText: ROADMAP_ITEMS[0].title_da });
   await expect(racesItem).toBeVisible();
+  await expandIdea(racesItem);
 
   // Trin 1: kun "God idé?" står fremme.
   await expect(racesItem.getByRole("radiogroup", { name: IMPORTANCE })).toHaveCount(0);
@@ -63,7 +69,8 @@ test("idéer viser skalaen i to trin og gemmer først når begge er sat (#954, #
   // Trin 2 folder ud; anden akse → upsert med begge scores + kvittering.
   await racesItem.getByRole("radiogroup", { name: IMPORTANCE })
     .getByRole("radio", { name: "6", exact: true }).click();
-  await expect(racesItem.getByText("Gemt")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Gemt:" })).toBeVisible();
+  await expect(racesItem).toHaveCount(0);
 
   expect(votePosts).toHaveLength(1);
   expect(votePosts[0]).toMatchObject({
@@ -80,9 +87,11 @@ test("eksisterende stemme pre-selecter begge akser, når filteret er slået fra 
 
   // Filteret er slået til som standard og skjuler det allerede bedømte punkt.
   const marketItem = page.locator("li", { hasText: ROADMAP_ITEMS[1].title_da });
+  await expect(page.getByTestId("roadmap-vote-queue")).toBeVisible();
   await expect(marketItem).toHaveCount(0);
   await page.getByLabel(ONLY_UNRATED).uncheck();
   await expect(marketItem).toBeVisible();
+  await expandIdea(marketItem);
 
   await expect(
     marketItem.getByRole("radiogroup", { name: IDEA }).getByRole("radio", { name: "2", exact: true })
@@ -100,6 +109,8 @@ test("pre-selecter KUN egne stemmer, andres lækker ikke ind (#1599 privacy)", a
 
   // (1) Egen stemme (rm-market-1) pre-selecter korrekt (beviser at fetch+filter kørte).
   const marketItem = page.locator("li", { hasText: ROADMAP_ITEMS[1].title_da });
+  await expect(marketItem).toBeVisible();
+  await expandIdea(marketItem);
   await expect(
     marketItem.getByRole("radiogroup", { name: IDEA }).getByRole("radio", { name: "2", exact: true })
   ).toBeChecked();
@@ -110,6 +121,8 @@ test("pre-selecter KUN egne stemmer, andres lækker ikke ind (#1599 privacy)", a
   // (3) Forsvars-lag 2: den ANDEN brugers stemme på rm-races-1 må IKKE pre-selecte,
   // og punktet står stadig i trin 1 (kun "God idé?").
   const racesItem = page.locator("li", { hasText: ROADMAP_ITEMS[0].title_da });
+  await expect(racesItem).toBeVisible();
+  await expandIdea(racesItem);
   await expect(
     racesItem.getByRole("radiogroup", { name: IDEA }).getByRole("radio", { name: "6", exact: true })
   ).not.toBeChecked();
@@ -118,7 +131,8 @@ test("pre-selecter KUN egne stemmer, andres lækker ikke ind (#1599 privacy)", a
 
 // Fund 3 (PR #6160): skalaernes venstrekant står ens i en besvaret række (to
 // trin fremme) og en ubesvaret række (kun "God idé?"). Kun højden må variere.
-test("skalaerne flugter i besvarede og ubesvarede rækker (#6150 spec §3.2)", async ({ page }) => {
+test("skalaerne flugter i besvarede og ubesvarede rækker (#6150 spec §3.2)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Inline scale alignment applies to desktop");
   await setup(page, []);
   await page.getByLabel(ONLY_UNRATED).uncheck();
   const answered = page.locator("li", { hasText: ROADMAP_ITEMS[1].title_da });

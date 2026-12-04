@@ -360,7 +360,7 @@
   "bonusOffer": {
     "heading": "Oferta de bonus de la directiva",
     "body": "La directiva está impresionada. Ofrece <bonus>+{cash}</bonus> al saldo del equipo por un objetivo extra: <goal>{goal}</goal>.",
-    "footer": "Si aceptas, el presupuesto se abona de inmediato. El objetivo extra se añade a tu plan a 1 año y se evalúa al final de la temporada.",
+    "footer": "Si aceptas, el presupuesto se abona de inmediato. El objetivo extra se añade a tu plan de la directiva y se evalúa al final de la temporada.",
     "defaultGoal": "1 objetivo extra",
     "accept": "Aceptar oferta",
     "decline": "Rechazar"
@@ -1808,12 +1808,18 @@
         "identity": "Identidad",
         "ranking": "Clasificación"
       },
-      "noConsequenceDefault": "No hay consecuencias activas. El tope salarial se activa por debajo de 40."
+      "noConsequenceDefault": "No hay consecuencias activas. El tope salarial se activa por debajo de 40.",
+      "sponsorEffect": {
+        "bonus": "+{pct} % sobre la garantía del patrocinador",
+        "cut": "-{pct} % sobre la garantía del patrocinador",
+        "amount": "{amount} en la temporada {season}.",
+        "link": "Patrocinadores"
+      }
     },
     "mandate": {
-      "cardTitle": "Mandato de temporada · T{season}",
-      "cardTitleGeneric": "Mandato de temporada",
-      "goalsMeta": "{count} objetivos · firmado el {date}",
+      "cardTitle": "Plan de la directiva · temporada {season}",
+      "cardTitleGeneric": "Plan de la directiva",
+      "goalsMeta": "{count} objetivos · vale para esta temporada · firmado el {date}",
       "achievedTarget": "Conseguido {achieved} / objetivo {target}",
       "expandAll": "Desplegar todo",
       "collapseAll": "Plegar todo",
@@ -1826,14 +1832,14 @@
         "weightedByPrefix": "Ponderado por {name}."
       },
       "empty": {
-        "title": "Aún no hay mandato",
-        "description": "El mandato de la temporada se presenta en la junta anual."
+        "title": "Aún no hay plan de la directiva",
+        "description": "El plan de la directiva de la temporada se presenta en la reunión anual."
       },
       "proposed": {
-        "cardTitle": "Mandato propuesto · T{season}",
+        "cardTitle": "Plan de la directiva propuesto · temporada {season}",
         "meta": "A la espera de tu firma",
         "pill": "Propuesto",
-        "summaryLine": "Mandato propuesto · a la espera de tu firma"
+        "summaryLine": "Plan de la directiva propuesto · a la espera de tu firma"
       },
       "goalLabels": {
         "keepResultAboveZero": "Mantener el resultado de la temporada por encima de cero",
@@ -1865,10 +1871,8 @@
     },
     "vision": {
       "cardTitle": "Visión del club",
-      "meta": "{seasons, plural, one {Plan de 1 temporada} other {Plan de # temporadas}}",
       "seasonLabel": "Temporada {season}",
       "currentSeasonLabel": "Temporada {season} · Estás aquí",
-      "countsAt": "Alcánzalo como muy tarde al final de la temporada {season}. Si llegas antes, cuenta al final de esa temporada.",
       "milestoneProgress": "{current} de {target}",
       "helpLink": "Cómo cuentan los hitos",
       "milestoneAchieved": "Conseguido",
@@ -1883,7 +1887,14 @@
         "monumentPodium": "Podio en un Monument",
         "clubRankingTop30": "Top 30 del ranking de clubes"
       },
-      "progress": "{done} de {total} hitos alcanzados"
+      "metaRange": "Temporada {start} a {end}",
+      "metaSingle": "Temporada {season}",
+      "completedRange": "Temporadas {start} a {end}: {done} de {total} hitos logrados",
+      "completedSingle": "Temporada {season}: {done} de {total} hitos logrados",
+      "hereNoMilestone": "Sin hito esta temporada",
+      "noUpcoming": "Aún no hay hitos nuevos. La junta fija nuevos en la reunión anual.",
+      "mustHold": "Debe cumplirse en la temporada {season}",
+      "longTrack": "La visión es el camino largo. El plan de la directiva solo cubre esta temporada."
     },
     "board": {
       "cardTitle": "La directiva",
@@ -1903,7 +1914,22 @@
       },
       "chairmanQuoteFixture": "Vemos el rumbo. Mantén honesta la masa salarial y los resultados llegarán.",
       "chairmanContextFixture": "tras la revisión del domingo",
-      "dnaExplainer": "El ADN del club decide quién se sienta en la directiva y cómo pondera tus objetivos."
+      "dnaExplainer": "El ADN del club decide quién se sienta en la directiva y cómo pondera tus objetivos.",
+      "moodShort": {
+        "positive": "Satisfecho",
+        "negative": "Insatisfecho"
+      },
+      "moodReason": {
+        "line": "{mood}: {reason}",
+        "milestoneMissed": "{goal} no se logró",
+        "milestoneAchieved": "{goal} se logró",
+        "goalBehind": "{goal} se está quedando atrás",
+        "goalAhead": "{goal} avanza",
+        "youthResults": {
+          "negative": "resultados juveniles flojos",
+          "positive": "buenos resultados juveniles"
+        }
+      }
     },
     "member": {
       "viewHint": "Ver miembro",
@@ -1931,7 +1957,9 @@
         "subtitle": "La directiva propone tu mandato. Ajústalo, haz una solicitud y firma.",
         "confidenceMeta": "Confianza {confidence} · {count} ajustes disponibles",
         "confidenceMetaNoValue": "{count} ajustes disponibles",
-        "deadline": "Los mandatos sin responder se firman automáticamente en {days, plural, one {# día} other {# días}}"
+        "deadline": "Los planes de la junta sin responder se firman automáticamente en {days, plural, one {# día} other {# días}}",
+        "deadlineHours": "Los planes de la junta sin responder se firman automáticamente hoy, en {hours, plural, one {# hora} other {# horas}}",
+        "deadlineSoon": "Los planes de la junta sin responder se firman automáticamente en la próxima hora"
       },
       "steps": {
         "focus": "Enfoque",
@@ -1955,7 +1983,8 @@
         "choiceDisabledEasier": "Este objetivo no se puede suavizar más.",
         "choiceDisabledStretch": "Este objetivo no puede hacerse más difícil.",
         "choiceDisabledBudget": "Has usado todos tus ajustes de esta junta.",
-        "reactionAttribution": "{name}, responsable de este objetivo"
+        "reactionAttribution": "{name}, responsable de este objetivo",
+        "choiceWithTarget": "{label}: {target}"
       },
       "visionSlot": {
         "title": "La directiva propone un hito nuevo",
@@ -1983,7 +2012,7 @@
     "tabs": {
       "aria": "Secciones de la sala de juntas",
       "overview": "Resumen",
-      "mandate": "Mandato",
+      "mandate": "Plan de la directiva",
       "vision": "Visión",
       "board": "Directiva"
     },
@@ -1991,7 +2020,7 @@
       "goalsAchieved": "{achieved} de {total} objetivos conseguidos,",
       "signedOn": "firmado el {date}",
       "worstGoalNote": "{goal} está en {achieved} frente a un objetivo de {target}.",
-      "openMandate": "Abrir mandato",
+      "openMandate": "Abrir plan de la directiva",
       "openVision": "Abrir visión",
       "openBoard": "Abrir directiva",
       "visionLabel": "Visión del club",
@@ -2041,6 +2070,6 @@
   "chairmanBeat": {
     "milestone_achieved": "después de alcanzar un hito de la visión",
     "milestone_missed": "después de fallar un hito de la visión",
-    "meeting_keep": "después de firmar el mandato"
+    "meeting_keep": "después de firmar el plan de la directiva"
   }
 }

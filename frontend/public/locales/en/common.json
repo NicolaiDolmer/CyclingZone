@@ -52,10 +52,17 @@
     }
   },
   "sidebar": {
+    "searchLabel": "Search riders and teams",
+    "searchSubmit": "Search",
+    "searchEmpty": "No riders or teams found.",
+    "searchError": "Search unavailable.",
+    "searchFound": "{count} results",
+    "searchRider": "Rider",
+    "searchTeam": "Team",
     "balance": "Balance",
     "balanceTooltip": "Your available balance is what you can spend after allowing for leading bids and active automatic bids.",
     "division": "Division {division}",
-    "divisionTooltip": "Your league tier. Division 1 is the top tier, Division 4 the entry tier.",
+    "divisionTooltip": "Your league tier. Division 1 is the top tier, Division 4 the bottom tier.",
     "onlineNow": "{count} online now",
     "joinDiscord": "Join Discord"
   },
@@ -109,6 +116,7 @@
   },
   "riderMenu": {
     "label": "Rider actions for {name}",
+    "newTab": "Open in new tab",
     "profile": "Open profile",
     "compare": "Compare with my riders",
     "results": "Results this season",
@@ -170,6 +178,7 @@
     "parsedPreview": "= {amount} CZ$"
   },
   "table": {
+    "sortable": "Sortable",
     "fullTable": "Full table",
     "columnsLabel": "Choose columns",
     "moreRight": "More columns to the right",

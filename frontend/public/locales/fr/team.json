@@ -8,7 +8,7 @@
     "incomingCount": "+{count} entrants",
     "outgoingCount": "-{count} sortants",
     "salaryPerSeasonTooltip": "Salaire total que ton effectif touche par saison",
-    "divisionTooltip": "Ton niveau de ligue. La division 1 est le plus haut niveau, la division 4 le niveau d'entrée.",
+    "divisionTooltip": "Ton niveau de ligue. La division 1 est le plus haut niveau, la division 4 le plus bas.",
     "balanceTooltip": "Le CZ$ est la monnaie du jeu. Tu en gagnes en jouant, et il ne s'achète pas avec de l'argent réel.",
     "ownAuctionsLine": "{count, plural, one {# coureur aux enchères} other {# coureurs aux enchères}}",
     "stats": {
@@ -89,7 +89,7 @@
       "badges": "Statut",
       "age": "Âge",
       "popularity": "Popularité",
-      "popularityTitle": "Popularité auprès des fans (0-100). Utilisée par l'objectif de coureur star du plan quinquennal de la direction.",
+      "popularityTitle": "Popularité auprès des fans (0-100). Utilisée par l'objectif de coureurs stars de la direction.",
       "reputationLabel": "Réputation",
       "reputationTitle": "Réputation de course acquise. C'est le chiffre que la direction lit pour les coureurs à profil.",
       "contract": "Contrat",

@@ -1,4 +1,4 @@
-// Sponsor income breakdown — Finance-sidens "Sponsor income"-sektion (ejer-godkendt mockup 4/8).
+// Sponsor-transaktionernes byggesten (etaper pr. løb, bonus-split, loft) — bruges af sponsorPayments.js (#7928).
 //
 // Ren, DB-fri gruppering/summering af sæsonens sponsor-transaktioner. Backend
 // (GET /api/sponsor/contract → `season.transactions`) leverer kun RÅ, ugrupperede
@@ -16,7 +16,6 @@
 //   'sponsor_objective_bonus' → engangsbeløb ved sæsonafslutning (top-X klausul)
 
 const RACE_DAY_TYPE = "sponsor_race_day";
-const BASE_TYPE = "sponsor";
 const RESULT_BONUS_TYPE = "sponsor_result_bonus";
 const SIGNING_BONUS_TYPE = "sponsor_signing_bonus";
 const OBJECTIVE_BONUS_TYPE = "sponsor_objective_bonus";
@@ -140,50 +139,4 @@ export function computeResultsCapUsage(contract) {
   const limit = toAmount(capClause.amount);
   const used = Math.max(0, toAmount(contract?.results_bonus_paid));
   return { used, limit };
-}
-
-// Har kontrakten reelle bonusklausuler ('results_cap' er selv IKKE en bonus,
-// den er blot loftet på resultat-klausulerne)? Styrer bund-forklaringens
-// korte vs. fulde tekst.
-export function hasBonusClauses(contract) {
-  const clauses = contract?.bonus_clauses || [];
-  return clauses.some((c) => c?.type !== "results_cap");
-}
-
-// Hovedfunktion: samler alt ovenstående til den shape UI-komponenten
-// renderer direkte. `transactions` = RÅ sæson-scoped rækker fra
-// GET /api/sponsor/contract (`season.transactions`); `contract` = samme
-// endpoints `contract`-felt (aktiv kontrakt, kan være null).
-export function buildSponsorIncomeBreakdown({ contract = null, seasonNumber = null, transactions = [] } = {}) {
-  const rows = transactions || [];
-  const rate = toAmount(contract?.per_race_day_rate);
-
-  const fixedRows = rows
-    .filter((r) => r?.type === BASE_TYPE)
-    .map((r) => ({ id: r.id, amount: toAmount(r.amount), createdAt: r.createdAt }))
-    .sort(sortByCreatedAtDesc);
-  const guaranteed = fixedRows.reduce((sum, r) => sum + r.amount, 0);
-
-  const raceDays = groupRaceDaysByRace(rows, rate);
-
-  const bonusTx = rows.filter(
-    (r) => r?.type === RESULT_BONUS_TYPE || r?.type === SIGNING_BONUS_TYPE || r?.type === OBJECTIVE_BONUS_TYPE,
-  );
-  const bonusRows = buildBonusRows(bonusTx, contract);
-  const bonusesTotal = bonusTx.reduce((sum, tx) => sum + toAmount(tx.amount), 0);
-
-  const earnedOnTop = raceDays.total + bonusesTotal;
-  const total = guaranteed + earnedOnTop;
-
-  return {
-    seasonNumber,
-    sponsorName: contract?.sponsor_name ?? null,
-    guaranteed,
-    earnedOnTop,
-    total,
-    hasBonusClauses: hasBonusClauses(contract),
-    fixed: { total: guaranteed, rows: fixedRows },
-    raceDays,
-    bonuses: { total: bonusesTotal, rows: bonusRows, cap: computeResultsCapUsage(contract) },
-  };
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { authHeaders } from "../lib/supabase";
@@ -65,21 +65,45 @@ function money(n) {
   return `${formatNumber(n || 0)} CZ$`;
 }
 
+function toAmountSafe(n) {
+  const v = Number(n);
+  return Number.isFinite(v) ? v : 0;
+}
+
+function signedMoney(n) {
+  const v = Number(n) || 0;
+  return `${v > 0 ? "+" : v < 0 ? "-" : ""}${formatNumber(Math.abs(v))} CZ$`;
+}
+
 // Raekke-listen inde i et kort (T1-opskriften: 13.5px/500 titel + data-font
 // 11px uppercase meta-linje, adskilt af 1px top-regler).
-function DealRow({ label, labelSub = null, value, valueSub = null }) {
+// #7928: `labelLink` = stille tekstlink efter meta-linjen (fx til Bestyrelsen),
+// `tone` farver beloebet (success/danger), `strong` = sumraekke i et regnestykke.
+/**
+ * @param {{ label: any, labelSub?: any, labelLink?: any, value: any, valueSub?: any, tone?: string | null, strong?: boolean }} props
+ */
+function DealRow({ label, labelSub = null, labelLink = null, value, valueSub = null, tone = null, strong = false }) {
+  const valueTone = tone === "success" ? "text-cz-success" : tone === "danger" ? "text-cz-danger" : "text-cz-1";
   return (
     <div className="flex items-baseline justify-between gap-4 border-t border-cz-border py-[11px]">
       <div className="min-w-0">
-        <p className="text-[13.5px] font-medium text-cz-1">{label}</p>
-        {labelSub && (
+        <p className={`text-[13.5px] text-cz-1 ${strong ? "font-semibold" : "font-medium"}`}>{label}</p>
+        {(labelSub || labelLink) && (
           <p className="mt-0.5 font-data text-2xs uppercase tracking-[.06em] tabular-nums text-cz-3">
             {labelSub}
+            {labelLink && (
+              <>
+                {labelSub ? " · " : null}
+                <Link to={labelLink.to} className="normal-case tracking-normal text-cz-accent-t hover:underline">
+                  {labelLink.label}
+                </Link>
+              </>
+            )}
           </p>
         )}
       </div>
       <div className="shrink-0 text-right">
-        <p className="font-data text-[13.5px] font-medium tabular-nums text-cz-1">{value}</p>
+        <p className={`font-data text-[13.5px] tabular-nums ${valueTone} ${strong ? "font-semibold" : "font-medium"}`}>{value}</p>
         {valueSub && (
           <p className="mt-0.5 font-data text-3xs uppercase tracking-[.06em] text-cz-3">
             {valueSub}
@@ -110,9 +134,9 @@ export default function SponsorsPage() {
   const tabParam = searchParams.get("tab");
   const tab = VALID_TABS.includes(tabParam) ? tabParam : "overview";
 
-  const [contract, setContract] = useState(null);
-  const [season, setSeason] = useState(null);
-  const [offersState, setOffersState] = useState(null);
+  const [contract, setContract] = useState(/** @type {any} */ (null));
+  const [season, setSeason] = useState(/** @type {any} */ (null));
+  const [offersState, setOffersState] = useState(/** @type {any} */ (null));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -121,6 +145,14 @@ export default function SponsorsPage() {
   const [accepting, setAccepting] = useState(false);
   const [acceptError, setAcceptError] = useState(null);
   const [confirming, setConfirming] = useState(null);
+  // #7928 (W2): på telefon står bekræftelsen under kortene; rul den frem,
+  // så et tryk på et kort ikke ser ud til at gøre ingenting.
+  const confirmRef = useRef(/** @type {HTMLElement | null} */ (null));
+  useEffect(() => {
+    if (confirming && confirmRef.current?.scrollIntoView) {
+      confirmRef.current.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [confirming]);
   const [previewDivision, setPreviewDivision] = useState(null);
 
   function changeTab(next) {
@@ -265,9 +297,11 @@ export default function SponsorsPage() {
         ? t("page.seasonMetaNoDivision", { season: payments.seasonNumber })
         : null;
 
-  const headerActions = offersOpen ? (
+  // #7928 (ejer 4/12, W2): på selve Næste sæson-fanen er knappen en genvej til
+  // det sted man allerede står, så den skjules dér.
+  const headerActions = offersOpen && tab !== "next" ? (
     <Button
-      variant={tab === "next" ? "secondary" : "primary"}
+      variant="primary"
       size="sm"
       onClick={() => changeTab("next")}
     >
@@ -276,6 +310,62 @@ export default function SponsorsPage() {
   ) : null;
 
   const confirmingOffer = offers.find((o) => o.variant === confirming) || null;
+
+  // #7928 (ejer 4/12, W2 "Højeste beløb først"): tilbuddene står efter beløbet
+  // hvis man kører alle etaper (projectOffer.certain), højeste først. Ukendt
+  // beløb (ingen etapetal) står sidst i serverens rækkefølge.
+  const projectedOffers = offers
+    .map((offer, index) => ({ offer, index, p: projectOffer(offer, offerStages) }))
+    .sort((a, b) => {
+      const av = a.p.certain;
+      const bv = b.p.certain;
+      if (av == null && bv == null) return a.index - b.index;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      return bv - av || a.index - b.index;
+    });
+  // Det store tal i tabellen er beløbet ved alle etaper, når alle tilbud har
+  // det; ellers garantien (legacy-payload uden andele).
+  const allOffersProjected = projectedOffers.length > 0 && projectedOffers.every(({ p }) => p.certain != null);
+  // Bestyrelsens tillæg på garantien (W2: må ikke være skjult). Samme modifier
+  // som sæsonstarten bruger; null når backend ikke kunne levere den.
+  // Codex P2: null/undefined = ukendt (ikke 0), ellers ville Number(null) vise et
+  // opdigtet fradrag paa hele garantien. Ukendt modifier giver ingen tillaegslinje.
+  const rawBoardModifier = offersState?.boardModifier;
+  const offerBoardModifier = rawBoardModifier == null ? NaN : Number(rawBoardModifier);
+  const offerBoardPct = Number.isFinite(offerBoardModifier) ? Math.round((offerBoardModifier - 1) * 100) : 0;
+  const boardAmountFor = (offer) =>
+    offerBoardPct === 0 ? 0 : Math.round(toAmountSafe(offer.guaranteedBase) * offerBoardModifier) - toAmountSafe(offer.guaranteedBase);
+  const defaultOffer = offers.find((o) => o.variant === "safe") || null;
+  // #7928 (F10, ejer 4/12) · Placeringen lige nu ved saesonmaalet ("Du er nr.
+  // 9 af 20, top 45 %"), saa vilkaaret kan holdes op mod hvor man staar.
+  const standing = offersState?.divisionStanding;
+  const standingLine = standing && Number(standing.poolSize) > 0 && Number(standing.rank) > 0
+    ? t("clause.standingNow", {
+      rank: standing.rank,
+      pool: standing.poolSize,
+      pct: Math.round((Number(standing.rank) / Number(standing.poolSize)) * 100),
+    })
+    : null;
+  const bonusLinesFor = (offer) => (offer.clauses || [])
+    .filter((c) => c?.type !== "results_cap")
+    .map((c) => {
+      const amount = formatNumber(c.amount);
+      if (c.type === "signing") return t("clause.signing", { amount });
+      if (c.type === "stage_win") return t("clause.stageWin", { amount });
+      if (c.type === "podium") {
+        const cap = (offer.clauses || []).find((x) => x?.type === "results_cap");
+        return cap
+          ? t("clause.podiumCapped", { amount, cap: formatNumber(cap.amount) })
+          : t("clause.podium", { amount });
+      }
+      if (c.type === "season_objective") {
+        const line = t(c.objective === "top_40pct" ? "clause.seasonObjectiveTop40" : "clause.seasonObjective", { amount });
+        return standingLine ? `${line} ${standingLine}` : line;
+      }
+      return null;
+    })
+    .filter(Boolean);
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -435,20 +525,51 @@ export default function SponsorsPage() {
                       </SectionAction>
                     }
                   />
-                  <DealRow
-                    label={t("field.guaranteedBase")}
-                    value={money(contract.guaranteed_base)}
-                    valueSub={t("page.deal.paidDayOne")}
-                  />
+                  {payments.boardEffect ? (
+                    <>
+                      {/* #7928 W1: kontraktens garanti + bestyrelsens tillaeg = udbetalt. */}
+                      <DealRow
+                        label={t("page.deal.contractGuarantee")}
+                        labelSub={t("page.deal.contractGuaranteeSub")}
+                        value={money(payments.boardEffect.contractBase)}
+                      />
+                      <DealRow
+                        label={t(
+                          payments.boardEffect.bonus > 0 ? "page.deal.boardBonus" : "page.deal.boardCut",
+                          { pct: Math.abs(payments.boardEffect.pct) }
+                        )}
+                        labelSub={t("page.deal.boardBonusSub")}
+                        labelLink={{ to: "/board", label: t("page.deal.boardLink") }}
+                        value={signedMoney(payments.boardEffect.bonus)}
+                        tone={payments.boardEffect.bonus > 0 ? "success" : "danger"}
+                      />
+                      <DealRow
+                        label={t("page.deal.paidAtSeasonStart")}
+                        value={money(payments.boardEffect.paid)}
+                        strong
+                      />
+                    </>
+                  ) : (
+                    <DealRow
+                      label={t("field.guaranteedBase")}
+                      value={money(contract.guaranteed_base)}
+                      valueSub={t("page.deal.paidDayOne")}
+                    />
+                  )}
                   <DealRow
                     label={t("field.perRaceDay")}
                     labelSub={
-                      payments.stagesTotal != null && teamDivision != null
-                        ? t("page.deal.stagesInDivision", {
-                            count: payments.stagesTotal,
-                            division: teamDivision,
+                      payments.stagesRidden != null && payments.stagesTotal != null
+                        ? t("page.deal.stagesRiddenOf", {
+                            ridden: payments.stagesRidden,
+                            total: payments.stagesTotal,
                           })
-                        : null
+                        : payments.stagesTotal != null && teamDivision != null
+                          ? t("page.deal.stagesInDivision", {
+                              count: payments.stagesTotal,
+                              division: teamDivision,
+                            })
+                          : null
                     }
                     value={money(contract.per_race_day_rate)}
                     valueSub={
@@ -560,18 +681,22 @@ export default function SponsorsPage() {
                               <p className="text-[13px] text-cz-1">
                                 {row.kind === "base"
                                   ? t("page.payments.row.seasonBase")
-                                  : t("page.payments.row.divisionAdjustment")}
+                                  : row.kind === "boardBonus"
+                                    ? t(row.amount > 0 ? "page.deal.boardBonus" : "page.deal.boardCut", { pct: Math.abs(row.pct) })
+                                    : t("page.payments.row.divisionAdjustment")}
                               </p>
                               <p className="mt-px font-data text-3xs uppercase tracking-[.06em] text-cz-3">
                                 {row.kind === "base"
                                   ? t("page.payments.row.seasonBaseSub")
-                                  : t("page.payments.row.divisionAdjustmentSub", {
+                                  : row.kind === "boardBonus"
+                                    ? t("page.deal.boardBonusSub")
+                                    : t("page.payments.row.divisionAdjustmentSub", {
                                       division: contract?.signed_division ?? "",
                                     })}
                               </p>
                             </Td>
                             <Td numeric />
-                            <Td numeric>{money(row.amount)}</Td>
+                            <Td numeric>{row.kind === "boardBonus" ? signedMoney(row.amount) : money(row.amount)}</Td>
                           </Tr>
                         ))}
 
@@ -688,29 +813,97 @@ export default function SponsorsPage() {
                     />
                   ) : (
                     <>
-                      {upcomingSeason != null && (
-                        <p className="mb-1.5 text-[13px] text-cz-2">
-                          {t("offers.deadline", { season: upcomingSeason })}
-                        </p>
-                      )}
-                      <p className="mb-4 text-[13px] text-cz-2">
-                        {t("offers.amountFollowsClub")}
+                      {/* #7928 (W2): én kort linje over tilbuddene i stedet for tre
+                          afsnit; forklaringen ligger i folden nedenfor. */}
+                      <p className="mb-4 text-[13px] leading-snug text-cz-2">
+                        {Number(offerStages) > 0 && allOffersProjected
+                          ? t("page.next.summary", { count: offers.length, season: upcomingSeason ?? "", stages: Number(offerStages) })
+                          : t("page.next.summaryNoStages", { count: offers.length, season: upcomingSeason ?? "" })}
+                        {defaultOffer && <>{" "}{t("page.next.summaryDefault", { sponsor: defaultOffer.sponsorName })}</>}
+                        {offerBoardPct !== 0 && (
+                          <>
+                            {" "}
+                            <span className={offerBoardPct > 0 ? "text-cz-success" : "text-cz-danger"}>
+                              {t(offerBoardPct > 0 ? "page.next.summaryBoardBonus" : "page.next.summaryBoardCut", { pct: Math.abs(offerBoardPct) })}
+                            </span>
+                          </>
+                        )}
                       </p>
-                      {offerCalendar.estimated && (
-                        <p className="mb-4 text-[13px] text-cz-2">
-                          {t(offerStages ? "offers.calendarEstimate" : "offers.calendarUnknown")}
-                        </p>
-                      )}
+
+                      {/* #7928 (W2): telefon = ét kort pr. tilbud; hele kortet åbner
+                          "Gennemgå og underskriv". Tabellen står fra sm og op. */}
+                      <ul className="sm:hidden" aria-label={t("page.next.title")}>
+                        {projectedOffers.map(({ offer, p }) => {
+                          const selected = offersState?.pendingVariant === offer.variant;
+                          const bonusLines = bonusLinesFor(offer);
+                          const boardAmount = boardAmountFor(offer);
+                          return (
+                            <li key={offer.variant} className="border-t border-cz-border first:border-t-0">
+                              <button
+                                type="button"
+                                disabled={accepting}
+                                onClick={() => setConfirming(offer.variant)}
+                                className={`block w-full py-3.5 text-start ${selected ? "bg-cz-subtle" : ""}`}
+                                aria-label={`${offer.sponsorName}: ${t("offers.reviewSign")}`}
+                              >
+                                <span className="flex items-baseline justify-between gap-3">
+                                  <span className="min-w-0">
+                                    <span className="block text-[14px] font-semibold leading-tight text-cz-1">
+                                      {offer.sponsorName}
+                                      {selected && (
+                                        <span className="ms-1.5 inline-block rounded-cz-pill border border-cz-border px-1.5 font-data text-3xs font-medium uppercase tracking-[.06em] text-cz-2">
+                                          {t("offers.pending")}
+                                        </span>
+                                      )}
+                                    </span>
+                                    <span className="mt-0.5 block text-xs text-cz-3">
+                                      {t("page.next.dealType", {
+                                        variant: t(`variant.${offer.variant}`, { defaultValue: offer.variant }),
+                                        count: offer.lengthSeasons,
+                                      })}
+                                    </span>
+                                  </span>
+                                  <span className="shrink-0 font-data text-[17px] font-bold tabular-nums text-cz-1">
+                                    {money(p.certain ?? offer.guaranteedBase)}
+                                  </span>
+                                </span>
+                                <span className="mt-1.5 flex justify-between text-[12.5px] text-cz-2">
+                                  <span>{t("page.next.card.guarantee")}</span>
+                                  <span className="font-semibold tabular-nums text-cz-1">{money(offer.guaranteedBase)}</span>
+                                </span>
+                                <span className="mt-1 flex justify-between text-[12.5px] text-cz-2">
+                                  <span>{t("page.next.column.perStage")}</span>
+                                  <span className="font-semibold tabular-nums text-cz-1">
+                                    {p.rate == null ? t("offers.rateUnknown") : money(p.rate)}
+                                  </span>
+                                </span>
+                                {boardAmount !== 0 && (
+                                  <span className="mt-1 flex justify-between text-[12.5px] text-cz-2">
+                                    <span>{t(boardAmount > 0 ? "page.deal.boardBonus" : "page.deal.boardCut", { pct: Math.abs(offerBoardPct) })}</span>
+                                    <span className={`font-semibold tabular-nums ${boardAmount > 0 ? "text-cz-success" : "text-cz-danger"}`}>
+                                      {signedMoney(boardAmount)}
+                                    </span>
+                                  </span>
+                                )}
+                                <span className="mt-1.5 block text-[12.5px] leading-snug text-cz-2">
+                                  {bonusLines.length === 0 ? t("page.next.card.noBonuses") : bonusLines.join(". ")}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
 
                       <Table
+                        className="hidden sm:table"
                         aria-label={t("page.next.title")}
-                        data-sort-exempt="fem arketype-tilbud i fast raekkefoelge (sponsorOffers.js)"
+                        data-sort-exempt="fem tilbud sorteret efter beloeb ved alle etaper, hoejeste foerst (ejer 4/12, #7928)"
                       >
                         <thead>
                           <tr>
                             <Th className="min-w-[186px]">{t("page.next.column.sponsor")}</Th>
                             <Th numeric className="min-w-[158px]">
-                              {t("page.next.column.guaranteed")}
+                              {allOffersProjected ? t("page.next.column.allStages") : t("page.next.column.guaranteed")}
                             </Th>
                             <Th numeric className="min-w-[86px] whitespace-nowrap">
                               {t("page.next.column.perStage")}
@@ -720,36 +913,9 @@ export default function SponsorsPage() {
                           </tr>
                         </thead>
                         <tbody>
-                          {offers.map((offer) => {
-                            const p = projectOffer(offer, offerStages);
-                            const bonusLines = (offer.clauses || [])
-                              .filter((c) => c?.type !== "results_cap")
-                              .map((c) => {
-                                const amount = formatNumber(c.amount);
-                                if (c.type === "signing") return t("clause.signing", { amount });
-                                if (c.type === "stage_win") return t("clause.stageWin", { amount });
-                                if (c.type === "podium") {
-                                  const cap = (offer.clauses || []).find(
-                                    (x) => x?.type === "results_cap"
-                                  );
-                                  return cap
-                                    ? t("clause.podiumCapped", {
-                                        amount,
-                                        cap: formatNumber(cap.amount),
-                                      })
-                                    : t("clause.podium", { amount });
-                                }
-                                if (c.type === "season_objective") {
-                                  return t(
-                                    c.objective === "top_40pct"
-                                      ? "clause.seasonObjectiveTop40"
-                                      : "clause.seasonObjective",
-                                    { amount }
-                                  );
-                                }
-                                return null;
-                              })
-                              .filter(Boolean);
+                          {projectedOffers.map(({ offer, p }) => {
+                            const bonusLines = bonusLinesFor(offer);
+                            const boardAmount = boardAmountFor(offer);
                             const selected = offersState?.pendingVariant === offer.variant;
                             return (
                               <Tr key={offer.variant} className={selected ? "bg-cz-subtle" : ""}>
@@ -772,14 +938,21 @@ export default function SponsorsPage() {
                                   </p>
                                 </Td>
                                 <Td numeric>
+                                  {/* #7928 W2: det store tal = beløbet ved alle etaper (samme tal
+                                      som sorteringen og telefonkortet); garantien står småt under. */}
                                   <span className="whitespace-nowrap">
-                                    {money(offer.guaranteedBase)}
+                                    {money(allOffersProjected ? p.certain : offer.guaranteedBase)}
                                   </span>
-                                  {p.certain !== null && (
+                                  {allOffersProjected && (
                                     <p className="mt-0.5 font-data text-3xs leading-snug text-cz-3">
-                                      {t("page.next.ifEveryStage", {
-                                        amount: formatNumber(p.certain),
+                                      {t("page.next.guaranteedLine", {
+                                        amount: formatNumber(offer.guaranteedBase),
                                       })}
+                                    </p>
+                                  )}
+                                  {boardAmount !== 0 && (
+                                    <p className={`mt-0.5 font-data text-3xs leading-snug ${boardAmount > 0 ? "text-cz-success" : "text-cz-danger"}`}>
+                                      {t("page.next.boardOnTop", { amount: signedMoney(boardAmount), pct: Math.abs(offerBoardPct) })}
                                     </p>
                                   )}
                                 </Td>
@@ -820,7 +993,7 @@ export default function SponsorsPage() {
                       )}
 
                       {confirmingOffer && (
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-cz border border-cz-accent-t/45 bg-cz-subtle px-3.5 py-3">
+                        <div ref={confirmRef} className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-cz border border-cz-accent-t/45 bg-cz-subtle px-3.5 py-3">
                           <p className="text-[13px] text-cz-1">
                             {t("offers.confirmBody", {
                               sponsor: confirmingOffer.sponsorName,
@@ -860,6 +1033,17 @@ export default function SponsorsPage() {
                 {offersOpen && (
                   <CollapsibleSection title={t("page.next.pricingTitle")}>
                     <div className="pt-4">
+                      {upcomingSeason != null && (
+                        <p className="mb-3 text-[13px] text-cz-2">
+                          {t("offers.deadline", { season: upcomingSeason })}
+                        </p>
+                      )}
+                      <p className="mb-3 text-[13px] text-cz-2">{t("offers.amountFollowsClub")}</p>
+                      {offerCalendar.estimated && (
+                        <p className="mb-3 text-[13px] text-cz-2">
+                          {t(offerStages ? "offers.calendarEstimate" : "offers.calendarUnknown")}
+                        </p>
+                      )}
                       <p className="text-[13px] text-cz-1">{t("offers.unitDefinition")}</p>
                       {Number(offerStages) > 0 &&
                         activeDivision != null &&

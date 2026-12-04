@@ -24,7 +24,7 @@ Hvert værktøj ejer ÉT tal. Er to værktøjer uenige om "det samme", så slå 
 | **GA4** | Adfærd efter landing, sessions, engagement, koblingen til Search Console | Ranking-position; absolutte brugertal | 📄 i drift, beholdes ved siden af PostHog (ejer 8/9). SPA-pageviews afhænger af en admin-toggle, se §6 |
 | **Google Search Console** | Søgning: impressions, klik, CTR, gennemsnitsposition, query-liste, indeksdækning | Adfærd efter landing; konvertering | 📄 property DNS-verificeret 30/6. Programmatisk adgang: service-konto planlagt, `scripts/gsc-report.mjs` klar, se §7 |
 | **Microsoft Clarity** | Kvalitativ friktion: replay, heatmaps, dead clicks, rage clicks, JS-fejl | Bruger- og sessionstal (se §6) | 📄 i drift. **Revurderes efter fire ugers PostHog-drift** ([#4321](https://github.com/NicolaiDolmer/CyclingZone/issues/4321)) |
-| **Vercel Web Analytics** | Sidevisninger, cookie-frit | Alt andet | ❓ ejer siger tændt; MCP-API'et svarer 404 "Web Analytics not found" (målt 27/8, 30/8 og 8/9). Årsag ukendt |
+| **Vercel Web Analytics** | Sidevisninger og samtykkebaserede trøjejagtvalg, cookie-frit | Alt andet | ❓ ejer siger tændt; MCP-API'et svarer 404 "Web Analytics not found" (målt 27/8, 30/8 og 8/9). Årsag ukendt |
 | **Sentry** | Fejl og exceptions i frontend og backend | Adfærd; trafik | 📄 i drift. **Ikke samtykke-gatet** (fejl er drift, ikke adfærd), bærer kun UUID |
 | **Traffic beacon** | Anonym engagement på offentlige sider (`traffic_events`) | Indloggede brugere; identitet | 📄 i drift, cookie-fri og storage-less, ikke samtykke-gatet |
 | **Lighthouse-CI** | LAB Core Web Vitals + bundle-budget som CI-gate | Field-CWV; trafik; ranking | 📄 i drift |
@@ -62,6 +62,8 @@ Tommelfingerregler ved konflikt:
 | Vercel Web Analytics | ❌ 404 | Se §6 |
 | GA4 | ❌ ingen MCP | Kun ejerens browser. Derfor er GA4 aldrig en kilde Claude kan verificere en påstand imod |
 | Google Search Console | ❌ ingen MCP i dag | `scripts/gsc-report.mjs` lukker hullet så snart service-kontoen findes (§7) |
+
+**Trøjejagtvalg i v6c ([#9032](https://github.com/NicolaiDolmer/CyclingZone/issues/9032)).** `jersey_hunt_order_selected` sendes via Vercel Web Analytics ved et nyt, gyldigt valg i Race eller Planning og kun med analytics-samtykke. Appens eneste eventfelt er `task` med en af de tre tilladte ordrevarianter. Den aktuelle URL begrænses til sit origin for custom events fra de to flader. Gem, genindlæsning og spærrede valg udløser ingen event. Modtagelse i Vercels dashboard er ikke verificeret.
 
 ## 2. Samtykke: hvad der er gatet, og hvad der ikke er
 
@@ -193,11 +195,9 @@ Navne med præfikset `feature_` grupperes af `get_sprint_metrics` som "top featu
 
 ### Core Web Vitals i PostHog (#8584)
 
-`web_vital_measured` er Web Vitals for identificerede konti på produktionsdomænet med aktivt analytics-ja. PostHogs eksisterende kontogate udelukker admin og testhold. Målingen genbruger klientens EU-ingest og ændrer ikke GA4-strømmen.
+PR #9035 fjerner browserens PostHog-afsendelse af `web_vital_measured`. PostHog-klienten afviser også eventet før netværksafsendelse. Den tidligere transport tilføjede selv konto- eller klient-id og sessions-id, også med en begrænset payload. Historiske PostHog-målinger kan derfor være knyttet til en konto.
 
-Grupper efter `route_template`, `metric_name`, `navigation_scope` og enhedstype. Navigation og ruteskabelon kommer fra web-vitals' `navigationURL`. Observerens soft-navigation-målinger holdes adskilt fra dokumentmålingerne. Dokumentmålinger på browsere uden soft-navigation-støtte kan dække flere SPA-sider. Vis derfor den gruppe som målinger for indgangsruten og hold den adskilt fra SPA-målinger. Kun kendte spillerruter må sendes. Ruteskabelonen udelader konkrete id'er, URL-parametre og fragmenter.
-
-LCP og INP er i ms. CLS er et decimaltal, og målt nul bevares. Brug senest modtagne hele `metric_value` pr. `metric_id` og vis antal gyldige målinger sammen med p75. `cz_frontend` skelner builds i før/efter-sammenligninger. En manglende måling er ukendt. Eksempelvis har INP ingen værdi uden en målt interaktion. Feltaggregater og målegrundlag deles privat.
+Ejerens feltliste for anonym telemetri omfatter hændelsesnavn, enhedstype, side og filter- eller kolonnenavn. Med de felter kan et nyt event ikke måle p75 for LCP, INP eller CLS. Den eksisterende GA4-strøm fortsætter under sit hidtidige samtykke.
 
 ### Dashboard (kun PostHog, #8448)
 

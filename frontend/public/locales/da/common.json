@@ -52,10 +52,17 @@
     }
   },
   "sidebar": {
+    "searchLabel": "Søg ryttere og hold",
+    "searchSubmit": "Søg",
+    "searchEmpty": "Ingen ryttere eller hold fundet.",
+    "searchError": "Søgning utilgængelig.",
+    "searchFound": "{count} resultater",
+    "searchRider": "Rytter",
+    "searchTeam": "Hold",
     "balance": "Balance",
     "balanceTooltip": "Til rådighed er det, du kan bruge, når der er taget højde for dine førende bud og aktive autobud.",
     "division": "Division {division}",
-    "divisionTooltip": "Dit ligatrin. Division 1 er øverste niveau, Division 4 er startniveauet.",
+    "divisionTooltip": "Dit ligatrin. Division 1 er øverste niveau, Division 4 er nederste niveau.",
     "onlineNow": "{count} online nu",
     "joinDiscord": "Join Discord"
   },
@@ -109,6 +116,7 @@
   },
   "riderMenu": {
     "label": "Handlinger for {name}",
+    "newTab": "Åbn i ny fane",
     "profile": "Åbn profil",
     "compare": "Sammenlign med mine ryttere",
     "results": "Resultater denne sæson",
@@ -170,6 +178,7 @@
     "parsedPreview": "= {amount} CZ$"
   },
   "table": {
+    "sortable": "Kan sorteres",
     "fullTable": "Fuld tabel",
     "columnsLabel": "Vælg kolonner",
     "moreRight": "Flere kolonner til højre",

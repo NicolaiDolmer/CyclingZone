@@ -12,7 +12,7 @@
 // Ruten er offentlig: udloggede kan læse alt, men ser ingen skalaer og ingen
 // "Affects me too"-knapper.
 
-import { useEffect, useMemo, useRef, useState, Suspense } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase";
@@ -52,13 +52,14 @@ import {
   isRoadmapItemNew, latestRoadmapCreatedAt, readLastSeenRoadmap, writeLastSeenRoadmap,
 } from "../lib/roadmapUnread.ts"; // #5673: gul prik ved nye punkter
 import { useSeenMarkersSynced } from "../lib/seenMarkers6515.ts"; // #6515
-import { PageHeader, Checkbox, Input, Tabs, TabList, Tab, TabPanel } from "../components/ui";
+import { PageHeader, Checkbox, Input, SearchIcon, Tabs, TabList, Tab, TabPanel } from "../components/ui";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 import PlanTab from "../components/roadmap/PlanTab.tsx";
 import BetaTab from "../components/roadmap/BetaTab.tsx";
 import VoteTab from "../components/roadmap/VoteTab.tsx";
 import KnownIssuesTab from "../components/roadmap/KnownIssuesTab.tsx";
 import DoneTab from "../components/roadmap/DoneTab.tsx";
+import { PlayerIdeasProvider, PlayerIdeasPanel, PlayerIdeasTab, PlayerIdeasTabGuard } from "../components/roadmap/PlayerIdeas.tsx";
 import SearchResults from "../components/roadmap/SearchResults.tsx";
 
 // Feedback-fladen (samme modal som sidebarens "Kontakt") til Known issues'
@@ -121,13 +122,18 @@ export default function RoadmapPage({ isGuest }) {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = parseTab(searchParams.get("tab"));
+  const linkedIdea = tab === "vote" ? searchParams.get("idea") : null;
   const setTab = (next) => setSearchParams({ tab: next }, { replace: true });
+  // #6923: ?tab=ideas uden adgang til fanen (kontakt slukket, gæst) viser Plan.
+  const fallbackToPlan = useCallback(() => setSearchParams({ tab: "plan" }, { replace: true }), [setSearchParams]);
 
   const [userId, setUserId] = useState(null);
+  // #6923: Ideas-fanens tilbagefald til Plan venter, til vi ved om viewer er logget ind.
+  const [authResolved, setAuthResolved] = useState(false);
   const [items, setItems] = useState(/** @type {import("../lib/roadmapModel.ts").RoadmapItem[] | null} */ (null)); // null = ikke hentet endnu (skeleton)
   const [issues, setIssues] = useState([]);
   const [updates, setUpdates] = useState([]);
-  const [betaState, setBetaState] = useState(null);
+  const [betaState, setBetaState] = useState(/** @type {import("../components/roadmap/BetaTab.tsx").BetaState} */ (null));
   // #5673: lastSeen SOM DEN VAR ved ankomst, fanget ÉN gang ved mount, FØR
   // hentningen nedenfor overskriver nøglen. Prikkerne bliver stående dette besøg.
   const [lastSeenBeforeVisit, setLastSeenBeforeVisit] = useState(() => readLastSeenRoadmap());
@@ -136,19 +142,27 @@ export default function RoadmapPage({ isGuest }) {
   const [votes, setVotes] = useState(() => new Map());
   const [votesLoaded, setVotesLoaded] = useState(false);
   const [drafts, setDrafts] = useState({}); // item_id → { idea, importance } (Vote-fanen)
+  const voteSavesInFlight = useRef(new Set());
   const [saveState, setSaveState] = useState({}); // item_id → "saving" | "saved" | "error"
-  // Punkter spilleren har bedømt i DETTE besøg bliver stående, så "Saved" kan
-  // ses og et valg kan rettes; filteret skjuler dem først ved næste besøg.
+  // Hold Planens svar og eksplicit åbnede søge-/linkhits synlige i dette besøg.
+  // Stem-fanens kø afgør selv ud fra gemte svar, hvornår et punkt ryger ud.
   const [ratedThisVisit, setRatedThisVisit] = useState(() => new Set());
   const [reports, setReports] = useState(() => new Set());
   const [reportError, setReportError] = useState(() => new Set());
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   // ?q= åbner siden med en søgning (et link fra Discord eller Hjælp kan pege på et emne).
+  const [voteSearchOpen, setVoteSearchOpen] = useState(false);
+  const roadmapSearchInput = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const voteSearchToggle = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   // Det hit spilleren sidst åbnede. Bliver stående, så en fold ikke lukker ved
   // næste render; revealedNonce sørger for, at der kun scrolles én gang pr. tryk.
   const [reveal, setReveal] = useState(/** @type {import("../lib/roadmapModel.ts").RoadmapReveal | null} */ (null));
+  useEffect(() => {
+    if (voteSearchOpen && tab === "vote") roadmapSearchInput.current?.focus();
+  }, [voteSearchOpen, tab]);
   const revealedNonce = useRef(0);
+  const followedIdeaLink = useRef(/** @type {string | null} */ (null));
   // #7666: patch notes pr. GitHub-issue. Hentes først når Done åbnes (filen er
   // stor og caches af CDN'en); null = ikke hentet, tomt Map = fejlede.
   // Stemmer pr. punkt (kun antal). null = ukendt, og så skjules ingen idéer.
@@ -203,6 +217,7 @@ export default function RoadmapPage({ isGuest }) {
       });
       const uid = auth?.user?.id ?? null;
       setUserId(uid);
+      setAuthResolved(true);
 
       // Privacy (#1599): hent KUN egne stemmer og egne reports. Anonyme har ingen.
       // .eq filtrerer i querien; votesByItemId(uid) er forsvars-lag 2 mod
@@ -236,7 +251,8 @@ export default function RoadmapPage({ isGuest }) {
         const headers = await authHeaders({ json: false });
         if (!headers) return;
         const res = await apiFetch(`${API}/api/me/beta-access`, { headers }, { source: "roadmap-beta-access" });
-        if (!cancelled && res.ok && res.data?.state) setBetaState(res.data.state);
+        const betaAccess = /** @type {{ state?: import("../components/roadmap/BetaTab.tsx").BetaState } | null} */ (res.data);
+        if (!cancelled && res.ok && betaAccess?.state) setBetaState(betaAccess.state);
       } catch {
         /* best-effort */
       }
@@ -283,8 +299,17 @@ export default function RoadmapPage({ isGuest }) {
     if (hit.where === "planned" || hit.where === "idea") markRated(hit.id);
     setReveal((prev) => ({ id: hit.id, tab: hit.tab, nonce: (prev?.nonce ?? 0) + 1 }));
     setQuery("");
+    setVoteSearchOpen(false);
     setTab(hit.tab);
   }
+
+  useEffect(() => {
+    if (!linkedIdea) { followedIdeaLink.current = null; return; }
+    if (followedIdeaLink.current === linkedIdea || !parts.ideas.some((item) => item.id === linkedIdea)) return;
+    followedIdeaLink.current = linkedIdea;
+    setRatedThisVisit((prev) => new Set(prev).add(linkedIdea));
+    setReveal((prev) => ({ id: linkedIdea, tab: "vote", nonce: (prev?.nonce ?? 0) + 1 }));
+  }, [linkedIdea, parts.ideas]);
 
   const revealId = (panel) => (reveal && reveal.tab === panel ? reveal.id : null);
   const revealKey = (panel) => (reveal && reveal.tab === panel ? reveal.nonce : panel);
@@ -312,6 +337,7 @@ export default function RoadmapPage({ isGuest }) {
 
   // Plan og Stem: gem først, når begge akser er valgt (#954, ejer 30/11).
   async function handleScore(item, axis, value) {
+    if (voteSavesInFlight.current.has(item.id)) return;
     const draft = { idea: null, importance: null, ...(drafts[item.id] ?? {}), [axis]: value };
     setDrafts((prev) => ({ ...prev, [item.id]: draft }));
     markRated(item.id);
@@ -320,41 +346,55 @@ export default function RoadmapPage({ isGuest }) {
     // alene, så svaret ikke forsvinder, fordi "God idé?" endnu er tom.
     const importanceOnly = axis === "importance" && !isValidScore(draft.idea)
       && isValidScore(votes.get(item.id)?.importance_score);
-    if (importanceOnly) {
-      setSaveState((prev) => ({ ...prev, [item.id]: "saving" }));
-      const { error: onlyError } = await supabase.from("roadmap_votes")
-        .upsert(buildImportancePayload({ itemId: item.id, userId, importanceScore: value }), { onConflict: "user_id,item_id" });
-      if (!onlyError) {
-        setVotes((prev) => new Map(prev).set(item.id, { item_id: item.id, idea_score: null, importance_score: value }));
+    if (!importanceOnly && (!isValidScore(draft.idea) || !isValidScore(draft.importance))) return;
+    voteSavesInFlight.current.add(item.id);
+    try {
+      if (importanceOnly) {
+        setSaveState((prev) => ({ ...prev, [item.id]: "saving" }));
+        const { error: onlyError } = await supabase.from("roadmap_votes")
+          .upsert(buildImportancePayload({ itemId: item.id, userId, importanceScore: value }), { onConflict: "user_id,item_id" });
+        if (!onlyError) {
+          setVotes((prev) => new Map(prev).set(item.id, { item_id: item.id, idea_score: null, importance_score: value }));
+        }
+        setSaveState((prev) => ({ ...prev, [item.id]: onlyError ? "error" : "saved" }));
+        return;
       }
-      setSaveState((prev) => ({ ...prev, [item.id]: onlyError ? "error" : "saved" }));
-      return;
-    }
-    if (!isValidScore(draft.idea) || !isValidScore(draft.importance)) return;
 
-    setSaveState((prev) => ({ ...prev, [item.id]: "saving" }));
-    const { error } = await supabase.from("roadmap_votes").upsert(
-      buildVotePayload({ itemId: item.id, userId, ideaScore: draft.idea, importanceScore: draft.importance }),
-      { onConflict: "user_id,item_id" }
-    );
-    if (!error) {
-      setVotes((prev) => new Map(prev).set(item.id, { item_id: item.id, idea_score: draft.idea, importance_score: draft.importance }));
+      setSaveState((prev) => ({ ...prev, [item.id]: "saving" }));
+      const { error } = await supabase.from("roadmap_votes").upsert(
+        buildVotePayload({ itemId: item.id, userId, ideaScore: draft.idea, importanceScore: draft.importance }),
+        { onConflict: "user_id,item_id" }
+      );
+      if (!error) {
+        setVotes((prev) => new Map(prev).set(item.id, { item_id: item.id, idea_score: draft.idea, importance_score: draft.importance }));
+      }
+      setSaveState((prev) => ({ ...prev, [item.id]: error ? "error" : "saved" }));
+    } catch {
+      setSaveState((prev) => ({ ...prev, [item.id]: "error" }));
+    } finally {
+      voteSavesInFlight.current.delete(item.id);
     }
-    setSaveState((prev) => ({ ...prev, [item.id]: error ? "error" : "saved" }));
   }
 
   // #7788: Ved ikke gælder hele punktet og gemmes straks, på begge faner.
   async function markDontKnow(item) {
-    if (!userId) return;
-    markRated(item.id);
-    setSaveState((prev) => ({ ...prev, [item.id]: "saving" }));
-    const { error } = await supabase.from("roadmap_votes")
-      .upsert(buildDontKnowPayload({ itemId: item.id, userId, now: new Date() }), { onConflict: "user_id,item_id" });
-    if (!error) {
-      setVotes((prev) => new Map(prev).set(item.id, { item_id: item.id, idea_score: null, importance_score: null }));
-      setDrafts((prev) => ({ ...prev, [item.id]: { idea: null, importance: null } }));
+    if (!userId || voteSavesInFlight.current.has(item.id)) return;
+    voteSavesInFlight.current.add(item.id);
+    try {
+      markRated(item.id);
+      setSaveState((prev) => ({ ...prev, [item.id]: "saving" }));
+      const { error } = await supabase.from("roadmap_votes")
+        .upsert(buildDontKnowPayload({ itemId: item.id, userId, now: new Date() }), { onConflict: "user_id,item_id" });
+      if (!error) {
+        setVotes((prev) => new Map(prev).set(item.id, { item_id: item.id, idea_score: null, importance_score: null }));
+        setDrafts((prev) => ({ ...prev, [item.id]: { idea: null, importance: null } }));
+      }
+      setSaveState((prev) => ({ ...prev, [item.id]: error ? "error" : "saved" }));
+    } catch {
+      setSaveState((prev) => ({ ...prev, [item.id]: "error" }));
+    } finally {
+      voteSavesInFlight.current.delete(item.id);
     }
-    setSaveState((prev) => ({ ...prev, [item.id]: error ? "error" : "saved" }));
   }
 
   // Known issues: "Affects me too" / "I see this too". Et nyt tryk fortryder.
@@ -387,9 +427,11 @@ export default function RoadmapPage({ isGuest }) {
   );
 
   return (
+    <PlayerIdeasProvider userId={userId} authResolved={authResolved || isGuest}>
     <div className="max-w-4xl mx-auto">
       <PageHeader
         title={t("page.title")}
+        className={tab === "vote" ? "max-sm:mb-2 max-sm:gap-1" : undefined}
         subtitle={t("page.subtitle")}
         actions={showVoteCounts ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -406,6 +448,8 @@ export default function RoadmapPage({ isGuest }) {
         ) : null}
       />
 
+      <PlayerIdeasTabGuard tab={tab} onFallback={fallbackToPlan} />
+
       {!canVote && (isGuest || !loading) && (
         <p className={`mb-4 text-cz-2 text-sm${loading ? " invisible" : ""}`}>
           {t("loginToVote.text")}{" "}
@@ -415,13 +459,20 @@ export default function RoadmapPage({ isGuest }) {
 
       {/* #6203: én søgning på tværs af fanerne, som på Patch notes. Fanerne
           står skjult (ikke afmonteret) mens der søges, så deres tilstand bevares. */}
-      <div className="mb-4">
+      <div id="roadmap-search" className={tab === "vote" ? `mb-2 sm:mb-4 ${!voteSearchOpen && !query ? "max-sm:hidden" : ""}` : "mb-4"}>
         <Input
+          ref={roadmapSearchInput}
           type="search"
           size="sm"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           aria-label={t("search.ariaLabel")}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || tab !== "vote" || !voteSearchOpen) return;
+            setQuery("");
+            setVoteSearchOpen(false);
+            requestAnimationFrame(() => voteSearchToggle.current?.focus());
+          }}
           placeholder={t("search.placeholder")}
           className="w-full sm:max-w-sm"
         />
@@ -433,13 +484,23 @@ export default function RoadmapPage({ isGuest }) {
 
       <div className={searching ? "hidden" : undefined}>
       <Tabs value={tab} onChange={setTab}>
-        <TabList label={t("tabs.label")} className="mb-4">
-          <Tab value="plan"><TabLabel label={t("tabs.plan")} count={showVoteCounts ? counts.plan : 0} /></Tab>
-          <Tab value="beta"><TabLabel label={t("tabs.beta")} count={parts.inBeta.length} /></Tab>
-          <Tab value="vote"><TabLabel label={t("tabs.vote")} count={showVoteCounts ? counts.vote : 0} /></Tab>
-          <Tab value="issues"><TabLabel label={t("tabs.issues")} count={issueParts.confirmed.length} /></Tab>
-          <Tab value="done"><TabLabel label={t("tabs.done")} count={recentDoneCount} /></Tab>
-        </TabList>
+        <div className="relative min-w-0">
+          <div className={tab === "vote" ? "max-sm:pe-12" : undefined}>
+            <TabList label={t("tabs.label")} className={tab === "vote" ? "mb-1 sm:mb-4" : "mb-4"}>
+              <Tab value="plan"><TabLabel label={t("tabs.plan")} count={showVoteCounts ? counts.plan : 0} /></Tab>
+              <Tab value="beta"><TabLabel label={t("tabs.beta")} count={parts.inBeta.length} /></Tab>
+              <Tab value="vote"><TabLabel label={t("tabs.vote")} count={showVoteCounts ? counts.vote : 0} /></Tab>
+              <PlayerIdeasTab label={t("tabs.ideas")} />
+              <Tab value="issues"><TabLabel label={t("tabs.issues")} count={issueParts.confirmed.length} /></Tab>
+              <Tab value="done"><TabLabel label={t("tabs.done")} count={recentDoneCount} /></Tab>
+            </TabList>
+          </div>
+          {tab === "vote" && (
+            <button type="button" ref={voteSearchToggle} aria-label={t("search.ariaLabel")} aria-expanded={voteSearchOpen || !!query} aria-controls="roadmap-search" onClick={() => setVoteSearchOpen((open) => !open)} className="absolute inset-y-0 end-0 flex min-h-[44px] w-11 items-center justify-center rounded-cz text-cz-2 sm:hidden">
+              <SearchIcon size={18} aria-hidden="true" />
+            </button>
+          )}
+        </div>
 
         <TabPanel value="plan">
           <PlanTab
@@ -477,10 +538,9 @@ export default function RoadmapPage({ isGuest }) {
           <VoteTab
             key={revealKey("vote")}
             voteCounts={voteCounts}
-            ratedThisVisit={ratedThisVisit}
             revealId={revealId("vote")}
             loading={votingLoading}
-            ideas={visible(parts.ideas)}
+            ideas={parts.ideas}
             ideasTotal={parts.ideas.length}
             unrated={counts.vote}
             onlyUnrated={onlyUnrated}
@@ -493,6 +553,9 @@ export default function RoadmapPage({ isGuest }) {
             onDontKnow={markDontKnow}
             onShowAll={() => setOnlyUnrated(false)}
           />
+        </TabPanel>
+        <TabPanel value="ideas">
+          <PlayerIdeasPanel items={items ?? []} openMine={searchParams.get("myIdeas") === "1"} />
         </TabPanel>
         <TabPanel value="issues">
           <KnownIssuesTab
@@ -531,5 +594,6 @@ export default function RoadmapPage({ isGuest }) {
         </Suspense>
       )}
     </div>
+    </PlayerIdeasProvider>
   );
 }

@@ -20,19 +20,28 @@ import {
   reviewersOnPr,
   tallyReviewerStats,
   formatEscapedReport,
-  shouldRerun,
   shaMatchesHead,
   parseCodexReviewedCommit,
   parseCodexReviewState,
   codexStatusToState,
   codeRabbitSeverity,
-  pickGateRun,
-  gateRunsPath,
-  gateRunName,
-  GATE_RUN_NAME_RE,
   filesTruncated,
   mergeVerdict,
   CODEX_SUMMARY_MARKER,
+  gateJobName,
+  gateStatusPayload,
+  pickGateStatus,
+  gateRunIdFromUrl,
+  isTrustedGateRun,
+  verifyGateStatus,
+  readTrustedGateStatus,
+  needsRefresh,
+  gateTargetFor,
+  uniqueTargets,
+  workflowRunPrNumbers,
+  GATE_CONTEXT,
+  TRUSTED_GATE_EVENT,
+  SIGNAL_WORKFLOW_NAME,
 } from "./review-gate.mjs";
 
 const CODEX = "chatgpt-codex-connector[bot]";
@@ -575,61 +584,175 @@ test("buildClaudeMarkerComment: markoeren parses tilbage af findClaudeVerdict", 
   assert.throws(() => buildClaudeMarkerComment("ok", "abc1234"), /ukendt verdict/);
 });
 
-test("shouldRerun: kun naar udfaldet er skiftet, aldrig midt i en koersel eller paa en draft-koersel", () => {
-  assert.equal(shouldRerun(null, true).rerun, false);
-  assert.equal(shouldRerun({ id: 1, status: "in_progress" }, true).rerun, false);
-  assert.equal(shouldRerun({ id: 1, status: "completed", conclusion: "skipped" }, true).rerun, false);
-  assert.equal(shouldRerun({ id: 1, status: "completed", conclusion: "failure" }, false).rerun, false);
-  assert.equal(shouldRerun({ id: 1, status: "completed", conclusion: "success" }, true).rerun, false);
-  assert.deepEqual(shouldRerun({ id: 1, status: "completed", conclusion: "failure" }, true), { rerun: true, why: "nu groen" });
-  assert.deepEqual(shouldRerun({ id: 1, status: "completed", conclusion: "success" }, false), { rerun: true, why: "nu roed" });
-});
+// ── Gate-status paa HEAD (#9055: workflow_run i stedet for pull_request_target) ──
 
-test("pickGateRun: finder koerslen via PR-associationen, ogsaa naar run.head_sha er merge-commit'et (#6657 review)", () => {
-  const MERGE = "9999999aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-  const runs = [
-    { id: 1, created_at: "2026-10-15T10:00:00Z", head_sha: OLD, pull_requests: [{ number: 42, head: { sha: OLD } }] },
-    { id: 2, created_at: "2026-10-15T11:00:00Z", head_sha: MERGE, pull_requests: [{ number: 42, head: { sha: HEAD } }] },
-    { id: 3, created_at: "2026-10-15T12:00:00Z", head_sha: HEAD, pull_requests: [{ number: 7, head: { sha: HEAD } }] },
-  ];
-  assert.equal(pickGateRun(runs, 42).id, 2, "nyeste koersel associeret med PR'en");
-  assert.equal(pickGateRun(runs.slice(0, 1), 42).id, 1);
-  assert.equal(pickGateRun(runs, 43), null, "andre PR'ers koersler bruges aldrig");
-  assert.equal(pickGateRun([{ id: 5, created_at: "t", head_sha: HEAD, pull_requests: [{ number: 42 }] }], 42).id, 5);
-  assert.equal(pickGateRun([], 42), null);
-});
+const REPO = "o/r";
+const RUN_URL = "https://github.com/o/r/actions/runs/77";
+const okStatus = (extra = {}) => ({ id: 5, context: "review-gate", state: "success", target_url: RUN_URL,
+  created_at: "2026-12-03T10:00:00Z", creator: { login: "github-actions[bot]" }, ...extra });
+const trustedRun = (extra = {}) => ({ id: 77, event: "workflow_run", head_branch: "main",
+  path: ".github/workflows/review-gate.yml", repository: { full_name: "o/r" }, ...extra });
+const okJob = (extra = {}) => ({ name: gateJobName(42, HEAD), status: "completed", conclusion: "success", ...extra });
+const verify = (o = {}) => verifyGateStatus({ status: okStatus(), run: trustedRun(), jobs: [okJob()], pr: 42, headSha: HEAD, repo: REPO, ...o });
 
-// Codex-fund paa #6657 (runde 8): en pull_request_target-koersel har head_sha = BASE-branchens
-// seneste commit (ikke PR'ens HEAD), head_branch = base og tom pull_requests. PR'en kendes kun paa
-// koerselsnavnet (run-name i review-gate.yml).
-test("pickGateRun: pull_request_target-koersler identificeres paa koerselsnavnet, aldrig paa PR'ens head-SHA (#6657 Codex-fund)", () => {
-  const BASE_SHA = "ba5e000000000000000000000000000000000000";
-  const target = (id, at, pr, extra = {}) => ({
-    id, created_at: at, event: "pull_request_target", head_sha: BASE_SHA, head_branch: "main",
-    display_title: gateRunName(pr, "synchronize"), pull_requests: [], ...extra,
-  });
-  const runs = [
-    target(10, "2026-10-16T09:00:00Z", 42),
-    target(11, "2026-10-16T10:00:00Z", 42),
-    target(12, "2026-10-16T11:00:00Z", 7),
-  ];
-  assert.equal(pickGateRun(runs, 42).id, 11, "nyeste koersel for PR 42 trods base-SHA i head_sha");
-  assert.equal(pickGateRun(runs, 7).id, 12);
-  assert.equal(pickGateRun(runs, 43), null, "ingen koersel for en PR uden koersler");
-  assert.equal(pickGateRun(runs, 4), null, "PR#4 er ikke praefiks-match paa PR#42");
-  assert.equal(pickGateRun([{ id: 1, created_at: "t", event: "pull_request_target", head_sha: HEAD, pull_requests: [] }], 42), null,
-    "en koersel uden navn bindes ikke til en PR bare fordi SHA'en tilfaeldigvis er PR'ens HEAD");
-  assert.equal(pickGateRun([target(20, "t", 42, { event: "pull_request" })], 42), null, "kun pull_request_target-koersler taeller");
-  assert.equal(pickGateRun([target(21, "t", 42, { pull_requests: [{ number: 7 }] })], 42), null, "association med en anden PR vinder over navnet");
-});
-
-test("gateRunName + GATE_RUN_NAME_RE: roundtrip, og workflow-YAML'en saetter praecis dette navn", () => {
-  assert.equal(gateRunName(6657, "opened"), "review-gate PR#6657 opened");
-  assert.equal(GATE_RUN_NAME_RE.exec(gateRunName(6657, "opened"))[1], "6657");
-  assert.equal(GATE_RUN_NAME_RE.exec(gateRunName(6657))[1], "6657");
-  assert.equal(GATE_RUN_NAME_RE.exec("Review gate (schedule)"), null);
+test("gateJobName binder PR-nummer og fuld HEAD-SHA; workflow-YAML'en bruger praecis det navn", () => {
+  assert.equal(gateJobName(9054, HEAD.toUpperCase()), `review-gate PR#9054 ${HEAD}`);
   const yml = readFileSync(new URL("../.github/workflows/review-gate.yml", import.meta.url), "utf8");
-  assert.match(yml, /^run-name: .*format\('review-gate PR#\{0\} \{1\}', github\.event\.pull_request\.number, github\.event\.action\)/m);
+  assert.match(yml, /^    name: review-gate PR#\$\{\{ matrix\.pr \}\} \$\{\{ matrix\.sha \}\}$/m);
+});
+
+test("review-gate.yml: ingen pull_request_target, gaten koerer paa workflow_run fra signal-workflowen", () => {
+  const dir = new URL("../.github/workflows/", import.meta.url);
+  const yml = readFileSync(new URL("review-gate.yml", dir), "utf8");
+  const signal = readFileSync(new URL("review-gate-signal.yml", dir), "utf8");
+  assert.doesNotMatch(yml, /^\s+pull_request_target:/m);
+  assert.doesNotMatch(signal, /^\s+pull_request_target:/m);
+  assert.match(yml, new RegExp(`workflows: \\['${SIGNAL_WORKFLOW_NAME}'\\]`));
+  assert.match(signal, new RegExp(`^name: ${SIGNAL_WORKFLOW_NAME}$`, "m"));
+  assert.match(signal, /^permissions: \{\}$/m, "signal-workflowen har ingen rettigheder");
+  assert.doesNotMatch(signal, /uses:|actions\/checkout/, "signal-workflowen koerer ingen kode");
+  // Kun gate-jobbet maa skrive statusser, og dispatch kun paa default-branchen.
+  assert.equal((yml.match(/statuses: write/g) || []).length, 1);
+  assert.match(yml, /github\.event_name == 'workflow_dispatch' && github\.ref == format\('refs\/heads\/\{0\}', github\.event\.repository\.default_branch\)/);
+  // Gate-jobbene checker scriptet ud fra main, aldrig PR'ens kode.
+  const gateJobs = yml.split(/\n  unit-tests:/)[0];
+  for (const m of gateJobs.matchAll(/uses: actions\/checkout@[^\n]+\n\s+with:\n\s+ref: ([^\n]+)/g)) {
+    assert.equal(m[1].trim(), "${{ github.event.repository.default_branch }}");
+  }
+});
+
+test("add-to-project.yml: pull_request i stedet for pull_request_target, fork-PR'er springes over", () => {
+  const yml = readFileSync(new URL("../.github/workflows/add-to-project.yml", import.meta.url), "utf8");
+  assert.doesNotMatch(yml, /^\s+pull_request_target:/m);
+  assert.match(yml, /^\s+pull_request:/m);
+  assert.match(yml, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+});
+
+test("gateStatusPayload: success/failure/pending, context review-gate og max 140 tegn", () => {
+  assert.deepEqual(gateStatusPayload({ ok: true, summary: "OK" }, { pr: 42, runUrl: RUN_URL }),
+    { state: "success", context: GATE_CONTEXT, description: "PR#42: OK", target_url: RUN_URL });
+  assert.equal(gateStatusPayload({ ok: false, summary: "x" }, { pr: 42, runUrl: RUN_URL }).state, "failure");
+  assert.equal(gateStatusPayload(null, { pr: 42, runUrl: RUN_URL }).state, "failure", "ingen evaluering er aldrig groen");
+  assert.equal(gateStatusPayload(null, { pr: 42, runUrl: RUN_URL, pending: true }).state, "pending");
+  assert.equal(gateStatusPayload({ ok: false, summary: "y".repeat(300) }, { pr: 42, runUrl: RUN_URL }).description.length, 140);
+});
+
+test("pickGateStatus: nyeste review-gate-status vinder; andre contexts ignoreres", () => {
+  const a = okStatus({ id: 1, created_at: "2026-12-03T09:00:00Z" });
+  const b = okStatus({ id: 2, state: "failure", created_at: "2026-12-03T10:00:00Z" });
+  const other = okStatus({ id: 3, context: "ci", created_at: "2026-12-03T11:00:00Z" });
+  assert.equal(pickGateStatus([a, b, other]).id, 2);
+  assert.equal(pickGateStatus([other]), null);
+  assert.equal(pickGateStatus([okStatus({ id: 9, created_at: "t" }), okStatus({ id: 10, created_at: "t" })]).id, 10, "id bryder uafgjort");
+});
+
+test("gateRunIdFromUrl: kun koersler i dette repo", () => {
+  assert.equal(gateRunIdFromUrl(RUN_URL, REPO), 77);
+  assert.equal(gateRunIdFromUrl(`${RUN_URL}/attempts/2`, REPO), 77);
+  assert.equal(gateRunIdFromUrl("https://github.com/evil/r/actions/runs/77", REPO), null);
+  assert.equal(gateRunIdFromUrl("https://github.com/o/r/actions/runs/77/job/1", REPO), null);
+  assert.equal(gateRunIdFromUrl("javascript:alert(1)", REPO), null);
+});
+
+test("isTrustedGateRun: kun mains YAML-events; dispatch kun paa default-branchen", () => {
+  for (const event of ["workflow_run", "schedule", "issue_comment"]) assert.equal(isTrustedGateRun(trustedRun({ event }), { repo: REPO }), true, event);
+  for (const event of ["pull_request", "pull_request_review", "push", "pull_request_target", "merge_group"]) {
+    assert.equal(isTrustedGateRun(trustedRun({ event }), { repo: REPO }), false, event);
+  }
+  assert.equal(isTrustedGateRun(trustedRun({ event: "workflow_dispatch" }), { repo: REPO, dispatchOnDefault: true }), true);
+  assert.equal(isTrustedGateRun(trustedRun({ event: "workflow_dispatch" }), { repo: REPO }), false,
+    "et tag der hedder main paa et commit uden for main giver ogsaa head_branch main (review-fund #9055)");
+  assert.equal(isTrustedGateRun(trustedRun({ event: "workflow_dispatch", head_branch: "evil" }), { repo: REPO }), false);
+  assert.equal(isTrustedGateRun(trustedRun({ path: ".github/workflows/review-gate-signal.yml" }), { repo: REPO }), false);
+  assert.equal(isTrustedGateRun(trustedRun({ repository: { full_name: "fork/r" } }), { repo: REPO }), false);
+  assert.equal(isTrustedGateRun(null, { repo: REPO }), false);
+});
+
+test("verifyGateStatus: groen kun med fuldt bevis; roed/afventer kraever intet bevis", () => {
+  assert.deepEqual(verify(), { bucket: "pass", reason: "review-gate groen" });
+  assert.equal(verifyGateStatus({ status: null }), null);
+  assert.equal(verify({ status: okStatus({ state: "pending" }), run: null, jobs: [] }).bucket, "pending");
+  assert.equal(verify({ status: okStatus({ state: "failure" }), run: null, jobs: [] }).bucket, "fail");
+  assert.equal(verify({ status: okStatus({ state: "error" }), run: null, jobs: [] }).bucket, "fail");
+});
+
+test("verifyGateStatus: et PR-styret job med samme navn kan ikke efterligne gaten (#6657, #9055)", () => {
+  const cases = {
+    "anden afsender": { status: okStatus({ creator: { login: "NicolaiDolmer" } }) },
+    "ingen target_url": { status: okStatus({ target_url: "" }) },
+    "target_url og run passer ikke": { run: trustedRun({ id: 78 }) },
+    "pull_request-koersel af samme fil": { run: trustedRun({ event: "pull_request" }) },
+    "dispatch paa en branch": { run: trustedRun({ event: "workflow_dispatch", head_branch: "feature" }) },
+    "anden workflow-fil": { run: trustedRun({ path: ".github/workflows/ci.yml" }) },
+    "job for en anden PR": { jobs: [okJob({ name: gateJobName(43, HEAD) })] },
+    "job for et andet commit": { jobs: [okJob({ name: gateJobName(42, OLD) })] },
+    "roedt job": { jobs: [okJob({ conclusion: "failure" })] },
+    "aflyst job": { jobs: [okJob({ conclusion: "cancelled" })] },
+    "ingen jobs": { jobs: [] },
+    "ukendt HEAD": { headSha: "abc" },
+  };
+  for (const [why, o] of Object.entries(cases)) {
+    const v = verify(o);
+    assert.equal(v.bucket, "fail", why);
+    assert.match(v.reason, /ikke betroet/, why);
+  }
+  assert.equal(verify({ jobs: [okJob({ status: "in_progress", conclusion: null })] }).bucket, "pending");
+});
+
+test("readTrustedGateStatus: I/O-kaeden giver een efterproevet raekke; pending henter ingen koersel", () => {
+  const calls = [];
+  const json = (statuses, run = trustedRun(), jobs = [okJob()]) => (args) => {
+    calls.push(args.at(-1));
+    if (/\/statuses\?/.test(args.at(-1))) return [statuses];
+    if (/\/actions\/runs\/77\/jobs/.test(args.at(-1))) return [{ jobs }];
+    if (/\/actions\/runs\/77$/.test(args.at(-1))) return run;
+    if (/^repos\/o\/r$/.test(args.at(-1))) return { default_branch: "main" };
+    if (/\/compare\/main\.\.\.c{40}$/.test(args.at(-1))) return { status: "diverged" };
+    if (/\/compare\/main\.\.\./.test(args.at(-1))) return { status: "behind" };
+    throw new Error(`uventet kald ${args.join(" ")}`);
+  };
+  const row = readTrustedGateStatus({ json: json([okStatus()]), repo: REPO, pr: 42, headSha: HEAD });
+  assert.deepEqual([row.name, row.event, row.bucket], ["review-gate", TRUSTED_GATE_EVENT, "pass"]);
+  assert.equal(readTrustedGateStatus({ json: json([]), repo: REPO, pr: 42, headSha: HEAD }), null);
+  calls.length = 0;
+  assert.equal(readTrustedGateStatus({ json: json([okStatus({ state: "pending" })]), repo: REPO, pr: 42, headSha: HEAD }).bucket, "pending");
+  assert.equal(calls.length, 1, "kun status-opslaget");
+  assert.equal(readTrustedGateStatus({ json: json([okStatus()], trustedRun({ event: "pull_request" })), repo: REPO, pr: 42, headSha: HEAD }).bucket, "fail");
+  const dispatch = (sha) => trustedRun({ event: "workflow_dispatch", head_sha: sha });
+  assert.equal(readTrustedGateStatus({ json: json([okStatus()], dispatch(OLD)), repo: REPO, pr: 42, headSha: HEAD }).bucket, "pass");
+  assert.equal(readTrustedGateStatus({ json: json([okStatus()], dispatch("c".repeat(40))), repo: REPO, pr: 42, headSha: HEAD }).bucket, "fail",
+    "dispatch fra et commit uden for main (fx tag 'main') er ikke betroet");
+  assert.equal(readTrustedGateStatus({ json: json([okStatus()], dispatch(undefined)), repo: REPO, pr: 42, headSha: HEAD }).bucket, "fail");
+  assert.throws(() => readTrustedGateStatus({ json: json([]), repo: REPO, pr: 42, headSha: "nope" }), /Missing PR head/);
+  assert.throws(() => readTrustedGateStatus({ json: () => [{ message: "rate limit" }], repo: REPO, pr: 42, headSha: HEAD }), /incomplete/);
+});
+
+test("needsRefresh: kun ved manglende/afventende status eller skiftet udfald", () => {
+  assert.equal(needsRefresh(null, true).refresh, true);
+  assert.equal(needsRefresh({ state: "pending" }, false).refresh, true);
+  assert.equal(needsRefresh({ state: "success" }, true).refresh, false);
+  assert.equal(needsRefresh({ state: "failure" }, false).refresh, false);
+  assert.deepEqual(needsRefresh({ state: "failure" }, true), { refresh: true, why: "nu groen" });
+  assert.deepEqual(needsRefresh({ state: "success" }, false), { refresh: true, why: "nu roed" });
+});
+
+test("gateTargetFor: kun aabne, ready PR'er mod dette repo paa den forventede SHA", () => {
+  const pull = (extra = {}) => ({ number: 42, state: "open", draft: false, head: { sha: HEAD }, base: { repo: { full_name: "o/r" } }, ...extra });
+  assert.deepEqual(gateTargetFor(pull(), { repo: REPO }), { pr: 42, sha: HEAD });
+  assert.deepEqual(gateTargetFor(pull(), { repo: REPO, sha: HEAD.toUpperCase() }), { pr: 42, sha: HEAD });
+  assert.equal(gateTargetFor(pull(), { repo: REPO, sha: OLD }), null, "HEAD er flyttet: en nyere koersel tager den");
+  assert.equal(gateTargetFor(pull({ draft: true }), { repo: REPO }), null);
+  assert.equal(gateTargetFor(pull({ state: "closed" }), { repo: REPO }), null);
+  assert.equal(gateTargetFor(pull({ base: { repo: { full_name: "other/r" } } }), { repo: REPO }), null);
+  assert.equal(gateTargetFor(null, { repo: REPO }), null);
+});
+
+test("uniqueTargets + workflowRunPrNumbers: matrix-input uden dubletter; tom pull_requests er tom", () => {
+  assert.deepEqual(uniqueTargets([{ pr: 9, sha: HEAD }, null, { pr: 3, sha: OLD }, { pr: 9, sha: HEAD }, { pr: 0, sha: HEAD }]),
+    [{ pr: 3, sha: OLD }, { pr: 9, sha: HEAD }]);
+  assert.deepEqual(workflowRunPrNumbers({ pull_requests: [{ number: 5 }, { number: 5 }, { number: "x" }] }), [5]);
+  assert.deepEqual(workflowRunPrNumbers({ pull_requests: [] }), []);
+  assert.deepEqual(workflowRunPrNumbers(undefined), []);
 });
 
 // ── Escaped defects ──
@@ -682,16 +805,6 @@ test("classifyFile: markedet og delegeret merge-haandhaevelse er hoejrisiko (#66
   assert.equal(classifyFile("scripts/wave-policy.test.mjs"), null);
   assert.equal(classifyFile("frontend/src/pages/MarketPage.jsx"), null, "UI er ikke backend-pengekode");
   assert.equal(classifyFile("scripts/wave-capacity.mjs"), null, "kun haandhaevelsen, ikke al wave-tooling");
-});
-
-test("gateRunsPath: kun event + side; aldrig branch- eller SHA-filter (pull_request_target koerer paa base)", () => {
-  const p = gateRunsPath("o/r");
-  assert.ok(!/branch=/.test(p), "ingen branch-filter");
-  assert.ok(!/head_sha=/.test(p), "ingen SHA-filter: target-koerslens head_sha er base-branchens");
-  assert.ok(p.includes("event=pull_request_target"));
-  assert.ok(p.includes("per_page=100&page=1"));
-  assert.ok(gateRunsPath("o/r", 3).endsWith("page=3"));
-  assert.ok(gateRunsPath("o/r", "x; rm").endsWith("page=1"), "ugyldig side -> side 1");
 });
 
 // Codex-fund paa #6657 (runde 8): nye kontos finans-gates er anti-misbrugsvaernet paa lan, overfoersel og

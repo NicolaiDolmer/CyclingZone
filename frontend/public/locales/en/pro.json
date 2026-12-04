@@ -41,7 +41,7 @@
     "filters": {
       "tab": "Saved filters",
       "headline": "Use this search again with one click",
-      "body": "Name a search in the rider database and bring it back whenever you need it. Up to {max} filters, saved in this browser.",
+      "body": "Name a search and bring it back on the rider database, auctions and the transfer market. Up to {max} filters, saved on your account on every device.",
       "sampleCaption": "Example filters",
       "examples": {
         "youngClimbers": "Young climbers",
@@ -77,13 +77,17 @@
     "saveConfirm": "Save",
     "cancel": "Cancel",
     "remove": "Remove",
-    "empty": "No saved filters yet.",
-    "note": "Use this search again with one click.",
-    "cta": "Save filters with Pro",
     "removeNamed": "Remove {name}",
     "duplicate": "You already have a filter with that name.",
     "limit": "You've saved {max} filters, the maximum. Remove one to save a new one.",
     "statusError": "I couldn't check your Pro status, so saved filters are hidden for now.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "savedOnAccount": "Saved on your account",
+    "lockedChip": "Saved filters",
+    "upsellSheet": "With Pro you can save filters and use them again with one tap.",
+    "seePro": "See Pro",
+    "notNow": "Not now",
+    "saveFailed": "I couldn't save the filter. Try again.",
+    "leftover": "{count, plural, one {1 filter from this device didn't fit.} other {# filters from this device didn't fit.}} You can save {max}. Remove one to make room."
   }
 }

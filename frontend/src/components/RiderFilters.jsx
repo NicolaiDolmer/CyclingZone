@@ -15,7 +15,7 @@
  */
 import { useMemo, useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { getCountryName } from "../lib/countryUtils";
+import { getCountryName, sortCountryCodesByName } from "../lib/countryUtils";
 import { Flag } from "./Flag";
 import { Card, Checkbox, ChevronRightIcon, FilterBar, Input, Select, TableTitleBar, XIcon } from "./ui";
 import { parseAmountInput } from "../lib/amountInput.js";
@@ -281,7 +281,7 @@ export default function RiderFilters({
   const [panelOpen, setPanelOpen] = useState(false);
   const countryLocale = i18n.language;
   const sortedNationalities = useMemo(
-    () => [...nationalities].sort((a, b) => getCountryName(a, countryLocale).localeCompare(getCountryName(b, countryLocale), countryLocale)),
+    () => sortCountryCodesByName(nationalities, countryLocale),
     [nationalities, countryLocale],
   );
 

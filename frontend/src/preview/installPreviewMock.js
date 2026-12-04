@@ -9,7 +9,7 @@ import { parseTable, parseRpc, rpcResponse, wantsObject, restRows, restObject, a
 import { clubMockRoute } from "./clubMock.js";
 import { plannerMockRoute } from "./plannerMock.js";
 import { scoutingMockRoute } from "./scoutingMock.js";
-import { previewEstimate, previewPotentialEstimateEnabled } from "./potentialEstimateMock.ts";
+import { previewEstimate, previewPotentialEstimateEnabled, previewScoutLevels } from "./potentialEstimateMock.ts";
 import { contractsBatchMockRoute } from "./contractsBatchMock.ts"; // #6855
 import { previewLockedSalesPayload } from "./lockedSalesMock.ts"; // #6181
 import { boardMeetingMockRoute } from "./boardMeetingMock.js";
@@ -39,6 +39,8 @@ import { luxuryHelperPreviewActive, withLuxuryHelperSelection, withLuxuryHelperS
 import { film7861Profiles, film7861Results, film7861Timeline } from "./raceFilm7861PreviewMock.ts"; // #7861
 import { longAttackPreviewActive, withLongAttackPreview } from "./longAttack7884PreviewMock.ts"; // #8828
 import { attackStory8045Profiles, attackStory8045Results, attackStory8045Timeline } from "./attackStory8045PreviewMock.ts"; // #8045
+import { withSponsor7928Preview } from "./sponsorBoard7928PreviewMock.ts"; // #7928
+import { adminIntakePreviewRoute } from "./adminIntake9118PreviewMock.ts"; // #9118
 
 // [epic #4592 del 3] "Tilmeld dig næste sæson" (#452) — statefuld in-memory
 // toggle, samme princip som klubMock/plannerMock: POST flipper den, GET
@@ -165,6 +167,17 @@ function applyNoActiveSeasonParam() {
   }
 }
 
+
+// #9116: preview-mockens gemte filtre på "kontoen". Ligger i sessionStorage, så
+// de overlever en genindlæsning ligesom en rigtig konto.
+const PREVIEW_SAVED_FILTERS_KEY = "cz_mock_account_saved_filters";
+function readPreviewSavedFilters() {
+  try { return JSON.parse(sessionStorage.getItem(PREVIEW_SAVED_FILTERS_KEY) || "[]"); } catch { return []; }
+}
+function writePreviewSavedFilters(list) {
+  try { sessionStorage.setItem(PREVIEW_SAVED_FILTERS_KEY, JSON.stringify(list)); } catch { /* kun preview */ }
+}
+
 export function installPreviewMock() {
   applyNoActiveSeasonParam();
   const realFetch = window.fetch.bind(window);
@@ -216,6 +229,15 @@ export function installPreviewMock() {
           rows.push({ ...own[0], race_id: `preview-nps-race-${rows.length}` });
         }
         return jsonResponse(rows);
+      }
+
+      // #9118 · ?adminIntake=1: rytterdatabasen som admin med tilbudte akademi-kandidater.
+      {
+        const adminIntake = adminIntakePreviewRoute(method, url);
+        if (adminIntake !== undefined) {
+          const one = wantsObject(accept) && Array.isArray(adminIntake);
+          return jsonResponse(one ? adminIntake[0] ?? null : adminIntake);
+        }
       }
 
       // #4943 · Rolle-opslaget bag admin-fladens rute-guard. Bevidst KUN på
@@ -375,6 +397,10 @@ export function installPreviewMock() {
         let body = null;
         if (method !== "GET" && init && init.body) { try { body = JSON.parse(init.body); } catch { body = null; } }
         const res = scoutingMockRoute(method, u.pathname, body);
+        // #9065: tændt estimat-visning henter niveauet her, som i prod.
+        if (res && method === "GET" && u.pathname.endsWith("/api/scouting/me") && previewPotentialEstimateEnabled()) {
+          return jsonResponse({ ...res.body, levels: { ...previewScoutLevels(SEED_SCOUT_ESTIMATES), ...res.body.levels } }, res.status);
+        }
         if (res) return jsonResponse(res.body, res.status);
       }
 
@@ -499,6 +525,45 @@ export function installPreviewMock() {
           next_season_signup_at: new Date().toISOString(),
           next_season_number: ACTIVE_SEASON.number + 1,
         });
+      }
+
+      // #9116 · Gemte filtre på kontoen, i hukommelsen (samme regler som
+      // backenden: Pro til at gemme/flytte, loft 10, unikke navne).
+      if (/\/api\/me\/saved-filters(\/|$)/.test(url)) {
+        let previewSavedFilters = readPreviewSavedFilters();
+        const list = previewSavedFilters;
+        if (method === "GET") return jsonResponse({ available: true, filters: list });
+        if (method === "DELETE") {
+          const id = decodeURIComponent(url.split("/api/me/saved-filters/")[1] || "");
+          const before = list.length;
+          previewSavedFilters = list.filter((f) => f.id !== id);
+          writePreviewSavedFilters(previewSavedFilters);
+          return jsonResponse({ ok: true, deleted: previewSavedFilters.length < before });
+        }
+        if (method === "POST") {
+          if (!mockProEnabled()) return jsonResponse({ error: "Pro required", errorCode: "pro_required" }, 403);
+          const body = JSON.parse(String(init?.body || "{}"));
+          const add = (name, filters, clientId) => {
+            if (clientId && list.some((f) => f.client_id === clientId)) return "already";
+            if (previewSavedFilters.some((f) => f.name.toLowerCase() === name.toLowerCase())) return "duplicate_name";
+            if (previewSavedFilters.length >= 10) return "over_limit";
+            const item = { id: `00000000-0000-4000-8000-${String(Date.now() + previewSavedFilters.length).slice(-12).padStart(12, "0")}`, name, filters, client_id: clientId ?? null, created_at: new Date().toISOString() };
+            previewSavedFilters = [item, ...previewSavedFilters];
+            writePreviewSavedFilters(previewSavedFilters);
+            return item;
+          };
+          if (/\/import$/.test(url)) {
+            const results = (body.items || []).map((it) => {
+              const r = add(String(it.name || "").trim(), it.filters || {}, it.client_id);
+              return { client_id: it.client_id, status: typeof r === "string" ? r : "imported" };
+            });
+            return jsonResponse({ ok: true, results });
+          }
+          const r = add(String(body.name || "").trim(), body.filters || {}, null);
+          if (r === "duplicate_name") return jsonResponse({ errorCode: "saved_filter_duplicate" }, 409);
+          if (r === "over_limit") return jsonResponse({ errorCode: "saved_filters_limit" }, 422);
+          return jsonResponse({ ok: true, item: r }, 201);
+        }
       }
 
       // #4649 · Pro v1.1-ruter. Ny funktionalitet (ingen eksisterende preview/
@@ -628,7 +693,8 @@ export function installPreviewMock() {
     const url = typeof input === "string" ? input : (input && input.url) || "";
     const method = ((init && init.method) || (typeof input !== "string" && input && input.method) || "GET").toUpperCase();
     // #7947: ?xp=1 viser evnelinjerne som "x / y XP" (opfundne tal).
-    return withXpLinesPreview(url, method, await withFatigueNowPreview(url, method, await mockFetch(input, init)));
+    // #7928: ?sponsor7928=1 viser bestyrelsens tillæg på sponsorpengene (opfundne tal).
+    return withSponsor7928Preview(url, method, await withXpLinesPreview(url, method, await withFatigueNowPreview(url, method, await mockFetch(input, init))));
   };
 
   console.info("[preview-mock] aktiv — seed-data serveres lokalt, prod røres ikke.");

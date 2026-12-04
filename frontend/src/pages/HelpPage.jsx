@@ -77,21 +77,10 @@ const SECTION_DEFS = [
       // #5483 · national kerne-taerskel forklaret lige efter den foerste
       // omtale (season1Baseline), foer selve plan-onboardingen.
       { id: "nationalCoreRule", kind: "text" },
-      { id: "season2Onboarding", kind: "steps" },
-      // #4382 · flerarsplanens livscyklus samlet ET sted (udloeb + nulstilling,
-      // midtvejs-review, obligatorisk genforhandling, bonustilbud fra alle tre
-      // plantyper). Flages til opdatering ved #3514 fase 2, jf. #3522.
-      //
-      // Placeringen er bevidst: planerne INTRODUCERES i season2Onboarding lige
-      // ovenfor, saa deres forloeb hoerer umiddelbart efter. Ejer-beslutning 31/8 -
-      // foerste udkast tilfoejede blokken sidst i sektionen, hvor en spiller med
-      // netop dette spoergsmaal skulle forbi seks urelaterede blokke foerst.
-      { id: "multiYearLifecycle", kind: "textSteps" },
       { id: "strategicDashboard", kind: "text" },
       { id: "namedMembers", kind: "text" },
       { id: "clubDna", kind: "text" },
       { id: "consequenceTiers", kind: "rows" },
-      { id: "requestsAndLocks", kind: "text" },
       { id: "midSeasonCheck", kind: "text" },
     ],
   },
@@ -194,6 +183,8 @@ const SECTION_DEFS = [
     Icon: GlobeIcon,
     blocks: [
       { id: "roadmap", kind: "text" },
+      // #6923: vises foerst naar player_ideas_6923 er taendt for viewer'en (HELP_BLOCK_FLAGS.forum).
+      { id: "playerIdeas", kind: "text" },
       { id: "mentions", kind: "text" },
       { id: "following", kind: "text" },
       { id: "pictures", kind: "text" },
@@ -426,6 +417,8 @@ const SECTION_DEFS = [
       { id: "fatigueNow", kind: "text", flag: "fatigue_now_7801" },
       // #6000: traeningsgrupper, kun naar flaget er taendt for viewereren.
       { id: "trainingGroups", kind: "text", flag: "training_groups" },
+      // #7947: tvillingen til den nye traeningsside (Grupper-fane + Plan for), HELP_BLOCK_FLAGS.
+      { id: "trainingGroupsV2", kind: "text", flag: "training_groups" },
       // #5319: traeningskatalog v3, kun naar flaget er taendt for viewereren.
       { id: "catalogV3", kind: "text", flag: "training_catalog_v3" },
       { id: "injuryRisk", kind: "text" },
@@ -697,18 +690,14 @@ const FAQ_KEYS = [
   "standingsUpdate",
   "adminFinishWithPending",
   "boardSatisfaction",
-  "boardSatisfactionArrow",
   "boardPassiveModifierLayer",
   "boardNegotiation",
   "directYouthToStarSwitch",
   "boardCurrentAssessment",
   "season1BaselineFaq",
-  "buildOnCoreBadge",
   "forgotToNegotiatePlan",
   "boardMembersFaq",
-  "boardMemberWeights",
   "boardChairman",
-  "boardChairmanWarning",
   "memberReactions",
   "starSigningGoal",
   "boardProfileRiders",
@@ -720,11 +709,6 @@ const FAQ_KEYS = [
   "clubDnaFaq",
   "clubDnaEffects",
   "midSeasonCheckFaq",
-  "majorPivotCooldown",
-  "endOfSeasonBlock",
-  "multiYearPlanLock",
-  "tightenedBadge",
-  "boardTradeoffWarning",
   "relativeRankLive",
   "season0To1Special",
   "season1RaceCalendarFaq",

@@ -56,12 +56,19 @@ async function open(page: Page, { tab, votes = [], posts = [], fail = false, onl
 const row = (page: Page, title: string) => page.getByRole("listitem").filter({ hasText: title });
 const dontKnow = (scope: Page | Locator) => scope.getByRole("button", { name: "Ved ikke" });
 
+async function expandIdea(idea: Locator) {
+  await expect(idea).toBeVisible();
+  const toggle = idea.locator("[data-idea-toggle]");
+  if (await toggle.isVisible()) await toggle.click();
+}
+
 const shot = (page: Page, name: string) => page.screenshot({ path: evidenceShotPath(`pr-screens/7788/${name}.png`) });
 
 test("Stem: Ved ikke gemmer én række uden tal og slukker kladden", async ({ page }) => {
   const posts: VotePost[] = [];
   await open(page, { tab: "vote", posts });
   const idea = row(page, IDEA_TITLE);
+  await expandIdea(idea);
 
   // Et halvt svar: trin 2 folder ud, og intet er gemt endnu.
   await idea.getByRole("radiogroup", { name: "God idé?" }).getByRole("radio", { name: "5" }).click();
@@ -88,6 +95,7 @@ test("Stem: et valgt tal slukker Ved ikke, og begge tal erstatter det", async ({
   const posts: VotePost[] = [];
   await open(page, { tab: "vote", posts, votes: [dontKnowRow(IDEA_ID)] });
   const idea = row(page, IDEA_TITLE);
+  await expandIdea(idea);
   await expect(dontKnow(idea)).toHaveAttribute("aria-pressed", "true");
 
   await idea.getByRole("radiogroup", { name: "God idé?" }).getByRole("radio", { name: "4" }).click();
@@ -127,6 +135,7 @@ test("Et gemt Ved ikke er besvaret: punktet er væk fra kun ubedømte ved næste
 test("Fejler gemningen, står svaret ikke som valgt", async ({ page }) => {
   await open(page, { tab: "vote", fail: true });
   const idea = row(page, IDEA_TITLE);
+  await expandIdea(idea);
   await dontKnow(idea).click();
   await expect(idea.getByText("Din stemme blev ikke gemt. Prøv igen.")).toBeVisible();
   await expect(dontKnow(idea)).toHaveAttribute("aria-pressed", "false");
@@ -135,6 +144,7 @@ test("Fejler gemningen, står svaret ikke som valgt", async ({ page }) => {
 test("Fra desktop står Ved ikke på linje med skalaen", async ({ page }) => {
   await open(page, { tab: "vote", votes: [dontKnowRow(IDEA_ID)] });
   const idea = row(page, IDEA_TITLE);
+  await expandIdea(idea);
   const scale = await idea.getByRole("radiogroup", { name: "God idé?" }).boundingBox();
   const button = await dontKnow(idea).boundingBox();
   expect(Math.abs((button?.x ?? 0) - (scale?.x ?? 1000))).toBeLessThanOrEqual(1);
@@ -173,9 +183,10 @@ test("Admin ser antallet pr. punkt og samlet, og et punkt med lutter Ved ikke st
 test.describe("390 px", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("Ved ikke står under skalaen, uden vandret scroll og med en trykflade på mindst 34 px", async ({ page }) => {
+  test("Ved ikke står under skalaen, uden vandret scroll og med en trykflade på mindst 44 px", async ({ page }) => {
     await open(page, { tab: "vote" });
     const idea = row(page, IDEA_TITLE);
+  await expandIdea(idea);
     await idea.getByRole("radiogroup", { name: "God idé?" }).getByRole("radio", { name: "5" }).click();
     await shot(page, "stem-390-kladde");
     await dontKnow(idea).click();
@@ -183,7 +194,7 @@ test.describe("390 px", () => {
     await shot(page, "stem-390-ved-ikke");
 
     const box = await dontKnow(idea).boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(34);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
 

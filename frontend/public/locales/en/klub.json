@@ -95,6 +95,7 @@
     "commercial": "Commercial Director"
   },
   "staff": {
+    "dialogTitle": { "training": "Staff · training center", "scouting": "Staff · scouting network", "medical": "Staff · medical department", "academy": "Staff · academy expansion", "commercial": "Staff · commercial department" },
     "none": "No staff hired",
     "locked": "Locked: build tier 1 first",
     "hired": "Hired",
@@ -102,12 +103,14 @@
     "candidates": "Candidates",
     "addAnother": "+ Hire another",
     "slotsFull": "Both positions are filled. Release one to hire someone new.",
-    "candidate": "Tier {tier} · {amount}/season",
+    "candidate": "Tier {tier} · {amount} CZ$/season",
     "hire": "Hire",
     "release": "Release",
-    "severance": "Severance {amount}",
+    "severance": "Severance {amount} CZ$",
     "tierGate": "Higher tiers unlock as you upgrade the facility",
-    "billNote": "Salary is billed at season start"
+    "billNote": "Salary is billed at season start",
+    "scoutCapacityBest": "Your best scout decides how many scouting jobs run at once: 1, or 2 with a rating of 80 or more.",
+    "scoutCapacityPerStaff": "Each scout runs their own jobs: 1 at a time, or 2 with a rating of 80 or more."
   },
   "errors": {
     "insufficient_funds": "Not enough balance for that upgrade.",

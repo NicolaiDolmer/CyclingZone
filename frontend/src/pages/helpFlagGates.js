@@ -66,6 +66,9 @@ const FATIGUE_NOW_ON = Object.freeze({ flag: "fatigue_now_7801", when: true });
 // #8549: akademisiden udgave A (overblik, fire faner, regnskab) og ugeblokkenes prioritet.
 const ACADEMY_PAGE_V2_ON = Object.freeze({ flag: "academy_page_v2_8081", when: true });
 const WEEK_PRIORITY_ON = Object.freeze({ flag: "training_week_priority", when: true });
+// #7947: Hjaelp foelger traeningssiden; gruppeteksten skifter med training_w1_v2.
+const W1_V2_OFF = Object.freeze({ flag: "training_w1_v2", when: false });
+const W1_V2_ON = Object.freeze({ flag: "training_w1_v2", when: true });
 const AGING_V2_ON =Object.freeze({ flag: "development_v2_aging_enabled", when: true });
 
 // #6110 Udvikling 2.0 trin 6: tal + ord. potential_single_number kan ikke bruges her:
@@ -103,6 +106,10 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     scouting: POTENTIAL_ESTIMATE_OFF,
     scoutingEstimate: POTENTIAL_ESTIMATE_ON,
   }),
+  // #6923: spillernes roadmap-idéer. Teksten ligger klar og vises foerst ved taendingen.
+  forum: Object.freeze({
+    playerIdeas: Object.freeze({ flag: "player_ideas_6923", when: true }),
+  }),
   dailytraining: Object.freeze({
     runDayNow: RACE_DAY_TICK_ON,
     // #7737: Traen nu med beta-forbeholdet indtil kontakten er on for viewer'en, saa uden.
@@ -116,6 +123,8 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     raceDaysPerRaceDayXp: withXp(XP_ON, RACE_DAY_TICK_ON),
     formFatigue: RACE_DAY_TICK_OFF,
     formFatiguePerRaceDay: RACE_DAY_TICK_ON,
+    trainingGroups: W1_V2_OFF,
+    trainingGroupsV2: W1_V2_ON,
     fatigueLimit: FATIGUE_NOW_OFF,
     fatigueLimitNow: FATIGUE_NOW_ON,
     longTermGrowth: CURVE_B_OFF,

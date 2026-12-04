@@ -5,7 +5,9 @@ import { readReputationStage, isReputationReadEnabled } from "./reputationFlag.j
 import { allocateStarterSquadForTeam } from "./starterSquadAllocator.js";
 import { runAcademyIntakeForTeam } from "./academyIntake.js";
 import { isAcademyEnabled } from "./academyFlag.js";
-import { reconcileAiTeamsForPool, isPoolRetired, withPoolRetiredColumn } from "./aiTeamGenerator.js";
+import { reconcileAiTeamsForPool, withPoolRetiredColumn } from "./aiTeamGenerator.js";
+import { pickNewManagerPool, NEW_MANAGER_TIERS } from "./comebackPlacement.js";
+import { fetchAllRows } from "./supabasePagination.js";
 import { withSeniorSquadScope } from "./squads.js";
 import { reconcilePoolCalendarOnActivation } from "./tierCalendarMaterializer.js";
 import { captureException as sentryCapture } from "./sentry.js";
@@ -16,7 +18,6 @@ import { loadStartableYouthCountsForTeam, newTeamSeatDecision } from "./youthSea
 import {
   INITIAL_BALANCE,
   MANAGER_ENTRY_DIVISION,
-  POOL_TARGET_SIZE,
   SPONSOR_INCOME_BASE,
 } from "./economyConstants.js";
 import { likeEscape } from "./likeEscape.js";
@@ -167,116 +168,65 @@ function getEconomyRepairValues(team) {
   return repair;
 }
 
-// #1608 Task 9 / #1688 · pulje-bevidst placering. ERSTATTER #962 fyld-fra-toppen for ÆGTE
-// nye managere: de kommer ind i MANAGER_ENTRY_DIVISION og rykker op over sæsoner.
-// #6650 (ejer 15/10): entry er bunden, Division 4 (= MAX_DIVISION), og nye managere
-// spredes jævnt på dens aktive puljer. Før S4 var entry div 3 med D4 som overflow (#2055),
-// men pyramiden 1/2/4/4 (#5642) AI-fyldte D3, så overflow-grenen kørte ved hver
-// tilmelding. Den gren er fjernet; reglen er nu én tier.
+// #1608 Task 9 / #1688 · pulje-bevidst placering af ÆGTE nye managere.
+// #8967 (ejer 1/12): nye managere lander kun i Division 3 eller 4, i gruppen med
+// færrest menneskehold (Division 3 ved lighed). Afløser #6650 (kun Division 4).
+// Reglen er ren og ligger i comebackPlacement.pickNewManagerPool.
 //
-// Returnerer { division, leagueDivisionId }. Graceful fallback: hvis ingen entry-puljer
-// findes (pre-migration / minimal test-mock), placeres holdet stadig i entry-divisionen med
-// leagueDivisionId = null (samme NULL-tolerante adfærd som updateStandings, #1608).
-//
-// [epic #4592 del 2] Eksporteret, så en parkeret manager der har tilmeldt sig igen
-// (managerParking.unparkTeam) genindplaceres efter PRÆCIS samme regel som et nyt hold,
-// i stedet for en kopi der kan drive fra den.
-//
-// #5642 (S4, pyramide 1/2/4/4): pensionerede puljer (league_divisions.retired_at,
-// D4 E-H) er aldrig et mål. #5536: kun seniorpuljer — en ungdomspulje deler tier med
-// seniorernes og må aldrig blive et nyt holds pulje.
+// Returnerer { division, leagueDivisionId }. Graceful fallback: findes ingen aktive
+// seniorpuljer i Division 3/4 (pre-migration / minimal test-mock), placeres holdet i
+// MANAGER_ENTRY_DIVISION med leagueDivisionId = null (NULL-tolerant som
+// updateStandings, #1608). Pensionerede puljer (#5642) og ungdomspuljer (#5536) er
+// aldrig et mål.
 export async function pickDivisionForNewTeam(supabase) {
   const { data: pools, error: poolsError } = await withPoolRetiredColumn((retiredCol) =>
     withSeniorSquadScope((senior) => senior(supabase
       .from("league_divisions")
-      .select(`id, tier${retiredCol}`))
-      .eq("tier", MANAGER_ENTRY_DIVISION)));
+      .select(`id, tier, pool_index${retiredCol}`))
+      .in("tier", [...NEW_MANAGER_TIERS])));
 
   if (poolsError) {
     throw createHttpError(500, poolsError.message);
   }
 
   const allPools = pools || [];
-  if (!allPools.some((pool) => pool.tier === MANAGER_ENTRY_DIVISION)) {
-    // Pre-migration / mock-edge: ingen puljer at sprede på. Hold kommer stadig ind i
-    // entry-divisionen; pulje-referencen efter-allokeres når puljerne findes.
+  if (!allPools.some((pool) => NEW_MANAGER_TIERS.includes(pool.tier))) {
     return { division: MANAGER_ENTRY_DIVISION, leagueDivisionId: null };
   }
 
-  const { data: teams, error: teamsError } = await supabase
-    .from("teams")
-    .select(NEW_TEAM_PLACEMENT_TEAM_COLUMNS);
-
-  if (teamsError) {
-    throw createHttpError(500, teamsError.message);
+  // #8967-review: pagineret (PostgREST-loftet på 1000 rækker, #3331); alle hold læses,
+  // så tællingen af menneskehold pr. gruppe aldrig afkortes stille.
+  let teams;
+  try {
+    teams = await fetchAllRows(() => supabase
+      .from("teams")
+      .select(NEW_TEAM_PLACEMENT_TEAM_COLUMNS)
+      .order("id", { ascending: true }));
+  } catch (teamsError) {
+    throw createHttpError(500, teamsError?.message || String(teamsError));
   }
 
-  return choosePoolForNewTeam({ pools: allPools, teams: teams || [] });
+  return choosePoolForNewTeam({ pools: allPools, teams: teams.filter((t) => t.league_division_id != null) });
 }
 
 // Kolonnerne choosePoolForNewTeam læser pr. hold. Samlet ét sted, så et read-only
 // dry-run (scripts/parkingDryRun.js) henter præcis det samme grundlag som den
 // rigtige placering.
 export const NEW_TEAM_PLACEMENT_TEAM_COLUMNS =
-  "league_division_id, is_ai, is_test_account, is_frozen, is_bank, pending_removal_at";
+  "id, league_division_id, is_ai, is_test_account, is_frozen, is_bank, retired_at, pending_removal_at";
 
 /**
  * Ren del af pickDivisionForNewTeam: givet puljerne og ALLE holds placerings-felter,
- * hvilken entry-pulje lander et nyt hold i? Ingen DB — så et dry-run kan simulere
- * flere placeringer i træk ved at lægge hvert placeret hold ind i `teams` før
- * næste kald. Puljer i andre tiers end MANAGER_ENTRY_DIVISION ignoreres.
+ * hvilken pulje lander et nyt hold i? Ingen DB — så et dry-run kan simulere flere
+ * placeringer i træk ved at lægge hvert placeret hold ind i `teams` før næste kald.
  *
- * @param {{ pools: Array<{id:any, tier:number}>, teams: object[] }} args
+ * @param {{ pools: Array<{id:any, tier:number, pool_index?:number}>, teams: object[] }} args
  * @returns {{ division:number, leagueDivisionId:any }}
  */
 export function choosePoolForNewTeam({ pools = [], teams = [] } = {}) {
-  // #5642: en pensioneret pulje (D4 E-H fra S4) har ingen pladser, ingen AI og ingen
-  // kalender, så den er aldrig et mål.
-  const entryPools = (pools || [])
-    .filter((pool) => !isPoolRetired(pool) && pool.tier === MANAGER_ENTRY_DIVISION);
-
-  if (entryPools.length === 0) {
-    return { division: MANAGER_ENTRY_DIVISION, leagueDivisionId: null };
-  }
-
-  // #4183: TO forskellige spoergsmaal kraever TO forskellige taellinger.
-  //
-  // occupancy = "har puljen en ledig PLADS?" Samme definition som
-  // #2377-invarianten i audit-league-size-invariant.js: alt der ikke er banken
-  // og ikke allerede er markeret til fjernelse holder en plads. Et FROSSET hold
-  // staar stadig i puljen, i kalenderen og i loebene - dets plads er optaget.
-  //
-  // realManagers = "hvor mange spillere er der i forvejen?" Bruges til at sprede
-  // spillere jaevnt naar alle puljer er AI-fyldt til 24; reconcileAiTeamsForPool
-  // trimmer et AI-hold naar en spiller rykker ind.
-  const occupancy = new Map(entryPools.map((pool) => [pool.id, 0]));
-  const realManagers = new Map(entryPools.map((pool) => [pool.id, 0]));
-  for (const team of teams || []) {
-    if (!occupancy.has(team.league_division_id)) continue;
-    if (team.is_bank === true || team.pending_removal_at != null) continue;
-    occupancy.set(team.league_division_id, occupancy.get(team.league_division_id) + 1);
-    if (team.is_ai === true || team.is_test_account === true || team.is_frozen === true) continue;
-    realManagers.set(team.league_division_id, realManagers.get(team.league_division_id) + 1);
-  }
-
-  // Har mindst én pulje en ledig plads, vinder den mindst-fyldte (OCCUPANCY): pladsen
-  // er den bindende ressource. Er ALLE puljer ved POOL_TARGET_SIZE (normaltilstanden,
-  // AI-fyldt), spredes på REALMANAGERS, saa spillere fordeles jaevnt i stedet for at
-  // klumpe i den pulje der tilfaeldigvis har faerrest AI-hold. Deterministisk: foerste
-  // pulje ved lige fyldning.
-  const allSaturated = entryPools.every((pool) => occupancy.get(pool.id) >= POOL_TARGET_SIZE);
-  const spread = allSaturated ? realManagers : occupancy;
-  let chosenPoolId = entryPools[0].id;
-  let chosenCount = spread.get(chosenPoolId);
-  for (const pool of entryPools) {
-    const count = spread.get(pool.id);
-    if (count < chosenCount) {
-      chosenPoolId = pool.id;
-      chosenCount = count;
-    }
-  }
-
-  return { division: MANAGER_ENTRY_DIVISION, leagueDivisionId: chosenPoolId };
+  const placement = pickNewManagerPool({ pools, teams });
+  if (!placement) return { division: MANAGER_ENTRY_DIVISION, leagueDivisionId: null };
+  return { division: placement.tier, leagueDivisionId: placement.poolId };
 }
 
 async function ensureUniqueTeamName({ supabase, normalizedName, existingTeamId = null }) {

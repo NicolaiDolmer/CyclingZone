@@ -60,13 +60,14 @@ export function localBody(row: { body_en: string; body_da: string }, language: s
 }
 
 /** Dag + kort måned uden årstal ("1 Oct" / "1. okt."). Ugyldig dato giver tom tekst. */
-export function shortDate(iso: string | null | undefined, language: string | undefined): string {
+export function shortDate(iso: string | null | undefined, language: string | undefined, includeYear = false): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   return new Intl.DateTimeFormat(intlLocale(language), {
     day: "numeric",
     month: "short",
+    year: includeYear ? "numeric" : undefined,
     timeZone: "Europe/Copenhagen",
   }).format(d);
 }

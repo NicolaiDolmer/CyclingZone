@@ -7,6 +7,7 @@ import {
 } from "../lib/patchNotes.js";
 import { loadAnonymousFlags, loadFeatureFlagStages } from "../lib/featureStage.ts";
 import { markSeen, useSeenMarkersSynced, readLocalSeenMarker } from "../lib/seenMarkers6515.ts"; // #6515
+import { readFlooredMarker } from "../lib/accountFloor8968.ts"; // #8968
 import { useDocumentHead } from "../hooks/useDocumentHead.js";
 import { documentLang } from "../i18n/languages.js";
 import { intlLocale } from "../lib/intlLocale.ts";
@@ -113,8 +114,9 @@ function LegacyPatchNotesPage({ arrivalMarker = undefined }) {
   );
 
   const [lastSeen, setLastSeen] = useState(() => {
-    if (arrivalMarker !== undefined) return arrivalMarker;
-    try { return localStorage.getItem(LAST_SEEN_KEY); } catch { return null; }
+    // #8968: gulvet lægges på igen her; børnene monteres efter at Layout har sendt sit event.
+    if (arrivalMarker !== undefined) return readFlooredMarker("patch_notes", arrivalMarker);
+    try { return readFlooredMarker("patch_notes", localStorage.getItem(LAST_SEEN_KEY)); } catch { return null; } // #8968
   });
   useSeenMarkersSynced("patch_notes", setLastSeen); // #6515: set paa en anden enhed = ikke "ny"
   const newDays = useMemo(
@@ -401,7 +403,7 @@ export default function PatchNotesPage() {
   const [stage, setStage] = useState(/** @type {string | null} */ (null)); // null = ikke kendt endnu
   // "Sidst set" ved ankomst læses FØR kontakten er afgjort: menuen (Layout) markerer siden som
   // set, så snart patch-notes-meta.json er hentet, og det må ikke slukke sidens "nyt"-prikker.
-  const [arrivalMarker] = useState(() => readLocalSeenMarker("patch_notes"));
+  const [arrivalMarker] = useState(() => readFlooredMarker("patch_notes", readLocalSeenMarker("patch_notes"))); // #8968
   useEffect(() => {
     let active = true;
     loadFeatureFlagStages()

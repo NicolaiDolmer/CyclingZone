@@ -29,6 +29,7 @@ import { MIN_RIDERS_FOR_RACE } from "./marketUtils.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { LAUNCH_POPULATION } from "./fictionalLaunchPopulation.js";
 import { foldNameNordic } from "./pcmRiderMatcher.js";
+import { fetchExistingFoldedRiderNames } from "./riderNamePool.js";
 import { deriveForRiderIds, deriveNewRiderRows } from "./backfillCores.js";
 import { seedPhysiologyFromLegacy } from "./physiologySeeding.js";
 import {
@@ -499,14 +500,6 @@ export function buildWeakStarterPool({
   }));
 }
 
-// Navne-unikhed mod ALLE eksisterende ryttere (den svage pulje genereres separat
-// fra markeds-pyramiden → må ikke kollidere på navn, jf. PCM-import-fælden i #669).
-async function fetchExistingFoldedNames(supabase) {
-  const existing = await fetchAllRows(() =>
-    supabase.from("riders").select("firstname, lastname").order("id"));
-  return new Set(existing.map((r) => foldNameNordic(`${r.firstname} ${r.lastname}`)));
-}
-
 // DELT KERNE (relaunch + single-team): indsæt en svag pulje, kør hele derive-kæden
 // (data-hale-garanti: physiology→abilities→type→base_value) og læs base_value +
 // demografi tilbage som allokerings-pulje. Begge call-sites MÅ bruge denne, så
@@ -650,7 +643,7 @@ async function setSquadMarker(supabase, teamId, nowIso) {
 async function insertWeakSquadForTeam(supabase, teamId, {
   seed, referenceYear, generate, derive, startSeason, contractRng, primaryTypeMode,
 }) {
-  const existingFoldedNames = await fetchExistingFoldedNames(supabase);
+  const existingFoldedNames = await fetchExistingFoldedRiderNames(supabase, { forTeamBootstrap: true });
   // Per-hold seed: basis-offset (+1487, samme som relaunch) XOR hash(teamId).
   // Eget seed-offset pr. tier (kerne vs hale) → distinkte pools.
   const coreSeed = deriveTeamSeed((seed + 1487) >>> 0, teamId);
@@ -683,7 +676,7 @@ async function insertWeakSquadForTeam(supabase, teamId, {
 
 // Comeback fills from the same weak pool as the playable core of a new team.
 export async function prepareComebackStarterRiders(supabase, { teamId, seasonNumber, returnedAt }) {
-  const existingFoldedNames = await fetchExistingFoldedNames(supabase);
+  const existingFoldedNames = await fetchExistingFoldedRiderNames(supabase);
   const primaryTypeMode = await readPrimaryTypeMode(supabase);
   const seed = deriveTeamSeed((Date.parse(returnedAt) + LAUNCH_POPULATION.seed) >>> 0, teamId);
   const riders = buildWeakStarterPool({
@@ -852,7 +845,7 @@ export async function runStarterSquadAllocation(supabase, {
   const corePerPool = teamIds.length * STARTER_SQUAD.CORE_SIZE;
   const tailPerPool = teamIds.length * STARTER_SQUAD.TAIL_SIZE;
 
-  const existingFoldedNames = await fetchExistingFoldedNames(supabase);
+  const existingFoldedNames = await fetchExistingFoldedRiderNames(supabase);
 
   // #5327: ÉN læsning for hele kørslen (kerne- og hale-puljen), også i dry-run,
   // så tørkørslen viser den kilde en rigtig kørsel ville bruge.

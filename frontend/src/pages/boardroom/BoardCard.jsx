@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Section, SectionHeader } from "../../components/ui";
 import MemberPanel from "./MemberPanel";
 import MonogramAvatar from "../../components/MonogramAvatar";
-import { formatWeekdayOnly, MOOD_DOT } from "./boardroomFormat.js";
+import { formatWeekdayShortDate, MOOD_DOT } from "./boardroomFormat.js";
 
 function MemberTile({ member, selected, onSelect, t }) {
   return (
@@ -59,7 +59,7 @@ function MinuteRow({ minute, t }) {
       {/* #5633 · memberName kan vaere null (boardRoom.js), og saa stod der
           " · TIRS." med et hul foran skilletegnet. */}
       <p className="shrink-0 whitespace-nowrap text-2xs uppercase tracking-[.06em] text-cz-3">
-        {[minute.memberName, formatWeekdayOnly(minute.occurredAt)].filter(Boolean).join(" · ")}
+        {[minute.memberName, formatWeekdayShortDate(minute.occurredAt)].filter(Boolean).join(" · ")}
       </p>
     </div>
   );
@@ -110,7 +110,13 @@ export default function BoardCard({ board, mandate, minutes = [], dna = null, on
   // #5472 · boardRoom.js sender `textKey: null` for en haendelse uden taler
   // (ingen formand, eller en tom stemme-bucket). Den raekke har intet at sige
   // og ville staa som en tom linje i referatet, saa den springes over.
-  const feedRows = minutes.filter((minute) => minute.textKey).slice(0, 3);
+  // #7928 (F4, ejer 4/12) · Formandens citat staar allerede over referatet, saa
+  // samme replik vises ikke igen i feedet, og en raekke der ikke flyttede
+  // tilliden (delta 0) skjules.
+  const quoteKey = board?.chairmanQuote?.textKey ?? null;
+  const feedRows = minutes
+    .filter((minute) => minute.textKey && minute.textKey !== quoteKey && minute.delta !== 0)
+    .slice(0, 3);
 
   return (
     <Section>

@@ -51,7 +51,15 @@
       "seasonObjective": "Season objective bonus",
       "seasonObjectiveTop40": "Finish top 40% of your division",
       "seasonObjectiveTopHalf": "Finish top half of your division",
-      "runsThrough": "Runs through season {season}"
+      "runsThrough": "Runs through season {season}",
+      "contractGuarantee": "Contract guarantee",
+      "contractGuaranteeSub": "Fixed amount in the deal",
+      "boardBonus": "Board bonus +{pct}%",
+      "boardCut": "Board cut -{pct}%",
+      "boardBonusSub": "Set by your board's confidence",
+      "boardLink": "Board",
+      "paidAtSeasonStart": "Paid at season start",
+      "stagesRiddenOf": "{ridden} of {total} stages ridden"
     },
     "payments": {
       "title": "Paid so far this season",
@@ -86,20 +94,31 @@
       "metaEstimated": "{count, plural, one {# offer} other {# offers}} · division {division} · {stages} stages (estimate)",
       "metaClosed": "Offers open when season {season} ends",
       "dealType": "{variant} · {count, plural, one {# season} other {# seasons}}",
-      "ifEveryStage": "{amount} CZ$ if you ride every stage",
       "noBonuses": "None",
       "pricingTitle": "How the offers are priced",
       "column": {
         "sponsor": "Sponsor",
         "guaranteed": "Guaranteed",
         "perStage": "Per stage",
-        "bonuses": "Bonuses on top"
+        "bonuses": "Bonuses on top",
+        "allStages": "If you ride every stage"
       },
       "empty": {
         "title": "Offers open when season {season} ends",
         "description": "All five offers open the day your current deal ends.",
         "action": "Read the sponsor rules"
-      }
+      },
+      "summary": "{count, plural, one {# offer} other {# offers}} for season {season}. The big number is what the sponsor pays if you ride all {stages} stages.",
+      "summaryNoStages": "{count, plural, one {# offer} other {# offers}} for season {season}.",
+      "summaryDefault": "If you don't choose, you get {sponsor}.",
+      "summaryBoardBonus": "Your board adds {pct}% to the guarantee at season start while confidence holds.",
+      "summaryBoardCut": "Your board takes {pct}% off the guarantee at season start until confidence recovers.",
+      "boardOnTop": "{amount} from the board ({pct}%)",
+      "card": {
+        "guarantee": "Guarantee",
+        "noBonuses": "No bonuses"
+      },
+      "guaranteedLine": "{amount} CZ$ guaranteed"
     }
   },
   "cta": {
@@ -154,7 +173,8 @@
     "podium": "{amount} CZ$ per podium (2nd–3rd)",
     "podiumCapped": "{amount} CZ$ per podium (2nd–3rd). Bonus cap: {cap} CZ$ per season",
     "seasonObjective": "Finish top half of your division: {amount} CZ$ at season end",
-    "seasonObjectiveTop40": "Finish top 40% of your division: {amount} CZ$ at season end"
+    "seasonObjectiveTop40": "Finish top 40% of your division: {amount} CZ$ at season end",
+    "standingNow": "You are {rank} of {pool} now, top {pct}%."
   },
   "field": {
     "guaranteedBase": "Guaranteed at season start",
@@ -166,63 +186,32 @@
     "length": "Length",
     "seasons": "{count, plural, one {# season} other {# seasons}}"
   },
-  "contract": {
-    "title": "Current sponsor",
-    "loading": "Loading sponsor contract",
-    "errorTitle": "Couldn't load your sponsor contract",
-    "error": "Nothing was lost and your contract is safe. Try again.",
+  "finance": {
+    "title": "Sponsor money this season",
+    "loading": "Loading sponsor money",
+    "errorTitle": "I could not load your sponsor money",
+    "error": "Nothing is lost, and your contract is safe. Try again.",
     "retry": "Try again",
-    "none": "No active sponsor contract.",
-    "runsThrough": "Runs through season {season}",
-    "sponsorName": "Sponsor",
-    "clausesTitle": "Bonus clauses",
-    "earningsTitle": "Earned on this contract",
-    "earningsBase": "Season start",
-    "earningsSigning": "Signing bonus",
-    "earningsRaceDays": "Stages",
-    "earningsResults": "Result bonuses",
-    "earningsObjective": "Season objective",
-    "earningsTotal": "Total"
+    "none": "You have no active sponsor contract.",
+    "total": "Total this season",
+    "guaranteed": "Guaranteed",
+    "guaranteedBoardBonus": "Includes the board's bonus of +{pct} %",
+    "guaranteedBoardCut": "Includes the board's cut of -{pct} %",
+    "stages": "Stages",
+    "stagesRidden": "{ridden} of {total} ridden",
+    "bonuses": "Bonuses",
+    "link": "See the full deal on Sponsors"
   },
   "income": {
-    "title": "Sponsor income",
-    "meta": "{sponsor} · this season",
-    "metaNoSponsor": "This season",
-    "loading": "Loading sponsor income",
-    "errorTitle": "Couldn't load your sponsor income",
-    "error": "Nothing was lost and your balance is safe. Try again.",
-    "retry": "Try again",
-    "totalLabel": "Total this season",
-    "split": "Guaranteed {guaranteed} · earned on top {earned}",
     "group": {
-      "fixed": {
-        "title": "Fixed income",
-        "row": "Season base (contract guarantee)"
-      },
       "raceDays": {
-        "title": "Stages",
-        "row": "{raceName} · {days, plural, one {# stage} other {# stages}} at {rate} CZ$",
-        "unknownRace": "Race",
-        "showAll": "Show all {count} races",
-        "showLess": "Show less"
+        "unknownRace": "Race"
       },
       "bonuses": {
-        "title": "Bonuses",
-        "stageWin": "Stage win bonus · {raceName}",
-        "podium": "Podium bonus · {raceName}",
-        "signing": "Signing bonus",
+        "capLine": "Result bonus cap this season: {used} of {limit} used",
         "objective": "Season objective bonus",
-        "generic": "Result bonus · {raceName}",
-        "capLine": "Result bonus cap this season: {used} of {limit} used"
+        "signing": "Signing bonus"
       }
-    },
-    "footer": {
-      "full": "Why you get paid: your contract guarantees a season base, pays per stage your team starts, and adds bonuses for stage wins and podiums.",
-      "noBonuses": "Why you get paid: your contract guarantees a season base and pays per stage your team starts."
-    },
-    "empty": {
-      "title": "No sponsor income yet",
-      "description": "Income shows up here once your season base is credited and your team starts racing."
     }
   }
 }

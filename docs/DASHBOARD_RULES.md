@@ -92,5 +92,6 @@ Bestyrelsesstatus hentes parallelt med kernedata og holder ikke siden tilbage. D
 - **Ingen pladsholder for bestyrelseskortet.** Det vises først, når en etableret plan findes. En grå kasse, der forsvinder igen for spillere uden plan, er et blink.
 - **Global Rank holdes skjult, til bestyrelsen er afklaret.** Den står efter bestyrelseskortet, så et sent kort ellers ville flytte den. Widget'en monteres med det samme, så dens egen læsning ikke venter.
 - **Næste træk bliver i sin reserverede ventetilstand, til bestyrelsen er afklaret.** Listen kan få et bestyrelsespunkt og skifter derfor aldrig indhold efter første visning.
+- **Trup-punktet (#8982, ejer 3/12):** Sæsontjeklisten viser intet tal. Teksten forklarer grunden (to løb samme dag, én rytter kører ét). Fluebenet bruger fortsat den interne vejledningstærskel `SEASON_START_SQUAD_TARGET`, som ikke er en spilregel. Afslutningskortet har en særskilt overskrift om de fire introduktionstrin.
 - **Sæsonstart-guiden:** i sæsonstart-vinduet venter siden på bestyrelsen inden for det samme budget som de øvrige betingede kort, så guidens bestyrelsespunkt er afgjort ved første visning.
 - Spørgeskemakortets tilstedeværelse afklares med den øvrige øvre del inden sidens eksisterende ventefrist.

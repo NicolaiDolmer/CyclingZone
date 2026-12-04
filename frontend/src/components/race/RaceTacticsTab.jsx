@@ -65,6 +65,8 @@ import { lazyWithRetry } from "../../lib/lazyWithRetry.js"; // #8297: panelets s
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import i18n from "i18next";
+import { useConsent } from "../../lib/consent.jsx";
+import { trackJerseyHuntSelection } from "../../lib/vercelAnalyticsIntegration.jsx";
 import { authHeaders, supabase } from "../../lib/supabase"; // #4348: kanonisk kopi
 import {
   breakawayStanceLabelKey,
@@ -128,7 +130,7 @@ import { tacticsStartStage } from "./stagePageV2/stagePageV2Model.ts"; // #6570
 import StagePlanBoard from "./StagePlanBoard.tsx"; // #7003
 import { applyTeamPlanRoles, buildTeamPlan, costWordKey, effortCostWord, ORDER_TOGGLE_TASK, stanceCostWord, taskCostWord, TEAM_PLAN_KINDS, teamPlanFingerprint, teamPlanRouteFromProfile } from "./tacticsReady7864.ts";
 import CostWord from "./CostWord.tsx"; // #7638
-import { planRole } from "./StagePlanModel.ts";
+import { planRole, taskChoiceKey } from "./StagePlanModel.ts";
 import TeamPlanChoices7864 from "./TeamPlanChoices7864.tsx";
 import { multiStagePlans7864, runStageFill7864, readStageRoles7864, stageFillError7864 } from "./tacticsMultiStage7864.ts";
 import { tacticsOrderPayload7864, sameStageOrder7864 } from "../../lib/tacticsOrderPayload7864.ts";
@@ -150,7 +152,7 @@ const TeamPlanCards = lazyWithRetry(() => loadTactics().then((m) => ({ default: 
 // #8298: wireframe v6c's regler (rutedele, Easy | Medium | Hard, Day load, låsen). Ren logik, lille.
 import {
   dayLoadOfEffort, dayLoadOfLegs, droppedLeg, effortForLevel, legsFromParts, levelOfEffort,
-  partTaskOptions, partTasks, routeParts, setPartTask, todayTasks, withLockedRiders,
+  partChoices, partTaskChoices, partTasks, preservesHuntAndDropped, routeParts, setPartTask, todayTasks, withLockedRiders,
 } from "../tactics/tacticsV6cModel.ts";
 import { applyQuickEffort, quickEffortOf, QUICK_EFFORTS } from "../tactics/quickEffort8356.ts";
 import { attackPlaceKey7884, orderWithoutAttack7884, planWithAttack7884, planWithoutAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
@@ -367,6 +369,7 @@ function TogglePill({ t, label, ariaLabel, active, disabled, onClick, title, cos
 // skjuler fanens egen vælger. Begge default = uændret.
 export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders: showOrdersProp = false, initialStage = null, stage = null, hideStagePicker = false }) {
   const { t } = useTranslation("races");
+  const { hasConsent } = /** @type {{ hasConsent: (category: "analytics") => boolean }} */ (useConsent());
   // #8297: "v6c" under løbssiden v6 (provider i RacePageV6), ellers "classic" = uændret.
   const layout = useTacticsLayout();
   const routeOverride = useTacticsRoute(); // løbssiden v6: den farvede rute (V6Route)
@@ -1303,7 +1306,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       return <Section><SectionHeader title={t("racePage.tactics.title")} /><SkeletonLines lines={6} /></Section>;
     }
     const timeTrial = isTimeTrialProfile(stageProfileType);
-    const planRoute = withJerseyHunt7855(readyRoute, orders?.jerseyHunt7855 === true);
+    const planRoute = withJerseyHunt7855(readyRoute, !isOneDay && orders?.jerseyHunt7855 === true);
     const namedClimbs = waypointsFor(profileByStage[/** @type {number} */ (activeStage)] ?? null)
       .filter((w) => w.kind === "kom")
       .map((w) => ({ km: Number(w.km), name: w.name ?? null, summit: w.summit_finish === true }));
@@ -1365,14 +1368,27 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         const quickPlans = new Map(QUICK_EFFORTS.map(pick => [pick, applyQuickEffort(shown, role, pick, planRoute)]));
         const selected = JSON.stringify(legs) === JSON.stringify(medium) ? null : quickEffortOf(legs, role);
         const level = selected && !quickPlans.get(selected)?.error ? selected : null;
-        const tasks = partTasks(shown, planRoute, parts) ?? parts.map(() => "stay_sheltered");
+        const activeChoices = partChoices(shown, planRoute, parts) ?? parts.map(() => ({ task: "stay_sheltered" }));
+        const tasks = activeChoices.map((choice) => choice.task);
         const editable = planEditable(rider);
-        const writeTasks = (next) => {
-          const legsNext = legsFromParts(next, parts, role, planRoute, droppedLeg(legs ?? shown), legs ?? shown);
-          // #8828: stedet følger med, når det stadig passer i planens rækkefølge.
+        const orderParts = activeChoices.map((choice, index) => ({
+          choice,
+          editable,
+          options: editable ? partTaskChoices(tasks, index, parts, role, planRoute, shown).map((option) => {
+            if (option.error || !attackPlace || taskChoiceKey(option.choice) === taskChoiceKey(choice)) return { ...option, attackLegs: null };
+            const attackLegs = planWithAttack7884(option.legs, attackPlace, planRoute);
+            return { ...option, attackLegs, error: attackLegs ? null : "stage_plan_invalid_leg" };
+          }) : [],
+        }));
+        const tryExtraPlan = (next) => {
+          const legsNext = legsFromParts(next, parts, role, planRoute, droppedLeg(shown), shown);
+          if (!preservesHuntAndDropped(shown, legsNext)) return null;
           const withAttack = attackPlace ? planWithAttack7884(legsNext, attackPlace, planRoute) : null;
-          if (withAttack) { updateOrder((o) => setRiderPlan7884(o, id, withAttack)); return; }
-          updateOrder((o) => setRiderPlan(o, id, legsNext));
+          return withAttack ? { legs: withAttack, withAttack: true } : { legs: legsNext, withAttack: false };
+        };
+        const writeExtraPlan = (next) => {
+          if (!editable || !next) return;
+          updateOrder((o) => next.withAttack ? setRiderPlan7884(o, id, next.legs) : setRiderPlan(o, id, next.legs));
         };
         const firstOff = (() => { const m = partTasks(medium, planRoute, parts)?.[0]; return m && m !== "breakaway" ? m : "stay_sheltered"; })();
         const lastOff = (() => { const m = partTasks(medium, planRoute, parts); const v = m?.[m.length - 1]; return v && v !== "sprint_train" ? v : "ride_in"; })();
@@ -1383,6 +1399,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             : !teamHasSprintCaptain ? tt("orders.noSprintCaptain")
               : breakOn ? tt("orders.trainAfterBreak") : null;
         const breakReason = TASK_ROLES.breakaway.includes(role) ? null : tt("orders.notForRole");
+        const breakPlan = tryExtraPlan(setPartTask(tasks, 0, breakOn ? firstOff : "breakaway"));
+        const trainPlan = tryExtraPlan(trainOn ? tasks.map((x) => x === "sprint_train" ? lastOff : x) : setPartTask(tasks, tasks.length - 1, "sprint_train"));
+        const invalidPlan = tt("orders.quickInvalidPlan");
         return {
           ...base,
           today: legs ? todayTasks(legs, planRoute.climbs, leaderName) : [{ key: "effort", effort }],
@@ -1390,7 +1409,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           quickEffort: { role, value: level, errors: Object.fromEntries([...quickPlans].map(([pick, plan]) => [pick, plan.error])) },
           levelEditable: editable,
           levelText: stageLocked ? (legs ? null : t("intention.roleDefault")) : null,
-          parts: tasks.map((task, index) => ({ task, options: editable ? partTaskOptions(tasks, index, parts, role, planRoute, legs ?? shown) : [task], editable })),
+          parts: orderParts,
           // #8828: "Angrib på <sted>" (wireframet). Steder der ikke passer i planens rækkefølge, kan ikke vælges.
           attack: places7884 ? { value: attackPlace ? attackKey : null, places: places7884.places, blocked: new Set(places7884.places.filter((p) => !shown || planWithAttack7884(shown, p, planRoute) === null).map((p) => p.key)), editable } : null,
           onAttack: (key) => {
@@ -1402,8 +1421,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           noPlanNote: legs ? null : t("stagePlan.noPlan"),
           steps: null,
           extras: [
-            { key: "tryBreak", on: breakOn, disabled: !editable || breakReason != null, reason: breakReason, toggle: () => writeTasks(setPartTask(tasks, 0, breakOn ? firstOff : "breakaway")) },
-            { key: "sprintTrain", on: trainOn, disabled: !editable || (!trainOn && trainReason != null), reason: trainOn ? null : trainReason, toggle: () => writeTasks(trainOn ? tasks.map((x) => (x === "sprint_train" ? lastOff : x)) : setPartTask(tasks, tasks.length - 1, "sprint_train")) },
+            { key: "tryBreak", on: breakOn, disabled: !editable || !!breakReason || !breakPlan, reason: breakReason ?? (!breakPlan ? invalidPlan : null), toggle: () => writeExtraPlan(breakPlan) },
+            { key: "sprintTrain", on: trainOn, disabled: !editable || (!trainOn && !!trainReason) || !trainPlan, reason: (!trainOn ? trainReason : null) ?? (!trainPlan ? invalidPlan : null), toggle: () => writeExtraPlan(trainPlan) },
           ],
           dayLoad: legs ? dayLoadOfLegs(legsWithPlace ?? legs) : dayLoadOfEffort(effort, false), // #8828: angrebet tæller med
           onLevel: null,
@@ -1416,7 +1435,15 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             updateOrder((o) => setRiderPlan(o, id, next));
           },
           followTeam: editable && legs && medium && JSON.stringify(legs) !== JSON.stringify(medium) ? () => updateOrder((o) => setRiderPlan(o, id, medium)) : null,
-          onPart: (index, task) => writeTasks(setPartTask(tasks, index, task)),
+          onPart: (index, choiceKey) => {
+            const part = orderParts[index];
+            if (!editable || !part || taskChoiceKey(part.choice) === choiceKey) return;
+            const picked = part.options.find((option) => taskChoiceKey(option.choice) === choiceKey && !option.error);
+            if (!picked) return;
+            const { attackLegs, legs: pickedLegs } = picked;
+            updateOrder((o) => attackLegs ? setRiderPlan7884(o, id, attackLegs) : setRiderPlan(o, id, pickedLegs));
+            trackJerseyHuntSelection(choiceKey, hasConsent("analytics"));
+          },
         };
       }
 
@@ -1593,12 +1620,14 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             allOrders={allOrders}
             summary={stagePlanOn && activeStage != null ? { stage: activeStage, assistant: assistantCount } : null}
             taskLabel={(task) => t(`stagePlan.task.${task}`)}
+            choiceLabel={(choice) => choice.hunt ? t(`stagePlan.huntChoice.${choice.hunt}`) : t(`stagePlan.task.${choice.task}`)}
+            choiceReason={(error) => error === "stage_plan_invalid_leg" ? tt("orders.quickInvalidPlan") : t(`intention.errors.${error}`)}
             costLabel={(cost) => t(`stagePlanReady.price.${cost}`)}
             onRole={(id) => { setOpenRoleRiderId(openRoleRiderId === id ? null : id); setOpenRiderId(null); setRoleScopeChoice("rest"); }}
             onLevel={(id, level) => byId.get(id)?.onLevel?.(level)}
             onQuickEffort={(id, pick) => byId.get(id)?.onQuickEffort?.(pick)}
             normalEffortLabel={t("intention.step.normal")}
-            onPart={(id, index, task) => byId.get(id)?.onPart(index, task)}
+            onPart={(id, index, choiceKey) => byId.get(id)?.onPart(index, choiceKey)}
             onStep={(id, step) => pickIntention(id, step)}
             onExtra={(id, key) => byId.get(id)?.extras.find((x) => x.key === key)?.toggle()}
             onLock={(id) => updateOrder((o) => ({ ...o, riders: (o.riders ?? []).map((r) => (r.rider_id === id ? { ...r, locked: r.locked !== true } : r)) }))}

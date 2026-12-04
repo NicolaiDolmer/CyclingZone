@@ -12,6 +12,9 @@ import {
   targetReadyAt,
   missionReadyAt,
   canStartAssignment,
+  teamScoutCapacity,
+  activeCountByScout,
+  pickScoutForAssignment,
 } from "./scoutEngine.js";
 
 // ── minHalfWidthByScoutRating (gulv-interpolation) ────────────────────────────
@@ -265,4 +268,33 @@ test("canStartAssignment: capacity vinder over insufficient_funds", () => {
     canStartAssignment({ activeCount: 1, scout: DEFAULT_SCOUT, balance: 0, cost: 15000 }),
     { ok: false, reason: "capacity" },
   );
+});
+
+// #3854: kapacitet pr. spejder
+const s80 = { id: "a", overall: 85, isDefault: false };
+const s50 = { id: "b", overall: 50, isDefault: false };
+
+test("teamScoutCapacity: summen af spejdernes kapacitet, standard = 1", () => {
+  assert.equal(teamScoutCapacity([]), 1);
+  assert.equal(teamScoutCapacity([s80, s50]), 3);
+  assert.equal(teamScoutCapacity([{ id: "x", overall: 90 }, { id: "y", overall: 99 }]), 4);
+});
+
+test("pickScoutForAssignment: stærkeste med ledig plads", () => {
+  assert.equal(pickScoutForAssignment([s80, s50], []), s80);
+  assert.equal(pickScoutForAssignment([s80, s50], [{ staff_id: "a" }]), s80);
+  assert.equal(pickScoutForAssignment([s80, s50], [{ staff_id: "a" }, { staff_id: "a" }]), s50);
+  assert.equal(pickScoutForAssignment([s80, s50], [{ staff_id: "a" }, { staff_id: "a" }, { staff_id: "b" }]), null);
+});
+
+test("activeCountByScout: forældreløse opgaver lægges på den stærkeste", () => {
+  const counts = activeCountByScout([s80, s50], [{ staff_id: null }, { staff_id: "fyret" }, { staff_id: "b" }]);
+  assert.equal(counts.get("a"), 2);
+  assert.equal(counts.get("b"), 1);
+  assert.equal(pickScoutForAssignment([s80, s50], [{ staff_id: null }, { staff_id: "fyret" }]), s50);
+});
+
+test("pickScoutForAssignment: standardspejderen uden hyrede", () => {
+  assert.equal(pickScoutForAssignment([], []).isDefault, true);
+  assert.equal(pickScoutForAssignment([], [{ staff_id: null }]), null);
 });

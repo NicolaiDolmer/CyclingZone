@@ -23,6 +23,7 @@
 //      brugers kopi. Så går ingen læsning tabt, uanset hvilken rækkefølge siden,
 //      Layout og serverens svar lander i.
 import { useEffect } from "react";
+import { readFlooredMarker } from "./accountFloor8968.ts"; // #8968 (kun brugt ved kald, så importcyklussen er ufarlig)
 
 export type SeenMarkerKey = "patch_notes" | "roadmap";
 export type SeenMarkers = Partial<Record<SeenMarkerKey, string>>;
@@ -295,7 +296,8 @@ export function useSeenMarkersSynced(key: SeenMarkerKey, setSnapshot: (update: (
       const value = parseSeenMarkers(detail.markers)[key];
       if (!value) return;
       // replace: øjebliksbilledet var taget af en anden brugers kopi (brugerskift).
-      setSnapshot((prev) => (detail.replace ? value : laterSeenMarker(prev, value)));
+      // #8968: også en erstatning respekterer kontogulvet (ellers kan en server-markør fra før kontoen tænde "nyt").
+      setSnapshot((prev) => (detail.replace ? readFlooredMarker(key, value) : laterSeenMarker(prev, value)));
     };
     window.addEventListener(SEEN_MARKERS_SYNCED_EVENT, onSynced);
     return () => window.removeEventListener(SEEN_MARKERS_SYNCED_EVENT, onSynced);

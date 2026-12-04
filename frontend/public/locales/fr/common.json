@@ -52,10 +52,17 @@
     }
   },
   "sidebar": {
+    "searchLabel": "Rechercher des coureurs et des équipes",
+    "searchSubmit": "Rechercher",
+    "searchEmpty": "Aucun coureur ni aucune équipe trouvés.",
+    "searchError": "Recherche indisponible.",
+    "searchFound": "{count} résultats",
+    "searchRider": "Coureur",
+    "searchTeam": "Équipe",
     "balance": "Solde",
     "balanceTooltip": "Ton solde disponible est ce que tu peux dépenser après avoir déduit les montants bloqués par tes meilleures offres et tes enchères automatiques actives.",
     "division": "Division {division}",
-    "divisionTooltip": "Ton niveau de ligue. La division 1 est le plus haut niveau, la division 4 le niveau d'entrée.",
+    "divisionTooltip": "Ton niveau de ligue. La division 1 est le plus haut niveau, la division 4 le plus bas.",
     "onlineNow": "{count} en ligne",
     "joinDiscord": "Rejoindre Discord"
   },
@@ -109,6 +116,7 @@
   },
   "riderMenu": {
     "label": "Actions pour {name}",
+    "newTab": "Ouvrir dans un nouvel onglet",
     "profile": "Ouvrir le profil",
     "compare": "Comparer avec mes coureurs",
     "results": "Résultats de la saison",
@@ -170,6 +178,7 @@
     "parsedPreview": "= {amount} CZ$"
   },
   "table": {
+    "sortable": "Triable",
     "fullTable": "Tableau complet",
     "columnsLabel": "Choisir les colonnes",
     "moreRight": "Plus de colonnes à droite",

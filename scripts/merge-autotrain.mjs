@@ -59,7 +59,7 @@ import { classifyPrFiles, mustRunAlone, needsRailwayVerification, touchesVercel 
 import { createAffectedCronJobs } from './ci/cron-deploy-verification.mjs';
 import { latestOwnerMarkerSha, runMergeGuard } from './merge-guard.mjs';
 import { runStallComments } from './merge-stall-comment.mjs';
-import { CODEX_LOGIN, EXEMPT_AUTHORS, evaluateCodex } from './review-gate.mjs';
+import { CODEX_LOGIN, EXEMPT_AUTHORS, TRUSTED_GATE_EVENT, evaluateCodex } from './review-gate.mjs';
 
 export const LOG_RELATIVE = join('.claude', 'run', 'merge-autotrain.log');
 // Samme loft som merge-queue.ps1's -MaxBatch (testen laaser de to sammen).
@@ -98,7 +98,9 @@ export function requiredChecksStatus(checks) {
   return { green: true, reason: 'groen' };
 }
 
-const isTrustedReviewGate = (c) => c?.name === 'review-gate' && c?.event === 'pull_request_target';
+// #9055: kun raekken scripts/lib/pr-checks.mjs har efterproevet (mains workflow_run-koersel, jobnavn
+// bundet til PR + HEAD) taeller. Et raat `review-gate` fra en PR-styret workflow har aldrig dette event.
+const isTrustedReviewGate = (c) => c?.name === 'review-gate' && c?.event === TRUSTED_GATE_EVENT;
 
 function startedAtMs(c) {
   const t = Date.parse(String(c?.startedAt ?? ''));
@@ -106,13 +108,14 @@ function startedAtMs(c) {
   return Number.isFinite(t) && new Date(t).getUTCFullYear() > 1 ? t : Number.MAX_SAFE_INTEGER;
 }
 
-/** Review-gate (#6654): nyeste koersel fra pull_request_target skal vaere pass. */
+/** Review-gate (#6654, #9055): den efterproevede status paa HEAD skal vaere pass. */
 export function reviewGateStatus(allChecks) {
   const runs = (Array.isArray(allChecks) ? allChecks : []).filter(isTrustedReviewGate);
-  if (!runs.length) return { green: false, reason: 'intet review-gate-check fra pull_request_target' };
+  if (!runs.length) return { green: false, reason: 'intet betroet review-gate paa HEAD' };
   const latest = [...runs].sort((a, b) => startedAtMs(b) - startedAtMs(a))[0];
   if (latest.bucket === 'pass') return { green: true, reason: 'groen' };
-  return { green: false, reason: latest.bucket === 'pending' ? 'review-gate afventer' : 'review-gate roed' };
+  if (latest.bucket === 'pending') return { green: false, reason: 'review-gate afventer' };
+  return { green: false, reason: latest.reason || 'review-gate roed' };
 }
 
 /** Ejerens merge-markoer, skrevet fra ejerens konto og bundet til det nuvaerende hoved. */

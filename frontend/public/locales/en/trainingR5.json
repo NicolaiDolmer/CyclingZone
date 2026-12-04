@@ -160,10 +160,12 @@
       "remove": "Remove pass {n}",
       "add": "Add pass",
       "jump": "Jump to pass",
+      "startsHere": "Starts here",
       "keepPlace": "Keep current position",
       "restart": "Start from pass 1",
       "preview": "Rider’s week",
       "nextWeek": "Next week starts at pass {n}",
+      "previewSaved": "Showing your saved plan. Save to see the week with your changes.",
       "race": "Race",
       "pickRider": "Select a rider or group to set a rotation.",
       "copyBody": "Each rider keeps their position if the rotation length stays the same. A different length starts at pass 1."

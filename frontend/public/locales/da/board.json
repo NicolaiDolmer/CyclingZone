@@ -360,7 +360,7 @@
   "bonusOffer": {
     "heading": "Bonus-tilbud fra bestyrelsen",
     "body": "Bestyrelsen er imponeret. De tilbyder <bonus>+{cash}</bonus> til holdets balance mod ét ekstra-mål: <goal>{goal}</goal>.",
-    "footer": "Acceptér og budgettet krediteres straks. Det ekstra mål bliver lagt til din 1-årsplan og evalueres ved sæsonens slutning.",
+    "footer": "Acceptér og budgettet krediteres straks. Det ekstra mål bliver lagt til din bestyrelsesplan og evalueres ved sæsonens slutning.",
     "defaultGoal": "1 ekstra-mål",
     "accept": "Acceptér tilbud",
     "decline": "Afvis"
@@ -1808,12 +1808,18 @@
         "identity": "Identitet",
         "ranking": "Rangliste"
       },
-      "noConsequenceDefault": "Ingen aktive konsekvenser. Lønloft aktiveres under 40."
+      "noConsequenceDefault": "Ingen aktive konsekvenser. Lønloft aktiveres under 40.",
+      "sponsorEffect": {
+        "bonus": "+{pct} % på sponsorens garanti",
+        "cut": "-{pct} % på sponsorens garanti",
+        "amount": "{amount} i sæson {season}.",
+        "link": "Sponsorer"
+      }
     },
     "mandate": {
-      "cardTitle": "Sæsonmandat · S{season}",
-      "cardTitleGeneric": "Sæsonmandat",
-      "goalsMeta": "{count} mål · underskrevet {date}",
+      "cardTitle": "Bestyrelsesplan · sæson {season}",
+      "cardTitleGeneric": "Bestyrelsesplan",
+      "goalsMeta": "{count} mål · gælder denne sæson · underskrevet {date}",
       "achievedTarget": "Opnået {achieved} / mål {target}",
       "expandAll": "Fold alle ud",
       "collapseAll": "Fold alle sammen",
@@ -1826,14 +1832,14 @@
         "weightedByPrefix": "Vægtet af {name}."
       },
       "empty": {
-        "title": "Intet mandat endnu",
-        "description": "Mandatet for sæsonen bliver lagt frem på årsmødet."
+        "title": "Ingen bestyrelsesplan endnu",
+        "description": "Bestyrelsesplanen for sæsonen bliver lagt frem på årsmødet."
       },
       "proposed": {
-        "cardTitle": "Foreslået mandat · S{season}",
+        "cardTitle": "Foreslået bestyrelsesplan · sæson {season}",
         "meta": "Afventer din underskrift",
         "pill": "Foreslået",
-        "summaryLine": "Foreslået mandat · afventer din underskrift"
+        "summaryLine": "Foreslået bestyrelsesplan · afventer din underskrift"
       },
       "goalLabels": {
         "keepResultAboveZero": "Hold sæsonresultatet over nul",
@@ -1865,11 +1871,8 @@
     },
     "vision": {
       "cardTitle": "Klubvision",
-      "meta": "{seasons, plural, one {Plan over 1 sæson} other {Plan over # sæsoner}}",
       "seasonLabel": "Sæson {season}",
       "currentSeasonLabel": "Sæson {season} · Du er her",
-      "progress": "{done} af {total} milepæle nået",
-      "countsAt": "Nå det senest ved udgangen af sæson {season}. Når du det før, tæller det ved udgangen af den sæson.",
       "milestoneProgress": "{current} af {target}",
       "helpLink": "Sådan tæller milepæle",
       "milestoneAchieved": "Nået",
@@ -1883,7 +1886,15 @@
         "promotionPush": "Oprykningsforsøg",
         "monumentPodium": "Monument-podie",
         "clubRankingTop30": "Top 30 på klubranglisten"
-      }
+      },
+      "metaRange": "Sæson {start} til {end}",
+      "metaSingle": "Sæson {season}",
+      "completedRange": "Sæson {start} til {end}: {done} af {total} milepæle nået",
+      "completedSingle": "Sæson {season}: {done} af {total} milepæle nået",
+      "hereNoMilestone": "Ingen milepæl i denne sæson",
+      "noUpcoming": "Ingen nye milepæle endnu. Bestyrelsen sætter nye på årsmødet.",
+      "mustHold": "Skal holde i sæson {season}",
+      "longTrack": "Visionen er det lange spor. Bestyrelsesplanen gælder kun denne sæson."
     },
     "board": {
       "cardTitle": "Bestyrelsen",
@@ -1903,7 +1914,22 @@
       },
       "chairmanQuoteFixture": "Vi ser retningen. Hold lønbudgettet ærligt, så følger resultaterne med.",
       "chairmanContextFixture": "efter søndagens gennemgang",
-      "dnaExplainer": "Klub-DNA'et bestemmer hvem der sidder i bestyrelsen, og hvordan de vægter dine mål."
+      "dnaExplainer": "Klub-DNA'et bestemmer hvem der sidder i bestyrelsen, og hvordan de vægter dine mål.",
+      "moodShort": {
+        "positive": "Tilfreds",
+        "negative": "Utilfreds"
+      },
+      "moodReason": {
+        "line": "{mood}: {reason}",
+        "milestoneMissed": "{goal} blev ikke nået",
+        "milestoneAchieved": "{goal} blev nået",
+        "goalBehind": "{goal} er kommet bagud",
+        "goalAhead": "{goal} går fremad",
+        "youthResults": {
+          "negative": "svage ungdomsresultater",
+          "positive": "stærke ungdomsresultater"
+        }
+      }
     },
     "member": {
       "viewHint": "Se medlem",
@@ -1931,7 +1957,9 @@
         "subtitle": "Bestyrelsen foreslår dit mandat. Justér det, stil ét ønske, underskriv.",
         "confidenceMeta": "Tillid {confidence} · {count} justeringer tilbage",
         "confidenceMetaNoValue": "{count} justeringer tilbage",
-        "deadline": "Ubesvarede mandater underskrives automatisk om {days, plural, one {# dag} other {# dage}}"
+        "deadline": "Ubesvarede bestyrelsesplaner underskrives automatisk om {days, plural, one {# dag} other {# dage}}",
+        "deadlineHours": "Ubesvarede bestyrelsesplaner underskrives automatisk i dag, om {hours, plural, one {# time} other {# timer}}",
+        "deadlineSoon": "Ubesvarede bestyrelsesplaner underskrives automatisk inden for den næste time"
       },
       "steps": {
         "focus": "Fokus",
@@ -1955,7 +1983,8 @@
         "choiceDisabledEasier": "Dette mål kan ikke lempes yderligere.",
         "choiceDisabledStretch": "Målet kan ikke gøres sværere.",
         "choiceDisabledBudget": "Du har brugt alle dine justeringer til dette møde.",
-        "reactionAttribution": "{name}, der ejer målet"
+        "reactionAttribution": "{name}, der ejer målet",
+        "choiceWithTarget": "{label}: {target}"
       },
       "visionSlot": {
         "title": "Bestyrelsen foreslår en ny milepæl",
@@ -1983,7 +2012,7 @@
     "tabs": {
       "aria": "Afsnit i bestyrelseslokalet",
       "overview": "Overblik",
-      "mandate": "Mandat",
+      "mandate": "Bestyrelsesplan",
       "vision": "Vision",
       "board": "Bestyrelse"
     },
@@ -1991,7 +2020,7 @@
       "goalsAchieved": "{achieved} af {total} mål nået,",
       "signedOn": "underskrevet {date}",
       "worstGoalNote": "{goal} står på {achieved} mod et mål på {target}.",
-      "openMandate": "Åbn mandatet",
+      "openMandate": "Åbn bestyrelsesplanen",
       "openVision": "Åbn visionen",
       "openBoard": "Åbn bestyrelsen",
       "visionLabel": "Klubvision",
@@ -2041,6 +2070,6 @@
   "chairmanBeat": {
     "milestone_achieved": "efter en nået milepæl i visionen",
     "milestone_missed": "efter en misset milepæl i visionen",
-    "meeting_keep": "efter underskriften af mandatet"
+    "meeting_keep": "efter underskriften af bestyrelsesplanen"
   }
 }

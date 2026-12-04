@@ -51,7 +51,15 @@
       "seasonObjective": "Prima por objetivo de temporada",
       "seasonObjectiveTop40": "Termina en el 40 % superior de tu división",
       "seasonObjectiveTopHalf": "Termina en la mitad superior de tu división",
-      "runsThrough": "Vigente hasta la temporada {season}"
+      "runsThrough": "Vigente hasta la temporada {season}",
+      "contractGuarantee": "Garantía del contrato",
+      "contractGuaranteeSub": "Importe fijo del acuerdo",
+      "boardBonus": "Bonificación de la junta +{pct} %",
+      "boardCut": "Recorte de la junta -{pct} %",
+      "boardBonusSub": "Depende de la confianza de tu junta",
+      "boardLink": "Junta",
+      "paidAtSeasonStart": "Pagado al inicio de temporada",
+      "stagesRiddenOf": "{ridden} de {total} etapas corridas"
     },
     "payments": {
       "title": "Pagado hasta ahora esta temporada",
@@ -86,20 +94,31 @@
       "metaEstimated": "{count, plural, one {# oferta} other {# ofertas}} · división {division} · {stages} etapas (estimación)",
       "metaClosed": "Las ofertas se abren cuando termine la temporada {season}",
       "dealType": "{variant} · {count, plural, one {# temporada} other {# temporadas}}",
-      "ifEveryStage": "{amount} CZ$ si corres todas las etapas",
       "noBonuses": "Ninguna",
       "pricingTitle": "Cómo se calculan las ofertas",
       "column": {
         "sponsor": "Patrocinador",
         "guaranteed": "Garantizado",
         "perStage": "Por etapa",
-        "bonuses": "Primas adicionales"
+        "bonuses": "Primas adicionales",
+        "allStages": "Si corres todas las etapas"
       },
       "empty": {
         "title": "Las ofertas se abren cuando termine la temporada {season}",
         "description": "Las cinco ofertas se abren el día en que termine tu acuerdo actual.",
         "action": "Leer las reglas del patrocinio"
-      }
+      },
+      "summary": "{count, plural, one {# oferta} other {# ofertas}} para la temporada {season}. La cifra grande es lo que paga el patrocinador si corres las {stages} etapas.",
+      "summaryNoStages": "{count, plural, one {# oferta} other {# ofertas}} para la temporada {season}.",
+      "summaryDefault": "Si no eliges, recibes {sponsor}.",
+      "summaryBoardBonus": "Tu junta añade un {pct} % a la garantía al inicio de temporada mientras se mantenga la confianza.",
+      "summaryBoardCut": "Tu junta resta un {pct} % de la garantía al inicio de temporada hasta que vuelva la confianza.",
+      "boardOnTop": "{amount} de la junta ({pct} %)",
+      "card": {
+        "guarantee": "Garantía",
+        "noBonuses": "Sin bonificaciones"
+      },
+      "guaranteedLine": "{amount} CZ$ garantizados"
     }
   },
   "cta": {
@@ -154,7 +173,8 @@
     "podium": "{amount} CZ$ por podio (2.º-3.º)",
     "podiumCapped": "{amount} CZ$ por podio (2.º-3.º). Tope de primas: {cap} CZ$ por temporada",
     "seasonObjective": "Terminar en la mitad superior de tu división: {amount} CZ$ al final de la temporada",
-    "seasonObjectiveTop40": "Terminar en el 40 % superior de tu división: {amount} CZ$ al final de la temporada"
+    "seasonObjectiveTop40": "Terminar en el 40 % superior de tu división: {amount} CZ$ al final de la temporada",
+    "standingNow": "Ahora eres {rank} de {pool}, top {pct} %."
   },
   "field": {
     "guaranteedBase": "Garantizado al inicio de la temporada",
@@ -166,63 +186,32 @@
     "length": "Duración",
     "seasons": "{count, plural, one {# temporada} other {# temporadas}}"
   },
-  "contract": {
-    "title": "Patrocinador actual",
-    "loading": "Cargando el contrato de patrocinio",
-    "errorTitle": "No se pudo cargar tu contrato de patrocinio",
+  "finance": {
+    "title": "Dinero del patrocinador esta temporada",
+    "loading": "Cargando el dinero del patrocinador",
+    "errorTitle": "No pude cargar el dinero de tu patrocinador",
     "error": "No se ha perdido nada y tu contrato está a salvo. Inténtalo de nuevo.",
     "retry": "Reintentar",
-    "none": "No hay contrato de patrocinio activo.",
-    "runsThrough": "Vigente hasta la temporada {season}",
-    "sponsorName": "Patrocinador",
-    "clausesTitle": "Cláusulas de primas",
-    "earningsTitle": "Ganado con este contrato",
-    "earningsBase": "Inicio de temporada",
-    "earningsSigning": "Prima de firma",
-    "earningsRaceDays": "Etapas",
-    "earningsResults": "Primas por resultados",
-    "earningsObjective": "Objetivo de temporada",
-    "earningsTotal": "Total"
+    "none": "No tienes ningún contrato de patrocinio activo.",
+    "total": "Total esta temporada",
+    "guaranteed": "Garantizado",
+    "guaranteedBoardBonus": "Incluye el plus de la junta de +{pct} %",
+    "guaranteedBoardCut": "Incluye el recorte de la junta de -{pct} %",
+    "stages": "Etapas",
+    "stagesRidden": "{ridden} de {total} corridas",
+    "bonuses": "Bonificaciones",
+    "link": "Ver el acuerdo completo en Patrocinadores"
   },
   "income": {
-    "title": "Ingresos de patrocinio",
-    "meta": "{sponsor} · esta temporada",
-    "metaNoSponsor": "Esta temporada",
-    "loading": "Cargando los ingresos de patrocinio",
-    "errorTitle": "No se pudieron cargar tus ingresos de patrocinio",
-    "error": "No se ha perdido nada y tu saldo está a salvo. Inténtalo de nuevo.",
-    "retry": "Reintentar",
-    "totalLabel": "Total esta temporada",
-    "split": "Garantizado {guaranteed} · ganado además {earned}",
     "group": {
-      "fixed": {
-        "title": "Ingresos fijos",
-        "row": "Base de la temporada (garantía del contrato)"
-      },
       "raceDays": {
-        "title": "Etapas",
-        "row": "{raceName} · {days, plural, one {# etapa} other {# etapas}} a {rate} CZ$",
-        "unknownRace": "Carrera",
-        "showAll": "Mostrar las {count} carreras",
-        "showLess": "Mostrar menos"
+        "unknownRace": "Carrera"
       },
       "bonuses": {
-        "title": "Primas",
-        "stageWin": "Prima por victoria de etapa · {raceName}",
-        "podium": "Prima por podio · {raceName}",
-        "signing": "Prima de firma",
+        "capLine": "Tope de primas por resultado esta temporada: {used} de {limit} usados",
         "objective": "Prima por objetivo de temporada",
-        "generic": "Prima por resultado · {raceName}",
-        "capLine": "Tope de primas por resultado esta temporada: {used} de {limit} usados"
+        "signing": "Prima de firma"
       }
-    },
-    "footer": {
-      "full": "Por qué te pagan: tu contrato garantiza una base de temporada, paga por cada etapa en la que sale tu equipo y suma primas por victorias de etapa y podios.",
-      "noBonuses": "Por qué te pagan: tu contrato garantiza una base de temporada y paga por cada etapa en la que sale tu equipo."
-    },
-    "empty": {
-      "title": "Aún no hay ingresos de patrocinio",
-      "description": "Los ingresos aparecen aquí cuando se abona la base de tu temporada y tu equipo empieza a correr."
     }
   }
 }

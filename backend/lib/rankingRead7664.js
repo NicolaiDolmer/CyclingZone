@@ -130,10 +130,32 @@ export async function rankingReadSwitchOn(supabase, { now = Date.now } = {}) {
  * behandlet (database/2026-11-13-7664-ranking-shadow-read-ready.sql). Kun et
  * eksplicit `ready: true` taeller; en fejl kastes og giver matviews.
  */
-async function shadowRebuildFinished(supabase) {
-  const { data, error } = await supabase.rpc("get_ranking_shadow_read_ready", {});
+function shadowRebuildFinished({ data, error }) {
   if (error) throw new Error(error.message);
   return data?.ready === true;
+}
+
+/**
+ * #9049: "genopbygning faerdig" og koe-alderen hentes samtidig (een rundtur i
+ * stedet for to efter hinanden). Koe-alderen bruges kun, naar genopbygningen er
+ * bekraeftet faerdig; ellers ignoreres dens svar og en eventuel fejl, praecis
+ * som da den slet ikke blev hentet.
+ * @returns {Promise<number|null>} koe-alder i sekunder, eller null = matviews
+ */
+async function shadowQueueAgeIfReady(supabase) {
+  const [ready, metrics] = await Promise.allSettled([
+    supabase.rpc("get_ranking_shadow_read_ready", {}),
+    supabase.rpc("get_ranking_shadow_metrics", {}),
+  ]);
+  if (ready.status === "rejected") throw ready.reason;
+  if (!shadowRebuildFinished(ready.value)) return null;
+  if (metrics.status === "rejected") throw metrics.reason;
+  const { data, error } = metrics.value;
+  if (error) throw new Error(error.message);
+  const age = data?.oldest_age_s;
+  const ageS = age === null || age === undefined ? 0 : Number(age);
+  if (!Number.isFinite(ageS) || ageS < 0) throw new Error("Invalid ranking shadow queue age");
+  return ageS;
 }
 
 /** @typedef {{ source: "legacy"|"shadow", currentAsOf: string|null }} RankingReadSource */
@@ -155,12 +177,8 @@ export async function resolveRankingReadSource(supabase, { now = Date.now, captu
   /** @type {RankingReadSource} */
   let value = LEGACY;
   try {
-    if (await rankingReadSwitchOn(supabase, { now }) && await shadowRebuildFinished(supabase)) {
-      const { data, error } = await supabase.rpc("get_ranking_shadow_metrics", {});
-      if (error) throw new Error(error.message);
-      const age = data?.oldest_age_s;
-      const ageS = age === null || age === undefined ? 0 : Number(age);
-      if (!Number.isFinite(ageS) || ageS < 0) throw new Error("Invalid ranking shadow queue age");
+    const ageS = await rankingReadSwitchOn(supabase, { now }) ? await shadowQueueAgeIfReady(supabase) : null;
+    if (ageS !== null) {
       if (ageS <= SHADOW_READ_MAX_LAG_S) {
         value = { source: "shadow", currentAsOf: new Date(now() - ageS * 1000).toISOString() };
       }

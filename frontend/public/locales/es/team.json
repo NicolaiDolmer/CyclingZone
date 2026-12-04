@@ -8,7 +8,7 @@
     "incomingCount": "+{count} entrantes",
     "outgoingCount": "-{count} salientes",
     "salaryPerSeasonTooltip": "Salario total que gana tu plantilla por temporada",
-    "divisionTooltip": "Tu nivel de liga. La División 1 es el nivel más alto y la División 4 el de entrada.",
+    "divisionTooltip": "Tu nivel de liga. La División 1 es el nivel más alto y la División 4 el más bajo.",
     "balanceTooltip": "CZ$ es la moneda del juego. La ganas jugando y no se puede comprar con dinero real.",
     "ownAuctionsLine": "{count, plural, one {# ciclista en subasta} other {# ciclistas en subasta}}",
     "stats": {
@@ -89,7 +89,7 @@
       "badges": "Estado",
       "age": "Edad",
       "popularity": "Popularidad",
-      "popularityTitle": "Popularidad entre los aficionados (0-100). La usa el objetivo de ciclista estrella del plan a 5 años de la directiva.",
+      "popularityTitle": "Popularidad entre los aficionados (0-100). La usa el objetivo de ciclistas estrella de la directiva.",
       "reputationLabel": "Reputación",
       "reputationTitle": "Reputación en carrera ganada. Es el número que lee la directiva para los ciclistas con perfil.",
       "contract": "Contrato",

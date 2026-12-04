@@ -1,15 +1,17 @@
 // #5643 (epik #4592, spor A4) · Hent et parkeret hold tilbage STRAKS ved tilmelding.
+// #8967 (ejer 1/12): placeringen følger nu bedste division + egne ryttere + 16-reglen
+// (comebackPlacement.pickReturningPool), ikke længere Global Rank.
 //
 // Før: "Tilmeld dig næste sæson" (POST /api/season/signup) satte kun
 // teams.next_season_signup_at, og holdet kom først tilbage ved næste sæsonskifte
 // (managerParking.runParkingSweep). Ejer-beslutning 24/9: et parkeret hold der melder
-// sig, er med igen med det samme, placeret efter Global Rank på en AI-plads, med
+// sig, er med igen med det samme, på en AI-plads (placering: se #8967 ovenfor), med
 // forholdsmæssig sponsor for resten af sæsonen. Spec: docs/drafts/spec-s4-struktur-
 // 2026-09-24.md afsnit A4.
 //
 // HVAD DENNE FIL GØR
 //   1. Kræver at holdet er parkeret (parked_at != null) og at der er en aktiv sæson.
-//   2. Rang → division → pulje (comebackPlacement.js, ren).
+//   2. Bedste division + egne ryttere → pulje (returningPlacement.js → comebackPlacement.js, ren).
 //   3. Flytter holdet: league_division_id, division, parked_at = null,
 //      next_season_signup_at = null, comeback_season_id = den aktive sæson,
 //      comeback_at = nu (#6811: træningens varige parkeringsgrænse). Opdateringen
@@ -27,7 +29,7 @@
 // comeback_season_id er markøren for spor A5 (ingen bestyrelsesdom i comeback-sæsonen).
 // Den læses ikke her ud over genoptagelses-grenen nedenfor.
 
-import { resolveComebackRank, tierForGlobalRank, pickComebackPool } from "./comebackPlacement.js";
+import { resolveReturningPlacement } from "./returningPlacement.js";
 import { proRataShare, proRataAmount, ensureMidSeasonSponsor } from "./midSeasonSponsor.js";
 import { getActiveContract } from "./sponsorContractsService.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
@@ -37,8 +39,6 @@ import { reconcilePoolCalendarOnActivation } from "./tierCalendarMaterializer.js
 import { fillComebackSquad, readComebackSquadReceipt } from "./comebackSquad.js";
 import { isComebackSeason } from "./boardComeback.js";
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
-import { fetchAllRows } from "./supabasePagination.js";
-import { withSeniorSquadScope } from "./squads.js";
 import { captureException } from "./sentry.js";
 import { ensureMandateForReturningTeam } from "./boardMandateEngine.js";
 import { YOUTH_POOL_SQUADS, YOUTH_GROUP_TIER, YOUTH_GROUP_SIZE, pickYouthGroupForNewTeam } from "./youthPoolAssignment.js";
@@ -67,51 +67,6 @@ export function seasonSponsorKeys(seasonId, teamId) {
     `sponsor:${teamId}:${seasonId}`,
     `midseason_sponsor:${seasonId}:${teamId}`,
   ];
-}
-
-// Kolonnerne pickComebackPool læser pr. hold.
-const PLACEMENT_TEAM_COLUMNS = "id, league_division_id, is_ai, is_bank, retired_at, pending_removal_at";
-
-async function loadRank(supabase, teamId) {
-  const { data: row, error } = await supabase
-    .from("global_rank_mv")
-    .select("team_id, global_rank, global_points")
-    .eq("team_id", teamId)
-    .maybeSingle();
-  if (error) throw new Error(`global_rank_mv: ${error.message}`);
-
-  const globalRank = row?.global_rank ?? null;
-  const globalPoints = row?.global_points ?? null;
-  let humansAbove = null;
-  // Kun når rangen mangler: tæl menneskehold med flere point (viewet er kun
-  // menneskehold, #2792). Ingen point → ingen tælling, holdet går til bunden.
-  if (globalRank == null && Number(globalPoints) > 0) {
-    const above = await fetchAllRows(() => supabase
-      .from("global_rank_mv")
-      .select("team_id")
-      .gt("global_points", Number(globalPoints))
-      .order("team_id", { ascending: true }));
-    humansAbove = above.length;
-  }
-  return {
-    globalRank,
-    globalPoints,
-    rank: resolveComebackRank({ globalRank, globalPoints, humansAbove }),
-  };
-}
-
-async function loadPlacementInputs(supabase) {
-  // select("*"): league_divisions.retired_at (spor A2) findes måske ikke i alle miljøer
-  // endnu; en manglende kolonne skal læses som "aktiv pulje". Kun seniorpuljer (#5517):
-  // et comeback lander aldrig i en ungdomspulje. pickComebackPool filtrerer også selv.
-  const { data: pools, error: poolsError } = await withSeniorSquadScope((senior) =>
-    senior(supabase.from("league_divisions").select("*")));
-  if (poolsError) throw new Error(`league_divisions: ${poolsError.message}`);
-  const teams = await fetchAllRows(() => supabase
-    .from("teams")
-    .select(PLACEMENT_TEAM_COLUMNS)
-    .order("id", { ascending: true }));
-  return { pools: pools || [], teams: teams.filter((t) => t.league_division_id != null) };
 }
 
 /**
@@ -340,9 +295,9 @@ async function paySponsorSafely({ supabase, team, season, deps, captureException
  *
  * @param {{ supabase: object, teamId: string, now?: Date, deps?: object }} args
  *   deps (tests): getActiveContractFn, ensureMidSeasonSponsorFn, creditFn,
- *   reconcileAiTeamsFn, reconcilePoolCalendarFn, captureExceptionFn
+ *   reconcileAiTeamsFn, reconcilePoolCalendarFn, captureExceptionFn, resolvePlacementFn
  * @returns {Promise<{ returned: boolean, alreadyReturned: boolean, teamId: string,
- *   seasonId: any, seasonNumber: number, rank: number|null, tier: number,
+ *   seasonId: any, seasonNumber: number, tier: number,
  *   division: number, leagueDivisionId: any, poolLabel: string|null,
  *   placementReason: string|null, sponsor: object, followUp: object }>}
  * @throws {ComebackError} team_not_found (404), not_parked (409),
@@ -359,6 +314,7 @@ export async function returnParkedTeam({ supabase, teamId, now = new Date(), dep
     ensureReturningMandateFn = ensureMandateForReturningTeam,
     fillComebackSquadFn = fillComebackSquad,
     readComebackSquadReceiptFn = readComebackSquadReceipt,
+    resolvePlacementFn = resolveReturningPlacement,
     ...sponsorDeps
   } = deps;
 
@@ -393,7 +349,6 @@ export async function returnParkedTeam({ supabase, teamId, now = new Date(), dep
         teamId: team.id,
         seasonId: season.id,
         seasonNumber: season.number,
-        rank: null,
         tier: Number(team.division),
         division: Number(team.division),
         leagueDivisionId: team.league_division_id,
@@ -407,10 +362,8 @@ export async function returnParkedTeam({ supabase, teamId, now = new Date(), dep
     throw new ComebackError("not_parked", 409);
   }
 
-  const { rank } = await loadRank(supabase, team.id);
-  const tier = tierForGlobalRank(rank);
-  const { pools, teams } = await loadPlacementInputs(supabase);
-  const placement = pickComebackPool({ tier, pools, teams });
+  // #8967: egne ryttere tælles FØR opfyldningen med starterryttere nedenfor.
+  const placement = await resolvePlacementFn({ supabase, teamId: team.id, seasonNumber: season.number, clearSignup: true });
   if (!placement) throw new ComebackError("no_pool_available", 409);
 
   const squad = await fillComebackSquadFn({
@@ -439,7 +392,7 @@ export async function returnParkedTeam({ supabase, teamId, now = new Date(), dep
   await ensureReturningMandateFn(supabase, { teamId: team.id, seasonNumber: season.number, now, captureExceptionFn });
 
   console.log(
-    `[comeback] hold ${team.id} tilbage i division ${placement.tier} (pulje ${placement.poolId}, ${placement.reason}) ${now.toISOString()}`,
+    `[comeback] hold ${team.id} tilbage i division ${placement.tier} (pulje ${placement.poolId}, ${placement.reason}, start ${placement.startTier}) ${now.toISOString()}`,
   );
 
   return {
@@ -448,8 +401,7 @@ export async function returnParkedTeam({ supabase, teamId, now = new Date(), dep
     teamId: team.id,
     seasonId: season.id,
     seasonNumber: season.number,
-    rank,
-    tier,
+    tier: placement.startTier,
     division: placement.tier,
     leagueDivisionId: placement.poolId,
     poolLabel: placement.label,

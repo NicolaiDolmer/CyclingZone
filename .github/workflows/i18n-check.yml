@@ -37,6 +37,10 @@ on:
       - 'scripts/i18n-check-terrain-coverage.test.mjs'
       - 'scripts/i18n-check-error-codes.mjs'
       - 'scripts/i18n-check-error-codes.test.mjs'
+      - 'scripts/i18n-check-icu-braces.mjs'
+      - 'scripts/i18n-check-icu-braces.test.mjs'
+      - 'scripts/i18n-check-plural-suffix.mjs'
+      - 'scripts/i18n-check-plural-suffix.test.mjs'
       - 'scripts/tone-check-em-dash.mjs'
       - 'scripts/tone-check-em-dash.test.mjs'
       - 'scripts/tone-check-terms.mjs'
@@ -94,6 +98,20 @@ jobs:
 
       - name: Run i18n key-parity gate (blocking for new languages, advisory for da)
         run: node scripts/i18n-check-key-parity.mjs
+
+      # #9128: i18next-icu interpolerer ikke {{x}} og slaar ikke _one/_other op;
+      # begge fejl viser en raa noegle eller klamme for spilleren.
+      - name: Test i18n ICU-brace guard
+        run: node --test scripts/i18n-check-icu-braces.test.mjs
+
+      - name: Run i18n ICU-brace guard
+        run: node scripts/i18n-check-icu-braces.mjs
+
+      - name: Test i18n plural-suffix guard
+        run: node --test scripts/i18n-check-plural-suffix.test.mjs
+
+      - name: Run i18n plural-suffix guard
+        run: node scripts/i18n-check-plural-suffix.mjs
 
   delta-pending:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false

@@ -385,22 +385,22 @@
     },
     "boardMandateOpened": {
       "title": "La direction a convoqué l'assemblée annuelle",
-      "message": "Ta direction a proposé le mandat de la saison prochaine. Prends le temps qu'il te faut. Tu recevras un rappel avant que la direction signe d'elle-même.",
-      "messageWithChairman": "{chairman} a proposé ton mandat pour la saison {season}. Tu as {days} jours avant que la direction signe d'elle-même.",
-      "messageNoChairman": "Ta direction a proposé ton mandat pour la saison {season}. Tu as {days} jours avant que la direction signe d'elle-même."
+      "message": "Ta direction a proposé le plan de la direction pour la saison prochaine. Prends le temps qu'il te faut. Tu recevras un rappel avant que la direction signe d'elle-même.",
+      "messageWithChairman": "{chairman} a proposé ton plan de la direction pour la saison {season}. Tu as {days} jours avant que la direction signe d'elle-même.",
+      "messageNoChairman": "Ta direction a proposé ton plan de la direction pour la saison {season}. Tu as {days} jours avant que la direction signe d'elle-même."
     },
     "boardMandateT3Reminder": {
-      "title": "La direction attend ton mandat annuel",
-      "message": "Il te reste {daysLeft} jours pour négocier ton mandat annuel. Si tu n'agis pas, la direction signera pour toi."
+      "title": "La direction attend ton plan de la direction",
+      "message": "Il te reste {daysLeft} jours pour négocier ton plan de la direction. Si tu n'agis pas, la direction signera pour toi."
     },
     "boardMandateT1Reminder": {
-      "title": "Dernière chance : signe ton mandat annuel",
+      "title": "Dernière chance : signe ton plan de la direction",
       "messageSingle": "La direction signe d'elle-même dans {daysLeft} jour. Ouvre l'assemblée annuelle maintenant.",
       "messageMulti": "La direction signe d'elle-même dans {daysLeft} jours. Ouvre l'assemblée annuelle maintenant."
     },
     "boardMandateAutoAccepted": {
-      "title": "La direction a signé ton mandat annuel pour toi",
-      "message": "Tu n'as pas signé ton mandat annuel à temps. La direction a gardé les objectifs proposés et a signé en ton nom. Tu peux encore demander des changements une fois la saison lancée."
+      "title": "La direction a signé ton plan de la direction pour toi",
+      "message": "Tu n'as pas signé ton plan de la direction à temps. La direction a gardé les objectifs proposés et a signé en ton nom. Tu peux encore demander des changements une fois la saison lancée."
     },
     "autoBidPlaced": {
       "title": "Enchère automatique placée",
@@ -756,6 +756,13 @@
     "contractReleasedSummary": {
       "title": "Coureurs libérés : contrats expirés",
       "message": "Ces coureurs sont devenus libres après l'expiration de leur contrat à la fin de la saison {season}. Consulte tes contrats restants dans Mon équipe.\n{contractRiders}"
+    },
+    "communityIdea": {
+      "revisionTitle": "Consulte la version révisée de ton idée",
+      "votingTitle": "Ton idée est ouverte au vote",
+      "plannedTitle": "Une idée de joueur est prévue",
+      "liveTitle": "Une idée de joueur est disponible",
+      "archivedTitle": "Ton idée a été archivée"
     }
   },
   "error": {

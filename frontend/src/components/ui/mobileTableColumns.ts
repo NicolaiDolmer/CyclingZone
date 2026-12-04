@@ -21,6 +21,10 @@
 //   fold    → tekst-meta (nation, alder, …) der folder ind i navnecellens
 //             underlinje som hidtil. Ikke en chip — den er allerede synlig.
 //   resten  → "swappable": chip-rækkens kolonner.
+//   mobileLead   → (#9065) smal kolonne FORAN navnet (nationens flag). Altid synlig.
+//   mobilePinned → (#9065) altid synlig efter navnet (alder, status); ingen chip.
+//   Antallet af byttepladser er MOBILE_COLUMN_COUNT, medmindre tabellen sætter
+//   sit eget (`mobileColumnCount`), fordi faste kolonner også skal have plads.
 
 export const MOBILE_COLUMN_COUNT = 3;
 
@@ -29,11 +33,22 @@ export type MobileColumnLike = {
   sticky?: boolean;
   fold?: boolean;
   numeric?: boolean;
+  /** #9065: smal kolonne FORAN navnet på mobil (fx nationens flag). Altid synlig, ingen chip. */
+  mobileLead?: boolean;
+  /** #9065: altid synlig efter navnet på mobil (fx alder, status). Tæller ikke med i byttepladserne. */
+  mobilePinned?: boolean;
+  /** #9065: orden på mobil (lavest først); uden den gælder kolonnens plads i arrayet. */
+  mobileOrder?: number;
 };
 
-/** Kolonnerne spilleren kan bytte imellem på mobil (alt der ikke er navn/fold). */
+/** Kolonnerne spilleren kan bytte imellem på mobil (alt der ikke er navn/fold/fast). */
 export function mobileSwappableColumns<T extends MobileColumnLike>(columns: readonly T[]): T[] {
-  return columns.filter((c) => !c.sticky && !c.fold);
+  return columns.filter((c) => !c.sticky && !c.fold && !c.mobileLead && !c.mobilePinned);
+}
+
+/** #9065: kolonner der står foran navnet på mobil (lead). */
+export function mobileLeadColumns<T extends MobileColumnLike>(columns: readonly T[]): T[] {
+  return columns.filter((c) => !c.sticky && c.mobileLead);
 }
 
 /**
@@ -45,13 +60,14 @@ export function mobileSwappableColumns<T extends MobileColumnLike>(columns: read
  */
 export function defaultMobileColumnKeys(
   columns: readonly MobileColumnLike[],
-  mobileDefaults?: readonly string[] | null
+  mobileDefaults?: readonly string[] | null,
+  count: number = MOBILE_COLUMN_COUNT
 ): string[] {
   const swappable = mobileSwappableColumns(columns);
   const valid = new Set(swappable.map((c) => c.key));
   const picked: string[] = [];
   const add = (key: string) => {
-    if (valid.has(key) && !picked.includes(key) && picked.length < MOBILE_COLUMN_COUNT) picked.push(key);
+    if (valid.has(key) && !picked.includes(key) && picked.length < count) picked.push(key);
   };
 
   for (const key of mobileDefaults ?? []) add(key);
@@ -69,19 +85,20 @@ export function defaultMobileColumnKeys(
 export function normalizeMobileColumnKeys(
   stored: unknown,
   columns: readonly MobileColumnLike[],
-  mobileDefaults?: readonly string[] | null
+  mobileDefaults?: readonly string[] | null,
+  count: number = MOBILE_COLUMN_COUNT
 ): string[] {
   const valid = new Set(mobileSwappableColumns(columns).map((c) => c.key));
   const keys: string[] = [];
   if (Array.isArray(stored)) {
     for (const key of stored) {
-      if (typeof key === "string" && valid.has(key) && !keys.includes(key) && keys.length < MOBILE_COLUMN_COUNT) {
+      if (typeof key === "string" && valid.has(key) && !keys.includes(key) && keys.length < count) {
         keys.push(key);
       }
     }
   }
-  for (const key of defaultMobileColumnKeys(columns, mobileDefaults)) {
-    if (!keys.includes(key) && keys.length < MOBILE_COLUMN_COUNT) keys.push(key);
+  for (const key of defaultMobileColumnKeys(columns, mobileDefaults, count)) {
+    if (!keys.includes(key) && keys.length < count) keys.push(key);
   }
   return keys;
 }
@@ -92,10 +109,10 @@ export function normalizeMobileColumnKeys(
  * først at skulle fravælge noget. Tryk på en allerede valgt kolonne gør intet —
  * standarden er tre kolonner, ikke "op til tre".
  */
-export function swapMobileColumn(current: readonly string[], nextKey: string): string[] {
+export function swapMobileColumn(current: readonly string[], nextKey: string, count: number = MOBILE_COLUMN_COUNT): string[] {
   if (current.includes(nextKey)) return [...current];
   const next = [...current, nextKey];
-  return next.length > MOBILE_COLUMN_COUNT ? next.slice(next.length - MOBILE_COLUMN_COUNT) : next;
+  return next.length > count ? next.slice(next.length - count) : next;
 }
 
 /**
@@ -136,12 +153,20 @@ export function applyMobileChipOrder<T extends MobileColumnLike>(
   return out;
 }
 
-/** Visningsorden = desktopens kolonneorden (D-047: sortering og orden som desktop). */
+/**
+ * Visningsorden = desktopens kolonneorden (D-047: sortering og orden som desktop).
+ * #9065: faste kolonner (`mobilePinned`) står altid med, og `mobileOrder` kan
+ * flytte en kolonne frem på mobil uden at ændre desktop (alder før rating).
+ */
 export function orderMobileColumns<T extends MobileColumnLike>(
   columns: readonly T[],
   selected: readonly string[]
 ): T[] {
-  return mobileSwappableColumns(columns).filter((c) => selected.includes(c.key));
+  const index = new Map(columns.map((c, i) => [c.key, i]));
+  const rank = (c: T) => c.mobileOrder ?? index.get(c.key) ?? 0;
+  return columns
+    .filter((c) => !c.sticky && !c.mobileLead && (c.mobilePinned || (!c.fold && selected.includes(c.key))))
+    .sort((a, b) => rank(a) - rank(b));
 }
 
 /**
@@ -158,7 +183,8 @@ export function orderMobileColumns<T extends MobileColumnLike>(
  */
 export function mobileColumnsSignature(columns: readonly MobileColumnLike[]): string {
   let hash = 0x811c9dc5;
-  const source = columns.map((c) => `${c.sticky ? "!" : c.fold ? "~" : ""}${c.key}`).join("|");
+  const role = (c: MobileColumnLike) => (c.sticky ? "!" : c.mobileLead ? "^" : c.mobilePinned ? "=" : c.fold ? "~" : "");
+  const source = columns.map((c) => `${role(c)}${c.key}`).join("|");
   for (let i = 0; i < source.length; i += 1) {
     hash ^= source.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193) >>> 0;
@@ -183,15 +209,16 @@ function storage(): StorageLike | null {
 
 export function readMobileColumnKeys(
   columns: readonly MobileColumnLike[],
-  mobileDefaults?: readonly string[] | null
+  mobileDefaults?: readonly string[] | null,
+  count: number = MOBILE_COLUMN_COUNT
 ): string[] {
   const key = mobileColumnsStorageKey(columns);
   const store = key ? storage() : null;
-  if (!store) return normalizeMobileColumnKeys(null, columns, mobileDefaults);
+  if (!store) return normalizeMobileColumnKeys(null, columns, mobileDefaults, count);
   try {
-    return normalizeMobileColumnKeys(JSON.parse(store.getItem(key as string) ?? "null"), columns, mobileDefaults);
+    return normalizeMobileColumnKeys(JSON.parse(store.getItem(key as string) ?? "null"), columns, mobileDefaults, count);
   } catch {
-    return normalizeMobileColumnKeys(null, columns, mobileDefaults);
+    return normalizeMobileColumnKeys(null, columns, mobileDefaults, count);
   }
 }
 
