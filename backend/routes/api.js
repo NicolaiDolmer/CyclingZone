@@ -7979,7 +7979,8 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
     }
     if (noRoom) return res.status(400).json({ error: "No room for another rider", errorCode: "squad_full_bid", maxRiders: noRoom.maxRiders });
     // #6181 PR 5: taendt kraever startbuddet penge (worst case) OG plads, ikke kun en advarsel.
-    const startGate = await auctionStartCommitmentResponse6181(supabase, { teamId: initialBidderId, teamState, price });
+    const startGate = await auctionStartCommitmentResponse6181(supabase, { teamId: initialBidderId, teamState, price,
+      youthSeatAvailable: Boolean(openingYouthRoom && openingYouthRoom.used < openingYouthRoom.max) });
     if (startGate) return res.status(startGate.status).json(startGate.body);
     const proxiesByAuctionId = await fetchOwnProxiesByAuctionId(
       supabase,

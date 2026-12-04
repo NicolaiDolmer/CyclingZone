@@ -9,9 +9,11 @@
 -- 23 seniors leading 7 auctions on free juniors was blocked on the 8th bid
 -- although its junior squad had room.
 --
--- Idempotent. Rollback: re-run the two function bodies from
--- 2026-11-24-8034-club-roster-cap.sql and DROP FUNCTION
--- public.auction_market_youth_squad_9158(uuid).
+-- Idempotent. Rollback: re-run the two 8034 function bodies from
+-- 2026-11-24-8034-club-roster-cap.sql and the three #6181/#2176 bodies
+-- (market_bid_issue_6181, market_bid_issue_scoped_2176,
+-- market_commitment_6181_start_gate) as captured from prod 4/12, then DROP the
+-- three *_9158 functions.
 BEGIN;
 SET LOCAL lock_timeout = '3s';
 
@@ -136,5 +138,136 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.enforce_club_opening_bid_cap_8034() FROM PUBLIC, anon, authenticated;
+
+-- #9158: the money-and-seat gate from #6181/#2176 checks the senior seat
+-- before the reservation trigger above runs, so it must know the fallback
+-- too. A human club may take a youth seat when the rider has a youth squad
+-- with room and the club is under 60; the reservation trigger then reserves
+-- that seat under the same club lock. AI and bank teams keep the senior rule.
+CREATE OR REPLACE FUNCTION public.market_youth_seat_available_9158(
+  p_team uuid, p_rider uuid, p_exclude_auction uuid DEFAULT NULL
+) RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = ''
+AS $$
+  SELECT coalesce(
+    s.squad IS NOT NULL
+    AND EXISTS (
+      SELECT 1 FROM public.teams t
+      WHERE t.id = p_team AND NOT coalesce(t.is_ai, false) AND NOT coalesce(t.is_bank, false)
+    )
+    AND (SELECT count(*) FROM public.riders r
+         WHERE (r.team_id = p_team OR r.pending_team_id = p_team)
+           AND coalesce(r.squad, 'senior') = s.squad AND r.is_retired IS NOT TRUE)
+        + public.auction_reserved_places_8034(p_team, s.squad, p_exclude_auction) < 30
+    AND (SELECT count(*) FROM public.riders r
+         WHERE (r.team_id = p_team OR r.pending_team_id = p_team) AND r.is_retired IS NOT TRUE)
+        + public.auction_reserved_places_8034(p_team, NULL, p_exclude_auction) < 60,
+    false)
+  FROM (SELECT public.auction_market_youth_squad_9158(p_rider) AS squad) s;
+$$;
+
+REVOKE ALL ON FUNCTION public.market_youth_seat_available_9158(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.market_youth_seat_available_9158(uuid, uuid, uuid) TO service_role;
+
+-- The rider of an existing normal auction, NULL for a youth auction or an
+-- auction row that does not exist yet (the start gate passes it itself).
+CREATE OR REPLACE FUNCTION public.market_auction_youth_seat_9158(p_team uuid, p_auction uuid)
+RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = ''
+AS $$
+  SELECT public.market_youth_seat_available_9158(p_team, (
+    SELECT a.rider_id FROM public.auctions a
+    WHERE a.id = p_auction AND NOT coalesce(a.is_youth, false)
+  ), p_auction);
+$$;
+
+REVOKE ALL ON FUNCTION public.market_auction_youth_seat_9158(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.market_auction_youth_seat_9158(uuid, uuid) TO service_role;
+
+-- Same bodies as in prod (#6181 / #2176). Only the squad_full branch changes.
+CREATE OR REPLACE FUNCTION public.market_bid_issue_6181(p_team_id uuid, p_auction_id uuid, p_amount bigint, p_seat boolean DEFAULT true)
+RETURNS text
+LANGUAGE plpgsql
+STABLE
+SET search_path TO 'public', 'pg_catalog'
+AS $function$
+DECLARE
+  v_balance bigint;
+BEGIN
+  SELECT balance INTO v_balance FROM public.teams WHERE id = p_team_id;
+  IF NOT FOUND THEN
+    RETURN 'insufficient_available_balance';
+  END IF;
+  IF coalesce(v_balance, 0) - public.team_market_commitment(p_team_id, p_auction_id) < coalesce(p_amount, 0) THEN
+    RETURN 'insufficient_available_balance';
+  END IF;
+  IF p_seat AND public.team_seat_commitment(p_team_id, p_auction_id) + 1 > public.market_squad_max()
+     AND NOT public.market_auction_youth_seat_9158(p_team_id, p_auction_id) THEN
+    RETURN 'squad_full';
+  END IF;
+  RETURN NULL;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.market_bid_issue_scoped_2176(p_team_id uuid, p_auction_id uuid, p_amount bigint, p_seat boolean DEFAULT true, p_origin text DEFAULT NULL::text)
+RETURNS text
+LANGUAGE plpgsql
+STABLE
+SET search_path TO 'public', 'pg_catalog'
+AS $function$
+DECLARE
+  v_balance bigint;
+BEGIN
+  IF public.market_beta_mode_2176() AND NOT public.market_scope_2176(p_team_id,p_auction_id,p_origin) THEN RETURN NULL; END IF;
+  SELECT balance INTO v_balance FROM public.teams WHERE id = p_team_id;
+  IF NOT FOUND THEN
+    RETURN 'insufficient_available_balance';
+  END IF;
+  IF coalesce(v_balance, 0) - public.team_market_commitment(p_team_id, p_auction_id) < coalesce(p_amount, 0) THEN
+    RETURN 'insufficient_available_balance';
+  END IF;
+  IF p_seat AND public.team_seat_commitment(p_team_id, p_auction_id) + 1 > public.market_squad_max()
+     AND NOT public.market_auction_youth_seat_9158(p_team_id, p_auction_id) THEN
+    RETURN 'squad_full';
+  END IF;
+  RETURN NULL;
+END;
+$function$;
+
+-- The start gate runs BEFORE INSERT, so the auction row is not readable yet:
+-- skip the senior seat check here when the opening bidder has a youth seat.
+CREATE OR REPLACE FUNCTION public.market_commitment_6181_start_gate()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_catalog'
+AS $function$
+DECLARE
+  v_issue text;
+BEGIN
+  IF NEW.current_bidder_id IS NULL OR coalesce(NEW.status, 'active') NOT IN ('active', 'extended') THEN
+    RETURN NEW;
+  END IF;
+  IF NOT public.market_transport_2176() THEN
+    RETURN NEW;
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.current_bidder_id::text, 0));
+  v_issue := public.market_bid_issue_scoped_2176(
+    NEW.current_bidder_id,
+    NEW.id,
+    coalesce(NEW.current_price, 0),
+    NOT coalesce(NEW.is_youth, false)
+      AND NOT public.market_youth_seat_available_9158(NEW.current_bidder_id, NEW.rider_id, NEW.id),
+    NEW.origin
+  );
+  IF v_issue IS NOT NULL THEN
+    RAISE EXCEPTION 'market_gate_6181:%', v_issue USING ERRCODE = 'P0001';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
 
 COMMIT;
