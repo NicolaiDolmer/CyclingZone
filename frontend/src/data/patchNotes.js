@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.577",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider profile",
+      "area": "interface",
+      "en": {
+        "title": "A rider's whole career on the History tab",
+        "body": "The History tab on a rider now starts with his career path: every team he has ridden for, when and how he got there. New rows show his first team when he came through an academy (with the signing fee), academy promotions, releases, retirement and free agent signings. A youth rider who never moved no longer shows an empty history. Riders taken from teams that broke the Financial Fair Play rules say so. Fixed: a rider bought at auction as a free agent showed the seller as Unknown."
+      },
+      "da": {
+        "title": "Hele rytterens karriere på fanen Historik",
+        "body": "Fanen Historik på en rytter starter nu med hans karrierevej: hvert hold, han har kørt for, hvornår og hvordan han kom dertil. Nye rækker viser hans første hold, når han kom fra et akademi (med signeringsgebyret), oprykninger i akademiet, frigivelser, karrierestop og kontrakter som fri agent. En ungdomsrytter, der aldrig har skiftet hold, står ikke længere med en tom historik. Ryttere, der blev taget fra hold, som brød reglerne for Financial Fair Play, siger det. Rettet: en rytter købt på auktion som fri agent viste sælgeren som Ukendt."
+      },
+      "refs": [
+        9117
+      ]
+    }
+  ]
+},
+{
   "version": "7.576",
   "date": "2026-12-04",
   "changes": [
