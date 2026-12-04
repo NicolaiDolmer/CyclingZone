@@ -95,6 +95,7 @@
     "commercial": "Directeur commercial"
   },
   "staff": {
+    "dialogTitle": { "training": "Staff · centre d'entraînement", "scouting": "Staff · réseau de détection", "medical": "Staff · département médical", "academy": "Staff · extension de l'académie", "commercial": "Staff · département commercial" },
     "none": "Aucun staff recruté",
     "locked": "Verrouillé : construis d'abord le palier 1",
     "hired": "Recruté",

@@ -95,6 +95,7 @@
     "commercial": "Kommerciel direktør"
   },
   "staff": {
+    "dialogTitle": { "training": "Stab · træningscenter", "scouting": "Stab · spejdernetværk", "medical": "Stab · medicinsk afdeling", "academy": "Stab · akademi-udvidelse", "commercial": "Stab · kommerciel afdeling" },
     "none": "Ingen staff ansat",
     "locked": "Låst: byg tier 1 først",
     "hired": "Ansat",

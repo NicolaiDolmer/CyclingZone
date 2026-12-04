@@ -95,6 +95,7 @@
     "commercial": "Commercieel directeur"
   },
   "staff": {
+    "dialogTitle": { "training": "Staf · trainingscentrum", "scouting": "Staf · scoutingnetwerk", "medical": "Staf · medische afdeling", "academy": "Staf · academie-uitbreiding", "commercial": "Staf · commerciële afdeling" },
     "none": "Geen staf aangenomen",
     "locked": "Vergrendeld: bouw eerst niveau 1",
     "hired": "Aangenomen",

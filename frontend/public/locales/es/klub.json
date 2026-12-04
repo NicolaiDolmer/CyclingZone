@@ -95,6 +95,7 @@
     "commercial": "Director comercial"
   },
   "staff": {
+    "dialogTitle": { "training": "Personal técnico · centro de entrenamiento", "scouting": "Personal técnico · red de ojeo", "medical": "Personal técnico · departamento médico", "academy": "Personal técnico · ampliación de la academia", "commercial": "Personal técnico · departamento comercial" },
     "none": "Sin personal contratado",
     "locked": "Bloqueado: construye primero el nivel 1",
     "hired": "Contratado",

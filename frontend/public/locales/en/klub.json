@@ -95,6 +95,7 @@
     "commercial": "Commercial Director"
   },
   "staff": {
+    "dialogTitle": { "training": "Staff · training center", "scouting": "Staff · scouting network", "medical": "Staff · medical department", "academy": "Staff · academy expansion", "commercial": "Staff · commercial department" },
     "none": "No staff hired",
     "locked": "Locked: build tier 1 first",
     "hired": "Hired",

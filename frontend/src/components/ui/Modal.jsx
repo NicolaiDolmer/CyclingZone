@@ -4,10 +4,14 @@ import Portal from "./Portal.jsx";
 import { panelClass, backdropClass } from "./modalStyles.js";
 import { XIcon } from "./icons/index.jsx";
 
+// TASTE P4 (#3854): Bebas er standard for bagudkompatibilitet; dialoger med
+// sentence case-titel sender `titleClassName` (fx StaffPanel).
+const DEFAULT_TITLE_CLASS = "font-display text-2xl leading-none tracking-[.01em] text-cz-1";
+
 // Presentational dialog-overflade. Genbruges af Modal (i portal) + kitchen-sink
 // (statisk preview). Sætter IKKE selv role/aria-modal — det gør Modal paa ref'en.
 export const DialogSurface = forwardRef(function DialogSurface(
-  { title, titleId, description, footer, size = "md", onClose, closeLabel = "Close", className = "", children, ...rest },
+  { title, titleId, titleClassName = DEFAULT_TITLE_CLASS, description, footer, size = "md", onClose, closeLabel = "Close", className = "", children, ...rest },
   ref
 ) {
   return (
@@ -25,7 +29,7 @@ export const DialogSurface = forwardRef(function DialogSurface(
       {(title || description) && (
         <div className="border-b border-cz-border px-6 py-4 pe-12">
           {title && (
-            <h2 id={titleId} className="font-display text-2xl leading-none tracking-[.01em] text-cz-1">
+            <h2 id={titleId} className={titleClassName}>
               {title}
             </h2>
           )}
@@ -44,6 +48,7 @@ export default function Modal({
   open,
   onClose,
   title,
+  titleClassName,
   description,
   footer,
   size = "md",
@@ -69,6 +74,7 @@ export default function Modal({
           aria-labelledby={ariaLabelledby ?? (title ? titleId : undefined)}
           title={title}
           titleId={titleId}
+          titleClassName={titleClassName}
           description={description}
           footer={footer}
           size={size}
