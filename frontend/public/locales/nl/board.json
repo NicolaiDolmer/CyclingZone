@@ -1921,7 +1921,22 @@
       },
       "chairmanQuoteFixture": "Wij zien de richting. Houd de loonkosten eerlijk, dan volgen de resultaten.",
       "chairmanContextFixture": "na de zondagse beoordeling",
-      "dnaExplainer": "Het club-DNA bepaalt wie er in het bestuur zit en hoe zij je doelen wegen."
+      "dnaExplainer": "Het club-DNA bepaalt wie er in het bestuur zit en hoe zij je doelen wegen.",
+      "moodShort": {
+        "positive": "Tevreden",
+        "negative": "Ontevreden"
+      },
+      "moodReason": {
+        "line": "{mood}: {reason}",
+        "milestoneMissed": "{goal} is niet gehaald",
+        "milestoneAchieved": "{goal} is gehaald",
+        "goalBehind": "{goal} raakt achter",
+        "goalAhead": "{goal} gaat vooruit",
+        "youthResults": {
+          "negative": "zwakke jeugdresultaten",
+          "positive": "sterke jeugdresultaten"
+        }
+      }
     },
     "member": {
       "viewHint": "Lid bekijken",

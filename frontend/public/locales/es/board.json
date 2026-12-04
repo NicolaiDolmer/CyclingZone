@@ -1921,7 +1921,22 @@
       },
       "chairmanQuoteFixture": "Vemos el rumbo. Mantén honesta la masa salarial y los resultados llegarán.",
       "chairmanContextFixture": "tras la revisión del domingo",
-      "dnaExplainer": "El ADN del club decide quién se sienta en la directiva y cómo pondera tus objetivos."
+      "dnaExplainer": "El ADN del club decide quién se sienta en la directiva y cómo pondera tus objetivos.",
+      "moodShort": {
+        "positive": "Satisfecho",
+        "negative": "Insatisfecho"
+      },
+      "moodReason": {
+        "line": "{mood}: {reason}",
+        "milestoneMissed": "{goal} no se logró",
+        "milestoneAchieved": "{goal} se logró",
+        "goalBehind": "{goal} se está quedando atrás",
+        "goalAhead": "{goal} avanza",
+        "youthResults": {
+          "negative": "resultados juveniles flojos",
+          "positive": "buenos resultados juveniles"
+        }
+      }
     },
     "member": {
       "viewHint": "Ver miembro",

@@ -1921,7 +1921,22 @@
       },
       "chairmanQuoteFixture": "We see the direction. Keep the wage bill honest and the results will follow.",
       "chairmanContextFixture": "after the Sunday review",
-      "dnaExplainer": "Club DNA decides who sits on the board and how they weight your targets."
+      "dnaExplainer": "Club DNA decides who sits on the board and how they weight your targets.",
+      "moodShort": {
+        "positive": "Satisfied",
+        "negative": "Dissatisfied"
+      },
+      "moodReason": {
+        "line": "{mood}: {reason}",
+        "milestoneMissed": "{goal} was not reached",
+        "milestoneAchieved": "{goal} was reached",
+        "goalBehind": "{goal} is falling behind",
+        "goalAhead": "{goal} is moving ahead",
+        "youthResults": {
+          "negative": "weak youth results",
+          "positive": "strong youth results"
+        }
+      }
     },
     "member": {
       "viewHint": "View member",

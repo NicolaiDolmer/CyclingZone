@@ -1921,7 +1921,22 @@
       },
       "chairmanQuoteFixture": "Nous voyons le cap. Garde une masse salariale honnête et les résultats suivront.",
       "chairmanContextFixture": "après la revue du dimanche",
-      "dnaExplainer": "L'ADN du club décide qui siège à la direction et comment ils pondèrent tes objectifs."
+      "dnaExplainer": "L'ADN du club décide qui siège à la direction et comment ils pondèrent tes objectifs.",
+      "moodShort": {
+        "positive": "Satisfait",
+        "negative": "Insatisfait"
+      },
+      "moodReason": {
+        "line": "{mood} : {reason}",
+        "milestoneMissed": "{goal} n'a pas été atteint",
+        "milestoneAchieved": "{goal} a été atteint",
+        "goalBehind": "{goal} prend du retard",
+        "goalAhead": "{goal} progresse",
+        "youthResults": {
+          "negative": "résultats jeunes faibles",
+          "positive": "bons résultats jeunes"
+        }
+      }
     },
     "member": {
       "viewHint": "Voir le membre",

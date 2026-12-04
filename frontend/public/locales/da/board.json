@@ -1921,7 +1921,22 @@
       },
       "chairmanQuoteFixture": "Vi ser retningen. Hold lønbudgettet ærligt, så følger resultaterne med.",
       "chairmanContextFixture": "efter søndagens gennemgang",
-      "dnaExplainer": "Klub-DNA'et bestemmer hvem der sidder i bestyrelsen, og hvordan de vægter dine mål."
+      "dnaExplainer": "Klub-DNA'et bestemmer hvem der sidder i bestyrelsen, og hvordan de vægter dine mål.",
+      "moodShort": {
+        "positive": "Tilfreds",
+        "negative": "Utilfreds"
+      },
+      "moodReason": {
+        "line": "{mood}: {reason}",
+        "milestoneMissed": "{goal} blev ikke nået",
+        "milestoneAchieved": "{goal} blev nået",
+        "goalBehind": "{goal} er kommet bagud",
+        "goalAhead": "{goal} går fremad",
+        "youthResults": {
+          "negative": "svage ungdomsresultater",
+          "positive": "stærke ungdomsresultater"
+        }
+      }
     },
     "member": {
       "viewHint": "Se medlem",
