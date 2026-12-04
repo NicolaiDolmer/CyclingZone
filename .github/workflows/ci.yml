@@ -1311,10 +1311,10 @@ jobs:
           node scripts/check-workflow-draft-skip.mjs
           node --test scripts/check-workflow-draft-skip.test.mjs
 
-      # Ejer 5/12 (loesning A): dependabot-auto-merge bestiller selv EN `@codex review`
-      # pr. HEAD og venter fail-closed. Testen koerer trinnets egen bash med falsk gh.
-      - name: Test Dependabot Codex-bestilling
-        run: node --test scripts/dependabot-auto-merge-codex.test.mjs
+      # Ejer 5/12 (plan B, #9188): lockfil-only dev patch-bumps springer AI-review over;
+      # klassifikationen er fail-closed. Testen koerer trinnets egen bash med falsk gh.
+      - name: Test Dependabot dev-lockfil-klassifikation (#9188)
+        run: node --test scripts/dependabot-auto-merge-devlock.test.mjs
 
   migration-idempotency:
     needs: patch-notes-mode

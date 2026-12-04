@@ -54,7 +54,7 @@ jobs:
     # menneske der saetter en label.
     if: github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - name: Fetch Dependabot metadata
         id: metadata
@@ -154,8 +154,67 @@ jobs:
           echo "frontend-smoke is still running after 15 min; leaving PR open for manual follow-up."
           exit 1
 
+      # Plan B (ejer 5/12, #9188): Codex reviewer ikke en PR som Dependabot har aabnet, og
+      # svarer heller ikke paa en `@codex review` fra github-actions[bot] (probe #9186). Saa
+      # AI-review-trinnet timede altid ud. Lockfil-only patch-bumps af development-
+      # afhaengigheder springer derfor AI-reviewet over. Alt andet er uaendret fail-closed.
+      # Klassifikationen er selv fail-closed: kun en fuldt bevist dev-lockfil-patch giver
+      # skip=true. Enhver fejl, ukendt fil eller tvivl giver skip=false (= kraev AI-review).
+      # Bevis: (1) Dependabot-metadata siger semver-patch, (2) PR'en roerer kun
+      # package-lock.json-filer, (3) HVER aendret post i lockfilens "packages" er dev: true
+      # foer og efter, og (4) versionen aendrer sig kun i patch-delen (major.minor ens).
+      - name: Classify lockfile-only dev patch (patch only)
+        id: devlock
+        if: steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -uo pipefail
+          classify() {
+            local head base files f tmp verdict
+            head=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json headRefOid --jq .headRefOid) || return 1
+            base=$(gh api "repos/${{ github.repository }}/compare/${{ github.event.pull_request.base.ref }}...$head" --jq .merge_base_commit.sha) || return 1
+            [ -n "$head" ] && [ -n "$base" ] || return 1
+            files=$(gh api "repos/${{ github.repository }}/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename') || return 1
+            [ -n "$files" ] || return 1
+            tmp=$(mktemp -d) || return 1
+            while IFS= read -r f; do
+              case "$f" in
+                package-lock.json|*/package-lock.json) ;;
+                *) echo "Not lockfile-only ($f); AI review required."; return 1 ;;
+              esac
+              gh api -H "Accept: application/vnd.github.raw" "repos/${{ github.repository }}/contents/$f?ref=$base" > "$tmp/base.json" || return 1
+              gh api -H "Accept: application/vnd.github.raw" "repos/${{ github.repository }}/contents/$f?ref=$head" > "$tmp/head.json" || return 1
+              verdict=$(jq -n -r --slurpfile b "$tmp/base.json" --slurpfile h "$tmp/head.json" '
+                ($b[0].packages) as $B | ($h[0].packages) as $H
+                | if ($B | type) != "object" or ($H | type) != "object" then "no-packages"
+                  else ([($B + $H) | keys[] | select($B[.] != $H[.])]) as $changed
+                  | if ($changed | length) == 0 then "no-change"
+                    elif ([$changed[] | {b: $B[.], h: $H[.]}
+                           | (.h == null or .h.dev == true)
+                             and (.b == null or .b.dev == true)
+                             and (if .b != null and .h != null
+                                  then ((.b.version | split(".")[0:2]) == (.h.version | split(".")[0:2]))
+                                  else true end)] | all)
+                    then "dev-patch" else "not-dev-patch" end
+                  end') || return 1
+              echo "$f: $verdict"
+              [ "$verdict" = "dev-patch" ] || return 1
+            done <<< "$files"
+            return 0
+          }
+          if classify; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Lockfile-only dev patch bump: advisory AI review is skipped (plan B, #9188)."
+            gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "ℹ️ **AI-review sprunget over**: kun package-lock.json er ændret, og alle ændrede pakker er development-afhængigheder med patch-bump (plan B, #9188). Required checks og \`frontend-smoke\` gælder stadig." || true
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "Not a proven lockfile-only dev patch bump: AI review stays required."
+          fi
+
       - name: Wait for advisory AI review if present (patch/minor)
-        if: steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        if: (steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor') && steps.devlock.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -168,21 +227,13 @@ jobs:
           fi
 
           HEAD_SHA=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json headRefOid --jq .headRefOid)
-          # Loesning A (ejer 5/12): Codex reviewer ikke af sig selv en PR som en bot har
-          # aabnet, saa uden en bestilling timede trinnet altid ud. Mangler Codex-state for
-          # HEAD, bestiller workflowet selv EN `@codex review` pr. HEAD. Bestillingen baerer
-          # en skjult markoer med HEAD-SHA'en; findes den allerede, bestilles der ikke igen.
-          REQUEST_MARKER="<!-- dependabot-auto-merge: codex-review-request sha=$HEAD_SHA -->"
-          REQUESTED=""
-          # 60 x 15s = 15 min: et bestilt Codex-review tager typisk 2-5 min, men kan staa i koe.
-          for _ in $(seq 1 60); do
+          for _ in $(seq 1 20); do
             REVIEW_JSON=$(gh api "repos/${{ github.repository }}/commits/$HEAD_SHA/check-runs?check_name=review" --jq '.check_runs[0] // empty')
             if [ -z "$REVIEW_JSON" ]; then
               # Ejer 16/10: CodeRabbit auto-review er slaaet fra; Codex er revieweren.
               # Fail-closed: kraev Codex' review-state for netop HEAD, faerdig og uden
               # uloeste fund. Mangler den, venter vi; efter loekken stopper auto-merge.
               CODEX_STATE=$(gh api "repos/${{ github.repository }}/issues/$PR_NUMBER/comments" --paginate --jq '[.[] | select(.user.login == "chatgpt-codex-connector[bot]") | .body | capture("codex-review-state:v1 (?<s>[{].*[}]) -->")? | .s] | last // empty' | tail -n 1)
-              C_SHA=""
               if [ -n "$CODEX_STATE" ]; then
                 C_SHA=$(echo "$CODEX_STATE" | jq -r '.code_review.commit_sha // ""')
                 C_STATUS=$(echo "$CODEX_STATE" | jq -r '.code_review.status // ""')
@@ -194,21 +245,6 @@ jobs:
                 echo "Codex review not clean yet (sha=$C_SHA status=$C_STATUS open=$C_OPEN); waiting."
               else
                 echo "No Codex review state yet; waiting."
-              fi
-              if [ "$C_SHA" != "$HEAD_SHA" ] && [ -z "$REQUESTED" ]; then
-                # Kun github-actions[bot]'s egne kommentarer taeller (repoet er offentligt).
-                # grep -c (ikke -q): -q lukker roeret tidligt, og under pipefail ville gh's
-                # SIGPIPE saa ligne "ingen bestilling" og give en dobbeltbestilling.
-                EXISTING=$(gh api "repos/${{ github.repository }}/issues/$PR_NUMBER/comments" --paginate --jq '.[] | select(.user.login == "github-actions[bot]") | .body' | grep -cF "$REQUEST_MARKER" || true)
-                if [ "${EXISTING:-0}" -gt 0 ]; then
-                  echo "Codex review already requested for $HEAD_SHA; not requesting again."
-                else
-                  gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "@codex review
-
-          $REQUEST_MARKER"
-                  echo "Requested Codex review for $HEAD_SHA."
-                fi
-                REQUESTED=1
               fi
               sleep 15
               continue
