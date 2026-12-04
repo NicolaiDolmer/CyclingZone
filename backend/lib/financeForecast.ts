@@ -542,7 +542,13 @@ export function computeFinanceForecast({
       // kører alle etaper. Informativt: ikke talt med i projected_net, fordi
       // etapepengene afhænger af deltagelse (sponsor_race_day er ikke modelleret).
       // "default" (ikke valgt endnu) giver null: UI'et beder spilleren vælge.
+      // En kontrakt der fortsætter ind i en senere sæson (start_season før
+      // target) beholder sin låste per_race_day_rate, og den sæsons etapetal
+      // kendes ikke her. Puljen fra kontraktens brøker ville så være et gæt, så
+      // linjen udelades (null) frem for at vise et forkert tal.
       sponsor_stage_pool: contractForSeason && sponsorSource !== "default"
+        && !(contractForSeason.start_season != null && Number.isInteger(seasonNumber)
+          && (contractForSeason.start_season as number) < (seasonNumber as number))
         ? (contractRaceDayPool as (c: ForecastContract) => number)(contractForSeason)
         : null,
       board_modifier: boardModifier,

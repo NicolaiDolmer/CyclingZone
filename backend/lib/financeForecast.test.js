@@ -1004,4 +1004,16 @@ test("#7928 Q13: sponsor_stage_pool = kontraktens etapepulje, null for default-a
   });
   assert.equal(unchosen.inputs.sponsor_source, "default");
   assert.equal(unchosen.inputs.sponsor_stage_pool, null);
+
+  // Codex P2 (#9146): en kontrakt der fortsaetter ind i target-saesonen har en
+  // laast per_race_day_rate og et ukendt etapetal dér, saa puljen udelades.
+  const continuing = computeFinanceForecast({
+    ...base,
+    activeContract: {
+      start_season: 6, expires_after_season: 8, guaranteed_base: 238_000,
+      guaranteed_fraction: 0.5, race_day_share: 0.58, per_race_day_rate: 4_000,
+    },
+  });
+  assert.equal(continuing.inputs.sponsor_source, "active");
+  assert.equal(continuing.inputs.sponsor_stage_pool, null);
 });
