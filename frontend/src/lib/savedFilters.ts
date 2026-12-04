@@ -175,7 +175,9 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
     const index = state.items.findIndex((f) => f.id === id);
     const removed = index >= 0 ? state.items[index] : null;
     setState({ ...state, items: state.items.filter((f) => f.id !== id) });
-    const res = await backend.remove(id).catch(() => null).finally(() => { deleting.delete(id); });
+    const res = await backend.remove(id).catch(() => null);
+    // #9139: et slettet id bliver i sættet, så et list-svar der krydser DELETE aldrig viser det igen.
+    if (!res?.ok) deleting.delete(id);
     if (state.userId !== userId) return false;
     if (!res?.ok) {
       // #9139: kun det slettede filter sættes tilbage; et filter gemt imens bliver stående.
