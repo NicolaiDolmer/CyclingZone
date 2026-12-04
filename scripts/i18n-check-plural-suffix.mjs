@@ -75,7 +75,7 @@ function runCheck() {
     for (const v of violations) console.error(`  ${v}`);
     console.error(
       "\nRegel: samle flertal i én ICU-noegle: `{count, plural, one {# rider} other {# riders}}`." +
-      "\nSe .claude/learnings/2026-12-04-i18next-icu-ignorerer-one-other.md.",
+      "\nSe .claude/learnings/2026-12-04-tactics-hero-assistant-raw-key.md.",
     );
     process.exitCode = 1;
     return;
