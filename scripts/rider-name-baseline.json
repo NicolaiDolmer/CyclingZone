@@ -50,6 +50,9 @@
   "frontend/src/components/race/v6/V6YourDay.tsx": {
     "riderlink": 1
   },
+  "frontend/src/components/SeasonHonours.jsx": {
+    "link": 2
+  },
   "frontend/src/components/squad/PromotionPendingPanel.tsx": {
     "riderlink": 1
   },

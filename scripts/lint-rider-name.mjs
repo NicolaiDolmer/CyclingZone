@@ -46,7 +46,8 @@ export const ALLOWED_FILES = new Set([
 export const PATTERNS = {
   riderlink: /<RiderLink\b/g,
   hovercard: /\bimport\s+RiderHoverCard\b|<RiderHoverCard\b/g,
-  link: /\b(?:to|href)=\{?\s*["'`]\/riders\//g,
+  // Også bag en betingelse på samme linje: to={id ? `/riders/${id}` : "#"} (Opus-review #9105).
+  link: /\b(?:to|href)=(?:\{[^}\n]*?)?["'`]\/riders\//g,
 };
 
 export function countPatterns(source) {
@@ -126,7 +127,12 @@ function main() {
     process.exit(1);
   }
   if (shrunk.length > 0) {
-    console.log(`✅ Rytternavn-vagt: ingen nye steder. ${shrunk.length} steder er migreret; kør --update-baseline for at låse fremskridtet.`);
+    // Stram ratchet (Opus-review #9105): et migreret sted skal låses i samme PR,
+    // ellers kan en senere PR stille et nyt i samme fil uden at blive fanget.
+    console.error("❌ Rytternavn-vagt: baselinen er højere end koden. Lås fremskridtet:");
+    for (const v of shrunk) console.error(`  ${v.file}: ${LABEL[v.key]} (${v.n}, baseline ${v.allowed})`);
+    console.error("Kør: node scripts/lint-rider-name.mjs --update-baseline");
+    process.exit(1);
   } else {
     console.log("✅ Rytternavn-vagt: ingen nye steder uden om RiderNameCell.");
   }

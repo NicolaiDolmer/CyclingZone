@@ -13,6 +13,11 @@ test("tæller direkte RiderLink, RiderHoverCard og egne profil-links", () => {
   assert.deepEqual(countPatterns(src), { riderlink: 1, hovercard: 1, link: 2 });
 });
 
+test("et profil-link bag en betingelse tælles også (Opus-review #9105)", () => {
+  assert.deepEqual(countPatterns('<Link to={id ? `/riders/${id}` : "#"}>x</Link>'), { link: 1 });
+  assert.deepEqual(countPatterns('<Link to={`/teams/${id}`}>x</Link>'), {});
+});
+
 test("rækkeklik via navigate og RiderNameCell tælles ikke", () => {
   const src = "onClick={() => navigate(`/riders/${r.id}`)}\n<RiderNameCell id={r.id} />";
   assert.deepEqual(countPatterns(src), {});
@@ -26,7 +31,7 @@ test("komponentens egne filer og tests springes over", () => {
   assert.equal(isScannedFile("frontend/src/pages/RidersPage.jsx"), true);
 });
 
-test("ny fil og flere steder end baseline er overtrædelser; færre er fremskridt", () => {
+test("ny fil og flere steder end baseline er overtrædelser; færre skal låses i baselinen", () => {
   const baseline = { "a.jsx": { riderlink: 2 } };
   const { violations, shrunk } = compare(baseline, { "a.jsx": { riderlink: 3 }, "b.jsx": { link: 1 } });
   assert.deepEqual(violations.map((v) => `${v.file}:${v.key}`), ["a.jsx:riderlink", "b.jsx:link"]);
