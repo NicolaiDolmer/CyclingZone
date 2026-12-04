@@ -142,10 +142,10 @@
       }
     },
     "mandate": {
-      "label": "El Mandato",
+      "label": "Plan de la directiva y visión",
       "whatMandate": {
-        "title": "Qué es el Mandato",
-        "text": "El Mandato es tu relación con la directiva reunida en un solo lugar. Una sola puntuación de confianza en lugar de tres números de satisfacción separados, un solo conjunto de objetivos para la temporada en curso y una visión del club con hitos más adelante. Todo vive en la página de la Directiva, bajo Sede del club, dividido en cuatro pestañas: Resumen, Mandato, Visión y Directiva. La directiva sigue sin poder despedirte, y sus consecuencias siguen siendo graduales y se anuncian antes de que muerdan."
+        "title": "Qué es el plan de la directiva",
+        "text": "El plan de la directiva es el conjunto de objetivos que la directiva fija para la temporada en curso. A su alrededor, la página de la Directiva reúne tu relación con la directiva: una sola puntuación de confianza en lugar de tres números de satisfacción separados y una visión del club con hitos más adelante. Todo vive en la página de la Directiva, bajo Sede del club, dividido en cuatro pestañas: Resumen, Plan de la directiva, Visión y Directiva. La directiva sigue sin poder despedirte, y sus consecuencias siguen siendo graduales y se anuncian antes de que muerdan."
       },
       "confidence": {
         "title": "La confianza sustituye a los tres números de satisfacción",
@@ -153,7 +153,7 @@
       },
       "annualMeeting": {
         "title": "La junta anual",
-        "text": "Una vez por temporada, en el cambio de temporada, la directiva te convoca y te propone el mandato para la temporada que viene. Es una única reunión a pantalla completa, y la forma más rápida de pasarla es aceptar la propuesta y firmar. Dos clics.",
+        "text": "Una vez por temporada, en el cambio de temporada, la directiva te convoca y te propone el plan de la directiva para la temporada que viene. Es una única reunión a pantalla completa, y la forma más rápida de pasarla es aceptar la propuesta y firmar. Dos clics.",
         "steps": [
           "Aparece un botón dorado en la página de la Directiva cuando la junta está lista. Antes de eso no hay botón, ni siquiera uno en gris.",
           "Primero eliges un enfoque. Cambiar el enfoque hace que la directiva reconstruya su propuesta en torno a él, y los ajustes que ya hubieras hecho se reinician.",
@@ -161,17 +161,17 @@
           "Tienes un número fijo de ajustes por junta, que se muestra arriba. Una directiva que confía en ti concede más y estira más en sus contraofertas.",
           "La directiva puede proponer un hito nuevo para la visión del club, con la temporada en la que debería alcanzarse. Acéptalo o recházalo.",
           "Tienes una solicitud por junta. Una negativa siempre vuelve con una contraoferta, nunca con un no rotundo.",
-          "Firma y el mandato queda activo para la temporada. Hasta que lo firmes, sigue siendo una propuesta. Después de firmar, la junta no lo cambia. Lo único que se puede añadir es una oferta de bonificación, y solo si tú mismo la aceptas.",
-          "Si nunca respondes, la directiva firma su propia propuesta por ti cuando se agota el plazo que se muestra arriba en la junta. Conservas el mandato, simplemente no lo moldeaste."
+          "Firma y el plan de la directiva queda activo para la temporada. Hasta que lo firmes, sigue siendo una propuesta. Después de firmar, la junta no lo cambia. Lo único que se puede añadir es una oferta de bonificación, y solo si tú mismo la aceptas.",
+          "Si nunca respondes, la directiva firma su propia propuesta por ti cuando se agota el plazo que se muestra arriba en la junta. Conservas el plan de la directiva, simplemente no lo moldeaste."
         ]
       },
       "bonusOffers": {
         "title": "Ofertas de bonus",
-        "text": "Cuando una temporada va bien, la directiva puede poner sobre la mesa una oferta de bonus: dinero que se abona ya en tu saldo, a cambio de un objetivo extra añadido al mandato de esta temporada. La oferta aparece como una franja en el mandato de la pestaña Resumen, y completa en la pestaña Mandato. Si la aceptas, el dinero se abona de inmediato, el objetivo extra cuenta desde el momento en que aceptas y se juzga al final de la temporada junto con el resto del mandato. Si la rechazas, desaparece. La directiva hace como máximo una oferta por temporada, y la tarjeta de la oferta indica la temporada a la que pertenece."
+        "text": "Cuando una temporada va bien, la directiva puede poner sobre la mesa una oferta de bonus: dinero que se abona ya en tu saldo, a cambio de un objetivo extra añadido al plan de la directiva de esta temporada. La oferta aparece como una franja en el plan de la directiva de la pestaña Resumen, y completa en la pestaña Plan de la directiva. Si la aceptas, el dinero se abona de inmediato, el objetivo extra cuenta desde el momento en que aceptas y se juzga al final de la temporada junto con el resto del plan de la directiva. Si la rechazas, desaparece. La directiva hace como máximo una oferta por temporada, y la tarjeta de la oferta indica la temporada a la que pertenece."
       },
       "clubDnaAndBoard": {
         "title": "El ADN del club y tus cinco miembros de la directiva",
-        "text": "El ADN del club es la primera elección que haces, entre cinco arquetipos, y da forma a todo el Mandato. Decide quién se sienta en tu directiva: tres de los cinco miembros con nombre encajan con tu ADN y con la identidad de tu equipo, dos son comodines que aportan contraste, y el que más encaja es el presidente. Inclina los objetivos que se te ofrecen hacia lo que le importa a ese ADN, y da nombre a la visión de tu club. Cada miembro es responsable de un área y lee tu temporada con su propia voz, por lo que el mismo resultado puede mover a un miembro y dejar frío a otro. Puedes cambiar tu ADN hasta que termine tu primera temporada, lo que sienta una directiva nueva; después queda bloqueado. La pestaña Directiva muestra a los cinco, su ánimo hacia ti y las actas con sus propias palabras."
+        "text": "El ADN del club es la primera elección que haces, entre cinco arquetipos, y da forma a toda tu relación con la directiva. Decide quién se sienta en tu directiva: tres de los cinco miembros con nombre encajan con tu ADN y con la identidad de tu equipo, dos son comodines que aportan contraste, y el que más encaja es el presidente. Inclina los objetivos que se te ofrecen hacia lo que le importa a ese ADN, y da nombre a la visión de tu club. Cada miembro es responsable de un área y lee tu temporada con su propia voz, por lo que el mismo resultado puede mover a un miembro y dejar frío a otro. Puedes cambiar tu ADN hasta que termine tu primera temporada, lo que sienta una directiva nueva; después queda bloqueado. La pestaña Directiva muestra a los cinco, su ánimo hacia ti y las actas con sus propias palabras."
       },
       "visionMilestones": {
         "title": "Cuándo cuentan los hitos de la visión",
@@ -2294,7 +2294,7 @@
     },
     "boardProfileRiders": {
       "q": "¿Qué ciclistas cuentan como las estrellas de mi equipo?",
-      "a": "Enumero por su nombre a todos los ciclistas que cumplen los requisitos bajo el perfil de estrella en la página de la Directiva. Si dice siete, es el número actual de los que cumplen, no una regla que elija a tus siete mejores ciclistas. Con la reputación activada, cuentan los ciclistas de las bandas Estrella y Leyenda, usando la misma reputación que se muestra en sus páginas de ciclista. Su antigua popularidad sigue siendo un suelo durante la transición. Ordena Mi equipo por reputación para compararlos. La lista cambia cuando cambia tu plantilla o su reputación. Un objetivo de ciclista estrella que ya acordaste conserva su medida original hasta que termine ese mandato, así que un objetivo más antiguo puede contar de forma distinta al perfil actual."
+      "a": "Enumero por su nombre a todos los ciclistas que cumplen los requisitos bajo el perfil de estrella en la página de la Directiva. Si dice siete, es el número actual de los que cumplen, no una regla que elija a tus siete mejores ciclistas. Con la reputación activada, cuentan los ciclistas de las bandas Estrella y Leyenda, usando la misma reputación que se muestra en sus páginas de ciclista. Su antigua popularidad sigue siendo un suelo durante la transición. Ordena Mi equipo por reputación para compararlos. La lista cambia cuando cambia tu plantilla o su reputación. Un objetivo de ciclista estrella que ya acordaste conserva su medida original hasta que termine ese plan de la directiva, así que un objetivo más antiguo puede contar de forma distinta al perfil actual."
     },
     "season1BaselineFaq": {
       "q": "¿Está disponible la directiva en la temporada 1?",

@@ -142,10 +142,10 @@
       }
     },
     "mandate": {
-      "label": "Het Mandaat",
+      "label": "Bestuursplan en visie",
       "whatMandate": {
-        "title": "Wat het Mandaat is",
-        "text": "Het Mandaat is je relatie met het bestuur op één plek. Eén vertrouwensscore in plaats van drie aparte tevredenheidsgetallen, één set doelen voor het seizoen waarin je zit, en een clubvisie met mijlpalen verder weg. Het staat allemaal op de pagina Bestuur onder Clubhuis, verdeeld over vier tabbladen: Overzicht, Mandaat, Visie en Bestuur. Het bestuur kan je nog steeds niet ontslaan, en de gevolgen blijven gradueel en worden aangekondigd voordat ze bijten."
+        "title": "Wat het bestuursplan is",
+        "text": "Het bestuursplan is de set doelen die het bestuur vastlegt voor het seizoen waarin je zit. Daaromheen brengt de pagina Bestuur je relatie met het bestuur samen: één vertrouwensscore in plaats van drie aparte tevredenheidsgetallen, en een clubvisie met mijlpalen verder weg. Het staat allemaal op de pagina Bestuur onder Clubhuis, verdeeld over vier tabbladen: Overzicht, Bestuursplan, Visie en Bestuur. Het bestuur kan je nog steeds niet ontslaan, en de gevolgen blijven gradueel en worden aangekondigd voordat ze bijten."
       },
       "confidence": {
         "title": "Vertrouwen vervangt de drie tevredenheidsgetallen",
@@ -153,7 +153,7 @@
       },
       "annualMeeting": {
         "title": "De jaarvergadering",
-        "text": "Eén keer per seizoen, bij de seizoenswissel, roept het bestuur je binnen en stelt het mandaat voor het komende seizoen voor. Het is één schermvullende vergadering, en de snelste weg erdoor is het voorstel accepteren en tekenen. Twee klikken.",
+        "text": "Eén keer per seizoen, bij de seizoenswissel, roept het bestuur je binnen en stelt het bestuursplan voor het komende seizoen voor. Het is één schermvullende vergadering, en de snelste weg erdoor is het voorstel accepteren en tekenen. Twee klikken.",
         "steps": [
           "Er verschijnt een gouden knop op de pagina Bestuur wanneer de vergadering klaar is. Daarvoor is er geen knop, ook geen grijze.",
           "Je kiest eerst een focus. Als je de focus wijzigt, bouwt het bestuur zijn voorstel eromheen opnieuw op, en aanpassingen die je al had gedaan beginnen opnieuw.",
@@ -161,17 +161,17 @@
           "Je krijgt per vergadering een vast aantal aanpassingen, bovenaan getoond. Een bestuur dat vertrouwen in je heeft, staat er meer toe en rekt in zijn tegenvoorstellen verder op.",
           "Het bestuur kan een nieuwe mijlpaal voor de clubvisie voorstellen, met het seizoen waarin hij moet worden bereikt. Accepteer of wijs af.",
           "Je krijgt één verzoek per vergadering. Een weigering komt altijd met een tegenvoorstel, nooit met een kaal nee.",
-          "Teken, en het mandaat is actief voor het seizoen. Zolang het niet getekend is, blijft het een voorstel. Na ondertekening verandert het bestuur het niet meer. Het enige dat nog kan worden toegevoegd is een bonusaanbod, en alleen als je het zelf accepteert.",
-          "Als je nooit antwoordt, tekent het bestuur zijn eigen voorstel voor je wanneer de deadline bovenaan de vergadering verloopt. Je houdt het mandaat, je hebt het alleen niet vormgegeven."
+          "Teken, en het bestuursplan is actief voor het seizoen. Zolang het niet getekend is, blijft het een voorstel. Na ondertekening verandert het bestuur het niet meer. Het enige dat nog kan worden toegevoegd is een bonusaanbod, en alleen als je het zelf accepteert.",
+          "Als je nooit antwoordt, tekent het bestuur zijn eigen voorstel voor je wanneer de deadline bovenaan de vergadering verloopt. Je houdt het bestuursplan, je hebt het alleen niet vormgegeven."
         ]
       },
       "bonusOffers": {
         "title": "Bonusaanbiedingen",
-        "text": "Wanneer een seizoen goed loopt, kan het bestuur een bonusaanbod op tafel leggen: geld dat nu op je saldo wordt gestort, in ruil voor één extra doel dat aan het mandaat van dit seizoen wordt toegevoegd. Het aanbod verschijnt als een strook op het mandaat in het tabblad Overzicht, en in zijn geheel in het tabblad Mandaat. Accepteer en het geld wordt direct bijgeschreven, het extra doel telt vanaf het moment dat je accepteert, en het wordt aan het eind van het seizoen samen met de rest van het mandaat beoordeeld. Wijs af en het is weg. Het bestuur doet per seizoen maximaal één aanbod, en de aanbiedingskaart noemt het seizoen waartoe hij behoort."
+        "text": "Wanneer een seizoen goed loopt, kan het bestuur een bonusaanbod op tafel leggen: geld dat nu op je saldo wordt gestort, in ruil voor één extra doel dat aan het bestuursplan van dit seizoen wordt toegevoegd. Het aanbod verschijnt als een strook op het bestuursplan in het tabblad Overzicht, en in zijn geheel in het tabblad Bestuursplan. Accepteer en het geld wordt direct bijgeschreven, het extra doel telt vanaf het moment dat je accepteert, en het wordt aan het eind van het seizoen samen met de rest van het bestuursplan beoordeeld. Wijs af en het is weg. Het bestuur doet per seizoen maximaal één aanbod, en de aanbiedingskaart noemt het seizoen waartoe hij behoort."
       },
       "clubDnaAndBoard": {
         "title": "Club-DNA en je vijf bestuursleden",
-        "text": "Club-DNA is de eerste keuze die je maakt, uit vijf archetypes, en het vormt het hele Mandaat. Het bepaalt wie er in je bestuur zit: drie van de vijf bestuursleden met een naam passen bij je DNA en de identiteit van je team, twee zijn wildcards die contrast brengen, en de beste match is voorzitter. Het laat de doelen die je worden aangeboden neigen naar waar dat DNA om geeft, en het geeft je clubvisie een naam. Elk lid beheert één gebied en leest je seizoen in zijn of haar eigen stem, daarom kan hetzelfde resultaat het ene lid raken en het andere koud laten. Je kunt je DNA wijzigen tot je eerste seizoen eindigt, wat een nieuw bestuur installeert; daarna ligt het vast. Het tabblad Bestuur toont alle vijf, hun stemming tegenover jou en de notulen in hun eigen woorden."
+        "text": "Club-DNA is de eerste keuze die je maakt, uit vijf archetypes, en het vormt je hele relatie met het bestuur. Het bepaalt wie er in je bestuur zit: drie van de vijf bestuursleden met een naam passen bij je DNA en de identiteit van je team, twee zijn wildcards die contrast brengen, en de beste match is voorzitter. Het laat de doelen die je worden aangeboden neigen naar waar dat DNA om geeft, en het geeft je clubvisie een naam. Elk lid beheert één gebied en leest je seizoen in zijn of haar eigen stem, daarom kan hetzelfde resultaat het ene lid raken en het andere koud laten. Je kunt je DNA wijzigen tot je eerste seizoen eindigt, wat een nieuw bestuur installeert; daarna ligt het vast. Het tabblad Bestuur toont alle vijf, hun stemming tegenover jou en de notulen in hun eigen woorden."
       },
       "visionMilestones": {
         "title": "Wanneer visiemijlpalen meetellen",
@@ -2294,7 +2294,7 @@
     },
     "boardProfileRiders": {
       "q": "Welke renners tellen als de sterren van mijn team?",
-      "a": "Ik noem elke renner die in aanmerking komt bij naam onder het sterrenprofiel op de pagina Bestuur. Als er zeven staat, is dat het huidige aantal dat in aanmerking komt, geen regel die je zeven beste renners kiest. Met reputatie ingeschakeld tellen renners in de banden Ster en Legende mee, met dezelfde reputatie die op hun rennerspagina's staat. Hun oude populariteit blijft tijdens de overgang een ondergrens. Sorteer Mijn team op reputatie om ze te vergelijken. De lijst verandert wanneer je selectie of de reputatie ervan verandert. Een sterrenrenner-doel dat je al hebt afgesproken, houdt zijn oorspronkelijke maatstaf tot dat mandaat eindigt, dus een ouder doel kan anders meetellen dan het huidige profiel."
+      "a": "Ik noem elke renner die in aanmerking komt bij naam onder het sterrenprofiel op de pagina Bestuur. Als er zeven staat, is dat het huidige aantal dat in aanmerking komt, geen regel die je zeven beste renners kiest. Met reputatie ingeschakeld tellen renners in de banden Ster en Legende mee, met dezelfde reputatie die op hun rennerspagina's staat. Hun oude populariteit blijft tijdens de overgang een ondergrens. Sorteer Mijn team op reputatie om ze te vergelijken. De lijst verandert wanneer je selectie of de reputatie ervan verandert. Een sterrenrenner-doel dat je al hebt afgesproken, houdt zijn oorspronkelijke maatstaf tot dat bestuursplan eindigt, dus een ouder doel kan anders meetellen dan het huidige profiel."
     },
     "season1BaselineFaq": {
       "q": "Is het bestuur beschikbaar in seizoen 1?",

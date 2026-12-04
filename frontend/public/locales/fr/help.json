@@ -142,10 +142,10 @@
       }
     },
     "mandate": {
-      "label": "Le Mandat",
+      "label": "Plan de la direction et vision",
       "whatMandate": {
-        "title": "Ce qu'est le Mandat",
-        "text": "Le Mandat, c'est ta relation avec la direction réunie au même endroit. Un seul score de confiance au lieu de trois chiffres de satisfaction séparés, un seul jeu d'objectifs pour la saison en cours, et une vision du club avec des étapes plus lointaines. Tout se trouve sur la page Direction sous Siège du club, réparti en quatre onglets : Aperçu, Mandat, Vision et Direction. La direction ne peut toujours pas te renvoyer, et ses conséquences restent graduelles et annoncées avant de mordre."
+        "title": "Ce qu'est le plan de la direction",
+        "text": "Le plan de la direction, ce sont les objectifs que la direction fixe pour la saison en cours. Autour de lui, la page Direction réunit ta relation avec la direction : un seul score de confiance au lieu de trois chiffres de satisfaction séparés, et une vision du club avec des étapes plus lointaines. Tout se trouve sur la page Direction sous Siège du club, réparti en quatre onglets : Aperçu, Plan de la direction, Vision et Direction. La direction ne peut toujours pas te renvoyer, et ses conséquences restent graduelles et annoncées avant de mordre."
       },
       "confidence": {
         "title": "La confiance remplace les trois chiffres de satisfaction",
@@ -153,7 +153,7 @@
       },
       "annualMeeting": {
         "title": "L'assemblée annuelle",
-        "text": "Une fois par saison, au changement de saison, la direction te convoque et te propose le mandat de la saison à venir. C'est une seule réunion en plein écran, et le chemin le plus rapide consiste à accepter la proposition et signer. Deux clics.",
+        "text": "Une fois par saison, au changement de saison, la direction te convoque et te propose le plan de la direction de la saison à venir. C'est une seule réunion en plein écran, et le chemin le plus rapide consiste à accepter la proposition et signer. Deux clics.",
         "steps": [
           "Un bouton doré apparaît sur la page Direction quand l'assemblée est prête. Avant, il n'y a pas de bouton, pas même grisé.",
           "Tu choisis d'abord un axe. Changer d'axe fait reconstruire la proposition de la direction autour de lui, et les ajustements que tu avais déjà faits repartent de zéro.",
@@ -161,17 +161,17 @@
           "Tu disposes d'un nombre fixe d'ajustements par assemblée, affiché en haut. Une direction qui a confiance en toi en accorde davantage et pousse plus loin ses contre-propositions.",
           "La direction peut proposer une nouvelle étape pour la vision du club, avec la saison où elle doit être atteinte. Accepte-la ou refuse-la.",
           "Tu as une demande par assemblée. Un refus revient toujours avec une contre-proposition, jamais un non sec.",
-          "Signez, et le mandat est actif pour la saison. Tant qu'il n'est pas signé, il reste une proposition. Une fois signé, le conseil ne le modifie plus. La seule chose qui peut s'ajouter est une offre de bonus, et seulement si vous l'acceptez vous-même.",
-          "Si tu ne réponds jamais, la direction signe sa propre proposition pour toi quand la date limite affichée en haut de l'assemblée arrive à échéance. Tu gardes le mandat, tu ne l'as simplement pas façonné."
+          "Signez, et le plan de la direction est actif pour la saison. Tant qu'il n'est pas signé, il reste une proposition. Une fois signé, le conseil ne le modifie plus. La seule chose qui peut s'ajouter est une offre de bonus, et seulement si vous l'acceptez vous-même.",
+          "Si tu ne réponds jamais, la direction signe sa propre proposition pour toi quand la date limite affichée en haut de l'assemblée arrive à échéance. Tu gardes le plan de la direction, tu ne l'as simplement pas façonné."
         ]
       },
       "bonusOffers": {
         "title": "Offres de prime",
-        "text": "Quand une saison se passe bien, la direction peut mettre une offre de prime sur la table : de l'argent versé sur ton solde tout de suite, en échange d'un objectif supplémentaire ajouté au mandat de cette saison. L'offre apparaît comme un bandeau sur le mandat dans l'onglet Aperçu, et en entier dans l'onglet Mandat. Accepte-la et l'argent est crédité immédiatement, l'objectif supplémentaire compte à partir du moment où tu acceptes, et il est jugé en fin de saison avec le reste du mandat. Refuse-la et elle disparaît. La direction fait au plus une offre par saison, et la carte de l'offre nomme la saison à laquelle elle appartient."
+        "text": "Quand une saison se passe bien, la direction peut mettre une offre de prime sur la table : de l'argent versé sur ton solde tout de suite, en échange d'un objectif supplémentaire ajouté au plan de la direction de cette saison. L'offre apparaît comme un bandeau sur le plan de la direction dans l'onglet Aperçu, et en entier dans l'onglet Plan de la direction. Accepte-la et l'argent est crédité immédiatement, l'objectif supplémentaire compte à partir du moment où tu acceptes, et il est jugé en fin de saison avec le reste du plan de la direction. Refuse-la et elle disparaît. La direction fait au plus une offre par saison, et la carte de l'offre nomme la saison à laquelle elle appartient."
       },
       "clubDnaAndBoard": {
         "title": "L'ADN du club et tes cinq membres de la direction",
-        "text": "L'ADN du club est le premier choix que tu fais, parmi cinq archétypes, et il façonne tout le Mandat. Il décide qui siège à ta direction : trois des cinq membres nommés correspondent à ton ADN et à l'identité de ton équipe, deux sont des jokers qui apportent du contraste, et le plus proche est président. Il oriente les objectifs qu'on te propose vers ce qui compte pour cet ADN, et il nomme la vision de ton club. Chaque membre porte un domaine et lit ta saison avec sa propre voix, c'est pourquoi le même résultat peut faire bouger un membre et en laisser un autre froid. Tu peux changer ton ADN jusqu'à la fin de ta première saison, ce qui installe une nouvelle direction ; après, il est verrouillé. L'onglet Direction montre les cinq, leur humeur à ton égard et les comptes rendus dans leurs propres mots."
+        "text": "L'ADN du club est le premier choix que tu fais, parmi cinq archétypes, et il façonne toute ta relation avec la direction. Il décide qui siège à ta direction : trois des cinq membres nommés correspondent à ton ADN et à l'identité de ton équipe, deux sont des jokers qui apportent du contraste, et le plus proche est président. Il oriente les objectifs qu'on te propose vers ce qui compte pour cet ADN, et il nomme la vision de ton club. Chaque membre porte un domaine et lit ta saison avec sa propre voix, c'est pourquoi le même résultat peut faire bouger un membre et en laisser un autre froid. Tu peux changer ton ADN jusqu'à la fin de ta première saison, ce qui installe une nouvelle direction ; après, il est verrouillé. L'onglet Direction montre les cinq, leur humeur à ton égard et les comptes rendus dans leurs propres mots."
       },
       "visionMilestones": {
         "title": "Quand les étapes de la vision comptent",
@@ -2294,7 +2294,7 @@
     },
     "boardProfileRiders": {
       "q": "Quels coureurs comptent comme les stars de mon équipe ?",
-      "a": "Je liste chaque coureur qui se qualifie par son nom sous le profil de star sur la page Direction. Si elle dit sept, c'est le nombre actuel de ceux qui se qualifient, pas une règle qui choisit tes sept meilleurs coureurs. Avec la réputation activée, les coureurs des tranches Star et Légende comptent, selon la même réputation que celle affichée sur leurs pages de coureur. Leur ancienne popularité reste un plancher pendant la transition. Trie Mon équipe par réputation pour les comparer. La liste change quand ton effectif ou sa réputation change. Un objectif de coureur star que tu as déjà convenu garde sa mesure d'origine jusqu'à la fin de ce mandat, un ancien objectif peut donc compter différemment du profil actuel."
+      "a": "Je liste chaque coureur qui se qualifie par son nom sous le profil de star sur la page Direction. Si elle dit sept, c'est le nombre actuel de ceux qui se qualifient, pas une règle qui choisit tes sept meilleurs coureurs. Avec la réputation activée, les coureurs des tranches Star et Légende comptent, selon la même réputation que celle affichée sur leurs pages de coureur. Leur ancienne popularité reste un plancher pendant la transition. Trie Mon équipe par réputation pour les comparer. La liste change quand ton effectif ou sa réputation change. Un objectif de coureur star que tu as déjà convenu garde sa mesure d'origine jusqu'à la fin de ce plan de la direction, un ancien objectif peut donc compter différemment du profil actuel."
     },
     "season1BaselineFaq": {
       "q": "La direction est-elle disponible en saison 1 ?",

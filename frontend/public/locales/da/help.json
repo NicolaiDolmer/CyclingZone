@@ -142,10 +142,10 @@
       }
     },
     "mandate": {
-      "label": "Mandatet",
+      "label": "Bestyrelsesplan og vision",
       "whatMandate": {
-        "title": "Hvad Mandatet er",
-        "text": "Mandatet er dit forhold til bestyrelsen samlet ét sted. Ét tillidstal i stedet for tre separate tilfredshedstal, ét sæt mål for den sæson du er i, og en klubvision af milepæle længere ude. Det hele bor på Bestyrelses-siden under Klubhus, delt op i fire faner: Overblik, Mandat, Vision og Bestyrelse. Bestyrelsen kan stadig ikke fyre dig, og konsekvenserne er stadig graduerede og varslede, før de bider."
+        "title": "Hvad bestyrelsesplanen er",
+        "text": "Bestyrelsesplanen er de mål, bestyrelsen sætter for den sæson, du er i. Omkring den samler Bestyrelse-siden dit forhold til bestyrelsen: ét tillidstal i stedet for tre separate tilfredshedstal og en klubvision af milepæle længere ude. Det hele bor på Bestyrelse-siden under Klubhus, delt op i fire faner: Overblik, Bestyrelsesplan, Vision og Bestyrelse. Bestyrelsen kan stadig ikke fyre dig, og konsekvenserne er stadig graduerede og varslede, før de bider."
       },
       "confidence": {
         "title": "Tillid erstatter de tre tilfredshedstal",
@@ -153,25 +153,25 @@
       },
       "annualMeeting": {
         "title": "Årsmødet",
-        "text": "Én gang pr. sæson, ved sæsonskiftet, kalder bestyrelsen dig ind og foreslår mandatet for den kommende sæson. Det er ét fuldskærmsmøde, og den hurtigste vej igennem er at acceptere forslaget og underskrive. To klik.",
+        "text": "Én gang pr. sæson, ved sæsonskiftet, kalder bestyrelsen dig ind og foreslår bestyrelsesplanen for den kommende sæson. Det er ét fuldskærmsmøde, og den hurtigste vej igennem er at acceptere forslaget og underskrive. To klik.",
         "steps": [
           "En guldknap dukker op på Bestyrelses-siden, når mødet er klar. Før det er der ingen knap, ikke en gråtonet en.",
           "Du vælger et fokus først. Skifter du fokus, bygger bestyrelsen sit forslag op omkring det på ny, og de justeringer du allerede havde lavet starter forfra.",
-          "Bestyrelsen foreslår 3 til 5 mål. Vælg Lettere, Behold eller Sværere. Sværere hæver målet. Bestyrelsen justerer sin tillid efter, hvordan du klarer hele mandatet.",
+          "Bestyrelsen foreslår 3 til 5 mål. Vælg Lettere, Behold eller Sværere. Sværere hæver målet. Bestyrelsen justerer sin tillid efter, hvordan du klarer hele bestyrelsesplanen.",
           "Du har et fast antal justeringer pr. møde, vist øverst. En bestyrelse med tillid til dig giver flere af dem og strækker sig længere i sine modtilbud.",
           "Bestyrelsen kan foreslå en ny milepæl til klubvisionen. Accepterer du den, stiger tilliden, hvis du når den inden udgangen af målsæsonen. Misser du den, falder tilliden én gang. Du kan også afvise.",
           "Du har én anmodning pr. møde. Et afslag kommer altid tilbage med et modtilbud, aldrig et rent nej.",
-          "Underskriv, og mandatet er aktivt for sæsonen. Indtil det er underskrevet, står det som et forslag. Efter underskrift ændrer bestyrelsen det ikke. Det eneste der kan komme til, er et bonustilbud, og kun hvis du selv siger ja.",
-          "Svarer du aldrig, underskriver bestyrelsen sit eget forslag for dig, når fristen øverst på mødet løber ud. Du får mandatet, du har bare ikke formet det."
+          "Underskriv, og bestyrelsesplanen er aktiv for sæsonen. Indtil den er underskrevet, står den som et forslag. Efter underskrift ændrer bestyrelsen den ikke. Det eneste der kan komme til, er et bonustilbud, og kun hvis du selv siger ja.",
+          "Svarer du aldrig, underskriver bestyrelsen sit eget forslag for dig, når fristen øverst på mødet løber ud. Du får bestyrelsesplanen, du har bare ikke formet den."
         ]
       },
       "bonusOffers": {
         "title": "Bonustilbud",
-        "text": "Går sæsonen godt, kan bestyrelsen lægge et bonustilbud på bordet: penge ind på din konto nu, mod ét ekstra mål lagt til sæsonens mandat. Tilbuddet vises som en stribe på mandatet i Overblik-fanen og i fuld længde i Mandat-fanen. Accepterer du, sættes pengene ind med det samme, det ekstra mål tæller fra det øjeblik du accepterer, og det gøres op ved sæsonens slutning sammen med resten af mandatet. Afviser du, er det væk. Bestyrelsen giver højst ét tilbud pr. sæson, og tilbudskortet nævner den sæson det hører til."
+        "text": "Går sæsonen godt, kan bestyrelsen lægge et bonustilbud på bordet: penge ind på din konto nu, mod ét ekstra mål lagt til sæsonens bestyrelsesplan. Tilbuddet vises som en stribe på bestyrelsesplanen i Overblik-fanen og i fuld længde i Bestyrelsesplan-fanen. Accepterer du, sættes pengene ind med det samme, det ekstra mål tæller fra det øjeblik du accepterer, og det gøres op ved sæsonens slutning sammen med resten af bestyrelsesplanen. Afviser du, er det væk. Bestyrelsen giver højst ét tilbud pr. sæson, og tilbudskortet nævner den sæson det hører til."
       },
       "clubDnaAndBoard": {
         "title": "Klub-DNA og dine fem bestyrelsesmedlemmer",
-        "text": "Klub-DNA er det første valg du træffer, blandt fem arketyper, og det former hele Mandatet. Det afgør, hvem der sidder i din bestyrelse: tre af de fem navngivne medlemmer matcher dit DNA og dit holds identitet, to er wildcards, der giver kontrast, og den tætteste match er formand. Det hælder de mål du bliver tilbudt mod det, dit DNA går op i, og det giver din klubvision navn. Hvert medlem ejer ét område og læser din sæson med sin egen stemme, og derfor kan det samme resultat røre ét medlem og lade et andet være uberørt. Du kan skifte dit DNA, indtil din første sæson slutter, hvilket sætter en ny bestyrelse i lokalet; derefter er det låst. Bestyrelses-fanen viser alle fem, deres stemning over for dig og referatet i deres egne ord."
+        "text": "Klub-DNA er det første valg du træffer, blandt fem arketyper, og det former hele dit forhold til bestyrelsen. Det afgør, hvem der sidder i din bestyrelse: tre af de fem navngivne medlemmer matcher dit DNA og dit holds identitet, to er wildcards, der giver kontrast, og den tætteste match er formand. Det hælder de mål du bliver tilbudt mod det, dit DNA går op i, og det giver din klubvision navn. Hvert medlem ejer ét område og læser din sæson med sin egen stemme, og derfor kan det samme resultat røre ét medlem og lade et andet være uberørt. Du kan skifte dit DNA, indtil din første sæson slutter, hvilket sætter en ny bestyrelse i lokalet; derefter er det låst. Bestyrelses-fanen viser alle fem, deres stemning over for dig og referatet i deres egne ord."
       },
       "visionMilestones": {
         "title": "Hvornår visionens milepæle tæller",
@@ -2294,7 +2294,7 @@
     },
     "boardProfileRiders": {
       "q": "Hvilke ryttere tæller som mit holds stjerner?",
-      "a": "Jeg viser alle de ryttere, der tæller, ved navn under stjerneprofilen på Bestyrelse. Står der syv, er det det aktuelle antal, der opfylder kravet, ikke en regel om at vælge dine syv bedste ryttere. Når omdømme er aktivt, tæller ryttere i båndene Stjerne og Legende med, ud fra det samme omdømme som på ryttersiderne. Den gamle popularitet er stadig et gulv i overgangen. Sortér Mit hold efter omdømme for at sammenligne dem. Listen ændrer sig, når truppen eller dens omdømme ændrer sig. Et mål om stjerneryttere, du allerede har aftalt, beholder sin oprindelige måling, til mandatet slutter, så et ældre mål kan tælle anderledes end den aktuelle profil."
+      "a": "Jeg viser alle de ryttere, der tæller, ved navn under stjerneprofilen på Bestyrelse. Står der syv, er det det aktuelle antal, der opfylder kravet, ikke en regel om at vælge dine syv bedste ryttere. Når omdømme er aktivt, tæller ryttere i båndene Stjerne og Legende med, ud fra det samme omdømme som på ryttersiderne. Den gamle popularitet er stadig et gulv i overgangen. Sortér Mit hold efter omdømme for at sammenligne dem. Listen ændrer sig, når truppen eller dens omdømme ændrer sig. Et mål om stjerneryttere, du allerede har aftalt, beholder sin oprindelige måling, til bestyrelsesplanen slutter, så et ældre mål kan tælle anderledes end den aktuelle profil."
     },
     "season1BaselineFaq": {
       "q": "Er bestyrelsen tilgængelig i sæson 1?",
