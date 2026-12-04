@@ -461,7 +461,7 @@ function AuctionRow({ auction, myTeamId, myBalance, reservedBalance, seniorCount
             <BidRoomBlockNotice reason={bidRoom.reason} squad={bidRoom.academySquad} max={bidRoom.academyMax} t={t} />
           ) : (
           <div className="flex flex-col gap-0.5">
-            {auction.is_youth && bidRoom.destination && (
+            {bidRoom.destination && (auction.is_youth || bidRoom.destination === "academy") && (
               <BidDestinationHint destination={bidRoom.destination} squad={bidRoom.academySquad} t={t} />
             )}
             {/* #228 v2: input + Byd + autobud på ÉN vandret linje. Kolonnen er
@@ -804,7 +804,7 @@ function AuctionCard({ auction, myTeamId, myBalance, reservedBalance, seniorCoun
             <BidRoomBlockNotice reason={bidRoom.reason} squad={bidRoom.academySquad} max={bidRoom.academyMax} t={t} />
           ) : (
           <div className="flex flex-col gap-1">
-            {auction.is_youth && bidRoom.destination && (
+            {bidRoom.destination && (auction.is_youth || bidRoom.destination === "academy") && (
               <BidDestinationHint destination={bidRoom.destination} squad={bidRoom.academySquad} t={t} />
             )}
             {/* #228: autobud-knappen/-badget flyttet vandret til højre for bud-

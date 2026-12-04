@@ -1736,7 +1736,7 @@
       },
       "academySize": {
         "title": "Academy size (per team)",
-        "text": "Each squad can hold up to {squadCap} riders and your club can have up to {clubRiderCap} in total. New bids and purchases require room in an eligible squad. At the club limit, sell or release a rider before adding another. You can swap one rider for one if no squad gets bigger, even when a squad is already over its limit. A swap that makes a squad bigger requires room in that squad. To move a rider already at your club, you need a free place in the destination squad. Automatic promotions can go over a squad limit. You can still race, train and sell riders."
+        "text": "Each squad can hold up to {squadCap} riders and your club can have up to {clubRiderCap} in total. New bids and purchases require room in an eligible squad. A rider you buy at auction joins your senior squad when it has room. If it is full and he is young enough for your U23 or junior team, he joins that team instead. At the club limit, sell or release a rider before adding another. You can swap one rider for one if no squad gets bigger, even when a squad is already over its limit. A swap that makes a squad bigger requires room in that squad. To move a rider already at your club, you need a free place in the destination squad. Automatic promotions can go over a squad limit. You can still race, train and sell riders."
       },
       "dailyTrainingBoost": {
         "title": "Daily training in the academy",

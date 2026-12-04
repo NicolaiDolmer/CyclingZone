@@ -14,7 +14,7 @@
 // ikke replikerer. Vi deaktiverer derfor kun ved "bogstaveligt fuld" (count >= cap)
 // for at undgå at over-blokere; reservations-edge-cases fanges af backend-fejlen.
 
-import { academyTargetSquad, isSquadFull, SQUAD_CAPS } from "./squadCaps.ts";
+import { academyTargetSquad, isSquadFull, marketYouthSquad, SQUAD_CAPS } from "./squadCaps.ts";
 
 export const SENIOR_CAP = 30; // squad_limits.max, alle divisioner (backend MARKET_SQUAD_LIMITS)
 
@@ -28,11 +28,14 @@ export const SENIOR_CAP = 30; // squad_limits.max, alle divisioner (backend MARK
 export function computeBidRoom({ isYouth, seniorCount, academySquadCounts = null, birthdate = null, seasonYear = null }) {
   const seniorFull = Number.isFinite(seniorCount) && seniorCount >= SENIOR_CAP;
 
-  if (!isYouth) {
+  // #9158: a young rider on the normal market has the same youth fallback
+  // when the senior squad is full. Season age 23+ or unknown has none.
+  const marketSquad = isYouth ? null : marketYouthSquad(birthdate, seasonYear);
+  if (!isYouth && !marketSquad) {
     return seniorFull ? { blocked: true, reason: "senior_full" } : { blocked: false };
   }
 
-  const academySquad = academyTargetSquad(birthdate, seasonYear);
+  const academySquad = isYouth ? academyTargetSquad(birthdate, seasonYear) : marketSquad;
   const academyMax = academySquad ? SQUAD_CAPS[academySquad] : null;
   const academyFull = isSquadFull(academySquad, academySquadCounts);
 

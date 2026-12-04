@@ -1,0 +1,128 @@
+// #9158: a normal-market lead on a young rider reserves a seat in his youth
+// squad when the senior squad is full, instead of refusing the bid. Runs the
+// real migration SQL against PGlite.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { marketYouthLandingSquad } from "./auctionFinalization.js";
+import { youthSquadPatch } from "./squads.js";
+
+const id = (n) => "00000000-0000-0000-0000-" + String(n).padStart(12, "0");
+const team = id(1);
+const sql = (name) => readFile(new URL("../../database/" + name, import.meta.url), "utf8");
+
+function definition(source, name) {
+  const start = source.indexOf("CREATE OR REPLACE FUNCTION public." + name + "(");
+  assert.ok(start >= 0, name);
+  const end = source.indexOf("$$;", source.indexOf("$$", source.indexOf("AS $$", start) + 5));
+  return source.slice(start, end + 3);
+}
+
+async function setup(t) {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`
+    CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+    CREATE TABLE public.teams(id uuid PRIMARY KEY, is_ai boolean DEFAULT false, is_bank boolean DEFAULT false);
+    CREATE TABLE public.seasons(id uuid PRIMARY KEY, status text, number integer);
+    CREATE TABLE public.riders(id uuid PRIMARY KEY, team_id uuid, pending_team_id uuid, squad text,
+      is_academy boolean DEFAULT false, is_retired boolean DEFAULT false, birthdate date);
+    CREATE TABLE public.auctions(id uuid PRIMARY KEY, rider_id uuid, current_bidder_id uuid, status text,
+      is_youth boolean DEFAULT false, reservation_squad text, created_at timestamptz DEFAULT now());
+  `);
+  const base = await sql("2026-11-24-8034-club-roster-cap.sql");
+  for (const name of ["auction_youth_squad_8034", "auction_effective_reservation_squad_8034", "auction_reserved_places_8034"]) {
+    await db.exec(definition(base, name));
+  }
+  const migration = await sql("2026-12-04-9158-market-youth-reservation.sql");
+  await db.exec(migration);
+  await db.exec(migration); // idempotent
+  await db.exec(`
+    CREATE TRIGGER enforce_club_opening_bid_cap_8034
+    BEFORE INSERT OR UPDATE OF current_bidder_id, status, reservation_squad ON public.auctions
+    FOR EACH ROW WHEN (NEW.current_bidder_id IS NOT NULL AND NEW.status IN ('active', 'extended'))
+    EXECUTE FUNCTION public.enforce_club_opening_bid_cap_8034();
+  `);
+  // Season 6 = reference year 2031: born 2014 -> season age 17 (junior),
+  // 2010 -> 21 (U23), 2005 -> 26 (no youth squad).
+  await db.query("INSERT INTO public.seasons VALUES ($1, 'active', 6)", [id(900)]);
+  await db.query("INSERT INTO public.teams(id) VALUES ($1)", [team]);
+  return db;
+}
+
+async function seed(db, { senior, junior = 0, u23 = 0 }) {
+  await db.query(`INSERT INTO public.riders(id, team_id, squad) SELECT gen_random_uuid(), $1, 'senior' FROM generate_series(1, $2::int)`, [team, senior]);
+  await db.query(`INSERT INTO public.riders(id, team_id, squad, is_academy) SELECT gen_random_uuid(), $1, 'junior', true FROM generate_series(1, $2::int)`, [team, junior]);
+  await db.query(`INSERT INTO public.riders(id, team_id, squad, is_academy) SELECT gen_random_uuid(), $1, 'u23', true FROM generate_series(1, $2::int)`, [team, u23]);
+}
+
+async function lead(db, n, birthdate) {
+  await db.query("INSERT INTO public.riders(id, squad, birthdate) VALUES ($1, 'junior', $2)", [id(100 + n), birthdate]);
+  await db.query("INSERT INTO public.auctions(id, rider_id, current_bidder_id, status) VALUES ($1, $2, $3, 'active')",
+    [id(200 + n), id(100 + n), team]);
+  const { rows } = await db.query("SELECT reservation_squad, public.auction_effective_reservation_squad_8034(id) AS effective FROM public.auctions WHERE id = $1", [id(200 + n)]);
+  return rows[0];
+}
+
+test("#9158: the 8th lead on a free junior uses the junior squad when 23 seniors + 7 leads fill senior", async (t) => {
+  const db = await setup(t);
+  await seed(db, { senior: 23, junior: 7, u23: 17 });
+  for (let n = 1; n <= 7; n += 1) {
+    assert.deepEqual(await lead(db, n, "2014-06-15"), { reservation_squad: "senior", effective: "senior" });
+  }
+  assert.deepEqual(await lead(db, 8, "2014-06-15"), { reservation_squad: "junior", effective: "junior" });
+  const { rows } = await db.query("SELECT public.auction_reserved_places_8034($1, 'junior', NULL) AS n", [team]);
+  assert.equal(rows[0].n, 1);
+});
+
+test("#9158: a U23-aged market rider falls back to U23", async (t) => {
+  const db = await setup(t);
+  await seed(db, { senior: 30 });
+  assert.deepEqual(await lead(db, 1, "2010-06-15"), { reservation_squad: "u23", effective: "u23" });
+});
+
+test("#9158: a rider aged 23+ still needs a senior seat", async (t) => {
+  const db = await setup(t);
+  await seed(db, { senior: 30 });
+  await assert.rejects(lead(db, 1, "2005-06-15"), /market_gate_6181:squad_full/);
+});
+
+test("#9158: an unknown birthdate gets no youth guess", async (t) => {
+  const db = await setup(t);
+  await seed(db, { senior: 30 });
+  await assert.rejects(lead(db, 1, null), /market_gate_6181:squad_full/);
+});
+
+// With 30 per squad and 60 per club, a full senior squad plus a full youth
+// squad is already a full club, so the club test below covers that case.
+
+test("#9158: the club cap of 60 still applies", async (t) => {
+  const db = await setup(t);
+  await seed(db, { senior: 30, junior: 10, u23: 20 });
+  await assert.rejects(lead(db, 1, "2014-06-15"), /club_roster_full/);
+});
+
+test("#9158: a youth auction keeps its own fallback unchanged", async (t) => {
+  const db = await setup(t);
+  await seed(db, { senior: 30 });
+  await db.query("INSERT INTO public.riders(id, squad, birthdate) VALUES ($1, 'junior', '2005-06-15')", [id(150)]);
+  await db.query("INSERT INTO public.auctions(id, rider_id, current_bidder_id, status, is_youth) VALUES ($1, $2, $3, 'active', true)", [id(250), id(150), team]);
+  const { rows } = await db.query("SELECT reservation_squad FROM public.auctions WHERE id = $1", [id(250)]);
+  assert.equal(rows[0].reservation_squad, "u23");
+});
+
+test("#9158: only the winner's own youth reservation sends the rider to a youth squad", () => {
+  assert.equal(marketYouthLandingSquad({ is_youth: false, current_bidder_id: team, reservation_squad: "junior" }, team), "junior");
+  assert.equal(marketYouthLandingSquad({ is_youth: false, current_bidder_id: team, reservation_squad: "u23" }, team), "u23");
+  assert.equal(marketYouthLandingSquad({ is_youth: false, current_bidder_id: team, reservation_squad: "senior" }, team), null);
+  assert.equal(marketYouthLandingSquad({ is_youth: false, current_bidder_id: team, reservation_squad: null }, team), null);
+  assert.equal(marketYouthLandingSquad({ is_youth: false, current_bidder_id: id(2), reservation_squad: "junior" }, team), null);
+  assert.equal(marketYouthLandingSquad({ is_youth: true, current_bidder_id: team, reservation_squad: "junior" }, team), null);
+});
+
+test("#9158: a youth landing writes both squad fields", () => {
+  assert.deepEqual(youthSquadPatch("junior"), { squad: "junior", is_academy: true });
+  assert.deepEqual(youthSquadPatch("u23"), { squad: "u23", is_academy: true });
+  assert.throws(() => youthSquadPatch("senior"));
+});

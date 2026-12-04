@@ -1968,6 +1968,36 @@ async function youthAuctionAcademyRoom(teamId, riderId) {
   return youthSquadRoom(supabase, { teamId, squad: academyPlacementSquad(rider?.birthdate ?? null, seasonNumber) });
 }
 
+// #9158: a young rider on the normal market falls back to his own youth squad
+// when the senior squad is full, like a youth auction (#2701). Returns the
+// youth squad's room, or null when he has none (season age 23+, unknown) or the
+// database does not have the #9158 function yet (the old senior-only gate then
+// stays in force, matching the database trigger).
+async function marketYouthAuctionRoom(teamId, riderId) {
+  const destination = await supabase.rpc("auction_market_youth_squad_9158", { p_rider: riderId });
+  if (destination.error) {
+    if (["42883", "PGRST202"].includes(destination.error.code)) return null;
+    throw new Error(`marketYouthAuctionRoom: ${destination.error.message}`);
+  }
+  const squad = destination.data;
+  if (squad !== "u23" && squad !== "junior") return null;
+  const { data: used, error } = await supabase.rpc("count_team_squad_members", {
+    p_team_id: teamId, p_squad: squad, p_exclude_rider_id: riderId,
+  });
+  if (error || !Number.isInteger(used)) {
+    throw new Error(`marketYouthAuctionRoom: ${error?.message ?? "invalid count"}`);
+  }
+  return { squad, used, max: SQUAD_CAPS[squad] };
+}
+
+// Youth-squad room for any auction: the youth auction's target squad, or the
+// normal-market fallback above.
+function auctionYouthRoom(auction, teamId) {
+  return auction.is_youth
+    ? youthAuctionAcademyRoom(teamId, auction.rider_id)
+    : marketYouthAuctionRoom(teamId, auction.rider_id);
+}
+
 // #3143: hårdt loft på gentagne kontraktforlængelser. Uden dette kunne en
 // manager spamme extend-contract og låse lav løn helt til sæson 11+ (rapporteret
 // i Discord for både akademi- og senior-kontrakter). Loftet er
@@ -7934,8 +7964,19 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
       getTeamMarketState(supabase, initialBidderId),
     ]);
     const activeLeading = leadingAuctions.data || [];
-    const noRoom = getAuctionBidRoomBlock({ teamState, activeLeadingCount: activeLeading.length,
+    // #9158: a young rider may take a youth-squad seat when senior is full.
+    const openingYouthRoom = await marketYouthAuctionRoom(initialBidderId, rider.id);
+    const noRoom = getAuctionBidRoomBlock({ isYouth: Boolean(openingYouthRoom), teamState,
+      academyCount: openingYouthRoom?.used ?? 0, academySlots: openingYouthRoom?.max,
+      activeLeadingCount: activeLeading.length,
       activeLeadingSeniorCount: activeLeading.filter(row => (row.reservation_squad ?? "senior") === "senior").length });
+    if (noRoom?.code === "no_eligible_room_bid") {
+      return res.status(400).json({
+        error: `No room in the ${openingYouthRoom.squad === "junior" ? "junior" : "U23"} team (${noRoom.maxAcademy}/${noRoom.maxAcademy}) or your senior squad (${noRoom.maxRiders}/${noRoom.maxRiders}). Sell a rider before you bid.`,
+        errorCode: "no_eligible_room_bid",
+        errorParams: { maxAcademy: noRoom.maxAcademy, maxRiders: noRoom.maxRiders, squad: openingYouthRoom.squad },
+      });
+    }
     if (noRoom) return res.status(400).json({ error: "No room for another rider", errorCode: "squad_full_bid", maxRiders: noRoom.maxRiders });
     // #6181 PR 5: taendt kraever startbuddet penge (worst case) OG plads, ikke kun en advarsel.
     const startGate = await auctionStartCommitmentResponse6181(supabase, { teamId: initialBidderId, teamState, price });
@@ -8169,11 +8210,10 @@ router.post("/auctions/:id/bid", requireAuth, bidLimiter, async (req, res) => {
   // rytter er egnet til begge). Akademi-tælling kun hentet for youth (undgå ekstra
   // query på senior-auktioner). #5568: tællingen og loftet er rytterens MÅL-trup
   // (U23 eller junior), ikke hele akademiet mod et fladt tal.
-  const academyRoom = auction.is_youth
-    ? await youthAuctionAcademyRoom(req.team.id, auction.rider_id)
-    : null;
+  // #9158: a young rider on the normal market has the same youth fallback.
+  const academyRoom = await auctionYouthRoom(auction, req.team.id);
   const squadBlock = getAuctionBidRoomBlock({
-    isYouth: auction.is_youth,
+    isYouth: Boolean(auction.is_youth || academyRoom),
     teamState,
     academyCount: academyRoom?.used ?? 0,
     academySlots: academyRoom?.max,
@@ -8496,12 +8536,10 @@ router.patch("/auctions/:id/proxy", requireAuth, bidLimiter, async (req, res) =>
   // sætte et proxy-loft på samme auktion.
   if (openingBidAmount !== null) {
     // #5568: samme mål-trup-tælling som POST /auctions/:id/bid.
-    const proxyAcademyRoom = auction.is_youth
-      ? await youthAuctionAcademyRoom(req.team.id, auction.rider_id)
-      : null;
+    const proxyAcademyRoom = await auctionYouthRoom(auction, req.team.id);
     const otherLeads = leadingAuctions.filter(row => row.id !== req.params.id);
     const squadBlock = getAuctionBidRoomBlock({
-      isYouth: auction.is_youth,
+      isYouth: Boolean(auction.is_youth || proxyAcademyRoom),
       teamState,
       academyCount: proxyAcademyRoom?.used ?? 0,
       academySlots: proxyAcademyRoom?.max,

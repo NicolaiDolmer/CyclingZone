@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Bids on young riders no longer stop at a full senior squad",
+        "body": "When your senior squad was full, a bid on a free junior or U23 rider was refused even with room on your junior or U23 team. Now the rider goes to his own youth team when the senior squad is full, just like at youth auctions. The limits are unchanged: 30 per squad and 60 per club."
+      },
+      "da": {
+        "title": "Bud på unge ryttere stopper ikke længere ved en fuld seniortrup",
+        "body": "Når din seniortrup var fuld, blev et bud på en fri junior- eller U23-rytter afvist, selv om der var plads på dit juniorhold eller U23-hold. Nu kommer rytteren på sit eget ungdomshold, når seniortruppen er fuld, ligesom ved ungdomsauktioner. Grænserne er de samme: 30 pr. trup og 60 pr. klub."
+      },
+      "refs": [9158]
+    }
+  ]
+}

@@ -691,7 +691,7 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
         <BidRoomBlockNotice reason={bidRoom.reason} squad={bidRoom.academySquad} max={bidRoom.academyMax} t={t} />
       ) : (
         <div className="flex flex-col gap-2">
-          {auction.is_youth && bidRoom.destination && (
+          {bidRoom.destination && (auction.is_youth || bidRoom.destination === "academy") && (
             <BidDestinationHint destination={bidRoom.destination} squad={bidRoom.academySquad} t={t} />
           )}
           <div className="grid grid-cols-[1fr_auto] gap-2">

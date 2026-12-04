@@ -20,7 +20,7 @@ import { contractOnAcquirePatch, computeFrozenSalary, cappedContractTerm } from 
 import { notifyIfContractExpiresThisSeason, buildKeyedNotification, notifyAndClearWatchlistForRiders } from "./notificationService.js";
 import { ACADEMY } from "./academyFlag.js";
 import { resolvePendingGraduationOnSale } from "./academyGraduation.js";
-import { applySeniorSquadFilter, seniorSquadPatch, academyPlacementSquad, squadCapRpcArgs, isYouthSquad, CLUB_RIDER_CAP } from "./squads.js";
+import { applySeniorSquadFilter, seniorSquadPatch, youthSquadPatch, academyPlacementSquad, squadCapRpcArgs, isYouthSquad, CLUB_RIDER_CAP, SQUAD_CAPS } from "./squads.js";
 import { recordRiderOwnershipEvent, RIDER_OWNERSHIP_REASON } from "./riderOwnershipAudit.ts";
 import { buildRiderValueSnapshot, updateDealWithValueSnapshot } from "./dealValueSnapshot.js";
 import { safeReconcileOrphanPausedListings, safeResumePausedTransferListings } from "./auctionTransferListPause.ts";
@@ -507,6 +507,29 @@ async function getAuctionIncomingSquadViolation(supabase, auction, bidderId, buy
   if (!violation || violation.scope === "club") return violation;
   const allowance = await getAuctionPromotionAllowance(supabase, auction, bidderId, "senior");
   return getIncomingSquadViolation(buyer, { softCapBuffer: allowance }) ? violation : null;
+}
+
+// #9158: the youth squad a normal-market winner lands in, or null for a senior
+// landing. Only the winning lead's own stored reservation counts (the database
+// set it under the club lock when the senior squad was full).
+export function marketYouthLandingSquad(auction, bidderId) {
+  if (auction?.is_youth) return null;
+  if (auction?.current_bidder_id !== bidderId) return null;
+  return isYouthSquad(auction?.reservation_squad) ? auction.reservation_squad : null;
+}
+
+// #9158: club cap as for every acquisition, plus a seat in the reserved youth
+// squad. count_team_squad_members excludes this rider and his own lead.
+async function getMarketYouthLandingViolation(supabase, auction, bidderId, buyer, squad) {
+  const violation = await getAuctionIncomingSquadViolation(supabase, auction, bidderId, buyer);
+  if (violation?.scope === "club") return violation;
+  const { data: used, error } = await supabase.rpc("count_team_squad_members", {
+    p_team_id: bidderId, p_squad: squad, p_exclude_rider_id: auction.rider.id,
+  });
+  if (error || !Number.isInteger(used)) {
+    throw new Error(`Could not check the winning bid youth capacity: ${error?.message ?? "invalid count"}`);
+  }
+  return used + 1 > SQUAD_CAPS[squad] ? { scope: "squad", squad, maxRiders: SQUAD_CAPS[squad] } : null;
 }
 
 async function tryPlaceYouthWinnerOnSenior({
@@ -1273,9 +1296,14 @@ async function finalizeAuctionRecord({
     // løbet finaliseres. Betaling + auktions-lukning sker straks (Model B).
     const deferTeamChange =
       (await getRidersInActiveStageRace(supabase, [auction.rider.id])).length > 0;
+    // #9158: a normal-market lead that reserved a youth seat (the senior squad
+    // was full when the bid was placed) lands in that youth squad.
+    const marketYouthSquad = marketYouthLandingSquad(auction, effectiveBidderId);
     // #6474: rytteren tæller allerede med i køberens trup ved en retry (se saldo-tjekket).
     const squadViolation = riderAlreadyWithWinner ? null
-      : await getAuctionIncomingSquadViolation(supabase, auction, effectiveBidderId, buyer);
+      : marketYouthSquad
+        ? await getMarketYouthLandingViolation(supabase, auction, effectiveBidderId, buyer, marketYouthSquad)
+        : await getAuctionIncomingSquadViolation(supabase, auction, effectiveBidderId, buyer);
     if (squadViolation) {
       await closeAuction({
         supabase,
@@ -1415,7 +1443,9 @@ async function finalizeAuctionRecord({
     // fra et akademi eller fra ungdomspuljen) skal også lande som senior. Uden
     // patchen beholdt han ungdomstruppen hos vinderen: talte på U23-loftet uden
     // at være i akademiet og kunne ikke flyttes.
-    const graduatePatch = riderGraduatesOnSale || isYouthSquad(auction.rider?.squad) ? seniorSquadPatch() : {};
+    const graduatePatch = marketYouthSquad
+      ? youthSquadPatch(marketYouthSquad)
+      : riderGraduatesOnSale || isYouthSquad(auction.rider?.squad) ? seniorSquadPatch() : {};
     // #3580: samme verifikation som senior-ungdomsplaceringen ovenfor — en
     // UPDATE der (fx pga. en samtidig sletning/race) rammer 0 rækker skal
     // ALDRIG kunne efterlade finance-benet nedenfor til at gennemføre alene.

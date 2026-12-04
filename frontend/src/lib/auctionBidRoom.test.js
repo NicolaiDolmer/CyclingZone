@@ -66,3 +66,38 @@ test("null counts / ukendt sæson behandles som ikke-fuld -> ikke blokeret", () 
   assert.equal(noSeason.blocked, false);
   assert.equal(noSeason.academySquad, null);
 });
+
+// #9158: a young rider on the normal market follows the youth-auction rule.
+const market = (extra) => computeBidRoom({ isYouth: false, seasonYear: SEASON_YEAR, ...extra });
+
+test("#9158: normal-market junior is not blocked by a full senior squad when his junior team has room", () => {
+  const r = market({ seniorCount: SENIOR_CAP, academySquadCounts: { u23: 0, junior: 7 }, birthdate: JUNIOR_BIRTHDATE });
+  assert.equal(r.blocked, false);
+  assert.equal(r.destination, "academy");
+  assert.equal(r.academySquad, "junior");
+});
+
+test("#9158: normal-market U23 rider is blocked only when U23 and senior are both full", () => {
+  const r = market({ seniorCount: SENIOR_CAP, academySquadCounts: { u23: SQUAD_CAPS.u23, junior: 0 }, birthdate: U23_BIRTHDATE });
+  assert.equal(r.blocked, true);
+  assert.equal(r.reason, "both_full");
+  assert.equal(r.academySquad, "u23");
+});
+
+test("#9158: normal-market young rider with senior room lands on senior", () => {
+  const r = market({ seniorCount: 20, academySquadCounts: { u23: 0, junior: 0 }, birthdate: JUNIOR_BIRTHDATE });
+  assert.equal(r.blocked, false);
+  assert.equal(r.destination, "senior");
+});
+
+test("#9158: normal-market rider aged 23+ still needs a senior place", () => {
+  const r = market({ seniorCount: SENIOR_CAP, academySquadCounts: { u23: 0, junior: 0 }, birthdate: "2004-05-01" });
+  assert.equal(r.blocked, true);
+  assert.equal(r.reason, "senior_full");
+});
+
+test("#9158: normal-market rider with unknown age gets no youth guess", () => {
+  const r = market({ seniorCount: SENIOR_CAP, academySquadCounts: { u23: 0, junior: 0 }, birthdate: null });
+  assert.equal(r.blocked, true);
+  assert.equal(r.reason, "senior_full");
+});
