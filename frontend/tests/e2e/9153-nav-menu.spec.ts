@@ -6,10 +6,11 @@
 //
 // Kører i alle tre projekter: på computer er menuen den faste sidebar, på
 // telefon åbnes skuffen fra topbjælken.
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { installNetworkMocks, login, stabilizePage, corsHeaders } from "./fixtures.js";
 
-async function mockSentenceCase(page, { delayMs = 0 } = {}) {
+async function mockSentenceCase(page: Page, { delayMs = 0 }: { delayMs?: number } = {}) {
   await page.route("**/api/feature-flags**", async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
@@ -22,13 +23,13 @@ async function mockSentenceCase(page, { delayMs = 0 } = {}) {
 }
 
 // Selve menuen for projektet: sidebaren på computer, skuffen på telefon.
-async function openMenu(page, isMobile) {
+async function openMenu(page: Page, isMobile: boolean): Promise<Locator> {
   if (!isMobile) return page.locator("aside").first();
   await page.getByRole("button", { name: /^Åbn menu/ }).click();
   return page.locator("div.fixed.inset-0 aside");
 }
 
-function groupButton(menu, name) {
+function groupButton(menu: Locator, name: string) {
   return menu.getByRole("button", { name: new RegExp(`^${name}`) });
 }
 
@@ -119,8 +120,8 @@ test.describe("Ingen hop ved indlæsning (#9156)", () => {
     await login(page);
     // Første besøg har husket svaret. Nu holdes kontakternes svar tilbage, til
     // testen har set menuen: den nye menu må ikke vente på det.
-    let release;
-    const gate = new Promise((r) => { release = r; });
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
     let answered = false;
     await page.route("**/api/feature-flags**", async (route) => {
       const request = route.request();

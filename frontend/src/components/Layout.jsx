@@ -518,7 +518,7 @@ function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineC
   const idPrefix = useId();
   const searchId = `${idPrefix}-search`;
   const [searchOpen, setSearchOpen] = useState(false);
-  const searchButtonRef = useRef(null);
+  const searchButtonRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const showSearch = newMenu && !isAnonymous;
   // Søgefeltet lukker, når spilleren skifter side (også via et menupunkt).
   const pathname = location?.pathname;
