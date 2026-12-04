@@ -7,6 +7,7 @@ import { CheckIcon as CheckIconJs, ChevronDownIcon as ChevronDownIconJs } from "
 import type { TaskCostWord } from "../race/tacticsReady7864.ts";
 import { COST_CLASS } from "./TacticsRiderTable.tsx";
 import { EFFORT_LEVELS, type EffortLevel } from "./tacticsV6cModel.ts";
+import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
 const CheckIcon = CheckIconJs as unknown as (props: IconProps) => ReactNode;
@@ -127,7 +128,7 @@ export function PartPicker({ value, options, costLabel, ariaLabel, disabled, onP
         <ChevronDownIcon size={11} aria-hidden="true" />
       </button>
       {open && (
-        <div ref={menu} role="menu" aria-label={ariaLabel} onKeyDown={handleMenuKey} className="cz-menu-panel absolute left-0 z-dropdown mt-1 min-w-full w-max max-w-[min(18rem,calc(100vw-2rem))] rounded-cz border border-cz-border bg-cz-elevated py-1">
+        <AnchoredPanel ref={menu} role="menu" aria-label={ariaLabel} onKeyDown={handleMenuKey} className="cz-menu-panel absolute left-0 z-dropdown mt-1 min-w-full w-max max-w-[min(18rem,calc(100vw-2rem))] rounded-cz border border-cz-border bg-cz-elevated py-1">
           {options.map((o) => (
             <button
               key={o.value}
@@ -153,7 +154,7 @@ export function PartPicker({ value, options, costLabel, ariaLabel, disabled, onP
               {o.reason && <span className="mt-0.5 block ms-5 text-3xs text-cz-3">{o.reason}</span>}
             </button>
           ))}
-        </div>
+        </AnchoredPanel>
       )}
     </div>
   );

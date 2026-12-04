@@ -53,6 +53,9 @@ import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader
 import { controlClass } from "../components/ui/fieldStyles.js";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 
+// #9156: højst så længe venter Mit hold på auktion-/transferliste-opslagene før visning.
+const OWN_LISTINGS_FIRST_WAIT_MS = 1_500;
+
 function ReputationValue({ rider, enabled, t }) {
   const value = riderReputationValue(rider, enabled);
   const bandKey = riderReputationBandKey(rider, enabled);
@@ -1246,9 +1249,19 @@ export function TeamPage() {
     }));
     const incomingRiders = (pendingRes.data || []).map(r => ({ ...flattenCondition(flattenAbilities(r)), _isIncoming: true }));
 
+    // #9156: auktions-linjen ("N of your riders are on auction") står OVER
+    // fanerne og trup-tabellen. Kom den først efter siden var vist, skubbede den
+    // faner og tabel 56 px ned (CLS målt 0,010 desktop / 0,020 telefon). Siden
+    // vises derfor først, når begge opslag er svaret; de fejler stille selv.
+    const riderIds = currentRiders.map(r => r.id);
+    // Realtime-auktioner, der lander under ventetiden, skal allerede kende disse ryttere.
+    ownRiderIdsRef.current = new Set(riderIds);
+    // Loft: et opslag der aldrig svarer må ikke holde truppen tilbage.
+    let capTimer;
+    const cap = new Promise(resolve => { capTimer = setTimeout(resolve, OWN_LISTINGS_FIRST_WAIT_MS); });
+    await Promise.race([Promise.all([loadOwnAuctions(riderIds), loadOwnTransferListings(riderIds)]), cap]);
+    clearTimeout(capTimer);
     setRiders([...currentRiders, ...incomingRiders]);
-    loadOwnAuctions(currentRiders.map(r => r.id));
-    loadOwnTransferListings(currentRiders.map(r => r.id));
     setLoading(false);
   }, [loadOwnAuctions, loadOwnTransferListings]);
 

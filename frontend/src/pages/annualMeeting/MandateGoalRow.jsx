@@ -26,6 +26,16 @@ function ChoicePill({ active, disabled, disabledReason, onClick, label }) {
   );
 }
 
+// #7928 (F7, ejer 4/12) · Lettere/Svaerere viser hvad maalet bliver
+// ("Lettere: 6"), saa man ikke skal klikke for at se det. Behold og en
+// valgmulighed uden tal staar som foer.
+function choiceLabel(t, choiceKey, option) {
+  const label = t(`boardroom.meeting.mandate.choice.${choiceKey}`);
+  const target = Number(option?.target);
+  if (choiceKey === "keep" || option?.target == null || !Number.isFinite(target)) return label;
+  return t("boardroom.meeting.mandate.choiceWithTarget", { label, target: formatNumber(target) });
+}
+
 // #4557 (S-M2c) · Én maal-raekke i "Proposed mandate"-kortet (spec §4.2,
 // mockup AnnualMeeting.dc.html). Pille-raekke Easier/Keep/Stretch, inline
 // medlems-reaktion ved Easier/Stretch, aldrig et doedt klik (#3012-klassen:
@@ -80,7 +90,7 @@ export default function MandateGoalRow({ goal, choice, onChoose, wouldExceedBudg
                 disabled={disabled}
                 disabledReason={disabledReason}
                 onClick={() => onChoose(choiceKey)}
-                label={t(`boardroom.meeting.mandate.choice.${choiceKey}`)}
+                label={choiceLabel(t, choiceKey, option)}
               />
             );
           })}

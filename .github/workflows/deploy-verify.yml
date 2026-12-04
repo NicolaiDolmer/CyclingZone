@@ -872,26 +872,18 @@ jobs:
             gh pr comment "$PR" --repo "${{ github.repository }}" --body "$BODY"
           fi
 
-      - name: Alarm Discord ops on unstarted cron proof or red release checks
-        # !cancelled(): a failed PR comment above must never suppress the alarm.
+      - name: Collect alarm in digest issue (no Discord ping, #9031)
         if: ${{ !cancelled() && (needs.release.outputs.cron_proof != 'success' || needs.release-checks.result != 'success') }}
         env:
-          DISCORD_OPS_WEBHOOK_URL: ${{ secrets.DISCORD_OPS_WEBHOOK_URL }}
-          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          GH_TOKEN: ${{ github.token }}
           PR: ${{ needs.release.outputs.number }}
           SHA: ${{ needs.release.outputs.sha }}
           CRON_START: ${{ needs.release.outputs.cron_proof }}
           CHECKS: ${{ needs.release-checks.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          WEBHOOK="${DISCORD_OPS_WEBHOOK_URL:-$DISCORD_WEBHOOK}"
-          if [ -z "$WEBHOOK" ]; then
-            echo "::warning::Hverken DISCORD_OPS_WEBHOOK_URL eller DISCORD_WEBHOOK er sat; alarmen blev ikke sendt."
-            exit 0
-          fi
           REF="${SHA:0:7}"
           [ -n "$PR" ] && REF="$REF (PR #$PR)"
-          MSG="⚠️ **Deploy verify: efterkontrol rød** for $REF. Deploy + smoke er grønne. Cron-bevis startet: $CRON_START, release checks: $CHECKS. Et cron-bevis der ikke kunne startes stopper ikke merge-køen; røde release checks stopper den før næste merge. $RUN_URL"
-          CODE=$(jq -n --arg content "$MSG" '{content: $content}' | curl -sS -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" --data @- "$WEBHOOK" || echo "000")
-          echo "Discord-alarm: HTTP $CODE"
-          [[ "$CODE" == 2* ]] || echo "::warning::Discord-alarmen kunne ikke sendes (HTTP $CODE)."
+          # #9031: ikke et udfald for spillerne (deploy + smoke er grønne). Samles i digest-issuet #9056, ingen Discord-ping.
+          BODY=$(printf '%s\n' '<!-- owner-alert-digest -->' "**deploy-verify** · efterkontrol rød for $REF" '' "Cron-bevis startet: $CRON_START, release checks: $CHECKS. $RUN_URL")
+          gh issue comment 9056 --repo "$GITHUB_REPOSITORY" --body "$BODY" || echo "::warning::Digest-kommentar kunne ikke skrives."

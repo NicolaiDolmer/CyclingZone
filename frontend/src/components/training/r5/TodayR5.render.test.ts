@@ -167,3 +167,43 @@ test("I dag shows the forecast rotation session without the pass number", async 
   assert.doesNotMatch(row, /7\/10/);
   assert.match(row, /data-testid="r5-hard-risk"/);
 });
+
+// #9157 (ejer 4/12): en rytter der koerer loeb paa een af dagens loebsdage, traener de andre.
+// Hans traeningsvaelger og indsats skal staa i raekken (loebsfeltet forbliver laast); kun en
+// rytter, hvis hele dag er loeb, har ingen vaelger.
+const raceAllDay = { available: true, riders: { c: { fatigue: 34, band: "ok", raceSlots: [0, 1, 2, 3, 4] } } };
+const raceOneDay = { available: true, riders: { c: { fatigue: 34, band: "ok", raceSlots: [2] } } };
+
+test("#9157 computer: loeb paa een loebsdag, traening paa de andre fire kan aendres", async () => {
+  const [, , c] = rowsOf(await render("en", { forecast: raceOneDay }));
+  assert.match(c, /data-testid="r5-row-training"/, "traeningsvaelgeren staar i raekken");
+  assert.match(c, /data-testid="r5-row-effort"/, "indsatsen staar i raekken");
+  assert.match(c, /data-testid="r5-race-cell"/, "loebet staar stadig i raekken");
+});
+
+test("#9157 computer: loeb paa alle dagens loebsdage = ingen vaelger", async () => {
+  const [, , c] = rowsOf(await render("en", { forecast: raceAllDay }));
+  assert.doesNotMatch(c, /data-testid="r5-row-training"/);
+  assert.doesNotMatch(c, /data-testid="r5-row-effort"/);
+});
+
+test("#9157 telefon: loeb paa een loebsdag, traening paa de andre fire kan aendres", async () => {
+  const [, , c] = rowsOf(await render("en", { phone: true, forecast: raceOneDay }));
+  assert.match(c, /data-testid="r5-row-training"/);
+  assert.match(c, /data-testid="r5-row-effort"/);
+  const [, , all] = rowsOf(await render("en", { phone: true, forecast: raceAllDay }));
+  assert.doesNotMatch(all, /data-testid="r5-row-training"/);
+});
+
+test("#9157 P2-a: uden prognose (indlaesning/fejl) bevares laasen for en loebsrytter", async () => {
+  const [, , c] = rowsOf(await render("en", { forecast: null }));
+  assert.doesNotMatch(c, /data-testid="r5-row-training"/, "skaermen ved ikke hvilke felter han traener");
+  assert.match(c, /data-testid="r5-race-cell"/);
+});
+
+test("#9157 P2-c: med vaelgeren i raekken staar loebets navn stadig i raekken (computer og telefon)", async () => {
+  const [, , c] = rowsOf(await render("en", { forecast: raceOneDay }));
+  assert.match(c, /Ronde van Preview/);
+  const [, , phone] = rowsOf(await render("en", { phone: true, forecast: raceOneDay }));
+  assert.match(phone, /Ronde van Preview/);
+});

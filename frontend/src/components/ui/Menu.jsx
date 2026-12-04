@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useDismiss } from "./useDismiss.js";
 import { menuClass, menuItemClass } from "./menuStyles.js";
+import AnchoredPanel from "./AnchoredPanel.tsx";
 
 export function Menu({ className = "", children, ...rest }) {
   return (
@@ -21,6 +22,7 @@ export function MenuItem({ active = false, danger = false, className = "", child
 // Ankret dropdown. `trigger` er en render-prop: ({ open, toggle }) => <button .../>
 // (kalderen ejer trigger-stylingen + aria-expanded). `align` flugter panelet
 // venstre/højre under trigger; `defaultOpen` til kitchen-sink/snapshot.
+// #9159: AnchoredPanel skubber panelet ind, hvis det ellers ramte skærmkanten.
 export function Dropdown({ trigger, children, align = "left", defaultOpen = false, className = "" }) {
   const [open, setOpen] = useState(defaultOpen);
   const ref = useRef(null);
@@ -31,9 +33,9 @@ export function Dropdown({ trigger, children, align = "left", defaultOpen = fals
     <div ref={ref} className={`relative inline-block ${className}`}>
       {trigger({ open, toggle })}
       {open && (
-        <div className={`absolute z-dropdown mt-2 ${alignCls}`}>
+        <AnchoredPanel className={`absolute z-dropdown mt-2 ${alignCls}`}>
           <Menu>{children}</Menu>
-        </div>
+        </AnchoredPanel>
       )}
     </div>
   );

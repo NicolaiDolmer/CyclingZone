@@ -1,5 +1,185 @@
 export const PATCHES = [
 {
+  "version": "7.588",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "My team and Daily training stay still while they load",
+        "body": "The squad table on My team no longer drops down when the line about your riders on auction arrives. On Daily training the tabs no longer jump when the Train now note appears. I now hold the space or wait for the answer before the page shows."
+      },
+      "da": {
+        "title": "Mit hold og Daglig træning står stille, mens de indlæses",
+        "body": "Trup-tabellen på Mit hold rykker ikke længere ned, når linjen om dine ryttere på auktion kommer. På Daglig træning hopper fanerne ikke længere, når Træn nu-noten dukker op. Jeg holder nu pladsen eller venter på svaret, før siden vises."
+      },
+      "refs": [
+        9156
+      ]
+    }
+  ]
+},
+{
+  "version": "7.587",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Mobile",
+      "area": "mobile",
+      "en": {
+        "title": "Pop-ups stay on screen on phones",
+        "body": "The Show stats panel in the Rider database went past the left edge of the screen on narrow phones. Pop-ups and menus now detect the screen edge and move inside it by themselves."
+      },
+      "da": {
+        "title": "Pop-ups bliver på skærmen på telefonen",
+        "body": "Vis stats-panelet i Rytterdatabasen gik ud over skærmens venstre kant på smalle telefoner. Pop-ups og menuer opdager nu selv skærmkanten og flytter sig ind på skærmen."
+      },
+      "refs": [
+        9159
+      ]
+    }
+  ]
+},
+{
+  "version": "7.586",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Daily training",
+      "area": "training",
+      "en": {
+        "title": "Change training on a race day",
+        "body": "A rider who races on one of today's race days trains on the others. You can now change that training and effort straight from his row. Only the race itself stays locked."
+      },
+      "da": {
+        "title": "Ret træningen på en løbsdag",
+        "body": "En rytter, der kører løb på én af dagens løbsdage, træner på de andre. Nu kan du ændre den træning og indsats direkte i hans række. Kun selve løbet er låst."
+      },
+      "refs": [
+        9157
+      ]
+    }
+  ]
+},
+{
+  "version": "7.585",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider database",
+      "area": "interface",
+      "en": {
+        "title": "Saved filters keep up across devices",
+        "body": "Pro: a filter you save on one device now shows on the other next time you open the page, without a reload. Old filters with a long name now move to your account too, with the name shortened. If a filter could not move because the list was full, it moves as soon as you remove one."
+      },
+      "da": {
+        "title": "Gemte filtre holder trit på tværs af enheder",
+        "body": "Pro: et filter, du gemmer på én enhed, vises nu på den anden, næste gang du åbner siden, uden at genindlæse. Gamle filtre med et langt navn flytter nu også til din konto, med navnet forkortet. Kunne et filter ikke flytte, fordi listen var fuld, flytter det, så snart du fjerner et."
+      },
+      "refs": [
+        9139
+      ]
+    }
+  ]
+},
+{
+  "version": "7.584",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "A clearer Board page",
+        "body": "The vision now shows where you are, with finished seasons on one line you can open. The board plan says it applies this season. Each board member says why they are happy or unhappy, and the minutes no longer repeat the same quote."
+      },
+      "da": {
+        "title": "En tydeligere Bestyrelse-side",
+        "body": "Visionen viser nu, hvor du er, med afsluttede sæsoner på én linje, du kan folde ud. Bestyrelsesplanen siger, at den gælder denne sæson. Hvert bestyrelsesmedlem siger, hvorfor de er tilfredse eller utilfredse, og referatet gentager ikke længere samme citat."
+      },
+      "refs": [
+        7928
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Annual meeting",
+      "area": "board",
+      "en": {
+        "title": "Easier and harder show the new target",
+        "body": "At the annual meeting, the Easier and Harder buttons show the target you get. When less than a day is left, the deadline shows hours."
+      },
+      "da": {
+        "title": "Lettere og Sværere viser det nye mål",
+        "body": "På årsmødet viser knapperne Lettere og Sværere det mål, du får. Når der er under en dag tilbage, viser fristen timer."
+      },
+      "refs": [
+        7928
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sponsor offers",
+      "area": "economy",
+      "en": {
+        "title": "See where you stand on the sponsor goal",
+        "body": "A sponsor offer with a division goal now shows your place in the division right now."
+      },
+      "da": {
+        "title": "Se hvor du står på sponsorens mål",
+        "body": "Et sponsortilbud med et divisionsmål viser nu din placering i divisionen lige nu."
+      },
+      "refs": [
+        7928
+      ]
+    }
+  ]
+},
+{
+  "version": "7.583",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "Board plan instead of mandate",
+        "body": "The board's targets for the season are now called the board plan in notifications, on the Dashboard, in error messages and in the bonus offer. Help explains the board plan, the annual meeting and the four tabs on the Board page, and the help sections about the old 1-, 3- and 5-year plans are gone."
+      },
+      "da": {
+        "title": "Bestyrelsesplan i stedet for mandat",
+        "body": "Bestyrelsens mål for sæsonen hedder nu bestyrelsesplan i notifikationer, på Dashboard, i fejlbeskeder og i bonustilbuddet. Hjælp forklarer bestyrelsesplanen, årsmødet og de fire faner på Bestyrelse-siden, og hjælpeafsnittene om de gamle 1-, 3- og 5-årsplaner er væk."
+      },
+      "refs": [
+        7928
+      ]
+    }
+  ]
+},
+{
   "version": "7.582",
   "date": "2026-12-04",
   "changes": [

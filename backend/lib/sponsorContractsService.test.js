@@ -2005,3 +2005,16 @@ test("contractSigningBonus: læser signing-klausulen, ellers 0", () => {
   assert.equal(contractSigningBonus({}), 0);
   assert.equal(contractSigningBonus(null), 0);
 });
+
+test("#7928 F10 divisionStandingFromRows: placering og puljestoerrelse som saesonmaalets evaluering", async () => {
+  const { divisionStandingFromRows } = await import("./sponsorContractsService.js");
+  const rows = [
+    { team_id: "a", league_division_id: 1, rank_in_division: 9 },
+    ...Array.from({ length: 19 }, (_, i) => ({ team_id: `p${i}`, league_division_id: 1, rank_in_division: i + 1 })),
+    { team_id: "x", league_division_id: 2, rank_in_division: 1 },
+  ];
+  assert.deepEqual(divisionStandingFromRows(rows, "a"), { rank: 9, poolSize: 20 });
+  assert.equal(divisionStandingFromRows(rows, "ukendt"), null);
+  assert.equal(divisionStandingFromRows([{ team_id: "a", league_division_id: null, rank_in_division: 3 }], "a"), null);
+  assert.equal(divisionStandingFromRows([{ team_id: "a", league_division_id: 1, rank_in_division: null }], "a"), null);
+});

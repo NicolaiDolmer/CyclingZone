@@ -9,6 +9,7 @@ import {
   deriveFoundingSeasonNumber,
   deriveGoalMovements,
   deriveMemberMood,
+  deriveMemberMoodReason,
   deriveMemberRole,
   deriveMilestoneStatus,
   formatGoalDisplayValue,
@@ -1666,4 +1667,27 @@ test("#5632 bonusOfferProgress/passiveModifier er null naar mandatet findes MEN 
   assert.ok(payload.mandate, "mandatet skal stadig findes/vises");
   assert.equal(payload.bonusOfferProgress, null);
   assert.equal(payload.passiveModifier, null);
+});
+
+test("#7928 F4 deriveMemberMoodReason: nyeste haendelse med stemningens fortegn forklarer prikken", () => {
+  const goal = { type: "division_finish", target: 6 };
+  const events = [
+    { ownerArchetypeKey: "rangliste", satisfaction_delta: -1, moodKind: "milestoneMissed", moodGoal: goal },
+    { ownerArchetypeKey: "rangliste", satisfaction_delta: 1, moodKind: "goalAhead", moodGoal: { type: "min_wins", target: 1 } },
+    { ownerArchetypeKey: "andet", satisfaction_delta: -3, moodKind: "goalBehind", moodGoal: null },
+  ];
+  const reason = deriveMemberMoodReason({ ownedEvents: events, archetypeKey: "rangliste", mood: "negative" });
+  assert.equal(reason.kind, "milestoneMissed");
+  assert.equal(reason.goal.type, "division_finish");
+  assert.equal(reason.goal.target, 6);
+  assert.equal(reason.goal.labelKey, "goalType.division_finish");
+  assert.equal(deriveMemberMoodReason({ ownedEvents: events, archetypeKey: "rangliste", mood: "positive" }).kind, "goalAhead");
+  assert.equal(deriveMemberMoodReason({ ownedEvents: events, archetypeKey: "rangliste", mood: "neutral" }), null);
+  // Ungdomsresultater uden maal: kind uden goal.
+  const youth = deriveMemberMoodReason({
+    ownedEvents: [{ ownerArchetypeKey: "talent", satisfaction_delta: -1, moodKind: "youthResults", moodGoal: null }],
+    archetypeKey: "talent",
+    mood: "negative",
+  });
+  assert.deepEqual(youth, { kind: "youthResults", goal: null });
 });

@@ -385,22 +385,22 @@
     },
     "boardMandateOpened": {
       "title": "La directiva ha convocado la junta anual",
-      "message": "Tu directiva ha propuesto el mandato de la próxima temporada. Tómate el tiempo que necesites. Recibirás un recordatorio antes de que la directiva firme por su cuenta.",
-      "messageWithChairman": "{chairman} ha propuesto tu mandato de la temporada {season}. Tienes {days} días antes de que la directiva firme por su cuenta.",
-      "messageNoChairman": "Tu directiva ha propuesto tu mandato de la temporada {season}. Tienes {days} días antes de que la directiva firme por su cuenta."
+      "message": "Tu directiva ha propuesto el plan de la directiva para la próxima temporada. Tómate el tiempo que necesites. Recibirás un recordatorio antes de que la directiva firme por su cuenta.",
+      "messageWithChairman": "{chairman} ha propuesto tu plan de la directiva para la temporada {season}. Tienes {days} días antes de que la directiva firme por su cuenta.",
+      "messageNoChairman": "Tu directiva ha propuesto tu plan de la directiva para la temporada {season}. Tienes {days} días antes de que la directiva firme por su cuenta."
     },
     "boardMandateT3Reminder": {
-      "title": "La directiva está esperando tu mandato anual",
-      "message": "Te quedan {daysLeft} días para negociar tu mandato anual. Si no actúas, la directiva firmará por ti."
+      "title": "La directiva está esperando tu plan de la directiva",
+      "message": "Te quedan {daysLeft} días para negociar tu plan de la directiva. Si no actúas, la directiva firmará por ti."
     },
     "boardMandateT1Reminder": {
-      "title": "Última oportunidad: firma tu mandato anual",
+      "title": "Última oportunidad: firma tu plan de la directiva",
       "messageSingle": "La directiva firma por su cuenta en {daysLeft} día. Abre ya la junta anual.",
       "messageMulti": "La directiva firma por su cuenta en {daysLeft} días. Abre ya la junta anual."
     },
     "boardMandateAutoAccepted": {
-      "title": "La directiva ha firmado tu mandato anual por ti",
-      "message": "No firmaste tu mandato anual a tiempo. La directiva mantuvo los objetivos propuestos y firmó en tu nombre. Todavía puedes pedir cambios cuando la temporada esté en marcha."
+      "title": "La directiva ha firmado tu plan de la directiva por ti",
+      "message": "No firmaste tu plan de la directiva a tiempo. La directiva mantuvo los objetivos propuestos y firmó en tu nombre. Todavía puedes pedir cambios cuando la temporada esté en marcha."
     },
     "autoBidPlaced": {
       "title": "Puja automática realizada",

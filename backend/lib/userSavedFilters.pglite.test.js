@@ -36,11 +36,14 @@ function supabaseOver(db) {
     from(table) {
       assert.equal(table, "user_saved_filters");
       const eqs = [];
+      const notNull = [];
+      let columns = "";
       let mode = "select";
       let row = null;
       const where = () => eqs.map(([c], i) => `${c} = $${i + 1}`).join(" AND ");
       const q = {
-        select() { return q; },
+        select(cols) { if (mode === "select" && cols) columns = cols; return q; },
+        not(column, op, value) { assert.equal(op, "is"); assert.equal(value, null); notNull.push(column); return q; },
         eq(column, value) { eqs.push([column, value]); return q; },
         order() { return q; },
         insert(value) { mode = "insert"; row = value; return q; },
@@ -62,7 +65,14 @@ function supabaseOver(db) {
           } catch (error) { return { data: null, error: pgError(error) }; }
         },
         then(resolve, reject) {
-          // delete().eq().eq().select() afsluttes med await på selve kæden.
+          // delete().eq().eq().select() og select("client_id")...not() afsluttes med await på selve kæden.
+          if (mode === "select") {
+            assert.equal(columns, "client_id");
+            const cond = [where(), ...notNull.map((c) => `${c} IS NOT NULL`)].join(" AND ");
+            return db.query(`SELECT client_id FROM public.user_saved_filters WHERE ${cond}`, eqs.map(([, v]) => v))
+              .then((r) => ({ data: r.rows, error: null }), (error) => ({ data: null, error: pgError(error) }))
+              .then(resolve, reject);
+          }
           assert.equal(mode, "delete");
           return db.query(`DELETE FROM public.user_saved_filters WHERE ${where()} RETURNING id`, eqs.map(([, v]) => v))
             .then((r) => ({ data: r.rows, error: null }), (error) => ({ data: null, error: pgError(error) }))
@@ -140,6 +150,32 @@ test("flytning over loftet: de overskydende meldes, intet andet ændres", async 
   assert.equal((await listSavedFilters(supabase, USER)).filters.length, 10);
 });
 
+test("#9139: et v1-navn over 50 tegn forkortes ved flytning i stedet for at blive afvist", async (t) => {
+  const supabase = supabaseOver(await freshDb(t));
+  const long = "Unge klatrere under 23 med høj værdi og lav løn i år 2026";
+  const out = await importSavedFilters(supabase, USER, [{ client_id: "f-long", name: long, filters: { u23: true } }]);
+  assert.equal(out.results[0].status, "imported");
+  assert.equal(out.results[0].name, long.slice(0, 50).trimEnd());
+  assert.equal((await listSavedFilters(supabase, USER)).filters[0].name.length <= 50, true);
+});
+
+test("#9139: et allerede flyttet filter tæller som flyttet, også ved fuldt loft", async (t) => {
+  const supabase = supabaseOver(await freshDb(t));
+  const first = await importSavedFilters(supabase, USER, [{ client_id: "f-x", name: "X", filters: {} }]);
+  assert.equal(first.results[0].status, "imported");
+  for (let i = 0; i < 9; i += 1) await createSavedFilter(supabase, USER, { name: `S${i}`, filters: {} });
+  // Samme filter, men navnet er nu taget af et andet indhold: uden tjekket ville det
+  // prøve "X (2)" og ramme loftet.
+  const again = await importSavedFilters(supabase, USER, [{ client_id: "f-x", name: "X", filters: { u25: true } }]);
+  assert.equal(again.results[0].status, "already");
+});
+
+test("#9139: et navn med \"client_id\" er en navnedublet, ikke en flyttet post", async (t) => {
+  const supabase = supabaseOver(await freshDb(t));
+  await createSavedFilter(supabase, USER, { name: "my client_id", filters: {} });
+  assert.equal((await createSavedFilter(supabase, USER, { name: "my client_id", filters: { u25: true } })).status, "duplicate_name");
+});
+
 test("klientrollerne kan hverken læse eller skrive tabellen", async (t) => {
   const db = await freshDb(t);
   for (const role of ["anon", "authenticated"]) {
@@ -156,4 +192,15 @@ test("tabellen mangler (deploy før migration): available false", async () => {
   const missing = { from: () => ({ select() { return this; }, eq() { return this; }, order() { return this; }, async limit() { return { data: null, error: { code: "42P01", message: "relation does not exist" } }; } }) };
   assert.deepEqual(await listSavedFilters(missing, USER), { available: false, filters: [] });
   assert.deepEqual(await importSavedFilters(missing, USER, [{ client_id: "f", name: "x", filters: {} }]), { available: false, results: [] });
+});
+
+test("#9139: dublet-navnet \"X (2)\" skærer aldrig et emoji over", async (t) => {
+  const supabase = supabaseOver(await freshDb(t));
+  const name = `${"a".repeat(45)}\u{1F6B4}bcd`;
+  await createSavedFilter(supabase, USER, { name, filters: { u23: true } });
+  const out = await importSavedFilters(supabase, USER, [{ client_id: "f-emoji", name, filters: { u25: true } }]);
+  const [r] = out.results;
+  assert.equal(r.status, "imported", JSON.stringify(out.results));
+  assert.equal(r.name, `${"a".repeat(45)} (2)`);
+  assert.ok(r.name.isWellFormed());
 });

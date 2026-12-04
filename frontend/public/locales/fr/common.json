@@ -54,6 +54,8 @@
   "sidebar": {
     "searchLabel": "Rechercher des coureurs et des équipes",
     "searchSubmit": "Rechercher",
+    "searchOpen": "Ouvrir la recherche",
+    "searchClose": "Fermer la recherche",
     "searchEmpty": "Aucun coureur ni aucune équipe trouvés.",
     "searchError": "Recherche indisponible.",
     "searchFound": "{count} résultats",
@@ -160,6 +162,7 @@
   },
   "a11y": {
     "openMenu": "Ouvrir le menu",
+    "navGroupHasNews": "Du nouveau dans ce groupe",
     "openNotifications": "Boîte de réception",
     "removeFromComparison": "Retirer de la comparaison",
     "saveNote": "Enregistrer la note",

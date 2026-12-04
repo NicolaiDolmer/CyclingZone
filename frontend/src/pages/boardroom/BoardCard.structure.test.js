@@ -60,3 +60,15 @@ test("#5633 board: medlems-tiles reserverer samme navne-hoejde uanset navnelaeng
   assert.match(source, /line-clamp-2 min-h-\[26px\] w-full wrap-break-word/);
   assert.match(source, /className="flex w-full min-w-0 flex-col items-center gap-0 text-center transition-opacity hover:opacity-80"/);
 });
+
+test("#7928 F4 referat: formandens citat gentages ikke i feedet, og delta 0 skjules", () => {
+  assert.match(source, /minute\.textKey !== quoteKey/);
+  assert.match(source, /minute\.delta !== 0/);
+});
+
+test("#7928 F4 medlemspanel: stemningen forklares med aarsag (moodReason), ellers gammel linje", () => {
+  const panel = readFileSync(join(__dirname, "MemberPanel.jsx"), "utf8");
+  assert.match(panel, /member\.moodReason/);
+  assert.match(panel, /boardroom\.board\.moodReason\.line/);
+  assert.match(panel, /m\.delta !== 0/);
+});

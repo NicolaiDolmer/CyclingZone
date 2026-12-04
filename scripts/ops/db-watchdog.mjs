@@ -56,6 +56,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { getOpsMention, withOpsMention } from "../../backend/lib/opsWebhook.js";
+import { postOwnerDigest, summarizePayload } from "../../backend/lib/ownerAlertRouting.js";
+
+/** #9031: kun disse rammer spillerne (databasen nede, 5xx-bølge). Genstart og langsomme forespørgsler er digest. */
+export const OWNER_PING_KINDS = new Set(["down", "recovered", "api5xx"]);
 
 const execFileAsync = promisify(execFile);
 
@@ -804,8 +808,16 @@ export async function main({
   let finalState = state;
   const mention = getOpsMention();
   for (const message of messages) {
-    const sent = await postDiscord(fetchFn, env.DISCORD_OPS_WEBHOOK_URL, buildPayload(message, { runUrl, mention }));
-    log(`${message.kind}: ${sent ? "sendt til Discord-ops" : "SENDING FEJLEDE (prøver igen næste kørsel)"}`);
+    // Uden GITHUB_TOKEN (lokal kørsel) er der intet digest-issue at skrive til: så gælder den gamle Discord-vej.
+    const ownerPing = OWNER_PING_KINDS.has(message.kind) || !String(env.GITHUB_TOKEN ?? "").trim();
+    let sent;
+    if (ownerPing) {
+      sent = await postDiscord(fetchFn, env.DISCORD_OPS_WEBHOOK_URL, buildPayload(message, { runUrl, mention }));
+    } else {
+      const { title, detail } = summarizePayload(buildPayload(message, { runUrl, mention: null }));
+      sent = await postOwnerDigest({ fetchFn, env, source: "db-watchdog", title, detail, url: runUrl, now: now() });
+    }
+    log(`${message.kind}: ${sent ? (ownerPing ? "sendt til Discord-ops" : "samlet i digest-issuet (ingen ping)") : "SENDING FEJLEDE (prøver igen næste kørsel)"}`);
     if (!sent) finalState = rollbackUnsent(finalState, prevState, message);
   }
 

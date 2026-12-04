@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748 · forfaldne backup-tabeller (liste + arkiv på #8741, ejer-ja pr. liste).
 >
-> **🎯 Next action (5/12):** Ny dirigent efter ejerens genstart starter med gårsdagens åbne PR'er FØR nye spor (merge-regler M0-M5 ejer 4/12, samle-issue #9155): B #9146 + B2 #9152 (synlige ændringer efter godkendelse → nyt ejer-billede), #9151 (Codex mangler), #9147 Transfers/Auktioner (14 afvigelser én ad gangen + auto-pris-kolonne), #9148 (teknisk). Derefter dag-1-spor: menu #9153, fejlpakke #9156-#9159, TASTE + #9132, bestyrelse #9161 → #9108. Ejer 4/12: sælgerens auto-pris helt fri (#9162).
+> **🎯 Next action (4/12 eftm.):** Tog: B2 #9152 + #9151 (ejer-"merge"), #9148 (teknisk). #9066 alene efter Opus-review. Spor (Opus): menu #9153 · fejlpakke #9156-#9159 · TASTE #9065/#9132/#9105 · marked #9147. Næste: #9161 → #9108. Status: #9155.
 >
-> **🤖 Working agent:** Ingen aktiv session.
+> **🤖 Working agent:** Dirigent 4/12 (DolmerPC, efter genstart).
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.

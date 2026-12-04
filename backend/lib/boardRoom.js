@@ -316,7 +316,7 @@ export function resolveEventSpeaker({ row, chairmanArchetypeKey, movements = [] 
  * tæller, ældre ungdomsevents springes over, og pladserne går i stedet til
  * medlemmets øvrige events. Uden loft (null) gælder vinduet som hidtil.
  */
-export function deriveMemberMood({ ownedEvents = [], archetypeKey, youthWindowCap = null } = {}) {
+function selectMoodWindow({ ownedEvents = [], archetypeKey, youthWindowCap = null } = {}) {
   const owned = (ownedEvents || []).filter((e) => e.ownerArchetypeKey === archetypeKey);
   const relevant = [];
   let youthTaken = 0;
@@ -328,6 +328,29 @@ export function deriveMemberMood({ ownedEvents = [], archetypeKey, youthWindowCa
     }
     relevant.push(event);
   }
+  return relevant;
+}
+
+/**
+ * #7928 (F4, ejer 4/12) · Hvorfor et medlem er tilfreds/utilfreds: den NYESTE
+ * haendelse i samme 5-vindue som deriveMemberMood, med samme fortegn som
+ * stemningen. `null` for neutral eller naar haendelsen ikke kan forklares.
+ * Haendelserne beriges i buildBoardRoomPayload med `moodKind` + `moodGoal`.
+ */
+export function deriveMemberMoodReason({ ownedEvents = [], archetypeKey, youthWindowCap = null, mood } = {}) {
+  if (mood !== "positive" && mood !== "negative") return null;
+  const wantSign = mood === "positive" ? 1 : -1;
+  const event = selectMoodWindow({ ownedEvents, archetypeKey, youthWindowCap })
+    .find((e) => Math.sign(Number(e.satisfaction_delta ?? 0)) === wantSign && e.moodKind);
+  if (!event) return null;
+  const goal = event.moodGoal
+    ? { ...buildGoalLabelSource(event.moodGoal), labelKey: `goalType.${event.moodGoal.type ?? "unknown"}` }
+    : null;
+  return { kind: event.moodKind, goal };
+}
+
+export function deriveMemberMood({ ownedEvents = [], archetypeKey, youthWindowCap = null } = {}) {
+  const relevant = selectMoodWindow({ ownedEvents, archetypeKey, youthWindowCap });
   if (!relevant.length) return "neutral";
   const sum = relevant.reduce((acc, e) => acc + Number(e.satisfaction_delta ?? 0), 0);
   if (sum > 0) return "positive";
@@ -804,7 +827,14 @@ export async function buildBoardRoomPayload({
           fallbackChairmanKey,
         })
         : null;
-      return { ...e, ownerArchetypeKey };
+      const delta = Number(e.satisfaction_delta ?? 0);
+      return {
+        ...e,
+        ownerArchetypeKey,
+        // #7928 (F4) · Til medlemmets "hvorfor" (deriveMemberMoodReason).
+        moodKind: delta < 0 ? "milestoneMissed" : delta > 0 ? "milestoneAchieved" : null,
+        moodGoal: milestone?.goal ?? null,
+      };
     });
 
   // #4578 · Mål-bevægelser med en kendt ejer bidrager til samme mood-pulje
@@ -818,6 +848,8 @@ export async function buildBoardRoomPayload({
       ownerArchetypeKey: m.ownerArchetypeKey,
       satisfaction_delta: m.direction === "improved" ? 1 : -1,
       created_at: m.at,
+      moodKind: m.direction === "improved" ? "goalAhead" : "goalBehind",
+      moodGoal: m.goalIndex != null ? mandateGoalsRaw[m.goalIndex] ?? null : null,
     }));
   // #7096 · Ungdomsresultater (U23/junior) som input til de ungdomsfokuserede
   // medlemmers stemning. Samme pulje og samme 5-seneste-vindue; seniormålene
@@ -827,21 +859,24 @@ export async function buildBoardRoomPayload({
     assignedMembers,
     tuning: youthTuning,
   });
-  const moodEvents = [...milestoneEventsWithOwner, ...movementMoodEvents, ...youthResultMoodEvents]
+  const moodEvents = [
+    ...milestoneEventsWithOwner,
+    ...movementMoodEvents,
+    ...youthResultMoodEvents.map((e) => ({ ...e, moodKind: "youthResults", moodGoal: null })),
+  ]
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
+  const youthWindowCap = youthTuning?.windowCap ?? null;
   const boardMembers = assignedMembers.map((m) => {
     const named = namesByArchetype.get(m.archetype_key);
+    const mood = deriveMemberMood({ ownedEvents: moodEvents, archetypeKey: m.archetype_key, youthWindowCap });
     return {
       archetypeKey: m.archetype_key,
       name: named?.full_name ?? null,
       initials: named?.initials ?? null,
       role: deriveMemberRole({ archetypeKey: m.archetype_key, isChairman: m.is_chairman }),
-      mood: deriveMemberMood({
-        ownedEvents: moodEvents,
-        archetypeKey: m.archetype_key,
-        youthWindowCap: youthTuning?.windowCap ?? null,
-      }),
+      mood,
+      moodReason: deriveMemberMoodReason({ ownedEvents: moodEvents, archetypeKey: m.archetype_key, youthWindowCap, mood }),
       // Samme tal for alle medlemmer i denne runde (ejer-godkendt forenkling,
       // 1/9-tillæg) — se deriveFoundingSeasonNumber.
       sinceSeason,
@@ -1138,6 +1173,8 @@ export async function buildBoardRoomPayload({
     vision = {
       startSeason: mandateRow?.season_number ?? (targetSeasons.length ? Math.min(...targetSeasons) : null),
       endSeason: targetSeasons.length ? Math.max(...targetSeasons) : null,
+      // #7928 (F6) · Tidslinjens "Du er her" er den nuværende sæson, ikke mandatets.
+      currentSeason: currentSeasonNumber != null && Number.isFinite(Number(currentSeasonNumber)) ? Number(currentSeasonNumber) : null,
       // #4557 (1/9-tillæg) · ren nøgle-afledning, INTET indhold her — frontend
       // forfatter oversættelserne (`vision.title.<dnaKey>`/`.default`).
       titleKey: `vision.title.${dnaKey ?? "default"}`,

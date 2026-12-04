@@ -14,6 +14,23 @@ import MonogramAvatar from "../../components/MonogramAvatar";
 // gættet taerskeltal). Member.dc.html's tredje citat ("Annual meeting ·
 // 28 Aug", ingen confidence-delta) er FORTSAT ikke repraesenteret:
 // minutes[]-kontrakten har intet felt for et delta-loest moede-citat.
+// #7928 (F4, ejer 4/12) · Prikken forklarer sig selv: "Utilfreds: Top 6 i
+// divisionen blev ikke naaet". Uden en kendt aarsag (backend moodReason null)
+// staar den gamle stemningslinje.
+function moodLine(t, member) {
+  const reason = member.moodReason;
+  const fallback = t(`boardroom.board.mood.${member.mood}`, { defaultValue: member.mood });
+  if (!reason || (member.mood !== "positive" && member.mood !== "negative")) return fallback;
+  const goal = reason.goal ? resolveGoalTitle(t, reason.goal) : "";
+  if (reason.goal && !goal) return fallback;
+  const key = reason.kind === "youthResults"
+    ? `boardroom.board.moodReason.youthResults.${member.mood}`
+    : `boardroom.board.moodReason.${reason.kind}`;
+  const text = t(key, { goal, defaultValue: "" });
+  if (!text) return fallback;
+  return t("boardroom.board.moodReason.line", { mood: t(`boardroom.board.moodShort.${member.mood}`), reason: text });
+}
+
 export default function MemberPanel({ member, mandate, minutes = [], onClose }) {
   const { t } = useTranslation("board");
   if (!member) return null;
@@ -21,7 +38,10 @@ export default function MemberPanel({ member, mandate, minutes = [], onClose }) 
   const ownedGoals = (mandate?.goals || []).filter((g) => g.owner?.archetypeKey === member.archetypeKey);
   // #5472 · samme regel som referatet i BoardCard: en raekke uden textKey har
   // ingen replik og ville staa som tomme anfoerselstegn.
-  const ownWords = minutes.filter((m) => m.memberName === member.name && m.textKey);
+  // #7928 (F4, ejer 4/12) · En replik der ikke flyttede tilliden (delta 0)
+  // vises ikke: "0" i effekt sagde intet.
+  const ownWords = minutes.filter((m) => m.memberName === member.name && m.textKey && m.delta !== 0);
+  const moodText = moodLine(t, member);
 
   const personality = t(`archetypes.${member.archetypeKey}.longDescription`, {
     defaultValue: t(`archetypes.${member.archetypeKey}.shortDescription`, { defaultValue: "" }),
@@ -48,8 +68,8 @@ export default function MemberPanel({ member, mandate, minutes = [], onClose }) 
             </p>
             <div className="mt-1.5 flex items-center gap-1.5">
               <span className={`h-2 w-2 rounded-full ${MOOD_DOT[member.mood] || MOOD_DOT.neutral}`} aria-hidden="true" />
-              <span className="text-2xs uppercase tracking-[.08em] text-cz-3">
-                {t(`boardroom.board.mood.${member.mood}`, { defaultValue: member.mood })}
+              <span data-testid="member-mood" className="text-2xs uppercase tracking-[.08em] text-cz-3">
+                {moodText}
               </span>
             </div>
           </div>

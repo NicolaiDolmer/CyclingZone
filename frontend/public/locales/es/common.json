@@ -54,6 +54,8 @@
   "sidebar": {
     "searchLabel": "Buscar ciclistas y equipos",
     "searchSubmit": "Buscar",
+    "searchOpen": "Abrir búsqueda",
+    "searchClose": "Cerrar búsqueda",
     "searchEmpty": "No se encontraron ciclistas ni equipos.",
     "searchError": "Búsqueda no disponible.",
     "searchFound": "{count} resultados",
@@ -160,6 +162,7 @@
   },
   "a11y": {
     "openMenu": "Abrir menú",
+    "navGroupHasNews": "Novedades en este grupo",
     "openNotifications": "Bandeja de entrada",
     "removeFromComparison": "Quitar de la comparación",
     "saveNote": "Guardar nota",
