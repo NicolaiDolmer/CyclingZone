@@ -13,25 +13,48 @@
 // Arv fra #4649/#6286 (SavedFiltersBar): Pro slås op her (useSubscription),
 // intet vises mens hold/abonnement indlæses, en opslagsfejl giver "Try again",
 // slet er en selvstændig knap, dublet-navne afvises, og loftet forklares.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode, type KeyboardEvent, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { Button, Input } from "../ui";
-import Modal from "../ui/Modal.jsx";
+import { Button as ButtonBase, Input as InputBase } from "../ui";
+import ModalBase from "../ui/Modal.jsx";
+import { buttonClass } from "../ui/buttonStyles.js";
 import { XIcon, BookmarkIcon, CloudIcon, LockIcon, PlusIcon } from "../ui/icons/index.jsx";
 import { useSubscription } from "../../lib/useSubscription.js";
 import { useMyTeamId } from "../../hooks/useMyTeamId.js";
 import { hasProFeatureAccess, proBenefitPath } from "../../lib/pro/proAccess.ts";
 import { savedFilterNameError, MAX_SAVED_FILTERS } from "../../lib/savedRiderFilters.js";
-import { compactFilters, useSavedFilters } from "../../lib/savedFilters.js";
+import { compactFilters, useSavedFilters, type FilterValues, type SaveOutcome } from "../../lib/savedFilters.ts";
+
+// Primitiverne i components/ui er stadig .jsx uden typer (samme greb som RacePeekCard.tsx).
+interface ButtonProps { size?: string; variant?: string; onClick?: () => void; disabled?: boolean; children?: ReactNode }
+interface InputProps {
+  size?: string; autoFocus?: boolean; value: string; maxLength?: number; placeholder?: string; className?: string;
+  onChange: (e: ChangeEvent<HTMLInputElement>) => void; onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
+  "aria-label"?: string; "aria-invalid"?: boolean; "aria-describedby"?: string;
+}
+interface ModalProps { open: boolean; onClose: () => void; title: string; size?: string; children?: ReactNode }
+const Button = ButtonBase as unknown as ComponentType<ButtonProps>;
+const Input = InputBase as unknown as ComponentType<InputProps>;
+const Modal = ModalBase as unknown as ComponentType<ModalProps>;
+const SEE_PRO_CLASS = buttonClass({ variant: "primary", size: "md", fullWidth: true });
+
+export interface SavedFiltersProps {
+  filters: FilterValues;
+  onApply: (filters: FilterValues) => void;
+  defaults?: FilterValues | null;
+  userId?: string | null;
+  teamId?: string | null;
+  className?: string;
+}
 
 const CHIP =
   "inline-flex min-h-10 sm:min-h-8 whitespace-nowrap rounded-cz border text-xs font-medium transition-colors";
 const CHIP_IDLE = "border-cz-border bg-cz-card text-cz-1 hover:border-cz-accent/40";
 const CHIP_ON = "border-cz-accent bg-cz-accent/10 text-cz-1";
 
-function useSessionUserId(given) {
-  const [userId, setUserId] = useState(given ?? null);
+function useSessionUserId(given: string | null | undefined) {
+  const [userId, setUserId] = useState<string | null>(given ?? null);
   useEffect(() => {
     if (given) { setUserId(given); return undefined; }
     let alive = true;
@@ -44,12 +67,12 @@ function useSessionUserId(given) {
   return userId;
 }
 
-function sameFilters(a, b) {
+function sameFilters(a: FilterValues, b: FilterValues) {
   const ka = Object.keys(a);
   return ka.length === Object.keys(b).length && ka.every((k) => b[k] === a[k]);
 }
 
-export default function SavedFilters({ filters, onApply, defaults = null, userId: givenUserId, teamId: givenTeamId, className = "" }) {
+export default function SavedFilters({ filters, onApply, defaults = null, userId: givenUserId, teamId: givenTeamId, className = "" }: SavedFiltersProps) {
   const { t } = useTranslation("pro");
   const { teamId: lookedUpTeamId, resolved: teamResolved } = useMyTeamId();
   const teamId = givenTeamId ?? (teamResolved ? lookedUpTeamId : null);
@@ -59,7 +82,7 @@ export default function SavedFilters({ filters, onApply, defaults = null, userId
   const saved = useSavedFilters({ userId, enabled: pro, canWrite: pro });
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
-  const [saveError, setSaveError] = useState(null);
+  const [saveError, setSaveError] = useState<Exclude<SaveOutcome, "saved"> | null>(null);
   const [upsellOpen, setUpsellOpen] = useState(false);
 
   // Holdet er ikke kendt endnu, eller abonnementet indlæses: vis intet.
@@ -93,10 +116,7 @@ export default function SavedFilters({ filters, onApply, defaults = null, userId
         >
           <p className="text-sm text-cz-2 mb-4">{t("savedFilters.upsellSheet")}</p>
           <div className="flex flex-col gap-2">
-            <Link
-              to={proBenefitPath("filters")}
-              className="inline-flex min-h-11 items-center justify-center rounded-cz bg-cz-accent px-4 text-sm font-semibold text-cz-on-accent"
-            >
+            <Link to={proBenefitPath("filters")} className={SEE_PRO_CLASS}>
               {t("savedFilters.seePro")}
             </Link>
             <Button variant="ghost" onClick={() => setUpsellOpen(false)}>{t("savedFilters.notNow")}</Button>

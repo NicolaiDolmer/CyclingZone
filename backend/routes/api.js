@@ -11266,7 +11266,7 @@ router.put("/me/ui-prefs", requireAuth, marketWriteLimiter, async (req, res) => 
 // #9116 · Gemte filtre paa kontoen (Pro): foelger spilleren paa alle enheder og
 // bruges paa Rytterdatabasen, Auktioner og Transfermarkedet. Oprettelse og flytning
 // fra localStorage kraever aktiv Pro; laesning og sletning goer ikke.
-const savedFilters = createSavedFiltersHandlers({ supabase, reportError: captureException });
+const savedFilters = createSavedFiltersHandlers({ supabase, captureExceptionFn: captureException });
 router.get("/me/saved-filters", requireAuth, presencePulseLimiter, (req, res) => savedFilters.list(req, res));
 router.post("/me/saved-filters", requireAuth, marketWriteLimiter, (req, res) => savedFilters.create(req, res));
 router.post("/me/saved-filters/import", requireAuth, marketWriteLimiter, (req, res) => savedFilters.importLocal(req, res));

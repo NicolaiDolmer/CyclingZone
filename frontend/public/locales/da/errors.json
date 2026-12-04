@@ -316,6 +316,17 @@
     "ui_prefs_invalid_value": "Valget kunne ikke gemmes. Genindlæs siden, og prøv igen.",
     "ui_prefs_read_failed": "Dine visningsvalg kunne ikke hentes. Siden bruger sine standardvalg.",
     "ui_prefs_unavailable": "Dit visningsvalg gemmes indtil videre kun på denne enhed.",
-    "ui_prefs_write_failed": "Dit visningsvalg kunne ikke gemmes. Prøv igen om lidt."
+    "ui_prefs_write_failed": "Dit visningsvalg kunne ikke gemmes. Prøv igen om lidt.",
+    "saved_filter_name_empty": "Giv filteret et navn",
+    "saved_filter_name_too_long": "Navnet må højst have 50 tegn",
+    "saved_filter_too_large": "Filteret har for mange valg til at blive gemt",
+    "no_team": "Du skal have et hold først",
+    "saved_filters_read_failed": "Jeg kunne ikke hente dine gemte filtre. Prøv igen.",
+    "saved_filter_duplicate": "Du har allerede et filter med det navn",
+    "saved_filters_limit": "Du kan gemme op til 10 filtre. Fjern et først.",
+    "saved_filters_unavailable": "Gemte filtre på kontoen er ikke klar endnu",
+    "saved_filters_write_failed": "Jeg kunne ikke gemme ændringen. Prøv igen.",
+    "saved_filter_invalid_id": "Jeg kunne ikke finde det filter",
+    "saved_filters_invalid_payload": "Der var ingen filtre at flytte"
   }
 }

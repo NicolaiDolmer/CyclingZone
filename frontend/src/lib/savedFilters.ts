@@ -17,14 +17,33 @@ import {
   loadSavedFilters, addSavedFilter, removeSavedFilter, archiveMovedSavedFilters,
 } from "./savedRiderFilters.js";
 
+export type FilterValues = Record<string, unknown>;
+export interface SavedFilter { id: string; name: string; filters: FilterValues }
+export type SavedFiltersStatus = "idle" | "loading" | "server" | "local";
+export interface SavedFiltersState { userId: string | null; status: SavedFiltersStatus; items: SavedFilter[]; leftover: number }
+export type SaveOutcome = "saved" | "duplicate" | "limit" | "failed";
+export interface ImportItem { client_id: string; name: string; filters: FilterValues }
+export interface ImportResult { client_id: string; status: string }
+
+export interface SavedFiltersBackend {
+  list(): Promise<{ ok: boolean; status: number; available: boolean; filters: SavedFilter[] } | null>;
+  create(name: string, filters: FilterValues): Promise<{ ok: boolean; status: number; item?: SavedFilter } | null>;
+  remove(id: string): Promise<{ ok: boolean; status: number } | null>;
+  importLocal(items: ImportItem[]): Promise<{ ok: boolean; status: number; results: ImportResult[] } | null>;
+  local: {
+    load(userId: string): SavedFilter[];
+    add(userId: string, name: string, filters: FilterValues): SavedFilter[];
+    remove(userId: string, id: string): SavedFilter[];
+    archive(userId: string, ids: string[]): void;
+  };
+}
+
 /**
  * Kun det der afviger fra sidens standard gemmes (og aldrig sidetal), så et
  * filter fra én side ikke bærer tomme felter med over på de andre.
- * @param {Record<string, unknown>} filters
- * @param {Record<string, unknown>} defaults
  */
-export function compactFilters(filters, defaults) {
-  const out = {};
+export function compactFilters(filters: FilterValues | null | undefined, defaults: FilterValues | null | undefined): FilterValues {
+  const out: FilterValues = {};
   for (const [key, value] of Object.entries(filters ?? {})) {
     if (key === "page") continue;
     if (defaults && Object.prototype.hasOwnProperty.call(defaults, key) && defaults[key] === value) continue;
@@ -37,41 +56,26 @@ export function compactFilters(filters, defaults) {
 /** Statusser fra /import der betyder "ligger nu på kontoen". */
 const MOVED = new Set(["imported", "already"]);
 
-/**
- * @typedef {{ id: string, name: string, filters: Record<string, unknown> }} SavedFilter
- * @typedef {{ userId: string|null, status: "idle"|"loading"|"server"|"local", items: SavedFilter[], leftover: number }} SavedFiltersState
- * @typedef {{
- *   list(): Promise<{ ok: boolean, status: number, available: boolean, filters: SavedFilter[] } | null>,
- *   create(name: string, filters: object): Promise<{ ok: boolean, status: number, item?: SavedFilter } | null>,
- *   remove(id: string): Promise<{ ok: boolean, status: number } | null>,
- *   importLocal(items: Array<{ client_id: string, name: string, filters: object }>): Promise<{ ok: boolean, status: number, results: Array<{ client_id: string, status: string }> } | null>,
- *   local: { load(userId: string): SavedFilter[], add(userId: string, name: string, filters: object): SavedFilter[], remove(userId: string, id: string): SavedFilter[], archive(userId: string, ids: string[]): void },
- * }} SavedFiltersBackend
- */
+export function createSavedFiltersStore(backend: SavedFiltersBackend) {
+  let state: SavedFiltersState = { userId: null, status: "idle", items: [], leftover: 0 };
+  const listeners = new Set<() => void>();
+  let loading: Promise<void> | null = null;
+  let loadedKey: string | null = null;
 
-/** @param {SavedFiltersBackend} backend */
-export function createSavedFiltersStore(backend) {
-  /** @type {SavedFiltersState} */
-  let state = { userId: null, status: "idle", items: [], leftover: 0 };
-  const listeners = new Set();
-  let loading = null;
-  let loadedKey = null;
-
-  function setState(next) {
+  function setState(next: SavedFiltersState) {
     state = next;
     for (const fn of listeners) fn();
   }
 
-  function useLocal(userId) {
+  function useLocal(userId: string) {
     setState({ userId, status: "local", items: backend.local.load(userId), leftover: 0 });
   }
 
   /**
    * Hent kontoens liste; med Pro flyttes enhedens v1-filtre først.
-   * @param {string|null} userId
-   * @param {boolean} canWrite aktiv Pro (flytning kræver Pro på serveren)
+   * @param canWrite aktiv Pro (flytning kræver Pro på serveren)
    */
-  async function ensureLoaded(userId, canWrite) {
+  async function ensureLoaded(userId: string | null, canWrite: boolean): Promise<void> {
     if (!userId) return;
     const key = `${userId}:${canWrite ? 1 : 0}`;
     if (loading) { await loading; if (loadedKey === key) return; }
@@ -92,10 +96,8 @@ export function createSavedFiltersStore(backend) {
           backend.local.archive(userId, moved);
           leftover = out.results.length - moved.length;
           res = (await backend.list().catch(() => null)) ?? res;
-        } else {
-          // Ikke flyttet nu (netværk o.l.): intet ændres lokalt; næste besøg prøver igen.
-          leftover = 0;
         }
+        // Ellers (netværk o.l.): intet ændres lokalt; næste besøg prøver igen.
       }
       if (state.userId !== userId) return;
       loadedKey = key;
@@ -104,8 +106,7 @@ export function createSavedFiltersStore(backend) {
     return loading;
   }
 
-  /** @returns {Promise<"saved"|"duplicate"|"limit"|"failed">} */
-  async function save(name, filters) {
+  async function save(name: string, filters: FilterValues): Promise<SaveOutcome> {
     const { userId, status } = state;
     if (!userId) return "failed";
     if (status === "local") {
@@ -114,8 +115,9 @@ export function createSavedFiltersStore(backend) {
     }
     const res = await backend.create(name, filters).catch(() => null);
     if (state.userId !== userId) return "failed";
-    if (res?.ok && res.item) {
-      setState({ ...state, items: [res.item, ...state.items.filter((f) => f.id !== res.item.id)] });
+    const item = res?.ok ? res.item : undefined;
+    if (item) {
+      setState({ ...state, items: [item, ...state.items.filter((f) => f.id !== item.id)] });
       return "saved";
     }
     if (res?.status === 409) return "duplicate";
@@ -123,8 +125,7 @@ export function createSavedFiltersStore(backend) {
     return "failed";
   }
 
-  /** @returns {Promise<boolean>} */
-  async function remove(id) {
+  async function remove(id: string): Promise<boolean> {
     const { userId, status } = state;
     if (!userId) return false;
     if (status === "local") {
@@ -139,8 +140,8 @@ export function createSavedFiltersStore(backend) {
   }
 
   return {
-    getState: () => state,
-    subscribe(fn) { listeners.add(fn); return () => { listeners.delete(fn); }; },
+    getState: (): SavedFiltersState => state,
+    subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
     ensureLoaded,
     save,
     remove,
@@ -156,25 +157,26 @@ async function deps() {
   return { apiFetch, authHeaders };
 }
 
-async function call(url, init = {}) {
+async function call(url: string, init: RequestInit = {}) {
   const { apiFetch, authHeaders } = await deps();
   const headers = await authHeaders({ json: Boolean(init.body) });
   if (!headers) return null;
   return apiFetch(url, { ...init, headers });
 }
 
-/** @type {SavedFiltersBackend} */
-const appBackend = {
+type Body = Record<string, unknown> | null | undefined;
+
+const appBackend: SavedFiltersBackend = {
   async list() {
     const res = await call("/api/me/saved-filters");
     if (!res) return null;
-    const body = /** @type {any} */ (res.data);
-    return { ok: res.ok, status: res.status, available: body?.available !== false, filters: Array.isArray(body?.filters) ? body.filters : [] };
+    const body = res.data as Body;
+    return { ok: res.ok, status: res.status, available: body?.available !== false, filters: Array.isArray(body?.filters) ? (body.filters as SavedFilter[]) : [] };
   },
   async create(name, filters) {
     const res = await call("/api/me/saved-filters", { method: "POST", body: JSON.stringify({ name, filters }) });
     if (!res) return null;
-    return { ok: res.ok, status: res.status, item: /** @type {any} */ (res.data)?.item };
+    return { ok: res.ok, status: res.status, item: (res.data as Body)?.item as SavedFilter | undefined };
   },
   async remove(id) {
     const res = await call(`/api/me/saved-filters/${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -183,30 +185,27 @@ const appBackend = {
   async importLocal(items) {
     const res = await call("/api/me/saved-filters/import", { method: "POST", body: JSON.stringify({ items }) });
     if (!res) return null;
-    const results = /** @type {any} */ (res.data)?.results;
-    return { ok: res.ok, status: res.status, results: Array.isArray(results) ? results : [] };
+    const results = (res.data as Body)?.results;
+    return { ok: res.ok, status: res.status, results: Array.isArray(results) ? (results as ImportResult[]) : [] };
   },
   local: {
-    load: loadSavedFilters,
-    add: addSavedFilter,
-    remove: removeSavedFilter,
+    load: (userId) => loadSavedFilters(userId) as SavedFilter[],
+    add: (userId, name, filters) => addSavedFilter(userId, name, filters) as SavedFilter[],
+    remove: (userId, id) => removeSavedFilter(userId, id) as SavedFilter[],
     archive: (userId, ids) => archiveMovedSavedFilters(userId, ids),
   },
 };
 
 const appStore = createSavedFiltersStore(appBackend);
 
-/**
- * Den fælles liste for den indloggede bruger.
- * @param {{ userId: string|null, enabled: boolean, canWrite: boolean }} opts
- */
-export function useSavedFilters({ userId, enabled, canWrite }) {
+/** Den fælles liste for den indloggede bruger. */
+export function useSavedFilters({ userId, enabled, canWrite }: { userId: string | null; enabled: boolean; canWrite: boolean }) {
   const snapshot = useSyncExternalStore(appStore.subscribe, appStore.getState, appStore.getState);
   useEffect(() => {
     if (enabled && userId) void appStore.ensureLoaded(userId, canWrite);
   }, [enabled, userId, canWrite]);
-  const save = useCallback((name, filters) => appStore.save(name, filters), []);
-  const remove = useCallback((id) => appStore.remove(id), []);
-  const mine = snapshot.userId === userId ? snapshot : { userId, status: "idle", items: [], leftover: 0 };
+  const save = useCallback((name: string, filters: FilterValues) => appStore.save(name, filters), []);
+  const remove = useCallback((id: string) => appStore.remove(id), []);
+  const mine: SavedFiltersState = snapshot.userId === userId ? snapshot : { userId, status: "idle", items: [], leftover: 0 };
   return { ...mine, save, remove };
 }

@@ -1,5 +1,5 @@
 // #4649 · Gemte filtre (Pro v1.1, del C). Rene localStorage-helpers.
-// #9116: kontoen er nu sandheden (lib/savedFilters.js). Denne liste bruges kun
+// #9116: kontoen er nu sandheden (lib/savedFilters.ts). Denne liste bruges kun
 // til at flytte v1-filtre til kontoen, og som reserve hvis serveren ikke kan
 // gemme endnu. Flyttede filtre arkiveres under en "-moved"-nøgle (rule 38).
 // Nøglen er pr. bruger (userId), så et delt device ikke blander to spilleres

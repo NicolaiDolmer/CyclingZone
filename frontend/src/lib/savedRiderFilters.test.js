@@ -8,7 +8,7 @@ import {
 } from "./savedRiderFilters.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const barSource = readFileSync(join(__dirname, "..", "components", "filters", "SavedFilters.jsx"), "utf8");
+const barSource = readFileSync(join(__dirname, "..", "components", "filters", "SavedFilters.tsx"), "utf8");
 const ridersPageSource = readFileSync(join(__dirname, "..", "pages", "RidersPage.jsx"), "utf8");
 
 function withMockLocalStorage(fn) {
@@ -112,7 +112,7 @@ test("#6286 slet er en selvstændig, tastatur-tilgængelig knap (ikke span i but
 
 test("#6286 ingen 'See Pro'-reklame mens hold/abonnement indlæses", () => {
   assert.match(barSource, /if \(!teamId \|\| subLoading\) return null;/);
-  assert.match(ridersPageSource, /teamId=\{myTeam\?\.id\}/);
+  assert.match(ridersPageSource, /teamId=\{myTeamId\}/);
 });
 
 test("#9116 archiveMovedSavedFilters: flyttede filtre arkiveres, resten bliver", () => {
@@ -122,7 +122,7 @@ test("#9116 archiveMovedSavedFilters: flyttede filtre arkiveres, resten bliver",
     const [b, a] = loadSavedFilters("u1");
     archiveMovedSavedFilters("u1", [a.id], "2026-12-04");
     assert.deepEqual(loadSavedFilters("u1").map((f) => f.name), ["B"]);
-    const archived = JSON.parse(globalThis.localStorage.getItem("cz-riders-saved-filters-u1-moved-2026-12-04"));
+    const archived = JSON.parse(globalThis.localStorage.getItem("cz-riders-saved-filters-u1-moved-2026-12-04") ?? "[]");
     assert.deepEqual(archived.map((f) => f.name), ["A"]);
     assert.equal(b.name, "B");
   });

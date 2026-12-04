@@ -2,7 +2,7 @@
 // tab, reserve til enheden når serveren ikke kan gemme, og fælles nøgler med backenden.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createSavedFiltersStore, compactFilters } from "./savedFilters.js";
+import { createSavedFiltersStore, compactFilters, type SavedFilter, type ImportItem, type SavedFiltersBackend } from "./savedFilters.ts";
 import { readFileSync } from "node:fs";
 
 // RiderFilters.jsx (JSX) og backenden kan ikke importeres her; nøglerne læses af kilden.
@@ -14,10 +14,12 @@ const backendBlock = backendSrc.slice(backendSrc.indexOf("BASE_FILTER_KEYS = Obj
 const BACKEND_KEYS = new Set([...backendBlock.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]));
 const DEFAULT_FILTERS = { q: "", sort: "value", sort_dir: "desc", rider_type: "", u25: false };
 
-function fakeBackend({ server = [], local = [], available = true, importStatus = () => "imported", listFails = false } = {}) {
-  const calls = { imported: null, archived: null };
+interface FakeOpts { server?: SavedFilter[]; local?: SavedFilter[]; available?: boolean; importStatus?: (it: ImportItem) => string; listFails?: boolean }
+
+function fakeBackend({ server = [], local = [], available = true, importStatus = () => "imported", listFails = false }: FakeOpts = {}) {
+  const calls: { imported: ImportItem[] | null; archived: string[] | null } = { imported: null, archived: null };
   let localList = [...local];
-  const backend = {
+  const backend: SavedFiltersBackend = {
     async list() {
       if (listFails) return null;
       return { ok: true, status: 200, available, filters: [...server] };
@@ -69,8 +71,8 @@ test("stille flytning: lokale filtre flyttes, arkiveres og listen kommer fra kon
   });
   const store = createSavedFiltersStore(backend);
   await store.ensureLoaded("u1", true);
-  assert.deepEqual(calls.imported.map((i) => i.client_id), ["f-2", "f-1"], "ældste først");
-  assert.deepEqual([...calls.archived].sort(), ["f-1", "f-2"]);
+  assert.deepEqual(calls.imported?.map((i) => i.client_id), ["f-2", "f-1"], "ældste først");
+  assert.deepEqual([...(calls.archived ?? [])].sort(), ["f-1", "f-2"]);
   assert.deepEqual(getLocal(), []);
   const s = store.getState();
   assert.equal(s.status, "server");

@@ -186,7 +186,7 @@ export async function importSavedFilters(supabase, userId, items) {
  * Handlers til /api/me/saved-filters. `isPro` og `now` injiceres, så tests
  * hverken rammer abonnementstabellen eller væguret (AGENTS.md hard rule 16).
  */
-export function createSavedFiltersHandlers({ supabase, isPro = defaultIsPro, now = () => Date.now(), reportError = () => {} }) {
+export function createSavedFiltersHandlers({ supabase, isPro = defaultIsPro, now = () => Date.now(), captureExceptionFn = () => {} }) {
   async function requirePro(req, res) {
     if (!req.team) {
       res.status(400).json({ error: "No team found", errorCode: "no_team" });
@@ -205,7 +205,7 @@ export function createSavedFiltersHandlers({ supabase, isPro = defaultIsPro, now
       try {
         res.json(await listSavedFilters(supabase, req.user.id));
       } catch (err) {
-        reportError(err, { tags: { route: "me_saved_filters_get" } });
+        captureExceptionFn(err, { tags: { route: "me_saved_filters_get" } });
         res.status(500).json({ error: "Could not read saved filters", errorCode: "saved_filters_read_failed" });
       }
     },
@@ -221,7 +221,7 @@ export function createSavedFiltersHandlers({ supabase, isPro = defaultIsPro, now
         if (out.status === "over_limit") return res.status(422).json({ error: `You can save ${MAX_SAVED_FILTERS} filters`, errorCode: "saved_filters_limit" });
         return res.status(503).json({ error: "Saved filters are not available yet", errorCode: "saved_filters_unavailable" });
       } catch (err) {
-        reportError(err, { tags: { route: "me_saved_filters_post" } });
+        captureExceptionFn(err, { tags: { route: "me_saved_filters_post" } });
         res.status(500).json({ error: "Could not save the filter", errorCode: "saved_filters_write_failed" });
       }
     },
@@ -235,7 +235,7 @@ export function createSavedFiltersHandlers({ supabase, isPro = defaultIsPro, now
         if (!out.available) return res.status(503).json({ error: "Saved filters are not available yet", errorCode: "saved_filters_unavailable" });
         res.json({ ok: true, deleted: out.deleted });
       } catch (err) {
-        reportError(err, { tags: { route: "me_saved_filters_delete" } });
+        captureExceptionFn(err, { tags: { route: "me_saved_filters_delete" } });
         res.status(500).json({ error: "Could not remove the filter", errorCode: "saved_filters_write_failed" });
       }
     },
@@ -251,7 +251,7 @@ export function createSavedFiltersHandlers({ supabase, isPro = defaultIsPro, now
         if (!out.available) return res.status(503).json({ error: "Saved filters are not available yet", errorCode: "saved_filters_unavailable" });
         res.json({ ok: true, results: out.results });
       } catch (err) {
-        reportError(err, { tags: { route: "me_saved_filters_import" } });
+        captureExceptionFn(err, { tags: { route: "me_saved_filters_import" } });
         res.status(500).json({ error: "Could not move saved filters", errorCode: "saved_filters_write_failed" });
       }
     },

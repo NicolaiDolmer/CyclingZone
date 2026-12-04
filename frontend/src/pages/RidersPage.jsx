@@ -34,7 +34,7 @@ import { getRiderMarketValue, getRiderSalary } from "../lib/marketValues.js";
 import RidersEmptyState from "../components/RidersEmptyState";
 import OnboardingTour from "../components/OnboardingTour";
 import WatchlistStar from "../components/WatchlistStar";
-import SavedFilters from "../components/filters/SavedFilters.jsx";
+import SavedFilters from "../components/filters/SavedFilters.tsx";
 import { CompareToggle, CompareBar, MAX_COMPARE } from "../components/CompareSelection";
 import StatsToggle from "../components/StatsToggle";
 import useStatsToggle from "../lib/useStatsToggle";
@@ -257,6 +257,8 @@ export default function RidersPage() {
   }
   const [nationalities, setNationalities] = useState([]);
   const [myTeam, setMyTeam] = useState(null);
+  // #9116: holdets id til de gemte filtre (myTeam er utypet null-state).
+  const myTeamId = /** @type {{ id?: string } | null} */ (myTeam)?.id ?? null;
   const [showEmptyState, setShowEmptyState] = useState(false);
   const [compareIds, setCompareIds] = useState([]);
   // #3012: fejl-feedback når en watchlist-toggle fejler, så den ikke tavst
@@ -846,7 +848,7 @@ export default function RidersPage() {
                       rækken under titellinjen. Samme fælles liste og samme lager. */}
                   <SavedFilters
                     userId={userId}
-                    teamId={myTeam?.id}
+                    teamId={myTeamId}
                     filters={filters}
                     defaults={FILTER_DEFAULTS}
                     onApply={(saved) => setFilters({ ...FILTER_DEFAULTS, ...saved, page: 1 })}
@@ -859,7 +861,7 @@ export default function RidersPage() {
                 Auktioner og Transfermarked. */}
             <SavedFilters
               userId={userId}
-              teamId={myTeam?.id}
+              teamId={myTeamId}
               filters={filters}
               defaults={FILTER_DEFAULTS}
               onApply={(saved) => setFilters({ ...FILTER_DEFAULTS, ...saved, page: 1 })}
