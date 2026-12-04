@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { useTranslation } from "react-i18next";
 import RiderFilters, { DEFAULT_FILTERS } from "../components/RiderFilters";
 import { fetchRidersPage } from "../lib/useRiderFilters";
-import { loadPlayerHiddenRiderIds } from "../lib/riderDbScope.ts";
+import { EMPTY_HIDDEN_RIDER_SCOPE, HIDDEN_RIDER_ID_CAP, isAdminProfile, loadAdminHiddenRiderScope } from "../lib/riderDbScope.ts";
+import { useUserProfile } from "../lib/userProfile.jsx";
 import { ABILITY_STATS as STATS } from "../lib/abilities";
 import {
   filtersToSearchParams,
@@ -237,9 +238,15 @@ export default function RidersPage() {
   const [watchlist, setWatchlist] = useState(new Set());
   const [activeAuctionRiders, setActiveAuctionRiders] = useState(new Set());
   const [userId, setUserId] = useState(null);
-  // #9118: admin ser spillerens rytterliste. null = endnu ukendt (listen venter),
-  // [] = intet at skjule (alle spillere). Se riderDbScope.ts.
-  const [hiddenRiderIds, setHiddenRiderIds] = useState(/** @type {string[] | null} */ (null));
+  // #9118: admin ser spillerens rytterliste. Rollen kommer fra den delte
+  // brugerprofil, så spillere hverken får et ekstra kald eller venter. For admin
+  // er mængden null, mens den hentes (listen venter). Se riderDbScope.ts.
+  const { profile: viewerProfile } = useUserProfile();
+  const viewerIsAdmin = isAdminProfile(viewerProfile);
+  const [hiddenScope, setHiddenScope] = useState(
+    /** @type {import("../lib/riderDbScope.ts").HiddenRiderScope | null} */ (EMPTY_HIDDEN_RIDER_SCOPE),
+  );
+  const hiddenRiderIds = hiddenScope?.ids;
   const [filters, setFilters] = useState(() =>
     initialFiltersFromUrlOrSession(searchParams, FILTER_DEFAULTS),
   );
@@ -296,7 +303,6 @@ export default function RidersPage() {
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
-      loadPlayerHiddenRiderIds(supabase, user?.id).then(setHiddenRiderIds);
       if (!user) return;
       setUserId(user.id);
       supabase.from("rider_watchlist").select("rider_id").eq("user_id", user.id)
@@ -368,9 +374,22 @@ export default function RidersPage() {
   const displaySort = filters.sort === "potential" && !potentialSortOn
     ? FILTER_DEFAULTS.sort
     : reputationSortKey(filters.sort, reputationOn);
+  useEffect(() => {
+    if (!viewerIsAdmin) {
+      setHiddenScope(EMPTY_HIDDEN_RIDER_SCOPE);
+      return undefined;
+    }
+    let cancelled = false;
+    setHiddenScope(null);
+    loadAdminHiddenRiderScope(supabase).then((scope) => {
+      if (!cancelled) setHiddenScope(scope);
+    });
+    return () => { cancelled = true; };
+  }, [viewerIsAdmin]);
+
   const loadSequence = useRef(0);
   const loadRiders = useCallback(async ({ silent = false } = {}) => {
-    if (hiddenRiderIds === null) return;
+    if (hiddenScope === null) return;
     const request = ++loadSequence.current;
     if (!silent) { setLoading(true); setError(null); }
     // Evnerne hentes via join + flades op på rytter-objektet i fetchRidersPage (#1529).
@@ -419,7 +438,7 @@ export default function RidersPage() {
     } finally {
       if (request === loadSequence.current) setLoading(false);
     }
-  }, [filters, seasonYear, displaySort, hiddenRiderIds]);
+  }, [filters, seasonYear, displaySort, hiddenScope, hiddenRiderIds]);
 
   useEffect(() => { loadRiders(); return () => { loadSequence.current += 1; }; }, [loadRiders]);
 
@@ -784,6 +803,13 @@ export default function RidersPage() {
           titellinjen (og søgefeltets fokus) står urørt mens listen hentes igen, og
           et filter der tømmer tabellen kan slås fra igen. Gemte filtre og
           mobil-sortering ligger i filter-arket i stedet for som løse rækker. */}
+      {/* #9118: over loftet kan admin-visningen ikke skjule kandidaterne. Sig det
+          åbent, så admin ikke tror, spillerne ser dem. Kun admin ser noten. */}
+      {hiddenScope?.overCap && (
+        <p role="status" className="mb-3 px-3 py-2 text-sm text-cz-2 border border-cz-border rounded-cz">
+          {t("adminIntakeOverCap", { cap: HIDDEN_RIDER_ID_CAP })}
+        </p>
+      )}
       <div data-tour="riders-list">
         <DataTable
           label={t("page.title")}

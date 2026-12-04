@@ -3,58 +3,78 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { excludeRiderIds, loadPlayerHiddenRiderIds } from "./riderDbScope.ts";
+import { EMPTY_HIDDEN_RIDER_SCOPE, HIDDEN_RIDER_ID_CAP, excludeRiderIds, isAdminProfile, loadAdminHiddenRiderScope } from "./riderDbScope.ts";
 
 // #9118: rytterdatabasen viser admin det samme som en spiller. RLS giver admin
 // tilbudte akademi-kandidater (offered_intake_rider_ids); siden skal skjule dem.
 
-type FakeOpts = { role?: string; ids?: string[]; roleError?: Error | null; rpcError?: Error | null };
+type FakeOpts = { ids?: string[]; rpcError?: Error | null };
 
-function fakeSupabase({ role, ids = [], roleError = null, rpcError = null }: FakeOpts) {
-  const calls = { rpc: 0 };
+function fakeSupabase({ ids = [], rpcError = null }: FakeOpts) {
+  const calls = { rpc: 0, range: [] as Array<[number, number]> };
   return {
     calls,
-    from(table: string) {
-      assert.equal(table, "users");
-      const chain: Record<string, unknown> = {
-        select: () => chain,
-        eq: () => chain,
-        maybeSingle: async () => ({ data: role ? { role } : null, error: roleError }),
-      };
-      return chain;
-    },
-    async rpc(name: string) {
+    rpc(name: string) {
       calls.rpc += 1;
       assert.equal(name, "offered_intake_rider_ids");
-      return { data: ids, error: rpcError };
+      return {
+        // PostgREST-range er inklusiv i begge ender.
+        range: async (from: number, to: number) => {
+          calls.range.push([from, to]);
+          return { data: rpcError ? null : ids.slice(from, to + 1), error: rpcError };
+        },
+      };
     },
   };
 }
 
+const idsOf = (n: number) => Array.from({ length: n }, (_, i) => `id-${i}`);
+
 test("admin får de tilbudte akademi-kandidaters id'er", async () => {
-  const sb = fakeSupabase({ role: "admin", ids: ["a", "b"] });
-  assert.deepEqual(await loadPlayerHiddenRiderIds(sb, "u1"), ["a", "b"]);
+  const sb = fakeSupabase({ ids: ["a", "b"] });
+  assert.deepEqual(await loadAdminHiddenRiderScope(sb), { ids: ["a", "b"], overCap: false });
 });
 
-test("spillere får en tom liste uden ekstra kald (RLS skjuler allerede)", async () => {
-  const sb = fakeSupabase({ role: "manager", ids: ["a"] });
-  assert.deepEqual(await loadPlayerHiddenRiderIds(sb, "u1"), []);
-  assert.equal(sb.calls.rpc, 0);
+test("henter højst loftet + 1 id, så 1000-loftet aldrig rammes", async () => {
+  const sb = fakeSupabase({ ids: idsOf(5) });
+  await loadAdminHiddenRiderScope(sb);
+  assert.deepEqual(sb.calls.range, [[0, HIDDEN_RIDER_ID_CAP]]);
+  assert.ok(HIDDEN_RIDER_ID_CAP < 1000);
 });
 
-test("uden bruger: tom liste", async () => {
-  assert.deepEqual(await loadPlayerHiddenRiderIds(fakeSupabase({ role: "admin" }), null), []);
+test("præcis på loftet: alle id'er udelukkes", async () => {
+  const scope = await loadAdminHiddenRiderScope(fakeSupabase({ ids: idsOf(HIDDEN_RIDER_ID_CAP) }));
+  assert.equal(scope.overCap, false);
+  assert.equal(scope.ids.length, HIDDEN_RIDER_ID_CAP);
 });
 
-test("fejl i opslaget giver tom liste, aldrig en tom side", async () => {
-  const sb = fakeSupabase({ role: "admin", rpcError: new Error("boom") });
+test("over loftet: ingen id'er i URL'en, men overCap til admin-noten", async () => {
+  const scope = await loadAdminHiddenRiderScope(fakeSupabase({ ids: idsOf(1600) }));
+  assert.deepEqual(scope, { ids: [], overCap: true });
+});
+
+test("loftet holder URL'en under 8 KB", () => {
+  const uuid = "00000000-0000-0000-0000-000000000000";
+  const filter = `id=not.in.(${Array(HIDDEN_RIDER_ID_CAP).fill(uuid).join(",")})`;
+  assert.ok(encodeURI(filter).length < 8000, `${encodeURI(filter).length} tegn`);
+});
+
+test("fejl i opslaget giver tom mængde, aldrig en tom side", async () => {
+  const sb = fakeSupabase({ rpcError: new Error("boom") });
   const origError = console.error;
   console.error = () => {};
   try {
-    assert.deepEqual(await loadPlayerHiddenRiderIds(sb, "u1"), []);
+    assert.deepEqual(await loadAdminHiddenRiderScope(sb), EMPTY_HIDDEN_RIDER_SCOPE);
   } finally {
     console.error = origError;
   }
+});
+
+test("kun rollen admin tæller som admin", () => {
+  assert.equal(isAdminProfile({ role: "admin" }), true);
+  assert.equal(isAdminProfile({ role: "manager" }), false);
+  assert.equal(isAdminProfile(null), false);
+  assert.equal(isAdminProfile(undefined), false);
 });
 
 test("excludeRiderIds lægger et NOT IN-filter på den rigtige kolonne", () => {
@@ -82,8 +102,17 @@ test("fælles kolonnefilter udelukker id'erne, så alle sorteringsveje er dække
   assert.match(filtersSource, /\[EXCLUDED_RIDER_IDS\]: hiddenRiderIds/);
 });
 
-test("RidersPage venter på mængden og sender den til fetchRidersPage", () => {
-  assert.match(pageSource, /if \(hiddenRiderIds === null\) return;/);
+test("RidersPage: rollen fra den delte profil, spillere venter ikke, admin venter på mængden", () => {
+  assert.match(pageSource, /isAdminProfile\(viewerProfile\)/);
+  assert.match(pageSource, /useState\(\s*\/\*\*[^*]*\*\/\s*\(EMPTY_HIDDEN_RIDER_SCOPE\)/);
+  assert.match(pageSource, /if \(hiddenScope === null\) return;/);
   assert.match(pageSource, /seasonYear, hiddenRiderIds,\s*\}\)/);
-  assert.match(pageSource, /loadPlayerHiddenRiderIds\(supabase, user\?\.id\)/);
+  assert.match(pageSource, /loadAdminHiddenRiderScope\(supabase\)/);
+  // Intet eget users-opslag af rollen på siden (#9118 review-nit).
+  assert.doesNotMatch(pageSource, /from\("users"\)\.select\("role/);
+});
+
+test("RidersPage viser admin-noten over loftet", () => {
+  assert.match(pageSource, /hiddenScope\?\.overCap && \(/);
+  assert.match(pageSource, /t\("adminIntakeOverCap", \{ cap: HIDDEN_RIDER_ID_CAP \}\)/);
 });

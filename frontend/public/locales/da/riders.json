@@ -138,5 +138,6 @@
     "columnsButton": "Kolonner",
     "columnsHeading": "Vis kolonner",
     "legendSort": "Klik kolonne for at sortere"
-  }
+  },
+  "adminIntakeOverCap": "Admin-visning: Der er over {cap} uafhentede akademikandidater, så de vises her. Spillerne kan ikke se dem."
 }

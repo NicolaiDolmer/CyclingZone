@@ -9,17 +9,25 @@ const STORAGE_KEY = "cz-preview-admin-intake-9118";
 
 export const ADMIN_INTAKE_CANDIDATE_IDS = ["preview-intake-1", "preview-intake-2"];
 
-export function adminIntakePreviewActive(): boolean {
+// "1": to kandidater (under loftet). "cap": flere kandidater end loftet, så
+// admin-noten vises (#9118, loft i riderDbScope.ts).
+function adminIntakePreviewMode(): "1" | "cap" | null {
   try {
-    if (typeof window === "undefined") return false;
-    if (new URLSearchParams(window.location.search).get("adminIntake") === "1") {
-      window.sessionStorage.setItem(STORAGE_KEY, "1");
-      return true;
+    if (typeof window === "undefined") return null;
+    const fromUrl = new URLSearchParams(window.location.search).get("adminIntake");
+    if (fromUrl === "1" || fromUrl === "cap") {
+      window.sessionStorage.setItem(STORAGE_KEY, fromUrl);
+      return fromUrl;
     }
-    return window.sessionStorage.getItem(STORAGE_KEY) === "1";
+    const stored = window.sessionStorage.getItem(STORAGE_KEY);
+    return stored === "1" || stored === "cap" ? stored : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function adminIntakePreviewActive(): boolean {
+  return adminIntakePreviewMode() !== null;
 }
 
 function candidateRows() {
@@ -44,11 +52,15 @@ function excludedIds(url: string): Set<string> {
 
 /** Svar for scenariet, eller undefined når det ikke gælder forespørgslen. */
 export function adminIntakePreviewRoute(method: string, url: string): unknown {
-  if (!adminIntakePreviewActive()) return undefined;
+  const mode = adminIntakePreviewMode();
+  if (mode === null) return undefined;
   if (method === "GET" && /\/rest\/v1\/users\?/.test(url) && window.location.pathname.startsWith("/riders")) {
     return [{ id: "preview-user", role: "admin" }];
   }
   if (method === "POST" && /\/rest\/v1\/rpc\/offered_intake_rider_ids/.test(url)) {
+    if (mode === "cap") {
+      return [...ADMIN_INTAKE_CANDIDATE_IDS, ...Array.from({ length: 300 }, (_, i) => `preview-intake-extra-${i}`)];
+    }
     return ADMIN_INTAKE_CANDIDATE_IDS;
   }
   if (method === "GET" && /\/rest\/v1\/riders\?/.test(url) && window.location.pathname === "/riders"
