@@ -5,6 +5,9 @@ import {
   sanitizeFilters, sanitizeSavedFilterInput, createSavedFiltersHandlers, ALLOWED_FILTER_KEYS,
 } from "./userSavedFilters.js";
 
+// Fast ur: tests maa aldrig laese vaeguret (AGENTS.md).
+const NOW = () => Date.parse("2026-12-04T12:00:00Z");
+
 function fakeRes() {
   const res = { statusCode: 200, body: null };
   res.status = (c) => { res.statusCode = c; return res; };
@@ -35,7 +38,7 @@ test("navn: trimmes, tomt og over 50 tegn afvises", () => {
 test("oprettelse kræver aktiv Pro på serveren", async () => {
   let inserted = false;
   const supabase = { from: () => { inserted = true; throw new Error("må ikke kaldes"); } };
-  const h = createSavedFiltersHandlers({ supabase, isPro: async () => false });
+  const h = createSavedFiltersHandlers({ supabase, isPro: async () => false, now: NOW });
   const res = fakeRes();
   await h.create({ user: { id: "u" }, team: { id: "t" }, body: { name: "A", filters: {} } }, res);
   assert.equal(res.statusCode, 403);
@@ -48,14 +51,14 @@ test("oprettelse kræver aktiv Pro på serveren", async () => {
 });
 
 test("uden hold: 400, ingen Pro-opslag", async () => {
-  const h = createSavedFiltersHandlers({ supabase: {}, isPro: async () => { throw new Error("må ikke kaldes"); } });
+  const h = createSavedFiltersHandlers({ supabase: {}, isPro: async () => { throw new Error("må ikke kaldes"); }, now: NOW });
   const res = fakeRes();
   await h.create({ user: { id: "u" }, team: null, body: { name: "A" } }, res);
   assert.equal(res.statusCode, 400);
 });
 
 test("import afviser tom eller for stor liste", async () => {
-  const h = createSavedFiltersHandlers({ supabase: {}, isPro: async () => true });
+  const h = createSavedFiltersHandlers({ supabase: {}, isPro: async () => true, now: NOW });
   for (const items of [undefined, [], Array.from({ length: 21 }, () => ({ name: "x" }))]) {
     const res = fakeRes();
     await h.importLocal({ user: { id: "u" }, team: { id: "t" }, body: { items } }, res);
@@ -64,7 +67,7 @@ test("import afviser tom eller for stor liste", async () => {
 });
 
 test("sletning afviser et id der ikke er et uuid", async () => {
-  const h = createSavedFiltersHandlers({ supabase: {} });
+  const h = createSavedFiltersHandlers({ supabase: {}, now: NOW });
   const res = fakeRes();
   await h.remove({ user: { id: "u" }, params: { id: "1; drop" } }, res);
   assert.equal(res.statusCode, 400);
