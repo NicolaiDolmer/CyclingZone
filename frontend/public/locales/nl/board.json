@@ -1813,14 +1813,7 @@
         "bonus": "+{pct}% op de sponsorgarantie",
         "cut": "-{pct}% op de sponsorgarantie",
         "amount": "{amount} in seizoen {season}.",
-        "link": "Sponsors",
-        "ladder": {
-          "strong_boost": "Onder 80: +10%. Onder 40: loonplafond en minder sponsorgeld.",
-          "boost": "80 of meer: +20%. Onder 60: geen toeslag.",
-          "neutral": "60 of meer: +10%. Onder 40: loonplafond en -10%.",
-          "penalty": "40 of meer: geen korting. Onder 20: -20%.",
-          "strong_penalty": "20 of meer: -10%."
-        }
+        "link": "Sponsors"
       }
     },
     "mandate": {

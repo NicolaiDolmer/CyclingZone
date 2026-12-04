@@ -1813,14 +1813,7 @@
         "bonus": "+{pct}% on the sponsor guarantee",
         "cut": "-{pct}% on the sponsor guarantee",
         "amount": "{amount} in season {season}.",
-        "link": "Sponsors",
-        "ladder": {
-          "strong_boost": "Below 80: +10%. Below 40: wage cap and a smaller sponsor payout.",
-          "boost": "80 or more: +20%. Below 60: no bonus.",
-          "neutral": "60 or more: +10%. Below 40: wage cap and -10%.",
-          "penalty": "40 or more: no cut. Below 20: -20%.",
-          "strong_penalty": "20 or more: -10%."
-        }
+        "link": "Sponsors"
       }
     },
     "mandate": {
