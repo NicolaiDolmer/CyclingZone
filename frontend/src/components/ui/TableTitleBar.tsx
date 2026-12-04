@@ -491,16 +491,20 @@ export function TableSheet({
   title,
   closeLabel,
   footer = null,
+  paused = false,
   children,
 }: {
   open: boolean;
+  // #9011: en bekraeftelse aabnet INDE fra arket ejer Escape og Tab, mens den
+  // staar aaben; arket bliver staaende bag den med sin tilstand.
+  paused?: boolean;
   onClose: () => void;
   title: string;
   closeLabel: string;
   footer?: ReactNode;
   children?: ReactNode;
 }) {
-  const ref = useModalA11y(open ? onClose : null, Boolean(open));
+  const ref = useModalA11y(open && !paused ? onClose : null, Boolean(open) && !paused);
   if (!open) return null;
   return (
     <Portal>

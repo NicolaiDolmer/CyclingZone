@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { getCountryName, sortCountryCodesByName } from "../lib/countryUtils";
 import { Flag } from "./Flag";
 import { Card, Checkbox, ChevronRightIcon, FilterBar, Input, Select, TableTitleBar, XIcon } from "./ui";
+import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { parseAmountInput } from "../lib/amountInput.js";
 
 // #3495: filter-chippen viste tidligere parseInt(filters.min_x) — samme
@@ -291,6 +292,7 @@ export default function RiderFilters({
   const { t, i18n } = useTranslation("riderFilters");
   const { t: tTypes } = useTranslation("riderTypes");
   const [statsOpen, setStatsOpen] = useState(false);
+  const isMobile = useIsMobileViewport();
   // #2464: på mobil fyldte panelet ~40% af skærmen før første rytter — kollapset
   // som default bag en disclosure (samme mønster som evne-sliderne, statsOpen).
   // Desktop (sm+) er uændret: altid udfoldet. Aktive filter-chips renderes uden
@@ -569,14 +571,17 @@ export default function RiderFilters({
   // lukket som default. Chippene staar under baren, saa et filter der er sat bag
   // folden stadig er synligt og kan fjernes med ét klik.
   if (layout === "titleline") {
-    // Kun det der ligger BAG filter-ikonet tælles dér; søg, land og ryttertype
-    // står synligt i selve linjen.
-    const hiddenActiveCount = barChoices
-      ? activeFilterCount - (filters.q ? 1 : 0) - (filters.nationality_code ? 1 : 0) - (filters.rider_type ? 1 : 0)
-      : activeFilterCount - (filters.q ? 1 : 0);
     // Wireframe 02b/02c: står der et telefon-listevalg forrest, viser telefonen
     // kun det; land og rolle ligger dér under Filtre.
     const phoneLead = leadChoices.some(c => c.only === "phone");
+    // Kun det der ligger BAG filter-ikonet (telefon: "Filtre N") tælles; søg og
+    // de ord der står synligt i linjen på den aktuelle skærm tælles ikke.
+    const landRoleInLine = barChoices && !(isMobile && phoneLead);
+    const bestRoleInLine = barChoices && bestRoleChoice && !isMobile;
+    const hiddenActiveCount = activeFilterCount
+      - (filters.q ? 1 : 0)
+      - (landRoleInLine ? (filters.nationality_code ? 1 : 0) + (filters.rider_type ? 1 : 0) : 0)
+      - (bestRoleInLine && filters.best_role ? 1 : 0);
     // #9011: med `bestRoleChoice` står "Bedste rolle nu" som tredje ord på
     // computeren (og tælles så ikke bag filter-ikonet dér).
     const titleChoices = [

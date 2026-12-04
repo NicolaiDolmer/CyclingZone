@@ -149,7 +149,9 @@ export function DataTable({
   // fyldes af den første numeriske kolonne i stedet. Akademiet ramte præcis det
   // (`value` er `fold: true` dér), og ingen kunne se det uden at tælle
   // kolonner i en telefon. Dev-warning, ikke kast — samme linje som ovenfor.
-  if (import.meta.env.DEV && mobileDefaults) {
+  // Kun på telefon: computeren filtrerer `mobileOnly`-kolonner fra (#9011), så
+  // en mobil standardkolonne ville ellers fejlmeldes ved hver render.
+  if (import.meta.env.DEV && mobileDefaults && isMobile) {
     const valid = new Set(swappable.map((c) => c.key));
     const unknown = mobileDefaults.filter((key) => !valid.has(key));
     if (unknown.length > 0) {

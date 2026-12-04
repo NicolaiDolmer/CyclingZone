@@ -927,13 +927,16 @@ function OwnListingActions({ listing, riderName, onRemove, onUpdatePrice }) {
 // computer, åbnet fra ···/handlingsknappen.
 
 // Bud-form (ikke-egen listing) — samme felter/validering som TransferCard.
-function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline" }) {
+function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onConfirmChange = /** @type {((open: boolean) => void) | null} */ (null) }) {
   const { t } = useTranslation("transfers");
   const [offerAmt, setOfferAmt] = useState(listing.asking_price || 0);
   const [msg, setMsg] = useState("");
   const [loading, setLoading] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const riderName = listing.rider ? `${listing.rider.firstname} ${listing.rider.lastname}` : t("transferCard.ridersForSale");
+  useEffect(() => {
+    onConfirmChange?.(confirmOpen);
+  }, [confirmOpen, onConfirmChange]);
 
   async function performSendOffer() {
     setLoading(true);
@@ -1037,8 +1040,10 @@ function MarketListingSheet({ listing, myTeamId, seasonYear, scouting, onClose, 
   const riderName = rider ? `${rider.firstname} ${rider.lastname}` : t("transferCard.ridersForSale");
   const valueDelta = computeBidValueDelta(listing.asking_price, rider);
   const age = getRiderAge(rider?.birthdate, seasonYear);
+  // Bud-bekraeftelsen aabnes inde fra arket: imens ejer den Escape og Tab.
+  const [confirmOpen, setConfirmOpen] = useState(false);
   return (
-    <TableSheet open onClose={onClose} title={riderName} closeLabel={t("marketRow.close")}>
+    <TableSheet open paused={confirmOpen} onClose={onClose} title={riderName} closeLabel={t("marketRow.close")}>
       <div data-testid="market-listing-sheet" className="flex flex-col gap-3">
         <p className="flex items-center gap-2 text-xs text-cz-3">
           {rider?.nationality_code && <NationCell code={rider.nationality_code} flagOnly />}
@@ -1062,9 +1067,9 @@ function MarketListingSheet({ listing, myTeamId, seasonYear, scouting, onClose, 
         {isOwn ? (
           <OwnListingActions listing={listing} riderName={riderName} onRemove={onRemove} onUpdatePrice={onUpdatePrice} />
         ) : onStartAuction && Number(listing.auto_accept_price) > 0 ? (
-          <BuyerCard8016 listing={listing} onOffer={onOffer} seasonYear={seasonYear} onStartAuction={onStartAuction} />
+          <BuyerCard8016 listing={listing} onOffer={onOffer} seasonYear={seasonYear} onStartAuction={onStartAuction} onConfirmChange={setConfirmOpen} />
         ) : (
-          <MarketOfferForm listing={listing} onOffer={onOffer} seasonYear={seasonYear} layout="sheet" />
+          <MarketOfferForm listing={listing} onOffer={onOffer} seasonYear={seasonYear} layout="sheet" onConfirmChange={setConfirmOpen} />
         )}
         {rider?.id && (
           <Link to={`/riders/${rider.id}`} className={buttonClass({ variant: "ghost", size: "sm" })} data-testid="market-open-profile">
@@ -1346,10 +1351,12 @@ export default function TransfersPage() {
         body: JSON.stringify({ rider_id: riderId, offer_amount: amount, message }),
       });
       const data = res.data || {};
-      if (res.ok) { showMsg(doneText || t("toast.offerSent")); loadAll(); setTab("sent"); }
-      else showMsg(resolveApiError(data, t), "error");
+      if (res.ok) { showMsg(doneText || t("toast.offerSent")); loadAll(); setTab("sent"); return true; }
+      showMsg(resolveApiError(data, t), "error");
+      return false;
     } catch {
       showMsg(t("auth:error.connectionFailed"), "error");
+      return false;
     }
   }
 
@@ -2162,8 +2169,9 @@ export default function TransfersPage() {
                   scouting={scouting}
                   onClose={() => setSheetListingId(null)}
                   onOffer={async (riderId, amt, msg, doneText) => {
-                    await handleOffer(riderId, amt, msg, doneText);
-                    setSheetListingId(null);
+                    // Kun ved et sendt tilbud: ved fejl bliver arket staaende
+                    // med beloeb og besked, saa man kan proeve igen.
+                    if (await handleOffer(riderId, amt, msg, doneText)) setSheetListingId(null);
                   }}
                   onRemove={handleRemoveListing}
                   onStartAuction={autoAccept ? (...args) => { setSheetListingId(null); return openAutoAuction(...args); } : undefined}
