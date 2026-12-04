@@ -4,7 +4,8 @@ import { CheckIcon, GavelIcon, PlusIcon } from "./icons/index.jsx";
 
 // TASTE-katalog (#9065): Button i alle varianter og tilstande.
 // Regler: én gold primary pr. view, rækkeknapper er secondary sm (PAGE_TEMPLATES T2),
-// 44 px trykflade på telefon (MOBILE_TASTE).
+// 44 px trykflade på telefon (MOBILE_TASTE). Kataloget viser bevidst flere primary
+// side om side for at sammenligne tilstande; det er ikke et view i appen.
 const meta = {
   title: "TASTE/Button",
   component: Button,
