@@ -76,6 +76,9 @@
     "narrow": "Sharper read",
     "final": "Final read",
     "nextDays": "Sharper after {days} more training or race days.",
+    "bandTip": "Potential {value} (estimate: {lo}-{hi})",
+    "bandTipSingle": "Potential {value}",
+    "sharperDays": "Gets sharper after {days, plural, one {# more training or race day} other {# more training or race days}}.",
     "tooltip": "Recorded training and race days on your team narrow the forecast. Calendar days alone do not count. Better coaching and training facilities help you learn faster, without changing his talent.",
     "report": {
       "title": "Academy forecast",

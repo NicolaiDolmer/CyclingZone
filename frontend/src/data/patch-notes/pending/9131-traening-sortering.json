@@ -1,0 +1,23 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "interface",
+      "en": {
+        "title": "Potential is one number on Development, like the squad page",
+        "body": "Academy and reserve riders now show one Potential number, the middle of their range, like the squad page. Hover or tap the number to see the range and when the estimate gets sharper. On the Daily training Development tab, the two numbers now have the headings Rating and Potential. Sorting by Potential on the Development tab uses the same rule as the squad page, so the two lists agree, and academy riders no longer always land at the bottom. The ability Durability now has one name everywhere: the stat list and the help no longer call it Resilience."
+      },
+      "da": {
+        "title": "Potentiale er ét tal på Udvikling, som på Trup",
+        "body": "Akademi- og reserveryttere viser nu ét tal for Potentiale, midten af deres interval, som på Trup. Hold musen over tallet eller tryk på det for at se intervallet, og hvornår buddet bliver skarpere. På Daglig træning > Udvikling har de to tal nu overskrifterne Rating og Potentiale. Sortering efter Potentiale på Udvikling-fanen bruger samme regel som Trup, så de to lister er enige, og akademiryttere havner ikke længere altid nederst. Evnen Modstandskraft hedder nu det samme alle steder: statlisten og hjælpen kalder den ikke længere Modstandsdygtighed eller Robusthed."
+      },
+      "refs": [
+        9131,
+        9132
+      ]
+    }
+  ]
+}

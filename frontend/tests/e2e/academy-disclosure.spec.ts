@@ -87,7 +87,14 @@ for (const width of [1440, roleShots ? 390 : 375]) {
             const cell = cells.first();
             await expect(cell).toBeVisible();
             await cell.scrollIntoViewIfNeeded();
-            if (stage.band) await expect(cell).toContainText(`${stage.band.lo}–${stage.band.hi}`);
+            // #9132 (ejer 4/12): ét tal overalt, båndets midte. Intervallet står kun i
+            // tooltip'en (og dens skærmlæser-kopi), aldrig som synligt tal i cellen.
+            // Scouting-rapporten forklarer båndet og viser derfor intervallet (tjekkes nedenfor).
+            if (stage.band && surface !== "scouting") {
+              const value = cell.locator("[data-potential-band-value]");
+              await expect(value).toHaveText(String(Math.round((stage.band.lo + stage.band.hi) / 2)));
+              await expect(value).toHaveAttribute("data-potential-band-lo", String(stage.band.lo));
+            }
             await expect(page.locator("[data-potential-band]")).toHaveCount(0);
             if (surface === "scouting") await expect(page.locator("[data-type]")).toHaveCount(0);
             if (surface === "scouting") {
@@ -108,9 +115,10 @@ for (const width of [1440, roleShots ? 390 : 375]) {
               expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
             }
           } else if (surface === "training") {
-            await expect(page.getByText(/40.*48/).first()).toBeVisible();
+            // #9132: båndet 40-48 vises som ét tal, midten.
+            await expect(page.locator('[data-potential-band-value="44"]').first()).toBeVisible();
           } else if (surface === "development") {
-            await expect(page.getByText("40–48", { exact: true })).toBeVisible();
+            await expect(page.locator('[data-potential-band-value="44"]').first()).toBeVisible();
           } else {
             await expect(page.locator("[data-potential-band]").first()).toBeVisible();
             if (surface === "scouting") await page.locator("[data-type]").first().scrollIntoViewIfNeeded();
