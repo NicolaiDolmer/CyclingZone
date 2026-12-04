@@ -198,6 +198,7 @@ Alle nye tabeller bygges efter moderne best practice og skal være bedre end de 
 - **Tal og tilstande:** tabulære tal; samme loading, tom og fejl som skabelonen (PAGE_TEMPLATES).
 - **Mobil:** efter [mobilstandarden](MOBILE_TASTE.md), og aldrig klemt. Navnet må ikke klippes, fordi der er for mange kolonner.
 - **Måling:** målingen af kolonnebrug og sortering bor i samme komponent; kun kolonnenøgler, aldrig spillerdata.
+- **Evnekolonnerne står tæt (ejer 4/12, Discord):** de 15 evner er én matrix, ikke 15 løse kolonner. Hver værdi vises med den fælles brik `AbilityValue` (24 px bred, 5 px radius, tabulære tal, farve fra `statStyle`), og kolonnerne bruger matrix-afstanden `tight: "matrix"`: 4 px mellem to brikker og 8 px mod tabellens kant. Overskriften er evnens forkortelse på tre bogstaver (`ABILITY_SHORT`), og det fulde navn står i tooltip'en. Brikkens farve adskiller værdierne, så luften ikke skal gøre det. En side må ikke lave sin egen evnebrik eller give evnerne `compact`-afstand (16 px).
 
 **Ingen tabel må blive dårligere end i dag:** hver migreret tabel får et før/efter-billede. Rytterdatabasen er første forbruger.
 

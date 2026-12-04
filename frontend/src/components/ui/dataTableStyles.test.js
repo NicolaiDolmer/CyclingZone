@@ -89,6 +89,14 @@ test("gutter i tre trin: px-4 default, px-2 compact, px-1 tight", () => {
   assert.ok(thClass({ tight: true }).includes("px-1"), "headeren skal følge cellen, ellers flugter kolonnen ikke");
 });
 
+test("matrix-trinnet (evnerne, ejer 4/12): px-0.5 mellem brikkerne, kant-luft yderst", () => {
+  const td = tdClass({ tight: "matrix" });
+  const th = thClass({ tight: "matrix" });
+  assert.ok(td.includes("px-0.5") && td.includes("last:pr-2"));
+  assert.ok(th.includes("px-0.5"), "headeren skal følge cellen");
+  assert.ok(!td.includes("px-1 "));
+});
+
 test("tight vinder over compact når begge er sat", () => {
   const c = tdClass({ compact: true, tight: true });
   assert.ok(c.includes("px-1"));

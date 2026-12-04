@@ -110,7 +110,12 @@ const ZONES = {
 // den kun 4px til hairline-rammen, og tallet klistrede til kanten. Den yderste
 // celle faar derfor samme kant-luft som resten af raekken (compact-trinnet, 8px).
 // Header og celle faar samme klasse, saa hoejrestillede tal stadig flugter.
+// TASTE-tabel (ejer 4/12, Discord: "evnekolonnerne skal stå tættere"):
+// `tight: "matrix"` er evne-matrixens eget trin, px-0.5 (2+2 = 4 px mellem to
+// tal-brikker). Brikken (AbilityValue) har sin egen farve, så luften behøver
+// ikke adskille dem. Yderste kolonne beholder kant-luften fra #4982.
 function gutter(compact, tight) {
+  if (tight === "matrix") return "px-0.5 last:pr-2";
   if (tight) return "px-1 last:pr-2";
   return compact ? "px-2" : "px-4";
 }

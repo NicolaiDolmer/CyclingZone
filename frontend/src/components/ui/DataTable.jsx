@@ -30,7 +30,8 @@ import {
 //   header,       // header-label
 //   numeric,      // true → højrestillet font-data tabular
 //   compact,      // true → halv vandret gutter (px-2); til smalle ét-tals-kolonner
-//   tight,        // true → mindste gutter (px-1); til en MATRIX af tal-celler (de 15 evner)
+//   tight,        // true → mindste gutter (px-1) til smalle tal-kolonner;
+//                 // "matrix" → px-0.5 til evne-matrixen (AbilityValue, ejer 4/12)
 //   sticky,       // true → entity-/navnekolonnen (desktop: pinned; mobil: navneblok)
 //   render,       // (row, i) => node — celleindhold
 //   subline,      // kun sticky: (row, i) => node — text-3xs uppercase underlinje
