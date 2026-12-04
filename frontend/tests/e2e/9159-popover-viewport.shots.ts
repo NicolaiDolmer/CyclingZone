@@ -3,13 +3,14 @@
 // Ad-hoc capture-script (ikke en del af CI-suiten; testMatch fanger kun *.spec.*).
 // Kører mod en kørende preview-server med e2e-netværksmocks:
 //
-//   node tests/e2e/9159-popover-viewport.shots.mjs <baseURL> <outDir> <foer|efter>
+//   node tests/e2e/9159-popover-viewport.shots.ts <baseURL> <outDir> <foer|efter>
 //
 // Køres to gange: én gang på et build, hvor den fælles regel er slået fra
 // (useViewportFit gør intet = koden før rettelsen), og én gang på rettelsen.
 // Panelet får en rød ramme om den del, der er synlig på skærmen.
 
 import { chromium, devices } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -19,12 +20,12 @@ const { installNetworkMocks, login, stabilizePage } = await import(
   pathToFileURL(resolve(__dirname, "fixtures.js")).href
 );
 
-const BASE = process.argv[2];
-const OUT = resolve(process.argv[3]);
+const BASE = process.argv[2] || "http://127.0.0.1:4916";
+const OUT = resolve(process.argv[3] || resolve(__dirname, "../../../artifacts/9159"));
 const LABEL = process.argv[4] || "efter";
 mkdirSync(OUT, { recursive: true });
 
-async function frame(page, selector) {
+async function frame(page: Page, selector: string) {
   await page.evaluate((sel) => {
     const el = document.querySelector(sel);
     if (!el) return;
@@ -63,7 +64,7 @@ try {
   await stabilizePage(page);
   await page.goto("/ui");
   const panel = page.locator("[data-anchored-panel]").filter({ hasText: "Show team value" });
-  await panel.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await panel.evaluate((el: Element) => el.scrollIntoView({ block: "center" }));
   await page.waitForTimeout(300);
   await frame(page, "[data-anchored-panel]");
   await page.screenshot({ path: resolve(OUT, `${LABEL}-computer-1280.png`) });
