@@ -512,6 +512,11 @@ async function getAuctionIncomingSquadViolation(supabase, auction, bidderId, buy
 // #9158: the youth squad a normal-market winner lands in, or null for a senior
 // landing. Only the winning lead's own stored reservation counts (the database
 // set it under the club lock when the senior squad was full).
+/**
+ * @param {any} auction
+ * @param {string} bidderId
+ * @returns {"u23" | "junior" | null}
+ */
 export function marketYouthLandingSquad(auction, bidderId) {
   if (auction?.is_youth) return null;
   if (auction?.current_bidder_id !== bidderId) return null;
@@ -520,6 +525,13 @@ export function marketYouthLandingSquad(auction, bidderId) {
 
 // #9158: club cap as for every acquisition, plus a seat in the reserved youth
 // squad. count_team_squad_members excludes this rider and his own lead.
+/**
+ * @param {any} supabase
+ * @param {any} auction
+ * @param {string} bidderId
+ * @param {any} buyer
+ * @param {"u23" | "junior"} squad
+ */
 async function getMarketYouthLandingViolation(supabase, auction, bidderId, buyer, squad) {
   const violation = await getAuctionIncomingSquadViolation(supabase, auction, bidderId, buyer);
   if (violation?.scope === "club") return violation;

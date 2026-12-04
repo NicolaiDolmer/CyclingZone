@@ -270,4 +270,7 @@ BEGIN
 END;
 $function$;
 
+-- Trigger function: never callable by client roles (#2858).
+REVOKE EXECUTE ON FUNCTION public.market_commitment_6181_start_gate() FROM PUBLIC, anon, authenticated;
+
 COMMIT;
