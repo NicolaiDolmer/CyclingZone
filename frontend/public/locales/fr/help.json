@@ -58,16 +58,6 @@
         "title": "Comment ton noyau national est déterminé",
         "text": "Ton noyau national est défini par la nationalité qui a le plus de coureurs dans ton effectif, jamais par un score combiné de plusieurs. Il devient un noyau établi dès que cette nationalité compte au moins 4 coureurs et représente au moins 35 % de ton effectif complet ; en dessous de ce seuil, ta carte de direction affiche “Mixte” et “Pas encore de noyau net”, même si une nationalité suivante est toute proche. Une fois établi, la carte nomme cette nationalité avec son nombre de coureurs et sa part de ton effectif. Seule la plus grande nationalité est comparée à ces chiffres : si deux nationalités sont proches de se qualifier, la plus petite n'obtient pas de noyau, même si elle ne manque que d'un coureur. Quand deux nationalités sont exactement à égalité en nombre de coureurs, l'égalité revient au code de pays qui vient en premier par ordre alphabétique."
       },
-      "season2Onboarding": {
-        "title": "Intégration séquentielle auprès de la direction",
-        "steps": [
-          "Dès le début de la saison 1, tu choisis d'abord l'ADN du club. Puis la direction s'ouvre séquentiellement : plan à 5 ans, plan à 3 ans, plan à 1 an.",
-          "Choisis un axe (Équilibré, Formation des jeunes, Recrutement de stars) et négocie chaque objectif une fois dans l'assistant.",
-          "L'ADN de ton club est requis avant le premier plan : il colore à la fois les suggestions d'objectifs et la composition de la direction.",
-          "Si tu oublies de choisir l'ADN et de négocier avant le jour de course 5, le système choisit la meilleure suggestion d'ADN, attribue la direction et signe un plan avec l'axe par défaut tiré de ton instantané d'identité.",
-          "Ensuite, le plan à 1 an se renouvelle chaque année, le plan à 3 ans toutes les 3 années et le plan à 5 ans toutes les 5 années. Plus jamais les trois en même temps."
-        ]
-      },
       "strategicDashboard": {
         "title": "Le tableau de bord stratégique",
         "text": "La page Direction montre les trois plans côte à côte (ordinateur) ou empilés (mobile). Chaque panneau montre la satisfaction en %, le modificateur de sponsor ×, la progression par objectif et des icônes d'état (coche : atteint · ! en danger · ~ proche · cercle vide : neutre). Clique sur un objectif pour ouvrir une mini-fenêtre avec tous les détails, une barre de progression cumulée et une réaction du membre de la direction qui porte cette catégorie."
@@ -120,25 +110,9 @@
           ]
         ]
       },
-      "requestsAndLocks": {
-        "title": "Demandes à la direction et verrous de changement de cap",
-        "text": "Une fois par saison, tu peux envoyer une demande à la direction pour réorienter ton plan (par exemple “plus d'axe sur les stars”). La réponse est approuvée, partielle, refusée ou approuvée avec un compromis. Les changements majeurs (jeunes/stars) ne sont autorisés qu'une fois par cycle de vie du plan. Les plans à 5 ans et à 3 ans ne peuvent pas être réorientés pendant les premiers 50 % de leur durée, sauf si la satisfaction a changé de plus de 30 points. Durant les 5 derniers jours de course d'une saison, toutes les demandes sont bloquées."
-      },
       "midSeasonCheck": {
         "title": "Contrôle de mi-saison",
         "text": "À mi-saison (la moitié des jours de course effectués), la direction vérifie automatiquement l'état de ton plan. Si la satisfaction est sous 50 % ou si au moins la moitié des objectifs mesurables sont “en retard”, tu reçois une notification “Action requise” dans ta boîte de réception. Le point de mi-saison est aussi le premier point de contrôle dur : si la satisfaction est tombée sous les seuils de conséquence d'ici là, la direction applique les niveaux de conséquence correspondants (le second point de contrôle est la fin de saison). Entre les points de contrôle, la satisfaction bouge librement sans déclencher de conséquences dures."
-      },
-      "multiYearLifecycle": {
-        "title": "Comment fonctionnent les plans à 3 ans et à 5 ans",
-        "text": "Tes trois plans courent en parallèle et sont entièrement séparés : chacun a ses propres objectifs, sa propre satisfaction et son propre rythme de renouvellement. Négocier le plan à 1 an ne change jamais les objectifs des plans à 3 ans ou à 5 ans.",
-        "steps": [
-          "Un plan court sur toute sa durée, 1, 3 ou 5 saisons. À chaque fin de saison, la direction l'évalue, et les objectifs cumulatifs (victoires d'étape, victoires au général) continuent de compter sur les saisons de ce plan.",
-          "À mi-parcours d'un plan pluriannuel, après 1 saison terminée sur un plan à 3 ans et 2 sur un plan à 5 ans, la direction envoie un bilan à mi-plan dans ta boîte de réception. C'est un message d'état sur la marche du plan, sans conséquence attachée.",
-          "Quand un plan atteint sa durée complète, il expire. Il n'est pas simplement prolongé jusqu'à ce que tu remplisses enfin les objectifs : la direction fait son évaluation finale, les compteurs cumulatifs repassent à zéro et le plan passe en attente de négociation.",
-          "Un plan expiré ne fait rien tant que tu n'en négocies pas un nouveau sur la page Direction. Pendant qu'il attend, il ne compte pas dans ton modificateur de sponsor.",
-          "Les trois plans peuvent déclencher l'offre de prime, pas seulement le plan à 1 an. L'éligibilité est vérifiée par plan, un bon plan à 3 ans peut donc produire l'offre même quand le plan à 1 an ne le peut pas.",
-          "La direction fait au plus une offre de prime par saison, quel que soit le nombre de plans qui se qualifient. Elle est vérifiée aux deux points de contrôle de la saison, la mi-saison et la fin de saison, ce qui explique pourquoi l'offre peut arriver à des moments différents d'une saison à l'autre."
-        ]
       }
     },
     "mandate": {
@@ -2300,10 +2274,6 @@
       "q": "La direction est-elle disponible en saison 1 ?",
       "a": "Oui. La direction est débloquée dès le début de la saison 1, tu peux donc choisir l'ADN de ton club et négocier tes plans à 5 ans, 3 ans et 1 an tout de suite. Tant que tu n'as pas signé ton premier plan, le modificateur de sponsor reste à 1,0×, le sponsor de la saison 1 est donc neutre pendant que tu te mets en place. Même sans plan signé, la satisfaction de la direction suit déjà tes résultats de course (position parmi les autres vraies équipes de ton groupe) et tes finances week-end par week-end, dans une fourchette de 30 à 75. Elle ne déclenche simplement pas encore de conséquences dures. La direction *lit* aussi ton équipe (quelle nation domine, quelle est la part de U25, vers quelle spécialisation l'équipe tend, et quelle est la visibilité de tes stars) et enregistre cet “instantané d'identité” de façon permanente sur ton équipe comme base des suggestions de ton plan à 5 ans."
     },
-    "buildOnCoreBadge": {
-      "q": "Que signifie le badge “S'appuie sur ton noyau” sur les objectifs à 5 ans ?",
-      "a": "C'est de l'alimentation d'identité. Quand la direction propose des objectifs à 5 ans en saison 2, les objectifs concernés sont annotés d'un petit badge expliquant pourquoi cet objectif existe. Exemple : “S'appuie sur ton noyau FR (5/8 coureurs)” quand ton équipe de saison 1 avait cinq coureurs français sur huit. Clique sur le badge pour l'explication complète. Le badge montre l'observation figée de la saison 1, c'est-à-dire que même si tu fais partir des coureurs plus tard, la direction se souvient de quel signal a d'abord piloté l'objectif."
-    },
     "forgotToNegotiatePlan": {
       "q": "Que se passe-t-il si j'oublie de négocier mon plan ?",
       "a": "La direction reprend la main. Si tu n'as pas signé de nouveau plan avant que le jour de course 5 soit passé, la direction signe automatiquement un plan avec l'axe par défaut dérivé de l'identité de ton équipe (beaucoup de U25 -> formation des jeunes, profil de star -> recrutement de stars, sinon équilibré) et des objectifs standard. Tu reçois d'abord un rappel d'information au jour de course 2 (“La direction attend ton plan à N ans”), puis une notification “Action requise” au jour de course 4 (“Dernière chance”), et après cela c'est le choix de la direction. Tu peux encore demander des changements via une demande à la direction une fois le plan lancé. Si tu consultes souvent la page Direction, tu verras aussi une bannière avec compte à rebours en direct indiquant les jours de course restants."
@@ -2340,25 +2310,9 @@
       "q": "Qu'est-ce que l'offre de prime que je viens de recevoir de la direction ?",
       "a": "Quand la direction est satisfaite et que la plupart de tes objectifs sont atteints, elle peut t'offrir un paiement unique en échange d'un objectif supplémentaire. Si ton plan est axé sur le recrutement d'une star, tu dois signer un nouveau coureur à gros profil. Sinon, il te faut un podium en Monument. Tu peux accepter ou refuser. Si tu acceptes, tu reçois le paiement immédiatement, et l'objectif supplémentaire est vérifié en fin de saison. La direction ne propose qu'une prime par saison. Si tu refuses, l'occasion peut revenir la saison prochaine."
     },
-    "boardSatisfactionArrow": {
-      "q": "Quelle est la flèche/le pronostic sous mon chiffre de satisfaction ?",
-      "a": "Il montre où va la satisfaction, pas seulement où elle en est. À chaque week-end de course, la direction fait une évaluation complète de ta saison en cours et calcule un objectif fondé sur ta satisfaction de début de saison plus cette évaluation. Le chiffre en direct évolue ensuite vers l'objectif d'au plus 5 points à la baisse ou 8 points à la hausse par week-end (le même plafonnement décrit sous “Qu'est-ce que la satisfaction de la direction ?”), tu peux donc voir “en route vers 71 %” avant qu'elle y arrive réellement. Si le chiffre est déjà à l'objectif, tu verras “déjà à l'objectif” à la place."
-    },
-    "boardChairmanWarning": {
-      "q": "Que signifie l'avertissement rouge à propos du président ?",
-      "a": "Il apparaît quand ton équipe a déjà une expiration de plan consécutive sous 30 % de satisfaction à son actif. Une expiration de plan décevante de plus d'affilée et la direction remplace le président par un nouvel archétype, selon la règle décrite sous “Que fait le président de la direction ?”. L'avertissement disparaît quand un plan se renouvelle avec une satisfaction au-dessus du seuil, ce qui remet le compteur à zéro."
-    },
     "bonusOfferDistance": {
       "q": "Comment savoir à quelle distance je suis d'une offre de prime ?",
       "a": "Chaque carte de plan montre ta distance à l'éligibilité à l'offre de prime (satisfaction au-dessus de 75 % ET au moins 75 % des objectifs atteints, voir “Qu'est-ce que l'offre de prime que je viens de recevoir de la direction ?”). Si la satisfaction est encore trop basse, tu verras combien de points manquent ; une fois que la satisfaction passe la barre, tu verras combien d'objectifs de plus tu dois atteindre (“2 objectifs d'une offre de prime”). Quand les deux conditions sont remplies, il est simplement indiqué que tu es éligible."
-    },
-    "boardMemberWeights": {
-      "q": "Que pèse un membre de la direction quand j'ouvre sa carte ?",
-      "a": "Clique sur un membre dans la grille d'avatars pour ouvrir sa carte. Sous la description, tu verras les quatre catégories de retour (résultats, économie, identité, classement) avec une barre par catégorie, montrant à quel point l'archétype de ce membre pèse chacune. C'est la même pondération que celle qu'utilise le moteur de la direction pour choisir quel membre “parle” d'une réaction à un objectif donné, rendue maintenant visible au lieu de n'être utilisée qu'en interne."
-    },
-    "boardTradeoffWarning": {
-      "q": "Qu'est-ce que l'avertissement de compromis sur une carte de plan ?",
-      "a": "Certaines demandes à la direction que tu fais approuver (par exemple assouplir la pression sur les résultats ou relâcher les exigences d'identité) s'accompagnent d'un coût verrouillé pour ta PROCHAINE négociation de plan, par exemple une exigence d'un coureur d'identité de plus ou un objectif de croissance du sponsor plus élevé. Dans ce cas, la carte du plan montre une petite carte de compromis expliquant exactement ce qui t'attend, pour que tu ne sois pas surpris à la prochaine négociation."
     },
     "boardPassiveModifierLayer": {
       "q": "Quelle est la petite ligne sur le modificateur de sponsor sous mon chiffre de satisfaction ?",
@@ -2375,22 +2329,6 @@
     "midSeasonCheckFaq": {
       "q": "Qu'est-ce que le contrôle de mi-saison, et pourquoi reçois-je une notification “Action requise” en cours de saison ?",
       "a": "Quand la moitié des jours de course de la saison sont passés, la direction vérifie l'état de ton plan. Si la satisfaction est sous 50 % OU si au moins la moitié des objectifs de ton plan sont “en retard” à la mi-temps -> tu reçois une notification “Contrôle de mi-saison” dans la boîte de réception “Action requise”. La notification est informative : la direction est inquiète mais n'agit pas automatiquement. La notification indique lequel des deux l'a déclenchée. Le plan de la saison est signé, donc tu réagis en travaillant sur les objectifs en retard (la page Direction montre lesquels), ou en prenant un prêt sur la page Finances si la pression est financière. La bannière ne se déclenche qu'une fois par saison et par direction."
-    },
-    "majorPivotCooldown": {
-      "q": "Qu'est-ce que le délai de changement de cap et un “changement majeur” ?",
-      "a": "Un changement majeur est un passage d'un axe à l'autre entre extrêmes : de la formation des jeunes au recrutement de stars ou inversement. Ils ne sont autorisés qu'une fois par cycle de vie du plan. Quand tu acceptes par exemple “plus de stars maintenant” depuis une voie de jeunes, la direction enregistre que tu as utilisé ton changement majeur pour ce plan, et la prochaine demande similaire est refusée avec “La direction a déjà accepté un changement majeur”. Il se remet à zéro quand le plan est renouvelé (plan neuf = délai neuf). Les changements vers/depuis équilibré ne sont pas majeurs : tu peux toujours changer de cap graduellement via une étape intermédiaire équilibrée."
-    },
-    "endOfSeasonBlock": {
-      "q": "Pourquoi ne puis-je pas envoyer de demandes à la direction pendant la phase de fin de saison ?",
-      "a": "Durant les 5 derniers jours de course d'une saison, toutes les demandes sont bloquées. La direction ne veut pas risquer que le plan soit réorienté juste avant l'évaluation, ce qui ferait perdre le lien entre tes choix et le résultat. Quand il reste moins de 6 jours de course, tu vois un message “La phase de fin de saison a commencé” sur tous les boutons de demande. La fenêtre rouvre au début de la saison. Profite de la phase pour marquer les derniers points à la place."
-    },
-    "multiYearPlanLock": {
-      "q": "Pourquoi ne puis-je pas réorienter mon plan à 5 ans avant qu'il soit à moitié terminé ?",
-      "a": "Les plans à 5 ans et à 3 ans sont verrouillés pendant la première moitié de leur durée. Concrètement : la direction n'accepte pas de demandes sur un plan pluriannuel avant qu'au moins 50 % du plan soient accomplis OU que ta satisfaction ait changé de plus de 30 points depuis le début du plan. Cela évite les revirements impulsifs sur les plans à long terme et laisse à la direction le temps de voir si la stratégie fonctionne. Les plans à 1 an n'ont pas de verrou équivalent."
-    },
-    "tightenedBadge": {
-      "q": "Que signifie le badge “Durci” sur un objectif de mon nouveau plan ?",
-      "a": "Le badge s'affiche quand un objectif a été relevé à cause d'un verrou de compromis issu d'une demande précédente. Si tu as par exemple fait approuver “Baisser la pression sur les résultats” la saison dernière, l'objectif U25 ou national de ton nouveau plan reçoit +1 d'exigence (ou sponsor_growth +5 pp sous “Assouplir l'exigence d'identité”). C'est la conséquence différée d'un assouplissement : la direction s'attend à voir plus d'autre chose en échange. Le durcissement disparaît de nouveau après UNE saison."
     },
     "relativeRankLive": {
       "q": "Comment l'objectif “finir devant X autres managers” fonctionne-t-il en direct ?",

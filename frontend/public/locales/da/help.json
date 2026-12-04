@@ -58,16 +58,6 @@
         "title": "Sådan afgøres din nationale kerne",
         "text": "Din nationale kerne afgøres af den nationalitet, der har flest ryttere i din trup, aldrig af en samlet vurdering på tværs af flere. Den bliver en etableret kerne, når den nationalitet har mindst 4 ryttere og udgør mindst 35% af din fulde trup; under den tærskel viser dit bestyrelseskort 'Blandet' og 'Ingen tydelig kerne endnu', uanset hvor tæt en nummer to ligger. Er kernen etableret, navngiver kortet den nationalitet med antal ryttere og andel af din trup. Kun den største nationalitet bliver nogensinde tjekket mod disse tal: er to nationaliteter begge tæt på at kvalificere sig, får den mindste ingen kerne af sin egen, selv hvis den kun mangler én rytter. Er to nationaliteter præcis lige store i ryttertal, går det til den, hvis landekode kommer først alfabetisk."
       },
-      "season2Onboarding": {
-        "title": "Sekventiel onboarding",
-        "steps": [
-          "Fra starten af sæson 1 vælger du først Klub-DNA. Derefter åbner bestyrelsen sekventielt: 5-årsplan, 3-årsplan, 1-årsplan.",
-          "Vælg en fokus-retning (Balanceret, Ungdomsudvikling, Stjernesignering) og forhandl hvert mål én gang i wizard'en.",
-          "Dit Klub-DNA er obligatorisk før første plan: det farver både mål-forslag og bestyrelsens sammensætning.",
-          "Glemmer du at vælge DNA og forhandle inden løbsdag 5, vælger systemet det bedst matchede DNA-forslag, tildeler bestyrelsen og signer en plan med default-fokus afledt af dit identity-snapshot.",
-          "Derefter fornyes 1yr-planen hvert år, 3yr-planen hvert 3. år og 5yr-planen hvert 5. år. Aldrig alle tre på én gang igen."
-        ]
-      },
       "strategicDashboard": {
         "title": "Det strategiske dashboard",
         "text": "Bestyrelse-siden viser de tre planer side om side (desktop) eller stablet (mobil). Hvert panel viser tilfredshed-%, sponsor×-modifier, fremdrift pr. mål og status-ikoner (✓ opfyldt · ! i fare · ~ tæt på · ○ neutral). Klik et mål for at åbne en mini-dialog med fulde detaljer, kumulativt fremdrifts-bar og en reaktion fra det bestyrelsesmedlem der ejer den kategori."
@@ -120,25 +110,9 @@
           ]
         ]
       },
-      "requestsAndLocks": {
-        "title": "Board requests og drej-låsninger",
-        "text": "Én gang pr. sæson kan du sende en board request for at dreje din plan (fx 'mere stjernefokus'). Svaret er godkendt, delvist, afvist eller godkendt med tradeoff. Store drejninger (ungdom/stjerne) tillades kun én gang pr. plan-livscyklus. 5yr/3yr-planer kan ikke drejes de første 50% af løbetiden medmindre tilfredsheden er ændret >30 point. I de sidste 5 løbsdage af en sæson er alle requests blokeret."
-      },
       "midSeasonCheck": {
         "title": "Mid-season check",
         "text": "Midt i sæsonen (halvdelen af løbsdagene gennemført) tjekker bestyrelsen automatisk din plan-status. Hvis tilfredshed <50% eller mindst halvdelen af målbare mål er 'behind', modtager du en 'Skal handles'-notif i Indbakken. Mid-season-punktet er også det første hårde checkpoint: er tilfredsheden faldet under konsekvens-tærsklerne på det tidspunkt, anvender bestyrelsen de tilsvarende konsekvens-lag (det andet checkpoint er sæson-slut). Mellem checkpoints bevæger tilfredsheden sig frit uden at udløse hårde konsekvenser."
-      },
-      "multiYearLifecycle": {
-        "title": "Sådan kører 3- og 5-årsplanen",
-        "text": "Dine tre planer kører parallelt og er helt adskilte: hver har sine egne mål, sin egen tilfredshed og sin egen fornyelses-kadence. At forhandle 1-årsplanen ændrer aldrig 3- eller 5-årsmålene.",
-        "steps": [
-          "En plan løber sin fulde længde, 1, 3 eller 5 sæsoner. Ved hver sæsons slutning evaluerer bestyrelsen den, og kumulative mål (etapesejre, GC-sejre) tæller videre på tværs af planens sæsoner.",
-          "Midtvejs i en flerårsplan, efter 1 gennemført sæson på en 3-årsplan og 2 på en 5-årsplan, sender bestyrelsen et midtvejs-review til din indbakke. Det er en status på hvordan planen går, uden konsekvens knyttet til.",
-          "Når en plan når sin fulde længde, udløber den. Den bliver ikke bare forlænget indtil du endelig klarer målene: bestyrelsen laver sin afsluttende vurdering, de kumulative tællere nulstilles, og planen sættes til afventer forhandling.",
-          "En udløbet plan gør ingenting før du forhandler en ny på Bestyrelse-siden. Mens den venter, tæller den ikke med i din sponsor-modifier.",
-          "Alle tre planer kan udløse bonustilbuddet, ikke kun 1-årsplanen. Berettigelsen tjekkes pr. plan, så en stærk 3-årsplan kan udløse tilbuddet selv når 1-årsplanen ikke kan.",
-          "Bestyrelsen giver højst ét bonustilbud pr. sæson, uanset hvor mange planer der kvalificerer sig. Det tjekkes ved sæsonens to checkpoints, midtvejs og ved slutningen, og derfor kan tilbuddet lande på forskellige tidspunkter fra sæson til sæson."
-        ]
       }
     },
     "mandate": {
@@ -2300,10 +2274,6 @@
       "q": "Er bestyrelsen tilgængelig i sæson 1?",
       "a": "Ja. Bestyrelsen er låst op fra starten af sæson 1, så du kan vælge dit Klub-DNA og forhandle dine 5-, 3- og 1-årsplaner med det samme. Indtil du signer din første plan holdes sponsor-modifier på 1.0×, så sæson-1-sponsoren er neutral mens du sætter op. Selv uden en signeret plan følger bestyrelsens tilfredshed allerede dine løbsresultater (placering blandt de andre rigtige hold i din gruppe) og din økonomi weekend for weekend, og bevæger sig inden for et interval på 30-75. Den udløser bare ikke hårde konsekvenser endnu. Bestyrelsen *læser* også dit hold (hvilken nation dominerer, hvor stor er U25-andelen, hvilken specialisering peger holdet mod, og hvor synlige er dine stjerner) og gemmer dette 'identity-snapshot' på dit hold permanent som grundlag for dine 5-årsplan-forslag."
     },
-    "buildOnCoreBadge": {
-      "q": "Hvad betyder 'Bygger på din kerne'-badgen på 5-årsmål?",
-      "a": "Det er identity-feeding. Når bestyrelsen foreslår 5-årsmål i sæson 2, annoteres relevante mål med en lille badge der forklarer hvorfor netop dét mål eksisterer. Eksempel: 'Bygger på din FR-kerne (5/8 ryttere)' når dit sæson-1-hold havde fem franske ryttere ud af otte. Klik badgen for fuld forklaring. Badgen viser den frosne sæson-1-observation, dvs. selv hvis du senere skifter ud, husker bestyrelsen hvilket signal der oprindeligt drev målet."
-    },
     "forgotToNegotiatePlan": {
       "q": "Hvad sker der hvis jeg glemmer at forhandle min plan?",
       "a": "Bestyrelsen tager over. Hvis du ikke har signet en ny plan inden løbsdag 5 er passeret, signer bestyrelsen automatisk en plan med default-fokus afledt af dit holds identitet (U25-tungt -> ungdomsudvikling, stjerneprofil -> stjernesignering, ellers balanceret) og standardmål. Du får først en info-reminder ved løbsdag 2 ('Bestyrelsen venter på din N-årsplan'), derefter en 'Skal handles'-notif ved løbsdag 4 ('Sidste chance'), og derefter er det bestyrelsens valg. Du kan stadig anmode om ændringer via en board request når planen kører. Tjekker du Bestyrelse-siden ofte, ser du også et live countdown-banner med antal løbsdage tilbage."
@@ -2340,25 +2310,9 @@
       "q": "Hvad er bonus-tilbuddet jeg lige fik fra bestyrelsen?",
       "a": "Når bestyrelsen er tilfreds, og de fleste af dine mål er nået, kan den tilbyde dig et engangsbeløb mod et ekstra mål. Handler din plan om at hente en stjernerytter, skal du hente en ny højt profileret rytter. Ellers skal du nå podiet i et monument. Du kan acceptere eller afslå. Accepterer du, får du beløbet med det samme, og det ekstra mål vurderes ved sæsonens slutning. Bestyrelsen tilbyder kun én bonus pr. sæson. Afslår du, kan muligheden først komme igen næste sæson."
     },
-    "boardSatisfactionArrow": {
-      "q": "Hvad betyder pilen/prognosen under mit tilfredsheds-tal?",
-      "a": "Den viser hvor tilfredsheden er på vej hen, ikke kun hvor den er lige nu. Hver løbsweekend kører bestyrelsen en fuld evaluering af din nuværende sæson og beregner et target ud fra din sæson-start-tilfredshed plus den evaluering. Det løbende tal bevæger sig derefter mod target med højst 5 point ned eller 8 point op pr. weekend (samme clamp som beskrevet under 'Hvad er bestyrelsens tilfredshed?'), så du kan se 'på vej mod 71%' før det rent faktisk når derhen. Er tallet allerede ved target, ser du i stedet 'allerede ved target'."
-    },
-    "boardChairmanWarning": {
-      "q": "Hvad betyder den røde advarsel om formanden?",
-      "a": "Den vises når dit hold allerede har ét plan-udløb i træk under 30% tilfredshed registreret. Endnu ét skuffende plan-udløb i træk udskifter formanden med en ny arketype, jf. reglen beskrevet under 'Hvad laver bestyrelsesformanden?'. Advarslen forsvinder igen når en plan fornyes med tilfredshed over tærsklen, hvilket nulstiller tælleren."
-    },
     "bonusOfferDistance": {
       "q": "Hvordan ved jeg hvor tæt jeg er på et bonustilbud?",
       "a": "Hvert plan-kort viser din afstand til bonustilbuds-berettigelse (tilfredshed over 75% OG mindst 75% af målene nået, se 'Hvad er bonus-tilbuddet jeg lige fik fra bestyrelsen?'). Er tilfredsheden stadig for lav, ser du hvor mange point der mangler; når tilfredsheden er over stregen, ser du hvor mange flere mål du skal ramme ('2 mål fra et bonustilbud'). Er begge betingelser opfyldt, står der bare at du er kvalificeret."
-    },
-    "boardMemberWeights": {
-      "q": "Hvad vægter et bestyrelsesmedlem når jeg åbner deres kort?",
-      "a": "Klik på et medlem i avatar-gridet for at åbne deres kort. Under beskrivelsen ser du de fire feedback-kategorier (resultater, økonomi, identitet, rangering) med en bar pr. kategori, der viser hvor kraftigt netop det medlems arketype vægter hver af dem. Det er den samme vægtning bestyrelses-motoren bruger til at vælge hvilket medlem der 'taler' om en given mål-reaktion, nu gjort synlig i stedet for kun brugt internt."
-    },
-    "boardTradeoffWarning": {
-      "q": "Hvad er tradeoff-varslet på et plan-kort?",
-      "a": "Nogle bestyrelses-forespørgsler du godkender (fx lempet resultat-pres eller lempede identitetskrav) kommer med en låst pris for din NÆSTE plan-forhandling, fx ét ekstra identitetskrav eller et højere sponsor-vækstmål. I det tilfælde viser plan-kortet et lille tradeoff-kort der forklarer præcis hvad der kommer, så du ikke bliver overrasket ved næste forhandling."
     },
     "boardPassiveModifierLayer": {
       "q": "Hvad er den lille linje om sponsor-modifieren under mit tilfredsheds-tal?",
@@ -2375,22 +2329,6 @@
     "midSeasonCheckFaq": {
       "q": "Hvad er mid-season check, og hvorfor får jeg pludselig en 'Skal handles'-notif midt i sæsonen?",
       "a": "Når halvdelen af sæsonens løbsdage er ovre, tjekker bestyrelsen din plan-status. Hvis tilfredsheden er under 50% ELLER mindst halvdelen af dine plan-mål ligger 'bagud' efter halvtid -> får du en 'Halvsæson-tjek'-notif i Indbakke 'Skal handles'. Notifen er informativ: bestyrelsen er bekymret men handler ikke automatisk. Notifen siger, hvilken af de to der udløste den. Sæsonens plan er underskrevet, så du reagerer ved at arbejde med de mål, der er bagud (Bestyrelse-siden viser hvilke), eller ved at optage et lån på Økonomi-siden, hvis presset er økonomisk. Banneret fyrer kun én gang pr. sæson pr. board."
-    },
-    "majorPivotCooldown": {
-      "q": "Hvad er drej-cooldown og 'stor drejning'?",
-      "a": "En stor drejning er et fokus-skift mellem ekstremer: fra ungdomsudvikling til stjernesignering eller omvendt. Dem må du kun gennemføre én gang pr. plan-livscyklus. Når du fx accepterer 'mere stjerner nu' fra et ungdomsspor, noterer bestyrelsen at du har brugt din store drejning på denne plan, og næste tilsvarende request bliver afvist med 'Bestyrelsen har allerede accepteret en stor drejning'. Det nulstilles når planen bliver fornyet (frisk plan = frisk cool-down). Drejninger til/fra balanced er ikke store: du kan stadig dreje gradvist via en balanceret mellemstation."
-    },
-    "endOfSeasonBlock": {
-      "q": "Hvorfor kan jeg ikke sende board requests i sæsonens slutfase?",
-      "a": "I de sidste 5 løbsdage af en sæson er alle requests blokeret. Bestyrelsen vil ikke risikere at planen bliver drejet umiddelbart før evalueringen, det ville miste forbindelsen mellem dine valg og resultatet. Når der er mindre end 6 løbsdage tilbage, ser du 'Sæsonens slutfase er begyndt'-besked på alle request-knapper. Window'et åbner igen ved sæson-start. Brug fasen til at score sidste point i stedet."
-    },
-    "multiYearPlanLock": {
-      "q": "Hvorfor kan jeg ikke dreje min 5-årsplan før den er halvt færdig?",
-      "a": "5-årsplaner og 3-årsplaner er låst de første halvdel af deres løbetid. Konkret: bestyrelsen accepterer ikke requests på en multi-årsplan før mindst 50% af planen er gennemført ELLER din tilfredshed er ændret med over 30 point siden plan-start. Det forhindrer impulsive flip-flops på langtidsplaner og giver bestyrelsen tid til at se om strategien virker. 1-årsplaner har ingen tilsvarende lås."
-    },
-    "tightenedBadge": {
-      "q": "Hvad betyder 'Strammet' badgen på et mål i min nye plan?",
-      "a": "Badgen vises når et mål er hævet pga. en tradeoff-låsning fra en tidligere request. Hvis du fx fik godkendt 'Sænk resultatpresset' i forrige sæson, får din nye plans U25- eller national-mål +1 i krav (eller sponsor_growth +5pp ved 'Lemp identitetskrav'). Det er den deferrede konsekvens af at have lempet noget: bestyrelsen forventer at se mere af noget andet til gengæld. Stramningen forsvinder igen efter ÉN sæson."
     },
     "relativeRankLive": {
       "q": "Hvordan virker 'slut foran X andre managere'-mål live?",

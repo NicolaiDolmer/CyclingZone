@@ -58,16 +58,6 @@
         "title": "How your national core is decided",
         "text": "Your national core is set by whichever nationality has the most riders in your squad, never by a combined score across several. It becomes an established core once that nationality has at least 4 riders and makes up at least 35% of your full squad; below that threshold your board card shows 'Mixed' and 'No clear core yet', however close a runner-up nationality is. Once established, the card names that nationality with its rider count and share of your squad. Only the single largest nationality is ever checked against these numbers: if two nationalities are both close to qualifying, the smaller one gets no core of its own, even when it trails by just one rider. When two nationalities are exactly tied on rider count, the tie goes to whichever country code sorts first alphabetically."
       },
-      "season2Onboarding": {
-        "title": "Sequential board onboarding",
-        "steps": [
-          "From the start of season 1 you pick Club DNA first. Then the board opens sequentially: 5-year plan, 3-year plan, 1-year plan.",
-          "Pick a focus direction (Balanced, Youth Development, Star Signing) and negotiate each target once in the wizard.",
-          "Your Club DNA is required before the first plan: it colours both target suggestions and the board composition.",
-          "If you forget to pick DNA and negotiate before race day 5, the system picks the best-matching DNA suggestion, assigns the board and signs a plan with default focus derived from your identity snapshot.",
-          "After that the 1-year plan renews every year, the 3-year plan every 3rd year and the 5-year plan every 5th year. Never all three at once again."
-        ]
-      },
       "strategicDashboard": {
         "title": "The strategic dashboard",
         "text": "The Board page shows the three plans side by side (desktop) or stacked (mobile). Each panel shows satisfaction %, sponsor× modifier, progress per target and status icons (✓ met · ! at risk · ~ close · ○ neutral). Click a target to open a mini dialog with full details, a cumulative progress bar and a reaction from the board member who owns that category."
@@ -120,25 +110,9 @@
           ]
         ]
       },
-      "requestsAndLocks": {
-        "title": "Board requests and pivot locks",
-        "text": "Once per season you can send a board request to pivot your plan (e.g. 'more star focus'). The reply is approved, partial, rejected or approved with a tradeoff. Major pivots (youth/star) are only allowed once per plan lifecycle. 5-year and 3-year plans cannot be pivoted in the first 50% of their runtime unless satisfaction has changed by more than 30 points. In the last 5 race days of a season all requests are blocked."
-      },
       "midSeasonCheck": {
         "title": "Mid-season check",
         "text": "Midway through the season (half of race days completed) the board automatically checks your plan status. If satisfaction is below 50% or at least half of measurable targets are 'behind', you get an 'Action required' notification in your inbox. The mid-season point is also the first hard checkpoint: if satisfaction has dropped below the consequence thresholds by then, the board applies the matching consequence layers (the second checkpoint is season end). Between checkpoints satisfaction moves freely without triggering hard consequences."
-      },
-      "multiYearLifecycle": {
-        "title": "How the 3-year and 5-year plans run",
-        "text": "Your three plans run in parallel and are fully separate: each has its own targets, its own satisfaction and its own renewal cadence. Negotiating the 1-year plan never changes the 3-year or 5-year targets.",
-        "steps": [
-          "A plan runs for its full length, 1, 3 or 5 seasons. At every season end the board evaluates it, and cumulative targets (stage wins, GC wins) keep counting across the seasons of that plan.",
-          "Halfway through a multi-year plan, after 1 completed season on a 3-year plan and 2 on a 5-year plan, the board sends a mid-plan review to your inbox. It is a status message on how the plan is going, with no consequence attached.",
-          "When a plan reaches its full length it expires. It is not simply extended until you finally clear the targets: the board makes its closing assessment, the cumulative counters reset to zero and the plan is set to awaiting negotiation.",
-          "An expired plan does nothing until you negotiate a new one on the Board page. While it waits, it does not count toward your sponsor modifier.",
-          "All three plans can trigger the bonus offer, not just the 1-year plan. Eligibility is checked per plan, so a strong 3-year plan can produce the offer even when the 1-year plan cannot.",
-          "The board gives at most one bonus offer per season, no matter how many plans qualify. It is checked at the season's two checkpoints, mid-season and season end, which is why the offer can arrive at different times from one season to the next."
-        ]
       }
     },
     "mandate": {
@@ -2300,10 +2274,6 @@
       "q": "Is the board available in season 1?",
       "a": "Yes. The board is unlocked from the start of season 1, so you can pick your Club DNA and negotiate your 5-year, 3-year and 1-year plans right away. Until you sign your first plan the sponsor modifier stays at 1.0×, so the season-1 sponsor is neutral while you set up. Even without a signed plan, the board's satisfaction already tracks your race results (standing among the other real teams in your group) and your finances weekend by weekend, moving within a 30-75 range. It just doesn't trigger hard consequences yet. The board also *reads* your team (which nation dominates, how large the U25 share is, which specialisation the team points towards, and how visible your stars are) and saves this 'identity snapshot' on your team permanently as the basis for your 5-year plan suggestions."
     },
-    "buildOnCoreBadge": {
-      "q": "What does the 'Builds on your core' badge mean on 5-year targets?",
-      "a": "It's identity feeding. When the board proposes 5-year targets in season 2, relevant targets are annotated with a small badge explaining why that target exists. Example: 'Builds on your FR core (5/8 riders)' when your season 1 team had five French riders out of eight. Click the badge for the full explanation. The badge shows the frozen season 1 observation, i.e. even if you later switch riders out, the board remembers which signal originally drove the target."
-    },
     "forgotToNegotiatePlan": {
       "q": "What happens if I forget to negotiate my plan?",
       "a": "The board takes over. If you haven't signed a new plan before race day 5 is passed, the board automatically signs a plan with default focus derived from your team's identity (U25-heavy -> youth development, star profile -> star signing, otherwise balanced) and standard targets. You first get an info reminder at race day 2 ('The board is waiting for your N-year plan'), then an 'Action required' notification at race day 4 ('Last chance'), and after that it's the board's pick. You can still request changes via a board request once the plan is running. If you check the Board page often, you'll also see a live countdown banner with race days remaining."
@@ -2340,25 +2310,9 @@
       "q": "What is the bonus offer I just got from the board?",
       "a": "When the board is satisfied and most of your targets are met, it may offer you a one-time payment for taking on an extra target. If your plan focuses on signing a star, you need to sign a new high-profile rider. Otherwise, you need a Monument podium. You can accept or decline. If you accept, you receive the payment immediately, and the extra target is checked at season end. The board offers only one bonus per season. If you decline, the chance can return next season."
     },
-    "boardSatisfactionArrow": {
-      "q": "What is the arrow/prognosis under my satisfaction number?",
-      "a": "It shows where satisfaction is heading, not just where it is. Every race weekend the board runs a full evaluation of your current season and calculates a target based on your season-start satisfaction plus that evaluation. The live number then moves towards the target by at most 5 points down or 8 points up per weekend (the same clamp described under 'What is board satisfaction?'), so you can see 'on its way to 71%' before it actually gets there. If the number is already at target, you'll see 'already at target' instead."
-    },
-    "boardChairmanWarning": {
-      "q": "What does the red warning about the chairman mean?",
-      "a": "It appears when your team already has one consecutive plan expiry below 30% satisfaction on record. One more disappointing plan expiry in a row and the board replaces the chairman with a new archetype, per the rule described under 'What does the board chairman do?'. The warning disappears again once a plan renews with satisfaction above the threshold, resetting the counter."
-    },
     "bonusOfferDistance": {
       "q": "How do I know how close I am to a bonus offer?",
       "a": "Each plan card shows your distance to the bonus offer eligibility (satisfaction above 75% AND at least 75% of targets met, see 'What is the bonus offer I just got from the board?'). If satisfaction is still too low, you'll see how many points are missing; once satisfaction clears the bar, you'll see how many more targets you need to hit ('2 goals from a bonus offer'). Once both conditions are met it just says you're eligible."
-    },
-    "boardMemberWeights": {
-      "q": "What does a board member weigh when I open their card?",
-      "a": "Click a member in the avatar grid to open their card. Below the description you'll see the four feedback categories (results, economy, identity, ranking) with a bar per category, showing how strongly that member's archetype weighs each one. This is the same weighting the board engine uses to pick which member 'speaks' about a given target reaction, now made visible instead of only used internally."
-    },
-    "boardTradeoffWarning": {
-      "q": "What is the tradeoff warning on a plan card?",
-      "a": "Some board requests you approve (e.g. easing results pressure or loosening identity requirements) come with a locked-in cost for your NEXT plan negotiation, e.g. one extra identity rider requirement or a higher sponsor growth target. When that's the case, the plan card shows a small tradeoff card explaining exactly what's coming, so you're not surprised at the next negotiation."
     },
     "boardPassiveModifierLayer": {
       "q": "What is the small line about the sponsor modifier under my satisfaction number?",
@@ -2375,22 +2329,6 @@
     "midSeasonCheckFaq": {
       "q": "What is the mid-season check, and why am I getting an 'Action required' notification mid-season?",
       "a": "When half of the season's race days are over, the board checks your plan status. If satisfaction is under 50% OR at least half of your plan targets are 'behind' after half-time -> you get a 'Mid-season check' notification in the inbox 'Action required'. The notification is informational: the board is worried but doesn't act automatically. The notification says which of the two triggered it. The plan for the season is signed, so you respond by working on the targets that are behind (the Board page shows which), or by taking a loan on the Finance page if the pressure is financial. The banner only fires once per season per board."
-    },
-    "majorPivotCooldown": {
-      "q": "What is pivot cooldown and a 'major pivot'?",
-      "a": "A major pivot is a focus shift between extremes: from youth development to star signing or vice versa. These are allowed only once per plan lifecycle. When you e.g. accept 'more stars now' from a youth track, the board records that you've used your major pivot for this plan, and the next similar request is rejected with 'The board has already accepted a major pivot'. It resets when the plan is renewed (fresh plan = fresh cooldown). Pivots to/from balanced are not major: you can still pivot gradually via a balanced intermediate step."
-    },
-    "endOfSeasonBlock": {
-      "q": "Why can't I send board requests in the season end phase?",
-      "a": "In the last 5 race days of a season, all requests are blocked. The board doesn't want to risk the plan being pivoted right before the evaluation, that would lose the link between your choices and the outcome. When there are fewer than 6 race days remaining, you see a 'The season end phase has begun' message on all request buttons. The window opens again at season start. Use the phase to score the last points instead."
-    },
-    "multiYearPlanLock": {
-      "q": "Why can't I pivot my 5-year plan before it's halfway done?",
-      "a": "5-year and 3-year plans are locked for the first half of their runtime. Specifically: the board doesn't accept requests on a multi-year plan before at least 50% of the plan is completed OR your satisfaction has changed by more than 30 points since plan start. This prevents impulsive flip-flops on long-term plans and gives the board time to see whether the strategy is working. 1-year plans have no equivalent lock."
-    },
-    "tightenedBadge": {
-      "q": "What does the 'Tightened' badge mean on a target in my new plan?",
-      "a": "The badge shows when a target has been raised due to a tradeoff lock from a previous request. If you e.g. got 'Lower the result pressure' approved last season, your new plan's U25 or national target gets +1 in demand (or sponsor_growth +5pp under 'Ease the identity demand'). It's the deferred consequence of easing something: the board expects to see more of something else in return. The tightening goes away again after ONE season."
     },
     "relativeRankLive": {
       "q": "How does the 'finish ahead of X other managers' target work live?",
