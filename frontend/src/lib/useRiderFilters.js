@@ -408,7 +408,7 @@ async function fetchRidersSortedByPotential(supabase, { filters, page, pageSize,
   return { rows: ids.map((id) => byId.get(id)).filter(Boolean), count };
 }
 
-export async function fetchRidersPage(supabase, { filters: rawFilters, page, pageSize = 50, riderSelect, seasonYear = null, hiddenRiderIds = [] }) {
+export async function fetchRidersPage(supabase, { filters: rawFilters, page, pageSize = 50, riderSelect, seasonYear = null, hiddenRiderIds = /** @type {string[]} */ ([]) }) {
   // Alle grene nedenfor kalder applyRiderColumnFilters med `filters`, så
   // udelukkelsen gælder også løn-, rating-, omdømme-, potentiale- og evnesortering.
   const filters = hiddenRiderIds.length ? { ...rawFilters, [EXCLUDED_RIDER_IDS]: hiddenRiderIds } : rawFilters;
