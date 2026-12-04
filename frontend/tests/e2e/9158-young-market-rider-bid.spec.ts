@@ -1,18 +1,19 @@
 // #9158: a full senior squad must not block a bid on a young rider on the
 // normal market when his own youth team has room. The bid button stays
 // enabled and the card says where he lands.
+import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { installNetworkMocks, login, stabilizePage, json, corsHeaders, AUCTIONS, evidenceShotPath } from "./fixtures.js";
 
-const SQUAD_COUNTS = { senior: 30, junior: 7, u23: 17 };
+const SQUAD_COUNTS: Record<"senior" | "junior" | "u23", number> = { senior: 30, junior: 7, u23: 17 };
 
-async function installSquadState(page) {
+async function installSquadState(page: Page) {
   // Senior count (is_academy=false) and youth counts (squad=eq.<squad>) are HEAD count queries.
-  await page.route("**/rest/v1/riders?*", async (route) => {
+  await page.route("**/rest/v1/riders?*", async (route: Route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
     const url = request.url();
-    const squad = /squad=eq\.(junior|u23)/.exec(url)?.[1];
+    const squad = /squad=eq\.(junior|u23)/.exec(url)?.[1] as "junior" | "u23" | undefined;
     const isSeniorCount = request.method() === "HEAD" && url.includes("is_academy=eq.false");
     if (request.method() !== "HEAD" || (!squad && !isSeniorCount)) return route.fallback();
     const count = squad ? SQUAD_COUNTS[squad] : SQUAD_COUNTS.senior;
@@ -21,7 +22,7 @@ async function installSquadState(page) {
   // A free junior (season age 17 in season 1) on a normal auction.
   const youngRider = { ...AUCTIONS[0].rider, birthdate: "2009-05-01", team_id: null };
   const auction = { ...AUCTIONS[0], is_youth: false, seller_team_id: null, seller_team: null, rider: youngRider };
-  await page.route("**/rest/v1/auctions?*", async (route) => {
+  await page.route("**/rest/v1/auctions?*", async (route: Route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
     if (!request.url().includes("status=in.")) return route.fallback();
