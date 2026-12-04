@@ -194,3 +194,16 @@ test("#9157 telefon: loeb paa een loebsdag, traening paa de andre fire kan aendr
   const [, , all] = rowsOf(await render("en", { phone: true, forecast: raceAllDay }));
   assert.doesNotMatch(all, /data-testid="r5-row-training"/);
 });
+
+test("#9157 P2-a: uden prognose (indlaesning/fejl) bevares laasen for en loebsrytter", async () => {
+  const [, , c] = rowsOf(await render("en", { forecast: null }));
+  assert.doesNotMatch(c, /data-testid="r5-row-training"/, "skaermen ved ikke hvilke felter han traener");
+  assert.match(c, /data-testid="r5-race-cell"/);
+});
+
+test("#9157 P2-c: med vaelgeren i raekken staar loebets navn stadig i raekken (computer og telefon)", async () => {
+  const [, , c] = rowsOf(await render("en", { forecast: raceOneDay }));
+  assert.match(c, /Ronde van Preview/);
+  const [, , phone] = rowsOf(await render("en", { phone: true, forecast: raceOneDay }));
+  assert.match(phone, /Ronde van Preview/);
+});

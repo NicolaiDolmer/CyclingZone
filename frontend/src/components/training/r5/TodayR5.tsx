@@ -35,6 +35,7 @@ import type { DecisionRow } from "../DailyDecision.tsx";
 import { buildAllDecisions } from "../DailyDecisionModel.ts";
 import FatigueRuleSummary from "../FatigueRuleSummary.tsx";
 import { raceSlotsFor, type ForecastResponse } from "../FatigueForecastModel.ts";
+import { ranSlotsFor } from "../settleAfterStage7982/settleAfterStageModel.ts"; // #9157
 import { TIRED_FATIGUE_FROM } from "../trainingOverview.ts";
 import { hasOwnProgram } from "../todayRowModel.ts";
 import { daysOverLimit } from "../TrainingTeamTableBModel.ts";
@@ -286,9 +287,21 @@ function ProgramButton({ row, r5, wrap = false }: { row: Row; r5: TodayR5Props; 
   );
 }
 
-function RaceCell({ row, compact = false }: { row: Row; compact?: boolean }) {
+function RaceCell({ row, compact = false, stacked = false }: { row: Row; compact?: boolean; stacked?: boolean }) {
   const { t } = useTranslation("training");
   const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
+  // #9157: i den smalle Dagens belastning-kolonne (rytteren traener ogsaa) staar loebets navn under ordet.
+  if (stacked) {
+    return (
+      <span className="flex min-w-0 flex-col text-xs text-cz-1" data-testid="r5-race-cell">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold">
+          <LockIcon size={12} aria-hidden="true" className="shrink-0 text-cz-3" />
+          {tR5("race")}
+        </span>
+        {row.raceName && <span className="mt-0.5 line-clamp-2 text-2xs leading-tight text-cz-2">{row.raceName}</span>}
+      </span>
+    );
+  }
   return (
     <span className={`inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs text-cz-1 ${compact ? "font-semibold" : ""}`} data-testid="r5-race-cell">
       <LockIcon size={12} aria-hidden="true" className="shrink-0 text-cz-3" />
@@ -709,6 +722,10 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
     });
     // Codex P2 paa #8511: et allerede koert felt viser kvitteringen, ikke den redigerbare plan.
     const fields = settledDayFields(planned, r5.settledToday?.[id], settledSession, r5.settledGameDays);
+    // #9157: en loebsrytters frie felter kendes kun, naar prognosen har vist hans loebsfelter;
+    // felter med kvittering (#7982) er koert og kan ikke aendres.
+    const raceFieldsKnown = hasForecastFields;
+    const ranSlots = ranSlotsFor(r5.forecast, id);
     const programKey = r5.programAssigned?.[id] ?? null;
     const groupName = groupNames.get(id) ?? null;
     const program = programKey
@@ -755,6 +772,8 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
       program,
       groupId: groupIdByRider.get(id) ?? null,
       fields,
+      raceFieldsKnown,
+      ranSlots,
       pendingNonStarterSessions: riderForecast?.pendingNonStarterSessions,
       ownDay: !!plan?.focus,
       hasOwn: own.any,
@@ -1007,7 +1026,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                     <td className={CELL}><ProgramButton row={row} r5={r5} wrap /></td>
                     <td className={CELL}><FormPlate value={row.form} /></td>
                     <td className={CELL}><FatiguePlate value={row.fatigue} /></td>
-                    <td className={`${CELL} [&>span]:whitespace-normal [&>span]:leading-tight`}>{row.racing ? <RaceCell row={row} compact /> : <DayLoadCell load={load} label={(l) => tR5(`load.${l}`)} />}</td>
+                    <td className={`${CELL} [&>span]:whitespace-normal [&>span]:leading-tight`}>{row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <DayLoadCell load={load} label={(l) => tR5(`load.${l}`)} />}</td>
                     <td className={CELL}><StatusCell row={row} /></td>
                     {/* #9157: kun en rytter med loeb paa ALLE dagens loebsdage mister vaelgeren; loeb paa een loebsdag laaser kun det felt. */}
                     {!canSetTrainingToday(row) || locked ? (
@@ -1123,7 +1142,8 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                       <div><dt className={LABEL}>{tR5("col.fatigueNow")}</dt><dd className="mt-0.5"><FatiguePlate value={row.fatigue} /></dd></div>
                       <div><dt className={LABEL}>{tR5("col.dayLoad")}</dt>
                         <dd className="mt-0.5 [&>span]:whitespace-normal [&>span]:text-2xs [&>span]:leading-tight">
-                          {row.racing ? <RaceCell row={row} compact /> : <DayLoadCell load={dayLoad(row.fields, row.efforts)} label={(l) => tR5(`load.${l}`)} />}
+                          {/* #9157: med vaelgeren i kortet staar loebets navn her (ellers kun i detaljerne) */}
+                          {row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <DayLoadCell load={dayLoad(row.fields, row.efforts)} label={(l) => tR5(`load.${l}`)} />}
                         </dd>
                       </div>
                       {row.status.length > 0 && (

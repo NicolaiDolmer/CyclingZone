@@ -227,7 +227,11 @@ test("overviewCounts: traener, i loeb, traette og uden program", () => {
     row({ id: "d", fields: [null, null, null, null, null] }),
   ];
   assert.deepEqual(overviewCounts(rows, 70), { training: 1, racing: 1, tired: 1, noProgram: 2 });
-  assert.equal(isTraining(rows[1]), false, "en rytter i loeb traener ikke");
+  assert.equal(isTraining(rows[1]), false, "loebsfelterne er ikke vist af prognosen: taeller ikke som traening");
+  // #9157: prognosen har vist loeb paa felt 1 og traening paa de fire andre = han traener OG koerer loeb.
+  const known = { ...rows[1], raceFieldsKnown: true };
+  assert.equal(isTraining(known), true);
+  assert.deepEqual(overviewCounts([rows[0], known, rows[2], rows[3]], 70), { training: 2, racing: 1, tired: 1, noProgram: 2 });
 });
 
 test("matchesFilters: alder, gruppe og type", () => {
@@ -262,7 +266,7 @@ test("teamLine: intet markeret = hele holdet i visningen uden loebsryttere; elle
     "kun en loebsrytter markeret: ingen traeningsdag, og markeringen bliver aldrig til hele holdet");
   assert.deepEqual(teamLine(new Set(["x"]), shown), { kind: "team", ids: ["a", "c"] }, "en skjult rytter tæller aldrig med");
   // #9157: loeb paa een loebsdag, traening paa de fire andre = med i holdlinjen.
-  const oneRace = [...shown, row({ id: "d", racing: true, fields: ["tempo", "stage", "tempo", "tempo", "tempo"] })];
+  const oneRace = [...shown, row({ id: "d", racing: true, raceFieldsKnown: true, fields: ["tempo", "stage", "tempo", "tempo", "tempo"] })];
   assert.deepEqual(teamLine(new Set(), oneRace), { kind: "team", ids: ["a", "c", "d"] });
   assert.deepEqual(teamLine(new Set(["d"]), oneRace), { kind: "selected", ids: ["d"] });
 });
@@ -522,4 +526,17 @@ test("#9157 trainsBesideRace: loeb paa een af fem loebsdage efterlader fire trae
   assert.equal(trainsBesideRace([STAGE_9157, null, null, null, null]), true, "ingen dag endnu: felterne er stadig ledige");
   assert.equal(trainsBesideRace([STAGE_9157, STAGE_9157, STAGE_9157, STAGE_9157, STAGE_9157]), false);
   assert.equal(trainsBesideRace([STAGE_9157, PENDING_9157, PENDING_9157, STAGE_9157, PENDING_9157]), false);
+  // Opus-review P2-b: et felt der allerede er koert (kvittering) kan ikke aendres.
+  assert.equal(trainsBesideRace(["tempo", STAGE_9157, STAGE_9157, STAGE_9157, STAGE_9157], new Set([0])), false);
+  assert.equal(trainsBesideRace(["tempo", STAGE_9157, "tempo", STAGE_9157, STAGE_9157], new Set([0])), true);
+});
+
+import { canSetTrainingToday } from "./todayR5Model.ts";
+test("#9157 canSetTrainingToday: en loebsrytters vaelger aabner kun, naar prognosen har vist felterne (P2-a)", () => {
+  const fields = ["tempo", STAGE_9157, "tempo", "tempo", "tempo"];
+  assert.equal(canSetTrainingToday({ racing: false, fields }), true, "ikke i loeb: som altid");
+  assert.equal(canSetTrainingToday({ racing: true, fields, raceFieldsKnown: true }), true);
+  assert.equal(canSetTrainingToday({ racing: true, fields }), false, "uden prognose kendes hans frie felter ikke: laast som foer");
+  assert.equal(canSetTrainingToday({ racing: true, fields, raceFieldsKnown: false }), false);
+  assert.equal(canSetTrainingToday({ racing: true, fields, raceFieldsKnown: true, ranSlots: new Set([0, 2, 3, 4]) }), false, "alle frie felter er koert");
 });
