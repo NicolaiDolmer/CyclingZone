@@ -10,7 +10,9 @@ const DEFAULT_TITLE_CLASS = "font-display text-2xl leading-none tracking-[.01em]
 
 // Presentational dialog-overflade. Genbruges af Modal (i portal) + kitchen-sink
 // (statisk preview). Sætter IKKE selv role/aria-modal — det gør Modal paa ref'en.
-export const DialogSurface = forwardRef(function DialogSurface(
+export const DialogSurface = forwardRef(
+  /** @param {Record<string, any>} props @param {import("react").ForwardedRef<HTMLDivElement>} ref */
+  function DialogSurface(
   { title, titleId, titleClassName = DEFAULT_TITLE_CLASS, description, footer, size = "md", onClose, closeLabel = "Close", className = "", children, ...rest },
   ref
 ) {
@@ -44,6 +46,11 @@ export const DialogSurface = forwardRef(function DialogSurface(
   );
 });
 
+/**
+ * @param {{ open?: boolean, onClose?: () => void, title?: import("react").ReactNode, titleClassName?: string,
+ *   description?: import("react").ReactNode, footer?: import("react").ReactNode, size?: string, closeLabel?: string,
+ *   titleId?: string, ariaLabelledby?: string, children?: import("react").ReactNode }} props
+ */
 export default function Modal({
   open,
   onClose,

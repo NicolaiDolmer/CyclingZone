@@ -128,6 +128,7 @@ test("#3854 kontakten slukket med hyrede spejdere (\"0\"): central viser den stÃ
   globalThis.localStorage = /** @type {any} */ ({ getItem: (/** @type {string} */ k) => store[k] ?? null });
   try {
     const res = scoutingMockRoute("GET", "/api/scouting/central", null);
+    assert.ok(res);
     assert.equal(res.body.scout.isDefault, false);
     assert.equal(res.body.scout.name, "Karin Holm");
     assert.equal(res.body.capacity, 2);
