@@ -162,6 +162,7 @@ import { countSellerAuctionOutgoing, checkAutoAcceptMutation, isAutoAcceptEnable
 import { sanitizeDmPrefs } from "../lib/discordDmPrefs.js";
 import { readUiPrefs, sanitizeUiPrefsPatch, writeUiPrefs } from "../lib/userUiPrefs.js"; // #7778
 import { readSeenMarkers, sanitizeSeenMarkersPatch, writeSeenMarkers } from "../lib/seenMarkers6515.js"; // #6515
+import { createSavedFiltersHandlers } from "../lib/userSavedFilters.js"; // #9116
 import {
   notifyNewAuction,
   notifyOutbid,
@@ -11265,6 +11266,15 @@ router.put("/me/ui-prefs", requireAuth, marketWriteLimiter, async (req, res) => 
     res.status(500).json({ error: "Could not save display choices", errorCode: "ui_prefs_write_failed" });
   }
 });
+
+// #9116 · Gemte filtre paa kontoen (Pro): foelger spilleren paa alle enheder og
+// bruges paa Rytterdatabasen, Auktioner og Transfermarkedet. Oprettelse og flytning
+// fra localStorage kraever aktiv Pro; laesning og sletning goer ikke.
+const savedFilters = createSavedFiltersHandlers({ supabase, captureExceptionFn: captureException });
+router.get("/me/saved-filters", requireAuth, presencePulseLimiter, (req, res) => savedFilters.list(req, res));
+router.post("/me/saved-filters", requireAuth, marketWriteLimiter, (req, res) => savedFilters.create(req, res));
+router.post("/me/saved-filters/import", requireAuth, marketWriteLimiter, (req, res) => savedFilters.importLocal(req, res));
+router.delete("/me/saved-filters/:id", requireAuth, marketWriteLimiter, (req, res) => savedFilters.remove(req, res));
 
 // #6515 · Sidst set patch notes/roadmap paa brugeren (nyeste vinder), saa den gule prik foelger spilleren paa tvaers af enheder.
 router.get("/me/seen-markers", requireAuth, presencePulseLimiter, async (req, res) => {

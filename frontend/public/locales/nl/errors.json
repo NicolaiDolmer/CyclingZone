@@ -316,6 +316,17 @@
     "ui_prefs_invalid_value": "Die keuze kon niet worden opgeslagen. Herlaad de pagina en probeer het opnieuw.",
     "ui_prefs_read_failed": "Je weergavekeuzes konden niet worden geladen. De pagina gebruikt de standaardinstellingen.",
     "ui_prefs_unavailable": "Je weergavekeuze wordt voorlopig alleen op dit apparaat bewaard.",
-    "ui_prefs_write_failed": "Je weergavekeuze kon niet worden opgeslagen. Probeer het zo opnieuw."
+    "ui_prefs_write_failed": "Je weergavekeuze kon niet worden opgeslagen. Probeer het zo opnieuw.",
+    "saved_filter_name_empty": "Geef het filter een naam",
+    "saved_filter_name_too_long": "De naam mag maximaal 50 tekens zijn",
+    "saved_filter_too_large": "Dit filter heeft te veel instellingen om op te slaan",
+    "no_team": "Je hebt eerst een team nodig",
+    "saved_filters_read_failed": "Ik kon je opgeslagen filters niet laden. Probeer het opnieuw.",
+    "saved_filter_duplicate": "Je hebt al een filter met die naam",
+    "saved_filters_limit": "Je kunt maximaal 10 filters opslaan. Verwijder er eerst een.",
+    "saved_filters_unavailable": "Opgeslagen filters op je account zijn nog niet klaar",
+    "saved_filters_write_failed": "Ik kon de wijziging niet opslaan. Probeer het opnieuw.",
+    "saved_filter_invalid_id": "Ik kon dat filter niet vinden",
+    "saved_filters_invalid_payload": "Er waren geen filters om te verplaatsen"
   }
 }
