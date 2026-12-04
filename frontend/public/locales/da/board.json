@@ -360,7 +360,7 @@
   "bonusOffer": {
     "heading": "Bonus-tilbud fra bestyrelsen",
     "body": "Bestyrelsen er imponeret. De tilbyder <bonus>+{cash}</bonus> til holdets balance mod ét ekstra-mål: <goal>{goal}</goal>.",
-    "footer": "Acceptér og budgettet krediteres straks. Det ekstra mål bliver lagt til din 1-årsplan og evalueres ved sæsonens slutning.",
+    "footer": "Acceptér og budgettet krediteres straks. Det ekstra mål bliver lagt til din bestyrelsesplan og evalueres ved sæsonens slutning.",
     "defaultGoal": "1 ekstra-mål",
     "accept": "Acceptér tilbud",
     "decline": "Afvis"
@@ -2077,6 +2077,6 @@
   "chairmanBeat": {
     "milestone_achieved": "efter en nået milepæl i visionen",
     "milestone_missed": "efter en misset milepæl i visionen",
-    "meeting_keep": "efter underskriften af mandatet"
+    "meeting_keep": "efter underskriften af bestyrelsesplanen"
   }
 }

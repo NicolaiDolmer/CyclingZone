@@ -360,7 +360,7 @@
   "bonusOffer": {
     "heading": "Oferta de bonus de la directiva",
     "body": "La directiva está impresionada. Ofrece <bonus>+{cash}</bonus> al saldo del equipo por un objetivo extra: <goal>{goal}</goal>.",
-    "footer": "Si aceptas, el presupuesto se abona de inmediato. El objetivo extra se añade a tu plan a 1 año y se evalúa al final de la temporada.",
+    "footer": "Si aceptas, el presupuesto se abona de inmediato. El objetivo extra se añade a tu plan de la directiva y se evalúa al final de la temporada.",
     "defaultGoal": "1 objetivo extra",
     "accept": "Aceptar oferta",
     "decline": "Rechazar"
@@ -1824,8 +1824,8 @@
       }
     },
     "mandate": {
-      "cardTitle": "Plan de la junta · temporada {season}",
-      "cardTitleGeneric": "Plan de la junta",
+      "cardTitle": "Plan de la directiva · temporada {season}",
+      "cardTitleGeneric": "Plan de la directiva",
       "goalsMeta": "{count} objetivos · vale para esta temporada · firmado el {date}",
       "achievedTarget": "Conseguido {achieved} / objetivo {target}",
       "expandAll": "Desplegar todo",
@@ -1839,14 +1839,14 @@
         "weightedByPrefix": "Ponderado por {name}."
       },
       "empty": {
-        "title": "Aún no hay plan de la junta",
-        "description": "El plan de la junta de la temporada se presenta en la reunión anual."
+        "title": "Aún no hay plan de la directiva",
+        "description": "El plan de la directiva de la temporada se presenta en la reunión anual."
       },
       "proposed": {
-        "cardTitle": "Plan de la junta propuesto · temporada {season}",
+        "cardTitle": "Plan de la directiva propuesto · temporada {season}",
         "meta": "A la espera de tu firma",
         "pill": "Propuesto",
-        "summaryLine": "Plan de la junta propuesto · a la espera de tu firma"
+        "summaryLine": "Plan de la directiva propuesto · a la espera de tu firma"
       },
       "goalLabels": {
         "keepResultAboveZero": "Mantener el resultado de la temporada por encima de cero",
@@ -1901,7 +1901,7 @@
       "hereNoMilestone": "Sin hito esta temporada",
       "noUpcoming": "Aún no hay hitos nuevos. La junta fija nuevos en la reunión anual.",
       "mustHold": "Debe cumplirse en la temporada {season}",
-      "longTrack": "La visión es el camino largo. El plan de la junta solo cubre esta temporada."
+      "longTrack": "La visión es el camino largo. El plan de la directiva solo cubre esta temporada."
     },
     "board": {
       "cardTitle": "La directiva",
@@ -2019,7 +2019,7 @@
     "tabs": {
       "aria": "Secciones de la sala de juntas",
       "overview": "Resumen",
-      "mandate": "Plan de la junta",
+      "mandate": "Plan de la directiva",
       "vision": "Visión",
       "board": "Directiva"
     },
@@ -2027,7 +2027,7 @@
       "goalsAchieved": "{achieved} de {total} objetivos conseguidos,",
       "signedOn": "firmado el {date}",
       "worstGoalNote": "{goal} está en {achieved} frente a un objetivo de {target}.",
-      "openMandate": "Abrir plan de la junta",
+      "openMandate": "Abrir plan de la directiva",
       "openVision": "Abrir visión",
       "openBoard": "Abrir directiva",
       "visionLabel": "Visión del club",
@@ -2077,6 +2077,6 @@
   "chairmanBeat": {
     "milestone_achieved": "después de alcanzar un hito de la visión",
     "milestone_missed": "después de fallar un hito de la visión",
-    "meeting_keep": "después de firmar el mandato"
+    "meeting_keep": "después de firmar el plan de la directiva"
   }
 }

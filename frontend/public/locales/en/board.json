@@ -360,7 +360,7 @@
   "bonusOffer": {
     "heading": "Bonus offer from the board",
     "body": "The board is impressed. They offer <bonus>+{cash}</bonus> to the team's balance for one extra target: <goal>{goal}</goal>.",
-    "footer": "Accept and the budget is credited immediately. The extra target is added to your 1-year plan and evaluated at season end.",
+    "footer": "Accept and the budget is credited immediately. The extra target is added to your board plan and evaluated at season end.",
     "defaultGoal": "1 extra target",
     "accept": "Accept offer",
     "decline": "Decline"
@@ -2077,6 +2077,6 @@
   "chairmanBeat": {
     "milestone_achieved": "after a vision milestone was reached",
     "milestone_missed": "after a missed vision milestone",
-    "meeting_keep": "after the mandate was signed"
+    "meeting_keep": "after the board plan was signed"
   }
 }

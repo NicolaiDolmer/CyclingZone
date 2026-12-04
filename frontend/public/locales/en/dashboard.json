@@ -77,7 +77,7 @@
         "desc": "Training plans belong to one season, so last season's plan no longer applies."
       },
       "board": {
-        "title": "Sign your mandate",
+        "title": "Sign your board plan",
         "desc": "The annual meeting is open. Answer each target and sign, or the board signs for you when the deadline runs out."
       },
       "boardLegacy": {
@@ -307,7 +307,7 @@
       "exceedsTitle": "This category scored above 100%. You exceeded the board's expectations here.",
       "meetingNudge": {
         "title": "The annual meeting is open",
-        "subtitle": "Your board has proposed next season's mandate. Adjust, request, and sign.",
+        "subtitle": "Your board has proposed next season's board plan. Adjust, request, and sign.",
         "daysLeft": "{count, plural, one {# day left before auto-sign} other {# days left before auto-sign}}",
         "cta": "Go to the annual meeting"
       }
@@ -508,7 +508,7 @@
     "nextLinks": {
       "board": {
         "label": "Board",
-        "desc": "Negotiate your 1-year, 3-year and 5-year plans"
+        "desc": "Pick your Club DNA and see your board plan and vision"
       },
       "help": {
         "label": "Help and rules",

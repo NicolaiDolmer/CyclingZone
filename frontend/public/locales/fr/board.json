@@ -360,7 +360,7 @@
   "bonusOffer": {
     "heading": "Offre de prime de la direction",
     "body": "La direction est impressionnée. Elle offre <bonus>+{cash}</bonus> sur le solde de l'équipe pour un objectif supplémentaire : <goal>{goal}</goal>.",
-    "footer": "Accepte et le budget est crédité immédiatement. L'objectif supplémentaire est ajouté à ton plan à 1 an et évalué en fin de saison.",
+    "footer": "Accepte et le budget est crédité immédiatement. L'objectif supplémentaire est ajouté à ton plan de la direction et évalué en fin de saison.",
     "defaultGoal": "1 objectif supplémentaire",
     "accept": "Accepter l'offre",
     "decline": "Refuser"
@@ -1824,8 +1824,8 @@
       }
     },
     "mandate": {
-      "cardTitle": "Plan du conseil · saison {season}",
-      "cardTitleGeneric": "Plan du conseil",
+      "cardTitle": "Plan de la direction · saison {season}",
+      "cardTitleGeneric": "Plan de la direction",
       "goalsMeta": "{count} objectifs · valable cette saison · signé le {date}",
       "achievedTarget": "Atteint {achieved} / objectif {target}",
       "expandAll": "Tout développer",
@@ -1839,14 +1839,14 @@
         "weightedByPrefix": "Pondéré par {name}."
       },
       "empty": {
-        "title": "Pas encore de plan du conseil",
-        "description": "Le plan du conseil de la saison est présenté à l'assemblée annuelle."
+        "title": "Pas encore de plan de la direction",
+        "description": "Le plan de la direction de la saison est présenté à l'assemblée annuelle."
       },
       "proposed": {
-        "cardTitle": "Plan du conseil proposé · saison {season}",
+        "cardTitle": "Plan de la direction proposé · saison {season}",
         "meta": "En attente de ta signature",
         "pill": "Proposé",
-        "summaryLine": "Plan du conseil proposé · en attente de ta signature"
+        "summaryLine": "Plan de la direction proposé · en attente de ta signature"
       },
       "goalLabels": {
         "keepResultAboveZero": "Garder le résultat de la saison au-dessus de zéro",
@@ -1901,7 +1901,7 @@
       "hereNoMilestone": "Aucun jalon cette saison",
       "noUpcoming": "Pas encore de nouveaux jalons. Le conseil en fixe de nouveaux à l'assemblée annuelle.",
       "mustHold": "Doit tenir en saison {season}",
-      "longTrack": "La vision est le long terme. Le plan du conseil ne couvre que cette saison."
+      "longTrack": "La vision est le long terme. Le plan de la direction ne couvre que cette saison."
     },
     "board": {
       "cardTitle": "La direction",
@@ -2019,7 +2019,7 @@
     "tabs": {
       "aria": "Sections de la salle de la direction",
       "overview": "Aperçu",
-      "mandate": "Plan du conseil",
+      "mandate": "Plan de la direction",
       "vision": "Vision",
       "board": "Direction"
     },
@@ -2027,7 +2027,7 @@
       "goalsAchieved": "{achieved} objectifs atteints sur {total},",
       "signedOn": "signé le {date}",
       "worstGoalNote": "{goal} est à {achieved} pour un objectif de {target}.",
-      "openMandate": "Ouvrir le plan du conseil",
+      "openMandate": "Ouvrir le plan de la direction",
       "openVision": "Ouvrir la vision",
       "openBoard": "Ouvrir la direction",
       "visionLabel": "Vision du club",
@@ -2077,6 +2077,6 @@
   "chairmanBeat": {
     "milestone_achieved": "après qu'une étape de la vision a été atteinte",
     "milestone_missed": "après une étape de la vision manquée",
-    "meeting_keep": "après la signature du mandat"
+    "meeting_keep": "après la signature du plan de la direction"
   }
 }

@@ -360,7 +360,7 @@
   "bonusOffer": {
     "heading": "Bonusaanbod van het bestuur",
     "body": "Het bestuur is onder de indruk. Het biedt <bonus>+{cash}</bonus> op het saldo van het team voor één extra doel: <goal>{goal}</goal>.",
-    "footer": "Accepteer en het budget wordt direct bijgeschreven. Het extra doel wordt aan je plan van 1 jaar toegevoegd en aan het eind van het seizoen beoordeeld.",
+    "footer": "Accepteer en het budget wordt direct bijgeschreven. Het extra doel wordt aan je bestuursplan toegevoegd en aan het eind van het seizoen beoordeeld.",
     "defaultGoal": "1 extra doel",
     "accept": "Aanbod accepteren",
     "decline": "Afwijzen"
@@ -2077,6 +2077,6 @@
   "chairmanBeat": {
     "milestone_achieved": "nadat een visiemijlpaal was gehaald",
     "milestone_missed": "na een gemiste visiemijlpaal",
-    "meeting_keep": "nadat het mandaat was getekend"
+    "meeting_keep": "nadat het bestuursplan was getekend"
   }
 }
