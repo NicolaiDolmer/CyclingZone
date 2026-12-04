@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "Board plan, the same word everywhere",
+        "body": "The board's targets for the season are called the board plan everywhere now: notifications, the Dashboard, error messages and the bonus offer. Help explains the board plan, the annual meeting and the four tabs on the Board page, and the old texts about 1-, 3- and 5-year plans are gone."
+      },
+      "da": {
+        "title": "Bestyrelsesplan, samme ord overalt",
+        "body": "Bestyrelsens mål for sæsonen hedder nu bestyrelsesplan overalt: i notifikationer, på Dashboard, i fejlbeskeder og i bonustilbuddet. Hjælp forklarer bestyrelsesplanen, årsmødet og de fire faner på Bestyrelse-siden, og de gamle tekster om 1-, 3- og 5-årsplaner er væk."
+      },
+      "refs": [7928]
+    }
+  ]
+}
