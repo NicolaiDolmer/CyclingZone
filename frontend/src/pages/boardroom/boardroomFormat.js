@@ -172,6 +172,7 @@ export function buildVisionTimeline(vision) {
     milestones: past,
   } : null;
 
+  /** @type {Array<{ kind: string, milestone?: any, seasonNumber?: number, isHere: boolean }>} */
   const nodes = upcoming.map((m) => ({ kind: "milestone", milestone: m, isHere: Number(m.seasonNumber) === current }));
   if (current != null && !nodes.some((n) => n.isHere)) nodes.unshift({ kind: "here", seasonNumber: current, isHere: true });
   // Kun det foerste punkt i den nuvaerende saeson baerer "Du er her".

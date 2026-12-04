@@ -136,8 +136,10 @@ test("#7928 F6 buildVisionTimeline: afsluttede saesoner samles, Du er her i nuva
       ms("d", 7, "pending"), ms("e", 11, "pending", "min_u25_riders", 6),
     ],
   });
+  const done = tl.completed;
+  assert.ok(done);
   assert.deepEqual(
-    { start: tl.completed.start, end: tl.completed.end, reached: tl.completed.reached, total: tl.completed.total },
+    { start: done.start, end: done.end, reached: done.reached, total: done.total },
     { start: 3, end: 5, reached: 2, total: 3 },
   );
   // Ingen milepael i saeson 6: et "Du er her"-punkt uden maal foerst.

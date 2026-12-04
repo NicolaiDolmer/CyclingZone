@@ -781,6 +781,7 @@ export async function loadDivisionStanding({ supabase, teamId, seasonNumber }) {
     .from("season_standings").select("team_id, league_division_id, rank_in_division")
     .eq("season_id", season.id).eq("team_id", teamId).maybeSingle();
   if (ownError || !own || own.league_division_id == null) return null;
+  // pagination-safe: én division i én sæson, få hold (langt under 1000 rækker).
   const { data: pool, error: poolError } = await supabase
     .from("season_standings").select("team_id, league_division_id, rank_in_division")
     .eq("season_id", season.id).eq("league_division_id", own.league_division_id);
