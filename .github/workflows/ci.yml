@@ -1311,6 +1311,11 @@ jobs:
           node scripts/check-workflow-draft-skip.mjs
           node --test scripts/check-workflow-draft-skip.test.mjs
 
+      # Ejer 5/12 (loesning A): dependabot-auto-merge bestiller selv EN `@codex review`
+      # pr. HEAD og venter fail-closed. Testen koerer trinnets egen bash med falsk gh.
+      - name: Test Dependabot Codex-bestilling
+        run: node --test scripts/dependabot-auto-merge-codex.test.mjs
+
   migration-idempotency:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}

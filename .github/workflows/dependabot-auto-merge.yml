@@ -54,7 +54,7 @@ jobs:
     # menneske der saetter en label.
     if: github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Fetch Dependabot metadata
         id: metadata
@@ -168,13 +168,21 @@ jobs:
           fi
 
           HEAD_SHA=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json headRefOid --jq .headRefOid)
-          for _ in $(seq 1 20); do
+          # Loesning A (ejer 5/12): Codex reviewer ikke af sig selv en PR som en bot har
+          # aabnet, saa uden en bestilling timede trinnet altid ud. Mangler Codex-state for
+          # HEAD, bestiller workflowet selv EN `@codex review` pr. HEAD. Bestillingen baerer
+          # en skjult markoer med HEAD-SHA'en; findes den allerede, bestilles der ikke igen.
+          REQUEST_MARKER="<!-- dependabot-auto-merge: codex-review-request sha=$HEAD_SHA -->"
+          REQUESTED=""
+          # 60 x 15s = 15 min: et bestilt Codex-review tager typisk 2-5 min, men kan staa i koe.
+          for _ in $(seq 1 60); do
             REVIEW_JSON=$(gh api "repos/${{ github.repository }}/commits/$HEAD_SHA/check-runs?check_name=review" --jq '.check_runs[0] // empty')
             if [ -z "$REVIEW_JSON" ]; then
               # Ejer 16/10: CodeRabbit auto-review er slaaet fra; Codex er revieweren.
               # Fail-closed: kraev Codex' review-state for netop HEAD, faerdig og uden
               # uloeste fund. Mangler den, venter vi; efter loekken stopper auto-merge.
               CODEX_STATE=$(gh api "repos/${{ github.repository }}/issues/$PR_NUMBER/comments" --paginate --jq '[.[] | select(.user.login == "chatgpt-codex-connector[bot]") | .body | capture("codex-review-state:v1 (?<s>[{].*[}]) -->")? | .s] | last // empty' | tail -n 1)
+              C_SHA=""
               if [ -n "$CODEX_STATE" ]; then
                 C_SHA=$(echo "$CODEX_STATE" | jq -r '.code_review.commit_sha // ""')
                 C_STATUS=$(echo "$CODEX_STATE" | jq -r '.code_review.status // ""')
@@ -186,6 +194,21 @@ jobs:
                 echo "Codex review not clean yet (sha=$C_SHA status=$C_STATUS open=$C_OPEN); waiting."
               else
                 echo "No Codex review state yet; waiting."
+              fi
+              if [ "$C_SHA" != "$HEAD_SHA" ] && [ -z "$REQUESTED" ]; then
+                # Kun github-actions[bot]'s egne kommentarer taeller (repoet er offentligt).
+                # grep -c (ikke -q): -q lukker roeret tidligt, og under pipefail ville gh's
+                # SIGPIPE saa ligne "ingen bestilling" og give en dobbeltbestilling.
+                EXISTING=$(gh api "repos/${{ github.repository }}/issues/$PR_NUMBER/comments" --paginate --jq '.[] | select(.user.login == "github-actions[bot]") | .body' | grep -cF "$REQUEST_MARKER" || true)
+                if [ "${EXISTING:-0}" -gt 0 ]; then
+                  echo "Codex review already requested for $HEAD_SHA; not requesting again."
+                else
+                  gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "@codex review
+
+          $REQUEST_MARKER"
+                  echo "Requested Codex review for $HEAD_SHA."
+                fi
+                REQUESTED=1
               fi
               sleep 15
               continue
