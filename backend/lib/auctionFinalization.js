@@ -1613,7 +1613,8 @@ async function finalizeAuctionRecord({
 
     await notifyIfContractExpiresThisSeason({
       supabase, teamId: effectiveBidderId, seasonNumber: activeSeasonNumber, now,
-      rider: { ...auction.rider, ...winnerContractPatch, squad: "senior", is_academy: false },
+      // #9158: en ung markedsrytter kan lande i sin ungdomstrup.
+      rider: { ...auction.rider, ...winnerContractPatch, ...(marketYouthSquad ? youthSquadPatch(marketYouthSquad) : { squad: "senior", is_academy: false }) },
       notify: ({ teamId, type, title, message, relatedId, metadata }) =>
         notifyTeamOwner(teamId, type, title, message, relatedId, metadata),
     });
