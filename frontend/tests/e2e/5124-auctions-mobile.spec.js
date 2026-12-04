@@ -47,6 +47,8 @@ test("mobil 393px: tabellen uden sidescroll, ··· aabner bundarket, og 'Byd' v
 
 test("desktop 1280px: én tabel med byd-blokken i hoejre kant", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "Desktop-only regressionstjek.");
+  // Uden live-feed er tabellen bred nok til byd-feltet i raekken.
+  await page.addInitScript(() => window.localStorage.setItem("cz-auctions-show-feed", "0"));
   await login(page);
   await page.goto("/auctions?tab=all");
 
@@ -56,4 +58,17 @@ test("desktop 1280px: én tabel med byd-blokken i hoejre kant", async ({ page },
   await expect(row.getByTestId("auction-more-auction-1")).toBeVisible();
 
   await page.screenshot({ path: evidenceShotPath(`pr-screens/9011-auctions-desktop-1280-${testInfo.project.name}.png`), fullPage: false });
+});
+
+test("desktop 1280px med live-feed: tabellen er smal, saa der bydes via ··· (#9011)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Desktop-only regressionstjek.");
+  await page.addInitScript(() => window.localStorage.setItem("cz-auctions-show-feed", "1"));
+  await login(page);
+  await page.goto("/auctions?tab=all");
+
+  const row = page.locator("[data-auction-row='auction-1']").filter({ visible: true });
+  await expect(row.getByTestId("auction-more-auction-1")).toBeVisible();
+  await expect(row.getByRole("button", { name: /^(Byd|Hæv)$/ })).toBeHidden();
+  await row.getByTestId("auction-more-auction-1").click();
+  await expect(page.getByTestId("auction-sheet").getByTestId("auction-sheet-bid")).toBeVisible();
 });

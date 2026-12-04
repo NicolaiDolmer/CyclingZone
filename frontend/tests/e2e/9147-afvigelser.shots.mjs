@@ -304,7 +304,7 @@ const ITEMS = [
     change: "Før: stjerne i kortet. Nu: stjernen står ved navnet øverst i arket.",
     rec: "Behold. Rækken holdes ren; stjernen er ét tryk væk.",
     before: { frames: [{ selector: "[data-auction-row] button[title*='nske']", label: "Stjerne i kortet" }] },
-    after: { load: click("[data-testid^='auction-more-']"), frames: [{ selector: "[data-testid='auction-sheet'] > p:first-child", label: "Stjerne i arket" }] },
+    after: { load: click("[data-testid^='auction-more-']"), frames: [{ selector: "[data-testid='auction-sheet'] > p:first-child", label: "Stjerne i arket" }, { selector: "[data-testid='sheet-top-abilities']", label: "Fulde evnenavne", labelBelow: true }] },
   },
   {
     id: "afv-12", size: P, path: "/auctions?tab=my-situation",

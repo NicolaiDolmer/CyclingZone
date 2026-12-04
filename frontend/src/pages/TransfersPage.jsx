@@ -2206,6 +2206,7 @@ export default function TransfersPage() {
                       showAll: showAllMarketStats,
                       hideAll: hideAllMarketStats,
                       tCommon,
+                      tRider,
                     })}
                     sheetExtra={
                       /* #4628: mobil-sortering (samme nøgler som overskrifterne). */

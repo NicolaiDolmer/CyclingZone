@@ -244,7 +244,7 @@ function BidStatusTag({ auction, myTeamId, t, className = "", mineOnly = false }
     if (mineOnly) return null;
     const name = getAuctionLeaderName(auction);
     if (!name && auction.current_bidder_id) return null;
-    return <span title={name ?? undefined} className={`min-w-0 truncate text-3xs text-cz-3 ${name ? "max-w-[4.5rem]" : ""} ${className}`}>{name ?? t("auctions:leader.none")}</span>;
+    return <span title={name ?? t("auctions:leader.none")} className={`min-w-0 truncate text-3xs text-cz-3 ${name ? "max-w-[4.5rem]" : ""} ${className}`}>{name ?? t("auctions:leader.none")}</span>;
   }
   return (
     <span className={`text-3xs font-semibold uppercase tracking-[.04em] ${leading ? "text-cz-success" : "text-cz-danger"} ${className}`}>
@@ -391,6 +391,9 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
             aria-haspopup="dialog"
             aria-label={t("auctions:sheet.moreAria", { name: riderName })}
             data-testid={`auction-more-${auction.id}`}
+            // Rundvisningens trin 2: når byd-feltet er skjult (smal tabel), er
+            // ··· vejen til buddet. findVisibleTarget vælger det synlige mål.
+            data-tour={isFirst ? "auctions-bid-input" : undefined}
             onClick={() => onOpenSheet(false)}
             className="ms-auto inline-flex h-7 w-8 flex-none items-center justify-center rounded-cz text-cz-2 transition-colors hover:text-cz-1"
           >
@@ -399,7 +402,10 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
         </span>
       </div>
       {canBid && !roomBlocked && auction.is_youth && bidRoom.destination && (
-        <BidDestinationHint destination={bidRoom.destination} squad={bidRoom.academySquad} t={t} />
+        // Følger byd-feltet: under 52rem står hintet i arket bag ···.
+        <div className="hidden @min-[52rem]/auctions:block">
+          <BidDestinationHint destination={bidRoom.destination} squad={bidRoom.academySquad} t={t} />
+        </div>
       )}
       <BlockedNote id={bidBlock.reasonId} pulseKey={bidBlock.pulseKey} className="max-w-[320px] text-3xs">
         {bidBlock.reason}
@@ -718,6 +724,7 @@ export default function AuctionsPage() {
     defaultVisible: AUCTION_DEFAULT_VISIBLE_STATS,
   });
   const { t: tCommon } = useTranslation("common");
+  const { t: tRider } = useTranslation("rider");
   const abilityColumns = useAbilityColumns(visibleStats, { read: (a) => a?.rider });
   // Bekræftelses-dialog for bud (auktionsbud, autobud-loft) — { mode, riderName, amount, onConfirm } | null
   const [bidConfirm, setBidConfirm] = useState(null);
@@ -1388,6 +1395,7 @@ export default function AuctionsPage() {
                 showAll,
                 hideAll,
                 tCommon,
+                tRider,
               })}
               sheetExtra={
                 <AuctionMobileSortControl

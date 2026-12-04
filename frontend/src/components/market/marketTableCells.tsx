@@ -50,16 +50,17 @@ export function AbilityValue({ value }: { value: number | null | undefined }) {
 export function TopAbilities({ rider, count = 5 }: { rider: Rider | null | undefined; count?: number }) {
   const { t: tRider } = useTranslation("rider");
   const top = ABILITY_STATS
-    .map(({ key, label }) => ({ key, label, value: (rider as Record<string, unknown> | null | undefined)?.[key] }))
-    .filter((a): a is { key: string; label: string; value: number } => typeof a.value === "number" && Number.isFinite(a.value))
+    .map(({ key }) => ({ key, value: (rider as Record<string, unknown> | null | undefined)?.[key] }))
+    .filter((a): a is { key: string; value: number } => typeof a.value === "number" && Number.isFinite(a.value))
     .sort((a, b) => b.value - a.value)
     .slice(0, count);
   if (top.length === 0) return null;
   return (
-    <span className="inline-flex gap-1.5" data-testid="sheet-top-abilities">
-      {top.map(({ key, label, value }) => (
-        <span key={key} className="inline-flex flex-col items-center gap-0.5" title={tRider(`racePreview.derived.${key}`)}>
-          <span className="text-3xs uppercase tracking-[.04em] text-cz-3">{label}</span>
+    // Ejer 4/12 (afv-09): fulde evnenavne, ingen forkortelser i arket.
+    <span className="inline-flex flex-col items-end gap-0.5" data-testid="sheet-top-abilities">
+      {top.map(({ key, value }) => (
+        <span key={key} className="inline-flex items-center gap-2">
+          <span className="font-sans text-xs text-cz-2">{tRider(`racePreview.derived.${key}`)}</span>
           <AbilityValue value={value} />
         </span>
       ))}
@@ -114,7 +115,7 @@ export function useAbilityColumns<Row = any>(
   return ABILITY_STATS.filter((s) => visible.has(s.key)).map(({ key, label }) => ({
     key,
     header: <span title={tRider(`racePreview.derived.${key}`)}>{label}</span>,
-    mobileLabel: label,
+    mobileLabel: tRider(`racePreview.derived.${key}`),
     sortKey: sortable ? key : undefined,
     numeric: true,
     tight: true,
@@ -124,18 +125,20 @@ export function useAbilityColumns<Row = any>(
 }
 
 // Computerens "Vis evner (15/15)"-ark, samme som rytterdatabasens.
-export function abilityColumnsControl({ visible, toggle, showAll, hideAll, tCommon }: {
+export function abilityColumnsControl({ visible, toggle, showAll, hideAll, tCommon, tRider }: {
   visible: Set<string>;
   toggle: (key: string) => void;
   showAll: () => void;
   hideAll: () => void;
   tCommon: TFunction<"common">;
+  tRider: TFunction<"rider">;
 }) {
   return {
     label: tCommon("controls.statsToggleHeading"),
     count: visible.size,
     total: ABILITY_STATS.length,
-    items: ABILITY_STATS.map(({ key, label }) => ({ key, label, checked: visible.has(key) })),
+    // Fulde evnenavne i arket; forkortelsen står kun i kolonneoverskriften.
+    items: ABILITY_STATS.map(({ key }) => ({ key, label: tRider(`racePreview.derived.${key}`), checked: visible.has(key) })),
     onToggle: toggle,
     footer: visible.size === ABILITY_STATS.length
       ? { label: tCommon("controls.statsToggleHideAll"), checked: false, onToggle: hideAll }
