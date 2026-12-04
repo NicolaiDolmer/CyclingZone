@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748 · forfaldne backup-tabeller (liste + arkiv på #8741, ejer-ja pr. liste).
 >
-> **🎯 Next action (4/12):** Dirigent 4/12 (DolmerPC, maks 4 aktive spor, auto-arkiv tændt). Toget: #9127 (to spejdere, flag `scout_per_staff_3854` slukket; opfølger "egne ryttere = stærkeste spejder" før tænding, ejer-valg A på #3854). Venter: #9125 gemte filtre (konflikt, ejer flytter markør), #9129 sponsor/økonomi (prognose-F1 rettes, nyt ejer-go), #9029 Åbn i ny fane (bygges), #7928 B+B2 Bestyrelse-siden + "bestyrelsesplan" overalt (merges samme dag), #9011. **Ejer-beslutninger 4/12:** #9141 Årsmøde T1 og #9142 sejrsregel startes først når maskinen kan; #9143 Flash: skjul hjælp + Ext→Forlænget, plan for at fjerne Flash og Deadline Day; #8681 dag 1-pausemail godkendt (dato altid kendt). **Man 7/12:** fair play-design (#3131/#5431/#5226) + moms #4511. **Åbent:** motor #7644/#7260, backup #8741.
+> **🎯 Next action (5/12):** Ny dirigent efter ejerens genstart starter med gårsdagens åbne PR'er FØR nye spor (merge-regler M0-M5 ejer 4/12, samle-issue #9155): B #9146 + B2 #9152 (synlige ændringer efter godkendelse → nyt ejer-billede), #9151 (Codex mangler), #9147 Transfers/Auktioner (14 afvigelser én ad gangen + auto-pris-kolonne), #9148 (teknisk). Derefter dag-1-spor: menu #9153, fejlpakke #9156-#9159, TASTE + #9132, bestyrelse #9161 → #9108. Ejer 4/12: sælgerens auto-pris helt fri (#9162).
 >
 > **🤖 Working agent:** Ingen aktiv session.
 
@@ -15,6 +15,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
+- **04/12 eftermiddag** · #9125 #9144 #9149 #9129 · gemte filtre på kontoen, Åbn i ny fane, spilleridéer for alle (`player_ideas_6923` on), sponsorpenge: bestyrelsens tillæg + tilbud sorteret (deploy verificeret); patch notes 7.578-7.582 (Discord postet).
 - **04/12** · #9121 #9122 #9124 #9126 #9137 #9140 · Rating-sortering på telefon, admin ser som spiller, spejder optaget/"Send spejder"/CZ$, karrierevej i rytterhistorik (data repareret + verificeret), patch notes 7.573-7.577; #9123 stemmelog til roadmap-ranglisten (#9108) live, UI/flag låst.
 ## Standing context (forever-relaunch)
 
