@@ -116,6 +116,7 @@
   },
   "riderMenu": {
     "label": "Acties voor {name}",
+    "newTab": "Openen in nieuw tabblad",
     "profile": "Profiel openen",
     "compare": "Vergelijken met mijn renners",
     "results": "Uitslagen dit seizoen",

@@ -38,6 +38,8 @@ export default function VisionCard({ vision }) {
   const { seasons } = visionSpan(vision);
   // #6991 · Fremdrift som "4 af 6": antal naaede milepaele af alle.
   const reached = milestones.filter((m) => m.status === "achieved").length;
+  // #7928 (F22): vandret tidslinje kun når kolonnerne kan bære en hel titel.
+  const horizontal = milestones.length <= 5;
   // #4570-afstemning: backend sender `vision.titleKey` = "vision.title.<dnaKey>"
   // (narrativt klub-navn, "The Nordic project"-stil). Falder til den generiske
   // "Club vision" hvis nøglen mangler eller intet oversat indhold findes endnu.
@@ -62,21 +64,26 @@ export default function VisionCard({ vision }) {
           {t("boardroom.vision.progress", { done: reached, total: milestones.length })}
         </p>
       )}
+      {/* #7928 (F22) · Med mere end 5 milepæle blev kolonnerne så smalle på
+          computer, at ord knækkede midt i ("planperiod-en"). Så står de lodret
+          som på telefon. */}
       <div className="relative pt-2">
-        <div className="absolute bottom-2 left-[7.5px] top-4 w-px bg-cz-border sm:hidden" aria-hidden="true" />
-        <div className="absolute left-10 right-10 top-[17px] hidden h-px bg-cz-border sm:block" aria-hidden="true" />
+        <div className={`absolute bottom-2 left-[7.5px] top-4 w-px bg-cz-border ${horizontal ? "sm:hidden" : ""}`} aria-hidden="true" />
+        {horizontal && (
+          <div className="absolute left-10 right-10 top-[17px] hidden h-px bg-cz-border sm:block" aria-hidden="true" />
+        )}
         <ol
           data-testid="vision-milestones"
-          className="relative flex flex-col gap-4 sm:grid sm:gap-3.5"
-          style={{ gridTemplateColumns: `repeat(${milestones.length}, minmax(0, 1fr))` }}
+          className={`relative flex flex-col gap-4 ${horizontal ? "sm:grid sm:gap-3.5" : ""}`}
+          style={horizontal ? { gridTemplateColumns: `repeat(${milestones.length}, minmax(0, 1fr))` } : undefined}
         >
           {milestones.map((m) => (
-            <li key={m.id} data-testid="vision-milestone" className="flex items-start gap-3 sm:block sm:text-center">
-              <div className="flex w-4 shrink-0 justify-center pt-px sm:block sm:w-auto sm:pt-0">
+            <li key={m.id} data-testid="vision-milestone" className={`flex items-start gap-3 ${horizontal ? "sm:block sm:text-center" : ""}`}>
+              <div className={`flex w-4 shrink-0 justify-center pt-px ${horizontal ? "sm:block sm:w-auto sm:pt-0" : ""}`}>
                 <MilestoneDot status={m.status} />
               </div>
               <div className="min-w-0 flex-1">
-                <p className={`text-3xs font-semibold uppercase tracking-widest sm:mt-2 ${m.isCurrentSeason ? "text-cz-accent-t" : "text-cz-3"}`}>
+                <p className={`text-3xs font-semibold uppercase tracking-widest ${horizontal ? "sm:mt-2" : ""} ${m.isCurrentSeason ? "text-cz-accent-t" : "text-cz-3"}`}>
                   {m.isCurrentSeason
                     ? t("boardroom.vision.currentSeasonLabel", { season: m.seasonNumber })
                     : t("boardroom.vision.seasonLabel", { season: m.seasonNumber })}

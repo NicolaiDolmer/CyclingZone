@@ -271,31 +271,9 @@ export function resolveContractForNewSeason({
   };
 }
 
-/**
- * Den variable puljes STØRRELSE for en kontrakt (race_day_share × target) —
- * altså hvad holdet kan tjene over hele sæsonen ved fuld deltagelse, IKKE noget
- * der udbetales ved sæsonskiftet. Baglæns-udledt fra guaranteed_base præcis som
- * recomputeActivationRate, så legacy-rækker uden race_day_share også rammer rigtigt.
- */
-export function contractRaceDayPool(contract) {
-  const guaranteedBase = Number(contract?.guaranteed_base);
-  if (!Number.isFinite(guaranteedBase)) return 0;
-
-  const storedFraction = Number(contract?.guaranteed_fraction);
-  const storedShare = Number(contract?.race_day_share);
-  if (storedFraction > 0) {
-    const target = Math.round(guaranteedBase / storedFraction);
-    const share = Number.isFinite(storedShare) && storedShare >= 0
-      ? storedShare
-      : 1 - storedFraction;
-    return Math.max(0, Math.round(target * share));
-  }
-
-  const fraction = guaranteedFractionForLength(contract?.length_seasons);
-  if (!fraction) return 0;
-  const target = Math.round(guaranteedBase / fraction);
-  return Math.max(0, target - guaranteedBase);
-}
+// #7928: contractRaceDayPool bor nu i sponsorOffers.js (ren, ingen DB-imports),
+// så finance-prognosen kan bruge samme regnestykke. Re-eksporteret her.
+export { contractRaceDayPool } from "./sponsorOffers.js";
 
 /** Signing-bonussen på en kontrakt (0 hvis klausulen ikke findes). */
 export function contractSigningBonus(contract) {
@@ -503,6 +481,33 @@ async function loadDefaultRenewTargetValue({
     priceDivision,
   });
   return Math.min(windowOpenTarget, finalStandingTarget);
+}
+
+// #7928 F1: det 'safe'-tilbud et hold faktisk får, hvis det ikke vælger. ÉN kilde for
+// både sæsonskiftets default-fornyelse og økonomiprognosen, så prognosen ikke kan
+// love den levende (højere) pris for et hold i fremgang, mens fornyelsen giver
+// vindues-minimummet (#4860 D). `priceDivision` = holdets division før skiftet;
+// null betyder teams.division (midt i sæsonen er det samme division).
+export async function getDefaultRenewOffer({
+  supabase,
+  teamId,
+  newSeasonNumber,
+  priceDivision = null,
+}) {
+  const renownTargetValue = await loadDefaultRenewTargetValue({
+    supabase,
+    teamId,
+    newSeasonNumber,
+    priceDivision,
+  });
+  const offers = await getOffers({
+    supabase,
+    teamId,
+    seasonNumber: newSeasonNumber,
+    priceDivision,
+    renownTargetValue,
+  });
+  return offers.find((o) => o.variant === DEFAULT_RENEW_VARIANT) || null;
 }
 
 // #4376 timing-fix: holdets division i sæsonen der lige sluttede (season_standings
@@ -979,20 +984,12 @@ export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamI
       preTransitionDivisionByTeam.get(teamId) ?? teamById.get(teamId)?.division ?? null;
     // #4860 D: prissæt tavsheden til den pris safe-tilbuddet blev vist til da
     // tilbudsvinduet åbnede, aldrig højere end et manuelt valg samme dag ville give.
-    const renownTargetValue = await loadDefaultRenewTargetValue({
+    const chosen = await getDefaultRenewOffer({
       supabase,
       teamId,
       newSeasonNumber,
       priceDivision,
     });
-    const offers = await getOffers({
-      supabase,
-      teamId,
-      seasonNumber: newSeasonNumber,
-      priceDivision,
-      renownTargetValue,
-    });
-    const chosen = offers.find((o) => o.variant === DEFAULT_RENEW_VARIANT);
     if (!chosen) throw new Error(`Ukendt variant: ${DEFAULT_RENEW_VARIANT}`);
 
     const target = Math.round(chosen.guaranteedBase / chosen.guaranteedFraction);

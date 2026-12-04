@@ -371,20 +371,20 @@
   "forecast": {
     "loading": "Prognose berekenen…",
     "title": "Volgend seizoen · prognose",
-    "subtitle": "Verwachte cashflow op basis van selectie + leningen + sponsor + exploitatiekosten",
+    "subtitle": "Verwachte cashflow op basis van lonen, leningen, sponsor en prijzengeld",
     "tier": {
       "green": {
-        "label": "Groen",
+        "label": "Gezond",
         "headline": "Gezonde financiën",
         "summary": "Verwacht overschot en schuld onder controle. Je kunt offensief spelen."
       },
       "yellow": {
-        "label": "Geel",
+        "label": "Krap",
         "headline": "Smalle marge",
         "summary": "Niet veel ruimte. Eén slechte koers of een duur contract kan het doen omslaan."
       },
       "red": {
-        "label": "Rood",
+        "label": "Risico",
         "headline": "Risico op faillissement",
         "summary": "Zwaar tekort of schuld vlak onder het plafond. Onderneem nu actie."
       }
@@ -411,7 +411,12 @@
       "facilityUpkeep": "Faciliteitenonderhoud",
       "staffSalary": "Stafsalarissen",
       "loanInterest": "Leningrente",
-      "academyDrift": "Academieonderhoud"
+      "academyDrift": "Academieonderhoud",
+      "sponsor": "Sponsor",
+      "boardBonus": "Bestuurstoeslag +{pct}%",
+      "boardCut": "Bestuurskorting -{pct}%",
+      "sponsorPullout": "Sponsor trekt zich deels terug",
+      "sponsorStages": "Sponsor per etappe"
     },
     "sponsorDetail": {
       "contract": "Sponsor van volgend seizoen: {sponsor} · gegarandeerde basis {base}, inkomsten per koersdag daarbovenop",
@@ -419,7 +424,15 @@
       "intro": "Introductieseizoen: variabele sponsor begint vanaf seizoen 2",
       "fallback": "Terugval: ranglijst van het vorige seizoen ontbreekt",
       "s2Combined": "Dit seizoen toont het volledige bedrag dat in één betaling is bijgeschreven, basis en prestatiebonus samen. Volgend seizoen splitst beide hieronder.",
-      "inSeasonBonus": "Bonussen voor koersdagen, resultaten, doelen en tekenen die dit seizoen echt zijn verdiend. Niet geprognosticeerd voor volgend seizoen, omdat dat afhangt van resultaten die nog niet zijn gereden."
+      "inSeasonBonus": "Bonussen voor koersdagen, resultaten, doelen en tekenen die dit seizoen echt zijn verdiend. Niet geprognosticeerd voor volgend seizoen, omdat dat afhangt van resultaten die nog niet zijn gereden.",
+      "notChosen": "Nog niet gekozen",
+      "defaultDeal": "Gerekend met {sponsor}, de deal die je krijgt als je niet kiest.",
+      "chooseLink": "Kies sponsor",
+      "contractShort": "Contractgarantie met {sponsor}. Etappegeld komt erbovenop.",
+      "boardBonus": "Als het vertrouwen van je bestuur standhoudt bij seizoensstart.",
+      "stagesUpTo": "Als je alle etappes rijdt. Niet meegeteld in het netto.",
+      "stagesChoose": "Kies een sponsor om het bedrag te zien.",
+      "stagesUpToValue": "tot {amount} CZ$"
     },
     "prizeDetail": {
       "realizedFloor": "Mijn schatting is gebaseerd op de prijzen die je team heeft verdiend, plus/min 20%; geen gemeten bereik",
@@ -441,7 +454,7 @@
       "label": "Prognose volgend seizoen"
     },
     "horizon": {
-      "label": "Prognosehorizon:",
+      "label": "Seizoenen:",
       "option": "{count, plural, one {1 seizoen} other {# seizoenen}}",
       "rangeSuffix": "({from}–{to})"
     },

@@ -116,6 +116,7 @@
   },
   "riderMenu": {
     "label": "Rider actions for {name}",
+    "newTab": "Open in new tab",
     "profile": "Open profile",
     "compare": "Compare with my riders",
     "results": "Results this season",

@@ -1,5 +1,113 @@
 export const PATCHES = [
 {
+  "version": "7.582",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sponsor money",
+      "area": "economy",
+      "en": {
+        "title": "See your board bonus on the sponsor money",
+        "body": "Your board's bonus or cut on the sponsor guarantee now has its own line under Sponsors, Board and the finance forecast. The forecast counts the safe deal you get if you don't choose."
+      },
+      "da": {
+        "title": "Se bestyrelsens tillæg på sponsorpengene",
+        "body": "Bestyrelsens tillæg eller fradrag på sponsorens garanti har nu sin egen linje under Sponsorer, Bestyrelse og økonomiprognosen. Prognosen regner med den sikre aftale, du får, hvis du ikke vælger."
+      },
+      "refs": [
+        7928
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sponsor offers",
+      "area": "mobile",
+      "en": {
+        "title": "Sponsor offers sorted by what they pay",
+        "body": "Each sponsor offer now shows what the sponsor pays if you ride every stage, with the highest amount first. On your phone, each offer is a card you tap to review and sign."
+      },
+      "da": {
+        "title": "Sponsortilbud sorteret efter, hvad de betaler",
+        "body": "Hvert sponsortilbud viser nu, hvad sponsoren betaler, hvis du kører alle etaper, med det højeste beløb først. På telefonen er hvert tilbud et kort, du trykker på for at gennemgå og skrive under."
+      },
+      "refs": [
+        7928
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sponsor money",
+      "area": "economy",
+      "en": {
+        "title": "Sponsor money in one place",
+        "body": "Finance, Sponsor now shows only the season total, the guarantee and the stages you have ridden, with a link to the full deal under Sponsors. The forecast also shows what the sponsor pays if you ride every stage."
+      },
+      "da": {
+        "title": "Sponsorpengene ét sted",
+        "body": "Økonomi, Sponsor viser nu kun sæsonens sum, garantien og de etaper, du har kørt, med et link til hele aftalen under Sponsorer. Prognosen viser også, hvad sponsoren betaler, hvis du kører alle etaper."
+      },
+      "refs": [
+        7928
+      ]
+    }
+  ]
+},
+{
+  "version": "7.581",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Roadmap",
+      "area": "interface",
+      "en": {
+        "title": "Everyone can suggest ideas for the roadmap",
+        "body": "Every manager can now suggest ideas for the game from the Ideas tab on the Roadmap. Your idea stays private until I have read it, and if I change the wording, you approve it first. You get a message when it opens for voting, is planned and goes live."
+      },
+      "da": {
+        "title": "Alle kan foreslå idéer til roadmappen",
+        "body": "Alle managere kan nu foreslå idéer til spillet fra Idéer-fanen på Roadmap. Din idé er privat, indtil jeg har læst den, og ændrer jeg ordlyden, godkender du den først. Du får en besked, når den åbner for afstemning, bliver planlagt og går live."
+      },
+      "refs": [
+        6923
+      ]
+    }
+  ]
+},
+{
+  "version": "7.580",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "interface",
+      "en": {
+        "title": "Open a rider in a new tab",
+        "body": "The right-click menu on a rider now starts with Open in new tab. Ctrl or Cmd click and middle click on a menu option open it in a new tab too."
+      },
+      "da": {
+        "title": "Åbn en rytter i ny fane",
+        "body": "Højreklik-menuen på en rytter starter nu med Åbn i ny fane. Ctrl- eller Cmd-klik og midterklik på et menupunkt åbner det også i en ny fane."
+      },
+      "refs": [
+        9029
+      ]
+    }
+  ]
+},
+{
   "version": "7.579",
   "date": "2026-12-04",
   "changes": [

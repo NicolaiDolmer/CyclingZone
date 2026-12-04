@@ -39,6 +39,7 @@ import { luxuryHelperPreviewActive, withLuxuryHelperSelection, withLuxuryHelperS
 import { film7861Profiles, film7861Results, film7861Timeline } from "./raceFilm7861PreviewMock.ts"; // #7861
 import { longAttackPreviewActive, withLongAttackPreview } from "./longAttack7884PreviewMock.ts"; // #8828
 import { attackStory8045Profiles, attackStory8045Results, attackStory8045Timeline } from "./attackStory8045PreviewMock.ts"; // #8045
+import { withSponsor7928Preview } from "./sponsorBoard7928PreviewMock.ts"; // #7928
 import { adminIntakePreviewRoute } from "./adminIntake9118PreviewMock.ts"; // #9118
 
 // [epic #4592 del 3] "Tilmeld dig næste sæson" (#452) — statefuld in-memory
@@ -692,7 +693,8 @@ export function installPreviewMock() {
     const url = typeof input === "string" ? input : (input && input.url) || "";
     const method = ((init && init.method) || (typeof input !== "string" && input && input.method) || "GET").toUpperCase();
     // #7947: ?xp=1 viser evnelinjerne som "x / y XP" (opfundne tal).
-    return withXpLinesPreview(url, method, await withFatigueNowPreview(url, method, await mockFetch(input, init)));
+    // #7928: ?sponsor7928=1 viser bestyrelsens tillæg på sponsorpengene (opfundne tal).
+    return withSponsor7928Preview(url, method, await withXpLinesPreview(url, method, await withFatigueNowPreview(url, method, await mockFetch(input, init))));
   };
 
   console.info("[preview-mock] aktiv — seed-data serveres lokalt, prod røres ikke.");
