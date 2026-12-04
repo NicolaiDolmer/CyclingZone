@@ -28,10 +28,10 @@ import { riderBestRole } from "./riderRating.js";
 import { mergeReputationSortedIds } from "./reputationSort.ts";
 import { apiFetch } from "./apiFetch.ts";
 import { authHeaders } from "./supabase";
-import { excludeRiderIds } from "./riderDbScope.js";
+import { excludeRiderIds } from "./riderDbScope.ts";
 
 // Intern nøgle: id'er der skal skjules (admin ser spillerens liste, se
-// riderDbScope.js). Symbol, så den aldrig havner i URL-filtrene.
+// riderDbScope.ts). Symbol, så den aldrig havner i URL-filtrene.
 const EXCLUDED_RIDER_IDS = Symbol("excludedRiderIds");
 import { RIDER_TYPE_KEYS } from "./riderTypeKeys.js";
 

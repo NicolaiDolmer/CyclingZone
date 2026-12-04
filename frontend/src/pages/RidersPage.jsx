@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { useTranslation } from "react-i18next";
 import RiderFilters, { DEFAULT_FILTERS } from "../components/RiderFilters";
 import { fetchRidersPage } from "../lib/useRiderFilters";
-import { loadPlayerHiddenRiderIds } from "../lib/riderDbScope.js";
+import { loadPlayerHiddenRiderIds } from "../lib/riderDbScope.ts";
 import { ABILITY_STATS as STATS } from "../lib/abilities";
 import {
   filtersToSearchParams,
@@ -238,8 +238,8 @@ export default function RidersPage() {
   const [activeAuctionRiders, setActiveAuctionRiders] = useState(new Set());
   const [userId, setUserId] = useState(null);
   // #9118: admin ser spillerens rytterliste. null = endnu ukendt (listen venter),
-  // [] = intet at skjule (alle spillere). Se riderDbScope.js.
-  const [hiddenRiderIds, setHiddenRiderIds] = useState(null);
+  // [] = intet at skjule (alle spillere). Se riderDbScope.ts.
+  const [hiddenRiderIds, setHiddenRiderIds] = useState(/** @type {string[] | null} */ (null));
   const [filters, setFilters] = useState(() =>
     initialFiltersFromUrlOrSession(searchParams, FILTER_DEFAULTS),
   );

@@ -3,25 +3,27 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { excludeRiderIds, loadPlayerHiddenRiderIds } from "./riderDbScope.js";
+import { excludeRiderIds, loadPlayerHiddenRiderIds } from "./riderDbScope.ts";
 
 // #9118: rytterdatabasen viser admin det samme som en spiller. RLS giver admin
 // tilbudte akademi-kandidater (offered_intake_rider_ids); siden skal skjule dem.
 
-function fakeSupabase({ role, ids = [], roleError = null, rpcError = null }) {
+type FakeOpts = { role?: string; ids?: string[]; roleError?: Error | null; rpcError?: Error | null };
+
+function fakeSupabase({ role, ids = [], roleError = null, rpcError = null }: FakeOpts) {
   const calls = { rpc: 0 };
   return {
     calls,
-    from(table) {
+    from(table: string) {
       assert.equal(table, "users");
-      const chain = {
+      const chain: Record<string, unknown> = {
         select: () => chain,
         eq: () => chain,
         maybeSingle: async () => ({ data: role ? { role } : null, error: roleError }),
       };
       return chain;
     },
-    async rpc(name) {
+    async rpc(name: string) {
       calls.rpc += 1;
       assert.equal(name, "offered_intake_rider_ids");
       return { data: ids, error: rpcError };
@@ -56,14 +58,16 @@ test("fejl i opslaget giver tom liste, aldrig en tom side", async () => {
 });
 
 test("excludeRiderIds lægger et NOT IN-filter på den rigtige kolonne", () => {
-  const seen = [];
-  const q = { not: (...args) => { seen.push(args); return q; } };
+  const seen: string[][] = [];
+  type Q = { not: (column: string, operator: string, value: string) => Q };
+  const q: Q = { not: (...args) => { seen.push(args); return q; } };
   excludeRiderIds(q, ["a", "b"], "riders.id");
   assert.deepEqual(seen, [["riders.id", "in", "(a,b)"]]);
 });
 
 test("excludeRiderIds er et no-op ved tom liste", () => {
-  const q = { not: () => { throw new Error("må ikke kaldes"); } };
+  type Q = { not: (column: string, operator: string, value: string) => Q };
+  const q: Q = { not: () => { throw new Error("må ikke kaldes"); } };
   assert.equal(excludeRiderIds(q, [], "id"), q);
   assert.equal(excludeRiderIds(q, undefined, "id"), q);
 });
