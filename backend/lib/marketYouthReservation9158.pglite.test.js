@@ -10,6 +10,9 @@ import { youthSquadPatch } from "./squads.js";
 
 const id = (n) => "00000000-0000-0000-0000-" + String(n).padStart(12, "0");
 const team = id(1);
+// Fixed test timeline (AGENTS rule 16): no wall-clock reads.
+const T0 = "2031-03-01T12:00:00Z";
+const at = (n) => new Date(Date.parse(T0) + n * 60_000).toISOString();
 const sql = (name) => readFile(new URL("../../database/" + name, import.meta.url), "utf8");
 
 function definition(source, name) {
@@ -29,7 +32,7 @@ async function setup(t) {
     CREATE TABLE public.riders(id uuid PRIMARY KEY, team_id uuid, pending_team_id uuid, squad text,
       is_academy boolean DEFAULT false, is_retired boolean DEFAULT false, birthdate date);
     CREATE TABLE public.auctions(id uuid PRIMARY KEY, rider_id uuid, current_bidder_id uuid, status text,
-      is_youth boolean DEFAULT false, reservation_squad text, created_at timestamptz DEFAULT now(),
+      is_youth boolean DEFAULT false, reservation_squad text, created_at timestamptz DEFAULT '2031-03-01T12:00:00Z',
       current_price bigint DEFAULT 0, origin text);
   `);
   const base = await sql("2026-11-24-8034-club-roster-cap.sql");
@@ -60,8 +63,8 @@ async function seed(db, { senior, junior = 0, u23 = 0 }) {
 
 async function lead(db, n, birthdate) {
   await db.query("INSERT INTO public.riders(id, squad, birthdate) VALUES ($1, 'junior', $2)", [id(100 + n), birthdate]);
-  await db.query("INSERT INTO public.auctions(id, rider_id, current_bidder_id, status) VALUES ($1, $2, $3, 'active')",
-    [id(200 + n), id(100 + n), team]);
+  await db.query("INSERT INTO public.auctions(id, rider_id, current_bidder_id, status, created_at) VALUES ($1, $2, $3, 'active', $4)",
+    [id(200 + n), id(100 + n), team, at(n)]);
   const { rows } = await db.query("SELECT reservation_squad, public.auction_effective_reservation_squad_8034(id) AS effective FROM public.auctions WHERE id = $1", [id(200 + n)]);
   return rows[0];
 }
@@ -122,11 +125,11 @@ async function installMarketGate(db) {
 
 async function openAuction(db, n, birthdate) {
   await db.query("INSERT INTO public.riders(id, squad, birthdate) VALUES ($1, 'junior', $2)", [id(100 + n), birthdate]);
-  await db.query("INSERT INTO public.auctions(id, rider_id, status) VALUES ($1, $2, 'active')", [id(200 + n), id(100 + n)]);
+  await db.query("INSERT INTO public.auctions(id, rider_id, status, created_at) VALUES ($1, $2, 'active', $3)", [id(200 + n), id(100 + n), at(n)]);
 }
 
 const placeBid = (db, n) => db.query(
-  "INSERT INTO public.auction_bids(auction_id, team_id, amount, bid_time) VALUES ($1, $2, 100, now())", [id(200 + n), team]);
+  "INSERT INTO public.auction_bids(auction_id, team_id, amount, bid_time) VALUES ($1, $2, 100, $3)", [id(200 + n), team, at(100 + n)]);
 
 test("#9158: the 8th real bid passes the #6181 market gate and reserves a junior seat", async (t) => {
   const db = await setup(t);
