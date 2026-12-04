@@ -75,7 +75,7 @@ const AMOUNT_TONE = {
 // så EN/DA-copy er identisk med den gamle liste (ingen ny tone at reviewe).
 function EventCell({ row, t }) {
   const link = (team, fallback) => (
-    <TeamLink id={team?.id} className="font-medium text-cz-1 hover:text-cz-accent-t transition-colors">
+    <TeamLink id={team?.id} tab={undefined} className="font-medium text-cz-1 hover:text-cz-accent-t transition-colors">
       {team?.name || fallback}
     </TeamLink>
   );
@@ -186,7 +186,7 @@ function EventCell({ row, t }) {
 // dertil. Mobil: lodret tidslinje; desktop: vandret række der ombrydes.
 function CareerPath({ stints, t }) {
   if (!stints.length) return null;
-  const date = (d) => (d ? formatDate(d, null, DATE_OPTS) : null);
+  const date = (d) => (d ? formatDate(d, undefined, DATE_OPTS) : null);
   return (
     <section data-testid="rider-career-path" aria-label={t("profile.history.career.title")}
       className="bg-cz-card border border-cz-border rounded-cz px-4 py-3.5 mb-3">
@@ -206,7 +206,7 @@ function CareerPath({ stints, t }) {
               className={`sm:flex-1 sm:min-w-[150px] border-l-2 pl-2.5 pr-2 ${isLast && s.state === "team" ? "border-l-cz-accent" : "border-l-cz-border"}`}>
               <div className={`text-[12.5px] font-semibold leading-snug ${name ? "text-cz-3" : ""}`}>
                 {name ?? (
-                  <TeamLink id={s.team?.id} className="text-cz-1 hover:text-cz-accent-t transition-colors">
+                  <TeamLink id={s.team?.id} tab={undefined} className="text-cz-1 hover:text-cz-accent-t transition-colors">
                     {s.team?.name || t("history.transfer.buyerFallback")}
                   </TeamLink>
                 )}
@@ -276,7 +276,7 @@ export default function RiderHistoryTab({ events, bidTimeline }) {
         return (
           <div key={`${row.kind}-${row.date}-${i}`} className={`${GRID} py-2.5 ${i > 0 ? "border-t border-cz-border" : ""}`}>
             <span className="font-mono tabular-nums text-2xs text-cz-3 whitespace-nowrap">
-              {row.date ? formatDate(row.date, null, DATE_OPTS) : t("history.fallbackDash")}
+              {row.date ? formatDate(row.date, undefined, DATE_OPTS) : t("history.fallbackDash")}
             </span>
             <span className={`inline-flex justify-self-start font-mono text-3xs font-bold uppercase tracking-[0.04em] px-1.5 py-[2px] rounded bg-cz-subtle border border-cz-border whitespace-nowrap ${CHIP_TONE[row.kind] ?? "text-cz-2"} ${SENTENCE_CASE}`}>
               {chipLabel(row.kind, row, t)}

@@ -70,17 +70,20 @@ export async function buildRiderHistory(supabase, riderId) {
     supabase.from("academy_intake")
       .select("id, source, signing_fee, created_at, resolved_at, team:team_id(id, name)")
       .eq("rider_id", riderId)
-      .eq("status", "signed"),
+      .eq("status", "signed")
+      .limit(50), // én rytter: højst en håndfuld rækker
 
     supabase.from("academy_graduation")
       .select("id, from_squad, to_squad, created_at, resolved_at, team:team_id(id, name)")
       .eq("rider_id", riderId)
-      .eq("status", "promoted"),
+      .eq("status", "promoted")
+      .limit(50),
 
     supabase.from("rider_ownership_events")
       .select("id, reason, occurred_at, from_team:from_team_id(id, name), to_team:to_team_id(id, name)")
       .eq("rider_id", riderId)
-      .in("reason", CAREER_REASONS),
+      .in("reason", CAREER_REASONS)
+      .limit(200),
   ]);
 
   // Security-audit 2026-06-12 (P3, #1338): Supabase-fejl må ikke sluges stille.

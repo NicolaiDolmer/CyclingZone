@@ -31,6 +31,10 @@ export function historyRowAmount(row) {
   }
 }
 
+/**
+ * @param {{ events?: any[] | null, bidTimeline?: any }} [input]
+ * @returns {any[]}
+ */
 export function buildHistoryRows({ events = [], bidTimeline = null } = {}) {
   const rows = [];
   for (const e of events || []) {
@@ -69,20 +73,29 @@ export function buildHistoryRows({ events = [], bidTimeline = null } = {}) {
 // signing/release/sanction/retirement/origin). "origin" = holdet han kørte for,
 // før historikken begynder (fx sælgeren i den første handel), uden startdato.
 // Det sidste ophold har end = null (= nu), medmindre han er stoppet.
+/**
+ * @typedef {{ team: any, via: string, start: string | null, end: string | null, state: "team" | "free" | "retired" }} CareerStint
+ * @param {any[]} [rows]
+ * @returns {CareerStint[]}
+ */
 export function buildCareerPath(rows = []) {
   const ordered = (rows || [])
     .filter((r) => r && r.kind !== "bid" && r.date)
     .slice()
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
+  /** @type {CareerStint[]} */
   const stints = [];
+  /** @type {CareerStint | null} */
   let current = null;
   const sameTeam = (a, b) => Boolean(a?.id && b?.id && a.id === b.id);
 
+  /** @param {any} team */
   function ensureOrigin(team) {
     if (current || !team) return;
     current = { team, via: "origin", start: null, end: null, state: "team" };
   }
+  /** @param {{ team?: any, state?: "team" | "free" | "retired", via: string, date: string }} arg */
   function move({ team = null, state = "team", via, date }) {
     if (current && state === "team" && current.state === "team" && sameTeam(current.team, team)) return;
     if (current && state === current.state && state !== "team") return;

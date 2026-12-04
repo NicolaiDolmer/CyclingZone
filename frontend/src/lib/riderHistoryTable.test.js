@@ -78,7 +78,7 @@ const SAMPAIO_EVENTS = [
 test("#9117: karriererækker normaliseres, akademiets gebyr er beløbet", () => {
   const rows = buildHistoryRows({ events: SAMPAIO_EVENTS });
   assert.deepEqual(rows.map((r) => r.kind), ["auction", "sanction", "swap", "promotion", "academy"]);
-  assert.equal(historyRowAmount(rows.at(-1)), 6898);
+  assert.equal(historyRowAmount(rows[rows.length - 1]), 6898);
   assert.equal(historyRowAmount(rows[1]), null);
 });
 
@@ -92,7 +92,7 @@ test("#9117: karrierevejen starter på det første hold (akademiet) og ender nu"
   ]);
   assert.equal(path[0].start, "2026-10-11T03:00:46Z");
   assert.equal(path[0].end, "2026-11-08T19:55:27Z");
-  assert.equal(path.at(-1).end, null);
+  assert.equal(path[path.length - 1]?.end, null);
 });
 
 test("#9117: første handel uden kendt start giver et oprindelses-ophold hos sælgeren", () => {

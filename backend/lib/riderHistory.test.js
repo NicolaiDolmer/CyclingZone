@@ -53,6 +53,7 @@ function makeSupabase(tableData) {
       in(column, values) { filters.in = { column, values }; return chain; },
       eq(column, value) { filters.eq.push({ column, value }); return chain; },
       order() { return chain; },
+      limit() { return chain; },
       then(onResolve, onReject) { return finish().then(onResolve, onReject); },
     };
     return chain;
