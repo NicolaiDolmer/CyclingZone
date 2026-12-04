@@ -1014,10 +1014,6 @@
   "src/components/rider/profile/RiderDevelopmentTab.jsx": {
     "TS2345": 1
   },
-  "src/components/rider/profile/RiderHistoryTab.jsx": {
-    "TS2345": 1,
-    "TS2741": 1
-  },
   "src/components/rider/profile/RiderInterestTab.jsx": {
     "TS2339": 3,
     "TS2345": 1,
@@ -1646,12 +1642,6 @@
   },
   "src/lib/riderAge.test.js": {
     "TS18047": 1
-  },
-  "src/lib/riderHistoryTable.js": {
-    "TS2339": 1
-  },
-  "src/lib/riderHistoryTable.test.js": {
-    "TS2322": 9
   },
   "src/lib/riderNameSearch.js": {
     "TS2339": 1
