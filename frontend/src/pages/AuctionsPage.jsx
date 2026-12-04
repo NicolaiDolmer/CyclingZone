@@ -70,7 +70,7 @@ import { TableSheet } from "../components/ui/TableTitleBar.tsx";
 import {
   RatingPlate, PotentialCell, RatingPotentialStack, useAbilityColumns,
   abilityColumnsControl, amount, SheetFact,
-} from "../components/market/marketTableCells.jsx";
+} from "../components/market/marketTableCells.tsx";
 
 
 
@@ -1543,7 +1543,7 @@ function buildAuctionColumns({ t, ctx, isMobile, watchlist, toggleWatchlist, abi
           data-testid={`auction-more-${a.id}`}
           data-tour={a.id === firstAuctionId ? "auctions-bid-input" : undefined}
           onClick={() => onOpenSheet(a.id)}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-cz text-cz-2 transition-colors hover:text-cz-1"
+          className="relative -me-1.5 inline-flex h-11 w-8 items-center justify-center rounded-cz text-cz-2 transition-colors after:absolute after:inset-y-0 after:-inset-x-1.5 after:content-[''] hover:text-cz-1"
         >
           <MoreIcon size={18} aria-hidden="true" />
         </button>
@@ -1593,6 +1593,7 @@ function AuctionsContent(props) {
     <div className={showFeed ? "md:grid md:grid-cols-[minmax(0,1fr)_280px] md:gap-4" : ""}>
       <div className="min-w-0">
         <DataTable
+          mobileNameMinClass="min-w-20"
           label={t("page.title")}
           columns={columns}
           rows={rows}

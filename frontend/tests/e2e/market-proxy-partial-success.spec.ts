@@ -1,6 +1,6 @@
 import { test, expect } from './e2e-base.js';
 import { installNetworkMocks, login, stabilizePage, json, corsHeaders, evidenceShotPath } from './fixtures.js';
-import { openAuctionBidScope, isPhoneViewport } from './auctionBidScope.js';
+import { openAuctionBidScope, isPhoneViewport } from './auctionBidScope.ts';
 
 test('a placed bid with a rejected optional proxy stays successful and shows the existing warning', async ({ page }, testInfo) => {
   await installNetworkMocks(page);

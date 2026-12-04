@@ -3,6 +3,8 @@
 // rating-plade, samme Potentiale-kontrakt (#8873/#8523, via ScoutablePotentiale)
 // og samme evne-celler med forkortelse i overskriften og fuldt navn i tooltip
 // (ejer 4/12).
+import type { ReactNode } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { statStyle, statPlateStyle } from "../../lib/statColor";
 import { riderOverallRating } from "../../lib/riderRating";
@@ -10,9 +12,13 @@ import { ABILITY_STATS } from "../../lib/abilities";
 import ScoutablePotentiale from "../rider/ScoutablePotentiale.jsx";
 import { formatNumber } from "../../lib/intl";
 
-export function RatingPlate({ rider }) {
+// Rytterrækkerne kommer fra Supabase/API uden fælles type; cellerne læser kun felter.
+type Rider = Record<string, any>;
+type Scouting = any;
+
+export function RatingPlate({ rider }: { rider: Rider | null | undefined }) {
   const ovr = rider ? riderOverallRating(rider) : null;
-  if (!Number.isFinite(ovr)) return <span className="text-cz-3">—</span>;
+  if (typeof ovr !== "number" || !Number.isFinite(ovr)) return <span className="text-cz-3">—</span>;
   return (
     // Wireframe 02b/02c: kun pladen (bedste rolle står i filteret, ikke i cellen).
     <span
@@ -24,7 +30,7 @@ export function RatingPlate({ rider }) {
   );
 }
 
-export function AbilityValue({ value }) {
+export function AbilityValue({ value }: { value: number | null | undefined }) {
   return (
     <span className="inline-block min-w-[28px] rounded-cz px-1 py-0.5 text-center font-mono text-xs" style={statStyle(value ?? 0)}>
       {value ?? "-"}
@@ -33,23 +39,26 @@ export function AbilityValue({ value }) {
 }
 
 // Potentialets celle. Touch-mål på 44 px for Scout-knappen på telefon, som i
-// rytterdatabasen.
-export function PotentialCell({ rider, scouting }) {
+// rytterdatabasen. `compact`: telefonens "78 + lup" i stedet for "Scout igen".
+export function PotentialCell({ rider, scouting, compact = false }: { rider: Rider | null | undefined; scouting: Scouting; compact?: boolean }) {
   if (!rider) return <span className="text-cz-3">—</span>;
   return (
-    <span className="contents [@media(max-width:640px),(pointer:coarse)]:[&_button]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:[&_button:not([data-potential-value])]:min-w-11">
-      <ScoutablePotentiale rider={rider} scouting={scouting} showScout />
+    // Telefon (#9011): 44 px høj trykflade; Scout-knappen er smal (px-1.5), og
+    // den kompakte lup får sin bredde via ::after i stedet for min-w, så
+    // tabellen kan holde ··· inden for rammen ved 390 px.
+    <span className="contents [@media(max-width:640px),(pointer:coarse)]:[&_button]:min-h-11 [@media(max-width:640px)]:[&_button]:px-1.5 [@media(max-width:640px),(pointer:coarse)]:[&_button:not([data-potential-value]):not([data-compact])]:min-w-11">
+      <ScoutablePotentiale rider={rider} scouting={scouting} showScout compactRescout={compact} />
     </span>
   );
 }
 
 // Telefon: rating og potentiale i én kolonne (wireframe 02b/02c punkt 3).
-export function RatingPotentialStack({ rider, scouting }) {
+export function RatingPotentialStack({ rider, scouting }: { rider: Rider | null | undefined; scouting: Scouting }) {
   return (
     <span className="inline-flex flex-col items-end gap-1">
       <RatingPlate rider={rider} />
       <span className="text-xs text-cz-2">
-        <PotentialCell rider={rider} scouting={scouting} />
+        <PotentialCell rider={rider} scouting={scouting} compact />
       </span>
     </span>
   );
@@ -57,7 +66,10 @@ export function RatingPotentialStack({ rider, scouting }) {
 
 // De 15 evner som DataTable-kolonner (forkortelse i overskriften, fuldt navn i
 // tooltip). `visible` er sættet fra useStatsToggle (standard: alle 15).
-export function useAbilityColumns(visible, { sortable = true, read = (row) => row?.rider } = {}) {
+export function useAbilityColumns<Row = any>(
+  visible: Set<string>,
+  { sortable = true, read = (row: Row) => (row as any)?.rider as Rider | undefined }: { sortable?: boolean; read?: (row: Row) => Rider | null | undefined } = {},
+) {
   const { t: tRider } = useTranslation("rider");
   return ABILITY_STATS.filter((s) => visible.has(s.key)).map(({ key, label }) => ({
     key,
@@ -67,12 +79,18 @@ export function useAbilityColumns(visible, { sortable = true, read = (row) => ro
     numeric: true,
     tight: true,
     desktopOnly: true,
-    render: (row) => <AbilityValue value={read(row)?.[key]} />,
+    render: (row: Row) => <AbilityValue value={read(row)?.[key]} />,
   }));
 }
 
 // Computerens "Vis evner (15/15)"-ark, samme som rytterdatabasens.
-export function abilityColumnsControl({ visible, toggle, showAll, hideAll, tCommon }) {
+export function abilityColumnsControl({ visible, toggle, showAll, hideAll, tCommon }: {
+  visible: Set<string>;
+  toggle: (key: string) => void;
+  showAll: () => void;
+  hideAll: () => void;
+  tCommon: TFunction<"common">;
+}) {
   return {
     label: tCommon("controls.statsToggleHeading"),
     count: visible.size,
@@ -86,12 +104,12 @@ export function abilityColumnsControl({ visible, toggle, showAll, hideAll, tComm
 }
 
 // Kort beløb til telefonens smalle kolonner: fuldt tal, uden valuta.
-export function amount(value) {
+export function amount(value: number | null | undefined): string {
   return value == null ? "—" : formatNumber(value);
 }
 
 // Én række i bundarket: label til venstre, værdi til højre (tabulære tal).
-export function SheetFact({ label, children }) {
+export function SheetFact({ label, children }: { label: ReactNode; children?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 py-1.5 text-sm">
       <dt className="text-cz-2">{label}</dt>

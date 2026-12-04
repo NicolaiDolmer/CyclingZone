@@ -1,6 +1,6 @@
 import { test, expect } from "./e2e-base.js";
 import { installNetworkMocks, stabilizePage, TEST_USER, TEST_TEAM, RIVAL_TEAM, AUCTIONS, json, evidenceShotPath, waitForStableSnapshotTarget } from "./fixtures.js";
-import { openAuctionBidScope, isPhoneViewport } from "./auctionBidScope.js";
+import { openAuctionBidScope, isPhoneViewport } from "./auctionBidScope.ts";
 
 const NOW = "2026-11-12T12:00:00Z";
 for (const width of [375, 1440]) {

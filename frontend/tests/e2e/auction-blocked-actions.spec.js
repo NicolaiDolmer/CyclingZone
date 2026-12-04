@@ -1,6 +1,6 @@
 import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, login, stabilizePage, AUCTIONS } from "./fixtures.js";
-import { openAuctionSheet } from "./auctionBidScope.js";
+import { openAuctionSheet } from "./auctionBidScope.ts";
 
 // #2719 · Autobud-loftet: knappen "Gem" var `disabled` så snart beløbet lå under
 // minimumsbuddet, uden ét ord om hvorfor. Clarity fangede det som et dead click.

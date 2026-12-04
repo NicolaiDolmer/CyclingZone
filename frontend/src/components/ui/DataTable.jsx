@@ -97,22 +97,25 @@ export function DataTable({
   columns: allColumns,
   rows,
   rowKey,
-  rowZone = null,
-  rowProps = null,
-  sort,
-  sortDir,
-  onSort,
-  count = null,
-  label,
+  rowZone = /** @type {any} */ (null),
+  rowProps = /** @type {any} */ (null),
+  sort = /** @type {any} */ (undefined),
+  sortDir = /** @type {any} */ (undefined),
+  onSort = /** @type {any} */ (undefined),
+  count = /** @type {any} */ (null),
+  label = /** @type {any} */ (undefined),
   className = "",
   dense = false,
-  toolbar = null,
-  empty = null,
-  mobileDefaults = null,
+  toolbar = /** @type {any} */ (null),
+  empty = /** @type {any} */ (null),
+  mobileDefaults = /** @type {any} */ (null),
   mobileColumnCount = MOBILE_COLUMN_COUNT,
   onVisibleColumns = /** @type {any} */ (null),
   viewModes = /** @type {any} */ (null),
   titleBar = /** @type {any} */ (null),
+  // #9011: telefonens mindste navnebredde. Markedstabellerne har en handlings-
+  // kolonne (···) mere end rytterdatabasen og skal stadig holde sig i 390px.
+  mobileNameMinClass = "min-w-24",
 }) {
   const { t } = useTranslation("common");
   const isMobile = useIsMobileViewport();
@@ -331,7 +334,7 @@ export function DataTable({
                               er tilovers og GIVER den fra sig igen naar tallene
                               bliver brede — sammen med `wrap` nedenfor er det
                               det der holder tabellen inden for 375px. */}
-                          <td className={`${tdClass({ ...edges, zone: zones[i], compact: true, dense })} w-full max-w-0 min-w-24`}>
+                          <td className={`${tdClass({ ...edges, zone: zones[i], compact: true, dense })} w-full max-w-0 ${mobileNameMinClass}`}>
                             {renderStickyCell(entityCol, row, i, foldCols, true)}
                           </td>
                           {visibleMobileCols.map((col) => (

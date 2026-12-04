@@ -93,7 +93,7 @@ function PotentialBand({ band, role, label, large, t }) {
 // flag) er alt herunder uændret. `legacy` er kaldstedets egen gamle visning, så en
 // flade kan få estimatet hentet uden at ændre sig, mens flaget er slukket.
 // `estimateSize` og `showLooks` gælder kun tal + ord.
-export default function ScoutablePotentiale({ rider, scouting, showScout = false, large = false, labelAsTitle = true, hideLevel = false, estimateSize = /** @type {"cell" | "hero" | "report"} */ ("cell"), showLooks = false, legacy = /** @type {import("react").ReactNode} */ (null) }) {
+export default function ScoutablePotentiale({ rider, scouting, showScout = false, compactRescout = false, large = false, labelAsTitle = true, hideLevel = false, estimateSize = /** @type {"cell" | "hero" | "report"} */ ("cell"), showLooks = false, legacy = /** @type {import("react").ReactNode} */ (null) }) {
   const { t } = useTranslation();
   const {
     maxLevel, scout, scoutingId, slots, requestEstimates, estimateFor,
@@ -205,10 +205,15 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
             : t("rider:scouting.scoutBusyNow"))
           : t("rider:scouting.noSlots"))
         : t("rider:scouting.scoutTitle")}
-      className="inline-flex items-center gap-1 text-2xs px-2 py-0.5 rounded-cz border border-cz-border text-cz-2 hover:bg-cz-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors sm:whitespace-nowrap"
+      className={`inline-flex items-center gap-1 text-2xs px-2 py-0.5 rounded-cz border border-cz-border text-cz-2 hover:bg-cz-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors sm:whitespace-nowrap ${compactRescout && level > 0 ? "relative after:absolute after:inset-y-0 after:-inset-x-2 after:content-['']" : ""}`}
+      {...(compactRescout && level > 0 && !busy ? { "aria-label": t("rider:scouting.rescout"), "data-compact": "" } : {})}
     >
       {busy ? (
         t("rider:scouting.scouting")
+      ) : compactRescout && level > 0 ? (
+        // #9011 wireframe 02b/02c (telefon): "Scout igen" er kun luppen ved tallet;
+        // navnet står i aria-label, så skærmlæsere stadig hører handlingen.
+        <SearchIcon size={11} aria-hidden="true" className="shrink-0" />
       ) : (
         <>
           <SearchIcon size={11} aria-hidden="true" className="shrink-0" />

@@ -17,6 +17,11 @@ import RiderChampionJersey from "./ChampionJersey.tsx"; // #7824: mærke-pladsen
 // hidtil. Linkets TILGAENGELIGE navn er altid det fulde navn: en forkortelse er
 // et pladsvalg paa skaermen, ikke en omdoebning — en skaermlaeser skal stadig
 // sige "Ada Pedersen".
+/**
+ * @param {{ id: any, firstname?: any, lastname?: any, name?: string | null,
+ *   stopPropagation?: boolean, className?: string, wrap?: boolean,
+ *   children?: import("react").ReactNode }} props
+ */
 export default function RiderNameCell({
   id,
   firstname,

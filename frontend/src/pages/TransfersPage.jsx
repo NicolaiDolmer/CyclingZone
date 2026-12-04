@@ -55,7 +55,7 @@ import { supabase } from "../lib/supabase";
 import { Link } from "react-router";
 import {
   RatingPlate, PotentialCell, RatingPotentialStack, SheetFact, useAbilityColumns, abilityColumnsControl,
-} from "../components/market/marketTableCells.jsx";
+} from "../components/market/marketTableCells.tsx";
 
 // #2329: markedstabellens ÉN kanoniske sort-state (useSortState) — headers og
 // de gamle knapper/evne-dropdown deler samme { sort, dir }, så de aldrig kan
@@ -1237,7 +1237,7 @@ export default function TransfersPage() {
   }
   // #9011: markedet er en DataTable (rytterdatabasens TASTE-tabel). Rækkens
   // handlinger bor i et ark (bundark på telefon, panel på computer).
-  const [sheetListingId, setSheetListingId] = useState(null);
+  const [sheetListingId, setSheetListingId] = useState(/** @type {string | null} */ (null));
   const isMobile = useIsMobileViewport();
   const scouting = useScouting();
   // Skills A (ejer 4/12): alle 15 evner vises som standard og kan skjules.
@@ -1248,7 +1248,7 @@ export default function TransfersPage() {
   // Telefonens listevalg i titellinjen ("Alle opslag ▾", wireframe 02b punkt 1).
   const [marketList, setMarketList] = useState("all");
   // Gemte filtre gemmes pr. bruger (SavedFiltersBar).
-  const [userId, setUserId] = useState(null);
+  const [userId, setUserId] = useState(/** @type {string | null} */ (null));
   useEffect(() => {
     let current = true;
     supabase.auth.getUser().then(({ data }) => {
@@ -1707,7 +1707,7 @@ export default function TransfersPage() {
               aria-label={t("marketRow.moreAria", { riderName })}
               data-testid={`market-more-${l.id}`}
               onClick={() => setSheetListingId(l.id)}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-cz text-cz-2 transition-colors hover:text-cz-1"
+              className="relative -me-1.5 inline-flex h-11 w-8 items-center justify-center rounded-cz text-cz-2 transition-colors after:absolute after:inset-y-0 after:-inset-x-1.5 after:content-[''] hover:text-cz-1"
             >
               <MoreIcon size={18} aria-hidden="true" />
             </button>
@@ -2057,6 +2057,7 @@ export default function TransfersPage() {
                   Titellinjen bærer listevalg, søg, filtre og kolonner; telefonen
                   har chip-rækken (Filtre N, aktive filtre, Gemte filtre sidst). */}
               <DataTable
+                mobileNameMinClass="min-w-20"
                 label={t("modes.market")}
                 columns={marketColumns}
                 rows={filteredListings}

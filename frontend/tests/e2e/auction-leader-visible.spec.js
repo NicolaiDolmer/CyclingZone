@@ -1,6 +1,6 @@
 import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, login, stabilizePage, json, AUCTIONS } from "./fixtures.js";
-import { openAuctionBidScope, isPhoneViewport } from "./auctionBidScope.js";
+import { openAuctionBidScope, isPhoneViewport } from "./auctionBidScope.ts";
 
 // #3099 · Hvem fører auktionen? Desktop-tabellen bar fører-holdnavnet i en
 // `title`-tooltip på beløbet: usynligt uden mus, og på touch findes tooltippen

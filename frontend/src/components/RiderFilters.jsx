@@ -245,7 +245,7 @@ function DualStatSlider({ statKey, label, filters, onChange, t }) {
 // ── Main component ────────────────────────────────────────────────────────────
 export default function RiderFilters({
   filters, onChange, onReset,
-  showTeamFilter = true, compact = false, teams = [], nationalities = [],
+  showTeamFilter = true, compact = false, teams = /** @type {any[]} */ ([]), nationalities = /** @type {any[]} */ ([]),
   showAuctionPriceFilter = false, showAskingPriceFilter = false, showAiToggle = false,
   showValueDeviationFilter = false,
   // #6967: aktivt saesonnummer -> viser "Contract expires by season"-feltet (kun Rytterdatabasen).
