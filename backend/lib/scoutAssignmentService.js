@@ -133,11 +133,6 @@ export async function loadReportScoutsForRiders(teamId, riderIds, supabaseClient
   };
 }
 
-export async function loadReportScout(teamId, riderId, supabaseClient, { own = false } = {}) {
-  const { scoutFor } = await loadReportScoutsForRiders(teamId, [riderId], supabaseClient);
-  return scoutFor(riderId, { own });
-}
-
 // #3854: hvilken spejder der tager en ny opgave, og med hvilke lofter.
 //   OFF: holdets stærkeste, ét fælles loft = dens kapacitet (som før #3854).
 //   ON : stærkeste med ledig plads; holdloft = summen, spejderloft = dens egen.
