@@ -1427,6 +1427,11 @@ export default function TrainingPage() {
     dayClose: runGate.dayClose,
   });
   const runnable = canRunToday({ trainedToday: runGate.trainedToday, enabled, dayClose: runGate.dayClose });
+  // #9156 (Codex P2): reserve the phone's gold-button row only while the roster can
+  // still bring the button in (a rider without a day). In R5 the roster never decides
+  // it, and a trained or closed day shows no button either way.
+  const rosterMayRevealPrimary = ridersLoading && primaryAction.kind === "none"
+    && primaryActionFor({ needsDay: trainingR5 ? 0 : 1, trainedToday: runGate.trainedToday, enabled, dayClose: runGate.dayClose }).kind !== "none";
   // #2819/#5485: turens trin 2 peger på det tryk der KØRER dagen (se
   // getTrainingTourSteps). Ét anker ad gangen: guld-knappen, "Run now" eller
   // statuslinjen.
@@ -2597,7 +2602,7 @@ export default function TrainingPage() {
           roster arrives the row is reserved at the button's height, so the tabs and
           the table do not drop 56 px when it appears (CLS 0.065 measured). */}
       {isMobile && showHeaderTrainingActions && (primaryButton
-        ?? (ridersLoading && !runGate.trainedToday ? <Skeleton className="mb-3 h-11 w-full" /> : null))}
+        ?? (rosterMayRevealPrimary ? <Skeleton className="mb-3 h-11 w-full" /> : null))}
       <TrainNowNote status={trainNow.status} result={trainNow.result} error={trainNow.error} bonusOn={bonusSwitchOn} showExplanation={showTrainNowExplanation} className="mb-3" />
       {trainNowMomentOpen && <Suspense fallback={null}><TrainNowMoment open onClose={() => setTrainNowMomentOpen(false)}
         onOpenReport={() => { setTrainNowMomentOpen(false); setReportKey((k) => k + 1); setTab("report"); }} runs={receiptRuns} roster={riders}

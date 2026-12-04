@@ -1251,6 +1251,8 @@ export function TeamPage() {
     // faner og tabel 56 px ned (CLS målt 0,010 desktop / 0,020 telefon). Siden
     // vises derfor først, når begge opslag er svaret; de fejler stille selv.
     const riderIds = currentRiders.map(r => r.id);
+    // Realtime-auktioner, der lander under ventetiden, skal allerede kende disse ryttere.
+    ownRiderIdsRef.current = new Set(riderIds);
     await Promise.all([loadOwnAuctions(riderIds), loadOwnTransferListings(riderIds)]);
     setRiders([...currentRiders, ...incomingRiders]);
     setLoading(false);
