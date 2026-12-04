@@ -15,7 +15,10 @@
     "capacityLabel": "{capacity, plural, one {1 job at a time} other {# jobs at a time}}",
     "capacityHintLocked": "A second job at once needs a chief scout rated about 80 overall. Building the Scouting Network alone doesn't grant it.",
     "viewProfile": "View profile",
-    "hireLink": "Hire a scout"
+    "hireLink": "Hire a scout",
+    "eyebrowMany": "Your scouts",
+    "scoutLoad": "{active} of {capacity} running",
+    "capacityHintPerStaff": "Each scout runs their own jobs: 1 at a time, or 2 with a rating of 80 or more. New jobs go to your best scout with a free slot."
   },
   "queue": {
     "title": "Active jobs",
@@ -31,7 +34,8 @@
     "targetReportCountdown": "Report in {minutes, plural, one {1 min} other {# min}}",
     "readyAtTitle": "Report ready at {time} Danish time",
     "loadingRider": "Loading rider…",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "byScout": "Scout: {name}"
   },
   "mission": {
     "form": {

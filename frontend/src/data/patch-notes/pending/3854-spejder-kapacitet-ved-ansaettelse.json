@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Scout capacity explained when you hire",
+        "body": "The hiring dialog for talent scouts now says how many scouting jobs can run at once: 1, or 2 when your best scout has a rating of 80 or more. Before, this was only shown in the Scouting central. Staff dialogs also have a plainer title, such as \"Staff · scouting network\"."
+      },
+      "da": {
+        "title": "Spejderens kapacitet står ved ansættelsen",
+        "body": "Ansættelsen af talentspejdere fortæller nu, hvor mange opgaver der kan køre ad gangen: 1, eller 2 når din bedste spejder har en rating på 80 eller mere. Før stod det kun i Scouting-centralen. Stabsdialogerne har også fået en roligere overskrift, fx \"Stab · spejdernetværk\"."
+      },
+      "refs": [3854, 9119]
+    }
+  ]
+}

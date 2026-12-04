@@ -95,6 +95,7 @@
     "commercial": "Directeur commercial"
   },
   "staff": {
+    "dialogTitle": { "training": "Staff · centre d'entraînement", "scouting": "Staff · réseau de détection", "medical": "Staff · département médical", "academy": "Staff · extension de l'académie", "commercial": "Staff · département commercial" },
     "none": "Aucun staff recruté",
     "locked": "Verrouillé : construis d'abord le palier 1",
     "hired": "Recruté",
@@ -107,7 +108,9 @@
     "release": "Libérer",
     "severance": "Indemnité de départ {amount}",
     "tierGate": "Les paliers supérieurs se débloquent quand tu améliores l'installation",
-    "billNote": "Le salaire est facturé au début de la saison"
+    "billNote": "Le salaire est facturé au début de la saison",
+    "scoutCapacityBest": "Ton meilleur recruteur décide combien de missions tournent en même temps : 1, ou 2 avec une note de 80 ou plus.",
+    "scoutCapacityPerStaff": "Chaque recruteur gère ses propres missions : 1 à la fois, ou 2 avec une note de 80 ou plus."
   },
   "errors": {
     "insufficient_funds": "Solde insuffisant pour cette amélioration.",
