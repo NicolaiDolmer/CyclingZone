@@ -329,7 +329,10 @@ export default function SponsorsPage() {
   const allOffersProjected = projectedOffers.length > 0 && projectedOffers.every(({ p }) => p.certain != null);
   // Bestyrelsens tillæg på garantien (W2: må ikke være skjult). Samme modifier
   // som sæsonstarten bruger; null når backend ikke kunne levere den.
-  const offerBoardModifier = Number(offersState?.boardModifier);
+  // Codex P2: null/undefined = ukendt (ikke 0), ellers ville Number(null) vise et
+  // opdigtet fradrag paa hele garantien. Ukendt modifier giver ingen tillaegslinje.
+  const rawBoardModifier = offersState?.boardModifier;
+  const offerBoardModifier = rawBoardModifier == null ? NaN : Number(rawBoardModifier);
   const offerBoardPct = Number.isFinite(offerBoardModifier) ? Math.round((offerBoardModifier - 1) * 100) : 0;
   const boardAmountFor = (offer) =>
     offerBoardPct === 0 ? 0 : Math.round(toAmountSafe(offer.guaranteedBase) * offerBoardModifier) - toAmountSafe(offer.guaranteedBase);
