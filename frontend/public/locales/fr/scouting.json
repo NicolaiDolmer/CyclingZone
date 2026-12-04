@@ -95,7 +95,6 @@
     }
   },
   "potentialEstimate": {
-    "formerTeamParked": "L’ancienne équipe de ce coureur libre est inactive. Son entraînement récent ne permet pas de faire une projection fiable.",
     "learningBody": "Sa première estimation arrive après ses premiers entraînements dans ton équipe.",
     "notAFactLong": "Une estimation, pas une certitude. Même une lecture sûre peut tomber un peu à côté.",
     "builtOnLabel": "Repose sur",
