@@ -348,9 +348,9 @@ const ITEMS = [
   },
   {
     id: "afv-16", size: P, path: "/transfers?tab=market",
-    title: "afv-16: Transfers-telefon i dag (grundlag for variant A og B)",
-    change: "Rækker 67 px (før 89 px). Navnecellen viser kun navnet; 'Dit opslag' er en tone på rækken, og opslaget vælges i arket (···) eller med 'Markér alle'. Værdi og 'x% over/under' står i arket.",
-    rec: "Ejeren vil have Værdi fremme: vælg variant A eller B.",
+    title: "afv-16 (besluttet 4/12: A): Transfers-telefon ved 393 px",
+    change: "Rækker 67 px (før 89 px). Navnecellen viser kun navnet; 'Dit opslag' er en tone på rækken, og opslaget vælges i arket (···) eller med 'Markér alle'. Værdi står under prisen (variant A); 'x% over/under' står i arket.",
+    rec: "Bygget efter ejerens valg (A).",
     before: { frames: [{ selector: "col=Værdi", label: "Værdi-kolonne" }] },
     after: { frames: [{ selector: "main table tbody tr:nth-child(-n+3) td:nth-child(5)", label: "Pris, én linje" }, { selector: "[data-testid='table-title-bar'] button[aria-haspopup]", label: "Kolonnevalg" }] },
   },
@@ -372,9 +372,9 @@ const ITEMS = [
   },
   {
     id: "afv-20", size: D, path: "/auctions?tab=all", feed: true,
-    title: "afv-20 variant 1: 1440 px med live-feed, fuld byd-blok",
+    title: "afv-20 (besluttet 4/12: variant 1): 1440 px med live-feed, fuld byd-blok",
     change: "Live-feeden er til som standard, så tabellen har ca. 870 px. Med den fulde byd-blok er der kun plads til Alder, Status og en del af Rating; Potentiale, Værdi og evnerne skal rulles frem i en smal stribe.",
-    rec: "Byd-feltet står i rækken, men resten af rækken er svær at læse. Jeg anbefaler variant 2.",
+    rec: "Bygget efter ejerens valg: byd-blokken står i rækken. Brugen af live-feedet måles i 2 uger, før standarden besluttes.",
     before: { frames: [] },
     after: { frames: [{ selector: "table[data-sortable] tbody tr:nth-child(-n+4) td:last-child", label: "Byd-blok med felt", labelBelow: true }] },
   },
@@ -386,31 +386,15 @@ const ITEMS = [
     before: { frames: [] },
     after: { frames: [{ selector: "table[data-sortable] tbody tr:nth-child(-n+4) td:last-child", label: "Bud via ···", labelBelow: true }] },
   },
-  {
-    id: "afv-20-b", size: D, path: "/auctions?tab=all", feed: true,
-    title: "afv-20 variant 2: 1440 px med live-feed, bud via ···",
-    change: "Samme skærm, men når tabellen er smallere end ca. 1000 px, viser rækken kun højeste bud, tid og ···; man byder i arket som på telefonen. Uden live-feed (eller på bredere skærme) står byd-feltet i rækken som i afv-01.",
-    rec: "Variant 2. Rating og Potentiale kan læses ved siden af navnet (Værdi og evnerne rulles frem), og buddet er ét klik væk.",
-    before: { frames: [] },
-    after: { frames: [{ selector: "table[data-sortable] tbody tr:nth-child(-n+4) td:last-child", label: "Bud via ···", labelBelow: true }] },
-  },
   // afv-16-varianter (ejer 4/12: "begge dele inde"). Prototyper: EFTER-siden
   // tages mod et midlertidigt build med varianten, som ikke committes.
   {
     id: "afv-16-a", size: P375, path: "/transfers?tab=market",
-    title: "afv-16 variant A: Værdi under prisen (ingen ny kolonne)",
-    change: "Pris-cellen får en linje mere: prisen fed, under den \"Værdi 700.000\". Rækken bliver ikke højere, fordi Rating/Potentiale allerede står i to linjer. Kun rækker med auto-pris vokser lidt (67 til 73 px). Ingen vandret scroll.",
-    rec: "A. Pris og Værdi står fremme uden scroll, og rækken holder højden.",
+    title: "afv-16 (besluttet 4/12: variant A): Værdi under prisen (ingen ny kolonne)",
+    change: "Pris-cellen får en linje mere: prisen fed, under den \"Værdi 700.000\". Rækken bliver ikke højere, fordi Rating/Potentiale allerede står i to linjer. Kun rækker med auto-pris vokser lidt (67 til 73 px). Ingen vandret scroll, og ··· står helt inde i kortet ved 375 px (målt: ikonet slutter 9 px før kanten).",
+    rec: "Bygget efter ejerens valg (A). Pris og Værdi står fremme uden scroll, og rækken holder højden.",
     before: { frames: [{ selector: "col=Værdi", label: "Værdi-kolonne" }] },
     after: { frames: [{ selector: "main table tbody tr:nth-child(-n+3) td:nth-child(5)", label: "Pris + Værdi" }] },
-  },
-  {
-    id: "afv-16-b", size: P375, path: "/transfers?tab=market",
-    title: "afv-16 variant B: tre standardkolonner, vandret scroll",
-    change: "Navnet står fast til venstre; Rating/Potentiale, Værdi og Pris er standardkolonner. Ved 375 px er der ikke plads til alle tre: Pris og ··· ligger uden for skærmen, til man ruller vandret.",
-    rec: "Værdi får egen kolonne, men prisen (det man køber på) skal rulles frem. Derfor anbefales A.",
-    before: { frames: [{ selector: "col=Værdi", label: "Værdi-kolonne" }] },
-    after: { frames: [{ selector: "main table thead th:nth-child(5) || main table tbody tr:nth-child(-n+3) td:nth-child(5)", label: "Værdi-kolonne" }] },
   },
 ];
 

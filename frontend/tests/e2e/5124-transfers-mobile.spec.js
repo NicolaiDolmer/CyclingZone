@@ -71,6 +71,8 @@ test("mobil 393px: markeds-tabellen scroller aldrig vandret, ··· aabner arket
 
   // #9011 (D-047): evnerne er computerens kolonner; telefonen viser to kolonner.
   await expect(page.getByRole("columnheader", { name: "CLM" })).toHaveCount(0);
+  // Ejer 4/12 (afv-16 A): Værdi står under prisen, uden ekstra kolonne.
+  await expect(page.getByTestId("market-value-listing-market-5124")).toHaveText(/(Værdi|Value) 1[.,]200[.,]000/);
 
   await page.screenshot({ path: evidenceShotPath(`pr-screens/9011-transfers-mobile-393-${testInfo.project.name}.png`), fullPage: false });
 

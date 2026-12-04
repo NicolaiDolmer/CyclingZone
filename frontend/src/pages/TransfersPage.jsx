@@ -1746,6 +1746,13 @@ export default function TransfersPage() {
           {/* Ejer 4/12 (afv-01): én linje pr. række. "x% over/under" (#3191)
               står i tooltip og i arket ved Værdi. */}
           <span className="font-semibold text-cz-1" title={priceDeltaTitle(l)}>{formatNumber(l.asking_price)}</span>
+          {/* Ejer 4/12 (afv-16, variant A): telefonen viser Værdi under prisen,
+              så den kan sammenlignes uden en ekstra kolonne. */}
+          {isMobile && (
+            <span className="whitespace-nowrap text-3xs tabular-nums text-cz-2" data-testid={`market-value-${l.id}`}>
+              {t("marketRow.value")} {formatNumber(getRiderMarketValue(l.rider))}
+            </span>
+          )}
           {/* Telefon: "Dit opslag" som synlig tekst under prisen (rækketonen ses
               ikke i de faste celler). Navnecellen er kun navnet. */}
           {isMobile && l.seller?.id === myTeamId && <span className="whitespace-nowrap text-3xs text-cz-accent-t">{t("marketRow.ownListing")}</span>}

@@ -211,6 +211,11 @@ export const KNOWN_EVENTS = Object.freeze([
   // Bærer KUN {page, control[, item]}: aldrig søgetekst eller filterværdier. Bruges
   // til at vælge standardfiltre og standardkolonner ud fra faktisk brug.
   "table_control_used",
+  // auctions_feed_toggled / auctions_feed_item_clicked (#9147, ejer 4/12) — måler
+  // brugen af Live bud-feedet i 2 uger, før standarden besluttes (opfølgnings-
+  // issue). Bærer kun {visible} hhv. {own}: aldrig navne, beløb eller id'er.
+  "auctions_feed_toggled",
+  "auctions_feed_item_clicked",
 ]);
 
 // #4321: spejl eventet til PostHog. Postgres-skrivningen nedenfor er og bliver

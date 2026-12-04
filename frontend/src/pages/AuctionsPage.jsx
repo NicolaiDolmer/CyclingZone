@@ -1274,7 +1274,12 @@ export default function AuctionsPage() {
           <>
             <button
               type="button"
-              onClick={() => setShowFeed(v => !v)}
+              onClick={() => {
+                // Ejer 4/12 (#9147 afv-20): måler om live-feedet bruges, før
+                // standarden besluttes. Kun synlig/skjult, ingen persondata.
+                logEvent("auctions_feed_toggled", { visible: !showFeed });
+                setShowFeed(v => !v);
+              }}
               aria-pressed={showFeed}
               title={showFeed ? t("auctions:filter.feedTitleOn") : t("auctions:filter.feedTitleOff")}
               className={`${buttonClass({ variant: "secondary", size: "sm" })} ${showFeed ? "border-cz-3 text-cz-1" : ""}`}>
