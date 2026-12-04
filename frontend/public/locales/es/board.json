@@ -1824,9 +1824,9 @@
       }
     },
     "mandate": {
-      "cardTitle": "Mandato de temporada · T{season}",
-      "cardTitleGeneric": "Mandato de temporada",
-      "goalsMeta": "{count} objetivos · firmado el {date}",
+      "cardTitle": "Plan de la junta · temporada {season}",
+      "cardTitleGeneric": "Plan de la junta",
+      "goalsMeta": "{count} objetivos · vale para esta temporada · firmado el {date}",
       "achievedTarget": "Conseguido {achieved} / objetivo {target}",
       "expandAll": "Desplegar todo",
       "collapseAll": "Plegar todo",
@@ -1839,14 +1839,14 @@
         "weightedByPrefix": "Ponderado por {name}."
       },
       "empty": {
-        "title": "Aún no hay mandato",
-        "description": "El mandato de la temporada se presenta en la junta anual."
+        "title": "Aún no hay plan de la junta",
+        "description": "El plan de la junta de la temporada se presenta en la reunión anual."
       },
       "proposed": {
-        "cardTitle": "Mandato propuesto · T{season}",
+        "cardTitle": "Plan de la junta propuesto · temporada {season}",
         "meta": "A la espera de tu firma",
         "pill": "Propuesto",
-        "summaryLine": "Mandato propuesto · a la espera de tu firma"
+        "summaryLine": "Plan de la junta propuesto · a la espera de tu firma"
       },
       "goalLabels": {
         "keepResultAboveZero": "Mantener el resultado de la temporada por encima de cero",
@@ -1964,7 +1964,9 @@
         "subtitle": "La directiva propone tu mandato. Ajústalo, haz una solicitud y firma.",
         "confidenceMeta": "Confianza {confidence} · {count} ajustes disponibles",
         "confidenceMetaNoValue": "{count} ajustes disponibles",
-        "deadline": "Los mandatos sin responder se firman automáticamente en {days, plural, one {# día} other {# días}}"
+        "deadline": "Los planes de la junta sin responder se firman automáticamente en {days, plural, one {# día} other {# días}}",
+        "deadlineHours": "Los planes de la junta sin responder se firman automáticamente hoy, en {hours, plural, one {# hora} other {# horas}}",
+        "deadlineSoon": "Los planes de la junta sin responder se firman automáticamente en la próxima hora"
       },
       "steps": {
         "focus": "Enfoque",
@@ -1988,7 +1990,8 @@
         "choiceDisabledEasier": "Este objetivo no se puede suavizar más.",
         "choiceDisabledStretch": "Este objetivo no puede hacerse más difícil.",
         "choiceDisabledBudget": "Has usado todos tus ajustes de esta junta.",
-        "reactionAttribution": "{name}, responsable de este objetivo"
+        "reactionAttribution": "{name}, responsable de este objetivo",
+        "choiceWithTarget": "{label}: {target}"
       },
       "visionSlot": {
         "title": "La directiva propone un hito nuevo",
@@ -2016,7 +2019,7 @@
     "tabs": {
       "aria": "Secciones de la sala de juntas",
       "overview": "Resumen",
-      "mandate": "Mandato",
+      "mandate": "Plan de la junta",
       "vision": "Visión",
       "board": "Directiva"
     },
@@ -2024,7 +2027,7 @@
       "goalsAchieved": "{achieved} de {total} objetivos conseguidos,",
       "signedOn": "firmado el {date}",
       "worstGoalNote": "{goal} está en {achieved} frente a un objetivo de {target}.",
-      "openMandate": "Abrir mandato",
+      "openMandate": "Abrir plan de la junta",
       "openVision": "Abrir visión",
       "openBoard": "Abrir directiva",
       "visionLabel": "Visión del club",

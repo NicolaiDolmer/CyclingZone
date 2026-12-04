@@ -1824,9 +1824,9 @@
       }
     },
     "mandate": {
-      "cardTitle": "Season mandate · S{season}",
-      "cardTitleGeneric": "Season mandate",
-      "goalsMeta": "{count} goals · signed {date}",
+      "cardTitle": "Board plan · season {season}",
+      "cardTitleGeneric": "Board plan",
+      "goalsMeta": "{count} goals · applies this season · signed {date}",
       "achievedTarget": "Achieved {achieved} / target {target}",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all",
@@ -1839,14 +1839,14 @@
         "weightedByPrefix": "Weighted by {name}."
       },
       "empty": {
-        "title": "No mandate yet",
-        "description": "This season's mandate is presented at the annual meeting."
+        "title": "No board plan yet",
+        "description": "This season's board plan is presented at the annual meeting."
       },
       "proposed": {
-        "cardTitle": "Proposed mandate · S{season}",
+        "cardTitle": "Proposed board plan · season {season}",
         "meta": "Waiting for your signature",
         "pill": "Proposed",
-        "summaryLine": "Proposed mandate · waiting for your signature"
+        "summaryLine": "Proposed board plan · waiting for your signature"
       },
       "goalLabels": {
         "keepResultAboveZero": "Keep season result above zero",
@@ -1964,7 +1964,9 @@
         "subtitle": "The board proposes your mandate. Adjust it, make one request, sign.",
         "confidenceMeta": "Confidence {confidence} · {count} adjustments available",
         "confidenceMetaNoValue": "{count} adjustments available",
-        "deadline": "Unanswered mandates sign automatically in {days, plural, one {# day} other {# days}}"
+        "deadline": "Unanswered board plans sign automatically in {days, plural, one {# day} other {# days}}",
+        "deadlineHours": "Unanswered board plans sign automatically today, in {hours, plural, one {# hour} other {# hours}}",
+        "deadlineSoon": "Unanswered board plans sign automatically within the next hour"
       },
       "steps": {
         "focus": "Focus",
@@ -1988,7 +1990,8 @@
         "choiceDisabledEasier": "This goal can't be eased further.",
         "choiceDisabledStretch": "This goal can't be made harder.",
         "choiceDisabledBudget": "You've used all your adjustments for this meeting.",
-        "reactionAttribution": "{name}, who owns this goal"
+        "reactionAttribution": "{name}, who owns this goal",
+        "choiceWithTarget": "{label}: {target}"
       },
       "visionSlot": {
         "title": "The board proposes a new milestone",
@@ -2016,7 +2019,7 @@
     "tabs": {
       "aria": "Boardroom sections",
       "overview": "Overview",
-      "mandate": "Mandate",
+      "mandate": "Board plan",
       "vision": "Vision",
       "board": "Board"
     },
@@ -2024,7 +2027,7 @@
       "goalsAchieved": "{achieved} of {total} goals achieved,",
       "signedOn": "signed {date}",
       "worstGoalNote": "{goal} is at {achieved} against a target of {target}.",
-      "openMandate": "Open mandate",
+      "openMandate": "Open board plan",
       "openVision": "Open vision",
       "openBoard": "Open board",
       "visionLabel": "Club vision",

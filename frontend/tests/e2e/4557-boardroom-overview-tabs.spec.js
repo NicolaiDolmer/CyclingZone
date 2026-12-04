@@ -90,7 +90,7 @@ test("overblikket er default, og fanerne skifter indhold + ?tab= (#4557)", async
   // maal-ejernes monogrammer og kvitteringerne) hoerer til Mandat-fanen.
   await expect(page.getByRole("tab", { name: "Overblik" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Bestyrelsens tillid" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Åbn mandatet/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Åbn bestyrelsesplanen/ })).toBeVisible();
 
   // Bestyrelses-fanen: medlemmerne og referatet.
   await page.getByRole("tab", { name: "Bestyrelse" }).click();
@@ -104,7 +104,7 @@ test("overblikket er default, og fanerne skifter indhold + ?tab= (#4557)", async
 
   // Dyb-link direkte til en fane virker (?tab= er sandheden, ikke en intern state).
   await page.goto("/board?tab=mandate");
-  await expect(page.getByRole("tab", { name: "Mandat" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Bestyrelsesplan" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("bonustilbuddet staar som én stribe paa overblikket, og Accept rammer den eksisterende rute (#4557)", async ({ page }) => {

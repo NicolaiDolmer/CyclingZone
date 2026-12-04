@@ -1824,9 +1824,9 @@
       }
     },
     "mandate": {
-      "cardTitle": "Mandat de la saison · S{season}",
-      "cardTitleGeneric": "Mandat de la saison",
-      "goalsMeta": "{count} objectifs · signé le {date}",
+      "cardTitle": "Plan du conseil · saison {season}",
+      "cardTitleGeneric": "Plan du conseil",
+      "goalsMeta": "{count} objectifs · valable cette saison · signé le {date}",
       "achievedTarget": "Atteint {achieved} / objectif {target}",
       "expandAll": "Tout développer",
       "collapseAll": "Tout réduire",
@@ -1839,14 +1839,14 @@
         "weightedByPrefix": "Pondéré par {name}."
       },
       "empty": {
-        "title": "Pas encore de mandat",
-        "description": "Le mandat de la saison est présenté à l'assemblée annuelle."
+        "title": "Pas encore de plan du conseil",
+        "description": "Le plan du conseil de la saison est présenté à l'assemblée annuelle."
       },
       "proposed": {
-        "cardTitle": "Mandat proposé · S{season}",
+        "cardTitle": "Plan du conseil proposé · saison {season}",
         "meta": "En attente de ta signature",
         "pill": "Proposé",
-        "summaryLine": "Mandat proposé · en attente de ta signature"
+        "summaryLine": "Plan du conseil proposé · en attente de ta signature"
       },
       "goalLabels": {
         "keepResultAboveZero": "Garder le résultat de la saison au-dessus de zéro",
@@ -1964,7 +1964,9 @@
         "subtitle": "La direction propose ton mandat. Ajuste-le, fais une demande, signe.",
         "confidenceMeta": "Confiance {confidence} · {count} ajustements disponibles",
         "confidenceMetaNoValue": "{count} ajustements disponibles",
-        "deadline": "Les mandats sans réponse se signent automatiquement dans {days, plural, one {# jour} other {# jours}}"
+        "deadline": "Les plans du conseil sans réponse se signent automatiquement dans {days, plural, one {# jour} other {# jours}}",
+        "deadlineHours": "Les plans du conseil sans réponse se signent automatiquement aujourd'hui, dans {hours, plural, one {# heure} other {# heures}}",
+        "deadlineSoon": "Les plans du conseil sans réponse se signent automatiquement dans l'heure"
       },
       "steps": {
         "focus": "Axe",
@@ -1988,7 +1990,8 @@
         "choiceDisabledEasier": "Cet objectif ne peut pas être assoupli davantage.",
         "choiceDisabledStretch": "Cet objectif ne peut pas être rendu plus difficile.",
         "choiceDisabledBudget": "Tu as utilisé tous tes ajustements pour cette assemblée.",
-        "reactionAttribution": "{name}, qui porte cet objectif"
+        "reactionAttribution": "{name}, qui porte cet objectif",
+        "choiceWithTarget": "{label} : {target}"
       },
       "visionSlot": {
         "title": "La direction propose une nouvelle étape",
@@ -2016,7 +2019,7 @@
     "tabs": {
       "aria": "Sections de la salle de la direction",
       "overview": "Aperçu",
-      "mandate": "Mandat",
+      "mandate": "Plan du conseil",
       "vision": "Vision",
       "board": "Direction"
     },
@@ -2024,7 +2027,7 @@
       "goalsAchieved": "{achieved} objectifs atteints sur {total},",
       "signedOn": "signé le {date}",
       "worstGoalNote": "{goal} est à {achieved} pour un objectif de {target}.",
-      "openMandate": "Ouvrir le mandat",
+      "openMandate": "Ouvrir le plan du conseil",
       "openVision": "Ouvrir la vision",
       "openBoard": "Ouvrir la direction",
       "visionLabel": "Vision du club",

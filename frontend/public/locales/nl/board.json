@@ -1824,9 +1824,9 @@
       }
     },
     "mandate": {
-      "cardTitle": "Seizoensmandaat · S{season}",
-      "cardTitleGeneric": "Seizoensmandaat",
-      "goalsMeta": "{count} doelen · getekend {date}",
+      "cardTitle": "Bestuursplan · seizoen {season}",
+      "cardTitleGeneric": "Bestuursplan",
+      "goalsMeta": "{count} doelen · geldt dit seizoen · getekend {date}",
       "achievedTarget": "Gehaald {achieved} / doel {target}",
       "expandAll": "Alles uitklappen",
       "collapseAll": "Alles inklappen",
@@ -1839,14 +1839,14 @@
         "weightedByPrefix": "Gewogen door {name}."
       },
       "empty": {
-        "title": "Nog geen mandaat",
-        "description": "Het mandaat voor het seizoen wordt voorgelegd op de jaarvergadering."
+        "title": "Nog geen bestuursplan",
+        "description": "Het bestuursplan voor het seizoen wordt voorgelegd op de jaarvergadering."
       },
       "proposed": {
-        "cardTitle": "Voorgesteld mandaat · S{season}",
+        "cardTitle": "Voorgesteld bestuursplan · seizoen {season}",
         "meta": "Wacht op jouw handtekening",
         "pill": "Voorgesteld",
-        "summaryLine": "Voorgesteld mandaat · wacht op jouw handtekening"
+        "summaryLine": "Voorgesteld bestuursplan · wacht op jouw handtekening"
       },
       "goalLabels": {
         "keepResultAboveZero": "Houd het seizoensresultaat boven nul",
@@ -1964,7 +1964,9 @@
         "subtitle": "Het bestuur stelt je mandaat voor. Pas het aan, doe één verzoek, teken.",
         "confidenceMeta": "Vertrouwen {confidence} · {count} aanpassingen beschikbaar",
         "confidenceMetaNoValue": "{count} aanpassingen beschikbaar",
-        "deadline": "Onbeantwoorde mandaten worden over {days, plural, one {# dag} other {# dagen}} automatisch getekend"
+        "deadline": "Onbeantwoorde bestuursplannen worden over {days, plural, one {# dag} other {# dagen}} automatisch getekend",
+        "deadlineHours": "Onbeantwoorde bestuursplannen worden vandaag automatisch getekend, over {hours, plural, one {# uur} other {# uur}}",
+        "deadlineSoon": "Onbeantwoorde bestuursplannen worden binnen het komende uur automatisch getekend"
       },
       "steps": {
         "focus": "Focus",
@@ -1988,7 +1990,8 @@
         "choiceDisabledEasier": "Dit doel kan niet verder worden versoepeld.",
         "choiceDisabledStretch": "Dit doel kan niet moeilijker worden.",
         "choiceDisabledBudget": "Je hebt al je aanpassingen voor deze vergadering gebruikt.",
-        "reactionAttribution": "{name}, die dit doel beheert"
+        "reactionAttribution": "{name}, die dit doel beheert",
+        "choiceWithTarget": "{label}: {target}"
       },
       "visionSlot": {
         "title": "Het bestuur stelt een nieuwe mijlpaal voor",
@@ -2016,7 +2019,7 @@
     "tabs": {
       "aria": "Onderdelen van de bestuurskamer",
       "overview": "Overzicht",
-      "mandate": "Mandaat",
+      "mandate": "Bestuursplan",
       "vision": "Visie",
       "board": "Bestuur"
     },
@@ -2024,7 +2027,7 @@
       "goalsAchieved": "{achieved} van {total} doelen gehaald,",
       "signedOn": "getekend {date}",
       "worstGoalNote": "{goal} staat op {achieved} tegenover een doel van {target}.",
-      "openMandate": "Mandaat openen",
+      "openMandate": "Bestuursplan openen",
       "openVision": "Visie openen",
       "openBoard": "Bestuur openen",
       "visionLabel": "Clubvisie",

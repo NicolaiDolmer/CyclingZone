@@ -1824,9 +1824,9 @@
       }
     },
     "mandate": {
-      "cardTitle": "Sæsonmandat · S{season}",
-      "cardTitleGeneric": "Sæsonmandat",
-      "goalsMeta": "{count} mål · underskrevet {date}",
+      "cardTitle": "Bestyrelsesplan · sæson {season}",
+      "cardTitleGeneric": "Bestyrelsesplan",
+      "goalsMeta": "{count} mål · gælder denne sæson · underskrevet {date}",
       "achievedTarget": "Opnået {achieved} / mål {target}",
       "expandAll": "Fold alle ud",
       "collapseAll": "Fold alle sammen",
@@ -1839,14 +1839,14 @@
         "weightedByPrefix": "Vægtet af {name}."
       },
       "empty": {
-        "title": "Intet mandat endnu",
-        "description": "Mandatet for sæsonen bliver lagt frem på årsmødet."
+        "title": "Ingen bestyrelsesplan endnu",
+        "description": "Bestyrelsesplanen for sæsonen bliver lagt frem på årsmødet."
       },
       "proposed": {
-        "cardTitle": "Foreslået mandat · S{season}",
+        "cardTitle": "Foreslået bestyrelsesplan · sæson {season}",
         "meta": "Afventer din underskrift",
         "pill": "Foreslået",
-        "summaryLine": "Foreslået mandat · afventer din underskrift"
+        "summaryLine": "Foreslået bestyrelsesplan · afventer din underskrift"
       },
       "goalLabels": {
         "keepResultAboveZero": "Hold sæsonresultatet over nul",
@@ -1964,7 +1964,9 @@
         "subtitle": "Bestyrelsen foreslår dit mandat. Justér det, stil ét ønske, underskriv.",
         "confidenceMeta": "Tillid {confidence} · {count} justeringer tilbage",
         "confidenceMetaNoValue": "{count} justeringer tilbage",
-        "deadline": "Ubesvarede mandater underskrives automatisk om {days, plural, one {# dag} other {# dage}}"
+        "deadline": "Ubesvarede bestyrelsesplaner underskrives automatisk om {days, plural, one {# dag} other {# dage}}",
+        "deadlineHours": "Ubesvarede bestyrelsesplaner underskrives automatisk i dag, om {hours, plural, one {# time} other {# timer}}",
+        "deadlineSoon": "Ubesvarede bestyrelsesplaner underskrives automatisk inden for den næste time"
       },
       "steps": {
         "focus": "Fokus",
@@ -1988,7 +1990,8 @@
         "choiceDisabledEasier": "Dette mål kan ikke lempes yderligere.",
         "choiceDisabledStretch": "Målet kan ikke gøres sværere.",
         "choiceDisabledBudget": "Du har brugt alle dine justeringer til dette møde.",
-        "reactionAttribution": "{name}, der ejer målet"
+        "reactionAttribution": "{name}, der ejer målet",
+        "choiceWithTarget": "{label}: {target}"
       },
       "visionSlot": {
         "title": "Bestyrelsen foreslår en ny milepæl",
@@ -2016,7 +2019,7 @@
     "tabs": {
       "aria": "Afsnit i bestyrelseslokalet",
       "overview": "Overblik",
-      "mandate": "Mandat",
+      "mandate": "Bestyrelsesplan",
       "vision": "Vision",
       "board": "Bestyrelse"
     },
@@ -2024,7 +2027,7 @@
       "goalsAchieved": "{achieved} af {total} mål nået,",
       "signedOn": "underskrevet {date}",
       "worstGoalNote": "{goal} står på {achieved} mod et mål på {target}.",
-      "openMandate": "Åbn mandatet",
+      "openMandate": "Åbn bestyrelsesplanen",
       "openVision": "Åbn visionen",
       "openBoard": "Åbn bestyrelsen",
       "visionLabel": "Klubvision",
