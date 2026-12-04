@@ -1813,14 +1813,7 @@
         "bonus": "+{pct} % sur la garantie du sponsor",
         "cut": "-{pct} % sur la garantie du sponsor",
         "amount": "{amount} en saison {season}.",
-        "link": "Sponsors",
-        "ladder": {
-          "strong_boost": "Sous 80 : +10 %. Sous 40 : plafond salarial et sponsor réduit.",
-          "boost": "80 ou plus : +20 %. Sous 60 : aucun bonus.",
-          "neutral": "60 ou plus : +10 %. Sous 40 : plafond salarial et -10 %.",
-          "penalty": "40 ou plus : aucune réduction. Sous 20 : -20 %.",
-          "strong_penalty": "20 ou plus : -10 %."
-        }
+        "link": "Sponsors"
       }
     },
     "mandate": {

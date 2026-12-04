@@ -16,13 +16,12 @@ import { appendDate, formatWeekdayShortDate } from "./boardroomFormat.js";
 // #7928 (ejer 4/12, W1) · Tillid er penge: bestyrelsens tillæg på sponsorens
 // garanti står i kortets højre fod med kroner på, i stedet for "Ingen aktive
 // konsekvenser". Procenten er den nuværende (passiveModifier), kronerne er det
-// faktisk udbetalte i sæsonen (sponsorEffect). Trappen er den eksisterende
-// (80/60/40/20, boardTransparency.js); ingen ny regel.
+// faktisk udbetalte i sæsonen (sponsorEffect). Ingen trappe med tærskler
+// (ejer 4/12: regel 17, og pengene følger endnu ikke tilliden, #9150).
 function SponsorEffectLine({ passiveModifier, sponsorEffect, t }) {
   const pct = passiveModifier?.pct ?? sponsorEffect?.pct ?? null;
   if (pct == null || pct === 0) return null;
   const tone = pct > 0 ? "text-cz-success" : "text-cz-danger";
-  const band = passiveModifier?.band ?? null;
   const amount = Number(sponsorEffect?.bonus);
   const hasAmount = Number.isFinite(amount) && amount !== 0 && sponsorEffect?.seasonNumber != null;
   const signed = `${amount > 0 ? "+" : "-"}${formatNumber(Math.abs(amount))} CZ$`;
@@ -35,7 +34,6 @@ function SponsorEffectLine({ passiveModifier, sponsorEffect, t }) {
         {hasAmount && (
           <>{t("boardroom.confidence.sponsorEffect.amount", { amount: signed, season: sponsorEffect.seasonNumber })}{" "}</>
         )}
-        {band && <>{t(`boardroom.confidence.sponsorEffect.ladder.${band}`)}{" "}</>}
         <Link to="/sponsors?tab=deal" className="whitespace-nowrap text-cz-accent-t hover:underline">
           {t("boardroom.confidence.sponsorEffect.link")}
         <ChevronRightIcon size={12} aria-hidden="true" className="ms-0.5 inline-block align-[-1px]" />
