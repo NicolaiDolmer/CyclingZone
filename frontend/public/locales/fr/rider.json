@@ -953,7 +953,7 @@
     "pendingJobCountdown": "Recruteur à l'œuvre, rapport dans {minutes, plural, one {# min} other {# min}}",
     "pendingJobDue": "Rapport prêt. Actualise pour l'ouvrir.",
     "pendingReadyAtTitle": "Rapport prêt à {time}, heure danoise",
-    "sendScoutJob": "Envoyer le recruteur (~{minutes} min, {cost, number})"
+    "sendScoutJob": "Envoyer le recruteur (~{minutes} min, {cost, number} CZ$)"
   },
   "condition": {
     "form": "Forme",

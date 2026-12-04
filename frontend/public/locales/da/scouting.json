@@ -52,8 +52,8 @@
       "scopeLabel": "Omfang",
       "countryLabel": "Land",
       "typeLabel": "Ryttertype",
-      "submit": "Start mission",
-      "costNote": "Spejderen melder tilbage cirka {hours} timer efter afsendelse, og missionen koster {cost, number} i rejseomkostninger fra din kasse. Ingen refusion ved annullering."
+      "submit": "Send spejderen ud",
+      "costNote": "Spejderen melder tilbage cirka {hours} timer efter afsendelse, og missionen koster {cost, number} CZ$ i rejseomkostninger fra din kasse. Ingen refusion ved annullering."
     },
     "scope": {
       "u23": "U23-ryttere",

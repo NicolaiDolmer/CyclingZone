@@ -53,7 +53,7 @@
       "countryLabel": "País",
       "typeLabel": "Tipo de ciclista",
       "submit": "Iniciar misión",
-      "costNote": "Tu ojeador te informa unas {hours} horas después de enviarlo, y esta misión cuesta {cost, number} en gastos de viaje de tu presupuesto. No hay reembolso si se cancela."
+      "costNote": "Tu ojeador te informa unas {hours} horas después de enviarlo, y esta misión cuesta {cost, number} CZ$ en gastos de viaje de tu presupuesto. No hay reembolso si se cancela."
     },
     "scope": {
       "u23": "Ciclistas sub-23",

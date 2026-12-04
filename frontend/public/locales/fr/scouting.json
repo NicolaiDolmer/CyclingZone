@@ -53,7 +53,7 @@
       "countryLabel": "Pays",
       "typeLabel": "Type de coureur",
       "submit": "Lancer la mission",
-      "costNote": "Ton recruteur fait son rapport environ {hours} heures après son envoi, et cette mission coûte {cost, number} en frais de déplacement sur ton budget. Pas de remboursement en cas d'annulation."
+      "costNote": "Ton recruteur fait son rapport environ {hours} heures après son envoi, et cette mission coûte {cost, number} CZ$ en frais de déplacement sur ton budget. Pas de remboursement en cas d'annulation."
     },
     "scope": {
       "u23": "Coureurs U23",

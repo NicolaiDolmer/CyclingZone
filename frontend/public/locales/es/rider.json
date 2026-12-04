@@ -953,7 +953,7 @@
     "pendingJobCountdown": "Ojeador trabajando, informe en {minutes, plural, one {1 min} other {# min}}",
     "pendingJobDue": "Informe listo. Actualiza para abrirlo.",
     "pendingReadyAtTitle": "Informe listo a las {time}, hora danesa",
-    "sendScoutJob": "Enviar ojeador (~{minutes} min, {cost, number})"
+    "sendScoutJob": "Enviar ojeador (~{minutes} min, {cost, number} CZ$)"
   },
   "condition": {
     "form": "Forma",
