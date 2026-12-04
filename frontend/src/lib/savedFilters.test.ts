@@ -15,15 +15,21 @@ const BACKEND_KEYS = new Set([...backendBlock.matchAll(/"([a-z_]+)"/g)].map((m) 
 const DEFAULT_FILTERS = { q: "", sort: "value", sort_dir: "desc", rider_type: "", u25: false };
 
 interface FakeOpts { server?: SavedFilter[]; local?: SavedFilter[]; available?: boolean; importStatus?: (it: ImportItem) => string; listFails?: boolean; removeFails?: boolean }
+interface FakeCtl { listResult: null | { ok: false; status: number }; gate: Promise<void> | null }
 
 function fakeBackend({ server = [], local = [], available = true, importStatus = () => "imported", listFails = false, removeFails = false }: FakeOpts = {}) {
+  // listResult: det svar apiFetch giver ved netværksfejl/429 (ok:false, kaster ikke); gate: hold list() tilbage.
+  const ctl: FakeCtl = { listResult: null, gate: null };
   const calls: { imported: ImportItem[] | null; archived: string[] | null; lists: number } = { imported: null, archived: null, lists: 0 };
   let localList = [...local];
   const backend: SavedFiltersBackend = {
     async list() {
       calls.lists += 1;
+      const snapshot = [...server];
+      if (ctl.gate) await ctl.gate;
       if (listFails) return null;
-      return { ok: true, status: 200, available, filters: [...server] };
+      if (ctl.listResult) return { ...ctl.listResult, available: true, filters: [] };
+      return { ok: true, status: 200, available, filters: snapshot };
     },
     async create(name, filters) {
       const item = { id: `s-${server.length + 1}`, name, filters };
@@ -52,7 +58,7 @@ function fakeBackend({ server = [], local = [], available = true, importStatus =
       archive: (_u, ids) => { calls.archived = ids; localList = localList.filter((f) => !ids.includes(f.id)); },
     },
   };
-  return { backend, calls, server, getLocal: () => localList };
+  return { backend, calls, server, ctl, getLocal: () => localList };
 }
 
 test("compactFilters gemmer kun afvigelser fra sidens standard og aldrig sidetal", () => {
@@ -168,4 +174,37 @@ test("#9139: fejler sletningen, kommer kun det slettede filter tilbage", async (
   assert.equal(await store.save("New", {}), "saved");
   assert.equal(await pending, false);
   assert.deepEqual(store.getState().items.map((f) => f.name).sort(), ["Keep", "New"]);
+});
+
+test("#9139: netværksbump/429 (apiFetch svarer ok:false) skifter ikke kontolisten ud", async () => {
+  const fb = fakeBackend({ server: [{ id: "s-1", name: "Kept", filters: {} }] });
+  const store = createSavedFiltersStore(fb.backend);
+  await store.ensureLoaded("u1", true);
+  fb.ctl.listResult = { ok: false, status: 0 };
+  await store.ensureLoaded("u1", true);
+  assert.equal(store.getState().status, "server");
+  assert.deepEqual(store.getState().items.map((f) => f.name), ["Kept"]);
+});
+
+test("#9139: første hentning med ok:false viser enhedens liste, så intet forsvinder", async () => {
+  const fb = fakeBackend({ local: [{ id: "f-1", name: "A", filters: {} }] });
+  fb.ctl.listResult = { ok: false, status: 503 };
+  const store = createSavedFiltersStore(fb.backend);
+  await store.ensureLoaded("u1", true);
+  assert.equal(store.getState().status, "local");
+  assert.deepEqual(store.getState().items.map((f) => f.name), ["A"]);
+});
+
+test("#9139: en sletning midt i en genhentning bliver ikke overskrevet af det gamle svar", async () => {
+  const fb = fakeBackend({ server: [{ id: "s-1", name: "X", filters: {} }, { id: "s-2", name: "Y", filters: {} }] });
+  const store = createSavedFiltersStore(fb.backend);
+  await store.ensureLoaded("u1", true);
+  let open: () => void = () => {};
+  fb.ctl.gate = new Promise<void>((r) => { open = r; });
+  const reload = store.ensureLoaded("u1", true); // snapshot tages før sletningen
+  assert.equal(await store.remove("s-1"), true);
+  fb.ctl.gate = null;
+  open();
+  await reload;
+  assert.deepEqual(store.getState().items.map((f) => f.name), ["Y"]);
 });

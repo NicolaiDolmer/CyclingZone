@@ -61,6 +61,8 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
   const listeners = new Set<() => void>();
   let loading: Promise<void> | null = null;
   let loadingKey: string | null = null;
+  /** Hæves af gem og slet, så en hentning der startede før, ikke overskriver dem. */
+  let generation = 0;
   let canWriteFor: { userId: string; canWrite: boolean } | null = null;
 
   function setState(next: SavedFiltersState) {
@@ -80,22 +82,31 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
    * listen der allerede vises, bliver stående mens den hentes igen.
    * @param canWrite aktiv Pro (flytning kræver Pro på serveren)
    */
-  async function ensureLoaded(userId: string | null, canWrite: boolean): Promise<void> {
+  async function ensureLoaded(userId: string | null, canWrite: boolean, opts: { fresh?: boolean } = {}): Promise<void> {
     if (!userId) return;
     canWriteFor = { userId, canWrite };
     const key = `${userId}:${canWrite ? 1 : 0}`;
-    if (loading && loadingKey === key) return loading;
-    if (loading) await loading;
+    // Samme nøgle deler det kørende kald. `fresh` (efter en sletning) venter på
+    // det og henter så selv, så flytningen af overskydende filtre ikke sluges.
+    if (loading && loadingKey === key && !opts.fresh) return loading;
+    while (loading) {
+      await loading;
+      if (loading && loadingKey === key && !opts.fresh) return loading;
+    }
     if (state.userId !== userId) setState({ userId, status: "loading", items: [], leftover: 0 });
     loadingKey = key;
+    const startGen = generation;
     loading = (async () => {
       let res = await backend.list().catch(() => null);
       if (state.userId !== userId) return;
-      if (!res || !res.ok || !res.available) {
-        // En kontoliste der allerede vises, skiftes ikke ud med enhedens ved et netværksbump.
-        if (!(state.status === "server" && !res)) useLocal(userId);
+      if (!res || !res.ok) {
+        // Netværk, 429-backoff eller 5xx (apiFetch kaster ikke, den svarer ok:false):
+        // en kontoliste der allerede vises, bliver stående. Kun ved første hentning
+        // vises enhedens liste, så intet forsvinder.
+        if (state.status !== "server") useLocal(userId);
         return;
       }
+      if (!res.available) { useLocal(userId); return; } // tabellen findes ikke endnu
 
       let leftover = 0;
       const local = canWrite ? backend.local.load(userId) : [];
@@ -106,14 +117,18 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
           const moved = out.results.filter((r) => MOVED.has(r.status)).map((r) => r.client_id);
           backend.local.archive(userId, moved);
           leftover = out.results.length - moved.length;
-          res = (await backend.list().catch(() => null)) ?? res;
+          const again = await backend.list().catch(() => null);
+          if (again && again.ok && again.available) res = again;
         } else if (state.userId === userId) {
           // Netværk o.l.: intet ændres lokalt; næste besøg prøver igen.
           leftover = state.leftover;
         }
       }
       if (state.userId !== userId) return;
-      setState({ userId, status: "server", items: res.filters ?? [], leftover });
+      // Et gem eller en sletning undervejs gør svaret forældet: behold den viste
+      // liste (den er opdateret af handlingen); næste besøg henter igen.
+      const items = generation === startGen ? (res.filters ?? []) : state.items;
+      setState({ userId, status: "server", items, leftover });
     })().finally(() => { loading = null; loadingKey = null; });
     return loading;
   }
@@ -125,6 +140,7 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
       setState({ ...state, items: backend.local.add(userId, name, filters) });
       return "saved";
     }
+    generation += 1;
     const res = await backend.create(name, filters).catch(() => null);
     if (state.userId !== userId) return "failed";
     const item = res?.ok ? res.item : undefined;
@@ -144,6 +160,7 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
       setState({ ...state, items: backend.local.remove(userId, id) });
       return true;
     }
+    generation += 1;
     const index = state.items.findIndex((f) => f.id === id);
     const removed = index >= 0 ? state.items[index] : null;
     setState({ ...state, items: state.items.filter((f) => f.id !== id) });
@@ -158,7 +175,7 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
       }
     } else if (state.leftover > 0 && canWriteFor?.userId === userId) {
       // #9139: der er blevet plads, så enhedens overskydende filtre flyttes nu.
-      void ensureLoaded(userId, canWriteFor.canWrite);
+      void ensureLoaded(userId, canWriteFor.canWrite, { fresh: true });
     }
     return Boolean(res?.ok);
   }
