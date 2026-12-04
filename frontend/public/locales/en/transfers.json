@@ -310,6 +310,7 @@
     "offerAria": "Send offer on {riderName}",
     "manageAria": "Manage listing for {riderName}",
     "selectAria": "Select {riderName} for bulk price edit",
+    "selectInSheet": "Select for a price change on several listings",
     "countLine": "Showing {shown} of {total} listings",
     "ownListing": "Your listing",
     "rating": "Rating",

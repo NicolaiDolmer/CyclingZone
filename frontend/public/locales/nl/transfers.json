@@ -310,6 +310,7 @@
     "offerAria": "Aanbieding versturen voor {riderName}",
     "manageAria": "Aanbieding voor {riderName} beheren",
     "selectAria": "{riderName} selecteren voor bulkwijziging van de prijs",
+    "selectInSheet": "Selecteren om de prijs van meerdere aanbiedingen te wijzigen",
     "countLine": "{shown} van {total} aanbiedingen getoond",
     "ownListing": "Jouw aanbieding",
     "rating": "Rating",

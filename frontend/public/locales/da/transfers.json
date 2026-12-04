@@ -310,6 +310,7 @@
     "offerAria": "Send tilbud på {riderName}",
     "manageAria": "Administrér annonce for {riderName}",
     "selectAria": "Vælg {riderName} til bulk-prisredigering",
+    "selectInSheet": "Vælg til prisændring på flere opslag",
     "countLine": "Viser {shown} af {total} annoncer",
     "ownListing": "Dit opslag",
     "rating": "Rating",

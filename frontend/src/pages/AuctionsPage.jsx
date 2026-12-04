@@ -152,7 +152,7 @@ function AuctionLeaderLine({ auction, t, className = "" }) {
 // håndbyggede tabel er erstattet af denne ene tabel; sektionerne er nu
 // række-toner (grøn: du fører, rød: overbudt).
 
-const BID_GRID = "grid grid-cols-[7.5rem_4.5rem_auto] items-center gap-x-3";
+const BID_GRID = "grid grid-cols-[9rem_4.5rem_auto] items-center gap-x-3";
 
 function auctionState(auction, ctx) {
   const r = auction.rider;
@@ -239,8 +239,35 @@ function AuctionStatusLine({ auction, myTeamId, t, className = "", onlyMine = fa
   return <AuctionLeaderLine auction={auction} t={t} className={className} />;
 }
 
+// afv-01: ét kort mærke ved buddet (Du fører / Overbudt), ellers intet.
+function BidStatusTag({ auction, myTeamId, t, className = "" }) {
+  const leading = getAuctionLeaderId(auction) === myTeamId;
+  const outbid = !leading && isOverbidForMe(auction, myTeamId);
+  if (!leading && !outbid) return null;
+  return (
+    <span className={`text-3xs font-semibold uppercase tracking-[.04em] ${leading ? "text-cz-success" : "text-cz-danger"} ${className}`}>
+      {leading ? t("auctions:status.leading") : t("auctions:status.outbid")}
+    </span>
+  );
+}
+
+// afv-01: det der før stod i 2-3 linjer under buddet (fører, dit bud,
+// afvigelse fra vurderingen), samlet som tooltip.
+function bidDetailTitle(auction, myTeamId, t) {
+  const parts = [];
+  const leaderName = getAuctionLeaderName(auction);
+  if (getAuctionLeaderId(auction) === myTeamId) parts.push(t("auctions:status.leading"));
+  else if (isOverbidForMe(auction, myTeamId) && Number(auction.myHighestBid) > 0) parts.push(t("auctions:badge.outbid", { amount: formatNumber(Number(auction.myHighestBid)) }));
+  else if (leaderName) parts.push(t("auctions:leader.line", { name: leaderName }));
+  else if (!auction.current_bidder_id) parts.push(t("auctions:leader.none"));
+  const delta = auction.current_bidder_id ? computeBidValueDelta(auction.current_price, auction.rider) : null;
+  if (delta) parts.push(t(`auctions:valueDelta.${delta.direction}`, { pct: delta.pct }));
+  return parts.join(" · ") || undefined;
+}
+
 // Auktionens egne mærker (ungdom, flash, forlænget, sælger) og alders-/
-// pensionsmærkerne står under navnet på computeren.
+// pensionsmærkerne står i egen Status-kolonne på computeren (ejer 4/12,
+// afv-02: navnecellen viser kun navnet).
 function AuctionBadges({ auction, ctx, isRecommended, t }) {
   const { r, isSeller, isMyRider, imWinning } = auctionState(auction, ctx);
   const words = [
@@ -287,15 +314,14 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
   return (
     <div className="flex flex-col gap-0.5">
       <div className={BID_GRID}>
-        <span className="text-right">
-          <span className={`block font-data text-sm font-semibold tabular-nums text-cz-1 ${isFlashing ? "cz-pulse-flash" : ""}`}>
+        {/* afv-01 (ejer 4/12): rækken må ikke blive højere end før (ca. 40 px).
+            Buddet står på én linje med ét kort status-mærke; føreren og
+            afvigelsen fra vurderingen står i tooltippen og i arket (···). */}
+        <span className="flex items-center justify-end gap-1.5 whitespace-nowrap" title={bidDetailTitle(auction, ctx.myTeamId, t)}>
+          <BidStatusTag auction={auction} myTeamId={ctx.myTeamId} t={t} />
+          <span className={`font-data text-sm font-semibold tabular-nums text-cz-1 ${isFlashing ? "cz-pulse-flash" : ""}`}>
             {formatNumber(auction.current_price ?? 0)}
           </span>
-          <AuctionStatusLine auction={auction} myTeamId={ctx.myTeamId} t={t} bare className="ms-auto max-w-[7.5rem] truncate" />
-          {/* Højeste bud mod vurderingen, som i den gamle tabel. */}
-          {auction.current_bidder_id ? (
-            <ValueDeltaBadge valueDelta={computeBidValueDelta(auction.current_price, auction.rider)} ns="transfers" as="span" short className="block whitespace-nowrap text-3xs" />
-          ) : null}
         </span>
         <span className="text-right" data-tour={isFirst ? "auctions-countdown" : undefined}>
           <TimeLeft end={auction.calculated_end} status={auction.status} />
@@ -312,7 +338,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
                 title={t("auctions:bid.minBid", { amount: formatNumber(minBid) })}
                 wrapperClassName="contents"
                 feedbackClassName="text-3xs text-cz-danger max-w-[90px] leading-tight"
-                className="w-24 rounded-cz border border-cz-border bg-cz-card px-2 py-1.5 font-mono text-xs text-cz-1 focus:border-cz-accent focus:outline-hidden"
+                className="w-24 rounded-cz border border-cz-border bg-cz-card px-2 py-1 font-mono text-xs text-cz-1 focus:border-cz-accent focus:outline-hidden"
               />
               {/* #4628: rækkeknapper er aldrig guld (T2); guld er bundarkets ene Byd. */}
               <button
@@ -320,7 +346,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
                 onClick={handleBid}
                 disabled={bidStatus === "loading"}
                 {...bidBlock.blockedProps}
-                className={`whitespace-nowrap rounded-cz px-3 py-1.5 text-xs font-semibold transition-colors duration-150
+                className={`whitespace-nowrap rounded-cz px-3 py-1 text-xs font-semibold transition-colors duration-150
                   ${bidStatus === "error" ? "border border-cz-danger/30 bg-cz-danger-bg text-cz-danger" :
                     bidStatus === "success" ? "border border-cz-success/30 bg-cz-success-bg text-cz-success" :
                     "border border-cz-border bg-transparent text-cz-1 hover:border-cz-3"}
@@ -344,8 +370,12 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
               aria-haspopup="dialog"
               data-testid={`auction-proxy-${auction.id}`}
               aria-label={myProxy ? t("auctions:bid.proxy.edit") : undefined}
+              // afv-01: autobud-loftet står i tooltippen og i arket, ikke som
+              // ekstra linje under rækken.
+              title={myProxy ? t("auctions:bid.proxy.display", { amount: formatNumber(myProxy) }) : undefined}
+              data-proxy-limit={myProxy || undefined}
               onClick={() => onOpenSheet(true)}
-              className="whitespace-nowrap rounded-cz px-2 py-1.5 text-xs text-cz-2 transition-colors hover:text-cz-1"
+              className="whitespace-nowrap rounded-cz px-2 py-1 text-xs text-cz-2 transition-colors hover:text-cz-1"
             >
               {myProxy ? t("auctions:bid.proxy.editButton") : t("auctions:bid.proxy.buttonAdd")}
             </button>
@@ -357,7 +387,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
             aria-label={t("auctions:sheet.moreAria", { name: riderName })}
             data-testid={`auction-more-${auction.id}`}
             onClick={() => onOpenSheet(false)}
-            className="ms-auto inline-flex h-8 w-8 flex-none items-center justify-center rounded-cz text-cz-2 transition-colors hover:text-cz-1"
+            className="ms-auto inline-flex h-7 w-8 flex-none items-center justify-center rounded-cz text-cz-2 transition-colors hover:text-cz-1"
           >
             <MoreIcon size={16} aria-hidden="true" />
           </button>
@@ -365,11 +395,6 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
       </div>
       {canBid && !roomBlocked && auction.is_youth && bidRoom.destination && (
         <BidDestinationHint destination={bidRoom.destination} squad={bidRoom.academySquad} t={t} />
-      )}
-      {myProxy && (
-        <p className="text-3xs leading-tight text-cz-success" data-testid={`auction-proxy-status-${auction.id}`}>
-          {t("auctions:bid.proxy.display", { amount: formatNumber(myProxy) })}
-        </p>
       )}
       <BlockedNote id={bidBlock.reasonId} pulseKey={bidBlock.pulseKey} className="max-w-[320px] text-3xs">
         {bidBlock.reason}
@@ -1493,12 +1518,9 @@ function buildAuctionColumns({ t, ctx, isMobile, watchlist, toggleWatchlist, abi
       header: t("auctions:table.rider"),
       sticky: true,
       sortKey: "firstname",
+      // Låst ejer-regel (17/11, gentaget 4/12): navnecellen viser KUN navnet.
+      // Mærker står i Status-kolonnen (computer); status ved buddet (telefon).
       render: (a) => nameCell(a),
-      // Telefon: status (Du fører / Overbudt / Fører: X, som på det gamle kort).
-      // Computer: auktionens mærker.
-      subline: (a) => (isMobile
-        ? <AuctionStatusLine auction={a} myTeamId={ctx.myTeamId} t={t} />
-        : <AuctionBadges auction={a} ctx={ctx} isRecommended={a.id === recommendedAuctionId} t={t} />),
     },
     {
       key: "age",
@@ -1509,6 +1531,18 @@ function buildAuctionColumns({ t, ctx, isMobile, watchlist, toggleWatchlist, abi
       mobilePinned: true,
       mobileOrder: -1,
       render: (a) => <span className="text-xs text-cz-2">{ageForSeason(a.rider?.birthdate, ctx.seasonYear) ?? "—"}</span>,
+    },
+    // afv-02 (ejer 4/12): mærkerne (U25, ungdom, flash, forlænget …) har deres
+    // egen kolonne, som før #9011, så navnecellen og rækken holdes lave.
+    {
+      key: "status",
+      header: t("auctions:table.status"),
+      desktopOnly: true,
+      render: (a) => (
+        <span className="whitespace-nowrap text-3xs uppercase tracking-[.04em] text-cz-3">
+          <AuctionBadges auction={a} ctx={ctx} isRecommended={a.id === recommendedAuctionId} t={t} />
+        </span>
+      ),
     },
     {
       key: "rating",
@@ -1530,7 +1564,8 @@ function buildAuctionColumns({ t, ctx, isMobile, watchlist, toggleWatchlist, abi
     {
       key: "ratingPotential",
       header: `${t("riders:table.rating")} / ${t("auctions:table.potential")}`,
-      mobileHeader: <span className="block text-right">{t("riders:table.rating")}<br />{t("auctions:table.potential")}</span>,
+      // tracking-normal: den bredeste overskrift afgør, om tabellen passer ved 375 px.
+      mobileHeader: <span className="block text-right tracking-normal">{t("riders:table.rating")}<br />{t("auctions:table.potential")}</span>,
       mobileLabel: `${t("riders:table.rating")} / ${t("auctions:table.potential")}`,
       sortKey: "_ovr",
       numeric: true,
@@ -1560,7 +1595,15 @@ function buildAuctionColumns({ t, ctx, isMobile, watchlist, toggleWatchlist, abi
       mobileOnly: true,
       render: (a) => (
         <span className="inline-flex flex-col items-end gap-0.5">
-          <span className={`font-semibold text-cz-1 ${flashingAuctionIds.has(a.id) ? "cz-pulse-flash" : ""}`}>{amount(a.current_price ?? 0)}</span>
+          {/* Navnecellen er kun navnet: Du fører / Overbudt står som farve på
+              buddet (+ tekst for skærmlæsere og i tooltip). */}
+          <span
+            className={`font-semibold ${getAuctionLeaderId(a) === ctx.myTeamId ? "text-cz-success" : isOverbidForMe(a, ctx.myTeamId) ? "text-cz-danger" : "text-cz-1"} ${flashingAuctionIds.has(a.id) ? "cz-pulse-flash" : ""}`}
+            title={bidDetailTitle(a, ctx.myTeamId, t)}
+          >
+            {amount(a.current_price ?? 0)}
+            <BidStatusTag auction={a} myTeamId={ctx.myTeamId} t={t} className="sr-only" />
+          </span>
           <span data-tour={a.id === firstAuctionId ? "auctions-countdown" : undefined}>
             <TimeLeft end={a.calculated_end} status={a.status} />
           </span>
@@ -1664,6 +1707,8 @@ function AuctionsContent(props) {
     <div className={showFeed ? "md:grid md:grid-cols-[minmax(0,1fr)_280px] md:gap-4" : ""}>
       <div className="min-w-0">
         <DataTable
+          // Ejer 4/12 (afv-01): rækkerne må ikke være højere end før.
+          dense
           mobileNameMinClass="min-w-20"
           label={t("page.title")}
           columns={columns}

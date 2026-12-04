@@ -160,7 +160,8 @@ async function frame(page, list, color = "#e11d2a") {
 }
 
 async function capture(browser, base, { width, height, path, load, frames }) {
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: "da-DK" });
+  // Telefon = touch (pointer: coarse), som ejerens Android: skjulte sorteringspile fylder ikke.
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: "da-DK", ...(width < 500 ? { hasTouch: true, isMobile: true } : {}) });
   const page = await context.newPage();
   page.on("console", (m) => { if (m.text().startsWith("MISSING")) console.log(`  ${base === MAIN ? "før" : "efter"}: ${m.text()}`); });
   await page.addInitScript(() => {
@@ -185,6 +186,12 @@ async function capture(browser, base, { width, height, path, load, frames }) {
   await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(800);
   if (load) await load(page).catch((e) => console.log(`  load fejlede: ${e.message.split("\n")[0]}`));
+  if (process.env.ROWS) {
+    const ws = await page.evaluate(() => { const t = document.querySelector("main table"); const tr = t?.querySelector("tbody tr"); return t ? `tabel ${Math.round(t.getBoundingClientRect().width)} i ${Math.round(t.parentElement.getBoundingClientRect().width)}; celler ${[...(tr?.children ?? [])].map((c) => Math.round(c.getBoundingClientRect().width)).join("/")}; padding ${[...(tr?.children ?? [])].map((c) => getComputedStyle(c).paddingLeft).join("/")}; indhold-bredder ${[...(tr?.children ?? [])].map((c) => Math.round(Math.max(0, ...[...c.children].map((e) => e.getBoundingClientRect().width)))).join("/")}; indhold-højder ${[...(tr?.children ?? [])].map((c) => Math.round(Math.max(0, ...[...c.querySelectorAll("*")].map((e) => e.getBoundingClientRect().height)))).join("/")}` : ""; });
+    console.log(`  ${base === MAIN ? "før" : "efter"} bredde: ${ws}`);
+    const hs = await page.evaluate(() => [...document.querySelectorAll("main table tbody tr")].filter((tr) => tr.getBoundingClientRect().height > 0).map((tr) => Math.round(tr.getBoundingClientRect().height)));
+    console.log(`  ${base === MAIN ? "før" : "efter"} rækkehøjder: ${hs.join(", ")}`);
+  }
   await frame(page, frames);
   const buf = await page.screenshot({ fullPage: false });
   await context.close();
@@ -195,6 +202,7 @@ const click = (sel, n = 0) => async (page) => { await page.locator(sel).nth(n).e
 const intoView = (sel) => async (page) => { await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: "center" }), sel); await page.waitForTimeout(300); };
 const D = { width: 1440, height: 900 };
 const P = { width: 390, height: 844 };
+const P375 = { width: 375, height: 812 };
 
 // Hver post: id, titel, hvad der er ændret, anbefaling, og før/efter-opsætning.
 const ITEMS = [
@@ -223,23 +231,23 @@ const ITEMS = [
     change: "Før stod bedste rolle ved OVR-tallet (længere ude i tabellen, her rullet frem). Nu står den igen ved rating, som i rytterdatabasen.",
     rec: "Klar til go (genskaber det, der var der).",
     before: { load: async (page) => { await page.evaluate(() => { const t = document.querySelector("main table"); let el = t?.parentElement; while (el && el.scrollWidth <= el.clientWidth) el = el.parentElement; if (el) el.scrollLeft = 520; }); await page.waitForTimeout(300); }, frames: [{ selector: "main table tbody td:nth-child(11)", label: "OVR + bedste rolle" }] },
-    after: { frames: [{ selector: "table[data-sortable] tbody td:nth-child(4)", label: "Rating + bedste rolle" }] },
+    after: { frames: [{ selector: "col=Rating", label: "Rating + bedste rolle" }] },
   },
   {
     id: "afv-01", size: D, path: "/auctions?tab=all",
-    title: "afv-01: byd-blokken har + Autobud og ··· i rækken",
-    change: "Højeste bud, tid, byd-felt, Byd, + Autobud og ··· står samlet i en fast blok i højre kant. ··· åbner arket med resten.",
-    rec: "Behold. Autobud er ét klik, og budet står altid fremme.",
-    before: { frames: [{ selector: ".auction-bid-cell", label: "Før: byd-kolonne" }] },
-    after: { frames: [{ selector: "table[data-sortable] thead th:last-child || table[data-sortable] tbody td:last-child", label: "Efter: byd-blok" }] },
+    title: "afv-01 (ejer 4/12): lave rækker, buddet på én linje",
+    change: "Rækkehøjde målt i alle rækker: Auktioner 46 px før, 43 px nu. Transfers 61 px før, 45 px nu. Buddet står på én linje med ét kort mærke (Du fører / Overbudt). Føreren, 'x% over/under' og autobud-loftet står i tooltip og i arket (···). Sælger står på én linje.",
+    rec: "Bygget efter ejerens svar: byd-blokken bliver, rækkerne er lavere end før.",
+    before: { frames: [{ selector: ".auction-bid-cell", label: "Før: byd-kolonne, 46 px" }] },
+    after: { frames: [{ selector: "table[data-sortable] tbody tr:nth-child(-n+4) td:last-child", label: "Efter: én linje, 43 px" }] },
   },
   {
     id: "afv-02", size: D, path: "/auctions?tab=all",
-    title: "afv-02: U25-mærket står under navnet",
-    change: "Før havde mærkerne en egen Status-kolonne. Nu står U25 under rytterens navn, som i rytterdatabasen. 'Vinder' er afløst af 'Du fører' i byd-blokken.",
-    rec: "Behold. Sparer en kolonne og læses sammen med navnet.",
-    before: { frames: [{ selector: "main table tbody td:nth-child(3) || main table thead th:nth-child(3)", label: "Status-kolonne" }] },
-    after: { frames: [{ selector: "table[data-sortable] tbody td:nth-child(2)", label: "Mærker under navnet" }] },
+    title: "afv-02 (ejer 4/12): mærker i egen Status-kolonne, navnecellen kun navn",
+    change: "U25 og de andre mærker står i en smal Status-kolonne ved Alder, aldrig i navnecellen (låst regel 17/11). Transfers: 'Dit opslag' er en tone på rækken, og markeringsfeltet har sin egen smalle kolonne på computeren (på telefon vælges opslaget i arket).",
+    rec: "Bygget efter ejerens beslutning.",
+    before: { frames: [{ selector: "col=Status", label: "Status-kolonne" }] },
+    after: { frames: [{ selector: "col=Status", label: "Status-kolonne" }, { selector: "col=Rytter", label: "Kun navnet" }] },
   },
   {
     id: "afv-03", size: P, path: "/transfers?tab=market",
@@ -308,10 +316,18 @@ const ITEMS = [
   {
     id: "afv-13", size: P, path: "/transfers?tab=market",
     title: "afv-13: 'Markér alle' står i tællelinjen",
-    change: "Før: en stor knap over tabellen. Nu: et stille link under tabellen ved 'Viser X af Y'.",
+    change: "Før: en stor knap over tabellen og et felt i hver række. Nu: et stille link under tabellen ved 'Viser X af Y'. Ét opslag vælges i arket (···), så rækken kun viser navnet.",
     rec: "Behold. Bruges sjældent, så det behøver ikke en stor knap.",
     before: { frames: [{ selector: "text=Markér alle", label: "Før: stor knap" }] },
-    after: { load: intoView("[data-testid='market-select-all']"), frames: [{ selector: "[data-testid='market-select-all']", label: "Efter: i tællelinjen" }] },
+    after: { load: intoView("[data-testid='market-select-all']"), frames: [{ selector: "[data-testid='market-select-all']", label: "Efter: i tællelinjen", labelBelow: true }] },
+  },
+  {
+    id: "afv-19", size: P, path: "/transfers?tab=market",
+    title: "afv-19 (ejer 4/12): telefonen vælger ét opslag i arket",
+    change: "Før: et felt foran navnet i hver række. Nu: rækken viser kun navnet; i arket (···) står 'Vælg til prisændring på flere opslag'. 'Dit opslag' er en tone på rækken.",
+    rec: "Bygget efter ejerens regel om, at navnecellen kun viser navnet.",
+    before: { frames: [{ selector: "main input[type=checkbox]#1", label: "Felt i rækken" }] },
+    after: { load: click("[data-own-listing] [data-testid^='market-more-'], [data-own-listing] button[aria-haspopup]"), frames: [{ selector: "[data-testid^='sheet-bulk-select-']", label: "Vælg i arket", labelBelow: true }] },
   },
   {
     id: "afv-14", size: P, path: "/transfers?tab=market",
@@ -331,11 +347,11 @@ const ITEMS = [
   },
   {
     id: "afv-16", size: P, path: "/transfers?tab=market",
-    title: "afv-16 (ny): Værdi er ikke standardkolonne på Transfers-telefon",
-    change: "Før: Værdi var en kolonne. Nu: standard er Rating/Potentiale + Pris (wireframet). Værdi kan vælges i kolonnevalget og står i arket; '3% over' under prisen viser forholdet til værdien.",
-    rec: "Behold wireframet. Vil du have Værdi fremme som standard, bytter den plads med Rating/Potentiale.",
+    title: "afv-16: Transfers-telefon i dag (grundlag for variant A og B)",
+    change: "Rækker 67 px (før 89 px). Navnecellen viser kun navnet; 'Dit opslag' er en tone på rækken, og opslaget vælges i arket (···) eller med 'Markér alle'. Værdi og 'x% over/under' står i arket.",
+    rec: "Ejeren vil have Værdi fremme: vælg variant A eller B.",
     before: { frames: [{ selector: "col=Værdi", label: "Værdi-kolonne" }] },
-    after: { frames: [{ selector: "main table tbody td:nth-child(5)", label: "Pris + afvigelse" }, { selector: "[data-testid='table-title-bar'] button[aria-haspopup]", label: "Kolonnevalg" }] },
+    after: { frames: [{ selector: "main table tbody tr:nth-child(-n+3) td:nth-child(5)", label: "Pris, én linje" }, { selector: "[data-testid='table-title-bar'] button[aria-haspopup]", label: "Kolonnevalg" }] },
   },
   {
     id: "afv-17", size: P, path: "/auctions?tab=all",
@@ -352,6 +368,24 @@ const ITEMS = [
     rec: "Bygget efter ejerens beslutning: en besked giver ingen mening i en auktion.",
     before: { load: intoView("[data-auction-row] input"), frames: [{ selector: "text=Skriv til modparten#1", label: "Besked til sælger" }] },
     after: { load: click("[data-testid^='auction-more-']"), frames: [{ selector: "[data-testid='auction-open-profile']", label: "Ingen besked-knap herunder" }] },
+  },
+  // afv-16-varianter (ejer 4/12: "begge dele inde"). Prototyper: EFTER-siden
+  // tages mod et midlertidigt build med varianten, som ikke committes.
+  {
+    id: "afv-16-a", size: P375, path: "/transfers?tab=market",
+    title: "afv-16 variant A: Værdi under prisen (ingen ny kolonne)",
+    change: "Pris-cellen får en linje mere: prisen fed, under den \"Værdi 700.000\". Rækken bliver ikke højere, fordi Rating/Potentiale allerede står i to linjer. Kun rækker med auto-pris vokser lidt (67 til 73 px). Ingen vandret scroll.",
+    rec: "A. Pris og Værdi står fremme uden scroll, og rækken holder højden.",
+    before: { frames: [{ selector: "col=Værdi", label: "Værdi-kolonne" }] },
+    after: { frames: [{ selector: "main table tbody tr:nth-child(-n+3) td:nth-child(5)", label: "Pris + Værdi" }] },
+  },
+  {
+    id: "afv-16-b", size: P375, path: "/transfers?tab=market",
+    title: "afv-16 variant B: tre standardkolonner, vandret scroll",
+    change: "Navnet står fast til venstre; Rating/Potentiale, Værdi og Pris er standardkolonner. Ved 375 px er der ikke plads til alle tre: Pris og ··· ligger uden for skærmen, til man ruller vandret.",
+    rec: "Værdi får egen kolonne, men prisen (det man køber på) skal rulles frem. Derfor anbefales A.",
+    before: { frames: [{ selector: "col=Værdi", label: "Værdi-kolonne" }] },
+    after: { frames: [{ selector: "main table thead th:nth-child(5) || main table tbody tr:nth-child(-n+3) td:nth-child(5)", label: "Værdi-kolonne" }] },
   },
 ];
 
@@ -383,6 +417,8 @@ const browser = await chromium.launch();
 for (const item of ITEMS) {
   if (only && !only.has(item.id)) continue;
   console.log(item.id);
+  // W375=1: telefon-poster måles ved 375 px (mindste almindelige bredde).
+  if (process.env.W375 && item.size.width < 500) item.size = P375;
   const b = await capture(browser, MAIN, { ...item.size, path: item.path, ...item.before });
   const a = await capture(browser, PR, { ...item.size, path: item.path, ...item.after });
   await compose(browser, item, b, a);

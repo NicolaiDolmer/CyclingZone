@@ -310,6 +310,7 @@
     "offerAria": "Envoyer une offre sur {riderName}",
     "manageAria": "Gérer l'annonce de {riderName}",
     "selectAria": "Sélectionner {riderName} pour la modification groupée des prix",
+    "selectInSheet": "Sélectionner pour modifier le prix de plusieurs annonces",
     "countLine": "Affichage de {shown} annonces sur {total}",
     "ownListing": "Ton annonce",
     "rating": "Note",

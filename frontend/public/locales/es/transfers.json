@@ -310,6 +310,7 @@
     "offerAria": "Enviar oferta por {riderName}",
     "manageAria": "Gestionar el anuncio de {riderName}",
     "selectAria": "Seleccionar a {riderName} para editar precios en bloque",
+    "selectInSheet": "Seleccionar para cambiar el precio de varios anuncios",
     "countLine": "Mostrando {shown} de {total} anuncios",
     "ownListing": "Tu anuncio",
     "rating": "Valoración",

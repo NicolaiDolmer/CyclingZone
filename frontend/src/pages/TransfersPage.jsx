@@ -1043,7 +1043,7 @@ function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onCo
 // #9011 (wireframe 02b punkt 6): rækkens ark. Alle tal om rytteren, så den
 // eneste gold-knap (Send tilbud) og Åbn profil. Egne opslag: redigér/fjern.
 // Auto-accept (#8016): købekortet.
-function MarketListingSheet({ listing, myTeamId, seasonYear, scouting, onClose, onOffer, onRemove, onUpdatePrice, onStartAuction }) {
+function MarketListingSheet({ listing, myTeamId, seasonYear, scouting, onClose, onOffer, onRemove, onUpdatePrice, onStartAuction, selected = false, onToggleSelect }) {
   const { t } = useTranslation("transfers");
   const { t: tRider } = useTranslation("rider");
   const rider = listing.rider;
@@ -1075,6 +1075,20 @@ function MarketListingSheet({ listing, myTeamId, seasonYear, scouting, onClose, 
             </SheetFact>
           )}
         </dl>
+        {isOwn && onToggleSelect && (
+          // Telefonen har ingen markeringskolonne: opslaget vælges til
+          // fælles prisændring her.
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-cz-2">
+            <input
+              type="checkbox"
+              data-testid={`sheet-bulk-select-${listing.id}`}
+              checked={selected}
+              onChange={onToggleSelect}
+              className="h-[18px] w-[18px] flex-none cursor-pointer accent-cz-accent"
+            />
+            {t("marketRow.selectInSheet")}
+          </label>
+        )}
         {isOwn ? (
           <OwnListingActions listing={listing} riderName={riderName} onRemove={onRemove} onUpdatePrice={onUpdatePrice} />
         ) : onStartAuction && Number(listing.auto_accept_price) > 0 ? (
@@ -1618,6 +1632,22 @@ export default function TransfersPage() {
   const sheetListing = sheetListingId ? listings.find((l) => l.id === sheetListingId) ?? null : null;
   const marketRiderName = (l) => (l.rider ? `${l.rider.firstname} ${l.rider.lastname}` : t("transferCard.ridersForSale"));
   const marketColumns = [
+    // Låst ejer-regel (17/11, gentaget 4/12): navnecellen viser KUN navnet.
+    // #2451-markeringen har sin egen smalle kolonne, og kun når egne opslag
+    // er i listen; "Dit opslag" er rækkens tone (rowProps) + tekst for
+    // skærmlæsere her.
+    ...(myVisibleListings.length > 0 ? [{
+      key: "select",
+      header: <span className="sr-only">{t("marketRow.ownListing")}</span>,
+      mobileLabel: t("marketRow.ownListing"),
+      compact: true,
+      // Ejer 4/12: telefonen har ikke plads til en ekstra kolonne (··· blev
+      // klippet ved 390 px). Der vælges opslag i arket og via "Markér alle".
+      desktopOnly: true,
+      render: (l) => (l.seller?.id === myTeamId
+        ? <span className="inline-flex items-center">{listingSelectBox(l)}<span className="sr-only">{t("marketRow.ownListing")}</span></span>
+        : null),
+    }] : []),
     {
       key: "nation",
       header: <span className="sr-only">{t("marketRow.nation")}</span>,
@@ -1632,19 +1662,13 @@ export default function TransfersPage() {
       sticky: true,
       sortKey: "rider",
       render: (l) => marketNameCell(l),
-      // Telefon: markeringsfeltet står i underlinjen ved "Dit opslag", så
-      // rytterens fulde navn har hele cellens bredde (ejer 4/12).
-      subline: (l) => (l.seller?.id === myTeamId
-        ? (isMobile
-          ? <span className="inline-flex items-center gap-1.5">{listingSelectBox(l)}{t("marketRow.ownListing")}</span>
-          : t("marketRow.ownListing"))
-        : null),
     },
     {
       key: "seller",
       header: t("marketRow.seller"),
       sortKey: "seller",
-      render: (l) => <TeamCell team={l.seller} freeLabel="—" stopPropagation />,
+      // Ejer 4/12 (afv-01): én linje, så rækken holder højden.
+      render: (l) => <span className="whitespace-nowrap"><TeamCell team={l.seller} freeLabel="—" stopPropagation /></span>,
     },
     {
       key: "age",
@@ -1684,10 +1708,14 @@ export default function TransfersPage() {
     {
       key: "ratingPotential",
       header: `${t("marketRow.rating")} / ${tRider("header.potential")}`,
-      mobileHeader: <span className="block text-right">{t("marketRow.rating")}<br />{tRider("header.potential")}</span>,
+      // tracking-normal: "POTENTIALE" er den bredeste overskrift og afgør, om
+      // tabellen passer ved 375 px (målt).
+      mobileHeader: <span className="block text-right tracking-normal">{t("marketRow.rating")}<br />{tRider("header.potential")}</span>,
       mobileLabel: `${t("marketRow.rating")} / ${tRider("header.potential")}`,
       sortKey: "rating",
       numeric: true,
+      // Ét kort tal-par: halv gutter, så tabellen passer ved 375 px.
+      compact: true,
       mobileOnly: true,
       render: (l) => <RatingPotentialStack rider={l.rider} scouting={scouting} />,
     },
@@ -1713,15 +1741,10 @@ export default function TransfersPage() {
       numeric: true,
       render: (l) => (
         <span className="inline-flex flex-col items-end">
-          <span className="font-semibold text-cz-1">{formatNumber(l.asking_price)}</span>
-          {/* #3191: udbudspris vs. vurdering (samme indikator som Auktioner). */}
-          <ValueDeltaBadge
-            valueDelta={computeBidValueDelta(l.asking_price, l.rider)}
-            ns="transfers"
-            as="span"
-            short={isMobile}
-            className="whitespace-nowrap text-3xs"
-          />
+          {/* Ejer 4/12 (afv-01): én linje pr. række. "x% over/under" (#3191)
+              står i tooltip og i arket ved Værdi. */}
+          <span className="font-semibold text-cz-1" title={priceDeltaTitle(l)}>{formatNumber(l.asking_price)}</span>
+          {isMobile && l.seller?.id === myTeamId && <span className="sr-only">{t("marketRow.ownListing")}</span>}
           {/* Ejer 4/12: auto-accept skal kunne ses, når man vil købe. På
               computer har den egen kolonne (#9162); telefonen beholder den
               under prisen, så den ses uden at vælge kolonnen. */}
@@ -1792,13 +1815,9 @@ export default function TransfersPage() {
   ];
 
   function marketNameCell(l) {
-    const isOwn = l.seller?.id === myTeamId;
     const rider = l.rider;
     return (
       <>
-        {/* #2451: egne opslag kan markeres til bulk-prisredigering. Telefon:
-            feltet står i underlinjen (se navnekolonnens subline). */}
-        {isOwn && !isMobile && listingSelectBox(l)}
         <RiderNameCell
           id={rider?.id}
           firstname={rider?.firstname}
@@ -1809,6 +1828,11 @@ export default function TransfersPage() {
         />
       </>
     );
+  }
+
+  function priceDeltaTitle(l) {
+    const delta = computeBidValueDelta(l.asking_price, l.rider);
+    return delta ? t(`valueDelta.${delta.direction}`, { pct: delta.pct }) : undefined;
   }
 
   function listingSelectBox(l) {
@@ -2125,12 +2149,16 @@ export default function TransfersPage() {
                   Titellinjen bærer listevalg, søg, filtre og kolonner; telefonen
                   har chip-rækken (Filtre N, aktive filtre, Gemte filtre sidst). */}
               <DataTable
+                // Ejer 4/12 (afv-01): lave rækker, som før.
+                dense
                 mobileNameMinClass="min-w-20"
                 label={t("modes.market")}
                 columns={marketColumns}
                 rows={filteredListings}
                 rowKey={(l) => l.id}
-                rowProps={(l) => (selectedListingIds.has(l.id) ? { className: "bg-cz-subtle" } : null)}
+                rowProps={(l) => (selectedListingIds.has(l.id)
+                  ? { className: "bg-cz-subtle" }
+                  : l.seller?.id === myTeamId ? { className: "bg-cz-accent/5", "data-own-listing": "" } : null)}
                 sort={marketSort}
                 sortDir={marketSortDir}
                 onSort={handleMarketSort}
@@ -2240,6 +2268,8 @@ export default function TransfersPage() {
                   onRemove={handleRemoveListing}
                   onStartAuction={autoAccept ? (...args) => { setSheetListingId(null); return openAutoAuction(...args); } : undefined}
                   onUpdatePrice={handleUpdateListingPrice}
+                  selected={selectedListingIds.has(sheetListing.id)}
+                  onToggleSelect={() => toggleListingSelection(sheetListing.id)}
                 />
               )}
             </div>

@@ -75,16 +75,27 @@ export function PotentialCell({ rider, scouting, compact = false }: { rider: Rid
     // Telefon (#9011): 44 px høj trykflade; Scout-knappen er smal (px-1.5), og
     // den kompakte lup får sin bredde via ::after i stedet for min-w, så
     // tabellen kan holde ··· inden for rammen ved 390 px.
-    <span className="contents [@media(max-width:640px),(pointer:coarse)]:[&_button]:min-h-11 [@media(max-width:640px)]:[&_button]:px-1.5 [@media(max-width:640px),(pointer:coarse)]:[&_button:not([data-potential-value]):not([data-compact])]:min-w-11">
-      <ScoutablePotentiale rider={rider} scouting={scouting} showScout compactRescout={compact} />
-    </span>
+    compact ? (
+      // Ejer 4/12 (lave rækker): telefonens stablede celle. Knappen er synligt
+      // lav (24 px); trykfladen er stadig 44 px via et usynligt ::after, som den
+      // kompakte lup allerede bruger i bredden (MOBILE_TASTE: 44 × 44 trykflade).
+      <span className="contents [&_button]:relative [&_button]:min-h-6 [&_button]:px-1.5 [&_button]:after:absolute [&_button]:after:-inset-y-2.5 [&_button]:after:content-[''] [&_button:not([data-compact])]:after:inset-x-0 [&_button:not([data-potential-value]):not([data-compact])]:min-w-11">
+        <ScoutablePotentiale rider={rider} scouting={scouting} showScout compactRescout />
+      </span>
+    ) : (
+      <span className="contents [@media(max-width:640px),(pointer:coarse)]:[&_button]:min-h-11 [@media(max-width:640px)]:[&_button]:px-1.5 [@media(max-width:640px),(pointer:coarse)]:[&_button:not([data-potential-value]):not([data-compact])]:min-w-11">
+        <ScoutablePotentiale rider={rider} scouting={scouting} showScout compactRescout={false} />
+      </span>
+    )
   );
 }
 
 // Telefon: rating og potentiale i én kolonne (wireframe 02b/02c punkt 3).
 export function RatingPotentialStack({ rider, scouting }: { rider: Rider | null | undefined; scouting: Scouting }) {
   return (
-    <span className="inline-flex flex-col items-end gap-1">
+    // Ejer 4/12 bad om side om side "hvis det kan lade sig gøre": målt ved 375
+    // og 390 px skubber det Pris og ··· ud af rammen, så de står stablet.
+    <span className="inline-flex flex-col items-end gap-0.5">
       <RatingPlate rider={rider} />
       <span className="text-xs text-cz-2">
         <PotentialCell rider={rider} scouting={scouting} compact />
