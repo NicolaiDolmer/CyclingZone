@@ -78,7 +78,7 @@
     "nextDays": "Más precisa tras {days} días más de entrenamiento o carrera.",
     "bandTip": "Potencial {value} (estimación: {lo}-{hi})",
     "bandTipSingle": "Potencial {value}",
-    "sharperDays": "Se afina tras {days} días más.",
+    "sharperDays": "Se afina tras {days, plural, one {# día más de entrenamiento o carrera} other {# días más de entrenamiento o carrera}}.",
     "tooltip": "Los días de entrenamiento y carrera registrados en tu equipo afinan la previsión. Los días naturales por sí solos no cuentan. Mejores entrenadores e instalaciones aceleran el aprendizaje sin cambiar su talento.",
     "report": {
       "title": "Pronóstico de la academia",
