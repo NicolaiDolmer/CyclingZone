@@ -1878,11 +1878,8 @@
     },
     "vision": {
       "cardTitle": "Club vision",
-      "meta": "{seasons, plural, one {1-season plan} other {#-season plan}}",
       "seasonLabel": "Season {season}",
       "currentSeasonLabel": "Season {season} · You are here",
-      "progress": "{done} of {total} milestones reached",
-      "countsAt": "Reach it by the end of season {season}. If you get there earlier, it counts at the end of that season.",
       "milestoneProgress": "{current} of {target}",
       "helpLink": "How milestones count",
       "milestoneAchieved": "Achieved",
@@ -1896,7 +1893,15 @@
         "promotionPush": "Promotion push",
         "monumentPodium": "Monument podium",
         "clubRankingTop30": "Top 30 club ranking"
-      }
+      },
+      "metaRange": "Season {start} to {end}",
+      "metaSingle": "Season {season}",
+      "completedRange": "Seasons {start} to {end}: {done} of {total} milestones reached",
+      "completedSingle": "Season {season}: {done} of {total} milestones reached",
+      "hereNoMilestone": "No milestone this season",
+      "noUpcoming": "No new milestones yet. The board sets new ones at the annual meeting.",
+      "mustHold": "Must hold in season {season}",
+      "longTrack": "The vision is the long track. The board plan only covers this season."
     },
     "board": {
       "cardTitle": "The board",

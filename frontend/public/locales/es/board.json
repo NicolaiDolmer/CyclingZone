@@ -1878,10 +1878,8 @@
     },
     "vision": {
       "cardTitle": "Visión del club",
-      "meta": "{seasons, plural, one {Plan de 1 temporada} other {Plan de # temporadas}}",
       "seasonLabel": "Temporada {season}",
       "currentSeasonLabel": "Temporada {season} · Estás aquí",
-      "countsAt": "Alcánzalo como muy tarde al final de la temporada {season}. Si llegas antes, cuenta al final de esa temporada.",
       "milestoneProgress": "{current} de {target}",
       "helpLink": "Cómo cuentan los hitos",
       "milestoneAchieved": "Conseguido",
@@ -1896,7 +1894,14 @@
         "monumentPodium": "Podio en un Monument",
         "clubRankingTop30": "Top 30 del ranking de clubes"
       },
-      "progress": "{done} de {total} hitos alcanzados"
+      "metaRange": "Temporada {start} a {end}",
+      "metaSingle": "Temporada {season}",
+      "completedRange": "Temporadas {start} a {end}: {done} de {total} hitos logrados",
+      "completedSingle": "Temporada {season}: {done} de {total} hitos logrados",
+      "hereNoMilestone": "Sin hito esta temporada",
+      "noUpcoming": "Aún no hay hitos nuevos. La junta fija nuevos en la reunión anual.",
+      "mustHold": "Debe cumplirse en la temporada {season}",
+      "longTrack": "La visión es el camino largo. El plan de la junta solo cubre esta temporada."
     },
     "board": {
       "cardTitle": "La directiva",

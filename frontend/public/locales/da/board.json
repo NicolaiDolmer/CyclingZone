@@ -1878,11 +1878,8 @@
     },
     "vision": {
       "cardTitle": "Klubvision",
-      "meta": "{seasons, plural, one {Plan over 1 sæson} other {Plan over # sæsoner}}",
       "seasonLabel": "Sæson {season}",
       "currentSeasonLabel": "Sæson {season} · Du er her",
-      "progress": "{done} af {total} milepæle nået",
-      "countsAt": "Nå det senest ved udgangen af sæson {season}. Når du det før, tæller det ved udgangen af den sæson.",
       "milestoneProgress": "{current} af {target}",
       "helpLink": "Sådan tæller milepæle",
       "milestoneAchieved": "Nået",
@@ -1896,7 +1893,15 @@
         "promotionPush": "Oprykningsforsøg",
         "monumentPodium": "Monument-podie",
         "clubRankingTop30": "Top 30 på klubranglisten"
-      }
+      },
+      "metaRange": "Sæson {start} til {end}",
+      "metaSingle": "Sæson {season}",
+      "completedRange": "Sæson {start} til {end}: {done} af {total} milepæle nået",
+      "completedSingle": "Sæson {season}: {done} af {total} milepæle nået",
+      "hereNoMilestone": "Ingen milepæl i denne sæson",
+      "noUpcoming": "Ingen nye milepæle endnu. Bestyrelsen sætter nye på årsmødet.",
+      "mustHold": "Skal holde i sæson {season}",
+      "longTrack": "Visionen er det lange spor. Bestyrelsesplanen gælder kun denne sæson."
     },
     "board": {
       "cardTitle": "Bestyrelsen",

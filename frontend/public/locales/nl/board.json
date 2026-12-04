@@ -1878,10 +1878,8 @@
     },
     "vision": {
       "cardTitle": "Clubvisie",
-      "meta": "{seasons, plural, one {plan van 1 seizoen} other {plan van # seizoenen}}",
       "seasonLabel": "Seizoen {season}",
       "currentSeasonLabel": "Seizoen {season} · Je bent hier",
-      "countsAt": "Haal hem uiterlijk aan het eind van seizoen {season}. Haal je hem eerder, dan telt hij aan het eind van dat seizoen.",
       "milestoneProgress": "{current} van {target}",
       "helpLink": "Hoe mijlpalen meetellen",
       "milestoneAchieved": "Gehaald",
@@ -1896,7 +1894,14 @@
         "monumentPodium": "Monument-podium",
         "clubRankingTop30": "Top 30 van de clubranglijst"
       },
-      "progress": "{done} van {total} mijlpalen gehaald"
+      "metaRange": "Seizoen {start} tot {end}",
+      "metaSingle": "Seizoen {season}",
+      "completedRange": "Seizoenen {start} tot {end}: {done} van {total} mijlpalen gehaald",
+      "completedSingle": "Seizoen {season}: {done} van {total} mijlpalen gehaald",
+      "hereNoMilestone": "Geen mijlpaal dit seizoen",
+      "noUpcoming": "Nog geen nieuwe mijlpalen. Het bestuur stelt nieuwe vast op de jaarvergadering.",
+      "mustHold": "Moet standhouden in seizoen {season}",
+      "longTrack": "De visie is het lange spoor. Het bestuursplan geldt alleen voor dit seizoen."
     },
     "board": {
       "cardTitle": "Het bestuur",

@@ -1138,6 +1138,8 @@ export async function buildBoardRoomPayload({
     vision = {
       startSeason: mandateRow?.season_number ?? (targetSeasons.length ? Math.min(...targetSeasons) : null),
       endSeason: targetSeasons.length ? Math.max(...targetSeasons) : null,
+      // #7928 (F6) · Tidslinjens "Du er her" er den nuværende sæson, ikke mandatets.
+      currentSeason: currentSeasonNumber != null && Number.isFinite(Number(currentSeasonNumber)) ? Number(currentSeasonNumber) : null,
       // #4557 (1/9-tillæg) · ren nøgle-afledning, INTET indhold her — frontend
       // forfatter oversættelserne (`vision.title.<dnaKey>`/`.default`).
       titleKey: `vision.title.${dnaKey ?? "default"}`,
