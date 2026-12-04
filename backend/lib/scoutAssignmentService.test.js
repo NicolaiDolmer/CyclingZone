@@ -10,6 +10,7 @@ process.env.SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || "test-ser
 
 const {
   getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScoutHistory, loadTeamScoutHistory,
+  loadReportScout,
   loadReportScoutsForRiders,
 } = await import("./scoutAssignmentService.js");
 const { DEFAULT_SCOUT, SCOUT_JOB_CONFIG } = await import("./scoutEngine.js");
@@ -1043,6 +1044,18 @@ test("#3854 loadReportScoutsForRiders: tændt → spejderen bag seneste kig, ell
   assert.equal(scoutFor("rider-a").id, "staff-weak"); // seneste kig var den svage
   assert.equal(scoutFor("rider-b").id, "staff-strong"); // standardspejderen → stærkeste
   assert.equal(scoutFor("rider-c").id, "staff-strong"); // andet holds kig tæller ikke
+});
+
+test("#3854 loadReportScoutsForRiders: egne ryttere → altid holdets stærkeste (ejer 4/12, valg A)", async () => {
+  const { scoutFor } = await loadReportScoutsForRiders("team-1", ["rider-a", "rider-b"], reportScoutFixture("on"));
+  assert.equal(scoutFor("rider-a", { own: true }).id, "staff-strong"); // seneste kig var den svage, men rytteren er vores
+  assert.equal(scoutFor("rider-a", { own: false }).id, "staff-weak"); // andres rytter følger kigget
+  assert.equal(scoutFor("rider-b", { own: true }).id, "staff-strong");
+});
+
+test("#3854 loadReportScout: own-flaget sendes videre", async () => {
+  assert.equal((await loadReportScout("team-1", "rider-a", reportScoutFixture("on"), { own: true })).id, "staff-strong");
+  assert.equal((await loadReportScout("team-1", "rider-a", reportScoutFixture("on"))).id, "staff-weak");
 });
 
 test("#3854 loadReportScoutsForRiders: slukket → holdets stærkeste for alle (uændret)", async () => {

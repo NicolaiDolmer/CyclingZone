@@ -250,7 +250,7 @@ import { withEventPlaces } from "../lib/raceTimeline.js"; // #6350
 import { meanPhysiology, BENCHMARK_FIELDS } from "../lib/physiologyBenchmark.js";
 import { SCOUTING_CONFIG, deriveScoutState, canScout, buildScoutEstimate, estimatePotentialRange } from "../lib/scouting.js";
 import { isScoutPerStaffEnabled } from "../lib/scoutPerStaffFlag.js"; // #3854
-import { getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScout, loadReportScout, loadReportScoutsForRiders, loadScoutHistory } from "../lib/scoutAssignmentService.js";
+import { getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScout, loadReportScoutsForRiders, loadScoutHistory } from "../lib/scoutAssignmentService.js";
 import { recordScoutLooks, loadEstimateDevelopmentXp } from "../lib/potentialEstimateWriter.js"; // #7685, #6110 F1
 import { trainingProgressView } from "../lib/trainingProgressView.js"; // #2578 + #6110 taendingsliste pkt. 2
 import {
@@ -2597,7 +2597,8 @@ router.post("/scouting/estimates", requireAuth, presencePulseLimiter, async (req
         continue;
       }
       const level = state.levels[rider.id] ?? 0;
-      const scout = reportScouts.scoutFor(rider.id);
+      // #3854 (ejer 4/12, valg A): egne ryttere vurderes altid af den stærkeste spejder.
+      const scout = reportScouts.scoutFor(rider.id, { own: rider.team_id != null && rider.team_id === req.team.id });
       const estimate = buildScoutEstimate(rider, level, req.team.id, SCOUTING_CONFIG, currentYear, scout);
       // #2454/#3746: potentiel prognose for rytterens EGEN rolle, i rating-point
       // og som bånd. Beregnes med præcis samme funktion som Scouting-fanens kort
@@ -2920,9 +2921,9 @@ router.post("/scouting/:riderId", requireAuth, marketWriteLimiter, async (req, r
 router.get("/riders/:id/scouting-report", requireAuth, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   try {
-    const [{ state }, scout, { data: rider, error }] = await Promise.all([
+    const [{ state }, reportScouts, { data: rider, error }] = await Promise.all([
       loadScoutState(req.team.id),
-      loadReportScout(req.team.id, req.params.id, supabase), // #3854 A2
+      loadReportScoutsForRiders(req.team.id, [req.params.id], supabase), // #3854 A2
       supabase
         .from("riders")
         // #3345: valuation_type med — predictBaseValue nedenfor læser den FØR
@@ -2935,6 +2936,10 @@ router.get("/riders/:id/scouting-report", requireAuth, async (req, res) => {
     if (error) throw new Error(error.message);
     if (!rider) return res.status(404).json({ error: "Rider not found" });
 
+    const own = rider.team_id != null && rider.team_id === req.team.id;
+    // #3854 (ejer 4/12, valg A): egne ryttere vurderes altid af den stærkeste spejder;
+    // andres ryttere af spejderen bag seneste kig (kun med kontakten tændt).
+    const scout = reportScouts.scoutFor(rider.id, { own });
     const scoutMeta = {
       isDefault: scout.isDefault !== false,
       name: scout.isDefault === false ? scout.name : null,
@@ -2944,7 +2949,6 @@ router.get("/riders/:id/scouting-report", requireAuth, async (req, res) => {
     };
     const generatedAt = new Date().toISOString();
 
-    const own = rider.team_id != null && rider.team_id === req.team.id;
     const level = own ? state.maxLevel : (state.levels[rider.id] ?? 0);
     if (await isPotentialEstimateOn(req)) {
       return res.json(await withFormerRiderDecay(supabase, req.team.id, rider, own, await buildScoutingReportFromView(supabase, { // #7455
