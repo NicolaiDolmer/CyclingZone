@@ -38,6 +38,17 @@ const PER_STAFF_SCOUTS = Object.freeze([
 function perStaffPreview() {
   try { return globalThis.localStorage?.getItem("cz_preview_scout_per_staff") === "1"; } catch { return false; }
 }
+// Samme to hyrede spejdere med kontakten SLUKKET (værdien "0"): backend giver da
+// den stærkeste hyrede spejder og dens kapacitet (85 → 2), ikke default-spejderen.
+function hiredOffPreview() {
+  try { return globalThis.localStorage?.getItem("cz_preview_scout_per_staff") === "0"; } catch { return false; }
+}
+function offScout() {
+  return hiredOffPreview() ? { ...PER_STAFF_SCOUTS[0] } : { ...DEFAULT_SCOUT };
+}
+function offCapacity() {
+  return hiredOffPreview() ? PER_STAFF_SCOUTS[0].capacity : CAPACITY;
+}
 function perStaffScouts() {
   // Opgaver uden spejder ligger hos den stærkeste (som backend).
   return PER_STAFF_SCOUTS.map((scout) => ({
@@ -168,11 +179,11 @@ function centralPayload() {
   }
   return {
     teamId: TEST_TEAM.id,
-    scout: { ...DEFAULT_SCOUT },
+    scout: offScout(),
     active: state.active,
     completed: state.completed,
     teamHistory: teamHistoryPayload(),
-    capacity: CAPACITY,
+    capacity: offCapacity(),
     jobConfig: { ...JOB_CONFIG },
   };
 }
@@ -181,7 +192,7 @@ function startAssignment(body) {
   // Spejler canStartAssignment-guarden (kapacitet før alt andet) med samme
   // fejl-nøgle som frontendens error.capacity-oversættelse forventer.
   const perStaffScout = perStaffPreview() ? pickPerStaffScout() : null;
-  if (perStaffPreview() ? !perStaffScout : state.active.length >= CAPACITY) {
+  if (perStaffPreview() ? !perStaffScout : state.active.length >= offCapacity()) {
     return { status: 409, body: { ok: false, error: "capacity" } };
   }
 
@@ -261,10 +272,10 @@ export function scoutingMockRoute(method, pathname, body) {
         teamId: TEST_TEAM.id,
         scoutSystemEnabled: true,
         jobModel: {
-          scout: { ...DEFAULT_SCOUT },
+          scout: offScout(),
           active: state.active,
           completed: state.completed,
-          capacity: CAPACITY,
+          capacity: offCapacity(),
           jobConfig: { ...JOB_CONFIG },
         },
       },
