@@ -114,8 +114,19 @@ const ZONES = {
 // `tight: "matrix"` er evne-matrixens eget trin, px-0.5 (2+2 = 4 px mellem to
 // tal-brikker). Brikken (AbilityValue) har sin egen farve, så luften behøver
 // ikke adskille dem. Yderste kolonne beholder kant-luften fra #4982.
+// Ejer 4/12 (billede af Mit hold): overskriften skal stå lige over sin brik.
+// Højrestillet tekst flugtede kun højre kant, og en 3-bogstavs overskrift er
+// smallere end brikken, så midterne stod forskudt. Matrix-kolonnen centrerer
+// derfor både overskrift og brik, så midte = midte.
+function align(numeric, tight) {
+  if (tight === "matrix") return "text-center";
+  return numeric ? "text-right" : "text-left";
+}
+
 function gutter(compact, tight) {
-  if (tight === "matrix") return "px-0.5 last:pr-2";
+  // `w-px`: kolonnen krymper til brikken, så en bred tabel (Mit hold) giver
+  // den ekstra bredde til navnet i stedet for at sprede brikkerne ud.
+  if (tight === "matrix") return "w-px px-0.5 last:pr-2";
   if (tight) return "px-1 last:pr-2";
   return compact ? "px-2" : "px-4";
 }
@@ -134,7 +145,7 @@ function gutter(compact, tight) {
 export function thClass({ numeric = false, sticky = false, compact = false, tight = false, dense = false, stickyHeader = true, wrap = false } = {}) {
   const base =
     `${wrap ? "wrap-break-word" : "whitespace-nowrap"} bg-cz-card ${gutter(compact, tight)} ${dense ? "py-2" : "py-3"} font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3 ${SENTENCE_CASE} ${stickyHeader ? "sticky top-0 z-table-head" : ""}`;
-  return [base, numeric ? "text-right" : "text-left", sticky ? STICKY : ""]
+  return [base, align(numeric, tight), sticky ? STICKY : ""]
     .filter(Boolean)
     .join(" ");
 }
@@ -151,7 +162,8 @@ export function tdClass({ numeric = false, sticky = false, zone = null, edgeTop 
   const bg = z ? (sticky ? z.stickyCell : z.cell) : sticky ? "bg-cz-card group-hover:bg-cz-subtle" : "";
   return [
     `${gutter(compact, tight)} ${dense ? "py-[7px]" : "py-[13px]"} text-sm text-cz-1`,
-    numeric ? "text-right font-data tabular-nums" : "text-left",
+    align(numeric, tight),
+    numeric ? "font-data tabular-nums" : "",
     sticky ? `${STICKY} z-table-col` : "",
     bg,
     ...rules,
