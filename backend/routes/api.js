@@ -533,7 +533,7 @@ import {
   buildRaceResultsFromPending,
   rederiveSeasonRacePoints,
 } from "../lib/raceResultsEngine.js";
-import { getResultWebhooksAndLabel, sendWebhook } from "../lib/discordNotifier.js";
+import { getResultWebhooksAndLabel, sendWebhook, sendOpsWebhookNoMention } from "../lib/discordNotifier.js";
 import { getRaceEngineStatus, runAdminSimulateRace, runAdminSimulateStage, buildRaceSimEmbed } from "../lib/adminSimulateRace.js";
 import { ensureSeasonStandings as ensureSeasonStandingsShared } from "../lib/seasonStandingsBootstrap.js";
 import { generateRaceStageProfiles, toStageProfileRow } from "../lib/raceStageProfileGenerator.js";
@@ -1147,7 +1147,7 @@ router.post("/email/unsubscribe", (req, res) => handleEmailUnsubscribe({ req, re
 // /billing/alunta-webhook. Se backend/lib/resendWebhook.js for signatur-,
 // replay- og idempotens-kontrakten.
 router.post("/email/resend-webhook", (req, res) =>
-  handleResendWebhook({ req, res, supabase, sendWebhookFn: sendWebhook, getOpsWebhookFn: getOpsWebhook })
+  handleResendWebhook({ req, res, supabase, sendWebhookFn: sendOpsWebhookNoMention, getOpsWebhookFn: getOpsWebhook })
 );
 
 // Lightweight admin-check til endpoints der betjener BÅDE admin og ikke-admin

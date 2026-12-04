@@ -8,7 +8,8 @@ name: Race truth guard
 #   SUPABASE_SERVICE_KEY. Ingen nye løbende udgifter: GitHub Actions på cron.
 # - Ved fund: én kommentar pr. kørsel på det faste tracking-issue (repo-
 #   variablen RACE_TRUTH_TRACKING_ISSUE, ejeren/PC1 opretter issuet) og én
-#   besked til #ops (secret DISCORD_OPS_WEBHOOK_URL). Ingen navne, tider eller
+#   besked til #ops (secret DISCORD_OPS_WEBHOOK_URL; #9031 ejer 4/12: forkerte
+#   resultater rammer spillerne og pinger ejeren). Ingen navne, tider eller
 #   rytter-id'er i den offentlige kommentar eller loggen.
 # - Fail-soft: vagten kører adskilt fra motoren og returnerer altid 0; den kan
 #   aldrig stoppe et løb.
@@ -114,6 +115,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           DISCORD_OPS_WEBHOOK_URL: ${{ secrets.DISCORD_OPS_WEBHOOK_URL }}
+          DISCORD_OPS_MENTION: ${{ secrets.DISCORD_OPS_MENTION }}
           RACE_TRUTH_TRACKING_ISSUE: ${{ vars.RACE_TRUTH_TRACKING_ISSUE }}
           RACE_TRUTH_LOOKBACK_HOURS: ${{ github.event.inputs.lookback_hours }}
           RACE_TRUTH_DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}

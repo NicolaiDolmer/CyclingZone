@@ -13,6 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      issues: write   # digest-kommentar (#9031)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -36,15 +37,11 @@ jobs:
         run: node scripts/driftMonitor.js
         working-directory: backend
 
-      - name: Notify Discord on failure
+      - name: Collect failure in digest issue (no Discord ping, #9031)
         if: failure()
         env:
-          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          if [ -z "$DISCORD_WEBHOOK" ]; then
-            echo "::warning::DISCORD_WEBHOOK is not configured; skipped failure notification."
-            exit 0
-          fi
-          curl -X POST -H "Content-Type: application/json" \
-            -d '{"content": "⚠️ **Drift Monitor failed in CyclingZone**\nDet kan være reel data-drift ELLER monitor-infra. Tjek GitHub Action logs først: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}' \
-            "$DISCORD_WEBHOOK"
+          BODY=$(printf '%s\n' '<!-- owner-alert-digest -->' "**drift-monitor** · Loop A Drift Monitor fejlede" '' "Kan være reel data-drift ELLER monitor-infra. Tjek logs først: $RUN_URL")
+          gh issue comment 9056 --repo "$GITHUB_REPOSITORY" --body "$BODY" || echo "::warning::Digest-kommentar kunne ikke skrives."
