@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { useTranslation } from "react-i18next";
 import RiderFilters, { DEFAULT_FILTERS } from "../components/RiderFilters";
 import { fetchRidersPage } from "../lib/useRiderFilters";
+import { EMPTY_HIDDEN_RIDER_SCOPE, HIDDEN_RIDER_ID_CAP, isAdminProfile, loadAdminHiddenRiderScope } from "../lib/riderDbScope.ts";
+import { useUserProfile } from "../lib/userProfile.jsx";
 import { ABILITY_STATS as STATS } from "../lib/abilities";
 import {
   filtersToSearchParams,
@@ -72,6 +74,18 @@ const API = import.meta.env.VITE_API_URL;
 // #8 — filtre persisteres i URL (primær) + sessionStorage (fallback) så de
 // overlever navigation til rytter-detalje og tilbage.
 const FILTER_DEFAULTS = { ...DEFAULT_FILTERS, page: 1 };
+
+// #9065: på telefon sorteres efter Rating som standard (computer beholder
+// Værdi). Afgøres én gang ved mount, så URL'ens udeladte standardværdier ikke
+// skifter betydning, hvis vinduet krydser 640px undervejs.
+const MOBILE_SORT_QUERY = "(max-width: 640px)";
+export function filterDefaultsForViewport(isMobile) {
+  return isMobile ? { ...FILTER_DEFAULTS, sort: "rating", sort_dir: "desc" } : FILTER_DEFAULTS;
+}
+function initialFilterDefaults() {
+  const mobile = typeof window !== "undefined" && Boolean(window.matchMedia?.(MOBILE_SORT_QUERY).matches);
+  return filterDefaultsForViewport(mobile);
+}
 
 function ReputationValue({ rider, enabled, t }) {
   const value = riderReputationValue(rider, enabled);
@@ -238,8 +252,17 @@ export default function RidersPage() {
   const [watchlist, setWatchlist] = useState(new Set());
   const [activeAuctionRiders, setActiveAuctionRiders] = useState(new Set());
   const [userId, setUserId] = useState(null);
+  // #9118: admin ser spillerens rytterliste. Rollen kommer fra den delte
+  // brugerprofil, så spillere hverken får et ekstra kald eller venter. For admin
+  // er mængden null, mens den hentes (listen venter). Se riderDbScope.ts.
+  const { profile: viewerProfile } = useUserProfile();
+  const viewerIsAdmin = isAdminProfile(viewerProfile);
+  const [hiddenScope, setHiddenScope] = useState(
+    /** @type {import("../lib/riderDbScope.ts").HiddenRiderScope | null} */ (EMPTY_HIDDEN_RIDER_SCOPE),
+  );
+  const [filterDefaults] = useState(initialFilterDefaults);
   const [filters, setFilters] = useState(() =>
-    initialFiltersFromUrlOrSession(searchParams, FILTER_DEFAULTS),
+    initialFiltersFromUrlOrSession(searchParams, filterDefaults),
   );
   const currentSearch = searchParams.toString();
   const [lastSearch, setLastSearch] = useState(currentSearch);
@@ -251,8 +274,8 @@ export default function RidersPage() {
   if (lastSearch !== currentSearch) {
     setLastSearch(currentSearch);
     const ownWrite = navigationType === "REPLACE" && location.state?.ridersFilterWriter === filterWriterId;
-    if (!ownWrite && filtersToSearchParams(filters, FILTER_DEFAULTS).toString() !== currentSearch) {
-      setFilters(searchParamsToFilters(searchParams, FILTER_DEFAULTS));
+    if (!ownWrite && filtersToSearchParams(filters, filterDefaults).toString() !== currentSearch) {
+      setFilters(searchParamsToFilters(searchParams, filterDefaults));
     }
   }
   const [nationalities, setNationalities] = useState([]);
@@ -363,10 +386,24 @@ export default function RidersPage() {
   // array. Realtime-refetchen nedenfor bliver ved at gå gennem loadRidersRef —
   // den må IKKE gen-subscribe hver gang filtrene ændrer sig.
   const displaySort = filters.sort === "potential" && !potentialSortOn
-    ? FILTER_DEFAULTS.sort
+    ? filterDefaults.sort
     : reputationSortKey(filters.sort, reputationOn);
+  useEffect(() => {
+    if (!viewerIsAdmin) {
+      setHiddenScope(EMPTY_HIDDEN_RIDER_SCOPE);
+      return undefined;
+    }
+    let cancelled = false;
+    setHiddenScope(null);
+    loadAdminHiddenRiderScope(supabase).then((scope) => {
+      if (!cancelled) setHiddenScope(scope);
+    });
+    return () => { cancelled = true; };
+  }, [viewerIsAdmin]);
+
   const loadSequence = useRef(0);
   const loadRiders = useCallback(async ({ silent = false } = {}) => {
+    if (hiddenScope === null) return;
     const request = ++loadSequence.current;
     if (!silent) { setLoading(true); setError(null); }
     // Evnerne hentes via join + flades op på rytter-objektet i fetchRidersPage (#1529).
@@ -377,7 +414,7 @@ export default function RidersPage() {
     const riderSelect = "id, firstname, lastname, birthdate, salary, market_value, prize_earnings_bonus, current_production_value, is_u25, nationality_code, primary_type, secondary_type, popularity, reputation, team:team_id(id, name), pending_team:pending_team_id(id, name)";
     try {
       const { rows, count } = await fetchRidersPage(supabase, {
-        filters: { ...filters, sort: displaySort }, page: filters.page, pageSize: 50, riderSelect, seasonYear,
+        filters: { ...filters, sort: displaySort }, page: filters.page, pageSize: 50, riderSelect, seasonYear, hiddenRiderIds: hiddenScope.ids,
       });
       if (request !== loadSequence.current) return;
       setRiders(rows);
@@ -415,7 +452,7 @@ export default function RidersPage() {
     } finally {
       if (request === loadSequence.current) setLoading(false);
     }
-  }, [filters, seasonYear, displaySort]);
+  }, [filters, seasonYear, displaySort, hiddenScope]);
 
   useEffect(() => { loadRiders(); return () => { loadSequence.current += 1; }; }, [loadRiders]);
 
@@ -452,18 +489,18 @@ export default function RidersPage() {
     const routePath = window.location.pathname;
     function restoreFromHistory() {
       if (window.location.pathname !== routePath) return;
-      const next = searchParamsToFilters(new URLSearchParams(window.location.search), FILTER_DEFAULTS);
-      const nextSearch = filtersToSearchParams(next, FILTER_DEFAULTS).toString();
-      setFilters(prev => (filtersToSearchParams(prev, FILTER_DEFAULTS).toString() === nextSearch ? prev : next));
+      const next = searchParamsToFilters(new URLSearchParams(window.location.search), filterDefaults);
+      const nextSearch = filtersToSearchParams(next, filterDefaults).toString();
+      setFilters(prev => (filtersToSearchParams(prev, filterDefaults).toString() === nextSearch ? prev : next));
     }
     window.addEventListener("popstate", restoreFromHistory);
     return () => window.removeEventListener("popstate", restoreFromHistory);
-  }, []);
+  }, [filterDefaults]);
 
   // #8 — sync filters → URL + sessionStorage så de persisterer på tværs af
   // navigation (klik på rytter → tilbage).
   useEffect(() => {
-    const params = filtersToSearchParams(filters, FILTER_DEFAULTS);
+    const params = filtersToSearchParams(filters, filterDefaults);
     if (params.toString() !== searchParams.toString()) {
       setSearchParams(params, {
         replace: true,
@@ -471,7 +508,7 @@ export default function RidersPage() {
       });
     }
     saveFiltersToSession(filters);
-  }, [filters, searchParams, setSearchParams, location.state, filterWriterId]);
+  }, [filters, searchParams, setSearchParams, location.state, filterWriterId, filterDefaults]);
 
   // #229: scroll til toppen ved side-skift, så en ny side ikke starter i bunden
   // (window er scroll-containeren — <main> i Layout er ikke en overflow-scroll-boks).
@@ -484,7 +521,7 @@ export default function RidersPage() {
   }
 
   function onReset() {
-    setFilters({ ...FILTER_DEFAULTS });
+    setFilters({ ...filterDefaults });
   }
 
   // #9065: mål hvilke kolonner der faktisk står fremme (standardvalget skal
@@ -809,6 +846,13 @@ export default function RidersPage() {
           titellinjen (og søgefeltets fokus) står urørt mens listen hentes igen, og
           et filter der tømmer tabellen kan slås fra igen. Gemte filtre og
           mobil-sortering ligger i filter-arket i stedet for som løse rækker. */}
+      {/* #9118: over loftet kan admin-visningen ikke skjule kandidaterne. Sig det
+          åbent, så admin ikke tror, spillerne ser dem. Kun admin ser noten. */}
+      {hiddenScope?.overCap && (
+        <p role="status" className="mb-3 px-3 py-2 text-sm text-cz-2 border border-cz-border rounded-cz">
+          {t("adminIntakeOverCap", { cap: HIDDEN_RIDER_ID_CAP })}
+        </p>
+      )}
       <div data-tour="riders-list">
         <DataTable
           label={t("page.title")}
@@ -844,7 +888,7 @@ export default function RidersPage() {
                   <SavedFiltersBar
                     userId={userId}
                     filters={filters}
-                    onApply={(saved) => setFilters({ ...FILTER_DEFAULTS, ...saved, page: 1 })}
+                    onApply={(saved) => setFilters({ ...filterDefaults, ...saved, page: 1 })}
                     teamId={myTeam?.id}
                   />
                 </>

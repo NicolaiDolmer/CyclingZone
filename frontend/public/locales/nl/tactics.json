@@ -124,8 +124,7 @@
     "notSavedLine": "Doe je niets, dan rijden ze precies zo"
   },
   "hero": {
-    "assistant_one": "{count} renner rijdt het plan van de assistent",
-    "assistant_other": "{count} renners rijden het plan van de assistent"
+    "assistant": "{count, plural, one {# renner rijdt het plan van de assistent} other {# renners rijden het plan van de assistent}}"
   },
   "mobile": {
     "numbers": "Rating {rating} · vorm {form} · routematch {match} · vermoeidheid nu {fatigue}"

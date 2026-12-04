@@ -1,5 +1,203 @@
 export const PATCHES = [
 {
+  "version": "7.575",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Standings",
+      "area": "mobile",
+      "en": {
+        "title": "Standings tabs on one line",
+        "body": "On your phone the tab choice in Standings now fits on one line."
+      },
+      "da": {
+        "title": "Stillingens faner på én linje",
+        "body": "På telefonen står fanerne i Stillingen nu på én linje."
+      },
+      "refs": [
+        9013
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "mobile",
+      "en": {
+        "title": "Easier Scout button on phones",
+        "body": "The Scout button is bigger and easier to tap on your phone."
+      },
+      "da": {
+        "title": "Nemmere Scout-knap på telefonen",
+        "body": "Scout-knappen er større og nemmere at trykke på på telefonen."
+      },
+      "refs": [
+        9012
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "My team",
+      "area": "mobile",
+      "en": {
+        "title": "Squad status first on your phone",
+        "body": "My team now opens with the squad status columns on your phone."
+      },
+      "da": {
+        "title": "Trupstatus først på telefonen",
+        "body": "Mit hold åbner nu med trupstatus på telefonen."
+      },
+      "refs": [
+        8674
+      ]
+    }
+  ]
+},
+{
+  "version": "7.574",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Clearer when your scout is busy",
+        "body": "When your scout is already on a job, the Start mission button is greyed out and tells you when he is free again, instead of showing an error after you click. Without a hired scout, the scout card now has a Hire a scout link that opens the hiring dialog in Club."
+      },
+      "da": {
+        "title": "Tydeligt når din spejder er optaget",
+        "body": "Når din spejder allerede er i gang med en opgave, er knappen Start mission grå og fortæller, hvornår han er ledig igen, i stedet for at vise en fejl efter klik. Uden en ansat spejder har spejderkortet nu et Ansæt en spejder-link, der åbner ansættelsen i Klub."
+      },
+      "refs": [
+        9119
+      ]
+    }
+  ]
+},
+{
+  "version": "7.573",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider database",
+      "area": "interface",
+      "en": {
+        "title": "Rider database sorts by rating on mobile",
+        "body": "On mobile the rider database now sorts by rating by default, so the arrow sits on a column you can see. On desktop it still sorts by value."
+      },
+      "da": {
+        "title": "Rytterdatabasen sorterer efter rating på mobil",
+        "body": "På mobil sorteres rytterdatabasen nu efter rating som standard, så pilen står ved en kolonne, du kan se. På computer sorteres der stadig efter værdi."
+      },
+      "refs": [
+        9065
+      ]
+    }
+  ]
+},
+{
+  "version": "7.572",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "Tactics text shows words again",
+        "body": "Fixed: some texts on the tactics page showed a code instead of words."
+      },
+      "da": {
+        "title": "Taktikteksten viser ord igen",
+        "body": "Rettet: nogle tekster på taktiksiden viste en kode i stedet for ord."
+      },
+      "refs": [
+        9128
+      ]
+    }
+  ]
+},
+{
+  "version": "7.571",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Scouting reports show potential per rider type",
+        "body": "For riders on other teams and free agents, the scouting report now shows his potential in each rider type: how far he can go if he develops fully. It is built on your scout's estimate, not on his recent training. A free agent from an inactive team used to show no list. He now gets his potential per type too, and the note about the missing projection is gone. Your own riders keep the projection per type. When there is too little training on your team to measure, I show his potential per type until there is. No type number can be higher than his potential."
+      },
+      "da": {
+        "title": "Scoutingrapporter viser potentiale pr. ryttertype",
+        "body": "For ryttere på andre hold og frie ryttere viser scoutingrapporten nu hans potentiale i hver ryttertype: hvor langt han kan nå, hvis han udvikler sig fuldt. Det bygger på din spejders skøn, ikke på hans seneste træning. En fri rytter fra et inaktivt hold viste før ingen liste. Nu får han også sit potentiale pr. type, og noten om den manglende prognose er væk. Dine egne ryttere beholder prognosen pr. type. Er der for lidt træning på dit hold at måle på, viser jeg hans potentiale pr. type, indtil der er. Intet typetal kan være højere end hans potentiale."
+      },
+      "refs": [
+        9106
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Clearer Scout button and certainty word",
+        "body": "On the rider profile, the Scout again button only shows when you can use it right now. It is gone when the rider is fully scouted, and it never shows a counter like 3/3. An unscouted rider still shows Scout. On the Scouting tab, the verdict chip now shows the same certainty word as the estimate: Uncertain, Fair or Confident. The verdict card no longer shows a potential range or a scouting level like 2/3."
+      },
+      "da": {
+        "title": "Tydeligere Scout-knap og sikkerhedsord",
+        "body": "På rytterprofilen står Scout igen kun, når du kan bruge den lige nu. Knappen er væk, når rytteren er fuldt scoutet, og den viser aldrig en tæller som 3/3. En uscoutet rytter viser stadig Scout. På Scouting-fanen viser dommens mærkat nu samme sikkerhedsord som skønnet: Usikker, Rimelig eller Sikker. Dommens kort viser ikke længere et potentialeinterval eller et scoutingniveau som 2/3."
+      },
+      "refs": [
+        9106
+      ]
+    }
+  ]
+},
+{
+  "version": "7.570",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Countries in alphabetical order",
+        "body": "When you start a scouting mission by country, the list is now in alphabetical order in your language. Scout salaries and severance in the hiring dialog now show CZ$."
+      },
+      "da": {
+        "title": "Lande i alfabetisk rækkefølge",
+        "body": "Når du starter en spejdermission efter land, står listen nu i alfabetisk rækkefølge på dit sprog. Løn og fratrædelse for spejdere i ansættelsesdialogen viser nu CZ$."
+      },
+      "refs": [
+        9119
+      ]
+    }
+  ]
+},
+{
   "version": "7.569",
   "date": "2026-12-04",
   "changes": [

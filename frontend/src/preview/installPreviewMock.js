@@ -40,6 +40,7 @@ import { film7861Profiles, film7861Results, film7861Timeline } from "./raceFilm7
 import { longAttackPreviewActive, withLongAttackPreview } from "./longAttack7884PreviewMock.ts"; // #8828
 import { attackStory8045Profiles, attackStory8045Results, attackStory8045Timeline } from "./attackStory8045PreviewMock.ts"; // #8045
 import { withSponsor7928Preview } from "./sponsorBoard7928PreviewMock.ts"; // #7928
+import { adminIntakePreviewRoute } from "./adminIntake9118PreviewMock.ts"; // #9118
 
 // [epic #4592 del 3] "Tilmeld dig næste sæson" (#452) — statefuld in-memory
 // toggle, samme princip som klubMock/plannerMock: POST flipper den, GET
@@ -217,6 +218,15 @@ export function installPreviewMock() {
           rows.push({ ...own[0], race_id: `preview-nps-race-${rows.length}` });
         }
         return jsonResponse(rows);
+      }
+
+      // #9118 · ?adminIntake=1: rytterdatabasen som admin med tilbudte akademi-kandidater.
+      {
+        const adminIntake = adminIntakePreviewRoute(method, url);
+        if (adminIntake !== undefined) {
+          const one = wantsObject(accept) && Array.isArray(adminIntake);
+          return jsonResponse(one ? adminIntake[0] ?? null : adminIntake);
+        }
       }
 
       // #4943 · Rolle-opslaget bag admin-fladens rute-guard. Bevidst KUN på
