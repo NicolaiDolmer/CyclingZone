@@ -130,6 +130,7 @@ function gutter(compact, tight) {
 // er selv en scroll-container, jf. #4747-noten ovenfor), glider de to headere fra
 // hinanden. Begge slaar den derfor fra og scroller sammen i den fælles lodrette
 // scroller. Desktop og mobil-standardtilstanden er uaendrede (default true).
+/** @param {{ numeric?: boolean, sticky?: boolean, compact?: boolean, tight?: boolean | "matrix", dense?: boolean, stickyHeader?: boolean, wrap?: boolean }} [opts] */
 export function thClass({ numeric = false, sticky = false, compact = false, tight = false, dense = false, stickyHeader = true, wrap = false } = {}) {
   const base =
     `${wrap ? "wrap-break-word" : "whitespace-nowrap"} bg-cz-card ${gutter(compact, tight)} ${dense ? "py-2" : "py-3"} font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3 ${SENTENCE_CASE} ${stickyHeader ? "sticky top-0 z-table-head" : ""}`;
@@ -140,6 +141,7 @@ export function thClass({ numeric = false, sticky = false, compact = false, tigh
 
 // Zone-kanter (2px semi-opaque separator) ERSTATTER den ordinære 1px toplinje
 // på boundary-rækken — to border-top-utilities på samme celle er udefineret.
+/** @param {{ numeric?: boolean, sticky?: boolean, zone?: string | null, edgeTop?: boolean, edgeBottom?: boolean, compact?: boolean, tight?: boolean | "matrix", dense?: boolean }} [opts] */
 export function tdClass({ numeric = false, sticky = false, zone = null, edgeTop = false, edgeBottom = false, compact = false, tight = false, dense = false } = {}) {
   const z = ZONES[zone];
   const rules = [
