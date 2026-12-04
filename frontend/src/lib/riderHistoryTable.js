@@ -14,7 +14,10 @@
 // datalag endnu (kontraktændringer logges ikke historisk) — de kan tilføjes
 // når/hvis et event-lag findes, frem for at opfinde rækker.
 
-export const HISTORY_KINDS = ["auction", "bid", "transfer", "swap"];
+// #9117: karrierevejen — akademi (første hold), oprykning, frigivelse,
+// fair play-sanktion, karrierestop og fri-agent-kontrakt er egne rækker.
+export const CAREER_KINDS = ["academy", "promotion", "release", "sanction", "retirement", "signing"];
+export const HISTORY_KINDS = ["auction", "bid", "transfer", "swap", ...CAREER_KINDS];
 
 // Beløbet pr. kind — null → "—" i tabellen.
 export function historyRowAmount(row) {
@@ -23,6 +26,7 @@ export function historyRowAmount(row) {
     case "bid": return row.amount ?? null;
     case "transfer": return row.price ?? null;
     case "swap": return row.cash_adjustment || null; // 0 = intet mellemværende → "—"
+    case "academy": return row.price ?? null; // #9117: akademiets signeringsgebyr
     default: return null;
   }
 }
@@ -57,4 +61,75 @@ export function buildHistoryRows({ events = [], bidTimeline = null } = {}) {
     const tb = b.date ? new Date(b.date).getTime() : -Infinity;
     return tb - ta;
   });
+}
+
+// #9117: rytterens hold-forløb (ældste først) bygget af de samme rækker.
+// Hvert ophold: { team, via, start, end, state }. state = "team" | "free" |
+// "retired". via = hvordan han kom dertil (academy/auction/transfer/swap/
+// signing/release/sanction/retirement/origin). "origin" = holdet han kørte for,
+// før historikken begynder (fx sælgeren i den første handel), uden startdato.
+// Det sidste ophold har end = null (= nu), medmindre han er stoppet.
+export function buildCareerPath(rows = []) {
+  const ordered = (rows || [])
+    .filter((r) => r && r.kind !== "bid" && r.date)
+    .slice()
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+  const stints = [];
+  let current = null;
+  const sameTeam = (a, b) => Boolean(a?.id && b?.id && a.id === b.id);
+
+  function ensureOrigin(team) {
+    if (current || !team) return;
+    current = { team, via: "origin", start: null, end: null, state: "team" };
+  }
+  function move({ team = null, state = "team", via, date }) {
+    if (current && state === "team" && current.state === "team" && sameTeam(current.team, team)) return;
+    if (current && state === current.state && state !== "team") return;
+    if (current) { current.end = date; stints.push(current); }
+    current = { team, via, start: date, end: null, state };
+  }
+
+  for (const r of ordered) {
+    switch (r.kind) {
+      case "academy":
+        move({ team: r.team, via: "academy", date: r.date });
+        break;
+      case "promotion":
+        ensureOrigin(r.team);
+        break;
+      case "auction":
+      case "transfer": {
+        if (r.no_sale || !r.buyer?.id) break;
+        if (r.seller_is_buyer || sameTeam(r.seller, r.buyer)) break;
+        ensureOrigin(r.seller);
+        move({ team: r.buyer, via: r.kind, date: r.date });
+        break;
+      }
+      case "swap": {
+        const from = r.rider_role === "requested" ? r.receiving_team : r.proposing_team;
+        const to = r.rider_role === "requested" ? r.proposing_team : r.receiving_team;
+        if (!to?.id) break;
+        ensureOrigin(from);
+        move({ team: to, via: "swap", date: r.date });
+        break;
+      }
+      case "signing":
+        move({ team: r.team, via: "signing", date: r.date });
+        break;
+      case "release":
+      case "sanction":
+        ensureOrigin(r.team);
+        move({ state: "free", via: r.kind, date: r.date });
+        break;
+      case "retirement":
+        ensureOrigin(r.team);
+        move({ state: "retired", via: "retirement", date: r.date });
+        break;
+      default:
+        break;
+    }
+  }
+  if (current) stints.push(current);
+  return stints;
 }
