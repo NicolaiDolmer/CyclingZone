@@ -17,8 +17,8 @@
 //
 // FORWARD-GUARD med ratchet: kendte steder ligger i
 // scripts/rider-name-baseline.json (pr. fil og mønster; må kun skrumpe).
-// Vagten fejler KUN, når en fil får flere end baseline, eller en ny fil
-// dukker op. Migreringsbølgerne skrumper baseline med --update-baseline.
+// Vagten fejler, når en fil får flere end baseline, når en ny fil dukker op,
+// og når baseline er større end koden (fremskridt skal låses med --update-baseline). Migreringsbølgerne skrumper baseline med --update-baseline.
 //
 // Brug:
 //   node scripts/lint-rider-name.mjs                    # check (CI)
@@ -46,8 +46,9 @@ export const ALLOWED_FILES = new Set([
 export const PATTERNS = {
   riderlink: /<RiderLink\b/g,
   hovercard: /\bimport\s+RiderHoverCard\b|<RiderHoverCard\b/g,
-  // Også bag en betingelse på samme linje: to={id ? `/riders/${id}` : "#"} (Opus-review #9105).
-  link: /\b(?:to|href)=(?:\{[^}\n]*?)?["'`]\/riders\//g,
+  // Også bag en betingelse, to={id ? `/riders/${id}` : "#"} (Opus-review #9105),
+  // og når udtrykket er brudt over flere linjer, to={\n  `/riders/${id}`\n} (Codex-review #9105).
+  link: /\b(?:to|href)=\s*(?:\{[^}]*?)?["'`]\/riders\//g,
 };
 
 export function countPatterns(source) {

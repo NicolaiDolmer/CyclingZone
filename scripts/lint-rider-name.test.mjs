@@ -18,6 +18,12 @@ test("et profil-link bag en betingelse tælles også (Opus-review #9105)", () =>
   assert.deepEqual(countPatterns('<Link to={`/teams/${id}`}>x</Link>'), {});
 });
 
+test("et profil-link brudt over flere linjer tælles også (Codex-review #9105)", () => {
+  const src = ["<Link", "  to={", "    `/riders/${r.id}`", "  }", ">{name}</Link>", "<a href={", "  \"/riders/\" + id}>x</a>"].join("\n");
+  assert.deepEqual(countPatterns(src), { link: 2 });
+  assert.deepEqual(countPatterns("<Link to={`/teams/${t.id}`}>{t.name}</Link>\n<span>/riders/</span>"), {});
+});
+
 test("rækkeklik via navigate og RiderNameCell tælles ikke", () => {
   const src = "onClick={() => navigate(`/riders/${r.id}`)}\n<RiderNameCell id={r.id} />";
   assert.deepEqual(countPatterns(src), {});
