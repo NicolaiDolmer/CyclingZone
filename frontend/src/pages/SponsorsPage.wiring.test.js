@@ -117,3 +117,8 @@ test("#7928 F10 saesonmaalet viser placeringen lige nu (divisionStanding fra /sp
   assert.match(src, /offersState\?\.divisionStanding/);
   assert.match(src, /t\("clause\.standingNow"/);
 });
+
+test("ukendt bestyrelses-modifier (null) giver ingen tillægslinje, ikke et fradrag på 100 % (#7928, Codex P2)", () => {
+  assert.match(src, /rawBoardModifier == null \? NaN : Number\(rawBoardModifier\)/);
+  assert.doesNotMatch(src, /Number\(offersState\?\.boardModifier\)/);
+});
