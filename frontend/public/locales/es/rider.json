@@ -275,7 +275,53 @@
         "event": "Evento",
         "amount": "Importe"
       },
-      "loadError": "Ahora mismo no se pudo cargar el historial de operaciones."
+      "loadError": "No se pudo cargar el historial ahora mismo.",
+      "career": {
+        "title": "Trayectoria",
+        "now": "ahora",
+        "freeAgent": "Agente libre",
+        "retired": "Retirado",
+        "via": {
+          "academy": "Academia",
+          "auction": "Subasta",
+          "transfer": "Traspaso",
+          "swap": "Intercambio",
+          "signing": "Fichado como agente libre",
+          "release": "Liberado",
+          "sanction": "Liberado tras una infracción del Financial Fair Play",
+          "retirement": "Retirado",
+          "origin": "Llegó antes de que empezara el historial"
+        }
+      },
+      "chip": {
+        "academy": "Academia",
+        "promotion": "Ascendido",
+        "release": "Liberado",
+        "sanction": "Liberado",
+        "retirement": "Retirado",
+        "signing": "Fichado"
+      },
+      "event": {
+        "academy": {
+          "intake": "lo fichó de su cantera",
+          "pull": "lo eligió para su academia",
+          "board_gift": "lo recibió para su academia como regalo de la junta"
+        },
+        "promotion": "lo ascendió del {from} al {to}",
+        "promotionGeneric": "lo ascendió desde la academia",
+        "squad": {
+          "junior": "equipo junior",
+          "u23": "equipo sub-23",
+          "senior": "equipo sénior"
+        },
+        "releaseBefore": "Dejó",
+        "releaseAfter": "como agente libre",
+        "sanctionBefore": "Liberado:",
+        "sanctionAfter": "incumplió las reglas del Financial Fair Play",
+        "retirementBefore": "Se retiró corriendo para",
+        "signing": "lo fichó como agente libre"
+      },
+      "freeAgentsSeller": "Agentes libres"
     },
     "results": {
       "totalsTitle": "Totales de la temporada",
@@ -953,7 +999,7 @@
     "pendingJobCountdown": "Ojeador trabajando, informe en {minutes, plural, one {1 min} other {# min}}",
     "pendingJobDue": "Informe listo. Actualiza para abrirlo.",
     "pendingReadyAtTitle": "Informe listo a las {time}, hora danesa",
-    "sendScoutJob": "Enviar ojeador (~{minutes} min, {cost, number})"
+    "sendScoutJob": "Enviar ojeador (~{minutes} min, {cost, number} CZ$)"
   },
   "condition": {
     "form": "Forma",

@@ -14,7 +14,11 @@
     "ratingLabel": "Note",
     "capacityLabel": "{capacity, plural, one {# mission à la fois} other {# missions à la fois}}",
     "capacityHintLocked": "Une deuxième mission en parallèle demande un chef recruteur noté environ 80 au global. Construire le réseau de détection seul ne l'accorde pas.",
-    "viewProfile": "Voir le profil"
+    "viewProfile": "Voir le profil",
+    "hireLink": "Engager un recruteur",
+    "eyebrowMany": "Tes recruteurs",
+    "scoutLoad": "{active} sur {capacity} en cours",
+    "capacityHintPerStaff": "Chaque recruteur gère ses propres missions : 1 à la fois, ou 2 avec une note de 80 ou plus. Les nouvelles missions vont à ton meilleur recruteur disponible."
   },
   "queue": {
     "title": "Missions en cours",
@@ -30,7 +34,8 @@
     "targetReportCountdown": "Rapport dans {minutes, plural, one {# min} other {# min}}",
     "readyAtTitle": "Rapport prêt à {time}, heure danoise",
     "loadingRider": "Chargement du coureur…",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "byScout": "Recruteur : {name}"
   },
   "mission": {
     "form": {
@@ -52,8 +57,13 @@
       "scopeLabel": "Périmètre",
       "countryLabel": "Pays",
       "typeLabel": "Type de coureur",
-      "submit": "Lancer la mission",
-      "costNote": "Ton recruteur fait son rapport environ {hours} heures après son envoi, et cette mission coûte {cost, number} en frais de déplacement sur ton budget. Pas de remboursement en cas d'annulation."
+      "submit": "Envoyer le recruteur",
+      "busy": "Ton recruteur est occupé. Le bouton se débloque quand une mission rend son rapport.",
+      "busyDue": "Un rapport est prêt. Actualise la page pour libérer ton recruteur.",
+      "busyToday": "Ton recruteur est occupé. De nouveau libre aujourd'hui vers {time}.",
+      "busyTomorrow": "Ton recruteur est occupé. De nouveau libre demain vers {time}.",
+      "busyOn": "Ton recruteur est occupé. De nouveau libre le {date} vers {time}.",
+      "costNote": "Ton recruteur fait son rapport environ {hours} heures après son envoi, et cette mission coûte {cost, number} CZ$ en frais de déplacement sur ton budget. Pas de remboursement en cas d'annulation."
     },
     "scope": {
       "u23": "Coureurs U23",
