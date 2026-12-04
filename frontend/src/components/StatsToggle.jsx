@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { STAT_KEYS, STAT_LABELS_MAP } from "./RiderFilters";
 import { buttonClass } from "./ui/buttonStyles.js";
-import AnchoredPanel from "./ui/AnchoredPanel.jsx";
+import AnchoredPanel from "./ui/AnchoredPanel.tsx";
 
 export default function StatsToggle({ visibleStats, onToggleStat, onShowAll, onHideAll }) {
   // Delt på tværs af sider (auktioner + rytterdatabase) → common-namespace.

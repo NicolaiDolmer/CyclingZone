@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ComponentPropsWithoutRef, type Ref, type RefObject } from "react";
 import { fitPanelShift, panelMaxWidth } from "./overlayPlacement.ts";
 
 // #9159: holder et åbent, ankret panel (popover, dropdown, rækkemenu) helt inde
@@ -10,7 +10,7 @@ import { fitPanelShift, panelMaxWidth } from "./overlayPlacement.ts";
 // `translate` lægges oven i en evt. `transform`-animation (cz-menu-panel), så
 // åbne-animationen bevares. Målingen trækker animationens skalering fra ved at
 // bruge offsetWidth (layout-bredden) i stedet for den skalerede bredde.
-export function useViewportFit(ref, open = true) {
+export function useViewportFit(ref: RefObject<HTMLElement | null>, open = true): void {
   useLayoutEffect(() => {
     if (!open) return undefined;
     const el = ref.current;
@@ -25,7 +25,7 @@ export function useViewportFit(ref, open = true) {
       const r = el.getBoundingClientRect();
       const width = el.offsetWidth || r.width;
       const left = r.left + r.width / 2 - width / 2;
-      const anchorEl = el.offsetParent;
+      const anchorEl = el.offsetParent as HTMLElement | null;
       const anchor = anchorEl && anchorEl !== document.body ? anchorEl.getBoundingClientRect() : null;
       const dx = fitPanelShift(
         { left, right: left + width, top: r.top, bottom: r.bottom, width, height: r.height },
@@ -49,11 +49,12 @@ export function useViewportFit(ref, open = true) {
 
 // Drop-in for `<div className="absolute ... mt-2">` i et ankret panel. Renderes
 // kun, mens panelet er åbent, så hook'en kører ved hver åbning.
-/** @param {{ ref?: any, children?: any } & Record<string, any>} props */
-export default function AnchoredPanel({ ref: externalRef, children, ...rest }) {
-  const innerRef = useRef(null);
+type AnchoredPanelProps = ComponentPropsWithoutRef<"div"> & { ref?: Ref<HTMLDivElement> };
+
+export default function AnchoredPanel({ ref: externalRef, children, ...rest }: AnchoredPanelProps) {
+  const innerRef = useRef<HTMLDivElement | null>(null);
   useViewportFit(innerRef, true);
-  const setRef = (node) => {
+  const setRef = (node: HTMLDivElement | null) => {
     innerRef.current = node;
     if (typeof externalRef === "function") externalRef(node);
     else if (externalRef) externalRef.current = node;

@@ -59,7 +59,7 @@ import ProgramR5Phone, { type PhoneChip } from "./ProgramR5Phone.tsx";
 import RotationEditor, { type RotationPreviewDay } from "./RotationEditor.tsx";
 import { useTrainingWeek } from "./useTrainingWeek.ts";
 import WeekBlockEditor from "./WeekBlockEditor.tsx";
-import AnchoredPanel from "../../ui/AnchoredPanel.jsx";
+import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
 
 type RawRider = { id: string; firstname?: string | null; lastname?: string | null; primary_type?: string | null };
 type ProgramsClient = {

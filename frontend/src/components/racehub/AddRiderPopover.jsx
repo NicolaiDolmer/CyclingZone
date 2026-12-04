@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { canAddRiderToColumn, isTrainNowLockedInColumn, overlapConflictColumn, sameDayCompatibilityHint, toDisplayRaceDay } from "../../lib/raceHubLogic.js";
 import { LockIcon } from "../ui";
 import FitBar from "./FitBar.jsx";
-import AnchoredPanel from "../ui/AnchoredPanel.jsx";
+import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 import { trainNowLockCopy } from "../training/trainNowClock.ts"; // #7558
 
 export default function AddRiderPopover({ rider, columns, bindingMap, onPick, onClose }) {

@@ -7,7 +7,7 @@ import { CheckIcon as CheckIconJs, ChevronDownIcon as ChevronDownIconJs } from "
 import type { TaskCostWord } from "../race/tacticsReady7864.ts";
 import { COST_CLASS } from "./TacticsRiderTable.tsx";
 import { EFFORT_LEVELS, type EffortLevel } from "./tacticsV6cModel.ts";
-import AnchoredPanel from "../ui/AnchoredPanel.jsx";
+import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
 const CheckIcon = CheckIconJs as unknown as (props: IconProps) => ReactNode;

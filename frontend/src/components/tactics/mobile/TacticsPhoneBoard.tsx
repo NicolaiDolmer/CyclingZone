@@ -23,7 +23,7 @@ import { COST_CLASS, DayLoadCell, type TacticsRiderRow } from "../TacticsRiderTa
 import type { DayLoad } from "../tacticsV6cModel.ts";
 import PhoneSheet from "./PhoneSheet.tsx";
 import { PhoneSaveLine, usePhoneSave } from "./PhoneSave.tsx";
-import AnchoredPanel from "../../ui/AnchoredPanel.jsx";
+import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
 import { DEFAULT_PHONE_SORT, PHONE_SORT_KEYS, neighbours, sortPhoneRiders, type PhoneSortKey } from "./tacticsPhoneModel.ts";
 
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };

@@ -16,7 +16,7 @@ import { trainNowLockCopy } from "../training/trainNowClock.ts"; // #7558
 import RaceLink from "../RaceLink.jsx";
 import { LockIcon, StarIcon, AlertTriangleIcon, InfoIcon } from "../ui";
 import { encodeDrag } from "../../lib/raceHubDnd.js";
-import AnchoredPanel from "../ui/AnchoredPanel.jsx";
+import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 
 const STATUS_CLASS = {
   full: "bg-cz-success-bg text-cz-success border-cz-success/30",

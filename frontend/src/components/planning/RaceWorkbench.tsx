@@ -36,7 +36,7 @@ import { matchForScope, PLANNING_VIEWS, type MatchScope, type PlanningView } fro
 import { ReadinessMark } from "./planningUi.tsx";
 import { loadRaceSelection, saveRaceSelection, setRaceWithdrawal, loadStageProfiles, loadExpectedLoad, type StageProfileRow, type RiderDetail, type SeasonLoad } from "../../lib/planningWorkbenchData.ts";
 import { deadlineCountdown } from "../../lib/selectionReminder.ts";
-import AnchoredPanel from "../ui/AnchoredPanel.jsx";
+import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 import {
   DEFAULT_SQUAD_SORT,
   EMPTY_SELECTION,

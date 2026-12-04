@@ -20,7 +20,7 @@ import {
   useModalA11y,
 } from "./primitives.ts";
 import { BULK_SCOPES, type BulkKind, type BulkScope } from "../../lib/planningWorkbench.ts";
-import AnchoredPanel from "../ui/AnchoredPanel.jsx";
+import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 
 /** Telefonens bredde (Tailwinds sm-graense): her er menuen et ark fra bunden. */
 function useSheetLayout(): boolean {

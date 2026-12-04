@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useDismiss } from "./useDismiss.js";
 import { menuClass, menuItemClass } from "./menuStyles.js";
-import AnchoredPanel from "./AnchoredPanel.jsx";
+import AnchoredPanel from "./AnchoredPanel.tsx";
 
 export function Menu({ className = "", children, ...rest }) {
   return (

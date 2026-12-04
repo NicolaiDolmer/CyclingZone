@@ -1,5 +1,5 @@
 import { DASHBOARD_MODULES } from "../lib/useDashboardLayout";
-import AnchoredPanel from "./ui/AnchoredPanel.jsx";
+import AnchoredPanel from "./ui/AnchoredPanel.tsx";
 
 // Inline dropdown-panel til at vise/skjule dashboard-moduler (#1005).
 // Mønster genbrugt 1:1 fra RiderRankingsPage kolonne-toggle: knap +

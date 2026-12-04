@@ -29,7 +29,7 @@ import {
   type GroupLimitDraft, type GroupMenuAction, type R5Group, type R5Rider, type Subject,
 } from "./programR5Model.ts";
 import { MoveRiderDialog } from "./ProgramR5.tsx";
-import AnchoredPanel from "../../ui/AnchoredPanel.jsx";
+import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
 
 type RawRider = { id: string; firstname?: string | null; lastname?: string | null; primary_type?: string | null };
 type ProgramsLike = {
