@@ -21,7 +21,7 @@ test('a placed bid with a rejected optional proxy stays successful and shows the
   await expect(card.locator('.text-cz-danger').filter({ hasText: '700' })).toHaveCount(0);
   // Existing auction feedback stays in the success state; no new player copy.
   // Telefonens bundark viser succes i den gyldne knaps tekst; raekkens knap faar succes-tonen.
-  if (!isPhoneViewport(page)) await expect(card.locator('button.text-cz-success')).toBeVisible();
+  if (!isPhoneViewport(page) && !(await page.getByTestId('auction-sheet').isVisible())) await expect(card.locator('button.text-cz-success')).toBeVisible();
   await page.evaluate(() => {
     const label = document.createElement('div');
     label.textContent = 'MOCK API · #7875';

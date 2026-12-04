@@ -159,16 +159,17 @@ async function frame(page, list, color = "#e11d2a") {
   }, { list, color });
 }
 
-async function capture(browser, base, { width, height, path, load, frames }) {
+async function capture(browser, base, { width, height, path, load, frames, feed = false }) {
   // Telefon = touch (pointer: coarse), som ejerens Android: skjulte sorteringspile fylder ikke.
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: "da-DK", ...(width < 500 ? { hasTouch: true, isMobile: true } : {}) });
   const page = await context.newPage();
   page.on("console", (m) => { if (m.text().startsWith("MISSING")) console.log(`  ${base === MAIN ? "før" : "efter"}: ${m.text()}`); });
-  await page.addInitScript(() => {
+  await page.addInitScript((feed) => {
     localStorage.setItem("cz_lang", "da");
     localStorage.setItem("cz_consent_v1", JSON.stringify({ version: 1, necessary: true, analytics: false, marketing: false, decidedAt: "2026-01-01T00:00:00.000Z" }));
-    localStorage.setItem("cz-auctions-show-feed", "0");
-  });
+    // Live-feeden er til som standard for spillerne; "feed: true" viser den.
+    localStorage.setItem("cz-auctions-show-feed", feed ? "1" : "0");
+  }, feed);
   await install(page);
   // Egne bud (Tobias fører jeg, Mathis er jeg overbudt på), så "overbudt"-
   // tilstanden findes på begge sider.
@@ -236,7 +237,7 @@ const ITEMS = [
   {
     id: "afv-01", size: D, path: "/auctions?tab=all",
     title: "afv-01 (ejer 4/12): lave rækker, buddet på én linje",
-    change: "Rækkehøjde målt i alle rækker: Auktioner 46 px før, 43 px nu. Transfers 61 px før, 45 px nu. Buddet står på én linje med ét kort mærke (Du fører / Overbudt). Føreren, 'x% over/under' og autobud-loftet står i tooltip og i arket (···). Sælger står på én linje.",
+    change: "Rækkehøjde målt i alle rækker: Auktioner 46 px før, 43 px nu. Transfers 61 px før, 45 px nu. Buddet står på én linje med ét kort mærke: Du fører, Overbudt, førerens navn eller 'Ingen bud endnu'. 'x% over/under' og autobud-loftet står i tooltip og i arket (···). Sælger står på én linje.",
     rec: "Bygget efter ejerens svar: byd-blokken bliver, rækkerne er lavere end før.",
     before: { frames: [{ selector: ".auction-bid-cell", label: "Før: byd-kolonne, 46 px" }] },
     after: { frames: [{ selector: "table[data-sortable] tbody tr:nth-child(-n+4) td:last-child", label: "Efter: én linje, 43 px" }] },
@@ -369,6 +370,30 @@ const ITEMS = [
     before: { load: intoView("[data-auction-row] input"), frames: [{ selector: "text=Skriv til modparten#1", label: "Besked til sælger" }] },
     after: { load: click("[data-testid^='auction-more-']"), frames: [{ selector: "[data-testid='auction-open-profile']", label: "Ingen besked-knap herunder" }] },
   },
+  {
+    id: "afv-20", size: D, path: "/auctions?tab=all", feed: true,
+    title: "afv-20 variant 1: 1440 px med live-feed, fuld byd-blok",
+    change: "Live-feeden er til som standard, så tabellen har ca. 870 px. Med den fulde byd-blok er der kun plads til Alder, Status og en del af Rating; Potentiale, Værdi og evnerne skal rulles frem i en smal stribe.",
+    rec: "Byd-feltet står i rækken, men resten af rækken er svær at læse. Jeg anbefaler variant 2.",
+    before: { frames: [] },
+    after: { frames: [{ selector: "table[data-sortable] tbody tr:nth-child(-n+4) td:last-child", label: "Byd-blok med felt", labelBelow: true }] },
+  },
+  {
+    id: "afv-21", size: { width: 1280, height: 800 }, path: "/auctions?tab=all", feed: true,
+    title: "afv-21 (ny): 1280 px med live-feed: bud via ···",
+    change: "Ved 1280 px med live-feed har tabellen kun ca. 710 px. Med den fulde byd-blok var der 54 px tilbage mellem navnet og blokken, så ingen kolonne kunne læses. Nu: når tabellen er under ca. 830 px, viser rækken højeste bud, tid og ···, og man byder i arket som på telefonen. Bredere skærme har byd-feltet i rækken som før.",
+    rec: "Behold. Alternativ: fuld byd-blok også her, men så kan evnerne og Værdi kun ses i en 54 px smal stribe.",
+    before: { frames: [] },
+    after: { frames: [{ selector: "table[data-sortable] tbody tr:nth-child(-n+4) td:last-child", label: "Bud via ···", labelBelow: true }] },
+  },
+  {
+    id: "afv-20-b", size: D, path: "/auctions?tab=all", feed: true,
+    title: "afv-20 variant 2: 1440 px med live-feed, bud via ···",
+    change: "Samme skærm, men når tabellen er smallere end ca. 1000 px, viser rækken kun højeste bud, tid og ···; man byder i arket som på telefonen. Uden live-feed (eller på bredere skærme) står byd-feltet i rækken som i afv-01.",
+    rec: "Variant 2. Rating og Potentiale kan læses ved siden af navnet (Værdi og evnerne rulles frem), og buddet er ét klik væk.",
+    before: { frames: [] },
+    after: { frames: [{ selector: "table[data-sortable] tbody tr:nth-child(-n+4) td:last-child", label: "Bud via ···", labelBelow: true }] },
+  },
   // afv-16-varianter (ejer 4/12: "begge dele inde"). Prototyper: EFTER-siden
   // tages mod et midlertidigt build med varianten, som ikke committes.
   {
@@ -419,8 +444,8 @@ for (const item of ITEMS) {
   console.log(item.id);
   // W375=1: telefon-poster måles ved 375 px (mindste almindelige bredde).
   if (process.env.W375 && item.size.width < 500) item.size = P375;
-  const b = await capture(browser, MAIN, { ...item.size, path: item.path, ...item.before });
-  const a = await capture(browser, PR, { ...item.size, path: item.path, ...item.after });
+  const b = await capture(browser, MAIN, { ...item.size, path: item.path, feed: item.feed, ...item.before });
+  const a = await capture(browser, PR, { ...item.size, path: item.path, feed: item.feed, ...item.after });
   await compose(browser, item, b, a);
 }
 await browser.close();

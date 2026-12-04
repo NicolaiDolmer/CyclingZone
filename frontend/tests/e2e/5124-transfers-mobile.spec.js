@@ -83,9 +83,13 @@ test("mobil 393px: markeds-tabellen scroller aldrig vandret, ··· aabner arket
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
 
-  // Egen listing: bulk-select-checkboxen i den sticky navne-celle virker.
+  // Egen listing (ejer 4/12): navnecellen viser kun navnet, så opslaget
+  // vælges til fælles prisændring i arket bag ···, ikke i rækken.
   const ownRow = page.locator("tbody tr", { hasText: /Sander Vik|S\. Vik/ }).first();
-  await ownRow.getByRole("checkbox", { name: /Sander Vik/ }).check();
+  await expect(ownRow.getByRole("checkbox")).toHaveCount(0);
+  await ownRow.getByRole("button", { name: /^(Mere om|More for)/ }).click();
+  await sheet.getByRole("checkbox", { name: /Vælg til prisændring|Select for a price change/ }).check();
+  await page.keyboard.press("Escape");
   await expect(page.getByText(/1 markeret|1 selected/)).toBeVisible();
   await expect.poll(noPageScroll).toBe(true);
 });

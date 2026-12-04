@@ -10,7 +10,12 @@ export function isPhoneViewport(page: Page): boolean {
 
 export async function openAuctionBidScope(page: Page, auctionId: string): Promise<Locator> {
   const row = page.locator(`[data-auction-row="${auctionId}"]`).filter({ visible: true });
-  if (!isPhoneViewport(page)) return row;
+  if (!isPhoneViewport(page)) {
+    // Smal tabel (fx 1280 px med live-feed): byd-feltet er gemt i rækken, og
+    // der bydes via ··· som på telefonen.
+    await row.getByTestId(`auction-more-${auctionId}`).waitFor();
+    if (await row.getByRole("button", { name: /^(Byd|Bid|Hæv|Raise)$/ }).isVisible()) return row;
+  }
   await row.getByTestId(`auction-more-${auctionId}`).click();
   return page.getByTestId("auction-sheet");
 }

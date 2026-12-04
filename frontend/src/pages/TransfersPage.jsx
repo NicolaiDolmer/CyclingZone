@@ -1744,7 +1744,9 @@ export default function TransfersPage() {
           {/* Ejer 4/12 (afv-01): én linje pr. række. "x% over/under" (#3191)
               står i tooltip og i arket ved Værdi. */}
           <span className="font-semibold text-cz-1" title={priceDeltaTitle(l)}>{formatNumber(l.asking_price)}</span>
-          {isMobile && l.seller?.id === myTeamId && <span className="sr-only">{t("marketRow.ownListing")}</span>}
+          {/* Telefon: "Dit opslag" som synlig tekst under prisen (rækketonen ses
+              ikke i de faste celler). Navnecellen er kun navnet. */}
+          {isMobile && l.seller?.id === myTeamId && <span className="whitespace-nowrap text-3xs text-cz-accent-t">{t("marketRow.ownListing")}</span>}
           {/* Ejer 4/12: auto-accept skal kunne ses, når man vil købe. På
               computer har den egen kolonne (#9162); telefonen beholder den
               under prisen, så den ses uden at vælge kolonnen. */}
@@ -2269,7 +2271,8 @@ export default function TransfersPage() {
                   onStartAuction={autoAccept ? (...args) => { setSheetListingId(null); return openAutoAuction(...args); } : undefined}
                   onUpdatePrice={handleUpdateListingPrice}
                   selected={selectedListingIds.has(sheetListing.id)}
-                  onToggleSelect={() => toggleListingSelection(sheetListing.id)}
+                  // Kun telefonen: computeren har markeringskolonnen.
+                  onToggleSelect={isMobile ? () => toggleListingSelection(sheetListing.id) : undefined}
                 />
               )}
             </div>
