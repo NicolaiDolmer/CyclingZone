@@ -52,7 +52,7 @@
       "scopeLabel": "Omfang",
       "countryLabel": "Land",
       "typeLabel": "Ryttertype",
-      "submit": "Send spejderen ud",
+      "submit": "Send spejder",
       "costNote": "Spejderen melder tilbage cirka {hours} timer efter afsendelse, og missionen koster {cost, number} CZ$ i rejseomkostninger fra din kasse. Ingen refusion ved annullering."
     },
     "scope": {

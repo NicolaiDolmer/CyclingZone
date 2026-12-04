@@ -52,7 +52,7 @@
       "scopeLabel": "Bereik",
       "countryLabel": "Land",
       "typeLabel": "Renner-type",
-      "submit": "Missie starten",
+      "submit": "Scout sturen",
       "costNote": "Je scout rapporteert ongeveer {hours} uur nadat je hem hebt gestuurd, en deze missie kost {cost, number} CZ$ aan reisgeld uit je budget. Geen terugbetaling bij annuleren."
     },
     "scope": {

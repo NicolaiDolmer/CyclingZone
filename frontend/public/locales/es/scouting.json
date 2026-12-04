@@ -52,7 +52,7 @@
       "scopeLabel": "Alcance",
       "countryLabel": "País",
       "typeLabel": "Tipo de ciclista",
-      "submit": "Iniciar misión",
+      "submit": "Enviar ojeador",
       "costNote": "Tu ojeador te informa unas {hours} horas después de enviarlo, y esta misión cuesta {cost, number} CZ$ en gastos de viaje de tu presupuesto. No hay reembolso si se cancela."
     },
     "scope": {
