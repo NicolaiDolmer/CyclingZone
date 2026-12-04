@@ -23,7 +23,7 @@ test("#2806 gratis spiller faar ikke funktionerne", () => {
 // Gemte filtre er ren localStorage (ingen backend-gate), saa komponenten ER
 // haandhaevelsen. Guarden sikrer at begge Pro-flader bruger den ene regel.
 const componentsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "components");
-for (const rel of ["rider/SavedFiltersBar.jsx", "rider/profile/RiderAbilityHistoryPro.jsx"]) {
+for (const rel of ["filters/SavedFilters.tsx", "rider/profile/RiderAbilityHistoryPro.jsx"]) {
   test(`#2806 ${rel} gater paa hasProFeatureAccess, ikke isPro || isFounder`, () => {
     const src = readFileSync(join(componentsDir, rel), "utf8");
     assert.match(src, /hasProFeatureAccess\(\{ isPro, isFounder \}\)/);

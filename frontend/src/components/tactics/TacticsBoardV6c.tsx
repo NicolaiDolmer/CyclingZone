@@ -10,9 +10,9 @@ import EffortSegmented from "./EffortSegmented.tsx";
 import TacticsPhoneBoard from "./mobile/TacticsPhoneBoard.tsx"; // #8386
 import RiderChampionJersey from "../rider/ChampionJersey.tsx";
 import RiderTalentMark from "../rider/TalentMark.tsx";
-import type { DayLoad, EffortLevel, RoutePartLabel, TodayLine } from "./tacticsV6cModel.ts";
+import type { DayLoad, EffortLevel, PartTaskChoice, RoutePartLabel, TodayLine } from "./tacticsV6cModel.ts";
 import { QUICK_TASK, type QuickEffort } from "./quickEffort8356.ts";
-import type { StagePlanRole, StagePlanTask } from "../race/StagePlanModel.ts";
+import { taskChoiceKey, type StagePlanRole, type StagePlanTask, type StagePlanTaskChoice } from "../race/StagePlanModel.ts";
 import { taskCostWord, type TaskCostWord } from "../race/tacticsReady7864.ts";
 import { LongAttackPanel7884, LongAttackSheet7884, type LongAttackOption7884 } from "./LongAttackPicker7884.tsx"; // #8828
 import { valleyWord7884, type AttackPlace7884 } from "./longAttack7884Model.ts"; // #8828
@@ -43,7 +43,7 @@ export interface BoardRider {
   quickEffort?: { role: StagePlanRole; value: QuickEffort | null; errors: Record<string, string | null> };
   /** Låst etape / udgået: teksten i stedet for vælgeren. */
   levelText: string | null;
-  parts: Array<{ task: StagePlanTask; options: StagePlanTask[]; editable: boolean }> | null;
+  parts: Array<{ choice: StagePlanTaskChoice; options: Array<Pick<PartTaskChoice, "choice" | "error">>; editable: boolean }> | null;
   dropped: StagePlanTask | null;
   /** "No plan yet. He rides on his role." (allerede oversat), eller null. */
   noPlanNote: string | null;
@@ -68,13 +68,15 @@ export interface TacticsBoardV6cProps {
   summary: { stage: number; assistant: number } | null;
   /** Opgavens navn (races: stagePlan.task.*). */
   taskLabel: (task: StagePlanTask) => string;
+  choiceLabel: (choice: StagePlanTaskChoice) => string;
+  choiceReason: (error: string) => string;
   /** Prisordet (races: stagePlanReady.price.*). */
   costLabel: (cost: TaskCostWord) => string;
   onRole: (id: string) => void;
   onLevel: (id: string, level: EffortLevel) => void;
   onQuickEffort: (id: string, effort: QuickEffort) => void;
   normalEffortLabel: string;
-  onPart: (id: string, index: number, task: StagePlanTask) => void;
+  onPart: (id: string, index: number, choiceKey: string) => void;
   onStep: (id: string, step: string) => void;
   onExtra: (id: string, key: "tryBreak" | "sprintTrain") => void;
   onLock: (id: string) => void;
@@ -92,7 +94,7 @@ const shortName = (name: string | null) => {
   return parts.length > 1 ? `${parts[0][0]}. ${parts.slice(1).join(" ")}` : name;
 };
 
-export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary, taskLabel, costLabel, onRole, onLevel, onQuickEffort, normalEffortLabel, onPart, onStep, onExtra, onLock, onFollowTeam, onAttack }: TacticsBoardV6cProps) {
+export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary, taskLabel, choiceLabel, choiceReason, costLabel, onRole, onLevel, onQuickEffort, normalEffortLabel, onPart, onStep, onExtra, onLock, onFollowTeam, onAttack }: TacticsBoardV6cProps) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   // #8828: hvilken rytters "Angrib paa"-valg der er aabent, og paa hvilken flade (panel paa computer, ark paa telefon).
   const [attackOpen, setAttackOpen] = useState<{ id: string; surface: "desktop" | "phone" } | null>(null);
@@ -134,6 +136,8 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
       case "effort": return t(`today.effort.${today.effort}`);
       case "attack": return t("today.attack", { climb: today.climb });
       case "attackUnspecified": return t("short.attack");
+      case "breakaway": return today.hunt ? choiceLabel({ task: "breakaway", hunt: today.hunt }) : t("today.breakaway");
+      case "huntKom": return taskLabel("hunt_kom");
       case "shelterLeader": return today.leader ? t("today.shelterLeader", { leader: today.leader }) : t("today.shelterLeaderNone");
       default: return t(`today.${today.key}`);
     }
@@ -248,19 +252,25 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
       effortMobile: level(true),
       effortPhone: level(false, true), // #8386: telefonlisten viser kun Easy, Normal, Hard; opgaveteksten staar i arket
       parts: r.parts?.map((part, index) => {
-        const opt = (task: StagePlanTask) => ({ value: task, label: taskLabel(task), cost: taskCostWord(task) });
+        const opt = ({ choice, error }: Pick<PartTaskChoice, "choice" | "error">) => ({
+          value: taskChoiceKey(choice),
+          label: choiceLabel(choice),
+          cost: taskCostWord(choice.task),
+          reason: error ? choiceReason(error) : null,
+          reasonCode: error,
+        });
         return {
           label: labels[index] ?? "",
-          short: t(`short.${part.task}`),
-          cost: taskCostWord(part.task),
+          short: part.choice.hunt ? choiceLabel(part.choice) : t(`short.${part.choice.task}`),
+          cost: taskCostWord(part.choice.task),
           control: (
             <PartPicker
-              value={opt(part.task)}
+              value={opt({ choice: part.choice, error: null })}
               options={part.options.map(opt)}
               costLabel={costLabel}
               ariaLabel={`${labels[index] ?? ""}: ${r.name || "—"}`}
               disabled={!part.editable}
-              onPick={(task) => onPart(r.id, index, task as StagePlanTask)}
+              onPick={(choiceKey) => onPart(r.id, index, choiceKey)}
             />
           ),
         };

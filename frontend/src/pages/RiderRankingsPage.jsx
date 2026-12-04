@@ -421,14 +421,9 @@ export default function RiderRankingsPage() {
       WIN_VIEW_KEYS.includes(col.key) || ("sticky" in col && col.sticky) || ("fold" in col && col.fold)
     )).map(col => {
       if (!WIN_VIEW_KEYS.includes(col.key) || !("mobileLabel" in col) || typeof col.mobileLabel !== "string") return col;
-      // DataTable handles bubbled clicks and exposes its current aria-sort on the th.
-      const header = (
-        <button type="button"
-          className="cursor-pointer rounded-cz text-end hyphens-auto wrap-anywhere focus-visible:outline-2 focus-visible:outline-cz-accent-t"
-        >
-          {col.mobileLabel}
-        </button>
-      );
+      // #9065: DataTable lægger selv sorteringsknappen (med aria-sort på th) om
+      // overskriften, så her er kun teksten; en egen knap ville give knap i knap.
+      const header = <span className="text-end hyphens-auto wrap-anywhere">{col.mobileLabel}</span>;
       return { ...col, tight: isMobile, header, mobileHeader: header };
     })
     : columns;

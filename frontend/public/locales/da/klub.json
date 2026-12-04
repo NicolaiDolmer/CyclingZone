@@ -95,6 +95,7 @@
     "commercial": "Kommerciel direktør"
   },
   "staff": {
+    "dialogTitle": { "training": "Stab · træningscenter", "scouting": "Stab · spejdernetværk", "medical": "Stab · medicinsk afdeling", "academy": "Stab · akademi-udvidelse", "commercial": "Stab · kommerciel afdeling" },
     "none": "Ingen staff ansat",
     "locked": "Låst: byg tier 1 først",
     "hired": "Ansat",
@@ -102,12 +103,14 @@
     "candidates": "Kandidater",
     "addAnother": "+ Ansæt en til",
     "slotsFull": "Begge pladser er fyldt. Fyr en for at ansætte en ny.",
-    "candidate": "Tier {tier} · {amount}/sæson",
+    "candidate": "Tier {tier} · {amount} CZ$/sæson",
     "hire": "Ansæt",
     "release": "Fyr",
-    "severance": "Fratrædelse {amount}",
+    "severance": "Fratrædelse {amount} CZ$",
     "tierGate": "Højere tiers låses op når du opgraderer faciliteten",
-    "billNote": "Lønnen trækkes ved sæsonstart"
+    "billNote": "Lønnen trækkes ved sæsonstart",
+    "scoutCapacityBest": "Din bedste spejder afgør, hvor mange opgaver der kører ad gangen: 1, eller 2 med en rating på 80 eller mere.",
+    "scoutCapacityPerStaff": "Hver spejder kører sine egne opgaver: 1 ad gangen, eller 2 med en rating på 80 eller mere."
   },
   "errors": {
     "insufficient_funds": "Ikke nok saldo til den opgradering.",

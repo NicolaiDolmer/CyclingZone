@@ -37,12 +37,12 @@ test("DataTable advarer stadig naar ingen kolonne er markeret som entity-/navnek
   assert.match(src, /D-047/);
 });
 
-test("mobil-standarden viser navnekolonnen + praecis tre kolonner", () => {
-  assert.match(src, /MOBILE_COLUMN_COUNT/);
+test("mobil-standarden viser navnekolonnen + praecis tre kolonner (eller tabellens eget antal, #9065)", () => {
+  assert.match(src, /mobileColumnCount = MOBILE_COLUMN_COUNT/);
   assert.match(src, /mobileDefaults/);
-  assert.match(src, /orderMobileColumns\(columns, mobileKeys\)/);
-  // Chip-raekken vises kun naar der ER mere end tre kolonner at bytte imellem.
-  assert.match(src, /swappable\.length > MOBILE_COLUMN_COUNT/);
+  assert.match(src, /orderMobileColumns\(\s*columns,\s*hasChips && !fullTable \? mobileKeys/);
+  // Chip-raekken vises kun naar der ER flere kolonner at bytte imellem end pladser.
+  assert.match(src, /swappable\.length > columnCount/);
 });
 
 // Valget maa IKKE hænge på det viste label: det er oversat, tæller ofte rækker
@@ -52,7 +52,7 @@ test("kolonnevalget huskes pr. KOLONNESAET, ikke pr. oversat label", () => {
   // (latestColumnsRef) saa signaturen kan vaere effektens eneste dependency
   // uden et eslint-disable — derfor tillader regexet et objekt-praefiks, men
   // stadig kun feltnavnene `columns`/`mobileDefaults`.
-  assert.match(src, /readMobileColumnKeys\([\w.]*columns, [\w.]*mobileDefaults\)/);
+  assert.match(src, /readMobileColumnKeys\([\w.]*columns, [\w.]*mobileDefaults(, [\w.]*columnCount)?\)/);
   assert.match(src, /writeMobileColumnKeys\([\w.]*columns, next\)/);
   assert.match(src, /const columnSignature = mobileColumnsSignature\(columns\)/);
   assert.doesNotMatch(src, /(read|write)MobileColumnKeys\(label/);

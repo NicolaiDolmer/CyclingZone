@@ -756,6 +756,13 @@
     "contractReleasedSummary": {
       "title": "Coureurs libérés : contrats expirés",
       "message": "Ces coureurs sont devenus libres après l'expiration de leur contrat à la fin de la saison {season}. Consulte tes contrats restants dans Mon équipe.\n{contractRiders}"
+    },
+    "communityIdea": {
+      "revisionTitle": "Consulte la version révisée de ton idée",
+      "votingTitle": "Ton idée est ouverte au vote",
+      "plannedTitle": "Une idée de joueur est prévue",
+      "liveTitle": "Une idée de joueur est disponible",
+      "archivedTitle": "Ton idée a été archivée"
     }
   },
   "error": {

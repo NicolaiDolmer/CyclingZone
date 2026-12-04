@@ -194,6 +194,8 @@ const SECTION_DEFS = [
     Icon: GlobeIcon,
     blocks: [
       { id: "roadmap", kind: "text" },
+      // #6923: vises foerst naar player_ideas_6923 er taendt for viewer'en (HELP_BLOCK_FLAGS.forum).
+      { id: "playerIdeas", kind: "text" },
       { id: "mentions", kind: "text" },
       { id: "following", kind: "text" },
       { id: "pictures", kind: "text" },

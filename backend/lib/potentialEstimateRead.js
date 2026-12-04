@@ -345,21 +345,40 @@ const bandMid = (band) => (band && Number.isFinite(band.progLo) && Number.isFini
   ? (band.progLo + band.progHi) / 2
   : null);
 
-// #6110 (ejer 23/11): ét prognosetal pr. ryttertype, intet bånd. Samme regel som den
-// samlede prognose (pacePrognosis): rytterens fart i netop den type de seneste dage, frem
-// til toppen, mod et mål for typen. Målet er holdets skøn, flyttet med typens afstand til
-// den bedste rolle i spejderens fremskrivning. Den bedste rolle har dermed skønnet selv
-// som mål og samme tal som "Prognose" på kortet. Efter toppen vokser ingen type.
-// Ren funktion; `bands` er loadRoleBands' svar, `snapshots` rytterens evne-billeder.
-export function buildTypePrognoses({ bands, rider, liveAbilities, snapshots, today, estimate, age }) {
-  const best = liveAbilities ? bestRoleOf(rider, liveAbilities) : null;
-  const bestMid = bandMid(bands.find((band) => band.key === best));
+// #9106 (ejer 3/12): typemålet ankres i den type, spejderen ser højest. Den type har
+// skønnet selv som mål, og alle andre ligger under, så intet typetal kan overstige det
+// store potentialetal. Før var ankeret rollen med den højeste rating i dag, og en type
+// med mere plads kunne få et mål over skønnet.
+function typeTargets(bands, estimate) {
+  const mids = bands.map((band) => [band.key, bandMid(band)]).filter(([, mid]) => mid != null);
+  if (!mids.length || !Number.isFinite(estimate)) return new Map();
+  const topMid = Math.max(...mids.map(([, mid]) => mid));
+  return new Map(mids.map(([key, mid]) => [key, estimate + mid - topMid]));
+}
+
+// #9106 (ejer 3/12, retning B): potentiale pr. ryttertype. Ét tal pr. type: typens mål,
+// aldrig under niveauet i dag og højst 99. Efter toppen vokser ingen type, så tallet er
+// niveauet i dag. Uafhængigt af den seneste træning; det bygger kun på spejderens skøn.
+export function buildTypePotentials({ bands, estimate, age }) {
+  const targets = typeTargets(bands, estimate);
+  return bands.filter((band) => band.now != null).map((band) => {
+    const target = targets.get(band.key);
+    const grows = target != null && Number.isFinite(age) && age <= PEAK_AGE;
+    const prog = grows ? Math.min(99, Math.max(band.now, Math.round(target))) : band.now;
+    return { key: band.key, now: band.now, prog };
+  });
+}
+
+// #6110 (ejer 23/11): ét prognosetal pr. ryttertype, intet bånd, kun for egne ryttere med
+// træningsgrundlag. Samme regel som den samlede prognose (pacePrognosis): rytterens fart i
+// netop den type de seneste dage, frem til toppen, mod typens mål (typeTargets). Efter
+// toppen vokser ingen type. Ren funktion; `bands` er loadRoleBands' svar, `snapshots`
+// rytterens evne-billeder.
+export function buildTypePrognoses({ bands, liveAbilities, snapshots, today, estimate, age }) {
+  const targets = typeTargets(bands, estimate);
   const baseline = paceBaseline(snapshots, today);
   return bands.filter((band) => band.now != null).map((band) => {
-    const mid = bandMid(band);
-    const target = band.key === best ? estimate
-      : bestMid != null && mid != null ? estimate + mid - bestMid
-        : mid;
+    const target = targets.get(band.key) ?? null;
     const inputs = liveAbilities ? rolePaceInputs(band.key, liveAbilities, baseline) : null;
     const prog = inputs && target != null && age <= PEAK_AGE
       ? pacePrognosis({ ...inputs, estimate: target, age })
@@ -386,19 +405,36 @@ export async function buildScoutingReportFromView(supabase, { teamId, rider, own
     rider, abilities: liveAbilities, own, level, teamId, age: typesAge, bandScout, loadDevelopmentXp, potentialView,
   });
   const today = isoDay(clock);
-  const snapshots = bands.length ? await loadPaceSnapshots(supabase, { riderIds: [rider.id], today }) : null;
+  // Kun egne ryttere har en prognose; andres ryttere læser ingen evne-billeder.
+  const snapshots = bands.length && own ? await loadPaceSnapshots(supabase, { riderIds: [rider.id], today }) : null;
   const prognoses = await loadPrognosisViews(supabase, { teamId, context, clock, preloaded: snapshots });
-  const types = bands.length
+  const prognosisView = prognoses.get(rider.id);
+  // #9106 (ejer 3/12, retning B): andres og frie ryttere viser potentiale pr. type. Egne
+  // ryttere viser prognose pr. type, når der er et træningsgrundlag på holdet; ellers
+  // potentiale pr. type med en forklaring, indtil grundlaget er der.
+  // Grundlaget er målt fremgang: står hver type stille i fart-vinduet, mens potentialet
+  // giver plads til mere, ville prognosen blot gentage niveauet i dag (#8900-tilfældet,
+  // fx en nykøbt fri rytter fra et inaktivt hold). Trend-prognosens `learning`-mærke
+  // bruges ikke: det står på alle rækker i den første tid og ville skjule alle egne
+  // prognoser. Efter toppen vokser intet, så dér er prognosen også grundlaget.
+  const potentials = bands.length ? buildTypePotentials({ bands, estimate: potentialView.value, age: typesAge }) : [];
+  const prognosisRows = bands.length && own
     ? buildTypePrognoses({
-      bands, rider, liveAbilities, snapshots: snapshots.get(rider.id), today, estimate: potentialView.value, age: typesAge,
+      bands, liveAbilities, snapshots: snapshots.get(rider.id), today, estimate: potentialView.value, age: typesAge,
     })
     : [];
+  const noTrainingBasis = own && prognosisRows.length > 0
+    && prognosisRows.every((row) => row.prog === row.now)
+    && potentials.some((row) => row.prog > row.now);
+  const typesBasis = own && !noTrainingBasis ? "prognosis" : "potential";
+  const types = typesBasis === "prognosis" ? prognosisRows : potentials;
   return {
     potentialView,
-    ...(prognoses.has(rider.id) ? { prognosisView: prognoses.get(rider.id) } : {}),
+    ...(prognosisView ? { prognosisView } : {}),
     level, maxLevel, own, looks,
     primaryKey: rider.primary_type ?? null,
-    ...(types.length ? { types } : {}),
+    ...(types.length ? { types, typesBasis } : {}),
+    ...(types.length && noTrainingBasis ? { typesFallback: "noTrainingBasis" } : {}),
     verdict: estimateVerdict({ view: potentialView, age, own, level, maxLevel, rating }),
     pastPeak: pastPeakFromAging(age, await loadPastPeakAging(supabase, { now: clock })), // regel 16: uret injiceres
     scout, generatedAt,

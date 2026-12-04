@@ -756,6 +756,13 @@
     "contractReleasedSummary": {
       "title": "Riders released: contracts expired",
       "message": "These riders became free agents after their contracts expired at the end of season {season}. Review your remaining contracts on My Team.\n{contractRiders}"
+    },
+    "communityIdea": {
+      "revisionTitle": "Review your revised idea",
+      "votingTitle": "Your idea is open for voting",
+      "plannedTitle": "A player idea is planned",
+      "liveTitle": "A player idea is live",
+      "archivedTitle": "Your idea was archived"
     }
   },
   "error": {

@@ -125,7 +125,7 @@ export function buildSeasonStartItems({
   const items = [
     // Rækkefølgen er auditens prioritering: "byg din trup" er reelt den vigtigste,
     // fordi gennemsnitstruppen er under den størrelse spillet forventer.
-    { key: "squad", to: "/auctions", done: Number(squadCount) >= squadTarget },
+    { key: "squad", to: "/auctions", target: squadTarget, done: Number(squadCount) >= squadTarget },
     { key: "training", to: "/training", done: trainingPlanCount === null ? null : trainingPlanCount > 0 },
     // Ukendt board-status (fetch fejlede) må ikke læses som "forhandlet færdig".
     { key: "board", to: "/board", done: boardStatusLoaded ? !boardPlanMissing : null },

@@ -10,10 +10,23 @@
 //   auctions:        status = "completed"
 //   transfer_offers: status in ("accepted", "window_pending")
 //   swap_offers:     status in ("accepted", "window_pending")
+//
+// #9117 (karrierevej): rytterens hold-forløb uden for handlerne.
+//   academy_intake:        status = "signed" (første hold: optag, hent, gave)
+//   academy_graduation:    status = "promoted" (junior → U23 → senior)
+//   rider_ownership_events: udgange og fri-agent-kontrakter (CAREER_REASONS).
+//     Auktion/handel/bytte har allerede deres egne rækker ovenfor og hentes
+//     derfor ikke her (ingen dubletter).
 
 import { assertNoSupabaseError } from "./supabaseResultGuard.js";
 
 export const PUBLIC_OFFER_STATUSES = ["accepted", "window_pending"];
+
+// #9117: ejerskabs-årsager der bliver til egne rækker i historikken.
+// 'admin' er en udgang uden kendt årsag (vises neutralt som "forlod holdet").
+// 'fair_play_sanction' er en systemfrigivelse fordi holdet brød reglerne for
+// Financial Fair Play; rækken må aldrig sige, at holdet selv frigav rytteren.
+export const CAREER_REASONS = ["release", "retirement", "free_agent_signing", "admin", "fair_play_sanction"];
 
 // #4004/#3582 gik i produktion 2026-08-18 (database/2026-08-18-3582-rider-
 // ownership-audit.sql) — enhver REEL ejerskabsændring efter denne dato bør
@@ -24,7 +37,7 @@ export const PUBLIC_OFFER_STATUSES = ["accepted", "window_pending"];
 const OWNERSHIP_AUDIT_LIVE_FROM = Date.parse("2026-08-18T00:00:00Z");
 
 export async function buildRiderHistory(supabase, riderId) {
-  const [auctionsRes, offersRes, swapsRes, ownershipRes] = await Promise.all([
+  const [auctionsRes, offersRes, swapsRes, ownershipRes, intakeRes, graduationRes, careerRes] = await Promise.all([
     supabase.from("auctions")
       .select("id, current_price, actual_end, created_at, is_guaranteed_sale, seller:seller_team_id(id, name, is_ai), winner:current_bidder_id(id, name)")
       .eq("rider_id", riderId)
@@ -53,6 +66,24 @@ export async function buildRiderHistory(supabase, riderId) {
       .select("related_entity_type, related_entity_id")
       .eq("rider_id", riderId)
       .eq("related_entity_type", "auction"),
+
+    supabase.from("academy_intake")
+      .select("id, source, signing_fee, created_at, resolved_at, team:team_id(id, name)")
+      .eq("rider_id", riderId)
+      .eq("status", "signed")
+      .limit(50), // én rytter: højst en håndfuld rækker
+
+    supabase.from("academy_graduation")
+      .select("id, from_squad, to_squad, created_at, resolved_at, team:team_id(id, name)")
+      .eq("rider_id", riderId)
+      .eq("status", "promoted")
+      .limit(50),
+
+    supabase.from("rider_ownership_events")
+      .select("id, reason, occurred_at, from_team:from_team_id(id, name), to_team:to_team_id(id, name)")
+      .eq("rider_id", riderId)
+      .in("reason", CAREER_REASONS)
+      .limit(200),
   ]);
 
   // Security-audit 2026-06-12 (P3, #1338): Supabase-fejl må ikke sluges stille.
@@ -64,6 +95,9 @@ export async function buildRiderHistory(supabase, riderId) {
     transfer_offers: offersRes,
     swap_offers: swapsRes,
     rider_ownership_events: ownershipRes,
+    academy_intake: intakeRes,
+    academy_graduation: graduationRes,
+    rider_ownership_events_career: careerRes,
   }, "buildRiderHistory");
 
   const confirmedAuctionIds = new Set(
@@ -114,6 +148,9 @@ export async function buildRiderHistory(supabase, riderId) {
       price: (noSale || isPhantomFreeAgentWin) ? null : a.current_price,
       seller: a.seller,
       buyer: a.winner,
+      // #9117: ingen sælger-hold = auktion over en fri agent. Ellers stod
+      // sælgeren som "Unknown", som lignede en datafejl.
+      seller_is_free_agent: !a.seller,
       seller_is_buyer: sellerIsBuyer,
       no_sale: noSale || isPhantomFreeAgentWin,
       is_ai_sale: a.seller?.is_ai ?? false,
@@ -128,6 +165,8 @@ export async function buildRiderHistory(supabase, riderId) {
       price: o.counter_amount ?? o.offer_amount,
       seller: o.seller,
       buyer: o.buyer,
+      // #9117: karrierevejen flytter først rytteren, når vinduet har åbnet.
+      status: o.status,
     });
   }
 
@@ -140,7 +179,43 @@ export async function buildRiderHistory(supabase, riderId) {
       proposing_team: s.proposing,
       receiving_team: s.receiving,
       rider_role: s.offered_rider_id === riderId ? "offered" : "requested",
+      status: s.status,
     });
+  }
+
+  for (const i of intakeRes.data || []) {
+    events.push({
+      type: "academy",
+      date: i.resolved_at || i.created_at,
+      team: i.team,
+      source: i.source || "intake",
+      price: i.signing_fee ?? null,
+    });
+  }
+
+  for (const g of graduationRes.data || []) {
+    events.push({
+      type: "promotion",
+      date: g.resolved_at || g.created_at,
+      team: g.team,
+      from_squad: g.from_squad ?? null,
+      to_squad: g.to_squad ?? null,
+    });
+  }
+
+  for (const e of careerRes.data || []) {
+    if (e.reason === "free_agent_signing") {
+      if (!e.to_team) continue;
+      events.push({ type: "signing", date: e.occurred_at, team: e.to_team });
+      continue;
+    }
+    // Udgange: kun hold → intet hold. 'admin' med et modtagerhold er en
+    // manuel flytning og har ingen offentlig årsag at vise.
+    if (e.to_team || !e.from_team) continue;
+    const type = e.reason === "retirement" ? "retirement"
+      : e.reason === "fair_play_sanction" ? "sanction"
+      : "release";
+    events.push({ type, date: e.occurred_at, team: e.from_team });
   }
 
   events.sort((a, b) => new Date(b.date) - new Date(a.date));

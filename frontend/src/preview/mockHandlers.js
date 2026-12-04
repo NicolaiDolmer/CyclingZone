@@ -1342,7 +1342,7 @@ export function apiResponse(pathname, search = "") {
     };
   }
 
-  // Finance → Sponsor-fanen (SponsorContractPanel + SponsorIncomeBreakdown).
+  // Finance → Sponsor-fanen (SponsorFinanceSummary) og Sponsorer-siden.
   // "results"-arketypen med BEGGE bonusklausuler + et loft, og 3 løbsdage
   // (> 2 = trigger "Vis alle N løb"), så ejer-gennemklik viser ALLE elementer:
   // fast base, flere løbsdags-rækker, bonus-split (kombineret win+podium-

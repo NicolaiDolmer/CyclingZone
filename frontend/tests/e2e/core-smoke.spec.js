@@ -84,8 +84,9 @@ const TRANSLATED_PAGE_SMOKE = [
   },
   {
     path: "/riders",
-    en: [/Rider Database/i, /Value/i],
-    da: [/Rytterdatabase/i, /Værdi/i],
+    // #9065 (ejer 3/12, 01f B): Værdi ligger i kolonnevælgeren på telefon; Alder står fremme overalt.
+    en: [/Rider Database/i, /Age/i],
+    da: [/Rytterdatabase/i, /Alder/i],
     rawKeys: ["riders:page.title", "page.title", "table.value"],
   },
   {

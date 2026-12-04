@@ -1808,7 +1808,13 @@
         "identity": "Identité",
         "ranking": "Classement"
       },
-      "noConsequenceDefault": "Aucune conséquence active. Le plafond salarial s'active sous 40."
+      "noConsequenceDefault": "Aucune conséquence active. Le plafond salarial s'active sous 40.",
+      "sponsorEffect": {
+        "bonus": "+{pct} % sur la garantie du sponsor",
+        "cut": "-{pct} % sur la garantie du sponsor",
+        "amount": "{amount} en saison {season}.",
+        "link": "Sponsors"
+      }
     },
     "mandate": {
       "cardTitle": "Mandat de la saison · S{season}",

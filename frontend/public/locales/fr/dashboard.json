@@ -63,14 +63,14 @@
     "nextAcademyIntake": "Prochain recrutement de l'académie : {when}"
   },
   "seasonStart": {
-    "title": "Saison {number} : c'est parti",
+    "title": "Liste des tâches de la saison {number}",
     "dismissAria": "Fermer le guide de début de saison",
     "done": "Terminé",
     "progress": "{done} décisions prises sur {total}",
     "items": {
       "squad": {
         "title": "Constitue ton effectif",
-        "desc": "La plupart des équipes démarrent une saison avec un effectif trop court. Enchéris dans les enchères en direct pour combler les trous."
+        "desc": "Deux courses peuvent avoir lieu le même jour, et un coureur ne peut en courir qu'une. Enchéris pour avoir assez de coureurs pour les deux."
       },
       "training": {
         "title": "Fixe le plan d'entraînement",
@@ -371,20 +371,20 @@
   "forecast": {
     "loading": "Calcul de la prévision…",
     "title": "Saison prochaine · prévision",
-    "subtitle": "Flux de trésorerie attendu selon l'effectif + les emprunts + le sponsor + les coûts de fonctionnement",
+    "subtitle": "Flux de trésorerie attendu selon salaires, emprunts, sponsor et primes",
     "tier": {
       "green": {
-        "label": "Vert",
+        "label": "Saine",
         "headline": "Finances saines",
         "summary": "Excédent attendu et dette sous contrôle. Tu peux jouer offensif."
       },
       "yellow": {
-        "label": "Jaune",
+        "label": "Serrée",
         "headline": "Marge mince",
         "summary": "Peu de marge. Une mauvaise course ou un contrat coûteux peut tout faire basculer."
       },
       "red": {
-        "label": "Rouge",
+        "label": "À risque",
         "headline": "Risque de faillite",
         "summary": "Gros déficit ou dette proche du plafond. Agis maintenant."
       }
@@ -411,7 +411,12 @@
       "facilityUpkeep": "Entretien des installations",
       "staffSalary": "Salaires du staff",
       "loanInterest": "Intérêts d'emprunt",
-      "academyDrift": "Entretien de l'académie"
+      "academyDrift": "Entretien de l'académie",
+      "sponsor": "Sponsor",
+      "boardBonus": "Bonus du conseil +{pct} %",
+      "boardCut": "Réduction du conseil -{pct} %",
+      "sponsorPullout": "Retrait partiel du sponsor",
+      "sponsorStages": "Sponsor par étape"
     },
     "sponsorDetail": {
       "contract": "Sponsor de la saison prochaine : {sponsor} · base garantie {base}, revenu des jours de course en plus",
@@ -419,7 +424,15 @@
       "intro": "Saison d'introduction : le sponsor variable démarre à la saison 2",
       "fallback": "Solution de repli : classement de la saison précédente manquant",
       "s2Combined": "Cette saison affiche le montant total crédité en un seul paiement, base et prime de performance réunies. La saison prochaine sépare les deux ci-dessous.",
-      "inSeasonBonus": "Primes de jours de course, de résultat, d'objectif et de signature réellement gagnées cette saison. Non prévues pour la saison prochaine, car elles dépendent de résultats pas encore courus."
+      "inSeasonBonus": "Primes de jours de course, de résultat, d'objectif et de signature réellement gagnées cette saison. Non prévues pour la saison prochaine, car elles dépendent de résultats pas encore courus.",
+      "notChosen": "Pas encore choisi",
+      "defaultDeal": "Calculé avec {sponsor}, le contrat que tu obtiens si tu ne choisis pas.",
+      "chooseLink": "Choisir un sponsor",
+      "contractShort": "Garantie du contrat avec {sponsor}. L’argent des étapes vient en plus.",
+      "boardBonus": "Si la confiance du conseil tient au début de la saison.",
+      "stagesUpTo": "Si tu cours toutes les étapes. Non compté dans le net.",
+      "stagesChoose": "Choisis un sponsor pour voir le montant.",
+      "stagesUpToValue": "jusqu'à {amount} CZ$"
     },
     "prizeDetail": {
       "realizedFloor": "Mon estimation repose sur les gains obtenus par ton équipe, à plus ou moins 20 % ; ce n'est pas une fourchette mesurée",
@@ -441,7 +454,7 @@
       "label": "Prévision saison prochaine"
     },
     "horizon": {
-      "label": "Horizon de prévision :",
+      "label": "Saisons :",
       "option": "{count, plural, one {# saison} other {# saisons}}",
       "rangeSuffix": "({from}–{to})"
     },
@@ -490,8 +503,8 @@
     "dismissAria": "Masquer"
   },
   "onboardingComplete": {
-    "title": "Tu es prêt. Les bases sont acquises",
-    "body": "Les quatre étapes sont faites. Construis maintenant ton équipe sur les prochaines saisons : atteins les objectifs de la direction et vise la promotion.",
+    "title": "Initiation terminée",
+    "body": "Tu as terminé les quatre étapes de l'initiation. Vise maintenant les objectifs de la direction et la promotion.",
     "nextLinks": {
       "board": {
         "label": "Direction",

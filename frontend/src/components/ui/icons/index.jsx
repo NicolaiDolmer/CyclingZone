@@ -1,5 +1,25 @@
 import IconBase from "./IconBase.jsx";
 
+export function DashboardIcon(props) {
+  return <IconBase {...props}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M10 9v11m4-7h4m-4 3h4" /></IconBase>;
+}
+
+export function CyclingHelmetIcon(props) {
+  return <IconBase {...props}><path d="M3 13c0-5 4-9 10-9 4.5 0 7.5 2.5 9 6l-4 4H5a2 2 0 0 1-2-1Z" /><path d="M8 10c1-1 2-1.5 4-1.5m2.5 1h2M8 14l3 6h2l4-6" /></IconBase>;
+}
+
+export function WalletIcon(props) {
+  return <IconBase {...props}><path d="M19 8V5H6a3 3 0 0 0 0 6h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H6a3 3 0 0 1-3-3V8m18 7h-5" /></IconBase>;
+}
+
+export function AcademyIcon(props) {
+  return <IconBase {...props}><path d="m2 9 10-5 10 5-10 5-10-5Zm4 2v5c3 3 9 3 12 0v-5m4-2v7" /></IconBase>;
+}
+
+export function ClubIcon(props) {
+  return <IconBase {...props}><path d="M12 3 4 6v5c0 4 3 7 8 10 5-3 8-6 8-10V6l-8-3Z" /><path d="m9 12 2 2 4-4" /></IconBase>;
+}
+
 export function SearchIcon(props) {
   return (
     <IconBase {...props}>
@@ -234,6 +254,23 @@ export function EyeIcon(props) {
     <IconBase {...props}>
       <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
       <circle cx="12" cy="12" r="3" />
+    </IconBase>
+  );
+}
+
+// #9116: gemt filter (bogmærke) og "gemt på kontoen" (sky).
+export function BookmarkIcon(props) {
+  return (
+    <IconBase {...props}>
+      <path d="M6 3h12v18l-6-4-6 4z" />
+    </IconBase>
+  );
+}
+
+export function CloudIcon(props) {
+  return (
+    <IconBase {...props}>
+      <path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 11.5 3.5 3.5 0 0 0 7 18z" />
     </IconBase>
   );
 }

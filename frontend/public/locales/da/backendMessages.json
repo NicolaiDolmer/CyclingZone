@@ -756,6 +756,13 @@
     "contractReleasedSummary": {
       "title": "Ryttere frigivet: kontrakter udløbet",
       "message": "Disse ryttere blev frie agenter, da deres kontrakter udløb ved udgangen af sæson {season}. Gennemgå dine resterende kontrakter under Mit hold.\n{contractRiders}"
+    },
+    "communityIdea": {
+      "revisionTitle": "Se den rettede udgave af din idé",
+      "votingTitle": "Din idé er åben for afstemning",
+      "plannedTitle": "En spilleridé er planlagt",
+      "liveTitle": "En spilleridé er live",
+      "archivedTitle": "Din idé er arkiveret"
     }
   },
   "error": {

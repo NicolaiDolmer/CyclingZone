@@ -1,4 +1,6 @@
 import { useTranslation } from "react-i18next";
+import Badge from "../ui/Badge.tsx";
+import { GavelIcon } from "../ui/icons/index.jsx";
 
 // Centrale rytter-badges som korte tekst-labels (#837 — superseder #801's
 // emoji-ikon+tooltip, som ejer-feedback 31. maj fandt uforståeligt). Hver badge
@@ -62,13 +64,59 @@ const BADGE_DEFS = {
   contractExpiring: { tone: "warning" },
 };
 
+// #9065 (ejer godkendt 01c 3/12): `appearance="badge"` tegner mærkerne med
+// kittets ene Badge (sætningsstil, hele ord, farve kun når den betyder noget).
+// Indtil videre opt-in: rytterdatabasen bruger den, de andre sider følger efter.
+// Teksten er `badges.text.<key>` (falder tilbage til den korte label), og
+// `short` vælger `badges.text.<key>_short`, når en telefon ikke har plads.
+const BADGE_TONE = {
+  u23: "neutral",
+  u25: "neutral",
+  auction: "warning",
+  listed: "info",
+  incoming: "success",
+  outgoing: "danger",
+  injured: "danger",
+  retireRisk: "warning",
+  contractExpiring: "warning",
+};
+const BADGE_ICON = {
+  auction: <GavelIcon size={12} aria-hidden="true" />,
+};
+
 /**
- * @param {{badges?: Array<string|false|null|undefined>, className?: string}} props
+ * @param {{
+ *   badges?: Array<string|false|null|undefined>,
+ *   className?: string,
+ *   appearance?: "pill" | "badge",
+ *   short?: boolean,
+ * }} props
  */
-export default function RiderBadges({ badges = [], className = "" }) {
+export default function RiderBadges({ badges = [], className = "", appearance = "pill", short = false }) {
   const { t } = useTranslation("rider");
-  const list = badges.filter((key) => BADGE_DEFS[key]);
+  const list = /** @type {string[]} */ (badges.filter((key) => key && BADGE_DEFS[key]));
   if (list.length === 0) return null;
+
+  if (appearance === "badge") {
+    return list.map((key) => {
+      const label = t(`badges.label.${key}`);
+      const text = short
+        ? t(`badges.text.${key}_short`, { defaultValue: t(`badges.text.${key}`, { defaultValue: label }) })
+        : t(`badges.text.${key}`, { defaultValue: label });
+      const full = t(`badges.${key}`);
+      return (
+        <Badge
+          key={key}
+          tone={BADGE_TONE[key] ?? "neutral"}
+          icon={BADGE_ICON[key] ?? null}
+          title={full !== text ? full : undefined}
+          className={className}
+        >
+          {text}
+        </Badge>
+      );
+    });
+  }
 
   return list.map((key) => {
     const def = BADGE_DEFS[key];
