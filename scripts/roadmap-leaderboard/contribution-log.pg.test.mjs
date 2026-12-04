@@ -16,7 +16,8 @@ const PLAYER_IDEAS = read("../../database/2026-12-03-6923-player-ideas.sql");
 const PROD_TRIGGERS = read("./prod-roadmap-triggers.sql");
 // Styret ur (AGENTS 16): migrationens eneste tidskilder, roadmap_contrib.clock() og today(), faar en
 // testkrop. Hvert clock()-kald gaar praecis et sekund frem fra et fast tidspunkt; today() er en fast dato,
-// som kun testen flytter. Ingen del af testen laeser vaeguret.
+// som kun testen flytter. Migrationens logik laeser aldrig vaeguret (shim-standarder og #9051's
+// egne tidsstempler goer, men ingen assertion afhaenger af dem).
 const withTestClock = (sql) => {
   const swaps = [
     ["$$ SELECT clock_timestamp() $$", "$$ UPDATE test_clock.now SET t = t + interval '1 second' RETURNING t $$"],
@@ -297,10 +298,21 @@ test("rangliste paa #9051-kontrakten: fire taellere, saesoner, historik og live-
   for (const rel of ["vote_observation", "history_rating", "launch_vote"]) {
     assert.equal((await db.query(`SELECT count(*)::int n FROM roadmap_contrib.${rel} WHERE user_id=$1`, [U.gus])).rows[0].n, 0, rel);
   }
-  // Stemmen bliver gemt, selv om logningen fejler (her: ingen saesoner og en uventet fejl i triggeren).
+  // Stemmeloggens korte laaseventetid er lokal: kalderens lock_timeout er uaendret bagefter, ogsaa
+  // inde i kalderens egen transaktion (hvor en glemt genskabelse ellers ville blive haengende).
+  const lockTimeout = async () => (await db.query("SELECT current_setting('lock_timeout') v")).rows[0].v;
+  await db.exec("BEGIN; SET LOCAL lock_timeout = '5s'");
+  await vote(db, "eve", C, 3, 3);
+  assert.equal(await lockTimeout(), "5s");
+  await db.query("DELETE FROM public.roadmap_votes WHERE item_id=$1 AND user_id=$2", [C, U.eve]);
+  assert.equal(await lockTimeout(), "5s");
+  await db.exec("COMMIT");
+  // Stemmen bliver gemt (og kan traekkes tilbage), selv om logningen fejler (uventet fejl i triggeren).
   await db.exec("ALTER TABLE roadmap_contrib.vote_observation ADD CONSTRAINT test_block CHECK (false) NOT VALID");
   await vote(db, "eve", C, 4, 4);
   assert.equal((await db.query("SELECT idea_score FROM public.roadmap_votes WHERE item_id=$1 AND user_id=$2", [C, U.eve])).rows[0].idea_score, 4);
+  await db.query("DELETE FROM public.roadmap_votes WHERE item_id=$1 AND user_id=$2", [C, U.eve]);
+  assert.equal((await db.query("SELECT count(*)::int n FROM public.roadmap_votes WHERE item_id=$1 AND user_id=$2", [C, U.eve])).rows[0].n, 0);
 });
 
 test("migrationen alene: ingen klient kan laese bevis eller kalde skemaets funktioner", async (t) => {
