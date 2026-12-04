@@ -1,5 +1,77 @@
 export const PATCHES = [
 {
+  "version": "7.588",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "My team and Daily training stay still while they load",
+        "body": "The squad table on My team no longer drops down when the line about your riders on auction arrives. On Daily training the tabs no longer jump when the Train now note appears. I now hold the space or wait for the answer before the page shows."
+      },
+      "da": {
+        "title": "Mit hold og Daglig træning står stille, mens de indlæses",
+        "body": "Trup-tabellen på Mit hold rykker ikke længere ned, når linjen om dine ryttere på auktion kommer. På Daglig træning hopper fanerne ikke længere, når Træn nu-noten dukker op. Jeg holder nu pladsen eller venter på svaret, før siden vises."
+      },
+      "refs": [
+        9156
+      ]
+    }
+  ]
+},
+{
+  "version": "7.587",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Mobile",
+      "area": "mobile",
+      "en": {
+        "title": "Pop-ups stay on screen on phones",
+        "body": "The Show stats panel in the Rider database went past the left edge of the screen on narrow phones. Pop-ups and menus now detect the screen edge and move inside it by themselves."
+      },
+      "da": {
+        "title": "Pop-ups bliver på skærmen på telefonen",
+        "body": "Vis stats-panelet i Rytterdatabasen gik ud over skærmens venstre kant på smalle telefoner. Pop-ups og menuer opdager nu selv skærmkanten og flytter sig ind på skærmen."
+      },
+      "refs": [
+        9159
+      ]
+    }
+  ]
+},
+{
+  "version": "7.586",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Daily training",
+      "area": "training",
+      "en": {
+        "title": "Change training on a race day",
+        "body": "A rider who races on one of today's race days trains on the others. You can now change that training and effort straight from his row. Only the race itself stays locked."
+      },
+      "da": {
+        "title": "Ret træningen på en løbsdag",
+        "body": "En rytter, der kører løb på én af dagens løbsdage, træner på de andre. Nu kan du ændre den træning og indsats direkte i hans række. Kun selve løbet er låst."
+      },
+      "refs": [
+        9157
+      ]
+    }
+  ]
+},
+{
   "version": "7.585",
   "date": "2026-12-04",
   "changes": [
