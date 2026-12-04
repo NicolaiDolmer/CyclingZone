@@ -225,16 +225,20 @@ test("rangliste paa #9051-kontrakten: fire taellere, saesoner, historik og live-
   assert.deepEqual((await db.query(`SELECT l.season, l.pre_log, v.supported_before_live FROM roadmap_contrib.launch l
     JOIN roadmap_contrib.launch_vote v USING (item_id) WHERE l.item_id='${B}'`)).rows, [{ season: 8, pre_log: false, supported_before_live: true }]);
 
-  // publish_on_beta: et leveret, ikke-godkendt kort bliver godkendt af en BEFORE-trigger ved en
-  // urelateret UPDATE (sort_order). approved staar ikke i SET-listen, men leveringen skal fanges.
-  await db.exec(`INSERT INTO public.app_config(key,value) VALUES ('feat_p','"on"');`);
+  // publish_on_beta: et leveret, ikke-godkendt kort venter paa sit flag. Flaget taendes (synken roerer
+  // ikke leverede kort, og flag_live springer det ikke-godkendte kort over). Ved naeste urelaterede
+  // UPDATE (sort_order) godkender BEFORE-triggeren kortet; approved staar ikke i SET-listen.
+  await db.exec(`INSERT INTO public.app_config(key,value) VALUES ('feat_p','"off"');`);
   const [{ id: P }] = (await db.query(`INSERT INTO public.roadmap_items(title_en,title_da,approved,status,category,flag_key,publish_on_beta)
-    VALUES ('Peloton radio','Feltradio',false,'shipped','races','feat_p',false) RETURNING id`)).rows;
-  await db.exec(`UPDATE public.roadmap_items SET publish_on_beta=true WHERE id='${P}'`);
+    VALUES ('Peloton radio','Feltradio',false,'shipped','races','feat_p',true) RETURNING id`)).rows;
   await vote(db, "fi", P, 6, 6);
+  await db.exec(`UPDATE public.app_config SET value='"on"' WHERE key='feat_p'`);
+  const pLaunch = async () => (await db.query(`SELECT count(*)::int n FROM roadmap_contrib.launch WHERE item_id='${P}' AND NOT pre_log`)).rows[0].n;
+  assert.equal(await pLaunch(), 0, "ikke godkendt endnu: ikke hos spillerne");
   await db.exec(`UPDATE public.roadmap_items SET sort_order=5 WHERE id='${P}'`);
   assert.equal((await db.query(`SELECT approved FROM public.roadmap_items WHERE id='${P}'`)).rows[0].approved, true);
-  assert.equal((await db.query(`SELECT count(*)::int n FROM roadmap_contrib.launch WHERE item_id='${P}' AND NOT pre_log`)).rows[0].n, 1);
+  assert.equal(await pLaunch(), 1);
+  assert.equal((await db.query(`SELECT supported_before_live s FROM roadmap_contrib.launch_vote WHERE item_id='${P}' AND user_id=$1`, [U.fi])).rows[0].s, true);
 
   // Saesonen sidder paa beviset, ikke paa "nu": spillerkortet blev leveret i 7, L1/L2 i 8.
   const seasonOf = Object.fromEntries((await launches()).map(l => [l.item_id, l.season]));
