@@ -4,19 +4,20 @@
 // ?sentenceCase=on. Computer 1440 og telefon 390, menuen lukket og åben.
 // Røde rammer markerer det, der er ændret (eller det, der ændres, på FØR).
 //
-//   node tests/e2e/9153-nav-menu.shots.mjs <baseURL> <outDir> <before|after>
+//   node tests/e2e/9153-nav-menu.shots.ts <baseURL> <outDir> <before|after>
 
-import { chromium } from "@playwright/test";
+import { chromium, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 const BASE = process.argv[2] || "http://localhost:5174";
 const OUT = resolve(process.argv[3] || "artifacts/9153");
-const PHASE = process.argv[4] || "after";
+type Phase = "before" | "after";
+const PHASE: Phase = process.argv[4] === "before" ? "before" : "after";
 mkdirSync(OUT, { recursive: true });
 
 // Hvad rammes ind. FØR: det beta-testerne klagede over. EFTER: det nye.
-const FRAMES = {
+const FRAMES: Record<Phase, { closed: string[]; open: string[] }> = {
   before: {
     closed: ["search", "aside-group-headers"],
     open: ["search", "aside-group-headers", "account-header"],
@@ -27,14 +28,14 @@ const FRAMES = {
   },
 };
 
-async function frame(page, root, keys) {
+async function frame(page: Page, root: string, keys: string[]) {
   await page.evaluate(({ root, keys }) => {
     const scope = document.querySelector(root);
     if (!scope) return;
-    const targets = [];
+    const targets: Element[] = [];
     for (const key of keys) {
       if (key === "search") targets.push(...scope.querySelectorAll("search"));
-      if (key === "search-button") targets.push(...[...scope.querySelectorAll("button[aria-label]")].filter((b) => /search|søg/i.test(b.getAttribute("aria-label"))));
+      if (key === "search-button") targets.push(...[...scope.querySelectorAll("button[aria-label]")].filter((b) => /search|søg/i.test(b.getAttribute("aria-label") || "")));
       if (key === "aside-group-headers") targets.push(...scope.querySelectorAll("nav button[aria-expanded]"));
       if (key === "account-header") {
         const el = [...scope.querySelectorAll("nav span")].find((s) => /account and help|konto og hjælp/i.test(s.textContent || ""));
@@ -59,11 +60,11 @@ async function frame(page, root, keys) {
   }, { root, keys });
 }
 
-async function clearFrames(page) {
+async function clearFrames(page: Page) {
   await page.evaluate(() => document.querySelectorAll("[data-shot-frame]").forEach((n) => n.remove()));
 }
 
-async function openAllGroups(page, root) {
+async function openAllGroups(page: Page, root: string) {
   for (let i = 0; i < 12; i += 1) {
     const closed = page.locator(`${root} nav button[aria-expanded="false"]`);
     if ((await closed.count()) === 0) break;
@@ -71,7 +72,7 @@ async function openAllGroups(page, root) {
   }
 }
 
-async function shoot({ width, height, label, mobile }) {
+async function shoot({ width, height, label, mobile }: { width: number; height: number; label: string; mobile: boolean }) {
   const browser = await chromium.launch();
   const context = await browser.newContext({
     viewport: { width, height },
@@ -132,7 +133,11 @@ async function shoot({ width, height, label, mobile }) {
     // Hele menuen udfoldet i ét billede (rullefeltet åbnet), computer og telefon.
     await clearFrames(page);
     const nav = page.locator(`${root} nav`);
-    await nav.evaluate((el) => { el.style.overflow = "visible"; el.style.flex = "none"; el.closest("aside").style.height = "auto"; el.closest("aside").style.position = "relative"; });
+    await nav.evaluate((el: HTMLElement) => {
+      el.style.overflow = "visible"; el.style.flex = "none";
+      const aside = el.closest("aside");
+      if (aside) { aside.style.height = "auto"; aside.style.position = "relative"; }
+    });
     await frame(page, root, keys.open);
     await page.locator(root).screenshot({ path: `${OUT}/${PHASE}-${label}-open-full.png` });
   }
@@ -142,8 +147,9 @@ async function shoot({ width, height, label, mobile }) {
     await page.waitForTimeout(1500);
     const label = page.getByText("Team value", { exact: true }).first();
     const row = label.locator("xpath=../..");
-    await row.evaluate((el) => { el.style.outline = "2px solid #e11d48"; el.style.outlineOffset = "4px"; });
+    await row.evaluate((el: HTMLElement) => { el.style.outline = "2px solid #e11d48"; el.style.outlineOffset = "4px"; });
     const box = await row.boundingBox();
+    if (!box) throw new Error("stat-rækken blev ikke fundet");
     await page.screenshot({
       path: `${OUT}/${PHASE}-desktop1440-statlabels.png`,
       clip: { x: Math.max(0, box.x - 16), y: Math.max(0, box.y - 16), width: box.width + 32, height: box.height + 32 },
