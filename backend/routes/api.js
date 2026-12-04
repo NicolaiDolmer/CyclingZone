@@ -249,7 +249,8 @@ import { ownDayFormEvents } from "../lib/dayFormVisibility7725.js"; // #7725: da
 import { withEventPlaces } from "../lib/raceTimeline.js"; // #6350
 import { meanPhysiology, BENCHMARK_FIELDS } from "../lib/physiologyBenchmark.js";
 import { SCOUTING_CONFIG, deriveScoutState, canScout, buildScoutEstimate, estimatePotentialRange } from "../lib/scouting.js";
-import { getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScout, loadScoutHistory } from "../lib/scoutAssignmentService.js";
+import { isScoutPerStaffEnabled } from "../lib/scoutPerStaffFlag.js"; // #3854
+import { getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScout, loadReportScout, loadScoutHistory } from "../lib/scoutAssignmentService.js";
 import { recordScoutLooks, loadEstimateDevelopmentXp } from "../lib/potentialEstimateWriter.js"; // #7685, #6110 F1
 import { trainingProgressView } from "../lib/trainingProgressView.js"; // #2578 + #6110 taendingsliste pkt. 2
 import {
@@ -2918,7 +2919,7 @@ router.get("/riders/:id/scouting-report", requireAuth, async (req, res) => {
   try {
     const [{ state }, scout, { data: rider, error }] = await Promise.all([
       loadScoutState(req.team.id),
-      loadScout(req.team.id, supabase),
+      loadReportScout(req.team.id, req.params.id, supabase), // #3854 A2
       supabase
         .from("riders")
         // #3345: valuation_type med — predictBaseValue nedenfor læser den FØR
@@ -14733,7 +14734,9 @@ router.get("/club/facilities", requireAuth, async (req, res) => {
     const facilitiesEnabled = await resolveFacilitiesEnabled(req);
     // #6936: drift-linjerne skjules når facilitets-upkeep ikke længere trækkes.
     const noUpkeep = await isEconomyNoUpkeepEnabled(supabase);
-    const { status, body } = await getClubFacilitiesHandler({ teamId: req.team.id }, supabase, { flags: { facilitiesEnabled, noUpkeep } });
+    // #3854: ansættelsesdialogen forklarer spejder-kapaciteten efter kontakten.
+    const scoutPerStaff = await isScoutPerStaffEnabled(supabase);
+    const { status, body } = await getClubFacilitiesHandler({ teamId: req.team.id }, supabase, { flags: { facilitiesEnabled, noUpkeep, scoutPerStaff } });
     res.status(status).json(body);
   } catch (e) { captureApiRouteError(e, req); res.status(500).json({ error: e.message }); }
 });

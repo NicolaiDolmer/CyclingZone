@@ -69,6 +69,13 @@ export default function StaffPanel({ open, track, facility, onClose, loadCandida
   return (
     <Modal open={open} onClose={onClose} title={`${t("sections.staff")} · ${track ? t(`tracks.${track}.name`) : ""}`}>
       <p className="text-2xs text-cz-3 mb-3">{t("staff.billNote")} · {t("staff.tierGate")}</p>
+      {/* #3854 (#9119 fund 2): kravet om rating 80+ for en ekstra opgave skal stå,
+          hvor spejderen ansættes, ikke kun i Scouting-centralen. */}
+      {track === "scouting" && (
+        <p className="text-2xs text-cz-2 mb-3">
+          {t(facility?.scoutPerStaff ? "staff.scoutCapacityPerStaff" : "staff.scoutCapacityBest")}
+        </p>
+      )}
       {error && <p className="text-xs text-cz-danger mb-3" role="alert">{error}</p>}
 
       {staffList.length > 0 && (

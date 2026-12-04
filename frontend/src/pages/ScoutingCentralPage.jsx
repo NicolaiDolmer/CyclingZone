@@ -40,8 +40,36 @@ import { formatDate } from "../lib/intl";
 
 const COUNTRY_CODES = Object.keys(ISO2_TO_IOC);
 
-function ScoutCard({ scout, capacity, t }) {
+function ScoutCard({ scout, scouts, perStaff, capacity, t }) {
   const isDefault = scout?.isDefault !== false;
+  // #3854: med kapacitet pr. spejder vises hver hyret spejder med sit eget loft.
+  const hired = perStaff ? (scouts ?? []).filter((s) => s.isDefault === false) : [];
+  if (hired.length > 0) {
+    return (
+      <Section>
+        <SectionHeader title={t(hired.length > 1 ? "scoutCard.eyebrowMany" : "scoutCard.eyebrow")} />
+        <ul className="list-none p-0 m-0 space-y-2">
+          {hired.map((s) => (
+            <li key={s.id} className="flex items-baseline justify-between gap-3 border-t border-cz-border pt-2 first:border-0 first:pt-0">
+              <div className="min-w-0">
+                <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0 truncate">{s.name}</h3>
+                <p className="text-cz-2 text-[12.5px] mt-1 mb-0">
+                  {t("scoutCard.ratingLabel")}: <span className="font-mono text-cz-1">{s.overall}</span>
+                </p>
+              </div>
+              <span className="text-cz-2 text-2xs tabular-nums whitespace-nowrap">
+                {t("scoutCard.scoutLoad", { active: s.activeCount ?? 0, capacity: s.capacity ?? 1 })}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-cz-3 text-2xs mt-3 pt-2.5 border-t border-cz-border mb-0">
+          {t("scoutCard.capacityLabel", { capacity })}
+        </p>
+        <p className="text-cz-3 text-3xs mt-1 mb-0">{t("scoutCard.capacityHintPerStaff")}</p>
+      </Section>
+    );
+  }
   return (
     <Section>
       <SectionHeader title={t("scoutCard.eyebrow")} />
@@ -87,7 +115,7 @@ function ScoutCard({ scout, capacity, t }) {
 // Én række i opgavekøen. Egen komponent fordi målrettede opgaver nu tæller ned
 // (#3548) og useScoutCountdown derfor skal kaldes pr. række — en hook kan ikke
 // kaldes inde i en .map()-callback.
-function ActiveJobRow({ assignment: a, riderNames, onCancel, cancellingId, jobConfig, t, tTypes }) {
+function ActiveJobRow({ assignment: a, riderNames, scoutName, onCancel, cancellingId, jobConfig, t, tTypes }) {
   // #3548/#3997: serveren leverer ready_at på BÅDE målrettede opgaver
   // (created_at + etaMinutes) og missioner (created_at + mission.days×24t) —
   // FØR modnede missioner via den dags-granulære ready_on-kolonne + den
@@ -156,6 +184,10 @@ function ActiveJobRow({ assignment: a, riderNames, onCancel, cancellingId, jobCo
         >
           {reportLabel}
         </p>
+        {/* #3854 (#9119 fund 10): hvilken spejder kører opgaven. */}
+        {scoutName && (
+          <p className="text-cz-3 text-2xs m-0 mt-0.5">{t("queue.byScout", { name: scoutName })}</p>
+        )}
       </div>
       <Button
         variant="ghost" size="sm"
@@ -168,7 +200,7 @@ function ActiveJobRow({ assignment: a, riderNames, onCancel, cancellingId, jobCo
   );
 }
 
-function ActiveQueue({ active, riderNames, onCancel, cancellingId, jobConfig, t, tTypes }) {
+function ActiveQueue({ active, riderNames, scoutNameFor, onCancel, cancellingId, jobConfig, t, tTypes }) {
   if (active.length === 0) {
     return (
       <Section>
@@ -186,6 +218,7 @@ function ActiveQueue({ active, riderNames, onCancel, cancellingId, jobConfig, t,
             key={a.id}
             assignment={a}
             riderNames={riderNames}
+            scoutName={scoutNameFor ? scoutNameFor(a) : null}
             onCancel={onCancel}
             cancellingId={cancellingId}
             jobConfig={jobConfig}
@@ -348,6 +381,18 @@ function MissionForm({ onSubmit, busy, jobConfig, atCapacity, freeAt, t, tTypes 
 
 // Hvornår er spejderen ledig igen? Tidligste ready_at blandt de aktive opgaver,
 // vist som "i dag/i morgen kl." (samme dagslogik som missionReadyLabel).
+// #3854: spejderens navn på en aktiv opgave. Opgaver uden kendt spejder (fra før
+// kapacitet pr. spejder, eller en fyret spejder) ligger hos den stærkeste, som
+// serveren også regner dem.
+/** @param {Array<{ id?: string, name?: string, isDefault?: boolean }> | null | undefined} scouts */
+function scoutNameResolver(scouts, t) {
+  const list = scouts ?? [];
+  const byId = new Map(list.filter((s) => s.isDefault === false).map((s) => [s.id, s.name]));
+  const fallback = list[0]?.isDefault === false ? list[0].name : t("scoutCard.defaultTitle");
+  /** @param {{ staff_id?: string | null }} a */
+  return (a) => byId.get(a?.staff_id ?? "") ?? fallback;
+}
+
 /** @param {Array<{ ready_at?: string | null }> | null | undefined} active @returns {string | null} */
 function earliestActiveReadyAt(active) {
   let bestMs = Infinity;
@@ -569,13 +614,15 @@ export default function ScoutingCentralPage() {
       />
 
       <SectionStack>
-        <ScoutCard scout={central.scout} capacity={central.capacity} t={t} />
-        <ActiveQueue active={central.active} riderNames={riderNames} onCancel={handleCancel} cancellingId={cancellingId} jobConfig={central.jobConfig} t={t} tTypes={tTypes} />
+        <ScoutCard scout={central.scout} scouts={central.scouts} perStaff={central.perStaff} capacity={central.capacity} t={t} />
+        <ActiveQueue active={central.active} riderNames={riderNames} scoutNameFor={central.perStaff ? scoutNameResolver(central.scouts, t) : null} onCancel={handleCancel} cancellingId={cancellingId} jobConfig={central.jobConfig} t={t} tTypes={tTypes} />
         <MissionForm
           onSubmit={central.startMission}
           busy={central.busy}
           jobConfig={central.jobConfig}
-          atCapacity={central.active.length >= (central.capacity ?? 1)}
+          atCapacity={central.perStaff && central.scouts?.length
+            ? central.scouts.every((s) => (s.activeCount ?? 0) >= (s.capacity ?? 1))
+            : central.active.length >= (central.capacity ?? 1)}
           freeAt={earliestActiveReadyAt(central.active)}
           t={t}
           tTypes={tTypes}

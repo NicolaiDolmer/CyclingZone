@@ -15,7 +15,10 @@
     "capacityLabel": "{capacity, plural, one {1 opgave ad gangen} other {# opgaver ad gangen}}",
     "capacityHintLocked": "En 2. samtidig opgave kræver en chefspejder med en overall omkring 80. At bygge Scouting Network alene giver den ikke.",
     "viewProfile": "Se profil",
-    "hireLink": "Ansæt en spejder"
+    "hireLink": "Ansæt en spejder",
+    "eyebrowMany": "Dine spejdere",
+    "scoutLoad": "{active} af {capacity} i gang",
+    "capacityHintPerStaff": "Hver spejder kører sine egne opgaver: 1 ad gangen, eller 2 med en rating på 80 eller mere. Nye opgaver går til din bedste spejder med en ledig plads."
   },
   "queue": {
     "title": "Aktive opgaver",
@@ -31,7 +34,8 @@
     "targetReportCountdown": "Rapport om {minutes, plural, one {1 min} other {# min}}",
     "readyAtTitle": "Rapporten er klar kl. {time} dansk tid",
     "loadingRider": "Indlæser rytter…",
-    "cancel": "Annullér"
+    "cancel": "Annullér",
+    "byScout": "Spejder: {name}"
   },
   "mission": {
     "form": {

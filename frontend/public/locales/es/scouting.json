@@ -15,7 +15,10 @@
     "capacityLabel": "{capacity, plural, one {1 trabajo a la vez} other {# trabajos a la vez}}",
     "capacityHintLocked": "Un segundo trabajo a la vez requiere un jefe de ojeadores con una valoración global de unos 80. Construir la Red de ojeo por sí solo no lo concede.",
     "viewProfile": "Ver perfil",
-    "hireLink": "Contratar un ojeador"
+    "hireLink": "Contratar un ojeador",
+    "eyebrowMany": "Tus ojeadores",
+    "scoutLoad": "{active} de {capacity} en curso",
+    "capacityHintPerStaff": "Cada ojeador hace sus propios trabajos: 1 a la vez, o 2 con una valoración de 80 o más. Los nuevos trabajos van a tu mejor ojeador con hueco libre."
   },
   "queue": {
     "title": "Trabajos activos",
@@ -31,7 +34,8 @@
     "targetReportCountdown": "Informe en {minutes, plural, one {1 min} other {# min}}",
     "readyAtTitle": "Informe listo a las {time}, hora danesa",
     "loadingRider": "Cargando ciclista…",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "byScout": "Ojeador: {name}"
   },
   "mission": {
     "form": {

@@ -24,6 +24,9 @@ export function useScoutingCentral() {
   // 20-cap (se scoutAssignmentService.loadTeamScoutHistory for hvorfor).
   const [teamHistory, setTeamHistory] = useState([]);
   const [capacity, setCapacity] = useState(1);
+  // #3854: hver spejder med eget loft (kun når serveren har kapacitet pr. spejder tændt).
+  const [scouts, setScouts] = useState(null);
+  const [perStaff, setPerStaff] = useState(false);
   const [jobConfig, setJobConfig] = useState(null); // { targetEtaMinutes, targetCostPerLevel, missionDays, missionCost } | null (før første fetch)
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -69,6 +72,8 @@ export function useScoutingCentral() {
       setCompleted(data.completed ?? []);
       setTeamHistory(data.teamHistory ?? []);
       setCapacity(data.capacity ?? 1);
+      setScouts(Array.isArray(data.scouts) ? data.scouts : null);
+      setPerStaff(data.perStaff === true);
       setJobConfig(data.jobConfig ?? null);
       setError(null);
     } catch {
@@ -143,7 +148,7 @@ export function useScoutingCentral() {
   }, [refresh]);
 
   return {
-    enabled, scout, active, completed, teamHistory, capacity, jobConfig, loading, error, busy,
+    enabled, scout, scouts, perStaff, active, completed, teamHistory, capacity, jobConfig, loading, error, busy,
     refresh, startTarget, startMission, cancelAssignment,
   };
 }

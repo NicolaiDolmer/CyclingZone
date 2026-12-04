@@ -20,7 +20,7 @@ function clone(value) {
 function createScoutSupabase({
   team, staff = [], abilities = [], assignments = [], scoutActions = [],
   riders = [], academyIntake = [], leadingAuctions = [], proxies = [],
-  marketStage = 'off', marketRPCError = null,
+  marketStage = 'off', marketRPCError = null, scoutPerStaff = 'off', guardedRpcMissing = false,
 }) {
   const state = {
     leadingAuctions,
@@ -40,6 +40,22 @@ function createScoutSupabase({
     state,
     rpc(name, params) {
       if (name === 'market_scout_assignment_2176') return Promise.resolve({data:null,error:marketRPCError});
+      // #3854: låst kapacitetstjek + INSERT (samme regel som SQL-funktionen).
+      if (name === 'scout_assignment_insert_guarded_3854') {
+        if (guardedRpcMissing) return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'not found' } });
+        state.guardedCalls = [...(state.guardedCalls ?? []), clone(params)];
+        const active = state.assignments.filter((r) => r.team_id === params.p_team_id && r.status === 'active');
+        const staffId = params.p_assignment.staff_id ?? null;
+        if (params.p_team_capacity != null && active.length >= params.p_team_capacity) {
+          return Promise.resolve({ data: { status: 'refused', error: 'capacity' }, error: null });
+        }
+        if (params.p_staff_capacity != null && active.filter((r) => (r.staff_id ?? null) === staffId).length >= params.p_staff_capacity) {
+          return Promise.resolve({ data: { status: 'refused', error: 'capacity' }, error: null });
+        }
+        const row = { id: `assign-${state.assignments.length + 1}`, status: 'active', created_at: new Date().toISOString(), ...clone(params.p_assignment) };
+        state.assignments.push(row);
+        return Promise.resolve({ data: { status: 'created', assignment: { id: row.id, created_at: row.created_at } }, error: null });
+      }
       assert.equal(name, "increment_balance_with_audit");
       assert.equal(params.p_team_id, state.team.id);
       state.team.balance = (state.team.balance ?? 0) + params.p_delta;
@@ -47,7 +63,11 @@ function createScoutSupabase({
       return Promise.resolve({ data: state.team.balance, error: null });
     },
     from(table) {
-      if (table === 'app_config') return {select(){return this;},eq(){return this;},maybeSingle:async()=>({data:{value:marketStage},error:null})};
+      if (table === 'app_config') {
+        let key = null;
+        return { select() { return this; }, eq(_col, value) { key = value; return this; },
+          maybeSingle: async () => ({ data: { value: key === 'scout_per_staff_3854' ? scoutPerStaff : marketStage }, error: null }) };
+      }
       if (isAuctionCommitmentTable(table)) {
         return auctionCommitmentTable(table, { leading: state.leadingAuctions, proxies: state.proxies });
       }
@@ -688,7 +708,11 @@ test("startMission: ugyldig targetPool → invalid_target_pool, ingen insert/deb
 // ─── idempotent-skip propagation ────────────────────────────────────────────
 
 function makeRpcDuplicate(supabase) {
-  supabase.rpc = () => Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key" } });
+  const original = supabase.rpc.bind(supabase);
+  // #3854: kun debiteringen er en dublet; den låste INSERT kører som normalt.
+  supabase.rpc = (name, params) => (name === "increment_balance_with_audit"
+    ? Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key" } })
+    : original(name, params));
 }
 
 test("startTargetAssignment: idempotent debit-skip → ok med skipped:true, assignment still inserted", async () => {
@@ -881,4 +905,82 @@ test("#6237 startMission: mission kan ikke betales med penge låst i bud", async
   assert.deepEqual(result, { ok: false, error: "insufficient_available_balance", locked: 51, available: cost - 1 });
   assert.equal(supabase.state.assignments.length, 0);
   assert.equal(supabase.state.finance_transactions.length, 0);
+});
+
+// ─── #3854: kapacitet pr. spejder (kontakten scout_per_staff_3854) ───────────
+
+function twoScoutDb(extra = {}) {
+  return createScoutSupabase({
+    team: { id: "team-1", balance: 1_000_000 },
+    staff: [
+      { id: "s-weak", team_id: "team-1", role: "scouting", status: "active", name: "Weak", tier: 2, created_at: "2026-06-01T00:00:00Z" },
+      { id: "s-top", team_id: "team-1", role: "scouting", status: "active", name: "Top", tier: 5, created_at: "2026-06-02T00:00:00Z" },
+    ],
+    abilities: [
+      { staff_id: "s-weak", overall: 50, role_skills: { evaluation: 50, reach: 50 } },
+      { staff_id: "s-top", overall: 85, role_skills: { evaluation: 85, reach: 85 } },
+    ],
+    ...extra,
+  });
+}
+
+test("#3854 ON: opgaver går til den stærkeste med ledig plads, holdloft = summen (2+1)", async () => {
+  const db = twoScoutDb({ scoutPerStaff: "on" });
+  const start = (riderId) => startTargetAssignment({ teamId: "team-1", riderId, seasonId: "season-1" }, db, NOW);
+  assert.equal((await start("r1")).ok, true);
+  assert.equal((await start("r2")).ok, true);
+  assert.equal((await start("r3")).ok, true);
+  assert.deepEqual(db.state.assignments.map((a) => a.staff_id), ["s-top", "s-top", "s-weak"]);
+  assert.deepEqual(await start("r4"), { ok: false, error: "capacity" });
+  assert.equal(db.state.guardedCalls[2].p_team_capacity, 3);
+  assert.equal(db.state.guardedCalls[2].p_staff_capacity, 1);
+});
+
+test("#3854 OFF: uændret, ét fælles loft fra den stærkeste (2)", async () => {
+  const db = twoScoutDb();
+  const start = (riderId) => startTargetAssignment({ teamId: "team-1", riderId, seasonId: "season-1" }, db, NOW);
+  assert.equal((await start("r1")).ok, true);
+  assert.equal((await start("r2")).ok, true);
+  assert.deepEqual(await start("r3"), { ok: false, error: "capacity" });
+  assert.deepEqual(db.state.assignments.map((a) => a.staff_id), ["s-top", "s-top"]);
+  assert.equal(db.state.guardedCalls[0].p_staff_capacity, null);
+  assert.equal(db.state.guardedCalls[0].p_team_capacity, 2);
+});
+
+test("#3854: den låste guard afviser (kapløb) → capacity, ingen debitering", async () => {
+  const db = twoScoutDb();
+  // Et samtidigt klik nåede ind mellem Node-tjekket og INSERT: guarden ser 2 aktive.
+  const original = db.rpc.bind(db);
+  db.rpc = (name, params) => {
+    if (name === "scout_assignment_insert_guarded_3854") {
+      db.state.assignments.push({ id: "race-1", team_id: "team-1", status: "active", staff_id: "s-top" });
+      db.state.assignments.push({ id: "race-2", team_id: "team-1", status: "active", staff_id: "s-top" });
+    }
+    return original(name, params);
+  };
+  const result = await startMission({ teamId: "team-1", criteria: { scope: "u23" }, seasonId: "season-1" }, db, NOW);
+  assert.deepEqual(result, { ok: false, error: "capacity" });
+  assert.equal(db.state.finance_transactions.length, 0);
+});
+
+test("#3854: mangler DB-funktionen (deploy før migration) → almindelig INSERT som før", async () => {
+  const db = twoScoutDb({ guardedRpcMissing: true });
+  const result = await startTargetAssignment({ teamId: "team-1", riderId: "r1", seasonId: "season-1" }, db, NOW);
+  assert.equal(result.ok, true);
+  assert.equal(db.state.assignments.length, 1);
+});
+
+test("#3854 ON: getScoutState viser begge spejdere med eget loft og antal i gang", async () => {
+  const db = twoScoutDb({
+    scoutPerStaff: "on",
+    assignments: [
+      { id: "a1", team_id: "team-1", status: "active", kind: "target", staff_id: "s-weak" },
+      { id: "a2", team_id: "team-1", status: "active", kind: "target", staff_id: null },
+    ],
+  });
+  const state = await getScoutState("team-1", db);
+  assert.equal(state.perStaff, true);
+  assert.equal(state.capacity, 3);
+  assert.deepEqual(state.scouts.map((s) => [s.id, s.capacity, s.activeCount]), [["s-top", 2, 1], ["s-weak", 1, 1]]);
+  assert.equal(state.scout.id, "s-top");
 });

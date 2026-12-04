@@ -28,6 +28,27 @@ const DEFAULT_SCOUT = Object.freeze({
 });
 const CAPACITY = 1;
 
+// #3854: preview af "kapacitet pr. spejder" (kontakten scout_per_staff_3854).
+// Tændes i preview med localStorage cz_preview_scout_per_staff = "1": to hyrede
+// spejdere (85 → 2 pladser, 52 → 1 plads), nye opgaver til den stærkeste ledige.
+const PER_STAFF_SCOUTS = Object.freeze([
+  Object.freeze({ id: "mock-scout-top", name: "Karin Holm", tier: 5, overall: 85, isDefault: false, capacity: 2 }),
+  Object.freeze({ id: "mock-scout-2", name: "Luca Bianchi", tier: 2, overall: 52, isDefault: false, capacity: 1 }),
+]);
+function perStaffPreview() {
+  try { return globalThis.localStorage?.getItem("cz_preview_scout_per_staff") === "1"; } catch { return false; }
+}
+function perStaffScouts() {
+  // Opgaver uden spejder ligger hos den stærkeste (som backend).
+  return PER_STAFF_SCOUTS.map((scout) => ({
+    ...scout,
+    activeCount: state.active.filter((a) => (a.staff_id ?? PER_STAFF_SCOUTS[0].id) === scout.id).length,
+  }));
+}
+function pickPerStaffScout() {
+  return perStaffScouts().find((s) => s.activeCount < s.capacity) ?? null;
+}
+
 // Fiktive kontraktfrie ryttere til shortlist-feedet (#2644 del 2: status-labels).
 // Egne ids (ikke i RIDERS) så seed-rosteret ikke røres; navne serveres via
 // /api/riders/names-mocken nedenfor.
@@ -132,6 +153,19 @@ function teamHistoryPayload() {
 }
 
 function centralPayload() {
+  if (perStaffPreview()) {
+    return {
+      teamId: TEST_TEAM.id,
+      scout: { ...PER_STAFF_SCOUTS[0] },
+      scouts: perStaffScouts(),
+      perStaff: true,
+      active: state.active,
+      completed: state.completed,
+      teamHistory: teamHistoryPayload(),
+      capacity: PER_STAFF_SCOUTS.reduce((sum, s) => sum + s.capacity, 0),
+      jobConfig: { ...JOB_CONFIG },
+    };
+  }
   return {
     teamId: TEST_TEAM.id,
     scout: { ...DEFAULT_SCOUT },
@@ -146,7 +180,10 @@ function centralPayload() {
 function startAssignment(body) {
   // Spejler canStartAssignment-guarden (kapacitet før alt andet) med samme
   // fejl-nøgle som frontendens error.capacity-oversættelse forventer.
-  if (state.active.length >= CAPACITY) return { status: 409, body: { ok: false, error: "capacity" } };
+  const perStaffScout = perStaffPreview() ? pickPerStaffScout() : null;
+  if (perStaffPreview() ? !perStaffScout : state.active.length >= CAPACITY) {
+    return { status: 409, body: { ok: false, error: "capacity" } };
+  }
 
   const kind = body?.kind;
   let assignment;
@@ -174,6 +211,7 @@ function startAssignment(body) {
     return { status: 400, body: { ok: false, error: "failed" } };
   }
 
+  if (perStaffScout) assignment.staff_id = perStaffScout.id;
   state.active.push(assignment);
   return { status: 200, body: { ok: true, assignment } };
 }

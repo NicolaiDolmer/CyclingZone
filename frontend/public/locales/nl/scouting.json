@@ -15,7 +15,10 @@
     "capacityLabel": "{capacity, plural, one {1 opdracht tegelijk} other {# opdrachten tegelijk}}",
     "capacityHintLocked": "Een tweede opdracht tegelijk vraagt om een hoofdscout met een totale rating van ongeveer 80. Alleen het Scoutingnetwerk bouwen geeft dat niet.",
     "viewProfile": "Profiel bekijken",
-    "hireLink": "Een scout aannemen"
+    "hireLink": "Een scout aannemen",
+    "eyebrowMany": "Je scouts",
+    "scoutLoad": "{active} van {capacity} bezig",
+    "capacityHintPerStaff": "Elke scout voert zijn eigen opdrachten uit: 1 tegelijk, of 2 met een rating van 80 of meer. Nieuwe opdrachten gaan naar je beste scout met een vrije plek."
   },
   "queue": {
     "title": "Lopende opdrachten",
@@ -31,7 +34,8 @@
     "targetReportCountdown": "Rapport over {minutes, plural, one {1 min} other {# min}}",
     "readyAtTitle": "Rapport klaar om {time} Deense tijd",
     "loadingRider": "Renner laden…",
-    "cancel": "Annuleren"
+    "cancel": "Annuleren",
+    "byScout": "Scout: {name}"
   },
   "mission": {
     "form": {

@@ -107,7 +107,9 @@
     "release": "Fyr",
     "severance": "Fratrædelse {amount} CZ$",
     "tierGate": "Højere tiers låses op når du opgraderer faciliteten",
-    "billNote": "Lønnen trækkes ved sæsonstart"
+    "billNote": "Lønnen trækkes ved sæsonstart",
+    "scoutCapacityBest": "Din bedste spejder afgør, hvor mange opgaver der kører ad gangen: 1, eller 2 med en rating på 80 eller mere.",
+    "scoutCapacityPerStaff": "Hver spejder kører sine egne opgaver: 1 ad gangen, eller 2 med en rating på 80 eller mere."
   },
   "errors": {
     "insufficient_funds": "Ikke nok saldo til den opgradering.",
