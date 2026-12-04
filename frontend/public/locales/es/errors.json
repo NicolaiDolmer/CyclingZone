@@ -316,6 +316,17 @@
     "ui_prefs_invalid_value": "No se pudo guardar esa opción. Recarga la página e inténtalo de nuevo.",
     "ui_prefs_read_failed": "No se pudieron cargar tus opciones de vista. La página usa las opciones por defecto.",
     "ui_prefs_unavailable": "Por ahora tu opción de vista se guarda solo en este dispositivo.",
-    "ui_prefs_write_failed": "No se pudo guardar tu opción de vista. Inténtalo de nuevo en un momento."
+    "ui_prefs_write_failed": "No se pudo guardar tu opción de vista. Inténtalo de nuevo en un momento.",
+    "saved_filter_name_empty": "Ponle un nombre al filtro",
+    "saved_filter_name_too_long": "El nombre puede tener hasta 50 caracteres",
+    "saved_filter_too_large": "Este filtro tiene demasiados ajustes para guardarlo",
+    "no_team": "Primero necesitas un equipo",
+    "saved_filters_read_failed": "No pude cargar tus filtros guardados. Inténtalo de nuevo.",
+    "saved_filter_duplicate": "Ya tienes un filtro con ese nombre",
+    "saved_filters_limit": "Puedes guardar hasta 10 filtros. Elimina uno primero.",
+    "saved_filters_unavailable": "Los filtros guardados en tu cuenta aún no están listos",
+    "saved_filters_write_failed": "No pude guardar el cambio. Inténtalo de nuevo.",
+    "saved_filter_invalid_id": "No encontré ese filtro",
+    "saved_filters_invalid_payload": "No había filtros que mover"
   }
 }

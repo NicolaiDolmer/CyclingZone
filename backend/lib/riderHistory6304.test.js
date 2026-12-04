@@ -17,6 +17,7 @@ function makeSupabase(tableData) {
       in() { return chain; },
       eq() { return chain; },
       order() { return chain; },
+      limit() { return chain; },
       then(onResolve, onReject) {
         return Promise.resolve({ data: tableData[table] || [], error: null }).then(onResolve, onReject);
       },

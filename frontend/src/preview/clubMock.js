@@ -111,6 +111,9 @@ function facilitiesPayload() {
       // (co-SSOT, dækket af clubMock.parity.test.js) så ejerens preview ALDRIG
       // viser en anden facilitets-status end prod.
       effectLive: EFFECT_LIVE_BY_TRACK[track] ?? false,
+      // #3854: spejder-sporet fortæller dialogen, om kapacitet pr. spejder er tændt
+      // (preview: localStorage cz_preview_scout_per_staff = "1", som scoutingMock).
+      ...(track === "scouting" ? { scoutPerStaff: previewScoutPerStaff() } : {}),
       // #6666 (Klub retning D): hele niveau-trappen, samme shape som
       // facilityRoutesHandlers.facilityLadder (pris, drift, effekt pr. niveau).
       ladder: [1, 2, 3, 4, 5].map((t) => ({
@@ -302,3 +305,7 @@ export function clubMockRoute(method, pathname, search, body) {
 }
 
 export const __constants = { PRICE, UPKEEP, SALARY, BASE_EFFECT, EFFECT_LIVE_BY_TRACK };
+
+function previewScoutPerStaff() {
+  try { return globalThis.localStorage?.getItem("cz_preview_scout_per_staff") === "1"; } catch { return false; }
+}

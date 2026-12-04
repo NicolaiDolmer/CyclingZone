@@ -116,6 +116,7 @@
   },
   "riderMenu": {
     "label": "Actions pour {name}",
+    "newTab": "Ouvrir dans un nouvel onglet",
     "profile": "Ouvrir le profil",
     "compare": "Comparer avec mes coureurs",
     "results": "Résultats de la saison",

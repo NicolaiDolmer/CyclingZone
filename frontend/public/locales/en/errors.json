@@ -316,6 +316,17 @@
     "ui_prefs_invalid_value": "That choice could not be saved. Reload the page and try again.",
     "ui_prefs_read_failed": "Your display choices could not be loaded. The page uses its defaults.",
     "ui_prefs_unavailable": "Your display choice is kept on this device for now.",
-    "ui_prefs_write_failed": "Your display choice could not be saved. Try again in a moment."
+    "ui_prefs_write_failed": "Your display choice could not be saved. Try again in a moment.",
+    "saved_filter_name_empty": "Give the filter a name",
+    "saved_filter_name_too_long": "The name can be up to 50 characters",
+    "saved_filter_too_large": "This filter has too many settings to save",
+    "no_team": "You need a team first",
+    "saved_filters_read_failed": "I couldn't load your saved filters. Try again.",
+    "saved_filter_duplicate": "You already have a filter with that name",
+    "saved_filters_limit": "You can save up to 10 filters. Remove one first.",
+    "saved_filters_unavailable": "Saved filters on your account aren't ready yet",
+    "saved_filters_write_failed": "I couldn't save the change. Try again.",
+    "saved_filter_invalid_id": "I couldn't find that filter",
+    "saved_filters_invalid_payload": "There were no filters to move"
   }
 }

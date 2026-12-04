@@ -184,3 +184,34 @@ describe("scout-report-ready-notifikation wiring (#2945)", () => {
     assert.deepEqual(relatedIds, ["as-1", "as-1"], "begge stier sender SAMME related_id for samme assignment-id");
   });
 });
+
+describe("#3854 A2: kigget husker spejderen", () => {
+  function withFlag(mock, stage) {
+    const base = mock.supabase.from;
+    mock.supabase.from = (table) => {
+      if (table === "app_config") {
+        let key = null;
+        return { select() { return this; }, eq(_c, v) { key = v; return this; },
+          maybeSingle: async () => ({ data: key === "scout_per_staff_3854" ? { value: stage } : null, error: null }) };
+      }
+      if (table === "team_staff") {
+        return { select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: { tier: 4 }, error: null }) };
+      }
+      return base(table);
+    };
+    return mock;
+  }
+
+  it("ON: scout_actions får opgavens staff_id", async () => {
+    const { supabase, state } = withFlag(makeMock(), "on");
+    await completeTargetAssignment({ supabase, assignment: targetAssignment({ staff_id: "st-1" }), notify: async () => {}, now: NOW });
+    assert.equal(state.insertedActions.length, 2);
+    assert.ok(state.insertedActions.every((row) => row.staff_id === "st-1"));
+  });
+
+  it("OFF: ingen staff_id (uændret)", async () => {
+    const { supabase, state } = withFlag(makeMock(), "off");
+    await completeTargetAssignment({ supabase, assignment: targetAssignment({ staff_id: "st-1" }), notify: async () => {}, now: NOW });
+    assert.ok(state.insertedActions.every((row) => !("staff_id" in row)));
+  });
+});

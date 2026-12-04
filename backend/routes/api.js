@@ -162,6 +162,7 @@ import { countSellerAuctionOutgoing, checkAutoAcceptMutation, isAutoAcceptEnable
 import { sanitizeDmPrefs } from "../lib/discordDmPrefs.js";
 import { readUiPrefs, sanitizeUiPrefsPatch, writeUiPrefs } from "../lib/userUiPrefs.js"; // #7778
 import { readSeenMarkers, sanitizeSeenMarkersPatch, writeSeenMarkers } from "../lib/seenMarkers6515.js"; // #6515
+import { createSavedFiltersHandlers } from "../lib/userSavedFilters.js"; // #9116
 import {
   notifyNewAuction,
   notifyOutbid,
@@ -249,7 +250,8 @@ import { ownDayFormEvents } from "../lib/dayFormVisibility7725.js"; // #7725: da
 import { withEventPlaces } from "../lib/raceTimeline.js"; // #6350
 import { meanPhysiology, BENCHMARK_FIELDS } from "../lib/physiologyBenchmark.js";
 import { SCOUTING_CONFIG, deriveScoutState, canScout, buildScoutEstimate, estimatePotentialRange } from "../lib/scouting.js";
-import { getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScout, loadScoutHistory } from "../lib/scoutAssignmentService.js";
+import { isScoutPerStaffEnabled } from "../lib/scoutPerStaffFlag.js"; // #3854
+import { getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScout, loadReportScout, loadReportScoutsForRiders, loadScoutHistory } from "../lib/scoutAssignmentService.js";
 import { recordScoutLooks, loadEstimateDevelopmentXp } from "../lib/potentialEstimateWriter.js"; // #7685, #6110 F1
 import { trainingProgressView } from "../lib/trainingProgressView.js"; // #2578 + #6110 taendingsliste pkt. 2
 import {
@@ -2572,9 +2574,11 @@ router.post("/scouting/estimates", requireAuth, presencePulseLimiter, async (req
     // Caps forlader stadig ALDRIG serveren (#1162): kun det maskerede bånd gør.
     // #3014 · ids kan have op til 500 rytter-ids (grænsen ovenfor) — 500 UUID'er
     // ≈ 18,5 KB, over PostgRESTs ~16 KB URL-længde-cap. Chunket via fetchAllRowsChunkedIn.
-    const [{ state }, scout, riders, abilityRows, seasonNumber, prognosisXp] = await Promise.all([
+    // #3854 A2: præcisionen følger spejderen bag det seneste kig, samme regel som
+    // /riders/:id/scouting-report. Slukket kontakt: holdets stærkeste for alle.
+    const [{ state }, reportScouts, riders, abilityRows, seasonNumber, prognosisXp] = await Promise.all([
       loadScoutState(req.team.id),
-      loadScout(req.team.id, supabase),
+      loadReportScoutsForRiders(req.team.id, ids, supabase),
       fetchAllRowsChunkedIn(ids, (chunk) => supabase
         .from("riders").select("id, potentiale, birthdate, team_id, is_academy, primary_type, secondary_type").in("id", chunk).order("id")),
       fetchAllRowsChunkedIn(ids, (chunk) => supabase
@@ -2586,7 +2590,7 @@ router.post("/scouting/estimates", requireAuth, presencePulseLimiter, async (req
     const academyPrognoses = await loadAcademyPrognoses(supabase, {
       enabled: (riders ?? []).some((r) => r.team_id === req.team.id && r.is_academy)
         && await isAcademyKnowledgeEnabled(supabase), teamId: req.team.id,
-      riders: riders ?? [], abilitiesByRider, seasonNumber, scout, developmentXp: prognosisXp,
+      riders: riders ?? [], abilitiesByRider, seasonNumber, scout: reportScouts.fallback, developmentXp: prognosisXp,
     });
     // #3213: holdets ægte spejder driver rest-båndets gulv (#2244) — uden den
     // faldt beregningen tavst tilbage til DEFAULT_SCOUT for alle hold.
@@ -2598,6 +2602,7 @@ router.post("/scouting/estimates", requireAuth, presencePulseLimiter, async (req
         continue;
       }
       const level = state.levels[rider.id] ?? 0;
+      const scout = reportScouts.scoutFor(rider.id);
       const estimate = buildScoutEstimate(rider, level, req.team.id, SCOUTING_CONFIG, currentYear, scout);
       // #2454/#3746: potentiel prognose for rytterens EGEN rolle, i rating-point
       // og som bånd. Beregnes med præcis samme funktion som Scouting-fanens kort
@@ -2922,7 +2927,7 @@ router.get("/riders/:id/scouting-report", requireAuth, async (req, res) => {
   try {
     const [{ state }, scout, { data: rider, error }] = await Promise.all([
       loadScoutState(req.team.id),
-      loadScout(req.team.id, supabase),
+      loadReportScout(req.team.id, req.params.id, supabase), // #3854 A2
       supabase
         .from("riders")
         // #3345: valuation_type med — predictBaseValue nedenfor læser den FØR
@@ -11266,6 +11271,15 @@ router.put("/me/ui-prefs", requireAuth, marketWriteLimiter, async (req, res) => 
   }
 });
 
+// #9116 · Gemte filtre paa kontoen (Pro): foelger spilleren paa alle enheder og
+// bruges paa Rytterdatabasen, Auktioner og Transfermarkedet. Oprettelse og flytning
+// fra localStorage kraever aktiv Pro; laesning og sletning goer ikke.
+const savedFilters = createSavedFiltersHandlers({ supabase, captureExceptionFn: captureException });
+router.get("/me/saved-filters", requireAuth, presencePulseLimiter, (req, res) => savedFilters.list(req, res));
+router.post("/me/saved-filters", requireAuth, marketWriteLimiter, (req, res) => savedFilters.create(req, res));
+router.post("/me/saved-filters/import", requireAuth, marketWriteLimiter, (req, res) => savedFilters.importLocal(req, res));
+router.delete("/me/saved-filters/:id", requireAuth, marketWriteLimiter, (req, res) => savedFilters.remove(req, res));
+
 // #6515 · Sidst set patch notes/roadmap paa brugeren (nyeste vinder), saa den gule prik foelger spilleren paa tvaers af enheder.
 router.get("/me/seen-markers", requireAuth, presencePulseLimiter, async (req, res) => {
   try { res.json(await readSeenMarkers(supabase, req.user.id)); } catch (err) {
@@ -14820,7 +14834,9 @@ router.get("/club/facilities", requireAuth, async (req, res) => {
     const facilitiesEnabled = await resolveFacilitiesEnabled(req);
     // #6936: drift-linjerne skjules når facilitets-upkeep ikke længere trækkes.
     const noUpkeep = await isEconomyNoUpkeepEnabled(supabase);
-    const { status, body } = await getClubFacilitiesHandler({ teamId: req.team.id }, supabase, { flags: { facilitiesEnabled, noUpkeep } });
+    // #3854: ansættelsesdialogen forklarer spejder-kapaciteten efter kontakten.
+    const scoutPerStaff = await isScoutPerStaffEnabled(supabase);
+    const { status, body } = await getClubFacilitiesHandler({ teamId: req.team.id }, supabase, { flags: { facilitiesEnabled, noUpkeep, scoutPerStaff } });
     res.status(status).json(body);
   } catch (e) { captureApiRouteError(e, req); res.status(500).json({ error: e.message }); }
 });

@@ -4,11 +4,11 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  loadSavedFilters, addSavedFilter, removeSavedFilter, savedFilterNameError, MAX_SAVED_FILTERS,
+  loadSavedFilters, addSavedFilter, removeSavedFilter, savedFilterNameError, MAX_SAVED_FILTERS, archiveMovedSavedFilters,
 } from "./savedRiderFilters.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const barSource = readFileSync(join(__dirname, "..", "components", "rider", "SavedFiltersBar.jsx"), "utf8");
+const barSource = readFileSync(join(__dirname, "..", "components", "filters", "SavedFilters.tsx"), "utf8");
 const ridersPageSource = readFileSync(join(__dirname, "..", "pages", "RidersPage.jsx"), "utf8");
 
 function withMockLocalStorage(fn) {
@@ -81,12 +81,8 @@ test("#6286 gemte filtre vises efter genmontering hvor userId kommer sent", () =
     // ... og når userId ankommer, læses listen igen og filtrene er der.
     assert.deepEqual(loadSavedFilters("u1").map((f) => f.name), ["Climbers"]);
   });
-  // Komponenten skal faktisk genlæse ved userId-ændring (ikke kun ved mount).
-  assert.match(
-    barSource,
-    /useEffect\(\(\) => \{\s*setSaved\(loadSavedFilters\(userId\)\);\s*\}, \[userId\]\);/,
-    "SavedFiltersBar skal genindlæse listen når userId ændres",
-  );
+  // #9116: komponenten henter listen igen, når userId ændres (useSavedFilters' effekt).
+  assert.match(barSource, /useSavedFilters\(\{ userId, enabled: pro, canWrite: pro \}\)/);
 });
 
 test("#6286 dublet-navn afvises (uden hensyn til store/små bogstaver og mellemrum)", () => {
@@ -105,7 +101,7 @@ test("#6286 loftet nået giver 'limit', og UI'et forklarer det i stedet for at s
   const full = Array.from({ length: MAX_SAVED_FILTERS }, (_, i) => ({ id: `f${i}`, name: `F${i}` }));
   assert.equal(savedFilterNameError(full, "New"), "limit");
   assert.match(barSource, /t\("savedFilters\.limit", \{ max: MAX_SAVED_FILTERS \}\)/);
-  assert.doesNotMatch(barSource, /saved\.length < MAX_SAVED_FILTERS &&/);
+  assert.doesNotMatch(barSource, /items\.length < MAX_SAVED_FILTERS &&/);
 });
 
 test("#6286 slet er en selvstændig, tastatur-tilgængelig knap (ikke span i button)", () => {
@@ -116,5 +112,18 @@ test("#6286 slet er en selvstændig, tastatur-tilgængelig knap (ikke span i but
 
 test("#6286 ingen 'See Pro'-reklame mens hold/abonnement indlæses", () => {
   assert.match(barSource, /if \(!teamId \|\| subLoading\) return null;/);
-  assert.match(ridersPageSource, /teamId=\{myTeam\?\.id\}/);
+  assert.match(ridersPageSource, /teamId=\{myTeamId\}/);
+});
+
+test("#9116 archiveMovedSavedFilters: flyttede filtre arkiveres, resten bliver", () => {
+  withMockLocalStorage(() => {
+    addSavedFilter("u1", "A", { u25: true });
+    addSavedFilter("u1", "B", { u23: true });
+    const [b, a] = loadSavedFilters("u1");
+    archiveMovedSavedFilters("u1", [a.id], "2026-12-04");
+    assert.deepEqual(loadSavedFilters("u1").map((f) => f.name), ["B"]);
+    const archived = JSON.parse(globalThis.localStorage.getItem("cz-riders-saved-filters-u1-moved-2026-12-04") ?? "[]");
+    assert.deepEqual(archived.map((f) => f.name), ["A"]);
+    assert.equal(b.name, "B");
+  });
 });
