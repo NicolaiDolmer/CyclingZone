@@ -309,6 +309,21 @@ export function dayFields({
 }
 
 /**
+ * #9157 (ejer 4/12): har rytteren mindst eet felt i dag, der ikke er et loeb? Loeb slaar
+ * traening pr. loebsdag (realisme-reglen, ejer 18/9), ikke for hele datoen: en rytter med
+ * loeb paa een af fem loebsdage traener de fire andre, og dem skal manageren kunne aendre.
+ * Et felt med et endnu ukendt loeb (PENDING) er heller ikke ledigt.
+ */
+export function trainsBesideRace(fields: readonly Field[]): boolean {
+  return fields.some((f) => f !== STAGE && f !== PENDING);
+}
+
+/** Kan manageren saette rytterens traening i dag? Ikke i loeb, eller i loeb paa kun nogle af dagens loebsdage. */
+export function canSetTrainingToday(row: Pick<R5Row, "racing" | "fields">): boolean {
+  return !row.racing || trainsBesideRace(row.fields);
+}
+
+/**
  * En afregnet kvitterings-raekke (dagens todayRun.report.riders, samlet pr. rytter):
  * hvad rytteren FAKTISK koerte, pr. loebsdag i `activities`.
  */
@@ -624,13 +639,14 @@ export function sortR5Rows<T extends R5Row>(rows: readonly T[], sort: Sort): T[]
 /**
  * Holdlinjen ER massehandlingen: intet markeret = hele holdet i visningen
  * ("Whole team today"), ellers kun de markerede ("N selected today"). Ryttere
- * i loeb kan ikke faa en traeningsdag og er aldrig med.
+ * i loeb paa alle dagens loebsdage kan ikke faa en traeningsdag og er aldrig med.
  */
 export function teamLine(
   selected: ReadonlySet<string>,
-  shown: readonly Pick<R5Row, "id" | "racing">[],
+  shown: readonly Pick<R5Row, "id" | "racing" | "fields">[],
 ): { kind: "selected" | "team"; ids: string[] } {
-  const selectable = shown.filter((r) => !r.racing).map((r) => r.id);
+  // #9157: en rytter med loeb paa een loebsdag traener de andre og er med.
+  const selectable = shown.filter(canSetTrainingToday).map((r) => r.id);
   const picked = [...pruneSelection(selected, new Set(selectable))];
   if (picked.length > 0) return { kind: "selected", ids: picked };
   // En markering af kun loebende ryttere er stadig en markering: den bliver

@@ -254,12 +254,17 @@ test("sortR5Rows: tal med de stoerste foerst ved foerste tryk, manglende vaerdie
 // --- Markering og holdlinjen -----------------------------------------------------------
 
 test("teamLine: intet markeret = hele holdet i visningen uden loebsryttere; ellers kun de markerede", () => {
-  const shown = [row({ id: "a" }), row({ id: "b", racing: true }), row({ id: "c" })];
+  // b koerer loeb paa alle dagens fem loebsdage (#9157: kun saa er han ude af holdlinjen).
+  const shown = [row({ id: "a" }), row({ id: "b", racing: true, fields: ["stage", "stage", "stage", "stage", "stage"] }), row({ id: "c" })];
   assert.deepEqual(teamLine(new Set(), shown), { kind: "team", ids: ["a", "c"] });
   assert.deepEqual(teamLine(new Set(["c"]), shown), { kind: "selected", ids: ["c"] });
   assert.deepEqual(teamLine(new Set(["b"]), shown), { kind: "selected", ids: [] },
     "kun en loebsrytter markeret: ingen traeningsdag, og markeringen bliver aldrig til hele holdet");
   assert.deepEqual(teamLine(new Set(["x"]), shown), { kind: "team", ids: ["a", "c"] }, "en skjult rytter tæller aldrig med");
+  // #9157: loeb paa een loebsdag, traening paa de fire andre = med i holdlinjen.
+  const oneRace = [...shown, row({ id: "d", racing: true, fields: ["tempo", "stage", "tempo", "tempo", "tempo"] })];
+  assert.deepEqual(teamLine(new Set(), oneRace), { kind: "team", ids: ["a", "c", "d"] });
+  assert.deepEqual(teamLine(new Set(["d"]), oneRace), { kind: "selected", ids: ["d"] });
 });
 
 test("bulkPlan: eet masse-kald for Hvile/Let/Mellem; Haard pr. session, ukendte springes over", () => {
@@ -508,4 +513,13 @@ test("TodayR5 en linje: navnecellen er kun flag + navn; status, traening, indsat
   assert.match(src, /data-testid="r5-row-menu"/);
   const picker = readFileSync(join(here, "EffortPickerR5.tsx"), "utf8");
   assert.match(picker, /EFFORTS\.map/, "Hvile, Let, Mellem og Haard i een kontrol");
+});
+// #9157: en rytter med loeb paa een loebsdag traener de andre; kun en dag med loeb (eller
+// ukendt loeb) i alle felter har intet at aendre.
+import { trainsBesideRace, STAGE as STAGE_9157, PENDING as PENDING_9157 } from "./todayR5Model.ts";
+test("#9157 trainsBesideRace: loeb paa een af fem loebsdage efterlader fire traeningsfelter", () => {
+  assert.equal(trainsBesideRace([STAGE_9157, "sprint", "sprint", "sprint", "sprint"]), true);
+  assert.equal(trainsBesideRace([STAGE_9157, null, null, null, null]), true, "ingen dag endnu: felterne er stadig ledige");
+  assert.equal(trainsBesideRace([STAGE_9157, STAGE_9157, STAGE_9157, STAGE_9157, STAGE_9157]), false);
+  assert.equal(trainsBesideRace([STAGE_9157, PENDING_9157, PENDING_9157, STAGE_9157, PENDING_9157]), false);
 });

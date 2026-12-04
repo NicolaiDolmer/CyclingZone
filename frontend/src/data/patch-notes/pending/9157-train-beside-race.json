@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Daily training",
+      "area": "training",
+      "en": {
+        "title": "Change training on a race day",
+        "body": "A rider who races on one of today's race days trains on the others. You can now change that training and effort straight from his row. Only the race itself stays locked."
+      },
+      "da": {
+        "title": "Ret træningen på en løbsdag",
+        "body": "En rytter, der kører løb på én af dagens løbsdage, træner på de andre. Nu kan du ændre den træning og indsats direkte i hans række. Kun selve løbet er låst."
+      },
+      "refs": [9157]
+    }
+  ]
+}
