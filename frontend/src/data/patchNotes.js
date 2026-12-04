@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.572",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "Tactics text shows words again",
+        "body": "Fixed: some texts on the tactics page showed a code instead of words."
+      },
+      "da": {
+        "title": "Taktikteksten viser ord igen",
+        "body": "Rettet: nogle tekster på taktiksiden viste en kode i stedet for ord."
+      },
+      "refs": [
+        9128
+      ]
+    }
+  ]
+},
+{
   "version": "7.571",
   "date": "2026-12-04",
   "changes": [
