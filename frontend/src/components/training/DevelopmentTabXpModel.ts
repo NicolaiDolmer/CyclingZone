@@ -98,20 +98,19 @@ export function barPct(bar: { xp?: number | null; price?: number | null } | null
   return Math.max(0, Math.min(99, Math.floor((xp / bar.price) * 100)));
 }
 
-/** Expected top from one estimate (useScouting's payload). */
+/**
+ * Expected top from one estimate (useScouting's payload). The academy prognosis is read
+ * before the band, in the same order as scoutSortValue (academyDisclosure.test.ts), so a
+ * payload with both fields shows and sorts on the same thing.
+ */
 export function topOf(estimate: unknown): TopValue {
   const view = potentialViewOf(estimate as never);
   if (view) return { kind: "view", view, value: potentialViewValue(view) };
-  const prog = (estimate as { prog?: { lo?: unknown; hi?: unknown } } | null | undefined)?.prog;
-  if (prog && finite(prog.lo) && finite(prog.hi)) return { kind: "band", lo: Math.min(prog.lo, prog.hi), hi: Math.max(prog.lo, prog.hi) };
   const academy = (estimate as { academyPrognosis?: unknown } | null | undefined)?.academyPrognosis;
   if (academy) return { kind: "academy", prognosis: academy };
+  const prog = (estimate as { prog?: { lo?: unknown; hi?: unknown } } | null | undefined)?.prog;
+  if (prog && finite(prog.lo) && finite(prog.hi)) return { kind: "band", lo: Math.min(prog.lo, prog.hi), hi: Math.max(prog.lo, prog.hi) };
   return { kind: "none" };
-}
-
-/** The band as text: one number when lo equals hi (never "66-66"). */
-export function bandText(top: { lo: number; hi: number }): string {
-  return top.lo === top.hi ? String(top.hi) : `${top.lo}-${top.hi}`;
 }
 
 /**

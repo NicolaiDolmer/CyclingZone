@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { potentialFromAcademy } from "../../lib/potentialDisplay6853";
 import PotentialRoleBox from "./PotentialRoleBox";
 import PotentialEstimate from "./PotentialEstimate";
+import PotentialBandValue from "./PotentialBandValue";
 import { potentialViewOf } from "../../lib/potentialEstimateDisplay";
 
 export type AcademyPrognosis = {
@@ -33,14 +34,22 @@ export default function AcademyPrognosisCell({ prognosis }: { prognosis: Academy
       </span>
     );
   }
+  // #9132 (ejer 4/12, "ét tal overalt"): båndet vises som ét tal (midten), som Trup.
+  // Intervallet, aflæsningens trin og forklaringen står i tooltip'en.
+  const bandTitle = [
+    `${t("prognosis.report.range", { lo: band.lo, hi: band.hi ?? band.lo })} · ${t(`prognosis.${stage}`)}.`,
+    title,
+  ].join(" ");
   return (
-    <span className="flex flex-col leading-tight" title={title} data-testid="academy-prognosis-band">
-      <span className="inline-flex items-center gap-1.5">
-        <span className="font-mono tabular-nums text-[13px] text-cz-1">{band.lo}–{band.hi}</span>
-        {/* #6853: typeboksen når tallet er rollen med højest potentiale. */}
-        {display?.showRole && <PotentialRoleBox role={display.role} lo={display.lo} hi={display.hi} />}
-      </span>
-      <span className="text-3xs text-cz-3 whitespace-nowrap">{t(`prognosis.${stage}`)}</span>
+    <span data-testid="academy-prognosis-band" data-academy-stage={stage}>
+      <PotentialBandValue
+        lo={band.lo}
+        hi={band.hi}
+        title={bandTitle}
+        testId="academy-prognosis-value"
+        // #6853: typeboksen når tallet er rollen med højest potentiale.
+        after={display?.showRole ? <PotentialRoleBox role={display.role} lo={display.lo} hi={display.hi} /> : null}
+      />
     </span>
   );
 }

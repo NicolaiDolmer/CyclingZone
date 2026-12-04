@@ -15,7 +15,7 @@ import PotentialEstimate, { PrognosisValue } from "./rider/PotentialEstimate";
 import { getRiderAge } from "../lib/riderAge";
 import { cycleSortState } from "../lib/riderSort";
 import { compareDevRows } from "../lib/teamDevelopmentSort.js";
-import { formatProjectedBand } from "../lib/formatProjectedBand.ts";
+import PotentialBandValue from "./rider/PotentialBandValue";
 import { DataTable, EmptyState, BikeIcon } from "./ui";
 
 // #3979/#3721 (ejer-beslutning 19/8, "Begge, A foerst" superseded samme
@@ -38,6 +38,7 @@ import { DataTable, EmptyState, BikeIcon } from "./ui";
 export default function TeamDevelopmentTab({ riders, scouting, seasonYear }) {
   const { t } = useTranslation("team");
   const { t: tRiders } = useTranslation("riders"); // #8523
+  const { t: tAcademy } = useTranslation("academy"); // #9132: båndets tooltip
   const typeColumnLabel = useTypeColumnLabel(); // #5435
   const navigate = useNavigate();
   const [sort, setSort] = useState("_progHi");
@@ -153,10 +154,13 @@ export default function TeamDevelopmentTab({ riders, scouting, seasonYear }) {
       numeric: true,
       compact: true,
       render: (r) => (r._estimateView ? <PotentialEstimate view={r._estimateView} /> : r._academyPrognosis ? <AcademyPrognosisCell prognosis={r._academyPrognosis} /> : r._band ? (
-        <span className="inline-flex items-center gap-1.5">
-          <span className="font-mono tabular-nums text-cz-1">{formatProjectedBand(r._band.lo, r._band.hi)}</span>
-          {r._potential?.showRole && <PotentialRoleBox role={r._potential.role} lo={r._potential.lo} hi={r._potential.hi} />}
-        </span>
+        // #9132 (ejer 4/12): ét tal (midten) som Trup; båndet står i tooltip'en.
+        <PotentialBandValue
+          lo={r._band.lo}
+          hi={r._band.hi}
+          title={tAcademy("prognosis.report.range", { lo: r._band.lo, hi: r._band.hi })}
+          after={r._potential?.showRole ? <PotentialRoleBox role={r._potential.role} lo={r._potential.lo} hi={r._potential.hi} /> : null}
+        />
       ) : (
         <span className="text-cz-3 text-xs whitespace-nowrap">{t("development.noForecast")}</span>
       )),
