@@ -602,16 +602,6 @@
   "src/components/SetupWizardModal.jsx": {
     "TS2339": 2
   },
-  "src/components/SponsorContractPanel.jsx": {
-    "TS18047": 1,
-    "TS2322": 1
-  },
-  "src/components/SponsorIncomeBreakdown.jsx": {
-    "TS18047": 1,
-    "TS2322": 1,
-    "TS2339": 4,
-    "TS2741": 1
-  },
   "src/components/StatsToggle.jsx": {
     "TS2339": 1
   },
@@ -1800,12 +1790,8 @@
     "TS2322": 1,
     "TS2345": 1
   },
-  "src/lib/sponsorIncomeBreakdown.js": {
-    "TS2339": 2
-  },
   "src/lib/sponsorIncomeBreakdown.test.js": {
-    "TS18048": 8,
-    "TS2322": 5
+    "TS18048": 8
   },
   "src/lib/sponsorOfferProjection.js": {
     "TS2322": 2,
