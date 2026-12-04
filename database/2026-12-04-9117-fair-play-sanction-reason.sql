@@ -75,12 +75,15 @@ $$;
 REVOKE ALL ON FUNCTION public.record_rider_team_exit() FROM PUBLIC, anon, authenticated;
 
 -- Backfill (9/11, sagen #7927). Backup først.
+-- data-api-access: {"table":"public.backup_9117_ownership_reason_20261204","roles":{"anon":[],"authenticated":[],"service_role":["SELECT"]},"reason":"Rule 38 backup of the old reason values; only read by operators via service role"}
 CREATE TABLE IF NOT EXISTS public.backup_9117_ownership_reason_20261204 (
   event_id uuid PRIMARY KEY,
   old_reason text NOT NULL,
   captured_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.backup_9117_ownership_reason_20261204 ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.backup_9117_ownership_reason_20261204 FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT ON TABLE public.backup_9117_ownership_reason_20261204 TO service_role;
 
 INSERT INTO public.backup_9117_ownership_reason_20261204(event_id, old_reason)
 SELECT e.id, e.reason
