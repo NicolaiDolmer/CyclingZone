@@ -1086,7 +1086,6 @@
     "TS2345": 1
   },
   "src/components/ui/dataTableStyles.test.js": {
-    "TS2322": 3,
     "TS2345": 4
   },
   "src/components/waitlist/FounderSupporterWaitlistForm.jsx": {

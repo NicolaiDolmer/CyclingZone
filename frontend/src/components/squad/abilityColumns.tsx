@@ -8,7 +8,7 @@
 // Mobil (D-047): i evne-tilstanden er standard rating + de to første evner.
 import { useTranslation } from "react-i18next";
 import { ABILITY_STATS } from "../../lib/abilities.js";
-import { statStyle } from "../../lib/statColor.js";
+import AbilityValue from "../ui/AbilityValue.tsx";
 import type { DataTableColumn } from "./squadUi.ts";
 
 interface AbilityStat { key: string; label: string }
@@ -25,15 +25,7 @@ export function useAbilityColumns<Row extends Record<string, unknown>>(): DataTa
     mobileLabel: label,
     sortKey: key,
     numeric: true,
-    tight: true,
-    render: (r: Row) => {
-      const value = Number(r[key]) || 0;
-      return (
-        <span className="inline-block min-w-[24px] text-center text-xs font-mono px-1 py-0.5 rounded"
-          style={statStyle(value)}>
-          {value || "-"}
-        </span>
-      );
-    },
+    tight: "matrix" as const, // TASTE-tabel, ejer 4/12: brikkerne 4 px fra hinanden
+    render: (r: Row) => <AbilityValue value={Number(r[key])} />,
   }));
 }
