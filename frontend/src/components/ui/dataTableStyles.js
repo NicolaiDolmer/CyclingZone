@@ -64,6 +64,9 @@ export const COUNT = "mt-2 font-data text-xs text-cz-3";
 // tdClass laegger z-table-col paa nedenstaaende). To z-index-utilities paa
 // samme element ville vaere en cascade-kaprace mod Tailwinds output-raekkefoelge.
 const STICKY = "sticky left-0 min-w-[148px] border-r border-cz-border";
+// #9011: handlings-/byd-blokken står fast i højre kant på computer, mens evnerne
+// ruller under den. Samme opake baggrund + hairline som navnekolonnen, spejlet.
+const STICKY_END = "sticky right-0 border-l border-cz-border";
 
 // Sticky-celler SKAL være opake (kolonner scroller ind under dem). I dark theme
 // er --success-bg/--danger-bg translucente, så tinten lægges som gradient oven
@@ -125,27 +128,29 @@ function gutter(compact, tight) {
 // er selv en scroll-container, jf. #4747-noten ovenfor), glider de to headere fra
 // hinanden. Begge slaar den derfor fra og scroller sammen i den fælles lodrette
 // scroller. Desktop og mobil-standardtilstanden er uaendrede (default true).
-export function thClass({ numeric = false, sticky = false, compact = false, tight = false, dense = false, stickyHeader = true, wrap = false } = {}) {
+export function thClass({ numeric = false, sticky = false, stickyEnd = false, compact = false, tight = false, dense = false, stickyHeader = true, wrap = false } = {}) {
   const base =
     `${wrap ? "wrap-break-word" : "whitespace-nowrap"} bg-cz-card ${gutter(compact, tight)} ${dense ? "py-2" : "py-3"} font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3 ${SENTENCE_CASE} ${stickyHeader ? "sticky top-0 z-table-head" : ""}`;
-  return [base, numeric ? "text-right" : "text-left", sticky ? STICKY : ""]
+  return [base, numeric ? "text-right" : "text-left", sticky ? STICKY : "", stickyEnd ? STICKY_END : ""]
     .filter(Boolean)
     .join(" ");
 }
 
 // Zone-kanter (2px semi-opaque separator) ERSTATTER den ordinære 1px toplinje
 // på boundary-rækken — to border-top-utilities på samme celle er udefineret.
-export function tdClass({ numeric = false, sticky = false, zone = null, edgeTop = false, edgeBottom = false, compact = false, tight = false, dense = false } = {}) {
+export function tdClass({ numeric = false, sticky = false, stickyEnd = false, zone = null, edgeTop = false, edgeBottom = false, compact = false, tight = false, dense = false } = {}) {
   const z = ZONES[zone];
   const rules = [
     z && edgeTop ? z.edgeTop : "border-t border-cz-border",
     z && edgeBottom ? z.edgeBottom : "",
   ];
-  const bg = z ? (sticky ? z.stickyCell : z.cell) : sticky ? "bg-cz-card group-hover:bg-cz-subtle" : "";
+  const pinned = sticky || stickyEnd;
+  const bg = z ? (pinned ? z.stickyCell : z.cell) : pinned ? "bg-cz-card group-hover:bg-cz-subtle" : "";
   return [
     `${gutter(compact, tight)} ${dense ? "py-[7px]" : "py-[13px]"} text-sm text-cz-1`,
     numeric ? "text-right font-data tabular-nums" : "text-left",
     sticky ? `${STICKY} z-table-col` : "",
+    stickyEnd ? `${STICKY_END} z-table-col` : "",
     bg,
     ...rules,
   ]

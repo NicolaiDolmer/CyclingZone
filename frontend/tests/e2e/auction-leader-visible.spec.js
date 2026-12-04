@@ -1,5 +1,6 @@
 import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, login, stabilizePage, json, AUCTIONS } from "./fixtures.js";
+import { openAuctionBidScope, isPhoneViewport } from "./auctionBidScope.js";
 
 // #3099 · Hvem fører auktionen? Desktop-tabellen bar fører-holdnavnet i en
 // `title`-tooltip på beløbet: usynligt uden mus, og på touch findes tooltippen
@@ -34,9 +35,13 @@ test("leading team is visible in the row without hovering (#3099)", async ({ pag
   await login(page);
   await page.goto("/auctions");
 
-  const leaderLine = page
-    .getByText(/^(Fører|Leading): Leading Wheels$/)
-    .filter({ visible: true });
+  // #9011: computeren viser førerens navn i byd-blokken under højeste bud;
+  // telefonen viser det i bundarket bag rækkens ··· (rækken bærer kun din
+  // egen status, Du fører / Overbudt).
+  const scope = await openAuctionBidScope(page, AUCTIONS[0].id);
+  const leaderLine = isPhoneViewport(page)
+    ? scope.getByText(/^(Fører|Leading): Leading Wheels$/)
+    : scope.getByText(/^Leading Wheels$/);
 
   await expect(leaderLine).toHaveCount(1);
   await expect(leaderLine).toBeVisible();
@@ -51,9 +56,8 @@ test("no-bid auction says so instead of leaving the line blank (#3099)", async (
 
   // Seed-auktionen: current_bidder_id null og rytteren står stadig hos sælger
   // → ingen fører. Linjen renderes alligevel, så rækkehøjden ikke hopper.
-  const noBids = page
-    .getByText(/^(Ingen bud endnu|No bids yet)$/)
-    .filter({ visible: true });
+  const scope = await openAuctionBidScope(page, AUCTIONS[0].id);
+  const noBids = scope.getByText(/^(Ingen bud endnu|No bids yet)$/).filter({ visible: true });
 
   await expect(noBids).toHaveCount(1);
   await expect(noBids).toBeVisible();

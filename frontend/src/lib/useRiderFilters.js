@@ -141,7 +141,7 @@ export function useClientRiderFilters(riders = [], seasonYear = null, initialFil
     return [...seen].sort();
   }, [riders]);
 
-  return { filters, onChange, onReset, filtered, nationalities };
+  return { filters, onChange, onReset, filtered, nationalities, setFilters };
 }
 
 function anyAbilityFilterActive(filters) {

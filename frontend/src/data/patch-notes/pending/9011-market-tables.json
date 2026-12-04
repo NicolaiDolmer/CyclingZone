@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Market",
+      "area": "market",
+      "en": {
+        "title": "Transfers and Auctions use the rider database table",
+        "body": "The Market tab and Auctions now use the same table as the rider database: one title line, all 15 abilities, Rating and Potential. On a computer the bid block stays on the right while you scroll. On a phone, ··· opens a sheet where you bid or send an offer. My bids and Hide outbid are now quick filters."
+      },
+      "da": {
+        "title": "Transfers og Auktioner bruger rytterdatabasens tabel",
+        "body": "Fanen Marked og Auktioner bruger nu samme tabel som rytterdatabasen: én titellinje, alle 15 evner, Rating og Potentiale. På computeren bliver byd-blokken stående til højre, mens du scroller. På telefonen åbner ··· et ark, hvor du byder eller sender et tilbud. Mine bud og Skjul overbudte er nu hurtige filtre."
+      },
+      "refs": [
+        9011
+      ]
+    }
+  ]
+}

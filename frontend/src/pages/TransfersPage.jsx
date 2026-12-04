@@ -10,9 +10,8 @@ import { validTiming, readAutoListing, findCounterAutoListing } from "../lib/aut
 import RiderLink from "../components/RiderLink";
 import MessageManagerButton from "../components/messages/MessageManagerButton.jsx"; // #3200
 import TeamLink from "../components/TeamLink";
-import RiderFilters from "../components/RiderFilters";
+import RiderFilters, { DEFAULT_FILTERS } from "../components/RiderFilters";
 import { useClientRiderFilters } from "../lib/useRiderFilters";
-import { statStyle } from "../lib/statColor";
 import { ConfettiModal } from "../components/ConfettiModal";
 import { BidConfirmModal } from "../components/BidConfirmModal";
 import { Flag } from "../components/Flag";
@@ -28,7 +27,6 @@ import { sortRows } from "../lib/useTableSort.js";
 import { previewBulkPriceAdjust } from "../lib/bulkPriceAdjust.js";
 import { parseAmountInput, parseAdjustmentValue } from "../lib/amountInput.js";
 import { cycleSortState } from "../lib/riderSort.js";
-import SortableTh from "../components/ui/SortableTh.jsx";
 // .tsx-modul importeret som .js (TypeScripts egen konvention — samme mønster som
 // ReportTradeDialog.js i TeamTransferHistoryTab.jsx).
 import TradeListPage from "./TradeListPage.js"; // #5257: "Alle handler"-fanens krop
@@ -38,13 +36,7 @@ import {
   ArrowUpIcon, ArrowDownIcon, BikeIcon, ChevronRightIcon, SkeletonLines, CheckIcon, XIcon,
 } from "../components/ui";
 import { useBlockedAction } from "../lib/useBlockedAction.js";
-// #2849 bølge 2: markeds-tabellens wrap/border deles med cz-table-recipen (T2),
-// men tabellen konverteres IKKE til <DataTable> — se kommentar ved MarketTable
-// (bulk-select-checkbokse + en expander-handlingsrække pr. listing er uden for
-// DataTable's API, ligesom AuctionsPage's sticky bud-kolonne i bølge 1).
-import { WRAP } from "../components/ui/dataTableStyles.js";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
-import { FullTableToggle } from "../components/ui/MobileTableChips.jsx";
 import { ABILITY_KEYS } from "../lib/abilities";
 import { getRiderAge, retirementBidWarningTier } from "../lib/riderAge";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
@@ -53,6 +45,17 @@ import RiderNameCell from "../components/rider/RiderNameCell";
 import TeamCell from "../components/rider/TeamCell";
 import ValueDeltaBadge from "../components/rider/ValueDeltaBadge";
 import { buttonClass } from "../components/ui/buttonStyles.js";
+import { DataTable, MoreIcon } from "../components/ui";
+import { TableSheet } from "../components/ui/TableTitleBar.tsx";
+import SavedFiltersBar from "../components/rider/SavedFiltersBar.jsx";
+import { riderOverallRating } from "../lib/riderRating";
+import { useScouting } from "../lib/useScouting.js";
+import useStatsToggle from "../lib/useStatsToggle";
+import { supabase } from "../lib/supabase";
+import { Link } from "react-router";
+import {
+  RatingPlate, PotentialCell, RatingPotentialStack, SheetFact, useAbilityColumns, abilityColumnsControl,
+} from "../components/market/marketTableCells.jsx";
 
 // #2329: markedstabellens ÉN kanoniske sort-state (useSortState) — headers og
 // de gamle knapper/evne-dropdown deler samme { sort, dir }, så de aldrig kan
@@ -65,14 +68,7 @@ import { buttonClass } from "../components/ui/buttonStyles.js";
 
 // Numeriske kolonner + evner starter faldende ved første header-klik ("bedst/
 // dyrest øverst"), som resten af sidens tabeller (riderSort-konventionen).
-const MARKET_SORT_DESC_FIRST_KEYS = new Set(["age", "listed", "value", "salary", "price", ...ABILITY_KEYS]);
-
-// #2849 bølge 2: cz-table-recipens header-typografi (11px uppercase, tracking
-// .06em, font-data) — samme delte konstant som AuctionsPage's TH_BASE (bølge 1).
-// Markeds-tabellen konverteres IKKE til <DataTable> (bulk-select-checkbokse +
-// en expander-handlingsrække pr. listing er uden for DataTable's API), men
-// genbruger recipens VÆRDIER direkte via dataTableStyles (WRAP) + denne konstant.
-const MARKET_TH_BASE = "font-data text-2xs font-semibold uppercase tracking-[.06em]";
+const MARKET_SORT_DESC_FIRST_KEYS = new Set(["age", "listed", "value", "salary", "price", "rating", ...ABILITY_KEYS]);
 
 // Accessorer pr. sorterbar kolonne. Rytterens evner er fladtgjort op på
 // listing.rider[<key>] (flattenAbilities ved load) — se abilities.js (SSOT).
@@ -88,6 +84,8 @@ const MARKET_SORT_ACCESSORS = {
   value: (l) => (l.rider ? getRiderMarketValue(l.rider) : null),
   salary: (l) => (l.rider ? getRiderSalary(l.rider) : null),
   price: (l) => l.asking_price ?? null,
+  // #9011: rating-kolonnen (samme 1-99-tal som rytterdatabasen).
+  rating: (l) => (l.rider ? riderOverallRating(l.rider) : null),
   ...Object.fromEntries(
     ABILITY_KEYS.map((key) => [key, (l) => (typeof l.rider?.[key] === "number" ? l.rider[key] : null)]),
   ),
@@ -922,24 +920,14 @@ function OwnListingActions({ listing, riderName, onRemove, onUpdatePrice }) {
   );
 }
 
-// ── Market række-layout (#1523) ──────────────────────────────────────────────
-// Transferlistens market-fane vises nu som rækker på linje med ryttersiden
-// (RidersPage), så stats kan sammenlignes på tværs af rytteroversigterne.
-// Samme byggeklodser (NationCell/RiderNameCell/TeamCell + statStyle-badges) +
-// samme tabel-struktur (sticky navn-kolonne, evne-kolonner). Den transferliste-
-// specifikke funktionalitet (pris, status, bud, redigér/fjern) bor i en
-// expander-række under selve rytterrækken, så tabel-overblikket bevares.
-
-function MarketStatBar({ value }) {
-  return (
-    <span className="inline-block min-w-[28px] text-center text-xs font-mono px-1 py-0.5 rounded-cz" style={statStyle(value ?? 0)}>
-      {value ?? "—"}
-    </span>
-  );
-}
+// ── Market-tabellen (#1523 → #9011) ─────────────────────────────────────────
+// #9011 (ejer 4/12, wireframe 02b): markedet er rytterdatabasens TASTE-tabel
+// (DataTable). Den transferliste-specifikke funktionalitet (tilbud, redigér/
+// fjern, auto-accept) bor i rækkens ark: bundark på telefon, panel til højre på
+// computer, åbnet fra ···/handlingsknappen.
 
 // Bud-form (ikke-egen listing) — samme felter/validering som TransferCard.
-function MarketOfferForm({ listing, onOffer, seasonYear }) {
+function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline" }) {
   const { t } = useTranslation("transfers");
   const [offerAmt, setOfferAmt] = useState(listing.asking_price || 0);
   const [msg, setMsg] = useState("");
@@ -959,6 +947,48 @@ function MarketOfferForm({ listing, onOffer, seasonYear }) {
 
   // #3012: knappen var disabled ved offerAmt<=0 uden nogen synlig grund.
   const offerBlock = useBlockedAction(!loading && offerAmt <= 0 ? t("offerCard.form.offerAmountBlocked") : null);
+
+  // #9011: i rækkens ark (wireframe 02b punkt 6) står felterne under hinanden,
+  // og "Send tilbud" er arkets ene gold-knap i fuld bredde.
+  if (layout === "sheet") {
+    return (
+      <div className="flex flex-col gap-2">
+        <label className="flex flex-col gap-1 text-xs text-cz-2">
+          {t("marketRow.offerLabel")}
+          <AmountInput value={offerAmt}
+            onValueChange={v => setOfferAmt(v ?? 0)}
+            data-testid="market-offer-amount"
+            wrapperClassName="min-w-0"
+            className="w-full min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-sm focus:outline-hidden focus:border-cz-accent" />
+        </label>
+        <input type="text" value={msg} onChange={e => setMsg(e.target.value)}
+          placeholder={t("transferCard.messagePlaceholder")}
+          aria-label={t("transferCard.messagePlaceholder")}
+          className="min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 text-sm focus:outline-hidden focus:border-cz-accent" />
+        <Button variant="primary" className="w-full"
+          data-testid="market-offer-send"
+          onClick={offerBlock.guard(() => setConfirmOpen(true))}
+          loading={loading} disabled={loading} {...offerBlock.blockedProps}>
+          {t("marketRow.offer")}
+        </Button>
+        {offerBlock.blocked && (
+          <BlockedNote id={offerBlock.reasonId} pulseKey={offerBlock.pulseKey} className="text-2xs">
+            {offerBlock.reason}
+          </BlockedNote>
+        )}
+        <BidConfirmModal
+          show={confirmOpen}
+          mode="transfer"
+          riderName={riderName}
+          amount={offerAmt}
+          retirementTier={retirementBidWarningTier(listing.rider?.birthdate, seasonYear)}
+          busy={loading}
+          onCancel={() => { if (!loading) setConfirmOpen(false); }}
+          onConfirm={performSendOffer}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-2">
@@ -996,161 +1026,53 @@ function MarketOfferForm({ listing, onOffer, seasonYear }) {
   );
 }
 
-// Én listing = én rytterrække (+ optionel action-expander-række under).
-function MarketRow({
-  listing, myTeamId, statCols, showStatCols = true, isMobile = false, expanded, onToggleExpand, onOffer, onRemove, onUpdatePrice, onStartAuction,
-  selected, onToggleSelect, seasonYear,
-}) {
+// #9011 (wireframe 02b punkt 6): rækkens ark. Alle tal om rytteren, så den
+// eneste gold-knap (Send tilbud) og Åbn profil. Egne opslag: redigér/fjern.
+// Auto-accept (#8016): købekortet.
+function MarketListingSheet({ listing, myTeamId, seasonYear, scouting, onClose, onOffer, onRemove, onUpdatePrice, onStartAuction }) {
   const { t } = useTranslation("transfers");
+  const { t: tRider } = useTranslation("rider");
   const rider = listing.rider;
   const isOwn = listing.seller?.id === myTeamId;
   const riderName = rider ? `${rider.firstname} ${rider.lastname}` : t("transferCard.ridersForSale");
-  // #3191: samme "X% under/over vurdering"-indikator som Auktioner (#2464), her
-  // mod listing.asking_price i stedet for auktionens current_price — paritet
-  // mellem de to sider af samme marked.
   const valueDelta = computeBidValueDelta(listing.asking_price, rider);
-  // #5124 ejer-fund 15/9: navnet kan nu wrappe til 2 linjer på mobil (RiderNameCell
-  // wrap=true), og `<td>`'s browser-default `vertical-align: middle` centrerede
-  // derfor Værdi/Udbudspris/Handling-cellernes ENKELT-linje-indhold lodret midt i
-  // den nu 2-linjers række — samme linje som navnets 2. linje, ikke øverst ved
-  // linje 1. Set af ejeren som rytternavnet og Værdi-tallet der stod OVEN I
-  // hinanden. Kun et lodret layout-spørgsmål, align-top løser det.
-  const mobileWrapAlign = isMobile && !showStatCols ? "align-top" : "";
-
+  const age = getRiderAge(rider?.birthdate, seasonYear);
   return (
-    <>
-      <tr className={`border-b border-cz-border transition-colors ${expanded || selected ? "bg-cz-subtle" : "hover:bg-cz-subtle"}`}>
-        <td className="px-2 py-2.5 w-12 hidden sm:table-cell">
-          <NationCell code={rider?.nationality_code} />
-        </td>
-        {/* #2849 bølge 2: rå box-shadow fjernet — .sticky-name-cell (index.css)
-            giver allerede opak cellebund; border-r er den ene hairline-rule
-            (cz-table-recipen), samme fix som AuctionsPage bølge 1. */}
-        <td
-          className={`px-3 py-2.5 sticky-name-cell sticky left-0 z-table-col border-r border-cz-border ${mobileWrapAlign} ${
-            // #5124 ejer-fund 15/9: `max-w-0` alene gav navnekolonnen intet BUNDMÅL —
-            // et enkelt ord ("Sander") rendrede bredere end den plads Værdi/Udbudspris/
-            // Handling (nu strammet, se deres celler nedenfor) reelt levnede den, og
-            // teksten overlappede visuelt ind i Værdi-kolonnen. `min-w-[72px]` er et
-            // gulv, ikke et mål — table-layout:auto vokser stadig kolonnen til det
-            // faktiske indhold; gulvet forhindrer bare at den kollapser under det korte
-            // ord der ikke kan brydes yderligere.
-            isMobile && !showStatCols ? "w-full max-w-0 min-w-[72px]" : ""
-          }`}
-        >
-          <div className={`flex items-center gap-2 ${isMobile && !showStatCols ? "min-w-0" : ""}`}>
-            {/* #2451: markering til bulk-prisredigering — kun egne listinger kan
-                bulk-redigeres, så checkboxen findes kun for dem. Ligger i selve
-                den sticky navne-celle (ikke en ny kolonne) så den forbliver synlig
-                på mobil uden at forstyrre den eksisterende sticky-antagelse (én
-                synlig venstre-kolonne). */}
-            {isOwn && (
-              <input
-                type="checkbox"
-                data-testid={`bulk-select-${listing.id}`}
-                aria-label={t("marketRow.selectAria", { riderName })}
-                checked={!!selected}
-                onChange={() => onToggleSelect(listing.id)}
-                className="min-w-[18px] min-h-[18px] w-[18px] h-[18px] cursor-pointer accent-cz-accent"
-              />
-            )}
-            <RiderNameCell
-              id={rider?.id}
-              firstname={rider?.firstname}
-              lastname={rider?.lastname}
-              // #5124: navnet må bryde (ved ordgrænsen) i mobil-standardtilstanden
-              // i stedet for at tvinge en nowrap-bredde — samme regel som
-              // TrainingPage.jsx's roster og DataTable's renderStickyCell(wrap).
-              // `wrap`-proppen (RiderNameCell.jsx) fjerner den ellers altid
-              // tilføjede whitespace-nowrap (CodeRabbit-fund, #5124).
-              wrap={isMobile && !showStatCols}
-            />
-          </div>
-        </td>
-        <td className="px-3 py-2.5 hidden sm:table-cell">
-          <TeamCell team={listing.seller} freeLabel="—" />
-        </td>
-        <td className="px-2 py-2.5 text-center hidden md:table-cell">
-          <span className="text-cz-2 font-mono text-xs">{getRiderAge(rider?.birthdate, seasonYear) ?? "—"}</span>
-        </td>
-        <td className="px-3 py-2.5 hidden md:table-cell">
-          <span className="text-cz-3 text-xs whitespace-nowrap">
-            {listing.created_at ? formatDate(listing.created_at, null, { day: "numeric", month: "short" }) : "—"}
-          </span>
-        </td>
-        {/* #5124: max-w på mobil-standardtilstanden — uden den æder Værdi/
-            Udbudspris (ingen af dem havde en bredde-grænse) navnekolonnens
-            plads i tabellens auto-layout, præcis samme fejlklasse som
-            TrainingPage.jsx's roster (se navnecellens kommentar ovenfor).
-            #5124 ejer-fund 15/9: et forsøg på at stramme disse to (16vw/20vw)
-            for at give navnet mere plads gik for langt den ANDEN vej — et
-            7-cifret beløb ("1.200.000") er ~9 tegn og passer ikke i 16vw,
-            så DET overlappede i stedet ind i Udbudspris. 22vw/26vw er det
-            verificerede minimum for tal på tværs af hele beløbsintervallet;
-            navnets plads kommer i stedet fra min-w-[72px]-gulvet nedenfor. */}
-        <td className={`px-3 py-2.5 text-right ${mobileWrapAlign} ${isMobile && !showStatCols ? "max-w-[22vw]" : ""}`}>
-          <span className="text-cz-2 font-mono text-sm">{formatCz(getRiderMarketValue(rider))}</span>
-        </td>
-        <td className="px-3 py-2.5 text-right hidden sm:table-cell">
-          <span className="text-cz-2 font-mono text-sm">{formatCz(getRiderSalary(rider))}</span>
-        </td>
-        <td className={`px-3 py-2.5 text-right ${mobileWrapAlign} ${isMobile && !showStatCols ? "max-w-[26vw]" : ""}`}>
-          <span
-            className={`text-cz-accent-t font-mono text-sm font-bold ${
-              isMobile && !showStatCols ? "" : "whitespace-nowrap"
-            }`}
-          >
-            {formatNumber(listing.asking_price)} CZ$
-          </span>
-          {/* #3191: udbudspris vs. estimeret markedsværdi — paritet med Auktioners
-              bud-vs-vurdering-indikator (#2464), delt via ValueDeltaBadge. */}
-          <ValueDeltaBadge valueDelta={valueDelta} ns="transfers" as="p" className="text-3xs mt-0.5" />
-        </td>
-        {showStatCols && statCols.map(({ key }) => (
-          <td key={key} className="px-1.5 py-2.5 w-14 text-center">
-            <MarketStatBar value={rider?.[key]} />
-          </td>
-        ))}
-        <td className="px-3 py-2.5 text-right w-28">
-          {/* #2849 bølge 2: T2-kontrakten forbyder gold i rækker — dette er en
-              sekundær expand/collapse-toggle, aldrig sidens primary. */}
-          <Button
-            variant="secondary" size="sm"
-            onClick={() => onToggleExpand(listing.id)}
-            aria-expanded={expanded}
-            aria-label={isOwn ? t("marketRow.manageAria", { riderName }) : t("marketRow.offerAria", { riderName })}
-            className={expanded ? "bg-cz-accent/10 text-cz-accent-t border-cz-accent/25" : ""}>
-            {expanded ? t("marketRow.close") : isOwn ? t("marketRow.manage") : t("marketRow.offer")}
-          </Button>
-        </td>
-      </tr>
-      {expanded && (
-        <tr className="border-b border-cz-border bg-cz-subtle">
-          <td colSpan={8 + (showStatCols ? statCols.length : 0) + 1} className="px-3 pb-4 pt-1">
-            <div className="max-w-xl rounded-cz border border-cz-border bg-cz-card p-3">
-              {onStartAuction && Number(listing.auto_accept_price) > 0 && isOwn && (
-                <dl className="flex justify-between gap-3 text-sm mb-3" data-testid="listing-auto-price">
-                  <dt className="text-cz-2">{t("autoAccept.listingAutoPrice")}</dt>
-                  <dd className="font-mono tabular-nums">{formatCz(Number(listing.auto_accept_price))}</dd>
-                </dl>
-              )}
-              {isOwn ? (
-                <OwnListingActions
-                  listing={listing}
-                  riderName={riderName}
-                  onRemove={onRemove}
-                  onUpdatePrice={onUpdatePrice}
-                />
-              ) : onStartAuction && Number(listing.auto_accept_price) > 0 ? (
-                <BuyerCard8016 listing={listing} onOffer={onOffer} seasonYear={seasonYear} onStartAuction={onStartAuction} />
-              ) : (
-                <MarketOfferForm listing={listing} onOffer={onOffer} seasonYear={seasonYear} />
-              )}
-            </div>
-          </td>
-        </tr>
-      )}
-    </>
+    <TableSheet open onClose={onClose} title={riderName} closeLabel={t("marketRow.close")}>
+      <div data-testid="market-listing-sheet" className="flex flex-col gap-3">
+        <p className="flex items-center gap-2 text-xs text-cz-3">
+          {rider?.nationality_code && <NationCell code={rider.nationality_code} flagOnly />}
+          {t("marketRow.sheetMeta", { seller: listing.seller?.name ?? "—", age: age ?? "—" })}
+        </p>
+        <dl className="border-y border-cz-border py-1">
+          <SheetFact label={t("marketRow.price")}>{formatCz(listing.asking_price)}</SheetFact>
+          <SheetFact label={t("marketRow.value")}>
+            {formatCz(getRiderMarketValue(rider))}
+            <ValueDeltaBadge valueDelta={valueDelta} ns="transfers" as="span" className="ms-1 text-2xs" />
+          </SheetFact>
+          <SheetFact label={t("marketRow.salary")}>{formatCz(getRiderSalary(rider))}</SheetFact>
+          <SheetFact label={t("marketRow.rating")}><RatingPlate rider={rider} /></SheetFact>
+          <SheetFact label={tRider("header.potential")}><PotentialCell rider={rider} scouting={scouting} /></SheetFact>
+          {onStartAuction && Number(listing.auto_accept_price) > 0 && isOwn && (
+            <SheetFact label={t("autoAccept.listingAutoPrice")}>
+              <span data-testid="listing-auto-price">{formatCz(Number(listing.auto_accept_price))}</span>
+            </SheetFact>
+          )}
+        </dl>
+        {isOwn ? (
+          <OwnListingActions listing={listing} riderName={riderName} onRemove={onRemove} onUpdatePrice={onUpdatePrice} />
+        ) : onStartAuction && Number(listing.auto_accept_price) > 0 ? (
+          <BuyerCard8016 listing={listing} onOffer={onOffer} seasonYear={seasonYear} onStartAuction={onStartAuction} />
+        ) : (
+          <MarketOfferForm listing={listing} onOffer={onOffer} seasonYear={seasonYear} layout="sheet" />
+        )}
+        {rider?.id && (
+          <Link to={`/riders/${rider.id}`} className={buttonClass({ variant: "ghost", size: "sm" })} data-testid="market-open-profile">
+            {t("marketRow.openProfile")}
+          </Link>
+        )}
+      </div>
+    </TableSheet>
   );
 }
 
@@ -1276,6 +1198,7 @@ function BulkPriceEditor({ selectedListings, onApply, onClear, busy }) {
 export default function TransfersPage() {
   const { t } = useTranslation("transfers");
   const { t: tCommon } = useTranslation("common");
+  const { t: tRider } = useTranslation("rider");
   const listingStats = ABILITY_KEYS.map((key) => ({ key, label: t(`rider:racePreview.derived.${key}`) }));
   const navigate = useNavigate();
   // #3071: sæson-referenceår til alders-visning/filtre (se riderAge.js).
@@ -1312,24 +1235,27 @@ export default function TransfersPage() {
   function handleMarketSort(key) {
     setMarketSortState((cur) => cycleSortState(cur, key, MARKET_SORT_DESC_FIRST_KEYS));
   }
-  const [expandedListingId, setExpandedListingId] = useState(null); // #1523: åben action-række i market-tabellen
-  // #5124 — D-047 for markeds-tabellen (kan ikke bruge <DataTable>, se WRAP-
-  // kommentaren ved tabellen: bulk-select-checkbokse + en expander-handlings-
-  // række pr. listing). De 15 evne-kolonner har ALDRIG haft en `hidden`-klasse,
-  // så de er den reelle årsag til at Transferlisten er "almost unplayable" på
-  // mobil (#5124) — sammen med Nation/Sælger/Alder/Listet (allerede sm:/md:-
-  // foldet) sprænger de langt over 390px. Ingen chip-bytter her: de tre
-  // altid-synlige kolonner (Værdi, Pris, Handling) er FASTE, ikke et valg
-  // blandt mange — så mobil-standarden er blot "skjul de 15 evnekolonner,
-  // FullTableToggle afslører dem" (samme visuelle sprog som MobileColumnChips,
-  // se MobileTableChips.jsx).
+  // #9011: markedet er en DataTable (rytterdatabasens TASTE-tabel). Rækkens
+  // handlinger bor i et ark (bundark på telefon, panel på computer).
+  const [sheetListingId, setSheetListingId] = useState(null);
   const isMobile = useIsMobileViewport();
-  const [marketFullTable, setMarketFullTable] = useState(false);
-  const showMarketStatCols = !isMobile || marketFullTable;
-
-  function toggleExpandedListing(id) {
-    setExpandedListingId(prev => (prev === id ? null : id));
-  }
+  const scouting = useScouting();
+  // Skills A (ejer 4/12): alle 15 evner vises som standard og kan skjules.
+  const {
+    visibleStats: marketStats, toggleStat: toggleMarketStat, showAll: showAllMarketStats, hideAll: hideAllMarketStats,
+  } = useStatsToggle({ storageKey: "cz-market-visible-stats", defaultVisible: ABILITY_KEYS });
+  const marketAbilityCols = useAbilityColumns(marketStats);
+  // Telefonens listevalg i titellinjen ("Alle opslag ▾", wireframe 02b punkt 1).
+  const [marketList, setMarketList] = useState("all");
+  // Gemte filtre gemmes pr. bruger (SavedFiltersBar).
+  const [userId, setUserId] = useState(null);
+  useEffect(() => {
+    let current = true;
+    supabase.auth.getUser().then(({ data }) => {
+      if (current) setUserId(data?.user?.id ?? null);
+    });
+    return () => { current = false; };
+  }, []);
 
   // #2451: bulk-prisredigering — markering af FLERE egne listinger til én samlet
   // pris-justering ("+10% på alle markerede"), i stedet for redigér-pris-dialogen
@@ -1633,10 +1559,16 @@ export default function TransfersPage() {
     if (!isNaN(maxP) && pct > maxP) return false;
     return true;
   }
+  // #9011: telefonens listevalg (Alle opslag / Mine opslag / Andre managere).
+  function passesListChoice(listing) {
+    if (marketList === "mine") return listing.seller?.id === myTeamId;
+    if (marketList === "others") return listing.seller?.id !== myTeamId;
+    return true;
+  }
   // Rytter-filtrene styrer hvilke listings der vises; rækkefølgen styres af den
   // kanoniske markedstabel-sort-state (#2329, se MARKET_SORT_ACCESSORS ovenfor).
   const filteredListings = sortRows(
-    listings.filter(l => (!l.rider || filteredIds.has(l.rider.id)) && passesAskingPriceFilter(l) && passesValueDeviationFilter(l)),
+    listings.filter(l => (!l.rider || filteredIds.has(l.rider.id)) && passesAskingPriceFilter(l) && passesValueDeviationFilter(l) && passesListChoice(l)),
     MARKET_SORT_ACCESSORS[marketSort] ?? null,
     marketSortDir,
   );
@@ -1646,6 +1578,183 @@ export default function TransfersPage() {
   // noget der ikke ses i den aktuelle filtrering.
   const myVisibleListings = filteredListings.filter(l => l.seller?.id === myTeamId);
   const selectedListings = filteredListings.filter(l => selectedListingIds.has(l.id));
+
+  // #9011 (wireframe 02b): kolonnerne. Computer: Rytter (fast), Sælger, Alder,
+  // Til salg, Rating, Potentiale, Værdi, Løn, Udbudspris, 15 evner, handling
+  // (fast i højre kant). Telefon: flag + navn, Alder, Rating/Potentiale i én
+  // kolonne, Pris og ··· (bundark).
+  const sheetListing = sheetListingId ? listings.find((l) => l.id === sheetListingId) ?? null : null;
+  const marketRiderName = (l) => (l.rider ? `${l.rider.firstname} ${l.rider.lastname}` : t("transferCard.ridersForSale"));
+  const marketColumns = [
+    {
+      key: "nation",
+      header: <span className="sr-only">{t("marketRow.nation")}</span>,
+      mobileLabel: t("marketRow.nation"),
+      compact: true,
+      mobileLead: true,
+      render: (l) => <NationCell code={l.rider?.nationality_code} flagOnly />,
+    },
+    {
+      key: "name",
+      header: t("marketRow.rider"),
+      sticky: true,
+      sortKey: "rider",
+      render: (l) => marketNameCell(l),
+      subline: (l) => (l.seller?.id === myTeamId ? t("marketRow.ownListing") : null),
+    },
+    {
+      key: "seller",
+      header: t("marketRow.seller"),
+      sortKey: "seller",
+      render: (l) => <TeamCell team={l.seller} freeLabel="—" stopPropagation />,
+    },
+    {
+      key: "age",
+      header: t("marketRow.age"),
+      sortKey: "age",
+      numeric: true,
+      compact: true,
+      mobilePinned: true,
+      mobileOrder: -1,
+      render: (l) => <span className="text-xs text-cz-2">{getRiderAge(l.rider?.birthdate, seasonYear) ?? "—"}</span>,
+    },
+    {
+      key: "listed",
+      header: t("marketRow.listed"),
+      sortKey: "listed",
+      render: (l) => (
+        <span className="whitespace-nowrap text-xs text-cz-3">
+          {l.created_at ? formatDate(l.created_at, null, { day: "numeric", month: "short" }) : "—"}
+        </span>
+      ),
+    },
+    {
+      key: "rating",
+      header: t("marketRow.rating"),
+      sortKey: "rating",
+      numeric: true,
+      compact: true,
+      desktopOnly: true,
+      render: (l) => <RatingPlate rider={l.rider} />,
+    },
+    {
+      key: "potential",
+      header: tRider("header.potential"),
+      desktopOnly: true,
+      render: (l) => <PotentialCell rider={l.rider} scouting={scouting} />,
+    },
+    {
+      key: "ratingPotential",
+      header: `${t("marketRow.rating")} / ${tRider("header.potential")}`,
+      mobileHeader: <span className="block text-right">{t("marketRow.rating")}<br />{tRider("header.potential")}</span>,
+      mobileLabel: `${t("marketRow.rating")} / ${tRider("header.potential")}`,
+      sortKey: "rating",
+      numeric: true,
+      mobileOnly: true,
+      render: (l) => <RatingPotentialStack rider={l.rider} scouting={scouting} />,
+    },
+    {
+      key: "value",
+      header: t("marketRow.value"),
+      sortKey: "value",
+      numeric: true,
+      render: (l) => <span className="text-cz-2">{formatNumber(getRiderMarketValue(l.rider))}</span>,
+    },
+    {
+      key: "salary",
+      header: t("marketRow.salary"),
+      sortKey: "salary",
+      numeric: true,
+      render: (l) => <span className="text-cz-2">{formatNumber(getRiderSalary(l.rider))}</span>,
+    },
+    {
+      key: "price",
+      header: t("marketRow.price"),
+      mobileHeader: t("marketRow.priceShort"),
+      sortKey: "price",
+      numeric: true,
+      render: (l) => (
+        <span className="inline-flex flex-col items-end">
+          <span className="font-semibold text-cz-1">{formatNumber(l.asking_price)}</span>
+          {/* #3191: udbudspris vs. vurdering (samme indikator som Auktioner). */}
+          <ValueDeltaBadge
+            valueDelta={computeBidValueDelta(l.asking_price, l.rider)}
+            ns="transfers"
+            as="span"
+            short={isMobile}
+            className="whitespace-nowrap text-3xs"
+          />
+        </span>
+      ),
+    },
+    ...marketAbilityCols,
+    {
+      key: "action",
+      header: <span className="sr-only">{t("marketRow.action")}</span>,
+      mobileLabel: t("marketRow.action"),
+      compact: true,
+      stickyEnd: true,
+      mobilePinned: true,
+      mobileOrder: 99,
+      render: (l) => {
+        const isOwn = l.seller?.id === myTeamId;
+        const riderName = marketRiderName(l);
+        if (isMobile) {
+          return (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={t("marketRow.moreAria", { riderName })}
+              data-testid={`market-more-${l.id}`}
+              onClick={() => setSheetListingId(l.id)}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-cz text-cz-2 transition-colors hover:text-cz-1"
+            >
+              <MoreIcon size={18} aria-hidden="true" />
+            </button>
+          );
+        }
+        return (
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-haspopup="dialog"
+            data-testid={`market-action-${l.id}`}
+            aria-label={isOwn ? t("marketRow.manageAria", { riderName }) : t("marketRow.offerAria", { riderName })}
+            onClick={() => setSheetListingId(l.id)}
+          >
+            {isOwn ? t("marketRow.manage") : t("marketRow.offer")}
+          </Button>
+        );
+      },
+    },
+  ];
+
+  function marketNameCell(l) {
+    const isOwn = l.seller?.id === myTeamId;
+    const rider = l.rider;
+    return (
+      <>
+        {/* #2451: egne opslag kan markeres til bulk-prisredigering. */}
+        {isOwn && (
+          <input
+            type="checkbox"
+            data-testid={`bulk-select-${l.id}`}
+            aria-label={t("marketRow.selectAria", { riderName: marketRiderName(l) })}
+            checked={selectedListingIds.has(l.id)}
+            onChange={() => toggleListingSelection(l.id)}
+            className="h-[18px] w-[18px] min-w-[18px] flex-none cursor-pointer accent-cz-accent"
+          />
+        )}
+        <RiderNameCell
+          id={rider?.id}
+          firstname={rider?.firstname}
+          lastname={rider?.lastname}
+          stopPropagation
+          className="text-cz-1 transition-colors hover:text-cz-accent-t"
+        />
+      </>
+    );
+  }
 
   function selectAllVisibleMine() {
     setSelectedListingIds(new Set(myVisibleListings.map(l => l.id)));
@@ -1934,45 +2043,8 @@ export default function TransfersPage() {
 
           {tab === "market" && (
             <div>
-              {/* #4628: introteksten ("Transfermarkedet er hvor managers…") er
-                  flyttet til Hjaelp (help.json, "What is the transfer system?" +
-                  "Sell via the transfer list"), hvor manualen hoerer hjemme —
-                  TASTE P9 "kort paa fladen, manualer i Hjaelp". */}
-              {/* #2849 bølge 2: den ekstra max-w-[1600px]-wrapper er fjernet — siden
-                  er allerede capped på 1600px (T2-containeren), så en indre kopi af
-                  samme bredde var et no-op (den flagede "redundante indre max-w"). */}
-              <RiderFilters
-                layout="bar"
-                filters={riderFilters.filters}
-                onChange={riderFilters.onChange}
-                onReset={riderFilters.onReset}
-                showTeamFilter={false}
-                showAskingPriceFilter={true}
-                showValueDeviationFilter={true}
-                nationalities={riderFilters.nationalities}
-              />
-              {/* #4628: de otte sorterings-chips + evne-dropdownen er vaek. Tabellen
-                  har allerede sorterbare kolonneoverskrifter (SortableTh) paa
-                  nøjagtig de samme nøgler, så fladen havde TO sorterings-idiomer
-                  for én state (audit 2026-09, hovedfund paa /transfers). Desktop
-                  sorterer nu KUN via headerne; paa mobil er de fleste headers
-                  skjult, saa MarketSortControl (sm:hidden) eksponerer de samme
-                  nøgler — samme moenster som RidersPage's MobileSortControl (#9). */}
-              <MarketSortControl
-                sort={marketSort}
-                sortDir={marketSortDir}
-                onSort={handleMarketSort}
-                statCols={listingStats}
-                t={t}
-              />
-              {/* #2451: bulk-prisredigering — "Markér alle" er kun synlig når manageren
-                  faktisk har egne listinger blandt de viste, og selve editoren kun når
-                  noget er markeret. Ellers uændret tabel. */}
-              {selectedListingIds.size === 0 && myVisibleListings.length > 0 && (
-                <Button variant="secondary" size="sm" className="mb-3" onClick={selectAllVisibleMine}>
-                  {t("bulkPrice.selectAllVisible", { count: myVisibleListings.length })}
-                </Button>
-              )}
+              {/* #4628: introteksten er flyttet til Hjaelp (help.json). */}
+              {/* #2451: bulk-prisredigering — editoren vises kun når noget er markeret. */}
               {selectedListingIds.size > 0 && (
                 <BulkPriceEditor
                   selectedListings={selectedListings}
@@ -1981,126 +2053,121 @@ export default function TransfersPage() {
                   busy={bulkBusy}
                 />
               )}
-              {filteredListings.length === 0 ? (
-                <Section>
-                  {/* #4628: to forskellige tomme tilstande, to forskellige veje
-                      videre — et tomt marked loeses ved selv at saette en rytter til
-                      salg, et tomt filter ved at nulstille det. */}
-                  {listings.length === 0 ? (
-                    <EmptyState
-                      icon={<BikeIcon size={26} aria-hidden="true" />}
-                      title={t("empty.marketNoListings")}
-                      description={t("empty.marketNoListingsHint")}
-                      action={
-                        <Button variant="secondary" size="sm" onClick={() => navigate("/team")}>
-                          {t("empty.ctaListRider")}
-                        </Button>
-                      }
-                    />
-                  ) : (
-                    <EmptyState
-                      icon={<ExchangeIcon size={26} aria-hidden="true" />}
-                      title={t("empty.marketNoMatches")}
-                      description={t("empty.marketNoMatchesHint")}
-                      action={
-                        <Button variant="secondary" size="sm" onClick={riderFilters.onReset}>
-                          {tCommon("controls.clearFilters")}
-                        </Button>
-                      }
-                    />
-                  )}
-                </Section>
-              ) : (
-                /* #1523: rækkelayout på linje med ryttersiden (RidersPage) — bedre
-                   overblik + samme evne-kolonner. Sticky navn-kolonne + vandret
-                   scroll til evnerne; pris/status/bud i en expander-række.
-                   #2849 bølge 2: konverteres IKKE til <DataTable> — bulk-select-
-                   checkbokse i sticky-cellen + en expander-handlingsrække pr.
-                   listing ligger uden for DataTable's API (samme begrundelse som
-                   AuctionsPage's sticky bud-kolonne i bølge 1). Wrap-chromet deles
-                   via dataTableStyles' WRAP (samme konstant som AuctionsPage bruger
-                   for sin håndrullede tabel); header-typografien deler MARKET_TH_BASE
-                   med cz-table-recipen. */
-                <>
-                {isMobile && (
-                  <FullTableToggle fullTable={marketFullTable} onToggle={() => setMarketFullTable((v) => !v)} />
+              {/* #9011 (ejer 4/12, wireframe 02b): rytterdatabasens TASTE-tabel.
+                  Titellinjen bærer listevalg, søg, filtre og kolonner; telefonen
+                  har chip-rækken (Filtre N, aktive filtre, Gemte filtre sidst). */}
+              <DataTable
+                label={t("modes.market")}
+                columns={marketColumns}
+                rows={filteredListings}
+                rowKey={(l) => l.id}
+                rowProps={(l) => (selectedListingIds.has(l.id) ? { className: "bg-cz-subtle" } : null)}
+                sort={marketSort}
+                sortDir={marketSortDir}
+                onSort={handleMarketSort}
+                mobileDefaults={["ratingPotential", "price"]}
+                mobileColumnCount={2}
+                titleBar={(columnsControl) => (
+                  <RiderFilters
+                    layout="titleline"
+                    titlePage="transfer_market"
+                    titleTour="transfers-market-filters"
+                    filters={riderFilters.filters}
+                    onChange={riderFilters.onChange}
+                    onReset={riderFilters.onReset}
+                    showTeamFilter={false}
+                    showAskingPriceFilter={true}
+                    showValueDeviationFilter={true}
+                    nationalities={riderFilters.nationalities}
+                    bestRoleChoice
+                    activeChips
+                    leadChoices={[{
+                      key: "list",
+                      only: "phone",
+                      ariaLabel: t("marketList.label"),
+                      value: marketList,
+                      onChange: (e) => setMarketList(e.target.value),
+                      options: ["all", "mine", "others"].map((v) => ({ value: v, label: t(`marketList.${v}`) })),
+                    }]}
+                    saved={{
+                      children: (
+                        <SavedFiltersBar
+                          userId={userId}
+                          teamId={myTeamId}
+                          filters={riderFilters.filters}
+                          onApply={(saved) => riderFilters.setFilters({ ...DEFAULT_FILTERS, ...saved })}
+                        />
+                      ),
+                    }}
+                    columnsControl={columnsControl ?? abilityColumnsControl({
+                      visible: marketStats,
+                      toggle: toggleMarketStat,
+                      showAll: showAllMarketStats,
+                      hideAll: hideAllMarketStats,
+                      tCommon,
+                    })}
+                    sheetExtra={
+                      /* #4628: mobil-sortering (samme nøgler som overskrifterne). */
+                      <MarketSortControl
+                        sort={marketSort}
+                        sortDir={marketSortDir}
+                        onSort={handleMarketSort}
+                        statCols={listingStats}
+                        t={t}
+                      />
+                    }
+                  />
                 )}
-                <div className={WRAP}>
-                  <div className={`overflow-y-auto max-h-[calc(100vh-260px)] ${isMobile && !marketFullTable ? "overflow-x-hidden" : "overflow-x-auto"}`}>
-                    <table data-sortable className="w-full text-xs">
-                      <thead className="sticky top-0 z-table-head bg-cz-card">
-                        <tr className="border-b border-cz-border">
-                          {/* Nation-kolonnen er bevidst ikke sorterbar (rent visuelt flag, ingen
-                              entydig "bedste" nation) — resten af kolonnerne er via SortableTh. */}
-                          <th className={`px-2 py-3 text-left text-cz-3 w-12 hidden sm:table-cell ${MARKET_TH_BASE}`}>{t("marketRow.nation")}</th>
-                          <SortableTh sortKey="rider" sort={marketSort} sortDir={marketSortDir} onSort={handleMarketSort}
-                            className={`px-3 py-3 text-left w-40 sticky left-0 z-table-head bg-cz-card border-r border-cz-border ${MARKET_TH_BASE}`}>
-                            {t("marketRow.rider")}
-                          </SortableTh>
-                          <SortableTh sortKey="seller" sort={marketSort} sortDir={marketSortDir} onSort={handleMarketSort}
-                            className={`px-3 py-3 text-left hidden sm:table-cell ${MARKET_TH_BASE}`}>
-                            {t("marketRow.seller")}
-                          </SortableTh>
-                          <SortableTh sortKey="age" sort={marketSort} sortDir={marketSortDir} onSort={handleMarketSort}
-                            className={`px-2 py-3 text-center w-12 hidden md:table-cell ${MARKET_TH_BASE}`}>
-                            {t("marketRow.age")}
-                          </SortableTh>
-                          <SortableTh sortKey="listed" sort={marketSort} sortDir={marketSortDir} onSort={handleMarketSort}
-                            className={`px-3 py-3 text-left hidden md:table-cell ${MARKET_TH_BASE}`}>
-                            {t("marketRow.listed")}
-                          </SortableTh>
-                          <SortableTh sortKey="value" sort={marketSort} sortDir={marketSortDir} onSort={handleMarketSort}
-                            className={`px-3 py-3 text-right w-20 ${MARKET_TH_BASE}`}>
-                            {t("marketRow.value")}
-                          </SortableTh>
-                          <SortableTh sortKey="salary" sort={marketSort} sortDir={marketSortDir} onSort={handleMarketSort}
-                            className={`px-3 py-3 text-right w-20 hidden sm:table-cell ${MARKET_TH_BASE}`}>
-                            {t("marketRow.salary")}
-                          </SortableTh>
-                          <SortableTh sortKey="price" sort={marketSort} sortDir={marketSortDir} onSort={handleMarketSort}
-                            className={`px-3 py-3 text-right w-32 ${MARKET_TH_BASE}`}>
-                            {t("marketRow.price")}
-                          </SortableTh>
-                          {showMarketStatCols && listingStats.map(({ key, label }) => (
-                            <SortableTh key={key} sortKey={key} sort={marketSort} sortDir={marketSortDir} onSort={handleMarketSort}
-                              className={`px-1.5 py-3 text-center w-14 hyphens-auto wrap-anywhere ${MARKET_TH_BASE}`}>
-                              {label}
-                            </SortableTh>
-                          ))}
-                          <th className={`px-3 py-3 text-right text-cz-3 w-28 ${MARKET_TH_BASE}`}>{t("marketRow.action")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredListings.map(l => (
-                          <MarketRow
-                            key={l.id}
-                            listing={l}
-                            myTeamId={myTeamId}
-                            statCols={listingStats}
-                            showStatCols={showMarketStatCols}
-                            isMobile={isMobile}
-                            expanded={expandedListingId === l.id}
-                            onToggleExpand={toggleExpandedListing}
-                            onOffer={(riderId, amt, msg, doneText) => handleOffer(riderId, amt, msg, doneText)}
-                            onRemove={handleRemoveListing}
-                            onStartAuction={autoAccept ? openAutoAuction : undefined}
-                            onUpdatePrice={handleUpdateListingPrice}
-                            seasonYear={seasonYear}
-                            selected={selectedListingIds.has(l.id)}
-                            onToggleSelect={toggleListingSelection}
-                          />
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-                </>
-              )}
-              {/* #2849 T2-kontrakt: count-linje under markeds-tabellen (docs/design/PAGE_TEMPLATES.md). */}
-              {filteredListings.length > 0 && (
-                <p className="mt-2 text-cz-3 text-xs font-data">
-                  {t("marketRow.countLine", { shown: filteredListings.length, total: listings.length })}
-                </p>
+                empty={listings.length === 0 ? (
+                  <EmptyState
+                    icon={<BikeIcon size={26} aria-hidden="true" />}
+                    title={t("empty.marketNoListings")}
+                    description={t("empty.marketNoListingsHint")}
+                    action={
+                      <Button variant="secondary" size="sm" onClick={() => navigate("/team")}>
+                        {t("empty.ctaListRider")}
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <EmptyState
+                    icon={<ExchangeIcon size={26} aria-hidden="true" />}
+                    title={t("empty.marketNoMatches")}
+                    description={t("empty.marketNoMatchesHint")}
+                    action={
+                      <Button variant="secondary" size="sm" onClick={() => { riderFilters.onReset(); setMarketList("all"); }}>
+                        {tCommon("controls.clearFilters")}
+                      </Button>
+                    }
+                  />
+                )}
+                count={filteredListings.length > 0 ? (
+                  <span className="flex flex-wrap items-center justify-between gap-2">
+                    <span>{t("marketRow.countLine", { shown: filteredListings.length, total: listings.length })}</span>
+                    {/* #2451: "Markér alle" er en stille kontrol, kun når der er egne opslag blandt de viste. */}
+                    {selectedListingIds.size === 0 && myVisibleListings.length > 0 && (
+                      <button type="button" onClick={selectAllVisibleMine} className="min-h-11 text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline sm:min-h-0">
+                        {t("bulkPrice.selectAllVisible", { count: myVisibleListings.length })}
+                      </button>
+                    )}
+                  </span>
+                ) : null}
+              />
+              {sheetListing && (
+                <MarketListingSheet
+                  listing={sheetListing}
+                  myTeamId={myTeamId}
+                  seasonYear={seasonYear}
+                  scouting={scouting}
+                  onClose={() => setSheetListingId(null)}
+                  onOffer={async (riderId, amt, msg, doneText) => {
+                    await handleOffer(riderId, amt, msg, doneText);
+                    setSheetListingId(null);
+                  }}
+                  onRemove={handleRemoveListing}
+                  onStartAuction={autoAccept ? (...args) => { setSheetListingId(null); return openAutoAuction(...args); } : undefined}
+                  onUpdatePrice={handleUpdateListingPrice}
+                />
               )}
             </div>
           )}

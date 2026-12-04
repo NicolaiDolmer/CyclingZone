@@ -15,21 +15,14 @@ import { fileURLToPath } from "node:url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(__dirname, "AuctionsPage.jsx"), "utf8");
 
-test("Sælger-kolonnens header er en SortTh med sortKey=\"seller\" og onSort, ikke en død <th>", () => {
-  assert.doesNotMatch(
-    src,
-    /<th className=\{`[^`]*\$\{TH_BASE\}`\}>\{t\("table\.seller"\)\}<\/th>/,
-    "table.seller må ikke længere rendres som en almindelig, ikke-klikbar <th>",
-  );
-  assert.match(
-    src,
-    /<SortTh sortKey="seller"[^>]*onSort=\{handleSort\}/,
-    "table.seller skal rendres via SortTh med onSort={handleSort}, som de andre kolonner",
-  );
+// #9011: tabellen er nu DataTable; Sælger-kolonnen er en almindelig sorterbar
+// kolonne (sortKey "seller"), og DataTable renderer headeren som sort-knap.
+test("Sælger-kolonnen er sorterbar via DataTable (sortKey \"seller\")", () => {
+  assert.match(src, /key: "seller",\s*header: t\("auctions:table\.seller"\),\s*sortKey: "seller"/);
 });
 
-test("seller regnes som auktions-niveau sort-nøgle i handleSort/activeSort/activeSortDir (samme gren som current_price/calculated_end)", () => {
-  for (const fn of ["handleSort", "activeSort", "activeSortDir"]) {
+test("seller regnes som auktions-niveau sort-nøgle i handleSort/activeSortDir (samme gren som current_price/calculated_end)", () => {
+  for (const fn of ["handleSort", "activeSortDir"]) {
     const start = src.indexOf(`function ${fn}(key)`);
     assert.notEqual(start, -1, `function ${fn}(key) findes ikke`);
     const end = src.indexOf("\n  }", start);

@@ -54,7 +54,11 @@
     "feedTitleOff": "Het paneel met live biedingen tonen",
     "searchPlaceholder": "Renners zoeken",
     "searchAria": "Renners in veiling zoeken",
-    "moreFilters": "Meer filters"
+    "moreFilters": "Meer filters",
+    "myBids": "Mijn biedingen",
+    "hideOutbid": "Verberg overboden",
+    "listLabel": "Veilingen",
+    "listAll": "Alle veilingen"
   },
   "nav": {
     "history": "Geschiedenis"
@@ -113,7 +117,8 @@
     "seller": "Verkoper",
     "bid": "Bod",
     "ovr": "OVR",
-    "ovrTitle": "Het gewogen gemiddelde van de vaardigheden die zijn eigen rol nodig heeft. Hetzelfde getal betekent hetzelfde niveau in elke rol."
+    "ovrTitle": "Het gewogen gemiddelde van de vaardigheden die zijn eigen rol nodig heeft. Hetzelfde getal betekent hetzelfde niveau in elke rol.",
+    "bidTime": "Bod · tijd"
   },
   "card": {
     "time": "Tijd",
@@ -155,7 +160,8 @@
     "expired": "Verlopen",
     "hoursMinutes": "{h}u {m}m",
     "minutesSeconds": "{m}m {s}s",
-    "seconds": "{s}s"
+    "seconds": "{s}s",
+    "daysHours": "{d}d {h}u"
   },
   "badge": {
     "winning": "Winnend",
@@ -186,8 +192,6 @@
     "buttonPlace": "Bieden",
     "buttonRaise": "Verhogen",
     "buttonError": "Fout",
-    "buttonPlaceAria": "Bod uitbrengen",
-    "buttonRaiseAria": "Je bod verhogen",
     "sellerLabel": "Jij verkoopt",
     "blockedBelowMin": "Verhoog je bod naar minstens {amount} CZ$ om te bieden.",
     "blockedExpired": "Deze veiling is afgelopen. Vernieuw om de uitslag te zien.",
@@ -224,7 +228,8 @@
     "startAuctionSuggestion": "Ga naar Renners en start een veiling",
     "actionClearWishlist": "Alle veilingen tonen",
     "actionBrowseAll": "Alle veilingen bekijken",
-    "actionStartAuction": "Naar renners"
+    "actionStartAuction": "Naar renners",
+    "actionClearFilters": "Wis Mijn biedingen en Verberg overboden"
   },
   "feed": {
     "title": "Live biedingen · jouw veilingen",
@@ -294,5 +299,17 @@
     "over": "{pct}% boven de gesch. waarde",
     "at": "Dicht bij de gesch. waarde",
     "title": "Geschatte marktwaarde: {amount} CZ$. Een modelschatting, geen gegarandeerde prijs."
+  },
+  "status": {
+    "leading": "Jij leidt",
+    "outbid": "Overboden"
+  },
+  "sheet": {
+    "yourBid": "Jouw bod",
+    "newBid": "Nieuw bod (minstens {amount} CZ$)",
+    "openProfile": "Profiel openen",
+    "moreAria": "Meer over {name}",
+    "meta": "{seller} · {age} jaar",
+    "close": "Sluiten"
   }
 }

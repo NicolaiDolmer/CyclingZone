@@ -54,7 +54,11 @@
     "feedTitleOff": "Show the live bids panel",
     "searchPlaceholder": "Search riders",
     "searchAria": "Search riders on auction",
-    "moreFilters": "More filters"
+    "moreFilters": "More filters",
+    "myBids": "My bids",
+    "hideOutbid": "Hide outbid",
+    "listLabel": "Auctions",
+    "listAll": "All auctions"
   },
   "nav": {
     "history": "History"
@@ -113,7 +117,8 @@
     "seller": "Seller",
     "bid": "Bid",
     "ovr": "OVR",
-    "ovrTitle": "The weighted average of the abilities his own role needs. The same number means the same level in any role."
+    "ovrTitle": "The weighted average of the abilities his own role needs. The same number means the same level in any role.",
+    "bidTime": "Bid · time"
   },
   "card": {
     "time": "Time",
@@ -155,7 +160,8 @@
     "expired": "Expired",
     "hoursMinutes": "{h}h {m}m",
     "minutesSeconds": "{m}m {s}s",
-    "seconds": "{s}s"
+    "seconds": "{s}s",
+    "daysHours": "{d}d {h}h"
   },
   "badge": {
     "winning": "Winning",
@@ -186,8 +192,6 @@
     "buttonPlace": "Bid",
     "buttonRaise": "Raise",
     "buttonError": "Error",
-    "buttonPlaceAria": "Place bid",
-    "buttonRaiseAria": "Raise your bid",
     "sellerLabel": "You're selling",
     "blockedBelowMin": "Raise your bid to at least {amount} CZ$ to bid.",
     "blockedExpired": "This auction has ended. Refresh to see the result.",
@@ -224,7 +228,8 @@
     "startAuctionSuggestion": "Go to Riders and start an auction",
     "actionClearWishlist": "Show all auctions",
     "actionBrowseAll": "Browse all auctions",
-    "actionStartAuction": "Go to riders"
+    "actionStartAuction": "Go to riders",
+    "actionClearFilters": "Clear my bids and outbid filters"
   },
   "feed": {
     "title": "Live bids · your auctions",
@@ -294,5 +299,17 @@
     "over": "{pct}% above est. value",
     "at": "Near est. value",
     "title": "Estimated market value: {amount} CZ$. A model estimate, not a guaranteed price."
+  },
+  "status": {
+    "leading": "You lead",
+    "outbid": "Outbid"
+  },
+  "sheet": {
+    "yourBid": "Your bid",
+    "newBid": "New bid (at least {amount} CZ$)",
+    "openProfile": "Open profile",
+    "moreAria": "More for {name}",
+    "meta": "{seller} · {age} years",
+    "close": "Close"
   }
 }

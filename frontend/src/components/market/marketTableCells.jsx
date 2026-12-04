@@ -1,0 +1,101 @@
+// #9011: fælles celler til markedets to tabeller (Transfers > Marked og
+// Auktioner). Begge følger rytterdatabasens TASTE-tabel (#9104/#9112): samme
+// rating-plade, samme Potentiale-kontrakt (#8873/#8523, via ScoutablePotentiale)
+// og samme evne-celler med forkortelse i overskriften og fuldt navn i tooltip
+// (ejer 4/12).
+import { useTranslation } from "react-i18next";
+import { statStyle, statPlateStyle } from "../../lib/statColor";
+import { riderOverallRating } from "../../lib/riderRating";
+import { ABILITY_STATS } from "../../lib/abilities";
+import ScoutablePotentiale from "../rider/ScoutablePotentiale.jsx";
+import { formatNumber } from "../../lib/intl";
+
+export function RatingPlate({ rider }) {
+  const ovr = rider ? riderOverallRating(rider) : null;
+  if (!Number.isFinite(ovr)) return <span className="text-cz-3">—</span>;
+  return (
+    // Wireframe 02b/02c: kun pladen (bedste rolle står i filteret, ikke i cellen).
+    <span
+      className="inline-flex min-w-[30px] items-center justify-center rounded-cz px-1.5 py-0.5 font-semibold"
+      style={statPlateStyle(ovr)}
+    >
+      {ovr}
+    </span>
+  );
+}
+
+export function AbilityValue({ value }) {
+  return (
+    <span className="inline-block min-w-[28px] rounded-cz px-1 py-0.5 text-center font-mono text-xs" style={statStyle(value ?? 0)}>
+      {value ?? "-"}
+    </span>
+  );
+}
+
+// Potentialets celle. Touch-mål på 44 px for Scout-knappen på telefon, som i
+// rytterdatabasen.
+export function PotentialCell({ rider, scouting }) {
+  if (!rider) return <span className="text-cz-3">—</span>;
+  return (
+    <span className="contents [@media(max-width:640px),(pointer:coarse)]:[&_button]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:[&_button:not([data-potential-value])]:min-w-11">
+      <ScoutablePotentiale rider={rider} scouting={scouting} showScout />
+    </span>
+  );
+}
+
+// Telefon: rating og potentiale i én kolonne (wireframe 02b/02c punkt 3).
+export function RatingPotentialStack({ rider, scouting }) {
+  return (
+    <span className="inline-flex flex-col items-end gap-1">
+      <RatingPlate rider={rider} />
+      <span className="text-xs text-cz-2">
+        <PotentialCell rider={rider} scouting={scouting} />
+      </span>
+    </span>
+  );
+}
+
+// De 15 evner som DataTable-kolonner (forkortelse i overskriften, fuldt navn i
+// tooltip). `visible` er sættet fra useStatsToggle (standard: alle 15).
+export function useAbilityColumns(visible, { sortable = true, read = (row) => row?.rider } = {}) {
+  const { t: tRider } = useTranslation("rider");
+  return ABILITY_STATS.filter((s) => visible.has(s.key)).map(({ key, label }) => ({
+    key,
+    header: <span title={tRider(`racePreview.derived.${key}`)}>{label}</span>,
+    mobileLabel: label,
+    sortKey: sortable ? key : undefined,
+    numeric: true,
+    tight: true,
+    desktopOnly: true,
+    render: (row) => <AbilityValue value={read(row)?.[key]} />,
+  }));
+}
+
+// Computerens "Vis evner (15/15)"-ark, samme som rytterdatabasens.
+export function abilityColumnsControl({ visible, toggle, showAll, hideAll, tCommon }) {
+  return {
+    label: tCommon("controls.statsToggleHeading"),
+    count: visible.size,
+    total: ABILITY_STATS.length,
+    items: ABILITY_STATS.map(({ key, label }) => ({ key, label, checked: visible.has(key) })),
+    onToggle: toggle,
+    footer: visible.size === ABILITY_STATS.length
+      ? { label: tCommon("controls.statsToggleHideAll"), checked: false, onToggle: hideAll }
+      : { label: tCommon("controls.statsToggleShowAll"), checked: false, onToggle: showAll },
+  };
+}
+
+// Kort beløb til telefonens smalle kolonner: fuldt tal, uden valuta.
+export function amount(value) {
+  return value == null ? "—" : formatNumber(value);
+}
+
+// Én række i bundarket: label til venstre, værdi til højre (tabulære tal).
+export function SheetFact({ label, children }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-1.5 text-sm">
+      <dt className="text-cz-2">{label}</dt>
+      <dd className="text-right font-data tabular-nums text-cz-1">{children}</dd>
+    </div>
+  );
+}

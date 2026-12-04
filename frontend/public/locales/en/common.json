@@ -186,7 +186,8 @@
       "closeSearch": "Close search",
       "columns": "Columns",
       "close": "Close",
-      "swapHint": "Tap a column to add it. The one you added first drops out."
+      "swapHint": "Tap a column to add it. The one you added first drops out.",
+      "savedFilters": "Saved filters"
     }
   },
   "expectedDivision": {

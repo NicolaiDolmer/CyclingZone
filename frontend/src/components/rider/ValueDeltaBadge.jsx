@@ -19,7 +19,8 @@ const VALUE_DELTA_CLASS = {
   at: "text-cz-3",
 };
 
-export default function ValueDeltaBadge({ valueDelta, ns = "auctions", as: Tag = "span", className = "" }) {
+// #9011: `short` = telefonens korte form ("11% under"), fuld tekst i tooltip.
+export default function ValueDeltaBadge({ valueDelta, ns = "auctions", as: Tag = "span", className = "", short = false }) {
   const { t } = useTranslation(ns);
   if (!valueDelta) return null;
 
@@ -29,7 +30,7 @@ export default function ValueDeltaBadge({ valueDelta, ns = "auctions", as: Tag =
       title={t("valueDelta.title", { amount: formatNumber(valueDelta.value) })}
       data-testid="value-delta-badge"
     >
-      {t(`valueDelta.${valueDelta.direction}`, { pct: valueDelta.pct })}
+      {t(`valueDelta.${valueDelta.direction}${short ? "Short" : ""}`, { pct: valueDelta.pct })}
     </Tag>
   );
 }
