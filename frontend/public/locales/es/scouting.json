@@ -14,7 +14,8 @@
     "ratingLabel": "Valoración",
     "capacityLabel": "{capacity, plural, one {1 trabajo a la vez} other {# trabajos a la vez}}",
     "capacityHintLocked": "Un segundo trabajo a la vez requiere un jefe de ojeadores con una valoración global de unos 80. Construir la Red de ojeo por sí solo no lo concede.",
-    "viewProfile": "Ver perfil"
+    "viewProfile": "Ver perfil",
+    "hireLink": "Contratar un ojeador"
   },
   "queue": {
     "title": "Trabajos activos",
@@ -53,6 +54,11 @@
       "countryLabel": "País",
       "typeLabel": "Tipo de ciclista",
       "submit": "Iniciar misión",
+      "busy": "Tu ojeador está ocupado. El botón se desbloquea cuando un trabajo informa.",
+      "busyDue": "Hay un informe listo. Actualiza la página para liberar a tu ojeador.",
+      "busyToday": "Tu ojeador está ocupado. Libre de nuevo hoy hacia las {time}.",
+      "busyTomorrow": "Tu ojeador está ocupado. Libre de nuevo mañana hacia las {time}.",
+      "busyOn": "Tu ojeador está ocupado. Libre de nuevo el {date} hacia las {time}.",
       "costNote": "Tu ojeador te informa unas {hours} horas después de enviarlo, y esta misión cuesta {cost, number} en gastos de viaje de tu presupuesto. No hay reembolso si se cancela."
     },
     "scope": {

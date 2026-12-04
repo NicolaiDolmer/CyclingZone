@@ -14,7 +14,8 @@
     "ratingLabel": "Rating",
     "capacityLabel": "{capacity, plural, one {1 job at a time} other {# jobs at a time}}",
     "capacityHintLocked": "A second job at once needs a chief scout rated about 80 overall. Building the Scouting Network alone doesn't grant it.",
-    "viewProfile": "View profile"
+    "viewProfile": "View profile",
+    "hireLink": "Hire a scout"
   },
   "queue": {
     "title": "Active jobs",
@@ -53,6 +54,11 @@
       "countryLabel": "Country",
       "typeLabel": "Rider type",
       "submit": "Start mission",
+      "busy": "Your scout is busy. The button unlocks when a job reports back.",
+      "busyDue": "A report is ready. Refresh to free your scout.",
+      "busyToday": "Your scout is busy. Free again around {time} today.",
+      "busyTomorrow": "Your scout is busy. Free again around {time} tomorrow.",
+      "busyOn": "Your scout is busy. Free again {date} around {time}.",
       "costNote": "Your scout reports back about {hours} hours after you send them, and this mission costs {cost, number} in travel money from your budget. No refund if cancelled."
     },
     "scope": {
