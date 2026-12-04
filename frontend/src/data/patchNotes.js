@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.576",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Scouting costs show CZ$",
+        "body": "The travel cost of a scouting mission and the cost on the Send scout button now show CZ$. The button that starts a mission is now called Send scout too, the same as on the rider profile."
+      },
+      "da": {
+        "title": "Spejderudgifter viser CZ$",
+        "body": "Rejseudgiften for en spejdermission og prisen på knappen Send spejder viser nu CZ$. Knappen, der starter en mission, hedder nu også Send spejder, ligesom på rytterprofilen."
+      },
+      "refs": [
+        9119
+      ]
+    }
+  ]
+},
+{
   "version": "7.575",
   "date": "2026-12-04",
   "changes": [
