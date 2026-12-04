@@ -808,7 +808,8 @@ export default function RidersPage() {
           loading, fejl og "ingen resultater" vises i tabellens egen tomme række, så
           titellinjen (og søgefeltets fokus) står urørt mens listen hentes igen, og
           et filter der tømmer tabellen kan slås fra igen. Mobil-sortering ligger i
-          filter-arket; gemte filtre står i en ét-tryk-række under titellinjen (#9116). */}
+          filter-arket; gemte filtre står både i arket og i en ét-tryk-række under
+          titellinjen (#9116, MOBILE_TASTE). */}
       <div data-tour="riders-list">
         <DataTable
           label={t("page.title")}
@@ -840,6 +841,15 @@ export default function RidersPage() {
                     potentialLabel={tRider("header.potential")}
                     statCols={visibleStatCols}
                     t={t}
+                  />
+                  {/* #9116: MOBILE_TASTE §Gemte filtre bevarer listen i filterarket ud over
+                      rækken under titellinjen. Samme fælles liste og samme lager. */}
+                  <SavedFilters
+                    userId={userId}
+                    teamId={myTeam?.id}
+                    filters={filters}
+                    defaults={FILTER_DEFAULTS}
+                    onApply={(saved) => setFilters({ ...FILTER_DEFAULTS, ...saved, page: 1 })}
                   />
                 </>
               }
