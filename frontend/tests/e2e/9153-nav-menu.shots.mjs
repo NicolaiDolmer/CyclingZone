@@ -120,13 +120,13 @@ async function shoot({ width, height, label, mobile }) {
     await frame(page, root, ["search"]);
     await page.screenshot({ path: `${OUT}/${PHASE}-${label}-search-open.png` });
     await clearFrames(page);
-    await page.locator(`${root} button[aria-label="Close search"]`).click();
+    await page.locator(`${root} button[aria-label="Open search"]`).click();
   }
 
   await openAllGroups(page, root);
   await page.mouse.move(width - 5, height - 5);
   await page.waitForTimeout(300);
-    await frame(page, root, keys.open);
+  await frame(page, root, keys.open);
   await page.screenshot({ path: `${OUT}/${PHASE}-${label}-open.png` });
   {
     // Hele menuen udfoldet i ét billede (rullefeltet åbnet), computer og telefon.

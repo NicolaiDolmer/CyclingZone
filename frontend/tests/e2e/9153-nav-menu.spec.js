@@ -77,6 +77,30 @@ test.describe("Venstremenuen klar til alle (#9153)", () => {
     await expect(lupe).toBeFocused();
   });
 
+  test("ny gruppe foldes ud ved navigation, en lukket gruppe forbliver lukket, søgning lukker", async ({ page, isMobile }) => {
+    test.skip(isMobile, "skuffen lukker ved navigation; adfærden dækkes på computer");
+    await login(page);
+    const menu = await openMenu(page, isMobile);
+    const klubhus = groupButton(menu, "Klubhus");
+    await klubhus.click();
+    await expect(klubhus).toHaveAttribute("aria-expanded", "false");
+
+    await menu.getByRole("button", { name: "Åbn søgning" }).click();
+    await expect(menu.getByRole("searchbox")).toBeVisible();
+
+    const marked = groupButton(menu, "Marked");
+    await marked.click();
+    const controls = await marked.getAttribute("aria-controls");
+    const link = page.locator(`[id="${controls}"] a`).first();
+    const href = await link.getAttribute("href");
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+
+    await expect(marked).toHaveAttribute("aria-expanded", "true");
+    await expect(klubhus).toHaveAttribute("aria-expanded", "false");
+    await expect(menu.getByRole("searchbox")).toHaveCount(0);
+  });
+
   test("telefonens skuffe gentager ikke bundbjælken; computeren viser alle punkter", async ({ page, isMobile }) => {
     await login(page);
     const menu = await openMenu(page, isMobile);

@@ -467,10 +467,16 @@ export const ACCOUNT_GROUP_KEY = "konto";
 // Samme pille og prik som punkterne selv (ingen ny stil).
 function NavGroupSignal({ signal, label }) {
   if (signal.count > 0) {
+    // En gul/rød påmindelse inde i gruppen får sin prik ved siden af tallet, så den
+    // ikke forsvinder i en almindelig guld-pille.
+    const urgentTone = signal.dot && signal.tone !== "none";
     return (
-      <span className="bg-cz-accent text-cz-on-accent text-3xs font-black px-1.5 py-0.5 rounded-full leading-none shrink-0 tabular-nums" title={label}>
-        {formatNavBadgeCount(signal.count)}
-        <span className="sr-only"> {label}</span>
+      <span className="flex items-center gap-1.5 shrink-0" title={label}>
+        {urgentTone && <span aria-hidden="true" className={`block w-2 h-2 rounded-full ${NAV_DOT_TONE_CLASS[signal.tone]}`} />}
+        <span className="bg-cz-accent text-cz-on-accent text-3xs font-black px-1.5 py-0.5 rounded-full leading-none tabular-nums">
+          {formatNavBadgeCount(signal.count)}
+        </span>
+        <span className="sr-only">{label}</span>
       </span>
     );
   }
@@ -514,6 +520,9 @@ function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineC
   const [searchOpen, setSearchOpen] = useState(false);
   const searchButtonRef = useRef(null);
   const showSearch = newMenu && !isAnonymous;
+  // Søgefeltet lukker, når spilleren skifter side (også via et menupunkt).
+  const pathname = location?.pathname;
+  useEffect(() => { setSearchOpen(false); }, [pathname]);
   function closeSearch() {
     setSearchOpen(false);
     searchButtonRef.current?.focus();
@@ -619,7 +628,7 @@ function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineC
               onClick={() => setSearchOpen((open) => !open)}
               aria-expanded={searchOpen}
               aria-controls={searchOpen ? searchId : undefined}
-              aria-label={searchOpen ? t("sidebar.searchClose") : t("sidebar.searchOpen")}
+              aria-label={t("sidebar.searchOpen")}
               title={searchOpen ? t("sidebar.searchClose") : t("sidebar.searchOpen")}
               className={`-me-2 grid min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 shrink-0 place-items-center rounded-cz transition-colors hover:bg-cz-sidebar-hover hover:text-cz-sidebar-1 ${searchOpen ? "text-cz-sidebar-1 bg-cz-sidebar-hover" : "text-cz-sidebar-2"}`}>
               <SearchIcon size={16} />
@@ -801,8 +810,9 @@ export default function Layout({ viewerId } = {}) {
   const sentenceCaseOn = resolveSentenceCase(flagStages, cachedSentenceCase);
   useEffect(() => {
     if (Object.keys(flagStages).length === 0) return; // ikke hentet endnu, eller fejlet: behold det huskede
+    if (!session) return; // logget ud: overskriv ikke en beta-testers huskede svar
     writeCachedSentenceCase(isSentenceCaseOn(flagStages[SENTENCE_CASE_FLAG_KEY]));
-  }, [flagStages]);
+  }, [flagStages, session]);
   // useLayoutEffect: attributten skal stå på <html>, før browseren tegner første gang.
   useLayoutEffect(() => {
     applySentenceCase(sentenceCaseOn);
