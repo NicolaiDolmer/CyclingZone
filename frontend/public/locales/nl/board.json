@@ -1808,7 +1808,13 @@
         "identity": "Identiteit",
         "ranking": "Ranglijst"
       },
-      "noConsequenceDefault": "Geen actieve gevolgen. Het loonplafond gaat in onder 40."
+      "noConsequenceDefault": "Geen actieve gevolgen. Het loonplafond gaat in onder 40.",
+      "sponsorEffect": {
+        "bonus": "+{pct}% op de sponsorgarantie",
+        "cut": "-{pct}% op de sponsorgarantie",
+        "amount": "{amount} in seizoen {season}.",
+        "link": "Sponsors"
+      }
     },
     "mandate": {
       "cardTitle": "Seizoensmandaat · S{season}",

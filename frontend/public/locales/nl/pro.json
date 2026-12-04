@@ -41,7 +41,7 @@
     "filters": {
       "tab": "Opgeslagen filters",
       "headline": "Gebruik deze zoekopdracht opnieuw met één klik",
-      "body": "Geef een zoekopdracht in de rennersdatabase een naam en haal hem terug wanneer je hem nodig hebt. Tot {max} filters, opgeslagen in deze browser.",
+      "body": "Geef een zoekopdracht een naam en haal hem terug in de rennersdatabase, bij veilingen en op de transfermarkt. Tot {max} filters, opgeslagen in je account op al je apparaten.",
       "sampleCaption": "Voorbeeldfilters",
       "examples": {
         "youngClimbers": "Jonge klimmers",
@@ -77,13 +77,17 @@
     "saveConfirm": "Opslaan",
     "cancel": "Annuleren",
     "remove": "Verwijderen",
-    "empty": "Nog geen opgeslagen filters.",
-    "note": "Gebruik deze zoekopdracht opnieuw met één klik.",
-    "cta": "Filters opslaan met Pro",
     "removeNamed": "{name} verwijderen",
     "duplicate": "Je hebt al een filter met die naam.",
     "limit": "Je hebt {max} filters opgeslagen, het maximum. Verwijder er een om een nieuwe op te slaan.",
     "statusError": "Ik kon je Pro-status niet controleren, dus opgeslagen filters zijn voorlopig verborgen.",
-    "retry": "Probeer opnieuw"
+    "retry": "Probeer opnieuw",
+    "savedOnAccount": "Opgeslagen in je account",
+    "lockedChip": "Opgeslagen filters",
+    "upsellSheet": "Met Pro kun je filters opslaan en met één tik opnieuw gebruiken.",
+    "seePro": "Bekijk Pro",
+    "notNow": "Niet nu",
+    "saveFailed": "Ik kon het filter niet opslaan. Probeer het opnieuw.",
+    "leftover": "{count, plural, one {1 filter van dit apparaat paste niet.} other {# filters van dit apparaat pasten niet.}} Je kunt er {max} opslaan. Verwijder er een om ruimte te maken."
   }
 }

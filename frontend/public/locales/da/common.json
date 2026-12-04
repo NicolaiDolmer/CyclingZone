@@ -116,6 +116,7 @@
   },
   "riderMenu": {
     "label": "Handlinger for {name}",
+    "newTab": "Åbn i ny fane",
     "profile": "Åbn profil",
     "compare": "Sammenlign med mine ryttere",
     "results": "Resultater denne sæson",

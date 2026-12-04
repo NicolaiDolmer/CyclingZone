@@ -162,6 +162,7 @@ import { countSellerAuctionOutgoing, checkAutoAcceptMutation, isAutoAcceptEnable
 import { sanitizeDmPrefs } from "../lib/discordDmPrefs.js";
 import { readUiPrefs, sanitizeUiPrefsPatch, writeUiPrefs } from "../lib/userUiPrefs.js"; // #7778
 import { readSeenMarkers, sanitizeSeenMarkersPatch, writeSeenMarkers } from "../lib/seenMarkers6515.js"; // #6515
+import { createSavedFiltersHandlers } from "../lib/userSavedFilters.js"; // #9116
 import {
   notifyNewAuction,
   notifyOutbid,
@@ -380,6 +381,7 @@ import {
   getActiveContract,
   getPendingContract,
   getNegotiationState,
+  getDefaultRenewOffer,
   acceptOffer,
   acceptOfferImmediately,
   loadSeasonStageCounts,
@@ -536,6 +538,8 @@ import { ensureSeasonStandings as ensureSeasonStandingsShared } from "../lib/sea
 import { generateRaceStageProfiles, toStageProfileRow } from "../lib/raceStageProfileGenerator.js";
 import { checkAchievements, getAchievementProgressMap } from "../lib/achievementEngine.js";
 import { captureException, setSentryUser } from "../lib/sentry.js";
+import { summarizeBoardSponsorEffect } from "../lib/sponsorBoardEffect.js";
+import { computeBoardBaseModifier } from "../lib/sponsorEngine.js";
 import { upsertOwnTeamProfile } from "../lib/teamProfileEngine.js";
 import { markActionTiming } from "../lib/actionTimingMonitor8101.js"; // #8101
 import { buildSignupAttributionRow } from "../lib/signupAttribution.js";
@@ -11270,6 +11274,15 @@ router.put("/me/ui-prefs", requireAuth, marketWriteLimiter, async (req, res) => 
   }
 });
 
+// #9116 · Gemte filtre paa kontoen (Pro): foelger spilleren paa alle enheder og
+// bruges paa Rytterdatabasen, Auktioner og Transfermarkedet. Oprettelse og flytning
+// fra localStorage kraever aktiv Pro; laesning og sletning goer ikke.
+const savedFilters = createSavedFiltersHandlers({ supabase, captureExceptionFn: captureException });
+router.get("/me/saved-filters", requireAuth, presencePulseLimiter, (req, res) => savedFilters.list(req, res));
+router.post("/me/saved-filters", requireAuth, marketWriteLimiter, (req, res) => savedFilters.create(req, res));
+router.post("/me/saved-filters/import", requireAuth, marketWriteLimiter, (req, res) => savedFilters.importLocal(req, res));
+router.delete("/me/saved-filters/:id", requireAuth, marketWriteLimiter, (req, res) => savedFilters.remove(req, res));
+
 // #6515 · Sidst set patch notes/roadmap paa brugeren (nyeste vinder), saa den gule prik foelger spilleren paa tvaers af enheder.
 router.get("/me/seen-markers", requireAuth, presencePulseLimiter, async (req, res) => {
   try { res.json(await readSeenMarkers(supabase, req.user.id)); } catch (err) {
@@ -11528,6 +11541,40 @@ router.get("/training/today-status", requireAuth, async (req, res) => {
 
 // GET /api/me/finance-forecast — slice 07g manager finance-forecast + risk-tier
 //
+// #7928 (ejer 4/12, W1) · Den sikre aftale, manageren får, hvis han ikke vælger
+// sponsor til næste sæson (DEFAULT_RENEW_VARIANT). Prognosen og saesonskifte-
+// previewet regner med samme tilbud, som Sponsorer -> Naeste saeson viser, i stedet
+// for den gamle base+variabel-model. Kun naar hverken et pending valg eller den
+// aktive kontrakt daekker naeste saeson. Best-effort: fejler opslaget, falder
+// prognosen tilbage til den hidtidige model (null).
+async function loadForecastDefaultContract({ teamId, currentSeasonNumber, activeContract, pendingContract }) {
+  if (!Number.isInteger(currentSeasonNumber)) return null;
+  const nextSeason = currentSeasonNumber + 1;
+  if (pendingContract && pendingContract.start_season === nextSeason) return null;
+  if (activeContract && Number(activeContract.expires_after_season) >= nextSeason) return null;
+  try {
+    const state = await getNegotiationState({ supabase, teamId, currentSeasonNumber });
+    if (!state?.negotiable || state.immediate || state.upcomingSeasonNumber !== nextSeason) return null;
+    // #7928 F1: samme pris som sæsonskiftets default-fornyelse (vindues-minimum,
+    // #4860 D), ikke det levende tilbud. Ellers lover prognosen et hold i fremgang
+    // en højere garanti, end det faktisk får, hvis det ikke vælger.
+    const safe = await getDefaultRenewOffer({ supabase, teamId, newSeasonNumber: nextSeason });
+    if (!safe || !Number.isFinite(Number(safe.guaranteedBase))) return null;
+    const length = Number(safe.lengthSeasons) || 1;
+    return {
+      sponsor_name: safe.sponsorName ?? null,
+      guaranteed_base: Number(safe.guaranteedBase),
+      per_race_day_rate: Number(safe.perRaceDayRate) || 0,
+      start_season: nextSeason,
+      expires_after_season: nextSeason + length - 1,
+      signed_division: null,
+    };
+  } catch (err) {
+    captureException(err);
+    return null;
+  }
+}
+
 // Aggregerer alle inputs til pure-function computeFinanceForecast og returnerer
 // projected sponsor/prize/salary/loan_interest + 🟢/🟡/🔴 risk-tier +
 // warnings. Kaldes fra Dashboard og FinancePage.
@@ -11693,6 +11740,12 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
       getActiveContract({ supabase, teamId }),
       getPendingContract({ supabase, teamId }),
     ]);
+    const forecastDefaultContract = await loadForecastDefaultContract({
+      teamId,
+      currentSeasonNumber,
+      activeContract: forecastActiveContract,
+      pendingContract: forecastPendingContract,
+    });
 
     const multi = computeMultiSeasonForecast({
       team,
@@ -11708,6 +11761,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
       seasonsAhead,
       activeContract: forecastActiveContract,
       pendingContract: forecastPendingContract,
+      defaultContract: forecastDefaultContract,
       // #3236: forecastet skal medregne upkeep + facilitets-/stab-udgifter +
       // akademi-drift (audit #3198, fund #1) — samme streams economyEngine
       // opkræver ved sæson-start.
@@ -11837,7 +11891,7 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
         // repo-wide (#3331 audit, 2026-08-05).
         supabase
           .from("finance_transactions")
-          .select("amount, reason_code")
+          .select("type, amount, reason_code, metadata")
           .eq("team_id", teamId)
           .eq("season_id", activeSeasonRes.data.id),
       ]);
@@ -11854,6 +11908,9 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
       getActiveContract({ supabase, teamId }),
       getPendingContract({ supabase, teamId }),
     ]);
+    const defaultContract = await loadForecastDefaultContract({
+      teamId, currentSeasonNumber, activeContract, pendingContract,
+    });
 
     // (b) S3-projektion — SAMME pure function som /me/finance-forecast,
     // target = næste sæson. Ingen ny formel.
@@ -11870,6 +11927,7 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
       realizedSeasonPrize,
       activeContract,
       pendingContract,
+      defaultContract,
       facilityTracks,
       activeStaffSalaries,
       academyRiderCount,
@@ -11887,12 +11945,20 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
       s3,
     });
 
+    // #7928 (W1): sæson-kolonnens sponsorbeløb delt i kontrakt + bestyrelsens
+    // tillæg, så S2 og S3 står med samme to linjer.
+    const s2BoardEffect = summarizeBoardSponsorEffect(
+      seasonTransactions.filter((r) => r.type === "sponsor"),
+      currentSeasonNumber,
+    );
+
     res.json({
       season: {
         current_number: currentSeasonNumber,
         next_number: Number.isInteger(currentSeasonNumber) ? currentSeasonNumber + 1 : null,
       },
       ...preview,
+      s2: preview.s2 ? { ...preview.s2, sponsor_board_effect: s2BoardEffect } : preview.s2,
     });
   } catch (e) {
     // catch-ok: captureApiRouteError calls captureException internally (line 446)
@@ -14698,7 +14764,29 @@ router.get("/sponsor/offers", requireAuth, async (req, res) => {
       const counts = await loadSeasonStageCounts({ supabase, seasonNumber: state.upcomingSeasonNumber });
       stageCounts = { byTier: counts.byTier, fallbackDays: counts.fallbackDays };
     }
-    res.json({ ...state, stageCounts, teamDivision: req.team.division ?? null });
+    // #7928 (ejer 4/12, W2): bestyrelsens tillæg på garantien skal kunne ses på
+    // hvert tilbud. Samme modifier som sæsonstarten (computeBoardBaseModifier;
+    // board_test_mode → 1.0). Best-effort: fejler opslaget, udelades linjen.
+    let boardModifier = null;
+    if (state.negotiable) {
+      try {
+        const testMode = await isBoardTestModeActive(supabase);
+        if (testMode) {
+          boardModifier = 1.0;
+        } else {
+          const { data: boards, error: boardsError } = await supabase
+            .from("board_profiles")
+            .select("negotiation_status, budget_modifier")
+            .eq("team_id", req.team.id); // pagination-safe: unik (team_id, plan_type), faa raekker pr. hold
+          if (boardsError) throw boardsError;
+          boardModifier = computeBoardBaseModifier(boards || []);
+        }
+      } catch (err) {
+        captureException(err);
+        boardModifier = null;
+      }
+    }
+    res.json({ ...state, stageCounts, teamDivision: req.team.division ?? null, boardModifier });
   } catch (e) { captureApiRouteError(e, req); res.status(500).json({ error: e.message }); }
 });
 

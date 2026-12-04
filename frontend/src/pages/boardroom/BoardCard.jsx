@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Section, SectionHeader } from "../../components/ui";
 import MemberPanel from "./MemberPanel";
 import MonogramAvatar from "../../components/MonogramAvatar";
-import { formatWeekdayOnly, MOOD_DOT } from "./boardroomFormat.js";
+import { formatWeekdayShortDate, MOOD_DOT } from "./boardroomFormat.js";
 
 function MemberTile({ member, selected, onSelect, t }) {
   return (
@@ -59,7 +59,7 @@ function MinuteRow({ minute, t }) {
       {/* #5633 · memberName kan vaere null (boardRoom.js), og saa stod der
           " · TIRS." med et hul foran skilletegnet. */}
       <p className="shrink-0 whitespace-nowrap text-2xs uppercase tracking-[.06em] text-cz-3">
-        {[minute.memberName, formatWeekdayOnly(minute.occurredAt)].filter(Boolean).join(" · ")}
+        {[minute.memberName, formatWeekdayShortDate(minute.occurredAt)].filter(Boolean).join(" · ")}
       </p>
     </div>
   );
