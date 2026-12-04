@@ -138,7 +138,8 @@ test("quick scout needs no column switch or horizontal scroll and stays on the f
   await expect(row.getByText(/Rapport om/)).toBeVisible();
   if (testInfo.project.name === "mobile-chromium") {
     await page.setViewportSize({ width: 375, height: 852 });
-    await expect(page.getByRole("columnheader")).toHaveCount(4);
+    // #9065 (ejer 3/12, 01d A + 01f B): Flag, Rytter, Alder, Rating og Potentiale med Scout.
+    await expect(page.getByRole("columnheader")).toHaveCount(5);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

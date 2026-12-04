@@ -42,6 +42,10 @@
       "contractExpiring": "AFL",
       "listed": "LIJST",
       "junior": "JR"
+    },
+    "text": {
+      "auction": "Op veiling",
+      "auction_short": "Veiling"
     }
   },
   "page": {
@@ -369,14 +373,10 @@
       "headline_monitor": "Houd hem in de gaten",
       "headline_solid_contributor": "Solide bijdrager",
       "headline_past_peak": "Over zijn hoogtepunt heen",
-      "confidence_high": "Volledig gescout",
-      "confidence_medium": "Deels gescout",
-      "confidence_low": "Nauwelijks gescout",
       "confidenceTitle_high": "Je weet alles wat je scout over deze renner kan vertellen. Hoe smal de band is, hangt nog steeds af van de rating van je scout, niet hiervan.",
       "confidenceTitle_medium": "Je scout heeft meer dan eens gerapporteerd, maar niet alles wat hij kan. Scout opnieuw om de inschatting compleet te maken.",
       "confidenceTitle_low": "Alleen een eerste inschatting. Scout opnieuw voordat je erop handelt.",
       "verdictIsRead": "Dit is de inschatting van je scout, geen feit. Ze is gebouwd op zijn verwachte niveau, dus de scout van een andere manager kan over dezelfde renner tot een andere conclusie komen.",
-      "verdictTextNoLoft": "Met de juiste training zie ik hem uitkomen op {progLo}-{progHi}, maar dat vraagt de hele weg gerichte focus.",
       "factor_age_upside": "Jong genoeg om nog seizoenen van groei voor zich te hebben",
       "factor_ceiling_gap": "Duidelijk verschil tussen het niveau van vandaag en waar hij naar verwachting uitkomt",
       "factor_near_ceiling": "Zit al dicht bij zijn verwachte niveau, er valt weinig meer te winnen",
@@ -386,6 +386,11 @@
       "factor_watch_races": "Koersuitslagen bevestigen of bevragen deze inschatting",
       "rescoutHint": "Scout hem opnieuw om de schatting te verscherpen. Een scout met een lage rating bereikt zijn eigen nauwkeurigheidsgrens voor het laatste niveau.",
       "typesTitle": "Verwachting per rennerstype",
+      "typesTitlePotential": "Potentieel per rennerstype",
+      "typesSubtitlePotential": "hoe ver hij kan komen",
+      "primaryPotentialLabel": "Potentieel",
+      "typesLegendPotential": "Volle balk = niveau vandaag. De gestippelde markering = zijn potentieel in dat type: hoe ver hij kan komen als hij zich volledig ontwikkelt. Het komt uit de schatting van je scout, dus het wordt scherper met meer bezoeken. Het hangt niet af van zijn recente training.",
+      "typesNoTrainingBasis": "Nog niet genoeg training bij je ploeg voor een verwachting. Tot dan toon ik zijn potentieel per type.",
       "primaryProgressionLabel": "Verwacht",
       "typesSubtitleNoLoft": "potentieel bepaalt het tempo",
       "naturalRolesLabel": "Zijn natuurlijke rollen",

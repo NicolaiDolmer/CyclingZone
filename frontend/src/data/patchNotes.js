@@ -1,5 +1,146 @@
 export const PATCHES = [
 {
+  "version": "7.572",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "Tactics text shows words again",
+        "body": "Fixed: some texts on the tactics page showed a code instead of words."
+      },
+      "da": {
+        "title": "Taktikteksten viser ord igen",
+        "body": "Rettet: nogle tekster på taktiksiden viste en kode i stedet for ord."
+      },
+      "refs": [
+        9128
+      ]
+    }
+  ]
+},
+{
+  "version": "7.571",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Scouting reports show potential per rider type",
+        "body": "For riders on other teams and free agents, the scouting report now shows his potential in each rider type: how far he can go if he develops fully. It is built on your scout's estimate, not on his recent training. A free agent from an inactive team used to show no list. He now gets his potential per type too, and the note about the missing projection is gone. Your own riders keep the projection per type. When there is too little training on your team to measure, I show his potential per type until there is. No type number can be higher than his potential."
+      },
+      "da": {
+        "title": "Scoutingrapporter viser potentiale pr. ryttertype",
+        "body": "For ryttere på andre hold og frie ryttere viser scoutingrapporten nu hans potentiale i hver ryttertype: hvor langt han kan nå, hvis han udvikler sig fuldt. Det bygger på din spejders skøn, ikke på hans seneste træning. En fri rytter fra et inaktivt hold viste før ingen liste. Nu får han også sit potentiale pr. type, og noten om den manglende prognose er væk. Dine egne ryttere beholder prognosen pr. type. Er der for lidt træning på dit hold at måle på, viser jeg hans potentiale pr. type, indtil der er. Intet typetal kan være højere end hans potentiale."
+      },
+      "refs": [
+        9106
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Clearer Scout button and certainty word",
+        "body": "On the rider profile, the Scout again button only shows when you can use it right now. It is gone when the rider is fully scouted, and it never shows a counter like 3/3. An unscouted rider still shows Scout. On the Scouting tab, the verdict chip now shows the same certainty word as the estimate: Uncertain, Fair or Confident. The verdict card no longer shows a potential range or a scouting level like 2/3."
+      },
+      "da": {
+        "title": "Tydeligere Scout-knap og sikkerhedsord",
+        "body": "På rytterprofilen står Scout igen kun, når du kan bruge den lige nu. Knappen er væk, når rytteren er fuldt scoutet, og den viser aldrig en tæller som 3/3. En uscoutet rytter viser stadig Scout. På Scouting-fanen viser dommens mærkat nu samme sikkerhedsord som skønnet: Usikker, Rimelig eller Sikker. Dommens kort viser ikke længere et potentialeinterval eller et scoutingniveau som 2/3."
+      },
+      "refs": [
+        9106
+      ]
+    }
+  ]
+},
+{
+  "version": "7.570",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Countries in alphabetical order",
+        "body": "When you start a scouting mission by country, the list is now in alphabetical order in your language. Scout salaries and severance in the hiring dialog now show CZ$."
+      },
+      "da": {
+        "title": "Lande i alfabetisk rækkefølge",
+        "body": "Når du starter en spejdermission efter land, står listen nu i alfabetisk rækkefølge på dit sprog. Løn og fratrædelse for spejdere i ansættelsesdialogen viser nu CZ$."
+      },
+      "refs": [
+        9119
+      ]
+    }
+  ]
+},
+{
+  "version": "7.569",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "player_ideas_6923",
+      "topic": "Roadmap",
+      "area": "interface",
+      "en": {
+        "title": "Suggest your own ideas for the roadmap, now in beta",
+        "body": "Beta managers can now suggest ideas for the game from the new Ideas tab on the Roadmap. Your idea stays private until I have read it, and if I change the wording, you approve it first. You get a message when it opens for voting, is planned and goes live."
+      },
+      "da": {
+        "title": "Foreslå dine egne idéer til roadmappen, nu i beta",
+        "body": "Beta-managere kan nu foreslå idéer til spillet fra den nye Idéer-fane på Roadmap. Din idé er privat, indtil jeg har læst den, og ændrer jeg ordlyden, godkender du den først. Du får en besked, når den åbner for afstemning, bliver planlagt og går live."
+      },
+      "refs": [
+        6923,
+        7796,
+        7792
+      ]
+    }
+  ]
+},
+{
+  "version": "7.568",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider database",
+      "area": "interface",
+      "en": {
+        "title": "Cleaner rider database",
+        "body": "Status labels like U25 and On auction now share one look in their own column, and the nation column shows just the flag. Only the column you sort by shows an arrow. On mobile, the flag sits before the name, age has its own column, Potential with the Scout button stays in view, and Value and Status are one tap away in the column picker, so names get more room. Your saved mobile columns are reset once. Fixed: the Scout button showed on every scouted rider and on your own riders. It now only shows when you can use it, and an unscouted rider shows just the button. Tap a potential number to see how sure the estimate is."
+      },
+      "da": {
+        "title": "Ryddeligere rytterdatabase",
+        "body": "Statusmærker som U25 og På auktion har nu ét fælles udseende i deres egen kolonne, og nationskolonnen viser kun flaget. Kun den kolonne, du sorterer efter, viser en pil. På mobil står flaget foran navnet, alder har sin egen kolonne, Potentiale med Scout-knappen står fremme, og Værdi og Status ligger ét tryk væk i kolonnevælgeren, så navnene får mere plads. Dine gemte mobilkolonner nulstilles én gang. Rettet: Scout-knappen stod ved alle scoutede ryttere og ved dine egne. Nu vises den kun, når du kan bruge den, og en uscoutet rytter viser kun knappen. Tryk på et potentialetal for at se, hvor sikkert skønnet er."
+      },
+      "refs": [
+        9065
+      ]
+    }
+  ]
+},
+{
   "version": "7.567",
   "date": "2026-12-03",
   "changes": [

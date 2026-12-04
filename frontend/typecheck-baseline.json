@@ -994,12 +994,6 @@
   "src/components/racehub/strategy/PreviewDiff.jsx": {
     "TS2322": 1
   },
-  "src/components/rider/NationCell.jsx": {
-    "TS2741": 1
-  },
-  "src/components/rider/RiderBadges.jsx": {
-    "TS2322": 1
-  },
   "src/components/rider/RiderManageActions.jsx": {
     "TS2339": 31,
     "TS2345": 11,
@@ -1056,9 +1050,6 @@
     "TS2739": 1,
     "TS2741": 2
   },
-  "src/components/rider/profile/RiderScoutingTab.jsx": {
-    "TS2739": 2
-  },
   "src/components/rider/profile/RiderSwitcherBar.jsx": {
     "TS2339": 1,
     "TS2741": 1
@@ -1109,7 +1100,7 @@
   "src/components/ui/DataTable.jsx": {
     "TS18047": 4,
     "TS2322": 2,
-    "TS2339": 11,
+    "TS2339": 8,
     "TS2349": 3
   },
   "src/components/ui/FilterBar.jsx": {

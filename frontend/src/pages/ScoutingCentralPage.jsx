@@ -21,7 +21,7 @@
 // sub-brand") er normaliseret til kanonisk SectionHeader. #8069 T08 (ejer 16/11):
 // sidens egne Bebas-sidehoved og Bebas-korttitler er afløst af PageHeader og
 // kortets 15/600-titel (P4).
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import {
@@ -33,7 +33,7 @@ import { useScoutingCentral } from "../lib/useScoutingCentral";
 import { useRiderNames } from "../lib/useRiderNames";
 import { daysUntil, missionCriteriaLabel } from "../lib/scoutingCentralDisplay";
 import { useScoutCountdown, scoutReadyClock, missionReadyLabel } from "../lib/scoutCountdown";
-import { getCountryName } from "../lib/countryUtils";
+import { getCountryName, sortCountryCodesByName } from "../lib/countryUtils";
 import { ISO2_TO_IOC } from "../lib/countryCodes";
 import { RIDER_TYPE_KEYS } from "../lib/riderTypeKeys";
 import { formatDate } from "../lib/intl";
@@ -223,8 +223,13 @@ function TargetPoolCard({ id, name, title, subtitle, recommended, selected, onSe
 }
 
 function MissionForm({ onSubmit, busy, jobConfig, t, tTypes }) {
+  const { i18n } = useTranslation();
+  const countryLocale = i18n.language;
+  // Discord 3/12: landene stod i den interne tabels rækkefølge (Andorra først).
+  // Nu alfabetisk efter det viste navn på spillerens sprog.
+  const countryCodes = useMemo(() => sortCountryCodesByName(COUNTRY_CODES, countryLocale), [countryLocale]);
   const [scope, setScope] = useState("u23");
-  const [country, setCountry] = useState(COUNTRY_CODES[0] ?? "dk");
+  const [country, setCountry] = useState(() => countryCodes[0] ?? "dk");
   // #3657: ryttertype-targeting — genbruger riders.primary_type (samme
   // klassificering som RiderFilters/RiderScoutingTab), ingen nyt datafelt.
   const [riderType, setRiderType] = useState(RIDER_TYPE_KEYS[0]);
@@ -289,8 +294,8 @@ function MissionForm({ onSubmit, busy, jobConfig, t, tTypes }) {
           <div>
             <label className="block text-cz-3 text-3xs uppercase tracking-wider mb-1">{t("mission.form.countryLabel")}</label>
             <Select value={country} onChange={(e) => setCountry(e.target.value)}>
-              {COUNTRY_CODES.map((code) => (
-                <option key={code} value={code}>{getCountryName(code)}</option>
+              {countryCodes.map((code) => (
+                <option key={code} value={code}>{getCountryName(code, countryLocale)}</option>
               ))}
             </Select>
           </div>

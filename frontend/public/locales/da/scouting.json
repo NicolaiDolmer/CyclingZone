@@ -95,7 +95,6 @@
     }
   },
   "potentialEstimate": {
-    "formerTeamParked": "Rytterens tidligere hold er inaktivt. Den seneste træning giver ikke et sikkert grundlag for en prognose.",
     "learningBody": "Det første skøn kommer efter hans første træninger på dit hold.",
     "notAFactLong": "Et skøn, ikke et facit. Selv en sikker vurdering kan ramme lidt ved siden af.",
     "builtOnLabel": "Bygger på",

@@ -9,7 +9,7 @@ import { parseTable, parseRpc, rpcResponse, wantsObject, restRows, restObject, a
 import { clubMockRoute } from "./clubMock.js";
 import { plannerMockRoute } from "./plannerMock.js";
 import { scoutingMockRoute } from "./scoutingMock.js";
-import { previewEstimate, previewPotentialEstimateEnabled } from "./potentialEstimateMock.ts";
+import { previewEstimate, previewPotentialEstimateEnabled, previewScoutLevels } from "./potentialEstimateMock.ts";
 import { contractsBatchMockRoute } from "./contractsBatchMock.ts"; // #6855
 import { previewLockedSalesPayload } from "./lockedSalesMock.ts"; // #6181
 import { boardMeetingMockRoute } from "./boardMeetingMock.js";
@@ -385,6 +385,10 @@ export function installPreviewMock() {
         let body = null;
         if (method !== "GET" && init && init.body) { try { body = JSON.parse(init.body); } catch { body = null; } }
         const res = scoutingMockRoute(method, u.pathname, body);
+        // #9065: tændt estimat-visning henter niveauet her, som i prod.
+        if (res && method === "GET" && u.pathname.endsWith("/api/scouting/me") && previewPotentialEstimateEnabled()) {
+          return jsonResponse({ ...res.body, levels: { ...previewScoutLevels(SEED_SCOUT_ESTIMATES), ...res.body.levels } }, res.status);
+        }
         if (res) return jsonResponse(res.body, res.status);
       }
 

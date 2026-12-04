@@ -184,8 +184,7 @@ Ejer-beslutning 13/8, "tredje vej" (**historisk: potentialet vises nu altid som 
 
 ## 6. Rating og scouting
 
-**Frie ryttere fra parkerede hold (#8900):** Scouting viser fortsat managerens gemte potentialeskøn. Når seneste ejerskabshændelse ender hos en fri rytter, og det sidste hold er parkeret, udelades prognosen pr. ryttertype og rapporten forklarer hvorfor. Kilderne er ejerskabshistorikken og den eksisterende parkeringsmarkering.
-
+**Scoutingrapportens liste pr. ryttertype (#9106, ejer 3/12, retning B; afløser #8900-særreglen):** Andres ryttere og frie ryttere viser **potentiale pr. type**: holdets skøn flyttet med typens afstand til den type, der har det højeste skøn, så intet typetal overstiger potentialet. Tallet vises aldrig under niveauet i dag, og efter peak-alderen er det lig niveauet i dag. Egne ryttere viser **prognose pr. type** (samme anker). Har en egen rytter intet træningsgrundlag endnu, vises potentiale pr. type med en forklaringslinje. "Intet grundlag" betyder, at alle typer står stille i fart-vinduet, mens potentialet giver plads til mere. En fri rytter er altid "en andens", så tilfældet med frie ryttere fra parkerede hold (#8900) kræver ingen særregel.
 
 **Rytterdatabasens potentialesortering (#7924):** Med det gemte holdskøn i visningen sorteres hele det filtrerede sæt efter det viste skøn inklusive ratinggulvet, før siden afgrænses. Skjulte skøn ligger sidst i begge retninger. Sorteringen bruger kun det aktuelle holds skøn.
 
