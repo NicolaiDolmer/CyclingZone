@@ -63,6 +63,9 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
   let loadingKey: string | null = null;
   /** Hæves af gem og slet, så en hentning der startede før, ikke overskriver dem. */
   let generation = 0;
+  /** Id'er hvis sletning er undervejs: et list-svar må aldrig vise dem igen. */
+  const deleting = new Set<string>();
+  const visible = (fs: SavedFilter[] | undefined): SavedFilter[] => (fs ?? []).filter((f) => !deleting.has(f.id));
   let canWriteFor: { userId: string; canWrite: boolean } | null = null;
 
   function setState(next: SavedFiltersState) {
@@ -128,12 +131,12 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
       // Et gem eller en sletning undervejs gør svaret forældet. Hent én gang til
       // (uden import), så et netop flyttet filter ikke mangler; er også det svar
       // forældet, beholdes den viste liste, og næste besøg henter igen.
-      let items = res.filters ?? [];
+      let items = visible(res.filters);
       if (generation !== startGen) {
         const retryGen = generation;
         const again = await backend.list().catch(() => null);
         if (state.userId !== userId) return;
-        items = again && again.ok && again.available && generation === retryGen ? (again.filters ?? []) : state.items;
+        items = again && again.ok && again.available && generation === retryGen ? visible(again.filters) : state.items;
       }
       setState({ userId, status: "server", items, leftover });
     })().finally(() => { loading = null; loadingKey = null; });
@@ -168,10 +171,11 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
       return true;
     }
     generation += 1;
+    deleting.add(id);
     const index = state.items.findIndex((f) => f.id === id);
     const removed = index >= 0 ? state.items[index] : null;
     setState({ ...state, items: state.items.filter((f) => f.id !== id) });
-    const res = await backend.remove(id).catch(() => null);
+    const res = await backend.remove(id).catch(() => null).finally(() => { deleting.delete(id); });
     if (state.userId !== userId) return false;
     if (!res?.ok) {
       // #9139: kun det slettede filter sættes tilbage; et filter gemt imens bliver stående.

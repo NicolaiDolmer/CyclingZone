@@ -15,11 +15,11 @@ const BACKEND_KEYS = new Set([...backendBlock.matchAll(/"([a-z_]+)"/g)].map((m) 
 const DEFAULT_FILTERS = { q: "", sort: "value", sort_dir: "desc", rider_type: "", u25: false };
 
 interface FakeOpts { server?: SavedFilter[]; local?: SavedFilter[]; available?: boolean; importStatus?: (it: ImportItem) => string; listFails?: boolean; removeFails?: boolean }
-interface FakeCtl { listResult: null | { ok: false; status: number }; gate: Promise<void> | null }
+interface FakeCtl { listResult: null | { ok: false; status: number }; gate: Promise<void> | null; removeGate: Promise<void> | null }
 
 function fakeBackend({ server = [], local = [], available = true, importStatus = () => "imported", listFails = false, removeFails = false }: FakeOpts = {}) {
   // listResult: det svar apiFetch giver ved netværksfejl/429 (ok:false, kaster ikke); gate: hold list() tilbage.
-  const ctl: FakeCtl = { listResult: null, gate: null };
+  const ctl: FakeCtl = { listResult: null, gate: null, removeGate: null };
   const calls: { imported: ImportItem[] | null; archived: string[] | null; lists: number } = { imported: null, archived: null, lists: 0 };
   let localList = [...local];
   const backend: SavedFiltersBackend = {
@@ -37,6 +37,7 @@ function fakeBackend({ server = [], local = [], available = true, importStatus =
       return { ok: true, status: 201, item };
     },
     async remove(id) {
+      if (ctl.removeGate) await ctl.removeGate;
       if (removeFails) return { ok: false, status: 500 };
       const i = server.findIndex((f) => f.id === id);
       if (i >= 0) server.splice(i, 1);
@@ -231,4 +232,33 @@ test("#9139: to hurtige sletninger mens et overskydende filter flyttes, mister i
   await store.ensureLoaded("u1", true);
   assert.deepEqual(store.getState().items.map((f) => f.name), ["A"]);
   assert.deepEqual(fb.getLocal(), []);
+});
+
+test("#9139: et list-svar mens en sletning er undervejs, viser ikke det slettede filter igen", async () => {
+  const fb = fakeBackend({ server: [{ id: "s-1", name: "X", filters: {} }, { id: "s-2", name: "Y", filters: {} }] });
+  const store = createSavedFiltersStore(fb.backend);
+  await store.ensureLoaded("u1", true);
+  let release: () => void = () => {};
+  fb.ctl.removeGate = new Promise<void>((r) => { release = r; });
+  const pending = store.remove("s-1"); // DELETE holdes tilbage; serveren har stadig X
+  await store.ensureLoaded("u1", true); // svaret indeholder X
+  assert.deepEqual(store.getState().items.map((f) => f.name), ["Y"]);
+  fb.ctl.removeGate = null;
+  release();
+  assert.equal(await pending, true);
+  assert.deepEqual(store.getState().items.map((f) => f.name), ["Y"]);
+});
+
+test("#9139: fejler en sletning der var holdt tilbage, kommer filteret tilbage", async () => {
+  const fb = fakeBackend({ server: [{ id: "s-1", name: "X", filters: {} }], removeFails: true });
+  const store = createSavedFiltersStore(fb.backend);
+  await store.ensureLoaded("u1", true);
+  let release: () => void = () => {};
+  fb.ctl.removeGate = new Promise<void>((r) => { release = r; });
+  const pending = store.remove("s-1");
+  await store.ensureLoaded("u1", true);
+  fb.ctl.removeGate = null;
+  release();
+  assert.equal(await pending, false);
+  assert.deepEqual(store.getState().items.map((f) => f.name), ["X"]);
 });
