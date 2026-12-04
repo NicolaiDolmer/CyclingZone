@@ -15,9 +15,10 @@
 // (?tab=tactics). Afskedigelse foerer til profilen, hvor RiderManageActions
 // spoerger "er du sikker?" som i dag; menuen afskediger aldrig selv.
 
-export type RiderMenuGroup = "all" | "other" | "own";
+export type RiderMenuGroup = "tab" | "all" | "other" | "own";
 
 export type RiderMenuKey =
+  | "newTab"
   | "profile"
   | "compare"
   | "results"
@@ -75,6 +76,9 @@ export function buildRiderContextMenu(input: RiderMenuInput): RiderMenuItem[] {
   const id = encodeURIComponent(String(input.riderId));
   const profile = `/riders/${id}`;
   const items: RiderMenuItem[] = [
+    // #9029: foerste valg, egen gruppe. Spillets menu erstatter browserens, saa
+    // "Aabn i ny fane" skal findes her.
+    { key: "newTab", group: "tab", href: profile },
     { key: "profile", group: "all", href: profile },
     { key: "compare", group: "all", href: `/compare?ids=${id}` },
     { key: "results", group: "all", href: `${profile}?tab=results` },
@@ -104,6 +108,16 @@ export function buildRiderContextMenu(input: RiderMenuInput): RiderMenuItem[] {
   }
 
   return items;
+}
+
+/** #9029: Ctrl/Cmd+klik eller midterklik betyder "aabn i ny fane" (som paa et link). */
+export function wantsNewTab(e: { button?: number; ctrlKey?: boolean; metaKey?: boolean }): boolean {
+  return e.button === 1 || e.ctrlKey === true || e.metaKey === true;
+}
+
+/** Absolut adresse til en ny fane ud fra en intern sti. */
+export function absoluteHref(href: string, origin: string): string {
+  return new URL(href, origin).toString();
 }
 
 /** Skal et tastetryk aabne menuen (Shift+F10 eller kontekst-tasten)? */
