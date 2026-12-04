@@ -1,6 +1,8 @@
 // #9159: ÉN fælles placeringsregel for alt, der åbner ved et anker: tooltips,
-// popovers, dropdown-menuer og rækkemenuer. Et åbent panel ligger altid helt
-// inde på skærmen med mindst EDGE px luft til kanten.
+// popovers, dropdown-menuer og rækkemenuer. Et åbent panel holdes vandret inde
+// på skærmen med mindst EDGE px luft til kanten. Lodret flip er ikke en del af
+// reglen endnu (paneler ruller med siden), og placeringen genberegnes ved
+// åbning, ved ændret panelstørrelse og ved resize, ikke ved scroll.
 //
 // Hvorfor JS og ikke CSS anchor positioning (`position-try-fallbacks`): den er
 // kun "Limited availability" (Chrome/Edge 157 fra nov. 2026, Safari 27, ingen
