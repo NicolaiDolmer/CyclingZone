@@ -619,7 +619,9 @@ export default function RidersPage() {
     },
     {
       key: "watchlist",
-      header: null,
+      // axe empty-table-header (#9147): stjernen er selvforklarende, men
+      // kolonnen skal have et navn til skærmlæsere.
+      header: <span className="sr-only">{tCommon("nav.item.watchlist")}</span>,
       render: (r) => (
         <WatchlistStar active={watchlist.has(r.id)} onToggle={() => toggleWatchlist(r.id)} />
       ),

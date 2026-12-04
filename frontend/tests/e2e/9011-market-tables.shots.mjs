@@ -50,7 +50,10 @@ const ESTIMATES = {
   "r9011-d": { level: 3, potentialView: { hidden: false, value: 74, certainty: "sure", previousValue: null, previousCertainty: null, changedAt: null } },
   "r9011-e": { hidden: true, level: 0, potentialView: { hidden: true, reason: "unscouted" } },
 };
-const now = Date.now();
+// Fast fixtur-tidspunkt + frosset browserur (Codex #9147, AGENTS 16): samme
+// nedtællinger og datoer i hver kørsel og i før/efter-billeder.
+const FIXTURE_NOW = "2026-12-04T12:00:00.000Z";
+const now = Date.parse(FIXTURE_NOW);
 const hrs = (h) => new Date(now + h * 3600000).toISOString();
 const LISTINGS = [
   { id: "l9011-a", rider: R.a, asking_price: 1250000, seller: RIVAL, created_at: hrs(-30) },
@@ -140,6 +143,7 @@ async function frame(page, boxes) {
 async function shoot(browser, { path, width, height, name, frames, afterLoad, crops }) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: "da-DK" });
   const page = await context.newPage();
+  await page.clock.setFixedTime(new Date(FIXTURE_NOW));
   await page.addInitScript(() => {
     localStorage.setItem("cz_lang", "da");
     localStorage.setItem("cz_consent_v1", JSON.stringify({ version: 1, necessary: true, analytics: false, marketing: false, decidedAt: "2026-01-01T00:00:00.000Z" }));

@@ -1391,7 +1391,12 @@ export default function AuctionsPage() {
                     teamId={myTeamId}
                     filters={riderFilters.filters}
                     defaults={DEFAULT_FILTERS}
-                    onApply={(saved) => riderFilters.setFilters({ ...DEFAULT_FILTERS, ...saved })}
+                    onApply={(saved) => {
+                      riderFilters.setFilters({ ...DEFAULT_FILTERS, ...saved });
+                      // Codex #9147: et gemt filter med egen rytter-sortering skal
+                      // bestemme rækkefølgen (som på main), ikke standarden Tid.
+                      if (saved?.sort && saved.sort !== DEFAULT_FILTERS.sort) setAuctionSort({ key: null, dir: "desc" });
+                    }}
                   />
                 ),
               }}

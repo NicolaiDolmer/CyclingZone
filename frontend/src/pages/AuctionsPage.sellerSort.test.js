@@ -43,3 +43,13 @@ test("applyAuctionSort håndterer seller-nøglen alfabetisk via getAuctionSeller
   assert.match(block, /auctionSort\.key === "seller"/);
   assert.match(block, /getAuctionSellerLabel\(a\)\.localeCompare\(getAuctionSellerLabel\(b\)/);
 });
+
+// Codex #9147 (P2): et gemt filter med egen rytter-sortering nulstiller
+// auktionssorteringen (standard Tid), saa filterets sortering bestemmer.
+test("gemt filter med egen sortering nulstiller auktionssorteringen", () => {
+  const start = src.indexOf("onApply={(saved) => {");
+  assert.notEqual(start, -1);
+  const block = src.slice(start, src.indexOf("}}", start));
+  assert.ok(block.includes("riderFilters.setFilters({ ...DEFAULT_FILTERS, ...saved })"));
+  assert.ok(block.includes('saved.sort !== DEFAULT_FILTERS.sort) setAuctionSort({ key: null, dir: "desc" })'));
+});

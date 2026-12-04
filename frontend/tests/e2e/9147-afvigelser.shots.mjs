@@ -41,7 +41,10 @@ const ESTIMATES = {
   "r9011-d": { level: 3, potentialView: { hidden: false, value: 74, certainty: "sure", previousValue: null, previousCertainty: null, changedAt: null } },
   "r9011-e": { hidden: true, level: 0, potentialView: { hidden: true, reason: "unscouted" } },
 };
-const now = Date.now();
+// Fast fixtur-tidspunkt + frosset browserur (Codex #9147, AGENTS 16): samme
+// nedtællinger og datoer i hver kørsel og i før/efter-billeder.
+const FIXTURE_NOW = "2026-12-04T12:00:00.000Z";
+const now = Date.parse(FIXTURE_NOW);
 const hrs = (h) => new Date(now + h * 3600000).toISOString();
 const LISTINGS = [
   { id: "l9011-a", rider: R.a, asking_price: 1250000, seller: RIVAL, created_at: hrs(-30) },
@@ -163,6 +166,7 @@ async function capture(browser, base, { width, height, path, load, frames, feed 
   // Telefon = touch (pointer: coarse), som ejerens Android: skjulte sorteringspile fylder ikke.
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: "da-DK", ...(width < 500 ? { hasTouch: true, isMobile: true } : {}) });
   const page = await context.newPage();
+  await page.clock.setFixedTime(new Date(FIXTURE_NOW));
   page.on("console", (m) => { if (m.text().startsWith("MISSING")) console.log(`  ${base === MAIN ? "før" : "efter"}: ${m.text()}`); });
   await page.addInitScript((feed) => {
     localStorage.setItem("cz_lang", "da");
@@ -404,6 +408,7 @@ async function compose(browser, item, beforeB64, afterB64) {
   const h = isPhone ? 844 : 450;
   const context = await browser.newContext({ viewport: { width: w * 2 + 72, height: 400 }, deviceScaleFactor: isPhone ? 1 : 2 });
   const page = await context.newPage();
+  await page.clock.setFixedTime(new Date(FIXTURE_NOW));
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   await page.setContent(`<!doctype html><html><body style="margin:0;font:14px/1.45 system-ui,sans-serif;background:#f4f2ec;color:#16171d">
   <div id="c" style="padding:20px 24px;display:inline-block">
