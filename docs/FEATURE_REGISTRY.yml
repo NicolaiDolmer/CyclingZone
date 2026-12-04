@@ -1712,13 +1712,11 @@ features:
     area: social
     title_en: Suggest your own roadmap ideas
     title_da: Foreslå dine egne roadmap-idéer
-    state: building
+    state: live
     ssot: docs/slices/player-ideas-6923.md
     epic: 6923
-    verified: 2026-12-03
-    note: "Kontakt player_ideas_6923 (off, beta, on) seedes off af migrationen 2026-12-03-6923 efter merge (PR #9051). Tænding for betagruppen kræver eget ejer-ja."
-    decision: ejer-beslutning
-    decide_by: 2026-12-17
+    verified: 2026-12-04
+    note: "Kontakt player_ideas_6923: beta 3/12, on for alle 4/12 kl. 12:20 UTC på ejerens go (dirigent-session)."
 
   # --- stats ---------------------------------------------------------------
   - id: ranking-shadow
