@@ -450,10 +450,15 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
   const age = ageForSeason(r?.birthdate, ctx.seasonYear);
   const valueDelta = auction.current_bidder_id ? computeBidValueDelta(auction.current_price, r) : null;
   const canProxy = canBid && !roomBlocked;
-  // Åbnet fra rækkens "+ Autobud": feltet står klar med det samme.
+  // Åbnet fra rækkens "+ Autobud": feltet står klar med det samme. Kun ved
+  // åbning (ref pr. auktion); senere ændringer styrer spilleren selv.
+  const proxyOpenedForRef = useRef(/** @type {string | null} */ (null));
+  const { setProxyExpanded } = bidding;
   useEffect(() => {
-    if (startWithProxy && canProxy) bidding.setProxyExpanded(true);
-  }, [auction.id]); // eslint-disable-line react-hooks/exhaustive-deps -- kun ved åbning; senere ændringer styrer spilleren selv
+    if (proxyOpenedForRef.current === auction.id) return;
+    proxyOpenedForRef.current = auction.id;
+    if (startWithProxy && canProxy) setProxyExpanded(true);
+  }, [auction.id, startWithProxy, canProxy, setProxyExpanded]);
   return (
     <TableSheet open={!covered} onClose={onClose} title={riderName} closeLabel={t("auctions:sheet.close")}>
       <div data-testid="auction-sheet" className="flex flex-col gap-3">
