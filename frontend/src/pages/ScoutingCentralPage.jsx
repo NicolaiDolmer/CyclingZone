@@ -379,8 +379,6 @@ function MissionForm({ onSubmit, busy, jobConfig, atCapacity, freeAt, t, tTypes 
   );
 }
 
-// Hvornår er spejderen ledig igen? Tidligste ready_at blandt de aktive opgaver,
-// vist som "i dag/i morgen kl." (samme dagslogik som missionReadyLabel).
 // #3854: spejderens navn på en aktiv opgave. Opgaver uden kendt spejder (fra før
 // kapacitet pr. spejder, eller en fyret spejder) ligger hos den stærkeste, som
 // serveren også regner dem.
@@ -393,6 +391,8 @@ function scoutNameResolver(scouts, t) {
   return (a) => byId.get(a?.staff_id ?? "") ?? fallback;
 }
 
+// Hvornår er spejderen ledig igen? Tidligste ready_at blandt de aktive opgaver,
+// vist som "i dag/i morgen kl." (samme dagslogik som missionReadyLabel).
 /** @param {Array<{ ready_at?: string | null }> | null | undefined} active @returns {string | null} */
 function earliestActiveReadyAt(active) {
   let bestMs = Infinity;
