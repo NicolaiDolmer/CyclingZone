@@ -35,7 +35,8 @@ export function holdsSeniorSeat(auction) {
 
 // #9158: seniorLeads = auctions the team leads that hold a senior seat.
 // leadsThis drops this auction's own senior seat so a defending bid is not
-// counted twice.
+// counted twice. heldSquad is the stored reservation when we already lead:
+// a defending bid keeps it, so the hint shows where the rider will land.
 /**
  * @param {{
  *   isYouth?: boolean,
@@ -45,9 +46,10 @@ export function holdsSeniorSeat(auction) {
  *   academySquadCounts?: { u23?: number, junior?: number } | null,
  *   birthdate?: string | null,
  *   seasonYear?: number | null,
+ *   heldSquad?: string | null,
  * }} params
  */
-export function computeBidRoom({ isYouth, seniorCount, seniorLeads = 0, leadsThis = false, academySquadCounts = null, birthdate = null, seasonYear = null }) {
+export function computeBidRoom({ isYouth, seniorCount, seniorLeads = 0, leadsThis = false, academySquadCounts = null, birthdate = null, seasonYear = null, heldSquad = null }) {
   const otherLeads = Math.max(0, (Number.isFinite(seniorLeads) ? seniorLeads : 0) - (leadsThis ? 1 : 0));
   const seniorFull = typeof seniorCount === "number" && Number.isFinite(seniorCount) && seniorCount + otherLeads >= SENIOR_CAP;
 
@@ -60,6 +62,11 @@ export function computeBidRoom({ isYouth, seniorCount, seniorLeads = 0, leadsThi
 
   const academySquad = isYouth ? academyTargetSquad(birthdate, seasonYear) : marketSquad;
   const academyMax = academySquad ? SQUAD_CAPS[academySquad] : null;
+
+  if (heldSquad === "senior") return { blocked: false, destination: "senior", academySquad, academyMax };
+  if (heldSquad === "junior" || heldSquad === "u23") {
+    return { blocked: false, destination: "academy", academySquad: heldSquad, academyMax: SQUAD_CAPS[heldSquad] };
+  }
   const academyFull = isSquadFull(academySquad, academySquadCounts);
 
   if (seniorFull && academyFull) {

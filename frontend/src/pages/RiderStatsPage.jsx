@@ -636,7 +636,7 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
   // rytterprofilens bud-panel manglede den helt, så et bud der er GARANTERET
   // afvist af serveren (fuld trup) kunne sendes uden forklaring. Et forsvars-
   // bud (imWinning) blokeres aldrig — du fører allerede.
-  const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount, seniorLeads, leadsThis: imWinning && holdsSeniorSeat(auction), academySquadCounts, birthdate: riderBirthdate, seasonYear });
+  const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount, seniorLeads, leadsThis: imWinning && holdsSeniorSeat(auction), heldSquad: imWinning ? auction.reservation_squad : null, academySquadCounts, birthdate: riderBirthdate, seasonYear });
   const roomBlocked = canBid && !imWinning && bidRoom.blocked;
 
   const {
@@ -1404,7 +1404,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     const { data: { user } } = await supabase.auth.getUser();
     const { data: auctionData } = await supabase.from("auctions")
       .select(`id, current_price, min_increment, calculated_end, status, is_guaranteed_sale, is_flash, is_youth,
-        seller_team_id, current_bidder_id,
+        seller_team_id, current_bidder_id, reservation_squad,
         seller:seller_team_id(id, name),
         current_bidder:current_bidder_id(id, name)`)
       .eq("rider_id", id).in("status", ["active", "extended"]).maybeSingle();

@@ -133,3 +133,12 @@ test("#9158: only leads holding a senior seat count toward senior", () => {
   const room = computeBidRoom({ isYouth: false, seniorCount: 23, seniorLeads: leads.filter(holdsSeniorSeat).length, birthdate: "2000-05-01", seasonYear: 2026 });
   assert.deepEqual(room, { blocked: false });
 });
+
+test("#9158: a defending bid keeps the stored reservation as destination", () => {
+  // Lead holds a junior seat; a senior left (29 senior) but the rider still lands in junior.
+  const kept = computeBidRoom({ isYouth: false, seniorCount: 29, leadsThis: false, birthdate: "2010-05-01", seasonYear: 2026, heldSquad: "junior" });
+  assert.deepEqual(kept, { blocked: false, destination: "academy", academySquad: "junior", academyMax: SQUAD_CAPS.junior });
+  const senior = computeBidRoom({ isYouth: false, seniorCount: 29, seniorLeads: 1, leadsThis: true, birthdate: "2010-05-01", seasonYear: 2026, heldSquad: "senior" });
+  assert.equal(senior.destination, "senior");
+  assert.equal(senior.blocked, false);
+});
