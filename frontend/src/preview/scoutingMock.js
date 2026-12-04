@@ -42,7 +42,7 @@ function perStaffScouts() {
   // Opgaver uden spejder ligger hos den stærkeste (som backend).
   return PER_STAFF_SCOUTS.map((scout) => ({
     ...scout,
-    activeCount: state.active.filter((a) => (a.staff_id ?? PER_STAFF_SCOUTS[0].id) === scout.id).length,
+    activeCount: state.active.filter((a) => (/** @type {{ staff_id?: string }} */ (a).staff_id ?? PER_STAFF_SCOUTS[0].id) === scout.id).length,
   }));
 }
 function pickPerStaffScout() {

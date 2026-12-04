@@ -25,7 +25,7 @@ export function useScoutingCentral() {
   const [teamHistory, setTeamHistory] = useState([]);
   const [capacity, setCapacity] = useState(1);
   // #3854: hver spejder med eget loft (kun når serveren har kapacitet pr. spejder tændt).
-  const [scouts, setScouts] = useState(null);
+  const [scouts, setScouts] = useState(/** @type {Array<{ id?: string, name?: string, overall?: number, isDefault?: boolean, capacity?: number, activeCount?: number }> | null} */ (null));
   const [perStaff, setPerStaff] = useState(false);
   const [jobConfig, setJobConfig] = useState(null); // { targetEtaMinutes, targetCostPerLevel, missionDays, missionCost } | null (før første fetch)
   const [loading, setLoading] = useState(true);
@@ -72,8 +72,10 @@ export function useScoutingCentral() {
       setCompleted(data.completed ?? []);
       setTeamHistory(data.teamHistory ?? []);
       setCapacity(data.capacity ?? 1);
-      setScouts(Array.isArray(data.scouts) ? data.scouts : null);
-      setPerStaff(data.perStaff === true);
+      // #3854: felterne findes kun, når kapacitet pr. spejder er tændt.
+      const perStaffData = /** @type {{ scouts?: unknown, perStaff?: unknown }} */ (res.data ?? {});
+      setScouts(Array.isArray(perStaffData.scouts) ? perStaffData.scouts : null);
+      setPerStaff(perStaffData.perStaff === true);
       setJobConfig(data.jobConfig ?? null);
       setError(null);
     } catch {

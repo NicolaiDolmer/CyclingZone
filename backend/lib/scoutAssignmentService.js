@@ -101,6 +101,7 @@ export async function loadScoutById(staffId, supabaseClient) {
 // eller fra før kontakten), egne ryttere og kontakten slukket: holdets stærkeste.
 export async function loadReportScout(teamId, riderId, supabaseClient) {
   if (await isScoutPerStaffEnabled(supabaseClient)) {
+    // schema-columns-ok: staff_id kommer fra 2026-12-04-3854-scout-capacity-per-staff.sql, snapshottet er ældre
     const { data, error } = await supabaseClient
       .from("scout_actions")
       .select("staff_id, created_at")
