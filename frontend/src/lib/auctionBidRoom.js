@@ -49,7 +49,7 @@ export function holdsSeniorSeat(auction) {
  */
 export function computeBidRoom({ isYouth, seniorCount, seniorLeads = 0, leadsThis = false, academySquadCounts = null, birthdate = null, seasonYear = null }) {
   const otherLeads = Math.max(0, (Number.isFinite(seniorLeads) ? seniorLeads : 0) - (leadsThis ? 1 : 0));
-  const seniorFull = Number.isFinite(seniorCount) && seniorCount + otherLeads >= SENIOR_CAP;
+  const seniorFull = typeof seniorCount === "number" && Number.isFinite(seniorCount) && seniorCount + otherLeads >= SENIOR_CAP;
 
   // #9158: a young rider on the normal market has the same youth fallback
   // when the senior squad is full. Season age 23+ or unknown has none.
