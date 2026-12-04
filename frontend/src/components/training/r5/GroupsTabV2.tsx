@@ -29,6 +29,7 @@ import {
   type GroupLimitDraft, type GroupMenuAction, type R5Group, type R5Rider, type Subject,
 } from "./programR5Model.ts";
 import { MoveRiderDialog } from "./ProgramR5.tsx";
+import AnchoredPanel from "../../ui/AnchoredPanel.jsx";
 
 type RawRider = { id: string; firstname?: string | null; lastname?: string | null; primary_type?: string | null };
 type ProgramsLike = {
@@ -382,7 +383,7 @@ function GroupMenuV2({
         <MoreIcon size={14} aria-hidden="true" />
       </button>
       {open && (
-        <div className="absolute end-0 z-dropdown mt-1 min-w-[168px]">
+        <AnchoredPanel className="absolute end-0 z-dropdown mt-1 min-w-[168px]">
           <Menu aria-label={label}>
             {actions.map((action) => (
               <MenuItem key={action} danger={action === "delete"} className={touch ? "min-h-11" : ""}
@@ -391,7 +392,7 @@ function GroupMenuV2({
               </MenuItem>
             ))}
           </Menu>
-        </div>
+        </AnchoredPanel>
       )}
     </div>
   );
