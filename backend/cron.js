@@ -35,6 +35,7 @@ import {
   drainRaceNotifyOutbox, // #3624
   getOpsWebhook,
   sendOpsWebhook,
+  sendOpsWebhookNoMention,
 } from "./lib/discordNotifier.js";
 import { deliverRaceResultNotify, RACE_RESULT_MESSAGE_TYPE } from "./lib/raceNotifyOutbox.js"; // #3624
 import { isRaceNotifyOutboxEnabled } from "./lib/raceNotifyOutboxFlag.js"; // #3624
@@ -1588,7 +1589,8 @@ async function runSquadEntryGateWatchCron() {
 // sendOpsWebhook, som auto-prepender @mention på alt. Mail-alarmerne skal
 // kunne sende både med mention (brud) og uden (den rolige dagsrapport), og
 // emailOpsAlert.js's postOpsEmbed styrer det pr. kald.
-const emailOpsWiring = { sendWebhookFn: sendWebhook, getOpsWebhookFn: getOpsWebhook };
+// #9031: mail-alarmer er digest (ingen Discord-ping); sendOpsWebhookNoMention logger dem som [ops-digest].
+const emailOpsWiring = { sendWebhookFn: sendOpsWebhookNoMention, getOpsWebhookFn: getOpsWebhook };
 
 async function runEmailWelcomeSweepCron() {
   const r = await runEmailWelcomeSweep({ supabase, now: new Date(), ...emailOpsWiring });

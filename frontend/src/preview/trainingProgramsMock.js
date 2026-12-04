@@ -221,7 +221,8 @@ function previewForecast(seedTraining) {
   ids.forEach((id, index) => {
     const days = seedTraining.riderWeekPlans?.[id] ?? previewSeed();
     const entry = days[TODAY_WEEKDAY()] ?? { session: "endurance" };
-    const raceSlots = index === 0 ? [2] : [];
+    // #9157: en rytter i dagens loeb (racingToday) koerer loebet paa et af felterne, som i prod.
+    const raceSlots = index === 0 || seedTraining.racingToday?.[id] ? [2] : [];
     let fatigue = Number(seedTraining.condition[id]?.fatigue ?? 40);
     for (let slot = 0; slot < SLOTS; slot += 1) {
       const session = raceSlots.includes(slot) ? "race" : (entry.slots?.[slot] ?? entry.session);

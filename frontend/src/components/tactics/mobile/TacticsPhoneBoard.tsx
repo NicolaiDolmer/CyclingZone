@@ -23,6 +23,7 @@ import { COST_CLASS, DayLoadCell, type TacticsRiderRow } from "../TacticsRiderTa
 import type { DayLoad } from "../tacticsV6cModel.ts";
 import PhoneSheet from "./PhoneSheet.tsx";
 import { PhoneSaveLine, usePhoneSave } from "./PhoneSave.tsx";
+import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
 import { DEFAULT_PHONE_SORT, PHONE_SORT_KEYS, neighbours, sortPhoneRiders, type PhoneSortKey } from "./tacticsPhoneModel.ts";
 
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
@@ -71,7 +72,7 @@ function SortMenu({ value, onPick }: { value: PhoneSortKey; onPick: (k: PhoneSor
         <ChevronDownIcon size={11} aria-hidden="true" className={open ? "rotate-180" : ""} />
       </button>
       {open && (
-        <div role="menu" aria-label={t("phone.sortAria")} className="cz-menu-panel absolute right-0 z-dropdown mt-1 min-w-[11rem] rounded-cz border border-cz-border bg-cz-elevated py-1">
+        <AnchoredPanel role="menu" aria-label={t("phone.sortAria")} className="cz-menu-panel absolute right-0 z-dropdown mt-1 min-w-[11rem] rounded-cz border border-cz-border bg-cz-elevated py-1">
           {PHONE_SORT_KEYS.map((key) => (
             <button
               key={key}
@@ -84,7 +85,7 @@ function SortMenu({ value, onPick }: { value: PhoneSortKey; onPick: (k: PhoneSor
               {t(SORT_LABEL[key])}
             </button>
           ))}
-        </div>
+        </AnchoredPanel>
       )}
     </div>
   );

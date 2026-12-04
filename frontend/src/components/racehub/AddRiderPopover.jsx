@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { canAddRiderToColumn, isTrainNowLockedInColumn, overlapConflictColumn, sameDayCompatibilityHint, toDisplayRaceDay } from "../../lib/raceHubLogic.js";
 import { LockIcon } from "../ui";
 import FitBar from "./FitBar.jsx";
+import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 import { trainNowLockCopy } from "../training/trainNowClock.ts"; // #7558
 
 export default function AddRiderPopover({ rider, columns, bindingMap, onPick, onClose }) {
@@ -33,7 +34,7 @@ export default function AddRiderPopover({ rider, columns, bindingMap, onPick, on
     }))
     .filter((x) => x.conflict || x.trainedToday);
   return (
-    <div className="absolute z-dropdown mt-1 bg-cz-elevated border border-cz-border rounded-cz shadow-overlay p-2 min-w-[230px]">
+    <AnchoredPanel className="absolute z-dropdown mt-1 bg-cz-elevated border border-cz-border rounded-cz shadow-overlay p-2 min-w-[230px]">
       <p className="text-xs text-cz-3 px-2 py-1">{t("racehub.popover.title")}</p>
       {targets.length === 0 && blocked.length === 0 && <p className="text-xs text-cz-3 px-2 py-1.5">{t("racehub.popover.none")}</p>}
       {targets.length > 0 && <p className="text-3xs uppercase tracking-wide text-cz-success px-2 pt-1 pb-0.5">{t("racehub.popover.availableGroup")}</p>}
@@ -70,6 +71,6 @@ export default function AddRiderPopover({ rider, columns, bindingMap, onPick, on
           </span>
         </div>
       ))}
-    </div>
+    </AnchoredPanel>
   );
 }

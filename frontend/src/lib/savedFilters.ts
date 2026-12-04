@@ -60,7 +60,13 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
   let state: SavedFiltersState = { userId: null, status: "idle", items: [], leftover: 0 };
   const listeners = new Set<() => void>();
   let loading: Promise<void> | null = null;
-  let loadedKey: string | null = null;
+  let loadingKey: string | null = null;
+  /** Hæves af gem og slet, så en hentning der startede før, ikke overskriver dem. */
+  let generation = 0;
+  /** Id'er hvis sletning er undervejs: et list-svar må aldrig vise dem igen. */
+  const deleting = new Set<string>();
+  const visible = (fs: SavedFilter[] | undefined): SavedFilter[] => (fs ?? []).filter((f) => !deleting.has(f.id));
+  let canWriteFor: { userId: string; canWrite: boolean } | null = null;
 
   function setState(next: SavedFiltersState) {
     state = next;
@@ -73,18 +79,37 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
 
   /**
    * Hent kontoens liste; med Pro flyttes enhedens v1-filtre først.
+   * #9139: hentes igen ved hvert besøg (sidens mount), så filtre fra en anden
+   * enhed dukker op uden fuld genindlæsning, og overskydende v1-filtre prøves
+   * igen. Samtidige kald (flere komponenter på samme side) deler ét kald, og
+   * listen der allerede vises, bliver stående mens den hentes igen.
    * @param canWrite aktiv Pro (flytning kræver Pro på serveren)
    */
-  async function ensureLoaded(userId: string | null, canWrite: boolean): Promise<void> {
+  async function ensureLoaded(userId: string | null, canWrite: boolean, opts: { fresh?: boolean } = {}): Promise<void> {
     if (!userId) return;
+    canWriteFor = { userId, canWrite };
     const key = `${userId}:${canWrite ? 1 : 0}`;
-    if (loading) { await loading; if (loadedKey === key) return; }
-    if (loadedKey === key) return;
+    // Samme nøgle deler det kørende kald. `fresh` (efter en sletning) venter på
+    // det og henter så selv, så flytningen af overskydende filtre ikke sluges.
+    if (loading && loadingKey === key && !opts.fresh) return loading;
+    while (loading) {
+      await loading;
+      if (loading && loadingKey === key && !opts.fresh) return loading;
+    }
     if (state.userId !== userId) setState({ userId, status: "loading", items: [], leftover: 0 });
+    loadingKey = key;
+    const startGen = generation;
     loading = (async () => {
       let res = await backend.list().catch(() => null);
       if (state.userId !== userId) return;
-      if (!res || !res.ok || !res.available) { useLocal(userId); loadedKey = res && res.ok ? key : null; return; }
+      if (!res || !res.ok) {
+        // Netværk, 429-backoff eller 5xx (apiFetch kaster ikke, den svarer ok:false):
+        // en kontoliste der allerede vises, bliver stående. Kun ved første hentning
+        // vises enhedens liste, så intet forsvinder.
+        if (state.status !== "server") useLocal(userId);
+        return;
+      }
+      if (!res.available) { useLocal(userId); return; } // tabellen findes ikke endnu
 
       let leftover = 0;
       const local = canWrite ? backend.local.load(userId) : [];
@@ -95,14 +120,26 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
           const moved = out.results.filter((r) => MOVED.has(r.status)).map((r) => r.client_id);
           backend.local.archive(userId, moved);
           leftover = out.results.length - moved.length;
-          res = (await backend.list().catch(() => null)) ?? res;
+          const again = await backend.list().catch(() => null);
+          if (again && again.ok && again.available) res = again;
+        } else if (state.userId === userId) {
+          // Netværk o.l.: intet ændres lokalt; næste besøg prøver igen.
+          leftover = state.leftover;
         }
-        // Ellers (netværk o.l.): intet ændres lokalt; næste besøg prøver igen.
       }
       if (state.userId !== userId) return;
-      loadedKey = key;
-      setState({ userId, status: "server", items: res.filters ?? [], leftover });
-    })().finally(() => { loading = null; });
+      // Et gem eller en sletning undervejs gør svaret forældet. Hent én gang til
+      // (uden import), så et netop flyttet filter ikke mangler; er også det svar
+      // forældet, beholdes den viste liste, og næste besøg henter igen.
+      let items = visible(res.filters);
+      if (generation !== startGen) {
+        const retryGen = generation;
+        const again = await backend.list().catch(() => null);
+        if (state.userId !== userId) return;
+        items = again && again.ok && again.available && generation === retryGen ? visible(again.filters) : state.items;
+      }
+      setState({ userId, status: "server", items, leftover });
+    })().finally(() => { loading = null; loadingKey = null; });
     return loading;
   }
 
@@ -117,6 +154,7 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
     if (state.userId !== userId) return "failed";
     const item = res?.ok ? res.item : undefined;
     if (item) {
+      generation += 1; // kun et lykket gem gør en igangværende hentning forældet
       setState({ ...state, items: [item, ...state.items.filter((f) => f.id !== item.id)] });
       return "saved";
     }
@@ -132,10 +170,26 @@ export function createSavedFiltersStore(backend: SavedFiltersBackend) {
       setState({ ...state, items: backend.local.remove(userId, id) });
       return true;
     }
-    const before = state.items;
-    setState({ ...state, items: before.filter((f) => f.id !== id) });
+    generation += 1;
+    deleting.add(id);
+    const index = state.items.findIndex((f) => f.id === id);
+    const removed = index >= 0 ? state.items[index] : null;
+    setState({ ...state, items: state.items.filter((f) => f.id !== id) });
     const res = await backend.remove(id).catch(() => null);
-    if (!res?.ok && state.userId === userId) setState({ ...state, items: before });
+    // #9139: et slettet id bliver i sættet, så et list-svar der krydser DELETE aldrig viser det igen.
+    if (!res?.ok) deleting.delete(id);
+    if (state.userId !== userId) return false;
+    if (!res?.ok) {
+      // #9139: kun det slettede filter sættes tilbage; et filter gemt imens bliver stående.
+      if (removed && !state.items.some((f) => f.id === id)) {
+        const items = [...state.items];
+        items.splice(Math.min(index, items.length), 0, removed);
+        setState({ ...state, items });
+      }
+    } else if (state.leftover > 0 && canWriteFor?.userId === userId) {
+      // #9139: der er blevet plads, så enhedens overskydende filtre flyttes nu.
+      void ensureLoaded(userId, canWriteFor.canWrite, { fresh: true });
+    }
     return Boolean(res?.ok);
   }
 

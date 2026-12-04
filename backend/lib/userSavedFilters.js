@@ -81,7 +81,8 @@ function classifyInsertError(error) {
   if (!error) return null;
   if (isMissingSavedFiltersTable(error)) return "unavailable";
   const text = `${error.message ?? ""} ${error.details ?? ""} ${error.hint ?? ""}`;
-  if (error.code === "23505") return /client_uniq|client_id/.test(text) ? "already" : "duplicate_name";
+  // #9139: kun constraint-navnet i message; details bærer brugerens navn.
+  if (error.code === "23505") return /user_saved_filters_client_uniq/.test(String(error.message ?? "")) ? "already" : "duplicate_name";
   if (/saved_filters_limit|saved filter limit reached/.test(text)) return "over_limit";
   return null;
 }
@@ -141,6 +142,37 @@ function sameFilters(a, b) {
 }
 
 /**
+ * #9139: v1's navnefelt havde intet loft. Ved flytning forkortes et for langt
+ * navn i stedet for at blive afvist, så filteret ikke bliver usynligt.
+ */
+export function legacyImportName(name) {
+  const trimmed = normalizeName(name);
+  return trimmed.length <= NAME_MAX_LENGTH ? trimmed : cutName(trimmed, NAME_MAX_LENGTH).trimEnd();
+}
+
+/** Skærer til højst max UTF-16-enheder uden at dele et tegn uden for BMP (fx emoji). */
+export function cutName(s, max) {
+  const cut = s.slice(0, max);
+  // En halv surrogat er ugyldig Unicode og kan ikke gemmes.
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
+/** client_id'er der allerede ligger på kontoen (null = tabellen mangler). */
+async function existingClientIds(supabase, userId) {
+  // pagination-safe: én brugers rækker, højst 10 (loftet håndhæves af triggeren user_saved_filters_limit).
+  const { data, error } = await supabase
+    .from("user_saved_filters")
+    .select("client_id")
+    .eq("user_id", userId)
+    .not("client_id", "is", null);
+  if (error) {
+    if (isMissingSavedFiltersTable(error)) return null;
+    throw error;
+  }
+  return new Set((data ?? []).map((r) => r.client_id));
+}
+
+/**
  * Flyt v1-filtre fra en enheds localStorage. Idempotent på client_id.
  * Et navn der allerede findes med SAMME indhold tæller som flyttet; med andet
  * indhold prøves "navn (2)" .. "navn (9)" (ejer 4/12: intet filter må gå tabt).
@@ -150,14 +182,21 @@ export async function importSavedFilters(supabase, userId, items) {
   const current = await listSavedFilters(supabase, userId);
   if (!current.available) return { available: false, results: [] };
   const existing = current.filters;
+  const movedIds = await existingClientIds(supabase, userId);
+  if (!movedIds) return { available: false, results: [] };
   const results = [];
   for (const raw of items) {
-    const checked = sanitizeSavedFilterInput(raw);
+    const checked = sanitizeSavedFilterInput({ ...raw, name: legacyImportName(raw?.name) });
     if (!checked.ok) {
       results.push({ client_id: typeof raw?.client_id === "string" ? raw.client_id : null, status: "invalid" });
       continue;
     }
     const { name, filters, clientId } = checked;
+    // #9139: allerede flyttet (et tabt svar) tæller som flyttet, også ved fuldt loft.
+    if (clientId && movedIds.has(clientId)) {
+      results.push({ client_id: clientId, status: "already" });
+      continue;
+    }
     const lower = name.toLowerCase();
     const twin = existing.find((f) => f.name.toLowerCase() === lower);
     if (twin && sameFilters(twin.filters, filters)) {
@@ -166,7 +205,7 @@ export async function importSavedFilters(supabase, userId, items) {
     }
     let outcome = null;
     for (let n = 1; n <= 9; n += 1) {
-      const candidate = n === 1 ? name : `${name.slice(0, NAME_MAX_LENGTH - 4)} (${n})`;
+      const candidate = n === 1 ? name : `${cutName(name, NAME_MAX_LENGTH - 4)} (${n})`;
       if (existing.some((f) => f.name.toLowerCase() === candidate.toLowerCase())) continue;
       const res = await createSavedFilter(supabase, userId, { name: candidate, filters, clientId });
       if (res.status === "duplicate_name") continue; // en anden enhed tog navnet imens
@@ -228,7 +267,7 @@ export function createSavedFiltersHandlers({ supabase, isPro = defaultIsPro, now
 
     async remove(req, res) {
       const id = String(req.params.id ?? "");
-      if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "Invalid id", errorCode: "saved_filter_invalid_id" });
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return res.status(400).json({ error: "Invalid id", errorCode: "saved_filter_invalid_id" });
       try {
         // Kræver ikke Pro: en spiller kan altid rydde op i sine egne filtre.
         const out = await deleteSavedFilter(supabase, req.user.id, id);

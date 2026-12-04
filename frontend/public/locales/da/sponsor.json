@@ -173,7 +173,8 @@
     "podium": "{amount} CZ$ pr. podieplads (2.–3.)",
     "podiumCapped": "{amount} CZ$ pr. podieplads (2.–3.). Bonusloft: {cap} CZ$ pr. sæson",
     "seasonObjective": "Slut i øverste halvdel af din division: {amount} CZ$ ved sæsonafslutning",
-    "seasonObjectiveTop40": "Slut i top-40% af din division: {amount} CZ$ ved sæsonafslutning"
+    "seasonObjectiveTop40": "Slut i top-40% af din division: {amount} CZ$ ved sæsonafslutning",
+    "standingNow": "Du er nr. {rank} af {pool} nu, top {pct} %."
   },
   "field": {
     "guaranteedBase": "Garanteret ved sæsonstart",

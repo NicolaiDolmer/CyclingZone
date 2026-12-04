@@ -524,7 +524,7 @@
     "TS2741": 1
   },
   "src/components/HeroAgonyCard.jsx": {
-    "TS2322": 2,
+    "TS2322": 1,
     "TS2339": 7
   },
   "src/components/LanguageSwitcher.jsx": {
@@ -578,7 +578,6 @@
     "TS2741": 1
   },
   "src/components/SeasonFinanceReportPanel.jsx": {
-    "TS2322": 2,
     "TS2339": 11,
     "TS2345": 5
   },
@@ -589,7 +588,7 @@
   },
   "src/components/SeasonRecapHero.jsx": {
     "TS1127": 1,
-    "TS2322": 3,
+    "TS2322": 1,
     "TS2786": 1
   },
   "src/components/SeasonStartGuideCard.jsx": {
@@ -681,26 +680,26 @@
   },
   "src/components/admin/growth/GrowthCustomersTab.jsx": {
     "TS18046": 1,
-    "TS2322": 2,
+    "TS2322": 1,
     "TS2339": 3,
     "TS2741": 5
   },
   "src/components/admin/growth/GrowthNpsTab.jsx": {
     "TS18046": 1,
-    "TS2322": 2,
+    "TS2322": 1,
     "TS2339": 3,
     "TS2741": 5
   },
   "src/components/admin/growth/GrowthOverviewTab.jsx": {
     "TS18046": 1,
-    "TS2322": 2,
+    "TS2322": 1,
     "TS2739": 9,
     "TS2741": 3
   },
   "src/components/admin/growth/GrowthRoadmapTab.jsx": {
     "TS18046": 2,
     "TS18047": 1,
-    "TS2322": 7,
+    "TS2322": 4,
     "TS2339": 12,
     "TS2345": 2
   },
@@ -851,7 +850,6 @@
     "TS2739": 2
   },
   "src/components/race/FinalKilometrePlayback.jsx": {
-    "TS2322": 1,
     "TS2353": 1,
     "TS2741": 1
   },
@@ -908,12 +906,6 @@
   },
   "src/components/race/StageStripe.jsx": {
     "TS2339": 2
-  },
-  "src/components/race/StoryOfTheStageSection.jsx": {
-    "TS2322": 2
-  },
-  "src/components/race/TimelineFilmPlayer.jsx": {
-    "TS2322": 1
   },
   "src/components/race/WorldCatalog.jsx": {
     "TS2339": 1
@@ -2006,7 +1998,7 @@
   },
   "src/pages/ActivityPage.jsx": {
     "TS18047": 1,
-    "TS2322": 10,
+    "TS2322": 9,
     "TS2339": 45,
     "TS2345": 7,
     "TS2362": 3,
@@ -2015,7 +2007,7 @@
   },
   "src/pages/AdminAttributionPage.jsx": {
     "TS18046": 1,
-    "TS2322": 3,
+    "TS2322": 1,
     "TS2339": 13,
     "TS2741": 4
   },
@@ -2030,14 +2022,14 @@
   },
   "src/pages/AdminRetentionPage.jsx": {
     "TS18046": 1,
-    "TS2322": 3,
+    "TS2322": 1,
     "TS2339": 3,
     "TS2741": 1
   },
   "src/pages/AdminSprintMetricsPage.jsx": {
     "TS18046": 1,
     "TS18047": 2,
-    "TS2322": 2,
+    "TS2322": 1,
     "TS2339": 24,
     "TS2345": 1,
     "TS2741": 2
@@ -2055,13 +2047,13 @@
     "TS2741": 1
   },
   "src/pages/AdminWaitlistPage.jsx": {
-    "TS2322": 2,
+    "TS2322": 1,
     "TS2339": 10,
     "TS2345": 2,
     "TS2741": 2
   },
   "src/pages/AuctionHistoryPage.jsx": {
-    "TS2322": 4,
+    "TS2322": 2,
     "TS2339": 22,
     "TS2345": 3,
     "TS2362": 1,
@@ -2111,7 +2103,7 @@
   "src/pages/FinancePage.jsx": {
     "TS18046": 1,
     "TS18047": 4,
-    "TS2322": 2,
+    "TS2322": 1,
     "TS2339": 56,
     "TS2345": 14,
     "TS2362": 1,
@@ -2119,7 +2111,7 @@
     "TS2741": 4
   },
   "src/pages/ForumPage.jsx": {
-    "TS2322": 3,
+    "TS2322": 2,
     "TS2339": 3,
     "TS2345": 5,
     "TS2698": 2,
@@ -2162,7 +2154,7 @@
     "TS2741": 1
   },
   "src/pages/KitchenSinkPage.jsx": {
-    "TS2322": 11,
+    "TS2322": 10,
     "TS2739": 2,
     "TS2741": 33,
     "TS2786": 1
@@ -2302,7 +2294,7 @@
   },
   "src/pages/RidersPage.jsx": {
     "TS18046": 1,
-    "TS2322": 7,
+    "TS2322": 5,
     "TS2339": 3,
     "TS2345": 8,
     "TS2739": 1,
@@ -2385,7 +2377,7 @@
   },
   "src/pages/TeamPage.jsx": {
     "TS18047": 2,
-    "TS2322": 9,
+    "TS2322": 8,
     "TS2339": 38,
     "TS2345": 8,
     "TS2362": 1,
@@ -2402,7 +2394,7 @@
   "src/pages/TrainingPage.jsx": {
     "TS18047": 3,
     "TS18049": 2,
-    "TS2322": 11,
+    "TS2322": 8,
     "TS2339": 95,
     "TS2345": 9,
     "TS2353": 13,
@@ -2423,7 +2415,7 @@
   },
   "src/pages/WatchlistPage.jsx": {
     "TS18047": 1,
-    "TS2322": 7,
+    "TS2322": 5,
     "TS2339": 11,
     "TS2345": 9,
     "TS2698": 2,

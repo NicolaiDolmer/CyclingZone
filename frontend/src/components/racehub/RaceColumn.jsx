@@ -16,6 +16,7 @@ import { trainNowLockCopy } from "../training/trainNowClock.ts"; // #7558
 import RaceLink from "../RaceLink.jsx";
 import { LockIcon, StarIcon, AlertTriangleIcon, InfoIcon } from "../ui";
 import { encodeDrag } from "../../lib/raceHubDnd.js";
+import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 
 const STATUS_CLASS = {
   full: "bg-cz-success-bg text-cz-success border-cz-success/30",
@@ -350,7 +351,7 @@ export default function RaceColumn({ column, onRemoveRider, onClearSelection, on
                       className="w-6 text-cz-3 hover:text-cz-danger disabled:opacity-50 text-base leading-none px-1">×</button>
                 </div>
                 {roleMenuFor === id && (
-                  <div className="absolute z-dropdown right-3 mt-0.5 bg-cz-elevated border border-cz-border rounded-cz shadow-overlay p-2 w-76 max-w-[calc(100vw-2rem)]">
+                  <AnchoredPanel className="absolute z-dropdown right-3 mt-0.5 bg-cz-elevated border border-cz-border rounded-cz shadow-overlay p-2 w-76 max-w-[calc(100vw-2rem)]">
                     <div className="grid grid-cols-2 gap-1.5">
                       {roleKeys.map((opt) => (
                         <RoleCard key={opt} role={opt}
@@ -362,7 +363,7 @@ export default function RaceColumn({ column, onRemoveRider, onClearSelection, on
                           onClick={() => { onSetRole(column.id, id, opt); setRoleMenuFor(null); }} />
                       ))}
                     </div>
-                  </div>
+                  </AnchoredPanel>
                 )}
               </div>
             );

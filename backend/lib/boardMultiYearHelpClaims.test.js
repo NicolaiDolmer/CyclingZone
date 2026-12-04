@@ -35,60 +35,19 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(__dirname, "..", "..");
 
 const readSource = (...parts) => readFileSync(join(REPO_ROOT, ...parts), "utf8");
-const loadHelp = (lng) =>
-  JSON.parse(readSource("frontend", "public", "locales", lng, "help.json"));
-
-const EN = loadHelp("en");
-const DA = loadHelp("da");
-const EN_BLOCK = EN.sections?.board?.multiYearLifecycle;
-const DA_BLOCK = DA.sections?.board?.multiYearLifecycle;
-
-// Hele afsnittet som een streng pr. sprog — udsagns-vagterne herunder soeger i den.
-const blockText = (block) => [block?.title, block?.text, ...(block?.steps || [])].join(" ");
-
-test("#4382: hjaelpe-afsnittet findes i begge sprog med samme antal trin", () => {
-  for (const [lng, block] of [["en", EN_BLOCK], ["da", DA_BLOCK]]) {
-    assert.ok(block, `${lng}/help.json mangler sections.board.multiYearLifecycle`);
-    assert.ok(block.text, `${lng}: afsnittet mangler indledningen (kind "textSteps" renderer text + steps)`);
-    assert.ok(Array.isArray(block.steps) && block.steps.length > 0, `${lng}: afsnittet mangler steps`);
-  }
-  assert.equal(
-    EN_BLOCK.steps.length,
-    DA_BLOCK.steps.length,
-    "EN og DA er drevet fra hinanden: forskelligt antal trin i multiYearLifecycle",
-  );
-});
-
-test("#4382: DA-teksten bruger aeoeaa (ejer-krav, bidt 19/8)", () => {
-  assert.match(
-    blockText(DA_BLOCK),
-    /[æøå]/,
-    "DA-afsnittet indeholder ingen aeoeaa — translitereret dansk maa kun bruges i commits og CLI",
-  );
-});
-
-test("#4382: ingen em-dash i det nye afsnit (copy-reglen)", () => {
-  for (const [lng, block] of [["en", EN_BLOCK], ["da", DA_BLOCK]]) {
-    assert.ok(!blockText(block).includes("—"), `${lng}: afsnittet indeholder em-dash`);
-  }
-});
+// #7928 B2: hjaelpe-afsnittet `sections.board.multiYearLifecycle` er fjernet,
+// fordi spilleren ikke laengere ser 1-, 3- og 5-aarsplanerne (bestyrelsesplan +
+// vision har afloest dem). Plan-motoren koerer stadig skjult, saa kode-vagterne
+// herunder bliver staaende som drift-vagter for BOARD_RULES.md §1.1 + §4.
 
 // ── Udsagn 1: "1, 3 eller 5 saesoner" + midtvejs-review efter 1 hhv. 2 saesoner ──
 // Hjaelpen naevner planlaengderne og midtvejs-punkterne i klartekst. De er
 // udledt af PLAN_DURATIONS + economyEngine's Math.floor(planDuration / 2).
-test("#4382: planlaengderne i hjaelpen matcher PLAN_DURATIONS", () => {
+test("#4382: planlaengderne matcher PLAN_DURATIONS", () => {
   assert.deepEqual(PLAN_DURATIONS, { "1yr": 1, "3yr": 3, "5yr": 5 });
-
-  const en = blockText(EN_BLOCK);
-  assert.match(en, /1, 3 or 5 seasons/, "EN naevner ikke laengderne 1/3/5 laengere");
-  // floor(3/2) = 1 og floor(5/2) = 2 — de tal staar ordret i hjaelpen.
+  // floor(3/2) = 1 og floor(5/2) = 2: midtvejs-reviewet efter 1 hhv. 2 saesoner.
   assert.equal(Math.floor(PLAN_DURATIONS["3yr"] / 2), 1);
   assert.equal(Math.floor(PLAN_DURATIONS["5yr"] / 2), 2);
-  assert.match(
-    en,
-    /after 1 completed season on a 3-year plan and 2 on a 5-year plan/,
-    "EN's midtvejs-punkter matcher ikke laengere Math.floor(planDuration / 2)",
-  );
 });
 
 test("#4382: economyEngine udleder stadig midtvejs-reviewet af Math.floor(planDuration / 2)", () => {

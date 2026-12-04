@@ -44,3 +44,9 @@ test("#4557 onReload genbruger den samme loader (ingen ny fetch-sti) og kan ikke
   assert.equal(legacyFlips.length, guarded.length + 1, "alle legacy-flip undtagen den i else-grenen skal vaere isReload-guardede");
   assert.match(source, /\} else if \(!isReload\) \{/);
 });
+
+test("#7928 F17 indlaesning viser sidens skelet, aldrig en spinner", () => {
+  assert.match(source, /status === "loading"\) return <BoardroomSkeleton/);
+  assert.doesNotMatch(source, /PageLoader/);
+  assert.match(source, /<SkeletonLines/);
+});

@@ -54,6 +54,8 @@
   "sidebar": {
     "searchLabel": "Søg ryttere og hold",
     "searchSubmit": "Søg",
+    "searchOpen": "Åbn søgning",
+    "searchClose": "Luk søgning",
     "searchEmpty": "Ingen ryttere eller hold fundet.",
     "searchError": "Søgning utilgængelig.",
     "searchFound": "{count} resultater",
@@ -160,6 +162,7 @@
   },
   "a11y": {
     "openMenu": "Åbn menu",
+    "navGroupHasNews": "Nyt i denne gruppe",
     "openNotifications": "Indbakke",
     "removeFromComparison": "Fjern fra sammenligning",
     "saveNote": "Gem note",

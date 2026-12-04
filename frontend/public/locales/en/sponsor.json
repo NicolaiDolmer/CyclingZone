@@ -173,7 +173,8 @@
     "podium": "{amount} CZ$ per podium (2nd–3rd)",
     "podiumCapped": "{amount} CZ$ per podium (2nd–3rd). Bonus cap: {cap} CZ$ per season",
     "seasonObjective": "Finish top half of your division: {amount} CZ$ at season end",
-    "seasonObjectiveTop40": "Finish top 40% of your division: {amount} CZ$ at season end"
+    "seasonObjectiveTop40": "Finish top 40% of your division: {amount} CZ$ at season end",
+    "standingNow": "You are {rank} of {pool} now, top {pct}%."
   },
   "field": {
     "guaranteedBase": "Guaranteed at season start",

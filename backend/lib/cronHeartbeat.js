@@ -35,6 +35,15 @@
 import { ALL_CRON_MONITORS } from "./cronMonitorRegistry.js";
 import { nextWallClockSlotMs, wallClockPeriodSeconds } from "./wallClockScheduler.js";
 import { withOpsMention } from "./opsWebhook.js";
+import { markOwnerAlert } from "./ownerAlertRouting.js";
+
+/**
+ * #9031: døde cron-jobs, der holder spillet kørende (auktioner/køb, løb, præmier, løn, stall-vagten selv),
+ * rammer spillerne og pinger ejeren. Andre døde jobs er digest.
+ */
+export const OWNER_CRITICAL_CRON_SLUGS = new Set([
+  "auctions", "stage-scheduler", "race-finalize-watch", "auto-prize", "wage-deduction-sweep", "stall-watchdog",
+]);
 import { clampEmbedPayload, DISCORD_EMBED_LIMITS } from "./discordEmbedLimits.js";
 import { shouldAlertOnChange } from "./opsAlertDedupe.js";
 
@@ -299,7 +308,8 @@ export async function runCronHeartbeatSweepCron({
   if (alerted) {
     const url = getOpsWebhookFn ? await getOpsWebhookFn() : null;
     if (url && sendWebhookFn) {
-      await sendWebhookFn(url, withOpsMention(buildOverdueEmbed(overdue, now)));
+      const payload = withOpsMention(buildOverdueEmbed(overdue, now));
+      await sendWebhookFn(url, overdue.some((o) => OWNER_CRITICAL_CRON_SLUGS.has(o.slug)) ? markOwnerAlert(payload) : payload);
     }
   }
 

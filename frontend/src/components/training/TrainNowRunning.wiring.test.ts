@@ -27,7 +27,7 @@ test("#6839: polling stops when the date is settled, refreshes once, and has a c
   assert.match(client, /TRAIN_NOW_RUNNING_MAX_MS = 15 \* 60_000/);
   assert.match(client, /TRAIN_NOW_STATUS_TIMEOUT_MS = 8_000/);
   assert.match(client, /if \(done && stop\(\)\)/, "only the call that stops refreshes");
-  assert.match(client, /return \{ status, result, error, pressing, running, press, reload: load \}/);
+  assert.match(client, /return \{ status, checked, result, error, pressing, running, press, reload: load \}/);
 });
 
 test("#6839 (Codex P2): the ceiling is its own timer and calls never overlap", () => {

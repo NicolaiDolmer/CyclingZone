@@ -54,6 +54,8 @@
   "sidebar": {
     "searchLabel": "Zoek renners en teams",
     "searchSubmit": "Zoeken",
+    "searchOpen": "Zoeken openen",
+    "searchClose": "Zoeken sluiten",
     "searchEmpty": "Geen renners of teams gevonden.",
     "searchError": "Zoeken is niet beschikbaar.",
     "searchFound": "{count} resultaten",
@@ -160,6 +162,7 @@
   },
   "a11y": {
     "openMenu": "Menu openen",
+    "navGroupHasNews": "Nieuw in deze groep",
     "openNotifications": "Inbox",
     "removeFromComparison": "Uit vergelijking halen",
     "saveNote": "Notitie opslaan",
