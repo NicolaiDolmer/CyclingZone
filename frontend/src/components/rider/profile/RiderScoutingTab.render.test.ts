@@ -141,3 +141,43 @@ test("#6110: uden typer i rapporten er der ingen liste (uscoutet, AI-hold, akade
   const empty = render(await i18nFor("en"), { types: [] });
   assert.doesNotMatch(empty, /scouting-natural-secondary/);
 });
+
+// #9106 (ejer 3/12, retning B): andres og frie ryttere får potentiale pr. type, egne
+// ryttere uden træningsgrundlag også, med en forklaring. Egne med grundlag er uændrede.
+test("#9106: potentiale pr. type har egen overskrift, eget mærke og ingen fart-note", async () => {
+  const html = render(await i18nFor("en"), { own: false, typesBasis: "potential" });
+  const en = locale("en", "rider").profile.scouting;
+  assert.ok(html.includes(en.typesTitlePotential), "overskriften siger potentiale");
+  assert.ok(!html.includes(`>${en.typesTitle}<`), "ikke prognose-overskriften");
+  assert.ok(html.includes(`>${en.primaryPotentialLabel}<`));
+  assert.ok(html.includes(en.typesLegendPotential.split("'")[0]), "legenden om potentiale");
+  assert.equal((html.match(/data-mark-kind="potential"/g) ?? []).length, TYPE_KEYS.length, "stiplet mærke pr. type");
+  assert.doesNotMatch(html, /scouting-types-pace-note/, "fart-noten hører til prognosen");
+  assert.doesNotMatch(html, /scouting-types-no-basis/, "ingen forklaring på andres ryttere");
+  assert.doesNotMatch(html, /profile\.scouting\./, "alle nøgler har en tekst");
+});
+
+test("#9106: egen rytter uden træningsgrundlag får forklaringen over listen", async () => {
+  const html = render(await i18nFor("da"), { own: true, typesBasis: "potential", typesFallback: "noTrainingBasis" }, { lang: "da" });
+  const da = locale("da", "rider").profile.scouting;
+  assert.ok(html.includes(da.typesNoTrainingBasis));
+  assert.ok(html.includes(da.typesTitlePotential));
+});
+
+test("#9106: egen rytter med grundlag er uændret (prognose-overskrift og fart-note)", async () => {
+  const html = render(await i18nFor("en"), { own: true, typesBasis: "prognosis" });
+  const en = locale("en", "rider").profile.scouting;
+  assert.ok(html.includes(`>${en.typesTitle}<`));
+  assert.match(html, /scouting-types-pace-note/);
+  assert.equal((html.match(/data-mark-kind="prognosis"/g) ?? []).length, TYPE_KEYS.length);
+});
+
+test("#9106: de nye tekster findes på alle sprog uden tankestreg", () => {
+  for (const lang of ["en", "da", "es", "fr", "nl"]) {
+    const s = locale(lang, "rider").profile.scouting;
+    for (const key of ["typesTitlePotential", "typesSubtitlePotential", "primaryPotentialLabel", "typesLegendPotential", "typesNoTrainingBasis"]) {
+      assert.ok(typeof s[key] === "string" && s[key].length > 0, `${lang}.${key}`);
+      assert.ok(!s[key].includes("—"), `${lang}.${key}: ingen tankestreg`);
+    }
+  }
+});

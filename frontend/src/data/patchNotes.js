@@ -1,5 +1,56 @@
 export const PATCHES = [
 {
+  "version": "7.569",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "player_ideas_6923",
+      "topic": "Roadmap",
+      "area": "interface",
+      "en": {
+        "title": "Suggest your own ideas for the roadmap, now in beta",
+        "body": "Beta managers can now suggest ideas for the game from the new Ideas tab on the Roadmap. Your idea stays private until I have read it, and if I change the wording, you approve it first. You get a message when it opens for voting, is planned and goes live."
+      },
+      "da": {
+        "title": "Foreslå dine egne idéer til roadmappen, nu i beta",
+        "body": "Beta-managere kan nu foreslå idéer til spillet fra den nye Idéer-fane på Roadmap. Din idé er privat, indtil jeg har læst den, og ændrer jeg ordlyden, godkender du den først. Du får en besked, når den åbner for afstemning, bliver planlagt og går live."
+      },
+      "refs": [
+        6923,
+        7796,
+        7792
+      ]
+    }
+  ]
+},
+{
+  "version": "7.568",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider database",
+      "area": "interface",
+      "en": {
+        "title": "Cleaner rider database",
+        "body": "Status labels like U25 and On auction now share one look in their own column, and the nation column shows just the flag. Only the column you sort by shows an arrow. On mobile, the flag sits before the name, age has its own column, Potential with the Scout button stays in view, and Value and Status are one tap away in the column picker, so names get more room. Your saved mobile columns are reset once. Fixed: the Scout button showed on every scouted rider and on your own riders. It now only shows when you can use it, and an unscouted rider shows just the button. Tap a potential number to see how sure the estimate is."
+      },
+      "da": {
+        "title": "Ryddeligere rytterdatabase",
+        "body": "Statusmærker som U25 og På auktion har nu ét fælles udseende i deres egen kolonne, og nationskolonnen viser kun flaget. Kun den kolonne, du sorterer efter, viser en pil. På mobil står flaget foran navnet, alder har sin egen kolonne, Potentiale med Scout-knappen står fremme, og Værdi og Status ligger ét tryk væk i kolonnevælgeren, så navnene får mere plads. Dine gemte mobilkolonner nulstilles én gang. Rettet: Scout-knappen stod ved alle scoutede ryttere og ved dine egne. Nu vises den kun, når du kan bruge den, og en uscoutet rytter viser kun knappen. Tryk på et potentialetal for at se, hvor sikkert skønnet er."
+      },
+      "refs": [
+        9065
+      ]
+    }
+  ]
+},
+{
   "version": "7.567",
   "date": "2026-12-03",
   "changes": [
