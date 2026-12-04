@@ -51,7 +51,15 @@
       "seasonObjective": "Bonus voor seizoensdoel",
       "seasonObjectiveTop40": "Eindig in de top 40% van je divisie",
       "seasonObjectiveTopHalf": "Eindig in de bovenste helft van je divisie",
-      "runsThrough": "Loopt tot en met seizoen {season}"
+      "runsThrough": "Loopt tot en met seizoen {season}",
+      "contractGuarantee": "Contractgarantie",
+      "contractGuaranteeSub": "Vast bedrag in de deal",
+      "boardBonus": "Bestuurstoeslag +{pct}%",
+      "boardCut": "Bestuurskorting -{pct}%",
+      "boardBonusSub": "Volgt het vertrouwen van je bestuur",
+      "boardLink": "Bestuur",
+      "paidAtSeasonStart": "Uitbetaald bij seizoensstart",
+      "stagesRiddenOf": "{ridden} van {total} etappes gereden"
     },
     "payments": {
       "title": "Dit seizoen tot nu toe betaald",
@@ -99,6 +107,16 @@
         "title": "Aanbiedingen openen wanneer seizoen {season} eindigt",
         "description": "Alle vijf de aanbiedingen openen op de dag dat je huidige deal afloopt.",
         "action": "Lees de sponsorregels"
+      },
+      "summary": "{count, plural, one {# aanbod} other {# aanbiedingen}} voor seizoen {season}. Het grote getal is wat je krijgt als je alle {stages} etappes rijdt.",
+      "summaryNoStages": "{count, plural, one {# aanbod} other {# aanbiedingen}} voor seizoen {season}.",
+      "summaryDefault": "Kies je niet, dan krijg je {sponsor}.",
+      "summaryBoardBonus": "Je bestuur legt {pct}% bovenop de garantie bij seizoensstart zolang het vertrouwen blijft.",
+      "summaryBoardCut": "Je bestuur haalt {pct}% van de garantie af bij seizoensstart tot het vertrouwen terug is.",
+      "boardOnTop": "{amount} van het bestuur ({pct}%)",
+      "card": {
+        "guarantee": "Garantie",
+        "noBonuses": "Geen bonussen"
       }
     }
   },

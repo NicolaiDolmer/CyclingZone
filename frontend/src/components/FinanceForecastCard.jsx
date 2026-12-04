@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { formatNumber } from "../lib/intl";
 import { renderBackendMessage } from "../lib/backendMessage";
-import { AlertTriangleIcon } from "./ui";
+import { AlertTriangleIcon, ChevronRightIcon } from "./ui";
 
 const TIER_BADGE_CLASS = {
   green: "bg-cz-success-bg text-cz-success border-cz-success/30",
@@ -175,6 +175,27 @@ export default function FinanceForecastCard({
       : sponsorBreakdown?.mode
         ? undefined
         : t("forecast.sponsorDetail.fallback");
+  // #7928 (ejer 4/12, W1): med en kontrakt (aktiv, valgt eller den sikre aftale
+  // man får uden valg) står sponsoren som et regnestykke: kontraktens garanti +
+  // bestyrelsens tillæg. Den gamle base+variabel-række vises kun i legacy-model.
+  const sponsorSource = forecast.inputs?.sponsor_source ?? null;
+  const contractMode = sponsorBreakdown?.mode === "contract" && sponsorSource != null;
+  const grossBase = Number(sponsorBreakdown?.base) || 0;
+  const boardMod = Number(forecast.inputs?.board_modifier);
+  const boardAmount = contractMode && Number.isFinite(boardMod) ? Math.round(grossBase * boardMod) - grossBase : 0;
+  const boardPct = Number.isFinite(boardMod) ? Math.round((boardMod - 1) * 100) : 0;
+  const pulloutAmount = contractMode ? (forecast.projected_sponsor_base ?? 0) - grossBase - boardAmount : 0;
+  const s2BoardEffect = seasonSwitch?.s2?.sponsor_board_effect ?? null;
+  const contractDetail = sponsorSource === "default" ? (
+    <>
+      {t("forecast.sponsorDetail.defaultDeal", { sponsor: sponsorBreakdown?.sponsor_name ?? "" })}{" "}
+      <Link to="/sponsors?tab=next" className="whitespace-nowrap text-cz-accent-t hover:underline">
+        {t("forecast.sponsorDetail.chooseLink")}
+        <ChevronRightIcon size={12} aria-hidden="true" className="ms-0.5 inline-block align-[-1px]" />
+      </Link>
+    </>
+  ) : t("forecast.sponsorDetail.contractShort", { sponsor: sponsorBreakdown?.sponsor_name ?? "" });
+
   const sponsorVariableDetail = sponsorBreakdown?.mode === "variable"
     ? t("forecast.sponsorDetail.variable", {
         base: formatNumber(sponsorBreakdown.base),
@@ -332,28 +353,65 @@ export default function FinanceForecastCard({
             </div>
           </>
         )}
-        <Row
-          label={t("forecast.row.sponsorBase")}
-          value={forecast.projected_sponsor_base}
-          accent="text-cz-success"
-          // #4011 REVISION 20/8: dual-column viser den ærlige note i stedet
-          // for kontrakt-/intro-teksten (som stadig kun beskriver S3-siden).
-          detail={hasSeasonSwitch ? sponsorBaseS2Detail : sponsorBaseDetail}
-          dualColumn={hasSeasonSwitch}
-          s2Value={s2?.sponsor_season_start}
-          activeCol={activeCol}
-        />
-        <Row
-          label={t("forecast.row.sponsorVariable")}
-          value={forecast.projected_sponsor_variable}
-          accent="text-cz-success"
-          detail={sponsorVariableDetail}
-          dualColumn={hasSeasonSwitch}
-          // #4011 REVISION 20/8: INGEN s2Value her — S2's rang/point-andel er
-          // uadskilleligt foldet ind i rækken ovenfor (se sponsorBaseS2Detail).
-          // Row's formatSigned-fallback viser "—", ikke et gættet tal.
-          activeCol={activeCol}
-        />
+        {contractMode ? (
+          <>
+            <Row
+              label={t("forecast.row.sponsor")}
+              badge={sponsorSource === "default" ? t("forecast.sponsorDetail.notChosen") : undefined}
+              value={grossBase}
+              accent="text-cz-success"
+              detail={contractDetail}
+              dualColumn={hasSeasonSwitch}
+              s2Value={s2BoardEffect ? s2BoardEffect.contractBase : s2?.sponsor_season_start}
+              activeCol={activeCol}
+            />
+            {(boardAmount !== 0 || s2BoardEffect) && (
+              <Row
+                label={t(boardPct >= 0 ? "forecast.row.boardBonus" : "forecast.row.boardCut", { pct: Math.abs(boardPct) })}
+                value={boardAmount}
+                accent={boardAmount >= 0 ? "text-cz-success" : "text-cz-danger"}
+                detail={t("forecast.sponsorDetail.boardBonus")}
+                dualColumn={hasSeasonSwitch}
+                s2Value={s2BoardEffect?.bonus}
+                activeCol={activeCol}
+              />
+            )}
+            {pulloutAmount !== 0 && (
+              <Row
+                label={t("forecast.row.sponsorPullout")}
+                value={pulloutAmount}
+                accent="text-cz-danger"
+                dualColumn={hasSeasonSwitch}
+                activeCol={activeCol}
+              />
+            )}
+          </>
+        ) : (
+          <>
+          <Row
+            label={t("forecast.row.sponsorBase")}
+            value={forecast.projected_sponsor_base}
+            accent="text-cz-success"
+            // #4011 REVISION 20/8: dual-column viser den ærlige note i stedet
+            // for kontrakt-/intro-teksten (som stadig kun beskriver S3-siden).
+            detail={hasSeasonSwitch ? sponsorBaseS2Detail : sponsorBaseDetail}
+            dualColumn={hasSeasonSwitch}
+            s2Value={s2?.sponsor_season_start}
+            activeCol={activeCol}
+          />
+          <Row
+            label={t("forecast.row.sponsorVariable")}
+            value={forecast.projected_sponsor_variable}
+            accent="text-cz-success"
+            detail={sponsorVariableDetail}
+            dualColumn={hasSeasonSwitch}
+            // #4011 REVISION 20/8: INGEN s2Value her — S2's rang/point-andel er
+            // uadskilleligt foldet ind i rækken ovenfor (se sponsorBaseS2Detail).
+            // Row's formatSigned-fallback viser "—", ikke et gættet tal.
+            activeCol={activeCol}
+          />
+          </>
+        )}
         {showSponsorInSeasonBonusRow && (
           <Row
             label={t("forecast.row.sponsorInSeasonBonus")}

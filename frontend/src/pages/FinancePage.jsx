@@ -100,7 +100,10 @@ export default function FinancePage() {
   // #986: faner (Overblik/Lån/Historik) synkroniseret til ?tab= så dyb-links
   // og repointede sæsonrapport-knapper lander rigtigt.
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = FINANCE_TABS.includes(searchParams.get("tab")) ? searchParams.get("tab") : "overview";
+  // #7928 (F19): `?tab=sponsor` (ental) er en naturlig stavefejl i links og
+  // åbnede overblikket i stedet for Sponsor-fanen.
+  const rawTab = searchParams.get("tab") === "sponsor" ? "sponsors" : searchParams.get("tab");
+  const activeTab = FINANCE_TABS.includes(rawTab) ? rawTab : "overview";
   const setTab = (tab) =>
     setSearchParams((prev) => {
       const p = new URLSearchParams(prev);

@@ -51,7 +51,15 @@
       "seasonObjective": "Prime d'objectif de saison",
       "seasonObjectiveTop40": "Finir dans les 40 % meilleurs de ta division",
       "seasonObjectiveTopHalf": "Finir dans la première moitié de ta division",
-      "runsThrough": "Court jusqu'à la saison {season}"
+      "runsThrough": "Court jusqu'à la saison {season}",
+      "contractGuarantee": "Garantie du contrat",
+      "contractGuaranteeSub": "Montant fixe du contrat",
+      "boardBonus": "Bonus du conseil +{pct} %",
+      "boardCut": "Réduction du conseil -{pct} %",
+      "boardBonusSub": "Suit la confiance de ton conseil",
+      "boardLink": "Conseil",
+      "paidAtSeasonStart": "Versé en début de saison",
+      "stagesRiddenOf": "{ridden} étapes courues sur {total}"
     },
     "payments": {
       "title": "Versé jusqu'ici cette saison",
@@ -99,6 +107,16 @@
         "title": "Les offres ouvrent à la fin de la saison {season}",
         "description": "Les cinq offres ouvrent le jour où ton contrat actuel se termine.",
         "action": "Lire les règles des sponsors"
+      },
+      "summary": "{count, plural, one {# offre} other {# offres}} pour la saison {season}. Le grand chiffre est ce que tu reçois si tu cours les {stages} étapes.",
+      "summaryNoStages": "{count, plural, one {# offre} other {# offres}} pour la saison {season}.",
+      "summaryDefault": "Si tu ne choisis pas, tu obtiens {sponsor}.",
+      "summaryBoardBonus": "Ton conseil ajoute {pct} % à la garantie en début de saison tant que la confiance tient.",
+      "summaryBoardCut": "Ton conseil retire {pct} % de la garantie en début de saison jusqu’au retour de la confiance.",
+      "boardOnTop": "{amount} du conseil ({pct} %)",
+      "card": {
+        "guarantee": "Garantie",
+        "noBonuses": "Aucun bonus"
       }
     }
   },

@@ -23,7 +23,7 @@ test("#4557 board: contextKey er selv betinget (citat-nøgler kan mangle pr. ark
 });
 
 test("#4557 board: minute-feed rækker attribueres altid til memberName, aldrig anonymt", () => {
-  assert.match(source, /\[minute\.memberName, formatWeekdayOnly\(minute\.occurredAt\)\]\.filter\(Boolean\)/);
+  assert.match(source, /\[minute\.memberName, formatWeekdayShortDate\(minute\.occurredAt\)\]\.filter\(Boolean\)/);
   assert.match(source, /t\(minute\.textKey, minute\.textParams \|\| \{\}\)/);
 });
 

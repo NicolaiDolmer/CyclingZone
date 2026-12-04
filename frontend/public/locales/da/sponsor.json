@@ -51,7 +51,15 @@
       "seasonObjective": "Sæsonmålsbonus",
       "seasonObjectiveTop40": "Slut i øverste 40% af din division",
       "seasonObjectiveTopHalf": "Slut i øverste halvdel af din division",
-      "runsThrough": "Løber sæson {season} ud"
+      "runsThrough": "Løber sæson {season} ud",
+      "contractGuarantee": "Kontraktens garanti",
+      "contractGuaranteeSub": "Fast beløb i aftalen",
+      "boardBonus": "Bestyrelsens tillæg +{pct} %",
+      "boardCut": "Bestyrelsens fradrag -{pct} %",
+      "boardBonusSub": "Følger bestyrelsens tillid",
+      "boardLink": "Bestyrelsen",
+      "paidAtSeasonStart": "Udbetalt ved sæsonstart",
+      "stagesRiddenOf": "{ridden} af {total} etaper kørt"
     },
     "payments": {
       "title": "Udbetalt i denne sæson",
@@ -99,6 +107,16 @@
         "title": "Tilbuddene åbner når sæson {season} slutter",
         "description": "Alle fem tilbud åbner den dag din nuværende aftale slutter.",
         "action": "Læs sponsorreglerne"
+      },
+      "summary": "{count, plural, one {# tilbud} other {# tilbud}} til sæson {season}. Det store tal er det, du får, hvis du kører alle {stages} etaper.",
+      "summaryNoStages": "{count, plural, one {# tilbud} other {# tilbud}} til sæson {season}.",
+      "summaryDefault": "Vælger du ikke, får du {sponsor}.",
+      "summaryBoardBonus": "Bestyrelsen lægger {pct} % oveni garantien ved sæsonstart, så længe tilliden holder.",
+      "summaryBoardCut": "Bestyrelsen trækker {pct} % fra garantien ved sæsonstart, indtil tilliden er tilbage.",
+      "boardOnTop": "{amount} fra bestyrelsen ({pct} %)",
+      "card": {
+        "guarantee": "Garanti",
+        "noBonuses": "Ingen bonusser"
       }
     }
   },

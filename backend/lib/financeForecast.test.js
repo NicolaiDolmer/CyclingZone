@@ -929,3 +929,48 @@ test("#5940: a low-division club uses its own estimate", () => {
   assert.equal(result.prize_low, 160);
   assert.equal(result.prize_high, 240);
 });
+
+// #7928 (ejer 4/12, W1): uden valgt sponsor regner prognosen med den sikre
+// aftale (samme tilbud som Sponsorer -> Naeste saeson), ikke den gamle
+// base+variabel-model. Bestyrelsens modifier ganges paa garantien.
+test("#7928: default-aftalen bruges naar intet valg daekker naeste saeson", () => {
+  const forecast = computeFinanceForecast({
+    team: { id: "t1", division: 2, balance: 500_000 },
+    boardModifier: 1.2,
+    currentSeasonNumber: 6,
+    activeContract: { start_season: 6, expires_after_season: 6, guaranteed_base: 571_125, sponsor_name: "Old" },
+    pendingContract: null,
+    defaultContract: {
+      start_season: 7, expires_after_season: 7, guaranteed_base: 515_200,
+      per_race_day_rate: 415, sponsor_name: "Safe Sponsor",
+    },
+  });
+  assert.equal(forecast.inputs.sponsor_source, "default");
+  assert.equal(forecast.inputs.sponsor_mode, "contract");
+  assert.equal(forecast.inputs.sponsor_base, 515_200);
+  assert.equal(forecast.projected_sponsor_base, Math.round(515_200 * 1.2));
+  assert.equal(forecast.projected_sponsor_variable, 0);
+  assert.equal(forecast.inputs.sponsor_breakdown.sponsor_name, "Safe Sponsor");
+});
+
+test("#7928: et pending valg vinder over default-aftalen", () => {
+  const forecast = computeFinanceForecast({
+    team: { id: "t1", division: 2, balance: 500_000 },
+    currentSeasonNumber: 6,
+    pendingContract: { start_season: 7, expires_after_season: 8, guaranteed_base: 400_000 },
+    defaultContract: { start_season: 7, expires_after_season: 7, guaranteed_base: 515_200 },
+  });
+  assert.equal(forecast.inputs.sponsor_source, "pending");
+  assert.equal(forecast.inputs.sponsor_base, 400_000);
+});
+
+test("#7928: default-aftalen gaelder ikke ud over sin egen laengde", () => {
+  const multi = computeMultiSeasonForecast({
+    team: { id: "t1", division: 2, balance: 500_000 },
+    currentSeasonNumber: 6,
+    seasonsAhead: 2,
+    defaultContract: { start_season: 7, expires_after_season: 7, guaranteed_base: 515_200 },
+  });
+  assert.equal(multi.forecasts[0].inputs.sponsor_source, "default");
+  assert.equal(multi.forecasts[1].inputs.sponsor_source, null);
+});

@@ -1808,7 +1808,20 @@
         "identity": "Identidad",
         "ranking": "Clasificación"
       },
-      "noConsequenceDefault": "No hay consecuencias activas. El tope salarial se activa por debajo de 40."
+      "noConsequenceDefault": "No hay consecuencias activas. El tope salarial se activa por debajo de 40.",
+      "sponsorEffect": {
+        "bonus": "+{pct} % sobre la garantía del patrocinador",
+        "cut": "-{pct} % sobre la garantía del patrocinador",
+        "amount": "{amount} en la temporada {season}.",
+        "link": "Patrocinadores",
+        "ladder": {
+          "strong_boost": "Por debajo de 80: +10 %. Por debajo de 40: tope salarial y menos patrocinio.",
+          "boost": "80 o más: +20 %. Por debajo de 60: sin bonificación.",
+          "neutral": "60 o más: +10 %. Por debajo de 40: tope salarial y -10 %.",
+          "penalty": "40 o más: sin recorte. Por debajo de 20: -20 %.",
+          "strong_penalty": "20 o más: -10 %."
+        }
+      }
     },
     "mandate": {
       "cardTitle": "Mandato de temporada · T{season}",

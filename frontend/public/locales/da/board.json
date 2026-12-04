@@ -1808,7 +1808,20 @@
         "identity": "Identitet",
         "ranking": "Rangliste"
       },
-      "noConsequenceDefault": "Ingen aktive konsekvenser. Lønloft aktiveres under 40."
+      "noConsequenceDefault": "Ingen aktive konsekvenser. Lønloft aktiveres under 40.",
+      "sponsorEffect": {
+        "bonus": "+{pct} % på sponsorens garanti",
+        "cut": "-{pct} % på sponsorens garanti",
+        "amount": "{amount} i sæson {season}.",
+        "link": "Sponsorer",
+        "ladder": {
+          "strong_boost": "Under 80: +10 %. Under 40: lønloft og mindre sponsor.",
+          "boost": "80 eller mere: +20 %. Under 60: intet tillæg.",
+          "neutral": "60 eller mere: +10 %. Under 40: lønloft og -10 %.",
+          "penalty": "40 eller mere: intet fradrag. Under 20: -20 %.",
+          "strong_penalty": "20 eller mere: -10 %."
+        }
+      }
     },
     "mandate": {
       "cardTitle": "Sæsonmandat · S{season}",

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
 import { formatNumber } from "../lib/intl";
+import { deriveBoardSponsorEffect } from "../lib/sponsorPayments";
 import Button from "./ui/Button.jsx";
 import ErrorState from "./ui/ErrorState.jsx";
 import { SkeletonLines } from "./ui/Skeleton.jsx";
@@ -16,11 +17,12 @@ const API = import.meta.env.VITE_API_URL;
 // bonusklausuler og hvad aftalen faktisk har indbragt (earnings pr. kilde).
 // Henter selv sine data; cleanup via alive-flag.
 // #4265: sponsornavnet er indgangen til den fulde flade — ét link, ingen ny CTA.
-function Row({ label, value }) {
+function Row({ label, value, tone = null }) {
+  const valueTone = tone === "success" ? "text-cz-success" : tone === "danger" ? "text-cz-danger" : "text-cz-1";
   return (
     <div className="flex items-center justify-between py-1.5 border-b border-cz-border last:border-0">
       <p className="text-cz-2 text-xs">{label}</p>
-      <p className="font-mono text-sm text-cz-1">{value}</p>
+      <p className={`font-mono text-sm ${valueTone}`}>{value}</p>
     </div>
   );
 }
@@ -36,6 +38,8 @@ export default function SponsorContractPanel() {
   const { t } = useTranslation("sponsor");
   const [contract, setContract] = useState(null);
   const [earnings, setEarnings] = useState(null);
+  // #7928 W1: bestyrelsens tillaeg paa denne saesons sponsorudbetaling.
+  const [boardEffect, setBoardEffect] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -59,6 +63,7 @@ export default function SponsorContractPanel() {
         if (alive) {
           setContract(body.contract ?? null);
           setEarnings(body.earnings ?? null);
+          setBoardEffect(deriveBoardSponsorEffect(body.season?.transactions ?? []));
         }
       } catch (e) {
         console.error("SponsorContractPanel load failed", e);
@@ -106,7 +111,7 @@ export default function SponsorContractPanel() {
             <p className="text-cz-3 text-xs uppercase tracking-wider mb-1">{t("contract.sponsorName")}</p>
             <Link
               to="/sponsors"
-              className="text-cz-accent-t font-display text-2xl leading-none tracking-[.01em] hover:underline"
+              className="text-cz-accent-t font-data text-[18px] font-[650] leading-tight hover:underline"
             >
               {contract.sponsor_name}
             </Link>
@@ -116,10 +121,28 @@ export default function SponsorContractPanel() {
               </p>
             )}
           </div>
-          <Row
-            label={t("field.guaranteedBase")}
-            value={`${formatNumber(contract.guaranteed_base)} CZ$`}
-          />
+          {boardEffect ? (
+            <>
+              <Row
+                label={t("page.deal.contractGuarantee")}
+                value={`${formatNumber(boardEffect.contractBase)} CZ$`}
+              />
+              <Row
+                label={t(boardEffect.bonus > 0 ? "page.deal.boardBonus" : "page.deal.boardCut", { pct: Math.abs(boardEffect.pct) })}
+                value={`${boardEffect.bonus > 0 ? "+" : "-"}${formatNumber(Math.abs(boardEffect.bonus))} CZ$`}
+                tone={boardEffect.bonus > 0 ? "success" : "danger"}
+              />
+              <Row
+                label={t("page.deal.paidAtSeasonStart")}
+                value={`${formatNumber(boardEffect.paid)} CZ$`}
+              />
+            </>
+          ) : (
+            <Row
+              label={t("field.guaranteedBase")}
+              value={`${formatNumber(contract.guaranteed_base)} CZ$`}
+            />
+          )}
           <Row
             label={t("field.perRaceDay")}
             value={`${formatNumber(contract.per_race_day_rate)} CZ$`}

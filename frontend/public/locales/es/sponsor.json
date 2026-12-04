@@ -51,7 +51,15 @@
       "seasonObjective": "Prima por objetivo de temporada",
       "seasonObjectiveTop40": "Termina en el 40 % superior de tu división",
       "seasonObjectiveTopHalf": "Termina en la mitad superior de tu división",
-      "runsThrough": "Vigente hasta la temporada {season}"
+      "runsThrough": "Vigente hasta la temporada {season}",
+      "contractGuarantee": "Garantía del contrato",
+      "contractGuaranteeSub": "Importe fijo del acuerdo",
+      "boardBonus": "Bonificación de la junta +{pct} %",
+      "boardCut": "Recorte de la junta -{pct} %",
+      "boardBonusSub": "Depende de la confianza de tu junta",
+      "boardLink": "Junta",
+      "paidAtSeasonStart": "Pagado al inicio de temporada",
+      "stagesRiddenOf": "{ridden} de {total} etapas corridas"
     },
     "payments": {
       "title": "Pagado hasta ahora esta temporada",
@@ -99,6 +107,16 @@
         "title": "Las ofertas se abren cuando termine la temporada {season}",
         "description": "Las cinco ofertas se abren el día en que termine tu acuerdo actual.",
         "action": "Leer las reglas del patrocinio"
+      },
+      "summary": "{count, plural, one {# oferta} other {# ofertas}} para la temporada {season}. La cifra grande es lo que recibes si corres las {stages} etapas.",
+      "summaryNoStages": "{count, plural, one {# oferta} other {# ofertas}} para la temporada {season}.",
+      "summaryDefault": "Si no eliges, recibes {sponsor}.",
+      "summaryBoardBonus": "Tu junta añade un {pct} % a la garantía al inicio de temporada mientras se mantenga la confianza.",
+      "summaryBoardCut": "Tu junta resta un {pct} % de la garantía al inicio de temporada hasta que vuelva la confianza.",
+      "boardOnTop": "{amount} de la junta ({pct} %)",
+      "card": {
+        "guarantee": "Garantía",
+        "noBonuses": "Sin bonificaciones"
       }
     }
   },

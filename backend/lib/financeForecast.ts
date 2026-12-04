@@ -89,6 +89,7 @@ type ForecastOptions = {
   realizedSeasonPrize?: NumericInput;
   activeContract?: ForecastContract | null;
   pendingContract?: ForecastContract | null;
+  defaultContract?: ForecastContract | null;
   facilityTracks?: ForecastFacility[];
   activeStaffSalaries?: ForecastStaff[];
   academyRiderCount?: NumericInput;
@@ -237,6 +238,12 @@ export function computeFinanceForecast({
   realizedSeasonPrize = 0,
   activeContract = null,
   pendingContract = null,
+  // #7928 (ejer 4/12, W1): den sikre aftale manageren får, hvis han ikke vælger
+  // (DEFAULT_RENEW_VARIANT, samme tilbud som Sponsorer → Næste sæson). Bruges kun
+  // når hverken et pending valg eller den aktive kontrakt dækker target-sæsonen;
+  // ellers faldt prognosen tilbage til den gamle base+variabel-model, som ingen
+  // spiller længere kan få.
+  defaultContract = null,
   // #3236: næste sæsons kendte drift-udgifter — samme kilde-til-sandhed som
   // economyEngine's sæson-start-opkrævning. Tomme defaults ⇒ 0-bidrag, så
   // hold uden faciliteter/staff/akademi ikke ser en falsk udgift.
@@ -274,11 +281,24 @@ export function computeFinanceForecast({
   // pending valg der starter dér vinder; ellers en aktiv kontrakt der stadig er
   // låst i target-sæsonen; ellers falder computeSponsorForSeason tilbage til
   // intro/variable som før.
-  const contractForSeason =
+  const coversTarget = (c: ForecastContract | null | undefined) => Boolean(c)
+    && Number.isInteger(seasonNumber)
+    && (c!.start_season == null || (c!.start_season as number) <= seasonNumber!)
+    && (c!.expires_after_season as number) >= seasonNumber!;
+  const sponsorSource: "pending" | "active" | "default" | null =
     pendingContract && pendingContract.start_season === seasonNumber
-      ? pendingContract
+      ? "pending"
       : activeContract && (activeContract.expires_after_season as number) >= (seasonNumber as number)
-        ? activeContract
+        ? "active"
+        : coversTarget(defaultContract)
+          ? "default"
+          : null;
+  const contractForSeason = sponsorSource === "pending"
+    ? pendingContract
+    : sponsorSource === "active"
+      ? activeContract
+      : sponsorSource === "default"
+        ? defaultContract
         : null;
   const sponsorBreakdown = (computeSponsorForSeason as (input: SponsorForecastInput) => SponsorForecastResult)({
     seasonNumber,
@@ -510,6 +530,9 @@ export function computeFinanceForecast({
       sponsor_mode: sponsorBreakdown.mode,
       sponsor_gross: sponsorBreakdown.gross_sponsor,
       sponsor_breakdown: sponsorBreakdown,
+      // #7928: hvor kontrakten kommer fra ("default" = ikke valgt endnu, regnet
+      // med den sikre aftale). null = gammel base+variabel-model.
+      sponsor_source: sponsorSource,
       board_modifier: boardModifier,
       pullout_factor: pulloutFactor,
       // #981/#982: transparens om realiseret state der indgår i prognosen.
@@ -692,6 +715,7 @@ export function computeMultiSeasonForecast({
   seasonsAhead = 1,
   activeContract = null,
   pendingContract = null,
+  defaultContract = null,
   // #3236: status-quo over hele horisonten, ligesom roster/salary.
   facilityTracks = [],
   activeStaffSalaries = [],
@@ -742,6 +766,7 @@ export function computeMultiSeasonForecast({
       realizedSeasonPrize,
       activeContract,
       pendingContract,
+      defaultContract,
       // #3236: uændret over hele horisonten (status-quo).
       facilityTracks,
       activeStaffSalaries,

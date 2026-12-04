@@ -51,7 +51,15 @@
       "seasonObjective": "Season objective bonus",
       "seasonObjectiveTop40": "Finish top 40% of your division",
       "seasonObjectiveTopHalf": "Finish top half of your division",
-      "runsThrough": "Runs through season {season}"
+      "runsThrough": "Runs through season {season}",
+      "contractGuarantee": "Contract guarantee",
+      "contractGuaranteeSub": "Fixed amount in the deal",
+      "boardBonus": "Board bonus +{pct}%",
+      "boardCut": "Board cut -{pct}%",
+      "boardBonusSub": "Set by your board's confidence",
+      "boardLink": "Board",
+      "paidAtSeasonStart": "Paid at season start",
+      "stagesRiddenOf": "{ridden} of {total} stages ridden"
     },
     "payments": {
       "title": "Paid so far this season",
@@ -99,6 +107,16 @@
         "title": "Offers open when season {season} ends",
         "description": "All five offers open the day your current deal ends.",
         "action": "Read the sponsor rules"
+      },
+      "summary": "{count, plural, one {# offer} other {# offers}} for season {season}. The big number is what you get if you ride all {stages} stages.",
+      "summaryNoStages": "{count, plural, one {# offer} other {# offers}} for season {season}.",
+      "summaryDefault": "If you don't choose, you get {sponsor}.",
+      "summaryBoardBonus": "Your board adds {pct}% to the guarantee at season start while confidence holds.",
+      "summaryBoardCut": "Your board takes {pct}% off the guarantee at season start until confidence recovers.",
+      "boardOnTop": "{amount} from the board ({pct}%)",
+      "card": {
+        "guarantee": "Guarantee",
+        "noBonuses": "No bonuses"
       }
     }
   },

@@ -141,6 +141,7 @@ import { getActiveConsequencesForTeam, getLayerLabelKey, CONSEQUENCE_LAYERS } fr
 import { computeBonusOfferProgress, computePassiveModifierInfo } from "./boardTransparency.js";
 import { isReputationReadEnabled, readReputationStage } from "./reputationFlag.js";
 import { captureException } from "./sentry.js";
+import { summarizeBoardSponsorEffect } from "./sponsorBoardEffect.js";
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import {
   YOUTH_RESULT_SOURCE,
@@ -590,6 +591,26 @@ export async function buildBoardRoomPayload({
     .catch((err) => {
       captureException(err);
       return [];
+    });
+
+  // #7928 (ejer 4/12, W1) · Sæsonens faktiske sponsortillæg fra bestyrelsen:
+  // sæsonstartens kontrakt-udbetaling bærer kontraktbeløbet (params.base) og
+  // modifieren i metadata, så tillidskortet kan vise kroner i stedet for kun
+  // en procent. Best-effort: en fejlet læsning koster kun dette tal.
+  const sponsorEffectPromise = activeSeasonPromise
+    .then(async (season) => {
+      if (!season?.id) return null;
+      const { data, error } = await supabase.from("finance_transactions")
+        .select("amount, metadata")
+        .eq("team_id", teamId)
+        .eq("season_id", season.id)
+        .eq("type", "sponsor");
+      if (error) throw new Error(`sponsor effect lookup failed: ${error.message}`);
+      return summarizeBoardSponsorEffect(data ?? [], season.number ?? null);
+    })
+    .catch((err) => {
+      captureException(err);
+      return null;
     });
 
   const [
@@ -1191,6 +1212,8 @@ export async function buildBoardRoomPayload({
     // modul-kommentaren ved mandate-blokken ovenfor.
     bonusOfferProgress,
     passiveModifier,
+    // #7928 · Sæsonens faktiske tillæg i kroner (null uden kontrakt-række).
+    sponsorEffect: await sponsorEffectPromise,
     vision,
     board: { members: boardMembers, chairmanQuote },
     minutes,
