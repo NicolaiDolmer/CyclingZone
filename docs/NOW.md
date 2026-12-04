@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748 · forfaldne backup-tabeller (liste + arkiv på #8741, ejer-ja pr. liste).
 >
-> **🎯 Next action (3/12):** Review-gaten er blokeret af GitHubs `pull_request_target`-stop. Rettelsen #9058 er merget (`7df8437`), og toget kører igen for #9054 (W1 v2, ejer-go "merge + tænd": tænd `training_w1_v2` efter deploy), #9053 og #9043 (ejer-go, opfølgning #9057). **Spor:** #8967, #8968, #9031 og TASTE-designsystemet (ejer 3/12: designsystemet først, ingen forværring, #8737). **Ejer-beslutninger 3/12:** #8681 tilmeldingsmailen bliver som den er (måling er stadig åben). Discord-alarmer kun når spillerne rammes. **Man 7/12:** fair play-design (#3131/#5431/#5226) + moms #4511. **Også åbent:** motor #7644/#7260, spillersvar #8982-#8984, backup-sletning #8741, Hall of Fame #8999, PR #8973/#8976/#8977. **Hurtigt spil b1:** #9020-#9022. **Codex-køen:** #4815, #5177/#2230/#8945, #8816, #8900.
+> **🎯 Next action (4/12):** Dirigent 4/12 (DolmerPC, maks 4 aktive spor, auto-arkiv tændt). Toget: #9127 (to spejdere, flag `scout_per_staff_3854` slukket; opfølger "egne ryttere = stærkeste spejder" før tænding, ejer-valg A på #3854). Venter: #9125 gemte filtre (konflikt, ejer flytter markør), #9129 sponsor/økonomi (prognose-F1 rettes, nyt ejer-go), #9029 Åbn i ny fane (bygges), #7928 B+B2 Bestyrelse-siden + "bestyrelsesplan" overalt (merges samme dag), #9011. **Ejer-beslutninger 4/12:** #9141 Årsmøde T1 og #9142 sejrsregel startes først når maskinen kan; #9143 Flash: skjul hjælp + Ext→Forlænget, plan for at fjerne Flash og Deadline Day; #8681 dag 1-pausemail godkendt (dato altid kendt). **Man 7/12:** fair play-design (#3131/#5431/#5226) + moms #4511. **Åbent:** motor #7644/#7260, backup #8741.
 >
 > **🤖 Working agent:** Ingen aktiv session.
 
@@ -15,7 +15,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **04/12** · #9123 (`e817eb23`) · Stemmelog til roadmappets rangliste (#9108) live og post-verificeret i prod; UI, beta og flag stadig låst.
+- **04/12** · #9121 #9122 #9124 #9126 #9137 #9140 · Rating-sortering på telefon, admin ser som spiller, spejder optaget/"Send spejder"/CZ$, karrierevej i rytterhistorik (data repareret + verificeret), patch notes 7.573-7.577; #9123 stemmelog til roadmap-ranglisten (#9108) live, UI/flag låst.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
