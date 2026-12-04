@@ -67,6 +67,7 @@ import {
   DataTable, MoreIcon,
 } from "../components/ui";
 import { buttonClass } from "../components/ui/buttonStyles.js";
+import { labelClass } from "../components/ui/fieldStyles.js";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
 import {
   RatingPlate, PotentialCell, RatingPotentialStack, useAbilityColumns,
@@ -554,7 +555,7 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
               ) : null}
             </SheetFact>
           )}
-          <SheetFact label={t("riders:table.rating")}><RatingPlate rider={r} withRole /></SheetFact>
+          <SheetFact label={t("riders:table.rating")}><RatingPlate rider={r} withRole roleVariant="full" /></SheetFact>
           <SheetFact label={t("auctions:table.potential")}><PotentialCell rider={r} scouting={ctx.scouting} /></SheetFact>
           <SheetFact label={t("auctions:sheet.strongestAbilities")}><TopAbilities rider={r} /></SheetFact>
         </dl>
@@ -1474,7 +1475,8 @@ function AuctionMobileSortControl({ visibleStats, activeSortDir, handleSort, rid
   return (
     <div className="md:hidden flex items-end gap-2 mb-3">
       <label className="flex-1 min-w-0">
-        <span className="block text-cz-3 text-3xs uppercase tracking-wider mb-1">{t("mobileSort.label")}</span>
+        {/* Ejer 4/12 (afv-14): samme overskrift som arkets andre felter. */}
+        <span className={labelClass()}>{t("mobileSort.label")}</span>
         <Select size="sm" value={currentKey} onChange={(e) => handleSort(e.target.value)} className="w-full">
           {options.map(({ key, label }) => (
             <option key={key} value={key}>{label}</option>

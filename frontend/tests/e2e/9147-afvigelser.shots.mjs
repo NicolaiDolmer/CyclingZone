@@ -240,7 +240,7 @@ const ITEMS = [
     change: "Rækkehøjde målt i alle rækker: Auktioner 46 px før, 43 px nu. Transfers 61 px før, 45 px nu. Buddet står på én linje med ét kort mærke: Du fører, Overbudt, førerens navn eller 'Ingen bud endnu'. 'x% over/under' og autobud-loftet står i tooltip og i arket (···). Sælger står på én linje.",
     rec: "Bygget efter ejerens svar: byd-blokken bliver, rækkerne er lavere end før.",
     before: { frames: [{ selector: ".auction-bid-cell", label: "Før: byd-kolonne, 46 px" }] },
-    after: { frames: [{ selector: "table[data-sortable] tbody tr:nth-child(-n+4) td:last-child", label: "Efter: én linje, 43 px" }] },
+    after: { frames: [{ selector: "table[data-sortable] tbody tr:nth-child(-n+4) td:last-child > *", label: "Efter: én linje, 43 px" }] },
   },
   {
     id: "afv-02", size: D, path: "/auctions?tab=all",
@@ -304,7 +304,7 @@ const ITEMS = [
     change: "Før: stjerne i kortet. Nu: stjernen står ved navnet øverst i arket.",
     rec: "Behold. Rækken holdes ren; stjernen er ét tryk væk.",
     before: { frames: [{ selector: "[data-auction-row] button[title*='nske']", label: "Stjerne i kortet" }] },
-    after: { load: click("[data-testid^='auction-more-']"), frames: [{ selector: "[data-testid='auction-sheet'] > p:first-child", label: "Stjerne i arket" }, { selector: "[data-testid='sheet-top-abilities']", label: "Fulde evnenavne", labelBelow: true }] },
+    after: { load: click("[data-testid^='auction-more-']"), frames: [{ selector: "[data-testid='auction-sheet'] > p:first-child", label: "Stjerne i arket" }, { selector: "[data-testid='sheet-top-abilities']", label: "Fulde evnenavne", labelBelow: true }, { selector: "[data-testid='auction-sheet'] [data-best-role]", label: "Fuld rolle" }] },
   },
   {
     id: "afv-12", size: P, path: "/auctions?tab=my-situation",
@@ -333,10 +333,10 @@ const ITEMS = [
   {
     id: "afv-14", size: P, path: "/transfers?tab=market",
     title: "afv-14: sortering ligger i filterarket på telefon",
-    change: "Før: 'Sortér efter' over listen. Nu: i Filtre-arket, og kolonneoverskrifterne kan stadig trykkes.",
+    change: "Før: 'Sortér efter' over listen. Nu: øverst i Filtre-arket med samme overskrift, og kolonneoverskrifterne kan stadig trykkes.",
     rec: "Behold. Frigør plads over listen.",
     before: { frames: [{ selector: "text=Sortér efter", label: "Sortér efter" }] },
-    after: { load: click("[data-testid='table-chip-row'] button"), frames: [{ selector: "[role='dialog'] select", label: "Sortering (øverst) i arket" }] },
+    after: { load: click("[data-testid='table-chip-row'] button"), frames: [{ selector: "[role='dialog'] div.sm\\:hidden", label: "Sortér efter (øverst i arket)", labelBelow: true }] },
   },
   {
     id: "afv-15", size: D, path: "/auctions?tab=all",

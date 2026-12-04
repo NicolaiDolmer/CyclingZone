@@ -299,6 +299,10 @@ export default function RiderFilters({
 }) {
   const { t, i18n } = useTranslation("riderFilters");
   const { t: tTypes } = useTranslation("riderTypes");
+  // Ejer 4/12 (#9147 afv-09): ingen forkortelser i spillet; sliderne og
+  // chippene bruger evnens fulde navn.
+  const { t: tRider } = useTranslation("rider");
+  const statLabel = (key) => tRider(`racePreview.derived.${key}`);
   const [statsOpen, setStatsOpen] = useState(false);
   const isMobile = useIsMobileViewport();
   // #2464: på mobil fyldte panelet ~40% af skærmen før første rytter — kollapset
@@ -503,7 +507,7 @@ export default function RiderFilters({
             <DualStatSlider
               key={key}
               statKey={key}
-              label={STAT_LABELS_MAP[key]}
+              label={statLabel(key)}
               filters={filters}
               onChange={onChange}
               t={t}
@@ -572,7 +576,7 @@ export default function RiderFilters({
     ...activeStatKeys.map(key => {
       const min = parseInt(filters[`${key}_min`]) ?? STAT_DEFAULT_MIN;
       const max = parseInt(filters[`${key}_max`]) ?? STAT_DEFAULT_MAX;
-      return { key, label: t("chips.statRange", { label: STAT_LABELS_MAP[key], min, max }), onRemove: () => resetStat(key) };
+      return { key, label: t("chips.statRange", { label: statLabel(key), min, max }), onRemove: () => resetStat(key) };
     }),
   ].filter(Boolean);
 

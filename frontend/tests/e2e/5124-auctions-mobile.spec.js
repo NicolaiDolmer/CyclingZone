@@ -68,7 +68,9 @@ test("desktop 1280px med live-feed: tabellen er smal, saa der bydes via ··· (
 
   const row = page.locator("[data-auction-row='auction-1']").filter({ visible: true });
   await expect(row.getByTestId("auction-more-auction-1")).toBeVisible();
-  await expect(row.getByRole("button", { name: /^(Byd|Hæv)$/ })).toBeHidden();
+  // Knappen findes (auktionen kan bydes på), men er skjult i den smalle tabel.
+  await expect(row.getByRole("button", { name: /^(Byd|Hæv)$/, includeHidden: true })).toHaveCount(1);
+  await expect(row.getByRole("button", { name: /^(Byd|Hæv)$/, includeHidden: true })).toBeHidden();
   await row.getByTestId("auction-more-auction-1").click();
   await expect(page.getByTestId("auction-sheet").getByTestId("auction-sheet-bid")).toBeVisible();
 });

@@ -13,14 +13,14 @@ import ScoutablePotentiale from "../rider/ScoutablePotentiale.jsx";
 import { WithBestRole as WithBestRoleJs } from "../rider/BestRoleTag.jsx";
 
 // BestRoleTag.jsx er utypet JS (rider defaulter til null); samme greb som squadUi.ts.
-const WithBestRole = WithBestRoleJs as unknown as (props: { rider: object; children: ReactNode }) => ReactNode;
+const WithBestRole = WithBestRoleJs as unknown as (props: { rider: object; children: ReactNode; variant?: "short" | "full" }) => ReactNode;
 import { formatNumber } from "../../lib/intl";
 
 // Rytterrækkerne kommer fra Supabase/API uden fælles type; cellerne læser kun felter.
 type Rider = Record<string, any>;
 type Scouting = any;
 
-export function RatingPlate({ rider, withRole = false }: { rider: Rider | null | undefined; withRole?: boolean }) {
+export function RatingPlate({ rider, withRole = false, roleVariant = "short" }: { rider: Rider | null | undefined; withRole?: boolean; roleVariant?: "short" | "full" }) {
   const ovr = rider ? riderOverallRating(rider) : null;
   if (typeof ovr !== "number" || !Number.isFinite(ovr)) return <span className="text-cz-3">—</span>;
   const plate = (
@@ -34,7 +34,8 @@ export function RatingPlate({ rider, withRole = false }: { rider: Rider | null |
   );
   // `withRole`: bedste rolle ved tallet, præcis som rytterdatabasens Rating-
   // kolonne (#5435). Auktioner viste den før #9011, så den bevares der.
-  return withRole ? <WithBestRole rider={rider ?? {}}>{plate}</WithBestRole> : plate;
+  // `roleVariant="full"`: arket har plads til rollens fulde navn (ingen forkortelser).
+  return withRole ? <WithBestRole rider={rider ?? {}} variant={roleVariant}>{plate}</WithBestRole> : plate;
 }
 
 export function AbilityValue({ value }: { value: number | null | undefined }) {

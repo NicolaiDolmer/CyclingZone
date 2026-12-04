@@ -45,6 +45,7 @@ import RiderNameCell from "../components/rider/RiderNameCell";
 import TeamCell from "../components/rider/TeamCell";
 import ValueDeltaBadge from "../components/rider/ValueDeltaBadge";
 import { buttonClass } from "../components/ui/buttonStyles.js";
+import { labelClass } from "../components/ui/fieldStyles.js";
 import { DataTable, MoreIcon } from "../components/ui";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
 import SavedFilters from "../components/filters/SavedFilters.tsx";
@@ -152,7 +153,8 @@ function MarketSortControl({ sort, sortDir, onSort, statCols, t, autoPrice = fal
   return (
     <div className="sm:hidden flex items-end gap-2 mb-3">
       <label className="flex-1 min-w-0">
-        <span className="block text-cz-3 text-3xs uppercase tracking-wider mb-1">{t("marketSort.label")}</span>
+        {/* Ejer 4/12 (afv-14): samme overskrift som arkets andre felter. */}
+        <span className={labelClass()}>{t("marketSort.label")}</span>
         <Select size="sm" value={sort} onChange={e => onSort(e.target.value)} className="w-full">
           {options.map(({ key, label }) => (
             <option key={key} value={key}>{label}</option>
