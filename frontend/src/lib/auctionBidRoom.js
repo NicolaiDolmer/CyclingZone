@@ -36,6 +36,17 @@ export function holdsSeniorSeat(auction) {
 // #9158: seniorLeads = auctions the team leads that hold a senior seat.
 // leadsThis drops this auction's own senior seat so a defending bid is not
 // counted twice.
+/**
+ * @param {{
+ *   isYouth?: boolean,
+ *   seniorCount?: number | null,
+ *   seniorLeads?: number,
+ *   leadsThis?: boolean,
+ *   academySquadCounts?: { u23?: number, junior?: number } | null,
+ *   birthdate?: string | null,
+ *   seasonYear?: number | null,
+ * }} params
+ */
 export function computeBidRoom({ isYouth, seniorCount, seniorLeads = 0, leadsThis = false, academySquadCounts = null, birthdate = null, seasonYear = null }) {
   const otherLeads = Math.max(0, (Number.isFinite(seniorLeads) ? seniorLeads : 0) - (leadsThis ? 1 : 0));
   const seniorFull = Number.isFinite(seniorCount) && seniorCount + otherLeads >= SENIOR_CAP;

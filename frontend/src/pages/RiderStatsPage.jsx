@@ -1358,7 +1358,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
           .eq("team_id", t.id).eq("is_academy", false).eq("is_retired", false),
         fetchAcademySquadCounts(supabase, t.id),
         supabase.from("auctions").select("is_youth, reservation_squad")
-          .eq("current_bidder_id", t.id).in("status", ["active", "extended"]),
+          .eq("current_bidder_id", t.id).in("status", ["active", "extended"]).limit(500),
       ]);
       if (seniorCountRes.count !== null && seniorCountRes.count !== undefined) setSeniorCount(seniorCountRes.count);
       if (Array.isArray(leadsRes?.data)) setSeniorLeads(leadsRes.data.filter(holdsSeniorSeat).length);
