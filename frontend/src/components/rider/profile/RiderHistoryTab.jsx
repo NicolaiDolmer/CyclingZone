@@ -207,7 +207,7 @@ function CareerPath({ stints, t }) {
               <div className={`text-[12.5px] font-semibold leading-snug ${name ? "text-cz-3" : ""}`}>
                 {name ?? (
                   <TeamLink id={s.team?.id} tab={undefined} className="text-cz-1 hover:text-cz-accent-t transition-colors">
-                    {s.team?.name || t("history.transfer.buyerFallback")}
+                    {s.team?.name || (s.ai ? t("history.auction.buyerFallbackAi") : t("history.transfer.buyerFallback"))}
                   </TeamLink>
                 )}
               </div>

@@ -188,3 +188,19 @@ test("#9117: karrierevej — akademi, oprykning, udgange og fri-agent-kontrakt b
   assert.equal(auction.seller_is_free_agent, true, "fri-agent-auktion: sælger er ikke 'Unknown'");
   assert.equal(events.find((e) => e.type === "sanction").team.id, "team-b");
 });
+
+test("#9117: handel og bytte sender status med, så karrierevejen kan vente på vinduet", async () => {
+  const S = { id: "team-s", name: "Seller" };
+  const B = { id: "team-b", name: "Buyer" };
+  const supabase = makeSupabase({
+    auctions: [],
+    transfer_offers: [{ id: "t1", rider_id: RIDER, status: "window_pending", offer_amount: 1000, counter_amount: null, updated_at: "2026-11-20T00:00:00Z", buyer: B, seller: S }],
+    swap_offers: [{ id: "s1", status: "accepted", cash_adjustment: 0, counter_cash: null, updated_at: "2026-11-21T00:00:00Z", offered_rider_id: RIDER, requested_rider_id: "other", proposing: S, receiving: B }],
+    rider_ownership_events: [],
+    academy_intake: [],
+    academy_graduation: [],
+  });
+  const events = await buildRiderHistory(supabase, RIDER);
+  assert.equal(events.find((e) => e.type === "transfer").status, "window_pending");
+  assert.equal(events.find((e) => e.type === "swap").status, "accepted");
+});

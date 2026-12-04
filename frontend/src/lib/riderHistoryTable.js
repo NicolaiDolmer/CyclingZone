@@ -74,7 +74,7 @@ export function buildHistoryRows({ events = [], bidTimeline = null } = {}) {
 // før historikken begynder (fx sælgeren i den første handel), uden startdato.
 // Det sidste ophold har end = null (= nu), medmindre han er stoppet.
 /**
- * @typedef {{ team: any, via: string, start: string | null, end: string | null, state: "team" | "free" | "retired" }} CareerStint
+ * @typedef {{ team: any, ai?: boolean, via: string, start: string | null, end: string | null, state: "team" | "free" | "retired" }} CareerStint
  * @param {any[]} [rows]
  * @returns {CareerStint[]}
  */
@@ -95,12 +95,12 @@ export function buildCareerPath(rows = []) {
     if (current || !team) return;
     current = { team, via: "origin", start: null, end: null, state: "team" };
   }
-  /** @param {{ team?: any, state?: "team" | "free" | "retired", via: string, date: string }} arg */
-  function move({ team = null, state = "team", via, date }) {
+  /** @param {{ team?: any, ai?: boolean, state?: "team" | "free" | "retired", via: string, date: string }} arg */
+  function move({ team = null, ai = false, state = "team", via, date }) {
     if (current && state === "team" && current.state === "team" && sameTeam(current.team, team)) return;
     if (current && state === current.state && state !== "team") return;
     if (current) { current.end = date; stints.push(current); }
-    current = { team, via, start: date, end: null, state };
+    current = { team, via, start: date, end: null, state, ...(ai ? { ai: true } : {}) };
   }
 
   for (const r of ordered) {
@@ -113,13 +113,24 @@ export function buildCareerPath(rows = []) {
         break;
       case "auction":
       case "transfer": {
-        if (r.no_sale || !r.buyer?.id) break;
+        // Handlen venter på vinduet: rytteren kører stadig for sælgeren.
+        if (r.status === "window_pending") break;
+        if (r.no_sale) break;
+        // Garanteret salg uden bud: banken overtager rytteren. Auktionen har
+        // ingen vinder, men han har forladt sælgeren (samme tekst som rækken).
+        if (r.kind === "auction" && r.is_guaranteed_sale && !r.buyer?.id) {
+          ensureOrigin(r.seller);
+          move({ team: null, ai: true, via: "auction", date: r.date });
+          break;
+        }
+        if (!r.buyer?.id) break;
         if (r.seller_is_buyer || sameTeam(r.seller, r.buyer)) break;
         ensureOrigin(r.seller);
         move({ team: r.buyer, via: r.kind, date: r.date });
         break;
       }
       case "swap": {
+        if (r.status === "window_pending") break;
         const from = r.rider_role === "requested" ? r.receiving_team : r.proposing_team;
         const to = r.rider_role === "requested" ? r.proposing_team : r.receiving_team;
         if (!to?.id) break;

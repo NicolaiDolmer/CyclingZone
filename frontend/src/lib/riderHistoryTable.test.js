@@ -110,3 +110,37 @@ test("#9117: første handel uden kendt start giver et oprindelses-ophold hos sæ
 test("#9117: ingen handler og intet akademi = ingen karrierevej", () => {
   assert.deepEqual(buildCareerPath(buildHistoryRows({ events: [] })), []);
 });
+
+test("#9117: garanteret banksalg uden bud flytter rytteren væk fra sælgeren", () => {
+  const path = buildCareerPath(buildHistoryRows({ events: [
+    { type: "academy", date: "2026-10-01T00:00:00Z", team: TELEKOM, source: "intake", price: 5000 },
+    { type: "auction", date: "2026-11-20T00:00:00Z", price: 40000, seller: TELEKOM, buyer: null,
+      is_guaranteed_sale: true, no_sale: false, seller_is_free_agent: false },
+  ] }));
+  assert.deepEqual(path.map((s) => [s.state, s.team?.name ?? null, s.via, Boolean(s.ai)]), [
+    ["team", "Team Telekom", "academy", false],
+    ["team", null, "auction", true],
+  ]);
+  assert.equal(path[0].end, "2026-11-20T00:00:00Z");
+  assert.equal(path[1].end, null);
+});
+
+test("#9117: handel og bytte der venter på vinduet flytter ikke rytteren endnu", () => {
+  const path = buildCareerPath(buildHistoryRows({ events: [
+    { type: "academy", date: "2026-10-01T00:00:00Z", team: TELEKOM, source: "intake", price: 5000 },
+    { type: "transfer", date: "2026-11-20T00:00:00Z", price: 1000, seller: TELEKOM, buyer: LIQUID, status: "window_pending" },
+    { type: "swap", date: "2026-11-21T00:00:00Z", proposing_team: LIQUID, receiving_team: TELEKOM, rider_role: "requested", status: "window_pending" },
+  ] }));
+  assert.deepEqual(path.map((s) => [s.team?.name, s.via, s.end]), [["Team Telekom", "academy", null]]);
+  // Tabellen viser stadig begge rækker.
+  assert.equal(buildHistoryRows({ events: [
+    { type: "transfer", date: "2026-11-20T00:00:00Z", price: 1000, seller: TELEKOM, buyer: LIQUID, status: "window_pending" },
+  ] }).length, 1);
+});
+
+test("#9117: en accepteret handel flytter stadig rytteren", () => {
+  const path = buildCareerPath(buildHistoryRows({ events: [
+    { type: "transfer", date: "2026-11-20T00:00:00Z", price: 1000, seller: TELEKOM, buyer: LIQUID, status: "accepted" },
+  ] }));
+  assert.deepEqual(path.map((s) => [s.team?.name, s.via]), [["Team Telekom", "origin"], ["LiquidGas-AEO", "transfer"]]);
+});

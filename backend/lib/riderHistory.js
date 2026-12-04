@@ -165,6 +165,8 @@ export async function buildRiderHistory(supabase, riderId) {
       price: o.counter_amount ?? o.offer_amount,
       seller: o.seller,
       buyer: o.buyer,
+      // #9117: karrierevejen flytter først rytteren, når vinduet har åbnet.
+      status: o.status,
     });
   }
 
@@ -177,6 +179,7 @@ export async function buildRiderHistory(supabase, riderId) {
       proposing_team: s.proposing,
       receiving_team: s.receiving,
       rider_role: s.offered_rider_id === riderId ? "offered" : "requested",
+      status: s.status,
     });
   }
 
