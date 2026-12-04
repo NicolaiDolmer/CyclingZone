@@ -1,0 +1,122 @@
+// #9116 · Lageret for gemte filtre på kontoen: stille flytning fra browseren uden
+// tab, reserve til enheden når serveren ikke kan gemme, og fælles nøgler med backenden.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createSavedFiltersStore, compactFilters } from "./savedFilters.js";
+import { readFileSync } from "node:fs";
+
+// RiderFilters.jsx (JSX) og backenden kan ikke importeres her; nøglerne læses af kilden.
+const riderFiltersSrc = readFileSync(new URL("../components/RiderFilters.jsx", import.meta.url), "utf8");
+const backendSrc = readFileSync(new URL("../../../backend/lib/userSavedFilters.js", import.meta.url), "utf8");
+const defaultsBlock = riderFiltersSrc.slice(riderFiltersSrc.indexOf("export const DEFAULT_FILTERS = {"), riderFiltersSrc.indexOf("...makeStatDefaults()"));
+const DEFAULT_KEYS = [...defaultsBlock.matchAll(/^\s{2}([a-z_]+):/gm)].map((m) => m[1]);
+const backendBlock = backendSrc.slice(backendSrc.indexOf("BASE_FILTER_KEYS = Object.freeze(["), backendSrc.indexOf("]);", backendSrc.indexOf("BASE_FILTER_KEYS")));
+const BACKEND_KEYS = new Set([...backendBlock.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]));
+const DEFAULT_FILTERS = { q: "", sort: "value", sort_dir: "desc", rider_type: "", u25: false };
+
+function fakeBackend({ server = [], local = [], available = true, importStatus = () => "imported", listFails = false } = {}) {
+  const calls = { imported: null, archived: null };
+  let localList = [...local];
+  const backend = {
+    async list() {
+      if (listFails) return null;
+      return { ok: true, status: 200, available, filters: [...server] };
+    },
+    async create(name, filters) {
+      const item = { id: `s-${server.length + 1}`, name, filters };
+      server.unshift(item);
+      return { ok: true, status: 201, item };
+    },
+    async remove(id) {
+      const i = server.findIndex((f) => f.id === id);
+      if (i >= 0) server.splice(i, 1);
+      return { ok: true, status: 200 };
+    },
+    async importLocal(items) {
+      calls.imported = items;
+      const results = items.map((it) => {
+        const status = importStatus(it);
+        if (status === "imported") server.unshift({ id: `s-${it.client_id}`, name: it.name, filters: it.filters });
+        return { client_id: it.client_id, status };
+      });
+      return { ok: true, status: 200, results };
+    },
+    local: {
+      load: () => [...localList],
+      add: (_u, name, filters) => { localList = [{ id: `l-${name}`, name, filters }, ...localList]; return [...localList]; },
+      remove: (_u, id) => { localList = localList.filter((f) => f.id !== id); return [...localList]; },
+      archive: (_u, ids) => { calls.archived = ids; localList = localList.filter((f) => !ids.includes(f.id)); },
+    },
+  };
+  return { backend, calls, server, getLocal: () => localList };
+}
+
+test("compactFilters gemmer kun afvigelser fra sidens standard og aldrig sidetal", () => {
+  const filters = { ...DEFAULT_FILTERS, rider_type: "climber", u25: true, page: 4 };
+  assert.deepEqual(compactFilters(filters, DEFAULT_FILTERS), { rider_type: "climber", u25: true });
+});
+
+test("alle nøgler fra RiderFilters kan gemmes på serveren (fælles liste)", () => {
+  assert.ok(DEFAULT_KEYS.length > 20, `fandt kun ${DEFAULT_KEYS.length} nøgler`);
+  const missing = DEFAULT_KEYS.filter((k) => !BACKEND_KEYS.has(k));
+  assert.deepEqual(missing, []);
+});
+
+test("stille flytning: lokale filtre flyttes, arkiveres og listen kommer fra kontoen", async () => {
+  const { backend, calls, getLocal } = fakeBackend({
+    server: [{ id: "s-0", name: "Old", filters: {} }],
+    local: [{ id: "f-1", name: "A", filters: { u25: true } }, { id: "f-2", name: "B", filters: {} }],
+  });
+  const store = createSavedFiltersStore(backend);
+  await store.ensureLoaded("u1", true);
+  assert.deepEqual(calls.imported.map((i) => i.client_id), ["f-2", "f-1"], "ældste først");
+  assert.deepEqual([...calls.archived].sort(), ["f-1", "f-2"]);
+  assert.deepEqual(getLocal(), []);
+  const s = store.getState();
+  assert.equal(s.status, "server");
+  assert.equal(s.leftover, 0);
+  assert.deepEqual(s.items.map((f) => f.name).sort(), ["A", "B", "Old"]);
+});
+
+test("over loftet: kun de flyttede arkiveres, resten bliver på enheden og tælles", async () => {
+  const { backend, calls, getLocal } = fakeBackend({
+    local: [{ id: "f-1", name: "A", filters: {} }, { id: "f-2", name: "B", filters: {} }],
+    importStatus: (it) => (it.client_id === "f-2" ? "over_limit" : "imported"),
+  });
+  const store = createSavedFiltersStore(backend);
+  await store.ensureLoaded("u1", true);
+  assert.deepEqual(calls.archived, ["f-1"]);
+  assert.deepEqual(getLocal().map((f) => f.id), ["f-2"]);
+  assert.equal(store.getState().leftover, 1);
+});
+
+test("serveren kan ikke gemme endnu: enhedens liste bruges, intet flyttes", async () => {
+  const { backend, calls } = fakeBackend({ available: false, local: [{ id: "f-1", name: "A", filters: {} }] });
+  const store = createSavedFiltersStore(backend);
+  await store.ensureLoaded("u1", true);
+  assert.equal(store.getState().status, "local");
+  assert.deepEqual(store.getState().items.map((f) => f.name), ["A"]);
+  assert.equal(calls.imported, null);
+  assert.equal(await store.save("B", {}), "saved");
+  assert.deepEqual(store.getState().items.map((f) => f.name), ["B", "A"]);
+});
+
+test("netværksfejl: enhedens liste vises, intet arkiveres, næste besøg prøver igen", async () => {
+  const fb = fakeBackend({ listFails: true, local: [{ id: "f-1", name: "A", filters: {} }] });
+  const store = createSavedFiltersStore(fb.backend);
+  await store.ensureLoaded("u1", true);
+  assert.equal(store.getState().status, "local");
+  assert.equal(fb.calls.archived, null);
+});
+
+test("gem og slet på kontoen", async () => {
+  const { backend, server } = fakeBackend();
+  const store = createSavedFiltersStore(backend);
+  await store.ensureLoaded("u1", true);
+  assert.equal(await store.save("Climbers", { rider_type: "climber" }), "saved");
+  assert.deepEqual(store.getState().items.map((f) => f.name), ["Climbers"]);
+  const id = store.getState().items[0].id;
+  assert.equal(await store.remove(id), true);
+  assert.deepEqual(store.getState().items, []);
+  assert.equal(server.length, 0);
+});
