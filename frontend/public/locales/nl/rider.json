@@ -275,7 +275,53 @@
         "event": "Gebeurtenis",
         "amount": "Bedrag"
       },
-      "loadError": "De transfergeschiedenis kon nu niet worden geladen."
+      "loadError": "De historie kon nu niet worden geladen.",
+      "career": {
+        "title": "Loopbaan",
+        "now": "nu",
+        "freeAgent": "Vrije renner",
+        "retired": "Gestopt",
+        "via": {
+          "academy": "Academie",
+          "auction": "Veiling",
+          "transfer": "Transfer",
+          "swap": "Ruil",
+          "signing": "Getekend als vrije renner",
+          "release": "Vrijgegeven",
+          "sanction": "Vrijgegeven na een overtreding van Financial Fair Play",
+          "retirement": "Gestopt",
+          "origin": "Kwam voor het begin van de historie"
+        }
+      },
+      "chip": {
+        "academy": "Academie",
+        "promotion": "Gepromoveerd",
+        "release": "Vrijgegeven",
+        "sanction": "Vrijgegeven",
+        "retirement": "Gestopt",
+        "signing": "Getekend"
+      },
+      "event": {
+        "academy": {
+          "intake": "haalde hem uit de eigen jeugdinstroom",
+          "pull": "koos hem voor de eigen academie",
+          "board_gift": "kreeg hem voor de academie cadeau van het bestuur"
+        },
+        "promotion": "promoveerde hem van het {from} naar het {to}",
+        "promotionGeneric": "promoveerde hem uit de academie",
+        "squad": {
+          "junior": "juniorenteam",
+          "u23": "U23-team",
+          "senior": "seniorenteam"
+        },
+        "releaseBefore": "Verliet",
+        "releaseAfter": "als vrije renner",
+        "sanctionBefore": "Vrijgegeven:",
+        "sanctionAfter": "overtrad de regels van Financial Fair Play",
+        "retirementBefore": "Stopte met koersen bij",
+        "signing": "tekende hem als vrije renner"
+      },
+      "freeAgentsSeller": "Vrije renners"
     },
     "results": {
       "totalsTitle": "Seizoenstotalen",

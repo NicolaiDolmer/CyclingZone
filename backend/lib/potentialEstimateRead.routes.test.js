@@ -98,6 +98,12 @@ function context(supabase, extra = {}) {
     PEAK_AGE: 28,
     loadScoutState: async () => ({ state: { maxLevel: 3, levels: { scouted: 2 } } }),
     loadScout: async () => ({ isDefault: false, name: "Scout A", tier: 3, overall: 70, hiredAt: null }),
+    // #3854 A2: kontakten slukket i disse tests → holdets stærkeste for alle ryttere.
+    loadReportScout: async () => ({ isDefault: false, name: "Scout A", tier: 3, overall: 70, hiredAt: null }),
+    loadReportScoutsForRiders: async () => {
+      const fallback = { isDefault: false, name: "Scout A", tier: 3, overall: 70, hiredAt: null };
+      return { fallback, scoutFor: () => fallback };
+    },
     getActiveSeasonNumber: async () => 4,
     resolveScoutBandSeasonNumber: async () => 4,
     ageForSeason: () => 23,

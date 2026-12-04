@@ -41,7 +41,7 @@
     "filters": {
       "tab": "Filtros guardados",
       "headline": "Usa esta búsqueda otra vez con un clic",
-      "body": "Ponle nombre a una búsqueda en la base de datos de corredores y recupérala cuando la necesites. Hasta {max} filtros, guardados en este navegador.",
+      "body": "Ponle nombre a una búsqueda y recupérala en la base de datos de ciclistas, en las subastas y en el mercado de traspasos. Hasta {max} filtros, guardados en tu cuenta en todos tus dispositivos.",
       "sampleCaption": "Filtros de ejemplo",
       "examples": {
         "youngClimbers": "Escaladores jóvenes",
@@ -77,13 +77,17 @@
     "saveConfirm": "Guardar",
     "cancel": "Cancelar",
     "remove": "Quitar",
-    "empty": "Aún no hay filtros guardados.",
-    "note": "Usa esta búsqueda otra vez con un clic.",
-    "cta": "Guardar filtros con Pro",
     "removeNamed": "Quitar {name}",
     "duplicate": "Ya tienes un filtro con ese nombre.",
     "limit": "Has guardado {max} filtros, el máximo. Quita uno para guardar uno nuevo.",
     "statusError": "No pude comprobar tu estado Pro, así que los filtros guardados quedan ocultos por ahora.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "savedOnAccount": "Guardado en tu cuenta",
+    "lockedChip": "Filtros guardados",
+    "upsellSheet": "Con Pro puedes guardar filtros y volver a usarlos con un toque.",
+    "seePro": "Ver Pro",
+    "notNow": "Ahora no",
+    "saveFailed": "No pude guardar el filtro. Inténtalo de nuevo.",
+    "leftover": "{count, plural, one {1 filtro de este dispositivo no cabía.} other {# filtros de este dispositivo no cabían.}} Puedes guardar {max}. Elimina uno para hacer sitio."
   }
 }

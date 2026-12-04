@@ -275,7 +275,53 @@
         "event": "Événement",
         "amount": "Montant"
       },
-      "loadError": "Impossible de charger l'historique des transferts pour le moment."
+      "loadError": "Impossible de charger l'historique pour le moment.",
+      "career": {
+        "title": "Parcours",
+        "now": "aujourd'hui",
+        "freeAgent": "Agent libre",
+        "retired": "Retraité",
+        "via": {
+          "academy": "Académie",
+          "auction": "Enchère",
+          "transfer": "Transfert",
+          "swap": "Échange",
+          "signing": "Recruté comme agent libre",
+          "release": "Libéré",
+          "sanction": "Libéré après une infraction au Financial Fair Play",
+          "retirement": "Retraité",
+          "origin": "Arrivé avant le début de l'historique"
+        }
+      },
+      "chip": {
+        "academy": "Académie",
+        "promotion": "Promu",
+        "release": "Libéré",
+        "sanction": "Libéré",
+        "retirement": "Retraité",
+        "signing": "Recruté"
+      },
+      "event": {
+        "academy": {
+          "intake": "l'a recruté via son centre de formation",
+          "pull": "l'a choisi pour son académie",
+          "board_gift": "l'a reçu pour son académie en cadeau du conseil"
+        },
+        "promotion": "l'a promu de son {from} à son {to}",
+        "promotionGeneric": "l'a promu depuis l'académie",
+        "squad": {
+          "junior": "équipe junior",
+          "u23": "équipe U23",
+          "senior": "équipe senior"
+        },
+        "releaseBefore": "A quitté",
+        "releaseAfter": "comme agent libre",
+        "sanctionBefore": "Libéré :",
+        "sanctionAfter": "a enfreint les règles du Financial Fair Play",
+        "retirementBefore": "A pris sa retraite chez",
+        "signing": "l'a recruté comme agent libre"
+      },
+      "freeAgentsSeller": "Agents libres"
     },
     "results": {
       "totalsTitle": "Totaux de la saison",

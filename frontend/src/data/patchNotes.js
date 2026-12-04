@@ -1,5 +1,126 @@
 export const PATCHES = [
 {
+  "version": "7.580",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "interface",
+      "en": {
+        "title": "Open a rider in a new tab",
+        "body": "The right-click menu on a rider now starts with Open in new tab. Ctrl or Cmd click and middle click on a menu option open it in a new tab too."
+      },
+      "da": {
+        "title": "Åbn en rytter i ny fane",
+        "body": "Højreklik-menuen på en rytter starter nu med Åbn i ny fane. Ctrl- eller Cmd-klik og midterklik på et menupunkt åbner det også i en ny fane."
+      },
+      "refs": [
+        9029
+      ]
+    }
+  ]
+},
+{
+  "version": "7.579",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider database",
+      "area": "interface",
+      "en": {
+        "title": "Saved filters follow your account",
+        "body": "Pro: your saved filters are now stored on your account, so the same list shows on your phone, your computer and any browser. They sit in a row above the rider list, and one tap applies a filter. Filters you saved in this browser move over by themselves the first time. You can save up to 10."
+      },
+      "da": {
+        "title": "Gemte filtre følger din konto",
+        "body": "Pro: dine gemte filtre ligger nu på din konto, så den samme liste vises på telefon, computer og i enhver browser. De står i en række over rytterlisten, og ét tryk bruger et filter. Filtre, du har gemt i denne browser, flytter selv over første gang. Du kan gemme op til 10."
+      },
+      "refs": [
+        9116
+      ]
+    }
+  ]
+},
+{
+  "version": "7.578",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Scout capacity explained when you hire",
+        "body": "The hiring dialog for talent scouts now says how many scouting jobs can run at once: 1, or 2 when your best scout has a rating of 80 or more. Before, this was only shown in the Scouting central. Staff dialogs also have a plainer title, such as \"Staff · scouting network\"."
+      },
+      "da": {
+        "title": "Spejderens kapacitet står ved ansættelsen",
+        "body": "Ansættelsen af talentspejdere fortæller nu, hvor mange opgaver der kan køre ad gangen: 1, eller 2 når din bedste spejder har en rating på 80 eller mere. Før stod det kun i Scouting-centralen. Stabsdialogerne har også fået en roligere overskrift, fx \"Stab · spejdernetværk\"."
+      },
+      "refs": [
+        3854,
+        9119
+      ]
+    }
+  ]
+},
+{
+  "version": "7.577",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider profile",
+      "area": "interface",
+      "en": {
+        "title": "A rider's whole career on the History tab",
+        "body": "The History tab on a rider now starts with his career path: every team he has ridden for, when and how he got there. New rows show his first team when he came through an academy (with the signing fee), academy promotions, releases, retirement and free agent signings. A youth rider who never moved no longer shows an empty history. Riders taken from teams that broke the Financial Fair Play rules say so. Fixed: a rider bought at auction as a free agent showed the seller as Unknown."
+      },
+      "da": {
+        "title": "Hele rytterens karriere på fanen Historik",
+        "body": "Fanen Historik på en rytter starter nu med hans karrierevej: hvert hold, han har kørt for, hvornår og hvordan han kom dertil. Nye rækker viser hans første hold, når han kom fra et akademi (med signeringsgebyret), oprykninger i akademiet, frigivelser, karrierestop og kontrakter som fri agent. En ungdomsrytter, der aldrig har skiftet hold, står ikke længere med en tom historik. Ryttere, der blev taget fra hold, som brød reglerne for Financial Fair Play, siger det. Rettet: en rytter købt på auktion som fri agent viste sælgeren som Ukendt."
+      },
+      "refs": [
+        9117
+      ]
+    }
+  ]
+},
+{
+  "version": "7.576",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Scouting costs show CZ$",
+        "body": "The travel cost of a scouting mission and the cost on the Send scout button now show CZ$. The button that starts a mission is now called Send scout too, the same as on the rider profile."
+      },
+      "da": {
+        "title": "Spejderudgifter viser CZ$",
+        "body": "Rejseudgiften for en spejdermission og prisen på knappen Send spejder viser nu CZ$. Knappen, der starter en mission, hedder nu også Send spejder, ligesom på rytterprofilen."
+      },
+      "refs": [
+        9119
+      ]
+    }
+  ]
+},
+{
   "version": "7.575",
   "date": "2026-12-04",
   "changes": [

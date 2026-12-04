@@ -482,7 +482,7 @@
   },
   "src/components/AuctionBidWarModal.jsx": {
     "TS2739": 1,
-    "TS2741": 2
+    "TS2741": 1
   },
   "src/components/AuctionsSidebarFeed.jsx": {
     "TS2739": 1
@@ -511,7 +511,7 @@
   },
   "src/components/FeedbackModal.jsx": {
     "TS2345": 5,
-    "TS2739": 2,
+    "TS2739": 1,
     "TS2741": 1
   },
   "src/components/FinanceForecastCard.jsx": {
@@ -708,7 +708,7 @@
     "TS2339": 1,
     "TS2345": 3,
     "TS2739": 16,
-    "TS2741": 7
+    "TS2741": 3
   },
   "src/components/admin/sections/BalanceDriftWatchSection.jsx": {
     "TS18046": 1,
@@ -772,14 +772,10 @@
   "src/components/forum/forumCategories.test.js": {
     "TS2322": 3
   },
-  "src/components/klub/ConfirmModal.jsx": {
-    "TS2739": 1
-  },
   "src/components/klub/StaffPanel.jsx": {
     "TS2322": 1,
     "TS2339": 12,
-    "TS2345": 3,
-    "TS2739": 1
+    "TS2345": 3
   },
   "src/components/landing/LaunchWaitlistForm.jsx": {
     "TS18047": 1,
@@ -789,8 +785,7 @@
   "src/components/messages/MessageManagerButton.jsx": {
     "TS18046": 1,
     "TS2339": 2,
-    "TS2345": 1,
-    "TS2739": 1
+    "TS2345": 1
   },
   "src/components/messages/MessagesPanel.jsx": {
     "TS18046": 8,
@@ -799,7 +794,6 @@
     "TS2339": 29,
     "TS2345": 9,
     "TS2698": 1,
-    "TS2739": 1,
     "TS2741": 3
   },
   "src/components/notifications/supersededUnread.test.js": {
@@ -919,8 +913,7 @@
     "TS2322": 2
   },
   "src/components/race/TimelineFilmPlayer.jsx": {
-    "TS2322": 1,
-    "TS2739": 1
+    "TS2322": 1
   },
   "src/components/race/WorldCatalog.jsx": {
     "TS2339": 1
@@ -931,9 +924,6 @@
   "src/components/racehub/AvailableRidersPool.jsx": {
     "TS2322": 1,
     "TS2339": 1
-  },
-  "src/components/racehub/ClearAllDialog.jsx": {
-    "TS2741": 1
   },
   "src/components/racehub/DivisionStartLists.jsx": {
     "TS2322": 1,
@@ -1012,10 +1002,6 @@
   "src/components/rider/profile/RiderDevelopmentTab.jsx": {
     "TS2345": 1
   },
-  "src/components/rider/profile/RiderHistoryTab.jsx": {
-    "TS2345": 1,
-    "TS2741": 1
-  },
   "src/components/rider/profile/RiderInterestTab.jsx": {
     "TS2339": 3,
     "TS2345": 1,
@@ -1075,8 +1061,7 @@
   "src/components/training/FocusPanel.jsx": {
     "TS2339": 4,
     "TS2353": 1,
-    "TS2559": 2,
-    "TS2741": 1
+    "TS2559": 2
   },
   "src/components/training/TrainingHistory.jsx": {
     "TS2322": 1,
@@ -1096,10 +1081,6 @@
   },
   "src/components/ui/Link.jsx": {
     "TS2322": 1
-  },
-  "src/components/ui/Modal.jsx": {
-    "TS2322": 1,
-    "TS2339": 9
   },
   "src/components/ui/Section.jsx": {
     "TS2322": 2
@@ -1650,12 +1631,6 @@
   "src/lib/riderAge.test.js": {
     "TS18047": 1
   },
-  "src/lib/riderHistoryTable.js": {
-    "TS2339": 1
-  },
-  "src/lib/riderHistoryTable.test.js": {
-    "TS2322": 9
-  },
   "src/lib/riderNameSearch.js": {
     "TS2339": 1
   },
@@ -2113,7 +2088,6 @@
     "TS2339": 15,
     "TS2345": 12,
     "TS2353": 2,
-    "TS2739": 3,
     "TS2741": 12
   },
   "src/pages/BoardroomPreviewPage.jsx": {
@@ -2125,7 +2099,6 @@
     "TS2345": 2,
     "TS2349": 1,
     "TS2353": 2,
-    "TS2739": 1,
     "TS2741": 3
   },
   "src/pages/DashboardPage.jsx": {
@@ -2151,7 +2124,7 @@
     "TS2339": 3,
     "TS2345": 5,
     "TS2698": 2,
-    "TS2739": 5,
+    "TS2739": 4,
     "TS2741": 2
   },
   "src/pages/ForumPostPage.jsx": {
@@ -2160,7 +2133,7 @@
     "TS2339": 11,
     "TS2345": 7,
     "TS2353": 4,
-    "TS2739": 5,
+    "TS2739": 3,
     "TS2741": 1,
     "TS2769": 9
   },
@@ -2190,9 +2163,9 @@
     "TS2741": 1
   },
   "src/pages/KitchenSinkPage.jsx": {
-    "TS2322": 12,
+    "TS2322": 11,
     "TS2739": 2,
-    "TS2741": 34,
+    "TS2741": 33,
     "TS2786": 1
   },
   "src/pages/KlubPage.jsx": {
@@ -2331,7 +2304,7 @@
   "src/pages/RidersPage.jsx": {
     "TS18046": 1,
     "TS2322": 7,
-    "TS2339": 4,
+    "TS2339": 3,
     "TS2345": 8,
     "TS2739": 1,
     "TS2741": 2
@@ -2434,7 +2407,7 @@
     "TS2339": 95,
     "TS2345": 9,
     "TS2353": 13,
-    "TS2739": 4,
+    "TS2739": 3,
     "TS2741": 2
   },
   "src/pages/TransfersPage.jsx": {
@@ -2478,7 +2451,6 @@
     "TS2339": 4,
     "TS2345": 1,
     "TS2698": 2,
-    "TS2739": 1,
     "TS2741": 4
   },
   "src/pages/admin/AdminForumTab.jsx": {
