@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.580",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "interface",
+      "en": {
+        "title": "Open a rider in a new tab",
+        "body": "The right-click menu on a rider now starts with Open in new tab. Ctrl or Cmd click and middle click on a menu option open it in a new tab too."
+      },
+      "da": {
+        "title": "Åbn en rytter i ny fane",
+        "body": "Højreklik-menuen på en rytter starter nu med Åbn i ny fane. Ctrl- eller Cmd-klik og midterklik på et menupunkt åbner det også i en ny fane."
+      },
+      "refs": [
+        9029
+      ]
+    }
+  ]
+},
+{
   "version": "7.579",
   "date": "2026-12-04",
   "changes": [
