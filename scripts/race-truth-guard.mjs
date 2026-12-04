@@ -34,6 +34,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { postOwnerDigest, summarizePayload } from "../backend/lib/ownerAlertRouting.js";
+import { getOpsMention, withOpsMention } from "../backend/lib/opsWebhook.js";
 import { RULES, checkStage, publicFinding, summarize } from "./lib/race-truth-rules.mjs";
 
 export const DEFAULT_LOOKBACK_HOURS = 36;
@@ -311,7 +312,8 @@ export async function run({
     // og fundet pinger ejeren. Uden webhook samles fundet i digest-issuet til sessionsstart.
     const webhook = String(env.DISCORD_OPS_WEBHOOK_URL ?? "").trim();
     if (webhook) {
-      const ok = await postJson(fetchFn, webhook, buildDiscordPayload(findings, { runUrl, issueUrl }));
+      // #9066 review-note A: @mention, saa fundet er et ægte ping til ejeren (som db-watchdog).
+      const ok = await postJson(fetchFn, webhook, withOpsMention(buildDiscordPayload(findings, { runUrl, issueUrl }), getOpsMention()));
       log(ok ? "Besked sendt til #ops" : "Besked til #ops FEJLEDE");
       if (!ok) warn("Sandhedsvagten kunne ikke sende til #ops.");
       reported = reported || ok;

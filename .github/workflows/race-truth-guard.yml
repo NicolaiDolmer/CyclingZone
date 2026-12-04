@@ -115,6 +115,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           DISCORD_OPS_WEBHOOK_URL: ${{ secrets.DISCORD_OPS_WEBHOOK_URL }}
+          DISCORD_OPS_MENTION: ${{ secrets.DISCORD_OPS_MENTION }}
           RACE_TRUTH_TRACKING_ISSUE: ${{ vars.RACE_TRUTH_TRACKING_ISSUE }}
           RACE_TRUTH_LOOKBACK_HOURS: ${{ github.event.inputs.lookback_hours }}
           RACE_TRUTH_DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '' }}
