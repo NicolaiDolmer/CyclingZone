@@ -193,3 +193,14 @@ test("tabellen mangler (deploy før migration): available false", async () => {
   assert.deepEqual(await listSavedFilters(missing, USER), { available: false, filters: [] });
   assert.deepEqual(await importSavedFilters(missing, USER, [{ client_id: "f", name: "x", filters: {} }]), { available: false, results: [] });
 });
+
+test("#9139: dublet-navnet \"X (2)\" skærer aldrig et emoji over", async (t) => {
+  const supabase = supabaseOver(await freshDb(t));
+  const name = `${"a".repeat(45)}\u{1F6B4}bcd`;
+  await createSavedFilter(supabase, USER, { name, filters: { u23: true } });
+  const out = await importSavedFilters(supabase, USER, [{ client_id: "f-emoji", name, filters: { u25: true } }]);
+  const [r] = out.results;
+  assert.equal(r.status, "imported", JSON.stringify(out.results));
+  assert.equal(r.name, `${"a".repeat(45)} (2)`);
+  assert.ok(r.name.isWellFormed());
+});

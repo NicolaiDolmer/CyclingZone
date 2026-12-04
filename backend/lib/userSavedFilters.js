@@ -147,11 +147,14 @@ function sameFilters(a, b) {
  */
 export function legacyImportName(name) {
   const trimmed = normalizeName(name);
-  if (trimmed.length <= NAME_MAX_LENGTH) return trimmed;
-  let cut = trimmed.slice(0, NAME_MAX_LENGTH);
-  // Et tegn uden for BMP (fx emoji) må ikke skæres over: en halv surrogat kan ikke gemmes.
-  if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
-  return cut.trimEnd();
+  return trimmed.length <= NAME_MAX_LENGTH ? trimmed : cutName(trimmed, NAME_MAX_LENGTH).trimEnd();
+}
+
+/** Skærer til højst max UTF-16-enheder uden at dele et tegn uden for BMP (fx emoji). */
+export function cutName(s, max) {
+  const cut = s.slice(0, max);
+  // En halv surrogat er ugyldig Unicode og kan ikke gemmes.
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
 }
 
 /** client_id'er der allerede ligger på kontoen (null = tabellen mangler). */
@@ -202,7 +205,7 @@ export async function importSavedFilters(supabase, userId, items) {
     }
     let outcome = null;
     for (let n = 1; n <= 9; n += 1) {
-      const candidate = n === 1 ? name : `${name.slice(0, NAME_MAX_LENGTH - 4)} (${n})`;
+      const candidate = n === 1 ? name : `${cutName(name, NAME_MAX_LENGTH - 4)} (${n})`;
       if (existing.some((f) => f.name.toLowerCase() === candidate.toLowerCase())) continue;
       const res = await createSavedFilter(supabase, userId, { name: candidate, filters, clientId });
       if (res.status === "duplicate_name") continue; // en anden enhed tog navnet imens
