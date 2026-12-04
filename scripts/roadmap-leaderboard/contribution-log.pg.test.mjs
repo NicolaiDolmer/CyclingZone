@@ -14,7 +14,22 @@ const { PGlite } = await import(pgliteUrl);
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 const PLAYER_IDEAS = read("../../database/2026-12-03-6923-player-ideas.sql");
 const PROD_TRIGGERS = read("./prod-roadmap-triggers.sql");
-const MIGRATION = read("../../database/2026-12-04-9108-roadmap-contribution-log.sql");
+// Styret ur (AGENTS 16): migrationens eneste tidskilder, roadmap_contrib.clock() og today(), faar en
+// testkrop. Hvert clock()-kald gaar praecis et sekund frem fra et fast tidspunkt; today() er en fast dato,
+// som kun testen flytter. Ingen del af testen laeser vaeguret.
+const withTestClock = (sql) => {
+  const swaps = [
+    ["$$ SELECT clock_timestamp() $$", "$$ UPDATE test_clock.now SET t = t + interval '1 second' RETURNING t $$"],
+    ["$$ SELECT current_date $$", "$$ SELECT d FROM test_clock.now $$"],
+  ];
+  for (const [from, to] of swaps) {
+    assert.equal(sql.split(from).length, 2, `migrationen skal have netop eet ${from}`);
+    sql = sql.replace(from, () => to);
+  }
+  assert.doesNotMatch(sql, /clock_timestamp|current_date|now\(\)/, "migrationen maa kun faa tid via clock()/today()");
+  return sql;
+};
+const MIGRATION = withTestClock(read("../../database/2026-12-04-9108-roadmap-contribution-log.sql"));
 const CONTRACT = MIGRATION + read("../../database/proposals/roadmap-leaderboard/readers.sql");
 
 // Syntetiske managere. Kun disse kunstige navne findes i testen.
@@ -58,6 +73,9 @@ async function setup() {
   // Prod er PG17; koer med CZ_PGLITE17 for det autoritative bevis. Backendens PGlite (PG18) accepteres som roeg-test.
   assert.ok(Math.floor(Number(version) / 10000) >= 17, `PostgreSQL 17+ kraeves, fik ${version}`);
   await db.exec(SHIM);
+  await db.exec(`CREATE SCHEMA test_clock;
+    CREATE TABLE test_clock.now(t timestamptz NOT NULL, d date NOT NULL);
+    INSERT INTO test_clock.now VALUES ('2026-11-15 12:00:00+00', '2026-11-15');`);
   await db.exec(PROD_TRIGGERS); // prods egne roadmap-triggere (flagsynk, publish_on_beta, planvagt)
   for (const [k, id] of Object.entries(U)) {
     await db.query("INSERT INTO auth.users VALUES ($1)", [id]);
@@ -85,8 +103,9 @@ const vote = (db, who, item, idea, importance) => db.query(
    ON CONFLICT (user_id,item_id) DO UPDATE SET idea_score=EXCLUDED.idea_score, importance_score=EXCLUDED.importance_score, updated_at='1999-01-01'`,
   [item, U[who], idea, importance]);
 const byName = (rows) => Object.fromEntries(rows.map(r => [r.handle, [r.rated, r.shipped, r.strong, r.authored]]));
-const nextSeason = (db, n) => db.exec(`UPDATE public.seasons SET status='completed' WHERE status='active';
-  INSERT INTO public.seasons(number,status,start_date) VALUES (${n},'active',current_date);`);
+const nextSeason = (db, n) => db.exec(`UPDATE test_clock.now SET d = d + 14, t = t + interval '14 days';
+  UPDATE public.seasons SET status='completed' WHERE status='active';
+  INSERT INTO public.seasons(number,status,start_date) SELECT ${n},'active',d FROM test_clock.now;`);
 
 async function submitAndOpen(db, who, title, publicName = false) {
   const request_id = crypto.randomUUID();
@@ -168,7 +187,7 @@ test("rangliste paa #9051-kontrakten: fire taellere, saesoner, historik og live-
     "Bo Breakaway": [2, 0, 0, 0], "Cy Climber": [1, 0, 0, 0], "Di Domestique": [1, 0, 0, 0] });
 
   // L2 markeres leveret, mens flaget er slukket (beta): ingen levering endnu.
-  await db.exec(`UPDATE public.roadmap_items SET status='shipped', shipped_at=now() WHERE id='${L2}'`);
+  await db.exec(`UPDATE public.roadmap_items SET status='shipped', shipped_at='2026-11-20 09:00:00+00' WHERE id='${L2}'`);
   assert.equal(await realLaunches(), 0);
 
   // Bekraeftet spiller-live via #9051.
@@ -201,7 +220,7 @@ test("rangliste paa #9051-kontrakten: fire taellere, saesoner, historik og live-
   // Saesonskifte. Flaget taendes: L2 leveres i saeson 8. L1 leveres i saeson 8 uden flag.
   await nextSeason(db, 8);
   await db.exec(`UPDATE public.app_config SET value='"on"' WHERE key='feat_l2'`);
-  await db.exec(`UPDATE public.roadmap_items SET status='shipped', shipped_at=now() WHERE id='${L1}'`);
+  await db.exec(`UPDATE public.roadmap_items SET status='shipped', shipped_at='2026-12-02 09:00:00+00' WHERE id='${L1}'`);
   // Gen-udgivelse bevarer foerste levering.
   await db.exec(`UPDATE public.roadmap_items SET status='archived' WHERE id='${L1}'; UPDATE public.roadmap_items SET status='shipped' WHERE id='${L1}'`);
   assert.equal(await realLaunches(), 3);
@@ -243,6 +262,12 @@ test("rangliste paa #9051-kontrakten: fire taellere, saesoner, historik og live-
   // Saesonen sidder paa beviset, ikke paa "nu": spillerkortet blev leveret i 7, L1/L2 i 8.
   const seasonOf = Object.fromEntries((await launches()).map(l => [l.item_id, l.season]));
   assert.deepEqual([seasonOf[C], seasonOf[L1], seasonOf[L2]], [7, 8, 8]);
+
+  // Al bevistid kommer fra det styrede ur (fast start, et sekund pr. kald), aldrig fra vaeguret.
+  const times = (await db.query(`SELECT min(t) lo, max(t) hi FROM (
+    SELECT observed_at t FROM roadmap_contrib.vote_observation UNION ALL
+    SELECT live_at FROM roadmap_contrib.launch WHERE NOT pre_log) x`)).rows[0];
+  assert.ok(times.lo > new Date("2026-11-15T12:00:00Z") && times.hi < new Date("2026-12-31T00:00:00Z"), JSON.stringify(times));
 
   // Gen-koersel af migrationen efter logning tilfoejer ingen historik for stemmer, loggen allerede kender.
   const histBefore = (await db.query("SELECT count(*)::int n FROM roadmap_contrib.history_rating")).rows[0].n;
@@ -292,6 +317,15 @@ test("migrationen alene: ingen klient kan laese bevis eller kalde skemaets funkt
       await assert.rejects(as(db, who, () => db.query(sql)), /permission denied/, `${who ?? "anon"}: ${sql}`);
     }
   }
+  // Mellem to saesoner (ingen aktiv) krediteres den senest startede, styret af today().
+  const season = async () => (await db.query("SELECT roadmap_contrib.current_season() s")).rows[0].s;
+  assert.equal(await season(), 7);
+  await db.exec(`UPDATE public.seasons SET status='completed' WHERE number=7;
+    INSERT INTO public.seasons(number,status,start_date) VALUES (8,'upcoming','2026-12-01');`);
+  assert.equal(await season(), 7);
+  await db.exec("UPDATE test_clock.now SET d = '2026-12-02'");
+  assert.equal(await season(), 8);
+
   // Funktionerne har ingen PUBLIC EXECUTE, ogsaa uden skema-adgang.
   const exec = (await db.query(`SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'roadmap_contrib' AND (has_function_privilege('authenticated', p.oid, 'EXECUTE')
@@ -331,4 +365,10 @@ test("privatliv (accepteret af ejer 4/12, #9108): aendrede totaler kan afsloere 
   // Samme mekanisme afsloerer, hvem der stod paa 5-6 (rå stemmeniveau) og hvem der bedoemte idéen.
   assert.deepEqual(strongDelta, ["Di Domestique", "Hal Hilltop"], "FUND: hoeje stemmer er udledelige");
   assert.deepEqual(shippedDelta, ["Di Domestique", "Fi Flahute", "Gus Gruppetto", "Hal Hilltop"]);
+
+  // Managernavne er ikke unikke: to managere med samme navn faar hver sin raekke med egne tal.
+  await db.query("UPDATE public.teams SET manager_name=$1 WHERE user_id=$2", [NAME.di, U.fi]);
+  const twins = (await tallies(db, "eve", "all")).filter(r => r.handle === NAME.di)
+    .map(r => [r.rated, r.shipped, r.strong, r.authored]).sort();
+  assert.deepEqual(twins, [after["Di Domestique"], after["Fi Flahute"]].sort());
 });

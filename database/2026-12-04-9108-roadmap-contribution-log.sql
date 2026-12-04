@@ -22,6 +22,13 @@ SET LOCAL lock_timeout = '5s';
 CREATE SCHEMA IF NOT EXISTS roadmap_contrib;
 REVOKE ALL ON SCHEMA roadmap_contrib FROM PUBLIC, anon, authenticated;
 
+-- Al tid i loggen kommer herfra (AGENTS 16: tid injiceres). Testen erstatter de to funktioner
+-- med et styret ur; i prod er de servertid.
+CREATE OR REPLACE FUNCTION roadmap_contrib.clock()
+RETURNS timestamptz LANGUAGE sql VOLATILE SET search_path = '' AS $$ SELECT clock_timestamp() $$;
+CREATE OR REPLACE FUNCTION roadmap_contrib.today()
+RETURNS date LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT current_date $$;
+
 -- Kanonisk saeson: den ene seasons-raekke med status='active' (samme regel som resten af spillet).
 -- Mellem to saesoner (ingen aktiv) bruges den senest startede: bedoemmelser og leveringer i pausen
 -- krediteres den afsluttede saeson, ikke den kommende.
@@ -29,14 +36,14 @@ CREATE OR REPLACE FUNCTION roadmap_contrib.current_season()
 RETURNS integer LANGUAGE sql STABLE SET search_path = '' AS $$
   SELECT coalesce(
     (SELECT s.number FROM public.seasons s WHERE s.status = 'active' ORDER BY s.number DESC LIMIT 1),
-    (SELECT s.number FROM public.seasons s WHERE s.start_date <= current_date ORDER BY s.number DESC LIMIT 1))
+    (SELECT s.number FROM public.seasons s WHERE s.start_date <= roadmap_contrib.today() ORDER BY s.number DESC LIMIT 1))
 $$;
 
 CREATE TABLE IF NOT EXISTS roadmap_contrib.vote_observation (
   id bigserial PRIMARY KEY,
   item_id uuid NOT NULL,
   user_id uuid NOT NULL,
-  observed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  observed_at timestamptz NOT NULL DEFAULT roadmap_contrib.clock(),
   season integer,
   idea_score smallint CHECK (idea_score BETWEEN 1 AND 6),
   importance_score smallint CHECK (importance_score BETWEEN 1 AND 6)
@@ -47,7 +54,7 @@ CREATE INDEX IF NOT EXISTS vote_observation_user ON roadmap_contrib.vote_observa
 -- Talbedoemmelser, der fandtes ved udrulning. Servertid = udrulningen. Ingen saeson.
 CREATE TABLE IF NOT EXISTS roadmap_contrib.history_rating (
   item_id uuid NOT NULL, user_id uuid NOT NULL,
-  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  recorded_at timestamptz NOT NULL DEFAULT roadmap_contrib.clock(),
   PRIMARY KEY (item_id, user_id)
 );
 
@@ -104,14 +111,20 @@ END $$;
 -- 1. Hver stemmeaendring logges med servertid og aktiv saeson. Sletning = tilbagetraekning.
 CREATE OR REPLACE FUNCTION roadmap_contrib.observe_vote()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE prev_lock text := current_setting('lock_timeout');
 BEGIN
+  -- Kort ventetid paa begge skrivestier: en laast logtabel maa ikke ende i statement_timeout,
+  -- som WHEN OTHERS ikke fanger, og som ville vaelte spillerens stemme.
   IF TG_OP = 'DELETE' THEN
     -- Kontosletning (cascade): ingen ny raekke for en konto, der er ved at forsvinde.
     IF current_setting('roadmap_contrib.erasing', true) = 'on' THEN RETURN OLD; END IF;
     BEGIN
-      IF NOT EXISTS (SELECT FROM public.users u WHERE u.id = OLD.user_id) THEN RETURN OLD; END IF;
-      INSERT INTO roadmap_contrib.vote_observation(item_id,user_id,season)
-        VALUES (OLD.item_id, OLD.user_id, roadmap_contrib.current_season());
+      PERFORM set_config('lock_timeout', '200ms', true);
+      IF EXISTS (SELECT FROM public.users u WHERE u.id = OLD.user_id) THEN
+        INSERT INTO roadmap_contrib.vote_observation(item_id,user_id,season)
+          VALUES (OLD.item_id, OLD.user_id, roadmap_contrib.current_season());
+      END IF;
+      PERFORM set_config('lock_timeout', prev_lock, true);
     EXCEPTION WHEN OTHERS THEN
       RAISE WARNING 'roadmap contributions: vote observation skipped (%)', SQLSTATE;
     END;
@@ -120,8 +133,10 @@ BEGIN
   IF TG_OP = 'UPDATE' AND NEW.idea_score IS NOT DISTINCT FROM OLD.idea_score
      AND NEW.importance_score IS NOT DISTINCT FROM OLD.importance_score THEN RETURN NEW; END IF;
   BEGIN
+    PERFORM set_config('lock_timeout', '200ms', true);
     INSERT INTO roadmap_contrib.vote_observation(item_id,user_id,season,idea_score,importance_score)
       VALUES (NEW.item_id, NEW.user_id, roadmap_contrib.current_season(), NEW.idea_score, NEW.importance_score);
+    PERFORM set_config('lock_timeout', prev_lock, true);
   EXCEPTION WHEN OTHERS THEN
     RAISE WARNING 'roadmap contributions: vote observation skipped (%)', SQLSTATE;
   END;
@@ -134,7 +149,7 @@ CREATE TRIGGER roadmap_contrib_observe AFTER INSERT OR UPDATE OR DELETE ON publi
 -- 2. Foerste spiller-live fryser snapshot, bevis og ophav i samme transaktion.
 CREATE OR REPLACE FUNCTION roadmap_contrib.capture_launch(p_item uuid)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
-DECLARE live timestamptz := clock_timestamp();
+DECLARE live timestamptz := roadmap_contrib.clock();
 BEGIN
   INSERT INTO roadmap_contrib.launch(item_id, live_at, season) VALUES (p_item, live, roadmap_contrib.current_season())
     ON CONFLICT (item_id) DO NOTHING;
@@ -251,7 +266,7 @@ CREATE TRIGGER roadmap_contrib_erase BEFORE DELETE ON public.users
 -- raekke: ingen kredit, og en senere redigering eller gen-udgivelse er ikke en foerste levering.
 -- Et kort med status 'shipped' bag et slukket flag har ikke vaeret hos spillerne; det krediteres ved flagflip.
 INSERT INTO roadmap_contrib.launch(item_id, live_at, season, pre_log)
-SELECT r.id, coalesce(r.shipped_at, clock_timestamp()), NULL, true FROM public.roadmap_items r
+SELECT r.id, coalesce(r.shipped_at, roadmap_contrib.clock()), NULL, true FROM public.roadmap_items r
 WHERE (r.status = 'shipped' AND r.approved AND r.category IS DISTINCT FROM 'growth' AND roadmap_contrib.flag_is_on(r.flag_key))
    OR (r.status <> 'shipped' AND r.shipped_at IS NOT NULL)
 ON CONFLICT DO NOTHING;

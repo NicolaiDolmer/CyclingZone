@@ -41,9 +41,10 @@ BEGIN
   FROM credits c JOIN names n ON n.user_id = c.user_id
   WHERE (chosen IS NULL OR (c.has_season AND c.season = chosen))
     AND n.name IS NOT NULL AND length(n.name) BETWEEN 1 AND 60 AND n.name !~ '[@<>[:cntrl:]]'
-  GROUP BY n.name
+  -- Pr. manager (user_id), ikke pr. navn: managernavne er ikke unikke.
+  GROUP BY n.user_id, n.name
   HAVING sum(c.rated) + sum(c.shipped) + sum(c.strong) + sum(c.authored) > 0
-  ORDER BY n.name COLLATE "C";
+  ORDER BY n.name COLLATE "C", n.user_id;
 END $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA roadmap_contrib FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.roadmap_contributions(text) FROM PUBLIC, anon, authenticated;
