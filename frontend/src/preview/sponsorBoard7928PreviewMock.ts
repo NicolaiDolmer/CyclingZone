@@ -25,6 +25,11 @@ export function sponsor7928PreviewActive(): boolean {
 const MODIFIER = 1.2;
 const CONTRACT_BASE = 150_000;
 const PAID = Math.round(CONTRACT_BASE * MODIFIER);
+// Sæsonens løbende sponsorpenge i SAMME tilstand som /api/sponsor/contract-mocken
+// (mockHandlers.js): etaper 1.350 + 1.350 + 450, underskrift 5.000, resultat
+// 11.500 + 3.500. Backend summerer samme fire typer (S2_SOURCE_REASON_CODES),
+// så Økonomi → Sponsor og prognosens S2-kolonne viser samme tal.
+const IN_SEASON_BONUS = 1_350 + 1_350 + 450 + 5_000 + 11_500 + 3_500;
 const SPONSOR_EFFECT = { seasonNumber: 2, contractBase: CONTRACT_BASE, paid: PAID, bonus: PAID - CONTRACT_BASE, pct: 20 };
 const TARGET = 200_000;
 
@@ -139,7 +144,7 @@ function transform(pathname: string, body: Json | null): unknown {
     return {
       ...body,
       season: { ...(body.season ?? {}), current_number: 2, next_number: 3 },
-      s2: body.s2 ? { ...body.s2, sponsor_season_start: PAID, sponsor_board_effect: SPONSOR_EFFECT } : body.s2,
+      s2: body.s2 ? { ...body.s2, sponsor_season_start: PAID, sponsor_in_season_bonus: IN_SEASON_BONUS, sponsor_board_effect: SPONSOR_EFFECT } : body.s2,
     };
   }
   return undefined;
