@@ -101,3 +101,30 @@ for (const rel of KIT) {
     }
   });
 }
+
+// #9156: det sidst kendte svar bruges, til stadierne er hentet, så menuen ikke hopper.
+test("cachen husker svaret og taaler et lager der kaster", async () => {
+  const { readCachedSentenceCase, writeCachedSentenceCase, SENTENCE_CASE_CACHE_KEY } = await import("./sentenceCaseFlag.ts");
+  const mem = new Map<string, string>();
+  const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); } };
+  assert.equal(readCachedSentenceCase(storage), false);
+  writeCachedSentenceCase(true, storage);
+  assert.equal(mem.get(SENTENCE_CASE_CACHE_KEY), "1");
+  assert.equal(readCachedSentenceCase(storage), true);
+  writeCachedSentenceCase(false, storage);
+  assert.equal(readCachedSentenceCase(storage), false);
+  const broken = { getItem: () => { throw new Error("blokeret"); }, setItem: () => { throw new Error("blokeret"); } };
+  assert.equal(readCachedSentenceCase(broken), false);
+  assert.doesNotThrow(() => writeCachedSentenceCase(true, broken));
+  assert.equal(readCachedSentenceCase(null), false);
+});
+
+test("hentede stadier afgoer; foer hentning gaelder enhedens sidste svar", async () => {
+  const { resolveSentenceCase } = await import("./sentenceCaseFlag.ts");
+  assert.equal(resolveSentenceCase(null, true), true);
+  assert.equal(resolveSentenceCase(null, false), false);
+  assert.equal(resolveSentenceCase({ sentence_case_8725: "beta" }, false), true);
+  assert.equal(resolveSentenceCase({ sentence_case_8725: "off" }, true), false);
+  assert.equal(resolveSentenceCase({ board_mandate_model_enabled: "on" }, true), false, "fail-safe: svar uden noeglen = off");
+  assert.equal(resolveSentenceCase({}, true), true, "fejlet hentning (tomt svar) aendrer ikke det huskede");
+});
