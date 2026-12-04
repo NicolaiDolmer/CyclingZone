@@ -19,9 +19,11 @@ test("#4570-afstemning: kort-titlen bruger vision.titleKey (backend-leveret narr
   assert.match(source, /: t\("boardroom\.vision\.cardTitle"\);/, "uden titleKey falder titlen til den generiske 'Club vision'");
 });
 
-test("#4557/#5633 vision: meta-linjen viser planens længde i sæsoner (visionSpan), ikke fiktive kalenderår", () => {
-  assert.match(source, /const \{ seasons \} = visionSpan\(vision\);/);
-  assert.match(source, /t\("boardroom\.vision\.meta", \{ seasons \}\)/);
+test("#7928 F6 vision: overskriften viser saesonspaendet, afsluttede saesoner som én linje", () => {
+  assert.match(source, /buildVisionTimeline\(vision\)/);
+  assert.match(source, /t\("boardroom\.vision\.metaRange", \{ start: span\.start, end: span\.end \}\)/);
+  assert.match(source, /data-testid="vision-completed"/);
+  assert.match(source, /aria-expanded=\{open\}/);
 });
 
 test("#4557 vision: milepæl-status styrer prikken (current/achieved/missed/upcoming), aldrig en hardcoded farve", () => {
@@ -31,7 +33,7 @@ test("#4557 vision: milepæl-status styrer prikken (current/achieved/missed/upco
 });
 
 test("#6990/#6991 vision: én sætning pr. milepæl, fremdrift 'x af y' og link til Hjælp i stedet for den lange forklaring", () => {
-  assert.match(source, /t\("boardroom\.vision\.countsAt", \{ season: m\.seasonNumber \}\)/);
+  assert.match(source, /t\("boardroom\.vision\.mustHold", \{ season: m\.seasonNumber \}\)/);
   assert.doesNotMatch(source, /countsAtCurrent/);
   assert.doesNotMatch(source, /boardroom\.vision\.explainer/);
   assert.match(source, /t\("boardroom\.vision\.milestoneProgress", \{ current: m\.progress\.current, target: m\.progress\.target \}\)/);

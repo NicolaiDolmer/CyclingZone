@@ -337,6 +337,16 @@ export default function SponsorsPage() {
   const boardAmountFor = (offer) =>
     offerBoardPct === 0 ? 0 : Math.round(toAmountSafe(offer.guaranteedBase) * offerBoardModifier) - toAmountSafe(offer.guaranteedBase);
   const defaultOffer = offers.find((o) => o.variant === "safe") || null;
+  // #7928 (F10, ejer 4/12) · Placeringen lige nu ved saesonmaalet ("Du er nr.
+  // 9 af 20, top 45 %"), saa vilkaaret kan holdes op mod hvor man staar.
+  const standing = offersState?.divisionStanding;
+  const standingLine = standing && Number(standing.poolSize) > 0 && Number(standing.rank) > 0
+    ? t("clause.standingNow", {
+      rank: standing.rank,
+      pool: standing.poolSize,
+      pct: Math.round((Number(standing.rank) / Number(standing.poolSize)) * 100),
+    })
+    : null;
   const bonusLinesFor = (offer) => (offer.clauses || [])
     .filter((c) => c?.type !== "results_cap")
     .map((c) => {
@@ -350,7 +360,8 @@ export default function SponsorsPage() {
           : t("clause.podium", { amount });
       }
       if (c.type === "season_objective") {
-        return t(c.objective === "top_40pct" ? "clause.seasonObjectiveTop40" : "clause.seasonObjective", { amount });
+        const line = t(c.objective === "top_40pct" ? "clause.seasonObjectiveTop40" : "clause.seasonObjective", { amount });
+        return standingLine ? `${line} ${standingLine}` : line;
       }
       return null;
     })

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../../lib/supabase";
-import { PageLoader } from "../../components/ui";
+import { PageHeader, Section, SectionStack, Skeleton, SkeletonLines } from "../../components/ui";
 import BoardroomPage from "./BoardroomPage";
 
 const API = import.meta.env.VITE_API_URL;
@@ -55,7 +55,27 @@ export default function BoardroomRoute({ LegacyBoardPage }) {
 
   useEffect(() => { loadRoom(); }, [loadRoom]);
 
-  if (status === "loading") return <PageLoader label={t("boardroom.route.loading")} />;
+  if (status === "loading") return <BoardroomSkeleton title={t("boardroom.header.title")} label={t("boardroom.route.loading")} />;
   if (status === "boardroom") return <BoardroomPage data={roomData} onReload={() => loadRoom({ isReload: true })} />;
   return <LegacyBoardPage />;
+}
+
+// #7928 (F17, ejer 4/12) · Siden var blank med en spinner i 3-7 sekunder.
+// Nu staar sidehovedet og kortenes rammer straks, med stille skeletlinjer
+// (PAGE_TEMPLATES: skelet, aldrig spinner). Samme T1-bredde som BoardroomPage.
+function BoardroomSkeleton({ title, label }) {
+  return (
+    <div data-testid="boardroom-skeleton" className="max-w-4xl mx-auto" role="status" aria-busy="true" aria-label={label}>
+      <PageHeader title={title} />
+      <div aria-hidden="true" className="mb-4 flex gap-5 border-b border-cz-border pb-2.5">
+        {["w-16", "w-24", "w-14", "w-20"].map((w) => (
+          <Skeleton key={w} className={`h-3 ${w}`} />
+        ))}
+      </div>
+      <SectionStack>
+        <Section><SkeletonLines lines={3} /></Section>
+        <Section><SkeletonLines lines={4} /></Section>
+      </SectionStack>
+    </div>
+  );
 }

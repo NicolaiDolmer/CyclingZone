@@ -385,22 +385,22 @@
     },
     "boardMandateOpened": {
       "title": "The board has called the annual meeting",
-      "message": "Your board has proposed next season's mandate. Take the time you need. You'll get a reminder before the board signs on its own.",
-      "messageWithChairman": "{chairman} has proposed your season {season} mandate. You have {days} days before the board signs on its own.",
-      "messageNoChairman": "Your board has proposed your season {season} mandate. You have {days} days before the board signs on its own."
+      "message": "Your board has proposed next season's board plan. Take the time you need. You'll get a reminder before the board signs on its own.",
+      "messageWithChairman": "{chairman} has proposed your season {season} board plan. You have {days} days before the board signs on its own.",
+      "messageNoChairman": "Your board has proposed your season {season} board plan. You have {days} days before the board signs on its own."
     },
     "boardMandateT3Reminder": {
-      "title": "The board is waiting for your annual mandate",
-      "message": "You have {daysLeft} days left to negotiate your annual mandate. If you don't act, the board will sign for you."
+      "title": "The board is waiting for your board plan",
+      "message": "You have {daysLeft} days left to negotiate your board plan. If you don't act, the board will sign for you."
     },
     "boardMandateT1Reminder": {
-      "title": "Last chance: sign your annual mandate",
+      "title": "Last chance: sign your board plan",
       "messageSingle": "The board signs on its own in {daysLeft} day. Open the annual meeting now.",
       "messageMulti": "The board signs on its own in {daysLeft} days. Open the annual meeting now."
     },
     "boardMandateAutoAccepted": {
-      "title": "The board signed your annual mandate for you",
-      "message": "You didn't sign your annual mandate in time. The board kept the proposed goals and signed on your behalf. You can still request changes once the season is running."
+      "title": "The board signed your board plan for you",
+      "message": "You didn't sign your board plan in time. The board kept the proposed goals and signed on your behalf. You can still request changes once the season is running."
     },
     "autoBidPlaced": {
       "title": "Autobid placed",

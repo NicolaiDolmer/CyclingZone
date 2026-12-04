@@ -173,7 +173,8 @@
     "podium": "{amount} CZ$ per podium (2e–3e)",
     "podiumCapped": "{amount} CZ$ per podium (2e–3e). Bonusplafond: {cap} CZ$ per seizoen",
     "seasonObjective": "Eindig in de bovenste helft van je divisie: {amount} CZ$ aan het eind van het seizoen",
-    "seasonObjectiveTop40": "Eindig in de top 40% van je divisie: {amount} CZ$ aan het eind van het seizoen"
+    "seasonObjectiveTop40": "Eindig in de top 40% van je divisie: {amount} CZ$ aan het eind van het seizoen",
+    "standingNow": "Je staat nu {rank} van {pool}, top {pct}%."
   },
   "field": {
     "guaranteedBase": "Gegarandeerd bij seizoensstart",

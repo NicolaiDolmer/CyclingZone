@@ -7,7 +7,7 @@ import MandateGoalRow from "./MandateGoalRow";
 import VisionSlotSection from "./VisionSlotSection";
 import RequestSection from "./RequestSection";
 import { postBoardMeetingFocus, postBoardMeetingSign } from "./meetingApi";
-import { daysUntil } from "./meetingFormat";
+import { deadlineCountdown } from "./deadlineCountdown.ts";
 import { logEvent } from "../../lib/logEvent";
 
 const FOCUS_OPTIONS = ["balanced", "youth_development", "star_signing"];
@@ -48,7 +48,7 @@ export default function AnnualMeetingPage({ initialMeeting, confidenceValue }) {
     [choices],
   );
   const remaining = Math.max(0, allowed - usedCount);
-  const days = daysUntil(mandate?.deadlineAt);
+  const deadline = deadlineCountdown(mandate?.deadlineAt);
 
   // #4557 (S-M2d) · instrumentering (#1141: mødegennemførelse) — canary for
   // "aabnede aarsmoedet". Fyrer kun én gang pr. mount, ikke pr. re-render fra
@@ -146,9 +146,13 @@ export default function AnnualMeetingPage({ initialMeeting, confidenceValue }) {
                 ? t("boardroom.meeting.header.confidenceMeta", { confidence: confidenceValue, count: remaining })
                 : t("boardroom.meeting.header.confidenceMetaNoValue", { count: remaining })}
             </div>
-            {days != null && (
+            {deadline != null && (
               <div className="mt-1 font-data text-2xs tabular-nums text-cz-sidebar-3">
-                {t("boardroom.meeting.header.deadline", { days })}
+                {deadline.unit === "days"
+                  ? t("boardroom.meeting.header.deadline", { days: deadline.count })
+                  : deadline.unit === "hours"
+                    ? t("boardroom.meeting.header.deadlineHours", { hours: deadline.count })
+                    : t("boardroom.meeting.header.deadlineSoon")}
               </div>
             )}
           </div>

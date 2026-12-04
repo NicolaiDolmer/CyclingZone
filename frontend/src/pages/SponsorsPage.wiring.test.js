@@ -113,6 +113,11 @@ test("Økonomi viser kun et kort sponsor-resumé med link til aftalen (#7928 F13
   assert.doesNotMatch(financePanel, /bonus_clauses/);
 });
 
+test("#7928 F10 saesonmaalet viser placeringen lige nu (divisionStanding fra /sponsor/offers)", () => {
+  assert.match(src, /offersState\?\.divisionStanding/);
+  assert.match(src, /t\("clause\.standingNow"/);
+});
+
 test("ukendt bestyrelses-modifier (null) giver ingen tillægslinje, ikke et fradrag på 100 % (#7928, Codex P2)", () => {
   assert.match(src, /rawBoardModifier == null \? NaN : Number\(rawBoardModifier\)/);
   assert.doesNotMatch(src, /Number\(offersState\?\.boardModifier\)/);
