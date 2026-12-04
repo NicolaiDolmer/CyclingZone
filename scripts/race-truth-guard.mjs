@@ -307,8 +307,8 @@ export async function run({
     } else {
       warn("RACE_TRUTH_TRACKING_ISSUE er ikke sat; ingen issue-kommentar.");
     }
-    // #9031: workflowet sætter ikke længere webhooken (ejer-beslutning 3/12): fundene står som
-    // kommentar på tracking-issuet ovenfor og samles i digest-issuet til sessionsstart.
+    // #9031 (ejer 4/12): forkerte resultater rammer spillerne, så workflowet sætter webhooken
+    // og fundet pinger ejeren. Uden webhook samles fundet i digest-issuet til sessionsstart.
     const webhook = String(env.DISCORD_OPS_WEBHOOK_URL ?? "").trim();
     if (webhook) {
       const ok = await postJson(fetchFn, webhook, buildDiscordPayload(findings, { runUrl, issueUrl }));

@@ -27,9 +27,11 @@
 | Backend `stallWatchdog` | løb/finalisering/præmier sidder fast uden exception | ved fund | Ja | ping | **ping** |
 | Backend `balanceDriftWatch` | balancer stemmer ikke med transaktioner | ved fund | Ja (penge) | ping | **ping** |
 | Backend `cronHeartbeat` | cron-job har misset check-in | ved fund | Uklart (stall-vagten dækker løb) | ping | digest |
-| Backend `actionTimingMonitor`, `trainingSlotHealthWatch`, træningsdato-varsel, `trainingDateClose`, sæson-count, bot-token, DM-/webhook-/race-notify-outbox | ydelse, træning, Discord-levering | ved fund | Nej (eller dækket af andre vagter) | ping | digest |
+| Backend `trainingSlotHealthWatch` | spillere brænder træningsdage, der ikke kan rykke sig | ved fund | Ja (ejer 4/12) | ping | **ping** |
+| Backend `trainingDateClose` afstemning | træningspoint stemmer ikke efter afregning | ved fund | Ja (ejer 4/12) | ping | **ping** |
+| Backend `actionTimingMonitor`, træningsdato-varsel, sæson-count, bot-token, DM-/webhook-/race-notify-outbox | ydelse, træning, Discord-levering | ved fund | Nej (eller dækket af andre vagter) | ping | digest |
 | Mail-alarmer (`emailOpsAlert`, `emailHealthReport`, `resendWebhook`) | mail-loop, klage, dagsrapport | dagligt/ved fund | Nej | besked | digest |
-| `race-truth-guard` | publicerede resultater afviger fra sandheden | hver time 9-19 | Fund står i tracking-issuet (RACE_TRUTH_TRACKING_ISSUE) | besked | digest + tracking-issue |
+| `race-truth-guard` | publicerede resultater afviger fra sandheden | hver time 9-19 | Ja (ejer 4/12: forkerte resultater) | besked | **ping** + tracking-issue |
 | `deploy-verify` efterkontrol rød | cron-bevis/release checks røde efter grøn deploy | ved merge | Nej | besked | digest |
 | `cron-proof` rødt | cron-bevis rødt | ved merge | Nej | besked | digest |
 | `drift-monitor` fejlet | daglig drift-monitor fejlede | dagligt ved fejl | Nej | besked | digest |

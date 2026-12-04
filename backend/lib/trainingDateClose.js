@@ -332,14 +332,19 @@ const fullPassDates = new Set();
 export function __resetNormalizedTrainingDateCacheForTests() { completedDates.clear(); fullPassDates.clear(); }
 
 async function sendTrainingOpsAlarm({ tickDate, rows, now }) {
-  // #9031: afstemning efter timeout er ikke et udfald for spillerne (Sentry-capturen
-  // sker i dispatchTrainingDateAlarms). Beskeden går til [ops-digest]-loggen i stedet for Discord.
-  const { routeToDigest } = await import('./ownerAlertRouting.js');
-  routeToDigest({
+  // #9031 (ejer 4/12): træningspoint der ikke stemmer rammer spillerne, så afstemningen
+  // pinger ejeren. Lazy import: tests and ordinary dates never initialise a Discord client.
+  const [{ getOpsWebhook }, { attemptWebhookDelivery }, { assertDiscordWebhookUrl }, { withOpsMention }, { markOwnerAlert }] = await Promise.all([
+    import('./discordNotifier.js'), import('./discordWebhookDelivery.js'), import('./urlSafety.js'), import('./opsWebhook.js'), import('./ownerAlertRouting.js'),
+  ]);
+  const url = await getOpsWebhook();
+  if (!url) throw new Error('Training reconciliation ops webhook is not configured');
+  const result = await attemptWebhookDelivery({ webhookUrl: assertDiscordWebhookUrl(url), payload: markOwnerAlert(withOpsMention({
     embeds: [{ title: 'Training settlement needs reconciliation',
       description: `Date: ${tickDate}. Affected teams: ${rows.length}. Available activity was settled; unavailable riders or missing activity evidence remain queued for review.`,
       timestamp: now.toISOString() }],
-  });
+  })) });
+  if (!result.ok) throw new Error(`Training reconciliation ops delivery failed (${result.status ?? 'network'})`);
 }
 
 export async function dispatchTrainingDateAlarms({ supabase, now, onAlarm, sendOps = sendTrainingOpsAlarm, logger = console }) {

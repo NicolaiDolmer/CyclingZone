@@ -31,8 +31,11 @@ test("routing — kun 'spillerne rammes'-alarmer er markeret (udfald, tavse stal
   const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
   assert.match(read("./stallWatchdog.js"), /markOwnerAlert\(\{\s*embeds/);
   assert.match(read("./balanceDriftWatch.js"), /markOwnerAlert\(withOpsMention/);
+  // Ejer 4/12 (#9031): træningsdage og træningspoint rammer spillerne, så de pinger ogsaa.
+  assert.match(read("./trainingSlotHealthWatch.js"), /markOwnerAlert\(withOpsMention/);
+  assert.match(read("./trainingDateClose.js"), /markOwnerAlert\(withOpsMention/);
   // Alt andet er digest: ingen anden lib markerer.
-  for (const f of ["./emailOpsAlert.js", "./actionTimingMonitor8101.js", "./trainingSlotHealthWatch.js", "./resendWebhook.js", "./trainingDateClose.js", "./discordNotifier.js"]) {
+  for (const f of ["./emailOpsAlert.js", "./actionTimingMonitor8101.js", "./resendWebhook.js", "./discordNotifier.js"]) {
     assert.doesNotMatch(read(f), /markOwnerAlert\(/, `${f} må ikke pinge ejeren`);
   }
 });

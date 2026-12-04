@@ -49,7 +49,7 @@
 #      i stedet for at merge videre ovenpaa den.
 #   7. #6859 haenger-alarm: staar et vente-trin (CI main, Deploy verify, Release
 #      checks) -StallMinutes (15) uden fremskridt, skrives en STALL-linje med
-#      aarsag, Discord-ops alarmeres (DISCORD_OPS_WEBHOOK_URL) og koeen stopper
+#      aarsag, STALL samles i digest-issuet #9056 (#9031) og koeen stopper
 #      (exit 1) i stedet for at vente til timeout.
 #
 # Boelge-gaten (#5562): en koerende boelge blokerer kun PR'er hvis filer
@@ -656,7 +656,14 @@ function Wait-ForDeployVerification {
 function Send-QueueStallAlarm {
   param(
     [string] $Message,
-    [scriptblock] $Post = { param($Body) $Body | gh issue comment 9056 --repo NicolaiDolmer/CyclingZone --body-file - | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'gh issue comment fejlede' } }
+    # Review-note #9066: kaldet har en frist paa 30 s, saa et haengende net aldrig holder STALL-stoppet.
+    [scriptblock] $Post = { param($Body)
+      $job = Start-Job -ScriptBlock { param($B) $B | gh issue comment 9056 --repo NicolaiDolmer/CyclingZone --body-file - | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'gh issue comment fejlede' } } -ArgumentList $Body
+      try {
+        if (-not (Wait-Job $job -Timeout 30)) { throw 'gh issue comment timeout (30 s)' }
+        Receive-Job $job -ErrorAction Stop | Out-Null
+      } finally { Remove-Job $job -Force -ErrorAction SilentlyContinue }
+    }
   )
   $body = "<!-- owner-alert-digest -->`n**merge-queue** - $Message"
   try {

@@ -7,14 +7,15 @@ import { OWNER_PING_KINDS } from "./ops/db-watchdog.mjs";
 const root = new URL("../", import.meta.url);
 const read = (rel) => readFileSync(new URL(rel, root), "utf8");
 
-test("kun db-watchdog-workflowet maa fortsat kende en Discord-webhook (spillerne rammes: DB nede / 5xx)", () => {
+// Ejer 4/12 (#9031): race-truth-guard pinger ogsaa, fordi forkerte resultater rammer spillerne.
+test("kun db-watchdog og race-truth-guard maa kende en Discord-webhook (spillerne rammes)", () => {
   const withDiscord = readdirSync(new URL(".github/workflows/", root))
     .filter((f) => f.endsWith(".yml"))
     .filter((f) => {
       const code = read(`.github/workflows/${f}`).replace(/^[ ]*#.*$/gm, "");
       return /DISCORD_[A-Z_]*WEBHOOK/.test(code);
     });
-  assert.deepEqual(withDiscord, ["db-watchdog.yml"]);
+  assert.deepEqual(withDiscord.sort(), ["db-watchdog.yml", "race-truth-guard.yml"]);
 });
 
 test("db-watchdog: kun nede/oppe igen/5xx pinger Discord; genstart og langsomme forespoergsler er digest", () => {
