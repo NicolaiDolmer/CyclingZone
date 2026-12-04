@@ -10,16 +10,20 @@ import { statStyle, statPlateStyle } from "../../lib/statColor";
 import { riderOverallRating } from "../../lib/riderRating";
 import { ABILITY_STATS } from "../../lib/abilities";
 import ScoutablePotentiale from "../rider/ScoutablePotentiale.jsx";
+import { WithBestRole as WithBestRoleJs } from "../rider/BestRoleTag.jsx";
+
+// BestRoleTag.jsx er utypet JS (rider defaulter til null); samme greb som squadUi.ts.
+const WithBestRole = WithBestRoleJs as unknown as (props: { rider: object; children: ReactNode }) => ReactNode;
 import { formatNumber } from "../../lib/intl";
 
 // Rytterrækkerne kommer fra Supabase/API uden fælles type; cellerne læser kun felter.
 type Rider = Record<string, any>;
 type Scouting = any;
 
-export function RatingPlate({ rider }: { rider: Rider | null | undefined }) {
+export function RatingPlate({ rider, withRole = false }: { rider: Rider | null | undefined; withRole?: boolean }) {
   const ovr = rider ? riderOverallRating(rider) : null;
   if (typeof ovr !== "number" || !Number.isFinite(ovr)) return <span className="text-cz-3">—</span>;
-  return (
+  const plate = (
     // Wireframe 02b/02c: kun pladen (bedste rolle står i filteret, ikke i cellen).
     <span
       className="inline-flex min-w-[30px] items-center justify-center rounded-cz px-1.5 py-0.5 font-semibold"
@@ -28,6 +32,9 @@ export function RatingPlate({ rider }: { rider: Rider | null | undefined }) {
       {ovr}
     </span>
   );
+  // `withRole`: bedste rolle ved tallet, præcis som rytterdatabasens Rating-
+  // kolonne (#5435). Auktioner viste den før #9011, så den bevares der.
+  return withRole ? <WithBestRole rider={rider ?? {}}>{plate}</WithBestRole> : plate;
 }
 
 export function AbilityValue({ value }: { value: number | null | undefined }) {

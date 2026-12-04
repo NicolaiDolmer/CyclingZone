@@ -84,6 +84,11 @@ export const DEFAULT_FILTERS = {
   // vurderingen) — dette er FORHOLDET mellem de to.
   min_value_deviation_pct: "",
   max_value_deviation_pct: "",
+  // #9162: transfer-markedets auto-accept-pris (saelgerens "koeb straks"-pris).
+  // auto_price_only = kun opslag med auto-pris; min/max = selve auto-prisen.
+  auto_price_only: false,
+  min_auto_price: "",
+  max_auto_price: "",
   u25: false,
   u23: false,
   free_agent: false,
@@ -103,6 +108,7 @@ const BASIC_FILTER_KEYS = [
   "min_age", "max_age",
   "min_auction_price", "max_auction_price", "min_asking_price", "max_asking_price",
   "min_value_deviation_pct", "max_value_deviation_pct",
+  "auto_price_only", "min_auto_price", "max_auto_price",
   "u25", "u23", "free_agent", "contract_by", "show_ai", "team_id",
 ];
 
@@ -249,6 +255,8 @@ export default function RiderFilters({
   showTeamFilter = true, compact = false, teams = /** @type {any[]} */ ([]), nationalities = /** @type {any[]} */ ([]),
   showAuctionPriceFilter = false, showAskingPriceFilter = false, showAiToggle = false,
   showValueDeviationFilter = false,
+  // #9162: auto-pris-filtre (kun Transfers, og kun naar auto-accept er taendt).
+  showAutoPriceFilter = false,
   // #6967: aktivt saesonnummer -> viser "Contract expires by season"-feltet (kun Rytterdatabasen).
   contractSeasonNumber = /** @type {number | null} */ (null),
   // #4628: felter som kalderen selv har loeftet op i den kanoniske FilterBar-linje
@@ -437,6 +445,10 @@ export default function RiderFilters({
     ...(showValueDeviationFilter
       ? [{ key: "valueDeviation", label: t("fields.valueDeviationRange"), minKey: "min_value_deviation_pct", maxKey: "max_value_deviation_pct", testIdPrefix: "filter-value-deviation" }]
       : []),
+    // #9162: selve auto-prisen (opslag uden auto-pris falder fra, naar feltet er sat).
+    ...(showAutoPriceFilter
+      ? [{ key: "autoPrice", label: t("fields.autoPriceRange"), minKey: "min_auto_price", maxKey: "max_auto_price", testIdPrefix: "filter-auto-price" }]
+      : []),
   ];
 
   const rangeFieldNodes = rangeFields.map(f => (
@@ -452,10 +464,11 @@ export default function RiderFilters({
     { key: "u25", label: t("toggles.u25") },
     { key: "u23", label: t("toggles.u23") },
     ...(showAiInGrid ? [{ key: "show_ai", label: t("toggles.showAi") }] : []),
+    ...(showAutoPriceFilter ? [{ key: "auto_price_only", label: t("toggles.autoPriceOnly") }] : []),
   ];
 
   const togglesNode = (
-    <div className={`grid ${showAiInGrid ? "grid-cols-2" : "grid-cols-3"} gap-2 items-end ${compact ? "sm:col-span-2" : ""}`}>
+    <div className={`grid ${toggleKeys.length === 3 ? "grid-cols-3" : "grid-cols-2"} gap-2 items-end ${compact ? "sm:col-span-2" : ""}`}>
       {toggleKeys.map(({ key, label }) => (
         <button key={key} type="button" onClick={() => onChange(key, !filters[key])}
           aria-pressed={Boolean(filters[key])}
@@ -543,6 +556,9 @@ export default function RiderFilters({
     showAskingPriceFilter && filters.max_asking_price && { key: "max_asking_price", label: t("chips.askingPrice.max", { amount: formatNumber(parsedFilterAmount(filters.max_asking_price)) }), onRemove: () => onChange("max_asking_price", "") },
     showValueDeviationFilter && filters.min_value_deviation_pct && { key: "min_value_deviation_pct", label: t("chips.valueDeviation.min", { value: filters.min_value_deviation_pct }), onRemove: () => onChange("min_value_deviation_pct", "") },
     showValueDeviationFilter && filters.max_value_deviation_pct && { key: "max_value_deviation_pct", label: t("chips.valueDeviation.max", { value: filters.max_value_deviation_pct }), onRemove: () => onChange("max_value_deviation_pct", "") },
+    showAutoPriceFilter && filters.auto_price_only && { key: "auto_price_only", label: t("toggles.autoPriceOnly"), onRemove: () => onChange("auto_price_only", false) },
+    showAutoPriceFilter && filters.min_auto_price && { key: "min_auto_price", label: t("chips.autoPrice.min", { amount: formatNumber(parsedFilterAmount(filters.min_auto_price)) }), onRemove: () => onChange("min_auto_price", "") },
+    showAutoPriceFilter && filters.max_auto_price && { key: "max_auto_price", label: t("chips.autoPrice.max", { amount: formatNumber(parsedFilterAmount(filters.max_auto_price)) }), onRemove: () => onChange("max_auto_price", "") },
     filters.u25 && { key: "u25", label: t("toggles.u25"), onRemove: () => onChange("u25", false) },
     filters.u23 && { key: "u23", label: t("toggles.u23"), onRemove: () => onChange("u23", false) },
     filters.free_agent && { key: "free_agent", label: t("toggles.freeAgent"), onRemove: () => onChange("free_agent", false) },

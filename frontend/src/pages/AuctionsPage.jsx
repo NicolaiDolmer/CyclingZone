@@ -224,7 +224,13 @@ function AuctionStatusLine({ auction, myTeamId, t, className = "", onlyMine = fa
     return <span className={`block text-3xs leading-tight text-cz-success ${className}`}>{t("auctions:status.leading")}</span>;
   }
   if (isOverbidForMe(auction, myTeamId)) {
-    return <span className={`block text-3xs leading-tight text-cz-danger ${className}`}>{t("auctions:status.outbid")}</span>;
+    // Som før #9011: dit eget højeste bud står ved "Overbudt".
+    const mine = Number(auction.myHighestBid);
+    return (
+      <span className={`block text-3xs leading-tight text-cz-danger ${className}`}>
+        {mine > 0 ? t("auctions:badge.outbid", { amount: formatNumber(mine) }) : t("auctions:status.outbid")}
+      </span>
+    );
   }
   if (onlyMine) return null;
   if (bare) {
@@ -513,7 +519,7 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
               ) : null}
             </SheetFact>
           )}
-          <SheetFact label={t("riders:table.rating")}><RatingPlate rider={r} /></SheetFact>
+          <SheetFact label={t("riders:table.rating")}><RatingPlate rider={r} withRole /></SheetFact>
           <SheetFact label={t("auctions:table.potential")}><PotentialCell rider={r} scouting={ctx.scouting} /></SheetFact>
         </dl>
         {canBid ? (
@@ -1531,7 +1537,8 @@ function buildAuctionColumns({ t, ctx, isMobile, watchlist, toggleWatchlist, abi
       numeric: true,
       compact: true,
       desktopOnly: true,
-      render: (a) => <RatingPlate rider={a.rider} />,
+      // Bedste rolle ved tallet, som før #9011 og som i rytterdatabasen.
+      render: (a) => <RatingPlate rider={a.rider} withRole />,
     },
     {
       key: "potential",

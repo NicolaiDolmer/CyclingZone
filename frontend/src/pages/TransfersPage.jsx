@@ -68,7 +68,14 @@ import {
 
 // Numeriske kolonner + evner starter faldende ved første header-klik ("bedst/
 // dyrest øverst"), som resten af sidens tabeller (riderSort-konventionen).
-const MARKET_SORT_DESC_FIRST_KEYS = new Set(["age", "listed", "value", "salary", "price", "rating", ...ABILITY_KEYS]);
+const MARKET_SORT_DESC_FIRST_KEYS = new Set(["age", "listed", "value", "salary", "price", "autoPrice", "rating", ...ABILITY_KEYS]);
+
+// #9162: auto-prisen som tal, eller null naar opslaget ingen har (eller serveren
+// ikke sender den, fordi auto-accept er slukket).
+function listingAutoPrice(l) {
+  const price = Number(l?.auto_accept_price);
+  return Number.isFinite(price) && price > 0 ? price : null;
+}
 
 // Accessorer pr. sorterbar kolonne. Rytterens evner er fladtgjort op på
 // listing.rider[<key>] (flattenAbilities ved load) — se abilities.js (SSOT).
@@ -84,6 +91,8 @@ const MARKET_SORT_ACCESSORS = {
   value: (l) => (l.rider ? getRiderMarketValue(l.rider) : null),
   salary: (l) => (l.rider ? getRiderSalary(l.rider) : null),
   price: (l) => l.asking_price ?? null,
+  // #9162: opslag uden auto-pris sorteres sidst (sortRows' null-regel).
+  autoPrice: (l) => listingAutoPrice(l),
   // #9011: rating-kolonnen (samme 1-99-tal som rytterdatabasen).
   rating: (l) => (l.rider ? riderOverallRating(l.rider) : null),
   ...Object.fromEntries(
@@ -125,7 +134,7 @@ const TAB_MODES = [
 // samme sort-noegler som headerne og skriver til samme marketSortState via
 // handleMarketSort — ingen ny sort-logik. Synlig kun under sm-breakpointet.
 // Samme komponent-moenster som RidersPage's MobileSortControl (#9).
-function MarketSortControl({ sort, sortDir, onSort, statCols, t }) {
+function MarketSortControl({ sort, sortDir, onSort, statCols, t, autoPrice = false }) {
   const baseOptions = [
     { key: "rider", label: t("marketRow.rider") },
     { key: "seller", label: t("marketRow.seller") },
@@ -135,6 +144,7 @@ function MarketSortControl({ sort, sortDir, onSort, statCols, t }) {
     { key: "value", label: t("marketRow.value") },
     { key: "salary", label: t("marketRow.salary") },
     { key: "price", label: t("marketRow.price") },
+    ...(autoPrice ? [{ key: "autoPrice", label: t("autoAccept.autoPrice") }] : []),
   ];
   const options = [...baseOptions, ...statCols.map(({ key, label }) => ({ key, label }))];
   const dirAria = sortDir === "desc" ? t("marketSort.descAria") : t("marketSort.ascAria");
@@ -1567,6 +1577,20 @@ export default function TransfersPage() {
     if (!isNaN(maxP) && pct > maxP) return false;
     return true;
   }
+  // #9162: auto-pris-filtrene (kun med auto-accept taendt). Et sat min/max
+  // udelukker opslag uden auto-pris, ligesom "Har auto-pris".
+  function passesAutoPriceFilter(listing) {
+    if (!autoAccept) return true;
+    const f = riderFilters.filters;
+    const minP = parseAmountInput(f.min_auto_price);
+    const maxP = parseAmountInput(f.max_auto_price);
+    if (!f.auto_price_only && !minP.valid && !maxP.valid) return true;
+    const price = listingAutoPrice(listing);
+    if (price == null) return false;
+    if (minP.valid && minP.value != null && price < minP.value) return false;
+    if (maxP.valid && maxP.value != null && price > maxP.value) return false;
+    return true;
+  }
   // #9011: telefonens listevalg (Alle opslag / Mine opslag / Andre managere).
   function passesListChoice(listing) {
     if (marketList === "mine") return listing.seller?.id === myTeamId;
@@ -1576,7 +1600,7 @@ export default function TransfersPage() {
   // Rytter-filtrene styrer hvilke listings der vises; rækkefølgen styres af den
   // kanoniske markedstabel-sort-state (#2329, se MARKET_SORT_ACCESSORS ovenfor).
   const filteredListings = sortRows(
-    listings.filter(l => (!l.rider || filteredIds.has(l.rider.id)) && passesAskingPriceFilter(l) && passesValueDeviationFilter(l) && passesListChoice(l)),
+    listings.filter(l => (!l.rider || filteredIds.has(l.rider.id)) && passesAskingPriceFilter(l) && passesValueDeviationFilter(l) && passesAutoPriceFilter(l) && passesListChoice(l)),
     MARKET_SORT_ACCESSORS[marketSort] ?? null,
     marketSortDir,
   );
@@ -1698,16 +1722,33 @@ export default function TransfersPage() {
             short={isMobile}
             className="whitespace-nowrap text-3xs"
           />
-          {/* Ejer 4/12: auto-accept skal kunne ses, når man vil købe. Kun for
-              køberen og kun når serveren har sendt auto-prisen (#8016). */}
-          {autoAccept && l.seller?.id !== myTeamId && Number(l.auto_accept_price) > 0 && (
-            <span className="whitespace-nowrap text-3xs font-medium text-cz-accent-t" data-testid={`market-auto-price-${l.id}`}>
-              {t("autoAccept.autoPrice")} {formatNumber(Number(l.auto_accept_price))}
+          {/* Ejer 4/12: auto-accept skal kunne ses, når man vil købe. På
+              computer har den egen kolonne (#9162); telefonen beholder den
+              under prisen, så den ses uden at vælge kolonnen. */}
+          {autoAccept && isMobile && l.seller?.id !== myTeamId && listingAutoPrice(l) != null && (
+            // To linjer (etiket over beløb): på én linje gjorde den Pris-
+            // kolonnen så bred, at ··· blev klippet af kortets kant ved 390 px.
+            <span className="text-right text-3xs font-medium leading-tight text-cz-accent-t" data-testid={`market-auto-price-${l.id}`}>
+              <span className="block whitespace-nowrap">{t("autoAccept.autoPrice")}</span>
+              <span className="block whitespace-nowrap">{formatNumber(listingAutoPrice(l))}</span>
             </span>
           )}
         </span>
       ),
     },
+    // #9162 (ejer 4/12): auto-prisen som egen kolonne, sorterbar og filtrerbar.
+    ...(autoAccept ? [{
+      key: "autoPrice",
+      header: t("autoAccept.autoPrice"),
+      sortKey: "autoPrice",
+      numeric: true,
+      render: (l) => {
+        const price = listingAutoPrice(l);
+        return price == null
+          ? <span className="text-cz-3">—</span>
+          : <span className="font-medium text-cz-accent-t" data-testid={`market-auto-price-col-${l.id}`}>{formatNumber(price)}</span>;
+      },
+    }] : []),
     ...marketAbilityCols,
     {
       key: "action",
@@ -2106,6 +2147,7 @@ export default function TransfersPage() {
                     showTeamFilter={false}
                     showAskingPriceFilter={true}
                     showValueDeviationFilter={true}
+                    showAutoPriceFilter={autoAccept}
                     nationalities={riderFilters.nationalities}
                     bestRoleChoice
                     activeChips
@@ -2143,6 +2185,7 @@ export default function TransfersPage() {
                         onSort={handleMarketSort}
                         statCols={listingStats}
                         t={t}
+                        autoPrice={autoAccept}
                       />
                     }
                   />
