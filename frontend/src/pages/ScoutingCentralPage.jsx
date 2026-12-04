@@ -348,14 +348,14 @@ function MissionForm({ onSubmit, busy, jobConfig, atCapacity, freeAt, t, tTypes 
 
 // Hvornår er spejderen ledig igen? Tidligste ready_at blandt de aktive opgaver,
 // vist som "i dag/i morgen kl." (samme dagslogik som missionReadyLabel).
+/** @param {Array<{ ready_at?: string | null }> | null | undefined} active @returns {string | null} */
 function earliestActiveReadyAt(active) {
-  let best = null;
+  let bestMs = Infinity;
   for (const a of active ?? []) {
-    const at = a?.ready_at ? new Date(a.ready_at) : null;
-    if (!at || Number.isNaN(at.getTime())) continue;
-    if (!best || at < best) best = at;
+    const ms = a?.ready_at ? Date.parse(a.ready_at) : NaN;
+    if (Number.isFinite(ms) && ms < bestMs) bestMs = ms;
   }
-  return best ? best.toISOString() : null;
+  return Number.isFinite(bestMs) ? new Date(bestMs).toISOString() : null;
 }
 
 function busyLabel(freeAt, t) {
