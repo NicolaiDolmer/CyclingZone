@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "Tactics text shows words again",
+        "body": "Fixed: some texts on the tactics page showed a code instead of words."
+      },
+      "da": {
+        "title": "Taktikteksten viser ord igen",
+        "body": "Rettet: nogle tekster på taktiksiden viste en kode i stedet for ord."
+      },
+      "refs": [
+        9128
+      ]
+    }
+  ]
+}
