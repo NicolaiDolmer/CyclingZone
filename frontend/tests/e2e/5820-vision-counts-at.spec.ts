@@ -6,7 +6,8 @@
 // early" under hver kommende milepæl, "Counts at the end of season N" under
 // indeværende sæsons, og "Achieved"/"Missed" under afgjorte.
 //
-// Guarden holder på linjen (tekst + sæsontal), på at den står i fuld bredde på
+// #7928 (ejer 4/12): afsluttede sæsoner foldes sammen i én linje, og åbne
+// milepæle siger "Must hold in season N". Guarden holder på linjen (tekst + sæsontal), på at den står i fuld bredde på
 // mobil, og at siden ikke får vandret scroll. Samme mock som #5617.
 import { readFileSync } from "node:fs";
 import type { Page, Route } from "@playwright/test";
@@ -70,17 +71,15 @@ async function openVision(page: Page, width: number, height: number) {
 for (const [name, width, height] of [["mobil", 390, 844], ["desktop", 1440, 900]] as const) {
   test(`${name} ${width}: hver milepæl viser hvornår den tælles (#5820)`, async ({ page }) => {
     const list = await openVision(page, width, height);
+    // #7928 (F6/F12, ejer 4/12) · Afsluttede saesoner staar i én sammenfoldet
+    // linje; tidslinjen viser den nuvaerende saeson og frem, og hver aaben
+    // milepael siger "Skal holde i saeson N".
+    await expect(page.getByTestId("vision-completed")).toHaveText(/(Season 3: 1 of 1 milestones reached|Sæson 3: 1 af 1 milepæle nået)/);
     const lines = list.getByTestId("vision-milestone-counts");
-    await expect(lines).toHaveCount(4);
-    await expect(lines.nth(0)).toHaveText(/^(Achieved|Nået)$/);
-    // #6991: én forståelig sætning for alle åbne milepæle; tidlig opfyldelse tæller ved udgangen af den sæson.
-    await expect(lines.nth(1)).toContainText(/(Reach it by the end of season 4|Nå det senest ved udgangen af sæson 4)/);
-    await expect(lines.nth(2)).toContainText(/(Reach it by the end of season 5|Nå det senest ved udgangen af sæson 5)/);
-    await expect(lines.nth(2)).toContainText(/(counts at the end of that season|tæller det ved udgangen af den sæson)/);
-    await expect(lines.nth(3)).toContainText(/season 6|sæson 6/);
-    // Forklaringen under milepælene siger ikke længere "bedømmes i målsæsonen"
-    // uden undtagelsen for tidlig opfyldelse.
-    await expect(page.getByTestId("vision-progress")).toHaveText(/^(1 of 4 milestones reached|1 af 4 milepæle nået)$/);
+    await expect(lines).toHaveCount(3);
+    await expect(lines.nth(0)).toHaveText(/^(Must hold in season 4|Skal holde i sæson 4)$/);
+    await expect(lines.nth(1)).toHaveText(/^(Must hold in season 5|Skal holde i sæson 5)$/);
+    await expect(lines.nth(2)).toHaveText(/^(Must hold in season 6|Skal holde i sæson 6)$/);
     await expect(page.getByRole("link", { name: /How milestones count|Sådan tæller milepæle/ })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, "ingen vandret scroll").toBeLessThanOrEqual(0);
