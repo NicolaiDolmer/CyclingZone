@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.579",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider database",
+      "area": "interface",
+      "en": {
+        "title": "Saved filters follow your account",
+        "body": "Pro: your saved filters are now stored on your account, so the same list shows on your phone, your computer and any browser. They sit in a row above the rider list, and one tap applies a filter. Filters you saved in this browser move over by themselves the first time. You can save up to 10."
+      },
+      "da": {
+        "title": "Gemte filtre følger din konto",
+        "body": "Pro: dine gemte filtre ligger nu på din konto, så den samme liste vises på telefon, computer og i enhver browser. De står i en række over rytterlisten, og ét tryk bruger et filter. Filtre, du har gemt i denne browser, flytter selv over første gang. Du kan gemme op til 10."
+      },
+      "refs": [
+        9116
+      ]
+    }
+  ]
+},
+{
   "version": "7.578",
   "date": "2026-12-04",
   "changes": [
