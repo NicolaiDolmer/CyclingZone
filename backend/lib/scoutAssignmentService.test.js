@@ -10,6 +10,7 @@ process.env.SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || "test-ser
 
 const {
   getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScoutHistory, loadTeamScoutHistory,
+  loadReportScoutsForRiders,
 } = await import("./scoutAssignmentService.js");
 const { DEFAULT_SCOUT, SCOUT_JOB_CONFIG } = await import("./scoutEngine.js");
 
@@ -52,7 +53,8 @@ function createScoutSupabase({
         if (params.p_staff_capacity != null && active.filter((r) => (r.staff_id ?? null) === staffId).length >= params.p_staff_capacity) {
           return Promise.resolve({ data: { status: 'refused', error: 'capacity' }, error: null });
         }
-        const row = { id: `assign-${state.assignments.length + 1}`, status: 'active', created_at: new Date().toISOString(), ...clone(params.p_assignment) };
+        // Fast DB-tidsstempel (AGENTS regel 16): samme tidslinje som NOW-fixturen.
+        const row = { id: `assign-${state.assignments.length + 1}`, status: 'active', created_at: NOW.toISOString(), ...clone(params.p_assignment) };
         state.assignments.push(row);
         return Promise.resolve({ data: { status: 'created', assignment: { id: row.id, created_at: row.created_at } }, error: null });
       }
@@ -140,10 +142,19 @@ function createScoutSupabase({
         return {
           select() {
             const filters = {};
+            const inFilters = {};
+            let newestFirst = false;
             const chain = {
               eq(column, value) { filters[column] = value; return chain; },
+              // #3854: loadReportScoutsForRiders læser kig for mange ryttere, nyeste først.
+              in(column, values) { inFilters[column] = values; return chain; },
+              order(column, opts) { if (column === "created_at") newestFirst = opts?.ascending === false; return chain; },
+              range() { return chain; },
               then(resolve) {
-                const rows = state.scoutActions.filter((r) => Object.entries(filters).every(([k, v]) => r[k] === v));
+                const rows = state.scoutActions.filter((r) =>
+                  Object.entries(filters).every(([k, v]) => r[k] === v) &&
+                  Object.entries(inFilters).every(([k, values]) => values.includes(r[k])));
+                if (newestFirst) rows.sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
                 return Promise.resolve({ data: clone(rows), error: null }).then(resolve);
               },
             };
@@ -1000,4 +1011,42 @@ test("#3854 ON: kapløb om den valgte spejder → næste ledige spejder tager op
   const result = await startTargetAssignment({ teamId: "team-1", riderId: "r1", seasonId: "season-1" }, db, NOW);
   assert.equal(result.ok, true);
   assert.equal(db.state.assignments.at(-1).staff_id, "s-weak");
+});
+
+// #3854 A2 (Codex P2 på #9127): tabellens skøn og rapporten skal bruge samme
+// spejder pr. rytter: den, der lavede det seneste kig. Ellers kunne tabellen vise
+// et smallere bånd end rapporten for samme rytter.
+function reportScoutFixture(scoutPerStaff) {
+  return createScoutSupabase({
+    team: { id: "team-1", balance: 100_000 },
+    scoutPerStaff,
+    staff: [
+      { id: "staff-weak", team_id: "team-1", role: "scouting", status: "active", name: "Weak Scout", tier: 2, slot: 1, created_at: "2026-06-01T00:00:00Z" },
+      { id: "staff-strong", team_id: "team-1", role: "scouting", status: "active", name: "Strong Scout", tier: 5, slot: 2, created_at: "2026-06-20T09:00:00Z" },
+    ],
+    abilities: [
+      { staff_id: "staff-weak", overall: 45, role_skills: { evaluation: 40, reach: 50 } },
+      { staff_id: "staff-strong", overall: 90, role_skills: { evaluation: 88, reach: 92 } },
+    ],
+    scoutActions: [
+      { team_id: "team-1", rider_id: "rider-a", staff_id: "staff-strong", created_at: "2026-07-01T10:00:00Z" },
+      { team_id: "team-1", rider_id: "rider-a", staff_id: "staff-weak", created_at: "2026-07-05T10:00:00Z" },
+      { team_id: "team-1", rider_id: "rider-b", staff_id: null, created_at: "2026-07-03T10:00:00Z" },
+      { team_id: "team-2", rider_id: "rider-c", staff_id: "staff-weak", created_at: "2026-07-04T10:00:00Z" },
+    ],
+  });
+}
+
+test("#3854 loadReportScoutsForRiders: tændt → spejderen bag seneste kig, ellers holdets stærkeste", async () => {
+  const { scoutFor, fallback } = await loadReportScoutsForRiders("team-1", ["rider-a", "rider-b", "rider-c"], reportScoutFixture("on"));
+  assert.equal(fallback.id, "staff-strong");
+  assert.equal(scoutFor("rider-a").id, "staff-weak"); // seneste kig var den svage
+  assert.equal(scoutFor("rider-b").id, "staff-strong"); // standardspejderen → stærkeste
+  assert.equal(scoutFor("rider-c").id, "staff-strong"); // andet holds kig tæller ikke
+});
+
+test("#3854 loadReportScoutsForRiders: slukket → holdets stærkeste for alle (uændret)", async () => {
+  const { scoutFor } = await loadReportScoutsForRiders("team-1", ["rider-a", "rider-b"], reportScoutFixture("off"));
+  assert.equal(scoutFor("rider-a").id, "staff-strong");
+  assert.equal(scoutFor("rider-b").id, "staff-strong");
 });

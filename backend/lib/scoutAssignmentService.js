@@ -13,6 +13,7 @@ import { createScoutAssignmentBeta2176 } from "./marketPurchase2176.ts";
 import { FINANCE_REASON } from "./economyConstants.js";
 import { hydrateCompletedVisibility } from "./scoutReportVisibility.js";
 import { lazyCompleteDueTargetAssignments } from "./scoutTargetMaturation.js";
+import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
 
 const COMPLETED_LIMIT = 20;
 
@@ -96,24 +97,43 @@ export async function loadScoutById(staffId, supabaseClient) {
   return abilities ? toScout(staffRow, abilities) : null;
 }
 
-// #3854 A2: spejderen bag rapporten om én rytter. Med kontakten tændt: den, der
+// #3854 A2: spejderen bag rapporten om en rytter. Med kontakten tændt: den, der
 // lavede det seneste kig (også efter fyring). Kig uden spejder (standardspejderen
-// eller fra før kontakten), egne ryttere og kontakten slukket: holdets stærkeste.
-export async function loadReportScout(teamId, riderId, supabaseClient) {
-  if (await isScoutPerStaffEnabled(supabaseClient)) {
-    // schema-columns-ok: staff_id kommer fra 2026-12-04-3854-scout-capacity-per-staff.sql, snapshottet er ældre
-    const { data, error } = await supabaseClient
-      .from("scout_actions")
-      .select("staff_id, created_at")
-      .eq("team_id", teamId)
-      .eq("rider_id", riderId)
-      .order("created_at", { ascending: false })
-      .limit(1);
-    if (error) throw new Error(`scoutAssignmentService: could not load latest look for ${teamId}/${riderId}: ${error.message}`);
-    const looked = data?.[0]?.staff_id ? await loadScoutById(data[0].staff_id, supabaseClient) : null;
-    if (looked) return looked;
+// eller fra før kontakten) og kontakten slukket: holdets stærkeste.
+// Én regel for både rapporten (én rytter) og tabellens skøn (mange ryttere), så
+// de to flader ikke kan vise forskellig præcision for samme rytter.
+export async function loadReportScoutsForRiders(teamId, riderIds, supabaseClient) {
+  const fallback = await loadScout(teamId, supabaseClient);
+  const ids = [...new Set((riderIds ?? []).filter(Boolean))];
+  if (ids.length === 0 || !(await isScoutPerStaffEnabled(supabaseClient))) {
+    return { fallback, scoutFor: () => fallback };
   }
-  return loadScout(teamId, supabaseClient);
+  // schema-columns-ok: staff_id kommer fra 2026-12-04-3854-scout-capacity-per-staff.sql, snapshottet er ældre
+  const rows = await fetchAllRowsChunkedIn(ids, (chunk) => supabaseClient
+    .from("scout_actions")
+    .select("rider_id, staff_id, created_at")
+    .eq("team_id", teamId)
+    .in("rider_id", chunk)
+    .order("created_at", { ascending: false })
+    .order("rider_id", { ascending: true }));
+  // Rækkerne er nyeste først inden for hver chunk, og en rytter ligger kun i én chunk.
+  const latestStaff = new Map();
+  for (const row of rows ?? []) {
+    if (!latestStaff.has(row.rider_id)) latestStaff.set(row.rider_id, row.staff_id ?? null);
+  }
+  const scoutsById = new Map();
+  for (const staffId of new Set([...latestStaff.values()].filter(Boolean))) {
+    scoutsById.set(staffId, await loadScoutById(staffId, supabaseClient));
+  }
+  return {
+    fallback,
+    scoutFor: (riderId) => scoutsById.get(latestStaff.get(riderId)) ?? fallback,
+  };
+}
+
+export async function loadReportScout(teamId, riderId, supabaseClient) {
+  const { scoutFor } = await loadReportScoutsForRiders(teamId, [riderId], supabaseClient);
+  return scoutFor(riderId);
 }
 
 // #3854: hvilken spejder der tager en ny opgave, og med hvilke lofter.

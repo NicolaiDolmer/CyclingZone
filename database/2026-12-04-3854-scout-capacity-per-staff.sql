@@ -9,21 +9,18 @@
 --    hvor to samtidige klik begge passerede Node-guarden (check-then-insert).
 --    Bruges af Node-stien UANSET kontakten; slukket sender den kun holdloftet
 --    (samme regel som i dag), tændt også spejderens eget loft.
--- 3) market_scout_assignment_2176 (beta-betalingsstien, slukket i prod 4/12) er
+-- 3) Beta-betalingsstiens scouting-funktion fra #2176 (slukket i prod 4/12) er
 --    UÆNDRET: den låser holdet, men tjekker ikke loftet igen. Skal have samme
 --    guard, før beta-betalingsstien tændes (opfølgning noteret på #3854).
 -- 4) Kontakten app_config.scout_per_staff_3854 (off|beta|on), seedet "off".
 --
--- Idempotent: ADD COLUMN IF NOT EXISTS, CREATE INDEX IF NOT EXISTS,
+-- Idempotent: ADD COLUMN IF NOT EXISTS, CREATE INDEX CONCURRENTLY IF NOT EXISTS,
 -- CREATE OR REPLACE og ON CONFLICT DO NOTHING. Intet slettes eller omskrives.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
 ALTER TABLE public.scout_actions
   ADD COLUMN IF NOT EXISTS staff_id uuid NULL REFERENCES public.team_staff(id) ON DELETE SET NULL;
-
-CREATE INDEX IF NOT EXISTS scout_assignments_team_active_staff_idx
-  ON public.scout_assignments (team_id, staff_id) WHERE status = 'active';
 
 INSERT INTO public.app_config(key, value, description)
   VALUES ('scout_per_staff_3854', '"off"'::jsonb,
@@ -82,3 +79,8 @@ REVOKE ALL ON FUNCTION public.scout_assignment_insert_guarded_3854(uuid, jsonb, 
 GRANT EXECUTE ON FUNCTION public.scout_assignment_insert_guarded_3854(uuid, jsonb, int, int) TO service_role;
 
 COMMIT;
+
+-- Indekset bygges uden for transaktionen med CONCURRENTLY, så spillernes læsninger
+-- af scout_assignments ikke blokeres under byggeriet (lock-reglen, #6342).
+CREATE INDEX CONCURRENTLY IF NOT EXISTS scout_assignments_team_active_staff_idx
+  ON public.scout_assignments (team_id, staff_id) WHERE status = 'active';

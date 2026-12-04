@@ -250,7 +250,7 @@ import { withEventPlaces } from "../lib/raceTimeline.js"; // #6350
 import { meanPhysiology, BENCHMARK_FIELDS } from "../lib/physiologyBenchmark.js";
 import { SCOUTING_CONFIG, deriveScoutState, canScout, buildScoutEstimate, estimatePotentialRange } from "../lib/scouting.js";
 import { isScoutPerStaffEnabled } from "../lib/scoutPerStaffFlag.js"; // #3854
-import { getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScout, loadReportScout, loadScoutHistory } from "../lib/scoutAssignmentService.js";
+import { getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScout, loadReportScout, loadReportScoutsForRiders, loadScoutHistory } from "../lib/scoutAssignmentService.js";
 import { recordScoutLooks, loadEstimateDevelopmentXp } from "../lib/potentialEstimateWriter.js"; // #7685, #6110 F1
 import { trainingProgressView } from "../lib/trainingProgressView.js"; // #2578 + #6110 taendingsliste pkt. 2
 import {
@@ -2569,9 +2569,11 @@ router.post("/scouting/estimates", requireAuth, presencePulseLimiter, async (req
     // Caps forlader stadig ALDRIG serveren (#1162): kun det maskerede bånd gør.
     // #3014 · ids kan have op til 500 rytter-ids (grænsen ovenfor) — 500 UUID'er
     // ≈ 18,5 KB, over PostgRESTs ~16 KB URL-længde-cap. Chunket via fetchAllRowsChunkedIn.
-    const [{ state }, scout, riders, abilityRows, seasonNumber, prognosisXp] = await Promise.all([
+    // #3854 A2: præcisionen følger spejderen bag det seneste kig, samme regel som
+    // /riders/:id/scouting-report. Slukket kontakt: holdets stærkeste for alle.
+    const [{ state }, reportScouts, riders, abilityRows, seasonNumber, prognosisXp] = await Promise.all([
       loadScoutState(req.team.id),
-      loadScout(req.team.id, supabase),
+      loadReportScoutsForRiders(req.team.id, ids, supabase),
       fetchAllRowsChunkedIn(ids, (chunk) => supabase
         .from("riders").select("id, potentiale, birthdate, team_id, is_academy, primary_type, secondary_type").in("id", chunk).order("id")),
       fetchAllRowsChunkedIn(ids, (chunk) => supabase
@@ -2583,7 +2585,7 @@ router.post("/scouting/estimates", requireAuth, presencePulseLimiter, async (req
     const academyPrognoses = await loadAcademyPrognoses(supabase, {
       enabled: (riders ?? []).some((r) => r.team_id === req.team.id && r.is_academy)
         && await isAcademyKnowledgeEnabled(supabase), teamId: req.team.id,
-      riders: riders ?? [], abilitiesByRider, seasonNumber, scout, developmentXp: prognosisXp,
+      riders: riders ?? [], abilitiesByRider, seasonNumber, scout: reportScouts.fallback, developmentXp: prognosisXp,
     });
     // #3213: holdets ægte spejder driver rest-båndets gulv (#2244) — uden den
     // faldt beregningen tavst tilbage til DEFAULT_SCOUT for alle hold.
@@ -2595,6 +2597,7 @@ router.post("/scouting/estimates", requireAuth, presencePulseLimiter, async (req
         continue;
       }
       const level = state.levels[rider.id] ?? 0;
+      const scout = reportScouts.scoutFor(rider.id);
       const estimate = buildScoutEstimate(rider, level, req.team.id, SCOUTING_CONFIG, currentYear, scout);
       // #2454/#3746: potentiel prognose for rytterens EGEN rolle, i rating-point
       // og som bånd. Beregnes med præcis samme funktion som Scouting-fanens kort
