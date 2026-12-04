@@ -683,7 +683,7 @@
     },
     "mod": {
       "short": "MOD",
-      "long": "Resilience"
+      "long": "Durability"
     },
     "res": {
       "short": "RES",
