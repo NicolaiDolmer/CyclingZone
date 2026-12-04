@@ -62,9 +62,9 @@ test("kontrakt: celler læser den AKTUELLE kolonne, ikke en fanget closure", () 
 test("rytterdatabasen vælger motoren på tanstack_table_9074 og gemmer kolonnevalget på kontoen", () => {
   assert.match(ridersPage, /setTanstackOn\(flags\.tanstack_table_9074 === true\)/);
   assert.match(ridersPage, /useAccountColumnChoice\(\s*"table_hidden_columns_rider_database"/);
-  assert.match(ridersPage, /if \(!tanstack\) return <DataTable \{\.\.\.props\} \/>;/);
+  assert.match(ridersPage, /if \(!tanstack\) return <DataTable \{\.\.\.tableProps\} \/>;/);
   // Motoren hentes kun bag flaget (flag-off koster ingen bytes).
-  assert.match(ridersPage, /lazy\(\(\) =>\s*import\("\.\.\/components\/ui\/dataTable\/TanstackDataTable\.tsx"\)/);
+  assert.match(ridersPage, /lazyWithRetry\(\(\) =>\s*import\("\.\.\/components\/ui\/dataTable\/TanstackDataTable\.tsx"\)/);
 });
 
 const virtualRows = readFileSync(join(here, "VirtualRows.tsx"), "utf8");

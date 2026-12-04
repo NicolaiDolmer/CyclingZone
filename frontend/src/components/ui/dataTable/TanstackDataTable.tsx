@@ -18,7 +18,8 @@
 //   Home/End til første/sidste række.
 // - Telefon (under 640 px): den ejer-godkendte D-047-gren i DataTable tegnes
 //   uændret (chips/kolonneark, to-lags Fuld tabel). Den flyttes ind i fase 2.
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazyWithRetry } from "../../../lib/lazyWithRetry.js";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { columnVisibilityFeature, rowSortingFeature, tableFeatures, useTable } from "@tanstack/react-table";
@@ -32,7 +33,7 @@ import { useIsMobileViewport, useMediaQuery } from "../../../hooks/useMediaQuery
 import { shouldVirtualize, sortingStateFor } from "./tanstackTableModel.ts";
 import type { VirtualRowsApi } from "./VirtualRows.tsx";
 
-const VirtualRows = lazy(() => import("./VirtualRows.tsx"));
+const VirtualRows = lazyWithRetry(() => import("./VirtualRows.tsx"));
 
 const VIRTUAL_OVERSCAN = 8;
 const ESTIMATED_ROW_PX = 56;

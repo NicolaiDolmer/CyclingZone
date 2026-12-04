@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useId, lazy, Suspense } from "react";
+import { useState, useEffect, useRef, useCallback, useId, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import RiderFilters, { DEFAULT_FILTERS } from "../components/RiderFilters";
 import { fetchRidersPage } from "../lib/useRiderFilters";
@@ -43,6 +43,7 @@ import useStatsToggle from "../lib/useStatsToggle";
 import { startTour } from "../lib/onboardingTour";
 import { formatNumber } from "../lib/intl";
 import { cycleSortState } from "../lib/riderSort";
+import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 import { reputationSortKey } from "../lib/reputationSort.ts";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
 import { useRiderReputation } from "../lib/useRiderReputation.ts";
@@ -218,15 +219,18 @@ function MobileSortControl({ sort, sortDir, onSort, statCols, t, reputationOn, p
 // tabellen kender kolonnevælgerens skjulte kolonner (columnVisibility). Motoren
 // hentes kun, når flaget er tændt, så flag-off koster ingen bytes. Indtil den er
 // hentet, tegnes den gamle tabel med samme kolonner, så intet blinker.
-const TanstackDataTable = lazy(() =>
+const TanstackDataTable = lazyWithRetry(() =>
   import("../components/ui/dataTable/TanstackDataTable.tsx").then((m) => ({ default: m.TanstackDataTable })),
 );
+/** @param {{ tanstack: boolean, hiddenColumns: Set<string> } & Record<string, any>} props */
 function RidersTable({ tanstack, hiddenColumns, ...props }) {
-  if (!tanstack) return <DataTable {...props} />;
-  const shown = props.columns.filter((c) => !hiddenColumns.has(c.key));
+  /** @type {any} */
+  const tableProps = props;
+  if (!tanstack) return <DataTable {...tableProps} />;
+  const shown = tableProps.columns.filter((/** @type {{ key: string }} */ c) => !hiddenColumns.has(c.key));
   return (
-    <Suspense fallback={<DataTable {...props} columns={shown} />}>
-      <TanstackDataTable {...props} hiddenColumns={hiddenColumns} />
+    <Suspense fallback={<DataTable {...tableProps} columns={shown} />}>
+      <TanstackDataTable {...tableProps} hiddenColumns={hiddenColumns} />
     </Suspense>
   );
 }
