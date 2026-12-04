@@ -483,6 +483,33 @@ async function loadDefaultRenewTargetValue({
   return Math.min(windowOpenTarget, finalStandingTarget);
 }
 
+// #7928 F1: det 'safe'-tilbud et hold faktisk får, hvis det ikke vælger. ÉN kilde for
+// både sæsonskiftets default-fornyelse og økonomiprognosen, så prognosen ikke kan
+// love den levende (højere) pris for et hold i fremgang, mens fornyelsen giver
+// vindues-minimummet (#4860 D). `priceDivision` = holdets division før skiftet;
+// null betyder teams.division (midt i sæsonen er det samme division).
+export async function getDefaultRenewOffer({
+  supabase,
+  teamId,
+  newSeasonNumber,
+  priceDivision = null,
+}) {
+  const renownTargetValue = await loadDefaultRenewTargetValue({
+    supabase,
+    teamId,
+    newSeasonNumber,
+    priceDivision,
+  });
+  const offers = await getOffers({
+    supabase,
+    teamId,
+    seasonNumber: newSeasonNumber,
+    priceDivision,
+    renownTargetValue,
+  });
+  return offers.find((o) => o.variant === DEFAULT_RENEW_VARIANT) || null;
+}
+
 // #4376 timing-fix: holdets division i sæsonen der lige sluttede (season_standings
 // for newSeasonNumber-1), IKKE teams.division — komprimeringen (compressPyramid)
 // skriver oprykninger/nedrykninger til teams.division FØR expireAndRenewContracts
@@ -957,20 +984,12 @@ export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamI
       preTransitionDivisionByTeam.get(teamId) ?? teamById.get(teamId)?.division ?? null;
     // #4860 D: prissæt tavsheden til den pris safe-tilbuddet blev vist til da
     // tilbudsvinduet åbnede, aldrig højere end et manuelt valg samme dag ville give.
-    const renownTargetValue = await loadDefaultRenewTargetValue({
+    const chosen = await getDefaultRenewOffer({
       supabase,
       teamId,
       newSeasonNumber,
       priceDivision,
     });
-    const offers = await getOffers({
-      supabase,
-      teamId,
-      seasonNumber: newSeasonNumber,
-      priceDivision,
-      renownTargetValue,
-    });
-    const chosen = offers.find((o) => o.variant === DEFAULT_RENEW_VARIANT);
     if (!chosen) throw new Error(`Ukendt variant: ${DEFAULT_RENEW_VARIANT}`);
 
     const target = Math.round(chosen.guaranteedBase / chosen.guaranteedFraction);
