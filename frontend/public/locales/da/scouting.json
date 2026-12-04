@@ -14,7 +14,8 @@
     "ratingLabel": "Rating",
     "capacityLabel": "{capacity, plural, one {1 opgave ad gangen} other {# opgaver ad gangen}}",
     "capacityHintLocked": "En 2. samtidig opgave kræver en chefspejder med en overall omkring 80. At bygge Scouting Network alene giver den ikke.",
-    "viewProfile": "Se profil"
+    "viewProfile": "Se profil",
+    "hireLink": "Ansæt en spejder"
   },
   "queue": {
     "title": "Aktive opgaver",
@@ -53,6 +54,11 @@
       "countryLabel": "Land",
       "typeLabel": "Ryttertype",
       "submit": "Start mission",
+      "busy": "Din spejder er optaget. Knappen åbner, når en opgave melder tilbage.",
+      "busyDue": "En rapport er klar. Opdatér siden for at frigøre din spejder.",
+      "busyToday": "Din spejder er optaget. Ledig igen omkring kl. {time} i dag.",
+      "busyTomorrow": "Din spejder er optaget. Ledig igen omkring kl. {time} i morgen.",
+      "busyOn": "Din spejder er optaget. Ledig igen {date} omkring kl. {time}.",
       "costNote": "Spejderen melder tilbage cirka {hours} timer efter afsendelse, og missionen koster {cost, number} i rejseomkostninger fra din kasse. Ingen refusion ved annullering."
     },
     "scope": {
@@ -95,7 +101,6 @@
     }
   },
   "potentialEstimate": {
-    "formerTeamParked": "Rytterens tidligere hold er inaktivt. Den seneste træning giver ikke et sikkert grundlag for en prognose.",
     "learningBody": "Det første skøn kommer efter hans første træninger på dit hold.",
     "notAFactLong": "Et skøn, ikke et facit. Selv en sikker vurdering kan ramme lidt ved siden af.",
     "builtOnLabel": "Bygger på",

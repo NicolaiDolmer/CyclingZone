@@ -124,8 +124,7 @@
     "notSavedLine": "Si tu ne fais rien, ils courent exactement ainsi"
   },
   "hero": {
-    "assistant_one": "{count} coureur suit le plan de l'assistant",
-    "assistant_other": "{count} coureurs suivent le plan de l'assistant"
+    "assistant": "{count, plural, one {# coureur suit le plan de l'assistant} other {# coureurs suivent le plan de l'assistant}}"
   },
   "mobile": {
     "numbers": "Note {rating} · forme {form} · adéquation {match} · fatigue actuelle {fatigue}"

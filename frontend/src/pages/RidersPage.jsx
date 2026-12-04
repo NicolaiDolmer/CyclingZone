@@ -73,6 +73,18 @@ const API = import.meta.env.VITE_API_URL;
 // overlever navigation til rytter-detalje og tilbage.
 const FILTER_DEFAULTS = { ...DEFAULT_FILTERS, page: 1 };
 
+// #9065: på telefon sorteres efter Rating som standard (computer beholder
+// Værdi). Afgøres én gang ved mount, så URL'ens udeladte standardværdier ikke
+// skifter betydning, hvis vinduet krydser 640px undervejs.
+const MOBILE_SORT_QUERY = "(max-width: 640px)";
+export function filterDefaultsForViewport(isMobile) {
+  return isMobile ? { ...FILTER_DEFAULTS, sort: "rating", sort_dir: "desc" } : FILTER_DEFAULTS;
+}
+function initialFilterDefaults() {
+  const mobile = typeof window !== "undefined" && Boolean(window.matchMedia?.(MOBILE_SORT_QUERY).matches);
+  return filterDefaultsForViewport(mobile);
+}
+
 function ReputationValue({ rider, enabled, t }) {
   const value = riderReputationValue(rider, enabled);
   const bandKey = riderReputationBandKey(rider, enabled);
@@ -238,8 +250,9 @@ export default function RidersPage() {
   const [watchlist, setWatchlist] = useState(new Set());
   const [activeAuctionRiders, setActiveAuctionRiders] = useState(new Set());
   const [userId, setUserId] = useState(null);
+  const [filterDefaults] = useState(initialFilterDefaults);
   const [filters, setFilters] = useState(() =>
-    initialFiltersFromUrlOrSession(searchParams, FILTER_DEFAULTS),
+    initialFiltersFromUrlOrSession(searchParams, filterDefaults),
   );
   const currentSearch = searchParams.toString();
   const [lastSearch, setLastSearch] = useState(currentSearch);
@@ -251,8 +264,8 @@ export default function RidersPage() {
   if (lastSearch !== currentSearch) {
     setLastSearch(currentSearch);
     const ownWrite = navigationType === "REPLACE" && location.state?.ridersFilterWriter === filterWriterId;
-    if (!ownWrite && filtersToSearchParams(filters, FILTER_DEFAULTS).toString() !== currentSearch) {
-      setFilters(searchParamsToFilters(searchParams, FILTER_DEFAULTS));
+    if (!ownWrite && filtersToSearchParams(filters, filterDefaults).toString() !== currentSearch) {
+      setFilters(searchParamsToFilters(searchParams, filterDefaults));
     }
   }
   const [nationalities, setNationalities] = useState([]);
@@ -365,7 +378,7 @@ export default function RidersPage() {
   // array. Realtime-refetchen nedenfor bliver ved at gå gennem loadRidersRef —
   // den må IKKE gen-subscribe hver gang filtrene ændrer sig.
   const displaySort = filters.sort === "potential" && !potentialSortOn
-    ? FILTER_DEFAULTS.sort
+    ? filterDefaults.sort
     : reputationSortKey(filters.sort, reputationOn);
   const loadSequence = useRef(0);
   const loadRiders = useCallback(async ({ silent = false } = {}) => {
@@ -454,18 +467,18 @@ export default function RidersPage() {
     const routePath = window.location.pathname;
     function restoreFromHistory() {
       if (window.location.pathname !== routePath) return;
-      const next = searchParamsToFilters(new URLSearchParams(window.location.search), FILTER_DEFAULTS);
-      const nextSearch = filtersToSearchParams(next, FILTER_DEFAULTS).toString();
-      setFilters(prev => (filtersToSearchParams(prev, FILTER_DEFAULTS).toString() === nextSearch ? prev : next));
+      const next = searchParamsToFilters(new URLSearchParams(window.location.search), filterDefaults);
+      const nextSearch = filtersToSearchParams(next, filterDefaults).toString();
+      setFilters(prev => (filtersToSearchParams(prev, filterDefaults).toString() === nextSearch ? prev : next));
     }
     window.addEventListener("popstate", restoreFromHistory);
     return () => window.removeEventListener("popstate", restoreFromHistory);
-  }, []);
+  }, [filterDefaults]);
 
   // #8 — sync filters → URL + sessionStorage så de persisterer på tværs af
   // navigation (klik på rytter → tilbage).
   useEffect(() => {
-    const params = filtersToSearchParams(filters, FILTER_DEFAULTS);
+    const params = filtersToSearchParams(filters, filterDefaults);
     if (params.toString() !== searchParams.toString()) {
       setSearchParams(params, {
         replace: true,
@@ -473,7 +486,7 @@ export default function RidersPage() {
       });
     }
     saveFiltersToSession(filters);
-  }, [filters, searchParams, setSearchParams, location.state, filterWriterId]);
+  }, [filters, searchParams, setSearchParams, location.state, filterWriterId, filterDefaults]);
 
   // #229: scroll til toppen ved side-skift, så en ny side ikke starter i bunden
   // (window er scroll-containeren — <main> i Layout er ikke en overflow-scroll-boks).
@@ -486,7 +499,7 @@ export default function RidersPage() {
   }
 
   function onReset() {
-    setFilters({ ...FILTER_DEFAULTS });
+    setFilters({ ...filterDefaults });
   }
 
   // #9065: mål hvilke kolonner der faktisk står fremme (standardvalget skal
@@ -850,8 +863,8 @@ export default function RidersPage() {
                     userId={userId}
                     teamId={myTeamId}
                     filters={filters}
-                    defaults={FILTER_DEFAULTS}
-                    onApply={(saved) => setFilters({ ...FILTER_DEFAULTS, ...saved, page: 1 })}
+                    defaults={filterDefaults}
+                    onApply={(saved) => setFilters({ ...filterDefaults, ...saved, page: 1 })}
                   />
                 </>
               }
@@ -863,8 +876,8 @@ export default function RidersPage() {
               userId={userId}
               teamId={myTeamId}
               filters={filters}
-              defaults={FILTER_DEFAULTS}
-              onApply={(saved) => setFilters({ ...FILTER_DEFAULTS, ...saved, page: 1 })}
+              defaults={filterDefaults}
+              onApply={(saved) => setFilters({ ...filterDefaults, ...saved, page: 1 })}
               className="border-b border-cz-border px-3 py-2 sm:px-4"
             />
             </>
