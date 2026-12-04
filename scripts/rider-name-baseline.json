@@ -23,6 +23,9 @@
   "frontend/src/components/MyLatestResultCard.jsx": {
     "riderlink": 2
   },
+  "frontend/src/components/navigation/SidebarSearch.tsx": {
+    "link": 1
+  },
   "frontend/src/components/race/CompletedRacesExplorer.jsx": {
     "riderlink": 1
   },
