@@ -101,3 +101,20 @@ test("#9158: normal-market rider with unknown age gets no youth guess", () => {
   assert.equal(r.blocked, true);
   assert.equal(r.reason, "senior_full");
 });
+
+test("#9158: leads count toward the senior squad, so 23 owned + 7 leads sends a young rider to his youth squad", () => {
+  const room = computeBidRoom({ isYouth: false, seniorCount: 23, seniorLeads: 7, academySquadCounts: { u23: 17, junior: 7 }, birthdate: "2009-05-01", seasonYear: 2026 });
+  assert.equal(room.blocked, false);
+  assert.equal(room.destination, "academy");
+  assert.equal(room.academySquad, "junior");
+});
+
+test("#9158: a defending bid does not count its own lead twice", () => {
+  const room = computeBidRoom({ isYouth: false, seniorCount: 23, seniorLeads: 7, leadsThis: true, academySquadCounts: { u23: 0, junior: 0 }, birthdate: "2009-05-01", seasonYear: 2026 });
+  assert.equal(room.destination, "senior");
+});
+
+test("#9158: a rider aged 23+ is blocked when owned + leads fill senior", () => {
+  const room = computeBidRoom({ isYouth: false, seniorCount: 23, seniorLeads: 7, birthdate: "2000-05-01", seasonYear: 2026 });
+  assert.deepEqual(room, { blocked: true, reason: "senior_full" });
+});

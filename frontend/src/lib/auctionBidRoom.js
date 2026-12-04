@@ -25,8 +25,12 @@ export const SENIOR_CAP = 30; // squad_limits.max, alle divisioner (backend MARK
 //   academySquad  → ungdomstruppen rytteren lander i ved akademi-fallback
 //                   ("u23" | "junior"), null hvis sæsonen endnu ikke er hentet.
 // seniorCount/academySquadCounts kan være null (endnu ikke hentet) → "ikke fuld".
-export function computeBidRoom({ isYouth, seniorCount, academySquadCounts = null, birthdate = null, seasonYear = null }) {
-  const seniorFull = Number.isFinite(seniorCount) && seniorCount >= SENIOR_CAP;
+// #9158: seniorLeads = auctions the team leads; each holds a senior seat until
+// the senior squad is full (team_seat_commitment). leadsThis drops this
+// auction's own lead so a defending bid is not counted twice.
+export function computeBidRoom({ isYouth, seniorCount, seniorLeads = 0, leadsThis = false, academySquadCounts = null, birthdate = null, seasonYear = null }) {
+  const otherLeads = Math.max(0, (Number.isFinite(seniorLeads) ? seniorLeads : 0) - (leadsThis ? 1 : 0));
+  const seniorFull = Number.isFinite(seniorCount) && seniorCount + otherLeads >= SENIOR_CAP;
 
   // #9158: a young rider on the normal market has the same youth fallback
   // when the senior squad is full. Season age 23+ or unknown has none.

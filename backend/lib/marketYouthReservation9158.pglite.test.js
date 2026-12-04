@@ -158,6 +158,69 @@ test("#9158: the #6181 market gate keeps the senior rule for AI teams", async (t
   await assert.rejects(placeBid(db, 1), /market_gate_6181:squad_full/);
 });
 
+// A stand-in with the exact anchors of the installed auto-accept start
+// (seat check, rider record, auction insert). The migration patches it.
+async function installAutoAcceptStub(db) {
+  await db.exec(`
+    CREATE FUNCTION public.start_auto_accept_auction_bid(p_buyer_team_id uuid, p_rider uuid, p_max_riders integer)
+    RETURNS text LANGUAGE plpgsql SET search_path TO 'public', 'pg_catalog' AS $function$
+    DECLARE
+      r public.riders;
+      v_buyer_count integer;
+    BEGIN
+      SELECT * INTO r FROM public.riders WHERE id = p_rider;
+      v_buyer_count := public.team_seat_commitment(p_buyer_team_id, NULL);
+      IF v_buyer_count + 1 > p_max_riders THEN
+        RETURN 'squad_full';
+      END IF;
+      INSERT INTO public.auctions (id, rider_id, current_bidder_id, status, origin, created_at)
+      VALUES (gen_random_uuid(), r.id, p_buyer_team_id, 'active', 'auto_accept', '2031-03-01T13:00:00Z');
+      RETURN 'started';
+    END;
+    $function$;
+  `);
+  const migration = await sql("2026-12-04-9158-market-youth-reservation.sql");
+  await db.exec(migration);
+  await db.exec(migration); // idempotent: patched once
+}
+
+const autoAccept = async (db, n, birthdate) => {
+  await db.query("INSERT INTO public.riders(id, squad, birthdate) VALUES ($1, 'junior', $2)", [id(300 + n), birthdate]);
+  const { rows } = await db.query("SELECT public.start_auto_accept_auction_bid($1, $2, 30) AS status", [team, id(300 + n)]);
+  return rows[0].status;
+};
+
+test("#9158: an auto-accept start on a young rider uses his youth squad when senior is full", async (t) => {
+  const db = await setup(t);
+  await installMarketGate(db);
+  await installAutoAcceptStub(db);
+  await seed(db, { senior: 30 });
+  assert.equal(await autoAccept(db, 1, "2014-06-15"), "started");
+  const { rows } = await db.query("SELECT reservation_squad FROM public.auctions WHERE rider_id = $1", [id(301)]);
+  assert.equal(rows[0].reservation_squad, "junior");
+  const { rows: defs } = await db.query("SELECT pg_get_functiondef('public.start_auto_accept_auction_bid(uuid,uuid,integer)'::regprocedure) AS d");
+  assert.equal(defs[0].d.split("market_youth_seat_available_9158").length - 1, 1);
+});
+
+test("#9158: an auto-accept start still needs a senior seat for a rider aged 23+", async (t) => {
+  const db = await setup(t);
+  await installMarketGate(db);
+  await installAutoAcceptStub(db);
+  await seed(db, { senior: 30 });
+  assert.equal(await autoAccept(db, 1, "2005-06-15"), "squad_full");
+});
+
+test("#9158: an AI or bank lead drops a youth reservation it would inherit", async (t) => {
+  const db = await setup(t);
+  await seed(db, { senior: 30 });
+  await lead(db, 1, "2014-06-15");
+  const ai = id(2);
+  await db.query("INSERT INTO public.teams(id, is_ai) VALUES ($1, true)", [ai]);
+  await db.query("UPDATE public.auctions SET current_bidder_id = $1 WHERE id = $2", [ai, id(201)]);
+  const { rows } = await db.query("SELECT reservation_squad FROM public.auctions WHERE id = $1", [id(201)]);
+  assert.equal(rows[0].reservation_squad, null);
+});
+
 // With 30 per squad and 60 per club, a full senior squad plus a full youth
 // squad is already a full club, so the club test below covers that case.
 

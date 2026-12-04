@@ -620,7 +620,7 @@ function AuctionCountdown({ end, status }) {
   );
 }
 
-function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCount, academySquadCounts, riderBirthdate, riderName, onBid, onSetProxy, onRemoveProxy, requestBidConfirm, isFlashing, seasonYear }) {
+function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCount, seniorLeads = 0, academySquadCounts, riderBirthdate, riderName, onBid, onSetProxy, onRemoveProxy, requestBidConfirm, isFlashing, seasonYear }) {
   // "auctions" loades med så hookets fejltekst (auctions:error.insufficientBalance)
   // kan resolves — uden den kastede klient-gaten TypeError (t var ikke givet videre)
   // og spilleren så ingen fejl overhovedet (#1184).
@@ -636,7 +636,7 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
   // rytterprofilens bud-panel manglede den helt, så et bud der er GARANTERET
   // afvist af serveren (fuld trup) kunne sendes uden forklaring. Et forsvars-
   // bud (imWinning) blokeres aldrig — du fører allerede.
-  const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount, academySquadCounts, birthdate: riderBirthdate, seasonYear });
+  const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount, seniorLeads, leadsThis: imWinning, academySquadCounts, birthdate: riderBirthdate, seasonYear });
   const roomBlocked = canBid && !imWinning && bidRoom.blocked;
 
   const {
@@ -1032,6 +1032,8 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   // null = endnu ikke hentet (behandles som "ikke fuld", se auctionBidRoom.js).
   // Samme kilder som AuctionsPage.jsx's loadAll (#1308/#2701/#2748).
   const [seniorCount, setSeniorCount]       = useState(null);
+  // #9158: auctions the team leads hold a senior seat until it is full.
+  const [seniorLeads, setSeniorLeads]       = useState(0);
   // #5568: pr. ungdomstrup (U23 / junior), ikke hele akademiet mod et fladt loft.
   const [academySquadCounts, setAcademySquadCounts] = useState(EMPTY_SQUAD_COUNTS);
   const [activeAuction, setActiveAuction]   = useState(null);
@@ -1351,12 +1353,15 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     // #3066: samme to tællinger som AuctionsPage.jsx's loadAll — akademiryttere
     // tæller ikke mod senior-cap (#1308), pensionerede tæller ikke med (#2748).
     if (t?.id) {
-      const [seniorCountRes, academySquadCountsRes] = await Promise.all([
+      const [seniorCountRes, academySquadCountsRes, leadsRes] = await Promise.all([
         supabase.from("riders").select("id", { count: "exact", head: true })
           .eq("team_id", t.id).eq("is_academy", false).eq("is_retired", false),
         fetchAcademySquadCounts(supabase, t.id),
+        supabase.from("auctions").select("id", { count: "exact", head: true })
+          .eq("current_bidder_id", t.id).in("status", ["active", "extended"]),
       ]);
       if (seniorCountRes.count !== null && seniorCountRes.count !== undefined) setSeniorCount(seniorCountRes.count);
+      if (Number.isInteger(leadsRes?.count)) setSeniorLeads(leadsRes.count);
       setAcademySquadCounts(academySquadCountsRes);
     }
 
@@ -2138,6 +2143,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
                     myBalance={myBalance}
                     reservedBalance={myReservedBalance}
                     seniorCount={seniorCount}
+                    seniorLeads={seniorLeads}
                     academySquadCounts={academySquadCounts}
                     riderBirthdate={rider.birthdate}
                     riderName={`${rider.firstname} ${rider.lastname}`}

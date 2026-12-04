@@ -12,8 +12,10 @@
 -- Idempotent. Rollback: re-run the two 8034 function bodies from
 -- 2026-11-24-8034-club-roster-cap.sql and the three #6181/#2176 bodies
 -- (market_bid_issue_6181, market_bid_issue_scoped_2176,
--- market_commitment_6181_start_gate) as captured from prod 4/12, then DROP the
--- three *_9158 functions.
+-- market_commitment_6181_start_gate) from 2026-11-10-2176-transfer-payment-
+-- beta-scope.sql (identical to prod 4/12), replace the auto-accept new_check
+-- with old_check (see the last block) in the same pg_get_functiondef loop, then
+-- DROP the *_9158 functions.
 BEGIN;
 SET LOCAL lock_timeout = '3s';
 
@@ -98,7 +100,11 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.teams t
     WHERE t.id = NEW.current_bidder_id AND NOT coalesce(t.is_ai, false) AND NOT coalesce(t.is_bank, false)
-  ) THEN RETURN NEW; END IF;
+  ) THEN
+    -- #9158: an AI or bank lead never inherits a human's youth reservation.
+    NEW.reservation_squad := NULL;
+    RETURN NEW;
+  END IF;
 
   PERFORM pg_advisory_xact_lock(hashtextextended(NEW.current_bidder_id::text, 0));
   IF (
@@ -272,5 +278,34 @@ $function$;
 
 -- Trigger function: never callable by client roles (#2858).
 REVOKE EXECUTE ON FUNCTION public.market_commitment_6181_start_gate() FROM PUBLIC, anon, authenticated;
+
+-- #9158: an auto-accept start opens an auction with the buyer as leading
+-- bidder, and its own seat check counted only the senior squad. Keep the
+-- installed bodies (prod has the #8034 team_seat_commitment count) and add the
+-- same youth fallback as the market gate. The reservation trigger then puts the
+-- lead in the youth squad. auto_accept_claim_transfer moves the rider at once
+-- and keeps the senior rule.
+DO $autoaccept9158$
+DECLARE
+  candidate record;
+  def text;
+  old_check constant text := 'IF v_buyer_count + 1 > p_max_riders THEN';
+  new_check constant text := 'IF v_buyer_count + 1 > p_max_riders AND NOT public.market_youth_seat_available_9158(p_buyer_team_id, r.id, NULL) THEN';
+BEGIN
+  FOR candidate IN
+    SELECT p.oid, p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname IN ('start_auto_accept_auction_bid', 'start_auto_accept_auction')
+  LOOP
+    def := pg_get_functiondef(candidate.oid);
+    IF strpos(def, new_check) > 0 THEN CONTINUE; END IF;
+    IF strpos(def, old_check) = 0 THEN CONTINUE; END IF; -- signature-only wrapper
+    IF (length(def) - length(replace(def, old_check, ''))) <> length(old_check)
+       OR strpos(def, 'INSERT INTO public.auctions') = 0 OR strpos(def, 'r public.riders;') = 0 THEN
+      RAISE EXCEPTION '#9158: unexpected auto-accept seat check in %', candidate.proname;
+    END IF;
+    EXECUTE replace(def, old_check, new_check);
+  END LOOP;
+END
+$autoaccept9158$;
 
 COMMIT;

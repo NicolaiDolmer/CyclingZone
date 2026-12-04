@@ -225,7 +225,7 @@ function AuctionLeaderLine({ auction, t, className = "" }) {
   );
 }
 
-function AuctionRow({ auction, myTeamId, myBalance, reservedBalance, seniorCount, academySquadCounts, watchlist, onToggleWatchlist, onBid, onSetProxy, onRemoveProxy, requestBidConfirm, isFirst, isFlashing, isRecommended, visibleStats, scouting, seasonYear, reputationOn, onHide = null }) {
+function AuctionRow({ auction, myTeamId, myBalance, reservedBalance, seniorCount, seniorLeads = 0, academySquadCounts, watchlist, onToggleWatchlist, onBid, onSetProxy, onRemoveProxy, requestBidConfirm, isFirst, isFlashing, isRecommended, visibleStats, scouting, seasonYear, reputationOn, onHide = null }) {
   const { t } = useTranslation(["auctions", "common"]);
   const r = auction.rider;
   const isMyRider = r?.team_id === myTeamId;
@@ -238,7 +238,7 @@ function AuctionRow({ auction, myTeamId, myBalance, reservedBalance, seniorCount
   const canBid    = !isMyRider && auction.status !== "completed";
   // #2701 bud-gate: ung rytter egnet til både senior og akademi. Et forsvars-bud
   // (imWinning) blokeres aldrig — du fører allerede.
-  const bidRoom   = computeBidRoom({ isYouth: auction.is_youth, seniorCount, academySquadCounts, birthdate: r?.birthdate, seasonYear });
+  const bidRoom   = computeBidRoom({ isYouth: auction.is_youth, seniorCount, seniorLeads, leadsThis: imWinning, academySquadCounts, birthdate: r?.birthdate, seasonYear });
   const roomBlocked = canBid && !imWinning && bidRoom.blocked;
   const onWatchlist = r?.id ? watchlist?.has(r.id) : false;
   const visibleStatsArr = STATS.filter(k => visibleStats?.has(k));
@@ -589,7 +589,7 @@ function AuctionRow({ auction, myTeamId, myBalance, reservedBalance, seniorCount
   );
 }
 
-function AuctionCard({ auction, myTeamId, myBalance, reservedBalance, seniorCount, academySquadCounts, watchlist, onToggleWatchlist, onBid, onSetProxy, onRemoveProxy, requestBidConfirm, isFirst, isFlashing, isRecommended, visibleStats, scouting, seasonYear, reputationOn, onHide = null }) {
+function AuctionCard({ auction, myTeamId, myBalance, reservedBalance, seniorCount, seniorLeads = 0, academySquadCounts, watchlist, onToggleWatchlist, onBid, onSetProxy, onRemoveProxy, requestBidConfirm, isFirst, isFlashing, isRecommended, visibleStats, scouting, seasonYear, reputationOn, onHide = null }) {
   const { t } = useTranslation(["auctions", "common", "riderTypes"]);
   const r = auction.rider;
   const isMyRider = r?.team_id === myTeamId;
@@ -599,7 +599,7 @@ function AuctionCard({ auction, myTeamId, myBalance, reservedBalance, seniorCoun
   const isOverbid = isOverbidForMe(auction, myTeamId);
   const canBid = !isMyRider && auction.status !== "completed";
   // #2701 bud-gate (samme logik som AuctionRow).
-  const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount, academySquadCounts, birthdate: r?.birthdate, seasonYear });
+  const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount, seniorLeads, leadsThis: imWinning, academySquadCounts, birthdate: r?.birthdate, seasonYear });
   const roomBlocked = canBid && !imWinning && bidRoom.blocked;
   // #3071: sæson-år (fra seasonYear-prop, useActiveSeasonYear i AuctionsPage), ikke wall-clock.
   const age = ageForSeason(r?.birthdate, seasonYear);
@@ -1679,6 +1679,7 @@ export default function AuctionsPage() {
           myBalance={myBalance}
           reservedBalance={reservedBalance}
           seniorCount={currentRiderCount}
+          seniorLeads={myLeadingAuctions.length}
           academySquadCounts={academySquadCounts}
           watchlist={watchlist}
           toggleWatchlist={toggleWatchlist}
@@ -1924,6 +1925,7 @@ function AuctionList({ auctions, sectionId, sharedProps, onHide = null }) {
             myBalance={sharedProps.myBalance}
             reservedBalance={sharedProps.reservedBalance}
             seniorCount={sharedProps.seniorCount}
+            seniorLeads={sharedProps.seniorLeads}
             academySquadCounts={sharedProps.academySquadCounts}
             watchlist={sharedProps.watchlist}
             onToggleWatchlist={sharedProps.toggleWatchlist}
@@ -1963,6 +1965,7 @@ function AuctionList({ auctions, sectionId, sharedProps, onHide = null }) {
                   myBalance={sharedProps.myBalance}
                   reservedBalance={sharedProps.reservedBalance}
                   seniorCount={sharedProps.seniorCount}
+                  seniorLeads={sharedProps.seniorLeads}
                   academySquadCounts={sharedProps.academySquadCounts}
                   watchlist={sharedProps.watchlist}
                   onToggleWatchlist={sharedProps.toggleWatchlist}
