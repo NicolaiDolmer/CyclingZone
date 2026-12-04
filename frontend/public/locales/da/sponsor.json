@@ -94,21 +94,21 @@
       "metaEstimated": "{count, plural, one {# tilbud} other {# tilbud}} · division {division} · {stages} etaper (estimat)",
       "metaClosed": "Tilbuddene åbner når sæson {season} slutter",
       "dealType": "{variant} · {count, plural, one {# sæson} other {# sæsoner}}",
-      "ifEveryStage": "{amount} CZ$ hvis du kører hver etape",
       "noBonuses": "Ingen",
       "pricingTitle": "Sådan prissættes tilbuddene",
       "column": {
         "sponsor": "Sponsor",
         "guaranteed": "Garanteret",
         "perStage": "Pr. etape",
-        "bonuses": "Bonusser oveni"
+        "bonuses": "Bonusser oveni",
+        "allStages": "Ved alle etaper"
       },
       "empty": {
         "title": "Tilbuddene åbner når sæson {season} slutter",
         "description": "Alle fem tilbud åbner den dag din nuværende aftale slutter.",
         "action": "Læs sponsorreglerne"
       },
-      "summary": "{count, plural, one {# tilbud} other {# tilbud}} til sæson {season}. Det store tal er det, du får, hvis du kører alle {stages} etaper.",
+      "summary": "{count, plural, one {# tilbud} other {# tilbud}} til sæson {season}. Det store tal er det, sponsoren betaler, hvis du kører alle {stages} etaper.",
       "summaryNoStages": "{count, plural, one {# tilbud} other {# tilbud}} til sæson {season}.",
       "summaryDefault": "Vælger du ikke, får du {sponsor}.",
       "summaryBoardBonus": "Bestyrelsen lægger {pct} % oveni garantien ved sæsonstart, så længe tilliden holder.",
@@ -117,7 +117,8 @@
       "card": {
         "guarantee": "Garanti",
         "noBonuses": "Ingen bonusser"
-      }
+      },
+      "guaranteedLine": "{amount} CZ$ garanteret"
     }
   },
   "cta": {

@@ -94,21 +94,21 @@
       "metaEstimated": "{count, plural, one {# offer} other {# offers}} · division {division} · {stages} stages (estimate)",
       "metaClosed": "Offers open when season {season} ends",
       "dealType": "{variant} · {count, plural, one {# season} other {# seasons}}",
-      "ifEveryStage": "{amount} CZ$ if you ride every stage",
       "noBonuses": "None",
       "pricingTitle": "How the offers are priced",
       "column": {
         "sponsor": "Sponsor",
         "guaranteed": "Guaranteed",
         "perStage": "Per stage",
-        "bonuses": "Bonuses on top"
+        "bonuses": "Bonuses on top",
+        "allStages": "If you ride every stage"
       },
       "empty": {
         "title": "Offers open when season {season} ends",
         "description": "All five offers open the day your current deal ends.",
         "action": "Read the sponsor rules"
       },
-      "summary": "{count, plural, one {# offer} other {# offers}} for season {season}. The big number is what you get if you ride all {stages} stages.",
+      "summary": "{count, plural, one {# offer} other {# offers}} for season {season}. The big number is what the sponsor pays if you ride all {stages} stages.",
       "summaryNoStages": "{count, plural, one {# offer} other {# offers}} for season {season}.",
       "summaryDefault": "If you don't choose, you get {sponsor}.",
       "summaryBoardBonus": "Your board adds {pct}% to the guarantee at season start while confidence holds.",
@@ -117,7 +117,8 @@
       "card": {
         "guarantee": "Guarantee",
         "noBonuses": "No bonuses"
-      }
+      },
+      "guaranteedLine": "{amount} CZ$ guaranteed"
     }
   },
   "cta": {

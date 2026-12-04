@@ -94,21 +94,21 @@
       "metaEstimated": "{count, plural, one {# oferta} other {# ofertas}} · división {division} · {stages} etapas (estimación)",
       "metaClosed": "Las ofertas se abren cuando termine la temporada {season}",
       "dealType": "{variant} · {count, plural, one {# temporada} other {# temporadas}}",
-      "ifEveryStage": "{amount} CZ$ si corres todas las etapas",
       "noBonuses": "Ninguna",
       "pricingTitle": "Cómo se calculan las ofertas",
       "column": {
         "sponsor": "Patrocinador",
         "guaranteed": "Garantizado",
         "perStage": "Por etapa",
-        "bonuses": "Primas adicionales"
+        "bonuses": "Primas adicionales",
+        "allStages": "Si corres todas las etapas"
       },
       "empty": {
         "title": "Las ofertas se abren cuando termine la temporada {season}",
         "description": "Las cinco ofertas se abren el día en que termine tu acuerdo actual.",
         "action": "Leer las reglas del patrocinio"
       },
-      "summary": "{count, plural, one {# oferta} other {# ofertas}} para la temporada {season}. La cifra grande es lo que recibes si corres las {stages} etapas.",
+      "summary": "{count, plural, one {# oferta} other {# ofertas}} para la temporada {season}. La cifra grande es lo que paga el patrocinador si corres las {stages} etapas.",
       "summaryNoStages": "{count, plural, one {# oferta} other {# ofertas}} para la temporada {season}.",
       "summaryDefault": "Si no eliges, recibes {sponsor}.",
       "summaryBoardBonus": "Tu junta añade un {pct} % a la garantía al inicio de temporada mientras se mantenga la confianza.",
@@ -117,7 +117,8 @@
       "card": {
         "guarantee": "Garantía",
         "noBonuses": "Sin bonificaciones"
-      }
+      },
+      "guaranteedLine": "{amount} CZ$ garantizados"
     }
   },
   "cta": {

@@ -25,12 +25,12 @@
       "topic": "Sponsor offers",
       "area": "mobile",
       "en": {
-        "title": "Sponsor offers as cards on your phone",
-        "body": "On your phone, each sponsor offer is a card with the amount if you ride every stage. The highest amount comes first, and you tap a card to review and sign."
+        "title": "Sponsor offers sorted by what they pay",
+        "body": "Each sponsor offer now shows what the sponsor pays if you ride every stage, with the highest amount first. On your phone, each offer is a card you tap to review and sign."
       },
       "da": {
-        "title": "Sponsortilbud som kort på telefonen",
-        "body": "På telefonen er hvert sponsortilbud et kort med beløbet, hvis du kører alle etaper. Det højeste beløb står først, og du trykker på et kort for at gennemgå og skrive under."
+        "title": "Sponsortilbud sorteret efter, hvad de betaler",
+        "body": "Hvert sponsortilbud viser nu, hvad sponsoren betaler, hvis du kører alle etaper, med det højeste beløb først. På telefonen er hvert tilbud et kort, du trykker på for at gennemgå og skrive under."
       },
       "refs": [
         7928

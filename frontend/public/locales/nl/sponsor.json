@@ -94,21 +94,21 @@
       "metaEstimated": "{count, plural, one {# aanbieding} other {# aanbiedingen}} · divisie {division} · {stages} etappes (schatting)",
       "metaClosed": "Aanbiedingen openen wanneer seizoen {season} eindigt",
       "dealType": "{variant} · {count, plural, one {# seizoen} other {# seizoenen}}",
-      "ifEveryStage": "{amount} CZ$ als je elke etappe rijdt",
       "noBonuses": "Geen",
       "pricingTitle": "Hoe de aanbiedingen worden geprijsd",
       "column": {
         "sponsor": "Sponsor",
         "guaranteed": "Gegarandeerd",
         "perStage": "Per etappe",
-        "bonuses": "Bonussen daarbovenop"
+        "bonuses": "Bonussen daarbovenop",
+        "allStages": "Als je elke etappe rijdt"
       },
       "empty": {
         "title": "Aanbiedingen openen wanneer seizoen {season} eindigt",
         "description": "Alle vijf de aanbiedingen openen op de dag dat je huidige deal afloopt.",
         "action": "Lees de sponsorregels"
       },
-      "summary": "{count, plural, one {# aanbod} other {# aanbiedingen}} voor seizoen {season}. Het grote getal is wat je krijgt als je alle {stages} etappes rijdt.",
+      "summary": "{count, plural, one {# aanbod} other {# aanbiedingen}} voor seizoen {season}. Het grote getal is wat de sponsor betaalt als je alle {stages} etappes rijdt.",
       "summaryNoStages": "{count, plural, one {# aanbod} other {# aanbiedingen}} voor seizoen {season}.",
       "summaryDefault": "Kies je niet, dan krijg je {sponsor}.",
       "summaryBoardBonus": "Je bestuur legt {pct}% bovenop de garantie bij seizoensstart zolang het vertrouwen blijft.",
@@ -117,7 +117,8 @@
       "card": {
         "guarantee": "Garantie",
         "noBonuses": "Geen bonussen"
-      }
+      },
+      "guaranteedLine": "{amount} CZ$ gegarandeerd"
     }
   },
   "cta": {

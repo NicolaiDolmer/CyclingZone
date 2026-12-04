@@ -324,6 +324,9 @@ export default function SponsorsPage() {
       if (bv == null) return -1;
       return bv - av || a.index - b.index;
     });
+  // Det store tal i tabellen er beløbet ved alle etaper, når alle tilbud har
+  // det; ellers garantien (legacy-payload uden andele).
+  const allOffersProjected = projectedOffers.length > 0 && projectedOffers.every(({ p }) => p.certain != null);
   // Bestyrelsens tillæg på garantien (W2: må ikke være skjult). Samme modifier
   // som sæsonstarten bruger; null når backend ikke kunne levere den.
   const offerBoardModifier = Number(offersState?.boardModifier);
@@ -799,7 +802,7 @@ export default function SponsorsPage() {
                       {/* #7928 (W2): én kort linje over tilbuddene i stedet for tre
                           afsnit; forklaringen ligger i folden nedenfor. */}
                       <p className="mb-4 text-[13px] leading-snug text-cz-2">
-                        {Number(offerStages) > 0
+                        {Number(offerStages) > 0 && allOffersProjected
                           ? t("page.next.summary", { count: offers.length, season: upcomingSeason ?? "", stages: Number(offerStages) })
                           : t("page.next.summaryNoStages", { count: offers.length, season: upcomingSeason ?? "" })}
                         {defaultOffer && <>{" "}{t("page.next.summaryDefault", { sponsor: defaultOffer.sponsorName })}</>}
@@ -886,7 +889,7 @@ export default function SponsorsPage() {
                           <tr>
                             <Th className="min-w-[186px]">{t("page.next.column.sponsor")}</Th>
                             <Th numeric className="min-w-[158px]">
-                              {t("page.next.column.guaranteed")}
+                              {allOffersProjected ? t("page.next.column.allStages") : t("page.next.column.guaranteed")}
                             </Th>
                             <Th numeric className="min-w-[86px] whitespace-nowrap">
                               {t("page.next.column.perStage")}
@@ -921,13 +924,15 @@ export default function SponsorsPage() {
                                   </p>
                                 </Td>
                                 <Td numeric>
+                                  {/* #7928 W2: det store tal = beløbet ved alle etaper (samme tal
+                                      som sorteringen og telefonkortet); garantien står småt under. */}
                                   <span className="whitespace-nowrap">
-                                    {money(offer.guaranteedBase)}
+                                    {money(allOffersProjected ? p.certain : offer.guaranteedBase)}
                                   </span>
-                                  {p.certain !== null && (
+                                  {allOffersProjected && (
                                     <p className="mt-0.5 font-data text-3xs leading-snug text-cz-3">
-                                      {t("page.next.ifEveryStage", {
-                                        amount: formatNumber(p.certain),
+                                      {t("page.next.guaranteedLine", {
+                                        amount: formatNumber(offer.guaranteedBase),
                                       })}
                                     </p>
                                   )}
