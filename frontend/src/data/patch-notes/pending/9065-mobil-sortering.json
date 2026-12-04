@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider database",
+      "area": "interface",
+      "en": {
+        "title": "Rider database sorts by rating on mobile",
+        "body": "On mobile the rider database now sorts by rating by default, so the arrow sits on a column you can see. On desktop it still sorts by value."
+      },
+      "da": {
+        "title": "Rytterdatabasen sorterer efter rating på mobil",
+        "body": "På mobil sorteres rytterdatabasen nu efter rating som standard, så pilen står ved en kolonne, du kan se. På computer sorteres der stadig efter værdi."
+      },
+      "refs": [
+        9065
+      ]
+    }
+  ]
+}
