@@ -1214,9 +1214,6 @@
     "TS2353": 12,
     "TS2790": 2
   },
-  "src/lib/auctionBidRoom.test.js": {
-    "TS2322": 4
-  },
   "src/lib/auctionEndTime.test.js": {
     "TS18047": 2,
     "TS2531": 4
