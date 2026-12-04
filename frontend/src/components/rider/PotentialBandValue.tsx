@@ -19,7 +19,8 @@ export default function PotentialBandValue({ lo, hi, title, after = null, testId
       <Tooltip label={title} id={undefined}>
         <button
           type="button"
-          onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
+          // Safari giver ikke en knap fokus ved tryk; fokus åbner tooltip'en.
+          onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); }}
           className="font-mono text-[13px] tabular-nums whitespace-nowrap text-cz-1 rounded-cz px-1 -mx-1 focus-visible:outline-2 focus-visible:outline-cz-accent"
           data-potential-band-value={value}
           data-potential-band-lo={lo}

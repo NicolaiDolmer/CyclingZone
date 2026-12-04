@@ -10,11 +10,12 @@ import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 import { WithBestRole } from "./rider/BestRoleTag.jsx";
 import PotentialRoleBox from "./rider/PotentialRoleBox";
 import { potentialFromEstimate } from "../lib/potentialDisplay6853";
-import { potentialViewOf, potentialViewValue, prognosisViewOf, prognosisViewValue } from "../lib/potentialEstimateDisplay";
+import { potentialViewOf, prognosisViewOf, prognosisViewValue } from "../lib/potentialEstimateDisplay";
 import PotentialEstimate, { PrognosisValue } from "./rider/PotentialEstimate";
 import { getRiderAge } from "../lib/riderAge";
 import { cycleSortState } from "../lib/riderSort";
 import { compareDevRows } from "../lib/teamDevelopmentSort.js";
+import { scoutSortValue } from "../lib/scouting.js";
 import PotentialBandValue from "./rider/PotentialBandValue";
 import { DataTable, EmptyState, BikeIcon } from "./ui";
 
@@ -41,7 +42,7 @@ export default function TeamDevelopmentTab({ riders, scouting, seasonYear }) {
   const { t: tAcademy } = useTranslation("academy"); // #9132: båndets tooltip
   const typeColumnLabel = useTypeColumnLabel(); // #5435
   const navigate = useNavigate();
-  const [sort, setSort] = useState("_progHi");
+  const [sort, setSort] = useState("_potentialSort");
   const [sortDir, setSortDir] = useState("desc");
 
   const riderIds = riders.map((r) => r.id);
@@ -84,7 +85,8 @@ export default function TeamDevelopmentTab({ riders, scouting, seasonYear }) {
       _estimateView: estimateView,
       _prognosisView: prognosisViewOf(estimate), // #8523: samlet prognose, kun egne ryttere
       _prognosisValue: prognosisViewValue(prognosisViewOf(estimate)),
-      _progHi: estimateView ? potentialViewValue(estimateView) : hasBand ? band.hi : null,
+      // #9132 (ejer 4/12): Potentiale sorterer som Trup, på det viste tal (båndets midte).
+      _potentialSort: scoutSortValue(estimate),
     };
   }), [riders, scouting, seasonYear]);
 
@@ -150,7 +152,7 @@ export default function TeamDevelopmentTab({ riders, scouting, seasonYear }) {
     {
       key: "projected",
       header: projectedHeader,
-      sortKey: "_progHi",
+      sortKey: "_potentialSort",
       numeric: true,
       compact: true,
       render: (r) => (r._estimateView ? <PotentialEstimate view={r._estimateView} /> : r._academyPrognosis ? <AcademyPrognosisCell prognosis={r._academyPrognosis} /> : r._band ? (
