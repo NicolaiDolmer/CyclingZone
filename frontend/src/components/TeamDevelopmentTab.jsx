@@ -39,7 +39,6 @@ import { DataTable, EmptyState, BikeIcon } from "./ui";
 export default function TeamDevelopmentTab({ riders, scouting, seasonYear }) {
   const { t } = useTranslation("team");
   const { t: tRiders } = useTranslation("riders"); // #8523
-  const { t: tAcademy } = useTranslation("academy"); // #9132: båndets tooltip
   const typeColumnLabel = useTypeColumnLabel(); // #5435
   const navigate = useNavigate();
   const [sort, setSort] = useState("_potentialSort");
@@ -160,7 +159,6 @@ export default function TeamDevelopmentTab({ riders, scouting, seasonYear }) {
         <PotentialBandValue
           lo={r._band.lo}
           hi={r._band.hi}
-          title={tAcademy("prognosis.report.range", { lo: r._band.lo, hi: r._band.hi })}
           after={r._potential?.showRole ? <PotentialRoleBox role={r._potential.role} lo={r._potential.lo} hi={r._potential.hi} /> : null}
         />
       ) : (

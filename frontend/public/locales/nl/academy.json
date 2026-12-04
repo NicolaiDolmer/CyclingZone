@@ -76,6 +76,9 @@
     "narrow": "Scherpere inschatting",
     "final": "Definitieve inschatting",
     "nextDays": "Scherper na nog {days} trainings- of koersdagen.",
+    "bandTip": "Potentieel {value} (schatting: {lo}-{hi})",
+    "bandTipSingle": "Potentieel {value}",
+    "sharperDays": "Wordt scherper na nog {days} dagen.",
     "tooltip": "Geregistreerde trainings- en koersdagen bij je ploeg verfijnen de prognose. Kalenderdagen alleen tellen niet. Betere trainers en trainingsfaciliteiten geven sneller inzicht, zonder zijn talent te veranderen.",
     "report": {
       "title": "Academieprognose",

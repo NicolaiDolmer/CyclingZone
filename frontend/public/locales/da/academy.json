@@ -76,6 +76,9 @@
     "narrow": "Skarpere bud",
     "final": "Endeligt bud",
     "nextDays": "Skarpere efter {days} trænings- eller løbsdage mere.",
+    "bandTip": "Potentiale {value} (bud: {lo}-{hi})",
+    "bandTipSingle": "Potentiale {value}",
+    "sharperDays": "Bliver skarpere efter {days} dage mere.",
     "tooltip": "Registrerede trænings- og løbsdage på dit hold snævrer prognosen ind. Kalenderdage alene tæller ikke. Bedre trænerstab og træningsfaciliteter giver hurtigere indsigt uden at ændre hans talent.",
     "report": {
       "title": "Akademiprognose",

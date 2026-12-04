@@ -35,17 +35,14 @@ export default function AcademyPrognosisCell({ prognosis }: { prognosis: Academy
     );
   }
   // #9132 (ejer 4/12, "ét tal overalt"): båndet vises som ét tal (midten), som Trup.
-  // Intervallet, aflæsningens trin og forklaringen står i tooltip'en.
-  const bandTitle = [
-    `${t("prognosis.report.range", { lo: band.lo, hi: band.hi ?? band.lo })} · ${t(`prognosis.${stage}`)}.`,
-    title,
-  ].join(" ");
+  // Tooltip'en er kort (ejer 4/12): tallet med buddet og hvornår det bliver skarpere.
+  const note = nextStageDays != null ? t("prognosis.sharperDays", { days: nextStageDays }) : null;
   return (
     <span data-testid="academy-prognosis-band" data-academy-stage={stage}>
       <PotentialBandValue
         lo={band.lo}
         hi={band.hi}
-        title={bandTitle}
+        note={note}
         testId="academy-prognosis-value"
         // #6853: typeboksen når tallet er rollen med højest potentiale.
         after={display?.showRole ? <PotentialRoleBox role={display.role} lo={display.lo} hi={display.hi} /> : null}

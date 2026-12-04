@@ -266,7 +266,7 @@ function Rating({ value }: { value: number | null }) {
 function Top({ top }: { top: TopValue }) {
   const { t } = useTranslation("academy");
   if (top.kind === "view") return <PotentialEstimate view={top.view} />;
-  if (top.kind === "band") return <PotentialBandValue lo={top.lo} hi={top.hi} title={t("prognosis.report.range", { lo: top.lo, hi: top.hi })} />;
+  if (top.kind === "band") return <PotentialBandValue lo={top.lo} hi={top.hi} />;
   if (top.kind === "academy") return <AcademyPrognosisCell prognosis={top.prognosis as AcademyPrognosis} />;
   return <span className="text-cz-3">—</span>;
 }

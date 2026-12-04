@@ -76,6 +76,9 @@
     "narrow": "Lecture plus précise",
     "final": "Lecture finale",
     "nextDays": "Plus précise après {days} jours d'entraînement ou de course supplémentaires.",
+    "bandTip": "Potentiel {value} (estimation : {lo}-{hi})",
+    "bandTipSingle": "Potentiel {value}",
+    "sharperDays": "Plus précis après encore {days} jours.",
     "tooltip": "Les jours d'entraînement et de course enregistrés dans ton équipe affinent la prévision. Les jours calendaires seuls ne comptent pas. De meilleurs entraîneurs et installations accélèrent la découverte, sans changer son talent.",
     "report": {
       "title": "Prévision de l’académie",
