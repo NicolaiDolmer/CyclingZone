@@ -124,8 +124,7 @@
     "notSavedLine": "Gør du intet, kører de præcis sådan her"
   },
   "hero": {
-    "assistant_one": "{count} rytter kører assistentens plan",
-    "assistant_other": "{count} ryttere kører assistentens plan"
+    "assistant": "{count, plural, one {# rytter kører assistentens plan} other {# ryttere kører assistentens plan}}"
   },
   "mobile": {
     "numbers": "Rating {rating} · form {form} · rutematch {match} · træthed nu {fatigue}"
