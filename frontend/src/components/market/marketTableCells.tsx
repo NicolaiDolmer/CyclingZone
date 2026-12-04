@@ -45,6 +45,28 @@ export function AbilityValue({ value }: { value: number | null | undefined }) {
   );
 }
 
+// afv-17 (ejer 4/12): telefonens auktionsark viser rytterens fem stærkeste
+// evner, som det gamle kort gjorde. Forkortelse over tallet, fuldt navn i title.
+export function TopAbilities({ rider, count = 5 }: { rider: Rider | null | undefined; count?: number }) {
+  const { t: tRider } = useTranslation("rider");
+  const top = ABILITY_STATS
+    .map(({ key, label }) => ({ key, label, value: (rider as Record<string, unknown> | null | undefined)?.[key] }))
+    .filter((a): a is { key: string; label: string; value: number } => typeof a.value === "number" && Number.isFinite(a.value))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, count);
+  if (top.length === 0) return null;
+  return (
+    <span className="inline-flex gap-1.5" data-testid="sheet-top-abilities">
+      {top.map(({ key, label, value }) => (
+        <span key={key} className="inline-flex flex-col items-center gap-0.5" title={tRider(`racePreview.derived.${key}`)}>
+          <span className="text-3xs uppercase tracking-[.04em] text-cz-3">{label}</span>
+          <AbilityValue value={value} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
 // Potentialets celle. Touch-mål på 44 px for Scout-knappen på telefon, som i
 // rytterdatabasen. `compact`: telefonens "78 + lup" i stedet for "Scout igen".
 export function PotentialCell({ rider, scouting, compact = false }: { rider: Rider | null | undefined; scouting: Scouting; compact?: boolean }) {

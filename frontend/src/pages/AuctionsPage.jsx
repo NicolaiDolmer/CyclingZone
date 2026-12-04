@@ -4,7 +4,6 @@ import { useAuctionData, useAuctionEvents } from "../data/auctionData.ts";
 
 
 import { Link, NavLink, useSearchParams } from "react-router";
-import MessageManagerButton from "../components/messages/MessageManagerButton.jsx"; // #3200
 import RiderFilters, { DEFAULT_FILTERS } from "../components/RiderFilters";
 import { useClientRiderFilters } from "../lib/useRiderFilters";
 import { ABILITY_STATS } from "../lib/abilities";
@@ -71,7 +70,7 @@ import { buttonClass } from "../components/ui/buttonStyles.js";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
 import {
   RatingPlate, PotentialCell, RatingPotentialStack, useAbilityColumns,
-  abilityColumnsControl, amount, SheetFact,
+  abilityColumnsControl, amount, SheetFact, TopAbilities,
 } from "../components/market/marketTableCells.tsx";
 
 
@@ -351,7 +350,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
               {myProxy ? t("auctions:bid.proxy.editButton") : t("auctions:bid.proxy.buttonAdd")}
             </button>
           )}
-          {/* Besked og profil bor i arket (samme som telefonens ···). */}
+          {/* Profil og detaljer bor i arket (samme som telefonens ···). */}
           <button
             type="button"
             aria-haspopup="dialog"
@@ -521,6 +520,7 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
           )}
           <SheetFact label={t("riders:table.rating")}><RatingPlate rider={r} withRole /></SheetFact>
           <SheetFact label={t("auctions:table.potential")}><PotentialCell rider={r} scouting={ctx.scouting} /></SheetFact>
+          <SheetFact label={t("auctions:sheet.strongestAbilities")}><TopAbilities rider={r} /></SheetFact>
         </dl>
         {canBid ? (
           roomBlocked ? (
@@ -571,20 +571,6 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
           <Link to={`/riders/${r.id}`} className={`${buttonClass({ variant: "secondary", size: "sm" })} w-full justify-center`} data-testid="auction-open-profile">
             {t("auctions:sheet.openProfile")}
           </Link>
-        )}
-        {/* #3200: skriv til sælgeren (komponenten skjuler sig selv for egne/AI-auktioner). */}
-        {auction.seller?.id && (
-          <MessageManagerButton
-            teamId={auction.seller.id}
-            managerName={auction.seller.name}
-            context={{
-              kind: "auction",
-              refId: auction.id,
-              riderName: [r?.firstname, r?.lastname].filter(Boolean).join(" ") || null,
-              amount: auction.current_price ?? auction.starting_price ?? null,
-              occurredAt: auction.calculated_end || auction.created_at || null,
-            }}
-          />
         )}
       </div>
     </TableSheet>
@@ -1515,12 +1501,6 @@ function buildAuctionColumns({ t, ctx, isMobile, watchlist, toggleWatchlist, abi
         : <AuctionBadges auction={a} ctx={ctx} isRecommended={a.id === recommendedAuctionId} t={t} />),
     },
     {
-      key: "seller",
-      header: t("auctions:table.seller"),
-      sortKey: "seller",
-      render: (a) => <span data-testid="auction-seller" className="whitespace-nowrap text-xs text-cz-2">{getAuctionSellerLabel(a)}</span>,
-    },
-    {
       key: "age",
       header: t("auctions:table.age"),
       sortKey: "birthdate",
@@ -1586,6 +1566,14 @@ function buildAuctionColumns({ t, ctx, isMobile, watchlist, toggleWatchlist, abi
           </span>
         </span>
       ),
+    },
+    // afv-15 (ejer 4/12): Sælger står lige før evnerne, som før #9011, så Værdi
+    // står fremme og ikke under byd-blokken ved 1440.
+    {
+      key: "seller",
+      header: t("auctions:table.seller"),
+      sortKey: "seller",
+      render: (a) => <span data-testid="auction-seller" className="whitespace-nowrap text-xs text-cz-2">{getAuctionSellerLabel(a)}</span>,
     },
     ...abilityColumns,
     {

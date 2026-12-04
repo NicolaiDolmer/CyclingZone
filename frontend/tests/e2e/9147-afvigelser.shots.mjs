@@ -130,7 +130,7 @@ async function frame(page, list, color = "#e11d2a") {
       }
       try { return [...document.querySelectorAll(sel)]; } catch { return []; }
     };
-    for (const { selector, label } of list) {
+    for (const { selector, label, labelBelow } of list) {
       // "sel#1" = kun det første synlige element for den selektor.
       const visible = (n) => {
         const r = n.getBoundingClientRect();
@@ -151,7 +151,7 @@ async function frame(page, list, color = "#e11d2a") {
       if (label) {
         const tag = document.createElement("span");
         tag.textContent = label;
-        tag.style.cssText = `position:absolute;${y1 > 30 ? "top:-22px" : "bottom:-22px"};left:-3px;background:${color};color:#fff;font:600 12px/18px sans-serif;padding:1px 6px;border-radius:4px;white-space:nowrap`;
+        tag.style.cssText = `position:absolute;${!labelBelow && y1 > 30 ? "top:-22px" : "bottom:-22px"};left:-3px;background:${color};color:#fff;font:600 12px/18px sans-serif;padding:1px 6px;border-radius:4px;white-space:nowrap`;
         box.appendChild(tag);
       }
       document.body.appendChild(box);
@@ -223,7 +223,7 @@ const ITEMS = [
     change: "Før stod bedste rolle ved OVR-tallet (længere ude i tabellen, her rullet frem). Nu står den igen ved rating, som i rytterdatabasen.",
     rec: "Klar til go (genskaber det, der var der).",
     before: { load: async (page) => { await page.evaluate(() => { const t = document.querySelector("main table"); let el = t?.parentElement; while (el && el.scrollWidth <= el.clientWidth) el = el.parentElement; if (el) el.scrollLeft = 520; }); await page.waitForTimeout(300); }, frames: [{ selector: "main table tbody td:nth-child(11)", label: "OVR + bedste rolle" }] },
-    after: { frames: [{ selector: "table[data-sortable] tbody td:nth-child(5)", label: "Rating + bedste rolle" }] },
+    after: { frames: [{ selector: "table[data-sortable] tbody td:nth-child(4)", label: "Rating + bedste rolle" }] },
   },
   {
     id: "afv-01", size: D, path: "/auctions?tab=all",
@@ -323,11 +323,11 @@ const ITEMS = [
   },
   {
     id: "afv-15", size: D, path: "/auctions?tab=all",
-    title: "afv-15 (ny): på computer (1440) ligger Værdi og Løn under byd-blokken",
-    change: "Byd-blokken er 516 px bred. Wireframets rækkefølge (Rytter, Sælger, Alder, Rating, Potentiale, Værdi, Løn) får ikke plads foran den, så Værdi først ses, når man ruller vandret.",
-    rec: "Flyt Sælger hen lige før evnerne, som den stod før. Så står Værdi helt fremme og Løn næsten. Kræver ejerens ja, fordi det afviger fra wireframet.",
+    title: "afv-15 (besluttet 4/12: Flyt Sælger): Værdi står fremme ved 1440",
+    change: "Byd-blokken er 516 px bred. Med wireframets rækkefølge lå Værdi under den. Nu står Sælger lige før evnerne (som før), så rækkefølgen er Rytter, Alder, Rating, Potentiale, Værdi, Løn, Sælger.",
+    rec: "Bygget efter ejerens valg: Sælger står lige før evnerne, som før. Værdi står fremme foran byd-blokken.",
     before: { frames: [{ selector: "main table thead th:nth-child(7) || main table tbody td:nth-child(7)", label: "Værdi synlig" }] },
-    after: { frames: [{ selector: "table[data-sortable] thead th:last-child || table[data-sortable] tbody td:last-child", label: "Værdi + Løn ligger herunder" }] },
+    after: { frames: [{ selector: "col=Værdi", label: "Værdi synlig", labelBelow: true }] },
   },
   {
     id: "afv-16", size: P, path: "/transfers?tab=market",
@@ -339,11 +339,19 @@ const ITEMS = [
   },
   {
     id: "afv-17", size: P, path: "/auctions?tab=all",
-    title: "afv-17 (ny): evnerne vises ikke på telefon",
-    change: "Før: auktionskortet viste rytterens fem stærkeste evner. Nu: hverken rækken eller arket viser evner (wireframet viser dem heller ikke); de ses på rytterprofilen.",
-    rec: "Vis de fem stærkeste evner i arket, som på det gamle kort. Rækken forbliver kort.",
+    title: "afv-17 (besluttet 4/12: ja): fem stærkeste evner i arket",
+    change: "Før: auktionskortet viste fem evner. Nu: arket (···) viser rytterens fem stærkeste evner; fuldt navn i tooltip. Rækken holdes kort.",
+    rec: "Bygget efter ejerens ja: arket viser de fem stærkeste evner, som det gamle kort. Rækken forbliver kort.",
     before: { load: intoView("[data-auction-row] input"), frames: [{ selector: "text=Klatring#1 || text=Enkelt#1", label: "Evner i kortet" }] },
-    after: { load: click("[data-testid^='auction-more-']"), frames: [{ selector: "[data-testid='auction-sheet'] dl", label: "Ingen evner i arket" }] },
+    after: { load: click("[data-testid^='auction-more-']"), frames: [{ selector: "[data-testid='sheet-top-abilities']", label: "Fem stærkeste evner", labelBelow: true }] },
+  },
+  {
+    id: "afv-18", size: P, path: "/auctions?tab=all",
+    title: "afv-18 (ejer 4/12): 'Skriv til modparten' er fjernet fra auktioner",
+    change: "Før: auktionskortet havde 'Skriv til modparten' (besked til sælgeren, #3200). Nu: hverken række, ark eller computerens række har den. Transfers beholder knappen.",
+    rec: "Bygget efter ejerens beslutning: en besked giver ingen mening i en auktion.",
+    before: { load: intoView("[data-auction-row] input"), frames: [{ selector: "text=Skriv til modparten#1", label: "Besked til sælger" }] },
+    after: { load: click("[data-testid^='auction-more-']"), frames: [{ selector: "[data-testid='auction-open-profile']", label: "Ingen besked-knap herunder" }] },
   },
 ];
 

@@ -25,6 +25,7 @@ export const BASE_FILTER_KEYS = Object.freeze([
   "min_value", "max_value", "min_salary", "max_salary", "min_age", "max_age",
   "min_auction_price", "max_auction_price", "min_asking_price", "max_asking_price",
   "min_value_deviation_pct", "max_value_deviation_pct",
+  "auto_price_only", "min_auto_price", "max_auto_price",
   "u25", "u23", "free_agent", "contract_by", "show_ai", "team_id",
 ]);
 

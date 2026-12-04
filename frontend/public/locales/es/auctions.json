@@ -310,6 +310,7 @@
     "openProfile": "Abrir perfil",
     "moreAria": "Más sobre {name}",
     "meta": "{seller} · {age} años",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "strongestAbilities": "Mejores habilidades"
   }
 }

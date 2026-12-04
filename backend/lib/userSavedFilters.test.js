@@ -29,6 +29,13 @@ test("sider-egne felter er med på allowlisten (fælles liste, ejer 4/12)", () =
   for (const k of ["min_auction_price", "max_asking_price", "min_value_deviation_pct", "show_ai"]) assert.ok(ALLOWED_FILTER_KEYS.has(k), k);
 });
 
+test("auto-pris-filtrene fra Transfers overlever gemning (#9162)", () => {
+  assert.deepEqual(
+    sanitizeFilters({ auto_price_only: true, min_auto_price: "100.000", max_auto_price: "500.000" }),
+    { auto_price_only: true, min_auto_price: "100.000", max_auto_price: "500.000" },
+  );
+});
+
 test("navn: trimmes, tomt og over 50 tegn afvises", () => {
   assert.equal(sanitizeSavedFilterInput({ name: "  Hi  " }).name, "Hi");
   assert.equal(sanitizeSavedFilterInput({ name: "   " }).errorCode, "saved_filter_name_empty");
