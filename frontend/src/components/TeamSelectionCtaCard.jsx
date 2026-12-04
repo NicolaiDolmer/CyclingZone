@@ -14,7 +14,7 @@
 
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { Card, FlagIcon } from "./ui";
+import { Card, FlagIcon, Skeleton } from "./ui";
 import { buttonClass } from "./ui/buttonStyles.js";
 import { formatCountdown } from "../lib/stageScheduleConfig.js";
 
@@ -54,6 +54,29 @@ export default function TeamSelectionCtaCard({ nextRace, startAtMs = null, nowMs
       >
         {t("discoverCta.action")}
       </Link>
+    </Card>
+  );
+}
+
+// #9181 · Holder kortets plads, mens dashboardet venter på udtagelses-kontrollen
+// (kun når holdet manglede en udtagelse sidst). Samme ramme og linjehøjder som
+// kortet ovenfor: titel 20 px, to linjer brødtekst 2 x 16 px, nedtælling 13 px,
+// lille knap 30 px (44 px på touch), så byttet til det rigtige kort ikke flytter noget.
+export function TeamSelectionCtaSkeleton() {
+  return (
+    <Card className="p-5 flex flex-col sm:flex-row sm:items-center gap-4 h-full" aria-hidden="true" data-testid="team-selection-cta-skeleton">
+      <div className="flex items-start gap-3 min-w-0 flex-1">
+        <span className="shrink-0 mt-0.5 w-5 h-5" />
+        <div className="min-w-0 flex-1">
+          <div className="h-5 flex items-center"><Skeleton className="h-3.5 w-36 max-w-full" /></div>
+          <div className="mt-0.5 h-8 flex flex-col justify-center gap-1.5">
+            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-3 w-2/3" />
+          </div>
+          <div className="mt-1 h-[13px] flex items-center"><Skeleton className="h-2.5 w-20" /></div>
+        </div>
+      </div>
+      <Skeleton className="shrink-0 self-start sm:self-auto h-[30px] w-32 [@media(max-width:640px),(pointer:coarse)]:h-11" />
     </Card>
   );
 }
