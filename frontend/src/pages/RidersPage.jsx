@@ -246,7 +246,6 @@ export default function RidersPage() {
   const [hiddenScope, setHiddenScope] = useState(
     /** @type {import("../lib/riderDbScope.ts").HiddenRiderScope | null} */ (EMPTY_HIDDEN_RIDER_SCOPE),
   );
-  const hiddenRiderIds = hiddenScope?.ids;
   const [filters, setFilters] = useState(() =>
     initialFiltersFromUrlOrSession(searchParams, FILTER_DEFAULTS),
   );
@@ -400,7 +399,7 @@ export default function RidersPage() {
     const riderSelect = "id, firstname, lastname, birthdate, salary, market_value, prize_earnings_bonus, current_production_value, is_u25, nationality_code, primary_type, secondary_type, popularity, reputation, team:team_id(id, name), pending_team:pending_team_id(id, name)";
     try {
       const { rows, count } = await fetchRidersPage(supabase, {
-        filters: { ...filters, sort: displaySort }, page: filters.page, pageSize: 50, riderSelect, seasonYear, hiddenRiderIds,
+        filters: { ...filters, sort: displaySort }, page: filters.page, pageSize: 50, riderSelect, seasonYear, hiddenRiderIds: hiddenScope.ids,
       });
       if (request !== loadSequence.current) return;
       setRiders(rows);
@@ -438,7 +437,7 @@ export default function RidersPage() {
     } finally {
       if (request === loadSequence.current) setLoading(false);
     }
-  }, [filters, seasonYear, displaySort, hiddenScope, hiddenRiderIds]);
+  }, [filters, seasonYear, displaySort, hiddenScope]);
 
   useEffect(() => { loadRiders(); return () => { loadSequence.current += 1; }; }, [loadRiders]);
 

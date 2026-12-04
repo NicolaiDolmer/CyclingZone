@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ABILITY_SELECT_INNER } from "./abilities.js";
 import { EMPTY_HIDDEN_RIDER_SCOPE, HIDDEN_RIDER_ID_CAP, excludeRiderIds, isAdminProfile, loadAdminHiddenRiderScope } from "./riderDbScope.ts";
 
 // #9118: rytterdatabasen viser admin det samme som en spiller. RLS giver admin
@@ -53,12 +54,6 @@ test("over loftet: ingen id'er i URL'en, men overCap til admin-noten", async () 
   assert.deepEqual(scope, { ids: [], overCap: true });
 });
 
-test("loftet holder URL'en under 8 KB", () => {
-  const uuid = "00000000-0000-0000-0000-000000000000";
-  const filter = `id=not.in.(${Array(HIDDEN_RIDER_ID_CAP).fill(uuid).join(",")})`;
-  assert.ok(encodeURI(filter).length < 8000, `${encodeURI(filter).length} tegn`);
-});
-
 test("fejl i opslaget giver tom mængde, aldrig en tom side", async () => {
   const sb = fakeSupabase({ rpcError: new Error("boom") });
   const origError = console.error;
@@ -106,7 +101,7 @@ test("RidersPage: rollen fra den delte profil, spillere venter ikke, admin vente
   assert.match(pageSource, /isAdminProfile\(viewerProfile\)/);
   assert.match(pageSource, /useState\(\s*\/\*\*[^*]*\*\/\s*\(EMPTY_HIDDEN_RIDER_SCOPE\)/);
   assert.match(pageSource, /if \(hiddenScope === null\) return;/);
-  assert.match(pageSource, /seasonYear, hiddenRiderIds,\s*\}\)/);
+  assert.match(pageSource, /seasonYear, hiddenRiderIds: hiddenScope\.ids,\s*\}\)/);
   assert.match(pageSource, /loadAdminHiddenRiderScope\(supabase\)/);
   // Intet eget users-opslag af rollen på siden (#9118 review-nit).
   assert.doesNotMatch(pageSource, /from\("users"\)\.select\("role/);
@@ -115,4 +110,22 @@ test("RidersPage: rollen fra den delte profil, spillere venter ikke, admin vente
 test("RidersPage viser admin-noten over loftet", () => {
   assert.match(pageSource, /hiddenScope\?\.overCap && \(/);
   assert.match(pageSource, /t\("adminIntakeOverCap", \{ cap: HIDDEN_RIDER_ID_CAP \}\)/);
+});
+
+test("loftet holder den rigtige rytter-URL under 8 KB med plads til filtre", () => {
+  // Byg URL'en som postgrest-js gør (searchParams koder komma og parenteser),
+  // med sidens egen select-streng og evne-joinet (den længste gren).
+  const riderSelect = pageSource.match(/const riderSelect = "([^"]+)"/)?.[1];
+  assert.ok(riderSelect, "riderSelect findes i RidersPage.jsx");
+  const uuid = "00000000-0000-0000-0000-000000000000";
+  const url = new URL("https://abcdefghijklmnopqrst.supabase.co/rest/v1/riders");
+  url.searchParams.append("select", `${riderSelect}, ${ABILITY_SELECT_INNER}`);
+  url.searchParams.append("is_retired", "eq.false");
+  url.searchParams.append("id", `not.in.(${Array(HIDDEN_RIDER_ID_CAP).fill(uuid).join(",")})`);
+  url.searchParams.append("order", "market_value.desc.nullslast");
+  url.searchParams.append("offset", "0");
+  url.searchParams.append("limit", "50");
+  const length = url.toString().length;
+  // 1 KB margen til brugerens egne filtre (søgning, nation, evne-intervaller).
+  assert.ok(length < 7000, `${length} tegn`);
 });

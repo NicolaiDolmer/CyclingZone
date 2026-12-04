@@ -7,7 +7,7 @@ Ejeren (admin) så ryttere i rytterdatabasen, som ingen spiller kunne se: akadem
 Rytterdatabasen læser `riders` direkte med brugerens token. Den eneste SELECT-politik er `(SELECT is_admin()) OR NOT (id IN (SELECT ... FROM offered_intake_rider_ids()))` (#1743, #6341). Admin-undtagelsen er tænkt til admin-værktøjer, men gælder automatisk også spillersider, der læser samme tabel.
 
 ## Fix
-`frontend/src/lib/riderDbScope.ts` henter `offered_intake_rider_ids()` for admin, og `applyRiderColumnFilters` (useRiderFilters.js) udelukker id'erne i alle grene af `fetchRidersPage`. RLS er uændret, så admin beholder adgangen på admin-siderne. Rollen kommer fra den delte brugerprofil, så spillere får intet ekstra kald. Id'erne går i URL'en, så hentningen har et loft på 200 (URL < 8 KB, under PostgREST' 1000-loft). Over loftet ser admin en note, og server-side-løsningen er opfølger #9138 (Codex P2).
+`frontend/src/lib/riderDbScope.ts` henter `offered_intake_rider_ids()` for admin, og `applyRiderColumnFilters` (useRiderFilters.js) udelukker id'erne i alle grene af `fetchRidersPage`. RLS er uændret, så admin beholder adgangen på admin-siderne. Rollen kommer fra den delte brugerprofil, så spillere får intet ekstra kald. Id'erne går i URL'en, så hentningen har et loft på 150 (URL ca. 6,5 KB målt som postgrest-js bygger den, under PostgREST' 1000-loft). Over loftet ser admin en note, og server-side-løsningen er opfølger #9138 (Codex P2).
 
 ## Forhindret-fremover
 `frontend/src/lib/riderDbScope.test.ts` låser rolle-gaten, NOT IN-filteret og at både det fælles kolonnefilter og RidersPage bruger det. Preview-scenariet `?adminIntake=1` viser admin-visningen uden login.

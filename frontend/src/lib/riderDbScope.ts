@@ -7,15 +7,17 @@
 // admin og udelukker den i forespørgslen. Spillere rører aldrig modulet: rollen
 // kommer fra den delte brugerprofil, og RLS skjuler allerede rækkerne for dem.
 //
-// Loftet: id'erne sendes som `id=not.in.(...)` i URL'en, ca. 37 tegn pr. id.
-// 200 id'er er ca. 7,4 KB og holder sig under de almindelige 8 KB-grænser for
-// URL'er. Mængden har været ~1,6k (8/10), så over loftet springer siden
+// Loftet: id'erne sendes som `id=not.in.(...)` i URL'en. postgrest-js koder
+// komma og parenteser (%2C, %28, %29), så hvert id koster ca. 39 tegn. Med
+// sidens fulde select og 150 id'er er URL'en ca. 6,5 KB, under de almindelige
+// 8 KB-grænser (postgrest-js advarer selv over 8000) med plads til filtre.
+// Mængden har været ~1,6k (8/10), så over loftet springer siden
 // udelukkelsen over og viser admin en note i stedet for at knække forespørgslen.
 // En server-side løsning er opfølgeren, hvis tallet nærmer sig loftet.
 //
 // Rent modul (ingen JSX eller Vite-env), så node --test kan importere det.
 
-export const HIDDEN_RIDER_ID_CAP = 200;
+export const HIDDEN_RIDER_ID_CAP = 150;
 
 export type HiddenRiderScope = {
   /** Id'er der udelukkes i forespørgslen. Tom ved fejl eller over loftet. */
