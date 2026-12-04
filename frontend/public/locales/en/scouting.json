@@ -105,7 +105,6 @@
     }
   },
   "potentialEstimate": {
-    "formerTeamParked": "This free agent’s former team is inactive. Recent training does not provide a reliable projection.",
     "learningBody": "His first estimate comes after his first trainings on your team.",
     "notAFactLong": "An estimate, not a fact. Even a confident read can land slightly off.",
     "builtOnLabel": "Built on",

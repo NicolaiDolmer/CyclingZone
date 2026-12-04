@@ -24,12 +24,13 @@ test.beforeEach(async ({ page }) => {
   await installNetworkMocks(page);
 });
 
-test("#3667 chippen beskriver scouting-graden, ikke tillid — og forklarer at bredden hænger på spejderen", async ({ page }, testInfo) => {
+test("#3667/#9106 chippen viser sikkerhedsordet, aldrig tillid, og forklarer at bredden hænger på spejderen", async ({ page }, testInfo) => {
   collectBrowserErrors(page, testInfo);
   await login(page);
   await page.goto(`/riders/${OWN_RIDER}?tab=scouting`);
 
-  const chip = page.getByText(/^Fuldt scoutet$/);
+  // #9106 (ejer 3/12): chippen viser sikkerhedsordet i stedet for "Fuldt scoutet".
+  const chip = page.getByText(/^Sikker$/);
   await expect(chip).toBeVisible();
 
   // Selve fejlen: mærkatet må ikke love tillid eller præcision, fordi feltet
@@ -38,6 +39,11 @@ test("#3667 chippen beskriver scouting-graden, ikke tillid — og forklarer at b
 
   // Rettelsen: titlen skal pege på spejderens rating som det der styrer bredden.
   await expect(chip).toHaveAttribute("title", /spejders rating/i);
+
+  // #9106 (ejer 3/12, #6110): dom-kortet viser aldrig et potentiale-interval eller et niveau "x/y".
+  const verdictCard = page.locator('[data-testid="scouting-verdict-card"]');
+  await expect(verdictCard).toBeVisible();
+  expect(await verdictCard.innerText()).not.toMatch(/\d+\s*[–-]\s*\d+|\d+\s*\/\s*\d+/);
 
   // Dommen står ikke længere som en kendsgerning.
   await expect(page.getByText(/ikke en kendsgerning/i)).toBeVisible();

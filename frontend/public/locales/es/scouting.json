@@ -105,7 +105,6 @@
     }
   },
   "potentialEstimate": {
-    "formerTeamParked": "El equipo anterior de este ciclista libre está inactivo. Su entrenamiento reciente no ofrece una base fiable para una proyección.",
     "learningBody": "Su primera estimación llega tras sus primeros entrenamientos en tu equipo.",
     "notAFactLong": "Una estimación, no un hecho. Incluso una lectura segura puede desviarse un poco.",
     "builtOnLabel": "Se basa en",

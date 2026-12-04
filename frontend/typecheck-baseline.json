@@ -1050,9 +1050,6 @@
     "TS2739": 1,
     "TS2741": 2
   },
-  "src/components/rider/profile/RiderScoutingTab.jsx": {
-    "TS2739": 2
-  },
   "src/components/rider/profile/RiderSwitcherBar.jsx": {
     "TS2339": 1,
     "TS2741": 1
