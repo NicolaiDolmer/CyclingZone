@@ -115,7 +115,9 @@ test("development/transition returnerer aldrig rå potentiale eller ability_caps
 test("scouting-report returnerer aldrig rå potentiale eller ability_caps (#1543)", () => {
   const idx = apiSource.indexOf('"/riders/:id/scouting-report"');
   assert.ok(idx !== -1, "scouting-report-routen skal findes");
-  const block = apiSource.slice(idx, idx + 4000);
+  // Hele handleren (til næste route), ikke et fast tegnvindue: #3854 gjorde handleren længere.
+  const end = apiSource.indexOf("\nrouter.", idx);
+  const block = apiSource.slice(idx, end === -1 ? undefined : end);
   assert.doesNotMatch(
     block,
     /res\.json\([^)]*\b(potentiale|ability_caps)\b/,
