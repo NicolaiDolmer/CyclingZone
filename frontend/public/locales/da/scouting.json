@@ -57,13 +57,13 @@
       "scopeLabel": "Omfang",
       "countryLabel": "Land",
       "typeLabel": "Ryttertype",
-      "submit": "Start mission",
+      "submit": "Send spejder",
       "busy": "Din spejder er optaget. Knappen åbner, når en opgave melder tilbage.",
       "busyDue": "En rapport er klar. Opdatér siden for at frigøre din spejder.",
       "busyToday": "Din spejder er optaget. Ledig igen omkring kl. {time} i dag.",
       "busyTomorrow": "Din spejder er optaget. Ledig igen omkring kl. {time} i morgen.",
       "busyOn": "Din spejder er optaget. Ledig igen {date} omkring kl. {time}.",
-      "costNote": "Spejderen melder tilbage cirka {hours} timer efter afsendelse, og missionen koster {cost, number} i rejseomkostninger fra din kasse. Ingen refusion ved annullering."
+      "costNote": "Spejderen melder tilbage cirka {hours} timer efter afsendelse, og missionen koster {cost, number} CZ$ i rejseomkostninger fra din kasse. Ingen refusion ved annullering."
     },
     "scope": {
       "u23": "U23-ryttere",

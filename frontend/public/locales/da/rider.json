@@ -953,7 +953,7 @@
     "pendingJobCountdown": "Spejderen arbejder, rapport om {minutes, plural, one {1 min} other {# min}}",
     "pendingJobDue": "Rapporten er klar. Genindlæs for at åbne den.",
     "pendingReadyAtTitle": "Rapporten er klar kl. {time} dansk tid",
-    "sendScoutJob": "Send spejder (~{minutes} min, {cost, number})"
+    "sendScoutJob": "Send spejder (~{minutes} min, {cost, number} CZ$)"
   },
   "condition": {
     "form": "Form",

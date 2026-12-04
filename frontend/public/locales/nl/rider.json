@@ -953,7 +953,7 @@
     "pendingJobCountdown": "Scout is bezig, rapport over {minutes, plural, one {1 min} other {# min}}",
     "pendingJobDue": "Rapport klaar. Vernieuw om het te openen.",
     "pendingReadyAtTitle": "Rapport klaar om {time} Deense tijd",
-    "sendScoutJob": "Scout sturen (~{minutes} min, {cost, number})"
+    "sendScoutJob": "Scout sturen (~{minutes} min, {cost, number} CZ$)"
   },
   "condition": {
     "form": "Vorm",

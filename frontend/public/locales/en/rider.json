@@ -953,7 +953,7 @@
     "pendingJobCountdown": "Scout working, report in {minutes, plural, one {1 min} other {# min}}",
     "pendingJobDue": "Report ready. Refresh to open it.",
     "pendingReadyAtTitle": "Report ready at {time} Danish time",
-    "sendScoutJob": "Send scout (~{minutes} min, {cost, number})"
+    "sendScoutJob": "Send scout (~{minutes} min, {cost, number} CZ$)"
   },
   "condition": {
     "form": "Form",
