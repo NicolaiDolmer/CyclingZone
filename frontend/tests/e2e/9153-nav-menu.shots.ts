@@ -39,7 +39,8 @@ async function frame(page: Page, root: string, keys: string[]) {
       if (key === "aside-group-headers") targets.push(...scope.querySelectorAll("nav button[aria-expanded]"));
       if (key === "account-header") {
         const el = [...scope.querySelectorAll("nav span")].find((s) => /account and help|konto og hjælp/i.test(s.textContent || ""));
-        if (el) targets.push(el.closest("button") || el.parentElement);
+        const host = el?.closest("button") ?? el?.parentElement;
+        if (host) targets.push(host);
       }
     }
     const nav = scope.querySelector("nav")?.getBoundingClientRect();
