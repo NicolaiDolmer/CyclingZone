@@ -52,19 +52,19 @@
       },
       "season1Baseline": {
         "title": "Din bestyrelse er åben fra dag ét",
-        "text": "Bestyrelsen er låst op fra starten af din første sæson, så du kan vælge dit Klub-DNA og forhandle dine planer med det samme i stedet for at vente en sæson. Din sponsor-modifier holdes på 1.0× indtil du signer din første plan, så sæson-1-sponsoren er neutral mens du sætter op. I denne baseline-sæson følger bestyrelsen allerede dine løbsresultater og klubbens økonomi weekend for weekend, og dens tilfredshed bevæger sig inden for et interval på 30-75 derefter. Der er bare ingen hårde konsekvenser endnu. Bestyrelsen læser også dit hold (national kerne, U25-andel, specialisering og stjerneprofil) og gemmer et permanent identity-snapshot der bruges som fundament for dine 5-årsplan-forslag."
+        "text": "Bestyrelsen er åben fra starten af din første sæson. Dit første valg er Klub-DNA, som sætter dine fem bestyrelsesmedlemmer, og derefter foreslår bestyrelsen sæsonens bestyrelsesplan. Du kan stadig skifte DNA i din første sæson, hvilket sætter en ny bestyrelse. Når dit hold bliver oprettet, læser bestyrelsen det også (national kerne, U25-andel, specialisering og stjerneprofil) og bruger det til at foreslå DNA og vælge dine medlemmer."
       },
       "nationalCoreRule": {
         "title": "Sådan afgøres din nationale kerne",
         "text": "Din nationale kerne afgøres af den nationalitet, der har flest ryttere i din trup, aldrig af en samlet vurdering på tværs af flere. Den bliver en etableret kerne, når den nationalitet har mindst 4 ryttere og udgør mindst 35% af din fulde trup; under den tærskel viser dit bestyrelseskort 'Blandet' og 'Ingen tydelig kerne endnu', uanset hvor tæt en nummer to ligger. Er kernen etableret, navngiver kortet den nationalitet med antal ryttere og andel af din trup. Kun den største nationalitet bliver nogensinde tjekket mod disse tal: er to nationaliteter begge tæt på at kvalificere sig, får den mindste ingen kerne af sin egen, selv hvis den kun mangler én rytter. Er to nationaliteter præcis lige store i ryttertal, går det til den, hvis landekode kommer først alfabetisk."
       },
       "strategicDashboard": {
-        "title": "Det strategiske dashboard",
-        "text": "Bestyrelse-siden viser de tre planer side om side (desktop) eller stablet (mobil). Hvert panel viser tilfredshed-%, sponsor×-modifier, fremdrift pr. mål og status-ikoner (✓ opfyldt · ! i fare · ~ tæt på · ○ neutral). Klik et mål for at åbne en mini-dialog med fulde detaljer, kumulativt fremdrifts-bar og en reaktion fra det bestyrelsesmedlem der ejer den kategori."
+        "title": "De fire faner på Bestyrelse-siden",
+        "text": "Bestyrelse-siden har fire faner. Overblik viser din tillid, et resumé af bestyrelsesplanen og, indtil du har valgt det, valget af Klub-DNA. Bestyrelsesplan viser hvert mål med fremdrift og et eventuelt bonustilbud. Vision viser klubvisionen og dens milepæle. Bestyrelse viser dine fem medlemmer, deres stemning over for dig og referatet i deres egne ord."
       },
       "namedMembers": {
         "title": "Navngivne bestyrelsesmedlemmer",
-        "text": "Dit hold har 5 navngivne bestyrelsesmedlemmer fra en pool på 9 arketyper: Sponsoraten, Traditionalisten, Talentspejderen, Resultatjægeren, Pragmatikeren, Ungdoms-idealisten, Nationalist-purist, Klassiker-purist og GC-elsker. De tildeles først efter Klub-DNA er valgt, så tre matches til dit holds sæson-1-identitet og valgte DNA, mens to wildcards bringer kontrast. Medlemmet med højeste alignment er formand (★) og taler ved tvivl. 2× plan-udløb under 30% tilfredshed i træk udskifter formanden."
+        "text": "Dit hold har 5 navngivne bestyrelsesmedlemmer fra en pool på 9 arketyper: Sponsoraten, Traditionalisten, Talentspejderen, Resultatjægeren, Pragmatikeren, Ungdoms-idealisten, Nationalist-purist, Klassiker-purist og GC-elsker. De tildeles først efter Klub-DNA er valgt, så tre matches til dit holds sæson-1-identitet og valgte DNA, mens to wildcards bringer kontrast. Medlemmet med højeste alignment er formand (★) og taler ved tvivl. Er bestyrelsen skuffet over flere sæsoner, kan den udskifte formanden."
       },
       "clubDna": {
         "title": "Klub-DNA",
@@ -2256,7 +2256,7 @@
     },
     "boardNegotiation": {
       "q": "Kan jeg forhandle bestyrelsens krav?",
-      "a": "Ja. Når du åbner en ny bestyrelsesforhandling genererer systemet kravene på serveren ud fra division, trupstørrelse, U25-andel, national kerne, stjerneprofil og holdets nuværende sportslige profil, og du kan forhandle hvert mål én gang. Et godkendt kompromis sænker kravet lidt og halverer typisk straffen ved manglende opfyldelse. Balancerede hold med en tydelig national kerne kan også få et nationalt identitetskrav som en del af planen. Når planen først er aktiv, kan du derudover sende én bestyrelsesforespørgsel pr. sæson fra Bestyrelsessiden for at bede om en strategisk justering. Svaret kan være godkendt, delvist, afvist eller godkendt med et tradeoff, og direkte skift mellem ungdoms- og stjernespor bliver ofte gjort gradvist via en balanceret mellemstation i stedet for et øjeblikkeligt hard switch. Bestyrelsessiden viser nu også de konkrete fokus- og målændringer fra den seneste forespørgsel, så du kan se præcis hvad bestyrelsen ændrede."
+      "a": "Ja, på årsmødet. Bestyrelsen foreslår 3 til 5 mål ud fra din division, din trup og dit holds profil, og for hvert mål vælger du Lettere, Behold eller Sværere. Du har et fast antal justeringer pr. møde, og en bestyrelse med mere tillid til dig giver flere af dem. Du har også én anmodning pr. møde, hvor du kan bede om en anden retning. Et afslag kommer altid tilbage med et modtilbud, og et direkte skift mellem ungdoms- og stjernefokus går som regel over et balanceret mellemtrin først. Når du har underskrevet, ligger bestyrelsesplanen fast for sæsonen."
     },
     "directYouthToStarSwitch": {
       "q": "Kan jeg skifte direkte mellem ungdomsspor og stjernespor?",
@@ -2272,23 +2272,23 @@
     },
     "season1BaselineFaq": {
       "q": "Er bestyrelsen tilgængelig i sæson 1?",
-      "a": "Ja. Bestyrelsen er låst op fra starten af sæson 1, så du kan vælge dit Klub-DNA og forhandle dine 5-, 3- og 1-årsplaner med det samme. Indtil du signer din første plan holdes sponsor-modifier på 1.0×, så sæson-1-sponsoren er neutral mens du sætter op. Selv uden en signeret plan følger bestyrelsens tilfredshed allerede dine løbsresultater (placering blandt de andre rigtige hold i din gruppe) og din økonomi weekend for weekend, og bevæger sig inden for et interval på 30-75. Den udløser bare ikke hårde konsekvenser endnu. Bestyrelsen *læser* også dit hold (hvilken nation dominerer, hvor stor er U25-andelen, hvilken specialisering peger holdet mod, og hvor synlige er dine stjerner) og gemmer dette 'identity-snapshot' på dit hold permanent som grundlag for dine 5-årsplan-forslag."
+      "a": "Ja. Fra dag ét vælger du dit Klub-DNA, og derefter foreslår bestyrelsen sæsonens bestyrelsesplan. Du kan skifte DNA, indtil din første sæson slutter. Bestyrelsen læser dit holds nationale kerne, U25-andel, specialisering og stjerneprofil og bruger det til at foreslå tre DNA-muligheder og vælge dine bestyrelsesmedlemmer."
     },
     "forgotToNegotiatePlan": {
-      "q": "Hvad sker der hvis jeg glemmer at forhandle min plan?",
-      "a": "Bestyrelsen tager over. Hvis du ikke har signet en ny plan inden løbsdag 5 er passeret, signer bestyrelsen automatisk en plan med default-fokus afledt af dit holds identitet (U25-tungt -> ungdomsudvikling, stjerneprofil -> stjernesignering, ellers balanceret) og standardmål. Du får først en info-reminder ved løbsdag 2 ('Bestyrelsen venter på din N-årsplan'), derefter en 'Skal handles'-notif ved løbsdag 4 ('Sidste chance'), og derefter er det bestyrelsens valg. Du kan stadig anmode om ændringer via en board request når planen kører. Tjekker du Bestyrelse-siden ofte, ser du også et live countdown-banner med antal løbsdage tilbage."
+      "q": "Hvad sker der, hvis jeg aldrig svarer på årsmødet?",
+      "a": "Bestyrelsen underskriver sit eget forslag for dig, når mødets frist løber ud. Fristen står øverst på mødet. Du får bestyrelsesplanen, du har bare ikke formet den, og den tæller for sæsonen som enhver bestyrelsesplan, du selv har underskrevet."
     },
     "boardMembersFaq": {
       "q": "Hvem er medlemmerne i min bestyrelse?",
-      "a": "Bestyrelsen består af 5 navngivne medlemmer fra en pool af 9 arketyper: Sponsoraten (vogter sponsorforhold), Traditionalisten (klubbens arv), Talentspejderen (langsigtede unge), Resultatjægeren (vil vinde nu), Pragmatikeren (balance), Ungdoms-idealisten (fremtid frem for nu), Nationalist-purist (hjemlige farver), Klassiker-purist (monumenter), GC-elsker (Tour). Tre medlemmer matches til dit holds identitet ved sæson-1-slut, to vælges som wildcards der bringer kontrast, men aldrig direkte modsigelse (en debt-aversion-purist parres ikke med en risiko-rytter). Avatar-grid'et på Bestyrelse-siden viser hvem der er hvem; den med ★ er formanden."
+      "a": "Bestyrelsen består af 5 navngivne medlemmer fra en pool af 9 arketyper: Sponsoraten (vogter sponsorforhold), Traditionalisten (klubbens arv), Talentspejderen (langsigtede unge), Resultatjægeren (vil vinde nu), Pragmatikeren (balance), Ungdoms-idealisten (fremtid frem for nu), Nationalist-purist (hjemlige farver), Klassiker-purist (monumenter), GC-elsker (Tour). Tre medlemmer matches til dit holds identitet, når du vælger dit Klub-DNA, og to vælges som wildcards der bringer kontrast, men aldrig direkte modsigelse (en debt-aversion-purist parres ikke med en risiko-rytter). Bestyrelse-fanen på Bestyrelse-siden viser, hvem der er hvem; den med ★ er formanden."
     },
     "boardChairman": {
       "q": "Hvad gør bestyrelsesformanden?",
-      "a": "Formanden er medlemmet med højeste alignment til dit hold. Han taler ved tvivl: hvis bestyrelsens vurdering ikke har en tydelig dominerende kategori, er det formandens stemme du hører. Han er også den der udskiftes hvis bestyrelsen mister tålmodigheden: 2× plan-udløb i træk under 30% tilfredshed -> ny formand vælges fra de 4 ikke-tildelte arketyper. Du får en 'Bestyrelsen har valgt en ny formand'-notif når det sker."
+      "a": "Formanden er medlemmet med højeste alignment til dit hold. Han taler ved tvivl: hvis bestyrelsens vurdering ikke har et tydeligt dominerende område, er det formandens stemme du hører. Er bestyrelsen skuffet over flere sæsoner, kan den udskifte formanden med en af de arketyper, der ikke sidder i din bestyrelse. Du får en 'Bestyrelsen har valgt en ny formand'-notifikation, når det sker."
     },
     "memberReactions": {
       "q": "Hvorfor reagerer forskellige bestyrelsesmedlemmer på forskellige mål?",
-      "a": "Hver arketype 'ejer' visse kategorier: Sponsoraten ejer økonomi-mål, Resultatjægeren ejer resultater, Traditionalisten/Nationalist-purist ejer identitet, Pragmatikeren rangering. Når du klikker 'X reagerer'-knappen på et mål, vises et citat fra netop det medlem hvis kategori målet falder under. Citaterne er håndlavede pr. arketype og pr. situation (forslag, opfyldt, missed), så Sponsoraten lyder bekymret ved et bløftende gælds-mål, og Resultatjægeren lyder begejstret ved en sejr."
+      "a": "Hver arketype ejer visse områder: Sponsoraten ejer økonomi, Resultatjægeren ejer resultater, Traditionalisten og Nationalist-purist ejer identitet, og Pragmatikeren ejer rangliste. I referatet og på årsmødet er det medlemmet, der ejer et måls område, som kommenterer det. Replikkerne er håndskrevne pr. arketype og pr. situation (forslag, nået, misset), så Sponsoraten lyder bekymret over et blødere gældsmål, og Resultatjægeren lyder begejstret over en sejr."
     },
     "starSigningGoal": {
       "q": "Hvad betyder det nye 'stjerne-rytter'-mål i star_signing-planer?",
@@ -2320,7 +2320,7 @@
     },
     "clubDnaFaq": {
       "q": "Hvad er klub-DNA og hvornår vælger jeg det?",
-      "a": "Klub-DNA er din klubs identitet, én af 5 håndlavede arketyper: Skandinavisk udviklingshold, Italiensk klassiker-traditionalist, Sprint-fokuseret kommerciel, Fransk klatrer-arv eller Britisk all-rounder. Du vælger det fra starten af sæson 1, så snart bestyrelsen er åben. Bestyrelsen analyserer dit holds national kerne og primære specialisering og foreslår 3 muligheder: ét national-match, ét specialiserings-match og ét wildcard. Du kan vælge frit blandt de tre. DNA'et er final indtil drift-mekanikken kommer (gradvis udvikling over 5 sæsoner, leveres i opfølgningsslice)."
+      "a": "Klub-DNA er din klubs identitet, én af 5 håndlavede arketyper: Skandinavisk udviklingshold, Italiensk klassiker-traditionalist, Sprint-fokuseret kommerciel, Fransk klatrer-arv eller Britisk all-rounder. Du vælger det fra starten af sæson 1, så snart bestyrelsen er åben. Bestyrelsen analyserer dit holds national kerne og primære specialisering og foreslår 3 muligheder: ét national-match, ét specialiserings-match og ét wildcard. Du kan vælge frit blandt de tre. Du kan skifte DNA, indtil din første sæson slutter; derefter er det låst."
     },
     "clubDnaEffects": {
       "q": "Hvad gør klub-DNA helt konkret?",
