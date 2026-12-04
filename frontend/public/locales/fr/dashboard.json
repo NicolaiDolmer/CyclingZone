@@ -415,7 +415,8 @@
       "sponsor": "Sponsor",
       "boardBonus": "Bonus du conseil +{pct} %",
       "boardCut": "Réduction du conseil -{pct} %",
-      "sponsorPullout": "Retrait partiel du sponsor"
+      "sponsorPullout": "Retrait partiel du sponsor",
+      "sponsorStages": "Sponsor par étape"
     },
     "sponsorDetail": {
       "contract": "Sponsor de la saison prochaine : {sponsor} · base garantie {base}, revenu des jours de course en plus",
@@ -428,7 +429,10 @@
       "defaultDeal": "Calculé avec {sponsor}, le contrat que tu obtiens si tu ne choisis pas.",
       "chooseLink": "Choisir un sponsor",
       "contractShort": "Garantie du contrat avec {sponsor}. L’argent des étapes vient en plus.",
-      "boardBonus": "Si la confiance du conseil tient au début de la saison."
+      "boardBonus": "Si la confiance du conseil tient au début de la saison.",
+      "stagesUpTo": "Si tu cours toutes les étapes. Non compté dans le net.",
+      "stagesChoose": "Choisis un sponsor pour voir le montant.",
+      "stagesUpToValue": "jusqu'à {amount} CZ$"
     },
     "prizeDetail": {
       "realizedFloor": "Mon estimation repose sur les gains obtenus par ton équipe, à plus ou moins 20 % ; ce n'est pas une fourchette mesurée",

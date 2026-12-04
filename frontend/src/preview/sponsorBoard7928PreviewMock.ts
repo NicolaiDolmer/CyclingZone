@@ -95,6 +95,8 @@ function transform(pathname: string, body: Json | null): unknown {
     };
   }
   if (pathname.endsWith("/api/me/finance-forecast")) {
+    const chosen = typeof window !== "undefined"
+      && new URLSearchParams(window.location.search).get("sponsorChosen") === "1";
     const patch = (f: Json, i: number) => {
       if (i !== 0) return f;
       const gross = DEFAULT_OFFER.guaranteedBase;
@@ -113,7 +115,9 @@ function transform(pathname: string, body: Json | null): unknown {
           sponsor_base: gross,
           sponsor_variable: 0,
           sponsor_mode: "contract",
-          sponsor_source: "default",
+          // ?sponsorChosen=1: valgt sponsor (pending), så "Sponsor pr. etape" får sit beløb (#7928 Q13).
+          sponsor_source: chosen ? "pending" : "default",
+          sponsor_stage_pool: chosen ? Math.round(TARGET * DEFAULT_OFFER.raceDayShare) : null,
           board_modifier: MODIFIER,
           sponsor_breakdown: {
             ...(f.inputs?.sponsor_breakdown ?? {}),

@@ -11,7 +11,7 @@ const app = readFileSync(new URL("../App.jsx", import.meta.url), "utf8");
 const layout = readFileSync(new URL("../components/Layout.jsx", import.meta.url), "utf8");
 const board = readFileSync(new URL("./BoardPage.jsx", import.meta.url), "utf8");
 const financePanel = readFileSync(
-  new URL("../components/SponsorContractPanel.jsx", import.meta.url),
+  new URL("../components/SponsorFinanceSummary.tsx", import.meta.url),
   "utf8",
 );
 
@@ -107,7 +107,8 @@ test("Board ejer ikke længere sponsor-flowet — kun ét stille link", () => {
   assert.match(board, /tSponsor\("page\.title"\)/);
 });
 
-test("Finance-panelets sponsornavn linker til /sponsors", () => {
-  assert.match(financePanel, /to="\/sponsors"/);
-  assert.match(financePanel, /\{contract\.sponsor_name\}/);
+test("Økonomi viser kun et kort sponsor-resumé med link til aftalen (#7928 F13)", () => {
+  assert.match(financePanel, /to="\/sponsors\?tab=deal"/);
+  assert.match(financePanel, /buildSponsorPayments/);
+  assert.doesNotMatch(financePanel, /bonus_clauses/);
 });

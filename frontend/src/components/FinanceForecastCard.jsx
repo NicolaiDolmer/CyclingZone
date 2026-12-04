@@ -65,9 +65,11 @@ function InlineBadge({ children }) {
 // på en smal skærm (issue-krav "kolonner bliver segmenteret toggle").
 /**
  * @param {{ label: any, value: any, accent?: any, detail?: any, badge?: any,
- *   dualColumn?: boolean, s2Value?: any, activeCol?: any }} props
+ *   dualColumn?: boolean, s2Value?: any, activeCol?: any, display?: any }} props
  */
-function Row({ label, value, accent, detail, badge, dualColumn, s2Value, activeCol }) {
+// `display` (valgfri) erstatter det formaterede tal i næste-sæson-kolonnen,
+// fx "op til 16.000 CZ$" for en informativ linje uden fortegn (#7928 Q13).
+function Row({ label, value, accent, detail, badge, dualColumn, s2Value, activeCol, display }) {
   return (
     <div className="flex items-center justify-between py-1.5 border-b border-cz-border last:border-0 gap-3">
       <div className="min-w-0 pr-3">
@@ -83,12 +85,12 @@ function Row({ label, value, accent, detail, badge, dualColumn, s2Value, activeC
             {formatSigned(s2Value)}
           </p>
           <p className={`font-mono text-sm font-bold tabular-nums w-28 text-end ${accent} ${activeCol === "s2" ? "hidden sm:block" : ""}`}>
-            {formatSigned(value)}
+            {display ?? formatSigned(value)}
           </p>
         </div>
       ) : (
         <p className={`font-mono text-sm font-bold ${accent}`}>
-          {formatSigned(value)}
+          {display ?? formatSigned(value)}
         </p>
       )}
     </div>
@@ -190,6 +192,7 @@ export default function FinanceForecastCard({
   const boardPct = Number.isFinite(boardMod) ? Math.round((boardMod - 1) * 100) : 0;
   const pulloutAmount = contractMode ? (forecast.projected_sponsor_base ?? 0) - grossBase - boardAmount : 0;
   const s2BoardEffect = seasonSwitch?.s2?.sponsor_board_effect ?? null;
+  const stagePool = forecast.inputs?.sponsor_stage_pool ?? null;
   const contractDetail = sponsorSource === "default" ? (
     <>
       {t("forecast.sponsorDetail.defaultDeal", { sponsor: sponsorBreakdown?.sponsor_name ?? "" })}{" "}
@@ -385,6 +388,23 @@ export default function FinanceForecastCard({
                 label={t("forecast.row.sponsorPullout")}
                 value={pulloutAmount}
                 accent="text-cz-danger"
+                dualColumn={hasSeasonSwitch}
+                activeCol={activeCol}
+              />
+            )}
+            {/* #7928 Q13 (ejer 4/12): etapepengene ved alle etaper. Informativ:
+                ikke talt med i netto. Uden valgt sponsor intet tal (P11). */}
+            {(sponsorSource === "default" || Number(stagePool) > 0) && (
+              <Row
+                label={t("forecast.row.sponsorStages")}
+                value={sponsorSource === "default" ? undefined : stagePool}
+                display={sponsorSource === "default"
+                  ? undefined
+                  : t("forecast.sponsorDetail.stagesUpToValue", { amount: formatNumber(stagePool) })}
+                accent="text-cz-2 font-medium"
+                detail={sponsorSource === "default"
+                  ? t("forecast.sponsorDetail.stagesChoose")
+                  : t("forecast.sponsorDetail.stagesUpTo")}
                 dualColumn={hasSeasonSwitch}
                 activeCol={activeCol}
               />

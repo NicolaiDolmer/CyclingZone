@@ -415,7 +415,8 @@
       "sponsor": "Sponsor",
       "boardBonus": "Board bonus +{pct}%",
       "boardCut": "Board cut -{pct}%",
-      "sponsorPullout": "Sponsor pullout"
+      "sponsorPullout": "Sponsor pullout",
+      "sponsorStages": "Sponsor per stage"
     },
     "sponsorDetail": {
       "contract": "Next season's sponsor: {sponsor} · guaranteed base {base}, race-day income on top",
@@ -428,7 +429,10 @@
       "defaultDeal": "Counted with {sponsor}, the deal you get if you don't choose.",
       "chooseLink": "Choose sponsor",
       "contractShort": "Contract guarantee with {sponsor}. Stage money comes on top.",
-      "boardBonus": "If your board's confidence holds at season start."
+      "boardBonus": "If your board's confidence holds at season start.",
+      "stagesUpTo": "If you ride every stage. Not counted in the net result.",
+      "stagesChoose": "Choose a sponsor to see the amount.",
+      "stagesUpToValue": "up to {amount} CZ$"
     },
     "prizeDetail": {
       "realizedFloor": "My estimate is based on your team's earned prizes, plus/minus 20%; not a measured range",

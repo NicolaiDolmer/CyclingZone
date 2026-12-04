@@ -271,31 +271,9 @@ export function resolveContractForNewSeason({
   };
 }
 
-/**
- * Den variable puljes STØRRELSE for en kontrakt (race_day_share × target) —
- * altså hvad holdet kan tjene over hele sæsonen ved fuld deltagelse, IKKE noget
- * der udbetales ved sæsonskiftet. Baglæns-udledt fra guaranteed_base præcis som
- * recomputeActivationRate, så legacy-rækker uden race_day_share også rammer rigtigt.
- */
-export function contractRaceDayPool(contract) {
-  const guaranteedBase = Number(contract?.guaranteed_base);
-  if (!Number.isFinite(guaranteedBase)) return 0;
-
-  const storedFraction = Number(contract?.guaranteed_fraction);
-  const storedShare = Number(contract?.race_day_share);
-  if (storedFraction > 0) {
-    const target = Math.round(guaranteedBase / storedFraction);
-    const share = Number.isFinite(storedShare) && storedShare >= 0
-      ? storedShare
-      : 1 - storedFraction;
-    return Math.max(0, Math.round(target * share));
-  }
-
-  const fraction = guaranteedFractionForLength(contract?.length_seasons);
-  if (!fraction) return 0;
-  const target = Math.round(guaranteedBase / fraction);
-  return Math.max(0, target - guaranteedBase);
-}
+// #7928: contractRaceDayPool bor nu i sponsorOffers.js (ren, ingen DB-imports),
+// så finance-prognosen kan bruge samme regnestykke. Re-eksporteret her.
+export { contractRaceDayPool } from "./sponsorOffers.js";
 
 /** Signing-bonussen på en kontrakt (0 hvis klausulen ikke findes). */
 export function contractSigningBonus(contract) {

@@ -415,7 +415,8 @@
       "sponsor": "Patrocinador",
       "boardBonus": "Bonificación de la junta +{pct} %",
       "boardCut": "Recorte de la junta -{pct} %",
-      "sponsorPullout": "Retirada parcial del patrocinador"
+      "sponsorPullout": "Retirada parcial del patrocinador",
+      "sponsorStages": "Patrocinador por etapa"
     },
     "sponsorDetail": {
       "contract": "Patrocinador de la próxima temporada: {sponsor} · base garantizada {base}, más ingresos por día de carrera",
@@ -428,7 +429,10 @@
       "defaultDeal": "Calculado con {sponsor}, el acuerdo que recibes si no eliges.",
       "chooseLink": "Elegir patrocinador",
       "contractShort": "Garantía del contrato con {sponsor}. El dinero por etapa va aparte.",
-      "boardBonus": "Si la confianza de la junta se mantiene al inicio de temporada."
+      "boardBonus": "Si la confianza de la junta se mantiene al inicio de temporada.",
+      "stagesUpTo": "Si corres todas las etapas. No se cuenta en el neto.",
+      "stagesChoose": "Elige un patrocinador para ver el importe.",
+      "stagesUpToValue": "hasta {amount} CZ$"
     },
     "prizeDetail": {
       "realizedFloor": "Mi estimación se basa en los premios ganados por tu equipo, con un margen del ±20 %; no es un rango medido",

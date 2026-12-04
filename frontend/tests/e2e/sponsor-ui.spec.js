@@ -60,6 +60,20 @@ const CONTRACT_EARNINGS = {
   total: 657800,
 };
 
+// #7928 F13: sæsonens rå sponsor-transaktioner. Sæsonstarten bærer kontraktens
+// beløb + bestyrelsens modifier (544.000 × 1,2 = 652.800), 40 etaper à 2.400 og
+// én resultatbonus. Sum = 766.600.
+const SEASON = {
+  number: 2,
+  stagesTotal: 84,
+  transactions: [
+    { id: "tx-base", type: "sponsor", amount: 652800, metadata: { code: "tx.sponsor.seasonStartContract", params: { base: 544000, modifier: 1.2, sponsor: "Alta Cycles" } }, createdAt: "2026-05-08T00:00:00Z", raceId: null, raceName: null },
+    { id: "tx-rd-1", type: "sponsor_race_day", amount: 48000, metadata: null, createdAt: "2026-05-20T18:00:00Z", raceId: "r1", raceName: "Tour A" },
+    { id: "tx-rd-2", type: "sponsor_race_day", amount: 48000, metadata: null, createdAt: "2026-06-01T18:00:00Z", raceId: "r2", raceName: "Tour B" },
+    { id: "tx-bonus", type: "sponsor_result_bonus", amount: 17800, metadata: { code: "tx.sponsor.resultBonus", params: { wins: 2, podiums: 0 } }, createdAt: "2026-06-01T18:05:00Z", raceId: "r2", raceName: "Tour B" },
+  ],
+};
+
 // #2948-payload: 5 arketyper med frosne andele + klausuler.
 const OFFERS_STATE = {
   negotiable: true,
@@ -84,7 +98,7 @@ async function installSponsorMocks(page) {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
     if (request.method() !== "GET") return route.fallback();
-    return json(route, { contract: ACTIVE_CONTRACT, earnings: CONTRACT_EARNINGS });
+    return json(route, { contract: ACTIVE_CONTRACT, earnings: CONTRACT_EARNINGS, season: SEASON });
   });
 
   await page.route("**/api/sponsor/offers", (route) => {
@@ -96,7 +110,7 @@ async function installSponsorMocks(page) {
 }
 
 test.describe("#2948 sponsor UI", () => {
-  test("Finance sponsor tab renders contract + earnings", async ({ page }, testInfo) => {
+  test("Finance sponsor tab shows the short sponsor summary", async ({ page }, testInfo) => {
     // Screenshot-artefakterne skrives KUN fra desktop-chromium. Før #2862 skrev
     // alle 3 projekter til samme filnavn, så den committede PNG afhang af hvilket
     // projekt der kørte sidst.
@@ -117,21 +131,21 @@ test.describe("#2948 sponsor UI", () => {
 
     await login(page);
 
-    // ── Finance → Sponsor-fane: aktiv kontrakt-panel m. klausuler + earnings ──
+    // ── Finance → Sponsor-fane: kun summen, garantien og etaperne (#7928 F13) ──
     await page.goto("/finance?tab=sponsors");
 
-    await expect(page.getByRole("heading", { name: "Nuværende sponsor" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sponsorpenge denne sæson" })).toBeVisible();
     await expect(page.getByText("Alta Cycles")).toBeVisible();
     // formatNumber er locale-aware (da → punktum som tusindtals-separator).
-    await expect(page.getByText("544.000 CZ$").first()).toBeVisible();
-    await expect(page.getByText("2.400 CZ$")).toBeVisible();
-    await expect(page.getByText(/2 sæsoner/)).toBeVisible();
-    await expect(page.getByText(/Løber sæson 2 ud/)).toBeVisible();
-    // #2948: klausul-linjer + earnings-sektion.
-    await expect(page.getByText("Bonusklausuler")).toBeVisible();
-    await expect(page.getByText(/8\.900 CZ\$ pr\. etapesejr/)).toBeVisible();
-    await expect(page.getByText("Tjent på denne kontrakt")).toBeVisible();
-    await expect(page.getByText("657.800 CZ$")).toBeVisible();
+    await expect(page.getByText("766.600 CZ$")).toBeVisible();
+    await expect(page.getByText("652.800 CZ$")).toBeVisible();
+    await expect(page.getByText("Inkl. bestyrelsens tillæg +20 %")).toBeVisible();
+    await expect(page.getByText("96.000 CZ$")).toBeVisible();
+    await expect(page.getByText("40 af 84 kørt")).toBeVisible();
+    await expect(page.getByText("17.800 CZ$")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Se hele aftalen under Sponsorer" })).toHaveAttribute("href", "/sponsors?tab=deal");
+    // Kontrakt-kortet bor kun på Sponsorer nu.
+    await expect(page.getByRole("heading", { name: "Nuværende sponsor" })).toHaveCount(0);
 
     if (capture) {
       await page.screenshot({ path: evidenceShotPath("frontend/tests/screenshots/sponsor-contract-panel.png"), fullPage: true });

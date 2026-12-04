@@ -415,7 +415,8 @@
       "sponsor": "Sponsor",
       "boardBonus": "Bestuurstoeslag +{pct}%",
       "boardCut": "Bestuurskorting -{pct}%",
-      "sponsorPullout": "Sponsor trekt zich deels terug"
+      "sponsorPullout": "Sponsor trekt zich deels terug",
+      "sponsorStages": "Sponsor per etappe"
     },
     "sponsorDetail": {
       "contract": "Sponsor van volgend seizoen: {sponsor} · gegarandeerde basis {base}, inkomsten per koersdag daarbovenop",
@@ -428,7 +429,10 @@
       "defaultDeal": "Gerekend met {sponsor}, de deal die je krijgt als je niet kiest.",
       "chooseLink": "Kies sponsor",
       "contractShort": "Contractgarantie met {sponsor}. Etappegeld komt erbovenop.",
-      "boardBonus": "Als het vertrouwen van je bestuur standhoudt bij seizoensstart."
+      "boardBonus": "Als het vertrouwen van je bestuur standhoudt bij seizoensstart.",
+      "stagesUpTo": "Als je alle etappes rijdt. Niet meegeteld in het netto.",
+      "stagesChoose": "Kies een sponsor om het bedrag te zien.",
+      "stagesUpToValue": "tot {amount} CZ$"
     },
     "prizeDetail": {
       "realizedFloor": "Mijn schatting is gebaseerd op de prijzen die je team heeft verdiend, plus/min 20%; geen gemeten bereik",

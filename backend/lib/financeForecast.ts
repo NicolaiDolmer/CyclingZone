@@ -26,6 +26,8 @@ import {
   computeSponsorForSeason,
 } from "./sponsorEngine.js";
 import { resolveDivisionAdjustment } from "./divisionAdjustment.js";
+// #7928 Q13: etapepuljen ved alle etaper (samme regnestykke som sæsonskiftet).
+import { contractRaceDayPool } from "./sponsorOffers.js";
 import {
   UPKEEP_BY_DIVISION,
   UPKEEP_BEFORE_FIRST_RACE_ENABLED,
@@ -71,6 +73,9 @@ type ForecastContract = {
   guaranteed_base?: NumericInput;
   per_race_day_rate?: NumericInput;
   sponsor_name?: string | null;
+  guaranteed_fraction?: NumericInput;
+  race_day_share?: NumericInput;
+  length_seasons?: number | null;
 };
 type ForecastFacility = { track?: string; tier: number };
 type ForecastStaff = { salary?: number | null };
@@ -533,6 +538,13 @@ export function computeFinanceForecast({
       // #7928: hvor kontrakten kommer fra ("default" = ikke valgt endnu, regnet
       // med den sikre aftale). null = gammel base+variabel-model.
       sponsor_source: sponsorSource,
+      // #7928 Q13 (ejer 4/12): hvad sponsoren betaler over sæsonen, hvis holdet
+      // kører alle etaper. Informativt: ikke talt med i projected_net, fordi
+      // etapepengene afhænger af deltagelse (sponsor_race_day er ikke modelleret).
+      // "default" (ikke valgt endnu) giver null: UI'et beder spilleren vælge.
+      sponsor_stage_pool: contractForSeason && sponsorSource !== "default"
+        ? (contractRaceDayPool as (c: ForecastContract) => number)(contractForSeason)
+        : null,
       board_modifier: boardModifier,
       pullout_factor: pulloutFactor,
       // #981/#982: transparens om realiseret state der indgår i prognosen.

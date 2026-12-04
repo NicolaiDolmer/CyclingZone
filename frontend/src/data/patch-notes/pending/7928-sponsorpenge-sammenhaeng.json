@@ -35,6 +35,24 @@
       "refs": [
         7928
       ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Sponsor money",
+      "area": "economy",
+      "en": {
+        "title": "Sponsor money in one place",
+        "body": "Finance, Sponsor now shows only the season total, the guarantee and the stages you have ridden, with a link to the full deal under Sponsors. The forecast also shows what the sponsor pays if you ride every stage."
+      },
+      "da": {
+        "title": "Sponsorpengene ét sted",
+        "body": "Økonomi, Sponsor viser nu kun sæsonens sum, garantien og de etaper, du har kørt, med et link til hele aftalen under Sponsorer. Prognosen viser også, hvad sponsoren betaler, hvis du kører alle etaper."
+      },
+      "refs": [
+        7928
+      ]
     }
   ]
 }

@@ -974,3 +974,34 @@ test("#7928: default-aftalen gaelder ikke ud over sin egen laengde", () => {
   assert.equal(multi.forecasts[0].inputs.sponsor_source, "default");
   assert.equal(multi.forecasts[1].inputs.sponsor_source, null);
 });
+
+// #7928 Q13 (ejer 4/12): etapepuljen ved alle etaper vises som informativ linje.
+// Default-aftalen (ikke valgt) giver null, og netto aendres ikke.
+test("#7928 Q13: sponsor_stage_pool = kontraktens etapepulje, null for default-aftalen", () => {
+  const base = {
+    team: { id: "t1", division: 2, balance: 500_000 },
+    currentSeasonNumber: 6,
+  };
+  const pending = computeFinanceForecast({
+    ...base,
+    pendingContract: {
+      start_season: 7, expires_after_season: 8, guaranteed_base: 238_000,
+      guaranteed_fraction: 0.5, race_day_share: 0.58,
+    },
+  });
+  assert.equal(pending.inputs.sponsor_source, "pending");
+  assert.equal(pending.inputs.sponsor_stage_pool, Math.round(476_000 * 0.58));
+
+  const withoutPool = computeFinanceForecast({
+    ...base,
+    pendingContract: { start_season: 7, expires_after_season: 8, guaranteed_base: 238_000 },
+  });
+  assert.equal(pending.projected_net, withoutPool.projected_net);
+
+  const unchosen = computeFinanceForecast({
+    ...base,
+    defaultContract: { start_season: 7, expires_after_season: 7, guaranteed_base: 515_200 },
+  });
+  assert.equal(unchosen.inputs.sponsor_source, "default");
+  assert.equal(unchosen.inputs.sponsor_stage_pool, null);
+});

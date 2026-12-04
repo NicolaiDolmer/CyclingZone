@@ -415,7 +415,8 @@
       "sponsor": "Sponsor",
       "boardBonus": "Bestyrelsens tillæg +{pct} %",
       "boardCut": "Bestyrelsens fradrag -{pct} %",
-      "sponsorPullout": "Sponsor trækker sig delvist"
+      "sponsorPullout": "Sponsor trækker sig delvist",
+      "sponsorStages": "Sponsor pr. etape"
     },
     "sponsorDetail": {
       "contract": "Næste sæsons sponsor: {sponsor} · garanteret base {base}, løbsdags-indtægt oveni",
@@ -428,7 +429,10 @@
       "defaultDeal": "Regnet med {sponsor}, som du får, hvis du ikke vælger.",
       "chooseLink": "Vælg sponsor",
       "contractShort": "Kontraktens garanti med {sponsor}. Etapepenge kommer oveni.",
-      "boardBonus": "Hvis bestyrelsens tillid holder ved sæsonstart."
+      "boardBonus": "Hvis bestyrelsens tillid holder ved sæsonstart.",
+      "stagesUpTo": "Hvis du kører alle etaper. Ikke talt med i netto.",
+      "stagesChoose": "Vælg sponsor for at se beløbet.",
+      "stagesUpToValue": "op til {amount} CZ$"
     },
     "prizeDetail": {
       "realizedFloor": "Mit estimat bygger på holdets optjente præmier, plus/minus 20 %; ikke et målt spænd",
