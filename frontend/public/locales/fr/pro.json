@@ -41,7 +41,7 @@
     "filters": {
       "tab": "Filtres enregistrés",
       "headline": "Réutilise cette recherche en un clic",
-      "body": "Nommez une recherche et retrouvez-la dans la base de coureurs, aux enchères et sur le marché des transferts. Jusqu'à {max} filtres, enregistrés sur votre compte sur tous vos appareils.",
+      "body": "Nomme une recherche et retrouve-la dans la base de coureurs, aux enchères et sur le marché des transferts. Jusqu'à {max} filtres, enregistrés sur ton compte sur tous tes appareils.",
       "sampleCaption": "Exemples de filtres",
       "examples": {
         "youngClimbers": "Jeunes grimpeurs",
@@ -82,12 +82,12 @@
     "limit": "Tu as enregistré {max} filtres, le maximum. Retires-en un pour en enregistrer un nouveau.",
     "statusError": "Je n'ai pas pu vérifier ton statut Pro, les filtres enregistrés sont donc masqués pour l'instant.",
     "retry": "Réessayer",
-    "savedOnAccount": "Enregistré sur votre compte",
+    "savedOnAccount": "Enregistré sur ton compte",
     "lockedChip": "Filtres enregistrés",
-    "upsellSheet": "Avec Pro, vous pouvez enregistrer des filtres et les réutiliser d'un geste.",
+    "upsellSheet": "Avec Pro, tu peux enregistrer des filtres et les réutiliser d'un geste.",
     "seePro": "Voir Pro",
     "notNow": "Pas maintenant",
-    "saveFailed": "Je n'ai pas pu enregistrer le filtre. Réessayez.",
-    "leftover": "{count, plural, one {1 filtre de cet appareil n'a pas pu être ajouté.} other {# filtres de cet appareil n'ont pas pu être ajoutés.}} Vous pouvez en enregistrer {max}. Supprimez-en un pour faire de la place."
+    "saveFailed": "Je n'ai pas pu enregistrer le filtre. Réessaie.",
+    "leftover": "{count, plural, one {1 filtre de cet appareil n'a pas pu être ajouté.} other {# filtres de cet appareil n'ont pas pu être ajoutés.}} Tu peux en enregistrer {max}. Supprimes-en un pour faire de la place."
   }
 }

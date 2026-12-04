@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider database",
+      "area": "interface",
+      "en": {
+        "title": "Saved filters keep up across devices",
+        "body": "Pro: a filter you save on one device now shows on the other next time you open the page, without a reload. Old filters with a long name now move to your account too, with the name shortened. If a filter could not move because the list was full, it moves as soon as you remove one."
+      },
+      "da": {
+        "title": "Gemte filtre holder trit på tværs af enheder",
+        "body": "Pro: et filter, du gemmer på én enhed, vises nu på den anden, næste gang du åbner siden, uden at genindlæse. Gamle filtre med et langt navn flytter nu også til din konto, med navnet forkortet. Kunne et filter ikke flytte, fordi listen var fuld, flytter det, så snart du fjerner et."
+      },
+      "refs": [
+        9139
+      ]
+    }
+  ]
+}
