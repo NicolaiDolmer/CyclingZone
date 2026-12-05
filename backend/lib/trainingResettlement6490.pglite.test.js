@@ -156,6 +156,15 @@ test('fail-closed: a race with a result is never treated as cancelled-before-sta
   await rejects(apply(db, await payload(db)), /not a cancelled race that never started/);
 });
 
+test('fail-closed: a settlement with evidence on a day outside the plan is never half-credited', async () => {
+  const db = await database();
+  await seed(db);
+  await db.query(`UPDATE public.training_condition_settlements SET missing_evidence = missing_evidence || $2::jsonb WHERE rider_id = $1`,
+    [id(1), JSON.stringify([{ gameDay: 28, raceId: RACE, stageNumber: 2 }])]);
+  await rejects(apply(db, await payload(db)), /Settlement not fully resolved/);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM public.training_compensation_receipts")).rows[0].n, 0);
+});
+
 test('fail-closed: the slot is not an unknown deadline tick', async () => {
   const db = await database();
   await seed(db, { intensity: 'hard' });

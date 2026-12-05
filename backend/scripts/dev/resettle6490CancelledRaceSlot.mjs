@@ -222,6 +222,7 @@ async function main() {
 // Before #9205's migration the column is missing; only a preview may go on without it.
 async function loadEvidenceRaces(supabase, raceIds, { preview }) {
   try {
+    // schema-columns-ok: races.cancelled_at is added by #9205's migration (2026-12-05-9205-race-cancelled-no-field.sql); the snapshot predates it.
     return await fetchAllRowsChunkedIn(raceIds, (c) => supabase.from('races').select('id,cancelled_at,stages_completed').in('id', c).order('id'));
   } catch (error) {
     if (!preview || !String(error?.message ?? '').includes('cancelled_at')) throw error;

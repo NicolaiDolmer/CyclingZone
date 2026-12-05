@@ -158,7 +158,11 @@ BEGIN
      AND s.tick_date IN(SELECT (d->>'tickDate')::date FROM jsonb_array_elements(item->'days')d)
      AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(s.missing_evidence)e
        WHERE NOT (e->>'gameDay')::integer IN(SELECT (d->>'gameDay')::integer FROM jsonb_array_elements(item->'days')d WHERE (d->>'tickDate')::date=s.tick_date));
-  GET DIAGNOSTICS affected=ROW_COUNT;settled:=settled+affected;
+  GET DIAGNOSTICS affected=ROW_COUNT;
+  -- Every credited date must be resolved here, or the plan held a slot the dry-run would have blocked.
+  IF affected<>(SELECT count(DISTINCT d->>'tickDate') FROM jsonb_array_elements(item->'days')d) THEN
+   RAISE EXCEPTION 'Settlement not fully resolved by the plan'; END IF;
+  settled:=settled+affected;
  END LOOP;
  -- Recompute each touched team date exactly as commit_training_date_tick does.
  FOR v_work IN SELECT DISTINCT w.team_id,w.season_id,w.tick_date,w.expected_rider_ids,w.quarantined_rider_ids,w.quarantine_evidence
