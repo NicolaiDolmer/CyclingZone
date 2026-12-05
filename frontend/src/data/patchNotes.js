@@ -1,5 +1,31 @@
 export const PATCHES = [
 {
+  "version": "7.597",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "scout_per_staff_3854",
+      "topic": "Scouting",
+      "area": "academy",
+      "en": {
+        "title": "Every scout runs his own jobs",
+        "body": "Each scout you employ now has his own slots: one job at a time, or two once his rating reaches about 80. A new job goes to your strongest scout with a free slot, and the Scouting page shows who runs what. A look counts at the level of the scout who made it. Your own riders are always judged by your strongest scout."
+      },
+      "da": {
+        "title": "Hver spejder kører sine egne opgaver",
+        "body": "Hver spejder du har ansat har nu sine egne pladser: én opgave ad gangen, eller to når hans rating når omkring 80. En ny opgave går til din stærkeste spejder med en ledig plads, og Scouting-siden viser, hvem der kører hvad. Et kig tæller på niveauet hos den spejder, der lavede det. Dine egne ryttere vurderes altid af din stærkeste spejder."
+      },
+      "refs": [
+        3854,
+        9148
+      ]
+    }
+  ]
+},
+{
   "version": "7.596",
   "date": "2026-12-05",
   "changes": [
