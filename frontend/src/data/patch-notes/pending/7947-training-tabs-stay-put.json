@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training tabs stay in place",
+        "body": "On Daily training the tab row moved up when you opened Program, because Program has no Train now button. The space is now kept, so the tabs stand in the same place on every tab, on a computer and on a phone."
+      },
+      "da": {
+        "title": "Træningsfanerne står stille",
+        "body": "På Daglig træning flyttede fanerækken op, når du åbnede Program, fordi Program ikke har en Train now-knap. Pladsen holdes nu, så fanerne står samme sted på alle faner, både på computer og telefon."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+}

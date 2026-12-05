@@ -78,7 +78,7 @@ import { useTrainingGroups } from "../components/training/groups/useTrainingGrou
 import { planForWithGroups, groupNameByRider, groupIdOf, groupValue, NEW_GROUP_VALUE } from "../components/training/groups/trainingGroupsModel.ts";
 // #4847: "Train now" uden bonus (egne filer, minimal indsaettelse her).
 import { useTrainNow } from "../components/training/TrainNowClient.ts";
-import { trainNowRunGate, trainNowSaveErrorKey, trainNowNeedsConfirm, trainNowWarnings, trainNowInstantConfirm } from "../components/training/TrainNowState.ts";
+import { trainNowRunGate, trainNowSaveErrorKey, trainNowNeedsConfirm, trainNowWarnings, trainNowInstantConfirm, trainNowNoteKeys } from "../components/training/TrainNowState.ts";
 import TrainNowNote from "../components/training/TrainNowNote.tsx";
 import FatigueForecast from "../components/training/FatigueForecast.tsx";
 import { useFatigueForecast } from "../components/training/FatigueForecastData.ts";
@@ -1803,6 +1803,13 @@ export default function TrainingPage() {
   const showTrainNowExplanation = runNowInOverview || (
     showHeaderTrainingActions && (primaryAction.kind === "run" || runNowBesidePrimary)
   );
+  // Spor 9 (ejer 5/12, "reservér højden"): Program har ingen Train now og ingen
+  // forklaringslinje (én guld-knap pr. view), men pladsen holdes, så fanerne står
+  // samme sted på alle faner. Telefonens knap-række og linjen stilles usynligt.
+  const reserveHeaderSpace = !showHeaderTrainingActions;
+  const reserveTrainNowExplanation = reserveHeaderSpace
+    && (primaryAction.kind === "run" || runNowBesidePrimary)
+    && trainNowNoteKeys(trainNow.status, trainNow.result, trainNow.error, bonusSwitchOn, false).length === 0;
   // #2819/#5485: tour-ankeret sidder på det tryk der KØRER dagen (tourTarget).
   // Wrapper-span frem for data-tour på <Button>, så ankeret overlever uanset om
   // Button videresender data-*.
@@ -2594,7 +2601,9 @@ export default function TrainingPage() {
         // bredde under sidehovedet (44 px tryk-mål), ellers her. "Get
         // suggestions from the assistant" er flyttet til tabellens
         // værktøjslinje, så sidehovedet kun bærer den ene handling.
-        actions={showHeaderTrainingActions ? (isMobile ? null : primaryButton) : <span ref={setProgramR5Actions} />}
+        // Spor 9: W1's Program uses no header slot, and an empty slot adds a row on the
+        // phone (16 px), so the tabs would sit lower there than on the other tabs.
+        actions={showHeaderTrainingActions ? (isMobile ? null : primaryButton) : (isMobile && trainingW1 ? null : <span ref={setProgramR5Actions} />)}
       />
 
       {/* #9156: on the phone the gold button stands in its own row above the tabs, and
@@ -2603,7 +2612,16 @@ export default function TrainingPage() {
           the table do not drop 56 px when it appears (CLS 0.065 measured). */}
       {isMobile && showHeaderTrainingActions && (primaryButton
         ?? (rosterMayRevealPrimary ? <Skeleton className="mb-3 h-11 w-full" /> : null))}
-      <TrainNowNote status={trainNow.status} result={trainNow.result} error={trainNow.error} bonusOn={bonusSwitchOn} showExplanation={showTrainNowExplanation} className="mb-3" />
+      {isMobile && reserveHeaderSpace && (primaryButton || rosterMayRevealPrimary) && (
+        <div aria-hidden="true" className="mb-3 h-11" data-testid="training-primary-reserve" />
+      )}
+      {reserveTrainNowExplanation ? (
+        <div aria-hidden="true" className="invisible" data-testid="training-train-now-note-reserve">
+          <TrainNowNote status={trainNow.status} result={trainNow.result} error={trainNow.error} bonusOn={bonusSwitchOn} showExplanation className="mb-3" />
+        </div>
+      ) : (
+        <TrainNowNote status={trainNow.status} result={trainNow.result} error={trainNow.error} bonusOn={bonusSwitchOn} showExplanation={showTrainNowExplanation} className="mb-3" />
+      )}
       {trainNowMomentOpen && <Suspense fallback={null}><TrainNowMoment open onClose={() => setTrainNowMomentOpen(false)}
         onOpenReport={() => { setTrainNowMomentOpen(false); setReportKey((k) => k + 1); setTab("report"); }} runs={receiptRuns} roster={riders}
         seasonYear={seasonYear} tickDate={trainNow.status.tickDate} result={trainNow.result} /></Suspense>}
