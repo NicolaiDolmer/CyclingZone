@@ -1,6 +1,6 @@
 # Notifikationer: undersøgelse og forslag (5/12, spor 10)
 
-> Roadmap-idé "Much better notifications". Kun læsning, intet er bygget. Wireframes: [`wireframes.html`](wireframes.html) (billeder i `billeder/`).
+> Roadmap-idé "Much better notifications". Kun læsning, intet er bygget. Før og efter med rigtige skærmbilleder: [`wireframes.html`](wireframes.html) (billeder i `billeder/`: A-opt-in.png, A2-iphone.png, B-indstillinger.png).
 > Tal om spillere er private og står ikke her. Rå tal ligger i dirigentens private noter. Her står kun forholdstal.
 > Hjem-issue: #8784. Bygger på låste ejer-beslutninger, der ikke genåbnes her:
 > - **#8149 (ejer 13/11):** ingen beskeder til spillerne via Discord. De flyttes til browser-push, og bagefter slukkes botten. Leverance 3 (en opfordring i spillet til at slå push til, Android først) og leverance 4 (push dækker de typer, der i dag kun findes på Discord) er netop forslag 2-4 her.
