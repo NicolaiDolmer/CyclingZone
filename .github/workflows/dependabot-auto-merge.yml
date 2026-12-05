@@ -157,25 +157,37 @@ jobs:
       # Plan B (ejer 5/12, #9188): Codex reviewer ikke en PR som Dependabot har aabnet, og
       # svarer heller ikke paa en `@codex review` fra github-actions[bot] (probe #9186). Saa
       # AI-review-trinnet timede altid ud. Lockfil-only patch-bumps af development-
-      # afhaengigheder springer derfor AI-reviewet over. Alt andet er uaendret fail-closed.
-      # Klassifikationen er selv fail-closed: kun en fuldt bevist dev-lockfil-patch giver
-      # skip=true. Enhver fejl, ukendt fil eller tvivl giver skip=false (= kraev AI-review).
-      # Bevis: (1) Dependabot-metadata siger semver-patch, (2) PR'en roerer kun
-      # package-lock.json-filer, (3) HVER aendret post i lockfilens "packages" er dev: true
-      # foer og efter, og (4) versionen aendrer sig kun i patch-delen (major.minor ens).
+      # afhaengigheder springer derfor AI-reviewet over og merges uden et menneske.
+      # NB: dev-afhaengigheder er ikke harmloese. vite og dets plugins er dev, men former
+      # den bundle spillerne faar; derfor er filteret smalt og fail-closed, og CI +
+      # frontend-smoke koerer stadig fuldt.
+      # skip=true kraever bevis for HVER aendret post i lockfilens "packages":
+      #   - posten fandtes foer (nye pakker = ny kode i kaeden -> AI-review); fjernede
+      #     dev-pakker maa passere,
+      #   - dev: true foer og efter (devOptional/prod -> AI-review),
+      #   - resolved starter med https://registry.npmjs.org/ foer og efter,
+      #   - version er ren X.Y.Z (ingen prerelease/build), samme X.Y, og Z stiger reelt
+      #     (ingen nedgradering; samme version med ny resolved/integrity -> AI-review),
+      #   - hasInstallScript gaar ikke fra falsk/mangler til true.
+      # Desuden: semver-patch i metadata, kun package-lock.json-filer, rodposten uaendret.
+      # Enhver fejl, ukendt fil eller tvivl giver skip=false (= kraev AI-review).
+      # Det klassificerede HEAD sendes videre, og merge-trinnet merger kun netop det.
       - name: Classify lockfile-only dev patch (patch only)
         id: devlock
         if: steps.metadata.outputs.update-type == 'version-update:semver-patch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           set -uo pipefail
+          HEAD_SHA=""
           classify() {
-            local head base files f tmp verdict
-            head=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json headRefOid --jq .headRefOid) || return 1
-            base=$(gh api "repos/${{ github.repository }}/compare/${{ github.event.pull_request.base.ref }}...$head" --jq .merge_base_commit.sha) || return 1
-            [ -n "$head" ] && [ -n "$base" ] || return 1
+            local base files f tmp verdict
+            HEAD_SHA=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json headRefOid --jq .headRefOid) || return 1
+            [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || return 1
+            base=$(gh api "repos/${{ github.repository }}/compare/$BASE_REF...$HEAD_SHA" --jq .merge_base_commit.sha) || return 1
+            [[ "$base" =~ ^[0-9a-f]{40}$ ]] || return 1
             files=$(gh api "repos/${{ github.repository }}/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename') || return 1
             [ -n "$files" ] || return 1
             tmp=$(mktemp -d) || return 1
@@ -185,18 +197,26 @@ jobs:
                 *) echo "Not lockfile-only ($f); AI review required."; return 1 ;;
               esac
               gh api -H "Accept: application/vnd.github.raw" "repos/${{ github.repository }}/contents/$f?ref=$base" > "$tmp/base.json" || return 1
-              gh api -H "Accept: application/vnd.github.raw" "repos/${{ github.repository }}/contents/$f?ref=$head" > "$tmp/head.json" || return 1
+              gh api -H "Accept: application/vnd.github.raw" "repos/${{ github.repository }}/contents/$f?ref=$HEAD_SHA" > "$tmp/head.json" || return 1
               verdict=$(jq -n -r --slurpfile b "$tmp/base.json" --slurpfile h "$tmp/head.json" '
+                def semver: if type == "string" and test("^[0-9]+[.][0-9]+[.][0-9]+$")
+                            then split(".") | map(tonumber) else null end;
+                def npmjs: type == "string" and startswith("https://registry.npmjs.org/");
+                def ok_change($b; $h):
+                  if $b == null then false
+                  elif $h == null then ($b.dev == true)
+                  else ($b.dev == true) and ($h.dev == true)
+                    and ($b.resolved | npmjs) and ($h.resolved | npmjs)
+                    and (($b.hasInstallScript == true) or ($h.hasInstallScript != true))
+                    and (($b.version | semver) as $bv | ($h.version | semver) as $hv
+                         | $bv != null and $hv != null
+                           and $bv[0] == $hv[0] and $bv[1] == $hv[1] and $hv[2] > $bv[2])
+                  end;
                 ($b[0].packages) as $B | ($h[0].packages) as $H
                 | if ($B | type) != "object" or ($H | type) != "object" then "no-packages"
                   else ([($B + $H) | keys[] | select($B[.] != $H[.])]) as $changed
                   | if ($changed | length) == 0 then "no-change"
-                    elif ([$changed[] | {b: $B[.], h: $H[.]}
-                           | (.h == null or .h.dev == true)
-                             and (.b == null or .b.dev == true)
-                             and (if .b != null and .h != null
-                                  then ((.b.version | split(".")[0:2]) == (.h.version | split(".")[0:2]))
-                                  else true end)] | all)
+                    elif ([$changed[] | ok_change($B[.]; $H[.])] | all)
                     then "dev-patch" else "not-dev-patch" end
                   end') || return 1
               echo "$f: $verdict"
@@ -206,8 +226,9 @@ jobs:
           }
           if classify; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Lockfile-only dev patch bump: advisory AI review is skipped (plan B, #9188)."
-            gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "ℹ️ **AI-review sprunget over**: kun package-lock.json er ændret, og alle ændrede pakker er development-afhængigheder med patch-bump (plan B, #9188). Required checks og \`frontend-smoke\` gælder stadig." || true
+            echo "head=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+            echo "Lockfile-only dev patch bump on $HEAD_SHA: advisory AI review is skipped (plan B, #9188)."
+            gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "ℹ️ **AI-review sprunget over**: kun package-lock.json er ændret, og hver ændret pakke er en eksisterende development-afhængighed fra registry.npmjs.org med et ægte patch-bump og intet nyt install-script (plan B, #9188). Den merges uden et menneske. Required checks og \`frontend-smoke\` gælder stadig, og kun commit \`$HEAD_SHA\` kan merges." || true
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
             echo "Not a proven lockfile-only dev patch bump: AI review stays required."
@@ -269,8 +290,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.AUTO_MERGE_PAT }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          # #9188: merge kun det commit der blev klassificeret (dev-lockfil-skip), ellers det
+          # commit denne koersel blev startet for. Et nyt push imellem -> merge afvises.
+          MATCH_SHA: ${{ steps.devlock.outputs.head || github.event.pull_request.head.sha }}
         run: |
-          gh pr merge "$PR_NUMBER" --repo "${{ github.repository }}" --squash --delete-branch --admin
+          set -euo pipefail
+          gh pr merge "$PR_NUMBER" --repo "${{ github.repository }}" --squash --delete-branch --admin --match-head-commit "$MATCH_SHA"
           SHA=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json mergeCommit --jq .mergeCommit.oid)
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "Merged to $SHA"

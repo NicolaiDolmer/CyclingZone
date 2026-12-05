@@ -2,12 +2,13 @@
 //
 // Codex reviewer ikke en PR som Dependabot har aabnet, og svarer heller ikke paa en
 // `@codex review` fra github-actions[bot] (probe PR #9186). Derfor springer
-// lockfil-only patch-bumps af development-afhaengigheder AI-review-trinnet over.
-// Alt andet er uaendret fail-closed.
+// lockfil-only patch-bumps af EKSISTERENDE development-afhaengigheder AI-review-trinnet
+// over og merges uden et menneske. Dev er ikke harmloest (vite og plugins former
+// bundlen), saa filteret er smalt og fail-closed; se kommentaren i workflowet.
 //
 // Testen koerer klassifikationstrinnets EGEN bash (trukket ud af YAML'en, ikke en
-// kopi) med en falsk `gh` paa PATH og rigtige lockfil-fixtures, og tjekker at
-// AI-review-trinnet kun springes over naar klassifikationen siger skip=true.
+// kopi) med en falsk `gh` paa PATH og lockfil-fixtures, og tjekker strukturen:
+// AI-review springes kun over paa skip=true, og merge laases til det klassificerede HEAD.
 //
 // Kraever bash og jq (findes paa ubuntu-runneren). Mangler de lokalt, springes over.
 
@@ -24,6 +25,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const WORKFLOW = path.join(here, '..', '.github', 'workflows', 'dependabot-auto-merge.yml');
 const CLASSIFY = 'Classify lockfile-only dev patch (patch only)';
 const AI_REVIEW = 'Wait for advisory AI review if present (patch/minor)';
+const MERGE = 'Squash-merge PR (patch/minor, admin-bypass af code-owner-review via PAT)';
 const HEAD = 'a'.repeat(40);
 const BASE = 'b'.repeat(40);
 
@@ -37,23 +39,34 @@ const step = (name) => {
   return s;
 };
 
+const REG = 'https://registry.npmjs.org';
+const pkg = (name, version, extra = {}) => ({
+  version,
+  resolved: `${REG}/${name}/-/${name}-${version}.tgz`,
+  integrity: `sha512-${name}-${version}`,
+  dev: true,
+  ...extra,
+});
 const lock = (packages) => JSON.stringify({ name: 'x', lockfileVersion: 3, packages: { '': { name: 'x' }, ...packages } });
-const DEV_OLD = lock({ 'node_modules/cross-spawn': { version: '7.1.0', dev: true }, 'node_modules/react': { version: '19.0.0' } });
-const DEV_NEW = lock({ 'node_modules/cross-spawn': { version: '7.1.2', dev: true }, 'node_modules/react': { version: '19.0.0' } });
+const REACT = { 'node_modules/react': { version: '19.0.0', resolved: `${REG}/react/-/react-19.0.0.tgz` } };
+const withCs = (cs, extra = {}) => lock({ 'node_modules/cross-spawn': cs, ...REACT, ...extra });
+const DEV_OLD = withCs(pkg('cross-spawn', '7.1.0'));
+const DEV_NEW = withCs(pkg('cross-spawn', '7.1.2'));
 
-// Falsk gh: kun de kald trinnet laver. Ukendte kald fejler hoejt (exit 9).
+// Falsk gh: kun de kald trinnet laver. fail-<navn>-filer simulerer API-fejl.
+// Ukendte kald fejler hoejt (exit 9).
 const GH_STUB = `#!/usr/bin/env bash
 set -uo pipefail
 echo "$*" >> "$FAKE_DIR/gh.log"
-[ -f "$FAKE_DIR/fail-$1-$2" ] && exit 1
-if [ "$1 $2" = "pr view" ]; then echo "$FAKE_HEAD"; exit 0; fi
+if [ "$1 $2" = "pr view" ]; then [ -f "$FAKE_DIR/fail-pr-view" ] && exit 1; echo "$FAKE_HEAD"; exit 0; fi
 if [ "$1 $2" = "pr comment" ]; then printf '%s\\n---\\n' "\${@: -1}" >> "$FAKE_DIR/posted.log"; exit 0; fi
 if [ "$1" = "api" ]; then
   for a in "$@"; do
     case "$a" in
-      */compare/*) echo "$FAKE_BASE"; exit 0 ;;
-      */pulls/*/files) cat "$FAKE_DIR/files"; exit 0 ;;
+      */compare/*) [ -f "$FAKE_DIR/fail-api-compare" ] && exit 1; echo "$FAKE_BASE"; exit 0 ;;
+      */pulls/*/files) [ -f "$FAKE_DIR/fail-api-files" ] && exit 1; cat "$FAKE_DIR/files"; exit 0 ;;
       */contents/*)
+        [ -f "$FAKE_DIR/fail-api-contents" ] && exit 1
         p="\${a#*contents/}"; f="\${p%%\\?ref=*}"; ref="\${p##*ref=}"
         key=$(echo "$f" | tr '/' '_')
         src="$FAKE_DIR/$ref-$key"
@@ -66,8 +79,8 @@ echo "ukendt gh-kald: $*" >&2
 exit 9
 `;
 
-/** files: {path: [baseContent|null, headContent|null]} */
-function classify({ files, failCmd } = {}) {
+/** files: {path: [baseContent|null, headContent|null]}; fail: navn paa et kald der fejler. */
+function classify({ files, fail, fakeBase = BASE } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dabot-devlock-'));
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
@@ -78,29 +91,38 @@ function classify({ files, failCmd } = {}) {
     if (b != null) fs.writeFileSync(path.join(dir, `${BASE}-${key}`), b);
     if (h != null) fs.writeFileSync(path.join(dir, `${HEAD}-${key}`), h);
   }
-  if (failCmd) fs.writeFileSync(path.join(dir, `fail-${failCmd}`), '');
-  const script = step(CLASSIFY).run
-    .replaceAll('${{ github.repository }}', 'o/r')
-    .replaceAll('${{ github.event.pull_request.base.ref }}', 'main');
+  if (fail) fs.writeFileSync(path.join(dir, `fail-${fail}`), '');
+  const script = step(CLASSIFY).run.replaceAll('${{ github.repository }}', 'o/r');
+  assert.doesNotMatch(script, /\$\{\{/, 'ingen andre ${{ }}-udtryk direkte i run-skriptet');
   fs.writeFileSync(path.join(dir, 'script.sh'), script);
   fs.writeFileSync(path.join(dir, 'out'), '');
   // Git Bash paa Windows: "C:/x" ville splitte PATH ved kolonet, saa brug "/c/x".
   const toBash = (p) => p.replace(/\\/g, '/').replace(/^([A-Za-z]):\//, (_, d) => `/${d.toLowerCase()}/`);
   const res = spawnSync('bash', ['-c', `export PATH="${toBash(bin)}:$PATH"; bash "${toBash(path.join(dir, 'script.sh'))}"`], {
     encoding: 'utf8',
-    env: { ...process.env, FAKE_DIR: toBash(dir), FAKE_HEAD: HEAD, FAKE_BASE: BASE, PR_NUMBER: '42', GH_TOKEN: 'x', GITHUB_OUTPUT: toBash(path.join(dir, 'out')) },
+    env: {
+      ...process.env,
+      FAKE_DIR: toBash(dir), FAKE_HEAD: HEAD, FAKE_BASE: fakeBase,
+      PR_NUMBER: '42', GH_TOKEN: 'x', BASE_REF: 'main', GITHUB_OUTPUT: toBash(path.join(dir, 'out')),
+    },
   });
   const out = fs.readFileSync(path.join(dir, 'out'), 'utf8');
   const posted = fs.existsSync(path.join(dir, 'posted.log')) ? fs.readFileSync(path.join(dir, 'posted.log'), 'utf8').split('\n---\n').filter((s) => s.trim()) : [];
   fs.rmSync(dir, { recursive: true, force: true });
-  return { status: res.status, stdout: res.stdout, stderr: res.stderr, skip: (out.match(/^skip=(\w+)$/m) ?? [])[1], posted };
+  return {
+    status: res.status, stdout: res.stdout, stderr: res.stderr, posted,
+    skip: (out.match(/^skip=(\w+)$/m) ?? [])[1],
+    head: (out.match(/^head=(\w+)$/m) ?? [])[1],
+  };
 }
+const one = (b, h) => classify({ files: { 'package-lock.json': [b, h] } }).skip;
 
 // ── Workflow-struktur ──────────────────────────────────────────────────────
 
 test('klassifikationen koerer kun for semver-patch (minor/major faar aldrig skip)', () => {
   assert.equal(step(CLASSIFY).if.trim(), "steps.metadata.outputs.update-type == 'version-update:semver-patch'");
   assert.equal(step(CLASSIFY).id, 'devlock');
+  assert.equal(step(CLASSIFY).env.BASE_REF, '${{ github.event.pull_request.base.ref }}', 'base.ref gaar via env');
 });
 
 test('AI-review-trinnet springes kun over paa devlock skip=true; ellers uaendret patch/minor-betingelse', () => {
@@ -110,7 +132,13 @@ test('AI-review-trinnet springes kun over paa devlock skip=true; ellers uaendret
   assert.match(cond, /steps\.devlock\.outputs\.skip != 'true'/);
 });
 
-test('required checks, frontend-smoke og merge-trinnet er uberoerte af plan B', () => {
+test('merge laases til det klassificerede HEAD (--match-head-commit)', () => {
+  const m = step(MERGE);
+  assert.match(m.run, /gh pr merge .*--match-head-commit "\$MATCH_SHA"/);
+  assert.equal(m.env.MATCH_SHA, '${{ steps.devlock.outputs.head || github.event.pull_request.head.sha }}');
+});
+
+test('required checks og frontend-smoke er uberoerte af plan B', () => {
   for (const name of ['Wait for required checks (patch/minor)', 'Wait for frontend-smoke (fuld Playwright-suite, patch/minor)']) {
     assert.doesNotMatch(String(step(name).if), /devlock/, `${name} afhaenger ikke af devlock`);
   }
@@ -120,14 +148,16 @@ test('required checks, frontend-smoke og merge-trinnet er uberoerte af plan B', 
   assert.ok(idx('Wait for frontend-smoke (fuld Playwright-suite, patch/minor)') < idx(AI_REVIEW));
 });
 
-// ── Klassifikationens adfaerd (fail-closed) ────────────────────────────────
+// ── Tilladt: eksisterende dev-pakke, aegte patch fra npmjs ────────────────
 
-test('lockfil-only dev patch (cross-spawn 7.1.0 -> 7.1.2): skip=true og en synlig kommentar', { skip: SKIP }, () => {
+test('dev patch (cross-spawn 7.1.0 -> 7.1.2): skip=true, head sendes videre, synlig kommentar', { skip: SKIP }, () => {
   const r = classify({ files: { 'marketing/package-lock.json': [DEV_OLD, DEV_NEW] } });
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.equal(r.skip, 'true', r.stdout);
+  assert.equal(r.skip, 'true', r.stdout + r.stderr);
+  assert.equal(r.head, HEAD);
   assert.equal(r.posted.length, 1);
   assert.match(r.posted[0], /AI-review sprunget over/);
+  assert.match(r.posted[0], /uden et menneske/);
 });
 
 test('flere lockfiler, alle dev patch: skip=true', { skip: SKIP }, () => {
@@ -135,36 +165,102 @@ test('flere lockfiler, alle dev patch: skip=true', { skip: SKIP }, () => {
   assert.equal(r.skip, 'true', r.stdout + r.stderr);
 });
 
-test('production-afhaengighed (ingen dev: true): kraev AI-review', { skip: SKIP }, () => {
-  const b = lock({ 'node_modules/minimatch': { version: '9.0.5' } });
-  const h = lock({ 'node_modules/minimatch': { version: '9.0.6' } });
-  const r = classify({ files: { 'backend/package-lock.json': [b, h] } });
+test('fjernet dev-pakke maa passere', { skip: SKIP }, () => {
+  const b = withCs(pkg('cross-spawn', '7.1.0'), { 'node_modules/old-dev': pkg('old-dev', '1.0.0') });
+  assert.equal(one(b, DEV_NEW), 'true');
+});
+
+test('hasInstallScript der allerede var true og forbliver true: tilladt', { skip: SKIP }, () => {
+  assert.equal(one(withCs(pkg('cross-spawn', '7.1.0', { hasInstallScript: true })), withCs(pkg('cross-spawn', '7.1.2', { hasInstallScript: true }))), 'true');
+});
+
+// ── Afvist: kraev AI-review ───────────────────────────────────────────────
+
+test('ny dev-pakke (fandtes ikke foer): kraev AI-review', { skip: SKIP }, () => {
+  assert.equal(one(DEV_OLD, withCs(pkg('cross-spawn', '7.1.2'), { 'node_modules/x': pkg('x', '1.0.0') })), 'false');
+});
+
+test('ny prod-pakke: kraev AI-review', { skip: SKIP }, () => {
+  const { dev, ...prod } = pkg('x', '1.0.0');
+  assert.equal(one(DEV_OLD, withCs(pkg('cross-spawn', '7.1.2'), { 'node_modules/x': prod })), 'false');
+});
+
+test('fjernet prod-pakke: kraev AI-review', { skip: SKIP }, () => {
+  const { dev, ...prod } = pkg('old', '1.0.0');
+  assert.equal(one(withCs(pkg('cross-spawn', '7.1.0'), { 'node_modules/old': prod }), DEV_NEW), 'false');
+});
+
+test('production-afhaengighed (ingen dev: true): kraev AI-review og ingen kommentar', { skip: SKIP }, () => {
+  const { dev: _a, ...b } = pkg('minimatch', '9.0.5');
+  const { dev: _b, ...h } = pkg('minimatch', '9.0.6');
+  const r = classify({ files: { 'backend/package-lock.json': [lock({ 'node_modules/minimatch': b }), lock({ 'node_modules/minimatch': h })] } });
   assert.equal(r.status, 0);
   assert.equal(r.skip, 'false');
+  assert.equal(r.head, undefined, 'intet head-output uden skip');
   assert.equal(r.posted.length, 0);
 });
 
-test('blandet: en dev og en prod-pakke aendret: kraev AI-review', { skip: SKIP }, () => {
-  const b = lock({ 'node_modules/a': { version: '1.0.0', dev: true }, 'node_modules/b': { version: '2.0.0' } });
-  const h = lock({ 'node_modules/a': { version: '1.0.1', dev: true }, 'node_modules/b': { version: '2.0.1' } });
-  assert.equal(classify({ files: { 'package-lock.json': [b, h] } }).skip, 'false');
+test('devOptional (ikke dev: true): kraev AI-review', { skip: SKIP }, () => {
+  const opt = (v) => { const { dev, ...p } = pkg('fsevents', v); return { ...p, devOptional: true }; };
+  assert.equal(one(lock({ 'node_modules/fsevents': opt('2.3.2') }), lock({ 'node_modules/fsevents': opt('2.3.3') })), 'false');
 });
 
-test('minor-spring i lockfilen (7.1 -> 7.2) selvom metadata siger patch: kraev AI-review', { skip: SKIP }, () => {
-  const h = lock({ 'node_modules/cross-spawn': { version: '7.2.0', dev: true }, 'node_modules/react': { version: '19.0.0' } });
-  assert.equal(classify({ files: { 'package-lock.json': [DEV_OLD, h] } }).skip, 'false');
+test('blandet: en dev og en prod-pakke aendret: kraev AI-review', { skip: SKIP }, () => {
+  const { dev: _a, ...pb } = pkg('b', '2.0.0');
+  const { dev: _b, ...ph } = pkg('b', '2.0.1');
+  assert.equal(one(lock({ 'node_modules/a': pkg('a', '1.0.0'), 'node_modules/b': pb }), lock({ 'node_modules/a': pkg('a', '1.0.1'), 'node_modules/b': ph })), 'false');
 });
 
 test('pakke skifter fra prod til dev: kraev AI-review', { skip: SKIP }, () => {
-  const b = lock({ 'node_modules/a': { version: '1.0.0' } });
-  const h = lock({ 'node_modules/a': { version: '1.0.1', dev: true } });
-  assert.equal(classify({ files: { 'package-lock.json': [b, h] } }).skip, 'false');
+  const { dev, ...b } = pkg('a', '1.0.0');
+  assert.equal(one(lock({ 'node_modules/a': b }), lock({ 'node_modules/a': pkg('a', '1.0.1') })), 'false');
 });
 
-test('ny transitiv dev-pakke tilfoejet ved patch: skip=true; ny prod-pakke: kraev AI-review', { skip: SKIP }, () => {
-  const added = (extra) => lock({ 'node_modules/cross-spawn': { version: '7.1.2', dev: true }, 'node_modules/react': { version: '19.0.0' }, ...extra });
-  assert.equal(classify({ files: { 'package-lock.json': [DEV_OLD, added({ 'node_modules/x': { version: '1.0.0', dev: true } })] } }).skip, 'true');
-  assert.equal(classify({ files: { 'package-lock.json': [DEV_OLD, added({ 'node_modules/x': { version: '1.0.0' } })] } }).skip, 'false');
+test('resolved-swap med samme version (ny tarball/integrity): kraev AI-review', { skip: SKIP }, () => {
+  const evil = { ...pkg('cross-spawn', '7.1.0'), resolved: `${REG}/cross-spawn/-/cross-spawn-7.1.0-evil.tgz`, integrity: 'sha512-evil' };
+  assert.equal(one(DEV_OLD, withCs(evil)), 'false');
+  assert.equal(one(DEV_OLD, withCs({ ...pkg('cross-spawn', '7.1.0'), integrity: 'sha512-other' })), 'false', 'kun integrity aendret');
+});
+
+test('resolved uden for registry.npmjs.org (foer eller efter): kraev AI-review', { skip: SKIP }, () => {
+  assert.equal(one(DEV_OLD, withCs({ ...pkg('cross-spawn', '7.1.2'), resolved: 'https://evil.example/cross-spawn-7.1.2.tgz' })), 'false');
+  assert.equal(one(DEV_OLD, withCs({ ...pkg('cross-spawn', '7.1.2'), resolved: 'git+ssh://git@github.com/x/cross-spawn.git#abc' })), 'false');
+  assert.equal(one(withCs({ ...pkg('cross-spawn', '7.1.0'), resolved: 'https://registry.npmjs.org.evil.example/x.tgz' }), DEV_NEW), 'false');
+  const { resolved, ...noResolved } = pkg('cross-spawn', '7.1.2');
+  assert.equal(one(DEV_OLD, withCs(noResolved)), 'false', 'manglende resolved');
+});
+
+test('nedgradering (7.1.2 -> 7.1.0): kraev AI-review', { skip: SKIP }, () => {
+  assert.equal(one(DEV_NEW, DEV_OLD), 'false');
+});
+
+test('minor-spring (7.1 -> 7.2) selvom metadata siger patch: kraev AI-review', { skip: SKIP }, () => {
+  assert.equal(one(DEV_OLD, withCs(pkg('cross-spawn', '7.2.0'))), 'false');
+});
+
+test('prerelease eller build-metadata: kraev AI-review', { skip: SKIP }, () => {
+  assert.equal(one(DEV_OLD, withCs(pkg('cross-spawn', '7.1.2-beta.1'))), 'false');
+  assert.equal(one(withCs(pkg('cross-spawn', '7.1.0-rc.1')), DEV_NEW), 'false');
+  assert.equal(one(DEV_OLD, withCs(pkg('cross-spawn', '7.1.2+build.5'))), 'false');
+});
+
+test('hasInstallScript nyt (mangler/false -> true): kraev AI-review', { skip: SKIP }, () => {
+  assert.equal(one(DEV_OLD, withCs(pkg('cross-spawn', '7.1.2', { hasInstallScript: true }))), 'false');
+  assert.equal(one(withCs(pkg('cross-spawn', '7.1.0', { hasInstallScript: false })), withCs(pkg('cross-spawn', '7.1.2', { hasInstallScript: true }))), 'false');
+});
+
+test('manglende eller ikke-streng version: kraev AI-review', { skip: SKIP }, () => {
+  const { version, ...noVersion } = pkg('cross-spawn', '7.1.2');
+  assert.equal(one(DEV_OLD, withCs(noVersion)), 'false');
+  assert.equal(one(DEV_OLD, withCs({ ...pkg('cross-spawn', '7.1.2'), version: 7.12 })), 'false');
+  assert.equal(one(DEV_OLD, withCs({ ...pkg('cross-spawn', '7.1.2'), version: '7.1' })), 'false');
+  assert.equal(one(DEV_OLD, withCs({ ...pkg('cross-spawn', '7.1.2'), version: 'v7.1.2' })), 'false');
+});
+
+test('god lockfil efterfulgt af en daarlig: kraev AI-review', { skip: SKIP }, () => {
+  const r = classify({ files: { 'frontend/package-lock.json': [DEV_OLD, DEV_NEW], 'backend/package-lock.json': [DEV_OLD, withCs(pkg('cross-spawn', '7.2.0'))] } });
+  assert.equal(r.skip, 'false');
+  assert.equal(r.posted.length, 0);
 });
 
 test('package.json eller anden fil roert: kraev AI-review', { skip: SKIP }, () => {
@@ -176,13 +272,22 @@ test('package.json eller anden fil roert: kraev AI-review', { skip: SKIP }, () =
 test('rodposten aendret (package.json-deps flyttet i lockfilen): kraev AI-review', { skip: SKIP }, () => {
   const h = JSON.parse(DEV_NEW);
   h.packages[''].devDependencies = { 'cross-spawn': '^7.1.2' };
-  assert.equal(classify({ files: { 'package-lock.json': [DEV_OLD, JSON.stringify(h)] } }).skip, 'false');
+  assert.equal(one(DEV_OLD, JSON.stringify(h)), 'false');
 });
 
-test('fail-closed: API-fejl, manglende fil, ugyldig JSON eller ingen packages giver skip=false', { skip: SKIP }, () => {
-  assert.equal(classify({ files: { 'package-lock.json': [DEV_OLD, DEV_NEW] }, failCmd: 'pr-view' }).skip, 'false');
+test('fail-closed: fejl i hvert API-kald giver skip=false', { skip: SKIP }, () => {
+  for (const fail of ['pr-view', 'api-compare', 'api-files', 'api-contents']) {
+    const r = classify({ files: { 'package-lock.json': [DEV_OLD, DEV_NEW] }, fail });
+    assert.equal(r.status, 0, `${fail}: ${r.stderr}`);
+    assert.equal(r.skip, 'false', fail);
+    assert.equal(r.posted.length, 0, fail);
+  }
+  assert.equal(classify({ files: { 'package-lock.json': [DEV_OLD, DEV_NEW] }, fakeBase: 'not-a-sha' }).skip, 'false', 'ugyldig merge-base');
+});
+
+test('fail-closed: manglende fil, ugyldig JSON, ingen packages eller ingen aendring giver skip=false', { skip: SKIP }, () => {
   assert.equal(classify({ files: { 'package-lock.json': [null, DEV_NEW] } }).skip, 'false');
-  assert.equal(classify({ files: { 'package-lock.json': [DEV_OLD, '{not json'] } }).skip, 'false');
-  assert.equal(classify({ files: { 'package-lock.json': ['{"lockfileVersion":1}', '{"lockfileVersion":1}'] } }).skip, 'false');
-  assert.equal(classify({ files: { 'package-lock.json': [DEV_OLD, DEV_OLD] } }).skip, 'false', 'ingen aendring = ingen undtagelse');
+  assert.equal(one(DEV_OLD, '{not json'), 'false');
+  assert.equal(one('{"lockfileVersion":1}', '{"lockfileVersion":1}'), 'false');
+  assert.equal(one(DEV_OLD, DEV_OLD), 'false', 'ingen aendring = ingen undtagelse');
 });
