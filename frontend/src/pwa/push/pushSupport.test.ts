@@ -199,7 +199,7 @@ test("indbakkekortet: storage taeller op og taaler skrald og blokeret storage", 
   s.setItem(INBOX_CARD_STORAGE_KEY, "{ikke json");
   assert.deepEqual(readInboxCardState(s), { dismissals: 0, lastDismissedAt: null });
   assert.deepEqual(readInboxCardState(null), { dismissals: 0, lastDismissedAt: null });
-  writeInboxCardDismissed(null);
+  writeInboxCardDismissed(null, CARD_NOW);
 });
 
 test("indbakkekortet: sidder i indbakken og bruger sin egen tekst og maaling", () => {
