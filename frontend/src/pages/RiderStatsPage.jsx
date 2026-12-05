@@ -984,9 +984,10 @@ function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider }) {
  * @typedef {{ teamId: string | null, balance: number, reserved: number, seniorCount: number | null, seniorLeads: number, academySquadCounts: any }} TeamSnapshot
  */
 
-// #9181: profilen venter hoejst saa laenge paa holdets svar; derefter vises den,
-// og markedsfeltet bliver staaende i ventetilstand, til holdet svarer.
-const TEAM_WAIT_MS = 2000;
+// #9181: profilen venter hoejst saa laenge paa markedsfeltet (auktion med
+// holdets eget loft og bud, salgsliste) og holdets svar; derefter vises den, og
+// markedsfeltet bliver staaende i ventetilstand, til det sidste svar er kommet.
+const PROFILE_WAIT_MS = 2000;
 
 export default function RiderStatsPage() {
   const { id } = useParams();
@@ -1125,8 +1126,13 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   const myTeamIdRef      = useRef(/** @type {string | null} */ (null));
   // #9181: holdets indlæsning; profilen venter på den ved første visning, så
   // markedsfeltet tegnes med de rigtige knapper og ikke skifter bagefter.
-  const teamLoadRef      = useRef(/** @type {Promise<void> | null} */ (null));
+  const teamLoadRef      = useRef(/** @type {Promise<string | null | undefined> | null} */ (null));
   const teamKnownAtMountRef = useRef(initialTeam != null);
+  const initialTeamIdRef = useRef(/** @type {string | null} */ (initialTeam?.teamId ?? null));
+  // Holdets id, naar det kendes (fra forrige rytter eller fra loadMyTeam).
+  const teamIdPromiseRef = useRef(/** @type {Promise<string | null | undefined> | null} */ (null));
+  // Kun det nyeste auktionssvar maa vises (realtime kan overhale indlaesningen).
+  const auctionLoadSeqRef = useRef(0);
   // #2000 stykke 5: stale-guard for development-fetchen (hurtig prev/next-switch).
   const developmentFetchIdRef = useRef(null);
   const projectionFetchIdRef = useRef(null); // #2100 samme stale-guard for projektionen
@@ -1411,17 +1417,21 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     }
   }, [id]);
 
-  const loadMyTeam = useCallback(async () => {
+  // `onTeamId` faar holdets id, saa snart hold-raekken er kendt (null uden
+  // bruger/hold eller ved fejl), saa budpanelets egne data kan hentes samtidig
+  // med trup-tallene.
+  const loadMyTeam = useCallback(/** @param {(teamId: string | null) => void} [onTeamId] */ async (onTeamId) => {
     /** @type {TeamSnapshot} */
     const snapshot = { teamId: null, balance: 0, reserved: 0, seniorCount: null, seniorLeads: 0, academySquadCounts: EMPTY_SQUAD_COUNTS };
     let complete = false;
     try {
       const { data: { user } } = await supabase.auth.getUser();
       // #1792: udløbet/ugyldig session → user=null; stop før user.id (auth-flow redirecter til /login)
-      if (!user) { complete = true; return; }
+      if (!user) { complete = true; return null; }
       const { data: t } = await supabase.from("teams").select("id, balance, division, name").eq("user_id", user.id).maybeSingle();
-      if (!t?.id) { complete = true; return; }
+      if (!t?.id) { complete = true; return null; }
       setMyTeamId(t.id); setMyBalance(t.balance || 0);
+      onTeamId?.(t.id);
       snapshot.teamId = t.id; snapshot.balance = t.balance || 0;
 
       // #3066: samme to tællinger som AuctionsPage.jsx's loadAll — akademiryttere
@@ -1472,10 +1482,13 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
       snapshot.reserved = computeWorstCaseReservation(committedAuctions, t.id);
       setMyReservedBalance(snapshot.reserved);
       complete = true;
+      return t.id;
     } finally {
       setTeamResolved(true);
       // Kun et helt svar genbruges ved bladring; et halvt svar hentes igen.
       if (complete) onTeam?.(snapshot);
+      // Uden bruger/hold eller ved fejl: intet id (et allerede givet id staar).
+      onTeamId?.(snapshot.teamId);
     }
   }, [onTeam]);
 
@@ -1491,42 +1504,50 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     .eq("rider_id", id).in("status", ["active", "extended"]).maybeSingle(), [id]);
 
   // #9181: `prefetched` er auktionsrækken, hentet sammen med rytteren i
-  // loadRider. Så vises panellet i samme billede som profilen i stedet for at
-  // skubbe faner og evner ned ~3 kald senere. Holdets eget loft og højeste bud
-  // fyldes derefter ind; de ændrer ikke panelets højde (loftet er en 44 px-række
-  // både med og uden værdi). Uden `prefetched` (realtime, efter et bud) sættes
-  // auktionen først, når alt er hentet, som før.
+  // loadRider, og holdets id kommer fra holdets egen indlæsning. Så hentes
+  // kun holdets loft og højeste bud bagefter, og panelet sættes først med dem:
+  // budformularen regner tilgængelig saldo ud fra loftet (computeAvailableForBid)
+  // og må ikke være aktiv uden det. Uden `prefetched` (realtime, efter et bud)
+  // hentes alt som før.
   const loadActiveAuctionFull = useCallback(/** @param {any} riderObj @param {any} [prefetched] */ async (riderObj, prefetched) => {
+    const seq = ++auctionLoadSeqRef.current;
     const { data: row } = prefetched ?? await fetchActiveAuctionRow();
 
-    if (!row) { setActiveAuction(null); return null; }
+    if (!row) {
+      if (seq === auctionLoadSeqRef.current) setActiveAuction(null);
+      return null;
+    }
 
     // Embedded "rider" lader getAuctionLeaderId/isManagerSeller arbejde uden ekstra subquery
     const shown = { ...row, rider: riderObj ? { id: riderObj.id, team_id: riderObj.team_id } : null };
-    if (prefetched) setActiveAuction(shown);
 
-    const { data: { user } } = await supabase.auth.getUser();
-    let auctionData = shown;
-    if (user?.id) {
-      const { data: team } = await supabase.from("teams").select("id").eq("user_id", user.id).maybeSingle();
-      if (team?.id) {
-        const [proxyRes, myBidRes] = await Promise.all([
-          supabase.from("auction_proxy_bids").select("max_amount")
-            .eq("auction_id", row.id).eq("team_id", team.id).maybeSingle(),
-          supabase.from("auction_bids").select("amount")
-            .eq("auction_id", row.id).eq("team_id", team.id)
-            .order("amount", { ascending: false }).limit(1).maybeSingle(),
-        ]);
-        auctionData = {
-          ...shown,
-          myProxyMax: proxyRes.data?.max_amount || null,
-          myHighestBid: myBidRes.data?.amount || null,
-        };
+    let teamId = /** @type {string | null | undefined} */ (null);
+    if (prefetched && teamIdPromiseRef.current) {
+      teamId = await teamIdPromiseRef.current;
+    } else {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user?.id) {
+        const { data: team } = await supabase.from("teams").select("id").eq("user_id", user.id).maybeSingle();
+        teamId = team?.id ?? null;
       }
     }
-    // Et realtime-svar eller et rytterskift i mellemtiden har forrang.
-    if (prefetched) setActiveAuction((current) => (current === shown ? auctionData : current));
-    else setActiveAuction(auctionData);
+    let auctionData = shown;
+    if (teamId) {
+      const [proxyRes, myBidRes] = await Promise.all([
+        supabase.from("auction_proxy_bids").select("max_amount")
+          .eq("auction_id", row.id).eq("team_id", teamId).maybeSingle(),
+        supabase.from("auction_bids").select("amount")
+          .eq("auction_id", row.id).eq("team_id", teamId)
+          .order("amount", { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      auctionData = {
+        ...shown,
+        myProxyMax: proxyRes.data?.max_amount || null,
+        myHighestBid: myBidRes.data?.amount || null,
+      };
+    }
+    // Et nyere kald (realtime, efter et bud) har forrang.
+    if (seq === auctionLoadSeqRef.current) setActiveAuction(auctionData);
     return auctionData;
   }, [fetchActiveAuctionRow]);
 
@@ -1602,12 +1623,18 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
         .select("ability_progress").eq("rider_id", id).maybeSingle()),
       reputationEventsQuery,
     ]);
-    const [auctionRowRes] = await marketPrefetch;
-    // Ventetiden er loftet, saa en haengende hold-forespoergsel aldrig
-    // holder profilen tilbage; markedsfeltet venter saa alene.
-    if (teamLoadRef.current) {
-      await Promise.race([teamLoadRef.current, new Promise((resolve) => setTimeout(resolve, TEAM_WAIT_MS))]);
-    }
+    // Markedsfeltet: auktionen med holdets loft og bud (budformularen må ikke
+    // være aktiv uden loftet) og salgslisten.
+    const marketDone = marketPrefetch
+      .then(([auctionRowRes]) => (riderRes.data ? loadActiveAuctionFull(riderRes.data, auctionRowRes) : null))
+      .catch((error) => console.error("rider market read failed:", error));
+    // Profilen venter på markedsfeltet og holdet, men højst PROFILE_WAIT_MS,
+    // så en hængende forespørgsel aldrig holder profilen tilbage; markedsfeltet
+    // bliver så stående i ventetilstand, til svaret kommer.
+    const inTime = await Promise.race([
+      Promise.all([marketDone, teamLoadRef.current]).then(() => true),
+      new Promise((resolve) => setTimeout(() => resolve(false), PROFILE_WAIT_MS)),
+    ]);
     if (riderFetchIdRef.current !== fetchId) return; // stale svar — ny rytter er i gang
     setRider(riderRes.data
       ? {
@@ -1622,13 +1649,9 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     setReputationEvents(reputationOn ? (reputationEventsRes.data || []) : []);
     setLoading(false);
 
-    if (riderRes.data) {
-      // Auktionen sættes synkront her (samme render som profilen); holdets
-      // loft og bud fyldes ind bagefter uden at ændre højden.
-      void loadActiveAuctionFull(riderRes.data, auctionRowRes)
-        .catch((error) => console.error("rider market read failed:", error));
-    }
-    setMarketLoading(false);
+    const finishMarket = () => { if (riderFetchIdRef.current === fetchId) setMarketLoading(false); };
+    if (inTime) finishMarket();
+    else void marketDone.then(finishMarket);
 
     // Log besøg for ALLE ryttere (#963) — ikke kun hold-ejede. Endpointet
     // håndterer både besøgs-logging og det (team-gated) transferrygte internt.
@@ -1682,9 +1705,13 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   // ogsaa noeglen realtime-kanalen abonnerer paa (auction_id + status), og uden
   // den holder hero'ens live-pris op med at opdatere under en auktion.
   useEffect(() => {
-    const teamLoad = loadMyTeam().catch((error) => console.error("team read failed:", error));
+    /** @type {(teamId: string | null) => void} */
+    let giveTeamId = () => {};
+    const teamIdKnown = new Promise((resolve) => { giveTeamId = resolve; });
+    const teamLoad = loadMyTeam(giveTeamId).catch((error) => { console.error("team read failed:", error); return null; });
     // Kendt hold fra forrige rytter: profilen venter ikke, svaret opdateres bagefter.
     teamLoadRef.current = teamKnownAtMountRef.current ? null : teamLoad;
+    teamIdPromiseRef.current = teamKnownAtMountRef.current ? Promise.resolve(initialTeamIdRef.current) : teamIdKnown;
     loadRider(); loadWatchlistStatus();
     loadDdStatus(); loadBidTimeline();
     loadRetirementStatus();

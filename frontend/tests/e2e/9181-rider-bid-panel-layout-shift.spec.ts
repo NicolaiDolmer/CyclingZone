@@ -47,8 +47,12 @@ type Scenario = {
   auctions?: Array<Record<string, unknown>>;
   /** The team's own highest bid on the auction (answers late, like the rest of its bid data). */
   myBid?: number;
+  /** The team's existing autobid cap on the auction. */
+  myCap?: number;
   /** The team row never answers. */
   hangTeam?: boolean;
+  /** The rider's auction lookup never answers. */
+  hangMarket?: boolean;
   /** The switcher pages through a roster of two: rider-1 and rider-2. */
   pagedRoster?: boolean;
   /** Text that shows the market area is finished. */
@@ -78,6 +82,12 @@ const SCENARIOS: Scenario[] = [
     auctions: [{ ...AUCTIONS[0], current_price: 70000, current_bidder_id: "team-third", current_bidder: { id: "team-third", name: "Third VC" } }],
     ready: "Du er overbudt", never: [EXTEND],
   },
+  {
+    // An existing autobid cap: the bid form needs it to work out the free
+    // balance, so the panel must never show "add a cap" first.
+    name: "existing cap", riderId: "rider-2", myCap: 80000,
+    ready: "Autobud: max 80.000", never: ["Sæt autobud loft", EXTEND],
+  },
 ];
 
 function answer(route: Route, rows: unknown) {
@@ -87,12 +97,12 @@ function answer(route: Route, rows: unknown) {
 }
 // The team's own cap and highest bid answer well after the auction itself.
 // The team's cap and highest bid on this auction (filtered by auction_id)
-// answer well after the panel. The team itself (and its squad counts) answer
-// at normal speed; the profile waits for those, up to a ceiling.
+// answer a little after the auction row. The bid form needs them (the cap
+// decides the free balance), so the profile waits for them, up to a ceiling.
 function isOwnBidData(url: URL) {
   return /\/rest\/v1\/(auction_proxy_bids|auction_bids)$/.test(url.pathname) && url.search.includes("auction_id=eq.");
 }
-const OWN_BID_EXTRA_MS = 900;
+const OWN_BID_EXTRA_MS = 250;
 
 async function openProfile(page: Page, scenario: Scenario) {
   await page.clock.setFixedTime(new Date("2026-11-11T12:00:00Z"));
@@ -110,6 +120,19 @@ async function openProfile(page: Page, scenario: Scenario) {
       (url) => url.pathname === "/rest/v1/riders" && url.searchParams.get("select") === "id,firstname,lastname" && url.searchParams.has("team_id"),
       (route) => json(route, RIDERS.slice(0, 2).map((rider) => ({ id: rider.id, firstname: rider.firstname, lastname: rider.lastname }))),
     );
+  }
+  if (scenario.myCap != null) {
+    const max_amount = scenario.myCap;
+    await page.route("**/rest/v1/auction_proxy_bids**", (route) => {
+      if (!route.request().url().includes("auction_id=eq.")) return route.fallback();
+      return answer(route, [{ max_amount }]);
+    });
+  }
+  if (scenario.hangMarket) {
+    await page.route("**/rest/v1/auctions**", (route) => {
+      if (!route.request().url().includes("rider_id=eq.")) return route.fallback();
+      return new Promise(() => {});
+    });
   }
   if (scenario.hangTeam) await page.route("**/rest/v1/teams**", () => new Promise(() => {}));
   if (scenario.myBid != null) {
@@ -217,4 +240,11 @@ test("#9181: paging to the next rider reuses the team and shows the market at on
   // The first record is still the previous rider's page, before the click.
   expect(texts[0]).toContain(EXTEND);
   expect(texts.slice(1).find((text) => text.includes(EXTEND)), "the next rider showed the previous rider's own-rider buttons").toBeUndefined();
+});
+
+test("#9181: a market lookup that never answers does not hold the profile back", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openProfile(page, { ...SCENARIOS[0], hangMarket: true });
+  await expect(page.getByRole("tablist")).toBeVisible({ timeout: 6_000 });
+  await expect(page.locator('[data-loading-region="rider-market"]')).toHaveAttribute("aria-busy", "true");
 });
