@@ -1630,6 +1630,9 @@
       "nextStage": "Næste etape"
     },
     "backToLibrary": "Løbsbibliotek",
+    "cancelledTitle": "Løb aflyst",
+    "cancelledBody": "Intet hold havde nok raske ryttere ved start, så løbet blev ikke kørt. Ingen resultater, point eller præmiepenge. Ryttere, der skulle have kørt, trænede som normalt i stedet.",
+    "cancelledStatus": "Aflyst",
     "back": "Tilbage",
     "raceDnaLabel": "Dette løb:",
     "terrainDna": {

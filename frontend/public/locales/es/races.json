@@ -1649,6 +1649,9 @@
       "nextStage": "Próxima etapa"
     },
     "backToLibrary": "Biblioteca de carreras",
+    "cancelledTitle": "Carrera cancelada",
+    "cancelledBody": "Ningún equipo tenía suficientes ciclistas en forma en la salida, así que la carrera no se disputó. Sin resultados, puntos ni premios. Los ciclistas previstos entrenaron con normalidad en su lugar.",
+    "cancelledStatus": "Cancelada",
     "back": "Atrás",
     "raceDnaLabel": "Esta carrera:",
     "terrainDna": {

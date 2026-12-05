@@ -118,7 +118,8 @@
     "status": {
       "open": "Sélection ouverte",
       "live": "En course",
-      "completed": "Terminée"
+      "completed": "Terminée",
+      "cancelled": "Annulée : aucun peloton au départ"
     },
     "team": {
       "none": "Pas choisi",

@@ -42,7 +42,8 @@
   },
   "chip": {
     "stageNum": "stage {n}",
-    "openRace": "Open {name} planning"
+    "openRace": "Open {name} planning",
+    "cancelled": "Cancelled"
   },
   "weekday": {
     "mon": "MON",
