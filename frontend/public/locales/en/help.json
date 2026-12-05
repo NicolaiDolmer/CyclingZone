@@ -2136,11 +2136,11 @@
     },
     "raceDayAcademyPerRaceDayFaq": {
       "q": "Is it worth racing young Academy talents, or is Academy training always better?",
-      "a": "Both develop him, in different ways. On a race day your talent races or trains, never both. A race day he races counts as a hard session in the abilities the stage demands, plus a little extra shaped by his role, capped at one point per ability per race day. A training day lets you pick exactly what he works on, but in the abilities the stage demands a race gives more. A stage race binds him from the first stage to the last, and on its rest days he trains by his program. There's no Academy-specific penalty: the same rule applies to every rider. If one ability matters most, train it; if you want him developing broadly while he learns to race, race him on stages that suit it."
+      "a": "Both develop him, in different ways. On a race day your talent races or trains, never both. A race day he races counts as a hard session in the abilities the stage demands, plus a little extra shaped by his role, capped at one point per ability per race day. A training day lets you pick exactly what he works on, but in the abilities the stage demands a race gives more. A stage race binds him from the first stage to the last, and on its rest days he trains by his program and earns XP as on any training day. There's no Academy-specific penalty: the same rule applies to every rider. If one ability matters most, train it; if you want him developing broadly while he learns to race, race him on stages that suit it."
     },
     "raceDayAcademyPerRaceDayXpFaq": {
       "q": "Is it worth racing young Academy talents, or is Academy training always better?",
-      "a": "Both develop him, in different ways. On a race day your talent races or trains, never both. A race day he races counts as a hard session in the abilities the stage demands, plus a little extra shaped by his role. A training day lets you pick exactly what he works on, but in the abilities the stage demands a race gives more. A stage race binds him from the first stage to the last, and on its rest days he trains by his program. There's no Academy-specific penalty: the same rule applies to every rider. If one ability matters most, train it; if you want him developing broadly while he learns to race, race him on stages that suit it."
+      "a": "Both develop him, in different ways. On a race day your talent races or trains, never both. A race day he races counts as a hard session in the abilities the stage demands, plus a little extra shaped by his role. A training day lets you pick exactly what he works on, but in the abilities the stage demands a race gives more. A stage race binds him from the first stage to the last, and on its rest days he trains by his program and earns XP as on any training day. There's no Academy-specific penalty: the same rule applies to every rider. If one ability matters most, train it; if you want him developing broadly while he learns to race, race him on stages that suit it."
     },
     "lowerDivisionTrainingFaq": {
       "q": "Do lower divisions get more training?",
@@ -2152,7 +2152,7 @@
     },
     "stageRaceRestDayFaq": {
       "q": "What happens on a rest day in a stage race?",
-      "a": "Your rider trains by his program. A stage race binds him from the first stage to the last, so he can't start another race in between, but a race day without a stage for him is a normal training day. His program runs, he develops as on any training day, and the usual fatigue and injury rules apply. The same rule applies to senior, U23 and junior riders."
+      "a": "Your rider trains by his program. A stage race binds him from the first stage to the last, so he can't start another race in between, but a race day without a stage for him is a normal training day. His program runs, he develops as on any training day, and the usual fatigue and injury rules apply. The same rule applies to every rider, whatever his age."
     },
     "flatCobblesHardTrainingFaq": {
       "q": "Can I train Flat or Cobbles at Hard intensity?",
