@@ -59,5 +59,5 @@ test("#8458: teksten findes på fem sprog i begge navnerum, DA med ejerens ordly
     assert.ok(tactics.rideInCaptainWarning, `${lang} tactics`);
     assert.equal(races.stagePlan.rideInCaptainWarning, tactics.rideInCaptainWarning, `${lang} races`);
   }
-  assert.equal(JSON.parse(src("../../../public/locales/da/tactics.json")).rideInCaptainWarning, "Han følger ikke med de bedste og kan miste tid i klassementet.");
+  assert.equal(JSON.parse(src("../../../public/locales/da/tactics.json")).rideInCaptainWarning, "Han kører roligt i finalen og kan miste tid i klassementet.");
 });

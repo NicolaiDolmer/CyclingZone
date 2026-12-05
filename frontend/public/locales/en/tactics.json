@@ -123,7 +123,7 @@
   "footer": {
     "notSavedLine": "If you do nothing, they ride exactly this"
   },
-  "rideInCaptainWarning": "He won't follow the best riders and can lose time in the GC.",
+  "rideInCaptainWarning": "He eases off in the finale and can lose time in the overall.",
   "hero": {
     "assistant": "{count, plural, one {# rider rides the assistant's plan} other {# riders ride the assistant's plan}}"
   },
