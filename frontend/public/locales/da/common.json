@@ -223,6 +223,10 @@
       "accept": "Ja tak",
       "later": "Ikke nu",
       "done": "Klaret. Du kan altid ændre det under Profil, Notifikationer."
+    },
+    "inboxCard": {
+      "title": "Få besked, når du bliver overbudt",
+      "body": "Jeg sender en push, hvis nogen overbyder dig i en auktions sidste minut eller sender dig et transfertilbud. Intet mellem 22 og 08."
     }
   },
   "teamSetup": {

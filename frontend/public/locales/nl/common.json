@@ -238,6 +238,10 @@
       "accept": "Ja, geef me een seintje",
       "later": "Niet nu",
       "done": "Klaar. Wijzig het altijd onder Profiel, Meldingen."
+    },
+    "inboxCard": {
+      "title": "Krijg een melding als je overboden wordt",
+      "body": "Ik stuur je een melding als iemand je overbiedt in de laatste minuut van een veiling, of je een transferbod stuurt. Niets tussen 22:00 en 08:00."
     }
   },
   "teamSetup": {

@@ -238,6 +238,10 @@
       "accept": "Sí, avísame",
       "later": "Ahora no",
       "done": "Hecho. Cámbialo cuando quieras en Perfil, Notificaciones."
+    },
+    "inboxCard": {
+      "title": "Recibe un aviso cuando te superen la puja",
+      "body": "Te aviso si alguien supera tu puja en el último minuto de una subasta o te envía una oferta de traspaso. Nada entre las 22:00 y las 08:00."
     }
   },
   "teamSetup": {

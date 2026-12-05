@@ -13,7 +13,7 @@ import { isIosDevice } from "../installPrompt.ts";
 import type { EnableOutcome } from "./pushApi.ts";
 import { optInOutcome, pushPlatform, type PushPlatform, type PushSupport } from "./pushSupport.ts";
 
-export type PushOptInContext = "auction_bid" | "profile";
+export type PushOptInContext = "auction_bid" | "profile" | "inbox";
 export type PushOptInOutcome = "accepted" | "not_now" | "browser_dismissed" | "browser_blocked" | "unsupported" | "error";
 
 function currentPlatform(): PushPlatform {
