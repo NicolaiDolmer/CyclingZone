@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.591",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "interface",
+      "en": {
+        "title": "Ability columns sit closer together",
+        "body": "The ability columns on Riders, My team and Squad now stand as one compact block, so you see more of them without scrolling."
+      },
+      "da": {
+        "title": "Evnekolonnerne står tættere",
+        "body": "Evnekolonnerne på Ryttere, Mit hold og Trup står nu som én samlet blok, så du ser flere af dem uden at rulle."
+      },
+      "refs": [
+        9065
+      ]
+    }
+  ]
+},
+{
   "version": "7.590",
   "date": "2026-12-04",
   "changes": [
