@@ -210,8 +210,37 @@ test("#9181: a team request that never answers does not hold the profile back", 
   await page.setViewportSize({ width: 390, height: 844 });
   await openProfile(page, { ...SCENARIOS[0], hangTeam: true });
   await expect(page.getByRole("tablist")).toBeVisible({ timeout: 10_000 });
-  // The market area keeps its placeholder while the team is unknown.
-  await expect(page.locator('[data-loading-region="rider-market"]')).toHaveAttribute("aria-busy", "true");
+  // The market area keeps its placeholder while the team is unknown ...
+  const market = page.locator('[data-loading-region="rider-market"]');
+  await expect(market).toHaveAttribute("aria-busy", "true");
+  // ... #9213: but not forever. After the 10 s ceiling it shows the auction
+  // without the team's own data, so the player can still act without a reload.
+  await expect(market).toHaveAttribute("aria-busy", "false", { timeout: 15_000 });
+  await expect(market.getByText(BID_FORM).first()).toBeVisible();
+});
+
+test("#9213: a bid on the profile reads the team again, so the free balance is fresh", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // The profile's own team read (loadMyTeam) counts the team's leading
+  // auctions by squad; no other read on the page asks for exactly that.
+  let teamReads = 0;
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/rest/v1/auctions" && url.searchParams.get("select") === "is_youth,reservation_squad"
+      && url.searchParams.get("current_bidder_id") === `eq.${TEST_TEAM.id}`) teamReads += 1;
+  });
+  await page.route("**/api/auctions/auction-1/bid", (route) => json(route, { success: true, bid_placed: true, new_price: 55000, warnings: [] }));
+  await openProfile(page, SCENARIOS[0]);
+  const market = page.locator('[data-loading-region="rider-market"]');
+  await expect(market.getByText(BID_FORM).first()).toBeVisible({ timeout: 15_000 });
+  await page.waitForLoadState("networkidle");
+  const before = teamReads;
+  expect(before, "the team was read once when the profile opened").toBeGreaterThan(0);
+  await market.getByRole("button", { name: /^(Afgiv bud|Place bid)$/ }).first().click();
+  // A bid can ask for confirmation first (large bid, retiring rider).
+  const confirm = page.getByRole("dialog").getByRole("button", { name: /^(Byd|Bid|Afgiv bud|Place bid)$/i });
+  await confirm.click({ timeout: 2_000 }).catch(() => {});
+  await expect.poll(() => teamReads, { message: "the team was not read again after the bid", timeout: 10_000 }).toBeGreaterThan(before);
 });
 
 test("#9181: paging to the next rider reuses the team and shows the market at once", async ({ page }) => {

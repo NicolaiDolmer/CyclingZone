@@ -131,7 +131,10 @@ export function useAuctionBidding({
       auction,
       myTeamId,
     });
-    if (bidAmount > availableForBid) {
+    // #9213: uden kendt hold (holdets svar kom ikke inden loftet) er saldoen
+    // ukendt, ikke 0. Så afgør backend, og spilleren får aldrig en forkert
+    // "overstiger din saldo".
+    if (myTeamId && bidAmount > availableForBid) {
       setBidStatus("error");
       setErrorText(t("auctions:error.insufficientBalance"));
       setTimeout(() => setBidStatus(null), 3000);
