@@ -6,22 +6,21 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
-/** @type {Map<string, string>} */
-const store = new Map();
+const store = new Map<string, string>();
 const fakeWindow = { location: { search: "" } };
 const fakeStorage = {
-  getItem: (/** @type {string} */ k) => store.get(k) ?? null,
-  setItem: (/** @type {string} */ k, /** @type {string} */ v) => { store.set(k, String(v)); },
-  removeItem: (/** @type {string} */ k) => { store.delete(k); },
+  getItem: (k: string) => store.get(k) ?? null,
+  setItem: (k: string, v: string) => { store.set(k, String(v)); },
+  removeItem: (k: string) => { store.delete(k); },
 };
 Object.assign(globalThis, { window: fakeWindow, localStorage: fakeStorage });
 
 const { betaAccessMockRoute } = await import("./betaAccessMock.js");
 
-function liveRegistryFlags(areas) {
+function liveRegistryFlags(areas: string[]): string[] {
   const url = new URL("../../../docs/FEATURE_REGISTRY.yml", import.meta.url);
   const lines = fs.readFileSync(fileURLToPath(url), "utf8").split(/\r?\n/);
-  const entries = [];
+  const entries: Record<string, string>[] = [];
   for (const line of lines) {
     if (line.startsWith("  - id: ")) entries.push({});
     const m = line.match(/^ {4}(area|state|flag): (\S+)/);
@@ -30,7 +29,7 @@ function liveRegistryFlags(areas) {
   return entries.filter((e) => areas.includes(e.area) && e.state === "live" && e.flag).map((e) => e.flag);
 }
 
-async function previewFlags() {
+async function previewFlags(): Promise<Record<string, boolean>> {
   const res = betaAccessMockRoute("https://preview.example/api/feature-flags", "GET");
   assert.ok(res, "mocken svarede ikke på /api/feature-flags");
   return (await res.json()).flags;
