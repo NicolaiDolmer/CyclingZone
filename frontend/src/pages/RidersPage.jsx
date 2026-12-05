@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useId } from "react";
+import { useState, useEffect, useRef, useCallback, useId, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import RiderFilters, { DEFAULT_FILTERS } from "../components/RiderFilters";
 import { fetchRidersPage } from "../lib/useRiderFilters";
@@ -44,6 +44,7 @@ import useStatsToggle from "../lib/useStatsToggle";
 import { startTour } from "../lib/onboardingTour";
 import { formatNumber } from "../lib/intl";
 import { cycleSortState } from "../lib/riderSort";
+import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 import { reputationSortKey } from "../lib/reputationSort.ts";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
 import { useRiderReputation } from "../lib/useRiderReputation.ts";
@@ -69,6 +70,7 @@ import {
   ToastViewport,
 } from "../components/ui";
 import { buttonClass } from "../components/ui/buttonStyles.js";
+import { useAccountColumnChoice } from "../lib/accountColumnChoice.ts";
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -214,6 +216,25 @@ function MobileSortControl({ sort, sortDir, onSort, statCols, t, reputationOn, p
   );
 }
 
+// #9074: flaget vælger tabel-motoren. Begge får samme props; kun TanStack-
+// tabellen kender kolonnevælgerens skjulte kolonner (columnVisibility). Motoren
+// hentes kun, når flaget er tændt, så flag-off koster ingen bytes. Indtil den er
+// hentet, tegnes den gamle tabel med samme kolonner, så intet blinker.
+const TanstackDataTable = lazyWithRetry(() =>
+  import("../components/ui/dataTable/TanstackDataTable.tsx").then((m) => ({ default: m.TanstackDataTable })),
+);
+/** @param {{ tanstack: boolean, hiddenColumns: Set<string> } & Record<string, any>} props */
+function RidersTable({ tanstack, hiddenColumns, ...props }) {
+  /** @type {any} */
+  const tableProps = props;
+  if (!tanstack) return <DataTable {...tableProps} />;
+  const shown = tableProps.columns.filter((/** @type {{ key: string }} */ c) => !hiddenColumns.has(c.key));
+  return (
+    <Suspense fallback={<DataTable {...tableProps} columns={shown} />}>
+      <TanstackDataTable {...tableProps} hiddenColumns={hiddenColumns} />
+    </Suspense>
+  );
+}
 
 export default function RidersPage() {
   const { t } = useTranslation("riders");
@@ -232,10 +253,14 @@ export default function RidersPage() {
   const filterWriterId = useId();
   const scouting = useScouting();
   const [potentialSortOn, setPotentialSortOn] = useState(false);
+  // #9074: tabellen på den fælles TanStack-DataTable bag tanstack_table_9074 (off = som i dag).
+  const [tanstackOn, setTanstackOn] = useState(false);
   useEffect(() => {
     let current = true;
     fetchPlayerFeatureFlags().then((flags) => {
-      if (current) setPotentialSortOn(flags.potential_estimate_display === true);
+      if (!current) return;
+      setPotentialSortOn(flags.potential_estimate_display === true);
+      setTanstackOn(flags.tanstack_table_9074 === true);
     });
     return () => { current = false; };
   }, []);
@@ -295,10 +320,21 @@ export default function RidersPage() {
 
   // #1006: skjul/vis stats-kolonner — samme mønster som auktionssiden, men
   // "omvendt" default: alle stats er synlige, og man klikker dem FRA.
-  const { visibleStats, toggleStat, showAll, hideAll } = useStatsToggle({
+  const deviceStats = useStatsToggle({
     storageKey: "cz-riders-visible-stats",
     defaultVisible: STATS.map(s => s.key),
   });
+  // #9074: bag flaget gemmes evne-kolonnernes valg på kontoen (følger spilleren
+  // på alle enheder); det gamle valg på enheden er startpunktet.
+  const accountStats = useAccountColumnChoice(
+    "table_hidden_columns_rider_database",
+    STATS.map(s => s.key),
+    "cz-riders-visible-stats",
+    tanstackOn,
+  );
+  const { visibleStats, toggleStat, showAll, hideAll } = tanstackOn
+    ? { visibleStats: accountStats.visible, toggleStat: accountStats.toggle, showAll: accountStats.showAll, hideAll: accountStats.hideAll }
+    : deviceStats;
   const visibleStatCols = STATS.filter(s => visibleStats.has(s.key));
 
   const ridersTourSteps = buildRidersTourSteps(t);
@@ -750,7 +786,9 @@ export default function RidersPage() {
       compact: true,
       render: (r) => <ReputationValue rider={r} enabled={reputationOn} t={t} />,
     },
-    ...visibleStatCols.map(({ key, label }) => ({
+    // #9074: TanStack-tabellen får alle evne-kolonner og skjuler dem selv
+    // (columnVisibility); den gamle tabel får kun de synlige.
+    ...(tanstackOn ? STATS : visibleStatCols).map(({ key, label }) => ({
       key,
       header: <span title={tRider(`racePreview.derived.${key}`)}>{label}</span>,
       mobileLabel: label,
@@ -853,7 +891,9 @@ export default function RidersPage() {
         </p>
       )}
       <div data-tour="riders-list">
-        <DataTable
+        <RidersTable
+          tanstack={tanstackOn}
+          hiddenColumns={accountStats.hidden}
           label={t("page.title")}
           columns={columns}
           rows={showRows ? riders : []}
