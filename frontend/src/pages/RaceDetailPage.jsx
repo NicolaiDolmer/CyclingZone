@@ -1122,7 +1122,11 @@ export default function RaceDetailPage() {
   // udelades helt — en tom blok med "—" er støj, ikke information.
   const statBlocks = phase === "after"
     ? [
-      ...(race.race_type === "stage_race" ? [{
+      // #9205: et aflyst løb blev aldrig kørt; vis "Aflyst", aldrig "alle etaper kørt".
+      ...(cancelledAt ? [{
+        label: t("detail.stat.status"),
+        value: t("detail.cancelledStatus"),
+      }] : race.race_type === "stage_race" ? [{
         label: t("racePage.hero.stagesLabel"),
         value: `${totalStages} / ${totalStages}`,
         sub: t("racePage.hero.allRidden"),
