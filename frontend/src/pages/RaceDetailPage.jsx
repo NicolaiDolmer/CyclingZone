@@ -501,6 +501,7 @@ export default function RaceDetailPage() {
     // foran race_results) for at undgå en ekstra round-trip i critical path.
     // #9205: fejl-bloed (kolonnen kommer med database/2026-12-05-9205-race-cancelled-no-field.sql).
     const cancelledPromise = (async () => {
+      if (!raceId) return null;
       // schema-columns-ok: cancelled_at tilfoejes af database/2026-12-05-9205-race-cancelled-no-field.sql, applied post-merge.
       const { data, error: cancelError } = await supabase.from("races").select("cancelled_at").eq("id", raceId).maybeSingle();
       return cancelError ? null : (/** @type {{ cancelled_at?: string | null } | null} */ (data)?.cancelled_at ?? null);
