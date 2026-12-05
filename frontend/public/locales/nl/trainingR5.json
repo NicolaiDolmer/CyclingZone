@@ -347,7 +347,8 @@
       "emptyTitle": "Maak je eerste groep",
       "emptyBody": "Een groep deelt één weekplan. Elke renner kan nog steeds zijn eigen krijgen.",
       "offTitle": "Groepen zijn nog niet open",
-      "offBody": "Plan de week van elke renner in Programma."
+      "offBody": "Plan de week van elke renner in Programma.",
+      "loadErrorTitle": "De groepen konden niet worden geladen"
     },
     "lockedPass": "Vergrendeld",
     "takenByRace": "Vervallen door wedstrijd:",

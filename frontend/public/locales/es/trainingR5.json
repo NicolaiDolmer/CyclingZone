@@ -347,7 +347,8 @@
       "emptyTitle": "Crea tu primer grupo",
       "emptyBody": "Un grupo comparte un plan semanal. Cada ciclista puede tener el suyo.",
       "offTitle": "Los grupos aún no están abiertos",
-      "offBody": "Planifica la semana de cada ciclista en Programa."
+      "offBody": "Planifica la semana de cada ciclista en Programa.",
+      "loadErrorTitle": "No se pudieron cargar los grupos"
     },
     "lockedPass": "Bloqueada",
     "takenByRace": "Ocupada por carrera:",

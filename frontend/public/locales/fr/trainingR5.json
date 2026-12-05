@@ -347,7 +347,8 @@
       "emptyTitle": "Crée ton premier groupe",
       "emptyBody": "Un groupe partage un plan de semaine. Chaque coureur peut garder le sien.",
       "offTitle": "Les groupes ne sont pas encore ouverts",
-      "offBody": "Planifie la semaine de chaque coureur dans Programme."
+      "offBody": "Planifie la semaine de chaque coureur dans Programme.",
+      "loadErrorTitle": "Impossible de charger les groupes"
     },
     "lockedPass": "Verrouillée",
     "takenByRace": "Prise par la course :",

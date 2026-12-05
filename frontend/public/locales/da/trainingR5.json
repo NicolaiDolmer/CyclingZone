@@ -343,6 +343,7 @@
     },
     "groups": {
       "follows": "Følger gruppen",
+      "loadErrorTitle": "Grupperne kunne ikke hentes",
       "withoutGroup": "Uden gruppe",
       "emptyTitle": "Lav din første gruppe",
       "emptyBody": "En gruppe deler én ugeplan. Hver rytter kan stadig få sin egen.",
