@@ -45,6 +45,12 @@ type Scenario = {
   rider?: Record<string, unknown>;
   /** Replaces the active auctions; [] = no auction. */
   auctions?: Array<Record<string, unknown>>;
+  /** The team's own highest bid on the auction (answers late, like the rest of its bid data). */
+  myBid?: number;
+  /** The team row never answers. */
+  hangTeam?: boolean;
+  /** The switcher pages through a roster of two: rider-1 and rider-2. */
+  pagedRoster?: boolean;
   /** Text that shows the market area is finished. */
   ready: string;
   /** Text the market area must never show, not even for one frame. */
@@ -65,6 +71,13 @@ const SCENARIOS: Scenario[] = [
     auctions: [{ ...AUCTIONS[0], rider_id: "rider-1", rider: RIDERS[0], seller_team_id: TEST_TEAM.id, seller_team: TEST_TEAM, seller: { id: TEST_TEAM.id, name: TEST_TEAM.name } }],
     ready: EXTEND, never: [BID_FORM, DIRECT_OFFER],
   },
+  {
+    // The team bid earlier and a third team now leads: the "outbid" badge
+    // comes with the team's bid data, after the panel itself.
+    name: "outbid", riderId: "rider-2", myBid: 60000,
+    auctions: [{ ...AUCTIONS[0], current_price: 70000, current_bidder_id: "team-third", current_bidder: { id: "team-third", name: "Third VC" } }],
+    ready: "Du er overbudt", never: [EXTEND],
+  },
 ];
 
 function answer(route: Route, rows: unknown) {
@@ -73,7 +86,12 @@ function answer(route: Route, rows: unknown) {
   return json(route, accept.includes("vnd.pgrst.object") ? (list[0] ?? null) : list);
 }
 // The team's own cap and highest bid answer well after the auction itself.
-const OWN_BID_DATA = /\/rest\/v1\/(teams|auction_proxy_bids|auction_bids)$/;
+// The team's cap and highest bid on this auction (filtered by auction_id)
+// answer well after the panel. The team itself (and its squad counts) answer
+// at normal speed; the profile waits for those, up to a ceiling.
+function isOwnBidData(url: URL) {
+  return /\/rest\/v1\/(auction_proxy_bids|auction_bids)$/.test(url.pathname) && url.search.includes("auction_id=eq.");
+}
 const OWN_BID_EXTRA_MS = 900;
 
 async function openProfile(page: Page, scenario: Scenario) {
@@ -87,6 +105,20 @@ async function openProfile(page: Page, scenario: Scenario) {
       return answer(route, auctions);
     });
   }
+  if (scenario.pagedRoster) {
+    await page.route(
+      (url) => url.pathname === "/rest/v1/riders" && url.searchParams.get("select") === "id,firstname,lastname" && url.searchParams.has("team_id"),
+      (route) => json(route, RIDERS.slice(0, 2).map((rider) => ({ id: rider.id, firstname: rider.firstname, lastname: rider.lastname }))),
+    );
+  }
+  if (scenario.hangTeam) await page.route("**/rest/v1/teams**", () => new Promise(() => {}));
+  if (scenario.myBid != null) {
+    const amount = scenario.myBid;
+    await page.route("**/rest/v1/auction_bids**", (route) => {
+      if (!route.request().url().includes(`team_id=eq.${TEST_TEAM.id}`)) return route.fallback();
+      return answer(route, [{ amount }]);
+    });
+  }
   if (scenario.rider) {
     const rider = scenario.rider;
     await page.route("**/rest/v1/riders**", (route) => {
@@ -98,7 +130,7 @@ async function openProfile(page: Page, scenario: Scenario) {
     (url) => url.pathname.startsWith("/api/") || url.pathname.startsWith("/rest/v1/"),
     async (route) => {
       const url = new URL(route.request().url());
-      const extra = OWN_BID_DATA.test(url.pathname) ? OWN_BID_EXTRA_MS : 0;
+      const extra = isOwnBidData(url) ? OWN_BID_EXTRA_MS : 0;
       await new Promise((resolve) => setTimeout(resolve, delayFor(url.href) + extra));
       await route.fallback();
     },
@@ -150,3 +182,39 @@ for (const scenario of SCENARIOS) for (const viewport of [{ name: "phone", width
     }
   });
 }
+
+test("#9181: a team request that never answers does not hold the profile back", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openProfile(page, { ...SCENARIOS[0], hangTeam: true });
+  await expect(page.getByRole("tablist")).toBeVisible({ timeout: 6_000 });
+  // The market area keeps its placeholder while the team is unknown.
+  await expect(page.locator('[data-loading-region="rider-market"]')).toHaveAttribute("aria-busy", "true");
+});
+
+test("#9181: paging to the next rider reuses the team and shows the market at once", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openProfile(page, { ...SCENARIOS[1], pagedRoster: true });
+  const market = page.locator('[data-loading-region="rider-market"]');
+  await expect(market.getByText(EXTEND).first()).toBeVisible({ timeout: 15_000 });
+  await page.waitForLoadState("networkidle");
+  // Start a fresh record, then page to the next rider (a rival's rider).
+  await page.evaluate(() => {
+    (window as unknown as { __czMarket: unknown[] }).__czMarket.length = 0;
+    (window as unknown as { __czMarketText: unknown[] }).__czMarketText.length = 0;
+  });
+  // From here the team never answers: only the remembered answer can show
+  // the next rider's market area.
+  await page.route("**/rest/v1/teams**", () => new Promise(() => {}));
+  await page.getByRole("button", { name: /M\. Hansen/ }).first().click();
+  await expect(page).toHaveURL(/\/riders\/rider-2$/);
+  // rider-2 is already traded in the fixtures, so its market area says so.
+  await expect(market.getByText(/Rytteren er handlet/).first()).toBeVisible({ timeout: 15_000 });
+  await page.waitForLoadState("networkidle");
+  const heights = await page.evaluate(() => (window as unknown as { __czMarket: Array<{ height: number; busy: string | null }> }).__czMarket);
+  const report = heights.map((entry) => `${entry.height}px busy=${entry.busy}`).join(" -> ");
+  expect(heights.some((entry) => entry.busy === "true"), `market area waited for the team again: ${report}`).toBe(false);
+  const texts = await page.evaluate(() => (window as unknown as { __czMarketText: string[] }).__czMarketText);
+  // The first record is still the previous rider's page, before the click.
+  expect(texts[0]).toContain(EXTEND);
+  expect(texts.slice(1).find((text) => text.includes(EXTEND)), "the next rider showed the previous rider's own-rider buttons").toBeUndefined();
+});
