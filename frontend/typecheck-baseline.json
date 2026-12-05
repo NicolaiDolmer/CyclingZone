@@ -546,8 +546,7 @@
     "TS2741": 2
   },
   "src/components/NextActionsCard.jsx": {
-    "TS2339": 6,
-    "TS8024": 5
+    "TS2339": 2
   },
   "src/components/NpsPrompt.jsx": {
     "TS2345": 1
@@ -2086,7 +2085,7 @@
     "TS2741": 3
   },
   "src/pages/DashboardPage.jsx": {
-    "TS2322": 19,
+    "TS2322": 18,
     "TS2339": 6,
     "TS2345": 2,
     "TS2362": 3,
