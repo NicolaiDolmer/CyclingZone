@@ -13,7 +13,7 @@ Spor 9 for dirigenten. Ejerens ordre 5/12: alt nyt trænings-UI skal være tænd
 | # | Fund | Type | Forslag |
 |---|---|---|---|
 | 1 | **Preview viser ikke prod-træningssiden.** Mocken har R5, W1, XP, katalog v3 og bonus slukket som standard (kommentarer siger "off", prod er on siden 21/11-3/12). Ugeblokke kan slet ikke vises (mocken sender ikke `weekPriorityEnabled`). Ejeren kan altså ikke teste træning på preview før live. | Teknisk | Fase 2-PR: mockens standard = prod-kontakterne, plus ugeblok-data. Ingen spillertekst. |
-| 2 | **#9198 holder ikke i prod.** Spillerens melding gælder aftenen 26/11. Den dato har 0 rækker med `source_slot` for alle 3 hold med ugeplaner, så reglen var ikke aktiv endnu (stempler fra 27/11). Fra 27/11 til 4/12 kørte det låste pas i 89 af 94 rytter-datoer. De 5 andre fik planen rettet bagefter, så de beviser intet. | Afklaring | Ikke på kendte fejl. Luk #9198 som "ikke reproduceret" efter dirigentens ja. |
+| 2 | **#9198 holder ikke i prod.** Spillerens melding gælder aftenen 26/11. Den dato har 0 rækker med `source_slot` for alle 3 hold med ugeplaner, så reglen var ikke aktiv endnu (stempler fra 27/11). Fra 27/11 til 4/12 kørte det låste pas i 89 af 94 rytter-datoer. De 5 andre fik planen rettet bagefter, så de beviser intet. | Afklaring | **Lukket 5/12** som ikke reproduceret (dirigentens ja). Ikke på kendte fejl. |
 | 3 | **Kontrast på formpladerne** (grøn plade, 12 px tekst): 4,26 og 4,46 mod kravet 4,5 (Lighthouse, I dag på telefon). | Teknisk (a11y) | Fase 2: justér pladefarverne. Billede til ejeren, da farven er synlig. |
 | 4 | **Trøje- og talentikoner er 20 px trykflade** uden luft omkring (telefon). MOBILE_TASTE kræver mindst 24 px. | Teknisk | Fase 2: større trykflade, samme ikon. |
 | 5 | **Skjulte navne passer ikke med teksten.** "Brug" på dagens beslutning, evne-knapperne og forkortede rytternavne på Udvikling har `aria-label` uden den synlige tekst (WCAG 2.5.3). | Teknisk | Fase 2: synlig tekst først i navnet. |
@@ -46,11 +46,10 @@ Kilder: ca. 175 GitHub-issues, 41 kendte fejl med område træning, Discord (Q&A
 **Spillerfund på Discord uden issue** (anonymiseret):
 1. Train now-knappen dukkede op omkring kl. 20, men gjorde ingenting (7/10). Sandsynligvis overhalet af #6461/#8031. Mangler bekræftelse.
 2. Det er uklart, at Train now låser dagens løbsudtagelse (9/10). Teksten står nu under knappen (#9002). Dækket.
-3. Hjælpetekst: hvad betyder over 100 %, og hvorfor højst 1 point pr. dag (1/11)? Delvist forældet efter XP-modellen. **Mangler issue.**
-4. Potentiale (trup) og Prognose (Udvikling) sorterer forskelligt, og en spiller foreslår at slå fanerne sammen (10/11). **Mangler issue.**
+3. Hjælpetekst: hvad betyder over 100 %, og hvorfor højst 1 point pr. dag (1/11)? Delvist forældet efter XP-modellen. **Oprettet som #9206.**
+4. Potentiale (trup) og Prognose (Udvikling) sorterer forskelligt, og en spiller foreslår at slå fanerne sammen (10/11). **Oprettet som #9207.**
 5. Træning udeblev efter sæsonskiftet, "ferie fra træning" (26/10). Kan være #7298 eller #8606. Mangler afklaring.
 
-Jeg opretter issues for 3 og 4 i fase 2, hvis dirigenten siger ja.
 
 ## Ejer-spørgsmål (ét ad gangen, via dirigenten)
 1. Fund 9: Skal fanerækken stå fast (reservér plads til Train now-rækken på Program), eller er hoppet i orden?
