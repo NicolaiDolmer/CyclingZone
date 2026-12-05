@@ -569,7 +569,8 @@
         "approaching": "Nadert het doel",
         "gapToCeiling": "Grote afstand tot het doel",
         "pastPeak": "Over het hoogtepunt heen, in daling"
-      }
+      },
+      "loadError": "De ontwikkeling kon nu niet worden geladen."
     },
     "physio": {
       "pending": "Fysiologie nog niet beschikbaar",
