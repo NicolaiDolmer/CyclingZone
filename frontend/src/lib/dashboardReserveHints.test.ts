@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DASHBOARD_RESERVE_KEY,
+  clearDashboardReserveHints,
   readTodayStagesHint, writeTodayStagesHint,
   readSquadCtaHint, writeSquadCtaHint, forgetSquadCtaHint,
 } from "./dashboardReserveHints.ts";
@@ -61,4 +62,13 @@ test("blokeret eller ødelagt lager kaster aldrig", () => {
   const junk = { getItem: () => "{ikke json", setItem: () => {} };
   assert.equal(readTodayStagesHint("team-a", "2026-12-05", junk), null);
   assert.equal(readSquadCtaHint(null, null), null);
+});
+
+test("logud rydder enhedens huskede svar", () => {
+  const data = new Map<string, string>();
+  const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); }, removeItem: (k: string) => { data.delete(k); } };
+  writeSquadCtaHint("team-a", true, store);
+  clearDashboardReserveHints(store);
+  assert.equal(readSquadCtaHint("team-a", store), null);
+  assert.doesNotThrow(() => clearDashboardReserveHints({ removeItem: () => { throw new Error("SecurityError"); } }));
 });

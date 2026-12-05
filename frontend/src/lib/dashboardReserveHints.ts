@@ -71,6 +71,16 @@ export function writeSquadCtaHint(teamId: string, missing: boolean, storage?: Wr
   write(teamId, { squad: missing }, storage);
 }
 
+/** Ved logud: næste spiller på enheden må ikke arve forrige holds svar. */
+export function clearDashboardReserveHints(storage?: Pick<Storage, "removeItem"> | null): void {
+  try {
+    const store = storage === undefined ? defaultStorage() : storage;
+    store?.removeItem(DASHBOARD_RESERVE_KEY);
+  } catch {
+    // Blokeret lager: intet at rydde.
+  }
+}
+
 /** Efter et gemt hold er det huskede "mangler" forældet; næste visning reserverer ikke. */
 export function forgetSquadCtaHint(storage?: WriteStore): void {
   try {
