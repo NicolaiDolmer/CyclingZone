@@ -40,9 +40,10 @@ const step = (name) => {
 };
 
 const REG = 'https://registry.npmjs.org';
+const tarball = (name, version) => `${REG}/${name}/-/${name.split('/').pop()}-${version}.tgz`;
 const pkg = (name, version, extra = {}) => ({
   version,
-  resolved: `${REG}/${name}/-/${name}-${version}.tgz`,
+  resolved: tarball(name, version),
   integrity: `sha512-${name}-${version}`,
   dev: true,
   ...extra,
@@ -80,7 +81,7 @@ exit 9
 `;
 
 /** files: {path: [baseContent|null, headContent|null]}; fail: navn paa et kald der fejler. */
-function classify({ files, fail, fakeBase = BASE } = {}) {
+function classify({ files, fail, fakeBase = BASE, eventHead = HEAD } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dabot-devlock-'));
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
@@ -102,7 +103,7 @@ function classify({ files, fail, fakeBase = BASE } = {}) {
     encoding: 'utf8',
     env: {
       ...process.env,
-      FAKE_DIR: toBash(dir), FAKE_HEAD: HEAD, FAKE_BASE: fakeBase,
+      FAKE_DIR: toBash(dir), FAKE_HEAD: HEAD, FAKE_BASE: fakeBase, EVENT_HEAD_SHA: eventHead,
       PR_NUMBER: '42', GH_TOKEN: 'x', BASE_REF: 'main', GITHUB_OUTPUT: toBash(path.join(dir, 'out')),
     },
   });
@@ -123,6 +124,7 @@ test('klassifikationen koerer kun for semver-patch (minor/major faar aldrig skip
   assert.equal(step(CLASSIFY).if.trim(), "steps.metadata.outputs.update-type == 'version-update:semver-patch'");
   assert.equal(step(CLASSIFY).id, 'devlock');
   assert.equal(step(CLASSIFY).env.BASE_REF, '${{ github.event.pull_request.base.ref }}', 'base.ref gaar via env');
+  assert.equal(step(CLASSIFY).env.EVENT_HEAD_SHA, '${{ github.event.pull_request.head.sha }}', 'event-HEAD gaar via env');
 });
 
 test('AI-review-trinnet springes kun over paa devlock skip=true; ellers uaendret patch/minor-betingelse', () => {
@@ -290,4 +292,72 @@ test('fail-closed: manglende fil, ugyldig JSON, ingen packages eller ingen aendr
   assert.equal(one(DEV_OLD, '{not json'), 'false');
   assert.equal(one('{"lockfileVersion":1}', '{"lockfileVersion":1}'), 'false');
   assert.equal(one(DEV_OLD, DEV_OLD), 'false', 'ingen aendring = ingen undtagelse');
+});
+
+// ── Haerdning efter gen-review (#9188) ────────────────────────────────────
+
+test('resolved bindes til pakkenavnet: scoped og indlejret pakke passerer', { skip: SKIP }, () => {
+  const k = 'node_modules/@vitejs/plugin-react';
+  assert.equal(tarball('@vitejs/plugin-react', '4.3.2'), `${REG}/@vitejs/plugin-react/-/plugin-react-4.3.2.tgz`);
+  assert.equal(one(lock({ [k]: pkg('@vitejs/plugin-react', '4.3.1') }), lock({ [k]: pkg('@vitejs/plugin-react', '4.3.2') })), 'true');
+  const n = 'node_modules/foo/node_modules/cross-spawn';
+  assert.equal(one(lock({ [n]: pkg('cross-spawn', '7.1.0') }), lock({ [n]: pkg('cross-spawn', '7.1.2') })), 'true');
+});
+
+test('resolved peger paa en anden pakke eller version end noeglen: kraev AI-review', { skip: SKIP }, () => {
+  const at = (resolved) => withCs({ ...pkg('cross-spawn', '7.1.2'), resolved });
+  assert.equal(one(DEV_OLD, at(`${REG}/evil-pkg/-/evil-pkg-7.1.2.tgz`)), 'false', 'anden pakke paa npmjs');
+  assert.equal(one(DEV_OLD, at(`${REG}/cross-spawn/-/cross-spawn-7.1.3.tgz`)), 'false', 'anden version end version-feltet');
+  assert.equal(one(DEV_OLD, at(`${REG}/cross-spawn/-/cross-spawn-7.1.2.tgz?x=1`)), 'false', 'ekstra query');
+  assert.equal(one(DEV_OLD, at(`${REG}/cross-spawn/-/../../evil/-/evil-7.1.2.tgz`)), 'false', 'sti-tricks');
+  const k = 'node_modules/@vitejs/plugin-react';
+  const wrongBase = { ...pkg('@vitejs/plugin-react', '4.3.2'), resolved: `${REG}/@vitejs/plugin-react/-/@vitejs/plugin-react-4.3.2.tgz` };
+  assert.equal(one(lock({ [k]: pkg('@vitejs/plugin-react', '4.3.1') }), lock({ [k]: wrongBase })), 'false', 'scoped med forkert basename');
+  const badBase = withCs({ ...pkg('cross-spawn', '7.1.0'), resolved: `${REG}/other/-/other-7.1.0.tgz` });
+  assert.equal(one(badBase, DEV_NEW), 'false', 'base-posten skal ogsaa vaere bundet');
+  assert.equal(one(lock({ 'packages/ws': pkg('ws', '1.0.0') }), lock({ 'packages/ws': pkg('ws', '1.0.1') })), 'false', 'noegle uden for node_modules');
+  assert.equal(one(lock({ 'node_modules/Bad Name': pkg('Bad Name', '1.0.0') }), lock({ 'node_modules/Bad Name': pkg('Bad Name', '1.0.1') })), 'false', 'ugyldigt pakkenavn');
+});
+
+test('aendring uden for "packages" (lockfileVersion, name, requires): kraev AI-review', { skip: SKIP }, () => {
+  for (const mut of [(h) => { h.lockfileVersion = 2; }, (h) => { h.name = 'y'; }, (h) => { h.requires = false; }, (h) => { h.dependencies = {}; }]) {
+    const h = JSON.parse(DEV_NEW);
+    mut(h);
+    assert.equal(one(DEV_OLD, JSON.stringify(h)), 'false', JSON.stringify(h).slice(0, 60));
+  }
+});
+
+test('kun version/resolved/integrity maa aendre sig: dependencies, bin, link, engines, hasInstallScript afvises', { skip: SKIP }, () => {
+  const extras = [
+    [{}, { dependencies: { 'which': '^2.0.1' } }],
+    [{ dependencies: { 'which': '^2.0.1' } }, { dependencies: { 'which': '^2.0.2' } }],
+    [{}, { bin: { 'cross-spawn': 'bin/x.js' } }],
+    [{}, { link: true }],
+    [{}, { engines: { node: '>=8' } }],
+    [{ hasInstallScript: true }, {}],
+    [{}, { optionalDependencies: { x: '1' } }],
+  ];
+  for (const [b, h] of extras) {
+    assert.equal(one(withCs(pkg('cross-spawn', '7.1.0', b)), withCs(pkg('cross-spawn', '7.1.2', h))), 'false', JSON.stringify([b, h]));
+  }
+  const same = { dependencies: { which: '^2.0.1' }, bin: { 'cross-spawn': 'bin/x.js' } };
+  assert.equal(one(withCs(pkg('cross-spawn', '7.1.0', same)), withCs(pkg('cross-spawn', '7.1.2', same))), 'true', 'uaendrede noegler maa staa');
+});
+
+test('integrity skal findes foer og efter: kraev AI-review hvis den mangler', { skip: SKIP }, () => {
+  const { integrity: _a, ...noIntB } = pkg('cross-spawn', '7.1.0');
+  const { integrity: _b, ...noIntH } = pkg('cross-spawn', '7.1.2');
+  assert.equal(one(withCs(noIntB), DEV_NEW), 'false', 'mangler foer');
+  assert.equal(one(DEV_OLD, withCs(noIntH)), 'false', 'mangler efter');
+  assert.equal(one(DEV_OLD, withCs({ ...pkg('cross-spawn', '7.1.2'), integrity: '' })), 'false', 'tom');
+});
+
+test('HEAD flyttet siden koerslen startede: kraev AI-review og ingen kommentar', { skip: SKIP }, () => {
+  const r = classify({ files: { 'package-lock.json': [DEV_OLD, DEV_NEW] }, eventHead: 'c'.repeat(40) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.skip, 'false');
+  assert.equal(r.head, undefined);
+  assert.equal(r.posted.length, 0);
+  assert.match(r.stdout, /HEAD moved/);
+  assert.equal(classify({ files: { 'package-lock.json': [DEV_OLD, DEV_NEW] }, eventHead: '' }).skip, 'false', 'tom event-SHA');
 });
