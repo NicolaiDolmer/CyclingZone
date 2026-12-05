@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "No forced rest on dates without a stage",
+        "body": "Juniors in a stage race spread over several dates rested on the dates without a stage, even when their plan said training. A race day without a stage for your rider is now a normal training day by his plan, the same for senior, U23 and junior riders. He is still bound to the race until the last stage. Thanks for the report."
+      },
+      "da": {
+        "title": "Ingen tvungen hvile på datoer uden etape",
+        "body": "Juniorer i et etapeløb spredt over flere datoer hvilede på datoerne uden etape, selvom planen sagde træning. En løbsdag uden etape for din rytter er nu en almindelig træningsdag efter planen, ens for senior, U23 og junior. Han er stadig bundet til løbet til sidste etape. Tak for meldingen."
+      },
+      "refs": [9204]
+    }
+  ]
+}
