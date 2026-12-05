@@ -127,6 +127,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "sentence_case_8725", // #8725 (off; ?sentenceCase=on paa preview)
   "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, off; ?trainingW1=1 viser den)
   "player_ideas_6923", // #6923 spillernes roadmap-idéer (off; ?playerIdeas=1 viser dem)
+  "tanstack_table_9074", // #9074 rytterdatabasen paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
   "scout_per_staff_3854", // #3854 patch note 7.597 (binaert, off)
 ];
 
@@ -253,6 +254,19 @@ export function previewPlayerIdeasEnabled() {
   }
 }
 
+// #9074: rytterdatabasen paa den faelles TanStack-tabel. OFF paa preview (som i prod);
+// ?tanstackTable=1 taender den og huskes i localStorage, ?tanstackTable=0 slukker.
+export function previewTanstackTableEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("tanstackTable");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_tanstack_table", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_tanstack_table", "0");
+    return localStorage.getItem("cz_mock_tanstack_table") === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function previewTrainingW1Enabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("trainingW1");
@@ -282,6 +296,7 @@ function playerFlags() {
     if (key === "sentence_case_8725") return [key, previewSentenceCaseEnabled()];
     if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
     if (key === "player_ideas_6923") return [key, previewPlayerIdeasEnabled()];
+    if (key === "tanstack_table_9074") return [key, previewTanstackTableEnabled()];
     // #8540: ?xp=1 taender XP-kontakten paa preview, saa profilens Udvikling-fane kan ses med XP-linjer.
     if (key === "development_xp_model" && previewXpLinesActive()) return [key, true];
     if (key === "champion_jerseys_7824") return [key, previewChampionJerseysEnabled()];

@@ -1110,7 +1110,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   const [watchlistError, setWatchlistError] = useState(null);
   // #2000 Historik: null = loader — [] betyder ægte "ingen handelshistorik".
   const [history, setHistory]               = useState(null);
-  const [statHistory, setStatHistory]       = useState(null); // null = loader endnu
+  const [statHistory, setStatHistory]       = useState(/** @type {any} */ (null)); // null = loader, array = data, { error } = fejl
   const [projection, setProjection]         = useState(null); // #2100 fuzzy loft-projektion
   const [physBenchmark, setPhysBenchmark]   = useState(null);
   const [ddActive, setDdActive]             = useState(false);
@@ -1393,7 +1393,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     setStatHistory(null);
     try {
       const h = await authHeaders();
-      if (!h) { if (developmentFetchIdRef.current === fetchId) setStatHistory([]); return; }
+      if (!h) { if (developmentFetchIdRef.current === fetchId) setStatHistory({ error: true }); return; }
       // #5089: apiFetch, ikke bart fetch() — en 429 (rytter-switcher-byge) sætter
       // et Retry-After-vindue pr. url og skal IKKE tømme tabben til en tom kurve;
       // "limited" betyder "intet nyt endnu", ikke en fejl. Et 401 afleveres til
@@ -1401,10 +1401,10 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
       const res = await apiFetch(`${API}/api/riders/${fetchId}/development`, { headers: h });
       if (developmentFetchIdRef.current !== fetchId) return; // stale svar — ny rytter er i gang
       if (res.limited || res.unauthorized) return; // stille backoff / session-kæden overtager
-      setStatHistory(res.ok ? res.data : []);
+      // Spor 9 (5/12): a failed read is an error, not "no development yet" (wrong info).
+      setStatHistory(res.ok ? res.data : { error: true });
     } catch {
-      // non-critical: Udvikling-tabben falder tilbage til empty-state
-      if (developmentFetchIdRef.current === fetchId) setStatHistory([]);
+      if (developmentFetchIdRef.current === fetchId) setStatHistory({ error: true });
     }
   }, [id]);
 
@@ -2496,6 +2496,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
         <RiderDevelopmentTab
           rider={rider}
           history={statHistory}
+          onRetry={loadDevelopmentHistory}
           types={developmentTypes}
           trainingHistory={trainingHistory}
           viewer={isMyRider ? "own" : "scouting"}
