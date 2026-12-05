@@ -1431,7 +1431,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   // fyldes derefter ind; de ændrer ikke panelets højde (loftet er en 44 px-række
   // både med og uden værdi). Uden `prefetched` (realtime, efter et bud) sættes
   // auktionen først, når alt er hentet, som før.
-  const loadActiveAuctionFull = useCallback(async (riderObj, prefetched) => {
+  const loadActiveAuctionFull = useCallback(/** @param {any} riderObj @param {any} [prefetched] */ async (riderObj, prefetched) => {
     const { data: row } = prefetched ?? await fetchActiveAuctionRow();
 
     if (!row) { setActiveAuction(null); return null; }
