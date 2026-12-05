@@ -1123,13 +1123,20 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
       // #8755: rytteren er null lige efter remountet; ryd kun for en hentet
       // rytter uden hold, ellers smides det cachede roster ud for tidligt.
       if (!teamId) { if (riderLoaded) setRoster([]); return; }
-      const { data } = await supabase
-        .from("riders")
-        .select("id, firstname, lastname")
-        .eq("team_id", teamId)
-        .or("is_retired.is.null,is_retired.eq.false")
-        .order("lastname");
-      if (!cancelled) { setRoster(data || []); setRosterTeamId(teamId); onRoster(data || []); }
+      try {
+        const { data } = await supabase
+          .from("riders")
+          .select("id, firstname, lastname")
+          .eq("team_id", teamId)
+          .or("is_retired.is.null,is_retired.eq.false")
+          .order("lastname");
+        if (!cancelled) { setRoster(data || []); onRoster(data || []); }
+      } catch {
+        // catch-ok: truppen er ikke kritisk; uden den vises baren bare ikke.
+      } finally {
+        // #9181: også ved et kastet kald, ellers hænger baren uden tæller.
+        if (!cancelled) setRosterTeamId(teamId);
+      }
     })();
     return () => { cancelled = true; };
   }, [rider?.team_id, riderLoaded, onRoster]);
@@ -2020,7 +2027,9 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   // visning og skubbede hele profilen 77 px ned. Mens et holds trup hentes, står
   // baren med holdnavnet og uden naboer; et hold med én rytter mister den igen.
   const riderTeamId = /** @type {any} */ (rider).team_id ?? null;
-  const switcherPending = !hasSwitcher && Boolean(riderTeamId) && rosterTeamId !== riderTeamId;
+  // En pensioneret rytter står aldrig i truppen (kaldet udelader dem), så for
+  // ham reserveres intet.
+  const switcherPending = !hasSwitcher && !isRetired && Boolean(riderTeamId) && rosterTeamId !== riderTeamId;
 
   return (
     // #2253: translate="no" — rytterprofilen (dynamiske stats/scouting-flader)
