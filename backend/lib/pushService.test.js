@@ -294,6 +294,27 @@ test("overbudt giver kun push i sidste minut", () => {
   assert.equal(plan.send.length + plan.queue.length, 0);
 });
 
+test("#8784 frister: samme type har allerede ringet i dag → kun indbakken; en anden type ringer stadig", () => {
+  const plan = planUserNotifications({
+    notifications: [note("c2", "contract_expiring"), note("s1", "selection_warning")],
+    prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: 1, now: DAYTIME,
+    deadlineTypesSentToday: new Set(["contract_expiring"]),
+  });
+  assert.equal(plan.skipped, 1);
+  assert.equal(plan.send.length, 1);
+  assert.deepEqual(plan.send[0].notifications.map((n) => n.id), ["s1"]);
+  assert.equal(plan.queue.length, 0, "en sprunget frist venter heller ikke paa morgen-resuméet");
+});
+
+test("#8784 frister: reglen gaelder kun frister, ikke fx transfers", () => {
+  const plan = planUserNotifications({
+    notifications: [note("t1", "transfer_offer_received")],
+    prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: 1, now: DAYTIME,
+    deadlineTypesSentToday: new Set(["transfer_offer_received"]),
+  });
+  assert.equal(plan.send.length, 1);
+});
+
 // ── Resumé ───────────────────────────────────────────────────────────────────
 
 test("resumé: kategorier laegges sammen i én besked, EN og DA", () => {
@@ -514,4 +535,23 @@ test("spiller uden abonnement: ingen opslag af hans profil, intet koeet", async 
   await runPushSweep({ supabase: createFakeSupabase(state), now: SWEEP_NOW, env: makeVapidEnv(), send });
   assert.equal(calls.length, 0);
   assert.equal(state.push_queue.length, 0);
+});
+
+test("#8784 sweep: anden kontrakt-advarsel samme dag giver ingen push; i morgen igen", async () => {
+  const earlier = { id: "d0", user_id: "u1", category: "deadlines", notification_ids: ["old1"], sent_at: "2026-10-13T08:00:00.000Z", status: "sent" };
+  const oldNote = { ...freshNote("old1", "contract_expiring"), created_at: "2026-10-13T07:59:00.000Z" };
+  const state = baseState({ deliveries: [earlier], notifications: [oldNote, freshNote("n1", "contract_expiring")] });
+  const { calls, send } = sentRecorder();
+  const result = await runPushSweep({ supabase: createFakeSupabase(state), now: SWEEP_NOW, env: makeVapidEnv(), send });
+  assert.equal(calls.length, 0);
+  assert.equal(result.sent ?? 0, 0);
+  assert.equal(state.push_queue.length, 0);
+
+  // Gaarsdagens push taeller ikke: samme type ringer igen naeste dag.
+  const yesterday = { ...earlier, sent_at: "2026-10-12T08:00:00.000Z" };
+  const next = baseState({ deliveries: [yesterday], notifications: [oldNote, freshNote("n1", "contract_expiring")] });
+  const b = sentRecorder();
+  await runPushSweep({ supabase: createFakeSupabase(next), now: SWEEP_NOW, env: makeVapidEnv(), send: b.send });
+  assert.equal(b.calls.length, 1);
+  assert.equal(b.calls[0].payload.tag, "deadlines");
 });

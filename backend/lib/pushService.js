@@ -18,6 +18,9 @@
 //   - Loeb og akademi sendes aldrig enkeltvis, kun som resumé (digest).
 //   - Loft: hoejst PUSH_DAILY_CAP push pr. spiller pr. doegn (spillerens
 //     kalenderdoegn). Resten venter til naeste resumé.
+//   - Frister (#8784, spor 10 forslag 7): hoejst én push pr. frist-TYPE pr.
+//     spiller pr. kalenderdoegn. Samme slags advarsel igen samme dag bliver i
+//     indbakken (maalt 5/12: udloebende kontrakter gav op til 3 push paa én dag).
 //   - Stille timer 22-08 i spillerens tidszone (users.timezone, IANA, NULL =
 //     Europe/Copenhagen). Ingen undtagelser, heller ikke "sidste minut".
 //   - Samme tag pr. kategori (Notification API) og samme Topic (RFC 8030), saa
@@ -96,6 +99,8 @@ const CATEGORY_BY_KEY = new Map(PUSH_CATEGORIES.map((c) => [c.key, c]));
 const CATEGORY_BY_TYPE = new Map(PUSH_CATEGORIES.flatMap((c) => c.types.map((t) => [t, c])));
 export const PUSH_NOTIFICATION_TYPES = Object.freeze(PUSH_CATEGORIES.flatMap((c) => c.types));
 const OUTBID_TYPES = new Set(["auction_outbid", "auction_proxy_outbid"]);
+// Kategorien hvor "én pr. type pr. doegn" gaelder (forslag 7, #8784).
+export const ONCE_PER_DAY_CATEGORY = "deadlines";
 const DIGEST_TAG = "digest";
 
 export function categoryForType(type) {
@@ -243,11 +248,20 @@ export function isLastMinuteOutbid(notification, auction) {
  * @param {number} p.sentToday             push sendt i spillerens kalenderdoegn
  * @param {Date} p.now
  * @param {Map<string, object>} [p.auctions]  auktion pr. id (til "sidste minut")
+ * @param {Set<string>} [p.deadlineTypesSentToday]  frist-typer der allerede har givet push i dag
  * @returns {{ send: Array<{category: object, notifications: object[]}>,
  *             queue: Array<{notification: object, category: object, reason: string}>,
  *             skipped: number }}
  */
-export function planUserNotifications({ notifications, prefs, timeZone, sentToday, now, auctions = new Map() }) {
+export function planUserNotifications({
+  notifications,
+  prefs,
+  timeZone,
+  sentToday,
+  now,
+  auctions = new Map(),
+  deadlineTypesSentToday = new Set(),
+}) {
   const send = [];
   const queue = [];
   let skipped = 0;
@@ -260,6 +274,10 @@ export function planUserNotifications({ notifications, prefs, timeZone, sentToda
     }
     if (OUTBID_TYPES.has(notification.type) && !isLastMinuteOutbid(notification, auctions.get(notification.related_id))) {
       skipped += 1; // bliver i indbakken; ikke en grund til at ringe
+      continue;
+    }
+    if (category.key === ONCE_PER_DAY_CATEGORY && deadlineTypesSentToday.has(notification.type)) {
+      skipped += 1; // samme slags frist har allerede ringet i dag; den staar i indbakken
       continue;
     }
     if (category.mode === "digest") {
@@ -443,14 +461,14 @@ function groupBy(rows, key) {
 // URL'er: alle tre opslag chunkes (100 id'er) og pagineres (fetchAllRowsChunkedIn).
 // Ellers kunne en afkortet push_deliveries-liste give et for lavt doegntal og
 // dermed flere end PUSH_DAILY_CAP push til en spiller.
-async function loadRecipients(supabase, userIds, now) {
-  if (!userIds.length) return { users: new Map(), subs: new Map(), sentToday: new Map() };
+async function loadRecipients(supabase, userIds, now, { deadlineTypes = false } = {}) {
+  if (!userIds.length) return { users: new Map(), subs: new Map(), sentToday: new Map(), deadlineTypesToday: new Map() };
   const subRows = await fetchAllRowsChunkedIn(userIds, (ids) =>
     supabase.from("push_subscriptions").select("id, user_id, endpoint, p256dh, auth, failure_count").in("user_id", ids).order("id"),
   );
   const subs = groupBy(subRows, "user_id");
   const withSubs = [...subs.keys()];
-  if (!withSubs.length) return { users: new Map(), subs, sentToday: new Map() };
+  if (!withSubs.length) return { users: new Map(), subs, sentToday: new Map(), deadlineTypesToday: new Map() };
 
   // schema-columns-ok: push_prefs + timezone tilfoejes af database/2026-10-13-6590-push-notifications.sql
   // (apply post-merge, #2642); snapshot opdateres efter apply. Sweepen er bag et flag der er off til da.
@@ -462,15 +480,45 @@ async function loadRecipients(supabase, userIds, now) {
   // Lidt over et doegn tilbage; det praecise doegn regnes i spillerens zone.
   const since = new Date(now.getTime() - 26 * 60 * 60 * 1000).toISOString();
   const deliveryRows = await fetchAllRowsChunkedIn(withSubs, (ids) =>
-    supabase.from("push_deliveries").select("id, user_id, sent_at").in("user_id", ids).eq("status", "sent").gte("sent_at", since).order("id"),
+    supabase
+      .from("push_deliveries")
+      .select("id, user_id, sent_at, category, notification_ids")
+      .in("user_id", ids)
+      .eq("status", "sent")
+      .gte("sent_at", since)
+      .order("id"),
   );
   const sentToday = new Map();
+  const deadlineIdsByUser = new Map();
   for (const row of deliveryRows) {
     const user = users.get(row.user_id);
     const dayStart = startOfLocalDay(now, normalizeTimeZone(user?.timezone)).getTime();
-    if (Date.parse(row.sent_at) >= dayStart) sentToday.set(row.user_id, (sentToday.get(row.user_id) ?? 0) + 1);
+    if (Date.parse(row.sent_at) < dayStart) continue;
+    sentToday.set(row.user_id, (sentToday.get(row.user_id) ?? 0) + 1);
+    if (row.category === ONCE_PER_DAY_CATEGORY && Array.isArray(row.notification_ids)) {
+      if (!deadlineIdsByUser.has(row.user_id)) deadlineIdsByUser.set(row.user_id, []);
+      deadlineIdsByUser.get(row.user_id).push(...row.notification_ids);
+    }
   }
-  return { users, subs, sentToday };
+  // Kun den friske sweep har brug for typerne; resumé-sweepen sparer opslaget.
+  const deadlineTypesToday = deadlineTypes ? await loadDeadlineTypesToday(supabase, deadlineIdsByUser) : new Map();
+  return { users, subs, sentToday, deadlineTypesToday };
+}
+
+// Hvilke frist-typer har allerede givet push i dag? push_deliveries kender kun
+// kategorien, saa typen slaas op paa de leverede notifikationer. Kun dagens
+// frist-leverancer for spillere med abonnement: en lille liste.
+async function loadDeadlineTypesToday(supabase, deadlineIdsByUser) {
+  const out = new Map();
+  const allIds = [...new Set([...deadlineIdsByUser.values()].flat())];
+  if (!allIds.length) return out;
+  const rows = await fetchAllRowsChunkedIn(allIds, (ids) => supabase.from("notifications").select("id, type").in("id", ids).order("id"));
+  const typeById = new Map(rows.map((r) => [r.id, r.type]));
+  for (const [userId, ids] of deadlineIdsByUser) {
+    const types = new Set(ids.map((id) => typeById.get(id)).filter(Boolean));
+    if (types.size) out.set(userId, types);
+  }
+  return out;
 }
 
 async function recordDelivery(supabase, { userId, category, notificationIds, status, now }) {
@@ -561,7 +609,7 @@ export async function runPushSweepOnce(args) {
 
 async function processFresh({ supabase, rows, stage, vapid, now, send, summary }) {
   const byUser = groupBy(rows, "user_id");
-  const { users, subs, sentToday } = await loadRecipients(supabase, [...byUser.keys()], now);
+  const { users, subs, sentToday, deadlineTypesToday } = await loadRecipients(supabase, [...byUser.keys()], now, { deadlineTypes: true });
 
   const auctionIds = [
     ...new Set(rows.filter((r) => OUTBID_TYPES.has(r.type) && r.related_id).map((r) => r.related_id)),
@@ -586,6 +634,7 @@ async function processFresh({ supabase, rows, stage, vapid, now, send, summary }
       sentToday: sentToday.get(userId) ?? 0,
       now,
       auctions,
+      deadlineTypesSentToday: deadlineTypesToday.get(userId),
     });
     for (const item of plan.queue) {
       queueRows.push({
