@@ -1,0 +1,86 @@
+[
+  {
+    "name": "01-idag",
+    "dev": "computer",
+    "overflowX": 0,
+    "errors": []
+  },
+  {
+    "name": "02-program",
+    "dev": "computer",
+    "overflowX": 0,
+    "errors": []
+  },
+  {
+    "name": "03-grupper",
+    "dev": "computer",
+    "overflowX": 0,
+    "errors": []
+  },
+  {
+    "name": "04-udvikling",
+    "dev": "computer",
+    "overflowX": 0,
+    "errors": []
+  },
+  {
+    "name": "05-rapport",
+    "dev": "computer",
+    "overflowX": 0,
+    "errors": []
+  },
+  {
+    "name": "06-akademi",
+    "dev": "computer",
+    "overflowX": 0,
+    "errors": []
+  },
+  {
+    "name": "07-hold-udvikling",
+    "dev": "computer",
+    "overflowX": 0,
+    "errors": []
+  },
+  {
+    "name": "01-idag",
+    "dev": "telefon",
+    "overflowX": 0,
+    "errors": []
+  },
+  {
+    "name": "02-program",
+    "dev": "telefon",
+    "overflowX": 0,
+    "errors": []
+  },
+  {
+    "name": "03-grupper",
+    "dev": "telefon",
+    "overflowX": 0,
+    "errors": []
+  },
+  {
+    "name": "04-udvikling",
+    "dev": "telefon",
+    "overflowX": 0,
+    "errors": []
+  },
+  {
+    "name": "05-rapport",
+    "dev": "telefon",
+    "overflowX": 0,
+    "errors": []
+  },
+  {
+    "name": "06-akademi",
+    "dev": "telefon",
+    "overflowX": 0,
+    "errors": []
+  },
+  {
+    "name": "07-hold-udvikling",
+    "dev": "telefon",
+    "overflowX": 0,
+    "errors": []
+  }
+]
