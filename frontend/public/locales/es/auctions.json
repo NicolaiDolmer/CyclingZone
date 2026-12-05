@@ -179,11 +179,7 @@
     "bothFull": "No hay sitio en tu academia ni en tu plantilla sénior (30/30). Vende a un ciclista para pujar.",
     "bothFullU23": "No hay sitio en tu equipo sub-23 ({max}/{max}) ni en tu plantilla sénior (30/30). Vende a un ciclista para pujar.",
     "bothFullJunior": "No hay sitio en tu equipo júnior ({max}/{max}) ni en tu plantilla sénior (30/30). Vende a un ciclista para pujar.",
-    "seniorFull": "Tu plantilla sénior está llena (30/30). Vende a un ciclista para pujar.",
-    "toSenior": "-> se une a tu plantilla sénior",
-    "toAcademy": "-> se une a tu academia",
-    "toU23": "-> se une a tu equipo sub-23",
-    "toJunior": "-> se une a tu equipo júnior"
+    "seniorFull": "Tu plantilla sénior está llena (30/30). Vende a un ciclista para pujar."
   },
   "bid": {
     "minBid": "Mín. {amount} CZ$",
