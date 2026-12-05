@@ -38,9 +38,9 @@ export const Tones: Story = {
   ),
 };
 
-// Kun de mærker, der har hele ord i den nye anatomi (rider.json badges.text) og
-// bruges med appearance="badge" i dag (rytterdatabasen). De øvrige har kun de
-// gamle forkortelser og vises ikke her, før deres tekst findes.
+// Kun de mærker, rytterdatabasen viser med appearance="badge" i dag: U23 og U25
+// (alder, samme tekst som label) og auktion (hele ord i rider.json badges.text).
+// De øvrige har kun de gamle forkortelser og vises ikke her, før deres tekst findes.
 const GAME_BADGES = ["u23", "u25", "auction"];
 
 /** Spillets egne mærker (RiderBadges appearance="badge"): hele ord, og den korte form til telefon. */

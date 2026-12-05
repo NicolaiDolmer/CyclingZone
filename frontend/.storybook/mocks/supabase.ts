@@ -1,7 +1,9 @@
 // Storybook-attrap for src/lib/supabase.ts (#9065 komponent 2).
 // Kataloget må aldrig tale med den rigtige database: navnecellens trøje og
 // talentmærke læser tabeller, og historierne skal vise dem med faste testdata.
-// Kun de kald, navnecellen bruger, findes her; alt andet svarer tomt.
+// Kun eq, limit og range filtrerer (de kald, navnecellen bruger). Ethvert andet
+// kædekald (in, gte, maybeSingle, insert ...) ignoreres uden filtrering i stedet
+// for at kaste; en ukendt tabel svarer tomt.
 import { CATALOG_TABLES } from "./catalogData.ts";
 
 type Row = Record<string, unknown>;
@@ -9,14 +11,18 @@ type Result = { data: Row[]; error: null };
 
 function query(table: string) {
   let rows: Row[] = [...(CATALOG_TABLES[table] ?? [])];
-  const chain = {
-    select: () => chain,
+  const known: Record<string, unknown> = {
     eq: (column: string, value: unknown) => { rows = rows.filter((r) => r[column] === value); return chain; },
-    order: () => chain,
     limit: (n: number) => { rows = rows.slice(0, n); return chain; },
     range: (from: number, to: number) => { rows = rows.slice(from, to + 1); return chain; },
     then: (resolve: (value: Result) => unknown) => resolve({ data: rows, error: null }),
   };
+  const chain: object = new Proxy({}, {
+    get: (_target, prop) => {
+      if (typeof prop !== "string") return undefined;
+      return prop in known ? known[prop] : () => chain;
+    },
+  });
   return chain;
 }
 
