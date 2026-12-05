@@ -1990,10 +1990,10 @@ function seedBinding(state, { riderId = "r1", gameDay = 12, raceId = "race-1" } 
   ];
 }
 
-test("#9204 (erstatter #4847 regel 3): en GT-HVILEDAG uden etape er traening efter planen", async () => {
-  // Rytteren er inde i et etapeloeb og koerer IKKE paa denne loebsdag. Ejeren 5/12:
-  // en dato (eller et felt) uden etape inde i etapeloebet er en almindelig
-  // traeningsdag. Bindingen bestaar (ingen dobbeltbooking), men giver ikke hvile.
+test("#9204 rollback-stien (dato-bogen slukket): et bundet felt uden resultat er hvile, som foer", async () => {
+  // Uden dato-bogen ved motoren kun "koerte" fra race_results. En rytter der udgaar uden
+  // skade har ingen resultatraekke, saa bindingen er stadig hvile her (Opus-dommer 5/12).
+  // Prod-stien (dato-bogen taendt) traener efter planen: se seedThreeSquadsDate9204-testene.
   const state = seedState({
     conditions: [makeCondition("r1", { fatigue: 40, form: 50 })],
     plans: [{ rider_id: "r1", team_id: TEAM_ID, season_id: SEASON_ID, focus: "vo2max", intensity: "hard" }],
@@ -2008,11 +2008,8 @@ test("#9204 (erstatter #4847 regel 3): en GT-HVILEDAG uden etape er traening eft
   const rr = result.report.riders[0];
   assert.equal(rr.bound_race_day, true, "rytteren ER bundet paa loebsdag 12");
   assert.equal(rr.race_day, false, "han koerte ingen etape — det er ikke en udviklings-loebsdag");
-  assert.equal(rr.intensity, "hard", "felt uden etape i etapeloebet = hans eget program");
-  const scores = state.rider_training_scores ?? [];
-  assert.equal(scores.length, 1, "et rigtigt pas giver en score-raekke");
-  assert.equal(scores[0].was_race_day, false);
-  assert.equal(state.rider_condition.length, 1, "condition skrives som paa enhver traeningsdag");
+  assert.equal(rr.intensity, "rest", "rollback-stien: bindingen uden resultat er hvile");
+  assert.equal((state.rider_training_scores ?? []).length, 0, "hvile giver ingen score-raekke");
 });
 
 test("#4847 regel 2: en rytter der KOERTE loeb faar INGEN traening — ogsaa naar udviklings-flaget er slukket", async () => {
@@ -2059,32 +2056,30 @@ function seedStageRaceDate() {
   return s;
 }
 
-test("#5267 A: fri loebsdag paa en dato hvor han koerte en etape = traening", async () => {
+test("#9204 rollback-stien: en fri loebsdag paa en etape-dato er hvile (bindingen, uden dato-bogen)", async () => {
   const state = seedStageRaceDate();
   const result = await runDay(state, { gameDay: 13, dateGameDays: [10, 11, 12, 13, 14] });
   const rr = result.report.riders[0];
   assert.equal(rr.bound_race_day, true, "han er stadig bundet til loebet");
   assert.equal(rr.race_day, false, "han koerte ikke paa loebsdag 13");
-  assert.equal(rr.intensity, "hard", "datoens frie loebsdag bruger hans eget program");
-  assert.equal((state.rider_training_scores ?? []).length, 1, "en rigtig traeningsdag giver en score-raekke");
+  assert.equal(rr.intensity, "rest", "rollback-stien: bindingen er hvile");
 });
 
 // #9204 (ejer 5/12): en hel dato uden etape inde i etapeloebet er en almindelig
 // traeningsdag efter planen. Erstatter #5267 A's "kun hele datoer uden etape er hvile".
-test("#9204: hel dato uden etape inde i etapeloebet = traening efter planen", async () => {
+test("#9204 rollback-stien: hel dato uden etape inde i etapeloebet er hvile", async () => {
   const state = seedStageRaceDate();
   const result = await runDay(state, { gameDay: 15, dateGameDays: [15, 16] });
   const rr = result.report.riders[0];
   assert.equal(rr.bound_race_day, true, "han er stadig bundet til loebet");
   assert.equal(rr.race_day, false);
-  assert.equal(rr.intensity, "hard", "ingen etape paa datoen: hans eget program");
-  assert.equal((state.rider_training_scores ?? []).length, 1, "en rigtig traeningsdag giver en score-raekke");
+  assert.equal(rr.intensity, "rest", "rollback-stien: bindingen er hvile");
 });
 
-test("#9204: uden datoens loebsdage (dateGameDays null) traener en bundet rytter uden etape ogsaa", async () => {
+test("#9204 rollback-stien: uden datoens loebsdage (dateGameDays null) er en bundet rytter uden etape hvile", async () => {
   const state = seedStageRaceDate();
   const result = await runDay(state, { gameDay: 13 });
-  assert.equal(result.report.riders[0].intensity, "hard");
+  assert.equal(result.report.riders[0].intensity, "rest");
 });
 
 // ── #9204: én regel for senior, U23 og junior paa dato-stien (sweepens live-sti) ──
@@ -2662,7 +2657,7 @@ test("#4850 C2: den gamle kalenderdags-sti (tick pr. loebsdag off) faar OGSAA +1
   assert.equal(rr.gains.climbing, 1, "+1, ikke +2");
 });
 
-test("#4850 C2: skadet racer faar intet tick, og et GT-hviledagsfelt er traening (#9204)", async () => {
+test("#4850 C2: skadet racer faar intet tick, og en bundet rytter uden etape hviler (rollback-stien, #9204)", async () => {
   const state = seedState({
     riders: [makeRider({ id: "r1" }), makeRider({ id: "r2" })],
     abilities: [
@@ -2686,7 +2681,7 @@ test("#4850 C2: skadet racer faar intet tick, og et GT-hviledagsfelt er traening
   assert.deepEqual(r1.gains, {});
   assert.equal(r2.bound_race_day, true);
   assert.equal(r2.race_day, false);
-  assert.equal(r2.intensity, "hard", "#9204: felt uden etape i etapeloebet = hans eget program");
+  assert.equal(r2.intensity, "rest", "#9204 rollback-stien: bindingen uden resultat er hvile");
 });
 
 test("#4850 C2: udviklings-loebsdagen skrives som source 'race_development' med session 'race_day'", async () => {
@@ -3004,8 +2999,8 @@ test('flag off keeps DNS binding until safe daily condition rollout', async () =
   state.race_simulation_runs = [{ race_id:'race-1', stage_number:1, entrant_snapshot:['other-rider'] }];
   const result = await runDay(state, { gameDay:13, dateGameDays:[10,11,12,13,14] });
   assert.equal(result.report.riders[0].bound_race_day,true);
-  // #9204: the binding stays, but a field without his stage trains by the plan.
-  assert.equal(result.report.riders[0].intensity,'hard');
+  // #9204: without the date ledger the binding still means rest (rollback path).
+  assert.equal(result.report.riders[0].intensity,'rest');
 });
 
 test('failed atomic date tick can be retried after restart without partial ability gain', async () => {

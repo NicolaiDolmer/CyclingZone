@@ -1899,8 +1899,8 @@ export function computeTrainingDayTick(input) {
     if (!hasExplicitPlan) program.focus = v3SmartDefaultFocus(program.focus, rider, { v3: catalogV3On });
     // #4629: med programsOn kan en programcelle ogsaa saette SESSIONEN (fokus);
     // uden er det praecis den gamle `program.intensity = resolveDayIntensity(...)`.
-    // Loeb er loeb (ejer-valg 2): en rytter der koerer/er bundet i dag rammer
-    // racedToday/boundRestToday nedenfor, og programmets session springes over.
+    // Loeb er loeb (ejer-valg 2): en rytter der koerer i dag rammer racedToday/boundRestToday
+    // nedenfor, og programmets session springes over (#9204: bindingen alene giver ikke hvile).
     // #8549: Week blocks omdirigerer kildefeltet (session + indsats foelger passet); traethedsgraensen
     // vurderes stadig paa feltets eget tidspunkt (programSlot). Off / plan_kind != 'week' = programSlot.
     // Er rytteren skadet i dag? (forklaringen staar ved racedToday nedenfor, #5462)
@@ -2063,7 +2063,12 @@ export function computeTrainingDayTick(input) {
     // `race_day_development_enabled` slukket, faar feltet hvile (intet tick), aldrig traening.
     // Et felt med en etape, der ikke er afgjort, er ikke traening: paa dato-stien venter
     // rytteren (notWaitingRiders) eller faar 'unknown_pending' (unknownSlot).
-    const boundRestToday = !injuredToday && !racedToday && (rodeToday || !!raceLoadToday);
+    // Rollback-stien (dato-bogen slukket) har hverken belastning eller unknownSlot, saa
+    // "koerte" hviler dér alene paa race_results. En rytter der udgaar uden skade (tidsgraense,
+    // mekanisk) har ingen resultatraekke; uden bogen er bindingen derfor stadig hvile, som foer
+    // (Opus-dommer 5/12, regel 2: aldrig traening oven i et felt han startede paa).
+    const boundRestToday = !injuredToday && !racedToday
+      && (rodeToday || !!raceLoadToday || (!conditionPerDate && boundToday));
     const rotationReceipt = stampRotation({
       rotation, chosen: rotationChoice, raced: racedToday || rodeToday || raceLoadToday,
       boundRest: boundRestToday, injured: injuredToday, unknown: unknownSlot, fatigueRule: fatigueRuleResult?.stamp,
@@ -2085,8 +2090,8 @@ export function computeTrainingDayTick(input) {
     // rest-intensitetens -14). Samme "??0"-mekanisme injuryRisk() læner sig på
     // nedenfor (intensity !== "hard" → 0 risiko — ingen trænings-skaderisiko på
     // løbsdage, se "Åbne designbeslutninger" i PR-body).
-    // #4847: `boundRestToday` faar "rest" — den rigtige restitutions-semantik for en
-    // hviledag inde i et etapeloeb (og for en loebsdag hvor udviklingen er slukket).
+    // #4847/#9204: `boundRestToday` faar "rest": et felt han koerte med udviklingen slukket
+    // (og, paa rollback-stien uden dato-bogen, et bundet felt uden resultat).
     const effectiveIntensity = raceLoadToday ? 'race' : unknownSlot ? 'unknown_pending' : injuredToday
       ? "rest"
       : racedToday
@@ -2465,8 +2470,8 @@ export function computeTrainingDayTick(input) {
       // dage hvor der skete mest — spec par. 4.4's tre tilstande kraever "loebsdag
       // ⇒ raekke med score NULL + was_race_day". `session`/`day_type` er NULL:
       // han koerte ikke et pas, og kolonnerne er nullable netop til det.
-      // En GT-HVILEDAG (boundRestToday uden rodeToday) faar bevidst INGEN raekke —
-      // det er "hviledag" i de tre tilstande, ikke "loebsdag".
+      // boundRestToday uden rodeToday (belastning uden resultat, eller rollback-stiens
+      // bundne felt) faar bevidst INGEN raekke: det er "hviledag", ikke "loebsdag".
       scoreRows.push({
         rider_id: rider.id,
         team_id: teamId,
