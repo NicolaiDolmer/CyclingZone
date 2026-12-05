@@ -33,7 +33,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { PageLoader } from "./ui";
-import { preloadLazyChild } from "../lib/preloadLazyChild.js";
+import { preloadLazyChild } from "../lib/preloadLazyChild";
 
 export default function I18nReadyGate({ ns, fallback = /** @type {import("react").ReactNode} */ (null), children }) {
   const { ready } = useTranslation(ns);
