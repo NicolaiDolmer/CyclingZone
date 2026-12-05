@@ -190,7 +190,8 @@
       "closeSearch": "Cerrar búsqueda",
       "columns": "Columnas",
       "close": "Cerrar",
-      "swapHint": "Toca una columna para añadirla. La que añadiste primero se quita."
+      "swapHint": "Toca una columna para añadirla. La que añadiste primero se quita.",
+      "savedFilters": "Filtros guardados"
     }
   },
   "expectedDivision": {

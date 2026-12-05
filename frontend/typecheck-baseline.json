@@ -609,7 +609,7 @@
     "TS2741": 2
   },
   "src/components/TeamDevelopmentTab.jsx": {
-    "TS2322": 4,
+    "TS2322": 1,
     "TS2741": 1
   },
   "src/components/TeamResultsTab.jsx": {
@@ -617,7 +617,7 @@
     "TS2345": 2
   },
   "src/components/TeamStatsTab.jsx": {
-    "TS2322": 6,
+    "TS2322": 1,
     "TS2339": 3,
     "TS2345": 2,
     "TS2739": 2,
@@ -699,7 +699,7 @@
   "src/components/admin/growth/GrowthRoadmapTab.jsx": {
     "TS18046": 2,
     "TS18047": 1,
-    "TS2322": 4,
+    "TS2322": 2,
     "TS2339": 12,
     "TS2345": 2
   },
@@ -732,7 +732,7 @@
     "TS2322": 1
   },
   "src/components/admin/survey/SurveyIdeasTab.jsx": {
-    "TS2322": 4
+    "TS2322": 1
   },
   "src/components/admin/survey/SurveyOverviewTab.jsx": {
     "TS2322": 13
@@ -1065,8 +1065,7 @@
   "src/components/ui/DataTable.jsx": {
     "TS18047": 4,
     "TS2322": 2,
-    "TS2339": 8,
-    "TS2349": 3
+    "TS2339": 7
   },
   "src/components/ui/FilterBar.jsx": {
     "TS2339": 10
@@ -2039,7 +2038,7 @@
   },
   "src/pages/AdminValueTransitionPage.jsx": {
     "TS18046": 1,
-    "TS2322": 2,
+    "TS2322": 1,
     "TS2345": 2,
     "TS2741": 1
   },
@@ -2060,15 +2059,12 @@
   },
   "src/pages/AuctionsPage.jsx": {
     "TS18047": 4,
-    "TS2322": 19,
+    "TS2322": 10,
     "TS2339": 16,
     "TS2345": 8,
-    "TS2349": 2,
     "TS2353": 3,
-    "TS2362": 1,
-    "TS2363": 1,
     "TS2739": 2,
-    "TS2741": 3
+    "TS2741": 2
   },
   "src/pages/BoardPage.jsx": {
     "TS18047": 2,
@@ -2130,7 +2126,7 @@
     "TS2349": 2
   },
   "src/pages/GlobalRankPage.jsx": {
-    "TS2322": 3,
+    "TS2322": 1,
     "TS2739": 1,
     "TS2741": 2
   },
@@ -2138,7 +2134,7 @@
     "TS2322": 2,
     "TS2339": 17,
     "TS2345": 1,
-    "TS2739": 3,
+    "TS2739": 2,
     "TS2741": 4
   },
   "src/pages/HelpPage.flagGates.test.js": {
@@ -2151,7 +2147,7 @@
     "TS2741": 1
   },
   "src/pages/KitchenSinkPage.jsx": {
-    "TS2322": 10,
+    "TS2322": 7,
     "TS2739": 2,
     "TS2741": 33,
     "TS2786": 1
@@ -2272,15 +2268,15 @@
     "TS2741": 2
   },
   "src/pages/RiderRankingsPage.jsx": {
-    "TS2322": 4,
+    "TS2322": 1,
     "TS2339": 2,
     "TS2345": 1,
-    "TS2739": 2,
+    "TS2739": 1,
     "TS2741": 2
   },
   "src/pages/RiderStatsPage.jsx": {
     "TS18047": 9,
-    "TS2322": 24,
+    "TS2322": 23,
     "TS2339": 114,
     "TS2345": 45,
     "TS2353": 18,
@@ -2291,11 +2287,10 @@
   },
   "src/pages/RidersPage.jsx": {
     "TS18046": 1,
-    "TS2322": 2,
+    "TS2322": 1,
     "TS2339": 3,
     "TS2345": 8,
-    "TS2739": 1,
-    "TS2741": 2
+    "TS2741": 1
   },
   "src/pages/RoadmapPage.jsx": {
     "TS2345": 3
@@ -2337,7 +2332,7 @@
     "TS2741": 3
   },
   "src/pages/StaffOverviewPage.jsx": {
-    "TS2322": 4,
+    "TS2322": 1,
     "TS2339": 10,
     "TS2345": 3,
     "TS2739": 1,
@@ -2351,7 +2346,7 @@
   },
   "src/pages/StandingsPage.jsx": {
     "TS18046": 1,
-    "TS2322": 6,
+    "TS2322": 2,
     "TS2339": 29,
     "TS2345": 10,
     "TS2353": 1,
@@ -2374,7 +2369,7 @@
   },
   "src/pages/TeamPage.jsx": {
     "TS18047": 2,
-    "TS2322": 8,
+    "TS2322": 2,
     "TS2339": 38,
     "TS2345": 8,
     "TS2362": 1,
@@ -2383,7 +2378,7 @@
     "TS2741": 1
   },
   "src/pages/TeamProfilePage.jsx": {
-    "TS2322": 6,
+    "TS2322": 2,
     "TS2339": 30,
     "TS2345": 10,
     "TS2739": 2
@@ -2412,11 +2407,10 @@
   },
   "src/pages/WatchlistPage.jsx": {
     "TS18047": 1,
-    "TS2322": 5,
+    "TS2322": 2,
     "TS2339": 11,
     "TS2345": 9,
     "TS2698": 2,
-    "TS2739": 1,
     "TS2741": 1
   },
   "src/pages/admin/AdminDataTab.jsx": {
@@ -2435,7 +2429,7 @@
   },
   "src/pages/admin/AdminFeedbackTab.jsx": {
     "TS18046": 3,
-    "TS2322": 3,
+    "TS2322": 1,
     "TS2339": 4,
     "TS2345": 1,
     "TS2698": 2,
@@ -2443,7 +2437,7 @@
   },
   "src/pages/admin/AdminForumTab.jsx": {
     "TS18046": 2,
-    "TS2322": 2,
+    "TS2322": 1,
     "TS2741": 1
   },
   "src/pages/admin/AdminLayout.jsx": {

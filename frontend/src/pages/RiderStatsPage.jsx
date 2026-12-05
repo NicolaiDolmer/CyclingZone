@@ -49,6 +49,8 @@ import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { useActionSummary } from "../hooks/useActionSummary.js";
 import { AmountInput, BlockedNote, Button, Card, CheckIcon, ChevronLeftIcon, ErrorState, ExchangeIcon, LightningIcon, LockIcon, PageLoader, XIcon } from "../components/ui";
 import { buttonClass } from "../components/ui/buttonStyles.js";
+import { useChampionTitlesLoaded } from "../components/rider/ChampionJersey.tsx"; // #9181
+import { useTalentMarksLoaded } from "../components/rider/TalentMark.tsx"; // #9181
 import RiderProfileHero from "../components/rider/profile/RiderProfileHero.jsx";
 import RiderSwitcherBar from "../components/rider/profile/RiderSwitcherBar.jsx";
 import RiderProfileTabs from "../components/rider/profile/RiderProfileTabs.jsx";
@@ -76,6 +78,9 @@ const API = import.meta.env.VITE_API_URL;
 // fanen i stedet for Overblik). Whitelisted mod RiderProfileTabs' faktiske
 // nøgler nedenfor, så et ukendt/forkert tab-param falder tilbage til "overview"
 // i stedet for at rendere en tom fane.
+// #9181: hoejeste ekstra ventetid paa troeje/talentmaerke efter rytteren er hentet.
+const HERO_MARKS_MAX_WAIT_MS = 1000;
+
 const VALID_RIDER_TABS = [
   "overview", "physiology", "training", "development",
   "scouting", "history", "results", "palmares", "interest",
@@ -1023,8 +1028,24 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   // #2000 Interesse: null = loader (fanen viser spinner, ikke "ingen interesse").
   const [interest, setInterest]             = useState(null);
   const [loading, setLoading]               = useState(true);
+  // #9181: verdensmester-troejen og talentmaerket staar i profilens hoved og kom
+  // efter visning (44-48 px hop hver paa telefon). Opslagene startes her, samtidig
+  // med rytteren, og profilen venter paa dem hoejst 1 s efter, at rytteren selv er
+  // hentet (paa langsomt net kom de ellers efter et loft talt fra mount). Allerede
+  // hentet (fx ved navigation fra en anden rytter) = ingen ventetid.
+  const championTitlesLoaded = useChampionTitlesLoaded();
+  const talentMarksLoaded = useTalentMarksLoaded();
+  const [heroMarksWaitExpired, setHeroMarksWaitExpired] = useState(false);
+  useEffect(() => {
+    if (loading) return undefined;
+    const timer = setTimeout(() => setHeroMarksWaitExpired(true), HERO_MARKS_MAX_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [loading]);
+  const heroMarksPending = !(championTitlesLoaded && talentMarksLoaded) && !heroMarksWaitExpired;
   // Roster for switcher-baren (#2000): det VISTE holds trup, til prev/next + index.
   const [roster, setRoster]                 = useState(initialRoster);
+  // #9181: holdet, hvis trup er hentet. Indtil da reserveres switcher-barens plads.
+  const [rosterTeamId, setRosterTeamId]     = useState(/** @type {string | null} */ (null));
   const [myTeamId, setMyTeamId]             = useState(null);
   const [myBalance, setMyBalance]           = useState(0);
   const [myReservedBalance, setMyReservedBalance] = useState(0);
@@ -1104,13 +1125,20 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
       // #8755: rytteren er null lige efter remountet; ryd kun for en hentet
       // rytter uden hold, ellers smides det cachede roster ud for tidligt.
       if (!teamId) { if (riderLoaded) setRoster([]); return; }
-      const { data } = await supabase
-        .from("riders")
-        .select("id, firstname, lastname")
-        .eq("team_id", teamId)
-        .or("is_retired.is.null,is_retired.eq.false")
-        .order("lastname");
-      if (!cancelled) { setRoster(data || []); onRoster(data || []); }
+      try {
+        const { data } = await supabase
+          .from("riders")
+          .select("id, firstname, lastname")
+          .eq("team_id", teamId)
+          .or("is_retired.is.null,is_retired.eq.false")
+          .order("lastname");
+        if (!cancelled) { setRoster(data || []); onRoster(data || []); }
+      } catch {
+        // catch-ok: truppen er ikke kritisk; uden den vises baren bare ikke.
+      } finally {
+        // #9181: også ved et kastet kald, ellers hænger baren uden tæller.
+        if (!cancelled) setRosterTeamId(teamId);
+      }
     })();
     return () => { cancelled = true; };
   }, [rider?.team_id, riderLoaded, onRoster]);
@@ -1858,7 +1886,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   // grenene sætter derfor selv side-padding (RaceDetailPage-mønstret).
   // Behold profilens fuldbrede yderramme, når React genbruger den ved skift
   // fra indlæsning eller fejl. Breddeloftet hører til i den indre ramme.
-  if (loading) return (
+  if (loading || heroMarksPending) return (
     <div>
       <div className="max-w-5xl mx-auto pt-6 px-4 md:px-8">
         <PageLoader label={t("page.loadingAria")} />
@@ -2000,6 +2028,13 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   const prevRider = rosterIdx > 0 ? roster[rosterIdx - 1] : null;
   const nextRider = rosterIdx >= 0 && rosterIdx < roster.length - 1 ? roster[rosterIdx + 1] : null;
   const hasSwitcher = roster.length > 1 && rosterIdx >= 0;
+  // #9181: truppen hentes først, når rytteren er hentet, så baren kom efter
+  // visning og skubbede hele profilen 77 px ned. Mens et holds trup hentes, står
+  // baren med holdnavnet og uden naboer; et hold med én rytter mister den igen.
+  const riderTeamId = /** @type {any} */ (rider).team_id ?? null;
+  // En pensioneret rytter står aldrig i truppen (kaldet udelader dem), så for
+  // ham reserveres intet.
+  const switcherPending = !hasSwitcher && !isRetired && Boolean(riderTeamId) && rosterTeamId !== riderTeamId;
 
   return (
     // #2253: translate="no" — rytterprofilen (dynamiske stats/scouting-flader)
@@ -2050,14 +2085,14 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
           {t("page.back")}
         </button>
 
-        {hasSwitcher && (
+        {(hasSwitcher || switcherPending) && (
           <RiderSwitcherBar
             prevRider={prevRider}
             nextRider={nextRider}
             teamId={rider.team?.id}
             teamName={rider.team?.name ?? t(isRetired ? "header.retired" : "header.freeAgent")}
-            index={rosterIdx + 1}
-            total={roster.length}
+            index={hasSwitcher ? rosterIdx + 1 : null}
+            total={hasSwitcher ? roster.length : null}
             onNavigate={(rid) => navigate(`/riders/${rid}`)}
           />
         )}
@@ -2066,7 +2101,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
           <RiderProfileHero
             rider={rider}
             viewer={isMyRider ? "own" : "scouting"}
-            showTeam={!hasSwitcher}
+            showTeam={!hasSwitcher && !switcherPending}
             overallRating={overallRating}
             bestRoleKey={bestRoleKey}
             age={age}

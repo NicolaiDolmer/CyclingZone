@@ -1,5 +1,6 @@
 import { test, expect } from "./e2e-base.js";
 import { installNetworkMocks, stabilizePage, TEST_USER, TEST_TEAM, RIVAL_TEAM, AUCTIONS, json, evidenceShotPath, waitForStableSnapshotTarget } from "./fixtures.js";
+import { openAuctionBidScope, isPhoneViewport } from "./auctionBidScope.ts";
 
 const NOW = "2026-11-12T12:00:00Z";
 for (const width of [375, 1440]) {
@@ -183,10 +184,17 @@ test("#8020 own settlement removes the row but waits for fresh money reads befor
     await expect.poll(() => teamHeld && snapshotHeld).toBe(true);
     await expect(page.locator("main header .cz-skeleton-static")).toBeVisible();
     await page.screenshot({ path: evidenceShotPath("pr-screens/8020-own-settlement-pending.png"), fullPage: true });
-    const bid = otherRow.getByRole("button", { name: "Afgiv bud", exact: true });
-    const handle = await bid.elementHandle(); await bid.click();
-    await page.getByRole("dialog").getByRole("button").last().click();
-    await expect.poll(() => handle!.isDisabled()).toBe(true);
+    // #9011: paa telefon ligger budgivningen i bundarket bag raekkens ···.
+    const scope = await openAuctionBidScope(page, "other-b");
+    const bid = scope.getByRole("button", { name: "Byd", exact: true });
+    await bid.click();
+    const confirm = page.getByRole("dialog").filter({ hasNot: page.getByTestId("auction-sheet") });
+    await confirm.getByRole("button").last().click();
+    // Mens pengene genlaeses, kan der ikke bydes igen: bekraeftelsen er optaget,
+    // og paa telefon er bundarket skjult saa laenge (#9011).
+    await expect(confirm.getByRole("button").last()).toBeDisabled();
+    if (isPhoneViewport(page)) await expect(page.getByTestId("auction-sheet")).toHaveCount(0);
+    else await expect(bid).toBeDisabled();
     expect(posts).toBe(0);
     release();
     await expect.poll(() => posts).toBe(1);

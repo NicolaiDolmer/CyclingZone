@@ -163,3 +163,11 @@ function findBlock(obj: unknown, key: string): { title?: string; text?: string }
   }
   return undefined;
 }
+
+// #9181: SIGNED_IN kommer også ved fokus på fanen; trøjerne må ikke blinke væk.
+test("kun en ny viewer nulstiller trøjerne, ikke fokus på fanen", () => {
+  const watch = jersey.slice(jersey.indexOf("function watchViewer"), jersey.indexOf("function ensureFresh"));
+  // lib/viewerChange.ts sammenligner bruger-id; et event-navn siger ikke, om vieweren skiftede.
+  assert.match(watch, /onViewerChange\(supabase\.auth, \(\) => \{/);
+  assert.doesNotMatch(watch, /onAuthStateChange/);
+});
