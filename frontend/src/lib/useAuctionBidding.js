@@ -131,10 +131,12 @@ export function useAuctionBidding({
       auction,
       myTeamId,
     });
-    // #9213: uden kendt hold (holdets svar kom ikke inden loftet) er saldoen
-    // ukendt, ikke 0. Så afgør backend, og spilleren får aldrig en forkert
-    // "overstiger din saldo".
-    if (myTeamId && bidAmount > availableForBid) {
+    // #9213: uden kendt hold eller kendte bundne bud (holdets svar kom ikke
+    // inden loftet) er den frie saldo ukendt, ikke saldo minus 0. Så afgør
+    // backend, og spilleren får aldrig en forkert "overstiger din saldo" eller
+    // en for høj saldo uden advarsel.
+    const balanceKnown = Boolean(myTeamId) && reservedBalance != null;
+    if (balanceKnown && bidAmount > availableForBid) {
       setBidStatus("error");
       setErrorText(t("auctions:error.insufficientBalance"));
       setTimeout(() => setBidStatus(null), 3000);
