@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Less text next to your bid",
+        "body": "The bid field on Auctions and on the rider profile no longer says which team the rider joins. Where the rider ends up has not changed."
+      },
+      "da": {
+        "title": "Mindre tekst ved dit bud",
+        "body": "Budfeltet på Auktioner og på rytterprofilen siger ikke længere, hvilket hold rytteren kommer på. Hvor rytteren havner, er uændret."
+      },
+      "refs": [
+        9193
+      ]
+    }
+  ]
+}

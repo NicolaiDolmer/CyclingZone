@@ -179,11 +179,7 @@
     "bothFull": "Geen plek in je academie of seniorenselectie (30/30). Verkoop een renner om te bieden.",
     "bothFullU23": "Geen plek in je U23-team ({max}/{max}) of seniorenselectie (30/30). Verkoop een renner om te bieden.",
     "bothFullJunior": "Geen plek in je juniorenteam ({max}/{max}) of seniorenselectie (30/30). Verkoop een renner om te bieden.",
-    "seniorFull": "Je seniorenselectie is vol (30/30). Verkoop een renner om te bieden.",
-    "toSenior": "-> komt in je seniorenselectie",
-    "toAcademy": "-> komt in je academie",
-    "toU23": "-> komt in je U23-team",
-    "toJunior": "-> komt in je juniorenteam"
+    "seniorFull": "Je seniorenselectie is vol (30/30). Verkoop een renner om te bieden."
   },
   "bid": {
     "minBid": "Min. {amount} CZ$",

@@ -179,11 +179,7 @@
     "bothFull": "Plus de place dans ton académie ni dans ton effectif senior (30/30). Vends un coureur pour enchérir.",
     "bothFullU23": "Plus de place dans ton équipe U23 ({max}/{max}) ni dans ton effectif senior (30/30). Vends un coureur pour enchérir.",
     "bothFullJunior": "Plus de place dans ton équipe juniors ({max}/{max}) ni dans ton effectif senior (30/30). Vends un coureur pour enchérir.",
-    "seniorFull": "Ton effectif senior est complet (30/30). Vends un coureur pour enchérir.",
-    "toSenior": "-> rejoint ton effectif senior",
-    "toAcademy": "-> rejoint ton académie",
-    "toU23": "-> rejoint ton équipe U23",
-    "toJunior": "-> rejoint ton équipe juniors"
+    "seniorFull": "Ton effectif senior est complet (30/30). Vends un coureur pour enchérir."
   },
   "bid": {
     "minBid": "Min. {amount} CZ$",

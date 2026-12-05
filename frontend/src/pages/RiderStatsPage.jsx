@@ -38,7 +38,7 @@ import {
 import { useAuctionBidding } from "../lib/useAuctionBidding";
 import { computeBidRoom, holdsSeniorSeat } from "../lib/auctionBidRoom";
 import { fetchAcademySquadCounts, EMPTY_SQUAD_COUNTS } from "../lib/squadCaps.ts"; // #5568
-import { BidRoomBlockNotice, BidDestinationHint } from "../components/AuctionBidRoomNotice";
+import { BidRoomBlockNotice } from "../components/AuctionBidRoomNotice";
 import { useAuctionEndTimeSelector } from "../lib/useAuctionEndTimeSelector.js";
 import { FREE_AGENT_MIN_HOURS, formatHour } from "../lib/auctionEndTime.js";
 import { isOverbidEvent, shouldFlashPrice } from "../lib/auctionsRealtime";
@@ -696,9 +696,6 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
         <BidRoomBlockNotice reason={bidRoom.reason} squad={bidRoom.academySquad} max={bidRoom.academyMax} t={t} />
       ) : (
         <div className="flex flex-col gap-2">
-          {bidRoom.destination && (auction.is_youth || bidRoom.destination === "academy") && (
-            <BidDestinationHint destination={bidRoom.destination} squad={bidRoom.academySquad} t={t} />
-          )}
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <AmountInput
               value={bidAmount}
