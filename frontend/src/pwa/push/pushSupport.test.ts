@@ -8,6 +8,7 @@ import {
   INBOX_CARD_STORAGE_KEY,
   OFFER_STORAGE_KEY,
   endsToday,
+  logOfferedIfMounted,
   optInOutcome,
   pushPlatform,
   pushSupportState,
@@ -128,6 +129,14 @@ test("optInOutcome skiller browserens luk fra blokering", () => {
   assert.equal(optInOutcome("denied", "denied"), "browser_blocked");
   assert.equal(optInOutcome("unsupported", "default"), "unsupported");
   assert.equal(optInOutcome("error", "granted"), "error");
+});
+
+test("logOfferedIfMounted: offered taelles kun, naar banneret blev monteret", async () => {
+  let logged = 0;
+  assert.equal(await logOfferedIfMounted(async () => true, () => { logged += 1; }), true);
+  assert.equal(logged, 1);
+  assert.equal(await logOfferedIfMounted(async () => false, () => { logged += 1; }), false);
+  assert.equal(logged, 1, "et banner der allerede staar maa ikke give et ekstra offered");
 });
 
 test("push-events staar i KNOWN_EVENTS og fyres kun fra pushTelemetry.ts", () => {

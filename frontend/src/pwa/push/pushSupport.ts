@@ -203,3 +203,13 @@ export function shouldShowInboxCard(ctx: InboxCardContext): boolean {
   if (ctx.card.lastDismissedAt != null && ctx.now - ctx.card.lastDismissedAt < INBOX_CARD_PAUSE_MS) return false;
   return true;
 }
+
+/**
+ * #8784 · "offered" logges kun, naar banneret faktisk blev monteret. Et ekstra
+ * bud, mens banneret allerede staar, maa ikke taelle et tilbud uden et "shown".
+ */
+export async function logOfferedIfMounted(mount: () => Promise<boolean>, logOffered: () => void): Promise<boolean> {
+  const mounted = await mount();
+  if (mounted) logOffered();
+  return mounted;
+}
