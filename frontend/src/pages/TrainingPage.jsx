@@ -2807,9 +2807,16 @@ export default function TrainingPage() {
                           </div>
                         </>
                       ) : estimate?.academyPrognosis ? (
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono tabular-nums text-2xs text-cz-1">{riderOverallRating(rider) ?? "—"}</span>
-                          <AcademyPrognosisCell prognosis={estimate.academyPrognosis} />
+                        // Ejer 4/12: de to tal får hver sin overskrift, som på Trup.
+                        <div className="flex items-start gap-4">
+                          <div>
+                            <div className="font-data text-3xs uppercase tracking-wider text-cz-3">{t("developmentXp.colRating")}</div>
+                            <span className="font-mono tabular-nums text-[13px] text-cz-1">{riderOverallRating(rider) ?? "—"}</span>
+                          </div>
+                          <div>
+                            <div className="font-data text-3xs uppercase tracking-wider text-cz-3">{t("developmentXp.colTop")}</div>
+                            <AcademyPrognosisCell prognosis={estimate.academyPrognosis} />
+                          </div>
                         </div>
                       ) : hasBand ? (
                         <>

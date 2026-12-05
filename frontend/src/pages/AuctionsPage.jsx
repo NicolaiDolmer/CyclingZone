@@ -28,7 +28,7 @@ import WatchlistStar from "../components/WatchlistStar";
 import { BidConfirmModal } from "../components/BidConfirmModal";
 import useStatsToggle from "../lib/useStatsToggle";
 import { logEvent } from "../lib/logEvent";
-import { computeBidRoom } from "../lib/auctionBidRoom";
+import { computeBidRoom, holdsSeniorSeat } from "../lib/auctionBidRoom";
 
 import { BidRoomBlockNotice, BidDestinationHint } from "../components/AuctionBidRoomNotice";
 import {
@@ -164,7 +164,9 @@ function auctionState(auction, ctx) {
   const imWinning = getAuctionLeaderId(auction) === ctx.myTeamId;
   const isOverbid = isOverbidForMe(auction, ctx.myTeamId);
   const canBid = !isMyRider && auction.status !== "completed";
-  const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount: ctx.seniorCount, academySquadCounts: ctx.academySquadCounts, birthdate: r?.birthdate, seasonYear: ctx.seasonYear });
+  // #9158: dine førende senior-bud tæller med i senior-pladserne, og et bud du
+  // allerede fører, beholder sin plads (samme logik som main #9169).
+  const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount: ctx.seniorCount, seniorLeads: ctx.seniorLeads ?? 0, leadsThis: imWinning && holdsSeniorSeat(auction), heldSquad: imWinning ? auction.reservation_squad : null, academySquadCounts: ctx.academySquadCounts, birthdate: r?.birthdate, seasonYear: ctx.seasonYear });
   const roomBlocked = canBid && !imWinning && bidRoom.blocked;
   return { r, isMyRider, isSeller, imWinning, isOverbid, canBid, bidRoom, roomBlocked };
 }
@@ -402,7 +404,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
           </button>
         </span>
       </div>
-      {canBid && !roomBlocked && auction.is_youth && bidRoom.destination && (
+      {canBid && !roomBlocked && bidRoom.destination && (auction.is_youth || bidRoom.destination === "academy") && (
         // Følger byd-feltet: under 52rem står hintet i arket bag ···.
         <div className="hidden @min-[52rem]/auctions:block">
           <BidDestinationHint destination={bidRoom.destination} squad={bidRoom.academySquad} t={t} />
@@ -564,7 +566,7 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
             <BidRoomBlockNotice reason={bidRoom.reason} squad={bidRoom.academySquad} max={bidRoom.academyMax} t={t} />
           ) : (
             <div className="flex flex-col gap-2">
-              {auction.is_youth && bidRoom.destination && (
+              {bidRoom.destination && (auction.is_youth || bidRoom.destination === "academy") && (
                 <BidDestinationHint destination={bidRoom.destination} squad={bidRoom.academySquad} t={t} />
               )}
               <label className="flex flex-col gap-1 text-xs text-cz-2">
@@ -1141,7 +1143,7 @@ export default function AuctionsPage() {
   const recommendedAuctionId = firstBidRecommendation?.id ?? null;
   const sheetAuction = sheetAuctionId ? auctions.find(a => a.id === sheetAuctionId) ?? null : null;
   const bidCtx = {
-    myTeamId, myBalance, reservedBalance, seniorCount: currentRiderCount, academySquadCounts, seasonYear, scouting,
+    myTeamId, myBalance, reservedBalance, seniorCount: currentRiderCount, seniorLeads: myLeadingAuctions.filter(holdsSeniorSeat).length, academySquadCounts, seasonYear, scouting,
     handleBid, handleSetProxy, handleRemoveProxy, requestBidConfirm,
     watchlist, toggleWatchlist, reputationOn,
   };

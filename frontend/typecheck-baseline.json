@@ -1085,7 +1085,6 @@
     "TS2345": 1
   },
   "src/components/ui/dataTableStyles.test.js": {
-    "TS2322": 3,
     "TS2345": 4
   },
   "src/components/waitlist/FounderSupporterWaitlistForm.jsx": {
@@ -1204,9 +1203,6 @@
   "src/lib/attribution.test.js": {
     "TS2353": 12,
     "TS2790": 2
-  },
-  "src/lib/auctionBidRoom.test.js": {
-    "TS2322": 4
   },
   "src/lib/auctionEndTime.test.js": {
     "TS18047": 2,
@@ -2063,7 +2059,7 @@
   },
   "src/pages/AuctionsPage.jsx": {
     "TS18047": 4,
-    "TS2322": 11,
+    "TS2322": 10,
     "TS2339": 16,
     "TS2345": 8,
     "TS2353": 3,
@@ -2280,7 +2276,7 @@
   },
   "src/pages/RiderStatsPage.jsx": {
     "TS18047": 9,
-    "TS2322": 24,
+    "TS2322": 23,
     "TS2339": 114,
     "TS2345": 45,
     "TS2353": 18,

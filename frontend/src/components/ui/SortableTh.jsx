@@ -26,13 +26,17 @@ import { ArrowUpIcon, ArrowDownIcon } from "./icons/index.jsx";
  * pladsen sparet væk. Skærmlæsere får sorterbarheden fra knappens
  * aria-description og retningen fra aria-sort på <th>.
  */
-export function SortIndicator({ active, dir }) {
+export function SortIndicator({ active, dir, below = false }) {
   const Icon = active && dir !== "desc" ? ArrowUpIcon : ArrowDownIcon;
   const idle = active
     ? ""
     : "opacity-0 transition-opacity duration-150 group-hover/sort:opacity-50 group-focus-visible/sort:opacity-50 [@media(pointer:coarse)]:hidden";
+  // Ejer 4/12: i evne-matrixen står overskriften midt over brikken. En pil ved
+  // siden af ville skubbe teksten til venstre, så den står under teksten i
+  // cellens luft og fylder ingen bredde (`below`, knappen er `relative`).
+  const place = below ? "absolute left-1/2 top-full -translate-x-1/2 -translate-y-1" : "ms-0.5 inline-flex align-middle";
   return (
-    <span aria-hidden="true" className={`ms-0.5 inline-flex align-middle ${idle}`}>
+    <span aria-hidden="true" className={`${place} ${idle}`}>
       <Icon size={10} aria-hidden="true" />
     </span>
   );

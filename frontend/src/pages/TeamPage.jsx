@@ -8,7 +8,8 @@ import { ABILITY_STATS as STATS, ABILITY_SELECT, flattenAbilities } from "../lib
 import { CONDITION_SELECT, flattenCondition, isRiderInjured } from "../lib/training.js";
 import { supabase } from "../lib/supabase";
 import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS, invalidateTransferListings2176 } from "../lib/sharedRequestCache.js";
-import { statStyle, statPlateStyle } from "../lib/statColor";
+import { statPlateStyle } from "../lib/statColor";
+import AbilityValue from "../components/ui/AbilityValue.tsx";
 import NationCell from "../components/rider/NationCell";
 import RiderBadges from "../components/rider/RiderBadges";
 import { squadBadgeKey } from "../lib/squadBadge.ts";
@@ -324,9 +325,7 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
             {STATS.map(({ key, label }) => (
               <div key={key} className="flex items-center justify-between">
                 <span className="text-cz-3 text-xs">{label}</span>
-                <span className="inline-block min-w-[28px] text-center text-xs font-mono px-1 py-0.5 rounded" style={statStyle(rider[key] || 0)}>
-                  {rider[key] || "-"}
-                </span>
+                <AbilityValue value={rider[key]} />
               </div>
             ))}
           </div>
@@ -768,13 +767,8 @@ function SquadTab({ riders, scouting, onSelectRider, ownAuctions, ownTransferLis
     mobileLabel: label,
     sortKey: key,
     numeric: true,
-    tight: true,
-    render: (r) => (
-      <span className="inline-block min-w-[24px] text-center text-xs font-mono px-1 py-0.5 rounded"
-        style={statStyle(r[key] || 0)}>
-        {r[key] || "-"}
-      </span>
-    ),
+    tight: "matrix", // TASTE-tabel (ejer 4/12)
+    render: (r) => <AbilityValue value={r[key]} />,
   }));
 
   // #4381 (spillerforslag @knud_r_flink 28/8, ejer-issue): Mit hold og Akademiet

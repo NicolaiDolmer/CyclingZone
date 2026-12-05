@@ -30,7 +30,8 @@ import {
 //   header,       // header-label
 //   numeric,      // true → højrestillet font-data tabular
 //   compact,      // true → halv vandret gutter (px-2); til smalle ét-tals-kolonner
-//   tight,        // true → mindste gutter (px-1); til en MATRIX af tal-celler (de 15 evner)
+//   tight,        // true → mindste gutter (px-1) til smalle tal-kolonner;
+//                 // "matrix" → px-0.5 til evne-matrixen (AbilityValue, ejer 4/12)
 //   sticky,       // true → entity-/navnekolonnen (desktop: pinned; mobil: navneblok)
 //   render,       // (row, i) => node — celleindhold
 //   subline,      // kun sticky: (row, i) => node — text-3xs uppercase underlinje
@@ -484,13 +485,13 @@ function TableHead({ columns, sort, sortDir, onSort, dense, mobile = false, stic
                   type="button"
                   onClick={() => onSort(col.sortKey)}
                   aria-description={t("table.sortable")}
-                  className={`${SORT_BUTTON} ${active ? "text-cz-1" : "hover:text-cz-2"}`}
+                  className={`${SORT_BUTTON} ${col.tight === "matrix" ? "relative" : ""} ${active ? "text-cz-1" : "hover:text-cz-2"}`}
                 >
                   {label}
                   {/* #8278: U+2060 (word joiner) binder pilen til sidste ord, så en smal
                       mobilkolonne ikke knækker "RATING" og pilen over to linjer. */}
                   <span aria-hidden="true">{"\u2060"}</span>
-                  <SortIndicator active={active} dir={sortDir} />
+                  <SortIndicator active={active} dir={sortDir} below={col.tight === "matrix"} />
                 </button>
               ) : (
                 label

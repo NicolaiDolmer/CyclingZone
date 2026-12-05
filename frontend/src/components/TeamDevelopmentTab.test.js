@@ -32,11 +32,11 @@ test("compareDevRows: numeriske felter sorterer højst-først i desc", () => {
 });
 
 test("compareDevRows: null (intet bånd) placeres SIDST uanset retning (#3787-mønsteret)", () => {
-  const withBand = { _progHi: 55 };
-  const noBand = { _progHi: null };
-  assert.ok(compareDevRows(withBand, noBand, "_progHi", "desc") < 0, "rytter MED bånd skal stå før i desc");
-  assert.ok(compareDevRows(withBand, noBand, "_progHi", "asc") < 0, "rytter MED bånd skal stå før i asc (null altid sidst)");
-  assert.equal(compareDevRows({ _progHi: null }, { _progHi: null }, "_progHi", "desc"), 0, "to null'er er ligestillede");
+  const withBand = { _potentialSort: 55 };
+  const noBand = { _potentialSort: null };
+  assert.ok(compareDevRows(withBand, noBand, "_potentialSort", "desc") < 0, "rytter MED bånd skal stå før i desc");
+  assert.ok(compareDevRows(withBand, noBand, "_potentialSort", "asc") < 0, "rytter MED bånd skal stå før i asc (null altid sidst)");
+  assert.equal(compareDevRows({ _potentialSort: null }, { _potentialSort: null }, "_potentialSort", "desc"), 0, "to null'er er ligestillede");
 });
 
 test("komponenten bruger den DELTE komparator fra teamDevelopmentSort.js, ikke en lokal kopi", () => {
@@ -58,7 +58,8 @@ test("Rider-kolonnen er klikbar til profilen og sortérbar på navn", () => {
 test("Age/Rating/Projected er alle numeriske og sortérbare", () => {
   assert.match(src, /key: "age"[\s\S]{0,200}?sortKey: "_age"[\s\S]{0,80}?numeric: true/);
   assert.match(src, /key: "rating"[\s\S]{0,200}?sortKey: "_ovr"[\s\S]{0,80}?numeric: true/);
-  assert.match(src, /key: "projected"[\s\S]{0,200}?sortKey: "_progHi"[\s\S]{0,80}?numeric: true/, "Projected skal sortere på hi (_progHi), ikke lo eller midtpunktet");
+  assert.match(src, /key: "projected"[\s\S]{0,200}?sortKey: "_potentialSort"[\s\S]{0,80}?numeric: true/, "Potentiale sorterer som Trup (#9132)");
+  assert.match(src, /_potentialSort: scoutSortValue\(estimate\)/, "samme sorteringsværdi som Trup: båndets midte, ikke top");
 });
 
 test("rytteres lofter vises ikke: ingen Loft-kolonne og intet loft-felt i rækkerne (#7932)", () => {

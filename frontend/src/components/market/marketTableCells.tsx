@@ -6,10 +6,12 @@
 import type { ReactNode } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { statStyle, statPlateStyle } from "../../lib/statColor";
+import { statPlateStyle } from "../../lib/statColor";
 import { riderOverallRating } from "../../lib/riderRating";
 import { ABILITY_STATS } from "../../lib/abilities";
 import ScoutablePotentiale from "../rider/ScoutablePotentiale.jsx";
+// TASTE-tabel (#9065/#9168): samme evnebrik som Ryttere, Mit hold og Trup.
+import AbilityValue from "../ui/AbilityValue.tsx";
 import { WithBestRole as WithBestRoleJs } from "../rider/BestRoleTag.jsx";
 
 // BestRoleTag.jsx er utypet JS (rider defaulter til null); samme greb som squadUi.ts.
@@ -38,13 +40,6 @@ export function RatingPlate({ rider, withRole = false, roleVariant = "short" }: 
   return withRole ? <WithBestRole rider={rider ?? {}} variant={roleVariant}>{plate}</WithBestRole> : plate;
 }
 
-export function AbilityValue({ value }: { value: number | null | undefined }) {
-  return (
-    <span className="inline-block min-w-[28px] rounded-cz px-1 py-0.5 text-center font-mono text-xs" style={statStyle(value ?? 0)}>
-      {value ?? "-"}
-    </span>
-  );
-}
 
 // afv-17 (ejer 4/12): telefonens auktionsark viser rytterens fem stærkeste
 // evner, som det gamle kort gjorde. Forkortelse over tallet, fuldt navn i title.
@@ -119,7 +114,7 @@ export function useAbilityColumns<Row = any>(
     mobileLabel: tRider(`racePreview.derived.${key}`),
     sortKey: sortable ? key : undefined,
     numeric: true,
-    tight: true,
+    tight: "matrix" as const, // TASTE-tabel (#9168): brikkerne 4 px fra hinanden
     desktopOnly: true,
     render: (row: Row) => <AbilityValue value={read(row)?.[key]} />,
   }));

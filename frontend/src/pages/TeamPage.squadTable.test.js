@@ -86,7 +86,8 @@ test("evne-tilstanden viser alle 15 evner + rating, uden de beskrivende kolonner
 test("evne-matricen bruger den strammeste gutter (ejer 25/7: 'for langt fra hinanden')", () => {
   const abilityBlock = src.match(/const abilityColumns = STATS\.map[\s\S]{0,900}?\n {2}\}\)\);/);
   assert.ok(abilityBlock, "abilityColumns skal findes");
-  assert.match(abilityBlock[0], /tight: true/, "de 15 evne-kolonner skal bruge tight (px-1), ikke compact (px-2)");
+  // TASTE-tabel (ejer 4/12): evnerne står endnu tættere, i matrix-trinnet (px-0.5).
+  assert.match(abilityBlock[0], /tight: "matrix"/, "de 15 evne-kolonner skal bruge matrix-gutteren, ikke compact (px-2)");
   assert.doesNotMatch(abilityBlock[0], /compact: true/);
 });
 
