@@ -105,7 +105,9 @@ test("\"Fuld tabel\" er to-lags med to separate tabeller, ikke en sticky kolonne
 // datablokken er selv en scroll-container, saa kun den ene ville "hænge fast".
 test("to-lags-tilstanden slaar den laaste overskriftsraekke fra i BEGGE blokke", () => {
   assert.match(styles, /stickyHeader = true/);
-  assert.match(styles, /stickyHeader \? "sticky top-0 z-table-head" : ""/);
+  assert.match(styles, /stickyHeader \? `sticky top-0 \$\{layer\}` : ""/);
+  // #9147: hjørnecellerne ligger over resten af overskriften ved vandret scroll.
+  assert.match(styles, /const layer = sticky \|\| stickyEnd \? "z-table-corner" : "z-table-head";/);
   const block = src.slice(src.indexOf("function MobileFullTable"));
   assert.equal((block.match(/stickyHeader=\{false\}/g) ?? []).length, 2);
 });

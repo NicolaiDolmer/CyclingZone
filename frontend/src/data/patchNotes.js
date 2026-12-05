@@ -1,5 +1,78 @@
 export const PATCHES = [
 {
+  "version": "7.596",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Market",
+      "area": "market",
+      "en": {
+        "title": "Transfers and Auctions use the rider database table",
+        "body": "The Market tab and Auctions now use the same table as the rider database: one title line, all 15 abilities, Rating and Potential. On a computer the bid block stays on the right while you scroll; on a narrower window, ··· opens the bid sheet. On a phone, ··· opens a sheet where you bid or send an offer. My bids and Hide outbid are now quick filters. You can set an auto-bid straight from the auction row or its sheet. Rows are lower: on a computer the bid stands on one line next to a short tag (You lead, Outbid or the leading team); on a phone, You lead or Outbid stands above the price, and the value gap and your auto-bid limit show in a tooltip and when you open ···. On the Market tab, the gap between asking price and value works the same way, and on a phone the value stands under the price. Badges like U25 have their own Status column, so the name cell shows only the name. When a seller has set an auto-accept price, it has its own column on the Market tab, and you can sort and filter by it. Auctions now show each rider's best role next to Rating. The auction sheet shows the rider's five strongest abilities, and abilities and roles are written in full in sheets and filters. The message button to the seller is gone from Auctions; it stays on Transfers. On a phone, you pick one of your own listings for a price change in its sheet."
+      },
+      "da": {
+        "title": "Transfers og Auktioner bruger rytterdatabasens tabel",
+        "body": "Fanen Marked og Auktioner bruger nu samme tabel som rytterdatabasen: én titellinje, alle 15 evner, Rating og Potentiale. På computeren bliver byd-blokken stående til højre, mens du scroller; i et smallere vindue åbner ··· budarket. På telefonen åbner ··· et ark, hvor du byder eller sender et tilbud. Mine bud og Skjul overbudte er nu hurtige filtre. Du kan sætte autobud direkte fra auktionens række eller dens ark. Rækkerne er lavere: på computeren står buddet på én linje ved et kort mærke (Du fører, Overbudt eller det førende hold); på telefonen står Du fører eller Overbudt over prisen, og forskellen til værdien og dit autobud-loft ses i en tooltip og når du åbner ···. På fanen Marked gælder det samme for forskellen mellem udbudspris og værdi, og på telefonen står værdien under prisen. Mærker som U25 har deres egen Status-kolonne, så navnecellen kun viser navnet. Har sælgeren sat en auto-pris, har den sin egen kolonne på fanen Marked, og du kan sortere og filtrere på den. Auktioner viser nu rytterens bedste rolle ved Rating. Auktionsarket viser rytterens fem stærkeste evner, og evner og roller står med fulde navne i ark og filtre. Knappen til at skrive til sælgeren er væk fra Auktioner; den bliver på Transfers. På telefonen vælger du et af dine egne opslag til prisændring i dets ark."
+      },
+      "refs": [
+        9011,
+        9162
+      ]
+    }
+  ]
+},
+{
+  "version": "7.595",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Rider profiles stay still while they load",
+        "body": "On a slow connection a rider profile could jump: the bar with the team's riders, the champion jersey and the talent mark arrived after the page was shown and pushed it down. The bar now holds its place from the start, and the profile waits a moment for the jersey and the mark. Jerseys also no longer vanish and come back when you return to the tab."
+      },
+      "da": {
+        "title": "Rytterprofiler står stille, mens de indlæses",
+        "body": "På en langsom forbindelse kunne en rytterprofil hoppe: baren med holdets ryttere, mestertrøjen og talentmærket kom efter visning og skubbede siden ned. Baren holder nu sin plads fra start, og profilen venter et øjeblik på trøjen og mærket. Trøjer forsvinder heller ikke længere og kommer igen, når du vender tilbage til fanen."
+      },
+      "refs": [
+        9181
+      ]
+    }
+  ]
+},
+{
+  "version": "7.594",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "The dashboard stays still while it loads",
+        "body": "On a slow connection the dashboard could jump: Today's stages held a space and then vanished on days without stages, and Pick your race team arrived late and pushed everything down. Your device now remembers the last answer for your team, so I only hold space for what usually shows up."
+      },
+      "da": {
+        "title": "Dashboardet står stille, mens det indlæses",
+        "body": "På en langsom forbindelse kunne dashboardet hoppe: Dagens etaper holdt plads og forsvandt så på dage uden etaper, og Udtag dit løbshold kom sent og skubbede alt ned. Din enhed husker nu det seneste svar for dit hold, så jeg kun holder plads til det, der plejer at komme."
+      },
+      "refs": [
+        9181
+      ]
+    }
+  ]
+},
+{
   "version": "7.593",
   "date": "2026-12-05",
   "changes": [

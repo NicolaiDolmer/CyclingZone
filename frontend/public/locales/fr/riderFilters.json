@@ -23,13 +23,15 @@
     "contractBy": "Contrat expirant au plus tard en saison",
     "contractAny": "Tous les contrats",
     "contractNone": "Sans contrat",
-    "contractSeason": "Saison {season}"
+    "contractSeason": "Saison {season}",
+    "autoPriceRange": "Prix automatique en CZ$ (min-max)"
   },
   "toggles": {
     "freeAgent": "Agent libre",
     "u25": "U25",
     "u23": "U23",
-    "showAi": "Afficher les équipes IA"
+    "showAi": "Afficher les équipes IA",
+    "autoPriceOnly": "Avec prix automatique"
   },
   "stats": {
     "section": "Filtres de stats",
@@ -61,6 +63,10 @@
     "valueDeviation": {
       "min": "Écart ≥ {value} %",
       "max": "Écart ≤ {value} %"
+    },
+    "autoPrice": {
+      "min": "Prix automatique ≥ {amount} CZ$",
+      "max": "Prix automatique ≤ {amount} CZ$"
     },
     "teamSelected": "Équipe sélectionnée",
     "statRange": "{label} {min}-{max}",

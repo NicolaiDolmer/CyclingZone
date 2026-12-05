@@ -6,7 +6,8 @@ import Portal from "./Portal.jsx";
 import Input from "./Input.jsx";
 import { WRAP } from "./dataTableStyles.js";
 import { backdropClass } from "./modalStyles.js";
-import { CheckIcon, ChevronDownIcon, FilterIcon, SearchIcon, TableIcon, XIcon } from "./icons/index.jsx";
+import { BookOpenIcon, CheckIcon, ChevronDownIcon, FilterIcon, SearchIcon, TableIcon, XIcon } from "./icons/index.jsx";
+import { SENTENCE_CASE } from "./sentenceCase.ts";
 import {
   choiceLabel,
   columnsSummary,
@@ -29,11 +30,36 @@ import {
 //  - `search`: yderst til højre; ikon på telefon (folder et felt ud), felt på
 //    computer.
 //  - `trailing`: stille tabel-handlinger (fx Sammenlign) på computeren.
+//  - `chips` (#9011, MOBILE_TASTE): telefonens chip-række under linjen:
+//    "Filtre N" først (åbner filter-arket), så sidens egne chips (aktive filtre
+//    med ×, til/fra-chips som Mine bud), og "Gemte filtre" sidst. Rækken ruller
+//    vandret. Med chips står filter-ikonet ikke i linjen på telefon.
+//  - `saved` (#9011): "Gemte filtre" som eget ark. Telefon: sidste chip.
+//    Computer: knap i linjen.
+//  - `choices[].only`: "phone" | "desktop" — et valg der kun findes på den ene
+//    skærmstørrelse (fx listevalget "Alle opslag ▾" på telefon).
 // Ingen guld: en kontrol over en tabel er ikke sidens primære handling (TASTE P3).
 // Ingen skygge, ingen pille-radius, hairlines.
 //
 // `framed` giver linjen sin egen ramme (til loading/tom-tilstand uden for en
 // DataTable), så kontrollerne aldrig forsvinder sammen med rækkerne.
+const CHIP =
+  "inline-flex min-h-11 flex-none items-center gap-1.5 rounded-cz border px-3 " +
+  `font-data text-2xs font-semibold uppercase tracking-[.06em] ${SENTENCE_CASE} transition-colors duration-150`;
+
+export type TitleBarChip = {
+  key: string;
+  label: ReactNode;
+  icon?: ReactNode;
+  /** Til/fra-chip (aria-pressed). Udeladt = almindelig chip. */
+  pressed?: boolean;
+  onClick?: () => void;
+  /** Aktivt filter: chippen viser × og fjerner filtret. */
+  onRemove?: () => void;
+  removeLabel?: string;
+  testId?: string;
+};
+
 const ICON_BTN =
   "relative inline-flex h-11 min-w-11 flex-none items-center justify-center gap-1.5 rounded-cz px-2 " +
   "text-cz-2 transition-colors duration-150 hover:text-cz-1 sm:h-9 sm:min-w-9";
@@ -59,6 +85,8 @@ type TableTitleBarProps = {
     testId?: string;
   } | null;
   trailing?: ReactNode;
+  chips?: TitleBarChip[] | null;
+  saved?: { label?: string; children?: ReactNode } | null;
   framed?: boolean;
   tour?: string;
   className?: string;
@@ -72,12 +100,14 @@ export default function TableTitleBar({
   columns = null,
   search = null,
   trailing = null,
+  chips = null,
+  saved = null,
   framed = false,
   tour = undefined,
   className = "",
 }: TableTitleBarProps) {
   const { t } = useTranslation("common");
-  const [sheet, setSheet] = useState<"filters" | "columns" | null>(null);
+  const [sheet, setSheet] = useState<"filters" | "columns" | "saved" | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const loggedRef = useRef<Set<string>>(new Set());
@@ -146,13 +176,20 @@ export default function TableTitleBar({
           ? "flex min-w-0 flex-1 items-center max-sm:flex-wrap sm:overflow-hidden"
           : "flex min-w-0 flex-1 items-center overflow-hidden"
         }>
-          {choices.map((choice, index) => (
-            <span key={choice.key} className={compactChoices
+          {choices.map((choice, index) => {
+            // Prikken foran et valg vises kun når et tidligere valg står på SAMME skærm.
+            const earlier = choices.slice(0, index);
+            const dotPhone = !compactChoices && earlier.some((c) => c.only !== "desktop");
+            const dotDesktop = earlier.some((c) => c.only !== "phone");
+            const dotClass = `px-0.5 text-cz-3 ${dotPhone ? "inline" : "hidden"} ${dotDesktop ? "sm:inline" : "sm:hidden"}`;
+            const onlyClass = choice.only === "phone" ? "sm:hidden" : choice.only === "desktop" ? "max-sm:hidden" : "";
+            return (
+            <span key={choice.key} className={`${compactChoices
               ? "flex min-w-0 shrink items-center max-sm:shrink-0 max-sm:basis-[min-content]"
               : "flex min-w-0 shrink items-center"
-            }>
-              {index > 0 && (
-                <span aria-hidden="true" className={compactChoices ? "hidden px-0.5 text-cz-3 sm:inline" : "px-0.5 text-cz-3"}>
+            } ${onlyClass}`}>
+              {index > 0 && (dotPhone || dotDesktop) && (
+                <span aria-hidden="true" className={dotClass}>
                   ·
                 </span>
               )}
@@ -180,15 +217,32 @@ export default function TableTitleBar({
                 </select>
               </label>
             </span>
-          ))}
+            );
+          })}
         </div>
 
         {trailing && <div className="hidden flex-none items-center gap-2 sm:flex">{trailing}</div>}
 
+        {saved && (
+          <button
+            type="button"
+            className={`${ICON_BTN} max-sm:hidden`}
+            data-testid="table-saved-open"
+            aria-haspopup="dialog"
+            onClick={() => {
+              track("saved_filters");
+              setSheet("saved");
+            }}
+          >
+            <BookOpenIcon size={16} aria-hidden="true" />
+            <span className="text-xs">{saved.label ?? t("table.titleBar.savedFilters")}</span>
+          </button>
+        )}
+
         {filters && (
           <button
             type="button"
-            className={`${ICON_BTN} ${filterCount > 0 ? "text-cz-1" : ""}`}
+            className={`${ICON_BTN} ${filterCount > 0 ? "text-cz-1" : ""} ${chips ? "max-sm:hidden" : ""}`}
             data-testid="table-filters-open"
             aria-haspopup="dialog"
             onClick={() => {
@@ -333,27 +387,124 @@ export default function TableTitleBar({
     </div>
   );
 
-  return framed ? <div className={WRAP}>{bar}</div> : bar;
+  const chipRow = chips ? (
+    <div
+      data-testid="table-chip-row"
+      className="flex gap-1.5 overflow-x-auto border-b border-cz-border px-3 py-2 sm:hidden"
+    >
+      {filters && (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          data-testid="table-chip-filters"
+          onClick={() => {
+            track("filters");
+            setSheet("filters");
+          }}
+          className={`${CHIP} ${filterCount > 0 ? "border-cz-1 text-cz-1" : "border-cz-border text-cz-2"}`}
+        >
+          <FilterIcon size={13} aria-hidden="true" />
+          {filters.label ?? t("table.titleBar.filters")}
+          <span className="tabular-nums">{filterCount}</span>
+        </button>
+      )}
+      {chips.map((chip) => {
+        if (chip.onRemove) {
+          return (
+            <button
+              key={chip.key}
+              type="button"
+              data-testid={chip.testId}
+              onClick={chip.onRemove}
+              aria-label={chip.removeLabel}
+              className={`${CHIP} border-cz-1 text-cz-1`}
+            >
+              {chip.icon}
+              <span aria-hidden={chip.removeLabel ? "true" : undefined}>{chip.label}</span>
+              <XIcon size={12} aria-hidden="true" />
+            </button>
+          );
+        }
+        const pressable = chip.pressed !== undefined;
+        return (
+          <button
+            key={chip.key}
+            type="button"
+            data-testid={chip.testId}
+            aria-pressed={pressable ? chip.pressed : undefined}
+            onClick={() => {
+              track(`chip:${chip.key}`);
+              chip.onClick?.();
+            }}
+            className={`${CHIP} ${chip.pressed ? "border-cz-1 text-cz-1" : "border-cz-border text-cz-2"}`}
+          >
+            {chip.icon}
+            {chip.label}
+          </button>
+        );
+      })}
+      {saved && (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          data-testid="table-chip-saved"
+          onClick={() => {
+            track("saved_filters");
+            setSheet("saved");
+          }}
+          className={`${CHIP} border-cz-border text-cz-2`}
+        >
+          <BookOpenIcon size={13} aria-hidden="true" />
+          {saved.label ?? t("table.titleBar.savedFilters")}
+        </button>
+      )}
+    </div>
+  ) : null;
+
+  const savedSheet = saved ? (
+    <TableSheet
+      open={sheet === "saved"}
+      onClose={() => setSheet(null)}
+      title={saved.label ?? t("table.titleBar.savedFilters")}
+      closeLabel={t("table.titleBar.close")}
+    >
+      {saved.children}
+    </TableSheet>
+  ) : null;
+
+  const content = chipRow || savedSheet ? (
+    <>
+      {bar}
+      {chipRow}
+      {savedSheet}
+    </>
+  ) : bar;
+
+  return framed ? <div className={WRAP}>{content}</div> : content;
 }
 
 // Ark (TASTE P18): bund-ark på telefon, panel i højre side på computer. Samme
 // focus-trap/Escape/scroll-lås som Modal via useModalA11y.
-function TableSheet({
+export function TableSheet({
   open,
   onClose,
   title,
   closeLabel,
   footer = null,
+  paused = false,
   children,
 }: {
   open: boolean;
+  // #9011: en bekraeftelse aabnet INDE fra arket ejer Escape og Tab, mens den
+  // staar aaben; arket bliver staaende bag den med sin tilstand.
+  paused?: boolean;
   onClose: () => void;
   title: string;
   closeLabel: string;
   footer?: ReactNode;
   children?: ReactNode;
 }) {
-  const ref = useModalA11y(open ? onClose : null, Boolean(open));
+  const ref = useModalA11y(open && !paused ? onClose : null, Boolean(open) && !paused);
   if (!open) return null;
   return (
     <Portal>

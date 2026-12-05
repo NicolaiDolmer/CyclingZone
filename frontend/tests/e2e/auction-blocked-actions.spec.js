@@ -1,5 +1,6 @@
 import { expect, test } from "./e2e-base.js";
-import { installNetworkMocks, login, stabilizePage } from "./fixtures.js";
+import { installNetworkMocks, login, stabilizePage, AUCTIONS } from "./fixtures.js";
+import { openAuctionSheet } from "./auctionBidScope.ts";
 
 // #2719 · Autobud-loftet: knappen "Gem" var `disabled` så snart beløbet lå under
 // minimumsbuddet, uden ét ord om hvorfor. Clarity fangede det som et dead click.
@@ -20,19 +21,19 @@ test("auto-bid Save explains itself instead of dying silently (#2719)", async ({
   await login(page);
   await page.goto("/auctions");
 
-  // Åbn autobud-panelet (mobil-kort og desktop-række deler samme aria-labels;
-  // .first() rammer den flade viewporten faktisk renderer).
-  await page.getByRole("button", { name: /autobud-loft|auto-bid limit/i }).first().click();
+  // #9011: autobud ligger i auktionens ark (··· i rækken, både computer og telefon).
+  const sheet = await openAuctionSheet(page, AUCTIONS[0].id);
+  await sheet.getByRole("button", { name: /autobud-loft|auto-bid limit/i }).first().click();
 
   // #3495: proxy-/bud-felterne skiftede fra type="number" (role "spinbutton")
   // til type="text" + inputMode="numeric" (role "textbox") for at kunne
   // acceptere danske tusindtalsseparatorer ("," og mellemrum blokeres helt af
   // native number-inputs).
-  const limitInput = page.getByRole("textbox", { name: /autobud-loft|auto-bid limit/i }).first();
+  const limitInput = sheet.getByRole("textbox", { name: /autobud-loft|auto-bid limit/i }).first();
   await expect(limitInput).toBeVisible();
   await limitInput.fill("40000");
 
-  const save = page.getByRole("button", { name: /gem autobud-loft|save auto-bid limit/i }).first();
+  const save = sheet.getByRole("button", { name: /gem autobud-loft|save auto-bid limit/i }).first();
 
   // Kernen i #2719: DOM-propertien `disabled` skal være false, ellers sluger
   // browseren klikket og spilleren får intet svar. (Bemærk: Playwright's
@@ -63,7 +64,8 @@ test("auto-bid Save explains itself instead of dying silently (#2719)", async ({
   // det er koordinatvalget der skal være robust, ikke assertionen.
   await save.evaluate(el => el.scrollIntoView({ block: "center" }));
   await save.click({ force: true });
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Ingen bekræftelses-dialog ud over selve arket.
+  await expect(page.getByRole("dialog").filter({ hasNot: page.getByTestId("auction-sheet") })).toHaveCount(0);
   await expect(reason).toBeVisible();
 
   // Hæver spilleren loftet til minimumsbuddet, forsvinder blokaden.

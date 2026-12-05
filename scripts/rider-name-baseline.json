@@ -111,7 +111,7 @@
     "riderlink": 1
   },
   "frontend/src/pages/AuctionsPage.jsx": {
-    "riderlink": 2
+    "link": 1
   },
   "frontend/src/pages/DashboardPage.jsx": {
     "riderlink": 2
@@ -150,6 +150,7 @@
     "riderlink": 2
   },
   "frontend/src/pages/TransfersPage.jsx": {
-    "riderlink": 3
+    "riderlink": 3,
+    "link": 1
   }
 }

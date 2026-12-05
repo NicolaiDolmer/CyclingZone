@@ -50,10 +50,13 @@ test.describe("Auctions Sælger-kolonne er sorterbar (#3067)", () => {
 
     const sellerHeader = page.getByRole("columnheader", { name: /Sælger|Seller/ });
     await expect(sellerHeader).toBeVisible();
+    // #9011: tabellen ruller vandret mellem det faste navn og den faste byd-blok.
+    // Rul Sælger til midten, som en spiller ville, så klikket ikke rammer blokken.
+    await sellerHeader.evaluate((el) => el.scrollIntoView({ inline: "center", block: "nearest" }));
 
     // Stabilt hook i stedet for td:nth-child(N): den positionelle selector knak
     // da #3956 indsatte popularitets-kolonnen foran Saelger.
-    const sellerCells = page.locator('table tbody tr td[data-testid="auction-seller"]');
+    const sellerCells = page.locator('table tbody tr [data-testid="auction-seller"]');
     await expect(sellerCells).toHaveCount(3);
 
     if (capture) {

@@ -445,6 +445,11 @@ video {
      Kept far below `dropdown` (1000) so it can never outrank page chrome. */
   --z-index-table-col: 1;
   --z-index-table-head: 2;
+  /* #9147: the pinned header CORNER cells (name left, action/bid block right)
+     must also out-rank the other header cells, which scroll under them
+     horizontally. With one shared table-head layer, later <th>s painted over
+     the pinned "Rider" header. */
+  --z-index-table-corner: 3;
 
   @keyframes ticker {
     0% {
@@ -624,7 +629,7 @@ video {
   --shadow-overlay: 0 12px 28px -10px rgba(14,15,21,.18);
   --z-base: 0; --z-dropdown: 1000; --z-sticky: 1100; --z-nav: 1150; --z-overlay: 1200; --z-modal: 1300; --z-toast: 1400;
   /* #2952: table-local intra-sticky sub-scale (@theme --z-index-table-col/--z-index-table-head above) — not part of the page-chrome scale above. */
-  --z-table-col: 1; --z-table-head: 2;
+  --z-table-col: 1; --z-table-head: 2; --z-table-corner: 3;
 
   /* #4747: reserved chrome height above a DataTable card (page padding + page
      header + filter bar) so its scroller can be capped at `100dvh - this` and

@@ -190,7 +190,8 @@
       "closeSearch": "Luk søgning",
       "columns": "Kolonner",
       "close": "Luk",
-      "swapHint": "Tryk på en kolonne for at tilføje den. Den, du valgte først, falder ud."
+      "swapHint": "Tryk på en kolonne for at tilføje den. Den, du valgte først, falder ud.",
+      "savedFilters": "Gemte filtre"
     }
   },
   "expectedDivision": {

@@ -190,7 +190,8 @@
       "closeSearch": "Zoeken sluiten",
       "columns": "Kolommen",
       "close": "Sluiten",
-      "swapHint": "Tik op een kolom om die toe te voegen. De eerst gekozen kolom valt weg."
+      "swapHint": "Tik op een kolom om die toe te voegen. De eerst gekozen kolom valt weg.",
+      "savedFilters": "Opgeslagen filters"
     }
   },
   "expectedDivision": {

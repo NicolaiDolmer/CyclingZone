@@ -88,6 +88,11 @@ async function setup(page: Page, { enabled = true, seller = false, listingEligib
   await expect(page.getByRole("button", { name: seller ? "Modbud" : /Ada Pedersen/, exact: seller })).toBeVisible({ timeout: 20000 });
 }
 // #8016 variant B: beloeb og laengde vaelges paa koebers kort; dialogen er bekraeftelsen.
+// #9011: køberkortet ligger i markedsrækkens ark (selv en dialog); bekræftelser
+// er den ANDEN dialog.
+function confirmDialog(page: Page) {
+  return page.getByRole("dialog").filter({ hasNot: page.getByTestId("market-listing-sheet") });
+}
 async function openCard(page: Page) {
   await setup(page);
   await page.getByRole("button", { name: /Ada Pedersen/ }).click();
@@ -108,7 +113,7 @@ test("OFF preserves direct negotiations and shows no start dialog", async ({ pag
   await page.getByRole("button", { name: /Ada Pedersen/ }).click();
   await expect(page.getByRole("button", { name: "Start auktion", exact: true })).toHaveCount(0);
   await expect(page.getByTestId("listing-auto-price")).toHaveCount(0);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(confirmDialog(page)).toHaveCount(0);
 });
 test("seller cannot send a counter at or above the current auto-price", async ({ page }) => {
   await setup(page, { seller: true });
@@ -174,7 +179,7 @@ test("#8016: a bid uses the same offer call and says it is a bid in the confirma
   });
   await card.getByLabel("Dit tilbud (CZ$)").fill("300000");
   await card.getByRole("button", { name: "Send bud til sælgeren", exact: true }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = confirmDialog(page);
   await expect(dialog.getByTestId("buyer-bid-confirm-rows")).toContainText("sender et bud");
   await expect(dialog.getByTestId("buyer-bid-confirm-rows")).toContainText("Ingen, før handlen går igennem");
   await dialog.getByRole("button", { name: "Send bud til sælgeren", exact: true }).click();
