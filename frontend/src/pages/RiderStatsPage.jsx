@@ -1069,7 +1069,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   const [watchlistError, setWatchlistError] = useState(null);
   // #2000 Historik: null = loader — [] betyder ægte "ingen handelshistorik".
   const [history, setHistory]               = useState(null);
-  const [statHistory, setStatHistory]       = useState(null); // null = loader endnu
+  const [statHistory, setStatHistory]       = useState(/** @type {any} */ (null)); // null = loader, array = data, { error } = fejl
   const [projection, setProjection]         = useState(null); // #2100 fuzzy loft-projektion
   const [physBenchmark, setPhysBenchmark]   = useState(null);
   const [ddActive, setDdActive]             = useState(false);

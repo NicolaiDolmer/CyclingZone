@@ -1,5 +1,7 @@
 {
   "title": "Entraînement quotidien",
+  "pageLoadError": "Impossible de charger l'entraînement",
+  "pageLoadErrorBody": "Rien n'a été modifié. Tes plans d'entraînement sont intacts.",
   "trainToday": "S'entraîner aujourd'hui",
   "runDayNow": "Lancer l'entraînement du jour maintenant",
   "dayClose": {
