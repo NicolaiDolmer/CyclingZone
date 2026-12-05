@@ -349,6 +349,9 @@
       "offTitle": "Los grupos aún no están abiertos",
       "offBody": "Planifica la semana de cada ciclista en Programa.",
       "loadErrorTitle": "No se pudieron cargar los grupos"
-    }
+    },
+    "lockedPass": "Bloqueada",
+    "takenByRace": "Ocupada por carrera:",
+    "notMadeUp": "No se recupera"
   }
 }
