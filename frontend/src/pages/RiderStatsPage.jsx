@@ -2019,7 +2019,8 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
   // #9181: truppen hentes først, når rytteren er hentet, så baren kom efter
   // visning og skubbede hele profilen 77 px ned. Mens et holds trup hentes, står
   // baren med holdnavnet og uden naboer; et hold med én rytter mister den igen.
-  const switcherPending = !hasSwitcher && Boolean(rider.team_id) && rosterTeamId !== rider.team_id;
+  const riderTeamId = /** @type {any} */ (rider).team_id ?? null;
+  const switcherPending = !hasSwitcher && Boolean(riderTeamId) && rosterTeamId !== riderTeamId;
 
   return (
     // #2253: translate="no" — rytterprofilen (dynamiske stats/scouting-flader)
