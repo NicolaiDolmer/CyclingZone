@@ -12,7 +12,7 @@
       },
       "da": {
         "title": "Træning viser en fejl, når indlæsning fejler",
-        "body": "Kunne Daglig træning, Grupper-fanen eller en rytters Udvikling-fane ikke hentes, viste siden forkert tekst, fx \"currently paused\" eller \"not open yet\". Nu vises en fejl med en Prøv igen-knap."
+        "body": "Kunne Daglig træning, Grupper-fanen eller en rytters Udvikling-fane ikke hentes, viste siden forkert tekst, fx at træningen var sat på pause, eller at grupperne ikke var åbnet endnu. Nu vises en fejl med en Prøv igen-knap."
       },
       "refs": [
         7947
