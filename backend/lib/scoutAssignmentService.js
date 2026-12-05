@@ -99,7 +99,8 @@ export async function loadScoutById(staffId, supabaseClient) {
 
 // #3854 A2: spejderen bag rapporten om en rytter. Med kontakten tændt: den, der
 // lavede det seneste kig (også efter fyring). Kig uden spejder (standardspejderen
-// eller fra før kontakten) og kontakten slukket: holdets stærkeste.
+// eller fra før kontakten), egne ryttere (ejer 4/12, valg A) og kontakten slukket:
+// holdets stærkeste.
 // Én regel for både rapporten (én rytter) og tabellens skøn (mange ryttere), så
 // de to flader ikke kan vise forskellig præcision for samme rytter.
 export async function loadReportScoutsForRiders(teamId, riderIds, supabaseClient) {
@@ -127,13 +128,9 @@ export async function loadReportScoutsForRiders(teamId, riderIds, supabaseClient
   }
   return {
     fallback,
-    scoutFor: (riderId) => scoutsById.get(latestStaff.get(riderId)) ?? fallback,
+    // #3854 (ejer 4/12, valg A): egne ryttere vurderes altid af holdets stærkeste.
+    scoutFor: (riderId, { own = false } = {}) => (own ? fallback : scoutsById.get(latestStaff.get(riderId)) ?? fallback),
   };
-}
-
-export async function loadReportScout(teamId, riderId, supabaseClient) {
-  const { scoutFor } = await loadReportScoutsForRiders(teamId, [riderId], supabaseClient);
-  return scoutFor(riderId);
 }
 
 // #3854: hvilken spejder der tager en ny opgave, og med hvilke lofter.

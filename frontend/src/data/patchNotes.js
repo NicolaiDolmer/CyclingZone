@@ -1,5 +1,56 @@
 export const PATCHES = [
 {
+  "version": "7.593",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "flag": "sentence_case_8725",
+      "topic": "Menu",
+      "area": "interface",
+      "replaces": "7.589#0",
+      "en": {
+        "title": "The tighter menu is now live for everyone",
+        "body": "Everyone now has the new menu. Groups load closed apart from the one you are in, search sits behind the magnifier, and a closed group shows a dot or a number when something is new. Small labels across the game now use normal case instead of capitals."
+      },
+      "da": {
+        "title": "Den strammere menu er nu for alle",
+        "body": "Alle har nu den nye menu. Grupperne åbner lukket, bortset fra den du står i, søgningen står bag luppen, og en lukket gruppe viser en prik eller et tal, når der er nyt. Små labels i hele spillet står nu med almindelige bogstaver i stedet for versaler."
+      },
+      "refs": [
+        9153,
+        8725
+      ]
+    }
+  ]
+},
+{
+  "version": "7.592",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Bids on young riders no longer stop at a full senior squad",
+        "body": "When your senior squad was full, a bid on a free junior or U23 rider was refused even with room on your junior or U23 team. Now the rider goes to his own youth team when the senior squad is full, just like at youth auctions. The limits are unchanged: 30 per squad and 60 per club."
+      },
+      "da": {
+        "title": "Bud på unge ryttere stopper ikke længere ved en fuld seniortrup",
+        "body": "Når din seniortrup var fuld, blev et bud på en fri junior- eller U23-rytter afvist, selv om der var plads på dit juniorhold eller U23-hold. Nu kommer rytteren på sit eget ungdomshold, når seniortruppen er fuld, ligesom ved ungdomsauktioner. Grænserne er de samme: 30 pr. trup og 60 pr. klub."
+      },
+      "refs": [
+        9158
+      ]
+    }
+  ]
+},
+{
   "version": "7.591",
   "date": "2026-12-05",
   "changes": [
