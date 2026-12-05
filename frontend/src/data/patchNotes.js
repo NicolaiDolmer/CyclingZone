@@ -1,5 +1,32 @@
 export const PATCHES = [
 {
+  "version": "7.593",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "flag": "sentence_case_8725",
+      "topic": "Menu",
+      "area": "interface",
+      "replaces": "7.589#0",
+      "en": {
+        "title": "The tighter menu is now live for everyone",
+        "body": "Everyone now has the new menu. Groups load closed apart from the one you are in, search sits behind the magnifier, and a closed group shows a dot or a number when something is new. Small labels across the game now use normal case instead of capitals."
+      },
+      "da": {
+        "title": "Den strammere menu er nu for alle",
+        "body": "Alle har nu den nye menu. Grupperne åbner lukket, bortset fra den du står i, søgningen står bag luppen, og en lukket gruppe viser en prik eller et tal, når der er nyt. Små labels i hele spillet står nu med almindelige bogstaver i stedet for versaler."
+      },
+      "refs": [
+        9153,
+        8725
+      ]
+    }
+  ]
+},
+{
   "version": "7.592",
   "date": "2026-12-05",
   "changes": [

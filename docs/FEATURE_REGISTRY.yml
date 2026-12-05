@@ -645,13 +645,11 @@ features:
     area: squad
     title_en: Sentence case labels
     title_da: Små labels uden versaler
-    state: building
+    state: live
     ssot: docs/design/TASTE.md
     epic: 8725
-    verified: 2026-11-30
-    decision: ejer-beslutning
-    decide_by: 2026-12-10
-    note: "Off."
+    verified: 2026-12-04
+    note: "Kontakt sentence_case_8725 on for alle siden 4/12 (ejer-ja, læst anonymt i prod 4/12); samme kontakt bærer menuen #9153."
 
   - id: race-library-v2
     area: stats
