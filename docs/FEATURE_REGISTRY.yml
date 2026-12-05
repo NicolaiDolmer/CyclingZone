@@ -1104,6 +1104,17 @@ features:
     decision: goer-faerdigt
     decide_by: 2026-12-10
 
+  - id: training-effort-levels-8570
+    area: training
+    title_en: Easy, medium and hard effort on each session
+    title_da: Let, mellem og hård indsats på hvert pas
+    state: live
+    flag: training_effort_levels
+    ssot: docs/TRAINING_RULES.md
+    epic: 7947
+    verified: 2026-12-05
+    note: "On i prod (app_config, tjekket 5/12). Manglede i registret; tilføjet i træningsgennemgangen (spor 9, 5/12)."
+
   - id: training-rotation-8548
     area: training
     title_en: Rotation plans that wait on rest and races
