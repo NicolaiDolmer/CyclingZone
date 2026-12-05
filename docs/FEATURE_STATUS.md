@@ -55,7 +55,7 @@ Arkiv = live verificeret over 14 dage foer registrets nyeste dato: kun id (#5319
 |-|-|-|-|-|-|-|
 |Teamwork and Leadership abilities (`mental-abilities-teamwork-leadership`)|building|-|[holdarbejde-og-lederskab-evner-design](superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md)|#1177|2026-11-04|Kun data bygget (#5268); motor (#5348), mentorpar (#5349) mangler.|
 |New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[RIDER_GENERATION](RIDER_GENERATION.md)|#8696|2026-11-25|Ejer 25/11: #5327 indgår i #8696 om rytterfødsel fra spillets egne priors. Eksisterende ryttere ændres ikke.|
-|Rider database on the shared TanStack table (`tanstack-table-9074`)|building|`tanstack_table_9074`|-|#9074|2026-12-05|Kontakt tanstack_table_9074 (off, beta, on), seedes off af database/2026-12-05-9074-tanstack-table-flag.sql efter merge. Fase 1: kun rytterdatabasen på computer; telefonen beholder D-047-tabellen. Ejeren flipper.|
+|Rider database on the shared TanStack table (`tanstack-table-9074`)|building|`tanstack_table_9074`|-|#9074|2026-12-05|Kontakt tanstack_table_9074 (off, beta, on), seedes off af database/2026-12-05-9074-tanstack-table-flag.sql efter merge. Fase 1: rytterdatabasen og Trup (holdsiden) på computer; telefonen beholder D-047-tabellen. Ejeren flipper.|
 
 ## training
 

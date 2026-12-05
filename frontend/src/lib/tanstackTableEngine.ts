@@ -1,4 +1,6 @@
-// #9074 G · Hvilken tabel-motor rytterdatabasen tegner med, og hvornår den vælges.
+// #9074 G · Hvilken tabel-motor en side tegner med, og hvornår den vælges.
+// Fælles for alle sider bag `tanstack_table_9074` (rytterdatabasen, Trup, ...):
+// hooken useTanstackTableEngine bruger reglerne her.
 //
 // Kontakten `tanstack_table_9074` kommer fra /api/feature-flags efter siden er
 // åbnet. Tre regler:
@@ -11,7 +13,8 @@
 //    Et senere svar huskes kun til næste besøg (det var netop det hop, G fjerner).
 
 export const FLAG_WAIT_CAP_MS = 800;
-export const ENGINE_CACHE_KEY = "cz-riders-tanstack-engine";
+// Én nøgle for kontakten, ikke pr. side: kontakten gælder alle sider på én gang.
+export const ENGINE_CACHE_KEY = "cz-tanstack-table-9074";
 
 type EngineStorage = Pick<Storage, "getItem" | "setItem">;
 

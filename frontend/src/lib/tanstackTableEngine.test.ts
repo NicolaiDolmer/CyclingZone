@@ -1,4 +1,4 @@
-// #9074 G · loftet, det huskede svar og motorlåsen for rytterdatabasen.
+// #9074 G · loftet, det huskede svar og motorlåsen for siderne bag tanstack_table_9074.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -8,7 +8,7 @@ import {
   engineAfterCap,
   readCachedEngine,
   writeCachedEngine,
-} from "./riderTableEngine.ts";
+} from "./tanstackTableEngine.ts";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));

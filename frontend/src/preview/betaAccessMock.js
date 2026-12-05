@@ -127,7 +127,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "sentence_case_8725", // #8725 (off; ?sentenceCase=on paa preview)
   "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, off; ?trainingW1=1 viser den)
   "player_ideas_6923", // #6923 spillernes roadmap-idéer (off; ?playerIdeas=1 viser dem)
-  "tanstack_table_9074", // #9074 rytterdatabasen paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
+  "tanstack_table_9074", // #9074 rytterdatabasen + Trup paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
   "scout_per_staff_3854", // #3854 patch note 7.597 (binaert, off)
 ];
 
@@ -254,7 +254,7 @@ export function previewPlayerIdeasEnabled() {
   }
 }
 
-// #9074: rytterdatabasen paa den faelles TanStack-tabel. OFF paa preview (som i prod);
+// #9074: rytterdatabasen og Trup paa den faelles TanStack-tabel. OFF paa preview (som i prod);
 // ?tanstackTable=1 taender den og huskes i localStorage, ?tanstackTable=0 slukker.
 export function previewTanstackTableEnabled() {
   try {
