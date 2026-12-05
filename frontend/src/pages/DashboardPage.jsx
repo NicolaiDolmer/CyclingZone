@@ -1,7 +1,7 @@
 import { Skeleton } from "../components/ui/index.js";
 import { useState, useEffect, useMemo, Fragment } from "react";
 import { copenhagenDayKey } from "../lib/raceCentre.js";
-import { readTodayStagesHint, writeTodayStagesHint, readSquadCtaHint, writeSquadCtaHint } from "../lib/dashboardReserveHints.ts"; // #9181
+import { readTodayStagesHint, writeTodayStagesHint, readSquadCtaHint, readSquadCtaCountdownHint, writeSquadCtaHint } from "../lib/dashboardReserveHints.ts"; // #9181
 import { useDashboardData } from "../data/dashboardData.ts"; // #6494
 import { useDashboardCardEvents } from "../lib/dashboardCardEvents.ts";
 import { useTodayStagesData } from "../data/todayStagesData.ts"; // #6494
@@ -239,12 +239,16 @@ export default function DashboardPage() {
   const todayKey = copenhagenDayKey(nowMs);
   const todayStagesHint = useMemo(() => readTodayStagesHint(teamId, todayKey), [teamId, todayKey]);
   const squadCtaHint = useMemo(() => readSquadCtaHint(teamId), [teamId]);
+  // Samme betingelse som kortets egen nedtælling (TeamSelectionCtaCard.showCountdown).
+  const squadCtaHasCountdown = Boolean(squadSelectionMissingRace) && Number.isFinite(nextStageByRace?.[squadSelectionMissingRace?.id]);
+  // Ukendt = antag nedtælling, som kortet plejer at have.
+  const squadCtaCountdownHint = useMemo(() => readSquadCtaCountdownHint(teamId) !== false, [teamId]);
   useEffect(() => {
     if (teamId && !todayStages.loading) writeTodayStagesHint(teamId, todayKey, todayStages.cards.length > 0);
   }, [teamId, todayKey, todayStages.loading, todayStages.cards.length]);
   useEffect(() => {
-    if (teamId && selectionReady) writeSquadCtaHint(teamId, Boolean(squadSelectionMissingRace));
-  }, [teamId, selectionReady, squadSelectionMissingRace]);
+    if (teamId && selectionReady) writeSquadCtaHint(teamId, Boolean(squadSelectionMissingRace), undefined, squadCtaHasCountdown);
+  }, [teamId, selectionReady, squadSelectionMissingRace, squadCtaHasCountdown]);
 
   // Et minut-tick rækker til en kalender-countdown (vi viser ikke sekunder).
   useEffect(() => {
@@ -781,14 +785,14 @@ export default function DashboardPage() {
                   reelt MANGLER udtagelse (squadSelectionMissingRace, #2328).
                   #3243: startAtMs/nowMs giver kortet en ægte countdown til
                   løbsstart. #9181: pladsholder og kort deler én plads. */}
-              <TeamSelectionCtaSlot pending={reserveTeamSelectionCta}>
-                {(keepPlaceholderSize) => (
+              <TeamSelectionCtaSlot pending={reserveTeamSelectionCta} countdown={squadCtaCountdownHint}>
+                {(placeholderMinHeight) => (
                   <TeamSelectionCtaCard
                     nextRace={squadSelectionMissingRace}
                     startAtMs={squadSelectionMissingRace ? nextStageByRace[squadSelectionMissingRace.id] : null}
                     nowMs={nowMs}
                     primary={squadCtaActive}
-                    keepPlaceholderSize={keepPlaceholderSize}
+                    placeholderMinHeight={placeholderMinHeight}
                   />
                 )}
               </TeamSelectionCtaSlot>

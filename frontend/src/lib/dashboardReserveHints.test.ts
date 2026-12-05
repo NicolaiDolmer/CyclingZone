@@ -5,7 +5,8 @@ import {
   DASHBOARD_RESERVE_KEY,
   clearDashboardReserveHints,
   readTodayStagesHint, writeTodayStagesHint,
-  readSquadCtaHint, writeSquadCtaHint, forgetSquadCtaHint,
+  readSquadCtaHint, writeSquadCtaHint,
+  readSquadCtaCountdownHint, forgetSquadCtaHint,
 } from "./dashboardReserveHints.ts";
 
 function memory() {
@@ -71,4 +72,19 @@ test("logud rydder enhedens huskede svar", () => {
   clearDashboardReserveHints(store);
   assert.equal(readSquadCtaHint("team-a", store), null);
   assert.doesNotThrow(() => clearDashboardReserveHints({ removeItem: () => { throw new Error("SecurityError"); } }));
+});
+
+test("kortets nedtælling huskes sammen med udtagelsen, så pladsholderen ligner kortet", () => {
+  const data = new Map<string, string>();
+  const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); } };
+  assert.equal(readSquadCtaCountdownHint("team-a", store), null);
+  writeSquadCtaHint("team-a", true, store, false);
+  assert.equal(readSquadCtaHint("team-a", store), true);
+  assert.equal(readSquadCtaCountdownHint("team-a", store), false);
+  writeSquadCtaHint("team-a", true, store, true);
+  assert.equal(readSquadCtaCountdownHint("team-a", store), true);
+  // Uden nedtællings-svar røres den huskede værdi ikke.
+  writeSquadCtaHint("team-a", false, store);
+  assert.equal(readSquadCtaCountdownHint("team-a", store), true);
+  assert.equal(readSquadCtaCountdownHint("team-b", store), null);
 });

@@ -16,6 +16,8 @@ type Hints = {
   day?: string | null;
   stages?: boolean;
   squad?: boolean;
+  /** Havde det manglende løb en nedtælling? Skelettet viser kun linjen, hvis ja. */
+  squadCountdown?: boolean;
 };
 
 type ReadStore = Pick<Storage, "getItem"> | null | undefined;
@@ -67,8 +69,14 @@ export function readSquadCtaHint(teamId: string | null | undefined, storage?: Re
   return hints && typeof hints.squad === "boolean" ? hints.squad : null;
 }
 
-export function writeSquadCtaHint(teamId: string, missing: boolean, storage?: WriteStore): void {
-  write(teamId, { squad: missing }, storage);
+/** Havde kortet en nedtælling sidst? null = ukendt (så antages ja, som før). */
+export function readSquadCtaCountdownHint(teamId: string | null | undefined, storage?: ReadStore): boolean | null {
+  const hints = read(teamId, storage);
+  return hints && typeof hints.squadCountdown === "boolean" ? hints.squadCountdown : null;
+}
+
+export function writeSquadCtaHint(teamId: string, missing: boolean, storage?: WriteStore, countdown?: boolean): void {
+  write(teamId, typeof countdown === "boolean" ? { squad: missing, squadCountdown: countdown } : { squad: missing }, storage);
 }
 
 /** Ved logud: næste spiller på enheden må ikke arve forrige holds svar. */
