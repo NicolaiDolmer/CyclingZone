@@ -30,7 +30,11 @@ export async function offerPushAfterBid(auctionEnd: string | null | undefined): 
     const [config, sub] = await Promise.all([fetchPushConfig(), getDeviceSubscription()]);
     if (!config?.enabled || !config.publicKey) return;
     if (!shouldOfferAfterBid({ ...base, subscribed: Boolean(sub) })) return;
-    const { mountPushOptInOffer } = await import("./PushOptInOffer.tsx");
+    const [{ mountPushOptInOffer }, { logPushOptInOffered }] = await Promise.all([
+      import("./PushOptInOffer.tsx"),
+      import("./pushTelemetry.ts"),
+    ]);
+    logPushOptInOffered("auction_bid");
     await mountPushOptInOffer(config.publicKey, () => writeOfferAnswered(storage));
   } catch {
     // Tilbuddet er en bonus; buddet er allerede gennemfoert.

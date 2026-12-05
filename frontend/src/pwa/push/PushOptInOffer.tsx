@@ -8,7 +8,7 @@
 //
 // Monteres i sin EGEN React-rod, lazy og kun naar offerPushAfterBid.ts har
 // sagt ja, saa tilbuddet koster nul bytes i auktionssidens chunk.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n/index.js";
@@ -16,6 +16,7 @@ import Button from "../../components/ui/Button.jsx";
 import { BellIcon } from "../../components/ui/icons/index.jsx";
 import { useBottomSlot } from "../../lib/bottomSlot.ts";
 import { enablePushOnThisDevice } from "./pushApi.ts";
+import { logPushEnableResult, logPushOptInAnswered, logPushOptInShown } from "./pushTelemetry.ts";
 
 export type OfferOutcome = "accepted" | "dismissed" | "failed";
 
@@ -61,11 +62,19 @@ function PushOptInOffer({ publicKey, onDone }: { publicKey: string; onDone: (out
   const { ready } = useTranslation("common");
   const [phase, setPhase] = useState<"ask" | "busy" | "done">("ask");
   const granted = useBottomSlot("install", ready);
-  if (!ready || !granted) return null;
+  const shownLogged = useRef(false);
+  const visible = ready && granted;
+  useEffect(() => {
+    if (!visible || shownLogged.current) return;
+    shownLogged.current = true;
+    logPushOptInShown("auction_bid");
+  }, [visible]);
+  if (!visible) return null;
 
   async function handleAccept() {
     setPhase("busy");
     const outcome = await enablePushOnThisDevice(publicKey);
+    logPushEnableResult("auction_bid", outcome);
     if (outcome === "ok") {
       setPhase("done");
       window.setTimeout(() => onDone("accepted"), 4000);
@@ -74,7 +83,12 @@ function PushOptInOffer({ publicKey, onDone }: { publicKey: string; onDone: (out
     }
   }
 
-  return <PushOptInOfferView phase={phase} onAccept={handleAccept} onLater={() => onDone("dismissed")} />;
+  function handleLater() {
+    logPushOptInAnswered("auction_bid", "not_now");
+    onDone("dismissed");
+  }
+
+  return <PushOptInOfferView phase={phase} onAccept={handleAccept} onLater={handleLater} />;
 }
 
 let mounted = false;
