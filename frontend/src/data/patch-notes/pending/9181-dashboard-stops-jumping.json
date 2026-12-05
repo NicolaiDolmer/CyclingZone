@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "The dashboard stays still while it loads",
+        "body": "On a slow connection the dashboard could jump: Today's stages held a space and then vanished on days without stages, and Pick your race team arrived late and pushed everything down. Your device now remembers the last answer for your team, so I only hold space for what usually shows up."
+      },
+      "da": {
+        "title": "Dashboardet står stille, mens det indlæses",
+        "body": "På en langsom forbindelse kunne dashboardet hoppe: Dagens etaper holdt plads og forsvandt så på dage uden etaper, og Udtag dit løbshold kom sent og skubbede alt ned. Din enhed husker nu det seneste svar for dit hold, så jeg kun holder plads til det, der plejer at komme."
+      },
+      "refs": [
+        9181
+      ]
+    }
+  ]
+}

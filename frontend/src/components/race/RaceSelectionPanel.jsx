@@ -7,6 +7,7 @@
 // (raceSelectionLogic.js) så fejl vises FØR kaldet — samme fetch-mønster
 // som useTraining (Bearer-token fra Supabase-session).
 
+import { forgetSquadCtaHint } from "../../lib/dashboardReserveHints.ts";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import DoctorNote from "./DoctorNote";
@@ -487,6 +488,8 @@ export default function RaceSelectionPanel({
         return;
       }
       setStatus("saved");
+      // #9181: dashboardets huskede "udtagelse mangler" er forældet efter et gem.
+      forgetSquadCtaHint();
       // #5159 (CodeRabbit 11/9): kladden ER nu serverens, saa reload-porten skal
       // aabne igen. Uden det blev `touched` staaende resten af panelets levetid,
       // og en spiller der havde gemt for laenge siden ville aldrig faa

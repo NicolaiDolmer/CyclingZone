@@ -78,7 +78,8 @@ test("[TeamSelectionCtaCard|Sæsonstatus]-parret står FØR DevTransitionCard og
   assert.match(src, /className=\{nextActionsVisible \? undefined : "lg:col-span-2"\}/);
   assert.match(src, /className=\{myLatestResultPaired \? undefined : "lg:col-span-2"\}/);
   assert.match(src, /className=\{seasonInfo \? undefined : "lg:col-span-2"\}/);
-  assert.match(src, /className=\{showTeamSelectionCta \? undefined : "lg:col-span-2"\}/);
+  // #9181: sæsonkortet deler række med kortet eller dets reserverede skelet.
+  assert.match(src, /className=\{teamSelectionSlot \? undefined : "lg:col-span-2"\}/);
 });
 
 // #3310 — første-løbs-øjeblikket ejer toppen ALENE og deltager ikke i parringen.

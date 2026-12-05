@@ -1,5 +1,7 @@
 import { Skeleton } from "../components/ui/index.js";
-import { useState, useEffect, Fragment } from "react";
+import { useState, useEffect, useMemo, Fragment } from "react";
+import { copenhagenDayKey } from "../lib/raceCentre.js";
+import { readTodayStagesHint, writeTodayStagesHint, readSquadCtaHint, readSquadCtaCountdownHint, writeSquadCtaHint } from "../lib/dashboardReserveHints.ts"; // #9181
 import { useDashboardData } from "../data/dashboardData.ts"; // #6494
 import { useDashboardCardEvents } from "../lib/dashboardCardEvents.ts";
 import { useTodayStagesData } from "../data/todayStagesData.ts"; // #6494
@@ -37,7 +39,7 @@ import NextActionsCard from "../components/NextActionsCard";
 // kort. Selv-hentende komponentfil (ingen props), samme isolations-princip
 // som HeroAgonyCard/TodayStagesStrip nedenfor — se komponentfilens kommentar.
 import ForumHighlightsCard from "../components/ForumHighlightsCard";
-import TeamSelectionCtaCard from "../components/TeamSelectionCtaCard";
+import TeamSelectionCtaCard, { TeamSelectionCtaSlot } from "../components/TeamSelectionCtaCard";
 import MyLatestResultCard from "../components/MyLatestResultCard";
 import FirstRaceCard from "../components/FirstRaceCard"; // #1140
 import { buildFirstRaceCardModel } from "../lib/firstRaceCardModel.js"; // #1140
@@ -229,6 +231,24 @@ export default function DashboardPage() {
   useEffect(() => {
     if (initialDataReady) setInitialWaitExpired(true);
   }, [initialDataReady]);
+
+  // #9181: det seneste svar om dagens etaper og manglende udtagelse huskes pr.
+  // hold på enheden. Er siden vist, før svarene er hentet, reserveres der kun
+  // plads, hvor svaret plejer at være "ja" (ukendt = som før).
+  const teamId = team?.id ?? null;
+  const todayKey = copenhagenDayKey(nowMs);
+  const todayStagesHint = useMemo(() => readTodayStagesHint(teamId, todayKey), [teamId, todayKey]);
+  const squadCtaHint = useMemo(() => readSquadCtaHint(teamId), [teamId]);
+  // Samme betingelse som kortets egen nedtælling (TeamSelectionCtaCard.showCountdown).
+  const squadCtaHasCountdown = Boolean(squadSelectionMissingRace) && Number.isFinite(nextStageByRace?.[squadSelectionMissingRace?.id]);
+  // Ukendt = antag nedtælling, som kortet plejer at have.
+  const squadCtaCountdownHint = useMemo(() => readSquadCtaCountdownHint(teamId) !== false, [teamId]);
+  useEffect(() => {
+    if (teamId && !todayStages.loading) writeTodayStagesHint(teamId, todayKey, todayStages.cards.length > 0);
+  }, [teamId, todayKey, todayStages.loading, todayStages.cards.length]);
+  useEffect(() => {
+    if (teamId && selectionReady) writeSquadCtaHint(teamId, Boolean(squadSelectionMissingRace), undefined, squadCtaHasCountdown);
+  }, [teamId, selectionReady, squadSelectionMissingRace, squadCtaHasCountdown]);
 
   // Et minut-tick rækker til en kalender-countdown (vi viser ikke sekunder).
   useEffect(() => {
@@ -475,6 +495,10 @@ export default function DashboardPage() {
   const boardPlanExpired = /** @type {any} */ (boardOutlook)?.feedback?.headline_key === "feedback.expired.headline";
   // The standalone selection card yields to the first-race and comeback guides.
   const showTeamSelectionCta = Boolean(squadSelectionMissingRace) && !firstRaceCardModel && !dashboardComeback;
+  // #9181: kontrollen kom efter visning og skubbede alt under sig ned. Manglede
+  // holdet en udtagelse sidst, holdes kortets plads med et skelet, til svaret er hentet.
+  const reserveTeamSelectionCta = !showTeamSelectionCta && !selectionReady && squadCtaHint === true && !firstRaceCardModel && !dashboardComeback;
+  const teamSelectionSlot = showTeamSelectionCta || reserveTeamSelectionCta;
   // #1140: det TOMME "How your team did" (race: null) skjules mens "Your first race" vises,
   // saa budskabet ikke staar to gange. Har holdet et resultat (preview), er kortet uaendret.
   const myLatestResultEmptyHidden = Boolean(firstRaceCardModel) && myLatestResult?.race === null;
@@ -693,7 +717,7 @@ export default function DashboardPage() {
           dag (mindst-støj-valg, ejer 18/8). */}
       <div data-dashboard-card="racePause" className="contents"><RacePausedBanner pause={racePause} /></div>
       {(loading || team) && (
-        <div data-dashboard-card="todayStages" className="contents"><TodayStagesStrip stages={todayStages} /></div>
+        <div data-dashboard-card="todayStages" className="contents"><TodayStagesStrip stages={todayStages} reserve={todayStagesHint !== false} /></div>
       )}
 
       {/* #1140: "Your first race" (flag first_race_card), samme plads som #3310-kortet
@@ -753,24 +777,29 @@ export default function DashboardPage() {
           begge kort afgør selv om de renderer intet (TeamSelectionCtaCard uden
           nextRace, sæsonbanneret uden seasonInfo), så vi spejler den samme
           betingelse her for at vide hvornår kollaps-col-span skal på. */}
-      {(showTeamSelectionCta || seasonInfo) && (
+      {(teamSelectionSlot || seasonInfo) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-[14px] mb-4">
-          {showTeamSelectionCta && (
+          {teamSelectionSlot && (
             <div data-dashboard-card="teamSelection" className={seasonInfo ? undefined : "lg:col-span-2"}>
               {/* #1681: holdudtagelse-CTA — synlig genvej direkte til det løb der
                   reelt MANGLER udtagelse (squadSelectionMissingRace, #2328).
                   #3243: startAtMs/nowMs giver kortet en ægte countdown til
-                  løbsstart. */}
-              <TeamSelectionCtaCard
-                nextRace={squadSelectionMissingRace}
-                startAtMs={squadSelectionMissingRace ? nextStageByRace[squadSelectionMissingRace.id] : null}
-                nowMs={nowMs}
-                primary={squadCtaActive}
-              />
+                  løbsstart. #9181: pladsholder og kort deler én plads. */}
+              <TeamSelectionCtaSlot pending={reserveTeamSelectionCta} countdown={squadCtaCountdownHint}>
+                {(placeholderMinHeight) => (
+                  <TeamSelectionCtaCard
+                    nextRace={squadSelectionMissingRace}
+                    startAtMs={squadSelectionMissingRace ? nextStageByRace[squadSelectionMissingRace.id] : null}
+                    nowMs={nowMs}
+                    primary={squadCtaActive}
+                    placeholderMinHeight={placeholderMinHeight}
+                  />
+                )}
+              </TeamSelectionCtaSlot>
             </div>
           )}
           {seasonInfo && (
-            <div data-dashboard-card="seasonStatus" className={showTeamSelectionCta ? undefined : "lg:col-span-2"}>
+            <div data-dashboard-card="seasonStatus" className={teamSelectionSlot ? undefined : "lg:col-span-2"}>
               {/* Season Status Banner — links to the race calendar (#1421: was a
                   dead Card). #2328: rettet fra /races (RaceHub) til /calendar.
                   #3102 etape 3 (PR 3): kalenderen er en fane i Planlægnings-hubben. */}
