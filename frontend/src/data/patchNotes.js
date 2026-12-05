@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.602",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training tabs stay in place",
+        "body": "On Daily training the tab row moved when you opened Program, because Program had no Train now button. Train now now sits as a small button in the top right corner on every tab, also on a phone, and on Program it is a grey button, since Save plan is Program's main action. The tabs stand in the same place on every tab."
+      },
+      "da": {
+        "title": "Træningsfanerne står stille",
+        "body": "På Daglig træning flyttede fanerækken sig, når du åbnede Program, fordi Program ikke havde en Train now-knap. Train now står nu som en lille knap i øverste højre hjørne på alle faner, også på telefonen, og på Program er den grå, fordi Gem plan er Programs hovedhandling. Fanerne står samme sted på alle faner."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
   "version": "7.601",
   "date": "2026-12-05",
   "changes": [
