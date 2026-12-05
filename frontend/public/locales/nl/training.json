@@ -88,7 +88,7 @@
     "recovery": "actief herstel vandaag",
     "reason": "Vermoeidheid {fatigue} met een zware dag gepland. Het blessurerisico is verhoogd.",
     "use": "Gebruik",
-    "useAria": "Zet {name} op actief herstel",
+    "useAria": "Gebruik: actief herstel voor {name}",
     "useAll": "Gebruik alle {n} suggesties",
     "none": "Geen renner heeft vandaag een aanpassing nodig.",
     "failed": "Opslaan mislukt. Probeer het opnieuw.",
