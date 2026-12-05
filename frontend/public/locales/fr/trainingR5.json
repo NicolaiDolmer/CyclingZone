@@ -348,6 +348,9 @@
       "emptyBody": "Un groupe partage un plan de semaine. Chaque coureur peut garder le sien.",
       "offTitle": "Les groupes ne sont pas encore ouverts",
       "offBody": "Planifie la semaine de chaque coureur dans Programme."
-    }
+    },
+    "lockedPass": "Verrouillée",
+    "takenByRace": "Prise par la course :",
+    "notMadeUp": "Non rattrapée"
   }
 }

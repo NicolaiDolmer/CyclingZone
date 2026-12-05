@@ -348,6 +348,9 @@
       "emptyBody": "Een groep deelt één weekplan. Elke renner kan nog steeds zijn eigen krijgen.",
       "offTitle": "Groepen zijn nog niet open",
       "offBody": "Plan de week van elke renner in Programma."
-    }
+    },
+    "lockedPass": "Vergrendeld",
+    "takenByRace": "Vervallen door wedstrijd:",
+    "notMadeUp": "Niet ingehaald"
   }
 }

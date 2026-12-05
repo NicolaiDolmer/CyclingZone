@@ -348,6 +348,9 @@
       "emptyBody": "En gruppe deler én ugeplan. Hver rytter kan stadig få sin egen.",
       "offTitle": "Grupper er ikke åbne endnu",
       "offBody": "Planlæg hver rytters uge i Program."
-    }
+    },
+    "lockedPass": "Låst",
+    "takenByRace": "Taget af løb:",
+    "notMadeUp": "Indhentes ikke"
   }
 }

@@ -348,6 +348,9 @@
       "emptyBody": "A group shares one week plan. Each rider can still get his own.",
       "offTitle": "Groups are not open yet",
       "offBody": "Plan each rider's week in Program."
-    }
+    },
+    "lockedPass": "Locked",
+    "takenByRace": "Taken by race:",
+    "notMadeUp": "Not made up"
   }
 }

@@ -348,6 +348,9 @@
       "emptyBody": "Un grupo comparte un plan semanal. Cada ciclista puede tener el suyo.",
       "offTitle": "Los grupos aún no están abiertos",
       "offBody": "Planifica la semana de cada ciclista en Programa."
-    }
+    },
+    "lockedPass": "Bloqueada",
+    "takenByRace": "Ocupada por carrera:",
+    "notMadeUp": "No se recupera"
   }
 }

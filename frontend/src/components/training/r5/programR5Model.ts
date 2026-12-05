@@ -372,6 +372,12 @@ export function weekCells({
   }));
 }
 
+// Det laaste pas sidder i det felt, hvis kilde er dagens laaste prioritet (det kan vaere flyttet af et loeb).
+export function isLockedPass(cell: WeekCell | undefined, slot: number, lockSlot: number | null): boolean {
+  if (lockSlot == null || !cell || (cell.kind !== "session" && cell.kind !== "ran")) return false;
+  return (cell.sourceSlot ?? slot) === lockSlot;
+}
+
 // Dagens tegn paa telefonen: loeb (flag), og om dagen har rettelser der ikke er gemt.
 export function dayMarks(dayCells: readonly WeekCell[]): { races: number; changed: number } {
   return {

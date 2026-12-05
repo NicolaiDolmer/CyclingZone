@@ -1,0 +1,23 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Week blocks show the locked pass in the week",
+        "body": "On Program with week blocks, the week now marks each day's locked pass with a lock. A race field shows which pass the race took, and that it is not made up later. Field priority still sets the order for one day at a time."
+      },
+      "da": {
+        "title": "Ugeblokke viser det låste pas i ugen",
+        "body": "På Program med ugeblokke viser ugen nu hver dags låste pas med en lås. Et løbsfelt viser, hvilket pas løbet tog, og at det ikke indhentes senere. Feltprioriteten sætter stadig rækkefølgen for én dag ad gangen."
+      },
+      "refs": [
+        9212,
+        7947
+      ]
+    }
+  ]
+}
