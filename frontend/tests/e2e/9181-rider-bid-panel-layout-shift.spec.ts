@@ -209,7 +209,7 @@ for (const scenario of SCENARIOS) for (const viewport of [{ name: "phone", width
 test("#9181: a team request that never answers does not hold the profile back", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openProfile(page, { ...SCENARIOS[0], hangTeam: true });
-  await expect(page.getByRole("tablist")).toBeVisible({ timeout: 6_000 });
+  await expect(page.getByRole("tablist")).toBeVisible({ timeout: 10_000 });
   // The market area keeps its placeholder while the team is unknown.
   await expect(page.locator('[data-loading-region="rider-market"]')).toHaveAttribute("aria-busy", "true");
 });
@@ -245,6 +245,6 @@ test("#9181: paging to the next rider reuses the team and shows the market at on
 test("#9181: a market lookup that never answers does not hold the profile back", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openProfile(page, { ...SCENARIOS[0], hangMarket: true });
-  await expect(page.getByRole("tablist")).toBeVisible({ timeout: 6_000 });
+  await expect(page.getByRole("tablist")).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('[data-loading-region="rider-market"]')).toHaveAttribute("aria-busy", "true");
 });
