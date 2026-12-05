@@ -127,6 +127,7 @@
     "luxuryHelperPlan": "Aucun plan enregistré. En équipier de luxe, il suit la suggestion.",
     "luxuryHelperPlanLocked": "Aucun plan enregistré. En équipier de luxe, il a suivi la suggestion.",
     "noFit": "Ce plan ne correspond plus à son rôle. Choisis-en un nouveau.",
+    "rideInCaptainWarning": "Il ne suivra pas les meilleurs et peut perdre du temps au général.",
     "colPlan": "Plan pour l'étape {number}",
     "colPlanRaceDay": "Plan pour la course",
     "change": "Modifier",

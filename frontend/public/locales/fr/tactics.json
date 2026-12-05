@@ -123,6 +123,7 @@
   "footer": {
     "notSavedLine": "Si tu ne fais rien, ils courent exactement ainsi"
   },
+  "rideInCaptainWarning": "Il ne suivra pas les meilleurs et peut perdre du temps au général.",
   "hero": {
     "assistant": "{count, plural, one {# coureur suit le plan de l'assistant} other {# coureurs suivent le plan de l'assistant}}"
   },

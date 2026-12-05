@@ -127,6 +127,7 @@
     "luxuryHelperPlan": "No saved plan. As luxury helper he rides the suggestion.",
     "luxuryHelperPlanLocked": "No saved plan. As luxury helper he rode the suggestion.",
     "noFit": "This plan no longer fits his role. Pick a new one.",
+    "rideInCaptainWarning": "He won't follow the best riders and can lose time in the GC.",
     "colPlan": "Plan for stage {number}",
     "colPlanRaceDay": "Plan for the race",
     "change": "Change",

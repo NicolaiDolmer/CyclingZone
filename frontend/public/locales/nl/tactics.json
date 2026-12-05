@@ -123,6 +123,7 @@
   "footer": {
     "notSavedLine": "Doe je niets, dan rijden ze precies zo"
   },
+  "rideInCaptainWarning": "Hij volgt de besten niet en kan tijd verliezen in het klassement.",
   "hero": {
     "assistant": "{count, plural, one {# renner rijdt het plan van de assistent} other {# renners rijden het plan van de assistent}}"
   },
