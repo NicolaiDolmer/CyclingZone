@@ -12,6 +12,8 @@ const config: StorybookConfig = {
     // release-metadata og SSR, som kataloget ikke skal have.
     options: { builder: { viteConfigPath: ".storybook/vite.config.ts" } },
   },
+  // Oversættelser hentes som i appen fra /locales (#9065 komponent 2).
+  staticDirs: ["../public"],
   core: { disableTelemetry: true },
 };
 
