@@ -93,8 +93,9 @@ function PushOptInOffer({ publicKey, onDone }: { publicKey: string; onDone: (out
 
 let mounted = false;
 
-export async function mountPushOptInOffer(publicKey: string, onOutcome: (outcome: OfferOutcome) => void): Promise<void> {
-  if (mounted) return;
+/** Svarer true, naar banneret monteres; false, naar et banner allerede staar (#8784: kun da taeller "offered"). */
+export async function mountPushOptInOffer(publicKey: string, onOutcome: (outcome: OfferOutcome) => void): Promise<boolean> {
+  if (mounted) return false;
   mounted = true;
   await i18n.loadNamespaces("common");
   const host = document.createElement("div");
@@ -108,4 +109,5 @@ export async function mountPushOptInOffer(publicKey: string, onOutcome: (outcome
     mounted = false;
   };
   root.render(<PushOptInOffer publicKey={publicKey} onDone={done} />);
+  return true;
 }

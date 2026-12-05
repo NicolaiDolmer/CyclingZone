@@ -145,3 +145,13 @@ export function optInOutcome(
   if (result === "error") return "error";
   return permissionAfter === "denied" ? "browser_blocked" : "browser_dismissed";
 }
+
+/**
+ * #8784 · "offered" logges kun, naar banneret faktisk blev monteret. Et ekstra
+ * bud, mens banneret allerede staar, maa ikke taelle et tilbud uden et "shown".
+ */
+export async function logOfferedIfMounted(mount: () => Promise<boolean>, logOffered: () => void): Promise<boolean> {
+  const mounted = await mount();
+  if (mounted) logOffered();
+  return mounted;
+}
