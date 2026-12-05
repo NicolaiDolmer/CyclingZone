@@ -12,6 +12,7 @@
 // "Næste træk"-nudge: race_entries.is_auto_filled=false, count===0), i stedet
 // for at udlede sit eget (potentielt forkerte) løb fra den rå races-liste.
 
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Card, FlagIcon, Skeleton } from "./ui";
@@ -24,7 +25,9 @@ import { formatCountdown } from "../lib/stageScheduleConfig.js";
 // kort, og uden countdown'en ved de kun AT det kommer, ikke hvornår de skal
 // vende tilbage (funnel-fund #3243: 12% af nye hold venter 4+ dage på deres
 // første resultat — transparens om timingen er billigere end at gætte).
-export default function TeamSelectionCtaCard({ nextRace, startAtMs = null, nowMs = null, primary = true }) {
+// keepPlaceholderSize (#9181): kortet erstattede pladsholderen nedenfor og
+// beholder dens tekstkolonne (71 px), også uden nedtælling eller med kort tekst.
+export default function TeamSelectionCtaCard({ nextRace, startAtMs = null, nowMs = null, primary = true, keepPlaceholderSize = false }) {
   const { t } = useTranslation("races");
   if (!nextRace) return null;
 
@@ -37,7 +40,7 @@ export default function TeamSelectionCtaCard({ nextRace, startAtMs = null, nowMs
         <span className="shrink-0 mt-0.5 text-cz-accent-t" aria-hidden="true">
           <FlagIcon size={20} />
         </span>
-        <div className="min-w-0">
+        <div className={`min-w-0${keepPlaceholderSize ? " min-h-[71px]" : ""}`}>
           <h2 className="font-semibold text-cz-1 text-sm">{t("discoverCta.title")}</h2>
           <p className="text-cz-3 text-xs mt-0.5">{t(bodyKey, { race: nextRace.name })}</p>
           {showCountdown && (
@@ -79,4 +82,15 @@ export function TeamSelectionCtaSkeleton() {
       <Skeleton className="shrink-0 self-start sm:self-auto h-[30px] w-32 [@media(max-width:640px),(pointer:coarse)]:h-11" />
     </Card>
   );
+}
+
+// #9181 · Én plads til pladsholder og kort. Når pladsholderen har været vist,
+// beholder det rigtige kort dens højde (samme mønster som ReservedBody), så
+// et kort uden nedtælling eller med kortere tekst ikke trækker siden op.
+// children: (keepPlaceholderSize) => <TeamSelectionCtaCard ... />.
+export function TeamSelectionCtaSlot({ pending, children }) {
+  const [placeholderShown, setPlaceholderShown] = useState(pending);
+  useEffect(() => { if (pending) setPlaceholderShown(true); }, [pending]);
+  if (pending) return <TeamSelectionCtaSkeleton />;
+  return children(placeholderShown);
 }

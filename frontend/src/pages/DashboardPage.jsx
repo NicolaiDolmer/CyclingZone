@@ -39,7 +39,7 @@ import NextActionsCard from "../components/NextActionsCard";
 // kort. Selv-hentende komponentfil (ingen props), samme isolations-princip
 // som HeroAgonyCard/TodayStagesStrip nedenfor — se komponentfilens kommentar.
 import ForumHighlightsCard from "../components/ForumHighlightsCard";
-import TeamSelectionCtaCard, { TeamSelectionCtaSkeleton } from "../components/TeamSelectionCtaCard";
+import TeamSelectionCtaCard, { TeamSelectionCtaSlot } from "../components/TeamSelectionCtaCard";
 import MyLatestResultCard from "../components/MyLatestResultCard";
 import FirstRaceCard from "../components/FirstRaceCard"; // #1140
 import { buildFirstRaceCardModel } from "../lib/firstRaceCardModel.js"; // #1140
@@ -775,23 +775,23 @@ export default function DashboardPage() {
           betingelse her for at vide hvornår kollaps-col-span skal på. */}
       {(teamSelectionSlot || seasonInfo) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-[14px] mb-4">
-          {reserveTeamSelectionCta && (
-            <div data-dashboard-card="teamSelection" className={seasonInfo ? undefined : "lg:col-span-2"}>
-              <TeamSelectionCtaSkeleton />
-            </div>
-          )}
-          {showTeamSelectionCta && (
+          {teamSelectionSlot && (
             <div data-dashboard-card="teamSelection" className={seasonInfo ? undefined : "lg:col-span-2"}>
               {/* #1681: holdudtagelse-CTA — synlig genvej direkte til det løb der
                   reelt MANGLER udtagelse (squadSelectionMissingRace, #2328).
                   #3243: startAtMs/nowMs giver kortet en ægte countdown til
-                  løbsstart. */}
-              <TeamSelectionCtaCard
-                nextRace={squadSelectionMissingRace}
-                startAtMs={squadSelectionMissingRace ? nextStageByRace[squadSelectionMissingRace.id] : null}
-                nowMs={nowMs}
-                primary={squadCtaActive}
-              />
+                  løbsstart. #9181: pladsholder og kort deler én plads. */}
+              <TeamSelectionCtaSlot pending={reserveTeamSelectionCta}>
+                {(keepPlaceholderSize) => (
+                  <TeamSelectionCtaCard
+                    nextRace={squadSelectionMissingRace}
+                    startAtMs={squadSelectionMissingRace ? nextStageByRace[squadSelectionMissingRace.id] : null}
+                    nowMs={nowMs}
+                    primary={squadCtaActive}
+                    keepPlaceholderSize={keepPlaceholderSize}
+                  />
+                )}
+              </TeamSelectionCtaSlot>
             </div>
           )}
           {seasonInfo && (
