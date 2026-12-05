@@ -1,5 +1,53 @@
 export const PATCHES = [
 {
+  "version": "7.595",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Rider profiles stay still while they load",
+        "body": "On a slow connection a rider profile could jump: the bar with the team's riders, the champion jersey and the talent mark arrived after the page was shown and pushed it down. The bar now holds its place from the start, and the profile waits a moment for the jersey and the mark. Jerseys also no longer vanish and come back when you return to the tab."
+      },
+      "da": {
+        "title": "Rytterprofiler står stille, mens de indlæses",
+        "body": "På en langsom forbindelse kunne en rytterprofil hoppe: baren med holdets ryttere, mestertrøjen og talentmærket kom efter visning og skubbede siden ned. Baren holder nu sin plads fra start, og profilen venter et øjeblik på trøjen og mærket. Trøjer forsvinder heller ikke længere og kommer igen, når du vender tilbage til fanen."
+      },
+      "refs": [
+        9181
+      ]
+    }
+  ]
+},
+{
+  "version": "7.594",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "The dashboard stays still while it loads",
+        "body": "On a slow connection the dashboard could jump: Today's stages held a space and then vanished on days without stages, and Pick your race team arrived late and pushed everything down. Your device now remembers the last answer for your team, so I only hold space for what usually shows up."
+      },
+      "da": {
+        "title": "Dashboardet står stille, mens det indlæses",
+        "body": "På en langsom forbindelse kunne dashboardet hoppe: Dagens etaper holdt plads og forsvandt så på dage uden etaper, og Udtag dit løbshold kom sent og skubbede alt ned. Din enhed husker nu det seneste svar for dit hold, så jeg kun holder plads til det, der plejer at komme."
+      },
+      "refs": [
+        9181
+      ]
+    }
+  ]
+},
+{
   "version": "7.593",
   "date": "2026-12-05",
   "changes": [
