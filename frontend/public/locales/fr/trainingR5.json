@@ -349,6 +349,9 @@
       "offTitle": "Les groupes ne sont pas encore ouverts",
       "offBody": "Planifie la semaine de chaque coureur dans Programme.",
       "loadErrorTitle": "Impossible de charger les groupes"
-    }
+    },
+    "lockedPass": "Verrouillée",
+    "takenByRace": "Prise par la course :",
+    "notMadeUp": "Non rattrapée"
   }
 }
