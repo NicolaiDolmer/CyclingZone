@@ -47,6 +47,16 @@ test("#9158: full senior squad, free junior with junior-team room -> bid allowed
   await page.screenshot({ path: evidenceShotPath(`pr-screens/9158-young-market-bid-${testInfo.project.name}.png`), fullPage: false });
 
   await expect(row.getByText(/senior-trup er fuld|senior squad is full/i)).toHaveCount(0);
-  await expect(row.getByText(/juniorhold|junior team/i).first()).toBeVisible();
-  await expect(row.getByRole("button", { name: /Afgiv bud|Place bid/ })).toBeEnabled();
+  // #9147 (TASTE-tabel): naar tabellen er smal (telefon, 1280 px med live-feed)
+  // staar hint og bud i bundarket bag ···; ellers i rækkens faste byd-blok.
+  const hintInRow = row.getByText(/juniorhold|junior team/i).first();
+  if (await hintInRow.isVisible()) {
+    await expect(row.getByRole("button", { name: /Afgiv bud|Place bid/ })).toBeEnabled();
+    return;
+  }
+  await row.getByTestId("auction-more-auction-1").click();
+  const sheet = page.getByTestId("auction-sheet");
+  await expect(sheet.getByText(/senior-trup er fuld|senior squad is full/i)).toHaveCount(0);
+  await expect(sheet.getByText(/juniorhold|junior team/i).first()).toBeVisible();
+  await expect(sheet.getByTestId("auction-sheet-bid")).toBeEnabled();
 });

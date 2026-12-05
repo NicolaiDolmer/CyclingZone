@@ -108,3 +108,43 @@ test("desktop 1280px: evne-kolonnerne staar i tabellen med forkortelse og fuldt 
 
   await page.screenshot({ path: evidenceShotPath(`pr-screens/9011-transfers-desktop-1280-${testInfo.project.name}.png`), fullPage: false });
 });
+
+// #8243 (porteret fra codex/8243-transfers-scroll, #9147 erstatter #9011): paa
+// telefon ruller siden, ikke en lodret boks om markedstabellen.
+test("390px: siden ruller til sidste markedsrække, ingen lodret boks om tabellen", async ({ page }) => {
+  const listings = Array.from({ length: 12 }, (_, index) => ({
+    ...MARKET_LISTING,
+    id: `listing-mobile-${index}`,
+    rider: { ...MARKET_RIDER, id: `rider-mobile-${index}`, lastname: `Lund ${index + 1}` },
+  }));
+  await page.route("**/api/transfers", (route) => {
+    if (route.request().method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
+    }
+    return json(route, listings);
+  });
+  await login(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/transfers?tab=market");
+
+  const table = page.locator("table[data-sortable]");
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(listings.length);
+  // Markedstabellen har ingen kolonne-chips paa telefon, saa der er ingen
+  // "Fuld tabel"-tilstand at skifte til; standardvisningen er hele kontrakten.
+  const scroll = await table.evaluate((element) => {
+    const wrapper = element.parentElement;
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    return {
+      vertical: wrapper.scrollHeight - wrapper.clientHeight,
+      overflowY: getComputedStyle(wrapper).overflowY,
+      pageWide: document.scrollingElement.scrollWidth > document.scrollingElement.clientWidth + 1,
+      pageTop: window.scrollY,
+    };
+  });
+  expect(scroll.vertical).toBe(0);
+  expect(["auto", "scroll"]).not.toContain(scroll.overflowY);
+  expect(scroll.pageWide).toBe(false);
+  expect(scroll.pageTop).toBeGreaterThan(0);
+  await expect(rows.last()).toBeInViewport();
+});

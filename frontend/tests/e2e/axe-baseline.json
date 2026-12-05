@@ -25,8 +25,7 @@
       "[\"color-contrast\",[\".hover\\\\:text-cz-sidebar-2\"]]": 1
     },
     "desktop-chromium/riders": {
-      "[\"color-contrast\",[\".hover\\\\:text-cz-sidebar-2\"]]": 1,
-      "[\"empty-table-header\",[\"thead > tr > .text-left:nth-child(4)\"]]": 1
+      "[\"color-contrast\",[\".hover\\\\:text-cz-sidebar-2\"]]": 1
     },
     "desktop-chromium/tactics": {
       "[\"color-contrast\",[\".hover\\\\:text-cz-sidebar-2\"]]": 1,
