@@ -5,7 +5,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { VIRTUALIZE_ROW_THRESHOLD, shouldVirtualize, sortingStateFor, virtualPadding } from "./tanstackTableModel.ts";
+import {
+  VIRTUALIZE_ROW_THRESHOLD,
+  ariaRowCount,
+  assertUniqueSortKeys,
+  duplicateSortKeys,
+  shouldVirtualize,
+  sortingStateFor,
+  virtualPadding,
+} from "./tanstackTableModel.ts";
+import { ABILITY_STATS } from "../../../lib/abilities.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(join(here, "TanstackDataTable.tsx"), "utf8");
@@ -87,4 +96,42 @@ test("kontrakt: slukket kontakt = som main, også på netværket og i koden (rev
   assert.match(source, /tr\[data-row-index="\$\{target\}"\]/);
   // Ingen rå usynlige tegn i kilden.
   assert.doesNotMatch(source, /\u2060/);
+});
+
+// ── #9074 tjekliste C/F/G (før tænding) ─────────────────────────────────────
+
+test("C: dublet-sortKeys findes og afvises; unikke og manglende sortKeys er fine", () => {
+  assert.deepEqual(duplicateSortKeys([{ sortKey: "a" }, { sortKey: "b" }, {}, { sortKey: undefined }]), []);
+  assert.deepEqual(duplicateSortKeys([{ sortKey: "a" }, { sortKey: "b" }, { sortKey: "a" }, { sortKey: "a" }]), ["a"]);
+  assert.throws(() => assertUniqueSortKeys([{ sortKey: "value" }, { sortKey: "value" }], "Ryttere"), /\["value"\]/);
+  assert.doesNotThrow(() => assertUniqueSortKeys([{ sortKey: "value" }, { sortKey: "rating" }]));
+  // Komponenten afviser i udvikling, før kolonnerne bruges.
+  assert.match(source, /if \(import\.meta\.env\.DEV\) assertUniqueSortKeys\(columns, label\)/);
+});
+
+test("C: rytterdatabasens kolonner har ingen dublet-sortKeys (begge grene af hver ternary tæller)", () => {
+  const keys: string[] = [];
+  for (const [, expr] of ridersPage.matchAll(/sortKey:\s*([^,\n]+),/g)) {
+    if (expr.trim() === "key") continue; // evne-kolonnerne: ABILITY_STATS nedenfor
+    keys.push(...[...expr.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+  }
+  keys.push(...ABILITY_STATS.map((s: { key: string }) => s.key));
+  assert.ok(keys.length > 20, `fandt kun ${keys.length} sortKeys — regex'en har mistet kolonnerne`);
+  assert.deepEqual(duplicateSortKeys(keys.map((sortKey) => ({ sortKey }))), []);
+});
+
+test("F: aria-rowindex og aria-rowcount sættes altid, ikke kun ved virtualisering", () => {
+  assert.equal(ariaRowCount(50, true), 51);
+  assert.equal(ariaRowCount(0, true), 2); // overskrift + tom/indlæsnings-række
+  assert.equal(ariaRowCount(0, false), 1);
+  assert.match(source, /aria-rowcount=\{ariaRowCount\(modelRows\.length, Boolean\(empty\)\)\}/);
+  assert.match(source, /<tr aria-rowindex=\{1\}>/);
+  assert.match(source, /aria-rowindex=\{index \+ 2\}/);
+  assert.doesNotMatch(source, /aria-row(index|count)=\{(measure|virtual) \?/);
+});
+
+test("G: rytterne tegnes først når flagene er læst (ingen motorskift med rækker på skærmen)", () => {
+  assert.match(ridersPage, /\.finally\(\(\) => \{\s*if \(current\) setFlagsReady\(true\);/);
+  assert.match(ridersPage, /const showRows = flagsReady && !loading && !error;/);
+  assert.match(ridersPage, /const tableEmpty = loading \|\| !flagsReady \? \(/);
 });

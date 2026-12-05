@@ -255,13 +255,22 @@ export default function RidersPage() {
   const [potentialSortOn, setPotentialSortOn] = useState(false);
   // #9074: tabellen på den fælles TanStack-DataTable bag tanstack_table_9074 (off = som i dag).
   const [tanstackOn, setTanstackOn] = useState(false);
+  // #9074 G: rækkerne tegnes først, når flagene er læst. Ellers tegner den gamle
+  // tabel rytterne og skifter så motor, når flaget kommer (synligt hop). Indtil
+  // da står tabellen i indlæsning. Klar både ved svar og ved fejl (fejl = alt off).
+  const [flagsReady, setFlagsReady] = useState(false);
   useEffect(() => {
     let current = true;
-    fetchPlayerFeatureFlags().then((flags) => {
-      if (!current) return;
-      setPotentialSortOn(flags.potential_estimate_display === true);
-      setTanstackOn(flags.tanstack_table_9074 === true);
-    });
+    fetchPlayerFeatureFlags()
+      .then((flags) => {
+        if (!current) return;
+        setPotentialSortOn(flags.potential_estimate_display === true);
+        setTanstackOn(flags.tanstack_table_9074 === true);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (current) setFlagsReady(true);
+      });
     return () => { current = false; };
   }, []);
   const [riders, setRiders] = useState([]);
@@ -801,8 +810,8 @@ export default function RidersPage() {
   ];
 
   // #8280 (P21): tabellen er altid monteret; loading/fejl/tom vises i dens tomme række.
-  const showRows = !loading && !error;
-  const tableEmpty = loading ? (
+  const showRows = flagsReady && !loading && !error;
+  const tableEmpty = loading || !flagsReady ? (
     <SkeletonLines lines={6} />
   ) : error ? (
     // #2849 bølge 2 (audit-fund): en fejlet hoved-fetch viser ErrorState med retry,

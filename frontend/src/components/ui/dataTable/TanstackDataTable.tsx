@@ -30,7 +30,7 @@ import { TableRowContext } from "../tableRowContext.js";
 import { Segmented } from "../Segmented.jsx";
 import TableTitleBar from "../TableTitleBar.tsx";
 import { useIsMobileViewport, useMediaQuery } from "../../../hooks/useMediaQuery.ts";
-import { shouldVirtualize, sortingStateFor } from "./tanstackTableModel.ts";
+import { ariaRowCount, assertUniqueSortKeys, shouldVirtualize, sortingStateFor } from "./tanstackTableModel.ts";
 import type { VirtualRowsApi } from "./VirtualRows.tsx";
 
 const VirtualRows = lazyWithRetry(() => import("./VirtualRows.tsx"));
@@ -149,6 +149,9 @@ function DesktopTable({
         }),
     [signature],
   );
+  // #9074 C: to kolonner med samme sortKey ville kun markere den første som
+  // sorteret. Kastes i udvikling (og i tests), så kolonnesættet rettes før merge.
+  if (import.meta.env.DEV) assertUniqueSortKeys(columns, label);
   const colByKey = new Map(columns.map((c) => [c.key, c]));
 
   const hiddenKey = hiddenColumns ? [...hiddenColumns].sort().join("|") : "";
@@ -278,7 +281,7 @@ function DesktopTable({
         data-row-index={index}
         data-index={measure ? index : undefined}
         ref={measure}
-        aria-rowindex={measure ? index + 2 : undefined}
+        aria-rowindex={index + 2}
         {...mergeRowProps(zones[index] as never, (rowProps ? rowProps(original, row.index) : null) as never)}
       >
         {visibleCols.map((col) => (
@@ -314,9 +317,9 @@ function DesktopTable({
           </div>
         )}
         <div className={SCROLLER} ref={scrollerRef}>
-          <table className={TABLE} aria-label={label} aria-rowcount={virtual ? modelRows.length + 1 : undefined} data-sortable>
+          <table className={TABLE} aria-label={label} aria-rowcount={ariaRowCount(modelRows.length, Boolean(empty))} data-sortable>
             <thead ref={theadRef}>
-              <tr>
+              <tr aria-rowindex={1}>
                 {headers.map((header) => {
                   const col = colByKey.get(header.column.id);
                   if (!col) return null;
@@ -354,7 +357,7 @@ function DesktopTable({
                 className="[&_:is(a,button):focus-visible]:outline-2 [&_:is(a,button):focus-visible]:outline-offset-2 [&_:is(a,button):focus-visible]:outline-cz-1"
               >
                 {modelRows.length === 0 && empty && (
-                  <tr>
+                  <tr aria-rowindex={2}>
                     <td colSpan={Math.max(1, visibleCols.length)} className="border-t border-cz-border p-4">
                       {empty}
                     </td>
