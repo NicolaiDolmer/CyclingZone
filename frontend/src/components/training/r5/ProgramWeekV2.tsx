@@ -43,7 +43,7 @@ import { PROGRAM_SLOTS, programName, programTagline, type CatalogProgram, type P
 import {
   availableKinds, PROGRAM_VIEW_STORE, buildLibrary, catalogWeekDays, copyCandidates, copyDayTargets,
   parseSubjectKey, programKeyOf, rememberedKind, riderPlan, riderWeekDays, subjectKey, weekCells, weekdayLong,
-  weekPlacement, weekPlacementFromForecast, followAgainTarget, dropDrafts, draftCellSession, isLockedPass,
+  weekPlacement, weekPlacementFromForecast, followAgainTarget, dropDrafts, isLockedPass, dayHasLockedPass, takenSessions,
   type Kind, type Library, type R5Group, type R5Rider, type Subject, type WeekCell,
   type RotationPlan, type RotationWrite, type RotationDrafts, type WeekBlock, type WeekBlockDrafts, type WeekCellWrite,
 } from "./programR5Model.ts";
@@ -253,11 +253,11 @@ export default function ProgramWeekV2({
     days: gridDays, draft: sessionDraft, weekdays, todayWeekday, raceToday, pendingToday, lockedToday, placements,
     pendingNonStarterSessions: riderForecast?.pendingNonStarterSessions, // #8678: som ProgramR5
   });
-  // #9212 (ejer 5/12, mockup A): laasen og det loebene tog vises i selve ugegitteret.
+  // #7947 (ejer 5/12, ugeblokke mockup A): laasen og det loebene tog vises i selve ugegitteret.
   // Samme kilder som feltprioriteten (WeekBlockEditor): dagens laas og placeringens/loebenes felter.
   const blockMarks: Record<string, DayBlockMarks> = weekPriority ? Object.fromEntries(weekdays.map((weekday) => [weekday, {
     lockSlot: gridDays?.[weekday]?.lockSlot ?? null,
-    taken: (placements[weekday]?.taken ?? racesFor(weekday)).flatMap((source) => draftCellSession(gridDays, sessionDraft, weekday, source) ?? []),
+    taken: takenSessions(gridDays, sessionDraft, weekday, placements[weekday]?.taken ?? racesFor(weekday)),
   }])) : {};
   const tonight = (subject?.kind === "rider"
     ? forecast?.riders?.[subject.id] ?? null
@@ -873,7 +873,7 @@ function WeekV2({
                   )}
                   {!open && (
                     <span className="flex min-w-0 items-center gap-1 text-2xs text-cz-2" data-testid="program-w1-day-summary">
-                      {blockMarks[weekday]?.lockSlot != null && (
+                      {dayHasLockedPass(cells[dayIndex] ?? [], blockMarks[weekday]?.lockSlot ?? null) && (
                         <LockIcon size={10} className="shrink-0" role="img" aria-label={tR5("programW1.lockedPass")} data-testid="program-w1-summary-lock" />
                       )}
                       <span className="min-w-0 truncate">{summary(dayIndex)}</span>
