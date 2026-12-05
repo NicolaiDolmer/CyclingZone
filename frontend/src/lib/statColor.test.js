@@ -15,7 +15,7 @@
 // en utilsigtet ændring af dem skal fanges (ejer-krav i spec §D4).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { statColor, statTextColor, statStyle, statPlateStyle, contrastRatio } from "./statColor.js";
+import { statColor, statTextColor, statStyle, statPlateStyle, contrastRatio, INK_DARK, INK_LIGHT } from "./statColor.js";
 
 // Sætter/fjerner data-theme som lib/theme.jsx gør.
 function withTheme(theme, fn) {
@@ -99,7 +99,7 @@ test("statTextColor — vælger det blæk der giver mest kontrast", () => {
       for (let v = 0; v <= 99; v += 7) {
         const bg = statColor(v, { scale: "rating" });
         const ink = statTextColor(v, { scale: "rating" });
-        const anden = ink === "#101014" ? "#f5f5fa" : "#101014";
+        const anden = ink === INK_DARK ? INK_LIGHT : INK_DARK;
         assert.ok(contrastRatio(ink, bg) >= contrastRatio(anden, bg),
           `rating ${v}: valgte det dårligste blæk`);
       }
