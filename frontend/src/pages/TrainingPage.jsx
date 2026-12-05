@@ -1814,7 +1814,10 @@ export default function TrainingPage() {
         <Button
           type="button"
           // #5932: Program-fanen har ingen egen guld-knap længere ("Put on" er et valg).
-          variant={assistantPanelOpen ? "secondary" : "primary"}
+          // Spor 9 (ejer 5/12): Program shows Train now too, but as a secondary button, so
+          // Program keeps its own single gold button (Save plan), the lock line under the
+          // header names a button that is there, and the header is the same on every tab.
+          variant={assistantPanelOpen || !showHeaderTrainingActions ? "secondary" : "primary"}
           size="sm"
           onClick={handlePrimary}
           // Kun optaget mens kørslen eller en mængde-ændring står på; ellers er
@@ -2599,10 +2602,10 @@ export default function TrainingPage() {
         // Spor 9 (ejer 5/12): on the phone the button sits small in the title row's right
         // corner too, and the row keeps the 44 px tap height on every tab, so the tabs
         // stand still. Until the roster arrives a skeleton holds the button's place (#9156).
-        // W1's Program uses no header slot.
-        actions={showHeaderTrainingActions
+        // W1's Program shows the same button as a secondary one (see the variant above).
+        actions={showHeaderTrainingActions || trainingW1
           ? (primaryButton ?? (isMobile && rosterMayRevealPrimary ? <Skeleton className="h-11 w-28" /> : null))
-          : (isMobile && trainingW1 ? null : <span ref={setProgramR5Actions} />)}
+          : <span ref={setProgramR5Actions} />}
         actionsInTitleRow={isMobile}
       />
 

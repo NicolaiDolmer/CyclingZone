@@ -1,8 +1,9 @@
 // Spor 9 (owner 5/12): the tab row stands in the same place on every tab, without an
 // empty gap. On a phone Train now sits small in the header's top right corner (as on a
 // computer), in a title row that keeps its 44 px height with or without the button,
-// and the lock line shows on every tab, Program included. Program still has no Train
-// now: one gold button per view. Measured on main: 27 px jump on desktop, 82 px on a phone.
+// and the lock line shows on every tab, Program included. On Program Train now is a
+// secondary button: one gold button per view, and the lock line names a button that is
+// there. Measured on main: 27 px jump on desktop, 82 px on a phone.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -24,7 +25,7 @@ test("the lock line does not depend on the tab", () => {
   assert.match(page, /const showTrainNowExplanation = runNowInOverview \|\| primaryAction\.kind === "run" \|\| runNowBesidePrimary;/);
 });
 
-test("Program keeps one gold button: no Train now in its header", () => {
-  assert.match(page, /actions=\{showHeaderTrainingActions\s*\n\s*\? \(primaryButton/);
-  assert.match(page, /: \(isMobile && trainingW1 \? null : <span ref=\{setProgramR5Actions\} \/>\)\}/);
+test("Program keeps one gold button: Train now is secondary there", () => {
+  assert.match(page, /variant=\{assistantPanelOpen \|\| !showHeaderTrainingActions \? "secondary" : "primary"\}/);
+  assert.match(page, /actions=\{showHeaderTrainingActions \|\| trainingW1\s*\? \(primaryButton/);
 });
