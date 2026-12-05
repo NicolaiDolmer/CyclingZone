@@ -22,11 +22,13 @@ interface VirtualRowsProps {
   estimateSize: number;
   overscan: number;
   colSpan: number;
+  /** Kolonnesættets nøgler: bredde-låsen nulstilles, når det ændres (ikke kun antallet). */
+  columnsKey: string;
   apiRef: MutableRefObject<VirtualRowsApi | null>;
   renderRow: (index: number, measure: (el: Element | null) => void) => ReactNode;
 }
 
-export default function VirtualRows({ count, getKey, scrollerRef, scrollMargin, estimateSize, overscan, colSpan, apiRef, renderRow }: VirtualRowsProps) {
+export default function VirtualRows({ count, getKey, scrollerRef, scrollMargin, estimateSize, overscan, colSpan, columnsKey, apiRef, renderRow }: VirtualRowsProps) {
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollerRef.current,
@@ -45,14 +47,18 @@ export default function VirtualRows({ count, getKey, scrollerRef, scrollMargin, 
   // Kolonnebredder: i en almindelig tabel bestemmer ALLE rækker bredden; her kun
   // de synlige. Så en kolonne ikke hopper smallere/bredere under scroll, låses
   // hver overskrift til den største bredde, den har haft (kun vokse, aldrig
-  // krympe). Nulstilles når kolonnesættet ændres, og fjernes ved afmontering.
-  const widest = useRef<{ colSpan: number; widths: number[] }>({ colSpan, widths: [] });
+  // krympe). Måles kun når de tegnede rækker eller kolonnesættet skifter.
+  // Nulstilles når kolonnesættet ændres, og fjernes ved afmontering.
+  const items = virtualizer.getVirtualItems();
+  const firstIndex = items[0]?.index ?? -1;
+  const lastIndex = items[items.length - 1]?.index ?? -1;
+  const widest = useRef<{ columnsKey: string; widths: number[] }>({ columnsKey, widths: [] });
   useLayoutEffect(() => {
     const heads = scrollerRef.current?.querySelectorAll<HTMLTableCellElement>("thead th");
     if (!heads) return;
-    if (widest.current.colSpan !== colSpan) {
+    if (widest.current.columnsKey !== columnsKey) {
       heads.forEach((th) => (th.style.minWidth = ""));
-      widest.current = { colSpan, widths: [] };
+      widest.current = { columnsKey, widths: [] };
     }
     heads.forEach((th, i) => {
       const width = th.getBoundingClientRect().width;
@@ -61,7 +67,7 @@ export default function VirtualRows({ count, getKey, scrollerRef, scrollMargin, 
         th.style.minWidth = `${width}px`;
       }
     });
-  });
+  }, [scrollerRef, columnsKey, firstIndex, lastIndex, renderRow]);
   useEffect(() => {
     const scroller = scrollerRef.current;
     return () => scroller?.querySelectorAll<HTMLTableCellElement>("thead th").forEach((th) => (th.style.minWidth = ""));
@@ -73,7 +79,6 @@ export default function VirtualRows({ count, getKey, scrollerRef, scrollMargin, 
   const rowCache = useRef<{ renderRow: VirtualRowsProps["renderRow"] | null; rows: Map<number, ReactNode> }>({ renderRow: null, rows: new Map() });
   if (rowCache.current.renderRow !== renderRow) rowCache.current = { renderRow, rows: new Map() };
 
-  const items = virtualizer.getVirtualItems();
   const previous = rowCache.current.rows;
   const visible = new Map<number, ReactNode>();
   for (const item of items) {

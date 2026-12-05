@@ -71,8 +71,10 @@ export function useAccountColumnChoice(
   prefKey: StringPrefKey,
   allKeys: readonly string[],
   legacyVisibleKey: string | null = null,
+  enabled = true,
 ): AccountColumnChoice {
-  const [stored, setStored] = useUiPref(prefKey, "");
+  // enabled = false: ingen GET /api/me/ui-prefs (flaget slukket = som main, også på netværket).
+  const [stored, setStored] = useUiPref(prefKey, "", enabled);
   const known = useUiPrefKnown(prefKey);
   const keysSignature = allKeys.join(",");
   // Læses én gang: det gamle valg er kun et startpunkt.

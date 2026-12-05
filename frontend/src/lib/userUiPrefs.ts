@@ -225,9 +225,10 @@ const appStore = createUiPrefsStore(appBackend);
  * [vaerdi, saet, gemme-status]. Vaerdien er den lokale kopi ved foerste frame og
  * serverens, saa snart den er hentet.
  */
-export function useUiPref<K extends UiPrefKey>(key: K, fallback: UiPrefValue<K>): [UiPrefValue<K>, (value: UiPrefValue<K>) => void, UiPrefSaveState] {
+/** `enabled = false` henter intet fra serveren (fx bag et slukket flag, så siden er som før på netværket). */
+export function useUiPref<K extends UiPrefKey>(key: K, fallback: UiPrefValue<K>, enabled = true): [UiPrefValue<K>, (value: UiPrefValue<K>) => void, UiPrefSaveState] {
   const snapshot = useSyncExternalStore(appStore.subscribe, appStore.getState, appStore.getState);
-  useEffect(() => { void appStore.ensureLoaded(); }, []);
+  useEffect(() => { if (enabled) void appStore.ensureLoaded(); }, [enabled]);
   const set = useCallback((value: UiPrefValue<K>) => { void appStore.set(key, value); }, [key]);
   const value = snapshot.prefs[key];
   return [typeof value === UI_PREF_SCHEMA[key] ? (value as UiPrefValue<K>) : fallback, set, snapshot.saveState[key] ?? "idle"];

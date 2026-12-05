@@ -237,16 +237,28 @@ function DesktopTable({
         const el =
           sameCell?.querySelector<HTMLElement>("a[href], button:not([disabled]), [tabindex]:not([tabindex='-1'])") ??
           row.querySelector<HTMLElement>("a[href], button:not([disabled]), [tabindex]:not([tabindex='-1'])");
-        el?.focus({ preventScroll: false });
+        el?.focus({ preventScroll: true });
         el?.scrollIntoView?.({ block: "nearest" });
+        // Den sticky overskrift dækker toppen: ryk rækken ned under den.
+        const headBottom = theadRef.current?.getBoundingClientRect().bottom;
+        const rowTop = row.getBoundingClientRect().top;
+        if (headBottom !== undefined && rowTop < headBottom) {
+          const scroller = scrollerRef.current;
+          const own = scroller && scroller.scrollHeight > scroller.clientHeight;
+          if (own) scroller.scrollTop -= headBottom - rowTop;
+          else window.scrollBy?.(0, rowTop - headBottom);
+        }
       };
       if (virtual && (event.key === "Home" || event.key === "End")) {
-        // Rækken tegnes først efter rulningen.
-        requestAnimationFrame(() => {
-          const fresh = Array.from(tbody.querySelectorAll<HTMLTableRowElement>("tr[data-row-index]"));
-          const row = event.key === "Home" ? fresh[0] : fresh[fresh.length - 1];
+        // Rækken tegnes først efter rulningen; vent på netop den (højst ~10 frames).
+        const target = event.key === "Home" ? 0 : modelRows.length - 1;
+        let tries = 0;
+        const waitForRow = () => {
+          const row = tbody.querySelector<HTMLTableRowElement>(`tr[data-row-index="${target}"]`);
           if (row) focusIn(row);
-        });
+          else if (++tries < 10) requestAnimationFrame(waitForRow);
+        };
+        requestAnimationFrame(waitForRow);
         return;
       }
       focusIn(next);
@@ -325,7 +337,7 @@ function DesktopTable({
                           className={`${SORT_BUTTON} ${col.tight === "matrix" ? "relative" : ""} ${active ? "text-cz-1" : "hover:text-cz-2"}`}
                         >
                           {col.header}
-                          <span aria-hidden="true">{"⁠"}</span>
+                          <span aria-hidden="true">{"\u2060"}</span>
                           <SortIndicator active={active} dir={sortDir} below={col.tight === "matrix"} />
                         </button>
                       ) : (
@@ -376,6 +388,7 @@ function DesktopTable({
                       estimateSize={dense ? 40 : ESTIMATED_ROW_PX}
                       overscan={VIRTUAL_OVERSCAN}
                       colSpan={visibleCols.length}
+                      columnsKey={visibleCols.map((col) => col.key).join(",")}
                       apiRef={virtualApi}
                       renderRow={renderRow}
                     />

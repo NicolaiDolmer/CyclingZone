@@ -804,16 +804,19 @@ features:
     verified: 2026-10-04
     note: Modelnøglen rider_valuation_model = v6 siden 26/9 (læst i prod 4/10; ikke on/off, derfor ikke i flag). Lønnen kører stadig v4 (rider_production_value_model).
 
+  # --- squad ---------------------------------------------------------------
   - id: tanstack-table-9074
-    area: market
+    area: squad
     title_en: Rider database on the shared TanStack table
     title_da: Rytterdatabasen på den fælles TanStack-tabel
     state: building
+    flag: tanstack_table_9074
     epic: 9074
     verified: 2026-12-05
     note: "Kontakt tanstack_table_9074 (off, beta, on), seedes off af database/2026-12-05-9074-tanstack-table-flag.sql efter merge. Fase 1: kun rytterdatabasen på computer; telefonen beholder D-047-tabellen. Ejeren flipper."
+    decision: ejer-beslutning
+    decide_by: 2027-01-05
 
-  # --- squad ---------------------------------------------------------------
   - id: contracts
     area: squad
     title_en: Contracts, renewal and expiry

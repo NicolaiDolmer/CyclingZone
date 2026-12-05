@@ -330,6 +330,7 @@ export default function RidersPage() {
     "table_hidden_columns_rider_database",
     STATS.map(s => s.key),
     "cz-riders-visible-stats",
+    tanstackOn,
   );
   const { visibleStats, toggleStat, showAll, hideAll } = tanstackOn
     ? { visibleStats: accountStats.visible, toggleStat: accountStats.toggle, showAll: accountStats.showAll, hideAll: accountStats.hideAll }

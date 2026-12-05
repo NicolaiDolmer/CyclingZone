@@ -77,3 +77,14 @@ test("kontrakt: scroll tegner kun nye rækker, og kolonnerne hopper ikke (målt 
   // Mens virtualiserings-koden hentes, tegnes ikke alle rækker.
   assert.match(source, /modelRows\.slice\(0, VIRTUAL_FALLBACK_ROWS\)/);
 });
+
+test("kontrakt: slukket kontakt = som main, også på netværket og i koden (review 5/12)", () => {
+  // Kolonnevalget på kontoen hentes kun med kontakten tændt (ingen GET /api/me/ui-prefs ellers).
+  assert.match(ridersPage, /"cz-riders-visible-stats",\s*tanstackOn,\s*\)/);
+  // Bredde-låsen nulstilles på kolonnesættet, ikke kun antallet, og måler ikke hver render.
+  assert.match(virtualRows, /\[scrollerRef, columnsKey, firstIndex, lastIndex, renderRow\]/);
+  // Home/End venter på netop den række, ikke den første tegnede.
+  assert.match(source, /tr\[data-row-index="\$\{target\}"\]/);
+  // Ingen rå usynlige tegn i kilden.
+  assert.doesNotMatch(source, /\u2060/);
+});
