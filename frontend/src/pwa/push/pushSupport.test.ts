@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import {
   OFFER_STORAGE_KEY,
   endsToday,
+  optInOutcome,
+  pushPlatform,
   pushSupportState,
   readOfferState,
   sameServerKey,
@@ -103,4 +105,30 @@ test("browserens tilladelses-dialog kaldes kun fra en knap, aldrig ved indlaesni
   const card = readFileSync(new URL("./PushNotificationsCard.tsx", import.meta.url), "utf8");
   const effect = card.slice(card.indexOf("useEffect("), card.indexOf("}, []);"));
   assert.doesNotMatch(effect, /enablePushOnThisDevice/);
+});
+
+// ── #8784 · maaling af push-tragten ──────────────────────────────────────────
+
+test("pushPlatform: iOS vinder, Android genkendes, resten er desktop", () => {
+  assert.equal(pushPlatform("Mozilla/5.0 (Linux; Android 14; Pixel 8)", false), "android");
+  assert.equal(pushPlatform("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", true), "ios");
+  assert.equal(pushPlatform("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", false), "desktop");
+});
+
+test("optInOutcome skiller browserens luk fra blokering", () => {
+  assert.equal(optInOutcome("ok", "granted"), "accepted");
+  assert.equal(optInOutcome("denied", "default"), "browser_dismissed");
+  assert.equal(optInOutcome("denied", "denied"), "browser_blocked");
+  assert.equal(optInOutcome("unsupported", "default"), "unsupported");
+  assert.equal(optInOutcome("error", "granted"), "error");
+});
+
+test("push-events staar i KNOWN_EVENTS og fyres kun fra pushTelemetry.ts", () => {
+  const known = readFileSync(new URL("../../lib/logEvent.js", import.meta.url), "utf8");
+  const telemetry = readFileSync(new URL("./pushTelemetry.ts", import.meta.url), "utf8");
+  for (const name of ["push_optin_offered", "push_optin_shown", "push_optin_answered", "push_settings_viewed", "push_turned_off"]) {
+    assert.ok(known.includes(`"${name}"`), `${name} mangler i KNOWN_EVENTS`);
+    assert.ok(telemetry.includes(`logEvent("${name}"`), `${name} fyres ikke fra pushTelemetry.ts`);
+  }
+  assert.ok(!/endpoint|p256dh|auth:/.test(telemetry.replace(/^\s*\/\/.*$/gm, "")), "telemetrien maa aldrig baere abonnementets noegler");
 });

@@ -119,3 +119,29 @@ export function shouldOfferAfterBid(ctx: OfferContext): boolean {
   if (ctx.subscribed) return false;
   return endsToday(ctx.auctionEnd, ctx.now);
 }
+
+// ── Maaling (#8784): rene hjaelpere til pushTelemetry.ts ─────────────────────
+
+export type PushPlatform = "android" | "ios" | "desktop";
+
+/** Groft enhedsniveau: nok til at se om push lever paa telefonen, intet mere. */
+export function pushPlatform(userAgent: string, isIos: boolean): PushPlatform {
+  if (isIos) return "ios";
+  if (/Android/i.test(userAgent)) return "android";
+  return "desktop";
+}
+
+/**
+ * enablePushOnThisDevice() svarer "denied" baade naar spilleren lukker
+ * browserens dialog og naar han blokerer. Tilladelsen bagefter skiller dem ad:
+ * "default" = lukket uden svar (kan spoerges igen), "denied" = blokeret.
+ */
+export function optInOutcome(
+  result: "ok" | "denied" | "unsupported" | "error",
+  permissionAfter: NotificationPermission | null,
+): "accepted" | "browser_dismissed" | "browser_blocked" | "unsupported" | "error" {
+  if (result === "ok") return "accepted";
+  if (result === "unsupported") return "unsupported";
+  if (result === "error") return "error";
+  return permissionAfter === "denied" ? "browser_blocked" : "browser_dismissed";
+}
