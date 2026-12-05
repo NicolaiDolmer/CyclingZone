@@ -52,7 +52,7 @@ import { readTour } from "../lib/onboardingTour.js";
 import { useSortState, sortRows } from "../lib/useTableSort.js";
 import {
   PageHeader, Card, Button, Select, Checkbox,
-  PageLoader, EmptyState, Skeleton, SkeletonLines, ChevronDownIcon, TeamIcon,
+  PageLoader, EmptyState, ErrorState, Skeleton, SkeletonLines, ChevronDownIcon, TeamIcon,
   ArrowUpIcon, ArrowDownIcon, StarIcon, ChevronRightIcon, PlayIcon,
   Tabs, TabList, Tab, TabPanel, Modal,
 } from "../components/ui";
@@ -2580,6 +2580,20 @@ export default function TrainingPage() {
       <div className="mx-auto max-w-[1600px]">
         <PageHeader title={t("title")} />
         <PageLoader />
+      </div>
+    );
+  }
+
+  // Spor 9 (5/12): the first read failed. Say so, instead of "training is paused".
+  if (training.loadError) {
+    return (
+      <div className="mx-auto max-w-[1600px]">
+        <PageHeader title={t("title")} />
+        <ErrorState
+          title={t("pageLoadError")}
+          description={t("pageLoadErrorBody")}
+          action={<Button variant="secondary" size="sm" onClick={() => training.refresh()}>{t("dailyReceipt.retry")}</Button>}
+        />
       </div>
     );
   }

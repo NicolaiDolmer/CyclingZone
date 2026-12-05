@@ -513,6 +513,7 @@
       }
     },
     "development": {
+      "loadError": "Development could not load right now.",
       "empty": "No recorded development yet. The curve builds as the rider trains and seasons pass.",
       "loading": "Loading development...",
       "chart": {
