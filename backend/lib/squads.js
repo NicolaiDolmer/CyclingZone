@@ -94,6 +94,19 @@ export function seniorSquadPatch() {
 }
 
 /**
+ * #9158: patch for a rider who joins a youth squad. Both squad fields are set
+ * together, as YOUTH_RULES requires: a youth-squad rider with
+ * is_academy=false is the orphan state #6920 removed.
+ *
+ * @param {"u23"|"junior"} squad
+ * @returns {{squad:string, is_academy:boolean}}
+ */
+export function youthSquadPatch(squad) {
+  if (!isYouthSquad(squad)) throw new Error(`youthSquadPatch: not a youth squad: ${squad}`);
+  return { squad, is_academy: true };
+}
+
+/**
  * Truppen en rytter hører til ud fra sin SÆSONALDER (ikke wall-clock alder).
  *
  * junior ≤ 18 · u23 19-22 · senior ≥ 23.

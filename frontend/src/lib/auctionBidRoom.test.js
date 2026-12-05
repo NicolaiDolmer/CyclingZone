@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeBidRoom, SENIOR_CAP } from "./auctionBidRoom.js";
+import { computeBidRoom, holdsSeniorSeat, SENIOR_CAP } from "./auctionBidRoom.js";
 import { SQUAD_CAPS } from "./squadCaps.ts";
 
 // Sæson-referenceår + fødselsdatoer der giver en entydig ungdomstrup.
@@ -65,4 +65,80 @@ test("null counts / ukendt sæson behandles som ikke-fuld -> ikke blokeret", () 
   const noSeason = computeBidRoom({ isYouth: true, seniorCount: SENIOR_CAP, academySquadCounts: { u23: SQUAD_CAPS.u23, junior: SQUAD_CAPS.junior }, birthdate: U23_BIRTHDATE });
   assert.equal(noSeason.blocked, false);
   assert.equal(noSeason.academySquad, null);
+});
+
+// #9158: a young rider on the normal market follows the youth-auction rule.
+const market = (extra) => computeBidRoom({ isYouth: false, seasonYear: SEASON_YEAR, ...extra });
+
+test("#9158: normal-market junior is not blocked by a full senior squad when his junior team has room", () => {
+  const r = market({ seniorCount: SENIOR_CAP, academySquadCounts: { u23: 0, junior: 7 }, birthdate: JUNIOR_BIRTHDATE });
+  assert.equal(r.blocked, false);
+  assert.equal(r.destination, "academy");
+  assert.equal(r.academySquad, "junior");
+});
+
+test("#9158: normal-market U23 rider is blocked only when U23 and senior are both full", () => {
+  const r = market({ seniorCount: SENIOR_CAP, academySquadCounts: { u23: SQUAD_CAPS.u23, junior: 0 }, birthdate: U23_BIRTHDATE });
+  assert.equal(r.blocked, true);
+  assert.equal(r.reason, "both_full");
+  assert.equal(r.academySquad, "u23");
+});
+
+test("#9158: normal-market young rider with senior room lands on senior", () => {
+  const r = market({ seniorCount: 20, academySquadCounts: { u23: 0, junior: 0 }, birthdate: JUNIOR_BIRTHDATE });
+  assert.equal(r.blocked, false);
+  assert.equal(r.destination, "senior");
+});
+
+test("#9158: normal-market rider aged 23+ still needs a senior place", () => {
+  const r = market({ seniorCount: SENIOR_CAP, academySquadCounts: { u23: 0, junior: 0 }, birthdate: "2004-05-01" });
+  assert.equal(r.blocked, true);
+  assert.equal(r.reason, "senior_full");
+});
+
+test("#9158: normal-market rider with unknown age gets no youth guess", () => {
+  const r = market({ seniorCount: SENIOR_CAP, academySquadCounts: { u23: 0, junior: 0 }, birthdate: null });
+  assert.equal(r.blocked, true);
+  assert.equal(r.reason, "senior_full");
+});
+
+test("#9158: leads count toward the senior squad, so 23 owned + 7 leads sends a young rider to his youth squad", () => {
+  const room = computeBidRoom({ isYouth: false, seniorCount: 23, seniorLeads: 7, academySquadCounts: { u23: 17, junior: 7 }, birthdate: "2009-05-01", seasonYear: 2026 });
+  assert.equal(room.blocked, false);
+  assert.equal(room.destination, "academy");
+  assert.equal(room.academySquad, "junior");
+});
+
+test("#9158: a defending bid does not count its own lead twice", () => {
+  const room = computeBidRoom({ isYouth: false, seniorCount: 23, seniorLeads: 7, leadsThis: true, academySquadCounts: { u23: 0, junior: 0 }, birthdate: "2009-05-01", seasonYear: 2026 });
+  assert.equal(room.destination, "senior");
+});
+
+test("#9158: a rider aged 23+ is blocked when owned + leads fill senior", () => {
+  const room = computeBidRoom({ isYouth: false, seniorCount: 23, seniorLeads: 7, birthdate: "2000-05-01", seasonYear: 2026 });
+  assert.deepEqual(room, { blocked: true, reason: "senior_full" });
+});
+
+test("#9158: only leads holding a senior seat count toward senior", () => {
+  assert.equal(holdsSeniorSeat({ is_youth: false, reservation_squad: "senior" }), true);
+  assert.equal(holdsSeniorSeat({ is_youth: false, reservation_squad: "junior" }), false);
+  assert.equal(holdsSeniorSeat({ is_youth: true, reservation_squad: "u23" }), false);
+  assert.equal(holdsSeniorSeat({ is_youth: false, reservation_squad: null }), true);
+  assert.equal(holdsSeniorSeat({ is_youth: true, reservation_squad: null }), false);
+  const leads = [
+    ...Array(6).fill({ is_youth: false, reservation_squad: "senior" }),
+    ...Array(3).fill({ is_youth: false, reservation_squad: "junior" }),
+  ];
+  // 23 owned + 6 senior leads = 29: a rider aged 23+ still fits.
+  const room = computeBidRoom({ isYouth: false, seniorCount: 23, seniorLeads: leads.filter(holdsSeniorSeat).length, birthdate: "2000-05-01", seasonYear: 2026 });
+  assert.deepEqual(room, { blocked: false });
+});
+
+test("#9158: a defending bid keeps the stored reservation as destination", () => {
+  // Lead holds a junior seat; a senior left (29 senior) but the rider still lands in junior.
+  const kept = computeBidRoom({ isYouth: false, seniorCount: 29, leadsThis: false, birthdate: "2010-05-01", seasonYear: 2026, heldSquad: "junior" });
+  assert.deepEqual(kept, { blocked: false, destination: "academy", academySquad: "junior", academyMax: SQUAD_CAPS.junior });
+  const senior = computeBidRoom({ isYouth: false, seniorCount: 29, seniorLeads: 1, leadsThis: true, birthdate: "2010-05-01", seasonYear: 2026, heldSquad: "senior" });
+  assert.equal(senior.destination, "senior");
+  assert.equal(senior.blocked, false);
 });
