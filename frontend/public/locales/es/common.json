@@ -201,7 +201,7 @@
   "networkError": "No se puede conectar con el servidor ahora mismo. Comprueba tu conexión e inténtalo de nuevo.",
   "push": {
     "title": "Notificaciones push",
-    "subtitle": "Solo te aviso cuando importa. Nunca entre las 22:00 y las 08:00, y como máximo 6 al día.",
+    "subtitle": "Por ejemplo, cuando superan tu puja al final de una subasta o recibes una oferta de traspaso. Nada entre las 22:00 y las 08:00, como máximo 6 al día.",
     "enable": "Activar push",
     "disable": "Desactivar en este dispositivo",
     "statusOn": "Activadas en este dispositivo",

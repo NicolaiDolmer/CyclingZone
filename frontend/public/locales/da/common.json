@@ -201,7 +201,7 @@
   "networkError": "Kan ikke nå serveren lige nu. Tjek din forbindelse og prøv igen.",
   "push": {
     "title": "Push-notifikationer",
-    "subtitle": "Jeg giver kun besked, når det betyder noget. Aldrig mellem 22 og 08, og højst 6 om dagen.",
+    "subtitle": "Fx når du bliver overbudt sidst i en auktion eller får et transfertilbud. Intet mellem 22 og 08, højst 6 om dagen.",
     "enable": "Slå push til",
     "disable": "Slå fra på denne enhed",
     "statusOn": "Slået til på denne enhed",

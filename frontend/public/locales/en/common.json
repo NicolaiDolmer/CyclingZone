@@ -201,7 +201,7 @@
   "networkError": "Can't reach the server right now. Check your connection and try again.",
   "push": {
     "title": "Push notifications",
-    "subtitle": "I only ping you when it matters. Never between 22:00 and 08:00, and at most 6 a day.",
+    "subtitle": "For example when you're outbid at the end of an auction or get a transfer offer. Nothing between 22:00 and 08:00, at most 6 a day.",
     "enable": "Turn on push",
     "disable": "Turn off on this device",
     "statusOn": "On for this device",
