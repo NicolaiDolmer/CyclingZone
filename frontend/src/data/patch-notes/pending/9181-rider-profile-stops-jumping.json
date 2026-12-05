@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Rider profiles stay still while they load",
+        "body": "On a slow connection a rider profile could jump: the bar with the team's riders, the champion jersey and the talent mark arrived after the page was shown and pushed it down. The bar now holds its place from the start, and the profile waits a moment for the jersey and the mark. Jerseys also no longer vanish and come back when you return to the tab."
+      },
+      "da": {
+        "title": "Rytterprofiler står stille, mens de indlæses",
+        "body": "På en langsom forbindelse kunne en rytterprofil hoppe: baren med holdets ryttere, mestertrøjen og talentmærket kom efter visning og skubbede siden ned. Baren holder nu sin plads fra start, og profilen venter et øjeblik på trøjen og mærket. Trøjer forsvinder heller ikke længere og kommer igen, når du vender tilbage til fanen."
+      },
+      "refs": [
+        9181
+      ]
+    }
+  ]
+}
