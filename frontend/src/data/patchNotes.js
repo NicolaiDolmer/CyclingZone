@@ -1,5 +1,53 @@
 export const PATCHES = [
 {
+  "version": "7.600",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "The bid panel on a rider profile no longer pushes the page down",
+        "body": "On a rider with a live auction, the bid panel arrived about 2 seconds after the profile and pushed the tabs and abilities down. The bid panel and the buttons under a rider now appear together with the profile, on every rider."
+      },
+      "da": {
+        "title": "Budpanelet på en rytterprofil skubber ikke længere siden ned",
+        "body": "På en rytter på auktion kom budpanelet omkring 2 sekunder efter profilen og skubbede fanerne og evnerne ned. Budpanelet og knapperne under en rytter vises nu sammen med profilen, på alle ryttere."
+      },
+      "refs": [
+        9181
+      ]
+    }
+  ]
+},
+{
+  "version": "7.599",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Numbers on coloured plates are easier to read",
+        "body": "The numbers on the coloured ability and form plates are now pure black or pure white, instead of near-black and near-white. The plate colours are the same. On the mid-green plates the numbers were slightly too faint, and now every plate meets the contrast standard for normal text."
+      },
+      "da": {
+        "title": "Tal på farvede plader er lettere at læse",
+        "body": "Tallene på de farvede evne- og formplader står nu i rent sort eller rent hvidt i stedet for næsten-sort og næsten-hvidt. Pladernes farver er de samme. På de mellemgrønne plader var tallene lidt for svage, og nu lever alle plader op til kontrastkravet for normal tekst."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
   "version": "7.598",
   "date": "2026-12-05",
   "changes": [
