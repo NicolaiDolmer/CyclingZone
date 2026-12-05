@@ -24,7 +24,18 @@ const withTheme: Decorator = (Story, context) => {
 const withAppContext: Decorator = (Story, context) => {
   const locale = context.globals.locale === "da" ? "da" : "en";
   useEffect(() => {
-    if (i18n.language !== locale) void i18n.changeLanguage(locale);
+    // Som main.jsx: sproget skiftes først efter `initialized` (src/i18n/index.js:
+    // "Kald ALDRIG changeLanguage før `initialized` er udsendt"), ellers kan en
+    // ventende dansk init overskrive værktøjslinjens valg.
+    const apply = () => {
+      if (i18n.language !== locale) void i18n.changeLanguage(locale);
+    };
+    if (i18n.isInitialized) {
+      apply();
+      return undefined;
+    }
+    i18n.on("initialized", apply);
+    return () => i18n.off("initialized", apply);
   }, [locale]);
   return (
     <I18nextProvider i18n={i18n}>
