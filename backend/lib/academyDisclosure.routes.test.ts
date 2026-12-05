@@ -25,7 +25,6 @@ function route(method: string, path: string, extra: Record<string, unknown> = {}
     loadScoutState: async () => ({ state: { maxLevel: 3, levels: {} } }),
     loadScout: async () => ({}), getActiveSeasonNumber: async () => 4,
     // #3854 A2: kontakten slukket → holdets stærkeste for alle ryttere.
-    loadReportScout: async () => ({}),
     loadReportScoutsForRiders: async () => ({ fallback: {}, scoutFor: () => ({}) }),
     fetchAllRowsChunkedIn: async (_ids: any, query: any) => (await query([])).data,
     isAcademyKnowledgeEnabled: async () => true,
