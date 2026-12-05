@@ -1,5 +1,127 @@
 export const PATCHES = [
 {
+  "version": "7.601",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training shows an error when loading fails",
+        "body": "If Daily training, the Groups tab or a rider's Development tab could not load, the page showed wrong text, such as \"currently paused\" or \"not open yet\". It now shows an error with a Try again button."
+      },
+      "da": {
+        "title": "Træning viser en fejl, når indlæsning fejler",
+        "body": "Kunne Daglig træning, Grupper-fanen eller en rytters Udvikling-fane ikke hentes, viste siden forkert tekst, fx at træningen var sat på pause, eller at grupperne ikke var åbnet endnu. Nu vises en fejl med en Prøv igen-knap."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.600",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "The bid panel on a rider profile no longer pushes the page down",
+        "body": "On a rider with a live auction, the bid panel arrived about 2 seconds after the profile and pushed the tabs and abilities down. The bid panel and the buttons under a rider now appear together with the profile, on every rider."
+      },
+      "da": {
+        "title": "Budpanelet på en rytterprofil skubber ikke længere siden ned",
+        "body": "På en rytter på auktion kom budpanelet omkring 2 sekunder efter profilen og skubbede fanerne og evnerne ned. Budpanelet og knapperne under en rytter vises nu sammen med profilen, på alle ryttere."
+      },
+      "refs": [
+        9181
+      ]
+    }
+  ]
+},
+{
+  "version": "7.599",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Numbers on coloured plates are easier to read",
+        "body": "The numbers on the coloured ability and form plates are now pure black or pure white, instead of near-black and near-white. The plate colours are the same. On the mid-green plates the numbers were slightly too faint, and now every plate meets the contrast standard for normal text."
+      },
+      "da": {
+        "title": "Tal på farvede plader er lettere at læse",
+        "body": "Tallene på de farvede evne- og formplader står nu i rent sort eller rent hvidt i stedet for næsten-sort og næsten-hvidt. Pladernes farver er de samme. På de mellemgrønne plader var tallene lidt for svage, og nu lever alle plader op til kontrastkravet for normal tekst."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.598",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Less text next to your bid",
+        "body": "The bid field on Auctions and on the rider profile no longer says which team the rider joins. Where the rider ends up has not changed."
+      },
+      "da": {
+        "title": "Mindre tekst ved dit bud",
+        "body": "Budfeltet på Auktioner og på rytterprofilen siger ikke længere, hvilket hold rytteren kommer på. Hvor rytteren havner, er uændret."
+      },
+      "refs": [
+        9193
+      ]
+    }
+  ]
+},
+{
+  "version": "7.597",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "scout_per_staff_3854",
+      "topic": "Scouting",
+      "area": "academy",
+      "en": {
+        "title": "Every scout runs his own jobs",
+        "body": "Each scout you employ now has his own slots: one job at a time, or two once his rating reaches about 80. A new job goes to your strongest scout with a free slot, and the Scouting page shows who runs what. A look counts at the level of the scout who made it. Your own riders are always judged by your strongest scout."
+      },
+      "da": {
+        "title": "Hver spejder kører sine egne opgaver",
+        "body": "Hver spejder du har ansat har nu sine egne pladser: én opgave ad gangen, eller to når hans rating når omkring 80. En ny opgave går til din stærkeste spejder med en ledig plads, og Scouting-siden viser, hvem der kører hvad. Et kig tæller på niveauet hos den spejder, der lavede det. Dine egne ryttere vurderes altid af din stærkeste spejder."
+      },
+      "refs": [
+        3854,
+        9148
+      ]
+    }
+  ]
+},
+{
   "version": "7.596",
   "date": "2026-12-05",
   "changes": [

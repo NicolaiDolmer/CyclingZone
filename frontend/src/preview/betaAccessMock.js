@@ -127,6 +127,8 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "sentence_case_8725", // #8725 (off; ?sentenceCase=on paa preview)
   "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, on; ?trainingW1=0 slukker)
   "player_ideas_6923", // #6923 spillernes roadmap-idéer (off; ?playerIdeas=1 viser dem)
+  "tanstack_table_9074", // #9074 rytterdatabasen paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
+  "scout_per_staff_3854", // #3854 patch note 7.597 (binaert, on som i prod)
 ];
 
 // Spor 9 (5/12): trænings-, udviklings- og akademikontakter, der er on i prod, men ikke står på
@@ -137,10 +139,11 @@ export const TRAINING_PROD_ON_KEYS = [
   "training_week_forecast", "development_v2_aging_enabled", "potential_single_number", "training_rotation",
   "training_week_priority", "training_day_override_8592", "ability_cap_per_date_enabled", "training_decision_card",
   "condition_v2_race_date_training_day", "training_train_now_instant", "training_effort_levels",
+  "scout_per_staff_3854",
 ];
 
 // Spejler PLAYER_VISIBLE_BINARY_FLAG_KEYS i backenden: "beta" er off.
-const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_page_r5", "training_effort_levels", "training_w1_v2"];
+const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_page_r5", "training_effort_levels", "training_w1_v2", "scout_per_staff_3854"];
 
 // #5319: træningskatalog v3 er ON på preview (som i prod siden 11/2026); ?catalogV3=off
 // viser vælgerne uden de nye sessioner. Huskes i localStorage
@@ -262,6 +265,19 @@ export function previewPlayerIdeasEnabled() {
   }
 }
 
+// #9074: rytterdatabasen paa den faelles TanStack-tabel. OFF paa preview (som i prod);
+// ?tanstackTable=1 taender den og huskes i localStorage, ?tanstackTable=0 slukker.
+export function previewTanstackTableEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("tanstackTable");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_tanstack_table", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_tanstack_table", "0");
+    return localStorage.getItem("cz_mock_tanstack_table") === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function previewTrainingW1Enabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("trainingW1");
@@ -291,6 +307,7 @@ function playerFlags() {
     if (key === "sentence_case_8725") return [key, previewSentenceCaseEnabled()];
     if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
     if (key === "player_ideas_6923") return [key, previewPlayerIdeasEnabled()];
+    if (key === "tanstack_table_9074") return [key, previewTanstackTableEnabled()];
     // #8540: XP-kontakten er on som i prod; ?xp=0 slukker den og XP-linjerne paa preview.
     if (key === "development_xp_model") return [key, previewXpLinesActive()];
     if (TRAINING_PROD_ON_KEYS.includes(key)) return [key, true];
