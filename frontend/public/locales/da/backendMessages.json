@@ -717,6 +717,10 @@
       "title": "Dit hold stillede ikke op",
       "message": "Dit hold stillede ikke op i {race}: færre end {min} raske ryttere ved start."
     },
+    "raceCancelledNoField": {
+      "title": "Løb aflyst",
+      "message": "{race} blev aflyst: intet hold havde nok raske ryttere ved start. Dine ryttere træner som normalt i stedet."
+    },
     "autoBidStopped": {
       "title": "Dit autobud er stoppet",
       "message": "Dit autobud på {riderName} stoppede pga. utilstrækkelig balance. Sørg for at have penge på kontoen for at byde igen."

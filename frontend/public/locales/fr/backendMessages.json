@@ -717,6 +717,10 @@
       "title": "Ton équipe n'a pas pris le départ",
       "message": "Ton équipe n'a pas pris le départ de {race} : moins de {min} coureurs aptes au départ."
     },
+    "raceCancelledNoField": {
+      "title": "Course annulée",
+      "message": "{race} a été annulée : aucune équipe n'avait assez de coureurs aptes au départ. Tes coureurs s'entraînent normalement à la place."
+    },
     "autoBidStopped": {
       "title": "Ton enchère automatique s'est arrêtée",
       "message": "Ton enchère automatique sur {riderName} s'est arrêtée à cause d'un solde insuffisant. Assure-toi d'avoir des fonds sur ton compte pour enchérir à nouveau."

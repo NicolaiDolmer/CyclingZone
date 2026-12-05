@@ -717,6 +717,10 @@
       "title": "Je team is niet gestart",
       "message": "Je team is niet gestart in {race}: minder dan {min} fitte renners aan de start."
     },
+    "raceCancelledNoField": {
+      "title": "Koers geannuleerd",
+      "message": "{race} is geannuleerd: geen enkel team had genoeg fitte renners aan de start. Je renners trainen in plaats daarvan gewoon."
+    },
     "autoBidStopped": {
       "title": "Je automatische bod is gestopt",
       "message": "Je automatische bod op {riderName} is gestopt door onvoldoende saldo. Zorg dat er geld op je rekening staat om weer te bieden."
