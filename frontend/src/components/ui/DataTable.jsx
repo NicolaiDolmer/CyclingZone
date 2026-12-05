@@ -813,7 +813,7 @@ function withBreakHints(value) {
 // eller et bredt beløb tabellen ud over 375px, og desktopens scroller ville
 // snige sig tilbage ad bagvejen. `min-w-0` er nødvendig, fordi flex-børn ellers
 // har `min-width: auto` og nægter at krympe under deres indhold.
-function renderStickyCell(col, row, i, foldCols, wrap = false) {
+export function renderStickyCell(col, row, i, foldCols, wrap = false) {
   // `renderShort` (#5383): mobilens KORTE navneform. Ejeren valgte den 18/9
   // (#5350, bygget i #5397 som `riderShortName`) — "A. Pedersen" paa EEN linje
   // frem for "Ada / Pedersen" paa to. Den er opt-in pr. kolonne og ikke
