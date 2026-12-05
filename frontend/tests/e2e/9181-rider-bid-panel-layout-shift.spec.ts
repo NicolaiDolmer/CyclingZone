@@ -247,7 +247,9 @@ test("#9213: a bid on the profile reads the team again, so the free balance is f
   });
   await openProfile(page, {
     ...SCENARIOS[0],
-    routes: (p) => p.route("**/api/auctions/auction-1/bid", (route) => json(route, { success: true, bid_placed: true, new_price: 55000, warnings: [] })),
+    routes: async (p) => {
+      await p.route("**/api/auctions/auction-1/bid", (route) => json(route, { success: true, bid_placed: true, new_price: 55000, warnings: [] }));
+    },
   });
   const market = page.locator('[data-loading-region="rider-market"]');
   await expect(market.getByText(BID_FORM).first()).toBeVisible({ timeout: 15_000 });

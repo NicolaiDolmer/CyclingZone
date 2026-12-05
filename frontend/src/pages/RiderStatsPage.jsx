@@ -1595,7 +1595,10 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     // for ryttere uden backfill) aldrig brækker rytter-siden — preview vises bare ikke.
     // Stale-guard (review-fund): hurtig prev/next må ikke lade forrige rytters
     // sene svar overskrive rider/seasonRows for den nye.
-    const fetchId = id;
+    // #9213: ét token pr. kald, ikke rytter-id'et. loadRider kører igen for
+    // SAMME rytter, når fx omdømme-flaget kommer; det ældre kald (uden
+    // omdømme-events) må ikke lande sidst og overskrive det nyere.
+    const fetchId = {};
     riderFetchIdRef.current = fetchId;
     const safe = async (q) => { try { return await q; } catch { return { data: null }; } };
     const reputationEventsQuery = reputationOn
@@ -1678,7 +1681,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     // Fyrer én gang pr. profil-mount (useEffect [id]) — ikke pr. re-render.
     if (riderRes.data?.id) {
       const h = await authHeaders();
-      if (h) apiFetch(`${API}/api/riders/${fetchId}/view`, { method: "POST", headers: h }).catch(() => {});
+      if (h) apiFetch(`${API}/api/riders/${id}/view`, { method: "POST", headers: h }).catch(() => {});
     }
   }, [id, fetchActiveAuctionRow, loadActiveAuctionFull, loadTransferListing, reputationOn]);
 
