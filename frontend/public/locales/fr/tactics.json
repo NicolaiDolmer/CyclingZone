@@ -124,6 +124,7 @@
     "notSavedLine": "Si tu ne fais rien, ils courent exactement ainsi"
   },
   "hero": {
+    "lockWarning": "Aucun plan enregistré et aucun capitaine",
     "assistant": "{count, plural, one {# coureur suit le plan de l'assistant} other {# coureurs suivent le plan de l'assistant}}"
   },
   "mobile": {

@@ -124,6 +124,7 @@
     "notSavedLine": "If you do nothing, they ride exactly this"
   },
   "hero": {
+    "lockWarning": "No saved plan and no captain",
     "assistant": "{count, plural, one {# rider rides the assistant's plan} other {# riders ride the assistant's plan}}"
   },
   "mobile": {

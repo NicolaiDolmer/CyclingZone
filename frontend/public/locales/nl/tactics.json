@@ -124,6 +124,7 @@
     "notSavedLine": "Doe je niets, dan rijden ze precies zo"
   },
   "hero": {
+    "lockWarning": "Geen opgeslagen plan en geen kopman",
     "assistant": "{count, plural, one {# renner rijdt het plan van de assistent} other {# renners rijden het plan van de assistent}}"
   },
   "mobile": {

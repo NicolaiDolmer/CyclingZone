@@ -50,6 +50,8 @@
     "lockedInBids": "{value} CZ$ locked in bids"
   },
   "nextActions": {
+    "lockWarningStage": "{race}, stage {stage}: no saved plan and no captain. Locks in {minutes, plural, one {# minute} other {# minutes}}",
+    "lockWarningOneDay": "{race}: no saved plan and no captain. Locks in {minutes, plural, one {# minute} other {# minutes}}",
     "title": "Next move",
     "loading": "Checking what needs you…",
     "allClear": "You're all caught up. Nothing needs your action right now.",

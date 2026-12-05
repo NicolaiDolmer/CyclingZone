@@ -124,6 +124,7 @@
     "notSavedLine": "Gør du intet, kører de præcis sådan her"
   },
   "hero": {
+    "lockWarning": "Ingen gemt plan og ingen kaptajn",
     "assistant": "{count, plural, one {# rytter kører assistentens plan} other {# ryttere kører assistentens plan}}"
   },
   "mobile": {
