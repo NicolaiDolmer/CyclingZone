@@ -220,9 +220,9 @@ function MobileSortControl({ sort, sortDir, onSort, statCols, t, reputationOn, p
 // tabellen kender kolonnevælgerens skjulte kolonner (columnVisibility). Motoren
 // hentes kun, når flaget er tændt, så flag-off koster ingen bytes. Indtil den er
 // hentet, tegnes den gamle tabel med samme kolonner, så intet blinker.
-const TanstackDataTable = lazyWithRetry(() =>
-  import("../components/ui/dataTable/TanstackDataTable.tsx").then((m) => ({ default: m.TanstackDataTable })),
-);
+const loadTanstackDataTable = () =>
+  import("../components/ui/dataTable/TanstackDataTable.tsx").then((m) => ({ default: m.TanstackDataTable }));
+const TanstackDataTable = lazyWithRetry(loadTanstackDataTable);
 /** @param {{ tanstack: boolean, hiddenColumns: Set<string> } & Record<string, any>} props */
 function RidersTable({ tanstack, hiddenColumns, ...props }) {
   /** @type {any} */
@@ -266,6 +266,10 @@ export default function RidersPage() {
         if (!current) return;
         setPotentialSortOn(flags.potential_estimate_display === true);
         setTanstackOn(flags.tanstack_table_9074 === true);
+        // Tændt: motoren hentes, før rækkerne vises, så Suspense-fallback'en
+        // (den gamle tabel) ikke når at tegne rytterne først.
+        if (flags.tanstack_table_9074 === true) return loadTanstackDataTable();
+        return undefined;
       })
       .catch(() => {})
       .finally(() => {

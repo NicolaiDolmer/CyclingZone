@@ -73,7 +73,11 @@ test("rytterdatabasen vælger motoren på tanstack_table_9074 og gemmer kolonnev
   assert.match(ridersPage, /useAccountColumnChoice\(\s*"table_hidden_columns_rider_database"/);
   assert.match(ridersPage, /if \(!tanstack\) return <DataTable \{\.\.\.tableProps\} \/>;/);
   // Motoren hentes kun bag flaget (flag-off koster ingen bytes).
-  assert.match(ridersPage, /lazyWithRetry\(\(\) =>\s*import\("\.\.\/components\/ui\/dataTable\/TanstackDataTable\.tsx"\)/);
+  assert.match(ridersPage, /const loadTanstackDataTable = \(\) =>\s*import\("\.\.\/components\/ui\/dataTable\/TanstackDataTable\.tsx"\)/);
+  assert.match(ridersPage, /lazyWithRetry\(loadTanstackDataTable\)/);
+  // Eneste andet kald (preload) sker kun, når flaget er tændt.
+  assert.equal(ridersPage.match(/loadTanstackDataTable\(\)/g)?.length, 1);
+  assert.match(ridersPage, /if \(flags\.tanstack_table_9074 === true\) return loadTanstackDataTable\(\);/);
 });
 
 const virtualRows = readFileSync(join(here, "VirtualRows.tsx"), "utf8");
@@ -134,4 +138,6 @@ test("G: rytterne tegnes først når flagene er læst (ingen motorskift med ræk
   assert.match(ridersPage, /\.finally\(\(\) => \{\s*if \(current\) setFlagsReady\(true\);/);
   assert.match(ridersPage, /const showRows = flagsReady && !loading && !error;/);
   assert.match(ridersPage, /const tableEmpty = loading \|\| !flagsReady \? \(/);
+  // Tændt: motoren er hentet, før flagsReady, så fallback'en (gammel tabel) ikke tegner rytterne.
+  assert.match(ridersPage, /return loadTanstackDataTable\(\);[\s\S]*?\.finally\(\(\) => \{\s*if \(current\) setFlagsReady\(true\);/);
 });
