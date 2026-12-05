@@ -498,6 +498,11 @@ const WHITELIST_ZERO_IMPRESSION_EVENTS = new Set([
   "feature_board_consequences_panel_viewed",
   // academy_intake_pull (#5369) fjernet 22/10: eventet flyder nu (impressions i
   // 30-dages-vinduet), så forward-guarden flagede entryen som stale.
+  // auctions_feed_item_clicked (#9147/#9174): måler klik-FORSØG på Live bud-
+  // punkter, der ikke er links. 0 klik er et gyldigt måleresultat (ingen vil
+  // klikke), ikke et dødt event. Udløb: ejerens beslutning 18/12 i #9174 —
+  // fjern entryen sammen med eventet, eller når punkterne bliver links.
+  "auctions_feed_item_clicked",
 ]);
 
 // Detector D: prod-tabeller vi accepterer uden CREATE TABLE i repo

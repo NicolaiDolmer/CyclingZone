@@ -47,6 +47,11 @@ import {
 //   mobileLead,   // #9065: smal kolonne FORAN navnet på mobil (nationens flag)
 //   mobilePinned, // #9065: altid synlig efter navnet på mobil (alder, status); ingen chip
 //   mobileOrder,  // #9065: orden på mobil (lavest først) uden at ændre desktop
+//   mobileOnly,   // #9011: kolonnen findes kun ≤640px (fx Rating + Potentiale i én kolonne)
+//   desktopOnly,  // #9011: kolonnen findes kun >640px
+//   stickyEnd,    // #9011: desktop: kolonnen står fast i højre kant (handling/byd-blok)
+//   renderHeader, // #9011: ({ sort, sortDir, onSort, mobile }) => node — egen header
+//                 // (fx byd-blokkens to sorterbare overskrifter Højeste bud · Tid)
 // }
 //
 // rowZone(row, i) => "success" | "danger" | null styrer zone-row-tints; 2px
@@ -90,28 +95,34 @@ import {
 // ingen rå hex — og "Fuld tabel" er en NEUTRAL kontrol, aldrig gold: guld er
 // sidens ene primary, og en kolonne-kontrol er ikke sidens primære handling.
 export function DataTable({
-  columns,
+  columns: allColumns,
   rows,
   rowKey,
-  rowZone = null,
-  rowProps = null,
-  sort,
-  sortDir,
-  onSort,
-  count = null,
-  label,
+  rowZone = /** @type {any} */ (null),
+  rowProps = /** @type {any} */ (null),
+  sort = /** @type {any} */ (undefined),
+  sortDir = /** @type {any} */ (undefined),
+  onSort = /** @type {any} */ (undefined),
+  count = /** @type {any} */ (null),
+  label = /** @type {any} */ (undefined),
   className = "",
   dense = false,
-  toolbar = null,
-  empty = null,
-  mobileDefaults = null,
+  toolbar = /** @type {any} */ (null),
+  empty = /** @type {any} */ (null),
+  mobileDefaults = /** @type {any} */ (null),
   mobileColumnCount = MOBILE_COLUMN_COUNT,
   onVisibleColumns = /** @type {any} */ (null),
   viewModes = /** @type {any} */ (null),
   titleBar = /** @type {any} */ (null),
+  // #9011: telefonens mindste navnebredde. Markedstabellerne har en handlings-
+  // kolonne (···) mere end rytterdatabasen og skal stadig holde sig i 390px.
+  mobileNameMinClass = "min-w-24",
 }) {
   const { t } = useTranslation("common");
   const isMobile = useIsMobileViewport();
+  // #9011: kolonner der kun hører til den ene skærmstørrelse (Transfers/Auktioner
+  // samler Rating + Potentiale i én kolonne på telefon, to kolonner på computer).
+  const columns = allColumns.filter((c) => (isMobile ? !c.desktopOnly : !c.mobileOnly));
   const zones = rows.map((row, i) => (rowZone ? rowZone(row, i) : null));
   const foldCols = columns.filter((c) => c.fold);
   const entityCol = columns.find((c) => c.sticky) ?? null;
@@ -139,7 +150,9 @@ export function DataTable({
   // fyldes af den første numeriske kolonne i stedet. Akademiet ramte præcis det
   // (`value` er `fold: true` dér), og ingen kunne se det uden at tælle
   // kolonner i en telefon. Dev-warning, ikke kast — samme linje som ovenfor.
-  if (import.meta.env.DEV && mobileDefaults) {
+  // Kun på telefon: computeren filtrerer `mobileOnly`-kolonner fra (#9011), så
+  // en mobil standardkolonne ville ellers fejlmeldes ved hver render.
+  if (import.meta.env.DEV && mobileDefaults && isMobile) {
     const valid = new Set(swappable.map((c) => c.key));
     const unknown = mobileDefaults.filter((key) => !valid.has(key));
     if (unknown.length > 0) {
@@ -324,7 +337,7 @@ export function DataTable({
                               er tilovers og GIVER den fra sig igen naar tallene
                               bliver brede — sammen med `wrap` nedenfor er det
                               det der holder tabellen inden for 375px. */}
-                          <td className={`${tdClass({ ...edges, zone: zones[i], compact: true, dense })} w-full max-w-0 min-w-24`}>
+                          <td className={`${tdClass({ ...edges, zone: zones[i], compact: true, dense })} w-full max-w-0 ${mobileNameMinClass}`}>
                             {renderStickyCell(entityCol, row, i, foldCols, true)}
                           </td>
                           {visibleMobileCols.map((col) => (
@@ -390,7 +403,7 @@ export function DataTable({
                       {columns.map((col) => (
                         <td
                           key={col.key}
-                          className={`${tdClass({ numeric: col.numeric, sticky: col.sticky, zone: zones[i], ...edges, compact: col.compact, tight: col.tight, dense })} ${col.fold ? "hidden sm:table-cell" : ""}`}
+                          className={`${tdClass({ numeric: col.numeric, sticky: col.sticky, stickyEnd: col.stickyEnd, zone: zones[i], ...edges, compact: col.compact, tight: col.tight, dense })} ${col.fold ? "hidden sm:table-cell" : ""}`}
                         >
                           {col.sticky
                             ? renderStickyCell(col, row, i, foldCols)
@@ -459,13 +472,15 @@ function TableHead({ columns, sort, sortDir, onSort, dense, mobile = false, stic
               // 16px ekstra pr. kolonne forskellen på at tabellen passer og på
               // at den skubber sig selv ud over kanten (målt, ikke gættet).
               scope="col"
-              className={`${thClass({ numeric: col.numeric, sticky: !mobile && col.sticky, compact: mobile || col.compact, tight: col.tight || (mobile && (col.mobileLead || (tightCells && !col.sticky))), dense, stickyHeader, wrap: mobile })} ${!mobile && col.fold ? "hidden sm:table-cell" : ""}`}
+              className={`${thClass({ numeric: col.numeric, sticky: !mobile && col.sticky, stickyEnd: !mobile && col.stickyEnd, compact: mobile || col.compact, tight: col.tight || (mobile && (col.mobileLead || (tightCells && !col.sticky))), dense, stickyHeader, wrap: mobile })} ${!mobile && col.fold ? "hidden sm:table-cell" : ""}`}
               aria-sort={sortable ? ariaSortFor(active, sortDir) : undefined}
             >
               {/* #9065: sortable-table-mønstret. Klikket ejes af en <button> inde i
                   <th> (tastatur + skærmlæser), aria-sort står kun på den aktive
                   kolonne, og kun den aktive viser en pil (ejer 3/12). */}
-              {sortable ? (
+              {col.renderHeader ? (
+                col.renderHeader({ sort, sortDir, onSort, mobile })
+              ) : sortable ? (
                 <button
                   type="button"
                   onClick={() => onSort(col.sortKey)}

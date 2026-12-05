@@ -1,19 +1,8 @@
-// #5124 — D-047 til Transferlisten på mobil. #5124's ejer-tekst siger "<768px",
-// men mekanikken genbruger D-047/DataTable.jsx's egen 640px-grænse
-// (`useIsMobileViewport`) — ÉN grænse i hele appen, ikke to. Markeds-tabellen kan
-// ikke bruge <DataTable> (bulk-select-checkbokse i den sticky navne-celle + en
-// expander-handlingsrække pr. listing, se WRAP-kommentaren i TransfersPage.jsx),
-// og de 15 evne-kolonner havde ALDRIG en `hidden`-klasse — det er den reelle
-// årsag til at siden er "almost unplayable" på mobil (#5124's ordvalg).
-//
-// Beviser konkret:
-//   1) Siden scroller ALDRIG vandret på mobil (document.scrollingElement) —
-//      hverken i standardtilstanden eller i "Fuld tabel".
-//   2) Hovedhandlingen (#5124: "vælge til bulk" for egne listinger, "Byd/Tilbud"
-//      for markedslistinger) virker uden "Fuld tabel".
-//   3) "Fuld tabel" afslører de 15 evne-kolonner (kontaineret scroll, ikke
-//      sidescroll).
-// Desktop (1280px) er uændret.
+// #5124 -> #9011: Transferlisten (Marked) paa telefon er nu rytterdatabasens
+// TASTE-tabel (DataTable, D-047): flag + navn + alder + to kolonner og ··· der
+// aabner bundarket (wireframe 02b). Beviser: ingen vandret sidescroll, "Send
+// tilbud" naas fra arket, og bulk-select af egne opslag virker. Computer:
+// evne-kolonnerne staar i tabellen med forkortelse (ejer 4/12).
 import { test, expect } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, stabilizePage, TEST_TEAM, evidenceShotPath } from "./fixtures.js";
 
@@ -67,52 +56,95 @@ test.beforeEach(async ({ page }) => {
   await installTransferContent(page);
 });
 
-test("mobil 393px: markeds-tabellen scroller aldrig vandret, og bulk-select + 'Tilbud' virker uden 'Fuld tabel'", async ({ page }, testInfo) => {
+test("mobil 393px: markeds-tabellen scroller aldrig vandret, ··· aabner arket med 'Send tilbud', og bulk-select virker", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "desktop-chromium", "Telefon-layoutet; desktop er testen nedenfor.");
   await login(page);
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/transfers?tab=market");
   await page.locator("table[data-sortable]").first().waitFor();
-  await expect(page.getByText("Tobias Lund")).toBeVisible();
+  await expect(page.getByText(/Tobias Lund|T\. Lund/).first()).toBeVisible();
 
   const noPageScroll = () => page.evaluate(
     () => document.scrollingElement.scrollWidth <= document.scrollingElement.clientWidth + 1
   );
   await expect.poll(noPageScroll).toBe(true);
 
-  // De 15 evne-kolonner er væk som standard — ingen "CLM"/klatre-header synlig.
-  await expect(page.getByRole("columnheader", { name: "Klatring" })).toHaveCount(0);
+  // #9011 (D-047): evnerne er computerens kolonner; telefonen viser to kolonner.
+  await expect(page.getByRole("columnheader", { name: "CLM" })).toHaveCount(0);
+  // Ejer 4/12 (afv-16 A): Værdi står under prisen, uden ekstra kolonne.
+  await expect(page.getByTestId("market-value-listing-market-5124")).toHaveText(/(Værdi|Value) 1[.,]200[.,]000/);
 
-  await page.screenshot({ path: evidenceShotPath(`pr-screens/5124-transfers-mobile-393-${testInfo.project.name}.png`), fullPage: false });
+  await page.screenshot({ path: evidenceShotPath(`pr-screens/9011-transfers-mobile-393-${testInfo.project.name}.png`), fullPage: false });
 
-  // #5124's hovedhandling for en markedslisting: "Send tilbud" (Offer) er
-  // altid synlig (handlingskolonnen er FAST, ikke bag "Fuld tabel").
-  const marketRow = page.locator("tbody tr", { hasText: "Tobias Lund" }).first();
-  await marketRow.getByRole("button", { name: /Send tilbud/ }).click();
-  await expect(page.getByPlaceholder(/besked/i)).toBeVisible();
+  // Hovedhandlingen: ··· aabner bundarket med "Send tilbud".
+  const marketRow = page.locator("tbody tr", { hasText: /Tobias Lund|T\. Lund/ }).first();
+  await marketRow.getByRole("button", { name: /^(Mere om|More for)/ }).click();
+  const sheet = page.getByTestId("market-listing-sheet");
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByTestId("market-offer-send")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
 
-  // Egen listing: bulk-select-checkboxen i den sticky navne-celle virker også
-  // uden "Fuld tabel".
-  const ownRow = page.locator("tbody tr", { hasText: "Sander Vik" }).first();
-  await ownRow.getByRole("checkbox", { name: /Sander Vik/ }).check();
+  // Egen listing (ejer 4/12): navnecellen viser kun navnet, så opslaget
+  // vælges til fælles prisændring i arket bag ···, ikke i rækken.
+  const ownRow = page.locator("tbody tr", { hasText: /Sander Vik|S\. Vik/ }).first();
+  await expect(ownRow.getByRole("checkbox")).toHaveCount(0);
+  await ownRow.getByRole("button", { name: /^(Mere om|More for)/ }).click();
+  await sheet.getByRole("checkbox", { name: /Vælg til prisændring|Select for a price change/ }).check();
+  await page.keyboard.press("Escape");
   await expect(page.getByText(/1 markeret|1 selected/)).toBeVisible();
   await expect.poll(noPageScroll).toBe(true);
-
-  // "Fuld tabel" afslører evne-kolonnerne — stadig ingen sidescroll (kontaineret).
-  await page.getByRole("button", { name: "Fuld tabel" }).click();
-  await expect(page.getByRole("columnheader", { name: "Klatring" })).toBeVisible();
-  await expect.poll(noPageScroll).toBe(true);
-
-  await page.screenshot({ path: evidenceShotPath(`pr-screens/5124-transfers-mobile-393-fulltable-${testInfo.project.name}.png`), fullPage: false });
 });
 
-test("desktop 1280px: uændret — evne-kolonner synlige uden 'Fuld tabel'-knap", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-chromium", "Desktop-only regressionstjek — dækket af mobile-projekterne ovenfor.");
+test("desktop 1280px: evne-kolonnerne staar i tabellen med forkortelse og fuldt navn i tooltip", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Desktop-only regressionstjek.");
   await login(page);
   await page.goto("/transfers?tab=market");
   await page.locator("table[data-sortable]").first().waitFor();
 
-  await expect(page.getByRole("columnheader", { name: "Klatring" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Fuld tabel" })).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "CLM" })).toBeVisible();
+  const row = page.locator("tbody tr", { hasText: "Tobias Lund" }).first();
+  await expect(row.getByRole("button", { name: /Send tilbud/ })).toBeVisible();
 
-  await page.screenshot({ path: evidenceShotPath(`pr-screens/5124-transfers-desktop-1280-${testInfo.project.name}.png`), fullPage: false });
+  await page.screenshot({ path: evidenceShotPath(`pr-screens/9011-transfers-desktop-1280-${testInfo.project.name}.png`), fullPage: false });
+});
+
+// #8243 (porteret fra codex/8243-transfers-scroll, #9147 erstatter #9011): paa
+// telefon ruller siden, ikke en lodret boks om markedstabellen.
+test("390px: siden ruller til sidste markedsrække, ingen lodret boks om tabellen", async ({ page }) => {
+  const listings = Array.from({ length: 12 }, (_, index) => ({
+    ...MARKET_LISTING,
+    id: `listing-mobile-${index}`,
+    rider: { ...MARKET_RIDER, id: `rider-mobile-${index}`, lastname: `Lund ${index + 1}` },
+  }));
+  await page.route("**/api/transfers", (route) => {
+    if (route.request().method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
+    }
+    return json(route, listings);
+  });
+  await login(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/transfers?tab=market");
+
+  const table = page.locator("table[data-sortable]");
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(listings.length);
+  // Markedstabellen har ingen kolonne-chips paa telefon, saa der er ingen
+  // "Fuld tabel"-tilstand at skifte til; standardvisningen er hele kontrakten.
+  const scroll = await table.evaluate((element) => {
+    const wrapper = element.parentElement;
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    return {
+      vertical: wrapper.scrollHeight - wrapper.clientHeight,
+      overflowY: getComputedStyle(wrapper).overflowY,
+      pageWide: document.scrollingElement.scrollWidth > document.scrollingElement.clientWidth + 1,
+      pageTop: window.scrollY,
+    };
+  });
+  expect(scroll.vertical).toBe(0);
+  expect(["auto", "scroll"]).not.toContain(scroll.overflowY);
+  expect(scroll.pageWide).toBe(false);
+  expect(scroll.pageTop).toBeGreaterThan(0);
+  await expect(rows.last()).toBeInViewport();
 });

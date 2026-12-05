@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AmountInput from "../../ui/AmountInput.jsx";
 import Button from "../../ui/Button.jsx";
@@ -37,12 +37,15 @@ type Props = {
   seasonYear: number | null | undefined;
   onOffer: (riderId: string | undefined, amount: number, message: string, doneText: string) => Promise<unknown>;
   onStartAuction: (listing: BuyerListing, draft: AuctionDraft) => void;
+  // #9011: kortet staar i Transfers' bundark; arket pauser sin fokusfaelde og
+  // Escape, mens bud-bekraeftelsen er aaben.
+  onConfirmChange?: (open: boolean) => void;
 };
 
 const FIELD =
   "block w-full min-h-11 rounded-cz border border-cz-border bg-cz-card px-3 py-2 text-cz-1 font-data tabular-nums text-base sm:text-sm focus:outline-hidden focus:border-cz-accent";
 
-export default function BuyerCard8016({ listing, seasonYear, onOffer, onStartAuction }: Props) {
+export default function BuyerCard8016({ listing, seasonYear, onOffer, onStartAuction, onConfirmChange }: Props) {
   // "auctions" hentes med her, saa pensions-advarslen i bud-bekraeftelsen er klar.
   const { t } = useTranslation(["transfers", "auctions"]);
   const autoPrice = Number(listing.auto_accept_price);
@@ -55,6 +58,9 @@ export default function BuyerCard8016({ listing, seasonYear, onOffer, onStartAuc
   const [minutes, setMinutes] = useState("30");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [sending, setSending] = useState(false);
+  useEffect(() => {
+    onConfirmChange?.(confirmOpen);
+  }, [confirmOpen, onConfirmChange]);
 
   const riderName = listing.rider ? `${listing.rider.firstname} ${listing.rider.lastname}` : "";
   const id = `buyer-${listing.id}`;

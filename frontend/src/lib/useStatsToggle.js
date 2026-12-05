@@ -21,7 +21,7 @@ function readStored(storageKey, fallback) {
 
 export default function useStatsToggle({
   storageKey = DEFAULT_STORAGE_KEY,
-  defaultVisible = [],
+  defaultVisible = /** @type {readonly string[]} */ ([]),
 } = {}) {
   const [visibleStats, setVisibleStats] = useState(() => new Set(readStored(storageKey, defaultVisible)));
 
