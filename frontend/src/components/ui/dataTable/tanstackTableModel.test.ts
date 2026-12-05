@@ -42,7 +42,7 @@ test("sorteringstilstanden følger sidens sortKey, ikke kolonnens key", () => {
 test("kontrakt: aria-sort kun på den aktive kolonne, knap i <th>, samme pil som i dag", () => {
   assert.match(source, /aria-sort=\{sortable \? ariaSortFor\(active, sortDir\) : undefined\}/);
   assert.match(source, /<button\s+type="button"\s+onClick=\{\(\) => onSort\?\.\(col\.sortKey as string\)\}/);
-  assert.match(source, /<SortIndicator active=\{active\} dir=\{sortDir\} \/>/);
+  assert.match(source, /<SortIndicator active=\{active\} dir=\{sortDir\} below=\{col\.tight === "matrix"\} \/>/);
 });
 
 test("kontrakt: samme cz-table-recipe og navnecelle som DataTable (intet ser anderledes ud)", () => {

@@ -13,7 +13,8 @@ import {
 } from "../lib/ridersUrlState";
 import { supabase } from "../lib/supabase";
 import { loadRiderNationalities } from "../lib/riderNationalities.ts";
-import { statStyle, statPlateStyle } from "../lib/statColor";
+import { statPlateStyle } from "../lib/statColor";
+import AbilityValue from "../components/ui/AbilityValue.tsx";
 import { riderOverallRating } from "../lib/riderRating";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
@@ -232,14 +233,6 @@ function RidersTable({ tanstack, hiddenColumns, ...props }) {
     <Suspense fallback={<DataTable {...tableProps} columns={shown} />}>
       <TanstackDataTable {...tableProps} hiddenColumns={hiddenColumns} />
     </Suspense>
-  );
-}
-
-function StatBar({ value }) {
-  return (
-    <span className="inline-block min-w-[28px] text-center text-xs font-mono px-1 py-0.5 rounded" style={statStyle(value ?? 0)}>
-      {value ?? "-"}
-    </span>
   );
 }
 
@@ -798,9 +791,9 @@ export default function RidersPage() {
       mobileLabel: label,
       sortKey: key,
       numeric: true,
-      // #2849 bølge 6 (ejer-feedback): evne-kolonnerne stod for spredt.
-      compact: true,
-      render: (r) => <StatBar value={r[key]} />,
+      // #2849 bølge 6 + TASTE-tabel (ejer 4/12): evne-kolonnerne står som én matrix.
+      tight: "matrix",
+      render: (r) => <AbilityValue value={r[key]} />,
     })),
   ];
 

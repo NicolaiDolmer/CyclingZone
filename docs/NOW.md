@@ -4,19 +4,19 @@
 
 ## Aktiv styring
 
-> **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748 · forfaldne backup-tabeller (liste + arkiv på #8741, ejer-ja pr. liste).
+> **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (4/12 eftm.):** Tog: B2 #9152 + #9151 (ejer-"merge"), #9148 (teknisk). #9066 alene efter Opus-review. Spor (Opus): menu #9153 · fejlpakke #9156-#9159 · TASTE #9065/#9132/#9105 · marked #9147. Næste: #9161 → #9108. Status: #9155.
+> **🎯 Next action (5/12 nat):** Tog: #9169 (migration, alene) · #9168 · #9180 · #9185 · Dependabot #9177/#9179/#9182-#9184 · #9148 → tænd `scout_per_staff_3854` (ejer-ja). Spor (Opus): TASTE #9065 · marked #9147 · ydelse #9181 · TanStack #9074 · Dependabot-Codex. **Søn 6/12 = motordag** (#8045 A/B, #9004, #7260). Status: #9155.
 >
-> **🤖 Working agent:** Dirigent 4/12 (DolmerPC, efter genstart).
+> **🤖 Working agent:** Dirigent 4-5/12 (DolmerPC).
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
+- **04/12 aften** · #9165 #9166 #9167 #9170 #9171 #9132 #9178 · fejlpakke (træning/pop-ups/CLS), menu + små labels **on for alle** (`sentence_case_8725`, verificeret), Storybook-katalog, Potentiale ét tal; 9 backup-tabeller slettet efter ejer-ja (#8741, arkiv verificeret).
 - **04/12 eftermiddag** · #9125 #9144 #9149 #9129 · gemte filtre på kontoen, Åbn i ny fane, spilleridéer for alle (`player_ideas_6923` on), sponsorpenge: bestyrelsens tillæg + tilbud sorteret (deploy verificeret); patch notes 7.578-7.582 (Discord postet).
-- **04/12** · #9121 #9122 #9124 #9126 #9137 #9140 · Rating-sortering på telefon, admin ser som spiller, spejder optaget/"Send spejder"/CZ$, karrierevej i rytterhistorik (data repareret + verificeret), patch notes 7.573-7.577; #9123 stemmelog til roadmap-ranglisten (#9108) live, UI/flag låst.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).

@@ -54,7 +54,7 @@ export interface TasteColumn {
   sortKey?: string;
   numeric?: boolean;
   compact?: boolean;
-  tight?: boolean;
+  tight?: boolean | "matrix";
   sticky?: boolean;
   fold?: boolean;
   [extra: string]: any;
@@ -322,11 +322,11 @@ function DesktopTable({
                           type="button"
                           onClick={() => onSort?.(col.sortKey as string)}
                           aria-description={t("table.sortable")}
-                          className={`${SORT_BUTTON} ${active ? "text-cz-1" : "hover:text-cz-2"}`}
+                          className={`${SORT_BUTTON} ${col.tight === "matrix" ? "relative" : ""} ${active ? "text-cz-1" : "hover:text-cz-2"}`}
                         >
                           {col.header}
                           <span aria-hidden="true">{"⁠"}</span>
-                          <SortIndicator active={active} dir={sortDir} />
+                          <SortIndicator active={active} dir={sortDir} below={col.tight === "matrix"} />
                         </button>
                       ) : (
                         col.header

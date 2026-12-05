@@ -1,5 +1,78 @@
 export const PATCHES = [
 {
+  "version": "7.592",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Bids on young riders no longer stop at a full senior squad",
+        "body": "When your senior squad was full, a bid on a free junior or U23 rider was refused even with room on your junior or U23 team. Now the rider goes to his own youth team when the senior squad is full, just like at youth auctions. The limits are unchanged: 30 per squad and 60 per club."
+      },
+      "da": {
+        "title": "Bud på unge ryttere stopper ikke længere ved en fuld seniortrup",
+        "body": "Når din seniortrup var fuld, blev et bud på en fri junior- eller U23-rytter afvist, selv om der var plads på dit juniorhold eller U23-hold. Nu kommer rytteren på sit eget ungdomshold, når seniortruppen er fuld, ligesom ved ungdomsauktioner. Grænserne er de samme: 30 pr. trup og 60 pr. klub."
+      },
+      "refs": [
+        9158
+      ]
+    }
+  ]
+},
+{
+  "version": "7.591",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "interface",
+      "en": {
+        "title": "Ability columns sit closer together",
+        "body": "The ability columns on Riders, My team and Squad now stand as one compact block, so you see more of them without scrolling."
+      },
+      "da": {
+        "title": "Evnekolonnerne står tættere",
+        "body": "Evnekolonnerne på Ryttere, Mit hold og Trup står nu som én samlet blok, så du ser flere af dem uden at rulle."
+      },
+      "refs": [
+        9065
+      ]
+    }
+  ]
+},
+{
+  "version": "7.590",
+  "date": "2026-12-04",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "interface",
+      "en": {
+        "title": "Potential is one number on Development, like the squad page",
+        "body": "Academy and reserve riders now show one Potential number, the middle of their range, like the squad page. Hover or tap the number to see the range and when the estimate gets sharper. On the Daily training Development tab, the two numbers now have the headings Rating and Potential. Sorting by Potential on the Development tab uses the same rule as the squad page, so the two lists agree, and academy riders no longer always land at the bottom. The ability Durability now has one name everywhere: the stat list and the help no longer call it Resilience."
+      },
+      "da": {
+        "title": "Potentiale er ét tal på Udvikling, som på Trup",
+        "body": "Akademi- og reserveryttere viser nu ét tal for Potentiale, midten af deres interval, som på Trup. Hold musen over tallet eller tryk på det for at se intervallet, og hvornår buddet bliver skarpere. På Daglig træning > Udvikling har de to tal nu overskrifterne Rating og Potentiale. Sortering efter Potentiale på Udvikling-fanen bruger samme regel som Trup, så de to lister er enige, og akademiryttere havner ikke længere altid nederst. Evnen Modstandskraft hedder nu det samme alle steder: statlisten og hjælpen kalder den ikke længere Modstandsdygtighed eller Robusthed."
+      },
+      "refs": [
+        9131,
+        9132
+      ]
+    }
+  ]
+},
+{
   "version": "7.589",
   "date": "2026-12-04",
   "changes": [

@@ -324,7 +324,10 @@ export function getAuctionStartCommitmentIssue({ balance, commitment, price, sea
  *
  * @returns {Promise<{ status: number, body: Record<string, unknown> } | null>}
  */
-export async function auctionStartCommitmentResponse6181(supabase, { teamId, teamState, price }) {
+// #9158: youthSeatAvailable = the opening bidder gets a youth-squad seat for a
+// young rider when the senior squad is full, so the senior seat count is
+// skipped (the database reservation trigger still holds 30/30/60).
+export async function auctionStartCommitmentResponse6181(supabase, { teamId, teamState, price, youthSeatAvailable = false }) {
   if (!teamId || !(await isMarketProtectionEnabled2176(supabase, { teamId }))) return null;
   const [commitment, leading] = await Promise.all([
     fetchAuctionCommitment(supabase, teamId),
@@ -334,7 +337,7 @@ export async function auctionStartCommitmentResponse6181(supabase, { teamId, tea
     balance: teamState?.balance,
     commitment,
     price,
-    seatsInUse: (teamState?.future_count ?? teamState?.total_count ?? 0) + leading,
+    seatsInUse: youthSeatAvailable ? 0 : (teamState?.future_count ?? teamState?.total_count ?? 0) + leading,
   });
   if (!issue) return null;
   if (issue.code === "squad_full_bid") return { status: 400, body: SQUAD_FULL_BODY() };

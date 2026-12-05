@@ -1086,7 +1086,6 @@
     "TS2345": 1
   },
   "src/components/ui/dataTableStyles.test.js": {
-    "TS2322": 3,
     "TS2345": 4
   },
   "src/components/waitlist/FounderSupporterWaitlistForm.jsx": {
@@ -1205,9 +1204,6 @@
   "src/lib/attribution.test.js": {
     "TS2353": 12,
     "TS2790": 2
-  },
-  "src/lib/auctionBidRoom.test.js": {
-    "TS2322": 4
   },
   "src/lib/auctionEndTime.test.js": {
     "TS18047": 2,

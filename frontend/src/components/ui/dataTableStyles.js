@@ -110,7 +110,23 @@ const ZONES = {
 // den kun 4px til hairline-rammen, og tallet klistrede til kanten. Den yderste
 // celle faar derfor samme kant-luft som resten af raekken (compact-trinnet, 8px).
 // Header og celle faar samme klasse, saa hoejrestillede tal stadig flugter.
+// TASTE-tabel (ejer 4/12, Discord: "evnekolonnerne skal stå tættere"):
+// `tight: "matrix"` er evne-matrixens eget trin, px-0.5 (2+2 = 4 px mellem to
+// tal-brikker). Brikken (AbilityValue) har sin egen farve, så luften behøver
+// ikke adskille dem. Yderste kolonne beholder kant-luften fra #4982.
+// Ejer 4/12 (billede af Mit hold): overskriften skal stå lige over sin brik.
+// Højrestillet tekst flugtede kun højre kant, og en 3-bogstavs overskrift er
+// smallere end brikken, så midterne stod forskudt. Matrix-kolonnen centrerer
+// derfor både overskrift og brik, så midte = midte.
+function align(numeric, tight) {
+  if (tight === "matrix") return "text-center";
+  return numeric ? "text-right" : "text-left";
+}
+
 function gutter(compact, tight) {
+  // `w-px`: kolonnen krymper til brikken, så en bred tabel (Mit hold) giver
+  // den ekstra bredde til navnet i stedet for at sprede brikkerne ud.
+  if (tight === "matrix") return "w-px px-0.5 last:pr-2";
   if (tight) return "px-1 last:pr-2";
   return compact ? "px-2" : "px-4";
 }
@@ -125,16 +141,18 @@ function gutter(compact, tight) {
 // er selv en scroll-container, jf. #4747-noten ovenfor), glider de to headere fra
 // hinanden. Begge slaar den derfor fra og scroller sammen i den fælles lodrette
 // scroller. Desktop og mobil-standardtilstanden er uaendrede (default true).
+/** @param {{ numeric?: boolean, sticky?: boolean, compact?: boolean, tight?: boolean | "matrix", dense?: boolean, stickyHeader?: boolean, wrap?: boolean }} [opts] */
 export function thClass({ numeric = false, sticky = false, compact = false, tight = false, dense = false, stickyHeader = true, wrap = false } = {}) {
   const base =
     `${wrap ? "wrap-break-word" : "whitespace-nowrap"} bg-cz-card ${gutter(compact, tight)} ${dense ? "py-2" : "py-3"} font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3 ${SENTENCE_CASE} ${stickyHeader ? "sticky top-0 z-table-head" : ""}`;
-  return [base, numeric ? "text-right" : "text-left", sticky ? STICKY : ""]
+  return [base, align(numeric, tight), sticky ? STICKY : ""]
     .filter(Boolean)
     .join(" ");
 }
 
 // Zone-kanter (2px semi-opaque separator) ERSTATTER den ordinære 1px toplinje
 // på boundary-rækken — to border-top-utilities på samme celle er udefineret.
+/** @param {{ numeric?: boolean, sticky?: boolean, zone?: string | null, edgeTop?: boolean, edgeBottom?: boolean, compact?: boolean, tight?: boolean | "matrix", dense?: boolean }} [opts] */
 export function tdClass({ numeric = false, sticky = false, zone = null, edgeTop = false, edgeBottom = false, compact = false, tight = false, dense = false } = {}) {
   const z = ZONES[zone];
   const rules = [
@@ -144,7 +162,8 @@ export function tdClass({ numeric = false, sticky = false, zone = null, edgeTop 
   const bg = z ? (sticky ? z.stickyCell : z.cell) : sticky ? "bg-cz-card group-hover:bg-cz-subtle" : "";
   return [
     `${gutter(compact, tight)} ${dense ? "py-[7px]" : "py-[13px]"} text-sm text-cz-1`,
-    numeric ? "text-right font-data tabular-nums" : "text-left",
+    align(numeric, tight),
+    numeric ? "font-data tabular-nums" : "",
     sticky ? `${STICKY} z-table-col` : "",
     bg,
     ...rules,
