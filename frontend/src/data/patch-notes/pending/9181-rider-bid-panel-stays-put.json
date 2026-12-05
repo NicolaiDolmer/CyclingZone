@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "The bid panel on a rider profile no longer pushes the page down",
+        "body": "On a rider with a live auction, the bid panel arrived a few seconds after the profile and pushed the tabs and abilities down. It now appears together with the profile."
+      },
+      "da": {
+        "title": "Budpanelet på en rytterprofil skubber ikke længere siden ned",
+        "body": "På en rytter på auktion kom budpanelet et par sekunder efter profilen og skubbede fanerne og evnerne ned. Nu vises det sammen med profilen."
+      },
+      "refs": [
+        9181
+      ]
+    }
+  ]
+}
