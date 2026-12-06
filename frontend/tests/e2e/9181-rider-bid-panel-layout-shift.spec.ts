@@ -51,10 +51,14 @@ type Scenario = {
   myCap?: number;
   /** The team row never answers. */
   hangTeam?: boolean;
+  /** The profile's first team row answers only after this many ms (past the 10 s ceiling). */
+  slowTeamMs?: number;
   /** The rider's auction lookup never answers. */
   hangMarket?: boolean;
   /** The switcher pages through a roster of two: rider-1 and rider-2. */
   pagedRoster?: boolean;
+  /** The test's own routes; registered last, so they answer before the shared mocks. */
+  routes?: (page: Page) => Promise<void>;
   /** Text that shows the market area is finished. */
   ready: string;
   /** Text the market area must never show, not even for one frame. */
@@ -135,6 +139,17 @@ async function openProfile(page: Page, scenario: Scenario) {
     });
   }
   if (scenario.hangTeam) await page.route("**/rest/v1/teams**", () => new Promise(() => {}));
+  if (scenario.slowTeamMs != null) {
+    const wait = scenario.slowTeamMs;
+    let first = true;
+    // Only the profile's own team read (loadMyTeam); the app shell reads the team too.
+    await page.route((url) => url.pathname === "/rest/v1/teams" && url.searchParams.get("select") === "id,balance,division,name", async (route) => {
+      if (!first) return route.fallback();
+      first = false;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      return route.fallback();
+    });
+  }
   if (scenario.myBid != null) {
     const amount = scenario.myBid;
     await page.route("**/rest/v1/auction_bids**", (route) => {
@@ -158,6 +173,7 @@ async function openProfile(page: Page, scenario: Scenario) {
       await route.fallback();
     },
   );
+  if (scenario.routes) await scenario.routes(page);
   await page.addInitScript((user) => {
     localStorage.setItem("cz_lang", "da");
     localStorage.setItem("cz_consent_v1", JSON.stringify({ version: 1, necessary: true, analytics: false, marketing: false, email_marketing: false, updated_at: "2026-05-13T00:00:00Z" }));
@@ -210,8 +226,99 @@ test("#9181: a team request that never answers does not hold the profile back", 
   await page.setViewportSize({ width: 390, height: 844 });
   await openProfile(page, { ...SCENARIOS[0], hangTeam: true });
   await expect(page.getByRole("tablist")).toBeVisible({ timeout: 10_000 });
-  // The market area keeps its placeholder while the team is unknown.
-  await expect(page.locator('[data-loading-region="rider-market"]')).toHaveAttribute("aria-busy", "true");
+  // The market area keeps its placeholder while the team is unknown ...
+  const market = page.locator('[data-loading-region="rider-market"]');
+  await expect(market).toHaveAttribute("aria-busy", "true");
+  // ... #9213: but not forever. After the 10 s ceiling it shows the auction
+  // without the team's own data, so the player can still act without a reload.
+  await expect(market).toHaveAttribute("aria-busy", "false", { timeout: 15_000 });
+  await expect(market.getByText(BID_FORM).first()).toBeVisible();
+});
+
+test("#9213: a bid on the profile reads the team again, so the free balance is fresh", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // The profile's own team read (loadMyTeam) counts the team's leading
+  // auctions by squad; no other read on the page asks for exactly that.
+  let teamReads = 0;
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/rest/v1/auctions" && url.searchParams.get("select") === "is_youth,reservation_squad"
+      && url.searchParams.get("current_bidder_id") === `eq.${TEST_TEAM.id}`) teamReads += 1;
+  });
+  await openProfile(page, {
+    ...SCENARIOS[0],
+    routes: async (p) => {
+      await p.route("**/api/auctions/auction-1/bid", (route) => json(route, { success: true, bid_placed: true, new_price: 55000, warnings: [] }));
+    },
+  });
+  const market = page.locator('[data-loading-region="rider-market"]');
+  await expect(market.getByText(BID_FORM).first()).toBeVisible({ timeout: 15_000 });
+  await page.waitForLoadState("networkidle");
+  const before = teamReads;
+  expect(before, "the team was read once when the profile opened").toBeGreaterThan(0);
+  await market.getByRole("button", { name: /^(Afgiv bud|Place bid)$/ }).first().click();
+  // A bid can ask for confirmation first (large bid, retiring rider).
+  const confirm = page.getByRole("dialog").getByRole("button", { name: /^(Byd|Bid|Afgiv bud|Place bid)$/i });
+  await confirm.click({ timeout: 2_000 }).catch(() => {});
+  await expect.poll(() => teamReads, { message: "the team was not read again after the bid", timeout: 10_000 }).toBeGreaterThan(before);
+});
+
+test("#9213: a team that answers after the ceiling reloads the auction with the team's own data", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  // The team has a cap of 80,000 on this auction. Its first team read answers
+  // only after the 10 s ceiling, so the panel is first shown without the cap.
+  await openProfile(page, { ...SCENARIOS[5], slowTeamMs: 11_000 });
+  const market = page.locator('[data-loading-region="rider-market"]');
+  await expect(market).toHaveAttribute("aria-busy", "false", { timeout: 15_000 });
+  // When the team arrives, the auction is read again with the team's cap and
+  // highest bid; without that the panel kept "add a cap" for the rest of the visit.
+  await expect(market.getByText("Autobud: max 80.000").first()).toBeVisible({ timeout: 15_000 });
+});
+
+test("#9213: an older team answer that lands after a newer one is not shown", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // The profile's first team read lands after the ceiling and says the team
+  // has a huge sum bound in another auction (no free balance). The read after
+  // the bid answers at once: nothing is bound. The old answer must not win.
+  let leadingReads = 0;
+  let oldAnswered = false;
+  let bids = 0;
+  const routes = async (p: Page) => {
+    await p.route(
+      (url) => url.pathname === "/rest/v1/auctions" && url.searchParams.get("select") === "id,current_price,current_bidder_id"
+        && url.searchParams.get("current_bidder_id") === `eq.${TEST_TEAM.id}`,
+      async (route) => {
+        leadingReads += 1;
+        if (leadingReads > 1) return json(route, []);
+        await new Promise((resolve) => setTimeout(resolve, 16_000));
+        await json(route, [{ id: "auction-elsewhere", current_price: 999_000_000_000, current_bidder_id: TEST_TEAM.id }]);
+        oldAnswered = true;
+      },
+    );
+    await p.route("**/api/auctions/auction-1/bid", (route) => {
+      bids += 1;
+      return json(route, { success: true, bid_placed: true, new_price: 55000, warnings: [] });
+    });
+  };
+  await openProfile(page, { ...SCENARIOS[0], routes });
+  const market = page.locator('[data-loading-region="rider-market"]');
+  await expect(market).toHaveAttribute("aria-busy", "false", { timeout: 15_000 });
+  const bid = async () => {
+    await market.getByRole("button", { name: /^(Afgiv bud|Place bid)$/ }).first().click();
+    const confirm = page.getByRole("dialog").getByRole("button", { name: /^(Byd|Bid|Afgiv bud|Place bid)$/i });
+    await confirm.click({ timeout: 2_000 }).catch(() => {});
+  };
+  // The bound sum is unknown here, so the server decides (#9213).
+  await bid();
+  await expect.poll(() => bids, { timeout: 10_000 }).toBe(1);
+  await expect.poll(() => leadingReads, { message: "the bid did not read the team again", timeout: 10_000 }).toBeGreaterThan(1);
+  await expect.poll(() => oldAnswered, { timeout: 20_000 }).toBe(true);
+  await page.waitForTimeout(500);
+  // The newer answer (nothing bound) stands, so the next bid is sent too.
+  await bid();
+  await expect.poll(() => bids, { message: "the old team answer blocked the bid as over the balance", timeout: 10_000 }).toBe(2);
 });
 
 test("#9181: paging to the next rider reuses the team and shows the market at once", async ({ page }) => {

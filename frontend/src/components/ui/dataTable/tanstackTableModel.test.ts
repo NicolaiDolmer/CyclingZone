@@ -5,7 +5,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { VIRTUALIZE_ROW_THRESHOLD, shouldVirtualize, sortingStateFor, virtualPadding } from "./tanstackTableModel.ts";
+import {
+  VIRTUALIZE_ROW_THRESHOLD,
+  ariaRowCount,
+  assertUniqueSortKeys,
+  duplicateSortKeys,
+  shouldVirtualize,
+  sortingStateFor,
+  virtualPadding,
+} from "./tanstackTableModel.ts";
+import { ABILITY_STATS } from "../../../lib/abilities.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(join(here, "TanstackDataTable.tsx"), "utf8");
@@ -60,11 +69,17 @@ test("kontrakt: celler læser den AKTUELLE kolonne, ikke en fanget closure", () 
 });
 
 test("rytterdatabasen vælger motoren på tanstack_table_9074 og gemmer kolonnevalget på kontoen", () => {
-  assert.match(ridersPage, /setTanstackOn\(flags\.tanstack_table_9074 === true\)/);
+  assert.match(ridersPage, /const on = flags\.tanstack_table_9074 === true;/);
+  assert.match(ridersPage, /const tanstackOn = engine === true;/);
   assert.match(ridersPage, /useAccountColumnChoice\(\s*"table_hidden_columns_rider_database"/);
-  assert.match(ridersPage, /if \(!tanstack\) return <DataTable \{\.\.\.tableProps\} \/>;/);
+  assert.match(ridersPage, /if \(!tanstack \|\| !LoadedTanstackDataTable\) return <DataTable \{\.\.\.tableProps\} \/>;/);
   // Motoren hentes kun bag flaget (flag-off koster ingen bytes).
-  assert.match(ridersPage, /lazyWithRetry\(\(\) =>\s*import\("\.\.\/components\/ui\/dataTable\/TanstackDataTable\.tsx"\)/);
+  assert.match(ridersPage, /const loadTanstackDataTable = \(\) =>\s*loadWithRetry\(\(\) =>\s*import\("\.\.\/components\/ui\/dataTable\/TanstackDataTable\.tsx"\)/);
+  // G: ingen React.lazy/Suspense: fallback'en tegnede den gamle tabel, før TanStack var klar.
+  assert.doesNotMatch(ridersPage, /lazyWithRetry\(|<Suspense/);
+  // Eneste andet kald (preload) sker kun, når flaget er tændt.
+  assert.equal(ridersPage.match(/loadTanstackDataTable\(\)/g)?.length, 1);
+  assert.match(ridersPage, /if \(!on\) return choose\(false\);\s*return loadTanstackDataTable\(\)\.then\(/);
 });
 
 const virtualRows = readFileSync(join(here, "VirtualRows.tsx"), "utf8");
@@ -87,4 +102,51 @@ test("kontrakt: slukket kontakt = som main, også på netværket og i koden (rev
   assert.match(source, /tr\[data-row-index="\$\{target\}"\]/);
   // Ingen rå usynlige tegn i kilden.
   assert.doesNotMatch(source, /\u2060/);
+});
+
+// ── #9074 tjekliste C/F/G (før tænding) ─────────────────────────────────────
+
+test("C: dublet-sortKeys findes og afvises; unikke og manglende sortKeys er fine", () => {
+  assert.deepEqual(duplicateSortKeys([{ sortKey: "a" }, { sortKey: "b" }, {}, { sortKey: undefined }]), []);
+  assert.deepEqual(duplicateSortKeys([{ sortKey: "a" }, { sortKey: "b" }, { sortKey: "a" }, { sortKey: "a" }]), ["a"]);
+  assert.throws(() => assertUniqueSortKeys([{ sortKey: "value" }, { sortKey: "value" }], "Ryttere"), /\["value"\]/);
+  assert.doesNotThrow(() => assertUniqueSortKeys([{ sortKey: "value" }, { sortKey: "rating" }]));
+  // Komponenten afviser i udvikling, før kolonnerne bruges.
+  assert.match(source, /if \(import\.meta\.env\.DEV\) assertUniqueSortKeys\(columns, label\)/);
+});
+
+test("C: rytterdatabasens kolonner har ingen dublet-sortKeys (begge grene af hver ternary tæller)", () => {
+  const keys: string[] = [];
+  for (const [, expr] of ridersPage.matchAll(/sortKey:\s*([^,\n]+),/g)) {
+    if (expr.trim() === "key") continue; // evne-kolonnerne: ABILITY_STATS nedenfor
+    keys.push(...[...expr.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+  }
+  keys.push(...ABILITY_STATS.map((s: { key: string }) => s.key));
+  assert.ok(keys.length > 20, `fandt kun ${keys.length} sortKeys — regex'en har mistet kolonnerne`);
+  assert.deepEqual(duplicateSortKeys(keys.map((sortKey) => ({ sortKey }))), []);
+});
+
+test("F: aria-rowindex og aria-rowcount sættes altid, ikke kun ved virtualisering", () => {
+  assert.equal(ariaRowCount(50, true), 51);
+  assert.equal(ariaRowCount(0, true), 2); // overskrift + tom/indlæsnings-række
+  assert.equal(ariaRowCount(0, false), 1);
+  assert.match(source, /aria-rowcount=\{ariaRowCount\(modelRows\.length, Boolean\(empty\)\)\}/);
+  assert.match(source, /<tr aria-rowindex=\{1\}>/);
+  assert.match(source, /aria-rowindex=\{index \+ 2\}/);
+  assert.doesNotMatch(source, /aria-row(index|count)=\{(measure|virtual) \?/);
+});
+
+test("G: rytterne tegnes først når flagene er læst (ingen motorskift med rækker på skærmen)", () => {
+  assert.match(ridersPage, /const flagsReady = engine !== null;/);
+  assert.match(ridersPage, /const showRows = flagsReady && !loading && !error;/);
+  assert.match(ridersPage, /const tableEmpty = loading \|\| !flagsReady \? \(/);
+  // Loftet: uden svar inden FLAG_WAIT_CAP_MS tegnes den nuværende tabel.
+  assert.match(ridersPage, /setTimeout\(\(\) => \{\s*if \(current\) setEngine\(\(prev\) => engineAfterCap\(prev\)\);\s*\}, FLAG_WAIT_CAP_MS\)/);
+  assert.match(ridersPage, /clearTimeout\(cap\)/);
+  // Låsen: svar efter at rytterne er tegnet ændrer ikke motoren, kun det huskede svar.
+  assert.match(ridersPage, /setEngine\(\(prev\) => decideEngine\(prev, on, rowsShownRef\.current\)\)/);
+  assert.match(ridersPage, /useLayoutEffect\(\(\) => \{\s*if \(showRows\) rowsShownRef\.current = true;/);
+  assert.match(ridersPage, /writeCachedEngine\(defaultEngineStorage\(\), on\);/);
+  // Tændt: motoren er hentet, før den vælges, og det nyeste bud vinder.
+  assert.match(ridersPage, /\(\) => \{ if \(mine === latest\) choose\(true\); \}/);
 });

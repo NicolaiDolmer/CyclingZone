@@ -349,6 +349,9 @@
       "offTitle": "Groepen zijn nog niet open",
       "offBody": "Plan de week van elke renner in Programma.",
       "loadErrorTitle": "De groepen konden niet worden geladen"
-    }
+    },
+    "lockedPass": "Vergrendeld",
+    "takenByRace": "Vervallen door wedstrijd:",
+    "notMadeUp": "Niet ingehaald"
   }
 }

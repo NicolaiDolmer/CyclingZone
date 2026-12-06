@@ -1800,29 +1800,34 @@ export default function TrainingPage() {
   const showSecondaryRunNow = runnable && primaryAction.kind === "setDays";
   const runNowBesidePrimary = overviewVariant !== "desktop" && showSecondaryRunNow;
   const runNowInOverview = overviewVariant === "desktop" && activeTab === "today" && !trainingR5 && showSecondaryRunNow;
-  const showTrainNowExplanation = runNowInOverview || (
-    showHeaderTrainingActions && (primaryAction.kind === "run" || runNowBesidePrimary)
-  );
+  // Spor 9 (ejer 5/12): the lock line shows on every tab, Program included, so the
+  // tabs stand in the same place without an empty gap. Program still has no Train
+  // now (one gold button per view); the line only says what the day's lock does.
+  const showTrainNowExplanation = runNowInOverview || primaryAction.kind === "run" || runNowBesidePrimary;
   // #2819/#5485: tour-ankeret sidder på det tryk der KØRER dagen (tourTarget).
   // Wrapper-span frem for data-tour på <Button>, så ankeret overlever uanset om
   // Button videresender data-*.
   const tourAnchor = (target) => (tourTarget === target ? "training-run-today" : undefined);
   const primaryButton = primaryAction.kind === "none" ? null : (
-    <span className={isMobile ? "mb-3 flex gap-2" : "inline-flex gap-2"}>
-      <span data-tour={tourAnchor("primary")} className={isMobile ? "flex flex-1" : "inline-flex"}>
+    <span className="inline-flex gap-2">
+      <span data-tour={tourAnchor("primary")} className="inline-flex">
         <Button
           type="button"
           // #5932: Program-fanen har ingen egen guld-knap længere ("Put on" er et valg).
-          variant={assistantPanelOpen ? "secondary" : "primary"}
-          size={isMobile ? "md" : "sm"}
+          // Spor 9 (ejer 5/12): Program shows Train now too, but as a secondary button, so
+          // Program keeps its own single gold button (Save plan), the lock line under the
+          // header names a button that is there, and the header is the same on every tab.
+          variant={assistantPanelOpen || !showHeaderTrainingActions ? "secondary" : "primary"}
+          size="sm"
           onClick={handlePrimary}
           // Kun optaget mens kørslen eller en mængde-ændring står på; ellers er
           // knappen aldrig grå (Clarity: den grå "Train today" var en af sidens
           // største kilder til døde klik).
           disabled={running || trainNow.pressing || trainNowChecking || trainNow.running || bulkApplying}
           loading={trainNow.running && primaryAction.kind === "run"}
-          // min-h-11 = #1602's 44px tryk-mål på telefonen.
-          className={isMobile ? "min-h-11 flex-1" : ""}
+          // min-h-11 = #1602's 44px tryk-mål på telefonen. Spor 9 (ejer 5/12): a small
+          // button in the header's top right corner, as on a computer.
+          className={isMobile ? "min-h-11" : ""}
           data-testid="training-primary"
         >
           {primaryLabel}
@@ -1833,7 +1838,7 @@ export default function TrainingPage() {
           <Button
             type="button"
             variant="secondary"
-            size={isMobile ? "md" : "sm"}
+            size="sm"
             iconLeft={<PlayIcon size={12} aria-hidden="true" />}
             onClick={handleRunToday}
             disabled={running || trainNow.pressing || trainNowChecking || trainNow.running || bulkApplying}
@@ -2608,15 +2613,16 @@ export default function TrainingPage() {
         // bredde under sidehovedet (44 px tryk-mål), ellers her. "Get
         // suggestions from the assistant" er flyttet til tabellens
         // værktøjslinje, så sidehovedet kun bærer den ene handling.
-        actions={showHeaderTrainingActions ? (isMobile ? null : primaryButton) : <span ref={setProgramR5Actions} />}
+        // Spor 9 (ejer 5/12): on the phone the button sits small in the title row's right
+        // corner too, and the row keeps the 44 px tap height on every tab, so the tabs
+        // stand still. Until the roster arrives a skeleton holds the button's place (#9156).
+        // W1's Program shows the same button as a secondary one (see the variant above).
+        actions={showHeaderTrainingActions || trainingW1
+          ? (primaryButton ?? (isMobile && rosterMayRevealPrimary ? <Skeleton className="h-11 w-28" /> : null))
+          : <span ref={setProgramR5Actions} />}
+        actionsInTitleRow={isMobile}
       />
 
-      {/* #9156: on the phone the gold button stands in its own row above the tabs, and
-          whether it shows depends on the roster (riders without a day). Until the
-          roster arrives the row is reserved at the button's height, so the tabs and
-          the table do not drop 56 px when it appears (CLS 0.065 measured). */}
-      {isMobile && showHeaderTrainingActions && (primaryButton
-        ?? (rosterMayRevealPrimary ? <Skeleton className="mb-3 h-11 w-full" /> : null))}
       <TrainNowNote status={trainNow.status} result={trainNow.result} error={trainNow.error} bonusOn={bonusSwitchOn} showExplanation={showTrainNowExplanation} className="mb-3" />
       {trainNowMomentOpen && <Suspense fallback={null}><TrainNowMoment open onClose={() => setTrainNowMomentOpen(false)}
         onOpenReport={() => { setTrainNowMomentOpen(false); setReportKey((k) => k + 1); setTab("report"); }} runs={receiptRuns} roster={riders}
