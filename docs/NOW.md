@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (6/12):** Vis ejeren Trup #9228 (kladde, Opus KLAR, billeder) · spor 8 tager #7866-billeder (#9214) kl. 11.30 · spor 5 /training LCP · spor 7 genafregning dry-run vist live · **motordag** (#8045 A/B, #9004, #7260). Status: #9155.
+> **🎯 Next action (6/12):** Motor Trin B: designsamtale med ejeren (taktik + løbsfilm) på de to låste valg 6/12: én tidsmodel, alle ryttere ca. hver km på stigninger/finaler (#8045/#6350, #7884 over på samme model) og dagsform kun med ægte årsag, ingen terning (#6649/#8077). Intet byg før design. · #9214 + #9241 i toget (markører på HEAD) · #9215 kladde til træningssporets rettelse, så #9222 · til-dørs: 16 lukke-kandidater kræver prod-læsning · mandag 7/12: MASTERPLAN + #8531.
 >
 > **🤖 Working agent:** Ingen aktiv session.
 
@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **05-06/12 nat** · #9212 #9216 #9211 #9223 #9229 (+ aftenens #9219 #9203 #9194 #9220 #9190 #9200 #9217 #9221 #9225 #9227 #9209 #9226 #9224) · advarsel om rolig kaptajn, juniortræning uden etape, push-kort i indbakken, hurtigere LCP; main grøn, ingen revert.
+- **05-06/12** · 23 PR'er nat/aften (main grøn) · 6/12: #9228 #9218 #9242 merged, roadmap rettet, stash arkiveret, motor-valg låst.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
