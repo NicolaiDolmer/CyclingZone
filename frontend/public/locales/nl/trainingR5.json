@@ -268,7 +268,7 @@
     "editInProgram": "Wijzig {weekday} in Programma"
   },
   "dayOverride": {
-    "replacedRest": "Je keuze voor {weekday} geldt niet: de renner rust (blessure of rustdag in een etappekoers).",
+    "replacedRest": "Je keuze voor {weekday} geldt niet: de renner is geblesseerd en rust.",
     "action": "Alleen {day}",
     "title": "Alleen {day}",
     "description": "Kies een andere sessie voor deze datum. Het weekplan verandert niet, en de dag erna loopt het plan weer.",
