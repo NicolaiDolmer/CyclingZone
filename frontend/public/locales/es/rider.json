@@ -569,7 +569,8 @@
         "approaching": "Acercándose al objetivo",
         "gapToCeiling": "Mucha distancia al objetivo",
         "pastPeak": "Pasado su mejor momento, en declive"
-      }
+      },
+      "loadError": "El desarrollo no se pudo cargar ahora mismo."
     },
     "physio": {
       "pending": "La fisiología aún no está disponible",

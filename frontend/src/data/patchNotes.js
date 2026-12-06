@@ -1,5 +1,77 @@
 export const PATCHES = [
 {
+  "version": "7.603",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Week blocks show the locked pass in the week",
+        "body": "On Program with week blocks, the week now marks each day's locked pass with a lock. A race field shows which pass the race took, and that it is not made up later. Field priority still sets the order for one day at a time."
+      },
+      "da": {
+        "title": "Ugeblokke viser det låste pas i ugen",
+        "body": "På Program med ugeblokke viser ugen nu hver dags låste pas med en lås. Et løbsfelt viser, hvilket pas løbet tog, og at det ikke indhentes senere. Feltprioriteten sætter stadig rækkefølgen for én dag ad gangen."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.602",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training tabs stay in place",
+        "body": "On Daily training the tab row moved when you opened Program, because Program had no Train now button. Train now now sits as a small button in the top right corner on every tab, also on a phone, and on Program it is a grey button, since Save plan is Program's main action. The tabs stand in the same place on every tab."
+      },
+      "da": {
+        "title": "Træningsfanerne står stille",
+        "body": "På Daglig træning flyttede fanerækken sig, når du åbnede Program, fordi Program ikke havde en Train now-knap. Train now står nu som en lille knap i øverste højre hjørne på alle faner, også på telefonen, og på Program er den grå, fordi Gem plan er Programs hovedhandling. Fanerne står samme sted på alle faner."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.601",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training shows an error when loading fails",
+        "body": "If Daily training, the Groups tab or a rider's Development tab could not load, the page showed wrong text, such as \"currently paused\" or \"not open yet\". It now shows an error with a Try again button."
+      },
+      "da": {
+        "title": "Træning viser en fejl, når indlæsning fejler",
+        "body": "Kunne Daglig træning, Grupper-fanen eller en rytters Udvikling-fane ikke hentes, viste siden forkert tekst, fx at træningen var sat på pause, eller at grupperne ikke var åbnet endnu. Nu vises en fejl med en Prøv igen-knap."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
   "version": "7.600",
   "date": "2026-12-05",
   "changes": [
