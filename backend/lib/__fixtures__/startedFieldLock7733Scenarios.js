@@ -154,6 +154,8 @@ const NOOP_DEPS_7733 = {
   applyFatigue: async () => ({ updated: 0 }),
   checkV3Enabled: async () => true,
   checkV4Enabled: async () => false,
+  // #9231: scenarierne har ingen etapedato; datovagten er testet i raceRunnerResumeFinalize.test.js.
+  stageDateGuard: async () => ({ tickDate: "2026-10-15", settled: 0, missing: 0, closing: false, overdue: false }),
 };
 
 /** Koer en etape og returnér raekkerne til apply_stage_result og sim-runnets felt. */

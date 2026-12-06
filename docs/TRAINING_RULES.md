@@ -227,6 +227,10 @@ i `trainingDailyReceipt.ts`. Ingen træningsskrivning eller flag ændres.
 - **Dagslukningen** (`trainingDayCloseTrigger`) regner et aflyst løbs etaper for lukkede, selv om `stages_completed` står på 0. Den venter ikke til `MAX_WAIT_HOUR` med alarm.
 - Før migrationen (kolonnen `cancelled_at` mangler) læses løbene uden kolonnen som før, med en advarsel i loggen.
 
+## Et løb køres aldrig efter dets afregnede dato ([#9231](https://github.com/NicolaiDolmer/CyclingZone/issues/9231), ejer 6/12)
+
+En rytter med en færdig afregning på en dato kan ikke længere få en løbsbelastning bogført på den dato. Motoren tager ham derfor ud af etape 1, holder et etapeløb, hvis en senere etape ville ramme en afregnet dato, og aflyser et løb, hvis felt tømmes af den grund (`missed_date`). Inden for 15 minutter før afregningsfristen (02:00 dansk tid dagen efter) behandles datoen som lukket. Reglerne for motoren står i [RACE_ENGINE_RULES.md](RACE_ENGINE_RULES.md).
+
 ## Historisk delt løbsdag efter holdskifte (#5860, ejer-go 30/9)
 
 Eksisterende resultater og immutable belastningssnapshots bevares ved den ejer-godkendte genopretning. Et ekstra bevis på samme rytter/sæson/løbsdag kan referere den oprindelige, tidligere afviklede aktivitet via `training_race_loads.duplicate_of_race_id/duplicate_of_stage_number`. Kun det oprindelige bidrag tæller i datoens tilstand; alle bevisrækker indgår i den atomiske afregningskvittering og forbruges samlet. Der opstår ét udviklingstick pr. rytter/løbsdag og én tilstandsafregning pr. dato. Normale nye belastninger er fortsat unikke på rytter/sæson/løbsdag.

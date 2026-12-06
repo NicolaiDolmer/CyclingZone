@@ -1652,6 +1652,7 @@
     "backToLibrary": "Biblioteca de carreras",
     "cancelledTitle": "Carrera cancelada",
     "cancelledBody": "Ningún equipo pudo tomar la salida, así que la carrera no se disputó. Sin resultados, puntos ni premios. Los ciclistas previstos entrenaron con normalidad en su lugar.",
+    "cancelledBodyMissedDate": "La carrera no se pudo disputar en su fecha, así que se canceló. Sin resultados, puntos ni premios. Los ciclistas previstos entrenaron con normalidad en su lugar.",
     "cancelledStatus": "Cancelada",
     "back": "Atrás",
     "raceDnaLabel": "Esta carrera:",

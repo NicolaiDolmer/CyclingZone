@@ -721,6 +721,10 @@
       "title": "Koers geannuleerd",
       "message": "{race} is geannuleerd: geen enkel team kon starten. Je renners trainen in plaats daarvan gewoon."
     },
+    "raceCancelledMissedDate": {
+      "title": "Koers geannuleerd",
+      "message": "{race} is geannuleerd: de koers kon niet op zijn datum worden verreden. Je renners trainen in plaats daarvan gewoon."
+    },
     "autoBidStopped": {
       "title": "Je automatische bod is gestopt",
       "message": "Je automatische bod op {riderName} is gestopt door onvoldoende saldo. Zorg dat er geld op je rekening staat om weer te bieden."

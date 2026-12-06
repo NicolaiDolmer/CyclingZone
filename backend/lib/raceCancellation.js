@@ -89,13 +89,13 @@ export function teamsInRacePool(race, teams) {
 }
 
 /** Én indbakke-besked pr. menneskehold i puljen. Fejl isoleres pr. hold. */
-export async function notifyRaceCancelled({ supabase, race, notify = notifyTeamOwner, now = new Date() }) {
+export async function notifyRaceCancelled({ supabase, race, notify = notifyTeamOwner, now = new Date(), build = buildRaceCancelledNotification }) {
   const teams = await fetchAllRows(() => supabase.from("teams")
     .select("id,is_ai,league_division_id,u23_league_division_id,junior_league_division_id").order("id"));
   let sent = 0;
   for (const teamId of teamsInRacePool(race, teams)) {
     try {
-      const result = await notify({ supabase, teamId, now, ...buildRaceCancelledNotification({ raceId: race.id, raceName: race.name }) });
+      const result = await notify({ supabase, teamId, now, ...build({ raceId: race.id, raceName: race.name }) });
       if (result?.delivered) sent += 1;
     } catch (err) {
       captureException(err, { tags: { flow: "race-run", stage: "race-cancelled-notice" }, raceId: race.id, teamId });

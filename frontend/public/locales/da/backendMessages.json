@@ -721,6 +721,10 @@
       "title": "Løb aflyst",
       "message": "{race} blev aflyst: intet hold kunne stille til start. Dine ryttere træner som normalt i stedet."
     },
+    "raceCancelledMissedDate": {
+      "title": "Løb aflyst",
+      "message": "{race} blev aflyst: løbet kunne ikke køres på sin dato. Dine ryttere træner som normalt i stedet."
+    },
     "autoBidStopped": {
       "title": "Dit autobud er stoppet",
       "message": "Dit autobud på {riderName} stoppede pga. utilstrækkelig balance. Sørg for at have penge på kontoen for at byde igen."

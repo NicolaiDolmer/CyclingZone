@@ -142,6 +142,7 @@ import { loadClearedTeamIds } from "./raceEntryClears.js";
 import { floorAwareRescueCap, loadSameDaySiblingNeeds } from "./raceDayFloorPlan.js"; // #7339
 import { recoverInstantTrainingBeforeStage } from "./trainNowInstantRecovery7737.js";
 import { cancelEmptyRaceAtStart } from "./raceCancellation.js"; // #9205
+import { checkStageDateOpen, cancelRaceMissedDateAtStart, holdRaceForSettledDate, isSettledDateLoadError } from "./raceSettledDate9231.js"; // #9231
 import { loadRaceTrainNowLock, loadTrainNowInstantRiderIds } from "./trainNowLock.js"; // #6006/#6139, #7737
 import { AUTO_FILL_SOURCES, writeRaceEntriesWithSource } from "./raceEntryAutoFillSource.js";
 import { captureException } from "./sentry.js";
@@ -3554,6 +3555,9 @@ export async function simulateStageByIndex({
   writeFinalizeStateFn = writeFinalizeState,
   // #9205: injectable, default aflyser via cancel_race_without_field + indbakke-besked.
   cancelEmptyRace = cancelEmptyRaceAtStart,
+  stageDateGuard = checkStageDateOpen, // #9231
+  cancelMissedDate = cancelRaceMissedDateAtStart, // #9231
+  holdSettledDate = holdRaceForSettledDate, // #9231
 }) {
   if (!supabase?.from) throw new Error("supabase client required");
   if (!race?.id || !race?.season_id) throw new Error("race {id, season_id} required");
@@ -3884,6 +3888,22 @@ export async function simulateStageByIndex({
       throw new Error(`No start list for race ${race.id}`);
     }
 
+    // #9231 (ejer 6/12): en etape køres aldrig, efter at dens træningsdato er afregnet.
+    // Tjekket FØR første skrivning af etapen (ikke ved genoptagelse, hvor write er sket).
+    // Etape 1 uden kørte etaper: aflys varigt. Ellers: hold løbet til ejer-gennemgang.
+    if (trainingOwnsRecovery && !dryRun && !resuming) {
+      // Også når datoens afregningsfrist er inden for marginen (closing): ellers kan
+      // afregningen lande mellem tjekket og bogføringen.
+      const { tickDate, settled, closing } = await stageDateGuard({ supabase, race, stageNumber, riderIds: entrants.map((e) => e.rider_id), now });
+      if (settled > 0 || closing === true) {
+        if (stageIndex === 0 && completedBefore === 0 && await cancelMissedDate({ supabase, race, now })) {
+          return { stageNumber, isFinalStage, cancelled: true, cancelReason: "missed_date", rowsImported: 0, rows: 0, entrants: 0, stages: totalStages };
+        }
+        await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate, settled, now });
+        throw new Error(`Race ${race.id} stage ${stageNumber}: date ${tickDate} ${settled > 0 ? `already settled for ${settled} starter(s)` : "closes for settlement"}; race held (#9231)`);
+      }
+    }
+
     const racePoints = await loadRacePoints(supabase, race.race_class);
     const pointsLookup = buildRacePointsLookup({ racePoints, raceType: race.race_type });
 
@@ -4178,6 +4198,11 @@ export async function simulateStageByIndex({
         // #2389 A2: mirror fuld-sim-grenen ovenfor — capture.
         console.error(`  ⚠️  race fatigue upsert failed (stage ${stageNumber}, ${thisStage.profile_type}): ${err.message}`);
         captureException(err, { tags: { flow: "race-run", stage: "fatigue-upsert" }, raceId: race.id, stageNumber });
+        // #9231: afregnet dato => et genforsøg kan aldrig lykkes. Hold løbet (én alarm), så
+        // scheduleren holder op med at prøve hvert femte minut. Reparationen er ejer-gated.
+        if (trainingOwnsRecovery && isSettledDateLoadError(err)) {
+          await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate: null, settled: null, now });
+        }
         if (trainingOwnsRecovery) throw err;
       }
     });

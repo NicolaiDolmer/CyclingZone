@@ -15,6 +15,9 @@ import { simulateStageByIndex } from "./raceRunner.js";
 import { ABILITY_KEYS } from "./raceSimulator.js";
 import { DEMAND_VECTORS } from "./raceStageProfileGenerator.js";
 
+// #9231: etapen kører på sin egen dato (fristen for 2026-11-02 er 3/11 02:00 dansk tid).
+const STAGE_DAY_NOW = new Date("2026-11-02T14:00:00Z");
+
 function abil() {
   const a = {};
   for (const k of ABILITY_KEYS) a[k] = 50;
@@ -83,13 +86,16 @@ function makeSupabase(canned, racesRowRef) {
  * Ét fuldt scenarie: kør etapen, dø efter `crashAfterStep`, kør den igen.
  * Returnerer tællerne for de sideeffekt-bærende kald summeret over BEGGE kørsler.
  */
-async function runWithCrashAfter(crashAfterStep, { stageIndex = 1, stages = STAGES_2, normalized = false, failLoadOnce = false, omitStarterOnResume = false } = {}) {
+async function runWithCrashAfter(crashAfterStep, { stageIndex = 1, stages = STAGES_2, normalized = false, failLoadOnce = false, omitStarterOnResume = false, settlements = [], extraDeps = {}, loadError = 'ledger offline' } = {}) {
   const racesRow = {
     id: "race-1", season_id: "s1", name: "Test GP", race_type: "stage_race",
     race_class: "ProSeries", stages: stages.length, stages_completed: stageIndex, status: "scheduled",
   };
   const canned = {
-    ...(normalized ? {app_config:[{key:'training_condition_per_date',value:'on'}]} : {}),
+    ...(normalized ? {app_config:[{key:'training_condition_per_date',value:'on'}],
+      // #9231: etapens dato læses før første skrivning; ingen afregning endnu.
+      race_stage_schedule:[{race_id:'race-1',stage_number:stageIndex+1,game_day:stageIndex+1,scheduled_at:'2026-11-02T13:00:00Z'}],
+      training_condition_settlements:settlements} : {}),
     race_stage_profiles: stages,
     race_entries: ENTRANTS.map((e) => ({ rider_id: e.rider_id, team_id: e.team_id })),
     riders: ENTRANTS.map((e) => ({ id: e.rider_id, team_id: e.team_id, firstname: e.rider_id, lastname: "", is_u25: false, birthdate: "1995-01-01" })),
@@ -128,18 +134,19 @@ async function runWithCrashAfter(crashAfterStep, { stageIndex = 1, stages = STAG
       counts.fatigue++;
       fatigueFields.push({riderIds:[...riderIds],loadSnapshot:structuredClone(loadSnapshot)});
       if(normalized) {assert.equal(raceId,racesRow.id);assert.equal(stageNumber,stageIndex+1);}
-      if(failLoadOnce && counts.fatigue===1) throw new Error('ledger offline');
+      if(failLoadOnce && counts.fatigue===1) throw new Error(loadError);
     },
     applyGrandTourRestDayFatigue: async () => { counts.restDay++; },
     notifyDiscord: async () => { counts.notifyDiscord++; },
     notifyInApp: async () => { counts.notifyInApp++; },
     notifyStageInApp: async () => { counts.notifyInApp++; },
+    ...extraDeps,
   };
 
   const supabase = makeSupabase(canned, racesRow);
   let firstError = null;
   try {
-    await simulateStageByIndex({ supabase, race: { ...racesRow }, stageIndex, ...deps });
+    await simulateStageByIndex({ supabase, race: { ...racesRow }, stageIndex, now: STAGE_DAY_NOW, ...deps });
   } catch (err) {
     firstError = err;
   }
@@ -148,7 +155,7 @@ async function runWithCrashAfter(crashAfterStep, { stageIndex = 1, stages = STAG
 
   // ── Næste cron-tick: samme etape tages op igen med den markering der overlevede.
   const supabase2 = makeSupabase(canned, racesRow);
-  const second = await simulateStageByIndex({ supabase: supabase2, race: { ...racesRow }, stageIndex, ...deps });
+  const second = await simulateStageByIndex({ supabase: supabase2, race: { ...racesRow }, stageIndex, now: STAGE_DAY_NOW, ...deps });
 
   return { counts, store, racesRow, firstError, second, firstDone, fatigueFields };
 }
@@ -272,4 +279,124 @@ test("#4147 markering tilbage på et allerede completed løb (crash mellem statu
   assert.equal(applyCalls, 0, "et færdigt løb må ALDRIG gen-afvikles");
   assert.equal(store.finalize_state, null, "den efterladte markering blev ikke ryddet");
   assert.equal(res.alreadyComplete, true);
+});
+
+// ── #9231 (ejer 6/12): en etape køres aldrig, efter at dens træningsdato er afregnet ──
+// Prod 5/12: et junior-etapeløb fik sit felt for sent; én startende havde allerede en
+// færdig afregning for etapens dato, og træthedstrinnet fejlede hvert femte minut.
+async function freshStage({ stageIndex, settlements }) {
+  const racesRow = {
+    id: "race-1", season_id: "s1", name: "Junior GP", race_type: "stage_race",
+    race_class: "ProSeries", stages: STAGES_2.length, stages_completed: stageIndex, status: "scheduled",
+  };
+  const canned = {
+    app_config: [{ key: "training_condition_per_date", value: "on" }],
+    race_stage_schedule: [{ race_id: "race-1", stage_number: stageIndex + 1, game_day: 27, scheduled_at: "2026-12-04T14:20:00Z" }],
+    training_condition_settlements: settlements,
+    race_stage_profiles: STAGES_2,
+    race_entries: ENTRANTS.map((e) => ({ rider_id: e.rider_id, team_id: e.team_id })),
+    riders: ENTRANTS.map((e) => ({ id: e.rider_id, team_id: e.team_id, firstname: e.rider_id, lastname: "", is_u25: false, birthdate: "1995-01-01" })),
+    rider_derived_abilities: ENTRANTS.map((e) => ({ rider_id: e.rider_id, ...e.abilities })),
+    race_points: [],
+    seasons: [{ id: "s1", number: 2, status: "active", race_days_completed: 9, race_days_total: 60 }],
+  };
+  const calls = { applyStageResult: 0, fatigue: 0, cancel: [], hold: [], guard: [] };
+  const deps = {
+    checkV3Enabled: async () => false, checkV4Enabled: async () => false,
+    checkFinalizeResumable: async () => true,
+    readFinalizeStateFn: async () => ({ finalize_state: null }),
+    writeFinalizeStateFn: async () => true,
+    applyStageResult: async (_c, { resultRows }) => { calls.applyStageResult++; return { lockWon: true, rowsImported: resultRows.length }; },
+    ensureSeasonStandings: async () => {}, updateStandings: async () => {},
+    recomputeRaceDays: async () => 12, processBoardWeekend: async () => ({}),
+    applyFatigue: async () => { calls.fatigue++; },
+    applyGrandTourRestDayFatigue: async () => {}, notifyDiscord: async () => {}, notifyInApp: async () => {}, notifyStageInApp: async () => {},
+    cancelMissedDate: async ({ race }) => { calls.cancel.push(race.id); return true; },
+    holdSettledDate: async (args) => { calls.hold.push({ stageNumber: args.stageNumber, tickDate: args.tickDate, settled: args.settled }); return true; },
+  };
+  const supabase = makeSupabase(canned, racesRow);
+  const run = (extra = {}) => simulateStageByIndex({ supabase, race: { ...racesRow }, stageIndex, now: new Date("2026-12-04T15:00:00Z"), ...deps, ...extra });
+  return { calls, run, supabase };
+}
+
+test("#9231 etape 1 med afregnet dato for én startende: løbet aflyses, intet skrives", async () => {
+  const f = await freshStage({ stageIndex: 0, settlements: [{ rider_id: "a1", status: "complete" }] });
+  const result = await f.run();
+  assert.equal(result.cancelled, true);
+  assert.equal(result.cancelReason, "missed_date");
+  assert.deepEqual(f.calls.cancel, ["race-1"]);
+  assert.equal(f.calls.applyStageResult, 0, "ingen resultater for et løb, der ikke kunne køres på sin dato");
+  assert.equal(f.calls.fatigue, 0);
+  assert.equal(f.calls.hold.length, 0);
+  assert.ok(!f.supabase.__writes.some((w) => w.table === "race_simulation_runs"));
+});
+
+test("#9231 etape 1: afviser RPC'en aflysningen, holdes løbet i stedet og kaster", async () => {
+  const f = await freshStage({ stageIndex: 0, settlements: [{ rider_id: "a1", status: "complete" }] });
+  await assert.rejects(f.run({ cancelMissedDate: async () => false }), /already settled for 1 starter\(s\); race held/);
+  assert.deepEqual(f.calls.hold, [{ stageNumber: 1, tickDate: "2026-12-04", settled: 1 }]);
+  assert.equal(f.calls.applyStageResult, 0);
+});
+
+test("#9231 senere etape med afregnet dato: løbet holdes (ingen aflysning midt i løbet), intet skrives", async () => {
+  const f = await freshStage({ stageIndex: 1, settlements: [{ rider_id: "b2", status: "complete" }, { rider_id: "b3", status: "complete" }] });
+  await assert.rejects(f.run(), /stage 2: date 2026-12-04 already settled for 2 starter\(s\)/);
+  assert.equal(f.calls.cancel.length, 0);
+  assert.deepEqual(f.calls.hold, [{ stageNumber: 2, tickDate: "2026-12-04", settled: 2 }]);
+  assert.equal(f.calls.applyStageResult, 0);
+  assert.equal(f.calls.fatigue, 0);
+});
+
+test("#9231 kun afregninger der venter på afstemning: etapen køres som normalt", async () => {
+  const f = await freshStage({ stageIndex: 0, settlements: [{ rider_id: "a1", status: "needs_reconciliation" }] });
+  const result = await f.run();
+  assert.notEqual(result.cancelled, true);
+  assert.equal(f.calls.applyStageResult, 1);
+  assert.equal(f.calls.cancel.length + f.calls.hold.length, 0);
+});
+
+test("#9231 inden for 15 min af datoens afregningsfrist køres en frisk etape aldrig", async () => {
+  // Fristen for 4/12 er 5/12 02:00 dansk tid = 01:00Z. 00:50Z ligger inden for marginen.
+  const closing = new Date("2026-12-05T00:50:00Z");
+  const first = await freshStage({ stageIndex: 0 });
+  const result = await first.run({ now: closing });
+  assert.equal(result.cancelled, true);
+  assert.equal(result.cancelReason, "missed_date");
+  assert.equal(first.calls.applyStageResult, 0);
+  const later = await freshStage({ stageIndex: 1 });
+  await assert.rejects(later.run({ now: closing }), /closes for settlement; race held/);
+  assert.deepEqual(later.calls.hold, [{ stageNumber: 2, tickDate: "2026-12-04", settled: 0 }]);
+  assert.equal(later.calls.applyStageResult, 0);
+  const early = await freshStage({ stageIndex: 0 });
+  await early.run({ now: new Date("2026-12-05T00:40:00Z") });
+  assert.equal(early.calls.applyStageResult, 1, "før marginen køres etapen som normalt");
+});
+
+test("#9231 dry-run tjekker aldrig og aflyser aldrig", async () => {
+  const f = await freshStage({ stageIndex: 0, settlements: [{ rider_id: "a1", status: "complete" }] });
+  let guarded = false;
+  await f.run({ dryRun: true, stageDateGuard: async () => { guarded = true; return { tickDate: "x", settled: 9 }; } });
+  assert.equal(guarded, false);
+  assert.equal(f.calls.cancel.length, 0);
+});
+
+test("#9231 allerede skrevet etape, hvis belastning afvises efter afregningen: løbet holdes én gang og kaster", async () => {
+  const holds = [];
+  const result = await runWithCrashAfter(null, {
+    normalized: true, failLoadOnce: true, loadError: "Race load arrived after date settlement",
+    extraDeps: { holdSettledDate: async (args) => { holds.push({ stageNumber: args.stageNumber }); return true; } },
+  }).catch((err) => ({ err }));
+  // Første kørsel: write sker, fatigue afvises → holdet sættes. (Harnessens andet tick
+  // lykkes, fordi den falske ledger kun fejler første gang; i prod stopper scheduleren der.)
+  assert.deepEqual(holds, [{ stageNumber: 2 }]);
+  assert.match(result.firstError?.message ?? "", /after date settlement/);
+  assert.equal(result.firstDone.includes("fatigue"), false, "fatigue markeres ikke som kørt");
+  assert.equal(result.counts.applyStageResult, 1, "resultater skrives aldrig igen");
+});
+
+test("#9231 en anden ledger-fejl holder ikke løbet (det kan lykkes ved næste forsøg)", async () => {
+  const holds = [];
+  await runWithCrashAfter(null, { normalized: true, failLoadOnce: true,
+    extraDeps: { holdSettledDate: async () => { holds.push(1); return true; } } });
+  assert.equal(holds.length, 0);
 });

@@ -64,3 +64,17 @@ test("#9205: et aflyst løb står under resultater og bærer cancelled", () => {
   assert.deepEqual(calendar.map((i) => [i.id, i.cancelled]), [["o", false]]);
   assert.deepEqual(results.map((i) => [i.id, i.cancelled]), [["c", true]]);
 });
+
+test("#9231: grunden følger med, så teksten altid er sand; et ikke-aflyst løb har ingen grund", () => {
+  const { results, calendar } = buildYouthRaceItems(
+    [
+      { id: "m", name: "Late field", race_type: "stage_race", stages: 3, stages_completed: 0, status: "completed", cancelled_at: "2026-12-06T10:00:00Z", cancel_reason: "missed_date" },
+      { id: "n", name: "No field", race_type: "stage_race", stages: 3, stages_completed: 0, status: "completed", cancelled_at: "2026-12-04T14:20:30Z", cancel_reason: "no_field" },
+      { id: "o", name: "Open race", race_type: "single", stages: 1, stages_completed: 0, status: "scheduled", cancel_reason: "missed_date" },
+    ],
+    [],
+    [],
+  );
+  assert.deepEqual(results.map((i) => [i.id, i.cancelReason]).sort(), [["m", "missed_date"], ["n", "no_field"]]);
+  assert.deepEqual(calendar.map((i) => [i.id, i.cancelReason]), [["o", null]]);
+});
