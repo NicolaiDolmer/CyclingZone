@@ -10,6 +10,9 @@ import {
 } from './raceCancellation.js';
 import { resolveTrainingDateReadiness, isMissingCancelledAtSelect, loadTrainingDateRaces } from './trainingDateReadiness.js';
 
+// AGENTS rule 16: every call gets a fixed clock, never the wall-clock default.
+const NOW = new Date('2026-12-04T14:21:00Z');
+
 const rpcClient = (response) => {
   const calls = [];
   return { calls, rpc: async (name, args) => { calls.push({ name, args }); return response; } };
@@ -27,13 +30,13 @@ test('cancelRaceWithoutField: reads the RPC outcome; only a cancellation counts'
 
 test('cancelRaceWithoutField: before the migration (function missing) it changes nothing', async () => {
   for (const code of ['PGRST202', '42883']) {
-    assert.equal(await cancelRaceWithoutField({ supabase: rpcClient({ data: null, error: { code, message: 'missing' } }), race: { id: 'r1' } }), null);
+    assert.equal(await cancelRaceWithoutField({ supabase: rpcClient({ data: null, error: { code, message: 'missing' } }), race: { id: 'r1' }, now: NOW }), null);
   }
 });
 
 test('cancelRaceWithoutField: any other RPC error is thrown, never read as cancelled', async () => {
   await assert.rejects(
-    cancelRaceWithoutField({ supabase: rpcClient({ data: null, error: { code: '57014', message: 'timeout' } }), race: { id: 'r1' } }),
+    cancelRaceWithoutField({ supabase: rpcClient({ data: null, error: { code: '57014', message: 'timeout' } }), race: { id: 'r1' }, now: NOW }),
     /cancel_race_without_field: timeout/,
   );
 });
@@ -41,18 +44,18 @@ test('cancelRaceWithoutField: any other RPC error is thrown, never read as cance
 test('cancelEmptyRaceAtStart: notifies after a cancellation; a notice error never undoes it', async () => {
   const race = { id: 'r1', name: 'Junior race' };
   let notified = 0;
-  assert.equal(await cancelEmptyRaceAtStart({ supabase: {}, race, cancel: async () => 'cancelled', notifyCancelled: async () => { notified++; } }), true);
+  assert.equal(await cancelEmptyRaceAtStart({ supabase: {}, race, now: NOW, cancel: async () => 'cancelled', notifyCancelled: async () => { notified++; } }), true);
   assert.equal(notified, 1);
-  assert.equal(await cancelEmptyRaceAtStart({ supabase: {}, race, cancel: async () => true, notifyCancelled: async () => { throw new Error('mail down'); } }), true);
+  assert.equal(await cancelEmptyRaceAtStart({ supabase: {}, race, now: NOW, cancel: async () => true, notifyCancelled: async () => { throw new Error('mail down'); } }), true);
   notified = 0;
-  assert.equal(await cancelEmptyRaceAtStart({ supabase: {}, race, cancel: async () => null, notifyCancelled: async () => { notified++; } }), false);
+  assert.equal(await cancelEmptyRaceAtStart({ supabase: {}, race, now: NOW, cancel: async () => null, notifyCancelled: async () => { notified++; } }), false);
   assert.equal(notified, 0, 'no notice when the race was not cancelled');
 });
 
 test('cancelEmptyRaceAtStart: a repeat call on an already cancelled race sends no second notice', async () => {
   const race = { id: 'r1', name: 'Junior race' };
   let notified = 0;
-  assert.equal(await cancelEmptyRaceAtStart({ supabase: {}, race, cancel: async () => 'already_cancelled', notifyCancelled: async () => { notified++; } }), true);
+  assert.equal(await cancelEmptyRaceAtStart({ supabase: {}, race, now: NOW, cancel: async () => 'already_cancelled', notifyCancelled: async () => { notified++; } }), true);
   assert.equal(notified, 0);
 });
 
@@ -60,11 +63,11 @@ test('cancelEmptyRaceAtStart: every cancellation clears the cached race calendar
   const race = { id: 'r1', name: 'Junior race' };
   for (const outcome of ['cancelled', 'already_cancelled']) {
     const cleared = [];
-    await cancelEmptyRaceAtStart({ supabase: {}, race, cancel: async () => outcome, notifyCancelled: async () => {}, invalidate: (ns) => cleared.push(ns) });
+    await cancelEmptyRaceAtStart({ supabase: {}, race, now: NOW, cancel: async () => outcome, notifyCancelled: async () => {}, invalidate: (ns) => cleared.push(ns) });
     assert.deepEqual(cleared, ['calendar'], outcome);
   }
   const cleared = [];
-  await cancelEmptyRaceAtStart({ supabase: {}, race, cancel: async () => null, invalidate: (ns) => cleared.push(ns) });
+  await cancelEmptyRaceAtStart({ supabase: {}, race, now: NOW, cancel: async () => null, invalidate: (ns) => cleared.push(ns) });
   assert.deepEqual(cleared, [], 'nothing to clear when the race was not cancelled');
 });
 

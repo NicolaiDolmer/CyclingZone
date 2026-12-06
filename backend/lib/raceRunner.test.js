@@ -1757,6 +1757,8 @@ test("#7031 buildStageRowsAccumulated: etape-for-etape-stien følger samme regel
 // ── #9205 / #6490: intet felt ved første start → løbet aflyses varigt ──────────
 // Junior-løb med senior-ryttere: riderEligibility filtrerer hele feltet væk (se
 // #5675-noten ovenfor), præcis prod-formen 4/12 (alle hold under feltgulvet).
+// AGENTS rule 16: the #9205 stage calls run on a fixed clock, never the wall-clock default.
+const NOW_9205 = new Date("2026-12-04T14:21:00Z");
 function emptyFieldRace(id) {
   const race = { ...STAGE_RACE, id, squad: "junior" };
   const supabase = makeSupabase({
@@ -1771,7 +1773,7 @@ test("#9205 simulateStageByIndex: tomt felt ved etape 1 aflyser løbet i stedet 
   const { race, supabase } = emptyFieldRace("race-empty-9205-a");
   const calls = [];
   const result = await simulateStageByIndex({
-    supabase, race, stageIndex: 0, ...STAGE_DEPS,
+    supabase, race, stageIndex: 0, now: NOW_9205, ...STAGE_DEPS,
     cancelEmptyRace: async (args) => { calls.push(args.race.id); return true; },
   });
   assert.deepEqual(calls, [race.id]);
@@ -1783,7 +1785,7 @@ test("#9205 simulateStageByIndex: tomt felt ved etape 1 aflyser løbet i stedet 
 test("#9205 simulateStageByIndex: afviser RPC'en aflysningen, kastes 'No start list' som før", async () => {
   const { race, supabase } = emptyFieldRace("race-empty-9205-b");
   await assert.rejects(
-    simulateStageByIndex({ supabase, race, stageIndex: 0, ...STAGE_DEPS, cancelEmptyRace: async () => false }),
+    simulateStageByIndex({ supabase, race, stageIndex: 0, now: NOW_9205, ...STAGE_DEPS, cancelEmptyRace: async () => false }),
     /No start list for race race-empty-9205-b/,
   );
 });
@@ -1792,7 +1794,7 @@ test("#9205 simulateStageByIndex: dry-run aflyser aldrig", async () => {
   const { race, supabase } = emptyFieldRace("race-empty-9205-c");
   let called = false;
   await assert.rejects(
-    simulateStageByIndex({ supabase, race, stageIndex: 0, dryRun: true, ...STAGE_DEPS, cancelEmptyRace: async () => { called = true; return true; } }),
+    simulateStageByIndex({ supabase, race, stageIndex: 0, now: NOW_9205, dryRun: true, ...STAGE_DEPS, cancelEmptyRace: async () => { called = true; return true; } }),
     /No start list/,
   );
   assert.equal(called, false);
