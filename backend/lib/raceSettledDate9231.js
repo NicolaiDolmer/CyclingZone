@@ -56,6 +56,35 @@ export async function countSettledStarters({ supabase, seasonId, tickDate, rider
   return settled;
 }
 
+/**
+ * #9231 (ejer 6/12, valg A): autofyld kan kun hente ryttere med åben dato. En rytter med en
+ * afregning (enhver status) på en af løbets etapedatoer er lukket for løbet: hans dag er
+ * gjort op uden etapen. Prod 5/12: løbsstartens autofyld hentede to sådanne ryttere, én på
+ * etape 1's dato og én på etape 2's. Fail-closed: kan datoerne eller afregningerne ikke
+ * læses, kaster vi, så autofyldet aldrig vælger blindt.
+ * @returns {Promise<Set<string>>} ryttere, der ikke må fyldes ind
+ */
+export async function loadRaceSettledRiderIds({ supabase, raceId, riderIds }) {
+  const ids = [...new Set((riderIds ?? []).filter(Boolean))];
+  if (!raceId || !ids.length) return new Set();
+  // pagination-safe: ét løbs etaper (højst ~21 rækker).
+  const { data: schedule, error } = await supabase.from("race_stage_schedule")
+    .select("scheduled_at").eq("race_id", raceId);
+  if (error) throw new Error(`race_stage_schedule (settled-date autofill #9231): ${error.message}`);
+  const dates = [...new Set((schedule ?? []).filter((row) => row?.scheduled_at)
+    .map((row) => copenhagenDateString(new Date(row.scheduled_at))))];
+  if (!dates.length) return new Set();
+  const settled = new Set();
+  for (let i = 0; i < ids.length; i += 40) {
+    // pagination-safe: PK (rider_id, season_id, tick_date) => højst 40 ryttere x ~21 datoer < 1000 rækker pr. kald.
+    const { data, error: readError } = await supabase.from("training_condition_settlements")
+      .select("rider_id").in("tick_date", dates).in("rider_id", ids.slice(i, i + 40));
+    if (readError) throw new Error(`training_condition_settlements (settled-date autofill #9231): ${readError.message}`);
+    for (const row of data ?? []) settled.add(row.rider_id);
+  }
+  return settled;
+}
+
 // Afregningen sker ved fristen (02:00 dagen efter) også med ventende løb. Vagten læser
 // før den skriver, så en etape, der starter lige før fristen, kunne nå at blive afregnet
 // mellem tjek og bogføring. Inden for marginen behandles datoen derfor som afregnet.
