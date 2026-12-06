@@ -15,7 +15,8 @@
 -- RPC'en er atomisk og fail-closed: den aflyser kun et løb, der beviseligt aldrig
 -- startede (ingen kørte etaper, ingen sim-runs, ingen resultater, ingen halv
 -- afslutning, første etape forfalden). Motoren kalder den kun, når feltet efter
--- autofyld og feltgulv er tomt ved en rigtig start. Ellers returnerer den false, og motoren kaster som før.
+-- autofyld og feltgulv er tomt ved en rigtig start. Ellers returnerer den 'refused', og motoren kaster som før.
+-- Ved en ny aflysning returnerer den 'cancelled', ved en allerede aflyst 'already_cancelled' (ingen ny besked).
 -- Idempotent. APPLY IKKE her: auto-migrate.yml applier post-merge (#2642).
 -- =============================================================================
 

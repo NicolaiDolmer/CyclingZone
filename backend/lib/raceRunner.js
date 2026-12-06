@@ -142,7 +142,7 @@ import { loadClearedTeamIds } from "./raceEntryClears.js";
 import { floorAwareRescueCap, loadSameDaySiblingNeeds } from "./raceDayFloorPlan.js"; // #7339
 import { recoverInstantTrainingBeforeStage } from "./trainNowInstantRecovery7737.js";
 import { cancelEmptyRaceAtStart } from "./raceCancellation.js"; // #9205
-import { checkStageDateOpen, cancelRaceMissedDateAtStart, holdRaceForSettledDate, isSettledDateLoadError } from "./raceSettledDate9231.js"; // #9231
+import { checkStageDateOpen, cancelRaceMissedDateAtStart, holdRaceForSettledDate, isSettledDateLoadError, loadRaceSettledRiderIds } from "./raceSettledDate9231.js"; // #9231
 import { loadRaceTrainNowLock, loadTrainNowInstantRiderIds } from "./trainNowLock.js"; // #6006/#6139, #7737
 import { AUTO_FILL_SOURCES, writeRaceEntriesWithSource } from "./raceEntryAutoFillSource.js";
 import { captureException } from "./sentry.js";
@@ -1465,6 +1465,7 @@ export async function fillMissingTeamEntries({
   // `notify`-parametre) — default rammer den rigtige notifikationsfunktion i drift.
   notify = notifyAssistantFilledSquad,
   today = null, // #6739 (AGENTS 16): injicérbar dag (YYYY-MM-DD) til skadefilteret; null = Copenhagen-dag nu
+  loadSettledRiderIds = loadRaceSettledRiderIds, // #9231: injicérbar for test
 }) {
   // #2962: ufiltreret teams-select (kun test-konto-filtreret, ellers ALLE hold) —
   // 155 rækker 25/7, samme #2951-klasse (vokser med hver signup). Pagineret via
@@ -1609,10 +1610,15 @@ export async function fillMissingTeamEntries({
   // hold der overlevede felt-cap'et, så cappede hold ikke smutter ind i feltet.
   // #4295: en rytter der ALLEREDE står i feltet (holdets egne manuelle picks) må ikke
   // fyldes ind igen af redningen — det ville give en dublet-entry for samme (race, rider).
-  const candidates = (riders || []).filter(
+  const unsettled = (riders || []).filter(
     (r) => !injuredIds.has(r.id) && keptTeamSet.has(r.team_id) && !alreadyEnteredRiderIds.has(r.id)
       && !trainNowLockedRiders.has(r.id)
   );
+  // #9231 (ejer 6/12, valg A): ved en sen start springes ryttere over, hvis en af løbets
+  // etapedatoer allerede er afregnet for dem. Bliver feltet derved for lille, aflyses løbet
+  // af den almindelige gulv-regel (#9205), ikke af datovagten.
+  const settledRiderIds = await loadSettledRiderIds({ supabase, raceId: race.id, riderIds: unsettled.map((r) => r.id) });
+  const candidates = unsettled.filter((r) => !settledRiderIds.has(r.id));
   if (!candidates.length) return [];
 
   const candidateIds = candidates.map((r) => r.id);

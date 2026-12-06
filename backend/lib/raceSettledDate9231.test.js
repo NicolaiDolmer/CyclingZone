@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   isSettledDateLoadError, isStageDateClosing, SETTLEMENT_DEADLINE_MARGIN_MS, countSettledStarters, checkStageDateOpen, buildSettledDateHold,
-  holdRaceForSettledDate, cancelRaceMissedDate, cancelRaceMissedDateAtStart, buildRaceMissedDateNotification,
+  holdRaceForSettledDate, cancelRaceMissedDate, cancelRaceMissedDateAtStart, buildRaceMissedDateNotification, loadRaceSettledRiderIds,
 } from "./raceSettledDate9231.js";
 
 function client(tables, { rpc } = {}) {
@@ -108,4 +108,57 @@ test("isStageDateClosing: 15 min før fristen 02:00 dansk tid, også over sommer
   // Sommertid: frist 2/7 02:00 CEST = 00:00Z.
   assert.equal(isStageDateClosing("2026-07-01", new Date("2026-07-01T23:44:00Z")), false);
   assert.equal(isStageDateClosing("2026-07-01", new Date("2026-07-01T23:46:00Z")), true);
+});
+
+// #9231 (ejer 6/12, valg A): autofyld kan kun hente ryttere med åben dato.
+function settledFake({ schedule, settlements, failOn = null }) {
+  const calls = [];
+  return {
+    calls,
+    from(table) {
+      const filters = {};
+      const q = {
+        select() { return q; },
+        eq(col, val) { filters[col] = [val]; return q; },
+        in(col, vals) { filters[col] = vals; return q; },
+        then(resolve, reject) {
+          calls.push({ table, filters: { ...filters } });
+          if (failOn === table) return Promise.resolve({ data: null, error: { message: "boom" } }).then(resolve, reject);
+          const rows = table === "race_stage_schedule" ? schedule : settlements;
+          const data = rows.filter((row) => Object.entries(filters).every(([col, vals]) => vals.includes(row[col])));
+          return Promise.resolve({ data, error: null }).then(resolve, reject);
+        },
+      };
+      return q;
+    },
+  };
+}
+
+test("loadRaceSettledRiderIds: alle etapedatoer i dansk tid, enhver afregningsstatus lukker datoen", async () => {
+  const supabase = settledFake({
+    schedule: [
+      { race_id: "R", scheduled_at: "2026-12-04T14:20:00Z" },
+      { race_id: "R", scheduled_at: "2026-12-05T23:30:00Z" }, // 00:30 dansk tid: 6/12
+      { race_id: "other", scheduled_at: "2026-12-07T14:00:00Z" },
+    ],
+    settlements: [
+      { rider_id: "a", tick_date: "2026-12-04", status: "complete" },
+      { rider_id: "b", tick_date: "2026-12-06", status: "needs_reconciliation" },
+      { rider_id: "c", tick_date: "2026-12-05", status: "complete" },
+      { rider_id: "d", tick_date: "2026-12-07", status: "complete" },
+    ],
+  });
+  const ids = await loadRaceSettledRiderIds({ supabase, raceId: "R", riderIds: ["a", "b", "c", "d", "e"] });
+  assert.deepEqual([...ids].sort(), ["a", "b"]);
+});
+
+test("loadRaceSettledRiderIds: læser i bidder, intet opslag uden ryttere, fail-closed ved læsefejl", async () => {
+  const riderIds = Array.from({ length: 85 }, (_, i) => `r${i}`);
+  const supabase = settledFake({ schedule: [{ race_id: "R", scheduled_at: "2026-12-04T14:20:00Z" }], settlements: [{ rider_id: "r84", tick_date: "2026-12-04" }] });
+  assert.deepEqual([...await loadRaceSettledRiderIds({ supabase, raceId: "R", riderIds })], ["r84"]);
+  assert.equal(supabase.calls.filter((c) => c.table === "training_condition_settlements").length, 3);
+  const none = settledFake({ schedule: [], settlements: [] });
+  assert.equal((await loadRaceSettledRiderIds({ supabase: none, raceId: "R", riderIds: [] })).size, 0);
+  assert.equal(none.calls.length, 0);
+  await assert.rejects(loadRaceSettledRiderIds({ supabase: settledFake({ schedule: [{ race_id: "R", scheduled_at: "2026-12-04T14:20:00Z" }], settlements: [], failOn: "training_condition_settlements" }), raceId: "R", riderIds: ["a"] }), /settled-date autofill/);
 });
