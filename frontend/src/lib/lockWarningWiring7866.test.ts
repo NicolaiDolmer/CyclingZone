@@ -45,3 +45,8 @@ test("#7866: teksterne findes på alle sprog og siger plan OG kaptajn", () => {
   assert.equal(json("../../public/locales/da/tactics.json").hero.lockWarning, "Ingen gemt plan og ingen kaptajn");
   assert.equal(json("../../public/locales/en/tactics.json").hero.lockWarning, "No saved plan and no captain");
 });
+
+test("#7866: forsiden advarer ikke, når alle holdets ryttere er udgået (samme regel som løbssiden)", () => {
+  const hook = read("../hooks/useLockWarnings7866.ts");
+  assert.match(hook, /if \(activeRiders\(riders\)\.length === 0\) return null;/);
+});

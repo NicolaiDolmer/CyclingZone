@@ -11,6 +11,7 @@ import { apiFetch } from "../lib/apiFetch.ts";
 import { fetchTeamOrders } from "../lib/tacticsOrdersAdapter.js";
 import { inLockWarningWindow, showLockWarning } from "../lib/lockWarning7866.ts";
 import { v6PlanState, v6SavedStages } from "../components/race/v6/racePageV6Model.ts";
+import { activeRiders } from "../components/race/stagePageV2/stagePageV2Model.ts";
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -50,10 +51,14 @@ async function planStateFor(card: { raceId: string; stageNumber: number | null }
   ]);
   if (!rolesRes.ok) return null;
   const roles = (rolesRes.data ?? {}) as { riders?: unknown[]; overrides?: unknown[] };
+  const riders = (roles.riders ?? []) as Parameters<typeof v6PlanState>[0]["riders"];
+  // Samme regel som løbssiden (tacticsCta): er alle holdets ryttere udgået, kan
+  // intet gøres i Taktik, så der advares ikke.
+  if (activeRiders(riders).length === 0) return null;
   return v6PlanState({
     stage: card.stageNumber ?? 1,
     savedStages: v6SavedStages(orders),
-    riders: (roles.riders ?? []) as Parameters<typeof v6PlanState>[0]["riders"],
+    riders,
     overrides: (roles.overrides ?? []) as Parameters<typeof v6PlanState>[0]["overrides"],
   });
 }
