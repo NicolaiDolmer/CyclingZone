@@ -1,5 +1,78 @@
 export const PATCHES = [
 {
+  "version": "7.606",
+  "date": "2026-12-06",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "No forced rest on dates without a stage",
+        "body": "Juniors in a stage race spread over several dates rested on the dates without a stage, even when their plan said training. A race day without a stage for your rider is now a normal training day by his plan, the same for senior, U23 and junior riders. He is still bound to the race until the last stage. Thanks for the report."
+      },
+      "da": {
+        "title": "Ingen tvungen hvile på datoer uden etape",
+        "body": "Juniorer i et etapeløb spredt over flere datoer hvilede på datoerne uden etape, selvom planen sagde træning. En løbsdag uden etape for din rytter er nu en almindelig træningsdag efter planen, ens for senior, U23 og junior. Han er stadig bundet til løbet til sidste etape. Tak for meldingen."
+      },
+      "refs": [
+        9204
+      ]
+    }
+  ]
+},
+{
+  "version": "7.605",
+  "date": "2026-12-06",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "A warning when your captain rides in easy",
+        "body": "Give Ride in easy to your captain or shared captain and Tactics now shows one line under him: he eases off in the finale and can lose time in the overall. The choice is still yours."
+      },
+      "da": {
+        "title": "En advarsel, når din kaptajn kører roligt i mål",
+        "body": "Giver du din kaptajn eller co-kaptajn Kør roligt i mål, viser Taktik nu en linje under ham: han kører roligt i finalen og kan miste tid i klassementet. Valget er stadig dit."
+      },
+      "refs": [
+        8458
+      ]
+    }
+  ]
+},
+{
+  "version": "7.604",
+  "date": "2026-12-06",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "The bid panel on a rider profile no longer stays stuck loading",
+        "body": "If your team's data never loaded, the bid panel on a rider profile stayed a grey placeholder until you reloaded. It now shows the auction after at most 10 seconds. After a bid, your free balance is also fresh on the next rider you open."
+      },
+      "da": {
+        "title": "Budpanelet på en rytterprofil hænger ikke længere i indlæsning",
+        "body": "Hvis dit holds data aldrig blev hentet, stod budpanelet på en rytterprofil som en grå pladsholder, til du genindlæste siden. Nu vises auktionen efter højst 10 sekunder. Efter et bud er din ledige saldo også frisk på den næste rytter, du åbner."
+      },
+      "refs": [
+        9181,
+        9213
+      ]
+    }
+  ]
+},
+{
   "version": "7.603",
   "date": "2026-12-05",
   "changes": [
