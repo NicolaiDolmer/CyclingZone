@@ -1,5 +1,7 @@
 {
   "title": "Daily training",
+  "pageLoadError": "Training could not load",
+  "pageLoadErrorBody": "Nothing was changed. Your training plans are safe.",
   "trainToday": "Train today",
   "runDayNow": "Run today's training now",
   "dayClose": {

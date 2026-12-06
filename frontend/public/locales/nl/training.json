@@ -1,5 +1,7 @@
 {
   "title": "Dagelijkse training",
+  "pageLoadError": "Training kon niet laden",
+  "pageLoadErrorBody": "Er is niets gewijzigd. Je trainingsplannen zijn veilig.",
   "trainToday": "Vandaag trainen",
   "runDayNow": "De training van vandaag nu draaien",
   "dayClose": {

@@ -569,7 +569,8 @@
         "approaching": "Approche de la cible",
         "gapToCeiling": "Long chemin jusqu'à la cible",
         "pastPeak": "Après le pic, en déclin"
-      }
+      },
+      "loadError": "Impossible de charger la progression pour le moment."
     },
     "physio": {
       "pending": "Physiologie pas encore disponible",

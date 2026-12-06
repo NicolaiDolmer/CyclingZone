@@ -268,7 +268,7 @@
     "editInProgram": "Editar el {weekday} en Programa"
   },
   "dayOverride": {
-    "replacedRest": "Tu elección para el {weekday} no se aplica: el corredor descansa (lesión o día de descanso en una vuelta).",
+    "replacedRest": "Tu elección para el {weekday} no se aplica: el corredor está lesionado y descansa.",
     "action": "Solo {day}",
     "title": "Solo {day}",
     "description": "Elige otra sesión para esta fecha. El plan semanal no cambia y el plan vuelve a aplicarse al día siguiente.",
@@ -347,7 +347,11 @@
       "emptyTitle": "Crea tu primer grupo",
       "emptyBody": "Un grupo comparte un plan semanal. Cada ciclista puede tener el suyo.",
       "offTitle": "Los grupos aún no están abiertos",
-      "offBody": "Planifica la semana de cada ciclista en Programa."
-    }
+      "offBody": "Planifica la semana de cada ciclista en Programa.",
+      "loadErrorTitle": "No se pudieron cargar los grupos"
+    },
+    "lockedPass": "Bloqueada",
+    "takenByRace": "Ocupada por carrera:",
+    "notMadeUp": "No se recupera"
   }
 }
