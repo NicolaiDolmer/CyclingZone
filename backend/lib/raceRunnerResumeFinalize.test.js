@@ -430,7 +430,7 @@ test("#9231 inden for 15 min af fristen: etape 1 venter på datoens afregning, s
 });
 
 // ── #9248 (ejer 6/12: "alarm + Claude frigiver") ──
-const RELEASED = (stageNumber, tickDate) => async () => ({ finalize_state: { stage_index: stageNumber - 1, stage_number: stageNumber, done: [], condition_recovery_release: { stage_number: stageNumber, tick_date: tickDate, released_at: "2026-12-06T10:00:00Z" } } });
+const RELEASED = (stageNumber, tickDate) => async () => ({ finalize_state: { condition_recovery_release: { stage_number: stageNumber, tick_date: tickDate, released_at: "2026-12-06T10:00:00Z" } } });
 const AFTER_DEADLINE = new Date("2026-12-06T10:05:00Z");
 
 test("#9248 frigivet etape efter datoen: alle afregnet til afstemning, etapen køres én gang", async () => {

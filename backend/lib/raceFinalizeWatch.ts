@@ -209,7 +209,8 @@ export function formatHeldRace(f: HeldFinding): string {
 /**
  * I/O (#9248): alarmér holdte løb i ops-kanalen. Dedupe med egen nøgle (ny/ændret liste =
  * straks, ellers én gang i døgnet). Beslutningen claimes først, når afsendelsen lykkedes,
- * så et fejlet send ikke bruger alarmen op. Uden webhook logges kun, og intet claimes.
+ * så et fejlet send ikke bruger alarmen op. Uden webhook går alarmen til Sentry (fast
+ * fingerprint) og claimes, så den ikke gentages hvert kvarter (dommer 6/12, fund 6).
  */
 async function alertHeldRaces({ supabase, held, now, captureExceptionFn, logger, getOpsWebhookFn, sendWebhookFn }: {
   supabase: WatchClient; held: HeldFinding[]; now: Date; captureExceptionFn: typeof defaultCaptureException;
@@ -226,7 +227,15 @@ async function alertHeldRaces({ supabase, held, now, captureExceptionFn, logger,
   const lines = held.map(formatHeldRace);
   for (const line of lines) logger.error?.(line);
   const url = getOpsWebhookFn ? await getOpsWebhookFn() : null;
-  if (!url || !sendWebhookFn) return false;
+  if (!url || !sendWebhookFn) {
+    captureExceptionFn(new Error(`Holdte loeb til gennemgang: ${held.length} (ingen ops-webhook)`), {
+      tags: { cron: "race-finalize-watch", flow: "race-run" },
+      fingerprint: [RACE_HELD_ALERT_KEY],
+      extra: { held: lines.slice(0, 20) },
+    });
+    await shouldAlertOnChange({ supabase, alertKey: RACE_HELD_ALERT_KEY, signature, now, reAlertAfterMs: RE_ALERT_AFTER_MS, captureExceptionFn } as DedupeArgs);
+    return true;
+  }
   try {
     await sendWebhookFn(url, markOwnerAlert(withOpsMention({
       embeds: [{
@@ -357,10 +366,18 @@ export async function runHalfFinalizedRaceWatch({
     }
     stuck = selectStuckMarkers(markerRows, claimsErr ? [] : (claims ?? []), { now });
   }
-  // #9248: holdte løb melder sig hver for sig i ops-kanalen. Kun når opslaget lykkedes:
-  // en læsefejl må ikke nulstille signaturen og give en falsk "ny" alarm næste gang.
-  const held = markerErr ? [] : selectHeldRaces(markerRows ?? [], { now });
-  const heldAlerted = markerErr ? false : await alertHeldRaces({ supabase: supabase!, held, now, captureExceptionFn, logger, getOpsWebhookFn, sendWebhookFn });
+  // #9248: holdte løb melder sig hver for sig i ops-kanalen. Eget opslag (dommer fund 6):
+  // markerings-udsnittet ovenfor er loftet til MAX_CANDIDATES og kan skjule et hold.
+  // Kun når opslaget lykkedes: en læsefejl må ikke nulstille signaturen og give en falsk
+  // "ny" alarm næste gang.
+  const { data: heldRows, error: heldErr }: QueryResult<RaceRow> = await (supabase!
+    .from("races") as Query)
+    .select("id, name, finalize_state")
+    .not("finalize_state->condition_recovery_hold", "is", null)
+    .limit(200);
+  if (heldErr) logger.warn?.(`[race-finalize-watch] opslag af holdte loeb fejlede: ${heldErr.message}`);
+  const held = heldErr ? [] : selectHeldRaces(heldRows ?? [], { now });
+  const heldAlerted = heldErr ? false : await alertHeldRaces({ supabase: supabase!, held, now, captureExceptionFn, logger, getOpsWebhookFn, sendWebhookFn });
 
   // Fund 2 og 3 er afgrænset til den AKTIVE sæson: historiske sæsoner er lukkede
   // kapitler, og en alarm om et løb fra sæson 1 er ikke handlingsanvisende.

@@ -36,10 +36,10 @@ The owner chose on 6/12: **alarm + Claude releases**. A later stage that reaches
 
 ```powershell
 node backend/scripts/releaseSettledDateHold.mjs --race=<race-id>
-node backend/scripts/releaseSettledDateHold.mjs --race=<race-id> --apply
+node backend/scripts/releaseSettledDateHold.mjs --race=<race-id> --apply --expect-updated-at=<finalizeUpdatedAt from the dry-run>
 ```
 
-The first command is read-only. It reports the held stage and date, the number of starters, how many have a final settlement and how many are not settled yet, and every blocker. Run `--apply` only after the owner's explicit **kør** on that dry-run.
+The first command is read-only. It reports the held stage and date, the starters (the stage-1 field minus abandoned riders, as the engine counts them), how many have a final settlement (`blockingRiderIds`) and how many are not settled yet, every blocker, and `finalizeUpdatedAt`. Run `--apply` only after the owner's explicit **kør** on that dry-run, with its `finalizeUpdatedAt`: apply refuses if the race changed after the approved dry-run.
 
 Release is allowed only when all of these hold:
 
@@ -48,6 +48,6 @@ Release is allowed only when all of these hold:
 - the stage date is unchanged since the hold;
 - no starter has a final settlement on the date, and every expected starter is settled as `needs_reconciliation`, so the ledger accepts the stage load.
 
-Apply replaces the hold with a one-time `condition_recovery_release` for exactly that stage and date. The write only succeeds if the marker is unchanged since the read; otherwise run the dry-run again. On the next tick the engine runs the stage once and re-checks the same rule. If a starter has a final settlement by then, or someone is not settled yet, the race is held again with a new alarm. The marker disappears when the stage's first finalization step is written.
+Apply replaces the whole marker with a one-time `condition_recovery_release` for exactly that stage and date, without a step marker. The scheduler therefore picks the stage up as an ordinary due stage (stale-tick guard and daily cap apply), never as a resume. On the next tick the engine runs the stage once and re-checks the same rule. If a starter has a final settlement by then, or someone is not settled yet, the race is held again with a new alarm. The marker disappears when the stage's first finalization step is written. If the engine cannot read the marker at run time, it fails closed: it holds the race again, which raises a new alarm and needs a new release.
 
 A starter with a **final** settlement on the date blocks release: his load can never be recorded. That case is an open owner decision (#9248). A hold after a stage was written (the ledger rejected the fatigue step) is not a release case. Use the recovery commands above for it.

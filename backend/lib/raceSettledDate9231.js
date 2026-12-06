@@ -291,6 +291,9 @@ export async function cancelRaceMissedDateAtStart({ supabase, race, now = new Da
 // startende har en færdig afregning, og alle forventede er afregnet ('needs_reconciliation':
 // ledgeren tager imod belastningen). Ellers holdes løbet igen. Markeringen forsvinder af sig
 // selv, når etapens første afslutningstrin skrives (writeFinalizeState bygger en ny markering).
+// Dommer 6/12 (fund 1+3): frigivelsen bærer KUN engangs-markeringen, ingen trin-markering
+// (stage_index/done). Så tager scheduleren etapen op ad den normale due-sti (stale-tick-vagt,
+// daglig cap) og aldrig som en genoptagelse, der kunne gentage en skrevet etape hvert tick.
 export const SETTLED_DATE_RELEASE_KEY = "condition_recovery_release";
 
 /** PURE: er etapen frigivet af ejeren til netop denne dato? */
@@ -333,12 +336,10 @@ export function evaluateSettledDateRelease({ race, finalizeState, stageRunExists
     if (check.missing > 0) blockers.push(`starters_not_settled_yet_${check.missing}_wait_for_date_close`);
   }
   if (blockers.length) return { canRelease: false, blockers, nextState: null };
-  const { condition_recovery_hold: _held, ...rest } = finalizeState;
   return {
     canRelease: true,
     blockers,
     nextState: {
-      ...rest,
       [SETTLED_DATE_RELEASE_KEY]: {
         stage_number: stageNumber, tick_date: hold.tick_date,
         released_at: now.toISOString(), held_at: hold.held_at ?? null,
@@ -348,11 +349,49 @@ export function evaluateSettledDateRelease({ race, finalizeState, stageRunExists
 }
 
 /**
- * I/O: dry-run (standard) eller frigivelse (apply). Skrivningen er betinget af, at markeringen
- * er uændret siden læsningen (finalize_updated_at), så et nyt hold eller en kørsel imellem
- * afviser frigivelsen i stedet for at overskrive den.
+ * Motorens startende på en senere etape: etape-1-feltet (race_simulation_runs.entrant_snapshot)
+ * minus udgåede (race_incidents outcome='abandon'), skåret med den aktuelle startliste
+ * (dommer 6/12, fund 2). Skadede tages ikke ud her: scriptet er da strengere end motoren,
+ * aldrig mildere, og de blokerende ryttere vises i rapporten.
  */
-export async function releaseSettledDateHold({ supabase, raceId, apply = false, now = new Date(), check = checkStageDateOpen }) {
+async function loadReleaseStarters({ supabase, raceId }) {
+  // pagination-safe: ét løbs startliste (højst ~200 rækker).
+  const { data: entries, error } = await supabase.from("race_entries")
+    .select("rider_id,team_id").eq("race_id", raceId).limit(1000);
+  if (error) throw new Error(`race_entries (release #9248): ${error.message}`);
+  const { data: runs, error: runError } = await supabase.from("race_simulation_runs")
+    .select("stage_number,entrant_snapshot").eq("race_id", raceId).order("stage_number", { ascending: true }).limit(1);
+  if (runError) throw new Error(`race_simulation_runs (release start field #9248): ${runError.message}`);
+  const snap = runs?.[0]?.entrant_snapshot;
+  const field = Array.isArray(snap) ? new Set(snap.map((x) => (typeof x === "string" ? x : x?.rider_id)).filter(Boolean)) : null;
+  // pagination-safe: ét løbs udgåede (højst ~200 rækker).
+  const { data: incidents, error: incidentError } = await supabase.from("race_incidents")
+    .select("rider_id").eq("race_id", raceId).eq("outcome", "abandon").limit(1000);
+  if (incidentError) throw new Error(`race_incidents (release #9248): ${incidentError.message}`);
+  const abandoned = new Set((incidents ?? []).map((row) => row.rider_id));
+  return (entries ?? []).filter((row) => (!field || field.has(row.rider_id)) && !abandoned.has(row.rider_id));
+}
+
+/** Rytter-id'er med en færdig afregning på datoen (det, der blokerer frigivelsen). */
+async function loadFinalSettledIds({ supabase, seasonId, tickDate, riderIds }) {
+  const out = [];
+  for (let i = 0; i < riderIds.length; i += 500) {
+    // pagination-safe: PK (rider_id, season_id, tick_date) => højst én række pr. rytter.
+    const { data, error } = await supabase.from("training_condition_settlements")
+      .select("rider_id,status").eq("season_id", seasonId).eq("tick_date", tickDate).in("rider_id", riderIds.slice(i, i + 500));
+    if (error) throw new Error(`training_condition_settlements (release #9248): ${error.message}`);
+    for (const row of data ?? []) if (row.status !== "needs_reconciliation") out.push(row.rider_id);
+  }
+  return out;
+}
+
+/**
+ * I/O: dry-run (standard) eller frigivelse (apply). Apply kræver markeringens tidsstempel fra
+ * den dry-run, ejeren godkendte (`expectUpdatedAt`, dommer fund 4), og skriver kun, hvis løbet
+ * stadig står præcis sådan. Et nyt hold eller en kørsel imellem afviser frigivelsen.
+ */
+export async function releaseSettledDateHold({ supabase, raceId, apply = false, expectUpdatedAt = null, now = new Date(), check = checkStageDateOpen }) {
+  if (apply && !expectUpdatedAt) throw new Error("--apply needs --expect-updated-at=<finalizeUpdatedAt from the approved dry-run> (#9248)");
   const { data: race, error } = await supabase.from("races")
     .select("id,name,season_id,status,stages,stages_completed,cancelled_at,finalize_state,finalize_updated_at")
     .eq("id", raceId).maybeSingle();
@@ -361,35 +400,37 @@ export async function releaseSettledDateHold({ supabase, raceId, apply = false, 
   const stageNumber = Number(hold?.stage_number);
   let stageRunExists = false;
   let result = null;
-  let starters = 0;
+  let starters = [];
+  let blockingRiderIds = [];
   if (race && hold && Number.isInteger(stageNumber)) {
     const { data: runs, error: runError } = await supabase.from("race_simulation_runs")
       .select("id").eq("race_id", raceId).eq("stage_number", stageNumber).limit(1);
     if (runError) throw new Error(`race_simulation_runs (release #9248): ${runError.message}`);
     stageRunExists = (runs ?? []).length > 0;
-    // pagination-safe: ét løbs startliste (højst ~200 rækker).
-    const { data: entries, error: entryError } = await supabase.from("race_entries")
-      .select("rider_id,team_id").eq("race_id", raceId).limit(1000);
-    if (entryError) throw new Error(`race_entries (release #9248): ${entryError.message}`);
-    starters = (entries ?? []).length;
+    starters = await loadReleaseStarters({ supabase, raceId });
     result = await check({
       supabase, race, stageNumber, now,
-      riderIds: (entries ?? []).map((row) => row.rider_id), teamIds: (entries ?? []).map((row) => row.team_id),
+      riderIds: starters.map((row) => row.rider_id), teamIds: starters.map((row) => row.team_id),
     });
+    if (result?.settled > 0 && result.tickDate) {
+      blockingRiderIds = await loadFinalSettledIds({ supabase, seasonId: race.season_id, tickDate: result.tickDate, riderIds: starters.map((row) => row.rider_id) });
+    }
   }
   const evaluation = evaluateSettledDateRelease({ race, finalizeState: race?.finalize_state ?? null, stageRunExists, check: result, now });
+  const blockers = [...evaluation.blockers];
+  if (apply && race && race.finalize_updated_at !== expectUpdatedAt) blockers.push("race_changed_since_the_approved_dry_run");
   const report = {
-    raceId, raceName: race?.name ?? null, apply,
+    raceId, raceName: race?.name ?? null, apply, finalizeUpdatedAt: race?.finalize_updated_at ?? null,
     hold: hold ? { stage_number: hold.stage_number ?? null, tick_date: hold.tick_date ?? null, held_at: hold.held_at ?? null } : null,
-    starters, settledFinal: result?.settled ?? null, notSettledYet: result?.missing ?? null,
-    canRelease: evaluation.canRelease, blockers: evaluation.blockers, released: false,
+    starters: starters.length, settledFinal: result?.settled ?? null, notSettledYet: result?.missing ?? null, blockingRiderIds,
+    canRelease: blockers.length === 0, blockers, released: false,
   };
-  if (!apply || !evaluation.canRelease) return report;
+  if (!apply || blockers.length) return report;
   const { data: written, error: writeError } = await supabase.from("races")
     .update({ finalize_state: evaluation.nextState, finalize_updated_at: now.toISOString() })
-    .eq("id", raceId).eq("finalize_updated_at", race.finalize_updated_at).select("id");
+    .eq("id", raceId).eq("finalize_updated_at", expectUpdatedAt).select("id");
   if (writeError) throw new Error(`races release write (#9248): ${writeError.message}`);
-  if (!(written ?? []).length) throw new Error("Race state changed since the dry-run; run the dry-run again (#9248)");
+  if (!(written ?? []).length) throw new Error("Race state changed since the approved dry-run; run the dry-run again (#9248)");
   invalidateNamespace("calendar");
   return { ...report, released: true };
 }

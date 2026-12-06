@@ -316,7 +316,7 @@ test("#9248 vagten sender ét ops-alarm-payload, der pinger ejeren, og claimer f
   assert.equal(claimed?.signature, "r9:2");
 });
 
-test("#9248 et fejlet send bruger ikke alarmen op; uden webhook logges kun", async () => {
+test("#9248 et fejlet send bruger ikke alarmen op; uden webhook går alarmen én gang til Sentry", async () => {
   const failing = makeWatchSupabase({ markerRaces: [HELD_RACE] });
   const captured = [];
   await runHalfFinalizedRaceWatch({
@@ -327,9 +327,11 @@ test("#9248 et fejlet send bruger ikke alarmen op; uden webhook logges kun", asy
   assert.ok(captured.some((e) => /discord down/.test(e.message)));
   const quiet = makeWatchSupabase({ markerRaces: [HELD_RACE] });
   const lines = [];
-  await runHalfFinalizedRaceWatch({ supabase: quiet, now: NOW, captureExceptionFn: () => {}, isAutoPrizeEnabled: async () => false, logger: { warn() {}, error: (l) => lines.push(l) } });
+  const sentry = [];
+  await runHalfFinalizedRaceWatch({ supabase: quiet, now: NOW, captureExceptionFn: (e, ctx) => sentry.push(ctx), isAutoPrizeEnabled: async () => false, logger: { warn() {}, error: (l) => lines.push(l) } });
   assert.ok(lines.some((l) => /holdt \(stage_date_settled\)/.test(l)));
-  assert.equal(quiet.__upserts.filter((u) => u.alert_key === RACE_HELD_ALERT_KEY).length, 0);
+  assert.ok(sentry.some((ctx) => ctx?.fingerprint?.[0] === RACE_HELD_ALERT_KEY));
+  assert.equal(quiet.__upserts.filter((u) => u.alert_key === RACE_HELD_ALERT_KEY).length, 1, "claimet, så den ikke gentages hvert kvarter");
 });
 
 test("#9248 samme holdte løb igen inden for døgnet alarmerer ikke", async () => {
@@ -340,4 +342,12 @@ test("#9248 samme holdte løb igen inden for døgnet alarmerer ikke", async () =
     getOpsWebhookFn: async () => "https://ops.example/hook", sendWebhookFn: async (url, payload) => { sent.push(payload); },
   });
   assert.equal(sent.length, 0);
+});
+
+test("#9248 (dommer fund 6) holdte løb læses med eget opslag, uafhængigt af markerings-loftet", async () => {
+  const filters = [];
+  const base = makeWatchSupabase({ markerRaces: [HELD_RACE] });
+  const supabase = { ...base, from(table) { const b = base.from(table); const not = b.not; b.not = (c, op, v) => { filters.push(c); return not.call(b, c, op, v); }; return b; } };
+  await runHalfFinalizedRaceWatch({ supabase, now: NOW, captureExceptionFn: () => {}, isAutoPrizeEnabled: async () => false, logger: { warn() {}, error() {} } });
+  assert.ok(filters.includes("finalize_state->condition_recovery_hold"));
 });

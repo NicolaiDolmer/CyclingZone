@@ -18,8 +18,8 @@ test("#9248 et datohold på en uskreven senere etape, hvor alle afventer afstemn
   assert.deepEqual(r.blockers, []);
   assert.equal(r.nextState.condition_recovery_hold, undefined, "holdet fjernes");
   assert.deepEqual(r.nextState[SETTLED_DATE_RELEASE_KEY], { stage_number: 2, tick_date: "2026-12-04", released_at: NOW.toISOString(), held_at: HOLD.held_at });
-  assert.equal(r.nextState.stage_number, 2, "trin-markeringen bevares, så scheduleren tager etapen op");
-  assert.deepEqual(r.nextState.done, []);
+  // Dommer fund 1+3: ingen trin-markering, så etapen køres ad due-stien og aldrig som genoptagelse.
+  assert.deepEqual(Object.keys(r.nextState), [SETTLED_DATE_RELEASE_KEY]);
 });
 
 test("#9248 frigivelsen nægtes for alt andet end datovagtens hold før skrivning", () => {
@@ -60,7 +60,7 @@ test("#9248 motorens tjek: kun netop etapen og datoen, og kun uden færdige elle
   assert.equal(releasedStageMayRun({ released: false, settled: 0, missing: 0 }), false);
 });
 
-function client({ race, runs = [], entries = [], written = [{ id: "race-1" }] }) {
+function client({ race, runs = [], snapshot = null, entries = [], abandoned = [], settlements = [], written = [{ id: "race-1" }] }) {
   const updates = [];
   return {
     updates,
@@ -69,6 +69,8 @@ function client({ race, runs = [], entries = [], written = [{ id: "race-1" }] })
       const b = {
         select() { return b; },
         eq(c, v) { filters[c] = v; return b; },
+        in(c, v) { filters[c] = v; return b; },
+        order() { return b; },
         limit() { return b; },
         maybeSingle: async () => ({ data: table === "races" ? race : null, error: null }),
         update(obj) {
@@ -78,7 +80,11 @@ function client({ race, runs = [], entries = [], written = [{ id: "race-1" }] })
           return w;
         },
         then(res, rej) {
-          const rows = table === "race_simulation_runs" ? runs : table === "race_entries" ? entries : [];
+          let rows = [];
+          if (table === "race_simulation_runs") rows = filters.stage_number != null ? runs : (snapshot ? [{ stage_number: 1, entrant_snapshot: snapshot }] : []);
+          else if (table === "race_entries") rows = entries;
+          else if (table === "race_incidents") rows = abandoned.map((rider_id) => ({ rider_id }));
+          else if (table === "training_condition_settlements") rows = settlements.filter((r) => (filters.rider_id ?? []).includes(r.rider_id));
           return Promise.resolve({ data: rows, error: null }).then(res, rej);
         },
       };
@@ -90,7 +96,7 @@ function client({ race, runs = [], entries = [], written = [{ id: "race-1" }] })
 const HELD_ROW = { ...RACE, finalize_state: heldState(), finalize_updated_at: "2026-12-05T00:50:00Z" };
 const ENTRIES = [{ rider_id: "r1", team_id: "A" }, { rider_id: "r2", team_id: "B" }];
 
-test("#9248 dry-run skriver intet og viser blokeringer og tal", async () => {
+test("#9248 dry-run skriver intet og viser tal og tidsstemplet, apply skal bekræfte", async () => {
   const sb = client({ race: HELD_ROW, entries: ENTRIES });
   const seen = [];
   const report = await releaseSettledDateHold({ supabase: sb, raceId: "race-1", now: NOW, check: async (args) => { seen.push(args); return OPEN; } });
@@ -98,25 +104,42 @@ test("#9248 dry-run skriver intet og viser blokeringer og tal", async () => {
   assert.equal(report.canRelease, true);
   assert.equal(report.released, false);
   assert.equal(report.starters, 2);
+  assert.equal(report.finalizeUpdatedAt, HELD_ROW.finalize_updated_at);
   assert.equal(sb.updates.length, 0, "dry-run skriver aldrig");
   assert.deepEqual(seen[0].riderIds, ["r1", "r2"]);
   assert.equal(seen[0].stageNumber, 2);
 });
 
-test("#9248 apply skriver betinget af den læste markering; en ændring imellem afviser", async () => {
+test("#9248 (dommer fund 2) startende som motoren: etape-1-feltet minus udgåede; blokerende ryttere vises", async () => {
+  const entries = [...ENTRIES, { rider_id: "late", team_id: "A" }, { rider_id: "dnf", team_id: "B" }];
+  const sb = client({ race: HELD_ROW, entries, snapshot: ["r1", "r2", "dnf"], abandoned: ["dnf"], settlements: [{ rider_id: "r2", status: "complete" }, { rider_id: "r1", status: "needs_reconciliation" }] });
+  const seen = [];
+  const report = await releaseSettledDateHold({ supabase: sb, raceId: "race-1", now: NOW, check: async (args) => { seen.push(args); return { ...OPEN, settled: 1 }; } });
+  assert.deepEqual(seen[0].riderIds, ["r1", "r2"], "en rytter uden for etape-1-feltet og en udgået tæller ikke");
+  assert.deepEqual(report.blockingRiderIds, ["r2"]);
+  assert.equal(report.canRelease, false);
+});
+
+test("#9248 (dommer fund 4) apply kræver dry-runnets tidsstempel og skriver betinget af det", async () => {
   const sb = client({ race: HELD_ROW, entries: ENTRIES });
-  const report = await releaseSettledDateHold({ supabase: sb, raceId: "race-1", apply: true, now: NOW, check: async () => OPEN });
+  await assert.rejects(releaseSettledDateHold({ supabase: sb, raceId: "race-1", apply: true, now: NOW, check: async () => OPEN }), /expect-updated-at/);
+  const report = await releaseSettledDateHold({ supabase: sb, raceId: "race-1", apply: true, expectUpdatedAt: HELD_ROW.finalize_updated_at, now: NOW, check: async () => OPEN });
   assert.equal(report.released, true);
   assert.equal(sb.updates.length, 1);
   assert.deepEqual(sb.updates[0].filters, { id: "race-1", finalize_updated_at: HELD_ROW.finalize_updated_at });
   assert.equal(sb.updates[0].obj.finalize_state.condition_recovery_hold, undefined);
+  const stale = client({ race: HELD_ROW, entries: ENTRIES });
+  const changed = await releaseSettledDateHold({ supabase: stale, raceId: "race-1", apply: true, expectUpdatedAt: "2026-12-04T00:00:00Z", now: NOW, check: async () => OPEN });
+  assert.equal(changed.released, false);
+  assert.ok(changed.blockers.includes("race_changed_since_the_approved_dry_run"));
+  assert.equal(stale.updates.length, 0);
   const raced = client({ race: HELD_ROW, entries: ENTRIES, written: [] });
-  await assert.rejects(releaseSettledDateHold({ supabase: raced, raceId: "race-1", apply: true, now: NOW, check: async () => OPEN }), /changed since the dry-run/);
+  await assert.rejects(releaseSettledDateHold({ supabase: raced, raceId: "race-1", apply: true, expectUpdatedAt: HELD_ROW.finalize_updated_at, now: NOW, check: async () => OPEN }), /changed since the approved dry-run/);
 });
 
 test("#9248 apply med blokeringer skriver intet", async () => {
   const sb = client({ race: HELD_ROW, entries: ENTRIES });
-  const report = await releaseSettledDateHold({ supabase: sb, raceId: "race-1", apply: true, now: NOW, check: async () => ({ ...OPEN, settled: 1 }) });
+  const report = await releaseSettledDateHold({ supabase: sb, raceId: "race-1", apply: true, expectUpdatedAt: HELD_ROW.finalize_updated_at, now: NOW, check: async () => ({ ...OPEN, settled: 1 }) });
   assert.equal(report.canRelease, false);
   assert.equal(report.released, false);
   assert.equal(sb.updates.length, 0);
