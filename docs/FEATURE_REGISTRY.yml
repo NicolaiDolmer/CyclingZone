@@ -416,6 +416,7 @@ features:
     title_en: Every session at easy, normal or hard
     title_da: Alle træninger på Let, Mellem eller Hård
     state: live
+    flag: training_effort_levels
     ssot: docs/TRAINING_RULES.md
     epic: 7947
     verified: 2026-11-21
