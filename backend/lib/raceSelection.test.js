@@ -1134,3 +1134,22 @@ for(const chooseOld of [false,true])test('#7153 withdrawn history is inactive fo
  const id=chooseOld?'old':'fresh';const result=await prepareSelectionChange({supabase:makeSelectionSupabase(state),race,teamId:'t1',teamDivisionId:'d1',body:{rider_ids:[id],captain_id:id},now:TEST_NOW_6959,rejoining:true});
  assert.equal(result.ok,!chooseOld);if(chooseOld)assert.equal(result.error,'selection_train_now_locked');
 });
+
+test("#9231 prepareSelectionChange: en tilføjet rytter med afregnet dato afvises med navngiven fejl; en der allerede står i truppen, må blive", async () => {
+  const state = { seasons: ACTIVE_SEASONS, riders: ["kept", "fresh", "closed"].map((id) => ({ id, team_id: "t1", is_academy: false, is_retired: false, firstname: id, lastname: "X" })),
+    race_stage_profiles: [], rider_derived_abilities: [], rider_condition: [],
+    race_entries: [{ race_id: "race1", team_id: "t1", rider_id: "kept", race_role: "captain", is_auto_filled: false }],
+    race_stage_schedule: [{ race_id: "race1", stage_number: 1, game_day: 3, scheduled_at: "2026-10-29T13:00:00Z" }] };
+  const race = { id: "race1", status: "scheduled", stages_completed: 0, league_division_id: "d1", race_class: "Class2", season_id: ACTIVE_SEASON_ID };
+  const asked = [];
+  const loadSettledRiderIds = async ({ raceId, riderIds }) => { asked.push({ raceId, riderIds }); return new Set(riderIds.filter((id) => id === "closed" || id === "kept")); };
+  const base = { supabase: makeSelectionSupabase(state), race, teamId: "t1", teamDivisionId: "d1", now: TEST_NOW_6959, loadSettledRiderIds };
+  const rejected = await prepareSelectionChange({ ...base, body: { rider_ids: ["kept", "closed"], captain_id: "kept" } });
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.status, 409);
+  assert.equal(rejected.error, "selection_rider_date_settled");
+  assert.deepEqual(rejected.settled_rider_ids, ["closed"]);
+  assert.deepEqual(asked[0], { raceId: "race1", riderIds: ["closed"] }, "kun de nye ryttere tjekkes");
+  const kept = await prepareSelectionChange({ ...base, body: { rider_ids: ["kept", "fresh"], captain_id: "kept" } });
+  assert.notEqual(kept.error, "selection_rider_date_settled");
+});

@@ -3122,3 +3122,31 @@ test("#7339 (Codex): et senere løb der kun kan bruge nogle ryttere får netop d
   const aIds = new Set(out.A.map((p) => p.rider_id));
   for (const p of out.B) assert.ok(!aIds.has(p.rider_id), "ingen dobbeltbooking");
 });
+
+// #9231 (dirigent 6/12): en rytter hvis dag paa en af loebets datoer allerede er afregnet,
+// sattes aldrig ind af sweepen. Andre datoer og andre ryttere er uaendrede.
+test("runRaceEntryGenerator: en rytter med afregnet dato udtages ALDRIG til et loeb paa datoen (#9231)", async () => {
+  const state = emptyState();
+  const seasonId = "season1";
+  state.races = [
+    { id: "A", season_id: seasonId, race_class: "Class2", league_division_id: 1, stages_completed: 0 },
+    { id: "C", season_id: seasonId, race_class: "Class2", league_division_id: 1, stages_completed: 0 },
+  ];
+  state.race_stage_schedule = [
+    { race_id: "A", stage_number: 1, scheduled_at: "2026-10-01T13:00:00Z", game_day: 33 },
+    { race_id: "C", stage_number: 1, scheduled_at: "2026-10-02T13:00:00Z", game_day: 36 },
+  ];
+  state.race_stage_profiles = [{ race_id: "A", ...flatProfile(1) }, { race_id: "C", ...flatProfile(1) }];
+  state.teams = [{ id: "t1", is_test_account: false, is_frozen: false, league_division_id: 1 }];
+  seedTeamRiders(state, "t1", 10);
+  const closed = ["t1-r0", "t1-r1", "t1-r2"];
+  state.training_condition_settlements = closed.map((rider_id) => ({ rider_id, season_id: seasonId, tick_date: "2026-10-01", status: "complete" }));
+
+  const supabase = makeSupabase(state);
+  await runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: new Date("2026-10-01T06:00:00Z") });
+
+  const ids = (raceId) => state.race_entries.filter((e) => e.race_id === raceId && e.team_id === "t1").map((e) => e.rider_id);
+  assert.ok(ids("A").length > 0, "loebet udtages med ryttere med aaben dato");
+  assert.ok(!closed.some((id) => ids("A").includes(id)), "ingen rytter med afregnet dato saettes ind");
+  assert.ok(ids("C").length > 0, "naeste dag er aaben og udtages som foer");
+});

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   isSettledDateLoadError, isStageDateClosing, SETTLEMENT_DEADLINE_MARGIN_MS, countSettledStarters, checkStageDateOpen, buildSettledDateHold,
   holdRaceForSettledDate, cancelRaceMissedDate, cancelRaceMissedDateAtStart, buildRaceMissedDateNotification, loadRaceSettledRiderIds,
+  countStarterSettlements, loadSettledRidersByDate, settledRidersOnDates, isSettlementOverdue, settlementPendingError,
 } from "./raceSettledDate9231.js";
 
 function client(tables, { rpc } = {}) {
@@ -45,7 +46,7 @@ test("countSettledStarters tæller kun færdige afregninger for de startende", a
 
 test("checkStageDateOpen: dansk dato fra scheduled_at; ingen dato = fail-closed", async () => {
   const sb = client({ race_stage_schedule: [{ scheduled_at: "2026-12-04T23:30:00Z" }], training_condition_settlements: [] });
-  assert.deepEqual(await checkStageDateOpen({ supabase: sb, race: { id: "r", season_id: "s" }, stageNumber: 1, riderIds: ["a"], now: new Date("2026-12-05T12:00:00Z") }), { tickDate: "2026-12-05", settled: 0, closing: false });
+  assert.deepEqual(await checkStageDateOpen({ supabase: sb, race: { id: "r", season_id: "s" }, stageNumber: 1, riderIds: ["a"], now: new Date("2026-12-05T12:00:00Z") }), { tickDate: "2026-12-05", settled: 0, missing: 0, closing: false, overdue: false });
   await assert.rejects(checkStageDateOpen({ supabase: client({}), race: { id: "r", season_id: "s" }, stageNumber: 1, riderIds: [] }), /no canonical stage date/);
 });
 
@@ -161,4 +162,53 @@ test("loadRaceSettledRiderIds: læser i bidder, intet opslag uden ryttere, fail-
   assert.equal((await loadRaceSettledRiderIds({ supabase: none, raceId: "R", riderIds: [] })).size, 0);
   assert.equal(none.calls.length, 0);
   await assert.rejects(loadRaceSettledRiderIds({ supabase: settledFake({ schedule: [{ race_id: "R", scheduled_at: "2026-12-04T14:20:00Z" }], settlements: [], failOn: "training_condition_settlements" }), raceId: "R", riderIds: ["a"] }), /settled-date autofill/);
+});
+
+test("#9231 checkStageDateOpen: kun ryttere, datoen forventer at afregne, kan mangle", async () => {
+  const sb = client({
+    race_stage_schedule: [{ scheduled_at: "2026-12-04T14:00:00Z" }],
+    training_condition_settlements: [{ rider_id: "m1", status: "needs_reconciliation" }],
+    training_date_work: [{ team_id: "T", expected_rider_ids: ["m1", "m2"] }],
+  });
+  const r = await checkStageDateOpen({ supabase: sb, race: { id: "r", season_id: "s" }, stageNumber: 1, riderIds: ["m1", "m2", "ai1"], teamIds: ["T", "AI"], now: new Date("2026-12-05T03:30:00Z") });
+  assert.equal(r.settled, 0, "needs_reconciliation lukker ikke datoen");
+  assert.equal(r.missing, 1, "m2 mangler; AI-rytteren forventes aldrig");
+  assert.equal(r.closing, true);
+  assert.equal(r.overdue, true, "2 t efter fristen (01:00Z) er afregningen forsinket");
+  const counted = await countStarterSettlements({ supabase: sb, seasonId: "s", tickDate: "2026-12-04", riderIds: ["m1", "m2"] });
+  assert.deepEqual(counted, { settled: 0, missing: 1, missingIds: ["m2"] });
+});
+
+test("#9231 isSettlementOverdue og den stille ventefejl", () => {
+  assert.equal(isSettlementOverdue("2026-12-04", new Date("2026-12-05T02:59:00Z")), false);
+  assert.equal(isSettlementOverdue("2026-12-04", new Date("2026-12-05T03:00:00Z")), true);
+  const err = settlementPendingError("vent");
+  assert.equal(err.benign, true);
+  assert.equal(err.status, 409);
+});
+
+test("#9231 loadRaceSettledRiderIds finalOnly: kun en færdig afregning lukker en startende", async () => {
+  const sb = client({
+    race_stage_schedule: [{ scheduled_at: "2026-12-04T14:00:00Z" }],
+    training_condition_settlements: [{ rider_id: "f", status: "complete" }, { rider_id: "n", status: "needs_reconciliation" }],
+  });
+  assert.deepEqual([...await loadRaceSettledRiderIds({ supabase: sb, raceId: "r", riderIds: ["f", "n"] })].sort(), ["f", "n"]);
+  assert.deepEqual([...await loadRaceSettledRiderIds({ supabase: sb, raceId: "r", riderIds: ["f", "n"], finalOnly: true })], ["f"]);
+});
+
+test("#9231 loadSettledRidersByDate: kun datoer til og med i dag, pagineret, pr. dato", async () => {
+  let asked = null;
+  const fetchAll = async (build) => { asked = build(); return [
+    { rider_id: "a", tick_date: "2026-12-05" }, { rider_id: "b", tick_date: "2026-12-06" }, { rider_id: "a", tick_date: "2026-12-06" },
+  ]; };
+  const filters = {};
+  const sb = { from: () => { const q = { select: () => q, in: (c, v) => { filters[c] = v; return q; }, order: () => q }; return q; } };
+  const byDate = await loadSettledRidersByDate({ supabase: sb, dates: ["2026-12-05", "2026-12-06", "2026-12-07", "2026-12-06"], today: "2026-12-06", fetchAll });
+  assert.ok(asked);
+  assert.deepEqual(filters.tick_date, ["2026-12-05", "2026-12-06"], "en fremtidig dato kan ikke være afregnet");
+  assert.deepEqual([...settledRidersOnDates(byDate, ["2026-12-06"])].sort(), ["a", "b"]);
+  assert.deepEqual([...settledRidersOnDates(byDate, ["2026-12-07"])], []);
+  let called = false;
+  assert.equal((await loadSettledRidersByDate({ supabase: sb, dates: ["2026-12-09"], today: "2026-12-06", fetchAll: async () => { called = true; return []; } })).size, 0);
+  assert.equal(called, false, "ingen læsning uden en mulig dato");
 });

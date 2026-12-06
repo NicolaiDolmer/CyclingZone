@@ -7242,9 +7242,13 @@ router.post("/races/distribution/regenerate", requireAuth, marketWriteLimiter, a
 
     const { byRace: fatByRace } = await fatigueByRiderForRaces({ supabase, conditions, abilityByRider: abById, teamId: req.team.id, // #7801
       races: target.map((r) => ({ id: r.id, stages: stagesByRace.get(r.id) })) });
+    // #9231 (dirigent 6/12): en rytter afregnet paa en af loebets datoer kan ikke udtages.
+    const regenSettled = new Map(await Promise.all(target.map(async (r) => [r.id,
+      await loadRaceSettledRiderIds({ supabase, raceId: r.id, riderIds: riders.map((x) => x.rider_id) })])));
     const assignRaces = target.map((r) => ({
       race_id: r.id, window: bindingWindowByRace.get(r.id), stages: stagesByRace.get(r.id) || [],
-      sizeRule: selectionSizeForRace(r), excludedRiderIds: regenLocks.get(r.id)?.riderIds, // #6139
+      sizeRule: selectionSizeForRace(r), // #6139 + #9231
+      excludedRiderIds: new Set([...(regenLocks.get(r.id)?.riderIds ?? []), ...(regenSettled.get(r.id) ?? [])]),
       fatigueByRider: fatByRace?.get(r.id), // #7801
     }));
     // #6132: kanoniske brugte dage (også hos et tidligere hold) og andre holds entries.

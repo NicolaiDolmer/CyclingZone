@@ -1142,6 +1142,7 @@
       "selection_withdrawn_locked": "Du trak holdet ud af løbet. Feltet er låst efter første etape.",
       "selection_withdrawn": "Du er afmeldt dette løb, så der kan ikke gemmes en trup til det.",
       "selection_train_now_locked": "Ryttere der trænede i dag kan ikke sættes ind i eller tages ud af dagens løb.",
+      "selection_rider_date_settled": "Ryttere, der allerede har trænet på løbets dato, kan ikke sættes ind i løbet.",
       "selection_youth_squad_train_only": "Truppen er sat til Kun træning. Skift den til Kør løb på trup-siden for at tilmelde den.",
       "selection_duplicate_race": "Kunne ikke gemme: samme løb var med to gange. Prøv igen.",
       "selection_bulk_too_large": "Du kan højst gemme {max} ændrede løb ad gangen. Gem nogle nu, og resten bagefter.",
