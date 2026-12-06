@@ -29,6 +29,7 @@ import RiderBadges from "../components/rider/RiderBadges";
 import RiderTypeBadge from "../components/rider/RiderTypeBadge";
 import ScoutablePotentiale from "../components/rider/ScoutablePotentiale.jsx";
 import { fetchPlayerFeatureFlags } from "../lib/playerFeatureFlags.js";
+import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { useScouting } from "../lib/useScouting.js";
 import TeamCell from "../components/rider/TeamCell";
 import { ageBadgeKey, getRiderAge, seasonNumberFromReferenceYear } from "../lib/riderAge";
@@ -60,7 +61,6 @@ import {
   Select,
   Button,
   PageHeader,
-  DataTable,
   EmptyState,
   ErrorState,
   Skeleton,
@@ -69,6 +69,7 @@ import {
   ToastViewport,
 } from "../components/ui";
 import { buttonClass } from "../components/ui/buttonStyles.js";
+import { useAccountColumnChoice } from "../lib/accountColumnChoice.ts";
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -214,7 +215,6 @@ function MobileSortControl({ sort, sortDir, onSort, statCols, t, reputationOn, p
   );
 }
 
-
 export default function RidersPage() {
   const { t } = useTranslation("riders");
   const { t: tCommon } = useTranslation("common");
@@ -239,6 +239,11 @@ export default function RidersPage() {
     });
     return () => { current = false; };
   }, []);
+  // #9074: tabellen på den fælles TanStack-DataTable bag tanstack_table_9074 (off = som i dag).
+  // G: motoren vælges, før rytterne tegnes, og skifter aldrig bagefter (EngineDataTable.tsx).
+  const tableEngine = useTanstackTableEngine();
+  const tanstackOn = tableEngine.on;
+  const flagsReady = tableEngine.ready;
   const [riders, setRiders] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -295,10 +300,21 @@ export default function RidersPage() {
 
   // #1006: skjul/vis stats-kolonner — samme mønster som auktionssiden, men
   // "omvendt" default: alle stats er synlige, og man klikker dem FRA.
-  const { visibleStats, toggleStat, showAll, hideAll } = useStatsToggle({
+  const deviceStats = useStatsToggle({
     storageKey: "cz-riders-visible-stats",
     defaultVisible: STATS.map(s => s.key),
   });
+  // #9074: bag flaget gemmes evne-kolonnernes valg på kontoen (følger spilleren
+  // på alle enheder); det gamle valg på enheden er startpunktet.
+  const accountStats = useAccountColumnChoice(
+    "table_hidden_columns_rider_database",
+    STATS.map(s => s.key),
+    "cz-riders-visible-stats",
+    tanstackOn,
+  );
+  const { visibleStats, toggleStat, showAll, hideAll } = tanstackOn
+    ? { visibleStats: accountStats.visible, toggleStat: accountStats.toggle, showAll: accountStats.showAll, hideAll: accountStats.hideAll }
+    : deviceStats;
   const visibleStatCols = STATS.filter(s => visibleStats.has(s.key));
 
   const ridersTourSteps = buildRidersTourSteps(t);
@@ -750,7 +766,9 @@ export default function RidersPage() {
       compact: true,
       render: (r) => <ReputationValue rider={r} enabled={reputationOn} t={t} />,
     },
-    ...visibleStatCols.map(({ key, label }) => ({
+    // #9074: TanStack-tabellen får alle evne-kolonner og skjuler dem selv
+    // (columnVisibility); den gamle tabel får kun de synlige.
+    ...(tanstackOn ? STATS : visibleStatCols).map(({ key, label }) => ({
       key,
       header: <span title={tRider(`racePreview.derived.${key}`)}>{label}</span>,
       mobileLabel: label,
@@ -763,8 +781,8 @@ export default function RidersPage() {
   ];
 
   // #8280 (P21): tabellen er altid monteret; loading/fejl/tom vises i dens tomme række.
-  const showRows = !loading && !error;
-  const tableEmpty = loading ? (
+  const showRows = flagsReady && !loading && !error;
+  const tableEmpty = loading || !flagsReady ? (
     <SkeletonLines lines={6} />
   ) : error ? (
     // #2849 bølge 2 (audit-fund): en fejlet hoved-fetch viser ErrorState med retry,
@@ -853,7 +871,9 @@ export default function RidersPage() {
         </p>
       )}
       <div data-tour="riders-list">
-        <DataTable
+        <EngineDataTable
+          engine={tableEngine}
+          hiddenColumns={accountStats.hidden}
           label={t("page.title")}
           columns={columns}
           rows={showRows ? riders : []}

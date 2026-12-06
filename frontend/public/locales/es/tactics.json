@@ -123,6 +123,7 @@
   "footer": {
     "notSavedLine": "Si no haces nada, corren exactamente así"
   },
+  "rideInCaptainWarning": "Afloja en el final y puede perder tiempo en la general.",
   "hero": {
     "lockWarning": "Sin plan guardado y sin capitán",
     "assistant": "{count, plural, one {# corredor sigue el plan del asistente} other {# corredores siguen el plan del asistente}}"

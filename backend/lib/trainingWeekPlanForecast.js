@@ -72,7 +72,7 @@ export function forecastBand(fatigue) {
 // Returnerer { intensity, raceLoad } for ET af datoens fem felter.
 export function forecastSlotActivity({
   riderId, receipt = null, recordedLoad = null, plannedStageProfile = null,
-  injured = false, boundRestDate = false, planIntensity, conditionModelV2 = false, overdue = false,
+  injured = false, planIntensity, conditionModelV2 = false, overdue = false,
 }) {
   if (receipt) {
     // Samme valg som motorens priorDateReports-linje.
@@ -89,7 +89,7 @@ export function forecastSlotActivity({
     return { intensity: "race", raceLoad: Number(estimate?.load ?? 0) };
   }
   if (injured) return { intensity: "rest", raceLoad: 0 };
-  if (boundRestDate) return { intensity: "rest", raceLoad: 0 };
+  // #9204: et felt uden etape traener efter planen, ogsaa naar rytteren er bundet til et etapeloeb.
   return { intensity: planIntensity, raceLoad: 0 };
 }
 
@@ -124,7 +124,7 @@ export function forecastRiderFatigue({ riderId, dateStr, opening, slots, recover
 export function buildTeamFatigueForecast({
   tickDate, seasonId, dateGameDays, riders, conditionByRider = new Map(), openingByRider = new Map(),
   recoveryByRider = new Map(), planByRider = new Map(), teamWeekDays = null, riderWeekDaysByRider = new Map(),
-  receipts = [], recordedLoads = [], plannedStages = [], boundRiderIdsByGameDay = new Map(),
+  receipts = [], recordedLoads = [], plannedStages = [],
   cellsOn = false, raceDayEngineOn = true, conditionModelV2 = false, medicalBonus = 0, raceDateTrainingDay = false,
   catalogV3 = false, // #5319: samme katalog-gate som motoren
   // #4854: holdets regler (loadTeamFatigueRules) + hvem koerte etape i gaar.
@@ -157,8 +157,6 @@ export function buildTeamFatigueForecast({
     const rotationReceipts = rotation ? riderReceipts.filter((row) => teamId == null || row.team_id === teamId) : [];
     const firstReport = days.map((day) => riderReceipts.find((row) => row.game_day === day)).find(Boolean)?.report;
     const recoveryAbility = firstReport?.recovery_before_date ?? recoveryByRider.get(rider.id) ?? 50;
-    const hasStageOnDate = plannedStages.some((row) => row.rider_id === rider.id)
-      || recordedLoads.some((row) => row.rider_id === rider.id);
     const weekPlacementInput = weekPriority && !rotation && !dateOverride ? {
       winning: winningWeekEntry({ weekday, riderRow: riderWeekRowByRider.get(rider.id) ?? null, teamRow: teamWeekRow, hasExplicitPlan }),
       dateDays: days,
@@ -208,9 +206,7 @@ export function buildTeamFatigueForecast({
       const planIntensity = ruled?.stamp ? ruled.intensity : planned.intensity;
       const recorded = recordedLoads.find((row) => row.rider_id === rider.id && Number(row.game_day) === day && row.duplicate_of_race_id == null);
       const plannedStage = plannedStages.find((row) => row.rider_id === rider.id && Number(row.game_day) === day);
-      const bound = boundRiderIdsByGameDay.get(day)?.has(rider.id) ?? false;
       const injured = isInjuredOnRaceDay({ condition: cond, seasonId, gameDay: day, tickDate });
-      const boundRest = bound && !hasStageOnDate;
       const receipt = riderReceipts.find((row) => row.game_day === day) ?? null;
       const activity = forecastSlotActivity({
         riderId: rider.id,
@@ -218,7 +214,6 @@ export function buildTeamFatigueForecast({
         recordedLoad: recorded ? recorded.load : null,
         plannedStageProfile: plannedStage ? (plannedStage.profile_type ?? "rolling") : null,
         injured,
-        boundRestDate: boundRest,
         planIntensity,
         conditionModelV2,
         overdue: overdue?.has(day),
@@ -226,7 +221,7 @@ export function buildTeamFatigueForecast({
       // The first start field can prove DNS even when the later stage still
       // has an open slot. Show the training choice without advancing that slot.
       if (activity.intensity === "unknown_pending" && !plannedStage && nonStartersByRider.get(rider.id)?.has(day)) {
-        const training = { focus: ruled?.focus ?? planned.focus, intensity: injured || boundRest ? "rest" : planIntensity };
+        const training = { focus: ruled?.focus ?? planned.focus, intensity: injured ? "rest" : planIntensity };
         pendingNonStarterSessions[slotIndex] = sessionForProgram(training) ?? dayTypeForProgram(training);
       }
       if (projectedReports && !receipt) {
@@ -235,7 +230,7 @@ export function buildTeamFatigueForecast({
         const report = {
           intensity: activity.intensity,
           injured,
-          ...(!injured && !boundRest && activity.intensity !== "unknown_pending" && activity.intensity !== "race"
+          ...(!injured && activity.intensity !== "unknown_pending" && activity.intensity !== "race"
             ? { source_slot: sourceSlot } : {}),
         };
         projectedReports.push({ game_day: day, report });
@@ -246,24 +241,26 @@ export function buildTeamFatigueForecast({
       if (fatigueNow && activity.intensity === "race") ruleLoads.push(Number(activity.raceLoad ?? 0));
       if (dateOverride) {
         overrideOutcomes.push(receipt ? receipt.report?.date_override?.outcome ?? null : overrideOutcome({
-          raced: activity.intensity === "race", boundRest, injured, unknown: activity.intensity === "unknown_pending", fatigueRule: ruled?.stamp, applied: !!overridden,
+          raced: activity.intensity === "race", injured, unknown: activity.intensity === "unknown_pending", fatigueRule: ruled?.stamp, applied: !!overridden,
         }));
       }
+      // A receipt is a past fact: a bound rest field (before #9204, or a race field with the race-day
+      // development off) carries bound_race_day; a future field only rests when injured.
       const rested = receipt
-        ? !Number.isInteger(receipt.report?.source_slot) && (receipt.report?.injured === true || boundRest)
-        : injured || boundRest;
+        ? !Number.isInteger(receipt.report?.source_slot) && (receipt.report?.injured === true || receipt.report?.bound_race_day === true)
+        : injured;
       if (placement && activity.intensity === "rest" && rested) activity.weekRest = true;
       if (rotation) {
         const stamp = receipt
           ? (teamId == null || receipt.team_id === teamId ? receipt.report?.rotation : null)
           : stampRotation({
-            rotation, chosen: choice, raced: activity.intensity === "race", injured, boundRest,
+            rotation, chosen: choice, raced: activity.intensity === "race", injured,
             unknown: activity.intensity === "unknown_pending", fatigueRule: ruled?.stamp,
           });
         if (!receipt && stamp) rotationReceipts.push({ tick_date: tickDate, report: { rotation: stamp } });
         if (stamp?.advanced) activity.rotation = { ...stamp, intensity: activity.intensity };
         const replacement = receipt ? receipt.report?.fatigue_rule : ruled?.stamp;
-        if (stamp && !stamp.advanced && replacement?.fallback === "recovery" && activity.intensity !== "race" && !injured && !boundRest) {
+        if (stamp && !stamp.advanced && replacement?.fallback === "recovery" && activity.intensity !== "race" && !injured) {
           activity.recovery = true;
         }
       }
@@ -313,11 +310,11 @@ export function buildTeamFatigueForecast({
   return out;
 }
 
-// ── Ren kerne: bindinger + planlagte etaper fra race_entry_days ─────────────
+// ── Ren kerne: planlagte etaper fra race_entry_days ─────────────────────────
 // #5949: a rider who abandoned his race is bound up to and including his exit
 // day, then follows the plan again (same rule as the engine's binding). Rows
-// after the exit day are dropped BEFORE both outputs, so the forecast neither
-// rests him nor plans a stage he will not ride.
+// after the exit day are dropped first, so the forecast plans no stage he will not ride.
+// #9204: a binding without a stage on the field is not rest, so only the stages are returned.
 export function forecastBindingsFromEntryDays({ entryDays = [], schedule = [], profiles = [], exits = new Map() }) {
   const active = dropBindingsAfterRaceExit(entryDays, exits);
   const plannedStages = [];
@@ -327,13 +324,7 @@ export function forecastBindingsFromEntryDays({ entryDays = [], schedule = [], p
     const profile = profiles.find((row) => row.race_id === stage.race_id && Number(row.stage_number) === Number(stage.stage_number));
     plannedStages.push({ rider_id: entry.rider_id, game_day: Number(entry.game_day), profile_type: profile?.profile_type ?? null });
   }
-  const boundRiderIdsByGameDay = new Map();
-  for (const entry of active) {
-    const day = Number(entry.game_day);
-    if (!boundRiderIdsByGameDay.has(day)) boundRiderIdsByGameDay.set(day, new Set());
-    boundRiderIdsByGameDay.get(day).add(entry.rider_id);
-  }
-  return { plannedStages, boundRiderIdsByGameDay };
+  return { plannedStages };
 }
 
 async function rows(query, label) {
@@ -534,7 +525,7 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
     ])
     : [[], [], new Map()];
   const schedule = [...divisionSchedule, ...otherSchedule];
-  const { plannedStages, boundRiderIdsByGameDay } = forecastBindingsFromEntryDays({ entryDays, schedule, profiles, exits });
+  const { plannedStages } = forecastBindingsFromEntryDays({ entryDays, schedule, profiles, exits });
   const keptEntries = new Set(entryDays);
   const nonStartersByRider = new Map();
   for (const entry of pendingEntries) {
@@ -574,7 +565,6 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
     receipts: dateReceipts,
     recordedLoads: loads,
     plannedStages,
-    boundRiderIdsByGameDay,
     cellsOn: programCellsOn,
     raceDayEngineOn,
     catalogV3,
