@@ -13,6 +13,14 @@ const SEASON = id(900), TEAM = id(1), OTHER_TEAM = id(2), A = id(11);
 const PAST = '2026-11-09', PAST_AT = '2026-11-09T15:00:00Z';
 const FUTURE_AT = '2099-01-01T12:00:00Z';
 const MIGRATION = '2026-12-06-9231-start-list-owns-date.sql';
+// Hard rule 16 (Codex P1 på #9247): triggerens "i dag" læses fra clock_timestamp(). Testene fryser
+// den til 5/12-2026 (København), så november 2026 altid er fortid og 2099 altid fremtid.
+const FROZEN_NOW = "'2026-12-05T10:00:00Z'::timestamptz";
+function frozenMigrationSql(sql) {
+  const parts = sql.split('clock_timestamp()');
+  assert.ok(parts.length > 1, 'migrationen læser clock_timestamp(); testen skal kunne fryse den');
+  return parts.join(FROZEN_NOW);
+}
 
 async function database({ withTriggers = true } = {}) {
   const db = new PGlite();
@@ -35,7 +43,7 @@ async function database({ withTriggers = true } = {}) {
   `);
   if (withTriggers) {
     const sql = (await readFile(new URL(`../../database/${MIGRATION}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
-    await db.exec(sql);
+    await db.exec(frozenMigrationSql(sql));
   }
   return db;
 }
@@ -199,4 +207,28 @@ test('bulk autofill timing in PGlite, without and with the trigger', async (t) =
     t.diagnostic(`${key} (2000 rækker): uden ${off[key].toFixed(1)} ms, med ${on[key].toFixed(1)} ms (median af ${ROUNDS})`);
   }
   assert.ok(on.future < off.future * 3 + 50, 'the future-date fast path stays cheap');
+});
+
+// --- Auto-udtagelsens atomiske erstatning (Codex P1 på #9247) -------------------------------
+
+test('replace_team_race_entries: a rejected rider rolls the whole replacement back; the old start list stays', async () => {
+  const db = await database();
+  await db.exec('ALTER TABLE race_entries ADD COLUMN is_auto_filled boolean DEFAULT false, ADD COLUMN auto_filled_source text');
+  const B = id(12);
+  await db.query('INSERT INTO riders VALUES ($1, $2, false)', [B, TEAM]);
+  await race(db, 1);
+  await db.query("INSERT INTO race_entries (race_id, rider_id, team_id, race_role) VALUES ($1, $2, $3, 'captain')", [id(1), B, TEAM]);
+  await settle(db); // A har en færdig afregning på løbets dato
+  const replace = (rows) => db.query('SELECT public.replace_team_race_entries($1, $2, $3::jsonb)', [TEAM, id(1), JSON.stringify(rows)]);
+  await assert.rejects(replace([
+    { rider_id: A, race_role: 'captain', is_auto_filled: true, auto_filled_source: 'manager_auto' },
+    { rider_id: B, race_role: 'helper', is_auto_filled: true, auto_filled_source: 'manager_auto' },
+  ]), settledError);
+  assert.deepEqual((await db.query('SELECT rider_id, race_role, is_auto_filled FROM race_entries')).rows,
+    [{ rider_id: B, race_role: 'captain', is_auto_filled: false }]);
+
+  await replace([{ rider_id: B, race_role: 'helper', is_auto_filled: true, auto_filled_source: 'manager_auto' }]);
+  assert.deepEqual((await db.query('SELECT rider_id, team_id, race_role, is_auto_filled, auto_filled_source FROM race_entries')).rows,
+    [{ rider_id: B, team_id: TEAM, race_role: 'helper', is_auto_filled: true, auto_filled_source: 'manager_auto' }]);
+  await assert.rejects(db.query("SELECT public.replace_team_race_entries($1, $2, '{}'::jsonb)", [TEAM, id(1)]), /selection_invalid_body/);
 });

@@ -29,6 +29,8 @@
 --    i samme sæson, hvis etape (samme dato og løbsdag) ikke er simuleret. Alt, JS lader træne, lader
 --    triggeren også træne, så den kan aldrig stoppe et holds afregning ved en fejl.
 --
+-- 3) replace_team_race_entries: auto-udtagelsens atomiske erstatning (se nederst).
+--
 -- Additiv og idempotent (CREATE OR REPLACE, DROP TRIGGER IF EXISTS). Køres post-merge af
 -- auto-migrate (#2642). Ingen data ændres.
 
@@ -114,5 +116,28 @@ DROP TRIGGER IF EXISTS training_rider_ticks_start_list_owns_date ON public.train
 CREATE TRIGGER training_rider_ticks_start_list_owns_date BEFORE INSERT ON public.training_rider_ticks
   FOR EACH ROW EXECUTE FUNCTION public.training_rider_ticks_start_list_owns_date();
 REVOKE ALL ON FUNCTION public.training_rider_ticks_start_list_owns_date() FROM PUBLIC,anon,authenticated;
+
+-- 3) Auto-udtagelse erstatter et holds startliste for ét løb i én transaktion (Codex P1 på #9247).
+--    Race Hubs udfyld og "Auto-udtag" slettede før holdets rækker og indsatte bagefter. Afviser
+--    triggeren ovenfor en rytter (afregnet dato) eller er datoen optaget, ruller hele kaldet
+--    tilbage her, så holdets tidligere startliste står urørt. Samme holdlås som
+--    replace_race_selection, så samtidige gem på samme hold serialiseres. Rækkerne indsættes i
+--    rytterorden (samme låserækkefølge som writeRaceEntriesWithSource).
+CREATE OR REPLACE FUNCTION public.replace_team_race_entries(p_team_id uuid, p_race_id uuid, p_rows jsonb)
+RETURNS void LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
+BEGIN
+  IF jsonb_typeof(COALESCE(p_rows,'[]'::jsonb)) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'selection_invalid_body' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtext(p_team_id::text));
+  DELETE FROM public.race_entries WHERE race_id=p_race_id AND team_id=p_team_id;
+  INSERT INTO public.race_entries(race_id,rider_id,team_id,race_role,is_auto_filled,auto_filled_source)
+  SELECT p_race_id,x.rider_id,p_team_id,x.race_role,COALESCE(x.is_auto_filled,true),x.auto_filled_source
+  FROM jsonb_to_recordset(COALESCE(p_rows,'[]'::jsonb)) AS x(rider_id uuid,race_role text,is_auto_filled boolean,auto_filled_source text)
+  ORDER BY x.rider_id;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.replace_team_race_entries(uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.replace_team_race_entries(uuid,uuid,jsonb) TO service_role;
 
 COMMIT;
