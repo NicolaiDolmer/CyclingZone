@@ -4281,7 +4281,15 @@ export async function simulateStageByIndex({
         // #9231: afregnet dato => et genforsøg kan aldrig lykkes. Hold løbet (én alarm), så
         // scheduleren holder op med at prøve hvert femte minut. Reparationen er ejer-gated.
         if (trainingOwnsRecovery && isSettledDateLoadError(err)) {
-          await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate: null, settled: null, now });
+          // Sentry CYCLINGZONE-BV: uden dato og antal sagde alarmen "date ? ... ? starter(s)".
+          // Datovagten slås op bedst muligt; fejler opslaget, holdes løbet stadig.
+          let guard = null;
+          try {
+            guard = await stageDateGuard({ supabase, race, stageNumber, riderIds: entrants.map((e) => e.rider_id), teamIds: entrants.map((e) => e.team_id), now });
+          } catch (guardErr) {
+            console.error(`  ⚠️  race ${race.id} stage ${stageNumber}: date lookup for the hold failed: ${guardErr.message}`);
+          }
+          await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate: guard?.tickDate ?? null, settled: guard?.settled ?? null, now });
         }
         if (trainingOwnsRecovery) throw err;
       }

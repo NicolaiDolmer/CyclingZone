@@ -503,6 +503,28 @@ test("#9231 allerede skrevet etape, hvis belastning afvises efter afregningen: l
   assert.equal(result.counts.applyStageResult, 1, "resultater skrives aldrig igen");
 });
 
+test("Sentry CYCLINGZONE-BV: fatigue-holdet får dato og antal fra datovagten; fejler opslaget, holdes løbet alligevel", async () => {
+  const holds = [];
+  const hold = async (args) => { holds.push({ tickDate: args.tickDate, settled: args.settled }); return true; };
+  let guardCalls = 0;
+  await runWithCrashAfter(null, {
+    normalized: true, failLoadOnce: true, loadError: "Race load arrived after date settlement",
+    // Første opslag er tjekket før skrivning (datoen åben); det næste er fatigue-holdets.
+    extraDeps: { holdSettledDate: hold, stageDateGuard: async () => ({ tickDate: "2026-12-05", settled: guardCalls++ === 0 ? 0 : 3, missing: 0, closing: false }) },
+  }).catch(() => {});
+  assert.deepEqual(holds, [{ tickDate: "2026-12-05", settled: 3 }]);
+  holds.length = 0;
+  guardCalls = 0;
+  await runWithCrashAfter(null, {
+    normalized: true, failLoadOnce: true, loadError: "Race load arrived after date settlement",
+    extraDeps: { holdSettledDate: hold, stageDateGuard: async () => {
+      if (guardCalls++ === 0) return { tickDate: "2026-12-05", settled: 0, missing: 0, closing: false };
+      throw new Error("lookup down");
+    } },
+  }).catch(() => {});
+  assert.deepEqual(holds, [{ tickDate: null, settled: null }]);
+});
+
 test("#9231 en anden ledger-fejl holder ikke løbet (det kan lykkes ved næste forsøg)", async () => {
   const holds = [];
   await runWithCrashAfter(null, { normalized: true, failLoadOnce: true,
