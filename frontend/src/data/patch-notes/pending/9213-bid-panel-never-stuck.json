@@ -1,0 +1,23 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "The bid panel on a rider profile no longer stays stuck loading",
+        "body": "If your team's data never loaded, the bid panel on a rider profile stayed a grey placeholder until you reloaded. It now shows the auction after at most 10 seconds. After a bid, your free balance is also fresh on the next rider you open."
+      },
+      "da": {
+        "title": "Budpanelet på en rytterprofil hænger ikke længere i indlæsning",
+        "body": "Hvis dit holds data aldrig blev hentet, stod budpanelet på en rytterprofil som en grå pladsholder, til du genindlæste siden. Nu vises auktionen efter højst 10 sekunder. Efter et bud er din ledige saldo også frisk på den næste rytter, du åbner."
+      },
+      "refs": [
+        9181,
+        9213
+      ]
+    }
+  ]
+}
