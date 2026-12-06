@@ -148,6 +148,7 @@ test("fillMissingTeamEntries: en rytter med afregnet etapedato auto-fyldes ALDRI
     stages: [],
     existingEntries: [],
     persist: false,
+    today: "2026-12-05",
   });
   assert.ok(!rows.some((r) => r.rider_id === "r-0"), "afregnet paa etape 1's dato: aldrig fyldt ind");
   assert.ok(!rows.some((r) => r.rider_id === "r-1"), "afregnet paa etape 2's dato: aldrig fyldt ind");
@@ -165,7 +166,7 @@ test("fillMissingTeamEntries: et hold, der falder under gulvet efter afregnede r
   const rows = await fillMissingTeamEntries({
     supabase: makeSupabase(state),
     race: { id: "race-short", league_division_id: poolId },
-    stages: [], existingEntries: [], persist: false, loadSettledRiderIds,
+    stages: [], existingEntries: [], persist: false, loadSettledRiderIds, today: "2026-12-05",
   });
   assert.deepEqual(rows, [], "5 aabne ryttere naar ikke gulvet; feltet aflyses af gulv-reglen, ikke af datovagten");
 });
@@ -175,7 +176,7 @@ test("fillMissingTeamEntries: kan afregningerne ikke laeses, fyldes intet blindt
   await assert.rejects(fillMissingTeamEntries({
     supabase: makeSupabase(state),
     race: { id: "race-x", league_division_id: 100 },
-    stages: [], existingEntries: [], persist: false,
+    stages: [], existingEntries: [], persist: false, today: "2026-12-05",
     loadSettledRiderIds: async () => { throw new Error("training_condition_settlements (settled-date autofill #9231): boom"); },
   }), /settled-date autofill/);
 });

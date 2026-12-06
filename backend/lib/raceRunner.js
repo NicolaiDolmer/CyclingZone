@@ -1991,6 +1991,17 @@ export async function loadEntrantsForRace({ supabase, race, stages = [], persist
       const removedRows = [...new Map([...existingEntries, ...injuredEntries]
         .filter((row) => settled.has(row.rider_id)).map((row) => [row.rider_id, { rider_id: row.rider_id, team_id: row.team_id }])).values()];
       if (persist) onSettledRemoved?.(removedRows);
+      // Codex P1 (#9244): et hold, hvis udtagne alle er afregnet, ser tomt ud og fyldes op af
+      // assistenten med en ny kaptajn, mens de gamle rækker står til etape 1 skrives. De gamle
+      // rækkers lederroller sættes derfor til hjælper først, så de unikke rolle-indeks
+      // (uq_race_entries_captain m.fl.) ikke afviser opfyldningen. Rytterne kan ikke starte,
+      // og rytter-sættet er uændret, så hvert forsøg stadig ser det samme.
+      const leaderIds = [...new Set([...existingEntries, ...injuredEntries]
+        .filter((row) => settled.has(row.rider_id) && row.race_role && row.race_role !== "helper").map((row) => row.rider_id))];
+      if (persist && leaderIds.length) {
+        const { error: roleError } = await supabase.from("race_entries").update({ race_role: "helper" }).eq("race_id", race.id).in("rider_id", leaderIds);
+        if (roleError) throw new Error(`settled-date role release (#9231): ${roleError.message}`);
+      }
       console.log(`[race ${race.id}] ${removedRows.length} udtaget rytter(e) starter ikke: træningsdagen på løbets dato er allerede gjort op (#9231)`);
       existingEntries = existingEntries.filter((row) => !settled.has(row.rider_id));
       injuredEntries = injuredEntries.filter((row) => !settled.has(row.rider_id));
