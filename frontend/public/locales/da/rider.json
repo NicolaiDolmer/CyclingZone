@@ -513,6 +513,7 @@
       }
     },
     "development": {
+      "loadError": "Udviklingen kunne ikke hentes lige nu.",
       "empty": "Ingen registreret udvikling endnu. Kurven bygges op, når rytteren træner og sæsonerne går.",
       "loading": "Indlæser udvikling...",
       "chart": {
