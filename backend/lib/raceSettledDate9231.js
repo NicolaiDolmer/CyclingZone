@@ -392,6 +392,7 @@ async function loadFinalSettledIds({ supabase, seasonId, tickDate, riderIds }) {
  */
 export async function releaseSettledDateHold({ supabase, raceId, apply = false, expectUpdatedAt = null, now = new Date(), check = checkStageDateOpen }) {
   if (apply && !expectUpdatedAt) throw new Error("--apply needs --expect-updated-at=<finalizeUpdatedAt from the approved dry-run> (#9248)");
+  // schema-columns-ok: races.cancelled_at tilfoejes af database/2026-12-05-9205-race-cancelled-no-field.sql i denne PR-stak (#9243 -> #9248).
   const { data: race, error } = await supabase.from("races")
     .select("id,name,season_id,status,stages,stages_completed,cancelled_at,finalize_state,finalize_updated_at")
     .eq("id", raceId).maybeSingle();
