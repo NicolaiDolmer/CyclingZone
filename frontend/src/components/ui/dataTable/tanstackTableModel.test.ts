@@ -19,6 +19,8 @@ import { ABILITY_STATS } from "../../../lib/abilities.js";
 const here = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(join(here, "TanstackDataTable.tsx"), "utf8");
 const ridersPage = readFileSync(join(here, "../../../pages/RidersPage.jsx"), "utf8");
+const engineTable = readFileSync(join(here, "EngineDataTable.tsx"), "utf8");
+const teamPage = readFileSync(join(here, "../../../pages/TeamPage.jsx"), "utf8");
 
 test("rytterdatabasens 50 rækker virtualiseres ikke; lange lister gør", () => {
   assert.equal(shouldVirtualize("auto", 50, true), false);
@@ -69,17 +71,35 @@ test("kontrakt: celler læser den AKTUELLE kolonne, ikke en fanget closure", () 
 });
 
 test("rytterdatabasen vælger motoren på tanstack_table_9074 og gemmer kolonnevalget på kontoen", () => {
-  assert.match(ridersPage, /const on = flags\.tanstack_table_9074 === true;/);
-  assert.match(ridersPage, /const tanstackOn = engine === true;/);
+  assert.match(engineTable, /const on = flags\.tanstack_table_9074 === true;/);
+  assert.match(engineTable, /return \{ on: engine === true, ready: engine !== null, rowsShown \};/);
+  assert.match(ridersPage, /const tableEngine = useTanstackTableEngine\(\);/);
+  assert.match(ridersPage, /const tanstackOn = tableEngine\.on;/);
+  assert.match(ridersPage, /<EngineDataTable\s+engine=\{tableEngine\}/);
   assert.match(ridersPage, /useAccountColumnChoice\(\s*"table_hidden_columns_rider_database"/);
-  assert.match(ridersPage, /if \(!tanstack \|\| !LoadedTanstackDataTable\) return <DataTable \{\.\.\.tableProps\} \/>;/);
+  assert.match(engineTable, /if \(!Tanstack\) return <DataTable \{\.\.\.props\} \/>;/);
   // Motoren hentes kun bag flaget (flag-off koster ingen bytes).
-  assert.match(ridersPage, /const loadTanstackDataTable = \(\) =>\s*loadWithRetry\(\(\) =>\s*import\("\.\.\/components\/ui\/dataTable\/TanstackDataTable\.tsx"\)/);
+  assert.match(engineTable, /loadWithRetry\(\(\) =>\s*import\("\.\/TanstackDataTable\.tsx"\)/);
   // G: ingen React.lazy/Suspense: fallback'en tegnede den gamle tabel, før TanStack var klar.
-  assert.doesNotMatch(ridersPage, /lazyWithRetry\(|<Suspense/);
-  // Eneste andet kald (preload) sker kun, når flaget er tændt.
-  assert.equal(ridersPage.match(/loadTanstackDataTable\(\)/g)?.length, 1);
-  assert.match(ridersPage, /if \(!on\) return choose\(false\);\s*return loadTanstackDataTable\(\)\.then\(/);
+  for (const src of [engineTable, ridersPage, teamPage]) assert.doesNotMatch(src, /lazyWithRetry\(|<Suspense/);
+  // Siderne importerer aldrig TanStack-modulet selv; kun hooken henter det, og kun tændt.
+  for (const src of [ridersPage, teamPage]) assert.doesNotMatch(src, /TanstackDataTable\.tsx|loadTanstackDataTable/);
+  // Erklæringen + ét kald (i chooseLoaded, som kun henter ved tændt).
+  assert.equal(engineTable.match(/loadTanstackDataTable\(\)/g)?.length, 2);
+  assert.match(engineTable, /if \(!on\) return choose\(false\);\s*return loadTanstackDataTable\(\)\.then\(/);
+});
+
+test("Trup bruger samme motor-valg, og kun Trups rækker venter på det", () => {
+  assert.match(teamPage, /const tableEngine = useTanstackTableEngine\(\);/);
+  // Slukket = som før: siden og de andre faner venter aldrig på motorvalget (review 6/12).
+  assert.match(teamPage, /if \(loading\) return \(\s*<PageLoader \/>/);
+  assert.doesNotMatch(teamPage, /!tableEngine\.ready\) return/);
+  assert.match(teamPage, /rows=\{tableEngine\.ready \? displayRiders : \[\]\}/);
+  assert.match(teamPage, /empty=\{tableEngine\.ready\s*\?[\s\S]{0,200}?: <SkeletonLines /);
+  assert.match(teamPage, /<SquadTab tableEngine=\{tableEngine\}/);
+  assert.match(teamPage, /<EngineDataTable\s+engine=\{tableEngine\}/);
+  // Den gamle DataTable bruges ikke længere direkte på siden.
+  assert.doesNotMatch(teamPage, /<DataTable\b/);
 });
 
 const virtualRows = readFileSync(join(here, "VirtualRows.tsx"), "utf8");
@@ -137,16 +157,16 @@ test("F: aria-rowindex og aria-rowcount sættes altid, ikke kun ved virtualiseri
 });
 
 test("G: rytterne tegnes først når flagene er læst (ingen motorskift med rækker på skærmen)", () => {
-  assert.match(ridersPage, /const flagsReady = engine !== null;/);
+  assert.match(ridersPage, /const flagsReady = tableEngine\.ready;/);
   assert.match(ridersPage, /const showRows = flagsReady && !loading && !error;/);
   assert.match(ridersPage, /const tableEmpty = loading \|\| !flagsReady \? \(/);
   // Loftet: uden svar inden FLAG_WAIT_CAP_MS tegnes den nuværende tabel.
-  assert.match(ridersPage, /setTimeout\(\(\) => \{\s*if \(current\) setEngine\(\(prev\) => engineAfterCap\(prev\)\);\s*\}, FLAG_WAIT_CAP_MS\)/);
-  assert.match(ridersPage, /clearTimeout\(cap\)/);
+  assert.match(engineTable, /setTimeout\(\(\) => \{\s*if \(current\) setEngine\(\(prev\) => engineAfterCap\(prev\)\);\s*\}, FLAG_WAIT_CAP_MS\)/);
+  assert.match(engineTable, /clearTimeout\(cap\)/);
   // Låsen: svar efter at rytterne er tegnet ændrer ikke motoren, kun det huskede svar.
-  assert.match(ridersPage, /setEngine\(\(prev\) => decideEngine\(prev, on, rowsShownRef\.current\)\)/);
-  assert.match(ridersPage, /useLayoutEffect\(\(\) => \{\s*if \(showRows\) rowsShownRef\.current = true;/);
-  assert.match(ridersPage, /writeCachedEngine\(defaultEngineStorage\(\), on\);/);
+  assert.match(engineTable, /setEngine\(\(prev\) => decideEngine\(prev, on, rowsShown\.current\)\)/);
+  assert.match(engineTable, /useLayoutEffect\(\(\) => \{\s*if \(hasRows\) engine\.rowsShown\.current = true;/);
+  assert.match(engineTable, /writeCachedEngine\(defaultEngineStorage\(\), on\);/);
   // Tændt: motoren er hentet, før den vælges, og det nyeste bud vinder.
-  assert.match(ridersPage, /\(\) => \{ if \(mine === latest\) choose\(true\); \}/);
+  assert.match(engineTable, /\(\) => \{ if \(mine === latest\) choose\(true\); \}/);
 });

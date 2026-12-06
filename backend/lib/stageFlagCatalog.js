@@ -145,7 +145,7 @@ export const STAGE_FLAGS = Object.freeze([
   // #8725 (TASTE v2 M1): små labels i sentence case i stedet for versaler. Kun visning, seedet off; beta først.
   { key: "sentence_case_8725", area: "squad", label: "Design: små labels uden versaler (sentence case)" },
   // #9074 (TASTE P22): rytterdatabasen på den fælles TanStack-tabel. Kun visning, seedet off.
-  { key: "tanstack_table_9074", area: "squad", label: "Design: rytterdatabasen på den nye fælles tabel (TanStack)" },
+  { key: "tanstack_table_9074", area: "squad", label: "Design: rytterdatabasen og Trup på den nye fælles tabel (TanStack)" },
   // #7535: den nye planlægningsside (løbsliste, ugeoversigt, trup-tabel, ruteprofil). Kun visning, beta først.
   { key: "planning_workbench", area: "race-day", label: "Ny planlægningsside (/planning/workbench)" },
   // #8419: den samlede planlægningsside som standard på /planning (kræver planning_workbench). Kun visning, seedet off.

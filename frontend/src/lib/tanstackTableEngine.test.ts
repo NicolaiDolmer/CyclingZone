@@ -1,20 +1,22 @@
-// #9074 G · loftet, det huskede svar og motorlåsen for rytterdatabasen.
+// #9074 G · loftet, det huskede svar og motorlåsen for siderne bag tanstack_table_9074.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ENGINE_CACHE_KEY,
   FLAG_WAIT_CAP_MS,
+  LEGACY_ENGINE_CACHE_KEY,
   decideEngine,
   engineAfterCap,
   readCachedEngine,
   writeCachedEngine,
-} from "./riderTableEngine.ts";
+} from "./tanstackTableEngine.ts";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
   return {
     getItem: (key: string) => data.get(key) ?? null,
     setItem: (key: string, value: string) => void data.set(key, value),
+    removeItem: (key: string) => void data.delete(key),
     data,
   };
 }
@@ -37,6 +39,16 @@ test("det huskede svar: tændt, slukket eller intet; ulæseligt lager = intet", 
   assert.equal(readCachedEngine(store), true);
   writeCachedEngine(store, false);
   assert.equal(readCachedEngine(store), false);
+});
+
+test("den gamle nøgle fra #9226 ryddes, når det nye svar skrives, og læses aldrig", () => {
+  const store = memoryStorage({ [LEGACY_ENGINE_CACHE_KEY]: "0" });
+  assert.equal(readCachedEngine(store), null);
+  writeCachedEngine(store, true);
+  assert.equal(store.data.has(LEGACY_ENGINE_CACHE_KEY), false);
+  assert.equal(readCachedEngine(store), true);
+  const noRemove = { getItem: () => null, setItem: () => {}, removeItem: () => { throw new Error("blokeret"); } };
+  assert.doesNotThrow(() => writeCachedEngine(noRemove, false));
 });
 
 test("loftet uden svar giver den nuværende tabel; en valgt motor står", () => {
