@@ -133,7 +133,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
 
 // Spor 9 (5/12): trænings-, udviklings- og akademikontakter, der er on i prod, men ikke står på
 // tavlen ovenfor. Preview følger prod, så ejeren tester det, spillerne ser.
-// PREVIEW_PROD_PARITY i betaAccessMock.test.js holder listen ærlig.
+// betaAccessMock.prodParity.test.ts holder listen ærlig.
 export const TRAINING_PROD_ON_KEYS = [
   "training_groups", "rider_best_role_display", "training_programs", "development_curve_b", "training_bulk_day",
   "training_week_forecast", "development_v2_aging_enabled", "potential_single_number", "training_rotation",
