@@ -89,9 +89,13 @@ test("rytterdatabasen vælger motoren på tanstack_table_9074 og gemmer kolonnev
   assert.match(engineTable, /if \(!on\) return choose\(false\);\s*return loadTanstackDataTable\(\)\.then\(/);
 });
 
-test("Trup bruger samme motor-valg og venter på det, før rytterne tegnes", () => {
+test("Trup bruger samme motor-valg, og kun Trups rækker venter på det", () => {
   assert.match(teamPage, /const tableEngine = useTanstackTableEngine\(\);/);
-  assert.match(teamPage, /if \(loading \|\| !tableEngine\.ready\) return \(\s*<PageLoader \/>/);
+  // Slukket = som før: siden og de andre faner venter aldrig på motorvalget (review 6/12).
+  assert.match(teamPage, /if \(loading\) return \(\s*<PageLoader \/>/);
+  assert.doesNotMatch(teamPage, /!tableEngine\.ready\) return/);
+  assert.match(teamPage, /rows=\{tableEngine\.ready \? displayRiders : \[\]\}/);
+  assert.match(teamPage, /empty=\{tableEngine\.ready\s*\?[\s\S]{0,200}?: <SkeletonLines /);
   assert.match(teamPage, /<SquadTab tableEngine=\{tableEngine\}/);
   assert.match(teamPage, /<EngineDataTable\s+engine=\{tableEngine\}/);
   // Den gamle DataTable bruges ikke længere direkte på siden.

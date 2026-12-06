@@ -15,8 +15,11 @@
 export const FLAG_WAIT_CAP_MS = 800;
 // Én nøgle for kontakten, ikke pr. side: kontakten gælder alle sider på én gang.
 export const ENGINE_CACHE_KEY = "cz-tanstack-table-9074";
+// #9226 skrev rytterdatabasens svar under denne nøgle (live hos spillerne). Den
+// læses aldrig mere og ryddes, når det nye svar skrives.
+export const LEGACY_ENGINE_CACHE_KEY = "cz-riders-tanstack-engine";
 
-type EngineStorage = Pick<Storage, "getItem" | "setItem">;
+type EngineStorage = Pick<Storage, "getItem" | "setItem"> & Partial<Pick<Storage, "removeItem">>;
 
 export function defaultEngineStorage(): EngineStorage | null {
   try {
@@ -43,6 +46,11 @@ export function writeCachedEngine(storage: EngineStorage | null, on: boolean): v
     storage?.setItem(ENGINE_CACHE_KEY, on ? "1" : "0");
   } catch {
     // catch-ok: fuldt eller blokeret lager; næste besøg venter så bare igen.
+  }
+  try {
+    storage?.removeItem?.(LEGACY_ENGINE_CACHE_KEY);
+  } catch {
+    // catch-ok: blokeret lager; den gamle nøgle læses alligevel aldrig.
   }
 }
 

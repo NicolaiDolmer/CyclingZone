@@ -50,7 +50,7 @@ import ContractsTab from "../components/team/ContractsTab.tsx"; // #6855
 import { readSquadSort, writeSortParams, SQUAD_SORT_PARAM, SQUAD_DIR_PARAM } from "../components/team/contractsTabModel.ts"; // #6855
 import { useRiderReputation } from "../lib/useRiderReputation.ts";
 import { riderReputationBandKey, riderReputationProgress, riderReputationValue } from "../lib/riderReputationView.ts";
-import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, Tabs, TabList, Tab, Segmented, HeroStats } from "../components/ui";
+import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented, HeroStats } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
 import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { buttonClass } from "../components/ui/buttonStyles.js";
@@ -1035,12 +1035,14 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
            underlinje), sticky navnekolonne, zone-tints og den nye `dense`-
            rækkehøjde rammer alle T2-tabeller på én gang, ikke kun holdsiden. */
         /* #9074: samme tabel-motor-valg som rytterdatabasen (TanStack bag
-           tanstack_table_9074; slukket = den gamle DataTable, uændret). */
+           tanstack_table_9074; slukket = den gamle DataTable, uændret).
+           Kun Trups rækker venter på motorvalget (højst FLAG_WAIT_CAP_MS uden
+           husket svar); siden, de andre faner og værktøjslinjen tegnes straks. */
         <EngineDataTable
           engine={tableEngine}
           label={t("tabs.squad", { count: displayRiders.length })}
           columns={columns}
-          rows={displayRiders}
+          rows={tableEngine.ready ? displayRiders : []}
           rowKey={(r) => r.id}
           mobileDefaults={mobileDefaults}
           dense
@@ -1054,7 +1056,9 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
           /* Trup har ryttere, men den valgte visning/filter er tom. #4628:
              tomtilstanden swapper <tbody> i stedet for hele kortet, så
              filter-kontrollerne i toolbaren stadig kan slås fra igen. */
-          empty={<EmptyState icon={<BikeIcon size={26} aria-hidden="true" />} title={t("squad.emptyView")} />}
+          empty={tableEngine.ready
+            ? <EmptyState icon={<BikeIcon size={26} aria-hidden="true" />} title={t("squad.emptyView")} />
+            : <SkeletonLines lines={4} />}
           count={t("squad.count", { count: displayRiders.length })}
         />
       )}
@@ -1284,7 +1288,7 @@ export function TeamPage() {
   const juniorCount = currentRiders.filter(r => r.squad === "junior").length;
   const squadCap     = getSquadLimits(team?.division).max;
 
-  if (loading || !tableEngine.ready) return (
+  if (loading) return (
     <PageLoader />
   );
 
