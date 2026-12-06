@@ -386,6 +386,8 @@ export default function RaceDetailPage() {
   // #9205: et loeb uden felt ved foerste start er aflyst (races.cancelled_at). Hentes for sig
   // og fejl-bloedt: foer migrationen findes kolonnen ikke, og siden maa ikke vaelte af det.
   const [cancelledAt, setCancelledAt] = useState(/** @type {string | null} */ (null));
+  // #9231: grunden ('no_field' eller 'missed_date'), saa teksten i boksen altid er sand.
+  const [cancelReason, setCancelReason] = useState(/** @type {string | null} */ (null));
   const [allResults, setResults] = useState([]);
   // #7031: intet ungdomsklassement i U23-/juniorløb, heller ikke i løb afviklet før reglen.
   const results = useMemo(() => withoutHiddenYouthClassification(allResults, race?.squad), [allResults, race?.squad]);
@@ -502,9 +504,10 @@ export default function RaceDetailPage() {
     // #9205: fejl-bloed (kolonnen kommer med database/2026-12-05-9205-race-cancelled-no-field.sql).
     const cancelledPromise = (async () => {
       if (!raceId) return null;
-      // schema-columns-ok: cancelled_at tilfoejes af database/2026-12-05-9205-race-cancelled-no-field.sql, applied post-merge.
-      const { data, error: cancelError } = await supabase.from("races").select("cancelled_at").eq("id", raceId).maybeSingle();
-      return cancelError ? null : (/** @type {{ cancelled_at?: string | null } | null} */ (data)?.cancelled_at ?? null);
+      // schema-columns-ok: cancelled_at og cancel_reason tilfoejes af database/2026-12-05-9205-race-cancelled-no-field.sql, applied post-merge.
+      const { data, error: cancelError } = await supabase.from("races").select("cancelled_at, cancel_reason").eq("id", raceId).maybeSingle();
+      const row = /** @type {{ cancelled_at?: string | null, cancel_reason?: string | null } | null} */ (data);
+      return cancelError || !row?.cancelled_at ? null : { at: row.cancelled_at, reason: row.cancel_reason ?? null };
     })();
     const myTeamPromise = (async () => {
       const { data: { user } } = await supabase.auth.getUser();
@@ -658,7 +661,9 @@ export default function RaceDetailPage() {
     const stagePointsRowsResult = await stagePointsPromise;
 
     setMyTeamId(myTeamId);
-    setCancelledAt(await cancelledPromise);
+    const cancelled = await cancelledPromise;
+    setCancelledAt(cancelled?.at ?? null);
+    setCancelReason(cancelled?.reason ?? null);
     setRace(raceRow);
     setResults(withFinishSafetyNet(rows)); // #6185
     setStagePointsRows(stagePointsRowsResult);
@@ -1510,7 +1515,7 @@ export default function RaceDetailPage() {
         {cancelledAt && (
           <section role="status" className="mb-3 bg-cz-card border border-cz-border border-l-2 border-l-cz-danger rounded-cz px-4 md:px-6 py-4">
             <h2 className="font-display text-xl uppercase text-cz-1">{t("detail.cancelledTitle")}</h2>
-            <p className="mt-1 text-sm text-cz-2">{t("detail.cancelledBody")}</p>
+            <p className="mt-1 text-sm text-cz-2">{t(cancelReason === "missed_date" ? "detail.cancelledBodyMissedDate" : "detail.cancelledBody")}</p>
           </section>
         )}
 

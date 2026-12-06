@@ -721,6 +721,10 @@
       "title": "Carrera cancelada",
       "message": "{race} se canceló: ningún equipo pudo tomar la salida. Tus ciclistas entrenan con normalidad en su lugar."
     },
+    "raceCancelledMissedDate": {
+      "title": "Carrera cancelada",
+      "message": "{race} se canceló: no se pudo disputar en su fecha. Tus ciclistas entrenan con normalidad en su lugar."
+    },
     "autoBidStopped": {
       "title": "Tu puja automática se ha detenido",
       "message": "Tu puja automática por {riderName} se detuvo por saldo insuficiente. Asegúrate de tener fondos en tu cuenta para volver a pujar."

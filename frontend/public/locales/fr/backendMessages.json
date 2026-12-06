@@ -721,6 +721,10 @@
       "title": "Course annulée",
       "message": "{race} a été annulée : aucune équipe n'a pu prendre le départ. Tes coureurs s'entraînent normalement à la place."
     },
+    "raceCancelledMissedDate": {
+      "title": "Course annulée",
+      "message": "{race} a été annulée : elle n'a pas pu être courue à sa date. Tes coureurs s'entraînent normalement à la place."
+    },
     "autoBidStopped": {
       "title": "Ton enchère automatique s'est arrêtée",
       "message": "Ton enchère automatique sur {riderName} s'est arrêtée à cause d'un solde insuffisant. Assure-toi d'avoir des fonds sur ton compte pour enchérir à nouveau."

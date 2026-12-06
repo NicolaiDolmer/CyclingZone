@@ -1,0 +1,167 @@
+// #9231 (ejer 6/12: "Disse fejl accepteres aldrig fremadrettet"): en etape må aldrig
+// køres, efter at dens træningsdato er afregnet.
+//
+// Prod 5/12: et junior-etapeløb fik sit felt for sent. Etape 1 var planlagt 4/12 og blev
+// kørt 5/12. Én af de seks startende havde allerede en færdig træningsafregning for 4/12,
+// så record_training_race_load afviste etapens belastning ("Race load arrived after date
+// settlement"), og træthedstrinnet fejlede hvert femte minut.
+//
+// Reglen er ledgerens egen forudsætning, tjekket FØR første skrivning:
+//   - En frisk etape, hvor en startende allerede har en afregning (status <>
+//     'needs_reconciliation') på etapens dato (København), køres ikke.
+//     Etape 1 uden kørte etaper: løbet aflyses varigt (#9205-modellen, grund 'missed_date').
+//     En senere etape: løbet holdes til ejer-gennemgang (condition_recovery_hold) med én alarm.
+//   - Et løb, der allerede har skrevet resultater, og hvis træthedstrin afvises af samme grund,
+//     holdes på samme måde. Scheduleren springer et holdt løb over, så fejlen ikke gentages.
+// Reparation af et allerede skrevet løb er ejer-gated (dry-run + backup, rule 38).
+
+import { copenhagenDateString } from "./copenhagenTime.js";
+import { trainingDateDeadline } from "./trainingDateReadiness.js";
+import { notifyTeamOwner } from "./notificationService.js";
+import { captureException } from "./sentry.js";
+import { notifyRaceCancelled, normalizeCancelOutcome, CANCEL_OUTCOME_ALREADY } from "./raceCancellation.js";
+import { invalidateNamespace } from "./responseCache.js";
+import { RACE_AVAILABILITY_NOTIFICATION_TYPE } from "./raceAvailabilityNotifications.js";
+
+export const RACE_CANCEL_REASON_MISSED_DATE = "missed_date";
+export const SETTLED_DATE_HOLD_REASON = "stage_date_settled";
+const SETTLED_DATE_LOAD_ERROR = /after date settlement/i;
+
+/** Ledgerens afvisning af en belastning efter afregningen. */
+export function isSettledDateLoadError(err) {
+  return SETTLED_DATE_LOAD_ERROR.test(String(err?.message ?? err ?? ""));
+}
+
+/** Etapens træningsdato: den danske dato for scheduled_at, som record_training_race_load. */
+export async function loadStageTickDate({ supabase, raceId, stageNumber }) {
+  const { data, error } = await supabase.from("race_stage_schedule")
+    .select("scheduled_at").eq("race_id", raceId).eq("stage_number", stageNumber).maybeSingle();
+  if (error) throw new Error(`race_stage_schedule (settled-date guard): ${error.message}`);
+  const at = data?.scheduled_at ? Date.parse(data.scheduled_at) : NaN;
+  return Number.isFinite(at) ? copenhagenDateString(new Date(at)) : null;
+}
+
+/** Antal startende med en færdig afregning på datoen (samme prædikat som ledgeren afviser på). */
+export async function countSettledStarters({ supabase, seasonId, tickDate, riderIds }) {
+  const ids = [...new Set((riderIds ?? []).filter(Boolean))];
+  let settled = 0;
+  for (let i = 0; i < ids.length; i += 500) {
+    // pagination-safe: PK (rider_id, season_id, tick_date) => højst én række pr. rytter, 500 pr. kald.
+    const { data, error } = await supabase.from("training_condition_settlements")
+      .select("rider_id,status").eq("season_id", seasonId).eq("tick_date", tickDate)
+      .in("rider_id", ids.slice(i, i + 500));
+    if (error) throw new Error(`training_condition_settlements (settled-date guard): ${error.message}`);
+    settled += (data ?? []).filter((row) => row.status !== "needs_reconciliation").length;
+  }
+  return settled;
+}
+
+// Afregningen sker ved fristen (02:00 dagen efter) også med ventende løb. Vagten læser
+// før den skriver, så en etape, der starter lige før fristen, kunne nå at blive afregnet
+// mellem tjek og bogføring. Inden for marginen behandles datoen derfor som afregnet.
+export const SETTLEMENT_DEADLINE_MARGIN_MS = 15 * 60 * 1000;
+
+export function isStageDateClosing(tickDate, now = new Date()) {
+  return now.getTime() >= trainingDateDeadline(tickDate).getTime() - SETTLEMENT_DEADLINE_MARGIN_MS;
+}
+
+/**
+ * Fail-closed: kan datoen ikke bestemmes, eller fejler læsningen, kaster vi (etapen venter),
+ * i stedet for at køre en etape, hvis belastning måske ikke kan bogføres.
+ * `closing` = datoens afregningsfrist er inden for marginen: kør ikke.
+ * @returns {Promise<{ tickDate: string, settled: number, closing: boolean }>}
+ */
+export async function checkStageDateOpen({ supabase, race, stageNumber, riderIds, now = new Date() }) {
+  const tickDate = await loadStageTickDate({ supabase, raceId: race.id, stageNumber });
+  if (!tickDate) throw new Error(`Race ${race.id} stage ${stageNumber}: no canonical stage date (settled-date guard #9231)`);
+  const settled = await countSettledStarters({ supabase, seasonId: race.season_id, tickDate, riderIds });
+  return { tickDate, settled, closing: isStageDateClosing(tickDate, now) };
+}
+
+/**
+ * Aflys et løb, hvis første etape ikke kan køres på sin dato. Atomisk og fail-closed i RPC'en.
+ * @returns {Promise<"cancelled"|"already_cancelled"|null>} samme udfald som #9205.
+ */
+export async function cancelRaceMissedDate({ supabase, race, now = new Date() }) {
+  const { data, error } = await supabase.rpc("cancel_race_missed_date", {
+    p_race_id: race.id, p_now: now.toISOString(),
+  });
+  if (error) {
+    // Før auto-migrate (#2642) findes funktionen ikke: intet aflyses, etapen holdes i stedet.
+    if (error.code === "PGRST202" || error.code === "42883") return null;
+    throw new Error(`cancel_race_missed_date: ${error.message}`);
+  }
+  return normalizeCancelOutcome(data);
+}
+
+export function buildRaceMissedDateNotification({ raceId, raceName }) {
+  const race = raceName || "your race";
+  return {
+    type: RACE_AVAILABILITY_NOTIFICATION_TYPE,
+    title: "Race cancelled",
+    message: `${race} was cancelled: it could not be ridden on its date. Your riders train as normal instead.`,
+    relatedId: raceId ?? null,
+    metadata: {
+      raceId: raceId ?? null,
+      titleCode: "notif.raceCancelledMissedDate.title",
+      titleParams: {},
+      messageCode: "notif.raceCancelledMissedDate.message",
+      messageParams: { race },
+    },
+  };
+}
+
+/** Byg holdet: bevarer den eksisterende trin-markering og lægger holdet ovenpå. */
+export function buildSettledDateHold({ state, stageIndex, stageNumber, isFinalStage, tickDate, settled, now = new Date() }) {
+  const base = state && typeof state === "object" && !Array.isArray(state)
+    ? state
+    : { stage_index: stageIndex, stage_number: stageNumber, final: isFinalStage === true, started_at: now.toISOString(), done: [] };
+  return {
+    ...base,
+    condition_recovery_hold: {
+      reason: SETTLED_DATE_HOLD_REASON, requires_review: true,
+      stage_number: stageNumber, tick_date: tickDate ?? null, settled_starters: settled ?? null,
+      held_at: now.toISOString(),
+    },
+  };
+}
+
+/**
+ * Hold løbet og alarmér med ét fast Sentry-fingerprint pr. løb (raceFinalizeWatch melder
+ * stadig holdte løb, til ejeren har set dem). Skrivningen er det eneste, der
+ * stopper gentagelsen, så en fejl her kastes videre.
+ */
+export async function holdRaceForSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate, settled, now = new Date(), capture = captureException }) {
+  const { data, error } = await supabase.from("races").select("finalize_state").eq("id", race.id).maybeSingle();
+  if (error) throw new Error(`settled-date hold read: ${error.message}`);
+  if (data?.finalize_state?.condition_recovery_hold) return false; // allerede holdt: ingen ny alarm
+  const state = buildSettledDateHold({ state: data?.finalize_state ?? null, stageIndex, stageNumber, isFinalStage, tickDate, settled, now });
+  const { error: writeError } = await supabase.from("races")
+    .update({ finalize_state: state, finalize_updated_at: now.toISOString() }).eq("id", race.id);
+  if (writeError) throw new Error(`settled-date hold write: ${writeError.message}`);
+  capture(new Error(`Race held: stage ${stageNumber} date ${tickDate ?? "?"} already settled for ${settled ?? "?"} starter(s) (#9231)`), {
+    tags: { flow: "race-run", stage: "settled-date-hold" },
+    fingerprint: ["race-settled-date-hold", race.id],
+    raceId: race.id, stageNumber,
+  });
+  console.error(`  ⛔ race ${race.id} stage ${stageNumber}: date ${tickDate} is already settled, race held for owner review (#9231)`);
+  return true;
+}
+
+/**
+ * Motorens gren for etape 1: aflys og send den sande besked, kun ved en NY aflysning.
+ * Kalender-cachen tømmes. En beskedfejl vælter aldrig aflysningen.
+ */
+export async function cancelRaceMissedDateAtStart({ supabase, race, now = new Date(), cancel = cancelRaceMissedDate, notify = notifyTeamOwner, invalidate = invalidateNamespace }) {
+  const outcome = normalizeCancelOutcome(await cancel({ supabase, race, now }));
+  if (!outcome) return false;
+  invalidate("calendar");
+  if (outcome === CANCEL_OUTCOME_ALREADY) return true;
+  console.log(`  🚫 Race cancelled, its date is already settled: ${race.name ?? race.id} (#9231)`);
+  try {
+    await notifyRaceCancelled({ supabase, race, now, notify, build: buildRaceMissedDateNotification });
+  } catch (err) {
+    captureException(err, { tags: { flow: "race-run", stage: "race-cancelled-notice" }, raceId: race.id });
+  }
+  return true;
+}

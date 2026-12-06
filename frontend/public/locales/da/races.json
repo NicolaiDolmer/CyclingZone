@@ -1632,6 +1632,7 @@
     "backToLibrary": "Løbsbibliotek",
     "cancelledTitle": "Løb aflyst",
     "cancelledBody": "Intet hold kunne stille til start, så løbet blev ikke kørt. Ingen resultater, point eller præmiepenge. Ryttere, der skulle have kørt, trænede som normalt i stedet.",
+    "cancelledBodyMissedDate": "Løbet kunne ikke køres på sin dato og blev derfor aflyst. Ingen resultater, point eller præmiepenge. Ryttere, der skulle have kørt, trænede som normalt i stedet.",
     "cancelledStatus": "Aflyst",
     "back": "Tilbage",
     "raceDnaLabel": "Dette løb:",

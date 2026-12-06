@@ -119,7 +119,8 @@
       "open": "Selección abierta",
       "live": "En carrera",
       "completed": "Terminada",
-      "cancelled": "Cancelada: sin pelotón en la salida"
+      "cancelled": "Cancelada: sin pelotón en la salida",
+      "cancelledMissedDate": "Cancelada: no se pudo disputar en su fecha"
     },
     "team": {
       "none": "Sin elegir",

@@ -83,7 +83,7 @@ export default function YouthRacesTab({ squad, tab, trainOnly = false }: { squad
   };
 
   const statusText = (r: YouthRaceItem) => {
-    if (r.cancelled) return t("youthRaces.status.cancelled"); // #9205
+    if (r.cancelled) return t(r.cancelReason === "missed_date" ? "youthRaces.status.cancelledMissedDate" : "youthRaces.status.cancelled"); // #9205 / #9231
     if (r.status === "completed") return t("youthRaces.status.completed");
     if (!youthSelectionOpen(r)) return t("youthRaces.status.live");
     return t("youthRaces.status.open");
