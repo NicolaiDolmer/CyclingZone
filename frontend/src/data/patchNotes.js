@@ -1,5 +1,149 @@
 export const PATCHES = [
 {
+  "version": "7.603",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Week blocks show the locked pass in the week",
+        "body": "On Program with week blocks, the week now marks each day's locked pass with a lock. A race field shows which pass the race took, and that it is not made up later. Field priority still sets the order for one day at a time."
+      },
+      "da": {
+        "title": "Ugeblokke viser det låste pas i ugen",
+        "body": "På Program med ugeblokke viser ugen nu hver dags låste pas med en lås. Et løbsfelt viser, hvilket pas løbet tog, og at det ikke indhentes senere. Feltprioriteten sætter stadig rækkefølgen for én dag ad gangen."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.602",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training tabs stay in place",
+        "body": "On Daily training the tab row moved when you opened Program, because Program had no Train now button. Train now now sits as a small button in the top right corner on every tab, also on a phone, and on Program it is a grey button, since Save plan is Program's main action. The tabs stand in the same place on every tab."
+      },
+      "da": {
+        "title": "Træningsfanerne står stille",
+        "body": "På Daglig træning flyttede fanerækken sig, når du åbnede Program, fordi Program ikke havde en Train now-knap. Train now står nu som en lille knap i øverste højre hjørne på alle faner, også på telefonen, og på Program er den grå, fordi Gem plan er Programs hovedhandling. Fanerne står samme sted på alle faner."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.601",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training shows an error when loading fails",
+        "body": "If Daily training, the Groups tab or a rider's Development tab could not load, the page showed wrong text, such as \"currently paused\" or \"not open yet\". It now shows an error with a Try again button."
+      },
+      "da": {
+        "title": "Træning viser en fejl, når indlæsning fejler",
+        "body": "Kunne Daglig træning, Grupper-fanen eller en rytters Udvikling-fane ikke hentes, viste siden forkert tekst, fx at træningen var sat på pause, eller at grupperne ikke var åbnet endnu. Nu vises en fejl med en Prøv igen-knap."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.600",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "The bid panel on a rider profile no longer pushes the page down",
+        "body": "On a rider with a live auction, the bid panel arrived about 2 seconds after the profile and pushed the tabs and abilities down. The bid panel and the buttons under a rider now appear together with the profile, on every rider."
+      },
+      "da": {
+        "title": "Budpanelet på en rytterprofil skubber ikke længere siden ned",
+        "body": "På en rytter på auktion kom budpanelet omkring 2 sekunder efter profilen og skubbede fanerne og evnerne ned. Budpanelet og knapperne under en rytter vises nu sammen med profilen, på alle ryttere."
+      },
+      "refs": [
+        9181
+      ]
+    }
+  ]
+},
+{
+  "version": "7.599",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Numbers on coloured plates are easier to read",
+        "body": "The numbers on the coloured ability and form plates are now pure black or pure white, instead of near-black and near-white. The plate colours are the same. On the mid-green plates the numbers were slightly too faint, and now every plate meets the contrast standard for normal text."
+      },
+      "da": {
+        "title": "Tal på farvede plader er lettere at læse",
+        "body": "Tallene på de farvede evne- og formplader står nu i rent sort eller rent hvidt i stedet for næsten-sort og næsten-hvidt. Pladernes farver er de samme. På de mellemgrønne plader var tallene lidt for svage, og nu lever alle plader op til kontrastkravet for normal tekst."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.598",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Less text next to your bid",
+        "body": "The bid field on Auctions and on the rider profile no longer says which team the rider joins. Where the rider ends up has not changed."
+      },
+      "da": {
+        "title": "Mindre tekst ved dit bud",
+        "body": "Budfeltet på Auktioner og på rytterprofilen siger ikke længere, hvilket hold rytteren kommer på. Hvor rytteren havner, er uændret."
+      },
+      "refs": [
+        9193
+      ]
+    }
+  ]
+},
+{
   "version": "7.597",
   "date": "2026-12-05",
   "changes": [

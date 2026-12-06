@@ -1,6 +1,6 @@
 // #9158: a full senior squad must not block a bid on a young rider on the
 // normal market when his own youth team has room. The bid button stays
-// enabled and the card says where he lands.
+// enabled. #9193: the bid area does not say which team he joins.
 import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { installNetworkMocks, login, stabilizePage, json, corsHeaders, AUCTIONS, evidenceShotPath } from "./fixtures.js";
@@ -36,7 +36,7 @@ test.beforeEach(async ({ page }) => {
   await installSquadState(page);
 });
 
-test("#9158: full senior squad, free junior with junior-team room -> bid allowed, lands on junior team", async ({ page }, testInfo) => {
+test("#9158: full senior squad, free junior with junior-team room -> bid allowed, no team hint", async ({ page }, testInfo) => {
   await login(page);
   await page.goto("/auctions");
   const row = page.locator("[data-auction-row='auction-1']").filter({ visible: true }).first();
@@ -47,16 +47,20 @@ test("#9158: full senior squad, free junior with junior-team room -> bid allowed
   await page.screenshot({ path: evidenceShotPath(`pr-screens/9158-young-market-bid-${testInfo.project.name}.png`), fullPage: false });
 
   await expect(row.getByText(/senior-trup er fuld|senior squad is full/i)).toHaveCount(0);
+  // #9193: ingen tekst om hvilket hold rytteren kommer på, hverken i rækken
+  // eller i bundarket.
+  const teamHint = /ryger|juniorhold|U23-hold|junior team|U23 team|senior squad$/i;
+  await expect(row.getByText(teamHint)).toHaveCount(0);
   // #9147 (TASTE-tabel): naar tabellen er smal (telefon, 1280 px med live-feed)
-  // staar hint og bud i bundarket bag ···; ellers i rækkens faste byd-blok.
-  const hintInRow = row.getByText(/juniorhold|junior team/i).first();
-  if (await hintInRow.isVisible()) {
-    await expect(row.getByRole("button", { name: /Afgiv bud|Place bid/ })).toBeEnabled();
+  // staar buddet i bundarket bag ···; ellers i rækkens faste byd-blok.
+  const rowBid = row.getByRole("button", { name: /Afgiv bud|Place bid/ });
+  if (await rowBid.isVisible()) {
+    await expect(rowBid).toBeEnabled();
     return;
   }
   await row.getByTestId("auction-more-auction-1").click();
   const sheet = page.getByTestId("auction-sheet");
   await expect(sheet.getByText(/senior-trup er fuld|senior squad is full/i)).toHaveCount(0);
-  await expect(sheet.getByText(/juniorhold|junior team/i).first()).toBeVisible();
+  await expect(sheet.getByText(teamHint)).toHaveCount(0);
   await expect(sheet.getByTestId("auction-sheet-bid")).toBeEnabled();
 });
