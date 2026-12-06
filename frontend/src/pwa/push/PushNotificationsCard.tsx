@@ -18,6 +18,7 @@ import {
   syncDeviceSubscription,
   type PushConfig,
 } from "./pushApi.ts";
+import { logPushEnableResult, logPushSettingsViewed, logPushTurnedOff } from "./pushTelemetry.ts";
 import { PUSH_CATEGORY_KEYS, pushSupportState, readPushEnv, type PushCategoryKey, type PushSupport } from "./pushSupport.ts";
 
 export interface PushNotificationsCardViewProps {
@@ -120,6 +121,7 @@ export default function PushNotificationsCard() {
       // Samme enhed kan skifte konto: knyt endpointet til den der er logget ind nu.
       const synced = sub ? await syncDeviceSubscription(sub, cfg.publicKey) : false;
       if (!alive) return;
+      logPushSettingsViewed(state, synced);
       setSupport(state);
       setSubscribed(synced);
       setConfig(cfg);
@@ -136,6 +138,7 @@ export default function PushNotificationsCard() {
     setBusy(true);
     setError(false);
     const outcome = await enablePushOnThisDevice(publicKey);
+    logPushEnableResult("profile", outcome);
     setBusy(false);
     if (outcome === "ok") setSubscribed(true);
     else if (outcome === "denied") setSupport(pushSupportState(readPushEnv(window)));
@@ -148,7 +151,10 @@ export default function PushNotificationsCard() {
     setError(false);
     const ok = await disablePushOnThisDevice();
     setBusy(false);
-    if (ok) setSubscribed(false);
+    if (ok) {
+      logPushTurnedOff("profile");
+      setSubscribed(false);
+    }
     else setError(true);
   }
 
