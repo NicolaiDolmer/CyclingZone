@@ -1,5 +1,30 @@
 export const PATCHES = [
 {
+  "version": "7.610",
+  "date": "2026-12-06",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "A race with no field is cancelled",
+        "body": "If no team can start when a race begins, I now cancel it. It shows as cancelled in the calendar and on the race page, and you get a message in your inbox. No results, points or prize money. Riders who were due to race train as normal that day."
+      },
+      "da": {
+        "title": "Et løb uden felt bliver aflyst",
+        "body": "Hvis intet hold kan stille til start, når et løb begynder, aflyser jeg det nu. Det står som aflyst i kalenderen og på løbssiden, og du får en besked i indbakken. Ingen resultater, point eller præmiepenge. Ryttere, der skulle have kørt, træner som normalt den dag."
+      },
+      "refs": [
+        9205,
+        6490
+      ]
+    }
+  ]
+},
+{
   "version": "7.609",
   "date": "2026-12-06",
   "changes": [
