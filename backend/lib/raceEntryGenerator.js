@@ -505,8 +505,9 @@ export async function runRaceEntryGenerator({
   // #9231 (dirigent 6/12): en rytter afregnet paa en af loebets datoer har faaet sin dag gjort
   // op uden loebet og kan aldrig udtages til det. Kun datoer til og med i dag kan vaere afregnet,
   // og kun loeb, sweepen kan fylde (ikke startet og ikke afsluttet; en aflysning er ogsaa completed), skal laese dem.
-  // Normalt er der ingen: et kommende loeb har datoer efter i dag, og dagens dato afregnes foerst
-  // kl. 02 dagen efter. Kun et forsinket loeb rammer reglen, saa sweepen laeser sjaeldent noget.
+  // Normalt er der ingen: et kommende loeb har datoer efter i dag. Dagens dato kan derimod
+  // afregnes samme dag (typisk om aftenen, naar dagens loeb er lukket; fristen er kl. 02 dagen
+  // efter), saa et loeb med etape i dag kan ramme reglen. Ellers kun et forsinket loeb.
   const fillableDates = [...raceDatesByRace].filter(([raceId]) => {
     const race = raceById.get(raceId);
     return race && !startedRaceIds.has(raceId) && race.status !== "completed";
