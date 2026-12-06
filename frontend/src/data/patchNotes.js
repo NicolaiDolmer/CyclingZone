@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.608",
+  "date": "2026-12-06",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Menu",
+      "area": "interface",
+      "en": {
+        "title": "Planning has moved into Clubhouse",
+        "body": "Planning now sits in Clubhouse, right under Junior team, and shows a number when a line-up still needs you."
+      },
+      "da": {
+        "title": "Planlægning er flyttet ind under Klubhus",
+        "body": "Planlægning ligger nu under Klubhus, lige under Juniorhold, og viser et tal, når en opstilling stadig mangler dig."
+      },
+      "refs": [
+        8816
+      ]
+    }
+  ]
+},
+{
   "version": "7.607",
   "date": "2026-12-06",
   "changes": [
