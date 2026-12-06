@@ -123,6 +123,7 @@
   "footer": {
     "notSavedLine": "Gør du intet, kører de præcis sådan her"
   },
+  "rideInCaptainWarning": "Han kører roligt i finalen og kan miste tid i klassementet.",
   "hero": {
     "assistant": "{count, plural, one {# rytter kører assistentens plan} other {# ryttere kører assistentens plan}}"
   },

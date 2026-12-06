@@ -1,15 +1,15 @@
-// #7947 · Preview only (VITE_PREVIEW_MOCK): ?xp=1 shows the ability lines as they look
-// with XP switched on. /api/training/me gets an invented `xp_bar` (whole numbers, the
+// #7947 · Preview only (VITE_PREVIEW_MOCK): the ability lines as they look with XP switched
+// on, which is the default because XP is on in prod (spor 9, 5/12). ?xp=0 turns it off. /api/training/me gets an invented `xp_bar` (whole numbers, the
 // same shape the server sends) and capped = {}, exactly what the server does under XP.
 // The prices are made up for the picture; the real ones never leave the server.
-// Without ?xp=1 the response is untouched.
+// With ?xp=0 the response is untouched.
 import { ABILITY_KEYS } from "../lib/abilities.js";
 
 type Bars = Record<string, Record<string, { xp: number; price: number }>>;
 type Body = (Record<string, unknown> & { progress?: Record<string, Record<string, number>> }) | null;
 
 export function previewXpLinesActive(search: string = typeof window === "undefined" ? "" : window.location.search): boolean {
-  return new URLSearchParams(search).get("xp") === "1";
+  return new URLSearchParams(search).get("xp") !== "0"; // on som i prod; ?xp=0 slukker
 }
 
 // Deterministic, invented numbers so the before/after screenshots are stable.
