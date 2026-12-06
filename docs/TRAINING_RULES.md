@@ -220,6 +220,13 @@ kopieres aldrig ind som registrerede aktiviteter; manglende rapportbevis
 bevares som manglende. Dagsprojektionen samler stadig datoens faktiske ticks
 i `trainingDailyReceipt.ts`. Ingen træningsskrivning eller flag ændres.
 
+## Aflyste løb er aldrig træningsbevis ([#9205](https://github.com/NicolaiDolmer/CyclingZone/issues/9205) / [#6490](https://github.com/NicolaiDolmer/CyclingZone/issues/6490), ejer 5/12)
+
+- Et aflyst løb (`races.cancelled_at` sat, se RACE_ENGINE_RULES "Et løb uden felt ved første start aflyses varigt") blev aldrig afholdt. Ingen af dets etaper er en aktivitet på datoen.
+- **Readiness** (`resolveTrainingDateReadiness`) springer alle etaper i et aflyst løb over. Ingen rytter venter på bevis fra dem, og en udtaget rytter træner som normalt på datoen.
+- **Dagslukningen** (`trainingDayCloseTrigger`) regner et aflyst løbs etaper for lukkede, selv om `stages_completed` står på 0. Den venter ikke til `MAX_WAIT_HOUR` med alarm.
+- Før migrationen (kolonnen `cancelled_at` mangler) læses løbene uden kolonnen som før, med en advarsel i loggen.
+
 ## Historisk delt løbsdag efter holdskifte (#5860, ejer-go 30/9)
 
 Eksisterende resultater og immutable belastningssnapshots bevares ved den ejer-godkendte genopretning. Et ekstra bevis på samme rytter/sæson/løbsdag kan referere den oprindelige, tidligere afviklede aktivitet via `training_race_loads.duplicate_of_race_id/duplicate_of_stage_number`. Kun det oprindelige bidrag tæller i datoens tilstand; alle bevisrækker indgår i den atomiske afregningskvittering og forbruges samlet. Der opstår ét udviklingstick pr. rytter/løbsdag og én tilstandsafregning pr. dato. Normale nye belastninger er fortsat unikke på rytter/sæson/løbsdag.
