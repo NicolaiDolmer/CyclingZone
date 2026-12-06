@@ -51,7 +51,7 @@ export function buildRaceCancelledNotification({ raceId, raceName }) {
   return {
     type: RACE_AVAILABILITY_NOTIFICATION_TYPE,
     title: "Race cancelled",
-    message: `${race} was cancelled: no team had enough fit riders at the start. Your riders train as normal instead.`,
+    message: `${race} was cancelled: no team was able to start. Your riders train as normal instead.`,
     relatedId: raceId ?? null,
     metadata: {
       raceId: raceId ?? null,

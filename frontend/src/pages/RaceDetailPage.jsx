@@ -1145,7 +1145,8 @@ export default function RaceDetailPage() {
         value: String(myStageWins.length),
         sub: myStageWins.map((r) => t("racePage.team.stageShort", { number: r.stage_number ?? 1 })).join(" · "),
       }] : []),
-      ...(squadRiders.length ? [{
+      // #9205: et aflyst løb har ingen i mål, heller ikke når holdet havde ryttere udtaget.
+      ...(squadRiders.length && !cancelledAt ? [{
         label: t("racePage.hero.finishers"), spoiler: true,
         value: `${squadRiders.length - abandonedCount} / ${squadRiders.length}`,
         sub: abandonedCount > 0 ? t("racePage.hero.abandons", { count: abandonedCount }) : null,
@@ -1400,7 +1401,8 @@ export default function RaceDetailPage() {
     onOpenTactics: openV2Tactics,
     profileByStage,
     schedule,
-    timeLabelFor: (d) => formatStageTime(d, locale),
+    // #9205: et aflyst løb har ingen kommende starttid; etapestriben siger "Aflyst".
+    timeLabelFor: cancelledAt ? () => t("detail.cancelledStatus") : (d) => formatStageTime(d, locale),
     results,
     stagePointRows: stagePointsRows,
     stageLoaded: loadedStages.has(v2SelectedStage),

@@ -719,7 +719,7 @@
     },
     "raceCancelledNoField": {
       "title": "Løb aflyst",
-      "message": "{race} blev aflyst: intet hold havde nok raske ryttere ved start. Dine ryttere træner som normalt i stedet."
+      "message": "{race} blev aflyst: intet hold kunne stille til start. Dine ryttere træner som normalt i stedet."
     },
     "autoBidStopped": {
       "title": "Dit autobud er stoppet",

@@ -1650,7 +1650,7 @@
     },
     "backToLibrary": "Koersbibliotheek",
     "cancelledTitle": "Koers geannuleerd",
-    "cancelledBody": "Geen enkel team had genoeg fitte renners aan de start, dus de koers is niet verreden. Geen uitslag, punten of prijzengeld. Renners die zouden koersen, trainden in plaats daarvan gewoon.",
+    "cancelledBody": "Geen enkel team kon starten, dus de koers is niet verreden. Geen uitslag, punten of prijzengeld. Renners die zouden koersen, trainden in plaats daarvan gewoon.",
     "cancelledStatus": "Geannuleerd",
     "back": "Terug",
     "raceDnaLabel": "Deze koers:",

@@ -719,7 +719,7 @@
     },
     "raceCancelledNoField": {
       "title": "Carrera cancelada",
-      "message": "{race} se canceló: ningún equipo tenía suficientes ciclistas en forma en la salida. Tus ciclistas entrenan con normalidad en su lugar."
+      "message": "{race} se canceló: ningún equipo pudo tomar la salida. Tus ciclistas entrenan con normalidad en su lugar."
     },
     "autoBidStopped": {
       "title": "Tu puja automática se ha detenido",

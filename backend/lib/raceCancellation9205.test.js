@@ -50,7 +50,7 @@ test('cancelEmptyRaceAtStart: notifies after a cancellation; a notice error neve
 test('notice carries i18n codes, EN fallback and the race id', () => {
   const n = buildRaceCancelledNotification({ raceId: 'r1', raceName: 'Junior race' });
   assert.equal(n.title, 'Race cancelled');
-  assert.match(n.message, /^Junior race was cancelled: no team had enough fit riders at the start\./);
+  assert.match(n.message, /^Junior race was cancelled: no team was able to start\./);
   assert.equal(n.relatedId, 'r1');
   assert.equal(n.metadata.titleCode, 'notif.raceCancelledNoField.title');
   assert.equal(n.metadata.messageCode, 'notif.raceCancelledNoField.message');

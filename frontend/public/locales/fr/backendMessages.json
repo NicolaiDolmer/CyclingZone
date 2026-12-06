@@ -719,7 +719,7 @@
     },
     "raceCancelledNoField": {
       "title": "Course annulée",
-      "message": "{race} a été annulée : aucune équipe n'avait assez de coureurs aptes au départ. Tes coureurs s'entraînent normalement à la place."
+      "message": "{race} a été annulée : aucune équipe n'a pu prendre le départ. Tes coureurs s'entraînent normalement à la place."
     },
     "autoBidStopped": {
       "title": "Ton enchère automatique s'est arrêtée",
