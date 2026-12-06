@@ -319,9 +319,11 @@ export async function prepareSelectionChange({ supabase, race, teamId, teamDivis
   }
   // #9231 (dirigent 6/12): en rytter hvis træningsdag på en af løbets datoer allerede er gjort
   // op, kan ikke sættes ind. Kun nye ryttere: en der allerede står i truppen, tages ud ved start.
+  // Kun færdige afregninger (finalOnly, som ved start): en dag, der venter på afstemning af en
+  // løbsplads, tager stadig imod belastningen, og fejlteksten ("already trained") er kun sand her.
   const currentIds = new Set(rejoining ? [] : (ctx.selection?.rider_ids ?? []));
   const addedIds = riderIds.filter((id) => !currentIds.has(id));
-  const settledAdds = addedIds.length ? await loadSettledRiderIds({ supabase, raceId: race.id, riderIds: addedIds }) : new Set();
+  const settledAdds = addedIds.length ? await loadSettledRiderIds({ supabase, raceId: race.id, riderIds: addedIds, finalOnly: true }) : new Set();
   if (settledAdds.size) {
     return { ok: false, status: 409, error: SELECTION_DATE_SETTLED_ERROR, settled_rider_ids: addedIds.filter((id) => settledAdds.has(id)) };
   }

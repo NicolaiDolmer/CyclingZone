@@ -196,16 +196,21 @@ test("#9231 loadRaceSettledRiderIds finalOnly: kun en færdig afregning lukker e
   assert.deepEqual([...await loadRaceSettledRiderIds({ supabase: sb, raceId: "r", riderIds: ["f", "n"], finalOnly: true })], ["f"]);
 });
 
-test("#9231 loadSettledRidersByDate: kun datoer til og med i dag, pagineret, pr. dato", async () => {
-  let asked = null;
-  const fetchAll = async (build) => { asked = build(); return [
-    { rider_id: "a", tick_date: "2026-12-05" }, { rider_id: "b", tick_date: "2026-12-06" }, { rider_id: "a", tick_date: "2026-12-06" },
-  ]; };
-  const filters = {};
-  const sb = { from: () => { const q = { select: () => q, in: (c, v) => { filters[c] = v; return q; }, order: () => q }; return q; } };
-  const byDate = await loadSettledRidersByDate({ supabase: sb, dates: ["2026-12-05", "2026-12-06", "2026-12-07", "2026-12-06"], today: "2026-12-06", fetchAll });
-  assert.ok(asked);
-  assert.deepEqual(filters.tick_date, ["2026-12-05", "2026-12-06"], "en fremtidig dato kan ikke være afregnet");
+test("#9231 loadSettledRidersByDate: kun datoer til og med i dag, én keyset-læsning pr. dato", async () => {
+  const rowsByDate = { "2026-12-05": [{ rider_id: "a" }], "2026-12-06": [{ rider_id: "a" }, { rider_id: "b" }] };
+  const asked = [];
+  const sb = { from: () => { const f = {}; const q = { select: () => q, eq: (c, v) => { f[c] = v; return q; }, gt: (c, v) => { f.gt = [c, v]; return q; }, order: (c) => { f.order = c; return q; }, f }; return q; } };
+  const fetchAll = async (build, opts) => {
+    assert.equal(opts.keyColumn, "rider_id");
+    const first = build(null);
+    assert.equal(first.f.order, "rider_id");
+    assert.equal(first.f.gt, undefined, "første side har ingen markør");
+    assert.deepEqual(build("a").f.gt, ["rider_id", "a"], "næste side starter efter sidste rytter");
+    asked.push(first.f.tick_date);
+    return rowsByDate[first.f.tick_date] ?? [];
+  };
+  const byDate = await loadSettledRidersByDate({ supabase: sb, dates: ["2026-12-06", "2026-12-05", "2026-12-07", "2026-12-06"], today: "2026-12-06", fetchAll });
+  assert.deepEqual(asked, ["2026-12-05", "2026-12-06"], "en fremtidig dato kan ikke være afregnet, og hver dato læses én gang");
   assert.deepEqual([...settledRidersOnDates(byDate, ["2026-12-06"])].sort(), ["a", "b"]);
   assert.deepEqual([...settledRidersOnDates(byDate, ["2026-12-07"])], []);
   let called = false;

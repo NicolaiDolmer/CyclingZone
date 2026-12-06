@@ -75,7 +75,9 @@ function makeSupabase(canned, racesRowRef) {
         return u;
       },
       delete() {
-        const d = { eq() { return d; }, in() { return d; }, then(res) { return Promise.resolve({ error: null }).then(res); } };
+        const w = { table, op: "delete", filters: {} };
+        writes.push(w);
+        const d = { eq(c, v) { w.filters[c] = v; return d; }, in(c, v) { w.filters[c] = v; return d; }, then(res) { return Promise.resolve({ error: null }).then(res); } };
         return d;
       },
       then(resolve, reject) { return Promise.resolve({ data: rows, error: null }).then(resolve, reject); },
@@ -287,7 +289,7 @@ test("#4147 markering tilbage på et allerede completed løb (crash mellem statu
 // ── #9231 (ejer 6/12): en etape køres aldrig, efter at dens træningsdato er afregnet ──
 // Prod 5/12: et junior-etapeløb fik sit felt for sent; én startende havde allerede en
 // færdig afregning for etapens dato, og træthedstrinnet fejlede hvert femte minut.
-async function freshStage({ stageIndex, settlements }) {
+async function freshStage({ stageIndex, settlements, entrants = ENTRANTS }) {
   const racesRow = {
     id: "race-1", season_id: "s1", name: "Junior GP", race_type: "stage_race",
     race_class: "ProSeries", stages: STAGES_2.length, stages_completed: stageIndex, status: "scheduled",
@@ -297,9 +299,9 @@ async function freshStage({ stageIndex, settlements }) {
     race_stage_schedule: [{ race_id: "race-1", stage_number: stageIndex + 1, game_day: 27, scheduled_at: "2026-12-04T14:20:00Z" }],
     training_condition_settlements: settlements,
     race_stage_profiles: STAGES_2,
-    race_entries: ENTRANTS.map((e) => ({ rider_id: e.rider_id, team_id: e.team_id })),
-    riders: ENTRANTS.map((e) => ({ id: e.rider_id, team_id: e.team_id, firstname: e.rider_id, lastname: "", is_u25: false, birthdate: "1995-01-01" })),
-    rider_derived_abilities: ENTRANTS.map((e) => ({ rider_id: e.rider_id, ...e.abilities })),
+    race_entries: entrants.map((e) => ({ rider_id: e.rider_id, team_id: e.team_id })),
+    riders: entrants.map((e) => ({ id: e.rider_id, team_id: e.team_id, firstname: e.rider_id, lastname: "", is_u25: false, birthdate: "1995-01-01" })),
+    rider_derived_abilities: entrants.map((e) => ({ rider_id: e.rider_id, ...e.abilities })),
     race_points: [],
     seasons: [{ id: "s1", number: 2, status: "active", race_days_completed: 9, race_days_total: 60 }],
   };
@@ -309,7 +311,7 @@ async function freshStage({ stageIndex, settlements }) {
     checkFinalizeResumable: async () => true,
     readFinalizeStateFn: async () => ({ finalize_state: null }),
     writeFinalizeStateFn: async () => true,
-    applyStageResult: async (_c, { resultRows }) => { calls.applyStageResult++; return { lockWon: true, rowsImported: resultRows.length }; },
+    applyStageResult: async (_c, { resultRows }) => { calls.applyStageResult++; supabase.__writes.push({ op: "apply" }); return { lockWon: true, rowsImported: resultRows.length }; },
     ensureSeasonStandings: async () => {}, updateStandings: async () => {},
     recomputeRaceDays: async () => 12, processBoardWeekend: async () => ({}),
     applyFatigue: async () => { calls.fatigue++; },
@@ -333,6 +335,20 @@ test("#9231 etape 1: en udtaget med afregnet dato tages ud, gulvet afgør resten
   const run = f.supabase.__writes.find((w) => w.table === "race_simulation_runs");
   const starters = JSON.stringify(run?.rows ?? []);
   assert.ok(!starters.includes('"a1"'), "den afregnede rytter starter ikke");
+  // Hold A stiller ikke op og beholder sine rækker (frigives som "stillede ikke op", #6740).
+  assert.equal(f.supabase.__writes.filter((w) => w.table === "race_entries" && w.op === "delete").length, 0);
+});
+
+test("#9231 etape 1 (dommer M1): en afregnet rytter på et hold, der starter, slettes lige før skrivningen", async () => {
+  const entrants = [...ENTRANTS, entrant("b7", "B")];
+  const f = await freshStage({ stageIndex: 0, settlements: [{ rider_id: "b1", status: "complete" }], entrants });
+  const result = await f.run();
+  assert.notEqual(result.cancelled, true);
+  const ops = f.supabase.__writes.map((w) => (w.table === "race_entries" && w.op === "delete" ? "delete" : w.op));
+  const del = f.supabase.__writes.filter((w) => w.table === "race_entries" && w.op === "delete");
+  assert.equal(del.length, 1);
+  assert.deepEqual(del[0].filters, { race_id: "race-1", rider_id: ["b1"] });
+  assert.equal(ops.indexOf("delete") + 1, ops.indexOf("apply"), "sletningen sker lige før etapens skrivning");
 });
 
 test("#9231 etape 1: tømmes feltet af afregnede ryttere, aflyses løbet med den sande grund", async () => {
@@ -352,6 +368,15 @@ test("#9231 etape 1: afregnes en startende efter at feltet blev bygget, venter e
   assert.equal(err.benign, true);
   assert.equal(err.status, 409);
   assert.equal(f.calls.applyStageResult + f.calls.cancel.length + f.calls.hold.length, 0);
+});
+
+test("#9231 etape 1 (dommer M1): et forsøg, der venter, sletter intet, så næste forsøg ser det samme felt", async () => {
+  const entrants = [...ENTRANTS, entrant("b7", "B")];
+  const f = await freshStage({ stageIndex: 0, settlements: [{ rider_id: "a1", status: "complete" }, { rider_id: "b1", status: "complete" }], entrants });
+  const err = await f.run({ stageDateGuard: async () => ({ tickDate: "2026-12-04", settled: 1, missing: 0, closing: false, overdue: false }) }).catch((e) => e);
+  assert.equal(err.status, 409);
+  assert.equal(f.supabase.__writes.filter((w) => w.table === "race_entries" && w.op === "delete").length, 0);
+  assert.equal(f.supabase.__canned.race_entries.length, entrants.length, "hold A står stadig med sine rækker og får sin besked ved næste forsøg");
 });
 
 test("#9231 senere etape med afregnet dato: løbet holdes (ingen aflysning midt i løbet), intet skrives", async () => {

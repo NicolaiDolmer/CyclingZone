@@ -1982,17 +1982,16 @@ export async function loadEntrantsForRace({ supabase, race, stages = [], persist
   // er gjort færdig op, kan ikke starte: ledgeren tager aldrig imod hans belastning. Han tages
   // ud FØR redning og gulv, så assistenten kan fylde op med ryttere med åben dato, og gulvet
   // (#4295) afgør resten. Det er ikke en skade, så holdet får ingen skade-undtagelse.
-  if (allowAutofill && !race.finalize_state && !(Number(race.stages_completed) > 0) && (existingEntries.length || injuredEntries.length)) {
+  // Kun i hukommelsen (dommer M1): rækkerne bliver stående, til etape 1 skrives, så hvert
+  // forsøg ser det samme, og et hold, der ikke kan stille op, stadig får sin besked.
+  // Kalderen sletter de startende holds rækker lige før skrivningen.
+  if (allowAutofill && !(Number(race.stages_completed) > 0) && (existingEntries.length || injuredEntries.length)) {
     const settled = await loadSettledRiderIds({ supabase, raceId: race.id, riderIds: [...existingEntries, ...injuredEntries].map((row) => row.rider_id), finalOnly: true });
     if (settled.size) {
-      const removed = [...new Set([...existingEntries, ...injuredEntries].map((row) => row.rider_id).filter((id) => settled.has(id)))];
-      if (persist) {
-        // Ikke startet (tjekket ovenfor), så race_entries_inflight-vagten tillader sletningen.
-        const { error: settledPruneError } = await supabase.from("race_entries").delete().eq("race_id", race.id).in("rider_id", removed);
-        if (settledPruneError) throw new Error(`settled-date selection cleanup (#9231): ${settledPruneError.message}`);
-        onSettledRemoved?.(removed);
-      }
-      console.log(`[race ${race.id}] ${removed.length} udtaget rytter(e) taget ud: træningsdagen på løbets dato er allerede gjort op (#9231)`);
+      const removedRows = [...new Map([...existingEntries, ...injuredEntries]
+        .filter((row) => settled.has(row.rider_id)).map((row) => [row.rider_id, { rider_id: row.rider_id, team_id: row.team_id }])).values()];
+      if (persist) onSettledRemoved?.(removedRows);
+      console.log(`[race ${race.id}] ${removedRows.length} udtaget rytter(e) starter ikke: træningsdagen på løbets dato er allerede gjort op (#9231)`);
       existingEntries = existingEntries.filter((row) => !settled.has(row.rider_id));
       injuredEntries = injuredEntries.filter((row) => !settled.has(row.rider_id));
     }
@@ -2430,6 +2429,17 @@ export function notStartedTeams({ droppedTeamIds = [], selectedTeamIds = new Set
 
 // #6740: "dit hold stillede ikke op" — kaldes kun EFTER at etape 1's resultater er
 // committet. Fejl isoleres: en besked må aldrig vælte en afviklet etape.
+// #9231 (dommer M1): udtagne med afregnet dato på hold, der stiller op, slettes lige før
+// etape 1 skrives. Hold uden en startende beholder rækkerne (frigives som "stillede ikke op").
+export async function removeSettledStarterRows({ supabase, race, removedRows, entrants }) {
+  const startingTeams = new Set((entrants ?? []).map((e) => e.team_id));
+  const riderIds = [...new Set((removedRows ?? []).filter((row) => startingTeams.has(row.team_id)).map((row) => row.rider_id))];
+  if (!riderIds.length) return 0;
+  const { error } = await supabase.from("race_entries").delete().eq("race_id", race.id).in("rider_id", riderIds);
+  if (error) throw new Error(`settled-date selection cleanup (#9231): ${error.message}`);
+  return riderIds.length;
+}
+
 async function sendDidNotStartNotices({ supabase, race, teamIds }) {
   if (!teamIds?.length) return;
   // #6740 (Friis 17/10): frigiv rytterne FØR beskeden — ellers står de bundet løbet ud
@@ -3777,7 +3787,7 @@ export async function simulateStageByIndex({
   let timelines = [];
   let applied = { rowsImported: 0 };
   const droppedAtStart = []; // #6740
-  const settledRemovedAtStart = []; // #9231: udtagne taget ud, fordi deres dato allerede var gjort op
+  const settledRemovedAtStart = []; // #9231: {rider_id, team_id} for udtagne, hvis dato allerede var gjort op
   // #4418: start-felt-ryttere der ikke kunne stille til start paa DENNE etape fordi
   // de var skadet. Samles ved frysningen nedenfor, skrives efter persistIncidents.
   let injuryWithdrawals = [];
@@ -4041,6 +4051,12 @@ export async function simulateStageByIndex({
     if (stepDone("write")) {
       __markPhase("write-resumed");
     } else {
+      // #9231 (dommer M1): udtagne med afregnet dato på et hold, der starter, slettes først nu,
+      // lige før etape 1 skrives (efter skrivningen tillader race_entries-vagten det ikke).
+      // Et hold, der ikke kan stille op, beholder sine rækker og frigives som "stillede ikke op".
+      if (stageIndex === 0 && persistEntries && settledRemovedAtStart.length) {
+        await removeSettledStarterRows({ supabase, race, removedRows: settledRemovedAtStart, entrants });
+      }
       ({ lockWon, rowsImported } = await applyStageResult(supabase, {
         raceId: race.id,
         stageIndex,

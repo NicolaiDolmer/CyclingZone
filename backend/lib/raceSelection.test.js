@@ -1142,14 +1142,14 @@ test("#9231 prepareSelectionChange: en tilføjet rytter med afregnet dato afvise
     race_stage_schedule: [{ race_id: "race1", stage_number: 1, game_day: 3, scheduled_at: "2026-10-29T13:00:00Z" }] };
   const race = { id: "race1", status: "scheduled", stages_completed: 0, league_division_id: "d1", race_class: "Class2", season_id: ACTIVE_SEASON_ID };
   const asked = [];
-  const loadSettledRiderIds = async ({ raceId, riderIds }) => { asked.push({ raceId, riderIds }); return new Set(riderIds.filter((id) => id === "closed" || id === "kept")); };
+  const loadSettledRiderIds = async ({ raceId, riderIds, finalOnly }) => { asked.push({ raceId, riderIds, finalOnly }); return new Set(riderIds.filter((id) => id === "closed" || id === "kept")); };
   const base = { supabase: makeSelectionSupabase(state), race, teamId: "t1", teamDivisionId: "d1", now: TEST_NOW_6959, loadSettledRiderIds };
   const rejected = await prepareSelectionChange({ ...base, body: { rider_ids: ["kept", "closed"], captain_id: "kept" } });
   assert.equal(rejected.ok, false);
   assert.equal(rejected.status, 409);
   assert.equal(rejected.error, "selection_rider_date_settled");
   assert.deepEqual(rejected.settled_rider_ids, ["closed"]);
-  assert.deepEqual(asked[0], { raceId: "race1", riderIds: ["closed"] }, "kun de nye ryttere tjekkes");
+  assert.deepEqual(asked[0], { raceId: "race1", riderIds: ["closed"], finalOnly: true }, "kun de nye ryttere tjekkes, og kun færdige afregninger afviser");
   const kept = await prepareSelectionChange({ ...base, body: { rider_ids: ["kept", "fresh"], captain_id: "kept" } });
   assert.notEqual(kept.error, "selection_rider_date_settled");
 });

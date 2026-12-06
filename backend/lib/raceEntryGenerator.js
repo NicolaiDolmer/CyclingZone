@@ -443,7 +443,7 @@ export async function runRaceEntryGenerator({
   // #5645 (Y4): `squad` med — løbets trup afgør hvilken pulje og hvilke ryttere der
   // gælder (se poolKeyFor/ridersFor nedenfor). Manglende felt = senior.
   const { data: races, error: raceErr } = await supabase
-    .from("races").select("id, name, race_class, league_division_id, stages_completed, squad").eq("season_id", seasonId);
+    .from("races").select("id, name, race_class, league_division_id, stages_completed, squad, status").eq("season_id", seasonId);
   if (raceErr) throw new Error(`races: ${raceErr.message}`);
   if (!races || !races.length) return { dryRun, races: 0, teams: 0, teams_written: 0, generated: 0, skipped: 0, inserted: 0, mode };
   const raceIds = races.map((r) => r.id);
@@ -503,10 +503,15 @@ export async function runRaceEntryGenerator({
   const trainNowLockedByRace = new Map([...raceDatesByRace].map(([raceId, dates]) =>
     [raceId, lockedRidersOnDates(trainNowLockedByDate, dates)]));
   // #9231 (dirigent 6/12): en rytter afregnet paa en af loebets datoer har faaet sin dag gjort
-  // op uden loebet og kan aldrig udtages til det. Kun datoer til og med i dag kan vaere afregnet.
-  const settledByDate = await loadSettledRidersByDate({
-    supabase, dates: [...raceDatesByRace.values()].flat(), today: todayStr,
-  });
+  // op uden loebet og kan aldrig udtages til det. Kun datoer til og med i dag kan vaere afregnet,
+  // og kun loeb, sweepen kan fylde (ikke startet og ikke afsluttet; en aflysning er ogsaa completed), skal laese dem.
+  // Normalt er der ingen: et kommende loeb har datoer efter i dag, og dagens dato afregnes foerst
+  // kl. 02 dagen efter. Kun et forsinket loeb rammer reglen, saa sweepen laeser sjaeldent noget.
+  const fillableDates = [...raceDatesByRace].filter(([raceId]) => {
+    const race = raceById.get(raceId);
+    return race && !startedRaceIds.has(raceId) && race.status !== "completed";
+  }).flatMap(([, dates]) => dates);
+  const settledByDate = await loadSettledRidersByDate({ supabase, dates: fillableDates, today: todayStr });
   const excludedByRace = new Map([...raceDatesByRace].map(([raceId, dates]) => [raceId,
     new Set([...(trainNowLockedByRace.get(raceId) ?? []), ...settledRidersOnDates(settledByDate, dates)])]));
   // Holdenes nuvaerende raekker i de loeb hvor nogen traenede (kun dem; normalt ingen).

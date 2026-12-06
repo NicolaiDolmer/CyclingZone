@@ -25,7 +25,7 @@ import { captureException } from "./sentry.js";
 import { notifyRaceCancelled, normalizeCancelOutcome, CANCEL_OUTCOME_ALREADY } from "./raceCancellation.js";
 import { invalidateNamespace } from "./responseCache.js";
 import { RACE_AVAILABILITY_NOTIFICATION_TYPE } from "./raceAvailabilityNotifications.js";
-import { fetchAllRows } from "./supabasePagination.js";
+import { fetchAllRowsKeyset } from "./supabasePagination.js";
 
 export const RACE_CANCEL_REASON_MISSED_DATE = "missed_date";
 export const SETTLED_DATE_HOLD_REASON = "stage_date_settled";
@@ -123,17 +123,25 @@ export async function loadRaceSettledRiderIds({ supabase, raceId, riderIds, fina
  * (generator-sweepen). Map<dato, Set<rytter>> for datoerne, alle ryttere. Kun datoer til og
  * med i dag kan være afregnet; senere datoer læses ikke. Fail-closed: en læsefejl kaster.
  */
-export async function loadSettledRidersByDate({ supabase, dates, today = copenhagenDateString(new Date()), fetchAll = fetchAllRows }) {
-  const open = [...new Set((dates ?? []).filter((date) => date && date <= today))];
+export async function loadSettledRidersByDate({ supabase, dates, today = copenhagenDateString(new Date()), fetchAll = fetchAllRowsKeyset }) {
+  const open = [...new Set((dates ?? []).filter((date) => date && date <= today))].sort();
   const byDate = new Map();
-  if (!open.length) return byDate;
-  // Én række pr. rytter og dato: mange ryttere afregnes samme dag, så der pagineres.
-  const rows = await fetchAll(() => supabase.from("training_condition_settlements")
-    .select("rider_id, tick_date").in("tick_date", open).order("tick_date").order("rider_id").order("season_id"));
-  for (const row of rows ?? []) {
-    if (!row?.rider_id || !row?.tick_date) continue;
-    if (!byDate.has(row.tick_date)) byDate.set(row.tick_date, new Set());
-    byDate.get(row.tick_date).add(row.rider_id);
+  // Én dato ad gangen med keyset på rider_id (PK'ens første kolonne): tabellen har intet
+  // indeks på tick_date, og offset-paginering ville scanne forfra pr. side (#4010).
+  // En rytter med rækker i to sæsoner samme dato kan springes over ved en sidegrænse,
+  // men vi samler kun rytter-id'er, så han er allerede med.
+  for (const date of open) {
+    const rows = await fetchAll((after) => {
+      let query = supabase.from("training_condition_settlements")
+        .select("rider_id, tick_date").eq("tick_date", date).order("rider_id");
+      if (after != null) query = query.gt("rider_id", after);
+      return query;
+    }, { keyColumn: "rider_id" });
+    for (const row of rows ?? []) {
+      if (!row?.rider_id) continue;
+      if (!byDate.has(date)) byDate.set(date, new Set());
+      byDate.get(date).add(row.rider_id);
+    }
   }
   return byDate;
 }
