@@ -125,6 +125,7 @@
   },
   "rideInCaptainWarning": "He eases off in the finale and can lose time in the overall.",
   "hero": {
+    "lockWarning": "No saved plan and no captain",
     "assistant": "{count, plural, one {# rider rides the assistant's plan} other {# riders ride the assistant's plan}}"
   },
   "mobile": {

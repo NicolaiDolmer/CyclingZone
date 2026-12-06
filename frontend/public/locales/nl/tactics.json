@@ -125,6 +125,7 @@
   },
   "rideInCaptainWarning": "Hij laat het lopen in de finale en kan tijd verliezen in het klassement.",
   "hero": {
+    "lockWarning": "Geen opgeslagen plan en geen kopman",
     "assistant": "{count, plural, one {# renner rijdt het plan van de assistent} other {# renners rijden het plan van de assistent}}"
   },
   "mobile": {

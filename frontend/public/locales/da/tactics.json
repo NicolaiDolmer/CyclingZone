@@ -125,6 +125,7 @@
   },
   "rideInCaptainWarning": "Han kører roligt i finalen og kan miste tid i klassementet.",
   "hero": {
+    "lockWarning": "Ingen gemt plan og ingen kaptajn",
     "assistant": "{count, plural, one {# rytter kører assistentens plan} other {# ryttere kører assistentens plan}}"
   },
   "mobile": {
