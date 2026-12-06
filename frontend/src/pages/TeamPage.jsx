@@ -50,8 +50,9 @@ import ContractsTab from "../components/team/ContractsTab.tsx"; // #6855
 import { readSquadSort, writeSortParams, SQUAD_SORT_PARAM, SQUAD_DIR_PARAM } from "../components/team/contractsTabModel.ts"; // #6855
 import { useRiderReputation } from "../lib/useRiderReputation.ts";
 import { riderReputationBandKey, riderReputationProgress, riderReputationValue } from "../lib/riderReputationView.ts";
-import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, DataTable, Tabs, TabList, Tab, Segmented, HeroStats } from "../components/ui";
+import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented, HeroStats } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
+import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 
 // #9156: højst så længe venter Mit hold på auktion-/transferliste-opslagene før visning.
@@ -614,7 +615,7 @@ function OwnTransferListingBadge({ listing }) {
   );
 }
 
-function SquadTab({ riders, scouting, onSelectRider, ownAuctions, ownTransferListings, pendingReleases = {}, seasonYear, activeSeasonNumber, squadFilter, reputationOn }) {
+function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, ownTransferListings, pendingReleases = {}, seasonYear, activeSeasonNumber, squadFilter, reputationOn }) {
   const { t } = useTranslation("team");
   // #1131: fulde stat-navne som native tooltip på de forkortede kolonne-headers.
   const { t: tRider } = useTranslation("rider");
@@ -1033,10 +1034,15 @@ function SquadTab({ riders, scouting, onSelectRider, ownAuctions, ownTransferLis
            adfærd: mobil-fold (nation/alder/kontrakt ind i navnecellens
            underlinje), sticky navnekolonne, zone-tints og den nye `dense`-
            rækkehøjde rammer alle T2-tabeller på én gang, ikke kun holdsiden. */
-        <DataTable
+        /* #9074: samme tabel-motor-valg som rytterdatabasen (TanStack bag
+           tanstack_table_9074; slukket = den gamle DataTable, uændret).
+           Kun Trups rækker venter på motorvalget (højst FLAG_WAIT_CAP_MS uden
+           husket svar); siden, de andre faner og værktøjslinjen tegnes straks. */
+        <EngineDataTable
+          engine={tableEngine}
           label={t("tabs.squad", { count: displayRiders.length })}
           columns={columns}
-          rows={displayRiders}
+          rows={tableEngine.ready ? displayRiders : []}
           rowKey={(r) => r.id}
           mobileDefaults={mobileDefaults}
           dense
@@ -1050,7 +1056,9 @@ function SquadTab({ riders, scouting, onSelectRider, ownAuctions, ownTransferLis
           /* Trup har ryttere, men den valgte visning/filter er tom. #4628:
              tomtilstanden swapper <tbody> i stedet for hele kortet, så
              filter-kontrollerne i toolbaren stadig kan slås fra igen. */
-          empty={<EmptyState icon={<BikeIcon size={26} aria-hidden="true" />} title={t("squad.emptyView")} />}
+          empty={tableEngine.ready
+            ? <EmptyState icon={<BikeIcon size={26} aria-hidden="true" />} title={t("squad.emptyView")} />
+            : <SkeletonLines lines={4} />}
           count={t("squad.count", { count: displayRiders.length })}
         />
       )}
@@ -1086,6 +1094,9 @@ export function TeamPage() {
   const squadFilter = useSquadGroupFilter();
   const [selectedRider, setSelectedRider] = useState(null);
   const [loading, setLoading] = useState(true);
+  // #9074: motoren vælges samtidig med at data hentes (højst 800 ms, ellers den
+  // gamle tabel), så Trup aldrig skifter tabel, efter rytterne står på skærmen.
+  const tableEngine = useTanstackTableEngine();
   const [ddActive, setDdActive] = useState(false);
   // #5748: rytteren "Move squad"-dialogen er åben for (null = lukket).
   const [moveSquadRider, setMoveSquadRider] = useState(null);
@@ -1384,7 +1395,7 @@ export function TeamPage() {
       </Tabs>
 
       {activeTab === "squad" && (
-        <SquadTab riders={riders} scouting={scouting} onSelectRider={setSelectedRider} ownAuctions={ownAuctions} ownTransferListings={ownTransferListings} pendingReleases={pendingReleases} seasonYear={seasonYear} activeSeasonNumber={activeSeasonNumber}
+        <SquadTab tableEngine={tableEngine} riders={riders} scouting={scouting} onSelectRider={setSelectedRider} ownAuctions={ownAuctions} ownTransferListings={ownTransferListings} pendingReleases={pendingReleases} seasonYear={seasonYear} activeSeasonNumber={activeSeasonNumber}
           squadFilter={squadFilter} reputationOn={reputationOn} />
       )}
       {activeTab === "contracts" && (

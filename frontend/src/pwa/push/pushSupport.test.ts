@@ -3,14 +3,24 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  INBOX_CARD_MAX_DISMISSALS,
+  INBOX_CARD_PAUSE_MS,
+  INBOX_CARD_STORAGE_KEY,
   OFFER_STORAGE_KEY,
   endsToday,
+  logOfferedIfMounted,
+  optInOutcome,
+  pushPlatform,
   pushSupportState,
+  readInboxCardState,
   readOfferState,
   sameServerKey,
   shouldOfferAfterBid,
+  shouldShowInboxCard,
   urlBase64ToUint8Array,
+  writeInboxCardDismissed,
   writeOfferAnswered,
+  type InboxCardContext,
   type OfferContext,
   type PushEnv,
 } from "./pushSupport.ts";
@@ -103,4 +113,111 @@ test("browserens tilladelses-dialog kaldes kun fra en knap, aldrig ved indlaesni
   const card = readFileSync(new URL("./PushNotificationsCard.tsx", import.meta.url), "utf8");
   const effect = card.slice(card.indexOf("useEffect("), card.indexOf("}, []);"));
   assert.doesNotMatch(effect, /enablePushOnThisDevice/);
+});
+
+// ── #8784 · maaling af push-tragten ──────────────────────────────────────────
+
+test("pushPlatform: iOS vinder, Android genkendes, resten er desktop", () => {
+  assert.equal(pushPlatform("Mozilla/5.0 (Linux; Android 14; Pixel 8)", false), "android");
+  assert.equal(pushPlatform("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", true), "ios");
+  assert.equal(pushPlatform("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", false), "desktop");
+});
+
+test("optInOutcome skiller browserens luk fra blokering", () => {
+  assert.equal(optInOutcome("ok", "granted"), "accepted");
+  assert.equal(optInOutcome("denied", "default"), "browser_dismissed");
+  assert.equal(optInOutcome("denied", "denied"), "browser_blocked");
+  assert.equal(optInOutcome("unsupported", "default"), "unsupported");
+  assert.equal(optInOutcome("error", "granted"), "error");
+});
+
+test("logOfferedIfMounted: offered taelles kun, naar banneret blev monteret", async () => {
+  let logged = 0;
+  assert.equal(await logOfferedIfMounted(async () => true, () => { logged += 1; }), true);
+  assert.equal(logged, 1);
+  assert.equal(await logOfferedIfMounted(async () => false, () => { logged += 1; }), false);
+  assert.equal(logged, 1, "et banner der allerede staar maa ikke give et ekstra offered");
+});
+
+test("push-events staar i KNOWN_EVENTS og fyres kun fra pushTelemetry.ts", () => {
+  const known = readFileSync(new URL("../../lib/logEvent.js", import.meta.url), "utf8");
+  const telemetry = readFileSync(new URL("./pushTelemetry.ts", import.meta.url), "utf8");
+  for (const name of ["push_optin_offered", "push_optin_shown", "push_optin_answered", "push_settings_viewed", "push_turned_off"]) {
+    assert.ok(known.includes(`"${name}"`), `${name} mangler i KNOWN_EVENTS`);
+    assert.ok(telemetry.includes(`logEvent("${name}"`), `${name} fyres ikke fra pushTelemetry.ts`);
+  }
+  assert.ok(!/endpoint|p256dh|auth:/.test(telemetry.replace(/^\s*\/\/.*$/gm, "")), "telemetrien maa aldrig baere abonnementets noegler");
+});
+
+// ── #8784 spor 10 A: indbakkekortet ──────────────────────────────────────────
+const CARD_NOW = Date.UTC(2026, 11, 5, 12);
+const card = (o: Partial<InboxCardContext> = {}): InboxCardContext => ({
+  now: CARD_NOW,
+  support: "ok",
+  permission: "default",
+  card: { dismissals: 0, lastDismissedAt: null },
+  subscribed: false,
+  ...o,
+});
+
+function memStorage(): Storage {
+  const m = new Map<string, string>();
+  return {
+    get length() { return m.size; },
+    clear: () => m.clear(),
+    getItem: (k: string) => (m.has(k) ? m.get(k)! : null),
+    key: (i: number) => [...m.keys()][i] ?? null,
+    removeItem: (k: string) => void m.delete(k),
+    setItem: (k: string, v: string) => void m.set(k, String(v)),
+  };
+}
+
+test("indbakkekortet: vises for en spiller, der kan faa push og ikke er spurgt", () => {
+  assert.equal(shouldShowInboxCard(card()), true);
+});
+
+test("indbakkekortet: aldrig naar push er slaaet til, blokeret, besvaret i browseren eller ikke virker", () => {
+  assert.equal(shouldShowInboxCard(card({ subscribed: true })), false);
+  assert.equal(shouldShowInboxCard(card({ support: "denied", permission: "denied" })), false);
+  assert.equal(shouldShowInboxCard(card({ permission: "granted" })), false);
+  assert.equal(shouldShowInboxCard(card({ support: "ios-install" })), false);
+  assert.equal(shouldShowInboxCard(card({ support: "unsupported" })), false);
+});
+
+test("indbakkekortet: 'Ikke nu' giver 14 dages pause", () => {
+  const just = card({ card: { dismissals: 1, lastDismissedAt: CARD_NOW - 1000 } });
+  assert.equal(shouldShowInboxCard(just), false);
+  const almost = card({ card: { dismissals: 1, lastDismissedAt: CARD_NOW - INBOX_CARD_PAUSE_MS + 1 } });
+  assert.equal(shouldShowInboxCard(almost), false);
+  const after = card({ card: { dismissals: 1, lastDismissedAt: CARD_NOW - INBOX_CARD_PAUSE_MS } });
+  assert.equal(shouldShowInboxCard(after), true);
+});
+
+test("indbakkekortet: efter 3 gange 'Ikke nu' spoerger det ikke mere", () => {
+  const long = CARD_NOW - 10 * INBOX_CARD_PAUSE_MS;
+  assert.equal(shouldShowInboxCard(card({ card: { dismissals: INBOX_CARD_MAX_DISMISSALS - 1, lastDismissedAt: long } })), true);
+  assert.equal(shouldShowInboxCard(card({ card: { dismissals: INBOX_CARD_MAX_DISMISSALS, lastDismissedAt: long } })), false);
+});
+
+test("indbakkekortet: storage taeller op og taaler skrald og blokeret storage", () => {
+  const s = memStorage();
+  assert.deepEqual(readInboxCardState(s), { dismissals: 0, lastDismissedAt: null });
+  writeInboxCardDismissed(s, 1000);
+  writeInboxCardDismissed(s, 2000);
+  assert.deepEqual(readInboxCardState(s), { dismissals: 2, lastDismissedAt: 2000 });
+  s.setItem(INBOX_CARD_STORAGE_KEY, "{ikke json");
+  assert.deepEqual(readInboxCardState(s), { dismissals: 0, lastDismissedAt: null });
+  assert.deepEqual(readInboxCardState(null), { dismissals: 0, lastDismissedAt: null });
+  writeInboxCardDismissed(null, CARD_NOW);
+});
+
+test("indbakkekortet: sidder i indbakken og bruger sin egen tekst og maaling", () => {
+  const page = readFileSync(new URL("../../pages/NotificationsPage.jsx", import.meta.url), "utf8");
+  assert.match(page, /<PushInboxCard \/>/);
+  const comp = readFileSync(new URL("./PushInboxCard.tsx", import.meta.url), "utf8");
+  assert.match(comp, /push\.inboxCard\.title/);
+  assert.match(comp, /push\.inboxCard\.body/);
+  assert.match(comp, /logPushOptInShown\("inbox"\)/);
+  assert.match(comp, /logPushOptInAnswered\("inbox", "not_now"\)/);
+  assert.match(comp, /variant="primary"/);
 });

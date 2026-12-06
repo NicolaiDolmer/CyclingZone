@@ -3,7 +3,7 @@
 // Al beslutning er i shouldOfferAfterBid (pushSupport.ts). Kun ved et ja
 // hentes config fra serveren og UI'et (lazy chunk). Fail-closed: en fejl her
 // maa aldrig paavirke selve buddet, der allerede er gennemfoert.
-import { pushSupportState, readOfferState, readPushEnv, shouldOfferAfterBid, writeOfferAnswered } from "./pushSupport.ts";
+import { logOfferedIfMounted, pushSupportState, readOfferState, readPushEnv, shouldOfferAfterBid, writeOfferAnswered } from "./pushSupport.ts";
 
 function safeStorage(): Storage | null {
   try {
@@ -30,8 +30,15 @@ export async function offerPushAfterBid(auctionEnd: string | null | undefined): 
     const [config, sub] = await Promise.all([fetchPushConfig(), getDeviceSubscription()]);
     if (!config?.enabled || !config.publicKey) return;
     if (!shouldOfferAfterBid({ ...base, subscribed: Boolean(sub) })) return;
-    const { mountPushOptInOffer } = await import("./PushOptInOffer.tsx");
-    await mountPushOptInOffer(config.publicKey, () => writeOfferAnswered(storage));
+    const publicKey = config.publicKey;
+    const [{ mountPushOptInOffer }, { logPushOptInOffered }] = await Promise.all([
+      import("./PushOptInOffer.tsx"),
+      import("./pushTelemetry.ts"),
+    ]);
+    await logOfferedIfMounted(
+      () => mountPushOptInOffer(publicKey, () => writeOfferAnswered(storage)),
+      () => logPushOptInOffered("auction_bid"),
+    );
   } catch {
     // Tilbuddet er en bonus; buddet er allerede gennemfoert.
   }

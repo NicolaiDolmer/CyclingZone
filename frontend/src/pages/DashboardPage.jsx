@@ -57,6 +57,7 @@ import DevTransitionCard from "../components/DevTransitionCard";
 import MaidenWinMomentCard from "../components/MaidenWinMomentCard";
 import { isFirstRaceMoment } from "../lib/firstRaceMoment.js";
 import { pickUpcomingRaces, filterTeamUpcomingRaces } from "../lib/upcomingRaces.ts";
+import { useLockWarnings7866 } from "../hooks/useLockWarnings7866.ts"; // #7866
 import RiderLink from "../components/RiderLink";
 import RaceLink from "../components/RaceLink";
 import { recentResultStage } from "../lib/recentResultLink.js";
@@ -222,6 +223,7 @@ export default function DashboardPage() {
   useRealtimeRefetch("dashboard-live", REALTIME_TABLES, dashboard.refreshLive, { onEvent: dashboard.refreshComebackOnEvent });
   // #6569: paa topniveau (foer early-return) saa stribens fetch starter naar team er kendt.
   const todayStages = withoutPausedUpcoming(useTodayStagesData(), Boolean(racePause)); // #6970
+  const lockWarnings = useLockWarnings7866(todayStages.cards, nowMs); // #7866
   const surveyInvite = useSurveyInviteData();
   // #8019: bestyrelsen hentes for sig selv og holder ikke siden tilbage. Kun i
   // saesonstart-vinduet venter vi paa den inden for samme budget, fordi guiden
@@ -766,6 +768,8 @@ export default function DashboardPage() {
                 squadSelectionMissingRace={squadSelectionMissingRace}
                 notTrainedToday={notTrainedToday}
                 boardPlanMissing={boardPlanMissing}
+                lockWarnings={lockWarnings}
+                nowMs={nowMs}
               />
             </div>
           )}

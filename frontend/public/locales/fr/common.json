@@ -201,7 +201,7 @@
   "networkError": "Impossible de joindre le serveur pour le moment. Vérifie ta connexion et réessaie.",
   "push": {
     "title": "Notifications push",
-    "subtitle": "Je ne t'envoie un message que quand ça compte. Jamais entre 22:00 et 08:00, et 6 par jour au maximum.",
+    "subtitle": "Par exemple quand on surenchérit sur toi à la fin d’une enchère ou quand tu reçois une offre de transfert. Rien entre 22:00 et 08:00, 6 par jour au maximum.",
     "enable": "Activer le push",
     "disable": "Désactiver sur cet appareil",
     "statusOn": "Activé sur cet appareil",
@@ -223,6 +223,10 @@
       "accept": "Oui, préviens-moi",
       "later": "Pas maintenant",
       "done": "C'est fait. Tu peux le changer à tout moment dans Profil, Notifications."
+    },
+    "inboxCard": {
+      "title": "Sois prévenu quand on surenchérit sur toi",
+      "body": "Je te préviens si quelqu’un surenchérit sur toi dans la dernière minute d’une enchère ou t’envoie une offre de transfert. Rien entre 22:00 et 08:00."
     }
   },
   "teamSetup": {

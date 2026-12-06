@@ -43,7 +43,7 @@ import { PROGRAM_SLOTS, programName, programTagline, type CatalogProgram, type P
 import {
   availableKinds, PROGRAM_VIEW_STORE, buildLibrary, catalogWeekDays, copyCandidates, copyDayTargets,
   parseSubjectKey, programKeyOf, rememberedKind, riderPlan, riderWeekDays, subjectKey, weekCells, weekdayLong,
-  weekPlacement, weekPlacementFromForecast, followAgainTarget, dropDrafts,
+  weekPlacement, weekPlacementFromForecast, followAgainTarget, dropDrafts, isLockedPass, dayHasLockedPass, takenSessions,
   type Kind, type Library, type R5Group, type R5Rider, type Subject, type WeekCell,
   type RotationPlan, type RotationWrite, type RotationDrafts, type WeekBlock, type WeekBlockDrafts, type WeekCellWrite,
 } from "./programR5Model.ts";
@@ -253,6 +253,12 @@ export default function ProgramWeekV2({
     days: gridDays, draft: sessionDraft, weekdays, todayWeekday, raceToday, pendingToday, lockedToday, placements,
     pendingNonStarterSessions: riderForecast?.pendingNonStarterSessions, // #8678: som ProgramR5
   });
+  // #7947 (ejer 5/12, ugeblokke mockup A): laasen og det loebene tog vises i selve ugegitteret.
+  // Samme kilder som feltprioriteten (WeekBlockEditor): dagens laas og placeringens/loebenes felter.
+  const blockMarks: Record<string, DayBlockMarks> = weekPriority ? Object.fromEntries(weekdays.map((weekday) => [weekday, {
+    lockSlot: gridDays?.[weekday]?.lockSlot ?? null,
+    taken: takenSessions(gridDays, sessionDraft, weekday, placements[weekday]?.taken ?? racesFor(weekday)),
+  }])) : {};
   const tonight = (subject?.kind === "rider"
     ? forecast?.riders?.[subject.id] ?? null
     : groupForecastEntry(forecast?.riders, memberIds)) as ForecastEntry | null;
@@ -641,6 +647,7 @@ export default function ProgramWeekV2({
   const week = subject && !isRotation ? (
     <WeekV2
       cells={cells}
+      blockMarks={blockMarks}
       weekdays={weekdays}
       todayWeekday={todayWeekday}
       todayLocked={todayLocked}
@@ -787,13 +794,16 @@ export default function ProgramWeekV2({
 
 // --- Ugen: 7 dage, hvert pas med sin indsats paa linjen under ------------------------------
 
+type DayBlockMarks = { lockSlot: number | null; taken: string[] };
+
 function WeekV2({
-  cells, weekdays, todayWeekday, todayLocked, raceCount, editable, mobile, sessionOrder, sessionLabel, dayName,
+  cells, blockMarks = {}, weekdays, todayWeekday, todayLocked, raceCount, editable, mobile, sessionOrder, sessionLabel, dayName,
   effortLevels, effortFor, effortDirty, tonight, dayRef, onEdit, onCopyDay, openDays, onToggleDay,
 }: {
   openDays: ReadonlySet<string>;
   onToggleDay: (weekday: string) => void;
   cells: WeekCell[][];
+  blockMarks?: Record<string, DayBlockMarks>;
   weekdays: readonly string[];
   todayWeekday: string;
   todayLocked: boolean;
@@ -861,7 +871,14 @@ function WeekV2({
                       {raceCount > 0 && <span className="font-data tabular-nums">· {tR5("programR5.races", { n: raceCount })}</span>}
                     </span>
                   )}
-                  {!open && <span className="block truncate text-2xs text-cz-2" data-testid="program-w1-day-summary">{summary(dayIndex)}</span>}
+                  {!open && (
+                    <span className="flex min-w-0 items-center gap-1 text-2xs text-cz-2" data-testid="program-w1-day-summary">
+                      {dayHasLockedPass(cells[dayIndex] ?? [], blockMarks[weekday]?.lockSlot ?? null) && (
+                        <LockIcon size={10} className="shrink-0" role="img" aria-label={tR5("programW1.lockedPass")} data-testid="program-w1-summary-lock" />
+                      )}
+                      <span className="min-w-0 truncate">{summary(dayIndex)}</span>
+                    </span>
+                  )}
                 </span>
               </button>
               {editable && open && (
@@ -883,6 +900,8 @@ function WeekV2({
                   key={slot}
                   cell={cells[dayIndex][slot]}
                   slot={slot}
+                  lockedPass={isLockedPass(cells[dayIndex][slot], slot, blockMarks[weekday]?.lockSlot ?? null)}
+                  takenByRace={slot === cells[dayIndex].findIndex((c) => c.kind === "race") ? blockMarks[weekday]?.taken ?? [] : []}
                   dayName={dayName(weekday)}
                   editable={editable && !locked}
                   mobile={mobile}
@@ -910,10 +929,12 @@ function WeekV2({
 }
 
 function PassV2({
-  cell, slot, dayName, editable, mobile, sessionOrder, sessionLabel, effortLevels, effort, effortDirty, onSession, onEffort,
+  cell, slot, lockedPass = false, takenByRace = [], dayName, editable, mobile, sessionOrder, sessionLabel, effortLevels, effort, effortDirty, onSession, onEffort,
 }: {
   cell: WeekCell;
   slot: number;
+  lockedPass?: boolean;
+  takenByRace?: readonly string[];
   dayName: string;
   editable: boolean;
   mobile: boolean;
@@ -931,6 +952,11 @@ function PassV2({
   const label = `${dayName} · ${raceDay}`;
   const row = `flex flex-col gap-1 px-2.5 py-2 ${slot > 0 ? "border-t border-cz-border" : ""}`;
   const head = <span className="text-2xs text-cz-3">{raceDay}</span>;
+  const lockMark = lockedPass ? (
+    <span className="inline-flex items-center gap-0.5 text-2xs text-cz-2" data-testid="program-w1-locked">
+      <LockIcon size={10} aria-hidden="true" className="shrink-0" />{tR5("programW1.lockedPass")}
+    </span>
+  ) : null;
 
   if (cell.kind === "race") {
     return (
@@ -940,6 +966,12 @@ function PassV2({
           <FlagIcon size={11} aria-hidden="true" className="shrink-0" />
           {tR5("programR5.race")}
         </span>
+        {takenByRace.length > 0 && (
+          <span className="flex flex-col text-2xs text-cz-2" data-testid="program-w1-taken">
+            <span>{tR5("programW1.takenByRace")} <s>{takenByRace.map(sessionLabel).join(", ")}</s></span>
+            <span>{tR5("programW1.notMadeUp")}</span>
+          </span>
+        )}
       </li>
     );
   }
@@ -973,7 +1005,7 @@ function PassV2({
   if (cell.kind === "ran") {
     return (
       <li className={row} title={t("settleAfterStage.ranTitle")}>
-        {head}
+        <span className="flex items-center gap-1.5">{head}{lockMark}</span>
         <span className="inline-flex min-h-11 items-center gap-1 text-xs text-cz-3 sm:min-h-9">
           <LockIcon size={10} aria-hidden="true" className="shrink-0" />{t("settleAfterStage.ran")}
         </span>
@@ -986,7 +1018,7 @@ function PassV2({
     : null;
   return (
     <li className={row} data-testid="program-w1-pass">
-      <span className="flex items-center gap-1.5">{head}{dot}</span>
+      <span className="flex items-center gap-1.5">{head}{lockMark}{dot}</span>
       {editable ? (
         <div className="relative min-w-0">
           <select value={session ?? ""} onChange={(e) => onSession(e.target.value)}

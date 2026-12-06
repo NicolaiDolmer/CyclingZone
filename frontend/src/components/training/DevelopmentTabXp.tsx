@@ -482,11 +482,12 @@ function PhoneList({ rows, open, toggle, columns, onChangeFocus }: { rows: DevRo
                 <Name row={row} short />
                 <span><Rating value={row.rating} /></span>
                 <span className={`text-[13px] font-semibold text-cz-1 ${NUM}`}>{xpAvgPerDay(row)}</span>
-                <button type="button" onClick={() => toggle(row.id)} aria-expanded={o} aria-label={t("developmentXp.openAbilities", { name: row.name })}
+                <button type="button" onClick={() => toggle(row.id)} aria-expanded={o}
                   className="flex min-h-11 items-start justify-between gap-1 text-start text-xs">
                   {row.next
                     ? <span className="min-w-0 leading-tight text-cz-1"><span className="block truncate">{tRider(`racePreview.derived.${row.next.key}`)}</span><XpOf xp={row.next.xp} price={row.next.price} size="text-3xs" className="block" /></span>
                     : <span className="text-cz-3">—</span>}
+                  <span className="sr-only">{t("developmentXp.openAbilities", { name: row.name })}</span>
                   {o ? <ChevronDownIcon size={13} aria-hidden="true" className="mt-0.5 shrink-0 text-cz-3" /> : <ChevronRightIcon size={13} aria-hidden="true" className="mt-0.5 shrink-0 text-cz-3" />}
                 </button>
               </div>

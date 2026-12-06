@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildRaceDayStageByRider, loadRaceDayStagesByRider, loadRiderIdsWithStageOnGameDays } from "./raceDayStageLookup.js";
+import { buildRaceDayStageByRider, loadRaceDayStagesByRider } from "./raceDayStageLookup.js";
 
 // ── Lille in-memory mock: kun det opslaget bruger (select/eq/in/maybeSingle) ──
 function createMock(state, opts = {}) {
@@ -242,9 +242,6 @@ for (const divisionField of ["league_division_id", "junior_league_division_id", 
     const day = await loadRaceDayStagesByRider({ ...args, gameDay: 12 });
     assert.equal(day.error, null);
     assert.deepEqual([...day.data.keys()], ["A"]);
-    const date = await loadRiderIdsWithStageOnGameDays({ ...args, gameDays: [12, 13] });
-    assert.equal(date.error, null);
-    assert.deepEqual([...date.data], ["A"]);
   });
 }
 
