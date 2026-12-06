@@ -30,7 +30,7 @@ import useStatsToggle from "../lib/useStatsToggle";
 import { logEvent } from "../lib/logEvent";
 import { computeBidRoom, holdsSeniorSeat } from "../lib/auctionBidRoom";
 
-import { BidRoomBlockNotice, BidDestinationHint } from "../components/AuctionBidRoomNotice";
+import { BidRoomBlockNotice } from "../components/AuctionBidRoomNotice";
 import {
   isOverbidEvent,
   shouldFlashPrice,
@@ -124,7 +124,7 @@ function getAuctionsTourSteps(t) {
 
 
 // ── Auction table row ─────────────────────────────────────────────────────────
-// #3066: BidRoomBlockNotice/BidDestinationHint flyttet til delt komponent
+// #3066: BidRoomBlockNotice flyttet til delt komponent
 // (components/AuctionBidRoomNotice.jsx) så rytterprofilens bud-panel kan bruge
 // nøjagtig samme forklaring — se filens header for hvorfor.
 
@@ -404,12 +404,6 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
           </button>
         </span>
       </div>
-      {canBid && !roomBlocked && bidRoom.destination && (auction.is_youth || bidRoom.destination === "academy") && (
-        // Følger byd-feltet: under 52rem står hintet i arket bag ···.
-        <div className="hidden @min-[52rem]/auctions:block">
-          <BidDestinationHint destination={bidRoom.destination} squad={bidRoom.academySquad} t={t} />
-        </div>
-      )}
       <BlockedNote id={bidBlock.reasonId} pulseKey={bidBlock.pulseKey} className="max-w-[320px] text-3xs">
         {bidBlock.reason}
       </BlockedNote>
@@ -566,9 +560,6 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
             <BidRoomBlockNotice reason={bidRoom.reason} squad={bidRoom.academySquad} max={bidRoom.academyMax} t={t} />
           ) : (
             <div className="flex flex-col gap-2">
-              {bidRoom.destination && (auction.is_youth || bidRoom.destination === "academy") && (
-                <BidDestinationHint destination={bidRoom.destination} squad={bidRoom.academySquad} t={t} />
-              )}
               <label className="flex flex-col gap-1 text-xs text-cz-2">
                 {t("auctions:sheet.newBid", { amount: formatNumber(minBid) })}
                 <AmountInput

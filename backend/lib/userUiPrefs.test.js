@@ -1,7 +1,7 @@
 // #7778 · Visningsvalg paa brugeren: allowlist, type-tjek og flet.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { UI_PREF_KEYS, isMissingUiPrefsTable, publicUiPrefs, readUiPrefs, sanitizeUiPrefsPatch, writeUiPrefs } from "./userUiPrefs.js";
+import { UI_PREF_KEYS, UI_PREF_STRING_MAX, isMissingUiPrefsTable, publicUiPrefs, readUiPrefs, sanitizeUiPrefsPatch, writeUiPrefs } from "./userUiPrefs.js";
 
 function fakeSupabase({ row = null, readError = null, writeError = null } = {}) {
   const calls = { upserts: [] };
@@ -22,8 +22,8 @@ function fakeSupabase({ row = null, readError = null, writeError = null } = {}) 
   };
 }
 
-test("allowlisten har ruten og intet andet", () => {
-  assert.deepEqual([...UI_PREF_KEYS], ["race_route_hidden"]);
+test("allowlisten har ruten og rytterdatabasens kolonnevalg og intet andet", () => {
+  assert.deepEqual([...UI_PREF_KEYS], ["race_route_hidden", "table_hidden_columns_rider_database"]);
 });
 
 test("sanitize: kendt noegle med rigtig type gaar igennem", () => {
@@ -36,6 +36,17 @@ test("sanitize: ukendt noegle, forkert type og tomt/forkert body afvises", () =>
   assert.equal(sanitizeUiPrefsPatch({ prefs: {} }).errorCode, "ui_prefs_invalid_payload");
   assert.equal(sanitizeUiPrefsPatch({ prefs: [true] }).errorCode, "ui_prefs_invalid_payload");
   assert.equal(sanitizeUiPrefsPatch(null).errorCode, "ui_prefs_invalid_payload");
+});
+
+test("#9074: kolonnevalget er en tekst med loft", () => {
+  const ok = sanitizeUiPrefsPatch({ prefs: { table_hidden_columns_rider_database: "CLM,TT" } });
+  assert.deepEqual(ok, { ok: true, patch: { table_hidden_columns_rider_database: "CLM,TT" } });
+  assert.equal(sanitizeUiPrefsPatch({ prefs: { table_hidden_columns_rider_database: true } }).errorCode, "ui_prefs_invalid_value");
+  assert.equal(
+    sanitizeUiPrefsPatch({ prefs: { table_hidden_columns_rider_database: "x".repeat(UI_PREF_STRING_MAX + 1) } }).errorCode,
+    "ui_prefs_invalid_value",
+  );
+  assert.deepEqual(publicUiPrefs({ table_hidden_columns_rider_database: "x".repeat(UI_PREF_STRING_MAX + 1) }), {});
 });
 
 test("publicUiPrefs: kun kendte noegler med rigtig type", () => {

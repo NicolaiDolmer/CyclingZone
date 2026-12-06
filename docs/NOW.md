@@ -12,11 +12,11 @@
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
+> **🔔 Push (ejer 5/12, #8784):** rytter først · "Byd igen"/"Åbn auktion" · én selvopdaterende push pr. frist (erstatter #9210) · ikon-tal kun "Skal handles" · stille timer valgfri (22-08) · genvibrér ≥10 min · kun indbakkekortet #9223, målt med #9209. B på pause; kladder til ejeren vælger kortets tekst.
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
 - **04/12 aften** · #9165 #9166 #9167 #9170 #9171 #9132 #9178 · fejlpakke (træning/pop-ups/CLS), menu + små labels **on for alle** (`sentence_case_8725`, verificeret), Storybook-katalog, Potentiale ét tal; 9 backup-tabeller slettet efter ejer-ja (#8741, arkiv verificeret).
-- **04/12 eftermiddag** · #9125 #9144 #9149 #9129 · gemte filtre på kontoen, Åbn i ny fane, spilleridéer for alle (`player_ideas_6923` on), sponsorpenge: bestyrelsens tillæg + tilbud sorteret (deploy verificeret); patch notes 7.578-7.582 (Discord postet).
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
