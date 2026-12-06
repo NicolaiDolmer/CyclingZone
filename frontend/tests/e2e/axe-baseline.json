@@ -50,10 +50,7 @@
       "[\"scrollable-region-focusable\",[\".mt-5\"]]": 1
     },
     "mobile-chromium/rider": {},
-    "mobile-chromium/riders": {
-      "[\"label-content-name-mismatch\",[\"a[aria-label=\\\"Ada Pedersen\\\"]\"]]": 1,
-      "[\"label-content-name-mismatch\",[\"a[aria-label=\\\"Mikkel Hansen\\\"]\"]]": 1
-    },
+    "mobile-chromium/riders": {},
     "mobile-chromium/tactics": {
       "[\"label-content-name-mismatch\",[\".mt-2:nth-child(4) > .flex-wrap.gap-2.flex > .border-cz-accent\\\\/40.hover\\\\:bg-cz-accent\\\\/5.bg-transparent\"]]": 1,
       "[\"link-in-text-block\",[\"a[href=\\\"/help?section=raceSelection\\\"]\"]]": 1,
@@ -75,10 +72,7 @@
       "[\"scrollable-region-focusable\",[\".mt-5\"]]": 1
     },
     "mobile-webkit/rider": {},
-    "mobile-webkit/riders": {
-      "[\"label-content-name-mismatch\",[\"a[aria-label=\\\"Ada Pedersen\\\"]\"]]": 1,
-      "[\"label-content-name-mismatch\",[\"a[aria-label=\\\"Mikkel Hansen\\\"]\"]]": 1
-    },
+    "mobile-webkit/riders": {},
     "mobile-webkit/tactics": {
       "[\"label-content-name-mismatch\",[\".mt-2:nth-child(4) > .flex-wrap.gap-2.flex > .border-cz-accent\\\\/40.hover\\\\:bg-cz-accent\\\\/5.bg-transparent\"]]": 1,
       "[\"link-in-text-block\",[\"a[href=\\\"/help?section=raceSelection\\\"]\"]]": 1,

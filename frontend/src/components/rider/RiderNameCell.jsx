@@ -59,7 +59,7 @@ export default function RiderNameCell({
           id={id}
           stopPropagation={stopPropagation}
           className={`${className} inline-flex items-center min-w-0 ${wrap ? "" : "whitespace-nowrap"}`}
-          aria-label={fullName && shown !== fullName ? fullName : undefined}
+          aria-label={fullName && shown !== fullName ? `${shown} (${fullName})` : undefined}
           title={fullName && shown !== fullName ? fullName : undefined}
         >
           <span className={wrap ? "" : "min-w-0 truncate"}>{shown}</span>
