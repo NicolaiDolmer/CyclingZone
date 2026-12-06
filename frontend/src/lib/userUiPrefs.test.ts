@@ -23,8 +23,8 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 function fakeBackend(storage = memoryStorage()) {
   let userId: string | null = "user-a";
   const gets: Array<ReturnType<typeof deferred<{ ok: boolean; available: boolean; prefs: unknown }>>> = [];
-  const puts: Array<{ key: UiPrefKey; value: boolean; done: ReturnType<typeof deferred<"saved">> }> = [];
-  const serverWrites: boolean[] = [];
+  const puts: Array<{ key: UiPrefKey; value: boolean | string; done: ReturnType<typeof deferred<"saved">> }> = [];
+  const serverWrites: Array<boolean | string> = [];
   const backend: UiPrefsBackend = {
     storage,
     getUserId: async () => userId,

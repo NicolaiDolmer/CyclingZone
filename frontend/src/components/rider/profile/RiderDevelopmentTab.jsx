@@ -37,6 +37,8 @@ import { HISTORY_DAYS } from "../../../lib/useTrainingHistory.js";
 import { chartColor } from "../../../lib/chartPalette.js";
 import { formatDate } from "../../../lib/intl.js";
 import { SkeletonLines } from "../../ui/Skeleton.jsx";
+import ErrorState from "../../ui/ErrorState.jsx";
+import Button from "../../ui/Button.jsx";
 import PotentialEstimate, { PotentialLabel, PrognosisValue } from "../PotentialEstimate";
 import { potentialViewOf, prognosisViewOf } from "../../../lib/potentialEstimateDisplay";
 import { useDevelopmentXpEnabled } from "../../../lib/developmentXpFlag.ts"; // #8476
@@ -432,7 +434,7 @@ function LogCard({ viewer, entries, t }) {
   );
 }
 
-export default function RiderDevelopmentTab({ rider, history = [], types = [], trainingHistory, viewer = "own", projection: sentProjection = null, training }) {
+export default function RiderDevelopmentTab({ rider, history = [], onRetry, types = [], trainingHistory, viewer = "own", projection: sentProjection = null, training }) {
   const { t } = useTranslation("rider");
   // #8476: under XP er der intet mål at nå. Grafen viser kun registreret rating, og
   // vækstkortet kun rating, point og "Målt siden": ingen mål-zone, stiplet projektion,
@@ -447,6 +449,15 @@ export default function RiderDevelopmentTab({ rider, history = [], types = [], t
       <div className="bg-cz-card border border-cz-border rounded-cz p-5" role="status" aria-label={t("profile.development.loading")}>
         <SkeletonLines lines={4} />
       </div>
+    );
+  }
+
+  if (!Array.isArray(history)) {
+    return (
+      <ErrorState
+        title={t("profile.development.loadError")}
+        action={onRetry ? <Button variant="secondary" size="sm" onClick={() => onRetry()}>{t("page.retry")}</Button> : null}
+      />
     );
   }
 

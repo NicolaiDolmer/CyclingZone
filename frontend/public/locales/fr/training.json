@@ -1,5 +1,7 @@
 {
   "title": "Entraînement quotidien",
+  "pageLoadError": "Impossible de charger l'entraînement",
+  "pageLoadErrorBody": "Rien n'a été modifié. Tes plans d'entraînement sont intacts.",
   "trainToday": "S'entraîner aujourd'hui",
   "runDayNow": "Lancer l'entraînement du jour maintenant",
   "dayClose": {
@@ -88,7 +90,7 @@
     "recovery": "récupération active aujourd'hui",
     "reason": "Fatigue {fatigue} avec une journée dure prévue. Le risque de blessure est élevé.",
     "use": "Utiliser",
-    "useAria": "Mettre {name} en récupération active",
+    "useAria": "Utiliser : récupération active pour {name}",
     "useAll": "Utiliser les {n} suggestions",
     "none": "Aucun coureur n'a besoin d'un changement aujourd'hui.",
     "failed": "Enregistrement impossible. Réessaie.",

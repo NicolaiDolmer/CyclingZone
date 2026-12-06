@@ -201,7 +201,7 @@
   "networkError": "De server is op dit moment niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
   "push": {
     "title": "Pushmeldingen",
-    "subtitle": "Ik stuur alleen een seintje als het ertoe doet. Nooit tussen 22:00 en 08:00, en hooguit 6 per dag.",
+    "subtitle": "Bijvoorbeeld als je aan het eind van een veiling overboden wordt of een transferbod krijgt. Niets tussen 22:00 en 08:00, hooguit 6 per dag.",
     "enable": "Push aanzetten",
     "disable": "Op dit apparaat uitzetten",
     "statusOn": "Aan voor dit apparaat",
@@ -238,6 +238,10 @@
       "accept": "Ja, geef me een seintje",
       "later": "Niet nu",
       "done": "Klaar. Wijzig het altijd onder Profiel, Meldingen."
+    },
+    "inboxCard": {
+      "title": "Krijg een melding als je overboden wordt",
+      "body": "Ik stuur je een melding als iemand je overbiedt in de laatste minuut van een veiling, of je een transferbod stuurt. Niets tussen 22:00 en 08:00."
     }
   },
   "teamSetup": {
