@@ -141,6 +141,7 @@ import { loadWithdrawnTeamIds, releaseTeamsThatDidNotStart, reconcileDidNotStart
 import { loadClearedTeamIds } from "./raceEntryClears.js";
 import { floorAwareRescueCap, loadSameDaySiblingNeeds } from "./raceDayFloorPlan.js"; // #7339
 import { recoverInstantTrainingBeforeStage } from "./trainNowInstantRecovery7737.js";
+import { cancelEmptyRaceAtStart } from "./raceCancellation.js"; // #9205
 import { loadRaceTrainNowLock, loadTrainNowInstantRiderIds } from "./trainNowLock.js"; // #6006/#6139, #7737
 import { AUTO_FILL_SOURCES, writeRaceEntriesWithSource } from "./raceEntryAutoFillSource.js";
 import { captureException } from "./sentry.js";
@@ -2719,6 +2720,8 @@ export async function simulateRace({
   resolvePeakTrainingQualities: resolveTQsFn = resolvePeakTrainingQualities,
   // #8180: injectable, default stempler/læser races.peak_leadup_all_rows_8180. Kun kaldt når v3=true.
   resolvePeakLeadupAllRows8180: resolvePeakLeadupAllRowsFn = resolvePeakLeadupAllRows8180,
+  // #9205: injectable, default aflyser et løb uden felt ved start.
+  cancelEmptyRace = cancelEmptyRaceAtStart,
 }) {
   if (!supabase?.from) throw new Error("supabase client required");
   if (!race?.id || !race?.season_id) throw new Error("race {id, season_id} required");
@@ -2769,7 +2772,13 @@ export async function simulateRace({
   const entrants = await loadEntrantsForRace({
     supabase, race, stages, persist: !dryRun, onTeamsDropped: (ids) => droppedAtStart.push(...ids),
   });
-  if (!entrants.length) throw new Error(`No start list for race ${race.id}`);
+  if (!entrants.length) {
+    // #9205 / #6490: samme aflysning som simulateStageByIndex' etape 1.
+    if (!dryRun && await cancelEmptyRace({ supabase, race, now: new Date() })) {
+      return { cancelled: true, rowsImported: 0, rows: 0, entrants: 0, stages: stages.length };
+    }
+    throw new Error(`No start list for race ${race.id}`);
+  }
   // #7737 (foer taending): den fulde kørsel har hverken genoptagelse af et afbrudt tryk eller
   // motorens rekonstruktion af en stemplet rytters tilstand. Fail-closed som ved flere etaper
   // under condition_model_v2: kør løbet etape for etape, som håndterer begge.
@@ -3543,6 +3552,8 @@ export async function simulateStageByIndex({
   checkFinalizeResumable = isRaceFinalizeResumableEnabled,
   readFinalizeStateFn = readFinalizeState,
   writeFinalizeStateFn = writeFinalizeState,
+  // #9205: injectable, default aflyser via cancel_race_without_field + indbakke-besked.
+  cancelEmptyRace = cancelEmptyRaceAtStart,
 }) {
   if (!supabase?.from) throw new Error("supabase client required");
   if (!race?.id || !race?.season_id) throw new Error("race {id, season_id} required");
@@ -3863,6 +3874,12 @@ export async function simulateStageByIndex({
           + `${completedBefore} stage(s) marked completed but race_entries is empty `
           + `(data integrity: results written outside the engine? Reset the race — see #2103)`
         );
+      }
+      // #9205 / #6490 (ejer 5/12, valg A): intet felt ved en rigtig første start =>
+      // løbet aflyses varigt (ikke afholdt), i stedet for at fejle hvert minut. Kun
+      // når RPC'en accepterer (ingen kørt etape, ingen resultater); ellers som før.
+      if (persistEntries && await cancelEmptyRace({ supabase, race, now })) {
+        return { stageNumber, isFinalStage, cancelled: true, rowsImported: 0, rows: 0, entrants: 0, stages: totalStages };
       }
       throw new Error(`No start list for race ${race.id}`);
     }

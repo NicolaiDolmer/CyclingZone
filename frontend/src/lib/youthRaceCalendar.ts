@@ -11,6 +11,8 @@ export interface YouthRaceRow {
   stages: number | null;
   stages_completed: number | null;
   status: string | null;
+  // #9205: sat naar loebet blev aflyst uden felt ved foerste start (efter migrationen).
+  cancelled_at?: string | null;
 }
 
 export interface YouthScheduleRow {
@@ -36,6 +38,8 @@ export interface YouthRaceItem {
   endsAt: string | null;
   riders: number;
   selection: YouthSelectionState;
+  /** #9205: aflyst uden felt ved foerste start; aldrig koert. */
+  cancelled: boolean;
 }
 
 function selectionState(entries: YouthEntryRow[]): YouthSelectionState {
@@ -75,6 +79,7 @@ export function buildYouthRaceItems(
       endsAt: times[times.length - 1] ?? null,
       riders: own.length,
       selection: selectionState(own),
+      cancelled: Boolean(r.cancelled_at),
     };
   });
 

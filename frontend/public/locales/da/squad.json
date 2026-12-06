@@ -118,7 +118,8 @@
     "status": {
       "open": "Udtagelse åben",
       "live": "Køres nu",
-      "completed": "Afsluttet"
+      "completed": "Afsluttet",
+      "cancelled": "Aflyst: intet felt ved start"
     },
     "team": {
       "none": "Ikke udtaget",

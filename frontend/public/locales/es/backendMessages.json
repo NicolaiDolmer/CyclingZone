@@ -717,6 +717,10 @@
       "title": "Tu equipo no tomó la salida",
       "message": "Tu equipo no tomó la salida en {race}: menos de {min} ciclistas en forma en la salida."
     },
+    "raceCancelledNoField": {
+      "title": "Carrera cancelada",
+      "message": "{race} se canceló: ningún equipo pudo tomar la salida. Tus ciclistas entrenan con normalidad en su lugar."
+    },
     "autoBidStopped": {
       "title": "Tu puja automática se ha detenido",
       "message": "Tu puja automática por {riderName} se detuvo por saldo insuficiente. Asegúrate de tener fondos en tu cuenta para volver a pujar."

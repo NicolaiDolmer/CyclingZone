@@ -1650,6 +1650,9 @@
       "nextStage": "Prochaine étape"
     },
     "backToLibrary": "Bibliothèque des courses",
+    "cancelledTitle": "Course annulée",
+    "cancelledBody": "Aucune équipe n’a pu prendre le départ, la course n’a donc pas eu lieu. Pas de résultats, de points ni de primes. Les coureurs prévus se sont entraînés normalement à la place.",
+    "cancelledStatus": "Annulée",
     "back": "Retour",
     "raceDnaLabel": "Cette course :",
     "terrainDna": {

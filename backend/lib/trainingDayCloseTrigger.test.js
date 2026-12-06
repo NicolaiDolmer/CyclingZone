@@ -16,7 +16,7 @@ import {
   TEAM_CONCURRENCY_CONFIG_KEY, MAX_TEAM_CONCURRENCY, parseTeamConcurrency, resolveTeamConcurrency,
   startTrainingDayCloseAfterStages,
   formatTrainingDayCloseFailure, formatTrainingDayCloseFailures, createTrainingDayCloseFailureTracker,
-  loadLegacyRunBlockingTeamIds,
+  loadLegacyRunBlockingTeamIds, loadDayCloseRaces,
 } from "./trainingDayCloseTrigger.js";
 import {
   runNormalizedTrainingDateSweep, forEachTeamBounded, __resetNormalizedTrainingDateCacheForTests,
@@ -85,6 +85,47 @@ describe("pendingStagesFor", () => {
   it("et ukendt loeb regnes som AABENT (fail-safe: udskyd frem for at gaette)", () => {
     const rows = [{ race_id: "ghost", stage_number: 1, game_day: 4 }];
     assert.equal(pendingStagesFor(rows, new Map())[0].reason, "race_missing");
+  });
+  it("#9205: et aflyst loeb holder aldrig dagen aaben, heller ikke paa senere etapedage", () => {
+    const rows = [1, 2, 3].map((n) => ({ race_id: "rc", stage_number: n, game_day: 26 + n }));
+    const byId = new Map([["rc", race({ stages_completed: 0, cancelled_at: "2026-12-04T14:21:00Z" })]]);
+    assert.deepEqual(pendingStagesFor(rows, byId), []);
+    const open = new Map([["rc", race({ stages_completed: 0, cancelled_at: null })]]);
+    assert.equal(pendingStagesFor(rows, open).length, 3, "uden aflysning er de stadig aabne");
+  });
+});
+
+describe("loadDayCloseRaces (#9205)", () => {
+  const client = (responses, seen) => ({
+    from() {
+      const q = { cols: null, eqs: [] };
+      const b = {
+        select(cols) { q.cols = cols; seen.push(q); return b; },
+        eq(c, v) { q.eqs.push([c, v]); return b; },
+        then(res, rej) { return Promise.resolve(responses(q.cols)).then(res, rej); },
+      };
+      return b;
+    },
+  });
+  it("henter cancelled_at med, filtreret paa saeson og division", async () => {
+    const seen = [];
+    const res = await loadDayCloseRaces(client(() => ({ data: [{ id: "r", cancelled_at: "x" }], error: null }), seen), "s1", "d1");
+    assert.equal(res.data[0].cancelled_at, "x");
+    assert.match(seen[0].cols, /cancelled_at/);
+    assert.deepEqual(seen[0].eqs, [["season_id", "s1"], ["league_division_id", "d1"]]);
+  });
+  it("foer migrationen: henter uden kolonnen i stedet for at fejle", async () => {
+    const seen = [];
+    const res = await loadDayCloseRaces(client((cols) => cols.includes("cancelled_at")
+      ? { data: null, error: { code: "42703", message: "column races.cancelled_at does not exist" } }
+      : { data: [{ id: "r" }], error: null }, seen), "s1");
+    assert.equal(res.error, null);
+    assert.equal(seen.length, 2);
+    assert.doesNotMatch(seen[1].cols, /cancelled_at/);
+  });
+  it("andre fejl gives videre uaendret", async () => {
+    const res = await loadDayCloseRaces(client(() => ({ data: null, error: { code: "57014", message: "timeout" } }), []), "s1");
+    assert.equal(res.error.code, "57014");
   });
 });
 
