@@ -6,7 +6,10 @@ import {
   RESULTS_WITHOUT_STATUS_ALERT_AFTER_MS,
   PRIZE_UNPAID_ALERT_AFTER_MS,
   RACE_FINALIZE_ALERT_KEY,
+  RACE_HELD_ALERT_KEY,
   formatFindings,
+  formatHeldRace,
+  selectHeldRaces,
   runHalfFinalizedRaceWatch,
   selectCompletedWithoutPrize,
   selectResultsWithoutStatus,
@@ -279,4 +282,62 @@ test("runHalfFinalizedRaceWatch: vagten skriver ALDRIG til races (read-only)", a
   };
   await runHalfFinalizedRaceWatch({ supabase, now: NOW, captureExceptionFn: () => {}, isAutoPrizeEnabled: async () => false, logger: { warn() {}, error() {} } });
   assert.deepEqual(touched, ["upsert:ops_alert_state"], "eneste skrivning må være dedupe-rækken");
+});
+
+// ── #9248 (ejer 6/12: "alarm + Claude frigiver"): holdte løb i ops-alarmen ──
+
+const HELD_RACE = {
+  id: "r9", name: "Junior Tour",
+  finalize_state: { stage_index: 1, stage_number: 2, done: [], condition_recovery_hold: { reason: "stage_date_settled", stage_number: 2, tick_date: "2026-09-03", held_at: minutesAgo(90) } },
+  finalize_updated_at: minutesAgo(90),
+};
+
+test("#9248 et holdt løb er et held_for_review-fund, ikke en fastlåst markering", () => {
+  assert.deepEqual(selectStuckMarkers([HELD_RACE], [], { now: NOW }), [], "et hold står bevidst stille");
+  const held = selectHeldRaces([HELD_RACE, { id: "r1", finalize_state: { stage_index: 0, stage_number: 1, done: [] } }], { now: NOW });
+  assert.equal(held.length, 1);
+  assert.deepEqual({ ...held[0] }, { type: "held_for_review", race_id: "r9", race_name: "Junior Tour", reason: "stage_date_settled", stage_number: 2, tick_date: "2026-09-03", held_minutes: 90 });
+  assert.match(formatHeldRace(held[0]), /releaseSettledDateHold\.mjs --race=r9/);
+});
+
+test("#9248 vagten sender ét ops-alarm-payload, der pinger ejeren, og claimer først efter afsendelsen", async () => {
+  const supabase = makeWatchSupabase({ markerRaces: [HELD_RACE] });
+  const sent = [];
+  const res = await runHalfFinalizedRaceWatch({
+    supabase, now: NOW, captureExceptionFn: () => {}, isAutoPrizeEnabled: async () => false, logger: { warn() {}, error() {} },
+    getOpsWebhookFn: async () => "https://ops.example/hook", sendWebhookFn: async (url, payload) => { sent.push({ url, payload }); },
+  });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].payload[Symbol.for("cz.ownerAlert")], true, "et holdt løb rammer spillerne og pinger ejeren");
+  assert.match(sent[0].payload.embeds[0].fields[0].value, /r9/);
+  assert.equal(res.byType.held_for_review, 1);
+  assert.equal(res.alerted, true);
+  const claimed = supabase.__upserts.find((u) => u.alert_key === RACE_HELD_ALERT_KEY);
+  assert.equal(claimed?.signature, "r9:2");
+});
+
+test("#9248 et fejlet send bruger ikke alarmen op; uden webhook logges kun", async () => {
+  const failing = makeWatchSupabase({ markerRaces: [HELD_RACE] });
+  const captured = [];
+  await runHalfFinalizedRaceWatch({
+    supabase: failing, now: NOW, captureExceptionFn: (e) => captured.push(e), isAutoPrizeEnabled: async () => false, logger: { warn() {}, error() {} },
+    getOpsWebhookFn: async () => "https://ops.example/hook", sendWebhookFn: async () => { throw new Error("discord down"); },
+  });
+  assert.equal(failing.__upserts.filter((u) => u.alert_key === RACE_HELD_ALERT_KEY).length, 0);
+  assert.ok(captured.some((e) => /discord down/.test(e.message)));
+  const quiet = makeWatchSupabase({ markerRaces: [HELD_RACE] });
+  const lines = [];
+  await runHalfFinalizedRaceWatch({ supabase: quiet, now: NOW, captureExceptionFn: () => {}, isAutoPrizeEnabled: async () => false, logger: { warn() {}, error: (l) => lines.push(l) } });
+  assert.ok(lines.some((l) => /holdt \(stage_date_settled\)/.test(l)));
+  assert.equal(quiet.__upserts.filter((u) => u.alert_key === RACE_HELD_ALERT_KEY).length, 0);
+});
+
+test("#9248 samme holdte løb igen inden for døgnet alarmerer ikke", async () => {
+  const supabase = makeWatchSupabase({ markerRaces: [HELD_RACE], stateRow: { signature: "r9:2", last_alerted_at: minutesAgo(30) } });
+  const sent = [];
+  await runHalfFinalizedRaceWatch({
+    supabase, now: NOW, captureExceptionFn: () => {}, isAutoPrizeEnabled: async () => false, logger: { warn() {}, error() {} },
+    getOpsWebhookFn: async () => "https://ops.example/hook", sendWebhookFn: async (url, payload) => { sent.push(payload); },
+  });
+  assert.equal(sent.length, 0);
 });

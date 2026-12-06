@@ -429,6 +429,42 @@ test("#9231 inden for 15 min af fristen: etape 1 venter på datoens afregning, s
   assert.equal(early.calls.applyStageResult, 1, "før marginen køres etapen som normalt");
 });
 
+// ── #9248 (ejer 6/12: "alarm + Claude frigiver") ──
+const RELEASED = (stageNumber, tickDate) => async () => ({ finalize_state: { stage_index: stageNumber - 1, stage_number: stageNumber, done: [], condition_recovery_release: { stage_number: stageNumber, tick_date: tickDate, released_at: "2026-12-06T10:00:00Z" } } });
+const AFTER_DEADLINE = new Date("2026-12-06T10:05:00Z");
+
+test("#9248 frigivet etape efter datoen: alle afregnet til afstemning, etapen køres én gang", async () => {
+  const f = await freshStage({ stageIndex: 1, settlements: ENTRANTS.map((e) => ({ rider_id: e.rider_id, status: "needs_reconciliation" })) });
+  await f.run({ now: AFTER_DEADLINE, readFinalizeStateFn: RELEASED(2, "2026-12-04") });
+  assert.equal(f.calls.applyStageResult, 1);
+  assert.equal(f.calls.hold.length, 0);
+});
+
+test("#9248 uden frigivelse holdes en senere etape efter datoen stadig (intet køres automatisk)", async () => {
+  const f = await freshStage({ stageIndex: 1, settlements: ENTRANTS.map((e) => ({ rider_id: e.rider_id, status: "needs_reconciliation" })) });
+  await assert.rejects(f.run({ now: AFTER_DEADLINE }), /race held/);
+  assert.equal(f.calls.applyStageResult, 0);
+  assert.equal(f.calls.hold.length, 1);
+});
+
+test("#9248 frigivelsen gælder kun netop den etape og dato, og aldrig med en færdig afregning", async () => {
+  const reconciled = ENTRANTS.map((e) => ({ rider_id: e.rider_id, status: "needs_reconciliation" }));
+  const otherDate = await freshStage({ stageIndex: 1, settlements: reconciled });
+  await assert.rejects(otherDate.run({ now: AFTER_DEADLINE, readFinalizeStateFn: RELEASED(2, "2026-12-03") }), /race held/);
+  const otherStage = await freshStage({ stageIndex: 1, settlements: reconciled });
+  await assert.rejects(otherStage.run({ now: AFTER_DEADLINE, readFinalizeStateFn: RELEASED(3, "2026-12-04") }), /race held/);
+  const final = await freshStage({ stageIndex: 1, settlements: [...reconciled.slice(1), { rider_id: ENTRANTS[0].rider_id, status: "complete" }] });
+  await assert.rejects(final.run({ now: AFTER_DEADLINE, readFinalizeStateFn: RELEASED(2, "2026-12-04") }), /already settled for 1 starter/);
+  for (const f of [otherDate, otherStage, final]) assert.equal(f.calls.applyStageResult, 0);
+});
+
+test("#9248 frigivet, men en forventet startende er ikke afregnet endnu: holdes igen", async () => {
+  const f = await freshStage({ stageIndex: 1, settlements: ENTRANTS.slice(1).map((e) => ({ rider_id: e.rider_id, status: "needs_reconciliation" })) });
+  f.supabase.__canned.training_date_work = [{ team_id: ENTRANTS[0].team_id, expected_rider_ids: [ENTRANTS[0].rider_id] }];
+  await assert.rejects(f.run({ now: AFTER_DEADLINE, readFinalizeStateFn: RELEASED(2, "2026-12-04") }), /race held/);
+  assert.equal(f.calls.applyStageResult, 0);
+});
+
 test("#9231 dry-run tjekker aldrig og aflyser aldrig", async () => {
   const f = await freshStage({ stageIndex: 0, settlements: [{ rider_id: "a1", status: "complete" }] });
   let guarded = false;

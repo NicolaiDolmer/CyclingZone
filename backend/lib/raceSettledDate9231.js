@@ -283,3 +283,113 @@ export async function cancelRaceMissedDateAtStart({ supabase, race, now = new Da
   }
   return true;
 }
+
+// ── #9248 (ejer 6/12: "alarm + Claude frigiver") ───────────────────────────────────────
+// Et holdt etapeløb køres aldrig automatisk efter sin dato. Claude frigiver det med
+// backend/scripts/releaseSettledDateHold.mjs bag ejerens "kør". Frigivelsen erstatter holdet
+// med en engangs-markering for netop den etape og dato. Motoren kører etapen, kun hvis ingen
+// startende har en færdig afregning, og alle forventede er afregnet ('needs_reconciliation':
+// ledgeren tager imod belastningen). Ellers holdes løbet igen. Markeringen forsvinder af sig
+// selv, når etapens første afslutningstrin skrives (writeFinalizeState bygger en ny markering).
+export const SETTLED_DATE_RELEASE_KEY = "condition_recovery_release";
+
+/** PURE: er etapen frigivet af ejeren til netop denne dato? */
+export function isStageReleasedForDate(finalizeState, stageNumber, tickDate) {
+  const release = finalizeState?.[SETTLED_DATE_RELEASE_KEY];
+  if (!release || typeof release !== "object" || !tickDate) return false;
+  return Number(release.stage_number) === Number(stageNumber) && release.tick_date === tickDate;
+}
+
+/** PURE: må en frigivet etape køres nu? Kun uden færdige og uden manglende afregninger. */
+export function releasedStageMayRun({ released, settled, missing }) {
+  return released === true && settled === 0 && missing === 0;
+}
+
+/**
+ * PURE: vurdér om et holdt løb kan frigives, og byg den nye markering.
+ * Afviser alt andet end datovagtens hold før etapens første skrivning: et hold efter en
+ * skrevet etape (ledgerens afvisning af trætheden) hører til recoverRecordedRaceLoads.
+ * @returns {{ canRelease: boolean, blockers: string[], nextState: object | null }}
+ */
+export function evaluateSettledDateRelease({ race, finalizeState, stageRunExists, check, now = new Date() }) {
+  const blockers = [];
+  const hold = finalizeState?.condition_recovery_hold;
+  if (!race) blockers.push("race_not_found");
+  if (!hold) blockers.push("race_not_held");
+  else if (hold.reason !== SETTLED_DATE_HOLD_REASON) blockers.push(`hold_reason_${hold.reason ?? "unknown"}_not_settled_date`);
+  if (race?.cancelled_at) blockers.push("race_cancelled");
+  if (race && race.status !== "scheduled") blockers.push(`race_status_${race.status}`);
+  const stageNumber = Number(hold?.stage_number);
+  if (hold && (!Number.isInteger(stageNumber) || stageNumber < 2)) blockers.push("held_stage_not_a_later_stage");
+  if (hold && !hold.tick_date) blockers.push("hold_has_no_stage_date_use_recoverRecordedRaceLoads");
+  if (hold && Number.isInteger(stageNumber) && Number(race?.stages_completed ?? 0) !== stageNumber - 1) blockers.push("stages_completed_does_not_match_held_stage");
+  const done = Array.isArray(finalizeState?.done) ? finalizeState.done : [];
+  if (done.length) blockers.push("held_stage_already_written_use_recoverRecordedRaceLoads");
+  if (stageRunExists) blockers.push("held_stage_already_simulated");
+  if (check && hold?.tick_date && check.tickDate !== hold.tick_date) blockers.push("stage_date_changed_since_hold");
+  if (!check) blockers.push("stage_date_not_checked");
+  else {
+    if (check.settled > 0) blockers.push(`starters_with_final_settlement_${check.settled}_owner_decision_needed`);
+    if (check.missing > 0) blockers.push(`starters_not_settled_yet_${check.missing}_wait_for_date_close`);
+  }
+  if (blockers.length) return { canRelease: false, blockers, nextState: null };
+  const { condition_recovery_hold: _held, ...rest } = finalizeState;
+  return {
+    canRelease: true,
+    blockers,
+    nextState: {
+      ...rest,
+      [SETTLED_DATE_RELEASE_KEY]: {
+        stage_number: stageNumber, tick_date: hold.tick_date,
+        released_at: now.toISOString(), held_at: hold.held_at ?? null,
+      },
+    },
+  };
+}
+
+/**
+ * I/O: dry-run (standard) eller frigivelse (apply). Skrivningen er betinget af, at markeringen
+ * er uændret siden læsningen (finalize_updated_at), så et nyt hold eller en kørsel imellem
+ * afviser frigivelsen i stedet for at overskrive den.
+ */
+export async function releaseSettledDateHold({ supabase, raceId, apply = false, now = new Date(), check = checkStageDateOpen }) {
+  const { data: race, error } = await supabase.from("races")
+    .select("id,name,season_id,status,stages,stages_completed,cancelled_at,finalize_state,finalize_updated_at")
+    .eq("id", raceId).maybeSingle();
+  if (error) throw new Error(`races (release #9248): ${error.message}`);
+  const hold = race?.finalize_state?.condition_recovery_hold ?? null;
+  const stageNumber = Number(hold?.stage_number);
+  let stageRunExists = false;
+  let result = null;
+  let starters = 0;
+  if (race && hold && Number.isInteger(stageNumber)) {
+    const { data: runs, error: runError } = await supabase.from("race_simulation_runs")
+      .select("id").eq("race_id", raceId).eq("stage_number", stageNumber).limit(1);
+    if (runError) throw new Error(`race_simulation_runs (release #9248): ${runError.message}`);
+    stageRunExists = (runs ?? []).length > 0;
+    // pagination-safe: ét løbs startliste (højst ~200 rækker).
+    const { data: entries, error: entryError } = await supabase.from("race_entries")
+      .select("rider_id,team_id").eq("race_id", raceId).limit(1000);
+    if (entryError) throw new Error(`race_entries (release #9248): ${entryError.message}`);
+    starters = (entries ?? []).length;
+    result = await check({
+      supabase, race, stageNumber, now,
+      riderIds: (entries ?? []).map((row) => row.rider_id), teamIds: (entries ?? []).map((row) => row.team_id),
+    });
+  }
+  const evaluation = evaluateSettledDateRelease({ race, finalizeState: race?.finalize_state ?? null, stageRunExists, check: result, now });
+  const report = {
+    raceId, raceName: race?.name ?? null, apply,
+    hold: hold ? { stage_number: hold.stage_number ?? null, tick_date: hold.tick_date ?? null, held_at: hold.held_at ?? null } : null,
+    starters, settledFinal: result?.settled ?? null, notSettledYet: result?.missing ?? null,
+    canRelease: evaluation.canRelease, blockers: evaluation.blockers, released: false,
+  };
+  if (!apply || !evaluation.canRelease) return report;
+  const { data: written, error: writeError } = await supabase.from("races")
+    .update({ finalize_state: evaluation.nextState, finalize_updated_at: now.toISOString() })
+    .eq("id", raceId).eq("finalize_updated_at", race.finalize_updated_at).select("id");
+  if (writeError) throw new Error(`races release write (#9248): ${writeError.message}`);
+  if (!(written ?? []).length) throw new Error("Race state changed since the dry-run; run the dry-run again (#9248)");
+  invalidateNamespace("calendar");
+  return { ...report, released: true };
+}

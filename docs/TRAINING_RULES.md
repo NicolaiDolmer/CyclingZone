@@ -239,6 +239,10 @@ Autofyld og datoens afregning deler låsen `training-condition:<rytter>:<dato>` 
 - **Kvitteringen** (`training_rider_ticks`): en kvittering, der ikke er `race` eller `unknown_pending`, afvises, hvis rytteren har en gyldig startliste-række på slottets løb, og etapen ikke er simuleret. Tick'et fejler, og næste forsøg læser startlisten igen: før fristen venter rytteren, ved fristen står slottet som ukendt.
   - Reglen er en streng delmængde af `resolveTrainingDateReadiness`: kun rækker med en rytter, der findes, ikke er pensioneret og tilhører rækkens hold, på et ikke-aflyst løb i samme sæson. Alt, readiness lader træne, træner stadig, så triggeren kan ikke stoppe et holds afregning ved en fejl.
 
+## Holdt etapeløb: alarm og ejer-godkendt frigivelse ([#9248](https://github.com/NicolaiDolmer/CyclingZone/issues/9248), ejer 6/12)
+
+En senere etape, der når sin datos afregningsfrist eller har en startende med færdig afregning, holdes (`condition_recovery_hold`, `stage_date_settled`). Intet køres automatisk efter datoen. Halv-afslutnings-vagten melder holdet i ops-kanalen (pinger ejeren). Claude frigiver løbet med `backend/scripts/releaseSettledDateHold.mjs` (dry-run først, `--apply` kun efter ejerens "kør"). Motoren kører den frigivne etape én gang, kun hvis ingen startende har en færdig afregning, og alle er afregnet som `needs_reconciliation`; ellers holdes løbet igen. En startende med færdig afregning blokerer frigivelsen (åbent ejer-valg). Fremgangsmåde: `backend/scripts/recoverRecordedRaceLoads.md`.
+
 ## Historisk delt løbsdag efter holdskifte (#5860, ejer-go 30/9)
 
 Eksisterende resultater og immutable belastningssnapshots bevares ved den ejer-godkendte genopretning. Et ekstra bevis på samme rytter/sæson/løbsdag kan referere den oprindelige, tidligere afviklede aktivitet via `training_race_loads.duplicate_of_race_id/duplicate_of_stage_number`. Kun det oprindelige bidrag tæller i datoens tilstand; alle bevisrækker indgår i den atomiske afregningskvittering og forbruges samlet. Der opstår ét udviklingstick pr. rytter/løbsdag og én tilstandsafregning pr. dato. Normale nye belastninger er fortsat unikke på rytter/sæson/løbsdag.
