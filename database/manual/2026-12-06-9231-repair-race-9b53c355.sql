@@ -7,7 +7,9 @@
 --   1. DEL A (dry-run, read-only) køres og læses.
 --   2. Ejeren ser løbet LIVE og godkender netop DEL B + C.
 --   3. DEL B (backup, én transaktion) og DEL C (apply) køres i den rækkefølge. DEL C nægter,
---      hvis en backup-tabel mangler eller har et andet rækkeantal end live-tabellen.
+--      hvis en backup-tabel mangler eller har et andet rækkeantal end live-tabellen (så:
+--      DROP SCHEMA IF EXISTS backup_9231 CASCADE og kør DEL B igen), eller hvis en tabel uden for
+--      backuppen har fået rækker for løbet.
 --   4. DEL C genberegner sæson- og ungdomsstillingen i samme transaktion.
 --   5. DEL D (obligatorisk) refresher rangliste-matviews. DEL E verificerer alt.
 --
@@ -55,6 +57,11 @@ SELECT t, n FROM (
     AND (outcome = 'abandon' OR COALESCE(injury_days, 0) > 0) UNION ALL
   SELECT 'startende med styrt-skade i rider_condition', count(*) FROM public.rider_condition rc
     WHERE rc.injury_cause = 'race_crash' AND rc.rider_id IN (SELECT rider_id FROM public.race_entries WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835') UNION ALL
+  SELECT 'board_satisfaction_events (skal være 0)', count(*) FROM public.board_satisfaction_events WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835' UNION ALL
+  SELECT 'ranking_team_race_points (skal være 0)', count(*) FROM public.ranking_team_race_points WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835' UNION ALL
+  SELECT 'race_stage_claims (skal være 0)', count(*) FROM public.race_stage_claims WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835' UNION ALL
+  SELECT 'race_notify_outbox (skal være 0)', count(*) FROM public.race_notify_outbox WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835' UNION ALL
+  SELECT 'race_tactics_stage_state (skal være 0)', count(*) FROM public.race_tactics_stage_state WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835' UNION ALL
   SELECT 'menneskehold i puljen (beskeder)', count(*) FROM public.teams t JOIN public.races r ON r.id = '9b53c355-0b03-419d-a33f-57010af47835'
     WHERE NOT t.is_ai AND t.user_id IS NOT NULL AND t.junior_league_division_id = r.league_division_id
 ) x ORDER BY t;
@@ -112,6 +119,15 @@ BEGIN
      OR EXISTS (SELECT 1 FROM public.finance_transactions WHERE race_id = v_race.id) THEN
     RAISE EXCEPTION '9231: unexpected stage-2 results, recorded loads or money for this race';
   END IF;
+  -- Tabeller, reparationen ikke tager backup af eller sletter i: de skal være tomme for løbet
+  -- (dry-run 6/12: 0 i alle fem). Har de fået rækker siden, stop og se igen.
+  IF EXISTS (SELECT 1 FROM public.board_satisfaction_events WHERE race_id = v_race.id)
+     OR EXISTS (SELECT 1 FROM public.ranking_team_race_points WHERE race_id = v_race.id)
+     OR EXISTS (SELECT 1 FROM public.race_stage_claims WHERE race_id = v_race.id)
+     OR EXISTS (SELECT 1 FROM public.race_notify_outbox WHERE race_id = v_race.id)
+     OR EXISTS (SELECT 1 FROM public.race_tactics_stage_state WHERE race_id = v_race.id) THEN
+    RAISE EXCEPTION '9231: board, ranking, claim, notify or tactics rows exist for this race; not covered by the backup, stop and look again';
+  END IF;
   -- Ingen skade eller udgået fra etapen: ellers står en skade tilbage fra et løb, der
   -- "ikke blev kørt" (rider_condition slås op via race_incidents). Stop og se igen.
   IF EXISTS (SELECT 1 FROM public.race_incidents WHERE race_id = v_race.id
@@ -121,13 +137,14 @@ BEGIN
   -- Backup skal være komplet: hver tabel findes og har præcis live-tabellens rækkeantal.
   FOREACH v_table IN ARRAY v_tables LOOP
     IF to_regclass('backup_9231.' || v_table) IS NULL THEN
-      RAISE EXCEPTION '9231: backup_9231.% is missing; run DEL B (backup) first', v_table;
+      RAISE EXCEPTION '9231: backup_9231.% is missing; DROP SCHEMA IF EXISTS backup_9231 CASCADE and rerun DEL B', v_table;
     END IF;
     EXECUTE format('SELECT count(*) FROM backup_9231.%I', v_table) INTO v_backup_n;
     EXECUTE format('SELECT count(*) FROM public.%I WHERE %I = $1', v_table,
                    CASE WHEN v_table = 'races' THEN 'id' ELSE 'race_id' END) INTO v_live_n USING v_race.id;
     IF v_backup_n <> v_live_n THEN
-      RAISE EXCEPTION '9231: backup_9231.% has % rows, live has %; rerun DEL B', v_table, v_backup_n, v_live_n;
+      -- DEL B bruger IF NOT EXISTS: en forældet tabel fyldes aldrig igen af en ny kørsel alene.
+      RAISE EXCEPTION '9231: backup_9231.% has % rows, live has %; DROP SCHEMA IF EXISTS backup_9231 CASCADE and rerun DEL B', v_table, v_backup_n, v_live_n;
     END IF;
   END LOOP;
 
