@@ -146,6 +146,64 @@ export function optInOutcome(
   return permissionAfter === "denied" ? "browser_blocked" : "browser_dismissed";
 }
 
+// ── Indbakkekortet (#8784, spor 10 forslag A, ejer-ja 5/12) ──────────────────
+//
+// Et kort oeverst i indbakken til spillere, der ikke har push paa denne enhed.
+// "Ikke nu" giver 14 dages pause, og efter 3 gange spoerger kortet ikke mere.
+// Browserens egen dialog lukket eller blokeret taeller som et "ikke nu".
+
+export const INBOX_CARD_STORAGE_KEY = "cz.pushInboxCard.v1";
+export const INBOX_CARD_PAUSE_MS = 14 * 24 * 60 * 60 * 1000;
+export const INBOX_CARD_MAX_DISMISSALS = 3;
+
+export interface InboxCardState {
+  dismissals: number;
+  lastDismissedAt: number | null;
+}
+
+export function readInboxCardState(storage: Storage | null): InboxCardState {
+  try {
+    const raw = storage?.getItem(INBOX_CARD_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Partial<InboxCardState>) : null;
+    const dismissals = typeof parsed?.dismissals === "number" && parsed.dismissals > 0 ? Math.floor(parsed.dismissals) : 0;
+    const lastDismissedAt = typeof parsed?.lastDismissedAt === "number" ? parsed.lastDismissedAt : null;
+    return { dismissals, lastDismissedAt };
+  } catch {
+    return { dismissals: 0, lastDismissedAt: null };
+  }
+}
+
+export function writeInboxCardDismissed(storage: Storage | null, now: number = Date.now()): void {
+  try {
+    const prev = readInboxCardState(storage);
+    storage?.setItem(INBOX_CARD_STORAGE_KEY, JSON.stringify({ dismissals: prev.dismissals + 1, lastDismissedAt: now }));
+  } catch {
+    // Blokeret storage: kortet kommer igen naeste gang, hvilket er det mindst skadelige.
+  }
+}
+
+export interface InboxCardContext {
+  now: number;
+  support: PushSupport;
+  permission: NotificationPermission | null;
+  card: InboxCardState;
+  subscribed: boolean;
+}
+
+/**
+ * Skal kortet vises? Kun naar push kan virke her (ikke iOS i browseren, ikke
+ * blokeret), browseren endnu ikke er spurgt, enheden ikke abonnerer, og
+ * spilleren hverken har sagt "ikke nu" 3 gange eller inden for 14 dage.
+ */
+export function shouldShowInboxCard(ctx: InboxCardContext): boolean {
+  if (ctx.support !== "ok") return false;
+  if (ctx.permission !== "default") return false;
+  if (ctx.subscribed) return false;
+  if (ctx.card.dismissals >= INBOX_CARD_MAX_DISMISSALS) return false;
+  if (ctx.card.lastDismissedAt != null && ctx.now - ctx.card.lastDismissedAt < INBOX_CARD_PAUSE_MS) return false;
+  return true;
+}
+
 /**
  * #8784 · "offered" logges kun, naar banneret faktisk blev monteret. Et ekstra
  * bud, mens banneret allerede staar, maa ikke taelle et tilbud uden et "shown".
