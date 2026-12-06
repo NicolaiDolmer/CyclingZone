@@ -15,17 +15,19 @@ const rpcClient = (response) => {
   return { calls, rpc: async (name, args) => { calls.push({ name, args }); return response; } };
 };
 
-test('cancelRaceWithoutField: true only when the RPC accepts', async () => {
+test('cancelRaceWithoutField: reads the RPC outcome; only a cancellation counts', async () => {
   const now = new Date('2026-12-04T14:21:00Z');
-  const accepted = rpcClient({ data: true, error: null });
-  assert.equal(await cancelRaceWithoutField({ supabase: accepted, race: { id: 'r1' }, now }), true);
+  const accepted = rpcClient({ data: 'cancelled', error: null });
+  assert.equal(await cancelRaceWithoutField({ supabase: accepted, race: { id: 'r1' }, now }), 'cancelled');
   assert.deepEqual(accepted.calls, [{ name: 'cancel_race_without_field', args: { p_race_id: 'r1', p_now: now.toISOString() } }]);
-  assert.equal(await cancelRaceWithoutField({ supabase: rpcClient({ data: false, error: null }), race: { id: 'r1' }, now }), false);
+  assert.equal(await cancelRaceWithoutField({ supabase: rpcClient({ data: 'already_cancelled', error: null }), race: { id: 'r1' }, now }), 'already_cancelled');
+  assert.equal(await cancelRaceWithoutField({ supabase: rpcClient({ data: 'refused', error: null }), race: { id: 'r1' }, now }), null);
+  assert.equal(await cancelRaceWithoutField({ supabase: rpcClient({ data: null, error: null }), race: { id: 'r1' }, now }), null);
 });
 
 test('cancelRaceWithoutField: before the migration (function missing) it changes nothing', async () => {
   for (const code of ['PGRST202', '42883']) {
-    assert.equal(await cancelRaceWithoutField({ supabase: rpcClient({ data: null, error: { code, message: 'missing' } }), race: { id: 'r1' } }), false);
+    assert.equal(await cancelRaceWithoutField({ supabase: rpcClient({ data: null, error: { code, message: 'missing' } }), race: { id: 'r1' } }), null);
   }
 });
 
@@ -39,12 +41,31 @@ test('cancelRaceWithoutField: any other RPC error is thrown, never read as cance
 test('cancelEmptyRaceAtStart: notifies after a cancellation; a notice error never undoes it', async () => {
   const race = { id: 'r1', name: 'Junior race' };
   let notified = 0;
-  assert.equal(await cancelEmptyRaceAtStart({ supabase: {}, race, cancel: async () => true, notifyCancelled: async () => { notified++; } }), true);
+  assert.equal(await cancelEmptyRaceAtStart({ supabase: {}, race, cancel: async () => 'cancelled', notifyCancelled: async () => { notified++; } }), true);
   assert.equal(notified, 1);
   assert.equal(await cancelEmptyRaceAtStart({ supabase: {}, race, cancel: async () => true, notifyCancelled: async () => { throw new Error('mail down'); } }), true);
   notified = 0;
-  assert.equal(await cancelEmptyRaceAtStart({ supabase: {}, race, cancel: async () => false, notifyCancelled: async () => { notified++; } }), false);
+  assert.equal(await cancelEmptyRaceAtStart({ supabase: {}, race, cancel: async () => null, notifyCancelled: async () => { notified++; } }), false);
   assert.equal(notified, 0, 'no notice when the race was not cancelled');
+});
+
+test('cancelEmptyRaceAtStart: a repeat call on an already cancelled race sends no second notice', async () => {
+  const race = { id: 'r1', name: 'Junior race' };
+  let notified = 0;
+  assert.equal(await cancelEmptyRaceAtStart({ supabase: {}, race, cancel: async () => 'already_cancelled', notifyCancelled: async () => { notified++; } }), true);
+  assert.equal(notified, 0);
+});
+
+test('cancelEmptyRaceAtStart: every cancellation clears the cached race calendar', async () => {
+  const race = { id: 'r1', name: 'Junior race' };
+  for (const outcome of ['cancelled', 'already_cancelled']) {
+    const cleared = [];
+    await cancelEmptyRaceAtStart({ supabase: {}, race, cancel: async () => outcome, notifyCancelled: async () => {}, invalidate: (ns) => cleared.push(ns) });
+    assert.deepEqual(cleared, ['calendar'], outcome);
+  }
+  const cleared = [];
+  await cancelEmptyRaceAtStart({ supabase: {}, race, cancel: async () => null, invalidate: (ns) => cleared.push(ns) });
+  assert.deepEqual(cleared, [], 'nothing to clear when the race was not cancelled');
 });
 
 test('notice carries i18n codes, EN fallback and the race id', () => {
