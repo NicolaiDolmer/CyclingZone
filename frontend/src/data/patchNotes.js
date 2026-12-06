@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.607",
+  "date": "2026-12-06",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Notifications",
+      "area": "interface",
+      "en": {
+        "title": "Turn on push from your inbox",
+        "body": "If push isn't on for your device, a short card at the top of your inbox lets you turn it on. Tap Not now and I'll leave it for two weeks. After three times I stop asking."
+      },
+      "da": {
+        "title": "Slå push til fra indbakken",
+        "body": "Har du ikke push på din enhed, kan du slå det til fra et lille kort øverst i indbakken. Trykker du Ikke nu, lader jeg det være i to uger. Efter tre gange spørger jeg ikke mere."
+      },
+      "refs": [
+        8784
+      ]
+    }
+  ]
+},
+{
   "version": "7.606",
   "date": "2026-12-06",
   "changes": [
