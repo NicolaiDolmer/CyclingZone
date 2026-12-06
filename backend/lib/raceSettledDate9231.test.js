@@ -74,24 +74,27 @@ test("et frisk hold uden markering får en fuld markering", () => {
   assert.ok(s.condition_recovery_hold);
 });
 
+// Codex P1 (#9243): testene læser aldrig vægur-tiden.
+const FIXED_NOW = new Date("2026-12-05T09:00:00Z");
+
 test("cancelRaceMissedDate: RPC-svar, manglende funktion og fejl", async () => {
-  const ok = client({}, { rpc: async (name, args) => { assert.equal(name, "cancel_race_missed_date"); assert.equal(args.p_race_id, "r"); return { data: "cancelled", error: null }; } });
-  assert.equal(await cancelRaceMissedDate({ supabase: ok, race: { id: "r" } }), "cancelled");
-  assert.equal(await cancelRaceMissedDate({ supabase: client({}, { rpc: async () => ({ data: "already_cancelled", error: null }) }), race: { id: "r" } }), "already_cancelled");
-  assert.equal(await cancelRaceMissedDate({ supabase: client({}, { rpc: async () => ({ data: "refused", error: null }) }), race: { id: "r" } }), null);
-  assert.equal(await cancelRaceMissedDate({ supabase: client({}, { rpc: async () => ({ data: null, error: { code: "PGRST202", message: "x" } }) }), race: { id: "r" } }), null);
-  await assert.rejects(cancelRaceMissedDate({ supabase: client({}, { rpc: async () => ({ data: null, error: { code: "57014", message: "timeout" } }) }), race: { id: "r" } }), /cancel_race_missed_date: timeout/);
+  const ok = client({}, { rpc: async (name, args) => { assert.equal(name, "cancel_race_missed_date"); assert.equal(args.p_race_id, "r"); assert.equal(args.p_now, FIXED_NOW.toISOString()); return { data: "cancelled", error: null }; } });
+  assert.equal(await cancelRaceMissedDate({ supabase: ok, race: { id: "r" }, now: FIXED_NOW }), "cancelled");
+  assert.equal(await cancelRaceMissedDate({ supabase: client({}, { rpc: async () => ({ data: "already_cancelled", error: null }) }), race: { id: "r" }, now: FIXED_NOW }), "already_cancelled");
+  assert.equal(await cancelRaceMissedDate({ supabase: client({}, { rpc: async () => ({ data: "refused", error: null }) }), race: { id: "r" }, now: FIXED_NOW }), null);
+  assert.equal(await cancelRaceMissedDate({ supabase: client({}, { rpc: async () => ({ data: null, error: { code: "PGRST202", message: "x" } }) }), race: { id: "r" }, now: FIXED_NOW }), null);
+  await assert.rejects(cancelRaceMissedDate({ supabase: client({}, { rpc: async () => ({ data: null, error: { code: "57014", message: "timeout" } }) }), race: { id: "r" }, now: FIXED_NOW }), /cancel_race_missed_date: timeout/);
 });
 
 test("aflysningen sender den sande besked; en beskedfejl vælter den ikke", async () => {
   const sent = [];
   const sb = client({ teams: [{ id: "t1", is_ai: false, junior_league_division_id: 7 }] });
   const race = { id: "r", name: "Junior GP", league_division_id: 7, squad: "junior" };
-  assert.equal(await cancelRaceMissedDateAtStart({ supabase: sb, race, cancel: async () => true, notify: async (n) => { sent.push(n); return { delivered: true }; } }), true);
-  assert.equal(await cancelRaceMissedDateAtStart({ supabase: sb, race, cancel: async () => true, notify: async () => { throw new Error("down"); } }), true);
-  assert.equal(await cancelRaceMissedDateAtStart({ supabase: sb, race, cancel: async () => null }), false);
+  assert.equal(await cancelRaceMissedDateAtStart({ supabase: sb, race, now: FIXED_NOW, cancel: async () => true, notify: async (n) => { sent.push(n); return { delivered: true }; } }), true);
+  assert.equal(await cancelRaceMissedDateAtStart({ supabase: sb, race, now: FIXED_NOW, cancel: async () => true, notify: async () => { throw new Error("down"); } }), true);
+  assert.equal(await cancelRaceMissedDateAtStart({ supabase: sb, race, now: FIXED_NOW, cancel: async () => null }), false);
   const cleared = [];
-  assert.equal(await cancelRaceMissedDateAtStart({ supabase: sb, race, cancel: async () => "already_cancelled", notify: async (n) => { sent.push(n); return { delivered: true }; }, invalidate: (ns) => cleared.push(ns) }), true);
+  assert.equal(await cancelRaceMissedDateAtStart({ supabase: sb, race, now: FIXED_NOW, cancel: async () => "already_cancelled", notify: async (n) => { sent.push(n); return { delivered: true }; }, invalidate: (ns) => cleared.push(ns) }), true);
   assert.deepEqual(cleared, ["calendar"], "kalender-cachen tømmes");
   const n = buildRaceMissedDateNotification({ raceId: "r", raceName: "Junior GP" });
   assert.equal(n.metadata.messageCode, "notif.raceCancelledMissedDate.message");

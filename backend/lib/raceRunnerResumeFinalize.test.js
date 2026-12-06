@@ -351,6 +351,22 @@ test("#9231 etape 1 (dommer M1): en afregnet rytter på et hold, der starter, sl
   assert.equal(ops.indexOf("delete") + 1, ops.indexOf("apply"), "sletningen sker lige før etapens skrivning");
 });
 
+test("#9231 (Codex P1 #9244) en afregnet kaptajns rolle frigives før opfyldningen, så rolle-indekset ikke afviser", async () => {
+  const f = await freshStage({ stageIndex: 0, settlements: [{ rider_id: "b1", status: "complete" }] });
+  f.supabase.__canned.race_entries = f.supabase.__canned.race_entries.map((r) => ({ ...r, race_role: r.rider_id === "b1" || r.rider_id === "a1" ? "captain" : "helper" }));
+  await f.run();
+  const roleUpdates = f.supabase.__writes.filter((w) => w.table === "race_entries" && w.op === "update");
+  assert.deepEqual(roleUpdates.map((w) => w.obj), [{ race_role: "helper" }], "kun den afregnede leder sættes til hjælper, én gang");
+  const ops = f.supabase.__writes.map((w) => (w.table === "race_entries" ? `${w.op}` : w.op));
+  assert.ok(ops.indexOf("update") < ops.indexOf("apply"));
+});
+
+test("#9231 (Codex P1 #9244) ingen afregnede ledere: ingen rolle-skrivning", async () => {
+  const f = await freshStage({ stageIndex: 0, settlements: [{ rider_id: "b1", status: "complete" }] });
+  await f.run();
+  assert.equal(f.supabase.__writes.filter((w) => w.table === "race_entries" && w.op === "update").length, 0);
+});
+
 test("#9231 etape 1: tømmes feltet af afregnede ryttere, aflyses løbet med den sande grund", async () => {
   const f = await freshStage({ stageIndex: 0, settlements: ENTRANTS.map((e) => ({ rider_id: e.rider_id, status: "complete" })) });
   const result = await f.run();
