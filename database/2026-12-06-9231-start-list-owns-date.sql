@@ -11,10 +11,10 @@
 --    - Hurtig sti: løbet er ikke 'scheduled', er startet (stages_completed > 0) eller aflyst, eller
 --      ingen etape ligger på en dato <= i dag (København). Så er der intet at låse. Næsten al
 --      autofyld er til fremtidige datoer og tager denne sti.
---    - Ellers: try-lås pr. etapedato i datoorden. Rækkerne skrives i rytterorden (JS sorterer), så
---      låsene tages i fast rækkefølge (rytter, dato). Låsen ventes der aldrig på: er den optaget,
---      afregner tick'et netop nu, og gemningen svarer 'selection_save_busy' (prøv igen). Derfor kan
---      indsætningen aldrig indgå i en deadlock med tick'et (heller ikke via FK-låsen på riders).
+--    - Ellers: try-lås pr. etapedato i datoorden (JS skriver rækkerne i rytterorden, så rækkefølgen
+--      er (rytter, dato)). Det, der udelukker deadlock, er try-låsen: der ventes aldrig. Er låsen
+--      optaget, afregner tick'et netop nu, og gemningen svarer 'selection_save_busy' (JS prøver
+--      igen kort efter). Indsætningen venter derfor aldrig på noget, tick'et holder.
 --    - Under låsen afvises rytteren med 'selection_rider_date_settled' (samme kode og tekst som
 --      manuel udtagelse, #9244), hvis han har en færdig afregning på en etapedato, eller hvis
 --      løbets slot (dato + løbsdag) allerede har en kvittering, der ikke er løb eller ukendt.

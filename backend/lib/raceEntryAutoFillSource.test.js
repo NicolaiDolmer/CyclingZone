@@ -9,6 +9,7 @@ import {
   sortRowsByRider,
   startListDateErrorCode,
   START_LIST_DATE_SETTLED_ERROR,
+  startListRejectedRiderId,
 } from "./raceEntryAutoFillSource.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -79,7 +80,8 @@ test("stripAutoFillSource fjerner kun kilde-feltet og muterer ikke input", () =>
 test("writeRaceEntriesWithSource: kolonnen findes → een skrivning med kilden", async () => {
   const supabase = makeSupabase();
   const res = await writeRaceEntriesWithSource({ supabase, rows: ROWS });
-  assert.deepEqual(res, { error: null, sourceDropped: false });
+  assert.equal(res.error, null);
+  assert.equal(res.sourceDropped, false);
   assert.equal(supabase.writes.length, 1);
   assert.equal(supabase.writes[0].rows[0].auto_filled_source, "start_rescue");
 });
@@ -87,7 +89,8 @@ test("writeRaceEntriesWithSource: kolonnen findes → een skrivning med kilden",
 test("writeRaceEntriesWithSource (a): kolonnen mangler (deploy-vinduet) → proever EEN gang igen uden kilden", async () => {
   const supabase = makeSupabase({ missingColumn: true });
   const res = await writeRaceEntriesWithSource({ supabase, rows: ROWS });
-  assert.deepEqual(res, { error: null, sourceDropped: true });
+  assert.equal(res.error, null);
+  assert.equal(res.sourceDropped, true);
   assert.equal(supabase.writes.length, 2);
   assert.ok(supabase.writes[1].rows.every((r) => !("auto_filled_source" in r)));
   assert.equal(supabase.writes[1].rows.length, 2, "alle raekker skrives stadig");
@@ -128,4 +131,51 @@ test("startListDateErrorCode: afregnet dato og dato under afregning; alt andet e
   assert.equal(startListDateErrorCode({ code: "55P03", message: "selection_save_busy: training date 2026-11-09 is settling" }), "selection_save_busy");
   assert.equal(startListDateErrorCode({ code: "23505", message: "no_rider_double_booking_day" }), null);
   assert.equal(startListDateErrorCode(null), null);
+});
+
+// Mock med en kø af svar: hver skrivning tager det næste svar (null = ok).
+function scriptedSupabase(responses) {
+  const writes = [];
+  return {
+    writes,
+    from: () => ({ insert: (rows) => { writes.push(rows); return Promise.resolve({ error: responses.shift() ?? null }); } }),
+  };
+}
+const A = "00000000-0000-0000-0000-00000000000a", B = "00000000-0000-0000-0000-00000000000b";
+const BUSY = { code: "55P03", message: "selection_save_busy: training date 2026-11-09 is settling" };
+const settled = (rider) => ({ code: "23514", message: `selection_rider_date_settled: rider ${rider} already trained on a stage date of race r1` });
+const noSleep = async () => {};
+
+test("writeRaceEntriesWithSource: 'optaget' proeves igen, og lykkes naar datoen er afregnet", async () => {
+  const supabase = scriptedSupabase([BUSY, BUSY, null]);
+  const res = await writeRaceEntriesWithSource({ supabase, rows: [{ race_id: "r1", rider_id: A }], sleep: noSleep });
+  assert.equal(res.error, null);
+  assert.equal(supabase.writes.length, 3);
+});
+
+test("writeRaceEntriesWithSource: 'optaget' efter alle genforsoeg returneres som fejl", async () => {
+  const supabase = scriptedSupabase([BUSY, BUSY, BUSY, BUSY]);
+  const res = await writeRaceEntriesWithSource({ supabase, rows: [{ race_id: "r1", rider_id: A }], sleep: noSleep });
+  assert.equal(startListDateErrorCode(res.error), "selection_save_busy");
+  assert.equal(supabase.writes.length, 4);
+});
+
+test("writeRaceEntriesWithSource: systemskrivere tager den afviste rytter ud og skriver resten", async () => {
+  const supabase = scriptedSupabase([settled(A), null]);
+  const rows = [{ race_id: "r1", rider_id: B }, { race_id: "r1", rider_id: A }];
+  const res = await writeRaceEntriesWithSource({ supabase, rows, dropRejectedRiders: true, sleep: noSleep });
+  assert.equal(res.error, null);
+  assert.deepEqual(res.droppedRiderIds, [A]);
+  assert.deepEqual(res.writtenRows.map((r) => r.rider_id), [B]);
+  assert.deepEqual(supabase.writes[1].map((r) => r.rider_id), [B]);
+});
+
+test("writeRaceEntriesWithSource: spillerens gem faar afvisningen som fejl, intet tages ud", async () => {
+  const supabase = scriptedSupabase([settled(A)]);
+  const res = await writeRaceEntriesWithSource({ supabase, rows: [{ race_id: "r1", rider_id: A }, { race_id: "r1", rider_id: B }], sleep: noSleep });
+  assert.equal(startListDateErrorCode(res.error), START_LIST_DATE_SETTLED_ERROR);
+  assert.deepEqual(res.writtenRows, []);
+  assert.equal(supabase.writes.length, 1);
+  assert.equal(startListRejectedRiderId(settled(A)), A);
+  assert.equal(startListRejectedRiderId(BUSY), null);
 });

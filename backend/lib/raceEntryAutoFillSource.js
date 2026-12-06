@@ -53,25 +53,65 @@ export function stripAutoFillSource(rows) {
  * migrationen). Alle andre fejl returneres uaendret til kalderen, som selv
  * klassificerer dem (#3420-invarianten, #4959-draening osv.).
  *
- * @param {{ supabase: object, rows: Array<object>, upsertOptions?: object }} args
+ * @param {{ supabase: object, rows: Array<object>, upsertOptions?: object,
+ *   dropRejectedRiders?: boolean, busyRetries?: number, sleep?: (ms: number) => Promise<void> }} args
  *   upsertOptions sat → .upsert(rows, upsertOptions), ellers .insert(rows).
- * @returns {Promise<{ error: object|null, sourceDropped: boolean }>}
+ *   #9231 fund 3: startliste-triggeren svarer "optaget", mens en rytters dato afregnes; det
+ *   proeves igen op til busyRetries gange (kort pause). dropRejectedRiders (kun systemets egne
+ *   skrivere: loebsstart og generator) tager en rytter, triggeren afviser paa en afregnet dato,
+ *   ud og skriver resten, saa een rytter aldrig vaelter hele batchen. Spillerens egne gem faar
+ *   afvisningen som fejl (409 med den sande tekst).
+ * @returns {Promise<{ error: object|null, sourceDropped: boolean, writtenRows: Array<object>, droppedRiderIds: string[] }>}
  */
-export async function writeRaceEntriesWithSource({ supabase, rows, upsertOptions }) {
+export async function writeRaceEntriesWithSource({
+  supabase, rows, upsertOptions, dropRejectedRiders = false, busyRetries = 3,
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+}) {
   const write = (payload) => (upsertOptions
     ? supabase.from("race_entries").upsert(payload, upsertOptions)
     : supabase.from("race_entries").insert(payload));
+  let sourceDropped = false;
+  const writeOnce = async (payload) => {
+    if (sourceDropped) return (await write(stripAutoFillSource(payload)))?.error ?? null;
+    const err = (await write(payload))?.error ?? null;
+    if (!isMissingAutoFillSourceColumn(err)) return err;
+    console.warn(
+      "⚠️  race_entries.auto_filled_source findes ikke endnu (migrationen #5246 er ikke koert) — skriver uden kilden",
+    );
+    sourceDropped = true;
+    return (await write(stripAutoFillSource(payload)))?.error ?? null;
+  };
   // #9231 fund 3: DB-triggeren laaser (rytter, dato) pr. raekke. Raekker i rytterorden
   // giver alle skrivere samme laaseraekkefoelge.
-  rows = sortRowsByRider(rows);
-  const first = await write(rows);
-  const firstErr = first?.error ?? null;
-  if (!isMissingAutoFillSourceColumn(firstErr)) return { error: firstErr, sourceDropped: false };
-  console.warn(
-    "⚠️  race_entries.auto_filled_source findes ikke endnu (migrationen #5246 er ikke koert) — skriver uden kilden",
-  );
-  const retry = await write(stripAutoFillSource(rows));
-  return { error: retry?.error ?? null, sourceDropped: true };
+  let current = sortRowsByRider(rows);
+  const droppedRiderIds = [];
+  let busy = 0;
+  for (;;) {
+    if (!current.length) return { error: null, sourceDropped, writtenRows: current, droppedRiderIds };
+    const error = await writeOnce(current);
+    const code = startListDateErrorCode(error);
+    if (code === START_LIST_DATE_BUSY_ERROR && busy < busyRetries) {
+      busy += 1;
+      await sleep(150 * busy);
+      continue;
+    }
+    if (code === START_LIST_DATE_SETTLED_ERROR && dropRejectedRiders) {
+      const riderId = startListRejectedRiderId(error);
+      const kept = riderId ? current.filter((row) => row.rider_id !== riderId) : current;
+      if (kept.length < current.length) {
+        console.warn(`⚠️  race_entries: rytter ${riderId} er afregnet paa en etapedato; skrevet uden ham (#9231)`);
+        droppedRiderIds.push(riderId);
+        current = kept;
+        continue;
+      }
+    }
+    return { error, sourceDropped, writtenRows: error ? [] : current, droppedRiderIds };
+  }
+}
+
+/** #9231 fund 3: rytteren, triggeren afviste (beskeden: "... rider <uuid> already trained ..."). */
+export function startListRejectedRiderId(err) {
+  return /rider ([0-9a-f-]{36}) already trained/i.exec(String(err?.message ?? ""))?.[1] ?? null;
 }
 
 /** #9231 fund 3: raekker i fast (rytter, loeb)-orden; kopi, input roeres ikke. */

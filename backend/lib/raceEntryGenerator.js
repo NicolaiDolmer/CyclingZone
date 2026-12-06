@@ -1176,8 +1176,10 @@ export async function runRaceEntryGenerator({
     // stale-delete har fjernet den.
     if (toInsert.length) {
       // #5246: tolerant hvis auto_filled_source ikke findes endnu (deploy-vinduet).
-      const { error: insErr } = await writeRaceEntriesWithSource({
+      // #9231 fund 3: dropRejectedRiders — en rytter afregnet efter sweepens laesning tages ud.
+      const { error: insErr, writtenRows } = await writeRaceEntriesWithSource({
         supabase, rows: toInsert, upsertOptions: { onConflict: "race_id,rider_id", ignoreDuplicates: true },
+        dropRejectedRiders: true,
       });
       if (insErr) {
         // #3420: DB-backstoppet (no_rider_double_booking) er den sidste linje hvis
@@ -1194,7 +1196,7 @@ export async function runRaceEntryGenerator({
         }
         throw new Error(`race_entries upsert: ${insErr.message}`);
       }
-      unitInserted += toInsert.length;
+      unitInserted += writtenRows.length;
     }
     if (toDelete.length) {
       const { error: delErr } = await supabase

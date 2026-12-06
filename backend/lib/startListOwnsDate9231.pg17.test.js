@@ -186,7 +186,9 @@ test("#9231 PG17: autofyld og datoens afregning krydser aldrig hinanden", { skip
         // Tick: alle 25 står på datoens løb, og etapen er simuleret (ingen afvisning).
         await sql(`INSERT INTO race_entries(race_id,rider_id,team_id,race_role,is_auto_filled,auto_filled_source) VALUES ${values([RACE])};
           INSERT INTO race_simulation_runs(race_id,stage_number,entrant_snapshot) VALUES('${RACE}',1,'[]')`);
-        const timed = (text) => sql(`\\timing on\n${text};`).then(ms);
+        // Varm måling: samme sætning køres først i en transaktion, der rulles tilbage, i samme
+        // session, så plpgsql-oversættelsen og planerne ikke tælles med (dommerens fund).
+        const timed = (text) => sql(`BEGIN;\n${text};\nROLLBACK;\n\\timing on\n${text};`).then(ms);
         tick.push(await timed(teamTick()));
         future.push(await timed(`INSERT INTO race_entries(race_id,rider_id,team_id,race_role,is_auto_filled,auto_filled_source) VALUES ${values(FUTURE)}`));
         await sql(`DELETE FROM race_entries WHERE race_id='${RACE}'; DELETE FROM training_rider_ticks;`);
@@ -194,12 +196,13 @@ test("#9231 PG17: autofyld og datoens afregning krydser aldrig hinanden", { skip
       }
       return { tick: median(tick), future: median(future), delayed: median(delayed) };
     };
-    const on = await measure();
+    // Uden triggerne først, så "med" aldrig er den kolde første kørsel.
     await sql(`ALTER TABLE training_rider_ticks DISABLE TRIGGER training_rider_ticks_start_list_owns_date;
       ALTER TABLE race_entries DISABLE TRIGGER race_entries_z_start_list_owns_date;`);
     const off = await measure();
     await sql(`ALTER TABLE training_rider_ticks ENABLE TRIGGER training_rider_ticks_start_list_owns_date;
       ALTER TABLE race_entries ENABLE TRIGGER race_entries_z_start_list_owns_date;`);
+    const on = await measure();
     for (const key of ["tick", "future", "delayed"]) {
       tt.diagnostic(`${key}: uden ${off[key].toFixed(2)} ms, med ${on[key].toFixed(2)} ms (median af 11)`);
       assert.ok(Number.isFinite(on[key]) && Number.isFinite(off[key]), key);
