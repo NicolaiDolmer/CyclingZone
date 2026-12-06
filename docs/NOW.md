@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (7/12):** kæden #9243 (ejer-markør 7d07603aa) → #9244 (gen-armér efter træningssporets push) → #9247 (Opus KLAR, kladde, ready efter #9244) · post-verificér migrationer · ejer ser 9b53c355 live før DEL B-D · #9246 løbsfilm: ejer-beslutning i dag (billede vist) · 79d065f2 etape 3 kl. 13:20, tjek afstemning bagefter (read-only) · #9248 holdt løb (alarm + manuel frigivelse, ejer 6/12) · Trin B-designsamtale · morgentjek 6 til-dørs-issues + AI-form median 63 · MASTERPLAN + #8531.
+> **🎯 Next action (7/12):** kæden #9243 (ejer-markør 7d07603aa) → #9244 (markør a4e6e65aa) → #9247 (markør 44320615b, kladde: ready når #9244 er merget) · post-verificér migrationer · ejer ser 9b53c355 live før DEL B-D · #9246 løbsfilm: ejer-beslutning i dag (billede vist) · 79d065f2 etape 3 kl. 13:20, tjek afstemning bagefter (read-only) · #9248 holdt løb (alarm + manuel frigivelse, ejer 6/12) · Trin B-designsamtale · morgentjek 6 til-dørs-issues + AI-form median 63 · MASTERPLAN + #8531.
 >
 > **🤖 Working agent:** Ingen aktiv session.
 
