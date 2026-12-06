@@ -6,6 +6,9 @@ import {
   isMissingAutoFillSourceColumn,
   stripAutoFillSource,
   writeRaceEntriesWithSource,
+  sortRowsByRider,
+  startListDateErrorCode,
+  START_LIST_DATE_SETTLED_ERROR,
 } from "./raceEntryAutoFillSource.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -103,4 +106,26 @@ test("writeRaceEntriesWithSource: en anden fejl returneres uaendret uden nyt for
   const res = await writeRaceEntriesWithSource({ supabase, rows: ROWS });
   assert.equal(res.error, other);
   assert.equal(supabase.writes.length, 1);
+});
+
+// #9231 fund 3: startliste-triggeren laaser (rytter, dato) pr. raekke; alle skrivere sender
+// derfor raekkerne i samme rytterorden, og triggerens to fejl faar navngivne koder.
+test("writeRaceEntriesWithSource: raekkerne skrives i fast (rytter, loeb)-orden uden at roere input", async () => {
+  const supabase = makeSupabase();
+  const rows = [
+    { race_id: "r2", rider_id: "b", team_id: "t1" },
+    { race_id: "r1", rider_id: "b", team_id: "t1" },
+    { race_id: "r9", rider_id: "a", team_id: "t1" },
+  ];
+  await writeRaceEntriesWithSource({ supabase, rows });
+  assert.deepEqual(supabase.writes[0].rows.map((r) => `${r.rider_id}${r.race_id}`), ["ar9", "br1", "br2"]);
+  assert.deepEqual(rows.map((r) => `${r.rider_id}${r.race_id}`), ["br2", "br1", "ar9"]);
+  assert.deepEqual(sortRowsByRider([]), []);
+});
+
+test("startListDateErrorCode: afregnet dato og dato under afregning; alt andet er null", () => {
+  assert.equal(startListDateErrorCode({ code: "23514", message: "selection_rider_date_settled: rider x already trained" }), START_LIST_DATE_SETTLED_ERROR);
+  assert.equal(startListDateErrorCode({ code: "55P03", message: "selection_save_busy: training date 2026-11-09 is settling" }), "selection_save_busy");
+  assert.equal(startListDateErrorCode({ code: "23505", message: "no_rider_double_booking_day" }), null);
+  assert.equal(startListDateErrorCode(null), null);
 });

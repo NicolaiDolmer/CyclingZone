@@ -56,6 +56,6 @@ test("regenerate-routen skriver via writeRegeneratedLineups (#5789)", () => {
 test("api.js importerer kilderne og helperen fra raceEntryAutoFillSource.js", () => {
   assert.match(
     apiSource,
-    /import \{ AUTO_FILL_SOURCES, writeRaceEntriesWithSource \} from "\.\.\/lib\/raceEntryAutoFillSource\.js";/,
+    /import \{ AUTO_FILL_SOURCES, writeRaceEntriesWithSource(, [A-Za-z_, ]+)? \} from "\.\.\/lib\/raceEntryAutoFillSource\.js";/,
   );
 });

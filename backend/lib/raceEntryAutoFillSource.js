@@ -61,6 +61,9 @@ export async function writeRaceEntriesWithSource({ supabase, rows, upsertOptions
   const write = (payload) => (upsertOptions
     ? supabase.from("race_entries").upsert(payload, upsertOptions)
     : supabase.from("race_entries").insert(payload));
+  // #9231 fund 3: DB-triggeren laaser (rytter, dato) pr. raekke. Raekker i rytterorden
+  // giver alle skrivere samme laaseraekkefoelge.
+  rows = sortRowsByRider(rows);
   const first = await write(rows);
   const firstErr = first?.error ?? null;
   if (!isMissingAutoFillSourceColumn(firstErr)) return { error: firstErr, sourceDropped: false };
@@ -69,4 +72,25 @@ export async function writeRaceEntriesWithSource({ supabase, rows, upsertOptions
   );
   const retry = await write(stripAutoFillSource(rows));
   return { error: retry?.error ?? null, sourceDropped: true };
+}
+
+/** #9231 fund 3: raekker i fast (rytter, loeb)-orden; kopi, input roeres ikke. */
+export function sortRowsByRider(rows) {
+  if (!Array.isArray(rows)) return rows;
+  const key = (row) => `${row?.rider_id ?? ""}|${row?.race_id ?? ""}`;
+  return [...rows].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+}
+
+/**
+ * #9231 fund 3: startliste-triggeren (database/2026-12-06-9231-start-list-owns-date.sql)
+ * afviser en rytter, hvis dag paa en etapedato allerede er gjort op, og svarer "optaget",
+ * mens datoen afregnes. Begge koder staar i fejlbeskeden. Returnerer koden eller null.
+ */
+export const START_LIST_DATE_SETTLED_ERROR = "selection_rider_date_settled";
+export const START_LIST_DATE_BUSY_ERROR = "selection_save_busy";
+export function startListDateErrorCode(err) {
+  const message = String(err?.message ?? "");
+  if (message.includes(START_LIST_DATE_SETTLED_ERROR)) return START_LIST_DATE_SETTLED_ERROR;
+  if (message.includes(START_LIST_DATE_BUSY_ERROR)) return START_LIST_DATE_BUSY_ERROR;
+  return null;
 }

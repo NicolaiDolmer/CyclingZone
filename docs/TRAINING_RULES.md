@@ -227,6 +227,17 @@ i `trainingDailyReceipt.ts`. Ingen træningsskrivning eller flag ændres.
 - **Dagslukningen** (`trainingDayCloseTrigger`) regner et aflyst løbs etaper for lukkede, selv om `stages_completed` står på 0. Den venter ikke til `MAX_WAIT_HOUR` med alarm.
 - Før migrationen (kolonnen `cancelled_at` mangler) læses løbene uden kolonnen som før, med en advarsel i loggen.
 
+## Startlisten ejer datoen atomisk ([#9231](https://github.com/NicolaiDolmer/CyclingZone/issues/9231) fund 3, dirigent 6/12, A+)
+
+Autofyld og datoens afregning deler låsen `training-condition:<rytter>:<dato>` (den, `commit_training_date_tick` tager pr. rytter). To triggere i `database/2026-12-06-9231-start-list-owns-date.sql`:
+
+- **Startlisten** (`race_entries`, indsæt eller flyt til et andet løb):
+  - Hurtig sti uden lås: løbet er startet, afsluttet eller aflyst, eller ingen etape ligger på en dato til og med i dag (København).
+  - Ellers try-lås pr. etapedato i datoorden. Rækkerne skrives i rytterorden (`writeRaceEntriesWithSource`), så låsene tages i fast rækkefølge (rytter, dato). Der ventes aldrig på låsen: er datoen under afregning, svarer gemningen `selection_save_busy` (503, prøv igen). Derfor kan autofyld og afregning ikke deadlocke.
+  - Under låsen afvises rytteren med `selection_rider_date_settled` (409, samme tekst som manuel udtagelse), hvis han har en færdig afregning på en etapedato, eller hvis løbets slot (dato og løbsdag) allerede har en kvittering, der ikke er `race` eller `unknown_pending`. `needs_reconciliation` er åben: ledgeren tager stadig imod belastningen.
+- **Kvitteringen** (`training_rider_ticks`): en kvittering, der ikke er `race` eller `unknown_pending`, afvises, hvis rytteren har en gyldig startliste-række på slottets løb, og etapen ikke er simuleret. Tick'et fejler, og næste forsøg læser startlisten igen: før fristen venter rytteren, ved fristen står slottet som ukendt.
+  - Reglen er en streng delmængde af `resolveTrainingDateReadiness`: kun rækker med en rytter, der findes, ikke er pensioneret og tilhører rækkens hold, på et ikke-aflyst løb i samme sæson. Alt, readiness lader træne, træner stadig, så triggeren kan ikke stoppe et holds afregning ved en fejl.
+
 ## Historisk delt løbsdag efter holdskifte (#5860, ejer-go 30/9)
 
 Eksisterende resultater og immutable belastningssnapshots bevares ved den ejer-godkendte genopretning. Et ekstra bevis på samme rytter/sæson/løbsdag kan referere den oprindelige, tidligere afviklede aktivitet via `training_race_loads.duplicate_of_race_id/duplicate_of_stage_number`. Kun det oprindelige bidrag tæller i datoens tilstand; alle bevisrækker indgår i den atomiske afregningskvittering og forbruges samlet. Der opstår ét udviklingstick pr. rytter/løbsdag og én tilstandsafregning pr. dato. Normale nye belastninger er fortsat unikke på rytter/sæson/løbsdag.
