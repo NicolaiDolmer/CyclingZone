@@ -42,6 +42,7 @@ import { longAttackPreviewActive, withLongAttackPreview } from "./longAttack7884
 import { attackStory8045Profiles, attackStory8045Results, attackStory8045Timeline } from "./attackStory8045PreviewMock.ts"; // #8045
 import { withSponsor7928Preview } from "./sponsorBoard7928PreviewMock.ts"; // #7928
 import { adminIntakePreviewRoute } from "./adminIntake9118PreviewMock.ts"; // #9118
+import { withRaceCancelled9205Preview } from "./raceCancelled9205PreviewMock.ts"; // #9205
 
 // [epic #4592 del 3] "Tilmeld dig næste sæson" (#452) — statefuld in-memory
 // toggle, samme princip som klubMock/plannerMock: POST flipper den, GET
@@ -705,7 +706,9 @@ export function installPreviewMock() {
     const method = ((init && init.method) || (typeof input !== "string" && input && input.method) || "GET").toUpperCase();
     // #7947: ?xp=1 viser evnelinjerne som "x / y XP" (opfundne tal).
     // #7928: ?sponsor7928=1 viser bestyrelsens tillæg på sponsorpengene (opfundne tal).
-    return withSponsor7928Preview(url, method, await withXpLinesPreview(url, method, await withFatigueNowPreview(url, method, await mockFetch(input, init))));
+    // #9205: ?raceCancelled=1 viser et aflyst loeb i kalender, loebsside, ungdomsloeb og indbakke.
+    const base = withSponsor7928Preview(url, method, await withXpLinesPreview(url, method, await withFatigueNowPreview(url, method, await mockFetch(input, init))));
+    return withRaceCancelled9205Preview(url, method, await base, TEST_USER.id);
   };
 
   console.info("[preview-mock] aktiv — seed-data serveres lokalt, prod røres ikke.");

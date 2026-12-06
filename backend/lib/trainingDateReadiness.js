@@ -4,6 +4,7 @@ import { resolveCalendarRaceDayTarget } from './trainingRaceDayTick.js';
 import { isEligibleRider, raceSquadOf, ANY_SQUAD } from './riderEligibility.js';
 import { teamPoolIdForSquad } from './raceBinding.js';
 import { loadTrainNowLockedRidersByDate, loadTrainNowFrozenDateSlots } from './trainNowLock.js';
+import { isRaceCancelled } from './raceCancellation.js';
 
 // #6006/#6139: a rider locked by a "Train now" press for the date is decided (I3).
 // The assistant cannot add him afterwards, so only a real entry can still hold him
@@ -84,6 +85,9 @@ export function resolveTrainingDateReadiness({
   const owned = new Set(riderIds);
   for (const stage of stages) {
     const race = races.find(row => row.id === stage.race_id);
+    // #9205 / #6490: a cancelled race (no field at the first start) was never held.
+    // None of its stages is an activity, so no rider waits for evidence from it.
+    if (isRaceCancelled(race)) continue;
     const match = row => row.race_id === stage.race_id && Number(row.stage_number) === Number(stage.stage_number);
     const snapshot = stageEntrantSnapshotIds(runs.find(match));
     const selected = entries.filter(row => row.race_id === stage.race_id).map(row => row.rider_id);
@@ -182,10 +186,29 @@ export async function loadTrainingDateTeams(supabase) {
   }
 }
 
+// #9205: cancelled_at kommer med database/2026-12-05-9205-race-cancelled-no-field.sql. I
+// deploy-vinduet foer auto-migrate (#2642) falder selecten tilbage til kolonnerne uden
+// den, saa sweepen ikke fejler (intet loeb er aflyst endnu, saa udfaldet er det samme).
+export function isMissingCancelledAtSelect(error) {
+  if (error?.code !== '42703' && error?.code !== 'PGRST204') return false;
+  return String(error?.message ?? '').includes('cancelled_at');
+}
+
+export async function loadTrainingDateRaces(supabase, seasonId) {
+  try {
+    // schema-columns-ok: cancelled_at tilfoejes af database/2026-12-05-9205-race-cancelled-no-field.sql, applied post-merge.
+    return await fetchAllRows(() => supabase.from('races').select('id,league_division_id,race_type,squad,stages_completed,finalize_state,cancelled_at').eq('season_id', seasonId).order('id'));
+  } catch (error) {
+    if (!isMissingCancelledAtSelect(error)) throw error;
+    console.warn('[race-cancel] races.cancelled_at mangler endnu; traeningssweepen laeser loeb uden (#9205)');
+    return fetchAllRows(() => supabase.from('races').select('id,league_division_id,race_type,squad,stages_completed,finalize_state').eq('season_id', seasonId).order('id'));
+  }
+}
+
 export async function loadTrainingDateContext({ supabase, season, tickDate, loadDaySpans, registeredTeamIds = [] }) {
   const { start, end } = trainingDateBounds(tickDate);
   const [races, allTeams, riders, stageRows, loads, frozenEntries] = await Promise.all([
-    fetchAllRows(() => supabase.from('races').select('id,league_division_id,race_type,squad,stages_completed,finalize_state').eq('season_id', season.id).order('id')),
+    loadTrainingDateRaces(supabase, season.id),
     loadTrainingDateTeams(supabase),
     fetchAllRows(() => supabase.from('riders').select('id,team_id,squad,is_academy,is_retired,pending_team_id,created_at,acquired_at').eq('is_retired', false).not('team_id', 'is', null).order('id')),
     // pagination-safe: one calendar date; season is filtered inside PostgREST.
@@ -199,6 +222,7 @@ export async function loadTrainingDateContext({ supabase, season, tickDate, load
   const raceIds = [...new Set(stages.map(row => row.race_id))];
   const pending = stages.filter(stage => {
     const race = races.find(row => row.id === stage.race_id);
+    if (isRaceCancelled(race)) return false; // #9205: never held, nothing to wait for
     return !race || Number(race.stages_completed) < stage.stage_number || race.finalize_state != null;
   });
   const [runs, entries, spans] = await Promise.all([

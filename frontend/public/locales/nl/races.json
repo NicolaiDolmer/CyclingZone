@@ -1650,6 +1650,9 @@
       "nextStage": "Volgende etappe"
     },
     "backToLibrary": "Koersbibliotheek",
+    "cancelledTitle": "Koers geannuleerd",
+    "cancelledBody": "Geen enkel team kon starten, dus de koers is niet verreden. Geen uitslag, punten of prijzengeld. Renners die zouden koersen, trainden in plaats daarvan gewoon.",
+    "cancelledStatus": "Geannuleerd",
     "back": "Terug",
     "raceDnaLabel": "Deze koers:",
     "terrainDna": {

@@ -1631,6 +1631,9 @@
       "nextStage": "Next stage"
     },
     "backToLibrary": "Race library",
+    "cancelledTitle": "Race cancelled",
+    "cancelledBody": "No team was able to start, so the race was not held. No results, points or prize money. Riders who were due to race trained as normal instead.",
+    "cancelledStatus": "Cancelled",
     "back": "Back",
     "raceDnaLabel": "This race:",
     "terrainDna": {

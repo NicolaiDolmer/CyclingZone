@@ -5326,10 +5326,18 @@ router.get("/races/calendar", requireAuth, cached({
     // ventede før på raceIds (og sendte dem som id-liste); joinet gør det unødvendigt.
     const [racesRes, teamEntryRows, teamWithdrawnRaceIds, ownPoolId] = await Promise.all([
       // #5517: seniorkalenderen — ungdomsløb holdes ude (squads.withSeniorSquadScope).
-      withSeniorSquadScope((senior) => senior(supabase
-        .from("races")
-        .select("id, name, race_type, race_class, stages, status, stages_completed, league_division_id, game_day_start"))
-        .eq("season_id", season.id)),
+      // #9205: cancelled_at viser aflyste løb. Deploy-vinduet før auto-migrate (#2642):
+      // mangler kolonnen, hentes løbene uden den (ingen løb er aflyst endnu).
+      (async () => {
+        const load = (cols) => withSeniorSquadScope((senior) => senior(supabase
+          .from("races")
+          .select(cols))
+          .eq("season_id", season.id));
+        const base = "id, name, race_type, race_class, stages, status, stages_completed, league_division_id, game_day_start";
+        const res = await load(`${base}, cancelled_at`);
+        if (res.error && String(res.error.message || "").includes("cancelled_at")) return load(base);
+        return res;
+      })(),
       fetchTeamSeasonRaceEntries(supabase, req.team?.id, season.id),
       // #6514: afmeldte løb (entries bevares ved afmelding) må ikke ligne en udtagelse i kalenderkortet.
       // Fejl-blød: en fejl her maa ikke vaelte hele kalenderen (feltet bruges kun af kalenderkortet).
