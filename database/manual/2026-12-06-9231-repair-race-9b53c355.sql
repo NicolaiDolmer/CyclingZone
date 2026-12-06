@@ -25,8 +25,10 @@
 -- Ikke rørt: rider_condition (træthedstrinnet nåede aldrig at skrive, 0 ledger-rækker; DEL C
 -- nægter, hvis etapen gav en styrt-skade eller et udgået, så ingen skade står tilbage fra et
 -- løb, der "ikke blev kørt") og
--- training_condition_settlements (træningen for 4/12 afregnes af træningsmotoren, når løbet
--- er aflyst, ligesom ved #9205).
+-- training_condition_settlements. Dry-run 6/12 (kun aggregater): 1 af 6 startende har en færdig
+-- afregning for 4/12; de 5 andre har ingen, fordi etapen holdt deres dato åben som ventende bevis.
+-- Når løbet er aflyst, springer readiness det over (#9205), og træningssweepen afregner de 5 som
+-- almindelig træning ved sin næste kørsel for datoen. Det sker ikke i denne fil; DEL E tjekker det.
 -- =============================================================================
 
 -- ─── DEL A · DRY-RUN (read-only) ────────────────────────────────────────────
@@ -38,6 +40,8 @@ SELECT status, stages_completed, finalize_state, cancelled_at, cancel_reason, pr
 SELECT t, n FROM (
   SELECT 'race_results' t, count(*) n FROM public.race_results WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835' UNION ALL
   SELECT 'race_simulation_runs', count(*) FROM public.race_simulation_runs WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835' UNION ALL
+  SELECT 'race_simulation_rider_scores (cascader fra runs)', count(*) FROM public.race_simulation_rider_scores
+    WHERE run_id IN (SELECT id FROM public.race_simulation_runs WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835') UNION ALL
   SELECT 'race_stage_engine_inputs', count(*) FROM public.race_stage_engine_inputs WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835' UNION ALL
   SELECT 'race_stage_moments', count(*) FROM public.race_stage_moments WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835' UNION ALL
   SELECT 'race_stage_passages', count(*) FROM public.race_stage_passages WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835' UNION ALL
@@ -73,6 +77,9 @@ CREATE SCHEMA IF NOT EXISTS backup_9231;
 CREATE TABLE IF NOT EXISTS backup_9231.races AS SELECT * FROM public.races WHERE id = '9b53c355-0b03-419d-a33f-57010af47835';
 CREATE TABLE IF NOT EXISTS backup_9231.race_results AS SELECT * FROM public.race_results WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835';
 CREATE TABLE IF NOT EXISTS backup_9231.race_simulation_runs AS SELECT * FROM public.race_simulation_runs WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835';
+-- Slettes via ON DELETE CASCADE fra race_simulation_runs i DEL C (rule 38: backup først).
+CREATE TABLE IF NOT EXISTS backup_9231.race_simulation_rider_scores AS SELECT * FROM public.race_simulation_rider_scores
+  WHERE run_id IN (SELECT id FROM public.race_simulation_runs WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835');
 CREATE TABLE IF NOT EXISTS backup_9231.race_stage_engine_inputs AS SELECT * FROM public.race_stage_engine_inputs WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835';
 CREATE TABLE IF NOT EXISTS backup_9231.race_stage_moments AS SELECT * FROM public.race_stage_moments WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835';
 CREATE TABLE IF NOT EXISTS backup_9231.race_stage_passages AS SELECT * FROM public.race_stage_passages WHERE race_id = '9b53c355-0b03-419d-a33f-57010af47835';
@@ -147,6 +154,16 @@ BEGIN
       RAISE EXCEPTION '9231: backup_9231.% has % rows, live has %; DROP SCHEMA IF EXISTS backup_9231 CASCADE and rerun DEL B', v_table, v_backup_n, v_live_n;
     END IF;
   END LOOP;
+  -- race_simulation_rider_scores har ingen race_id; den slettes via cascade fra runs.
+  IF to_regclass('backup_9231.race_simulation_rider_scores') IS NULL THEN
+    RAISE EXCEPTION '9231: backup_9231.race_simulation_rider_scores is missing; DROP SCHEMA IF EXISTS backup_9231 CASCADE and rerun DEL B';
+  END IF;
+  SELECT count(*) INTO v_backup_n FROM backup_9231.race_simulation_rider_scores;
+  SELECT count(*) INTO v_live_n FROM public.race_simulation_rider_scores
+   WHERE run_id IN (SELECT id FROM public.race_simulation_runs WHERE race_id = v_race.id);
+  IF v_backup_n <> v_live_n THEN
+    RAISE EXCEPTION '9231: backup_9231.race_simulation_rider_scores has % rows, live has %; DROP SCHEMA IF EXISTS backup_9231 CASCADE and rerun DEL B', v_backup_n, v_live_n;
+  END IF;
 
   DELETE FROM public.race_results WHERE race_id = v_race.id;
   DELETE FROM public.race_simulation_runs WHERE race_id = v_race.id;
@@ -180,6 +197,9 @@ BEGIN
 
   -- Stillingen uden etape 1 (standings-trinnet var kørt): i samme transaktion, så
   -- "ingen resultater, point eller præmiepenge" er sandt i det øjeblik, løbet er aflyst.
+  -- Uden en JWT er auth.role() NULL i en ren SQL-session, og RPC'erne kaster 'forbidden'.
+  -- Kun for denne transaktion (is_local = true).
+  PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   PERFORM public.recompute_season_standings(v_race.season_id);
   IF v_race.squad IS DISTINCT FROM 'senior' THEN
     PERFORM public.recompute_youth_season_standings(v_race.season_id, v_race.squad);
@@ -208,11 +228,17 @@ SELECT count(*) FILTER (WHERE ys.updated_at < r.cancelled_at) AS stale_youth_row
   FROM public.youth_season_standings ys
   JOIN public.races r ON r.id = '9b53c355-0b03-419d-a33f-57010af47835'
  WHERE ys.season_id = r.season_id AND ys.squad = r.squad AND ys.league_division_id = r.league_division_id;
--- Træningsmotoren afregner 4/12 for de startende uden afregning ved næste tick (løbet er
--- aflyst = intet bevis at vente på).
+-- Træningen for 4/12: de startende uden afregning afregnes af træningssweepen ved dens næste
+-- kørsel for datoen (løbet er aflyst = intet bevis at vente på). Kør igen efter næste sweep;
+-- forventet 0 uden afregning. Står de der stadig, meld det til drift (afregningen kører ikke).
+SELECT count(*) FILTER (WHERE s.rider_id IS NULL) AS starters_without_settlement, count(*) AS starters
+  FROM public.race_entries e
+  LEFT JOIN public.training_condition_settlements s ON s.rider_id = e.rider_id AND s.tick_date = '2026-12-04'
+ WHERE e.race_id = '9b53c355-0b03-419d-a33f-57010af47835';
 --
 -- ROLLBACK (kun ved fejl, ejer-gated): genindsæt fra backup_9231.* og gendan races-rækken:
---   INSERT INTO public.race_results SELECT * FROM backup_9231.race_results; (osv. pr. tabel)
+--   INSERT INTO public.race_results SELECT * FROM backup_9231.race_results; (osv. pr. tabel;
+--   race_simulation_runs før race_simulation_rider_scores)
 --   Kør derefter recompute-kaldene fra DEL C og refresh fra DEL D igen.
 --   UPDATE public.races r SET status=b.status, stages_completed=b.stages_completed, finalize_state=b.finalize_state,
 --     finalize_updated_at=b.finalize_updated_at, cancelled_at=NULL, cancel_reason=NULL, prize_paid_at=b.prize_paid_at
