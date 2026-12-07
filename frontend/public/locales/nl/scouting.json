@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "Scouting",
-    "subtitle": "Het lopende werk van je scout, bevindingen en missiebriefings."
+    "subtitle": "De opdrachten van je scouts en alle rapporten die ze hebben gemaakt."
   },
   "empty": {
     "title": "De scoutingcentrale is nog niet open",
@@ -74,20 +74,8 @@
     }
   },
   "shortlist": {
-    "title": "Missie-shortlists",
-    "empty": "Nog geen missie heeft gerapporteerd.",
-    "allReportedNote": "Elke renner hieronder komt met een gratis scoutingrapport van niveau 1. Open het tabblad Scouting op zijn profiel om het te zien.",
     "topFind": "Beste match",
-    "noMatches": "Je scout heeft gezocht maar geen renners gevonden die aan je criteria voldoen.",
-    "allHidden": "De renners van deze missie kunnen nu niet worden bekeken, bijvoorbeeld door een openstaand academieaanbod of een lopende transfer.",
     "statusFreeAgent": "Transfervrij"
-  },
-  "teamHistory": {
-    "title": "Door je team gescoute renners",
-    "subtitle": "Elk afgerond individueel onderzoek, ongeacht welke scout het uitvoerde.",
-    "empty": "Nog geen individueel onderzoek heeft gerapporteerd.",
-    "levelValue": "Niveau {level}",
-    "riderUnavailable": "Niet meer beschikbaar"
   },
   "error": {
     "capacity": "Je scout zit al op volle capaciteit. Zie de lijst met lopende opdrachten: je bestaande opdracht staat nog in de wachtrij en rapporteert zoals gepland.",
@@ -116,5 +104,43 @@
     "chartLabel": "Schatting {value}",
     "chartCaption": "Geregistreerde rating, daarna de curve naar de schatting",
     "chartLegend": "Curve naar de schatting"
+  },
+  "tabs": {
+    "label": "Scoutingweergaven",
+    "jobs": "Opdrachten",
+    "reports": "Rapporten ({count})"
+  },
+  "reports": {
+    "title": "Alle scoutingrapporten",
+    "emptyTitle": "Stuur je scout op missie",
+    "emptyBody": "Elke renner waarover je scouts rapporteren komt hier terecht, uit missies en uit rapporten over losse renners.",
+    "headers": {
+      "rider": "Renner",
+      "type": "Type",
+      "age": "Leeftijd",
+      "team": "Ploeg",
+      "potential": "Potentieel",
+      "scouted": "Gescout",
+      "source": "Bron",
+      "date": "Datum"
+    },
+    "levelOf": "{level} van {max}",
+    "sourceMission": "Missie: {criteria}",
+    "sourceSingle": "Losse renner",
+    "filterSource": "Bron",
+    "filterPool": "Renners",
+    "source": {
+      "all": "Alle bronnen",
+      "mission": "Missies",
+      "single": "Losse renners"
+    },
+    "pool": {
+      "all": "Vrije renners en andere ploegen",
+      "free_agent": "Vrije renners",
+      "team": "Andere ploegen"
+    },
+    "count": "{count, plural, one {# renner} other {# renners}}",
+    "note": "Renners die gestopt zijn of nu niet te bekijken zijn, worden weggelaten.",
+    "emptyAction": "Start een missie"
   }
 }

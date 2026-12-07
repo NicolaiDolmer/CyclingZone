@@ -15,7 +15,11 @@ import { hydrateCompletedVisibility } from "./scoutReportVisibility.js";
 import { lazyCompleteDueTargetAssignments } from "./scoutTargetMaturation.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
 
-const COMPLETED_LIMIT = 20;
+// #9119/#9160 (ejer 6/12: "Den skal gemme flere end 6 talentspejder missioner"):
+// completed er nu KUN missioner med sit eget loft. Før delte missioner og
+// enkelt-rytter-undersøgelser ét loft på 20, så aktive spillere så ~6 missioner.
+// Enkelt-rytter-rapporter har deres egen liste (loadTeamScoutHistory).
+const COMPLETED_MISSION_LIMIT = 100;
 
 async function loadTeamBalance(teamId, supabaseClient) {
   const { data, error } = await supabaseClient
@@ -228,8 +232,9 @@ async function loadCompletedAssignments(teamId, supabaseClient) {
     .select("*")
     .eq("team_id", teamId)
     .eq("status", "completed")
+    .eq("kind", "mission")
     .order("completed_at", { ascending: false })
-    .limit(COMPLETED_LIMIT);
+    .limit(COMPLETED_MISSION_LIMIT);
   if (error) throw new Error(`scoutAssignmentService: could not load completed assignments for ${teamId}: ${error.message}`);
   return data ?? [];
 }
@@ -301,7 +306,7 @@ export async function loadScoutHistory({ teamId, staffId }, supabaseClient) {
 // EGEN target-only forespørgsel med et 50-loft; denne funktion giver
 // hold-historikken (på tværs af scouts) samme afkobling og samme loft, i
 // stedet for at dele completed's blandede 20-cap.
-const TEAM_HISTORY_LIMIT = 50;
+const TEAM_HISTORY_LIMIT = 200; // #9119: Rapporter-tabellen viser alle enkelt-rytter-rapporter
 
 export async function loadTeamScoutHistory(teamId, supabaseClient) {
   const { data, error } = await supabaseClient
