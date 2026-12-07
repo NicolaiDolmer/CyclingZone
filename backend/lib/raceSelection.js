@@ -12,6 +12,7 @@ import { assertLineupMutationAllowed } from "./raceActiveGuard.js";
 import { isRaceLineupLockedNow } from "./raceStartLock.js";
 import { loadRaceTrainNowLock, trainNowSelectionViolations } from "./trainNowLock.js";
 import { loadRaceSettledRiderIds } from "./raceSettledDate9231.js"; // #9231
+import { startListDateErrorCode } from "./raceEntryAutoFillSource.js"; // #9231 fund 3
 import { isTeamSquadTrainOnly, TRAIN_ONLY_SELECTION_ERROR } from "./youthRaceOptOut.ts";
 import { loadRidersAlreadyRacedInSpan } from "./raceDayRiddenGuard.js";
 import { isRiderDayInvariantViolation, teamInRacePool, teamInRaceSquadPool, findRiderBindingConflicts, windowsOverlap } from "./raceBinding.js";
@@ -223,7 +224,11 @@ export async function saveSelection({ supabase, race, teamId, riderIds, captainI
     // først af no_rider_double_booking_day-constrainten (rå 23505, ingen
     // 'selection_rider_bound' i beskeden). Klassificér den ens, så TOCTOU-taberen får den
     // navngivne 409 i stedet for en opak 500.
-    if (String(rpcErr.message || "").includes("selection_rider_bound") || isRiderDayInvariantViolation(rpcErr)) {
+    // #9231 fund 3: startliste-triggeren afviste en afregnet dato eller fandt datoen under afregning.
+    const dateCode = startListDateErrorCode(rpcErr);
+    if (dateCode) {
+      err.code = dateCode;
+    } else if (String(rpcErr.message || "").includes("selection_rider_bound") || isRiderDayInvariantViolation(rpcErr)) {
       err.code = "selection_rider_bound";
     }
     throw err;
@@ -473,8 +478,9 @@ export async function saveSelectionBulk({ supabase, teamId, changes, autoRelease
     // SAMTIDIG skriver fra en anden session) — samme klassifikation som saveSelection.
     const err = new Error(`replace_race_selection_bulk: ${rpcErr.message}`);
     const msg = String(rpcErr.message || "");
-    if (msg.includes("selection_save_busy")) {
-      err.code = "selection_save_busy";
+    const dateCode = startListDateErrorCode(rpcErr); // #9231 fund 3
+    if (dateCode) {
+      err.code = dateCode;
     } else if (msg.includes("selection_rider_bound") || isRiderDayInvariantViolation(rpcErr)) {
       err.code = "selection_rider_bound";
     } else if (msg.includes("selection_withdrawn_locked")) {

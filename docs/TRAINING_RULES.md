@@ -227,6 +227,19 @@ i `trainingDailyReceipt.ts`. Ingen træningsskrivning eller flag ændres.
 - **Dagslukningen** (`trainingDayCloseTrigger`) regner et aflyst løbs etaper for lukkede, selv om `stages_completed` står på 0. Den venter ikke til `MAX_WAIT_HOUR` med alarm.
 - Før migrationen (kolonnen `cancelled_at` mangler) læses løbene uden kolonnen som før, med en advarsel i loggen.
 
+## Startlisten ejer datoen atomisk ([#9231](https://github.com/NicolaiDolmer/CyclingZone/issues/9231) fund 3, dirigent 6/12, A+)
+
+Autofyld og datoens afregning deler låsen `training-condition:<rytter>:<dato>` (den, `commit_training_date_tick` tager pr. rytter). To triggere i `database/2026-12-06-9231-start-list-owns-date.sql`:
+
+- **Startlisten** (`race_entries`, indsæt eller flyt til et andet løb):
+  - Hurtig sti uden lås: løbet er startet, afsluttet eller aflyst, eller ingen etape ligger på en dato til og med i dag (København).
+  - Ellers try-lås pr. etapedato i datoorden; `writeRaceEntriesWithSource` skriver rækkerne i rytterorden, så rækkefølgen er (rytter, dato). Det, der udelukker deadlock, er try-låsen: indsætningen venter aldrig på noget, afregningen holder. Er datoen under afregning, svarer triggeren `selection_save_busy`; `writeRaceEntriesWithSource` prøver igen op til 3 gange, og derefter får spilleren 503 (prøv igen).
+  - Løbsstarten og generatoren (`dropRejectedRiders`) tager en afvist rytter ud og skriver resten, så én rytter aldrig vælter hele batchen. Spillerens egne gem får afvisningen som 409.
+  - Race Hubs udfyld og "Auto-udtag" erstatter holdets startliste for et løb i én transaktion (`replace_team_race_entries`, samme holdlås som `replace_race_selection`). En afvisning ruller hele erstatningen tilbage, så spilleren aldrig mister sin tidligere startliste. Indtil migrationen er kørt, bruges den gamle slet-og-indsæt.
+  - Under låsen afvises rytteren med `selection_rider_date_settled` (409, samme tekst som manuel udtagelse), hvis han har en færdig afregning på en etapedato, eller hvis løbets slot (dato og løbsdag) allerede har en kvittering, der ikke er `race` eller `unknown_pending`. `needs_reconciliation` er åben: ledgeren tager stadig imod belastningen.
+- **Kvitteringen** (`training_rider_ticks`): en kvittering, der ikke er `race` eller `unknown_pending`, afvises, hvis rytteren har en gyldig startliste-række på slottets løb, og etapen ikke er simuleret. Tick'et fejler, og næste forsøg læser startlisten igen: før fristen venter rytteren, ved fristen står slottet som ukendt.
+  - Reglen er en streng delmængde af `resolveTrainingDateReadiness`: kun rækker med en rytter, der findes, ikke er pensioneret og tilhører rækkens hold, på et ikke-aflyst løb i samme sæson. Alt, readiness lader træne, træner stadig, så triggeren kan ikke stoppe et holds afregning ved en fejl.
+
 ## Et løb køres aldrig efter dets afregnede dato ([#9231](https://github.com/NicolaiDolmer/CyclingZone/issues/9231), ejer 6/12)
 
 En rytter med en færdig afregning på en dato kan ikke længere få en løbsbelastning bogført på den dato. Motoren tager ham derfor ud af etape 1, holder et etapeløb, hvis en senere etape ville ramme en afregnet dato, og aflyser et løb, hvis felt tømmes af den grund (`missed_date`). Inden for 15 minutter før afregningsfristen (02:00 dansk tid dagen efter) behandles datoen som lukket. Reglerne for motoren står i [RACE_ENGINE_RULES.md](RACE_ENGINE_RULES.md).
