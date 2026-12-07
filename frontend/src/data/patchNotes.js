@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.612",
+  "date": "2026-12-07",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "Riders who already trained that day no longer race",
+        "body": "A race that started after its date used to be ridden with riders whose training for that day was already counted. Those riders now sit the race out, and the assistant only picks riders whose day is still open. If no team has enough riders left, I cancel the race, and your inbox and the race page say why. You also can't add a rider to a race on a date he already trained."
+      },
+      "da": {
+        "title": "Ryttere, der allerede har trænet den dag, kører ikke løbet",
+        "body": "Et løb, der startede efter sin dato, blev før kørt med ryttere, hvis træning for dagen allerede var gjort op. Nu står de ryttere over, og assistenten vælger kun ryttere, hvis dag stadig er åben. Har intet hold ryttere nok tilbage, aflyser jeg løbet, og indbakken og løbssiden siger hvorfor. Du kan heller ikke sætte en rytter ind i et løb på en dato, hvor han allerede har trænet."
+      },
+      "refs": [
+        9231
+      ]
+    }
+  ]
+},
+{
   "version": "7.611",
   "date": "2026-12-07",
   "changes": [
