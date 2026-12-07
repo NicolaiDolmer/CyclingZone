@@ -1,6 +1,6 @@
 # Potentiale, prognose og fremgang pr. ryttertype (teknisk design)
 
-**Status:** design 8/12 2026, ingen kode. **Issue:** [#9230](https://github.com/NicolaiDolmer/CyclingZone/issues/9230). **Forudsætning for:** Udvikling-fanens tabel "Ryttertyper" og fremtidskurven (ejer-beslutninger 7/12 på #9230). **Bygger på:** #6110 (ét skøn med sikkerhedsord), #8523 (samlet prognose), #8604 (trend-prognosen), #9106 (potentiale pr. type, retning B). AGENTS 36: design og målt baseline før første PR.
+**Status:** design 8/12 2026, ingen kode. Ejervalgene i §10 er truffet 8/12. **Issue:** [#9230](https://github.com/NicolaiDolmer/CyclingZone/issues/9230). **Forudsætning for:** Udvikling-fanens tabel "Ryttertyper" og fremtidskurven (ejer-beslutninger 7/12 på #9230). **Bygger på:** #6110 (ét skøn med sikkerhedsord), #8523 (samlet prognose), #8604 (trend-prognosen), #9106 (potentiale pr. type, retning B). AGENTS 36: design og målt baseline før første PR.
 
 ## 1. Hvad siden skal vise
 
@@ -144,7 +144,7 @@ Løbsdags-historikken bruger indekset på `rider_id` alene og filtrerer datoen b
 3. **UI:** tabellen, minimeret visning og kurven efter hifi (ejer-billede før merge).
 4. **Oprydning:** fjern fart-typestien og læse-fallbacken, når backfill er målt komplet.
 
-## 10. Åbne produktvalg (sendt til dirigenten, ikke til ejeren)
+## 10. Ejervalg (8/12, ud fra A/B-billeder, står på #9230)
 
-1. **Nykøbt egen rytter uden egne træningsdatoer:** vis trend-prognosen pr. type med "lærer"-teksten (A, anbefalet), eller vis "–" i Prognose og Fremgang, indtil han har trænet en måned (B)?
-2. **"Bedste nu" i den minimerede tabel ved lige rating:** vælg spillets primære type ved uafgjort (A, anbefalet, samme som `bestRoleForAbilities`), eller vis begge (B)?
+1. **Nykøbt egen rytter uden egne træningsdatoer: A, prognose fra start.** Trend-prognosen vises pr. type med det samme sammen med "lærer"-linjen (`learning` på rækken), også før han har trænet på holdet. Der er ingen "–"-periode.
+2. **"Bedste nu" ved lige rating: A, primær type vinder.** Kun ét "Bedste nu"-mærke efter samme regel som `bestRoleForAbilities`: står flere typer lige, vinder den primære type, derefter den sekundære.
