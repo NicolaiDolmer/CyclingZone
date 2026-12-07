@@ -154,7 +154,7 @@ function seedQueueOnce() {
       ? PER_STAFF_SCOUTS.flatMap((sc) => Array.from({ length: sc.capacity }, () => sc.id))
       : Array.from({ length: offCapacity() }, () => null);
     slots.forEach((staffId, i) => {
-      state.active.push({ id: `scout-mock-${state.nextId++}`, status: "active", ...jobs[i % jobs.length], ...(staffId ? { staff_id: staffId } : {}) });
+      /** @type {any[]} */ (state.active).push({ id: `scout-mock-${state.nextId++}`, status: "active", ...jobs[i % jobs.length], ...(staffId ? { staff_id: staffId } : {}) });
     });
   }
   state.queue = [
@@ -162,6 +162,7 @@ function seedQueueOnce() {
     { id: "scout-queue-2", kind: "target", rider_id: "scout-fa-2", mission_criteria: null, position: 2, waiting_reason: null },
   ];
 }
+/** @returns {{ queueEnabled?: boolean, queueMax?: number, queue?: any[] }} */
 function queueFields() {
   seedQueueOnce();
   return scoutV2Preview() ? { queueEnabled: true, queueMax: 5, queue: state.queue ?? [] } : {};
