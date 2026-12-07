@@ -1,0 +1,151 @@
+// #9160 · Kø til talentspejdere (ejer 4/12: "Så tager den næste ledige spejder
+// den opgave man har lavet"; 6/12: "Kø systemet til talentspejderen skal laves
+// færdigt").
+//
+// Regler (ejer-spørgsmål 7/12 via dirigenten; antagelse = anbefalingen A, indtil
+// ejeren svarer andet):
+//   - Rejsepengene trækkes, når opgaven STARTER. At fjerne en opgave fra køen
+//     koster intet.
+//   - Køen rummer højst QUEUE_MAX opgaver pr. hold.
+//   - Mangler der penge, når den forreste opgave skal starte, venter køen og
+//     markerer opgaven ("funds"). Den startes ved næste forsøg, når der er penge.
+//
+// Start går ALTID gennem startMission/startTargetAssignment, så kapacitet pr.
+// spejder (#3854), den låste guard, disponibel saldo (#6237) og betaling er
+// præcis de samme som når spilleren klikker selv.
+//
+// Kontakten scout_queue_9160 (off|on). Slukket: ingen kø; "capacity" afvises som i dag.
+
+import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
+import { startMission, startTargetAssignment, VALID_MISSION_TARGET_POOLS } from "./scoutAssignmentService.js";
+
+export const SCOUT_QUEUE_FLAG_KEY = "scout_queue_9160";
+export const QUEUE_MAX = 10;
+
+// Fejl der betyder "kan ikke starte NU, men måske senere": køen venter.
+const WAIT_ERRORS = new Set(["insufficient_funds", "insufficient_available_balance"]);
+
+export async function isScoutQueueEnabled(supabase) {
+  return evaluateFlagStage(await readFlagStage(supabase, SCOUT_QUEUE_FLAG_KEY));
+}
+
+export async function loadQueue(teamId, supabase) {
+  const { data, error } = await supabase
+    .from("scout_queue")
+    .select("id, kind, rider_id, mission_criteria, position, waiting_reason, created_at")
+    .eq("team_id", teamId)
+    .order("position", { ascending: true });
+  if (error) throw new Error(`scoutQueue: could not load queue for ${teamId}: ${error.message}`);
+  return data ?? [];
+}
+
+// Læg en opgave bagerst i køen. Returnerer { ok, item } eller { ok:false, error }.
+export async function enqueueScoutJob({ teamId, kind, riderId = null, criteria = null }, supabase) {
+  if (kind !== "target" && kind !== "mission") return { ok: false, error: "invalid_kind" };
+  if (kind === "target" && !riderId) return { ok: false, error: "invalid_kind" };
+  let missionCriteria = null;
+  if (kind === "mission") {
+    const targetPool = criteria?.targetPool ?? "free_agents";
+    if (!criteria?.scope || !VALID_MISSION_TARGET_POOLS.includes(targetPool)) return { ok: false, error: "invalid_target_pool" };
+    missionCriteria = { ...criteria, targetPool };
+  }
+  const queue = await loadQueue(teamId, supabase);
+  if (queue.length >= QUEUE_MAX) return { ok: false, error: "queue_full" };
+  if (kind === "target" && queue.some((q) => q.kind === "target" && q.rider_id === riderId)) {
+    return { ok: false, error: "already_queued" };
+  }
+  const position = queue.reduce((max, q) => Math.max(max, q.position ?? 0), 0) + 1;
+  const { data, error } = await supabase
+    .from("scout_queue")
+    .insert({ team_id: teamId, kind, rider_id: kind === "target" ? riderId : null, mission_criteria: missionCriteria, position })
+    .select("id, kind, rider_id, mission_criteria, position, waiting_reason, created_at")
+    .single();
+  if (error) throw new Error(`scoutQueue: enqueue failed for ${teamId}: ${error.message}`);
+  return { ok: true, item: data };
+}
+
+export async function removeQueued({ teamId, id }, supabase) {
+  const { data, error } = await supabase
+    .from("scout_queue")
+    .delete()
+    .eq("id", id)
+    .eq("team_id", teamId)
+    .select("id");
+  if (error) throw new Error(`scoutQueue: remove failed for ${id}: ${error.message}`);
+  return (data ?? []).length > 0 ? { ok: true } : { ok: false, error: "not_found" };
+}
+
+// Byt plads med naboen ("up" = tættere på forrest).
+export async function moveQueued({ teamId, id, dir }, supabase) {
+  if (dir !== "up" && dir !== "down") return { ok: false, error: "invalid_direction" };
+  const queue = await loadQueue(teamId, supabase);
+  const idx = queue.findIndex((q) => q.id === id);
+  if (idx === -1) return { ok: false, error: "not_found" };
+  const otherIdx = dir === "up" ? idx - 1 : idx + 1;
+  if (otherIdx < 0 || otherIdx >= queue.length) return { ok: true, unchanged: true };
+  const a = queue[idx];
+  const b = queue[otherIdx];
+  for (const [row, position] of [[a, b.position], [b, a.position]]) {
+    const { error } = await supabase.from("scout_queue").update({ position, waiting_reason: null }).eq("id", row.id).eq("team_id", teamId);
+    if (error) throw new Error(`scoutQueue: move failed for ${row.id}: ${error.message}`);
+  }
+  return { ok: true };
+}
+
+async function resolveActiveSeasonId(supabase) {
+  const { data, error } = await supabase.from("seasons").select("id").eq("status", "active").maybeSingle();
+  if (error) throw new Error(`scoutQueue: could not load active season: ${error.message}`);
+  return data?.id ?? null;
+}
+
+// Start forreste opgaver, så længe en spejder er ledig. Returnerer antal startede.
+// Kaldes ved visning af /scouting og af scout-sweepet (hvert 5. minut).
+const DEFAULT_STARTERS = { startTargetAssignment, startMission };
+
+export async function promoteScoutQueue({ teamId, supabase, now = new Date(), seasonId: givenSeasonId, starters = DEFAULT_STARTERS } = {}) {
+  let queue = await loadQueue(teamId, supabase);
+  if (queue.length === 0) return { started: 0 };
+  const seasonId = givenSeasonId ?? await resolveActiveSeasonId(supabase);
+  if (!seasonId) return { started: 0 };
+  let started = 0;
+  // Højst én runde pr. kø-element: hver iteration enten starter, fjerner eller stopper.
+  for (let guard = 0; guard < QUEUE_MAX + 1 && queue.length > 0; guard += 1) {
+    const head = queue[0];
+    const result = head.kind === "target"
+      ? await starters.startTargetAssignment({ teamId, riderId: head.rider_id, seasonId }, supabase, now)
+      : await starters.startMission({ teamId, criteria: head.mission_criteria, seasonId }, supabase, now);
+    if (result.ok) {
+      await removeQueued({ teamId, id: head.id }, supabase);
+      started += 1;
+    } else if (result.error === "capacity") {
+      break;
+    } else if (WAIT_ERRORS.has(result.error)) {
+      if (head.waiting_reason !== "funds") {
+        const { error } = await supabase.from("scout_queue").update({ waiting_reason: "funds" }).eq("id", head.id).eq("team_id", teamId);
+        if (error) throw new Error(`scoutQueue: could not mark ${head.id} waiting: ${error.message}`);
+      }
+      break;
+    } else {
+      // Opgaven kan aldrig starte (fx rytteren er allerede fuldt scoutet): fjern den.
+      await removeQueued({ teamId, id: head.id }, supabase);
+    }
+    queue = queue.slice(1);
+  }
+  return { started };
+}
+
+// Sweep-stien: alle hold med noget i køen.
+export async function promoteAllScoutQueues({ supabase, now = new Date(), starters = DEFAULT_STARTERS } = {}) {
+  if (!(await isScoutQueueEnabled(supabase))) return { teams: 0, started: 0 };
+  const { data, error } = await supabase.from("scout_queue").select("team_id");
+  if (error) throw new Error(`scoutQueue: could not list queued teams: ${error.message}`);
+  const teamIds = [...new Set((data ?? []).map((r) => r.team_id))];
+  if (teamIds.length === 0) return { teams: 0, started: 0 };
+  const seasonId = await resolveActiveSeasonId(supabase);
+  let started = 0;
+  for (const teamId of teamIds) {
+    const r = await promoteScoutQueue({ teamId, supabase, now, seasonId, starters });
+    started += r.started;
+  }
+  return { teams: teamIds.length, started };
+}

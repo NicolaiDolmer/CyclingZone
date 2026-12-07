@@ -252,6 +252,7 @@ import { meanPhysiology, BENCHMARK_FIELDS } from "../lib/physiologyBenchmark.js"
 import { SCOUTING_CONFIG, deriveScoutState, canScout, buildScoutEstimate, estimatePotentialRange } from "../lib/scouting.js";
 import { isScoutPerStaffEnabled } from "../lib/scoutPerStaffFlag.js"; // #3854
 import { getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScout, loadReportScoutsForRiders, loadScoutHistory } from "../lib/scoutAssignmentService.js";
+import { isScoutQueueEnabled, loadQueue, enqueueScoutJob, removeQueued, moveQueued, promoteScoutQueue, QUEUE_MAX } from "../lib/scoutQueue.js";
 import { recordScoutLooks, loadEstimateDevelopmentXp } from "../lib/potentialEstimateWriter.js"; // #7685, #6110 F1
 import { trainingProgressView } from "../lib/trainingProgressView.js"; // #2578 + #6110 taendingsliste pkt. 2
 import {
@@ -2832,8 +2833,13 @@ router.get("/scouting/central", requireAuth, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   try {
     if (!(await isScoutSystemEnabled(req))) return res.status(403).json({ error: "scout_system_disabled" });
+    // #9160: en ledig spejder tager næste opgave i køen, FØR staten læses, så
+    // siden viser den startede opgave som aktiv med det samme.
+    const queueEnabled = await isScoutQueueEnabled(supabase);
+    if (queueEnabled) await promoteScoutQueue({ teamId: req.team.id, supabase });
     const state = await getScoutState(req.team.id, supabase);
-    res.json({ teamId: req.team.id, ...state });
+    const queue = queueEnabled ? await loadQueue(req.team.id, supabase) : [];
+    res.json({ teamId: req.team.id, ...state, queueEnabled, queue, queueMax: QUEUE_MAX });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2862,7 +2868,42 @@ router.post("/scouting/assignments", requireAuth, marketWriteLimiter, async (req
       return res.status(400).json({ error: "invalid_kind" });
     }
 
+    // #9160: alle spejdere optaget → læg opgaven i kø, hvis spilleren bad om det
+    // (body.queue) og kontakten er tændt. Betaling sker først ved start.
+    if (!result.ok && result.error === "capacity" && req.body?.queue === true && await isScoutQueueEnabled(supabase)) {
+      const queued = await enqueueScoutJob({ teamId: req.team.id, kind, riderId: req.body?.riderId ?? null, criteria: req.body?.criteria ?? null }, supabase);
+      if (!queued.ok) return res.status(409).json(queued);
+      return res.json({ ok: true, queued: true, item: queued.item });
+    }
     if (!result.ok) return res.status(409).json(result);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/scouting/queue/:id/remove — fjern en ventende opgave (koster intet).
+router.post("/scouting/queue/:id/remove", requireAuth, marketWriteLimiter, async (req, res) => {
+  if (!req.team) return res.status(400).json({ error: "No team found" });
+  try {
+    if (!(await isScoutSystemEnabled(req))) return res.status(403).json({ error: "scout_system_disabled" });
+    if (!(await isScoutQueueEnabled(supabase))) return res.status(403).json({ error: "scout_queue_disabled" });
+    const result = await removeQueued({ teamId: req.team.id, id: req.params.id }, supabase);
+    if (!result.ok) return res.status(404).json(result);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/scouting/queue/:id/move — flyt en ventende opgave op/ned. Body: { dir: 'up'|'down' }.
+router.post("/scouting/queue/:id/move", requireAuth, marketWriteLimiter, async (req, res) => {
+  if (!req.team) return res.status(400).json({ error: "No team found" });
+  try {
+    if (!(await isScoutSystemEnabled(req))) return res.status(403).json({ error: "scout_system_disabled" });
+    if (!(await isScoutQueueEnabled(supabase))) return res.status(403).json({ error: "scout_queue_disabled" });
+    const result = await moveQueued({ teamId: req.team.id, id: req.params.id, dir: req.body?.dir }, supabase);
+    if (!result.ok) return res.status(result.error === "not_found" ? 404 : 400).json(result);
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
