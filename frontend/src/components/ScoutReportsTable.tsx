@@ -14,7 +14,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import RiderLink from "./RiderLink";
+import RiderNameCell from "./rider/RiderNameCell";
 import TeamLink from "./TeamLink";
 import { Flag } from "./Flag";
 import RiderTypeBadge from "./rider/RiderTypeBadge";
@@ -85,7 +85,7 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
         const { data, error } = await supabase
           .from("riders")
           .select("id, firstname, lastname, nationality_code, primary_type, secondary_type, birthdate, team_id, is_retired, team:team_id(id, name)")
-          .in("id", ids.slice(i, i + 150));
+          .in("id", ids.slice(i, i + 150)); // pagination-safe: højst 150 id'er pr. kald (chunket), én række pr. id
         if (error) throw error;
         for (const r of (data ?? []) as unknown as RiderInfo[]) found[r.id] = r;
       }
@@ -154,9 +154,7 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
       render: (r: (typeof rows)[number]) => (
         <span className="inline-flex items-center gap-1.5 min-w-0">
           {r.rider.nationality_code && <Flag code={r.rider.nationality_code} title={getCountryName(r.rider.nationality_code)} />}
-          <RiderLink id={r.riderId} stopPropagation className="text-cz-1 hover:text-cz-accent-t transition-colors truncate">
-            {r.rider.firstname} {r.rider.lastname}
-          </RiderLink>
+          <RiderNameCell id={r.riderId} firstname={r.rider.firstname} lastname={r.rider.lastname} stopPropagation wrap />
         </span>
       ),
     },

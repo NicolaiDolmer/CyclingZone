@@ -3,7 +3,7 @@
 // money" vises, naar holdet mangler penge til netop den opgave, og den naeste
 // opgave holdet har raad til starter i stedet (koeen blokerer ikke).
 import { useTranslation } from "react-i18next";
-import RiderLink from "../RiderLink";
+import RiderNameCell from "../rider/RiderNameCell";
 import { Button, DataTable } from "../ui";
 import { useScoutCountdown, missionReadyLabel } from "../../lib/scoutCountdown";
 import { formatDate } from "../../lib/intl";
@@ -82,9 +82,7 @@ export default function ScoutJobsTable({ active, queue, riderNames, missionLabel
     const it = r.item;
     if (it.kind === "target" && it.rider_id) {
       return (
-        <RiderLink id={it.rider_id} stopPropagation className="text-cz-1 hover:text-cz-accent-t transition-colors">
-          {riderNames[it.rider_id] ?? "…"}
-        </RiderLink>
+        <RiderNameCell id={it.rider_id} name={riderNames[it.rider_id] ?? "…"} stopPropagation wrap />
       );
     }
     return <span className="text-cz-1">{missionLabel(it.mission_criteria)}</span>;
@@ -153,6 +151,7 @@ export default function ScoutJobsTable({ active, queue, riderNames, missionLabel
   return (
     <DataTable
       label={t("v2.jobs.title")}
+      data-sort-exempt="Aktive opgaver efter frist, derefter koeen i sin egen raekkefoelge"
       columns={columns}
       rows={rows}
       rowKey={(r: JobRow) => r.id}

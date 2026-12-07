@@ -100,6 +100,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "talent_marks_7879", // #7879
   "tactics_ready_7864", // Missing stage keeps this preview feature off.
   "rider_hover_card", // #2009
+  "scouting_v2_9119", // #9119
   "training_rotation", // #8548 (patch note 7.506)
   "training_week_priority", // #8549 (patch note 7.506)
   "training_day_override_8592", // #8592 (patch note 7.535)

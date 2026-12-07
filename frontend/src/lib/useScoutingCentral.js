@@ -164,7 +164,7 @@ export function useScoutingCentral() {
     if (!headers) return { ok: false, error: "auth" };
     const res = await apiFetch(`${API}/api/scouting/queue/${queueId}/remove`, { method: "POST", headers });
     if (res.networkError) return { ok: false, error: "network" };
-    const data = res.data || {};
+    const data = /** @type {{ ok?: boolean, error?: string }} */ (res.data || {});
     if (!res.ok || data.ok === false) return { ok: false, error: data.error || "failed" };
     await refresh();
     return { ok: true };

@@ -432,7 +432,7 @@ export default function ScoutingCentralPage() {
   );
   // Tabellen melder det synlige antal (uden ryttere, der er stoppet siden), så
   // fanens tal altid er det samme som tabellens.
-  const [visibleReportCount, setVisibleReportCount] = useState(null);
+  const [visibleReportCount, setVisibleReportCount] = useState(/** @type {number | null} */ (null));
   const reportCount = visibleReportCount ?? serverReportCount;
   const missionLabel = useCallback((criteria) => missionCriteriaLabel(criteria, {
     translateScope: (s) => t(`mission.scope.${s}`),

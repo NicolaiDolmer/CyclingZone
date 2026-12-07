@@ -142,6 +142,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "talent_marks_7879", area: "squad", label: "Talentmærker ved rytternavne (Toptalent, Næste generation)" },
   // #2009: hover-miniprofil på rytternavne. Kun visning, seedet off; beta først (ejer 7/11).
   { key: "rider_hover_card", area: "squad", label: "Hover-miniprofil på ryttere" },
+  // #9119: talentspejder v2 (faner Jobs/Reports, én rapporttabel, mission-sheet). Kun visning, seedet off.
+  { key: "scouting_v2_9119", area: "squad", label: "Talentspejder v2: faner og én rapporttabel" },
   // #8725 (TASTE v2 M1): små labels i sentence case i stedet for versaler. Kun visning, seedet off; beta først.
   { key: "sentence_case_8725", area: "squad", label: "Design: små labels uden versaler (sentence case)" },
   // #9074 (TASTE P22): rytterdatabasen på den fælles TanStack-tabel. Kun visning, seedet off.
@@ -379,6 +381,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "talent_marks_7879",
   // #2009: rytternavnene viser hover-miniprofilen paa dette flag.
   "rider_hover_card",
+  // #9119: /scouting vaelger v2-siden (faner, rapporttabel, mission-sheet) paa dette flag.
+  "scouting_v2_9119",
   // #8049: patch notes-siden vaelger den nye side paa dette flag (ogsaa for udloggede, naar det er on).
   "patch_notes_v2_8049",
   // #8045: loebsfilmen fortaeller angrebet kronologisk paa dette flag.
