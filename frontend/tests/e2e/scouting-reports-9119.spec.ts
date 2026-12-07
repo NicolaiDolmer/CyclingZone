@@ -45,7 +45,8 @@ test('#9119 scouting has Jobs and Reports tabs; reports is one table without ret
   const table = page.getByRole('table');
   await expect(table.getByRole('link', { name: /Lars Holm/ })).toBeVisible();
   await expect(table.getByRole('link', { name: /Pieter Vos/ })).toBeVisible();
-  await expect(table.getByRole('link', { name: 'Team Rival' })).toBeVisible();
+  // Holdet er ikke en standardkolonne paa telefon (kort navn + alder, potentiale, niveau).
+  if (!testInfo.project.name.startsWith('mobile')) await expect(table.getByRole('link', { name: 'Team Rival' })).toBeVisible();
   await expect(table.getByText('Old Rider')).toHaveCount(0);
   // Fanens tal følger tabellen: den stoppede rytter tælles ikke med.
   await expect(page.getByRole('tab', { name: /\(3\)/ })).toBeVisible();
