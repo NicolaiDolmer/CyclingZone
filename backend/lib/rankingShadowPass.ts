@@ -46,9 +46,9 @@ const lastStallAlarm = new WeakMap<object,number>();
 // #9262: never throws, so a failing heal can never swallow the parity alarm.
 // 'unavailable' = the migration has not reached this database yet.
 type SelfHeal={status:string;[key:string]:unknown};
-async function requestSelfHeal(client:Client,differences:unknown):Promise<SelfHeal>{
+async function requestSelfHeal(client:Client,differences:unknown,now:number):Promise<SelfHeal>{
   try{
-    const heal=await client.rpc('request_ranking_shadow_self_heal',{p_differences:differences??null});
+    const heal=await client.rpc('request_ranking_shadow_self_heal',{p_differences:differences??null,p_now:new Date(now).toISOString()});
     if(heal.error?.code==='PGRST202'||heal.error?.code==='42883') return {status:'unavailable'};
     if(heal.error) return {status:'error',message:heal.error.message};
     const data=heal.data as SelfHeal|null;
@@ -150,7 +150,7 @@ export async function runRankingShadowPass(client: Client, {
       // #9262: a real difference queues one rebuild (capped at one per rolling
       // day in SQL) so players do not keep wrong numbers until someone acts.
       // The alarm below is sent regardless of the heal outcome.
-      const selfHeal=result?.status==='different'?await requestSelfHeal(client,result?.differences):undefined;
+      const selfHeal=result?.status==='different'?await requestSelfHeal(client,result?.differences,executionNow):undefined;
       if(selfHeal) selfHealStatus=selfHeal.status;
       const failure=new Error('Ranking shadow parity differs from legacy matviews');
       captureExceptionFn?.(failure,{tags:{lib:'rankingShadowPass',...(selfHeal?{self_heal:selfHeal.status}:{})},

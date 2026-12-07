@@ -90,7 +90,7 @@ test('#9262: a difference requests one self-heal, and a failing or missing heal 
     assert.equal(ok,false);
     const heal=calls.filter(c=>c.name==='request_ranking_shadow_self_heal');
     assert.equal(heal.length,1,'exactly one heal request per difference');
-    assert.deepEqual(heal[0].args,{p_differences:{youth_rider_rankings_mv:6}});
+    assert.deepEqual(heal[0].args,{p_differences:{youth_rider_rankings_mv:6},p_now:new Date(0).toISOString()},'the injected clock, never the wall clock');
     assert.equal(alarms.length,1,expected[i]+': the alarm is always sent');
     assert.equal(alarms[0].message,'Ranking shadow parity differs from legacy matviews');
     assert.equal(alarms[0].tags.self_heal,expected[i]);

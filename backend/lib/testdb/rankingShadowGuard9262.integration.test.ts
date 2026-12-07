@@ -27,6 +27,7 @@ const definitions=views.map(name=>(name.startsWith('youth')?oldYouth:oldSenior)
 const RACES=60;
 // Outside the Copenhagen evening peak (19-22), no wall-clock read in the pass.
 const MORNING=Date.parse('2026-12-07T08:00:00Z');
+const DAY=24*60*60*1000;
 
 async function fixture(){
   const db=await PGlite.create();
@@ -214,10 +215,16 @@ test('#9262 ranking shadow guard and self-heal',async t=>{
     assert.equal(await count(db,'ranking_shadow_self_heal_log'),1);
     assert.ok(alarms.every(a=>a.tags.self_heal==='capped'));
 
-    // A day later the cap opens again.
-    await db.exec("UPDATE ranking_shadow_self_heal_log SET requested_at=requested_at-interval '25 hours';");
+    // Just under a day later on the injected clock: still capped.
     alarms.length=0;
-    await pass(MORNING+90000000);
+    await pass(MORNING+DAY-60000);
+    assert.equal(alarms[0].tags.self_heal,'capped');
+    assert.equal(await count(db,'ranking_shadow_self_heal_log'),1);
+    // The cap and the audit row follow the pass's clock, not the database's.
+    assert.equal((await db.query<{t:string}>('SELECT max(requested_at)::text t FROM ranking_shadow_self_heal_log')).rows[0].t.slice(0,16),'2026-12-07 08:00');
+    // A day later on the same injected clock the cap opens again.
+    alarms.length=0;
+    await pass(MORNING+DAY+60000);
     assert.equal(alarms[0].tags.self_heal,'queued');
     assert.equal(await count(db,'ranking_shadow_self_heal_log'),2);
     await drain(db);

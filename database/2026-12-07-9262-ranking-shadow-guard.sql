@@ -25,7 +25,7 @@
 --    Break-glass (ejer-gated, aldrig i normal drift): i én transaktion
 --    ALTER TABLE <tabel> DISABLE TRIGGER ranking_shadow_write_guard ... ENABLE.
 --
--- 2) SELVHELBREDELSE. request_ranking_shadow_self_heal(p_differences) laegger
+-- 2) SELVHELBREDELSE. request_ranking_shadow_self_heal(p_differences,p_now) laegger
 --    en 'rebuild'-markoer, naar paritetstjekket har fundet 'different'
 --    (kaldes af backend/lib/rankingShadowPass.ts, som stadig alarmerer i
 --    Sentry). Loft: hoejst én markoer pr. rullende doegn, holdt i DB, saa
@@ -41,12 +41,12 @@
 --
 -- POST-VERIFY (read-only, efter apply):
 --   SELECT tgrelid::regclass FROM pg_trigger WHERE tgname='ranking_shadow_write_guard'; -- 5 raekker
---   SELECT to_regprocedure('public.request_ranking_shadow_self_heal(jsonb)') IS NOT NULL; -- true
+--   SELECT to_regprocedure('public.request_ranking_shadow_self_heal(jsonb,timestamptz)') IS NOT NULL; -- true
 --   Koeen draenes stadig (get_ranking_shadow_metrics()->>'queue_length' falder til 0
 --   efter naeste resultat) og Railway-loggen viser '[ranking-shadow] pass' uden 42501.
 --
 -- Rollback: DROP TRIGGER IF EXISTS ranking_shadow_write_guard ON <hver af de fem tabeller>;
---   DROP FUNCTION IF EXISTS public.request_ranking_shadow_self_heal(jsonb);
+--   DROP FUNCTION IF EXISTS public.request_ranking_shadow_self_heal(jsonb,timestamptz);
 --   (ranking_shadow_self_heal_log kan blive staaende; den er kun et revisionsspor.)
 --
 -- Refs #9262 #9231 #6765 #7664
@@ -101,10 +101,14 @@ GRANT SELECT,INSERT,UPDATE,DELETE ON TABLE public.ranking_shadow_self_heal_log T
 REVOKE ALL ON SEQUENCE public.ranking_shadow_self_heal_log_id_seq FROM PUBLIC,anon,authenticated,service_role;
 GRANT USAGE ON SEQUENCE public.ranking_shadow_self_heal_log_id_seq TO service_role;
 
-CREATE OR REPLACE FUNCTION public.request_ranking_shadow_self_heal(p_differences jsonb DEFAULT NULL)
+-- Codex P1 (AGENTS rule 16): the pass injects its execution time (p_now) for the
+-- cap and the audit row, as check_ranking_shadow_parity already does for the
+-- peak window. NULL = database clock (manual calls).
+DROP FUNCTION IF EXISTS public.request_ranking_shadow_self_heal(jsonb);
+CREATE OR REPLACE FUNCTION public.request_ranking_shadow_self_heal(p_differences jsonb DEFAULT NULL,p_now timestamptz DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path=public,pg_temp SET lock_timeout='2s' AS $$
-DECLARE v_now timestamptz:=clock_timestamp(); v_last timestamptz; v_marker bigint;
+DECLARE v_now timestamptz:=coalesce(p_now,clock_timestamp()); v_last timestamptz; v_marker bigint;
 BEGIN
   -- Samme delte trin-laas som kildeskriverne: et samtidigt flagskift (der
   -- toemmer koeen under eksklusiv laas) kan ikke flette sig ind.
@@ -129,8 +133,8 @@ BEGIN
   RETURN jsonb_build_object('status','queued','marker_id',v_marker::text,'requested_at',v_now);
 END;
 $$;
-REVOKE ALL ON FUNCTION public.request_ranking_shadow_self_heal(jsonb) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.request_ranking_shadow_self_heal(jsonb) TO service_role;
+REVOKE ALL ON FUNCTION public.request_ranking_shadow_self_heal(jsonb,timestamptz) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.request_ranking_shadow_self_heal(jsonb,timestamptz) TO service_role;
 
 DO $verify$
 BEGIN
