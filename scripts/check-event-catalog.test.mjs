@@ -6,10 +6,10 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { extractKnownEvents, extractDocumentedEvents, collectCalls } from "./check-event-catalog.mjs";
-
-const CALL_RE = /\blog(?:First)?Event\(\s*["']([a-z0-9_]+)["']/g;
-const SERVER_RE = /event_name:\s*["']([a-z0-9_]+)["']/g;
+import {
+  extractKnownEvents, extractDocumentedEvents, extractFrozenList, collectCalls, findCatalogProblems,
+  CALL_RE, SERVER_RE, TERNARY_CALL_RE,
+} from "./check-event-catalog.mjs";
 
 test("extractKnownEvents: laeser navnene ud af den frosne array-literal og ignorerer kommentarer", () => {
   const src = [
@@ -94,4 +94,83 @@ test("integration: det aegte repo er i sync (samme kontrakt som selve guarden)",
   assert.ok(documented && documented.size > 0, "§3-tabellen skal kunne laeses");
   const missing = [...known].filter((n) => !documented.has(n));
   assert.deepEqual(missing, [], "hvert KNOWN_EVENTS-navn skal have en raekke i ANALYTICS_STACK.md §3");
+});
+
+// --- #9081: tovejs-reglerne -------------------------------------------------
+
+const set = (...names) => new Set(names);
+function problems({ known = set(), posthogOnly = set(), documented = set(), frontend = [], server = [] } = {}) {
+  return findCatalogProblems({
+    known, posthogOnly, documented,
+    frontendFiles: frontend.map((src, i) => ({ file: `f${i}.tsx`, src })),
+    serverFiles: server.map((src, i) => ({ file: `s${i}.ts`, src })),
+  });
+}
+
+test("doedt event: et navn i KNOWN_EVENTS uden kaldssted fejler (#9081)", () => {
+  const got = problems({ known: set("a_used", "b_dead"), documented: set("a_used", "b_dead"), frontend: ['logEvent("a_used");'] });
+  assert.equal(got.length, 1);
+  assert.match(got[0], /b_dead .*fyres ingen steder/);
+});
+
+test("doedt event: et navn i POSTHOG_ONLY_EVENTS uden kaldssted fejler", () => {
+  const got = problems({ posthogOnly: set("p_dead"), documented: set("p_dead") });
+  assert.equal(got.length, 1);
+  assert.match(got[0], /p_dead .*POSTHOG_ONLY_EVENTS.*doedt event/);
+});
+
+test("intern skrive-vej i logEvent.js (mirrorToPosthog/event_name) taeller som kaldssted", () => {
+  const src = 'mirrorToPosthog("signup", {}, id); insert({ event_name: "signup" });';
+  assert.deepEqual(problems({ known: set("signup"), documented: set("signup"), frontend: [src] }), []);
+});
+
+test("ternaer som foerste argument taeller begge grene som kaldssteder", () => {
+  const src = 'logEvent(data.action === "promoted" ? "academy_promote" : "academy_demote", { riderId });';
+  assert.deepEqual([...collectCalls(src, TERNARY_CALL_RE)].sort(), ["academy_demote", "academy_promote"]);
+  const known = set("academy_promote", "academy_demote");
+  assert.deepEqual(problems({ known, documented: known, frontend: [src] }), []);
+});
+
+test("et literal-navn foer et komma er ikke en ternaer (ingen falske kaldssteder)", () => {
+  const src = 'logEvent("x_event", flag ? "not_an_event" : "neither");';
+  assert.deepEqual([...collectCalls(src, TERNARY_CALL_RE)], []);
+});
+
+test("PostHog-only-kaldssted uden POSTHOG_ONLY_EVENTS og uden §3 giver to fejl", () => {
+  const got = problems({ frontend: ['capturePosthogEvent("search_no_results", { surface });'] });
+  assert.equal(got.length, 2);
+  assert.ok(got.some((p) => /mangler i POSTHOG_ONLY_EVENTS/.test(p)));
+  assert.ok(got.some((p) => /mangler en raekke/.test(p)));
+});
+
+test("PostHog-spejlingen af et KNOWN_EVENTS-navn kraever ikke POSTHOG_ONLY_EVENTS", () => {
+  const src = 'logEvent("auction_view"); capturePosthogEvent("auction_view", {});';
+  assert.deepEqual(problems({ known: set("auction_view"), documented: set("auction_view"), frontend: [src] }), []);
+});
+
+test("et navn maa ikke staa i begge kataloger", () => {
+  const got = problems({ known: set("dup"), posthogOnly: set("dup"), documented: set("dup"), frontend: ['logEvent("dup");'] });
+  assert.ok(got.some((p) => /baade i KNOWN_EVENTS og POSTHOG_ONLY_EVENTS/.test(p)));
+});
+
+test("server-milepael som konstant skal dokumenteres", () => {
+  const src = 'export const FIRST_AUCTION_WON_EVENT = "first_auction_won"; captureServerEvent({ event: FIRST_AUCTION_WON_EVENT });';
+  const got = problems({ server: [src] });
+  assert.equal(got.length, 1);
+  assert.match(got[0], /first_auction_won .*mangler en raekke/);
+  assert.deepEqual(problems({ documented: set("first_auction_won"), server: [src] }), []);
+});
+
+test("extractFrozenList laeser POSTHOG_ONLY_EVENTS-blokken", () => {
+  const src = 'export const POSTHOG_ONLY_EVENTS = Object.freeze([\n  // "kommentar"\n  "race_view_summary",\n]);';
+  assert.deepEqual([...extractFrozenList(src, "POSTHOG_ONLY_EVENTS")], ["race_view_summary"]);
+});
+
+test("integration: hele guarden er groen paa det aegte repo (ingen doede events)", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const path = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), "check-event-catalog.mjs");
+  const run = spawnSync(process.execPath, [script], { encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
 });

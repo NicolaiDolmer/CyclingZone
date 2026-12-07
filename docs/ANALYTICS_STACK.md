@@ -20,7 +20,7 @@ Hvert værktøj ejer ÉT tal. Er to værktøjer uenige om "det samme", så slå 
 | Værktøj | Ejer sandheden om | Ejer IKKE | Status |
 |---|---|---|---|
 | **Postgres (Supabase)** | Tragt, aktivitet, retention, attribution, abonnementer, alle absolutte tal | Hvorfor en flade er svær at bruge | ✅ i drift |
-| **PostHog** | Kerne-rejsen som funnel (signup → `team_created` → `first_bid` → `first_race_with_own_squad` → `first_training`), D1/D7-retention på `$pageview` for identificerede brugere, ad hoc-spørgsmål via MCP | Penge (Alunta/Postgres ejer dem); absolutte bruger- og signup-tal (Postgres); session-optagelser (Clarity, ejer 6/10) | 📄 variant A (ejer 6/10, [#4321](https://github.com/NicolaiDolmer/CyclingZone/issues/4321)): `posthog-js-lite`, EU-cloud via `/ingest`, **cookieløs** (`persistence: "memory"`), kører for alle undtagen aktivt afviste, identify på intern UUID efter login. ❓ **0 events indtil `VITE_POSTHOG_KEY` er sat i Vercel**; backend-eventet kræver `POSTHOG_PROJECT_KEY` på Railway ([#6278](https://github.com/NicolaiDolmer/CyclingZone/issues/6278)) |
+| **PostHog** | Kerne-rejsen som funnel (signup → `team_created` → `first_bid` → `first_race_with_own_squad` → `first_training`), D1/D7-retention på `$pageview` for identificerede brugere, ad hoc-spørgsmål via MCP | Penge (Alunta/Postgres ejer dem); absolutte bruger- og signup-tal (Postgres); session-optagelser (Clarity, ejer 6/10) | 📄 variant A (ejer 6/10, [#4321](https://github.com/NicolaiDolmer/CyclingZone/issues/4321)): `posthog-js-lite`, EU-cloud via `/ingest`, **cookieløs** (`persistence: "memory"`), kører for alle undtagen aktivt afviste, identify på intern UUID efter login. ✅ **Modtager events i prod** (målt 7/12 via MCP): `$lib=js` fra `cyclingzone.org` gennem `/ingest`, og `$lib=cyclingzone-backend` fra Railway. `VITE_POSTHOG_KEY` (Vercel) og `POSTHOG_PROJECT_KEY` (Railway) er altså sat ([#9081](https://github.com/NicolaiDolmer/CyclingZone/issues/9081)) |
 | **GA4** | Adfærd efter landing, sessions, engagement, koblingen til Search Console | Ranking-position; absolutte brugertal | 📄 i drift, beholdes ved siden af PostHog (ejer 8/9). SPA-pageviews afhænger af en admin-toggle, se §6 |
 | **Google Search Console** | Søgning: impressions, klik, CTR, gennemsnitsposition, query-liste, indeksdækning | Adfærd efter landing; konvertering | 📄 property DNS-verificeret 30/6. Programmatisk adgang: service-konto planlagt, `scripts/gsc-report.mjs` klar, se §7 |
 | **Microsoft Clarity** | Kvalitativ friktion: replay, heatmaps, dead clicks, rage clicks, JS-fejl | Bruger- og sessionstal (se §6) | 📄 i drift. **Revurderes efter fire ugers PostHog-drift** ([#4321](https://github.com/NicolaiDolmer/CyclingZone/issues/4321)) |
@@ -41,7 +41,7 @@ Hvert værktøj ejer ÉT tal. Er to værktøjer uenige om "det samme", så slå 
 - **Kerne-rejsen.** `signup` og `first_bid` fandtes. Nye: `team_created` (første dashboard-load med et hold under 7 dage gammelt, kædet efter signup-flushen så rækkefølgen holder) og `first_training` (afledt i `logEvent()` af første trænings-handling, se §3). `first_race_with_own_squad` sendes **server-side** fra backend med env `POSTHOG_PROJECT_KEY` ([#6278](https://github.com/NicolaiDolmer/CyclingZone/issues/6278)), ikke fra klienten. "Tilbage dag 2/7" kræver ingen kode: det er PostHog-retention på `$pageview` for identificerede personer.
 - **Kampagne-attribution i SPA'en.** `signup`, `team_created` og `first_training` spejler kontooprettelsens first-touch-`utm_source`, `utm_medium`, `utm_campaign` og `utm_content` som event-properties og `$set_once`-person-properties under variant A. Auth-metadata fra oprettelsen holder dem adskilt fra den nuværende URL og fra en anden brugers lokale snapshot. `signup_attribution` er fortsat den autoritative kilde. Et UTM-mærket `$pageview` beskriver sidebesøget, og anonyme ID'er overlever ikke en fuld navigation mellem dokumenter.
 - **Tæl first_* som unikke personer i PostHog, ikke som rå events.** Dedup-flaget `cz_first_event_v1:*` i localStorage skrives kun med analytics-ja (uændret). For en bruger der ikke har svaret på banneret skriver vi bevidst intet, så et `first_*`-event kan nå PostHog én gang pr. page load. `signup` er undtaget: dens eksisterende markør skifter værdi til `posthog_sent`, så den kun sendes én gang.
-- **Dashboard D1/D7** bygges i PostHog når der er data (kræver `VITE_POSTHOG_KEY` i Vercel). Det er et supplement; gate-D7 er stadig Postgres-kohorte-tallet i §4b.
+- **Dashboard D1/D7** bygges i PostHog (data flyder, se §3a). Det er et supplement; gate-D7 er stadig Postgres-kohorte-tallet i §4b.
 
 Tommelfingerregler ved konflikt:
 
@@ -54,7 +54,7 @@ Tommelfingerregler ved konflikt:
 | Kilde | MCP virker | Bemærkning |
 |---|---|---|
 | Supabase | ✅ ja, read-only SQL | Den vigtigste. Slå kolonner op i `database/schema-snapshot.json` FØR ad hoc-SQL ([#3769](https://github.com/NicolaiDolmer/CyclingZone/issues/3769)) |
-| PostHog | ✅ ja (`read-data-schema`, `execute-sql`) | Svarer, men projektet er tomt indtil `VITE_POSTHOG_KEY` er sat i Vercel (SDK'et er wiret, §1a) |
+| PostHog | ✅ ja (`read-data-schema`, `execute-sql`) | Data flyder fra klient og server (målt 7/12). Tal derfra er privat og skrives aldrig på GitHub |
 | Microsoft Clarity | ✅ ja | Dashboard-tal + session-recordings. Læs §6 om oppustningen før du citerer et tal |
 | Alunta | ✅ ja, skrivebeskyttet | Se `docs/BILLING_STACK.md` §7 |
 | Sentry | ✅ ja, plus `scripts/sentry-issues.mjs` | Scriptet er fallback når MCP'en er slået fra |
@@ -108,11 +108,36 @@ Ordlyden binder os. Nøglerne i `frontend/public/locales/{en,da}/banners.json`:
 
 Mail-sweeps gater alle typer på `users.email_prefs` (opt-out, fravær = tilmeldt). `race_digest` gater derudover på at `consent_preferences.email_marketing === true` (`backend/lib/emailRaceDigestSweep.js:195`, 📄 #4654, verificeret 8/9 af EMAIL_STACK-workeren). `welcome` og `day1` læser bevidst ikke consent, fordi de er onboarding til egen konto. Hjemmel og gate-kæde pr. mailtype hører til i `docs/EMAIL_STACK.md`; her står kun at gate-logikken findes, så ingen forveksler felterne.
 
-## 3. Event-katalog: alle navne i `player_events`
+## 3. Event-katalog: alle event-navne (player_events, PostHog og server)
 
-`player_events(id, team_id, user_id, event_name, event_data, created_at)`. To skrive-veje: klienten via `logEvent()`/`logFirstEvent()` (samtykke-gatet), og to server-side inserts med service-role (ikke gatet).
+Tre skrive-veje:
 
-> **Regel:** et nyt event kræver **en række her OG et navn i `KNOWN_EVENTS`** (`frontend/src/lib/logEvent.js`). `KNOWN_EVENTS` driver Detector E's "deployet feature med 0 brugere"-alarm; denne tabel er den menneskelæsbare definition. Guarden `node scripts/check-event-catalog.mjs` fejler hvis et navn mangler ét af stederne. Den kører i CI (`frontend-build`, required), i `scripts/preflight-pr.ps1` og som `npm run check:event-catalog` ([#5369](https://github.com/NicolaiDolmer/CyclingZone/issues/5369)).
+1. **`player_events` + PostHog-spejling:** klienten via `logEvent()`/`logFirstEvent()`. Postgres-rækken kræver analytics-ja; PostHog-kopien følger PostHog-gaten (§2b). Navnet står i `KNOWN_EVENTS` (`frontend/src/lib/logEvent.js`).
+2. **Kun PostHog:** `capturePosthogEvent()` for adfærdsmålinger, der ikke må tælle som aktivitet i retention-RPC'erne. Navnet står i `POSTHOG_ONLY_EVENTS` (`frontend/src/lib/posthogCapture.ts`).
+3. **Server:** `player_events`-inserts med service-role (betaling) og PostHog-milepæle fra backend (`captureServerEvent` i `backend/lib/posthogServer.ts`, dedup i `user_milestones`). Adblock-sikre og uafhængige af om spilleren er online.
+
+> **Regel:** et nyt event kræver **en række her OG et navn i `KNOWN_EVENTS` eller `POSTHOG_ONLY_EVENTS`** (server-events kun en række). **Og et navn i et katalog skal fyres et sted i koden.** Guarden `node scripts/check-event-catalog.mjs` håndhæver begge retninger: et udokumenteret kaldssted fejler, og et katalognavn uden kaldssted fejler som **dødt event** ([#9081](https://github.com/NicolaiDolmer/CyclingZone/issues/9081); `onboarding_first_bid_recommendation_clicked` døde lydløst i #8316). Den scanner `.js/.jsx/.ts/.tsx` i `frontend/src` og de backend-filer, der kalder `captureServerEvent`. Den kører i CI (`frontend-build`, required), i `scripts/preflight-pr.ps1` og som `npm run check:event-catalog` ([#5369](https://github.com/NicolaiDolmer/CyclingZone/issues/5369)).
+>
+> **Navngivning:** `snake_case`, `<objekt>_<udsagnsord i datid>` (`auction_bid_placed`, `race_viewed`). Milepæle hedder `first_<handling>` og sendes én gang pr. person. Feature-canaries hedder `feature_<flade>_<opened|viewed>`. **Egenskaber** bærer aldrig e-mail, navn, fritekst eller id'er på andre spillere; et id på spillerens egen ting (`race_id`, `team_id`) er tilladt. Personen identificeres kun med intern UUID via `identify`.
+
+### 3a. Tragten fra tilmelding til fastholdelse (PostHog-funnel)
+
+Rækkefølgen er kerne-rejsen. "Ejer" er det område, der skal holde trinnet i live, og som svarer, hvis trinnet tørrer ud. Tæl unikke personer, aldrig rå events.
+
+| Trin | Event | Kilde | Egenskaber | Ejer |
+|---|---|---|---|---|
+| 1 Tilmelding | `signup` | klient (`flushPendingSignup`) | first-touch `utm_*` som `$set_once` | Vækst/onboarding |
+| 2 Starttrup | `team_created`, derefter `team_drafted` | klient | `team_drafted`: `{rider_count}` | Onboarding |
+| 3 Første bud | `first_bid` | klient | ingen | Marked/auktioner |
+| 4 Vundet auktion | *server-milepæl, mangler* | backend-sweep ([#9081](https://github.com/NicolaiDolmer/CyclingZone/issues/9081) PR C) | | Marked/auktioner |
+| 5 Udtagelse | *server-milepæl, mangler* | backend-sweep ([#9081](https://github.com/NicolaiDolmer/CyclingZone/issues/9081) PR C) | | Løb/udtagelse |
+| 6 Træning | `first_training` | klient (afledt af `TRAINING_ACTION_EVENTS`) | `{via}` | Træning |
+| 7 Løb set | `race_viewed` (klient), `first_race_with_own_squad` (server) | klient + server | server: `{race_id, stage_number, squad, days_since_signup}` | Løb/motor |
+| 8 Tilbage D1/D7 | PostHog-retention på `$pageview` for identificerede personer | klient | | Vækst |
+
+Sidespor i samme tragt: **scouting** (`feature_rider_scouting_tab_opened`) og **rytterprofiler** (`feature_rider_*_tab_opened`), samt **friktion** (`search_no_results`, `route_not_found` når de lander, og `action_rejected`).
+
+Kendte grænser, valgt med vilje (variant A, ejer 6/10): den anonyme id lever én page load, så besøg før e-mailbekræftelsen kobles ikke til personen. Kanal-attributionen bæres i stedet af `signup_attribution` → `$set_once`.
 
 Kolonnen "Kendt" = står i `KNOWN_EVENTS` (og er dermed canary-overvåget). Volumen er ✅ målt mod prod 8/9.
 
@@ -131,7 +156,7 @@ Kolonnen "Kendt" = står i `KNOWN_EVENTS` (og er dermed canary-overvåget). Volu
 | `first_race_result_viewed` | ja | `TeamResultsTab.jsx:102` | Brugeren ÅBNEDE selv sit holds resultat første gang. Adskilt fra ovenstående med vilje |
 | `onboarding_step2_one_click` | ja | `OnboardingProgressCard.jsx:114` | "Kør ugens træning" på kom-i-gang-kortet: sætter assistentens anbefalede fokus for truppen og kører dagen i ét klik. Bærer `{ridersTrained}`. Måler om trin 2 stadig er det faldende onboarding-trin ([#5241](https://github.com/NicolaiDolmer/CyclingZone/issues/5241)) |
 | `onboarding_first_bid_recommendation_shown` | ja | `AuctionsPage.jsx:1278` | Bud-anbefalingen blev vist til en ny manager |
-| `onboarding_first_bid_recommendation_clicked` | ja | `AuctionsPage.jsx:1302` | Anbefalingen blev brugt. Forholdet til `_shown` er selve målingen |
+| `onboarding_first_bid_recommendation_clicked` | ja | `AuctionsPage.jsx` (`openAuctionSheetTracked`) | Anbefalingen blev brugt: manageren åbnede bud-arket på den markerede "First pick"-række. Bærer `{proxy}`. Én gang pr. besøg som `_shown`, så forholdet er selve målingen. Genindført 7/12 ([#9081](https://github.com/NicolaiDolmer/CyclingZone/issues/9081)) efter at knappen, der fyrede det, forsvandt i #8316, så det stod på 0 fra 17/11 til 7/12 |
 
 ### Kerne-loop
 
@@ -206,9 +231,17 @@ PR #9035 fjerner browserens PostHog-afsendelse af `web_vital_measured`. PostHog-
 
 Ejerens feltliste for anonym telemetri omfatter hændelsesnavn, enhedstype, side og filter- eller kolonnenavn. Med de felter kan et nyt event ikke måle p75 for LCP, INP eller CLS. Den eksisterende GA4-strøm fortsætter under sit hidtidige samtykke.
 
+### Kun PostHog (`POSTHOG_ONLY_EVENTS`)
+
+| Event | Kendt | Fyrer fra | Betydning |
+|---|---|---|---|
+| `dashboard_card_viewed` | posthog | `dashboardCardEvents.ts` | Første synlighed af et kort pr. dashboardbesøg. Bærer `{card_id}` ([#8448](https://github.com/NicolaiDolmer/CyclingZone/issues/8448)) |
+| `dashboard_card_clicked` | posthog | `dashboardCardEvents.ts` | Klik i kortet, også hvor der ingen aktiv handling er. Bærer `{card_id}` ([#8448](https://github.com/NicolaiDolmer/CyclingZone/issues/8448)) |
+| `race_view_summary` | posthog | `useRaceViewTelemetry.ts` | Én pr. visning af løbssiden, se afsnittet om løbssiden nedenfor ([#7778](https://github.com/NicolaiDolmer/CyclingZone/issues/7778)) |
+
 ### Dashboard (kun PostHog, #8448)
 
-`dashboard_card_viewed` registrerer første synlighed af et kort pr. dashboardbesøg. `dashboard_card_clicked` registrerer klik i kortet, også hvor der ingen aktiv handling er. Begge har den faste, ikke-personlige egenskab `card_id`. Hændelserne bruger PostHogs eksisterende samtykke- og kontogate og skrives ikke til `player_events`.
+Begge kort-events har den faste, ikke-personlige egenskab `card_id`. De bruger PostHogs eksisterende samtykke- og kontogate og skrives ikke til `player_events`.
 
 ### Løbssiden (kun PostHog og Clarity, #7778)
 
@@ -233,6 +266,7 @@ Ikke i `player_events`: `capturePosthogEvent` direkte, kun med samtykke.
 |---|---|---|---|
 | `checkout_started` | server | `backend/lib/billingCheckout.js:140` | Checkout-session oprettet. Bærer `{interval, currency}`. Fire-and-forget: må aldrig vælte et køb |
 | `checkout_completed` | server | `backend/lib/aluntaWebhook.js:281` | Betalingen gik igennem. Bærer `{plan_interval, currency}` ([#4646](https://github.com/NicolaiDolmer/CyclingZone/issues/4646)) |
+| `first_race_with_own_squad` | server | `backend/lib/posthogServer.ts` (fra løbsfinaliseringen) | Første gang et menneskeholds ryttere har kørt et færdigt officielt løb eller en etape. Kun PostHog + `user_milestones`, aldrig `player_events`. Bærer `{race_id, stage_number, squad, days_since_signup, team_id}` + first-touch `utm_*` ([#6278](https://github.com/NicolaiDolmer/CyclingZone/issues/6278)) |
 
 ### Historiske navne (fyres ikke længere, findes i tabellen)
 
@@ -347,7 +381,7 @@ Alt herunder er noget der **aktivt gør et tal forkert i dag**. Læs listen før
 | 7 | **`/admin/growth` opdateres ikke automatisk** | Dashboardet kan vise forældede tal uden at sige det | 📄 [#3453](https://github.com/NicolaiDolmer/CyclingZone/issues/3453). §4a beskriver UTC-planen og friskhedsmarkeringen for vækstoversigten |
 | 8 | **`users.browser_language` er næsten tom** | ✅ målt 8/9: 4 af 263 rækker udfyldt. Kolonnen kom 3/9 og skrives KUN af `handle_new_user()` ved nye signups | 📄 [#4811](https://github.com/NicolaiDolmer/CyclingZone/issues/4811). Konsistent med kolonnens alder, ikke nødvendigvis en fejl. Sprogfordeling for eksisterende brugere skal tages fra `users.language`, ikke herfra |
 | 9 | **Sprint-metrics-snapshottet kører ikke** | `.github/workflows/sprint-metrics-snapshot.yml.disabled`. Der findes ingen automatisk historik på DAU/WAU/MAU ud over `growth_metric_snapshots` | 📄 bevidst deaktiveret. `backend/scripts/snapshot-sprint-metrics.mjs` findes og kan køres manuelt |
-| 10 | **PostHog-projektet er tomt** | 0 events nogensinde. Ethvert PostHog-tal er indtil videre ikke-eksisterende, ikke lavt | ❓ SDK'et er wiret (variant A, §1a); ingestion starter først når `VITE_POSTHOG_KEY` er sat i Vercel ([#4321](https://github.com/NicolaiDolmer/CyclingZone/issues/4321)) |
+| 10 | ~~PostHog-projektet er tomt~~ **forældet 7/12** | Påstanden stod her længe efter at data begyndte at flyde | ✅ Målt 7/12 via MCP: klient- og server-events lander, `$identify` kobler personer ([#9081](https://github.com/NicolaiDolmer/CyclingZone/issues/9081)). Vagt mod tavs pipeline-død: [#5305](https://github.com/NicolaiDolmer/CyclingZone/issues/5305) |
 | 11 | ~~16 events er canary-blinde~~ **lukket 18/9** | De fyrede i prod, men stod ikke i `KNOWN_EVENTS`, så Detector E ville ikke opdage at de tørrede ud | ✅ Alle 16 tilføjet i [#5369](https://github.com/NicolaiDolmer/CyclingZone/issues/5369). 15 flyder (8 til 3.502 pr. 30 dage, målt mod prod 18/9); `academy_intake_pull` flyder nu og er ikke længere whitelistet (22/10). Guarden FEJLER nu på et nyt canary-blindt event |
 | 12 | **First-touch tabt på marketing-forsiden fra 14/9** | Signups via marketing-forsiden fik vores egen side som referrer og ingen UTM. Den eksterne referrer er tabt for de rækker | 🔧 [#5310](https://github.com/NicolaiDolmer/CyclingZone/issues/5310): skrive-siden rettet, læse-siden udleder UTM fra referrerens query eller viser "ukendt (tabt i marketing)". Ingen backfill. Se `docs/GROWTH_STACK.md` §3.5 |
 
@@ -356,7 +390,7 @@ Alt herunder er noget der **aktivt gør et tal forkert i dag**. Læs listen før
 | Script | Hvad | Kør |
 |---|---|---|
 | `scripts/gsc-report.mjs` | Search Console: separate ejendomstotaler, top queries/sider/lande/enheder og daglig serie. Endelige web-data, Pacific-datoer, tre dages forsinkelse; ingen indekseringsmåling | `infisical run --env=dev -- node scripts/gsc-report.mjs --weekly --out=<privat-sti>/seo-uge.md` (eller `--days=28`, `--json`, `--site=<url>`, `--now=<ISO>`) |
-| `scripts/check-event-catalog.mjs` | Forward-guard: hvert `player_events`-navn skal stå i §3 OG i `KNOWN_EVENTS`. Kører i CI (`frontend-build`) + preflight | `node scripts/check-event-catalog.mjs` |
+| `scripts/check-event-catalog.mjs` | Tovejs-guard: hvert kaldssted skal stå i §3 og i `KNOWN_EVENTS`/`POSTHOG_ONLY_EVENTS`, og hvert katalognavn skal fyres i koden (døde events fejler, #9081). Kører i CI (`frontend-build`) + preflight | `node scripts/check-event-catalog.mjs` |
 | `scripts/sentry-issues.mjs` | Uresolvede prod-fejl uden MCP | `infisical run --env=dev -- node scripts/sentry-issues.mjs --period=24h` |
 | `scripts/monday-numbers.mjs` | Ugens tal (`docs/GROWTH_STACK.md`) | ❓ skrives i søster-PR i samme bølge |
 | `backend/scripts/snapshot-sprint-metrics.mjs` | Manuelt snapshot af sprint-metrics | Workflowen er `.disabled`, se §6 punkt 9 |
@@ -376,7 +410,7 @@ service-only efter `2026-10-06-6221-roadmap-service-rpcs.sql`; browseren har
 ingen EXECUTE-adgang, heller ikke med admin-rollen. Drift-scriptets eksisterende
 service-kald til resync bevares. Claude applies migrationen efter merge.
 
-**PostHog-MCP:** read-only under `read-data-schema` og `execute-sql`. Skriv aldrig til PostHog fra en session.
+**PostHog-MCP:** læs med `read-data-schema` og `execute-sql`. Skriv aldrig event- eller persondata til PostHog fra en session. Insights og dashboards (rene visninger) må oprettes, når et issue beder om det ([#9081](https://github.com/NicolaiDolmer/CyclingZone/issues/9081)).
 
 **Retention på rå telemetri:** `traffic_events` og `identity_events` slettes efter 180 dage af daglige cron-job (`backend/cron.js`). `identity_events` bærer IP og user agent og er derfor personoplysninger; `traffic_events` er PII-fri, men slettes alligevel.
 
@@ -384,7 +418,7 @@ service-kald til resync bevares. Claude applies migrationen efter merge.
 
 | # | Sag | Blokerer |
 |---|---|---|
-| [#4321](https://github.com/NicolaiDolmer/CyclingZone/issues/4321) | PostHog variant A (ejer 6/10): cookieløs, kører for alle undtagen aktivt afviste, identify efter login, kerne-rejsen. Mangler: `VITE_POSTHOG_KEY` i Vercel + D1/D7-dashboard i PostHog | Produkt-funnels |
+| [#4321](https://github.com/NicolaiDolmer/CyclingZone/issues/4321) / [#9081](https://github.com/NicolaiDolmer/CyclingZone/issues/9081) | PostHog variant A (ejer 6/10) kører i prod. Rest: tragt- og D1/D7-dashboard i PostHog, server-milepæle for vundet auktion og første udtagelse, søgning uden resultat og ukendte ruter | Produkt-funnels |
 | [#3797](https://github.com/NicolaiDolmer/CyclingZone/issues/3797) | GSC-service-konto oprettes af ejeren, så `gsc-report.mjs` kan køre | Søgemåling |
 | [#5051](https://github.com/NicolaiDolmer/CyclingZone/issues/5051) | LTV-prisdrift 26500 mod 21200 | Troværdige penge-tal i admin |
 | [#3453](https://github.com/NicolaiDolmer/CyclingZone/issues/3453) | `/admin/growth` opdateres ikke automatisk | Tillid til dashboardet |
@@ -412,7 +446,7 @@ service-kald til resync bevares. Claude applies migrationen efter merge.
 node scripts/check-event-catalog.mjs
 ```
 
-Fejler hvis et event fyrer i koden uden at stå i §3-tabellen, eller hvis `KNOWN_EVENTS` har et navn der ikke er dokumenteret her. Fejler også på events der fyrer og er dokumenteret, men mangler i `KNOWN_EVENTS` (canary-blinde). ✅ Hooket ind i CI (`frontend-build`) og `scripts/preflight-pr.ps1` fra 18/9 ([#5369](https://github.com/NicolaiDolmer/CyclingZone/issues/5369)).
+Fejler hvis et event fyrer i koden uden at stå i §3-tabellen, hvis `KNOWN_EVENTS`/`POSTHOG_ONLY_EVENTS` har et navn der ikke er dokumenteret her, eller hvis et katalognavn ikke fyres nogen steder (dødt event, #9081). Fejler også på events der fyrer og er dokumenteret, men mangler i `KNOWN_EVENTS` (canary-blinde). ✅ Hooket ind i CI (`frontend-build`) og `scripts/preflight-pr.ps1` fra 18/9 ([#5369](https://github.com/NicolaiDolmer/CyclingZone/issues/5369)).
 
 ```bash
 infisical run --env=dev -- node scripts/gsc-report.mjs --days=28
