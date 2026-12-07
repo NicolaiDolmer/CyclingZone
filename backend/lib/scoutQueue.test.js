@@ -57,9 +57,11 @@ function makeFake(rows = [], { failDelete = 0 } = {}) {
     },
     scout_queue_requeue({ p_item }) {
       const mine = db.scout_queue.filter((r) => r.team_id === p_item.team_id);
+      if (db.scout_queue.some((r) => r.id === p_item.id)) return false;
+      if (p_item.kind === "target" && mine.some((r) => r.kind === "target" && r.rider_id === p_item.rider_id)) return false;
       if (mine.some((r) => r.position === p_item.position)) mine.filter((r) => r.position >= p_item.position).forEach((r) => { r.position += 1; });
-      if (!db.scout_queue.some((r) => r.id === p_item.id)) db.scout_queue.push({ ...p_item });
-      return null;
+      db.scout_queue.push({ ...p_item });
+      return true;
     },
     scout_queue_move({ p_team, p_id, p_dir }) {
       const mine = db.scout_queue.filter((r) => r.team_id === p_team).sort((a, b) => a.position - b.position);
@@ -71,9 +73,9 @@ function makeFake(rows = [], { failDelete = 0 } = {}) {
       mine[i].waiting_reason = null; o.waiting_reason = null;
       return { ok: true };
     },
-    scout_queue_try_lease({ p_team }) {
+    scout_queue_try_lease({ p_team, p_token }) {
       if (db.scout_queue_lease.some((l) => l.team_id === p_team)) return false;
-      db.scout_queue_lease.push({ team_id: p_team });
+      db.scout_queue_lease.push({ team_id: p_team, token: p_token });
       return true;
     },
   };
@@ -232,12 +234,32 @@ test("promote: slettefejl (claim) starter intet og betaler intet; næste kørsel
   assert.equal(s.calls.length, 1);
 });
 
-test("promote: en start der kaster, lægger opgaven tilbage og frigiver lease", async () => {
+// Opus-dom runde 2, fund 2: en start der kaster, kan have trukket pengene. Den lægges ikke tilbage.
+test("promote: en start der kaster, lægges IKKE tilbage; kørslen stopper og frigiver lease", async () => {
   const sb = makeFake([row(1), row(2)]);
-  const s = { startTargetAssignment: async () => { throw new Error("boom"); }, startMission: async () => ({ ok: true }) };
-  await assert.rejects(() => promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s }), /boom/);
-  assert.deepEqual((await loadQueue(T1, sb)).map((q) => q.id), [Q(1), Q(2)]);
+  let calls = 0;
+  const s = { startTargetAssignment: async () => { calls += 1; throw new Error("boom"); }, startMission: async () => ({ ok: true }) };
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s });
+  assert.equal(r.started, 0);
+  assert.equal(calls, 1, "kørslen stopper efter kastet");
+  assert.deepEqual((await loadQueue(T1, sb)).map((q) => q.id), [Q(2)], "den kastede opgave er væk, resten står");
   assert.equal(sb.db.scout_queue_lease.length, 0);
+});
+
+test("promote: en kørsel sletter kun sin egen lease (token)", async () => {
+  const sb = makeFake([row(1)]);
+  const origRpc = sb.rpc;
+  // Lease'en udløber midt i kørslen, og en anden kørsel tager den med sit eget token.
+  const s = {
+    startTargetAssignment: async () => {
+      sb.db.scout_queue_lease = [{ team_id: T1, token: "other-run" }];
+      return { ok: true };
+    },
+    startMission: async () => ({ ok: true }),
+  };
+  sb.rpc = origRpc;
+  await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s });
+  assert.deepEqual(sb.db.scout_queue_lease, [{ team_id: T1, token: "other-run" }], "den anden kørsels lease står");
 });
 
 test("promote: en anden kørsel holder holdets lease → denne starter intet", async () => {

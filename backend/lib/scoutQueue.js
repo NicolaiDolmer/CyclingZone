@@ -23,6 +23,8 @@
 import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
 import { startMission, startTargetAssignment, VALID_MISSION_TARGET_POOLS } from "./scoutAssignmentService.js";
 import { isPro } from "./entitlement.js";
+import { captureException } from "./sentry.js";
+import { randomUUID } from "node:crypto";
 
 export const SCOUT_QUEUE_FLAG_KEY = "scout_queue_9160";
 export const QUEUE_MAX_FREE = 5;
@@ -127,14 +129,15 @@ async function resolveActiveSeasonId(supabase) {
 // En kørsel må højst holde holdets lease så længe; dør processen, frigives den af sig selv.
 export const QUEUE_LEASE_SECONDS = 120;
 
-async function tryLease(teamId, supabase) {
-  const { data, error } = await supabase.rpc("scout_queue_try_lease", { p_team: teamId, p_seconds: QUEUE_LEASE_SECONDS });
+// Lease'en bærer kørslens token, så en kørsel kun kan slippe sin egen (Opus-dom runde 2, fund 3).
+async function tryLease(teamId, token, supabase) {
+  const { data, error } = await supabase.rpc("scout_queue_try_lease", { p_team: teamId, p_seconds: QUEUE_LEASE_SECONDS, p_token: token });
   if (error) throw new Error(`scoutQueue: could not take lease for ${teamId}: ${error.message}`);
   return data === true;
 }
 
-async function releaseLease(teamId, supabase) {
-  const { error } = await supabase.from("scout_queue_lease").delete().eq("team_id", teamId);
+async function releaseLease(teamId, token, supabase) {
+  const { error } = await supabase.from("scout_queue_lease").delete().eq("team_id", teamId).eq("token", token);
   // Kan den ikke slettes, udløber den af sig selv; køen venter blot lidt.
   if (error) console.error(`[scoutQueue] could not release lease for ${teamId}: ${error.message}`);
 }
@@ -146,14 +149,17 @@ async function releaseLease(teamId, supabase) {
 //
 // Opus-dom 7/12 (fund 1+3): kun én kørsel pr. hold ad gangen (lease), og hver
 // opgave fjernes fra køen, FØR den startes. Kun den kalder, der fik rækken
-// tilbage fra DELETE, starter den. Kan den ikke starte nu (penge, kapacitet),
-// lægges den tilbage på sin plads. Der er intet at rydde op efter en start.
+// tilbage fra DELETE, starter den. Kun en returneret penge- eller
+// kapacitetsfejl lægger den tilbage på sin plads. Der er intet at rydde op
+// efter en start. Dør processen mellem DELETE og tilbagelægning, er opgaven
+// væk, men der er ikke betalt for den.
 export async function promoteScoutQueue({ teamId, supabase, now = new Date(), seasonId: givenSeasonId, starters = DEFAULT_STARTERS } = {}) {
   const queue = await loadQueue(teamId, supabase);
   if (queue.length === 0) return { started: 0 };
   const seasonId = givenSeasonId ?? await resolveActiveSeasonId(supabase);
   if (!seasonId) return { started: 0 };
-  if (!(await tryLease(teamId, supabase))) return { started: 0, busy: true };
+  const token = randomUUID();
+  if (!(await tryLease(teamId, token, supabase))) return { started: 0, busy: true };
   let started = 0;
   try {
     // Hver opgave prøves højst én gang pr. kørsel.
@@ -167,9 +173,12 @@ export async function promoteScoutQueue({ teamId, supabase, now = new Date(), se
           ? await starters.startTargetAssignment({ teamId, riderId: item.rider_id, seasonId }, supabase, now)
           : await starters.startMission({ teamId, criteria: item.mission_criteria, seasonId }, supabase, now);
       } catch (err) {
-        // Ukendt udfald: læg opgaven tilbage, så den ikke forsvinder, og stop kørslen.
-        await requeue(item, supabase);
-        throw err;
+        // Ukendt udfald (Opus-dom runde 2, fund 2): start-RPC'en kan have trukket
+        // pengene, før fejlen kom. Opgaven lægges derfor IKKE tilbage (det kunne
+        // give dobbelt betaling); fejlen går til Sentry, og kørslen stopper.
+        console.error(`[scoutQueue] start threw for queue item ${item.id}:`, err?.message ?? err);
+        captureException(err);
+        break;
       }
       if (result.ok) {
         started += 1;
@@ -183,7 +192,7 @@ export async function promoteScoutQueue({ teamId, supabase, now = new Date(), se
       // Ellers kan opgaven aldrig starte (fx rytteren er allerede fuldt scoutet): den er allerede fjernet.
     }
   } finally {
-    await releaseLease(teamId, supabase);
+    await releaseLease(teamId, token, supabase);
   }
   return { started };
 }

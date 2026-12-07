@@ -51,20 +51,22 @@ END $$;
 -- opgaver på samme ledige spejder.
 CREATE TABLE IF NOT EXISTS public.scout_queue_lease (
   team_id uuid PRIMARY KEY REFERENCES public.teams(id) ON DELETE CASCADE,
-  until timestamptz NOT NULL
+  until timestamptz NOT NULL,
+  -- Kun kørslen med dette token må slippe lease'en (Opus-dom runde 2, fund 3).
+  token uuid NOT NULL
 );
 ALTER TABLE public.scout_queue_lease ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.scout_queue_lease FROM anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.scout_queue_lease TO service_role;
 
--- Tag holdets lease i p_seconds. Sand kun for den ene kalder, der fik den.
-CREATE OR REPLACE FUNCTION public.scout_queue_try_lease(p_team uuid, p_seconds integer)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+-- Tag holdets lease i p_seconds med kalderens token. Sand kun for den ene kalder, der fik den.
+CREATE OR REPLACE FUNCTION public.scout_queue_try_lease(p_team uuid, p_seconds integer, p_token uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_catalog AS $$
 DECLARE v_got boolean := false;
 BEGIN
-  INSERT INTO public.scout_queue_lease (team_id, until)
-    VALUES (p_team, now() + make_interval(secs => p_seconds))
-  ON CONFLICT (team_id) DO UPDATE SET until = EXCLUDED.until
+  INSERT INTO public.scout_queue_lease (team_id, until, token)
+    VALUES (p_team, now() + make_interval(secs => p_seconds), p_token)
+  ON CONFLICT (team_id) DO UPDATE SET until = EXCLUDED.until, token = EXCLUDED.token
     WHERE public.scout_queue_lease.until < now()
   RETURNING true INTO v_got;
   RETURN coalesce(v_got, false);
@@ -72,7 +74,7 @@ END $$;
 
 -- Læg en opgave bagerst. Loft, dublet og plads afgøres under holdets lås.
 CREATE OR REPLACE FUNCTION public.scout_queue_enqueue(p_team uuid, p_kind text, p_rider uuid, p_criteria jsonb, p_max integer)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_catalog AS $$
 DECLARE v_count integer; v_pos integer; v_row public.scout_queue;
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('scout_queue:' || p_team::text, 0));
@@ -92,24 +94,36 @@ BEGIN
 END $$;
 
 -- Læg en opgave, der ikke kunne starte, tilbage på sin plads (samme id). Er
--- pladsen taget i mellemtiden, rykkes resten én ned.
+-- pladsen taget i mellemtiden, rykkes resten én ned. Står opgaven (samme id)
+-- eller samme rytter allerede i køen, sker intet. Ingen ON CONFLICT: Postgres
+-- tillader ikke den deferrable plads-regel som arbiter (Opus-dom runde 2, fund 1).
 CREATE OR REPLACE FUNCTION public.scout_queue_requeue(p_item jsonb)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE v_team uuid := (p_item->>'team_id')::uuid; v_pos integer := (p_item->>'position')::integer;
+RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_catalog AS $$
+DECLARE
+  v_team uuid := (p_item->>'team_id')::uuid;
+  v_pos integer := (p_item->>'position')::integer;
+  v_id uuid := (p_item->>'id')::uuid;
+  v_kind text := p_item->>'kind';
+  v_rider uuid := (p_item->>'rider_id')::uuid;
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('scout_queue:' || v_team::text, 0));
+  IF EXISTS (SELECT 1 FROM public.scout_queue WHERE id = v_id)
+     OR (v_kind = 'target' AND EXISTS (
+       SELECT 1 FROM public.scout_queue WHERE team_id = v_team AND kind = 'target' AND rider_id = v_rider)) THEN
+    RETURN false;
+  END IF;
   IF EXISTS (SELECT 1 FROM public.scout_queue WHERE team_id = v_team AND position = v_pos) THEN
     UPDATE public.scout_queue SET position = position + 1 WHERE team_id = v_team AND position >= v_pos;
   END IF;
   INSERT INTO public.scout_queue (id, team_id, kind, rider_id, mission_criteria, position, waiting_reason, created_at)
-    VALUES ((p_item->>'id')::uuid, v_team, p_item->>'kind', (p_item->>'rider_id')::uuid,
-            p_item->'mission_criteria', v_pos, p_item->>'waiting_reason', (p_item->>'created_at')::timestamptz)
-  ON CONFLICT DO NOTHING;
+    VALUES (v_id, v_team, v_kind, v_rider, p_item->'mission_criteria', v_pos,
+            p_item->>'waiting_reason', coalesce((p_item->>'created_at')::timestamptz, now()));
+  RETURN true;
 END $$;
 
 -- Byt plads med naboen ('up' = tættere på forrest) i én transaktion.
 CREATE OR REPLACE FUNCTION public.scout_queue_move(p_team uuid, p_id uuid, p_dir text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_catalog AS $$
 DECLARE v_me public.scout_queue; v_other public.scout_queue;
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('scout_queue:' || p_team::text, 0));
@@ -126,11 +140,11 @@ BEGIN
   RETURN jsonb_build_object('ok', true);
 END $$;
 
-REVOKE ALL ON FUNCTION public.scout_queue_try_lease(uuid, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.scout_queue_try_lease(uuid, integer, uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.scout_queue_enqueue(uuid, text, uuid, jsonb, integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.scout_queue_requeue(jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.scout_queue_move(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.scout_queue_try_lease(uuid, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.scout_queue_try_lease(uuid, integer, uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.scout_queue_enqueue(uuid, text, uuid, jsonb, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.scout_queue_requeue(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.scout_queue_move(uuid, uuid, text) TO service_role;
