@@ -1223,6 +1223,19 @@ features:
     verified: 2026-12-05
     note: Kontakt scout_per_staff_3854 on for alle siden 5/12 (ejer-ja; læst i app_config i prod 5/12). Egne ryttere vurderes af holdets stærkeste spejder (#9148).
 
+  - id: scout-queue
+    area: academy
+    title_en: Scout queue
+    title_da: Kø til spejderne
+    state: building
+    flag: scout_queue_9160
+    decision: taend
+    decide_by: 2026-12-14
+    ssot: docs/YOUTH_RULES.md
+    epic: 9160
+    verified: 2026-12-07
+    note: Bygget bag kontakten scout_queue_9160 (off). Næste ledige spejder tager næste opgave; rejsepenge trækkes ved start; 5 i kø, 25 med Pro; en opgave uden penge blokerer ikke køen (ejer 7/12).
+
   - id: academy-sunday-drip
     area: academy
     title_en: Sunday talent drip

@@ -253,6 +253,7 @@ import { meanPhysiology, BENCHMARK_FIELDS } from "../lib/physiologyBenchmark.js"
 import { SCOUTING_CONFIG, deriveScoutState, canScout, buildScoutEstimate, estimatePotentialRange } from "../lib/scouting.js";
 import { isScoutPerStaffEnabled } from "../lib/scoutPerStaffFlag.js"; // #3854
 import { getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScout, loadReportScoutsForRiders, loadScoutHistory } from "../lib/scoutAssignmentService.js";
+import { isScoutQueueEnabled, loadQueue, enqueueScoutJob, removeQueued, moveQueued, promoteScoutQueue, queueMaxFor, isUuid, sanitizeMissionCriteria } from "../lib/scoutQueue.js";
 import { recordScoutLooks, loadEstimateDevelopmentXp } from "../lib/potentialEstimateWriter.js"; // #7685, #6110 F1
 import { trainingProgressView } from "../lib/trainingProgressView.js"; // #2578 + #6110 taendingsliste pkt. 2
 import {
@@ -2833,8 +2834,23 @@ router.get("/scouting/central", requireAuth, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   try {
     if (!(await isScoutSystemEnabled(req))) return res.status(403).json({ error: "scout_system_disabled" });
+    // #9160: en ledig spejder tager næste opgave i køen, FØR staten læses, så
+    // siden viser den startede opgave som aktiv med det samme.
+    const queueEnabled = await isScoutQueueEnabled(supabase);
+    // Opus-dom 7/12 (fund 4): en fejl i køen må aldrig vælte siden; sweepet prøver igen.
+    if (queueEnabled) {
+      try {
+        await promoteScoutQueue({ teamId: req.team.id, supabase });
+      } catch (err) {
+        console.error("[scouting/central] scout queue promotion failed:", err?.message ?? err);
+        captureException(err);
+      }
+    }
     const state = await getScoutState(req.team.id, supabase);
-    res.json({ teamId: req.team.id, ...state });
+    const [queue, queueMax] = queueEnabled
+      ? await Promise.all([loadQueue(req.team.id, supabase), queueMaxFor(req.team.id, supabase)])
+      : [[], 0];
+    res.json({ teamId: req.team.id, ...state, queueEnabled, queue, queueMax });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2854,18 +2870,62 @@ router.post("/scouting/assignments", requireAuth, marketWriteLimiter, async (req
     if (kind === "target") {
       const riderId = req.body?.riderId;
       if (!riderId) return res.status(400).json({ error: "riderId required" });
+      // Opus-dom 7/12 (fund 5): et ugyldigt id er en 400, ikke en FK-fejl (500).
+      if (!isUuid(riderId)) return res.status(400).json({ error: "invalid_rider" });
       result = await startTargetAssignment({ teamId: req.team.id, riderId, seasonId }, supabase);
     } else if (kind === "mission") {
       const criteria = req.body?.criteria;
       if (!criteria?.scope) return res.status(400).json({ error: "criteria.scope required" });
-      result = await startMission({ teamId: req.team.id, criteria, seasonId }, supabase);
+      // Opus-dom 7/12 (fund 5): kun kendte felter (scope, value, targetPool) går videre.
+      const clean = sanitizeMissionCriteria(criteria);
+      if (!clean) return res.status(400).json({ error: "invalid_criteria" });
+      result = await startMission({ teamId: req.team.id, criteria: clean, seasonId }, supabase);
     } else {
       return res.status(400).json({ error: "invalid_kind" });
     }
 
+    // #9160: alle spejdere optaget → læg opgaven i kø, hvis spilleren bad om det
+    // (body.queue) og kontakten er tændt. Betaling sker først ved start.
+    if (!result.ok && result.error === "capacity" && req.body?.queue === true && await isScoutQueueEnabled(supabase)) {
+      // Ejer 7/12: 5 i kø, 25 med Pro.
+      const queueMax = await queueMaxFor(req.team.id, supabase);
+      const queued = await enqueueScoutJob({ teamId: req.team.id, kind, riderId: req.body?.riderId ?? null, criteria: sanitizeMissionCriteria(req.body?.criteria), queueMax }, supabase);
+      if (!queued.ok) return res.status(409).json(queued);
+      return res.json({ ok: true, queued: true, item: queued.item });
+    }
     if (!result.ok) return res.status(409).json(result);
     res.json(result);
   } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/scouting/queue/:id/remove — fjern en ventende opgave (koster intet).
+router.post("/scouting/queue/:id/remove", requireAuth, marketWriteLimiter, async (req, res) => {
+  if (!req.team) return res.status(400).json({ error: "No team found" });
+  try {
+    if (!(await isScoutSystemEnabled(req))) return res.status(403).json({ error: "scout_system_disabled" });
+    if (!(await isScoutQueueEnabled(supabase))) return res.status(403).json({ error: "scout_queue_disabled" });
+    const result = await removeQueued({ teamId: req.team.id, id: req.params.id }, supabase);
+    if (!result.ok) return res.status(404).json(result);
+    res.json(result);
+  } catch (err) {
+    captureException(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/scouting/queue/:id/move — flyt en ventende opgave op/ned. Body: { dir: 'up'|'down' }.
+router.post("/scouting/queue/:id/move", requireAuth, marketWriteLimiter, async (req, res) => {
+  if (!req.team) return res.status(400).json({ error: "No team found" });
+  try {
+    if (!(await isScoutSystemEnabled(req))) return res.status(403).json({ error: "scout_system_disabled" });
+    if (!(await isScoutQueueEnabled(supabase))) return res.status(403).json({ error: "scout_queue_disabled" });
+    const result = await moveQueued({ teamId: req.team.id, id: req.params.id, dir: req.body?.dir }, supabase);
+    if (!result.ok) return res.status(result.error === "not_found" ? 404 : 400).json(result);
+    res.json(result);
+  } catch (err) {
+    captureException(err);
     res.status(500).json({ error: err.message });
   }
 });
