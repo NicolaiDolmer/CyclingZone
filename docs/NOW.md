@@ -8,7 +8,7 @@
 >
 > **🎯 Next action (7/12):** #9243 merget + migration verificeret (9b53c355 holdt) · #9244 HASTER (markør 06a314887) → #9247 ready + gen-armér · ejer ser 9b53c355 live før DEL B-D · #9246 løbsfilm: spørg ejeren · #8927 my-offers-PR (død tælling, ejer-ja) · 79d065f2 etape 3 13:20 → tjek afstemning · #9248 holdt løb · Trin B-design · morgentjek + MASTERPLAN/#8531.
 >
-> **🤖 Working agent:** Ingen aktiv session.
+> **🤖 Working agent:** Dirigent 7/12 (Claude Code, PC1): merge-tog, PR-stak #9231, 9b53c355, GitHub-gennemgang, MASTERPLAN med ejeren.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
