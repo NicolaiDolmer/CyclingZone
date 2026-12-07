@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (7/12):** Sentry BW rettet + A8 via #9256 · #9210 merget (e47ab8426): **8/12 efter kl. 08 tjek rigtig frist-push i push_deliveries + patch note live, væk sporet local_c356132c** · tog: #9222 (Claude-markør c66cc2b) #9256 #9249 · #9222 dry-run live med ejer efter merge · #9238/#9268 retning ejer-ok, 2 rettelser + nye billeder, kladde til ejer-"merge" · #9267 søgetekst planlagt (efter nuværende spor) · ny PC: afventer drev-liste (#9263) · winback senere · Trin B efter spejder+tracking · onboarding-dag denne uge.
+> **🎯 Next action (7/12):** #9222 merget, backup taget, apply venter på ejerens kørsel → evnetjek 2x + patch note · **8/12 efter kl. 08: #9210 frist-push i push_deliveries + patch note, væk local_c356132c** · tog: #9256 #9249 #9269 #9268 #9259 (ejer-merge, venter CI) · ny PC NDOLMERPC kører opsætnings-prompt (OneDrive handovers) → PC1 fase 0 (#9263) · DolmerPC: bundle i OneDrive git-bundles, 42 dirty worktrees til arkiv · #9267 efter spor · onboarding-dag denne uge.
 >
 > **🤖 Working agent:** Dirigent 7/12 (Claude Code, PC1): merge-tog, PR-stak #9231, 9b53c355, GitHub-gennemgang, MASTERPLAN med ejeren.
 
