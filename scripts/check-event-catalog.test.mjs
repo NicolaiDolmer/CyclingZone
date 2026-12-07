@@ -174,3 +174,8 @@ test("integration: hele guarden er groen paa det aegte repo (ingen doede events)
   const run = spawnSync(process.execPath, [script], { encoding: "utf8" });
   assert.equal(run.status, 0, run.stderr);
 });
+
+test("capturePosthogEventWhenReady taeller som PostHog-only-kaldssted", () => {
+  const src = 'capturePosthogEventWhenReady("route_not_found", { path_pattern });';
+  assert.deepEqual(problems({ posthogOnly: set("route_not_found"), documented: set("route_not_found"), frontend: [src] }), []);
+});

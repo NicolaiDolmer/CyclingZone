@@ -11,7 +11,14 @@ export const POSTHOG_ONLY_EVENTS = Object.freeze([
   "dashboard_card_viewed",
   "dashboard_card_clicked",
   "race_view_summary",
+  "search_no_results",
+  "route_not_found",
 ]);
+
+// Sendes af posthogClient.js, naar klienten er klar til at sende (efter init og
+// ved fornyet samtykke). Bor her, saa ivrige kaldere ikke skal loade runtime'n.
+export const POSTHOG_CAPTURE_READY_EVENT = "cz:posthog-capture-ready";
+const PENDING_LIMIT = 20;
 
 let sink: PosthogCapture | undefined;
 
@@ -19,6 +26,7 @@ let sink: PosthogCapture | undefined;
 // Eager telemetry callers can check availability without loading that runtime.
 export function registerPosthogCapture(runtime: PosthogCapture) {
   sink = runtime;
+  flushPending();
 }
 
 export function isPosthogCapturing() {
@@ -27,4 +35,41 @@ export function isPosthogCapturing() {
 
 export function capturePosthogEvent(name: string, properties?: Record<string, unknown>, options?: { userId?: string | null }) {
   if (sink?.isCapturing()) sink.capture(name, properties, options);
+}
+
+type Pending = { name: string; properties?: Record<string, unknown> };
+let pending: Pending[] = [];
+let readyListenerInstalled = false;
+
+function flushPending() {
+  if (!sink?.isCapturing() || pending.length === 0) return;
+  const queued = pending;
+  pending = [];
+  for (const event of queued) sink.capture(event.name, event.properties);
+}
+
+/**
+ * #9081: til events der opstaar, foer den dovne PostHog-runtime er loadet (en
+ * ukendt rute omdirigeres i foerste render). Sender straks, hvis PostHog
+ * allerede sender; ellers holdes eventet i hukommelsen (maks 20) og sendes ved
+ * naeste POSTHOG_CAPTURE_READY. Samme samtykke-gate: en afvist bruger faar
+ * aldrig `isCapturing() === true`, saa koen doer med fanen. Ingen storage.
+ */
+export function capturePosthogEventWhenReady(name: string, properties?: Record<string, unknown>) {
+  if (sink?.isCapturing()) {
+    sink.capture(name, properties);
+    return;
+  }
+  if (pending.length >= PENDING_LIMIT) return;
+  pending.push({ name, properties });
+  if (!readyListenerInstalled && typeof window !== "undefined") {
+    readyListenerInstalled = true;
+    window.addEventListener(POSTHOG_CAPTURE_READY_EVENT, flushPending);
+  }
+}
+
+/** Kun til tests. */
+export function __resetPosthogCaptureForTests() {
+  sink = undefined;
+  pending = [];
 }
