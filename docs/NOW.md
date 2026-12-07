@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (7/12):** #9222 kørt + verificeret 2x, patch note pending · **8/12 efter kl. 08: #9210 frist-push i push_deliveries + patch note, væk local_c356132c** · tog: #9256 #9269 #9268 #9259 #9273 (ejer-go) · NDOLMERPC opsætning kører (Remote Control) → PR bootstrap-fix → PC1 fase 0 (#9263) · DolmerPC sikret i OneDrive git-bundles · #9267 efter spor.
+> **🎯 Next action (7/12):** #9222 kørt + verificeret 2x, patch note pending · **8/12 efter kl. 08: #9210 frist-push i push_deliveries + patch note, væk local_c356132c** · tog: #9256 #9269 #9268 #9259 #9273 (ejer-go) · NDOLMERPC opsat; bootstrap-fix merget 236a90ae4 → PC1 fase 0 (#9263) · DolmerPC sikret i OneDrive git-bundles · #9267 efter spor.
 >
 > **🤖 Working agent:** Dirigent 7/12 (Claude Code, DolmerPC): merge-tog, spor, ny PC.
 
