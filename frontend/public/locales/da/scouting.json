@@ -141,6 +141,56 @@
     },
     "count": "{count, plural, one {# rytter} other {# ryttere}}",
     "note": "Ryttere, der er stoppet eller ikke kan ses lige nu, er udeladt.",
-    "emptyAction": "Start en mission"
+    "emptyAction": "Start en mission",
+    "search": "Søg rytter"
+  },
+  "v2": {
+    "startMission": "Start mission",
+    "summary": "{scouts, plural, one {1 spejder} other {# spejdere}} · {running, plural, one {1 opgave i gang} other {# opgaver i gang}}",
+    "summaryQueue": "{queued} venter i kø ({queued} af {max})",
+    "hire": "Ansæt en spejder",
+    "jobs": {
+      "title": "Opgaver",
+      "headers": {
+        "job": "Opgave",
+        "kind": "Slags",
+        "scout": "Spejder",
+        "status": "Status",
+        "cost": "Pris",
+        "action": "Handling"
+      },
+      "kindMission": "Mission",
+      "kindTarget": "Enkelt rytter",
+      "nextFreeScout": "Næste ledige spejder",
+      "waitingFunds": "Venter på penge",
+      "startsAround": "Starter omkring kl. {time} i dag",
+      "startsWhenFree": "Starter, når en spejder er ledig",
+      "reportToday": "Rapport i dag kl. {time}",
+      "reportTomorrow": "Rapport i morgen kl. {time}",
+      "reportOn": "Rapport {date} kl. {time}",
+      "reportIn": "Rapport om {minutes, plural, one {1 min} other {# min}}",
+      "reportDue": "Rapporten er klar",
+      "cancel": "Annullér",
+      "remove": "Fjern",
+      "cost": "{cost, number} CZ$",
+      "empty": "Ingen opgaver endnu. Start en mission for at sende en spejder ud.",
+      "note": "Når en spejder er ledig, tager spejderen den næste opgave, du har råd til. Rejsepengene betales, når opgaven starter. Op til {max} opgaver i køen.",
+      "shortIn": "{minutes, plural, one {1 min} other {# min}}",
+      "shortToday": "I dag {time}",
+      "shortTomorrow": "I morgen {time}",
+      "shortQueued": "Venter",
+      "inQueue": "i kø"
+    },
+    "sheet": {
+      "title": "Start en mission",
+      "busyQueue": "Alle spejdere er optaget. Opgaven starter, når en er ledig, omkring kl. {time}. {cost, number} CZ$, når den starter.",
+      "busyQueueNoTime": "Alle spejdere er optaget. Opgaven starter, når en er ledig. {cost, number} CZ$, når den starter.",
+      "queueFull": "Køen er fuld ({max} af {max}). Fjern en opgave, eller vent til en starter.",
+      "free": "En spejder er ledig. Missionen starter nu og koster {cost, number} CZ$.",
+      "addToQueue": "Læg i kø",
+      "start": "Start mission",
+      "notNow": "Ikke nu",
+      "close": "Luk"
+    }
   }
 }

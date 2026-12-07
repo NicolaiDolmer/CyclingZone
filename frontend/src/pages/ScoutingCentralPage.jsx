@@ -30,6 +30,10 @@ import {
 } from "../components/ui";
 import RiderLink from "../components/RiderLink";
 import ScoutReportsTable from "../components/ScoutReportsTable";
+import TargetPoolCard from "../components/scouting/TargetPoolCard";
+import ScoutJobsTable from "../components/scouting/ScoutJobsTable";
+import MissionSheet from "../components/scouting/MissionSheet";
+import { useScoutingV2Flag } from "../lib/useScoutingV2Flag";
 import { buildScoutReportRows } from "../lib/scoutReportRows";
 import { useScouting } from "../lib/useScouting";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear";
@@ -235,38 +239,6 @@ function ActiveQueue({ active, riderNames, scoutNameFor, onCancel, cancellingId,
   );
 }
 
-// #2644 del 2 (ejer-godkendt mockup, 18/7): targeting-valg-kort — radio-adfærd,
-// ét valgt ad gangen. Native radio (sr-only) under en styled <label> for a11y/
-// keyboard uden at give afkald på card-visuallet.
-function TargetPoolCard({ id, name, title, subtitle, recommended, selected, onSelect, t }) {
-  return (
-    <label
-      htmlFor={id}
-      className={`flex-1 min-w-[190px] cursor-pointer rounded-cz border-2 px-3 py-2.5 transition-colors ${
-        selected ? "border-cz-1 bg-cz-subtle" : "border-cz-border bg-cz-card hover:border-cz-3"
-      }`}
-    >
-      <input
-        type="radio" id={id} name={name} className="sr-only"
-        checked={selected} onChange={onSelect}
-      />
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-semibold leading-tight text-cz-1">
-          {title}
-        </span>
-        {recommended && (
-          <span
-            className="text-3xs font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-cz-pill shrink-0 bg-cz-accent text-cz-on-accent"
-          >
-            {t("mission.form.recommended")}
-          </span>
-        )}
-      </div>
-      <p className="text-cz-3 text-2xs mt-1.5 mb-0 leading-snug">{subtitle}</p>
-    </label>
-  );
-}
-
 function MissionForm({ onSubmit, busy, jobConfig, atCapacity, freeAt, t, tTypes }) {
   const { i18n } = useTranslation();
   const countryLocale = i18n.language;
@@ -309,7 +281,7 @@ function MissionForm({ onSubmit, busy, jobConfig, atCapacity, freeAt, t, tTypes 
         className="flex gap-2.5 flex-wrap mb-1"
       >
         <TargetPoolCard
-          id="target-pool-free-agents" name="targetPool" t={t}
+          id="target-pool-free-agents" name="targetPool" recommendedLabel={t("mission.form.recommended")}
           title={t("mission.form.pool.freeAgents.title")}
           subtitle={t("mission.form.pool.freeAgents.subtitle")}
           recommended
@@ -317,7 +289,7 @@ function MissionForm({ onSubmit, busy, jobConfig, atCapacity, freeAt, t, tTypes 
           onSelect={() => setTargetPool("free_agents")}
         />
         <TargetPoolCard
-          id="target-pool-other-teams" name="targetPool" t={t}
+          id="target-pool-other-teams" name="targetPool"
           title={t("mission.form.pool.otherTeams.title")}
           subtitle={t("mission.form.pool.otherTeams.subtitle")}
           selected={targetPool === "other_teams"}
@@ -432,6 +404,9 @@ export default function ScoutingCentralPage() {
   const navigate = useNavigate();
   const central = useScoutingCentral();
   const [cancellingId, setCancellingId] = useState(null);
+  // #9119 v2 bag kontakten scouting_v2_9119 (slukket = siden som foer).
+  const v2 = useScoutingV2Flag();
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const scouting = useScouting();
   const seasonYear = useActiveSeasonYear();
@@ -449,7 +424,7 @@ export default function ScoutingCentralPage() {
 
   // Navne skal kun slås op for aktive enkelt-rytter-opgaver; Rapporter-tabellen
   // henter selv sine ryttere.
-  const targetRiderIds = central.active.filter((a) => a.kind === "target").map((a) => a.rider_id);
+  const targetRiderIds = [...central.active, ...(central.queue ?? [])].filter((a) => a.kind === "target" && a.rider_id).map((a) => a.rider_id);
   const riderNames = useRiderNames([...new Set(targetRiderIds)]);
   const serverReportCount = useMemo(
     () => buildScoutReportRows({ completed: central.completed, teamHistory: central.teamHistory }).length,
@@ -498,6 +473,81 @@ export default function ScoutingCentralPage() {
     );
   }
 
+  const atCapacity = central.perStaff && central.scouts?.length
+    ? central.scouts.every((s) => (s.activeCount ?? 0) >= (s.capacity ?? 1))
+    : central.active.length >= (central.capacity ?? 1);
+
+  if (v2) {
+    const scoutCount = central.perStaff && central.scouts?.length ? central.scouts.length : 1;
+    const queued = central.queue?.length ?? 0;
+    return (
+      <div className="max-w-4xl mx-auto">
+        <PageHeader
+          title={t("page.title")}
+          subtitle={t("page.subtitle")}
+          actions={(
+            <Button variant="primary" size="sm" onClick={() => setSheetOpen(true)}>{t("v2.startMission")}</Button>
+          )}
+        />
+        <Tabs value={tab} onChange={changeTab} className="mb-3">
+          <TabList label={t("tabs.label")} accent>
+            <Tab value="jobs">{t("tabs.jobs")}</Tab>
+            <Tab value="reports">{t("tabs.reports", { count: reportCount })}</Tab>
+          </TabList>
+        </Tabs>
+        {tab === "reports" ? (
+          <ScoutReportsTable
+            completed={central.completed}
+            teamHistory={central.teamHistory ?? []}
+            scouting={scouting}
+            seasonYear={seasonYear}
+            missionLabel={missionLabel}
+            onVisibleCount={setVisibleReportCount}
+            onGoToJobs={() => changeTab("jobs")}
+            framedFilters
+          />
+        ) : (
+          <div>
+            <p className="text-cz-2 text-[12.5px] mt-0 mb-2.5 tabular-nums" data-testid="scouting-summary">
+              {t("v2.summary", { scouts: scoutCount, running: central.active.length })}
+              {central.queueEnabled && queued > 0 && <> · {t("v2.summaryQueue", { queued, max: central.queueMax })}</>}
+              {!central.perStaff && (
+                <>{" · "}<Link to="/klub?staff=scouting" className="text-cz-accent-t underline underline-offset-2">{t("v2.hire")}</Link></>
+              )}
+            </p>
+            <ScoutJobsTable
+              active={central.active}
+              queue={central.queueEnabled ? (central.queue ?? []) : []}
+              riderNames={riderNames}
+              missionLabel={missionLabel}
+              scoutNameFor={scoutNameResolver(central.scouts, t)}
+              jobConfig={central.jobConfig}
+              freeAt={earliestActiveReadyAt(central.active)}
+              cancellingId={cancellingId}
+              onCancel={handleCancel}
+              onRemove={(id) => { void central.removeQueued(id); }}
+            />
+            {central.queueEnabled && (
+              <p className="text-cz-3 text-2xs mt-2 mb-0">{t("v2.jobs.note", { max: central.queueMax })}</p>
+            )}
+          </div>
+        )}
+        <MissionSheet
+          open={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          onSubmit={(criteria, opts) => central.startMission(criteria, opts)}
+          busy={central.busy}
+          atCapacity={atCapacity}
+          queueEnabled={central.queueEnabled}
+          queueLength={queued}
+          queueMax={central.queueMax}
+          freeAt={earliestActiveReadyAt(central.active)}
+          missionCost={central.jobConfig?.missionCost ?? 6000}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-4xl mx-auto">
       <PageHeader
@@ -540,9 +590,7 @@ export default function ScoutingCentralPage() {
           onSubmit={central.startMission}
           busy={central.busy}
           jobConfig={central.jobConfig}
-          atCapacity={central.perStaff && central.scouts?.length
-            ? central.scouts.every((s) => (s.activeCount ?? 0) >= (s.capacity ?? 1))
-            : central.active.length >= (central.capacity ?? 1)}
+          atCapacity={atCapacity}
           freeAt={earliestActiveReadyAt(central.active)}
           t={t}
           tTypes={tTypes}

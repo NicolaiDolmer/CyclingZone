@@ -56,12 +56,14 @@ type Props = {
   // Antal synlige ryttere, når rytterdata er hentet (fanens tal følger tabellen).
   onVisibleCount?: (count: number) => void;
   onGoToJobs: () => void;
+  // #9119 v2 (TASTE P21): filtre og soegning inde i tabellens ramme.
+  framedFilters?: boolean;
 };
 
 const SOURCE_FILTERS = ["all", "mission", "single"] as const;
 const POOL_FILTERS = ["all", "free_agent", "team"] as const;
 
-export default function ScoutReportsTable({ completed, teamHistory, scouting, seasonYear, missionLabel, onVisibleCount, onGoToJobs }: Props) {
+export default function ScoutReportsTable({ completed, teamHistory, scouting, seasonYear, missionLabel, onVisibleCount, onGoToJobs, framedFilters = false }: Props) {
   const { t } = useTranslation("scouting");
   const navigate = useNavigate();
   const baseRows = useMemo(() => buildScoutReportRows({ completed, teamHistory }), [completed, teamHistory]);
@@ -71,6 +73,7 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [source, setSource] = useState<(typeof SOURCE_FILTERS)[number]>("all");
   const [pool, setPool] = useState<(typeof POOL_FILTERS)[number]>("all");
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     const ids = idsKey ? idsKey.split(",") : [];
@@ -116,7 +119,8 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
 
   const rows = useMemo(() => {
     const filtered = decorated.filter((r) => (source === "all" || r.source === source)
-      && (pool === "all" || (pool === "free_agent" ? !r.rider.team_id : Boolean(r.rider.team_id))));
+      && (pool === "all" || (pool === "free_agent" ? !r.rider.team_id : Boolean(r.rider.team_id)))
+      && (!query.trim() || `${r.rider.firstname ?? ""} ${r.rider.lastname ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())));
     const dir = sortDir === "asc" ? 1 : -1;
     return [...filtered].sort((a, b) => {
       const av = (a as Record<string, unknown>)[sort];
@@ -128,7 +132,7 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
       if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
       return String(av).localeCompare(String(bv)) * dir;
     });
-  }, [decorated, source, pool, sort, sortDir]);
+  }, [decorated, source, pool, query, sort, sortDir]);
 
   if (baseRows.length === 0) {
     return (
@@ -217,16 +221,33 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
     },
   ];
 
+  const filters = (
+    <>
+      <Select className="w-full sm:w-auto" aria-label={t("reports.filterSource")} value={source} onChange={(e: { target: { value: string } }) => setSource(e.target.value as typeof source)}>
+        {SOURCE_FILTERS.map((k) => <option key={k} value={k}>{t(`reports.source.${k}`)}</option>)}
+      </Select>
+      <Select className="w-full sm:w-auto" aria-label={t("reports.filterPool")} value={pool} onChange={(e: { target: { value: string } }) => setPool(e.target.value as typeof pool)}>
+        {POOL_FILTERS.map((k) => <option key={k} value={k}>{t(`reports.pool.${k}`)}</option>)}
+      </Select>
+    </>
+  );
+  const toolbar = framedFilters ? (
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+      {filters}
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={t("reports.search")}
+        aria-label={t("reports.search")}
+        className="col-span-2 h-8 w-full sm:ms-auto sm:w-44 rounded-cz border border-cz-border bg-cz-card px-2.5 text-[12.5px] text-cz-1 placeholder:text-cz-3"
+      />
+    </div>
+  ) : null;
+
   return (
     <div>
-      <div className="flex flex-wrap gap-2 mb-2.5">
-        <Select aria-label={t("reports.filterSource")} value={source} onChange={(e: { target: { value: string } }) => setSource(e.target.value as typeof source)}>
-          {SOURCE_FILTERS.map((k) => <option key={k} value={k}>{t(`reports.source.${k}`)}</option>)}
-        </Select>
-        <Select aria-label={t("reports.filterPool")} value={pool} onChange={(e: { target: { value: string } }) => setPool(e.target.value as typeof pool)}>
-          {POOL_FILTERS.map((k) => <option key={k} value={k}>{t(`reports.pool.${k}`)}</option>)}
-        </Select>
-      </div>
+      {!framedFilters && <div className="flex flex-wrap gap-2 mb-2.5">{filters}</div>}
       <DataTable
         label={t("reports.title")}
         columns={columns}
@@ -243,6 +264,7 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
           setSortDir(next.dir === "asc" ? "asc" : "desc");
         }}
         count={t("reports.count", { count: rows.length })}
+        toolbar={toolbar}
       />
       <p className="text-cz-3 text-2xs mt-2 mb-0">{t("reports.note")}</p>
     </div>
