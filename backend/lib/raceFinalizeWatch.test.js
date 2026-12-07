@@ -296,7 +296,7 @@ test("#9248 et holdt løb er et held_for_review-fund, ikke en fastlåst markerin
   assert.deepEqual(selectStuckMarkers([HELD_RACE], [], { now: NOW }), [], "et hold står bevidst stille");
   const held = selectHeldRaces([HELD_RACE, { id: "r1", finalize_state: { stage_index: 0, stage_number: 1, done: [] } }], { now: NOW });
   assert.equal(held.length, 1);
-  assert.deepEqual({ ...held[0] }, { type: "held_for_review", race_id: "r9", race_name: "Junior Tour", reason: "stage_date_settled", stage_number: 2, tick_date: "2026-09-03", held_minutes: 90 });
+  assert.deepEqual({ ...held[0] }, { type: "held_for_review", race_id: "r9", race_name: "Junior Tour", reason: "stage_date_settled", stage_number: 2, tick_date: "2026-09-03", held_at: HELD_RACE.finalize_state.condition_recovery_hold.held_at, held_minutes: 90 });
   assert.match(formatHeldRace(held[0]), /releaseSettledDateHold\.mjs --race=r9/);
 });
 
@@ -313,7 +313,7 @@ test("#9248 vagten sender ét ops-alarm-payload, der pinger ejeren, og claimer f
   assert.equal(res.byType.held_for_review, 1);
   assert.equal(res.alerted, true);
   const claimed = supabase.__upserts.find((u) => u.alert_key === RACE_HELD_ALERT_KEY);
-  assert.equal(claimed?.signature, "r9:2");
+  assert.equal(claimed?.signature, `r9:2:${HELD_RACE.finalize_state.condition_recovery_hold.held_at}`);
 });
 
 test("#9248 et fejlet send bruger ikke alarmen op; uden webhook går alarmen én gang til Sentry", async () => {
@@ -335,7 +335,7 @@ test("#9248 et fejlet send bruger ikke alarmen op; uden webhook går alarmen én
 });
 
 test("#9248 samme holdte løb igen inden for døgnet alarmerer ikke", async () => {
-  const supabase = makeWatchSupabase({ markerRaces: [HELD_RACE], stateRow: { signature: "r9:2", last_alerted_at: minutesAgo(30) } });
+  const supabase = makeWatchSupabase({ markerRaces: [HELD_RACE], stateRow: { signature: `r9:2:${HELD_RACE.finalize_state.condition_recovery_hold.held_at}`, last_alerted_at: minutesAgo(30) } });
   const sent = [];
   await runHalfFinalizedRaceWatch({
     supabase, now: NOW, captureExceptionFn: () => {}, isAutoPrizeEnabled: async () => false, logger: { warn() {}, error() {} },
@@ -386,5 +386,21 @@ test("#9248 krav e: holdet på 4/12 og senere på 5/12 giver hver én alarm, gen
   await watch([day5], at("2026-12-06T11:00:00Z"));
   await watch([day5], at("2026-12-06T20:00:00Z"));
   assert.equal(sent.length, 2, "5/12-holdet alarmerer én gang");
-  assert.equal(heldState.signature, "r9:3");
+  assert.equal(heldState.signature, "r9:3:2026-12-06T10:30:00Z");
+  // Frigivet og holdt igen på samme etape mellem to vagtløb: vagten ser aldrig frigivelsen,
+  // men det nye hold har sit eget held_at og alarmerer straks (Codex 7/12).
+  await watch([heldOn(3, "2026-12-05", "2026-12-06T20:10:00Z")], at("2026-12-06T20:15:00Z"));
+  assert.equal(sent.length, 3, "et nyt hold af samme etape alarmerer igen");
+});
+
+test("#9248 et send, der svarer false (hverken leveret eller i outbox), bruger ikke alarmen op", async () => {
+  const supabase = makeWatchSupabase({ markerRaces: [HELD_RACE] });
+  const captured = [];
+  const res = await runHalfFinalizedRaceWatch({
+    supabase, now: NOW, captureExceptionFn: (e) => captured.push(e), isAutoPrizeEnabled: async () => false, logger: { warn() {}, error() {} },
+    getOpsWebhookFn: async () => "https://ops.example/hook", sendWebhookFn: async () => false,
+  });
+  assert.equal(supabase.__upserts.filter((u) => u.alert_key === RACE_HELD_ALERT_KEY).length, 0, "ikke claimet: næste vagtløb prøver igen");
+  assert.ok(captured.some((e) => /hverken leveret eller koeet/.test(e.message)));
+  assert.equal(res.alerted, false);
 });

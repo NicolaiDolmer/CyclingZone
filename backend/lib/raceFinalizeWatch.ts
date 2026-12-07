@@ -74,7 +74,7 @@ type StuckOptions = SelectOptions & { leaseMs?: number };
 type StageTimes = ReadonlyMap<string, string | null | undefined>;
 type PayableRows = ReadonlyMap<string, number>;
 type WatchResult = { findings: number; alerted: boolean; byType: Partial<Record<Finding["type"] | "held_for_review", number>> };
-type HeldFinding = BaseFinding & { type: "held_for_review"; reason: string | null; stage_number: unknown; tick_date: string | null; held_minutes: number | null };
+type HeldFinding = BaseFinding & { type: "held_for_review"; reason: string | null; stage_number: unknown; tick_date: string | null; held_at: string | null; held_minutes: number | null };
 type OpsSend = (url: string, payload: Record<string, unknown>) => Promise<unknown>;
 type WatchOptions = {
   supabase?: WatchClient | null;
@@ -195,6 +195,7 @@ export function selectHeldRaces(races: readonly RaceRow[] = [], { now = new Date
       reason: typeof hold.reason === "string" ? hold.reason : null,
       stage_number: hold.stage_number ?? null,
       tick_date: typeof hold.tick_date === "string" ? hold.tick_date : null,
+      held_at: typeof hold.held_at === "string" ? hold.held_at : null,
       held_minutes: Number.isFinite(heldAt) ? Math.round((now.getTime() - heldAt) / 60000) : null,
     });
   }
@@ -216,7 +217,8 @@ async function alertHeldRaces({ supabase, held, now, captureExceptionFn, logger,
   supabase: WatchClient; held: HeldFinding[]; now: Date; captureExceptionFn: typeof defaultCaptureException;
   logger: Partial<Pick<Console, "warn" | "error">>; getOpsWebhookFn?: WatchOptions["getOpsWebhookFn"]; sendWebhookFn?: OpsSend | null;
 }): Promise<boolean> {
-  const signature = buildAlertSignature(held.map((f) => `${f.race_id}:${f.stage_number ?? "?"}`));
+  // held_at skelner et nyt hold af samme etape (frigivet og holdt igen mellem to vagtløb) fra det gamle.
+  const signature = buildAlertSignature(held.map((f) => `${f.race_id}:${f.stage_number ?? "?"}:${f.held_at ?? "?"}`));
   type DedupeArgs = Parameters<typeof shouldAlertOnChange>[0];
   if (!held.length) {
     await shouldAlertOnChange({ supabase, alertKey: RACE_HELD_ALERT_KEY, signature: "", now, captureExceptionFn } as DedupeArgs);
@@ -236,8 +238,9 @@ async function alertHeldRaces({ supabase, held, now, captureExceptionFn, logger,
     await shouldAlertOnChange({ supabase, alertKey: RACE_HELD_ALERT_KEY, signature, now, reAlertAfterMs: RE_ALERT_AFTER_MS, captureExceptionFn } as DedupeArgs);
     return true;
   }
+  let delivered: unknown;
   try {
-    await sendWebhookFn(url, markOwnerAlert(withOpsMention({
+    delivered = await sendWebhookFn(url, markOwnerAlert(withOpsMention({
       embeds: [{
         title: `⛔ ${held.length} løb holdt til gennemgang`,
         description: "Motoren kører ikke et holdt løb efter datoen. Claude frigiver det med dit go (dry-run først).",
@@ -248,6 +251,11 @@ async function alertHeldRaces({ supabase, held, now, captureExceptionFn, logger,
     })));
   } catch (err) {
     captureExceptionFn(err instanceof Error ? err : new Error(String(err)), { tags: { cron: "race-finalize-watch", stage: "held-ops-alert" } });
+    return false;
+  }
+  // sendWebhook svarer false (uden at kaste), når beskeden hverken er leveret eller lagt i outbox'en.
+  if (delivered === false) {
+    captureExceptionFn(new Error("Holdte loeb: ops-alarmen blev hverken leveret eller koeet"), { tags: { cron: "race-finalize-watch", stage: "held-ops-alert" } });
     return false;
   }
   await shouldAlertOnChange({ supabase, alertKey: RACE_HELD_ALERT_KEY, signature, now, reAlertAfterMs: RE_ALERT_AFTER_MS, captureExceptionFn } as DedupeArgs);
