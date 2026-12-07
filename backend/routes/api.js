@@ -9248,35 +9248,14 @@ router.get("/transfers/my-offers", requireAuth, async (req, res) => {
       .not("seller_archived_at", "is", null)
       .order("seller_archived_at", { ascending: false }),
   ]);
-  // Compute seller_squad_critical for each offer
-  const allSent = [...(sentRes.data || []), ...(archivedSentRes.data || [])];
-  const sentSellerIds = allSent.map(o => o.seller?.id).filter(Boolean);
-  const uniqueTeamIds = [...new Set([req.team.id, ...sentSellerIds])];
-
-  // pagination-safe: uniqueTeamIds = this manager's own team + the distinct
-  // sellers they've personally sent offers to — self-bounded by one user's
-  // own activity (riders max 38/team, would need 27+ distinct sellers to
-  // approach the cap; #3331 audit).
-  const [{ data: squadRiders }, { data: squadTeams }] = await Promise.all([
-    supabase.from("riders").select("team_id").in("team_id", uniqueTeamIds),
-    supabase.from("teams").select("id, division").in("id", uniqueTeamIds),
-  ]);
-  // Roster-floor fjernet 2026-06-05: min=0 → seller_squad_critical-flaget fyrer aldrig.
-  const SQUAD_MINS = { 1: 0, 2: 0, 3: 0 };
-  const teamDiv = Object.fromEntries((squadTeams || []).map(t => [t.id, t.division]));
-  const riderCounts = {};
-  for (const r of (squadRiders || [])) riderCounts[r.team_id] = (riderCounts[r.team_id] || 0) + 1;
-  const squadCritical = (teamId) => {
-    const min = SQUAD_MINS[teamDiv[teamId]];
-    // min=0 (roster-floor fjernet) → hastebudsignalet fyrer aldrig.
-    return min > 0 && (riderCounts[teamId] || 0) <= min;
-  };
-
+  // #8927: "Sælger under minimum"-mærket (seller_squad_critical) er fjernet. Roster-
+  // gulvet blev sat til 0 den 5/6, så mærket kunne aldrig vises, men optællingen af
+  // alle sælgeres ryttere ramte PostgREST-loftet på 1.000 rækker (CYCLINGZONE-BN).
   const offerGroups = {
-    sent: (sentRes.data || []).map(o => ({ ...o, seller_squad_critical: squadCritical(o.seller?.id) })),
-    received: (receivedRes.data || []).map(o => ({ ...o, seller_squad_critical: squadCritical(req.team.id) })),
-    archivedSent: (archivedSentRes.data || []).map(o => ({ ...o, seller_squad_critical: squadCritical(o.seller?.id) })),
-    archivedReceived: (archivedReceivedRes.data || []).map(o => ({ ...o, seller_squad_critical: squadCritical(req.team.id) })),
+    sent: sentRes.data || [],
+    received: receivedRes.data || [],
+    archivedSent: archivedSentRes.data || [],
+    archivedReceived: archivedReceivedRes.data || [],
   };
   res.set("Cache-Control", "private, no-store");
   res.vary("Authorization");

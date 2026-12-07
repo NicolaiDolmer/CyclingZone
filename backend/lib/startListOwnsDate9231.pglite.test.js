@@ -232,3 +232,81 @@ test('replace_team_race_entries: a rejected rider rolls the whole replacement ba
     [{ rider_id: B, team_id: TEAM, race_role: 'helper', is_auto_filled: true, auto_filled_source: 'manager_auto' }]);
   await assert.rejects(db.query("SELECT public.replace_team_race_entries($1, $2, '{}'::jsonb)", [TEAM, id(1)]), /selection_invalid_body/);
 });
+
+// --- Krav a og c (dirigent 7/12): dansk etapedato ved midnat og sommertid ---------------------
+
+// Etaper sat direkte i UTC. 22:30Z og 23:30Z den 9/11 er 23:30 den 9/11 og 00:30 den 10/11 i
+// København (vintertid, UTC+1). 22:30Z den 24/10 er 00:30 den 25/10 (sommertid, UTC+2).
+async function stagesAt(db, n, stages) {
+  await db.query('INSERT INTO races (id, season_id) VALUES ($1, $2)', [id(n), SEASON]);
+  for (const [stage, gameDay, at] of stages) {
+    await db.query('INSERT INTO race_stage_schedule VALUES ($1, $2, $3, $4)', [id(n), stage, gameDay, at]);
+  }
+}
+
+test('krav a: a finished settlement on the Danish date 10/11 rejects the entry (stage at 23:30Z on 9/11)', async () => {
+  const db = await database();
+  await stagesAt(db, 1, [[1, 41, '2026-11-09T22:30:00Z'], [2, 42, '2026-11-09T23:30:00Z']]);
+  await settle(db, 'complete', '2026-11-10');
+  await assert.rejects(enter(db, 1), settledError);
+});
+
+test('krav a: a settlement on the UTC date 9/11 does not touch a stage that is 10/11 in Copenhagen', async () => {
+  const db = await database();
+  await stagesAt(db, 1, [[1, 42, '2026-11-09T23:30:00Z']]);
+  await settle(db, 'complete', '2026-11-09');
+  await enter(db, 1);
+  // Og omvendt: datoen er 10/11, så netop den afregning afviser.
+  await db.query('DELETE FROM race_entries');
+  await settle(db, 'complete', '2026-11-10');
+  await assert.rejects(enter(db, 1), settledError);
+});
+
+test('krav a: summer time, 22:30Z on 24/10 is 25/10 in Copenhagen', async () => {
+  const db = await database();
+  await stagesAt(db, 1, [[1, 30, '2026-10-24T22:30:00Z']]);
+  await settle(db, 'complete', '2026-10-24');
+  await enter(db, 1);
+  await db.query('DELETE FROM race_entries');
+  await settle(db, 'complete', '2026-10-25');
+  await assert.rejects(enter(db, 1), settledError);
+});
+
+test('krav c: a normal receipt on 10/11 for stage 2 is refused while stage 1 is simulated and stage 2 is not', async () => {
+  const db = await database();
+  await stagesAt(db, 1, [[1, 41, '2026-11-09T22:30:00Z'], [2, 42, '2026-11-09T23:30:00Z']]);
+  await enter(db, 1);
+  await db.query('INSERT INTO race_simulation_runs VALUES ($1, 1)', [id(1)]);
+  // Etape 1 (9/11, løbsdag 41) er simuleret: JS læser øjebliksbilledet, og træningen går igennem.
+  await tick(db, 'normal', { gameDay: 41, date: '2026-11-09' });
+  // Etape 2 (10/11, løbsdag 42) er ikke simuleret: slottet tilhører løbet.
+  await assert.rejects(tick(db, 'normal', { gameDay: 42, date: '2026-11-10' }), slotError);
+  // Den forkerte (UTC-)dato for etape 2 er ikke etapens slot.
+  await db.query("DELETE FROM training_rider_ticks");
+  await tick(db, 'normal', { gameDay: 42, date: '2026-11-09' });
+  await db.query("DELETE FROM training_rider_ticks");
+  await tick(db, 'race', { gameDay: 42, date: '2026-11-10' });
+});
+
+test('krav c: summer time receipt, the stage at 22:30Z on 24/10 holds the 25/10 slot', async () => {
+  const db = await database();
+  await stagesAt(db, 1, [[1, 30, '2026-10-24T22:30:00Z']]);
+  await enter(db, 1);
+  await assert.rejects(tick(db, 'normal', { gameDay: 30, date: '2026-10-25' }), slotError);
+  await tick(db, 'normal', { gameDay: 30, date: '2026-10-24' });
+});
+
+// Krav b, JS-siden: når triggeren har afbrudt et tick, læser næste forsøg startlisten igen. Den
+// rytter, der nu har et åbent løbsslot, venter; holdkammeraten uden slot træner (notWaitingRiders).
+// DB-siden (hele commit'et ruller tilbage, B afregnes ved næste forsøg på to datoer) står i
+// startListOwnsDate9231.pg17.test.js.
+test('krav b: before the deadline only the rider with the open race slot waits; the teammate trains', async () => {
+  const { notWaitingRiders } = await import('./dailyTrainingEngine.js');
+  const B = id(12);
+  const riders = [{ id: A }, { id: B }];
+  const unresolvedSlotsByRider = { [A]: [{ raceId: id(1), stageNumber: 1, gameDay: 41 }] };
+  const before = notWaitingRiders({ riders, instantRiderIds: new Set(), unresolvedSlotsByRider, deadlineReached: false, raceDay: 41 });
+  assert.deepEqual(before.map((r) => r.id), [B]);
+  const atDeadline = notWaitingRiders({ riders, instantRiderIds: new Set(), unresolvedSlotsByRider, deadlineReached: true, raceDay: 41 });
+  assert.deepEqual(atDeadline.map((r) => r.id), [A, B]);
+});

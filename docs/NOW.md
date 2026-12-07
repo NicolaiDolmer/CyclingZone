@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (7/12):** kæden #9243 (ejer-markør 7d07603aa) → #9244 (markør a4e6e65aa) → #9247 (markør 44320615b, kladde: ready når #9244 er merget) · post-verificér migrationer · ejer ser 9b53c355 live før DEL B-D · #9246 løbsfilm: ejer-beslutning i dag (billede vist) · 79d065f2 etape 3 kl. 13:20, tjek afstemning bagefter (read-only) · #9248 holdt løb (alarm + manuel frigivelse, ejer 6/12) · Trin B-designsamtale · morgentjek 6 til-dørs-issues + AI-form median 63 · MASTERPLAN + #8531.
+> **🎯 Next action (7/12):** 9b53c355 aflyst uden besked (ejer, backup `backup_9231`) · #9246 merget · #9247 ejer-"merge" (markør 088fa4ec9) → efterverificér migration → rebase #9249/#9256 + gen-armér · #9222 kræver frisk dry-run live · #9245 ejer: A (spor climb-card-9245) · #9238 ejer: wireframe B (push-sporet efter #9210) · #8741 indeks beholdes · Sentry ren (kun A8 → #9256) · AI-form 63 undersøges · MASTERPLAN/#8531 · Trin B (#9252 målt).
 >
-> **🤖 Working agent:** Ingen aktiv session.
+> **🤖 Working agent:** Dirigent 7/12 (Claude Code, PC1): merge-tog, PR-stak #9231, 9b53c355, GitHub-gennemgang, MASTERPLAN med ejeren.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
