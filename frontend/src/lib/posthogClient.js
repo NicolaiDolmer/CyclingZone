@@ -39,7 +39,7 @@
 //     felter som del af capture.
 
 import { isLikelyAutomation, isPrerendering } from "./clarityBotSignals.js";
-import { registerPosthogCapture, discardPendingPosthogEvents, POSTHOG_CAPTURE_READY_EVENT } from "./posthogCapture.ts";
+import { registerPosthogCapture, setPosthogCaptureDenied, POSTHOG_CAPTURE_READY_EVENT } from "./posthogCapture.ts";
 import { CLICK_ID_KEYS, UTM_KEYS, getLegacyCampaignParams } from "./attribution.js";
 
 // import.meta.env optional-chained så modulet kan importeres i node --test,
@@ -298,6 +298,7 @@ export function createPosthogClient(PostHog, projectKey, overrides) {
 // posthogIntegration.jsx). Idempotent.
 export async function startPosthog() {
   if (!POSTHOG_ENABLED) return;
+  setPosthogCaptureDenied(false);
   if (posthogStarted) {
     // Samtykke givet igen efter en afvisning i SAMME page load: klienten
     // kører allerede, men står opted out. Uden dette ville den tavst blive
@@ -404,8 +405,9 @@ export function resetPosthog() {
 // gemte samtykke. Ventende bruger-events smides væk.
 export function optOutPosthog() {
   pendingUserEvents.length = 0;
-  // #9081: ogsaa koeen fra capturePosthogEventWhenReady (fx route_not_found).
-  discardPendingPosthogEvents();
+  // #9081: ogsaa koeen fra capturePosthogEventWhenReady (fx route_not_found),
+  // og nye events kasseres, til startPosthog koeres igen efter et samtykke.
+  setPosthogCaptureDenied(true);
   if (!posthogStarted || !client) return;
   posthogOptedOut = true;
   try {

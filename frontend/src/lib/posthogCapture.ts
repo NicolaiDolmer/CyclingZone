@@ -40,6 +40,9 @@ export function capturePosthogEvent(name: string, properties?: Record<string, un
 type Pending = { name: string; properties?: Record<string, unknown> };
 let pending: Pending[] = [];
 let readyListenerInstalled = false;
+// #9081 (Codex-fund): sand mens samtykket er afvist (eller brugeren er intern).
+// Events fra den periode kasseres i stedet for at vente paa en senere accept.
+let captureDenied = false;
 
 function flushPending() {
   if (!sink?.isCapturing() || pending.length === 0) return;
@@ -60,6 +63,7 @@ export function capturePosthogEventWhenReady(name: string, properties?: Record<s
     sink.capture(name, properties);
     return;
   }
+  if (captureDenied) return;
   if (pending.length >= PENDING_LIMIT) return;
   pending.push({ name, properties });
   if (!readyListenerInstalled && typeof window !== "undefined") {
@@ -69,15 +73,18 @@ export function capturePosthogEventWhenReady(name: string, properties?: Record<s
 }
 
 /**
- * #9081: kaldes af optOutPosthog. Events, der stod i koe, mens brugeren afviste,
- * maa aldrig sendes, heller ikke hvis brugeren accepterer igen i samme page load.
+ * #9081: optOutPosthog saetter denied=true (koeen toemmes, og nye events
+ * kasseres), startPosthog saetter denied=false. Intet fra en afvist periode
+ * sendes, heller ikke hvis brugeren accepterer igen i samme page load.
  */
-export function discardPendingPosthogEvents() {
-  pending = [];
+export function setPosthogCaptureDenied(denied: boolean) {
+  captureDenied = denied;
+  if (denied) pending = [];
 }
 
 /** Kun til tests. */
 export function __resetPosthogCaptureForTests() {
   sink = undefined;
   pending = [];
+  captureDenied = false;
 }
