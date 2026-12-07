@@ -1731,7 +1731,10 @@ export async function fillMissingTeamEntries({
     // #5246: tolerant skrivning — i vinduet mellem backend-deploy og migrationen
     // findes auto_filled_source ikke endnu; saa skrives raekkerne uden kilden i
     // stedet for at vaelte loebsstartens autofyld (raceEntryAutoFillSource.js).
-    const { error: insErr } = await writeRaceEntriesWithSource({ supabase, rows });
+    // #9231 fund 3: en rytter, hvis dato blev afregnet efter udvaelgelsen ovenfor, tages ud
+    // (startliste-triggeren afviser ham), og resten skrives; een rytter vaelter aldrig startet.
+    const { error: insErr, writtenRows, droppedRiderIds } = await writeRaceEntriesWithSource({ supabase, rows, dropRejectedRiders: true });
+    if (!insErr && droppedRiderIds.length) rows.splice(0, rows.length, ...writtenRows);
     if (insErr) {
       // #3420: DB-backstoppet (no_rider_double_booking) er den sidste linje hvis
       // loadFieldBindingContext/excludeBoundRiders ovenfor alligevel skulle overse

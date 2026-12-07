@@ -7,12 +7,15 @@ import { createDecipheriv, createECDH, createHmac, createPublicKey, randomBytes,
 import { createFakeSupabase } from "./testUtils/fakeSupabase.js";
 import { RFC8291_VECTOR } from "./testUtils/rfc8291Vector.js";
 import {
+  DEADLINE_REALERT_MS,
   PUSH_CURSOR_KEY,
   PUSH_DAILY_CAP,
   PUSH_PREFS_VERSION,
   RACE_DIGEST_SETTLE_MS,
+  buildDeadlinePayload,
   buildDigestPayload,
   buildInstantPayload,
+  deadlineTag,
   categoryForType,
   isDigestDue,
   isLastMinuteOutbid,
@@ -300,6 +303,94 @@ test("overbudt giver kun push i sidste minut", () => {
   assert.equal(plan.send.length + plan.queue.length, 0);
 });
 
+test("#8784 frister: hver type er sin egen push med eget tag; flere af samme type = én push", () => {
+  const plan = planUserNotifications({
+    notifications: [note("c1", "contract_expiring"), note("c2", "contract_expiring"), note("s1", "selection_warning")],
+    prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: 0, now: DAYTIME,
+  });
+  assert.equal(plan.send.length, 2, "kontrakter og udtagelse er to forskellige frister");
+  const byType = Object.fromEntries(plan.send.map((s) => [s.deadlineType, s]));
+  assert.deepEqual(byType.contract_expiring.notifications.map((n) => n.id), ["c1", "c2"]);
+  assert.equal(byType.contract_expiring.renotify, true);
+  assert.equal(byType.selection_warning.renotify, true);
+  assert.equal(deadlineTag("contract_expiring"), "deadline-contract_expiring");
+  assert.ok(deadlineTag("deadline_day_warning").length <= 32, "Topic-headeren maa hoejst vaere 32 tegn");
+});
+
+test("#8784 frister: samme type inden for 10 min opdateres lydloest og taeller ikke i loftet; derefter vibrerer den igen", () => {
+  const recent = new Map([["contract_expiring", DAYTIME.getTime() - 5 * MIN]]);
+  const silent = planUserNotifications({
+    notifications: [note("c2", "contract_expiring")],
+    prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: PUSH_DAILY_CAP, now: DAYTIME, deadlineLastAlertAt: recent,
+  });
+  assert.equal(silent.send.length, 1, "en lydloes opdatering gaar igennem selv ved fuldt loft");
+  assert.equal(silent.send[0].renotify, false);
+  assert.equal(silent.queue.length, 0);
+
+  const old = new Map([["contract_expiring", DAYTIME.getTime() - DEADLINE_REALERT_MS]]);
+  const again = planUserNotifications({
+    notifications: [note("c3", "contract_expiring")],
+    prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: 1, now: DAYTIME, deadlineLastAlertAt: old,
+  });
+  assert.equal(again.send[0].renotify, true, "efter 10 min maa den vibrere igen");
+
+  const capped = planUserNotifications({
+    notifications: [note("c4", "contract_expiring")],
+    prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: PUSH_DAILY_CAP, now: DAYTIME, deadlineLastAlertAt: old,
+  });
+  assert.deepEqual(capped.queue.map((q) => q.reason), ["cap"], "en ny vibration respekterer stadig loftet");
+});
+
+test("#8784 frister: stille timer gaelder ogsaa lydloese opdateringer; transfers er uaendrede", () => {
+  const night = new Date("2026-10-13T21:30:00.000Z"); // 23:30 i Koebenhavn
+  const plan = planUserNotifications({
+    notifications: [note("c2", "contract_expiring")],
+    prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: 0, now: night,
+    deadlineLastAlertAt: new Map([["contract_expiring", night.getTime() - MIN]]),
+  });
+  assert.equal(plan.send.length, 0);
+  assert.deepEqual(plan.queue.map((q) => q.reason), ["quiet"]);
+  const transfers = planUserNotifications({
+    notifications: [note("t1", "transfer_offer_received")],
+    prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: 0, now: DAYTIME,
+  });
+  assert.equal(transfers.send[0].deadlineType, undefined);
+  assert.equal(buildInstantPayload({ category: transfers.send[0].category, notifications: transfers.send[0].notifications, language: "en" }).tag, "transfers");
+});
+
+const contractNote = (id, riders) => ({
+  id, type: "contract_expiring", title: "Contract expiring", message: "m",
+  metadata: { titleCode: "notif.contractExpiring.title", titleParams: {}, messageCode: "notif.contractExpiring.squadMessage", messageParams: Array.isArray(riders) ? { contractRiders: riders.map((rider) => ({ rider, squad: "senior", value: null })), season: 5 } : { rider: riders, season: 5, squadKey: "notif.contractSquad.senior" } },
+});
+
+test("#8784 frist-tekst: én advarsel = egen tekst; flere = antal + navne paa EN og DA", () => {
+  const one = buildDeadlinePayload({ type: "contract_expiring", notifications: [contractNote("a", "Anna Berg")], language: "en" });
+  assert.equal(one.tag, "deadline-contract_expiring");
+  assert.equal(one.renotify, true);
+  assert.notEqual(one.title, "");
+
+  const three = [contractNote("a", "Anna Berg"), contractNote("b", ["Bo Dahl", "Anna Berg"]), contractNote("c", "Carl Eng")];
+  const en = buildDeadlinePayload({ type: "contract_expiring", notifications: three, language: "en", renotify: false });
+  assert.equal(en.title, "3 contracts expiring");
+  assert.equal(en.body, "Contracts for Anna Berg, Bo Dahl, and Carl Eng end soon.");
+  assert.equal(en.renotify, false);
+  const da = buildDeadlinePayload({ type: "contract_expiring", notifications: three, language: "da" });
+  assert.equal(da.title, "3 kontrakter udløber");
+  assert.equal(da.body, "Kontrakterne for Anna Berg, Bo Dahl og Carl Eng udløber snart.");
+
+  const five = [contractNote("x", ["A1", "B2", "C3", "D4", "E5"])];
+  assert.equal(buildDeadlinePayload({ type: "contract_expiring", notifications: five, language: "en" }).body, "Contracts for A1, B2, C3, and 2 more end soon.");
+
+  const races = [
+    { id: "r1", type: "selection_warning", title: "t", message: "m", metadata: { titleCode: "notif.selectionWarning.title", messageCode: "notif.selectionWarning.message", messageParams: { race: "Alpine Tour" } } },
+    { id: "r2", type: "selection_warning", title: "t", message: "m", metadata: { titleCode: "notif.selectionWarning.title", messageCode: "notif.selectionWarning.message", messageParams: { race: "Coast Classic" } } },
+  ];
+  const sel = buildDeadlinePayload({ type: "selection_warning", notifications: races, language: "en" });
+  assert.equal(sel.title, "2 races need a squad");
+  assert.equal(sel.body, "Pick your riders for Alpine Tour and Coast Classic.");
+  assert.equal(sel.tag, "deadline-selection_warning");
+});
+
 // ── Resumé ───────────────────────────────────────────────────────────────────
 
 test("resumé: kategorier laegges sammen i én besked, EN og DA", () => {
@@ -576,4 +667,32 @@ test("#9238 testbesked: kun spillerens egne enheder, taeller ikke i loftet", asy
   const none = await sendTestPush({ supabase: createFakeSupabase(baseState({ subs: false })), userId: "u1", env: makeVapidEnv(), send });
   assert.equal(none.status, "no_device");
   assert.equal((await sendTestPush({ supabase: createFakeSupabase(state), userId: "u1", env: {}, send })).status, "unavailable");
+});
+
+test("#8784 sweep: ny kontrakt-advarsel 5 min efter erstatter pushen lydloest med samlet tekst og taeller ikke i loftet", async () => {
+  const earlier = { id: "d0", user_id: "u1", category: "deadlines", notification_ids: ["old1"], sent_at: "2026-10-13T11:55:00.000Z", status: "sent" };
+  const oldNote = { ...freshNote("old1", "contract_expiring", { metadata: contractNote("old1", "Anna Berg").metadata }), created_at: "2026-10-13T11:54:00.000Z" };
+  const newNote = freshNote("n1", "contract_expiring", { metadata: contractNote("n1", "Bo Dahl").metadata });
+  const state = baseState({ deliveries: [earlier], notifications: [oldNote, newNote] });
+  const { calls, send } = sentRecorder();
+  await runPushSweep({ supabase: createFakeSupabase(state), now: SWEEP_NOW, env: makeVapidEnv(), send });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].payload.tag, "deadline-contract_expiring");
+  assert.equal(calls[0].opts.topic, "deadline-contract_expiring");
+  assert.equal(calls[0].payload.renotify, false, "inden for 10 min: ingen ny vibration");
+  assert.equal(calls[0].payload.title, "2 contracts expiring");
+  assert.equal(calls[0].payload.body, "Contracts for Anna Berg and Bo Dahl end soon.");
+  const update = state.push_deliveries.find((d) => d.id !== "d0");
+  assert.equal(update.category, "deadlines_update", "lydloese opdateringer bogfoeres uden for loftet");
+  assert.equal(state.push_queue.length, 0);
+  assert.equal(state.notifications.length, 2, "indbakken er uaendret");
+
+  // 10 min efter den vibrerende push maa samme frist vibrere igen.
+  const later = { ...earlier, sent_at: "2026-10-13T11:49:00.000Z" };
+  const next = baseState({ deliveries: [later], notifications: [oldNote, newNote] });
+  const b = sentRecorder();
+  await runPushSweep({ supabase: createFakeSupabase(next), now: SWEEP_NOW, env: makeVapidEnv(), send: b.send });
+  assert.equal(b.calls.length, 1);
+  assert.equal(b.calls[0].payload.renotify, true);
+  assert.equal(next.push_deliveries.find((d) => d.id !== "d0").category, "deadlines");
 });

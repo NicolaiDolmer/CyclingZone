@@ -320,7 +320,7 @@ import { jerseyHunt7855OpenForRace } from "../lib/jerseyHunt7855Flag.js"; // #78
 import { isRaceLineupLocked, isRaceLineupLockedNow, firstStageStartsFromSchedule, loadLockedRaceIds } from "../lib/raceStartLock.js";
 import { loadTeamBindingContext, findRiderBindingConflicts, mapRiderBindingDetails, resolveBindingConflictDetails, teamInRacePool, teamInRaceSquadPool, raceTimeWindow, raceBindingWindow, raceGameDaySpan, isRiderDayInvariantViolation } from "../lib/raceBinding.js";
 import { loadEligibleEntries } from "../lib/raceEntriesLoader.js";
-import { AUTO_FILL_SOURCES, writeRaceEntriesWithSource } from "../lib/raceEntryAutoFillSource.js";
+import { AUTO_FILL_SOURCES, replaceTeamRaceEntries, startListDateErrorCode, START_LIST_DATE_SETTLED_ERROR } from "../lib/raceEntryAutoFillSource.js";
 import { applyRiderEligibilityFilter, applyRosterVisibilityFilter, isRiderInjured, raceSelectionReferenceDateStr, raceSquadOf, ANY_SQUAD, loadRaceSeasonNumber } from "../lib/riderEligibility.js";
 // #5517: withSeniorSquadScope er puljernes og løbenes senior-scope — alle liste-læsere
 // af league_divisions og sæson-læsere af races i denne fil går gennem den
@@ -6230,6 +6230,8 @@ router.put("/races/:raceId/selection", requireAuth, marketWriteLimiter, async (r
     res.json({ ok: true });
   } catch (err) {
     if (err?.code === "selection_save_busy") return res.status(503).json({ error: "selection_lookup_failed" });
+    // #9231 fund 3: startliste-triggeren afviste en rytter, hvis dag allerede er gjort op.
+    if (err?.code === START_LIST_DATE_SETTLED_ERROR) return res.status(409).json({ error: START_LIST_DATE_SETTLED_ERROR });
     if (["selection_withdrawn_locked", "selection_withdrawn"].includes(err?.code)) {
       return res.status(409).json({ error: err.code });
     }
@@ -6463,6 +6465,8 @@ router.put("/races/selection/bulk", requireAuth, marketWriteLimiter, async (req,
     res.json({ ok: true, saved: changes.length });
   } catch (err) {
     if (err?.code === "selection_save_busy") return res.status(503).json({ error: "selection_lookup_failed" });
+    // #9231 fund 3: startliste-triggeren afviste en rytter, hvis dag allerede er gjort op.
+    if (err?.code === START_LIST_DATE_SETTLED_ERROR) return res.status(409).json({ error: START_LIST_DATE_SETTLED_ERROR });
     if (["selection_withdrawn_locked", "selection_withdrawn"].includes(err?.code)) {
       return res.status(409).json({ error: err.code });
     }
@@ -6653,14 +6657,16 @@ router.post("/races/:raceId/selection/auto", requireAuth, marketWriteLimiter, as
       // #5246: managerens egen knap, ikke assistentens late-fill.
       auto_filled_source: AUTO_FILL_SOURCES.MANAGER_AUTO,
     }));
-    // Delete-then-insert (samme mønster + samme atomicitets-afvejning som regenerate-
-    // endpointet ovenfor — se dets kommentar: ægte atomicitet kræver replace_race_selection-
-    // RPC'en, men den er skrevet til manager-input, ikke assistent-genererede picks).
-    const { error: delErr } = await supabase.from("race_entries").delete().eq("race_id", race.id).eq("team_id", req.team.id);
-    if (delErr) return res.status(500).json({ error: delErr.message });
-    // #5246: tolerant hvis auto_filled_source-kolonnen ikke findes endnu (deploy-vinduet).
-    const { error: insErr } = await writeRaceEntriesWithSource({ supabase, rows });
+    // #9231 fund 3 (Codex P1 på #9247): atomisk erstatning (replace_team_race_entries). Afviser
+    // startliste-triggeren en rytter, står holdets tidligere startliste urørt. Før migrationen
+    // er kørt, bruges den gamle slet-og-indsæt.
+    const { error: insErr, stage } = await replaceTeamRaceEntries({ supabase, teamId: req.team.id, raceId: race.id, rows });
+    if (insErr && stage === "delete") return res.status(500).json({ error: insErr.message });
     if (insErr) {
+      // #9231 fund 3: startliste-triggeren (afregnet dato, eller datoen afregnes netop nu).
+      const dateCode = startListDateErrorCode(insErr);
+      if (dateCode === START_LIST_DATE_SETTLED_ERROR) return res.status(409).json({ error: dateCode });
+      if (dateCode) return res.status(503).json({ error: "selection_lookup_failed" });
       // #3420: DB-backstoppet (no_rider_double_booking) er den sidste linje hvis
       // loadTeamBindingContext ovenfor alligevel skulle overse en konflikt — giv
       // samme navngivne 409 som PUT /selection i stedet for en opak 500 (#3098).
@@ -7278,6 +7284,9 @@ router.post("/races/distribution/regenerate", requireAuth, marketWriteLimiter, a
     invalidateNamespace("calendar"); // #6514
     res.json({ ok: true, regenerated, skipped, mode });
   } catch (err) {
+    // #9231 fund 3: en afvist eller optaget dato er ingen systemfejl.
+    if (err.code === START_LIST_DATE_SETTLED_ERROR) return res.status(409).json({ error: START_LIST_DATE_SETTLED_ERROR });
+    if (err.code === "selection_save_busy") return res.status(503).json({ error: "selection_lookup_failed" });
     captureException(err);
     if (err.code === "selection_rider_bound") return res.status(409).json({ error: "selection_rider_bound" });
     res.status(500).json({ error: err.message });

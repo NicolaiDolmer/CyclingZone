@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (7/12):** #9243 merget + migration verificeret (9b53c355 holdt) · #9244 HASTER (markør 06a314887) → #9247 ready + gen-armér · ejer ser 9b53c355 live før DEL B-D · #9246 løbsfilm: spørg ejeren · #8927 my-offers-PR (død tælling, ejer-ja) · 79d065f2 etape 3 13:20 → tjek afstemning · #9248 holdt løb · Trin B-design · morgentjek + MASTERPLAN/#8531.
+> **🎯 Next action (7/12):** Sentry BW rettet + A8 via #9256 · #9210 merget (e47ab8426): **8/12 efter kl. 08 tjek rigtig frist-push i push_deliveries + patch note live, væk sporet local_c356132c** · tog: #9222 (Claude-markør c66cc2b) #9256 #9249 · #9222 dry-run live med ejer efter merge · #9238/#9268 retning ejer-ok, 2 rettelser + nye billeder, kladde til ejer-"merge" · #9267 søgetekst planlagt (efter nuværende spor) · ny PC: afventer drev-liste (#9263) · winback senere · Trin B efter spejder+tracking · onboarding-dag denne uge.
 >
 > **🤖 Working agent:** Dirigent 7/12 (Claude Code, PC1): merge-tog, PR-stak #9231, 9b53c355, GitHub-gennemgang, MASTERPLAN med ejeren.
 

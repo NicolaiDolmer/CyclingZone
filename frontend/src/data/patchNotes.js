@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.614",
+  "date": "2026-12-07",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Notifications",
+      "area": "interface",
+      "en": {
+        "title": "Deadline push notifications no longer pile up",
+        "body": "You now get one push per kind of deadline, and it updates itself. Three expiring contracts show as one push: \"3 contracts expiring\" with the riders' names. A new warning within 10 minutes updates the push quietly. Selection has its own push. Your inbox is unchanged."
+      },
+      "da": {
+        "title": "Push om frister hober sig ikke længere op",
+        "body": "Du får nu én push pr. slags frist, og den opdaterer sig selv. Tre kontrakter, der udløber, står som én push: \"3 kontrakter udløber\" med rytternes navne. En ny advarsel inden for 10 minutter opdaterer pushen uden lyd. Udtagelse har sin egen push. Indbakken er uændret."
+      },
+      "refs": [
+        8784
+      ]
+    }
+  ]
+},
+{
   "version": "7.613",
   "date": "2026-12-07",
   "changes": [

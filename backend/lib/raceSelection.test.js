@@ -138,6 +138,21 @@ test("saveSelection: en URELATERET RPC-fejl får IKKE selection_rider_bound-kode
   );
 });
 
+// #9231 fund 3: startliste-triggeren afviser en afregnet dato (23514) eller svarer
+// "optaget", mens datoen afregnes (55P03). Begge får en navngiven kode, så ruten svarer
+// den sande tekst (409) eller "prøv igen" (503) i stedet for en opak 500.
+for (const [label, save] of [
+  ["saveSelection", (supabase) => saveSelection({ supabase, race: { id: "race1", status: "scheduled", stages_completed: 0 }, teamId: "t1", riderIds: ["r1"], captainId: "r1" })],
+  ["saveSelectionBulk", (supabase) => saveSelectionBulk({ supabase, teamId: "t1", changes: [{ race_id: "race1", rider_ids: ["r1"], roles: ["captain"] }] })],
+]) {
+  test(`${label}: startliste-triggerens fejl får navngivne koder (#9231)`, async () => {
+    const settled = { rpc: () => Promise.resolve({ error: { code: "23514", message: "selection_rider_date_settled: rider r1 already trained on a stage date of race race1" } }) };
+    await assert.rejects(() => save(settled), (err) => err.code === "selection_rider_date_settled");
+    const busy = { rpc: () => Promise.resolve({ error: { code: "55P03", message: "selection_save_busy: training date 2026-11-09 is settling" } }) };
+    await assert.rejects(() => save(busy), (err) => err.code === "selection_save_busy");
+  });
+}
+
 test("saveSelection: et igangværende løb afvises med race_lineup_frozen", async () => {
   const supabase = { rpc: () => Promise.resolve({ error: null }) };
   const race = { id: "race1", status: "scheduled", stages_completed: 3 };

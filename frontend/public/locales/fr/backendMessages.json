@@ -870,6 +870,17 @@
     "test": {
       "title": "Test de Cycling Zone",
       "body": "Les notifications push fonctionnent sur cet appareil."
+    },
+    "deadline": {
+      "more": "{count} autres",
+      "contract_expiring": {
+        "title": "{count, plural, one {# contrat expire} other {# contrats expirent}}",
+        "body": "Les contrats de {names} se terminent bientôt."
+      },
+      "selection_warning": {
+        "title": "{count, plural, one {# course attend ta sélection} other {# courses attendent ta sélection}}",
+        "body": "Choisis tes coureurs pour {names}."
+      }
     }
   }
 }

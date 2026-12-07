@@ -177,7 +177,7 @@ test("PUT /races/selection/bulk: resolveSelectionWarnings pr. loeb med >=1 rytte
 
 test("POST /races/:raceId/selection/auto: resolveSelectionWarnings efter vellykket indsaettelse, foer svaret", () => {
   const block = routeBlock('router.post("/races/:raceId/selection/auto"');
-  const insIdx = block.indexOf("writeRaceEntriesWithSource(");
+  const insIdx = block.indexOf("replaceTeamRaceEntries(");
   const callIdx = block.indexOf("await resolveSelectionWarnings({ supabase, userId: req.user.id, raceId: race.id })");
   const okIdx = block.search(/res\.json\(\{\s+ok: true,/);
   assert.ok(insIdx >= 0 && callIdx > insIdx && okIdx > callIdx);
