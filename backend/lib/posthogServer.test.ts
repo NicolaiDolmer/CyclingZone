@@ -255,6 +255,17 @@ test("records the milestone once per new human user and sends PostHog only for n
   assert.equal(calls2.length, 0);
 });
 
+test("internal (admin) users get the Postgres row but are never sent to PostHog (#9081)", async () => {
+  const tables = baseTables();
+  tables.users = tables.users.map((u: any) => (u.id === "u-new" ? { ...u, role: "admin" } : u));
+  const { supabase, inserted } = fakeSupabase(tables);
+  const calls: Array<{ url: string; body: any }> = [];
+  const res = await recordFirstRaceWithOwnSquad({ supabase, race, resultRows, apiKey: KEY, fetchImpl: okFetch(calls), now });
+  assert.deepEqual(res, { recorded: 2, sent: 0 });
+  assert.ok(inserted.some((r) => r.user_id === "u-new"));
+  assert.equal(calls.length, 0);
+});
+
 test("without a PostHog key the Postgres row is still written, but nothing is sent", async () => {
   const { supabase, inserted } = fakeSupabase(baseTables());
   let fetched = false;

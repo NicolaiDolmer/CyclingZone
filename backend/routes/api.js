@@ -542,6 +542,7 @@ import { ensureSeasonStandings as ensureSeasonStandingsShared } from "../lib/sea
 import { generateRaceStageProfiles, toStageProfileRow } from "../lib/raceStageProfileGenerator.js";
 import { checkAchievements, getAchievementProgressMap } from "../lib/achievementEngine.js";
 import { captureException, setSentryUser } from "../lib/sentry.js";
+import { recordFirstLineupSet } from "../lib/journeyMilestones.ts"; // #9081
 import { summarizeBoardSponsorEffect } from "../lib/sponsorBoardEffect.js";
 import { computeBoardBaseModifier } from "../lib/sponsorEngine.js";
 import { upsertOwnTeamProfile } from "../lib/teamProfileEngine.js";
@@ -6286,6 +6287,8 @@ router.put("/races/:raceId/selection", requireAuth, marketWriteLimiter, async (r
     }
     // #7508: holdet har nu ryttere i løbet → den gamle "Holdudtagelse mangler" for netop dette løb er forældet (best-effort, kaster aldrig).
     if (riderIds.length > 0) await resolveSelectionWarnings({ supabase, userId: req.user.id, raceId: race.id });
+    // #9081: first_lineup_set registreres i selve gemmet (race_entries er foranderlige). Fire-and-forget, kaster aldrig.
+    if (riderIds.length > 0) void recordFirstLineupSet({ supabase, userId: req.user.id, team: req.team, raceId: race.id });
     invalidateNamespace("calendar"); // #6514: kalenderens entered-status følger udtagelsen
     res.json({ ok: true });
   } catch (err) {
@@ -6520,6 +6523,10 @@ router.put("/races/selection/bulk", requireAuth, marketWriteLimiter, async (req,
         await resolveSelectionWarnings({ supabase, userId: req.user.id, raceId: change.raceId }); // #7508 (best-effort, kaster aldrig)
       }
     }
+
+    // #9081: first_lineup_set registreres i selve gemmet (fire-and-forget, kaster aldrig).
+    const firstFilled = changes.find((c) => prepared.get(c.raceId).riderIds.length > 0);
+    if (firstFilled) void recordFirstLineupSet({ supabase, userId: req.user.id, team: req.team, raceId: firstFilled.raceId });
 
     invalidateNamespace("calendar"); // #6514
     res.json({ ok: true, saved: changes.length });

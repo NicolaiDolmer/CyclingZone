@@ -179,6 +179,15 @@ export function teamIdsFromResultRows(resultRows: ResultRow[] | null | undefined
   return [...ids].sort();
 }
 
+/**
+ * #9081: samme regel som klientens isInternalPosthogUser (#7811). Ejerens
+ * (admin) trafik sendes aldrig til PostHog. Testhold er allerede ude via
+ * isHumanTeam (is_test_account). Postgres-raekken skrives stadig.
+ */
+export function isInternalServerUser(user: { role?: string | null } | null | undefined): boolean {
+  return user?.role === "admin";
+}
+
 /** Menneskehold-diskriminatoren fra ANALYTICS_STACK §4a. */
 export function isHumanTeam(team: TeamRow | null | undefined): boolean {
   return Boolean(team && team.user_id && team.is_ai === false && team.is_bank !== true && team.is_test_account !== true);
@@ -271,10 +280,10 @@ export async function recordFirstRaceWithOwnSquad(args: RecordMilestoneArgs): Pr
     const candidates = selectNewMilestoneCandidates({ teams, existingUserIds: existing.map((r) => String(r.user_id)) });
     if (!candidates.length) return { recorded: 0, sent: 0, skipped: "already_recorded" };
 
-    const users = await selectIn<{ id: string; created_at?: string | null; consent_preferences?: unknown }>(
+    const users = await selectIn<{ id: string; created_at?: string | null; consent_preferences?: unknown; role?: string | null }>(
       supabase,
       "users",
-      "id, created_at, consent_preferences",
+      "id, created_at, consent_preferences, role",
       "id",
       candidates.map((c) => c.userId),
     );
@@ -319,7 +328,10 @@ export async function recordFirstRaceWithOwnSquad(args: RecordMilestoneArgs): Pr
     const apiKey = args.apiKey === undefined ? getPosthogProjectKey() : args.apiKey;
     if (!apiKey) return { recorded: recordedRows.length, sent: 0, skipped: "no_posthog_key" };
 
-    const eligible = recordedRows.filter((row) => !hasDeclinedAnalytics(userById.get(row.user_id)?.consent_preferences));
+    const eligible = recordedRows.filter((row) => {
+      const user = userById.get(row.user_id);
+      return !hasDeclinedAnalytics(user?.consent_preferences) && !isInternalServerUser(user);
+    });
     const campaignByUser = new Map<string, Campaign>();
     try {
       const attribution = await selectIn<AttributionRow>(

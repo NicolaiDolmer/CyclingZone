@@ -9,6 +9,7 @@
 // forbrugere ikke sidder med en stale værdi.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { resolveConsentSync } from "./consentSync.ts";
 import { supabase } from "./supabase";
 import { useUserProfile } from "./userProfile.jsx";
 
@@ -70,11 +71,14 @@ export function ConsentProvider({ children }) {
     if (!userId) return;
     const remote = normalize(profile?.consent_preferences);
     const local = readStoredConsent();
-    if (remote) {
+    // #9081: en lokal afvisning skal altid naa DB, saa server-events (PostHog-
+    // milepaele) respekterer den. Se consentSync.ts.
+    const action = resolveConsentSync(local, remote);
+    if (action === "use-remote") {
       setConsent(remote);
       writeStored(remote);
       setBannerOpen(false);
-    } else if (local) {
+    } else if (action === "push-local") {
       let cancelled = false;
       (async () => {
         const { error } = await supabase

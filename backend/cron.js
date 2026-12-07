@@ -47,6 +47,7 @@ import { processSquadEnforcementCron } from "./lib/squadEnforcement.js";
 import { loadSingleActiveSeason } from "./lib/activeSeasonLookup.js";
 import { runSelectionWarningSweep } from "./lib/selectionWarningSweep.js"; // #2180
 import { runSeniorStartReminderSweep } from "./lib/seniorStartReminder.js"; // #5867
+import { runJourneyMilestoneSweep } from "./lib/journeyMilestones.ts"; // #9081
 import { createEmergencyLoan } from "./lib/loanEngine.js";
 import { processBoardAutoAcceptCron } from "./lib/boardAutoAccept.js";
 import { processMandateAutoAcceptCron } from "./lib/boardMandateAutoAccept.js";
@@ -687,6 +688,17 @@ async function runSeniorStartReminderCron() {
       tags: { cron: "senior-start-reminder" },
       extra: result,
     });
+  }
+}
+
+// #9081 — server-milepaele i kerne-rejsen (first_auction_won, first_lineup_set)
+// for brugere oprettet de seneste 30 dage. Postgres (user_milestones) er de-dup'en,
+// PostHog faar en kopi med det rigtige tidspunkt. Kaster aldrig; fejl naar Sentry
+// via sweepens egen rapportering.
+async function runJourneyMilestoneCron() {
+  const result = await runJourneyMilestoneSweep({ supabase, now: new Date() });
+  if (result.recorded) {
+    console.log(`Kerne-rejse-milepaele: ${result.recorded} skrevet, ${result.sent} sendt til PostHog`);
   }
 }
 
@@ -1986,6 +1998,10 @@ export function startCron() {
     trackedTick("senior start reminder", monitorCron("senior-start-reminder", runSeniorStartReminderCron, CRON_MONITOR_5MIN)),
     5 * 60 * 1000
   );
+
+  // Every 10 minutes: #9081 kerne-rejse-milepaele (vundet auktion, foerste udtagelse).
+  // Bevidst uden Sentry-monitor (se UNMONITORED_CRON_TICKS).
+  setInterval(trackedTick("journey-milestones", runJourneyMilestoneCron), 10 * 60 * 1000);
 
   // Sæson-skift er en bevidst manuel admin-handling (#1155); auto-skifte-cron'en
   // er fjernet (#6796). Squad-tjek (squad enforcement-cron ovenfor) er automatisk.
