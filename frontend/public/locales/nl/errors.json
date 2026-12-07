@@ -327,6 +327,9 @@
     "saved_filters_unavailable": "Opgeslagen filters op je account zijn nog niet klaar",
     "saved_filters_write_failed": "Ik kon de wijziging niet opslaan. Probeer het opnieuw.",
     "saved_filter_invalid_id": "Ik kon dat filter niet vinden",
-    "saved_filters_invalid_payload": "Er waren geen filters om te verplaatsen"
+    "saved_filters_invalid_payload": "Er waren geen filters om te verplaatsen",
+    "email_prefs_read_failed": "Ik kon je e-mailkeuzes niet lezen. Probeer het opnieuw.",
+    "email_prefs_invalid": "Die e-mailkeuzes zijn niet geldig.",
+    "email_prefs_failed": "Ik kon je e-mailkeuzes niet opslaan. Probeer het opnieuw."
   }
 }

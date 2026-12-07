@@ -18,7 +18,7 @@ import {
   buildAcademyLedgerPayload,
 } from "./academyPnl.ts";
 import type { PoolMember } from "./academyPnl.ts";
-import { ACADEMY_LEDGER_FLAG_KEY, isAcademyLedgerEnabled, loadAcademySeasonLedger } from "./academyPnlLoad.ts";
+import { loadAcademySeasonLedger } from "./academyPnlLoad.ts";
 
 const seasons = [
   { id: "s4", number: 4, status: "completed", start_date: "2026-08-01", end_date: "2026-09-28" },
@@ -208,7 +208,7 @@ type Filter = [op: string, col: string, val: unknown];
 // Kædbar fake for PostgREST: hver .from(tabel) filtrerer `tables[tabel]` med
 // eq/in og svarer på .range()/.maybeSingle(). Logger hvert kald, så testen kan se
 // at historikken pagineres med stabil order.
-function fakeSupabase(tables: Record<string, Record<string, unknown>[]>, flag?: unknown) {
+function fakeSupabase(tables: Record<string, Record<string, unknown>[]>) {
   const calls: { table: string; filters: Filter[]; ordered: string | null; ranged: boolean }[] = [];
   return {
     calls,
@@ -226,23 +226,12 @@ function fakeSupabase(tables: Record<string, Record<string, unknown>[]>, flag?: 
           call.ranged = true;
           return Promise.resolve({ data: apply().slice(from, to + 1), error: null });
         },
-        maybeSingle: () => Promise.resolve(table === "app_config"
-          ? { data: flag === undefined ? null : { value: flag }, error: null }
-          : { data: null, error: null }),
+        maybeSingle: () => Promise.resolve({ data: null, error: null }),
       };
       return q;
     },
   };
 }
-
-test("kontakten: ikke seedet, off og beta for en ikke-tester er slukket", async () => {
-  assert.equal(ACADEMY_LEDGER_FLAG_KEY, "academy_page_v2_8081");
-  assert.equal(await isAcademyLedgerEnabled(fakeSupabase({})), false);
-  assert.equal(await isAcademyLedgerEnabled(fakeSupabase({}, "off")), false);
-  assert.equal(await isAcademyLedgerEnabled(fakeSupabase({}, "beta"), { isBetaTester: false }), false);
-  assert.equal(await isAcademyLedgerEnabled(fakeSupabase({}, "beta"), { isBetaTester: true }), true);
-  assert.equal(await isAcademyLedgerEnabled(fakeSupabase({}, "on")), true);
-});
 
 test("hentningen: kreds fra tilbud + ungdomsauktion, salg fra begge veje, alt pagineret", async () => {
   const db = fakeSupabase({
@@ -291,17 +280,18 @@ test("hentningen: hold uden akademihistorik giver kun denne sæson og ingen salg
   assert.equal(db.calls.some((c) => c.table === "transfer_offers"), false);
 });
 
-// Kontrakt på routen: feltet ligger kun bag kontakten, og resten af svaret er
-// de samme nøgler i samme rækkefølge som før #8060.
-test("GET /academy/pnl: ledger kun bag kontakten, øvrigt svar uændret", () => {
+// Kontrakt på routen: feltet er altid med (kontakten fjernet, #9235), og resten af
+// svaret er de samme nøgler i samme rækkefølge som før #8060.
+test("GET /academy/pnl: ledger altid med, øvrigt svar uændret", () => {
   const here = dirname(fileURLToPath(import.meta.url));
   const api = readFileSync(resolve(here, "../routes/api.js"), "utf8");
   const start = api.indexOf('router.get("/academy/pnl"');
   assert.notEqual(start, -1);
   const block = api.slice(start, api.indexOf("\nrouter.", start + 10));
   assert.match(block, /res\.json\(\{\s*enabled: true,\s*\.\.\.summarizeAcademyPnl\(\{ current, driftPaid, signingFeesPaid, sales \}\),/);
-  assert.match(block, /\(await isAcademyLedgerEnabled\(supabase, \{ isBetaTester \}\)\) \? await academyLedgerPart8060\(teamId\) : \{\}/);
-  assert.equal((block.match(/academyLedgerPart8060/g) ?? []).length, 1, "hentningen må kun ske i den tændte gren");
+  assert.match(block, /\.\.\.\(await academyLedgerPart8060\(teamId\)\)/);
+  assert.equal((block.match(/academyLedgerPart8060/g) ?? []).length, 1, "hentningen sker præcis én gang");
+  assert.doesNotMatch(block, /academy_page_v2_8081|isAcademyLedgerEnabled/);
   // #8060 review 2: en fejl i regnskabet vaelter ikke svaret; ledger udelades og fejlen meldes.
   const hs = api.indexOf("async function academyLedgerPart8060");
   assert.notEqual(hs, -1);

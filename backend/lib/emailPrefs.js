@@ -46,3 +46,32 @@ export function sanitizeEmailPrefs(input) {
   }
   return { prefs, unknownKeys };
 }
+
+/**
+ * #9238 · Merge a settings-page patch into the stored prefs. Stores only
+ * opt-outs (absent = enabled). If the player had muted all email ("all":
+ * false) and now turns one type back on, "all" is dropped and every OTHER type
+ * is written as an explicit false, so nothing else turns on without them
+ * choosing it.
+ */
+export function mergeEmailPrefs(current, patch) {
+  const base = current && typeof current === "object" ? { ...current } : {};
+  const next = { ...base };
+  const turningOn = Object.entries(patch ?? {}).some(([key, value]) => key !== "all" && value === true);
+  if (base.all === false && turningOn) {
+    delete next.all;
+    for (const type of EMAIL_PREF_TYPES) next[type] = false;
+  }
+  for (const [key, value] of Object.entries(patch ?? {})) next[key] = value;
+  for (const key of Object.keys(next)) {
+    if (next[key] === true) delete next[key];
+  }
+  return next;
+}
+
+/** #9238 · Per-type on/off as the settings page shows it. */
+export function resolveEmailPrefs(prefs) {
+  const out = {};
+  for (const type of EMAIL_PREF_TYPES) out[type] = isEmailTypeEnabled(prefs, type);
+  return out;
+}

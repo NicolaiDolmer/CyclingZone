@@ -71,6 +71,9 @@ import {
 // Tager Accept-strengen direkte (ikke et Playwright-request). PostgREST signalerer
 // "returnér ét objekt frem for et array" via Accept: application/vnd.pgrst.object+json
 // (supabase-js .single()/.maybeSingle()).
+// Offentlig dummy-VAPID-noegle til preview (65 bytes, 0x04 + 0x04...), aldrig brugt til rigtig push.
+export const PREVIEW_PUSH_PUBLIC_KEY = "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE";
+
 export function wantsObject(accept = "") {
   return (accept || "").includes("vnd.pgrst.object");
 }
@@ -1463,6 +1466,21 @@ export function apiResponse(pathname, search = "") {
   // nedenfor). Formen her er historisk og læses ikke af nogen komponent.
   if (pathname.endsWith("/api/me/onboarding-progress")) {
     return { steps: [], completed_steps: [], completion_pct: 0 };
+  }
+  // #9238: push slaaet til i preview, saa den samlede Notifikationer-side kan
+  // ses. Noeglen er en offentlig dummy-VAPID-noegle (ikke en hemmelighed).
+  if (pathname.endsWith("/api/push/config") || pathname.endsWith("/api/push/prefs")) {
+    return {
+      enabled: true,
+      publicKey: PREVIEW_PUSH_PUBLIC_KEY,
+      categories: { auctions: true, watchlist: false, transfers: true, deadlines: true, races: true, academy: false, board: false },
+      quietHours: true,
+      timezone: "Europe/Copenhagen",
+    };
+  }
+  if (pathname.endsWith("/api/push/subscriptions") || pathname.endsWith("/api/push/test")) return { ok: true };
+  if (pathname.endsWith("/api/me/email-prefs")) {
+    return { prefs: { welcome: true, day1: true, race_digest: true, winback: true } };
   }
   // Fake sequential placeholder ID (not a secret; Discord client IDs are public) so the preview shows the connected DM-settings state.
   if (pathname.endsWith("/api/me/discord-status")) return { discord_id: "123456789012345678", dm_enabled: true, dm_prefs: { board_update: false }, bot_configured: true }; // gitleaks:allow

@@ -43,11 +43,14 @@ import { buildAlertSignature, shouldAlertOnChange } from "./opsAlertDedupe.js";
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import { isAutoPrizeEnabled as defaultIsAutoPrizeEnabled } from "./autoPrizeFlag.js";
 import { STAGE_CLAIM_LEASE_MS } from "./adminSimulateRace.js";
+import { withOpsMention } from "./opsWebhook.js";
+import { markOwnerAlert } from "./ownerAlertRouting.js";
 
 type WatchClient = { from(table: string): { select: unknown } };
 type Query = ReturnType<SupabaseClient["from"]>;
 type QueryResult<Row> = { data: Row[] | null; error: { message: string } | null };
-type FinalizeState = { stage_index?: unknown; stage_number?: unknown; done?: unknown };
+type ConditionHold = { reason?: unknown; stage_number?: unknown; tick_date?: unknown; held_at?: unknown };
+type FinalizeState = { stage_index?: unknown; stage_number?: unknown; done?: unknown; condition_recovery_hold?: ConditionHold | null };
 type RaceRow = {
   id: string;
   name?: string | null;
@@ -70,16 +73,23 @@ type SelectOptions = { now?: Date; thresholdMs?: number };
 type StuckOptions = SelectOptions & { leaseMs?: number };
 type StageTimes = ReadonlyMap<string, string | null | undefined>;
 type PayableRows = ReadonlyMap<string, number>;
-type WatchResult = { findings: number; alerted: boolean; byType: Partial<Record<Finding["type"], number>> };
+type WatchResult = { findings: number; alerted: boolean; byType: Partial<Record<Finding["type"] | "held_for_review", number>> };
+type HeldFinding = BaseFinding & { type: "held_for_review"; reason: string | null; stage_number: unknown; tick_date: string | null; held_at: string | null; held_minutes: number | null };
+type OpsSend = (url: string, payload: Record<string, unknown>) => Promise<unknown>;
 type WatchOptions = {
   supabase?: WatchClient | null;
   now?: Date;
   captureExceptionFn?: typeof defaultCaptureException;
   isAutoPrizeEnabled?: typeof defaultIsAutoPrizeEnabled;
   logger?: Partial<Pick<Console, "warn" | "error">>;
+  // #9248: holdte løb melder sig i ops-kanalen (Discord) og pinger ejeren.
+  getOpsWebhookFn?: (() => Promise<string | null | undefined>) | null;
+  sendWebhookFn?: OpsSend | null;
 };
 
 export const RACE_FINALIZE_ALERT_KEY = "race-finalize-half-state";
+/** #9248: egen nøgle, så et holdt løb alarmerer uafhængigt af de halve tilstande. */
+export const RACE_HELD_ALERT_KEY = "race-held-for-review";
 
 /**
  * Hvor længe en halv tilstand må stå før den er en hændelse. 10 minutter er valgt
@@ -147,6 +157,8 @@ export function selectStuckMarkers(races: readonly RaceRow[] = [], claims: reado
   const out: StuckFinding[] = [];
   for (const r of races) {
     if (!r?.finalize_state) continue;
+    // #9248: et holdt løb står bevidst stille; det meldes som held_for_review, ikke som fastlåst.
+    if (r.finalize_state.condition_recovery_hold) continue;
     const updatedAt = Date.parse(r.finalize_updated_at as string);
     if (!Number.isFinite(updatedAt)) continue; // markering uden tidsstempel → kan ikke aldersvurderes
     const ageMs = nowMs - updatedAt;
@@ -163,6 +175,91 @@ export function selectStuckMarkers(races: readonly RaceRow[] = [], claims: reado
     });
   }
   return out;
+}
+
+/**
+ * PUR (#9248): hvilke løb er holdt til ejer-gennemgang (finalize_state.condition_recovery_hold)?
+ * Ingen tærskel: et hold er altid en beslutning, ejeren skal træffe. Motoren kører aldrig
+ * et holdt løb selv; Claude frigiver det bag ejerens godkendelse (releaseSettledDateHold.mjs).
+ */
+export function selectHeldRaces(races: readonly RaceRow[] = [], { now = new Date() }: SelectOptions = {}): HeldFinding[] {
+  const out: HeldFinding[] = [];
+  for (const r of races) {
+    const hold = r?.finalize_state?.condition_recovery_hold;
+    if (!hold) continue;
+    const heldAt = Date.parse(String(hold.held_at ?? ""));
+    out.push({
+      type: "held_for_review",
+      race_id: r.id,
+      race_name: r.name ?? null,
+      reason: typeof hold.reason === "string" ? hold.reason : null,
+      stage_number: hold.stage_number ?? null,
+      tick_date: typeof hold.tick_date === "string" ? hold.tick_date : null,
+      held_at: typeof hold.held_at === "string" ? hold.held_at : null,
+      held_minutes: Number.isFinite(heldAt) ? Math.round((now.getTime() - heldAt) / 60000) : null,
+    });
+  }
+  return out;
+}
+
+/** PUR (#9248): én linje pr. holdt løb, til log og ops-alarm. */
+export function formatHeldRace(f: HeldFinding): string {
+  return `[race-finalize-watch] løb ${f.race_id} (${f.race_name ?? "?"}) · etape ${f.stage_number ?? "?"} · dato ${f.tick_date ?? "?"} · holdt (${f.reason ?? "?"}) i ${f.held_minutes ?? "?"} min · frigiv: node backend/scripts/releaseSettledDateHold.mjs --race=${f.race_id}`;
+}
+
+/**
+ * I/O (#9248): alarmér holdte løb i ops-kanalen. Dedupe med egen nøgle (ny/ændret liste =
+ * straks, ellers én gang i døgnet). Beslutningen claimes først, når afsendelsen lykkedes,
+ * så et fejlet send ikke bruger alarmen op. Uden webhook går alarmen til Sentry (fast
+ * fingerprint) og claimes, så den ikke gentages hvert kvarter (dommer 6/12, fund 6).
+ */
+async function alertHeldRaces({ supabase, held, now, captureExceptionFn, logger, getOpsWebhookFn, sendWebhookFn }: {
+  supabase: WatchClient; held: HeldFinding[]; now: Date; captureExceptionFn: typeof defaultCaptureException;
+  logger: Partial<Pick<Console, "warn" | "error">>; getOpsWebhookFn?: WatchOptions["getOpsWebhookFn"]; sendWebhookFn?: OpsSend | null;
+}): Promise<boolean> {
+  // held_at skelner et nyt hold af samme etape (frigivet og holdt igen mellem to vagtløb) fra det gamle.
+  const signature = buildAlertSignature(held.map((f) => `${f.race_id}:${f.stage_number ?? "?"}:${f.held_at ?? "?"}`));
+  type DedupeArgs = Parameters<typeof shouldAlertOnChange>[0];
+  if (!held.length) {
+    await shouldAlertOnChange({ supabase, alertKey: RACE_HELD_ALERT_KEY, signature: "", now, captureExceptionFn } as DedupeArgs);
+    return false;
+  }
+  const { alert } = await shouldAlertOnChange({ supabase, alertKey: RACE_HELD_ALERT_KEY, signature, now, reAlertAfterMs: RE_ALERT_AFTER_MS, captureExceptionFn, claim: false } as DedupeArgs);
+  if (!alert) return false;
+  const lines = held.map(formatHeldRace);
+  for (const line of lines) logger.error?.(line);
+  const url = getOpsWebhookFn ? await getOpsWebhookFn() : null;
+  if (!url || !sendWebhookFn) {
+    captureExceptionFn(new Error(`Holdte loeb til gennemgang: ${held.length} (ingen ops-webhook)`), {
+      tags: { cron: "race-finalize-watch", flow: "race-run" },
+      fingerprint: [RACE_HELD_ALERT_KEY],
+      extra: { held: lines.slice(0, 20) },
+    });
+    await shouldAlertOnChange({ supabase, alertKey: RACE_HELD_ALERT_KEY, signature, now, reAlertAfterMs: RE_ALERT_AFTER_MS, captureExceptionFn } as DedupeArgs);
+    return true;
+  }
+  let delivered: unknown;
+  try {
+    delivered = await sendWebhookFn(url, markOwnerAlert(withOpsMention({
+      embeds: [{
+        title: `⛔ ${held.length} løb holdt til gennemgang`,
+        description: "Motoren kører ikke et holdt løb efter datoen. Claude frigiver det med dit go (dry-run først).",
+        color: 0xe74c3c,
+        fields: [{ name: "Løb", value: lines.slice(0, 10).map((l) => `• ${l.replace("[race-finalize-watch] ", "")}`).join("\n").slice(0, 1024) }],
+        timestamp: now.toISOString(),
+      }],
+    })));
+  } catch (err) {
+    captureExceptionFn(err instanceof Error ? err : new Error(String(err)), { tags: { cron: "race-finalize-watch", stage: "held-ops-alert" } });
+    return false;
+  }
+  // sendWebhook svarer false (uden at kaste), når beskeden hverken er leveret eller lagt i outbox'en.
+  if (delivered === false) {
+    captureExceptionFn(new Error("Holdte loeb: ops-alarmen blev hverken leveret eller koeet"), { tags: { cron: "race-finalize-watch", stage: "held-ops-alert" } });
+    return false;
+  }
+  await shouldAlertOnChange({ supabase, alertKey: RACE_HELD_ALERT_KEY, signature, now, reAlertAfterMs: RE_ALERT_AFTER_MS, captureExceptionFn } as DedupeArgs);
+  return true;
 }
 
 /**
@@ -240,6 +337,8 @@ export async function runHalfFinalizedRaceWatch({
   captureExceptionFn = defaultCaptureException,
   isAutoPrizeEnabled = defaultIsAutoPrizeEnabled,
   logger = console,
+  getOpsWebhookFn = null,
+  sendWebhookFn = null,
 }: WatchOptions = {}): Promise<WatchResult> {
   const empty: WatchResult = { findings: 0, alerted: false, byType: {} };
 
@@ -275,6 +374,18 @@ export async function runHalfFinalizedRaceWatch({
     }
     stuck = selectStuckMarkers(markerRows, claimsErr ? [] : (claims ?? []), { now });
   }
+  // #9248: holdte løb melder sig hver for sig i ops-kanalen. Eget opslag (dommer fund 6):
+  // markerings-udsnittet ovenfor er loftet til MAX_CANDIDATES og kan skjule et hold.
+  // Kun når opslaget lykkedes: en læsefejl må ikke nulstille signaturen og give en falsk
+  // "ny" alarm næste gang.
+  const { data: heldRows, error: heldErr }: QueryResult<RaceRow> = await (supabase!
+    .from("races") as Query)
+    .select("id, name, finalize_state")
+    .not("finalize_state->condition_recovery_hold", "is", null)
+    .limit(200);
+  if (heldErr) logger.warn?.(`[race-finalize-watch] opslag af holdte loeb fejlede: ${heldErr.message}`);
+  const held = heldErr ? [] : selectHeldRaces(heldRows ?? [], { now });
+  const heldAlerted = heldErr ? false : await alertHeldRaces({ supabase: supabase!, held, now, captureExceptionFn, logger, getOpsWebhookFn, sendWebhookFn });
 
   // Fund 2 og 3 er afgrænset til den AKTIVE sæson: historiske sæsoner er lukkede
   // kapitler, og en alarm om et løb fra sæson 1 er ikke handlingsanvisende.
@@ -353,7 +464,7 @@ export async function runHalfFinalizedRaceWatch({
     // Tomt fund SKAL stadig gennem dedupen: den nulstiller signaturen, så næste gang
     // det samme løb dukker op, ser den som en ÆNDRING og alarmerer med det samme.
     await shouldAlertOnChange({ supabase, alertKey: RACE_FINALIZE_ALERT_KEY, signature: "", now, captureExceptionFn } as Parameters<typeof shouldAlertOnChange>[0]);
-    return empty;
+    return held.length ? { findings: held.length, alerted: heldAlerted, byType: { held_for_review: held.length } } : empty;
   }
 
   const signature = buildAlertSignature(findings.map((f) => `${f.type}:${f.race_id}`));
@@ -390,7 +501,7 @@ export async function runHalfFinalizedRaceWatch({
     );
   }
 
-  return { findings: findings.length, alerted: alert, byType };
+  return { findings: findings.length + held.length, alerted: alert || heldAlerted, byType: { ...byType, ...(held.length ? { held_for_review: held.length } : {}) } };
 }
 
 export default runHalfFinalizedRaceWatch;

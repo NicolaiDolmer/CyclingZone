@@ -43,6 +43,21 @@ export const SHADOW_QUEUE_STALL_ALARM_S=1800;
 const STALL_ALARM_EVERY_MS=60*60*1000;
 const lastStallAlarm = new WeakMap<object,number>();
 
+// #9262: never throws, so a failing heal can never swallow the parity alarm.
+// 'unavailable' = the migration has not reached this database yet.
+type SelfHeal={status:string;[key:string]:unknown};
+async function requestSelfHeal(client:Client,differences:unknown,now:number):Promise<SelfHeal>{
+  try{
+    const heal=await client.rpc('request_ranking_shadow_self_heal',{p_differences:differences??null,p_now:new Date(now).toISOString()});
+    if(heal.error?.code==='PGRST202'||heal.error?.code==='42883') return {status:'unavailable'};
+    if(heal.error) return {status:'error',message:heal.error.message};
+    const data=heal.data as SelfHeal|null;
+    return typeof data?.status==='string'?data:{status:'invalid-result'};
+  }catch(error){
+    return {status:'error',message:error instanceof Error?error.message:String(error)};
+  }
+}
+
 export async function runRankingShadowPass(client: Client, {
   ownerToken, targetVersion, now,
   clock, logger=console,
@@ -52,7 +67,7 @@ export async function runRankingShadowPass(client: Client, {
   const started=clock();
   let queueLength:number|null=null,oldestAgeS:number|null=null,batches=0,enabled=false,drained=false,status='disabled';
   // null: no lease or pre-migration SQL, so the M1.5 soft budget alone applies.
-  let versionThrough:bigint|null=null,versionDrained:boolean|null=null;
+  let versionThrough:bigint|null=null,versionDrained:boolean|null=null,selfHealStatus:string|null=null;
   try {
     if(renewLease && !await renewLease()) throw new Error('Ranking refresh claim lost before shadow metrics');
     const metrics=await client.rpc('get_ranking_shadow_metrics',{});
@@ -132,8 +147,14 @@ export async function runRankingShadowPass(client: Client, {
     if(result?.status==='equal'||result?.status==='different') lastParity.set(client,now+Math.max(0,clock()-started));
     status=result?.status??'invalid-parity-result';
     if(result?.status!=='equal') {
+      // #9262: a real difference queues one rebuild (capped at one per rolling
+      // day in SQL) so players do not keep wrong numbers until someone acts.
+      // The alarm below is sent regardless of the heal outcome.
+      const selfHeal=result?.status==='different'?await requestSelfHeal(client,result?.differences,executionNow):undefined;
+      if(selfHeal) selfHealStatus=selfHeal.status;
       const failure=new Error('Ranking shadow parity differs from legacy matviews');
-      captureExceptionFn?.(failure,{tags:{lib:'rankingShadowPass'},extra:{differences:result?.differences}});
+      captureExceptionFn?.(failure,{tags:{lib:'rankingShadowPass',...(selfHeal?{self_heal:selfHeal.status}:{})},
+        extra:{differences:result?.differences,...(selfHeal?{self_heal:selfHeal}:{})}});
       return false;
     }
     return true;
@@ -146,7 +167,8 @@ export async function runRankingShadowPass(client: Client, {
   } finally {
     const passMs=Math.max(0,clock()-started);
     logger.info?.('[ranking-shadow] pass',{queue_length:queueLength,oldest_age_s:oldestAgeS,batches,pass_ms:passMs,enabled,status,
-      ...(versionDrained===null?{}:{version_drained:versionDrained})});
+      ...(versionDrained===null?{}:{version_drained:versionDrained}),
+      ...(selfHealStatus===null?{}:{self_heal:selfHealStatus})});
     if((queueLength!==null&&queueLength>10000)||passMs>20000){
       captureExceptionFn?.(new Error('Ranking shadow queue or pass budget exceeded'),{
         tags:{lib:'rankingShadowPass',alarm:'operational-budget'},

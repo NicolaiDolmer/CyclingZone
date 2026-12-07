@@ -200,8 +200,8 @@
   },
   "networkError": "De server is op dit moment niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
   "push": {
-    "title": "Pushmeldingen",
-    "subtitle": "Bijvoorbeeld als je aan het eind van een veiling overboden wordt of een transferbod krijgt. Niets tussen 22:00 en 08:00, hooguit 6 per dag.",
+    "title": "Meldingen",
+    "subtitle": "Wat ik stuur, en waar. De inbox krijgt altijd alles. Hooguit 6 push per dag.",
     "enable": "Push aanzetten",
     "disable": "Op dit apparaat uitzetten",
     "statusOn": "Aan voor dit apparaat",
@@ -209,27 +209,34 @@
     "iosInstall": "Op iPhone en iPad werkt push zodra Cycling Zone op je beginscherm staat: tik op Deel en daarna op Zet op beginscherm.",
     "unsupported": "Deze browser kan geen pushmeldingen ontvangen.",
     "error": "Dat werkte niet. Probeer het opnieuw.",
-    "categoriesHeading": "Wat ik stuur",
     "category": {
       "auctions": {
         "label": "Veilingen, op het laatste moment",
         "desc": "Overboden vlak voor het einde, en gewonnen."
       },
-      "races": {
-        "label": "Koersen",
-        "desc": "Eén samenvatting per koersdag."
+      "watchlist": {
+        "label": "Renners van je volglijst in veiling",
+        "desc": "Een renner van je volglijst wordt geveild."
       },
       "transfers": {
-        "label": "Transferaanbiedingen",
-        "desc": "Een aanbieding wacht op je antwoord."
+        "label": "Transferaanbiedingen en antwoorden",
+        "desc": "Er wacht een aanbieding, of iemand antwoordde op de jouwe."
       },
       "deadlines": {
         "label": "Selectie en deadlines",
         "desc": "Deadlines die je geld kosten als je ze mist."
       },
+      "races": {
+        "label": "Koersen",
+        "desc": "Eén samenvatting per koersdag."
+      },
       "academy": {
         "label": "Academie en training",
         "desc": "Alleen in de ochtendsamenvatting."
+      },
+      "board": {
+        "label": "Bestuursberichten",
+        "desc": "Je bestuur reageert op resultaten of financiën."
       }
     },
     "offer": {
@@ -241,7 +248,24 @@
     },
     "inboxCard": {
       "title": "Krijg een melding als je overboden wordt",
-      "body": "Ik stuur je een melding als iemand je overbiedt in de laatste minuut van een veiling, of je een transferbod stuurt. Niets tussen 22:00 en 08:00."
+      "body": "Ik stuur je een melding als iemand je overbiedt in de laatste minuut van een veiling, of je een transferbod stuurt. Standaard niets tussen 22:00 en 08:00."
+    },
+    "colTopic": "Onderwerp",
+    "colPush": "Push",
+    "colEmail": "E-mail",
+    "sendTest": "Stuur een test",
+    "testSent": "Verstuurd. Hij verschijnt zo op dit apparaat.",
+    "testNoDevice": "Nog geen apparaat heeft push aan.",
+    "quietHours": "Stille uren",
+    "quietHoursRange": "22:00 tot 08:00",
+    "quietHoursHint": "Geen push in dit tijdvak. Wat wacht, komt in de ochtendsamenvatting.",
+    "new": "Nieuw",
+    "email": {
+      "summary": "Uitslagen na 3 dagen weg",
+      "news": "Nieuws van Cycling Zone"
+    },
+    "emailDesc": {
+      "summary": "Hooguit één per week, en alleen als je ploeg heeft gereden."
     }
   },
   "teamSetup": {

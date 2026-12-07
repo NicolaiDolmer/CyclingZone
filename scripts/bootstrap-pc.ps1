@@ -127,10 +127,29 @@ Write-Host "=== CyclingZone PC-bootstrap ===`n"
 # 'pwsh -File' bypasser policy for én fil. Idempotent: kun naar noedvendigt.
 $cuPolicy = Get-ExecutionPolicy -Scope CurrentUser
 if ($cuPolicy -notin @('RemoteSigned', 'Unrestricted', 'Bypass')) {
-  Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force
-  Write-Host "  [ok]      ExecutionPolicy CurrentUser -> RemoteSigned"
+  # Naar processens scope allerede er Bypass (fx Claude Codes shell), saetter
+  # cmdlet'en CurrentUser korrekt men kaster ExecutionPolicyOverride, som under
+  # Stop ville afbryde hele bootstrap. Den fejl er kun en advarsel her.
+  try {
+    Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force -ErrorAction Stop
+  } catch {
+    if ($_.FullyQualifiedErrorId -notlike 'ExecutionPolicyOverride*') { throw }
+  }
+  Write-Host "  [ok]      ExecutionPolicy CurrentUser -> RemoteSigned (pwsh 7)"
 } else {
-  Write-Host "  [skip]    ExecutionPolicy CurrentUser allerede '$cuPolicy'"
+  Write-Host "  [skip]    ExecutionPolicy CurrentUser allerede '$cuPolicy' (pwsh 7)"
+}
+# pwsh 7 og Windows PowerShell 5.1 gemmer CurrentUser-policy hvert sit sted. Uden
+# 5.1-delen blokerer 5.1-faner npm-shims som vercel.ps1/railway.ps1 (NDOLMERPC 7/12).
+$wp51 = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+if (Test-Path $wp51) {
+  $cu51 = "$(& $wp51 -NoProfile -Command 'Get-ExecutionPolicy -Scope CurrentUser' 2>$null | Select-Object -First 1)".Trim()
+  if ($cu51 -notin @('RemoteSigned', 'Unrestricted', 'Bypass')) {
+    & $wp51 -NoProfile -Command 'try { Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force -ErrorAction Stop } catch { if ($_.FullyQualifiedErrorId -notlike ''ExecutionPolicyOverride*'') { throw } }'
+    Write-Host "  [ok]      ExecutionPolicy CurrentUser -> RemoteSigned (Windows PowerShell 5.1)"
+  } else {
+    Write-Host "  [skip]    ExecutionPolicy CurrentUser allerede '$cu51' (Windows PowerShell 5.1)"
+  }
 }
 
 # --- 1. winget + Scoop: apps og runtimes ----------------------------------
@@ -141,7 +160,8 @@ Install-Winget -Id 'GitHub.cli'                 -Name 'GitHub CLI'
 Install-Winget -Id 'Microsoft.PowerShell'       -Name 'PowerShell 7'
 Install-Winget -Id 'Microsoft.WindowsTerminal'  -Name 'Windows Terminal'
 Install-Winget -Id 'Microsoft.VisualStudioCode' -Name 'VS Code'
-Install-Winget -Id 'OpenJS.NodeJS.LTS'          -Name 'Node.js LTS (24.x - repo kraever >=24 <25)'
+# LTS-kanalen peger nu paa 26.x; repoet kraever >=24 <25 (.node-version), saa pin major 24.
+Install-Winget -Id 'OpenJS.NodeJS.24'           -Name 'Node.js 24 (repo kraever >=24 <25)'
 Install-Winget -Id 'Python.Python.3.12'         -Name 'Python 3.12 (uci-scraper, import-scripts, skills)'
 Install-Winget -Id 'Bitwarden.Bitwarden'        -Name 'Bitwarden (personlige logins + 2FA)'
 Install-Winget -Id 'Google.Chrome'              -Name 'Google Chrome (web-dev + Chrome MCP)'
@@ -192,7 +212,15 @@ if ($userPath -notlike "*$localBin*") {
 
 # Git for Windows laegger kun Git\cmd paa PATH, ikke Git\bin (bash.exe). Hooks og
 # scripts/cross-pc-sync.sh kalder bash, saa sikr Git\bin bagest i User-PATH (#6602).
-. (Join-Path $PSScriptRoot 'lib\cross-pc-env.ps1')
+# Den dokumenterede koersel henter kun denne fil til %TEMP%, saa lib\ findes ikke
+# ved siden af. Hent den fra samme sted, hvis den mangler.
+$crossPcLib = Join-Path $PSScriptRoot 'lib\cross-pc-env.ps1'
+if (-not (Test-Path $crossPcLib)) {
+  New-Item -ItemType Directory -Path (Split-Path $crossPcLib -Parent) -Force | Out-Null
+  Invoke-RestMethod 'https://raw.githubusercontent.com/NicolaiDolmer/CyclingZone/main/scripts/lib/cross-pc-env.ps1' | Out-File $crossPcLib -Encoding utf8
+  Write-Host "  [ok]      Hentede lib\cross-pc-env.ps1 (bootstrap koert som enkeltfil)"
+}
+. $crossPcLib
 $gitBash = Resolve-GitBash
 $gitBin = if ($gitBash) { Split-Path $gitBash -Parent } else { $null }
 $fullPath = @([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User')) -join ';'

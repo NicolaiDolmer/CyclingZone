@@ -526,7 +526,16 @@
     "push.digest.count.races": "{count, plural, one {# race result} other {# race results}}",
     "push.digest.count.transfers": "{count, plural, one {# transfer offer} other {# transfer offers}}",
     "push.digest.count.deadlines": "{count, plural, one {# deadline} other {# deadlines}}",
-    "push.digest.count.academy": "{count, plural, one {# academy update} other {# academy updates}}"
+    "push.digest.count.academy": "{count, plural, one {# academy update} other {# academy updates}}",
+    "push.digest.count.watchlist": "{count, plural, one {# watchlist rider at auction} other {# watchlist riders at auction}}",
+    "push.digest.count.board": "{count, plural, one {# board update} other {# board updates}}",
+    "push.test.title": "Test from Cycling Zone",
+    "push.test.body": "Push works on this device.",
+    "push.deadline.more": "{count} more",
+    "push.deadline.contract_expiring.title": "{count, plural, one {# contract expiring} other {# contracts expiring}}",
+    "push.deadline.contract_expiring.body": "Contracts for {names} end soon.",
+    "push.deadline.selection_warning.title": "{count, plural, one {# race needs a squad} other {# races need a squad}}",
+    "push.deadline.selection_warning.body": "Pick your riders for {names}."
   },
   "da": {
     "tx.sponsor.seasonStartIntro": "Sponsorindtægt · Sæson start (intro {amount} ×{modifier})",
@@ -1055,7 +1064,16 @@
     "push.digest.count.races": "{count, plural, one {# løbsresultat} other {# løbsresultater}}",
     "push.digest.count.transfers": "{count, plural, one {# transfertilbud} other {# transfertilbud}}",
     "push.digest.count.deadlines": "{count, plural, one {# frist} other {# frister}}",
-    "push.digest.count.academy": "{count, plural, one {# akademibesked} other {# akademibeskeder}}"
+    "push.digest.count.academy": "{count, plural, one {# akademibesked} other {# akademibeskeder}}",
+    "push.digest.count.watchlist": "{count, plural, one {# ønskelisterytter på auktion} other {# ønskelisteryttere på auktion}}",
+    "push.digest.count.board": "{count, plural, one {# besked fra bestyrelsen} other {# beskeder fra bestyrelsen}}",
+    "push.test.title": "Test fra Cycling Zone",
+    "push.test.body": "Push virker på denne enhed.",
+    "push.deadline.more": "{count} til",
+    "push.deadline.contract_expiring.title": "{count, plural, one {# kontrakt udløber} other {# kontrakter udløber}}",
+    "push.deadline.contract_expiring.body": "Kontrakterne for {names} udløber snart.",
+    "push.deadline.selection_warning.title": "{count, plural, one {# løb mangler udtagelse} other {# løb mangler udtagelse}}",
+    "push.deadline.selection_warning.body": "Udtag dine ryttere til {names}."
   },
   "fr": {
     "tx.sponsor.seasonStartIntro": "Revenu de sponsor · Début de saison (introduction {amount} ×{modifier})",
@@ -1584,7 +1602,16 @@
     "push.digest.count.races": "{count, plural, one {# résultat de course} other {# résultats de course}}",
     "push.digest.count.transfers": "{count, plural, one {# offre de transfert} other {# offres de transfert}}",
     "push.digest.count.deadlines": "{count, plural, one {# date limite} other {# dates limites}}",
-    "push.digest.count.academy": "{count, plural, one {# mise à jour de l'académie} other {# mises à jour de l'académie}}"
+    "push.digest.count.academy": "{count, plural, one {# mise à jour de l'académie} other {# mises à jour de l'académie}}",
+    "push.digest.count.watchlist": "{count, plural, one {# coureur de ta liste aux enchères} other {# coureurs de ta liste aux enchères}}",
+    "push.digest.count.board": "{count, plural, one {# message du conseil} other {# messages du conseil}}",
+    "push.test.title": "Test de Cycling Zone",
+    "push.test.body": "Les notifications push fonctionnent sur cet appareil.",
+    "push.deadline.more": "{count} autres",
+    "push.deadline.contract_expiring.title": "{count, plural, one {# contrat expire} other {# contrats expirent}}",
+    "push.deadline.contract_expiring.body": "Les contrats de {names} se terminent bientôt.",
+    "push.deadline.selection_warning.title": "{count, plural, one {# course attend ta sélection} other {# courses attendent ta sélection}}",
+    "push.deadline.selection_warning.body": "Choisis tes coureurs pour {names}."
   },
   "es": {
     "tx.sponsor.seasonStartIntro": "Ingresos de patrocinio · Inicio de temporada (intro {amount} ×{modifier})",
@@ -2113,7 +2140,16 @@
     "push.digest.count.races": "{count, plural, one {# resultado de carrera} other {# resultados de carrera}}",
     "push.digest.count.transfers": "{count, plural, one {# oferta de fichaje} other {# ofertas de fichaje}}",
     "push.digest.count.deadlines": "{count, plural, one {# plazo} other {# plazos}}",
-    "push.digest.count.academy": "{count, plural, one {# novedad de la academia} other {# novedades de la academia}}"
+    "push.digest.count.academy": "{count, plural, one {# novedad de la academia} other {# novedades de la academia}}",
+    "push.digest.count.watchlist": "{count, plural, one {# corredor de tu lista en subasta} other {# corredores de tu lista en subasta}}",
+    "push.digest.count.board": "{count, plural, one {# novedad de la junta} other {# novedades de la junta}}",
+    "push.test.title": "Prueba de Cycling Zone",
+    "push.test.body": "Las notificaciones push funcionan en este dispositivo.",
+    "push.deadline.more": "{count} más",
+    "push.deadline.contract_expiring.title": "{count, plural, one {# contrato vence} other {# contratos vencen}}",
+    "push.deadline.contract_expiring.body": "Los contratos de {names} vencen pronto.",
+    "push.deadline.selection_warning.title": "{count, plural, one {# carrera necesita equipo} other {# carreras necesitan equipo}}",
+    "push.deadline.selection_warning.body": "Elige tus corredores para {names}."
   },
   "nl": {
     "tx.sponsor.seasonStartIntro": "Sponsorinkomsten · Seizoensstart (intro {amount} ×{modifier})",
@@ -2642,6 +2678,15 @@
     "push.digest.count.races": "{count, plural, one {# koersuitslag} other {# koersuitslagen}}",
     "push.digest.count.transfers": "{count, plural, one {# transferaanbieding} other {# transferaanbiedingen}}",
     "push.digest.count.deadlines": "{count, plural, one {# deadline} other {# deadlines}}",
-    "push.digest.count.academy": "{count, plural, one {# academieupdate} other {# academieupdates}}"
+    "push.digest.count.academy": "{count, plural, one {# academieupdate} other {# academieupdates}}",
+    "push.digest.count.watchlist": "{count, plural, one {# renner van je volglijst in veiling} other {# renners van je volglijst in veiling}}",
+    "push.digest.count.board": "{count, plural, one {# bestuursbericht} other {# bestuursberichten}}",
+    "push.test.title": "Test van Cycling Zone",
+    "push.test.body": "Push werkt op dit apparaat.",
+    "push.deadline.more": "nog {count}",
+    "push.deadline.contract_expiring.title": "{count, plural, one {# contract loopt af} other {# contracten lopen af}}",
+    "push.deadline.contract_expiring.body": "De contracten van {names} lopen binnenkort af.",
+    "push.deadline.selection_warning.title": "{count, plural, one {# koers heeft een selectie nodig} other {# koersen hebben een selectie nodig}}",
+    "push.deadline.selection_warning.body": "Kies je renners voor {names}."
   }
 }

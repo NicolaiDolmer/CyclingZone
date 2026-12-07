@@ -200,8 +200,8 @@
   },
   "networkError": "Can't reach the server right now. Check your connection and try again.",
   "push": {
-    "title": "Push notifications",
-    "subtitle": "For example when you're outbid at the end of an auction or get a transfer offer. Nothing between 22:00 and 08:00, at most 6 a day.",
+    "title": "Notifications",
+    "subtitle": "What I send, and where. The inbox always gets everything. At most 6 push a day.",
     "enable": "Turn on push",
     "disable": "Turn off on this device",
     "statusOn": "On for this device",
@@ -209,13 +209,35 @@
     "iosInstall": "On iPhone and iPad, push works once Cycling Zone is on your home screen: tap Share, then Add to Home Screen.",
     "unsupported": "This browser can't receive push notifications.",
     "error": "That didn't work. Try again.",
-    "categoriesHeading": "What I send",
     "category": {
-      "auctions": { "label": "Auctions, last minute", "desc": "Outbid just before the end, and won." },
-      "races": { "label": "Races", "desc": "One summary per race day." },
-      "transfers": { "label": "Transfer offers", "desc": "An offer is waiting for your answer." },
-      "deadlines": { "label": "Squad and deadlines", "desc": "Deadlines that cost you if you miss them." },
-      "academy": { "label": "Academy and training", "desc": "Only in the morning summary." }
+      "auctions": {
+        "label": "Auctions, last minute",
+        "desc": "Outbid just before the end, and won."
+      },
+      "watchlist": {
+        "label": "Watchlist riders at auction",
+        "desc": "A rider on your watchlist gets listed."
+      },
+      "transfers": {
+        "label": "Transfer offers and replies",
+        "desc": "An offer is waiting, or someone answered yours."
+      },
+      "deadlines": {
+        "label": "Squad and deadlines",
+        "desc": "Deadlines that cost you if you miss them."
+      },
+      "races": {
+        "label": "Races",
+        "desc": "One summary per race day."
+      },
+      "academy": {
+        "label": "Academy and training",
+        "desc": "Only in the morning summary."
+      },
+      "board": {
+        "label": "Board updates",
+        "desc": "Your board reacts to results or finances."
+      }
     },
     "offer": {
       "regionAriaLabel": "Push notifications",
@@ -226,7 +248,24 @@
     },
     "inboxCard": {
       "title": "Get a ping when you're outbid",
-      "body": "I'll ping you if someone outbids you in the last minute of an auction, or sends you a transfer offer. Nothing between 22:00 and 08:00."
+      "body": "I'll ping you if someone outbids you in the last minute of an auction, or sends you a transfer offer. By default, nothing between 22:00 and 08:00."
+    },
+    "colTopic": "Topic",
+    "colPush": "Push",
+    "colEmail": "Email",
+    "sendTest": "Send a test",
+    "testSent": "Sent. It should show up on this device in a moment.",
+    "testNoDevice": "No device has push on yet.",
+    "quietHours": "Quiet hours",
+    "quietHoursRange": "22:00 to 08:00",
+    "quietHoursHint": "No push in this window. Anything waiting comes in the morning summary.",
+    "new": "New",
+    "email": {
+      "summary": "Results after 3 days away",
+      "news": "News from Cycling Zone"
+    },
+    "emailDesc": {
+      "summary": "At most once a week, and only when your team has raced."
     }
   },
   "teamSetup": {
