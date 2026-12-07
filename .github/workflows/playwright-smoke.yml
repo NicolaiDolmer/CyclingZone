@@ -460,7 +460,7 @@ jobs:
       # mistet sin evne til at blive rødt.
       - name: Unit-test the gate scripts
         if: steps.stale.outputs.stale != 'true' && needs.plan.result == 'success'
-        run: node --test scripts/check-e2e-shard-budget.test.mjs scripts/extract-e2e-flakes.test.mjs scripts/lib/pickNewestArtifacts.test.mjs
+        run: node --test scripts/check-e2e-shard-budget.test.mjs scripts/extract-e2e-flakes.test.mjs scripts/lib/pickNewestArtifacts.test.mjs scripts/lib/gh-api-retry.test.mjs
 
       # #7444: genkøres en shard, findes to artefakter med samme navn, og
       # download-artifact med pattern + merge-multiple kan tage det gamle (så
@@ -476,12 +476,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # #9278: GitHubs API svarer af og til 502/503 her; et enkelt 5xx
+          # gjorde ellers checket roedt, selv om alle shards bestod. Retry kun
+          # ved 5xx/netvaerk (5/15/30/60 s), aldrig ved 4xx; atomisk skrivning.
+          source scripts/lib/gh-api-retry.sh
           mkdir -p e2e-shard-metrics
-          gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[]' \
-            | node scripts/lib/pickNewestArtifacts.mjs --prefix e2e-shard-metrics- > newest-artifacts.tsv
+          gh_api_to_file artifacts.jsonl --paginate "repos/$REPO/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[]'
+          node scripts/lib/pickNewestArtifacts.mjs --prefix e2e-shard-metrics- < artifacts.jsonl > newest-artifacts.tsv
           while IFS=$'\t' read -r id name; do
             echo "Henter $name (id $id)"
-            gh api "repos/$REPO/actions/artifacts/$id/zip" > "artifact-$id.zip"
+            gh_api_to_file "artifact-$id.zip" "repos/$REPO/actions/artifacts/$id/zip"
             unzip -o -q "artifact-$id.zip" -d e2e-shard-metrics
             rm -f "artifact-$id.zip"
           done < newest-artifacts.tsv
