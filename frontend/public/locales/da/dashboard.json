@@ -50,6 +50,8 @@
     "lockedInBids": "{value} CZ$ låst i bud"
   },
   "nextActions": {
+    "lockWarningStage": "{race}, etape {stage}: ingen gemt plan og ingen kaptajn. Låser om {minutes, plural, one {# minut} other {# minutter}}",
+    "lockWarningOneDay": "{race}: ingen gemt plan og ingen kaptajn. Låser om {minutes, plural, one {# minut} other {# minutter}}",
     "title": "Næste træk",
     "loading": "Tjekker hvad der venter…",
     "allClear": "Du er på forkant. Intet kræver din handling lige nu.",

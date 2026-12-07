@@ -1,5 +1,343 @@
 export const PATCHES = [
 {
+  "version": "7.612",
+  "date": "2026-12-07",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "Riders who already trained that day no longer race",
+        "body": "A race that started after its date used to be ridden with riders whose training for that day was already counted. Those riders now sit the race out, and the assistant only picks riders whose day is still open. If no team has enough riders left, I cancel the race, and your inbox and the race page say why. You also can't add a rider to a race on a date he already trained."
+      },
+      "da": {
+        "title": "Ryttere, der allerede har trænet den dag, kører ikke løbet",
+        "body": "Et løb, der startede efter sin dato, blev før kørt med ryttere, hvis træning for dagen allerede var gjort op. Nu står de ryttere over, og assistenten vælger kun ryttere, hvis dag stadig er åben. Har intet hold ryttere nok tilbage, aflyser jeg løbet, og indbakken og løbssiden siger hvorfor. Du kan heller ikke sætte en rytter ind i et løb på en dato, hvor han allerede har trænet."
+      },
+      "refs": [
+        9231
+      ]
+    }
+  ]
+},
+{
+  "version": "7.611",
+  "date": "2026-12-07",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "A race is never ridden after its day has passed",
+        "body": "A race that could not start on its date used to be ridden late, after your riders' training for that day was already counted. I now cancel it instead. You get a message in your inbox, and the race page says why. No results, points or prize money."
+      },
+      "da": {
+        "title": "Et løb køres aldrig, efter at dagen er gået",
+        "body": "Et løb, der ikke kunne starte på sin dato, blev før kørt for sent, efter at dine rytteres træning for dagen allerede var gjort op. Nu aflyser jeg det i stedet. Du får en besked i indbakken, og løbssiden siger hvorfor. Ingen resultater, point eller præmiepenge."
+      },
+      "refs": [
+        9231
+      ]
+    }
+  ]
+},
+{
+  "version": "7.610",
+  "date": "2026-12-06",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "A race with no field is cancelled",
+        "body": "If no team can start when a race begins, I now cancel it. It shows as cancelled in the calendar and on the race page, and you get a message in your inbox. No results, points or prize money. Riders who were due to race train as normal that day."
+      },
+      "da": {
+        "title": "Et løb uden felt bliver aflyst",
+        "body": "Hvis intet hold kan stille til start, når et løb begynder, aflyser jeg det nu. Det står som aflyst i kalenderen og på løbssiden, og du får en besked i indbakken. Ingen resultater, point eller præmiepenge. Ryttere, der skulle have kørt, træner som normalt den dag."
+      },
+      "refs": [
+        9205,
+        6490
+      ]
+    }
+  ]
+},
+{
+  "version": "7.609",
+  "date": "2026-12-06",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "A warning before your tactics lock",
+        "body": "If a stage locks within 30 minutes and you have no saved plan and no captain, the race page and Next move on the dashboard now tell you, with a link to Tactics."
+      },
+      "da": {
+        "title": "En advarsel, før din taktik låses",
+        "body": "Låser en etape inden for 30 minutter, og du har hverken en gemt plan eller en kaptajn, siger løbssiden og Næste træk på forsiden det nu, med et link til Taktik."
+      },
+      "refs": [
+        7866
+      ]
+    }
+  ]
+},
+{
+  "version": "7.608",
+  "date": "2026-12-06",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Menu",
+      "area": "interface",
+      "en": {
+        "title": "Planning has moved into Clubhouse",
+        "body": "Planning now sits in Clubhouse, right under Junior team, and shows a number when a line-up still needs you."
+      },
+      "da": {
+        "title": "Planlægning er flyttet ind under Klubhus",
+        "body": "Planlægning ligger nu under Klubhus, lige under Juniorhold, og viser et tal, når en opstilling stadig mangler dig."
+      },
+      "refs": [
+        8816
+      ]
+    }
+  ]
+},
+{
+  "version": "7.607",
+  "date": "2026-12-06",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Notifications",
+      "area": "interface",
+      "en": {
+        "title": "Turn on push from your inbox",
+        "body": "If push isn't on for your device, a short card at the top of your inbox lets you turn it on. Tap Not now and I'll leave it for two weeks. After three times I stop asking."
+      },
+      "da": {
+        "title": "Slå push til fra indbakken",
+        "body": "Har du ikke push på din enhed, kan du slå det til fra et lille kort øverst i indbakken. Trykker du Ikke nu, lader jeg det være i to uger. Efter tre gange spørger jeg ikke mere."
+      },
+      "refs": [
+        8784
+      ]
+    }
+  ]
+},
+{
+  "version": "7.606",
+  "date": "2026-12-06",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "No forced rest on dates without a stage",
+        "body": "Juniors in a stage race spread over several dates rested on the dates without a stage, even when their plan said training. A race day without a stage for your rider is now a normal training day by his plan, the same for senior, U23 and junior riders. He is still bound to the race until the last stage. Thanks for the report."
+      },
+      "da": {
+        "title": "Ingen tvungen hvile på datoer uden etape",
+        "body": "Juniorer i et etapeløb spredt over flere datoer hvilede på datoerne uden etape, selvom planen sagde træning. En løbsdag uden etape for din rytter er nu en almindelig træningsdag efter planen, ens for senior, U23 og junior. Han er stadig bundet til løbet til sidste etape. Tak for meldingen."
+      },
+      "refs": [
+        9204
+      ]
+    }
+  ]
+},
+{
+  "version": "7.605",
+  "date": "2026-12-06",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "A warning when your captain rides in easy",
+        "body": "Give Ride in easy to your captain or shared captain and Tactics now shows one line under him: he eases off in the finale and can lose time in the overall. The choice is still yours."
+      },
+      "da": {
+        "title": "En advarsel, når din kaptajn kører roligt i mål",
+        "body": "Giver du din kaptajn eller co-kaptajn Kør roligt i mål, viser Taktik nu en linje under ham: han kører roligt i finalen og kan miste tid i klassementet. Valget er stadig dit."
+      },
+      "refs": [
+        8458
+      ]
+    }
+  ]
+},
+{
+  "version": "7.604",
+  "date": "2026-12-06",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "The bid panel on a rider profile no longer stays stuck loading",
+        "body": "If your team's data never loaded, the bid panel on a rider profile stayed a grey placeholder until you reloaded. It now shows the auction after at most 10 seconds. After a bid, your free balance is also fresh on the next rider you open."
+      },
+      "da": {
+        "title": "Budpanelet på en rytterprofil hænger ikke længere i indlæsning",
+        "body": "Hvis dit holds data aldrig blev hentet, stod budpanelet på en rytterprofil som en grå pladsholder, til du genindlæste siden. Nu vises auktionen efter højst 10 sekunder. Efter et bud er din ledige saldo også frisk på den næste rytter, du åbner."
+      },
+      "refs": [
+        9181,
+        9213
+      ]
+    }
+  ]
+},
+{
+  "version": "7.603",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Week blocks show the locked pass in the week",
+        "body": "On Program with week blocks, the week now marks each day's locked pass with a lock. A race field shows which pass the race took, and that it is not made up later. Field priority still sets the order for one day at a time."
+      },
+      "da": {
+        "title": "Ugeblokke viser det låste pas i ugen",
+        "body": "På Program med ugeblokke viser ugen nu hver dags låste pas med en lås. Et løbsfelt viser, hvilket pas løbet tog, og at det ikke indhentes senere. Feltprioriteten sætter stadig rækkefølgen for én dag ad gangen."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.602",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training tabs stay in place",
+        "body": "On Daily training the tab row moved when you opened Program, because Program had no Train now button. Train now now sits as a small button in the top right corner on every tab, also on a phone, and on Program it is a grey button, since Save plan is Program's main action. The tabs stand in the same place on every tab."
+      },
+      "da": {
+        "title": "Træningsfanerne står stille",
+        "body": "På Daglig træning flyttede fanerækken sig, når du åbnede Program, fordi Program ikke havde en Train now-knap. Train now står nu som en lille knap i øverste højre hjørne på alle faner, også på telefonen, og på Program er den grå, fordi Gem plan er Programs hovedhandling. Fanerne står samme sted på alle faner."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.601",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training shows an error when loading fails",
+        "body": "If Daily training, the Groups tab or a rider's Development tab could not load, the page showed wrong text, such as \"currently paused\" or \"not open yet\". It now shows an error with a Try again button."
+      },
+      "da": {
+        "title": "Træning viser en fejl, når indlæsning fejler",
+        "body": "Kunne Daglig træning, Grupper-fanen eller en rytters Udvikling-fane ikke hentes, viste siden forkert tekst, fx at træningen var sat på pause, eller at grupperne ikke var åbnet endnu. Nu vises en fejl med en Prøv igen-knap."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
+  "version": "7.600",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "The bid panel on a rider profile no longer pushes the page down",
+        "body": "On a rider with a live auction, the bid panel arrived about 2 seconds after the profile and pushed the tabs and abilities down. The bid panel and the buttons under a rider now appear together with the profile, on every rider."
+      },
+      "da": {
+        "title": "Budpanelet på en rytterprofil skubber ikke længere siden ned",
+        "body": "På en rytter på auktion kom budpanelet omkring 2 sekunder efter profilen og skubbede fanerne og evnerne ned. Budpanelet og knapperne under en rytter vises nu sammen med profilen, på alle ryttere."
+      },
+      "refs": [
+        9181
+      ]
+    }
+  ]
+},
+{
+  "version": "7.599",
+  "date": "2026-12-05",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Numbers on coloured plates are easier to read",
+        "body": "The numbers on the coloured ability and form plates are now pure black or pure white, instead of near-black and near-white. The plate colours are the same. On the mid-green plates the numbers were slightly too faint, and now every plate meets the contrast standard for normal text."
+      },
+      "da": {
+        "title": "Tal på farvede plader er lettere at læse",
+        "body": "Tallene på de farvede evne- og formplader står nu i rent sort eller rent hvidt i stedet for næsten-sort og næsten-hvidt. Pladernes farver er de samme. På de mellemgrønne plader var tallene lidt for svage, og nu lever alle plader op til kontrastkravet for normal tekst."
+      },
+      "refs": [
+        7947
+      ]
+    }
+  ]
+},
+{
   "version": "7.598",
   "date": "2026-12-05",
   "changes": [

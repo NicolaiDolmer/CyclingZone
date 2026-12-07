@@ -14,9 +14,17 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 /** Spejler backend/lib/userUiPrefs.js UI_PREF_SCHEMA. */
-export const UI_PREF_SCHEMA = { race_route_hidden: "boolean" } as const;
+export const UI_PREF_SCHEMA = {
+  race_route_hidden: "boolean",
+  // #9074: rytterdatabasens skjulte kolonner, kommasepareret ("" = alle vises).
+  table_hidden_columns_rider_database: "string",
+} as const;
 export type UiPrefKey = keyof typeof UI_PREF_SCHEMA;
-export type UiPrefs = Partial<Record<UiPrefKey, boolean>>;
+type UiPrefTypeOf<T> = T extends "boolean" ? boolean : T extends "string" ? string : never;
+export type UiPrefValue<K extends UiPrefKey> = UiPrefTypeOf<(typeof UI_PREF_SCHEMA)[K]>;
+export type UiPrefs = { [K in UiPrefKey]?: UiPrefValue<K> };
+/** Spejler backendens UI_PREF_STRING_MAX: længere tekst gemmes ikke. */
+export const UI_PREF_STRING_MAX = 500;
 export const UI_PREFS_LOCAL_KEY = "cz_ui_prefs_v1";
 
 /** "saved" = serveren har valget; "local" = kun paa denne enhed (serveren kan ikke gemme endnu). */
@@ -32,7 +40,9 @@ export function parseUiPrefs(raw: unknown): UiPrefs {
   const out: UiPrefs = {};
   for (const key of Object.keys(UI_PREF_SCHEMA) as UiPrefKey[]) {
     const value = (raw as Record<string, unknown>)[key];
-    if (typeof value === UI_PREF_SCHEMA[key]) out[key] = value as boolean;
+    if (typeof value !== UI_PREF_SCHEMA[key]) continue;
+    if (typeof value === "string" && value.length > UI_PREF_STRING_MAX) continue;
+    (out as Record<string, unknown>)[key] = value;
   }
   return out;
 }
@@ -81,7 +91,7 @@ export interface UiPrefsBackend {
   getUserId(): Promise<string | null>;
   /** null = intet svar (ingen session eller netvaerksfejl). */
   fetchPrefs(): Promise<{ ok: boolean; available: boolean; prefs: unknown } | null>;
-  putPref(key: UiPrefKey, value: boolean): Promise<Exclude<UiPrefSaveState, "idle" | "saving">>;
+  putPref<K extends UiPrefKey>(key: K, value: UiPrefValue<K>): Promise<Exclude<UiPrefSaveState, "idle" | "saving">>;
 }
 
 export interface UiPrefsState {
@@ -95,7 +105,7 @@ export interface UiPrefsStore {
   subscribe(fn: () => void): () => void;
   /** Hent serverens valg for den indloggede bruger (én gang pr. bruger). */
   ensureLoaded(): Promise<void>;
-  set(key: UiPrefKey, value: boolean): Promise<UiPrefSaveState>;
+  set<K extends UiPrefKey>(key: K, value: UiPrefValue<K>): Promise<UiPrefSaveState>;
 }
 
 export function createUiPrefsStore(backend: UiPrefsBackend): UiPrefsStore {
@@ -144,7 +154,7 @@ export function createUiPrefsStore(backend: UiPrefsBackend): UiPrefsStore {
     return loading;
   }
 
-  function set(key: UiPrefKey, value: boolean): Promise<UiPrefSaveState> {
+  function set<K extends UiPrefKey>(key: K, value: UiPrefValue<K>): Promise<UiPrefSaveState> {
     const userId = state.userId;
     editedSinceLoad.add(key);
     const prefs = { ...state.prefs, [key]: value };
@@ -215,10 +225,17 @@ const appStore = createUiPrefsStore(appBackend);
  * [vaerdi, saet, gemme-status]. Vaerdien er den lokale kopi ved foerste frame og
  * serverens, saa snart den er hentet.
  */
-export function useUiPref(key: UiPrefKey, fallback: boolean): [boolean, (value: boolean) => void, UiPrefSaveState] {
+/** `enabled = false` henter intet fra serveren (fx bag et slukket flag, så siden er som før på netværket). */
+export function useUiPref<K extends UiPrefKey>(key: K, fallback: UiPrefValue<K>, enabled = true): [UiPrefValue<K>, (value: UiPrefValue<K>) => void, UiPrefSaveState] {
   const snapshot = useSyncExternalStore(appStore.subscribe, appStore.getState, appStore.getState);
-  useEffect(() => { void appStore.ensureLoaded(); }, []);
-  const set = useCallback((value: boolean) => { void appStore.set(key, value); }, [key]);
+  useEffect(() => { if (enabled) void appStore.ensureLoaded(); }, [enabled]);
+  const set = useCallback((value: UiPrefValue<K>) => { void appStore.set(key, value); }, [key]);
   const value = snapshot.prefs[key];
-  return [typeof value === "boolean" ? value : fallback, set, snapshot.saveState[key] ?? "idle"];
+  return [typeof value === UI_PREF_SCHEMA[key] ? (value as UiPrefValue<K>) : fallback, set, snapshot.saveState[key] ?? "idle"];
+}
+
+/** Er valget for nøglen endnu ikke kendt (hverken lokal kopi eller server)? */
+export function useUiPrefKnown(key: UiPrefKey): boolean {
+  const snapshot = useSyncExternalStore(appStore.subscribe, appStore.getState, appStore.getState);
+  return snapshot.prefs[key] !== undefined;
 }

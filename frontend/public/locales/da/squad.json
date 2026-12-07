@@ -119,7 +119,8 @@
       "open": "Udtagelse åben",
       "live": "Køres nu",
       "completed": "Afsluttet",
-      "cancelled": "Aflyst: intet felt ved start"
+      "cancelled": "Aflyst: intet felt ved start",
+      "cancelledMissedDate": "Aflyst: kunne ikke køres på sin dato"
     },
     "team": {
       "none": "Ikke udtaget",

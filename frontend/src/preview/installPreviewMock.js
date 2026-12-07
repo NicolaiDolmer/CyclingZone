@@ -24,6 +24,7 @@ import { trainingReceiptMock } from "./trainingReceiptMock.ts";
 import { isWorkbenchPreview } from "./planningWorkbenchMock.ts"; // #7535
 import { trainNowPreviewRoute, trainNowSelectionPreview, trainNowBoardPreview, trainNowSeasonPreview } from "../components/training/TrainNowPreviewMock.ts"; // #4847/#6139/#6383
 import { raceStartBoardPreview, raceStartPreviewNotifications } from "./raceStartPreviewMock.ts"; // #6740
+import { lockWarningPreviewActive, lockWarningSchedule, lockWarningStageRoles, lockWarningTeamOrders } from "./lockWarning7866PreviewMock.ts"; // #7866
 import {
   TEST_USER, TEST_TEAM, SEED_ONBOARDING_PROGRESS, SEED_TRAINING, SEED_SCOUT_ESTIMATES,
   SEED_TEAM_ORDERS,
@@ -41,6 +42,7 @@ import { longAttackPreviewActive, withLongAttackPreview } from "./longAttack7884
 import { attackStory8045Profiles, attackStory8045Results, attackStory8045Timeline } from "./attackStory8045PreviewMock.ts"; // #8045
 import { withSponsor7928Preview } from "./sponsorBoard7928PreviewMock.ts"; // #7928
 import { adminIntakePreviewRoute } from "./adminIntake9118PreviewMock.ts"; // #9118
+import { withRaceCancelled9205Preview } from "./raceCancelled9205PreviewMock.ts"; // #9205
 
 // [epic #4592 del 3] "Tilmeld dig næste sæson" (#452) — statefuld in-memory
 // toggle, samme princip som klubMock/plannerMock: POST flipper den, GET
@@ -295,6 +297,10 @@ export function installPreviewMock() {
           return jsonResponse(wantsObject(accept) ? {} : []);
         }
         const table = parseTable(url);
+        // #7866: ?lockWarning=1 lader etape 3 i race-live-1 laase om 28 min.
+        if (table === "race_stage_schedule" && !wantsObject(accept) && lockWarningPreviewActive()) {
+          return jsonResponse(lockWarningSchedule(restRows(table, url), url));
+        }
         if (!wantsObject(accept)) {
           const filmRows = attackStory8045Results(url, restRows(table, url)) ?? attackStory8045Profiles(url, restRows(table, url)) // #8045 (?attackStoryStage=1)
             ?? film7861Results(url, restRows(table, url)) ?? film7861Profiles(url, restRows(table, url)); // #7861
@@ -469,7 +475,8 @@ export function installPreviewMock() {
         const raceId = decodeURIComponent(teamOrdersMatch[1]);
         const body = SEED_TEAM_ORDERS_BY_RACE[raceId] ?? SEED_TEAM_ORDERS;
         const planned = stagePlanPreviewActive() ? withStagePlanPreview(body) : body; // #7003: ?stagePlan=1
-        return jsonResponse(planned !== body && longAttackPreviewActive() ? withLongAttackPreview(planned, raceId) : planned); // #8828: ?longAttack=1
+        const orders = planned !== body && longAttackPreviewActive() ? withLongAttackPreview(planned, raceId) : planned; // #8828: ?longAttack=1
+        return jsonResponse(lockWarningPreviewActive() ? lockWarningTeamOrders(orders, raceId) : orders); // #7866: ?lockWarning=1
       }
       if (method === "GET" && stagePlanPreviewActive() && /\/api\/races\/race-live-1\/timeline\?stage=2(?:&|$)/.test(url)) {
         return jsonResponse(stagePlanPreviewTimeline()); // #7003
@@ -678,6 +685,11 @@ export function installPreviewMock() {
         if (luxuryHelperPreviewActive() && /\/api\/races\/[^/]+\/stage-roles$/.test(parsed.pathname)) {
           return jsonResponse(withLuxuryHelperStageRoles(apiResponse(parsed.pathname, parsed.search)));
         }
+        // #7866: ?lockWarning=1 fjerner kaptajnen og etape 3's undtagelser i race-live-1.
+        const stageRoles7866 = lockWarningPreviewActive() ? parsed.pathname.match(/\/api\/races\/([^/]+)\/stage-roles$/) : null;
+        if (stageRoles7866) {
+          return jsonResponse(lockWarningStageRoles(apiResponse(parsed.pathname, parsed.search), decodeURIComponent(stageRoles7866[1])));
+        }
         return jsonResponse(apiResponse(parsed.pathname, parsed.search));
       }
     } catch (err) {
@@ -694,7 +706,9 @@ export function installPreviewMock() {
     const method = ((init && init.method) || (typeof input !== "string" && input && input.method) || "GET").toUpperCase();
     // #7947: ?xp=1 viser evnelinjerne som "x / y XP" (opfundne tal).
     // #7928: ?sponsor7928=1 viser bestyrelsens tillæg på sponsorpengene (opfundne tal).
-    return withSponsor7928Preview(url, method, await withXpLinesPreview(url, method, await withFatigueNowPreview(url, method, await mockFetch(input, init))));
+    // #9205: ?raceCancelled=1 viser et aflyst loeb i kalender, loebsside, ungdomsloeb og indbakke.
+    const base = withSponsor7928Preview(url, method, await withXpLinesPreview(url, method, await withFatigueNowPreview(url, method, await mockFetch(input, init))));
+    return withRaceCancelled9205Preview(url, method, await base, TEST_USER.id);
   };
 
   console.info("[preview-mock] aktiv — seed-data serveres lokalt, prod røres ikke.");

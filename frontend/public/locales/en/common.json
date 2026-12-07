@@ -201,7 +201,7 @@
   "networkError": "Can't reach the server right now. Check your connection and try again.",
   "push": {
     "title": "Push notifications",
-    "subtitle": "I only ping you when it matters. Never between 22:00 and 08:00, and at most 6 a day.",
+    "subtitle": "For example when you're outbid at the end of an auction or get a transfer offer. Nothing between 22:00 and 08:00, at most 6 a day.",
     "enable": "Turn on push",
     "disable": "Turn off on this device",
     "statusOn": "On for this device",
@@ -223,6 +223,10 @@
       "accept": "Yes, ping me",
       "later": "Not now",
       "done": "Done. Change it any time under Profile, Notifications."
+    },
+    "inboxCard": {
+      "title": "Get a ping when you're outbid",
+      "body": "I'll ping you if someone outbids you in the last minute of an auction, or sends you a transfer offer. Nothing between 22:00 and 08:00."
     }
   },
   "teamSetup": {

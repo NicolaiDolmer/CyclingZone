@@ -119,7 +119,8 @@
       "open": "Selectie open",
       "live": "Bezig",
       "completed": "Afgelopen",
-      "cancelled": "Geannuleerd: geen veld aan de start"
+      "cancelled": "Geannuleerd: geen veld aan de start",
+      "cancelledMissedDate": "Geannuleerd: niet op zijn datum verreden"
     },
     "team": {
       "none": "Niet gekozen",

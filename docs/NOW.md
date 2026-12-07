@@ -6,17 +6,17 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (5/12 nat):** Tog: #9169 (migration, alene) · #9168 · #9180 · #9185 · Dependabot #9177/#9179/#9182-#9184 · #9148 → tænd `scout_per_staff_3854` (ejer-ja). Spor (Opus): TASTE #9065 · marked #9147 · ydelse #9181 · TanStack #9074 · Dependabot-Codex. **Søn 6/12 = motordag** (#8045 A/B, #9004, #7260). Status: #9155.
+> **🎯 Next action (7/12):** #9243 merget + migration verificeret (9b53c355 holdt) · #9244 HASTER (markør 06a314887) → #9247 ready + gen-armér · ejer ser 9b53c355 live før DEL B-D · #9246 løbsfilm: spørg ejeren · #8927 my-offers-PR (død tælling, ejer-ja) · 79d065f2 etape 3 13:20 → tjek afstemning · #9248 holdt løb · Trin B-design · morgentjek + MASTERPLAN/#8531.
 >
-> **🤖 Working agent:** Dirigent 4-5/12 (DolmerPC).
+> **🤖 Working agent:** Ingen aktiv session.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
+> **🔔 Push (ejer 5/12, #8784):** rytter først · "Byd igen"/"Åbn auktion" · én selvopdaterende push pr. frist (erstatter #9210) · ikon-tal kun "Skal handles" · stille timer valgfri (22-08) · genvibrér ≥10 min · kun indbakkekortet #9223, målt med #9209. B på pause; kladder til ejeren vælger kortets tekst.
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **04/12 aften** · #9165 #9166 #9167 #9170 #9171 #9132 #9178 · fejlpakke (træning/pop-ups/CLS), menu + små labels **on for alle** (`sentence_case_8725`, verificeret), Storybook-katalog, Potentiale ét tal; 9 backup-tabeller slettet efter ejer-ja (#8741, arkiv verificeret).
-- **04/12 eftermiddag** · #9125 #9144 #9149 #9129 · gemte filtre på kontoen, Åbn i ny fane, spilleridéer for alle (`player_ideas_6923` on), sponsorpenge: bestyrelsens tillæg + tilbud sorteret (deploy verificeret); patch notes 7.578-7.582 (Discord postet).
+- **05-06/12** · 23 PR'er nat/aften (main grøn) · 6/12: #9228 #9218 #9242 merged, roadmap rettet, stash arkiveret, motor-valg låst; #9214 #9241 #9215 merged + verificeret, 9 issues lukket m. prod-bevis; ejer-go på #9243+#9244 (titel rettet, M2 valgt).
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).

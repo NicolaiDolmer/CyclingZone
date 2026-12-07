@@ -1,5 +1,7 @@
 {
   "title": "Dagelijkse training",
+  "pageLoadError": "Training kon niet laden",
+  "pageLoadErrorBody": "Er is niets gewijzigd. Je trainingsplannen zijn veilig.",
   "trainToday": "Vandaag trainen",
   "runDayNow": "De training van vandaag nu draaien",
   "dayClose": {
@@ -88,7 +90,7 @@
     "recovery": "actief herstel vandaag",
     "reason": "Vermoeidheid {fatigue} met een zware dag gepland. Het blessurerisico is verhoogd.",
     "use": "Gebruik",
-    "useAria": "Zet {name} op actief herstel",
+    "useAria": "Gebruik: actief herstel voor {name}",
     "useAll": "Gebruik alle {n} suggesties",
     "none": "Geen renner heeft vandaag een aanpassing nodig.",
     "failed": "Opslaan mislukt. Probeer het opnieuw.",

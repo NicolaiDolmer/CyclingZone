@@ -41,7 +41,7 @@ import { useRaceViewTelemetry } from "../../../lib/useRaceViewTelemetry.ts";
 import { useRiderNames } from "../../../lib/useRiderNames.js";
 import { useUiPref } from "../../../lib/userUiPrefs.ts";
 import {
-  tacticsCta, v6NamesFromResults, v6ResultsPhase, v6RouteProfile, v6SavedStages, v6SavedStagesRefreshKey, v6StageTabFor, v6Strip, v6StripCells, v6StripWinners, v6TabButtonFor, v6TabButtons,
+  tacticsCta, v6NamesFromResults, v6ResultsPhase, v6RouteProfile, v6PlanState, v6SavedStages, v6SavedStagesRefreshKey, v6StageTabFor, v6Strip, v6StripCells, v6StripWinners, v6TabButtonFor, v6TabButtons,
   v6OneDayDayResults, v6StageOpenForTactics, v6TacticsResults, v6TacticsStage, v6WinnerIdsByStage, v6WinnersByStage,
   type RacePageV6Tab, type StageResultsState, type V6ResultRow,
 } from "./racePageV6Model.ts";
@@ -54,6 +54,7 @@ import { v6StoryStripCells } from "./v6RaceFilmModel.ts"; // #7861
 import { markV6ResultsSeen, v6ResultsShown } from "./v6StoryExtrasModel.ts"; // #8383
 import V6RouteLine, { type V6StageMode } from "./V6RouteLine.tsx"; // #7861
 import V6StartList from "./V6StartList.tsx"; // #7862
+import { showLockWarning } from "../../../lib/lockWarning7866.ts"; // #7866
 import { V6TacticsSavedContext, V6TacticsSummaryContext, useV6TacticsSummaryNote } from "./v6TacticsSaved.ts";
 import { TacticsLayoutContext, TacticsRouteContext } from "../../tactics/tacticsLayout.ts"; // #8297
 import V6TacticsRoute from "./V6TacticsRoute.tsx"; // ejer 18/11: Taktik-fanen bruger den farvede rute
@@ -190,7 +191,8 @@ export default function RacePageV6(props: RacePageV6Props) {
   const tacticsSummary = useV6TacticsSummaryNote(); // #8298: "N riders ride the assistant's plan" i hero'en
   const savedStages = useV6SavedStages(
     raceId,
-    isStageRace && !raceFinished && activeRiders(riders).length > 0,
+    // #7866: også endagsløb, så advarslen før låsning kender planens tilstand.
+    !raceFinished && activeRiders(riders).length > 0,
     v6SavedStagesRefreshKey({ activeTab, tacticsStage, saves: tacticsSaves }),
   );
   const stripCells = useMemo(() => v6StripCells({
@@ -200,6 +202,13 @@ export default function RacePageV6(props: RacePageV6Props) {
     whenFor: whenLabelFor ?? timeLabelFor,
   }), [totalStages, stagesCompleted, raceFinished, schedule, nowMs, profileByStage, winners, bestByStage, riders, overrides, savedStages, whenLabelFor, timeLabelFor, spoiler.visible]);
   // #7865 (punkt 2): én etapestribe. På Taktik styrer den editoren (som ingen egen vælger har).
+  // #7866 (ejer 5/12): 30 min før låsning, kun når den åbne etape står "Ikke gemt" (ingen gemt plan, ingen kaptajn).
+  const lockWarningOn = openTactics != null && showLockWarning({
+    locksAt: openTactics.locksAt, nowMs,
+    planState: v6PlanState({ stage: openTactics.stage, savedStages, riders, overrides }),
+  });
+  const { t: tTactics } = useTranslation("tactics", { useSuspense: false });
+  const lockWarning = lockWarningOn ? tTactics("hero.lockWarning") : null;
   const strip = v6Strip({ activeTab, isStageRace, selectedStage, tacticsStage });
   // #8253: rutekortet viser altid den valgte etapes rute (opslaget tjekker etapenummeret).
   const profile = v6RouteProfile(profileByStage, selectedStage);
@@ -316,7 +325,7 @@ export default function RacePageV6(props: RacePageV6Props) {
   return (
     <div data-race-page data-race-page-version="v6" className="flex flex-col gap-[14px]">
       {/* Udgave E: ét kort med striben som bund. Guld kun i stregen øverst og på den ene knap. */}
-      <V6RaceHeroCard hero={spoiler.hero(hero)} aside={spoiler.heroAside} note={spoiler.heroNote} actionNote={tacticsSummary.note} editions={<V6EditionSwitch raceId={raceId} myTeamId={myTeamId} hideResults={spoiler.resultsHidden} />} strip={strip ? <V6StageStrip cells={activeTab === "stage" && phase === "after" ? v6StoryStripCells(stripCells, selectedStage) : stripCells} profileByStage={profileByStage} selected={strip.selected} onSelect={selectFromStrip} /> : null} />
+      <V6RaceHeroCard hero={spoiler.hero(hero)} aside={spoiler.heroAside} note={spoiler.heroNote} actionNote={tacticsSummary.note} lockWarning={lockWarning} editions={<V6EditionSwitch raceId={raceId} myTeamId={myTeamId} hideResults={spoiler.resultsHidden} />} strip={strip ? <V6StageStrip cells={activeTab === "stage" && phase === "after" ? v6StoryStripCells(stripCells, selectedStage) : stripCells} profileByStage={profileByStage} selected={strip.selected} onSelect={selectFromStrip} /> : null} />
       {/* Fanerne står 8 px under kortet (gap 14 minus 14, plus 8 px luft i den klæbende række). */}
       <div className="sticky top-0 z-20 -mt-[14px] -mb-2 bg-cz-body pt-2 pb-2">
         {/* #7861: Etape er én fane med Historie | Resultater i rutelinjen; den åbner en kørt etape på Resultater (valg 5). */}

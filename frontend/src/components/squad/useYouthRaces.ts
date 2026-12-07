@@ -54,9 +54,9 @@ export function useYouthRaces(squad: YouthSquad) {
         // Ungdomspuljen er trup-specifik (#5517), så puljen alene udpeger
         // truppens løb; races.squad er ikke i de genererede typer endnu.
         .eq("league_division_id", poolId);
-      // schema-columns-ok: cancelled_at tilfoejes af database/2026-12-05-9205-race-cancelled-no-field.sql, applied post-merge.
-      let racesRes = await loadRaces("id, name, race_type, stages, stages_completed, status, cancelled_at");
-      if (racesRes.error && String(racesRes.error.message ?? "").includes("cancelled_at")) {
+      // schema-columns-ok: cancelled_at og cancel_reason tilfoejes af database/2026-12-05-9205-race-cancelled-no-field.sql, applied post-merge.
+      let racesRes = await loadRaces("id, name, race_type, stages, stages_completed, status, cancelled_at, cancel_reason");
+      if (racesRes.error && /cancelled_at|cancel_reason/.test(String(racesRes.error.message ?? ""))) {
         racesRes = await loadRaces("id, name, race_type, stages, stages_completed, status");
       }
       if (!isCurrent()) return;

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   chunkUrlFromError,
+  lazyWithRetry,
   loadWithRetry,
   moduleUrlsFromDocument,
   purgeStaleChunkFromCache,
@@ -208,4 +209,21 @@ test("loadWithRetry — succes rører aldrig cachen", async () => {
     },
   });
   assert.equal(fetches, 0);
+});
+
+test("#9181 lazyWithRetry.preload — starter importen uden at rendere, og en fejl slipper ikke ud", async () => {
+  let calls = 0;
+  const Page = lazyWithRetry(async () => {
+    calls += 1;
+    return { default: () => null };
+  });
+  assert.equal(typeof Page.preload, "function");
+  assert.equal(calls, 0, "intet hentes, før nogen beder om det");
+  await Page.preload();
+  assert.equal(calls, 1);
+
+  const Broken = lazyWithRetry(async () => {
+    throw new TypeError("Failed to fetch dynamically imported module: https://x/assets/A.js");
+  });
+  await assert.doesNotReject(() => Broken.preload());
 });

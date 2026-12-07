@@ -16,7 +16,8 @@ const src = readFileSync(join(__dirname, "TeamPage.jsx"), "utf8");
 const localesDir = join(__dirname, "..", "..", "public", "locales");
 
 test("truppen bruger den KANONISKE DataTable, ikke sin egen tabel-markup (#2888)", () => {
-  assert.match(src, /<DataTable\b/, "trup-tabellen skal renderes af den delte DataTable");
+  // #9074: EngineDataTable vælger mellem DataTable og TanStack-tabellen (samme props).
+  assert.match(src, /<EngineDataTable\b/, "trup-tabellen skal renderes af den delte tabel (EngineDataTable)");
   assert.doesNotMatch(
     src,
     /<table\b/,
@@ -33,7 +34,7 @@ test("rækkeklik navigerer stadig til rytterprofilen via rowProps (#1796)", () =
 });
 
 test("trup-tabellen er dense — lavere rækker (#2906 punkt 3)", () => {
-  assert.match(src, /<DataTable[\s\S]{0,400}?\bdense\b/, "DataTable skal få dense-flaget");
+  assert.match(src, /<EngineDataTable[\s\S]{0,400}?\bdense\b/, "tabellen skal få dense-flaget");
 });
 
 test("rating vises som TAL og kan sorteres (#2906 punkt 2 / #2888 punkt 2)", () => {

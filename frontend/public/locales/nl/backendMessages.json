@@ -719,7 +719,11 @@
     },
     "raceCancelledNoField": {
       "title": "Koers geannuleerd",
-      "message": "{race} is geannuleerd: geen enkel team had genoeg fitte renners aan de start. Je renners trainen in plaats daarvan gewoon."
+      "message": "{race} is geannuleerd: geen enkel team kon starten. Je renners trainen in plaats daarvan gewoon."
+    },
+    "raceCancelledMissedDate": {
+      "title": "Koers geannuleerd",
+      "message": "{race} is geannuleerd: de koers kon niet op zijn datum worden verreden. Je renners trainen in plaats daarvan gewoon."
     },
     "autoBidStopped": {
       "title": "Je automatische bod is gestopt",

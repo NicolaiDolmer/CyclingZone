@@ -39,13 +39,13 @@ const row = async (db, n) => (await db.query('SELECT status, cancelled_at, cance
 test('an unstarted race whose first stage is due is cancelled once, durably and idempotently', async () => {
   const db = await database();
   await race(db, 1);
-  assert.equal(await cancel(db, 1), true);
+  assert.equal(await cancel(db, 1), 'cancelled');
   const r = await row(db, 1);
   assert.equal(r.status, 'completed');
   assert.equal(r.cancel_reason, 'no_field');
   assert.equal(r.cancelled_at.toISOString(), new Date(NOW).toISOString());
   assert.equal(r.prize_paid_at.toISOString(), new Date(NOW).toISOString(), 'nothing to pay: the stall watch must not see it');
-  assert.equal(await cancel(db, 1, '2026-12-05T10:00:00Z'), true, 'second call is a no-op true');
+  assert.equal(await cancel(db, 1, '2026-12-05T10:00:00Z'), 'already_cancelled', 'second call is a no-op and sends no new notice');
   assert.equal((await row(db, 1)).cancelled_at.toISOString(), new Date(NOW).toISOString(), 'first cancellation time is kept');
 });
 
@@ -53,7 +53,7 @@ test('selections below the floor do not block; they are kept as a record', async
   const db = await database();
   await race(db, 2);
   await db.query('INSERT INTO race_entries VALUES ($1, $2, $3)', [id(2), id(50), id(60)]);
-  assert.equal(await cancel(db, 2), true);
+  assert.equal(await cancel(db, 2), 'cancelled');
   assert.equal((await db.query('SELECT count(*)::int AS n FROM race_entries WHERE race_id = $1', [id(2)])).rows[0].n, 1);
 });
 
@@ -68,10 +68,10 @@ test('fail-closed: a started, finished, half-finalized or not-yet-due race is ne
   await race(db, 8);
   await db.query('INSERT INTO race_results VALUES ($1, 1)', [id(8)]);
   for (const n of [3, 4, 5, 6, 7, 8]) {
-    assert.equal(await cancel(db, n), false, `race ${n}`);
+    assert.equal(await cancel(db, n), 'refused', `race ${n}`);
     assert.equal((await row(db, n)).cancelled_at, null, `race ${n} untouched`);
   }
-  assert.equal(await cancel(db, 99), false, 'unknown race');
+  assert.equal(await cancel(db, 99), 'refused', 'unknown race');
 });
 
 test('the constraint ties a cancellation to a finished race with a known reason', async () => {

@@ -50,6 +50,8 @@
     "lockedInBids": "{value} CZ$ bloqueados en pujas"
   },
   "nextActions": {
+    "lockWarningStage": "{race}, etapa {stage}: sin plan guardado y sin capitán. Se bloquea en {minutes, plural, one {# minuto} other {# minutos}}",
+    "lockWarningOneDay": "{race}: sin plan guardado y sin capitán. Se bloquea en {minutes, plural, one {# minuto} other {# minutos}}",
     "title": "Próximo paso",
     "loading": "Comprobando qué te necesita…",
     "allClear": "Estás al día. Ahora mismo nada requiere tu acción.",

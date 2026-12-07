@@ -50,6 +50,8 @@
     "lockedInBids": "{value} CZ$ bloqués dans des enchères"
   },
   "nextActions": {
+    "lockWarningStage": "{race}, étape {stage} : aucun plan enregistré et aucun capitaine. Verrouillage dans {minutes, plural, one {# minute} other {# minutes}}",
+    "lockWarningOneDay": "{race} : aucun plan enregistré et aucun capitaine. Verrouillage dans {minutes, plural, one {# minute} other {# minutes}}",
     "title": "Prochaine action",
     "loading": "Vérification de ce qui t'attend…",
     "allClear": "Tu es à jour. Rien ne demande ton action pour l'instant.",
