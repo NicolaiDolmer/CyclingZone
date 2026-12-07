@@ -9,6 +9,8 @@
 // loebssidens finaledetaljer: terraen, afslutning og den valgte stigning (laengde, stigningsprocent og km
 // til maal), med loebssidens egne tekster. Den sidste stigning er valgt som paa loebssiden; et klik paa en
 // anden stigning i profilen viser dens tal. I et etapeloeb foelger profilen Match-vaelgerens etape.
+// #9245 (ejer 7/12): terraen og afslutning er etapens, ikke stigningens, saa de staar i etape-linjen ved
+// km og hoejdemeter; under stigningens navn staar kun stigningens egne tal.
 //
 // #8857: under finaledetaljerne staar alle etapens stigninger (StageClimbList, genbrugelig under enhver
 // etapeprofil); et klik paa en raekke vaelger stigningen paa profilen og omvendt.
@@ -41,6 +43,7 @@ import { formatNumber } from "../../lib/intl.js";
 interface StageProfileRow {
   stage_number?: number | null;
   profile_type?: string | null;
+  finale_type?: string | null;
   distance_km?: number | null;
   elevation_gain_m?: number | null;
   [key: string]: unknown;
@@ -49,27 +52,22 @@ interface StageProfileRow {
 const one = (v: number) => formatNumber(Math.round(v * 10) / 10, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /**
- * Finaledetaljerne under profilen (punkt 8): terraen, afslutning og den valgte stigning med laengde,
- * stigningsprocent og km til maal. Loebssidens egne tekster (races-navnerummet), ingen ny tegning.
+ * Stigningens egne tal under profilen (punkt 8): den valgte stignings laengde, stigningsprocent og km
+ * til maal. #9245 (ejer 7/12): etapens terraen og afslutning staar ikke her (de laestes som stigningens
+ * egne), men i etape-linjen ved km og hoejdemeter. Loebssidens egne tekster, ingen ny tegning.
  */
-function FinaleFacts({ profile, series, climb }: { profile: StageProfile; series: ElevationSeries | null; climb: Climb | null }) {
+function ClimbFacts({ profile, series, climb }: { profile: StageProfile; series: ElevationSeries | null; climb: Climb | null }) {
   const { t } = useTranslation("races");
-  const finaleKey = finaleLabelKey(profile.finale_type) as string | null;
   const detail = climb ? climbDetail(profile, series, climb) : null;
-  const facts: Array<[string, ReactNode]> = [];
-  if (profile.profile_type) {
-    facts.push([t("stagePageV2.axes.terrain"), <TerrainTypeGlyph profileType={profile.profile_type} size={14} showLabel labelClassName="" className="gap-1.5" />]);
-  }
-  if (finaleKey) facts.push([t("stagePageV2.axes.finish"), t(`detail.${finaleKey}`)]);
-  if (climb && detail) {
-    facts.push([t("stagePageV2.climbs.length"), `${one(Number(climb.length_km))} km`]);
-    facts.push([t("stagePageV2.climbs.average"), `${one(Number(climb.avg_gradient))} %`]);
-    facts.push([t("stagePageV2.climbs.toFinish"), `${formatNumber(detail.kmToGo)} km`]);
-  }
-  if (!facts.length) return null;
+  if (!climb || !detail) return null;
+  const facts: Array<[string, ReactNode]> = [
+    [t("stagePageV2.climbs.length"), `${one(Number(climb.length_km))} km`],
+    [t("stagePageV2.climbs.average"), `${one(Number(climb.avg_gradient))} %`],
+    [t("stagePageV2.climbs.toFinish"), `${formatNumber(detail.kmToGo)} km`],
+  ];
   return (
     <div className="mt-2.5" data-testid="planning-finale-facts">
-      {climb?.name && <p className="mb-1.5 text-xs font-semibold text-cz-1">{climb.name}</p>}
+      {climb.name && <p className="mb-1.5 text-xs font-semibold text-cz-1">{climb.name}</p>}
       <dl className="flex flex-wrap gap-2">
         {facts.map(([label, value]) => (
           <div key={label} className="flex min-w-24 flex-col rounded-cz border border-cz-border px-2.5 py-1.5">
@@ -79,6 +77,37 @@ function FinaleFacts({ profile, series, climb }: { profile: StageProfile; series
         ))}
       </dl>
     </div>
+  );
+}
+
+/**
+ * #9245: etapens tal i etape-linjen: km, hoejdemeter, terraen (ikon + navn) og afslutning, adskilt af
+ * midterprikker. Paa telefonen staar de paa deres egen linje under pile og prikker.
+ */
+function StageMeta({ profile, className }: { profile: StageProfileRow | null; className: string }) {
+  const { t } = useTranslation("planning");
+  const { t: tr } = useTranslation("races");
+  if (!profile) return null;
+  const km = Number(profile.distance_km);
+  const gain = Number(profile.elevation_gain_m);
+  const finaleKey = finaleLabelKey(profile.finale_type ?? null) as string | null;
+  const parts: Array<[string, ReactNode]> = [];
+  if (Number.isFinite(km) && km > 0) parts.push(["km", t("profile.km", { km: formatNumber(Math.round(km)) })]);
+  if (Number.isFinite(gain) && gain > 0) parts.push(["gain", t("profile.gain", { gain: formatNumber(Math.round(gain)) })]);
+  if (profile.profile_type) {
+    parts.push(["terrain", <TerrainTypeGlyph profileType={profile.profile_type} size={14} showLabel labelClassName="text-cz-2" className="gap-1" />]);
+  }
+  if (finaleKey) parts.push(["finish", <span className="text-cz-2">{tr(`detail.${finaleKey}`)}</span>]);
+  if (!parts.length) return null;
+  return (
+    <span className={`min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 font-data text-xs tabular-nums text-cz-3 ${className}`} data-testid="planning-stage-meta">
+      {parts.map(([key, value], i) => (
+        <span key={key} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          {i > 0 && <span aria-hidden="true">·</span>}
+          {value}
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -119,7 +148,7 @@ function BigProfile({ profile, tactics }: { profile: StageProfile; tactics: bool
         overlay={sectorRow ? (geo) => <SectorHighlight geo={geo} row={sectorRow} /> : undefined}
       />
       {tactics && <IntermediateSprints profile={profile} />}
-      <FinaleFacts profile={profile} series={series} climb={climbs[index] ?? null} />
+      <ClimbFacts profile={profile} series={series} climb={climbs[index] ?? null} />
       <StageClimbList profile={profile} series={series} climbs={climbs} selected={index} onSelect={setSelectedClimb} />
       <StageSectorList rows={sectors} selected={selectedSector} onSelect={setSelectedSector} />
     </div>
@@ -159,14 +188,6 @@ export default function RouteProfile({
   const safe = Math.min(index, Math.max(0, total - 1));
   const profile = profiles[safe] ?? null;
   const big = !!profile && hasRouteData(profile) && elevationSeries(profile as StageProfile) != null;
-  const km = Number(profile?.distance_km);
-  const gain = Number(profile?.elevation_gain_m);
-  const meta = [
-    Number.isFinite(km) && km > 0 ? t("profile.km", { km: formatNumber(Math.round(km)) }) : null,
-    Number.isFinite(gain) && gain > 0 ? t("profile.gain", { gain: formatNumber(Math.round(gain)) }) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   const arrow = (dir: -1 | 1) => (
     <Button
@@ -182,16 +203,15 @@ export default function RouteProfile({
   return (
     <section aria-label={t("profile.title")} data-testid="planning-route-profile" className="border-b border-cz-border">
       {/* Etape-linjen (wireframet): pil, etape og dens tal til venstre; prikker, pil og "Skjul profil" til hoejre. */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3.5 py-2" data-testid="planning-stage-line">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3.5 py-2 sm:flex-nowrap" data-testid="planning-stage-line">
         <div className="flex min-w-0 items-center gap-2">
           {multi && arrow(-1)}
           <b className="font-data text-xs font-semibold tabular-nums text-cz-1">
             {multi ? t("profile.stageOf", { n: safe + 1, total }) : t("profile.oneDay")}
           </b>
-          {profile?.profile_type && <TerrainTypeGlyph profileType={profile.profile_type} size={14} />}
-          {meta && <span className="hidden font-data text-xs tabular-nums text-cz-3 sm:inline">{meta}</span>}
+          <StageMeta profile={profile} className="hidden sm:inline-flex" />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {multi && total <= 12 && (
             <div className="hidden gap-1 sm:flex" role="group" aria-label={t("profile.stages")}>
               {profiles.map((p, i) => (
@@ -220,6 +240,8 @@ export default function RouteProfile({
             {hidden ? t("profile.show") : t("profile.hide")}
           </Button>
         </div>
+        {/* #9245: paa telefonen staar etapens tal paa egen linje, saa pile og prikker bliver paa samme linje. */}
+        <StageMeta profile={profile} className="flex w-full sm:hidden" />
       </div>
 
       {!hidden && (
@@ -240,7 +262,7 @@ export default function RouteProfile({
                 hasClassifications={hasClassifications && !tactics}
               />
               {tactics && <IntermediateSprints profile={profile as StageProfile} />}
-              <FinaleFacts profile={profile as StageProfile} series={null} climb={sortedClimbs(profile as StageProfile).at(-1) ?? null} />
+              <ClimbFacts profile={profile as StageProfile} series={null} climb={sortedClimbs(profile as StageProfile).at(-1) ?? null} />
               <StageClimbList profile={profile as StageProfile} climbs={sortedClimbs(profile as StageProfile)} />
               <StageSectorList rows={sectorRows(profile as StageProfile)} />
             </>

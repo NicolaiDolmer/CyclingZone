@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Planning shows the stage terrain next to the stage, not under the climb",
+        "body": "The terrain and the finish belong to the whole stage, so they now sit in the stage line next to the distance and the climbing metres. Under the climb's name you only see the climb's own figures: length, average gradient and distance to the finish."
+      },
+      "da": {
+        "title": "Planlægning viser etapens terræn ved etapen, ikke under stigningen",
+        "body": "Terræn og afslutning hører til hele etapen, så de står nu i etapelinjen ved distancen og højdemeterne. Under stigningens navn står kun stigningens egne tal: længde, gennemsnitlig stigning og afstand til mål."
+      },
+      "refs": [
+        9245
+      ]
+    }
+  ]
+}
