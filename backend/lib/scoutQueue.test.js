@@ -5,6 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { enqueueScoutJob, removeQueued, moveQueued, promoteScoutQueue, loadQueue, queueMaxFor, sanitizeMissionCriteria, QUEUE_MAX_FREE, QUEUE_MAX_PRO } from "./scoutQueue.js";
 
+// Fast testur (AGENTS 16): ingen test må hvile på systemuret.
+const NOW = new Date("2026-12-07T12:00:00Z");
 const T1 = "11111111-1111-4111-8111-111111111111";
 const T2 = "22222222-2222-4222-8222-222222222222";
 const R = (n) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, "0")}`;
@@ -165,7 +167,7 @@ function starters(results) {
 test("promote: starter forreste opgaver, til spejderne er optaget; resten bliver på plads", async () => {
   const sb = makeFake([row(1), row(2, { kind: "mission", rider_id: null, mission_criteria: MISSION }), row(3)]);
   const s = starters([{ ok: true }, { ok: true }, { ok: false, error: "capacity" }]);
-  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s });
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW });
   assert.equal(r.started, 2);
   assert.deepEqual(s.calls.map((c) => c.kind), ["target", "mission", "target"]);
   assert.deepEqual(s.calls[1].criteria, MISSION);
@@ -176,7 +178,7 @@ test("promote: starter forreste opgaver, til spejderne er optaget; resten bliver
 test("promote: mangler penge → opgaven bliver stående på sin plads (markeret), og den næste starter", async () => {
   const sb = makeFake([row(1, { kind: "mission", rider_id: null, mission_criteria: MISSION }), row(2), row(3)]);
   const s = starters([{ ok: false, error: "insufficient_available_balance" }, { ok: true }, { ok: false, error: "capacity" }]);
-  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s });
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW });
   assert.equal(r.started, 1);
   assert.deepEqual(s.calls.map((c) => c.kind), ["mission", "target", "target"]);
   assert.deepEqual((await loadQueue(T1, sb)).map((q) => [q.id, q.position, q.waiting_reason]), [[Q(1), 1, "funds"], [Q(3), 3, null]]);
@@ -185,14 +187,14 @@ test("promote: mangler penge → opgaven bliver stående på sin plads (markeret
 test("promote: en opgave der aldrig kan starte fjernes, og køen går videre", async () => {
   const sb = makeFake([row(1), row(2)]);
   const s = starters([{ ok: false, error: "already_max_level" }, { ok: true }]);
-  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s });
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW });
   assert.equal(r.started, 1);
   assert.equal((await loadQueue(T1, sb)).length, 0);
 });
 
 test("promote: tom kø kalder ingen start", async () => {
   const s = starters([]);
-  const r = await promoteScoutQueue({ teamId: T1, supabase: makeFake(), seasonId: "s1", starters: s });
+  const r = await promoteScoutQueue({ teamId: T1, supabase: makeFake(), seasonId: "s1", starters: s, now: NOW });
   assert.equal(r.started, 0);
   assert.equal(s.calls.length, 0);
 });
@@ -202,8 +204,8 @@ test("promote: to parallelle kørsler på samme kø giver præcis ét start-kald
   const sb = makeFake([row(1)]);
   const s = starters([{ ok: true }, { ok: true }]);
   const [a, b] = await Promise.all([
-    promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s }),
-    promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s }),
+    promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW }),
+    promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW }),
   ]);
   assert.equal(s.calls.length, 1);
   assert.equal(a.started + b.started, 1);
@@ -217,8 +219,8 @@ test("promote: også uden lease starter samme række kun én gang (claim før st
   sb.rpc = async (name, args) => (name === "scout_queue_try_lease" ? { data: true, error: null } : origRpc(name, args));
   const s = starters([{ ok: true }, { ok: true }]);
   await Promise.all([
-    promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s }),
-    promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s }),
+    promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW }),
+    promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW }),
   ]);
   assert.equal(s.calls.length, 1);
 });
@@ -226,10 +228,10 @@ test("promote: også uden lease starter samme række kun én gang (claim før st
 test("promote: slettefejl (claim) starter intet og betaler intet; næste kørsel tager opgaven", async () => {
   const sb = makeFake([row(1)], { failDelete: 1 });
   const s = starters([{ ok: true }]);
-  await assert.rejects(() => promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s }));
+  await assert.rejects(() => promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW }));
   assert.equal(s.calls.length, 0, "intet start-kald, når rækken ikke kunne gøres til vores");
   assert.equal(sb.db.scout_queue_lease.length, 0, "lease frigives også ved fejl");
-  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s });
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW });
   assert.equal(r.started, 1);
   assert.equal(s.calls.length, 1);
 });
@@ -239,7 +241,7 @@ test("promote: en start der kaster, lægges IKKE tilbage; kørslen stopper og fr
   const sb = makeFake([row(1), row(2)]);
   let calls = 0;
   const s = { startTargetAssignment: async () => { calls += 1; throw new Error("boom"); }, startMission: async () => ({ ok: true }) };
-  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s });
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW });
   assert.equal(r.started, 0);
   assert.equal(calls, 1, "kørslen stopper efter kastet");
   assert.deepEqual((await loadQueue(T1, sb)).map((q) => q.id), [Q(2)], "den kastede opgave er væk, resten står");
@@ -258,7 +260,7 @@ test("promote: en kørsel sletter kun sin egen lease (token)", async () => {
     startMission: async () => ({ ok: true }),
   };
   sb.rpc = origRpc;
-  await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s });
+  await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW });
   assert.deepEqual(sb.db.scout_queue_lease, [{ team_id: T1, token: "other-run" }], "den anden kørsels lease står");
 });
 
@@ -266,7 +268,7 @@ test("promote: en anden kørsel holder holdets lease → denne starter intet", a
   const sb = makeFake([row(1)]);
   sb.db.scout_queue_lease.push({ team_id: T1 });
   const s = starters([{ ok: true }]);
-  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s });
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW });
   assert.deepEqual(r, { started: 0, busy: true });
   assert.equal(s.calls.length, 0);
 });
@@ -282,7 +284,7 @@ test("sweep: med kontakten slukket rører køen intet", async () => {
   })(sb.from);
   const { promoteAllScoutQueues } = await import("./scoutQueue.js");
   const s = starters([{ ok: true }]);
-  const r = await promoteAllScoutQueues({ supabase: sb, starters: s });
+  const r = await promoteAllScoutQueues({ supabase: sb, now: NOW, starters: s });
   assert.deepEqual(r, { teams: 0, started: 0 });
   assert.equal(s.calls.length, 0);
   assert.equal(sb.db.scout_queue.length, 1);
