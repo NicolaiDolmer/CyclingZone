@@ -155,6 +155,52 @@ test("#9231 PG17: autofyld og datoens afregning krydser aldrig hinanden", { skip
     assert.equal(await ticks(), 1);
   });
 
+  // Krav b (dirigent 7/12): triggeren afbryder hele holdets commit, når en rytter har en
+  // startliste-række, JS ikke nåede at se. Holdkammeraten må aldrig blive hængende: næste forsøg
+  // læser startlisten igen, A venter (notWaitingRiders), og B afregnes. To datoer i træk; ved
+  // fristen står A som ukendt.
+  await t.test("krav b: en holdkammerat uden startliste afregnes ved næste forsøg på to datoer", async () => {
+    const B = id(12), RACE_D2 = id(802);
+    const DATES = [
+      { date: "2026-11-09", days: [41, 42, 43, 44, 45], race: RACE, at: (m) => `2026-11-09T06:${String(m).padStart(2, "0")}:00Z`, deadline: "2026-11-10T02:00:00Z" },
+      { date: "2026-11-10", days: [46, 47, 48, 49, 50], race: RACE_D2, at: (m) => `2026-11-10T06:${String(m).padStart(2, "0")}:00Z`, deadline: "2026-11-11T02:00:00Z" },
+    ];
+    await sql(`TRUNCATE race_results, race_entries, riders, rider_derived_abilities, rider_condition, training_day_runs, races, race_stage_schedule, race_simulation_runs, training_date_work,
+        training_train_now_locks, training_race_loads, training_rider_ticks, training_condition_settlements, training_condition_timeout_outbox CASCADE;
+      INSERT INTO riders VALUES('${A}','${TEAM}',false),('${B}','${TEAM}',false);
+      INSERT INTO rider_derived_abilities VALUES('${A}',50,'{}'),('${B}',50,'{}');
+      INSERT INTO rider_condition(rider_id,form,fatigue,updated_at) VALUES('${A}',50,32,'2026-11-08T20:00:00Z'),('${B}',50,32,'2026-11-08T20:00:00Z');
+      INSERT INTO races(id,season_id) VALUES('${RACE}','${SEASON}'),('${RACE_D2}','${SEASON}');
+      INSERT INTO race_stage_schedule VALUES('${RACE}',1,41,'2026-11-09T15:00:00Z'),('${RACE_D2}',1,46,'2026-11-10T15:00:00Z');`);
+    const receipts = (rider, date) => count(`SELECT count(*) FROM training_rider_ticks WHERE rider_id='${rider}' AND tick_date='${date}'`);
+    const intensity = (rider, date) => sql(`SELECT report->>'intensity' FROM training_rider_ticks WHERE rider_id='${rider}' AND tick_date='${date}' ORDER BY game_day LIMIT 1`);
+    for (const d of DATES) {
+      const work = JSON.parse(await sql(`SELECT register_training_date_work('${TEAM}','${SEASON}','${d.date}','{${d.days}}','{${A},${B}}',NULL,'${d.at(0)}')`));
+      const open = work.opening_conditions;
+      const commit = (riders, { deadlineReached = false, at = d.at(1), day = d.days[0] } = {}) => {
+        const report = { condition_per_date: true, riders: riders.map(([rider, intensity]) => ({ rider_id: rider, game_day: day, intensity, condition_before_date: open[rider], condition_observed: open[rider], missing_evidence: [] })) };
+        // Datoens sidste løbsdag afregner tilstanden (uændret: testen handler om kvitteringerne).
+        const conditions = day === d.days.at(-1) ? riders.map(([rider]) => ({ ...open[rider], rider_id: rider })) : [];
+        return sql(`SELECT commit_training_date_tick('${TEAM}','${SEASON}','senior',${day},'${d.date}','{${d.days}}','sweep',${lit(report)},'[]',${lit(conditions)},'[]','[]','[]','[]',${deadlineReached},'${at}')`);
+      };
+      // Autofyldet sætter A på datoens løb, efter at JS læste startlisten (ingen række).
+      await sql(`INSERT INTO race_entries(race_id,rider_id,team_id,race_role,is_auto_filled,auto_filled_source) VALUES('${d.race}','${A}','${TEAM}','helper',true,'late_fill')`);
+      // Forsøg 1 (gammel læsning: begge træner): triggeren afviser A, og hele holdets commit ruller tilbage.
+      await assert.rejects(commit([[A, "normal"], [B, "normal"]]), (e) => /Race entry holds this training slot/.test(e.stderr));
+      assert.equal(await receipts(B, d.date), 0, `${d.date}: B er rullet tilbage sammen med A`);
+      // Forsøg 2 (ny læsning før fristen): A venter på løbet, B afregnes normalt.
+      await commit([[B, "normal"]], { at: d.at(2) });
+      assert.equal(await intensity(B, d.date), "normal", `${d.date}: B afregnet ved næste forsøg`);
+      assert.equal(await receipts(A, d.date), 0, `${d.date}: A venter stadig`);
+      // Fristen: A står som ukendt, og ledgeren tager imod.
+      await commit([[A, "unknown_pending"]], { deadlineReached: true, at: d.deadline });
+      assert.equal(await intensity(A, d.date), "unknown_pending", `${d.date}: A ukendt ved fristen`);
+      // Datoens øvrige løbsdage er frie for begge; datoen lukkes, så næste dato kan åbnes.
+      for (const day of d.days.slice(1)) await commit([[A, "normal"], [B, "normal"]], { deadlineReached: true, at: d.deadline, day });
+      assert.equal(await count(`SELECT count(*) FROM training_condition_settlements WHERE rider_id='${B}' AND tick_date='${d.date}' AND status='complete'`), 1, `${d.date}: B's dato er afregnet færdig`);
+    }
+  });
+
   // Målinger på et hold med 25 ryttere, som alle har en startliste-række på datoens løb (den
   // dyreste vej for tick-triggeren: opslaget rammer, og etapen er simuleret, så intet afvises).
   // Autofyldet måles som én bulk-indsættelse på 25 ryttere x 8 fremtidige løb (hurtig sti) og

@@ -1,5 +1,53 @@
 export const PATCHES = [
 {
+  "version": "7.613",
+  "date": "2026-12-07",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "The race film opens at the finish once you have seen the result",
+        "body": "If you open Results before Story, the film now starts at the finish. The split times, the report, where your riders lost time and the source line are there straight away. Press Play to watch it from the start."
+      },
+      "da": {
+        "title": "Løbsfilmen åbner i mål, når du har set resultatet",
+        "body": "Åbner du Resultater før Historie, starter filmen nu i mål. Mellemtiderne, referatet, hvor dine ryttere tabte tid og kildelinjen står med det samme. Tryk Afspil for at se den fra start."
+      },
+      "refs": [
+        8383
+      ]
+    }
+  ]
+},
+{
+  "version": "7.612",
+  "date": "2026-12-07",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "Riders who already trained that day no longer race",
+        "body": "A race that started after its date used to be ridden with riders whose training for that day was already counted. Those riders now sit the race out, and the assistant only picks riders whose day is still open. If no team has enough riders left, I cancel the race, and your inbox and the race page say why. You also can't add a rider to a race on a date he already trained."
+      },
+      "da": {
+        "title": "Ryttere, der allerede har trænet den dag, kører ikke løbet",
+        "body": "Et løb, der startede efter sin dato, blev før kørt med ryttere, hvis træning for dagen allerede var gjort op. Nu står de ryttere over, og assistenten vælger kun ryttere, hvis dag stadig er åben. Har intet hold ryttere nok tilbage, aflyser jeg løbet, og indbakken og løbssiden siger hvorfor. Du kan heller ikke sætte en rytter ind i et løb på en dato, hvor han allerede har trænet."
+      },
+      "refs": [
+        9231
+      ]
+    }
+  ]
+},
+{
   "version": "7.611",
   "date": "2026-12-07",
   "changes": [
