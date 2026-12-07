@@ -255,6 +255,10 @@ Autofyld og datoens afregning deler låsen `training-condition:<rytter>:<dato>` 
 
 En rytter med en færdig afregning på en dato kan ikke længere få en løbsbelastning bogført på den dato. Motoren tager ham derfor ud af etape 1, holder et etapeløb, hvis en senere etape ville ramme en afregnet dato, og aflyser et løb, hvis felt tømmes af den grund (`missed_date`). Inden for 15 minutter før afregningsfristen (02:00 dansk tid dagen efter) behandles datoen som lukket. Reglerne for motoren står i [RACE_ENGINE_RULES.md](RACE_ENGINE_RULES.md).
 
+## Holdt etapeløb: alarm og ejer-godkendt frigivelse ([#9248](https://github.com/NicolaiDolmer/CyclingZone/issues/9248), ejer 6/12)
+
+En senere etape, der når sin datos afregningsfrist eller har en startende med færdig afregning, holdes (`condition_recovery_hold`, `stage_date_settled`). Intet køres automatisk efter datoen. Halv-afslutnings-vagten melder holdet i ops-kanalen (pinger ejeren). Claude frigiver løbet med `backend/scripts/releaseSettledDateHold.mjs` (dry-run først, `--apply` kun efter ejerens "kør"). Motoren kører den frigivne etape én gang, kun hvis ingen startende har en færdig afregning, og alle er afregnet som `needs_reconciliation`; ellers holdes løbet igen. En startende med færdig afregning blokerer frigivelsen (åbent ejer-valg). Fremgangsmåde: `backend/scripts/recoverRecordedRaceLoads.md`.
+
 ## Historisk delt løbsdag efter holdskifte (#5860, ejer-go 30/9)
 
 Eksisterende resultater og immutable belastningssnapshots bevares ved den ejer-godkendte genopretning. Et ekstra bevis på samme rytter/sæson/løbsdag kan referere den oprindelige, tidligere afviklede aktivitet via `training_race_loads.duplicate_of_race_id/duplicate_of_stage_number`. Kun det oprindelige bidrag tæller i datoens tilstand; alle bevisrækker indgår i den atomiske afregningskvittering og forbruges samlet. Der opstår ét udviklingstick pr. rytter/løbsdag og én tilstandsafregning pr. dato. Normale nye belastninger er fortsat unikke på rytter/sæson/løbsdag.
