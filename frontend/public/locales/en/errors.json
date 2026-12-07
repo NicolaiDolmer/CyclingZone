@@ -327,6 +327,9 @@
     "saved_filters_unavailable": "Saved filters on your account aren't ready yet",
     "saved_filters_write_failed": "I couldn't save the change. Try again.",
     "saved_filter_invalid_id": "I couldn't find that filter",
-    "saved_filters_invalid_payload": "There were no filters to move"
+    "saved_filters_invalid_payload": "There were no filters to move",
+    "email_prefs_read_failed": "I could not read your email choices. Try again.",
+    "email_prefs_invalid": "Those email choices are not valid.",
+    "email_prefs_failed": "I could not save your email choices. Try again."
   }
 }

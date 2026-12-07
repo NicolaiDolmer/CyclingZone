@@ -327,6 +327,9 @@
     "saved_filters_unavailable": "Gemte filtre på kontoen er ikke klar endnu",
     "saved_filters_write_failed": "Jeg kunne ikke gemme ændringen. Prøv igen.",
     "saved_filter_invalid_id": "Jeg kunne ikke finde det filter",
-    "saved_filters_invalid_payload": "Der var ingen filtre at flytte"
+    "saved_filters_invalid_payload": "Der var ingen filtre at flytte",
+    "email_prefs_read_failed": "Jeg kunne ikke hente dine mailvalg. Prøv igen.",
+    "email_prefs_invalid": "De mailvalg er ikke gyldige.",
+    "email_prefs_failed": "Jeg kunne ikke gemme dine mailvalg. Prøv igen."
   }
 }

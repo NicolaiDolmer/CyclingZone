@@ -740,7 +740,7 @@ export async function sendTestPush({ supabase, userId, env = process.env, send =
   const vapid = readVapidConfig(env);
   if (!vapid) return { status: "unavailable" };
   const { data: subscriptions, error } = await supabase
-    .from("push_subscriptions").select("id, user_id, endpoint, p256dh, auth, failure_count").eq("user_id", userId).order("id");
+    .from("push_subscriptions").select("id, user_id, endpoint, p256dh, auth, failure_count").eq("user_id", userId).order("id").limit(20); // én spillers enheder: begrænset
   if (error) throw new Error(`push_subscriptions: ${error.message}`);
   if (!subscriptions?.length) return { status: "no_device" };
   const { data: user, error: userError } = await supabase.from("users").select("language").eq("id", userId).maybeSingle();

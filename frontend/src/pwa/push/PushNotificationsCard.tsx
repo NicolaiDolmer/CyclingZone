@@ -60,7 +60,7 @@ export interface PushNotificationsCardViewProps {
 function NewTag() {
   const { t } = useTranslation("common");
   return (
-    <span className="ml-2 align-middle rounded-cz border border-cz-accent px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-cz-accent-t">
+    <span className="ml-2 align-middle rounded-cz border border-cz-accent px-1.5 py-px text-xs font-semibold uppercase tracking-wide text-cz-accent-t">
       {t("push.new")}
     </span>
   );
