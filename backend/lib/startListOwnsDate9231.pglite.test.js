@@ -206,7 +206,9 @@ test('bulk autofill timing in PGlite, without and with the trigger', async (t) =
   for (const key of ['future', 'delayed']) {
     t.diagnostic(`${key} (2000 rækker): uden ${off[key].toFixed(1)} ms, med ${on[key].toFixed(1)} ms (median af ${ROUNDS})`);
   }
-  assert.ok(on.future < off.future * 3 + 50, 'the future-date fast path stays cheap');
+  // Margin (main-CI 7/12 fejlede med 278,5 mod en grænse på 276,5 ms): CI-maskiner svinger ±30 %.
+  // Den langsomme sti koster ca. 5,5x; grænsen 4x + 100 ms fanger stadig, hvis den hurtige sti forsvinder.
+  assert.ok(on.future < off.future * 4 + 100, 'the future-date fast path stays cheap');
 });
 
 // --- Auto-udtagelsens atomiske erstatning (Codex P1 på #9247) -------------------------------
