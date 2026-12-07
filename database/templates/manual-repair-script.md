@@ -36,6 +36,12 @@ Andre afledte tabeller: slå deres skriver op (grep efter tabelnavnet i `backend
 6. **Selvhelbredelse er et sikkerhedsnet, ikke en plan**: finder det daglige paritetstjek
    en forskel, lægger backenden selv én `rebuild` pr. døgn og alarmerer i Sentry. Et script
    må aldrig regne med det.
+   **En alarm med `tags.self_heal` (`Ranking shadow parity differs from legacy matviews`) er en
+   tilbagevendende fejl, der skal undersøges, også når pariteten bagefter er `equal`.** Rebuildet
+   retter kun tallene; noget skrev forkert i skyggen eller i kilden, og det sker igen, til
+   årsagen er fundet. Find den (seneste manuelle script, ny skriver, processorfejl i Railway-loggen),
+   skriv postmortem, og luk først alarmen med en forklaring. `capped` betyder, at døgnets heal
+   allerede er brugt, og at spillerne ser skyggens tal uændret til næste døgn eller en manuel `rebuild`.
 7. **Postmortem** ved fejl: `.claude/learnings/<dato>-<slug>.md`.
 
 ## Break-glass (kun ejer, kun ved hændelse)

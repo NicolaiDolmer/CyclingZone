@@ -127,7 +127,33 @@ test('#9262 ranking shadow guard and self-heal',async t=>{
     // A function named like the processor but with another signature is not it.
     await db.exec("CREATE FUNCTION apply_ranking_deltas_fake() RETURNS void LANGUAGE plpgsql AS $$ BEGIN DELETE FROM public.ranking_race_contrib; END $$;");
     await rejects(db,'SELECT apply_ranking_deltas_fake();');
+    // Same name in another schema is not the public processor.
+    await db.exec("CREATE SCHEMA other; CREATE FUNCTION other.apply_ranking_deltas(integer) RETURNS void LANGUAGE plpgsql AS $$ BEGIN DELETE FROM public.ranking_race_contrib; END $$;");
+    await rejects(db,'SELECT other.apply_ranking_deltas(1);');
     await parity(db,'nothing changed after the rejected writes');
+  });
+
+  await t.test('a processor whose signature changes later (extra parameter) still writes through the guard',async()=>{
+    // Opus review 7/12: a future DROP+CREATE with one more parameter must not
+    // freeze the rankings. Simulated with the real body under a new signature.
+    const body=(await db.query<{d:string}>(
+      "SELECT pg_get_functiondef('public.apply_ranking_deltas(integer,uuid,bigint,boolean)'::regprocedure) d")).rows[0].d;
+    const widened=body
+      .replace(/p_maintenance boolean DEFAULT false\s*\)/,'p_maintenance boolean DEFAULT false, p_extra text DEFAULT NULL)')
+      .replace('CREATE OR REPLACE FUNCTION public.apply_ranking_deltas','CREATE FUNCTION public.apply_ranking_deltas');
+    assert.notEqual(widened,body,'the signature was widened');
+    await db.exec('BEGIN; DROP FUNCTION public.apply_ranking_deltas(integer,uuid,bigint,boolean);');
+    await db.exec(widened+';');
+    await db.exec('COMMIT;');
+    assert.ok((await db.query<{s:string|null}>("SELECT to_regprocedure('public.apply_ranking_deltas(integer,uuid,bigint,boolean,text)')::text s")).rows[0].s);
+    await db.exec('UPDATE race_results SET points_earned=coalesce(points_earned,0)+1 WHERE race_id=fid(1002);');
+    await drain(db); // apply_ranking_deltas(200) resolves to the widened function
+    await refreshLegacy(db);
+    await parity(db,'widened processor through the guard');
+    // Restore the original signature for the remaining subtests.
+    await db.exec('BEGIN; DROP FUNCTION public.apply_ranking_deltas(integer,uuid,bigint,boolean,text);');
+    await db.exec(body+';');
+    await db.exec('COMMIT;');
   });
 
   await t.test('the right way to clear a race: delete the source, the processor subtracts it',async()=>{

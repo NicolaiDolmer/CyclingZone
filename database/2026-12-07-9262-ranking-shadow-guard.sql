@@ -12,7 +12,8 @@
 --    ranking_youth_rider_season, ranking_team_season_ext,
 --    ranking_team_race_points) faar en BEFORE ... FOR EACH STATEMENT-trigger.
 --    Den tillader kun skrivninger, naar kaldstakken (PG_CONTEXT) gaar gennem
---    apply_ranking_deltas(integer,uuid,bigint,boolean), som er den eneste
+--    apply_ranking_deltas (uanset signatur, saa en fremtidig ekstra parameter
+--    ikke fryser ranglisten; Opus-dom 7/12), som er den eneste
 --    legitime skriver (ogsaa for 'rebuild' og p_maintenance). Alt andet faar
 --    42501 med en vejledning.
 --    Kaldstak frem for GUC: en GUC kan saettes af enhver med SET; en
@@ -59,7 +60,7 @@ LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
 DECLARE v_stack text;
 BEGIN
   GET DIAGNOSTICS v_stack = PG_CONTEXT;
-  IF v_stack ~ '(^|\n)PL/pgSQL function (public\.)?apply_ranking_deltas\(integer,uuid,bigint,boolean\) line [0-9]+ at ' THEN
+  IF v_stack ~ '(^|\n)PL/pgSQL function (public\.)?apply_ranking_deltas\(' THEN
     RETURN NULL; -- statement-trigger: returvaerdien ignoreres
   END IF;
   RAISE EXCEPTION 'Direct % on %.% is not allowed: rankings are derived and only apply_ranking_deltas writes them (#9262)',
@@ -139,8 +140,8 @@ BEGIN
         'public.ranking_team_race_points'::regclass))<>5 THEN
     RAISE EXCEPTION '9262 verify: write guard missing on a ranking shadow table';
   END IF;
-  IF to_regprocedure('public.apply_ranking_deltas(integer,uuid,bigint,boolean)') IS NULL THEN
-    RAISE EXCEPTION '9262 verify: the guard allows apply_ranking_deltas(integer,uuid,bigint,boolean), which is missing';
+  IF NOT EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='apply_ranking_deltas') THEN
+    RAISE EXCEPTION '9262 verify: the guard allows public.apply_ranking_deltas, which is missing';
   END IF;
   IF (SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='request_ranking_shadow_self_heal')<>1 THEN
     RAISE EXCEPTION '9262 verify: ambiguous request_ranking_shadow_self_heal overloads';
