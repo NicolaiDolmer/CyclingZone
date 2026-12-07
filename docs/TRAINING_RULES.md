@@ -225,6 +225,7 @@ i `trainingDailyReceipt.ts`. Ingen træningsskrivning eller flag ændres.
 - Et aflyst løb (`races.cancelled_at` sat, se RACE_ENGINE_RULES "Et løb uden felt ved første start aflyses varigt") blev aldrig afholdt. Ingen af dets etaper er en aktivitet på datoen.
 - **Readiness** (`resolveTrainingDateReadiness`) springer alle etaper i et aflyst løb over. Ingen rytter venter på bevis fra dem, og en udtaget rytter træner som normalt på datoen.
 - **Dagslukningen** (`trainingDayCloseTrigger`) regner et aflyst løbs etaper for lukkede, selv om `stages_completed` står på 0. Den venter ikke til `MAX_WAIT_HOUR` med alarm.
+- **"Træn nu"-frosne slots** (`training_frozen_slot_state`, [#9231](https://github.com/NicolaiDolmer/CyclingZone/issues/9231) / Sentry CYCLINGZONE-A8) springer også et aflyst løbs slots over. Et slot, der blev frosset før aflysningen, får derfor ikke `commit_training_date_tick` til at vente på løbsbevis, der aldrig kommer. Migration `2026-12-07-9231-frozen-slot-skip-cancelled.sql`.
 - Før migrationen (kolonnen `cancelled_at` mangler) læses løbene uden kolonnen som før, med en advarsel i loggen.
 
 ## Startlisten ejer datoen atomisk ([#9231](https://github.com/NicolaiDolmer/CyclingZone/issues/9231) fund 3, dirigent 6/12, A+)
