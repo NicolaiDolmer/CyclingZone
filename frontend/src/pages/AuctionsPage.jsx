@@ -861,6 +861,7 @@ export default function AuctionsPage() {
   // #3007 målbarhed: log ÉN gang pr. besøg at en anbefaling faktisk kunne vises
   // (ikke hvert sekund `now` tikker, som ville oversvømme player_events).
   const loggedRecommendationShownRef = useRef(false);
+  const loggedRecommendationClickedRef = useRef(false);
   useEffect(() => {
     if (firstBidRecommendation && !loggedRecommendationShownRef.current) {
       loggedRecommendationShownRef.current = true;
@@ -1132,6 +1133,16 @@ export default function AuctionsPage() {
   const tableRows = applyAuctionSort(filtered, auctionSort);
   const tableSort = auctionSort.key || riderFilters.filters.sort;
   const recommendedAuctionId = firstBidRecommendation?.id ?? null;
+  // #9081: anbefalingen er en markeret raekke ("First pick"), ikke laengere en
+  // knap (#8316). "Brugt" = manageren aabner bud-arket paa netop den raekke.
+  // Én gang pr. besoeg, samme takt som _shown, saa forholdet er selve maalingen.
+  const openAuctionSheetTracked = (/** @type {string} */ id, proxy = false) => {
+    if (id && id === recommendedAuctionId && !loggedRecommendationClickedRef.current) {
+      loggedRecommendationClickedRef.current = true;
+      logEvent("onboarding_first_bid_recommendation_clicked", { proxy: Boolean(proxy) });
+    }
+    openAuctionSheet(id, proxy);
+  };
   const sheetAuction = sheetAuctionId ? auctions.find(a => a.id === sheetAuctionId) ?? null : null;
   const bidCtx = {
     myTeamId, myBalance, reservedBalance, seniorCount: currentRiderCount, seniorLeads: myLeadingAuctions.filter(holdsSeniorSeat).length, academySquadCounts, seasonYear, scouting,
@@ -1141,7 +1152,7 @@ export default function AuctionsPage() {
   const auctionColumns = buildAuctionColumns({
     t, ctx: bidCtx, isMobile, watchlist, toggleWatchlist, abilityColumns,
     firstAuctionId: tableRows[0]?.id ?? null, recommendedAuctionId, flashingAuctionIds,
-    onOpenSheet: openAuctionSheet,
+    onOpenSheet: openAuctionSheetTracked,
   });
 
   const FILTER_TABS = [

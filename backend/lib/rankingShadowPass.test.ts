@@ -63,6 +63,50 @@ test('parity mismatch and processor failure report to Sentry without failing leg
   assert.equal(await runRankingShadowPass(failed,{now:0,captureExceptionFn}),false);
   assert.equal(errors.length,2);
 });
+test('#9262: a difference requests one self-heal, and a failing or missing heal never swallows the alarm',async()=>{
+  const outcomes:Array<{data:unknown;error:{code?:string;message:string}|null}|'throw'>=[
+    {data:{status:'queued',marker_id:'42'},error:null},
+    {data:{status:'capped'},error:null},
+    {data:null,error:{code:'PGRST202',message:'missing'}},
+    {data:null,error:{code:'57014',message:'timeout'}},
+    'throw',
+    {data:null,error:null},
+  ];
+  const expected=['queued','capped','unavailable','error','error','invalid-result'];
+  for(let i=0;i<outcomes.length;i++){
+    const calls:Array<{name:string;args:Record<string,unknown>}>=[];
+    const alarms:Array<{message:string;tags:Record<string,string>;extra:Record<string,unknown>}>=[];
+    const logs:Array<Record<string,unknown>>=[];
+    const client={rpc:async(name:string,args:Record<string,unknown>)=>{
+      calls.push({name,args});
+      if(name==='apply_ranking_deltas') return {data:{pending:false},error:null};
+      if(name==='check_ranking_shadow_parity') return {data:{status:'different',differences:{youth_rider_rankings_mv:6}},error:null};
+      const outcome=outcomes[i];
+      if(outcome==='throw') throw new Error('network');
+      return outcome;
+    }};
+    const ok=await runRankingShadowPass(client,{now:0,parityEveryPass:true,logger:{info:(_m,d)=>{logs.push(d);}},
+      captureExceptionFn:(e,c)=>{alarms.push({message:e.message,tags:c.tags,extra:c.extra});}});
+    assert.equal(ok,false);
+    const heal=calls.filter(c=>c.name==='request_ranking_shadow_self_heal');
+    assert.equal(heal.length,1,'exactly one heal request per difference');
+    assert.deepEqual(heal[0].args,{p_differences:{youth_rider_rankings_mv:6},p_now:new Date(0).toISOString()},'the injected clock, never the wall clock');
+    assert.equal(alarms.length,1,expected[i]+': the alarm is always sent');
+    assert.equal(alarms[0].message,'Ranking shadow parity differs from legacy matviews');
+    assert.equal(alarms[0].tags.self_heal,expected[i]);
+    assert.deepEqual(alarms[0].extra.differences,{youth_rider_rankings_mv:6});
+    assert.equal(logs.at(-1)?.self_heal,expected[i]);
+  }
+});
+test('#9262: equal, pending and invalid parity never request a self-heal',async()=>{
+  for(const status of ['equal','pending','deferred-peak','disabled',undefined]){
+    const names:string[]=[];
+    const client={rpc:async(name:string)=>{names.push(name);
+      return {data:name==='apply_ranking_deltas'?{pending:false}:{status},error:null};}};
+    await runRankingShadowPass(client,{now:0,parityEveryPass:true,captureExceptionFn:()=>{}});
+    assert.ok(!names.includes('request_ranking_shadow_self_heal'),String(status));
+  }
+});
 test('completed mismatches obey the daily cadence while staging can check every pass',async()=>{
   const calls:string[]=[]; const errors:unknown[]=[];
   const client={rpc:async(name:string)=>{

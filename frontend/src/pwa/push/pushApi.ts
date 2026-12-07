@@ -12,6 +12,8 @@ export interface PushConfig {
   enabled: boolean;
   publicKey: string | null;
   categories: PushCategories;
+  /** #9238: stille timer 22-08 til (standard) eller slaaet fra. */
+  quietHours: boolean;
   timezone: string | null;
 }
 
@@ -33,6 +35,7 @@ export async function fetchPushConfig(): Promise<PushConfig | null> {
     enabled: data.enabled === true,
     publicKey: typeof data.publicKey === "string" ? data.publicKey : null,
     categories: normalizeCategories(data.categories),
+    quietHours: data.quietHours !== false,
     timezone: typeof data.timezone === "string" ? data.timezone : null,
   };
 }
@@ -123,15 +126,59 @@ export async function syncDeviceSubscription(sub: PushSubscription, publicKey: s
 }
 
 export async function savePushCategories(patch: Partial<PushCategories>): Promise<PushCategories | null> {
+  const saved = await savePushPrefs({ categories: patch });
+  return saved?.categories ?? null;
+}
+
+/** #9238: kategorier og/eller stille timer i ét kald. */
+export async function savePushPrefs(patch: {
+  categories?: Partial<PushCategories>;
+  quietHours?: boolean;
+}): Promise<{ categories: PushCategories; quietHours: boolean } | null> {
   const headers = await authHeaders();
   if (!headers) return null;
-  const res = await apiFetch(
-    "/api/push/prefs",
-    { method: "PATCH", headers, body: JSON.stringify({ categories: patch }) },
-    { source: "push-prefs" },
-  );
+  const res = await apiFetch("/api/push/prefs", { method: "PATCH", headers, body: JSON.stringify(patch) }, { source: "push-prefs" });
   if (!res.ok || !res.data || typeof res.data !== "object") return null;
-  return normalizeCategories((res.data as Record<string, unknown>).categories);
+  const data = res.data as Record<string, unknown>;
+  return { categories: normalizeCategories(data.categories), quietHours: data.quietHours !== false };
+}
+
+/** #9238: testbesked til spillerens egne enheder. */
+export async function sendTestPush(): Promise<"ok" | "no_device" | "error"> {
+  const headers = await authHeaders();
+  if (!headers) return "error";
+  const res = await apiFetch("/api/push/test", { method: "POST", headers, body: "{}" }, { source: "push-test" });
+  if (res.ok) return "ok";
+  const code = res.data && typeof res.data === "object" ? (res.data as Record<string, unknown>).errorCode : null;
+  return code === "push_test_no_device" ? "no_device" : "error";
+}
+
+// ── #9238 · mail-valg ────────────────────────────────────────────────────────
+export const EMAIL_TYPES = ["welcome", "day1", "race_digest", "winback"] as const;
+export type EmailType = (typeof EMAIL_TYPES)[number];
+export type EmailPrefs = Record<EmailType, boolean>;
+
+function normalizeEmailPrefs(input: unknown): EmailPrefs {
+  const source = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const out = {} as EmailPrefs;
+  for (const key of EMAIL_TYPES) out[key] = source[key] !== false;
+  return out;
+}
+
+export async function fetchEmailPrefs(): Promise<EmailPrefs | null> {
+  const headers = await authHeaders({ json: false });
+  if (!headers) return null;
+  const res = await apiFetch("/api/me/email-prefs", { headers }, { source: "email-prefs" });
+  if (!res.ok || !res.data || typeof res.data !== "object") return null;
+  return normalizeEmailPrefs((res.data as Record<string, unknown>).prefs);
+}
+
+export async function saveEmailPrefs(patch: Partial<EmailPrefs>): Promise<EmailPrefs | null> {
+  const headers = await authHeaders();
+  if (!headers) return null;
+  const res = await apiFetch("/api/me/email-prefs", { method: "PATCH", headers, body: JSON.stringify({ prefs: patch }) }, { source: "email-prefs" });
+  if (!res.ok || !res.data || typeof res.data !== "object") return null;
+  return normalizeEmailPrefs((res.data as Record<string, unknown>).prefs);
 }
 
 /**

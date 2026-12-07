@@ -862,7 +862,24 @@
         "races": "{count, plural, one {# race result} other {# race results}}",
         "transfers": "{count, plural, one {# transfer offer} other {# transfer offers}}",
         "deadlines": "{count, plural, one {# deadline} other {# deadlines}}",
-        "academy": "{count, plural, one {# academy update} other {# academy updates}}"
+        "academy": "{count, plural, one {# academy update} other {# academy updates}}",
+        "watchlist": "{count, plural, one {# watchlist rider at auction} other {# watchlist riders at auction}}",
+        "board": "{count, plural, one {# board update} other {# board updates}}"
+      }
+    },
+    "test": {
+      "title": "Test from Cycling Zone",
+      "body": "Push works on this device."
+    },
+    "deadline": {
+      "more": "{count} more",
+      "contract_expiring": {
+        "title": "{count, plural, one {# contract expiring} other {# contracts expiring}}",
+        "body": "Contracts for {names} end soon."
+      },
+      "selection_warning": {
+        "title": "{count, plural, one {# race needs a squad} other {# races need a squad}}",
+        "body": "Pick your riders for {names}."
       }
     }
   }

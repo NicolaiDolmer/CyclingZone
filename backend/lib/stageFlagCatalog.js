@@ -34,8 +34,6 @@ export const STAGE_FLAGS = Object.freeze([
   // ── Spiller-vendte funktioner ─────────────────────────────────────────────
   { key: "academy_enabled", area: "academy", label: "Akademi" },
   { key: "academy_intake_pull_enabled", area: "academy", label: "Akademi — træk af nye talenter" },
-  // #8081: akademisiden udgave A (overblik + faner) og aldersfokus i profilen. Seedet off; ejer-only flip.
-  { key: "academy_page_v2_8081", area: "academy", label: "Akademisiden udgave A + aldersfokus" },
   { key: "intake_offer_expiry_enabled", area: "academy", label: "Akademi — udløb på tilbud" },
   { key: "season_academy_intake_enabled", area: "academy", label: "Akademi — sæsonoptag" },
   { key: "board_mandate_model_enabled", area: "board", label: "Bestyrelse — mandat-modellen" },
@@ -113,6 +111,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "scout_system_enabled", area: "scouting", label: "Scouting — job-modellen" },
   // #3854: kapacitet pr. talentspejder + præcision efter den spejder, der lavede kigget. Seedet off; kun "on" tænder.
   { key: "scout_per_staff_3854", area: "scouting", label: "Scouting — kapacitet pr. spejder" },
+  // #9160: kø til talentspejdere (næste ledige spejder tager næste opgave). Seedet off; kun "on" tænder.
+  { key: "scout_queue_9160", area: "scouting", label: "Scouting — kø til spejderne" },
   { key: "season_signup_enabled", area: "season", label: "Tilmelding til næste sæson" },
   { key: "race_stage_timeline", area: "race-day", label: "Etape-tidslinje" },
   { key: "race_day_development_enabled", area: "race-day", label: "Udvikling på løbsdage" },
@@ -409,8 +409,6 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "sale_escrow_enabled",
   // #6490: traeningssiden vaelger laesevej paa dette flag (binaert, som backend og peak-signalet).
   "training_history_from_ticks_6490",
-  // #8081: akademisiden vaelger udgave A paa dette flag.
-  "academy_page_v2_8081",
   // #7855: Hjaelp og patch-noten laeser troejejagtens kontakt herfra (binaert, som motoren: kun "on").
   "jersey_hunt_7855",
   // #6110: Hjaelp viser XP-tvillingerne (HELP_BLOCK_FLAGS/HELP_FAQ_FLAGS) paa dette flag (binaert, som kurve B).

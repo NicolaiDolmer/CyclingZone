@@ -88,6 +88,11 @@ if (-not (Test-Path $rootNodeModules)) {
 }
 
 Write-Host "[2/4] Backend tests"
+# Samme dummy-vaerdier som CI (ci.yml backend-tests). Testene maa aldrig ramme en
+# rigtig database; uden disse fejlede 29 testfiler paa en frisk PC uden secrets
+# ("supabaseUrl is required", NDOLMERPC 7/12). Saettes kun naar de mangler.
+if (-not $env:SUPABASE_URL) { $env:SUPABASE_URL = 'https://example.supabase.co' }
+if (-not $env:SUPABASE_SERVICE_KEY) { $env:SUPABASE_SERVICE_KEY = 'test-service-key' }
 Push-Location (Join-Path $repoRoot "backend")
 try {
   # #3172: brug samme scripts/run-tests.js som `npm test`, ikke rå `node --test`

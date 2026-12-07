@@ -1,11 +1,9 @@
 // #8081 (ejervalg 16/11): rene regler for akademisiden udgave A (overblik + faner).
 //
-// Siden vises kun med kontakten academy_page_v2_8081 tændt (GET /api/feature-flags).
-// Slukket står akademisiden præcis som før. Ren .ts uden React, så node --test kan loade den.
+// Udgave A er den eneste akademiside (#9235: kontakten academy_page_v2_8081 er fjernet).
+// Ren .ts uden React, så node --test kan loade den.
 import { academyTargetSquad } from "../../lib/squadCaps.ts";
 import { isYouthSquad, type YouthSquad } from "../../lib/youthSquadPages.ts";
-
-export const ACADEMY_PAGE_V2_FLAG_KEY = "academy_page_v2_8081";
 
 export type AcademyV2Tab = "intake" | "talents" | "ledger" | "profile";
 

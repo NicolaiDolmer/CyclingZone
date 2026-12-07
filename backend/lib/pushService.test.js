@@ -7,11 +7,15 @@ import { createDecipheriv, createECDH, createHmac, createPublicKey, randomBytes,
 import { createFakeSupabase } from "./testUtils/fakeSupabase.js";
 import { RFC8291_VECTOR } from "./testUtils/rfc8291Vector.js";
 import {
+  DEADLINE_REALERT_MS,
   PUSH_CURSOR_KEY,
   PUSH_DAILY_CAP,
+  PUSH_PREFS_VERSION,
   RACE_DIGEST_SETTLE_MS,
+  buildDeadlinePayload,
   buildDigestPayload,
   buildInstantPayload,
+  deadlineTag,
   categoryForType,
   isDigestDue,
   isLastMinuteOutbid,
@@ -21,7 +25,9 @@ import {
   parseSubscription,
   planUserNotifications,
   resolveCategoryPrefs,
+  resolveQuietHours,
   runPushSweep,
+  sendTestPush,
   sanitizeCategoryPatch,
   startOfLocalDay,
 } from "./pushService.js";
@@ -163,7 +169,10 @@ test("readVapidConfig: mangler, forkert subject eller noeglepar der ikke haenger
 // ── Kategorier og praeferencer ───────────────────────────────────────────────
 
 test("kategorier: standarder efter opt-in (akademi fra), ukendte typer har ingen kategori", () => {
-  assert.deepEqual(resolveCategoryPrefs({}), { auctions: true, races: true, transfers: true, deadlines: true, academy: false });
+  // Spiller med push foer #9238 (intet v): de nye kategorier starter slukket.
+  assert.deepEqual(resolveCategoryPrefs({}), { auctions: true, watchlist: false, races: true, transfers: true, deadlines: true, academy: false, board: false });
+  // Ny abonnent (v = 2): wireframens standard, oenskeliste til, bestyrelsen fra.
+  assert.deepEqual(resolveCategoryPrefs({ v: PUSH_PREFS_VERSION }), { auctions: true, watchlist: true, races: true, transfers: true, deadlines: true, academy: false, board: false });
   assert.deepEqual(resolveCategoryPrefs({ categories: { academy: true, races: false } }).academy, true);
   assert.equal(categoryForType("salary_paid"), null);
   assert.equal(categoryForType("stage_result").key, "races");
@@ -292,6 +301,94 @@ test("overbudt giver kun push i sidste minut", () => {
     auctions: new Map([["auc-1", { calculated_end: new Date(at + 3 * 60 * MIN).toISOString() }]]),
   });
   assert.equal(plan.send.length + plan.queue.length, 0);
+});
+
+test("#8784 frister: hver type er sin egen push med eget tag; flere af samme type = én push", () => {
+  const plan = planUserNotifications({
+    notifications: [note("c1", "contract_expiring"), note("c2", "contract_expiring"), note("s1", "selection_warning")],
+    prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: 0, now: DAYTIME,
+  });
+  assert.equal(plan.send.length, 2, "kontrakter og udtagelse er to forskellige frister");
+  const byType = Object.fromEntries(plan.send.map((s) => [s.deadlineType, s]));
+  assert.deepEqual(byType.contract_expiring.notifications.map((n) => n.id), ["c1", "c2"]);
+  assert.equal(byType.contract_expiring.renotify, true);
+  assert.equal(byType.selection_warning.renotify, true);
+  assert.equal(deadlineTag("contract_expiring"), "deadline-contract_expiring");
+  assert.ok(deadlineTag("deadline_day_warning").length <= 32, "Topic-headeren maa hoejst vaere 32 tegn");
+});
+
+test("#8784 frister: samme type inden for 10 min opdateres lydloest og taeller ikke i loftet; derefter vibrerer den igen", () => {
+  const recent = new Map([["contract_expiring", DAYTIME.getTime() - 5 * MIN]]);
+  const silent = planUserNotifications({
+    notifications: [note("c2", "contract_expiring")],
+    prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: PUSH_DAILY_CAP, now: DAYTIME, deadlineLastAlertAt: recent,
+  });
+  assert.equal(silent.send.length, 1, "en lydloes opdatering gaar igennem selv ved fuldt loft");
+  assert.equal(silent.send[0].renotify, false);
+  assert.equal(silent.queue.length, 0);
+
+  const old = new Map([["contract_expiring", DAYTIME.getTime() - DEADLINE_REALERT_MS]]);
+  const again = planUserNotifications({
+    notifications: [note("c3", "contract_expiring")],
+    prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: 1, now: DAYTIME, deadlineLastAlertAt: old,
+  });
+  assert.equal(again.send[0].renotify, true, "efter 10 min maa den vibrere igen");
+
+  const capped = planUserNotifications({
+    notifications: [note("c4", "contract_expiring")],
+    prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: PUSH_DAILY_CAP, now: DAYTIME, deadlineLastAlertAt: old,
+  });
+  assert.deepEqual(capped.queue.map((q) => q.reason), ["cap"], "en ny vibration respekterer stadig loftet");
+});
+
+test("#8784 frister: stille timer gaelder ogsaa lydloese opdateringer; transfers er uaendrede", () => {
+  const night = new Date("2026-10-13T21:30:00.000Z"); // 23:30 i Koebenhavn
+  const plan = planUserNotifications({
+    notifications: [note("c2", "contract_expiring")],
+    prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: 0, now: night,
+    deadlineLastAlertAt: new Map([["contract_expiring", night.getTime() - MIN]]),
+  });
+  assert.equal(plan.send.length, 0);
+  assert.deepEqual(plan.queue.map((q) => q.reason), ["quiet"]);
+  const transfers = planUserNotifications({
+    notifications: [note("t1", "transfer_offer_received")],
+    prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: 0, now: DAYTIME,
+  });
+  assert.equal(transfers.send[0].deadlineType, undefined);
+  assert.equal(buildInstantPayload({ category: transfers.send[0].category, notifications: transfers.send[0].notifications, language: "en" }).tag, "transfers");
+});
+
+const contractNote = (id, riders) => ({
+  id, type: "contract_expiring", title: "Contract expiring", message: "m",
+  metadata: { titleCode: "notif.contractExpiring.title", titleParams: {}, messageCode: "notif.contractExpiring.squadMessage", messageParams: Array.isArray(riders) ? { contractRiders: riders.map((rider) => ({ rider, squad: "senior", value: null })), season: 5 } : { rider: riders, season: 5, squadKey: "notif.contractSquad.senior" } },
+});
+
+test("#8784 frist-tekst: én advarsel = egen tekst; flere = antal + navne paa EN og DA", () => {
+  const one = buildDeadlinePayload({ type: "contract_expiring", notifications: [contractNote("a", "Anna Berg")], language: "en" });
+  assert.equal(one.tag, "deadline-contract_expiring");
+  assert.equal(one.renotify, true);
+  assert.notEqual(one.title, "");
+
+  const three = [contractNote("a", "Anna Berg"), contractNote("b", ["Bo Dahl", "Anna Berg"]), contractNote("c", "Carl Eng")];
+  const en = buildDeadlinePayload({ type: "contract_expiring", notifications: three, language: "en", renotify: false });
+  assert.equal(en.title, "3 contracts expiring");
+  assert.equal(en.body, "Contracts for Anna Berg, Bo Dahl, and Carl Eng end soon.");
+  assert.equal(en.renotify, false);
+  const da = buildDeadlinePayload({ type: "contract_expiring", notifications: three, language: "da" });
+  assert.equal(da.title, "3 kontrakter udløber");
+  assert.equal(da.body, "Kontrakterne for Anna Berg, Bo Dahl og Carl Eng udløber snart.");
+
+  const five = [contractNote("x", ["A1", "B2", "C3", "D4", "E5"])];
+  assert.equal(buildDeadlinePayload({ type: "contract_expiring", notifications: five, language: "en" }).body, "Contracts for A1, B2, C3, and 2 more end soon.");
+
+  const races = [
+    { id: "r1", type: "selection_warning", title: "t", message: "m", metadata: { titleCode: "notif.selectionWarning.title", messageCode: "notif.selectionWarning.message", messageParams: { race: "Alpine Tour" } } },
+    { id: "r2", type: "selection_warning", title: "t", message: "m", metadata: { titleCode: "notif.selectionWarning.title", messageCode: "notif.selectionWarning.message", messageParams: { race: "Coast Classic" } } },
+  ];
+  const sel = buildDeadlinePayload({ type: "selection_warning", notifications: races, language: "en" });
+  assert.equal(sel.title, "2 races need a squad");
+  assert.equal(sel.body, "Pick your riders for Alpine Tour and Coast Classic.");
+  assert.equal(sel.tag, "deadline-selection_warning");
 });
 
 // ── Resumé ───────────────────────────────────────────────────────────────────
@@ -514,4 +611,88 @@ test("spiller uden abonnement: ingen opslag af hans profil, intet koeet", async 
   await runPushSweep({ supabase: createFakeSupabase(state), now: SWEEP_NOW, env: makeVapidEnv(), send });
   assert.equal(calls.length, 0);
   assert.equal(state.push_queue.length, 0);
+});
+
+// ── #9238 · samlet indstillingsside ──────────────────────────────────────────
+
+test("#9238 nye push-typer: oenskeliste, transfersvar og bestyrelsen har en kategori", () => {
+  assert.equal(categoryForType("watchlist_rider_auction").key, "watchlist");
+  assert.equal(categoryForType("transfer_offer_accepted").key, "transfers");
+  assert.equal(categoryForType("transfer_offer_rejected").key, "transfers");
+  assert.equal(categoryForType("board_update").key, "board");
+  assert.equal(categoryForType("board_critical").key, "board");
+  // Et gemt valg vinder altid over standarden, ogsaa for gamle spillere.
+  assert.equal(resolveCategoryPrefs({ categories: { watchlist: true } }).watchlist, true);
+  assert.equal(resolveCategoryPrefs({ v: PUSH_PREFS_VERSION, categories: { watchlist: false } }).watchlist, false);
+});
+
+test("#9238 stille timer kan slaas fra; til som standard", () => {
+  assert.equal(resolveQuietHours({}), true);
+  assert.equal(resolveQuietHours(null), true);
+  assert.equal(resolveQuietHours({ quietHours: false }), false);
+  const night = new Date("2026-10-13T21:30:00.000Z"); // 23:30 i Koebenhavn
+  const on = planUserNotifications({ notifications: [note("t1", "transfer_offer_received")], prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: 0, now: night });
+  assert.equal(on.send.length, 0);
+  assert.deepEqual(on.queue.map((q) => q.reason), ["quiet"]);
+  const off = planUserNotifications({ notifications: [note("t1", "transfer_offer_received")], prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: 0, now: night, quietHours: false });
+  assert.equal(off.send.length, 1);
+  const raceRow = { reason: "digest", category: "races", queued_at: new Date(night.getTime() - RACE_DIGEST_SETTLE_MS).toISOString() };
+  assert.equal(isDigestDue({ rows: [raceRow], now: night, timeZone: "Europe/Copenhagen", sentToday: 0 }), false);
+  assert.equal(isDigestDue({ rows: [raceRow], now: night, timeZone: "Europe/Copenhagen", sentToday: 0, quietHours: false }), true);
+});
+
+test("#9238 sweep: gammel push-spiller faar ikke oenskeliste-push uden at have valgt det; ny abonnent goer", async () => {
+  const legacy = baseState({ notifications: [freshNote("w1", "watchlist_rider_auction")] });
+  const a = sentRecorder();
+  await runPushSweep({ supabase: createFakeSupabase(legacy), now: SWEEP_NOW, env: makeVapidEnv(), send: a.send });
+  assert.equal(a.calls.length, 0);
+
+  const fresh = baseState({ user: { push_prefs: { v: PUSH_PREFS_VERSION } }, notifications: [freshNote("w1", "watchlist_rider_auction")] });
+  const b = sentRecorder();
+  await runPushSweep({ supabase: createFakeSupabase(fresh), now: SWEEP_NOW, env: makeVapidEnv(), send: b.send });
+  assert.equal(b.calls.length, 1);
+  assert.equal(b.calls[0].payload.tag, "watchlist");
+  assert.equal(b.calls[0].payload.url, "/auctions");
+});
+
+test("#9238 testbesked: kun spillerens egne enheder, taeller ikke i loftet", async () => {
+  const state = baseState();
+  const { calls, send } = sentRecorder();
+  const result = await sendTestPush({ supabase: createFakeSupabase(state), userId: "u1", env: makeVapidEnv(), send, now: SWEEP_NOW });
+  assert.equal(result.status, "sent");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].payload.tag, "test");
+  assert.equal(calls[0].payload.title, "Test from Cycling Zone");
+  assert.equal(state.push_deliveries.length, 0, "testen bogfoeres ikke som en leverance");
+  const none = await sendTestPush({ supabase: createFakeSupabase(baseState({ subs: false })), userId: "u1", env: makeVapidEnv(), send, now: SWEEP_NOW });
+  assert.equal(none.status, "no_device");
+  assert.equal((await sendTestPush({ supabase: createFakeSupabase(state), userId: "u1", env: {}, send, now: SWEEP_NOW })).status, "unavailable");
+});
+
+test("#8784 sweep: ny kontrakt-advarsel 5 min efter erstatter pushen lydloest med samlet tekst og taeller ikke i loftet", async () => {
+  const earlier = { id: "d0", user_id: "u1", category: "deadlines", notification_ids: ["old1"], sent_at: "2026-10-13T11:55:00.000Z", status: "sent" };
+  const oldNote = { ...freshNote("old1", "contract_expiring", { metadata: contractNote("old1", "Anna Berg").metadata }), created_at: "2026-10-13T11:54:00.000Z" };
+  const newNote = freshNote("n1", "contract_expiring", { metadata: contractNote("n1", "Bo Dahl").metadata });
+  const state = baseState({ deliveries: [earlier], notifications: [oldNote, newNote] });
+  const { calls, send } = sentRecorder();
+  await runPushSweep({ supabase: createFakeSupabase(state), now: SWEEP_NOW, env: makeVapidEnv(), send });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].payload.tag, "deadline-contract_expiring");
+  assert.equal(calls[0].opts.topic, "deadline-contract_expiring");
+  assert.equal(calls[0].payload.renotify, false, "inden for 10 min: ingen ny vibration");
+  assert.equal(calls[0].payload.title, "2 contracts expiring");
+  assert.equal(calls[0].payload.body, "Contracts for Anna Berg and Bo Dahl end soon.");
+  const update = state.push_deliveries.find((d) => d.id !== "d0");
+  assert.equal(update.category, "deadlines_update", "lydloese opdateringer bogfoeres uden for loftet");
+  assert.equal(state.push_queue.length, 0);
+  assert.equal(state.notifications.length, 2, "indbakken er uaendret");
+
+  // 10 min efter den vibrerende push maa samme frist vibrere igen.
+  const later = { ...earlier, sent_at: "2026-10-13T11:49:00.000Z" };
+  const next = baseState({ deliveries: [later], notifications: [oldNote, newNote] });
+  const b = sentRecorder();
+  await runPushSweep({ supabase: createFakeSupabase(next), now: SWEEP_NOW, env: makeVapidEnv(), send: b.send });
+  assert.equal(b.calls.length, 1);
+  assert.equal(b.calls[0].payload.renotify, true);
+  assert.equal(next.push_deliveries.find((d) => d.id !== "d0").category, "deadlines");
 });

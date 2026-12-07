@@ -80,7 +80,9 @@ export default function PosthogIntegration() {
       // Afvist (også midt i sessionen): ingen ren teardown (samme som
       // Clarity/GA), men opt-out stopper afsendelsen med det samme. Næste
       // page load starter slet ikke SDK'et.
-      if (startedRef.current) optOutPosthog();
+      // #9081: ogsaa foer SDK'et er startet, saa koeede events (route_not_found)
+      // fra den afviste periode kasseres. optOutPosthog er sikker uden klient.
+      optOutPosthog();
       identifiedRef.current = null;
       return;
     }

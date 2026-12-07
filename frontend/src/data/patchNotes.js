@@ -1,5 +1,126 @@
 export const PATCHES = [
 {
+  "version": "7.618",
+  "date": "2026-12-07",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "The rider card shows your scouted potential for every rider",
+        "body": "Hover a rider from another team or a free agent and the card now shows the potential your scouts have found and how many times you have scouted the rider. Riders you have not scouted stay hidden."
+      },
+      "da": {
+        "title": "Rytterkortet viser dit scoutede potentiale for alle ryttere",
+        "body": "Holder du musen over en rytter fra et andet hold eller en kontraktfri rytter, viser kortet nu det potentiale, dine spejdere har fundet, og hvor mange gange du har scoutet rytteren. Ryttere, du ikke har scoutet, forbliver skjulte."
+      },
+      "refs": [
+        7986
+      ]
+    }
+  ]
+},
+{
+  "version": "7.617",
+  "date": "2026-12-07",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Notifications",
+      "area": "interface",
+      "en": {
+        "title": "All notification settings on one page",
+        "body": "Under Profile, Notifications, one table now shows what I send and where: push or email. Your inbox still gets everything. New: push for watchlist riders at auction, replies to your transfer offers and board updates, a button that sends a test to your device, and quiet hours from 22:00 to 08:00 that you can turn off. Your existing choices are kept."
+      },
+      "da": {
+        "title": "Alle notifikationsvalg på én side",
+        "body": "Under Profil, Notifikationer viser én tabel nu, hvad jeg sender, og hvor: push eller mail. Indbakken får stadig det hele. Nyt: push om ønskelisteryttere på auktion, svar på dine transfertilbud og bestyrelsen, en knap der sender en test til din enhed, og stille timer fra 22 til 08, som du kan slå fra. Dine valg er bevaret."
+      },
+      "refs": [
+        9238,
+        8784
+      ]
+    }
+  ]
+},
+{
+  "version": "7.616",
+  "date": "2026-12-07",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Planning shows the stage terrain next to the stage, not under the climb",
+        "body": "The terrain and the finish belong to the whole stage, so they now sit in the stage line next to the distance and the climbing metres. Under the climb's name you only see the climb's own figures: length, average gradient and distance to the finish."
+      },
+      "da": {
+        "title": "Planlægning viser etapens terræn ved etapen, ikke under stigningen",
+        "body": "Terræn og afslutning hører til hele etapen, så de står nu i etapelinjen ved distancen og højdemeterne. Under stigningens navn står kun stigningens egne tal: længde, gennemsnitlig stigning og afstand til mål."
+      },
+      "refs": [
+        9245
+      ]
+    }
+  ]
+},
+{
+  "version": "7.615",
+  "date": "2026-12-07",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training lost to a cancelled race on 4 December is back",
+        "body": "On 4 December some junior races had no field and were cancelled later. Riders who were picked for them lost one training session that day. I have given that session back now, worked out with each rider's own plan and the current training model. Form, fatigue and injuries are unchanged."
+      },
+      "da": {
+        "title": "Træning tabt til et aflyst løb 4. december er givet tilbage",
+        "body": "Den 4. december havde nogle juniorløb intet felt og blev aflyst bagefter. Ryttere, der var udtaget til dem, mistede ét træningspas den dag. Det pas har jeg nu givet tilbage, regnet ud fra rytterens egen plan og den nuværende træningsmodel. Form, træthed og skader er uændret."
+      },
+      "refs": [
+        6490
+      ]
+    }
+  ]
+},
+{
+  "version": "7.614",
+  "date": "2026-12-07",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Notifications",
+      "area": "interface",
+      "en": {
+        "title": "Deadline push notifications no longer pile up",
+        "body": "You now get one push per kind of deadline, and it updates itself. Three expiring contracts show as one push: \"3 contracts expiring\" with the riders' names. A new warning within 10 minutes updates the push quietly. Selection has its own push. Your inbox is unchanged."
+      },
+      "da": {
+        "title": "Push om frister hober sig ikke længere op",
+        "body": "Du får nu én push pr. slags frist, og den opdaterer sig selv. Tre kontrakter, der udløber, står som én push: \"3 kontrakter udløber\" med rytternes navne. En ny advarsel inden for 10 minutter opdaterer pushen uden lyd. Udtagelse har sin egen push. Indbakken er uændret."
+      },
+      "refs": [
+        8784
+      ]
+    }
+  ]
+},
+{
   "version": "7.613",
   "date": "2026-12-07",
   "changes": [
@@ -2389,7 +2510,6 @@ export const PATCHES = [
       "category": "new",
       "audience": "player",
       "rollout": "switched_on",
-      "flag": "academy_page_v2_8081",
       "topic": "Academy",
       "area": "academy",
       "en": {
@@ -2649,8 +2769,7 @@ export const PATCHES = [
     {
       "category": "new",
       "audience": "player",
-      "rollout": "beta",
-      "flag": "academy_page_v2_8081",
+      "rollout": "beta_to_live",
       "topic": "Academy",
       "area": "academy",
       "en": {

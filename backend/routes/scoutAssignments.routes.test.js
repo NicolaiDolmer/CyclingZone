@@ -14,7 +14,7 @@ const apiSource = readFileSync(resolve(__dirname, "./api.js"), "utf8");
 test("GET /api/scouting/central er registreret + kræver auth + bruger getScoutState", () => {
   const idx = apiSource.indexOf('router.get("/scouting/central"');
   assert.ok(idx !== -1, "GET /scouting/central skal findes");
-  const block = apiSource.slice(idx, idx + 600);
+  const block = apiSource.slice(idx, idx + 1400); // #9160: køens try-blok står før getScoutState
   assert.match(block, /requireAuth/, "skal kræve auth");
   assert.match(block, /getScoutState\(/, "skal bruge scoutAssignmentService.getScoutState");
 });
@@ -85,4 +85,31 @@ test("GET /api/club/staff/:id/scouting-history er registreret FØR /club/staff/:
   const profileIdx = apiSource.indexOf('router.get("/club/staff/:id"');
   assert.ok(historyIdx !== -1 && profileIdx !== -1);
   assert.ok(profileIdx < historyIdx, "profil-routen skal stå før scouting-history-routen (læsevenlighed)");
+});
+
+// #9160 (Opus-dom 7/12 fund 4-6): routes rundt om køen.
+test("GET /scouting/central: en fejl i køen giver ikke 500 (try/catch + captureException)", () => {
+  const idx = apiSource.indexOf('router.get("/scouting/central"');
+  const block = apiSource.slice(idx, idx + 1400);
+  assert.match(block, /try \{\s*await promoteScoutQueue\(/, "promoteScoutQueue skal stå i sin egen try");
+  assert.match(block, /captureException\(err\)/, "kø-fejlen skal til Sentry");
+});
+
+test("POST /scouting/assignments: rytter-id valideres som uuid, og mission-kriterier renses", () => {
+  const idx = apiSource.indexOf('router.post("/scouting/assignments"');
+  const block = apiSource.slice(idx, idx + 3000);
+  assert.match(block, /isUuid\(riderId\)/, "ugyldigt rytter-id skal give 400, ikke FK-fejl");
+  assert.match(block, /sanitizeMissionCriteria\(criteria\)/, "kun kendte felter går til startMission");
+  assert.match(block, /criteria: sanitizeMissionCriteria\(req\.body\?\.criteria\)/, "kun kendte felter går i køen");
+});
+
+test("kø-routes: remove og move kræver auth, rate-limit og kontakten", () => {
+  for (const path of ["/scouting/queue/:id/remove", "/scouting/queue/:id/move"]) {
+    const idx = apiSource.indexOf(`router.post("${path}"`);
+    assert.ok(idx !== -1, `${path} skal findes`);
+    const block = apiSource.slice(idx, idx + 700);
+    assert.match(block, /requireAuth/);
+    assert.match(block, /marketWriteLimiter/);
+    assert.match(block, /isScoutQueueEnabled\(supabase\)/);
+  }
 });

@@ -1374,7 +1374,8 @@ async function runStageSchedulerCron() {
 // genopretningen sker (bag flag) i raceRunner.simulateStageByIndex's genoptagelses-
 // sti, og alt derudover er ejer-beslutning.
 async function runRaceFinalizeWatchCron() {
-  const r = await runHalfFinalizedRaceWatch({ supabase, captureExceptionFn: sentryCapture });
+  // #9248: holdte løb melder sig i ops-kanalen (Discord, pinger ejeren).
+  const r = await runHalfFinalizedRaceWatch({ supabase, captureExceptionFn: sentryCapture, getOpsWebhookFn: getOpsWebhook, sendWebhookFn: sendOpsWebhook });
   if (r.findings) {
     console.warn(`🚨 Halv-finaliserings-vagt: ${r.findings} fund (alarmeret: ${r.alerted})`);
   }

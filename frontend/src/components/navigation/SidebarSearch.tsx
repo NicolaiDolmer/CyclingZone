@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { apiFetch } from "../../lib/apiFetch.ts";
 import { authHeaders, supabase } from "../../lib/supabase";
+import { capturePosthogEvent } from "../../lib/posthogCapture.ts";
 import { SearchIcon } from "../ui/icons";
 
 type Rider = { id: string; firstname: string; lastname: string };
@@ -40,6 +41,11 @@ export default function SidebarSearch({ onNavigate, onClose }: { onNavigate: () 
       if (!riders.ok || !Array.isArray(riderResults) || teams.error) throw new Error("Search failed");
       if (current !== generation.current) return;
       setResults({ riders: riderResults, teams: teams.data ?? [] });
+      // #9081: hvad spillerne leder efter uden at finde det. Aldrig selve
+      // teksten (samme regel som table_control_used), kun laengde og flade.
+      if (riderResults.length === 0 && (teams.data ?? []).length === 0) {
+        capturePosthogEvent("search_no_results", { surface: "sidebar", term_length: term.length });
+      }
       setState("idle");
     } catch {
       if (current === generation.current) setState("error");

@@ -160,6 +160,7 @@ import { loadLeavingRiderIds8153, withoutLeavingRiders8153 } from "../lib/riderR
 import { releaseDeferContext8153, orderPendingRelease, countPendingReleasesForTeam, getPendingReleaseTradeIssue, loadPendingReleasesForTeam, countPendingReleasesForTransition, PENDING_RELEASE_FORCE_BLOCKED_ERROR, PENDING_RELEASE_SQUAD_CODE, getPendingReleaseSquadIssue, pendingReleaseSquadResponse } from "../lib/riderReleaseDefer8153.js"; // #8153
 import { countSellerAuctionOutgoing, checkAutoAcceptMutation, isAutoAcceptEnabled, getListingPriceUpdateErrorResponse, getOfferAutoAcceptIssue, registerAutoAcceptRoutes, releaseRiderUnderTeamLock } from "../lib/autoAccept2176.js"; // #2176
 import { sanitizeDmPrefs } from "../lib/discordDmPrefs.js";
+import { mergeEmailPrefs, resolveEmailPrefs, sanitizeEmailPrefs } from "../lib/emailPrefs.js";
 import { readUiPrefs, sanitizeUiPrefsPatch, writeUiPrefs } from "../lib/userUiPrefs.js"; // #7778
 import { readSeenMarkers, sanitizeSeenMarkersPatch, writeSeenMarkers } from "../lib/seenMarkers6515.js"; // #6515
 import { createSavedFiltersHandlers } from "../lib/userSavedFilters.js"; // #9116
@@ -252,6 +253,7 @@ import { meanPhysiology, BENCHMARK_FIELDS } from "../lib/physiologyBenchmark.js"
 import { SCOUTING_CONFIG, deriveScoutState, canScout, buildScoutEstimate, estimatePotentialRange } from "../lib/scouting.js";
 import { isScoutPerStaffEnabled } from "../lib/scoutPerStaffFlag.js"; // #3854
 import { getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScout, loadReportScoutsForRiders, loadScoutHistory } from "../lib/scoutAssignmentService.js";
+import { isScoutQueueEnabled, loadQueue, enqueueScoutJob, removeQueued, moveQueued, promoteScoutQueue, queueMaxFor, isUuid, sanitizeMissionCriteria } from "../lib/scoutQueue.js";
 import { recordScoutLooks, loadEstimateDevelopmentXp } from "../lib/potentialEstimateWriter.js"; // #7685, #6110 F1
 import { trainingProgressView } from "../lib/trainingProgressView.js"; // #2578 + #6110 taendingsliste pkt. 2
 import {
@@ -349,7 +351,7 @@ import { findPendingGraduation } from "../lib/academyGraduation.js";
 import { promote as promoteAcademyRider, demote as demoteAcademyRider, resolveDemoteSalary, hasCompleteContract, demoteTargetSquad, handleMoveSquadRequest } from "../lib/academyTransfer.js";
 import { countFutureRaceEntries, countOngoingRaceEntries, clearFutureRaceEntriesSafe } from "../lib/raceEntryCleanup.js";
 import { computeAcademyCurrent, computeAcademyCumulative, buildAcademySales, summarizeAcademyPnl } from "../lib/academyPnl.ts";
-import { isAcademyLedgerEnabled, loadAcademySeasonLedger } from "../lib/academyPnlLoad.ts"; // #8060
+import { loadAcademySeasonLedger } from "../lib/academyPnlLoad.ts"; // #8060
 import { buildFictionalPopulationPreview } from "../lib/fictionalPopulationPreview.js";
 import {
   getTeamAcademyCount,
@@ -2832,8 +2834,23 @@ router.get("/scouting/central", requireAuth, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   try {
     if (!(await isScoutSystemEnabled(req))) return res.status(403).json({ error: "scout_system_disabled" });
+    // #9160: en ledig spejder tager næste opgave i køen, FØR staten læses, så
+    // siden viser den startede opgave som aktiv med det samme.
+    const queueEnabled = await isScoutQueueEnabled(supabase);
+    // Opus-dom 7/12 (fund 4): en fejl i køen må aldrig vælte siden; sweepet prøver igen.
+    if (queueEnabled) {
+      try {
+        await promoteScoutQueue({ teamId: req.team.id, supabase });
+      } catch (err) {
+        console.error("[scouting/central] scout queue promotion failed:", err?.message ?? err);
+        captureException(err);
+      }
+    }
     const state = await getScoutState(req.team.id, supabase);
-    res.json({ teamId: req.team.id, ...state });
+    const [queue, queueMax] = queueEnabled
+      ? await Promise.all([loadQueue(req.team.id, supabase), queueMaxFor(req.team.id, supabase)])
+      : [[], 0];
+    res.json({ teamId: req.team.id, ...state, queueEnabled, queue, queueMax });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2853,18 +2870,62 @@ router.post("/scouting/assignments", requireAuth, marketWriteLimiter, async (req
     if (kind === "target") {
       const riderId = req.body?.riderId;
       if (!riderId) return res.status(400).json({ error: "riderId required" });
+      // Opus-dom 7/12 (fund 5): et ugyldigt id er en 400, ikke en FK-fejl (500).
+      if (!isUuid(riderId)) return res.status(400).json({ error: "invalid_rider" });
       result = await startTargetAssignment({ teamId: req.team.id, riderId, seasonId }, supabase);
     } else if (kind === "mission") {
       const criteria = req.body?.criteria;
       if (!criteria?.scope) return res.status(400).json({ error: "criteria.scope required" });
-      result = await startMission({ teamId: req.team.id, criteria, seasonId }, supabase);
+      // Opus-dom 7/12 (fund 5): kun kendte felter (scope, value, targetPool) går videre.
+      const clean = sanitizeMissionCriteria(criteria);
+      if (!clean) return res.status(400).json({ error: "invalid_criteria" });
+      result = await startMission({ teamId: req.team.id, criteria: clean, seasonId }, supabase);
     } else {
       return res.status(400).json({ error: "invalid_kind" });
     }
 
+    // #9160: alle spejdere optaget → læg opgaven i kø, hvis spilleren bad om det
+    // (body.queue) og kontakten er tændt. Betaling sker først ved start.
+    if (!result.ok && result.error === "capacity" && req.body?.queue === true && await isScoutQueueEnabled(supabase)) {
+      // Ejer 7/12: 5 i kø, 25 med Pro.
+      const queueMax = await queueMaxFor(req.team.id, supabase);
+      const queued = await enqueueScoutJob({ teamId: req.team.id, kind, riderId: req.body?.riderId ?? null, criteria: sanitizeMissionCriteria(req.body?.criteria), queueMax }, supabase);
+      if (!queued.ok) return res.status(409).json(queued);
+      return res.json({ ok: true, queued: true, item: queued.item });
+    }
     if (!result.ok) return res.status(409).json(result);
     res.json(result);
   } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/scouting/queue/:id/remove — fjern en ventende opgave (koster intet).
+router.post("/scouting/queue/:id/remove", requireAuth, marketWriteLimiter, async (req, res) => {
+  if (!req.team) return res.status(400).json({ error: "No team found" });
+  try {
+    if (!(await isScoutSystemEnabled(req))) return res.status(403).json({ error: "scout_system_disabled" });
+    if (!(await isScoutQueueEnabled(supabase))) return res.status(403).json({ error: "scout_queue_disabled" });
+    const result = await removeQueued({ teamId: req.team.id, id: req.params.id }, supabase);
+    if (!result.ok) return res.status(404).json(result);
+    res.json(result);
+  } catch (err) {
+    captureException(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/scouting/queue/:id/move — flyt en ventende opgave op/ned. Body: { dir: 'up'|'down' }.
+router.post("/scouting/queue/:id/move", requireAuth, marketWriteLimiter, async (req, res) => {
+  if (!req.team) return res.status(400).json({ error: "No team found" });
+  try {
+    if (!(await isScoutSystemEnabled(req))) return res.status(403).json({ error: "scout_system_disabled" });
+    if (!(await isScoutQueueEnabled(supabase))) return res.status(403).json({ error: "scout_queue_disabled" });
+    const result = await moveQueued({ teamId: req.team.id, id: req.params.id, dir: req.body?.dir }, supabase);
+    if (!result.ok) return res.status(result.error === "not_found" ? 404 : 400).json(result);
+    res.json(result);
+  } catch (err) {
+    captureException(err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -11288,6 +11349,36 @@ router.patch("/me/discord-dm-prefs", requireAuth, marketWriteLimiter, async (req
     .eq("id", req.user.id);
   if (error) return res.status(500).json({ error: error.message });
   res.json({ ok: true, dm_prefs: merged });
+});
+
+// #9238 · Mail-valg paa den samlede indstillingsside. Samme opt-out-semantik
+// som afmeldingslinket (lib/emailPrefs.js); "all" kan kun saettes via linket.
+router.get("/me/email-prefs", requireAuth, presencePulseLimiter, async (req, res) => {
+  const { data, error } = await supabase.from("users").select("email_prefs").eq("id", req.user.id).maybeSingle();
+  if (error) {
+    captureException(new Error(`users.email_prefs: ${error.message}`), { tags: { route: "me_email_prefs_get" } });
+    return res.status(500).json({ error: "Could not read your email choices", errorCode: "email_prefs_read_failed" });
+  }
+  res.json({ prefs: resolveEmailPrefs(data?.email_prefs) });
+});
+
+router.patch("/me/email-prefs", requireAuth, marketWriteLimiter, async (req, res) => {
+  const { prefs: patch, unknownKeys } = sanitizeEmailPrefs(req.body?.prefs);
+  if (unknownKeys.length || "all" in patch || !Object.keys(patch).length) {
+    return res.status(400).json({ error: "Invalid email choices", errorCode: "email_prefs_invalid" });
+  }
+  const { data, error: readErr } = await supabase.from("users").select("email_prefs").eq("id", req.user.id).maybeSingle();
+  if (readErr) {
+    captureException(new Error(`users.email_prefs: ${readErr.message}`), { tags: { route: "me_email_prefs_patch" } });
+    return res.status(500).json({ error: "Could not save your email choices", errorCode: "email_prefs_failed" });
+  }
+  const merged = mergeEmailPrefs(data?.email_prefs, patch);
+  const { error } = await supabase.from("users").update({ email_prefs: merged }).eq("id", req.user.id);
+  if (error) {
+    captureException(new Error(`users.email_prefs: ${error.message}`), { tags: { route: "me_email_prefs_patch" } });
+    return res.status(500).json({ error: "Could not save your email choices", errorCode: "email_prefs_failed" });
+  }
+  res.json({ ok: true, prefs: resolveEmailPrefs(merged) });
 });
 
 // #7778 · Visningsvalg gemt paa brugeren (fx "Skjul rute" paa loebssiden), saa
@@ -19733,8 +19824,8 @@ router.get("/academy/pnl", requireAuth, async (req, res) => {
     res.json({
       enabled: true,
       ...summarizeAcademyPnl({ current, driftPaid, signingFeesPaid, sales }),
-      // #8060: regnskab pr. sæson kun bag academy_page_v2_8081; slukket er svaret som før.
-      ...((await isAcademyLedgerEnabled(supabase, { isBetaTester })) ? await academyLedgerPart8060(teamId) : {}),
+      // #8060: regnskab pr. sæson (akademisidens regnskabsfane). Kontakten er fjernet (#9235).
+      ...(await academyLedgerPart8060(teamId)),
     });
   } catch (err) {
     captureException(err);
@@ -19756,7 +19847,7 @@ router.post("/academy/intake/pull", requireAuth, marketWriteLimiter, async (req,
     const pullEnabled = await isAcademyIntakePullEnabled(supabase);
     if (!pullEnabled) return res.status(409).json({ error: "intake_pull_disabled" });
 
-    const result = await pullWeeklyAcademyIntake(supabase, { teamId: req.team.id, isBetaTester });
+    const result = await pullWeeklyAcademyIntake(supabase, { teamId: req.team.id });
     if (!result.ok) return res.status(409).json({ error: result.reason });
 
     res.json(result);

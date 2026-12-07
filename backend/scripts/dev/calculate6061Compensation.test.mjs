@@ -55,6 +55,15 @@ test('unstarted saved selection retains binding; malformed snapshots reject unkn
  input.firstRuns=[{race_id:'race',entrant_snapshot:[{}]}];assert.throws(()=>buildHistoricalRaceEvidence(input),/Invalid/);
  input.firstRuns=[{race_id:'race',entrant_snapshot:['other']}];assert.equal(buildHistoricalRaceEvidence(input).boundBySlot['r:s:20'],undefined);
 });
+test('#6490 a load from another season is not evidence; a mismatch in the calculated season still stops',()=>{
+ const base={ids:['r'],raceRows:[{id:'race',season_id:'s',race_type:'single',stages_completed:1}],scheduleRows:[{race_id:'race',stage_number:1,game_day:20,scheduled_at:'2026-10-02T10:00:00Z'}],profiles:[],firstRuns:[{race_id:'race',entrant_snapshot:['r']}],results:[],through:'2026-10-02'};
+ const own={rider_id:'r',race_id:'race',stage_number:1,season_id:'s',game_day:20,tick_date:'2026-10-02'};
+ const lastSeason={rider_id:'r',race_id:'old-race',stage_number:1,season_id:'s-prev',game_day:90,tick_date:'2026-09-20'};
+ assert.throws(()=>buildHistoricalRaceEvidence({...base,loads:[own,lastSeason]}),/Canonical load\/schedule mismatch/,'without the seasons: the old behaviour');
+ const evidence=buildHistoricalRaceEvidence({...base,loads:[own,lastSeason],seasonIds:['s']});
+ assert.deepEqual(Object.keys(evidence.stageBySlot),['r:s:20']);
+ assert.throws(()=>buildHistoricalRaceEvidence({...base,loads:[{...own,game_day:21}],seasonIds:['s']}),/Canonical load\/schedule mismatch/);
+});
 
 // #6129: the writer gets per-table hashes, never raw source rows.
 const fakeHashes=(c='a')=>Object.fromEntries(SOURCE_HASH_TABLES.map(t=>[t,c.repeat(64)]));
