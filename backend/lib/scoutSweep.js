@@ -19,6 +19,7 @@
 //               idempotens er PR ASSIGNMENT (claim-first UPDATE), ikke en
 //               delt hold-dags-mutex — se scoutMissionMaturation.js.
 import { promoteAllScoutQueues } from "./scoutQueue.js";
+import { captureException } from "./sentry.js";
 import { copenhagenHour, copenhagenDateString } from "./copenhagenTime.js";
 import { completeTargetAssignment } from "./scoutTargetMaturation.js";
 import { completeDueMissionAssignments, defaultLoadCandidates } from "./scoutMissionMaturation.js";
@@ -130,6 +131,7 @@ export async function runScoutSweep({
     queueStarted = queueResult?.started ?? 0;
   } catch (err) {
     console.error("[scoutSweep] scout queue promotion failed:", err?.message ?? err);
+    captureException(err);
   }
 
   const swept = missionResult.completed + targetSwept;

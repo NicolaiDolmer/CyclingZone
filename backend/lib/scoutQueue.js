@@ -39,7 +39,7 @@ export async function isScoutQueueEnabled(supabase) {
 
 export async function loadQueue(teamId, supabase) {
   const { data, error } = await supabase
-    .from("scout_queue")
+    .from("scout_queue") // pagination-safe: højst QUEUE_MAX_PRO (25) rækker pr. hold, håndhævet i enqueueScoutJob
     .select("id, kind, rider_id, mission_criteria, position, waiting_reason, created_at")
     .eq("team_id", teamId)
     .order("position", { ascending: true });
@@ -143,9 +143,19 @@ export async function promoteScoutQueue({ teamId, supabase, now = new Date(), se
 // Sweep-stien: alle hold med noget i køen.
 export async function promoteAllScoutQueues({ supabase, now = new Date(), starters = DEFAULT_STARTERS } = {}) {
   if (!(await isScoutQueueEnabled(supabase))) return { teams: 0, started: 0 };
-  const { data, error } = await supabase.from("scout_queue").select("team_id");
-  if (error) throw new Error(`scoutQueue: could not list queued teams: ${error.message}`);
-  const teamIds = [...new Set((data ?? []).map((r) => r.team_id))];
+  // Siderne hentes i bidder af 1000 (PostgREST' loft), så ingen hold glemmes.
+  const teamIdSet = new Set();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("scout_queue")
+      .select("id, team_id")
+      .order("id", { ascending: true })
+      .range(from, from + 999);
+    if (error) throw new Error(`scoutQueue: could not list queued teams: ${error.message}`);
+    for (const r of data ?? []) teamIdSet.add(r.team_id);
+    if ((data ?? []).length < 1000) break;
+  }
+  const teamIds = [...teamIdSet];
   if (teamIds.length === 0) return { teams: 0, started: 0 };
   const seasonId = await resolveActiveSeasonId(supabase);
   let started = 0;

@@ -2896,6 +2896,7 @@ router.post("/scouting/queue/:id/remove", requireAuth, marketWriteLimiter, async
     if (!result.ok) return res.status(404).json(result);
     res.json(result);
   } catch (err) {
+    captureException(err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -2910,6 +2911,7 @@ router.post("/scouting/queue/:id/move", requireAuth, marketWriteLimiter, async (
     if (!result.ok) return res.status(result.error === "not_found" ? 404 : 400).json(result);
     res.json(result);
   } catch (err) {
+    captureException(err);
     res.status(500).json({ error: err.message });
   }
 });
