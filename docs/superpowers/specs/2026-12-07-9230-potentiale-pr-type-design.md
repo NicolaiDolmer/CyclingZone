@@ -38,9 +38,17 @@ De to modeller måler fart forskelligt (XP over karrieren mod ratingpoint over 3
   - Det sikrer, at typetallene **kun flytter sig, når det samlede tal flytter sig**. I dag driver de lidt dag for dag, fordi båndene regnes fra evnerne nu.
   - Sikkerhedsordet er det samlede tals ord. Der er ingen ekstra usikkerhed pr. type (gate H4: usikkerhed og loft forlader aldrig serveren).
   - "Ændret siden sidst" kan følge med senere via `previous_type_values`. Den er ikke med i v1, fordi siden ikke viser ændringer pr. type.
-- **Invariant P1:** `max(type_values) == value`. Det sikrer ankeret fra #9106. Der skrives en test på writeren.
+- **Invariant P1 ved skrivning:** `max(type_values) == value`. Det sikrer ankeret fra #9106. Der skrives en test på writeren.
+- **Live-gulv ved læsning (Codex P2):** det samlede tal vises i dag som `max(ratingFloor(ratingNu), value)` (`publicEstimateView`), så træning mellem to skrivninger kan løfte det viste tal uden at ændre `row.value`. Typetallene får det samme gulv pr. type ved hver læsning: vist potentiale i typen k = `max(nu_k, type_values[k])`, hvor `nu_k` er typens live-rating (§5, P3).
+  - Det bevarer P1 på det viste: rytterens samlede rating nu er højeste `nu_k`, så `max_k max(nu_k, tv_k) = max(max nu, max tv) = max(ratingNu, value)`, og det er præcis det viste samlede tal.
+  - En type kan dermed aldrig vise potentiale under sin rating nu.
+  - Testen dækker en træningsdag uden ny skrivning af skønnet: Nu stiger over det gemte tal, og det viste samlede tal skal stadig være lig med højeste viste typetal.
 - **Andres ryttere:** writeren skriver kun typetal med den viden holdet har (scout-niveau og kig, som `value`). Uscoutet eller AI-hold giver ingen typetal (`hidden` som i dag). Klienten får aldrig mere end det heltal, scouting giver.
-- **Overgang:** rækker uden `type_values` (før backfill) regnes ved læsning med `buildTypePotentials`, som i dag. Writerens eksisterende backfill-trigger fylder resten. Når alle rækker har feltet (målt), fjernes læse-fallbacken i samme PR som rydningen (refactor og dead code i samme PR).
+- **Overgang med eksplicit feltbackfill (Codex P2):** writerens `backfill`-trigger kan ikke fylde feltet. `planEstimateWrite` returnerer `keep/already_stored`, så snart der findes en gemt række, og søndag og holdskifte springer rækker over, når viden og loft er uændret.
+  - Der bygges derfor en egen idempotent kørsel `type_values_backfill_9230`. Den tager kun rækker med `type_values IS NULL`, regner typetallene med det **gemte** `value` som anker og samme viden, som writeren læser i dag (`knowledge_key` på rækken og kig fra `scout_actions`), og skriver kun `type_values`.
+  - `value`, `certainty`, `previous_*` og `changed_at` røres ikke, så backfillen ligner aldrig en ændring for spilleren.
+  - Kørslen er dry-run først, med optælling før og efter, og apply sker post-merge efter #2642.
+  - Indtil den har kørt, regnes rækker uden feltet ved læsning med `buildTypePotentials`, som i dag. Læse-fallbacken fjernes, når en optælling i prod viser 0 rækker med `type_values IS NULL` blandt synlige skøn. Det sker i samme PR som rydningen (refactor og dead code i samme PR).
 
 ### 3.3 Fravalgt: regne ved hver anmodning (status quo)
 
@@ -70,7 +78,7 @@ Trend-simuleringen fører allerede hele evne-tilstanden frem dato for dato og re
 
 | # | Regel | Hvordan |
 |---|---|---|
-| P1 | Højeste potentiale pr. type = det samlede potentiale | writer-test |
+| P1 | Højeste viste potentiale pr. type = det viste samlede potentiale | writer-test (gemt) + læse-test med live-gulv efter en træningsdag uden ny skrivning (§3.2) |
 | P2 | Forventet top i hovedet = højeste prognose pr. type | afledt + test |
 | P3 | "Nu som X" i hovedet = Nu i typen X i tabellen | begge læser `roleOutputRaw` på live-evnerne (`rider_derived_abilities`), aldrig `riders.best_role_rating` (halter efter værdikørslen) |
 | P4 | Kurvens punkt ved "Nu" = tabellens Nu | samme opskrift, ét svar |
@@ -139,7 +147,7 @@ Løbsdags-historikken bruger indekset på `rider_id` alene og filtrerer datoen b
 
 ## 9. Byggeplan (kun til orientering; hver PR som kladde og bag ny kontakt `development_tab_types_9230` seedet `off`)
 
-1. **Data:** migration (`type_values`, `types`, `curve`), writer skriver `type_values`, trend v2 skriver `types`/`curve`, invariant-tests P1/P2/P5/P7. Ingen spillertekst og ingen visning.
+1. **Data:** migration (`type_values`, `types`, `curve`), writer skriver `type_values`, feltbackfillen `type_values_backfill_9230` (dry-run, apply post-merge), trend v2 skriver `types`/`curve`, invariant-tests P1/P2/P5/P7. Ingen spillertekst og ingen visning.
 2. **Læsning:** scouting-rapport/projection svarer `types[]` med `{ key, now, potential, prognosis, progress, topSeason }` og `curve` for egne ryttere bag kontakten; andres ryttere får kun `now` + scoutet `potential`.
 3. **UI:** tabellen, minimeret visning og kurven efter hifi (ejer-billede før merge).
 4. **Oprydning:** fjern fart-typestien og læse-fallbacken, når backfill er målt komplet.
