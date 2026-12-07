@@ -43,6 +43,8 @@ function makeFake(rows = [], { failDelete = 0 } = {}) {
       delete() { op = "delete"; return q; },
       eq(k, v) { filters.push([k, v]); return q; },
       order(k) { orderKey = k; return q; },
+      range() { return q; },
+      maybeSingle() { return Promise.resolve({ data: table === "seasons" ? { id: "S1" } : null, error: null }); },
       then(res, rej) { return Promise.resolve(run()).then(res, rej); },
     };
     return q;
@@ -285,7 +287,7 @@ test("sweep: med kontakten slukket rører køen intet", async () => {
   const { promoteAllScoutQueues } = await import("./scoutQueue.js");
   const s = starters([{ ok: true }]);
   const r = await promoteAllScoutQueues({ supabase: sb, now: NOW, starters: s });
-  assert.deepEqual(r, { teams: 0, started: 0 });
+  assert.deepEqual(r, { teams: 0, started: 0, failed: 0 });
   assert.equal(s.calls.length, 0);
   assert.equal(sb.db.scout_queue.length, 1);
 });
@@ -308,4 +310,23 @@ test("promote: fejl i fuldførelsen stopper ikke køen", async () => {
   s.completeDueTargets = async () => { throw new Error("db down"); };
   const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW });
   assert.equal(r.started, 1);
+});
+
+test("sweep: ét holds fejl stopper ikke de andre holds kø (P2a)", async () => {
+  const sb = makeFake([row(1), row(2, { team_id: T2 })]);
+  sb.from = ((orig) => (t) => {
+    if (t === "app_config") {
+      const q = { select: () => q, eq: () => q, in: () => q, maybeSingle: async () => ({ data: { value: "on" }, error: null }), then: (res) => Promise.resolve({ data: [{ key: "scout_queue_9160", value: "on" }], error: null }).then(res) };
+      return q;
+    }
+    return orig(t);
+  })(sb.from);
+  const origRpc = sb.rpc;
+  sb.rpc = async (name, args) => (name === "scout_queue_try_lease" && args.p_team === T1 ? { data: null, error: { message: "boom" } } : origRpc(name, args));
+  const { promoteAllScoutQueues } = await import("./scoutQueue.js");
+  const s = starters([{ ok: true }]);
+  const r = await promoteAllScoutQueues({ supabase: sb, now: NOW, starters: s });
+  assert.deepEqual(r, { teams: 2, started: 1, failed: 1 });
+  assert.equal(s.calls.length, 1);
+  assert.equal(sb.db.scout_queue.filter((x) => x.team_id === T1).length, 1);
 });

@@ -212,7 +212,7 @@ export async function promoteScoutQueue({ teamId, supabase, now = new Date(), se
 
 // Sweep-stien: alle hold med noget i køen.
 export async function promoteAllScoutQueues({ supabase, now = new Date(), starters = DEFAULT_STARTERS } = {}) {
-  if (!(await isScoutQueueEnabled(supabase))) return { teams: 0, started: 0 };
+  if (!(await isScoutQueueEnabled(supabase))) return { teams: 0, started: 0, failed: 0 };
   // Siderne hentes i bidder af 1000 (PostgREST' loft), så ingen hold glemmes.
   const teamIdSet = new Set();
   for (let from = 0; ; from += 1000) {
@@ -226,12 +226,20 @@ export async function promoteAllScoutQueues({ supabase, now = new Date(), starte
     if ((data ?? []).length < 1000) break;
   }
   const teamIds = [...teamIdSet];
-  if (teamIds.length === 0) return { teams: 0, started: 0 };
+  if (teamIds.length === 0) return { teams: 0, started: 0, failed: 0 };
   const seasonId = await resolveActiveSeasonId(supabase);
   let started = 0;
+  let failed = 0;
   for (const teamId of teamIds) {
-    const r = await promoteScoutQueue({ teamId, supabase, now, seasonId, starters });
-    started += r.started;
+    // Én holds fejl (fx lease-RPC'en) må ikke stoppe de andre holds kø (Opus-dom runde 3, P2a).
+    try {
+      const r = await promoteScoutQueue({ teamId, supabase, now, seasonId, starters });
+      started += r.started;
+    } catch (err) {
+      failed += 1;
+      console.error(`[scoutQueue] promote failed for team ${teamId}:`, err?.message ?? err);
+      captureException(err);
+    }
   }
-  return { teams: teamIds.length, started };
+  return { teams: teamIds.length, started, failed };
 }
