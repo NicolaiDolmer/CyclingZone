@@ -126,6 +126,61 @@ test("fillMissingTeamEntries: en rytter der traenede auto-fyldes ALDRIG; holdkam
   assert.ok(teamIds.has("free"), "et ulaast hold auto-fyldes som foer");
 });
 
+// #9231 (ejer 6/12, valg A): ved en sen start springes en rytter over, hvis en af loebets
+// etapedatoer allerede er afregnet for ham (enhver status, ogsaa en senere etapes dato).
+test("fillMissingTeamEntries: en rytter med afregnet etapedato auto-fyldes ALDRIG; holdkammeraterne kan (#9231)", async () => {
+  const poolId = 100;
+  const state = buildPoolState({
+    poolId,
+    teamsInPool: [{ id: "late", base_value: 1000 }, { id: "free", base_value: 1000 }],
+  });
+  state.race_stage_schedule = [
+    { race_id: "race-late", stage_number: 1, scheduled_at: "2026-12-04T14:20:00Z" },
+    { race_id: "race-late", stage_number: 2, scheduled_at: "2026-12-05T16:20:00Z" },
+  ];
+  state.training_condition_settlements = [
+    { rider_id: "r-0", tick_date: "2026-12-04" },
+    { rider_id: "r-1", tick_date: "2026-12-05" },
+  ];
+  const rows = await fillMissingTeamEntries({
+    supabase: makeSupabase(state),
+    race: { id: "race-late", league_division_id: poolId },
+    stages: [],
+    existingEntries: [],
+    persist: false,
+    today: "2026-12-05",
+  });
+  assert.ok(!rows.some((r) => r.rider_id === "r-0"), "afregnet paa etape 1's dato: aldrig fyldt ind");
+  assert.ok(!rows.some((r) => r.rider_id === "r-1"), "afregnet paa etape 2's dato: aldrig fyldt ind");
+  const teamIds = new Set(rows.map((r) => r.team_id));
+  assert.ok(teamIds.has("late") && teamIds.has("free"), "holdene stiller stadig op med deres aabne ryttere");
+});
+
+test("fillMissingTeamEntries: et hold, der falder under gulvet efter afregnede ryttere, stiller ikke op (#9231)", async () => {
+  const poolId = 100;
+  const state = buildPoolState({ poolId, teamsInPool: [{ id: "short", base_value: 1000 }] });
+  const loadSettledRiderIds = async ({ raceId, riderIds }) => {
+    assert.equal(raceId, "race-short");
+    return new Set(riderIds.filter((id) => ["r-0", "r-1", "r-2"].includes(id)));
+  };
+  const rows = await fillMissingTeamEntries({
+    supabase: makeSupabase(state),
+    race: { id: "race-short", league_division_id: poolId },
+    stages: [], existingEntries: [], persist: false, loadSettledRiderIds, today: "2026-12-05",
+  });
+  assert.deepEqual(rows, [], "5 aabne ryttere naar ikke gulvet; feltet aflyses af gulv-reglen, ikke af datovagten");
+});
+
+test("fillMissingTeamEntries: kan afregningerne ikke laeses, fyldes intet blindt ind (#9231)", async () => {
+  const state = buildPoolState({ poolId: 100, teamsInPool: [{ id: "x", base_value: 1000 }] });
+  await assert.rejects(fillMissingTeamEntries({
+    supabase: makeSupabase(state),
+    race: { id: "race-x", league_division_id: 100 },
+    stages: [], existingEntries: [], persist: false, today: "2026-12-05",
+    loadSettledRiderIds: async () => { throw new Error("training_condition_settlements (settled-date autofill #9231): boom"); },
+  }), /settled-date autofill/);
+});
+
 test("fillMissingTeamEntries: felt-cap — pulje med >24 hold giver præcis 24 hold i feltet", async () => {
   const poolId = 100;
   // 30 hold i puljen → cap på POOL_TARGET_SIZE (24).

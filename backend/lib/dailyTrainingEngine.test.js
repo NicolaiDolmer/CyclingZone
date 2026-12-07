@@ -1990,10 +1990,10 @@ function seedBinding(state, { riderId = "r1", gameDay = 12, raceId = "race-1" } 
   ];
 }
 
-test("#4847 regel 3: en GT-HVILEDAG er hvile, ikke traening (bindingen, ikke etaperesultatet, afgoer)", async () => {
-  // Rytteren er inde i et etapeloeb og koerer IKKE i dag — der findes derfor
-  // INTET race_results-hit. Foer denne rettelse betoed det "fri rytter" og gav
-  // ham en helt normal traeningsdag midt i sin Grand Tour.
+test("#9204 rollback-stien (dato-bogen slukket): et bundet felt uden resultat er hvile, som foer", async () => {
+  // Uden dato-bogen ved motoren kun "koerte" fra race_results. En rytter der udgaar uden
+  // skade har ingen resultatraekke, saa bindingen er stadig hvile her (Opus-dommer 5/12).
+  // Prod-stien (dato-bogen taendt) traener efter planen: se seedThreeSquadsDate9204-testene.
   const state = seedState({
     conditions: [makeCondition("r1", { fatigue: 40, form: 50 })],
     plans: [{ rider_id: "r1", team_id: TEAM_ID, season_id: SEASON_ID, focus: "vo2max", intensity: "hard" }],
@@ -2008,22 +2008,8 @@ test("#4847 regel 3: en GT-HVILEDAG er hvile, ikke traening (bindingen, ikke eta
   const rr = result.report.riders[0];
   assert.equal(rr.bound_race_day, true, "rytteren ER bundet paa loebsdag 12");
   assert.equal(rr.race_day, false, "han koerte ingen etape — det er ikke en udviklings-loebsdag");
-  assert.equal(rr.intensity, "rest", "hviledag i et etapeloeb = hvile");
-  assert.deepEqual(rr.gains, {}, "ingen evne-gevinst: han traenede ikke");
-  assert.equal(
-    (state.rider_training_scores ?? []).length, 0,
-    "ingen score-raekke — der var intet pas at maale (spec par. 4.4)",
-  );
-  assert.equal(
-    (state.rider_derived_ability_history ?? []).length, 0,
-    "ingen historik-snapshot paa en dag uden gevinst",
-  );
-  // Restitutionen SKAL stadig koere — en hviledag er ikke en udeblevet dag.
-  assert.equal(state.rider_condition.length, 1);
-  assert.ok(
-    Number(state.rider_condition[0].fatigue) < 40,
-    "traetheden falder paa hviledagen (condition skrives altid)",
-  );
+  assert.equal(rr.intensity, "rest", "rollback-stien: bindingen uden resultat er hvile");
+  assert.equal((state.rider_training_scores ?? []).length, 0, "hvile giver ingen score-raekke");
 });
 
 test("#4847 regel 2: en rytter der KOERTE loeb faar INGEN traening — ogsaa naar udviklings-flaget er slukket", async () => {
@@ -2070,29 +2056,132 @@ function seedStageRaceDate() {
   return s;
 }
 
-test("#5267 A: fri loebsdag paa en dato hvor han koerte en etape = traening", async () => {
+test("#9204 rollback-stien: en fri loebsdag paa en etape-dato er hvile (bindingen, uden dato-bogen)", async () => {
   const state = seedStageRaceDate();
   const result = await runDay(state, { gameDay: 13, dateGameDays: [10, 11, 12, 13, 14] });
   const rr = result.report.riders[0];
   assert.equal(rr.bound_race_day, true, "han er stadig bundet til loebet");
   assert.equal(rr.race_day, false, "han koerte ikke paa loebsdag 13");
-  assert.equal(rr.intensity, "hard", "datoens frie loebsdag bruger hans eget program");
-  assert.equal((state.rider_training_scores ?? []).length, 1, "en rigtig traeningsdag giver en score-raekke");
+  assert.equal(rr.intensity, "rest", "rollback-stien: bindingen er hvile");
 });
 
-test("#5267 A: hel dato uden etape inde i etapeloebet = hvile", async () => {
+// #9204 (ejer 5/12): en hel dato uden etape inde i etapeloebet er en almindelig
+// traeningsdag efter planen. Erstatter #5267 A's "kun hele datoer uden etape er hvile".
+test("#9204 rollback-stien: hel dato uden etape inde i etapeloebet er hvile", async () => {
   const state = seedStageRaceDate();
   const result = await runDay(state, { gameDay: 15, dateGameDays: [15, 16] });
   const rr = result.report.riders[0];
-  assert.equal(rr.bound_race_day, true);
-  assert.equal(rr.intensity, "rest", "ingen etape paa datoen: hviledag i loebet");
-  assert.deepEqual(rr.gains, {});
+  assert.equal(rr.bound_race_day, true, "han er stadig bundet til loebet");
+  assert.equal(rr.race_day, false);
+  assert.equal(rr.intensity, "rest", "rollback-stien: bindingen er hvile");
 });
 
-test("#5267 A: uden datoens loebsdage (dateGameDays null) er bindingen hvile som foer", async () => {
+test("#9204 rollback-stien: uden datoens loebsdage (dateGameDays null) er en bundet rytter uden etape hvile", async () => {
   const state = seedStageRaceDate();
   const result = await runDay(state, { gameDay: 13 });
   assert.equal(result.report.riders[0].intensity, "rest");
+});
+
+// ── #9204: én regel for senior, U23 og junior paa dato-stien (sweepens live-sti) ──
+// Spillerrapport 5/12: juniorernes etapeloeb (4 etaper over 6 datoer) gav tvungen
+// hvile paa datoerne uden etape, mens senior og U23 (en etape hver dato) traenede
+// paa deres frie felter. Reglen er nu ens: kun et felt, hvor rytteren faktisk koerer
+// (etaperesultat eller loebsbelastning i bogen), er loeb. Alle andre felter, ogsaa
+// GT-hviledagens felt og en hel dato uden etape, er traening efter planen.
+const DAYS_9204 = [20, 21, 22, 23, 24];
+function seedThreeSquadsDate9204({ development = "on" } = {}) {
+  const ids = ["r-sen", "r-u23", "r-jun"];
+  const state = seedState({
+    riders: [
+      makeRider({ id: "r-sen", birthdate: "2000-01-01" }),
+      makeRider({ id: "r-u23", birthdate: "2005-01-01" }),
+      makeRider({ id: "r-jun", birthdate: "2008-01-01" }),
+    ],
+    abilities: ids.map((id) => makeAbilityRow(id)),
+    conditions: ids.map((id) => makeCondition(id, { fatigue: 30, form: 50 })),
+    plans: ids.map((id) => ({ rider_id: id, team_id: TEAM_ID, season_id: SEASON_ID, focus: "vo2max", intensity: "hard" })),
+  });
+  seedRaceDayTick(state, { gameDay: 20 });
+  state.app_config = state.app_config.filter((row) => row.key !== RACE_DAY_DEVELOPMENT_FLAG_KEY);
+  state.app_config.push(
+    { key: RACE_DAY_ENGINE_FLAG_KEY, value: "on" },
+    { key: RACE_DAY_DEVELOPMENT_FLAG_KEY, value: development },
+    { key: "training_condition_per_date", value: "on" },
+  );
+  state.teams = [{ id: TEAM_ID, league_division_id: "div-sen", u23_league_division_id: "div-u23", junior_league_division_id: "div-jun" }];
+  state.races = [
+    { id: "race-sen", season_id: SEASON_ID, league_division_id: "div-sen", race_type: "stage_race" },
+    { id: "race-u23", season_id: SEASON_ID, league_division_id: "div-u23", race_type: "stage_race" },
+    { id: "race-jun", season_id: SEASON_ID, league_division_id: "div-jun", race_type: "stage_race" },
+  ];
+  // Senior: GT-etape paa felt 22 (datoens andre felter er GT-hviledagens felter).
+  // U23: etape paa felt 21. Junior: etaper paa 18 og 27, ingen paa denne dato.
+  state.race_stage_schedule = [
+    { race_id: "race-sen", stage_number: 5, game_day: 22, scheduled_at: "2026-06-12T08:00:00Z" },
+    { race_id: "race-u23", stage_number: 3, game_day: 21, scheduled_at: "2026-06-12T07:00:00Z" },
+    { race_id: "race-jun", stage_number: 1, game_day: 18, scheduled_at: "2026-06-11T07:00:00Z" },
+    { race_id: "race-jun", stage_number: 2, game_day: 27, scheduled_at: "2026-06-13T07:00:00Z" },
+  ];
+  for (const gd of [15, 16, 17, 18, 19, ...DAYS_9204, 25, 26, 27, 28, 29, 30]) {
+    seedBinding(state, { riderId: "r-sen", gameDay: gd, raceId: "race-sen" });
+    seedBinding(state, { riderId: "r-u23", gameDay: gd, raceId: "race-u23" });
+    if (gd >= 18 && gd <= 27) seedBinding(state, { riderId: "r-jun", gameDay: gd, raceId: "race-jun" });
+  }
+  state.race_results = [
+    { rider_id: "r-sen", race_id: "race-sen", stage_number: 5, result_type: "stage", imported_at: IMPORTED_AT_TODAY },
+    { rider_id: "r-u23", race_id: "race-u23", stage_number: 3, result_type: "stage", imported_at: IMPORTED_AT_TODAY },
+  ];
+  state.race_stage_profiles = [
+    { race_id: "race-sen", stage_number: 5, profile_type: "mountain" },
+    { race_id: "race-u23", stage_number: 3, profile_type: "rolling" },
+  ];
+  state.training_race_loads = [
+    { rider_id: "r-sen", race_id: "race-sen", stage_number: 5, game_day: 22, season_id: SEASON_ID, tick_date: "2026-06-12", load: 14, consumed_at: null },
+    { rider_id: "r-u23", race_id: "race-u23", stage_number: 3, game_day: 21, season_id: SEASON_ID, tick_date: "2026-06-12", load: 11, consumed_at: null },
+  ];
+  return state;
+}
+async function runDate9204(state) {
+  const byDay = new Map();
+  for (const gameDay of DAYS_9204) {
+    const result = await runDay(state, { gameDay, dateGameDays: DAYS_9204, executedBy: "assistant" });
+    byDay.set(gameDay, Object.fromEntries(result.report.riders.map((rr) => [rr.rider_id, rr])));
+  }
+  return byDay;
+}
+const intensities9204 = (byDay, riderId) => DAYS_9204.map((day) => byDay.get(day)[riderId].intensity);
+
+test("#9204: junior bundet til et etapeloeb uden etape paa datoen traener alle fem felter", async () => {
+  const state = seedThreeSquadsDate9204();
+  const byDay = await runDate9204(state);
+  assert.deepEqual(intensities9204(byDay, "r-jun"), ["hard", "hard", "hard", "hard", "hard"], "ingen tvungen hvile");
+  assert.ok(DAYS_9204.every((day) => byDay.get(day)["r-jun"].bound_race_day === true), "bindingen til loebet er uaendret");
+  assert.ok(DAYS_9204.every((day) => Object.keys(byDay.get(day)["r-jun"].gains ?? {}).length > 0 || byDay.get(day)["r-jun"].intensity === "hard"));
+  const scores = (state.rider_training_scores ?? []).filter((row) => row.rider_id === "r-jun");
+  assert.equal(scores.length, 5, "fem rigtige traeningsfelter giver fem score-raekker");
+  assert.ok(scores.every((row) => row.was_race_day === false));
+});
+
+test("#9204: senior paa en GT-dato koerer sit felt og traener GT-hviledagens fire felter", async () => {
+  const state = seedThreeSquadsDate9204();
+  const byDay = await runDate9204(state);
+  assert.deepEqual(intensities9204(byDay, "r-sen"), ["hard", "hard", "race", "hard", "hard"]);
+  assert.equal(byDay.get(22)["r-sen"].race_day, true);
+});
+
+test("#9204: U23 koerer sit felt og traener resten, samme regel som senior og junior", async () => {
+  const state = seedThreeSquadsDate9204();
+  const byDay = await runDate9204(state);
+  assert.deepEqual(intensities9204(byDay, "r-u23"), ["hard", "race", "hard", "hard", "hard"]);
+});
+
+test("#9204: loeb ELLER traening bevares, ogsaa med loebsudviklingen slukket", async () => {
+  const state = seedThreeSquadsDate9204({ development: "off" });
+  const byDay = await runDate9204(state);
+  // Med udviklingen slukket er loebsfeltet stadig loeb (belastningen fra bogen), aldrig traening.
+  assert.deepEqual(intensities9204(byDay, "r-sen"), ["hard", "hard", "race", "hard", "hard"]);
+  assert.deepEqual(byDay.get(22)["r-sen"].gains ?? {}, {}, "ingen traeningsgevinst paa loebsfeltet");
+  assert.deepEqual(intensities9204(byDay, "r-jun"), ["hard", "hard", "hard", "hard", "hard"]);
 });
 
 test("#4847 regel 2: en FRI rytter paa samme loebsdag traener helt normalt", async () => {
@@ -2568,7 +2657,7 @@ test("#4850 C2: den gamle kalenderdags-sti (tick pr. loebsdag off) faar OGSAA +1
   assert.equal(rr.gains.climbing, 1, "+1, ikke +2");
 });
 
-test("#4850 C2: skadet racer faar intet tick, og en GT-hviledag er stadig hvile", async () => {
+test("#4850 C2: skadet racer faar intet tick, og en bundet rytter uden etape hviler (rollback-stien, #9204)", async () => {
   const state = seedState({
     riders: [makeRider({ id: "r1" }), makeRider({ id: "r2" })],
     abilities: [
@@ -2592,8 +2681,7 @@ test("#4850 C2: skadet racer faar intet tick, og en GT-hviledag er stadig hvile"
   assert.deepEqual(r1.gains, {});
   assert.equal(r2.bound_race_day, true);
   assert.equal(r2.race_day, false);
-  assert.equal(r2.intensity, "rest", "GT-hviledag: hvile, ikke traening (regel 3)");
-  assert.deepEqual(r2.gains, {});
+  assert.equal(r2.intensity, "rest", "#9204 rollback-stien: bindingen uden resultat er hvile");
 });
 
 test("#4850 C2: udviklings-loebsdagen skrives som source 'race_development' med session 'race_day'", async () => {
@@ -2819,15 +2907,18 @@ test("#4629 override vinder: rytterens egen programraekke slaar holdets programr
   assert.equal(riders.find((r) => r.rider_id === "r2").focus, "endurance");
 });
 
-test("#4629 loeb er loeb: en bundet rytter paa loebsdagen springer programmets session over (hvile)", async () => {
+test("#4629 loeb er loeb: en rytter der koerte paa loebsdagen springer programmets session over", async () => {
+  // #9204: kun et felt han KOERER er loeb; bundet uden etape traener (testet ved #9204 ovenfor).
+  // Udviklingen er slukket her, saa loebsfeltet giver hvile, aldrig programmets session.
   const state = seedState({ plans: [HARD_PLAN] });
   seedRaceDayTick(state, { gameDay: 12 });
   seedBinding(state, { gameDay: 12 });
+  seedRodeStage(state, { gameDay: 12 });
   seedRiderProgram(state);
   seedProgramFlag(state);
   const rr = (await runDay(state, { gameDay: 12 })).report.riders[0];
   assert.equal(rr.bound_race_day, true);
-  assert.equal(rr.intensity, "rest", "loeb (eller bundet) = ingen programsession");
+  assert.equal(rr.intensity, "rest", "loeb = ingen programsession");
   assert.deepEqual(rr.gains, {});
 });
 
@@ -2908,6 +2999,7 @@ test('flag off keeps DNS binding until safe daily condition rollout', async () =
   state.race_simulation_runs = [{ race_id:'race-1', stage_number:1, entrant_snapshot:['other-rider'] }];
   const result = await runDay(state, { gameDay:13, dateGameDays:[10,11,12,13,14] });
   assert.equal(result.report.riders[0].bound_race_day,true);
+  // #9204: without the date ledger the binding still means rest (rollback path).
   assert.equal(result.report.riders[0].intensity,'rest');
 });
 

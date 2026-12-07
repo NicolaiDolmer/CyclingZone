@@ -50,6 +50,8 @@
     "lockedInBids": "{value} CZ$ vast in biedingen"
   },
   "nextActions": {
+    "lockWarningStage": "{race}, etappe {stage}: geen opgeslagen plan en geen kopman. Gaat op slot over {minutes, plural, one {# minuut} other {# minuten}}",
+    "lockWarningOneDay": "{race}: geen opgeslagen plan en geen kopman. Gaat op slot over {minutes, plural, one {# minuut} other {# minuten}}",
     "title": "Volgende stap",
     "loading": "Kijken wat er van je nodig is…",
     "allClear": "Je bent helemaal bij. Op dit moment vraagt niets om actie van jou.",

@@ -53,6 +53,10 @@ export function useTraining() {
   // Feltet `effortLevels` mangler indtil API'et sender det; saa er det false = som i dag.
   const [effortLevels, setEffortLevels] = useState(false);
   const [loading, setLoading] = useState(true);
+  // Spor 9 (5/12): true when the first read failed and nothing has loaded yet. Without it a
+  // failed read left `enabled` false, and the page said training was paused (wrong info).
+  const [loadError, setLoadError] = useState(false);
+  const hasLoaded = useRef(false);
   const [savingIds, setSavingIds] = useState(() => new Set());
   const [pendingChoices, setPendingChoices] = useState(() => new Map());
   const [planWrites] = useState(() => new TrainingPlanWrites());
@@ -72,7 +76,10 @@ export function useTraining() {
       // overskrive den viste state; "limited"/"unauthorized" beholder den bare.
       const res = await apiFetch(`${API}/api/training/me`, { headers });
       if (res.limited || res.unauthorized) return;
+      if (!res.ok && !hasLoaded.current) setLoadError(true);
       if (res.ok && read === readGeneration.current) {
+        hasLoaded.current = true;
+        setLoadError(false);
         const data = res.data;
         if (planWrites.acceptsRead(revision)) {
           setSlots(data.slots ?? null);
@@ -111,6 +118,7 @@ export function useTraining() {
       }
     } catch {
       /* netværk — behold tidligere state */
+      if (!hasLoaded.current) setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -334,7 +342,7 @@ export function useTraining() {
 
   return {
     slots, plans, teamId, enabled, todayRun, condition, progress, capped, xpBar, trainability, smartDefaultFocus, trainingScore,
-    weekPlan, savingWeekPlan, loading, savingIds, pendingChoices, running, bulkApplying,
+    weekPlan, savingWeekPlan, loading, loadError, savingIds, pendingChoices, running, bulkApplying,
     riderWeekPlans, savingRiderWeekPlanId, racingToday, dayClose, mobileTable, decisionCard, fatigueDays70, dailyReceiptEnabled, effortLevels,
     setPlan, setPlanBulk, clearPlan, planFor, runToday, refresh, setWeekPlan, clearWeekPlan,
     setRiderWeekPlan, clearRiderWeekPlan,

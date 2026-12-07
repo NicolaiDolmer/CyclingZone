@@ -582,6 +582,30 @@ test('#8022 an early empty stage read aborts pending profile enrichment', async 
 });
 
 
+// #8022 mount budget: DashboardPage releases its first layout after 1500 ms
+// (setTimeout in its mount effect) even when optional presence is still pending.
+// The tests below hold that timer and fire it themselves, so the budget expires
+// only when the test says so. Wall-clock bounds ("still hidden 700 ms after the
+// request", "visible 2,5 s after goto") measured the runner: the optional requests
+// start 0,5-1,5 s after the timer on a loaded CI runner (they wait for the viewer
+// and the copy), and the suite went red on unchanged dashboard code (5/12).
+const BUDGET_MS = 1500;
+async function holdMountBudget(page: import('@playwright/test').Page) {
+  await page.addInitScript((budget) => {
+    const held: (() => void)[] = [];
+    Reflect.set(window, '__mountBudgetHeld', held);
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+      if (ms === budget && typeof fn === 'function') { held.push(() => (fn as (...a: unknown[]) => void)(...args)); return 0; }
+      return real(fn, ms, ...args);
+    }) as typeof window.setTimeout;
+  }, BUDGET_MS);
+  return {
+    seen: () => page.evaluate(() => (Reflect.get(window, '__mountBudgetHeld') as unknown[]).length),
+    expire: () => page.evaluate(() => { for (const fire of Reflect.get(window, '__mountBudgetHeld') as (() => void)[]) fire(); }),
+  };
+}
+
 for (const module of ['signup', 'onboarding', 'discord']) {
   test(`#8022 initial layout includes resolved ${module} presence within the mount budget`, async ({ page }) => {
     let release!: () => void;
@@ -597,13 +621,27 @@ for (const module of ['signup', 'onboarding', 'discord']) {
         : module === 'discord' ? { discord_id: null }
           : { completed_count: 0, total_count: 4, steps: [] });
     });
+    // What the DOM holds the moment the heading first appears: the presence must be in that first layout.
+    await page.addInitScript((mod) => {
+      new MutationObserver(() => {
+        if (Reflect.get(window, '__firstLayoutHasPresence') !== undefined) return;
+        if (![...document.querySelectorAll('h1,h2,h3')].some(el => el.textContent === 'E2E Racing')) return;
+        Reflect.set(window, '__firstLayoutHasPresence', mod === 'signup' ? !!document.querySelector('[data-testid="season-signup-card"]')
+          : mod === 'discord' ? !!document.querySelector('a[href="/profile?tab=notifications#discord"]')
+            : /Kom i gang.*0\/4/.test(document.body.textContent ?? ''));
+      }).observe(document, { childList: true, subtree: true });
+    }, module);
+    const budget = await holdMountBudget(page);
     await page.goto('/dashboard');
     try {
       await expect.poll(() => held).toBe(true);
-      await page.waitForTimeout(700);
+      await expect.poll(budget.seen).toBeGreaterThan(0);
+      // The budget has not run out and the presence answer is pending: the page waits.
+      await page.waitForTimeout(500);
       await expect(page.getByRole('heading', { name: 'E2E Racing', exact: true })).not.toBeVisible();
       release();
       await expect(page.getByRole('heading', { name: 'E2E Racing', exact: true })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => Reflect.get(window, '__firstLayoutHasPresence'))).toBe(true);
       if (module === 'signup') await expect(page.getByTestId('season-signup-card')).toBeVisible();
       if (module === 'onboarding') await expect(page.getByText(/Kom i gang.*0\/4/)).toBeVisible();
       if (module === 'discord') await expect(page.locator('a[href="/profile?tab=notifications#discord"]')).toBeVisible();
@@ -613,20 +651,34 @@ for (const module of ['signup', 'onboarding', 'discord']) {
 
 test('#8022 optional presence cannot extend the total mount budget or suppress late valid signup', async ({ page }) => {
   let release!: () => void;
+  let held = false;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/api/season/signup-status', async route => {
+    held = true;
     await gate;
     await json(route, { enabled: true, eligible: true, parked: false, signed_up: false, next_season_number: 4 });
   });
+  const budget = await holdMountBudget(page);
   await page.goto('/dashboard');
   try {
     const heading = page.getByRole('heading', { name: 'E2E Racing', exact: true });
-    // Sample throughout the same deadline, including after Playwright's last default poll.
-    await expect.poll(() => heading.isVisible(), { timeout: 2500, intervals: [75] }).toBe(true);
+    await expect.poll(() => held).toBe(true);
+    await expect.poll(budget.seen).toBeGreaterThan(0);
+    await page.waitForTimeout(500);
+    await expect(heading).not.toBeVisible();
+    // The budget runs out while signup is still pending: the page shows without it.
+    await budget.expire();
+    await expect(heading).toBeVisible();
     await expect(page.getByTestId('season-signup-card')).toHaveCount(0);
     release();
     await expect(page.getByTestId('season-signup-card')).toBeVisible();
   } finally { release(); }
+});
+
+test('#8022 the mount budget is 1500 ms', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../../src/pages/DashboardPage.jsx', import.meta.url), 'utf8');
+  expect(src).toContain(`setTimeout(() => setInitialWaitExpired(true), ${BUDGET_MS})`);
 });
 
 

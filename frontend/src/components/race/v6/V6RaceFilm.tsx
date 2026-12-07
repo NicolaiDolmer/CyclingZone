@@ -28,6 +28,7 @@ import { useStoryText } from "../stagePageV2/storyText.ts";
 import { Button, Section, SectionHeader, SkeletonLines } from "../stagePageV2/ui.ts";
 import V6Route from "./V6Route.tsx";
 import V6StoryExtras, { type V6FilmPosition } from "./V6StoryExtras.tsx"; // #8383
+import { v6FilmStartKm, v6ResultsSeen } from "./v6StoryExtrasModel.ts"; // #8383
 import { useSpoilerStory } from "../../spoiler/spoilerStoryContext.ts"; // #7859
 import { SpoilerFinaleAhead, SpoilerStoryResultsNote } from "../../spoiler/SpoilerShield.tsx"; // #7859
 import { filmAtFinish } from "../../spoiler/spoilerShieldModel.ts"; // #7859
@@ -135,10 +136,12 @@ function V6RaceFilmLoaded({ raceId, stageNumber, isStageRace, profile, results, 
   }
   // #8383: mellemtider, referat-afsnittet, tabt tid, vejret og Din dag-sætningen under filmen.
   const extras = (film: V6FilmPosition) => <V6StoryExtras {...film} raceId={raceId} story={story} cast={cast} narrative={narrative} profile={profile} results={results} stageNumber={stageNumber} isStageRace={isStageRace} myTeamId={myTeamId} dnfRows={dnfRows} />;
-  return <FilmBody key={`${raceId}-${stageNumber}`} story={story} profile={profile} cast={cast} narrative={narrative} timelineVersion={ran?.timeline_version ?? null} ownRiders={ownRiders} onShowResults={onShowResults} extras={extras} />;
+  return <FilmBody key={`${raceId}-${stageNumber}`} resultsSeen={v6ResultsSeen(raceId, stageNumber)} story={story} profile={profile} cast={cast} narrative={narrative} timelineVersion={ran?.timeline_version ?? null} ownRiders={ownRiders} onShowResults={onShowResults} extras={extras} />;
 }
 
-function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders, onShowResults, extras }: {
+function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders, onShowResults, extras, resultsSeen = false }: {
+  /** #8383: etapens resultat er allerede set i fanen, så filmen åbner i mål. */
+  resultsSeen?: boolean;
   story: NonNullable<ReturnType<typeof asStory>>;
   profile: StageProfile | null;
   cast: ReturnType<typeof castFrom>;
@@ -170,8 +173,11 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
   const chapters = useMemo(() => v6FilmChapters({ distanceKm: D, climbs, sprints: profile?.sprints ?? [], lines: storyLines }), [D, climbs, profile, storyLines]);
   const frames = useMemo(() => wholeStageFrames(story), [story]);
 
-  // F6: filmen starter ved start, så intet er afsløret, før man selv spiller den.
-  const [km, setKm] = useState(0);
+  // #7859: spoiler-skjoldet (læst her, så filmens startpunkt kan respektere det).
+  const spoiler = useSpoilerStory();
+  // F6: filmen starter ved start, så intet er afsløret, før man selv spiller den. #8383: er
+  // resultatet allerede set i fanen (og skjoldet slukket), åbner den i mål med alt under sig.
+  const [km, setKm] = useState(() => v6FilmStartKm({ distanceKm: D, spoilerActive: spoiler.active, resultsSeen }));
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
     if (!playing) return undefined;
@@ -189,7 +195,6 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
   // #7859: med spoiler-skjoldet åbner filmen etapen, når den er spillet (eller trukket) i mål,
   // samme regel som den hidtidige film. Filmen starter altid ved start, så referatet allerede
   // stopper ved positionen; vinderen står først, når filmen er i mål.
-  const spoiler = useSpoilerStory();
   // #8343: mellemtiderne er linjer i det ene referat. Med skjoldet står de ikke (som før): de følger
   // filmen, og målet er ikke en af dem, så de åbnes, når filmen er i mål.
   const splitLines = useMemo(() => (timeTrial || spoiler.active ? [] : v6SplitLines(story, cast.mine)), [timeTrial, spoiler.active, story, cast.mine]);

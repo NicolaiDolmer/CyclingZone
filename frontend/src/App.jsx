@@ -374,12 +374,12 @@ export default function App({ initialSession = undefined }) {
             <Route path="standings" element={<I18nReadyGate ns="standings"><RankingsHubPage /></I18nReadyGate>} />
             {/* #5848: aarsmoedet bor INDE i Layout (sidebaren bliver); Layout.jsx goer
                 ruten full-bleed, saa spec §4.7's navy-baand stadig spaender bredden. */}
-            <Route path="board/meeting" element={<I18nReadyGate ns="board"><I18nReadyGate ns="backendMessages"><AnnualMeetingRoute /></I18nReadyGate></I18nReadyGate>} />
-            <Route path="board" element={<I18nReadyGate ns="board"><I18nReadyGate ns="backendMessages"><BoardroomRoute LegacyBoardPage={BoardPage} /></I18nReadyGate></I18nReadyGate>} />
+            <Route path="board/meeting" element={<I18nReadyGate ns={["board", "backendMessages"]}><AnnualMeetingRoute /></I18nReadyGate>} />
+            <Route path="board" element={<I18nReadyGate ns={["board", "backendMessages"]}><BoardroomRoute LegacyBoardPage={BoardPage} /></I18nReadyGate>} />
             {/* #4265: sponsorerne har egen side under Klubhus — forhandlingen er
                 flyttet af Board-fladen (BOARD_RULES.md §5). */}
             <Route path="sponsors" element={<I18nReadyGate ns="sponsor"><SponsorsPage /></I18nReadyGate>} />
-            <Route path="notifications" element={<I18nReadyGate ns="notifications"><I18nReadyGate ns="backendMessages"><NotificationsPage /></I18nReadyGate></I18nReadyGate>} />
+            <Route path="notifications" element={<I18nReadyGate ns={["notifications", "backendMessages"]}><NotificationsPage /></I18nReadyGate>} />
             {/* #3199: forum (opslag + tråd-detalje). */}
             <Route path="forum" element={<I18nReadyGate ns="forum"><ForumPage /></I18nReadyGate>} />
             <Route path="forum/:postId" element={<I18nReadyGate ns="forum"><ForumPostPage /></I18nReadyGate>} />

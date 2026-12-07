@@ -11,6 +11,10 @@ export interface YouthRaceRow {
   stages: number | null;
   stages_completed: number | null;
   status: string | null;
+  // #9205: sat naar loebet blev aflyst uden felt ved foerste start (efter migrationen).
+  cancelled_at?: string | null;
+  // #9231: 'no_field' (#9205) eller 'missed_date' (kunne ikke koeres paa sin dato).
+  cancel_reason?: string | null;
 }
 
 export interface YouthScheduleRow {
@@ -36,6 +40,10 @@ export interface YouthRaceItem {
   endsAt: string | null;
   riders: number;
   selection: YouthSelectionState;
+  /** #9205: aflyst uden felt ved foerste start; aldrig koert. */
+  cancelled: boolean;
+  /** #9231: grunden til aflysningen, saa teksten altid er sand. */
+  cancelReason: string | null;
 }
 
 function selectionState(entries: YouthEntryRow[]): YouthSelectionState {
@@ -75,6 +83,8 @@ export function buildYouthRaceItems(
       endsAt: times[times.length - 1] ?? null,
       riders: own.length,
       selection: selectionState(own),
+      cancelled: Boolean(r.cancelled_at),
+      cancelReason: r.cancelled_at ? (r.cancel_reason ?? null) : null,
     };
   });
 

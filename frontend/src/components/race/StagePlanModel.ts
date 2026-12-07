@@ -1003,3 +1003,15 @@ function stagePlanRecapFromEvents(legs: readonly StagePlanLeg[], events: readonl
   };
   return legs.map((leg, i) => withHunt(leg, recapItem(leg, i)));
 }
+
+/**
+ * #8458 (ejer 19/11): "Kør roligt i mål" er til hjælpere og udbrudsryttere, når deres arbejde er
+ * gjort. Har spilleren selv givet den til kaptajnen eller co-kaptajnen, vises én advarende linje
+ * (ingen blokering). Den automatiske sidste del "når han er sat" (`from: { at: "dropped" }`) er
+ * ikke en fejl og tæller ikke.
+ */
+const RIDE_IN_WARNING_ROLES: ReadonlySet<StagePlanRole> = new Set<StagePlanRole>(["captain", "co_captain"]);
+export function rideInWarning(legs: readonly StagePlanLeg[] | null | undefined, role: unknown): boolean {
+  if (!Array.isArray(legs) || !RIDE_IN_WARNING_ROLES.has(planRole(role))) return false;
+  return legs.some((leg) => leg?.task === "ride_in" && leg.from?.at !== "dropped");
+}

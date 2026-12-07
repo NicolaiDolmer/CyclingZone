@@ -3,7 +3,8 @@ import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { fetchActiveOpsNotices, pickNoticeCopy, pickSeasonChangeNotice } from "../lib/opsNotices.js";
 import { formatDate } from "../lib/intl.js";
-import { Card, ExchangeIcon, TagIcon, CheckIcon, FlagIcon, BikeIcon, BriefcaseIcon, ChevronRightIcon } from "./ui";
+import { Card, ExchangeIcon, TagIcon, CheckIcon, FlagIcon, BikeIcon, BriefcaseIcon, ChevronRightIcon, AlertTriangleIcon } from "./ui";
+import { minutesToLock } from "../lib/lockWarning7866.ts"; // #7866
 import ReservedBody from "./ui/ReservedBody.tsx";
 
 /**
@@ -18,17 +19,29 @@ import ReservedBody from "./ui/ReservedBody.tsx";
  * Økonomisk risiko og Deadline Day har egne dedikerede bannere på Dashboard og
  * gentages bevidst ikke her.
  *
- * @param {{ counts: { transfer_offers: number, swap_offers: number, total: number } }} pending
- * @param {number} urgentAuctionCount
- * @param {boolean} loading
- * @param {object|null} squadSelectionMissingRace — #2288 D1: næste udtagelige løb
- *   uden en manuel holdudtagelse endnu, eller null hvis intet mangler.
- * @param {boolean} notTrainedToday — #2288 D2: dagens trænings-tick ikke kørt endnu.
- * @param {boolean} boardPlanMissing — #2288 D3: ingen forhandlet bestyrelsesplan endnu.
+ * Props:
+ * - pending: ventende bud og byttetilbud.
+ * - squadSelectionMissingRace: #2288 D1, næste udtagelige løb uden en manuel holdudtagelse endnu, eller null.
+ * - notTrainedToday: #2288 D2, dagens trænings-tick er ikke kørt endnu.
+ * - boardPlanMissing: #2288 D3, ingen forhandlet bestyrelsesplan endnu.
+ * - lockWarnings: #7866, dagens etaper, der låser inden for 30 min og står "Ikke gemt" (useLockWarnings7866).
+ * - nowMs: #7866, til minutterne til låsning (gives altid sammen med lockWarnings).
+ *
+ * @param {{
+ *   pending: { counts: { transfer_offers: number, swap_offers: number, total: number } },
+ *   urgentAuctionCount?: number,
+ *   loading?: boolean,
+ *   squadSelectionMissingRace?: { id?: string, name?: string } | null,
+ *   notTrainedToday?: boolean,
+ *   boardPlanMissing?: boolean,
+ *   lockWarnings?: Array<{ raceId: string, raceName: string, stageNumber: number | null, isStageRace: boolean, locksAtMs: number }>,
+ *   nowMs?: number,
+ * }} props
  */
 export default function NextActionsCard({
   pending, urgentAuctionCount = 0, loading = false,
   squadSelectionMissingRace = null, notTrainedToday = false, boardPlanMissing = false,
+  lockWarnings = [], nowMs = 0,
 }) {
   const { t, i18n } = useTranslation("dashboard");
   const [hasLoaded, setHasLoaded] = useState(!loading);
@@ -50,6 +63,15 @@ export default function NextActionsCard({
   // #2288 D — mest presserende øverst: holdudtagelse (deadline-følsomt) → ikke
   // trænet i dag (dagligt vindue) → bestyrelsesplan (langsigtet, ingen deadline).
   const items = [];
+  // #7866 (ejer 5/12): en etape, der låser om højst 30 min uden gemt plan og uden kaptajn, står øverst.
+  for (const w of lockWarnings)
+    items.push({
+      key: `lock-${w.raceId}-${w.stageNumber ?? 1}`, Icon: AlertTriangleIcon, warn: true,
+      label: t(w.isStageRace ? "nextActions.lockWarningStage" : "nextActions.lockWarningOneDay", {
+        race: w.raceName, stage: w.stageNumber, minutes: minutesToLock(w.locksAtMs, nowMs),
+      }),
+      to: `/races/${w.raceId}?${w.isStageRace && w.stageNumber ? `stage=${w.stageNumber}&` : ""}tab=tactics`,
+    });
   if (squadSelectionMissingRace)
     items.push({
       key: "squadSelection", Icon: FlagIcon,
@@ -105,7 +127,7 @@ export default function NextActionsCard({
                 to={item.to}
                 className="flex items-center gap-3 px-3 py-2 rounded-cz bg-cz-subtle border border-cz-border
                   hover:bg-cz-accent/10 hover:border-cz-accent/30 transition-colors group">
-                <item.Icon size={16} className="shrink-0 text-cz-2" />
+                <item.Icon size={16} className={`shrink-0 ${item.warn ? "text-cz-warning-t" : "text-cz-2"}`} />
                 <span className="text-cz-1 text-sm flex-1">{item.label}</span>
                 <ChevronRightIcon size={13} className="text-cz-3 group-hover:text-cz-accent-t transition-colors shrink-0" aria-hidden="true" />
               </Link>

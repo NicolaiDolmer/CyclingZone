@@ -304,7 +304,7 @@ export function ChampionJerseyMark({ titles }: { titles: readonly ChampionTitleR
         // Rækker i tabeller er ofte klikbare: et tryk på trøjen viser tooltippen
         // og må ikke åbne rytteren.
         onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
-        className="inline-flex items-center justify-center rounded-cz p-0.5 -m-0.5 focus-visible:outline-2 focus-visible:outline-cz-accent"
+        className="relative inline-flex items-center justify-center rounded-cz p-0.5 -my-0.5 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-2 focus-visible:outline-cz-accent"
       >
         <JerseyIcon row={top} size={16} />
       </button>

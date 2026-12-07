@@ -717,6 +717,14 @@
       "title": "Your team did not start",
       "message": "Your team did not start {race}: fewer than {min} fit riders at the start."
     },
+    "raceCancelledNoField": {
+      "title": "Race cancelled",
+      "message": "{race} was cancelled: no team was able to start. Your riders train as normal instead."
+    },
+    "raceCancelledMissedDate": {
+      "title": "Race cancelled",
+      "message": "{race} was cancelled: it could not be ridden on its date. Your riders train as normal instead."
+    },
     "autoBidStopped": {
       "title": "Your auto-bid has stopped",
       "message": "Your auto-bid on {riderName} stopped because of insufficient balance. Make sure you have funds in your account to bid again."

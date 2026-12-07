@@ -144,6 +144,7 @@ function makeSupabase(state, { failUpsert = null, enforceDayInvariant = false, b
       or() { return api; },
       is(col, val) { q.filters.push(["is", col, val]); return api; },
       gte(col, val) { q.filters.push(["gte", col, val]); return api; },
+      gt(col, val) { q.filters.push(["gt", col, val]); return api; },
       lte(col, val) { q.filters.push(["lte", col, val]); return api; },
       not(col, op, val) { q.filters.push(["not", col, val]); return api; },
       range() { return api; }, // mock ignorer paginering (test-data < 1000 rækker)
@@ -224,6 +225,7 @@ function makeSupabase(state, { failUpsert = null, enforceDayInvariant = false, b
           if (op === "neq") rows = rows.filter((r) => r[col] !== val);
           if (op === "in") rows = rows.filter((r) => val.includes(r[col]));
           if (op === "gte") rows = rows.filter((r) => r[col] != null && r[col] >= val);
+          if (op === "gt") rows = rows.filter((r) => r[col] != null && r[col] > val);
           if (op === "lte") rows = rows.filter((r) => r[col] != null && r[col] <= val);
           if (op === "not") rows = rows.filter((r) => (r[col] ?? null) !== val);
           if (op === "is") rows = rows.filter((r) => (r[col] ?? null) === val);
@@ -3121,4 +3123,46 @@ test("#7339 (Codex): et senere løb der kun kan bruge nogle ryttere får netop d
   for (const p of out.B) assert.ok(!excluded.has(p.rider_id));
   const aIds = new Set(out.A.map((p) => p.rider_id));
   for (const p of out.B) assert.ok(!aIds.has(p.rider_id), "ingen dobbeltbooking");
+});
+
+// #9231 (dirigent 6/12): en rytter hvis dag paa en af loebets datoer allerede er afregnet,
+// sattes aldrig ind af sweepen. Andre datoer og andre ryttere er uaendrede. Kun et forsinket
+// loeb kan ramme reglen; afsluttede og kommende loeb faar ingen afregningslaesning (dommer H1).
+test("runRaceEntryGenerator: en rytter med afregnet dato udtages ALDRIG til et loeb paa datoen (#9231)", async () => {
+  const state = emptyState();
+  const seasonId = "season1";
+  state.races = [
+    { id: "A", season_id: seasonId, race_class: "Class2", league_division_id: 1, stages_completed: 0, status: "scheduled" },
+    { id: "C", season_id: seasonId, race_class: "Class2", league_division_id: 1, stages_completed: 0, status: "scheduled" },
+    { id: "D", season_id: seasonId, race_class: "Class2", league_division_id: 1, stages_completed: 0, status: "completed" },
+  ];
+  state.race_stage_schedule = [
+    { race_id: "A", stage_number: 1, scheduled_at: "2026-10-01T13:00:00Z", game_day: 33 },
+    { race_id: "C", stage_number: 1, scheduled_at: "2026-10-03T13:00:00Z", game_day: 39 },
+    { race_id: "D", stage_number: 1, scheduled_at: "2026-09-30T13:00:00Z", game_day: 30 },
+  ];
+  state.race_stage_profiles = ["A", "C", "D"].map((race_id) => ({ race_id, ...flatProfile(1) }));
+  state.teams = [{ id: "t1", is_test_account: false, is_frozen: false, league_division_id: 1 }];
+  seedTeamRiders(state, "t1", 10);
+  const closed = ["t1-r0", "t1-r1", "t1-r2"];
+  // Datoen 1/10 er afregnet kl. 02 den 2/10; loeb A er forsinket og fyldes stadig.
+  state.training_condition_settlements = closed.map((rider_id) => ({ rider_id, season_id: seasonId, tick_date: "2026-10-01", status: "complete" }));
+
+  const supabase = makeSupabase(state);
+  const askedDates = [];
+  const from = supabase.from.bind(supabase);
+  supabase.from = (table) => {
+    const api = from(table);
+    if (table !== "training_condition_settlements") return api;
+    const eq = api.eq.bind(api);
+    api.eq = (col, val) => { if (col === "tick_date") askedDates.push(val); return eq(col, val); };
+    return api;
+  };
+  await runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: new Date("2026-10-02T06:00:00Z") });
+
+  const ids = (raceId) => state.race_entries.filter((e) => e.race_id === raceId && e.team_id === "t1").map((e) => e.rider_id);
+  assert.ok(ids("A").length > 0, "loebet udtages med ryttere med aaben dato");
+  assert.ok(!closed.some((id) => ids("A").includes(id)), "ingen rytter med afregnet dato saettes ind");
+  assert.ok(ids("C").length > 0, "et kommende loeb udtages som foer");
+  assert.deepEqual(askedDates, ["2026-10-01"], "kun det forsinkede loebs dato laeses, ikke det afsluttede eller det kommende");
 });

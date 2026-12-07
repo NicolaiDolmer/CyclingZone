@@ -1,5 +1,7 @@
 {
   "title": "Daily training",
+  "pageLoadError": "Training could not load",
+  "pageLoadErrorBody": "Nothing was changed. Your training plans are safe.",
   "trainToday": "Train today",
   "runDayNow": "Run today's training now",
   "dayClose": {
@@ -88,7 +90,7 @@
     "recovery": "active recovery today",
     "reason": "Fatigue {fatigue} with a hard day planned. Injury risk is raised.",
     "use": "Use",
-    "useAria": "Set {name} to active recovery",
+    "useAria": "Use: active recovery for {name}",
     "useAll": "Use all {n} suggestions",
     "none": "No rider needs a change today.",
     "failed": "Could not save. Try again.",

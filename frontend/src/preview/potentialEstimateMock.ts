@@ -1,7 +1,7 @@
 // #7686 · Preview af Udvikling 2.0 tal + ord, uden at backendens trin 4 skal være
-// tændt. ?potentialEstimate=on slår visningen til (huskes i localStorage, samme
-// mønster som ?youthSquads), =off slår den fra. Standard er off, så Playwright-
-// fixtures og snapshots er uændrede. ?potentialState=unsure|fair|sure|learning|unscouted
+// tændt. Visningen er on i browseren som i prod (spor 9, 5/12); ?potentialEstimate=off
+// slår den fra (huskes i localStorage). Uden browser (Node: Playwright-fixtures og
+// enhedstests) er den off, så fixtures og snapshots er uændrede. ?potentialState=unsure|fair|sure|learning|unscouted
 // viser den tilstand på alle ryttere, =mix går tilbage til blandingen.
 //
 // Svarene følger kontrakten: tændt = `potentialView`, og lo/hi/prog/ceil/loft og
@@ -26,7 +26,7 @@ export function previewPotentialEstimateEnabled(): boolean {
     const param = new URLSearchParams(window.location.search).get("potentialEstimate");
     if (param === "on") localStorage.setItem(KEY, "1");
     if (param === "off") localStorage.setItem(KEY, "0");
-    return localStorage.getItem(KEY) === "1";
+    return localStorage.getItem(KEY) !== "0"; // on som i prod; ?potentialEstimate=off slukker
   } catch {
     return false;
   }

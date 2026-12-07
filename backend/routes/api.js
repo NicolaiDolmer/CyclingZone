@@ -283,6 +283,7 @@ import { loadDayCloseSpans } from "../lib/trainingDayCloseTrigger.js"; // #4847:
 import { createTrainNowRouter } from "./trainNow.js"; // #4847
 import { createTrainNowPlanLock } from "../lib/trainNow.js"; // #4847
 import { loadRaceTrainNowLock, loadTrainNowLocksForRaces, raceStageDates } from "../lib/trainNowLock.js"; // #4847/#6139
+import { loadRaceSettledRiderIds } from "../lib/raceSettledDate9231.js"; // #9231
 import { isTeamSquadTrainOnly, TRAIN_ONLY_SELECTION_ERROR } from "../lib/youthRaceOptOut.ts"; // #5944
 import { createYouthRaceOptOutRouter } from "./youthRaceOptOut.js"; // #5944
 import { isTrainingTickPerRaceDayEnabled } from "../lib/trainingTickRaceDayFlag.js";
@@ -5326,10 +5327,18 @@ router.get("/races/calendar", requireAuth, cached({
     // ventede før på raceIds (og sendte dem som id-liste); joinet gør det unødvendigt.
     const [racesRes, teamEntryRows, teamWithdrawnRaceIds, ownPoolId] = await Promise.all([
       // #5517: seniorkalenderen — ungdomsløb holdes ude (squads.withSeniorSquadScope).
-      withSeniorSquadScope((senior) => senior(supabase
-        .from("races")
-        .select("id, name, race_type, race_class, stages, status, stages_completed, league_division_id, game_day_start"))
-        .eq("season_id", season.id)),
+      // #9205: cancelled_at viser aflyste løb. Deploy-vinduet før auto-migrate (#2642):
+      // mangler kolonnen, hentes løbene uden den (ingen løb er aflyst endnu).
+      (async () => {
+        const load = (cols) => withSeniorSquadScope((senior) => senior(supabase
+          .from("races")
+          .select(cols))
+          .eq("season_id", season.id));
+        const base = "id, name, race_type, race_class, stages, status, stages_completed, league_division_id, game_day_start";
+        const res = await load(`${base}, cancelled_at`);
+        if (res.error && String(res.error.message || "").includes("cancelled_at")) return load(base);
+        return res;
+      })(),
       fetchTeamSeasonRaceEntries(supabase, req.team?.id, season.id),
       // #6514: afmeldte løb (entries bevares ved afmelding) må ikke ligne en udtagelse i kalenderkortet.
       // Fejl-blød: en fejl her maa ikke vaelte hele kalenderen (feltet bruges kun af kalenderkortet).
@@ -6581,7 +6590,9 @@ router.post("/races/:raceId/selection/auto", requireAuth, marketWriteLimiter, as
       return res.status(409).json({ error: "selection_train_now_locked" });
     }
     const autoLeaving8153 = await loadLeavingRiderIds8153(supabase); // #8153: bestilt frigivelse -> ikke til senere loeb
-    const teamRiderIds = (teamRiders || []).map((r) => r.id).filter((id) => !autoLock.riderIds.has(id) && !autoLeaving8153.has(id));
+    // #9231 (ejer 6/12): autofyld kan kun hente ryttere med aaben dato paa alle loebets etapedatoer.
+    const autoSettled9231 = await loadRaceSettledRiderIds({ supabase, raceId: race.id, riderIds: (teamRiders || []).map((r) => r.id) });
+    const teamRiderIds = (teamRiders || []).map((r) => r.id).filter((id) => !autoLock.riderIds.has(id) && !autoLeaving8153.has(id) && !autoSettled9231.has(id));
     if (!teamRiderIds.length) return res.status(409).json({ error: "selection_no_eligible_riders" });
 
     const abilityCols = ["rider_id", ...RACE_SIM_ABILITY_KEYS].join(", ");
@@ -7231,9 +7242,13 @@ router.post("/races/distribution/regenerate", requireAuth, marketWriteLimiter, a
 
     const { byRace: fatByRace } = await fatigueByRiderForRaces({ supabase, conditions, abilityByRider: abById, teamId: req.team.id, // #7801
       races: target.map((r) => ({ id: r.id, stages: stagesByRace.get(r.id) })) });
+    // #9231 (dirigent 6/12): en rytter afregnet paa en af loebets datoer kan ikke udtages.
+    const regenSettled = new Map(await Promise.all(target.map(async (r) => [r.id,
+      await loadRaceSettledRiderIds({ supabase, raceId: r.id, riderIds: riders.map((x) => x.rider_id) })])));
     const assignRaces = target.map((r) => ({
       race_id: r.id, window: bindingWindowByRace.get(r.id), stages: stagesByRace.get(r.id) || [],
-      sizeRule: selectionSizeForRace(r), excludedRiderIds: regenLocks.get(r.id)?.riderIds, // #6139
+      sizeRule: selectionSizeForRace(r), // #6139 + #9231
+      excludedRiderIds: new Set([...(regenLocks.get(r.id)?.riderIds ?? []), ...(regenSettled.get(r.id) ?? [])]),
       fatigueByRider: fatByRace?.get(r.id), // #7801
     }));
     // #6132: kanoniske brugte dage (også hos et tidligere hold) og andre holds entries.
@@ -9224,35 +9239,14 @@ router.get("/transfers/my-offers", requireAuth, async (req, res) => {
       .not("seller_archived_at", "is", null)
       .order("seller_archived_at", { ascending: false }),
   ]);
-  // Compute seller_squad_critical for each offer
-  const allSent = [...(sentRes.data || []), ...(archivedSentRes.data || [])];
-  const sentSellerIds = allSent.map(o => o.seller?.id).filter(Boolean);
-  const uniqueTeamIds = [...new Set([req.team.id, ...sentSellerIds])];
-
-  // pagination-safe: uniqueTeamIds = this manager's own team + the distinct
-  // sellers they've personally sent offers to — self-bounded by one user's
-  // own activity (riders max 38/team, would need 27+ distinct sellers to
-  // approach the cap; #3331 audit).
-  const [{ data: squadRiders }, { data: squadTeams }] = await Promise.all([
-    supabase.from("riders").select("team_id").in("team_id", uniqueTeamIds),
-    supabase.from("teams").select("id, division").in("id", uniqueTeamIds),
-  ]);
-  // Roster-floor fjernet 2026-06-05: min=0 → seller_squad_critical-flaget fyrer aldrig.
-  const SQUAD_MINS = { 1: 0, 2: 0, 3: 0 };
-  const teamDiv = Object.fromEntries((squadTeams || []).map(t => [t.id, t.division]));
-  const riderCounts = {};
-  for (const r of (squadRiders || [])) riderCounts[r.team_id] = (riderCounts[r.team_id] || 0) + 1;
-  const squadCritical = (teamId) => {
-    const min = SQUAD_MINS[teamDiv[teamId]];
-    // min=0 (roster-floor fjernet) → hastebudsignalet fyrer aldrig.
-    return min > 0 && (riderCounts[teamId] || 0) <= min;
-  };
-
+  // #8927: "Sælger under minimum"-mærket (seller_squad_critical) er fjernet. Roster-
+  // gulvet blev sat til 0 den 5/6, så mærket kunne aldrig vises, men optællingen af
+  // alle sælgeres ryttere ramte PostgREST-loftet på 1.000 rækker (CYCLINGZONE-BN).
   const offerGroups = {
-    sent: (sentRes.data || []).map(o => ({ ...o, seller_squad_critical: squadCritical(o.seller?.id) })),
-    received: (receivedRes.data || []).map(o => ({ ...o, seller_squad_critical: squadCritical(req.team.id) })),
-    archivedSent: (archivedSentRes.data || []).map(o => ({ ...o, seller_squad_critical: squadCritical(o.seller?.id) })),
-    archivedReceived: (archivedReceivedRes.data || []).map(o => ({ ...o, seller_squad_critical: squadCritical(req.team.id) })),
+    sent: sentRes.data || [],
+    received: receivedRes.data || [],
+    archivedSent: archivedSentRes.data || [],
+    archivedReceived: archivedReceivedRes.data || [],
   };
   res.set("Cache-Control", "private, no-store");
   res.vary("Authorization");

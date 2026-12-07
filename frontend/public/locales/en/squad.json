@@ -118,7 +118,9 @@
     "status": {
       "open": "Selection open",
       "live": "Racing",
-      "completed": "Finished"
+      "completed": "Finished",
+      "cancelled": "Cancelled: no field at the start",
+      "cancelledMissedDate": "Cancelled: could not be ridden on its date"
     },
     "team": {
       "none": "Not picked",

@@ -47,7 +47,7 @@ export default function YouthRacesTab({ squad, tab, trainOnly = false }: { squad
   const rows = tab === "calendar" ? calendar : results;
   if (rows.length === 0) return <div data-testid="youth-races-empty"><YouthRacesEmptyState squad={squad} tab={tab} /></div>;
 
-  const hrefFor = (r: YouthRaceItem) => `/races/${r.id}?tab=${tab === "calendar" ? "team" : "results"}`;
+  const hrefFor = (r: YouthRaceItem) => (r.cancelled ? `/races/${r.id}` : `/races/${r.id}?tab=${tab === "calendar" ? "team" : "results"}`);
 
   const isTraining = (r: YouthRaceItem) => youthIsTraining(r, trainOnly);
 
@@ -83,6 +83,7 @@ export default function YouthRacesTab({ squad, tab, trainOnly = false }: { squad
   };
 
   const statusText = (r: YouthRaceItem) => {
+    if (r.cancelled) return t(r.cancelReason === "missed_date" ? "youthRaces.status.cancelledMissedDate" : "youthRaces.status.cancelled"); // #9205 / #9231
     if (r.status === "completed") return t("youthRaces.status.completed");
     if (!youthSelectionOpen(r)) return t("youthRaces.status.live");
     return t("youthRaces.status.open");
@@ -121,7 +122,10 @@ export default function YouthRacesTab({ squad, tab, trainOnly = false }: { squad
           onClick={(e) => e.stopPropagation()}
           data-testid={`youth-race-action-${r.id}`}
         >
-          {tab === "results"
+          {/* #9205: et aflyst løb har ingen resultater; knappen åbner løbssiden, der siger det. */}
+          {r.cancelled
+            ? t("youthRaces.action.view")
+            : tab === "results"
             ? t("youthRaces.action.results")
             : youthSelectionOpen(r) && !isTraining(r)
               ? t(r.selection === "none" ? "youthRaces.action.pick" : "youthRaces.action.edit")

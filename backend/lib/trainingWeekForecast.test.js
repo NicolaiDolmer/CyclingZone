@@ -60,8 +60,8 @@ test("UGE-5: en dato, hvor aksen ikke giver 5 loebsdage, er null (ingen gaet ud 
 
 const GD = [20, 21, 22, 23, 24];
 function fields({ entryDays, schedule, exits = new Map(), riderIds = ["r1"] }) {
-  const { plannedStages, boundRiderIdsByGameDay } = forecastBindingsFromEntryDays({ entryDays, schedule, profiles: [], exits });
-  return weekDateRiderFields({ gameDays: GD, riderIds, plannedStages, boundRiderIdsByGameDay });
+  const { plannedStages } = forecastBindingsFromEntryDays({ entryDays, schedule, profiles: [], exits });
+  return weekDateRiderFields({ gameDays: GD, riderIds, plannedStages });
 }
 
 test("UGE-2: GT-dato med etaper paa LD2+LD4 giver to loebsfelter; resten er planens pas", () => {
@@ -70,9 +70,9 @@ test("UGE-2: GT-dato med etaper paa LD2+LD4 giver to loebsfelter; resten er plan
   assert.deepEqual(fields({ entryDays, schedule }).r1, { raceSlots: [1, 3], restSlots: [] });
 });
 
-test("UGE-2: bundet hel dato uden etape (GT-hviledag) er H x5, aldrig traening", () => {
+test("#9204: bundet hel dato uden etape (GT-hviledag, udstrakt ungdomsloeb) er planens pas x5", () => {
   const entryDays = GD.map((g) => ({ rider_id: "r1", race_id: "gt", game_day: g }));
-  assert.deepEqual(fields({ entryDays, schedule: [] }).r1, { raceSlots: [], restSlots: [0, 1, 2, 3, 4] });
+  assert.deepEqual(fields({ entryDays, schedule: [] }).r1, { raceSlots: [], restSlots: [] });
 });
 
 test("UGE-3: dagen efter udgang af loebet er der hverken loebs- eller hvilefelter", () => {
@@ -149,9 +149,9 @@ test("route: kontakten off giver { available:false, reason:'disabled' } og samme
 
 // ── Fable-dom 22/11, fund 1, 2 og 5 ──────────────────────────────────────────
 test("fund 1: skadet rytter er hvile paa loebsdage t.o.m. skadens slut-loebsdag; etape vinder over skade", () => {
-  const { plannedStages, boundRiderIdsByGameDay } = forecastBindingsFromEntryDays({ entryDays: [], schedule: [], profiles: [], exits: new Map() });
+  const { plannedStages } = forecastBindingsFromEntryDays({ entryDays: [], schedule: [], profiles: [], exits: new Map() });
   const injuredOn = (id, gd) => id === "r1" && gd <= 22;
-  const out = weekDateRiderFields({ gameDays: GD, riderIds: ["r1", "r2"], plannedStages, boundRiderIdsByGameDay, injuredOn });
+  const out = weekDateRiderFields({ gameDays: GD, riderIds: ["r1", "r2"], plannedStages, injuredOn });
   assert.deepEqual(out.r1, { raceSlots: [], restSlots: [0, 1, 2] });
   assert.deepEqual(out.r2, { raceSlots: [], restSlots: [] });
   const withStage = forecastBindingsFromEntryDays({ entryDays: [{ rider_id: "r1", race_id: "one", game_day: 21 }], schedule: [st("one", 21)], profiles: [], exits: new Map() });
@@ -186,7 +186,7 @@ function routedSupabase(handler) {
   };
 }
 
-test("rotation week continues the daily forecast, pauses for races and rest, and releases a known non-starter", async () => {
+test("rotation week continues the daily forecast, pauses for races, runs on a bound date without a stage (#9204), and releases a known non-starter", async () => {
   const date = "2026-11-23";
   const rotation = {
     v: 1, rev: 1, anchor: { rev: 1, index: 6 },
@@ -231,11 +231,12 @@ test("rotation week continues the daily forecast, pauses for races and rest, and
   const numbers = (rider) => rider.rotationSlots.map((slot) => slot?.index ?? null);
   assert.equal(week.days[0].today, today);
   assert.deepEqual(numbers(today.riders.r1), [6, null, 7, 8, null]);
-  assert.deepEqual(numbers(week.days[1].riders.r1), [null, null, null, null, null]);
-  assert.deepEqual(numbers(week.days[2].riders.r1), [9, 0, null, 1, 2]);
-  assert.deepEqual(numbers(week.days[6].riders.r1), [8, 9, 0, 1, 2]);
-  assert.equal(week.days[6].riders.r1.nextRotationIndex, 3);
-  assert.equal(week.days[7].riders.r1.rotationSlots[0].index, 3);
+  // #9204: r1 is bound to the Tour on date 1 without a stage, so his rotation runs like r2's.
+  assert.deepEqual(numbers(week.days[1].riders.r1), [9, 0, 1, 2, 3]);
+  assert.deepEqual(numbers(week.days[2].riders.r1), [4, 5, null, 6, 7]);
+  assert.deepEqual(numbers(week.days[6].riders.r1), [3, 4, 5, 6, 7]);
+  assert.equal(week.days[6].riders.r1.nextRotationIndex, 8);
+  assert.equal(week.days[7].riders.r1.rotationSlots[0].index, 8);
   assert.deepEqual(numbers(week.days[1].riders.r2), [9, 0, 1, 2, 3]);
   assert.deepEqual(week.days[2].riders.r2.raceSlots, []);
 });

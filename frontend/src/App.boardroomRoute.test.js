@@ -11,7 +11,8 @@ test("#4557 /board-routen er en tynd flag-wrapper (BoardroomRoute), ikke direkte
   assert.match(source, /const BoardroomRoute = lazy\(\(\) => import\("\.\/pages\/boardroom\/BoardroomRoute"\)\);/);
   assert.match(
     source,
-    /<Route path="board" element=\{<I18nReadyGate ns="board"><I18nReadyGate ns="backendMessages"><BoardroomRoute LegacyBoardPage=\{BoardPage\} \/><\/I18nReadyGate><\/I18nReadyGate>\} \/>/,
+    // #9181: begge namespaces i én gate, så de hentes samtidig (ikke indlejret).
+    /<Route path="board" element=\{<I18nReadyGate ns=\{\["board", "backendMessages"\]\}><BoardroomRoute LegacyBoardPage=\{BoardPage\} \/><\/I18nReadyGate>\} \/>/,
   );
 });
 

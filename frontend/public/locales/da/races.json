@@ -127,6 +127,7 @@
     "luxuryHelperPlan": "Ingen gemt plan. Som luksushjælper kører han forslaget.",
     "luxuryHelperPlanLocked": "Ingen gemt plan. Som luksushjælper kørte han forslaget.",
     "noFit": "Planen passer ikke længere til hans rolle. Vælg en ny.",
+    "rideInCaptainWarning": "Han kører roligt i finalen og kan miste tid i klassementet.",
     "colPlan": "Plan for etape {number}",
     "colPlanRaceDay": "Plan for løbet",
     "change": "Ændr",
@@ -1142,6 +1143,7 @@
       "selection_withdrawn_locked": "Du trak holdet ud af løbet. Feltet er låst efter første etape.",
       "selection_withdrawn": "Du er afmeldt dette løb, så der kan ikke gemmes en trup til det.",
       "selection_train_now_locked": "Ryttere der trænede i dag kan ikke sættes ind i eller tages ud af dagens løb.",
+      "selection_rider_date_settled": "Ryttere, der allerede har trænet på løbets dato, kan ikke sættes ind i løbet.",
       "selection_youth_squad_train_only": "Truppen er sat til Kun træning. Skift den til Kør løb på trup-siden for at tilmelde den.",
       "selection_duplicate_race": "Kunne ikke gemme: samme løb var med to gange. Prøv igen.",
       "selection_bulk_too_large": "Du kan højst gemme {max} ændrede løb ad gangen. Gem nogle nu, og resten bagefter.",
@@ -1630,6 +1632,10 @@
       "nextStage": "Næste etape"
     },
     "backToLibrary": "Løbsbibliotek",
+    "cancelledTitle": "Løb aflyst",
+    "cancelledBody": "Intet hold kunne stille til start, så løbet blev ikke kørt. Ingen resultater, point eller præmiepenge. Ryttere, der skulle have kørt, trænede som normalt i stedet.",
+    "cancelledBodyMissedDate": "Løbet kunne ikke køres på sin dato og blev derfor aflyst. Ingen resultater, point eller præmiepenge. Ryttere, der skulle have kørt, trænede som normalt i stedet.",
+    "cancelledStatus": "Aflyst",
     "back": "Tilbage",
     "raceDnaLabel": "Dette løb:",
     "terrainDna": {
