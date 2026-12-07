@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS public.scout_queue (
   rider_id uuid NULL REFERENCES public.riders(id) ON DELETE CASCADE,
   mission_criteria jsonb NULL,
   position integer NOT NULL,
-  -- 'funds' når den forreste opgave venter på penge (ejer-valg A: køen venter).
+  -- 'funds' når holdet mangler penge til opgaven; den bliver stående, og næste opgave startes (ejer 7/12).
   waiting_reason text NULL CHECK (waiting_reason IS NULL OR waiting_reason IN ('funds')),
   created_at timestamptz NOT NULL DEFAULT now(),
   CHECK ((kind = 'target' AND rider_id IS NOT NULL) OR (kind = 'mission' AND mission_criteria IS NOT NULL))

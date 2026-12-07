@@ -2,13 +2,13 @@
 // den opgave man har lavet"; 6/12: "Kø systemet til talentspejderen skal laves
 // færdigt").
 //
-// Regler (ejer-spørgsmål 7/12 via dirigenten; antagelse = anbefalingen A, indtil
-// ejeren svarer andet):
-//   - Rejsepengene trækkes, når opgaven STARTER. At fjerne en opgave fra køen
-//     koster intet.
-//   - Køen rummer højst QUEUE_MAX opgaver pr. hold.
-//   - Mangler der penge, når den forreste opgave skal starte, venter køen og
-//     markerer opgaven ("funds"). Den startes ved næste forsøg, når der er penge.
+// Regler (ejer-svar 7/12 via dirigenten):
+//   - Rejsepengene trækkes, når opgaven STARTER. At lægge i kø og fjerne er gratis.
+//   - Køen rummer 5 opgaver, 25 med Pro (entitlement.isPro). Mister holdet Pro,
+//     bliver opgaverne stående; der kan bare ikke lægges nye i, før der er plads.
+//   - Mangler holdet penge til en opgave, bliver den stående ("funds", vises som
+//     "Waiting for money"), og den næste opgave, holdet HAR penge til, starter i
+//     stedet. Køen blokerer ikke.
 //
 // Start går ALTID gennem startMission/startTargetAssignment, så kapacitet pr.
 // spejder (#3854), den låste guard, disponibel saldo (#6237) og betaling er
@@ -18,9 +18,17 @@
 
 import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
 import { startMission, startTargetAssignment, VALID_MISSION_TARGET_POOLS } from "./scoutAssignmentService.js";
+import { isPro } from "./entitlement.js";
 
 export const SCOUT_QUEUE_FLAG_KEY = "scout_queue_9160";
-export const QUEUE_MAX = 10;
+export const QUEUE_MAX_FREE = 5;
+export const QUEUE_MAX_PRO = 25;
+
+export async function queueMaxFor(teamId, supabase, { isProFn = isPro } = {}) {
+  return (await isProFn(supabase, teamId)) ? QUEUE_MAX_PRO : QUEUE_MAX_FREE;
+}
+
+const DEFAULT_STARTERS = { startTargetAssignment, startMission };
 
 // Fejl der betyder "kan ikke starte NU, men måske senere": køen venter.
 const WAIT_ERRORS = new Set(["insufficient_funds", "insufficient_available_balance"]);
@@ -40,7 +48,7 @@ export async function loadQueue(teamId, supabase) {
 }
 
 // Læg en opgave bagerst i køen. Returnerer { ok, item } eller { ok:false, error }.
-export async function enqueueScoutJob({ teamId, kind, riderId = null, criteria = null }, supabase) {
+export async function enqueueScoutJob({ teamId, kind, riderId = null, criteria = null, queueMax = QUEUE_MAX_FREE }, supabase) {
   if (kind !== "target" && kind !== "mission") return { ok: false, error: "invalid_kind" };
   if (kind === "target" && !riderId) return { ok: false, error: "invalid_kind" };
   let missionCriteria = null;
@@ -50,7 +58,7 @@ export async function enqueueScoutJob({ teamId, kind, riderId = null, criteria =
     missionCriteria = { ...criteria, targetPool };
   }
   const queue = await loadQueue(teamId, supabase);
-  if (queue.length >= QUEUE_MAX) return { ok: false, error: "queue_full" };
+  if (queue.length >= queueMax) return { ok: false, error: "queue_full", queueMax };
   if (kind === "target" && queue.some((q) => q.kind === "target" && q.rider_id === riderId)) {
     return { ok: false, error: "already_queued" };
   }
@@ -98,38 +106,36 @@ async function resolveActiveSeasonId(supabase) {
   return data?.id ?? null;
 }
 
-// Start forreste opgaver, så længe en spejder er ledig. Returnerer antal startede.
+// Start opgaver i køens rækkefølge, så længe en spejder er ledig. En opgave,
+// holdet mangler penge til, bliver stående (markeret "funds"), og de næste
+// prøves. Returnerer antal startede.
 // Kaldes ved visning af /scouting og af scout-sweepet (hvert 5. minut).
-const DEFAULT_STARTERS = { startTargetAssignment, startMission };
-
 export async function promoteScoutQueue({ teamId, supabase, now = new Date(), seasonId: givenSeasonId, starters = DEFAULT_STARTERS } = {}) {
-  let queue = await loadQueue(teamId, supabase);
+  const queue = await loadQueue(teamId, supabase);
   if (queue.length === 0) return { started: 0 };
   const seasonId = givenSeasonId ?? await resolveActiveSeasonId(supabase);
   if (!seasonId) return { started: 0 };
   let started = 0;
-  // Højst én runde pr. kø-element: hver iteration enten starter, fjerner eller stopper.
-  for (let guard = 0; guard < QUEUE_MAX + 1 && queue.length > 0; guard += 1) {
-    const head = queue[0];
-    const result = head.kind === "target"
-      ? await starters.startTargetAssignment({ teamId, riderId: head.rider_id, seasonId }, supabase, now)
-      : await starters.startMission({ teamId, criteria: head.mission_criteria, seasonId }, supabase, now);
+  // Hver opgave prøves højst én gang pr. kørsel.
+  for (const item of queue) {
+    const result = item.kind === "target"
+      ? await starters.startTargetAssignment({ teamId, riderId: item.rider_id, seasonId }, supabase, now)
+      : await starters.startMission({ teamId, criteria: item.mission_criteria, seasonId }, supabase, now);
     if (result.ok) {
-      await removeQueued({ teamId, id: head.id }, supabase);
+      await removeQueued({ teamId, id: item.id }, supabase);
       started += 1;
     } else if (result.error === "capacity") {
-      break;
+      break; // ingen ledig spejder: resten venter
     } else if (WAIT_ERRORS.has(result.error)) {
-      if (head.waiting_reason !== "funds") {
-        const { error } = await supabase.from("scout_queue").update({ waiting_reason: "funds" }).eq("id", head.id).eq("team_id", teamId);
-        if (error) throw new Error(`scoutQueue: could not mark ${head.id} waiting: ${error.message}`);
+      if (item.waiting_reason !== "funds") {
+        const { error } = await supabase.from("scout_queue").update({ waiting_reason: "funds" }).eq("id", item.id).eq("team_id", teamId);
+        if (error) throw new Error(`scoutQueue: could not mark ${item.id} waiting: ${error.message}`);
       }
-      break;
+      // Bliver stående; den næste opgave prøves.
     } else {
       // Opgaven kan aldrig starte (fx rytteren er allerede fuldt scoutet): fjern den.
-      await removeQueued({ teamId, id: head.id }, supabase);
+      await removeQueued({ teamId, id: item.id }, supabase);
     }
-    queue = queue.slice(1);
   }
   return { started };
 }

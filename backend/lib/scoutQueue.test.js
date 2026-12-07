@@ -1,7 +1,7 @@
 // #9160 · Kø til talentspejdere: ren logik mod en lille in-memory-fake.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { enqueueScoutJob, removeQueued, moveQueued, promoteScoutQueue, loadQueue, QUEUE_MAX } from "./scoutQueue.js";
+import { enqueueScoutJob, removeQueued, moveQueued, promoteScoutQueue, loadQueue, queueMaxFor, QUEUE_MAX_FREE, QUEUE_MAX_PRO } from "./scoutQueue.js";
 
 // Minimal kædebar fake for scout_queue (select/insert/update/delete + eq/order/single).
 function makeFake(rows = []) {
@@ -56,11 +56,17 @@ test("enqueue: lægger bagerst og afviser dubletter af samme rytter", async () =
   assert.deepEqual(dup, { ok: false, error: "already_queued" });
 });
 
-test("enqueue: højst QUEUE_MAX pr. hold; andre holds kø tæller ikke", async () => {
-  const rows = Array.from({ length: QUEUE_MAX }, (_, i) => ({ id: `x${i}`, team_id: "t1", kind: "mission", rider_id: null, mission_criteria: MISSION, position: i + 1 }));
+test("enqueue: højst 5 uden Pro; andre holds kø tæller ikke", async () => {
+  const rows = Array.from({ length: QUEUE_MAX_FREE }, (_, i) => ({ id: `x${i}`, team_id: "t1", kind: "mission", rider_id: null, mission_criteria: MISSION, position: i + 1 }));
   const sb = makeFake(rows);
-  assert.deepEqual(await enqueueScoutJob({ teamId: "t1", kind: "mission", criteria: MISSION }, sb), { ok: false, error: "queue_full" });
+  assert.deepEqual(await enqueueScoutJob({ teamId: "t1", kind: "mission", criteria: MISSION }, sb), { ok: false, error: "queue_full", queueMax: QUEUE_MAX_FREE });
+  assert.equal((await enqueueScoutJob({ teamId: "t1", kind: "mission", criteria: MISSION, queueMax: QUEUE_MAX_PRO }, sb)).ok, true);
   assert.equal((await enqueueScoutJob({ teamId: "t2", kind: "mission", criteria: MISSION }, sb)).ok, true);
+});
+
+test("queueMaxFor: 25 med Pro, ellers 5", async () => {
+  assert.equal(await queueMaxFor("t1", null, { isProFn: async () => true }), QUEUE_MAX_PRO);
+  assert.equal(await queueMaxFor("t1", null, { isProFn: async () => false }), QUEUE_MAX_FREE);
 });
 
 test("enqueue: ugyldig mission eller target uden rytter afvises", async () => {
@@ -111,17 +117,18 @@ test("promote: starter forreste opgaver, til spejderne er optaget", async () => 
   assert.deepEqual((await loadQueue("t1", sb)).map((q) => q.id), ["c"]);
 });
 
-test("promote: mangler penge → forreste venter (markeret), intet springes over", async () => {
+test("promote: mangler penge → opgaven bliver stående (markeret), og den næste starter", async () => {
   const sb = makeFake([
     { id: "a", team_id: "t1", kind: "mission", rider_id: null, mission_criteria: MISSION, position: 1 },
     { id: "b", team_id: "t1", kind: "target", rider_id: "r2", mission_criteria: null, position: 2 },
+    { id: "c", team_id: "t1", kind: "target", rider_id: "r3", mission_criteria: null, position: 3 },
   ]);
-  const s = starters([{ ok: false, error: "insufficient_available_balance" }]);
+  const s = starters([{ ok: false, error: "insufficient_available_balance" }, { ok: true }, { ok: false, error: "capacity" }]);
   const r = await promoteScoutQueue({ teamId: "t1", supabase: sb, seasonId: "s1", starters: s });
-  assert.equal(r.started, 0);
-  assert.equal(s.calls.length, 1);
+  assert.equal(r.started, 1);
+  assert.deepEqual(s.calls.map((c) => c.kind), ["mission", "target", "target"]);
   const queue = await loadQueue("t1", sb);
-  assert.deepEqual(queue.map((q) => [q.id, q.waiting_reason]), [["a", "funds"], ["b", null]]);
+  assert.deepEqual(queue.map((q) => [q.id, q.waiting_reason]), [["a", "funds"], ["c", null]]);
 });
 
 test("promote: en opgave der aldrig kan starte fjernes, og køen går videre", async () => {
