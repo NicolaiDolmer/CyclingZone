@@ -162,7 +162,7 @@ function seedQueueOnce() {
     { id: "scout-queue-2", kind: "target", rider_id: "scout-fa-2", mission_criteria: null, position: 2, waiting_reason: null },
   ];
 }
-/** @returns {{ queueEnabled?: boolean, queueMax?: number, queue?: any[] }} */
+/** @returns {any} Koe-felterne er valgfrie; svaret skal forblive frit typet som foer. */
 function queueFields() {
   seedQueueOnce();
   return scoutV2Preview() ? { queueEnabled: true, queueMax: 5, queue: state.queue ?? [] } : {};
