@@ -3,38 +3,16 @@
   "clubFull": "Je club heeft geen vrije plaatsen.",
   "title": "Academie",
   "subtitle": "Contracteer jong talent voor je U23-team en je juniorenteam, en volg wat je jeugdwerk oplevert.",
-  "slotsU23": "U23 {used}/{max}",
-  "slotsJunior": "Junioren {used}/{max}",
   "balance": "Saldo: {amount} CZ$",
   "disabledTitle": "Volg de academie op de roadmap",
   "disabledNote": "De academie is nog niet open voor jouw account.",
   "disabledAction": "Bekijk de roadmap",
   "graduationHeading": "Doorstromende renners",
-  "intakeHeading": "Kandidaten uit de instroom",
   "emptyIntake": "Op dit moment geen kandidaten uit de instroom. Nieuwe kandidaten komen elke zondag.",
   "emptyAction": "Naar de veilingen",
   "emptyIntakeTitle": "Vind een jonge renner in de veilingen",
   "squadLinks": {
-    "title": "Je jeugdteams",
-    "description": "Elk talent dat je contracteert komt in je U23-team of je juniorenteam. Daar zie en beheer je ze.",
-    "u23": "U23-team",
-    "junior": "Juniorenteam",
-    "count": "{used}/{max}",
-    "full": "Vol"
-  },
-  "landsOnU23": "Je juniorenteam is vol, dus hij komt in je U23-team.",
-  "youthSquads": {
-    "title": "Jeugdselecties",
-    "roadmap": "Roadmap",
-    "comingSoon": "Binnenkort",
-    "junior": {
-      "title": "Juniorenteam",
-      "description": "Renners van 18 jaar of jonger. Eigen koersen en ranglijsten."
-    },
-    "u23": {
-      "title": "U23-team",
-      "description": "Renners van 22 jaar of jonger. Eigen koersen, divisies en promotie."
-    }
+    "count": "{used}/{max}"
   },
   "seriousBadge": "Serieuze belofte",
   "potential": "Potentieel",
@@ -227,29 +205,6 @@
     "freeHint": "Deze renner is uit contract, dus er is geen afkoopsom.",
     "cannotAfford": "Je kunt de afkoopsom niet betalen.",
     "confirm": "Renner vrijgeven"
-  },
-  "pnl": {
-    "heading": "Academiefinanciën",
-    "subtitle": "Alleen gerealiseerde verkopen tellen. Je U23- en juniorrenners tonen hier geen waarde tot ze verkocht zijn.",
-    "loadingNote": "Academiefinanciën laden...",
-    "cumulativeHeading": "Kasstroom over de hele looptijd",
-    "driftPaid": "Betaald onderhoud",
-    "signingFeesPaid": "Betaald tekengeld",
-    "salesProceeds": "Verkoopopbrengst",
-    "valueCreation": "Verkoopopslag",
-    "netCashFlow": "Netto kasstroom",
-    "premiumCaption": "De verkoopopslag is het bedrag dat boven de marktwaarde van elke renner is ontvangen op het moment dat hij te koop werd gezet.",
-    "currentHeading": "U23- en juniorenteam nu",
-    "slotsLabel": "Gebruikte plekken",
-    "payrollLabel": "Huidige loonlijst (per seizoen)",
-    "currentCaption": "Een momentopname van je U23-team en je juniorenteam vandaag, geen deel van de kasstroomtotalen links.",
-    "salesHeading": "Recente academieverkopen",
-    "emptySales": "Nog geen academieafgestudeerden verkocht.",
-    "colRider": "Renner",
-    "colDate": "Datum",
-    "colPrice": "Verkoopprijs",
-    "colPremium": "Opslag",
-    "unknownRider": "Voormalige academierenner"
   },
   "graduationBanner": {
     "title": "{count, plural, one {1 renner is zijn selectie ontgroeid} other {# renners zijn hun selectie ontgroeid}}",

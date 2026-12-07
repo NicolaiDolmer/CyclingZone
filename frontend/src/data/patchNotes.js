@@ -2413,7 +2413,6 @@ export const PATCHES = [
       "category": "new",
       "audience": "player",
       "rollout": "switched_on",
-      "flag": "academy_page_v2_8081",
       "topic": "Academy",
       "area": "academy",
       "en": {
@@ -2673,8 +2672,7 @@ export const PATCHES = [
     {
       "category": "new",
       "audience": "player",
-      "rollout": "beta",
-      "flag": "academy_page_v2_8081",
+      "rollout": "beta_to_live",
       "topic": "Academy",
       "area": "academy",
       "en": {

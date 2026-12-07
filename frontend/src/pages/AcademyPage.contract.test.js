@@ -14,6 +14,8 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pageSource = readFileSync(join(__dirname, "AcademyPage.jsx"), "utf8");
+// #8081/#9235: udgave A er den eneste side; opbygningen bor i AcademyV2.tsx.
+const v2Source = readFileSync(join(__dirname, "..", "components", "academy-v2", "AcademyV2.tsx"), "utf8");
 const apiSource = readFileSync(
   join(__dirname, "..", "..", "..", "backend", "routes", "api.js"),
   "utf8",
@@ -74,10 +76,9 @@ test("#6155: intet akademihold, akademisiden peger på U23- og Juniorsiden med a
     /emptyRoster/, /AcademyTransferConfirmModal/, /AcademyReleaseConfirmModal/, /AcademyPrognosisCell/]) {
     assert.doesNotMatch(pageSource, gone, `${gone} hører til den fjernede rytterliste`);
   }
-  assert.match(pageSource, /u23: "\/squads\/u23", junior: "\/squads\/junior"/, "links til de to trupsider");
-  assert.match(pageSource, /squadRows\.map\(\(row\) => \(\s*<Link/, "én link-række pr. ungdomstrup fra squadCapRows");
-  assert.match(pageSource, /t\("squadLinks\.count", \{ used: row\.used, max: row\.max \}\)/, "antal/plads pr. trup");
-  assert.match(pageSource, /\{youthSquadPagesOn && \(\s*<Section data-testid="academy-squad-links">/, "links kun når trupsiderne findes");
+  // Udgave A viser antal/plads pr. ungdomstrup i overblikket (squadCapRows), ikke en egen rytterliste.
+  assert.match(v2Source, /squadCapRows\(squadCounts\)/);
+  assert.match(v2Source, /t\("squadLinks\.count", \{ used: row\.used, max: row\.max \}\)/, "antal/plads pr. trup");
   for (const comp of ["NationCell", "RiderTypeBadge"]) {
     assert.match(
       pageSource,
@@ -112,7 +113,9 @@ test("#6155: fuld juniortrup spærrer ikke, når U23 har plads; kortet siger hvo
   // #8605: the senior landing counts like the signing (reserved auction places), falling back to seniorCount.
   assert.match(pageSource, /const landing = academyLandingSquad\(targetSquad, ageForSeason\(rider\.birthdate, seasonYear\), squadCounts,\s*seniorLanding \?\? \{ used: seniorCount, max: seniorMax \}\);/);
   assert.match(pageSource, /const isFull = landing\.full \|\| clubFull;/, "spærringen afgøres af ALLE mulige trupper, ikke kun aldersplaceringen");
-  assert.match(pageSource, /landing\.movedToU23 && \(\s*<p[^>]*data-testid="intake-lands-u23">\{t\("landsOnU23"\)\}/);
+  // #8081/#7932: kortet siger altid hvilken trup han lander på (også U23, når juniortruppen er fuld).
+  assert.match(pageSource, /\{!clubFull && landing\.squad && \(\s*<p[^>]*data-testid="intake-lands-on">/);
+  assert.match(pageSource, /t\("academyV2:v2\.landsOn"/);
   assert.match(pageSource, /blockedBoth \? t\("fullNoteBoth"\)/);
 });
 
@@ -121,12 +124,12 @@ test("intake-kandidat-navnet linker ALDRIG til rytterprofilen (#3142)", () => {
   // almindelige rytter-DB via RLS (database/2026-06-22-hide-intake-riders-from-db.sql,
   // #1743) — is_offered_intake_rider() gør /riders/:id "rytter ikke fundet" for
   // NETOP denne rytter, uanset hvilket hold der klikker. Et RiderLink her ville
-  // derfor altid være en dødsende. Isolér INTAKE-sektionen (mellem sektions-
-  // kommentarerne) og assertér at den ikke bruger RiderLink.
-  const start = pageSource.indexOf("INTAKE-sektion");
-  assert.ok(start > 0, "kunne ikke finde INTAKE-sektionen i AcademyPage.jsx");
-  const end = pageSource.indexOf("UNGDOMSTRUP-links", start);
-  assert.ok(end > start, "kunne ikke finde slutningen af INTAKE-sektionen");
+  // derfor altid være en dødsende. Isolér intake-kortet (renderIntakeCard) og
+  // assertér at det ikke bruger RiderLink.
+  const start = pageSource.indexOf("const renderIntakeCard");
+  assert.ok(start > 0, "kunne ikke finde renderIntakeCard i AcademyPage.jsx");
+  const end = pageSource.indexOf("<AcademyV2", start);
+  assert.ok(end > start, "kunne ikke finde slutningen af intake-kortet");
   const intakeSection = pageSource.slice(start, end);
   assert.doesNotMatch(
     intakeSection,
@@ -135,63 +138,16 @@ test("intake-kandidat-navnet linker ALDRIG til rytterprofilen (#3142)", () => {
   );
 });
 
-// #4618 (slice 0 af epic #2492) — "Youth squads"-kortet: to rækker (Junior
-// team, U23 team), hver med en Coming soon-pille og ét roadmap-link, kun
-// synligt når roster-grenen renderer (academy_enabled=true). Isolér den
-// slukkede-flag-gren (mellem "Flag slukket" og den efterfølgende T2-kommentar)
-// og den aktiverede hoved-retur (fra samme T2-kommentar til filens slutning)
-// samme mønster som INTAKE-isolationen ovenfor.
-const disabledBranch = (() => {
-  const start = pageSource.indexOf("// Flag slukket");
-  assert.ok(start > 0, "kunne ikke finde !enabled-grenen (\"Flag slukket\")");
-  const end = pageSource.indexOf("// #3454: T2", start);
-  assert.ok(end > start, "kunne ikke finde slutningen af !enabled-grenen");
-  return pageSource.slice(start, end);
-})();
-
-const enabledBranch = (() => {
-  const start = pageSource.indexOf("// #3454: T2");
-  assert.ok(start > 0, "kunne ikke finde den aktiverede hoved-retur");
-  return pageSource.slice(start);
-})();
-
-test("Youth squads-kortet renderer to Coming soon-piller og et roadmap-link (#4618)", () => {
-  assert.match(enabledBranch, /youthSquads\.title/, "Youth squads-kortets titel mangler");
-  assert.match(
-    enabledBranch,
-    /<SectionAction\s+as=\{Link\}\s+to="\/roadmap">\s*\{t\("youthSquads\.roadmap"\)\}/,
-    "kortets quiet action skal linke til /roadmap via SectionAction",
-  );
-  assert.match(enabledBranch, /youthSquads\.junior\.title/, "Junior team-rækkens titel mangler");
-  assert.match(enabledBranch, /youthSquads\.junior\.description/, "Junior team-rækkens sætning mangler");
-  assert.match(enabledBranch, /youthSquads\.u23\.title/, "U23 team-rækkens titel mangler");
-  assert.match(enabledBranch, /youthSquads\.u23\.description/, "U23 team-rækkens sætning mangler");
-  // Pillen renderes én gang i JSX'en (mappet over rows = to piller i DOM'en),
-  // så kildeteksten skal indeholde netop ét t("youthSquads.comingSoon")-kald.
-  const comingSoonCalls = enabledBranch.match(/t\("youthSquads\.comingSoon"\)/g) || [];
-  assert.equal(comingSoonCalls.length, 1, "Coming soon-pillen skal renderes via t(\"youthSquads.comingSoon\") i den fælles row-map");
-  const rowKeys = enabledBranch.match(/key:\s*"(junior|u23)"/g) || [];
-  assert.equal(rowKeys.length, 2, "der skal være netop to rækker (junior, u23), som hver får sin egen Coming soon-pille i DOM'en");
-});
-
-test("Youth squads-kortet renderer IKKE i EmptyState-grenen (academy_enabled=false, #4618)", () => {
-  assert.doesNotMatch(
-    disabledBranch,
-    /youthSquads/,
-    "Youth squads-kortet må ikke optræde når akademiet er slukket — EmptyState-grenen er urørt",
-  );
-});
-
-test("Youth squads-kortet har ingen guld-primary-knap (kun quiet action, PAGE_TEMPLATES.md)", () => {
-  const cardStart = enabledBranch.indexOf("youthSquads.title");
-  const cardEnd = enabledBranch.indexOf("Akademi-regnskab", cardStart);
-  assert.ok(cardEnd > cardStart, "kunne ikke afgrænse Youth squads-kortet frem til regnskabs-sektionen");
-  const card = enabledBranch.slice(cardStart, cardEnd);
-  assert.doesNotMatch(
-    card,
-    /variant="primary"/,
-    "Youth squads-kortet må ikke have en guld-primær knap — kun SectionAction (P3, ét guld-primært element pr. view)",
-  );
+// #4618-kortet ("Youth squads", Coming soon) og trup-linkene hørte til den gamle side og er
+// fjernet med den (#9235). Udgave A har hverken kortet eller en egen rytterliste.
+test("#9235: den gamle side er væk; AcademyPage renderer kun udgave A", () => {
+  for (const gone of [/useAcademyPageV2Flag/, /pageV2/, /youthSquadPagesOn/, /youthSquads\./, /AcademyPnl/,
+    /academy-squad-links/, /academy-squad-caps/, /landsOnU23/, /showLanding/]) {
+    assert.doesNotMatch(pageSource, gone, `${gone} hørte til den gamle side`);
+  }
+  assert.match(pageSource, /return \(\s*\/\/[^\n]*\n[^\n]*\n\s*<I18nReadyGate ns="academyV2">\s*<AcademyV2\b/);
+  // Fejl- og slukket-grenen står stadig foran udgave A.
+  assert.ok(pageSource.indexOf("if (!enabled)") < pageSource.indexOf("<AcademyV2"));
 });
 
 // #5844 (ejer 28/9): potentiale vises som TAL i akademiet, aldrig som stjerner.
@@ -201,11 +157,12 @@ test("akademi-siden viser aldrig stjerner på intake-kort (#5844)", () => {
 });
 
 test("hent-knappen vises uanset åbne tilbud, og 'provisional value' kun på pull-kandidater (#6155)", () => {
-  const cardIdx = pageSource.indexOf('t("intakePull.pullBtn")');
+  const cardIdx = v2Source.indexOf('t("intakePull.pullBtn")');
   assert.ok(cardIdx > 0, "hent-knappen findes");
-  const before = pageSource.slice(Math.max(0, cardIdx - 900), cardIdx);
-  assert.match(before, /intakePull\.enabled && !intakePull\.pulledThisWeek && \(/);
-  assert.doesNotMatch(before, /regularIntake\.length === 0 && intakePull\.enabled && !intakePull\.pulledThisWeek \?/);
+  const before = v2Source.slice(Math.max(0, cardIdx - 900), cardIdx);
+  assert.match(v2Source, /const pullOpen = intakePull\.enabled && !intakePull\.pulledThisWeek;/);
+  assert.match(before, /\{pullOpen && \(/);
+  assert.doesNotMatch(before, /regularIntake\.length === 0 && pullOpen/);
   assert.match(pageSource, /isPull \? t\("intakePull\.provisionalValue"\) : t\("colValue"\)/);
   assert.match(pageSource, /isPull && \(\s*<p[^>]*>\{t\("intakePull\.valuationNote"\)\}/);
 });
@@ -253,8 +210,11 @@ test("#6155: teksterne antyder ingen akademitrup; EN og DA har samme nye nøgler
     for (const key of ["rosterHeading", "emptyRoster", "emptyRosterTitle"]) {
       assert.equal(json[key], undefined, `${lng}: ${key} hører til den fjernede rytterliste`);
     }
-    for (const text of [json.subtitle, json.pnl.subtitle, json.pnl.currentHeading, json.pnl.currentCaption, json.landsOnU23,
-      json.fullNoteBoth, json.fullTooltipBoth, ...Object.values(json.squadLinks)]) {
+    // #9235: den gamle sides nøgler (pnl, landsOnU23, squadLinks-rækkerne, youthSquads) er fjernet med siden.
+    for (const gone of ["pnl", "landsOnU23", "youthSquads", "slotsU23", "slotsJunior", "intakeHeading"]) {
+      assert.equal(json[gone], undefined, `${lng}: ${gone} hørte til den gamle side`);
+    }
+    for (const text of [json.subtitle, json.fullNoteBoth, json.fullTooltipBoth, ...Object.values(json.squadLinks)]) {
       assert.equal(typeof text, "string", `${lng}: en ny tekst mangler`);
       assert.doesNotMatch(text, /—/, `${lng}: ingen em-dash ("${text}")`);
       assert.doesNotMatch(text, /academy roster|akademihold|in your academy|i akademiet|\bloft\b/i, `${lng}: "${text}" antyder en akademitrup`);
@@ -263,30 +223,23 @@ test("#6155: teksterne antyder ingen akademitrup; EN og DA har samme nye nøgler
   assert.deepEqual(Object.keys(en.squadLinks), Object.keys(da.squadLinks));
 });
 
-test("profil-kortet vises kun med Optag 2.0 og har ingen guld-knap (#6666 punkt 4-5)", () => {
-  assert.match(pageSource, /intakePull\.enabled && academyProfile && \(/);
+test("profil-fanen vises kun med en profil og kortet har ingen guld-knap (#6666 punkt 4-5)", () => {
+  assert.match(v2Source, /const showProfileTab = Boolean\(academyProfile\);/);
   const card = readFileSync(join(__dirname, "..", "components", "AcademyProfileCard.tsx"), "utf8");
   assert.doesNotMatch(card, /variant="primary"/, "sidens eneste guld er hent-knappen (TASTE: ét guld pr. view)");
   assert.match(apiSource, /router\.put\("\/academy\/profile"/);
 });
 
-// #8081 (ejervalg 16/11): udgave A bag kontakten academy_page_v2_8081. Slukket = siden som før.
-const v2Source = readFileSync(join(__dirname, "..", "components", "academy-v2", "AcademyV2.tsx"), "utf8");
-
-test("#8081: udgave A vises kun bag kontakten; den normale gren og kortet er uændrede", () => {
-  assert.match(pageSource, /const pageV2 = useAcademyPageV2Flag\(\);/);
+// #8081 (ejervalg 16/11): udgave A. Permanent siden #9235 (ejer 7/12).
+test("#8081: udgave A tegner kortet fra siden og har regnskabet som fane", () => {
   // Udgave A står bag en ready-gate for det lazy navnerum academyV2 (perf-gaten).
-  assert.match(pageSource, /if \(pageV2\) \{\s*return \([\s\S]{0,300}?<I18nReadyGate ns="academyV2">\s*<AcademyV2\b/);
-  // Den normale side kalder stadig kortet via .map, og seniorplacering vises i begge udgaver.
-  assert.match(pageSource, /regularIntake\.map\(renderIntakeCard\)/);
-  assert.match(pageSource, /\{!showLanding && !clubFull && landing\.movedToU23 && \(/);
-  assert.match(pageSource, /!clubFull && landing\.squad && \(showLanding \|\| landing\.squad === "senior"\) && \(/);
-  // #8060 (ejervalg 16/11, godkendt 17/11): regnskabet er en fane i udgave A; det gamle AcademyPnl
-  // vises ikke under fanerne der (det ville modsige fanen). Den gamle side har det stadig.
-  assert.match(pageSource, /footer=\{null\}/);
+  assert.match(pageSource, /<I18nReadyGate ns="academyV2">\s*<AcademyV2\b/);
+  assert.match(v2Source, /regularIntake\.map\(\(item\) => renderIntakeCard\(item\)\)/);
+  assert.match(v2Source, /giftIntake\.map\(\(item\) => renderIntakeCard\(item\)\)/);
+  // #8060 (ejervalg 16/11, godkendt 17/11): regnskabet er en fane; det gamle AcademyPnl er fjernet (#9235).
   assert.match(v2Source, /<Tab value="ledger">/);
   assert.match(v2Source, /<TabPanel value="ledger">\s*<AcademyLedgerTab \/>/);
-  assert.match(pageSource, /<AcademyPnl \/>/);
+  assert.doesNotMatch(v2Source, /footer/);
 });
 
 test("#8081: udgave A har ét guld, ingen saldo i sidehovedet (A2) og de rigtige trupgrænser", () => {

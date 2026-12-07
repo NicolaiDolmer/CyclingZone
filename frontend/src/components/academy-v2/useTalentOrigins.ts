@@ -1,7 +1,6 @@
 // #8081 (skitse A): "Kom via" pr. talent i "Dine talenter". Læses read-only direkte fra
 // Supabase under holdets egen RLS (academy_intake: kun ejerens rækker; auctions: offentlig
-// læsning). Hooken bruges kun af AcademyV2, som kun renderes bag kontakten
-// academy_page_v2_8081: slukket = ingen hentning.
+// læsning). Hooken bruges kun af AcademyV2.
 //
 // Begge hentninger er pagineret (fetchAllRows, stabil .order("id")) og afgrænset til holdets
 // egne talenter, så PostgREST's rækkeloft aldrig skærer stille. Reglen bor i academyV2Model.ts.

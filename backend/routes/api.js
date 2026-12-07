@@ -349,7 +349,7 @@ import { findPendingGraduation } from "../lib/academyGraduation.js";
 import { promote as promoteAcademyRider, demote as demoteAcademyRider, resolveDemoteSalary, hasCompleteContract, demoteTargetSquad, handleMoveSquadRequest } from "../lib/academyTransfer.js";
 import { countFutureRaceEntries, countOngoingRaceEntries, clearFutureRaceEntriesSafe } from "../lib/raceEntryCleanup.js";
 import { computeAcademyCurrent, computeAcademyCumulative, buildAcademySales, summarizeAcademyPnl } from "../lib/academyPnl.ts";
-import { isAcademyLedgerEnabled, loadAcademySeasonLedger } from "../lib/academyPnlLoad.ts"; // #8060
+import { loadAcademySeasonLedger } from "../lib/academyPnlLoad.ts"; // #8060
 import { buildFictionalPopulationPreview } from "../lib/fictionalPopulationPreview.js";
 import {
   getTeamAcademyCount,
@@ -19733,8 +19733,8 @@ router.get("/academy/pnl", requireAuth, async (req, res) => {
     res.json({
       enabled: true,
       ...summarizeAcademyPnl({ current, driftPaid, signingFeesPaid, sales }),
-      // #8060: regnskab pr. sæson kun bag academy_page_v2_8081; slukket er svaret som før.
-      ...((await isAcademyLedgerEnabled(supabase, { isBetaTester })) ? await academyLedgerPart8060(teamId) : {}),
+      // #8060: regnskab pr. sæson (akademisidens regnskabsfane). Kontakten er fjernet (#9235).
+      ...(await academyLedgerPart8060(teamId)),
     });
   } catch (err) {
     captureException(err);
@@ -19756,7 +19756,7 @@ router.post("/academy/intake/pull", requireAuth, marketWriteLimiter, async (req,
     const pullEnabled = await isAcademyIntakePullEnabled(supabase);
     if (!pullEnabled) return res.status(409).json({ error: "intake_pull_disabled" });
 
-    const result = await pullWeeklyAcademyIntake(supabase, { teamId: req.team.id, isBetaTester });
+    const result = await pullWeeklyAcademyIntake(supabase, { teamId: req.team.id });
     if (!result.ok) return res.status(409).json({ error: result.reason });
 
     res.json(result);

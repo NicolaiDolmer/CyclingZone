@@ -117,7 +117,6 @@ export async function pullWeeklyAcademyIntake(supabase, {
   isEnabled = isAcademyIntakePullEnabled,
   seedCohortFn = seedAcademyCohortForTeam,
   loadProfileState = loadAcademyProfileState,
-  isBetaTester = false,
 } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!teamId) throw new Error("teamId required");
@@ -160,7 +159,7 @@ export async function pullWeeklyAcademyIntake(supabase, {
     // Potentiale-trækket er urørt: profilen flytter nationalitet og anlæg, ikke talent.
     const profileState = await loadProfileState(supabase, { teamId, now });
     const profileOptions = buildProfileGeneratorOptions(profileState.effective, profileState.tier);
-    const ageFocus = await loadWeeklyAgeFocus(supabase, { teamId, tier: profileState.tier, now, isBetaTester });
+    const ageFocus = await loadWeeklyAgeFocus(supabase, { teamId, tier: profileState.tier, now });
     const generatorOptions = ageFocus
       ? {
         ...profileOptions,
