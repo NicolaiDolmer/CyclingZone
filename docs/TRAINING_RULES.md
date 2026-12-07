@@ -1609,7 +1609,7 @@ Kontakt `training_week_priority` (off | beta | on), seedet off; beta 26/11, on 2
 
 - **Skrivning fra Program R5:** `PUT /api/training/programs/cell` for ryttere og `PUT /api/training/groups/:id/cell` for grupper tager valgfri `weekBlock: { slots, lockSlot, slotEfforts? }` sammen med cellens sædvanlige felter. `slots` indeholder datoens pas i prioriteret rækkefølge. `lockSlot` er et nulbaseret felt eller `null`, der fjerner låsen. Med indsatskontakten på har `slotEfforts` én gyldig indsats eller `null` pr. felt. En `weekBlock`-skrivning sætter `plan_kind = 'week'` og kopierer gruppeplanen til følgere; en skrivning uden `weekBlock` sætter aldrig mærket (#8776). Off giver 409 `feature_disabled`. Ugyldigt indhold giver 400 uden skrivning.
 
-### 13.11 AI-hold har en fast tilstand (#8614 valg B, #8808; bag slukket kontakt)
+### 13.11 AI-hold har en fast tilstand (#8614 valg B, #8808; tændt 28/11 20:38 UTC)
 
 Kontakt `ai_team_frozen_state_8614`, binær: kun den eksakte værdi `"on"` tænder; seedet off (`database/2026-11-26-8614-ai-team-frozen-state-flag.sql`); tænding er ejer-only. Kode: `backend/lib/aiTeamFrozenState8614.js`. Ejerens beslutning (23/11 + 26/11, valg B): AI-hold har fast træthed og form (moderat grundtræthed, neutral form), ingen udvikling, ingen skader og ingen daglig træning. Undtagelse fra §6 og registreringskravet for divisionshold: med kontakten on registrerer et AI-hold ingen dato.
 
@@ -1621,6 +1621,12 @@ Kontakt `ai_team_frozen_state_8614`, binær: kun den eksakte værdi `"on"` tænd
 - **Fejlet læsning:** en fejlet læsning af kontakten tæller som off (dagens regel), men meldes altid til Sentry.
 - **Udvikling:** AI-hold havde allerede ingen udvikling (D6); uden tick sker der intet.
 - **Kontakten off:** bit-identisk med reglerne før #8614; eneste nye opslag er selve kontakten (én gang pr. dato i aftenkørslen, kun når planen har et AI-hold i etape-afregningen). Bevist mod frosne kopier af merge-base (goldens i `backend/lib/__fixtures__/aiTeamFrozenState8614*.golden.json`). Løbsmotorens del: RACE_ENGINE_RULES, "AI-hold fast tilstand".
+- **De gemte tal er ikke dem, motoren bruger (målt 7/12, ejer: dokumentér, ret ikke):** For AI-ryttere er medianen i `rider_condition` form 63 og træthed 20. Løbsmotoren bruger altid 50/15 (`AI_FROZEN_FORM`/`AI_FROZEN_FATIGUE`, sat i `raceRunner.js` ved indlæsning og igen ved etapestart). De gemte tal er en rest fra sæsonskiftet:
+  1. Til og med S5 trænede AI-hold i samme motor som menneskehold. Formen endte på loftet (median 100, træthed 36 i +2-zonen).
+  2. Sæsonskiftet 28/11 19:26 UTC (decay 0,25 mod 50) regnede 100 om til 63 og satte trætheden til `SEASON_START_FATIGUE` 20.
+  3. Kontakten blev tændt 72 minutter senere. Derfor kørte engangsnulstillingen ikke: der er ingen claim-række. Tallene har stået stille siden.
+
+  Forskellen mod menneskeholdene er tilsigtet og ikke en fair-play-fejl. Spillerfladerne viser kun form for eget hold. Engangsnulstillingen kører ved næste sæsonskifte.
 
 ### 13.12 Kun denne dag: et pas på én dato (#8592; bag slukket kontakt)
 
