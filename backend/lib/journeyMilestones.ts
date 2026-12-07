@@ -22,6 +22,7 @@
 //   • Kaster aldrig: fejl rapporteres til Sentry og sweepen returnerer en optaelling.
 
 import { captureException } from "./sentry.js";
+import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import {
   USER_MILESTONES_TABLE,
   captureServerEvent,
@@ -38,7 +39,6 @@ export type JourneyMilestone = (typeof JOURNEY_MILESTONES)[number];
 
 export const CANDIDATE_WINDOW_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const IN_CHUNK_SIZE = 150;
 const MISSING_TABLE_CODES = new Set(["42P01", "PGRST205"]);
 
 type PgError = { message?: string; code?: string } | null | undefined;
@@ -59,35 +59,9 @@ export type MilestoneHit = {
   data: Record<string, unknown>;
 };
 
-class LookupError extends Error {
-  code?: string;
-  constructor(message: string, code?: string) {
-    super(message);
-    this.code = code;
-  }
-}
-
 function isMissingTable(err: unknown): boolean {
   const code = (err as { code?: unknown } | null | undefined)?.code;
   return typeof code === "string" && MISSING_TABLE_CODES.has(code);
-}
-
-function chunk<T>(items: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
-  return out;
-}
-
-async function selectIn<T>(supabase: Supabase, table: string, columns: string, column: string, ids: string[], extra?: (q: any) => any): Promise<T[]> {
-  const rows: T[] = [];
-  for (const part of chunk(ids, IN_CHUNK_SIZE)) {
-    let query = supabase.from(table).select(columns).in(column, part);
-    if (extra) query = extra(query);
-    const { data, error } = (await query) as Result<T[]>;
-    if (error) throw new LookupError(`${table} lookup failed: ${error.message ?? "unknown error"}`, error.code);
-    rows.push(...(data ?? []));
-  }
-  return rows;
 }
 
 function timeOf(value: string | null | undefined): number {
@@ -215,32 +189,52 @@ export async function runJourneyMilestoneSweep(args: JourneySweepArgs): Promise<
     const now = args.now ?? new Date();
     const since = new Date(now.getTime() - CANDIDATE_WINDOW_DAYS * DAY_MS).toISOString();
 
-    const { data: userData, error: userErr } = (await supabase
-      .from("users")
-      .select("id, created_at, consent_preferences")
-      .gte("created_at", since)) as Result<UserRow[]>;
-    if (userErr) throw new LookupError(`users lookup failed: ${userErr.message ?? "unknown error"}`, userErr.code);
-    const users = userData ?? [];
+    // Alle opslag pagineres (PostgREST stopper tavst ved 1000 raekker, #3331) og
+    // har en stabil .order(), saa offset-sider ikke springer raekker over.
+    const users = (await fetchAllRows(() =>
+      supabase.from("users").select("id, created_at, consent_preferences").gte("created_at", since).order("id"),
+    )) as UserRow[];
     if (!users.length) return { candidates: 0, recorded: 0, sent: 0, skipped: "no_new_users" };
     const usersById = new Map(users.map((u) => [String(u.id), u]));
     const userIds = [...usersById.keys()].sort();
 
-    const existing = await selectIn<{ user_id: string; milestone: string }>(supabase, USER_MILESTONES_TABLE, "user_id, milestone", "user_id", userIds, (q) =>
-      q.in("milestone", [...JOURNEY_MILESTONES]),
-    );
+    const existing = (await fetchAllRowsChunkedIn(userIds, (ids: string[]) =>
+      supabase
+        .from(USER_MILESTONES_TABLE)
+        .select("user_id, milestone")
+        .in("user_id", ids)
+        .in("milestone", [...JOURNEY_MILESTONES])
+        .order("user_id")
+        .order("milestone"),
+    )) as Array<{ user_id: string; milestone: string }>;
     const doneCount = new Map<string, number>();
     for (const r of existing) doneCount.set(String(r.user_id), (doneCount.get(String(r.user_id)) ?? 0) + 1);
     const pendingUserIds = userIds.filter((id) => (doneCount.get(id) ?? 0) < JOURNEY_MILESTONES.length);
     if (!pendingUserIds.length) return { candidates: 0, recorded: 0, sent: 0, skipped: "already_recorded" };
 
-    const teams = (await selectIn<TeamRow>(supabase, "teams", "id, user_id, is_ai, is_bank, is_test_account", "user_id", pendingUserIds)).filter(isHumanTeam);
+    const teams = ((await fetchAllRowsChunkedIn(pendingUserIds, (ids: string[]) =>
+      supabase.from("teams").select("id, user_id, is_ai, is_bank, is_test_account").in("user_id", ids).order("id"),
+    )) as TeamRow[]).filter(isHumanTeam);
     const teamIds = teams.map((t) => String(t.id)).sort();
     if (!teamIds.length) return { candidates: 0, recorded: 0, sent: 0, skipped: "no_human_teams" };
 
-    const auctions = await selectIn<AuctionRow>(supabase, "auctions", "id, current_bidder_id, actual_end, current_price, is_youth", "current_bidder_id", teamIds, (q) =>
-      q.eq("status", "completed"),
-    );
-    const entries = await selectIn<EntryRow>(supabase, "race_entries", "team_id, race_id, created_at", "team_id", teamIds, (q) => q.eq("is_auto_filled", false));
+    const auctions = (await fetchAllRowsChunkedIn(teamIds, (ids: string[]) =>
+      supabase
+        .from("auctions")
+        .select("id, current_bidder_id, actual_end, current_price, is_youth")
+        .in("current_bidder_id", ids)
+        .eq("status", "completed")
+        .order("id"),
+    )) as AuctionRow[];
+    const entries = (await fetchAllRowsChunkedIn(teamIds, (ids: string[]) =>
+      supabase
+        .from("race_entries")
+        .select("team_id, race_id, rider_id, created_at")
+        .in("team_id", ids)
+        .eq("is_auto_filled", false)
+        .order("race_id")
+        .order("rider_id"),
+    )) as EntryRow[];
 
     const hits = selectJourneyHits({ teams, existing, auctions, entries, usersById, now });
     if (!hits.length) return { candidates: 0, recorded: 0, sent: 0 };

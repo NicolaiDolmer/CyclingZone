@@ -35,6 +35,13 @@ function fakeSupabase(tables: Record<string, any[]>, opts: { insertError?: any }
         rows = rows.filter((r) => r[col] >= val);
         return q;
       },
+      order() {
+        return q;
+      },
+      range(from: number, to: number) {
+        rows = rows.slice(from, to + 1);
+        return q;
+      },
       upsert(newRows: any[]) {
         upsertRows = newRows;
         return q;
@@ -167,6 +174,21 @@ test("sweep: insert failure sends nothing and reports once; missing table is sil
   const res2 = await runJourneyMilestoneSweep({ supabase: missing.client, now: NOW, apiKey: "phc_test", reportError: (e) => reports.push(e) });
   assert.equal(res2.skipped, "table_missing");
   assert.equal(reports.length, 1);
+});
+
+test("sweep: lookups paginate past PostgREST's 1000-row cap (#3331)", async () => {
+  const w = world();
+  // 1500 manuelle raekker for et andet nyt hold foer den rigtige foerste udtagelse.
+  w.users.push({ id: "u-busy", created_at: "2026-12-01T10:00:00Z", consent_preferences: null });
+  w.teams.push(human("t-busy", "u-busy"));
+  for (let i = 0; i < 1500; i++) {
+    w.race_entries.push({ team_id: "t-busy", race_id: `r-${String(i).padStart(4, "0")}`, created_at: "2026-12-06T08:00:00Z", is_auto_filled: false });
+  }
+  w.race_entries.push({ team_id: "t-busy", race_id: "r-zzz-first", created_at: "2026-12-02T07:00:00Z", is_auto_filled: false });
+  const { client, inserts } = fakeSupabase(w);
+  await runJourneyMilestoneSweep({ supabase: client, now: NOW, apiKey: null, reportError: () => {} });
+  const busy = inserts.find((r) => r.user_id === "u-busy" && r.milestone === FIRST_LINEUP_SET_EVENT);
+  assert.equal(busy?.data.race_id, "r-zzz-first", "raekke nr. 1501 skal naas");
 });
 
 test("sweep never throws, even when the client itself throws", async () => {
