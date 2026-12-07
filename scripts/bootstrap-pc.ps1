@@ -135,9 +135,21 @@ if ($cuPolicy -notin @('RemoteSigned', 'Unrestricted', 'Bypass')) {
   } catch {
     if ($_.FullyQualifiedErrorId -notlike 'ExecutionPolicyOverride*') { throw }
   }
-  Write-Host "  [ok]      ExecutionPolicy CurrentUser -> RemoteSigned (gaelder baade pwsh 7 og Windows PowerShell 5.1)"
+  Write-Host "  [ok]      ExecutionPolicy CurrentUser -> RemoteSigned (pwsh 7)"
 } else {
-  Write-Host "  [skip]    ExecutionPolicy CurrentUser allerede '$cuPolicy'"
+  Write-Host "  [skip]    ExecutionPolicy CurrentUser allerede '$cuPolicy' (pwsh 7)"
+}
+# pwsh 7 og Windows PowerShell 5.1 gemmer CurrentUser-policy hvert sit sted. Uden
+# 5.1-delen blokerer 5.1-faner npm-shims som vercel.ps1/railway.ps1 (NDOLMERPC 7/12).
+$wp51 = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+if (Test-Path $wp51) {
+  $cu51 = "$(& $wp51 -NoProfile -Command 'Get-ExecutionPolicy -Scope CurrentUser' 2>$null | Select-Object -First 1)".Trim()
+  if ($cu51 -notin @('RemoteSigned', 'Unrestricted', 'Bypass')) {
+    & $wp51 -NoProfile -Command 'try { Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force -ErrorAction Stop } catch { if ($_.FullyQualifiedErrorId -notlike ''ExecutionPolicyOverride*'') { throw } }'
+    Write-Host "  [ok]      ExecutionPolicy CurrentUser -> RemoteSigned (Windows PowerShell 5.1)"
+  } else {
+    Write-Host "  [skip]    ExecutionPolicy CurrentUser allerede '$cu51' (Windows PowerShell 5.1)"
+  }
 }
 
 # --- 1. winget + Scoop: apps og runtimes ----------------------------------
