@@ -1,6 +1,6 @@
 # Potentiale, prognose og fremgang pr. ryttertype (teknisk design)
 
-**Status:** design 8/12 2026, ingen kode. Ejervalgene i §10 er truffet 8/12. **Issue:** [#9230](https://github.com/NicolaiDolmer/CyclingZone/issues/9230). **Forudsætning for:** Udvikling-fanens tabel "Ryttertyper" og fremtidskurven (ejer-beslutninger 7/12 på #9230). **Bygger på:** #6110 (ét skøn med sikkerhedsord), #8523 (samlet prognose), #8604 (trend-prognosen), #9106 (potentiale pr. type, retning B). AGENTS 36: design og målt baseline før første PR.
+**Status:** design 8/12 2026, ingen kode. Ejervalgene i §10.1-2 er truffet 8/12, §10.3 er åben. Revideret efter Codex-review (2 × P2) og uafhængigt Opus-review (F1-F11). **Issue:** [#9230](https://github.com/NicolaiDolmer/CyclingZone/issues/9230). **Forudsætning for:** Udvikling-fanens tabel "Ryttertyper" og fremtidskurven (ejer-beslutninger 7/12 på #9230). **Bygger på:** #6110 (ét skøn med sikkerhedsord), #8523 (samlet prognose), #8604 (trend-prognosen), #9106 (potentiale pr. type, retning B). AGENTS 36: design og målt baseline før første PR.
 
 ## 1. Hvad siden skal vise
 
@@ -34,23 +34,47 @@ De to modeller måler fart forskelligt (XP over karrieren mod ratingpoint over 3
 
 ### 3.2 Design
 
-- **Samme kilde som det samlede tal.** Typetallene skrives af den samme writer (`potentialEstimateWriter.js`), i samme række og samme skrivning som `value`/`certainty`, i en ny kolonne `rider_potential_estimates.type_values jsonb` (`{ "climber": 72, "puncheur": 68, ... }`, kun heltal). De skrives kun, når skønnet skrives (nyt kig, søndag, holdskifte, backfill).
-  - Det sikrer, at typetallene **kun flytter sig, når det samlede tal flytter sig**. I dag driver de lidt dag for dag, fordi båndene regnes fra evnerne nu.
-  - Sikkerhedsordet er det samlede tals ord. Der er ingen ekstra usikkerhed pr. type (gate H4: usikkerhed og loft forlader aldrig serveren).
-  - "Ændret siden sidst" kan følge med senere via `previous_type_values`. Den er ikke med i v1, fordi siden ikke viser ændringer pr. type.
-- **Invariant P1 ved skrivning:** `max(type_values) == value`. Det sikrer ankeret fra #9106. Der skrives en test på writeren.
-- **Live-gulv ved læsning (Codex P2):** det samlede tal vises i dag som `max(ratingFloor(ratingNu), value)` (`publicEstimateView`), så træning mellem to skrivninger kan løfte det viste tal uden at ændre `row.value`. Typetallene får det samme gulv pr. type ved hver læsning: vist potentiale i typen k = `max(nu_k, type_values[k])`, hvor `nu_k` er typens live-rating (§5, P3).
-  - Det bevarer P1 på det viste: rytterens samlede rating nu er højeste `nu_k`, så `max_k max(nu_k, tv_k) = max(max nu, max tv) = max(ratingNu, value)`, og det er præcis det viste samlede tal.
-  - En type kan dermed aldrig vise potentiale under sin rating nu.
-  - Testen dækker en træningsdag uden ny skrivning af skønnet: Nu stiger over det gemte tal, og det viste samlede tal skal stadig være lig med højeste viste typetal.
-- **Andres ryttere:** writeren skriver kun typetal med den viden holdet har (scout-niveau og kig, som `value`). Uscoutet eller AI-hold giver ingen typetal (`hidden` som i dag). Klienten får aldrig mere end det heltal, scouting giver.
-- **Overgang med eksplicit feltbackfill (Codex P2):** writerens `backfill`-trigger kan ikke fylde feltet. `planEstimateWrite` returnerer `keep/already_stored`, så snart der findes en gemt række, og søndag og holdskifte springer rækker over, når viden og loft er uændret.
-  - Der bygges derfor en egen idempotent kørsel `type_values_backfill_9230`. Den tager kun rækker med `type_values IS NULL`, regner typetallene med det **gemte** `value` som anker og samme viden, som writeren læser i dag (`knowledge_key` på rækken og kig fra `scout_actions`), og skriver kun `type_values`.
-  - `value`, `certainty`, `previous_*` og `changed_at` røres ikke, så backfillen ligner aldrig en ændring for spilleren.
-  - Kørslen er dry-run først, med optælling før og efter, og apply sker post-merge efter #2642.
-  - Indtil den har kørt, regnes rækker uden feltet ved læsning med `buildTypePotentials`, som i dag. Læse-fallbacken fjernes, når en optælling i prod viser 0 rækker med `type_values IS NULL` blandt synlige skøn. Det sker i samme PR som rydningen (refactor og dead code i samme PR).
+**Egne ryttere: gemt med skønnet.**
+- Typetallene skrives af den samme writer (`potentialEstimateWriter.js`), i samme række og samme skrivning som `value`/`certainty`, i en ny kolonne `rider_potential_estimates.type_values jsonb` (`{ "climber": 72, "puncheur": 68, ... }`, kun heltal). De skrives kun for egne ryttere.
+- Typetallene flytter sig **kun ved skrivning af skønnet** (nyt kig, egne træningsdatoer, søndag, holdskifte, backfill), ikke dag for dag med evnerne. Bemærk: rækken kan skrives, uden at `value` ændres (ny `knowledge_key` eller nyt loft), og så kan typetallene flytte sig med uændret samlet tal.
+- Sikkerhedsordet er det samlede tals ord. Der er ingen ekstra usikkerhed pr. type (gate H4: usikkerhed og loft forlader aldrig serveren).
+- "Ændret siden sidst" pr. type er ikke med i v1, fordi siden ikke viser ændringer pr. type.
 
-### 3.3 Fravalgt: regne ved hver anmodning (status quo)
+**Gemt råt, gulv ved læsning (Opus F3, Codex P2).**
+- `type_values[k]` er det **rå** typemål `clamp(value + mid_k − topMid, 1, 99)` uden gulv på typens rating nu. Det svarer til, at `value` gemmes uden gulv (`potentialEstimate.js`, gulvet lægges på i `publicEstimateView`).
+- Ved læsning vises typen k som `max(nu_k, type_values[k])`, hvor `nu_k` er typens live-rating (P3). Det samlede tal vises som i dag: `max(ratingFloor(ratingNu), value)`.
+- **P1 ved skrivning:** `max(type_values) == value` (ankeret fra #9106). Writer-test.
+- **P1 på det viste:** rytterens rating nu er højeste `nu_k`, så `max_k max(nu_k, tv_k) = max(ratingNu, value)`, og det er det viste samlede tal. Læse-test: en træningsdag uden ny skrivning løfter Nu over det gemte tal, og P1 skal stadig holde.
+- **Efter toppen:** i dag (`buildTypePotentials`) er en type efter toppen lig med niveauet nu, mens det samlede tal stadig kan stå over. Det bryder P1 på det viste. Produktvalg sendt til dirigenten (§10.3): samme formel i alle aldre (A, anbefalet: P1 holder altid), eller "efter toppen = nu" pr. type (B: P1 gælder kun før toppen).
+
+**Andres ryttere: uændret, regnet ved visning (Opus F4).**
+- Andres ryttere bruger fortsat `buildTypePotentials` ved hver anmodning med viewerens niveau ved visning (`level = state.levels[rider.id]`, `bandScout` = spejderen bag seneste kig), og gaten `!own && level <= 0 → ingen typer` bevares.
+- `type_values` læses **kun**, når `rider.team_id === viewer` (ikke kun `row.team_id`). En tidligere egen rytter falder dermed tilbage til visnings-stien efter salget.
+- Begrundelse: en række skrevet mens rytteren var egen (maks-niveau og stærkeste spejder) ville efter et salg vise typetal med egen-præcision, også uden kig. Det er mere, end holdet ser i dag. `withFormerRiderDecay` ændrer kun ordet.
+- Prisen er, at andres typetal stadig kan drive lidt med evnerne. Det er status quo og lækker intet nyt.
+
+**Writerens input (Opus F5).** Båndene regnes i dag kun i læsestien. Writeren skal for hvert hold med egne ryttere hente:
+- holdets stærkeste aktive spejder som det fulde scout-objekt med `overall`, som `reportScouts.scoutFor(id, { own: true })`, ikke kun tier
+- `rider.potentiale`, de synlige evner nu, alder (`scoutBandAge` med samme referencesæson som `loadRoleBands`) og primær/sekundær type
+- XP-parametrene (`loadEstimateDevelopmentXp`)
+- `level = maxLevel`
+
+Der er to vidensbegreber, og de holdes adskilt:
+- **Sikkerhedsordet** kommer fra `knowledge_key` (som i dag).
+- **Spredningen mellem typerne** kommer fra spejderens niveau.
+
+For egne ryttere er begge altid "fuld viden".
+
+**Overgang med eksplicit feltbackfill (Codex P2).**
+- Writerens `backfill`-trigger kan ikke fylde feltet: `planEstimateWrite` returnerer `keep/already_stored`, så snart der findes en gemt række, og søndag og holdskifte springer rækker over, når viden og loft er uændret.
+- Der bygges derfor en egen idempotent kørsel `type_values_backfill_9230`. Den tager kun egne ryttere med `type_values IS NULL`, regner typemålene med det **gemte** `value` som anker og skriver kun `type_values`.
+- `value`, `certainty`, `previous_*` og `changed_at` røres ikke, så backfillen ligner aldrig en ændring for spilleren.
+- Dry-run med optælling før og efter, og apply post-merge (#2642).
+- Indtil den har kørt, regnes rækker uden feltet ved læsning med `buildTypePotentials`. Læse-fallbacken fjernes, når en optælling i prod viser 0 egne rækker med `type_values IS NULL`. Det sker i samme PR som rydningen.
+
+**Uafgjort (Opus F11).** Ved lige viste tal afgøres "Højeste" og "Næsthøjeste potentiale" efter samme regel som "Bedste nu" (ejervalg §10.2): primær type, derefter sekundær, derefter spillets faste typerækkefølge. Det sker ofte efter gulvet, når flere typer klemmes op til Nu.
+
+### 3.3 Fravalgt: regne ved hver anmodning for egne ryttere (status quo)
 
 Det er billigt (§6), men tallene driver med træningen uden at skønnet ændrer sig, og "Højeste potentiale"-mærket kan derfor skifte type uden ny viden. Det bryder ejerens regel om samme skøn og sikkerhedsord som det samlede tal.
 
@@ -58,35 +82,60 @@ Det er billigt (§6), men tallene driver med træningen uden at skønnet ændrer
 
 ### 4.1 Design: typerne kommer fra trend-kørslen
 
-Trend-simuleringen fører allerede hele evne-tilstanden frem dato for dato og regner `roleOutputRaw` for alle 8 roller på hver dato for at finde den bedste (`bestRatingRaw`). Designet gemmer de 8 tal i stedet for kun maks.
+Trend-simuleringen fører allerede hele evne-tilstanden frem dato for dato og regner `roleOutputRaw` for alle 8 roller på hver dato for at finde den bedste (`bestRatingRaw`). Designet gemmer de 8 serier i stedet for kun maks. `simulateTrend` returnerer desuden `roleRatings[role][dateIndex]`.
 
-- `simulateTrend` returnerer desuden `roleRatings[role][dateIndex]`. Prognosen pr. type er typens eget punkt efter samme regel som i dag (`prognosisPoint`: toppen, eller "om et år" efter faldets start), med samme gulv (aldrig under typens rating nu før toppen) og samme loft (1-99).
-- **Invariant P2:** samlet prognose `value == max(types[*].value)`. Det gælder per konstruktion: maks over datoer af maks over roller er lig med maks over roller af maks over datoer. Der skrives en test, og den samlede værdi afledes fremover af typerne, så de ikke kan skilles ad.
-- **Fremgang** = Prognose minus Nu pr. type, regnet ved læsning (Nu er live, se §5).
-- **Topper omkring** pr. type: datoen for typens top omregnet til sæson og alder (`topIndex` pr. rolle).
-- **Kurven:** pr. type gemmes ét punkt pr. sæsonslut fra nu til simuleringens slut (typisk 8-12 punkter). Historikken til venstre bygges som i dag af `rider_derived_ability_history` med samme opskrift (`ratingForRole`), så kurven er sammenhængende ved "Nu".
-- **Lagring:** to nye kolonner på `rider_prognosis_trend`: `types jsonb` (`{ role: { value, horizon, topSeason } }`) og `curve jsonb` (`{ role: [r1, r2, ...] }`, heltal). `PROGNOSIS_TREND_VERSION` hæves til `8604-trend-v2`, så hashen ændres, og næste daglige kørsel skriver alle rækker om. Der kræves ingen særskilt backfill.
-- **Læring:** `learning`-mærket gælder rækken og dermed alle typer (samme datoer). Tabellen viser samme korte tekst som hovedet.
+**Punktreglen pr. type (Opus F1).** "Maks over datoer af maks over roller" giver kun P2, når alle bruger samme indeks-regel. Det gør de ikke efter faldets start. Derfor:
+- **Før faldets start** (`horizonIndex = 0`): hver type bruger sin egen top (`topIndex_r`). Den samlede top er da maks over roller af deres tops, så P2 holder eksakt.
+- **Efter faldets start** (`horizonIndex > 0`): alle typer bruger **samme indeks som den samlede prognose**, `i* = max(topIndex_best, horizonIndex)` (den eksisterende `prognosisPoint`). Typens prognose er `roleRatings[r][i*]`, og den samlede er `max_r roleRatings[r][i*]`, så P2 holder eksakt.
+- Den samlede prognose og den frosne golden (`prognosisTrend8604.golden.mjs`) ændres ikke.
+- Modeksemplet fra reviewet bliver en test: A topper på 70 før H og er 66 ved H, mens B er 67 ved H og topper på 68 efter. Begge typer læses ved `i*`, så samlet = 67 = max(66, 67).
 
-### 4.2 Hvad der fjernes
+**Gulve.** Samme regel som den samlede (`computeTrendPrognosis`/`trendView`):
+- Ved horisont "top" er gulvet typens rating nu.
+- Ved "year" er der intet gulv. Fremgang kan da være negativ og vises som et negativt tal, fx "−2" (UI-teksten skal tåle det).
 
-`buildTypePrognoses` og typestien gennem `pacePrognosis`/`loadPaceSnapshots` i `buildScoutingReportFromView` fjernes for egne ryttere, når kontakten for denne fane er tændt. Fart-modellen bliver kun som fallback for hovedet, så længe `prognosis_trend_8604` findes som kontakt. Den er tændt i prod, så fallbacken er død kode, der ryddes i en separat oprydnings-PR efter ejer-go på at fjerne kontakten.
+**"Topper omkring" pr. type** er en separat oplysning: datoen for typens egen top (`topIndex_r`) omregnet til sæson og alder, uafhængig af punktreglen.
 
-`typesFallback: "noTrainingBasis"` (#8900) forsvinder. Trend-modellen har altid en fart (egen trend, egen historik eller normal træning for potentialet), så der er altid en prognose, eventuelt med `learning`.
+**Stopbetingelsen (Opus F2).** Simuleringen stopper i dag, når den bedste serie er forbi sin top + én sæson (`prognosisTrend8604.js`, løkkens `break`). En type, der topper senere, bliver skåret af. Ny regel:
+- Stop først, når **alle** roller er forbi deres egen top + én sæson og forbi `horizonIndex`.
+- Den samlede prognose læses stadig ved `i*`, som ikke flytter sig af flere datoer.
+- Det giver flere simulerede datoer for nogle ryttere. Det er en lille CPU-ændring, men den er ikke 0 ms (§6).
+
+**Øvrigt:**
+- **Fremgang** = Prognose minus Nu pr. type, regnet ved læsning (Nu er live).
+- **Kurven (Opus F8):**
+  - Pr. type gemmes ét punkt pr. sæsonslut fra nu til simuleringens slut. Punktet ligger **efter** sæsonens fordelte fald, altså som rytteren står efter skiftet.
+  - Antallet afhænger af alderen. En 19-årig simuleres helt til karrierens slutvindue, så der kan være op til ca. 20 punkter.
+  - Kurvens punkt ved "Nu" er live Nu (P4) og ikke `roleRatings[r][0]`. For ryttere efter faldets start er sæsonens fald allerede trukket fra i dato 0.
+  - Historikken til venstre bygges som i dag af `rider_derived_ability_history` med samme opskrift.
+- **Lagring:** to nye kolonner på `rider_prognosis_trend`: `types jsonb` (`{ role: { value, horizon, topSeason } }`) og `curve jsonb` (`{ role: [r1, r2, ...] }`, heltal). `PROGNOSIS_TREND_VERSION` hæves til `8604-trend-v2`, så næste daglige fulde kørsel regner alle rækker om.
+- **Læring:** `learning`-mærket gælder rækken og dermed alle typer. Tabellen viser samme korte tekst som hovedet (ejervalg §10.1).
+
+### 4.2 Overgang og huller (Opus F6, F7)
+
+- **Versionshoppet:** fra deploy til næste fulde kørsel (op til ca. et døgn) har rækkerne v1 uden `types`/`curve`. Kontakten `development_tab_types_9230` tændes derfor først, når en optælling efter den fulde v2-kørsel viser alle rækker på v2. Der er ingen "–"-periode for spilleren (ejervalg §10.1).
+- **Nykøbt rytter uden række:** timekørslen tager i dag kun ryttere uden række, op til en time senere. Holdskiftet sætter derfor en øjeblikkelig `onlyMissing`-kørsel for det nye hold i gang (samme funktion som timekørslen), så rækken normalt findes inden for sekunder.
+- **Indtil rækken findes, og når simuleringen returnerer `null`** (manglende evner eller alder): tabellen viser Nu og Potentiale, Prognose og Fremgang er tomme, og "lærer"-linjen står. Det er samme tilfælde, hvor hovedet i dag heller ikke har en trend-prognose.
+- **Alder på tallet:** eksisterende rækker regnes kun ved den daglige fulde kørsel fra kl. 05 dansk tid. Prognosen kan altså være op til ca. et døgn gammel.
+- **Solgt rytter:** hans række fjernes også kun ved den fulde kørsel. Læsningen af `types`/`curve` gater derfor på `rider.team_id === viewer` og ikke kun på `row.team_id` (P7).
+
+### 4.3 Hvad der fjernes
+
+`buildTypePrognoses` og typestien gennem `pacePrognosis`/`loadPaceSnapshots` i `buildScoutingReportFromView` fjernes for egne ryttere, når kontakten for denne fane er tændt. Fart-modellen bliver kun som fallback for hovedet, så længe `prognosis_trend_8604` findes som kontakt. Den er tændt i prod, så fallbacken er død kode, der ryddes i en separat oprydnings-PR efter ejer-go på at fjerne kontakten. `typesFallback: "noTrainingBasis"` (#8900) forsvinder.
 
 ## 5. Konsistens: regler, der testes
 
 | # | Regel | Hvordan |
 |---|---|---|
-| P1 | Højeste viste potentiale pr. type = det viste samlede potentiale | writer-test (gemt) + læse-test med live-gulv efter en træningsdag uden ny skrivning (§3.2) |
-| P2 | Forventet top i hovedet = højeste prognose pr. type | afledt + test |
+| P1 | Højeste viste potentiale pr. type = det viste samlede potentiale (egne ryttere) | writer-test på det gemte + læse-test med live-gulv efter en træningsdag uden ny skrivning. Efter toppen afhænger reglen af §10.3 |
+| P2 | Forventet top i hovedet = højeste prognose pr. type | fælles indeks efter faldets start, egne tops før. Test inkl. modeksemplet (§4.1) |
 | P3 | "Nu som X" i hovedet = Nu i typen X i tabellen | begge læser `roleOutputRaw` på live-evnerne (`rider_derived_abilities`), aldrig `riders.best_role_rating` (halter efter værdikørslen) |
-| P4 | Kurvens punkt ved "Nu" = tabellens Nu | samme opskrift, ét svar |
-| P5 | Prognose ≥ Nu pr. type før toppen | gulvet fra `trendView`, nu pr. type |
+| P4 | Kurvens punkt ved "Nu" = tabellens Nu | ankret i live Nu, ikke i simuleringens dato 0 |
+| P5 | Prognose ≥ Nu pr. type ved horisont "top" | gulvet fra `trendView`, nu pr. type. Ved "year" intet gulv, som den samlede |
 | P6 | Prognosen må gerne ligge over potentialet | ejerdefinition (#8523); ingen klemning mellem de to |
-| P7 | Andres ryttere får aldrig `types`/`curve` fra trend-tabellen | læsningen filtrerer på eget hold, og routen afviser andres; test som i #8523 |
+| P7 | Kun egne ryttere får `types`/`curve` og `type_values` | gate på `rider.team_id === viewer` (en solgt rytters række kan stå til næste fulde kørsel). Andres ryttere går gennem visnings-stien med gaten `!own && level <= 0`. Test som i #8523 |
 
-**Kendt resterende afvigelse:** "Nu" er live, mens prognosen er fra seneste kørsel (højst en time gammel, eller ved næste hash-ændring). En træningsdag kan løfte Nu over en uændret prognose. P5's gulv dækker det, og ellers er tallene højst én kørsel bagud.
+**Kendt resterende afvigelse:** "Nu" er live, mens prognosen kan være op til ca. et døgn gammel (§4.2). En træningsdag kan løfte Nu over en uændret prognose. P5's gulv dækker det ved horisont "top".
 
 ## 6. Målt baseline (prod, read-only, 8/12 2026)
 
@@ -116,7 +165,9 @@ Evne-historik pr. rytter: median 5 rækker, p95 62, maks 155, ca. 410 byte pr. r
 
 Løbsdags-historikken bruger indekset på `rider_id` alene og filtrerer datoen bagefter (19 rækker smidt). Det er den eneste læsning med kold disk-pris.
 
-**CPU (lokalt, node, syntetisk rytter, 468 simulerede datoer):** trend-simulering ca. 1,6 ms pr. rytter. At regne 8 rolle-ratings pr. dato separat ville koste ca. 0,7 ms ekstra, men simuleringen regner dem allerede i `bestRatingRaw`. At gemme dem i stedet for kun maks er derfor **ca. 0 ms ekstra CPU**. Den daglige fulde kørsel (ca. 3.000 rækker kl. ca. 04 UTC, derefter få pr. time) koster stadig få sekunder CPU.
+**CPU (lokalt, node, syntetisk rytter, 468 simulerede datoer):** trend-simulering ca. 1,6 ms pr. rytter. At regne 8 rolle-ratings pr. dato separat ville koste ca. 0,7 ms ekstra, men simuleringen regner dem allerede i `bestRatingRaw`. At gemme dem i stedet for kun maks er derfor **ca. 0 ms ekstra CPU**. Den daglige fulde kørsel (ca. 3.000 rækker fra kl. 05 dansk tid, dvs. 04 UTC om vinteren og 03 UTC om sommeren, derefter kun manglende ryttere hver time) koster stadig få sekunder CPU. Den nye stopbetingelse (§4.1) forlænger nogle simuleringer. Tillægget måles på den rigtige population før første PR.
+
+**Ikke målt endnu (skal måles før første PR, AGENTS 36):** writerens ekstra arbejde. Søndagskørslen rammer op til ca. 13.900 par (rytter, hold), men `type_values` skrives kun for egne ryttere. For hver af dem skal båndene regnes (`buildTypePrognosisBands`, to fremskrivninger med XP-parametre) sammen med spejder-opslaget pr. hold.
 
 **Ikke målt (ingen evidens):** endpoint-tid fra Railway til klient. Antagelse: `GET /riders/:id/scouting-report` laver i dag ca. 7 sekventielle bølger af Supabase-kald (kontekst, sæson, bånd, fart-billeder i to trin, trend, aldring). Netværket dominerer, ikke SQL.
 
@@ -124,8 +175,8 @@ Løbsdags-historikken bruger indekset på `rider_id` alene og filtrerer datoen b
 
 - **Læsning, egen rytter:** prognose, fremgang, top og kurve for alle typer kommer fra **én række** (`rider_prognosis_trend` på PK). Potentiale pr. type kommer fra **én række** (`rider_potential_estimates` på PK). Fart-billederne (de to historik-læsninger på 60 dage, inkl. den kolde på 83 ms) læses ikke længere til prognosen. Typestien sparer altså to sekventielle bølger og den eneste kolde læsning.
 - **Kurvens historik** læser hele karrieren fra `rider_derived_ability_history` (0,7 ms, p95 ca. 25 KB). Det gør Udvikling-fanen allerede i dag.
-- **Rækkestørrelse:** `types` + `curve` er ca. 8 × (3 tal + ca. 10 punkter) heltal, anslået 0,6-1 KB jsonb pr. række. Med ca. 3.000 rækker giver det ca. 3 MB ekstra. `type_values` er ca. 150 byte × 13.886 = ca. 2 MB.
-- **Skrivning:** writeren regner allerede båndene for egne ryttere i scouting-rapporten. Det samme arbejde flyttes til skrivningen, som sker sjældnere (søndag, kig, holdskifte) end visning.
+- **Rækkestørrelse:** `types` + `curve` er højst ca. 8 × (3 tal + op til ca. 20 punkter) heltal, anslået 0,6-1,5 KB jsonb pr. række. Med ca. 3.000 rækker giver det højst ca. 4,5 MB ekstra. `type_values` er ca. 150 byte pr. egen rytter, altså højst ca. 0,5 MB, da kun egne rækker får feltet.
+- **Skrivning:** båndene regnes i dag kun i læsestien (scouting-rapporten), ikke i writeren. For egne ryttere flyttes arbejdet til skrivningen, som sker sjældnere end visning. Writeren får nye opslag pr. hold (§3.2: spejder-objekt, potentiale, evner, XP-parametre). CPU-tillægget måles før første PR (§6).
 - Ingen nye indeks er nødvendige. Valgfrit og uden for scope: et sammensat indeks `(rider_id, snapshot_date)` på `rider_ability_race_day_history` til de andre flader, der stadig læser den.
 
 ## 8. Alternativer
@@ -134,7 +185,7 @@ Løbsdags-historikken bruger indekset på `rider_id` alene og filtrerer datoen b
 
 | | Fordel | Ulempe |
 |---|---|---|
-| **A. Udvid trend-kørslen (anbefalet)** | Én model for alle tal (løser 70/60), ca. 0 ms ekstra CPU, én række pr. visning, kurven følger med gratis | Migration (2 kolonner) og versionshop; tallene er højst én kørsel gamle |
+| **A. Udvid trend-kørslen (anbefalet)** | Én model for alle tal (løser 70/60), lille CPU-tillæg (kun den længere stopbetingelse), én række pr. visning, kurven følger med | Migration (2 kolonner), versionshop med en tændingsgate, ny punkt- og stopregel; tallene kan være op til et døgn gamle |
 | B. Kør trend-simuleringen ved hver anmodning | Altid helt frisk | Kræver hele karrierens afregnede XP (`training_rider_ticks`) og normaltræningsmålingen pr. anmodning; tunge læsninger på en profilvisning; dobbelt kode |
 | C. Behold fart-modellen pr. type, og lad hovedet bruge maks af den | Ingen migration | Går imod #8604 (ejerens valgte prognose), 30-dages-fart støjer, ingen kurve, og #8900-hullet (ingen grundlag) består |
 
@@ -142,13 +193,13 @@ Løbsdags-historikken bruger indekset på `rider_id` alene og filtrerer datoen b
 
 | | Fordel | Ulempe |
 |---|---|---|
-| **A'. Skriv `type_values` med skønnet (anbefalet)** | Samme skøn, samme ord og samme tidspunkt som det samlede tal; stabilt mellem kig; ét PK-opslag | Migration + writer-ændring + backfill (eksisterende trigger) |
+| **A'. Skriv `type_values` med skønnet for egne ryttere (anbefalet)** | Samme skøn, samme ord og samme tidspunkt som det samlede tal; stabilt mellem skrivninger; ét PK-opslag | Migration, writer-ændring med nye opslag og en særskilt feltbackfill. Andres ryttere forbliver på visnings-stien |
 | B'. Regn ved anmodning (i dag) | Ingen migration | Driver dag for dag med evnerne; mærket "Højeste potentiale" kan skifte uden ny viden |
 
 ## 9. Byggeplan (kun til orientering; hver PR som kladde og bag ny kontakt `development_tab_types_9230` seedet `off`)
 
 1. **Data:** migration (`type_values`, `types`, `curve`), writer skriver `type_values`, feltbackfillen `type_values_backfill_9230` (dry-run, apply post-merge), trend v2 skriver `types`/`curve`, invariant-tests P1/P2/P5/P7. Ingen spillertekst og ingen visning.
-2. **Læsning:** scouting-rapport/projection svarer `types[]` med `{ key, now, potential, prognosis, progress, topSeason }` og `curve` for egne ryttere bag kontakten; andres ryttere får kun `now` + scoutet `potential`.
+2. **Læsning:** scouting-rapport/projection svarer `types[]` med `{ key, now, potential, prognosis, progress, topSeason }` og `curve` for egne ryttere (gate `rider.team_id === viewer`) bag kontakten. Andres ryttere får kun `now` + scoutet `potential` via den eksisterende visnings-sti. Kontakten tændes først efter en komplet v2-kørsel (§4.2).
 3. **UI:** tabellen, minimeret visning og kurven efter hifi (ejer-billede før merge).
 4. **Oprydning:** fjern fart-typestien og læse-fallbacken, når backfill er målt komplet.
 
@@ -156,3 +207,7 @@ Løbsdags-historikken bruger indekset på `rider_id` alene og filtrerer datoen b
 
 1. **Nykøbt egen rytter uden egne træningsdatoer: A, prognose fra start.** Trend-prognosen vises pr. type med det samme sammen med "lærer"-linjen (`learning` på rækken), også før han har trænet på holdet. Der er ingen "–"-periode.
 2. **"Bedste nu" ved lige rating: A, primær type vinder.** Kun ét "Bedste nu"-mærke efter samme regel som `bestRoleForAbilities`: står flere typer lige, vinder den primære type, derefter den sekundære.
+
+### Åbent (sendt til dirigenten 8/12)
+
+3. **Potentiale pr. type efter toppen:** samme formel i alle aldre (A, anbefalet). Typen vises som `max(nu, råt typemål)`, så højeste type altid er lig med det viste samlede tal (P1 holder), også når rytteren aldrig nåede sit skøn. Alternativet er "efter toppen = nu" pr. type som i dag (B). Så kan det samlede tal stå over alle typer, og P1 gælder kun før toppen.
