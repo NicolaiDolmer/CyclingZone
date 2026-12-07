@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (7/12):** #9222 merget, backup taget, apply venter på ejerens kørsel → evnetjek 2x + patch note · **8/12 efter kl. 08: #9210 frist-push i push_deliveries + patch note, væk local_c356132c** · tog: #9256 #9249 #9269 #9268 #9259 (ejer-merge, venter CI) · ny PC NDOLMERPC kører opsætnings-prompt (OneDrive handovers) → PC1 fase 0 (#9263) · DolmerPC: bundle i OneDrive git-bundles, 42 dirty worktrees til arkiv · #9267 efter spor · onboarding-dag denne uge.
+> **🎯 Next action (7/12):** #9222 kørt + verificeret 2x, patch note pending · **8/12 efter kl. 08: #9210 frist-push i push_deliveries + patch note, væk local_c356132c** · tog: #9256 #9269 #9268 #9259 #9273 (ejer-go) · NDOLMERPC opsætning kører (Remote Control) → PR bootstrap-fix → PC1 fase 0 (#9263) · DolmerPC sikret i OneDrive git-bundles · #9267 efter spor.
 >
-> **🤖 Working agent:** Dirigent 7/12 (Claude Code, PC1): merge-tog, PR-stak #9231, 9b53c355, GitHub-gennemgang, MASTERPLAN med ejeren.
+> **🤖 Working agent:** Dirigent 7/12 (Claude Code, DolmerPC): merge-tog, spor, ny PC.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
