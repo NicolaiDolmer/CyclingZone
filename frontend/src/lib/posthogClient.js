@@ -39,7 +39,7 @@
 //     felter som del af capture.
 
 import { isLikelyAutomation, isPrerendering } from "./clarityBotSignals.js";
-import { registerPosthogCapture, POSTHOG_CAPTURE_READY_EVENT } from "./posthogCapture.ts";
+import { registerPosthogCapture, discardPendingPosthogEvents, POSTHOG_CAPTURE_READY_EVENT } from "./posthogCapture.ts";
 import { CLICK_ID_KEYS, UTM_KEYS, getLegacyCampaignParams } from "./attribution.js";
 
 // import.meta.env optional-chained så modulet kan importeres i node --test,
@@ -404,6 +404,8 @@ export function resetPosthog() {
 // gemte samtykke. Ventende bruger-events smides væk.
 export function optOutPosthog() {
   pendingUserEvents.length = 0;
+  // #9081: ogsaa koeen fra capturePosthogEventWhenReady (fx route_not_found).
+  discardPendingPosthogEvents();
   if (!posthogStarted || !client) return;
   posthogOptedOut = true;
   try {
