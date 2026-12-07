@@ -8,7 +8,8 @@
 // Indhold (ejer 7/11): navn (Inter Tight, aldrig Bebas, TASTE P4), nation, hold,
 // alder, spillets egne status-maerker (RiderBadges), ryttertype, rating, dette
 // loeb (etape, samlet, troejer), vaerdi og kontrakt, sidste 5 uger, alle evner
-// i profilens raekkefoelge og farver. Egne ryttere: ogsaa potentiale, form nu,
+// i profilens raekkefoelge og farver. Potentiale: egne ryttere fuldt, andres som
+// holdets scoutede skoen + antal kig (#7986). Egne ryttere: ogsaa form nu,
 // traethed nu og planen for naeste etape (scouting-fog for alle andre).
 //
 // Modellen (lib/riderHoverCardModel.ts) afgoer hvad der vises; her hentes og
@@ -299,7 +300,9 @@ const JERSEY_VAR: Record<JerseyDayType, string> = {
 
 // #8523: potentialet og, med tændt flag, den samlede prognose fra samme estimat-svar.
 // Uden flaget har svaret ingen prognosisView, og kun potentialet vises som før.
-function OwnPotential({ riderId }: { riderId: string }) {
+// #7986: andres ryttere får holdets scoutede skøn og "Scouted N times" (samme
+// komponent og samme svar som rytterprofilens hero, RiderProfileHero showLooks).
+function CardPotential({ riderId, isOwn }: { riderId: string; isOwn: boolean }) {
   const { t } = useTranslation();
   const scouting = useScouting();
   const prognosis = prognosisViewOf(scouting.estimateFor(riderId));
@@ -307,7 +310,7 @@ function OwnPotential({ riderId }: { riderId: string }) {
     <>
       <div className="mt-3 flex items-center justify-between gap-3 border-t border-cz-border pt-2.5" data-rider-hover-potential="">
         <span className={LABEL}>{t("rider:header.potential")}</span>
-        <ScoutablePotentiale rider={{ id: riderId }} scouting={scouting} />
+        <ScoutablePotentiale rider={{ id: riderId }} scouting={scouting} showLooks={!isOwn} />
       </div>
       {prognosis && (
         <div className="mt-2 flex items-center justify-between gap-3" data-rider-hover-prognosis="">
@@ -543,7 +546,7 @@ export function CardContent({ model, extra, titleId, honours, onWatchlist = null
         </dl>
       )}
 
-      {model.showPotential && <OwnPotential riderId={model.id} />}
+      {model.showPotential && <CardPotential riderId={model.id} isOwn={model.isOwn} />}
 
       {extra && <div className="mt-3 border-t border-cz-border pt-2.5">{extra}</div>}
 
