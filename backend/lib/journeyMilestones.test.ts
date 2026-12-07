@@ -69,8 +69,9 @@ function world() {
       { id: "u-new", created_at: "2026-12-01T10:00:00Z", consent_preferences: null },
       { id: "u-declined", created_at: "2026-12-02T10:00:00Z", consent_preferences: { analytics: false } },
       { id: "u-old", created_at: "2025-01-01T10:00:00Z", consent_preferences: null },
+      { id: "u-admin", created_at: "2026-12-03T10:00:00Z", consent_preferences: null, role: "admin" },
     ],
-    teams: [human("t-new", "u-new"), human("t-declined", "u-declined"), human("t-old", "u-old"), { id: "t-ai", user_id: "u-new", is_ai: true }],
+    teams: [human("t-new", "u-new"), human("t-declined", "u-declined"), human("t-old", "u-old"), human("t-admin", "u-admin"), { id: "t-ai", user_id: "u-new", is_ai: true }],
     user_milestones: [] as any[],
     auctions: [
       { id: "a2", current_bidder_id: "t-new", actual_end: "2026-12-04T09:00:00Z", status: "completed", current_price: 900 },
@@ -79,6 +80,7 @@ function world() {
       { id: "a-ai", current_bidder_id: "t-ai", actual_end: "2026-12-01T12:00:00Z", status: "completed" },
       { id: "a-old", current_bidder_id: "t-old", actual_end: "2026-12-05T09:00:00Z", status: "completed" },
       { id: "a-dec", current_bidder_id: "t-declined", actual_end: "2026-12-05T09:00:00Z", status: "completed" },
+      { id: "a-admin", current_bidder_id: "t-admin", actual_end: "2026-12-05T10:00:00Z", status: "completed" },
     ],
     race_entries: [
       { team_id: "t-new", race_id: "r-auto", created_at: "2026-12-01T11:00:00Z", is_auto_filled: true },
@@ -131,12 +133,13 @@ test("sweep: only new users, Postgres row written, PostHog gets real timestamp, 
   const res = await runJourneyMilestoneSweep({ supabase: client, now: NOW, apiKey: "phc_test", fetchImpl: okFetch(calls) as any, reportError: () => {} });
   assert.deepEqual(
     inserts.map((r) => `${r.user_id}|${r.milestone}`).sort(),
-    ["u-declined|first_auction_won", "u-new|first_auction_won", "u-new|first_lineup_set"],
+    ["u-admin|first_auction_won", "u-declined|first_auction_won", "u-new|first_auction_won", "u-new|first_lineup_set"],
   );
   assert.ok(!inserts.some((r) => r.user_id === "u-old"), "veteraner uden for vinduet faar ingen milepael");
-  assert.equal(res.recorded, 3);
+  assert.equal(res.recorded, 4);
   assert.equal(res.sent, 2);
   assert.ok(!calls.some((c) => c.distinct_id === "u-declined"), "aktiv afvisning sendes aldrig");
+  assert.ok(!calls.some((c) => c.distinct_id === "u-admin"), "interne brugere (admin) sendes aldrig");
   const win = calls.find((c) => c.event === FIRST_AUCTION_WON_EVENT);
   assert.equal(win.timestamp, "2026-12-03T09:00:00.000Z");
   assert.equal(win.properties.$lib, "cyclingzone-backend");
@@ -158,7 +161,7 @@ test("sweep: without a PostHog key the Postgres row is still written", async () 
   const { client, inserts } = fakeSupabase(w);
   const res = await runJourneyMilestoneSweep({ supabase: client, now: NOW, apiKey: null, reportError: () => {} });
   assert.equal(res.skipped, "no_posthog_key");
-  assert.equal(inserts.length, 3);
+  assert.equal(inserts.length, 4);
 });
 
 test("sweep: insert failure sends nothing and reports once; missing table is silent", async () => {

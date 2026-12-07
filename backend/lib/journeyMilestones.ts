@@ -19,6 +19,12 @@
 //     race_entries.team_id).
 //   • PostHog faar det rigtige tidspunkt (actual_end / created_at), ikke sweepens.
 //   • Aktiv afvisning (consent_preferences.analytics === false) sendes aldrig.
+//     ConsentProvider skubber altid en nyere lokal afvisning til DB (consentSync.ts),
+//     saa serveren ikke sender noget, klienten ikke selv ville sende.
+//   • Interne brugere (admin, som klientens isInternalPosthogUser) sendes aldrig;
+//     testhold er ude via isHumanTeam.
+//   • At-most-once: raekken skrives FOER PostHog-kaldet. Fejler kaldet, sendes
+//     milepaelen ikke igen (samme kontrakt som first_race_with_own_squad).
 //   • Kaster aldrig: fejl rapporteres til Sentry og sweepen returnerer en optaelling.
 
 import { captureException } from "./sentry.js";
@@ -29,6 +35,7 @@ import {
   getPosthogProjectKey,
   hasDeclinedAnalytics,
   isHumanTeam,
+  isInternalServerUser,
   type FetchLike,
 } from "./posthogServer.ts";
 
@@ -46,7 +53,7 @@ type Result<T> = { data: T | null; error: PgError };
 type Supabase = { from: (table: string) => any };
 type ErrorReporter = (err: unknown, context: Record<string, unknown>) => void;
 
-type UserRow = { id: string; created_at?: string | null; consent_preferences?: unknown };
+type UserRow = { id: string; created_at?: string | null; consent_preferences?: unknown; role?: string | null };
 type TeamRow = { id: string; user_id: string | null; is_ai?: boolean | null; is_bank?: boolean | null; is_test_account?: boolean | null };
 type AuctionRow = { id: string; current_bidder_id: string; actual_end: string | null; current_price?: number | null; is_youth?: boolean | null };
 type EntryRow = { team_id: string; race_id: string; created_at: string | null };
@@ -192,7 +199,7 @@ export async function runJourneyMilestoneSweep(args: JourneySweepArgs): Promise<
     // Alle opslag pagineres (PostgREST stopper tavst ved 1000 raekker, #3331) og
     // har en stabil .order(), saa offset-sider ikke springer raekker over.
     const users = (await fetchAllRows(() =>
-      supabase.from("users").select("id, created_at, consent_preferences").gte("created_at", since).order("id"),
+      supabase.from("users").select("id, created_at, consent_preferences, role").gte("created_at", since).order("id"),
     )) as UserRow[];
     if (!users.length) return { candidates: 0, recorded: 0, sent: 0, skipped: "no_new_users" };
     const usersById = new Map(users.map((u) => [String(u.id), u]));
@@ -256,7 +263,10 @@ export async function runJourneyMilestoneSweep(args: JourneySweepArgs): Promise<
     const apiKey = args.apiKey === undefined ? getPosthogProjectKey() : args.apiKey;
     if (!apiKey) return { candidates: hits.length, recorded: recorded.length, sent: 0, skipped: "no_posthog_key" };
 
-    const eligible = recorded.filter((h) => !hasDeclinedAnalytics(usersById.get(h.userId)?.consent_preferences));
+    const eligible = recorded.filter((h) => {
+      const user = usersById.get(h.userId);
+      return !hasDeclinedAnalytics(user?.consent_preferences) && !isInternalServerUser(user);
+    });
     const outcomes = await Promise.all(
       eligible.map((h) =>
         captureServerEvent(

@@ -115,6 +115,10 @@ Tre skrive-veje:
 1. **`player_events` + PostHog-spejling:** klienten via `logEvent()`/`logFirstEvent()`. Postgres-rækken kræver analytics-ja; PostHog-kopien følger PostHog-gaten (§2b). Navnet står i `KNOWN_EVENTS` (`frontend/src/lib/logEvent.js`).
 2. **Kun PostHog:** `capturePosthogEvent()` for adfærdsmålinger, der ikke må tælle som aktivitet i retention-RPC'erne. Navnet står i `POSTHOG_ONLY_EVENTS` (`frontend/src/lib/posthogCapture.ts`).
 3. **Server:** `player_events`-inserts med service-role (betaling) og PostHog-milepæle fra backend (`captureServerEvent` i `backend/lib/posthogServer.ts`, dedup i `user_milestones`). Adblock-sikre og uafhængige af om spilleren er online.
+   Fælles kontrakt for server-milepælene (`first_race_with_own_squad`, `first_auction_won`, `first_lineup_set`):
+   - **At-most-once:** `user_milestones`-rækken skrives FØR PostHog-kaldet. Fejler kaldet (timeout, netværk), sendes milepælen ikke igen. Postgres er sandheden; PostHog kan i sjældne tilfælde mangle et event, men får aldrig dubletter.
+   - **Samtykke:** `users.consent_preferences.analytics === false` sendes aldrig. `ConsentProvider` skubber altid en nyere lokal afvisning til DB (`frontend/src/lib/consentSync.ts`), også en afvisning før login og en hvor DB-skrivningen fejlede. Serveren sender altså ikke noget, klienten ikke selv ville sende.
+   - **Interne brugere:** admin-rollen sendes aldrig (`isInternalServerUser`, samme regel som klientens `isInternalPosthogUser`); testhold er ude via menneskehold-filteret. Postgres-rækken skrives stadig.
 
 > **Regel:** et nyt event kræver **en række her OG et navn i `KNOWN_EVENTS` eller `POSTHOG_ONLY_EVENTS`** (server-events kun en række). **Og et navn i et katalog skal fyres et sted i koden.** Guarden `node scripts/check-event-catalog.mjs` håndhæver begge retninger: et udokumenteret kaldssted fejler, og et katalognavn uden kaldssted fejler som **dødt event** ([#9081](https://github.com/NicolaiDolmer/CyclingZone/issues/9081); `onboarding_first_bid_recommendation_clicked` døde lydløst i #8316). Den scanner `.js/.jsx/.ts/.tsx` i `frontend/src` og de backend-filer, der kalder `captureServerEvent`. Den kører i CI (`frontend-build`, required), i `scripts/preflight-pr.ps1` og som `npm run check:event-catalog` ([#5369](https://github.com/NicolaiDolmer/CyclingZone/issues/5369)).
 >
@@ -422,7 +426,7 @@ service-kald til resync bevares. Claude applies migrationen efter merge.
 
 | # | Sag | Blokerer |
 |---|---|---|
-| [#4321](https://github.com/NicolaiDolmer/CyclingZone/issues/4321) / [#9081](https://github.com/NicolaiDolmer/CyclingZone/issues/9081) | PostHog variant A (ejer 6/10) kører i prod. Rest: tragt- og D1/D7-dashboard i PostHog, server-milepæle for vundet auktion og første udtagelse, søgning uden resultat og ukendte ruter | Produkt-funnels |
+| [#4321](https://github.com/NicolaiDolmer/CyclingZone/issues/4321) / [#9081](https://github.com/NicolaiDolmer/CyclingZone/issues/9081) | PostHog variant A (ejer 6/10) kører i prod med tragt- og D1/D7-dashboard. Rest: søgetekst ved 0 resultater ([#9267](https://github.com/NicolaiDolmer/CyclingZone/issues/9267)) | Produkt-funnels |
 | [#3797](https://github.com/NicolaiDolmer/CyclingZone/issues/3797) | GSC-service-konto oprettes af ejeren, så `gsc-report.mjs` kan køre | Søgemåling |
 | [#5051](https://github.com/NicolaiDolmer/CyclingZone/issues/5051) | LTV-prisdrift 26500 mod 21200 | Troværdige penge-tal i admin |
 | [#3453](https://github.com/NicolaiDolmer/CyclingZone/issues/3453) | `/admin/growth` opdateres ikke automatisk | Tillid til dashboardet |
