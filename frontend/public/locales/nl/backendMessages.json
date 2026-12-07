@@ -864,6 +864,17 @@
         "deadlines": "{count, plural, one {# deadline} other {# deadlines}}",
         "academy": "{count, plural, one {# academieupdate} other {# academieupdates}}"
       }
+    },
+    "deadline": {
+      "more": "nog {count}",
+      "contract_expiring": {
+        "title": "{count, plural, one {# contract loopt af} other {# contracten lopen af}}",
+        "body": "De contracten van {names} lopen binnenkort af."
+      },
+      "selection_warning": {
+        "title": "{count, plural, one {# koers heeft een selectie nodig} other {# koersen hebben een selectie nodig}}",
+        "body": "Kies je renners voor {names}."
+      }
     }
   }
 }

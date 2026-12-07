@@ -142,7 +142,7 @@ import { loadClearedTeamIds } from "./raceEntryClears.js";
 import { floorAwareRescueCap, loadSameDaySiblingNeeds } from "./raceDayFloorPlan.js"; // #7339
 import { recoverInstantTrainingBeforeStage } from "./trainNowInstantRecovery7737.js";
 import { cancelEmptyRaceAtStart } from "./raceCancellation.js"; // #9205
-import { checkStageDateOpen, cancelRaceMissedDateAtStart, holdRaceForSettledDate, isSettledDateLoadError, loadRaceSettledRiderIds, settlementPendingError } from "./raceSettledDate9231.js"; // #9231
+import { checkStageDateOpen, cancelRaceMissedDateAtStart, holdRaceForSettledDate, isSettledDateLoadError, isStageReleasedForDate, loadRaceSettledRiderIds, releasedStageMayRun, settlementPendingError } from "./raceSettledDate9231.js"; // #9231, #9248
 import { loadRaceTrainNowLock, loadTrainNowInstantRiderIds } from "./trainNowLock.js"; // #6006/#6139, #7737
 import { AUTO_FILL_SOURCES, writeRaceEntriesWithSource } from "./raceEntryAutoFillSource.js";
 import { captureException } from "./sentry.js";
@@ -3677,9 +3677,11 @@ export async function simulateStageByIndex({
   const finalizeStartedAt = new Date().toISOString();
   let finalizeDone = [];
   let resumedState = null;
+  let finalizeStateRaw = null; // #9248: ejerens frigivelse af et holdt løb læses herfra
   if (resumeEnabled || trainingOwnsRecovery) {
     const row = await readFinalizeStateFn(supabase, race.id);
     if(row?.finalize_state?.condition_recovery_hold) throw new Error('Race is held for reviewed historical recovery');
+    finalizeStateRaw = row?.finalize_state ?? null;
     if(resumeEnabled) {
       resumedState = normalizeFinalizeState(row?.finalize_state, { stageNumber });
       if (resumedState) finalizeDone = [...resumedState.done];
@@ -3964,8 +3966,15 @@ export async function simulateStageByIndex({
           throw settlementPendingError(message);
         }
       } else if (settled > 0 || closing === true) {
-        await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate, settled, now });
-        throw new Error(`Race ${race.id} stage ${stageNumber}: date ${tickDate} ${settled > 0 ? `already settled for ${settled} starter(s)` : "closes for settlement"}; race held (#9231)`);
+        // #9248 (ejer 6/12): efter datoen køres etapen kun, når ejeren har frigivet netop den
+        // etape og dato, ingen startende har en færdig afregning, og alle er afregnet.
+        const released = isStageReleasedForDate(finalizeStateRaw, stageNumber, tickDate);
+        if (releasedStageMayRun({ released, settled, missing })) {
+          console.log(`  ▶️ race ${race.id} stage ${stageNumber}: released by owner for ${tickDate}, all starters awaiting reconciliation (#9248)`);
+        } else {
+          await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate, settled, now });
+          throw new Error(`Race ${race.id} stage ${stageNumber}: date ${tickDate} ${settled > 0 ? `already settled for ${settled} starter(s)` : "closes for settlement"}; race held (#9231)`);
+        }
       }
     }
 
@@ -4272,7 +4281,15 @@ export async function simulateStageByIndex({
         // #9231: afregnet dato => et genforsøg kan aldrig lykkes. Hold løbet (én alarm), så
         // scheduleren holder op med at prøve hvert femte minut. Reparationen er ejer-gated.
         if (trainingOwnsRecovery && isSettledDateLoadError(err)) {
-          await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate: null, settled: null, now });
+          // Sentry CYCLINGZONE-BV: uden dato og antal sagde alarmen "date ? ... ? starter(s)".
+          // Datovagten slås op bedst muligt; fejler opslaget, holdes løbet stadig.
+          let guard = null;
+          try {
+            guard = await stageDateGuard({ supabase, race, stageNumber, riderIds: entrants.map((e) => e.rider_id), teamIds: entrants.map((e) => e.team_id), now });
+          } catch (guardErr) { // best-effort: holdet skrives alligevel; kun alarmens dato og antal mangler
+            console.error(`  ⚠️  race ${race.id} stage ${stageNumber}: date lookup for the hold failed: ${guardErr.message}`);
+          }
+          await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate: guard?.tickDate ?? null, settled: guard?.settled ?? null, now });
         }
         if (trainingOwnsRecovery) throw err;
       }

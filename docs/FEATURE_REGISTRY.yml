@@ -1198,13 +1198,10 @@ features:
     title_en: Academy page with tabs and age focus
     title_da: Akademisiden med faner og aldersfokus
     state: live
-    flag: academy_page_v2_8081
     ssot: docs/YOUTH_RULES.md
     epic: 8081
-    verified: 2026-11-26
-    note: "On 26/11 kl. 23:09 efter ejer-go 26/11 (#8549/#8081). Ugens træk læser aktivt aldersfokus med gyldig privat konfiguration."
-    decision: taend
-    decide_by: 2026-11-30
+    verified: 2026-12-07
+    note: "Live for alle siden 26/11 (ejer-go #8549/#8081). Kodekontakten academy_page_v2_8081 fjernet 7/12 (#9235, ejer-beslutning): udgave A, aldersfokus og regnskabsfanen er permanente, den gamle side er slettet. app_config-rækken slettet 7/12 efter deploy af #9271 (værdien arkiveret på #9235)."
 
   - id: scout-system
     area: academy

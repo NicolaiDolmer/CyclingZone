@@ -864,6 +864,17 @@
         "deadlines": "{count, plural, one {# date limite} other {# dates limites}}",
         "academy": "{count, plural, one {# mise à jour de l'académie} other {# mises à jour de l'académie}}"
       }
+    },
+    "deadline": {
+      "more": "{count} autres",
+      "contract_expiring": {
+        "title": "{count, plural, one {# contrat expire} other {# contrats expirent}}",
+        "body": "Les contrats de {names} se terminent bientôt."
+      },
+      "selection_warning": {
+        "title": "{count, plural, one {# course attend ta sélection} other {# courses attendent ta sélection}}",
+        "body": "Choisis tes coureurs pour {names}."
+      }
     }
   }
 }

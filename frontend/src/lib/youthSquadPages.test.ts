@@ -94,11 +94,10 @@ test("#5519 wiring: Layout sætter menupunkterne lige efter My Team og deler dis
   assert.doesNotMatch(gate, /apiFetch\(/);
 });
 
-test("#5519 wiring: Academy mister Youth squads-kortet når kontakten er tændt", () => {
+test("#5519/#9235: Academy har intet Youth squads-kort (det gamle Coming soon-kort er fjernet med den gamle side)", () => {
   const academy = read("../pages/AcademyPage.jsx");
-  const gateIdx = academy.indexOf("{!youthSquadPagesOn && (");
-  const cardIdx = academy.indexOf('t("youthSquads.title")');
-  assert.ok(gateIdx > 0 && cardIdx > gateIdx, "kortet skal ligge inde i !youthSquadPagesOn-grenen");
+  assert.equal(academy.includes("youthSquads."), false);
+  assert.equal(academy.includes("youthSquadPagesOn"), false);
 });
 
 test("#5519 wiring: ruten er route-gatet på squad-namespacet", () => {

@@ -3,38 +3,16 @@
   "clubFull": "Your club has no free places.",
   "title": "Academy",
   "subtitle": "Sign young talent for your U23 and junior teams, and follow what your youth work earns.",
-  "slotsU23": "U23 {used}/{max}",
-  "slotsJunior": "Junior {used}/{max}",
   "balance": "Balance: {amount} CZ$",
   "disabledTitle": "Follow the academy on the roadmap",
   "disabledNote": "The academy is not open on your account yet.",
   "disabledAction": "See the roadmap",
   "graduationHeading": "Graduating riders",
-  "intakeHeading": "Intake candidates",
   "emptyIntake": "No intake candidates right now. New candidates arrive every Sunday.",
   "emptyAction": "Go to auctions",
   "emptyIntakeTitle": "Find a young rider in the auctions",
   "squadLinks": {
-    "title": "Your youth teams",
-    "description": "Every talent you sign joins your U23 team or your junior team. You see and manage them there.",
-    "u23": "U23 team",
-    "junior": "Junior team",
-    "count": "{used}/{max}",
-    "full": "Full"
-  },
-  "landsOnU23": "Your junior team is full, so he joins your U23 team.",
-  "youthSquads": {
-    "title": "Youth squads",
-    "roadmap": "Roadmap",
-    "comingSoon": "Coming soon",
-    "junior": {
-      "title": "Junior team",
-      "description": "Riders aged 18 or younger. Own races and standings."
-    },
-    "u23": {
-      "title": "U23 team",
-      "description": "Riders aged 22 or younger. Own races, divisions and promotion."
-    }
+    "count": "{used}/{max}"
   },
   "seriousBadge": "Serious prospect",
   "potential": "Potential",
@@ -215,29 +193,6 @@
     "freeHint": "This rider is out of contract, so there's no buyout fee.",
     "cannotAfford": "You can't afford the buyout fee.",
     "confirm": "Release rider"
-  },
-  "pnl": {
-    "heading": "Academy accounts",
-    "subtitle": "Only realized sales count. Your U23 and junior riders show no value here until they are sold.",
-    "loadingNote": "Loading academy accounts...",
-    "cumulativeHeading": "All-time cash flow",
-    "driftPaid": "Upkeep paid",
-    "signingFeesPaid": "Signing fees paid",
-    "salesProceeds": "Sale proceeds",
-    "valueCreation": "Sale premium",
-    "netCashFlow": "Net cash flow",
-    "premiumCaption": "Sale premium is the amount received above each rider's market value at the moment they were listed for sale.",
-    "currentHeading": "U23 and junior teams now",
-    "slotsLabel": "Places used",
-    "payrollLabel": "Current payroll (per season)",
-    "currentCaption": "A snapshot of your U23 and junior teams today, not part of the cash flow totals on the left.",
-    "salesHeading": "Recent youth sales",
-    "emptySales": "No youth riders sold yet.",
-    "colRider": "Rider",
-    "colDate": "Date",
-    "colPrice": "Sale price",
-    "colPremium": "Premium",
-    "unknownRider": "Former youth rider"
   },
   "graduationBanner": {
     "title": "{count, plural, one {1 rider has outgrown his squad} other {# riders have outgrown their squad}}",

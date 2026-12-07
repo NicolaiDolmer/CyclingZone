@@ -1,5 +1,5 @@
-// #8081 (ejervalg 16/11): akademisiden udgave A, overblik + faner. Kun bag kontakten
-// academy_page_v2_8081; slukket renderer AcademyPage præcis som før.
+// #8081 (ejervalg 16/11): akademisiden udgave A, overblik + faner. Permanent siden #9235
+// (kontakten academy_page_v2_8081 og den gamle side er fjernet, ejer 7/12).
 //
 //   Overblik  Optag · Junior x/10 · U23 y/12 · Talenter. Trupgrænserne er de
 //             RIGTIGE lofter (squadCaps.ts, spejl af backend/lib/squads.js SQUAD_CAPS).
@@ -12,8 +12,7 @@
 //   A4 ingen link-lignende farvet tekst; guld kun på sidens ene handling (hent ugens kandidater).
 //
 // #8060 (ejervalg 16/11, godkendt 17/11): Akademi-regnskab er sin egen fane (AcademyLedgerTab, pr. saeson
-// med rigtige tal). Det gamle AcademyPnl under fanerne vises ikke i udgave A, fordi det taeller andre
-// ryttere og ville modsige fanen; den gamle side (kontakten slukket) er uaendret.
+// med rigtige tal). Det gamle AcademyPnl er fjernet sammen med den gamle side (#9235).
 import { useEffect, useRef, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
 import { Link } from "react-router";
@@ -41,7 +40,7 @@ type IntakeItem = { intakeId: string; rider: { id: string } } & Record<string, u
 export interface AcademyV2Props {
   giftIntake: IntakeItem[];
   regularIntake: IntakeItem[];
-  renderIntakeCard: (item: IntakeItem, opts: { showLanding: true }) => ReactNode;
+  renderIntakeCard: (item: IntakeItem) => ReactNode;
   intakePull: { enabled: boolean; pulledThisWeek: boolean };
   pullBusy: boolean;
   pullError: string | null;
@@ -53,13 +52,12 @@ export interface AcademyV2Props {
   academyProfile: AcademyProfile | null;
   saveProfile: (profile: ProfileValue) => Promise<SaveResult>;
   refreshAcademy: () => Promise<void>;
-  footer: ReactNode;
 }
 
 export default function AcademyV2(props: AcademyV2Props) {
   const {
     giftIntake, regularIntake, renderIntakeCard, intakePull, pullBusy, pullError, onPull,
-    roster, seasonYear, squadCounts, clubCapacity, academyProfile, saveProfile, refreshAcademy, footer,
+    roster, seasonYear, squadCounts, clubCapacity, academyProfile, saveProfile, refreshAcademy,
   } = props;
   const { t } = useTranslation(["academy", "academyV2"]);
   const pullOpen = intakePull.enabled && !intakePull.pulledThisWeek;
@@ -152,7 +150,7 @@ export default function AcademyV2(props: AcademyV2Props) {
                   <span>{t("boardGift.context")}</span>
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {giftIntake.map((item) => renderIntakeCard(item, { showLanding: true }))}
+                  {giftIntake.map((item) => renderIntakeCard(item))}
                 </div>
               </section>
             )}
@@ -170,7 +168,7 @@ export default function AcademyV2(props: AcademyV2Props) {
               )}
               {regularIntake.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {regularIntake.map((item) => renderIntakeCard(item, { showLanding: true }))}
+                  {regularIntake.map((item) => renderIntakeCard(item))}
                 </div>
               ) : pullOpen ? null : (
                 <EmptyState
@@ -213,8 +211,6 @@ export default function AcademyV2(props: AcademyV2Props) {
             </TabPanel>
           ) : null}
         </Tabs>
-
-        {footer}
       </div>
     </div>
   );

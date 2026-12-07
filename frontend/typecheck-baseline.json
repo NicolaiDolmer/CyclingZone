@@ -474,9 +474,6 @@
     "TS2604": 1,
     "TS2786": 1
   },
-  "src/components/AcademyPnl.jsx": {
-    "TS2339": 11
-  },
   "src/components/AnnualMeetingNudgeCard.jsx": {
     "TS2322": 1
   },
@@ -1867,10 +1864,6 @@
     "TS2339": 24,
     "TS2345": 2
   },
-  "src/lib/useAcademyPnl.js": {
-    "TS2339": 2,
-    "TS2345": 3
-  },
   "src/lib/useAuctionBidding.js": {
     "TS2345": 10
   },
@@ -1979,7 +1972,6 @@
     "TS2810": 1
   },
   "src/pages/AcademyPage.jsx": {
-    "TS2322": 3,
     "TS2339": 2,
     "TS2345": 1
   },
