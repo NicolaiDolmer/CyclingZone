@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (7/12):** Sentry BW rettet (rebuild, paritet 0) + A8 via #9256 · tog: #9210 (ejer-merge) #9256 #9249 · i dag: spor scout-area, tracking, ranking-guard-9262, flags-9235 (akademi v2) · #9222 dry-run live med ejer · ny PC fase 0 på NICOLAIPC (#9263) · winback-tekst senere i dag · Trin B efter spejder+tracking · onboarding-designdag denne uge · #7645/#7754 → race engine-session · #9238 pauset.
+> **🎯 Next action (7/12):** Sentry BW rettet + A8 via #9256 · #9210 merget (e47ab8426): **8/12 efter kl. 08 tjek rigtig frist-push i push_deliveries + patch note live, væk sporet local_c356132c** · tog: #9222 (Claude-markør c66cc2b) #9256 #9249 · #9222 dry-run live med ejer efter merge · #9238/#9268 retning ejer-ok, 2 rettelser + nye billeder, kladde til ejer-"merge" · #9267 søgetekst planlagt (efter nuværende spor) · ny PC: afventer drev-liste (#9263) · winback senere · Trin B efter spejder+tracking · onboarding-dag denne uge.
 >
 > **🤖 Working agent:** Dirigent 7/12 (Claude Code, PC1): merge-tog, PR-stak #9231, 9b53c355, GitHub-gennemgang, MASTERPLAN med ejeren.
 
