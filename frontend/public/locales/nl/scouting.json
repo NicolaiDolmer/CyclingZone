@@ -197,6 +197,7 @@
       "title": "Een missie starten",
       "busyQueue": "Alle scouts zijn bezig. De opdracht begint zodra er een vrij is, rond {time}. {cost, number} CZ$ bij de start.",
       "busyQueueNoTime": "Alle scouts zijn bezig. De opdracht begint zodra er een vrij is. {cost, number} CZ$ bij de start.",
+      "busyNoQueue": "Alle scouts zijn bezig. Je kunt een missie starten zodra er een vrij is.",
       "queueFull": "De wachtrij is vol ({max} van {max}). Verwijder een opdracht of wacht tot er een begint.",
       "free": "Er is een scout vrij. De missie begint nu en kost {cost, number} CZ$.",
       "addToQueue": "Aan wachtrij toevoegen",

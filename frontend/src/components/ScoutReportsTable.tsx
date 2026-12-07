@@ -67,6 +67,7 @@ const POOL_FILTERS = ["all", "free_agent", "team"] as const;
 
 export default function ScoutReportsTable({ completed, teamHistory, scouting, seasonYear, missionLabel, onVisibleCount, onGoToJobs, framedFilters = false }: Props) {
   const { t } = useTranslation("scouting");
+  const { t: tTypes } = useTranslation("riderTypes");
   const navigate = useNavigate();
   const baseRows = useMemo(() => buildScoutReportRows({ completed, teamHistory }), [completed, teamHistory]);
   const idsKey = baseRows.map((r) => r.riderId).join(",");
@@ -116,11 +117,12 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
       _name: `${rider?.lastname ?? ""} ${rider?.firstname ?? ""}`.trim(),
       _age: getRiderAge(rider?.birthdate ?? null, seasonYear),
       _team: rider?.team?.name ?? "",
-      _type: rider?.primary_type ?? null,
+      // Sorteres paa den viste (oversatte) typebetegnelse, ikke den interne noegle.
+      _type: rider?.primary_type ? tTypes(`types.${rider.primary_type}`) : null,
       _level: scouting.levelFor(row.riderId),
       _potentialSort: scoutSortValue(scouting.estimateFor(row.riderId)),
       _date: row.date ? Date.parse(row.date) : 0,
-    })), [baseRows, riders, scouting, seasonYear]);
+    })), [baseRows, riders, scouting, seasonYear, tTypes]);
 
   const loaded = baseRows.length === 0 || loadFailed || Object.keys(riders).length > 0;
   // Fanens tal er det, spilleren kan se: 0 ved en fejlet hentning.

@@ -197,6 +197,7 @@
       "title": "Iniciar una misión",
       "busyQueue": "Todos los ojeadores están ocupados. La tarea empieza cuando uno quede libre, hacia las {time}. {cost, number} CZ$ al empezar.",
       "busyQueueNoTime": "Todos los ojeadores están ocupados. La tarea empieza cuando uno quede libre. {cost, number} CZ$ al empezar.",
+      "busyNoQueue": "Todos los ojeadores están ocupados. Podrás iniciar una misión cuando uno quede libre.",
       "queueFull": "La cola está llena ({max} de {max}). Quita una tarea o espera a que empiece una.",
       "free": "Hay un ojeador libre. La misión empieza ahora y cuesta {cost, number} CZ$.",
       "addToQueue": "Añadir a la cola",

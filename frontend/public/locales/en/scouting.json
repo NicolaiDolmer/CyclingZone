@@ -197,6 +197,7 @@
       "title": "Start a mission",
       "busyQueue": "All scouts are busy. The job starts when one is free, around {time}. {cost, number} CZ$ when it starts.",
       "busyQueueNoTime": "All scouts are busy. The job starts when one is free. {cost, number} CZ$ when it starts.",
+      "busyNoQueue": "All scouts are busy. You can start a mission when one is free.",
       "queueFull": "The queue is full ({max} of {max}). Remove a job or wait for one to start.",
       "free": "A scout is free. The mission starts now and costs {cost, number} CZ$.",
       "addToQueue": "Add to queue",

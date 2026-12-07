@@ -197,6 +197,7 @@
       "title": "Start en mission",
       "busyQueue": "Alle spejdere er optaget. Opgaven starter, når en er ledig, omkring kl. {time}. {cost, number} CZ$, når den starter.",
       "busyQueueNoTime": "Alle spejdere er optaget. Opgaven starter, når en er ledig. {cost, number} CZ$, når den starter.",
+      "busyNoQueue": "Alle spejdere er optaget. Du kan starte en mission, når en er ledig.",
       "queueFull": "Køen er fuld ({max} af {max}). Fjern en opgave, eller vent til en starter.",
       "free": "En spejder er ledig. Missionen starter nu og koster {cost, number} CZ$.",
       "addToQueue": "Læg i kø",

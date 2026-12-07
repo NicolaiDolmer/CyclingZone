@@ -2,7 +2,7 @@
 // fjerde kort paa siden. Er alle spejdere optaget, og er koeen taendt, bliver
 // knappen "Add to queue": opgaven starter, naar en spejder er ledig, og
 // rejsepengene betales foerst da. At laegge i koe er gratis.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Select } from "../ui";
@@ -38,6 +38,8 @@ export default function MissionSheet({ open, onClose, onSubmit, busy, atCapacity
   const [riderType, setRiderType] = useState<string>(RIDER_TYPE_KEYS[0]);
   const [targetPool, setTargetPool] = useState("free_agents");
   const [result, setResult] = useState<Result>(null);
+  // En gammel fejltekst maa ikke staa der, naar arket aabnes igen.
+  useEffect(() => { if (open) setResult(null); }, [open]);
 
   const needsCountry = scope === "country" || scope === "nm";
   const needsType = scope === "type";
@@ -60,6 +62,8 @@ export default function MissionSheet({ open, onClose, onSubmit, busy, atCapacity
 
   let note: string;
   if (!atCapacity) note = t("v2.sheet.free", { cost: missionCost });
+  // Uden koe (#9160 slukket) kan intet laegges i koe: lov aldrig, at opgaven starter senere.
+  else if (!queueEnabled) note = t("v2.sheet.busyNoQueue");
   else if (queueEnabled && queueFull) note = t("v2.sheet.queueFull", { max: queueMax });
   else if (freeLabel && (freeLabel.state === "today" || freeLabel.state === "tomorrow")) note = t("v2.sheet.busyQueue", { time: freeLabel.time, cost: missionCost });
   else note = t("v2.sheet.busyQueueNoTime", { cost: missionCost });

@@ -197,6 +197,7 @@
       "title": "Lancer une mission",
       "busyQueue": "Tous les recruteurs sont occupés. La tâche commence quand l'un d'eux est libre, vers {time}. {cost, number} CZ$ au lancement.",
       "busyQueueNoTime": "Tous les recruteurs sont occupés. La tâche commence quand l'un d'eux est libre. {cost, number} CZ$ au lancement.",
+      "busyNoQueue": "Tous les recruteurs sont occupés. Tu pourras lancer une mission dès qu'un recruteur sera libre.",
       "queueFull": "La file est pleine ({max} sur {max}). Retire une tâche ou attends qu'une commence.",
       "free": "Un recruteur est libre. La mission commence maintenant et coûte {cost, number} CZ$.",
       "addToQueue": "Ajouter à la file",
