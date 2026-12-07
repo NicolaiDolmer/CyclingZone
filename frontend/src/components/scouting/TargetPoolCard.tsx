@@ -9,15 +9,17 @@ type Props = {
   subtitle: string;
   recommended?: boolean;
   recommendedLabel?: string;
+  // Den gamle formular staar som paa main (190px); v2-arket er smallere (150px).
+  compact?: boolean;
   selected: boolean;
   onSelect: () => void;
 };
 
-export default function TargetPoolCard({ id, name, title, subtitle, recommended = false, recommendedLabel = "", selected, onSelect }: Props) {
+export default function TargetPoolCard({ id, name, title, subtitle, recommended = false, recommendedLabel = "", compact = false, selected, onSelect }: Props) {
   return (
     <label
       htmlFor={id}
-      className={`flex-1 min-w-[150px] cursor-pointer rounded-cz border-2 px-3 py-2.5 transition-colors ${
+      className={`flex-1 ${compact ? "min-w-[150px]" : "min-w-[190px]"} cursor-pointer rounded-cz border-2 px-3 py-2.5 transition-colors ${
         selected ? "border-cz-1 bg-cz-subtle" : "border-cz-border bg-cz-card hover:border-cz-3"
       }`}
     >

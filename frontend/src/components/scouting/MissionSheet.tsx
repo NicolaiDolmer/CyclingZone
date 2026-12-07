@@ -82,14 +82,14 @@ export default function MissionSheet({ open, onClose, onSubmit, busy, atCapacity
       <form onSubmit={submit} data-testid="mission-sheet">
         <div role="radiogroup" aria-label={t("mission.form.targetPoolLabel")} className="flex gap-2 flex-wrap mb-3">
           <TargetPoolCard
-            id="sheet-pool-free-agents" name="sheetTargetPool"
+            id="sheet-pool-free-agents" name="sheetTargetPool" compact
             title={t("mission.form.pool.freeAgents.title")}
             subtitle={t("mission.form.pool.freeAgents.subtitle")}
             recommended recommendedLabel={t("mission.form.recommended")}
             selected={targetPool === "free_agents"} onSelect={() => setTargetPool("free_agents")}
           />
           <TargetPoolCard
-            id="sheet-pool-other-teams" name="sheetTargetPool"
+            id="sheet-pool-other-teams" name="sheetTargetPool" compact
             title={t("mission.form.pool.otherTeams.title")}
             subtitle={t("mission.form.pool.otherTeams.subtitle")}
             selected={targetPool === "other_teams"} onSelect={() => setTargetPool("other_teams")}
