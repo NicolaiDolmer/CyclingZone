@@ -141,6 +141,56 @@
     },
     "count": "{count, plural, one {# renner} other {# renners}}",
     "note": "Renners die gestopt zijn of nu niet te bekijken zijn, worden weggelaten.",
-    "emptyAction": "Start een missie"
+    "emptyAction": "Start een missie",
+    "search": "Renner zoeken"
+  },
+  "v2": {
+    "startMission": "Missie starten",
+    "summary": "{scouts, plural, one {1 scout} other {# scouts}} · {running, plural, one {1 opdracht bezig} other {# opdrachten bezig}}",
+    "summaryQueue": "{queued} in de wachtrij ({queued} van {max})",
+    "hire": "Een scout aannemen",
+    "jobs": {
+      "title": "Opdrachten",
+      "headers": {
+        "job": "Opdracht",
+        "kind": "Soort",
+        "scout": "Scout",
+        "status": "Status",
+        "cost": "Kosten",
+        "action": "Actie"
+      },
+      "kindMission": "Missie",
+      "kindTarget": "Eén renner",
+      "nextFreeScout": "Volgende vrije scout",
+      "waitingFunds": "Wacht op geld",
+      "startsAround": "Begint vandaag rond {time}",
+      "startsWhenFree": "Begint zodra een scout vrij is",
+      "reportToday": "Rapport vandaag {time}",
+      "reportTomorrow": "Rapport morgen {time}",
+      "reportOn": "Rapport {date} {time}",
+      "reportIn": "Rapport over {minutes, plural, one {1 min} other {# min}}",
+      "reportDue": "Rapport klaar",
+      "cancel": "Annuleren",
+      "remove": "Verwijderen",
+      "cost": "{cost, number} CZ$",
+      "empty": "Nog geen opdrachten. Start een missie om een scout op pad te sturen.",
+      "note": "Zodra een scout vrij is, neemt die de volgende opdracht die je kunt betalen. Reiskosten worden betaald als een opdracht begint. Tot {max} opdrachten in de wachtrij.",
+      "shortIn": "{minutes, plural, one {1 min} other {# min}}",
+      "shortToday": "Vandaag {time}",
+      "shortTomorrow": "Morgen {time}",
+      "shortQueued": "Wacht",
+      "inQueue": "in wachtrij"
+    },
+    "sheet": {
+      "title": "Een missie starten",
+      "busyQueue": "Alle scouts zijn bezig. De opdracht begint zodra er een vrij is, rond {time}. {cost, number} CZ$ bij de start.",
+      "busyQueueNoTime": "Alle scouts zijn bezig. De opdracht begint zodra er een vrij is. {cost, number} CZ$ bij de start.",
+      "queueFull": "De wachtrij is vol ({max} van {max}). Verwijder een opdracht of wacht tot er een begint.",
+      "free": "Er is een scout vrij. De missie begint nu en kost {cost, number} CZ$.",
+      "addToQueue": "Aan wachtrij toevoegen",
+      "start": "Missie starten",
+      "notNow": "Niet nu",
+      "close": "Sluiten"
+    }
   }
 }
