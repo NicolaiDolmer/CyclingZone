@@ -1201,7 +1201,7 @@ features:
     ssot: docs/YOUTH_RULES.md
     epic: 8081
     verified: 2026-12-07
-    note: "Live for alle siden 26/11 (ejer-go #8549/#8081). Kodekontakten academy_page_v2_8081 fjernet 7/12 (#9235, ejer-beslutning): udgave A, aldersfokus og regnskabsfanen er permanente, den gamle side er slettet. app_config-rækken ryddes efter merge."
+    note: "Live for alle siden 26/11 (ejer-go #8549/#8081). Kodekontakten academy_page_v2_8081 fjernet 7/12 (#9235, ejer-beslutning): udgave A, aldersfokus og regnskabsfanen er permanente, den gamle side er slettet. app_config-rækken slettet 7/12 efter deploy af #9271 (værdien arkiveret på #9235)."
 
   - id: scout-system
     area: academy
