@@ -1,0 +1,285 @@
+// #9081 · server-milepaele i kerne-rejsen, som klienten ikke kan maale sikkert:
+//   • `first_auction_won`  = foerste auktion med status 'completed', hvor
+//     current_bidder_id er brugerens menneskehold (tidspunkt = actual_end).
+//   • `first_lineup_set`   = foerste race_entries-raekke med is_auto_filled=false
+//     for brugerens menneskehold (tidspunkt = created_at).
+//
+// Hvorfor server-side: auktionen afgoeres af cron, mens manageren ofte er offline,
+// og en udtagelse gemmes af API'et uden en entydig klient-handling. En klient-event
+// ville tabe netop de spillere, tragten skal maale, og en adblocker kan skjule den.
+//
+// Kontrakt (samme som first_race_with_own_squad i posthogServer.ts):
+//   • Postgres er sandheden og de-dup'en: én user_milestones-raekke pr. bruger og
+//     milepael (PRIMARY KEY (user_id, milestone)). Insert er ON CONFLICT DO NOTHING
+//     og returnerer kun de raekker, dette kald skrev, saa PostHog faar én kopi.
+//   • ALDRIG i player_events (retention-RPC'erne taeller dem som aktivitet).
+//   • Kun brugere oprettet inden for CANDIDATE_WINDOW_DAYS (30 = tragtens
+//     konverteringsvindue). Ingen backfill af veteraner: de er ikke i tragten, og
+//     faste opslag pr. tick holder sweepen billig (indeks paa current_bidder_id og
+//     race_entries.team_id).
+//   • PostHog faar det rigtige tidspunkt (actual_end / created_at), ikke sweepens.
+//   • Aktiv afvisning (consent_preferences.analytics === false) sendes aldrig.
+//   • Kaster aldrig: fejl rapporteres til Sentry og sweepen returnerer en optaelling.
+
+import { captureException } from "./sentry.js";
+import {
+  USER_MILESTONES_TABLE,
+  captureServerEvent,
+  getPosthogProjectKey,
+  hasDeclinedAnalytics,
+  isHumanTeam,
+  type FetchLike,
+} from "./posthogServer.ts";
+
+export const FIRST_AUCTION_WON_EVENT = "first_auction_won";
+export const FIRST_LINEUP_SET_EVENT = "first_lineup_set";
+export const JOURNEY_MILESTONES = [FIRST_AUCTION_WON_EVENT, FIRST_LINEUP_SET_EVENT] as const;
+export type JourneyMilestone = (typeof JOURNEY_MILESTONES)[number];
+
+export const CANDIDATE_WINDOW_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const IN_CHUNK_SIZE = 150;
+const MISSING_TABLE_CODES = new Set(["42P01", "PGRST205"]);
+
+type PgError = { message?: string; code?: string } | null | undefined;
+type Result<T> = { data: T | null; error: PgError };
+type Supabase = { from: (table: string) => any };
+type ErrorReporter = (err: unknown, context: Record<string, unknown>) => void;
+
+type UserRow = { id: string; created_at?: string | null; consent_preferences?: unknown };
+type TeamRow = { id: string; user_id: string | null; is_ai?: boolean | null; is_bank?: boolean | null; is_test_account?: boolean | null };
+type AuctionRow = { id: string; current_bidder_id: string; actual_end: string | null; current_price?: number | null; is_youth?: boolean | null };
+type EntryRow = { team_id: string; race_id: string; created_at: string | null };
+
+export type MilestoneHit = {
+  userId: string;
+  teamId: string;
+  milestone: JourneyMilestone;
+  occurredAt: string;
+  data: Record<string, unknown>;
+};
+
+class LookupError extends Error {
+  code?: string;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+function isMissingTable(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null | undefined)?.code;
+  return typeof code === "string" && MISSING_TABLE_CODES.has(code);
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+async function selectIn<T>(supabase: Supabase, table: string, columns: string, column: string, ids: string[], extra?: (q: any) => any): Promise<T[]> {
+  const rows: T[] = [];
+  for (const part of chunk(ids, IN_CHUNK_SIZE)) {
+    let query = supabase.from(table).select(columns).in(column, part);
+    if (extra) query = extra(query);
+    const { data, error } = (await query) as Result<T[]>;
+    if (error) throw new LookupError(`${table} lookup failed: ${error.message ?? "unknown error"}`, error.code);
+    rows.push(...(data ?? []));
+  }
+  return rows;
+}
+
+function timeOf(value: string | null | undefined): number {
+  const ms = value ? Date.parse(value) : NaN;
+  return Number.isFinite(ms) ? ms : NaN;
+}
+
+/** Tidligste raekke pr. noegle (ugyldige tidspunkter springes over; lige tider: laveste id). */
+export function earliestBy<T>(rows: T[], keyOf: (row: T) => string, timeOfRow: (row: T) => string | null | undefined, idOf: (row: T) => string): Map<string, T> {
+  const best = new Map<string, T>();
+  for (const row of rows) {
+    const t = timeOf(timeOfRow(row));
+    if (!Number.isFinite(t)) continue;
+    const key = keyOf(row);
+    const current = best.get(key);
+    if (!current) {
+      best.set(key, row);
+      continue;
+    }
+    const ct = timeOf(timeOfRow(current));
+    if (t < ct || (t === ct && idOf(row) < idOf(current))) best.set(key, row);
+  }
+  return best;
+}
+
+/**
+ * Ren udvaelgelse: hvilke milepaele er naaet, men endnu ikke skrevet? Én bruger
+ * med flere hold faar den tidligste haendelse paa tvaers af holdene.
+ */
+export function selectJourneyHits({
+  teams,
+  existing,
+  auctions,
+  entries,
+  usersById,
+  now,
+}: {
+  teams: TeamRow[];
+  existing: Array<{ user_id: string; milestone: string }>;
+  auctions: AuctionRow[];
+  entries: EntryRow[];
+  usersById: Map<string, UserRow>;
+  now: Date;
+}): MilestoneHit[] {
+  const done = new Set(existing.map((r) => `${r.user_id}|${r.milestone}`));
+  const userByTeam = new Map<string, string>();
+  for (const team of teams) if (isHumanTeam(team)) userByTeam.set(String(team.id), String(team.user_id));
+
+  const daysSinceSignup = (userId: string, occurredMs: number) => {
+    const created = timeOf(usersById.get(userId)?.created_at);
+    return Number.isFinite(created) ? Math.max(0, Math.floor((occurredMs - created) / DAY_MS)) : null;
+  };
+
+  const hits: MilestoneHit[] = [];
+  const firstWin = earliestBy(
+    auctions.filter((a) => userByTeam.has(String(a.current_bidder_id))),
+    (a) => userByTeam.get(String(a.current_bidder_id)) as string,
+    (a) => a.actual_end,
+    (a) => String(a.id),
+  );
+  for (const [userId, a] of firstWin) {
+    if (done.has(`${userId}|${FIRST_AUCTION_WON_EVENT}`)) continue;
+    const occurredMs = timeOf(a.actual_end);
+    if (occurredMs > now.getTime()) continue;
+    hits.push({
+      userId,
+      teamId: String(a.current_bidder_id),
+      milestone: FIRST_AUCTION_WON_EVENT,
+      occurredAt: new Date(occurredMs).toISOString(),
+      data: {
+        auction_id: a.id,
+        price: a.current_price ?? null,
+        is_youth: a.is_youth === true,
+        days_since_signup: daysSinceSignup(userId, occurredMs),
+        source: "server",
+      },
+    });
+  }
+
+  const firstLineup = earliestBy(
+    entries.filter((e) => userByTeam.has(String(e.team_id))),
+    (e) => userByTeam.get(String(e.team_id)) as string,
+    (e) => e.created_at,
+    (e) => `${e.race_id}|${e.team_id}`,
+  );
+  for (const [userId, e] of firstLineup) {
+    if (done.has(`${userId}|${FIRST_LINEUP_SET_EVENT}`)) continue;
+    const occurredMs = timeOf(e.created_at);
+    if (occurredMs > now.getTime()) continue;
+    hits.push({
+      userId,
+      teamId: String(e.team_id),
+      milestone: FIRST_LINEUP_SET_EVENT,
+      occurredAt: new Date(occurredMs).toISOString(),
+      data: { race_id: e.race_id, days_since_signup: daysSinceSignup(userId, occurredMs), source: "server" },
+    });
+  }
+  return hits.sort((a, b) => (a.userId + a.milestone).localeCompare(b.userId + b.milestone));
+}
+
+export type JourneySweepArgs = {
+  supabase: Supabase;
+  now?: Date;
+  apiKey?: string | null;
+  fetchImpl?: FetchLike;
+  timeoutMs?: number;
+  reportError?: ErrorReporter;
+};
+
+export type JourneySweepResult = { candidates: number; recorded: number; sent: number; skipped?: string };
+
+/** Én sweep: find nye milepaele for nye brugere, skriv dem, send kopien. Kaster aldrig. */
+export async function runJourneyMilestoneSweep(args: JourneySweepArgs): Promise<JourneySweepResult> {
+  const reportError: ErrorReporter = args.reportError ?? captureException;
+  const report = (err: unknown, stage: string) => {
+    try {
+      reportError(err, { tags: { cron: "journey-milestones", stage } });
+    } catch {
+      // best-effort: fejl-rapporteringen maa heller ikke kaste.
+    }
+  };
+
+  try {
+    const { supabase } = args;
+    const now = args.now ?? new Date();
+    const since = new Date(now.getTime() - CANDIDATE_WINDOW_DAYS * DAY_MS).toISOString();
+
+    const { data: userData, error: userErr } = (await supabase
+      .from("users")
+      .select("id, created_at, consent_preferences")
+      .gte("created_at", since)) as Result<UserRow[]>;
+    if (userErr) throw new LookupError(`users lookup failed: ${userErr.message ?? "unknown error"}`, userErr.code);
+    const users = userData ?? [];
+    if (!users.length) return { candidates: 0, recorded: 0, sent: 0, skipped: "no_new_users" };
+    const usersById = new Map(users.map((u) => [String(u.id), u]));
+    const userIds = [...usersById.keys()].sort();
+
+    const existing = await selectIn<{ user_id: string; milestone: string }>(supabase, USER_MILESTONES_TABLE, "user_id, milestone", "user_id", userIds, (q) =>
+      q.in("milestone", [...JOURNEY_MILESTONES]),
+    );
+    const doneCount = new Map<string, number>();
+    for (const r of existing) doneCount.set(String(r.user_id), (doneCount.get(String(r.user_id)) ?? 0) + 1);
+    const pendingUserIds = userIds.filter((id) => (doneCount.get(id) ?? 0) < JOURNEY_MILESTONES.length);
+    if (!pendingUserIds.length) return { candidates: 0, recorded: 0, sent: 0, skipped: "already_recorded" };
+
+    const teams = (await selectIn<TeamRow>(supabase, "teams", "id, user_id, is_ai, is_bank, is_test_account", "user_id", pendingUserIds)).filter(isHumanTeam);
+    const teamIds = teams.map((t) => String(t.id)).sort();
+    if (!teamIds.length) return { candidates: 0, recorded: 0, sent: 0, skipped: "no_human_teams" };
+
+    const auctions = await selectIn<AuctionRow>(supabase, "auctions", "id, current_bidder_id, actual_end, current_price, is_youth", "current_bidder_id", teamIds, (q) =>
+      q.eq("status", "completed"),
+    );
+    const entries = await selectIn<EntryRow>(supabase, "race_entries", "team_id, race_id, created_at", "team_id", teamIds, (q) => q.eq("is_auto_filled", false));
+
+    const hits = selectJourneyHits({ teams, existing, auctions, entries, usersById, now });
+    if (!hits.length) return { candidates: 0, recorded: 0, sent: 0 };
+
+    const rows = hits.map((h) => ({ user_id: h.userId, milestone: h.milestone, team_id: h.teamId, data: { ...h.data, occurred_at: h.occurredAt } }));
+    const { data: written, error: insertError } = (await supabase
+      .from(USER_MILESTONES_TABLE)
+      .upsert(rows, { onConflict: "user_id,milestone", ignoreDuplicates: true })
+      .select("user_id, milestone")) as Result<Array<{ user_id: string; milestone: string }>>;
+    if (insertError) {
+      if (isMissingTable(insertError)) return { candidates: hits.length, recorded: 0, sent: 0, skipped: "table_missing" };
+      report(new Error(`${USER_MILESTONES_TABLE} journey insert failed: ${insertError.message ?? "unknown error"}`), "insert");
+      return { candidates: hits.length, recorded: 0, sent: 0, skipped: "insert_failed" };
+    }
+    const writtenKeys = new Set((written ?? []).map((r) => `${r.user_id}|${r.milestone}`));
+    const recorded = hits.filter((h) => writtenKeys.has(`${h.userId}|${h.milestone}`));
+    if (!recorded.length) return { candidates: hits.length, recorded: 0, sent: 0, skipped: "already_recorded" };
+
+    const apiKey = args.apiKey === undefined ? getPosthogProjectKey() : args.apiKey;
+    if (!apiKey) return { candidates: hits.length, recorded: recorded.length, sent: 0, skipped: "no_posthog_key" };
+
+    const eligible = recorded.filter((h) => !hasDeclinedAnalytics(usersById.get(h.userId)?.consent_preferences));
+    const outcomes = await Promise.all(
+      eligible.map((h) =>
+        captureServerEvent(
+          { event: h.milestone, distinctId: h.userId, timestamp: h.occurredAt, properties: { ...h.data, team_id: h.teamId } },
+          {
+            apiKey,
+            fetchImpl: args.fetchImpl,
+            timeoutMs: args.timeoutMs,
+            onError: (err) => console.warn(`  ⚠️  PostHog ${h.milestone} capture failed: ${(err as Error)?.message ?? err}`),
+          },
+        ),
+      ),
+    );
+    return { candidates: hits.length, recorded: recorded.length, sent: outcomes.filter(Boolean).length };
+  } catch (err) {
+    if (isMissingTable(err)) return { candidates: 0, recorded: 0, sent: 0, skipped: "table_missing" };
+    report(err, "sweep");
+    return { candidates: 0, recorded: 0, sent: 0, skipped: "error" };
+  }
+}

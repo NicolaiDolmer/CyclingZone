@@ -322,4 +322,8 @@ export const UNMONITORED_CRON_TICKS = [
   // #7879: talentmærkerne er flag-gated (startstadie off) og idempotente pr. dato.
   // Samme begrundelse; fejl når Sentry via captureException i tick-funktionen.
   "talent-marks-daily",
+  // #9081: kerne-rejse-milepaelene er ren analytics, idempotente via
+  // user_milestones. En ny Sentry-cron-monitor er en ny loebende udgift; fejl naar
+  // Sentry via sweepens egen captureException.
+  "journey-milestones",
 ];
