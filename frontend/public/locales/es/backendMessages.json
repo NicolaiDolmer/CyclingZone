@@ -864,6 +864,17 @@
         "deadlines": "{count, plural, one {# plazo} other {# plazos}}",
         "academy": "{count, plural, one {# novedad de la academia} other {# novedades de la academia}}"
       }
+    },
+    "deadline": {
+      "more": "{count} más",
+      "contract_expiring": {
+        "title": "{count, plural, one {# contrato vence} other {# contratos vencen}}",
+        "body": "Los contratos de {names} vencen pronto."
+      },
+      "selection_warning": {
+        "title": "{count, plural, one {# carrera necesita equipo} other {# carreras necesitan equipo}}",
+        "body": "Elige tus corredores para {names}."
+      }
     }
   }
 }
