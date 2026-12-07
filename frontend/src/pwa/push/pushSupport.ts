@@ -8,7 +8,8 @@
 // install-vejledningen i stedet for en knap der ikke kan virke.
 import { isIosDevice, isStandalone } from "../installPrompt.ts";
 
-export const PUSH_CATEGORY_KEYS = ["auctions", "races", "transfers", "deadlines", "academy"] as const;
+// #9238: raekkefoelgen er tabellens paa indstillingssiden (wireframe B).
+export const PUSH_CATEGORY_KEYS = ["auctions", "watchlist", "transfers", "deadlines", "races", "academy", "board"] as const;
 export type PushCategoryKey = (typeof PUSH_CATEGORY_KEYS)[number];
 export type PushCategories = Record<PushCategoryKey, boolean>;
 
