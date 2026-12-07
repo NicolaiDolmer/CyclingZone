@@ -351,3 +351,40 @@ test("#9248 (dommer fund 6) holdte løb læses med eget opslag, uafhængigt af m
   await runHalfFinalizedRaceWatch({ supabase, now: NOW, captureExceptionFn: () => {}, isAutoPrizeEnabled: async () => false, logger: { warn() {}, error() {} } });
   assert.ok(filters.includes("finalize_state->condition_recovery_hold"));
 });
+
+// Krav e (dirigent 7/12): flere datoer. Vagten kører hvert kvarter; ops_alert_state bærer
+// signaturen fra kørsel til kørsel. Ét hold giver én alarm, uanset hvor mange vagtløb der ser det.
+test("#9248 krav e: holdet på 4/12 og senere på 5/12 giver hver én alarm, gentagne vagtløb ingen ekstra", async () => {
+  const at = (iso) => new Date(iso);
+  const heldOn = (stage, tickDate, heldAt) => ({
+    id: "r9", name: "Junior Tour", finalize_updated_at: heldAt,
+    finalize_state: { stage_index: stage - 1, stage_number: stage, done: [], condition_recovery_hold: { reason: "stage_date_settled", stage_number: stage, tick_date: tickDate, held_at: heldAt } },
+  });
+  let heldState = null;
+  const sent = [];
+  const watch = async (markerRaces, now) => {
+    const supabase = makeWatchSupabase({ markerRaces, stateRow: heldState });
+    await runHalfFinalizedRaceWatch({
+      supabase, now, captureExceptionFn: () => {}, isAutoPrizeEnabled: async () => false, logger: { warn() {}, error() {} },
+      getOpsWebhookFn: async () => "https://ops.example/hook", sendWebhookFn: async (_url, payload) => { sent.push(payload); },
+    });
+    const claimed = supabase.__upserts.filter((u) => u.alert_key === RACE_HELD_ALERT_KEY).at(-1);
+    if (claimed) heldState = { ...(heldState ?? {}), ...claimed };
+  };
+  const day4 = heldOn(2, "2026-12-04", "2026-12-05T00:50:00Z");
+  await watch([day4], at("2026-12-05T01:00:00Z"));
+  await watch([day4], at("2026-12-05T01:15:00Z"));
+  await watch([day4], at("2026-12-05T09:00:00Z"));
+  assert.equal(sent.length, 1, "4/12-holdet alarmerer én gang");
+  assert.match(sent[0].embeds[0].fields[0].value, /r9/);
+  // Frigivet: intet hold. Signaturen ryddes, og intet sendes.
+  await watch([], at("2026-12-06T10:15:00Z"));
+  assert.equal(sent.length, 1);
+  // Etape 3 holdes på sin egen dato (5/12): et nyt hold, én ny alarm, og så stille.
+  const day5 = heldOn(3, "2026-12-05", "2026-12-06T10:30:00Z");
+  await watch([day5], at("2026-12-06T10:45:00Z"));
+  await watch([day5], at("2026-12-06T11:00:00Z"));
+  await watch([day5], at("2026-12-06T20:00:00Z"));
+  assert.equal(sent.length, 2, "5/12-holdet alarmerer én gang");
+  assert.equal(heldState.signature, "r9:3");
+});

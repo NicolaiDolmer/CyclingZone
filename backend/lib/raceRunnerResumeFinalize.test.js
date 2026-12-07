@@ -289,16 +289,16 @@ test("#4147 markering tilbage på et allerede completed løb (crash mellem statu
 // ── #9231 (ejer 6/12): en etape køres aldrig, efter at dens træningsdato er afregnet ──
 // Prod 5/12: et junior-etapeløb fik sit felt for sent; én startende havde allerede en
 // færdig afregning for etapens dato, og træthedstrinnet fejlede hvert femte minut.
-async function freshStage({ stageIndex, settlements, entrants = ENTRANTS }) {
+async function freshStage({ stageIndex, settlements, entrants = ENTRANTS, profiles = STAGES_2, scheduledAt = "2026-12-04T14:20:00Z" }) {
   const racesRow = {
     id: "race-1", season_id: "s1", name: "Junior GP", race_type: "stage_race",
-    race_class: "ProSeries", stages: STAGES_2.length, stages_completed: stageIndex, status: "scheduled",
+    race_class: "ProSeries", stages: profiles.length, stages_completed: stageIndex, status: "scheduled",
   };
   const canned = {
     app_config: [{ key: "training_condition_per_date", value: "on" }],
-    race_stage_schedule: [{ race_id: "race-1", stage_number: stageIndex + 1, game_day: 27, scheduled_at: "2026-12-04T14:20:00Z" }],
+    race_stage_schedule: [{ race_id: "race-1", stage_number: stageIndex + 1, game_day: 27, scheduled_at: scheduledAt }],
     training_condition_settlements: settlements,
-    race_stage_profiles: STAGES_2,
+    race_stage_profiles: profiles,
     race_entries: entrants.map((e) => ({ rider_id: e.rider_id, team_id: e.team_id })),
     riders: entrants.map((e) => ({ id: e.rider_id, team_id: e.team_id, firstname: e.rider_id, lastname: "", is_u25: false, birthdate: "1995-01-01" })),
     rider_derived_abilities: entrants.map((e) => ({ rider_id: e.rider_id, ...e.abilities })),
@@ -479,6 +479,32 @@ test("#9248 frigivet, men en forventet startende er ikke afregnet endnu: holdes 
   f.supabase.__canned.training_date_work = [{ team_id: ENTRANTS[0].team_id, expected_rider_ids: [ENTRANTS[0].rider_id] }];
   await assert.rejects(f.run({ now: AFTER_DEADLINE, readFinalizeStateFn: RELEASED(2, "2026-12-04") }), /race held/);
   assert.equal(f.calls.applyStageResult, 0);
+});
+
+// Krav d (dirigent 7/12): flere danske datoer. Etape 2 ligger 4/12, etape 3 ligger 5/12.
+test("#9248 krav d: en frigivelse for etape 2 den 4/12 åbner aldrig etape 3 den 5/12", async () => {
+  const STAGES_3 = [...STAGES_2, { stage_number: 3, profile_type: "flat", demand_vector: DEMAND_VECTORS.flat }];
+  const reconciled = ENTRANTS.map((e) => ({ rider_id: e.rider_id, status: "needs_reconciliation" }));
+  // Etape 2 (4/12) er frigivet og køres. Motorens næste tilstand bærer ikke markeringen med.
+  const stage2 = await freshStage({ stageIndex: 1, settlements: reconciled, profiles: STAGES_3 });
+  const states = [];
+  await stage2.run({ now: AFTER_DEADLINE, readFinalizeStateFn: RELEASED(2, "2026-12-04"), writeFinalizeStateFn: async (args) => { states.push(args); return true; } });
+  assert.equal(stage2.calls.applyStageResult, 1);
+  assert.ok(states.length > 0, "motoren skrev sin finaliseringstilstand");
+  assert.ok(states.every((x) => !JSON.stringify(x).includes("condition_recovery_release")), "frigivelsen forsvinder ved næste trin");
+  // Etape 3 (5/12) efter sin frist: også hvis 4/12-markeringen mod forventning stod tilbage, holdes løbet.
+  const stage3 = await freshStage({ stageIndex: 2, settlements: reconciled, profiles: STAGES_3, scheduledAt: "2026-12-05T14:20:00Z" });
+  await assert.rejects(stage3.run({ now: new Date("2026-12-06T10:05:00Z"), readFinalizeStateFn: RELEASED(2, "2026-12-04") }), /date 2026-12-05 closes for settlement; race held/);
+  assert.equal(stage3.calls.applyStageResult, 0);
+  assert.deepEqual(stage3.calls.hold, [{ stageNumber: 3, tickDate: "2026-12-05", settled: 0 }]);
+  // Og en markering for etape 3, men dato 4/12, åbner heller ikke 5/12.
+  const wrongDate = await freshStage({ stageIndex: 2, settlements: reconciled, profiles: STAGES_3, scheduledAt: "2026-12-05T14:20:00Z" });
+  await assert.rejects(wrongDate.run({ now: new Date("2026-12-06T10:05:00Z"), readFinalizeStateFn: RELEASED(3, "2026-12-04") }), /race held/);
+  assert.equal(wrongDate.calls.applyStageResult, 0);
+  // Kun en frigivelse for netop (etape 3, 5/12) kører den.
+  const right = await freshStage({ stageIndex: 2, settlements: reconciled, profiles: STAGES_3, scheduledAt: "2026-12-05T14:20:00Z" });
+  await right.run({ now: new Date("2026-12-06T10:05:00Z"), readFinalizeStateFn: RELEASED(3, "2026-12-05") });
+  assert.equal(right.calls.applyStageResult, 1);
 });
 
 test("#9231 dry-run tjekker aldrig og aflyser aldrig", async () => {
