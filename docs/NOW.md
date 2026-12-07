@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (7/12):** 9b53c355 aflyst uden besked (ejer, backup `backup_9231`) · #9246 merget · #9247 ejer-"merge" (markør 088fa4ec9) → efterverificér migration → rebase #9249/#9256 + gen-armér · #9222 kræver frisk dry-run live · #9245 ejer: A (spor climb-card-9245) · #9238 ejer: wireframe B (push-sporet efter #9210) · #8741 indeks beholdes · Sentry ren (kun A8 → #9256) · AI-form 63 undersøges · MASTERPLAN/#8531 · Trin B (#9252 målt).
+> **🎯 Next action (7/12):** #9247 merget+verificeret · rebase #9249/#9256 → Opus-dom → markør · #9222 frisk dry-run live · #9245 (PR #9259) ejer-"merge" · #9238 efter #9210 · annonce #8817 startes af ejeren i dag (sporing OK) · MASTERPLAN/#8531: 22 "leveret"-issues verificeres · Trin B (#9252 målt).
 >
 > **🤖 Working agent:** Dirigent 7/12 (Claude Code, PC1): merge-tog, PR-stak #9231, 9b53c355, GitHub-gennemgang, MASTERPLAN med ejeren.
 
