@@ -41,7 +41,7 @@ De to modeller måler fart forskelligt (XP over karrieren mod ratingpoint over 3
 - "Ændret siden sidst" pr. type er ikke med i v1, fordi siden ikke viser ændringer pr. type.
 
 **Gemt råt, gulv ved læsning (Opus F3, Codex P2).**
-- `type_values[k]` er det **rå** typemål `clamp(value + mid_k − topMid, 1, 99)` uden gulv på typens rating nu. Det svarer til, at `value` gemmes uden gulv (`potentialEstimate.js`, gulvet lægges på i `publicEstimateView`).
+- `type_values[k]` er det **rå** typemål efter ankringen fra #9106 (spejderens bedste type får skønnet, de andre ligger relativt under, inden for skalaen 1-99). Det gemmes uden gulv på typens rating nu, ligesom `value` gemmes uden gulv (`potentialEstimate.js`, gulvet lægges på i `publicEstimateView`). Den præcise regning står kun i koden og i `balance-internals/` (hard rule 17).
 - Ved læsning vises typen k som `max(nu_k, type_values[k])`, hvor `nu_k` er typens live-rating (P3). Det samlede tal vises som i dag: `max(ratingFloor(ratingNu), value)`.
 - **P1 ved skrivning:** `max(type_values) == value` (ankeret fra #9106). Writer-test.
 - **P1 på det viste:** rytterens rating nu er højeste `nu_k`, så `max_k max(nu_k, tv_k) = max(ratingNu, value)`, og det er det viste samlede tal. Læse-test: en træningsdag uden ny skrivning løfter Nu over det gemte tal, og P1 skal stadig holde.
