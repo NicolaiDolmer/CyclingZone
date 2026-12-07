@@ -86,8 +86,6 @@
     "from": "Fra",
     "to": "Til",
     "round": "Runde {round}",
-    "squadCriticalReceived": "Under minimum",
-    "squadCriticalSent": "Sælger under min.",
     "offerLabel": "Tilbud",
     "counterLabel": "Dit modbud",
     "counterAmountLabel": "Modbud",

@@ -86,8 +86,6 @@
     "from": "De",
     "to": "A",
     "round": "Ronda {round}",
-    "squadCriticalReceived": "Por debajo del mínimo",
-    "squadCriticalSent": "Vendedor bajo el mín.",
     "offerLabel": "Oferta",
     "counterLabel": "Tu contraoferta",
     "counterAmountLabel": "Contraoferta",

@@ -98,6 +98,11 @@ function makeDb({ entries = [] as Row[], participation = [] as Participation[], 
     state,
     // Samme kontrakt som find_spent_race_days: maal-loebets saeson, foerste..sidste dag.
     async rpc(name: string, args: Row) {
+      // #9231: den atomiske erstatning findes ikke i denne fake (deploy-vinduet), så
+      // skrivningen går den gamle slet-og-indsæt-vej, som #6132-genskabelsen dækker.
+      if (name === 'replace_team_race_entries') {
+        return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.replace_team_race_entries(p_race_id, p_rows, p_team_id) in the schema cache' } };
+      }
       assert.equal(name, 'find_spent_race_days');
       state.rpcCalls.push(args);
       const days = daysOf(args.p_race_id);

@@ -238,6 +238,19 @@ i `trainingDailyReceipt.ts`. Ingen træningsskrivning eller flag ændres.
 - **Dagslukningen** (`trainingDayCloseTrigger`) regner et aflyst løbs etaper for lukkede, selv om `stages_completed` står på 0. Den venter ikke til `MAX_WAIT_HOUR` med alarm.
 - Før migrationen (kolonnen `cancelled_at` mangler) læses løbene uden kolonnen som før, med en advarsel i loggen.
 
+## Startlisten ejer datoen atomisk ([#9231](https://github.com/NicolaiDolmer/CyclingZone/issues/9231) fund 3, dirigent 6/12, A+)
+
+Autofyld og datoens afregning deler låsen `training-condition:<rytter>:<dato>` (den, `commit_training_date_tick` tager pr. rytter). To triggere i `database/2026-12-06-9231-start-list-owns-date.sql`:
+
+- **Startlisten** (`race_entries`, indsæt eller flyt til et andet løb):
+  - Hurtig sti uden lås: løbet er startet, afsluttet eller aflyst, eller ingen etape ligger på en dato til og med i dag (København).
+  - Ellers try-lås pr. etapedato i datoorden; `writeRaceEntriesWithSource` skriver rækkerne i rytterorden, så rækkefølgen er (rytter, dato). Det, der udelukker deadlock, er try-låsen: indsætningen venter aldrig på noget, afregningen holder. Er datoen under afregning, svarer triggeren `selection_save_busy`; `writeRaceEntriesWithSource` prøver igen op til 3 gange, og derefter får spilleren 503 (prøv igen).
+  - Løbsstarten og generatoren (`dropRejectedRiders`) tager en afvist rytter ud og skriver resten, så én rytter aldrig vælter hele batchen. Spillerens egne gem får afvisningen som 409.
+  - Race Hubs udfyld og "Auto-udtag" erstatter holdets startliste for et løb i én transaktion (`replace_team_race_entries`, samme holdlås som `replace_race_selection`). En afvisning ruller hele erstatningen tilbage, så spilleren aldrig mister sin tidligere startliste. Indtil migrationen er kørt, bruges den gamle slet-og-indsæt.
+  - Under låsen afvises rytteren med `selection_rider_date_settled` (409, samme tekst som manuel udtagelse), hvis han har en færdig afregning på en etapedato, eller hvis løbets slot (dato og løbsdag) allerede har en kvittering, der ikke er `race` eller `unknown_pending`. `needs_reconciliation` er åben: ledgeren tager stadig imod belastningen.
+- **Kvitteringen** (`training_rider_ticks`): en kvittering, der ikke er `race` eller `unknown_pending`, afvises, hvis rytteren har en gyldig startliste-række på slottets løb, og etapen ikke er simuleret. Tick'et fejler, og næste forsøg læser startlisten igen: før fristen venter rytteren, ved fristen står slottet som ukendt.
+  - Reglen er en streng delmængde af `resolveTrainingDateReadiness`: kun rækker med en rytter, der findes, ikke er pensioneret og tilhører rækkens hold, på et ikke-aflyst løb i samme sæson. Alt, readiness lader træne, træner stadig, så triggeren kan ikke stoppe et holds afregning ved en fejl.
+
 ## Et løb køres aldrig efter dets afregnede dato ([#9231](https://github.com/NicolaiDolmer/CyclingZone/issues/9231), ejer 6/12)
 
 En rytter med en færdig afregning på en dato kan ikke længere få en løbsbelastning bogført på den dato. Motoren tager ham derfor ud af etape 1, holder et etapeløb, hvis en senere etape ville ramme en afregnet dato, og aflyser et løb, hvis felt tømmes af den grund (`missed_date`). Inden for 15 minutter før afregningsfristen (02:00 dansk tid dagen efter) behandles datoen som lukket. Reglerne for motoren står i [RACE_ENGINE_RULES.md](RACE_ENGINE_RULES.md).
@@ -1607,7 +1620,7 @@ Kontakt `training_week_priority` (off | beta | on), seedet off; beta 26/11, on 2
 
 - **Skrivning fra Program R5:** `PUT /api/training/programs/cell` for ryttere og `PUT /api/training/groups/:id/cell` for grupper tager valgfri `weekBlock: { slots, lockSlot, slotEfforts? }` sammen med cellens sædvanlige felter. `slots` indeholder datoens pas i prioriteret rækkefølge. `lockSlot` er et nulbaseret felt eller `null`, der fjerner låsen. Med indsatskontakten på har `slotEfforts` én gyldig indsats eller `null` pr. felt. En `weekBlock`-skrivning sætter `plan_kind = 'week'` og kopierer gruppeplanen til følgere; en skrivning uden `weekBlock` sætter aldrig mærket (#8776). Off giver 409 `feature_disabled`. Ugyldigt indhold giver 400 uden skrivning.
 
-### 13.11 AI-hold har en fast tilstand (#8614 valg B, #8808; bag slukket kontakt)
+### 13.11 AI-hold har en fast tilstand (#8614 valg B, #8808; tændt 28/11 20:38 UTC)
 
 Kontakt `ai_team_frozen_state_8614`, binær: kun den eksakte værdi `"on"` tænder; seedet off (`database/2026-11-26-8614-ai-team-frozen-state-flag.sql`); tænding er ejer-only. Kode: `backend/lib/aiTeamFrozenState8614.js`. Ejerens beslutning (23/11 + 26/11, valg B): AI-hold har fast træthed og form (moderat grundtræthed, neutral form), ingen udvikling, ingen skader og ingen daglig træning. Undtagelse fra §6 og registreringskravet for divisionshold: med kontakten on registrerer et AI-hold ingen dato.
 
@@ -1619,6 +1632,12 @@ Kontakt `ai_team_frozen_state_8614`, binær: kun den eksakte værdi `"on"` tænd
 - **Fejlet læsning:** en fejlet læsning af kontakten tæller som off (dagens regel), men meldes altid til Sentry.
 - **Udvikling:** AI-hold havde allerede ingen udvikling (D6); uden tick sker der intet.
 - **Kontakten off:** bit-identisk med reglerne før #8614; eneste nye opslag er selve kontakten (én gang pr. dato i aftenkørslen, kun når planen har et AI-hold i etape-afregningen). Bevist mod frosne kopier af merge-base (goldens i `backend/lib/__fixtures__/aiTeamFrozenState8614*.golden.json`). Løbsmotorens del: RACE_ENGINE_RULES, "AI-hold fast tilstand".
+- **De gemte tal er ikke dem, motoren bruger (målt 7/12, ejer: dokumentér, ret ikke):** For AI-ryttere er medianen i `rider_condition` form 63 og træthed 20. Løbsmotoren bruger altid 50/15 (`AI_FROZEN_FORM`/`AI_FROZEN_FATIGUE`, sat i `raceRunner.js` ved indlæsning og igen ved etapestart). De gemte tal er en rest fra sæsonskiftet:
+  1. Til og med S5 trænede AI-hold i samme motor som menneskehold. Formen endte på loftet (median 100, træthed 36 i +2-zonen).
+  2. Sæsonskiftet 28/11 19:26 UTC (decay 0,25 mod 50) regnede 100 om til 63 og satte trætheden til `SEASON_START_FATIGUE` 20.
+  3. Kontakten blev tændt 72 minutter senere. Derfor kørte engangsnulstillingen ikke: der er ingen claim-række. Tallene har stået stille siden.
+
+  Forskellen mod menneskeholdene er tilsigtet og ikke en fair-play-fejl. Spillerfladerne viser kun form for eget hold. Engangsnulstillingen kører ved næste sæsonskifte.
 
 ### 13.12 Kun denne dag: et pas på én dato (#8592; bag slukket kontakt)
 

@@ -319,7 +319,7 @@ import { jerseyHunt7855OpenForRace } from "../lib/jerseyHunt7855Flag.js"; // #78
 import { isRaceLineupLocked, isRaceLineupLockedNow, firstStageStartsFromSchedule, loadLockedRaceIds } from "../lib/raceStartLock.js";
 import { loadTeamBindingContext, findRiderBindingConflicts, mapRiderBindingDetails, resolveBindingConflictDetails, teamInRacePool, teamInRaceSquadPool, raceTimeWindow, raceBindingWindow, raceGameDaySpan, isRiderDayInvariantViolation } from "../lib/raceBinding.js";
 import { loadEligibleEntries } from "../lib/raceEntriesLoader.js";
-import { AUTO_FILL_SOURCES, writeRaceEntriesWithSource } from "../lib/raceEntryAutoFillSource.js";
+import { AUTO_FILL_SOURCES, replaceTeamRaceEntries, startListDateErrorCode, START_LIST_DATE_SETTLED_ERROR } from "../lib/raceEntryAutoFillSource.js";
 import { applyRiderEligibilityFilter, applyRosterVisibilityFilter, isRiderInjured, raceSelectionReferenceDateStr, raceSquadOf, ANY_SQUAD, loadRaceSeasonNumber } from "../lib/riderEligibility.js";
 // #5517: withSeniorSquadScope er puljernes og løbenes senior-scope — alle liste-læsere
 // af league_divisions og sæson-læsere af races i denne fil går gennem den
@@ -6229,6 +6229,8 @@ router.put("/races/:raceId/selection", requireAuth, marketWriteLimiter, async (r
     res.json({ ok: true });
   } catch (err) {
     if (err?.code === "selection_save_busy") return res.status(503).json({ error: "selection_lookup_failed" });
+    // #9231 fund 3: startliste-triggeren afviste en rytter, hvis dag allerede er gjort op.
+    if (err?.code === START_LIST_DATE_SETTLED_ERROR) return res.status(409).json({ error: START_LIST_DATE_SETTLED_ERROR });
     if (["selection_withdrawn_locked", "selection_withdrawn"].includes(err?.code)) {
       return res.status(409).json({ error: err.code });
     }
@@ -6462,6 +6464,8 @@ router.put("/races/selection/bulk", requireAuth, marketWriteLimiter, async (req,
     res.json({ ok: true, saved: changes.length });
   } catch (err) {
     if (err?.code === "selection_save_busy") return res.status(503).json({ error: "selection_lookup_failed" });
+    // #9231 fund 3: startliste-triggeren afviste en rytter, hvis dag allerede er gjort op.
+    if (err?.code === START_LIST_DATE_SETTLED_ERROR) return res.status(409).json({ error: START_LIST_DATE_SETTLED_ERROR });
     if (["selection_withdrawn_locked", "selection_withdrawn"].includes(err?.code)) {
       return res.status(409).json({ error: err.code });
     }
@@ -6652,14 +6656,16 @@ router.post("/races/:raceId/selection/auto", requireAuth, marketWriteLimiter, as
       // #5246: managerens egen knap, ikke assistentens late-fill.
       auto_filled_source: AUTO_FILL_SOURCES.MANAGER_AUTO,
     }));
-    // Delete-then-insert (samme mønster + samme atomicitets-afvejning som regenerate-
-    // endpointet ovenfor — se dets kommentar: ægte atomicitet kræver replace_race_selection-
-    // RPC'en, men den er skrevet til manager-input, ikke assistent-genererede picks).
-    const { error: delErr } = await supabase.from("race_entries").delete().eq("race_id", race.id).eq("team_id", req.team.id);
-    if (delErr) return res.status(500).json({ error: delErr.message });
-    // #5246: tolerant hvis auto_filled_source-kolonnen ikke findes endnu (deploy-vinduet).
-    const { error: insErr } = await writeRaceEntriesWithSource({ supabase, rows });
+    // #9231 fund 3 (Codex P1 på #9247): atomisk erstatning (replace_team_race_entries). Afviser
+    // startliste-triggeren en rytter, står holdets tidligere startliste urørt. Før migrationen
+    // er kørt, bruges den gamle slet-og-indsæt.
+    const { error: insErr, stage } = await replaceTeamRaceEntries({ supabase, teamId: req.team.id, raceId: race.id, rows });
+    if (insErr && stage === "delete") return res.status(500).json({ error: insErr.message });
     if (insErr) {
+      // #9231 fund 3: startliste-triggeren (afregnet dato, eller datoen afregnes netop nu).
+      const dateCode = startListDateErrorCode(insErr);
+      if (dateCode === START_LIST_DATE_SETTLED_ERROR) return res.status(409).json({ error: dateCode });
+      if (dateCode) return res.status(503).json({ error: "selection_lookup_failed" });
       // #3420: DB-backstoppet (no_rider_double_booking) er den sidste linje hvis
       // loadTeamBindingContext ovenfor alligevel skulle overse en konflikt — giv
       // samme navngivne 409 som PUT /selection i stedet for en opak 500 (#3098).
@@ -7277,6 +7283,9 @@ router.post("/races/distribution/regenerate", requireAuth, marketWriteLimiter, a
     invalidateNamespace("calendar"); // #6514
     res.json({ ok: true, regenerated, skipped, mode });
   } catch (err) {
+    // #9231 fund 3: en afvist eller optaget dato er ingen systemfejl.
+    if (err.code === START_LIST_DATE_SETTLED_ERROR) return res.status(409).json({ error: START_LIST_DATE_SETTLED_ERROR });
+    if (err.code === "selection_save_busy") return res.status(503).json({ error: "selection_lookup_failed" });
     captureException(err);
     if (err.code === "selection_rider_bound") return res.status(409).json({ error: "selection_rider_bound" });
     res.status(500).json({ error: err.message });
@@ -9239,35 +9248,14 @@ router.get("/transfers/my-offers", requireAuth, async (req, res) => {
       .not("seller_archived_at", "is", null)
       .order("seller_archived_at", { ascending: false }),
   ]);
-  // Compute seller_squad_critical for each offer
-  const allSent = [...(sentRes.data || []), ...(archivedSentRes.data || [])];
-  const sentSellerIds = allSent.map(o => o.seller?.id).filter(Boolean);
-  const uniqueTeamIds = [...new Set([req.team.id, ...sentSellerIds])];
-
-  // pagination-safe: uniqueTeamIds = this manager's own team + the distinct
-  // sellers they've personally sent offers to — self-bounded by one user's
-  // own activity (riders max 38/team, would need 27+ distinct sellers to
-  // approach the cap; #3331 audit).
-  const [{ data: squadRiders }, { data: squadTeams }] = await Promise.all([
-    supabase.from("riders").select("team_id").in("team_id", uniqueTeamIds),
-    supabase.from("teams").select("id, division").in("id", uniqueTeamIds),
-  ]);
-  // Roster-floor fjernet 2026-06-05: min=0 → seller_squad_critical-flaget fyrer aldrig.
-  const SQUAD_MINS = { 1: 0, 2: 0, 3: 0 };
-  const teamDiv = Object.fromEntries((squadTeams || []).map(t => [t.id, t.division]));
-  const riderCounts = {};
-  for (const r of (squadRiders || [])) riderCounts[r.team_id] = (riderCounts[r.team_id] || 0) + 1;
-  const squadCritical = (teamId) => {
-    const min = SQUAD_MINS[teamDiv[teamId]];
-    // min=0 (roster-floor fjernet) → hastebudsignalet fyrer aldrig.
-    return min > 0 && (riderCounts[teamId] || 0) <= min;
-  };
-
+  // #8927: "Sælger under minimum"-mærket (seller_squad_critical) er fjernet. Roster-
+  // gulvet blev sat til 0 den 5/6, så mærket kunne aldrig vises, men optællingen af
+  // alle sælgeres ryttere ramte PostgREST-loftet på 1.000 rækker (CYCLINGZONE-BN).
   const offerGroups = {
-    sent: (sentRes.data || []).map(o => ({ ...o, seller_squad_critical: squadCritical(o.seller?.id) })),
-    received: (receivedRes.data || []).map(o => ({ ...o, seller_squad_critical: squadCritical(req.team.id) })),
-    archivedSent: (archivedSentRes.data || []).map(o => ({ ...o, seller_squad_critical: squadCritical(o.seller?.id) })),
-    archivedReceived: (archivedReceivedRes.data || []).map(o => ({ ...o, seller_squad_critical: squadCritical(req.team.id) })),
+    sent: sentRes.data || [],
+    received: receivedRes.data || [],
+    archivedSent: archivedSentRes.data || [],
+    archivedReceived: archivedReceivedRes.data || [],
   };
   res.set("Cache-Control", "private, no-store");
   res.vary("Authorization");
