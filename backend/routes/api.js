@@ -252,7 +252,7 @@ import { meanPhysiology, BENCHMARK_FIELDS } from "../lib/physiologyBenchmark.js"
 import { SCOUTING_CONFIG, deriveScoutState, canScout, buildScoutEstimate, estimatePotentialRange } from "../lib/scouting.js";
 import { isScoutPerStaffEnabled } from "../lib/scoutPerStaffFlag.js"; // #3854
 import { getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScout, loadReportScoutsForRiders, loadScoutHistory } from "../lib/scoutAssignmentService.js";
-import { isScoutQueueEnabled, loadQueue, enqueueScoutJob, removeQueued, moveQueued, promoteScoutQueue, queueMaxFor } from "../lib/scoutQueue.js";
+import { isScoutQueueEnabled, loadQueue, enqueueScoutJob, removeQueued, moveQueued, promoteScoutQueue, queueMaxFor, isUuid, sanitizeMissionCriteria } from "../lib/scoutQueue.js";
 import { recordScoutLooks, loadEstimateDevelopmentXp } from "../lib/potentialEstimateWriter.js"; // #7685, #6110 F1
 import { trainingProgressView } from "../lib/trainingProgressView.js"; // #2578 + #6110 taendingsliste pkt. 2
 import {
@@ -2836,7 +2836,15 @@ router.get("/scouting/central", requireAuth, async (req, res) => {
     // #9160: en ledig spejder tager næste opgave i køen, FØR staten læses, så
     // siden viser den startede opgave som aktiv med det samme.
     const queueEnabled = await isScoutQueueEnabled(supabase);
-    if (queueEnabled) await promoteScoutQueue({ teamId: req.team.id, supabase });
+    // Opus-dom 7/12 (fund 4): en fejl i køen må aldrig vælte siden; sweepet prøver igen.
+    if (queueEnabled) {
+      try {
+        await promoteScoutQueue({ teamId: req.team.id, supabase });
+      } catch (err) {
+        console.error("[scouting/central] scout queue promotion failed:", err?.message ?? err);
+        captureException(err);
+      }
+    }
     const state = await getScoutState(req.team.id, supabase);
     const [queue, queueMax] = queueEnabled
       ? await Promise.all([loadQueue(req.team.id, supabase), queueMaxFor(req.team.id, supabase)])
@@ -2861,11 +2869,16 @@ router.post("/scouting/assignments", requireAuth, marketWriteLimiter, async (req
     if (kind === "target") {
       const riderId = req.body?.riderId;
       if (!riderId) return res.status(400).json({ error: "riderId required" });
+      // Opus-dom 7/12 (fund 5): et ugyldigt id er en 400, ikke en FK-fejl (500).
+      if (!isUuid(riderId)) return res.status(400).json({ error: "invalid_rider" });
       result = await startTargetAssignment({ teamId: req.team.id, riderId, seasonId }, supabase);
     } else if (kind === "mission") {
       const criteria = req.body?.criteria;
       if (!criteria?.scope) return res.status(400).json({ error: "criteria.scope required" });
-      result = await startMission({ teamId: req.team.id, criteria, seasonId }, supabase);
+      // Opus-dom 7/12 (fund 5): kun kendte felter (scope, value, targetPool) går videre.
+      const clean = sanitizeMissionCriteria(criteria);
+      if (!clean) return res.status(400).json({ error: "invalid_criteria" });
+      result = await startMission({ teamId: req.team.id, criteria: clean, seasonId }, supabase);
     } else {
       return res.status(400).json({ error: "invalid_kind" });
     }
@@ -2875,7 +2888,7 @@ router.post("/scouting/assignments", requireAuth, marketWriteLimiter, async (req
     if (!result.ok && result.error === "capacity" && req.body?.queue === true && await isScoutQueueEnabled(supabase)) {
       // Ejer 7/12: 5 i kø, 25 med Pro.
       const queueMax = await queueMaxFor(req.team.id, supabase);
-      const queued = await enqueueScoutJob({ teamId: req.team.id, kind, riderId: req.body?.riderId ?? null, criteria: req.body?.criteria ?? null, queueMax }, supabase);
+      const queued = await enqueueScoutJob({ teamId: req.team.id, kind, riderId: req.body?.riderId ?? null, criteria: sanitizeMissionCriteria(req.body?.criteria), queueMax }, supabase);
       if (!queued.ok) return res.status(409).json(queued);
       return res.json({ ok: true, queued: true, item: queued.item });
     }

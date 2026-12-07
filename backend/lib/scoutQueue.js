@@ -10,6 +10,10 @@
 //     "Waiting for money"), og den næste opgave, holdet HAR penge til, starter i
 //     stedet. Køen blokerer ikke.
 //
+// Samtidighed (Opus-dom 7/12): én kørsel pr. hold (lease), opgaven fjernes fra
+// køen FØR start, og loft/dublet/plads afgøres under holdets lås i SQL
+// (database/2026-12-07-9160-scout-queue.sql).
+//
 // Start går ALTID gennem startMission/startTargetAssignment, så kapacitet pr.
 // spejder (#3854), den låste guard, disponibel saldo (#6237) og betaling er
 // præcis de samme som når spilleren klikker selv.
@@ -37,9 +41,23 @@ export async function isScoutQueueEnabled(supabase) {
   return evaluateFlagStage(await readFlagStage(supabase, SCOUT_QUEUE_FLAG_KEY));
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isUuid = (v) => typeof v === "string" && UUID_RE.test(v);
+
+// Opus-dom 7/12 (fund 5): kun kendte felter gemmes i mission_criteria.
+const CRITERIA_TEXT_MAX = 64;
+export function sanitizeMissionCriteria(criteria) {
+  if (!criteria || typeof criteria !== "object" || Array.isArray(criteria)) return null;
+  const { scope, value, targetPool = "free_agents" } = criteria;
+  if (typeof scope !== "string" || scope.length === 0 || scope.length > CRITERIA_TEXT_MAX) return null;
+  if (!VALID_MISSION_TARGET_POOLS.includes(targetPool)) return null;
+  if (value != null && (typeof value !== "string" || value.length > CRITERIA_TEXT_MAX)) return null;
+  return value != null ? { scope, value, targetPool } : { scope, targetPool };
+}
+
 export async function loadQueue(teamId, supabase) {
   const { data, error } = await supabase
-    .from("scout_queue") // pagination-safe: højst QUEUE_MAX_PRO (25) rækker pr. hold, håndhævet i enqueueScoutJob
+    .from("scout_queue") // pagination-safe: højst QUEUE_MAX_PRO (25) rækker pr. hold, håndhævet i scout_queue_enqueue
     .select("id, kind, rider_id, mission_criteria, position, waiting_reason, created_at")
     .eq("team_id", teamId)
     .order("position", { ascending: true });
@@ -47,57 +65,57 @@ export async function loadQueue(teamId, supabase) {
   return data ?? [];
 }
 
-// Læg en opgave bagerst i køen. Returnerer { ok, item } eller { ok:false, error }.
+// Læg en opgave bagerst i køen. Loft, dublet og plads afgøres i én transaktion
+// under holdets lås (RPC scout_queue_enqueue, Opus-dom fund 2).
+// Returnerer { ok, item } eller { ok:false, error }.
 export async function enqueueScoutJob({ teamId, kind, riderId = null, criteria = null, queueMax = QUEUE_MAX_FREE }, supabase) {
   if (kind !== "target" && kind !== "mission") return { ok: false, error: "invalid_kind" };
-  if (kind === "target" && !riderId) return { ok: false, error: "invalid_kind" };
+  if (kind === "target" && !isUuid(riderId)) return { ok: false, error: "invalid_rider" };
   let missionCriteria = null;
   if (kind === "mission") {
-    const targetPool = criteria?.targetPool ?? "free_agents";
-    if (!criteria?.scope || !VALID_MISSION_TARGET_POOLS.includes(targetPool)) return { ok: false, error: "invalid_target_pool" };
-    missionCriteria = { ...criteria, targetPool };
+    missionCriteria = sanitizeMissionCriteria(criteria);
+    if (!missionCriteria) return { ok: false, error: "invalid_criteria" };
   }
-  const queue = await loadQueue(teamId, supabase);
-  if (queue.length >= queueMax) return { ok: false, error: "queue_full", queueMax };
-  if (kind === "target" && queue.some((q) => q.kind === "target" && q.rider_id === riderId)) {
-    return { ok: false, error: "already_queued" };
+  const { data, error } = await supabase.rpc("scout_queue_enqueue", {
+    p_team: teamId,
+    p_kind: kind,
+    p_rider: kind === "target" ? riderId : null,
+    p_criteria: missionCriteria,
+    p_max: queueMax,
+  });
+  if (error) {
+    // Unik-indekset (samme rytter) er sidste værn, hvis to kald kom samtidig.
+    if (error.code === "23505") return { ok: false, error: "already_queued" };
+    throw new Error(`scoutQueue: enqueue failed for ${teamId}: ${error.message}`);
   }
-  const position = queue.reduce((max, q) => Math.max(max, q.position ?? 0), 0) + 1;
-  const { data, error } = await supabase
-    .from("scout_queue")
-    .insert({ team_id: teamId, kind, rider_id: kind === "target" ? riderId : null, mission_criteria: missionCriteria, position })
-    .select("id, kind, rider_id, mission_criteria, position, waiting_reason, created_at")
-    .single();
-  if (error) throw new Error(`scoutQueue: enqueue failed for ${teamId}: ${error.message}`);
-  return { ok: true, item: data };
+  return data;
 }
 
 export async function removeQueued({ teamId, id }, supabase) {
+  if (!isUuid(id)) return { ok: false, error: "not_found" };
   const { data, error } = await supabase
     .from("scout_queue")
     .delete()
     .eq("id", id)
     .eq("team_id", teamId)
-    .select("id");
+    .select("id, team_id, kind, rider_id, mission_criteria, position, waiting_reason, created_at");
   if (error) throw new Error(`scoutQueue: remove failed for ${id}: ${error.message}`);
-  return (data ?? []).length > 0 ? { ok: true } : { ok: false, error: "not_found" };
+  const row = (data ?? [])[0];
+  return row ? { ok: true, item: row } : { ok: false, error: "not_found" };
 }
 
-// Byt plads med naboen ("up" = tættere på forrest).
+// Byt plads med naboen ("up" = tættere på forrest), i én transaktion.
 export async function moveQueued({ teamId, id, dir }, supabase) {
   if (dir !== "up" && dir !== "down") return { ok: false, error: "invalid_direction" };
-  const queue = await loadQueue(teamId, supabase);
-  const idx = queue.findIndex((q) => q.id === id);
-  if (idx === -1) return { ok: false, error: "not_found" };
-  const otherIdx = dir === "up" ? idx - 1 : idx + 1;
-  if (otherIdx < 0 || otherIdx >= queue.length) return { ok: true, unchanged: true };
-  const a = queue[idx];
-  const b = queue[otherIdx];
-  for (const [row, position] of [[a, b.position], [b, a.position]]) {
-    const { error } = await supabase.from("scout_queue").update({ position, waiting_reason: null }).eq("id", row.id).eq("team_id", teamId);
-    if (error) throw new Error(`scoutQueue: move failed for ${row.id}: ${error.message}`);
-  }
-  return { ok: true };
+  if (!isUuid(id)) return { ok: false, error: "not_found" };
+  const { data, error } = await supabase.rpc("scout_queue_move", { p_team: teamId, p_id: id, p_dir: dir });
+  if (error) throw new Error(`scoutQueue: move failed for ${id}: ${error.message}`);
+  return data;
+}
+
+async function requeue(item, supabase) {
+  const { error } = await supabase.rpc("scout_queue_requeue", { p_item: item });
+  if (error) throw new Error(`scoutQueue: requeue failed for ${item.id}: ${error.message}`);
 }
 
 async function resolveActiveSeasonId(supabase) {
@@ -106,36 +124,66 @@ async function resolveActiveSeasonId(supabase) {
   return data?.id ?? null;
 }
 
+// En kørsel må højst holde holdets lease så længe; dør processen, frigives den af sig selv.
+export const QUEUE_LEASE_SECONDS = 120;
+
+async function tryLease(teamId, supabase) {
+  const { data, error } = await supabase.rpc("scout_queue_try_lease", { p_team: teamId, p_seconds: QUEUE_LEASE_SECONDS });
+  if (error) throw new Error(`scoutQueue: could not take lease for ${teamId}: ${error.message}`);
+  return data === true;
+}
+
+async function releaseLease(teamId, supabase) {
+  const { error } = await supabase.from("scout_queue_lease").delete().eq("team_id", teamId);
+  // Kan den ikke slettes, udløber den af sig selv; køen venter blot lidt.
+  if (error) console.error(`[scoutQueue] could not release lease for ${teamId}: ${error.message}`);
+}
+
 // Start opgaver i køens rækkefølge, så længe en spejder er ledig. En opgave,
 // holdet mangler penge til, bliver stående (markeret "funds"), og de næste
 // prøves. Returnerer antal startede.
 // Kaldes ved visning af /scouting og af scout-sweepet (hvert 5. minut).
+//
+// Opus-dom 7/12 (fund 1+3): kun én kørsel pr. hold ad gangen (lease), og hver
+// opgave fjernes fra køen, FØR den startes. Kun den kalder, der fik rækken
+// tilbage fra DELETE, starter den. Kan den ikke starte nu (penge, kapacitet),
+// lægges den tilbage på sin plads. Der er intet at rydde op efter en start.
 export async function promoteScoutQueue({ teamId, supabase, now = new Date(), seasonId: givenSeasonId, starters = DEFAULT_STARTERS } = {}) {
   const queue = await loadQueue(teamId, supabase);
   if (queue.length === 0) return { started: 0 };
   const seasonId = givenSeasonId ?? await resolveActiveSeasonId(supabase);
   if (!seasonId) return { started: 0 };
+  if (!(await tryLease(teamId, supabase))) return { started: 0, busy: true };
   let started = 0;
-  // Hver opgave prøves højst én gang pr. kørsel.
-  for (const item of queue) {
-    const result = item.kind === "target"
-      ? await starters.startTargetAssignment({ teamId, riderId: item.rider_id, seasonId }, supabase, now)
-      : await starters.startMission({ teamId, criteria: item.mission_criteria, seasonId }, supabase, now);
-    if (result.ok) {
-      await removeQueued({ teamId, id: item.id }, supabase);
-      started += 1;
-    } else if (result.error === "capacity") {
-      break; // ingen ledig spejder: resten venter
-    } else if (WAIT_ERRORS.has(result.error)) {
-      if (item.waiting_reason !== "funds") {
-        const { error } = await supabase.from("scout_queue").update({ waiting_reason: "funds" }).eq("id", item.id).eq("team_id", teamId);
-        if (error) throw new Error(`scoutQueue: could not mark ${item.id} waiting: ${error.message}`);
+  try {
+    // Hver opgave prøves højst én gang pr. kørsel.
+    for (const listed of queue) {
+      const claim = await removeQueued({ teamId, id: listed.id }, supabase);
+      if (!claim.ok) continue; // allerede fjernet af spilleren
+      const item = claim.item;
+      let result;
+      try {
+        result = item.kind === "target"
+          ? await starters.startTargetAssignment({ teamId, riderId: item.rider_id, seasonId }, supabase, now)
+          : await starters.startMission({ teamId, criteria: item.mission_criteria, seasonId }, supabase, now);
+      } catch (err) {
+        // Ukendt udfald: læg opgaven tilbage, så den ikke forsvinder, og stop kørslen.
+        await requeue(item, supabase);
+        throw err;
       }
-      // Bliver stående; den næste opgave prøves.
-    } else {
-      // Opgaven kan aldrig starte (fx rytteren er allerede fuldt scoutet): fjern den.
-      await removeQueued({ teamId, id: item.id }, supabase);
+      if (result.ok) {
+        started += 1;
+      } else if (result.error === "capacity") {
+        await requeue(item, supabase);
+        break; // ingen ledig spejder: resten venter
+      } else if (WAIT_ERRORS.has(result.error)) {
+        await requeue({ ...item, waiting_reason: "funds" }, supabase);
+        // Bliver stående; den næste opgave prøves.
+      }
+      // Ellers kan opgaven aldrig starte (fx rytteren er allerede fuldt scoutet): den er allerede fjernet.
     }
+  } finally {
+    await releaseLease(teamId, supabase);
   }
   return { started };
 }

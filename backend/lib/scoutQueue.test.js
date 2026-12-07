@@ -1,29 +1,35 @@
 // #9160 · Kø til talentspejdere: ren logik mod en lille in-memory-fake.
+// Fake'ens rpc'er spejler SQL-funktionerne i database/2026-12-07-9160-scout-queue.sql
+// (enqueue/requeue/move under holdets lås, lease pr. hold).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { enqueueScoutJob, removeQueued, moveQueued, promoteScoutQueue, loadQueue, queueMaxFor, QUEUE_MAX_FREE, QUEUE_MAX_PRO } from "./scoutQueue.js";
+import { enqueueScoutJob, removeQueued, moveQueued, promoteScoutQueue, loadQueue, queueMaxFor, sanitizeMissionCriteria, QUEUE_MAX_FREE, QUEUE_MAX_PRO } from "./scoutQueue.js";
 
-// Minimal kædebar fake for scout_queue (select/insert/update/delete + eq/order/single).
-function makeFake(rows = []) {
-  const db = { scout_queue: rows.map((r) => ({ waiting_reason: null, created_at: "2026-12-07T00:00:00Z", ...r })) };
-  let seq = 100;
+const T1 = "11111111-1111-4111-8111-111111111111";
+const T2 = "22222222-2222-4222-8222-222222222222";
+const R = (n) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, "0")}`;
+const Q = (n) => `bbbbbbbb-bbbb-4bbb-8bbb-${String(n).padStart(12, "0")}`;
+
+// Minimal kædebar fake for scout_queue/scout_queue_lease/seasons + rpc.
+function makeFake(rows = [], { failDelete = 0 } = {}) {
+  const db = {
+    scout_queue: rows.map((r) => ({ waiting_reason: null, created_at: "2026-12-07T00:00:00Z", ...r })),
+    scout_queue_lease: [],
+  };
+  let seq = 900;
+  let deleteFailuresLeft = failDelete;
+  const calls = [];
   function query(table) {
     const filters = [];
     let op = "select";
-    let payload = null;
     let orderKey = null;
     const run = () => {
       let list = db[table].filter((r) => filters.every(([k, v]) => r[k] === v));
-      if (op === "insert") {
-        const row = { id: `q${seq++}`, waiting_reason: null, created_at: "2026-12-07T00:00:00Z", ...payload };
-        db[table].push(row);
-        return { data: [row], error: null };
-      }
-      if (op === "update") {
-        list.forEach((r) => Object.assign(r, payload));
-        return { data: list, error: null };
-      }
       if (op === "delete") {
+        if (table === "scout_queue" && deleteFailuresLeft > 0) {
+          deleteFailuresLeft -= 1;
+          return { data: null, error: { message: "network down" } };
+        }
         db[table] = db[table].filter((r) => !list.includes(r));
         return { data: list, error: null };
       }
@@ -32,70 +38,121 @@ function makeFake(rows = []) {
     };
     const q = {
       select() { return q; },
-      insert(p) { op = "insert"; payload = p; return q; },
-      update(p) { op = "update"; payload = p; return q; },
       delete() { op = "delete"; return q; },
       eq(k, v) { filters.push([k, v]); return q; },
       order(k) { orderKey = k; return q; },
-      single() { const r = run(); return Promise.resolve({ data: r.data[0] ?? null, error: null }); },
       then(res, rej) { return Promise.resolve(run()).then(res, rej); },
     };
     return q;
   }
-  return { db, from: (t) => query(t) };
+  const rpcs = {
+    scout_queue_enqueue({ p_team, p_kind, p_rider, p_criteria, p_max }) {
+      const mine = db.scout_queue.filter((r) => r.team_id === p_team);
+      if (mine.length >= p_max) return { ok: false, error: "queue_full", queueMax: p_max };
+      if (p_kind === "target" && mine.some((r) => r.kind === "target" && r.rider_id === p_rider)) return { ok: false, error: "already_queued" };
+      const position = mine.reduce((m, r) => Math.max(m, r.position), 0) + 1;
+      const row = { id: Q(seq++), team_id: p_team, kind: p_kind, rider_id: p_rider, mission_criteria: p_criteria, position, waiting_reason: null, created_at: "2026-12-07T00:00:00Z" };
+      db.scout_queue.push(row);
+      return { ok: true, item: { ...row } };
+    },
+    scout_queue_requeue({ p_item }) {
+      const mine = db.scout_queue.filter((r) => r.team_id === p_item.team_id);
+      if (mine.some((r) => r.position === p_item.position)) mine.filter((r) => r.position >= p_item.position).forEach((r) => { r.position += 1; });
+      if (!db.scout_queue.some((r) => r.id === p_item.id)) db.scout_queue.push({ ...p_item });
+      return null;
+    },
+    scout_queue_move({ p_team, p_id, p_dir }) {
+      const mine = db.scout_queue.filter((r) => r.team_id === p_team).sort((a, b) => a.position - b.position);
+      const i = mine.findIndex((r) => r.id === p_id);
+      if (i === -1) return { ok: false, error: "not_found" };
+      const o = mine[p_dir === "up" ? i - 1 : i + 1];
+      if (!o) return { ok: true, unchanged: true };
+      [mine[i].position, o.position] = [o.position, mine[i].position];
+      mine[i].waiting_reason = null; o.waiting_reason = null;
+      return { ok: true };
+    },
+    scout_queue_try_lease({ p_team }) {
+      if (db.scout_queue_lease.some((l) => l.team_id === p_team)) return false;
+      db.scout_queue_lease.push({ team_id: p_team });
+      return true;
+    },
+  };
+  return {
+    db,
+    calls,
+    from: (t) => query(t),
+    rpc: async (name, args) => {
+      calls.push(name);
+      await Promise.resolve(); // et "netværks"-hop, så parallelle kald faktisk fletter
+      return { data: rpcs[name](args), error: null };
+    },
+  };
 }
 
 const MISSION = { scope: "u23", targetPool: "free_agents" };
+const row = (n, o) => ({ id: Q(n), team_id: T1, kind: "target", rider_id: R(n), mission_criteria: null, position: n, ...o });
 
 test("enqueue: lægger bagerst og afviser dubletter af samme rytter", async () => {
-  const sb = makeFake([{ id: "a", team_id: "t1", kind: "mission", rider_id: null, mission_criteria: MISSION, position: 1 }]);
-  const r = await enqueueScoutJob({ teamId: "t1", kind: "target", riderId: "r1" }, sb);
+  const sb = makeFake([row(1, { kind: "mission", rider_id: null, mission_criteria: MISSION })]);
+  const r = await enqueueScoutJob({ teamId: T1, kind: "target", riderId: R(5) }, sb);
   assert.equal(r.ok, true);
   assert.equal(r.item.position, 2);
-  const dup = await enqueueScoutJob({ teamId: "t1", kind: "target", riderId: "r1" }, sb);
-  assert.deepEqual(dup, { ok: false, error: "already_queued" });
+  assert.deepEqual(await enqueueScoutJob({ teamId: T1, kind: "target", riderId: R(5) }, sb), { ok: false, error: "already_queued" });
 });
 
 test("enqueue: højst 5 uden Pro; andre holds kø tæller ikke", async () => {
-  const rows = Array.from({ length: QUEUE_MAX_FREE }, (_, i) => ({ id: `x${i}`, team_id: "t1", kind: "mission", rider_id: null, mission_criteria: MISSION, position: i + 1 }));
-  const sb = makeFake(rows);
-  assert.deepEqual(await enqueueScoutJob({ teamId: "t1", kind: "mission", criteria: MISSION }, sb), { ok: false, error: "queue_full", queueMax: QUEUE_MAX_FREE });
-  assert.equal((await enqueueScoutJob({ teamId: "t1", kind: "mission", criteria: MISSION, queueMax: QUEUE_MAX_PRO }, sb)).ok, true);
-  assert.equal((await enqueueScoutJob({ teamId: "t2", kind: "mission", criteria: MISSION }, sb)).ok, true);
+  const sb = makeFake(Array.from({ length: QUEUE_MAX_FREE }, (_, i) => row(i + 1, { kind: "mission", rider_id: null, mission_criteria: MISSION })));
+  assert.deepEqual(await enqueueScoutJob({ teamId: T1, kind: "mission", criteria: MISSION }, sb), { ok: false, error: "queue_full", queueMax: QUEUE_MAX_FREE });
+  assert.equal((await enqueueScoutJob({ teamId: T1, kind: "mission", criteria: MISSION, queueMax: QUEUE_MAX_PRO }, sb)).ok, true);
+  assert.equal((await enqueueScoutJob({ teamId: T2, kind: "mission", criteria: MISSION }, sb)).ok, true);
 });
 
 test("queueMaxFor: 25 med Pro, ellers 5", async () => {
-  assert.equal(await queueMaxFor("t1", null, { isProFn: async () => true }), QUEUE_MAX_PRO);
-  assert.equal(await queueMaxFor("t1", null, { isProFn: async () => false }), QUEUE_MAX_FREE);
+  assert.equal(await queueMaxFor(T1, null, { isProFn: async () => true }), QUEUE_MAX_PRO);
+  assert.equal(await queueMaxFor(T1, null, { isProFn: async () => false }), QUEUE_MAX_FREE);
 });
 
-test("enqueue: ugyldig mission eller target uden rytter afvises", async () => {
+test("enqueue: ugyldig mission, ukendte felter og ugyldigt rytter-id afvises før databasen", async () => {
   const sb = makeFake();
-  assert.equal((await enqueueScoutJob({ teamId: "t1", kind: "mission", criteria: { scope: "u23", targetPool: "nope" } }, sb)).error, "invalid_target_pool");
-  assert.equal((await enqueueScoutJob({ teamId: "t1", kind: "target" }, sb)).error, "invalid_kind");
+  assert.equal((await enqueueScoutJob({ teamId: T1, kind: "mission", criteria: { scope: "u23", targetPool: "nope" } }, sb)).error, "invalid_criteria");
+  assert.equal((await enqueueScoutJob({ teamId: T1, kind: "target" }, sb)).error, "invalid_rider");
+  assert.equal((await enqueueScoutJob({ teamId: T1, kind: "target", riderId: "not-a-uuid" }, sb)).error, "invalid_rider");
+  assert.equal(sb.calls.length, 0);
+  const ok = await enqueueScoutJob({ teamId: T1, kind: "mission", criteria: { scope: "country", value: "dk", evil: { x: 1 } } }, sb);
+  assert.deepEqual(ok.item.mission_criteria, { scope: "country", value: "dk", targetPool: "free_agents" });
+});
+
+test("sanitizeMissionCriteria: kun scope, value og targetPool; lange tekster afvises", () => {
+  assert.deepEqual(sanitizeMissionCriteria({ scope: "u23", foo: 1 }), { scope: "u23", targetPool: "free_agents" });
+  assert.equal(sanitizeMissionCriteria({ scope: "x".repeat(65) }), null);
+  assert.equal(sanitizeMissionCriteria({ scope: "u23", value: 5 }), null);
+  assert.equal(sanitizeMissionCriteria(null), null);
+  assert.equal(sanitizeMissionCriteria(["u23"]), null);
 });
 
 test("remove: kun eget hold", async () => {
-  const sb = makeFake([{ id: "a", team_id: "t1", kind: "target", rider_id: "r1", mission_criteria: null, position: 1 }]);
-  assert.deepEqual(await removeQueued({ teamId: "t2", id: "a" }, sb), { ok: false, error: "not_found" });
-  assert.deepEqual(await removeQueued({ teamId: "t1", id: "a" }, sb), { ok: true });
+  const sb = makeFake([row(1)]);
+  assert.deepEqual(await removeQueued({ teamId: T2, id: Q(1) }, sb), { ok: false, error: "not_found" });
+  assert.equal((await removeQueued({ teamId: T1, id: Q(1) }, sb)).ok, true);
   assert.equal(sb.db.scout_queue.length, 0);
+  assert.deepEqual(await removeQueued({ teamId: T1, id: "nope" }, sb), { ok: false, error: "not_found" });
 });
 
 test("move: bytter plads med naboen; kanten er en no-op", async () => {
-  const sb = makeFake([
-    { id: "a", team_id: "t1", kind: "target", rider_id: "r1", mission_criteria: null, position: 1 },
-    { id: "b", team_id: "t1", kind: "target", rider_id: "r2", mission_criteria: null, position: 2 },
-  ]);
-  assert.deepEqual(await moveQueued({ teamId: "t1", id: "b", dir: "up" }, sb), { ok: true });
-  assert.deepEqual((await loadQueue("t1", sb)).map((q) => q.id), ["b", "a"]);
-  assert.deepEqual(await moveQueued({ teamId: "t1", id: "b", dir: "up" }, sb), { ok: true, unchanged: true });
-  assert.equal((await moveQueued({ teamId: "t1", id: "b", dir: "sideways" }, sb)).error, "invalid_direction");
+  const sb = makeFake([row(1), row(2)]);
+  assert.deepEqual(await moveQueued({ teamId: T1, id: Q(2), dir: "up" }, sb), { ok: true });
+  assert.deepEqual((await loadQueue(T1, sb)).map((q) => q.id), [Q(2), Q(1)]);
+  assert.deepEqual(await moveQueued({ teamId: T1, id: Q(2), dir: "up" }, sb), { ok: true, unchanged: true });
+  assert.equal((await moveQueued({ teamId: T1, id: Q(2), dir: "sideways" }, sb)).error, "invalid_direction");
 });
 
 function starters(results) {
   const calls = [];
-  const next = (kind, args) => { calls.push({ kind, ...args }); return results.shift() ?? { ok: false, error: "capacity" }; };
+  const next = async (kind, args) => {
+    calls.push({ kind, ...args });
+    await new Promise((r) => setTimeout(r, 1)); // start tager tid, så parallelle kørsler overlapper
+    return results.shift() ?? { ok: false, error: "capacity" };
+  };
   return {
     calls,
     startTargetAssignment: async (args) => next("target", args),
@@ -103,48 +160,108 @@ function starters(results) {
   };
 }
 
-test("promote: starter forreste opgaver, til spejderne er optaget", async () => {
-  const sb = makeFake([
-    { id: "a", team_id: "t1", kind: "target", rider_id: "r1", mission_criteria: null, position: 1 },
-    { id: "b", team_id: "t1", kind: "mission", rider_id: null, mission_criteria: MISSION, position: 2 },
-    { id: "c", team_id: "t1", kind: "target", rider_id: "r3", mission_criteria: null, position: 3 },
-  ]);
+test("promote: starter forreste opgaver, til spejderne er optaget; resten bliver på plads", async () => {
+  const sb = makeFake([row(1), row(2, { kind: "mission", rider_id: null, mission_criteria: MISSION }), row(3)]);
   const s = starters([{ ok: true }, { ok: true }, { ok: false, error: "capacity" }]);
-  const r = await promoteScoutQueue({ teamId: "t1", supabase: sb, seasonId: "s1", starters: s });
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s });
   assert.equal(r.started, 2);
   assert.deepEqual(s.calls.map((c) => c.kind), ["target", "mission", "target"]);
   assert.deepEqual(s.calls[1].criteria, MISSION);
-  assert.deepEqual((await loadQueue("t1", sb)).map((q) => q.id), ["c"]);
+  assert.deepEqual((await loadQueue(T1, sb)).map((q) => [q.id, q.position]), [[Q(3), 3]]);
+  assert.equal(sb.db.scout_queue_lease.length, 0, "lease frigives");
 });
 
-test("promote: mangler penge → opgaven bliver stående (markeret), og den næste starter", async () => {
-  const sb = makeFake([
-    { id: "a", team_id: "t1", kind: "mission", rider_id: null, mission_criteria: MISSION, position: 1 },
-    { id: "b", team_id: "t1", kind: "target", rider_id: "r2", mission_criteria: null, position: 2 },
-    { id: "c", team_id: "t1", kind: "target", rider_id: "r3", mission_criteria: null, position: 3 },
-  ]);
+test("promote: mangler penge → opgaven bliver stående på sin plads (markeret), og den næste starter", async () => {
+  const sb = makeFake([row(1, { kind: "mission", rider_id: null, mission_criteria: MISSION }), row(2), row(3)]);
   const s = starters([{ ok: false, error: "insufficient_available_balance" }, { ok: true }, { ok: false, error: "capacity" }]);
-  const r = await promoteScoutQueue({ teamId: "t1", supabase: sb, seasonId: "s1", starters: s });
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s });
   assert.equal(r.started, 1);
   assert.deepEqual(s.calls.map((c) => c.kind), ["mission", "target", "target"]);
-  const queue = await loadQueue("t1", sb);
-  assert.deepEqual(queue.map((q) => [q.id, q.waiting_reason]), [["a", "funds"], ["c", null]]);
+  assert.deepEqual((await loadQueue(T1, sb)).map((q) => [q.id, q.position, q.waiting_reason]), [[Q(1), 1, "funds"], [Q(3), 3, null]]);
 });
 
 test("promote: en opgave der aldrig kan starte fjernes, og køen går videre", async () => {
-  const sb = makeFake([
-    { id: "a", team_id: "t1", kind: "target", rider_id: "r1", mission_criteria: null, position: 1 },
-    { id: "b", team_id: "t1", kind: "target", rider_id: "r2", mission_criteria: null, position: 2 },
-  ]);
+  const sb = makeFake([row(1), row(2)]);
   const s = starters([{ ok: false, error: "already_max_level" }, { ok: true }]);
-  const r = await promoteScoutQueue({ teamId: "t1", supabase: sb, seasonId: "s1", starters: s });
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s });
   assert.equal(r.started, 1);
-  assert.equal((await loadQueue("t1", sb)).length, 0);
+  assert.equal((await loadQueue(T1, sb)).length, 0);
 });
 
 test("promote: tom kø kalder ingen start", async () => {
   const s = starters([]);
-  const r = await promoteScoutQueue({ teamId: "t1", supabase: makeFake(), seasonId: "s1", starters: s });
+  const r = await promoteScoutQueue({ teamId: T1, supabase: makeFake(), seasonId: "s1", starters: s });
   assert.equal(r.started, 0);
   assert.equal(s.calls.length, 0);
+});
+
+// Opus-dom 7/12 fund 1 + 6: to faner eller GET + sweep på samme tid.
+test("promote: to parallelle kørsler på samme kø giver præcis ét start-kald pr. opgave", async () => {
+  const sb = makeFake([row(1)]);
+  const s = starters([{ ok: true }, { ok: true }]);
+  const [a, b] = await Promise.all([
+    promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s }),
+    promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s }),
+  ]);
+  assert.equal(s.calls.length, 1);
+  assert.equal(a.started + b.started, 1);
+  assert.equal((await loadQueue(T1, sb)).length, 0);
+});
+
+test("promote: også uden lease starter samme række kun én gang (claim før start)", async () => {
+  const sb = makeFake([row(1)]);
+  sb.db.scout_queue_lease = [];
+  const origRpc = sb.rpc;
+  sb.rpc = async (name, args) => (name === "scout_queue_try_lease" ? { data: true, error: null } : origRpc(name, args));
+  const s = starters([{ ok: true }, { ok: true }]);
+  await Promise.all([
+    promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s }),
+    promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s }),
+  ]);
+  assert.equal(s.calls.length, 1);
+});
+
+test("promote: slettefejl (claim) starter intet og betaler intet; næste kørsel tager opgaven", async () => {
+  const sb = makeFake([row(1)], { failDelete: 1 });
+  const s = starters([{ ok: true }]);
+  await assert.rejects(() => promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s }));
+  assert.equal(s.calls.length, 0, "intet start-kald, når rækken ikke kunne gøres til vores");
+  assert.equal(sb.db.scout_queue_lease.length, 0, "lease frigives også ved fejl");
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s });
+  assert.equal(r.started, 1);
+  assert.equal(s.calls.length, 1);
+});
+
+test("promote: en start der kaster, lægger opgaven tilbage og frigiver lease", async () => {
+  const sb = makeFake([row(1), row(2)]);
+  const s = { startTargetAssignment: async () => { throw new Error("boom"); }, startMission: async () => ({ ok: true }) };
+  await assert.rejects(() => promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s }), /boom/);
+  assert.deepEqual((await loadQueue(T1, sb)).map((q) => q.id), [Q(1), Q(2)]);
+  assert.equal(sb.db.scout_queue_lease.length, 0);
+});
+
+test("promote: en anden kørsel holder holdets lease → denne starter intet", async () => {
+  const sb = makeFake([row(1)]);
+  sb.db.scout_queue_lease.push({ team_id: T1 });
+  const s = starters([{ ok: true }]);
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s });
+  assert.deepEqual(r, { started: 0, busy: true });
+  assert.equal(s.calls.length, 0);
+});
+
+test("sweep: med kontakten slukket rører køen intet", async () => {
+  const sb = makeFake([row(1)]);
+  sb.from = ((orig) => (t) => {
+    if (t === "app_config") {
+      const q = { select: () => q, eq: () => q, in: () => q, maybeSingle: async () => ({ data: { value: "off" }, error: null }), then: (res) => Promise.resolve({ data: [{ key: "scout_queue_9160", value: "off" }], error: null }).then(res) };
+      return q;
+    }
+    return orig(t);
+  })(sb.from);
+  const { promoteAllScoutQueues } = await import("./scoutQueue.js");
+  const s = starters([{ ok: true }]);
+  const r = await promoteAllScoutQueues({ supabase: sb, starters: s });
+  assert.deepEqual(r, { teams: 0, started: 0 });
+  assert.equal(s.calls.length, 0);
+  assert.equal(sb.db.scout_queue.length, 1);
 });

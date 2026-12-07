@@ -377,3 +377,18 @@ describe("runScoutSweep (#3997: mission uden dags-gate + target-backstop uændre
     assert.ok(calls[0].assignment.result.shortlist.length >= 3, "notify ser den fuldførte result med shortlist");
   });
 });
+
+// #9160 (Opus-dom 7/12 fund 6): køen kører efter modningen, og en kø-fejl må aldrig vælte den.
+describe("runScoutSweep + kø (#9160)", () => {
+  it("en fejl i køen vælter ikke modningen", async () => {
+    const supabase = makeMockSupabase({ assignments: [] });
+    const result = await runScoutSweep({ supabase, now: beforeWindow, promoteQueues: async () => { throw new Error("queue down"); } });
+    assert.deepEqual(result, { swept: 0 });
+  });
+
+  it("startede kø-opgaver tælles med", async () => {
+    const supabase = makeMockSupabase({ assignments: [] });
+    const result = await runScoutSweep({ supabase, now: beforeWindow, promoteQueues: async () => ({ teams: 1, started: 2 }) });
+    assert.deepEqual(result, { swept: 0, queueStarted: 2 });
+  });
+});

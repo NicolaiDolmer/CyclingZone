@@ -1232,6 +1232,8 @@ features:
     title_da: Kø til spejderne
     state: building
     flag: scout_queue_9160
+    decision: taend
+    decide_by: 2026-12-14
     ssot: docs/YOUTH_RULES.md
     epic: 9160
     verified: 2026-12-07
