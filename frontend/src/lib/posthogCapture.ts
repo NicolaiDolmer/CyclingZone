@@ -68,6 +68,14 @@ export function capturePosthogEventWhenReady(name: string, properties?: Record<s
   }
 }
 
+/**
+ * #9081: kaldes af optOutPosthog. Events, der stod i koe, mens brugeren afviste,
+ * maa aldrig sendes, heller ikke hvis brugeren accepterer igen i samme page load.
+ */
+export function discardPendingPosthogEvents() {
+  pending = [];
+}
+
 /** Kun til tests. */
 export function __resetPosthogCaptureForTests() {
   sink = undefined;

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  POSTHOG_CAPTURE_READY_EVENT, __resetPosthogCaptureForTests, capturePosthogEventWhenReady, registerPosthogCapture,
+  POSTHOG_CAPTURE_READY_EVENT, __resetPosthogCaptureForTests, capturePosthogEventWhenReady, discardPendingPosthogEvents, registerPosthogCapture,
 } from "./posthogCapture.ts";
 
 function fakeSink(capturing: { value: boolean }) {
@@ -47,4 +47,14 @@ test("capturePosthogEventWhenReady: koen er loftet til 20", () => {
   const { sent, runtime } = fakeSink({ value: true });
   registerPosthogCapture(runtime);
   assert.equal(sent.length, 20);
+});
+
+test("discardPendingPosthogEvents: koeen fra en afvist periode sendes aldrig ved senere accept (#9081)", () => {
+  __resetPosthogCaptureForTests();
+  capturePosthogEventWhenReady("route_not_found", { path_pattern: "/afvist" });
+  discardPendingPosthogEvents(); // optOutPosthog
+  const { sent, runtime } = fakeSink({ value: true });
+  registerPosthogCapture(runtime); // brugeren accepterer igen i samme page load
+  globalThis.dispatchEvent?.(new Event(POSTHOG_CAPTURE_READY_EVENT));
+  assert.deepEqual(sent, []);
 });
