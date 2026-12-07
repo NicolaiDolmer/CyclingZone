@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "Spejder",
-    "subtitle": "Dine spejderes opgaver og alle de rapporter, de har lavet."
+    "subtitle": "Din spejders aktive arbejde, fund og missionsbriefinger."
   },
   "empty": {
     "title": "Spejder-centralen er ikke åben endnu",
@@ -74,8 +74,20 @@
     }
   },
   "shortlist": {
+    "title": "Missions-shortlister",
+    "empty": "Ingen mission har meldt sig endnu.",
+    "allReportedNote": "Hver rytter herunder får en gratis niveau 1-rapport. Åbn deres profils Spejder-fane for at se den.",
     "topFind": "Bedste match",
+    "noMatches": "Din spejder har ledt, men fandt ingen ryttere, der matcher dine kriterier.",
+    "allHidden": "Rytterne fra denne mission kan ikke ses lige nu, fx på grund af et åbent akademitilbud eller en handel i gang.",
     "statusFreeAgent": "Kontraktfri"
+  },
+  "teamHistory": {
+    "title": "Ryttere spejdet af dit hold",
+    "subtitle": "Alle afsluttede enkelt-rytter-undersøgelser, uanset hvilken spejder der lavede dem.",
+    "empty": "Ingen enkelt-rytter-undersøgelse har meldt sig endnu.",
+    "levelValue": "Niveau {level}",
+    "riderUnavailable": "Ikke længere tilgængelig"
   },
   "error": {
     "capacity": "Din spejder er allerede fuldt booket. Se listen over aktive opgaver, din eksisterende opgave kører stadig og rapporterer som planlagt.",
@@ -191,6 +203,7 @@
       "start": "Start mission",
       "notNow": "Ikke nu",
       "close": "Luk"
-    }
+    },
+    "subtitle": "Dine spejderes opgaver og alle de rapporter, de har lavet."
   }
 }

@@ -394,6 +394,141 @@ function busyLabel(freeAt, t) {
 // Rapporter-fanen har ÉN tabel (ScoutReportsTable) i stedet for de to gamle
 // lister (missions-shortlists som flydende tekst + holdets enkelt-rapporter).
 // URL'en er fane-tilstanden (/scouting?tab=reports), samme mønster som KlubPage.
+// #9119: siden UDEN kontakten scouting_v2_9119 er uaendret fra foer (ejer 7/12:
+// "bag den slukkede kontakt"). ShortlistFeed og TeamScoutHistory bruges kun der.
+function ShortlistFeed({ completed, riderNames, t, tTypes }) {
+  // #6551: en fuldført mission med tom liste skjules ikke længere. Enten fandt
+  // spejderen ingen (hiddenCount 0), eller også er alle fund skjult siden
+  // (fx et åbent akademi-tilbud eller en handel i gang); begge får én kort linje.
+  // Tomme missioner har deres egen lille kvote, så de aldrig skubber en
+  // shortlist med ryttere ud af top-10 (rækkefølgen bevares).
+  const allMissions = completed.filter((c) => c.kind === "mission" && Array.isArray(c.result?.shortlist));
+  const keep = new Set([
+    ...allMissions.filter((m) => m.result.shortlist.length > 0).slice(0, 10),
+    ...allMissions.filter((m) => m.result.shortlist.length === 0).slice(0, 3),
+  ]);
+  const missions = allMissions.filter((m) => keep.has(m));
+  if (missions.length === 0) {
+    return (
+      <Section>
+        <SectionHeader title={t("shortlist.title")} />
+        <p className="text-cz-3 text-[12.5px] m-0">{t("shortlist.empty")}</p>
+      </Section>
+    );
+  }
+  return (
+    <Section>
+      <SectionHeader title={t("shortlist.title")} />
+      {/* #3652 (spillerønske 11/8): HELE shortlisten får nu et gratis niveau-1-
+          rapport, ikke kun topfundet (backend/lib/scoutSweep.js) — sagt højt her
+          så listen ikke aflæses som "kun navne, ingen data". */}
+      <p className="text-cz-3 text-2xs mt-1 mb-2.5">{t("shortlist.allReportedNote")}</p>
+      <ul className="list-none p-0 m-0 space-y-3">
+        {missions.map((m) => (
+          <li key={m.id} className="border-t border-cz-border pt-2.5 first:border-0 first:pt-0">
+            <p className="text-cz-3 text-2xs font-mono uppercase tracking-[0.08em] m-0">
+              {missionCriteriaLabel(m.mission_criteria, {
+                translateScope: (s) => t(`mission.scope.${s}`),
+                translateCountry: (code) => getCountryName(code),
+                translateType: (key) => tTypes(`types.${key}`),
+              })}
+            </p>
+            {m.result.shortlist.length === 0 && (
+              <p className="text-cz-3 text-[12.5px] mt-1.5 mb-0">
+                {m.hiddenCount > 0 ? t("shortlist.allHidden") : t("shortlist.noMatches")}
+              </p>
+            )}
+            {m.result.shortlist.length > 0 && (
+            <ul className="list-none p-0 m-0 mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+              {m.result.shortlist.map((riderId) => {
+                // #2644 beslutning 4: rytterens NUVÆRENDE status (kontraktfri /
+                // holdnavn) — serveren har allerede fjernet skjulte/usøgbare
+                // ryttere (scoutReportVisibility.js), så alt her er reelt synligt.
+                const status = m.riderStatus?.[riderId];
+                const statusLabel = status?.status === "team"
+                  ? status.teamName
+                  : status?.status === "free_agent"
+                    ? t("shortlist.statusFreeAgent")
+                    : null;
+                return (
+                  <li key={riderId} className="text-cz-1 text-[13px]">
+                    <RiderLink id={riderId} className="hover:text-cz-accent-t transition-colors">
+                      {riderNames[riderId] ?? t("queue.loadingRider")}
+                    </RiderLink>
+                    {statusLabel && (
+                      <span className="ms-1.5 text-2xs text-cz-3">· {statusLabel}</span>
+                    )}
+                    {riderId === m.result.top_rider_id && (
+                      <span className="ms-1.5 text-3xs font-mono uppercase tracking-[0.08em] text-cz-accent-t">
+                        {t("shortlist.topFind")}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+// #2721 — samlet liste over ryttere HOLDET har scoutet, uafhængigt af hvilken
+// scout der gjorde det (ejer-løfte 4/8, Discord: "so you can see all riders
+// scouted by your team in there as well"). Historik pr. scout findes allerede
+// (#3203, StaffScoutHistoryTab); dette er den holds-brede pendant.
+//
+// #3369 fødte denne sektion, men fyldte den fra `completed` — samme kilde som
+// ShortlistFeed, delt 20-cap PÅ TVÆRS af mission- og target-fuldførelser
+// (loadCompletedAssignments). Audit 2026-08-15 flyttede #2721 tilbage til
+// claude:todo, fordi det gap stadig består: en aktiv spiller kan skubbe egne
+// ældre undersøgelser ud af top-20 med et par missioner, og historikken har
+// præcis samme "kan ikke finde rytteren igen"-symptom issuet blev åbnet for.
+// `teamHistory` (loadTeamScoutHistory, backend) er en EGEN target-only
+// forespørgsel med 50-loft, afkoblet fra mission-completions — samme mønster
+// pr.-scout-historikken (#3203) allerede bruger.
+function TeamScoutHistory({ teamHistory, riderNames, t }) {
+  // #9119: backenden sender nu op til 200 (Rapporter-tabellen); siden uden
+  // kontakten viser fortsat de 50 nyeste som foer.
+  const investigations = teamHistory.slice(0, 50);
+  if (investigations.length === 0) {
+    return (
+      <Section>
+        <SectionHeader title={t("teamHistory.title")} />
+        <p className="text-cz-3 text-[12.5px] m-0">{t("teamHistory.empty")}</p>
+      </Section>
+    );
+  }
+  return (
+    <Section>
+      <SectionHeader title={t("teamHistory.title")} />
+      <p className="text-cz-3 text-2xs mb-3">{t("teamHistory.subtitle")}</p>
+      <ul className="list-none p-0 m-0 space-y-2">
+        {investigations.map((row) => (
+          <li key={row.id} className="flex items-center justify-between gap-3 border-t border-cz-border pt-2 first:border-0 first:pt-0">
+            <span className="text-cz-1 text-[13px] min-w-0 truncate">
+              {row.rider_id ? (
+                <RiderLink id={row.rider_id} tab="scouting" className="hover:text-cz-accent-t transition-colors">
+                  {riderNames[row.rider_id] ?? t("queue.loadingRider")}
+                </RiderLink>
+              ) : (
+                <span className="text-cz-3">{t("teamHistory.riderUnavailable")}</span>
+              )}
+            </span>
+            <span className="text-cz-3 text-2xs font-mono tabular-nums flex-none whitespace-nowrap">
+              {t("teamHistory.levelValue", { level: row.target_level })}
+              {" · "}
+              {formatDate(row.completed_at, null, { day: "2-digit", month: "2-digit", year: "2-digit" })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
 const VALID_TABS = ["jobs", "reports"];
 
 export default function ScoutingCentralPage() {
@@ -425,7 +560,12 @@ export default function ScoutingCentralPage() {
   // Navne skal kun slås op for aktive enkelt-rytter-opgaver; Rapporter-tabellen
   // henter selv sine ryttere.
   const targetRiderIds = [...central.active, ...(central.queue ?? [])].filter((a) => a.kind === "target" && a.rider_id).map((a) => a.rider_id);
-  const riderNames = useRiderNames([...new Set(targetRiderIds)]);
+  // Uden kontakten viser siden som foer missionernes fund og holdets historik ved navn.
+  const legacyRiderIds = v2 ? [] : [
+    ...central.completed.filter((c) => c.kind === "mission").flatMap((c) => c.result?.shortlist ?? []),
+    ...(central.teamHistory ?? []).map((c) => c.rider_id).filter(Boolean),
+  ];
+  const riderNames = useRiderNames([...new Set([...targetRiderIds, ...legacyRiderIds])]);
   const serverReportCount = useMemo(
     () => buildScoutReportRows({ completed: central.completed, teamHistory: central.teamHistory }).length,
     [central.completed, central.teamHistory],
@@ -484,7 +624,7 @@ export default function ScoutingCentralPage() {
       <div className="max-w-4xl mx-auto">
         <PageHeader
           title={t("page.title")}
-          subtitle={t("page.subtitle")}
+          subtitle={t("v2.subtitle")}
           actions={(
             <Button variant="primary" size="sm" onClick={() => setSheetOpen(true)}>{t("v2.startMission")}</Button>
           )}
@@ -527,7 +667,8 @@ export default function ScoutingCentralPage() {
               freeAt={earliestActiveReadyAt(central.active)}
               cancellingId={cancellingId}
               onCancel={handleCancel}
-              onRemove={(id) => { void central.removeQueued(id); }}
+              // Fejler fjernelsen (fx er opgaven netop startet), hentes koeen igen, saa listen viser det, der er sandt.
+              onRemove={(id) => { void central.removeQueued(id).then((r) => { if (!r.ok) void central.refresh(); }); }}
             />
             {central.queueEnabled && (
               <p className="text-cz-3 text-2xs mt-2 mb-0">{t("v2.jobs.note", { max: central.queueMax })}</p>
@@ -567,26 +708,6 @@ export default function ScoutingCentralPage() {
         ) : null}
       />
 
-      <Tabs value={tab} onChange={changeTab} className="mb-4">
-        <TabList label={t("tabs.label")} accent>
-          <Tab value="jobs">{t("tabs.jobs")}</Tab>
-          <Tab value="reports">{t("tabs.reports", { count: reportCount })}</Tab>
-        </TabList>
-      </Tabs>
-
-      {/* Tabellen er altid monteret (skjult på Jobs), så fanens tal er det synlige antal fra start. */}
-      <div hidden={tab !== "reports"}>
-        <ScoutReportsTable
-          completed={central.completed}
-          teamHistory={central.teamHistory ?? []}
-          scouting={scouting}
-          seasonYear={seasonYear}
-          missionLabel={missionLabel}
-          onVisibleCount={setVisibleReportCount}
-          onGoToJobs={() => changeTab("jobs")}
-        />
-      </div>
-      {tab !== "reports" && (
       <SectionStack>
         <ScoutCard scout={central.scout} scouts={central.scouts} perStaff={central.perStaff} capacity={central.capacity} t={t} />
         <ActiveQueue active={central.active} riderNames={riderNames} scoutNameFor={central.perStaff ? scoutNameResolver(central.scouts, t) : null} onCancel={handleCancel} cancellingId={cancellingId} jobConfig={central.jobConfig} t={t} tTypes={tTypes} />
@@ -599,8 +720,9 @@ export default function ScoutingCentralPage() {
           t={t}
           tTypes={tTypes}
         />
+        <ShortlistFeed completed={central.completed} riderNames={riderNames} t={t} tTypes={tTypes} />
+        <TeamScoutHistory teamHistory={central.teamHistory ?? []} riderNames={riderNames} t={t} />
       </SectionStack>
-      )}
     </div>
   );
 }

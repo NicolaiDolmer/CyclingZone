@@ -18,6 +18,7 @@ const ESTIMATES = {
 test('#9119 scouting has Jobs and Reports tabs; reports is one table without retired riders', async ({ page }, testInfo) => {
   await stabilizePage(page);
   await installNetworkMocks(page);
+  await page.route('**/api/feature-flags**', route => json(route, { flags: { scouting_v2_9119: true } }));
   await page.route('**/api/scouting/me', route => json(route, {
     scoutSystemEnabled: true, slots: { total: 1, used: 0, remaining: 1 }, maxLevel: 3, levels: { 'r-a': 2, 'r-b': 3, 'r-c': 1 },
   }));
@@ -51,4 +52,33 @@ test('#9119 scouting has Jobs and Reports tabs; reports is one table without ret
   // Fanens tal følger tabellen: den stoppede rytter tælles ikke med.
   await expect(page.getByRole('tab', { name: /\(3\)/ })).toBeVisible();
   await page.screenshot({ path: evidenceShotPath(`pr-screens/9119/reports-${testInfo.project.name}.png`), fullPage: true });
+});
+
+// Ejer 7/12: alt nyt ligger bag kontakten. Slukket = siden som foer: ingen
+// faner, missionsfundene og holdets historik som lister.
+test('#9119 with the switch off, /scouting is the old page', async ({ page }) => {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await page.route('**/api/feature-flags**', route => json(route, { flags: { scouting_v2_9119: false } }));
+  await page.route('**/api/scouting/me', route => json(route, {
+    scoutSystemEnabled: true, slots: { total: 1, used: 0, remaining: 1 }, maxLevel: 3, levels: { 'r-a': 1, 'r-b': 3 },
+  }));
+  await page.route('**/rest/v1/riders?**', route => json(route, RIDERS));
+  await page.route('**/api/scouting/central', route => json(route, {
+    scout: { overall: 40, roleSkills: { evaluation: 40, reach: 40 }, isDefault: true },
+    active: [],
+    completed: [{
+      id: 'm1', kind: 'mission', status: 'completed', completed_at: '2026-12-07T08:00:00Z',
+      mission_criteria: { scope: 'u23', targetPool: 'free_agents' },
+      result: { shortlist: ['r-a'], top_rider_id: 'r-a' }, riderStatus: { 'r-a': { status: 'free_agent' } },
+    }],
+    teamHistory: [{ id: 't1', kind: 'target', rider_id: 'r-b', target_level: 3, completed_at: '2026-12-05T10:00:00Z' }],
+    capacity: 1,
+    jobConfig: { targetEtaMinutes: 30, targetCostPerLevel: 1000, missionDays: 1, missionCost: 6000 },
+  }));
+  await login(page);
+  await page.goto('/scouting');
+  await expect(page.getByRole('heading', { name: /Missions-shortlister|Mission shortlists/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Ryttere spejdet af dit hold|Riders scouted by your team/ })).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveCount(0);
 });

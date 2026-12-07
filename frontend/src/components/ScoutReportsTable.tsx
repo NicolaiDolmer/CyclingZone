@@ -19,7 +19,7 @@ import TeamLink from "./TeamLink";
 import { Flag } from "./Flag";
 import RiderTypeBadge from "./rider/RiderTypeBadge";
 import ScoutablePotentiale from "./rider/ScoutablePotentiale";
-import { Button, DataTable, EmptyState, Select } from "./ui";
+import { Button, DataTable, EmptyState, ErrorState, Select } from "./ui";
 import { getCountryName } from "../lib/countryUtils";
 import { supabase } from "../lib/supabase";
 import { getRiderAge } from "../lib/riderAge";
@@ -71,6 +71,9 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
   const baseRows = useMemo(() => buildScoutReportRows({ completed, teamHistory }), [completed, teamHistory]);
   const idsKey = baseRows.map((r) => r.riderId).join(",");
   const [riders, setRiders] = useState<Record<string, RiderInfo>>({});
+  // Fejlet rytterhentning vises som fejl med "proev igen", aldrig som en tom tabel.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [sort, setSort] = useState("_potentialSort");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [source, setSource] = useState<(typeof SOURCE_FILTERS)[number]>("all");
@@ -81,6 +84,7 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
     const ids = idsKey ? idsKey.split(",") : [];
     if (ids.length === 0) return undefined;
     let cancelled = false;
+    setLoadFailed(false);
     (async () => {
       const found: Record<string, RiderInfo> = {};
       for (let i = 0; i < ids.length; i += 150) {
@@ -95,9 +99,10 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
     })().catch((err) => {
       // Uden rytterdata kan rækkerne ikke vises; tabellen står så tom (navne mangler).
       console.error("ScoutReportsTable: rider load failed", err);
+      if (!cancelled) setLoadFailed(true);
     });
     return () => { cancelled = true; };
-  }, [idsKey]);
+  }, [idsKey, reloadKey]);
 
   const decorated = useMemo(() => baseRows
     .map((row) => ({ row, rider: riders[row.riderId] }))
@@ -111,15 +116,18 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
       _name: `${rider?.lastname ?? ""} ${rider?.firstname ?? ""}`.trim(),
       _age: getRiderAge(rider?.birthdate ?? null, seasonYear),
       _team: rider?.team?.name ?? "",
+      _type: rider?.primary_type ?? null,
       _level: scouting.levelFor(row.riderId),
       _potentialSort: scoutSortValue(scouting.estimateFor(row.riderId)),
       _date: row.date ? Date.parse(row.date) : 0,
     })), [baseRows, riders, scouting, seasonYear]);
 
-  const loaded = baseRows.length === 0 || Object.keys(riders).length > 0;
+  const loaded = baseRows.length === 0 || loadFailed || Object.keys(riders).length > 0;
+  // Fanens tal er det, spilleren kan se: 0 ved en fejlet hentning.
+  const visibleCount = loadFailed ? 0 : decorated.length;
   useEffect(() => {
-    if (loaded) onVisibleCount?.(decorated.length);
-  }, [loaded, decorated.length, onVisibleCount]);
+    if (loaded) onVisibleCount?.(visibleCount);
+  }, [loaded, visibleCount, onVisibleCount]);
 
   const rows = useMemo(() => {
     const filtered = decorated.filter((r) => (source === "all" || r.source === source)
@@ -138,7 +146,18 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
     });
   }, [decorated, source, pool, query, sort, sortDir]);
 
-  if (baseRows.length === 0) {
+  if (loadFailed) {
+    return (
+      <ErrorState
+        title={t("error.load.title")}
+        description={t("error.load.description")}
+        action={<Button size="sm" variant="secondary" onClick={() => setReloadKey((k) => k + 1)}>{t("error.load.retry")}</Button>}
+      />
+    );
+  }
+
+  // Ingen rapporter, eller alle er udeladt (stoppede eller egne ryttere): tom tilstand, ikke en tom tabel.
+  if (baseRows.length === 0 || (loaded && decorated.length === 0)) {
     return (
       <EmptyState
         title={t("reports.emptyTitle")}
@@ -175,7 +194,7 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
     {
       key: "type",
       header: t("reports.headers.type"),
-      sortKey: "primary_type",
+      sortKey: "_type",
       compact: true,
       render: (r: (typeof rows)[number]) => <RiderTypeBadge primaryType={r.rider.primary_type} secondaryType={r.rider.secondary_type} stacked />,
     },

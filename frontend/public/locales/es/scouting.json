@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "Ojeo",
-    "subtitle": "Las tareas de tus ojeadores y todos los informes que han hecho."
+    "subtitle": "El trabajo activo de tu ojeador, sus hallazgos y los encargos de misión."
   },
   "empty": {
     "title": "La central de ojeo aún no está abierta",
@@ -74,8 +74,20 @@
     }
   },
   "shortlist": {
+    "title": "Listas cortas de misiones",
+    "empty": "Ninguna misión ha informado todavía.",
+    "allReportedNote": "Todos los ciclistas de abajo traen un informe de ojeo de nivel 1 gratis. Abre la pestaña Ojeo de su perfil para verlo.",
     "topFind": "Mejor coincidencia",
+    "noMatches": "Tu ojeador ha buscado, pero no ha encontrado ciclistas que cumplan tus criterios.",
+    "allHidden": "Ahora mismo no se pueden ver los ciclistas de esta misión, por ejemplo por una oferta abierta de la academia o un fichaje en curso.",
     "statusFreeAgent": "Agente libre"
+  },
+  "teamHistory": {
+    "title": "Ciclistas ojeados por tu equipo",
+    "subtitle": "Todas las investigaciones individuales completadas, sea cual sea el ojeador que las hizo.",
+    "empty": "Ninguna investigación individual ha informado todavía.",
+    "levelValue": "Nivel {level}",
+    "riderUnavailable": "Ya no disponible"
   },
   "error": {
     "capacity": "Tu ojeador ya está a plena capacidad. Mira la lista de trabajos activos: tu trabajo existente sigue en cola e informará según lo previsto.",
@@ -191,6 +203,7 @@
       "start": "Iniciar misión",
       "notNow": "Ahora no",
       "close": "Cerrar"
-    }
+    },
+    "subtitle": "Las tareas de tus ojeadores y todos los informes que han hecho."
   }
 }

@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "Détection",
-    "subtitle": "Les tâches de tes recruteurs et tous les rapports qu'ils ont faits."
+    "subtitle": "Le travail en cours de ton recruteur, ses trouvailles et ses briefs de mission."
   },
   "empty": {
     "title": "Le centre de détection n'est pas encore ouvert",
@@ -74,8 +74,20 @@
     }
   },
   "shortlist": {
+    "title": "Présélections de mission",
+    "empty": "Aucune mission n'a encore fait son rapport.",
+    "allReportedNote": "Chaque coureur ci-dessous vient avec un rapport de détection de niveau 1 offert. Ouvre l'onglet Détection de son profil pour le voir.",
     "topFind": "Meilleur profil",
+    "noMatches": "Ton recruteur a cherché mais n'a trouvé aucun coureur correspondant à tes critères.",
+    "allHidden": "Les coureurs de cette mission ne peuvent pas être consultés pour le moment, par exemple à cause d'une offre d'académie ouverte ou d'un transfert en cours.",
     "statusFreeAgent": "Agent libre"
+  },
+  "teamHistory": {
+    "title": "Coureurs détectés par ton équipe",
+    "subtitle": "Chaque enquête individuelle terminée, quel que soit le recruteur qui l'a menée.",
+    "empty": "Aucune enquête individuelle n'a encore fait son rapport.",
+    "levelValue": "Niveau {level}",
+    "riderUnavailable": "Plus disponible"
   },
   "error": {
     "capacity": "Ton recruteur est déjà à pleine capacité. Regarde la liste des missions en cours : ta mission existante est toujours en file et fera son rapport comme prévu.",
@@ -191,6 +203,7 @@
       "start": "Lancer la mission",
       "notNow": "Pas maintenant",
       "close": "Fermer"
-    }
+    },
+    "subtitle": "Les tâches de tes recruteurs et tous les rapports qu'ils ont faits."
   }
 }

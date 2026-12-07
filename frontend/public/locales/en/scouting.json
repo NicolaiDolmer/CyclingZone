@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "Scouting",
-    "subtitle": "Your scouts' jobs and every report they have made."
+    "subtitle": "Your scout's active work, findings and mission briefs."
   },
   "empty": {
     "title": "Scouting central is not open yet",
@@ -74,8 +74,20 @@
     }
   },
   "shortlist": {
+    "title": "Mission shortlists",
+    "empty": "No mission has reported back yet.",
+    "allReportedNote": "Every rider below comes with a free level 1 scouting report. Open their profile's Scouting tab to see it.",
     "topFind": "Best match",
+    "noMatches": "Your scout searched but found no riders matching your criteria.",
+    "allHidden": "The riders from this mission can't be viewed right now, for example because of an open academy offer or a transfer in progress.",
     "statusFreeAgent": "Free agent"
+  },
+  "teamHistory": {
+    "title": "Riders scouted by your team",
+    "subtitle": "Every completed individual investigation, no matter which scout ran it.",
+    "empty": "No individual investigation has reported back yet.",
+    "levelValue": "Level {level}",
+    "riderUnavailable": "No longer available"
   },
   "error": {
     "capacity": "Your scout is already at full capacity. See the active jobs list, your existing job is still queued and will report as scheduled.",
@@ -191,6 +203,7 @@
       "start": "Start mission",
       "notNow": "Not now",
       "close": "Close"
-    }
+    },
+    "subtitle": "Your scouts' jobs and every report they have made."
   }
 }

@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "Scouting",
-    "subtitle": "De opdrachten van je scouts en alle rapporten die ze hebben gemaakt."
+    "subtitle": "Het lopende werk van je scout, bevindingen en missiebriefings."
   },
   "empty": {
     "title": "De scoutingcentrale is nog niet open",
@@ -74,8 +74,20 @@
     }
   },
   "shortlist": {
+    "title": "Missie-shortlists",
+    "empty": "Nog geen missie heeft gerapporteerd.",
+    "allReportedNote": "Elke renner hieronder komt met een gratis scoutingrapport van niveau 1. Open het tabblad Scouting op zijn profiel om het te zien.",
     "topFind": "Beste match",
+    "noMatches": "Je scout heeft gezocht maar geen renners gevonden die aan je criteria voldoen.",
+    "allHidden": "De renners van deze missie kunnen nu niet worden bekeken, bijvoorbeeld door een openstaand academieaanbod of een lopende transfer.",
     "statusFreeAgent": "Transfervrij"
+  },
+  "teamHistory": {
+    "title": "Door je team gescoute renners",
+    "subtitle": "Elk afgerond individueel onderzoek, ongeacht welke scout het uitvoerde.",
+    "empty": "Nog geen individueel onderzoek heeft gerapporteerd.",
+    "levelValue": "Niveau {level}",
+    "riderUnavailable": "Niet meer beschikbaar"
   },
   "error": {
     "capacity": "Je scout zit al op volle capaciteit. Zie de lijst met lopende opdrachten: je bestaande opdracht staat nog in de wachtrij en rapporteert zoals gepland.",
@@ -191,6 +203,7 @@
       "start": "Missie starten",
       "notNow": "Niet nu",
       "close": "Sluiten"
-    }
+    },
+    "subtitle": "De opdrachten van je scouts en alle rapporten die ze hebben gemaakt."
   }
 }
