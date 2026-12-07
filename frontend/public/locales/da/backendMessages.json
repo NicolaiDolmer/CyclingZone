@@ -862,8 +862,14 @@
         "races": "{count, plural, one {# løbsresultat} other {# løbsresultater}}",
         "transfers": "{count, plural, one {# transfertilbud} other {# transfertilbud}}",
         "deadlines": "{count, plural, one {# frist} other {# frister}}",
-        "academy": "{count, plural, one {# akademibesked} other {# akademibeskeder}}"
+        "academy": "{count, plural, one {# akademibesked} other {# akademibeskeder}}",
+        "watchlist": "{count, plural, one {# ønskelisterytter på auktion} other {# ønskelisteryttere på auktion}}",
+        "board": "{count, plural, one {# besked fra bestyrelsen} other {# beskeder fra bestyrelsen}}"
       }
+    },
+    "test": {
+      "title": "Test fra Cycling Zone",
+      "body": "Push virker på denne enhed."
     }
   }
 }

@@ -9,6 +9,7 @@ import { RFC8291_VECTOR } from "./testUtils/rfc8291Vector.js";
 import {
   PUSH_CURSOR_KEY,
   PUSH_DAILY_CAP,
+  PUSH_PREFS_VERSION,
   RACE_DIGEST_SETTLE_MS,
   buildDigestPayload,
   buildInstantPayload,
@@ -21,7 +22,9 @@ import {
   parseSubscription,
   planUserNotifications,
   resolveCategoryPrefs,
+  resolveQuietHours,
   runPushSweep,
+  sendTestPush,
   sanitizeCategoryPatch,
   startOfLocalDay,
 } from "./pushService.js";
@@ -163,7 +166,10 @@ test("readVapidConfig: mangler, forkert subject eller noeglepar der ikke haenger
 // ── Kategorier og praeferencer ───────────────────────────────────────────────
 
 test("kategorier: standarder efter opt-in (akademi fra), ukendte typer har ingen kategori", () => {
-  assert.deepEqual(resolveCategoryPrefs({}), { auctions: true, races: true, transfers: true, deadlines: true, academy: false });
+  // Spiller med push foer #9238 (intet v): de nye kategorier starter slukket.
+  assert.deepEqual(resolveCategoryPrefs({}), { auctions: true, watchlist: false, races: true, transfers: true, deadlines: true, academy: false, board: false });
+  // Ny abonnent (v = 2): wireframens standard, oenskeliste til, bestyrelsen fra.
+  assert.deepEqual(resolveCategoryPrefs({ v: PUSH_PREFS_VERSION }), { auctions: true, watchlist: true, races: true, transfers: true, deadlines: true, academy: false, board: false });
   assert.deepEqual(resolveCategoryPrefs({ categories: { academy: true, races: false } }).academy, true);
   assert.equal(categoryForType("salary_paid"), null);
   assert.equal(categoryForType("stage_result").key, "races");
@@ -514,4 +520,60 @@ test("spiller uden abonnement: ingen opslag af hans profil, intet koeet", async 
   await runPushSweep({ supabase: createFakeSupabase(state), now: SWEEP_NOW, env: makeVapidEnv(), send });
   assert.equal(calls.length, 0);
   assert.equal(state.push_queue.length, 0);
+});
+
+// ── #9238 · samlet indstillingsside ──────────────────────────────────────────
+
+test("#9238 nye push-typer: oenskeliste, transfersvar og bestyrelsen har en kategori", () => {
+  assert.equal(categoryForType("watchlist_rider_auction").key, "watchlist");
+  assert.equal(categoryForType("transfer_offer_accepted").key, "transfers");
+  assert.equal(categoryForType("transfer_offer_rejected").key, "transfers");
+  assert.equal(categoryForType("board_update").key, "board");
+  assert.equal(categoryForType("board_critical").key, "board");
+  // Et gemt valg vinder altid over standarden, ogsaa for gamle spillere.
+  assert.equal(resolveCategoryPrefs({ categories: { watchlist: true } }).watchlist, true);
+  assert.equal(resolveCategoryPrefs({ v: PUSH_PREFS_VERSION, categories: { watchlist: false } }).watchlist, false);
+});
+
+test("#9238 stille timer kan slaas fra; til som standard", () => {
+  assert.equal(resolveQuietHours({}), true);
+  assert.equal(resolveQuietHours(null), true);
+  assert.equal(resolveQuietHours({ quietHours: false }), false);
+  const night = new Date("2026-10-13T21:30:00.000Z"); // 23:30 i Koebenhavn
+  const on = planUserNotifications({ notifications: [note("t1", "transfer_offer_received")], prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: 0, now: night });
+  assert.equal(on.send.length, 0);
+  assert.deepEqual(on.queue.map((q) => q.reason), ["quiet"]);
+  const off = planUserNotifications({ notifications: [note("t1", "transfer_offer_received")], prefs: PREFS, timeZone: "Europe/Copenhagen", sentToday: 0, now: night, quietHours: false });
+  assert.equal(off.send.length, 1);
+  const raceRow = { reason: "digest", category: "races", queued_at: new Date(night.getTime() - RACE_DIGEST_SETTLE_MS).toISOString() };
+  assert.equal(isDigestDue({ rows: [raceRow], now: night, timeZone: "Europe/Copenhagen", sentToday: 0 }), false);
+  assert.equal(isDigestDue({ rows: [raceRow], now: night, timeZone: "Europe/Copenhagen", sentToday: 0, quietHours: false }), true);
+});
+
+test("#9238 sweep: gammel push-spiller faar ikke oenskeliste-push uden at have valgt det; ny abonnent goer", async () => {
+  const legacy = baseState({ notifications: [freshNote("w1", "watchlist_rider_auction")] });
+  const a = sentRecorder();
+  await runPushSweep({ supabase: createFakeSupabase(legacy), now: SWEEP_NOW, env: makeVapidEnv(), send: a.send });
+  assert.equal(a.calls.length, 0);
+
+  const fresh = baseState({ user: { push_prefs: { v: PUSH_PREFS_VERSION } }, notifications: [freshNote("w1", "watchlist_rider_auction")] });
+  const b = sentRecorder();
+  await runPushSweep({ supabase: createFakeSupabase(fresh), now: SWEEP_NOW, env: makeVapidEnv(), send: b.send });
+  assert.equal(b.calls.length, 1);
+  assert.equal(b.calls[0].payload.tag, "watchlist");
+  assert.equal(b.calls[0].payload.url, "/auctions");
+});
+
+test("#9238 testbesked: kun spillerens egne enheder, taeller ikke i loftet", async () => {
+  const state = baseState();
+  const { calls, send } = sentRecorder();
+  const result = await sendTestPush({ supabase: createFakeSupabase(state), userId: "u1", env: makeVapidEnv(), send });
+  assert.equal(result.status, "sent");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].payload.tag, "test");
+  assert.equal(calls[0].payload.title, "Test from Cycling Zone");
+  assert.equal(state.push_deliveries.length, 0, "testen bogfoeres ikke som en leverance");
+  const none = await sendTestPush({ supabase: createFakeSupabase(baseState({ subs: false })), userId: "u1", env: makeVapidEnv(), send });
+  assert.equal(none.status, "no_device");
+  assert.equal((await sendTestPush({ supabase: createFakeSupabase(state), userId: "u1", env: {}, send })).status, "unavailable");
 });

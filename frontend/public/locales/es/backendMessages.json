@@ -862,8 +862,14 @@
         "races": "{count, plural, one {# resultado de carrera} other {# resultados de carrera}}",
         "transfers": "{count, plural, one {# oferta de fichaje} other {# ofertas de fichaje}}",
         "deadlines": "{count, plural, one {# plazo} other {# plazos}}",
-        "academy": "{count, plural, one {# novedad de la academia} other {# novedades de la academia}}"
+        "academy": "{count, plural, one {# novedad de la academia} other {# novedades de la academia}}",
+        "watchlist": "{count, plural, one {# corredor de tu lista en subasta} other {# corredores de tu lista en subasta}}",
+        "board": "{count, plural, one {# novedad de la junta} other {# novedades de la junta}}"
       }
+    },
+    "test": {
+      "title": "Prueba de Cycling Zone",
+      "body": "Las notificaciones push funcionan en este dispositivo."
     }
   }
 }
