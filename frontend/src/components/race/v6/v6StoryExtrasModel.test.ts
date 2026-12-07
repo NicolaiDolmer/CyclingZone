@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { ResultRow } from "../stagePageV2/stagePageV2Model.ts";
-import { markV6ResultsSeen, v6DaySentences, v6ExtrasView, v6ResultsSeen, v6ResultsShown } from "./v6StoryExtrasModel.ts";
+import { markV6ResultsSeen, v6DaySentences, v6ExtrasView, v6FilmStartKm, v6ResultsSeen, v6ResultsShown } from "./v6StoryExtrasModel.ts";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -85,4 +85,20 @@ test("#8387: Resultater tæller kun som set, når de rigtige resultater står p�
   assert.equal(v6ResultsShown({ ...base, shielded: true }), false, "skjoldets Show results-flade");
   assert.equal(v6ResultsShown({ ...base, phase: "before" }), false, "kommende etape");
   assert.equal(v6ResultsShown({ ...base, activeTab: "stage" }), false, "Historie er åben");
+});
+
+test("#8383 til dørs 6/12: resultatet er set, så filmen åbner i mål med alt under sig", () => {
+  assert.equal(v6FilmStartKm({ distanceKm: 170, spoilerActive: false, resultsSeen: false }), 0, "F6: ellers ved start");
+  assert.equal(v6FilmStartKm({ distanceKm: 170, spoilerActive: false, resultsSeen: true }), 170);
+  assert.equal(v6FilmStartKm({ distanceKm: 170, spoilerActive: true, resultsSeen: true }), 0, "skjoldet vinder altid");
+  assert.equal(v6FilmStartKm({ distanceKm: 0, spoilerActive: false, resultsSeen: true }), 0, "ukendt distance");
+  // I mål er hele fladen åben: mellemtiderne (referatets linjer), referat-afsnittet, tabt tid og kildelinjen.
+  assert.deepEqual(v6ExtrasView({ km: 170, distanceKm: 170, spoilerActive: false, resultsSeen: true }), { full: true, day: true });
+  const film = read("./V6RaceFilm.tsx");
+  assert.match(film, /useState\(\(\) => v6FilmStartKm\(\{ distanceKm: D, spoilerActive: spoiler\.active, resultsSeen \}\)\)/);
+  assert.match(film, /resultsSeen=\{v6ResultsSeen\(raceId, stageNumber\)\}/);
+});
+
+test("#8383: enkeltstartens sætninger får kildelinjen under sig", () => {
+  assert.match(read("./V6StoryExtras.tsx"), /const right = showReport \|\| showLoss \|\| \(view\.full && !timeTrial\) \|\| Boolean\(ttWords\);/);
 });
