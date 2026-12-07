@@ -43,7 +43,6 @@ let flags = [
   { key: "board_mandate_model_enabled", area: "board", label: "Bestyrelse — mandat-modellen", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
   { key: "academy_enabled", area: "academy", label: "Akademi", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
   { key: "academy_intake_pull_enabled", area: "academy", label: "Akademi — træk af nye talenter", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
-  { key: "academy_page_v2_8081", area: "academy", label: "Akademisiden udgave A + aldersfokus", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
   { key: "daily_training_enabled", area: "training", label: "Daglig træning", stage: "on", raw_value: true, boolean_only: true, configured: true, unknown_value: false },
   { key: "training_score_visible", area: "training", label: "Træningsscore 1-99 (visning)", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
   { key: "peak_planner_enabled", area: "training", label: "Form-planlægger", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
@@ -116,7 +115,6 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "training_train_now_instant", // #8031 (kun patch-noten om Traen nu-kvitteringen)
   "sale_escrow_enabled", // #6181 Hjaelp (binaert, som pengelaasen)
   "training_history_from_ticks_6490", // #6490 traeningssidens laesevej (binaert, on)
-  "academy_page_v2_8081", // #8081 akademisiden udgave A (on)
   "training_train_now_bonus", // #7741 bonusmaerket og teksterne (on; ?trainNowBonus=off skjuler dem)
   "patch_notes_v2_8049", // #8049 (off; ?patchNotesV2=on paa preview)
   "attack_story_8045", // #8045 (off; ?attackStory=on paa preview)

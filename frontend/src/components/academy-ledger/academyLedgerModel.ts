@@ -58,7 +58,7 @@ function totalsOf(raw: Record<string, unknown> | null | undefined): LedgerTotals
 
 /**
  * Læs `ledger` ud af /api/academy/pnl-svaret. null når feltet mangler, dvs.
- * kontakten academy_page_v2_8081 er slukket for vieweren.
+ * backend kunne ikke beregne regnskabet (academyLedgerPart8060 udelader det ved fejl).
  */
 export function parseAcademyLedger(body: unknown): AcademyLedger | null {
   const raw = (body as { ledger?: unknown } | null | undefined)?.ledger as Record<string, unknown> | null | undefined;

@@ -48,7 +48,7 @@ export const getSession = () => supabase.auth.getSession();
 // null = "ingen brugbar session, lad være med at sende kaldet" — kontrakten 22
 // af de 26 kopier allerede havde, og som kald-stederne i forvejen er skrevet
 // til at håndtere. `json: false` findes for de to GET-kun-kopier
-// (useAcademyPnl.js, useForumHighlights.js) — en GET med Content-Type udløser
+// (useAcademyLedger.ts, useForumHighlights.js) — en GET med Content-Type udløser
 // en unødvendig CORS-preflight på tværs af cyclingzone.org → *.up.railway.app.
 export async function authHeaders(
   { json = true }: { json?: boolean } = {},

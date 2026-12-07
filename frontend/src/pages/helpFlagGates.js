@@ -63,8 +63,8 @@ const RACE_DAY_TICK_ON = Object.freeze({ flag: "training_tick_per_race_day", whe
 // Off = dagens tekst om datoens start, on = "<blok>Now"-tvillingen.
 const FATIGUE_NOW_OFF = Object.freeze({ flag: "fatigue_now_7801", when: false });
 const FATIGUE_NOW_ON = Object.freeze({ flag: "fatigue_now_7801", when: true });
-// #8549: akademisiden udgave A (overblik, fire faner, regnskab) og ugeblokkenes prioritet.
-const ACADEMY_PAGE_V2_ON = Object.freeze({ flag: "academy_page_v2_8081", when: true });
+// #8549: ugeblokkenes prioritet. (Akademisiden udgave A er permanent siden #9235; dens
+// blokke og FAQ'er er altid synlige.)
 const WEEK_PRIORITY_ON = Object.freeze({ flag: "training_week_priority", when: true });
 // #7947: Hjaelp foelger traeningssiden; gruppeteksten skifter med training_w1_v2.
 const W1_V2_OFF = Object.freeze({ flag: "training_w1_v2", when: false });
@@ -161,8 +161,6 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     hireChiefScoutEstimate: POTENTIAL_ESTIMATE_ON,
   }),
   academy: Object.freeze({
-    // #8549: oversigten over den nye akademiside findes kun med siden tændt.
-    pageOverview: ACADEMY_PAGE_V2_ON,
     dailyTrainingBoost: CURVE_B_OFF,
     dailyTrainingBoostCurveB: CURVE_B_ON,
     dailyTrainingBoostXp: XP_ON,
@@ -177,8 +175,6 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
  * loebsdags-modellen er taendt. En FAQ uden en linje her er altid synlig.
  */
 export const HELP_FAQ_FLAGS = Object.freeze({
-  academyAgeFocusFaq: ACADEMY_PAGE_V2_ON,
-  academyLedgerFaq: ACADEMY_PAGE_V2_ON,
   weekBlocksLockFaq: WEEK_PRIORITY_ON,
   raceDayIntensityFaq: RACE_DAY_TICK_OFF,
   raceDayIntensityPerRaceDayFaq: RACE_DAY_TICK_ON,

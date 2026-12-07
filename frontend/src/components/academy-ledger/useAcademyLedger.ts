@@ -1,5 +1,5 @@
 // #8060: henter akademi-regnskabet pr. sæson fra GET /api/academy/pnl (feltet
-// `ledger`, kun med når kontakten academy_page_v2_8081 er tændt for vieweren).
+// `ledger`; altid med, medmindre backend ikke kunne beregne det).
 // Ren læsning. loading sættes altid tilbage i finally (#1350-klassen).
 import { useCallback, useEffect, useState } from "react";
 import { authHeaders } from "../../lib/supabase.ts";

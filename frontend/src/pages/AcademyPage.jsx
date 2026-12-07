@@ -1,16 +1,14 @@
-// AcademyPage — Akademi (#1308, UX-rework #2796).
+// AcademyPage — Akademi (#1308, UX-rework #2796, udgave A #8081).
 //
-// Sektioner:
-//   • Graduering — banner til Graduation Day, når nogen er vokset ud af sin trup.
-//   • Intake — kandidater med potentiale, signeringspris og udløbsfrist.
-//   • Ungdomstrupperne — to links til U23- og Juniorsiden med antal/plads.
-//   • Regnskab — AcademyPnl.
+// Siden er udgave A (AcademyV2: overblik + faner Ugens optag, Dine talenter,
+// Akademi-regnskab, Profil og alder). Kontakten academy_page_v2_8081 er fjernet
+// (#9235, ejer 7/12); den gamle side (sektioner + det gamle regnskabskort) er slettet.
+// Denne fil ejer data (useAcademy), handlingerne (signér/afvis/hent) og
+// intake-kortet, som AcademyV2 tegner via renderIntakeCard.
 //
 // #6155 (ejer 4/10 + 9/11, #7932): der findes intet akademihold. En rytter hører
 // kun til senior, U23 eller junior, og de to ungdomstrupper har deres egne sider
-// (youth_squad_pages). Akademiets egen rytterliste (rosteret med Promovér/Fyr)
-// er derfor fjernet; flyt og fyring sker på rytterprofilen (RiderManageActions,
-// "Move squad" + Release), præcis som for alle andre ryttere.
+// (youth_squad_pages). Flyt og fyring sker på rytterprofilen (RiderManageActions).
 //
 // #2796 (Discord 22/7): intake- og gradueringskortene bruger de samme
 // primitiver som resten af appen (NationCell, RiderTypeBadge, Card, Button,
@@ -29,27 +27,21 @@ import NationCell from "../components/rider/NationCell.jsx";
 import RiderTypeBadge from "../components/rider/RiderTypeBadge.jsx";
 import PotentialEstimate, { PotentialLabel } from "../components/rider/PotentialEstimate.tsx"; // #8543
 import { potentialViewOf } from "../lib/potentialEstimateDisplay.ts"; // #8543
-import AcademyPnl from "../components/AcademyPnl.jsx";
-import AcademyProfileCard from "../components/AcademyProfileCard.tsx"; // #6666
 import {
   Card, Button, EmptyState, PageLoader, ErrorState, PageHeader,
-  Section, SectionHeader, SectionAction,
 } from "../components/ui";
 import { getRiderMarketValue } from "../lib/marketValues.js";
 import { formatNumber } from "../lib/intl.js";
 import { ageForSeason, getRiderAge } from "../lib/riderAge.js";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { buttonClass } from "../components/ui/buttonStyles.js";
-import { useYouthSquadPages } from "../lib/useYouthSquadPages.ts"; // #5519
-import { academyLandingSquad, academyTargetSquad, squadCapRows, SQUAD_CAPS } from "../lib/squadCaps.ts"; // #5568, #6155
-import { ChevronRightIcon, GiftIcon } from "../components/ui/icons/index.jsx";
+import { academyLandingSquad, academyTargetSquad, SQUAD_CAPS } from "../lib/squadCaps.ts"; // #5568, #6155
 import { ABILITY_KEYS, ABILITY_SHORT, flattenAbilities } from "../lib/abilities.js"; // #6666
 import { riderOverallRating } from "../lib/riderRating.js";
 import { statPlateStyle } from "../lib/statColor.js";
-// #8081: udgave A (overblik + faner) bag kontakten academy_page_v2_8081. Slukket = siden som før.
+// #8081: udgave A (overblik + faner); permanent siden #9235.
 import AcademyV2 from "../components/academy-v2/AcademyV2.tsx";
 import I18nReadyGate from "../components/I18nReadyGate.jsx";
-import { useAcademyPageV2Flag } from "../components/academy-v2/useAcademyPageV2Flag.ts";
 
 // #5844: academy_intake.source for bestyrelsens gave-kuld (backend academyIntakeSource.js).
 const BOARD_GIFT_SOURCE = "board_gift";
@@ -86,22 +78,15 @@ function daysUntil(deadline) {
   return Math.ceil(ms / 86_400_000);
 }
 
-// #6155: én række pr. ungdomstrup i "Dine ungdomstrupper" (link til trupsiden).
-const SQUAD_PAGE_PATH = { u23: "/squads/u23", junior: "/squads/junior" };
-
 export default function AcademyPage() {
   const { t } = useTranslation(["academy", "academyV2"]);
   // #3071: sæson-referenceår til alders-visning (intake) — se riderAge.js.
   const seasonYear = useActiveSeasonYear();
-  // #5519: med U23/Junior-siderne tændt erstatter links Youth squads-kortet (3a).
-  const youthSquadPagesOn = useYouthSquadPages();
   const {
     enabled, squads, intake, balance, clubCapacity, seniorCount, seniorMax, seniorLanding,
     intakePull, loading, error, signCandidate, rejectCandidate,
     pullIntake, academyProfile, saveProfile, roster, refresh,
   } = useAcademy();
-  // #8081: null = kontakten hentes endnu (siden venter i PageLoader, som på akademi-data).
-  const pageV2 = useAcademyPageV2Flag();
   // #5844: bestyrelsens gave-kuld ("A thank-you from the board") vises i sin
   // egen sektion og tæller IKKE med i ugens optag: pull-knappen afgøres kun af
   // de normale tilbud, så gaven aldrig skjuler ugens hentning.
@@ -120,7 +105,6 @@ export default function AcademyPage() {
   // #6155: en kandidat spærres kun, når ALLE de trupper han kan lande i er fulde
   // (academyLandingSquad: fuld juniortrup → U23, når han er ung nok og der er plads).
   const squadCounts = { u23: squads?.u23?.used ?? null, junior: squads?.junior?.used ?? null };
-  const squadRows = squadCapRows(squadCounts);
 
   // #6155: kun signeringens fejl er tilbage; flyt/fyr sker på rytterprofilen.
   function mapActionError(err) {
@@ -169,7 +153,7 @@ export default function AcademyPage() {
   }
 
   // Loading — PageLoader reserverer højde (#1794 CLS).
-  if (loading || pageV2 === null) return <PageLoader label={t("title")} />;
+  if (loading) return <PageLoader label={t("title")} />;
 
   // #2796: en backend-fejl efterlod `enabled` false og ramte derfor "kommer
   // snart"-grenen nedenfor — spilleren fik at vide at featuren ikke fandtes.
@@ -212,11 +196,8 @@ export default function AcademyPage() {
 
   // #5844: ét intake-kort. Delt af det normale optag og bestyrelsens gave-kuld,
   // så de to aldrig driver fra hinanden (samme sign/afvis, samme trup-spærring).
-  // #8081: `opts.showLanding` (kun udgave A) viser altid "Lander på <trup>" (#7932) i
-  // stedet for kun U23-linjen. Den normale side kalder via .map, så opts er her indekset.
-  /** @param {any} item @param {{ showLanding?: boolean } | number} [opts] */
-  const renderIntakeCard = (item, opts) => {
-    const showLanding = typeof opts === "object" && opts?.showLanding === true;
+  /** @param {any} item */
+  const renderIntakeCard = (item) => {
     const rider = item.rider;
     const isBoardGift = item.source === BOARD_GIFT_SOURCE;
     const isPull = item.source === PULL_SOURCE;
@@ -377,13 +358,9 @@ export default function AcademyPage() {
           <p className="text-3xs text-cz-3">{t("intakePull.valuationNote")}</p>
         )}
 
-        {/* #6155: juniortruppen er fuld, men U23 har plads: sig hvor han kommer hen,
-            FØR det irreversible klik. */}
-        {!showLanding && !clubFull && landing.movedToU23 && (
-          <p className="text-xs text-cz-2" data-testid="intake-lands-u23">{t("landsOnU23")}</p>
-        )}
-        {/* #8081/#7932: trupgrænserne er de gældende lofter (squadCaps.ts = backend SQUAD_CAPS). */}
-        {!clubFull && landing.squad && (showLanding || landing.squad === "senior") && (
+        {/* #6155/#8081/#7932: sig hvor han lander FØR det irreversible klik. Trupgrænserne er
+            de gældende lofter (squadCaps.ts = backend SQUAD_CAPS). */}
+        {!clubFull && landing.squad && (
           <p className="text-xs text-cz-2" data-testid="intake-lands-on">
             {t("academyV2:v2.landsOn", {
               squad: landing.squad === "senior" ? t("moveSquad.shortName.senior") : t(`academyV2:v2.squad.${landing.squad}`),
@@ -423,13 +400,11 @@ export default function AcademyPage() {
     );
   };
 
-  // #8081: udgave A. Samme intake-kort, samme sign/afvis/hent; kun opbygningen er ny.
-  // Regnskabet (AcademyPnl) står uændret nederst, til dets placering er valgt.
-  if (pageV2) {
-    return (
-      // #8081: udgave A's tekster ligger i det route-gatede navnerum academyV2 (ikke i
-      // academy, som hentes ved første indlæsning), så siden venter på det.
-      <I18nReadyGate ns="academyV2">
+  // #8081: udgave A (permanent siden #9235). Siden ejer data og kortet; AcademyV2 ejer opbygningen.
+  return (
+    // #8081: udgave A's tekster ligger i det route-gatede navnerum academyV2 (ikke i
+    // academy, som hentes ved første indlæsning), så siden venter på det.
+    <I18nReadyGate ns="academyV2">
       <AcademyV2
         giftIntake={giftIntake}
         regularIntake={regularIntake}
@@ -445,214 +420,7 @@ export default function AcademyPage() {
         academyProfile={academyProfile}
         saveProfile={saveProfile}
         refreshAcademy={refresh}
-        // #8060: regnskabet er en fane i udgave A; det gamle AcademyPnl ville modsige den.
-        footer={null}
       />
-      </I18nReadyGate>
-    );
-  }
-
-  // #3454: T2 (max-w-[1600px]). Layout.jsx's WIDE_CONTENT_ROUTES matcher
-  // /academy, så shellen giver fuld bredde til denne cap; kandidatkortene står
-  // i et tre-kolonne-grid og regnskabet i to kolonner.
-  return (
-    <div className="max-w-[1600px] mx-auto">
-      {/* Saldo + slot-tæller er ren status-tekst (intet Select/Button) — samme
-          dokumenterede afvigelse fra action-cluster-kontrakten "max 1 select +
-          1 primary" som ActivityPage's lastUpdated-tidsstempel, fordi siden ikke
-          har nogen primær header-handling at vise ved siden af. */}
-      <PageHeader
-        title={t("title")}
-        subtitle={t("subtitle")}
-        actions={
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            {balance != null && (
-              <span className="font-data text-sm tabular-nums text-cz-2">
-                {t("balance", { amount: formatMoney(balance) })}
-              </span>
-            )}
-            {clubCapacity != null && (
-              <span className="font-data text-sm tabular-nums text-cz-2">
-                {t("clubRoster")}: {t("squadLinks.count", clubCapacity)}
-              </span>
-            )}
-            {/* #5568: "U23 5/12 · Junior 3/10" — loftet pr. trup, ikke ét akademital. */}
-            <span className="font-data text-sm tabular-nums text-cz-2" data-testid="academy-squad-caps">
-              {squadRows.map((row, i) => (
-                <span key={row.squad}>
-                  {i > 0 && <span className="text-cz-3" aria-hidden="true"> · </span>}
-                  <span
-                    className={row.full ? "text-cz-warning" : undefined}
-                    title={row.full
-                      ? (row.squad === "junior" ? t("fullTooltipJunior", { max: row.max }) : t("fullTooltipU23", { max: row.max }))
-                      : undefined}
-                  >
-                    {row.squad === "junior"
-                      ? t("slotsJunior", { used: row.used, max: row.max })
-                      : t("slotsU23", { used: row.used, max: row.max })}
-                  </span>
-                </span>
-              ))}
-            </span>
-          </div>
-        }
-      />
-
-      <div className="space-y-6">
-      {/* #5844: "A thank-you from the board" — bestyrelsens engangs-kuld (10
-          tilbud: 5 U23-alder + 5 junior-alder). Samme kort og samme sign/afvis
-          som det normale optag; eneste forskel er gratis signing og 14 dages
-          frist. Ingen guld-knap her (TASTE §3: ét guld pr. view — pull-knappen
-          nedenfor kan være sidens eneste). */}
-      {giftIntake.length > 0 && (
-        <section data-testid="academy-board-gift">
-          <SectionHeader
-            title={t("boardGift.heading")}
-            meta={t("boardGift.meta", { count: giftIntake.length })}
-          />
-          <p className="mb-4 flex items-start gap-2 text-xs text-cz-2">
-            <GiftIcon size={14} className="mt-px shrink-0 text-cz-3" aria-hidden="true" />
-            <span>{t("boardGift.context")}</span>
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {giftIntake.map(renderIntakeCard)}
-          </div>
-        </section>
-      )}
-
-      {/* INTAKE-sektion */}
-      <section>
-        <SectionHeader title={t("intakeHeading")} />
-
-        {/* #3550 (ejer-beslutning 19/8, ungdomspakken): pull-baseret intake.
-            intakePull.enabled=false (default indtil cutover-flip 23/8) → uændret
-            visning (auto-drip-tomtilstand nedenfor). enabled=true viser en
-            hent-knap så længe ugens kuld ikke er hentet. */}
-        {/* #6155: knappen vises uanset åbne tilbud (kun ugens hentning afgør det)
-            og står over de eksisterende kort. */}
-        {intakePull.enabled && !intakePull.pulledThisWeek && (
-          <Card className={`p-5 flex flex-col items-start gap-3${regularIntake.length > 0 ? " mb-4" : ""}`}>
-            <h3 className="text-sm font-semibold text-cz-1">{t("intakePull.title")}</h3>
-            <p className="text-xs text-cz-2 max-w-md">{t("intakePull.description")}</p>
-            <p className="text-3xs uppercase tracking-wide text-cz-3">{t("intakePull.deadlineNote")}</p>
-            {pullError && <p className="text-xs text-cz-danger">{pullError}</p>}
-            <Button size="sm" variant="primary" onClick={handlePullIntake} disabled={pullBusy} loading={pullBusy}>
-              {t("intakePull.pullBtn")}
-            </Button>
-          </Card>
-        )}
-        {regularIntake.length === 0 && intakePull.enabled && !intakePull.pulledThisWeek ? null
-          : regularIntake.length === 0 && intakePull.enabled ? (
-          <EmptyState
-            title={t("emptyIntakeTitle")}
-            description={t("intakePull.emptyAfterPull")}
-            action={
-              <Link to="/auctions" className={buttonClass({ variant: "secondary", size: "sm" })}>
-                {t("emptyAction")}
-              </Link>
-            }
-          />
-        ) : regularIntake.length === 0 ? (
-          <EmptyState
-            title={t("emptyIntakeTitle")}
-            description={t("emptyIntake")}
-            action={
-              <Link to="/auctions" className={buttonClass({ variant: "secondary", size: "sm" })}>
-                {t("emptyAction")}
-              </Link>
-            }
-          />
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {regularIntake.map(renderIntakeCard)}
-          </div>
-        )}
-      </section>
-
-      {/* #6666: akademiets profil (låses op af akademi-faciliteten). Står lige
-          under optaget, fordi den styrer næste uges kuld. */}
-      {intakePull.enabled && academyProfile && (
-        <AcademyProfileCard profile={academyProfile} onSave={saveProfile} />
-      )}
-
-      {/* UNGDOMSTRUP-links — #6155 (ejer 4/10, forslag A): akademiets egen rytterliste er væk. Der
-          findes intet akademihold; de signerede talenter står på U23- eller
-          juniorholdet, så siden peger derhen med antal/plads pr. trup (samme
-          squadCapRows som headeren). Rækkerne er links, ingen knapper: sidens
-          eneste guld-knap er stadig ugens hentning (TASTE §3). */}
-      {youthSquadPagesOn && (
-      <Section data-testid="academy-squad-links">
-        <SectionHeader title={t("squadLinks.title")} />
-        <p className="mb-2 text-xs text-cz-2">{t("squadLinks.description")}</p>
-        <div className="divide-y divide-cz-border">
-          {squadRows.map((row) => (
-            <Link
-              key={row.squad}
-              to={SQUAD_PAGE_PATH[row.squad]}
-              className="group py-[13px] flex items-center justify-between gap-3 hover:bg-cz-subtle -mx-2 px-2 rounded-cz transition-colors"
-              data-testid={`academy-squad-link-${row.squad}`}
-            >
-              <span className="min-w-0">
-                <span className="block text-[13.5px] font-medium text-cz-1 group-hover:text-cz-accent-t">
-                  {t(`squadLinks.${row.squad}`)}
-                </span>
-                {row.full && (
-                  <span className="block text-xs text-cz-warning mt-0.5">{t("squadLinks.full")}</span>
-                )}
-              </span>
-              <span className="shrink-0 flex items-center gap-2">
-                <span className={`font-data text-sm tabular-nums ${row.full ? "text-cz-warning" : "text-cz-2"}`}>
-                  {t("squadLinks.count", { used: row.used, max: row.max })}
-                </span>
-                <ChevronRightIcon size={14} className="text-cz-3" aria-hidden="true" />
-              </span>
-            </Link>
-          ))}
-        </div>
-      </Section>
-      )}
-
-      {/* YOUTH SQUADS-kort (#4618, slice 0 af epic #2492) — "Kommer snart"-rammen
-          for Junior team og U23 team, jf. docs/YOUTH_RULES.md §3 og artboard 3b
-          (docs/design/youth-tiers/HANDOFF.md beslutning 10). Ingen
-          nye nav-punkter, ingen tomme tabeller, ingen tal — kun en pille
-          (FacilityTrackCard-mønstret) + én sætning pr. trup + ét roadmap-link
-          (P11 "ingenting opdigtet", TASTE.md).
-          Beskrivelseslinjen er en fuld sætning, ikke en meta-label, så den
-          IKKE bruger PAGE_TEMPLATES' uppercase-11px-meta-stil (den stil er til
-          korte labels/tal, ikke løbende tekst) — samme valg som
-          FacilityTrackCard's egen "coming soon"-linje (text-xs text-cz-2).
-          #5519 (artboard 3a): med kontakten youth_squad_pages tændt ER
-          trupperne ægte og bor i menuen lige efter My Team, så kortet
-          forsvinder (og #6155's links ovenfor tager over). Slukket = kortet. */}
-      {!youthSquadPagesOn && (
-      <Section>
-        <SectionHeader
-          title={t("youthSquads.title")}
-          action={<SectionAction as={Link} to="/roadmap">{t("youthSquads.roadmap")}</SectionAction>}
-        />
-        <div className="divide-y divide-cz-border">
-          {[
-            { key: "junior", title: t("youthSquads.junior.title"), description: t("youthSquads.junior.description") },
-            { key: "u23", title: t("youthSquads.u23.title"), description: t("youthSquads.u23.description") },
-          ].map((row) => (
-            <div key={row.key} className="py-[13px] flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[13.5px] font-medium text-cz-1">{row.title}</p>
-                <p className="text-xs text-cz-2 mt-0.5">{row.description}</p>
-              </div>
-              <span className="shrink-0 text-3xs uppercase tracking-wide rounded-cz px-[7px] py-[2px] text-cz-accent-t bg-cz-accent/10">
-                {t("youthSquads.comingSoon")}
-              </span>
-            </div>
-          ))}
-        </div>
-      </Section>
-      )}
-
-      {/* Akademi-regnskab (#2485) — P&L for udvikl-og-sælg. */}
-      <AcademyPnl />
-      </div>
-    </div>
+    </I18nReadyGate>
   );
 }
