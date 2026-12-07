@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (6/12):** Motor Trin B: designsamtale med ejeren (taktik + løbsfilm) på de to låste valg 6/12: én tidsmodel, alle ryttere ca. hver km på stigninger/finaler (#8045/#6350, #7884 over på samme model) og dagsform kun med ægte årsag, ingen terning (#6649/#8077). Intet byg før design. · #9214 + #9241 i toget (markører på HEAD) · #9215 kladde til træningssporets rettelse, så #9222 · til-dørs: 16 lukke-kandidater kræver prod-læsning · mandag 7/12: MASTERPLAN + #8531.
+> **🎯 Next action (7/12):** kæden #9243 (ejer-markør 7d07603aa) → #9244 (markør a4e6e65aa) → #9247 (markør 44320615b, kladde: ready når #9244 er merget) · post-verificér migrationer · ejer ser 9b53c355 live før DEL B-D · #9246 løbsfilm: ejer-beslutning i dag (billede vist) · 79d065f2 etape 3 kl. 13:20, tjek afstemning bagefter (read-only) · #9248 holdt løb (alarm + manuel frigivelse, ejer 6/12) · Trin B-designsamtale · morgentjek 6 til-dørs-issues + AI-form median 63 · MASTERPLAN + #8531.
 >
 > **🤖 Working agent:** Ingen aktiv session.
 
@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **05-06/12** · 23 PR'er nat/aften (main grøn) · 6/12: #9228 #9218 #9242 merged, roadmap rettet, stash arkiveret, motor-valg låst.
+- **05-06/12** · 23 PR'er nat/aften (main grøn) · 6/12: #9228 #9218 #9242 merged, roadmap rettet, stash arkiveret, motor-valg låst; #9214 #9241 #9215 merged + verificeret, 9 issues lukket m. prod-bevis; ejer-go på #9243+#9244 (titel rettet, M2 valgt).
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).

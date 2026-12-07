@@ -63,7 +63,11 @@ test("#9231 PG17: autofyld og datoens afregning krydser aldrig hinanden", { skip
   for (const name of ["2026-09-30-5860-shared-race-day-recovery.sql", "2026-10-10-6439-training-follows-rider.sql", "2026-10-01-traen-nu-locks.sql", "2026-10-25-6461-train-now-whole-day.sql", "2026-11-09-7737-train-now-instant.sql"]) await sql(await file(name));
   for (const name of TICK_MIGRATIONS) await sql(await file(name));
   await sql("ALTER TABLE races ADD COLUMN cancelled_at timestamptz");
-  await sql(await file("2026-12-06-9231-start-list-owns-date.sql"));
+  // Hard rule 16 (Codex P1 på #9247): triggerens "i dag" fryses til 5/12-2026 (København), så
+  // fixturens 9/11 altid er fortid og 2099 altid fremtid, uanset maskinens ur.
+  const startListSql = await file("2026-12-06-9231-start-list-owns-date.sql");
+  assert.ok(startListSql.includes("clock_timestamp()"), "migrationen læser clock_timestamp(); testen skal kunne fryse den");
+  await sql(startListSql.split("clock_timestamp()").join("'2026-12-05T10:00:00Z'::timestamptz"));
 
   let openings;
   const reset = async () => {

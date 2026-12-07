@@ -1,5 +1,54 @@
 export const PATCHES = [
 {
+  "version": "7.611",
+  "date": "2026-12-07",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "A race is never ridden after its day has passed",
+        "body": "A race that could not start on its date used to be ridden late, after your riders' training for that day was already counted. I now cancel it instead. You get a message in your inbox, and the race page says why. No results, points or prize money."
+      },
+      "da": {
+        "title": "Et løb køres aldrig, efter at dagen er gået",
+        "body": "Et løb, der ikke kunne starte på sin dato, blev før kørt for sent, efter at dine rytteres træning for dagen allerede var gjort op. Nu aflyser jeg det i stedet. Du får en besked i indbakken, og løbssiden siger hvorfor. Ingen resultater, point eller præmiepenge."
+      },
+      "refs": [
+        9231
+      ]
+    }
+  ]
+},
+{
+  "version": "7.610",
+  "date": "2026-12-06",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "A race with no field is cancelled",
+        "body": "If no team can start when a race begins, I now cancel it. It shows as cancelled in the calendar and on the race page, and you get a message in your inbox. No results, points or prize money. Riders who were due to race train as normal that day."
+      },
+      "da": {
+        "title": "Et løb uden felt bliver aflyst",
+        "body": "Hvis intet hold kan stille til start, når et løb begynder, aflyser jeg det nu. Det står som aflyst i kalenderen og på løbssiden, og du får en besked i indbakken. Ingen resultater, point eller præmiepenge. Ryttere, der skulle have kørt, træner som normalt den dag."
+      },
+      "refs": [
+        9205,
+        6490
+      ]
+    }
+  ]
+},
+{
   "version": "7.609",
   "date": "2026-12-06",
   "changes": [

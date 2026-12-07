@@ -6,6 +6,8 @@ import {
   isMissingAutoFillSourceColumn,
   stripAutoFillSource,
   writeRaceEntriesWithSource,
+  replaceTeamRaceEntries,
+  isMissingReplaceTeamRaceEntriesRpc,
   sortRowsByRider,
   startListDateErrorCode,
   START_LIST_DATE_SETTLED_ERROR,
@@ -178,4 +180,66 @@ test("writeRaceEntriesWithSource: spillerens gem faar afvisningen som fejl, inte
   assert.equal(supabase.writes.length, 1);
   assert.equal(startListRejectedRiderId(settled(A)), A);
   assert.equal(startListRejectedRiderId(BUSY), null);
+});
+
+// #9231 (Codex P1 paa #9247): atomisk erstatning af et holds startliste for eet loeb.
+function rpcClient(results) {
+  const calls = [];
+  const legacy = [];
+  return {
+    calls, legacy,
+    async rpc(name, args) { calls.push({ name, args }); return { error: results.shift() ?? null }; },
+    from(table) {
+      assert.equal(table, "race_entries");
+      const b = { eq() { return b; }, then(res, rej) { legacy.push("delete"); return Promise.resolve({ error: null }).then(res, rej); } };
+      return { delete: () => b, insert: async (rows) => { legacy.push(["insert", rows.map((r) => r.rider_id)]); return { error: null }; } };
+    },
+  };
+}
+const NO_SLEEP = async () => {};
+const MISSING_RPC = { code: "PGRST202", message: "Could not find the function public.replace_team_race_entries(p_race_id, p_rows, p_team_id) in the schema cache" };
+
+test("#9231: replaceTeamRaceEntries kalder RPC'en med raekker i rytterorden og kun loebets felter", async () => {
+  const supabase = rpcClient([null]);
+  const res = await replaceTeamRaceEntries({ supabase, teamId: "T", raceId: "R", sleep: NO_SLEEP, rows: [
+    { race_id: "R", team_id: "T", rider_id: B, race_role: "helper", is_auto_filled: true, auto_filled_source: "manager_auto" },
+    { race_id: "R", team_id: "T", rider_id: A, race_role: "captain", is_auto_filled: true, auto_filled_source: "manager_auto" },
+  ] });
+  assert.deepEqual(res, { error: null, stage: null, oldRowsDeleted: true });
+  assert.equal(supabase.calls.length, 1);
+  assert.equal(supabase.calls[0].name, "replace_team_race_entries");
+  assert.equal(supabase.calls[0].args.p_team_id, "T");
+  assert.equal(supabase.calls[0].args.p_race_id, "R");
+  assert.deepEqual(supabase.calls[0].args.p_rows.map((r) => r.rider_id), [A, B].sort());
+  assert.deepEqual(Object.keys(supabase.calls[0].args.p_rows[0]).sort(), ["auto_filled_source", "is_auto_filled", "race_role", "rider_id"]);
+  assert.deepEqual(supabase.legacy, []);
+});
+
+test("#9231: replaceTeamRaceEntries: afvist rytter ruller tilbage; de gamle raekker er ikke slettet", async () => {
+  const supabase = rpcClient([settled(A)]);
+  const res = await replaceTeamRaceEntries({ supabase, teamId: "T", raceId: "R", rows: [{ rider_id: A }], sleep: NO_SLEEP });
+  assert.equal(res.stage, "replace");
+  assert.equal(res.oldRowsDeleted, false);
+  assert.equal(startListDateErrorCode(res.error), START_LIST_DATE_SETTLED_ERROR);
+  assert.equal(supabase.calls.length, 1);
+});
+
+test("#9231: replaceTeamRaceEntries proever 'optaget' igen og giver op efter busyRetries", async () => {
+  const ok = rpcClient([BUSY, BUSY, null]);
+  assert.equal((await replaceTeamRaceEntries({ supabase: ok, teamId: "T", raceId: "R", rows: [{ rider_id: A }], sleep: NO_SLEEP })).error, null);
+  assert.equal(ok.calls.length, 3);
+  const stuck = rpcClient([BUSY, BUSY, BUSY, BUSY, BUSY]);
+  const res = await replaceTeamRaceEntries({ supabase: stuck, teamId: "T", raceId: "R", rows: [{ rider_id: A }], sleep: NO_SLEEP, busyRetries: 3 });
+  assert.equal(stuck.calls.length, 4);
+  assert.equal(res.oldRowsDeleted, false);
+});
+
+test("#9231: replaceTeamRaceEntries falder tilbage til slet-og-indsaet, naar RPC'en ikke findes endnu", async () => {
+  const supabase = rpcClient([MISSING_RPC]);
+  const res = await replaceTeamRaceEntries({ supabase, teamId: "T", raceId: "R", rows: [{ race_id: "R", rider_id: A }], sleep: NO_SLEEP });
+  assert.deepEqual(res, { error: null, stage: null, oldRowsDeleted: true });
+  assert.deepEqual(supabase.legacy, ["delete", ["insert", [A]]]);
+  assert.equal(isMissingReplaceTeamRaceEntriesRpc(MISSING_RPC), true);
+  assert.equal(isMissingReplaceTeamRaceEntriesRpc({ code: "PGRST202", message: "Could not find the function public.other_fn" }), false);
+  assert.equal(isMissingReplaceTeamRaceEntriesRpc(BUSY), false);
 });
