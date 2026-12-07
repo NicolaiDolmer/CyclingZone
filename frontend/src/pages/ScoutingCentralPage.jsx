@@ -678,7 +678,7 @@ export default function ScoutingCentralPage() {
         <MissionSheet
           open={sheetOpen}
           onClose={() => setSheetOpen(false)}
-          onSubmit={(criteria, opts) => central.startMission(criteria, opts)}
+          onSubmit={central.startMission}
           busy={central.busy}
           atCapacity={atCapacity}
           queueEnabled={central.queueEnabled}
