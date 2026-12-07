@@ -1,18 +1,22 @@
 {
-  "category": "fixed",
-  "audience": "player",
-  "rollout": "live",
-  "topic": "Training",
-  "area": "training",
-  "en": {
-    "title": "Training lost to a cancelled race on 4 December is back",
-    "body": "On 4 December some junior races had no field and were cancelled later. Riders who were picked for them lost one training session that day. I have given that session back now, worked out with each rider's own plan and the current training model. Form, fatigue and injuries are unchanged."
-  },
-  "da": {
-    "title": "Træning tabt til et aflyst løb 4. december er givet tilbage",
-    "body": "Den 4. december havde nogle juniorløb intet felt og blev aflyst bagefter. Ryttere, der var udtaget til dem, mistede ét træningspas den dag. Det pas har jeg nu givet tilbage, regnet ud fra rytterens egen plan og den nuværende træningsmodel. Form, træthed og skader er uændret."
-  },
-  "refs": [
-    6490
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training lost to a cancelled race on 4 December is back",
+        "body": "On 4 December some junior races had no field and were cancelled later. Riders who were picked for them lost one training session that day. I have given that session back now, worked out with each rider's own plan and the current training model. Form, fatigue and injuries are unchanged."
+      },
+      "da": {
+        "title": "Træning tabt til et aflyst løb 4. december er givet tilbage",
+        "body": "Den 4. december havde nogle juniorløb intet felt og blev aflyst bagefter. Ryttere, der var udtaget til dem, mistede ét træningspas den dag. Det pas har jeg nu givet tilbage, regnet ud fra rytterens egen plan og den nuværende træningsmodel. Form, træthed og skader er uændret."
+      },
+      "refs": [
+        6490
+      ]
+    }
   ]
 }
