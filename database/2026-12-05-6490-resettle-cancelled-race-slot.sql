@@ -93,6 +93,14 @@ BEGIN
  FOR item IN SELECT p FROM jsonb_array_elements(plan->'plans')p ORDER BY p->>'team_id',p->>'rider_id' LOOP
   PERFORM pg_advisory_xact_lock(hashtextextended('training-date:'||(item->>'team_id'),0));
  END LOOP;
+ -- Same rider-date lock as commit_training_date_tick and the start-list trigger (#9231), in
+ -- (rider, date) order: a late start-list row or a racing tick never crosses the flip from
+ -- needs_reconciliation to complete. The trigger only try-locks, so this never deadlocks with it.
+ FOR item IN SELECT jsonb_build_object('rider_id',x.r,'tick_date',x.t) FROM (SELECT DISTINCT p->>'rider_id' r,(d->>'tickDate')::date t
+   FROM jsonb_array_elements(plan->'plans')p CROSS JOIN LATERAL jsonb_array_elements(p->'days')d) x
+   ORDER BY x.r,x.t LOOP
+  PERFORM pg_advisory_xact_lock(hashtextextended('training-condition:'||(item->>'rider_id')||':'||((item->>'tick_date')::date)::text,0));
+ END LOOP;
  PERFORM id FROM public.riders WHERE id IN(SELECT (p->>'rider_id')::uuid FROM jsonb_array_elements(plan->'plans')p) ORDER BY id FOR UPDATE;
  PERFORM rider_id FROM public.rider_derived_abilities WHERE rider_id IN(SELECT (p->>'rider_id')::uuid FROM jsonb_array_elements(plan->'plans')p) ORDER BY rider_id FOR UPDATE;
  PERFORM rider_id FROM public.rider_condition WHERE rider_id IN(SELECT (p->>'rider_id')::uuid FROM jsonb_array_elements(plan->'plans')p) ORDER BY rider_id FOR UPDATE;

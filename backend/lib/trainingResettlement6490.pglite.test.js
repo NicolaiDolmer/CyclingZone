@@ -210,3 +210,44 @@ test('only service_role may call the writer', async () => {
   assert.equal((await grant('anon')).rows[0].ok, false);
   assert.equal((await grant('service_role')).rows[0].ok, true);
 });
+
+// Dirigent 7/12: en dato mere end 4/12, og writeren tager rytter-dato-låsen
+// ('training-condition:<rytter>:<dato>'), som commit_training_date_tick og startliste-triggeren
+// (#9231) bruger. En sen startliste-række kan så aldrig krydse flippet til 'complete'.
+test('two dates (3/12 and 4/12): both slots are given back, and every rider-date lock is held', async () => {
+  const db = await database();
+  await seed(db); // 4/12, løbsdag 27
+  const RACE2 = id(701);
+  await db.query('INSERT INTO public.races VALUES ($1, 0, $2)', [RACE2, '2026-12-05T08:00:00Z']);
+  const riders = [id(1), id(2)];
+  for (const r of riders) {
+    for (const gd of [20, 21, 22, 23, 24]) {
+      const report = gd === 22 ? { rider_id: r, intensity: 'unknown_pending' } : { rider_id: r, intensity: 'hard' };
+      await db.query('INSERT INTO public.training_rider_ticks (rider_id, season_id, game_day, tick_date, team_id, report) VALUES ($1, $2, $3, $4, $5, $6)',
+        [r, SEASON, gd, '2026-12-03', TEAM, report]);
+    }
+    await db.query(`INSERT INTO public.training_condition_settlements VALUES ($1, $2, '2026-12-03', $3, 'needs_reconciliation', '{}', '{}', $4)`,
+      [r, SEASON, TEAM, JSON.stringify([{ gameDay: 22, raceId: RACE2, stageNumber: 1 }])]);
+  }
+  await db.query(`INSERT INTO public.training_date_work (team_id, season_id, tick_date, game_days, expected_rider_ids, status, missing_evidence)
+    VALUES ($1, $2, '2026-12-03', '{20,21,22,23,24}', $3, 'needs_reconciliation', $4)`,
+  [TEAM, SEASON, riders, JSON.stringify(riders.map((r) => ({ gameDay: 22, raceId: RACE2, stageNumber: 1, rider_id: r })))]);
+  const base = JSON.parse((await payload(db)).raw);
+  for (const plan of base.plans) {
+    plan.days.push({ key: `6061:${SEASON}:22:${plan.rider_id}`, gameDay: 22, tickDate: '2026-12-03', kind: 'free_slot', progress: { flat: 3 }, gains: { flat: 1 } });
+  }
+  base.summary.rider_days = 4;
+  const raw = JSON.stringify(base);
+  const hash = createHash('sha256').update(raw).digest('hex');
+  await db.exec('BEGIN');
+  const result = (await db.query('SELECT public.apply_training_resettlement_6490($1, $2, $3) AS r', [raw, hash, NOW])).rows[0].r;
+  assert.deepEqual(result, { already_applied: false, rider_days: 4, settlements_completed: 4, dates_completed: 2 });
+  const held = async (rider, date) => (await db.query(`SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory' AND granted
+    AND ((classid::bigint << 32) | objid::bigint) = hashtextextended('training-condition:' || $1 || ':' || $2, 0)) AS h`, [rider, date])).rows[0].h;
+  for (const r of riders) for (const date of ['2026-12-03', '2026-12-04']) assert.equal(await held(r, date), true, `lock ${r} ${date}`);
+  await db.exec('COMMIT');
+  const statuses = (await db.query("SELECT tick_date::text d, status FROM public.training_condition_settlements ORDER BY tick_date, rider_id")).rows;
+  assert.deepEqual(statuses.map((x) => x.status), ['complete', 'complete', 'complete', 'complete']);
+  const work = (await db.query('SELECT tick_date::text d, status FROM public.training_date_work ORDER BY tick_date')).rows;
+  assert.deepEqual(work, [{ d: '2026-12-03', status: 'complete' }, { d: '2026-12-04', status: 'complete' }]);
+});
