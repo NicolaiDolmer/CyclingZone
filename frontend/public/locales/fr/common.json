@@ -200,8 +200,8 @@
   },
   "networkError": "Impossible de joindre le serveur pour le moment. Vérifie ta connexion et réessaie.",
   "push": {
-    "title": "Notifications push",
-    "subtitle": "Par exemple quand on surenchérit sur toi à la fin d’une enchère ou quand tu reçois une offre de transfert. Rien entre 22:00 et 08:00, 6 par jour au maximum.",
+    "title": "Notifications",
+    "subtitle": "Ce que j’envoie, et où. La boîte de réception reçoit toujours tout. 6 push par jour au maximum.",
     "enable": "Activer le push",
     "disable": "Désactiver sur cet appareil",
     "statusOn": "Activé sur cet appareil",
@@ -209,13 +209,35 @@
     "iosInstall": "Sur iPhone et iPad, le push fonctionne dès que Cycling Zone est sur ton écran d'accueil : touche Partager, puis Sur l'écran d'accueil.",
     "unsupported": "Ce navigateur ne peut pas recevoir de notifications push.",
     "error": "Ça n'a pas marché. Réessaie.",
-    "categoriesHeading": "Ce que j'envoie",
     "category": {
-      "auctions": { "label": "Enchères, dernière minute", "desc": "Surenchère juste avant la fin, et enchère remportée." },
-      "races": { "label": "Courses", "desc": "Un résumé par jour de course." },
-      "transfers": { "label": "Offres de transfert", "desc": "Une offre attend ta réponse." },
-      "deadlines": { "label": "Effectif et dates limites", "desc": "Les dates limites qui te coûtent cher si tu les rates." },
-      "academy": { "label": "Académie et entraînement", "desc": "Uniquement dans le résumé du matin." }
+      "auctions": {
+        "label": "Enchères, dernière minute",
+        "desc": "Surenchère juste avant la fin, et enchère remportée."
+      },
+      "watchlist": {
+        "label": "Coureurs de ta liste aux enchères",
+        "desc": "Un coureur de ta liste est mis aux enchères."
+      },
+      "transfers": {
+        "label": "Offres de transfert et réponses",
+        "desc": "Une offre attend, ou quelqu’un a répondu à la tienne."
+      },
+      "deadlines": {
+        "label": "Effectif et dates limites",
+        "desc": "Les dates limites qui te coûtent cher si tu les rates."
+      },
+      "races": {
+        "label": "Courses",
+        "desc": "Un résumé par jour de course."
+      },
+      "academy": {
+        "label": "Académie et entraînement",
+        "desc": "Uniquement dans le résumé du matin."
+      },
+      "board": {
+        "label": "Messages du conseil",
+        "desc": "Ton conseil réagit aux résultats ou aux finances."
+      }
     },
     "offer": {
       "regionAriaLabel": "Notifications push",
@@ -226,7 +248,24 @@
     },
     "inboxCard": {
       "title": "Sois prévenu quand on surenchérit sur toi",
-      "body": "Je te préviens si quelqu’un surenchérit sur toi dans la dernière minute d’une enchère ou t’envoie une offre de transfert. Rien entre 22:00 et 08:00."
+      "body": "Je te préviens si quelqu’un surenchérit sur toi dans la dernière minute d’une enchère ou t’envoie une offre de transfert. Par défaut, rien entre 22:00 et 08:00."
+    },
+    "colTopic": "Sujet",
+    "colPush": "Push",
+    "colEmail": "E-mail",
+    "sendTest": "Envoyer un test",
+    "testSent": "Envoyé. Il arrive sur cet appareil dans un instant.",
+    "testNoDevice": "Aucun appareil n’a encore le push activé.",
+    "quietHours": "Heures calmes",
+    "quietHoursRange": "22:00 à 08:00",
+    "quietHoursHint": "Pas de push sur ce créneau. Ce qui attend arrive dans le résumé du matin.",
+    "new": "Nouveau",
+    "email": {
+      "summary": "Résultats après 3 jours d’absence",
+      "news": "Nouveautés de Cycling Zone"
+    },
+    "emailDesc": {
+      "summary": "Au plus une par semaine, et seulement si ton équipe a couru."
     }
   },
   "teamSetup": {

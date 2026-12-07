@@ -18,9 +18,21 @@
 //   - Loeb og akademi sendes aldrig enkeltvis, kun som resumé (digest).
 //   - Loft: hoejst PUSH_DAILY_CAP push pr. spiller pr. doegn (spillerens
 //     kalenderdoegn). Resten venter til naeste resumé.
+//   - Frister (#8784, ejer 5/12 + 7/12): én push pr. frist-TYPE, der opdaterer
+//     sig selv. Samme tag pr. type ("deadline-<type>"), og teksten samler dagens
+//     ulaeste advarsler af typen ("3 contracts expiring"). En ny advarsel inden
+//     for DEADLINE_REALERT_MS erstatter pushen lydloest (renotify=false) og
+//     taeller ikke i loftet; senere vibrerer den igen. En anden type (fx
+//     udtagelse) har sit eget tag og sin egen push. Indbakken er uaendret.
 //   - Stille timer 22-08 i spillerens tidszone (users.timezone, IANA, NULL =
 //     Europe/Copenhagen). Ingen undtagelser, heller ikke "sidste minut".
-//   - Samme tag pr. kategori (Notification API) og samme Topic (RFC 8030), saa
+//     Til som standard; spilleren kan slaa dem fra (push_prefs.quietHours =
+//     false, #9238, ejer 5/12 + 7/12).
+//   - #9238: tre nye kategorier (oenskeliste-auktion, bestyrelsen, transfersvar
+//     under transfers), som foer kun kom paa Discord. Ingen faar noget taendt i
+//     stilhed: spillere, der havde push foer #9238 (push_prefs.v < 2), starter
+//     med de nye kategorier slukket; nye abonnenter faar standarden.
+//   - Samme tag pr. kategori (frister: pr. type) og samme Topic (RFC 8030), saa
 //     en ny besked erstatter den gamle i stedet for at stable sig.
 //
 // Teksten genbruger notifikationens egne i18n-noegler
@@ -42,6 +54,10 @@ export const PUSH_FLAG_KEY = "push_enabled";
 export const PUSH_CURSOR_KEY = "push_sweep_cursor";
 
 export const PUSH_DAILY_CAP = 6;
+// #9238: push_prefs.v. Spillere uden v (eller v < 2) havde push foer de nye
+// kategorier kom, og faar dem slukket (`legacyDefault`). Saettes ved foerste
+// abonnement (routes/pushRoutes.ts).
+export const PUSH_PREFS_VERSION = 2;
 export const QUIET_START_MINUTE = 22 * 60;
 export const QUIET_END_MINUTE = 8 * 60;
 export const DEFAULT_TIMEZONE = "Europe/Copenhagen";
@@ -57,6 +73,14 @@ export const RACE_DIGEST_SETTLE_MS = 90 * 60 * 1000;
 // en uge, maa et taend ikke sende ugens gamle notifikationer.
 export const SWEEP_MAX_LOOKBACK_MS = 15 * 60 * 1000;
 export const DELIVERY_RETENTION_DAYS = 30;
+// Frister: en ny advarsel af samme type vibrerer tidligst igen efter dette
+// (ejer 5/12, #8784). Inden da erstattes pushen lydloest.
+export const DEADLINE_REALERT_MS = 10 * 60 * 1000;
+// Lydloese opdateringer bogfoeres under denne kategori, saa de ikke taeller i loftet.
+export const DEADLINE_UPDATE_CATEGORY = "deadlines_update";
+// Hoejst saa mange af dagens advarsler samles i én frist-push.
+const DEADLINE_AGGREGATE_CAP = 50;
+const DEADLINE_NAMES_SHOWN = 3;
 const SWEEP_BATCH = 500;
 const QUEUE_BATCH = 1000; // = PostgREST-loftet; resten tages i naeste tick
 // Et resumé taeller hoejst saa mange notifikationer pr. spiller (PostgREST-loftet er 1000).
@@ -74,7 +98,22 @@ export const PUSH_CATEGORIES = Object.freeze([
     ttlSeconds: AUCTION_LAST_MINUTE_WINDOW_MS / 1000,
   },
   { key: "races", types: ["stage_result", "race_result"], mode: "digest", defaultOn: true, url: "/notifications" },
-  { key: "transfers", types: ["transfer_offer_received", "transfer_counter"], mode: "instant", defaultOn: true, url: "/transfers" },
+  {
+    key: "watchlist",
+    types: ["watchlist_rider_auction"],
+    mode: "instant",
+    defaultOn: true,
+    legacyDefault: false,
+    url: "/auctions",
+  },
+  {
+    key: "transfers",
+    // #9238: svar paa dine bud (accepteret/afvist) foelger transfer-valget.
+    types: ["transfer_offer_received", "transfer_counter", "transfer_offer_accepted", "transfer_offer_rejected"],
+    mode: "instant",
+    defaultOn: true,
+    url: "/transfers",
+  },
   {
     key: "deadlines",
     types: ["selection_warning", "squad_below_minimum", "deadline_day_warning", "contract_expiring"],
@@ -89,6 +128,7 @@ export const PUSH_CATEGORIES = Object.freeze([
     defaultOn: false,
     url: "/notifications",
   },
+  { key: "board", types: ["board_update", "board_critical"], mode: "instant", defaultOn: false, url: "/board" },
 ]);
 
 export const PUSH_CATEGORY_KEYS = Object.freeze(PUSH_CATEGORIES.map((c) => c.key));
@@ -96,7 +136,14 @@ const CATEGORY_BY_KEY = new Map(PUSH_CATEGORIES.map((c) => [c.key, c]));
 const CATEGORY_BY_TYPE = new Map(PUSH_CATEGORIES.flatMap((c) => c.types.map((t) => [t, c])));
 export const PUSH_NOTIFICATION_TYPES = Object.freeze(PUSH_CATEGORIES.flatMap((c) => c.types));
 const OUTBID_TYPES = new Set(["auction_outbid", "auction_proxy_outbid"]);
+// Frist-kategorien: én selvopdaterende push pr. type (#8784).
+export const DEADLINE_CATEGORY = "deadlines";
 const DIGEST_TAG = "digest";
+
+/** Tag og RFC 8030-Topic for én frist-type (hoejst 32 tegn, [A-Za-z0-9_-]). */
+export function deadlineTag(type) {
+  return `deadline-${type}`.slice(0, 32);
+}
 
 export function categoryForType(type) {
   return CATEGORY_BY_TYPE.get(type) ?? null;
@@ -104,15 +151,27 @@ export function categoryForType(type) {
 
 // ── Praeferencer ─────────────────────────────────────────────────────────────
 
+function isLegacyPrefs(pushPrefs) {
+  const v = pushPrefs && typeof pushPrefs === "object" ? pushPrefs.v : undefined;
+  return !(typeof v === "number" && v >= PUSH_PREFS_VERSION);
+}
+
 /** users.push_prefs → { auctions: true, ... } med standarder for manglende noegler. */
 export function resolveCategoryPrefs(pushPrefs) {
   const stored = pushPrefs && typeof pushPrefs === "object" ? pushPrefs.categories : null;
+  const legacy = isLegacyPrefs(pushPrefs);
   const out = {};
   for (const category of PUSH_CATEGORIES) {
     const value = stored && typeof stored === "object" ? stored[category.key] : undefined;
-    out[category.key] = typeof value === "boolean" ? value : category.defaultOn;
+    const fallback = legacy && typeof category.legacyDefault === "boolean" ? category.legacyDefault : category.defaultOn;
+    out[category.key] = typeof value === "boolean" ? value : fallback;
   }
   return out;
+}
+
+/** Stille timer er til, medmindre spilleren har slaaet dem fra (#9238). */
+export function resolveQuietHours(pushPrefs) {
+  return !(pushPrefs && typeof pushPrefs === "object" && pushPrefs.quietHours === false);
 }
 
 /** API-graense: kun kendte kategorier med rigtige booleans. */
@@ -243,11 +302,22 @@ export function isLastMinuteOutbid(notification, auction) {
  * @param {number} p.sentToday             push sendt i spillerens kalenderdoegn
  * @param {Date} p.now
  * @param {Map<string, object>} [p.auctions]  auktion pr. id (til "sidste minut")
- * @returns {{ send: Array<{category: object, notifications: object[]}>,
+ * @param {boolean} [p.quietHours]           stille timer til (standard) eller slaaet fra (#9238)
+ * @param {Map<string, number>} [p.deadlineLastAlertAt]  frist-type → seneste vibrerende push (ms)
+ * @returns {{ send: Array<{category: object, notifications: object[], deadlineType?: string, renotify: boolean}>,
  *             queue: Array<{notification: object, category: object, reason: string}>,
  *             skipped: number }}
  */
-export function planUserNotifications({ notifications, prefs, timeZone, sentToday, now, auctions = new Map() }) {
+export function planUserNotifications({
+  notifications,
+  prefs,
+  timeZone,
+  sentToday,
+  now,
+  auctions = new Map(),
+  deadlineLastAlertAt = new Map(),
+  quietHours = true,
+}) {
   const send = [];
   const queue = [];
   let skipped = 0;
@@ -266,23 +336,32 @@ export function planUserNotifications({ notifications, prefs, timeZone, sentToda
       queue.push({ notification, category, reason: "digest" });
       continue;
     }
-    if (!instantByCategory.has(category.key)) instantByCategory.set(category.key, []);
-    instantByCategory.get(category.key).push(notification);
+    // Frister grupperes pr. type: hver type er sin egen push (eget tag).
+    const groupKey = category.key === DEADLINE_CATEGORY ? `${category.key}:${notification.type}` : category.key;
+    if (!instantByCategory.has(groupKey)) instantByCategory.set(groupKey, []);
+    instantByCategory.get(groupKey).push(notification);
   }
 
-  const quiet = isQuietHours(now, timeZone);
+  const quiet = quietHours && isQuietHours(now, timeZone);
   let budget = PUSH_DAILY_CAP - sentToday;
   for (const category of PUSH_CATEGORIES) {
-    const items = instantByCategory.get(category.key);
-    if (!items) continue;
-    if (quiet) {
-      for (const notification of items) queue.push({ notification, category, reason: "quiet" });
-    } else if (budget <= 0) {
-      for (const notification of items) queue.push({ notification, category, reason: "cap" });
-    } else {
-      // Flere i samme kategori i samme tick = ét push (den nyeste), samme tag.
-      send.push({ category, notifications: items });
-      budget -= 1;
+    const groups = [...instantByCategory.entries()].filter(([key]) => key === category.key || key.startsWith(`${category.key}:`));
+    for (const [groupKey, items] of groups) {
+      const deadlineType = category.key === DEADLINE_CATEGORY ? groupKey.slice(category.key.length + 1) : undefined;
+      const lastAlert = deadlineType ? deadlineLastAlertAt.get(deadlineType) : undefined;
+      const silentUpdate = lastAlert != null && now.getTime() - lastAlert < DEADLINE_REALERT_MS;
+      if (quiet) {
+        for (const notification of items) queue.push({ notification, category, reason: "quiet" });
+      } else if (silentUpdate) {
+        // Samme frist ringede for under 10 min siden: opdater teksten uden lyd. Taeller ikke i loftet.
+        send.push({ category, notifications: items, deadlineType, renotify: false });
+      } else if (budget <= 0) {
+        for (const notification of items) queue.push({ notification, category, reason: "cap" });
+      } else {
+        // Flere i samme kategori (frister: samme type) i samme tick = ét push, samme tag.
+        send.push({ category, notifications: items, ...(deadlineType ? { deadlineType } : {}), renotify: true });
+        budget -= 1;
+      }
     }
   }
   return { send, queue, skipped };
@@ -295,9 +374,9 @@ export function planUserNotifications({ notifications, prefs, timeZone, sentToda
  *    stille-timer-raekker, loft-raekker og akademi
  *  - loebs-resuméet: naar der ikke er kommet nyt loebsresultat i RACE_DIGEST_SETTLE_MS
  */
-export function isDigestDue({ rows, now, timeZone, sentToday }) {
+export function isDigestDue({ rows, now, timeZone, sentToday, quietHours = true }) {
   if (!rows.length) return false;
-  if (isQuietHours(now, timeZone)) return false;
+  if (quietHours && isQuietHours(now, timeZone)) return false;
   if (sentToday >= PUSH_DAILY_CAP) return false;
   const quietEnd = lastQuietEnd(now, timeZone).getTime();
   const isRaceDigest = (r) => r.reason === "digest" && r.category === "races";
@@ -324,7 +403,69 @@ function renderNotificationText(notification, language) {
 export function buildInstantPayload({ category, notifications, language, unread = null }) {
   const latest = notifications[notifications.length - 1];
   const { title, body } = renderNotificationText(latest, language);
-  return { title, body, tag: category.key, url: category.url, unread };
+  return { title, body, tag: category.key, url: category.url, unread, renotify: true };
+}
+
+function uniqueNames(values) {
+  const seen = new Set();
+  const out = [];
+  for (const value of values) {
+    const name = typeof value === "string" ? value.trim() : "";
+    if (name && !seen.has(name)) {
+      seen.add(name);
+      out.push(name);
+    }
+  }
+  return out;
+}
+
+// Navnene i dagens advarsler: rytterne i kontraktadvarsler, loebene i udtagelsesadvarsler.
+function deadlineNames(type, notifications) {
+  const values = [];
+  for (const n of notifications) {
+    const params = n.metadata && typeof n.metadata === "object" && n.metadata.messageParams && typeof n.metadata.messageParams === "object"
+      ? n.metadata.messageParams : {};
+    if (type === "contract_expiring") {
+      if (Array.isArray(params.contractRiders)) values.push(...params.contractRiders.map((r) => (r && typeof r === "object" ? r.rider : r)));
+      else values.push(params.rider);
+    } else if (type === "selection_warning") {
+      values.push(params.race);
+    }
+  }
+  return uniqueNames(values);
+}
+
+function formatNameList(names, language) {
+  const shown = names.slice(0, DEADLINE_NAMES_SHOWN);
+  const rest = names.length - shown.length;
+  if (rest > 0) shown.push(translate("push.deadline.more", { count: rest }, { language }));
+  try {
+    return new Intl.ListFormat(language, { style: "long", type: "conjunction" }).format(shown);
+  } catch {
+    // best-effort: en runtime uden ListFormat for sproget faar en simpel kommaliste.
+    return shown.join(", ");
+  }
+}
+
+/**
+ * Én selvopdaterende push for én frist-type (#8784). `notifications` er dagens
+ * ulaeste advarsler af typen (aeldst foerst, inkl. den nye). Én advarsel = dens
+ * egen tekst; flere = samlet tekst med antal og navne ("3 contracts expiring").
+ */
+export function buildDeadlinePayload({ type, notifications, language, unread = null, renotify = true }) {
+  const lang = normalizeLanguage(language);
+  const category = CATEGORY_BY_KEY.get(DEADLINE_CATEGORY);
+  const base = { tag: deadlineTag(type), url: category.url, unread, renotify };
+  const latest = notifications[notifications.length - 1];
+  const names = deadlineNames(type, notifications);
+  const summarised = type === "contract_expiring" || type === "selection_warning";
+  // En enkelt advarsel (eller en type uden navne at samle) viser sin egen tekst.
+  if (!summarised || names.length < 2) return { ...renderNotificationText(latest, lang), ...base };
+  return {
+    title: translate(`push.deadline.${type}.title`, { count: names.length }, { language: lang }).slice(0, 120),
+    body: translate(`push.deadline.${type}.body`, { names: formatNameList(names, lang) }, { language: lang }).slice(0, 300),
+    ...base,
+  };
 }
 
 /** Resumé: "3 race results · 1 transfer offer" under én overskrift. */
@@ -338,7 +479,19 @@ export function buildDigestPayload({ countsByCategory, language, unread = null }
   const used = PUSH_CATEGORIES.filter((c) => (countsByCategory[c.key] ?? 0) > 0);
   const tag = used.length === 1 ? used[0].key : DIGEST_TAG;
   const url = used.length === 1 ? used[0].url : "/notifications";
-  return { title: translate("push.digest.title", {}, { language: lang }), body: parts.join(" · "), tag, url, unread };
+  return { title: translate("push.digest.title", {}, { language: lang }), body: parts.join(" · "), tag, url, unread, renotify: true };
+}
+
+/** Testbesked fra indstillingssiden (#9238): spillerens egne enheder, eget tag. */
+export function buildTestPayload({ language }) {
+  const lang = normalizeLanguage(language);
+  return {
+    title: translate("push.test.title", {}, { language: lang }),
+    body: translate("push.test.body", {}, { language: lang }),
+    tag: "test",
+    url: "/notifications",
+    unread: null,
+  };
 }
 
 // ── Udsendelse ───────────────────────────────────────────────────────────────
@@ -443,14 +596,14 @@ function groupBy(rows, key) {
 // URL'er: alle tre opslag chunkes (100 id'er) og pagineres (fetchAllRowsChunkedIn).
 // Ellers kunne en afkortet push_deliveries-liste give et for lavt doegntal og
 // dermed flere end PUSH_DAILY_CAP push til en spiller.
-async function loadRecipients(supabase, userIds, now) {
-  if (!userIds.length) return { users: new Map(), subs: new Map(), sentToday: new Map() };
+async function loadRecipients(supabase, userIds, now, { deadlineTypes = false } = {}) {
+  if (!userIds.length) return { users: new Map(), subs: new Map(), sentToday: new Map(), deadlineLastAlert: new Map() };
   const subRows = await fetchAllRowsChunkedIn(userIds, (ids) =>
     supabase.from("push_subscriptions").select("id, user_id, endpoint, p256dh, auth, failure_count").in("user_id", ids).order("id"),
   );
   const subs = groupBy(subRows, "user_id");
   const withSubs = [...subs.keys()];
-  if (!withSubs.length) return { users: new Map(), subs, sentToday: new Map() };
+  if (!withSubs.length) return { users: new Map(), subs, sentToday: new Map(), deadlineLastAlert: new Map() };
 
   // schema-columns-ok: push_prefs + timezone tilfoejes af database/2026-10-13-6590-push-notifications.sql
   // (apply post-merge, #2642); snapshot opdateres efter apply. Sweepen er bag et flag der er off til da.
@@ -462,15 +615,67 @@ async function loadRecipients(supabase, userIds, now) {
   // Lidt over et doegn tilbage; det praecise doegn regnes i spillerens zone.
   const since = new Date(now.getTime() - 26 * 60 * 60 * 1000).toISOString();
   const deliveryRows = await fetchAllRowsChunkedIn(withSubs, (ids) =>
-    supabase.from("push_deliveries").select("id, user_id, sent_at").in("user_id", ids).eq("status", "sent").gte("sent_at", since).order("id"),
+    supabase
+      .from("push_deliveries")
+      .select("id, user_id, sent_at, category, notification_ids")
+      .in("user_id", ids)
+      .eq("status", "sent")
+      .gte("sent_at", since)
+      .order("id"),
   );
   const sentToday = new Map();
+  const recentAlerts = []; // vibrerende frist-push inden for DEADLINE_REALERT_MS
+  const realertFloor = now.getTime() - DEADLINE_REALERT_MS;
   for (const row of deliveryRows) {
+    const sentAt = Date.parse(row.sent_at);
+    if (row.category === DEADLINE_CATEGORY && sentAt >= realertFloor && Array.isArray(row.notification_ids)) recentAlerts.push(row);
+    // Lydloese frist-opdateringer taeller ikke i loftet.
+    if (row.category === DEADLINE_UPDATE_CATEGORY) continue;
     const user = users.get(row.user_id);
     const dayStart = startOfLocalDay(now, normalizeTimeZone(user?.timezone)).getTime();
-    if (Date.parse(row.sent_at) >= dayStart) sentToday.set(row.user_id, (sentToday.get(row.user_id) ?? 0) + 1);
+    if (sentAt < dayStart) continue;
+    sentToday.set(row.user_id, (sentToday.get(row.user_id) ?? 0) + 1);
   }
-  return { users, subs, sentToday };
+  // Kun den friske sweep har brug for typerne; resumé-sweepen sparer opslaget.
+  const deadlineLastAlert = deadlineTypes ? await loadDeadlineLastAlert(supabase, recentAlerts) : new Map();
+  return { users, subs, sentToday, deadlineLastAlert };
+}
+
+// Hvornaar vibrerede hver frist-type sidst (inden for de seneste 10 min)?
+// push_deliveries kender kun kategorien, saa typen slaas op paa de leverede
+// notifikationer. Kun de seneste minutters frist-push: en lille liste.
+async function loadDeadlineLastAlert(supabase, rows) {
+  const out = new Map();
+  const allIds = [...new Set(rows.flatMap((r) => r.notification_ids))];
+  if (!allIds.length) return out;
+  const notes = await fetchAllRowsChunkedIn(allIds, (ids) => supabase.from("notifications").select("id, type").in("id", ids).order("id"));
+  const typeById = new Map(notes.map((r) => [r.id, r.type]));
+  for (const row of rows) {
+    const sentAt = Date.parse(row.sent_at);
+    if (!out.has(row.user_id)) out.set(row.user_id, new Map());
+    const byType = out.get(row.user_id);
+    for (const type of new Set(row.notification_ids.map((id) => typeById.get(id)).filter(Boolean))) {
+      if (!(byType.get(type) >= sentAt)) byType.set(type, sentAt);
+    }
+  }
+  return out;
+}
+
+// Dagens ulaeste advarsler af én frist-type for én spiller (aeldst foerst):
+// grundlaget for den samlede tekst. Faar opslaget en fejl, bruges kun de nye.
+async function loadDeadlineAggregate(supabase, { userId, type, timeZone, now, fallback }) {
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, type, title, message, metadata, created_at")
+    .eq("user_id", userId)
+    .eq("type", type)
+    .eq("is_read", false)
+    .gte("created_at", startOfLocalDay(now, timeZone).toISOString())
+    .order("created_at", { ascending: true })
+    .limit(DEADLINE_AGGREGATE_CAP);
+  if (error || !Array.isArray(data) || !data.length) return fallback;
+  const ids = new Set(data.map((r) => r.id));
+  return [...data, ...fallback.filter((n) => !ids.has(n.id))];
 }
 
 async function recordDelivery(supabase, { userId, category, notificationIds, status, now }) {
@@ -561,7 +766,7 @@ export async function runPushSweepOnce(args) {
 
 async function processFresh({ supabase, rows, stage, vapid, now, send, summary }) {
   const byUser = groupBy(rows, "user_id");
-  const { users, subs, sentToday } = await loadRecipients(supabase, [...byUser.keys()], now);
+  const { users, subs, sentToday, deadlineLastAlert } = await loadRecipients(supabase, [...byUser.keys()], now, { deadlineTypes: true });
 
   const auctionIds = [
     ...new Set(rows.filter((r) => OUTBID_TYPES.has(r.type) && r.related_id).map((r) => r.related_id)),
@@ -586,6 +791,8 @@ async function processFresh({ supabase, rows, stage, vapid, now, send, summary }
       sentToday: sentToday.get(userId) ?? 0,
       now,
       auctions,
+      quietHours: resolveQuietHours(user.push_prefs),
+      deadlineLastAlertAt: deadlineLastAlert.get(userId),
     });
     for (const item of plan.queue) {
       queueRows.push({
@@ -596,12 +803,20 @@ async function processFresh({ supabase, rows, stage, vapid, now, send, summary }
         queued_at: now.toISOString(),
       });
     }
-    for (const { category, notifications: items } of plan.send) {
+    for (const { category, notifications: items, deadlineType, renotify } of plan.send) {
       try {
         const unread = await countUnread(supabase, userId);
-        const payload = buildInstantPayload({ category, notifications: items, language: user.language, unread });
+        let payload;
+        let deliveryCategory = category.key;
+        if (deadlineType) {
+          const today = await loadDeadlineAggregate(supabase, { userId, type: deadlineType, timeZone, now, fallback: items });
+          payload = buildDeadlinePayload({ type: deadlineType, notifications: today, language: user.language, unread, renotify });
+          if (!renotify) deliveryCategory = DEADLINE_UPDATE_CATEGORY;
+        } else {
+          payload = buildInstantPayload({ category, notifications: items, language: user.language, unread });
+        }
         const status = await deliverToUser({ supabase, subscriptions: userSubs, payload, category, vapid, now, send });
-        await recordDelivery(supabase, { userId, category: category.key, notificationIds: items.map((n) => n.id), status, now });
+        await recordDelivery(supabase, { userId, category: deliveryCategory, notificationIds: items.map((n) => n.id), status, now });
         if (status === "sent") summary.sent += 1;
         else summary.failed += 1;
       } catch (error) {
@@ -639,7 +854,7 @@ async function flushDigests({ supabase, stage, vapid, now, send, summary }) {
       continue;
     }
     const timeZone = normalizeTimeZone(user.timezone);
-    if (!isDigestDue({ rows, now, timeZone, sentToday: sentToday.get(userId) ?? 0 })) continue;
+    if (!isDigestDue({ rows, now, timeZone, sentToday: sentToday.get(userId) ?? 0, quietHours: resolveQuietHours(user.push_prefs) })) continue;
     try {
       // Claim: slet koe-raekkerne FOER der sendes. Kun de raekker DETTE tick
       // faktisk slettede kommer med, saa to samtidige tick aldrig sender samme resumé.
@@ -677,6 +892,25 @@ async function flushDigests({ supabase, stage, vapid, now, send, summary }) {
       captureException(err, { tags: { flow: "push", stage: "digest" } });
     }
   }
+}
+
+/**
+ * #9238: send en testbesked til spillerens egne enheder. Taeller ikke i
+ * doegnloftet og ignorerer stille timer (spilleren trykkede selv paa knappen).
+ * @returns {Promise<{ status: "sent"|"gone"|"failed"|"no_device"|"unavailable" }>}
+ */
+export async function sendTestPush({ supabase, userId, env = process.env, send = sendWebPush, now = new Date() }) {
+  const vapid = readVapidConfig(env);
+  if (!vapid) return { status: "unavailable" };
+  const { data: subscriptions, error } = await supabase
+    .from("push_subscriptions").select("id, user_id, endpoint, p256dh, auth, failure_count").eq("user_id", userId).order("id").limit(20); // én spillers enheder: begrænset
+  if (error) throw new Error(`push_subscriptions: ${error.message}`);
+  if (!subscriptions?.length) return { status: "no_device" };
+  const { data: user, error: userError } = await supabase.from("users").select("language").eq("id", userId).maybeSingle();
+  if (userError) throw new Error(`users: ${userError.message}`);
+  const payload = buildTestPayload({ language: user?.language });
+  const status = await deliverToUser({ supabase, subscriptions, payload, category: null, vapid, now, send });
+  return { status };
 }
 
 // ── Abonnementer (bruges af routes/pushRoutes.ts) ────────────────────────────

@@ -10,8 +10,7 @@ import {
 } from "./trainingReport.js";
 
 // #4293 — useTrainingHistory er en React-hook, og repoet kører `node --test`
-// uden DOM-renderer. Testene her er derfor todelt, samme mønster som
-// useAcademyPnl.test.js:
+// uden DOM-renderer. Testene her er derfor todelt:
 //   • ADFÆRD: hookens dato-akse (Europe/Copenhagen) + tilstandsafledningen
 //     testes gennem de to rene funktioner hooken kalder, med de FAKTISKE
 //     tidspunkter fejlen opstod på.

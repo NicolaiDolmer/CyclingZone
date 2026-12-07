@@ -11,11 +11,10 @@
 // Ugens træk bruger det aktive valg med samme virkning pr. kandidat for alle profiler
 // med adgang. Kalibreringen ligger i private_config. Blandet bruger grundtrækket.
 //
-// Kontakten: academy_page_v2_8081 (off | beta | on, ikke seedet = off). Slukket svarer begge
-// ruter 409, og akademisiden er præcis som før.
+// Kontakten academy_page_v2_8081 er fjernet (#9235, ejer 7/12): udgave A og aldersfokus er
+// permanente. app_config-rækken læses ikke længere.
 import { Router } from "express";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
-import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
 import { isAcademyEnabled } from "./academyFlag.js";
 import { readPrivateConfig } from "./privateConfig.ts";
 import { isAcademyIntakePullEnabled } from "./academyIntakePullFlag.ts";
@@ -30,9 +29,6 @@ import type { AcademyProfile, ProfileInput } from "./academyIntakeProfile.ts";
 // Supabase-klienten er utypet i kernen (samme som academyIntakeProfile.ts).
 type Db = any;
 type DateInput = Date | string | number;
-type FlagOptions = NonNullable<Parameters<typeof evaluateFlagStage>[1]>;
-
-export const ACADEMY_PAGE_V2_FLAG_KEY = "academy_page_v2_8081";
 
 /** De aldre manageren kan lægge fokus på. Blandet = null i databasen. */
 export const AGE_FOCUS_VALUES: readonly string[] = Object.freeze(["16", "17", "18", "19"]);
@@ -52,11 +48,6 @@ export type AgeFocusState = {
   delayDays: number;
 };
 export type ProfileWithAgeFocusInput = (NonNullable<ProfileInput> & { ageFocus?: unknown }) | null | undefined;
-
-/** Er akademisiden udgave A tændt for denne viewer? Fejl og manglende række = slukket. */
-export async function isAcademyPageV2Enabled(supabase: Db, opts: FlagOptions = {}): Promise<boolean> {
-  return evaluateFlagStage(await readFlagStage(supabase, ACADEMY_PAGE_V2_FLAG_KEY), opts);
-}
 
 /**
  * Normalisér et aldersfokus fra klienten. `null`, "", "mixed" og et manglende felt er Blandet
@@ -112,7 +103,7 @@ export function resolveAgeFocusRows(
 async function loadAgeFocusRows(supabase: Db, teamId: string): Promise<AgeFocusRow[]> {
   const { data, error } = await supabase
     .from("academy_intake_profiles")
-    // schema-columns-ok: age_focus kommer med database/2026-11-16-8081-academy-v2.sql og læses kun bag academy_page_v2_8081
+    // schema-columns-ok: age_focus kommer med database/2026-11-16-8081-academy-v2.sql
     .select("age_focus, effective_from, created_at")
     .eq("team_id", teamId)
     .order("effective_from", { ascending: false })
@@ -128,9 +119,9 @@ function readAgeFocusParams(supabase: Db) {
 /** Resolve the same effective choice that the academy page displays. */
 export async function loadWeeklyAgeFocus(
   supabase: Db,
-  { teamId, tier, now, isBetaTester }: { teamId: string; tier: number; now: DateInput; isBetaTester: boolean },
+  { teamId, tier, now }: { teamId: string; tier: number; now: DateInput },
 ): Promise<{ age: number; share: number } | null> {
-  if (tierRules(tier).origins === 0 || !(await isAcademyPageV2Enabled(supabase, { isBetaTester }))) return null;
+  if (tierRules(tier).origins === 0) return null;
   const { active } = resolveAgeFocusRows(await loadAgeFocusRows(supabase, teamId), now);
   if (!active?.ageFocus) return null;
   const params = await readAgeFocusParams(supabase);
@@ -203,10 +194,9 @@ export type AcademyV2RouterDeps = {
 };
 
 /**
- * Ruterne bag kontakten, monteret på /api/academy/v2:
+ * Ruterne til udgave A, monteret på /api/academy/v2:
  *   GET /age-focus  aktivt og ventende aldersfokus + niveau
  *   PUT /profile    { origins, types, ageFocus } -> ny ventende profilrække
- * Slukket kontakt = 409 academy_page_v2_disabled.
  */
 export function createAcademyV2Router({
   supabase, requireAuth, writeLimiter, isViewerBetaTester, reportError: captureException = () => {}, now = () => new Date(),
@@ -217,7 +207,6 @@ export function createAcademyV2Router({
     if (!req.team) { res.status(400).json({ error: "No team found" }); return false; }
     const isBetaTester = (await isViewerBetaTester(req)) === true;
     if (!(await isAcademyEnabled(supabase, { isBetaTester }))) { res.status(409).json({ error: "academy_disabled" }); return false; }
-    if (!(await isAcademyPageV2Enabled(supabase, { isBetaTester }))) { res.status(409).json({ error: "academy_page_v2_disabled" }); return false; }
     return true;
   }
 

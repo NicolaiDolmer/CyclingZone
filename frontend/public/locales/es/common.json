@@ -200,8 +200,8 @@
   },
   "networkError": "No se puede conectar con el servidor ahora mismo. Comprueba tu conexión e inténtalo de nuevo.",
   "push": {
-    "title": "Notificaciones push",
-    "subtitle": "Por ejemplo, cuando superan tu puja al final de una subasta o recibes una oferta de traspaso. Nada entre las 22:00 y las 08:00, como máximo 6 al día.",
+    "title": "Notificaciones",
+    "subtitle": "Qué envío y por dónde. La bandeja de entrada siempre lo recibe todo. Como máximo 6 push al día.",
     "enable": "Activar push",
     "disable": "Desactivar en este dispositivo",
     "statusOn": "Activadas en este dispositivo",
@@ -209,27 +209,34 @@
     "iosInstall": "En iPhone y iPad, las notificaciones push funcionan cuando Cycling Zone está en tu pantalla de inicio: toca Compartir y luego Añadir a pantalla de inicio.",
     "unsupported": "Este navegador no puede recibir notificaciones push.",
     "error": "No ha funcionado. Inténtalo de nuevo.",
-    "categoriesHeading": "Lo que te envío",
     "category": {
       "auctions": {
         "label": "Subastas, a última hora",
         "desc": "Te superan la puja justo antes del final, y subastas ganadas."
       },
-      "races": {
-        "label": "Carreras",
-        "desc": "Un resumen por día de carrera."
+      "watchlist": {
+        "label": "Corredores de tu lista en subasta",
+        "desc": "Un corredor de tu lista sale a subasta."
       },
       "transfers": {
-        "label": "Ofertas de fichaje",
-        "desc": "Hay una oferta esperando tu respuesta."
+        "label": "Ofertas de fichaje y respuestas",
+        "desc": "Hay una oferta esperando, o alguien respondió a la tuya."
       },
       "deadlines": {
         "label": "Plantilla y plazos",
         "desc": "Plazos que te cuestan caro si se te pasan."
       },
+      "races": {
+        "label": "Carreras",
+        "desc": "Un resumen por día de carrera."
+      },
       "academy": {
         "label": "Academia y entrenamiento",
         "desc": "Solo en el resumen de la mañana."
+      },
+      "board": {
+        "label": "Novedades de la junta",
+        "desc": "Tu junta reacciona a resultados o finanzas."
       }
     },
     "offer": {
@@ -241,7 +248,24 @@
     },
     "inboxCard": {
       "title": "Recibe un aviso cuando te superen la puja",
-      "body": "Te aviso si alguien supera tu puja en el último minuto de una subasta o te envía una oferta de traspaso. Nada entre las 22:00 y las 08:00."
+      "body": "Te aviso si alguien supera tu puja en el último minuto de una subasta o te envía una oferta de traspaso. Por defecto, nada entre las 22:00 y las 08:00."
+    },
+    "colTopic": "Tema",
+    "colPush": "Push",
+    "colEmail": "Correo",
+    "sendTest": "Enviar una prueba",
+    "testSent": "Enviada. Aparecerá en este dispositivo en un momento.",
+    "testNoDevice": "Ningún dispositivo tiene push activado todavía.",
+    "quietHours": "Horas de silencio",
+    "quietHoursRange": "22:00 a 08:00",
+    "quietHoursHint": "Sin push en esa franja. Lo pendiente llega en el resumen de la mañana.",
+    "new": "Nuevo",
+    "email": {
+      "summary": "Resultados tras 3 días fuera",
+      "news": "Novedades de Cycling Zone"
+    },
+    "emailDesc": {
+      "summary": "Como máximo una por semana, y solo si tu equipo ha corrido."
     }
   },
   "teamSetup": {

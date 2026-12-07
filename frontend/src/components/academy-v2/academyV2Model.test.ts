@@ -2,7 +2,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ACADEMY_PAGE_V2_FLAG_KEY,
   AGE_FOCUS_OPTIONS,
   ageFocusChoice,
   ageFocusForSave,
@@ -12,10 +11,6 @@ import {
   talentSquad,
 } from "./academyV2Model.ts";
 import type { TalentOrigin } from "./academyV2Model.ts";
-
-test("kontaktens nøgle er den samme som backend seeder", () => {
-  assert.equal(ACADEMY_PAGE_V2_FLAG_KEY, "academy_page_v2_8081");
-});
 
 test("aldersfokus: Blandet + 16-19; Blandet gemmes som null", () => {
   assert.deepEqual([...AGE_FOCUS_OPTIONS], ["mixed", "16", "17", "18", "19"]);

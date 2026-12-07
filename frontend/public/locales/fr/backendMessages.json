@@ -862,7 +862,24 @@
         "races": "{count, plural, one {# résultat de course} other {# résultats de course}}",
         "transfers": "{count, plural, one {# offre de transfert} other {# offres de transfert}}",
         "deadlines": "{count, plural, one {# date limite} other {# dates limites}}",
-        "academy": "{count, plural, one {# mise à jour de l'académie} other {# mises à jour de l'académie}}"
+        "academy": "{count, plural, one {# mise à jour de l'académie} other {# mises à jour de l'académie}}",
+        "watchlist": "{count, plural, one {# coureur de ta liste aux enchères} other {# coureurs de ta liste aux enchères}}",
+        "board": "{count, plural, one {# message du conseil} other {# messages du conseil}}"
+      }
+    },
+    "test": {
+      "title": "Test de Cycling Zone",
+      "body": "Les notifications push fonctionnent sur cet appareil."
+    },
+    "deadline": {
+      "more": "{count} autres",
+      "contract_expiring": {
+        "title": "{count, plural, one {# contrat expire} other {# contrats expirent}}",
+        "body": "Les contrats de {names} se terminent bientôt."
+      },
+      "selection_warning": {
+        "title": "{count, plural, one {# course attend ta sélection} other {# courses attendent ta sélection}}",
+        "body": "Choisis tes coureurs pour {names}."
       }
     }
   }

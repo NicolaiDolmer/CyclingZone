@@ -223,6 +223,8 @@ skriver ingen deltas. Installation/off-skift kollapser køen til én rebuild-mar
 aktivering kræver altid rebuild, så oversprungne off-ændringer dækkes.
 Kildetransaktioner holder en delt stage-advisory-lås indtil commit; flagskift
 kræver eksklusiv stage-lås og writer-lås og fejler hurtigt med 55P03 ved aktivitet.
+
+**Skrivevagt + selvhelbredelse (#9262, ejer 7/12):** de fem afledte tabeller (`ranking_race_contrib` og de fire `ranking_*`-summarier) kan kun skrives, når kaldstakken går gennem `apply_ranking_deltas` (statement-trigger `ranking_shadow_write_guard`, ellers 42501). Manuelle scripts retter kilden og lader køen arbejde: [`database/templates/manual-repair-script.md`](../database/templates/manual-repair-script.md). Finder paritetstjekket `different`, lægger `request_ranking_shadow_self_heal` én `rebuild`-markør (højst én pr. rullende døgn, holdt i `ranking_shadow_self_heal_log`; ingen ny, hvis en venter), og Sentry-alarmen sendes stadig.
 Source-writes/apply kræver READ COMMITTED-semantik (og PG-alias READ UNCOMMITTED);
 stærkere snapshots afvises med 40001 og eksplicit retry-kontrakt, så et gammelt
 flag-snapshot ikke kan springe ændringer over efter en aktivering.

@@ -3,38 +3,16 @@
   "clubFull": "Din klub har ingen ledige pladser.",
   "title": "Akademi",
   "subtitle": "Signér unge talenter til dit U23-hold og dit juniorhold, og følg hvad ungdomsarbejdet giver.",
-  "slotsU23": "U23 {used}/{max}",
-  "slotsJunior": "Junior {used}/{max}",
   "balance": "Saldo: {amount} CZ$",
   "disabledTitle": "Følg akademiet på roadmap'et",
   "disabledNote": "Akademiet er ikke åbnet på din konto endnu.",
   "disabledAction": "Se roadmap'et",
   "graduationHeading": "Ryttere der skifter trup",
-  "intakeHeading": "Kandidater",
   "emptyIntake": "Ingen kandidater lige nu. Nye kandidater kommer hver søndag.",
   "emptyAction": "Gå til auktioner",
   "emptyIntakeTitle": "Find en ung rytter i auktionerne",
   "squadLinks": {
-    "title": "Dine ungdomshold",
-    "description": "Alle talenter, du signerer, kommer på dit U23-hold eller dit juniorhold. Der ser og styrer du dem.",
-    "u23": "U23-hold",
-    "junior": "Juniorhold",
-    "count": "{used}/{max}",
-    "full": "Fuldt"
-  },
-  "landsOnU23": "Dit juniorhold er fuldt, så han kommer på dit U23-hold.",
-  "youthSquads": {
-    "title": "Ungdomshold",
-    "roadmap": "Roadmap",
-    "comingSoon": "Kommer snart",
-    "junior": {
-      "title": "Juniorhold",
-      "description": "Ryttere på 18 år og yngre. Egne løb og stillinger."
-    },
-    "u23": {
-      "title": "U23-hold",
-      "description": "Ryttere på 22 år og yngre. Egne løb, divisioner og oprykning."
-    }
+    "count": "{used}/{max}"
   },
   "seriousBadge": "Seriøs kandidat",
   "potential": "Potentiale",
@@ -215,29 +193,6 @@
     "freeHint": "Rytteren er kontraktløs, så der er intet fyrings-gebyr.",
     "cannotAfford": "Du har ikke råd til fyrings-gebyret.",
     "confirm": "Fyr rytter"
-  },
-  "pnl": {
-    "heading": "Akademi-regnskab",
-    "subtitle": "Kun realiserede salg tæller. Dine U23- og juniorryttere viser ingen værdi her, før de sælges.",
-    "loadingNote": "Henter akademi-regnskab...",
-    "cumulativeHeading": "Samlet pengestrøm",
-    "driftPaid": "Betalt drift",
-    "signingFeesPaid": "Betalte signeringspriser",
-    "salesProceeds": "Salgssummer",
-    "valueCreation": "Salgspræmie",
-    "netCashFlow": "Netto pengestrøm",
-    "premiumCaption": "Salgspræmie er beløbet hentet ud over rytterens markedsværdi på det tidspunkt, rytteren blev sat til salg.",
-    "currentHeading": "U23- og juniorhold nu",
-    "slotsLabel": "Brugte pladser",
-    "payrollLabel": "Nuværende løn (pr. sæson)",
-    "currentCaption": "Et øjebliksbillede af dit U23-hold og dit juniorhold lige nu, ikke en del af pengestrøms-summerne til venstre.",
-    "salesHeading": "Seneste ungdomssalg",
-    "emptySales": "Ingen ungdomsryttere solgt endnu.",
-    "colRider": "Rytter",
-    "colDate": "Dato",
-    "colPrice": "Salgspris",
-    "colPremium": "Præmie",
-    "unknownRider": "Tidligere ungdomsrytter"
   },
   "graduationBanner": {
     "title": "{count, plural, one {1 rytter er vokset ud af sin trup} other {# ryttere er vokset ud af deres trup}}",

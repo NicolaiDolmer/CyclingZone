@@ -3,14 +3,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  ACADEMY_PAGE_V2_FLAG_KEY,
   AGE_FOCUS_VALUES,
   normalizeAgeFocus,
   validateAgeFocusInput,
   resolveAgeFocusRows,
   loadAgeFocusState,
   saveAcademyProfileWithAgeFocus,
-  isAcademyPageV2Enabled,
 } from "./academyAgeFocus.ts";
 import { STAGE_FLAGS, PLAYER_VISIBLE_FLAG_KEYS } from "./stageFlagCatalog.js";
 import { PROFILE_DELAY_DAYS } from "./academyIntakeProfile.ts";
@@ -19,7 +17,7 @@ import { PROFILE_DELAY_DAYS } from "./academyIntakeProfile.ts";
 const FIXED_NOW = new Date("2026-11-16T12:00:00Z");
 
 // Kædbar fake: hver .from(tabel) svarer med `tables[tabel]`; .rpc() logges.
-function fakeSupabase({ tier = 1, rows = [], flag = undefined, rpcResult = { data: 7, error: null } } = {}) {
+function fakeSupabase({ tier = 1, rows = [], rpcResult = { data: 7, error: null } } = {}) {
   const rpcCalls = [];
   const chain = (result) => {
     const q = {
@@ -36,7 +34,6 @@ function fakeSupabase({ tier = 1, rows = [], flag = undefined, rpcResult = { dat
       if (table === "team_facilities") return chain({ data: { tier }, error: null });
       if (table === "academy_intake_profiles") return chain({ data: rows, error: null });
       if (table === "private_config") return chain({ data: { value: { share: 0.4 } }, error: null });
-      if (table === "app_config") return chain({ data: flag === undefined ? null : { value: flag }, error: null });
       throw new Error(`unexpected table ${table}`);
     },
     rpc(name, args) {
@@ -111,10 +108,9 @@ test("gem afviser ugyldige valg uden at skrive", async () => {
   assert.equal(locked.rpcCalls.length + open.rpcCalls.length, 0);
 });
 
-test("kontakten er slukket uden række, og står i kataloget og spiller-allowlisten", async () => {
-  assert.equal(await isAcademyPageV2Enabled(fakeSupabase({ flag: undefined })), false);
-  assert.ok(STAGE_FLAGS.some((f) => f.key === ACADEMY_PAGE_V2_FLAG_KEY && f.area === "academy"));
-  assert.ok(PLAYER_VISIBLE_FLAG_KEYS.includes(ACADEMY_PAGE_V2_FLAG_KEY));
+test("#9235: kontakten er fjernet fra kataloget og spiller-allowlisten (udgave A er permanent)", () => {
+  assert.equal(STAGE_FLAGS.some((f) => f.key === "academy_page_v2_8081"), false);
+  assert.equal(PLAYER_VISIBLE_FLAG_KEYS.includes("academy_page_v2_8081"), false);
 });
 
 // Router mod en fake med app_config-værdier pr. nøgle (ny klient pr. test = ingen flag-cache).
@@ -144,19 +140,19 @@ async function withRouter(flags, fn) {
 }
 const putProfile = (base, body) => fetch(`${base}/profile`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
-test("slukket kontakt (akademiet tændt): begge ruter svarer 409 academy_page_v2_disabled og skriver intet", async () => {
-  await withRouter({ academy_enabled: "on", academy_intake_pull_enabled: "on" }, async (base, db) => {
+test("slukket akademi: begge ruter svarer 409 academy_disabled og skriver intet", async () => {
+  await withRouter({ academy_intake_pull_enabled: "on" }, async (base, db) => {
     const get = await fetch(`${base}/age-focus`);
     const put = await putProfile(base, { origins: [], types: [], ageFocus: "16" });
     assert.equal(get.status, 409);
-    assert.equal((await get.json()).error, "academy_page_v2_disabled");
+    assert.equal((await get.json()).error, "academy_disabled");
     assert.equal(put.status, 409);
     assert.equal(db.rpcCalls.length, 0);
   });
 });
 
-test("tændt kontakt: GET svarer tilstanden, PUT gemmer, et ugyldigt valg giver 400", async () => {
-  await withRouter({ academy_enabled: "on", academy_intake_pull_enabled: "on", academy_page_v2_8081: "on" }, async (base, db) => {
+test("tændt akademi: GET svarer tilstanden, PUT gemmer, et ugyldigt valg giver 400 (#9235: ingen sidekontakt)", async () => {
+  await withRouter({ academy_enabled: "on", academy_intake_pull_enabled: "on" }, async (base, db) => {
     const get = await fetch(`${base}/age-focus`);
     assert.equal(get.status, 200);
     assert.equal((await get.json()).unlocked, true);

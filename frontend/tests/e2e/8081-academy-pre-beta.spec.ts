@@ -44,8 +44,6 @@ for (const width of [1440, 390]) {
     await installNetworkMocks(page);
     await stabilizePage(page);
     await page.clock.setFixedTime(new Date("2026-11-24T10:00:00Z"));
-    await page.route("**/api/feature-flags**", (route) =>
-      json(route, { flags: { academy_page_v2_8081: true } }));
     let activeProfile = profile.active;
     let activeFocus = { ageFocus: "17", effectiveFrom: "2026-11-01" };
     let pulledThisWeek = false;

@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (7/12):** Sentry BW rettet (rebuild, paritet 0) + A8 via #9256 · tog: #9210 (ejer-merge) #9256 #9249 · i dag: spor scout-area, tracking, ranking-guard-9262, flags-9235 (akademi v2) · #9222 dry-run live med ejer · ny PC fase 0 på NICOLAIPC (#9263) · winback-tekst senere i dag · Trin B efter spejder+tracking · onboarding-designdag denne uge · #7645/#7754 → race engine-session · #9238 pauset.
+> **🎯 Next action (7/12):** #9222 kørt + verificeret 2x, patch note pending · **8/12 efter kl. 08: #9210 frist-push i push_deliveries + patch note, væk local_c356132c** · tog: #9256 #9269 #9268 #9259 #9273 (ejer-go) · NDOLMERPC opsætning kører (Remote Control) → PR bootstrap-fix → PC1 fase 0 (#9263) · DolmerPC sikret i OneDrive git-bundles · #9267 efter spor.
 >
-> **🤖 Working agent:** Dirigent 7/12 (Claude Code, PC1): merge-tog, PR-stak #9231, 9b53c355, GitHub-gennemgang, MASTERPLAN med ejeren.
+> **🤖 Working agent:** Dirigent 7/12 (Claude Code, DolmerPC): merge-tog, spor, ny PC.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.

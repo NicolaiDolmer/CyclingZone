@@ -92,8 +92,12 @@ export async function calculateCompensation({state,fullRiders,abilityRows,season
  const hash=createHash('sha256').update(JSON.stringify({state,fullRiders,abilityRows,seasons,teamContexts,stageBySlot,boundBySlot,...(developmentContexts?{developmentContexts,managerTeamIds}:{})})).digest('hex');
  return {issue:6061,policy:'current_plans_current_engine',through:state.through,source_hash:hash,requires_owner_go:true,write_ready:false,summary:{inventory_slots:inventory.summary.rider_days,riders:plans.length,rider_days:plans.reduce((n,p)=>n+p.days.length,0),race_days:plans.flatMap(p=>p.days).filter(d=>d.kind==='raced_missed').length,blocked_riders:new Set(blocked.map(b=>b.rider_id)).size},plans,blocked};
 }
-export function buildHistoricalRaceEvidence({ids,raceRows,scheduleRows,profiles,firstRuns,results,loads,through,selections=[]}){
- const state={loads};const stageBySlot={};
+export function buildHistoricalRaceEvidence({ids,raceRows,scheduleRows,profiles,firstRuns,results,loads,through,selections=[],seasonIds=null}){
+ // #6490: a rider's loads span every season, the races only the calculated ones. A load from another
+ // season can never fill a slot here (slot keys carry the season), so it is not evidence; without
+ // this, any rider with last season's race history stopped the whole calculation.
+ const seasons=seasonIds?new Set(seasonIds):null;
+ const state={loads:seasons?loads.filter(l=>seasons.has(l.season_id)):loads};const stageBySlot={};
  const boundBySlot={};
  const fields=new Map();
  for(const run of firstRuns){
@@ -168,7 +172,7 @@ export async function loadCompensationInputs(supabase,opts){
  const selections=await fetchAllRowsChunkedIn(ids,c=>supabase.from('race_entry_days').select('race_id,rider_id,season_id,game_day,team_id').in('rider_id',c).order('race_id').order('rider_id').order('game_day'));
  const results=[];
  for(let from=0;from<ids.length;from+=100){const chunk=ids.slice(from,from+100);results.push(...await fetchAllRowsChunkedIn(raceIds,c=>supabase.from('race_results').select('id,race_id,stage_number,rider_id,result_type').in('race_id',c).in('rider_id',chunk).order('id')));}
- const {stageBySlot,boundBySlot}=buildHistoricalRaceEvidence({ids,raceRows,scheduleRows,profiles,firstRuns,results,loads:state.loads,through:opts.through,selections});
+ const {stageBySlot,boundBySlot}=buildHistoricalRaceEvidence({ids,raceRows,scheduleRows,profiles,firstRuns,results,loads:state.loads,through:opts.through,selections,seasonIds:seasons.map(s=>s.id)});
  return {ids,scope,hashesBefore,state,fullRiders,abilityRows,seasons,teamContexts,stageBySlot,boundBySlot,selections};
 }
 async function main(){
