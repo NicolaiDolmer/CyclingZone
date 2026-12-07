@@ -658,15 +658,15 @@ test("#9238 sweep: gammel push-spiller faar ikke oenskeliste-push uden at have v
 test("#9238 testbesked: kun spillerens egne enheder, taeller ikke i loftet", async () => {
   const state = baseState();
   const { calls, send } = sentRecorder();
-  const result = await sendTestPush({ supabase: createFakeSupabase(state), userId: "u1", env: makeVapidEnv(), send });
+  const result = await sendTestPush({ supabase: createFakeSupabase(state), userId: "u1", env: makeVapidEnv(), send, now: SWEEP_NOW });
   assert.equal(result.status, "sent");
   assert.equal(calls.length, 1);
   assert.equal(calls[0].payload.tag, "test");
   assert.equal(calls[0].payload.title, "Test from Cycling Zone");
   assert.equal(state.push_deliveries.length, 0, "testen bogfoeres ikke som en leverance");
-  const none = await sendTestPush({ supabase: createFakeSupabase(baseState({ subs: false })), userId: "u1", env: makeVapidEnv(), send });
+  const none = await sendTestPush({ supabase: createFakeSupabase(baseState({ subs: false })), userId: "u1", env: makeVapidEnv(), send, now: SWEEP_NOW });
   assert.equal(none.status, "no_device");
-  assert.equal((await sendTestPush({ supabase: createFakeSupabase(state), userId: "u1", env: {}, send })).status, "unavailable");
+  assert.equal((await sendTestPush({ supabase: createFakeSupabase(state), userId: "u1", env: {}, send, now: SWEEP_NOW })).status, "unavailable");
 });
 
 test("#8784 sweep: ny kontrakt-advarsel 5 min efter erstatter pushen lydloest med samlet tekst og taeller ikke i loftet", async () => {

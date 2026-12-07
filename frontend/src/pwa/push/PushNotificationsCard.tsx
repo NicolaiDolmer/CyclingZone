@@ -171,7 +171,7 @@ export function PushNotificationsCardView({
                   label={null}
                   aria-label={`${t("push.colPush")}: ${t(`push.category.${key}.label`)}`}
                   checked={categories[key]}
-                  disabled={saving === `push:${key}`}
+                  disabled={saving !== null}
                   onChange={(e: { target: { checked: boolean } }) => onToggleCategory(key, e.target.checked)}
                 />
               </div>
@@ -195,7 +195,7 @@ export function PushNotificationsCardView({
                     label={null}
                     aria-label={`${t("push.colEmail")}: ${t(`push.email.${row.key}`)}`}
                     checked={checked}
-                    disabled={saving === `email:${row.key}`}
+                    disabled={saving !== null}
                     onChange={(e: { target: { checked: boolean } }) => onToggleEmail(row.types, e.target.checked)}
                   />
                 </div>
@@ -218,7 +218,7 @@ export function PushNotificationsCardView({
                 label={null}
                 aria-label={t("push.quietHours")}
                 checked={quietHours}
-                disabled={saving === "quiet"}
+                disabled={saving !== null}
                 onChange={(e: { target: { checked: boolean } }) => onToggleQuietHours(e.target.checked)}
               />
             </div>
@@ -258,11 +258,13 @@ export default function PushNotificationsCard() {
         const sub = state === "ok" ? await getDeviceSubscription() : null;
         // Samme enhed kan skifte konto: knyt endpointet til den der er logget ind nu.
         const synced = sub ? await syncDeviceSubscription(sub, cfg.publicKey) : false;
+        // Registreringen kan aendre standardvalgene (foerste enhed = ny abonnent): vis det, serveren nu bruger.
+        const effective = synced ? ((await fetchPushConfig()) ?? cfg) : cfg;
         if (!alive) return;
         logPushSettingsViewed(state, synced);
         setSupport(state);
         setSubscribed(synced);
-        setConfig(cfg);
+        setConfig(effective);
       }
       setLoaded(true);
     })();
@@ -281,8 +283,12 @@ export default function PushNotificationsCard() {
     const outcome = await enablePushOnThisDevice(config.publicKey);
     logPushEnableResult("profile", outcome);
     setBusy(false);
-    if (outcome === "ok") setSubscribed(true);
-    else if (outcome === "denied") setSupport(pushSupportState(readPushEnv(window)));
+    if (outcome === "ok") {
+      setSubscribed(true);
+      // Foerste enhed goer spilleren til ny abonnent (nye standardvalg): hent de valg, serveren nu bruger.
+      const fresh = await fetchPushConfig();
+      if (fresh?.enabled) setConfig(fresh);
+    } else if (outcome === "denied") setSupport(pushSupportState(readPushEnv(window)));
     else if (outcome === "unsupported") setSupport("unsupported");
     else setError(true);
   }
@@ -307,6 +313,7 @@ export default function PushNotificationsCard() {
 
   async function handleToggle(key: PushCategoryKey, value: boolean) {
     if (!config) return;
+    if (saving) return; // én gemning ad gangen: endpointene laeser og erstatter hele valg-objektet
     const previous = config.categories;
     setConfig({ ...config, categories: { ...previous, [key]: value } });
     setSaving(`push:${key}`);
@@ -322,6 +329,7 @@ export default function PushNotificationsCard() {
 
   async function handleQuietHours(value: boolean) {
     if (!config) return;
+    if (saving) return; // én gemning ad gangen: endpointene laeser og erstatter hele valg-objektet
     const previous = config.quietHours;
     setConfig({ ...config, quietHours: value });
     setSaving("quiet");
@@ -337,6 +345,7 @@ export default function PushNotificationsCard() {
 
   async function handleEmail(types: readonly EmailType[], value: boolean) {
     if (!emailPrefs) return;
+    if (saving) return; // én gemning ad gangen: endpointene laeser og erstatter hele valg-objektet
     const previous = emailPrefs;
     const patch = Object.fromEntries(types.map((type) => [type, value])) as Partial<EmailPrefs>;
     const row = EMAIL_ROWS.find((r) => r.types === types)?.key ?? types.join(",");
