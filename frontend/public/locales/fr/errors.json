@@ -327,6 +327,9 @@
     "saved_filters_unavailable": "Les filtres enregistrés sur ton compte ne sont pas encore prêts",
     "saved_filters_write_failed": "Je n'ai pas pu enregistrer la modification. Réessaie.",
     "saved_filter_invalid_id": "Je n'ai pas trouvé ce filtre",
-    "saved_filters_invalid_payload": "Il n'y avait aucun filtre à déplacer"
+    "saved_filters_invalid_payload": "Il n'y avait aucun filtre à déplacer",
+    "email_prefs_read_failed": "Je n’ai pas pu lire tes choix d’e-mail. Réessaie.",
+    "email_prefs_invalid": "Ces choix d’e-mail ne sont pas valides.",
+    "email_prefs_failed": "Je n’ai pas pu enregistrer tes choix d’e-mail. Réessaie."
   }
 }

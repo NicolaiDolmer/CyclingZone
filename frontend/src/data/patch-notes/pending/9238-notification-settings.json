@@ -1,0 +1,23 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Notifications",
+      "area": "interface",
+      "en": {
+        "title": "All notification settings on one page",
+        "body": "Under Profile, Notifications, one table now shows what I send and where: push or email. Your inbox still gets everything. New: push for watchlist riders at auction, replies to your transfer offers and board updates, a button that sends a test to your device, and quiet hours from 22:00 to 08:00 that you can turn off. Your existing choices are kept."
+      },
+      "da": {
+        "title": "Alle notifikationsvalg på én side",
+        "body": "Under Profil, Notifikationer viser én tabel nu, hvad jeg sender, og hvor: push eller mail. Indbakken får stadig det hele. Nyt: push om ønskelisteryttere på auktion, svar på dine transfertilbud og bestyrelsen, en knap der sender en test til din enhed, og stille timer fra 22 til 08, som du kan slå fra. Dine valg er bevaret."
+      },
+      "refs": [
+        9238,
+        8784
+      ]
+    }
+  ]
+}

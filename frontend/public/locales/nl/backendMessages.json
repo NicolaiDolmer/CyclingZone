@@ -862,8 +862,14 @@
         "races": "{count, plural, one {# koersuitslag} other {# koersuitslagen}}",
         "transfers": "{count, plural, one {# transferaanbieding} other {# transferaanbiedingen}}",
         "deadlines": "{count, plural, one {# deadline} other {# deadlines}}",
-        "academy": "{count, plural, one {# academieupdate} other {# academieupdates}}"
+        "academy": "{count, plural, one {# academieupdate} other {# academieupdates}}",
+        "watchlist": "{count, plural, one {# renner van je volglijst in veiling} other {# renners van je volglijst in veiling}}",
+        "board": "{count, plural, one {# bestuursbericht} other {# bestuursberichten}}"
       }
+    },
+    "test": {
+      "title": "Test van Cycling Zone",
+      "body": "Push werkt op dit apparaat."
     },
     "deadline": {
       "more": "nog {count}",

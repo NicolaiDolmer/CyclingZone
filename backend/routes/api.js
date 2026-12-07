@@ -160,6 +160,7 @@ import { loadLeavingRiderIds8153, withoutLeavingRiders8153 } from "../lib/riderR
 import { releaseDeferContext8153, orderPendingRelease, countPendingReleasesForTeam, getPendingReleaseTradeIssue, loadPendingReleasesForTeam, countPendingReleasesForTransition, PENDING_RELEASE_FORCE_BLOCKED_ERROR, PENDING_RELEASE_SQUAD_CODE, getPendingReleaseSquadIssue, pendingReleaseSquadResponse } from "../lib/riderReleaseDefer8153.js"; // #8153
 import { countSellerAuctionOutgoing, checkAutoAcceptMutation, isAutoAcceptEnabled, getListingPriceUpdateErrorResponse, getOfferAutoAcceptIssue, registerAutoAcceptRoutes, releaseRiderUnderTeamLock } from "../lib/autoAccept2176.js"; // #2176
 import { sanitizeDmPrefs } from "../lib/discordDmPrefs.js";
+import { mergeEmailPrefs, resolveEmailPrefs, sanitizeEmailPrefs } from "../lib/emailPrefs.js";
 import { readUiPrefs, sanitizeUiPrefsPatch, writeUiPrefs } from "../lib/userUiPrefs.js"; // #7778
 import { readSeenMarkers, sanitizeSeenMarkersPatch, writeSeenMarkers } from "../lib/seenMarkers6515.js"; // #6515
 import { createSavedFiltersHandlers } from "../lib/userSavedFilters.js"; // #9116
@@ -11288,6 +11289,36 @@ router.patch("/me/discord-dm-prefs", requireAuth, marketWriteLimiter, async (req
     .eq("id", req.user.id);
   if (error) return res.status(500).json({ error: error.message });
   res.json({ ok: true, dm_prefs: merged });
+});
+
+// #9238 · Mail-valg paa den samlede indstillingsside. Samme opt-out-semantik
+// som afmeldingslinket (lib/emailPrefs.js); "all" kan kun saettes via linket.
+router.get("/me/email-prefs", requireAuth, presencePulseLimiter, async (req, res) => {
+  const { data, error } = await supabase.from("users").select("email_prefs").eq("id", req.user.id).maybeSingle();
+  if (error) {
+    captureException(new Error(`users.email_prefs: ${error.message}`), { tags: { route: "me_email_prefs_get" } });
+    return res.status(500).json({ error: "Could not read your email choices", errorCode: "email_prefs_read_failed" });
+  }
+  res.json({ prefs: resolveEmailPrefs(data?.email_prefs) });
+});
+
+router.patch("/me/email-prefs", requireAuth, marketWriteLimiter, async (req, res) => {
+  const { prefs: patch, unknownKeys } = sanitizeEmailPrefs(req.body?.prefs);
+  if (unknownKeys.length || "all" in patch || !Object.keys(patch).length) {
+    return res.status(400).json({ error: "Invalid email choices", errorCode: "email_prefs_invalid" });
+  }
+  const { data, error: readErr } = await supabase.from("users").select("email_prefs").eq("id", req.user.id).maybeSingle();
+  if (readErr) {
+    captureException(new Error(`users.email_prefs: ${readErr.message}`), { tags: { route: "me_email_prefs_patch" } });
+    return res.status(500).json({ error: "Could not save your email choices", errorCode: "email_prefs_failed" });
+  }
+  const merged = mergeEmailPrefs(data?.email_prefs, patch);
+  const { error } = await supabase.from("users").update({ email_prefs: merged }).eq("id", req.user.id);
+  if (error) {
+    captureException(new Error(`users.email_prefs: ${error.message}`), { tags: { route: "me_email_prefs_patch" } });
+    return res.status(500).json({ error: "Could not save your email choices", errorCode: "email_prefs_failed" });
+  }
+  res.json({ ok: true, prefs: resolveEmailPrefs(merged) });
 });
 
 // #7778 · Visningsvalg gemt paa brugeren (fx "Skjul rute" paa loebssiden), saa

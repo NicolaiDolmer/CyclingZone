@@ -327,6 +327,9 @@
     "saved_filters_unavailable": "Los filtros guardados en tu cuenta aún no están listos",
     "saved_filters_write_failed": "No pude guardar el cambio. Inténtalo de nuevo.",
     "saved_filter_invalid_id": "No encontré ese filtro",
-    "saved_filters_invalid_payload": "No había filtros que mover"
+    "saved_filters_invalid_payload": "No había filtros que mover",
+    "email_prefs_read_failed": "No pude leer tus opciones de correo. Inténtalo de nuevo.",
+    "email_prefs_invalid": "Esas opciones de correo no son válidas.",
+    "email_prefs_failed": "No pude guardar tus opciones de correo. Inténtalo de nuevo."
   }
 }
