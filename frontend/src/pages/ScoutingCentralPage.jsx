@@ -620,6 +620,7 @@ export default function ScoutingCentralPage() {
 
   if (v2) {
     const queued = central.queue?.length ?? 0;
+    const jobCfg = /** @type {{ missionCost?: number, missionDays?: number } | null | undefined} */ (central.jobConfig);
     return (
       <div className="max-w-4xl mx-auto">
         <PageHeader
@@ -689,8 +690,8 @@ export default function ScoutingCentralPage() {
           queueLength={queued}
           queueMax={central.queueMax}
           freeAt={earliestActiveReadyAt(central.active)}
-          missionCost={central.jobConfig?.missionCost ?? 6000}
-          missionHours={(central.jobConfig?.missionDays ?? 1) * 24}
+          missionCost={jobCfg?.missionCost ?? 6000}
+          missionHours={(jobCfg?.missionDays ?? 1) * 24}
         />
       </div>
     );
