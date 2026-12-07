@@ -261,8 +261,11 @@
     "quietHoursHint": "Geen push in dit tijdvak. Wat wacht, komt in de ochtendsamenvatting.",
     "new": "Nieuw",
     "email": {
-      "summary": "Weekoverzicht als ik weg ben",
+      "summary": "Uitslagen na 3 dagen weg",
       "news": "Nieuws van Cycling Zone"
+    },
+    "emailDesc": {
+      "summary": "Hooguit één per week, en alleen als je ploeg heeft gereden."
     }
   },
   "teamSetup": {

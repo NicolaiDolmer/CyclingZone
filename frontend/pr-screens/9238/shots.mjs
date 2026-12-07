@@ -84,7 +84,6 @@ try {
             if (row.querySelector("span.uppercase") || row.querySelector('[id^="email-"]')) mark(row);
           });
           mark(card.querySelector('[data-testid="push-test"]'));
-          mark(card.querySelector("#push-quiet-hours")?.closest("div.flex"));
           mark(card.querySelector('[role="row"]'));
         });
       }

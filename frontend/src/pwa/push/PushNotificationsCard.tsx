@@ -186,6 +186,7 @@ export function PushNotificationsCardView({
               <div role="row" key={row.key} className={ROW}>
                 <div role="cell" className="min-w-0">
                   <p className="text-cz-1 text-sm">{t(`push.email.${row.key}`)}</p>
+                  {row.key === "summary" && <p className="text-cz-3 text-xs leading-snug">{t("push.emailDesc.summary")}</p>}
                 </div>
                 <div role="cell" className="justify-self-center">{pushEnabled ? DASH : null}</div>
                 <div role="cell" className="justify-self-center">
@@ -201,27 +202,30 @@ export function PushNotificationsCardView({
               </div>
             );
           })}
-      </div>
 
-      {pushEnabled && (
-        <div className="flex items-start justify-between gap-3 pt-3 mt-1 border-t border-cz-border">
-          <div className="min-w-0">
-            <p className="text-cz-1 text-sm">
-              {t("push.quietHours")} <span className="tabular-nums">{t("push.quietHoursRange")}</span>
-              <NewTag />
-            </p>
-            <p className="text-cz-3 text-xs leading-snug">{t("push.quietHoursHint")}</p>
+        {pushEnabled && (
+          <div role="row" className={ROW}>
+            <div role="cell" className="min-w-0">
+              <p className="text-cz-1 text-sm">
+                {t("push.quietHours")} <span className="tabular-nums">{t("push.quietHoursRange")}</span>
+                <NewTag />
+              </p>
+              <p className="text-cz-3 text-xs leading-snug">{t("push.quietHoursHint")}</p>
+            </div>
+            <div role="cell" className="justify-self-center">
+              <Toggle
+                id="push-quiet-hours"
+                label={null}
+                aria-label={t("push.quietHours")}
+                checked={quietHours}
+                disabled={saving === "quiet"}
+                onChange={(e: { target: { checked: boolean } }) => onToggleQuietHours(e.target.checked)}
+              />
+            </div>
+            <div role="cell" className="justify-self-center">{showEmail ? DASH : null}</div>
           </div>
-          <Toggle
-            id="push-quiet-hours"
-            label={null}
-            aria-label={t("push.quietHours")}
-            checked={quietHours}
-            disabled={saving === "quiet"}
-            onChange={(e: { target: { checked: boolean } }) => onToggleQuietHours(e.target.checked)}
-          />
-        </div>
-      )}
+        )}
+      </div>
 
       {error && (
         <p role="alert" className="text-cz-danger text-xs mt-3">

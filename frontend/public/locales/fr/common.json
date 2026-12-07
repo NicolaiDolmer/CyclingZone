@@ -261,8 +261,11 @@
     "quietHoursHint": "Pas de push sur ce créneau. Ce qui attend arrive dans le résumé du matin.",
     "new": "Nouveau",
     "email": {
-      "summary": "Résumé hebdo quand je suis absent",
+      "summary": "Résultats après 3 jours d’absence",
       "news": "Nouveautés de Cycling Zone"
+    },
+    "emailDesc": {
+      "summary": "Au plus une par semaine, et seulement si ton équipe a couru."
     }
   },
   "teamSetup": {

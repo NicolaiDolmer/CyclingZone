@@ -261,8 +261,11 @@
     "quietHoursHint": "No push in this window. Anything waiting comes in the morning summary.",
     "new": "New",
     "email": {
-      "summary": "Weekly summary while I'm away",
+      "summary": "Results after 3 days away",
       "news": "News from Cycling Zone"
+    },
+    "emailDesc": {
+      "summary": "At most once a week, and only when your team has raced."
     }
   },
   "teamSetup": {

@@ -261,8 +261,11 @@
     "quietHoursHint": "Sin push en esa franja. Lo pendiente llega en el resumen de la mañana.",
     "new": "Nuevo",
     "email": {
-      "summary": "Resumen semanal mientras no estoy",
+      "summary": "Resultados tras 3 días fuera",
       "news": "Novedades de Cycling Zone"
+    },
+    "emailDesc": {
+      "summary": "Como máximo una por semana, y solo si tu equipo ha corrido."
     }
   },
   "teamSetup": {

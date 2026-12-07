@@ -261,8 +261,11 @@
     "quietHoursHint": "Ingen push i det tidsrum. Det, der venter, kommer i morgenresuméet.",
     "new": "Ny",
     "email": {
-      "summary": "Ugentligt resumé, mens jeg er væk",
+      "summary": "Resultater efter 3 dage væk",
       "news": "Nyt fra Cycling Zone"
+    },
+    "emailDesc": {
+      "summary": "Højst én om ugen, og kun når dit hold har kørt."
     }
   },
   "teamSetup": {
