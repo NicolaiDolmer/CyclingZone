@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.618",
+  "date": "2026-12-07",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "The rider card shows your scouted potential for every rider",
+        "body": "Hover a rider from another team or a free agent and the card now shows the potential your scouts have found and how many times you have scouted the rider. Riders you have not scouted stay hidden."
+      },
+      "da": {
+        "title": "Rytterkortet viser dit scoutede potentiale for alle ryttere",
+        "body": "Holder du musen over en rytter fra et andet hold eller en kontraktfri rytter, viser kortet nu det potentiale, dine spejdere har fundet, og hvor mange gange du har scoutet rytteren. Ryttere, du ikke har scoutet, forbliver skjulte."
+      },
+      "refs": [
+        7986
+      ]
+    }
+  ]
+},
+{
   "version": "7.617",
   "date": "2026-12-07",
   "changes": [
