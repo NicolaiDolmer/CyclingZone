@@ -189,6 +189,20 @@ function previewRacePageV6Enabled() {
 }
 previewRacePageV6Enabled();
 
+// #9119: Spejder v2 er OFF på preview (som i prod); ?scoutV2=on viser faner, opgavetabel
+// og kø, ?scoutV2=off slukker igen. Huskes i localStorage (læses også af scoutingMock).
+function previewScoutV2Enabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("scoutV2");
+    if (param === "on") localStorage.setItem("cz_mock_scout_v2", "1");
+    if (param === "off") localStorage.setItem("cz_mock_scout_v2", "0");
+    return localStorage.getItem("cz_mock_scout_v2") === "1";
+  } catch {
+    return false;
+  }
+}
+previewScoutV2Enabled();
+
 // #8049: den nye patch notes-side er OFF på preview (som i prod); ?patchNotesV2=on viser den.
 function previewPatchNotesV2Enabled() {
   try {
@@ -298,6 +312,7 @@ let uiPrefs = {};
 function playerFlags() {
   return Object.fromEntries(PLAYER_VISIBLE_FLAG_KEYS.map((key) => {
     if (key === "race_page_v6") return [key, previewRacePageV6Enabled()];
+    if (key === "scouting_v2_9119") return [key, previewScoutV2Enabled()];
     if (key === "patch_notes_v2_8049") return [key, previewPatchNotesV2Enabled()];
     if (key === "attack_story_8045") return [key, previewAttackStory8045Enabled()];
     // #8298: holdplanerne (Today's plan) foelger ?stagePlan=1 paa preview; i prod er kontakten taendt.

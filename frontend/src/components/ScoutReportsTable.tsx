@@ -25,6 +25,7 @@ import { supabase } from "../lib/supabase";
 import { getRiderAge } from "../lib/riderAge";
 import { cycleSortState } from "../lib/riderSort";
 import { scoutSortValue } from "../lib/scouting.js";
+import { riderShortName } from "../lib/riderName.ts";
 import { formatDate } from "../lib/intl";
 import { buildScoutReportRows, type ScoutReportRow } from "../lib/scoutReportRows";
 
@@ -32,6 +33,7 @@ type Scouting = {
   estimateFor: (id: string) => unknown;
   levelFor: (id: string) => number;
   maxLevel?: number;
+  teamId?: string | null;
 };
 
 type RiderInfo = {
@@ -100,7 +102,9 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
   const decorated = useMemo(() => baseRows
     .map((row) => ({ row, rider: riders[row.riderId] }))
     // Pensionerede og ikke-fundne ryttere er ikke længere tilgængelige (ejer 6/12).
-    .filter(({ rider }) => rider && rider.is_retired !== true)
+    // Egne ryttere hører ikke til her: tabellen er kontraktfri og andre holds ryttere
+    // (ejer-godkendt filtertekst 7/12); en købt rytters viden vises på profilen (#8024).
+    .filter(({ rider }) => rider && rider.is_retired !== true && !(scouting.teamId && rider.team_id === scouting.teamId))
     .map(({ row, rider }) => ({
       ...row,
       rider: rider as RiderInfo,
@@ -155,6 +159,16 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
         <span className="inline-flex items-center gap-1.5 min-w-0">
           {r.rider.nationality_code && <Flag code={r.rider.nationality_code} title={getCountryName(r.rider.nationality_code)} />}
           <RiderNameCell id={r.riderId} firstname={r.rider.firstname} lastname={r.rider.lastname} stopPropagation wrap />
+        </span>
+      ),
+      // Mobilens korte navneform (#5383, ejer-valgt 18/9) som rytterlisten:
+      // det fulde navn brod til to linjer, og troeje og talentstjerne blev
+      // tegnet oven i det. Holdet er derfor ikke blandt telefonens
+      // standardkolonner (mobileDefaults); spilleren kan slaa det til.
+      renderShort: (r: (typeof rows)[number]) => (
+        <span className="inline-flex items-center gap-1.5 min-w-0">
+          {r.rider.nationality_code && <Flag code={r.rider.nationality_code} title={getCountryName(r.rider.nationality_code)} className="shrink-0" />}
+          <RiderNameCell id={r.riderId} firstname={r.rider.firstname} lastname={r.rider.lastname} name={riderShortName(r.rider)} stopPropagation />
         </span>
       ),
     },
@@ -251,7 +265,7 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
         columns={columns}
         rows={rows}
         rowKey={(r: ScoutReportRow) => r.riderId}
-        mobileDefaults={["potential", "team", "level"]}
+        mobileDefaults={["potential", "level"]}
         dense
         rowProps={(r: ScoutReportRow) => ({ onClick: () => navigate(`/riders/${r.riderId}?tab=scouting`), className: "cursor-pointer" })}
         sort={sort}

@@ -134,6 +134,46 @@ const state = {
   nextId: 1,
 };
 
+// #9119/#9160: med ?scoutV2=on (cz_mock_scout_v2, sat i betaAccessMock) viser preview
+// køen: alle spejdere optaget, én opgave der venter på penge og én målrettet.
+function scoutV2Preview() {
+  try { return globalThis.localStorage?.getItem("cz_mock_scout_v2") === "1"; } catch { return false; }
+}
+let queueSeeded = false;
+function seedQueueOnce() {
+  if (queueSeeded || !scoutV2Preview()) return;
+  queueSeeded = true;
+  // En kø findes kun, når alle spejdere er optaget: fyld alle pladser først.
+  if (state.active.length === 0) {
+    const jobs = [
+      { kind: "mission", mission_criteria: { scope: "u23", targetPool: "free_agents" }, ready_on: isoDatePlusDays(JOB_CONFIG.missionDays), ready_at: missionReadyAtIso() },
+      { kind: "target", rider_id: "scout-fa-1", ready_on: isoDatePlusDays(0), ready_at: targetReadyAtIso() },
+      { kind: "mission", mission_criteria: { scope: "type", value: "climber", targetPool: "other_teams" }, ready_on: isoDatePlusDays(JOB_CONFIG.missionDays), ready_at: missionReadyAtIso() },
+    ];
+    const slots = perStaffPreview()
+      ? PER_STAFF_SCOUTS.flatMap((sc) => Array.from({ length: sc.capacity }, () => sc.id))
+      : Array.from({ length: offCapacity() }, () => null);
+    slots.forEach((staffId, i) => {
+      state.active.push({ id: `scout-mock-${state.nextId++}`, status: "active", ...jobs[i % jobs.length], ...(staffId ? { staff_id: staffId } : {}) });
+    });
+  }
+  state.queue = [
+    { id: "scout-queue-1", kind: "mission", rider_id: null, mission_criteria: { scope: "country", value: "no", targetPool: "free_agents" }, position: 1, waiting_reason: null },
+    { id: "scout-queue-2", kind: "target", rider_id: "scout-fa-2", mission_criteria: null, position: 2, waiting_reason: null },
+  ];
+}
+function queueFields() {
+  seedQueueOnce();
+  return scoutV2Preview() ? { queueEnabled: true, queueMax: 5, queue: state.queue ?? [] } : {};
+}
+function removeQueuedMock(id) {
+  const idx = (state.queue ?? []).findIndex((q) => q.id === id);
+  if (idx === -1) return { status: 404, body: { ok: false, error: "not_found" } };
+  const [item] = state.queue.splice(idx, 1);
+  state.queue.forEach((q, i) => { q.position = i + 1; });
+  return { status: 200, body: { ok: true, item } };
+}
+
 function isoDatePlusDays(days) {
   const d = new Date(Date.now() + days * 86400000);
   return d.toISOString().slice(0, 10);
@@ -175,6 +215,7 @@ function centralPayload() {
       teamHistory: teamHistoryPayload(),
       capacity: PER_STAFF_SCOUTS.reduce((sum, s) => sum + s.capacity, 0),
       jobConfig: { ...JOB_CONFIG },
+      ...queueFields(),
     };
   }
   return {
@@ -185,6 +226,7 @@ function centralPayload() {
     teamHistory: teamHistoryPayload(),
     capacity: offCapacity(),
     jobConfig: { ...JOB_CONFIG },
+    ...queueFields(),
   };
 }
 
@@ -290,6 +332,9 @@ export function scoutingMockRoute(method, pathname, body) {
   if (method === "POST" && /\/api\/scouting\/assignments\/[^/]+\/cancel$/.test(pathname)) {
     const id = pathname.split("/").slice(-2)[0];
     return removeMockAssignment(id);
+  }
+  if (method === "POST" && /\/api\/scouting\/queue\/[^/]+\/remove$/.test(pathname)) {
+    return removeQueuedMock(pathname.split("/").slice(-2)[0]);
   }
   if (method === "POST" && pathname.endsWith("/api/riders/names")) {
     return riderNames(body);

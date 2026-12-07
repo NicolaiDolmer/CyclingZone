@@ -495,7 +495,8 @@ export default function ScoutingCentralPage() {
             <Tab value="reports">{t("tabs.reports", { count: reportCount })}</Tab>
           </TabList>
         </Tabs>
-        {tab === "reports" ? (
+        {/* Tabellen er altid monteret (skjult på Jobs), så fanens tal er det synlige antal fra start. */}
+        <div hidden={tab !== "reports"}>
           <ScoutReportsTable
             completed={central.completed}
             teamHistory={central.teamHistory ?? []}
@@ -506,7 +507,8 @@ export default function ScoutingCentralPage() {
             onGoToJobs={() => changeTab("jobs")}
             framedFilters
           />
-        ) : (
+        </div>
+        {tab !== "reports" && (
           <div>
             <p className="text-cz-2 text-[12.5px] mt-0 mb-2.5 tabular-nums" data-testid="scouting-summary">
               {t("v2.summary", { scouts: scoutCount, running: central.active.length })}
@@ -572,7 +574,8 @@ export default function ScoutingCentralPage() {
         </TabList>
       </Tabs>
 
-      {tab === "reports" ? (
+      {/* Tabellen er altid monteret (skjult på Jobs), så fanens tal er det synlige antal fra start. */}
+      <div hidden={tab !== "reports"}>
         <ScoutReportsTable
           completed={central.completed}
           teamHistory={central.teamHistory ?? []}
@@ -582,7 +585,8 @@ export default function ScoutingCentralPage() {
           onVisibleCount={setVisibleReportCount}
           onGoToJobs={() => changeTab("jobs")}
         />
-      ) : (
+      </div>
+      {tab !== "reports" && (
       <SectionStack>
         <ScoutCard scout={central.scout} scouts={central.scouts} perStaff={central.perStaff} capacity={central.capacity} t={t} />
         <ActiveQueue active={central.active} riderNames={riderNames} scoutNameFor={central.perStaff ? scoutNameResolver(central.scouts, t) : null} onCancel={handleCancel} cancellingId={cancellingId} jobConfig={central.jobConfig} t={t} tTypes={tTypes} />
