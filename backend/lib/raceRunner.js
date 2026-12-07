@@ -4286,7 +4286,7 @@ export async function simulateStageByIndex({
           let guard = null;
           try {
             guard = await stageDateGuard({ supabase, race, stageNumber, riderIds: entrants.map((e) => e.rider_id), teamIds: entrants.map((e) => e.team_id), now });
-          } catch (guardErr) {
+          } catch (guardErr) { // best-effort: holdet skrives alligevel; kun alarmens dato og antal mangler
             console.error(`  ⚠️  race ${race.id} stage ${stageNumber}: date lookup for the hold failed: ${guardErr.message}`);
           }
           await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate: guard?.tickDate ?? null, settled: guard?.settled ?? null, now });
