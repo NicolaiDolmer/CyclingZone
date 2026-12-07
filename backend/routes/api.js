@@ -283,6 +283,7 @@ import { loadDayCloseSpans } from "../lib/trainingDayCloseTrigger.js"; // #4847:
 import { createTrainNowRouter } from "./trainNow.js"; // #4847
 import { createTrainNowPlanLock } from "../lib/trainNow.js"; // #4847
 import { loadRaceTrainNowLock, loadTrainNowLocksForRaces, raceStageDates } from "../lib/trainNowLock.js"; // #4847/#6139
+import { loadRaceSettledRiderIds } from "../lib/raceSettledDate9231.js"; // #9231
 import { isTeamSquadTrainOnly, TRAIN_ONLY_SELECTION_ERROR } from "../lib/youthRaceOptOut.ts"; // #5944
 import { createYouthRaceOptOutRouter } from "./youthRaceOptOut.js"; // #5944
 import { isTrainingTickPerRaceDayEnabled } from "../lib/trainingTickRaceDayFlag.js";
@@ -6589,7 +6590,9 @@ router.post("/races/:raceId/selection/auto", requireAuth, marketWriteLimiter, as
       return res.status(409).json({ error: "selection_train_now_locked" });
     }
     const autoLeaving8153 = await loadLeavingRiderIds8153(supabase); // #8153: bestilt frigivelse -> ikke til senere loeb
-    const teamRiderIds = (teamRiders || []).map((r) => r.id).filter((id) => !autoLock.riderIds.has(id) && !autoLeaving8153.has(id));
+    // #9231 (ejer 6/12): autofyld kan kun hente ryttere med aaben dato paa alle loebets etapedatoer.
+    const autoSettled9231 = await loadRaceSettledRiderIds({ supabase, raceId: race.id, riderIds: (teamRiders || []).map((r) => r.id) });
+    const teamRiderIds = (teamRiders || []).map((r) => r.id).filter((id) => !autoLock.riderIds.has(id) && !autoLeaving8153.has(id) && !autoSettled9231.has(id));
     if (!teamRiderIds.length) return res.status(409).json({ error: "selection_no_eligible_riders" });
 
     const abilityCols = ["rider_id", ...RACE_SIM_ABILITY_KEYS].join(", ");
@@ -7239,9 +7242,13 @@ router.post("/races/distribution/regenerate", requireAuth, marketWriteLimiter, a
 
     const { byRace: fatByRace } = await fatigueByRiderForRaces({ supabase, conditions, abilityByRider: abById, teamId: req.team.id, // #7801
       races: target.map((r) => ({ id: r.id, stages: stagesByRace.get(r.id) })) });
+    // #9231 (dirigent 6/12): en rytter afregnet paa en af loebets datoer kan ikke udtages.
+    const regenSettled = new Map(await Promise.all(target.map(async (r) => [r.id,
+      await loadRaceSettledRiderIds({ supabase, raceId: r.id, riderIds: riders.map((x) => x.rider_id) })])));
     const assignRaces = target.map((r) => ({
       race_id: r.id, window: bindingWindowByRace.get(r.id), stages: stagesByRace.get(r.id) || [],
-      sizeRule: selectionSizeForRace(r), excludedRiderIds: regenLocks.get(r.id)?.riderIds, // #6139
+      sizeRule: selectionSizeForRace(r), // #6139 + #9231
+      excludedRiderIds: new Set([...(regenLocks.get(r.id)?.riderIds ?? []), ...(regenSettled.get(r.id) ?? [])]),
       fatigueByRider: fatByRace?.get(r.id), // #7801
     }));
     // #6132: kanoniske brugte dage (også hos et tidligere hold) og andre holds entries.
