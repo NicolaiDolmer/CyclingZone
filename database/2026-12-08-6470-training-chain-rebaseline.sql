@@ -12,6 +12,8 @@
 --    tilstand som udgangspunkt i samme transaktion (regel 1). Strengt: den senere dato skal have
 --    præcis denne datos frosne udgangstilstand for rytteren, og rytteren må ingen kvittering eller
 --    afregning have dér.
+--    Desuden afviser commit en kvittering, der er regnet fra et udgangspunkt, som er flyttet
+--    siden motoren læste det (samme regel 1): gen-forsøg med det nye.
 -- 2) heal_explained_training_quarantine: genprøver en karantæne (unsafe_current_state), når den
 --    ENESTE forskel mellem frosset og nu er en kvittering fra rytterens seneste tidligere dato
 --    (regel 2). Rytteren får nu-tilstanden som udgangspunkt, karantænen ophæves, og datoen står
@@ -136,6 +138,16 @@ BEGIN
     WHERE c.rider_id=ANY(v_new) AND (jsonb_typeof(r->'condition_observed') IS DISTINCT FROM 'object'
       OR public.training_condition_injury_state(to_jsonb(c)) IS DISTINCT FROM public.training_condition_injury_state(r->'condition_observed')
       OR c.updated_at>p_now)) THEN RAISE EXCEPTION 'Condition injury source changed; retry with current injury and frozen date factors'; END IF;
+  -- #6470: every receipt is computed from the date's opening. When the opening moved after the
+  -- engine read it (regel 1 re-baselined it from a late earlier settlement), the calculation is
+  -- stale: retry with the current opening instead of storing it.
+  IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_report->'riders') r WHERE (r->>'rider_id')::uuid=ANY(v_new)
+    AND jsonb_typeof(r->'condition_before_date')='object'
+    AND ((r->'condition_before_date'->>'form')::integer IS DISTINCT FROM (v_work.opening_conditions->(r->>'rider_id')->>'form')::integer
+      OR (r->'condition_before_date'->>'fatigue')::integer IS DISTINCT FROM (v_work.opening_conditions->(r->>'rider_id')->>'fatigue')::integer
+      OR public.training_condition_injury_state(r->'condition_before_date') IS DISTINCT FROM public.training_condition_injury_state(v_work.opening_conditions->(r->>'rider_id')))) THEN
+    RAISE EXCEPTION 'Training date opening changed; retry with the current opening';
+  END IF;
   -- #7982: the riders with an unsettled earlier date, found in one lookup instead of one
   -- full read per rider. Same rule as before: on the earlier date's roster, not quarantined
   -- there, and no settlement row for that date. The && filter only narrows the rows the index
@@ -302,59 +314,80 @@ REVOKE ALL ON FUNCTION public.commit_training_date_tick(uuid,uuid,text,integer,d
 GRANT EXECUTE ON FUNCTION public.commit_training_date_tick(uuid,uuid,text,integer,date,integer[],text,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,boolean,timestamptz) TO service_role;
 NOTIFY pgrst,'reload schema';
 
--- #6470 regel 2. Kaldes af træningsafregningen før hver runde, med et vindue (p_since), så kun
--- nylige datoer genprøves. Samme låse-rækkefølge som commit/quarantine: cutover (delt), holdet,
--- datoens række, rytterne, deres tilstand.
+-- #6470 regel 2. Hvem kan heles på én dato: en rytter i karantæne, hvis frosne tilstand kun
+-- er forældet af én grund, nemlig at hans seneste tidligere dato blev afregnet bagefter.
+-- Læser kun; heal_explained_training_quarantine kalder den før og efter låsene.
+CREATE OR REPLACE FUNCTION public.training_quarantine_heal_candidates(p_team_id uuid,p_season_id uuid,p_tick_date date)
+RETURNS TABLE(rider_id uuid,prior_tick_date date) LANGUAGE sql STABLE SECURITY INVOKER SET search_path=public,pg_temp AS $$
+  SELECT q.rider_id,prior.tick_date
+  FROM public.training_date_work w
+  CROSS JOIN LATERAL unnest(w.quarantined_rider_ids) q(rider_id)
+  JOIN public.riders r ON r.id=q.rider_id AND r.team_id IS NOT NULL AND r.is_retired IS NOT TRUE
+  JOIN public.rider_condition c ON c.rider_id=q.rider_id
+  CROSS JOIN LATERAL(
+    SELECT s.tick_date,s.status,s.opening_condition,s.applied_condition FROM public.training_condition_settlements s
+    WHERE s.rider_id=q.rider_id AND s.season_id=w.season_id AND s.tick_date<w.tick_date ORDER BY s.tick_date DESC LIMIT 1
+  ) prior
+  WHERE w.team_id=p_team_id AND w.season_id=p_season_id AND w.tick_date=p_tick_date
+    AND w.status IN('needs_reconciliation','partial')
+    -- quarantined only for the state check, before any receipt on the date
+    AND EXISTS(SELECT 1 FROM jsonb_array_elements(w.quarantine_evidence) e WHERE e->>'rider_id'=q.rider_id::text)
+    AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(w.quarantine_evidence) e WHERE e->>'rider_id'=q.rider_id::text
+      AND (e->>'reason' IS DISTINCT FROM 'unsafe_current_state' OR jsonb_array_length(COALESCE(e->'applied_receipt_days','[]'::jsonb))>0))
+    -- once per rider and date
+    AND NOT EXISTS(SELECT 1 FROM public.training_quarantine_heals h WHERE h.rider_id=q.rider_id AND h.season_id=w.season_id AND h.tick_date=w.tick_date)
+    -- the frozen state is exactly the opening of his latest earlier date, which settled cleanly
+    AND prior.status='complete'
+    AND prior.opening_condition=w.opening_conditions->(q.rider_id::text)
+    -- and his state now is exactly what that settlement wrote
+    AND c.form IS NOT DISTINCT FROM (prior.applied_condition->>'form')::integer
+    AND c.fatigue IS NOT DISTINCT FROM (prior.applied_condition->>'fatigue')::integer
+    AND public.training_condition_injury_state(to_jsonb(c)) IS NOT DISTINCT FROM public.training_condition_injury_state(prior.applied_condition)
+    -- nothing on this date or later has used or hurt him since (same crash rule as the commit)
+    AND NOT EXISTS(SELECT 1 FROM public.training_rider_ticks t WHERE t.rider_id=q.rider_id AND t.tick_date>=w.tick_date)
+    AND NOT EXISTS(SELECT 1 FROM public.training_condition_settlements s WHERE s.rider_id=q.rider_id AND s.tick_date>=w.tick_date)
+    AND NOT EXISTS(SELECT 1 FROM public.race_incidents i JOIN public.race_stage_schedule s ON s.race_id=i.race_id AND s.stage_number=i.stage_number
+      WHERE i.rider_id=q.rider_id AND i.kind='crash' AND (i.outcome='abandon' OR i.injury_days>0)
+        AND (s.scheduled_at AT TIME ZONE 'Europe/Copenhagen')::date>=w.tick_date)
+    -- #6439: no other team holds him on the date
+    AND NOT EXISTS(SELECT 1 FROM public.training_date_work o WHERE o.season_id=w.season_id AND o.tick_date=w.tick_date
+      AND o.team_id<>w.team_id AND q.rider_id=ANY(o.expected_rider_ids) AND NOT q.rider_id=ANY(o.quarantined_rider_ids))
+  ORDER BY q.rider_id;
+$$;
+REVOKE ALL ON FUNCTION public.training_quarantine_heal_candidates(uuid,uuid,date) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.training_quarantine_heal_candidates(uuid,uuid,date) TO service_role;
+
+-- #6470 regel 2. Kaldes af træningsafregningen før hver runde med et vindue (p_since). Hvert kald
+-- heler HØJST ÉN dato (ét hold), så kun det holds lås holdes, og kun kandidaternes rækker låses;
+-- 'more' siger, om afregningen skal kalde igen. Samme låse-rækkefølge som commit/quarantine:
+-- cutover (delt), holdet, datoens række, rytterne, deres tilstand. Kandidaterne findes først uden
+-- låse og genberegnes under låsene.
 CREATE OR REPLACE FUNCTION public.heal_explained_training_quarantine(p_since date, p_now timestamptz DEFAULT clock_timestamp())
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=public,pg_temp AS $$
 DECLARE
-  v_key record;w public.training_date_work%ROWTYPE;v_heal uuid[];v_prior jsonb;v_missing jsonb;
-  v_active integer;v_receipts integer;v_status text;v_out jsonb:='[]';
+  v_key record;w public.training_date_work%ROWTYPE;v_candidates uuid[];v_heal uuid[];v_prior jsonb;v_missing jsonb;
+  v_active integer;v_receipts integer;v_status text;
 BEGIN
   IF p_since IS NULL THEN RAISE EXCEPTION 'Heal window required'; END IF;
   FOR v_key IN SELECT team_id,season_id,tick_date FROM public.training_date_work
     WHERE tick_date>=p_since AND status IN('needs_reconciliation','partial')
       AND quarantine_evidence @> '[{"reason":"unsafe_current_state"}]'::jsonb
     ORDER BY tick_date,team_id LOOP
+    SELECT COALESCE(array_agg(c.rider_id ORDER BY c.rider_id),'{}'::uuid[]) INTO v_candidates
+      FROM public.training_quarantine_heal_candidates(v_key.team_id,v_key.season_id,v_key.tick_date) c;
+    IF cardinality(v_candidates)=0 THEN CONTINUE; END IF;
     PERFORM pg_advisory_xact_lock_shared(hashtextextended('training-date-cutover:'||v_key.tick_date::text,0));
     PERFORM pg_advisory_xact_lock(hashtextextended('training-date:'||v_key.team_id::text,0));
     SELECT * INTO w FROM public.training_date_work
       WHERE team_id=v_key.team_id AND season_id=v_key.season_id AND tick_date=v_key.tick_date FOR UPDATE;
-    IF NOT FOUND OR w.status NOT IN('needs_reconciliation','partial') THEN CONTINUE; END IF;
-    PERFORM id FROM public.riders WHERE id=ANY(w.quarantined_rider_ids) ORDER BY id FOR UPDATE;
-    PERFORM rider_id FROM public.rider_condition WHERE rider_id=ANY(w.quarantined_rider_ids) ORDER BY rider_id FOR UPDATE;
-    -- A rider heals only when every fact says the date's frozen state went stale for one reason:
-    -- his latest earlier date settled after this date was frozen.
-    SELECT COALESCE(array_agg(q.rider_id ORDER BY q.rider_id),'{}'::uuid[]),
-      COALESCE(jsonb_object_agg(q.rider_id::text,prior.tick_date),'{}'::jsonb) INTO v_heal,v_prior
-    FROM unnest(w.quarantined_rider_ids) q(rider_id)
-    JOIN public.riders r ON r.id=q.rider_id AND r.team_id IS NOT NULL AND r.is_retired IS NOT TRUE
-    JOIN public.rider_condition c ON c.rider_id=q.rider_id
-    CROSS JOIN LATERAL(
-      SELECT s.tick_date,s.status,s.opening_condition,s.applied_condition FROM public.training_condition_settlements s
-      WHERE s.rider_id=q.rider_id AND s.season_id=w.season_id AND s.tick_date<w.tick_date ORDER BY s.tick_date DESC LIMIT 1
-    ) prior
-    WHERE
-      -- quarantined only for the state check, before any receipt on the date
-      EXISTS(SELECT 1 FROM jsonb_array_elements(w.quarantine_evidence) e WHERE e->>'rider_id'=q.rider_id::text)
-      AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(w.quarantine_evidence) e WHERE e->>'rider_id'=q.rider_id::text
-        AND (e->>'reason' IS DISTINCT FROM 'unsafe_current_state' OR jsonb_array_length(COALESCE(e->'applied_receipt_days','[]'::jsonb))>0))
-      -- once per rider and date
-      AND NOT EXISTS(SELECT 1 FROM public.training_quarantine_heals h WHERE h.rider_id=q.rider_id AND h.season_id=w.season_id AND h.tick_date=w.tick_date)
-      -- the frozen state is exactly the opening of his latest earlier date, which settled cleanly
-      AND prior.status='complete'
-      AND prior.opening_condition=w.opening_conditions->(q.rider_id::text)
-      -- and his state now is exactly what that settlement wrote
-      AND c.form IS NOT DISTINCT FROM (prior.applied_condition->>'form')::integer
-      AND c.fatigue IS NOT DISTINCT FROM (prior.applied_condition->>'fatigue')::integer
-      AND public.training_condition_injury_state(to_jsonb(c)) IS NOT DISTINCT FROM public.training_condition_injury_state(prior.applied_condition)
-      -- nothing on this date or later has used him since
-      AND NOT EXISTS(SELECT 1 FROM public.training_rider_ticks t WHERE t.rider_id=q.rider_id AND t.tick_date>=w.tick_date)
-      AND NOT EXISTS(SELECT 1 FROM public.training_condition_settlements s WHERE s.rider_id=q.rider_id AND s.tick_date>=w.tick_date)
-      -- #6439: no other team holds him on the date
-      AND NOT EXISTS(SELECT 1 FROM public.training_date_work o WHERE o.season_id=w.season_id AND o.tick_date=w.tick_date
-        AND o.team_id<>w.team_id AND q.rider_id=ANY(o.expected_rider_ids) AND NOT q.rider_id=ANY(o.quarantined_rider_ids));
-    IF cardinality(v_heal)=0 THEN CONTINUE; END IF;
+    PERFORM id FROM public.riders WHERE id=ANY(v_candidates) ORDER BY id FOR UPDATE;
+    PERFORM rider_id FROM public.rider_condition WHERE rider_id=ANY(v_candidates) ORDER BY rider_id FOR UPDATE;
+    SELECT COALESCE(array_agg(c.rider_id ORDER BY c.rider_id),'{}'::uuid[]),COALESCE(jsonb_object_agg(c.rider_id::text,c.prior_tick_date),'{}'::jsonb)
+      INTO v_heal,v_prior
+      FROM public.training_quarantine_heal_candidates(v_key.team_id,v_key.season_id,v_key.tick_date) c WHERE c.rider_id=ANY(v_candidates);
+    -- Something settled or moved them while this call waited: nothing to heal on this date now,
+    -- and the rest waits for the next sweep (no repeat calls over the same candidates).
+    IF cardinality(v_heal)=0 THEN RETURN jsonb_build_object('healed','[]'::jsonb,'more',false); END IF;
     INSERT INTO public.training_quarantine_heals(rider_id,season_id,tick_date,team_id,evidence,prior_tick_date,healed_at)
       SELECT id,w.season_id,w.tick_date,w.team_id,
         (SELECT jsonb_agg(e) FROM jsonb_array_elements(w.quarantine_evidence) e WHERE e->>'rider_id'=id::text),
@@ -363,7 +396,7 @@ BEGIN
     w.opening_conditions:=w.opening_conditions||(SELECT jsonb_object_agg(c.rider_id::text,to_jsonb(c)) FROM public.rider_condition c WHERE c.rider_id=ANY(v_heal));
     w.quarantine_evidence:=COALESCE((SELECT jsonb_agg(e) FROM jsonb_array_elements(w.quarantine_evidence) e WHERE NOT (e->>'rider_id')::uuid=ANY(v_heal)),'[]'::jsonb);
     w.quarantined_rider_ids:=ARRAY(SELECT id FROM unnest(w.quarantined_rider_ids) id WHERE NOT id=ANY(v_heal) ORDER BY id);
-    -- Same missing evidence and status rule as quarantine_training_date_riders.
+    -- Missing evidence as quarantine_training_date_riders builds it; status as commit_training_date_tick.
     SELECT COALESCE(jsonb_agg(e-'opening_condition'-'current_condition'),'[]') INTO v_missing FROM jsonb_array_elements(w.quarantine_evidence) e;
     SELECT v_missing||COALESCE(jsonb_agg(e||jsonb_build_object('rider_id',s.rider_id)),'[]') INTO v_missing
       FROM public.training_condition_settlements s CROSS JOIN LATERAL jsonb_array_elements(s.missing_evidence) e
@@ -375,17 +408,18 @@ BEGIN
     UPDATE public.training_date_work SET opening_conditions=w.opening_conditions,quarantine_evidence=w.quarantine_evidence,
       quarantined_rider_ids=w.quarantined_rider_ids,missing_evidence=v_missing,status=v_status,updated_at=p_now
       WHERE team_id=w.team_id AND season_id=w.season_id AND tick_date=w.tick_date;
-    -- The alarm queue follows: nothing left to report closes the date's undelivered alarm.
+    -- The alarm queue follows: nothing left to report closes the date's undelivered alarm (the
+    -- sweep logs every heal, and training_quarantine_heals keeps the evidence).
     UPDATE public.training_condition_timeout_outbox SET
       payload=jsonb_build_object('team_id',w.team_id,'season_id',w.season_id,'tick_date',w.tick_date,'missing_evidence',v_missing,
         'rider_ids',(SELECT jsonb_agg(DISTINCT e->>'rider_id') FROM jsonb_array_elements(v_missing) e)),
       updated_at=p_now,
       delivered_at=CASE WHEN jsonb_array_length(v_missing)=0 THEN COALESCE(delivered_at,p_now) ELSE delivered_at END
       WHERE team_id=w.team_id AND season_id=w.season_id AND tick_date=w.tick_date;
-    v_out:=v_out||jsonb_build_array(jsonb_build_object('team_id',w.team_id,'season_id',w.season_id,'tick_date',w.tick_date,
-      'rider_ids',to_jsonb(v_heal),'work_status',v_status));
+    RETURN jsonb_build_object('more',true,'healed',jsonb_build_array(jsonb_build_object('team_id',w.team_id,'season_id',w.season_id,
+      'tick_date',w.tick_date,'rider_ids',to_jsonb(v_heal),'work_status',v_status)));
   END LOOP;
-  RETURN jsonb_build_object('healed',v_out);
+  RETURN jsonb_build_object('healed','[]'::jsonb,'more',false);
 END;
 $$;
 REVOKE ALL ON FUNCTION public.heal_explained_training_quarantine(date,timestamptz) FROM PUBLIC,anon,authenticated;

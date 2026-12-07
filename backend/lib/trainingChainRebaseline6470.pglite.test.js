@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { runNormalizedTrainingDateSweep, healExplainedTrainingQuarantine, __resetNormalizedTrainingDateCacheForTests } from './trainingDateClose.js';
+import { runNormalizedTrainingDateSweep, healExplainedTrainingQuarantine, TRAINING_QUARANTINE_HEAL_CALLS, __resetNormalizedTrainingDateCacheForTests } from './trainingDateClose.js';
 
 const file = async name => (await readFile(new URL(`../../database/${name}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 const MIGRATION = '2026-12-08-6470-training-chain-rebaseline.sql';
@@ -49,6 +49,11 @@ async function database({ withMigration = true } = {}) {
   await db.exec(await file('2026-11-09-7737-train-now-instant.sql'));
   await applyTrin1(db);
   for (const name of ['2026-11-13-7982-commit-training-date-tick-opslag-pr-rytter.sql', '2026-11-15-7982-settle-race-session.sql', '2026-11-18-7982-race-session-no-provisional.sql', '2026-11-21-7947-effort-executed-level.sql']) await db.exec(await file(name));
+  // Prods register_training_date_work (#8089, = prod 8/12); kun den funktion fra migrationen.
+  await db.exec('CREATE TABLE rider_training_seen(rider_id uuid PRIMARY KEY)');
+  const v8089 = await file('2026-11-13-8089-ny-rytter-starttilstand.sql');
+  const start = v8089.indexOf('CREATE OR REPLACE FUNCTION public.register_training_date_work(');
+  await db.exec(v8089.slice(start, v8089.indexOf('$function$;', start) + '$function$;'.length));
   if (withMigration) await migrate(db);
   return db;
 }
@@ -70,8 +75,8 @@ const count = async (db, sql) => (await db.query(sql)).rows[0].n;
 
 // The real save for one race day, shaped like the engine's report. The date's last race day
 // settles the condition: `closing` gives each rider's settled condition (default: unchanged).
-async function commitDay(db, { date, day, at, riders = RIDERS, team = TEAM, closing = {} }) {
-  const { opening_conditions: openings } = await workRow(db, date, team);
+async function commitDay(db, { date, day, at, riders = RIDERS, team = TEAM, closing = {}, openings: read = null }) {
+  const openings = read ?? (await workRow(db, date, team)).opening_conditions;
   const current = Object.fromEntries((await db.query(`SELECT rider_id, to_jsonb(c) AS c FROM rider_condition c WHERE rider_id = ANY(${arr(riders)})`)).rows.map(r => [r.rider_id, r.c]));
   const report = { condition_per_date: true, riders: riders.map(rider => ({
     rider_id: rider, game_day: day, intensity: 'normal', condition_before_date: openings[rider], condition_observed: current[rider], missing_evidence: [],
@@ -176,7 +181,16 @@ async function prodState() {
   await migrate(db);
   return db;
 }
-const heal = async (db, at = AT.heal, since = '2026-12-01') => (await db.query(`SELECT heal_explained_training_quarantine('${since}','${at}') AS h`)).rows[0].h.healed;
+// Like the sweep: one date per call, again while the function says there is more.
+async function heal(db, at = AT.heal, since = '2026-12-01') {
+  const healed = [];
+  for (let call = 0; call < 20; call++) {
+    const h = (await db.query(`SELECT heal_explained_training_quarantine('${since}','${at}') AS h`)).rows[0].h;
+    healed.push(...h.healed);
+    if (!h.more) return healed;
+  }
+  throw new Error('heal did not finish');
+}
 
 test('regel 2: prods tre karantæne-ryttere på 7/12 heles og afregnes, uden manuel rettelse', async () => {
   const db = await prodState();
@@ -215,6 +229,12 @@ test('regel 2: ingen heling, når noget andet end den tidligere kvittering forkl
     'datoen frøs ikke den tidligere dags udgangstilstand': db => db.exec(`UPDATE training_date_work SET opening_conditions=jsonb_set(opening_conditions,'{${RIDERS[0]},form}','49') WHERE tick_date='${D7}'`),
     'rytteren er pensioneret': db => db.exec(`UPDATE riders SET is_retired=true WHERE id='${RIDERS[0]}'`),
     'rytteren er løsladt': db => db.exec(`UPDATE riders SET team_id=NULL WHERE id='${RIDERS[0]}'`),
+    'et løbsstyrt på datoen eller senere': db => db.exec(`INSERT INTO race_stage_schedule VALUES('${id(700)}',1,41,'2026-12-07T13:00:00Z');
+      INSERT INTO race_incidents VALUES('${id(700)}',1,'${RIDERS[0]}','crash','abandon',0)`),
+    'karantænen havde allerede kvitteringer': db => db.exec(`UPDATE training_date_work SET quarantine_evidence=(SELECT jsonb_agg(CASE WHEN e->>'rider_id'='${RIDERS[0]}'
+      THEN jsonb_set(e,'{applied_receipt_days}','[40]') ELSE e END) FROM jsonb_array_elements(quarantine_evidence) e) WHERE tick_date='${D7}'`),
+    'en anden karantæne-grund også': db => db.query(`UPDATE training_date_work SET quarantine_evidence=quarantine_evidence||$1::jsonb WHERE tick_date='${D7}'`,
+      [JSON.stringify([{ rider_id: RIDERS[0], kind: 'quarantined', reason: 'roster_or_opening_evidence_unavailable', applied_receipt_days: [] }])]),
     'et andet hold har ham på datoen': async db => {
       await db.exec(`INSERT INTO training_date_work(team_id,season_id,tick_date,game_days,expected_rider_ids,deadline_at,status,opening_conditions)
         SELECT '${OTHER_TEAM}',season_id,tick_date,game_days,'{${RIDERS[0]}}',deadline_at,'pending','{}' FROM training_date_work WHERE tick_date='${D7}'`);
@@ -262,7 +282,7 @@ test('regel 1 + 2 sammen: 8/12 frosset før 7/12 heles og afregnes, får 7/12s t
   await db.close();
 });
 
-test('migrationen: commit-funktionen er prods 11-21-krop plus kun regel 1-blokken, og kun service_role må kalde', async () => {
+test('migrationen: commit-funktionen er prods 11-21-krop plus kun de to regel 1-blokke, og kun service_role må kalde', async () => {
   const strip = s => s.replace(/^\s*--.*$/gm, '').replace(/\s+/g, ' ').trim();
   const body = (sql, name) => {
     const start = sql.indexOf(`CREATE OR REPLACE FUNCTION public.${name}(`);
@@ -270,12 +290,27 @@ test('migrationen: commit-funktionen er prods 11-21-krop plus kun regel 1-blokke
   };
   const before = body(await file('2026-11-21-7947-effort-executed-level.sql'), 'commit_training_date_tick');
   const after = body(await file(MIGRATION), 'commit_training_date_tick');
-  const anchor = 'UPDATE public.training_race_loads SET consumed_at=p_now WHERE season_id=p_season_id AND tick_date=p_tick_date AND rider_id=ANY(v_settling);';
-  const added = strip(after).replace(strip(before).split(anchor)[0] + anchor, '').replace(strip(before).split(anchor)[1], '').trim();
-  assert.match(added, /^WITH target AS \(.*UPDATE public\.training_date_work w SET opening_conditions=w\.opening_conditions\|\|patch\.openings,updated_at=p_now FROM patch WHERE .*;$/);
-  assert.equal(strip(after), strip(before).replace(anchor, `${anchor} ${added}`), 'intet andet er ændret');
+  // Exactly two additions: the stale-opening retry and the regel 1 block.
+  const anchors = ["OR c.updated_at>p_now)) THEN RAISE EXCEPTION 'Condition injury source changed; retry with current injury and frozen date factors'; END IF;",
+    'UPDATE public.training_race_loads SET consumed_at=p_now WHERE season_id=p_season_id AND tick_date=p_tick_date AND rider_id=ANY(v_settling);'];
+  let rest = strip(after), expected = strip(before);
+  const added = [];
+  for (const anchor of anchors) {
+    const [head, tail] = expected.split(anchor);
+    assert.ok(rest.startsWith(head + anchor), anchor);
+    const remaining = rest.slice((head + anchor).length);
+    const next = anchors[anchors.indexOf(anchor) + 1];
+    const until = next ? tail.split(next)[0] : tail;
+    const cut = remaining.indexOf(until.slice(0, 80));
+    added.push(remaining.slice(0, cut).trim());
+    rest = remaining.slice(cut); expected = tail;
+  }
+  assert.equal(rest, expected, 'intet andet er ændret');
+  assert.match(added[0], /^IF EXISTS\(.*condition_before_date.*RAISE EXCEPTION 'Training date opening changed; retry with the current opening'; END IF;$/);
+  assert.match(added[1], /^WITH target AS \(.*FOR UPDATE SKIP LOCKED.*UPDATE public\.training_date_work w SET opening_conditions=w\.opening_conditions\|\|patch\.openings,updated_at=p_now FROM patch WHERE .*;$/);
   const db = await database();
   for (const sig of ['public.heal_explained_training_quarantine(date,timestamptz)',
+    'public.training_quarantine_heal_candidates(uuid,uuid,date)',
     'public.commit_training_date_tick(uuid,uuid,text,integer,date,integer[],text,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,boolean,timestamptz)']) {
     const { rows } = await db.query(`SELECT has_function_privilege('anon','${sig}','EXECUTE') anon,
       has_function_privilege('authenticated','${sig}','EXECUTE') auth, has_function_privilege('service_role','${sig}','EXECUTE') service`);
@@ -307,6 +342,71 @@ test('sweepen hele før indekset læses; fejl og manglende funktion stopper inte
   const rpc = response => ({ rpc: async (name, args) => { calls.push({ name, args }); return response; } });
   assert.equal(await healExplainedTrainingQuarantine({ supabase: rpc({ data: null, error: { code: 'PGRST202', message: 'missing' } }), now: base.now }), null);
   assert.deepEqual(calls[0], { name: 'heal_explained_training_quarantine', args: { p_since: '2026-12-01', p_now: '2026-12-08T09:00:00.000Z' } });
-  assert.deepEqual(await healExplainedTrainingQuarantine({ supabase: rpc({ data: { healed: [] }, error: null }), now: base.now }), []);
+  assert.deepEqual(await healExplainedTrainingQuarantine({ supabase: rpc({ data: { healed: [], more: false }, error: null }), now: base.now }), []);
+  // One date per call: called again while the function says there is more, at most TRAINING_QUARANTINE_HEAL_CALLS times.
+  let left = 2;
+  const more = { rpc: async () => ({ data: { healed: left-- > 0 ? [{ team_id: TEAM, tick_date: D7, rider_ids: [RIDERS[0]] }] : [], more: left >= 0 }, error: null }) };
+  assert.equal((await healExplainedTrainingQuarantine({ supabase: more, now: base.now, logger: { warn() {} } })).length, 2);
+  let calls2 = 0;
+  const endless = { rpc: async () => { calls2++; return { data: { healed: [], more: true }, error: null }; } };
+  assert.deepEqual(await healExplainedTrainingQuarantine({ supabase: endless, now: base.now }), []);
+  assert.equal(calls2, TRAINING_QUARANTINE_HEAL_CALLS);
   await assert.rejects(healExplainedTrainingQuarantine({ supabase: rpc({ data: null, error: { code: 'XX000', message: 'nope' } }), now: base.now }), /heal explained training quarantine: nope/);
+});
+
+test('regel 1: en kvittering regnet fra udgangspunktet FØR den sene afregning afvises og gen-forsøges', async () => {
+  const db = await database();
+  await addRiders(db);
+  await register(db, D6, AT.registered6);
+  for (const day of DAYS[D6].slice(0, 4)) await commitDay(db, { date: D6, day, at: AT.evening6 });
+  await register(db, D7, AT.registered7);
+  const stale = (await workRow(db, D7)).opening_conditions; // motoren læste 7/12 her
+  await commitDay(db, { date: D6, day: 39, at: AT.late6, closing: closing6 });
+  await assert.rejects(commitDay(db, { date: D7, day: 40, at: AT.evening7, openings: stale }), /Training date opening changed; retry with the current opening/);
+  assert.equal(await count(db, `SELECT count(*)::int n FROM training_rider_ticks WHERE tick_date='${D7}'`), 0, 'intet gemt fra den gamle beregning');
+  await settle7(db); // gen-forsøget læser det nye udgangspunkt
+  assert.equal((await workRow(db, D7)).status, 'complete');
+  await db.close();
+});
+
+test('aftenkørslen selv: helingen sker før indekset, og den helede dato afregnes efter fristen', async () => {
+  __resetNormalizedTrainingDateCacheForTests();
+  const db = await prodState();
+  const supabase = { async rpc(name, args) {
+    try {
+      assert.equal(name, 'heal_explained_training_quarantine');
+      const { rows } = await db.query('SELECT public.heal_explained_training_quarantine($1::date,$2::timestamptz) AS h', [args.p_since, args.p_now]);
+      return { data: rows[0].h, error: null };
+    } catch (error) { return { data: null, error: { code: error.code, message: error.message } }; }
+  } };
+  const team = { id: TEAM, league_division_id: 'd1', is_ai: false, parked_at: null, is_bank: false, is_frozen: false, is_test_account: false, created_at: '2026-11-01T10:00:00Z', comeback_at: null };
+  const riders = RIDERS.map(rider => ({ id: rider, team_id: TEAM, squad: 'senior', is_academy: false, is_retired: false, created_at: '2026-11-01T10:00:00Z', acquired_at: '2026-11-01T10:00:00Z' }));
+  const ran = [], warnings = [];
+  const summary = await runNormalizedTrainingDateSweep({
+    supabase, now: new Date(AT.heal), elapsedClock: () => 0, logger: { error: (...a) => assert.fail(a.join(' ')), warn: (...a) => warnings.push(a) },
+    // The real index reads unfinished work; the healed date is 'partial' now, so it is a forced retry.
+    loadIndex: async () => {
+      const { rows } = await db.query(`SELECT tick_date::text d FROM training_date_work WHERE status IN ('pending','partial') ORDER BY tick_date`);
+      return { jobs: rows.map(row => ({ season: { id: SEASON, number: 5 }, tickDate: row.d, forceRetry: true })), today: D8, activeSeasonId: SEASON };
+    },
+    loadContext: async ({ tickDate }) => ({ tickDate, teams: [{ ...team }], riders: riders.map(r => ({ ...r })), races: [], stages: [], runs: [], entries: [],
+      results: [], incidents: [], loads: [], frozenEntries: [], candidateRiderIdsByRace: new Map(), gameDaysByDivision: new Map([['d1', DAYS[tickDate]]]) }),
+    loadTeams: async () => [{ ...team }], loadJoinedRiders: async () => [],
+    loadWorkRows: async ({ tickDate }) => (await db.query(
+      'SELECT team_id,game_days,expected_rider_ids,status,opening_conditions,quarantined_rider_ids FROM training_date_work WHERE season_id=$1 AND tick_date=$2', [SEASON, tickDate])).rows,
+    registerWork: async () => { throw new Error('no registration expected'); },
+    quarantineRiders: async () => { throw new Error('no quarantine expected'); }, departRiders: async () => [],
+    runDay: async ({ gameDay, tickDateOverride, eligibleRiderIds, now }) => {
+      ran.push(gameDay);
+      const result = await commitDay(db, { date: tickDateOverride, day: gameDay, at: now.toISOString(), riders: eligibleRiderIds });
+      return { alreadyRan: result.already_ran === true };
+    },
+    refreshRankings: async () => {}, dispatchAlarms: async () => ({ dates: 0, failed: 0 }),
+  });
+  assert.equal(summary.healed, 3);
+  assert.equal(warnings.length, 1, 'helingen logges');
+  assert.deepEqual(ran, DAYS[D7]);
+  assert.equal((await workRow(db, D7)).status, 'complete');
+  assert.equal(await count(db, `SELECT count(*)::int n FROM training_condition_settlements WHERE tick_date='${D7}'`), 3);
+  await db.close();
 });

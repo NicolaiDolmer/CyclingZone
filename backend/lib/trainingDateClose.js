@@ -307,20 +307,32 @@ export async function departTrainingDateRiders({ supabase, teamId, seasonId, tic
 // (the cause) happens within a day or two; older dates are left to review.
 export const TRAINING_QUARANTINE_HEAL_DAYS = 7;
 
+// #6470: at most this many dates healed per sweep (each call heals one date); the rest next sweep.
+export const TRAINING_QUARANTINE_HEAL_CALLS = 20;
+
 /**
  * #6470 regel 2 (Sentry CYCLINGZONE-A6): retry quarantined riders whose ONLY drift between the
  * frozen opening and now is the receipt of their latest earlier date (a late settlement). The
- * RPC decides from the database (database/2026-12-08-6470-training-chain-rebaseline.sql); a
- * healed date stands 'partial', so this sweep settles it as ordinary unfinished work.
+ * RPC decides from the database (database/2026-12-08-6470-training-chain-rebaseline.sql) and
+ * heals at most one date per call, so it only ever holds one team's lock; a healed date stands
+ * 'partial', and this sweep settles it as ordinary unfinished work.
  * Before auto-migrate has created the function (PGRST202/42883) nothing is healed: null.
  */
-export async function healExplainedTrainingQuarantine({ supabase, now }) {
+export async function healExplainedTrainingQuarantine({ supabase, now, logger = console }) {
   let since = copenhagenDateString(now);
   for (let i = 0; i < TRAINING_QUARANTINE_HEAL_DAYS; i++) since = previousCivilDate(since);
-  const { data, error } = await supabase.rpc('heal_explained_training_quarantine', { p_since: since, p_now: now.toISOString() });
-  if (error?.code === 'PGRST202' || error?.code === '42883') return null;
-  if (error) throw new Error(`heal explained training quarantine: ${error.message}`);
-  return data?.healed ?? [];
+  const healed = [];
+  for (let call = 0; call < TRAINING_QUARANTINE_HEAL_CALLS; call++) {
+    const { data, error } = await supabase.rpc('heal_explained_training_quarantine', { p_since: since, p_now: now.toISOString() });
+    if (error?.code === 'PGRST202' || error?.code === '42883') return null;
+    if (error) throw new Error(`heal explained training quarantine: ${error.message}`);
+    for (const row of data?.healed ?? []) {
+      healed.push(row);
+      logger.warn?.('[training-date:heal] quarantine lifted, explained by an earlier date settlement', row.team_id, row.tick_date, row.rider_ids?.length ?? 0);
+    }
+    if (data?.more !== true) break;
+  }
+  return healed;
 }
 
 async function quarantineTrainingRiders({ supabase, teamId, seasonId, tickDate, riderIds, reason, now }) {
@@ -441,7 +453,10 @@ export async function runNormalizedTrainingDateSweep({
   const startedAt = elapsedClock();
   // Best-effort: a failed retry leaves the quarantine exactly as before and never stops the sweep.
   let healed = null;
-  try { healed = await healQuarantine({ supabase, now }); } catch (error) { logger.error?.('[training-date:heal] quarantine retry failed', error.message); }
+  try { healed = await healQuarantine({ supabase, now, logger }); } catch (error) {
+    // best-effort: the quarantine stays exactly as before; logged, and retried next sweep.
+    logger.error?.('[training-date:heal] quarantine retry failed', error.message);
+  }
   // #6490 B: one switch read per sweep, and only when a team reaches its race days, so a
   // sweep with nothing to settle asks nothing more than before.
   let sweepMemoryPromise = null;
