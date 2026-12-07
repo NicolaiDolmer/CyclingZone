@@ -312,11 +312,6 @@ function ReceivedOfferCard({ offer, onAction, showArchive = true, autoListing = 
           <span className={`text-3xs uppercase px-2 py-1 rounded-full border font-medium ${cfg.bg} ${cfg.color}`}>
             {cfg.label}
           </span>
-          {offer.seller_squad_critical && (
-            <span className="text-3xs px-2 py-1 rounded-full border font-medium bg-cz-danger-bg text-cz-danger border-cz-danger/30 whitespace-nowrap">
-              {t("offerCard.squadCriticalReceived")}
-            </span>
-          )}
         </div>
       </div>
 
@@ -505,11 +500,6 @@ function SentOfferCard({ offer, onAction, showArchive = true }) {
           <span className={`text-3xs uppercase px-2 py-1 rounded-full border font-medium ${cfg.bg} ${cfg.color}`}>
             {cfg.label}
           </span>
-          {offer.seller_squad_critical && (
-            <span className="text-3xs px-2 py-1 rounded-full border font-medium bg-cz-danger-bg text-cz-danger border-cz-danger/30 whitespace-nowrap">
-              {t("offerCard.squadCriticalSent")}
-            </span>
-          )}
         </div>
       </div>
 

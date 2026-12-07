@@ -86,8 +86,6 @@
     "from": "From",
     "to": "To",
     "round": "Round {round}",
-    "squadCriticalReceived": "Below minimum",
-    "squadCriticalSent": "Seller below min.",
     "offerLabel": "Offer",
     "counterLabel": "Your counter",
     "counterAmountLabel": "Counter offer",
