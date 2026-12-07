@@ -69,6 +69,14 @@ const FREE_AGENTS = Object.freeze({
   "scout-fa-3": "Théo Lambert",
 });
 
+// #9119: Rapporter-tabellen henter rytterens række fra riders-tabellen; uden disse
+// rækker faldt de kontraktfrie fund ud af preview-billedet (main viser dem).
+export const SCOUT_FREE_AGENT_ROWS = Object.freeze([
+  { id: "scout-fa-1", firstname: "Jonas", lastname: "Vinter", nationality_code: "dk", primary_type: "climber", secondary_type: null, birthdate: "2005-03-11", team_id: null, is_retired: false, team: null },
+  { id: "scout-fa-2", firstname: "Emil", lastname: "Nørgaard", nationality_code: "dk", primary_type: "sprinter", secondary_type: null, birthdate: "2004-08-02", team_id: null, is_retired: false, team: null },
+  { id: "scout-fa-3", firstname: "Théo", lastname: "Lambert", nationality_code: "fr", primary_type: "puncheur", secondary_type: null, birthdate: "2003-01-20", team_id: null, is_retired: false, team: null },
+]);
+
 // Én afsluttet mission i seed så shortlist-feedet (inkl. topFind-badge og
 // #2644-status-labels: kontraktfri vs. holdnavn) kan verificeres uden klik.
 // #2721: + én afsluttet enkelt-rytter-undersøgelse (kind:'target') så den

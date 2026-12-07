@@ -154,7 +154,9 @@
     "count": "{count, plural, one {# rytter} other {# ryttere}}",
     "note": "Ryttere, der er stoppet eller ikke kan ses lige nu, er udeladt.",
     "emptyAction": "Start en mission",
-    "search": "Søg rytter"
+    "search": "Søg rytter",
+    "emptyMissionsTitle": "Missioner uden ryttere at vise",
+    "ageValue": "Alder {age}"
   },
   "v2": {
     "startMission": "Start mission",
@@ -203,7 +205,8 @@
       "addToQueue": "Læg i kø",
       "start": "Start mission",
       "notNow": "Ikke nu",
-      "close": "Luk"
+      "close": "Luk",
+      "timing": "Rapporten kommer cirka {hours} timer efter, at missionen starter. Ingen refusion ved annullering."
     },
     "subtitle": "Dine spejderes opgaver og alle de rapporter, de har lavet."
   }

@@ -154,7 +154,9 @@
     "count": "{count, plural, one {# rider} other {# riders}}",
     "note": "Riders who retired or can't be viewed right now are left out.",
     "emptyAction": "Start a mission",
-    "search": "Search rider"
+    "search": "Search rider",
+    "emptyMissionsTitle": "Missions with no riders to show",
+    "ageValue": "Age {age}"
   },
   "v2": {
     "startMission": "Start mission",
@@ -203,7 +205,8 @@
       "addToQueue": "Add to queue",
       "start": "Start mission",
       "notNow": "Not now",
-      "close": "Close"
+      "close": "Close",
+      "timing": "The report comes back about {hours} hours after the mission starts. No refund if cancelled."
     },
     "subtitle": "Your scouts' jobs and every report they have made."
   }

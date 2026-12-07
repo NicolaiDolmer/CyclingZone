@@ -33,6 +33,7 @@ import ScoutReportsTable from "../components/ScoutReportsTable";
 import TargetPoolCard from "../components/scouting/TargetPoolCard";
 import ScoutJobsTable from "../components/scouting/ScoutJobsTable";
 import MissionSheet from "../components/scouting/MissionSheet";
+import ScoutsOverview from "../components/scouting/ScoutsOverview";
 import { useScoutingV2Flag } from "../lib/useScoutingV2Flag";
 import { buildScoutReportRows } from "../lib/scoutReportRows";
 import { useScouting } from "../lib/useScouting";
@@ -618,7 +619,6 @@ export default function ScoutingCentralPage() {
     : central.active.length >= (central.capacity ?? 1);
 
   if (v2) {
-    const scoutCount = central.perStaff && central.scouts?.length ? central.scouts.length : 1;
     const queued = central.queue?.length ?? 0;
     return (
       <div className="max-w-4xl mx-auto">
@@ -644,19 +644,22 @@ export default function ScoutingCentralPage() {
             seasonYear={seasonYear}
             missionLabel={missionLabel}
             onVisibleCount={setVisibleReportCount}
-            onGoToJobs={() => changeTab("jobs")}
+            onGoToJobs={() => setSheetOpen(true)}
             framedFilters
           />
         </div>
         {tab !== "reports" && (
           <div>
-            <p className="text-cz-2 text-[12.5px] mt-0 mb-2.5 tabular-nums" data-testid="scouting-summary">
-              {t("v2.summary", { scouts: scoutCount, running: central.active.length })}
-              {central.queueEnabled && queued > 0 && <> · {t("v2.summaryQueue", { queued, max: central.queueMax })}</>}
-              {!central.perStaff && (
-                <>{" · "}<Link to="/klub?staff=scouting" className="text-cz-accent-t underline underline-offset-2">{t("v2.hire")}</Link></>
-              )}
-            </p>
+            <ScoutsOverview
+              scout={central.scout}
+              scouts={central.scouts}
+              perStaff={Boolean(central.perStaff)}
+              capacity={central.capacity ?? 1}
+              running={central.active.length}
+              queued={queued}
+              queueEnabled={Boolean(central.queueEnabled)}
+              queueMax={central.queueMax ?? 5}
+            />
             <ScoutJobsTable
               active={central.active}
               queue={central.queueEnabled ? (central.queue ?? []) : []}
@@ -667,6 +670,7 @@ export default function ScoutingCentralPage() {
               freeAt={earliestActiveReadyAt(central.active)}
               cancellingId={cancellingId}
               onCancel={handleCancel}
+              onStartMission={() => setSheetOpen(true)}
               // Fejler fjernelsen (fx er opgaven netop startet), hentes koeen igen, saa listen viser det, der er sandt.
               onRemove={(id) => { void central.removeQueued(id).then((r) => { if (!r.ok) void central.refresh(); }); }}
             />
@@ -686,6 +690,7 @@ export default function ScoutingCentralPage() {
           queueMax={central.queueMax}
           freeAt={earliestActiveReadyAt(central.active)}
           missionCost={central.jobConfig?.missionCost ?? 6000}
+          missionHours={(central.jobConfig?.missionDays ?? 1) * 24}
         />
       </div>
     );

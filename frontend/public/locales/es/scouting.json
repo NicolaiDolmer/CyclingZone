@@ -154,7 +154,9 @@
     "count": "{count, plural, one {# corredor} other {# corredores}}",
     "note": "Se omiten los corredores retirados o que no se pueden ver ahora.",
     "emptyAction": "Iniciar una misión",
-    "search": "Buscar ciclista"
+    "search": "Buscar ciclista",
+    "emptyMissionsTitle": "Misiones sin ciclistas que mostrar",
+    "ageValue": "Edad {age}"
   },
   "v2": {
     "startMission": "Iniciar misión",
@@ -203,7 +205,8 @@
       "addToQueue": "Añadir a la cola",
       "start": "Iniciar misión",
       "notNow": "Ahora no",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "timing": "El informe llega unas {hours} horas después de que empiece la misión. Sin reembolso si se cancela."
     },
     "subtitle": "Las tareas de tus ojeadores y todos los informes que han hecho."
   }

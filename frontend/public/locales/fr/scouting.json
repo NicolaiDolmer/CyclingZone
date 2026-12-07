@@ -154,7 +154,9 @@
     "count": "{count, plural, one {# coureur} other {# coureurs}}",
     "note": "Les coureurs retraités ou impossibles à consulter pour l'instant sont exclus.",
     "emptyAction": "Lancer une mission",
-    "search": "Rechercher un coureur"
+    "search": "Rechercher un coureur",
+    "emptyMissionsTitle": "Missions sans coureurs à afficher",
+    "ageValue": "Âge {age}"
   },
   "v2": {
     "startMission": "Lancer une mission",
@@ -203,7 +205,8 @@
       "addToQueue": "Ajouter à la file",
       "start": "Lancer la mission",
       "notNow": "Pas maintenant",
-      "close": "Fermer"
+      "close": "Fermer",
+      "timing": "Le rapport arrive environ {hours} heures après le début de la mission. Aucun remboursement en cas d'annulation."
     },
     "subtitle": "Les tâches de tes recruteurs et tous les rapports qu'ils ont faits."
   }

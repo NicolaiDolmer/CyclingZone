@@ -27,7 +27,8 @@ export default function TargetPoolCard({ id, name, title, subtitle, recommended 
       <div className="flex items-center justify-between gap-2">
         <span className="text-[13px] font-semibold leading-tight text-cz-1">{title}</span>
         {recommended && (
-          <span className="text-3xs font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-cz-pill shrink-0 bg-cz-accent text-cz-on-accent">
+          // v2-arket (compact) i sentence case (TASTE §3); den gamle formular staar som paa main.
+          <span className={`${compact ? "text-2xs font-semibold" : "text-3xs font-bold uppercase tracking-wide"} px-1.5 py-0.5 rounded-cz-pill shrink-0 bg-cz-accent text-cz-on-accent`}>
             {recommendedLabel}
           </span>
         )}

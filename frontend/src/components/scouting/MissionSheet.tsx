@@ -27,9 +27,10 @@ type Props = {
   queueMax: number;
   freeAt: string | null;
   missionCost: number;
+  missionHours: number;
 };
 
-export default function MissionSheet({ open, onClose, onSubmit, busy, atCapacity, queueEnabled, queueLength, queueMax, freeAt, missionCost }: Props) {
+export default function MissionSheet({ open, onClose, onSubmit, busy, atCapacity, queueEnabled, queueLength, queueMax, freeAt, missionCost, missionHours }: Props) {
   const { t, i18n } = useTranslation("scouting");
   const { t: tTypes } = useTranslation("riderTypes");
   const countryCodes = useMemo(() => sortCountryCodesByName(COUNTRY_CODES, i18n.language), [i18n.language]);
@@ -84,6 +85,7 @@ export default function MissionSheet({ open, onClose, onSubmit, busy, atCapacity
       )}
     >
       <form onSubmit={submit} data-testid="mission-sheet">
+        <p className="text-cz-2 text-2xs mt-0 mb-2.5">{t("mission.form.subtitle")}</p>
         <div role="radiogroup" aria-label={t("mission.form.targetPoolLabel")} className="flex gap-2 flex-wrap mb-3">
           <TargetPoolCard
             id="sheet-pool-free-agents" name="sheetTargetPool" compact
@@ -99,7 +101,7 @@ export default function MissionSheet({ open, onClose, onSubmit, busy, atCapacity
             selected={targetPool === "other_teams"} onSelect={() => setTargetPool("other_teams")}
           />
         </div>
-        <label className="block text-cz-3 text-3xs uppercase tracking-wider mb-1" htmlFor="sheet-scope">{t("mission.form.scopeLabel")}</label>
+        <label className="block text-cz-2 text-2xs mb-1" htmlFor="sheet-scope">{t("mission.form.scopeLabel")}</label>
         <Select id="sheet-scope" value={scope} onChange={(e: { target: { value: string } }) => setScope(e.target.value)}>
           <option value="u23">{t("mission.scope.u23")}</option>
           <option value="country">{t("mission.scope.country")}</option>
@@ -108,7 +110,7 @@ export default function MissionSheet({ open, onClose, onSubmit, busy, atCapacity
         </Select>
         {needsCountry && (
           <div className="mt-2.5">
-            <label className="block text-cz-3 text-3xs uppercase tracking-wider mb-1" htmlFor="sheet-country">{t("mission.form.countryLabel")}</label>
+            <label className="block text-cz-2 text-2xs mb-1" htmlFor="sheet-country">{t("mission.form.countryLabel")}</label>
             <Select id="sheet-country" value={country} onChange={(e: { target: { value: string } }) => setCountry(e.target.value)}>
               {countryCodes.map((code: string) => <option key={code} value={code}>{getCountryName(code, i18n.language)}</option>)}
             </Select>
@@ -116,13 +118,14 @@ export default function MissionSheet({ open, onClose, onSubmit, busy, atCapacity
         )}
         {needsType && (
           <div className="mt-2.5">
-            <label className="block text-cz-3 text-3xs uppercase tracking-wider mb-1" htmlFor="sheet-type">{t("mission.form.typeLabel")}</label>
+            <label className="block text-cz-2 text-2xs mb-1" htmlFor="sheet-type">{t("mission.form.typeLabel")}</label>
             <Select id="sheet-type" value={riderType} onChange={(e: { target: { value: string } }) => setRiderType(e.target.value)}>
               {RIDER_TYPE_KEYS.map((key: string) => <option key={key} value={key}>{tTypes(`types.${key}`)}</option>)}
             </Select>
           </div>
         )}
         <p className="text-cz-2 text-[12.5px] mt-3 mb-0 tabular-nums" role="status">{note}</p>
+        <p className="text-cz-3 text-2xs mt-1 mb-0">{t("v2.sheet.timing", { hours: missionHours })}</p>
         <p className="text-cz-3 text-2xs mt-2 mb-0">{t("mission.form.existenceGuarantee")}</p>
         {result && !result.ok && (
           <p className="text-cz-warning text-[12px] mt-2 mb-0">{t(`error.${result.error}`, { defaultValue: t("error.failed") })}</p>

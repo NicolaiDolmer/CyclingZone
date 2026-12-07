@@ -154,7 +154,9 @@
     "count": "{count, plural, one {# renner} other {# renners}}",
     "note": "Renners die gestopt zijn of nu niet te bekijken zijn, worden weggelaten.",
     "emptyAction": "Start een missie",
-    "search": "Renner zoeken"
+    "search": "Renner zoeken",
+    "emptyMissionsTitle": "Missies zonder renners om te tonen",
+    "ageValue": "Leeftijd {age}"
   },
   "v2": {
     "startMission": "Missie starten",
@@ -203,7 +205,8 @@
       "addToQueue": "Aan wachtrij toevoegen",
       "start": "Missie starten",
       "notNow": "Niet nu",
-      "close": "Sluiten"
+      "close": "Sluiten",
+      "timing": "Het rapport komt ongeveer {hours} uur nadat de missie start. Geen terugbetaling bij annuleren."
     },
     "subtitle": "De opdrachten van je scouts en alle rapporten die ze hebben gemaakt."
   }

@@ -5,7 +5,7 @@
 import { useTranslation } from "react-i18next";
 import RiderNameCell from "../rider/RiderNameCell";
 import { Button, DataTable } from "../ui";
-import { useScoutCountdown, missionReadyLabel } from "../../lib/scoutCountdown";
+import { useScoutCountdown, missionReadyLabel, scoutReadyClock } from "../../lib/scoutCountdown";
 import { formatDate } from "../../lib/intl";
 
 type Assignment = {
@@ -42,6 +42,7 @@ type Props = {
   cancellingId: string | null;
   onCancel: (id: string) => void;
   onRemove: (id: string) => void;
+  onStartMission?: () => void;
 };
 
 // Telefon: kort status ("I dag 16:22") uden "Rapport", saa den ikke brydes over tre linjer.
@@ -60,15 +61,17 @@ function RunningStatus({ item }: { item: Assignment }) {
     else if (label.state === "tomorrow") { long = t("v2.jobs.reportTomorrow", { time: label.time }); short = t("v2.jobs.shortTomorrow", { time: label.time }); }
     else { long = t("v2.jobs.reportOn", { date: formatDate(label.date, "short"), time: label.time }); short = formatDate(label.date, "short"); }
   }
+  // Som den gamle side: klokkeslaettet staar i tooltippen.
+  const clock = item.ready_at ? scoutReadyClock(item.ready_at) : null;
   return (
-    <span className="text-cz-1 tabular-nums whitespace-nowrap">
+    <span className="text-cz-1 tabular-nums whitespace-nowrap" title={clock ? t("queue.readyAtTitle", { time: clock }) : undefined}>
       <span className="sm:hidden">{short}</span>
       <span className="hidden sm:inline">{long}</span>
     </span>
   );
 }
 
-export default function ScoutJobsTable({ active, queue, riderNames, missionLabel, scoutNameFor, jobConfig, freeAt, cancellingId, onCancel, onRemove }: Props) {
+export default function ScoutJobsTable({ active, queue, riderNames, missionLabel, scoutNameFor, jobConfig, freeAt, cancellingId, onCancel, onRemove, onStartMission }: Props) {
   const { t } = useTranslation("scouting");
   const rows: JobRow[] = [
     ...active.map((item) => ({ rowType: "active" as const, id: `a-${item.id}`, item })),
@@ -157,7 +160,14 @@ export default function ScoutJobsTable({ active, queue, riderNames, missionLabel
       rowKey={(r: JobRow) => r.id}
       mobileDefaults={["status", "action"]}
       mobileColumnCount={2}
-      empty={<p className="text-cz-3 text-[12.5px] m-0 p-4">{t("v2.jobs.empty")}</p>}
+      empty={(
+        <div className="p-4">
+          <p className="text-cz-2 text-[12.5px] m-0">{t("v2.jobs.empty")}</p>
+          {onStartMission && (
+            <Button variant="secondary" size="sm" className="mt-2.5" onClick={onStartMission}>{t("v2.startMission")}</Button>
+          )}
+        </div>
+      )}
     />
   );
 }

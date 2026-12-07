@@ -122,7 +122,29 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
       _level: scouting.levelFor(row.riderId),
       _potentialSort: scoutSortValue(scouting.estimateFor(row.riderId)),
       _date: row.date ? Date.parse(row.date) : 0,
-    })), [baseRows, riders, scouting, seasonYear, tTypes]);
+      // Kilden sorteres paa den viste tekst (TASTE 7a: alle kolonner kan sorteres).
+      _source: row.source === "mission" ? t("reports.sourceMission", { criteria: missionLabel(row.missionCriteria) }) : t("reports.sourceSingle"),
+    })), [baseRows, riders, scouting, seasonYear, tTypes, t, missionLabel]);
+
+  // Som den gamle side: missioner uden ryttere at vise forklares (ingen fund,
+  // eller fundene kan ikke ses lige nu). De tre nyeste, samme loft som foer.
+  const emptyMissions = useMemo(() => (completed ?? [])
+    .filter((c) => c?.kind === "mission" && Array.isArray(c.result?.shortlist) && c.result.shortlist.length === 0)
+    .slice(0, 3), [completed]);
+  const emptyMissionNotes = emptyMissions.length > 0 ? (
+    <div className="mt-3 pt-2.5 border-t border-cz-border" data-testid="empty-missions">
+      <p className="text-cz-2 text-2xs font-semibold m-0">{t("reports.emptyMissionsTitle")}</p>
+      <ul className="list-none p-0 m-0 mt-1 space-y-1">
+        {emptyMissions.map((m, i) => (
+          <li key={(m as { id?: string }).id ?? i} className="text-2xs text-cz-3">
+            <span className="text-cz-2">{missionLabel(m.mission_criteria)}</span>
+            {": "}
+            {((m as { hiddenCount?: number }).hiddenCount ?? 0) > 0 ? t("shortlist.allHidden") : t("shortlist.noMatches")}
+          </li>
+        ))}
+      </ul>
+    </div>
+  ) : null;
 
   const loaded = baseRows.length === 0 || loadFailed || Object.keys(riders).length > 0;
   // Fanens tal er det, spilleren kan se: 0 ved en fejlet hentning.
@@ -161,11 +183,14 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
   // Ingen rapporter, eller alle er udeladt (stoppede eller egne ryttere): tom tilstand, ikke en tom tabel.
   if (baseRows.length === 0 || (loaded && decorated.length === 0)) {
     return (
-      <EmptyState
-        title={t("reports.emptyTitle")}
-        description={t("reports.emptyBody")}
-        action={<Button size="sm" variant="secondary" onClick={onGoToJobs}>{t("reports.emptyAction")}</Button>}
-      />
+      <div>
+        <EmptyState
+          title={t("reports.emptyTitle")}
+          description={t("reports.emptyBody")}
+          action={<Button size="sm" variant="secondary" onClick={onGoToJobs}>{t("reports.emptyAction")}</Button>}
+        />
+        {emptyMissionNotes}
+      </div>
     );
   }
 
@@ -186,10 +211,19 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
       // det fulde navn brod til to linjer, og troeje og talentstjerne blev
       // tegnet oven i det. Holdet er derfor ikke blandt telefonens
       // standardkolonner (mobileDefaults); spilleren kan slaa det til.
+      // Haardt mellemrum: "M. Hansen" brydes aldrig mellem forbogstav og efternavn.
+      // "Best match" staar under navnet, fordi kildekolonnen ikke er standard paa telefon.
       renderShort: (r: (typeof rows)[number]) => (
-        <span className="inline-flex items-center gap-1.5 min-w-0">
-          {r.rider.nationality_code && <Flag code={r.rider.nationality_code} title={getCountryName(r.rider.nationality_code)} className="shrink-0" />}
-          <RiderNameCell id={r.riderId} firstname={r.rider.firstname} lastname={r.rider.lastname} name={riderShortName(r.rider)} stopPropagation />
+        <span className="inline-flex flex-col min-w-0">
+          <span className="inline-flex items-center gap-1.5 min-w-0">
+            {r.rider.nationality_code && <Flag code={r.rider.nationality_code} title={getCountryName(r.rider.nationality_code)} className="shrink-0" />}
+            <RiderNameCell id={r.riderId} firstname={r.rider.firstname} lastname={r.rider.lastname} name={riderShortName(r.rider).replace(/ /g, String.fromCharCode(160))} stopPropagation />
+          </span>
+          {/* Alderen folder ind under navnet (D-047), saa navnet har plads og aldrig klippes. */}
+          <span className="text-cz-3 text-2xs tabular-nums whitespace-nowrap">
+            {r._age != null && t("reports.ageValue", { age: r._age })}
+            {r.isTop && <span className={`${r._age != null ? "ms-1.5 " : ""}font-medium text-cz-accent-t`}>{t("shortlist.topFind")}</span>}
+          </span>
         </span>
       ),
     },
@@ -235,10 +269,11 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
     {
       key: "source",
       header: t("reports.headers.source"),
+      sortKey: "_source",
       render: (r: (typeof rows)[number]) => (
         <span className="text-cz-3 text-2xs">
           {r.source === "mission" ? t("reports.sourceMission", { criteria: missionLabel(r.missionCriteria) }) : t("reports.sourceSingle")}
-          {r.isTop && <span className="ms-1.5 font-mono uppercase tracking-[0.08em] text-cz-accent-t">{t("shortlist.topFind")}</span>}
+          {r.isTop && <span className="ms-1.5 font-medium text-cz-accent-t">{t("shortlist.topFind")}</span>}
         </span>
       ),
     },
@@ -259,9 +294,12 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
       <Select className="w-full sm:w-auto" aria-label={t("reports.filterSource")} value={source} onChange={(e: { target: { value: string } }) => setSource(e.target.value as typeof source)}>
         {SOURCE_FILTERS.map((k) => <option key={k} value={k}>{t(`reports.source.${k}`)}</option>)}
       </Select>
-      <Select className="w-full sm:w-auto" aria-label={t("reports.filterPool")} value={pool} onChange={(e: { target: { value: string } }) => setPool(e.target.value as typeof pool)}>
-        {POOL_FILTERS.map((k) => <option key={k} value={k}>{t(`reports.pool.${k}`)}</option>)}
-      </Select>
+      {/* Telefon: rytter-filteret faar sin egen linje, saa den lange tekst ikke skaeres. */}
+      <div className="col-span-2 order-first sm:order-none">
+        <Select className="w-full sm:w-auto" aria-label={t("reports.filterPool")} value={pool} onChange={(e: { target: { value: string } }) => setPool(e.target.value as typeof pool)}>
+          {POOL_FILTERS.map((k) => <option key={k} value={k}>{t(`reports.pool.${k}`)}</option>)}
+        </Select>
+      </div>
     </>
   );
   const toolbar = framedFilters ? (
@@ -273,7 +311,7 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
         onChange={(e) => setQuery(e.target.value)}
         placeholder={t("reports.search")}
         aria-label={t("reports.search")}
-        className="col-span-2 h-8 w-full sm:ms-auto sm:w-44 rounded-cz border border-cz-border bg-cz-card px-2.5 text-[12.5px] text-cz-1 placeholder:text-cz-3"
+        className="h-8 w-full sm:ms-auto sm:w-44 rounded-cz border border-cz-border bg-cz-card px-2.5 text-[12.5px] text-cz-1 placeholder:text-cz-3"
       />
     </div>
   ) : null;
@@ -287,6 +325,7 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
         rows={rows}
         rowKey={(r: ScoutReportRow) => r.riderId}
         mobileDefaults={["potential", "level"]}
+        mobileColumnCount={2}
         dense
         rowProps={(r: ScoutReportRow) => ({ onClick: () => navigate(`/riders/${r.riderId}?tab=scouting`), className: "cursor-pointer" })}
         sort={sort}
@@ -300,6 +339,7 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
         toolbar={toolbar}
       />
       <p className="text-cz-3 text-2xs mt-2 mb-0">{t("reports.note")}</p>
+      {emptyMissionNotes}
     </div>
   );
 }
