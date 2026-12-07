@@ -176,6 +176,8 @@ BEGIN
   DELETE FROM public.rider_career_events WHERE race_id = v_race.id;
   DELETE FROM public.rider_reputation_events WHERE race_id = v_race.id;
   DELETE FROM public.race_day_participation WHERE race_id = v_race.id;
+  -- #9262: FEJL, kopier ikke. Linjen herunder gjorde ranglisten forkert (processoren kunne ikke
+  -- traekke bidragene fra) og afvises nu af DB-vagten. Se database/templates/manual-repair-script.md.
   DELETE FROM public.ranking_race_contrib WHERE race_id = v_race.id;
 
   UPDATE public.races
