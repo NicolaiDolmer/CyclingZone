@@ -77,7 +77,7 @@ export const TERNARY_CALL_RE = /\blog(?:First)?Event\(\s*[^,();]{1,120}?\?\s*["'
 export const INTERNAL_RE = /\b(?:mirrorToPosthog\(\s*|event_name:\s*)["']([a-z0-9_]+)["']/g;
 // PostHog-only kaldssteder (#9081). `capture(` daekker dashboardCardEvents.ts'
 // lokale callback; `$`-events (fx $pageview) matcher ikke [a-z0-9_] og er PostHogs egne.
-export const POSTHOG_CALL_RE = /\b(?:capturePosthogEvent|capture)\(\s*["']([a-z0-9_]+)["']/g;
+export const POSTHOG_CALL_RE = /\b(?:capturePosthogEventWhenReady|capturePosthogEvent|capture)\(\s*["']([a-z0-9_]+)["']/g;
 export const SERVER_RE = /event_name:\s*["']([a-z0-9_]+)["']/g;
 // Server-side PostHog-milepaele navngives som konstanter (FIRST_RACE_WITH_OWN_SQUAD_EVENT).
 export const SERVER_CONST_RE = /\b[A-Z][A-Z0-9_]*_EVENT\s*=\s*["']([a-z0-9_]+)["']/g;

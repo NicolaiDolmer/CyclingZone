@@ -135,7 +135,7 @@ Rækkefølgen er kerne-rejsen. "Ejer" er det område, der skal holde trinnet i l
 | 7 Løb set | `race_viewed` (klient), `first_race_with_own_squad` (server) | klient + server | server: `{race_id, stage_number, squad, days_since_signup}` | Løb/motor |
 | 8 Tilbage D1/D7 | PostHog-retention på `$pageview` for identificerede personer | klient | | Vækst |
 
-Sidespor i samme tragt: **scouting** (`feature_rider_scouting_tab_opened`) og **rytterprofiler** (`feature_rider_*_tab_opened`), samt **friktion** (`search_no_results`, `route_not_found` når de lander, og `action_rejected`).
+Sidespor i samme tragt: **scouting** (`feature_rider_scouting_tab_opened`) og **rytterprofiler** (`feature_rider_*_tab_opened`), samt **friktion** (`search_no_results`, `route_not_found` og `action_rejected`).
 
 Kendte grænser, valgt med vilje (variant A, ejer 6/10): den anonyme id lever én page load, så besøg før e-mailbekræftelsen kobles ikke til personen. Kanal-attributionen bæres i stedet af `signup_attribution` → `$set_once`.
 
@@ -238,6 +238,8 @@ Ejerens feltliste for anonym telemetri omfatter hændelsesnavn, enhedstype, side
 | `dashboard_card_viewed` | posthog | `dashboardCardEvents.ts` | Første synlighed af et kort pr. dashboardbesøg. Bærer `{card_id}` ([#8448](https://github.com/NicolaiDolmer/CyclingZone/issues/8448)) |
 | `dashboard_card_clicked` | posthog | `dashboardCardEvents.ts` | Klik i kortet, også hvor der ingen aktiv handling er. Bærer `{card_id}` ([#8448](https://github.com/NicolaiDolmer/CyclingZone/issues/8448)) |
 | `race_view_summary` | posthog | `useRaceViewTelemetry.ts` | Én pr. visning af løbssiden, se afsnittet om løbssiden nedenfor ([#7778](https://github.com/NicolaiDolmer/CyclingZone/issues/7778)) |
+| `search_no_results` | posthog | `SidebarSearch.tsx` | Menuens søgning (ryttere + hold) gav 0 resultater. Bærer KUN `{surface, term_length}`, **aldrig søgeteksten** (samme regel som `table_control_used`). Tæl pr. person og pr. `term_length` ([#9081](https://github.com/NicolaiDolmer/CyclingZone/issues/9081)) |
+| `route_not_found` | posthog | `UnknownRoute.tsx` (den ene top-level catch-all i `App.jsx`, uden for den beskyttede layout-rute, så også gæsters døde links logges) | En ukendt adresse blev omdirigeret. Bærer `{path_pattern, fallback, authed}`. `path_pattern` er normaliseret i `routeNotFound.ts` med en allowlist: kun kendte rutenavne fra `App.jsx` sendes ordret, tal/UUID → `:id`, alt andet (også bogstav-slugs som navne og holdnavne) → `:text`, aldrig query eller hash, maks 6 segmenter. Kan ske før PostHog er loadet, så eventet holdes i hukommelsen (maks 20) til klienten er klar; `optOutPosthog` tømmer køen og afviser nye events, indtil samtykke gives igen, så en afvist periode aldrig sendes ([#9081](https://github.com/NicolaiDolmer/CyclingZone/issues/9081)) |
 
 ### Dashboard (kun PostHog, #8448)
 

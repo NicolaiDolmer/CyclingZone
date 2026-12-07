@@ -21,6 +21,7 @@ import { setSentryUser, clearSentryUser, AnalyticsBoundary } from "./lib/sentry.
 import { sharedRequestCache } from "./lib/sharedRequestCache.js";
 import { safeNextPath } from "./lib/safeNextPath.js";
 import AuthLoading from "./components/ui/AuthLoading.tsx";
+import UnknownRoute from "./components/routing/UnknownRoute.tsx"; // #9081
 
 // Layout + analytics integrations lazy-loaded for #479: public routes
 // (/founder-supporter, /login, /privacy-*) ikke betaler for app-shell + Clarity/Vercel
@@ -486,7 +487,6 @@ export default function App({ initialSession = undefined }) {
                 lukker, og segmenteringen joines fra teams/users). */}
             <Route path="survey/:slug" element={<I18nReadyGate ns="survey"><SurveyPage /></I18nReadyGate>} />
 
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Route>
 
           {/* #2042 A (public-pages login-wall loosening, refs #2824): trust/marketing
@@ -508,7 +508,10 @@ export default function App({ initialSession = undefined }) {
             />
           </Route>
 
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          {/* #9081: den ene catch-all, uden for den beskyttede layout-rute, saa ogsaa
+              gaesters doede links logges. Omdirigeringen er uaendret: logget ind ->
+              /dashboard, gaest -> /login?next=<stien>, ukendt auth -> loader. */}
+          <Route path="*" element={session === undefined ? <LoadingScreen /> : <UnknownRoute authed={Boolean(session)} />} />
         </Routes>
         {/* #4925: SIDSTE barn i rute-boundary'en. Renderer intet (ændrer ikke
             prerender-HTML'en); dens effekt melder at boundary'en er hydreret,
