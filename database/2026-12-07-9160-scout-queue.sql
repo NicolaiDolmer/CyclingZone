@@ -16,6 +16,7 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
+-- data-api-access: {"table":"public.scout_queue","roles":{"anon":[],"authenticated":[],"service_role":["SELECT","INSERT","UPDATE","DELETE"]},"reason":"Server-only scout queue; the backend reads and writes it through /api/scouting, clients never touch it directly"}
 CREATE TABLE IF NOT EXISTS public.scout_queue (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   team_id uuid NOT NULL REFERENCES public.teams(id) ON DELETE CASCADE,
@@ -49,6 +50,7 @@ END $$;
 -- fjernes fra køen (DELETE ... RETURNING), FØR den startes. To faner eller
 -- GET + sweep kan derfor aldrig starte samme opgave to gange eller starte to
 -- opgaver på samme ledige spejder.
+-- data-api-access: {"table":"public.scout_queue_lease","roles":{"anon":[],"authenticated":[],"service_role":["SELECT","INSERT","UPDATE","DELETE"]},"reason":"Server-only per-team lease for queue promotion; only the backend takes and releases it"}
 CREATE TABLE IF NOT EXISTS public.scout_queue_lease (
   team_id uuid PRIMARY KEY REFERENCES public.teams(id) ON DELETE CASCADE,
   until timestamptz NOT NULL,
@@ -56,7 +58,7 @@ CREATE TABLE IF NOT EXISTS public.scout_queue_lease (
   token uuid NOT NULL
 );
 ALTER TABLE public.scout_queue_lease ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.scout_queue_lease FROM anon, authenticated;
+REVOKE ALL ON public.scout_queue_lease FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.scout_queue_lease TO service_role;
 
 -- Tag holdets lease i p_seconds med kalderens token. Sand kun for den ene kalder, der fik den.
@@ -150,7 +152,7 @@ GRANT EXECUTE ON FUNCTION public.scout_queue_requeue(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.scout_queue_move(uuid, uuid, text) TO service_role;
 
 ALTER TABLE public.scout_queue ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.scout_queue FROM anon, authenticated;
+REVOKE ALL ON public.scout_queue FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.scout_queue TO service_role;
 
 INSERT INTO public.app_config(key, value, description)

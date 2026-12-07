@@ -289,3 +289,23 @@ test("sweep: med kontakten slukket rører køen intet", async () => {
   assert.equal(s.calls.length, 0);
   assert.equal(sb.db.scout_queue.length, 1);
 });
+
+test("promote: forfaldne målundersøgelser fuldføres før køen starter (Codex P1)", async () => {
+  const sb = makeFake([row(1)]);
+  const order = [];
+  const s = starters([{ ok: true }]);
+  const orig = s.startTargetAssignment;
+  s.startTargetAssignment = async (...a) => { order.push("start"); return orig(...a); };
+  s.completeDueTargets = async ({ teamId, now }) => { order.push(`complete:${teamId}:${now.toISOString()}`); return { completed: 1 }; };
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW });
+  assert.equal(r.started, 1);
+  assert.deepEqual(order, [`complete:${T1}:${NOW.toISOString()}`, "start"]);
+});
+
+test("promote: fejl i fuldførelsen stopper ikke køen", async () => {
+  const sb = makeFake([row(1)]);
+  const s = starters([{ ok: true }]);
+  s.completeDueTargets = async () => { throw new Error("db down"); };
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW });
+  assert.equal(r.started, 1);
+});

@@ -24,6 +24,7 @@ import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
 import { startMission, startTargetAssignment, VALID_MISSION_TARGET_POOLS } from "./scoutAssignmentService.js";
 import { isPro } from "./entitlement.js";
 import { captureException } from "./sentry.js";
+import { lazyCompleteDueTargetAssignments } from "./scoutTargetMaturation.js";
 import { randomUUID } from "node:crypto";
 
 export const SCOUT_QUEUE_FLAG_KEY = "scout_queue_9160";
@@ -34,7 +35,7 @@ export async function queueMaxFor(teamId, supabase, { isProFn = isPro } = {}) {
   return (await isProFn(supabase, teamId)) ? QUEUE_MAX_PRO : QUEUE_MAX_FREE;
 }
 
-const DEFAULT_STARTERS = { startTargetAssignment, startMission };
+const DEFAULT_STARTERS = { startTargetAssignment, startMission, completeDueTargets: lazyCompleteDueTargetAssignments };
 
 // Fejl der betyder "kan ikke starte NU, men måske senere": køen venter.
 const WAIT_ERRORS = new Set(["insufficient_funds", "insufficient_available_balance"]);
@@ -158,6 +159,18 @@ export async function promoteScoutQueue({ teamId, supabase, now = new Date(), se
   if (queue.length === 0) return { started: 0 };
   const seasonId = givenSeasonId ?? await resolveActiveSeasonId(supabase);
   if (!seasonId) return { started: 0 };
+  // Codex P1: en forfalden målundersøgelse fuldføres ellers først af nattesweepet
+  // (efter 22:00) og holder spejderens plads optaget, så køen går i stå. Den
+  // fuldføres derfor her, før køen prøver at starte noget. Fejler det, venter køen
+  // blot til næste kørsel.
+  if (starters.completeDueTargets) {
+    try {
+      await starters.completeDueTargets({ supabase, teamId, now });
+    } catch (err) {
+      console.error(`[scoutQueue] could not complete due targets for ${teamId}:`, err?.message ?? err);
+      captureException(err);
+    }
+  }
   const token = randomUUID();
   if (!(await tryLease(teamId, token, supabase))) return { started: 0, busy: true };
   let started = 0;
