@@ -1,12 +1,19 @@
 // #9081 · server-milepaele i kerne-rejsen, som klienten ikke kan maale sikkert:
 //   • `first_auction_won`  = foerste auktion med status 'completed', hvor
 //     current_bidder_id er brugerens menneskehold (tidspunkt = actual_end).
-//   • `first_lineup_set`   = foerste race_entries-raekke med is_auto_filled=false
-//     for brugerens menneskehold (tidspunkt = created_at).
+//   • `first_lineup_set`   = foerste vellykkede manuelle gem af en udtagelse
+//     (PUT /races/:id/selection eller bulk), registreret i selve gemmet
+//     (recordFirstLineupSet, tidspunkt = gemmets tidspunkt).
 //
 // Hvorfor server-side: auktionen afgoeres af cron, mens manageren ofte er offline,
 // og en udtagelse gemmes af API'et uden en entydig klient-handling. En klient-event
 // ville tabe netop de spillere, tragten skal maale, og en adblocker kan skjule den.
+//
+// Hvorfor udtagelsen IKKE afledes af race_entries (Codex P2 paa #9273): raekkerne er
+// foranderlige. replace_race_selection sletter og genindsaetter ved hvert gem, og
+// "Ryd" sletter dem. En sweep ville se den tidligste OVERLEVENDE udtagelse, ikke den
+// foerste, og helt tabe en udtagelse der ryddes foer naeste tick. Auktioner er
+// derimod uforanderlige efter 'completed', saa de kan sweepes.
 //
 // Kontrakt (samme som first_race_with_own_squad i posthogServer.ts):
 //   • Postgres er sandheden og de-dup'en: én user_milestones-raekke pr. bruger og
@@ -15,9 +22,8 @@
 //   • ALDRIG i player_events (retention-RPC'erne taeller dem som aktivitet).
 //   • Kun brugere oprettet inden for CANDIDATE_WINDOW_DAYS (30 = tragtens
 //     konverteringsvindue). Ingen backfill af veteraner: de er ikke i tragten, og
-//     faste opslag pr. tick holder sweepen billig (indeks paa current_bidder_id og
-//     race_entries.team_id).
-//   • PostHog faar det rigtige tidspunkt (actual_end / created_at), ikke sweepens.
+//     faste opslag pr. tick holder sweepen billig (indeks paa current_bidder_id).
+//   • PostHog faar det rigtige tidspunkt (actual_end / gemmets tid), ikke sweepens.
 //   • Aktiv afvisning (consent_preferences.analytics === false) sendes aldrig.
 //     ConsentProvider skubber altid en nyere lokal afvisning til DB (consentSync.ts),
 //     saa serveren ikke sender noget, klienten ikke selv ville sende.
@@ -43,6 +49,8 @@ export const FIRST_AUCTION_WON_EVENT = "first_auction_won";
 export const FIRST_LINEUP_SET_EVENT = "first_lineup_set";
 export const JOURNEY_MILESTONES = [FIRST_AUCTION_WON_EVENT, FIRST_LINEUP_SET_EVENT] as const;
 export type JourneyMilestone = (typeof JOURNEY_MILESTONES)[number];
+/** Kun milepaele med uforanderlig kilde sweepes; first_lineup_set skrives i gemmet. */
+export const SWEEP_MILESTONES = [FIRST_AUCTION_WON_EVENT] as const;
 
 export const CANDIDATE_WINDOW_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,7 +64,6 @@ type ErrorReporter = (err: unknown, context: Record<string, unknown>) => void;
 type UserRow = { id: string; created_at?: string | null; consent_preferences?: unknown; role?: string | null };
 type TeamRow = { id: string; user_id: string | null; is_ai?: boolean | null; is_bank?: boolean | null; is_test_account?: boolean | null };
 type AuctionRow = { id: string; current_bidder_id: string; actual_end: string | null; current_price?: number | null; is_youth?: boolean | null };
-type EntryRow = { team_id: string; race_id: string; created_at: string | null };
 
 export type MilestoneHit = {
   userId: string;
@@ -74,6 +81,11 @@ function isMissingTable(err: unknown): boolean {
 function timeOf(value: string | null | undefined): number {
   const ms = value ? Date.parse(value) : NaN;
   return Number.isFinite(ms) ? ms : NaN;
+}
+
+function daysSince(createdAt: string | null | undefined, occurredMs: number): number | null {
+  const created = timeOf(createdAt);
+  return Number.isFinite(created) ? Math.max(0, Math.floor((occurredMs - created) / DAY_MS)) : null;
 }
 
 /** Tidligste raekke pr. noegle (ugyldige tidspunkter springes over; lige tider: laveste id). */
@@ -102,14 +114,12 @@ export function selectJourneyHits({
   teams,
   existing,
   auctions,
-  entries,
   usersById,
   now,
 }: {
   teams: TeamRow[];
   existing: Array<{ user_id: string; milestone: string }>;
   auctions: AuctionRow[];
-  entries: EntryRow[];
   usersById: Map<string, UserRow>;
   now: Date;
 }): MilestoneHit[] {
@@ -117,10 +127,7 @@ export function selectJourneyHits({
   const userByTeam = new Map<string, string>();
   for (const team of teams) if (isHumanTeam(team)) userByTeam.set(String(team.id), String(team.user_id));
 
-  const daysSinceSignup = (userId: string, occurredMs: number) => {
-    const created = timeOf(usersById.get(userId)?.created_at);
-    return Number.isFinite(created) ? Math.max(0, Math.floor((occurredMs - created) / DAY_MS)) : null;
-  };
+  const daysSinceSignup = (userId: string, occurredMs: number) => daysSince(usersById.get(userId)?.created_at, occurredMs);
 
   const hits: MilestoneHit[] = [];
   const firstWin = earliestBy(
@@ -148,24 +155,6 @@ export function selectJourneyHits({
     });
   }
 
-  const firstLineup = earliestBy(
-    entries.filter((e) => userByTeam.has(String(e.team_id))),
-    (e) => userByTeam.get(String(e.team_id)) as string,
-    (e) => e.created_at,
-    (e) => `${e.race_id}|${e.team_id}`,
-  );
-  for (const [userId, e] of firstLineup) {
-    if (done.has(`${userId}|${FIRST_LINEUP_SET_EVENT}`)) continue;
-    const occurredMs = timeOf(e.created_at);
-    if (occurredMs > now.getTime()) continue;
-    hits.push({
-      userId,
-      teamId: String(e.team_id),
-      milestone: FIRST_LINEUP_SET_EVENT,
-      occurredAt: new Date(occurredMs).toISOString(),
-      data: { race_id: e.race_id, days_since_signup: daysSinceSignup(userId, occurredMs), source: "server" },
-    });
-  }
   return hits.sort((a, b) => (a.userId + a.milestone).localeCompare(b.userId + b.milestone));
 }
 
@@ -210,13 +199,13 @@ export async function runJourneyMilestoneSweep(args: JourneySweepArgs): Promise<
         .from(USER_MILESTONES_TABLE)
         .select("user_id, milestone")
         .in("user_id", ids)
-        .in("milestone", [...JOURNEY_MILESTONES])
+        .in("milestone", [...SWEEP_MILESTONES])
         .order("user_id")
         .order("milestone"),
     )) as Array<{ user_id: string; milestone: string }>;
     const doneCount = new Map<string, number>();
     for (const r of existing) doneCount.set(String(r.user_id), (doneCount.get(String(r.user_id)) ?? 0) + 1);
-    const pendingUserIds = userIds.filter((id) => (doneCount.get(id) ?? 0) < JOURNEY_MILESTONES.length);
+    const pendingUserIds = userIds.filter((id) => (doneCount.get(id) ?? 0) < SWEEP_MILESTONES.length);
     if (!pendingUserIds.length) return { candidates: 0, recorded: 0, sent: 0, skipped: "already_recorded" };
 
     const teams = ((await fetchAllRowsChunkedIn(pendingUserIds, (ids: string[]) =>
@@ -233,19 +222,31 @@ export async function runJourneyMilestoneSweep(args: JourneySweepArgs): Promise<
         .eq("status", "completed")
         .order("id"),
     )) as AuctionRow[];
-    const entries = (await fetchAllRowsChunkedIn(teamIds, (ids: string[]) =>
-      supabase
-        .from("race_entries")
-        .select("team_id, race_id, rider_id, created_at")
-        .in("team_id", ids)
-        .eq("is_auto_filled", false)
-        .order("race_id")
-        .order("rider_id"),
-    )) as EntryRow[];
 
-    const hits = selectJourneyHits({ teams, existing, auctions, entries, usersById, now });
+    const hits = selectJourneyHits({ teams, existing, auctions, usersById, now });
     if (!hits.length) return { candidates: 0, recorded: 0, sent: 0 };
+    return await recordAndSend({ supabase, hits, usersById, args, report });
+  } catch (err) {
+    if (isMissingTable(err)) return { candidates: 0, recorded: 0, sent: 0, skipped: "table_missing" };
+    report(err, "sweep");
+    return { candidates: 0, recorded: 0, sent: 0, skipped: "error" };
+  }
+}
 
+/** Faelles: skriv raekkerne (de-dup i Postgres), send kun de nyskrevne. Kaster videre. */
+async function recordAndSend({
+  supabase,
+  hits,
+  usersById,
+  args,
+  report,
+}: {
+  supabase: Supabase;
+  hits: MilestoneHit[];
+  usersById: Map<string, UserRow>;
+  args: { apiKey?: string | null; fetchImpl?: FetchLike; timeoutMs?: number };
+  report: (err: unknown, stage: string) => void;
+}): Promise<JourneySweepResult> {
     const rows = hits.map((h) => ({ user_id: h.userId, milestone: h.milestone, team_id: h.teamId, data: { ...h.data, occurred_at: h.occurredAt } }));
     const { data: written, error: insertError } = (await supabase
       .from(USER_MILESTONES_TABLE)
@@ -281,9 +282,65 @@ export async function runJourneyMilestoneSweep(args: JourneySweepArgs): Promise<
       ),
     );
     return { candidates: hits.length, recorded: recorded.length, sent: outcomes.filter(Boolean).length };
+}
+
+export type LineupArgs = {
+  supabase: Supabase;
+  userId: string;
+  team: TeamRow | null | undefined;
+  raceId: string;
+  now?: Date;
+  apiKey?: string | null;
+  fetchImpl?: FetchLike;
+  timeoutMs?: number;
+  reportError?: ErrorReporter;
+};
+
+/**
+ * `first_lineup_set` i selve gemmet: kaldes efter en vellykket manuel udtagelse.
+ * Samme kontrakt som sweepen (vindue, menneskehold, afvisning, admin, at-most-once,
+ * de-dup via user_milestones). Kaster aldrig: et gem maa aldrig blive en 500 her.
+ */
+export async function recordFirstLineupSet(args: LineupArgs): Promise<JourneySweepResult> {
+  const reportError: ErrorReporter = args.reportError ?? captureException;
+  const report = (err: unknown, stage: string) => {
+    try {
+      reportError(err, { tags: { milestone: FIRST_LINEUP_SET_EVENT, stage } });
+    } catch {
+      // best-effort
+    }
+  };
+  try {
+    const { supabase, team } = args;
+    if (!args.userId || !isHumanTeam(team) || String(team?.user_id) !== String(args.userId)) {
+      return { candidates: 0, recorded: 0, sent: 0, skipped: "not_human_team" };
+    }
+    const now = args.now ?? new Date();
+    const { data: user, error } = (await supabase
+      .from("users")
+      .select("id, created_at, consent_preferences, role")
+      .eq("id", args.userId)
+      .maybeSingle()) as Result<UserRow>;
+    if (error) {
+      report(new Error(`users lookup failed: ${error.message ?? "unknown error"}`), "user");
+      return { candidates: 0, recorded: 0, sent: 0, skipped: "user_lookup_failed" };
+    }
+    const createdMs = timeOf(user?.created_at);
+    if (!user || !Number.isFinite(createdMs) || createdMs < now.getTime() - CANDIDATE_WINDOW_DAYS * DAY_MS) {
+      return { candidates: 0, recorded: 0, sent: 0, skipped: "outside_window" };
+    }
+    const occurredMs = now.getTime();
+    const hit: MilestoneHit = {
+      userId: String(args.userId),
+      teamId: String(team!.id),
+      milestone: FIRST_LINEUP_SET_EVENT,
+      occurredAt: new Date(occurredMs).toISOString(),
+      data: { race_id: args.raceId, days_since_signup: daysSince(user.created_at, occurredMs), source: "server" },
+    };
+    return await recordAndSend({ supabase, hits: [hit], usersById: new Map([[hit.userId, user]]), args, report });
   } catch (err) {
     if (isMissingTable(err)) return { candidates: 0, recorded: 0, sent: 0, skipped: "table_missing" };
-    report(err, "sweep");
+    report(err, "lineup");
     return { candidates: 0, recorded: 0, sent: 0, skipped: "error" };
   }
 }
