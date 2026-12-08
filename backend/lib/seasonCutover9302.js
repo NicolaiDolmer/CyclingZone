@@ -1,7 +1,7 @@
 import { evaluateFlagStage, readFlagStage } from './featureStage.js';
 
 export async function isAutomaticSeasonCutoverEnabled(supabase) {
-  return evaluateFlagStage(await readFlagStage(supabase, 'season_cutover_enabled', { fresh: true }));
+  return evaluateFlagStage(await readFlagStage(supabase, "season_cutover_enabled", { fresh: true }));
 }
 
 import { assertStoredSeasonTrainingCalendar } from './seasonActivationCalendar9302.js';
