@@ -346,7 +346,7 @@ test('sweepen hele før indekset læses; fejl og manglende funktion stopper inte
   // One date per call: called again while the function says there is more, at most TRAINING_QUARANTINE_HEAL_CALLS times.
   let left = 2;
   const more = { rpc: async () => ({ data: { healed: left-- > 0 ? [{ team_id: TEAM, tick_date: D7, rider_ids: [RIDERS[0]] }] : [], more: left >= 0 }, error: null }) };
-  assert.equal((await healExplainedTrainingQuarantine({ supabase: more, now: base.now, logger: { warn() {} } })).length, 2);
+  assert.equal((await healExplainedTrainingQuarantine({ supabase: more, now: base.now, logger: { info() {} } })).length, 2);
   let calls2 = 0;
   const endless = { rpc: async () => { calls2++; return { data: { healed: [], more: true }, error: null }; } };
   assert.deepEqual(await healExplainedTrainingQuarantine({ supabase: endless, now: base.now }), []);
@@ -381,9 +381,9 @@ test('aftenkørslen selv: helingen sker før indekset, og den helede dato afregn
   } };
   const team = { id: TEAM, league_division_id: 'd1', is_ai: false, parked_at: null, is_bank: false, is_frozen: false, is_test_account: false, created_at: '2026-11-01T10:00:00Z', comeback_at: null };
   const riders = RIDERS.map(rider => ({ id: rider, team_id: TEAM, squad: 'senior', is_academy: false, is_retired: false, created_at: '2026-11-01T10:00:00Z', acquired_at: '2026-11-01T10:00:00Z' }));
-  const ran = [], warnings = [];
+  const ran = [], infos = [];
   const summary = await runNormalizedTrainingDateSweep({
-    supabase, now: new Date(AT.heal), elapsedClock: () => 0, logger: { error: (...a) => assert.fail(a.join(' ')), warn: (...a) => warnings.push(a) },
+    supabase, now: new Date(AT.heal), elapsedClock: () => 0, logger: { error: (...a) => assert.fail(a.join(' ')), warn: (...a) => assert.fail(a.join(' ')), info: (...a) => infos.push(a) },
     // The real index reads unfinished work; the healed date is 'partial' now, so it is a forced retry.
     loadIndex: async () => {
       const { rows } = await db.query(`SELECT tick_date::text d FROM training_date_work WHERE status IN ('pending','partial') ORDER BY tick_date`);
@@ -404,7 +404,7 @@ test('aftenkørslen selv: helingen sker før indekset, og den helede dato afregn
     refreshRankings: async () => {}, dispatchAlarms: async () => ({ dates: 0, failed: 0 }),
   });
   assert.equal(summary.healed, 3);
-  assert.equal(warnings.length, 1, 'helingen logges');
+  assert.equal(infos.length, 1, 'helingen logges som info');
   assert.deepEqual(ran, DAYS[D7]);
   assert.equal((await workRow(db, D7)).status, 'complete');
   assert.equal(await count(db, `SELECT count(*)::int n FROM training_condition_settlements WHERE tick_date='${D7}'`), 3);
