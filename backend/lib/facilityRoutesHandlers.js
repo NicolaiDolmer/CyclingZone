@@ -186,6 +186,8 @@ export async function getClubFacilitiesHandler({ teamId }, supabaseClient, { fla
       nextTierBonus: tier >= MAX_FACILITY_TIER ? null : displayTrackBonus(track, tier + 1, primaryStaffOut),
       // #6666 (Klub retning D): alle 5 niveauer med pris, drift og effekt.
       ladder: facilityLadder(track, primaryStaffOut),
+      // #3854: kun spejder-sporet. true = hver spejder kører sine egne opgaver.
+      ...(track === "scouting" ? { scoutPerStaff: flags.scoutPerStaff === true } : {}),
     };
   });
 

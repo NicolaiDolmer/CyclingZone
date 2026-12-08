@@ -5,6 +5,7 @@ import {
   applyMobileChipOrder,
   defaultMobileColumnKeys,
   mobileColumnLabel,
+  mobileLeadColumns,
   mobileColumnsStorageKey,
   mobileSwappableColumns,
   normalizeMobileColumnKeys,
@@ -208,4 +209,45 @@ test("chip-labelet er kolonnens header naar den er tekst, ellers mobileLabel", (
   assert.equal(mobileColumnLabel({ key: "value", header: "Value" }), "Value");
   assert.equal(mobileColumnLabel({ key: "rating", header: { type: "span" }, mobileLabel: "OVR" }), "OVR");
   assert.equal(mobileColumnLabel({ key: "rating", header: { type: "span" } }), "rating");
+});
+
+// #9065 (ejer 3/12) — rytterdatabasen på mobil: nationens flag FORAN navnet,
+// alder og status altid synlige, og to byttepladser i stedet for tre.
+const riders = [
+  { key: "nation", mobileLead: true },
+  { key: "name", sticky: true },
+  { key: "rating", numeric: true },
+  { key: "value", numeric: true },
+  { key: "potential", numeric: true },
+  { key: "team" },
+  { key: "badges", mobilePinned: true },
+  { key: "age", numeric: true, mobilePinned: true, mobileOrder: -1 },
+];
+
+test("#9065: lead- og faste kolonner er aldrig chips", () => {
+  assert.deepEqual(
+    mobileSwappableColumns(riders).map((c) => c.key),
+    ["rating", "value", "potential", "team"],
+  );
+  assert.deepEqual(mobileLeadColumns(riders).map((c) => c.key), ["nation"]);
+});
+
+test("#9065: en tabel kan sætte sit eget antal byttepladser", () => {
+  assert.deepEqual(defaultMobileColumnKeys(riders, ["rating", "value"], 2), ["rating", "value"]);
+  assert.deepEqual(swapMobileColumn(["rating", "value"], "potential", 2), ["value", "potential"]);
+  assert.deepEqual(normalizeMobileColumnKeys(["team", "rating", "value"], riders, ["rating", "value"], 2), ["team", "rating"]);
+});
+
+test("#9065: faste kolonner vises altid, og mobileOrder flytter alder frem uden at røre desktop", () => {
+  assert.deepEqual(
+    orderMobileColumns(riders, ["rating", "value"]).map((c) => c.key),
+    ["age", "rating", "value", "badges"],
+  );
+  // Lead-kolonnen står foran navnet og er derfor ikke i datakolonnernes orden.
+  assert.ok(!orderMobileColumns(riders, ["rating", "value"]).some((c) => c.key === "nation"));
+});
+
+test("#9065: rollerne indgår i lagernøglen, så et gammelt valg ikke læses ind i et nyt kolonnesæt", () => {
+  const before = riders.map((c) => ({ ...c, mobileLead: false, mobilePinned: false }));
+  assert.notEqual(mobileColumnsStorageKey(before), mobileColumnsStorageKey(riders));
 });

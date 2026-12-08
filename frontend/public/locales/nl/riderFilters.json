@@ -23,13 +23,15 @@
     "contractBy": "Contract loopt af uiterlijk in seizoen",
     "contractAny": "Elk contract",
     "contractNone": "Geen contract",
-    "contractSeason": "Seizoen {season}"
+    "contractSeason": "Seizoen {season}",
+    "autoPriceRange": "Autoprijs CZ$ (min-max)"
   },
   "toggles": {
     "freeAgent": "Transfervrij",
     "u25": "U25",
     "u23": "U23",
-    "showAi": "AI-teams tonen"
+    "showAi": "AI-teams tonen",
+    "autoPriceOnly": "Met autoprijs"
   },
   "stats": {
     "section": "Statistiekfilters",
@@ -61,6 +63,10 @@
     "valueDeviation": {
       "min": "Afwijking ≥ {value}%",
       "max": "Afwijking ≤ {value}%"
+    },
+    "autoPrice": {
+      "min": "Autoprijs ≥ {amount} CZ$",
+      "max": "Autoprijs ≤ {amount} CZ$"
     },
     "teamSelected": "Team geselecteerd",
     "statRange": "{label} {min}-{max}",

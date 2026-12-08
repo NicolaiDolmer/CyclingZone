@@ -49,7 +49,7 @@
 #      i stedet for at merge videre ovenpaa den.
 #   7. #6859 haenger-alarm: staar et vente-trin (CI main, Deploy verify, Release
 #      checks) -StallMinutes (15) uden fremskridt, skrives en STALL-linje med
-#      aarsag, Discord-ops alarmeres (DISCORD_OPS_WEBHOOK_URL) og koeen stopper
+#      aarsag, STALL samles i digest-issuet #9056 (#9031) og koeen stopper
 #      (exit 1) i stedet for at vente til timeout.
 #
 # Boelge-gaten (#5562): en koerende boelge blokerer kun PR'er hvis filer
@@ -106,8 +106,8 @@ param(
   [int] $ReleaseChecksWaitMinutes = 15,
   # #6859 (ejer 18/10): haenger-alarm. Staar et trin (CI main, deploy, release
   # checks) saa mange minutter uden fremskridt, skriver koeen en STALL-linje med
-  # aarsag, sender Discord-ops-besked (env DISCORD_OPS_WEBHOOK_URL, ellers kun
-  # konsol) og stopper i stedet for at vente til timeout.
+  # aarsag, samler beskeden i digest-issuet #9056 (#9031, ingen Discord-ping)
+  # og stopper i stedet for at vente til timeout.
   # Codex P2 (#6861): over det laengste gyldige enkelt-trin (deploy-vent op til 40 min),
   # saa et sundt trin aldrig stoppes; stadig langt under timeouts (130 min).
   [int] $StallMinutes = 45,
@@ -649,25 +649,29 @@ function Wait-ForDeployVerification {
 # check-in. Det vises, men stopper ikke koeen. Alt andet end verified/deferred/
 # pending er fail-closed stop.
 # #6487: 'released' = deploy + smoke groen, cron-beviset overladt til koerslen.
-# #6859 (ejer 18/10): Discord-ops-besked ved STALL. Samme moenster som
-# deploy-verify.yml's report-job: DISCORD_OPS_WEBHOOK_URL, ellers kun konsol.
-# Webhook-URL'en skrives aldrig ud. En fejlet POST stopper aldrig noget.
+# #6859 (ejer 18/10), #9031 (ejer 3/12): STALL-alarmen pinger ikke laengere Discord
+# (et staaet merge-tog rammer ikke spillerne). Den samles som kommentar paa
+# digest-issuet #9056, som SessionStart-hooken viser for Claude-sessionerne.
+# En fejlet kommentar stopper aldrig noget; STALL staar altid i konsollen.
 function Send-QueueStallAlarm {
   param(
     [string] $Message,
-    [scriptblock] $Post = { param($Uri, $Body) Invoke-RestMethod -Method Post -Uri $Uri -ContentType 'application/json' -Body $Body -TimeoutSec 15 | Out-Null }
+    # Review-note #9066: kaldet har en frist paa 30 s, saa et haengende net aldrig holder STALL-stoppet.
+    [scriptblock] $Post = { param($Body)
+      $job = Start-Job -ScriptBlock { param($B) $B | gh issue comment 9056 --repo NicolaiDolmer/CyclingZone --body-file - | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'gh issue comment fejlede' } } -ArgumentList $Body
+      try {
+        if (-not (Wait-Job $job -Timeout 30)) { throw 'gh issue comment timeout (30 s)' }
+        Receive-Job $job -ErrorAction Stop | Out-Null
+      } finally { Remove-Job $job -Force -ErrorAction SilentlyContinue }
+    }
   )
-  $hook = $env:DISCORD_OPS_WEBHOOK_URL
-  if (-not $hook) {
-    Write-Host "  (DISCORD_OPS_WEBHOOK_URL er ikke sat: STALL er kun meldt her i konsollen.)" -ForegroundColor DarkYellow
-    return 'console'
-  }
+  $body = "<!-- owner-alert-digest -->`n**merge-queue** - $Message"
   try {
-    & $Post $hook (ConvertTo-Json -InputObject @{ content = $Message } -Compress)
-    Write-Host "  Discord-ops er alarmeret om STALL." -ForegroundColor DarkYellow
+    & $Post $body
+    Write-Host "  STALL er samlet i digest-issuet #9056 (ingen Discord-ping)." -ForegroundColor DarkYellow
     return 'sent'
   } catch {
-    Write-Host "  (Discord-ops-alarmen kunne ikke sendes; STALL er kun meldt i konsollen.)" -ForegroundColor DarkYellow
+    Write-Host "  (STALL kunne ikke skrives til digest-issuet; kun meldt her i konsollen.)" -ForegroundColor DarkYellow
     return 'failed'
   }
 }

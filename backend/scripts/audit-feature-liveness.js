@@ -330,6 +330,11 @@ const WHITELIST_ORPHANED_ENDPOINTS = new Set([
   // dét man vil kunne køre FØR en omklassificering for at se hvordan værdierne flytter
   // sig. Intentional orphaned, ikke drift. Se #3563.
   "GET /admin/fictional-rider-preview",
+  // Spejder-køen (#9160, PR #9274): backend lander før frontenden, som kommer i
+  // Spejder v2 (#9119, PR #9276) bag samme slukkede kontakt. Udløb: fjern begge
+  // entries, når #9276 er merget (den kalder endpointsne fra ScoutJobsTable).
+  "POST /scouting/queue/:id/remove",
+  "POST /scouting/queue/:id/move",
   // Health / probe
   "GET /health",
   // Sikker rytter-sletning (#3594, PR #3886): erstatter rå SQL ved hændelses-
@@ -498,6 +503,11 @@ const WHITELIST_ZERO_IMPRESSION_EVENTS = new Set([
   "feature_board_consequences_panel_viewed",
   // academy_intake_pull (#5369) fjernet 22/10: eventet flyder nu (impressions i
   // 30-dages-vinduet), så forward-guarden flagede entryen som stale.
+  // auctions_feed_item_clicked (#9147/#9174): måler klik-FORSØG på Live bud-
+  // punkter, der ikke er links. 0 klik er et gyldigt måleresultat (ingen vil
+  // klikke), ikke et dødt event. Udløb: ejerens beslutning 18/12 i #9174 —
+  // fjern entryen sammen med eventet, eller når punkterne bliver links.
+  "auctions_feed_item_clicked",
 ]);
 
 // Detector D: prod-tabeller vi accepterer uden CREATE TABLE i repo

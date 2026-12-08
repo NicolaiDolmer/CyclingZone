@@ -3,6 +3,7 @@ import BoardroomPage from "./boardroom/BoardroomPage.jsx";
 import fixture from "./boardroom/__fixtures__/boardRoom.json";
 import dnaSuggestions from "./boardroom/__fixtures__/dnaSuggestions.json";
 import proposedMeetingFixture from "./boardroom/__fixtures__/proposedMeeting.json";
+import v7928 from "./boardroom/__fixtures__/boardRoom7928.json";
 
 // #4557 — DRAFT-ONLY visuel preview (samme konvention som /ui og
 // /ui/season-experience, #1404/#2752): public-reachable, ikke i navigation,
@@ -27,6 +28,23 @@ export default function BoardroomPreviewPage() {
   const [searchParams] = useSearchParams();
   const noDna = searchParams.get("variant") === "no-dna";
   const proposedMandate = searchParams.get("variant") === "proposed-mandate";
+  // #7928 · `?variant=7928`: Vision med afsluttede saesoner, referat med delta 0
+  // og formandens citat gentaget, og et utilfreds medlem med aarsag.
+  const ux7928 = searchParams.get("variant") === "7928";
+  const data7928 = ux7928 ? {
+    ...fixture,
+    vision: v7928.vision,
+    mandate: { ...fixture.mandate, seasonNumber: v7928.vision.currentSeason },
+    minutes: [
+      ...v7928.extraMinutes,
+      { ...fixture.minutes[0], id: "dupQuote", textKey: fixture.board.chairmanQuote.textKey, memberName: fixture.board.chairmanQuote.memberName },
+      ...fixture.minutes,
+    ],
+    board: {
+      ...fixture.board,
+      members: fixture.board.members.map((m) => ({ ...m, moodReason: v7928.moodReasons[m.archetypeKey] ?? null })),
+    },
+  } : null;
 
   return (
     <div className="flex min-h-screen justify-center bg-cz-body px-8 pb-16 pt-7">
@@ -36,7 +54,8 @@ export default function BoardroomPreviewPage() {
       <div className="w-full">
         <BoardroomPage
           data={
-            noDna ? { ...fixture, team: { dnaKey: null } }
+            ux7928 ? data7928
+              : noDna ? { ...fixture, team: { dnaKey: null } }
               : proposedMandate ? { ...fixture, mandate: null }
                 : fixture
           }

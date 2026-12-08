@@ -98,16 +98,3 @@ jobs:
             echo "Opretter nyt issue."
             gh issue create --title "$TITLE" --body-file railway-log-watch-body.md --label "claude:todo"
           fi
-
-      - name: Notify Discord on findings
-        if: steps.check.outputs.has_findings == 'true' || steps.check.outputs.degraded == 'true'
-        env:
-          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-        run: |
-          if [ -z "$DISCORD_WEBHOOK" ]; then
-            echo "::warning::DISCORD_WEBHOOK er ikke konfigureret; sprang notifikation over."
-            exit 0
-          fi
-          curl -X POST -H "Content-Type: application/json" \
-            -d '{"content": "⚠️ **Railway log-watch fandt noget** (#4453)\nSe issue eller kør selv: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}' \
-            "$DISCORD_WEBHOOK"

@@ -146,6 +146,7 @@ function fixture({ flag = 'off', autoFlag = 'off', flagError = false, proxyError
     isAuctionExpired:end=>Date.parse(end)<=NOW,
     fetchTeamCommitment:async()=>({leadingAuctions:[],allMyProxies:[]}),
     fetchLeadingMarketAuctions:async()=>({data:[],error:null}),
+    marketYouthAuctionRoom:async()=>null,auctionYouthRoom:async()=>null, // #9158
     getTeamMarketState:async()=>structuredClone(teamState),
     assertSigningAllowed:async()=>null, getAuctionConfig:async()=>({}),
     readTransferPriceBandConfig:async()=>({}),getPriceBandViolation:()=>null,

@@ -127,6 +127,7 @@
     "luxuryHelperPlan": "Aucun plan enregistré. En équipier de luxe, il suit la suggestion.",
     "luxuryHelperPlanLocked": "Aucun plan enregistré. En équipier de luxe, il a suivi la suggestion.",
     "noFit": "Ce plan ne correspond plus à son rôle. Choisis-en un nouveau.",
+    "rideInCaptainWarning": "Il lève le pied dans le final et peut perdre du temps au général.",
     "colPlan": "Plan pour l'étape {number}",
     "colPlanRaceDay": "Plan pour la course",
     "change": "Modifier",
@@ -1161,6 +1162,7 @@
       "selection_withdrawn_locked": "Tu as retiré ton équipe. Le plateau est verrouillé après la première étape.",
       "selection_withdrawn": "Tu t'es retiré de cette course, une composition ne peut donc pas y être enregistrée.",
       "selection_train_now_locked": "Les coureurs qui se sont entraînés aujourd'hui ne peuvent être ni ajoutés ni retirés de la course du jour.",
+      "selection_rider_date_settled": "Les coureurs qui se sont déjà entraînés à la date de cette course ne peuvent pas y être ajoutés.",
       "selection_youth_squad_train_only": "Cet effectif est réglé sur Entraînement uniquement. Passe-le sur Engager en course sur la page de l'effectif pour l'engager.",
       "selection_duplicate_race": "Impossible d'enregistrer : la même course était incluse deux fois. Réessaie.",
       "selection_bulk_too_large": "Tu peux enregistrer au plus {max} courses modifiées à la fois. Enregistres-en quelques-unes maintenant, puis le reste.",
@@ -1649,6 +1651,10 @@
       "nextStage": "Prochaine étape"
     },
     "backToLibrary": "Bibliothèque des courses",
+    "cancelledTitle": "Course annulée",
+    "cancelledBody": "Aucune équipe n’a pu prendre le départ, la course n’a donc pas eu lieu. Pas de résultats, de points ni de primes. Les coureurs prévus se sont entraînés normalement à la place.",
+    "cancelledBodyMissedDate": "La course n’a pas pu être courue à sa date, elle a donc été annulée. Pas de résultats, de points ni de primes. Les coureurs prévus se sont entraînés normalement à la place.",
+    "cancelledStatus": "Annulée",
     "back": "Retour",
     "raceDnaLabel": "Cette course :",
     "terrainDna": {

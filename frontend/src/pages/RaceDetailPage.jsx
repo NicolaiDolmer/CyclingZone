@@ -383,6 +383,11 @@ export default function RaceDetailPage() {
   const location = useLocation();
 
   const [race, setRace] = useState(/** @type {RaceDetailRow | null} */ (null)); // #7095: Supabase-raekken med joinet season
+  // #9205: et loeb uden felt ved foerste start er aflyst (races.cancelled_at). Hentes for sig
+  // og fejl-bloedt: foer migrationen findes kolonnen ikke, og siden maa ikke vaelte af det.
+  const [cancelledAt, setCancelledAt] = useState(/** @type {string | null} */ (null));
+  // #9231: grunden ('no_field' eller 'missed_date'), saa teksten i boksen altid er sand.
+  const [cancelReason, setCancelReason] = useState(/** @type {string | null} */ (null));
   const [allResults, setResults] = useState([]);
   // #7031: intet ungdomsklassement i U23-/juniorløb, heller ikke i løb afviklet før reglen.
   const results = useMemo(() => withoutHiddenYouthClassification(allResults, race?.squad), [allResults, race?.squad]);
@@ -496,6 +501,14 @@ export default function RaceDetailPage() {
     // #2081 code-review: myTeamId ikke afhængig af raceRow og bruges først ved
     // render — kør den SAMTIDIG med de øvrige uafhængige queries (ikke sekventielt
     // foran race_results) for at undgå en ekstra round-trip i critical path.
+    // #9205: fejl-bloed (kolonnen kommer med database/2026-12-05-9205-race-cancelled-no-field.sql).
+    const cancelledPromise = (async () => {
+      if (!raceId) return null;
+      // schema-columns-ok: cancelled_at og cancel_reason tilfoejes af database/2026-12-05-9205-race-cancelled-no-field.sql, applied post-merge.
+      const { data, error: cancelError } = await supabase.from("races").select("cancelled_at, cancel_reason").eq("id", raceId).maybeSingle();
+      const row = /** @type {{ cancelled_at?: string | null, cancel_reason?: string | null } | null} */ (data);
+      return cancelError || !row?.cancelled_at ? null : { at: row.cancelled_at, reason: row.cancel_reason ?? null };
+    })();
     const myTeamPromise = (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return null;
@@ -648,6 +661,9 @@ export default function RaceDetailPage() {
     const stagePointsRowsResult = await stagePointsPromise;
 
     setMyTeamId(myTeamId);
+    const cancelled = await cancelledPromise;
+    setCancelledAt(cancelled?.at ?? null);
+    setCancelReason(cancelled?.reason ?? null);
     setRace(raceRow);
     setResults(withFinishSafetyNet(rows)); // #6185
     setStagePointsRows(stagePointsRowsResult);
@@ -1112,7 +1128,11 @@ export default function RaceDetailPage() {
   // udelades helt — en tom blok med "—" er støj, ikke information.
   const statBlocks = phase === "after"
     ? [
-      ...(race.race_type === "stage_race" ? [{
+      // #9205: et aflyst løb blev aldrig kørt; vis "Aflyst", aldrig "alle etaper kørt".
+      ...(cancelledAt ? [{
+        label: t("detail.stat.status"),
+        value: t("detail.cancelledStatus"),
+      }] : race.race_type === "stage_race" ? [{
         label: t("racePage.hero.stagesLabel"),
         value: `${totalStages} / ${totalStages}`,
         sub: t("racePage.hero.allRidden"),
@@ -1130,7 +1150,8 @@ export default function RaceDetailPage() {
         value: String(myStageWins.length),
         sub: myStageWins.map((r) => t("racePage.team.stageShort", { number: r.stage_number ?? 1 })).join(" · "),
       }] : []),
-      ...(squadRiders.length ? [{
+      // #9205: et aflyst løb har ingen i mål, heller ikke når holdet havde ryttere udtaget.
+      ...(squadRiders.length && !cancelledAt ? [{
         label: t("racePage.hero.finishers"), spoiler: true,
         value: `${squadRiders.length - abandonedCount} / ${squadRiders.length}`,
         sub: abandonedCount > 0 ? t("racePage.hero.abandons", { count: abandonedCount }) : null,
@@ -1181,7 +1202,7 @@ export default function RaceDetailPage() {
     : phase === "during"
       ? { live: true, text: t("racePage.hero.chipRacing") }
       : phase === "after"
-        ? { live: false, text: t("racePage.hero.chipFinished") }
+        ? { live: false, text: cancelledAt ? t("detail.cancelledStatus") : t("racePage.hero.chipFinished") }
         : { live: false, text: nextStart ? t("racePage.hero.chipStartsAt", { time: formatStageTime(nextStart.date, locale) }) : t("racePage.hero.chipNotStarted") };
 
   const selectedStageIndexForPanel = scheduledStageNums.indexOf(scheduledStage) >= 0
@@ -1385,7 +1406,8 @@ export default function RaceDetailPage() {
     onOpenTactics: openV2Tactics,
     profileByStage,
     schedule,
-    timeLabelFor: (d) => formatStageTime(d, locale),
+    // #9205: et aflyst løb har ingen kommende starttid; etapestriben siger "Aflyst".
+    timeLabelFor: cancelledAt ? () => t("detail.cancelledStatus") : (d) => formatStageTime(d, locale),
     results,
     stagePointRows: stagePointsRows,
     stageLoaded: loadedStages.has(v2SelectedStage),
@@ -1488,6 +1510,14 @@ export default function RaceDetailPage() {
           <ChevronLeftIcon size={13} aria-hidden="true" />
           {backLabel}
         </Link>
+
+        {/* #9205: et aflyst loeb blev aldrig koert. Sig det rent ud oeverst, foer alt andet. */}
+        {cancelledAt && (
+          <section role="status" className="mb-3 bg-cz-card border border-cz-border border-l-2 border-l-cz-danger rounded-cz px-4 md:px-6 py-4">
+            <h2 className="font-display text-xl uppercase text-cz-1">{t("detail.cancelledTitle")}</h2>
+            <p className="mt-1 text-sm text-cz-2">{t(cancelReason === "missed_date" ? "detail.cancelledBodyMissedDate" : "detail.cancelledBody")}</p>
+          </section>
+        )}
 
         {/* #7778 udgave E: under v6 tegnes hovedet af RacePageV6 som ét kort med
             etapestriben som bund (V6RaceHeroCard). Slukket = hovedet som i dag. */}

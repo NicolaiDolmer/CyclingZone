@@ -385,22 +385,22 @@
     },
     "boardMandateOpened": {
       "title": "La directiva ha convocado la junta anual",
-      "message": "Tu directiva ha propuesto el mandato de la próxima temporada. Tómate el tiempo que necesites. Recibirás un recordatorio antes de que la directiva firme por su cuenta.",
-      "messageWithChairman": "{chairman} ha propuesto tu mandato de la temporada {season}. Tienes {days} días antes de que la directiva firme por su cuenta.",
-      "messageNoChairman": "Tu directiva ha propuesto tu mandato de la temporada {season}. Tienes {days} días antes de que la directiva firme por su cuenta."
+      "message": "Tu directiva ha propuesto el plan de la directiva para la próxima temporada. Tómate el tiempo que necesites. Recibirás un recordatorio antes de que la directiva firme por su cuenta.",
+      "messageWithChairman": "{chairman} ha propuesto tu plan de la directiva para la temporada {season}. Tienes {days} días antes de que la directiva firme por su cuenta.",
+      "messageNoChairman": "Tu directiva ha propuesto tu plan de la directiva para la temporada {season}. Tienes {days} días antes de que la directiva firme por su cuenta."
     },
     "boardMandateT3Reminder": {
-      "title": "La directiva está esperando tu mandato anual",
-      "message": "Te quedan {daysLeft} días para negociar tu mandato anual. Si no actúas, la directiva firmará por ti."
+      "title": "La directiva está esperando tu plan de la directiva",
+      "message": "Te quedan {daysLeft} días para negociar tu plan de la directiva. Si no actúas, la directiva firmará por ti."
     },
     "boardMandateT1Reminder": {
-      "title": "Última oportunidad: firma tu mandato anual",
+      "title": "Última oportunidad: firma tu plan de la directiva",
       "messageSingle": "La directiva firma por su cuenta en {daysLeft} día. Abre ya la junta anual.",
       "messageMulti": "La directiva firma por su cuenta en {daysLeft} días. Abre ya la junta anual."
     },
     "boardMandateAutoAccepted": {
-      "title": "La directiva ha firmado tu mandato anual por ti",
-      "message": "No firmaste tu mandato anual a tiempo. La directiva mantuvo los objetivos propuestos y firmó en tu nombre. Todavía puedes pedir cambios cuando la temporada esté en marcha."
+      "title": "La directiva ha firmado tu plan de la directiva por ti",
+      "message": "No firmaste tu plan de la directiva a tiempo. La directiva mantuvo los objetivos propuestos y firmó en tu nombre. Todavía puedes pedir cambios cuando la temporada esté en marcha."
     },
     "autoBidPlaced": {
       "title": "Puja automática realizada",
@@ -658,6 +658,10 @@
       "wonTitle": "Has ganado la subasta",
       "wonMessage": "{rider} ya está en tu equipo por {price} CZ$",
       "wonMessageDeferred": "{rider} se ha comprado por {price} CZ$. Se une a tu equipo cuando termine su carrera por etapas en curso.",
+      "wonMessageJunior": "{rider} ya está en tu equipo júnior por {price} CZ$",
+      "wonMessageU23": "{rider} ya está en tu equipo sub-23 por {price} CZ$",
+      "wonMessageDeferredJunior": "{rider} ha sido comprado por {price} CZ$. Se une a tu equipo júnior cuando termine su vuelta por etapas en curso.",
+      "wonMessageDeferredU23": "{rider} ha sido comprado por {price} CZ$. Se une a tu equipo sub-23 cuando termine su vuelta por etapas en curso.",
       "wonYouthTitle": "Has ganado la subasta juvenil",
       "wonYouthSeniorMessage": "{rider} ya está en tu plantilla sénior por {price} CZ$",
       "wonYouthAcademyMessage": "{rider} ya está en tu academia por {price} CZ$",
@@ -713,6 +717,14 @@
       "title": "Tu equipo no tomó la salida",
       "message": "Tu equipo no tomó la salida en {race}: menos de {min} ciclistas en forma en la salida."
     },
+    "raceCancelledNoField": {
+      "title": "Carrera cancelada",
+      "message": "{race} se canceló: ningún equipo pudo tomar la salida. Tus ciclistas entrenan con normalidad en su lugar."
+    },
+    "raceCancelledMissedDate": {
+      "title": "Carrera cancelada",
+      "message": "{race} se canceló: no se pudo disputar en su fecha. Tus ciclistas entrenan con normalidad en su lugar."
+    },
     "autoBidStopped": {
       "title": "Tu puja automática se ha detenido",
       "message": "Tu puja automática por {riderName} se detuvo por saldo insuficiente. Asegúrate de tener fondos en tu cuenta para volver a pujar."
@@ -756,6 +768,13 @@
     "contractReleasedSummary": {
       "title": "Ciclistas liberados: contratos caducados",
       "message": "Estos ciclistas quedaron libres al caducar sus contratos al final de la temporada {season}. Revisa tus contratos restantes en Mi equipo.\n{contractRiders}"
+    },
+    "communityIdea": {
+      "revisionTitle": "Revisa la versión corregida de tu idea",
+      "votingTitle": "Tu idea está abierta a votación",
+      "plannedTitle": "Una idea de un jugador está planificada",
+      "liveTitle": "Una idea de un jugador ya está disponible",
+      "archivedTitle": "Tu idea se ha archivado"
     }
   },
   "error": {
@@ -843,7 +862,24 @@
         "races": "{count, plural, one {# resultado de carrera} other {# resultados de carrera}}",
         "transfers": "{count, plural, one {# oferta de fichaje} other {# ofertas de fichaje}}",
         "deadlines": "{count, plural, one {# plazo} other {# plazos}}",
-        "academy": "{count, plural, one {# novedad de la academia} other {# novedades de la academia}}"
+        "academy": "{count, plural, one {# novedad de la academia} other {# novedades de la academia}}",
+        "watchlist": "{count, plural, one {# corredor de tu lista en subasta} other {# corredores de tu lista en subasta}}",
+        "board": "{count, plural, one {# novedad de la junta} other {# novedades de la junta}}"
+      }
+    },
+    "test": {
+      "title": "Prueba de Cycling Zone",
+      "body": "Las notificaciones push funcionan en este dispositivo."
+    },
+    "deadline": {
+      "more": "{count} más",
+      "contract_expiring": {
+        "title": "{count, plural, one {# contrato vence} other {# contratos vencen}}",
+        "body": "Los contratos de {names} vencen pronto."
+      },
+      "selection_warning": {
+        "title": "{count, plural, one {# carrera necesita equipo} other {# carreras necesitan equipo}}",
+        "body": "Elige tus corredores para {names}."
       }
     }
   }

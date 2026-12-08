@@ -110,7 +110,7 @@ test("hydrateCompletedVisibility: fjerner AI-ejet rytter fra mission-shortlist +
   const [mission] = await hydrateCompletedVisibility(supabase, completed);
   assert.deepEqual(mission.result.shortlist, ["rider-human"]);
   assert.equal(mission.result.top_rider_id, null); // topfundet VAR den AI-ejede rytter
-  assert.deepEqual(mission.riderStatus, { "rider-human": { status: "team", teamName: "FC Nordkyst" } });
+  assert.deepEqual(mission.riderStatus, { "rider-human": { status: "team", teamId: "team-42", teamName: "FC Nordkyst" } });
   assert.equal(mission.hiddenCount, 1); // #6551
 });
 
@@ -140,4 +140,12 @@ test("hydrateCompletedVisibility: target-rapport skjuler rider_id hvis rytteren 
   const [target] = await hydrateCompletedVisibility(supabase, completed);
   assert.equal(target.rider_id, null);
   assert.deepEqual(target.riderStatus, {});
+});
+
+// #9119 (ejer 6/12): ryttere der ikke længere er tilgængelige fjernes fra oversigterne.
+test("isRiderHiddenFromReport: pensioneret rytter skjules (#9119)", () => {
+  assert.equal(
+    isRiderHiddenFromReport({ teamId: null, pendingTeamId: null, isAcademy: false, hasOpenIntakeOffer: false, ownerIsAi: false, isRetired: true }),
+    true,
+  );
 });

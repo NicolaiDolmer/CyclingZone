@@ -98,6 +98,11 @@ function context(supabase, extra = {}) {
     PEAK_AGE: 28,
     loadScoutState: async () => ({ state: { maxLevel: 3, levels: { scouted: 2 } } }),
     loadScout: async () => ({ isDefault: false, name: "Scout A", tier: 3, overall: 70, hiredAt: null }),
+    // #3854 A2: kontakten slukket i disse tests → holdets stærkeste for alle ryttere.
+    loadReportScoutsForRiders: async () => {
+      const fallback = { isDefault: false, name: "Scout A", tier: 3, overall: 70, hiredAt: null };
+      return { fallback, scoutFor: () => fallback };
+    },
     getActiveSeasonNumber: async () => 4,
     resolveScoutBandSeasonNumber: async () => 4,
     ageForSeason: () => 23,
@@ -181,6 +186,33 @@ test("beta: kun beta-seeren får skønnet", async () => {
   const off = await route("post", "/scouting/estimates", supabase, legacyEstimates)({ user: { id: "someone-else" } });
   assert.deepEqual(off.estimates.scouted, { lo: 3, hi: 4, level: 2 });
   assert.deepEqual(touchedEstimates(supabase), []);
+});
+
+// #3854 (ejer 4/12, valg A): begge flader sender own=true for egne ryttere og false for andres,
+// så tabel og rapport vælger samme spejder for samme rytter.
+function recordingScouts() {
+  const calls = [];
+  const fallback = { isDefault: false, name: "Scout A", tier: 3, overall: 70, hiredAt: null };
+  return {
+    calls,
+    loadReportScoutsForRiders: async () => ({ fallback, scoutFor: (riderId, opts) => { calls.push([riderId, opts?.own]); return fallback; } }),
+  };
+}
+
+test("#3854 estimates: own sendes til scoutFor (egen rytter true, andres false)", async () => {
+  const rec = recordingScouts();
+  await route("post", "/scouting/estimates", fakeSupabase("off"), { ...legacyEstimates, loadReportScoutsForRiders: rec.loadReportScoutsForRiders })();
+  assert.deepEqual(rec.calls.find(([id]) => id === "scouted"), ["scouted", false]);
+  for (const [id, own] of rec.calls) assert.equal(own, id === "youth", id);
+});
+
+test("#3854 scouting-rapport: own sendes til scoutFor (andres rytter → false)", async () => {
+  const rec = recordingScouts();
+  await route("get", "/riders/:id/scouting-report", fakeSupabase("on"), {
+    loadReportScoutsForRiders: rec.loadReportScoutsForRiders,
+    loadEstimateDevelopmentXp: async () => null,
+  })();
+  assert.deepEqual(rec.calls, [["scouted", false]]);
 });
 
 test("scouting-rapport slukket: uscoutet rytter er dagens skjulte svar uden opslag", async () => {

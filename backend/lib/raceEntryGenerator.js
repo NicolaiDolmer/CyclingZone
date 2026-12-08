@@ -33,6 +33,7 @@ import { captureException } from "./sentry.js";
 import { invalidateNamespace } from "./responseCache.js"; // #6680
 import { loadOptedOutKeys, optOutKey } from "./youthRaceOptOut.ts";
 import { loadTrainNowLockedRidersByDate, lockedRidersOnDates, raceStageDates } from "./trainNowLock.js"; // #6006/#6139
+import { loadSettledRidersByDate, settledRidersOnDates } from "./raceSettledDate9231.js"; // #9231
 import { indexGeneratorBindings, generatorBindingLocks } from "./raceEntryGeneratorBindings.ts";
 
 /**
@@ -442,7 +443,7 @@ export async function runRaceEntryGenerator({
   // #5645 (Y4): `squad` med — løbets trup afgør hvilken pulje og hvilke ryttere der
   // gælder (se poolKeyFor/ridersFor nedenfor). Manglende felt = senior.
   const { data: races, error: raceErr } = await supabase
-    .from("races").select("id, name, race_class, league_division_id, stages_completed, squad").eq("season_id", seasonId);
+    .from("races").select("id, name, race_class, league_division_id, stages_completed, squad, status").eq("season_id", seasonId);
   if (raceErr) throw new Error(`races: ${raceErr.message}`);
   if (!races || !races.length) return { dryRun, races: 0, teams: 0, teams_written: 0, generated: 0, skipped: 0, inserted: 0, mode };
   const raceIds = races.map((r) => r.id);
@@ -501,6 +502,19 @@ export async function runRaceEntryGenerator({
   });
   const trainNowLockedByRace = new Map([...raceDatesByRace].map(([raceId, dates]) =>
     [raceId, lockedRidersOnDates(trainNowLockedByDate, dates)]));
+  // #9231 (dirigent 6/12): en rytter afregnet paa en af loebets datoer har faaet sin dag gjort
+  // op uden loebet og kan aldrig udtages til det. Kun datoer til og med i dag kan vaere afregnet,
+  // og kun loeb, sweepen kan fylde (ikke startet og ikke afsluttet; en aflysning er ogsaa completed), skal laese dem.
+  // Normalt er der ingen: et kommende loeb har datoer efter i dag. Dagens dato kan derimod
+  // afregnes samme dag (typisk om aftenen, naar dagens loeb er lukket; fristen er kl. 02 dagen
+  // efter), saa et loeb med etape i dag kan ramme reglen. Ellers kun et forsinket loeb.
+  const fillableDates = [...raceDatesByRace].filter(([raceId]) => {
+    const race = raceById.get(raceId);
+    return race && !startedRaceIds.has(raceId) && race.status !== "completed";
+  }).flatMap(([, dates]) => dates);
+  const settledByDate = await loadSettledRidersByDate({ supabase, dates: fillableDates, today: todayStr });
+  const excludedByRace = new Map([...raceDatesByRace].map(([raceId, dates]) => [raceId,
+    new Set([...(trainNowLockedByRace.get(raceId) ?? []), ...settledRidersOnDates(settledByDate, dates)])]));
   // Holdenes nuvaerende raekker i de loeb hvor nogen traenede (kun dem; normalt ingen).
   const trainNowUnitRiders = new Map(); // "race|team" → [rider_id]
   const trainNowRaceIds = [...trainNowLockedByRace].filter(([, ids]) => ids.size).map(([raceId]) => raceId);
@@ -1018,7 +1032,7 @@ export async function runRaceEntryGenerator({
           sizeRule: { min: Math.max(0, sizeRule.min - manualRiders.length), max: sizeRule.max - manualRiders.length },
           floor: Math.max(0, MIN_RACE_ENTRIES - manualRiders.length), // #7339: manuelle ryttere tæller mod gulvet
           manualRiderIds: manualRiders, // #7339 (12/11): løbets egne manuelle ryttere er ikke overlap
-          excludedRiderIds: trainNowLockedByRace.get(race.id), // #6139
+          excludedRiderIds: excludedByRace.get(race.id), // #6139 + #9231
         });
       }
       lockedWindows.push(...generatorBindingLocks({
@@ -1162,8 +1176,10 @@ export async function runRaceEntryGenerator({
     // stale-delete har fjernet den.
     if (toInsert.length) {
       // #5246: tolerant hvis auto_filled_source ikke findes endnu (deploy-vinduet).
-      const { error: insErr } = await writeRaceEntriesWithSource({
+      // #9231 fund 3: dropRejectedRiders — en rytter afregnet efter sweepens laesning tages ud.
+      const { error: insErr, writtenRows } = await writeRaceEntriesWithSource({
         supabase, rows: toInsert, upsertOptions: { onConflict: "race_id,rider_id", ignoreDuplicates: true },
+        dropRejectedRiders: true,
       });
       if (insErr) {
         // #3420: DB-backstoppet (no_rider_double_booking) er den sidste linje hvis
@@ -1180,7 +1196,7 @@ export async function runRaceEntryGenerator({
         }
         throw new Error(`race_entries upsert: ${insErr.message}`);
       }
-      unitInserted += toInsert.length;
+      unitInserted += writtenRows.length;
     }
     if (toDelete.length) {
       const { error: delErr } = await supabase
@@ -1344,7 +1360,7 @@ export async function runRaceEntryGenerator({
       race_id: raceId, window, stages: stagesByRace.get(raceId) || [], sizeRule: adjSizeRule,
       floor: Math.max(0, MIN_RACE_ENTRIES - manualRiders.length), // #7339 B: manuelle ryttere tæller mod gulvet
       manualRiderIds: manualRiders, // #7339 (12/11): løbets egne manuelle ryttere er ikke overlap
-      excludedRiderIds: trainNowLockedByRace.get(raceId), // #6139
+      excludedRiderIds: excludedByRace.get(raceId), // #6139 + #9231
     }];
     const assignment = assignTeamAcrossRaces({
       riders: ridersFor(teamId, raceSquadOf(race)), races: teamRaces, lockedWindows,

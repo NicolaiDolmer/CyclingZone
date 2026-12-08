@@ -223,7 +223,7 @@ export function waitedLongEnough(now = new Date()) {
  * risikerer hoejst at vente til MAX_WAIT_HOUR).
  *
  * @param {Array<{race_id: string, stage_number: number, game_day: number}>} stageRows
- * @param {Map<string, {stages_completed?: number, finalize_state?: unknown}>} raceById
+ * @param {Map<string, {stages_completed?: number, finalize_state?: unknown, cancelled_at?: string|null}>} raceById
  * @returns {Array<{race_id: string, stage_number: number, reason: string}>}
  */
 export function pendingStagesFor(stageRows, raceById) {
@@ -234,6 +234,9 @@ export function pendingStagesFor(stageRows, raceById) {
       pending.push({ race_id: row.race_id, stage_number: row.stage_number, reason: "race_missing" });
       continue;
     }
+    // #9205: et aflyst loeb (cancelled_at) koeres aldrig; dets etaper er lukkede, selv om
+    // stages_completed bliver 0. Ellers ventede dagslukningen til MAX_WAIT_HOUR med alarm.
+    if (race.cancelled_at) continue;
     const completed = Number(race.stages_completed ?? 0);
     if (!Number.isFinite(completed) || completed < Number(row.stage_number)) {
       pending.push({ race_id: row.race_id, stage_number: row.stage_number, reason: "stage_not_run" });
@@ -516,6 +519,28 @@ export function buildSweepPlan({
 }
 
 /**
+ * I/O: saesonens loeb til dagslukningen. #9205: cancelled_at med, saa et aflyst loeb ikke
+ * holder dagen aaben. Foer migrationen findes kolonnen ikke: hent uden (intet er aflyst endnu),
+ * samme fallback som trainingDateReadiness.loadTrainingDateRaces.
+ */
+const DAY_CLOSE_RACE_COLUMNS = "id, league_division_id, stages_completed, finalize_state";
+export function isMissingCancelledAtColumn(error) {
+  if (error?.code !== "42703" && error?.code !== "PGRST204") return false;
+  return String(error?.message ?? "").includes("cancelled_at");
+}
+export async function loadDayCloseRaces(supabase, seasonId, divisionId = null) {
+  const build = (columns) => {
+    let q = supabase.from("races").select(columns).eq("season_id", seasonId);
+    if (divisionId) q = q.eq("league_division_id", divisionId);
+    return q;
+  };
+  // schema-columns-ok: finalize_state (#4147) og cancelled_at (database/2026-12-05-9205-race-cancelled-no-field.sql, applied post-merge).
+  const res = await build(`${DAY_CLOSE_RACE_COLUMNS}, cancelled_at`);
+  if (res?.error && isMissingCancelledAtColumn(res.error)) return build(DAY_CLOSE_RACE_COLUMNS);
+  return res;
+}
+
+/**
  * Slaa dagens LUKKE-TILSTAND op — den betingelse BAADE sweepen og den frivillige
  * knap "Koer dagens traening nu" haenger paa (ejer 15/9, beslutning 3: "samme
  * betingelse som sweepen"). Een sandhed, to forbrugere.
@@ -542,13 +567,7 @@ export async function resolveDayCloseStatus({
   const empty = { closed: false, reason: "unknown", gameDays: [], pending: 0 };
   if (!supabase?.from || !seasonId) return { ...empty, reason: "bad_args" };
   try {
-    let racesQuery = supabase
-      .from("races")
-      // schema-columns-ok: finalize_state tilfoejes af database/2026-08-23-4147-*.sql
-      .select("id, league_division_id, stages_completed, finalize_state")
-      .eq("season_id", seasonId);
-    if (divisionId) racesQuery = racesQuery.eq("league_division_id", divisionId);
-    const { data: races, error: racesError } = await racesQuery;
+    const { data: races, error: racesError } = await loadDayCloseRaces(supabase, seasonId, divisionId);
     if (racesError) return { ...empty, reason: "races_error" };
     const raceRows = races ?? [];
     if (!raceRows.length) return { closed: true, reason: "no_races", gameDays: [], pending: 0 };
@@ -769,11 +788,7 @@ async function runTrainingDayCloseSweepGuarded({
     }
 
     // ── Dagens loeb + etaper ──────────────────────────────────────────────────
-    // schema-columns-ok: finalize_state tilfoejes af database/2026-08-23-4147-*.sql
-    const { data: races, error: racesError } = await supabase
-      .from("races")
-      .select("id, league_division_id, stages_completed, finalize_state")
-      .eq("season_id", season.id);
+    const { data: races, error: racesError } = await loadDayCloseRaces(supabase, season.id);
     if (racesError) throw new Error(`races: ${racesError.message}`);
     const raceRows = races ?? [];
     if (!raceRows.length) return { ran: false, skipped: "no_races", tickDate };

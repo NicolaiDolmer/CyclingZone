@@ -72,12 +72,12 @@ export function weekGameDaysByDate({ dates, stagesByDate, divisionId, basePrior 
 /**
  * PUR: felterne for én dato. Ingen træthed (K-7).
  *   raceSlots: felter med en etape, rytteren er udtaget til.
- *   restSlots: felter hvor rytteren er bundet uden etape (GT-hviledag): hvile, ikke træning.
- * Et felt i ingen af dem er planens pas.
+ *   restSlots: felter hvor rytteren er skadet (isInjuredOnRaceDay, skadens kendte slut-løbsdag).
+ * Et felt i ingen af dem er planens pas. #9204: bundet uden etape (GT-hviledag, en dato uden
+ * etape i et udstrakt ungdomsløb) er planens pas, som i motoren.
  */
-//   Skadet på løbsdagen (isInjuredOnRaceDay, skadens kendte slut-løbsdag) er også hvile.
-// Forrang som dagens forecastSlotActivity: etape > skade > bundet hvile > planens pas.
-export function weekDateRiderFields({ gameDays, riderIds, plannedStages, boundRiderIdsByGameDay, injuredOn = () => false }) {
+// Forrang som dagens forecastSlotActivity: etape > skade > planens pas.
+export function weekDateRiderFields({ gameDays, riderIds, plannedStages, injuredOn = () => false }) {
   const out = {};
   const days = new Set(gameDays.map(Number));
   for (const id of riderIds) {
@@ -88,7 +88,6 @@ export function weekDateRiderFields({ gameDays, riderIds, plannedStages, boundRi
       const slot = programSlotForRaceDay(day, gameDays);
       if (stageDays.has(Number(day))) raceSlots.push(slot);
       else if (injuredOn(id, Number(day))) restSlots.push(slot);
-      else if (stageDays.size === 0 && boundRiderIdsByGameDay.get(Number(day))?.has(id)) restSlots.push(slot);
     }
     out[id] = { raceSlots, restSlots };
   }
@@ -268,7 +267,7 @@ export async function loadTeamWeekForecast({ supabase, team, seasonId, now = new
     ])
     : [[], new Map()];
   // Profilerne bruges ikke uden træthed (K-7); en tom liste giver samme bindinger.
-  const { plannedStages, boundRiderIdsByGameDay } = forecastBindingsFromEntryDays({ entryDays, schedule, profiles: [], exits });
+  const { plannedStages } = forecastBindingsFromEntryDays({ entryDays, schedule, profiles: [], exits });
 
   // A known non-starter must not come back through the fallback to race_entries.
   const raceIdByEntry = new Map(boundEntryDays.map((row) => [`${row.rider_id}:${row.game_day}`, row.race_id]));
@@ -308,7 +307,7 @@ export async function loadTeamWeekForecast({ supabase, team, seasonId, now = new
     const gameDays = gameDaysByDate.get(date);
     if (!gameDays) return { date, weekday, available: false, races: dateRaces, riders: {} };
     const riderFields = weekDateRiderFields({
-      gameDays, riderIds, plannedStages, boundRiderIdsByGameDay,
+      gameDays, riderIds, plannedStages,
       injuredOn: (id, gameDay) => isInjuredOnRaceDay({ condition: conditionByRider.get(id), seasonId, gameDay, tickDate: date }),
     });
     for (const [id, rotation] of rotations) {

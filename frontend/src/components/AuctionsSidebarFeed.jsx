@@ -6,6 +6,7 @@
 import { useTranslation } from "react-i18next";
 import { formatNumber } from "../lib/intl";
 import { EmptyState, InboxIcon } from "./ui";
+import { logEvent } from "../lib/logEvent";
 
 // #3401: teamNamesById er en best-effort snapshot af AuctionsPage's egen
 // teamNameCacheRef (ingen ekstra fetch herfra). Bruges KUN til at berige et
@@ -56,7 +57,9 @@ export default function AuctionsSidebarFeed({ events, auctionsById, myTeamId, no
               const isClosed = !auction;
               const counterName = !isMine && isClosed ? teamNamesById[e.team_id] : null;
               return (
-                <li key={e.id || `${e.auction_id}-${e.ts}`} className="px-4 py-2.5">
+                // Ejer 4/12 (#9147): måling af om spillere prøver at bruge
+                // feedets punkter. Punkterne er (endnu) ikke links; kun eget/andet bud logges.
+                <li key={e.id || `${e.auction_id}-${e.ts}`} className="px-4 py-2.5" onClick={() => logEvent("auctions_feed_item_clicked", { own: isMine })}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <p className="text-cz-1 text-xs font-medium truncate">{riderName}</p>

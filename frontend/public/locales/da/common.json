@@ -54,6 +54,8 @@
   "sidebar": {
     "searchLabel": "Søg ryttere og hold",
     "searchSubmit": "Søg",
+    "searchOpen": "Åbn søgning",
+    "searchClose": "Luk søgning",
     "searchEmpty": "Ingen ryttere eller hold fundet.",
     "searchError": "Søgning utilgængelig.",
     "searchFound": "{count} resultater",
@@ -116,6 +118,7 @@
   },
   "riderMenu": {
     "label": "Handlinger for {name}",
+    "newTab": "Åbn i ny fane",
     "profile": "Åbn profil",
     "compare": "Sammenlign med mine ryttere",
     "results": "Resultater denne sæson",
@@ -159,6 +162,7 @@
   },
   "a11y": {
     "openMenu": "Åbn menu",
+    "navGroupHasNews": "Nyt i denne gruppe",
     "openNotifications": "Indbakke",
     "removeFromComparison": "Fjern fra sammenligning",
     "saveNote": "Gem note",
@@ -177,6 +181,7 @@
     "parsedPreview": "= {amount} CZ$"
   },
   "table": {
+    "sortable": "Kan sorteres",
     "fullTable": "Fuld tabel",
     "columnsLabel": "Vælg kolonner",
     "moreRight": "Flere kolonner til højre",
@@ -185,7 +190,8 @@
       "closeSearch": "Luk søgning",
       "columns": "Kolonner",
       "close": "Luk",
-      "swapHint": "Tryk på en kolonne for at tilføje den. Den, du valgte først, falder ud."
+      "swapHint": "Tryk på en kolonne for at tilføje den. Den, du valgte først, falder ud.",
+      "savedFilters": "Gemte filtre"
     }
   },
   "expectedDivision": {
@@ -194,8 +200,8 @@
   },
   "networkError": "Kan ikke nå serveren lige nu. Tjek din forbindelse og prøv igen.",
   "push": {
-    "title": "Push-notifikationer",
-    "subtitle": "Jeg giver kun besked, når det betyder noget. Aldrig mellem 22 og 08, og højst 6 om dagen.",
+    "title": "Notifikationer",
+    "subtitle": "Hvad jeg sender, og hvor. Indbakken får altid det hele. Højst 6 push om dagen.",
     "enable": "Slå push til",
     "disable": "Slå fra på denne enhed",
     "statusOn": "Slået til på denne enhed",
@@ -203,13 +209,35 @@
     "iosInstall": "På iPhone og iPad virker push, når Cycling Zone ligger på din hjemmeskærm: tryk Del, og vælg Føj til hjemmeskærm.",
     "unsupported": "Denne browser kan ikke modtage push-notifikationer.",
     "error": "Det lykkedes ikke. Prøv igen.",
-    "categoriesHeading": "Hvad jeg sender",
     "category": {
-      "auctions": { "label": "Auktioner, sidste minut", "desc": "Overbudt lige før slut, og vundet." },
-      "races": { "label": "Løb", "desc": "Ét resumé pr. løbsdag." },
-      "transfers": { "label": "Transfertilbud", "desc": "Et tilbud venter på dit svar." },
-      "deadlines": { "label": "Hold og frister", "desc": "Frister der koster, hvis du misser dem." },
-      "academy": { "label": "Akademi og træning", "desc": "Kun i morgenresuméet." }
+      "auctions": {
+        "label": "Auktioner, sidste minut",
+        "desc": "Overbudt lige før slut, og vundet."
+      },
+      "watchlist": {
+        "label": "Ønskelisteryttere på auktion",
+        "desc": "En rytter på din ønskeliste kommer på auktion."
+      },
+      "transfers": {
+        "label": "Transfertilbud og svar",
+        "desc": "Et tilbud venter, eller nogen har svaret på dit."
+      },
+      "deadlines": {
+        "label": "Hold og frister",
+        "desc": "Frister der koster, hvis du misser dem."
+      },
+      "races": {
+        "label": "Løb",
+        "desc": "Ét resumé pr. løbsdag."
+      },
+      "academy": {
+        "label": "Akademi og træning",
+        "desc": "Kun i morgenresuméet."
+      },
+      "board": {
+        "label": "Bestyrelsen",
+        "desc": "Bestyrelsen reagerer på resultater eller økonomi."
+      }
     },
     "offer": {
       "regionAriaLabel": "Push-notifikationer",
@@ -217,6 +245,27 @@
       "accept": "Ja tak",
       "later": "Ikke nu",
       "done": "Klaret. Du kan altid ændre det under Profil, Notifikationer."
+    },
+    "inboxCard": {
+      "title": "Få besked, når du bliver overbudt",
+      "body": "Jeg sender en push, hvis nogen overbyder dig i en auktions sidste minut eller sender dig et transfertilbud. Som standard intet mellem 22 og 08."
+    },
+    "colTopic": "Emne",
+    "colPush": "Push",
+    "colEmail": "Mail",
+    "sendTest": "Send en test",
+    "testSent": "Sendt. Den kommer frem på denne enhed om et øjeblik.",
+    "testNoDevice": "Ingen enhed har push slået til endnu.",
+    "quietHours": "Stille timer",
+    "quietHoursRange": "22:00 til 08:00",
+    "quietHoursHint": "Ingen push i det tidsrum. Det, der venter, kommer i morgenresuméet.",
+    "new": "Ny",
+    "email": {
+      "summary": "Resultater efter 3 dage væk",
+      "news": "Nyt fra Cycling Zone"
+    },
+    "emailDesc": {
+      "summary": "Højst én om ugen, og kun når dit hold har kørt."
     }
   },
   "teamSetup": {

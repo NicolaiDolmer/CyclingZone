@@ -16,6 +16,8 @@ type AuctionRow = Database["public"]["Tables"]["auctions"]["Row"];
 type TeamName = Pick<Database["public"]["Tables"]["teams"]["Row"], "id" | "name">;
 export type AuctionView = Pick<AuctionRow, "rider_id" | "id" | "current_price" | "min_increment" | "calculated_end" | "status" | "is_guaranteed_sale" | "is_flash" | "is_youth" | "seller_team_id" | "current_bidder_id"> & {
   rider: DataRecord | null; seller: TeamName | null; current_bidder: TeamName | null;
+  // #9158: which squad this lead holds a seat in (set by the reservation trigger).
+  reservation_squad?: string | null;
   myHighestBid?: number | null; myProxyMax?: number | null;
 };
 export type BidRow = Pick<Database["public"]["Tables"]["auction_bids"]["Row"], "id" | "auction_id" | "team_id" | "amount" | "bid_time">;
@@ -46,7 +48,7 @@ export function useAuctionData() {
       const teamId = scope.teamId!;
       const [auctions, bids, riderCount, proxies, counts, watchlist] = await Promise.all([
         supabase.from("auctions").select(`id, rider_id, current_price, min_increment, calculated_end, status, is_guaranteed_sale, is_flash, is_youth,
-          seller_team_id, current_bidder_id,
+          seller_team_id, current_bidder_id, reservation_squad,
           rider:rider_id(id, firstname, lastname, market_value, is_u25, team_id, birthdate, nationality_code,
             prize_earnings_bonus, salary, current_production_value, primary_type, secondary_type, contract_length, contract_end_season, popularity, reputation, ${ABILITY_SELECT}),
           seller:seller_team_id(id, name), current_bidder:current_bidder_id(id, name)`)

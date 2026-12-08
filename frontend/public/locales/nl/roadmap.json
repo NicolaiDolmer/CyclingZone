@@ -1,4 +1,42 @@
 {
+  "contributions": {
+    "title": "Ranglijst voor bijdragen",
+    "manager": "Manager",
+    "period": "Periode",
+    "season": "Dit seizoen",
+    "all": "Alle seizoenen",
+    "sort": "Sorteren op",
+    "highest": "Hoogste eerst",
+    "lowest": "Laagste eerst",
+    "rated": "Beoordeelde ideeën",
+    "shipped": "Uitgebrachte ideeën beoordeeld",
+    "strong": "Uitgebrachte ideeën gesteund",
+    "authored": "Eigen ideeën uitgebracht",
+    "how": "Hoe bijdragen meetellen",
+    "loading": "Bijdragen laden…",
+    "empty": "Geen geverifieerde bijdragen in deze periode.",
+    "error": "De bijdragen konden niet worden geladen.",
+    "retry": "Opnieuw proberen",
+    "history": "Eerdere bijdragen worden alleen getoond als er controleerbaar bewijs is.",
+    "explain": {
+      "rated": "Een idee telt in het seizoen van de eerste geverifieerde beoordeling van 1 tot 6. Wijzigingen tellen nooit dubbel. ‘Weet ik niet’ en scores voor belang tellen niet mee.",
+      "shipped": "Een idee telt in het seizoen waarin het uitkomt als de manager vóór die tijd een geverifieerde beoordeling van 1 tot 6 gaf.",
+      "strong": "Een idee telt in het seizoen waarin het uitkomt als de laatste geverifieerde beoordeling vóór de uitgave een 5 of 6 was. Latere wijzigingen tellen niet mee.",
+      "authored": "Een geaccepteerd voorstel telt voor de oorspronkelijke indiener zodra het idee uitkomt. Een idee volgen of een duplicaat indienen levert niets op."
+    },
+    "feedback": {
+      "privateTitle": "Je feedback",
+      "publicTitle": "Feedback van de community",
+      "guest": "Log in om je eigen beoordeling te zien.",
+      "error": "Je beoordeling kon niet worden geladen.",
+      "loading": "Je beoordeling laden…",
+      "unspecified": "Dit idee is afgewezen na reacties van de community.",
+      "mixed": "De community was verdeeld over dit idee. Het idee is afgewezen.",
+      "low-support": "De community steunde dit idee beperkt. Het idee is afgewezen.",
+      "ownScore": "Je gaf dit idee een {score} op 6.",
+      "noScore": "Je hebt geen geverifieerde cijferbeoordeling voor dit idee."
+    }
+  },
   "meta": {
     "title": "Roadmap · Cycling Zone",
     "description": "Wat er in Cycling Zone wordt gebouwd, waarop spelers kunnen stemmen, wat er in beta zit en welke problemen worden opgelost."
@@ -38,7 +76,8 @@
     "beta": "Beta",
     "vote": "Stemmen",
     "issues": "Bekende problemen",
-    "done": "Klaar"
+    "done": "Klaar",
+    "ideas": "Ideeën"
   },
   "voting": {
     "idea": "Goed idee?",
@@ -91,7 +130,8 @@
     "areaLabel": "Gebied",
     "all": "Alle",
     "unrated": "{unrated} van {total} wachten op je antwoord",
-    "forum": "Heb je een eigen idee? Plaats het op het forum"
+    "forum": "Heb je een eigen idee? Plaats het op het forum",
+    "suggestIdea": "Heb je zelf een idee? Stel het voor onder Ideeën"
   },
   "issues": {
     "areaLabel": "Gebied",
@@ -203,5 +243,56 @@
     "other": {
       "title": "Overig"
     }
+  },
+  "playerIdeas": {
+    "heading": "Jouw ideeën voor het spel",
+    "intro": "Stel iets voor wat je graag in Cycling Zone wilt zien. Ik lees elk idee privé voordat het naar een openbare stemming kan.",
+    "suggest": "Een idee voorstellen",
+    "closeForm": "Formulier sluiten",
+    "checkSaved": "Opgeslagen inzending controleren",
+    "previewHeading": "Voorbeeld van de openbare kaart",
+    "titleLabel": "Titel in het Engels",
+    "explanationLabel": "Korte uitleg in het Engels",
+    "englishNote": "Schrijf je idee in het Engels, zodat elke manager het kan lezen en erop kan stemmen.",
+    "categoryLabel": "Categorie",
+    "chooseCategory": "Kies een categorie",
+    "similarHeading": "Vergelijkbare openbare ideeën",
+    "similarHint": "Dekt een van deze je idee? Volg die dan.",
+    "showName": "Mijn openbare managernaam tonen ({name})",
+    "showNameNoHandle": "Mijn openbare managernaam tonen",
+    "edit": "Bewerken",
+    "previewIdea": "Idee bekijken",
+    "submit": "Insturen voor beoordeling",
+    "mineHeading": "Mijn ideeën",
+    "mineHint": "Ideeën die op beoordeling wachten, zien alleen jij en ik. Zodra ik er een openzet voor stemmen, kan iedereen hem zien.",
+    "mineEmpty": "Je hebt nog geen idee voorgesteld.",
+    "followingHeading": "Ideeën die je volgt",
+    "followedFallback": "Een idee dat je eerder volgde",
+    "follow": "Volgen",
+    "unfollow": "Niet meer volgen",
+    "saveFailed": "Opslaan mislukt. Probeer het opnieuw.",
+    "nameHidden": "Je managernaam is verborgen",
+    "nameShown": "Getoond met je managernaam: {name}",
+    "nameShownPending": "Getoond met je managernaam",
+    "issueDate": "Issue #{issue} · {date}",
+    "approveRevision": "Deze herziening goedkeuren (versie {version})",
+    "received": "Idee ontvangen. Ik lees het snel.",
+    "alreadyReceived": "Ik heb “{title}” al.",
+    "notFound": "Ik vond geen opgeslagen idee voor deze inzending. Controleer je tekst en naamkeuze en stuur het opnieuw.",
+    "checkFailed": "Kon deze inzending niet controleren. Probeer het opnieuw.",
+    "submitFailed": "Kon je idee niet bevestigen. Controleer wat is opgeslagen voordat je bewerkt of het opnieuw probeert.",
+    "revisionApproved": "Herziening goedgekeurd.",
+    "approveFailed": "Kon deze herziening niet goedkeuren. Bekijk de huidige versie en probeer het opnieuw.",
+    "cardLabel": "Idee van een speler",
+    "cardBy": "Idee van {name}",
+    "writtenInEnglish": "In het Engels geschreven",
+    "statusReceived": "Ontvangen",
+    "statusNeedsApproval": "Wacht op jouw akkoord",
+    "statusVoting": "Open voor stemming",
+    "statusPlanned": "Gepland",
+    "statusLive": "Live",
+    "statusDuplicate": "Staat al op de roadmap",
+    "statusNotSelected": "Niet gekozen",
+    "statusArchived": "Gearchiveerd"
   }
 }

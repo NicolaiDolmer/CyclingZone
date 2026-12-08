@@ -41,9 +41,12 @@ for (const { marker, writer } of ROUTES) {
     assert.doesNotMatch(body, /auto_filled_source:\s*["']late_fill["']/);
   });
 
-  test(`${marker}: race_entries skrives via writeRaceEntriesWithSource (deploy-vinduet), ikke en raa insert`, () => {
+  // #9231 (Codex P1 paa #9247): erstatningen er atomisk via replaceTeamRaceEntries, som selv
+  // falder tilbage til writeRaceEntriesWithSource i deploy-vinduet (testet i raceEntryAutoFillSource.test.js).
+  test(`${marker}: race_entries erstattes via replaceTeamRaceEntries (atomisk), ikke en raa delete+insert`, () => {
     const body = writer(routeBody(marker));
-    assert.match(body, /writeRaceEntriesWithSource\(\{\s*supabase,\s*rows\s*\}\)/);
+    assert.match(body, /replaceTeamRaceEntries\(\{\s*supabase,\s*teamId[^}]*rows\s*\}\)/);
+    assert.doesNotMatch(body, /from\("race_entries"\)\.delete\(\)\.eq\("race_id", race\.id\)/);
     assert.doesNotMatch(body, /from\("race_entries"\)\.insert\(/);
     assert.doesNotMatch(routeBody(marker), /from\("race_entries"\)\.insert\(/);
   });
@@ -56,6 +59,6 @@ test("regenerate-routen skriver via writeRegeneratedLineups (#5789)", () => {
 test("api.js importerer kilderne og helperen fra raceEntryAutoFillSource.js", () => {
   assert.match(
     apiSource,
-    /import \{ AUTO_FILL_SOURCES, writeRaceEntriesWithSource \} from "\.\.\/lib\/raceEntryAutoFillSource\.js";/,
+    /import \{ AUTO_FILL_SOURCES, replaceTeamRaceEntries(, [A-Za-z_, ]+)? \} from "\.\.\/lib\/raceEntryAutoFillSource\.js";/,
   );
 });

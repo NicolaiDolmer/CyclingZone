@@ -17,6 +17,8 @@ const PATH = "/api/training/train-now";
 export const TRAIN_NOW_RUNNING_POLL_MS = 10_000;
 export const TRAIN_NOW_RUNNING_MAX_MS = 15 * 60_000;
 export const TRAIN_NOW_STATUS_TIMEOUT_MS = 8_000;
+// #9156: the longest the training page waits for the first check before it shows anyway.
+export const TRAIN_NOW_FIRST_CHECK_WAIT_MS = 1_500;
 // #7982: after a dropped-but-landed press, refresh the page again at these delays,
 // so form, fatigue and the receipt catch up once the server's training finishes.
 export const TRAIN_NOW_DROP_FOLLOW_UP_MS = [15_000, 45_000] as const;
@@ -69,7 +71,17 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
     return next;
   }, [now]);
 
-  useEffect(() => { load(); }, [load]);
+  // #9156: the page waits for this first check before it shows, because the gold
+  // button and the note above the tabs depend on it; a check that lands later
+  // pushed the tabs and the table down. Capped, so a slow check never holds the page.
+  const [checked, setChecked] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const reveal = () => { if (live) setChecked(true); };
+    const cap = setTimeout(reveal, TRAIN_NOW_FIRST_CHECK_WAIT_MS);
+    load().catch(() => null).finally(() => { clearTimeout(cap); reveal(); });
+    return () => { live = false; clearTimeout(cap); };
+  }, [load]);
 
   // #6839: poll until the date is settled, then refresh the page once. The ceiling
   // is a timer of its own, so a status call that never answers cannot keep the
@@ -225,5 +237,5 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
     }
   }, [load, onSettled, now]);
 
-  return { status, result, error, pressing, running, press, reload: load };
+  return { status, checked, result, error, pressing, running, press, reload: load };
 }

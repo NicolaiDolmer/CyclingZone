@@ -26,7 +26,7 @@ import SortableTh from "../ui/SortableTh.jsx";
 import { taskCostKey, taskCostWord, teamPlanRouteFromProfile } from "./tacticsReady7864.ts";
 import CostWord from "./CostWord.tsx";
 import { useV6TacticsResultsHidden } from "./v6/v6TacticsSpoiler.ts"; // #8388
-import { Button, CheckIcon, ChevronRightIcon, InfoIcon, LockIcon, MessageIcon, MinusIcon, PlusIcon, Select, XIcon } from "../ui/index.js";
+import { AlertTriangleIcon, Button, CheckIcon, ChevronRightIcon, InfoIcon, LockIcon, MessageIcon, MinusIcon, PlusIcon, Select, XIcon } from "../ui/index.js";
 import {
   clearRiderPlan,
   fallbackOrderKeys,
@@ -35,6 +35,7 @@ import {
   planRole,
   planWithoutJerseyHunt,
   removeLeg,
+  rideInWarning,
   setLegTask,
   setLegTrigger,
   setRiderPlan,
@@ -510,6 +511,13 @@ export default function StagePlanBoard({
           <PlanChain t={t} legs={legs} route={route} compact={compact} showCost={ready7864} />
           {orderRiderById.get(rider.rider_id)?.hunt_off === true && <p className="mt-1 text-3xs text-cz-warning">{t("stagePlan.huntOffNote")}</p>}
           {!fits && <p className="mt-1 text-3xs text-cz-warning">{t("stagePlan.noFit")}</p>}
+          {/* #8458: én linje, ingen blokering; kun spillerens egen plan, ikke "når han er sat". */}
+          {!stageLocked && rideInWarning(legs, roleFor(rider)) && (
+            <p data-tactics-warning className="mt-1 flex items-start gap-1.5 text-xs text-cz-2">
+              <AlertTriangleIcon size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
+              <span>{t("stagePlan.rideInCaptainWarning")}</span>
+            </p>
+          )}
           {fits && stagePlanSwitchNotes(legs, route, features).map((note) => stagePlanSwitchNoteText(note)).map(({ key, params }) => (
             <p key={`${key}:${Object.values(params).join(":")}`} className="mt-1 text-3xs text-cz-warning">{t(key, params)}</p>
           ))}

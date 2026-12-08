@@ -9,8 +9,7 @@ import { resolveLegacyFinanceMessage } from "../lib/legacyFinanceMessage";
 import I18nReadyGate from "../components/I18nReadyGate.jsx";
 import FinanceForecastCard from "../components/FinanceForecastCard";
 import SeasonFinanceReportPanel from "../components/SeasonFinanceReportPanel";
-import SponsorContractPanel from "../components/SponsorContractPanel";
-import SponsorIncomeBreakdown from "../components/SponsorIncomeBreakdown";
+import SponsorFinanceSummary from "../components/SponsorFinanceSummary.tsx";
 import OnboardingTour from "../components/OnboardingTour";
 import { LoanConfirmModal } from "../components/LoanConfirmModal";
 import { startTour } from "../lib/onboardingTour";
@@ -100,7 +99,10 @@ export default function FinancePage() {
   // #986: faner (Overblik/Lån/Historik) synkroniseret til ?tab= så dyb-links
   // og repointede sæsonrapport-knapper lander rigtigt.
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = FINANCE_TABS.includes(searchParams.get("tab")) ? searchParams.get("tab") : "overview";
+  // #7928 (F19): `?tab=sponsor` (ental) er en naturlig stavefejl i links og
+  // åbnede overblikket i stedet for Sponsor-fanen.
+  const rawTab = searchParams.get("tab") === "sponsor" ? "sponsors" : searchParams.get("tab");
+  const activeTab = FINANCE_TABS.includes(rawTab) ? rawTab : "overview";
   const setTab = (tab) =>
     setSearchParams((prev) => {
       const p = new URLSearchParams(prev);
@@ -958,14 +960,9 @@ export default function FinancePage() {
 
         {/* ───────────────────────────── Sponsor ───────────────────────────── */}
         <TabPanel value="sponsors">
-          {/* "Sponsor income" (ejer-godkendt mockup 4/8) — HVORFOR holdet får
-              sponsorpenge (udfoldelig gruppering). Placeret over kontrakt-detaljerne så den mest
-              spillerrelevante information (hvad har jeg faktisk fået, og hvorfor)
-              møder øjet først; vilkårene (SponsorContractPanel) følger under. */}
-          <div className="mb-4">
-            <SponsorIncomeBreakdown />
-          </div>
-          <SponsorContractPanel />
+          {/* #7928 F13 (ejer 4/12): Sponsorer er det fulde sted. Her står kun
+              summen, garantien og etaperne + et link dertil. */}
+          <SponsorFinanceSummary />
         </TabPanel>
 
         {/* ───────────────────────────── Historik ───────────────────────────── */}

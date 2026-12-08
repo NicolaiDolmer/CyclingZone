@@ -3,38 +3,16 @@
   "clubFull": "Votre club n’a plus de place libre.",
   "title": "Académie",
   "subtitle": "Signe de jeunes talents pour tes équipes U23 et juniors, et suis ce que te rapporte le travail avec les jeunes.",
-  "slotsU23": "U23 {used}/{max}",
-  "slotsJunior": "Juniors {used}/{max}",
   "balance": "Solde : {amount} CZ$",
   "disabledTitle": "Suis l'académie sur la feuille de route",
   "disabledNote": "L'académie n'est pas encore ouverte sur ton compte.",
   "disabledAction": "Voir la feuille de route",
   "graduationHeading": "Coureurs en fin de formation",
-  "intakeHeading": "Candidats du recrutement",
   "emptyIntake": "Aucun candidat pour l'instant. De nouveaux candidats arrivent chaque dimanche.",
   "emptyAction": "Aller aux enchères",
   "emptyIntakeTitle": "Trouve un jeune coureur dans les enchères",
   "squadLinks": {
-    "title": "Tes équipes de jeunes",
-    "description": "Chaque talent que tu signes rejoint ton équipe U23 ou ton équipe juniors. C'est là que tu les vois et les gères.",
-    "u23": "Équipe U23",
-    "junior": "Équipe juniors",
-    "count": "{used}/{max}",
-    "full": "Complète"
-  },
-  "landsOnU23": "Ton équipe juniors est complète, donc il rejoint ton équipe U23.",
-  "youthSquads": {
-    "title": "Effectifs de jeunes",
-    "roadmap": "Feuille de route",
-    "comingSoon": "Bientôt",
-    "junior": {
-      "title": "Équipe juniors",
-      "description": "Coureurs de 18 ans ou moins. Courses et classements à part."
-    },
-    "u23": {
-      "title": "Équipe U23",
-      "description": "Coureurs de 22 ans ou moins. Courses, divisions et promotion à part."
-    }
+    "count": "{used}/{max}"
   },
   "seriousBadge": "Jeune talent sérieux",
   "potential": "Potentiel",
@@ -76,6 +54,9 @@
     "narrow": "Lecture plus précise",
     "final": "Lecture finale",
     "nextDays": "Plus précise après {days} jours d'entraînement ou de course supplémentaires.",
+    "bandTip": "Potentiel {value} (estimation : {lo}-{hi})",
+    "bandTipSingle": "Potentiel {value}",
+    "sharperDays": "Plus précis après encore {days, plural, one {# jour d’entraînement ou de course} other {# jours d’entraînement ou de course}}.",
     "tooltip": "Les jours d'entraînement et de course enregistrés dans ton équipe affinent la prévision. Les jours calendaires seuls ne comptent pas. De meilleurs entraîneurs et installations accélèrent la découverte, sans changer son talent.",
     "report": {
       "title": "Prévision de l’académie",
@@ -212,29 +193,6 @@
     "freeHint": "Ce coureur est en fin de contrat, il n'y a donc pas d'indemnité de rachat.",
     "cannotAfford": "Tu n'as pas les moyens de payer l'indemnité de rachat.",
     "confirm": "Libérer le coureur"
-  },
-  "pnl": {
-    "heading": "Comptes de l'académie",
-    "subtitle": "Seules les ventes réalisées comptent. Tes coureurs U23 et juniors n'affichent aucune valeur ici tant qu'ils ne sont pas vendus.",
-    "loadingNote": "Chargement des comptes de l'académie...",
-    "cumulativeHeading": "Flux de trésorerie depuis le début",
-    "driftPaid": "Entretien payé",
-    "signingFeesPaid": "Frais de signature payés",
-    "salesProceeds": "Produit des ventes",
-    "valueCreation": "Plus-value de vente",
-    "netCashFlow": "Flux de trésorerie net",
-    "premiumCaption": "La plus-value de vente est le montant reçu au-dessus de la valeur de marché de chaque coureur au moment de sa mise en vente.",
-    "currentHeading": "Équipes U23 et juniors aujourd'hui",
-    "slotsLabel": "Places utilisées",
-    "payrollLabel": "Masse salariale actuelle (par saison)",
-    "currentCaption": "Un instantané de tes équipes U23 et juniors aujourd'hui, qui ne fait pas partie des totaux de flux de trésorerie à gauche.",
-    "salesHeading": "Ventes récentes de l'académie",
-    "emptySales": "Aucun diplômé de l'académie vendu pour l'instant.",
-    "colRider": "Coureur",
-    "colDate": "Date",
-    "colPrice": "Prix de vente",
-    "colPremium": "Plus-value",
-    "unknownRider": "Ancien coureur de l'académie"
   },
   "graduationBanner": {
     "title": "{count, plural, one {# coureur a dépassé son effectif} other {# coureurs ont dépassé leur effectif}}",

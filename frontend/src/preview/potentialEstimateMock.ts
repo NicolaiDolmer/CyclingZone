@@ -1,7 +1,7 @@
 // #7686 · Preview af Udvikling 2.0 tal + ord, uden at backendens trin 4 skal være
-// tændt. ?potentialEstimate=on slår visningen til (huskes i localStorage, samme
-// mønster som ?youthSquads), =off slår den fra. Standard er off, så Playwright-
-// fixtures og snapshots er uændrede. ?potentialState=unsure|fair|sure|learning|unscouted
+// tændt. Visningen er on i browseren som i prod (spor 9, 5/12); ?potentialEstimate=off
+// slår den fra (huskes i localStorage). Uden browser (Node: Playwright-fixtures og
+// enhedstests) er den off, så fixtures og snapshots er uændrede. ?potentialState=unsure|fair|sure|learning|unscouted
 // viser den tilstand på alle ryttere, =mix går tilbage til blandingen.
 //
 // Svarene følger kontrakten: tændt = `potentialView`, og lo/hi/prog/ceil/loft og
@@ -26,7 +26,7 @@ export function previewPotentialEstimateEnabled(): boolean {
     const param = new URLSearchParams(window.location.search).get("potentialEstimate");
     if (param === "on") localStorage.setItem(KEY, "1");
     if (param === "off") localStorage.setItem(KEY, "0");
-    return localStorage.getItem(KEY) === "1";
+    return localStorage.getItem(KEY) !== "0"; // on som i prod; ?potentialEstimate=off slukker
   } catch {
     return false;
   }
@@ -100,15 +100,27 @@ function prognosisFor(view: PotentialView): PrognosisView {
   return view.hidden ? { hidden: true, reason: "noEstimate" } : { hidden: false, value: Math.max(0, view.value - 4) };
 }
 
+// #9065: som i prod (buildEstimatesFromViews) bærer estimatet intet niveau; det står
+// i /scouting/me's `levels` (previewScoutLevels nedenfor).
 export function previewEstimate(id: string, seed?: SeedEstimate) {
   const view = viewFor(id);
   return {
-    level: view.hidden ? 0 : seed?.level || 1,
     role: seed?.role ?? null,
     now: seed?.now ?? null,
     potentialView: view,
     ...(OWN_IDS.has(id) ? { prognosisView: prognosisFor(view) } : {}),
   };
+}
+
+// #9065: scout-niveauet pr. fremmed rytter med synligt skøn, som /scouting/me sender
+// det i prod. Egne ryttere og skjulte skøn står ikke i listen (niveau 0).
+export function previewScoutLevels(seeds: Record<string, SeedEstimate> = {}): Record<string, number> {
+  const levels: Record<string, number> = {};
+  for (const rider of RIDERS as Array<{ id: string }>) {
+    if (OWN_IDS.has(rider.id) || viewFor(rider.id).hidden) continue;
+    levels[rider.id] = seeds[rider.id]?.level || 1;
+  }
+  return levels;
 }
 
 // GET /academy/me: truppen er altid egne ryttere og får skøn + prognose; den gamle

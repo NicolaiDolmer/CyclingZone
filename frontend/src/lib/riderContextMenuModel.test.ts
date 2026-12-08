@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildRiderContextMenu, isContextMenuKey, nextMenuIndex, placeContextMenu, riderMenuOwnership,
-  type RiderMenuInput,
+  type RiderMenuInput, wantsNewTab, absoluteHref,
 } from "./riderContextMenuModel.ts";
 
 function input(extra: Partial<RiderMenuInput> = {}): RiderMenuInput {
@@ -23,22 +23,22 @@ const keys = (i: RiderMenuInput) => buildRiderContextMenu(i).map((x) => x.key);
 
 test("alle ryttere: profil, sammenlign, resultater, altid foerst", () => {
   for (const i of [input(), input({ riderTeamId: "team-a" }), input({ viewerTeamId: null }), input({ loaded: false })]) {
-    assert.deepEqual(keys(i).slice(0, 3), ["profile", "compare", "results"]);
+    assert.deepEqual(keys(i).slice(0, 4), ["newTab", "profile", "compare", "results"]);
   }
   const items = buildRiderContextMenu(input());
-  assert.equal(items[0].href, "/riders/r1");
-  assert.equal(items[1].href, "/compare?ids=r1");
-  assert.equal(items[2].href, "/riders/r1?tab=results");
+  assert.equal(items[1].href, "/riders/r1");
+  assert.equal(items[2].href, "/compare?ids=r1");
+  assert.equal(items[3].href, "/riders/r1?tab=results");
 });
 
 test("foer data er hentet: kun valgene for alle (ingen gaet paa ejerskab)", () => {
-  assert.deepEqual(keys(input({ loaded: false })), ["profile", "compare", "results"]);
+  assert.deepEqual(keys(input({ loaded: false })), ["newTab", "profile", "compare", "results"]);
   assert.equal(riderMenuOwnership(input({ loaded: false })), "unknown");
 });
 
 test("andens rytter: oenskeliste, bud, scout, skriv til manageren", () => {
-  assert.deepEqual(keys(input()), ["profile", "compare", "results", "watchlistAdd", "bid", "scout", "message"]);
-  assert.deepEqual(keys(input({ onWatchlist: true })), ["profile", "compare", "results", "watchlistRemove", "bid", "scout", "message"]);
+  assert.deepEqual(keys(input()), ["newTab", "profile", "compare", "results", "watchlistAdd", "bid", "scout", "message"]);
+  assert.deepEqual(keys(input({ onWatchlist: true })), ["newTab", "profile", "compare", "results", "watchlistRemove", "bid", "scout", "message"]);
   const scout = buildRiderContextMenu(input()).find((x) => x.key === "scout");
   assert.equal(scout?.href, "/riders/r1?tab=scouting");
 });
@@ -58,7 +58,7 @@ test("andens rytter: ukendt oenskeliste-status viser hverken til eller fra", () 
 
 test("egen rytter: transferliste, forlaeng, afskedig (sidst og som fare); ingen bud/scout/besked", () => {
   const own = buildRiderContextMenu(input({ riderTeamId: "team-a" }));
-  assert.deepEqual(own.map((x) => x.key), ["profile", "compare", "results", "transferList", "extend", "dismiss"]);
+  assert.deepEqual(own.map((x) => x.key), ["newTab", "profile", "compare", "results", "transferList", "extend", "dismiss"]);
   const dismiss = own.at(-1);
   assert.equal(dismiss?.key, "dismiss");
   assert.equal(dismiss?.danger, true);
@@ -69,17 +69,17 @@ test("egen rytter: transferliste, forlaeng, afskedig (sidst og som fare); ingen 
 
 test("egen rytter i et loeb: ret plan og skift rolle peger paa loebets taktik", () => {
   const own = buildRiderContextMenu(input({ riderTeamId: "team-a", currentRaceId: "race-9" }));
-  assert.deepEqual(own.map((x) => x.key), ["profile", "compare", "results", "plan", "role", "transferList", "extend", "dismiss"]);
+  assert.deepEqual(own.map((x) => x.key), ["newTab", "profile", "compare", "results", "plan", "role", "transferList", "extend", "dismiss"]);
   assert.equal(own.find((x) => x.key === "plan")?.href, "/races/race-9?tab=tactics");
 });
 
 test("pensioneret rytter: kun valgene for alle, ogsaa paa eget hold", () => {
-  assert.deepEqual(keys(input({ isRetired: true })), ["profile", "compare", "results"]);
-  assert.deepEqual(keys(input({ isRetired: true, riderTeamId: "team-a" })), ["profile", "compare", "results"]);
+  assert.deepEqual(keys(input({ isRetired: true })), ["newTab", "profile", "compare", "results"]);
+  assert.deepEqual(keys(input({ isRetired: true, riderTeamId: "team-a" })), ["newTab", "profile", "compare", "results"]);
 });
 
 test("ikke logget ind / intet hold: kun valgene for alle", () => {
-  assert.deepEqual(keys(input({ viewerTeamId: null })), ["profile", "compare", "results"]);
+  assert.deepEqual(keys(input({ viewerTeamId: null })), ["newTab", "profile", "compare", "results"]);
   assert.equal(riderMenuOwnership(input({ viewerTeamId: null })), "none");
 });
 
@@ -111,4 +111,27 @@ test("placeContextMenu: ved markoeren, flipper ved kanten og bliver i vinduet", 
   const tiny = placeContextMenu({ x: 5, y: 5 }, { width: 256, height: 300 }, { width: 200, height: 200 });
   assert.equal(tiny.left, 8);
   assert.equal(tiny.top, 8);
+});
+
+test("#9029: Aabn i ny fane er foerst, i egen gruppe, til rytterprofilen", () => {
+  for (const i of [input(), input({ riderTeamId: "team-a" }), input({ loaded: false }), input({ isRetired: true })]) {
+    const items = buildRiderContextMenu(i);
+    assert.equal(items[0].key, "newTab");
+    assert.equal(items[0].group, "tab");
+    assert.equal(items[0].href, "/riders/r1");
+    assert.equal(items.filter((x) => x.key === "newTab").length, 1);
+    assert.notEqual(items[1].group, "tab");
+  }
+});
+
+test("#9029: Ctrl/Cmd+klik og midterklik betyder ny fane, almindeligt klik gor ikke", () => {
+  assert.equal(wantsNewTab({ button: 0 }), false);
+  assert.equal(wantsNewTab({ button: 0, ctrlKey: true }), true);
+  assert.equal(wantsNewTab({ button: 0, metaKey: true }), true);
+  assert.equal(wantsNewTab({ button: 1 }), true);
+  assert.equal(wantsNewTab({}), false);
+});
+
+test("#9029: absolut adresse bevarer sti og query", () => {
+  assert.equal(absoluteHref("/riders/r1?tab=results", "https://cyclingzone.org"), "https://cyclingzone.org/riders/r1?tab=results");
 });

@@ -385,22 +385,22 @@
     },
     "boardMandateOpened": {
       "title": "Bestyrelsen har indkaldt til årsmøde",
-      "message": "Din bestyrelse har foreslået næste sæsons mandat. Tag den tid du har brug for. Du får en påmindelse, før bestyrelsen underskriver selv.",
-      "messageWithChairman": "{chairman} har foreslået dit mandat for sæson {season}. Du har {days} dage, før bestyrelsen selv skriver under.",
-      "messageNoChairman": "Din bestyrelse har foreslået dit mandat for sæson {season}. Du har {days} dage, før bestyrelsen selv skriver under."
+      "message": "Din bestyrelse har foreslået næste sæsons bestyrelsesplan. Tag den tid du har brug for. Du får en påmindelse, før bestyrelsen underskriver selv.",
+      "messageWithChairman": "{chairman} har foreslået din bestyrelsesplan for sæson {season}. Du har {days} dage, før bestyrelsen selv skriver under.",
+      "messageNoChairman": "Din bestyrelse har foreslået din bestyrelsesplan for sæson {season}. Du har {days} dage, før bestyrelsen selv skriver under."
     },
     "boardMandateT3Reminder": {
-      "title": "Bestyrelsen venter på dit mandat",
-      "message": "Du har {daysLeft} dage tilbage til at forhandle dit årsmandat. Hvis du ikke gør noget, underskriver bestyrelsen for dig."
+      "title": "Bestyrelsen venter på din bestyrelsesplan",
+      "message": "Du har {daysLeft} dage tilbage til at forhandle din bestyrelsesplan. Hvis du ikke gør noget, underskriver bestyrelsen for dig."
     },
     "boardMandateT1Reminder": {
-      "title": "Sidste chance: underskriv dit mandat",
+      "title": "Sidste chance: underskriv din bestyrelsesplan",
       "messageSingle": "Bestyrelsen underskriver selv om {daysLeft} dag. Åbn årsmødet nu.",
       "messageMulti": "Bestyrelsen underskriver selv om {daysLeft} dage. Åbn årsmødet nu."
     },
     "boardMandateAutoAccepted": {
-      "title": "Bestyrelsen underskrev dit mandat for dig",
-      "message": "Du nåede ikke at underskrive dit mandat i tide. Bestyrelsen beholdt det foreslåede mandat og underskrev på dine vegne. Du kan stadig anmode om ændringer når sæsonen er i gang."
+      "title": "Bestyrelsen underskrev din bestyrelsesplan for dig",
+      "message": "Du nåede ikke at underskrive din bestyrelsesplan i tide. Bestyrelsen beholdt de foreslåede mål og underskrev på dine vegne. Du kan stadig anmode om ændringer, når sæsonen er i gang."
     },
     "autoBidPlaced": {
       "title": "Autobud afgivet",
@@ -658,6 +658,10 @@
       "wonTitle": "Du vandt auktionen",
       "wonMessage": "{rider} er nu på dit hold for {price} CZ$",
       "wonMessageDeferred": "{rider} er købt for {price} CZ$. Han skifter til dit hold, når hans igangværende etapeløb er kørt færdigt.",
+      "wonMessageJunior": "{rider} er nu på dit juniorhold for {price} CZ$",
+      "wonMessageU23": "{rider} er nu på dit U23-hold for {price} CZ$",
+      "wonMessageDeferredJunior": "{rider} er købt for {price} CZ$. Han skifter til dit juniorhold, når hans igangværende etapeløb er kørt færdigt.",
+      "wonMessageDeferredU23": "{rider} er købt for {price} CZ$. Han skifter til dit U23-hold, når hans igangværende etapeløb er kørt færdigt.",
       "wonYouthTitle": "Du vandt ungdomsauktionen",
       "wonYouthSeniorMessage": "{rider} er nu på dit hold (senior-truppen) for {price} CZ$",
       "wonYouthAcademyMessage": "{rider} er nu i dit akademi for {price} CZ$",
@@ -713,6 +717,14 @@
       "title": "Dit hold stillede ikke op",
       "message": "Dit hold stillede ikke op i {race}: færre end {min} raske ryttere ved start."
     },
+    "raceCancelledNoField": {
+      "title": "Løb aflyst",
+      "message": "{race} blev aflyst: intet hold kunne stille til start. Dine ryttere træner som normalt i stedet."
+    },
+    "raceCancelledMissedDate": {
+      "title": "Løb aflyst",
+      "message": "{race} blev aflyst: løbet kunne ikke køres på sin dato. Dine ryttere træner som normalt i stedet."
+    },
     "autoBidStopped": {
       "title": "Dit autobud er stoppet",
       "message": "Dit autobud på {riderName} stoppede pga. utilstrækkelig balance. Sørg for at have penge på kontoen for at byde igen."
@@ -756,6 +768,13 @@
     "contractReleasedSummary": {
       "title": "Ryttere frigivet: kontrakter udløbet",
       "message": "Disse ryttere blev frie agenter, da deres kontrakter udløb ved udgangen af sæson {season}. Gennemgå dine resterende kontrakter under Mit hold.\n{contractRiders}"
+    },
+    "communityIdea": {
+      "revisionTitle": "Se den rettede udgave af din idé",
+      "votingTitle": "Din idé er åben for afstemning",
+      "plannedTitle": "En spilleridé er planlagt",
+      "liveTitle": "En spilleridé er live",
+      "archivedTitle": "Din idé er arkiveret"
     }
   },
   "error": {
@@ -843,7 +862,24 @@
         "races": "{count, plural, one {# løbsresultat} other {# løbsresultater}}",
         "transfers": "{count, plural, one {# transfertilbud} other {# transfertilbud}}",
         "deadlines": "{count, plural, one {# frist} other {# frister}}",
-        "academy": "{count, plural, one {# akademibesked} other {# akademibeskeder}}"
+        "academy": "{count, plural, one {# akademibesked} other {# akademibeskeder}}",
+        "watchlist": "{count, plural, one {# ønskelisterytter på auktion} other {# ønskelisteryttere på auktion}}",
+        "board": "{count, plural, one {# besked fra bestyrelsen} other {# beskeder fra bestyrelsen}}"
+      }
+    },
+    "test": {
+      "title": "Test fra Cycling Zone",
+      "body": "Push virker på denne enhed."
+    },
+    "deadline": {
+      "more": "{count} til",
+      "contract_expiring": {
+        "title": "{count, plural, one {# kontrakt udløber} other {# kontrakter udløber}}",
+        "body": "Kontrakterne for {names} udløber snart."
+      },
+      "selection_warning": {
+        "title": "{count, plural, one {# løb mangler udtagelse} other {# løb mangler udtagelse}}",
+        "body": "Udtag dine ryttere til {names}."
       }
     }
   }

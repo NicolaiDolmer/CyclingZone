@@ -22,6 +22,7 @@ import { isTeamSquadTrainOnly } from "./youthRaceOptOut.ts";
 import { raceSquadOf, applyRiderEligibilityFilter, loadRaceSeasonNumber, raceSelectionReferenceDateStr, isRiderInjured } from "./riderEligibility.js";
 import { ROUTE_MATCH_STAGE_COLUMNS } from "./routeMatch.js";
 import { loadRaceTrainNowLock } from "./trainNowLock.js";
+import { loadRaceSettledRiderIds } from "./raceSettledDate9231.js"; // #9231
 import { ABILITY_KEYS as RACE_SIM_ABILITY_KEYS } from "./raceSimulator.js";
 import { fatigueByRiderForRaces } from "./riderFatigueNow.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
@@ -260,7 +261,9 @@ export function planningBulkDeps7535({ supabase, team }) {
       const stages = stageProfiles || [];
       const binding = await loadTeamBindingContext({ supabase, race, teamId });
       const lock = await loadRaceTrainNowLock({ supabase, raceId: race.id, riderIds: [...(teamRiders || []).map((r) => r.id), ...ownIds] });
-      const teamRiderIds = (teamRiders || []).map((r) => r.id).filter((id) => !lock.riderIds.has(id));
+      // #9231 (ejer 6/12): autofyld kan kun hente ryttere med aaben dato paa alle loebets etapedatoer.
+      const settled = await loadRaceSettledRiderIds({ supabase, raceId: race.id, riderIds: (teamRiders || []).map((r) => r.id) });
+      const teamRiderIds = (teamRiders || []).map((r) => r.id).filter((id) => !lock.riderIds.has(id) && !settled.has(id));
       const base = { stages, thisWindow: binding.thisWindow, dbOthers: binding.otherRaces, strategy: null, candidateRiders: [] };
       if (!teamRiderIds.length) return base;
       const abilityCols = ["rider_id", ...RACE_SIM_ABILITY_KEYS].join(", ");

@@ -1,5 +1,6 @@
 import { test, expect } from './e2e-base.js';
 import { installNetworkMocks, login, stabilizePage, json, corsHeaders, evidenceShotPath } from './fixtures.js';
+import { openAuctionBidScope, isPhoneViewport } from './auctionBidScope.ts';
 
 test('a placed bid with a rejected optional proxy stays successful and shows the existing warning', async ({ page }, testInfo) => {
   await installNetworkMocks(page);
@@ -12,14 +13,16 @@ test('a placed bid with a rejected optional proxy stays successful and shows the
   });
   await login(page);
   await page.goto('/auctions');
-  const card = page.locator('[data-auction-row="auction-1"]').filter({ visible: true });
-  await card.getByRole('button', { name: /Afgiv bud|Place bid/i }).click();
+  const card = await openAuctionBidScope(page, 'auction-1');
+  await card.getByRole('button', { name: /^(Byd|Bid)$/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: /^(Byd|Place bid)$/i }).click();
   const warning = card.locator('.text-cz-warning').filter({ hasText: '700' });
   await expect(warning).toBeVisible();
   await expect(card.locator('.text-cz-danger').filter({ hasText: '700' })).toHaveCount(0);
   // Existing auction feedback stays in the success state; no new player copy.
-  await expect(card.locator('button.text-cz-success')).toBeVisible();
+  // Telefonens bundark viser succes i den gyldne knaps tekst; raekkens knap faar succes-tonen.
+  if (await page.getByTestId('auction-sheet').isVisible()) await expect(page.getByTestId('auction-sheet-bid')).toHaveText('✓');
+  else if (!isPhoneViewport(page)) await expect(card.locator('button.text-cz-success')).toBeVisible();
   await page.evaluate(() => {
     const label = document.createElement('div');
     label.textContent = 'MOCK API · #7875';

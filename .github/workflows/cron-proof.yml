@@ -184,26 +184,17 @@ jobs:
             gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$BODY"
           fi
 
-      - name: Alarm Discord ops on red cron proof
-        # !cancelled(): a failed PR comment above must never suppress the alarm.
-        # A skipped proof (failed validation or checkout) is red as well.
+      - name: Collect alarm in digest issue (no Discord ping, #9031)
         if: ${{ !cancelled() && steps.crons.outcome != 'success' }}
         env:
-          DISCORD_OPS_WEBHOOK_URL: ${{ secrets.DISCORD_OPS_WEBHOOK_URL }}
-          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          GH_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr_number }}
           SHA: ${{ inputs.sha }}
           CRON_OUTCOME: ${{ steps.crons.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          WEBHOOK="${DISCORD_OPS_WEBHOOK_URL:-$DISCORD_WEBHOOK}"
-          if [ -z "$WEBHOOK" ]; then
-            echo "::warning::Hverken DISCORD_OPS_WEBHOOK_URL eller DISCORD_WEBHOOK er sat; alarmen blev ikke sendt."
-            exit 0
-          fi
           REF="${SHA:0:7}"
           [ -n "$PR" ] && REF="$REF (PR #$PR)"
-          MSG="⚠️ **Cron-bevis rødt** for $REF. Deploy + smoke var grønne. Cron-bevis: $CRON_OUTCOME. Et rødt cron-bevis stopper ikke merge-køen. $RUN_URL"
-          CODE=$(jq -n --arg content "$MSG" '{content: $content}' | curl -sS -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" --data @- "$WEBHOOK" || echo "000")
-          echo "Discord-alarm: HTTP $CODE"
-          [[ "$CODE" == 2* ]] || echo "::warning::Discord-alarmen kunne ikke sendes (HTTP $CODE)."
+          # #9031: cron-beviset er en efterkontrol, ikke et spiller-udfald. Samles i digest-issuet #9056.
+          BODY=$(printf '%s\n' '<!-- owner-alert-digest -->' "**cron-proof** · cron-bevis rødt for $REF" '' "Cron-bevis: $CRON_OUTCOME. $RUN_URL")
+          gh issue comment 9056 --repo "$GITHUB_REPOSITORY" --body "$BODY" || echo "::warning::Digest-kommentar kunne ikke skrives."

@@ -19,10 +19,11 @@ import RiderNameCellJs from "../../rider/RiderNameCell.jsx";
 import { ChevronDownIcon as ChevronDownIconJs, LockIcon as LockIconJs, SortIcon as SortIconJs } from "../../ui/index.js";
 import { useDismiss } from "../../ui/useDismiss.js";
 import { RouteMatchPlate } from "../../planning/SquadTable.tsx";
-import { COST_CLASS, DayLoadCell, type TacticsRiderRow } from "../TacticsRiderTable.tsx";
+import { COST_CLASS, DayLoadCell, TacticsWarningLine, type TacticsRiderRow } from "../TacticsRiderTable.tsx";
 import type { DayLoad } from "../tacticsV6cModel.ts";
 import PhoneSheet from "./PhoneSheet.tsx";
 import { PhoneSaveLine, usePhoneSave } from "./PhoneSave.tsx";
+import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
 import { DEFAULT_PHONE_SORT, PHONE_SORT_KEYS, neighbours, sortPhoneRiders, type PhoneSortKey } from "./tacticsPhoneModel.ts";
 
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
@@ -71,7 +72,7 @@ function SortMenu({ value, onPick }: { value: PhoneSortKey; onPick: (k: PhoneSor
         <ChevronDownIcon size={11} aria-hidden="true" className={open ? "rotate-180" : ""} />
       </button>
       {open && (
-        <div role="menu" aria-label={t("phone.sortAria")} className="cz-menu-panel absolute right-0 z-dropdown mt-1 min-w-[11rem] rounded-cz border border-cz-border bg-cz-elevated py-1">
+        <AnchoredPanel role="menu" aria-label={t("phone.sortAria")} className="cz-menu-panel absolute right-0 z-dropdown mt-1 min-w-[11rem] rounded-cz border border-cz-border bg-cz-elevated py-1">
           {PHONE_SORT_KEYS.map((key) => (
             <button
               key={key}
@@ -84,7 +85,7 @@ function SortMenu({ value, onPick }: { value: PhoneSortKey; onPick: (k: PhoneSor
               {t(SORT_LABEL[key])}
             </button>
           ))}
-        </div>
+        </AnchoredPanel>
       )}
     </div>
   );
@@ -180,6 +181,7 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
         {row.steps && <div className="flex flex-col gap-1">{label("orders.steps")}{row.steps}</div>}
         {row.extra && <div className="flex flex-col gap-1.5">{label("orders.extra")}<div className="flex flex-wrap gap-1.5">{row.extra}</div></div>}
         {row.note && <p className="m-0 text-2xs text-cz-3">{row.note}</p>}
+        <TacticsWarningLine text={row.warning} />
       </div>
     </PhoneSheet>
   );
@@ -231,6 +233,8 @@ export default function TacticsPhoneBoard({ rows, partLabels, allOrders }: Tacti
               <div className="shrink-0">{row.effortPhone ?? row.effort}</div>
             </div>
             {allOrders && <OrdersLine row={row} columns={columns} />}
+            {/* #8458: advarslen står på kortet, også når arket er lukket. */}
+            <TacticsWarningLine text={row.warning} className="pb-2" />
           </li>
         ))}
       </ul>

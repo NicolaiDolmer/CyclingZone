@@ -130,9 +130,13 @@ function TodayStageCard({ card, t }) {
 // #6569: hentningen (useTodayStages) ligger paa DashboardPage-topniveau, saa den
 // starter samtidig med loadAll i stedet for foerst naar PageLoader er vaek;
 // stribens state sendes ned som prop.
-export default function TodayStagesStrip({ stages }) {
+export default function TodayStagesStrip({ stages, reserve = true }) {
   const { t } = useTranslation(["dashboard", "races"]);
   const { loading, cards } = stages;
+
+  // #9181: skelettet kollapsede på dage uden løb EFTER visning (~265 px hop).
+  // Ved enheden, at holdet ikke havde etaper i dag sidst, reserveres der ikke.
+  if (loading && !reserve) return null;
 
   // #5389: en ægte "ingen løb i dag" (hentet OG bekræftet tom) renderer
   // stadig intet — #3915's mindst-støj-beslutning står uændret. Kun den

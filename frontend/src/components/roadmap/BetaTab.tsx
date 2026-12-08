@@ -2,6 +2,7 @@
 // roadmap_items.beta_since (triggere i spor 1). "In beta now" + "Coming to
 // beta". Fanens ene guld-knap er "Join the beta" i første korts header; den
 // fører til den eksisterende ansøgning under Indstillinger (#5259).
+import { CommunityIdeaDetails } from "./PlayerIdeas.tsx";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { roadmapRowId, type RoadmapItem } from "../../lib/roadmapModel.ts";
@@ -98,6 +99,7 @@ export default function BetaTab({ loading, inBeta, comingToBeta, betaState, isLo
               </div>
               <div className="min-w-0">
                 <RowTitle isNew={isNew(item)} newLabel={t("labels.new")}>{localTitle(item, lang)}</RowTitle>
+                <CommunityIdeaDetails itemId={item.id} />
                 <RowMeta>
                   {itemCategoryTitle(item, lang)} · {t("beta.since", { date: shortDate(item.beta_since, lang) })}
                 </RowMeta>
@@ -118,6 +120,7 @@ export default function BetaTab({ loading, inBeta, comingToBeta, betaState, isLo
                 </div>
                 <div className="min-w-0">
                   <RowTitle isNew={isNew(item)} newLabel={t("labels.new")}>{localTitle(item, lang)}</RowTitle>
+                  <CommunityIdeaDetails itemId={item.id} />
                   <RowMeta>{itemCategoryTitle(item, lang)}</RowMeta>
                 </div>
               </li>

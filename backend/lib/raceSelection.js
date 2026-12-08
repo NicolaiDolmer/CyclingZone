@@ -11,6 +11,8 @@ import { applyRosterVisibilityFilter, isRiderInjured, raceSelectionReferenceDate
 import { assertLineupMutationAllowed } from "./raceActiveGuard.js";
 import { isRaceLineupLockedNow } from "./raceStartLock.js";
 import { loadRaceTrainNowLock, trainNowSelectionViolations } from "./trainNowLock.js";
+import { loadRaceSettledRiderIds } from "./raceSettledDate9231.js"; // #9231
+import { startListDateErrorCode } from "./raceEntryAutoFillSource.js"; // #9231 fund 3
 import { isTeamSquadTrainOnly, TRAIN_ONLY_SELECTION_ERROR } from "./youthRaceOptOut.ts";
 import { loadRidersAlreadyRacedInSpan } from "./raceDayRiddenGuard.js";
 import { isRiderDayInvariantViolation, teamInRacePool, teamInRaceSquadPool, findRiderBindingConflicts, windowsOverlap } from "./raceBinding.js";
@@ -222,7 +224,11 @@ export async function saveSelection({ supabase, race, teamId, riderIds, captainI
     // først af no_rider_double_booking_day-constrainten (rå 23505, ingen
     // 'selection_rider_bound' i beskeden). Klassificér den ens, så TOCTOU-taberen får den
     // navngivne 409 i stedet for en opak 500.
-    if (String(rpcErr.message || "").includes("selection_rider_bound") || isRiderDayInvariantViolation(rpcErr)) {
+    // #9231 fund 3: startliste-triggeren afviste en afregnet dato eller fandt datoen under afregning.
+    const dateCode = startListDateErrorCode(rpcErr);
+    if (dateCode) {
+      err.code = dateCode;
+    } else if (String(rpcErr.message || "").includes("selection_rider_bound") || isRiderDayInvariantViolation(rpcErr)) {
       err.code = "selection_rider_bound";
     }
     throw err;
@@ -244,7 +250,10 @@ export async function saveSelection({ supabase, race, teamId, riderIds, captainI
 // (race.squad = u23/junior) matches mod holdets pulje for TRUPPEN (raceBinding.
 // teamInRaceSquadPool). Uden `team` kendes kun seniorpuljen (teamDivisionId), og et
 // ungdomsløb afvises derfor med selection_wrong_pool (fejl lukket). Seniorløb: uændret.
-export async function prepareSelectionChange({ supabase, race, teamId, teamDivisionId, team = null, body, now, rejoining = false }) {
+/** #9231: fejlkoden når en tilføjet rytters træningsdag på løbets dato allerede er gjort op. */
+export const SELECTION_DATE_SETTLED_ERROR = "selection_rider_date_settled";
+
+export async function prepareSelectionChange({ supabase, race, teamId, teamDivisionId, team = null, body, now, rejoining = false, loadSettledRiderIds = loadRaceSettledRiderIds }) {
   if (race.status !== "scheduled") return { ok: false, status: 409, error: "selection_race_not_open" };
 
   // Race-hub pulje-binding: et hold må kun udtage til løb i sin egen pulje (se #1146-
@@ -312,6 +321,16 @@ export async function prepareSelectionChange({ supabase, race, teamId, teamDivis
   });
   if (lockedMoves.length) {
     return { ok: false, status: 409, error: "selection_train_now_locked", locked_rider_ids: lockedMoves };
+  }
+  // #9231 (dirigent 6/12): en rytter hvis træningsdag på en af løbets datoer allerede er gjort
+  // op, kan ikke sættes ind. Kun nye ryttere: en der allerede står i truppen, tages ud ved start.
+  // Kun færdige afregninger (finalOnly, som ved start): en dag, der venter på afstemning af en
+  // løbsplads, tager stadig imod belastningen, og fejlteksten ("already trained") er kun sand her.
+  const currentIds = new Set(rejoining ? [] : (ctx.selection?.rider_ids ?? []));
+  const addedIds = riderIds.filter((id) => !currentIds.has(id));
+  const settledAdds = addedIds.length ? await loadSettledRiderIds({ supabase, raceId: race.id, riderIds: addedIds, finalOnly: true }) : new Set();
+  if (settledAdds.size) {
+    return { ok: false, status: 409, error: SELECTION_DATE_SETTLED_ERROR, settled_rider_ids: addedIds.filter((id) => settledAdds.has(id)) };
   }
   // #6964: alder afgør ungdomsløb — en for gammel rytter kan ikke udtages, uanset trup.
   const overAgeIds = new Set(ctx.riders.filter((r) => r.overAge).map((r) => r.id));
@@ -459,8 +478,9 @@ export async function saveSelectionBulk({ supabase, teamId, changes, autoRelease
     // SAMTIDIG skriver fra en anden session) — samme klassifikation som saveSelection.
     const err = new Error(`replace_race_selection_bulk: ${rpcErr.message}`);
     const msg = String(rpcErr.message || "");
-    if (msg.includes("selection_save_busy")) {
-      err.code = "selection_save_busy";
+    const dateCode = startListDateErrorCode(rpcErr); // #9231 fund 3
+    if (dateCode) {
+      err.code = dateCode;
     } else if (msg.includes("selection_rider_bound") || isRiderDayInvariantViolation(rpcErr)) {
       err.code = "selection_rider_bound";
     } else if (msg.includes("selection_withdrawn_locked")) {

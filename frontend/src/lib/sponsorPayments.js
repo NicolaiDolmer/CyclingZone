@@ -33,11 +33,11 @@ function toAmount(v) {
 }
 
 /**
- * @param {object} args
- * @param {object|null} args.contract  aktiv kontrakt (GET /api/sponsor/contract → contract)
- * @param {number|null} args.seasonNumber
- * @param {Array} args.transactions    sæson-scopede rå-rækker (season.transactions)
- * @param {number|null} args.stagesTotal  sæsonens etapetal for holdets pulje (season.stagesTotal)
+ * @param {object} [args]
+ * @param {object|null} [args.contract]  aktiv kontrakt (GET /api/sponsor/contract → contract)
+ * @param {number|null} [args.seasonNumber]
+ * @param {Array} [args.transactions]    sæson-scopede rå-rækker (season.transactions)
+ * @param {number|null} [args.stagesTotal]  sæsonens etapetal for holdets pulje (season.stagesTotal)
  */
 export function buildSponsorPayments({
   contract = null,
@@ -55,8 +55,23 @@ export function buildSponsorPayments({
     .filter((r) => r?.type === DIVISION_ADJUSTMENT_TYPE)
     .reduce((sum, r) => sum + toAmount(r.amount), 0);
 
+  // #7928 (ejer 4/12, W1): sæsonstartens udbetaling = kontraktens garanti ×
+  // bestyrelsens modifier (economyEngine.processSeasonStart, resolveSponsorPayout).
+  // Transaktionens metadata bærer selve kontraktbeløbet (params.base) og
+  // modifieren, så tillægget kan vises som sin egen linje i stedet for at
+  // gemme sig i "garanteret". Mangler metadata (legacy-rækker), vises ingen
+  // split (P11: intet gættes).
+  const boardEffect = deriveBoardSponsorEffect(rows);
+
   const guaranteedRows = [];
-  if (baseTotal !== 0) guaranteedRows.push({ kind: "base", amount: baseTotal });
+  if (baseTotal !== 0) {
+    if (boardEffect) {
+      guaranteedRows.push({ kind: "base", amount: boardEffect.contractBase });
+      guaranteedRows.push({ kind: "boardBonus", amount: boardEffect.bonus, pct: boardEffect.pct });
+    } else {
+      guaranteedRows.push({ kind: "base", amount: baseTotal });
+    }
+  }
   if (divisionAdjustmentTotal !== 0) {
     guaranteedRows.push({ kind: "divisionAdjustment", amount: divisionAdjustmentTotal });
   }
@@ -88,6 +103,7 @@ export function buildSponsorPayments({
     stagesTotal: Number(stagesTotal) > 0 ? Number(stagesTotal) : null,
     stagesRidden,
     guaranteed: { total: guaranteedTotal, rows: guaranteedRows },
+    boardEffect,
     stages: { total: raceDays.total, rows: raceDays.rows },
     bonuses: { total: bonusesTotal, rows: bonusRows },
     cap: computeResultsCapUsage(contract),
@@ -95,6 +111,44 @@ export function buildSponsorPayments({
     total: guaranteedTotal + earnedOnTop,
     isEmpty: guaranteedRows.length === 0 && raceDays.rows.length === 0 && bonusRows.length === 0,
   };
+}
+
+/**
+ * #7928 · Bestyrelsens tillæg (eller fradrag) på sæsonstartens sponsorudbetaling.
+ *
+ * Kun kontrakt-rækker (`tx.sponsor.seasonStartContract*`) bærer kontraktens
+ * eget beløb i `metadata.params.base`; tillægget er udbetalingen minus det.
+ * Returnerer null, når der ingen sådan række er, eller når udbetalingen er lig
+ * kontraktbeløbet (ingen effekt at vise).
+ *
+ * @param {Array} rows sæsonens rå sponsor-transaktioner
+ * @returns {{ contractBase: number, paid: number, bonus: number, pct: number } | null}
+ */
+export function deriveBoardSponsorEffect(rows = []) {
+  let contractBase = 0;
+  let paid = 0;
+  /** @type {number|null} */
+  let modifier = null;
+  let found = false;
+  for (const r of rows || []) {
+    if (r?.type !== BASE_TYPE) continue;
+    const code = r?.metadata?.code;
+    const base = Number(r?.metadata?.params?.base);
+    if (typeof code !== "string" || !code.startsWith("tx.sponsor.seasonStartContract")) continue;
+    if (!Number.isFinite(base)) continue;
+    found = true;
+    contractBase += base;
+    paid += toAmount(r.amount);
+    const m = Number(r?.metadata?.params?.modifier);
+    if (Number.isFinite(m)) modifier = m;
+  }
+  if (!found) return null;
+  const bonus = paid - contractBase;
+  if (bonus === 0) return null;
+  const pct = modifier != null
+    ? Math.round((modifier - 1) * 100)
+    : contractBase > 0 ? Math.round((bonus / contractBase) * 100) : 0;
+  return { contractBase, paid, bonus, pct };
 }
 
 /**

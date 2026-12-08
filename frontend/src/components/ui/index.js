@@ -30,6 +30,7 @@ export { useDismiss } from "./useDismiss.js";
 export { default as Modal, DialogSurface } from "./Modal.jsx";
 export { Menu, MenuItem, Dropdown } from "./Menu.jsx";
 export { default as Tooltip } from "./Tooltip.jsx";
+export { default as AnchoredPanel, useViewportFit } from "./AnchoredPanel.tsx";
 export { Toast, ToastViewport } from "./Toast.jsx";
 export { Tabs, TabList, Tab, TabPanel } from "./Tabs.jsx";
 export { default as Segmented } from "./Segmented.jsx";

@@ -825,3 +825,33 @@ test("#6764: count-fejl i et tick → scheduleren bruger 62 og stopper ved det g
     console.error = originalError;
   }
 });
+
+// ── #9231: et løb holdt til ejer-gennemgang prøves aldrig igen hvert tick ─────────
+test("#9231: holdt løb (condition_recovery_hold) springes over i due-, recovery- og genoptagelseslisten", async () => {
+  const hold = { reason: "stage_date_settled", requires_review: true };
+  const races = [
+    { id: "rHeldDue", season_id: "s1", name: "Holdt due", stages: 3, stages_completed: 1, status: "scheduled", league_division_id: 1,
+      finalize_state: { stage_index: 1, stage_number: 2, done: [], condition_recovery_hold: hold } },
+    { id: "rHeldResume", season_id: "s1", name: "Holdt resume", stages: 3, stages_completed: 1, status: "scheduled", league_division_id: 1,
+      finalize_state: { stage_index: 0, stage_number: 1, done: ["write", "standings", "enrichment"], condition_recovery_hold: hold } },
+    { id: "rHeldFinal", season_id: "s1", name: "Holdt final", stages: 1, stages_completed: 1, status: "scheduled", league_division_id: 1,
+      finalize_state: { stage_index: 0, stage_number: 1, done: ["write"], condition_recovery_hold: hold } },
+    { id: "rOk", season_id: "s1", name: "Normal", stages: 3, stages_completed: 0, status: "scheduled", league_division_id: 1 },
+  ];
+  const supabase = makeSupabase({
+    seasons: [{ id: "s1" }], race_simulation_runs: [], races,
+    race_entries: races.map((r) => ({ race_id: r.id })),
+    race_stage_schedule: () => [
+      { race_id: "rHeldDue", stage_number: 2, scheduled_at: "2026-06-21T10:30:00Z", races: { status: "scheduled" } },
+      { race_id: "rOk", stage_number: 1, scheduled_at: "2026-06-21T10:30:00Z", races: { status: "scheduled" } },
+    ],
+    teams: [{ league_division_id: 1 }],
+  });
+  const calls = [];
+  const r = await runStageScheduler({
+    supabase, now: NOW, isStageSchedulerEnabled: ENABLED, isRaceEngineV2Enabled: ENABLED,
+    runStageFn: async (args) => { calls.push(args.raceId); },
+  });
+  assert.deepEqual(calls, ["rOk"]);
+  assert.equal(r.errors, 0, "et holdt løb er ikke en fejl hvert tick");
+});

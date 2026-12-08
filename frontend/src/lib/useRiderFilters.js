@@ -28,6 +28,11 @@ import { riderBestRole } from "./riderRating.js";
 import { mergeReputationSortedIds } from "./reputationSort.ts";
 import { apiFetch } from "./apiFetch.ts";
 import { authHeaders } from "./supabase";
+import { excludeRiderIds } from "./riderDbScope.ts";
+
+// Intern nøgle: id'er der skal skjules (admin ser spillerens liste, se
+// riderDbScope.ts). Symbol, så den aldrig havner i URL-filtrene.
+const EXCLUDED_RIDER_IDS = Symbol("excludedRiderIds");
 import { RIDER_TYPE_KEYS } from "./riderTypeKeys.js";
 
 export { compareRidersByFilter, mergeSalarySortedIds, mergeRatingSortedIds, applyRiderColumnSort };
@@ -141,7 +146,7 @@ export function useClientRiderFilters(riders = [], seasonYear = null, initialFil
     return [...seen].sort();
   }, [riders]);
 
-  return { filters, onChange, onReset, filtered, nationalities };
+  return { filters, onChange, onReset, filtered, nationalities, setFilters };
 }
 
 function anyAbilityFilterActive(filters) {
@@ -163,6 +168,7 @@ function anyAbilityFilterActive(filters) {
 function applyRiderColumnFilters(query, filters, { prefix = "", ref = null } = {}, seasonYear = null) {
   const col = (c) => `${prefix}${c}`;
   query = query.eq(col("is_retired"), false);
+  query = excludeRiderIds(query, filters[EXCLUDED_RIDER_IDS], col("id"));
   query = applyNameSearch(query, filters.q, ref ? { referencedTable: ref } : undefined); // #47 token-set
   if (filters.min_value) query = query.gte(col("market_value"), parseInt(filters.min_value));
   if (filters.max_value) query = query.lte(col("market_value"), parseInt(filters.max_value));
@@ -402,7 +408,10 @@ async function fetchRidersSortedByPotential(supabase, { filters, page, pageSize,
   return { rows: ids.map((id) => byId.get(id)).filter(Boolean), count };
 }
 
-export async function fetchRidersPage(supabase, { filters, page, pageSize = 50, riderSelect, seasonYear = null }) {
+export async function fetchRidersPage(supabase, { filters: rawFilters, page, pageSize = 50, riderSelect, seasonYear = null, hiddenRiderIds = /** @type {string[]} */ ([]) }) {
+  // Alle grene nedenfor kalder applyRiderColumnFilters med `filters`, så
+  // udelukkelsen gælder også løn-, rating-, omdømme-, potentiale- og evnesortering.
+  const filters = hiddenRiderIds.length ? { ...rawFilters, [EXCLUDED_RIDER_IDS]: hiddenRiderIds } : rawFilters;
   const from = (page - 1) * pageSize;
   const to = page * pageSize - 1;
 

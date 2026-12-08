@@ -57,7 +57,7 @@ const U23 = PREVIEW_YOUTH_RIDERS.filter((r) => r.squad === "u23");
 const JUNIORS = PREVIEW_YOUTH_RIDERS.filter((r) => r.squad === "junior");
 
 test.describe("U23 team- og Junior team-siderne (#5519)", () => {
-  test("kontakt OFF: ingen menupunkter, Coming soon-kortet står, direkte URL sender til My Team", async ({ page }, testInfo) => {
+  test("kontakt OFF: ingen menupunkter, direkte URL sender til My Team", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "Menu- og kort-tjekket er projekt-uafhængigt; desktop dækker det.");
     await setup(page, { on: false });
     await login(page);
@@ -67,14 +67,11 @@ test.describe("U23 team- og Junior team-siderne (#5519)", () => {
     await expect(page.getByRole("link", { name: U23_NAV })).toHaveCount(0);
     await expect(page.getByRole("link", { name: JUNIOR_NAV })).toHaveCount(0);
 
-    await page.goto("/academy");
-    await expect(page.locator("main")).toContainText(COMING_SOON);
-
     await page.goto("/squads/u23");
     await expect(page).toHaveURL(/\/team$/);
   });
 
-  test("kontakt ON: U23 team og Junior team står lige efter My Team, Academy mister kortet", async ({ page }, testInfo) => {
+  test("kontakt ON: U23 team og Junior team står lige efter My Team, Academy uden Coming soon", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "Menu-rækkefølgen er den samme i skuffen på mobil.");
     await setup(page, { on: true });
     await login(page);
@@ -91,9 +88,8 @@ test.describe("U23 team- og Junior team-siderne (#5519)", () => {
     await page.goto("/academy");
     await expect(page.getByRole("heading", { name: /Academy|Akademi/i }).first()).toBeVisible();
     await expect(page.locator("main")).not.toContainText(COMING_SOON);
-    // #6155: akademisiden peger på de to trupsider i stedet for sin egen rytterliste.
-    await expect(page.getByTestId("academy-squad-link-u23")).toHaveAttribute("href", "/squads/u23");
-    await expect(page.getByTestId("academy-squad-link-junior")).toHaveAttribute("href", "/squads/junior");
+    // #6155/#9235: akademisiden (udgave A) viser antal/plads pr. ungdomstrup i overblikket.
+    await expect(page.getByTestId("academy-v2-overview")).toBeVisible();
   });
 
   test("U23 team: Squad-fanen viser truppen fra serveren, Development de samme ryttere", async ({ page }, testInfo) => {

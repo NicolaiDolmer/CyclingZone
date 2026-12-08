@@ -42,16 +42,15 @@ const members = [
 let flags = [
   { key: "board_mandate_model_enabled", area: "board", label: "Bestyrelse — mandat-modellen", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
   { key: "academy_enabled", area: "academy", label: "Akademi", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
-  { key: "academy_intake_pull_enabled", area: "academy", label: "Akademi — træk af nye talenter", stage: "off", raw_value: "off", boolean_only: false, configured: true, unknown_value: false },
-  { key: "academy_page_v2_8081", area: "academy", label: "Akademisiden udgave A + aldersfokus", stage: "off", raw_value: "off", boolean_only: false, configured: true, unknown_value: false },
+  { key: "academy_intake_pull_enabled", area: "academy", label: "Akademi — træk af nye talenter", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
   { key: "daily_training_enabled", area: "training", label: "Daglig træning", stage: "on", raw_value: true, boolean_only: true, configured: true, unknown_value: false },
-  { key: "training_score_visible", area: "training", label: "Træningsscore 1-99 (visning)", stage: "off", raw_value: "false", boolean_only: false, configured: true, unknown_value: true },
-  { key: "peak_planner_enabled", area: "training", label: "Form-planlægger", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
-  { key: "training_tick_per_race_day", area: "training", label: "Træning pr. løbsdag", stage: "off", raw_value: "off", boolean_only: false, configured: true, unknown_value: false },
+  { key: "training_score_visible", area: "training", label: "Træningsscore 1-99 (visning)", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
+  { key: "peak_planner_enabled", area: "training", label: "Form-planlægger", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
+  { key: "training_tick_per_race_day", area: "training", label: "Træning pr. løbsdag", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
   { key: "race_engine_v4", area: "race-engine", label: "Løbsmotor v4", stage: "off", raw_value: null, boolean_only: false, configured: false, unknown_value: false },
   { key: "stage_scheduler_enabled", area: "race-engine", label: "Etape-skemalægger", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
   { key: "youth_squad_pages", area: "squad", label: "U23 team- og Junior team-sider", stage: "off", raw_value: "off", boolean_only: false, configured: true, unknown_value: false },
-  { key: "training_fatigue_rules", area: "training", label: "Træthedsgrænse (spillerens regler)", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
+  { key: "training_fatigue_rules", area: "training", label: "Træthedsgrænse (spillerens regler)", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
   { key: "season_matrix_mobile", area: "season", label: "Sæsonmatrix på mobil — ny visning", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
   { key: "champion_jerseys_7824", area: "squad", label: "Mestertrøjer ved rytternavne (verden, U23, kontinent, national)", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
   { key: "rider_why_button", area: "race-day", label: "Hvorfor?-knappen ved rytterne (Your day)", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
@@ -59,9 +58,9 @@ let flags = [
   { key: "rider_hover_card", area: "squad", label: "Hover-miniprofil på ryttere", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
   { key: "planning_workbench", area: "race-day", label: "Ny planlægningsside (/planning/workbench)", stage: "beta", raw_value: "beta", boolean_only: false, configured: true, unknown_value: false },
   { key: "day_words_7725", area: "race-engine", label: "Dagsform i ord efter etapen", stage: "off", raw_value: "off", boolean_only: false, configured: true, unknown_value: false },
-  { key: "fatigue_now_7801", area: "training", label: "Træthed lige nu — flader og regler", stage: "off", raw_value: "off", boolean_only: false, configured: true, unknown_value: false },
+  { key: "fatigue_now_7801", area: "training", label: "Træthed lige nu — flader og regler", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
   { key: "sale_escrow_enabled", area: "market", label: "Pengelås — sælgers penge låses til holdskiftet", stage: "off", raw_value: "off", boolean_only: false, configured: true, unknown_value: false },
-  { key: "training_history_from_ticks_6490", area: "training", label: "Træningshistorik fra kvitteringerne", stage: "off", raw_value: "off", boolean_only: false, configured: true, unknown_value: false },
+  { key: "training_history_from_ticks_6490", area: "training", label: "Træningshistorik fra kvitteringerne", stage: "on", raw_value: "on", boolean_only: false, configured: true, unknown_value: false },
 ];
 
 function readBody(init) {
@@ -100,6 +99,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "talent_marks_7879", // #7879
   "tactics_ready_7864", // Missing stage keeps this preview feature off.
   "rider_hover_card", // #2009
+  "scouting_v2_9119", // #9119
   "training_rotation", // #8548 (patch note 7.506)
   "training_week_priority", // #8549 (patch note 7.506)
   "training_day_override_8592", // #8592 (patch note 7.535)
@@ -115,31 +115,44 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "fatigue_now_7801", // #7801 Hjaelp
   "training_train_now_instant", // #8031 (kun patch-noten om Traen nu-kvitteringen)
   "sale_escrow_enabled", // #6181 Hjaelp (binaert, som pengelaasen)
-  "training_history_from_ticks_6490", // #6490 traeningssidens laesevej (binaert)
-  "academy_page_v2_8081", // #8081 akademisiden udgave A (off)
-  "training_train_now_bonus", // #7741 bonusmaerket og teksterne (off paa preview; ?trainNowBonus=on viser dem)
+  "training_history_from_ticks_6490", // #6490 traeningssidens laesevej (binaert, on)
+  "training_train_now_bonus", // #7741 bonusmaerket og teksterne (on; ?trainNowBonus=off skjuler dem)
   "patch_notes_v2_8049", // #8049 (off; ?patchNotesV2=on paa preview)
   "attack_story_8045", // #8045 (off; ?attackStory=on paa preview)
   "jersey_hunt_7855", // #7855 Hjaelp og patch-noten (binaert, off)
-  "development_xp_model", // #6110 Hjaelp XP-tvillingerne (binaert, off)
-  "training_page_r5", // #7947 I dag-fanen R5 (binaert, off; ?trainingR5=1 viser den)
-  "training_effort_levels", // #8570 Hjaelp Let/Mellem/Haard (binaert, off)
+  "development_xp_model", // #6110 Hjaelp XP-tvillingerne (binaert, on; ?xp=0 slukker)
+  "training_page_r5", // #7947 I dag-fanen R5 (binaert, on; ?trainingR5=0 viser den gamle)
+  "training_effort_levels", // #8570 Hjaelp Let/Mellem/Haard (binaert, on)
   "sentence_case_8725", // #8725 (off; ?sentenceCase=on paa preview)
-  "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, off; ?trainingW1=1 viser den)
+  "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, on; ?trainingW1=0 slukker)
+  "player_ideas_6923", // #6923 spillernes roadmap-idéer (off; ?playerIdeas=1 viser dem)
+  "tanstack_table_9074", // #9074 rytterdatabasen + Trup paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
+  "scout_per_staff_3854", // #3854 patch note 7.597 (binaert, on som i prod)
+];
+
+// Spor 9 (5/12): trænings-, udviklings- og akademikontakter, der er on i prod, men ikke står på
+// tavlen ovenfor. Preview følger prod, så ejeren tester det, spillerne ser.
+// betaAccessMock.prodParity.test.ts holder listen ærlig.
+export const TRAINING_PROD_ON_KEYS = [
+  "training_groups", "rider_best_role_display", "training_programs", "development_curve_b", "training_bulk_day",
+  "training_week_forecast", "development_v2_aging_enabled", "potential_single_number", "training_rotation",
+  "training_week_priority", "training_day_override_8592", "ability_cap_per_date_enabled", "training_decision_card",
+  "condition_v2_race_date_training_day", "training_train_now_instant", "training_effort_levels",
+  "scout_per_staff_3854",
 ];
 
 // Spejler PLAYER_VISIBLE_BINARY_FLAG_KEYS i backenden: "beta" er off.
-const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_page_r5", "training_effort_levels", "training_w1_v2"];
+const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_page_r5", "training_effort_levels", "training_w1_v2", "scout_per_staff_3854"];
 
-// #5319: træningskatalog v3 er OFF på preview (som i prod), men kan tændes med
-// ?catalogV3=on for at se de nye sessioner i vælgerne. Huskes i localStorage
+// #5319: træningskatalog v3 er ON på preview (som i prod siden 11/2026); ?catalogV3=off
+// viser vælgerne uden de nye sessioner. Huskes i localStorage
 // (cz_mock_catalog_v3), samme mønster som ?bestRole/?youthSquads.
 function previewCatalogV3Enabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("catalogV3");
     if (param === "on") localStorage.setItem("cz_mock_catalog_v3", "1");
     if (param === "off") localStorage.setItem("cz_mock_catalog_v3", "0");
-    return localStorage.getItem("cz_mock_catalog_v3") === "1";
+    return localStorage.getItem("cz_mock_catalog_v3") !== "0";
   } catch {
     return false;
   }
@@ -174,6 +187,21 @@ function previewRacePageV6Enabled() {
 }
 previewRacePageV6Enabled();
 
+// #9119: Spejder v2 er ON på preview (som i prod siden 8/12); ?scoutV2=off slukker den,
+// ?scoutV2=on tænder igen og viser kø-demoen (alle spejdere optaget). Huskes i localStorage
+// (læses også af scoutingMock).
+function previewScoutV2Enabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("scoutV2");
+    if (param === "on") localStorage.setItem("cz_mock_scout_v2", "1");
+    if (param === "off") localStorage.setItem("cz_mock_scout_v2", "0");
+    return localStorage.getItem("cz_mock_scout_v2") !== "0";
+  } catch {
+    return true;
+  }
+}
+previewScoutV2Enabled();
+
 // #8049: den nye patch notes-side er OFF på preview (som i prod); ?patchNotesV2=on viser den.
 function previewPatchNotesV2Enabled() {
   try {
@@ -200,25 +228,25 @@ function previewAttackStory8045Enabled() {
 }
 previewAttackStory8045Enabled();
 
-// #7741: Træn nu-bonussen er OFF på preview (som i prod), men ?trainNowBonus=on viser mærket og teksterne.
+// #7741: Træn nu-bonussen er ON på preview (som i prod); ?trainNowBonus=off skjuler mærket og teksterne.
 export function previewTrainNowBonusEnabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("trainNowBonus");
     if (param === "on") localStorage.setItem("cz_mock_train_now_bonus", "1");
     if (param === "off") localStorage.setItem("cz_mock_train_now_bonus", "0");
-    return localStorage.getItem("cz_mock_train_now_bonus") === "1";
+    return localStorage.getItem("cz_mock_train_now_bonus") !== "0";
   } catch {
     return false;
   }
 }
 
-// #7947: I dag-fanen R5 er OFF på preview (som i prod); ?trainingR5=1 viser den, ?trainingR5=0 slukker.
+// #7947: I dag-fanen R5 er ON på preview (som i prod); ?trainingR5=0 viser den gamle side.
 export function previewTrainingR5Enabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("trainingR5");
     if (param === "1" || param === "on") localStorage.setItem("cz_mock_training_r5", "1");
     if (param === "0" || param === "off") localStorage.setItem("cz_mock_training_r5", "0");
-    return localStorage.getItem("cz_mock_training_r5") === "1";
+    return localStorage.getItem("cz_mock_training_r5") !== "0";
   } catch {
     return false;
   }
@@ -237,14 +265,39 @@ function previewSentenceCaseEnabled() {
   }
 }
 
-// #7947 W1 v2: Program-ugen + Grupper-fanen er OFF på preview (som i prod); ?trainingW1=1 viser den
-// (sammen med ?trainingR5=1), ?trainingW1=0 slukker. Huskes i localStorage.
+// #7947 W1 v2: Program-ugen + Grupper-fanen er ON på preview (som i prod); ?trainingW1=0 slukker.
+// Huskes i localStorage.
+// #6923: ?playerIdeas=1 taender spillernes roadmap-idéer paa preview (huskes i localStorage).
+export function previewPlayerIdeasEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("playerIdeas");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_player_ideas", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_player_ideas", "0");
+    return localStorage.getItem("cz_mock_player_ideas") === "1";
+  } catch {
+    return false;
+  }
+}
+
+// #9074: rytterdatabasen og Trup paa den faelles TanStack-tabel. OFF paa preview (som i prod);
+// ?tanstackTable=1 taender den og huskes i localStorage, ?tanstackTable=0 slukker.
+export function previewTanstackTableEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("tanstackTable");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_tanstack_table", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_tanstack_table", "0");
+    return localStorage.getItem("cz_mock_tanstack_table") === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function previewTrainingW1Enabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("trainingW1");
     if (param === "1" || param === "on") localStorage.setItem("cz_mock_training_w1", "1");
     if (param === "0" || param === "off") localStorage.setItem("cz_mock_training_w1", "0");
-    return localStorage.getItem("cz_mock_training_w1") === "1";
+    return localStorage.getItem("cz_mock_training_w1") !== "0";
   } catch {
     return false;
   }
@@ -258,6 +311,7 @@ let uiPrefs = {};
 function playerFlags() {
   return Object.fromEntries(PLAYER_VISIBLE_FLAG_KEYS.map((key) => {
     if (key === "race_page_v6") return [key, previewRacePageV6Enabled()];
+    if (key === "scouting_v2_9119") return [key, previewScoutV2Enabled()];
     if (key === "patch_notes_v2_8049") return [key, previewPatchNotesV2Enabled()];
     if (key === "attack_story_8045") return [key, previewAttackStory8045Enabled()];
     // #8298: holdplanerne (Today's plan) foelger ?stagePlan=1 paa preview; i prod er kontakten taendt.
@@ -267,8 +321,11 @@ function playerFlags() {
     if (key === "training_page_r5") return [key, previewTrainingR5Enabled()];
     if (key === "sentence_case_8725") return [key, previewSentenceCaseEnabled()];
     if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
-    // #8540: ?xp=1 taender XP-kontakten paa preview, saa profilens Udvikling-fane kan ses med XP-linjer.
-    if (key === "development_xp_model" && previewXpLinesActive()) return [key, true];
+    if (key === "player_ideas_6923") return [key, previewPlayerIdeasEnabled()];
+    if (key === "tanstack_table_9074") return [key, previewTanstackTableEnabled()];
+    // #8540: XP-kontakten er on som i prod; ?xp=0 slukker den og XP-linjerne paa preview.
+    if (key === "development_xp_model") return [key, previewXpLinesActive()];
+    if (TRAINING_PROD_ON_KEYS.includes(key)) return [key, true];
     if (key === "champion_jerseys_7824") return [key, previewChampionJerseysEnabled()];
     if (key === "potential_estimate_display") return [key, previewPotentialEstimateEnabled()];
     const stage = flags.find((f) => f.key === key)?.stage;

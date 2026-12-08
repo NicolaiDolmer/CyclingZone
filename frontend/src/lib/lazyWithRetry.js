@@ -139,6 +139,15 @@ export async function loadWithRetry(importFn, options = {}) {
   }
 }
 
+// #9181 (LCP): `preload()` starter hentningen af chunken nu, uden at rendere.
+// En ready-gate (I18nReadyGate) bruger den, så sidens chunk hentes samtidig med
+// sidens tekster i stedet for bagefter. Fejl ignoreres her: den rigtige
+// indlæsning (lazy) ejer stadig retry, cache-rensning og fejlvisning.
 export function lazyWithRetry(importFn) {
-  return lazy(() => loadWithRetry(importFn));
+  const component = lazy(() => loadWithRetry(importFn));
+  return Object.assign(component, {
+    preload() {
+      return Promise.resolve().then(importFn).catch(() => undefined);
+    },
+  });
 }

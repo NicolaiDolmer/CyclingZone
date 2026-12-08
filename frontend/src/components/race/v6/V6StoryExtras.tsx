@@ -73,7 +73,8 @@ export default function V6StoryExtras({
   const ttWords = timeTrial && view.full && dayWords.length > 0 ? dayWords.map((s) => t(reportTextKey(s.key), s.params)).join(" ") : null;
   const showReport = view.full && report.length > 0;
   const showLoss = view.full && !timeTrial && (loss.entries.length > 0 || Boolean(loss.unknown));
-  const right = showReport || showLoss || (view.full && !timeTrial);
+  // #8383: enkeltstartens sætninger kommer også fra løbsloggen, så kildelinjen står under dem.
+  const right = showReport || showLoss || (view.full && !timeTrial) || Boolean(ttWords);
   if (!dayLine && !weather && !ttWords && !right) return null;
 
   const title = isStageRace ? t("stagePageV2.story.title", { number: stageNumber }) : t("stagePageV2.story.titleOneDay");

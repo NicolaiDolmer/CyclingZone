@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import { scoutSortValue } from "../../lib/scouting.js";
+import { bandMidValue } from "../../lib/formatProjectedBand.ts";
 import {
-  bandText, barPct, buildDevelopmentRows, devSummary, nextSort, previewXpDevelopment, sortDevRows, topOf, topSortValue,
+  barPct, buildDevelopmentRows, devSummary, nextSort, previewXpDevelopment, sortDevRows, topOf, topSortValue,
   xpDevelopmentMode, buildDevelopmentFixture, seasonRatingChange, signedText, DEFAULT_SORT, DEV_FIXTURE_TODAY, MAX_ABILITIES, type DevRiderInput,
   dayKeyMinus, dayXpByAbility, gainsLast30, xpLineOf,
   DEV_COLUMNS, defaultDevColumns, naturalTypeLine, parseDevColumns, serializeDevColumns, sortAfterColumns, toggleDevColumn,
@@ -58,8 +60,10 @@ test("expected top: the shared estimate when it is there, else the band without 
   assert.equal(topSortValue(view), 74);
   const band = topOf({ prog: { lo: 66, hi: 66 } });
   assert.deepEqual(band, { kind: "band", lo: 66, hi: 66 });
-  assert.equal(bandText(band as { lo: number; hi: number }), "66", "never an interval without width");
-  assert.equal(bandText({ lo: 64, hi: 69 }), "64-69");
+  assert.equal(bandMidValue(64, 69), 67, "one number, the middle of the band (#9132)");
+  assert.equal(bandMidValue(66, 66), 66);
+  assert.equal(topSortValue({ kind: "band", lo: 60, hi: 70 }), 65, "the middle of the band, like the squad page");
+  assert.equal(topSortValue({ kind: "band", lo: 60, hi: 70 }), scoutSortValue({ prog: { lo: 60, hi: 70 } }));
   assert.deepEqual(topOf(undefined), { kind: "none" });
   assert.equal(topSortValue({ kind: "none" }), null);
 });
@@ -162,7 +166,12 @@ test("expected top: an academy intake rider keeps his academy prognosis (estimat
   const top = topOf({ academyPrognosis: prognosis });
   assert.equal(top.kind, "academy");
   assert.equal(top.kind === "academy" ? top.prognosis : null, prognosis);
-  assert.equal(topSortValue(top), null);
+  assert.equal(topSortValue(top), 55, "sorts on the middle of his academy band, like the squad page");
+  assert.equal(topSortValue({ kind: "academy", prognosis: { band: null } }), null);
+  // #9132 review: with both fields the academy prognosis wins, in the same order as scoutSortValue.
+  const both = { academyPrognosis: prognosis, prog: { lo: 80, hi: 90 } };
+  assert.equal(topOf(both).kind, "academy");
+  assert.equal(topSortValue(topOf(both)), scoutSortValue(both));
 });
 
 test("rating this season: the rating now minus the rating with this season's points taken off (ejer 19/11)", () => {

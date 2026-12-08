@@ -2,6 +2,7 @@
 // #8584: hvert tidsvindue er en fast uge, dato eller milepæl. Det der bygges nu, står øverst i sin horisont med et "I gang"-
 // mærke og har ingen skala (det der er i beta, står kun på Beta-fanen, #6160);
 // planlagte punkter har én ("Important to you?"). Kvartaler og år er foldet.
+import { CommunityIdeaDetails } from "./PlayerIdeas.tsx";
 import { useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -82,6 +83,7 @@ export default function PlanTab(props: PlanTabProps) {
           <div className="min-w-0">
             {!planned && <div className="mb-1"><StatusBadge state="info">{t("plan.badgeInProgress")}</StatusBadge></div>}
             <RowTitle isNew={props.isNew(item)} newLabel={t("labels.new")}>{localTitle(item, lang)}</RowTitle>
+            <CommunityIdeaDetails itemId={item.id} />
             <RowMeta>{itemCategoryTitle(item, lang)}</RowMeta>
           </div>
         </div>

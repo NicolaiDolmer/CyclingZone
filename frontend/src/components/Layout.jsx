@@ -1,5 +1,5 @@
 import { PUBLIC_ROADMAP_CATEGORY_FILTER } from "../lib/roadmapVoting.js";
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useLayoutEffect, useId, useRef, Suspense } from "react";
 import { Outlet, Link, NavLink, useNavigate, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
@@ -54,6 +54,7 @@ import {
 } from "../lib/roadmapUnread.ts"; // #5673: samme prik-recipe som patch notes
 import { syncSeenMarkers } from "../lib/seenMarkers6515.ts"; // #6515: prikkerne foelger brugeren
 import { setAccountFloor, clearAccountFloor } from "../lib/accountFloor8968.ts"; // #8968: intet fra før kontoen er ulæst
+import { clearDashboardReserveHints } from "../lib/dashboardReserveHints.ts"; // #9181
 import ProBadge from "./ProBadge";
 import { useSubscription } from "../lib/useSubscription";
 import { useActionSummary } from "../hooks/useActionSummary";
@@ -65,9 +66,9 @@ import { youthSquadNavItems, YOUTH_SQUAD_PATHS } from "../lib/youthSquadPages.ts
 import { useYouthSquadPages, useYouthSquadPagesSync } from "../lib/useYouthSquadPages.ts"; // #5519
 import { loadFeatureFlagStages, isBetaStage } from "../lib/featureStage.ts"; // #5404
 import BetaBadge from "./ui/BetaBadge.tsx"; // #5404
-import { SENTENCE_CASE_FLAG_KEY, isSentenceCaseOn, applySentenceCase } from "../lib/sentenceCaseFlag.ts"; // #8725
-import { SENTENCE_CASE } from "./ui/sentenceCase.ts"; // #8725
-import { isGroupOpen, movePlanningIntoClubhouse, readOpenGroups, writeOpenGroups } from "../lib/navOpenGroups.ts"; // #8816
+import { SENTENCE_CASE_FLAG_KEY, isSentenceCaseOn, applySentenceCase, resolveSentenceCase, readCachedSentenceCase, writeCachedSentenceCase } from "../lib/sentenceCaseFlag.ts"; // #8725, #9156
+import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "./ui/sentenceCase.ts"; // #8725, #9153
+import { isGroupOpen, openActiveGroup, summarizeGroupSignals, withoutQuickNavItems, movePlanningIntoClubhouse } from "../lib/navOpenGroups.ts"; // #8816, #9153
 import { useAppBadge } from "../pwa/appBadge.ts"; // #6584
 const SidebarSearch = lazyWithRetry(() => import("./navigation/SidebarSearch.tsx")); // #8816
 
@@ -100,7 +101,7 @@ const API = import.meta.env.VITE_API_URL;
 // tre kort-kolonner) — den capper selv på 1600px, shellen må bare ikke klemme
 // den ned i max-w-6xl.
 // #5519: U23 team- og Junior team-siderne er T2 som /team (samme DataTable).
-const WIDE_CONTENT_ROUTES = new Set(["/riders", "/watchlist", "/auctions", "/team", "/transfers", "/training", "/planning", "/standings", "/resultater", "/race-centre", "/academy", ...YOUTH_SQUAD_PATHS]);
+const WIDE_CONTENT_ROUTES = new Set(["/riders", "/watchlist", "/auctions", "/team", "/transfers", "/training", "/planning", "/standings", "/resultater", "/race-centre", "/academy", "/roadmap/contributions", ...YOUTH_SQUAD_PATHS]);
 // #2849 bølge 4: T3-profil/detalje-sider (PAGE_TEMPLATES.md) ejer hele fladen —
 // hero-båndet skal bleede edge-to-edge (til sidebar-kanten), og siden sætter selv
 // indre max-w-5xl + padding. Layout-containeren dropper derfor padding + cap helt
@@ -156,13 +157,15 @@ const NAV_ICONS = {
   "/admin/value-transition": RefreshIcon,
   "/admin/value-preview": EyeIcon,
 };
-// #8816 hierarki A (ejer 26/11, fast regel i TASTE P5 for overskrifter i menuer):
-// gruppenavnet har punkternes størrelse (15 px), halvfed, dæmpet farve (sidebar-2,
-// over 4,5:1 på den navy menu i både lys og mørk), og ekstra luft ovenover.
-// Kun bag kontakten; slukket gælder de gamle klasser foran.
-const NAV_ITEM_TYPE_8816 = "sentence:text-[15px]";
-const NAV_GROUP_HEADER_8816 = "sentence:pt-6 sentence:pb-1.5";
-const NAV_GROUP_LABEL_8816 = "sentence:text-[15px] sentence:leading-5 sentence:font-semibold";
+// #8816 hierarki A (TASTE P5, regel A): gruppenavnet har punkternes størrelse,
+// halvfed, dæmpet farve (sidebar-2, over 4,5:1 på den navy menu i lys og mørk)
+// og lidt luft ovenover. #9153 (ejer + beta 4/12): teksten var for stor og der
+// var for meget luft, så punkter og gruppenavne står nu i den gamle menus 13 px
+// med mindre luft. På touch er hvert punkt og hver overskrift mindst 44 px høj
+// (TASTE P16). Kun bag kontakten; slukket gælder de gamle klasser foran.
+const NAV_ITEM_TOUCH_9153 = "sentence:pointer-coarse:min-h-11";
+const NAV_GROUP_HEADER_8816 = "sentence:pt-3 sentence:pb-1 sentence:pointer-coarse:min-h-11";
+const NAV_GROUP_LABEL_8816 = "sentence:text-[13px] sentence:leading-5 sentence:font-semibold";
 function navIconFor(to) {
   if (NAV_ICONS[to]) return NAV_ICONS[to];
   if (to.startsWith("/managers/")) return UserIcon;
@@ -416,7 +419,7 @@ function NavItem({ to, label, badge, beta, dot, dotLabel, dotLabelUrgent, onClic
   // isActive her, så Link + vores eget aria-current er den ene sandhed.
   return (
     <Link to={to} onClick={onClick} title={title} aria-current={isActive ? "page" : undefined}
-      className={`group relative flex items-center justify-between mx-2 px-3 py-2 rounded-cz text-[13px] ${NAV_ITEM_TYPE_8816} transition-all duration-150
+      className={`group relative flex items-center justify-between mx-2 px-3 py-2 rounded-cz text-[13px] ${NAV_ITEM_TOUCH_9153} transition-all duration-150
         ${isActive
           ? "bg-cz-accent/12 text-cz-accent font-medium cursor-default"
           : "text-cz-sidebar-2 hover:text-cz-sidebar-1 hover:bg-cz-sidebar-hover"}`}>
@@ -457,9 +460,102 @@ function NavItem({ to, label, badge, beta, dot, dotLabel, dotLabelUrgent, onClic
   );
 }
 
-function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineCount, navGroups, bottomItems, openGroups, toggleGroup, activeGroupKey, lockActiveGroup, signOut, location, badgeCounts, dotFlags, dotTones, logoutLabel, loginLabel, isAnonymous, onOpenFeedback, contactLabel }) {
+// #9153: Konto og hjælp er en foldbar gruppe som de andre (ejer 4/12).
+export const ACCOUNT_GROUP_KEY = "konto";
+
+// #9153: en lukket gruppe viser samlet, om der er nyt inde i den, så indbakkens
+// tal, ulæst-prikker og udtagelsespåmindelsen ikke forsvinder bag overskriften.
+// Samme pille og prik som punkterne selv (ingen ny stil).
+function NavGroupSignal({ signal, label }) {
+  if (signal.count > 0) {
+    // En gul/rød påmindelse inde i gruppen får sin prik ved siden af tallet, så den
+    // ikke forsvinder i en almindelig guld-pille.
+    const urgentTone = signal.dot && signal.tone !== "none";
+    return (
+      <span className="flex items-center gap-1.5 shrink-0" title={label}>
+        {urgentTone && <span aria-hidden="true" className={`block w-2 h-2 rounded-full ${NAV_DOT_TONE_CLASS[signal.tone]}`} />}
+        <span className="bg-cz-accent text-cz-on-accent text-3xs font-black px-1.5 py-0.5 rounded-full leading-none tabular-nums">
+          {formatNavBadgeCount(signal.count)}
+        </span>
+        <span className="sr-only">{label}</span>
+      </span>
+    );
+  }
+  const toneClass = signal.tone === "none" ? "bg-cz-accent" : NAV_DOT_TONE_CLASS[signal.tone];
+  return (
+    <span className="shrink-0" title={label}>
+      <span aria-hidden="true" className={`block w-2 h-2 rounded-full ${toneClass}`} />
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
+// #9153: én overskrift for alle foldbare grupper, også den man står i.
+// containsActive: gruppen rummer siden, men er lukket; navnet står så lysere.
+function NavGroupHeader({ label, isOpen, onToggle, controlsId, signal, containsActive, signalLabel }) {
+  const showSignal = !isOpen && signal && (signal.count > 0 || signal.dot);
+  return (
+    <button
+      type="button"
+      aria-expanded={Boolean(isOpen)}
+      aria-controls={isOpen ? controlsId : undefined}
+      onClick={onToggle}
+      className={`w-full flex items-center justify-between gap-2 px-4 pt-4 pb-1 group ${NAV_GROUP_HEADER_8816}`}>
+      <span className={`text-3xs font-bold uppercase tracking-[0.14em] ${containsActive && !isOpen ? "text-cz-sidebar-1" : "text-cz-sidebar-2"} group-hover:text-cz-sidebar-1 transition-colors ${SENTENCE_CASE} ${NAV_GROUP_LABEL_8816}`}>
+        {label}
+      </span>
+      <span className="flex items-center gap-2 shrink-0">
+        {showSignal && <NavGroupSignal signal={signal} label={signalLabel} />}
+        <ChevronDownIcon aria-hidden="true" className={`w-3 h-3 text-cz-sidebar-3 group-hover:text-cz-sidebar-2 transition-all duration-200 ${isOpen ? "rotate-180" : ""}`} />
+      </span>
+    </button>
+  );
+}
+
+function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineCount, navGroups, bottomItems, openGroups, toggleGroup, activeGroupKey, newMenu, signOut, location, badgeCounts, dotFlags, dotTones, logoutLabel, loginLabel, isAnonymous, onOpenFeedback, contactLabel }) {
   const { t } = useTranslation(["common", "finance"]);
   const { isPro, isFounder } = useSubscription(team?.id);
+  // #9153 (ejer 4/12): søgefeltet står bag en lup og åbnes ved klik.
+  const idPrefix = useId();
+  const searchId = `${idPrefix}-search`;
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchButtonRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const showSearch = newMenu && !isAnonymous;
+  // Søgefeltet lukker, når spilleren skifter side (også via et menupunkt).
+  const pathname = location?.pathname;
+  useEffect(() => { setSearchOpen(false); }, [pathname]);
+  function closeSearch() {
+    setSearchOpen(false);
+    searchButtonRef.current?.focus();
+  }
+  function groupSignal(items) {
+    return summarizeGroupSignals(items.map((item) => ({
+      count: resolveNavBadgeCount(item, badgeCounts),
+      dot: resolveNavDot(item, dotFlags),
+      tone: resolveNavDotTone(item, dotTones),
+    })));
+  }
+  const navItemProps = { onClick: onNav, location, badgeCounts, dotFlags, dotTones };
+  const bottomNavItems = bottomItems.map(item => <NavItem key={item.to} {...item} {...navItemProps} />);
+  // #2602: Contact/feedback-indgang — samme sted som Help (bottom nav),
+  // IKKE en flydende knap. Åbner FeedbackModal i stedet for at navigere,
+  // derfor et rent button-element frem for NavItem (som altid er et Link).
+  const contactButton = (
+    <div className="mx-2">
+      <button
+        type="button"
+        onClick={() => { onNav?.(); onOpenFeedback?.(); }}
+        className={`group relative flex w-full items-center px-3 py-2 rounded-cz text-[13px] ${NAV_ITEM_TOUCH_9153} text-cz-sidebar-2 hover:text-cz-sidebar-1 hover:bg-cz-sidebar-hover transition-all duration-150`}
+      >
+        <span className="flex items-center gap-2.5 min-w-0">
+          <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full shrink-0 bg-cz-sidebar-3 group-hover:bg-cz-sidebar-2 transition-colors duration-150 sentence:hidden" />
+          <EditIcon size={16} className="hidden sentence:block shrink-0" />
+          <span className="truncate">{contactLabel}</span>
+        </span>
+      </button>
+    </div>
+  );
+  const accountOpen = isGroupOpen(ACCOUNT_GROUP_KEY, openGroups);
   return (
     <div className="flex flex-col h-full">
       {/* Logo + team */}
@@ -499,7 +595,7 @@ function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineC
           )}
           {marketBalance.mode === "balance" && (
             <>
-              <p className={`text-3xs text-cz-sidebar-2 uppercase tracking-widest mb-0.5 ${SENTENCE_CASE}`}>{t("sidebar.balance")}</p>
+              <p className={`text-3xs text-cz-sidebar-2 uppercase tracking-widest mb-0.5 ${SENTENCE_CASE} ${STAT_LABEL_SENTENCE_SIZE}`}>{t("sidebar.balance")}</p>
               <p className="text-cz-accent font-mono font-bold text-sm leading-tight tabular-nums">{formatNumber(marketBalance.value)} CZ$</p>
             </>
           )}
@@ -516,51 +612,60 @@ function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineC
         </div>
       )}
 
-      {/* Online indicator */}
-      {onlineCount > 0 && (
-        <div className="px-4 py-2 border-b border-cz-sidebar-border">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-cz-success" />
-            <span className="text-cz-sidebar-2 text-3xs">{t("sidebar.onlineNow", { count: onlineCount })}</span>
-          </span>
+      {/* Online indicator. #9153 (ejer 4/12): lupen til søgningen står i samme
+          række til højre, så søgefeltet kun fylder, når man har åbnet det. */}
+      {(onlineCount > 0 || showSearch) && (
+        <div className={`px-4 border-b border-cz-sidebar-border ${showSearch ? "py-1 flex items-center justify-between gap-2" : "py-2"}`}>
+          {onlineCount > 0 ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-cz-success" />
+              <span className="text-cz-sidebar-2 text-3xs">{t("sidebar.onlineNow", { count: onlineCount })}</span>
+            </span>
+          ) : <span />}
+          {showSearch && (
+            <button
+              ref={searchButtonRef}
+              type="button"
+              onClick={() => setSearchOpen((open) => !open)}
+              aria-expanded={searchOpen}
+              aria-controls={searchOpen ? searchId : undefined}
+              aria-label={t("sidebar.searchOpen")}
+              title={searchOpen ? t("sidebar.searchClose") : t("sidebar.searchOpen")}
+              className={`-me-2 grid min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 shrink-0 place-items-center rounded-cz transition-colors hover:bg-cz-sidebar-hover hover:text-cz-sidebar-1 ${searchOpen ? "text-cz-sidebar-1 bg-cz-sidebar-hover" : "text-cz-sidebar-2"}`}>
+              <SearchIcon size={16} />
+            </button>
+          )}
         </div>
       )}
 
       <nav className="flex-1 overflow-x-hidden overflow-y-auto py-2">
-        {lockActiveGroup && !isAnonymous && (
-          <Suspense fallback={null}><SidebarSearch onNavigate={onNav} /></Suspense>
+        {showSearch && searchOpen && (
+          <div id={searchId}>
+            <Suspense fallback={null}>
+              <SidebarSearch
+                onNavigate={() => { setSearchOpen(false); onNav?.(); }}
+                onClose={closeSearch} />
+            </Suspense>
+          </div>
         )}
         {navGroups.map(group => {
-          // #8816: bag kontakten er gruppen med den aktive side altid åben og kan
-          // ikke foldes sammen; de andre følger spillerens eget valg.
-          const lockedOpen = lockActiveGroup && group.key === activeGroupKey;
-          const isOpen = isGroupOpen(group.key, openGroups, activeGroupKey, lockActiveGroup);
+          // #9153: alle grupper kan foldes, også den man står i (ejer 4/12).
+          const isOpen = isGroupOpen(group.key, openGroups);
+          const listId = `${idPrefix}-${group.key}`;
           return (
             <div key={group.key} className="mb-1">
-              {/* Section label — clearly a label, not a link */}
-              {lockedOpen ? (
-                <div className={`w-full flex items-center justify-between px-4 pt-4 pb-1 ${NAV_GROUP_HEADER_8816}`}>
-                  <span className={`text-3xs font-bold uppercase tracking-[0.14em] text-cz-sidebar-2 ${SENTENCE_CASE} ${NAV_GROUP_LABEL_8816}`}>
-                    {group.label}
-                  </span>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  aria-expanded={Boolean(isOpen)}
-                  onClick={() => toggleGroup(group.key)}
-                  className={`w-full flex items-center justify-between px-4 pt-4 pb-1 group ${NAV_GROUP_HEADER_8816}`}>
-                  <span className={`text-3xs font-bold uppercase tracking-[0.14em] text-cz-sidebar-2 group-hover:text-cz-sidebar-1 transition-colors ${SENTENCE_CASE} ${NAV_GROUP_LABEL_8816}`}>
-                    {group.label}
-                  </span>
-                  <ChevronDownIcon aria-hidden="true" className={`w-3 h-3 sentence:w-4 sentence:h-4 text-cz-sidebar-3 group-hover:text-cz-sidebar-2 transition-all duration-200 ${isOpen ? "rotate-180" : ""}`} />
-                </button>
-              )}
-
+              <NavGroupHeader
+                label={group.label}
+                isOpen={isOpen}
+                onToggle={() => toggleGroup(group.key)}
+                controlsId={listId}
+                signal={newMenu ? groupSignal(group.items) : null}
+                signalLabel={t("a11y.navGroupHasNews")}
+                containsActive={newMenu && group.key === activeGroupKey} />
               {isOpen && (
-                <div className="py-0.5">
+                <div id={listId} className="py-0.5">
                   {group.items.map(item => (
-                    <NavItem key={item.to} {...item} onClick={onNav} location={location} badgeCounts={badgeCounts} dotFlags={dotFlags} dotTones={dotTones} />
+                    <NavItem key={item.to} {...item} {...navItemProps} />
                   ))}
                 </div>
               )}
@@ -570,31 +675,34 @@ function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineC
 
         {/* Bottom nav items */}
         <div className="h-px bg-cz-sidebar-border my-3 mx-4" />
-        <div className={`px-4 pt-4 pb-1 ${NAV_GROUP_HEADER_8816}`}>
-          <span className={`text-3xs font-bold uppercase tracking-[0.14em] text-cz-sidebar-2 ${SENTENCE_CASE} ${NAV_GROUP_LABEL_8816}`}>
-            {t("nav.group.accountHelp")}
-          </span>
-        </div>
-        {bottomItems.map(item => (
-          <NavItem key={item.to} {...item} onClick={onNav} location={location} badgeCounts={badgeCounts} dotFlags={dotFlags} dotTones={dotTones} />
-        ))}
-
-        {/* #2602: Contact/feedback-indgang — samme sted som Help (bottom nav),
-            IKKE en flydende knap. Åbner FeedbackModal i stedet for at navigere,
-            derfor et rent button-element frem for NavItem (som altid er et Link). */}
-        <div className="mx-2">
-          <button
-            type="button"
-            onClick={() => { onNav?.(); onOpenFeedback?.(); }}
-            className={`group relative flex w-full items-center px-3 py-2 rounded-cz text-[13px] ${NAV_ITEM_TYPE_8816} text-cz-sidebar-2 hover:text-cz-sidebar-1 hover:bg-cz-sidebar-hover transition-all duration-150`}
-          >
-            <span className="flex items-center gap-2.5 min-w-0">
-              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full shrink-0 bg-cz-sidebar-3 group-hover:bg-cz-sidebar-2 transition-colors duration-150 sentence:hidden" />
-              <EditIcon size={16} className="hidden sentence:block shrink-0" />
-              <span className="truncate">{contactLabel}</span>
-            </span>
-          </button>
-        </div>
+        {newMenu ? (
+          <div className="mb-1">
+            <NavGroupHeader
+              label={t("nav.group.accountHelp")}
+              isOpen={accountOpen}
+              onToggle={() => toggleGroup(ACCOUNT_GROUP_KEY)}
+              controlsId={`${idPrefix}-${ACCOUNT_GROUP_KEY}`}
+              signal={groupSignal(bottomItems)}
+              signalLabel={t("a11y.navGroupHasNews")}
+              containsActive={activeGroupKey === ACCOUNT_GROUP_KEY} />
+            {accountOpen && (
+              <div id={`${idPrefix}-${ACCOUNT_GROUP_KEY}`} className="py-0.5">
+                {bottomNavItems}
+                {contactButton}
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="px-4 pt-4 pb-1">
+              <span className={`text-3xs font-bold uppercase tracking-[0.14em] text-cz-sidebar-2 ${SENTENCE_CASE}`}>
+                {t("nav.group.accountHelp")}
+              </span>
+            </div>
+            {bottomNavItems}
+            {contactButton}
+          </>
+        )}
 
         {/* #679: fast Discord-join-link mod community-serveren (ekstern). */}
         <DiscordJoinLink variant="sidebar" label={t("sidebar.joinDiscord")} onClick={onNav} className="mt-1" />
@@ -697,8 +805,17 @@ export default function Layout({ viewerId } = {}) {
   const [flagStages, setFlagStages] = useState({});
   const patchNotesLatestDate = pickPatchNotesMarker(patchNotesMeta, /** @type {Record<string, string>} */ (flagStages).patch_notes_v2_8049); // #8049
   const boardMandateBeta = isBetaStage(flagStages.board_mandate_model_enabled);
-  const sentenceCaseOn = isSentenceCaseOn(flagStages[SENTENCE_CASE_FLAG_KEY]); // #8725
+  // #8725 · #9156: indtil stadierne er hentet, gælder enhedens sidst kendte svar,
+  // så den gamle menu ikke tegnes først og skiftes ud med den nye (menuen hoppede).
+  const [cachedSentenceCase] = useState(() => readCachedSentenceCase());
+  const sentenceCaseOn = resolveSentenceCase(flagStages, cachedSentenceCase);
   useEffect(() => {
+    if (Object.keys(flagStages).length === 0) return; // ikke hentet endnu, eller fejlet: behold det huskede
+    if (!session) return; // logget ud: overskriv ikke en beta-testers huskede svar
+    writeCachedSentenceCase(isSentenceCaseOn(flagStages[SENTENCE_CASE_FLAG_KEY]));
+  }, [flagStages, session]);
+  // useLayoutEffect: attributten skal stå på <html>, før browseren tegner første gang.
+  useLayoutEffect(() => {
     applySentenceCase(sentenceCaseOn);
     // Fjern attributten når Layout unmountes (fx log ud → /login), så beta-stilen ikke hænger ved.
     return () => applySentenceCase(false);
@@ -737,8 +854,8 @@ export default function Layout({ viewerId } = {}) {
   }
 
   useEffect(() => {
-    // #8816: bag kontakten holdes den aktive gruppe åben i render (isGroupOpen),
-    // så spillerens gemte valg for grupperne ikke overskrives ved navigation.
+    // #9153: bag kontakten foldes den aktive gruppe ud i effekten længere nede,
+    // kun når spilleren kommer ind i en ny gruppe, så den kan lukkes.
     if (sentenceCaseOn) return;
     const groups = buildNavGroups(t, academyEnabled, facilitiesEnabled, scoutSystemEnabled, youthSquadPagesEnabled, boardMandateBeta);
     if (isAdmin) groups.push(buildAdminGroup(t, isOwner));
@@ -748,12 +865,6 @@ export default function Layout({ viewerId } = {}) {
     const activeGroup = groups.find(g => g.items.some(i => pathMatchesNavItem(location, i)));
     if (activeGroup) setOpenGroups(prev => ({ ...prev, [activeGroup.key]: true }));
   }, [location, isAdmin, isOwner, t, academyEnabled, facilitiesEnabled, scoutSystemEnabled, youthSquadPagesEnabled, boardMandateBeta, sentenceCaseOn]);
-
-  // #8816: når kontakten er tændt, starter grupperne fra spillerens eget valg på
-  // denne enhed (lib/navOpenGroups.ts). Slukket = den gamle adfærd uden lager.
-  useEffect(() => {
-    if (sentenceCaseOn) setOpenGroups(readOpenGroups());
-  }, [sentenceCaseOn]);
 
   // #7009: mobilmenuen lukker KUN ved navigation. Før lå lukningen i effekten ovenfor,
   // så den også lukkede, når sprog, admin-status eller feature-flag landede asynkront
@@ -1020,15 +1131,14 @@ export default function Layout({ viewerId } = {}) {
     // #6590: slet enhedens push-abonnement foer sessionen forsvinder (hoejst 1,5 s).
     await import("../pwa/push/pushApi.ts").then((m) => m.forgetPushOnThisDevice()).catch(() => {});
     clearAccountFloor(); // #8968
+    clearDashboardReserveHints(); // #9181
     const { error } = await supabase.auth.signOut();
     if (error) reportActionFailure("auth_sign_out", { reason: error.message });
     navigate("/login");
   }
 
   function toggleGroup(key) {
-    const next = { ...openGroups, [key]: !openGroups[key] };
-    setOpenGroups(next);
-    if (sentenceCaseOn) writeOpenGroups(next); // #8816: valget huskes kun bag kontakten
+    setOpenGroups(prev => ({ ...prev, [key]: !prev[key] }));
   }
 
   function handleSetupComplete(updatedTeam) {
@@ -1041,7 +1151,14 @@ export default function Layout({ viewerId } = {}) {
   const baseGroups = sentenceCaseOn ? movePlanningIntoClubhouse(builtGroups) : builtGroups;
   const navGroups = isAdmin ? [...baseGroups, buildAdminGroup(t, isOwner)] : baseGroups;
   const bottomItems = buildBottomItems(t, team);
-  const activeGroupKey = navGroups.find(g => g.items.some(i => pathMatchesNavItem(location, i)))?.key ?? null; // #8816
+  // #8816/#9153: gruppen med siden man står på; Konto og hjælp tæller med bag kontakten.
+  const activeGroupKey = navGroups.find(g => g.items.some(i => pathMatchesNavItem(location, i)))?.key
+    ?? (sentenceCaseOn && bottomItems.some(i => pathMatchesNavItem(location, i)) ? ACCOUNT_GROUP_KEY : null);
+  // #9153 (ejer 4/12): alle grupper er lukket ved indlæsning, ligesom i den gamle
+  // menu, og gruppen foldes ud, når spilleren kommer ind i den. Den kan lukkes igen.
+  useEffect(() => {
+    if (sentenceCaseOn) setOpenGroups(prev => openActiveGroup(prev, activeGroupKey));
+  }, [sentenceCaseOn, activeGroupKey]);
 
   const needsSetup = teamLoaded && !team?.manager_name;
   // #3811: ulæst-prik-flag pr. `to` — samme recipe som badgeCounts ovenfor.
@@ -1063,7 +1180,7 @@ export default function Layout({ viewerId } = {}) {
     navigate, team, balance, marketBalance, onlineCount, navGroups, bottomItems, openGroups, toggleGroup, signOut, location,
     badgeCounts: sentenceCaseOn ? { ...badgeCounts, "/planning": selectionReminder.count } : badgeCounts,
     dotFlags, dotTones,
-    activeGroupKey, lockActiveGroup: sentenceCaseOn, // #8816
+    activeGroupKey, newMenu: sentenceCaseOn, // #8816/#9153
     logoutLabel: t("nav.item.logout"),
     loginLabel: t("landing:nav.login"),
     isAnonymous: !session,
@@ -1093,7 +1210,8 @@ export default function Layout({ viewerId } = {}) {
         <div className="fixed inset-0 z-overlay md:hidden">
           <div className="absolute inset-0 bg-black/60" onClick={() => setMobileOpen(false)} />
           <aside className="absolute left-0 top-0 h-full w-52 bg-cz-sidebar border-r border-cz-sidebar-border z-10">
-            <SidebarContent {...sidebarProps} onNav={() => setMobileOpen(false)} />
+            {/* #9153: skuffen gentager ikke bundbjælkens punkter (kortere Klubhus på telefonen). */}
+            <SidebarContent {...sidebarProps} navGroups={sentenceCaseOn ? withoutQuickNavItems(navGroups) : navGroups} onNav={() => setMobileOpen(false)} />
           </aside>
         </div>
       )}

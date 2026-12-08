@@ -11,7 +11,18 @@
 export const UI_PREF_SCHEMA = Object.freeze({
   // #7778: løbssidens ruteprofil skjult (true) eller vist (false/ingen række).
   race_route_hidden: "boolean",
+  // #9074: rytterdatabasens kolonnevælger, de SKJULTE kolonnenøgler kommasepareret
+  // ("" = alle vises). Valget følger spilleren på alle enheder (TASTE P22).
+  table_hidden_columns_rider_database: "string",
 });
+
+/** Loft for tekst-værdier, så rækken aldrig bliver et frit lager. */
+export const UI_PREF_STRING_MAX = 500;
+
+function isValidPrefValue(key, value) {
+  if (typeof value !== UI_PREF_SCHEMA[key]) return false;
+  return typeof value !== "string" || value.length <= UI_PREF_STRING_MAX;
+}
 
 export const UI_PREF_KEYS = Object.freeze(Object.keys(UI_PREF_SCHEMA));
 
@@ -31,7 +42,7 @@ export function sanitizeUiPrefsPatch(body) {
   if (unknown.length) {
     return { ok: false, errorCode: "ui_prefs_unknown_keys", error: `Unknown pref keys: ${unknown.join(", ")}` };
   }
-  const wrongType = keys.filter((k) => typeof prefs[k] !== UI_PREF_SCHEMA[k]);
+  const wrongType = keys.filter((k) => !isValidPrefValue(k, prefs[k]));
   if (wrongType.length) {
     return { ok: false, errorCode: "ui_prefs_invalid_value", error: `Invalid value for: ${wrongType.join(", ")}` };
   }
@@ -49,7 +60,7 @@ export function publicUiPrefs(stored) {
   const out = {};
   for (const key of UI_PREF_KEYS) {
     const value = /** @type {any} */ (stored)[key];
-    if (typeof value === UI_PREF_SCHEMA[key]) out[key] = value;
+    if (isValidPrefValue(key, value)) out[key] = value;
   }
   return out;
 }

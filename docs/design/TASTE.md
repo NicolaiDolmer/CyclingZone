@@ -67,7 +67,7 @@ Tæt er ikke det samme som rodet. Football Manager er tæt fordi alt sidder i et
 - **Rigtigt i dag:** `standings-desktop-light.png`: kolonner højrestillet, tabulære tal, "FØRER"-pille i guld, DIG-markør, zone-forklaring under.
 - **Forkert i dag:** `riders-desktop-light.png`: rytterens hold ("E2E Racing") ombrydes over to linjer i en smal kolonne, status-badge og type-badge har forskellig højde og farvelogik, og CLM-kolonnens 52/86 vises som farvede firkanter uden forklaring på fladen.
 - **Forkert på mobil:** `riders-mobile-light.png`. Tabellen dropper al numerik og viser kun navn + én meta-linje i ~19 px og ~15 px uppercase. Genren kører 14 px navn og 11 px meta. Mobil skal være tæt, ikke stor (P10).
-- **Regel A: overskrifter i menuer (ejer 26/11, #8816, fast for alle sektionsoverskrifter i menuer):** når versalerne er væk, bærer størrelse, tyngde og luft hierarkiet. Gruppenavnet har samme størrelse som punkterne under det (15 px), står i halvfed, i en dæmpet farve med mindst 4,5:1 kontrast (på den navy menu: `--text-sidebar-2`, ca. 5,8:1, i både lys og mørk), og har ekstra luft ovenover (24 px), som i Material 3. Et gruppenavn mindre end punkterne vender hierarkiet om (før: 13 px gruppe over 16 px punkter). Hvert punkt har ét stroke-ikon fra spillets eget sæt (P7) i tekstens farve; ingen prikker. Gruppen med den aktive side er altid åben, de andre husker spillerens valg på enheden. Bag kontakten `sentence_case_8725`, indtil den er tændt for alle.
+- **Regel A: overskrifter i menuer (ejer 26/11, #8816, fast for alle sektionsoverskrifter i menuer):** når versalerne er væk, bærer størrelse, tyngde og luft hierarkiet. Gruppenavnet har samme størrelse som punkterne under det (13 px, ejer + beta 4/12, #9153: 15 px var for stort), står i halvfed, i en dæmpet farve med mindst 4,5:1 kontrast (på den navy menu: `--text-sidebar-2`, ca. 5,8:1, i både lys og mørk), og har lidt luft ovenover (12 px; 24 px var for meget). På touch er punkter og overskrifter mindst 44 px høje (P16). Et gruppenavn mindre end punkterne vender hierarkiet om (før: 13 px gruppe over 16 px punkter). Hvert punkt har ét stroke-ikon fra spillets eget sæt (P7) i tekstens farve; ingen prikker. **Ejer 4/12 (#9153, afløser 26/11):** alle grupper starter lukket ved hver indlæsning, også Klubhus og Konto og hjælp; gruppen med siden foldes ud, når man kommer ind i den, og enhver gruppe kan lukkes, også den man står i. Intet huskes på enheden. En lukket gruppe viser samlet tal eller prik for det nye inde i den. Søgefeltet står bag en lup og åbnes ved klik. På telefonen gentager skuffen ikke bundbjælkens punkter. Stat-labels i sentence case står i 12 px `--text-2`, så de ikke står svagere end de gamle versaler. Bag kontakten `sentence_case_8725`, indtil den er tændt for alle.
 - **Evne-skalaen (ejer 7/11):** evner vises altid som `statColor`-firkanter med tallet indeni, i profilens rækkefølge. Skalaen bruges aldrig til penge, form eller andet. Én forklaring bor i Hjælp og i hover-kortet. Gælder, indtil vi har en bedre løsning for farveblinde (tallet står der altid).
 - **Spørgsmål:** Er tal tabulære og højrestillede, står ens ting ens (samme badge-højde, samme radius, samme rækkehøjde), og er der intet under 10 px?
 
@@ -187,6 +187,25 @@ Tabellens egne kontroller står i rammen. Computeren bruger én titellinje uden 
 
 ---
 
+### P22 · Ét tabelsystem, bedre end det bedste derude (ejer 3/12, #9065)
+
+Alle nye tabeller bygges efter moderne best practice og skal være bedre end de bedste tabeller i genren. Teknisk valg (dirigent 3/12): TASTE-tabellen bygges på `@tanstack/react-table` (headless; vores egen styling med `Badge` og `RiderNameCell`) og `@tanstack/react-virtual`, hvor lister kan blive lange (rytterdatabasen, auktioner). Der er én genbrugelig `DataTable`, og den skal kunne:
+
+- **Sortering:** knap i `<th>`, `aria-sort` kun på den aktive kolonne, og kun den aktive viser en pil; svag pil ved hover og fokus (01c, modern-web-guidance `sortable-table`).
+- **Kolonnevalg:** kolonnevælger med valget gemt pr. bruger.
+- **Fastlåsning:** sticky overskrift og sticky navnekolonne.
+- **Betjening:** tastaturnavigation og synlige fokusringe.
+- **Tal og tilstande:** tabulære tal; samme loading, tom og fejl som skabelonen (PAGE_TEMPLATES).
+- **Mobil:** efter [mobilstandarden](MOBILE_TASTE.md), og aldrig klemt. Navnet må ikke klippes, fordi der er for mange kolonner.
+- **Måling:** målingen af kolonnebrug og sortering bor i samme komponent; kun kolonnenøgler, aldrig spillerdata.
+- **Evnekolonnerne står tæt (ejer 4/12, Discord):** de 15 evner er én matrix, ikke 15 løse kolonner. Hver værdi vises med den fælles brik `AbilityValue` (24 px bred, 5 px radius, tabulære tal, farve fra `statStyle`), og kolonnerne bruger matrix-afstanden `tight: "matrix"`: 4 px mellem to brikker og 8 px mod tabellens kant. Overskriften er evnens forkortelse på tre bogstaver (`ABILITY_SHORT`), og det fulde navn står i tooltip'en. Overskrift og brik er centreret i kolonnen, så overskriftens midte står over brikkens midte (højst 1 px forskel). Overskriften har samme 4 px afstand som brikkerne, og sorteringspilen står under overskriften, så den ikke skubber teksten til siden. Brikkens farve adskiller værdierne, så luften ikke skal gøre det. En side må ikke lave sin egen evnebrik eller give evnerne `compact`-afstand (16 px). Gæld 4/12 (#9065): Auktioner og Transfers (PR #9147), Ønskeliste, holdprofil, managerprofil, løbsudtagelse og rytter-sammenligning har stadig egne brikker og flyttes over én ad gangen.
+
+**Ingen tabel må blive dårligere end i dag:** hver migreret tabel får et før/efter-billede. Rytterdatabasen er første forbruger.
+
+**Åbent ejervalg:** dirigentens formulering 3/12 siger "kort eller vandret rul" på mobil, men D-047 (P10) forbyder vandret scroll i standardtilstanden. D-047 gælder, til ejeren har valgt.
+
+- **Spørgsmål:** Er tabellen bygget på den fælles TanStack-`DataTable`? Opfylder den alle punkter ovenfor? Findes der et før/efter-billede, der viser, at intet er blevet dårligere?
+
 ## 2. Genre-referencer: hvad de gør bedre, hvad vi ikke vil
 
 | Reference | Det de gør bedre end os (lær) | Det vi IKKE vil have (undgå) |
@@ -283,6 +302,7 @@ Bruges i slice 2 på hver af de 63 sider, i lys, mørk og mobil. **Hvert "nej" e
 22. Ville siden kunne genkendes som Cycling Zone på den anden skærm (web, mobil, app), og bruger den kun kittets komponenter? (P20)
 23. Står tabellens kontroller i rammen med kolonneknappen, uden chip-række på computer og med chips på telefon under 640 px, og brydes hvert rytternavn kun ved ordgrænser? (P21)
 23a. Har Rytterdatabasen under 640 px én titellinje med valg, søgning og kolonneknap, med Fuld tabel og Overblik i kolonnearket, samt én vandret række med «Filtre N», fjernbare aktive filtre og derefter gemte filtre? Vises et scroll-hint ved overløb, egne bogmærke-chips for Pro og en trykbar «Gemte filtre»-chip med stroke-lås for gratis? Åbner låsen et lille ark med «Se Pro» som eneste guld-primærknap og «Ikke nu» som neutral lukning? (P7, P8, P21)
+23b. Er tabellen bygget på den fælles TanStack-`DataTable` med aktiv-pil-sortering, gemt kolonnevalg, sticky overskrift og navn, tastatur og fokus, tabulære tal, skabelonens tilstande og målingen indbygget? Findes der et før/efter-billede, der viser, at intet er blevet dårligere? (P22)
 
 **Bonus-spørgsmålet der afgør verdensklasse**
 17. Ville en Football Manager-spiller der ser siden i 5 sekunder tro at den var lavet af nogen der elsker cykelsport? Hvis nej: hvad mangler? Skriv det som fundet.
@@ -364,7 +384,7 @@ Række 6 ovenfor er rettet til D-047 (ordlyd godkendt ved merge af #8070-forslag
 
 ### Ejer-beslutninger 26/11 (navigationsmenuen, efter billeder, #8816)
 
-Variant A for gruppenavne (regel A under P5), stroke-ikoner i stedet for prikker, "Konto og hjælp" i stedet for "&", aktiv gruppe altid åben, og Spejder flyttet fra Klubhus til Marked (ruten er den samme). Markedet som ét punkt med faner kommer med #8440.
+Variant A for gruppenavne (regel A under P5), stroke-ikoner i stedet for prikker, "Konto og hjælp" i stedet for "&", aktiv gruppe altid åben (afløst 4/12, se regel A), og Spejder flyttet fra Klubhus til Marked (ruten er den samme). Markedet som ét punkt med faner kommer med #8440.
 
 De tekniske opskrifter står i `PAGE_TEMPLATES.md` (Shared rules, T2-undtagelsen og T3). Hoved plus etapestribe (ca. 310 px) er afgjort i spørgsmål 2: etapestriben tæller som data, hovedet alene skal under 250 px (#8070).
 

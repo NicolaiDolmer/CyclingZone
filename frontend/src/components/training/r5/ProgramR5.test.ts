@@ -58,7 +58,7 @@ const props = {
   riderWeekPlans: {}, catalogV3: false, actionsEl: null, forecast: null,
   programs: { catalog, assigned: {}, seeds: {}, busy: false, applyProgram: ok, setCell: ok, setRotation: ok },
   groups: {
-    enabled: true, busy: false,
+    enabled: true, status: "ready" as const, retry: async () => {}, busy: false,
     groups: [{ id: "g", name: "Group A", programKey: "sprinter", days: null, fatigue: null, isSeed: false, members: [{ riderId: "a", followsGroup: true }] }],
     create: ok, update: ok, remove: ok, putProgram: ok, setCell: ok, follow: ok, setFatigue: ok, setRotation: ok, reload: async () => {},
   },

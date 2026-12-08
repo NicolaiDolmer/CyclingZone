@@ -93,7 +93,7 @@ function PotentialBand({ band, role, label, large, t }) {
 // flag) er alt herunder uændret. `legacy` er kaldstedets egen gamle visning, så en
 // flade kan få estimatet hentet uden at ændre sig, mens flaget er slukket.
 // `estimateSize` og `showLooks` gælder kun tal + ord.
-export default function ScoutablePotentiale({ rider, scouting, showScout = false, large = false, labelAsTitle = true, hideLevel = false, estimateSize = /** @type {"cell" | "hero" | "report"} */ ("cell"), showLooks = false, legacy = /** @type {import("react").ReactNode} */ (null) }) {
+export default function ScoutablePotentiale({ rider, scouting, showScout = false, compactRescout = false, large = false, labelAsTitle = true, hideLevel = false, estimateSize = /** @type {"cell" | "hero" | "report"} */ ("cell"), showLooks = false, legacy = /** @type {import("react").ReactNode} */ (null) }) {
   const { t } = useTranslation();
   const {
     maxLevel, scout, scoutingId, slots, requestEstimates, estimateFor,
@@ -138,10 +138,18 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
   // findes); kun en neutral "ikke scoutet"-markør + den valgfrie scout-knap.
   const hidden = estimate.hidden === true;
 
-  const level = estimate.level ?? 0;
+  // #9065 (ejer 3/12): estimatet med `potentialView` bærer intet niveau, så niveauet
+  // læses også fra /scouting/me (`levelFor`). Uden det stod en "Scout"-knap ved alle
+  // scoutede og egne ryttere, og serveren afviste klikket (max_level/own_rider).
+  const level = estimate.level ?? scouting.levelFor?.(riderId) ?? 0;
   const busy = scoutingId === riderId;
   const remaining = scoutSystemEnabled ? Math.max(0, jobCapacity - jobActiveCount) : (slots?.remaining ?? 0);
   const canScout = remaining > 0 && level < maxLevel && !busy && !pending;
+  const riderTeamId = rider?.team_id ?? rider?.team?.id ?? null;
+  const ownRider = Boolean(scouting.teamId && riderTeamId === scouting.teamId);
+  // Ejer 3/12 (#9065): en knap, der ikke kan bruges, vises ikke. Fuldt scoutede og
+  // egne ryttere har ingen Scout-knap; en optaget spejder forklares stadig i tooltip'en.
+  const scoutable = !ownRider && level < maxLevel;
 
   // Kompakt kontekst (kort/tabelrække) → et lille fejl-mærke i stedet for en
   // fuld banner (samme kontrakt som RiderScoutingTab.jsx).
@@ -181,7 +189,11 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
     </span>
   );
 
-  const scoutButton = showScout && !pending && (
+  // Ejer 3/12 (#9106), tabelreglen: uscoutet = kun Scout. "Scout again" står kun,
+  // når den kan bruges lige nu; ved maks niveau, ved egne ryttere (#9065) eller uden
+  // ledig spejder er der ingen knap, og knappen viser aldrig en tæller som "3/3".
+  const showButton = level === 0 || canScout || busy;
+  const scoutButton = showScout && scoutable && !pending && showButton && (
     <button
       type="button"
       onClick={handleScout}
@@ -193,17 +205,21 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
             : t("rider:scouting.scoutBusyNow"))
           : t("rider:scouting.noSlots"))
         : t("rider:scouting.scoutTitle")}
-      className="inline-flex items-center gap-1 text-2xs px-2 py-0.5 rounded-cz border border-cz-border text-cz-2 hover:bg-cz-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors sm:whitespace-nowrap"
+      className={`inline-flex items-center gap-1 text-2xs px-2 py-0.5 rounded-cz border border-cz-border text-cz-2 hover:bg-cz-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors sm:whitespace-nowrap ${compactRescout && level > 0 ? "relative after:absolute after:inset-y-0 after:-inset-x-2 after:content-['']" : ""}`}
+      {...(compactRescout && level > 0 && !busy ? { "aria-label": t("rider:scouting.rescout"), "data-compact": "" } : {})}
     >
       {busy ? (
         t("rider:scouting.scouting")
+      ) : compactRescout && level > 0 ? (
+        // #9011 wireframe 02b/02c (telefon): "Scout igen" er kun luppen ved tallet;
+        // navnet står i aria-label, så skærmlæsere stadig hører handlingen.
+        <SearchIcon size={11} aria-hidden="true" className="shrink-0" />
       ) : (
         <>
           <SearchIcon size={11} aria-hidden="true" className="shrink-0" />
           {level > 0 ? t("rider:scouting.rescout") : t("rider:scouting.scout")}
         </>
       )}
-      {!scoutSystemEnabled && slots && <span className="ms-1 text-cz-3">{slots.remaining}/{slots.total}</span>}
     </button>
   );
 

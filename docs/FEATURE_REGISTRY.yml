@@ -416,6 +416,7 @@ features:
     title_en: Every session at easy, normal or hard
     title_da: Alle træninger på Let, Mellem eller Hård
     state: live
+    flag: training_effort_levels
     ssot: docs/TRAINING_RULES.md
     epic: 7947
     verified: 2026-11-21
@@ -645,13 +646,11 @@ features:
     area: squad
     title_en: Sentence case labels
     title_da: Små labels uden versaler
-    state: building
+    state: live
     ssot: docs/design/TASTE.md
     epic: 8725
-    verified: 2026-11-30
-    decision: ejer-beslutning
-    decide_by: 2026-12-10
-    note: "Off."
+    verified: 2026-12-04
+    note: "Kontakt sentence_case_8725 on for alle siden 4/12 (ejer-ja, læst anonymt i prod 4/12); samme kontakt bærer menuen #9153."
 
   - id: race-library-v2
     area: stats
@@ -805,6 +804,18 @@ features:
     note: Modelnøglen rider_valuation_model = v6 siden 26/9 (læst i prod 4/10; ikke on/off, derfor ikke i flag). Lønnen kører stadig v4 (rider_production_value_model).
 
   # --- squad ---------------------------------------------------------------
+  - id: tanstack-table-9074
+    area: squad
+    title_en: Rider database on the shared TanStack table
+    title_da: Rytterdatabasen på den fælles TanStack-tabel
+    state: building
+    flag: tanstack_table_9074
+    epic: 9074
+    verified: 2026-12-05
+    note: "Kontakt tanstack_table_9074 (off, beta, on), seedes off af database/2026-12-05-9074-tanstack-table-flag.sql efter merge. Fase 1: rytterdatabasen og Trup (holdsiden) på computer; telefonen beholder D-047-tabellen. Ejeren flipper."
+    decision: ejer-beslutning
+    decide_by: 2027-01-05
+
   - id: contracts
     area: squad
     title_en: Contracts, renewal and expiry
@@ -1187,13 +1198,10 @@ features:
     title_en: Academy page with tabs and age focus
     title_da: Akademisiden med faner og aldersfokus
     state: live
-    flag: academy_page_v2_8081
     ssot: docs/YOUTH_RULES.md
     epic: 8081
-    verified: 2026-11-26
-    note: "On 26/11 kl. 23:09 efter ejer-go 26/11 (#8549/#8081). Ugens træk læser aktivt aldersfokus med gyldig privat konfiguration."
-    decision: taend
-    decide_by: 2026-11-30
+    verified: 2026-12-07
+    note: "Live for alle siden 26/11 (ejer-go #8549/#8081). Kodekontakten academy_page_v2_8081 fjernet 7/12 (#9235, ejer-beslutning): udgave A, aldersfokus og regnskabsfanen er permanente, den gamle side er slettet. app_config-rækken slettet 7/12 efter deploy af #9271 (værdien arkiveret på #9235)."
 
   - id: scout-system
     area: academy
@@ -1203,6 +1211,38 @@ features:
     flag: scout_system_enabled
     ssot: docs/YOUTH_RULES.md
     verified: 2026-09-06
+
+  - id: scout-per-staff-capacity
+    area: academy
+    title_en: Capacity per scout
+    title_da: Kapacitet pr. spejder
+    state: live
+    flag: scout_per_staff_3854
+    ssot: docs/YOUTH_RULES.md
+    epic: 3854
+    verified: 2026-12-05
+    note: Kontakt scout_per_staff_3854 on for alle siden 5/12 (ejer-ja; læst i app_config i prod 5/12). Egne ryttere vurderes af holdets stærkeste spejder (#9148).
+
+  - id: scouting-v2
+    area: academy
+    title_en: Scouting with tabs and one reports table
+    title_da: Talentspejder med faner og én rapporttabel
+    state: live
+    flag: scouting_v2_9119
+    epic: 9119
+    verified: 2026-12-08
+    note: Tændt for alle 8/12 efter 1 time på beta (ejer og beta-testere) uden fejl (#9276).
+
+  - id: scout-queue
+    area: academy
+    title_en: Scout queue
+    title_da: Kø til spejderne
+    state: live
+    flag: scout_queue_9160
+    ssot: docs/YOUTH_RULES.md
+    epic: 9160
+    verified: 2026-12-08
+    note: Tændt 8/12. Næste ledige spejder tager næste opgave; rejsepenge trækkes ved start; 5 i kø, 25 med Pro; en opgave uden penge blokerer ikke køen (ejer 7/12).
 
   - id: academy-sunday-drip
     area: academy
@@ -1695,6 +1735,16 @@ features:
     ssot: docs/SOCIAL_RULES.md
     verified: 2026-09-06
     note: ~55 typer, notificationTypes.js.
+
+  - id: player-ideas-6923
+    area: social
+    title_en: Suggest your own roadmap ideas
+    title_da: Foreslå dine egne roadmap-idéer
+    state: live
+    ssot: docs/slices/player-ideas-6923.md
+    epic: 6923
+    verified: 2026-12-04
+    note: "Kontakt player_ideas_6923: beta 3/12, on for alle 4/12 kl. 12:20 UTC på ejerens go (dirigent-session)."
 
   # --- stats ---------------------------------------------------------------
   - id: ranking-shadow

@@ -71,8 +71,8 @@ for (const vp of VIEWPORTS) {
   await page.getByTestId("auctions-ticker").waitFor();
 
   const scope = page.locator(vp.name === "desktop" ? "table" : ".md\\:hidden");
-  await scope.getByRole("button", { name: /^(Place bid|Afgiv bud)$/ }).first().waitFor();
-  await scope.getByRole("button", { name: /^(Place bid|Afgiv bud)$/ }).first().click();
+  await scope.getByRole("button", { name: /^(Bid|Byd)$/ }).first().waitFor();
+  await scope.getByRole("button", { name: /^(Bid|Byd)$/ }).first().click();
 
   const dialog = page.getByRole("dialog");
   await dialog.waitFor();

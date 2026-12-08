@@ -48,6 +48,14 @@ export function isRoadmapDeliveredSchemaPending(error) {
   return /delivery_notified_at|roadmap_delivery_receipts|could not find the/i.test(String(error.message || ""));
 }
 
+/** #6923: RPC'en findes foerst, naar migrationen er applied efter merge (auto-migrate venter 3 min). */
+export function isPlayerIdeasSchemaPending(error) {
+  if (!error) return false;
+  const code = String(error.code || "");
+  if (["42883", "PGRST202"].includes(code)) return true;
+  return /player_ideas_retry_live/i.test(String(error.message || "")) && /could not find|does not exist/i.test(String(error.message || ""));
+}
+
 /** Afsenderen findes ikke laengere (FK): kvitteringen beholdes, ingen retry. */
 function isForeignKeyViolation(error) {
   return String(error?.code || "") === "23503";
@@ -133,7 +141,7 @@ export const defaultRoadmapDeliveredStore = Object.freeze({
  * Behandl leverede punkter der endnu ikke er meldt ud.
  *
  * @param {{ supabase: object, now?: Date, notify?: typeof notifyUserWithKeys,
- *           store?: typeof defaultRoadmapDeliveredStore, limit?: number }} args
+ *           store?: typeof defaultRoadmapDeliveredStore, limit?: number, retryPlayerIdeas?: boolean }} args
  */
 export async function runRoadmapDeliveredNotify({
   supabase,
@@ -141,9 +149,25 @@ export async function runRoadmapDeliveredNotify({
   notify = notifyUserWithKeys,
   store = defaultRoadmapDeliveredStore,
   limit = ROADMAP_DELIVERED_ITEMS_PER_TICK,
+  retryPlayerIdeas = true,
 }) {
   const nowIso = now.toISOString();
   const result = { items: 0, sent: 0, skipped: 0, failed: 0, pending: false };
+
+  // #6923: spilleridéernes frosne LIVE-modtagere drænes paa samme tick (ingen ekstra timer).
+  // Koen er tom, indtil en idé gaar live, saa kaldet er et no-op i hverdagen.
+  if (retryPlayerIdeas) {
+    try {
+      const { data, error } = await supabase.rpc("player_ideas_retry_live");
+      if (error) throw error;
+      result.sent += Number(data) || 0;
+    } catch (error) {
+      if (!isPlayerIdeasSchemaPending(error)) {
+        result.failed += 1;
+        captureException(error, { tags: { flow: "notifications", stage: "player-ideas-live-retry" } });
+      }
+    }
+  }
 
   let items;
   try {

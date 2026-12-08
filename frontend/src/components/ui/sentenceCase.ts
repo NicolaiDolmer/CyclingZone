@@ -7,3 +7,8 @@
 // Står sidst i klasselisten, så den vinder over kittets uppercase + tracking.
 // Størrelse og tyngde er ikke rørt: dem afgør ejeren på før/efter-billederne.
 export const SENTENCE_CASE = "sentence:normal-case sentence:tracking-normal";
+
+// #9153 (ejer 4/12): stat-labels må ikke stå svagere end i dag. Uden versaler er
+// en 10 px label både lavere og lysere over tallet, så bag kontakten får den 12 px.
+// Farven bestemmer hver flade selv (fx --text-2 i kittets stat-række).
+export const STAT_LABEL_SENTENCE_SIZE = "sentence:text-xs";

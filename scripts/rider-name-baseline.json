@@ -1,0 +1,153 @@
+{
+  "frontend/src/components/academy-ledger/AcademyLedgerTab.tsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/academy-v2/TalentTable.tsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/CareerFirstMomentRow.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/CompareDrawer.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/DevTransitionCard.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/finance/LockedSaleEscrows.tsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/MyLatestResultCard.jsx": {
+    "riderlink": 2
+  },
+  "frontend/src/components/navigation/SidebarSearch.tsx": {
+    "link": 1
+  },
+  "frontend/src/components/race/CompletedRacesExplorer.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/race/FinalKilometrePlayback.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/race/stagePageV2/StageTabV2.tsx": {
+    "riderlink": 2
+  },
+  "frontend/src/components/race/stagePageV2/YourDayCard.tsx": {
+    "riderlink": 2
+  },
+  "frontend/src/components/race/StageWaypointReadout.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/race/v6/V6StartList.tsx": {
+    "riderlink": 2
+  },
+  "frontend/src/components/race/v6/V6TacticsAfter.tsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/race/v6/V6YourDay.tsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/SeasonHonours.jsx": {
+    "link": 2
+  },
+  "frontend/src/components/squad/PromotionPendingPanel.tsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/squad/YouthSquadTable.tsx": {
+    "riderlink": 2
+  },
+  "frontend/src/components/staff/profile/StaffScoutHistoryTab.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/stageOrders/StageOrdersRecap.tsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/tactics/TacticsRiderTable.tsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/team/ContractsTab.tsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/TeamDevelopmentTab.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/TeamResultsTab.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/TeamStatsTab.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/TeamTransferHistoryTab.jsx": {
+    "riderlink": 3
+  },
+  "frontend/src/components/training/DailyDecision.tsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/training/DailyTrainingReceipt.tsx": {
+    "riderlink": 2
+  },
+  "frontend/src/components/training/mobile/TrainingMobileRiderCard.tsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/training/reportXp/XpToday.tsx": {
+    "riderlink": 1
+  },
+  "frontend/src/components/transfers/AutoAcceptAuctionDialog.tsx": {
+    "riderlink": 1
+  },
+  "frontend/src/pages/ActivityPage.jsx": {
+    "riderlink": 3
+  },
+  "frontend/src/pages/admin/AdminFeedbackTab.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/pages/AdminValuePreviewPage.tsx": {
+    "riderlink": 1
+  },
+  "frontend/src/pages/AuctionHistoryPage.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/pages/AuctionsPage.jsx": {
+    "link": 1
+  },
+  "frontend/src/pages/DashboardPage.jsx": {
+    "riderlink": 2
+  },
+  "frontend/src/pages/ManagerProfilePage.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/pages/NotificationsPage.jsx": {
+    "riderlink": 3
+  },
+  "frontend/src/pages/RaceDetailPage.jsx": {
+    "riderlink": 6
+  },
+  "frontend/src/pages/RaceHistoryPage.jsx": {
+    "riderlink": 2
+  },
+  "frontend/src/pages/ResultaterPage.jsx": {
+    "riderlink": 2
+  },
+  "frontend/src/pages/RiderComparePage.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/pages/ScoutingCentralPage.jsx": {
+    "riderlink": 3
+  },
+  "frontend/src/pages/TeamPage.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/pages/TeamProfilePage.jsx": {
+    "riderlink": 1
+  },
+  "frontend/src/pages/TradeListPage.tsx": {
+    "riderlink": 2
+  },
+  "frontend/src/pages/TrainingPage.jsx": {
+    "riderlink": 2
+  },
+  "frontend/src/pages/TransfersPage.jsx": {
+    "riderlink": 3,
+    "link": 1
+  }
+}

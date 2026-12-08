@@ -143,9 +143,20 @@ export async function goldenSurfaces(stage) {
   return runSurfaces(supabase);
 }
 
+// #9106 tilføjede to nye felter til scoutingrapporten (`typesBasis`, `typesFallback`),
+// uafhængigt af denne kontakt. De tages ud før digesten, så den stadig sammenlignes med
+// merge-basen; alle tal og alle andre felter er urørte (bevist med en diff mod main 3/12).
+const withoutTypesBasis9106 = (surfaces) => ({
+  ...surfaces,
+  report: Object.fromEntries(Object.entries(surfaces.report ?? {}).map(([id, report]) => {
+    const { typesBasis: _basis, typesFallback: _fallback, ...rest } = report ?? {};
+    return [id, rest];
+  })),
+});
+
 export async function goldenDigests(stages = GOLDEN_STAGES) {
   const out = {};
-  for (const stage of stages) out[stage] = digest(await goldenSurfaces(stage));
+  for (const stage of stages) out[stage] = digest(withoutTypesBasis9106(await goldenSurfaces(stage)));
   return out;
 }
 

@@ -42,7 +42,8 @@
   },
   "chip": {
     "stageNum": "etappe {n}",
-    "openRace": "Planning van {name} openen"
+    "openRace": "Planning van {name} openen",
+    "cancelled": "Geannuleerd"
   },
   "weekday": {
     "mon": "MA",

@@ -47,6 +47,8 @@ export interface BoardRider {
   dropped: StagePlanTask | null;
   /** "No plan yet. He rides on his role." (allerede oversat), eller null. */
   noPlanNote: string | null;
+  /** #8458: spilleren har selv givet kaptajnen/co-kaptajnen "Kør roligt i mål" (rideInWarning). */
+  rideInWarning?: boolean;
   steps: { steps: string[]; value: string; labelFor: (s: string) => string; blocked: (s: string) => string | null; editable: boolean } | null;
   extras: Array<{ key: "tryBreak" | "sprintTrain"; on: boolean; disabled: boolean; reason: string | null }>;
   lock: { on: boolean; disabled: boolean } | null;
@@ -277,6 +279,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
       }) ?? null,
       extra: extraFor(r, "desktop"),
       note: r.noPlanNote ?? (r.dropped ? t("orders.ifDropped", { task: taskLabel(r.dropped) }) : null),
+      warning: r.rideInWarning ? t("rideInCaptainWarning") : null, // #8458
       steps: r.steps ? (
         <EffortSegmented
           label={`${t("orders.steps")}: ${r.name || "—"}`}

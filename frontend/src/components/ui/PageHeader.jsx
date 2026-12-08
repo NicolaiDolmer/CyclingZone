@@ -9,10 +9,22 @@
  *   actions?: import("react").ReactNode,
  *   className?: string,
  *   mobileActionsBelow?: boolean,
+ *   actionsInTitleRow?: boolean,
  *   [key: string]: any,
  * }} props
  */
-export default function PageHeader({ title, subtitle, actions = null, className = "", mobileActionsBelow = false, ...rest }) {
+export default function PageHeader({ title, subtitle, actions = null, className = "", mobileActionsBelow = false, actionsInTitleRow = false, ...rest }) {
+  // Spor 9: the action sits in the title's own row (top right corner) and the row
+  // keeps its height with or without an action, so content below never moves.
+  if (actionsInTitleRow) return (
+    <header className={`mb-6 ${className}`} {...rest}>
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <h1 className="min-w-0 font-data text-[20px] font-bold tracking-[-0.01em] text-cz-1">{title}</h1>
+        {actions && <div className="flex flex-none items-center gap-2">{actions}</div>}
+      </div>
+      {subtitle && <p className="mt-1 text-[13px] text-cz-2">{subtitle}</p>}
+    </header>
+  );
   return (
     <header
       className={`mb-6 flex flex-wrap items-center justify-between gap-4 ${mobileActionsBelow ? "max-sm:flex-col max-sm:items-start" : ""} ${className}`}

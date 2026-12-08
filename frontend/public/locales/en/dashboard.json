@@ -50,6 +50,8 @@
     "lockedInBids": "{value} CZ$ locked in bids"
   },
   "nextActions": {
+    "lockWarningStage": "{race}, stage {stage}: no saved plan and no captain. Locks in {minutes, plural, one {# minute} other {# minutes}}",
+    "lockWarningOneDay": "{race}: no saved plan and no captain. Locks in {minutes, plural, one {# minute} other {# minutes}}",
     "title": "Next move",
     "loading": "Checking what needs you…",
     "allClear": "You're all caught up. Nothing needs your action right now.",
@@ -77,7 +79,7 @@
         "desc": "Training plans belong to one season, so last season's plan no longer applies."
       },
       "board": {
-        "title": "Sign your mandate",
+        "title": "Sign your board plan",
         "desc": "The annual meeting is open. Answer each target and sign, or the board signs for you when the deadline runs out."
       },
       "boardLegacy": {
@@ -307,7 +309,7 @@
       "exceedsTitle": "This category scored above 100%. You exceeded the board's expectations here.",
       "meetingNudge": {
         "title": "The annual meeting is open",
-        "subtitle": "Your board has proposed next season's mandate. Adjust, request, and sign.",
+        "subtitle": "Your board has proposed next season's board plan. Adjust, request, and sign.",
         "daysLeft": "{count, plural, one {# day left before auto-sign} other {# days left before auto-sign}}",
         "cta": "Go to the annual meeting"
       }
@@ -371,26 +373,26 @@
   "forecast": {
     "loading": "Calculating forecast…",
     "title": "Next season · forecast",
-    "subtitle": "Expected cashflow based on roster + loans + sponsor + operating costs",
+    "subtitle": "Expected cash flow from wages, loans, sponsor and prize money",
     "tier": {
       "green": {
-        "label": "Green",
+        "label": "Healthy",
         "headline": "Healthy finances",
         "summary": "Expected surplus and debt under control. You can play offensive."
       },
       "yellow": {
-        "label": "Yellow",
+        "label": "Tight",
         "headline": "Thin margin",
         "summary": "Not much room. One bad race or an expensive contract can flip it."
       },
       "red": {
-        "label": "Red",
+        "label": "At risk",
         "headline": "Bankruptcy risk",
         "summary": "Heavy deficit or debt near the cap. Act now."
       }
     },
     "projectedLabel": "Expected net next season",
-    "rangeLine": "Range: {low} to {high} (based on the prize estimate's uncertainty)",
+    "rangeLine": "Range: {low} to {high} (depends on prize money)",
     "columns": {
       "s2": "This season (S{number})",
       "s3": "Next season (S{number})",
@@ -411,7 +413,12 @@
       "facilityUpkeep": "Facility upkeep",
       "staffSalary": "Staff salaries",
       "loanInterest": "Loan interest",
-      "academyDrift": "Academy upkeep"
+      "academyDrift": "Academy upkeep",
+      "sponsor": "Sponsor",
+      "boardBonus": "Board bonus +{pct}%",
+      "boardCut": "Board cut -{pct}%",
+      "sponsorPullout": "Sponsor pullout",
+      "sponsorStages": "Sponsor per stage"
     },
     "sponsorDetail": {
       "contract": "Next season's sponsor: {sponsor} · guaranteed base {base}, race-day income on top",
@@ -419,7 +426,15 @@
       "intro": "Intro season: variable sponsor starts from season 2",
       "fallback": "Fallback: missing standings for the previous season",
       "s2Combined": "This season shows the full amount credited in one payment, base and performance bonus combined. Next season splits the two below.",
-      "inSeasonBonus": "Race-day, result, objective, and signing bonuses actually earned this season. Not forecasted for next season, since it depends on results not yet run."
+      "inSeasonBonus": "Race-day, result, objective, and signing bonuses actually earned this season. Not forecasted for next season, since it depends on results not yet run.",
+      "notChosen": "Not chosen yet",
+      "defaultDeal": "Counted with {sponsor}, the deal you get if you don't choose.",
+      "chooseLink": "Choose sponsor",
+      "contractShort": "Contract guarantee with {sponsor}. Stage money comes on top.",
+      "boardBonus": "If your board's confidence holds at season start.",
+      "stagesUpTo": "If you ride every stage. Not counted in the net result.",
+      "stagesChoose": "Choose a sponsor to see the amount.",
+      "stagesUpToValue": "up to {amount} CZ$"
     },
     "prizeDetail": {
       "realizedFloor": "My estimate is based on your team's earned prizes, plus/minus 20%; not a measured range",
@@ -441,7 +456,7 @@
       "label": "Forecast next season"
     },
     "horizon": {
-      "label": "Forecast horizon:",
+      "label": "Seasons ahead:",
       "option": "{count, plural, one {1 season} other {# seasons}}",
       "rangeSuffix": "({from}–{to})"
     },
@@ -495,7 +510,7 @@
     "nextLinks": {
       "board": {
         "label": "Board",
-        "desc": "Negotiate your 1-year, 3-year and 5-year plans"
+        "desc": "Pick your Club DNA and see your board plan and vision"
       },
       "help": {
         "label": "Help and rules",

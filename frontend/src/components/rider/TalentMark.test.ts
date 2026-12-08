@@ -41,8 +41,9 @@ test("en åben side får friske mærker, så længe nogen lytter", () => {
 
 test("kun en ny viewer nulstiller mærkerne, ikke fokus på fanen", () => {
   const watch = mark.slice(mark.indexOf("function watchViewer"), mark.indexOf("function ensureFresh"));
-  assert.match(watch, /next !== viewerId/);
-  assert.ok(watch.indexOf("if (!changed) return;") < watch.indexOf("generation += 1"), "samme viewer stopper før nulstilling");
+  // lib/viewerChange.ts sammenligner bruger-id; et event-navn siger ikke, om vieweren skiftede.
+  assert.match(watch, /onViewerChange\(supabase\.auth, \(\) => \{/);
+  assert.doesNotMatch(watch, /onAuthStateChange/);
 });
 
 test("navnecellen: nation, navn, mærke, status (TASTE P12)", () => {

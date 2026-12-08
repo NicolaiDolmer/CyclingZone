@@ -11,6 +11,7 @@ import { AlertTriangleIcon } from "./icons/index.jsx";
 // indsættes i DOM'en når fejlen findes, bliver annonceret af skærmlæsere uden
 // videre — der er intet "eksisterende element hvis indhold ændres" at holde
 // styr på her, så aria-live er unødvendigt.
+/** @param {{ title?: import("react").ReactNode, description?: import("react").ReactNode, action?: import("react").ReactNode, className?: string }} props */
 export default function ErrorState({
   title = "Something went wrong",
   description,

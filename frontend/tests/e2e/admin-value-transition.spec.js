@@ -150,7 +150,8 @@ test("løn-fanen: forventet S3-løn vises med ændring, og tabellen kan sorteres
   // På mobil dækker den sticky "Rytter"-kolonne headeren efter vandret
   // scroll (pointer-interception på webkit) — der affyres klikket direkte på
   // elementet; desktop bruger et ægte klik.
-  const header = page.getByRole("columnheader", { name: /Forventet S3/ });
+  // #9065: sorteringen ejes af knappen i <th> (sortable-table-mønstret), ikke af <th>.
+  const header = page.getByRole("columnheader", { name: /Forventet S3/ }).getByRole("button");
   const clickHeader = async () => (testInfo.project.name.startsWith("mobile") ? header.dispatchEvent("click") : header.click());
   await clickHeader(); // desc
   await clickHeader(); // asc

@@ -125,11 +125,14 @@ export default function LanguageSwitcher({ className = "", surface = "page" }) {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={t("language.switchTooltip")}
+        // axe label-content-name-mismatch: knappens navn kommer fra indholdet
+        // (skjult "Skift sprog" + den synlige sprogkode), ikke fra en aria-label,
+        // så talestyring kan bruge det, brugeren ser ("DA").
         title={t("language.switchTooltip")}
         className={`inline-flex items-center gap-1.5 rounded-cz px-2 py-1 text-sm [@media(max-width:640px),(pointer:coarse)]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:min-w-11 ${surface === "sidebar" ? "text-cz-sidebar-2 hover:bg-cz-sidebar-hover" : "text-cz-2 hover:bg-cz-subtle"} focus:outline-hidden focus:ring-2 focus:ring-cz-accent`}
       >
         <LanguageSwitcherFlag code={active.flag} />
+        <span className="sr-only">{t("language.switchTooltip")} </span>
         <span className="hidden sm:inline uppercase text-xs font-medium">{active.code}</span>
         <ChevronDownIcon className="w-3 h-3 opacity-60" aria-hidden="true" />
       </button>

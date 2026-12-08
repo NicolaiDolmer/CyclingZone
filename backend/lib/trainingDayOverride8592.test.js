@@ -136,7 +136,7 @@ test("DO-2: løbet vinder i sit felt, valget gælder resten, og feltet er marker
   }
 });
 
-test("DO-2b (motor-prøve, #8819 fund 3): en bundet hviledag i et etapeløb hviler alle felter, og valget er markeret bound_rest", async () => {
+test("DO-2b (motor-prøve, #8819 fund 3; #9204): en bundet hviledag i et etapeløb træner dagens valg i alle felter", async () => {
   const state = engineState({ overrides: [{ rider: RIDER, date: DATE1, session: "threshold" }] });
   const stageRace = state.races.find((race) => race.race_type === "stage_race");
   // Hviledag: rytteren er bundet til etapeløbet hele datoen, men løbet har ingen etape på datoen.
@@ -146,7 +146,9 @@ test("DO-2b (motor-prøve, #8819 fund 3): en bundet hviledag i et etapeløb hvil
   await runDate(state);
   const r = reportsOn(state);
   assert.equal(r.filter(Boolean).length, 5);
-  assert.ok(r.every((x) => x.intensity === "rest" && x.date_override.outcome === "bound_rest"), JSON.stringify(r.map((x) => [x.intensity, x.date_override])));
+  // #9204 (ejer 5/12): en dato uden etape inde i etapeløbet er en almindelig træningsdag, så dagens valg kører.
+  assert.ok(r.every((x) => x.intensity !== "rest" && x.focus === "threshold" && x.date_override.outcome === "trained"), JSON.stringify(r.map((x) => [x.intensity, x.focus, x.date_override])));
+  assert.ok(r.every((x) => x.bound_race_day === true), "bindingen til loebet er uaendret");
 });
 
 test("DO-2c: en skadet rytter hviler; valget er markeret som erstattet af skaden", async () => {

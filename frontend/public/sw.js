@@ -310,9 +310,10 @@ self.addEventListener("fetch", (event) => {
 });
 
 // ── Push (#6590) ────────────────────────────────────────────────────────────
-// Payload (backend/lib/pushService.js): { title, body, tag, url, unread }.
-// Samme tag pr. kategori: en ny besked erstatter den gamle i stedet for at
-// stable sig. Kun stier paa vores eget domaene aabnes.
+// Payload (backend/lib/pushService.js): { title, body, tag, url, unread, renotify }.
+// Samme tag pr. kategori (frister: pr. type): en ny besked erstatter den gamle i
+// stedet for at stable sig. renotify=false = opdater teksten uden lyd eller
+// vibration (#8784, frister inden for 10 min). Kun stier paa vores eget domaene aabnes.
 function safePath(url) {
   try {
     const parsed = new URL(url || "/notifications", self.location.origin);
@@ -335,7 +336,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(title, {
       body: typeof data.body === "string" ? data.body : "",
       tag: typeof data.tag === "string" ? data.tag : "cz",
-      renotify: true,
+      renotify: data.renotify !== false,
       icon: "/icons/icon-192.png",
       badge: "/icons/monochrome-512.png",
       data: { url: safePath(data.url) },

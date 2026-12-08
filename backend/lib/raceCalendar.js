@@ -279,6 +279,8 @@ export function buildCalendarModel({
       lineupCount: teamEntryCounts.get(race.id) ?? 0, // #7561
       fieldSize: selectionSizeForRace(race).max, // #7561: feltstørrelsen, samme kilde som udtagelsen
       withdrawn: teamWithdrawnRaceIds.has(race.id),
+      // #9205: løbet blev aflyst uden felt ved første start (ikke afholdt).
+      cancelled: Boolean(race.cancelled_at),
       // #6514: udtagelsen er låst (afviklet, i gang eller - #6959 - etape 1's start er passeret).
       // Samme regel som taktikken (raceStartLock.js, ren: ingen sentry).
       lineupFrozen: isRaceLineupLocked({
@@ -349,6 +351,7 @@ export function toCalendarWireEntry(entry) {
     gameDayEnd: entry.gameDayEnd,
     ...(entry.lineupFrozen ? { lineupFrozen: true } : {}), // #6514: kun når låst (wire-trimning)
     ...(entry.withdrawn ? { withdrawn: true } : {}), // #6514: kun når holdet har meldt fra
+    ...(entry.cancelled ? { cancelled: true } : {}), // #9205: aflyst uden felt, kun når sand
     ...(entry.lineupShort ? { lineupShort: true } : {}), // #7533: gemt udtagelse under startgulvet
     // #7561: "Klar · 6/8" - kun når holdet har en udtagelse og der er plads til flere (wire-trimning)
     ...(entry.entered && entry.lineupCount > 0 && entry.lineupCount < entry.fieldSize

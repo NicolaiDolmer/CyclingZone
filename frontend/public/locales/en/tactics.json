@@ -123,9 +123,10 @@
   "footer": {
     "notSavedLine": "If you do nothing, they ride exactly this"
   },
+  "rideInCaptainWarning": "He eases off in the finale and can lose time in the overall.",
   "hero": {
-    "assistant_one": "{count} rider rides the assistant's plan",
-    "assistant_other": "{count} riders ride the assistant's plan"
+    "lockWarning": "No saved plan and no captain",
+    "assistant": "{count, plural, one {# rider rides the assistant's plan} other {# riders ride the assistant's plan}}"
   },
   "mobile": {
     "numbers": "Rating {rating} · form {form} · route match {match} · fatigue now {fatigue}"

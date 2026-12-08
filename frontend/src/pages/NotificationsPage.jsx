@@ -22,6 +22,7 @@ import SeasonSquadPromotions from "../components/notifications/SeasonSquadPromot
 import { useNotificationRaceSquads } from "../components/notifications/useNotificationRaceSquads.ts"; // #8853
 import { aggregateRaceId, notificationRaceId } from "../components/notifications/notificationRaceSquad.ts"; // #8853
 import RaceLevelBadge from "../components/race/RaceLevelBadge.tsx"; // #8853
+import PushInboxCard from "../pwa/push/PushInboxCard.tsx"; // #8784 spor 10 A
 import { DISCORD_INVITE_URL } from "../lib/externalLinks.js"; // #5130
 import { formatNumber, formatDate } from "../lib/intl";
 import { renderBackendMessage } from "../lib/backendMessage";
@@ -796,6 +797,10 @@ export default function NotificationsPage() {
           </>
         ) : null}
       />
+
+      {/* #8784 spor 10 A: push-tilbud oeverst i indbakken (skjult naar push er
+          slaaet til, blokeret, paa iOS i browseren eller efter "Ikke nu"). */}
+      <PushInboxCard />
 
       {/* Primary tabs */}
       <Tabs value={tab} onChange={setTab} className="mb-4">

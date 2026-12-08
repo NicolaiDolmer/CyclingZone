@@ -5,3 +5,6 @@ dist-ssr
 # fra INDEXNOW_KEY og maa ALDRIG committes - filnavnet ER noeglen.
 public/*.txt
 !public/robots.txt
+
+# #9065: Storybook-bygget (TASTE-kataloget)
+storybook-static

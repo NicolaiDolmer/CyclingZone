@@ -7,6 +7,7 @@ import { test, expect } from './e2e-base.js';
 import { installNetworkMocks, stabilizePage, TEST_USER, json } from './fixtures.js';
 import { BASELINE_PATH, CASE_KEYS, SURFACES, fingerprints, compareFindings, validateBaseline, assertNoGrowth, reduceBaseline } from '../../../scripts/lib/axe-ratchet.mjs';
 import { axeInputHash } from '../../../scripts/lib/axe-inputs.mjs';
+import { riderLinkName } from './lib/rider-link-name.ts'; // #7947: navnet starter med den synlige tekst
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
@@ -62,7 +63,7 @@ async function ready(page: Page, surface: string) {
     await expect(page.getByRole('tab', { name: 'Mit hold', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: /Grand Prix de Namur/ }).first()).toBeVisible();
   } else if (surface === 'riders' || surface === 'market') {
-    await expect(main.getByRole('link', { name: surface === 'market' ? 'Mikkel Hansen' : 'Ada Pedersen', exact: true }).filter({ visible: true }).first()).toBeVisible();
+    await expect(main.getByRole('link', { name: riderLinkName(surface === 'market' ? 'Mikkel Hansen' : 'Ada Pedersen') }).filter({ visible: true }).first()).toBeVisible();
   } else await expect(main.getByText('Ada Pedersen', { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready);

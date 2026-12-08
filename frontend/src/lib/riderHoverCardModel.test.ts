@@ -31,18 +31,24 @@ test("egen rytter: potentialet maa vises", () => {
   assert.equal(m.showPotential, true);
 });
 
-test("andens rytter: potentialet vises aldrig (scouting-fog)", () => {
+test("andens rytter: holdets scoutede skoen vises (#7986), aldrig egne oplysninger", () => {
   const m = buildRiderHoverCardModel(row(), { viewerTeamId: "team-b", seasonYear: 2028 });
   assert.ok(m);
   assert.equal(m.isOwn, false);
-  assert.equal(m.showPotential, false);
+  assert.equal(m.showPotential, true);
+  assert.equal(m.own, null);
 });
 
-test("uden viewer-hold og for en fri rytter: ingen potentiale", () => {
+test("uden viewer-hold: ingen potentiale; fri rytter: holdets skoen (#7986)", () => {
   assert.equal(buildRiderHoverCardModel(row(), { viewerTeamId: null })?.showPotential, false);
   const free = buildRiderHoverCardModel(row({ team_id: null, team: null }), { viewerTeamId: "team-a" });
-  assert.equal(free?.showPotential, false);
+  assert.equal(free?.showPotential, true);
   assert.equal(free?.teamName, null);
+});
+
+test("pensioneret rytter: ingen potentiale-raekke (#7986)", () => {
+  const m = buildRiderHoverCardModel(row({ is_retired: true }), { viewerTeamId: "team-b", seasonYear: 2028 });
+  assert.equal(m?.showPotential, false);
 });
 
 test("hold-id sammenlignes som tekst (tal fra en tabel, tekst fra en anden)", () => {

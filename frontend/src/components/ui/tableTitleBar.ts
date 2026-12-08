@@ -9,6 +9,8 @@ export type TitleBarChoice = {
   value: string | number;
   onChange: (event: { target: { value: string } }) => void;
   options: TitleBarOption[];
+  /** #9011: kun på telefon eller kun på computer. */
+  only?: "phone" | "desktop";
 };
 
 export type TitleBarColumnItem = { key: string; label: string; checked: boolean; disabled?: boolean };

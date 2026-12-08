@@ -34,13 +34,12 @@ function actualSlots(state) {
   });
 }
 
-function forecast({ rotation = plan(), race = [], bound = [], ...options } = {}) {
+function forecast({ rotation = plan(), race = [], ...options } = {}) {
   return buildTeamFatigueForecast({
     tickDate: DATE1, seasonId: SEASON.id, dateGameDays: DAYS1,
     riders: [{ id: riderId, primary_type: "sprinter" }],
     rotationByRider: new Map([[riderId, rotation]]),
     plannedStages: race.map((index) => ({ rider_id: riderId, game_day: DAYS1[index] })),
-    boundRiderIdsByGameDay: new Map(bound.map((index) => [DAYS1[index], new Set([riderId])])),
     conditionModelV2: true, ...options,
   })[riderId];
 }
@@ -49,20 +48,20 @@ function numbers(result) {
   return result.rotationSlots?.map((stamp) => stamp?.index ?? null);
 }
 
-test("ROT-1: etapedatoer har frie felter, hel bundet dato parkerer rotationen", () => {
-  const first = forecast({ race: [1, 3], bound: [0, 1, 2, 3, 4] });
+test("ROT-1: etapedatoer har frie felter; #9204: en bundet dato uden etape koerer rotationen", () => {
+  const first = forecast({ race: [1, 3] });
   assert.deepEqual(numbers(first), [0, null, 1, null, 2]);
-  const rest = forecast({ tickDate: DATE2, bound: [0, 1, 2, 3, 4] });
-  assert.deepEqual(numbers(rest), [null, null, null, null, null]);
-  assert.equal(rest.nextRotationIndex, 0);
-  assert.deepEqual(numbers(forecast({ race: [0], bound: [0, 1, 2, 3, 4] })), [null, 0, 1, 2, 0]);
+  const noStage = forecast({ tickDate: DATE2 });
+  assert.deepEqual(numbers(noStage), [0, 1, 2, 0, 1], "ingen tvungen hvile: rotationen fortsaetter");
+  assert.equal(noStage.nextRotationIndex, 2);
+  assert.deepEqual(numbers(forecast({ race: [0] })), [null, 0, 1, 2, 0]);
 });
 
 test("ROT-2: anker, overlap med etaper og wrap", () => {
   const rotation = plan(4, 2);
-  const first = forecast({ rotation, race: [2, 4], bound: [0, 1, 2, 3, 4] });
+  const first = forecast({ rotation, race: [2, 4] });
   assert.deepEqual(numbers(first), [2, 3, null, 0, null]);
-  const second = forecast({ rotation: plan(4, first.nextRotationIndex), race: [1], bound: [0, 1, 2, 3, 4] });
+  const second = forecast({ rotation: plan(4, first.nextRotationIndex), race: [1] });
   assert.deepEqual(numbers(second), [1, null, 2, 3, 0]);
 });
 

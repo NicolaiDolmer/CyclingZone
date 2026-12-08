@@ -1,66 +1,68 @@
-// #8816 · Menuens grupper: aktiv gruppe altid åben, de andre husker valget.
+// #8816/#9153 · Menuens grupper: lukket som standard, den aktive foldes ud ved
+// navigation og kan lukkes, en lukket gruppe viser samlet om der er nyt.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isGroupOpen, parseOpenGroups, readOpenGroups, writeOpenGroups, NAV_OPEN_GROUPS_KEY } from "./navOpenGroups.ts";
+import { readFileSync } from "node:fs";
+import {
+  isGroupOpen, openActiveGroup, summarizeGroupSignals, withoutQuickNavItems, MOBILE_QUICK_NAV_ROUTES,
+} from "./navOpenGroups.ts";
 
-test("aktiv gruppe er altid åben, når låsen er slået til", () => {
-  assert.equal(isGroupOpen("marked", { marked: false }, "marked", true), true);
-  assert.equal(isGroupOpen("marked", {}, "marked", true), true);
+test("alle grupper er lukket, indtil spilleren eller autoåbningen folder dem ud", () => {
+  assert.equal(isGroupOpen("klubhus", {}), false);
+  assert.equal(isGroupOpen("marked", { marked: true }), true);
+  assert.equal(isGroupOpen("marked", { marked: false }), false);
 });
 
-test("uden lås (kontakten slukket) gælder kun den gemte tilstand", () => {
-  assert.equal(isGroupOpen("marked", { marked: false }, "marked", false), false);
-  assert.equal(isGroupOpen("marked", { marked: true }, "marked", false), true);
+test("den aktive gruppe foldes ud, men kan lukkes igen (ingen lås)", () => {
+  const opened = openActiveGroup({}, "klubhus");
+  assert.deepEqual(opened, { klubhus: true });
+  const closed = { ...opened, klubhus: false };
+  assert.equal(isGroupOpen("klubhus", closed), false, "spilleren kan lukke den gruppe, man står i");
 });
 
-test("de andre grupper følger spillerens valg", () => {
-  const open = { klubhus: true, resultater: false };
-  assert.equal(isGroupOpen("klubhus", open, "marked", true), true);
-  assert.equal(isGroupOpen("resultater", open, "marked", true), false);
-  assert.equal(isGroupOpen("planlaegning", open, "marked", true), false);
-  assert.equal(isGroupOpen("klubhus", open, null, true), true);
+test("openActiveGroup returnerer samme objekt, når intet ændres", () => {
+  const open = { klubhus: true };
+  assert.equal(openActiveGroup(open, "klubhus"), open);
+  assert.equal(openActiveGroup(open, null), open);
+  assert.equal(openActiveGroup(open, undefined), open);
 });
 
-test("parseOpenGroups er defensiv over for skrald i lageret", () => {
-  assert.deepEqual(parseOpenGroups(null), {});
-  assert.deepEqual(parseOpenGroups(""), {});
-  assert.deepEqual(parseOpenGroups("{ikke json"), {});
-  assert.deepEqual(parseOpenGroups("[true]"), {});
-  assert.deepEqual(parseOpenGroups("null"), {});
-  assert.deepEqual(parseOpenGroups('{"klubhus":true,"marked":"ja","resultater":false}'), { klubhus: true, resultater: false });
+test("en lukket gruppe samler tal og prikker, og rød vinder over gul og guld", () => {
+  assert.deepEqual(summarizeGroupSignals([]), { count: 0, dot: false, tone: "none" });
+  assert.deepEqual(
+    summarizeGroupSignals([
+      { count: 3, dot: false, tone: "none" },
+      { count: 0, dot: true, tone: "none" },
+      { count: 2, dot: true, tone: "warning" },
+    ]),
+    { count: 5, dot: true, tone: "warning" },
+  );
+  assert.deepEqual(
+    summarizeGroupSignals([
+      { count: 0, dot: true, tone: "urgent" },
+      { count: 0, dot: true, tone: "warning" },
+    ]),
+    { count: 0, dot: true, tone: "urgent" },
+  );
 });
 
-test("read/write går gennem samme nøgle og tåler et lager der kaster", () => {
-  const mem = new Map<string, string>();
-  const storage = {
-    getItem: (k: string) => mem.get(k) ?? null,
-    setItem: (k: string, v: string) => { mem.set(k, v); },
-  };
-  writeOpenGroups({ klubhus: false, marked: true }, storage);
-  assert.equal(mem.has(NAV_OPEN_GROUPS_KEY), true);
-  assert.deepEqual(readOpenGroups(storage), { klubhus: false, marked: true });
-
-  const broken = {
-    getItem: () => { throw new Error("blokeret"); },
-    setItem: () => { throw new Error("blokeret"); },
-  };
-  assert.deepEqual(readOpenGroups(broken), {});
-  assert.doesNotThrow(() => writeOpenGroups({ klubhus: true }, broken));
-  assert.deepEqual(readOpenGroups(null), {});
+test("telefonens skuffe gentager ikke bundbjælkens punkter, og tomme grupper falder væk", () => {
+  const groups = [
+    { key: "klubhus", items: [{ to: "/dashboard" }, { to: "/notifications" }, { to: "/forum" }, { to: "/team" }, { to: "/training" }] },
+    { key: "kun-bundbjaelke", items: [{ to: "/riders" }, { to: "/auctions" }] },
+    { key: "marked", items: [{ to: "/riders" }, { to: "/transfers" }] },
+  ];
+  const out = withoutQuickNavItems(groups);
+  assert.deepEqual(out.map((g) => g.key), ["klubhus", "marked"]);
+  assert.deepEqual(out[0].items.map((i) => i.to), ["/forum", "/training"]);
+  assert.deepEqual(out[1].items.map((i) => i.to), ["/transfers"]);
+  assert.equal(groups[0].items.length, 5, "input ændres ikke");
 });
 
-test("et lager hvis selve opslaget kaster (SecurityError) vælter ikke menuen", (t) => {
-  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    get() { throw new Error("SecurityError: adgang nægtet"); },
-  });
-  t.after(() => {
-    if (original) Object.defineProperty(globalThis, "localStorage", original);
-    else delete (globalThis as { localStorage?: Storage }).localStorage;
-  });
-  assert.deepEqual(readOpenGroups(), {});
-  assert.doesNotThrow(() => writeOpenGroups({ marked: true }));
+test("listen over bundbjælkens punkter følger MobileQuickNav.jsx", () => {
+  const source = readFileSync(new URL("../components/MobileQuickNav.jsx", import.meta.url), "utf8");
+  const routes = [...source.matchAll(/^\s+to: "([^"]+)",/gm)].map((m) => m[1]).sort();
+  assert.deepEqual(routes, [...MOBILE_QUICK_NAV_ROUTES].sort());
 });
 
 // #9007: Planlægning flyttes ind i Klubhus under Juniorhold (ejer 3/12).

@@ -41,7 +41,7 @@
     "filters": {
       "tab": "Gemte filtre",
       "headline": "Brug denne søgning igen med ét klik",
-      "body": "Giv en søgning i rytterdatabasen et navn, og hent den frem, når du har brug for den. Op til {max} filtre, gemt i denne browser.",
+      "body": "Giv en søgning et navn, og hent den frem i rytterdatabasen, på auktioner og på transfermarkedet. Op til {max} filtre, gemt på din konto på alle enheder.",
       "sampleCaption": "Eksempler på filtre",
       "examples": {
         "youngClimbers": "Unge klatrere",
@@ -77,13 +77,17 @@
     "saveConfirm": "Gem",
     "cancel": "Annullér",
     "remove": "Fjern",
-    "empty": "Ingen gemte filtre endnu.",
-    "note": "Brug denne søgning igen med ét klik.",
-    "cta": "Gem filtre med Pro",
     "removeNamed": "Fjern {name}",
     "duplicate": "Du har allerede et filter med det navn.",
     "limit": "Du har gemt {max} filtre, som er loftet. Fjern et for at gemme et nyt.",
     "statusError": "Jeg kunne ikke tjekke din Pro-status, så gemte filtre er skjult lige nu.",
-    "retry": "Prøv igen"
+    "retry": "Prøv igen",
+    "savedOnAccount": "Gemt på din konto",
+    "lockedChip": "Gemte filtre",
+    "upsellSheet": "Med Pro kan du gemme filtre og bruge dem igen med ét tryk.",
+    "seePro": "Se Pro",
+    "notNow": "Ikke nu",
+    "saveFailed": "Jeg kunne ikke gemme filteret. Prøv igen.",
+    "leftover": "{count, plural, one {Der var ikke plads til 1 filter fra denne enhed.} other {Der var ikke plads til # filtre fra denne enhed.}} Du kan gemme {max}. Fjern et for at gøre plads."
   }
 }

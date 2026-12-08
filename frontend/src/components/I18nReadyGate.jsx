@@ -15,21 +15,31 @@
 //
 // Brug (App.jsx / hub-sider):
 //   <I18nReadyGate ns="board"><BoardPage /></I18nReadyGate>
+//   <I18nReadyGate ns={["notifications", "backendMessages"]}><NotificationsPage /></I18nReadyGate>
 //
-// Bemærk: `children`-elementet er skabt men IKKE renderet mens gaten venter, så
-// en lazy sides chunk-fetch starter efter namespace-fetchen i stedet for
-// parallelt. Det er samme serialisering som den eksisterende in-page-gate på
-// HelpPage/RulesPage (chunk først, så namespace) — bare i omvendt rækkefølge —
-// og rammer kun de sjældent besøgte flader.
+// #9181 (LCP): `children`-elementet er skabt men IKKE renderet mens gaten
+// venter, så en lazy sides chunk blev før hentet EFTER namespacet, og to
+// indlejrede gates hentede deres namespaces efter hinanden. Notifikationer og
+// træning er blandt de mest besøgte sider, så kæden (tekster -> flere tekster
+// -> sidens kode -> sidens data) lå direkte i deres LCP. Nu:
+//   1. flere namespaces gives som én liste (`ns={[...]}`) og hentes samtidig;
+//      indlejr ikke gates;
+//   2. mens gaten venter, starter den barnets chunk (`preload()` fra
+//      lazyWithRetry), så koden hentes samtidig med teksterne.
 //
 // Forward-guard: scripts/i18n-check-namespace-inline.mjs kræver at hvert
 // namespace i INLINE_EXEMPT har mindst én ready-gate i src/.
 
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { PageLoader } from "./ui";
+import { preloadLazyChild } from "../lib/preloadLazyChild";
 
 export default function I18nReadyGate({ ns, fallback = /** @type {import("react").ReactNode} */ (null), children }) {
   const { ready } = useTranslation(ns);
+  useEffect(() => {
+    if (!ready) preloadLazyChild(children);
+  }, [ready, children]);
   if (!ready) return fallback ?? <PageLoader />;
   return children;
 }

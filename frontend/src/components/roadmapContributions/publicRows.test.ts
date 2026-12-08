@@ -9,8 +9,11 @@ test("public adapter strictly accepts the five-field projection", () => {
     assert.throws(() => readPublicRows({ rows: [{ ...row, [field]: "private" }] }));
   }
   assert.throws(() => readPublicRows({ rows: [row], metadata: {} }));
-  assert.throws(() => readPublicRows({ rows: [row, row] }));
   assert.throws(() => readPublicRows({ rows: [{ ...row, authored: -1 }] }));
+});
+test("different managers may share the same public name", () => {
+  const namesake = { ...row, rated: 8 };
+  assert.deepEqual(readPublicRows({ rows: [row, namesake] }), [row, namesake]);
 });
 test("each column sorts in both directions and tied handles stay deterministic", () => {
   const other = { ...row, handle: "Draft Beta" };

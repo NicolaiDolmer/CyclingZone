@@ -1753,3 +1753,62 @@ test("#7031 buildStageRowsAccumulated: etape-for-etape-stien følger samme regel
   const noPrize = (rows) => rows.map(({ prize_money: _prize, ...r }) => r);
   assert.deepEqual(noPrize(youth.resultRows), noPrize(senior.resultRows.filter((r) => r.result_type !== "young_day")));
 });
+
+// ── #9205 / #6490: intet felt ved første start → løbet aflyses varigt ──────────
+// Junior-løb med senior-ryttere: riderEligibility filtrerer hele feltet væk (se
+// #5675-noten ovenfor), præcis prod-formen 4/12 (alle hold under feltgulvet).
+// AGENTS rule 16: the #9205 stage calls run on a fixed clock, never the wall-clock default.
+const NOW_9205 = new Date("2026-12-04T14:21:00Z");
+function emptyFieldRace(id) {
+  const race = { ...STAGE_RACE, id, squad: "junior" };
+  const supabase = makeSupabase({
+    race_stage_profiles: STAGES_3, ...cannedField(), race_points: [],
+    races: [{ id: race.id, ...race }],
+    seasons: [{ id: race.season_id, number: 2, status: "active", race_days_completed: 9, race_days_total: 60 }],
+  });
+  return { race, supabase };
+}
+
+test("#9205 simulateStageByIndex: tomt felt ved etape 1 aflyser løbet i stedet for at kaste", async () => {
+  const { race, supabase } = emptyFieldRace("race-empty-9205-a");
+  const calls = [];
+  const result = await simulateStageByIndex({
+    supabase, race, stageIndex: 0, now: NOW_9205, ...STAGE_DEPS,
+    cancelEmptyRace: async (args) => { calls.push(args.race.id); return true; },
+  });
+  assert.deepEqual(calls, [race.id]);
+  assert.equal(result.cancelled, true);
+  assert.equal(result.rowsImported, 0);
+  assert.ok(!supabase.__writes.some((w) => w.table === "race_simulation_runs"), "ingen etape-kørsel skrives for et aflyst løb");
+});
+
+test("#9205 simulateStageByIndex: afviser RPC'en aflysningen, kastes 'No start list' som før", async () => {
+  const { race, supabase } = emptyFieldRace("race-empty-9205-b");
+  await assert.rejects(
+    simulateStageByIndex({ supabase, race, stageIndex: 0, now: NOW_9205, ...STAGE_DEPS, cancelEmptyRace: async () => false }),
+    /No start list for race race-empty-9205-b/,
+  );
+});
+
+test("#9205 simulateStageByIndex: dry-run aflyser aldrig", async () => {
+  const { race, supabase } = emptyFieldRace("race-empty-9205-c");
+  let called = false;
+  await assert.rejects(
+    simulateStageByIndex({ supabase, race, stageIndex: 0, now: NOW_9205, dryRun: true, ...STAGE_DEPS, cancelEmptyRace: async () => { called = true; return true; } }),
+    /No start list/,
+  );
+  assert.equal(called, false);
+});
+
+test("#9205 simulateRace: tomt felt aflyser hele løbet; ingen resultater skrives", async () => {
+  const { race, supabase } = emptyFieldRace("race-empty-9205-d");
+  let applied = false;
+  const report = await simulateRace({
+    supabase, race,
+    applyRaceResults: async () => { applied = true; return { rowsImported: 0 }; },
+    recomputeRaceDays: async () => 1,
+    cancelEmptyRace: async () => true,
+  });
+  assert.equal(report.cancelled, true);
+  assert.equal(applied, false);
+});

@@ -23,13 +23,15 @@
     "contractBy": "Contrato vence como tarde en la temporada",
     "contractAny": "Cualquier contrato",
     "contractNone": "Sin contrato",
-    "contractSeason": "Temporada {season}"
+    "contractSeason": "Temporada {season}",
+    "autoPriceRange": "Precio automático CZ$ (mín.-máx.)"
   },
   "toggles": {
     "freeAgent": "Agente libre",
     "u25": "Sub-25",
     "u23": "Sub-23",
-    "showAi": "Mostrar equipos IA"
+    "showAi": "Mostrar equipos IA",
+    "autoPriceOnly": "Con precio automático"
   },
   "stats": {
     "section": "Filtros de estadísticas",
@@ -61,6 +63,10 @@
     "valueDeviation": {
       "min": "Desviación ≥ {value}%",
       "max": "Desviación ≤ {value}%"
+    },
+    "autoPrice": {
+      "min": "Precio automático ≥ {amount} CZ$",
+      "max": "Precio automático ≤ {amount} CZ$"
     },
     "teamSelected": "Equipo seleccionado",
     "statRange": "{label} {min}-{max}",

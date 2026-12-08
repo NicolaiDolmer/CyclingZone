@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { Section, SectionHeader, ProgressMeter } from "../../components/ui";
+import { Link } from "react-router";
+import { formatNumber } from "../../lib/intl";
+import { Section, SectionHeader, ProgressMeter, ChevronRightIcon } from "../../components/ui";
 import { appendDate, formatWeekdayShortDate } from "./boardroomFormat.js";
 
 // #4557 · Boardroom · Tillidskort (Main.dc.html §1). Stort tabular-nums-tal +
@@ -11,7 +13,38 @@ import { appendDate, formatWeekdayShortDate } from "./boardroomFormat.js";
 // kortets venstre fod. Mangler den (nyt hold, ingen kvitteringer endnu),
 // udelades linjen HELT; en tom "Last movement:"-etiket ville vaere chrome uden
 // data (TASTE P11), praecis som GoalReceipt allerede goer det pr. maal.
-export default function ConfidenceCard({ confidence, lastMovement = null }) {
+// #7928 (ejer 4/12, W1) · Tillid er penge: bestyrelsens tillæg på sponsorens
+// garanti står i kortets højre fod med kroner på, i stedet for "Ingen aktive
+// konsekvenser". Procenten er den nuværende (passiveModifier), kronerne er det
+// faktisk udbetalte i sæsonen (sponsorEffect). Ingen trappe med tærskler
+// (ejer 4/12: regel 17, og pengene følger endnu ikke tilliden, #9150).
+function SponsorEffectLine({ passiveModifier, sponsorEffect, t }) {
+  const pct = passiveModifier?.pct ?? sponsorEffect?.pct ?? null;
+  if (pct == null || pct === 0) return null;
+  const tone = pct > 0 ? "text-cz-success" : "text-cz-danger";
+  const amount = Number(sponsorEffect?.bonus);
+  const hasAmount = Number.isFinite(amount) && amount !== 0 && sponsorEffect?.seasonNumber != null;
+  const signed = `${amount > 0 ? "+" : "-"}${formatNumber(Math.abs(amount))} CZ$`;
+  return (
+    <div className="min-w-0 lg:text-end">
+      <p className={`font-medium ${tone}`}>
+        {t(pct > 0 ? "boardroom.confidence.sponsorEffect.bonus" : "boardroom.confidence.sponsorEffect.cut", { pct: Math.abs(pct) })}
+      </p>
+      <p className="mt-0.5 text-xs text-cz-3">
+        {hasAmount && (
+          <>{t("boardroom.confidence.sponsorEffect.amount", { amount: signed, season: sponsorEffect.seasonNumber })}{" "}</>
+        )}
+        <Link to="/sponsors?tab=deal" className="whitespace-nowrap text-cz-accent-t hover:underline">
+          {t("boardroom.confidence.sponsorEffect.link")}
+        <ChevronRightIcon size={12} aria-hidden="true" className="ms-0.5 inline-block align-[-1px]" />
+        </Link>
+      </p>
+    </div>
+  );
+}
+
+/** @param {{ confidence: any, lastMovement?: any, passiveModifier?: any, sponsorEffect?: any }} props */
+export default function ConfidenceCard({ confidence, lastMovement = null, passiveModifier = null, sponsorEffect = null }) {
   const { t } = useTranslation("board");
   const { value, updatedAt, categories = [], consequence } = confidence;
 
@@ -59,11 +92,21 @@ export default function ConfidenceCard({ confidence, lastMovement = null }) {
             )}
           </p>
         ) : <span />}
-        <p className="min-w-0 lg:text-end">
-          {consequence?.active
-            ? t(consequence.lineKey, consequence.lineParams || {})
-            : t("boardroom.confidence.noConsequenceDefault")}
-        </p>
+        {(() => {
+          const effect = <SponsorEffectLine passiveModifier={passiveModifier} sponsorEffect={sponsorEffect} t={t} />;
+          const hasEffect = (passiveModifier?.pct ?? sponsorEffect?.pct ?? 0) !== 0;
+          if (consequence?.active) {
+            return (
+              <div className="min-w-0 lg:text-end">
+                <p>{t(consequence.lineKey, consequence.lineParams || {})}</p>
+                {hasEffect && <div className="mt-1.5">{effect}</div>}
+              </div>
+            );
+          }
+          return hasEffect ? effect : (
+            <p className="min-w-0 lg:text-end">{t("boardroom.confidence.noConsequenceDefault")}</p>
+          );
+        })()}
       </div>
     </Section>
   );

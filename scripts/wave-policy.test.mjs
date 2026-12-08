@@ -265,7 +265,7 @@ test('#6615: lane cap is per machine; NICOLAIPC admits six, an unknown host reje
 
 test('#6615: wave-capacity.json is the shared source; host lookup is case-insensitive and fails closed', (t) => {
   const capacity = readWaveCapacity();
-  assert.deepEqual(capacity, { NICOLAIPC: 6, default: 4 });
+  assert.deepEqual(capacity, { NICOLAIPC: 6, NDOLMERPC: 4, default: 4 });
   assert.deepEqual(hostLaneCap('nicolaipc', capacity), { host: 'NICOLAIPC', cap: 6 });
   assert.deepEqual(hostLaneCap('DOLMERPC', capacity), { host: 'DOLMERPC', cap: 4 });
   assert.deepEqual(hostLaneCap('', capacity), { host: 'unknown', cap: 4 });

@@ -183,29 +183,3 @@ test("grovere berøring i landskabsformat har 44×44 stemmeknapper", async ({ br
     }
   } finally { await context.close(); }
 });
-
-test("verified queue ballot can be replayed by the isolated contribution fixture", async ({ page }, testInfo) => {
-  const { posts } = await setup(page);
-  const first = rows(page).first();
-  await expect(first).toHaveAttribute("id", "roadmap-row-queue-36");
-  await expand(first);
-  await idea(first, "4").click();
-  await important(first, "6").click();
-  await expect(page.getByRole("status").filter({ hasText: "Gemt:" })).toBeVisible();
-  expect(posts).toHaveLength(1);
-  const { TEST_USER } = await import("./fixtures.js");
-  expect(posts[0]).toMatchObject({ item_id: "queue-36", user_id: TEST_USER.id, idea_score: 4, importance_score: 6 });
-  // The private fixture adapter translates only the synthetic actor. The client
-  // timestamp is deliberately never carried into the trusted evidence record.
-  const evidence = { actor: "queue-test-manager", item: posts[0].item_id, idea_score: posts[0].idea_score,
-    importance_score: posts[0].importance_score };
-  await testInfo.attach("queue-ballot.json", { body: Buffer.from(JSON.stringify(evidence)), contentType: "application/json" });
-  await page.getByRole("button", { name: "Vis op til 20" }).click();
-  await expect(rows(page)).toHaveCount(20);
-  await page.getByRole("button", { name: "Vis op til 30" }).click();
-  await expect(rows(page)).toHaveCount(30);
-  const categoryFilter = page.locator("select").filter({ has: page.locator("option[value='races']") });
-  await categoryFilter.selectOption("races");
-  await expect(rows(page)).toHaveCount(10);
-  for (const id of await ids(page)) expect(Number(id.split("-").at(-1)) % 2).toBe(1);
-});

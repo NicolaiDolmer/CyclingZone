@@ -42,6 +42,10 @@
       "contractExpiring": "EXP",
       "listed": "LIST",
       "junior": "JR"
+    },
+    "text": {
+      "auction": "On auction",
+      "auction_short": "Auction"
     }
   },
   "page": {
@@ -271,7 +275,53 @@
         "event": "Event",
         "amount": "Amount"
       },
-      "loadError": "Trade history could not be loaded right now."
+      "loadError": "History could not be loaded right now.",
+      "career": {
+        "title": "Career path",
+        "now": "now",
+        "freeAgent": "Free agent",
+        "retired": "Retired",
+        "via": {
+          "academy": "Academy",
+          "auction": "Auction",
+          "transfer": "Transfer",
+          "swap": "Swap",
+          "signing": "Signed as a free agent",
+          "release": "Released",
+          "sanction": "Released after a Financial Fair Play breach",
+          "retirement": "Retired",
+          "origin": "Joined before records began"
+        }
+      },
+      "chip": {
+        "academy": "Academy",
+        "promotion": "Promoted",
+        "release": "Released",
+        "sanction": "Released",
+        "retirement": "Retired",
+        "signing": "Signed"
+      },
+      "event": {
+        "academy": {
+          "intake": "signed him from its youth intake",
+          "pull": "picked him for its academy",
+          "board_gift": "got him for its academy as a gift from the board"
+        },
+        "promotion": "promoted him from the {from} to the {to}",
+        "promotionGeneric": "promoted him from the academy",
+        "squad": {
+          "junior": "junior team",
+          "u23": "U23 team",
+          "senior": "senior squad"
+        },
+        "releaseBefore": "Left",
+        "releaseAfter": "as a free agent",
+        "sanctionBefore": "Released:",
+        "sanctionAfter": "broke the Financial Fair Play rules",
+        "retirementBefore": "Retired while riding for",
+        "signing": "signed him as a free agent"
+      },
+      "freeAgentsSeller": "Free agents"
     },
     "results": {
       "totalsTitle": "Season totals",
@@ -369,14 +419,10 @@
       "headline_monitor": "Keep an eye on him",
       "headline_solid_contributor": "Solid contributor",
       "headline_past_peak": "Past his peak",
-      "confidence_high": "Fully scouted",
-      "confidence_medium": "Partly scouted",
-      "confidence_low": "Barely scouted",
       "confidenceTitle_high": "You have learned everything your scout can tell you about this rider. How narrow the band is still depends on your scout's rating, not on this.",
       "confidenceTitle_medium": "Your scout has reported more than once, but not everything he can. Scout again to complete the read.",
       "confidenceTitle_low": "A first read only. Scout again before you act on it.",
       "verdictIsRead": "This is your scout's read, not a fact. It is built on his projected level, so another manager's scout can reach a different conclusion about the same rider.",
-      "verdictTextNoLoft": "With the right training I see him landing at {progLo}-{progHi}, but it takes dedicated focus all the way.",
       "factor_age_upside": "Young enough to have seasons of growth ahead",
       "factor_ceiling_gap": "Clear gap between today's level and where he's projected to land",
       "factor_near_ceiling": "Already close to his projected level, little left to gain",
@@ -386,6 +432,11 @@
       "factor_watch_races": "Race results will confirm or challenge this read",
       "rescoutHint": "Scout him again to sharpen the estimate. A low-rated scout reaches his own precision limit before the last level.",
       "typesTitle": "Projection per rider type",
+      "typesTitlePotential": "Potential per rider type",
+      "typesSubtitlePotential": "how far he can go",
+      "primaryPotentialLabel": "Potential",
+      "typesLegendPotential": "Solid bar = level today. The dashed mark = his potential in that type: how far he can go if he develops fully. It comes from your scout's estimate, so it gets sharper with more looks. It does not depend on his recent training.",
+      "typesNoTrainingBasis": "Not enough training on your team for a projection yet. Until then I show his potential per type.",
       "primaryProgressionLabel": "Projected",
       "typesSubtitleNoLoft": "potential sets the pace",
       "naturalRolesLabel": "His natural roles",
@@ -462,6 +513,7 @@
       }
     },
     "development": {
+      "loadError": "Development could not load right now.",
       "empty": "No recorded development yet. The curve builds as the rider trains and seasons pass.",
       "loading": "Loading development...",
       "chart": {
@@ -678,7 +730,7 @@
     },
     "mod": {
       "short": "MOD",
-      "long": "Resilience"
+      "long": "Durability"
     },
     "res": {
       "short": "RES",
@@ -948,7 +1000,7 @@
     "pendingJobCountdown": "Scout working, report in {minutes, plural, one {1 min} other {# min}}",
     "pendingJobDue": "Report ready. Refresh to open it.",
     "pendingReadyAtTitle": "Report ready at {time} Danish time",
-    "sendScoutJob": "Send scout (~{minutes} min, {cost, number})"
+    "sendScoutJob": "Send scout (~{minutes} min, {cost, number} CZ$)"
   },
   "condition": {
     "form": "Form",

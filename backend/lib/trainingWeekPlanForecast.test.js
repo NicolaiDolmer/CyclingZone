@@ -92,7 +92,6 @@ test("I5: afregnede felter + registreret etape + planlagt etape == aftenopgoerel
     receipts,
     recordedLoads: [{ rider_id: "r1", game_day: 42, load: 14, duplicate_of_race_id: null }],
     plannedStages: [{ rider_id: "r1", game_day: 44, profile_type: "mountain" }],
-    boundRiderIdsByGameDay: new Map([[44, new Set(["r1"])]]),
   }));
   assert.equal(out.r1.fatigue, settle(["easy", "race", thu, "race", thu], [0, 14, 0, plannedLoad, 0]));
 });
@@ -107,22 +106,24 @@ test("live: et felt sat til restitution saenker prognosen, kun for den rytter", 
   assert.ok(after < before, `${after} < ${before}`);
 });
 
-test("regel A: bundet rytter med etape paa datoen traener de frie felter; GT-hviledag = hvile", () => {
+test("#9204: bundet rytter traener alle felter uden etape, ogsaa en hel dato uden etape", () => {
   const days = programWeekDaysFor("sprinter");
   const thu = intensityForSession(days.thu.session);
   const plannedLoad = raceConditionLoads(["r1"], "flat")[0].load;
-  const bound = new Map(DAYS.map((d) => [d, new Set(["r1"])]));
+  // Bundet hele datoen (race_entry_days baerer loebets spaend); etaperne ligger foer og efter.
+  const entryDays = [38, ...DAYS, 46].map((game_day) => ({ rider_id: "r1", race_id: "tour", game_day }));
+  const stageOn = (dayList) => dayList.map((game_day, i) => ({ race_id: "tour", stage_number: i + 1, game_day }));
+  const profiles = [1, 2, 3].map((stage_number) => ({ race_id: "tour", stage_number, profile_type: "flat" }));
   const withStage = buildTeamFatigueForecast(base({
     riderWeekDaysByRider: new Map([["r1", days]]),
-    plannedStages: [{ rider_id: "r1", game_day: 43, profile_type: "flat" }],
-    boundRiderIdsByGameDay: bound,
+    ...forecastBindingsFromEntryDays({ entryDays, schedule: stageOn([38, 43, 46]), profiles }),
   }));
   assert.equal(withStage.r1.fatigue, settle([thu, thu, "race", thu, thu], [0, 0, plannedLoad, 0, 0]));
-  const restDay = buildTeamFatigueForecast(base({
+  const noStageOnDate = buildTeamFatigueForecast(base({
     riderWeekDaysByRider: new Map([["r1", days]]),
-    boundRiderIdsByGameDay: bound,
+    ...forecastBindingsFromEntryDays({ entryDays, schedule: stageOn([38, 46]), profiles }),
   }));
-  assert.equal(restDay.r1.fatigue, settle(["rest", "rest", "rest", "rest", "rest"]));
+  assert.equal(noStageOnDate.r1.fatigue, settle([thu, thu, thu, thu, thu]), "ingen tvungen hvile paa en dato uden etape");
 });
 
 test("skadet rytter hviler; ufuldstaendig dato giver ingen prognose", () => {
@@ -153,7 +154,6 @@ test("#5949: udgaaet rytter koerer udgangsdagen og foelger planen resten af dato
 
   const exited = tourBindings(new Map([["r1:tour", 41]]));
   assert.deepEqual(exited.plannedStages.map((row) => row.game_day), [41], "ingen etaper planlagt efter udgangen");
-  assert.deepEqual([...exited.boundRiderIdsByGameDay.keys()], [41], "kun udgangsdagen er bundet");
 
   const out = buildTeamFatigueForecast(base({ riderWeekDaysByRider: new Map([["r1", days]]), ...exited }));
   assert.equal(out.r1.fatigue, settle(["race", thu, thu, thu, thu], [flatLoad, 0, 0, 0, 0]));
@@ -192,11 +192,10 @@ test("farvebaand foelger de eksisterende graenser (formzonens top, skadegraensen
   assert.equal(forecastBand(null), null);
 });
 
-test("forecastSlotActivity: kvittering > registreret belastning > planlagt etape > skade > hviledag > plan", () => {
+test("forecastSlotActivity: kvittering > registreret belastning > planlagt etape > skade > plan", () => {
   assert.deepEqual(forecastSlotActivity({ riderId: "r1", receipt: { report: { intensity: "hard" } }, planIntensity: "easy" }), { intensity: "hard", raceLoad: 0 });
   assert.deepEqual(forecastSlotActivity({ riderId: "r1", recordedLoad: 9, injured: true, planIntensity: "easy" }), { intensity: "race", raceLoad: 9 });
   assert.equal(forecastSlotActivity({ riderId: "r1", plannedStageProfile: "flat", injured: true, planIntensity: "easy" }).intensity, "race");
   assert.equal(forecastSlotActivity({ riderId: "r1", injured: true, planIntensity: "hard" }).intensity, "rest");
-  assert.equal(forecastSlotActivity({ riderId: "r1", boundRestDate: true, planIntensity: "hard" }).intensity, "rest");
   assert.equal(forecastSlotActivity({ riderId: "r1", planIntensity: "normal" }).intensity, "normal");
 });

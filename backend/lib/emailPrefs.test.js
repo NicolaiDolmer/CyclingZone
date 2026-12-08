@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EMAIL_PREF_TYPES, isEmailTypeEnabled, sanitizeEmailPrefs } from "./emailPrefs.js";
+import { EMAIL_PREF_TYPES, isEmailTypeEnabled, mergeEmailPrefs, resolveEmailPrefs, sanitizeEmailPrefs } from "./emailPrefs.js";
 
 test("EMAIL_PREF_TYPES lists the loop email types plus winback (#2760)", () => {
   assert.deepEqual(EMAIL_PREF_TYPES, ["welcome", "day1", "race_digest", "winback"]);
@@ -51,4 +51,20 @@ test("sanitizeEmailPrefs drops non-boolean values", () => {
 test("sanitizeEmailPrefs tolerates non-object input", () => {
   assert.deepEqual(sanitizeEmailPrefs(null), { prefs: {}, unknownKeys: [] });
   assert.deepEqual(sanitizeEmailPrefs("nope"), { prefs: {}, unknownKeys: [] });
+});
+
+test("#9238 mergeEmailPrefs: kun fravalg gemmes; at taende én efter 'afmeld alt' taender ikke de andre", () => {
+  assert.deepEqual(mergeEmailPrefs({}, { race_digest: false }), { race_digest: false });
+  assert.deepEqual(mergeEmailPrefs({ race_digest: false }, { race_digest: true }), {});
+  const after = mergeEmailPrefs({ all: false }, { race_digest: true });
+  assert.equal(after.all, undefined);
+  assert.equal(isEmailTypeEnabled(after, "race_digest"), true);
+  for (const type of ["welcome", "day1", "winback"]) assert.equal(isEmailTypeEnabled(after, type), false, type);
+  // At slukke noget, mens alt er afmeldt, aendrer intet andet.
+  assert.deepEqual(mergeEmailPrefs({ all: false }, { winback: false }), { all: false, winback: false });
+});
+
+test("#9238 resolveEmailPrefs viser hver type som til/fra", () => {
+  assert.deepEqual(resolveEmailPrefs({}), { welcome: true, day1: true, race_digest: true, winback: true });
+  assert.deepEqual(resolveEmailPrefs({ all: false }), { welcome: false, day1: false, race_digest: false, winback: false });
 });

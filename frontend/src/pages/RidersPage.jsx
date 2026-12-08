@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { useTranslation } from "react-i18next";
 import RiderFilters, { DEFAULT_FILTERS } from "../components/RiderFilters";
 import { fetchRidersPage } from "../lib/useRiderFilters";
+import { EMPTY_HIDDEN_RIDER_SCOPE, HIDDEN_RIDER_ID_CAP, isAdminProfile, loadAdminHiddenRiderScope } from "../lib/riderDbScope.ts";
+import { useUserProfile } from "../lib/userProfile.jsx";
 import { ABILITY_STATS as STATS } from "../lib/abilities";
 import {
   filtersToSearchParams,
@@ -11,19 +13,23 @@ import {
 } from "../lib/ridersUrlState";
 import { supabase } from "../lib/supabase";
 import { loadRiderNationalities } from "../lib/riderNationalities.ts";
-import { statStyle, statPlateStyle } from "../lib/statColor";
+import { statPlateStyle } from "../lib/statColor";
+import AbilityValue from "../components/ui/AbilityValue.tsx";
 import { riderOverallRating } from "../lib/riderRating";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { WithBestRole } from "../components/rider/BestRoleTag.jsx";
 import { useNavigate, Link, useSearchParams, useLocation, useNavigationType } from "react-router";
 import NationCell from "../components/rider/NationCell";
+import { logEvent } from "../lib/logEvent.js";
+import { tableControlPayload } from "../components/ui/tableTitleBar.ts";
 import RiderNameCell from "../components/rider/RiderNameCell";
 import { riderShortName } from "../lib/riderName.ts";
 import RiderBadges from "../components/rider/RiderBadges";
 import RiderTypeBadge from "../components/rider/RiderTypeBadge";
 import ScoutablePotentiale from "../components/rider/ScoutablePotentiale.jsx";
 import { fetchPlayerFeatureFlags } from "../lib/playerFeatureFlags.js";
+import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { useScouting } from "../lib/useScouting.js";
 import TeamCell from "../components/rider/TeamCell";
 import { ageBadgeKey, getRiderAge, seasonNumberFromReferenceYear } from "../lib/riderAge";
@@ -32,7 +38,7 @@ import { getRiderMarketValue, getRiderSalary } from "../lib/marketValues.js";
 import RidersEmptyState from "../components/RidersEmptyState";
 import OnboardingTour from "../components/OnboardingTour";
 import WatchlistStar from "../components/WatchlistStar";
-import SavedFiltersBar from "../components/rider/SavedFiltersBar.jsx";
+import SavedFilters from "../components/filters/SavedFilters.tsx";
 import { CompareToggle, CompareBar, MAX_COMPARE } from "../components/CompareSelection";
 import StatsToggle from "../components/StatsToggle";
 import useStatsToggle from "../lib/useStatsToggle";
@@ -55,7 +61,6 @@ import {
   Select,
   Button,
   PageHeader,
-  DataTable,
   EmptyState,
   ErrorState,
   Skeleton,
@@ -64,12 +69,25 @@ import {
   ToastViewport,
 } from "../components/ui";
 import { buttonClass } from "../components/ui/buttonStyles.js";
+import { useAccountColumnChoice } from "../lib/accountColumnChoice.ts";
 
 const API = import.meta.env.VITE_API_URL;
 
 // #8 — filtre persisteres i URL (primær) + sessionStorage (fallback) så de
 // overlever navigation til rytter-detalje og tilbage.
 const FILTER_DEFAULTS = { ...DEFAULT_FILTERS, page: 1 };
+
+// #9065: på telefon sorteres efter Rating som standard (computer beholder
+// Værdi). Afgøres én gang ved mount, så URL'ens udeladte standardværdier ikke
+// skifter betydning, hvis vinduet krydser 640px undervejs.
+const MOBILE_SORT_QUERY = "(max-width: 640px)";
+export function filterDefaultsForViewport(isMobile) {
+  return isMobile ? { ...FILTER_DEFAULTS, sort: "rating", sort_dir: "desc" } : FILTER_DEFAULTS;
+}
+function initialFilterDefaults() {
+  const mobile = typeof window !== "undefined" && Boolean(window.matchMedia?.(MOBILE_SORT_QUERY).matches);
+  return filterDefaultsForViewport(mobile);
+}
 
 function ReputationValue({ rider, enabled, t }) {
   const value = riderReputationValue(rider, enabled);
@@ -197,14 +215,6 @@ function MobileSortControl({ sort, sortDir, onSort, statCols, t, reputationOn, p
   );
 }
 
-function StatBar({ value }) {
-  return (
-    <span className="inline-block min-w-[28px] text-center text-xs font-mono px-1 py-0.5 rounded" style={statStyle(value ?? 0)}>
-      {value ?? "-"}
-    </span>
-  );
-}
-
 export default function RidersPage() {
   const { t } = useTranslation("riders");
   const { t: tCommon } = useTranslation("common");
@@ -229,6 +239,11 @@ export default function RidersPage() {
     });
     return () => { current = false; };
   }, []);
+  // #9074: tabellen på den fælles TanStack-DataTable bag tanstack_table_9074 (off = som i dag).
+  // G: motoren vælges, før rytterne tegnes, og skifter aldrig bagefter (EngineDataTable.tsx).
+  const tableEngine = useTanstackTableEngine();
+  const tanstackOn = tableEngine.on;
+  const flagsReady = tableEngine.ready;
   const [riders, setRiders] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -236,8 +251,17 @@ export default function RidersPage() {
   const [watchlist, setWatchlist] = useState(new Set());
   const [activeAuctionRiders, setActiveAuctionRiders] = useState(new Set());
   const [userId, setUserId] = useState(null);
+  // #9118: admin ser spillerens rytterliste. Rollen kommer fra den delte
+  // brugerprofil, så spillere hverken får et ekstra kald eller venter. For admin
+  // er mængden null, mens den hentes (listen venter). Se riderDbScope.ts.
+  const { profile: viewerProfile } = useUserProfile();
+  const viewerIsAdmin = isAdminProfile(viewerProfile);
+  const [hiddenScope, setHiddenScope] = useState(
+    /** @type {import("../lib/riderDbScope.ts").HiddenRiderScope | null} */ (EMPTY_HIDDEN_RIDER_SCOPE),
+  );
+  const [filterDefaults] = useState(initialFilterDefaults);
   const [filters, setFilters] = useState(() =>
-    initialFiltersFromUrlOrSession(searchParams, FILTER_DEFAULTS),
+    initialFiltersFromUrlOrSession(searchParams, filterDefaults),
   );
   const currentSearch = searchParams.toString();
   const [lastSearch, setLastSearch] = useState(currentSearch);
@@ -249,12 +273,14 @@ export default function RidersPage() {
   if (lastSearch !== currentSearch) {
     setLastSearch(currentSearch);
     const ownWrite = navigationType === "REPLACE" && location.state?.ridersFilterWriter === filterWriterId;
-    if (!ownWrite && filtersToSearchParams(filters, FILTER_DEFAULTS).toString() !== currentSearch) {
-      setFilters(searchParamsToFilters(searchParams, FILTER_DEFAULTS));
+    if (!ownWrite && filtersToSearchParams(filters, filterDefaults).toString() !== currentSearch) {
+      setFilters(searchParamsToFilters(searchParams, filterDefaults));
     }
   }
   const [nationalities, setNationalities] = useState([]);
   const [myTeam, setMyTeam] = useState(null);
+  // #9116: holdets id til de gemte filtre (myTeam er utypet null-state).
+  const myTeamId = /** @type {{ id?: string } | null} */ (myTeam)?.id ?? null;
   const [showEmptyState, setShowEmptyState] = useState(false);
   const [compareIds, setCompareIds] = useState([]);
   // #3012: fejl-feedback når en watchlist-toggle fejler, så den ikke tavst
@@ -274,10 +300,21 @@ export default function RidersPage() {
 
   // #1006: skjul/vis stats-kolonner — samme mønster som auktionssiden, men
   // "omvendt" default: alle stats er synlige, og man klikker dem FRA.
-  const { visibleStats, toggleStat, showAll, hideAll } = useStatsToggle({
+  const deviceStats = useStatsToggle({
     storageKey: "cz-riders-visible-stats",
     defaultVisible: STATS.map(s => s.key),
   });
+  // #9074: bag flaget gemmes evne-kolonnernes valg på kontoen (følger spilleren
+  // på alle enheder); det gamle valg på enheden er startpunktet.
+  const accountStats = useAccountColumnChoice(
+    "table_hidden_columns_rider_database",
+    STATS.map(s => s.key),
+    "cz-riders-visible-stats",
+    tanstackOn,
+  );
+  const { visibleStats, toggleStat, showAll, hideAll } = tanstackOn
+    ? { visibleStats: accountStats.visible, toggleStat: accountStats.toggle, showAll: accountStats.showAll, hideAll: accountStats.hideAll }
+    : deviceStats;
   const visibleStatCols = STATS.filter(s => visibleStats.has(s.key));
 
   const ridersTourSteps = buildRidersTourSteps(t);
@@ -361,10 +398,24 @@ export default function RidersPage() {
   // array. Realtime-refetchen nedenfor bliver ved at gå gennem loadRidersRef —
   // den må IKKE gen-subscribe hver gang filtrene ændrer sig.
   const displaySort = filters.sort === "potential" && !potentialSortOn
-    ? FILTER_DEFAULTS.sort
+    ? filterDefaults.sort
     : reputationSortKey(filters.sort, reputationOn);
+  useEffect(() => {
+    if (!viewerIsAdmin) {
+      setHiddenScope(EMPTY_HIDDEN_RIDER_SCOPE);
+      return undefined;
+    }
+    let cancelled = false;
+    setHiddenScope(null);
+    loadAdminHiddenRiderScope(supabase).then((scope) => {
+      if (!cancelled) setHiddenScope(scope);
+    });
+    return () => { cancelled = true; };
+  }, [viewerIsAdmin]);
+
   const loadSequence = useRef(0);
   const loadRiders = useCallback(async ({ silent = false } = {}) => {
+    if (hiddenScope === null) return;
     const request = ++loadSequence.current;
     if (!silent) { setLoading(true); setError(null); }
     // Evnerne hentes via join + flades op på rytter-objektet i fetchRidersPage (#1529).
@@ -375,7 +426,7 @@ export default function RidersPage() {
     const riderSelect = "id, firstname, lastname, birthdate, salary, market_value, prize_earnings_bonus, current_production_value, is_u25, nationality_code, primary_type, secondary_type, popularity, reputation, team:team_id(id, name), pending_team:pending_team_id(id, name)";
     try {
       const { rows, count } = await fetchRidersPage(supabase, {
-        filters: { ...filters, sort: displaySort }, page: filters.page, pageSize: 50, riderSelect, seasonYear,
+        filters: { ...filters, sort: displaySort }, page: filters.page, pageSize: 50, riderSelect, seasonYear, hiddenRiderIds: hiddenScope.ids,
       });
       if (request !== loadSequence.current) return;
       setRiders(rows);
@@ -413,7 +464,7 @@ export default function RidersPage() {
     } finally {
       if (request === loadSequence.current) setLoading(false);
     }
-  }, [filters, seasonYear, displaySort]);
+  }, [filters, seasonYear, displaySort, hiddenScope]);
 
   useEffect(() => { loadRiders(); return () => { loadSequence.current += 1; }; }, [loadRiders]);
 
@@ -450,18 +501,18 @@ export default function RidersPage() {
     const routePath = window.location.pathname;
     function restoreFromHistory() {
       if (window.location.pathname !== routePath) return;
-      const next = searchParamsToFilters(new URLSearchParams(window.location.search), FILTER_DEFAULTS);
-      const nextSearch = filtersToSearchParams(next, FILTER_DEFAULTS).toString();
-      setFilters(prev => (filtersToSearchParams(prev, FILTER_DEFAULTS).toString() === nextSearch ? prev : next));
+      const next = searchParamsToFilters(new URLSearchParams(window.location.search), filterDefaults);
+      const nextSearch = filtersToSearchParams(next, filterDefaults).toString();
+      setFilters(prev => (filtersToSearchParams(prev, filterDefaults).toString() === nextSearch ? prev : next));
     }
     window.addEventListener("popstate", restoreFromHistory);
     return () => window.removeEventListener("popstate", restoreFromHistory);
-  }, []);
+  }, [filterDefaults]);
 
   // #8 — sync filters → URL + sessionStorage så de persisterer på tværs af
   // navigation (klik på rytter → tilbage).
   useEffect(() => {
-    const params = filtersToSearchParams(filters, FILTER_DEFAULTS);
+    const params = filtersToSearchParams(filters, filterDefaults);
     if (params.toString() !== searchParams.toString()) {
       setSearchParams(params, {
         replace: true,
@@ -469,7 +520,7 @@ export default function RidersPage() {
       });
     }
     saveFiltersToSession(filters);
-  }, [filters, searchParams, setSearchParams, location.state, filterWriterId]);
+  }, [filters, searchParams, setSearchParams, location.state, filterWriterId, filterDefaults]);
 
   // #229: scroll til toppen ved side-skift, så en ny side ikke starter i bunden
   // (window er scroll-containeren — <main> i Layout er ikke en overflow-scroll-boks).
@@ -482,14 +533,33 @@ export default function RidersPage() {
   }
 
   function onReset() {
-    setFilters({ ...FILTER_DEFAULTS });
+    setFilters({ ...filterDefaults });
   }
+
+  // #9065: mål hvilke kolonner der faktisk står fremme (standardvalget skal
+  // afgøres af brug, ikke gæt). Kun kolonnenøgler og visning (telefon/computer),
+  // og kun én gang pr. kolonnesæt pr. session, så målingen ikke støjer.
+  const trackVisibleColumns = useCallback(({ viewport, keys }) => {
+    const item = `${viewport}:${keys.join(",")}`;
+    try {
+      const storeKey = "cz:riders-column-set-logged";
+      const seen = JSON.parse(window.sessionStorage.getItem(storeKey) ?? "[]");
+      if (Array.isArray(seen) && seen.includes(item)) return;
+      window.sessionStorage.setItem(storeKey, JSON.stringify([...(Array.isArray(seen) ? seen : []), item].slice(-20)));
+    } catch {
+      // Privat vindue: mål alligevel, bare uden dedup på tværs af genindlæsninger.
+    }
+    logEvent("table_control_used", tableControlPayload("rider_database", "column_set", item));
+  }, []);
 
   function handleSort(key) {
     // #1755: delt cyklus-logik (klik aktiv nøgle = vend retning; ny nøgle =
     // skift + default-retning) så alle rytter-tabeller opfører sig ens.
     const next = cycleSortState({ sort: displaySort, dir: filters.sort_dir }, key);
     setFilters(f => ({ ...f, sort: next.sort, sort_dir: next.dir, page: 1 }));
+    // #9065: mål hvilke kolonner spillere sorterer på (kun kolonnenøgle og
+    // retning; ingen rytter-, hold- eller bruger-data i payloaden).
+    logEvent("table_control_used", tableControlPayload("rider_database", "sort", `${next.sort}:${next.dir}`));
   }
 
   // #3045 — DataTable-kolonner (T2 wide-data-recipe). Sticky navnekolonne +
@@ -508,7 +578,11 @@ export default function RidersPage() {
       key: "nation",
       header: t("table.nation"),
       sortKey: "nationality_code",
-      render: (r) => <NationCell code={r.nationality_code} />,
+      // #9065 (ejer godkendt 01c 3/12): kun flaget (landets navn ligger i flagets
+      // aria-label/title). På telefon står flaget foran navnet (mobileLead).
+      render: (r) => <NationCell code={r.nationality_code} flagOnly />,
+      mobileLead: true,
+      mobileHeader: <span className="sr-only">{t("table.nation")}</span>,
     },
     {
       key: "name",
@@ -555,7 +629,9 @@ export default function RidersPage() {
     },
     {
       key: "watchlist",
-      header: null,
+      // axe empty-table-header (#9147): stjernen er selvforklarende, men
+      // kolonnen skal have et navn til skærmlæsere.
+      header: <span className="sr-only">{tCommon("nav.item.watchlist")}</span>,
       render: (r) => (
         <WatchlistStar active={watchlist.has(r.id)} onToggle={() => toggleWatchlist(r.id)} />
       ),
@@ -595,14 +671,15 @@ export default function RidersPage() {
       header: t("table.value"),
       sortKey: "value",
       numeric: true,
-      render: (r) => <span className="text-cz-accent-t font-bold">{formatNumber(getRiderMarketValue(r))}</span>,
+      // #9065: værdien står i almindelig blæk; guld er sidens ene primary (TASTE).
+      render: (r) => <span className="text-cz-1 font-semibold max-sm:text-[13px]">{formatNumber(getRiderMarketValue(r))}</span>,
     },
     {
       key: "potential",
       header: tRider("header.potential"),
       sortKey: potentialSortOn ? "potential" : undefined,
       render: (r) => (
-        <span className="contents [@media(max-width:640px),(pointer:coarse)]:[&_button]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:[&_button]:min-w-11">
+        <span className="contents [@media(max-width:640px),(pointer:coarse)]:[&_button]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:[&_button:not([data-potential-value])]:min-w-11">
           <ScoutablePotentiale rider={r} scouting={scouting} showScout />
         </span>
       ),
@@ -627,14 +704,18 @@ export default function RidersPage() {
       key: "badges",
       header: t("table.badges"),
       sortKey: "is_u25",
-      fold: true,
-      foldValue: (r) => {
-        const keys = [ageBadgeKey(r, seasonYear), activeAuctionRiders.has(r.id) && "auction"].filter(Boolean);
-        return keys.map((k) => tRider(`badges.label.${k}`)).join("/");
-      },
+      // #9065 (ejer godkendt 01c 3/12): status har sin egen kolonne med kittets
+      // Badge og står aldrig i navnecellen. Ejer 3/12 (01d, valg A): på telefon
+      // ligger Status i kolonnevælgeren, så navnet får plads. Vælges den, bruger
+      // telefonen den korte tekst ("Auction"), fordi "On auction" ikke er plads til.
       render: (r) => (
         <div className="flex flex-wrap items-center gap-1">
-          <RiderBadges badges={[ageBadgeKey(r, seasonYear), activeAuctionRiders.has(r.id) && "auction"]} />
+          <RiderBadges
+            appearance="badge"
+            short={isMobile}
+            className={isMobile ? "px-1!" : ""}
+            badges={[ageBadgeKey(r, seasonYear), activeAuctionRiders.has(r.id) && "auction"]}
+          />
         </div>
       ),
     },
@@ -644,8 +725,9 @@ export default function RidersPage() {
       header: t("table.age"),
       sortKey: "birthdate",
       numeric: true,
-      fold: true,
-      foldValue: (r) => String(getRiderAge(r.birthdate, seasonYear) ?? "—"),
+      // #9065: alder er sin egen kolonne på telefon, lige efter navnet.
+      mobilePinned: true,
+      mobileOrder: -1,
       render: (r) => <span className="text-cz-2 text-xs">{getRiderAge(r.birthdate, seasonYear) ?? "—"}</span>,
     },
     {
@@ -660,7 +742,7 @@ export default function RidersPage() {
       mobileLabel: typeColumnLabel,
       render: (r) => isMobile
         ? <span className="whitespace-normal text-xs text-cz-2">{[r.primary_type, r.secondary_type !== r.primary_type ? r.secondary_type : null].filter(Boolean).map((k) => tTypes(`short.${k}`)).join("/\u200b")}</span>
-        : <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} />,
+        : <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="text" />,
     },
     {
       key: "salary",
@@ -684,21 +766,23 @@ export default function RidersPage() {
       compact: true,
       render: (r) => <ReputationValue rider={r} enabled={reputationOn} t={t} />,
     },
-    ...visibleStatCols.map(({ key, label }) => ({
+    // #9074: TanStack-tabellen får alle evne-kolonner og skjuler dem selv
+    // (columnVisibility); den gamle tabel får kun de synlige.
+    ...(tanstackOn ? STATS : visibleStatCols).map(({ key, label }) => ({
       key,
       header: <span title={tRider(`racePreview.derived.${key}`)}>{label}</span>,
       mobileLabel: label,
       sortKey: key,
       numeric: true,
-      // #2849 bølge 6 (ejer-feedback): evne-kolonnerne stod for spredt.
-      compact: true,
-      render: (r) => <StatBar value={r[key]} />,
+      // #2849 bølge 6 + TASTE-tabel (ejer 4/12): evne-kolonnerne står som én matrix.
+      tight: "matrix",
+      render: (r) => <AbilityValue value={r[key]} />,
     })),
   ];
 
   // #8280 (P21): tabellen er altid monteret; loading/fejl/tom vises i dens tomme række.
-  const showRows = !loading && !error;
-  const tableEmpty = loading ? (
+  const showRows = flagsReady && !loading && !error;
+  const tableEmpty = loading || !flagsReady ? (
     <SkeletonLines lines={6} />
   ) : error ? (
     // #2849 bølge 2 (audit-fund): en fejlet hoved-fetch viser ErrorState med retry,
@@ -776,15 +860,26 @@ export default function RidersPage() {
           (valg som ord, filter-ikon, kolonne-knap, søg). Tabellen er ALTID monteret:
           loading, fejl og "ingen resultater" vises i tabellens egen tomme række, så
           titellinjen (og søgefeltets fokus) står urørt mens listen hentes igen, og
-          et filter der tømmer tabellen kan slås fra igen. Gemte filtre og
-          mobil-sortering ligger i filter-arket i stedet for som løse rækker. */}
+          et filter der tømmer tabellen kan slås fra igen. Mobil-sortering ligger i
+          filter-arket; gemte filtre står både i arket og i en ét-tryk-række under
+          titellinjen (#9116, MOBILE_TASTE). */}
+      {/* #9118: over loftet kan admin-visningen ikke skjule kandidaterne. Sig det
+          åbent, så admin ikke tror, spillerne ser dem. Kun admin ser noten. */}
+      {hiddenScope?.overCap && (
+        <p role="status" className="mb-3 px-3 py-2 text-sm text-cz-2 border border-cz-border rounded-cz">
+          {t("adminIntakeOverCap", { cap: HIDDEN_RIDER_ID_CAP })}
+        </p>
+      )}
       <div data-tour="riders-list">
-        <DataTable
+        <EngineDataTable
+          engine={tableEngine}
+          hiddenColumns={accountStats.hidden}
           label={t("page.title")}
           columns={columns}
           rows={showRows ? riders : []}
           rowKey={(r) => r.id}
           titleBar={(columnsControl) => (
+            <>
             <RiderFilters
               layout="titleline"
               filters={filters}
@@ -809,21 +904,40 @@ export default function RidersPage() {
                     statCols={visibleStatCols}
                     t={t}
                   />
-                  {/* #4649: gemte filtre (Pro v1.1 del C). */}
-                  <SavedFiltersBar
+                  {/* #9116: MOBILE_TASTE §Gemte filtre bevarer listen i filterarket ud over
+                      rækken under titellinjen. Samme fælles liste og samme lager. */}
+                  <SavedFilters
                     userId={userId}
+                    teamId={myTeamId}
                     filters={filters}
-                    onApply={(saved) => setFilters({ ...FILTER_DEFAULTS, ...saved, page: 1 })}
-                    teamId={myTeam?.id}
+                    defaults={filterDefaults}
+                    onApply={(saved) => setFilters({ ...filterDefaults, ...saved, page: 1 })}
                   />
                 </>
               }
             />
+            {/* #9116 (ejer-go 4/12): gemte filtre på kontoen som synlig ét-tryk-række
+                lige under titellinjen, på computer og telefon. Samme liste som på
+                Auktioner og Transfermarked. */}
+            <SavedFilters
+              userId={userId}
+              teamId={myTeamId}
+              filters={filters}
+              defaults={filterDefaults}
+              onApply={(saved) => setFilters({ ...filterDefaults, ...saved, page: 1 })}
+              className="border-b border-cz-border px-3 py-2 sm:px-4"
+            />
+            </>
           )}
           empty={/** @type {any} */ (tableEmpty)}
-          /* #5292, design A: scouting is available without opening a
-             profile. Salary and abilities remain one column-pick away. */
-          mobileDefaults={["rating", "value", "potential"]}
+          /* #9065 (ejer godkendt 01c 3/12): standardsættet indtil der er data er
+             Nation, Rytter, Alder, Rating, Værdi, Status. På telefon (ejer 3/12, 01d valg
+             A og 01f valg B) er flag og alder faste, Rating og Potentiale er de to
+             byttepladser, så Scout-knappen står fremme som før (#5292). Værdi og
+             Status ligger i kolonnevælgeren. Målingen nedenfor afgør næste valg. */
+          mobileDefaults={["rating", "potential"]}
+          mobileColumnCount={2}
+          onVisibleColumns={trackVisibleColumns}
           rowProps={(r) => ({ onClick: () => navigate(`/riders/${r.id}`), className: "cursor-pointer" })}
           sort={displaySort}
           sortDir={filters.sort_dir}

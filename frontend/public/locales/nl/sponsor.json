@@ -51,7 +51,15 @@
       "seasonObjective": "Bonus voor seizoensdoel",
       "seasonObjectiveTop40": "Eindig in de top 40% van je divisie",
       "seasonObjectiveTopHalf": "Eindig in de bovenste helft van je divisie",
-      "runsThrough": "Loopt tot en met seizoen {season}"
+      "runsThrough": "Loopt tot en met seizoen {season}",
+      "contractGuarantee": "Contractgarantie",
+      "contractGuaranteeSub": "Vast bedrag in de deal",
+      "boardBonus": "Bestuurstoeslag +{pct}%",
+      "boardCut": "Bestuurskorting -{pct}%",
+      "boardBonusSub": "Volgt het vertrouwen van je bestuur",
+      "boardLink": "Bestuur",
+      "paidAtSeasonStart": "Uitbetaald bij seizoensstart",
+      "stagesRiddenOf": "{ridden} van {total} etappes gereden"
     },
     "payments": {
       "title": "Dit seizoen tot nu toe betaald",
@@ -86,20 +94,31 @@
       "metaEstimated": "{count, plural, one {# aanbieding} other {# aanbiedingen}} · divisie {division} · {stages} etappes (schatting)",
       "metaClosed": "Aanbiedingen openen wanneer seizoen {season} eindigt",
       "dealType": "{variant} · {count, plural, one {# seizoen} other {# seizoenen}}",
-      "ifEveryStage": "{amount} CZ$ als je elke etappe rijdt",
       "noBonuses": "Geen",
       "pricingTitle": "Hoe de aanbiedingen worden geprijsd",
       "column": {
         "sponsor": "Sponsor",
         "guaranteed": "Gegarandeerd",
         "perStage": "Per etappe",
-        "bonuses": "Bonussen daarbovenop"
+        "bonuses": "Bonussen daarbovenop",
+        "allStages": "Als je elke etappe rijdt"
       },
       "empty": {
         "title": "Aanbiedingen openen wanneer seizoen {season} eindigt",
         "description": "Alle vijf de aanbiedingen openen op de dag dat je huidige deal afloopt.",
         "action": "Lees de sponsorregels"
-      }
+      },
+      "summary": "{count, plural, one {# aanbod} other {# aanbiedingen}} voor seizoen {season}. Het grote getal is wat de sponsor betaalt als je alle {stages} etappes rijdt.",
+      "summaryNoStages": "{count, plural, one {# aanbod} other {# aanbiedingen}} voor seizoen {season}.",
+      "summaryDefault": "Kies je niet, dan krijg je {sponsor}.",
+      "summaryBoardBonus": "Je bestuur legt {pct}% bovenop de garantie bij seizoensstart zolang het vertrouwen blijft.",
+      "summaryBoardCut": "Je bestuur haalt {pct}% van de garantie af bij seizoensstart tot het vertrouwen terug is.",
+      "boardOnTop": "{amount} van het bestuur ({pct}%)",
+      "card": {
+        "guarantee": "Garantie",
+        "noBonuses": "Geen bonussen"
+      },
+      "guaranteedLine": "{amount} CZ$ gegarandeerd"
     }
   },
   "cta": {
@@ -154,7 +173,8 @@
     "podium": "{amount} CZ$ per podium (2e–3e)",
     "podiumCapped": "{amount} CZ$ per podium (2e–3e). Bonusplafond: {cap} CZ$ per seizoen",
     "seasonObjective": "Eindig in de bovenste helft van je divisie: {amount} CZ$ aan het eind van het seizoen",
-    "seasonObjectiveTop40": "Eindig in de top 40% van je divisie: {amount} CZ$ aan het eind van het seizoen"
+    "seasonObjectiveTop40": "Eindig in de top 40% van je divisie: {amount} CZ$ aan het eind van het seizoen",
+    "standingNow": "Je staat nu {rank} van {pool}, top {pct}%."
   },
   "field": {
     "guaranteedBase": "Gegarandeerd bij seizoensstart",
@@ -166,63 +186,32 @@
     "length": "Looptijd",
     "seasons": "{count, plural, one {# seizoen} other {# seizoenen}}"
   },
-  "contract": {
-    "title": "Huidige sponsor",
-    "loading": "Sponsorcontract laden",
-    "errorTitle": "Je sponsorcontract kon niet worden geladen",
-    "error": "Er is niets verloren gegaan en je contract is veilig. Probeer het opnieuw.",
-    "retry": "Probeer opnieuw",
-    "none": "Geen actief sponsorcontract.",
-    "runsThrough": "Loopt tot en met seizoen {season}",
-    "sponsorName": "Sponsor",
-    "clausesTitle": "Bonusclausules",
-    "earningsTitle": "Verdiend op dit contract",
-    "earningsBase": "Seizoensstart",
-    "earningsSigning": "Tekenbonus",
-    "earningsRaceDays": "Etappes",
-    "earningsResults": "Resultaatbonussen",
-    "earningsObjective": "Seizoensdoel",
-    "earningsTotal": "Totaal"
+  "finance": {
+    "title": "Sponsorgeld dit seizoen",
+    "loading": "Sponsorgeld laden",
+    "errorTitle": "Ik kon je sponsorgeld niet laden",
+    "error": "Er is niets verloren en je contract is veilig. Probeer het opnieuw.",
+    "retry": "Opnieuw proberen",
+    "none": "Je hebt geen actief sponsorcontract.",
+    "total": "Totaal dit seizoen",
+    "guaranteed": "Gegarandeerd",
+    "guaranteedBoardBonus": "Inclusief de bonus van het bestuur van +{pct} %",
+    "guaranteedBoardCut": "Inclusief de korting van het bestuur van -{pct} %",
+    "stages": "Etappes",
+    "stagesRidden": "{ridden} van {total} gereden",
+    "bonuses": "Bonussen",
+    "link": "Bekijk de volledige deal bij Sponsors"
   },
   "income": {
-    "title": "Sponsorinkomsten",
-    "meta": "{sponsor} · dit seizoen",
-    "metaNoSponsor": "Dit seizoen",
-    "loading": "Sponsorinkomsten laden",
-    "errorTitle": "Je sponsorinkomsten konden niet worden geladen",
-    "error": "Er is niets verloren gegaan en je saldo is veilig. Probeer het opnieuw.",
-    "retry": "Probeer opnieuw",
-    "totalLabel": "Totaal dit seizoen",
-    "split": "Gegarandeerd {guaranteed} · daarbovenop verdiend {earned}",
     "group": {
-      "fixed": {
-        "title": "Vast inkomen",
-        "row": "Seizoensbasis (contractgarantie)"
-      },
       "raceDays": {
-        "title": "Etappes",
-        "row": "{raceName} · {days, plural, one {# etappe} other {# etappes}} à {rate} CZ$",
-        "unknownRace": "Koers",
-        "showAll": "Alle {count} koersen tonen",
-        "showLess": "Minder tonen"
+        "unknownRace": "Koers"
       },
       "bonuses": {
-        "title": "Bonussen",
-        "stageWin": "Bonus voor etappezege · {raceName}",
-        "podium": "Podiumbonus · {raceName}",
-        "signing": "Tekenbonus",
+        "capLine": "Plafond voor resultaatbonussen dit seizoen: {used} van {limit} gebruikt",
         "objective": "Bonus voor seizoensdoel",
-        "generic": "Resultaatbonus · {raceName}",
-        "capLine": "Plafond voor resultaatbonussen dit seizoen: {used} van {limit} gebruikt"
+        "signing": "Tekenbonus"
       }
-    },
-    "footer": {
-      "full": "Waarom je betaald krijgt: je contract garandeert een seizoensbasis, betaalt per etappe waarin je team start en voegt bonussen toe voor etappezeges en podia.",
-      "noBonuses": "Waarom je betaald krijgt: je contract garandeert een seizoensbasis en betaalt per etappe waarin je team start."
-    },
-    "empty": {
-      "title": "Nog geen sponsorinkomsten",
-      "description": "Inkomsten verschijnen hier zodra je seizoensbasis is bijgeschreven en je team begint te koersen."
     }
   }
 }

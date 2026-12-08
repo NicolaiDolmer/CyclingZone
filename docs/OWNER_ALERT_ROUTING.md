@@ -1,0 +1,42 @@
+# Ejer-alarm-routing (#9031)
+
+**Ejer-beslutning 3/12:** Discord pinger KUN ejeren, når spillerne rammes: spillet nede eller fejler bredt, løb/resultater kører ikke, penge/køb fejler, data i fare. Alt andet pinger ikke, men forsvinder heller ikke.
+
+## Hvor går resten hen
+
+| Afsender | Digest-vej |
+|---|---|
+| Workflows og scripts (GitHub Actions) | Kommentar med skjult markør `<!-- owner-alert-digest -->` på digest-issuet **#9056** (må ikke lukkes). |
+| Backend (Railway, intet GitHub-token) | Logline `[ops-digest] ...`; Railway-logvagten (`railway-log-watch`, tærskel 1) samler den i sit daglige issue (`claude:todo`). |
+| Lokalt merge-tog | STALL-linjen i konsollen plus kommentar på #9056. |
+
+**Sessionsstart:** hooken `scripts/hooks/session-owner-alert-digest.sh` viser digest-kommentarerne fra de seneste 48 timer ("EJER-ADVARSLER"), ved siden af ISSUE-FLOW. Intet nyt hook-system.
+
+## Sådan gør du en alarm alvorlig (eller ikke)
+
+- Backend: kun payloads markeret med `markOwnerAlert(...)` (`backend/lib/ownerAlertRouting.js`) når Discord. `sendOpsWebhook`/`sendOpsWebhookNoMention` sender alt andet til `[ops-digest]`. Ny alarm = digest, medmindre den opfylder kriteriet ovenfor.
+- Workflows: ny Discord-webhook i `.github/workflows/` fejler `scripts/owner-alert-routing.test.mjs`. Skriv i stedet `gh issue comment 9056` med markøren.
+
+## Kortlægning (før → efter)
+
+| Kilde | Udløser | Hyppighed | Spillerne rammes? | Før | Efter |
+|---|---|---|---|---|---|
+| `db-watchdog` (workflow + `scripts/ops/db-watchdog.mjs`) | DB/PostgREST/backend nede, 5xx-bølge | hvert 15. min, alarm ved skift | Ja | ping | **ping** (down, recovered, api5xx) |
+| `db-watchdog` genstart / langsom forespørgsel | Postgres genstartet, tung query | ved fund | Nej | ping | digest |
+| Backend `outageMonitor` | PostgREST svarer ikke i 10 min | ved udfald | Ja | ping | **ping** |
+| Backend `stallWatchdog` | løb/finalisering/præmier sidder fast uden exception | ved fund | Ja | ping | **ping** |
+| Backend `balanceDriftWatch` | balancer stemmer ikke med transaktioner | ved fund | Ja (penge) | ping | **ping** |
+| Backend `cronHeartbeat` | cron-job har misset check-in | ved fund | Uklart (stall-vagten dækker løb) | ping | digest |
+| Backend `trainingSlotHealthWatch` | spillere brænder træningsdage, der ikke kan rykke sig | ved fund | Ja (ejer 4/12) | ping | **ping** |
+| Backend `trainingDateClose` afstemning | træningspoint stemmer ikke efter afregning | ved fund | Ja (ejer 4/12) | ping | **ping** |
+| Backend `actionTimingMonitor`, træningsdato-varsel, sæson-count, bot-token, DM-/webhook-/race-notify-outbox | ydelse, træning, Discord-levering | ved fund | Nej (eller dækket af andre vagter) | ping | digest |
+| Mail-alarmer (`emailOpsAlert`, `emailHealthReport`, `resendWebhook`) | mail-loop, klage, dagsrapport | dagligt/ved fund | Nej | besked | digest |
+| `race-truth-guard` | publicerede resultater afviger fra sandheden | hver time 9-19 | Ja (ejer 4/12: forkerte resultater) | besked | **ping** + tracking-issue |
+| `deploy-verify` efterkontrol rød | cron-bevis/release checks røde efter grøn deploy | ved merge | Nej | besked | digest |
+| `cron-proof` rødt | cron-bevis rødt | ved merge | Nej | besked | digest |
+| `drift-monitor` fejlet | daglig drift-monitor fejlede | dagligt ved fejl | Nej | besked | digest |
+| `weekly-engine-drift`, `weekly-steering-report` | ugerapporter | ugentligt | Nej | besked | digest |
+| `supabase-log-watch`, `supabase-advisor-sweep`, `railway-log-watch` | fund i logs/advisors | dagligt/ugentligt | Nej | besked + `claude:todo`-issue | kun `claude:todo`-issue (fandtes allerede) |
+| `merge-queue.ps1` STALL | merge-toget står stille | ved stall | Nej | besked | konsol + digest |
+
+Resterende Discord-beskeder til spillerne (resultater, DM) er spillerfunktioner og røres ikke her.

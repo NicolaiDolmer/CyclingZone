@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test, expect } from "./e2e-base.js";
 import { installNetworkMocks, login, stabilizePage, json, TEST_TEAM, TEST_USER, RIDERS } from "./fixtures.js";
 import { buildContractRosterNotification } from "../../../backend/lib/contractNoticeRoster.js";
+import { riderLinkName } from "./lib/rider-link-name.ts"; // #7947: navnet starter med den synlige tekst
 
 const HELP = JSON.parse(readFileSync(new URL("../../public/locales/da/help.json", import.meta.url), "utf8")).sections.contracts.contractWarnings;
 const LABELS = JSON.parse(readFileSync(new URL("../../public/locales/da/backendMessages.json", import.meta.url), "utf8")).notif.contractSquad;
@@ -46,7 +47,7 @@ test("#7249 contracts squads are independently selectable", async ({ page }, inf
   await page.goto("/team?tab=contracts");
   const tab = page.getByTestId("contracts-tab");
   await expect(tab).toBeVisible();
-  await expect(tab.getByRole("link", { name: "Fixture senior", exact: true })).toBeVisible();
+  await expect(tab.getByRole("link", { name: riderLinkName("Fixture senior") })).toBeVisible();
   if (process.env.CZ_7274_SHOT_BEFORE !== "1") {
     for (const squad of SQUADS) {
       const group = page.getByTestId("contracts-group-expiring-" + squad);

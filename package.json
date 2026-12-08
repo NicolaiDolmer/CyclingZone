@@ -15,7 +15,7 @@
     "cleanup:worktrees:run": "pwsh -File scripts/prune-merged-worktrees.ps1 -Execute",
     "race:cockpit": "pwsh -File scripts/race-cockpit.ps1",
     "check:warnings": "node scripts/check-eslint-warning-budget.mjs",
-    "check:i18n": "node --test scripts/i18n-check-keys.test.mjs && node scripts/i18n-check-keys.mjs && node --test scripts/i18n-check-key-parity.test.mjs && node scripts/i18n-check-key-parity.mjs && node --test scripts/i18n-check-delta-pending.test.mjs && node scripts/i18n-check-delta-pending.mjs && node --test scripts/i18n-translate-delta.test.mjs && node --test scripts/i18n-check-duplicate-keys.test.mjs && node scripts/i18n-check-duplicate-keys.mjs && node scripts/i18n-check-namespace-inline.mjs && node scripts/i18n-check-nav-strings.mjs && node scripts/i18n-check-page-untranslated.mjs && node scripts/i18n-check-lib-strings.mjs && node scripts/i18n-check-leaks.mjs && node --test scripts/tone-check-em-dash.test.mjs && node scripts/tone-check-em-dash.mjs && node --test scripts/tone-check-terms.test.mjs && node scripts/tone-check-terms.mjs && node --test scripts/tone-check-slop.test.mjs && node --test scripts/i18n-check-icu-braces.test.mjs && node scripts/i18n-check-icu-braces.mjs && node --test scripts/i18n-check-terrain-coverage.test.mjs && node scripts/i18n-check-terrain-coverage.mjs && node --test scripts/i18n-check-error-codes.test.mjs && node scripts/i18n-check-error-codes.mjs && node scripts/build-backend-locales.mjs --check && node --test scripts/i18n-check-backend-player-strings.test.mjs && node scripts/i18n-check-backend-player-strings.mjs && node --test scripts/i18n-check-hardcoded-formats.test.mjs && node scripts/i18n-check-hardcoded-formats.mjs",
+    "check:i18n": "node --test scripts/i18n-check-keys.test.mjs && node scripts/i18n-check-keys.mjs && node --test scripts/i18n-check-key-parity.test.mjs && node scripts/i18n-check-key-parity.mjs && node --test scripts/i18n-check-delta-pending.test.mjs && node scripts/i18n-check-delta-pending.mjs && node --test scripts/i18n-translate-delta.test.mjs && node --test scripts/i18n-check-duplicate-keys.test.mjs && node scripts/i18n-check-duplicate-keys.mjs && node scripts/i18n-check-namespace-inline.mjs && node scripts/i18n-check-nav-strings.mjs && node scripts/i18n-check-page-untranslated.mjs && node scripts/i18n-check-lib-strings.mjs && node scripts/i18n-check-leaks.mjs && node --test scripts/tone-check-em-dash.test.mjs && node scripts/tone-check-em-dash.mjs && node --test scripts/tone-check-terms.test.mjs && node scripts/tone-check-terms.mjs && node --test scripts/tone-check-slop.test.mjs && node --test scripts/i18n-check-icu-braces.test.mjs && node scripts/i18n-check-icu-braces.mjs && node --test scripts/i18n-check-plural-suffix.test.mjs && node scripts/i18n-check-plural-suffix.mjs && node --test scripts/i18n-check-terrain-coverage.test.mjs && node scripts/i18n-check-terrain-coverage.mjs && node --test scripts/i18n-check-error-codes.test.mjs && node scripts/i18n-check-error-codes.mjs && node scripts/build-backend-locales.mjs --check && node --test scripts/i18n-check-backend-player-strings.test.mjs && node scripts/i18n-check-backend-player-strings.mjs && node --test scripts/i18n-check-hardcoded-formats.test.mjs && node scripts/i18n-check-hardcoded-formats.mjs",
     "build:backend-locales": "node scripts/build-backend-locales.mjs",
     "check:backend-locales": "node scripts/build-backend-locales.mjs --check",
     "check:backend-player-strings": "node scripts/i18n-check-backend-player-strings.mjs",
@@ -56,6 +56,8 @@
     "lint:ui-slop": "node scripts/lint-ui-slop.mjs",
     "test:lint-ui-slop": "node --test scripts/lint-ui-slop.test.mjs",
     "check:ui-slop-baseline": "node scripts/lint-ui-slop.mjs --update-baseline",
+    "lint:rider-name": "node scripts/lint-rider-name.mjs",
+    "test:lint-rider-name": "node --test scripts/lint-rider-name.test.mjs",
     "lint:t2-container": "node scripts/lint-t2-container-guard.mjs",
     "test:lint-t2-container": "node --test scripts/lint-t2-container-guard.test.mjs",
     "lint:postgrest-cap": "node scripts/lint-postgrest-in-cap.mjs",
@@ -108,7 +110,7 @@
     "db:selftest": "node scripts/db-selftest.mjs"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.11.0",
+    "@anthropic-ai/sdk": "^1.14.0",
     "lint-staged": "^17.6.0",
     "png-to-ico": "^3.0.2",
     "sharp": "^0.35.5",

@@ -13,6 +13,9 @@
 //   2) Desktop 1440: milepælene står stadig side om side på én række.
 //   3) Ingen vandret scroll på siden på mobil.
 //
+// #7928 (F6, ejer 4/12): afsluttede sæsoner (her sæson 3) står i én
+// sammenfoldet linje over tidslinjen, så tidslinjen har 3 milepæle.
+//
 // Testene sætter selv viewport, så alle tre Playwright-projekter kører de samme
 // assertions.
 import { readFileSync } from "node:fs";
@@ -77,15 +80,15 @@ async function openVision(page: Page, width: number, height: number) {
 test("mobil 390 × 844: milepælene står under hinanden i fuld bredde, ingen smalle søjler", async ({ page }) => {
   const list = await openVision(page, 390, 844);
   const items = list.getByTestId("vision-milestone");
-  await expect(items).toHaveCount(4);
+  await expect(items).toHaveCount(3);
 
   const listBox = (await list.boundingBox())!;
-  const boxes = await Promise.all([0, 1, 2, 3].map(async (i) => (await items.nth(i).boundingBox())!));
+  const boxes = await Promise.all([0, 1, 2].map(async (i) => (await items.nth(i).boundingBox())!));
   for (let i = 1; i < boxes.length; i += 1) {
     expect(boxes[i].y, "milepælene står under hinanden på mobil").toBeGreaterThan(boxes[i - 1].y + boxes[i - 1].height - 1);
   }
   const titles = list.getByTestId("vision-milestone-title");
-  for (let i = 0; i < 4; i += 1) {
+  for (let i = 0; i < 3; i += 1) {
     const b = (await titles.nth(i).boundingBox())!;
     expect(b.width, "titlen må ikke klemmes ned i en smal søjle").toBeGreaterThan(listBox.width / 2);
   }
@@ -98,9 +101,9 @@ test("mobil 390 × 844: milepælene står under hinanden i fuld bredde, ingen sm
 test("desktop 1440 × 900: milepælene står stadig side om side", async ({ page }) => {
   const list = await openVision(page, 1440, 900);
   const items = list.getByTestId("vision-milestone");
-  await expect(items).toHaveCount(4);
+  await expect(items).toHaveCount(3);
   const first = (await items.nth(0).boundingBox())!;
-  const last = (await items.nth(3).boundingBox())!;
+  const last = (await items.nth(2).boundingBox())!;
   expect(Math.abs(last.y - first.y), "én række på desktop").toBeLessThan(2);
   expect(last.x).toBeGreaterThan(first.x);
   await page.screenshot({ path: evidenceShotPath("pr-screens/5617-vision-1440.png") });

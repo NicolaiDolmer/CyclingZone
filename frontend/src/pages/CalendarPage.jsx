@@ -743,7 +743,9 @@ function StageChip({ ev, t, className = "", onPeek = null, status = null }) {
   const typeLabel = tRaces(`detail.profileType.${terrainDisplayType(profileType) || "flat"}`);
   const isStageRace = ev.raceType === "stage_race";
   const stageLabel = isStageRace ? t("chip.stageNum", { n: ev.stage }) : null;
-  const secondLine = [stageLabel, ev.time].filter(Boolean).join(" · ");
+  // #9205: et aflyst løb (intet felt ved start) viser "Aflyst" i stedet for klokkeslættet.
+  const cancelled = Boolean(ev.cancelled);
+  const secondLine = [stageLabel, cancelled ? t("chip.cancelled") : ev.time].filter(Boolean).join(" · ");
 
   // Full name + meta is always the accessible name (visible name truncates hard in narrow cells).
   const a11yLabel = `${ev.name} · ${typeLabel}${secondLine ? ` · ${secondLine}` : ""}${ev.poolLabel ? ` · ${ev.poolLabel}` : ""}`;
@@ -781,10 +783,10 @@ function StageChip({ ev, t, className = "", onPeek = null, status = null }) {
             (components/race/TerrainTypeGlyph.jsx). Farven viser svaerhed; navnet staar i
             ikonets title og i chippens aria-label. */}
         <TerrainTypeGlyph profileType={profileType} size={18} className="shrink-0" />
-        <span className={`min-w-0 break-words text-2xs font-medium ${mine ? "text-cz-1" : "text-cz-2"}`}>{ev.name}</span>
+        <span className={`min-w-0 break-words text-2xs font-medium ${mine ? "text-cz-1" : "text-cz-2"} ${cancelled ? "line-through" : ""}`}>{ev.name}</span>
       </span>
       {secondLine && (
-        <span className={`mt-0.5 block break-words text-3xs tabular-nums ${mine ? "text-cz-accent-t font-medium" : "text-cz-3"}`}>
+        <span data-testid={cancelled ? "calendar-cancelled" : undefined} className={`mt-0.5 block break-words text-3xs tabular-nums ${cancelled ? "text-cz-danger font-medium" : mine ? "text-cz-accent-t font-medium" : "text-cz-3"}`}>
           {secondLine}
         </span>
       )}

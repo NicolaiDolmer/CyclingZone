@@ -8,6 +8,7 @@ import RiderTypeBadgeJs from "../rider/RiderTypeBadge.jsx";
 import TableTitleBar from "../ui/TableTitleBar.tsx";
 import PotentialEstimate from "../rider/PotentialEstimate.tsx";
 import AcademyPrognosisCell, { type AcademyPrognosis } from "../rider/AcademyPrognosisCell.tsx";
+import PotentialBandValue from "../rider/PotentialBandValue.tsx";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import { hasXpFields, type XpReceipt, type XpRiderType } from "../../lib/trainingReportXp.ts";
 import { riderBestRole as riderBestRoleJs } from "../../lib/riderRating.js";
@@ -18,7 +19,7 @@ import { riderShortName } from "../../lib/riderName.ts";
 import { Flag, RiderNameCell, SecondaryButton } from "./reportXp/ui.ts";
 import { XpBar } from "./reportXp/XpBar.tsx";
 import {
-  bandText, buildDevelopmentFixture, buildDevelopmentRows, devSummary, nextSort, previewXpDevelopment, signedText, sortDevRows, topOf,
+  buildDevelopmentFixture, buildDevelopmentRows, devSummary, nextSort, previewXpDevelopment, signedText, sortDevRows, topOf,
   xpDevelopmentMode, DEFAULT_SORT, DEV_FIXTURE_TODAY, XP_DEV_FLAG_KEY,
   DEV_COLUMNS, DEV_COLUMNS_STORAGE_KEY, defaultDevColumns, naturalTypeLine, parseDevColumns, serializeDevColumns, sortAfterColumns, toggleDevColumn,
   type DevColumnKey, type DevRiderInput, type DevRow, type DayXpWhen, type XpLineView, type SortKey, type SortState, type TopValue, type XpTodayCell,
@@ -261,10 +262,10 @@ function Rating({ value }: { value: number | null }) {
   return value != null ? <span className={RATING_PLATE}>{value}</span> : <span className="text-cz-3">—</span>;
 }
 
-/** Expected top: the shared component, or today's band (one number when it has no width). */
+/** Expected top: the shared component, or today's band as one number (its middle, #9132) with the band in the tooltip. */
 function Top({ top }: { top: TopValue }) {
   if (top.kind === "view") return <PotentialEstimate view={top.view} />;
-  if (top.kind === "band") return <span className={`text-[13px] text-cz-1 ${NUM}`}>{bandText(top)}</span>;
+  if (top.kind === "band") return <PotentialBandValue lo={top.lo} hi={top.hi} />;
   if (top.kind === "academy") return <AcademyPrognosisCell prognosis={top.prognosis as AcademyPrognosis} />;
   return <span className="text-cz-3">—</span>;
 }
@@ -481,11 +482,12 @@ function PhoneList({ rows, open, toggle, columns, onChangeFocus }: { rows: DevRo
                 <Name row={row} short />
                 <span><Rating value={row.rating} /></span>
                 <span className={`text-[13px] font-semibold text-cz-1 ${NUM}`}>{xpAvgPerDay(row)}</span>
-                <button type="button" onClick={() => toggle(row.id)} aria-expanded={o} aria-label={t("developmentXp.openAbilities", { name: row.name })}
+                <button type="button" onClick={() => toggle(row.id)} aria-expanded={o}
                   className="flex min-h-11 items-start justify-between gap-1 text-start text-xs">
                   {row.next
                     ? <span className="min-w-0 leading-tight text-cz-1"><span className="block truncate">{tRider(`racePreview.derived.${row.next.key}`)}</span><XpOf xp={row.next.xp} price={row.next.price} size="text-3xs" className="block" /></span>
                     : <span className="text-cz-3">—</span>}
+                  <span className="sr-only">{t("developmentXp.openAbilities", { name: row.name })}</span>
                   {o ? <ChevronDownIcon size={13} aria-hidden="true" className="mt-0.5 shrink-0 text-cz-3" /> : <ChevronRightIcon size={13} aria-hidden="true" className="mt-0.5 shrink-0 text-cz-3" />}
                 </button>
               </div>

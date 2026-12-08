@@ -65,6 +65,22 @@ export function v6ExtrasView({ km, distanceKm, spoilerActive, resultsSeen }: {
   return { full, day: full || resultsSeen };
 }
 
+/**
+ * #8383 (til dørs 6/12): hvor filmen starter. F6: ved start, så intet er afsløret, før man selv
+ * spiller den. Har spilleren allerede set etapens resultat i fanen, er der intet at skjule; startede
+ * filmen da ved start, stod vinderen (Din dag) under en tom film, mens mellemtiderne, referat-
+ * afsnittet, tabt tid og kildelinjen ventede på et mål, der allerede var set. Så åbner filmen i mål.
+ * Spoiler-skjoldet vinder altid: med det starter filmen ved start.
+ */
+export function v6FilmStartKm({ distanceKm, spoilerActive, resultsSeen }: {
+  distanceKm: number;
+  spoilerActive: boolean;
+  resultsSeen: boolean;
+}): number {
+  if (spoilerActive || !resultsSeen || !(distanceKm > 0)) return 0;
+  return distanceKm;
+}
+
 // Resultater åbnet for en etape i denne fane (kun hukommelse, ingen lagring): Din dag-
 // sætningen må stå i Historie, når spilleren allerede har set resultatet.
 const resultsSeenStages = new Set<string>();

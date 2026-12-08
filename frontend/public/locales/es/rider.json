@@ -42,6 +42,10 @@
       "contractExpiring": "CAD",
       "listed": "VENTA",
       "junior": "JÚN"
+    },
+    "text": {
+      "auction": "En subasta",
+      "auction_short": "Subasta"
     }
   },
   "page": {
@@ -271,7 +275,53 @@
         "event": "Evento",
         "amount": "Importe"
       },
-      "loadError": "Ahora mismo no se pudo cargar el historial de operaciones."
+      "loadError": "No se pudo cargar el historial ahora mismo.",
+      "career": {
+        "title": "Trayectoria",
+        "now": "ahora",
+        "freeAgent": "Agente libre",
+        "retired": "Retirado",
+        "via": {
+          "academy": "Academia",
+          "auction": "Subasta",
+          "transfer": "Traspaso",
+          "swap": "Intercambio",
+          "signing": "Fichado como agente libre",
+          "release": "Liberado",
+          "sanction": "Liberado tras una infracción del Financial Fair Play",
+          "retirement": "Retirado",
+          "origin": "Llegó antes de que empezara el historial"
+        }
+      },
+      "chip": {
+        "academy": "Academia",
+        "promotion": "Ascendido",
+        "release": "Liberado",
+        "sanction": "Liberado",
+        "retirement": "Retirado",
+        "signing": "Fichado"
+      },
+      "event": {
+        "academy": {
+          "intake": "lo fichó de su cantera",
+          "pull": "lo eligió para su academia",
+          "board_gift": "lo recibió para su academia como regalo de la junta"
+        },
+        "promotion": "lo ascendió del {from} al {to}",
+        "promotionGeneric": "lo ascendió desde la academia",
+        "squad": {
+          "junior": "equipo junior",
+          "u23": "equipo sub-23",
+          "senior": "equipo sénior"
+        },
+        "releaseBefore": "Dejó",
+        "releaseAfter": "como agente libre",
+        "sanctionBefore": "Liberado:",
+        "sanctionAfter": "incumplió las reglas del Financial Fair Play",
+        "retirementBefore": "Se retiró corriendo para",
+        "signing": "lo fichó como agente libre"
+      },
+      "freeAgentsSeller": "Agentes libres"
     },
     "results": {
       "totalsTitle": "Totales de la temporada",
@@ -369,14 +419,10 @@
       "headline_monitor": "Vigílalo de cerca",
       "headline_solid_contributor": "Aportación sólida",
       "headline_past_peak": "Pasado su mejor momento",
-      "confidence_high": "Totalmente ojeado",
-      "confidence_medium": "Ojeado en parte",
-      "confidence_low": "Apenas ojeado",
       "confidenceTitle_high": "Has aprendido todo lo que tu ojeador puede decirte sobre este ciclista. Lo estrecha que sea la banda sigue dependiendo de la valoración de tu ojeador, no de esto.",
       "confidenceTitle_medium": "Tu ojeador ha informado más de una vez, pero no de todo lo que puede. Vuelve a ojearlo para completar la lectura.",
       "confidenceTitle_low": "Solo una primera lectura. Vuelve a ojearlo antes de actuar con ella.",
       "verdictIsRead": "Esta es la lectura de tu ojeador, no un hecho. Se basa en su nivel proyectado, así que el ojeador de otro mánager puede llegar a una conclusión distinta sobre el mismo ciclista.",
-      "verdictTextNoLoft": "Con el entrenamiento adecuado lo veo llegando a {progLo}-{progHi}, pero exige un enfoque dedicado todo el camino.",
       "factor_age_upside": "Lo bastante joven como para tener temporadas de crecimiento por delante",
       "factor_ceiling_gap": "Diferencia clara entre el nivel de hoy y el que se proyecta que alcance",
       "factor_near_ceiling": "Ya está cerca de su nivel proyectado, queda poco por ganar",
@@ -386,6 +432,11 @@
       "factor_watch_races": "Los resultados de las carreras confirmarán o pondrán en duda esta lectura",
       "rescoutHint": "Vuelve a ojearlo para afinar la estimación. Un ojeador de baja valoración alcanza su propio límite de precisión antes del último nivel.",
       "typesTitle": "Proyección por tipo de ciclista",
+      "typesTitlePotential": "Potencial por tipo de ciclista",
+      "typesSubtitlePotential": "hasta dónde puede llegar",
+      "primaryPotentialLabel": "Potencial",
+      "typesLegendPotential": "Barra llena = nivel actual. La marca discontinua = su potencial en ese tipo: hasta dónde puede llegar si se desarrolla por completo. Viene de la estimación de tu ojeador, así que se afina con más observaciones. No depende de su entrenamiento reciente.",
+      "typesNoTrainingBasis": "Todavía no hay suficiente entrenamiento en tu equipo para una proyección. Hasta entonces muestro su potencial por tipo.",
       "primaryProgressionLabel": "Proyectado",
       "typesSubtitleNoLoft": "el potencial marca el ritmo",
       "naturalRolesLabel": "Sus roles naturales",
@@ -518,7 +569,8 @@
         "approaching": "Acercándose al objetivo",
         "gapToCeiling": "Mucha distancia al objetivo",
         "pastPeak": "Pasado su mejor momento, en declive"
-      }
+      },
+      "loadError": "El desarrollo no se pudo cargar ahora mismo."
     },
     "physio": {
       "pending": "La fisiología aún no está disponible",
@@ -678,7 +730,7 @@
     },
     "mod": {
       "short": "MOD",
-      "long": "Resiliencia"
+      "long": "Durabilidad"
     },
     "res": {
       "short": "RES",
@@ -948,7 +1000,7 @@
     "pendingJobCountdown": "Ojeador trabajando, informe en {minutes, plural, one {1 min} other {# min}}",
     "pendingJobDue": "Informe listo. Actualiza para abrirlo.",
     "pendingReadyAtTitle": "Informe listo a las {time}, hora danesa",
-    "sendScoutJob": "Enviar ojeador (~{minutes} min, {cost, number})"
+    "sendScoutJob": "Enviar ojeador (~{minutes} min, {cost, number} CZ$)"
   },
   "condition": {
     "form": "Forma",

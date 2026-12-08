@@ -36,6 +36,7 @@ import { matchForScope, PLANNING_VIEWS, type MatchScope, type PlanningView } fro
 import { ReadinessMark } from "./planningUi.tsx";
 import { loadRaceSelection, saveRaceSelection, setRaceWithdrawal, loadStageProfiles, loadExpectedLoad, type StageProfileRow, type RiderDetail, type SeasonLoad } from "../../lib/planningWorkbenchData.ts";
 import { deadlineCountdown } from "../../lib/selectionReminder.ts";
+import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 import {
   DEFAULT_SQUAD_SORT,
   EMPTY_SELECTION,
@@ -889,7 +890,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               </Button>
             )}
             {copyOpen && (
-              <div
+              <AnchoredPanel
                 role="dialog"
                 aria-label={t("copy.title")}
                 className="absolute start-0 top-full z-dropdown mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-cz border border-cz-border bg-cz-card p-1.5 shadow-overlay"
@@ -912,7 +913,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
                     ))}
                   </ul>
                 )}
-              </div>
+              </AnchoredPanel>
             )}
           </div>
         )}

@@ -6,10 +6,8 @@
 // order("id"), og id-lister deles i bidder (#3030: lange .in()-lister vælter
 // gatewayen). Ingen skrivning.
 //
-// Kontakten: feltet lægges kun på svaret, når academy_page_v2_8081 er tændt for
-// vieweren (samme kontakt som akademisiden udgave A, PR #8271). Ikke seedet,
-// fejl eller "off" = slukket, og så er svaret præcis som før.
-import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
+// Feltet lægges altid på svaret (akademisidens regnskabsfane). Kontakten
+// academy_page_v2_8081 er fjernet (#9235, ejer 7/12).
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { buildAcademyLedgerPayload } from "./academyPnl.ts";
 import type {
@@ -24,13 +22,6 @@ import type {
 
 // Supabase-klienten er utypet i kernen (samme som academyIntakeProfile.ts).
 type Db = any;
-
-export const ACADEMY_LEDGER_FLAG_KEY = "academy_page_v2_8081";
-
-/** Er sæsonregnskabet tændt for denne viewer? Fejl og manglende række = slukket. */
-export async function isAcademyLedgerEnabled(supabase: Db, { isBetaTester = false }: { isBetaTester?: boolean } = {}): Promise<boolean> {
-  return evaluateFlagStage(await readFlagStage(supabase, ACADEMY_LEDGER_FLAG_KEY), { isBetaTester });
-}
 
 /** Hent og beregn regnskabet pr. sæson for ét hold. Kaster ved læsefejl. */
 export async function loadAcademySeasonLedger(supabase: Db, { teamId }: { teamId: string }): Promise<AcademyLedgerPayload> {

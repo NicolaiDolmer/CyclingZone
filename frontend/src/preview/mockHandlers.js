@@ -3,6 +3,7 @@
 // referencer (CORS/fulfill bliver i fixtures.js). Datakilden er seedData.js, så
 // begge konsumenter serverer præcis det samme.
 import { previewPlannerBoard } from "./plannerMock.js";
+import { SCOUT_FREE_AGENT_ROWS } from "./scoutingMock.js"; // #9119
 import { isWorkbenchPreview, PLANNING_SEASON_SEED, PLANNING_STAGE_PROFILES, PLANNING_RIDER_ROWS, PLANNING_SEASON_LOAD, planningSelectionSeed, planningBrowseSeed } from "./planningWorkbenchMock.ts"; // #7535, #8419
 import { previewAcademy, previewPotentialEstimateEnabled, previewProjection, previewReport } from "./potentialEstimateMock.ts";
 import { raceHasReportableResults } from "../lib/raceResultVisibility.js";
@@ -71,6 +72,9 @@ import {
 // Tager Accept-strengen direkte (ikke et Playwright-request). PostgREST signalerer
 // "returnér ét objekt frem for et array" via Accept: application/vnd.pgrst.object+json
 // (supabase-js .single()/.maybeSingle()).
+// Offentlig dummy-VAPID-noegle til preview (65 bytes, 0x04 + 0x04...), aldrig brugt til rigtig push.
+export const PREVIEW_PUSH_PUBLIC_KEY = "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE";
+
 export function wantsObject(accept = "") {
   return (accept || "").includes("vnd.pgrst.object");
 }
@@ -230,7 +234,7 @@ export function restRows(table, requestUrl = "") {
       const idIn = decodeURIComponent(url.search).match(/[?&]id=in\.\(([^)]*)\)/);
       if (idIn) {
         const ids = new Set(idIn[1].split(",").map(s => s.trim().replace(/^"|"$/g, "")).filter(Boolean));
-        return [...RIDERS, ...PLANNING_RIDER_ROWS].filter(rider => ids.has(rider.id)); // #7535: planlaegningssidens ryttere
+        return [...RIDERS, ...PLANNING_RIDER_ROWS, ...SCOUT_FREE_AGENT_ROWS].filter(rider => ids.has(rider.id)); // #7535: planlaegningssidens ryttere; #9119: spejderfund
       }
       if (url.search.includes("team_id=eq.team-e2e")) {
         return RIDERS.filter(rider => rider.team_id === TEST_TEAM.id);
@@ -1342,7 +1346,7 @@ export function apiResponse(pathname, search = "") {
     };
   }
 
-  // Finance → Sponsor-fanen (SponsorContractPanel + SponsorIncomeBreakdown).
+  // Finance → Sponsor-fanen (SponsorFinanceSummary) og Sponsorer-siden.
   // "results"-arketypen med BEGGE bonusklausuler + et loft, og 3 løbsdage
   // (> 2 = trigger "Vis alle N løb"), så ejer-gennemklik viser ALLE elementer:
   // fast base, flere løbsdags-rækker, bonus-split (kombineret win+podium-
@@ -1463,6 +1467,21 @@ export function apiResponse(pathname, search = "") {
   // nedenfor). Formen her er historisk og læses ikke af nogen komponent.
   if (pathname.endsWith("/api/me/onboarding-progress")) {
     return { steps: [], completed_steps: [], completion_pct: 0 };
+  }
+  // #9238: push slaaet til i preview, saa den samlede Notifikationer-side kan
+  // ses. Noeglen er en offentlig dummy-VAPID-noegle (ikke en hemmelighed).
+  if (pathname.endsWith("/api/push/config") || pathname.endsWith("/api/push/prefs")) {
+    return {
+      enabled: true,
+      publicKey: PREVIEW_PUSH_PUBLIC_KEY,
+      categories: { auctions: true, watchlist: false, transfers: true, deadlines: true, races: true, academy: false, board: false },
+      quietHours: true,
+      timezone: "Europe/Copenhagen",
+    };
+  }
+  if (pathname.endsWith("/api/push/subscriptions") || pathname.endsWith("/api/push/test")) return { ok: true };
+  if (pathname.endsWith("/api/me/email-prefs")) {
+    return { prefs: { welcome: true, day1: true, race_digest: true, winback: true } };
   }
   // Fake sequential placeholder ID (not a secret; Discord client IDs are public) so the preview shows the connected DM-settings state.
   if (pathname.endsWith("/api/me/discord-status")) return { discord_id: "123456789012345678", dm_enabled: true, dm_prefs: { board_update: false }, bot_configured: true }; // gitleaks:allow

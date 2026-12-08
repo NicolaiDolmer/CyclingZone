@@ -54,7 +54,11 @@
     "searchPlaceholder": "Søg efter ryttere",
     "searchAria": "Søg efter ryttere på auktion",
     "moreFilters": "Flere filtre",
-    "feedTitleOff": "Vis live bud-panelet"
+    "feedTitleOff": "Vis live bud-panelet",
+    "myBids": "Mine bud",
+    "hideOutbid": "Skjul overbudte",
+    "listLabel": "Auktioner",
+    "listAll": "Alle auktioner"
   },
   "nav": {
     "history": "Historik"
@@ -107,13 +111,14 @@
     "salary": "Løn",
     "potential": "Potentiale",
     "popularity": "Popularitet",
-    "popularityTitle": "Fan-popularitet (0-100). Bruges af bestyrelsens 5-års-plan-mål om stjerneryttere.",
+    "popularityTitle": "Fan-popularitet (0-100). Bruges af bestyrelsens mål om stjerneryttere.",
     "reputation": "Omdømme",
     "reputationTitle": "Optjent løbsomdømme. Det er tallet bestyrelsen læser for profilryttere.",
     "seller": "Sælger",
     "bid": "Byd",
     "ovr": "OVR",
-    "ovrTitle": "Det vægtede snit af de evner hans egen rolle bruger. Samme tal betyder samme niveau i alle roller."
+    "ovrTitle": "Det vægtede snit af de evner hans egen rolle bruger. Samme tal betyder samme niveau i alle roller.",
+    "bidTime": "Bud · tid"
   },
   "card": {
     "time": "Tid",
@@ -155,7 +160,8 @@
     "expired": "Udløbet",
     "hoursMinutes": "{h}t {m}m",
     "minutesSeconds": "{m}m {s}s",
-    "seconds": "{s}s"
+    "seconds": "{s}s",
+    "daysHours": "{d}d {h}t"
   },
   "badge": {
     "winning": "Vinder",
@@ -173,11 +179,7 @@
     "bothFull": "Ingen plads i dit akademi eller din senior-trup (30/30). Sælg en rytter for at byde.",
     "bothFullU23": "Ingen plads på dit U23-hold ({max}/{max}) eller din senior-trup (30/30). Sælg en rytter for at byde.",
     "bothFullJunior": "Ingen plads på dit juniorhold ({max}/{max}) eller din senior-trup (30/30). Sælg en rytter for at byde.",
-    "seniorFull": "Din senior-trup er fuld (30/30). Sælg en rytter for at byde.",
-    "toSenior": "-> ryger på din senior-trup",
-    "toAcademy": "-> ryger i dit akademi",
-    "toU23": "-> ryger på dit U23-hold",
-    "toJunior": "-> ryger på dit juniorhold"
+    "seniorFull": "Din senior-trup er fuld (30/30). Sælg en rytter for at byde."
   },
   "bid": {
     "minBid": "Min. {amount} CZ$",
@@ -186,8 +188,6 @@
     "buttonPlace": "Byd",
     "buttonRaise": "Hæv",
     "buttonError": "Fejl",
-    "buttonPlaceAria": "Afgiv bud",
-    "buttonRaiseAria": "Hæv dit bud",
     "sellerLabel": "Du sælger",
     "blockedBelowMin": "Hæv dit bud til mindst {amount} CZ$ for at byde.",
     "blockedExpired": "Denne auktion er slut. Opdatér for at se resultatet.",
@@ -224,7 +224,8 @@
     "actionClearWishlist": "Vis alle auktioner",
     "actionBrowseAll": "Se alle auktioner",
     "actionStartAuction": "Gå til ryttere",
-    "startAuctionSuggestion": "Gå til Ryttere og start en auktion"
+    "startAuctionSuggestion": "Gå til Ryttere og start en auktion",
+    "actionClearFilters": "Fjern Mine bud og Skjul overbudte"
   },
   "feed": {
     "title": "Live bud · dine auktioner",
@@ -294,5 +295,18 @@
     "over": "{pct}% over vurdering",
     "at": "Tæt på vurdering",
     "title": "Estimeret markedsværdi: {amount} CZ$. Et modelestimat, ikke en garanteret pris."
+  },
+  "status": {
+    "leading": "Du fører",
+    "outbid": "Overbudt"
+  },
+  "sheet": {
+    "yourBid": "Dit bud",
+    "newBid": "Nyt bud (mindst {amount} CZ$)",
+    "openProfile": "Åbn profil",
+    "moreAria": "Mere om {name}",
+    "meta": "{seller} · {age} år",
+    "close": "Luk",
+    "strongestAbilities": "Stærkeste evner"
   }
 }

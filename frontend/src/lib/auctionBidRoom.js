@@ -14,7 +14,7 @@
 // ikke replikerer. Vi deaktiverer derfor kun ved "bogstaveligt fuld" (count >= cap)
 // for at undgå at over-blokere; reservations-edge-cases fanges af backend-fejlen.
 
-import { academyTargetSquad, isSquadFull, SQUAD_CAPS } from "./squadCaps.ts";
+import { academyTargetSquad, isSquadFull, marketYouthSquad, SQUAD_CAPS } from "./squadCaps.ts";
 
 export const SENIOR_CAP = 30; // squad_limits.max, alle divisioner (backend MARKET_SQUAD_LIMITS)
 
@@ -25,15 +25,48 @@ export const SENIOR_CAP = 30; // squad_limits.max, alle divisioner (backend MARK
 //   academySquad  → ungdomstruppen rytteren lander i ved akademi-fallback
 //                   ("u23" | "junior"), null hvis sæsonen endnu ikke er hentet.
 // seniorCount/academySquadCounts kan være null (endnu ikke hentet) → "ikke fuld".
-export function computeBidRoom({ isYouth, seniorCount, academySquadCounts = null, birthdate = null, seasonYear = null }) {
-  const seniorFull = Number.isFinite(seniorCount) && seniorCount >= SENIOR_CAP;
+// #9158: does this lead hold a senior seat (as team_seat_commitment counts it)?
+// The reservation trigger stores the squad; a lead without one is senior on the
+// normal market and youth-first only at a youth auction.
+export function holdsSeniorSeat(auction) {
+  if (auction?.reservation_squad) return auction.reservation_squad === "senior";
+  return !auction?.is_youth;
+}
 
-  if (!isYouth) {
+// #9158: seniorLeads = auctions the team leads that hold a senior seat.
+// leadsThis drops this auction's own senior seat so a defending bid is not
+// counted twice. heldSquad is the stored reservation when we already lead:
+// a defending bid keeps it, so the hint shows where the rider will land.
+/**
+ * @param {{
+ *   isYouth?: boolean,
+ *   seniorCount?: number | null,
+ *   seniorLeads?: number,
+ *   leadsThis?: boolean,
+ *   academySquadCounts?: { u23?: number, junior?: number } | null,
+ *   birthdate?: string | null,
+ *   seasonYear?: number | null,
+ *   heldSquad?: string | null,
+ * }} params
+ */
+export function computeBidRoom({ isYouth, seniorCount, seniorLeads = 0, leadsThis = false, academySquadCounts = null, birthdate = null, seasonYear = null, heldSquad = null }) {
+  const otherLeads = Math.max(0, (Number.isFinite(seniorLeads) ? seniorLeads : 0) - (leadsThis ? 1 : 0));
+  const seniorFull = typeof seniorCount === "number" && Number.isFinite(seniorCount) && seniorCount + otherLeads >= SENIOR_CAP;
+
+  // #9158: a young rider on the normal market has the same youth fallback
+  // when the senior squad is full. Season age 23+ or unknown has none.
+  const marketSquad = isYouth ? null : marketYouthSquad(birthdate, seasonYear);
+  if (!isYouth && !marketSquad) {
     return seniorFull ? { blocked: true, reason: "senior_full" } : { blocked: false };
   }
 
-  const academySquad = academyTargetSquad(birthdate, seasonYear);
+  const academySquad = isYouth ? academyTargetSquad(birthdate, seasonYear) : marketSquad;
   const academyMax = academySquad ? SQUAD_CAPS[academySquad] : null;
+
+  if (heldSquad === "senior") return { blocked: false, destination: "senior", academySquad, academyMax };
+  if (heldSquad === "junior" || heldSquad === "u23") {
+    return { blocked: false, destination: "academy", academySquad: heldSquad, academyMax: SQUAD_CAPS[heldSquad] };
+  }
   const academyFull = isSquadFull(academySquad, academySquadCounts);
 
   if (seniorFull && academyFull) {

@@ -23,6 +23,7 @@
  */
 
 import { getOpsMention, withOpsMention } from "./opsWebhook.js";
+import { markOwnerAlert } from "./ownerAlertRouting.js";
 
 export const OUTAGE_WINDOW_MS = 10 * 60_000;
 export const OUTAGE_FAILURE_THRESHOLD = 20; // alarm når fejl i vinduet > 20
@@ -104,6 +105,11 @@ export function formatDuration(fromMs, toMs) {
 
 /** REN: besked -> Discord-payload. @mention kun på nedetids-alarmen. */
 export function buildOutagePayload(message, mention = getOpsMention()) {
+  // #9031: spillet er nede = spillerne rammes, så begge beskeder når Discord.
+  return markOwnerAlert(buildOutagePayloadUnmarked(message, mention));
+}
+
+function buildOutagePayloadUnmarked(message, mention) {
   if (message.kind === "down") {
     return withOpsMention(
       {

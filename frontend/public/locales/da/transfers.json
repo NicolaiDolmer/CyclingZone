@@ -86,8 +86,6 @@
     "from": "Fra",
     "to": "Til",
     "round": "Runde {round}",
-    "squadCriticalReceived": "Under minimum",
-    "squadCriticalSent": "Sælger under min.",
     "offerLabel": "Tilbud",
     "counterLabel": "Dit modbud",
     "counterAmountLabel": "Modbud",
@@ -310,7 +308,15 @@
     "offerAria": "Send tilbud på {riderName}",
     "manageAria": "Administrér annonce for {riderName}",
     "selectAria": "Vælg {riderName} til bulk-prisredigering",
-    "countLine": "Viser {shown} af {total} annoncer"
+    "selectInSheet": "Vælg til prisændring på flere opslag",
+    "countLine": "Viser {shown} af {total} annoncer",
+    "ownListing": "Dit opslag",
+    "rating": "Rating",
+    "priceShort": "Pris",
+    "moreAria": "Mere om {riderName}",
+    "openProfile": "Åbn profil",
+    "sheetMeta": "{seller} · {age} år",
+    "offerLabel": "Dit tilbud (CZ$)"
   },
   "bulkPrice": {
     "selected": "{count} markeret",
@@ -341,7 +347,10 @@
     "under": "{pct}% under vurdering",
     "over": "{pct}% over vurdering",
     "at": "Tæt på vurdering",
-    "title": "Estimeret markedsværdi: {amount} CZ$. Et modelestimat, ikke en garanteret pris."
+    "title": "Estimeret markedsværdi: {amount} CZ$. Et modelestimat, ikke en garanteret pris.",
+    "underShort": "{pct}% under",
+    "overShort": "{pct}% over",
+    "atShort": "Tæt på"
   },
   "autoAccept": {
     "duration": "Varighed",
@@ -395,5 +404,11 @@
     "doneAuction": "Auktion startet: {amount} for {rider}, slutter {end}. Andre managers kan byde.",
     "riderText": "Byd {price} eller mere for at starte en offentlig auktion. Lavere tilbud går til sælgeren.",
     "riderLink": "Gå til transferlisten"
+  },
+  "marketList": {
+    "label": "Opslag",
+    "all": "Alle opslag",
+    "mine": "Mine opslag",
+    "others": "Andre managere"
   }
 }

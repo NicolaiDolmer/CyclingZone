@@ -385,22 +385,22 @@
     },
     "boardMandateOpened": {
       "title": "Het bestuur heeft de jaarvergadering bijeengeroepen",
-      "message": "Je bestuur heeft het mandaat voor volgend seizoen voorgesteld. Neem de tijd die je nodig hebt. Je krijgt een herinnering voordat het bestuur zelf tekent.",
-      "messageWithChairman": "{chairman} heeft je mandaat voor seizoen {season} voorgesteld. Je hebt {days} dagen voordat het bestuur zelf tekent.",
-      "messageNoChairman": "Je bestuur heeft je mandaat voor seizoen {season} voorgesteld. Je hebt {days} dagen voordat het bestuur zelf tekent."
+      "message": "Je bestuur heeft het bestuursplan voor volgend seizoen voorgesteld. Neem de tijd die je nodig hebt. Je krijgt een herinnering voordat het bestuur zelf tekent.",
+      "messageWithChairman": "{chairman} heeft je bestuursplan voor seizoen {season} voorgesteld. Je hebt {days} dagen voordat het bestuur zelf tekent.",
+      "messageNoChairman": "Je bestuur heeft je bestuursplan voor seizoen {season} voorgesteld. Je hebt {days} dagen voordat het bestuur zelf tekent."
     },
     "boardMandateT3Reminder": {
-      "title": "Het bestuur wacht op je jaarmandaat",
-      "message": "Je hebt nog {daysLeft} dagen om over je jaarmandaat te onderhandelen. Als je niets doet, tekent het bestuur voor je."
+      "title": "Het bestuur wacht op je bestuursplan",
+      "message": "Je hebt nog {daysLeft} dagen om over je bestuursplan te onderhandelen. Als je niets doet, tekent het bestuur voor je."
     },
     "boardMandateT1Reminder": {
-      "title": "Laatste kans: teken je jaarmandaat",
+      "title": "Laatste kans: teken je bestuursplan",
       "messageSingle": "Het bestuur tekent zelf over {daysLeft} dag. Open nu de jaarvergadering.",
       "messageMulti": "Het bestuur tekent zelf over {daysLeft} dagen. Open nu de jaarvergadering."
     },
     "boardMandateAutoAccepted": {
-      "title": "Het bestuur heeft je jaarmandaat voor je getekend",
-      "message": "Je hebt je jaarmandaat niet op tijd getekend. Het bestuur hield de voorgestelde doelen aan en tekende namens jou. Je kunt nog wijzigingen aanvragen zodra het seizoen loopt."
+      "title": "Het bestuur heeft je bestuursplan voor je getekend",
+      "message": "Je hebt je bestuursplan niet op tijd getekend. Het bestuur hield de voorgestelde doelen aan en tekende namens jou. Je kunt nog wijzigingen aanvragen zodra het seizoen loopt."
     },
     "autoBidPlaced": {
       "title": "Automatisch bod geplaatst",
@@ -658,6 +658,10 @@
       "wonTitle": "Je hebt de veiling gewonnen",
       "wonMessage": "{rider} zit nu in je team voor {price} CZ$",
       "wonMessageDeferred": "{rider} is gekocht voor {price} CZ$. Hij komt bij je team zodra zijn lopende etappekoers is afgelopen.",
+      "wonMessageJunior": "{rider} zit nu in je juniorenploeg voor {price} CZ$",
+      "wonMessageU23": "{rider} zit nu in je U23-ploeg voor {price} CZ$",
+      "wonMessageDeferredJunior": "{rider} is gekocht voor {price} CZ$. Hij komt bij je juniorenploeg zodra zijn lopende etappekoers klaar is.",
+      "wonMessageDeferredU23": "{rider} is gekocht voor {price} CZ$. Hij komt bij je U23-ploeg zodra zijn lopende etappekoers klaar is.",
       "wonYouthTitle": "Je hebt de jeugdveiling gewonnen",
       "wonYouthSeniorMessage": "{rider} zit nu in je seniorenselectie voor {price} CZ$",
       "wonYouthAcademyMessage": "{rider} zit nu in je academie voor {price} CZ$",
@@ -713,6 +717,14 @@
       "title": "Je team is niet gestart",
       "message": "Je team is niet gestart in {race}: minder dan {min} fitte renners aan de start."
     },
+    "raceCancelledNoField": {
+      "title": "Koers geannuleerd",
+      "message": "{race} is geannuleerd: geen enkel team kon starten. Je renners trainen in plaats daarvan gewoon."
+    },
+    "raceCancelledMissedDate": {
+      "title": "Koers geannuleerd",
+      "message": "{race} is geannuleerd: de koers kon niet op zijn datum worden verreden. Je renners trainen in plaats daarvan gewoon."
+    },
     "autoBidStopped": {
       "title": "Je automatische bod is gestopt",
       "message": "Je automatische bod op {riderName} is gestopt door onvoldoende saldo. Zorg dat er geld op je rekening staat om weer te bieden."
@@ -756,6 +768,13 @@
     "contractReleasedSummary": {
       "title": "Renners vrijgegeven: contracten afgelopen",
       "message": "Deze renners werden transfervrij nadat hun contract aan het einde van seizoen {season} afliep. Bekijk je resterende contracten bij Mijn ploeg.\n{contractRiders}"
+    },
+    "communityIdea": {
+      "revisionTitle": "Bekijk de herziene versie van je idee",
+      "votingTitle": "Je idee staat open voor stemming",
+      "plannedTitle": "Een idee van een speler is gepland",
+      "liveTitle": "Een idee van een speler is live",
+      "archivedTitle": "Je idee is gearchiveerd"
     }
   },
   "error": {
@@ -843,7 +862,24 @@
         "races": "{count, plural, one {# koersuitslag} other {# koersuitslagen}}",
         "transfers": "{count, plural, one {# transferaanbieding} other {# transferaanbiedingen}}",
         "deadlines": "{count, plural, one {# deadline} other {# deadlines}}",
-        "academy": "{count, plural, one {# academieupdate} other {# academieupdates}}"
+        "academy": "{count, plural, one {# academieupdate} other {# academieupdates}}",
+        "watchlist": "{count, plural, one {# renner van je volglijst in veiling} other {# renners van je volglijst in veiling}}",
+        "board": "{count, plural, one {# bestuursbericht} other {# bestuursberichten}}"
+      }
+    },
+    "test": {
+      "title": "Test van Cycling Zone",
+      "body": "Push werkt op dit apparaat."
+    },
+    "deadline": {
+      "more": "nog {count}",
+      "contract_expiring": {
+        "title": "{count, plural, one {# contract loopt af} other {# contracten lopen af}}",
+        "body": "De contracten van {names} lopen binnenkort af."
+      },
+      "selection_warning": {
+        "title": "{count, plural, one {# koers heeft een selectie nodig} other {# koersen hebben een selectie nodig}}",
+        "body": "Kies je renners voor {names}."
       }
     }
   }

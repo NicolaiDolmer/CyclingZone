@@ -1,4 +1,5 @@
-import { ArrowUpIcon, ArrowDownIcon, SortIcon } from "./icons/index.jsx";
+import { useTranslation } from "react-i18next";
+import { ArrowUpIcon, ArrowDownIcon } from "./icons/index.jsx";
 
 // SortableTh — den ENE kanoniske sorterbare tabel-header for HELE siden.
 //
@@ -14,35 +15,42 @@ import { ArrowUpIcon, ArrowDownIcon, SortIcon } from "./icons/index.jsx";
 // matcher fortsat <SortTh sortKey="..."> uændret.
 
 /**
- * Delt retnings-indikator. Bruges af både SortableTh og den delte Table.Th, så
- * enhver sorterbar kolonne viser samme glyf uanset hvilken tabel-primitiv den
- * er bygget med.
+ * Delt retnings-indikator. Bruges af SortableTh, DataTable og Table.Th, så
+ * enhver sorterbar kolonne viser samme glyf uanset tabel-primitiv.
  *
- * #3188: en INAKTIV sorterbar header viste tidligere INTET ikon — kun
- * cursor-pointer + en hover-farve, som er usynlig affordance på touch (ingen
- * hover) og let overses på desktop. Det fik kolonne-headers til at fremstå som
- * "ligner en kontrol, men intet sker" (Clarity dead-click-mistanke på /team,
- * #3188). Nu viser en inaktiv-men-sorterbar kolonne en dæmpet to-vejs-pil
- * (SortIcon, samme mutede tekstfarve som headeren selv — ingen ny farve
- * introduceres); den aktive kolonne viser fortsat den skarpe retningspil
- * (op/ned efter sortDir). Ren tilføjelse — aria-sort/klik-mål er uændret.
+ * #9065 (ejer 3/12): kun den AKTIVE sortering viser en pil. Pilene på alle de
+ * andre overskrifter fyldte for meget (de kom med #3188 som touch-affordance).
+ * En inaktiv kolonne er stadig en knap, og den svage pil kommer frem ved hover
+ * og tastaturfokus (`group/sort` på knappen). Pladsen er reserveret, så
+ * overskriften ikke hopper når pilen kommer frem; på touch (ingen hover) er
+ * pladsen sparet væk. Skærmlæsere får sorterbarheden fra knappens
+ * aria-description og retningen fra aria-sort på <th>.
  */
-export function SortIndicator({ active, dir }) {
-  if (!active) {
-    return (
-      <span className="ms-0.5 inline-flex align-middle">
-        <SortIcon size={10} aria-hidden="true" />
-      </span>
-    );
-  }
+export function SortIndicator({ active, dir, below = false }) {
+  const Icon = active && dir !== "desc" ? ArrowUpIcon : ArrowDownIcon;
+  const idle = active
+    ? ""
+    : "opacity-0 transition-opacity duration-150 group-hover/sort:opacity-50 group-focus-visible/sort:opacity-50 [@media(pointer:coarse)]:hidden";
+  // Ejer 4/12: i evne-matrixen står overskriften midt over brikken. En pil ved
+  // siden af ville skubbe teksten til venstre, så den står under teksten i
+  // cellens luft og fylder ingen bredde (`below`, knappen er `relative`).
+  const place = below ? "absolute left-1/2 top-full -translate-x-1/2 -translate-y-1" : "ms-0.5 inline-flex align-middle";
   return (
-    <span className="ms-0.5 inline-flex align-middle">
-      {dir === "desc"
-        ? <ArrowDownIcon size={10} aria-hidden="true" />
-        : <ArrowUpIcon size={10} aria-hidden="true" />}
+    <span aria-hidden="true" className={`${place} ${idle}`}>
+      <Icon size={10} aria-hidden="true" />
     </span>
   );
 }
+
+/** aria-sort-værdien for en sorterbar <th>: kun den aktive kolonne får en (sortable-table-mønstret, aldrig "none"). */
+export function ariaSortFor(active, dir) {
+  if (!active) return undefined;
+  return dir === "desc" ? "descending" : "ascending";
+}
+
+/** Klasserne på sorteringsknappen inde i <th>: fylder cellen, 24px mål, fokusring. */
+export const SORT_BUTTON =
+  "group/sort -my-1 block w-full [text-align:inherit] min-h-6 cursor-pointer select-none rounded-cz border-0 bg-transparent py-1 text-inherit [text-transform:inherit] [letter-spacing:inherit] transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-cz-accent-t/60";
 
 // #4989-fund (CodeRabbit): en <th onClick> uden fokuserbart element/tastatur-
 // handler kan ikke betjenes af tastatur-brugere. Klikket flyttes derfor til en
@@ -72,12 +80,14 @@ export function SortIndicator({ active, dir }) {
  * }} props
  */
 export default function SortableTh({ children, sortKey, sort, sortDir, onSort, className = "", title, help = null }) {
+  const { t } = useTranslation("common");
   const active = sort === sortKey;
   const button = (
     <button
       type="button"
       onClick={() => onSort(sortKey)}
-      className={`${help ? "" : "block w-full "}bg-transparent border-0 p-0 m-0 text-inherit cursor-pointer select-none transition-colors rounded-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-cz-accent-t/60 ${active ? "text-cz-accent-t/80" : "text-cz-3 hover:text-cz-2"}`}
+      aria-description={t("table.sortable")}
+      className={`${help ? "" : "block w-full "}group/sort bg-transparent border-0 p-0 m-0 text-inherit cursor-pointer select-none transition-colors rounded-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-cz-accent-t/60 ${active ? "text-cz-1" : "text-cz-3 hover:text-cz-2"}`}
     >
       {children}
       <SortIndicator active={active} dir={sortDir} />
@@ -86,7 +96,7 @@ export default function SortableTh({ children, sortKey, sort, sortDir, onSort, c
   return (
     <th
       title={title}
-      aria-sort={active ? (sortDir === "desc" ? "descending" : "ascending") : "none"}
+      aria-sort={ariaSortFor(active, sortDir)}
       className={className}
     >
       {help ? (

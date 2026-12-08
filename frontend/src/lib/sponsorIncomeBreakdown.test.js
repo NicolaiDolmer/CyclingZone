@@ -6,8 +6,6 @@ import {
   splitResultBonusRow,
   buildBonusRows,
   computeResultsCapUsage,
-  hasBonusClauses,
-  buildSponsorIncomeBreakdown,
 } from "./sponsorIncomeBreakdown.js";
 
 const RATE = 500;
@@ -145,61 +143,4 @@ test("computeResultsCapUsage — missing results_bonus_paid defaults used to 0",
     computeResultsCapUsage({ bonus_clauses: [{ type: "results_cap", amount: 1000 }] }),
     { used: 0, limit: 1000 },
   );
-});
-
-test("hasBonusClauses — true when a non-cap clause exists, false when only results_cap or empty", () => {
-  assert.equal(hasBonusClauses(contractWithClauses), true);
-  assert.equal(hasBonusClauses({ bonus_clauses: [{ type: "results_cap", amount: 1000 }] }), false);
-  assert.equal(hasBonusClauses({ bonus_clauses: [] }), false);
-  assert.equal(hasBonusClauses(null), false);
-});
-
-test("buildSponsorIncomeBreakdown — full season: guaranteed/earned-on-top split, total, group totals", () => {
-  const contract = { sponsor_name: "Alta Cycles", per_race_day_rate: RATE, bonus_clauses: contractWithClauses.bonus_clauses, results_bonus_paid: 100 };
-  const transactions = [
-    { id: "base1", type: "sponsor", amount: 60000, createdAt: "2026-05-01" },
-    raceDayTx({ id: "rd1", raceId: "r1", raceName: "Tour Test", amount: 1500, createdAt: "2026-06-01" }),
-    raceDayTx({ id: "rd2", raceId: "r2", raceName: "Grand Prix", amount: 1000, createdAt: "2026-06-10" }),
-    { id: "sign1", type: "sponsor_signing_bonus", amount: 5000, createdAt: "2026-05-01" },
-    { id: "res1", type: "sponsor_result_bonus", raceId: "r1", raceName: "Tour Test", amount: 100, createdAt: "2026-06-01", metadata: { params: { wins: 1, podiums: 0 } } },
-  ];
-  const result = buildSponsorIncomeBreakdown({ contract, seasonNumber: 4, transactions });
-
-  assert.equal(result.seasonNumber, 4);
-  assert.equal(result.sponsorName, "Alta Cycles");
-  assert.equal(result.guaranteed, 60000);
-  assert.equal(result.earnedOnTop, 1500 + 1000 + 5000 + 100);
-  assert.equal(result.total, result.guaranteed + result.earnedOnTop);
-  assert.equal(result.hasBonusClauses, true);
-
-  assert.equal(result.fixed.total, 60000);
-  assert.equal(result.fixed.rows.length, 1);
-
-  assert.equal(result.raceDays.total, 2500);
-  assert.equal(result.raceDays.count, 2);
-  assert.equal(result.raceDays.rows[0].raceId, "r2"); // newest first
-
-  assert.equal(result.bonuses.total, 5100);
-  assert.equal(result.bonuses.rows.length, 2);
-  assert.deepEqual(result.bonuses.cap, { used: 100, limit: 1000 });
-});
-
-test("buildSponsorIncomeBreakdown — empty season transactions returns zeroed totals + empty groups (no contract error)", () => {
-  const result = buildSponsorIncomeBreakdown({ contract: null, seasonNumber: null, transactions: [] });
-  assert.equal(result.guaranteed, 0);
-  assert.equal(result.earnedOnTop, 0);
-  assert.equal(result.total, 0);
-  assert.equal(result.sponsorName, null);
-  assert.equal(result.hasBonusClauses, false);
-  assert.deepEqual(result.fixed.rows, []);
-  assert.deepEqual(result.raceDays.rows, []);
-  assert.deepEqual(result.bonuses.rows, []);
-  assert.equal(result.bonuses.cap, null);
-});
-
-test("buildSponsorIncomeBreakdown — contract without bonus clauses reports hasBonusClauses=false", () => {
-  const contract = { sponsor_name: "Meridian Bank", per_race_day_rate: RATE, bonus_clauses: [], results_bonus_paid: 0 };
-  const result = buildSponsorIncomeBreakdown({ contract, seasonNumber: 1, transactions: [] });
-  assert.equal(result.hasBonusClauses, false);
-  assert.equal(result.bonuses.cap, null);
 });

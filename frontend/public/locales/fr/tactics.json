@@ -123,9 +123,10 @@
   "footer": {
     "notSavedLine": "Si tu ne fais rien, ils courent exactement ainsi"
   },
+  "rideInCaptainWarning": "Il lève le pied dans le final et peut perdre du temps au général.",
   "hero": {
-    "assistant_one": "{count} coureur suit le plan de l'assistant",
-    "assistant_other": "{count} coureurs suivent le plan de l'assistant"
+    "lockWarning": "Aucun plan enregistré et aucun capitaine",
+    "assistant": "{count, plural, one {# coureur suit le plan de l'assistant} other {# coureurs suivent le plan de l'assistant}}"
   },
   "mobile": {
     "numbers": "Note {rating} · forme {form} · adéquation {match} · fatigue actuelle {fatigue}"

@@ -12,7 +12,7 @@
 // Ruten er offentlig: udloggede kan læse alt, men ser ingen skalaer og ingen
 // "Affects me too"-knapper.
 
-import { useEffect, useMemo, useRef, useState, Suspense } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase";
@@ -59,6 +59,7 @@ import BetaTab from "../components/roadmap/BetaTab.tsx";
 import VoteTab from "../components/roadmap/VoteTab.tsx";
 import KnownIssuesTab from "../components/roadmap/KnownIssuesTab.tsx";
 import DoneTab from "../components/roadmap/DoneTab.tsx";
+import { PlayerIdeasProvider, PlayerIdeasPanel, PlayerIdeasTab, PlayerIdeasTabGuard } from "../components/roadmap/PlayerIdeas.tsx";
 import SearchResults from "../components/roadmap/SearchResults.tsx";
 
 // Feedback-fladen (samme modal som sidebarens "Kontakt") til Known issues'
@@ -123,8 +124,12 @@ export default function RoadmapPage({ isGuest }) {
   const tab = parseTab(searchParams.get("tab"));
   const linkedIdea = tab === "vote" ? searchParams.get("idea") : null;
   const setTab = (next) => setSearchParams({ tab: next }, { replace: true });
+  // #6923: ?tab=ideas uden adgang til fanen (kontakt slukket, gæst) viser Plan.
+  const fallbackToPlan = useCallback(() => setSearchParams({ tab: "plan" }, { replace: true }), [setSearchParams]);
 
   const [userId, setUserId] = useState(null);
+  // #6923: Ideas-fanens tilbagefald til Plan venter, til vi ved om viewer er logget ind.
+  const [authResolved, setAuthResolved] = useState(false);
   const [items, setItems] = useState(/** @type {import("../lib/roadmapModel.ts").RoadmapItem[] | null} */ (null)); // null = ikke hentet endnu (skeleton)
   const [issues, setIssues] = useState([]);
   const [updates, setUpdates] = useState([]);
@@ -212,6 +217,7 @@ export default function RoadmapPage({ isGuest }) {
       });
       const uid = auth?.user?.id ?? null;
       setUserId(uid);
+      setAuthResolved(true);
 
       // Privacy (#1599): hent KUN egne stemmer og egne reports. Anonyme har ingen.
       // .eq filtrerer i querien; votesByItemId(uid) er forsvars-lag 2 mod
@@ -435,12 +441,13 @@ export default function RoadmapPage({ isGuest }) {
   );
 
   return (
+    <PlayerIdeasProvider userId={userId} authResolved={authResolved || isGuest}>
     <div className="max-w-4xl mx-auto">
       <PageHeader
         title={t("page.title")}
         className={tab === "vote" ? "max-sm:mb-2 max-sm:gap-1" : undefined}
         subtitle={t("page.subtitle")}
-        actions={import.meta.env.DEV ? (
+        actions={import.meta.env.DEV && import.meta.env.VITE_LOCAL_ROADMAP_CONTRIBUTIONS === "1" ? (
           <div className="flex flex-wrap items-center gap-x-4">
             <Link to="/roadmap/contributions" className="inline-flex min-h-11 items-center font-medium text-sm text-cz-accent-t underline">
               {t("contributions.title")}
@@ -449,6 +456,8 @@ export default function RoadmapPage({ isGuest }) {
           </div>
         ) : voteCountControls}
       />
+
+      <PlayerIdeasTabGuard tab={tab} onFallback={fallbackToPlan} />
 
       {!canVote && (isGuest || !loading) && (
         <p className={`mb-4 text-cz-2 text-sm${loading ? " invisible" : ""}`}>
@@ -490,6 +499,7 @@ export default function RoadmapPage({ isGuest }) {
               <Tab value="plan"><TabLabel label={t("tabs.plan")} count={showVoteCounts ? counts.plan : 0} /></Tab>
               <Tab value="beta"><TabLabel label={t("tabs.beta")} count={parts.inBeta.length} /></Tab>
               <Tab value="vote"><TabLabel label={t("tabs.vote")} count={showVoteCounts ? counts.vote : 0} /></Tab>
+              <PlayerIdeasTab label={t("tabs.ideas")} />
               <Tab value="issues"><TabLabel label={t("tabs.issues")} count={issueParts.confirmed.length} /></Tab>
               <Tab value="done"><TabLabel label={t("tabs.done")} count={recentDoneCount} /></Tab>
             </TabList>
@@ -553,6 +563,9 @@ export default function RoadmapPage({ isGuest }) {
             onShowAll={() => setOnlyUnrated(false)}
           />
         </TabPanel>
+        <TabPanel value="ideas">
+          <PlayerIdeasPanel items={items ?? []} openMine={searchParams.get("myIdeas") === "1"} />
+        </TabPanel>
         <TabPanel value="issues">
           <KnownIssuesTab
             key={revealKey("issues")}
@@ -590,5 +603,6 @@ export default function RoadmapPage({ isGuest }) {
         </Suspense>
       )}
     </div>
+    </PlayerIdeasProvider>
   );
 }

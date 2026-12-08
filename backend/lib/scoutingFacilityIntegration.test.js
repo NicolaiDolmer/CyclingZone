@@ -43,6 +43,11 @@ function createChainSupabase({ team }) {
   return {
     state,
     rpc(name, params) {
+      // #3854: den låste insert-funktion findes ikke i denne mock. Servicen falder
+      // da tilbage til den direkte INSERT (samme sti som før migrationen er kørt).
+      if (name === "scout_assignment_insert_guarded_3854") {
+        return Promise.resolve({ data: null, error: { code: "PGRST202", message: "not found" } });
+      }
       assert.equal(name, "increment_balance_with_audit");
       state.team.balance = (state.team.balance ?? 0) + params.p_delta;
       state.finance_transactions.push({ team_id: params.p_team_id, ...params.p_finance_payload });

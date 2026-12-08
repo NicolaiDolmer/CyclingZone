@@ -95,6 +95,7 @@
     "commercial": "Director comercial"
   },
   "staff": {
+    "dialogTitle": { "training": "Personal técnico · centro de entrenamiento", "scouting": "Personal técnico · red de ojeo", "medical": "Personal técnico · departamento médico", "academy": "Personal técnico · ampliación de la academia", "commercial": "Personal técnico · departamento comercial" },
     "none": "Sin personal contratado",
     "locked": "Bloqueado: construye primero el nivel 1",
     "hired": "Contratado",
@@ -107,7 +108,9 @@
     "release": "Despedir",
     "severance": "Indemnización {amount}",
     "tierGate": "Los niveles superiores se desbloquean al mejorar la instalación",
-    "billNote": "El salario se cobra al inicio de la temporada"
+    "billNote": "El salario se cobra al inicio de la temporada",
+    "scoutCapacityBest": "Tu mejor ojeador decide cuántos trabajos se hacen a la vez: 1, o 2 con una valoración de 80 o más.",
+    "scoutCapacityPerStaff": "Cada ojeador hace sus propios trabajos: 1 a la vez, o 2 con una valoración de 80 o más."
   },
   "errors": {
     "insufficient_funds": "No tienes saldo suficiente para esa mejora.",

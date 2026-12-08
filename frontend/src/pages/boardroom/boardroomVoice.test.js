@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import i18next from "i18next";
 import ICU from "i18next-icu";
 
-import { visionSpan } from "./boardroomFormat.js";
+import { buildVisionTimeline } from "./boardroomFormat.js";
 
 // #5633 fund 3 (ejer: "udsagnene virker robotagtige") + beta-feedback 19/9 og
 // beta-sweep 26/9 (N1 gaeldsmaalet, N4 visionens saesonnumre).
@@ -126,19 +126,43 @@ test("#5633 aarsmoedets reaktion bruger ikke valg-etiketten som navneord ('backs
   assert.doesNotMatch(da.boardroom.meeting.mandate.reactionAttribution, /\{choice\}/);
 });
 
-test("#5633 N4 visionSpan: plan-laengde og spaend fra milepaelene", () => {
+test("#7928 F6 buildVisionTimeline: afsluttede saesoner samles, Du er her i nuvaerende saeson, dubletter én gang", () => {
+  const ms = (id, season, status, type = "division_finish", target = 6) => ({ id, seasonNumber: season, status, type, target });
+  const tl = buildVisionTimeline({
+    currentSeason: 6,
+    milestones: [
+      ms("a", 3, "achieved"), ms("b", 3, "missed", "min_u25_riders", 4),
+      ms("c", 5, "achieved"), ms("c2", 5, "pending"), // samme maal, samme saeson: én gang, afgjort vinder
+      ms("d", 7, "pending"), ms("e", 11, "pending", "min_u25_riders", 6),
+    ],
+  });
+  const done = tl.completed;
+  assert.ok(done);
   assert.deepEqual(
-    visionSpan({ startSeason: 3, endSeason: 6, milestones: [{ seasonNumber: 3 }, { seasonNumber: 6 }] }),
-    { start: 3, end: 6, seasons: 4 },
+    { start: done.start, end: done.end, reached: done.reached, total: done.total },
+    { start: 3, end: 5, reached: 2, total: 3 },
   );
-  // startSeason = mandatets saeson (4), men en milepael ligger i S3.
-  assert.deepEqual(
-    visionSpan({ startSeason: 4, endSeason: 5, milestones: [{ seasonNumber: 3 }, { seasonNumber: 4 }, { seasonNumber: 5 }] }),
-    { start: 3, end: 5, seasons: 3 },
-  );
-  assert.deepEqual(visionSpan({ startSeason: null, endSeason: null, milestones: [] }), { start: null, end: null, seasons: null });
-  // Uden slut-saeson og uden milepaele med saeson: ingen meta-linje frem for et gaet.
-  assert.deepEqual(visionSpan({ startSeason: 2, endSeason: null, milestones: [{ seasonNumber: null }] }), { start: null, end: null, seasons: null });
+  // Ingen milepael i saeson 6: et "Du er her"-punkt uden maal foerst.
+  assert.equal(tl.nodes[0].kind, "here");
+  assert.equal(tl.nodes[0].seasonNumber, 6);
+  assert.deepEqual(tl.nodes.slice(1).map((n) => n.milestone.id), ["d", "e"]);
+  assert.ok(tl.nodes.slice(1).every((n) => !n.isHere));
+  assert.deepEqual(tl.span, { start: 6, end: 11 });
+  assert.equal(tl.upcomingCount, 2);
+});
+
+test("#7928 F6 buildVisionTimeline: milepael i nuvaerende saeson baerer Du er her; hold uden kommende milepaele", () => {
+  const here = buildVisionTimeline({ currentSeason: 6, milestones: [{ id: "x", seasonNumber: 6, status: "pending", type: "t" }] });
+  assert.equal(here.nodes.length, 1);
+  assert.equal(here.nodes[0].kind, "milestone");
+  assert.equal(here.nodes[0].isHere, true);
+  assert.equal(here.completed, null);
+
+  const none = buildVisionTimeline({ currentSeason: 6, milestones: [{ id: "y", seasonNumber: 4, status: "achieved", type: "t" }] });
+  assert.equal(none.upcomingCount, 0);
+  assert.equal(none.nodes.length, 1);
+  assert.equal(none.nodes[0].kind, "here");
+  assert.deepEqual(none.span, { start: 6, end: 6 });
 });
 
 let i18n;
@@ -154,13 +178,12 @@ before(async () => {
   });
 });
 
-test("#5633 N4 vision-meta renderer plan-laengde + saesoner paa begge sprog", () => {
+test("#7928 F6 vision-meta viser saesonspaendet paa begge sprog", () => {
   const enT = i18n.getFixedT("en", "board");
   const daT = i18n.getFixedT("da", "board");
-  assert.equal(enT("boardroom.vision.meta", { seasons: 4 }), "4-season plan");
-  assert.equal(enT("boardroom.vision.meta", { seasons: 1 }), "1-season plan");
-  assert.equal(daT("boardroom.vision.meta", { seasons: 4 }), "Plan over 4 sæsoner");
-  assert.equal(daT("boardroom.vision.meta", { seasons: 1 }), "Plan over 1 sæson");
+  assert.equal(enT("boardroom.vision.metaRange", { start: 6, end: 11 }), "Season 6 to 11");
+  assert.equal(daT("boardroom.vision.metaRange", { start: 6, end: 11 }), "Sæson 6 til 11");
+  assert.equal(daT("boardroom.vision.completedRange", { start: 3, end: 5, done: 8, total: 10 }), "Sæson 3 til 5: 8 af 10 milepæle nået");
   assert.equal(enT("boardroom.vision.currentSeasonLabel", { season: 3 }), "Season 3 · You are here");
   assert.equal(daT("boardroom.vision.seasonLabel", { season: 4 }), "Sæson 4");
   assert.equal(enT("boardroom.meeting.mandate.reactionAttribution", { name: "Jørgen Brandt", choice: "stretch" }), "Jørgen Brandt, who owns this goal");

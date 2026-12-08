@@ -12,7 +12,7 @@
 import { useState, type ReactNode } from "react";
 import { RiderLink } from "../race/stagePageV2/ui.ts";
 import { Flag as FlagJs } from "../Flag.jsx";
-import { ArrowDownIcon as ArrowDownIconJs, ArrowUpIcon as ArrowUpIconJs, ChevronDownIcon as ChevronDownIconJs, LockIcon as LockIconJs } from "../ui/index.js";
+import { AlertTriangleIcon as AlertTriangleIconJs, ArrowDownIcon as ArrowDownIconJs, ArrowUpIcon as ArrowUpIconJs, ChevronDownIcon as ChevronDownIconJs, LockIcon as LockIconJs } from "../ui/index.js";
 import { statPlateStyle as statPlateStyleJs } from "../../lib/statColor.js";
 import { RouteMatchPlate } from "../planning/SquadTable.tsx";
 import { DAY_LOAD_ARROW, dayLoadTone, fatigueTone, type DayLoad } from "./tacticsV6cModel.ts";
@@ -24,6 +24,7 @@ const ChevronDownIcon = ChevronDownIconJs as unknown as (props: IconProps) => Re
 const LockIcon = LockIconJs as unknown as (props: IconProps) => ReactNode;
 const ArrowUpIcon = ArrowUpIconJs as unknown as (props: IconProps) => ReactNode;
 const ArrowDownIcon = ArrowDownIconJs as unknown as (props: IconProps) => ReactNode;
+const AlertTriangleIcon = AlertTriangleIconJs as unknown as (props: IconProps) => ReactNode;
 const statPlateStyle = statPlateStyleJs as unknown as (value: number, opts?: { scale?: string }) => Record<string, string>;
 
 /** Prisordets farve, samme tabel som #8293 (Let grøn, Middel neutral, Hård orange, Meget hård rød). */
@@ -71,6 +72,11 @@ export interface TacticsRiderRow {
   extra: ReactNode | null;
   /** "Hvis han bliver sat: Grupetto" o.l., eller null. */
   note: string | null;
+  /**
+   * #8458: én advarende linje (allerede oversat), fx "Kør roligt i mål" til kaptajnen. Ingen blokering.
+   * Udeladt/null = ingen linje.
+   */
+  warning?: string | null;
   /** Indsatsens fem trin (uden etapeplan), bag "All orders". */
   steps: ReactNode | null;
   lock: { on: boolean; disabled: boolean; label: string; title: string; onToggle: () => void } | null;
@@ -155,6 +161,20 @@ function LockButton({ lock }: { lock: TacticsRiderRow["lock"] }) {
   );
 }
 
+/**
+ * #8458: advarselslinjen (TASTE: lille stroke-ikon, text-cz-2, ingen farvet boks, ingen skygge, ikke guld).
+ * Delt af tabellen og telefonens kort, så linjen ser ens ud overalt.
+ */
+export function TacticsWarningLine({ text, className = "" }: { text: string | null | undefined; className?: string }) {
+  if (!text) return null;
+  return (
+    <p data-tactics-warning className={`m-0 flex items-start gap-1.5 text-xs text-cz-2 ${className}`}>
+      <AlertTriangleIcon size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
+      <span>{text}</span>
+    </p>
+  );
+}
+
 /** Navnecellen (ejerens faste regel 17/11): flag + hover-ikon + navn på én linje, typen aldrig i navnet. */
 function Name({ row }: { row: TacticsRiderRow }) {
   return (
@@ -211,6 +231,7 @@ function OrdersRow({ row, words }: { row: TacticsRiderRow; words: TacticsRiderTa
         </div>
       )}
       {row.note && <p className="m-0 basis-full text-2xs text-cz-3">{row.note}</p>}
+      <TacticsWarningLine text={row.warning} className="basis-full" />
     </div>
   );
 }
@@ -253,7 +274,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
             {sorted.map((row) => {
               const shown = hasOrders(row) && (allOrders || open[row.id] === true);
               return [
-                <tr key={row.id} data-tactics-rider={row.id} className={shown ? "" : "border-b border-cz-border"}>
+                <tr key={row.id} data-tactics-rider={row.id} className={shown || row.warning ? "" : "border-b border-cz-border"}>
                   <td className={`${TD} max-w-[200px] font-medium`}><Name row={row} /></td>
                   <td className={TD}>{row.roleButton}</td>
                   <td className={`${TD} text-right`}><NumPlate value={row.rating} /></td>
@@ -285,6 +306,12 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                 row.rolePicker ? (
                   <tr key={`${row.id}-role`} className="border-b border-cz-border bg-cz-subtle">
                     <td colSpan={span} className="px-1.5 pb-3 pt-1">{row.rolePicker}</td>
+                  </tr>
+                ) : null,
+                // #8458: uden åbne ordrer står advarslen alene under rytterens række, så den ses i "Simple" også.
+                !shown && row.warning ? (
+                  <tr key={`${row.id}-warning`} className="border-b border-cz-border">
+                    <td colSpan={span} className="px-1.5 pb-2 pt-0"><TacticsWarningLine text={row.warning} /></td>
                   </tr>
                 ) : null,
                 shown ? (
@@ -360,6 +387,8 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                     {row.note && <p className="m-0 text-2xs text-cz-3">{row.note}</p>}
                   </div>
                 )}
+                {/* #8458: advarslen ses også med kortet lukket. */}
+                <TacticsWarningLine text={row.warning} className="pb-2" />
               </li>
             );
           })}

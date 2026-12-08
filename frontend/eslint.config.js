@@ -93,5 +93,5 @@ export default [
     },
   },
   // dist-ssr/ = the SSR build from `npm run build`, gitignored like dist/.
-  { ignores: ["node_modules/", "dist/", "dist-ssr/", "playwright-report/", "test-results/"] },
+  { ignores: ["node_modules/", "dist/", "dist-ssr/", "playwright-report/", "test-results/", "storybook-static/"] },
 ];

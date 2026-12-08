@@ -63,7 +63,7 @@ test("#8215: the migration replays and the RPC matches every field of the curren
     has_function_privilege('authenticated', '${signature}', 'EXECUTE') AS authenticated,
     has_function_privilege('service_role', '${signature}', 'EXECUTE') AS service_role,
     (SELECT proconfig FROM pg_proc WHERE oid = '${signature}'::regprocedure) AS settings`);
-  assert.deepEqual(grants.rows, [{ anon: false, authenticated: false, service_role: true, settings: null }]);
+  assert.deepEqual(grants.rows, [{ anon: false, authenticated: false, service_role: true, settings: ["search_path=public, pg_temp"] }]);
   const calls = [];
   const client = {
     rpc(name, args) {

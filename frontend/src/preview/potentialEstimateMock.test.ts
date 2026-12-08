@@ -9,7 +9,7 @@ import { potentialViewOf, prognosisViewOf } from "../lib/potentialEstimateDispla
 
 const FORBIDDEN = /"(lo|hi|prog|ceil|loft|progLo|progHi|ceilLo|ceilHi|band|academyPrognosis)":/;
 
-test("standard er slukket, så fixtures og snapshots er uændrede", () => {
+test("uden browser (Node) er standard slukket, så fixtures og snapshots er uændrede", () => {
   assert.equal(previewPotentialEstimateEnabled(), false);
 });
 

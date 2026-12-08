@@ -268,7 +268,7 @@
     "editInProgram": "Edit {weekday} in Program"
   },
   "dayOverride": {
-    "replacedRest": "Your choice for {weekday} does not apply: the rider rests (injury or a rest day in a stage race).",
+    "replacedRest": "Your choice for {weekday} does not apply: the rider is injured and rests.",
     "action": "Only {day}",
     "title": "Only {day}",
     "description": "Pick another session for this date. The week plan does not change, and the plan runs again the day after.",
@@ -343,11 +343,15 @@
     },
     "groups": {
       "follows": "Follows the group",
+      "loadErrorTitle": "The groups could not be loaded",
       "withoutGroup": "Without a group",
       "emptyTitle": "Make your first group",
       "emptyBody": "A group shares one week plan. Each rider can still get his own.",
       "offTitle": "Groups are not open yet",
       "offBody": "Plan each rider's week in Program."
-    }
+    },
+    "lockedPass": "Locked",
+    "takenByRace": "Taken by race:",
+    "notMadeUp": "Not made up"
   }
 }

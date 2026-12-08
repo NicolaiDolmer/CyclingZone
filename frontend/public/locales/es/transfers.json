@@ -86,8 +86,6 @@
     "from": "De",
     "to": "A",
     "round": "Ronda {round}",
-    "squadCriticalReceived": "Por debajo del mínimo",
-    "squadCriticalSent": "Vendedor bajo el mín.",
     "offerLabel": "Oferta",
     "counterLabel": "Tu contraoferta",
     "counterAmountLabel": "Contraoferta",
@@ -310,7 +308,15 @@
     "offerAria": "Enviar oferta por {riderName}",
     "manageAria": "Gestionar el anuncio de {riderName}",
     "selectAria": "Seleccionar a {riderName} para editar precios en bloque",
-    "countLine": "Mostrando {shown} de {total} anuncios"
+    "selectInSheet": "Seleccionar para cambiar el precio de varios anuncios",
+    "countLine": "Mostrando {shown} de {total} anuncios",
+    "ownListing": "Tu anuncio",
+    "rating": "Valoración",
+    "priceShort": "Precio",
+    "moreAria": "Más sobre {riderName}",
+    "openProfile": "Abrir perfil",
+    "sheetMeta": "{seller} · {age} años",
+    "offerLabel": "Tu oferta (CZ$)"
   },
   "bulkPrice": {
     "selected": "{count} seleccionados",
@@ -341,7 +347,10 @@
     "under": "{pct} % por debajo del valor est.",
     "over": "{pct} % por encima del valor est.",
     "at": "Cerca del valor est.",
-    "title": "Valor de mercado estimado: {amount} CZ$. Es una estimación de un modelo, no un precio garantizado."
+    "title": "Valor de mercado estimado: {amount} CZ$. Es una estimación de un modelo, no un precio garantizado.",
+    "underShort": "{pct}% por debajo",
+    "overShort": "{pct}% por encima",
+    "atShort": "Cerca del valor"
   },
   "autoAccept": {
     "listPrice": "Precio de lista",
@@ -395,5 +404,11 @@
     "doneAuction": "Subasta iniciada: {amount} por {rider}, termina {end}. Otros mánagers pueden pujar.",
     "riderText": "Puja {price} o más para iniciar una subasta pública. Las ofertas más bajas van al vendedor.",
     "riderLink": "Ir a Fichajes"
+  },
+  "marketList": {
+    "label": "Anuncios",
+    "all": "Todos los anuncios",
+    "mine": "Mis anuncios",
+    "others": "Otros mánagers"
   }
 }

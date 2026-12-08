@@ -1,4 +1,42 @@
 {
+  "contributions": {
+    "title": "Classement des contributions",
+    "manager": "Manager",
+    "period": "Période",
+    "season": "Cette saison",
+    "all": "Depuis le début",
+    "sort": "Trier par",
+    "highest": "Les plus élevés d’abord",
+    "lowest": "Les plus bas d’abord",
+    "rated": "Idées notées",
+    "shipped": "Idées sorties et notées",
+    "strong": "Idées sorties et soutenues",
+    "authored": "Idées propres sorties",
+    "how": "Comment les contributions sont comptées",
+    "loading": "Chargement des contributions…",
+    "empty": "Aucune contribution vérifiée pour cette période.",
+    "error": "Impossible de charger les contributions.",
+    "retry": "Réessayer",
+    "history": "Les contributions antérieures apparaissent uniquement si elles sont vérifiables.",
+    "explain": {
+      "rated": "Chaque idée compte dans la saison de sa première note vérifiée de 1 à 6. Les modifications ne comptent pas deux fois. Les réponses “Je ne sais pas” et les notes d’importance sont exclues.",
+      "shipped": "Une idée compte dans sa saison de sortie si le manager lui a donné une note vérifiée de 1 à 6 avant sa sortie.",
+      "strong": "Une idée compte dans sa saison de sortie si sa dernière note vérifiée avant sa sortie était de 5 ou 6. Les modifications ultérieures ne comptent pas.",
+      "authored": "Une suggestion acceptée compte pour la personne qui l’a proposée à sa sortie. Suivre une idée ou soumettre un doublon ne rapporte rien."
+    },
+    "feedback": {
+      "privateTitle": "Votre avis",
+      "publicTitle": "Avis de la communauté",
+      "guest": "Connectez-vous pour voir votre note.",
+      "error": "Impossible de charger votre note.",
+      "loading": "Chargement de votre note…",
+      "unspecified": "Cette idée a été écartée après consultation de la communauté.",
+      "mixed": "Les avis de la communauté étaient partagés. L’idée a été écartée.",
+      "low-support": "La communauté a peu soutenu cette idée, qui a été écartée.",
+      "ownScore": "Vous avez donné une note de {score} sur 6 à cette idée.",
+      "noScore": "Vous n’avez aucune note chiffrée vérifiée pour cette idée."
+    }
+  },
   "meta": {
     "title": "Feuille de route · Cycling Zone",
     "description": "Ce qui se construit dans Cycling Zone, ce sur quoi les joueurs peuvent voter, ce qui est en bêta et quels problèmes sont en cours de correction."
@@ -38,7 +76,8 @@
     "beta": "Bêta",
     "vote": "Vote",
     "issues": "Problèmes connus",
-    "done": "Terminé"
+    "done": "Terminé",
+    "ideas": "Idées"
   },
   "voting": {
     "idea": "Bonne idée ?",
@@ -91,7 +130,8 @@
     "areaLabel": "Domaine",
     "all": "Tout",
     "unrated": "{unrated} sur {total} attendent ta réponse",
-    "forum": "Une idée à toi ? Poste-la dans le forum"
+    "forum": "Une idée à toi ? Poste-la dans le forum",
+    "suggestIdea": "Tu as ta propre idée ? Propose-la dans Idées"
   },
   "issues": {
     "areaLabel": "Domaine",
@@ -191,5 +231,56 @@
     "market": { "title": "Transferts et enchères" },
     "club": { "title": "Club et monde" },
     "other": { "title": "Autre" }
+  },
+  "playerIdeas": {
+    "heading": "Tes idées pour le jeu",
+    "intro": "Propose ce que tu aimerais voir dans Cycling Zone. Je lis chaque idée en privé avant qu'elle puisse passer au vote public.",
+    "suggest": "Proposer une idée",
+    "closeForm": "Fermer le formulaire",
+    "checkSaved": "Vérifier l'envoi enregistré",
+    "previewHeading": "Aperçu de la carte publique",
+    "titleLabel": "Titre en anglais",
+    "explanationLabel": "Courte explication en anglais",
+    "englishNote": "Écris ton idée en anglais, pour que tous les managers puissent la lire et voter.",
+    "categoryLabel": "Catégorie",
+    "chooseCategory": "Choisis une catégorie",
+    "similarHeading": "Idées publiques similaires",
+    "similarHint": "Si l'une d'elles couvre ton idée, suis-la plutôt.",
+    "showName": "Afficher mon nom public de manager ({name})",
+    "showNameNoHandle": "Afficher mon nom public de manager",
+    "edit": "Modifier",
+    "previewIdea": "Voir l'idée",
+    "submit": "Envoyer pour examen",
+    "mineHeading": "Mes idées",
+    "mineHint": "Seuls toi et moi voyons les idées en attente d'examen. Quand j'en ouvre une au vote, tout le monde peut la voir.",
+    "mineEmpty": "Tu n'as pas encore proposé d'idée.",
+    "followingHeading": "Idées que tu suis",
+    "followedFallback": "Une idée que tu suivais",
+    "follow": "Suivre",
+    "unfollow": "Ne plus suivre",
+    "saveFailed": "Échec de l'enregistrement. Réessaie.",
+    "nameHidden": "Ton nom de manager est masqué",
+    "nameShown": "Affichée avec ton nom de manager : {name}",
+    "nameShownPending": "Affichée avec ton nom de manager",
+    "issueDate": "Issue #{issue} · {date}",
+    "approveRevision": "Approuver cette révision (version {version})",
+    "received": "Idée reçue. Je la lirai bientôt.",
+    "alreadyReceived": "J'ai déjà “{title}”.",
+    "notFound": "Je n'ai trouvé aucune idée enregistrée pour cet envoi. Vérifie ton texte et ton choix de nom, puis renvoie-la.",
+    "checkFailed": "Impossible de vérifier cet envoi. Réessaie.",
+    "submitFailed": "Impossible de confirmer ton idée. Vérifie ce qui a été enregistré avant de modifier ou de réessayer.",
+    "revisionApproved": "Révision approuvée.",
+    "approveFailed": "Impossible d'approuver cette révision. Consulte la version actuelle et réessaie.",
+    "cardLabel": "Idée d'un joueur",
+    "cardBy": "Idée de {name}",
+    "writtenInEnglish": "Écrite en anglais",
+    "statusReceived": "Reçue",
+    "statusNeedsApproval": "Attend ton accord",
+    "statusVoting": "Ouverte au vote",
+    "statusPlanned": "Prévue",
+    "statusLive": "Disponible",
+    "statusDuplicate": "Déjà sur la feuille de route",
+    "statusNotSelected": "Non retenue",
+    "statusArchived": "Archivée"
   }
 }

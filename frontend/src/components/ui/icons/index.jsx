@@ -258,6 +258,23 @@ export function EyeIcon(props) {
   );
 }
 
+// #9116: gemt filter (bogmærke) og "gemt på kontoen" (sky).
+export function BookmarkIcon(props) {
+  return (
+    <IconBase {...props}>
+      <path d="M6 3h12v18l-6-4-6 4z" />
+    </IconBase>
+  );
+}
+
+export function CloudIcon(props) {
+  return (
+    <IconBase {...props}>
+      <path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 11.5 3.5 3.5 0 0 0 7 18z" />
+    </IconBase>
+  );
+}
+
 export function LockIcon(props) {
   return (
     <IconBase {...props}>

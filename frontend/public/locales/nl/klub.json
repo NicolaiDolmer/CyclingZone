@@ -95,6 +95,7 @@
     "commercial": "Commercieel directeur"
   },
   "staff": {
+    "dialogTitle": { "training": "Staf · trainingscentrum", "scouting": "Staf · scoutingnetwerk", "medical": "Staf · medische afdeling", "academy": "Staf · academie-uitbreiding", "commercial": "Staf · commerciële afdeling" },
     "none": "Geen staf aangenomen",
     "locked": "Vergrendeld: bouw eerst niveau 1",
     "hired": "Aangenomen",
@@ -107,7 +108,9 @@
     "release": "Ontslaan",
     "severance": "Ontslagvergoeding {amount}",
     "tierGate": "Hogere niveaus gaan open als je de faciliteit opwaardeert",
-    "billNote": "Het salaris wordt aan het begin van het seizoen in rekening gebracht"
+    "billNote": "Het salaris wordt aan het begin van het seizoen in rekening gebracht",
+    "scoutCapacityBest": "Je beste scout bepaalt hoeveel opdrachten tegelijk lopen: 1, of 2 met een rating van 80 of meer.",
+    "scoutCapacityPerStaff": "Elke scout voert zijn eigen opdrachten uit: 1 tegelijk, of 2 met een rating van 80 of meer."
   },
   "errors": {
     "insufficient_funds": "Niet genoeg saldo voor die opwaardering.",

@@ -366,3 +366,15 @@ test("#6959 lineupFrozen: etape 1's start passeret (pause, ingen koert etape) la
   const before = buildCalendarModel(sampleInput({ now: new Date("2026-06-28T05:59:59Z") })).entries;
   assert.equal(before.find((e) => e.id === "r-single").lineupFrozen, false);
 });
+
+test("#9205 cancelled: aflyst loeb markeres, kun sendt paa wire naar sandt", () => {
+  const input = sampleInput();
+  input.races = input.races.map((r) => (r.id === "r-single"
+    ? { ...r, status: "completed", cancelled_at: "2026-12-04T14:20:30Z" } : r));
+  const { entries } = buildCalendarModel(input);
+  const single = entries.find((e) => e.id === "r-single");
+  const stage = entries.find((e) => e.id === "r-stage");
+  assert.equal(single.cancelled, true);
+  assert.equal(toCalendarWireEntry(single).cancelled, true);
+  assert.ok(!("cancelled" in toCalendarWireEntry(stage)));
+});

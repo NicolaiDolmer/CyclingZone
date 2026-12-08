@@ -276,6 +276,12 @@ test("kig skriver skønnet med holdets bedste aktive scout, og gentagelse står 
   assert.equal(sb.state[POTENTIAL_ESTIMATES_TABLE][0].computed_at, NOW);
 });
 
+test("#3854 A2: kigget bruger niveauet hos spejderen, der lavede det, ikke holdets bedste", async () => {
+  const sb = client(lookState());
+  await recordScoutLooks({ supabase: sb, teamId: "t1", riderIds: ["r1"], now: new Date(NOW), scoutTier: 2 });
+  assert.equal(sb.state[POTENTIAL_ESTIMATES_TABLE][0].knowledge_key, "s1t2");
+});
+
 test("kig på rytter uden talent_ceiling skriver intet", async () => {
   const state = lookState();
   state.riders[0].talent_ceiling = null;

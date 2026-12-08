@@ -40,6 +40,7 @@
  */
 
 import { fetchAllRows } from "./supabasePagination.js";
+import { markOwnerAlert } from "./ownerAlertRouting.js";
 import { fetchWatchdogResultSummaries, WATCHDOG_RESULT_MIGRATION } from "./stallWatchdogAggregates.ts";
 import { getRankingRefreshWorkState } from "./rankingRefreshWork.ts";
 import { LEGACY_HOLD_MS_7664, resolveRankingReadSource } from "./rankingRead7664.js";
@@ -508,7 +509,8 @@ export async function processStallWatchdog({
   // Discord: ét aggregeret embed til ops-kanalen (@mention tilføjes af sendWebhookFn)
   const url = getOpsWebhookFn ? await getOpsWebhookFn() : null;
   if (url && sendWebhookFn) {
-    await sendWebhookFn(url, {
+    // #9031: løb/resultater kører ikke = spillerne rammes, så denne pinger ejeren.
+    await sendWebhookFn(url, markOwnerAlert({
       embeds: [
         {
           title: `🚨 Stall-watchdog: ${newFindings.length} tavs(e) stall(s) opdaget`,
@@ -522,7 +524,7 @@ export async function processStallWatchdog({
           timestamp: now.toISOString(),
         },
       ],
-    });
+    }));
   }
 
   // Sentry: én capture pr. distinkt check-type (pæn gruppering pr. failure-mode)

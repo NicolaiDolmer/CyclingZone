@@ -23,13 +23,15 @@
     "contractBy": "Contract expires by season",
     "contractAny": "Any contract",
     "contractNone": "No contract",
-    "contractSeason": "Season {season}"
+    "contractSeason": "Season {season}",
+    "autoPriceRange": "Auto price CZ$ (min-max)"
   },
   "toggles": {
     "freeAgent": "Free agent",
     "u25": "U25",
     "u23": "U23",
-    "showAi": "Show AI teams"
+    "showAi": "Show AI teams",
+    "autoPriceOnly": "Has auto price"
   },
   "stats": {
     "section": "Stat filters",
@@ -61,6 +63,10 @@
     "valueDeviation": {
       "min": "Deviation ≥ {value}%",
       "max": "Deviation ≤ {value}%"
+    },
+    "autoPrice": {
+      "min": "Auto price ≥ {amount} CZ$",
+      "max": "Auto price ≤ {amount} CZ$"
     },
     "teamSelected": "Team selected",
     "statRange": "{label} {min}-{max}",

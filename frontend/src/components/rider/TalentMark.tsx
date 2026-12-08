@@ -18,6 +18,7 @@
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../../lib/supabase.ts";
+import { onViewerChange } from "../../lib/viewerChange.ts";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import { Tooltip } from "../ui";
 
@@ -45,7 +46,6 @@ const PAGE_SIZE = 1000;
 let state: StoreState = { status: "idle", byRider: new Map(), loadedAt: 0 };
 let generation = 0;
 let authWatched = false;
-let viewerId: string | null | undefined; // undefined = endnu ikke set
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
 const listeners = new Set<() => void>();
 
@@ -100,13 +100,9 @@ function startLoad() {
 function watchViewer() {
   if (authWatched || typeof window === "undefined") return;
   authWatched = true;
-  supabase.auth.onAuthStateChange((_event, session) => {
-    // Kun en ny viewer tæller: SIGNED_IN kommer også, når fanen får fokus igen, og
-    // mærkerne må ikke blinke væk af den grund.
-    const next = session?.user?.id ?? null;
-    const changed = viewerId !== undefined && next !== viewerId;
-    viewerId = next;
-    if (!changed) return;
+  onViewerChange(supabase.auth, () => {
+    // Kun en ny viewer tæller (lib/viewerChange.ts): SIGNED_IN kommer også, når
+    // fanen får fokus igen, og mærkerne må ikke blinke væk af den grund.
     // Ny viewer: intet fra den forrige må stå, heller ikke mens det nye hentes.
     generation += 1;
     setState({ status: "idle", byRider: new Map(), loadedAt: 0 });
@@ -144,6 +140,11 @@ export function useTalentMark(riderId: string | null | undefined): TalentMarkRow
   const snap = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   if (!riderId) return null;
   return snap.byRider.get(riderId) ?? null;
+}
+
+/** #9181: er mærkerne hentet mindst én gang? Starter hentningen, så en side kan vente på dem før visning. */
+export function useTalentMarksLoaded(): boolean {
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot).loadedAt > 0;
 }
 
 /** Kun til tests: nulstil det delte opslag. */
@@ -254,7 +255,7 @@ export function TalentMark({ mark, variant = "cell" }: TalentMarkProps) {
         // Rækker i tabeller er ofte klikbare: et tryk på mærket viser tooltippen
         // og må ikke åbne rytteren.
         onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
-        className="inline-flex items-center justify-center rounded-cz p-0.5 -m-0.5 focus-visible:outline-2 focus-visible:outline-cz-accent"
+        className="relative inline-flex items-center justify-center rounded-cz p-0.5 -my-0.5 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-2 focus-visible:outline-cz-accent"
       >
         <Icon size={16} />
       </button>

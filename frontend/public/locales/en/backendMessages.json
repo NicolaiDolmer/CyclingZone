@@ -385,22 +385,22 @@
     },
     "boardMandateOpened": {
       "title": "The board has called the annual meeting",
-      "message": "Your board has proposed next season's mandate. Take the time you need. You'll get a reminder before the board signs on its own.",
-      "messageWithChairman": "{chairman} has proposed your season {season} mandate. You have {days} days before the board signs on its own.",
-      "messageNoChairman": "Your board has proposed your season {season} mandate. You have {days} days before the board signs on its own."
+      "message": "Your board has proposed next season's board plan. Take the time you need. You'll get a reminder before the board signs on its own.",
+      "messageWithChairman": "{chairman} has proposed your season {season} board plan. You have {days} days before the board signs on its own.",
+      "messageNoChairman": "Your board has proposed your season {season} board plan. You have {days} days before the board signs on its own."
     },
     "boardMandateT3Reminder": {
-      "title": "The board is waiting for your annual mandate",
-      "message": "You have {daysLeft} days left to negotiate your annual mandate. If you don't act, the board will sign for you."
+      "title": "The board is waiting for your board plan",
+      "message": "You have {daysLeft} days left to negotiate your board plan. If you don't act, the board will sign for you."
     },
     "boardMandateT1Reminder": {
-      "title": "Last chance: sign your annual mandate",
+      "title": "Last chance: sign your board plan",
       "messageSingle": "The board signs on its own in {daysLeft} day. Open the annual meeting now.",
       "messageMulti": "The board signs on its own in {daysLeft} days. Open the annual meeting now."
     },
     "boardMandateAutoAccepted": {
-      "title": "The board signed your annual mandate for you",
-      "message": "You didn't sign your annual mandate in time. The board kept the proposed goals and signed on your behalf. You can still request changes once the season is running."
+      "title": "The board signed your board plan for you",
+      "message": "You didn't sign your board plan in time. The board kept the proposed goals and signed on your behalf. You can still request changes once the season is running."
     },
     "autoBidPlaced": {
       "title": "Autobid placed",
@@ -658,6 +658,10 @@
       "wonTitle": "You won the auction",
       "wonMessage": "{rider} is now on your team for {price} CZ$",
       "wonMessageDeferred": "{rider} is bought for {price} CZ$. He joins your team once his ongoing stage race is finished.",
+      "wonMessageJunior": "{rider} is now on your junior team for {price} CZ$",
+      "wonMessageU23": "{rider} is now on your U23 team for {price} CZ$",
+      "wonMessageDeferredJunior": "{rider} is bought for {price} CZ$. He joins your junior team once his ongoing stage race is finished.",
+      "wonMessageDeferredU23": "{rider} is bought for {price} CZ$. He joins your U23 team once his ongoing stage race is finished.",
       "wonYouthTitle": "You won the youth auction",
       "wonYouthSeniorMessage": "{rider} is now in your senior squad for {price} CZ$",
       "wonYouthAcademyMessage": "{rider} is now in your academy for {price} CZ$",
@@ -713,6 +717,14 @@
       "title": "Your team did not start",
       "message": "Your team did not start {race}: fewer than {min} fit riders at the start."
     },
+    "raceCancelledNoField": {
+      "title": "Race cancelled",
+      "message": "{race} was cancelled: no team was able to start. Your riders train as normal instead."
+    },
+    "raceCancelledMissedDate": {
+      "title": "Race cancelled",
+      "message": "{race} was cancelled: it could not be ridden on its date. Your riders train as normal instead."
+    },
     "autoBidStopped": {
       "title": "Your auto-bid has stopped",
       "message": "Your auto-bid on {riderName} stopped because of insufficient balance. Make sure you have funds in your account to bid again."
@@ -756,6 +768,13 @@
     "contractReleasedSummary": {
       "title": "Riders released: contracts expired",
       "message": "These riders became free agents after their contracts expired at the end of season {season}. Review your remaining contracts on My Team.\n{contractRiders}"
+    },
+    "communityIdea": {
+      "revisionTitle": "Review your revised idea",
+      "votingTitle": "Your idea is open for voting",
+      "plannedTitle": "A player idea is planned",
+      "liveTitle": "A player idea is live",
+      "archivedTitle": "Your idea was archived"
     }
   },
   "error": {
@@ -843,7 +862,24 @@
         "races": "{count, plural, one {# race result} other {# race results}}",
         "transfers": "{count, plural, one {# transfer offer} other {# transfer offers}}",
         "deadlines": "{count, plural, one {# deadline} other {# deadlines}}",
-        "academy": "{count, plural, one {# academy update} other {# academy updates}}"
+        "academy": "{count, plural, one {# academy update} other {# academy updates}}",
+        "watchlist": "{count, plural, one {# watchlist rider at auction} other {# watchlist riders at auction}}",
+        "board": "{count, plural, one {# board update} other {# board updates}}"
+      }
+    },
+    "test": {
+      "title": "Test from Cycling Zone",
+      "body": "Push works on this device."
+    },
+    "deadline": {
+      "more": "{count} more",
+      "contract_expiring": {
+        "title": "{count, plural, one {# contract expiring} other {# contracts expiring}}",
+        "body": "Contracts for {names} end soon."
+      },
+      "selection_warning": {
+        "title": "{count, plural, one {# race needs a squad} other {# races need a squad}}",
+        "body": "Pick your riders for {names}."
       }
     }
   }

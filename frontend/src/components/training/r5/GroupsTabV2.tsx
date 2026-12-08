@@ -12,6 +12,8 @@ import { useMemo, useRef, useState, type Dispatch, type ReactNode, type SetState
 import { useTranslation } from "react-i18next";
 import Button from "../../ui/Button.jsx";
 import EmptyState from "../../ui/EmptyState.jsx";
+import ErrorState from "../../ui/ErrorState.jsx";
+import { SkeletonLines } from "../../ui/Skeleton.jsx";
 import Modal from "../../ui/Modal.jsx";
 import Segmented from "../../ui/Segmented.jsx";
 import { Menu, MenuItem } from "../../ui/Menu.jsx";
@@ -29,6 +31,7 @@ import {
   type GroupLimitDraft, type GroupMenuAction, type R5Group, type R5Rider, type Subject,
 } from "./programR5Model.ts";
 import { MoveRiderDialog } from "./ProgramR5.tsx";
+import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
 
 type RawRider = { id: string; firstname?: string | null; lastname?: string | null; primary_type?: string | null };
 type ProgramsLike = {
@@ -209,6 +212,15 @@ export default function GroupsTabV2({
     </Button>
   );
 
+  if (groups.status === "loading") {
+    return <div role="status" aria-busy="true" className="rounded-cz border border-cz-border bg-cz-card p-5"><SkeletonLines lines={5} /></div>;
+  }
+  if (groups.status === "error") {
+    return (
+      <ErrorState title={tR5("programW1.groups.loadErrorTitle")} description={tR5("programR5.loadErrorBody")}
+        action={<Button variant="secondary" size="sm" onClick={() => groups.retry()}>{tR5("programR5.retry")}</Button>} />
+    );
+  }
   if (!groups.enabled) {
     return (
       <EmptyState icon={<TeamIcon size={26} aria-hidden="true" />} title={tR5("programW1.groups.offTitle")}
@@ -382,7 +394,7 @@ function GroupMenuV2({
         <MoreIcon size={14} aria-hidden="true" />
       </button>
       {open && (
-        <div className="absolute end-0 z-dropdown mt-1 min-w-[168px]">
+        <AnchoredPanel className="absolute end-0 z-dropdown mt-1 min-w-[168px]">
           <Menu aria-label={label}>
             {actions.map((action) => (
               <MenuItem key={action} danger={action === "delete"} className={touch ? "min-h-11" : ""}
@@ -391,7 +403,7 @@ function GroupMenuV2({
               </MenuItem>
             ))}
           </Menu>
-        </div>
+        </AnchoredPanel>
       )}
     </div>
   );

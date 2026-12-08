@@ -127,6 +127,7 @@
     "luxuryHelperPlan": "Geen opgeslagen plan. Als luxeknecht rijdt hij het voorstel.",
     "luxuryHelperPlanLocked": "Geen opgeslagen plan. Als luxeknecht reed hij het voorstel.",
     "noFit": "Dit plan past niet meer bij zijn rol. Kies een nieuw.",
+    "rideInCaptainWarning": "Hij laat het lopen in de finale en kan tijd verliezen in het klassement.",
     "colPlan": "Plan voor etappe {number}",
     "colPlanRaceDay": "Plan voor de koers",
     "change": "Wijzigen",
@@ -1161,6 +1162,7 @@
       "selection_withdrawn_locked": "Je hebt je ploeg teruggetrokken. Het deelnemersveld is gesloten na de eerste etappe.",
       "selection_withdrawn": "Je hebt je uit deze koers teruggetrokken, dus er kan geen opstelling voor worden opgeslagen.",
       "selection_train_now_locked": "Renners die vandaag hebben getraind, kunnen niet aan de koers van vandaag worden toegevoegd of eruit worden gehaald.",
+      "selection_rider_date_settled": "Renners die op de datum van deze koers al hebben getraind, kunnen niet aan de koers worden toegevoegd.",
       "selection_youth_squad_train_only": "Deze selectie staat op Alleen trainen. Zet hem op de selectiepagina op Aan koersen deelnemen om hem in te schrijven.",
       "selection_duplicate_race": "Opslaan is niet gelukt: dezelfde koers zat er twee keer in. Probeer het opnieuw.",
       "selection_bulk_too_large": "Je kunt maximaal {max} gewijzigde koersen tegelijk opslaan. Sla er nu een aantal op, en daarna de rest.",
@@ -1649,6 +1651,10 @@
       "nextStage": "Volgende etappe"
     },
     "backToLibrary": "Koersbibliotheek",
+    "cancelledTitle": "Koers geannuleerd",
+    "cancelledBody": "Geen enkel team kon starten, dus de koers is niet verreden. Geen uitslag, punten of prijzengeld. Renners die zouden koersen, trainden in plaats daarvan gewoon.",
+    "cancelledBodyMissedDate": "De koers kon niet op zijn datum worden verreden en is daarom geannuleerd. Geen uitslag, punten of prijzengeld. Renners die zouden koersen, trainden in plaats daarvan gewoon.",
+    "cancelledStatus": "Geannuleerd",
     "back": "Terug",
     "raceDnaLabel": "Deze koers:",
     "terrainDna": {

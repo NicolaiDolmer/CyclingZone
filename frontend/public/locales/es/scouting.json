@@ -14,7 +14,11 @@
     "ratingLabel": "Valoración",
     "capacityLabel": "{capacity, plural, one {1 trabajo a la vez} other {# trabajos a la vez}}",
     "capacityHintLocked": "Un segundo trabajo a la vez requiere un jefe de ojeadores con una valoración global de unos 80. Construir la Red de ojeo por sí solo no lo concede.",
-    "viewProfile": "Ver perfil"
+    "viewProfile": "Ver perfil",
+    "hireLink": "Contratar un ojeador",
+    "eyebrowMany": "Tus ojeadores",
+    "scoutLoad": "{active} de {capacity} en curso",
+    "capacityHintPerStaff": "Cada ojeador hace sus propios trabajos: 1 a la vez, o 2 con una valoración de 80 o más. Los nuevos trabajos van a tu mejor ojeador con hueco libre."
   },
   "queue": {
     "title": "Trabajos activos",
@@ -30,7 +34,8 @@
     "targetReportCountdown": "Informe en {minutes, plural, one {1 min} other {# min}}",
     "readyAtTitle": "Informe listo a las {time}, hora danesa",
     "loadingRider": "Cargando ciclista…",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "byScout": "Ojeador: {name}"
   },
   "mission": {
     "form": {
@@ -52,8 +57,13 @@
       "scopeLabel": "Alcance",
       "countryLabel": "País",
       "typeLabel": "Tipo de ciclista",
-      "submit": "Iniciar misión",
-      "costNote": "Tu ojeador te informa unas {hours} horas después de enviarlo, y esta misión cuesta {cost, number} en gastos de viaje de tu presupuesto. No hay reembolso si se cancela."
+      "submit": "Enviar ojeador",
+      "busy": "Tu ojeador está ocupado. El botón se desbloquea cuando un trabajo informa.",
+      "busyDue": "Hay un informe listo. Actualiza la página para liberar a tu ojeador.",
+      "busyToday": "Tu ojeador está ocupado. Libre de nuevo hoy hacia las {time}.",
+      "busyTomorrow": "Tu ojeador está ocupado. Libre de nuevo mañana hacia las {time}.",
+      "busyOn": "Tu ojeador está ocupado. Libre de nuevo el {date} hacia las {time}.",
+      "costNote": "Tu ojeador te informa unas {hours} horas después de enviarlo, y esta misión cuesta {cost, number} CZ$ en gastos de viaje de tu presupuesto. No hay reembolso si se cancela."
     },
     "scope": {
       "u23": "Ciclistas sub-23",
@@ -106,5 +116,99 @@
     "chartLabel": "Estimación {value}",
     "chartCaption": "Valoración registrada y después la curva hacia la estimación",
     "chartLegend": "Curva hacia la estimación"
+  },
+  "tabs": {
+    "label": "Vistas de ojeo",
+    "jobs": "Tareas",
+    "reports": "Informes ({count})"
+  },
+  "reports": {
+    "title": "Todos los informes de ojeo",
+    "emptyTitle": "Envía a tu ojeador a una misión",
+    "emptyBody": "Todos los corredores sobre los que informan tus ojeadores aparecen aquí, tanto de misiones como de informes de corredores individuales.",
+    "headers": {
+      "rider": "Corredor",
+      "type": "Tipo",
+      "age": "Edad",
+      "team": "Equipo",
+      "potential": "Potencial",
+      "scouted": "Ojeado",
+      "source": "Origen",
+      "date": "Fecha"
+    },
+    "levelOf": "{level} de {max}",
+    "sourceMission": "Misión: {criteria}",
+    "sourceSingle": "Corredor individual",
+    "filterSource": "Origen",
+    "filterPool": "Corredores",
+    "source": {
+      "all": "Todos los orígenes",
+      "mission": "Misiones",
+      "single": "Corredores individuales"
+    },
+    "pool": {
+      "all": "Agentes libres y otros equipos",
+      "free_agent": "Agentes libres",
+      "team": "Otros equipos",
+      "own": "Tu equipo"
+    },
+    "count": "{count, plural, one {# corredor} other {# corredores}}",
+    "note": "Se omiten los corredores retirados o que no se pueden ver ahora.",
+    "emptyAction": "Iniciar una misión",
+    "search": "Buscar ciclista",
+    "emptyMissionsTitle": "Misiones sin ciclistas que mostrar",
+    "ageValue": "Edad {age}"
+  },
+  "v2": {
+    "startMission": "Iniciar misión",
+    "summary": "{scouts, plural, one {1 ojeador} other {# ojeadores}} · {running, plural, one {1 tarea en curso} other {# tareas en curso}}",
+    "summaryQueue": "{queued} en cola ({queued} de {max})",
+    "hire": "Contratar un ojeador",
+    "jobs": {
+      "title": "Tareas",
+      "headers": {
+        "job": "Tarea",
+        "kind": "Tipo",
+        "scout": "Ojeador",
+        "status": "Estado",
+        "cost": "Coste",
+        "action": "Acción"
+      },
+      "kindMission": "Misión",
+      "kindTarget": "Un solo ciclista",
+      "nextFreeScout": "Próximo ojeador libre",
+      "waitingFunds": "Esperando dinero",
+      "startsAround": "Empieza hacia las {time} hoy",
+      "startsWhenFree": "Empieza cuando haya un ojeador libre",
+      "reportToday": "Informe hoy {time}",
+      "reportTomorrow": "Informe mañana {time}",
+      "reportOn": "Informe {date} {time}",
+      "reportIn": "Informe en {minutes, plural, one {1 min} other {# min}}",
+      "reportDue": "Informe listo",
+      "cancel": "Cancelar",
+      "remove": "Quitar",
+      "cost": "{cost, number} CZ$",
+      "empty": "Aún no hay tareas. Inicia una misión para enviar a un ojeador.",
+      "note": "Cuando un ojeador queda libre, toma la siguiente tarea que puedes pagar. Los gastos de viaje se pagan al empezar una tarea. Hasta {max} tareas en la cola.",
+      "shortIn": "{minutes, plural, one {1 min} other {# min}}",
+      "shortToday": "Hoy {time}",
+      "shortTomorrow": "Mañana {time}",
+      "shortQueued": "En espera",
+      "inQueue": "en cola"
+    },
+    "sheet": {
+      "title": "Iniciar una misión",
+      "busyQueue": "Todos los ojeadores están ocupados. La tarea empieza cuando uno quede libre, hacia las {time}. {cost, number} CZ$ al empezar.",
+      "busyQueueNoTime": "Todos los ojeadores están ocupados. La tarea empieza cuando uno quede libre. {cost, number} CZ$ al empezar.",
+      "busyNoQueue": "Todos los ojeadores están ocupados. Podrás iniciar una misión cuando uno quede libre.",
+      "queueFull": "La cola está llena ({max} de {max}). Quita una tarea o espera a que empiece una.",
+      "free": "Hay un ojeador libre. La misión empieza ahora y cuesta {cost, number} CZ$.",
+      "addToQueue": "Añadir a la cola",
+      "start": "Iniciar misión",
+      "notNow": "Ahora no",
+      "close": "Cerrar",
+      "timing": "El informe llega unas {hours} horas después de que empiece la misión. Sin reembolso si se cancela."
+    },
+    "subtitle": "Las tareas de tus ojeadores y todos los informes que han hecho."
   }
 }

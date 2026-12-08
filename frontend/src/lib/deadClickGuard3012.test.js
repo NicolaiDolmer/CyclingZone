@@ -128,10 +128,10 @@ test("StandingsPage compare-knappen bruger useBlockedAction + BlockedNote", () =
 
 test("TransfersPage OwnListingActions + MarketOfferForm bruger useBlockedAction", () => {
   const src = read("../pages/TransfersPage.jsx");
-  const ownListing = body(src, "function OwnListingActions(", "function MarketStatBar(", "TransfersPage.OwnListingActions");
+  const ownListing = body(src, "function OwnListingActions(", "function MarketOfferForm(", "TransfersPage.OwnListingActions");
   assert.match(ownListing, /const priceBlock = useBlockedAction\(/);
   assert.match(ownListing, /<BlockedNote/);
-  const offerForm = body(src, "function MarketOfferForm(", "function MarketRow(", "TransfersPage.MarketOfferForm");
+  const offerForm = body(src, "function MarketOfferForm(", "function MarketListingSheet(", "TransfersPage.MarketOfferForm");
   assert.match(offerForm, /const offerBlock = useBlockedAction\(/);
   assert.match(offerForm, /<BlockedNote/);
 });

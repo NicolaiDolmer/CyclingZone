@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import PageHeader from "../ui/PageHeader";
-import SortableTh from "../ui/SortableTh";
+import { SortIndicator } from "../ui/SortableTh";
+import { FullTableToggle } from "../ui/MobileTableChips";
+import { TABLE, WRAP } from "../ui/dataTableStyles";
 import { Tab, TabList, Tabs } from "../ui/Tabs";
 import { metrics, readPublicRows, sortRows } from "./publicRows";
 import type { Contribution, Metric, Period } from "./publicRows";
@@ -10,6 +12,8 @@ type Result = { status: "loading" | "error" } | { status: "ready"; rows: Contrib
 
 function PeriodList({ period }: { period: Period }) {
   const { t } = useTranslation("roadmap", { keyPrefix: "contributions" });
+  const { t: common } = useTranslation("common");
+  const [fullTable, setFullTable] = useState(false);
   const [result, setResult] = useState<Result>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [column, setColumn] = useState<Metric>("rated");
@@ -35,10 +39,9 @@ function PeriodList({ period }: { period: Period }) {
     return () => controller.abort();
   }, [period, attempt]);
 
-  function selectColumn(key: string) {
-    if (!metrics.includes(key as Metric)) return;
+  function selectColumn(key: Metric) {
     setAscending(key === column ? !ascending : false);
-    setColumn(key as Metric);
+    setColumn(key);
   }
   if (result.status === "loading")
     return (
@@ -64,96 +67,65 @@ function PeriodList({ period }: { period: Period }) {
     );
   if (result.status !== "ready" || !result.rows.length) return <p className="py-5">{t("empty")}</p>;
   const rows = sortRows(result.rows, column, ascending);
+  const rowKeys = new Map(result.rows.map((row, index) => [row, index]));
+  const metricCell = (key: Metric) => !fullTable && key === "authored" ? "max-sm:hidden" : "";
+
   return (
-    <>
-      <div className="my-3 flex items-center gap-2 md:hidden">
-        <label htmlFor="contribution-sort" className="text-sm text-cz-2">
-          {t("sort")}
-        </label>
-        <select
-          id="contribution-sort"
-          value={column}
-          className="min-h-11 min-w-0 flex-1 rounded-cz border border-cz-border bg-cz-card px-2 text-sm"
-          onChange={(e) => {
-            setColumn(e.target.value as Metric);
-            setAscending(false);
-          }}
-        >
-          {metrics.map((key) => (
-            <option key={key} value={key}>
-              {t(key)}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className="min-h-11 min-w-11 rounded-cz border border-cz-border px-2 text-sm"
-          onClick={() => setAscending((value) => !value)}
-        >
-          {t(ascending ? "lowest" : "highest")}
-        </button>
+    <div className={WRAP}>
+      <div className="border-b border-cz-border px-2 pt-2 sm:hidden [&_button]:min-h-11">
+        <FullTableToggle fullTable={fullTable} onToggle={() => {
+          if (fullTable && column === "authored") selectColumn("rated");
+          setFullTable(!fullTable);
+        }} />
       </div>
-      <ol
-        className="divide-y divide-cz-border rounded-cz border border-cz-border bg-cz-card md:hidden"
-        aria-label={t("title")}
-      >
-        {rows.map((row) => (
-          <li key={row.handle} className="p-3">
-            <strong className="break-words font-data text-base">{row.handle}</strong>
-            <dl className="mt-1 grid grid-cols-2 gap-x-5 gap-y-1">
-              {metrics.map((key) => (
-                <div key={key} className="flex items-baseline justify-between gap-1">
-                  <dt className="text-xs text-cz-2">{t(key)}</dt>
-                  <dd className="font-data text-sm font-semibold tabular-nums">{row[key]}</dd>
-                </div>
-              ))}
-            </dl>
-          </li>
-        ))}
-      </ol>
-      <div className="mt-3 hidden rounded-cz border border-cz-border bg-cz-card md:block">
-        <table className="w-full table-fixed text-sm" aria-label={t("title")}>
-          <thead>
-            <tr className="border-b border-cz-border">
-              <th scope="col" className="w-[30%] px-4 text-start font-semibold">
-                {t("manager")}
-              </th>
-              {metrics.map((key) => (
-                <SortableTh
-                  key={key}
-                  sortKey={key}
-                  sort={column}
-                  sortDir={ascending ? "asc" : "desc"}
-                  onSort={selectColumn}
-                  className="px-2 text-end [&_button]:min-h-11 [&_button]:min-w-11"
+      <table className={`${TABLE} table-fixed text-sm`} data-sortable aria-label={t("title")}>
+        <thead className="sticky top-0 z-table-head bg-cz-card">
+          <tr className="border-b border-cz-border">
+            <th scope="col" className="w-[30%] border-e border-cz-border px-2 text-start text-2xs font-medium text-cz-2 sm:px-4">
+              {t("manager")}
+            </th>
+            {metrics.map((key) => (
+              <th
+                key={key}
+                scope="col"
+                aria-sort={column === key ? (ascending ? "ascending" : "descending") : undefined}
+                className={`p-0 text-2xs font-medium ${metricCell(key)}`}
+              >
+                <button
+                  type="button"
+                  aria-description={common("table.sortable")}
+                  onClick={() => selectColumn(key)}
+                  className={`min-h-11 w-full px-1 py-2 text-end [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cz-accent-t sm:px-4 ${column === key ? "text-cz-accent-t" : "text-cz-2"}`}
                 >
                   {t(key)}
-                </SortableTh>
+                  <SortIndicator active={column === key} dir={ascending ? "asc" : "desc"} />
+                </button>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-cz-border">
+          {rows.map((row) => (
+            <tr key={rowKeys.get(row)}>
+              <th scope="row" className="border-e border-cz-border px-2 py-[13px] text-start font-medium [overflow-wrap:anywhere] sm:px-4">
+                {row.handle}
+              </th>
+              {metrics.map((key) => (
+                <td key={key} className={`px-1 text-end font-data tabular-nums [overflow-wrap:anywhere] sm:px-4 ${metricCell(key)}`}>
+                  {row[key]}
+                </td>
               ))}
             </tr>
-          </thead>
-          <tbody className="divide-y divide-cz-border">
-            {rows.map((row) => (
-              <tr key={row.handle}>
-                <th scope="row" className="break-words px-4 py-3 text-start font-medium">
-                  {row.handle}
-                </th>
-                {metrics.map((key) => (
-                  <td key={key} className="px-2 text-end font-data tabular-nums">
-                    {row[key]}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 export default function ContributionLeaderboard() {
   const { t } = useTranslation("roadmap", { keyPrefix: "contributions" });
+  const tabId = useId();
   const [period, setPeriod] = useState<Period>("season");
   return (
     <section className="mx-auto max-w-[1600px] pb-16 text-cz-1">
@@ -161,12 +133,12 @@ export default function ContributionLeaderboard() {
       <Tabs value={period} onChange={setPeriod}>
         <TabList label={t("period")}>
           {(["season", "all"] as const).map((key) => (
-            <Tab key={key} value={key} className="min-h-11">
+            <Tab key={key} id={`${tabId}-${key}`} value={key} className="min-h-11">
               {t(key)}
             </Tab>
           ))}
         </TabList>
-        <div role="tabpanel" aria-label={t(period)}>
+        <div role="tabpanel" aria-labelledby={`${tabId}-${period}`} className="mt-3">
           <PeriodList key={period} period={period} />
         </div>
       </Tabs>

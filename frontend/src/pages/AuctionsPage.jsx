@@ -3,20 +3,19 @@ import { useTranslation } from "react-i18next";
 import { useAuctionData, useAuctionEvents } from "../data/auctionData.ts";
 
 
-import { NavLink, useSearchParams } from "react-router";
-import RiderLink from "../components/RiderLink";
-import MessageManagerButton from "../components/messages/MessageManagerButton.jsx"; // #3200
-import RiderFilters from "../components/RiderFilters";
+import { Link, NavLink, useSearchParams } from "react-router";
+import RiderFilters, { DEFAULT_FILTERS } from "../components/RiderFilters";
 import { useClientRiderFilters } from "../lib/useRiderFilters";
 import { ABILITY_STATS } from "../lib/abilities";
-import { statStyle } from "../lib/statColor";
 import { ConfettiModal } from "../components/ConfettiModal";
 import { RacePriceModal } from "../components/RacePriceModal";
 import NationCell from "../components/rider/NationCell";
 import RiderBadges from "../components/rider/RiderBadges";
-import RiderTypeBadge from "../components/rider/RiderTypeBadge";
-import ScoutablePotentiale from "../components/rider/ScoutablePotentiale";
+import RiderNameCell from "../components/rider/RiderNameCell";
+import SavedFilters from "../components/filters/SavedFilters.tsx";
 import ValueDeltaBadge from "../components/rider/ValueDeltaBadge";
+import RiderTypeBadge from "../components/rider/RiderTypeBadge";
+import { riderReputationBandKey, riderReputationValue } from "../lib/riderReputationView.ts";
 import { useScouting } from "../lib/useScouting";
 import { scoutSortValue } from "../lib/scouting";
 import OnboardingTour from "../components/OnboardingTour";
@@ -27,12 +26,11 @@ import OverbidToast from "../components/OverbidToast";
 import CountdownRing from "../components/CountdownRing";
 import WatchlistStar from "../components/WatchlistStar";
 import { BidConfirmModal } from "../components/BidConfirmModal";
-import StatsToggle from "../components/StatsToggle";
 import useStatsToggle from "../lib/useStatsToggle";
 import { logEvent } from "../lib/logEvent";
-import { computeBidRoom } from "../lib/auctionBidRoom";
+import { computeBidRoom, holdsSeniorSeat } from "../lib/auctionBidRoom";
 
-import { BidRoomBlockNotice, BidDestinationHint } from "../components/AuctionBidRoomNotice";
+import { BidRoomBlockNotice } from "../components/AuctionBidRoomNotice";
 import {
   isOverbidEvent,
   shouldFlashPrice,
@@ -51,51 +49,33 @@ import {
 import { useAuctionBidding } from "../lib/useAuctionBidding";
 import { formatNumber } from "../lib/intl";
 import { resolveApiError } from "../lib/apiError";
-import { computeBidValueDelta, getRiderSalary, getRiderMarketValue } from "../lib/marketValues.js";
+import { computeBidValueDelta, getRiderSalary, getRiderMarketValue, formatCz } from "../lib/marketValues.js";
 import { refreshMarketBalance, useMarketBalance } from "../data/marketBalance.ts";
 import { parseAmountInput } from "../lib/amountInput.js";
 import { riderOverallRating } from "../lib/riderRating";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
-import BestRoleTag, { WithBestRole } from "../components/rider/BestRoleTag.jsx";
 import { ageBadgeKey, retirementRiskBadgeKey, ageForSeason } from "../lib/riderAge";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
-import SortTh from "../components/rider/RiderSortTh";
+import { SortIndicator, SORT_BUTTON } from "../components/ui/SortableTh.jsx";
+import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { cycleSortState } from "../lib/riderSort";
 import { useRiderReputation } from "../lib/useRiderReputation.ts";
-import { riderReputationBandKey, riderReputationValue } from "../lib/riderReputationView.ts";
 import {
-  AmountInput, Card, Button, TagIcon, EyeIcon, StarIcon, PageLoader,
+  AmountInput, Button, TagIcon, EyeIcon, StarIcon, PageLoader,
   PageHeader, Section, EmptyState, ErrorState, BlockedNote, XIcon,
-  Skeleton, Select, ArrowUpIcon, ArrowDownIcon, FilterBar, Tabs, TabList, Tab,
+  Skeleton, Select, ArrowUpIcon, ArrowDownIcon, Tabs, TabList, Tab,
+  DataTable, MoreIcon,
 } from "../components/ui";
 import { buttonClass } from "../components/ui/buttonStyles.js";
-// #2849 bølge 1: tabel-wrap-radius/border deles med cz-table-recipen (T2), men
-// selve tabellen konverteres IKKE til DataTable — se kommentar ved AuctionList.
-import { WRAP } from "../components/ui/dataTableStyles.js";
+import { labelClass } from "../components/ui/fieldStyles.js";
+import { TableSheet } from "../components/ui/TableTitleBar.tsx";
+import {
+  RatingPlate, PotentialCell, RatingPotentialStack, useAbilityColumns,
+  abilityColumnsControl, amount, SheetFact, TopAbilities,
+} from "../components/market/marketTableCells.tsx";
 
 
 
-function ReputationValue({ rider, enabled, t, inline = false }) {
-  const value = riderReputationValue(rider, enabled);
-  const bandKey = riderReputationBandKey(rider, enabled);
-  if (inline) {
-    if (value == null) return null;
-    return (
-      <span className="text-cz-3 text-xs font-mono" title={t(enabled ? "table.reputationTitle" : "table.popularityTitle")}>
-        {t(enabled ? "card.reputation" : "card.popularity")} {Math.round(value)}
-        {enabled && bandKey ? ` · ${t(bandKey)}` : ""}
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex flex-col items-end leading-tight">
-      <span>{value == null ? "—" : Math.round(value)}</span>
-      {enabled && bandKey && <span className="text-cz-3 text-3xs uppercase">{t(bandKey)}</span>}
-    </span>
-  );
-}
-
-// Live bud-feed: hvor længe et bud bliver liggende i feed/ticker-bufferen.
 // Tidligere 30s — udvidet til 15 min (#1510406001751363584) så manageren kan se
 // "de seneste bud" over en brugbar periode, ikke kun de sidste sekunder.
 const BID_FEED_WINDOW_MS = 15 * 60 * 1000;
@@ -105,14 +85,10 @@ const BID_FEED_WINDOW_MS = 15 * 60 * 1000;
 // (til visibleStats-filter + join-select), fulde navne via rider-oversættelsen.
 const STATS = ABILITY_STATS.map(s => s.key);
 
-// #2464: nøgle-evner er synlige som DEFAULT — en køber skal kunne vurdere en
-// rytter uden først at opdage stat-toggle'en (28 kiggede, 10 bød). De 5
-// disciplin-evner (klatring/punch/spurt/flad/enkeltstart) fylder præcis én
-// række på mobil-kortet; manageren kan stadig tilpasse via toggle'en.
-// Storage-key'et er bumpet (-v2): useStatsToggle persisterer valget ved første
-// besøg, så alle eksisterende managere har det gamle tomme default liggende i
-// localStorage — uden key-bump ville ingen af dem se den nye default.
-const AUCTION_DEFAULT_VISIBLE_STATS = ["climbing", "punch", "sprint", "flat", "time_trial"];
+// #9011 (ejer 4/12, Skills A): alle 15 evner vises som standard og ruller inde
+// i rammen, som i rytterdatabasen. Storage-key'et er bumpet (-v3), fordi
+// useStatsToggle husker valget: uden bump ville alle beholde de fem fra #2464.
+const AUCTION_DEFAULT_VISIBLE_STATS = STATS;
 
 // #1777: aktiv fane lever i URL'en (?tab=) så browser-back fra en rytter-profil
 // lander tilbage på den fane manageren stod på — ikke altid "Min situation".
@@ -146,66 +122,9 @@ function getAuctionsTourSteps(t) {
 // #1755: SortTh er nu delt (components/rider/RiderSortTh) — fælles sort-adfærd
 // + retnings-ikon på tværs af alle rytter-oversigter (auktion inkl.).
 
-// ── Countdown timer ───────────────────────────────────────────────────────────
-function Countdown({ end, status }) {
-  const { t, i18n } = useTranslation("auctions");
-  const [text, setText] = useState("");
-  const [urgent, setUrgent] = useState(false);
-  // #2577: sidste 10s vises som countdown-ring i stedet for tekst.
-  const [msLeft, setMsLeft] = useState(null);
-
-  // Absolute end time in user's local timezone with explicit TZ label (e.g. "21:00 CEST")
-  const endLabel = useMemo(() => {
-    if (!end || status === "completed") return null;
-    return new Date(end).toLocaleTimeString(i18n.language || "en", {
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZoneName: "short",
-    });
-  }, [end, status, i18n.language]);
-
-  // #8290: layout effect, so a new end (a realtime extension) reaches text and ring in the same
-  // commit as the new price. A passive effect painted the stale ring first and fixed it a pass later.
-  useLayoutEffect(() => {
-    if (status === "completed") { setText(t("timer.completed")); return; }
-    function update() {
-      const diff = new Date(end) - new Date();
-      setMsLeft(diff);
-      if (diff <= 0) { setText(t("timer.expired")); return; }
-      const h = Math.floor(diff / 3600000);
-      const m = Math.floor((diff % 3600000) / 60000);
-      const s = Math.floor((diff % 60000) / 1000);
-      setUrgent(diff < 600000);
-      setText(
-        h > 0 ? t("timer.hoursMinutes", { h, m })
-        : m > 0 ? t("timer.minutesSeconds", { m, s })
-        : t("timer.seconds", { s })
-      );
-    }
-    update();
-    const tick = setInterval(update, 1000);
-    return () => clearInterval(tick);
-  }, [end, status, t]);
-
-  const showRing = status !== "completed" && msLeft != null && msLeft > 0 && msLeft <= 10000;
-  return (
-    <span className="inline-flex flex-col items-center gap-0.5">
-      {showRing ? (
-        <CountdownRing closesAt={end} />
-      ) : (
-        <span className={`font-mono text-xs ${urgent ? "text-cz-danger animate-pulse" : "text-cz-2"}`}>
-          {text}
-        </span>
-      )}
-      {endLabel && (
-        <span className="text-3xs text-cz-3 leading-none">{endLabel}</span>
-      )}
-    </span>
-  );
-}
 
 // ── Auction table row ─────────────────────────────────────────────────────────
-// #3066: BidRoomBlockNotice/BidDestinationHint flyttet til delt komponent
+// #3066: BidRoomBlockNotice flyttet til delt komponent
 // (components/AuctionBidRoomNotice.jsx) så rytterprofilens bud-panel kan bruge
 // nøjagtig samme forklaring — se filens header for hvorfor.
 
@@ -225,250 +144,198 @@ function AuctionLeaderLine({ auction, t, className = "" }) {
   );
 }
 
-function AuctionRow({ auction, myTeamId, myBalance, reservedBalance, seniorCount, academySquadCounts, watchlist, onToggleWatchlist, onBid, onSetProxy, onRemoveProxy, requestBidConfirm, isFirst, isFlashing, isRecommended, visibleStats, scouting, seasonYear, reputationOn, onHide = null }) {
-  const { t } = useTranslation(["auctions", "common"]);
-  const r = auction.rider;
-  const isMyRider = r?.team_id === myTeamId;
-  const isSeller  = isManagerSeller(auction, myTeamId);
-  const imWinning = getAuctionLeaderId(auction) === myTeamId;
-  // #vk-auction-signals: vedvarende overbudt-markering — erstatter den rene
-  // 4s-toast (OverbidToast) med en blivende rad-tilstand, så manageren stadig
-  // kan se det efter toasten er væk uden at skulle huske det selv.
-  const isOverbid = isOverbidForMe(auction, myTeamId);
-  const canBid    = !isMyRider && auction.status !== "completed";
-  // #2701 bud-gate: ung rytter egnet til både senior og akademi. Et forsvars-bud
-  // (imWinning) blokeres aldrig — du fører allerede.
-  const bidRoom   = computeBidRoom({ isYouth: auction.is_youth, seniorCount, academySquadCounts, birthdate: r?.birthdate, seasonYear });
-  const roomBlocked = canBid && !imWinning && bidRoom.blocked;
-  const onWatchlist = r?.id ? watchlist?.has(r.id) : false;
-  const visibleStatsArr = STATS.filter(k => visibleStats?.has(k));
-  const riderName = r ? `${r.firstname} ${r.lastname}` : t("auctions:fallback.rider");
+// ── #9011: auktionstabellens dele ─────────────────────────────────────────────
+// Ejer 4/12 (wireframe 02c): Auktioner er rytterdatabasens TASTE-tabel
+// (DataTable). Computer: en fast blok i højre kant med Højeste bud + status,
+// Tid og Byd, mens rytterens tal ruller under den. Telefon: Bud · tid i én
+// kolonne og ··· der åbner et bundark med hele budgivningen (én gold-knap: Byd).
+// Kortvisningen (AuctionCard), de tre "Mine auktioner"-sektioner og den
+// håndbyggede tabel er erstattet af denne ene tabel; sektionerne er nu
+// række-toner (grøn: du fører, rød: overbudt).
 
-  const {
-    minBid, myProxy,
-    bidAmount, setBidAmount, bidStatus, errorText, warningText,
-    proxyExpanded, setProxyExpanded, proxyInput, setProxyInput,
-    proxyStatus, proxyErrorText, bidBlock, proxyBlock,
-    handleBid, handleSaveProxy, handleRemoveProxy,
-  } = useAuctionBidding({
-    auction, myBalance, reservedBalance, myTeamId, onBid, onSetProxy, onRemoveProxy, requestBidConfirm, riderName, t,
+// Ejer 4/12 (afv-06): den faste blok skal være smal nok til, at Værdi står
+// helt fremme ved 1440 px. Førerens navn afkortes (fuldt navn i tooltip).
+const BID_GRID = "grid grid-cols-[9rem_4rem_auto] items-center gap-x-2";
+
+function auctionState(auction, ctx) {
+  const r = auction.rider;
+  const isMyRider = r?.team_id === ctx.myTeamId;
+  const isSeller = isManagerSeller(auction, ctx.myTeamId);
+  const imWinning = getAuctionLeaderId(auction) === ctx.myTeamId;
+  const isOverbid = isOverbidForMe(auction, ctx.myTeamId);
+  const canBid = !isMyRider && auction.status !== "completed";
+  // #9158: dine førende senior-bud tæller med i senior-pladserne, og et bud du
+  // allerede fører, beholder sin plads (samme logik som main #9169).
+  const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount: ctx.seniorCount, seniorLeads: ctx.seniorLeads ?? 0, leadsThis: imWinning && holdsSeniorSeat(auction), heldSquad: imWinning ? auction.reservation_squad : null, academySquadCounts: ctx.academySquadCounts, birthdate: r?.birthdate, seasonYear: ctx.seasonYear });
+  const roomBlocked = canBid && !imWinning && bidRoom.blocked;
+  return { r, isMyRider, isSeller, imWinning, isOverbid, canBid, bidRoom, roomBlocked };
+}
+
+function useRowBidding(auction, ctx, t) {
+  const r = auction.rider;
+  const { seasonYear } = ctx;
+  const riderName = r ? `${r.firstname} ${r.lastname}` : t("auctions:fallback.rider");
+  const bidding = useAuctionBidding({
+    auction, myBalance: ctx.myBalance, reservedBalance: ctx.reservedBalance, myTeamId: ctx.myTeamId,
+    onBid: ctx.handleBid, onSetProxy: ctx.handleSetProxy, onRemoveProxy: ctx.handleRemoveProxy,
+    requestBidConfirm: ctx.requestBidConfirm, riderName, t,
     // #2700: pensions-advarsel i bud-bekræftelsen — se useAuctionBidding.js.
     birthdate: r?.birthdate, seasonYear,
   });
+  return { ...bidding, riderName };
+}
 
-  // #3071: sæson-år (fra seasonYear-prop, useActiveSeasonYear i AuctionsPage), ikke wall-clock.
-  const age = ageForSeason(r?.birthdate, seasonYear);
-  // #2464: ét-blik-vurdering — OVR (spillets kanoniske 1-99-rating, #2000) og
-  // delta mellem aktuelt bud og estimeret markedsværdi.
-  const ovr = riderOverallRating(r);
-  const valueDelta = auction.current_bidder_id ? computeBidValueDelta(auction.current_price, r) : null;
+// Kompakt nedtælling (wireframe 02c punkt 3): rød under 1 time, gul under 2.
+// Sidste 10 sekunder: ringen (#2577).
+// Sluttidspunkt i brugerens tidszone med zone-mærke (fx "21:00 CET"), som før.
+function endTimeLabel(end, lang) {
+  if (!end) return null;
+  return new Date(end).toLocaleTimeString(lang || "en", { hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+}
 
+function TimeLeft({ end, status }) {
+  const { t, i18n } = useTranslation("auctions");
+  const [msLeft, setMsLeft] = useState(/** @type {number | null} */ (null));
+  // #8290: layout effect, så en forlænget slut-tid når tallet i samme commit som prisen.
+  useLayoutEffect(() => {
+    if (status === "completed" || !end) return undefined;
+    const update = () => setMsLeft(new Date(end).getTime() - Date.now());
+    update();
+    const tick = setInterval(update, 1000);
+    return () => clearInterval(tick);
+  }, [end, status]);
+  if (status === "completed") return <span className="text-xs text-cz-3">{t("timer.completed")}</span>;
+  if (msLeft == null) return null;
+  if (msLeft <= 0) return <span className="text-xs text-cz-3">{t("timer.expired")}</span>;
+  if (msLeft <= 10000) return <CountdownRing closesAt={end} />;
+  const totalH = Math.floor(msLeft / 3600000);
+  const d = Math.floor(totalH / 24);
+  const m = Math.floor((msLeft % 3600000) / 60000);
+  const s = Math.floor((msLeft % 60000) / 1000);
+  const text = d > 0 ? t("timer.daysHours", { d, h: totalH % 24 })
+    : totalH > 0 ? t("timer.hoursMinutes", { h: totalH, m })
+    : m > 0 ? t("timer.minutesSeconds", { m, s })
+    : t("timer.seconds", { s });
+  const tone = msLeft < 3600000 ? "text-cz-danger" : msLeft < 7200000 ? "text-cz-warning" : "text-cz-2";
+  return <span className={`whitespace-nowrap font-data text-xs tabular-nums ${tone}`} title={endTimeLabel(end, i18n.language) ?? undefined}>{text}</span>;
+}
+
+// Status under højeste bud i arket: Du fører (grøn), Overbudt (rød), ellers føreren.
+function AuctionStatusLine({ auction, myTeamId, t, className = "" }) {
+  if (getAuctionLeaderId(auction) === myTeamId) {
+    return <span className={`block text-3xs leading-tight text-cz-success ${className}`}>{t("auctions:status.leading")}</span>;
+  }
+  if (isOverbidForMe(auction, myTeamId)) {
+    // Som før #9011: dit eget højeste bud står ved "Overbudt".
+    const mine = Number(auction.myHighestBid);
+    return (
+      <span className={`block text-3xs leading-tight text-cz-danger ${className}`}>
+        {mine > 0 ? t("auctions:badge.outbid", { amount: formatNumber(mine) }) : t("auctions:status.outbid")}
+      </span>
+    );
+  }
+  return <AuctionLeaderLine auction={auction} t={t} className={className} />;
+}
+
+// afv-01: ét kort mærke ved buddet: Du fører / Overbudt, ellers førerens
+// navn eller "Ingen bud endnu". #3099: føreren må aldrig kun stå i en tooltip.
+// `mineOnly`: telefonens række viser kun din egen status (føreren står i arket).
+function BidStatusTag({ auction, myTeamId, t, className = "", mineOnly = false }) {
+  const leading = getAuctionLeaderId(auction) === myTeamId;
+  const outbid = !leading && isOverbidForMe(auction, myTeamId);
+  if (!leading && !outbid) {
+    if (mineOnly) return null;
+    const name = getAuctionLeaderName(auction);
+    if (!name && auction.current_bidder_id) return null;
+    return <span title={name ?? t("auctions:leader.none")} className={`min-w-0 truncate text-3xs text-cz-3 ${name ? "max-w-[4.5rem]" : ""} ${className}`}>{name ?? t("auctions:leader.none")}</span>;
+  }
   return (
-    <tr data-auction-row={auction.id} className={`group border-b border-cz-border hover:bg-cz-subtle transition-colors
-      ${imWinning ? "bg-cz-accent/8" : isOverbid ? "bg-cz-warning/5" : isRecommended ? "bg-cz-accent/5 outline-solid outline-1 -outline-offset-1 outline-cz-accent/40" : ""}`}>
+    <span className={`text-3xs font-semibold uppercase tracking-[.04em] ${leading ? "text-cz-success" : "text-cz-danger"} ${className}`}>
+      {leading ? t("auctions:status.leading") : t("auctions:status.outbid")}
+    </span>
+  );
+}
 
-      {/* Rytter — sticky left. #228: rent navn, hverken land eller alders-/
-          statusbadges blandes ind i navnecellen — begge har nu egen kolonne. */}
-      {/* #2849 bølge 1: rå box-shadow erstattet af 1px border-rule (border-r) —
-          .auction-rider-cell giver opak cellebund (index.css), så kolonner
-          bag den ikke skinner igennem ved horisontal scroll. */}
-      <td className={`auction-rider-cell px-3 py-1.5 min-w-[160px] sticky left-0 z-table-col border-r border-cz-border ${imWinning ? "auction-rider-cell-winning" : ""}`}>
-        <div className="flex items-center gap-2">
-          {r?.id && (
-            <WatchlistStar
-              active={onWatchlist}
-              onToggle={() => onToggleWatchlist(r.id)}
-            />
-          )}
-          <RiderLink id={r?.id}
-            className="text-cz-1 text-sm font-medium hover:text-cz-accent-t transition-colors text-left truncate max-w-[160px]">
-            {r?.firstname} {r?.lastname}
-          </RiderLink>
-          {/* #4262: skjul denne overbudte auktion fra "Mine auktioner". Ren
-              visning — buddet staar, auktionen loeber videre. */}
-          {onHide && (
-            <button
-              type="button"
-              onClick={() => onHide(auction.id)}
-              aria-label={t("auctions:overbidHidden.hideAria", { name: riderName })}
-              title={t("auctions:overbidHidden.hideTitle")}
-              className="ms-auto shrink-0 text-cz-3 transition-colors hover:text-cz-1"
-            >
-              <XIcon size={13} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </td>
+// afv-01: det der før stod under buddet (dit eget bud, afvigelse fra
+// vurderingen), samlet som tooltip. Føreren står synligt i mærket (#3099).
+function bidDetailTitle(auction, myTeamId, t) {
+  const parts = [];
+  if (getAuctionLeaderId(auction) !== myTeamId && isOverbidForMe(auction, myTeamId) && Number(auction.myHighestBid) > 0) {
+    parts.push(t("auctions:badge.outbid", { amount: formatNumber(Number(auction.myHighestBid)) }));
+  }
+  const delta = auction.current_bidder_id ? computeBidValueDelta(auction.current_price, auction.rider) : null;
+  if (delta) parts.push(t(`auctions:valueDelta.${delta.direction}`, { pct: delta.pct }));
+  return parts.join(" · ") || undefined;
+}
 
-      {/* Nation — #228: samme komponent/mønster som ryttersiden (NationCell). */}
-      <td className="px-2 py-1.5 hidden xl:table-cell">
-        <NationCell code={r?.nationality_code} />
-      </td>
+// Auktionens egne mærker (ungdom, flash, forlænget, sælger) og alders-/
+// pensionsmærkerne står i egen Status-kolonne på computeren (ejer 4/12,
+// afv-02: navnecellen viser kun navnet).
+function AuctionBadges({ auction, ctx, isRecommended, t }) {
+  const { r, isSeller, isMyRider, imWinning } = auctionState(auction, ctx);
+  const words = [
+    isRecommended && !imWinning && t("auctions:badge.firstBidPick"),
+    isSeller && t("auctions:badge.seller"),
+    isMyRider && !isSeller && t("auctions:badge.mine"),
+    auction.status === "extended" && t("auctions:badge.extended"),
+    auction.is_flash && t("auctions:badge.flash"),
+    auction.is_youth && t("auctions:badge.youth"),
+  ].filter(Boolean);
+  const riderBadges = [ageBadgeKey(r, ctx.seasonYear), retirementRiskBadgeKey(r, ctx.seasonYear)].filter(Boolean);
+  if (words.length === 0 && riderBadges.length === 0) return null;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {words.length > 0 && <span>{words.join(" · ")}</span>}
+      {riderBadges.length > 0 && <RiderBadges badges={riderBadges} />}
+    </span>
+  );
+}
 
-      {/* Status — #228: badge-kolonne som på de andre rytteroversigter. Alders-
-          badget (U23/U25) via delt RiderBadges (#1824: ageBadgeKey, ikke rå
-          is_u25). Auktions-specifikke badges (fører/sælger/min/forlænget/flash/
-          ungdom) er auktions-transient state uden ækvivalent i RiderBadges, så
-          de bor lokalt i samme kolonne. */}
-      <td className="px-3 py-1.5">
-        <div className="flex items-center gap-1 flex-wrap">
-          {isRecommended && !imWinning && (
-            <span className="text-3xs uppercase bg-cz-accent/15 text-cz-accent-t px-1.5 py-0.5 rounded-cz-pill whitespace-nowrap font-bold">
-              {t("auctions:badge.firstBidPick")}
-            </span>
-          )}
-          {imWinning && (
-            <span className="text-3xs uppercase bg-cz-accent/10 text-cz-accent-t px-1.5 py-0.5 rounded-cz-pill whitespace-nowrap">
-              {t("auctions:badge.winning")}
-            </span>
-          )}
-          {/* #vk-auction-signals: hairline, IKKE solid fyld — border-bærende chip
-              adskiller sig bevidst fra de andre solid-tonede badges herover, så
-              "du er overbudt" læses som en advarsel snarere end en statuslabel. */}
-          {isOverbid && (
-            <span className="text-3xs uppercase border border-cz-warning/40 bg-cz-warning-bg/50 text-cz-warning px-1.5 py-0.5 rounded-cz-pill whitespace-nowrap">
-              {t("auctions:badge.outbid", { amount: formatNumber(auction.myHighestBid) })}
-            </span>
-          )}
-          {isSeller && (
-            <span className="text-3xs uppercase bg-cz-info-bg text-cz-info px-1.5 py-0.5 rounded-cz-pill whitespace-nowrap">
-              {t("auctions:badge.seller")}
-            </span>
-          )}
-          {isMyRider && !isSeller && (
-            <span className="text-3xs uppercase bg-cz-info-bg text-cz-info px-1.5 py-0.5 rounded-cz-pill whitespace-nowrap">
-              {t("auctions:badge.mine")}
-            </span>
-          )}
-          {auction.status === "extended" && (
-            <span className="text-3xs uppercase bg-cz-warning-bg text-cz-warning px-1.5 py-0.5 rounded-cz-pill whitespace-nowrap">
-              {t("auctions:badge.extended")}
-            </span>
-          )}
-          {auction.is_flash && (
-            <span className="text-3xs uppercase bg-cz-danger-bg text-cz-danger px-1.5 py-0.5 rounded-cz-pill whitespace-nowrap">
-              {t("auctions:badge.flash")}
-            </span>
-          )}
-          {/* #2943: pensions-risiko-advarsel til KØBEREN før bud (alder ≥35,
-              retirementRiskBadgeKey) — samme badge-kolonne/RiderBadges-mønster
-              som alders-badget lige ovenfor. Advarsel, ikke blokering. */}
-          <RiderBadges badges={[ageBadgeKey(r, seasonYear), retirementRiskBadgeKey(r, seasonYear)]} />
-          {auction.is_youth && (
-            <span className="text-3xs uppercase bg-cz-accent/15 text-cz-accent-t px-1.5 py-0.5 rounded-cz-pill whitespace-nowrap">{t("auctions:badge.youth")}</span>
-          )}
-        </div>
-      </td>
+function SortHeaderButton({ sortKey, label, sort, sortDir, onSort, className = "" }) {
+  const { t } = useTranslation("common");
+  const active = sort === sortKey;
+  return (
+    <button
+      type="button"
+      onClick={() => onSort(sortKey)}
+      aria-description={t("table.sortable")}
+      aria-pressed={active}
+      className={`${SORT_BUTTON} ${active ? "text-cz-1" : "hover:text-cz-2"} ${className}`}
+    >
+      {label}
+      <span aria-hidden="true">{"⁠"}</span>
+      <SortIndicator active={active} dir={sortDir} />
+    </button>
+  );
+}
 
-      {/* Ryttertype — #228 v2: delt komponent/mønster med ryttersiden. */}
-      <td className="px-3 py-1.5">
-        <RiderTypeBadge primaryType={r?.primary_type} secondaryType={r?.secondary_type} />
-      </td>
-
-      {/* Alder — #228: prioriteret kolonne (kolonneprioritet: navn/alder/løn/
-          bud/tid tilbage forrest), altid synlig. */}
-      <td className="px-2 py-1.5 text-center text-cz-2 font-mono text-xs">
-        {age ?? "—"}
-      </td>
-
-      {/* Løn */}
-      <td className="px-2 py-1.5 text-right text-cz-2 font-mono text-xs whitespace-nowrap">
-        {formatNumber(getRiderSalary(r))}
-        {r?.contract_length != null && (
-          <span className="ms-1 text-cz-3 text-3xs">{t("auctions:card.contractExpires", { season: r.contract_end_season })}</span>
-        )}
-      </td>
-
-      {/* Værdi — #228 v2: lige ved siden af Højeste bud (værdi først). */}
-      <td className="px-2 py-1.5 text-right text-cz-2 font-mono text-xs whitespace-nowrap">
-        {formatNumber(getRiderMarketValue(r))}
-      </td>
-
-      {/* Popularitet — #3956: samme rå riders.popularity-kolonne + plain-tal-
-          visning som RidersPage (#3622-mønsteret). */}
-      <td className="px-2 py-1.5 text-right text-cz-2 font-mono text-xs">
-        <ReputationValue rider={r} enabled={reputationOn} t={t} />
-      </td>
-
-      {/* Højeste bud — #3099: fører-holdnavnet er tilbage som synlig sub-linje
-          under beløbet (#228 v2 flyttede det til en title-tooltip, som hverken
-          er synlig uden mus eller findes på touch). Vurderings-delta forbliver
-          inline ved siden af beløbet i stedet for stablet under. */}
-      <td className="px-3 py-1.5 text-right whitespace-nowrap">
-        <span className={`inline-flex items-baseline justify-end gap-1.5 ${isFlashing ? "cz-pulse-flash" : ""}`}>
-          <span className="text-cz-1 font-mono font-bold text-sm">
+// Computerens faste byd-blok (wireframe 02c punkt 9).
+function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
+  const { t } = useTranslation(["auctions", "common"]);
+  const { canBid, imWinning, isSeller, bidRoom, roomBlocked } = auctionState(auction, ctx);
+  const { minBid, bidAmount, setBidAmount, bidStatus, errorText, warningText, bidBlock, handleBid, riderName, myProxy } = useRowBidding(auction, ctx, t);
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className={BID_GRID}>
+        {/* afv-01 (ejer 4/12): rækken må ikke blive højere end før (ca. 40 px).
+            Buddet står på én linje med ét kort status-mærke; føreren og
+            afvigelsen fra vurderingen står i tooltippen og i arket (···). */}
+        <span className="flex min-w-0 items-center justify-end gap-1.5 whitespace-nowrap" title={bidDetailTitle(auction, ctx.myTeamId, t)}>
+          <BidStatusTag auction={auction} myTeamId={ctx.myTeamId} t={t} />
+          <span className={`font-data text-sm font-semibold tabular-nums text-cz-1 ${isFlashing ? "cz-pulse-flash" : ""}`}>
             {formatNumber(auction.current_price ?? 0)}
-            <span className="text-cz-3 text-xs ms-1">CZ$</span>
           </span>
-          {/* #2464/#3191: bud vs. estimeret markedsværdi — godt køb/overpris på ét
-              blik. Delt komponent (ValueDeltaBadge) — samme indikator genbruges
-              på Transferlisten mod asking_price. Tooltip bærer selve vurderingen
-              + estimat-forbeholdet. */}
-          <ValueDeltaBadge valueDelta={valueDelta} ns="auctions" className="text-3xs whitespace-nowrap" />
         </span>
-        {/* max-w + ms-auto: linjen må ikke være det der bestemmer kolonnens
-            bredde (auto table-layout tæller nowrap-tekst med, også bag
-            overflow:hidden), og skal stå højrestillet under beløbet. */}
-        <AuctionLeaderLine auction={auction} t={t} className="ms-auto max-w-[150px]" />
-      </td>
-
-      {/* Tid tilbage */}
-      <td className="px-3 py-1.5 text-center whitespace-nowrap" data-tour={isFirst ? "auctions-countdown" : undefined}>
-        <Countdown end={auction.calculated_end} status={auction.status} />
-      </td>
-
-      {/* OVR — spillets samlede 1-99-rating (type-vægtet, #2000/#2464) */}
-      <td className="px-2 py-1.5 text-center">
-        {/* #5435: bedste rolle nu ved tallet når kontakten er tændt. */}
-        <WithBestRole rider={r}>
-          <span
-            className="inline-block min-w-[28px] text-center text-xs font-mono font-bold px-1 py-0.5 rounded-cz"
-            style={statStyle(ovr, { scale: "rating" })}
-            title={t("auctions:table.ovrTitle")}
-          >
-            {ovr || "—"}
-          </span>
-        </WithBestRole>
-      </td>
-
-      {/* Potentiale */}
-      <td className="px-3 py-1.5">
-        <ScoutablePotentiale rider={r} scouting={scouting} showScout />
-      </td>
-
-      {/* Sælger — lige før stats. data-testid, fordi auction-seller-sort-spec'en
-          tidligere hentede cellen med td:nth-child(12); den knak i det sekund
-          #3956 indsatte popularitets-kolonnen før den. Et stabilt hook gør
-          kolonne-rækkefølgen fri igen. */}
-      <td data-testid="auction-seller" className="px-3 py-1.5 text-left text-cz-2 text-xs whitespace-nowrap hidden xl:table-cell">
-        <span className="truncate max-w-[120px] inline-block">{getAuctionSellerLabel(auction)}</span>
-      </td>
-
-      {/* Stats — kun de toggled */}
-      {visibleStatsArr.map(key => (
-        <td key={key} className="px-1 py-1.5 text-center">
-          <span className="inline-block min-w-[28px] text-center text-xs font-mono px-1 py-0.5 rounded-cz" style={statStyle(r?.[key] || 0)}>
-            {r?.[key] || "—"}
-          </span>
-        </td>
-      ))}
-
-      {/* Byd */}
-      {/* Samme border-rule-erstatning som rytter-cellen ovenfor. */}
-      <td className={`auction-bid-cell px-3 py-1.5 sticky right-0 z-table-col min-w-[260px] border-l border-cz-border transition-colors ${imWinning ? "auction-bid-cell-winning" : ""}`}>
-        {canBid ? (
-          roomBlocked ? (
-            <BidRoomBlockNotice reason={bidRoom.reason} squad={bidRoom.academySquad} max={bidRoom.academyMax} t={t} />
-          ) : (
-          <div className="flex flex-col gap-0.5">
-            {auction.is_youth && bidRoom.destination && (
-              <BidDestinationHint destination={bidRoom.destination} squad={bidRoom.academySquad} t={t} />
-            )}
-            {/* #228 v2: input + Byd + autobud på ÉN vandret linje. Kolonnen er
-                udvidet (260px) og input smallere (w-20) så de tre elementer
-                reelt får plads uden at wrappe. Min-bud vises som title-tooltip
-                på input i stedet for en selvstændig tekstlinje under. */}
-            <div className="flex items-center gap-1.5">
+        <span className="text-right" data-tour={isFirst ? "auctions-countdown" : undefined}>
+          <TimeLeft end={auction.calculated_end} status={auction.status} />
+        </span>
+        <span className="flex items-center gap-1.5">
+          {/* Under 52rem tabelbredde (fx 1280 px med live-feed) er der ikke plads
+              til både fast navn og fuld byd-blok: så bydes der via ··· som på
+              telefonen, og evnerne kan ses midt i tabellen. */}
+          <span className="hidden items-center gap-1.5 @min-[52rem]/auctions:flex">
+          {canBid && !roomBlocked ? (
+            <>
               <AmountInput
                 value={bidAmount}
                 onValueChange={v => setBidAmount(v ?? 0)}
@@ -478,461 +345,282 @@ function AuctionRow({ auction, myTeamId, myBalance, reservedBalance, seniorCount
                 title={t("auctions:bid.minBid", { amount: formatNumber(minBid) })}
                 wrapperClassName="contents"
                 feedbackClassName="text-3xs text-cz-danger max-w-[90px] leading-tight"
-                className="w-20 bg-cz-subtle border border-cz-border rounded-cz px-2 py-1.5
-                  text-cz-1 font-mono text-xs focus:outline-hidden focus:border-cz-accent"
+                className="w-20 rounded-cz border border-cz-border bg-cz-card px-2 py-1 font-mono text-xs text-cz-1 focus:border-cz-accent focus:outline-hidden"
               />
+              {/* #4628: rækkeknapper er aldrig guld (T2); guld er bundarkets ene Byd. */}
               <button
                 type="button"
                 onClick={handleBid}
                 disabled={bidStatus === "loading"}
                 {...bidBlock.blockedProps}
-                aria-label={imWinning ? t("auctions:bid.buttonRaiseAria") : t("auctions:bid.buttonPlaceAria")}
-                /* #4628: raekkeknapper er ALDRIG guld (T2: "row action buttons
-                   are secondary sm, never gold in rows"). Byd stod i guld i hver
-                   eneste raekke, saa guld ikke laengere betoed noget paa siden
-                   (audit 2026-09). Status-tilstandene er uaendrede. */
-                className={`px-3 py-1.5 rounded-cz text-xs font-semibold transition-colors duration-150 whitespace-nowrap
-                  ${bidStatus === "error"   ? "bg-cz-danger-bg text-cz-danger border border-cz-danger/30" :
-                    bidStatus === "success" ? "bg-cz-success-bg text-cz-success border border-cz-success/30" :
-                    "bg-transparent text-cz-1 border border-cz-border hover:border-cz-3"}
-                  disabled:opacity-50 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed`}>
+                className={`whitespace-nowrap rounded-cz px-3 py-1 text-xs font-semibold transition-colors duration-150
+                  ${bidStatus === "error" ? "border border-cz-danger/30 bg-cz-danger-bg text-cz-danger" :
+                    bidStatus === "success" ? "border border-cz-success/30 bg-cz-success-bg text-cz-success" :
+                    "border border-cz-border bg-transparent text-cz-1 hover:border-cz-3"}
+                  disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
+              >
                 {bidStatus === "loading" ? t("common:actions.loadingShort") :
-                 bidStatus === "error"   ? t("auctions:bid.buttonError") :
-                 bidStatus === "success" ? t("common:actions.success") :
-                 imWinning ? t("auctions:bid.buttonRaise") : t("auctions:bid.buttonPlace")}
+                  bidStatus === "error" ? t("auctions:bid.buttonError") :
+                  bidStatus === "success" ? t("common:actions.success") :
+                  imWinning ? t("auctions:bid.buttonRaise") : t("auctions:bid.buttonPlace")}
               </button>
-              {/* Proxy bid section — vandret til højre for bud-knappen, forkortet label så den er plads til */}
-              {!proxyExpanded && (myProxy ? (
-                <div className="flex items-center gap-1">
-                  <span className="text-3xs bg-cz-success-bg text-cz-success px-1.5 py-0.5 rounded-cz-pill whitespace-nowrap">
-                    {t("auctions:bid.proxy.display", { amount: formatNumber(myProxy) })}
-                  </span>
-                  <button type="button" onClick={() => setProxyExpanded(true)} aria-label={t("auctions:bid.proxy.edit")} className="text-3xs text-cz-3 hover:text-cz-2">{t("auctions:bid.proxy.editButton")}</button>
-                  {/* #2719: fjern-kaldet havde hverken loading- eller fejl-state. */}
-                  <button type="button" onClick={handleRemoveProxy} disabled={proxyStatus === "loading"}
-                    aria-label={t("auctions:bid.proxy.remove")}
-                    className="text-3xs text-cz-3 hover:text-cz-danger disabled:opacity-50">
-                    {proxyStatus === "loading" ? t("common:actions.loadingShort") : t("auctions:bid.proxy.removeButton")}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => setProxyExpanded(true)}
-                  aria-label={t("auctions:bid.proxy.set")}
-                  className="inline-flex items-center justify-center rounded-cz border border-cz-border bg-transparent px-3 py-1.5 text-xs font-semibold text-cz-1 hover:border-cz-3 whitespace-nowrap"
-                >
-                  {t("auctions:bid.proxy.buttonAdd")}
-                </button>
-              ))}
-              {bidStatus === "error" && errorText && (
-                <p className="text-3xs text-cz-danger max-w-[90px] leading-tight">{errorText}</p>
-              )}
-            </div>
-            {/* #2719: min-buddet stod kun som title-tooltip på inputtet — usynligt
-                på mobil og aldrig knyttet til den knap der nægter at reagere. */}
-            <BlockedNote id={bidBlock.reasonId} pulseKey={bidBlock.pulseKey} className="text-3xs max-w-[240px]">
-              {bidBlock.reason}
-            </BlockedNote>
-            {/* Fejl fra "fjern autobud" — vises også når panelet er foldet sammen. */}
-            {!proxyExpanded && proxyStatus === "error" && proxyErrorText && (
-              <p className="text-3xs text-cz-danger max-w-[240px] leading-tight">{proxyErrorText}</p>
-            )}
-            {proxyExpanded && (
-              <div className="flex flex-col gap-0.5 mt-0.5">
-                <div className="flex items-center gap-1">
-                  <AmountInput
-                    value={proxyInput}
-                    onValueChange={v => setProxyInput(v ?? 0)}
-                    showPreview={false}
-                    placeholder={t("auctions:bid.proxy.placeholder")}
-                    aria-label={t("auctions:bid.proxy.inputAria")}
-                    wrapperClassName="contents"
-                    feedbackClassName="text-3xs text-cz-danger max-w-[240px] leading-tight"
-                    className="w-20 bg-cz-subtle border border-cz-border rounded-cz px-1.5 py-1 text-cz-1 font-mono text-3xs focus:outline-hidden focus:border-cz-accent"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSaveProxy}
-                    disabled={proxyStatus === "loading"}
-                    {...proxyBlock.blockedProps}
-                    aria-label={t("auctions:bid.proxy.save")}
-                    className={`px-2 py-1 rounded-cz text-3xs font-bold whitespace-nowrap
-                      ${proxyStatus === "error" ? "bg-cz-danger-bg text-cz-danger border border-cz-danger/30" :
-                        proxyStatus === "saved" ? "bg-cz-success-bg text-cz-success border border-cz-success/30" :
-                        "bg-cz-subtle border border-cz-border text-cz-2 hover:border-cz-accent hover:text-cz-accent-t"}
-                      disabled:opacity-50 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed`}>
-                    {proxyStatus === "loading" ? t("common:actions.loadingShort") : proxyStatus === "error" ? t("auctions:bid.buttonError") : proxyStatus === "saved" ? t("common:actions.success") : t("auctions:bid.proxy.saveButton")}
-                  </button>
-                  <button type="button" onClick={() => setProxyExpanded(false)} aria-label={t("auctions:bid.proxy.cancel")} className="text-3xs text-cz-3 hover:text-cz-2"><XIcon size={12} aria-hidden="true" /></button>
-                </div>
-                <BlockedNote id={proxyBlock.reasonId} pulseKey={proxyBlock.pulseKey} className="text-3xs max-w-[180px]">
-                  {proxyBlock.reason}
-                </BlockedNote>
-                <p className="text-3xs text-cz-3 max-w-[180px] leading-tight">{t("auctions:bid.proxy.help")}</p>
-                {proxyStatus === "error" && proxyErrorText && (
-                  <p className="text-3xs text-cz-danger max-w-[160px] leading-tight">{proxyErrorText}</p>
-                )}
-              </div>
-            )}
-          </div>
-          )
-        ) : isSeller ? (
-          <span className="text-cz-3 text-xs">{t("auctions:bid.sellerLabel")}</span>
-        ) : (
-          <span className="text-cz-3 text-xs">—</span>
-        )}
-        {warningText && (
-          <p className="text-3xs text-cz-warning leading-tight mt-1 max-w-[260px]">{warningText}</p>
-        )}
-      </td>
-    </tr>
+            </>
+          ) : roomBlocked ? (
+            <BidRoomBlockNotice reason={bidRoom.reason} squad={bidRoom.academySquad} max={bidRoom.academyMax} t={t} />
+          ) : (
+            <span className="text-xs text-cz-3">{isSeller ? t("auctions:bid.sellerLabel") : "—"}</span>
+          )}
+          {/* Ejer 4/12: autobud er ét klik fra rækken; arket åbner med feltet klar. */}
+          {canBid && !roomBlocked && (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              data-testid={`auction-proxy-${auction.id}`}
+              aria-label={myProxy ? t("auctions:bid.proxy.edit") : undefined}
+              // afv-01: autobud-loftet står i tooltippen og i arket, ikke som
+              // ekstra linje under rækken.
+              title={myProxy ? t("auctions:bid.proxy.display", { amount: formatNumber(myProxy) }) : undefined}
+              data-proxy-limit={myProxy || undefined}
+              onClick={() => onOpenSheet(true)}
+              className="whitespace-nowrap rounded-cz px-2 py-1 text-xs text-cz-2 transition-colors hover:text-cz-1"
+            >
+              {myProxy ? t("auctions:bid.proxy.editButton") : t("auctions:bid.proxy.buttonAdd")}
+            </button>
+          )}
+          </span>
+          {/* Profil og detaljer bor i arket (samme som telefonens ···). */}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={t("auctions:sheet.moreAria", { name: riderName })}
+            data-testid={`auction-more-${auction.id}`}
+            // Rundvisningens trin 2: når byd-feltet er skjult (smal tabel), er
+            // ··· vejen til buddet. findVisibleTarget vælger det synlige mål.
+            data-tour={isFirst ? "auctions-bid-input" : undefined}
+            onClick={() => onOpenSheet(false)}
+            className="ms-auto inline-flex h-7 w-8 flex-none items-center justify-center rounded-cz text-cz-2 transition-colors hover:text-cz-1"
+          >
+            <MoreIcon size={16} aria-hidden="true" />
+          </button>
+        </span>
+      </div>
+      <BlockedNote id={bidBlock.reasonId} pulseKey={bidBlock.pulseKey} className="max-w-[320px] text-3xs">
+        {bidBlock.reason}
+      </BlockedNote>
+      {bidStatus === "error" && errorText && <p className="max-w-[320px] text-3xs leading-tight text-cz-danger">{errorText}</p>}
+      {warningText && <p className="max-w-[320px] text-3xs leading-tight text-cz-warning">{warningText}</p>}
+    </div>
   );
 }
 
-function AuctionCard({ auction, myTeamId, myBalance, reservedBalance, seniorCount, academySquadCounts, watchlist, onToggleWatchlist, onBid, onSetProxy, onRemoveProxy, requestBidConfirm, isFirst, isFlashing, isRecommended, visibleStats, scouting, seasonYear, reputationOn, onHide = null }) {
-  const { t } = useTranslation(["auctions", "common", "riderTypes"]);
-  const r = auction.rider;
-  const isMyRider = r?.team_id === myTeamId;
-  const isSeller = isManagerSeller(auction, myTeamId);
-  const imWinning = getAuctionLeaderId(auction) === myTeamId;
-  // #vk-auction-signals: samme vedvarende overbudt-tilstand som desktop-rækken.
-  const isOverbid = isOverbidForMe(auction, myTeamId);
-  const canBid = !isMyRider && auction.status !== "completed";
-  // #2701 bud-gate (samme logik som AuctionRow).
-  const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount, academySquadCounts, birthdate: r?.birthdate, seasonYear });
-  const roomBlocked = canBid && !imWinning && bidRoom.blocked;
-  // #3071: sæson-år (fra seasonYear-prop, useActiveSeasonYear i AuctionsPage), ikke wall-clock.
-  const age = ageForSeason(r?.birthdate, seasonYear);
-  // #2464: ét-blik-vurdering — OVR (1-99, type-vægtet #2000) + bud-vs-vurdering.
-  const ovr = riderOverallRating(r);
-  const estimatedValue = r ? getRiderMarketValue(r) : null;
-  const valueDelta = auction.current_bidder_id ? computeBidValueDelta(auction.current_price, r) : null;
-  const onWatchlist = r?.id ? watchlist?.has(r.id) : false;
-  const visibleStatsArr = STATS.filter(k => visibleStats?.has(k));
-  const riderName = r ? `${r.firstname} ${r.lastname}` : t("auctions:fallback.rider");
-
+// Autobud (#proxy): visning, redigér, fjern.
+function ProxyControls({ bidding, t }) {
   const {
-    minBid, myProxy,
-    bidAmount, setBidAmount, bidStatus, errorText, warningText,
-    proxyExpanded, setProxyExpanded, proxyInput, setProxyInput,
-    proxyStatus, proxyErrorText, bidBlock, proxyBlock,
-    handleBid, handleSaveProxy, handleRemoveProxy,
-  } = useAuctionBidding({
-    auction, myBalance, reservedBalance, myTeamId, onBid, onSetProxy, onRemoveProxy, requestBidConfirm, riderName, t,
-    // #2700: pensions-advarsel i bud-bekræftelsen — se useAuctionBidding.js.
-    birthdate: r?.birthdate, seasonYear,
-  });
-
-  // #2849 bølge 6: "du fører"-markeringen var dobbelt død — guldkanten tabte
-  // cascaden til Cards egen hairline (nu via borderClass), og `bg-cz-accent/10/40`
-  // var en malformet klasse (dobbelt alpha) der aldrig emitterede noget CSS.
-  return (
-    <Card
-      data-auction-row={auction.id}
-      borderClass={imWinning ? "border-cz-accent/40" : isOverbid ? "border-cz-warning/40" : isRecommended ? "border-cz-accent/40" : "border-cz-border"}
-      className={`p-4 transition-all ${imWinning ? "bg-cz-accent/10" : isOverbid ? "bg-cz-warning/5" : isRecommended ? "bg-cz-accent/5" : ""}`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2 min-w-0">
-          {r?.id && (
-            <WatchlistStar
-              active={onWatchlist}
-              onToggle={() => onToggleWatchlist(r.id)}
-              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] -ms-2 -mt-2 leading-none"
-            />
-          )}
-          <div className="min-w-0">
-            {/* #228: rent navn — land vises som på ryttersiden (NationCell) ved
-                siden af navnet i stedet for indlejret i navneteksten. */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <RiderLink id={r?.id}
-                className="text-left text-cz-1 font-semibold text-sm hover:text-cz-accent-t transition-colors">
-                {r?.firstname} {r?.lastname}
-              </RiderLink>
-              <NationCell code={r?.nationality_code} />
-            </div>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              {/* #2464: OVR + ryttertype — hvad køber jeg, og hvor god er han? */}
-              {Number.isFinite(ovr) && (
-                <span
-                  className="text-xs font-mono font-bold px-1.5 py-0.5 rounded-cz"
-                  style={statStyle(ovr, { scale: "rating" })}
-                  title={t("auctions:card.ovrTitle")}
-                >
-                  {ovr}
-                </span>
-              )}
-              {/* #5435 (D-049): "54 Climber" = bedste rolle nu, og anlægget står
-                  bagefter med sin egen etiket, så de to roller aldrig kan
-                  forveksles. */}
-              {Number.isFinite(ovr) && <BestRoleTag rider={r} variant="full" />}
-              {r?.primary_type && (
-                <span className="text-cz-3 text-xs" data-testid="auction-card-natural-role">
-                  {t("riderTypes:natural.label")}: {t(`riderTypes:types.${r.primary_type}`)}
-                </span>
-              )}
-              {isRecommended && !imWinning && <span className="text-3xs uppercase bg-cz-accent/15 text-cz-accent-t px-1.5 py-0.5 rounded-cz-pill font-bold">{t("auctions:badge.firstBidPick")}</span>}
-              {imWinning && <span className="text-3xs uppercase bg-cz-accent/20 text-cz-accent-t px-1.5 py-0.5 rounded-cz-pill">{t("auctions:badge.winning")}</span>}
-              {/* #vk-auction-signals: samme hairline-chip-mønster som desktop-rækken. */}
-              {isOverbid && (
-                <span className="text-3xs uppercase border border-cz-warning/40 bg-cz-warning-bg/50 text-cz-warning px-1.5 py-0.5 rounded-cz-pill">
-                  {t("auctions:badge.outbid", { amount: formatNumber(auction.myHighestBid) })}
-                </span>
-              )}
-              {isSeller && <span className="text-3xs uppercase bg-cz-info-bg text-cz-info px-1.5 py-0.5 rounded-cz-pill">{t("auctions:badge.seller")}</span>}
-              {auction.status === "extended" && <span className="text-3xs uppercase bg-cz-warning-bg text-cz-warning px-1.5 py-0.5 rounded-cz-pill">{t("auctions:badge.extended")}</span>}
-              {auction.is_flash && <span className="text-3xs uppercase bg-cz-danger-bg text-cz-danger px-1.5 py-0.5 rounded-cz-pill">{t("auctions:badge.flash")}</span>}
-              {/* #228/#1824: alders-badge via delt RiderBadges-komponent (samme
-                  mønster som de andre rytteroversigter) — ageBadgeKey, ikke rå is_u25. */}
-              {/* #2943: samme pensions-risiko-badge som AuctionRow (desktop). */}
-              <RiderBadges badges={[ageBadgeKey(r, seasonYear), retirementRiskBadgeKey(r, seasonYear)]} />
-              {auction.is_youth && <span className="text-3xs uppercase bg-cz-accent/15 text-cz-accent-t px-1.5 py-0.5 rounded-cz-pill">{t("auctions:badge.youth")}</span>}
-              {age && <span className="text-cz-3 text-xs">{t("auctions:card.ageYears", { age })}</span>}
-              {/* #3956: popularitet var slet ikke synlig på mobil (kunne kun findes
-                  på markedet) — inline badge her, samme mønster som alderen lige
-                  ovenfor, i stedet for endnu et grid-tile. */}
-              <ReputationValue rider={r} enabled={reputationOn} t={t} inline />
-            </div>
+    myProxy, proxyExpanded, setProxyExpanded, proxyInput, setProxyInput,
+    proxyStatus, proxyErrorText, proxyBlock, handleSaveProxy, handleRemoveProxy,
+  } = bidding;
+  if (!proxyExpanded) {
+    return (
+      <div className="flex flex-col gap-1">
+        {myProxy ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-cz-pill bg-cz-success-bg px-2 py-0.5 text-2xs text-cz-success">
+              {t("auctions:bid.proxy.display", { amount: formatNumber(myProxy) })}
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => setProxyExpanded(true)} aria-label={t("auctions:bid.proxy.edit")}>
+              {t("auctions:bid.proxy.editButton")}
+            </Button>
+            {/* #2719: fjern-kaldet har loading- og fejl-state. */}
+            <Button variant="ghost" size="sm" onClick={handleRemoveProxy} disabled={proxyStatus === "loading"} aria-label={t("auctions:bid.proxy.remove")}>
+              {proxyStatus === "loading" ? t("common:actions.loadingShort") : t("auctions:bid.proxy.removeButton")}
+            </Button>
           </div>
-        </div>
-        <div className="flex shrink-0 items-start gap-2">
-          <div className="text-right" data-tour={isFirst ? "auctions-countdown" : undefined}>
-            <p className="text-cz-3 text-3xs uppercase tracking-wider">{t("auctions:card.time")}</p>
-            <Countdown end={auction.calculated_end} status={auction.status} />
-          </div>
-          {/* #4262: samme skjul-handling som i desktop-raekken. */}
-          {onHide && (
-            <button
-              type="button"
-              onClick={() => onHide(auction.id)}
-              aria-label={t("auctions:overbidHidden.hideAria", { name: riderName })}
-              title={t("auctions:overbidHidden.hideTitle")}
-              className="-me-2 -mt-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-cz-3 transition-colors hover:text-cz-1"
-            >
-              <XIcon size={14} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <div className={`bg-cz-subtle rounded-cz px-3 py-2 ${isFlashing ? "cz-pulse-flash" : ""}`}>
-          <p className="text-cz-3 text-3xs uppercase tracking-wider">{t("auctions:card.highestBid")}</p>
-          <p className="text-cz-1 font-mono font-bold text-sm">
-            {formatNumber(auction.current_price ?? 0)} CZ$
-          </p>
-          {/* #3099: samme linje som desktop-rækken. Før viste kortet et bart
-              holdnavn, og kun når en ANDEN førte — nu er de to layouts ens. */}
-          <AuctionLeaderLine auction={auction} t={t} className="mt-0.5" />
-        </div>
-        {/* #2464/#3191: estimeret markedsværdi + delta ved siden af prisen — godt
-            køb/overpris skal kunne aflæses på ét blik, formuleret som estimat.
-            Delta-linjen er den delte ValueDeltaBadge (samme indikator som
-            Transferlisten mod asking_price). */}
-        {estimatedValue != null && estimatedValue > 0 && (
-          <div className="bg-cz-subtle rounded-cz px-3 py-2">
-            <p className="text-cz-3 text-3xs uppercase tracking-wider">{t("auctions:card.estValue")}</p>
-            <p
-              className="text-cz-2 font-mono text-sm font-medium"
-              title={t("auctions:valueDelta.title", { amount: formatNumber(estimatedValue) })}
-            >
-              {formatNumber(estimatedValue)} CZ$
-            </p>
-            <ValueDeltaBadge valueDelta={valueDelta} ns="auctions" as="p" className="text-3xs mt-0.5" />
-          </div>
+        ) : (
+          <Button variant="secondary" size="sm" className="w-full" onClick={() => setProxyExpanded(true)} aria-label={t("auctions:bid.proxy.set")}>
+            {t("auctions:bid.proxy.buttonAdd")}
+          </Button>
         )}
-        <div className="bg-cz-subtle rounded-cz px-3 py-2">
-          <p className="text-cz-3 text-3xs uppercase tracking-wider">
-            {r?.contract_length != null ? t("auctions:card.salary") : t("auctions:card.estSalary")}
-          </p>
-          <p className="text-cz-2 font-mono text-sm font-medium">
-            {formatNumber(getRiderSalary(r))} CZ$
-          </p>
-          {r?.contract_length != null && (
-            <p className="text-cz-3 text-3xs mt-0.5">{t("auctions:card.contractExpires", { season: r.contract_end_season })}</p>
-          )}
-        </div>
-        <div className="bg-cz-subtle rounded-cz px-3 py-2">
-          <p className="text-cz-3 text-3xs uppercase tracking-wider">{t("auctions:card.seller")}</p>
-          <p className="text-cz-2 text-sm font-medium truncate">{getAuctionSellerLabel(auction)}</p>
-          {/* #3200 (ejer-valg 3, 8/9): "Skriv til modparten" paa auktionen.
-              Modparten er SAELGEREN - den eneste anden manager i handlen
-              foer den er afgjort; hvem der byder er fog of war. Citatet
-              baerer rytter og den nuvaerende pris, som staar paa kortet i
-              forvejen. Komponenten skjuler sig selv hvis saelgeren er dig
-              selv, eller hvis der ingen saelger er (ungdomsauktion). */}
-          {auction.seller?.id && (
-            <div className="mt-1.5">
-              <MessageManagerButton
-                teamId={auction.seller.id}
-                managerName={auction.seller.name}
-                context={{
-                  kind: "auction",
-                  refId: auction.id,
-                  riderName: [r?.firstname, r?.lastname].filter(Boolean).join(" ") || null,
-                  amount: auction.current_price ?? auction.starting_price ?? null,
-                  occurredAt: auction.calculated_end || auction.created_at || null,
-                }}
-              />
-            </div>
-          )}
-        </div>
+        {proxyStatus === "error" && proxyErrorText && <p className="text-2xs text-cz-danger">{proxyErrorText}</p>}
       </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1.5 rounded-cz border border-cz-border p-3">
+      <div className="flex items-center gap-2">
+        <AmountInput
+          value={proxyInput}
+          onValueChange={v => setProxyInput(v ?? 0)}
+          showPreview={false}
+          placeholder={t("auctions:bid.proxy.placeholder")}
+          aria-label={t("auctions:bid.proxy.inputAria")}
+          wrapperClassName="min-w-0 flex-1"
+          feedbackClassName="text-3xs text-cz-danger leading-tight"
+          className="min-h-11 w-full rounded-cz border border-cz-border bg-cz-card px-3 py-2 font-mono text-sm text-cz-1 focus:border-cz-accent focus:outline-hidden"
+        />
+        <Button
+          variant="secondary" size="sm"
+          onClick={handleSaveProxy}
+          disabled={proxyStatus === "loading"}
+          {...proxyBlock.blockedProps}
+          aria-label={t("auctions:bid.proxy.save")}
+        >
+          {proxyStatus === "loading" ? t("common:actions.loadingShort") : proxyStatus === "error" ? t("auctions:bid.buttonError") : proxyStatus === "saved" ? t("common:actions.success") : t("auctions:bid.proxy.saveButton")}
+        </Button>
+        <button type="button" onClick={() => setProxyExpanded(false)} aria-label={t("auctions:bid.proxy.cancel")} className="inline-flex h-11 w-11 items-center justify-center text-cz-3 hover:text-cz-1">
+          <XIcon size={14} aria-hidden="true" />
+        </button>
+      </div>
+      <BlockedNote id={proxyBlock.reasonId} pulseKey={proxyBlock.pulseKey} className="text-2xs">{proxyBlock.reason}</BlockedNote>
+      <p className="text-2xs leading-snug text-cz-3">{t("auctions:bid.proxy.help")}</p>
+      {proxyStatus === "error" && proxyErrorText && <p className="text-2xs text-cz-danger">{proxyErrorText}</p>}
+    </div>
+  );
+}
 
-      {r?.id && scouting.estimateFor(r.id) !== null && (
-        <div className="mt-2 flex items-center gap-1.5">
-          <span className="text-cz-3 text-3xs uppercase tracking-wider">{t("auctions:card.potential")}</span>
-          <ScoutablePotentiale rider={r} scouting={scouting} showScout />
-        </div>
-      )}
-      {visibleStatsArr.length > 0 && (
-        <div className={`mt-2 grid gap-1.5`} style={{ gridTemplateColumns: `repeat(${Math.min(visibleStatsArr.length, 5)}, minmax(0, 1fr))` }}>
-          {visibleStatsArr.map(key => (
-            <div key={key} className="text-center">
-              <p className="text-cz-3 text-3xs uppercase mb-0.5 hyphens-auto wrap-anywhere">{t(`rider:racePreview.derived.${key}`)}</p>
-              <span className="inline-block min-w-[28px] text-center text-xs font-mono px-1 py-0.5 rounded-cz" style={statStyle(r?.[key] || 0)}>
-                {r?.[key] || "—"}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="mt-4">
+// Bundarket (wireframe 02c punkt 6): højeste bud, dit bud, værdi, rating og
+// potentiale, nyt bud med minimum, én gold-knap (Byd), Autobud og Åbn profil.
+function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy = false }) {
+  const { t, i18n } = useTranslation(["auctions", "common", "riders"]);
+  const typeLabel = useTypeColumnLabel();
+  const { r, canBid, imWinning, isSeller, bidRoom, roomBlocked } = auctionState(auction, ctx);
+  const bidding = useRowBidding(auction, ctx, t);
+  const { minBid, bidAmount, setBidAmount, bidStatus, errorText, warningText, bidBlock, handleBid, riderName } = bidding;
+  const age = ageForSeason(r?.birthdate, ctx.seasonYear);
+  const valueDelta = auction.current_bidder_id ? computeBidValueDelta(auction.current_price, r) : null;
+  const canProxy = canBid && !roomBlocked;
+  // Åbnet fra rækkens "+ Autobud": feltet står klar med det samme. Kun ved
+  // åbning (ref pr. auktion); senere ændringer styrer spilleren selv.
+  const proxyOpenedForRef = useRef(/** @type {string | null} */ (null));
+  const { setProxyExpanded } = bidding;
+  useEffect(() => {
+    if (proxyOpenedForRef.current === auction.id) return;
+    proxyOpenedForRef.current = auction.id;
+    if (startWithProxy && canProxy) setProxyExpanded(true);
+  }, [auction.id, startWithProxy, canProxy, setProxyExpanded]);
+  return (
+    <TableSheet open={!covered} onClose={onClose} title={riderName} closeLabel={t("auctions:sheet.close")}>
+      <div data-testid="auction-sheet" className="flex flex-col gap-3">
+        <p className="flex items-center justify-between gap-2 text-xs text-cz-3">
+          <span className="flex items-center gap-2">
+            {r?.nationality_code && <NationCell code={r.nationality_code} flagOnly />}
+            {t("auctions:sheet.meta", { seller: getAuctionSellerLabel(auction), age: age ?? "—" })}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <TimeLeft end={auction.calculated_end} status={auction.status} />
+            {auction.status !== "completed" && auction.calculated_end && (
+              <span className="whitespace-nowrap text-3xs text-cz-3">{endTimeLabel(auction.calculated_end, i18n.language)}</span>
+            )}
+            {/* Ønskelisten var på telefonens kort før #9011; den bor nu her. */}
+            {r?.id && ctx.toggleWatchlist && (
+              <WatchlistStar active={ctx.watchlist?.has(r.id)} onToggle={() => ctx.toggleWatchlist(r.id)} />
+            )}
+          </span>
+        </p>
+        {/* Auktionens og rytterens mærker (ungdom, flash, forlænget, U25, pension …). */}
+        <p className="text-3xs uppercase tracking-[.04em] text-cz-3 empty:hidden">
+          <AuctionBadges auction={auction} ctx={ctx} isRecommended={false} t={t} />
+        </p>
+        <dl className="border-y border-cz-border py-1">
+          <SheetFact label={t("auctions:table.highestBid")}>
+            {formatCz(auction.current_price ?? 0)}
+            <AuctionStatusLine auction={auction} myTeamId={ctx.myTeamId} t={t} className="text-2xs" />
+          </SheetFact>
+          {auction.myHighestBid ? (
+            <SheetFact label={t("auctions:sheet.yourBid")}>{formatCz(auction.myHighestBid)}</SheetFact>
+          ) : null}
+          <SheetFact label={t("auctions:table.value")}>
+            {formatCz(getRiderMarketValue(r))}
+            <ValueDeltaBadge valueDelta={valueDelta} ns="auctions" className="ms-1 text-2xs" />
+          </SheetFact>
+          <SheetFact label={t("auctions:table.salary")}>
+            {formatCz(getRiderSalary(r))}
+            {r?.contract_end_season ? (
+              <span className="ms-1 text-2xs text-cz-3">{t("auctions:card.contractExpires", { season: r.contract_end_season })}</span>
+            ) : null}
+          </SheetFact>
+          {r?.primary_type && (
+            <SheetFact label={typeLabel}>
+              <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} />
+            </SheetFact>
+          )}
+          {riderReputationValue(r, ctx.reputationOn) != null && (
+            <SheetFact label={t(ctx.reputationOn ? "auctions:table.reputation" : "auctions:table.popularity")}>
+              {Math.round(riderReputationValue(r, ctx.reputationOn))}
+              {ctx.reputationOn && riderReputationBandKey(r, ctx.reputationOn) ? (
+                <span className="ms-1 text-2xs text-cz-3">{t(riderReputationBandKey(r, ctx.reputationOn))}</span>
+              ) : null}
+            </SheetFact>
+          )}
+          <SheetFact label={t("riders:table.rating")}><RatingPlate rider={r} withRole roleVariant="full" /></SheetFact>
+          <SheetFact label={t("auctions:table.potential")}><PotentialCell rider={r} scouting={ctx.scouting} /></SheetFact>
+          <SheetFact label={t("auctions:sheet.strongestAbilities")}><TopAbilities rider={r} /></SheetFact>
+        </dl>
         {canBid ? (
           roomBlocked ? (
             <BidRoomBlockNotice reason={bidRoom.reason} squad={bidRoom.academySquad} max={bidRoom.academyMax} t={t} />
           ) : (
-          <div className="flex flex-col gap-1">
-            {auction.is_youth && bidRoom.destination && (
-              <BidDestinationHint destination={bidRoom.destination} squad={bidRoom.academySquad} t={t} />
-            )}
-            {/* #228: autobud-knappen/-badget flyttet vandret til højre for bud-
-                knappen (side om side, ikke stablet under). flex-wrap er kun en
-                responsiv sikkerhedsventil for meget smalle bredder. */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <AmountInput
-                value={bidAmount}
-                onValueChange={v => setBidAmount(v ?? 0)}
-                data-tour={isFirst ? "auctions-bid-input" : undefined}
-                aria-label={t("auctions:bid.inputAria")}
-                wrapperClassName="min-w-0 flex-1"
-                className="w-full min-h-[44px] bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-base focus:outline-hidden focus:border-cz-accent"
-              />
-              <button
-                type="button"
+            <div className="flex flex-col gap-2">
+              <label className="flex flex-col gap-1 text-xs text-cz-2">
+                {t("auctions:sheet.newBid", { amount: formatNumber(minBid) })}
+                <AmountInput
+                  value={bidAmount}
+                  onValueChange={v => setBidAmount(v ?? 0)}
+                  data-testid="auction-sheet-bid-input"
+                  wrapperClassName="min-w-0"
+                  feedbackClassName="text-2xs text-cz-danger"
+                  className="min-h-11 w-full rounded-cz border border-cz-border bg-cz-card px-3 py-2 font-mono text-sm text-cz-1 focus:border-cz-accent focus:outline-hidden"
+                />
+              </label>
+              <Button
+                variant="primary"
+                className="w-full"
+                data-testid="auction-sheet-bid"
                 onClick={handleBid}
+                loading={bidStatus === "loading"}
                 disabled={bidStatus === "loading"}
                 {...bidBlock.blockedProps}
-                aria-label={imWinning ? t("auctions:bid.buttonRaiseAria") : t("auctions:bid.buttonPlaceAria")}
-                /* #4628: samme guld-rationering som i tabelraekken — ét kort pr.
-                   auktion betyder ellers N guld-knapper paa mobil-skaermen. */
-                className={`min-h-[44px] px-3 py-2 rounded-cz text-xs font-semibold transition-colors duration-150 whitespace-nowrap
-                  ${bidStatus === "error" ? "bg-cz-danger-bg text-cz-danger border border-cz-danger/30" :
-                    bidStatus === "success" ? "bg-cz-success-bg text-cz-success border border-cz-success/30" :
-                    "bg-transparent text-cz-1 border border-cz-border hover:border-cz-3"}
-                  disabled:opacity-50 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed`}>
-                {bidStatus === "loading" ? t("common:actions.loadingShort") : bidStatus === "error" ? t("auctions:bid.buttonError") : bidStatus === "success" ? t("common:actions.success") : imWinning ? t("auctions:bid.buttonRaise") : t("auctions:bid.buttonPlace")}
-              </button>
-              {/* Proxy bid section — vandret til højre for bud-knappen */}
-              {!proxyExpanded && (myProxy ? (
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-3xs bg-cz-success-bg text-cz-success px-2 py-1 rounded-cz-pill whitespace-nowrap">
-                    {t("auctions:bid.proxy.display", { amount: formatNumber(myProxy) })}
-                  </span>
-                  <button
-                    onClick={() => setProxyExpanded(true)}
-                    aria-label={t("auctions:bid.proxy.edit")}
-                    className="min-h-[44px] px-3 text-xs text-cz-3 hover:text-cz-2"
-                  >
-                    {t("auctions:bid.proxy.editButton")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRemoveProxy}
-                    disabled={proxyStatus === "loading"}
-                    aria-label={t("auctions:bid.proxy.remove")}
-                    className="min-h-[44px] px-3 text-xs text-cz-3 hover:text-cz-danger disabled:opacity-50"
-                  >
-                    {proxyStatus === "loading" ? t("common:actions.loadingShort") : t("auctions:bid.proxy.removeButton")}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => setProxyExpanded(true)}
-                  aria-label={t("auctions:bid.proxy.set")}
-                  className="min-h-[44px] rounded-cz border border-cz-border bg-transparent px-3 text-xs font-semibold text-cz-1 hover:border-cz-3 whitespace-nowrap"
-                >
-                  {t("auctions:bid.proxy.buttonAddCard")}
-                </button>
-              ))}
-            </div>
-            <p className="text-3xs text-cz-3">{t("auctions:bid.minBidCard", { amount: formatNumber(minBid) })}</p>
-            <BlockedNote id={bidBlock.reasonId} pulseKey={bidBlock.pulseKey} className="text-2xs">
-              {bidBlock.reason}
-            </BlockedNote>
-            {bidStatus === "error" && errorText && <p className="text-2xs text-cz-danger">{errorText}</p>}
-            {warningText && (
-              <p className="text-2xs text-cz-warning leading-snug">{warningText}</p>
-            )}
-            {!proxyExpanded && proxyStatus === "error" && proxyErrorText && (
-              <p className="text-2xs text-cz-danger leading-tight">{proxyErrorText}</p>
-            )}
-            {proxyExpanded && (
-              <div className="flex flex-col gap-1">
-                <div className="flex items-start gap-2">
-                  <AmountInput
-                    value={proxyInput}
-                    onValueChange={v => setProxyInput(v ?? 0)}
-                    placeholder={t("auctions:bid.proxy.placeholder")}
-                    aria-label={t("auctions:bid.proxy.inputAria")}
-                    wrapperClassName="min-w-0 w-32"
-                    className="w-full min-h-[44px] bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-base focus:outline-hidden focus:border-cz-accent"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSaveProxy}
-                    disabled={proxyStatus === "loading"}
-                    {...proxyBlock.blockedProps}
-                    aria-label={t("auctions:bid.proxy.save")}
-                    className={`min-h-[44px] px-3 py-2 rounded-cz text-xs font-bold whitespace-nowrap
-                      ${proxyStatus === "error" ? "bg-cz-danger-bg text-cz-danger border border-cz-danger/30" :
-                        proxyStatus === "saved" ? "bg-cz-success-bg text-cz-success border border-cz-success/30" :
-                        "bg-cz-subtle border border-cz-border text-cz-2 hover:border-cz-accent hover:text-cz-accent-t"}
-                      disabled:opacity-50 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed`}>
-                    {proxyStatus === "loading" ? t("common:actions.loadingShort") : proxyStatus === "error" ? t("auctions:bid.buttonError") : proxyStatus === "saved" ? t("common:actions.success") : t("auctions:bid.proxy.saveButton")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setProxyExpanded(false)}
-                    aria-label={t("auctions:bid.proxy.cancel")}
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-xs text-cz-3 hover:text-cz-2"
-                  >
-                    <XIcon size={14} aria-hidden="true" />
-                  </button>
-                </div>
-                <BlockedNote id={proxyBlock.reasonId} pulseKey={proxyBlock.pulseKey} className="text-2xs">
-                  {proxyBlock.reason}
-                </BlockedNote>
-                <p className="text-2xs text-cz-3 leading-tight">{t("auctions:bid.proxy.help")}</p>
-                {proxyStatus === "error" && proxyErrorText && (
-                  <p className="text-2xs text-cz-danger leading-tight">{proxyErrorText}</p>
-                )}
+              >
+                {bidStatus === "error" ? t("auctions:bid.buttonError") :
+                  bidStatus === "success" ? t("common:actions.success") :
+                  imWinning ? t("auctions:bid.buttonRaise") : t("auctions:bid.buttonPlace")}
+              </Button>
+              <BlockedNote id={bidBlock.reasonId} pulseKey={bidBlock.pulseKey} className="text-2xs">{bidBlock.reason}</BlockedNote>
+              {bidStatus === "error" && errorText && <p className="text-2xs text-cz-danger">{errorText}</p>}
+              {warningText && <p className="text-2xs text-cz-warning">{warningText}</p>}
+              {/* Ejer 4/12: autobud skal være let at sætte, så det står lige
+                  under Byd i fuld bredde (ikke gemt ved siden af Åbn profil). */}
+              <div data-testid="auction-sheet-proxy">
+                <ProxyControls bidding={bidding} t={t} />
               </div>
-            )}
-          </div>
+            </div>
           )
         ) : (
-          <p className="text-cz-3 text-xs text-center py-1">{isSeller ? t("auctions:bid.sellerLabel") : "—"}</p>
+          <p className="text-xs text-cz-3">{isSeller ? t("auctions:bid.sellerLabel") : "—"}</p>
+        )}
+        {r?.id && (
+          <Link to={`/riders/${r.id}`} className={`${buttonClass({ variant: "secondary", size: "sm" })} w-full justify-center`} data-testid="auction-open-profile">
+            {t("auctions:sheet.openProfile")}
+          </Link>
         )}
       </div>
-    </Card>
+    </TableSheet>
   );
+}
+
+
+// Et boolsk visningsvalg, der huskes i localStorage (privacy mode: kun i sessionen).
+function useStoredFlag(key) {
+  const [value, setValue] = useState(() => typeof window !== "undefined" && localStorage.getItem(key) === "1");
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try { localStorage.setItem(key, value ? "1" : "0"); } catch { /* privacy mode */ }
+  }, [key, value]);
+  return /** @type {const} */ ([value, setValue]);
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function AuctionsPage() {
-  const { t } = useTranslation(["auctions", "common", "finance"]);
+  const { t } = useTranslation(["auctions", "common", "finance", "riders"]);
   const marketBalance = useMarketBalance();
   const reputationOn = useRiderReputation();
   const auctionsTourSteps = useMemo(() => getAuctionsTourSteps(t), [t]);
@@ -981,42 +669,16 @@ export default function AuctionsPage() {
     }
   }, [wishlistOnly]);
 
-  // #4262: skjul en auktion du er blevet overbudt paa. REN VISNING — buddet
-  // roeres ikke, auktionen loeber videre, og du er stadig med i den. Formaalet
-  // er at "Mine auktioner" kan ryddes ned til de auktioner du faktisk vil
-  // foelge, uden at trykke paa noget der koster penge.
-  // Persisteres pr. HOLD i localStorage (nøglen baerer team-id), saa to hold i
-  // samme browser ikke deler skjul-liste. Se PR-body for hvorfor det ikke er
-  // server-side.
-  const [hiddenOverbidIds, setHiddenOverbidIds] = useState(() => new Set());
-  useEffect(() => {
-    if (typeof window === "undefined" || !myTeamId) return;
-    try {
-      const raw = localStorage.getItem(`cz-auctions-hidden-overbid-${myTeamId}`);
-      const parsed = raw ? JSON.parse(raw) : [];
-      setHiddenOverbidIds(new Set(Array.isArray(parsed) ? parsed : []));
-    } catch {
-      setHiddenOverbidIds(new Set());
-    }
-  }, [myTeamId]);
-
-  function persistHiddenOverbid(next) {
-    setHiddenOverbidIds(next);
-    if (typeof window === "undefined" || !myTeamId) return;
-    try {
-      localStorage.setItem(`cz-auctions-hidden-overbid-${myTeamId}`, JSON.stringify([...next]));
-    } catch {
-      // localStorage kan være disabled (privacy mode); accepter tab af persistens
-    }
-  }
-
-  function hideOverbidAuction(auctionId) {
-    persistHiddenOverbid(new Set([...hiddenOverbidIds, auctionId]));
-  }
-
-  function showHiddenOverbid() {
-    persistHiddenOverbid(new Set());
-  }
+  // #9011 (wireframe 02c): "Mine bud" og "Skjul overbudte" er chips. Skjul
+  // overbudte afløser #4262's skjul-pr.-auktion: REN VISNING, buddet staar og
+  // auktionen loeber videre. Begge huskes i localStorage.
+  const [myBidsOnly, setMyBidsOnly] = useStoredFlag("cz-auctions-my-bids-only");
+  const [hideOutbid, setHideOutbid] = useStoredFlag("cz-auctions-hide-outbid");
+  const isMobile = useIsMobileViewport();
+  const [sheetAuctionId, setSheetAuctionId] = useState(/** @type {string | null} */ (null));
+  // Ejer 4/12: "+ Autobud" i rækken åbner arket med autobud-feltet klar.
+  const [sheetProxy, setSheetProxy] = useState(false);
+  const openAuctionSheet = (/** @type {string} */ id, proxy = false) => { setSheetProxy(proxy); setSheetAuctionId(id); };
   // "Live bud"-feed kan slås fra (#1510406001751363584) — default synligt, husket i localStorage.
   const [showFeed, setShowFeed] = useState(
     () => typeof window === "undefined" || localStorage.getItem("cz-auctions-show-feed") !== "0",
@@ -1052,15 +714,19 @@ export default function AuctionsPage() {
   // default (se AUCTION_DEFAULT_VISIBLE_STATS); samme opt-out-mønster som
   // RidersPage (#1006), hvor man klikker stats FRA i stedet for TIL.
   const { visibleStats, toggleStat, showAll, hideAll } = useStatsToggle({
-    storageKey: "cz-auctions-visible-stats-v2",
+    storageKey: "cz-auctions-visible-stats-v3",
     defaultVisible: AUCTION_DEFAULT_VISIBLE_STATS,
   });
+  const { t: tCommon } = useTranslation("common");
+  const { t: tRider } = useTranslation("rider");
+  const abilityColumns = useAbilityColumns(visibleStats, { read: (a) => a?.rider });
   // Bekræftelses-dialog for bud (auktionsbud, autobud-loft) — { mode, riderName, amount, onConfirm } | null
   const [bidConfirm, setBidConfirm] = useState(null);
   const [bidConfirmBusy, setBidConfirmBusy] = useState(false);
   // #194 race-confirm: { auctionId, newPrice, newMinBid } når server returnerer 409 price_changed
   const [raceConfirm, setRaceConfirm] = useState(null);
-  const [auctionSort, setAuctionSort] = useState({ key: null, dir: "desc" });
+  // #9011: tabellen starter på "slutter først", som wireframet.
+  const [auctionSort, setAuctionSort] = useState({ key: "calculated_end", dir: "asc" });
   // #8069 T10: manageren har ikke budt endnu → anbefalet raekke i listen (#3007)
   // og rundvisningen starter selv EN gang (i stedet for et banner over listen).
   const [needsFirstBid, setNeedsFirstBid] = useState(false);
@@ -1147,10 +813,6 @@ export default function AuctionsPage() {
     }
   }
 
-  function activeSort(key) {
-    if (key === "current_price" || key === "calculated_end" || key === "seller") return auctionSort.key === key;
-    return !auctionSort.key && riderFilters.filters.sort === key;
-  }
   function activeSortDir(key) {
     if (key === "current_price" || key === "calculated_end" || key === "seller") return auctionSort.dir;
     return riderFilters.filters.sort_dir;
@@ -1199,6 +861,7 @@ export default function AuctionsPage() {
   // #3007 målbarhed: log ÉN gang pr. besøg at en anbefaling faktisk kunne vises
   // (ikke hvert sekund `now` tikker, som ville oversvømme player_events).
   const loggedRecommendationShownRef = useRef(false);
+  const loggedRecommendationClickedRef = useRef(false);
   useEffect(() => {
     if (firstBidRecommendation && !loggedRecommendationShownRef.current) {
       loggedRecommendationShownRef.current = true;
@@ -1459,11 +1122,38 @@ export default function AuctionsPage() {
       if (a.rider && !filteredRiderOrder.has(a.rider.id)) return false;
       if (!passesAuctionPriceFilter(a)) return false;
       if (!passesWishlistFilter(a)) return false;
+      // #9011: chips "Mine bud" (auktioner jeg har budt paa) og "Skjul overbudte".
+      if (myBidsOnly && !(a.myHighestBid || getAuctionLeaderId(a) === myTeamId)) return false;
+      if (hideOutbid && isOverbidForMe(a, myTeamId)) return false;
       if (displayFilter === "my-situation") return mySituationIds.has(a.id);
       if (displayFilter === "other")        return a.rider?.team_id && a.rider.team_id !== myTeamId;
       return true;
     })
   );
+  const tableRows = applyAuctionSort(filtered, auctionSort);
+  const tableSort = auctionSort.key || riderFilters.filters.sort;
+  const recommendedAuctionId = firstBidRecommendation?.id ?? null;
+  // #9081: anbefalingen er en markeret raekke ("First pick"), ikke laengere en
+  // knap (#8316). "Brugt" = manageren aabner bud-arket paa netop den raekke.
+  // Én gang pr. besoeg, samme takt som _shown, saa forholdet er selve maalingen.
+  const openAuctionSheetTracked = (/** @type {string} */ id, proxy = false) => {
+    if (id && id === recommendedAuctionId && !loggedRecommendationClickedRef.current) {
+      loggedRecommendationClickedRef.current = true;
+      logEvent("onboarding_first_bid_recommendation_clicked", { proxy: Boolean(proxy) });
+    }
+    openAuctionSheet(id, proxy);
+  };
+  const sheetAuction = sheetAuctionId ? auctions.find(a => a.id === sheetAuctionId) ?? null : null;
+  const bidCtx = {
+    myTeamId, myBalance, reservedBalance, seniorCount: currentRiderCount, seniorLeads: myLeadingAuctions.filter(holdsSeniorSeat).length, academySquadCounts, seasonYear, scouting,
+    handleBid, handleSetProxy, handleRemoveProxy, requestBidConfirm,
+    watchlist, toggleWatchlist, reputationOn,
+  };
+  const auctionColumns = buildAuctionColumns({
+    t, ctx: bidCtx, isMobile, watchlist, toggleWatchlist, abilityColumns,
+    firstAuctionId: tableRows[0]?.id ?? null, recommendedAuctionId, flashingAuctionIds,
+    onOpenSheet: openAuctionSheetTracked,
+  });
 
   const FILTER_TABS = [
     { key: "my-situation", label: t("auctions:filter.mySituation", { count: mySituationCount }) },
@@ -1482,6 +1172,18 @@ export default function AuctionsPage() {
     // #2849 bølge 1: ÉN container-ramme om hele siden (T2, cap 1600px) —
     // erstatter det tidligere miks af max-w-full + spredte max-w-[1600px].
     <div className="max-w-[1600px] mx-auto">
+      {/* #9011: arket portales til body med samme z-modal som bekraeftelserne.
+          Mens bud-bekraeftelsen eller pris-ændringen er aaben, skjules arket
+          (budstaten bor i AuctionSheet og overlever), og det vender tilbage bagefter. */}
+      {sheetAuction && (
+        <AuctionSheet
+          auction={sheetAuction}
+          ctx={bidCtx}
+          covered={!!bidConfirm || !!raceConfirm}
+          startWithProxy={sheetProxy}
+          onClose={() => setSheetAuctionId(null)}
+        />
+      )}
       <OnboardingTour
         pageKey="auctions"
         steps={auctionsTourSteps}
@@ -1576,7 +1278,12 @@ export default function AuctionsPage() {
           <>
             <button
               type="button"
-              onClick={() => setShowFeed(v => !v)}
+              onClick={() => {
+                // Ejer 4/12 (#9147 afv-20): måler om live-feedet bruges, før
+                // standarden besluttes. Kun synlig/skjult, ingen persondata.
+                logEvent("auctions_feed_toggled", { visible: !showFeed });
+                setShowFeed(v => !v);
+              }}
               aria-pressed={showFeed}
               title={showFeed ? t("auctions:filter.feedTitleOn") : t("auctions:filter.feedTitleOff")}
               className={`${buttonClass({ variant: "secondary", size: "sm" })} ${showFeed ? "border-cz-3 text-cz-1" : ""}`}>
@@ -1605,48 +1312,6 @@ export default function AuctionsPage() {
         </Tabs>
       </div>
 
-      {/* #4628: DEN kanoniske T2-filterlinje. Soegefelt + ønskeliste-checkbox +
-          taellelinje paa ÉN raekke; det fulde RiderFilters-panel (11 felter +
-          evne-fold) og kolonne-toggle'en ligger bag "More filters", lukket som
-          standard (TASTE fork 1). RiderFilters er delt med Ryttere/Transfers —
-          derfor loeftes KUN navnefeltet ud (hideFields), saa det ikke staar to
-          gange, og panelets egne felter roeres ikke. */}
-      <FilterBar
-        className="mb-4"
-        search={{
-          value: riderFilters.filters.q,
-          onChange: e => riderFilters.onChange("q", e.target.value),
-          placeholder: t("auctions:filter.searchPlaceholder"),
-          ariaLabel: t("auctions:filter.searchAria"),
-        }}
-        checkbox={{
-          id: "auctions-wishlist-only",
-          label: t("auctions:filter.wishlistButton"),
-          checked: wishlistOnly,
-          onChange: e => setWishlistOnly(e.target.checked),
-        }}
-        moreLabel={t("auctions:filter.moreFilters")}
-        moreWide
-      >
-        <div className="flex w-full flex-col gap-3">
-          <StatsToggle
-            visibleStats={visibleStats}
-            onToggleStat={toggleStat}
-            onShowAll={showAll}
-            onHideAll={hideAll}
-          />
-          <RiderFilters
-            filters={riderFilters.filters}
-            onChange={riderFilters.onChange}
-            onReset={riderFilters.onReset}
-            showTeamFilter={false}
-            nationalities={riderFilters.nationalities}
-            showAuctionPriceFilter={true}
-            hideFields={["q"]}
-          />
-        </div>
-      </FilterBar>
-
       {loading ? (
         <PageLoader label={t("auctions:page.loadingAria")} />
       ) : loadError ? (
@@ -1662,56 +1327,116 @@ export default function AuctionsPage() {
       ) : (
         <AuctionsContent
           filter={displayFilter}
-          filtered={filtered}
+          rows={tableRows}
           totalCount={auctions.length}
-          scouting={scouting}
-          seasonYear={seasonYear}
           wishlistOnly={wishlistOnly}
-          mySituationBuckets={{
-            leading: sortByRiderOrder(myLeadingAuctions.filter(a => (!a.rider || filteredRiderOrder.has(a.rider.id)) && passesAuctionPriceFilter(a) && passesWishlistFilter(a))),
-            // #4262: skjulte overbudte auktioner filtreres ud af visningen her;
-            // de er stadig med i myOverbidAuctions (og dermed i "Mine
-            // auktioner"-taelleren), fordi buddet stadig staar.
-            overbid: sortByRiderOrder(myOverbidAuctions.filter(a => (!a.rider || filteredRiderOrder.has(a.rider.id)) && passesAuctionPriceFilter(a) && passesWishlistFilter(a) && !hiddenOverbidIds.has(a.id))),
-            selling: sortByRiderOrder(mySellingAuctions.filter(a => (!a.rider || filteredRiderOrder.has(a.rider.id)) && passesAuctionPriceFilter(a) && passesWishlistFilter(a))),
-          }}
-          myTeamId={myTeamId}
-          myBalance={myBalance}
-          reservedBalance={reservedBalance}
-          seniorCount={currentRiderCount}
-          academySquadCounts={academySquadCounts}
-          watchlist={watchlist}
-          toggleWatchlist={toggleWatchlist}
-          handleBid={handleBid}
-          handleSetProxy={handleSetProxy}
-          handleRemoveProxy={handleRemoveProxy}
-          requestBidConfirm={requestBidConfirm}
-          flashingAuctionIds={flashingAuctionIds}
-          visibleStats={visibleStats}
-          auctionSort={auctionSort}
-          activeSort={activeSort}
-          activeSortDir={activeSortDir}
-          handleSort={handleSort}
-          riderFiltersSort={riderFilters.filters.sort}
+          myBidsOnly={myBidsOnly}
+          hideOutbid={hideOutbid}
+          columns={auctionColumns}
+          sort={tableSort}
+          sortDir={activeSortDir(tableSort)}
+          onSort={handleSort}
+          rowZone={displayFilter === "my-situation" ? (a) => (getAuctionLeaderId(a) === myTeamId ? "success" : isOverbidForMe(a, myTeamId) ? "danger" : null) : null}
+          rowProps={(a) => ({
+            "data-auction-row": a.id,
+            className: a.id === recommendedAuctionId ? "outline-solid outline-1 -outline-offset-1 outline-cz-accent/40" : undefined,
+          })}
+          titleBar={(columnsControl) => (
+            <RiderFilters
+              layout="titleline"
+              titlePage="auctions"
+              filters={riderFilters.filters}
+              onChange={riderFilters.onChange}
+              onReset={riderFilters.onReset}
+              showTeamFilter={false}
+              nationalities={riderFilters.nationalities}
+              showAuctionPriceFilter={true}
+              barChoices={false}
+              activeChips
+              leadChoices={[{
+                key: "list",
+                only: "phone",
+                ariaLabel: t("auctions:filter.listLabel"),
+                value: wishlistOnly ? "wishlist" : "all",
+                onChange: (e) => setWishlistOnly(e.target.value === "wishlist"),
+                options: [
+                  { value: "all", label: t("auctions:filter.listAll") },
+                  { value: "wishlist", label: t("auctions:filter.wishlistButton") },
+                ],
+              }]}
+              chips={[
+                { key: "my-bids", label: t("auctions:filter.myBids"), pressed: myBidsOnly, onClick: () => setMyBidsOnly(v => !v), testId: "auction-chip-my-bids" },
+                { key: "hide-outbid", label: t("auctions:filter.hideOutbid"), pressed: hideOutbid, onClick: () => setHideOutbid(v => !v), testId: "auction-chip-hide-outbid" },
+              ]}
+              trailing={
+                <span className="flex items-center gap-1.5 max-sm:hidden">
+                  {[
+                    { key: "wishlist", label: t("auctions:filter.wishlistButton"), on: wishlistOnly, set: setWishlistOnly },
+                    { key: "my-bids", label: t("auctions:filter.myBids"), on: myBidsOnly, set: setMyBidsOnly },
+                    { key: "hide-outbid", label: t("auctions:filter.hideOutbid"), on: hideOutbid, set: setHideOutbid },
+                  ].map(({ key, label, on, set }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={on}
+                      data-testid={`auction-toggle-${key}`}
+                      onClick={() => set(v => !v)}
+                      className={`whitespace-nowrap rounded-cz border px-2.5 py-1 text-xs transition-colors ${on ? "border-cz-3 bg-cz-subtle text-cz-1" : "border-cz-border text-cz-2 hover:text-cz-1"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </span>
+              }
+              saved={{
+                children: (
+                  <SavedFilters
+                    userId={userId}
+                    teamId={myTeamId}
+                    filters={riderFilters.filters}
+                    defaults={DEFAULT_FILTERS}
+                    onApply={(saved) => {
+                      riderFilters.setFilters({ ...DEFAULT_FILTERS, ...saved });
+                      // Codex #9147: et gemt filter med egen rytter-sortering skal
+                      // bestemme rækkefølgen (som på main), ikke standarden Tid.
+                      if (saved?.sort && saved.sort !== DEFAULT_FILTERS.sort) setAuctionSort({ key: null, dir: "desc" });
+                    }}
+                  />
+                ),
+              }}
+              columnsControl={columnsControl ?? abilityColumnsControl({
+                visible: visibleStats,
+                toggle: toggleStat,
+                showAll,
+                hideAll,
+                tCommon,
+                tRider,
+              })}
+              sheetExtra={
+                <AuctionMobileSortControl
+                  visibleStats={visibleStats}
+                  activeSortDir={activeSortDir}
+                  handleSort={handleSort}
+                  riderFiltersSort={riderFilters.filters.sort}
+                  auctionSort={auctionSort}
+                  reputationOn={reputationOn}
+                />
+              }
+            />
+          )}
           feedEvents={feedEvents}
           auctionsById={auctionsById}
+          myTeamId={myTeamId}
           now={now}
           showFeed={showFeed}
-          recommendedAuctionId={firstBidRecommendation?.id ?? null}
-          // #4262: skjul/vis-igen af overbudte auktioner (ren visning).
-          onHideOverbid={hideOverbidAuction}
-          onShowHiddenOverbid={showHiddenOverbid}
-          hiddenOverbidCount={myOverbidAuctions.filter(a => hiddenOverbidIds.has(a.id)).length}
+          teamNamesById={teamNamesById}
           // #4628: tomme tilstande skal have en vej videre (TASTE fork 4).
           onClearWishlist={() => setWishlistOnly(false)}
+          onClearChips={() => { setMyBidsOnly(false); setHideOutbid(false); }}
           onBrowseAll={() => pickFilter("all")}
-          // #3401: best-effort navne-snapshot til post-hammerslag-berigelse af
-          // "Modbud"-labels for auktioner der er lukket (ingen ekstra fetch —
-          // genbruger cachen der allerede bygges til fører-navnet, #196/#910).
-          teamNamesById={teamNamesById}
-          reputationOn={reputationOn}
         />
       )}
+
     </div>
   );
 }
@@ -1738,105 +1463,6 @@ function applyAuctionSort(list, auctionSort) {
   });
 }
 
-// #2849 bølge 1: cz-table-recipens header-typografi (11px uppercase, tracking
-// .06em, font-data) — farven (--text-3/aktiv-accent) styres fortsat af selve
-// SortableTh-komponenten, så den ikke dupliceres her.
-const TH_BASE = "font-data text-2xs font-semibold uppercase tracking-[.06em]";
-
-function AuctionTableHead({ visibleStats, activeSort, activeSortDir, handleSort, riderFiltersSort, auctionSort, reputationOn }) {
-  const { t } = useTranslation("auctions");
-  const typeLabel = useTypeColumnLabel(); // #5435
-  const visibleStatsArr = STATS.filter(k => visibleStats?.has(k));
-  return (
-    // Thead's shadow-sm er fjernet — hairline-rulen på tr'en herunder (border-b)
-    // er nu den eneste adskillelse, jf. cz-table-recipen.
-    <thead className="sticky top-0 z-table-head bg-cz-card">
-      <tr className="border-b border-cz-border">
-        <SortTh sortKey="firstname" sort={activeSort("firstname") ? "firstname" : riderFiltersSort}
-          sortDir={activeSortDir("firstname")} onSort={handleSort}
-          className={`px-3 py-3 text-left sticky left-0 z-table-head bg-cz-card border-r border-cz-border ${TH_BASE}`}>{t("table.rider")}</SortTh>
-        {/* #228: Nation — samme sorterbare mønster som ryttersiden (NationCell). */}
-        <SortTh sortKey="nationality_code" sort={activeSort("nationality_code") ? "nationality_code" : riderFiltersSort}
-          sortDir={activeSortDir("nationality_code")} onSort={handleSort}
-          className={`px-2 py-3 text-left hidden xl:table-cell ${TH_BASE}`}>{t("table.nation")}</SortTh>
-        {/* #228: Status — badge-kolonne som på de andre rytteroversigter. */}
-        <SortTh sortKey="is_u25" sort={activeSort("is_u25") ? "is_u25" : riderFiltersSort}
-          sortDir={activeSortDir("is_u25")} onSort={handleSort}
-          className={`px-3 py-3 text-left ${TH_BASE}`}>{t("table.status")}</SortTh>
-        {/* #228 v2: Ryttertype — samme komponent/mønster som ryttersiden, lige efter Status. */}
-        <SortTh sortKey="primary_type" sort={activeSort("primary_type") ? "primary_type" : riderFiltersSort}
-          sortDir={activeSortDir("primary_type")} onSort={handleSort}
-          className={`px-3 py-3 text-left ${TH_BASE}`}>{typeLabel}</SortTh>
-        {/* #228: kolonneprioritet — navn, alder, løn, højeste bud, tid tilbage
-            forrest (altid synlige, ikke gemt bag et breakpoint). */}
-        <SortTh sortKey="birthdate" sort={activeSort("birthdate") ? "birthdate" : riderFiltersSort}
-          sortDir={activeSortDir("birthdate")} onSort={handleSort}
-          className={`px-2 py-3 text-center ${TH_BASE}`}>{t("table.age")}</SortTh>
-        <SortTh sortKey="salary" sort={activeSort("salary") ? "salary" : riderFiltersSort}
-          sortDir={activeSortDir("salary")} onSort={handleSort}
-          className={`px-2 py-3 text-right ${TH_BASE}`}>{t("table.salary")}</SortTh>
-        {/* #228 v2: Værdi lige ved siden af Højeste bud (værdi først). */}
-        <SortTh sortKey="value" sort={activeSort("value") ? "value" : riderFiltersSort}
-          sortDir={activeSortDir("value")} onSort={handleSort}
-          className={`px-2 py-3 text-right ${TH_BASE}`}>{t("table.value")}</SortTh>
-        {/* #3956: popularitet manglede helt på auktionssiden — en spiller
-            påpegede direkte at netop auktionen er det mest oplagte sted at se
-            tallet (samme rå riders.popularity som RidersPage/#3622). Generisk
-            sort-gren i riderColumnSort.js (a[filters.sort]) dækker allerede
-            plain numeriske felter, så ingen ny sort-case nødvendig. */}
-        <SortTh sortKey={reputationOn ? "reputation" : "popularity"} sort={activeSort(reputationOn ? "reputation" : "popularity") ? (reputationOn ? "reputation" : "popularity") : riderFiltersSort}
-          sortDir={activeSortDir(reputationOn ? "reputation" : "popularity")} onSort={handleSort}
-          title={t(reputationOn ? "table.reputationTitle" : "table.popularityTitle")}
-          className={`px-2 py-3 text-right ${TH_BASE}`}>{t(reputationOn ? "table.reputation" : "table.popularity")}</SortTh>
-        <SortTh sortKey="current_price"
-          sort={auctionSort.key} sortDir={auctionSort.dir} onSort={handleSort}
-          className={`px-3 py-3 text-right whitespace-nowrap ${TH_BASE}`}>
-          {t("table.highestBid")}
-        </SortTh>
-        <SortTh sortKey="calculated_end"
-          sort={auctionSort.key} sortDir={auctionSort.dir} onSort={handleSort}
-          className={`px-3 py-3 text-center whitespace-nowrap ${TH_BASE}`}>
-          {t("table.timeLeft")}
-        </SortTh>
-        {/* #2464: OVR-kolonne — sorterbar via den dekorerede _ovr (rytter-niveau). */}
-        <SortTh sortKey="_ovr" sort={activeSort("_ovr") ? "_ovr" : riderFiltersSort}
-          sortDir={activeSortDir("_ovr")} onSort={handleSort}
-          title={t("table.ovrTitle")}
-          className={`px-2 py-3 text-center ${TH_BASE}`}>
-          {t("riders:table.rating")}
-        </SortTh>
-        <SortTh sortKey="_scoutMid"
-          sort={activeSort("_scoutMid") ? "_scoutMid" : riderFiltersSort}
-          sortDir={activeSortDir("_scoutMid")} onSort={handleSort}
-          className={`px-3 py-3 text-left whitespace-nowrap ${TH_BASE}`}>{t("table.potential")}</SortTh>
-        {/* #3067: var en almindelig <th> uden onSort, men brugte samme TH_BASE-
-            typografi som de sorterbare headers omkring den — spillerne prøvede at
-            sortere på den og fik intet respons (12 rage clicks, Clarity 21-27/7).
-            Nu en rigtig SortTh (sorterer alfabetisk på sælgernavn/"AI"). */}
-        <SortTh sortKey="seller" sort={auctionSort.key} sortDir={auctionSort.dir} onSort={handleSort}
-          className={`px-3 py-3 text-left hidden xl:table-cell ${TH_BASE}`}>{t("table.seller")}</SortTh>
-        {visibleStatsArr.map(key => (
-          <SortTh key={key} sortKey={key}
-            sort={activeSort(key) ? key : riderFiltersSort}
-            sortDir={activeSortDir(key)} onSort={handleSort}
-            className={`px-1 py-3 text-center w-9 hyphens-auto wrap-anywhere ${TH_BASE}`}>{t(`rider:racePreview.derived.${key}`)}</SortTh>
-        ))}
-        {/* Sticky bud-kolonne: 1px border-rule (border-l) erstatter den rå
-            skygge; .auction-bid-cell giver opak cellebund (index.css). */}
-        <th className={`auction-bid-cell px-3 py-3 text-left text-cz-3 sticky right-0 z-table-head border-l border-cz-border ${TH_BASE}`}>{t("table.bid")}</th>
-      </tr>
-    </thead>
-  );
-}
-
-// #3783: mobil-sorterings-kontrol for auktionslisten. Sorterings-TILSTANDEN
-// (auctionSort/riderFilters) fandtes allerede og virkede på mobil-kortlisten —
-// det var kun KONTROLLEN der manglede, fordi den boede i desktop-tabelhovedet
-// (AuctionTableHead), som forsvinder under md-breakpointet. Genbruger NØJAGTIG
-// samme handleSort/activeSort/activeSortDir-abstraktion som headeren (#1755) —
-// ingen ny sort-logik — og samme Select+retningsknap-mønster som RidersPage's
-// MobileSortControl (#9). Sluttidspunkt (calculated_end) er første mulighed
-// efter navn, jf. issue-rapportens konkrete ønske ("sort for time").
 function AuctionMobileSortControl({ visibleStats, activeSortDir, handleSort, riderFiltersSort, auctionSort, reputationOn }) {
   const { t } = useTranslation("auctions");
   const typeLabel = useTypeColumnLabel(); // #5435
@@ -1863,7 +1489,8 @@ function AuctionMobileSortControl({ visibleStats, activeSortDir, handleSort, rid
   return (
     <div className="md:hidden flex items-end gap-2 mb-3">
       <label className="flex-1 min-w-0">
-        <span className="block text-cz-3 text-3xs uppercase tracking-wider mb-1">{t("mobileSort.label")}</span>
+        {/* Ejer 4/12 (afv-14): samme overskrift som arkets andre felter. */}
+        <span className={labelClass()}>{t("mobileSort.label")}</span>
         <Select size="sm" value={currentKey} onChange={(e) => handleSort(e.target.value)} className="w-full">
           {options.map(({ key, label }) => (
             <option key={key} value={key}>{label}</option>
@@ -1886,225 +1513,251 @@ function AuctionMobileSortControl({ visibleStats, activeSortDir, handleSort, rid
   );
 }
 
-// #2849 bølge 1: DENNE tabel konverteres bevidst IKKE til <DataTable> (T2's
-// kanoniske komponent). DataTable-API'et understøtter kun ét sticky-hjørne
-// (venstre navnekolonne) — auktionstabellen har OGSÅ en sticky HØJRE bud-
-// kolonne (live-budflowet er spillets kerne og skal altid være synlig ved
-// horisontal scroll), som DataTable ikke har en recipe for. I stedet
-// genbruges cz-table-recipens VÆRDIER direkte (WRAP-radius/border, header-
-// typografi, border-rule i stedet for box-shadow) uden at bytte selve
-// tabel-primitivet.
-//
-// #5124-audit (D-047 til de fire håndrullede tabeller): tabellen med den
-// sticky bud-kolonne herunder er `hidden md:block` og vises ALDRIG under
-// 768px — under den grænse viser `md:hidden`-grenen ovenfor AuctionCard i
-// stedet, en fuldt stablet kort-visning uden tabel/sticky-kolonne/vandret
-// scroll, bygget før #5124 (se AuctionCard's egne #228/#2849 bølge 6/#3956-
-// kommentarer). Der er derfor ingen sticky bud-kolonne at gøre "brugbar" på
-// mobil — den findes ikke dér. Verificeret med
-// frontend/tests/e2e/5124-auctions-mobile.spec.js.
-function AuctionList({ auctions, sectionId, sharedProps, onHide = null }) {
-  const sorted = applyAuctionSort(auctions, sharedProps.auctionSort);
-  return (
-    <>
-      <AuctionMobileSortControl
-        visibleStats={sharedProps.visibleStats}
-        activeSortDir={sharedProps.activeSortDir}
-        handleSort={sharedProps.handleSort}
-        riderFiltersSort={sharedProps.riderFiltersSort}
-        auctionSort={sharedProps.auctionSort}
-        reputationOn={sharedProps.reputationOn}
-      />
-      <div className="md:hidden flex flex-col gap-3">
-        {sorted.map((a, i) => (
-          <AuctionCard
-            key={a.id}
-            auction={a}
-            myTeamId={sharedProps.myTeamId}
-            myBalance={sharedProps.myBalance}
-            reservedBalance={sharedProps.reservedBalance}
-            seniorCount={sharedProps.seniorCount}
-            academySquadCounts={sharedProps.academySquadCounts}
-            watchlist={sharedProps.watchlist}
-            onToggleWatchlist={sharedProps.toggleWatchlist}
-            onBid={sharedProps.handleBid}
-            onSetProxy={sharedProps.handleSetProxy}
-            onRemoveProxy={sharedProps.handleRemoveProxy}
-            requestBidConfirm={sharedProps.requestBidConfirm}
-            isFirst={sectionId === "main" && i === 0}
-            isFlashing={sharedProps.flashingAuctionIds.has(a.id)}
-            isRecommended={sectionId === "main" && sharedProps.recommendedAuctionId === a.id}
-            visibleStats={sharedProps.visibleStats}
-            scouting={sharedProps.scouting}
-            seasonYear={sharedProps.seasonYear}
-            reputationOn={sharedProps.reputationOn}
-            onHide={onHide}
-          />
-        ))}
-      </div>
-      <div className={`hidden md:block min-w-0 ${WRAP}`}>
-        <div className="overflow-auto max-h-[calc(100vh-220px)]">
-          <table data-sortable className="w-full text-xs">
-            <AuctionTableHead
-              visibleStats={sharedProps.visibleStats}
-              activeSort={sharedProps.activeSort}
-              activeSortDir={sharedProps.activeSortDir}
-              handleSort={sharedProps.handleSort}
-              riderFiltersSort={sharedProps.riderFiltersSort}
-              auctionSort={sharedProps.auctionSort}
-              reputationOn={sharedProps.reputationOn}
-            />
-            <tbody>
-              {sorted.map((a, i) => (
-                <AuctionRow
-                  key={a.id}
-                  auction={a}
-                  myTeamId={sharedProps.myTeamId}
-                  myBalance={sharedProps.myBalance}
-                  reservedBalance={sharedProps.reservedBalance}
-                  seniorCount={sharedProps.seniorCount}
-                  academySquadCounts={sharedProps.academySquadCounts}
-                  watchlist={sharedProps.watchlist}
-                  onToggleWatchlist={sharedProps.toggleWatchlist}
-                  onBid={sharedProps.handleBid}
-                  onSetProxy={sharedProps.handleSetProxy}
-                  onRemoveProxy={sharedProps.handleRemoveProxy}
-                  requestBidConfirm={sharedProps.requestBidConfirm}
-                  isFirst={sectionId === "main" && i === 0}
-                  isFlashing={sharedProps.flashingAuctionIds.has(a.id)}
-                  isRecommended={sectionId === "main" && sharedProps.recommendedAuctionId === a.id}
-                  visibleStats={sharedProps.visibleStats}
-                  scouting={sharedProps.scouting}
-                  seasonYear={sharedProps.seasonYear}
-                  reputationOn={sharedProps.reputationOn}
-                  onHide={onHide}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </>
-  );
+// ── Tabellens kolonner (#9011, wireframe 02c) ─────────────────────────────────
+function buildAuctionColumns({ t, ctx, isMobile, watchlist, toggleWatchlist, abilityColumns, firstAuctionId, recommendedAuctionId, flashingAuctionIds, onOpenSheet }) {
+  const riderNameOf = (a) => (a.rider ? `${a.rider.firstname} ${a.rider.lastname}` : t("auctions:fallback.rider"));
+  const nameCell = (a) => {
+    const r = a.rider;
+    return (
+      <>
+        {/* Wireframe 02c: stjernen staar paa computeren, ikke paa telefonen. */}
+        {r?.id && !isMobile && <WatchlistStar active={watchlist?.has(r.id)} onToggle={() => toggleWatchlist(r.id)} />}
+        <RiderNameCell
+          id={r?.id}
+          firstname={r?.firstname}
+          lastname={r?.lastname}
+          stopPropagation
+          wrap={isMobile}
+          className="text-cz-1 transition-colors hover:text-cz-accent-t"
+        />
+      </>
+    );
+  };
+  return [
+    {
+      key: "nation",
+      header: <span className="sr-only">{t("auctions:table.nation")}</span>,
+      mobileLabel: t("auctions:table.nation"),
+      compact: true,
+      mobileLead: true,
+      render: (a) => <NationCell code={a.rider?.nationality_code} flagOnly />,
+    },
+    {
+      key: "name",
+      header: t("auctions:table.rider"),
+      sticky: true,
+      sortKey: "firstname",
+      // Låst ejer-regel (17/11, gentaget 4/12): navnecellen viser KUN navnet.
+      // Mærker står i Status-kolonnen (computer); status ved buddet (telefon).
+      render: (a) => nameCell(a),
+    },
+    {
+      key: "age",
+      header: t("auctions:table.age"),
+      sortKey: "birthdate",
+      numeric: true,
+      compact: true,
+      mobilePinned: true,
+      mobileOrder: -1,
+      render: (a) => <span className="text-xs text-cz-2">{ageForSeason(a.rider?.birthdate, ctx.seasonYear) ?? "—"}</span>,
+    },
+    // afv-02 (ejer 4/12): mærkerne (U25, ungdom, flash, forlænget …) har deres
+    // egen kolonne, som før #9011, så navnecellen og rækken holdes lave.
+    {
+      key: "status",
+      header: t("auctions:table.status"),
+      desktopOnly: true,
+      compact: true,
+      render: (a) => (
+        <span className="whitespace-nowrap text-3xs uppercase tracking-[.04em] text-cz-3">
+          <AuctionBadges auction={a} ctx={ctx} isRecommended={a.id === recommendedAuctionId} t={t} />
+        </span>
+      ),
+    },
+    {
+      key: "rating",
+      header: t("riders:table.rating"),
+      sortKey: "_ovr",
+      numeric: true,
+      compact: true,
+      desktopOnly: true,
+      // Bedste rolle ved tallet, som før #9011 og som i rytterdatabasen.
+      render: (a) => <RatingPlate rider={a.rider} withRole />,
+    },
+    {
+      key: "potential",
+      header: t("auctions:table.potential"),
+      sortKey: "_scoutMid",
+      desktopOnly: true,
+      render: (a) => <PotentialCell rider={a.rider} scouting={ctx.scouting} />,
+    },
+    {
+      key: "ratingPotential",
+      header: `${t("riders:table.rating")} / ${t("auctions:table.potential")}`,
+      // tracking-normal: den bredeste overskrift afgør, om tabellen passer ved 375 px.
+      mobileHeader: <span className="block text-right tracking-normal">{t("riders:table.rating")}<br />{t("auctions:table.potential")}</span>,
+      mobileLabel: `${t("riders:table.rating")} / ${t("auctions:table.potential")}`,
+      sortKey: "_ovr",
+      numeric: true,
+      mobileOnly: true,
+      render: (a) => <RatingPotentialStack rider={a.rider} scouting={ctx.scouting} />,
+    },
+    {
+      key: "value",
+      header: t("auctions:table.value"),
+      sortKey: "value",
+      numeric: true,
+      render: (a) => <span className="text-cz-2">{amount(getRiderMarketValue(a.rider))}</span>,
+    },
+    {
+      key: "salary",
+      header: t("auctions:table.salary"),
+      sortKey: "salary",
+      numeric: true,
+      render: (a) => <span className="text-cz-2">{amount(getRiderSalary(a.rider))}</span>,
+    },
+    {
+      key: "bidTime",
+      header: t("auctions:table.bidTime"),
+      mobileLabel: t("auctions:table.bidTime"),
+      sortKey: "calculated_end",
+      numeric: true,
+      mobileOnly: true,
+      render: (a) => (
+        <span className="inline-flex flex-col items-end gap-0.5">
+          {/* Navnecellen er kun navnet: Du fører / Overbudt står som tekst over
+              buddet (ikke kun farve, WCAG 1.4.1). Føreren står i arket. */}
+          <BidStatusTag auction={a} myTeamId={ctx.myTeamId} t={t} mineOnly className="leading-none" />
+          <span
+            className={`font-semibold ${getAuctionLeaderId(a) === ctx.myTeamId ? "text-cz-success" : isOverbidForMe(a, ctx.myTeamId) ? "text-cz-danger" : "text-cz-1"} ${flashingAuctionIds.has(a.id) ? "cz-pulse-flash" : ""}`}
+            title={bidDetailTitle(a, ctx.myTeamId, t)}
+          >
+            {amount(a.current_price ?? 0)}
+          </span>
+          <span data-tour={a.id === firstAuctionId ? "auctions-countdown" : undefined}>
+            <TimeLeft end={a.calculated_end} status={a.status} />
+          </span>
+        </span>
+      ),
+    },
+    // afv-15 (ejer 4/12): Sælger står lige før evnerne, som før #9011, så Værdi
+    // står fremme og ikke under byd-blokken ved 1440.
+    {
+      key: "seller",
+      header: t("auctions:table.seller"),
+      sortKey: "seller",
+      render: (a) => <span data-testid="auction-seller" className="whitespace-nowrap text-xs text-cz-2">{getAuctionSellerLabel(a)}</span>,
+    },
+    ...abilityColumns,
+    {
+      key: "bid",
+      header: t("auctions:table.bid"),
+      desktopOnly: true,
+      stickyEnd: true,
+      renderHeader: ({ sort, sortDir, onSort }) => (
+        <span className={BID_GRID}>
+          <SortHeaderButton sortKey="current_price" label={t("auctions:table.highestBid")} sort={sort} sortDir={sortDir} onSort={onSort} />
+          <SortHeaderButton sortKey="calculated_end" label={t("auctions:table.timeLeft")} sort={sort} sortDir={sortDir} onSort={onSort} />
+          <span>{t("auctions:table.bid")}</span>
+        </span>
+      ),
+      render: (a) => (
+        <AuctionBidBlock
+          auction={a}
+          ctx={ctx}
+          isFirst={a.id === firstAuctionId}
+          isFlashing={flashingAuctionIds.has(a.id)}
+          onOpenSheet={(proxy = false) => onOpenSheet(a.id, proxy)}
+        />
+      ),
+    },
+    {
+      key: "action",
+      header: <span className="sr-only">{t("auctions:table.bid")}</span>,
+      mobileLabel: t("auctions:table.bid"),
+      compact: true,
+      mobileOnly: true,
+      mobilePinned: true,
+      mobileOrder: 99,
+      render: (a) => (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={t("auctions:sheet.moreAria", { name: riderNameOf(a) })}
+          data-testid={`auction-more-${a.id}`}
+          data-tour={a.id === firstAuctionId ? "auctions-bid-input" : undefined}
+          onClick={() => onOpenSheet(a.id)}
+          className="relative -me-1.5 inline-flex h-11 w-8 items-center justify-center rounded-cz text-cz-2 transition-colors after:absolute after:inset-y-0 after:-inset-x-1.5 after:content-[''] hover:text-cz-1"
+        >
+          <MoreIcon size={18} aria-hidden="true" />
+        </button>
+      ),
+    },
+  ];
 }
 
-function MySituationSection({ title, badgeClass, auctions, sectionId, sharedProps, onHide = null, action = null }) {
-  if (auctions.length === 0 && !action) return null;
-  return (
-    <section className="mb-5">
-      <div className="flex items-baseline gap-2 mb-2">
-        <h2 className={`text-sm font-bold ${badgeClass}`}>{title}</h2>
-        <span className="text-cz-3 text-xs font-mono">({auctions.length})</span>
-        {action}
-      </div>
-      {auctions.length > 0 && (
-        <AuctionList auctions={auctions} sectionId={sectionId} sharedProps={sharedProps} onHide={onHide} />
-      )}
-    </section>
-  );
-}
-
+// ── Indhold: tabel + live bud-feed ────────────────────────────────────────────
 function AuctionsContent(props) {
   const { t } = useTranslation("auctions");
   const {
-    filter, filtered, totalCount, wishlistOnly, mySituationBuckets,
+    filter, rows, totalCount, wishlistOnly, myBidsOnly, hideOutbid,
+    columns, sort, sortDir, onSort, rowZone, rowProps, titleBar,
     feedEvents, auctionsById, myTeamId, now, showFeed, teamNamesById,
-    onHideOverbid, onShowHiddenOverbid, hiddenOverbidCount,
-    onClearWishlist, onBrowseAll,
-    ...rest
+    onClearWishlist, onClearChips, onBrowseAll,
   } = props;
-  const sharedProps = { myTeamId, ...rest };
-  const mySituationVisibleCount = mySituationBuckets.leading.length + mySituationBuckets.overbid.length + mySituationBuckets.selling.length;
-
-  const isEmpty = filter === "my-situation"
-    ? mySituationVisibleCount === 0
-    : filtered.length === 0;
+  const chipsOn = myBidsOnly || hideOutbid;
+  // Tomme tilstande: en vej videre (#4628, TASTE fork 4). Tabellens titel-linje
+  // bliver staaende, saa et filter der toemte listen kan slaas fra igen.
+  const empty = (
+    <EmptyState
+      icon={wishlistOnly ? <StarIcon size={26} aria-hidden="true" /> : <TagIcon size={26} aria-hidden="true" />}
+      title={
+        wishlistOnly ? t("empty.wishlistNoResults")
+          : filter === "my-situation" ? t("empty.noInvolvementMySituation") : t("empty.noResults")
+      }
+      description={
+        wishlistOnly ? t("empty.wishlistHelp")
+          : filter === "my-situation" ? t("empty.browseSuggestion") : t("empty.startAuctionSuggestion")
+      }
+      action={
+        wishlistOnly ? (
+          <Button size="sm" variant="secondary" onClick={onClearWishlist}>{t("empty.actionClearWishlist")}</Button>
+        ) : chipsOn ? (
+          <Button size="sm" variant="secondary" onClick={onClearChips}>{t("empty.actionClearFilters")}</Button>
+        ) : filter === "my-situation" ? (
+          <Button size="sm" variant="secondary" onClick={onBrowseAll}>{t("empty.actionBrowseAll")}</Button>
+        ) : (
+          <NavLink to="/riders" className={buttonClass({ variant: "secondary", size: "sm" })}>{t("empty.actionStartAuction")}</NavLink>
+        )
+      }
+    />
+  );
 
   return (
     <div className={showFeed ? "md:grid md:grid-cols-[minmax(0,1fr)_280px] md:gap-4" : ""}>
-      <div className="min-w-0">
-        {isEmpty ? (
-          // #2849 bølge 1: canonical EmptyState inde i en Section (chrome
-          // renderer altid, kun body swapper).
-          <Section>
-            <EmptyState
-              icon={wishlistOnly ? <StarIcon size={26} aria-hidden="true" /> : <TagIcon size={26} aria-hidden="true" />}
-              title={
-                wishlistOnly
-                  ? t("empty.wishlistNoResults")
-                  : (filter === "my-situation" ? t("empty.noInvolvementMySituation") : t("empty.noResults"))
-              }
-              description={
-                wishlistOnly
-                  ? t("empty.wishlistHelp")
-                  : (filter === "my-situation" ? t("empty.browseSuggestion") : t("empty.startAuctionSuggestion"))
-              }
-              // #4628 (TASTE fork 4): ÉN knap der foerer derhen — de tre tomme
-              // tilstande her stod med ren beskrivelse og ingen vej videre.
-              action={
-                wishlistOnly ? (
-                  <Button size="sm" variant="secondary" onClick={onClearWishlist}>
-                    {t("empty.actionClearWishlist")}
-                  </Button>
-                ) : filter === "my-situation" ? (
-                  <Button size="sm" variant="secondary" onClick={onBrowseAll}>
-                    {t("empty.actionBrowseAll")}
-                  </Button>
-                ) : (
-                  <NavLink to="/riders" className={buttonClass({ variant: "secondary", size: "sm" })}>
-                    {t("empty.actionStartAuction")}
-                  </NavLink>
-                )
-              }
-            />
-          </Section>
-        ) : filter === "my-situation" ? (
-          <>
-            <MySituationSection
-              title={t("section.leading")}
-              badgeClass="text-cz-success"
-              auctions={mySituationBuckets.leading}
-              sectionId="leading"
-              sharedProps={sharedProps}
-            />
-            {/* #4262: hvert overbudt-kort/-raekke faar et lille X der skjuler
-                auktionen fra listen (ren visning, buddet staar). Er noget
-                skjult, staar der en quiet action ved siden af overskriften der
-                henter dem frem igen. */}
-            <MySituationSection
-              title={t("section.overbid")}
-              badgeClass="text-cz-danger"
-              auctions={mySituationBuckets.overbid}
-              sectionId="overbid"
-              sharedProps={sharedProps}
-              onHide={onHideOverbid}
-              action={
-                hiddenOverbidCount > 0 ? (
-                  <button
-                    type="button"
-                    onClick={onShowHiddenOverbid}
-                    className="text-xs font-medium text-cz-accent-t hover:underline"
-                  >
-                    {t("overbidHidden.showAgain", { count: hiddenOverbidCount })}
-                  </button>
-                ) : null
-              }
-            />
-            <MySituationSection
-              title={t("section.selling")}
-              badgeClass="text-cz-info"
-              auctions={mySituationBuckets.selling}
-              sectionId="selling"
-              sharedProps={sharedProps}
-            />
-          </>
-        ) : (
-          <AuctionList auctions={filtered} sectionId="main" sharedProps={sharedProps} />
-        )}
-        {/* #2849 T2-kontrakt: count-linje under auktionslisten (docs/design/PAGE_TEMPLATES.md). */}
-        {!isEmpty && (
-          <p className="mt-2 text-cz-3 text-xs font-data">
-            {t("auctions:list.countLine", { shown: filtered.length, total: totalCount })}
+      <div className="@container/auctions min-w-0">
+        <DataTable
+          // Ejer 4/12 (afv-01): rækkerne må ikke være højere end før.
+          dense
+          mobileNameMinClass="min-w-20"
+          label={t("page.title")}
+          columns={columns}
+          rows={rows}
+          rowKey={(a) => a.id}
+          rowZone={rowZone}
+          rowProps={rowProps}
+          sort={sort}
+          sortDir={sortDir}
+          onSort={onSort}
+          mobileDefaults={["ratingPotential", "bidTime"]}
+          mobileColumnCount={2}
+          titleBar={titleBar}
+          empty={empty}
+        />
+        {/* #2849 T2-kontrakt: count-linje under listen (docs/design/PAGE_TEMPLATES.md). */}
+        {rows.length > 0 && (
+          <p className="mt-2 font-data text-xs text-cz-3">
+            {t("auctions:list.countLine", { shown: rows.length, total: totalCount })}
           </p>
         )}
       </div>

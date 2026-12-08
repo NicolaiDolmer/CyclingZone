@@ -372,6 +372,23 @@ export function weekCells({
   }));
 }
 
+// Det laaste pas sidder i det felt, hvis kilde er dagens laaste prioritet (det kan vaere flyttet af et loeb).
+export function isLockedPass(cell: WeekCell | undefined, slot: number, lockSlot: number | null): boolean {
+  if (lockSlot == null || !cell || (cell.kind !== "session" && cell.kind !== "ran")) return false;
+  return (cell.sourceSlot ?? slot) === lockSlot;
+}
+
+// Laasen paa en lukket dag (telefon) vises kun, naar det laaste pas faktisk staar i et felt:
+// ikke naar loeb har taget alle felter, og ikke naar passet staar paa et ventende felt i dag.
+export function dayHasLockedPass(dayCells: readonly WeekCell[], lockSlot: number | null): boolean {
+  return dayCells.some((cell, slot) => isLockedPass(cell, slot, lockSlot));
+}
+
+// Det loebene tog, med samme opslag som feltprioriteten (WeekBlockEditor): et tomt felt er hvile.
+export function takenSessions(days: ProgramWeekDays | null | undefined, draft: Draft, weekday: string, sources: readonly number[]): string[] {
+  return sources.map((source) => draftCellSession(days, draft, weekday, source) ?? "rest");
+}
+
 // Dagens tegn paa telefonen: loeb (flag), og om dagen har rettelser der ikke er gemt.
 export function dayMarks(dayCells: readonly WeekCell[]): { races: number; changed: number } {
   return {

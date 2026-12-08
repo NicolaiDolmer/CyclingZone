@@ -46,6 +46,11 @@ export function resolveNotificationLink(notification, fallbackLink) {
   const n = notification || {};
   const meta = n.metadata || {};
 
+  // #6923: beskeder om spillerens egne idéer lander på fanen Ideas, ved "Mine idéer".
+  if (n.type === "admin_notice" && (meta.communityIdeaAction === "review_revision" || meta.communityIdeaAction === "archived")) {
+    return "/roadmap?tab=ideas&myIdeas=1";
+  }
+
   if (TRANSFER_DECISION_TYPES.has(n.type)) {
     return fallbackLink ?? null;
   }

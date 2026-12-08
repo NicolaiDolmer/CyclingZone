@@ -57,6 +57,7 @@ async function eveningSweep(state, fake, { now = EVENING_AT, memory }) {
     dispatchAlarms: async () => ({ dates: 0, failed: 0 }),
     refreshRankings: async () => {},
     elapsedClock: () => 0,
+    healQuarantine: async () => [], // #6470: no quarantine to heal in these scenarios
     teamConcurrency: 1,
     // Ignored on the merge base (no switch there).
     loadSweepMemory: async () => memory,

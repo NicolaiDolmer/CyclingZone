@@ -303,6 +303,39 @@ export async function departTrainingDateRiders({ supabase, teamId, seasonId, tic
   return data?.departed_rider_ids ?? [];
 }
 
+// #6470 regel 2: how many days back a quarantine may still be retried. A late settlement
+// (the cause) happens within a day or two; older dates are left to review.
+export const TRAINING_QUARANTINE_HEAL_DAYS = 7;
+
+// #6470: at most this many dates healed per sweep (each call heals one date); the rest next sweep.
+export const TRAINING_QUARANTINE_HEAL_CALLS = 20;
+
+/**
+ * #6470 regel 2 (Sentry CYCLINGZONE-A6): retry quarantined riders whose ONLY drift between the
+ * frozen opening and now is the receipt of their latest earlier date (a late settlement). The
+ * RPC decides from the database (database/2026-12-08-6470-training-chain-rebaseline.sql) and
+ * heals at most one date per call, so it only ever holds one team's lock; a healed date stands
+ * 'partial', and this sweep settles it as ordinary unfinished work.
+ * Before auto-migrate has created the function (PGRST202/42883) nothing is healed: null.
+ */
+export async function healExplainedTrainingQuarantine({ supabase, now, logger = console }) {
+  let since = copenhagenDateString(now);
+  for (let i = 0; i < TRAINING_QUARANTINE_HEAL_DAYS; i++) since = previousCivilDate(since);
+  const healed = [];
+  for (let call = 0; call < TRAINING_QUARANTINE_HEAL_CALLS; call++) {
+    const { data, error } = await supabase.rpc('heal_explained_training_quarantine', { p_since: since, p_now: now.toISOString() });
+    if (error?.code === 'PGRST202' || error?.code === '42883') return null;
+    if (error) throw new Error(`heal explained training quarantine: ${error.message}`);
+    for (const row of data?.healed ?? []) {
+      healed.push(row);
+      // Info, not warn: a heal is the intended recovery, and stderr shows as error in Railway (log watch).
+      logger.info?.('[training-date:heal] quarantine lifted, explained by an earlier date settlement', row.team_id, row.tick_date, row.rider_ids?.length ?? 0);
+    }
+    if (data?.more !== true) break;
+  }
+  return healed;
+}
+
 async function quarantineTrainingRiders({ supabase, teamId, seasonId, tickDate, riderIds, reason, now }) {
   return checked(supabase.rpc('quarantine_training_date_riders', {
     p_team_id: teamId, p_season_id: seasonId, p_tick_date: tickDate,
@@ -332,17 +365,18 @@ const fullPassDates = new Set();
 export function __resetNormalizedTrainingDateCacheForTests() { completedDates.clear(); fullPassDates.clear(); }
 
 async function sendTrainingOpsAlarm({ tickDate, rows, now }) {
-  // Lazy import: tests and ordinary dates never initialise a Discord client.
-  const [{ getOpsWebhook }, { attemptWebhookDelivery }, { assertDiscordWebhookUrl }, { withOpsMention }] = await Promise.all([
-    import('./discordNotifier.js'), import('./discordWebhookDelivery.js'), import('./urlSafety.js'), import('./opsWebhook.js'),
+  // #9031 (ejer 4/12): træningspoint der ikke stemmer rammer spillerne, så afstemningen
+  // pinger ejeren. Lazy import: tests and ordinary dates never initialise a Discord client.
+  const [{ getOpsWebhook }, { attemptWebhookDelivery }, { assertDiscordWebhookUrl }, { withOpsMention }, { markOwnerAlert }] = await Promise.all([
+    import('./discordNotifier.js'), import('./discordWebhookDelivery.js'), import('./urlSafety.js'), import('./opsWebhook.js'), import('./ownerAlertRouting.js'),
   ]);
   const url = await getOpsWebhook();
   if (!url) throw new Error('Training reconciliation ops webhook is not configured');
-  const result = await attemptWebhookDelivery({ webhookUrl: assertDiscordWebhookUrl(url), payload: withOpsMention({
+  const result = await attemptWebhookDelivery({ webhookUrl: assertDiscordWebhookUrl(url), payload: markOwnerAlert(withOpsMention({
     embeds: [{ title: 'Training settlement needs reconciliation',
       description: `Date: ${tickDate}. Affected teams: ${rows.length}. Available activity was settled; unavailable riders or missing activity evidence remain queued for review.`,
       timestamp: now.toISOString() }],
-  }) });
+  })) });
   if (!result.ok) throw new Error(`Training reconciliation ops delivery failed (${result.status ?? 'network'})`);
 }
 
@@ -414,14 +448,25 @@ export async function runNormalizedTrainingDateSweep({
   teamConcurrency = 1,
   // #6490 B: whether a team's race days share the press memory (read lazily, once per sweep).
   loadSweepMemory = isTrainingSweepMemoryEnabled,
+  // #6470 regel 2: retry quarantines a late earlier settlement explains, before the index reads.
+  healQuarantine = healExplainedTrainingQuarantine,
 }) {
   const startedAt = elapsedClock();
+  // Best-effort: a failed retry leaves the quarantine exactly as before and never stops the sweep.
+  let healed = null;
+  try { healed = await healQuarantine({ supabase, now, logger }); } catch (error) {
+    // best-effort: the quarantine stays exactly as before; logged, and retried next sweep.
+    logger.error?.('[training-date:heal] quarantine retry failed', error.message);
+  }
   // #6490 B: one switch read per sweep, and only when a team reaches its race days, so a
   // sweep with nothing to settle asks nothing more than before.
   let sweepMemoryPromise = null;
   const sweepMemoryOn = () => (sweepMemoryPromise ??= Promise.resolve().then(() => loadSweepMemory(supabase)).then(Boolean, () => false));
   const index = await loadIndex({ supabase, now });
   const summary = { ran: false, tickDate: index.today, gameDays: [], divisions: 0, planned: 0, swept: 0, alreadyRan: 0, failed: 0, failures: [], pending: 0, quarantined: 0, departed: 0, durationMs: 0 };
+  // Only present when a rider was healed, so a sweep without one answers as before.
+  const healedRiders = (healed ?? []).reduce((sum, row) => sum + (row.rider_ids?.length ?? 0), 0);
+  if (healedRiders) summary.healed = healedRiders;
   const allDays = new Set(), divisions = new Set();
   // #7282/#7832: a team whose late date waits for its late RPC registers no later date
   // in this pass; a later row would stop the late RPC from keeping its snapshot.

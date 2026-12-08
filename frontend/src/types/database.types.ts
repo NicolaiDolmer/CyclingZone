@@ -648,6 +648,7 @@ export type Database = {
           is_youth: boolean
           min_increment: number | null
           requested_start: string
+          reservation_squad: string | null
           rider_id: string
           seller_team_id: string | null
           starting_price: number
@@ -670,6 +671,7 @@ export type Database = {
           is_youth?: boolean
           min_increment?: number | null
           requested_start?: string
+          reservation_squad?: string | null
           rider_id: string
           seller_team_id?: string | null
           starting_price?: number
@@ -692,6 +694,7 @@ export type Database = {
           is_youth?: boolean
           min_increment?: number | null
           requested_start?: string
+          reservation_squad?: string | null
           rider_id?: string
           seller_team_id?: string | null
           starting_price?: number

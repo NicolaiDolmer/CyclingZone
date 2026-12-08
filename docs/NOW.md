@@ -4,18 +4,19 @@
 
 ## Aktiv styring
 
-> **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748 · forfaldne backup-tabeller (liste + arkiv på #8741, ejer-ja pr. liste).
+> **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (3/12):** Review-gaten er blokeret af GitHubs `pull_request_target`-stop. Rettelsen #9058 er merget (`7df8437`), og toget kører igen for #9054 (W1 v2, ejer-go "merge + tænd": tænd `training_w1_v2` efter deploy), #9053 og #9043 (ejer-go, opfølgning #9057). **Spor:** #8967, #8968, #9031 og TASTE-designsystemet (ejer 3/12: designsystemet først, ingen forværring, #8737). **Ejer-beslutninger 3/12:** #8681 tilmeldingsmailen bliver som den er (måling er stadig åben). Discord-alarmer kun når spillerne rammes. **Man 7/12:** fair play-design (#3131/#5431/#5226) + moms #4511. **Også åbent:** motor #7644/#7260, spillersvar #8982-#8984, backup-sletning #8741, Hall of Fame #8999, PR #8973/#8976/#8977. **Hurtigt spil b1:** #9020-#9022. **Codex-køen:** #4815, #5177/#2230/#8945, #8816, #8900.
+> **🎯 Next action (8/12):** Dirigent følger #9289 (ejerens svar + spor-rækkefølge). Codex: spor 1 (#9240/#9231, prøver på #9240), 4 (#9176), 5 (#9138 + 4 SECURITY DEFINER, frist ~11/12) i gang; derefter 2 → DB → 3, 6 → 8 → 7 → 9. Dirigent: claude:done, motor-drift, #7829, #7029 · #9230 §10.3 ejer 9/12 · PC1 fase 0 (#9263).
 >
-> **🤖 Working agent:** Ingen aktiv session.
+> **🤖 Working agent:** Dirigent 8/12 (Claude Code, NDOLMERPC) fra ca. 10:45, SSOT #9289. DolmerPC på pause.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
+> **🔔 Push (ejer 5/12, #8784):** rytter først · "Byd igen"/"Åbn auktion" · én selvopdaterende push pr. frist (erstatter #9210) · ikon-tal kun "Skal handles" · stille timer valgfri (22-08) · genvibrér ≥10 min · kun indbakkekortet #9223, målt med #9209. B på pause; kladder til ejeren vælger kortets tekst.
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **02/12** · #9041 (`63dfc01f`) · Windows-testrettelse i TeamPage-tests; main-CI + deploy-verifikation grønne.
+- **8/12** · #9282 #9286 #9288 (træning) · #9276 + #9294 spejder v2 og kø live for alle · #9280 design #9230.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).

@@ -127,6 +127,11 @@
           },
           {
             "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/hooks/session-owner-alert-digest.sh\"",
+            "timeout": 15
+          },
+          {
+            "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/hooks/ensure-scheduled-tasks.sh\""
           },
           {

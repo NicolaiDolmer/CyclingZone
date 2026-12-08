@@ -22,7 +22,7 @@
 
 import { raceBindingWindow, isRiderDayInvariantViolation } from "./raceBinding.js";
 import { findCrossUnitMoves } from "./raceEntryGenerator.js";
-import { AUTO_FILL_SOURCES, writeRaceEntriesWithSource } from "./raceEntryAutoFillSource.js";
+import { AUTO_FILL_SOURCES, writeRaceEntriesWithSource, replaceTeamRaceEntries, startListDateErrorCode } from "./raceEntryAutoFillSource.js";
 import { isRaceLineupFrozen } from "./raceActiveGuard.js";
 import { loadLockedRaceIds } from "./raceStartLock.js";
 import { captureException } from "./sentry.js";
@@ -158,14 +158,20 @@ export async function writeRegeneratedLineups({ supabase, teamId, target = [], p
         // #5246: Race Hubs udfyld er managerens egen handling, ikke assistentens late-fill.
         auto_filled_source: AUTO_FILL_SOURCES.MANAGER_AUTO,
       }));
-      touched.add(race.id);
-      // Surfacér delete/insert-fejl i stedet for tavst at efterlade et løb med 0 entries
-      // (ægte atomicitet kræver en RPC; her gør vi i det mindste fejlen synlig + retry-bar).
-      const { error: delErr } = await supabase.from("race_entries").delete().eq("race_id", race.id).eq("team_id", teamId);
-      if (delErr) throw new Error(`race_entries delete (${race.id}): ${delErr.message}`);
-      // #5246: tolerant hvis auto_filled_source-kolonnen ikke findes endnu (deploy-vinduet).
-      const { error: insErr } = await writeRaceEntriesWithSource({ supabase, rows });
+      // #9231 fund 3 (Codex P1 på #9247): erstatningen er atomisk (replace_team_race_entries).
+      // Afviser startliste-triggeren en rytter, står holdets tidligere startliste for løbet urørt.
+      const { error: insErr, stage, oldRowsDeleted } = await replaceTeamRaceEntries({ supabase, teamId, raceId: race.id, rows });
+      // Kun et løb, hvis gamle rækker faktisk er væk, tæller som rørt (restoreReleased springer det over).
+      if (oldRowsDeleted) touched.add(race.id);
+      if (insErr && stage === "delete") throw new Error(`race_entries delete (${race.id}): ${insErr.message}`);
       if (insErr) {
+        // #9231 fund 3: startliste-triggeren (afregnet dato eller dato under afregning).
+        const dateCode = startListDateErrorCode(insErr);
+        if (dateCode) {
+          const err = new Error(`race_entries insert (${race.id}): ${insErr.message}`);
+          err.code = dateCode;
+          throw err;
+        }
         // #3420: DB-backstoppet er den sidste linje hvis laasningen alligevel overser en
         // konflikt; samme navngivne fejlkode som PUT /selection (#3098).
         if (isRiderDayInvariantViolation(insErr)) {

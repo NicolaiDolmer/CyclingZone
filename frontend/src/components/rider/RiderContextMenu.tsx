@@ -17,7 +17,7 @@ import Portal from "../ui/Portal.jsx";
 import { useModalA11y } from "../../hooks/useModalA11y.js";
 import MessageManagerButton from "../messages/MessageManagerButton.jsx";
 import { setRiderWatchlist, useRiderCardData } from "../ui/RiderHoverCard.tsx";
-import { buildRiderContextMenu, nextMenuIndex, placeContextMenu } from "../../lib/riderContextMenuModel.ts";
+import { absoluteHref, buildRiderContextMenu, nextMenuIndex, placeContextMenu, wantsNewTab } from "../../lib/riderContextMenuModel.ts";
 import type { RiderMenuItem } from "../../lib/riderContextMenuModel.ts";
 
 const ITEM = "flex w-full min-h-9 items-center px-3 py-1.5 text-left text-sm text-cz-1 outline-hidden transition-colors hover:bg-cz-subtle focus-visible:bg-cz-subtle pointer-coarse:min-h-11";
@@ -93,7 +93,13 @@ export default function RiderContextMenu({ riderId, name, point, onClose }: Ride
       busy={busy}
       point={point}
       onClose={onClose}
-      onPick={async (item) => {
+      onPick={async (item, e) => {
+        // #9029: "Aabn i ny fane" og Ctrl/Cmd+klik/midterklik paa et valg med adresse.
+        if (item.href && (item.key === "newTab" || wantsNewTab(e))) {
+          onClose();
+          window.open(absoluteHref(item.href, window.location.origin), "_blank", "noopener");
+          return;
+        }
         if (item.href) { onClose(); navigate(item.href); return; }
         if (item.action === "message") { setPhase("message"); return; }
         if (item.action === "watchlist" && data?.userId && !busy) {
@@ -110,7 +116,7 @@ export default function RiderContextMenu({ riderId, name, point, onClose }: Ride
 
 function MenuPanel({ items, label, loading, failed, busy, point, onClose, onPick }: {
   items: RiderMenuItem[]; label: string; loading: boolean; failed: boolean; busy: boolean;
-  point: { x: number; y: number }; onClose: () => void; onPick: (item: RiderMenuItem) => void;
+  point: { x: number; y: number }; onClose: () => void; onPick: (item: RiderMenuItem, e: { button?: number; ctrlKey?: boolean; metaKey?: boolean }) => void;
 }) {
   const { t } = useTranslation();
   const ref = useModalA11y(onClose, true) as { current: HTMLDivElement | null };
@@ -178,7 +184,9 @@ function MenuPanel({ items, label, loading, failed, busy, point, onClose, onPick
                 role="menuitem"
                 data-rider-menu-item={item.key}
                 disabled={busy && item.action === "watchlist"}
-                onClick={() => onPick(item)}
+                onClick={(e) => onPick(item, e)}
+                // #9029: midterklik sender auxclick, ikke click.
+                onAuxClick={(e) => { if (e.button === 1 && item.href) { e.preventDefault(); onPick(item, e); } }}
                 className={`${ITEM} ${item.danger ? "text-cz-danger" : ""}`}
               >
                 {t(`common:riderMenu.${item.key}`)}

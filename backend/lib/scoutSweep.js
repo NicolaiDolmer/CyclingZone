@@ -18,6 +18,8 @@
 //               Nu: modenhed = created_at + dage×24t (elapsed real tid), og
 //               idempotens er PR ASSIGNMENT (claim-first UPDATE), ikke en
 //               delt hold-dags-mutex — se scoutMissionMaturation.js.
+import { promoteAllScoutQueues } from "./scoutQueue.js";
+import { captureException } from "./sentry.js";
 import { copenhagenHour, copenhagenDateString } from "./copenhagenTime.js";
 import { completeTargetAssignment } from "./scoutTargetMaturation.js";
 import { completeDueMissionAssignments, defaultLoadCandidates } from "./scoutMissionMaturation.js";
@@ -109,6 +111,7 @@ export async function runScoutSweep({
   loadCandidates = defaultLoadCandidates,
   getScout, // videresendt til completeDueMissionAssignments — dens EGEN default bruges hvis udeladt
   notify = notifyScoutReportReady, // #2945, injicérbar for test
+  promoteQueues = promoteAllScoutQueues, // #9160, injicérbar for test
 } = {}) {
   const missionResult = await completeDueMissionAssignments({ supabase, now, loadCandidates, getScout, notify });
 
@@ -120,7 +123,19 @@ export async function runScoutSweep({
     targetFailed = targetResult.failed ?? 0;
   }
 
+  // #9160: spejdere der lige er blevet ledige tager næste opgave i holdets kø.
+  // Kø-fejl må aldrig vælte modningen (den er allerede sket ovenfor).
+  let queueStarted = 0;
+  try {
+    const queueResult = await promoteQueues({ supabase, now });
+    queueStarted = queueResult?.started ?? 0;
+  } catch (err) {
+    console.error("[scoutSweep] scout queue promotion failed:", err?.message ?? err);
+    captureException(err);
+  }
+
   const swept = missionResult.completed + targetSwept;
   const failed = (missionResult.failed ?? 0) + targetFailed;
-  return failed > 0 ? { swept, failed } : { swept };
+  const base = failed > 0 ? { swept, failed } : { swept };
+  return queueStarted > 0 ? { ...base, queueStarted } : base;
 }

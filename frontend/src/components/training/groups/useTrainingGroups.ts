@@ -20,12 +20,15 @@ export function useTrainingGroups({ onChanged }: { onChanged?: () => Promise<unk
   const [enabled, setEnabled] = useState(false);
   const [groups, setGroups] = useState<TrainingGroup[]>([]);
   const [busy, setBusy] = useState(false);
+  // Spor 9 (5/12): until the first answer the tab must not say groups are off (wrong info).
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
 
   const load = useCallback(async () => {
     const headers = await authHeaders();
-    if (!headers) return;
+    if (!headers) { setStatus((prev) => (prev === "ready" ? prev : "error")); return; }
     const res = await apiFetch("/api/training/groups", { headers }, { source: "training-groups" });
-    if (!res.ok) return;
+    if (!res.ok) { setStatus((prev) => (prev === "ready" ? prev : "error")); return; }
+    setStatus("ready");
     const data = (res.data ?? {}) as GroupsResponse;
     setEnabled(data.enabled === true);
     setGroups(Array.isArray(data.groups) ? data.groups : []);
@@ -80,7 +83,9 @@ export function useTrainingGroups({ onChanged }: { onChanged?: () => Promise<unk
     [send],
   );
 
-  return { enabled, groups, busy, create, update, remove, setCell, putProgram, follow, setFatigue, setRotation, reload: load };
+  const retry = useCallback(async () => { setStatus("loading"); await load(); }, [load]);
+
+  return { enabled, status, retry, groups, busy, create, update, remove, setCell, putProgram, follow, setFatigue, setRotation, reload: load };
 }
 
 export type TrainingGroupsClient = ReturnType<typeof useTrainingGroups>;

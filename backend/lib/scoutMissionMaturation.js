@@ -29,7 +29,9 @@
 // scoutSweep.js), missioner har ingen dags-gate overhovedet.
 import { SCOUT_JOB_CONFIG } from "./scoutEngine.js";
 import { generateShortlist } from "./scoutMission.js";
-import { getScoutState } from "./scoutAssignmentService.js";
+import { getScoutState, loadScoutById } from "./scoutAssignmentService.js";
+import { isScoutPerStaffEnabled } from "./scoutPerStaffFlag.js"; // #3854
+import { scoutLookContext } from "./scoutLookContext.js"; // #3854
 import { notifyScoutReportReady } from "./notificationService.js"; // #2945
 import { ageForSeason } from "./riderSeasonAge.js"; // #4058
 import { fetchAllRows } from "./supabasePagination.js"; // #6551
@@ -133,7 +135,13 @@ export async function defaultLoadCandidates(supabase, targetPool = "free_agents"
 
 // getScoutState-genbrug (mirror af den gamle scoutSweep.js' defaultGetScout):
 // mission-shortlisten skal vide hvilken spejder (reach/evaluation) holdet har.
-async function defaultGetScout(supabase, teamId) {
+// #3854 A2: med kontakten tændt bruges spejderen, der kørte missionen (også efter
+// fyring); slukket eller ukendt: holdets stærkeste som før.
+async function defaultGetScout(supabase, teamId, assignment = null) {
+  if (assignment?.staff_id && await isScoutPerStaffEnabled(supabase)) {
+    const own = await loadScoutById(assignment.staff_id, supabase);
+    if (own) return own;
+  }
   const { scout } = await getScoutState(teamId, supabase);
   return scout;
 }
@@ -186,7 +194,7 @@ async function claimAndCompleteMission({ supabase, assignment, loadCandidates, g
   const seasonNumber = await resolveSeasonNumber(supabase, assignment.season_id); // #4058
   const [candidates, scout, excludeRiderIds] = await Promise.all([
     loadCandidates(supabase, targetPool, seasonNumber),
-    getScout(supabase, assignment.team_id),
+    getScout(supabase, assignment.team_id, assignment),
     loadAlreadyScoutedRiderIds(supabase, assignment.team_id), // #4058
   ]);
   const { shortlist, topRiderId } = generateShortlist({
@@ -212,15 +220,17 @@ async function claimAndCompleteMission({ supabase, assignment, loadCandidates, g
   // niveau-1-rapport, samme scout_actions-mekanik som altid — kun skrevet af
   // den proces der VANDT claimet ovenfor.
   if (shortlist.length > 0) {
+    const look = await scoutLookContext(supabase, assignment); // #3854 A2
     const rows = shortlist.map((riderId) => ({
       team_id: assignment.team_id,
       rider_id: riderId,
       season_id: assignment.season_id ?? null,
+      ...(look.staffId ? { staff_id: look.staffId } : {}),
     }));
     const { error: insErr } = await supabase.from("scout_actions").insert(rows);
     if (insErr) throw new Error(`scout_actions insert (mission shortlist reports): ${insErr.message}`);
     // #7685: nyt kig = ny viden. Flag-gated, og kaster aldrig.
-    await recordScoutLooks({ supabase, teamId: assignment.team_id, riderIds: shortlist, now });
+    await recordScoutLooks({ supabase, teamId: assignment.team_id, riderIds: shortlist, now, scoutTier: look.scoutTier });
   }
 
   // #2945: notify() kaldes EFTER claimet + scout_actions er bekræftet —

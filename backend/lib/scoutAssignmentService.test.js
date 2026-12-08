@@ -10,6 +10,7 @@ process.env.SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || "test-ser
 
 const {
   getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScoutHistory, loadTeamScoutHistory,
+  loadReportScoutsForRiders,
 } = await import("./scoutAssignmentService.js");
 const { DEFAULT_SCOUT, SCOUT_JOB_CONFIG } = await import("./scoutEngine.js");
 
@@ -20,7 +21,7 @@ function clone(value) {
 function createScoutSupabase({
   team, staff = [], abilities = [], assignments = [], scoutActions = [],
   riders = [], academyIntake = [], leadingAuctions = [], proxies = [],
-  marketStage = 'off', marketRPCError = null,
+  marketStage = 'off', marketRPCError = null, scoutPerStaff = 'off', guardedRpcMissing = false,
 }) {
   const state = {
     leadingAuctions,
@@ -40,6 +41,23 @@ function createScoutSupabase({
     state,
     rpc(name, params) {
       if (name === 'market_scout_assignment_2176') return Promise.resolve({data:null,error:marketRPCError});
+      // #3854: låst kapacitetstjek + INSERT (samme regel som SQL-funktionen).
+      if (name === 'scout_assignment_insert_guarded_3854') {
+        if (guardedRpcMissing) return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'not found' } });
+        state.guardedCalls = [...(state.guardedCalls ?? []), clone(params)];
+        const active = state.assignments.filter((r) => r.team_id === params.p_team_id && r.status === 'active');
+        const staffId = params.p_assignment.staff_id ?? null;
+        if (params.p_team_capacity != null && active.length >= params.p_team_capacity) {
+          return Promise.resolve({ data: { status: 'refused', error: 'capacity' }, error: null });
+        }
+        if (params.p_staff_capacity != null && active.filter((r) => (r.staff_id ?? null) === staffId).length >= params.p_staff_capacity) {
+          return Promise.resolve({ data: { status: 'refused', error: 'capacity' }, error: null });
+        }
+        // Fast DB-tidsstempel (AGENTS regel 16): samme tidslinje som NOW-fixturen.
+        const row = { id: `assign-${state.assignments.length + 1}`, status: 'active', created_at: NOW.toISOString(), ...clone(params.p_assignment) };
+        state.assignments.push(row);
+        return Promise.resolve({ data: { status: 'created', assignment: { id: row.id, created_at: row.created_at } }, error: null });
+      }
       assert.equal(name, "increment_balance_with_audit");
       assert.equal(params.p_team_id, state.team.id);
       state.team.balance = (state.team.balance ?? 0) + params.p_delta;
@@ -47,7 +65,11 @@ function createScoutSupabase({
       return Promise.resolve({ data: state.team.balance, error: null });
     },
     from(table) {
-      if (table === 'app_config') return {select(){return this;},eq(){return this;},maybeSingle:async()=>({data:{value:marketStage},error:null})};
+      if (table === 'app_config') {
+        let key = null;
+        return { select() { return this; }, eq(_col, value) { key = value; return this; },
+          maybeSingle: async () => ({ data: { value: key === 'scout_per_staff_3854' ? scoutPerStaff : marketStage }, error: null }) };
+      }
       if (isAuctionCommitmentTable(table)) {
         return auctionCommitmentTable(table, { leading: state.leadingAuctions, proxies: state.proxies });
       }
@@ -120,10 +142,19 @@ function createScoutSupabase({
         return {
           select() {
             const filters = {};
+            const inFilters = {};
+            let newestFirst = false;
             const chain = {
               eq(column, value) { filters[column] = value; return chain; },
+              // #3854: loadReportScoutsForRiders læser kig for mange ryttere, nyeste først.
+              in(column, values) { inFilters[column] = values; return chain; },
+              order(column, opts) { if (column === "created_at") newestFirst = opts?.ascending === false; return chain; },
+              range() { return chain; },
               then(resolve) {
-                const rows = state.scoutActions.filter((r) => Object.entries(filters).every(([k, v]) => r[k] === v));
+                const rows = state.scoutActions.filter((r) =>
+                  Object.entries(filters).every(([k, v]) => r[k] === v) &&
+                  Object.entries(inFilters).every(([k, values]) => values.includes(r[k])));
+                if (newestFirst) rows.sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
                 return Promise.resolve({ data: clone(rows), error: null }).then(resolve);
               },
             };
@@ -329,7 +360,7 @@ test("getScoutState: fired scouting-staff does NOT count as hired", async () => 
   assert.deepEqual(result.scout, DEFAULT_SCOUT);
 });
 
-test("getScoutState: returns active + completed (capped 20) assignments", async () => {
+test("getScoutState: returns active + completed missions (#9119: kun missioner)", async () => {
   const assignments = [
     { id: "a1", team_id: "team-1", status: "active", kind: "target" },
     { id: "a2", team_id: "team-1", status: "completed", kind: "target", completed_at: "2026-07-01T00:00:00Z" },
@@ -340,7 +371,25 @@ test("getScoutState: returns active + completed (capped 20) assignments", async 
   const result = await getScoutState("team-1", supabase);
   assert.equal(result.active.length, 1);
   assert.equal(result.active[0].id, "a1");
-  assert.deepEqual(result.completed.map((r) => r.id), ["a3", "a2"]); // nyeste først
+  // #9119: completed er kun missioner; enkelt-rapporter ligger i teamHistory.
+  assert.deepEqual(result.completed.map((r) => r.id), ["a3"]);
+});
+
+// #9119/#9160 (ejer 6/12): "Den skal gemme flere end 6 talentspejder missioner".
+// Missioner deler ikke længere loft med enkelt-rytter-undersøgelser.
+test("getScoutState: mange enkelt-rapporter skubber ikke missioner ud (#9119)", async () => {
+  const oldMissions = Array.from({ length: 8 }, (_, i) => ({
+    id: `m${i}`, team_id: "team-1", status: "completed", kind: "mission",
+    completed_at: `2026-01-0${i + 1}T00:00:00Z`, result: { shortlist: [] },
+  }));
+  const laterTargets = Array.from({ length: 25 }, (_, i) => ({
+    id: `t${i}`, team_id: "team-1", status: "completed", kind: "target", target_level: 1,
+    completed_at: `2026-02-${String(i + 1).padStart(2, "0")}T00:00:00Z`,
+  }));
+  const supabase = createScoutSupabase({ team: { id: "team-1", balance: 100_000 }, assignments: [...oldMissions, ...laterTargets] });
+  const result = await getScoutState("team-1", supabase);
+  assert.equal(result.completed.length, 8);
+  assert.ok(result.completed.every((r) => r.kind === "mission"));
 });
 
 // #2721 — det REELLE gap efter #3369: `teamHistory` skal IKKE forsvinde bare
@@ -348,7 +397,7 @@ test("getScoutState: returns active + completed (capped 20) assignments", async 
 // præcis symptomet issuet blev genåbnet for (audit 2026-08-15): en target-
 // undersøgelse fra før 20 senere mission-fund er stadig synlig i teamHistory,
 // selvom den er røget ud af `completed`.
-test("getScoutState: teamHistory er afkoblet fra completed's blandede 20-cap (#2721)", async () => {
+test("getScoutState: teamHistory er afkoblet fra completed (#2721)", async () => {
   const oldTarget = {
     id: "t-old", team_id: "team-1", status: "completed", kind: "target",
     rider_id: "rider-old", target_level: 1, completed_at: "2026-01-01T00:00:00Z",
@@ -365,7 +414,7 @@ test("getScoutState: teamHistory er afkoblet fra completed's blandede 20-cap (#2
     riders,
   });
   const result = await getScoutState("team-1", supabase);
-  // completed er stadig 20-cap og har skubbet den gamle target-undersøgelse ud.
+  // completed er kun missioner (#9119), så target-undersøgelsen står aldrig dér.
   assert.equal(result.completed.length, 20);
   assert.ok(!result.completed.some((r) => r.id === "t-old"));
   // ...men teamHistory (egen target-only forespørgsel) har den stadig.
@@ -483,7 +532,7 @@ test("getScoutState: rytter der har fået et hold siden rapporten blev genereret
   const result = await getScoutState("team-1", supabase);
   const mission = result.completed.find((a) => a.id === "m1");
   assert.deepEqual(mission.result.shortlist, ["rider-signed"]); // IKKE skjult — bare ikke længere fri agent
-  assert.deepEqual(mission.riderStatus, { "rider-signed": { status: "team", teamName: "FC Nordkyst" } });
+  assert.deepEqual(mission.riderStatus, { "rider-signed": { status: "team", teamId: "team-42", teamName: "FC Nordkyst" } });
 });
 
 // #2644 del 2: en mission startet med targetPool "other_teams" finder pr.
@@ -503,7 +552,7 @@ test("getScoutState: other_teams-mission viser fundne ryttere med korrekt holdna
   const result = await getScoutState("team-1", supabase);
   const mission = result.completed.find((a) => a.id === "m1");
   assert.deepEqual(mission.result.shortlist, ["rider-rival"]);
-  assert.deepEqual(mission.riderStatus, { "rider-rival": { status: "team", teamName: "Team Rival" } });
+  assert.deepEqual(mission.riderStatus, { "rider-rival": { status: "team", teamId: "team-77", teamName: "Team Rival" } });
 });
 
 test("getScoutState: target-rapport skjuler rider_id hvis rytteren er blevet usøgbar siden opgaven modnede", async () => {
@@ -514,7 +563,8 @@ test("getScoutState: target-rapport skjuler rider_id hvis rytteren er blevet us�
   const riders = [{ id: "rider-hidden", team_id: null, pending_team_id: "team-9", is_academy: false, team: null }];
   const supabase = createScoutSupabase({ team: { id: "team-1", balance: 100_000 }, assignments, riders });
   const result = await getScoutState("team-1", supabase);
-  const target = result.completed.find((a) => a.id === "t1");
+  // #9119: enkelt-rapporter står i teamHistory, ikke i completed.
+  const target = result.teamHistory.find((a) => a.id === "t1");
   assert.equal(target.rider_id, null);
   assert.deepEqual(target.riderStatus, {});
 });
@@ -688,7 +738,11 @@ test("startMission: ugyldig targetPool → invalid_target_pool, ingen insert/deb
 // ─── idempotent-skip propagation ────────────────────────────────────────────
 
 function makeRpcDuplicate(supabase) {
-  supabase.rpc = () => Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key" } });
+  const original = supabase.rpc.bind(supabase);
+  // #3854: kun debiteringen er en dublet; den låste INSERT kører som normalt.
+  supabase.rpc = (name, params) => (name === "increment_balance_with_audit"
+    ? Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key" } })
+    : original(name, params));
 }
 
 test("startTargetAssignment: idempotent debit-skip → ok med skipped:true, assignment still inserted", async () => {
@@ -881,4 +935,144 @@ test("#6237 startMission: mission kan ikke betales med penge låst i bud", async
   assert.deepEqual(result, { ok: false, error: "insufficient_available_balance", locked: 51, available: cost - 1 });
   assert.equal(supabase.state.assignments.length, 0);
   assert.equal(supabase.state.finance_transactions.length, 0);
+});
+
+// ─── #3854: kapacitet pr. spejder (kontakten scout_per_staff_3854) ───────────
+
+function twoScoutDb(extra = {}) {
+  return createScoutSupabase({
+    team: { id: "team-1", balance: 1_000_000 },
+    staff: [
+      { id: "s-weak", team_id: "team-1", role: "scouting", status: "active", name: "Weak", tier: 2, created_at: "2026-06-01T00:00:00Z" },
+      { id: "s-top", team_id: "team-1", role: "scouting", status: "active", name: "Top", tier: 5, created_at: "2026-06-02T00:00:00Z" },
+    ],
+    abilities: [
+      { staff_id: "s-weak", overall: 50, role_skills: { evaluation: 50, reach: 50 } },
+      { staff_id: "s-top", overall: 85, role_skills: { evaluation: 85, reach: 85 } },
+    ],
+    ...extra,
+  });
+}
+
+test("#3854 ON: opgaver går til den stærkeste med ledig plads, holdloft = summen (2+1)", async () => {
+  const db = twoScoutDb({ scoutPerStaff: "on" });
+  const start = (riderId) => startTargetAssignment({ teamId: "team-1", riderId, seasonId: "season-1" }, db, NOW);
+  assert.equal((await start("r1")).ok, true);
+  assert.equal((await start("r2")).ok, true);
+  assert.equal((await start("r3")).ok, true);
+  assert.deepEqual(db.state.assignments.map((a) => a.staff_id), ["s-top", "s-top", "s-weak"]);
+  assert.deepEqual(await start("r4"), { ok: false, error: "capacity" });
+  assert.equal(db.state.guardedCalls[2].p_team_capacity, 3);
+  assert.equal(db.state.guardedCalls[2].p_staff_capacity, 1);
+});
+
+test("#3854 OFF: uændret, ét fælles loft fra den stærkeste (2)", async () => {
+  const db = twoScoutDb();
+  const start = (riderId) => startTargetAssignment({ teamId: "team-1", riderId, seasonId: "season-1" }, db, NOW);
+  assert.equal((await start("r1")).ok, true);
+  assert.equal((await start("r2")).ok, true);
+  assert.deepEqual(await start("r3"), { ok: false, error: "capacity" });
+  assert.deepEqual(db.state.assignments.map((a) => a.staff_id), ["s-top", "s-top"]);
+  assert.equal(db.state.guardedCalls[0].p_staff_capacity, null);
+  assert.equal(db.state.guardedCalls[0].p_team_capacity, 2);
+});
+
+test("#3854: den låste guard afviser (kapløb) → capacity, ingen debitering", async () => {
+  const db = twoScoutDb();
+  // Et samtidigt klik nåede ind mellem Node-tjekket og INSERT: guarden ser 2 aktive.
+  const original = db.rpc.bind(db);
+  db.rpc = (name, params) => {
+    if (name === "scout_assignment_insert_guarded_3854") {
+      db.state.assignments.push({ id: "race-1", team_id: "team-1", status: "active", staff_id: "s-top" });
+      db.state.assignments.push({ id: "race-2", team_id: "team-1", status: "active", staff_id: "s-top" });
+    }
+    return original(name, params);
+  };
+  const result = await startMission({ teamId: "team-1", criteria: { scope: "u23" }, seasonId: "season-1" }, db, NOW);
+  assert.deepEqual(result, { ok: false, error: "capacity" });
+  assert.equal(db.state.finance_transactions.length, 0);
+});
+
+test("#3854: mangler DB-funktionen (deploy før migration) → almindelig INSERT som før", async () => {
+  const db = twoScoutDb({ guardedRpcMissing: true });
+  const result = await startTargetAssignment({ teamId: "team-1", riderId: "r1", seasonId: "season-1" }, db, NOW);
+  assert.equal(result.ok, true);
+  assert.equal(db.state.assignments.length, 1);
+});
+
+test("#3854 ON: getScoutState viser begge spejdere med eget loft og antal i gang", async () => {
+  const db = twoScoutDb({
+    scoutPerStaff: "on",
+    assignments: [
+      { id: "a1", team_id: "team-1", status: "active", kind: "target", staff_id: "s-weak" },
+      { id: "a2", team_id: "team-1", status: "active", kind: "target", staff_id: null },
+    ],
+  });
+  const state = await getScoutState("team-1", db);
+  assert.equal(state.perStaff, true);
+  assert.equal(state.capacity, 3);
+  assert.deepEqual(state.scouts.map((s) => [s.id, s.capacity, s.activeCount]), [["s-top", 2, 1], ["s-weak", 1, 1]]);
+  assert.equal(state.scout.id, "s-top");
+});
+
+test("#3854 ON: kapløb om den valgte spejder → næste ledige spejder tager opgaven", async () => {
+  const db = twoScoutDb({ scoutPerStaff: "on" });
+  db.state.abilities[1].overall = 60; // s-top: kapacitet 1 (under 80)
+  const original = db.rpc.bind(db);
+  let raced = false;
+  db.rpc = (name, params) => {
+    if (name === "scout_assignment_insert_guarded_3854" && !raced) {
+      raced = true; // et samtidigt klik tog s-top's eneste plads
+      db.state.assignments.push({ id: "race-1", team_id: "team-1", status: "active", staff_id: "s-top" });
+    }
+    return original(name, params);
+  };
+  const result = await startTargetAssignment({ teamId: "team-1", riderId: "r1", seasonId: "season-1" }, db, NOW);
+  assert.equal(result.ok, true);
+  assert.equal(db.state.assignments.at(-1).staff_id, "s-weak");
+});
+
+// #3854 A2 (Codex P2 på #9127): tabellens skøn og rapporten skal bruge samme
+// spejder pr. rytter: den, der lavede det seneste kig. Ellers kunne tabellen vise
+// et smallere bånd end rapporten for samme rytter.
+function reportScoutFixture(scoutPerStaff) {
+  return createScoutSupabase({
+    team: { id: "team-1", balance: 100_000 },
+    scoutPerStaff,
+    staff: [
+      { id: "staff-weak", team_id: "team-1", role: "scouting", status: "active", name: "Weak Scout", tier: 2, slot: 1, created_at: "2026-06-01T00:00:00Z" },
+      { id: "staff-strong", team_id: "team-1", role: "scouting", status: "active", name: "Strong Scout", tier: 5, slot: 2, created_at: "2026-06-20T09:00:00Z" },
+    ],
+    abilities: [
+      { staff_id: "staff-weak", overall: 45, role_skills: { evaluation: 40, reach: 50 } },
+      { staff_id: "staff-strong", overall: 90, role_skills: { evaluation: 88, reach: 92 } },
+    ],
+    scoutActions: [
+      { team_id: "team-1", rider_id: "rider-a", staff_id: "staff-strong", created_at: "2026-07-01T10:00:00Z" },
+      { team_id: "team-1", rider_id: "rider-a", staff_id: "staff-weak", created_at: "2026-07-05T10:00:00Z" },
+      { team_id: "team-1", rider_id: "rider-b", staff_id: null, created_at: "2026-07-03T10:00:00Z" },
+      { team_id: "team-2", rider_id: "rider-c", staff_id: "staff-weak", created_at: "2026-07-04T10:00:00Z" },
+    ],
+  });
+}
+
+test("#3854 loadReportScoutsForRiders: tændt → spejderen bag seneste kig, ellers holdets stærkeste", async () => {
+  const { scoutFor, fallback } = await loadReportScoutsForRiders("team-1", ["rider-a", "rider-b", "rider-c"], reportScoutFixture("on"));
+  assert.equal(fallback.id, "staff-strong");
+  assert.equal(scoutFor("rider-a").id, "staff-weak"); // seneste kig var den svage
+  assert.equal(scoutFor("rider-b").id, "staff-strong"); // standardspejderen → stærkeste
+  assert.equal(scoutFor("rider-c").id, "staff-strong"); // andet holds kig tæller ikke
+});
+
+test("#3854 loadReportScoutsForRiders: egne ryttere → altid holdets stærkeste (ejer 4/12, valg A)", async () => {
+  const { scoutFor } = await loadReportScoutsForRiders("team-1", ["rider-a", "rider-b"], reportScoutFixture("on"));
+  assert.equal(scoutFor("rider-a", { own: true }).id, "staff-strong"); // seneste kig var den svage, men rytteren er vores
+  assert.equal(scoutFor("rider-a", { own: false }).id, "staff-weak"); // andres rytter følger kigget
+  assert.equal(scoutFor("rider-b", { own: true }).id, "staff-strong");
+});
+
+test("#3854 loadReportScoutsForRiders: slukket → holdets stærkeste for alle (uændret)", async () => {
+  const { scoutFor } = await loadReportScoutsForRiders("team-1", ["rider-a", "rider-b"], reportScoutFixture("off"));
+  assert.equal(scoutFor("rider-a").id, "staff-strong");
+  assert.equal(scoutFor("rider-b").id, "staff-strong");
 });

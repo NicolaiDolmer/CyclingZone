@@ -130,7 +130,7 @@ import { tacticsStartStage } from "./stagePageV2/stagePageV2Model.ts"; // #6570
 import StagePlanBoard from "./StagePlanBoard.tsx"; // #7003
 import { applyTeamPlanRoles, buildTeamPlan, costWordKey, effortCostWord, ORDER_TOGGLE_TASK, stanceCostWord, taskCostWord, TEAM_PLAN_KINDS, teamPlanFingerprint, teamPlanRouteFromProfile } from "./tacticsReady7864.ts";
 import CostWord from "./CostWord.tsx"; // #7638
-import { planRole, taskChoiceKey } from "./StagePlanModel.ts";
+import { planRole, rideInWarning, taskChoiceKey } from "./StagePlanModel.ts";
 import TeamPlanChoices7864 from "./TeamPlanChoices7864.tsx";
 import { multiStagePlans7864, runStageFill7864, readStageRoles7864, stageFillError7864 } from "./tacticsMultiStage7864.ts";
 import { tacticsOrderPayload7864, sameStageOrder7864 } from "../../lib/tacticsOrderPayload7864.ts";
@@ -1419,6 +1419,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           },
           dropped: droppedLeg(shown)?.task ?? null,
           noPlanNote: legs ? null : t("stagePlan.noPlan"),
+          // #8458: kun spillerens egen plan (legs); den automatiske sidste del "når han er sat" tæller ikke.
+          rideInWarning: rideInWarning(legs, tacticsRoleValue),
           steps: null,
           extras: [
             { key: "tryBreak", on: breakOn, disabled: !editable || !!breakReason || !breakPlan, reason: breakReason ?? (!breakPlan ? invalidPlan : null), toggle: () => writeExtraPlan(breakPlan) },

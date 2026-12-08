@@ -53,6 +53,7 @@ function makeSupabase(tableData) {
       in(column, values) { filters.in = { column, values }; return chain; },
       eq(column, value) { filters.eq.push({ column, value }); return chain; },
       order() { return chain; },
+      limit() { return chain; },
       then(onResolve, onReject) { return finish().then(onResolve, onReject); },
     };
     return chain;
@@ -155,4 +156,51 @@ test("riderHistory — legitim gentaget free-agent-cyklus (begge bekræftet) beh
   const events = await buildRiderHistory(supabase, RIDER);
   const auctionEvents = events.filter((e) => e.type === "auction");
   assert.equal(auctionEvents.every((e) => e.no_sale === false), true, "begge bekræftede salg forbliver synlige");
+});
+
+test("#9117: karrierevej — akademi, oprykning, udgange og fri-agent-kontrakt bliver egne rækker", async () => {
+  const TA = { id: "team-a", name: "Academy Team" };
+  const TB = { id: "team-b", name: "Other Team" };
+  const supabase = makeSupabase({
+    auctions: [auctionRow({ id: "A-fa", winner: "team-c", price: 158681, date: "2026-11-15T07:00:00Z", freeAgent: true })],
+    transfer_offers: [],
+    swap_offers: [],
+    rider_ownership_events: [
+      { rider_id: RIDER, related_entity_type: "auction", related_entity_id: "A-fa" },
+      { id: "e1", rider_id: RIDER, reason: "fair_play_sanction", occurred_at: "2026-11-09T08:30:05Z", from_team: TB, to_team: null },
+      { id: "e2", rider_id: RIDER, reason: "release", occurred_at: "2026-11-01T00:00:00Z", from_team: TA, to_team: null },
+      { id: "e3", rider_id: RIDER, reason: "free_agent_signing", occurred_at: "2026-11-02T00:00:00Z", from_team: null, to_team: TB },
+      { id: "e4", rider_id: RIDER, reason: "admin", occurred_at: "2026-11-03T00:00:00Z", from_team: TA, to_team: TB },
+      { id: "e5", rider_id: RIDER, reason: "retirement", occurred_at: "2026-11-20T00:00:00Z", from_team: { id: "team-c", name: "Team team-c" }, to_team: null },
+    ],
+    academy_intake: [{ id: "i1", rider_id: RIDER, status: "signed", source: "intake", signing_fee: 6898, created_at: "2026-10-10T22:08:17Z", resolved_at: "2026-10-11T03:00:46Z", team: TA }],
+    academy_graduation: [{ id: "g1", rider_id: RIDER, status: "promoted", from_squad: "junior", to_squad: "u23", created_at: "2026-10-25T20:46:08Z", resolved_at: "2026-10-27T15:21:17Z", team: TA }],
+  });
+  const events = await buildRiderHistory(supabase, RIDER);
+  assert.deepEqual(events.map((e) => e.type), [
+    "retirement", "auction", "sanction", "signing", "release", "promotion", "academy",
+  ]);
+  const academy = events.find((e) => e.type === "academy");
+  assert.equal(academy.price, 6898);
+  assert.equal(academy.team.name, "Academy Team");
+  assert.equal(academy.date, "2026-10-11T03:00:46Z");
+  const auction = events.find((e) => e.type === "auction");
+  assert.equal(auction.seller_is_free_agent, true, "fri-agent-auktion: sælger er ikke 'Unknown'");
+  assert.equal(events.find((e) => e.type === "sanction").team.id, "team-b");
+});
+
+test("#9117: handel og bytte sender status med, så karrierevejen kan vente på vinduet", async () => {
+  const S = { id: "team-s", name: "Seller" };
+  const B = { id: "team-b", name: "Buyer" };
+  const supabase = makeSupabase({
+    auctions: [],
+    transfer_offers: [{ id: "t1", rider_id: RIDER, status: "window_pending", offer_amount: 1000, counter_amount: null, updated_at: "2026-11-20T00:00:00Z", buyer: B, seller: S }],
+    swap_offers: [{ id: "s1", status: "accepted", cash_adjustment: 0, counter_cash: null, updated_at: "2026-11-21T00:00:00Z", offered_rider_id: RIDER, requested_rider_id: "other", proposing: S, receiving: B }],
+    rider_ownership_events: [],
+    academy_intake: [],
+    academy_graduation: [],
+  });
+  const events = await buildRiderHistory(supabase, RIDER);
+  assert.equal(events.find((e) => e.type === "transfer").status, "window_pending");
+  assert.equal(events.find((e) => e.type === "swap").status, "accepted");
 });

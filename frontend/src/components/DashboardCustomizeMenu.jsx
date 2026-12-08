@@ -1,4 +1,5 @@
 import { DASHBOARD_MODULES } from "../lib/useDashboardLayout";
+import AnchoredPanel from "./ui/AnchoredPanel.tsx";
 
 // Inline dropdown-panel til at vise/skjule dashboard-moduler (#1005).
 // Mønster genbrugt 1:1 fra RiderRankingsPage kolonne-toggle: knap +
@@ -24,7 +25,7 @@ export default function DashboardCustomizeMenu({ open, onToggleOpen, isVisible, 
         <>
           {/* Klik-udenfor-overlay */}
           <div className="fixed inset-0 z-dropdown" onClick={onToggleOpen} />
-          <div className="absolute right-0 mt-2 z-dropdown w-60 bg-cz-card border border-cz-border rounded-cz shadow-lg p-3">
+          <AnchoredPanel className="absolute right-0 mt-2 z-dropdown w-60 bg-cz-card border border-cz-border rounded-cz shadow-lg p-3">
             <p className="text-xs font-medium text-cz-3 mb-2">{t("dashboard:customize.heading")}</p>
             <div className="flex flex-col gap-1.5">
               {DASHBOARD_MODULES.map(m => (
@@ -45,7 +46,7 @@ export default function DashboardCustomizeMenu({ open, onToggleOpen, isVisible, 
               className="mt-3 w-full text-xs text-cz-accent-t hover:underline text-center">
               {t("dashboard:customize.reset")}
             </button>
-          </div>
+          </AnchoredPanel>
         </>
       )}
     </div>

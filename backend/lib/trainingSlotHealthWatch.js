@@ -28,6 +28,7 @@ import {
   TOTAL_FOCUS_KEY,
 } from "./trainingSlotHealth.js";
 import { withOpsMention } from "./opsWebhook.js";
+import { markOwnerAlert } from "./ownerAlertRouting.js"; // #9031 ejer 4/12: træningsdage der fejler pinger ejeren
 import { isTrainingTickPerRaceDayEnabled } from "./trainingTickRaceDayFlag.js";
 import { TRAINING_RACE_DAY_CONFIG, resolveRaceDayBudgetDivisor } from "./trainingRaceDayTick.js";
 
@@ -247,7 +248,7 @@ export async function runTrainingSlotHealthWatch({
     if (url && sendWebhookFn) {
       await sendWebhookFn(
         url,
-        withOpsMention({
+        markOwnerAlert(withOpsMention({
           embeds: [
             {
               title: "⚠️ Trænings-slot-vagt: fokus uden hovedrum stiger",
@@ -267,7 +268,7 @@ export async function runTrainingSlotHealthWatch({
               timestamp: generatedAt,
             },
           ],
-        })
+        }))
       );
     }
   }

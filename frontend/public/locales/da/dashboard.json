@@ -50,6 +50,8 @@
     "lockedInBids": "{value} CZ$ låst i bud"
   },
   "nextActions": {
+    "lockWarningStage": "{race}, etape {stage}: ingen gemt plan og ingen kaptajn. Låser om {minutes, plural, one {# minut} other {# minutter}}",
+    "lockWarningOneDay": "{race}: ingen gemt plan og ingen kaptajn. Låser om {minutes, plural, one {# minut} other {# minutter}}",
     "title": "Næste træk",
     "loading": "Tjekker hvad der venter…",
     "allClear": "Du er på forkant. Intet kræver din handling lige nu.",
@@ -77,7 +79,7 @@
         "desc": "Træningsplaner hører til én sæson, så sidste sæsons plan gælder ikke længere."
       },
       "board": {
-        "title": "Skriv under på dit mandat",
+        "title": "Skriv under på din bestyrelsesplan",
         "desc": "Årsmødet er åbent. Svar på hvert mål og skriv under, ellers skriver bestyrelsen selv under når fristen løber ud."
       },
       "boardLegacy": {
@@ -307,7 +309,7 @@
       "exceedsTitle": "Denne kategori scorede over 100%. Du har overgået bestyrelsens forventninger her.",
       "meetingNudge": {
         "title": "Årsmødet er åbent",
-        "subtitle": "Bestyrelsen har foreslået næste sæsons mandat. Justér, stil et ønske, og underskriv.",
+        "subtitle": "Bestyrelsen har foreslået næste sæsons bestyrelsesplan. Justér, stil et ønske, og underskriv.",
         "daysLeft": "{count, plural, one {# dag tilbage før auto-underskrift} other {# dage tilbage før auto-underskrift}}",
         "cta": "Gå til årsmødet"
       }
@@ -371,26 +373,26 @@
   "forecast": {
     "loading": "Beregner forecast…",
     "title": "Næste sæson · prognose",
-    "subtitle": "Forventet cashflow baseret på roster + lån + sponsor + driftsudgifter",
+    "subtitle": "Forventet pengestrøm ud fra løn, lån, sponsor og præmier",
     "tier": {
       "green": {
-        "label": "Grøn",
+        "label": "Sund",
         "headline": "Sund økonomi",
         "summary": "Forventet overskud og gæld under kontrol. Du kan satse offensivt."
       },
       "yellow": {
-        "label": "Gul",
+        "label": "Stram",
         "headline": "Lille margin",
         "summary": "Ikke meget at gøre godt med. Et dårligt løb eller en dyr kontrakt kan vende det."
       },
       "red": {
-        "label": "Rød",
+        "label": "Risiko",
         "headline": "Konkurs-risiko",
         "summary": "Kraftigt underskud eller gæld nær loftet. Handl nu."
       }
     },
     "projectedLabel": "Forventet net næste sæson",
-    "rangeLine": "Spænd: {low} til {high} (baseret på præmie-estimatets usikkerhed)",
+    "rangeLine": "Interval: {low} til {high} (afhænger af præmiepengene)",
     "columns": {
       "s2": "Denne sæson (S{number})",
       "s3": "Næste sæson (S{number})",
@@ -411,7 +413,12 @@
       "facilityUpkeep": "Facilitets-upkeep",
       "staffSalary": "Stab-løn",
       "loanInterest": "Lånerenter",
-      "academyDrift": "Akademi-drift"
+      "academyDrift": "Akademi-drift",
+      "sponsor": "Sponsor",
+      "boardBonus": "Bestyrelsens tillæg +{pct} %",
+      "boardCut": "Bestyrelsens fradrag -{pct} %",
+      "sponsorPullout": "Sponsor trækker sig delvist",
+      "sponsorStages": "Sponsor pr. etape"
     },
     "sponsorDetail": {
       "contract": "Næste sæsons sponsor: {sponsor} · garanteret base {base}, løbsdags-indtægt oveni",
@@ -419,7 +426,15 @@
       "intro": "Introsæson: variabel sponsor starter fra sæson 2",
       "fallback": "Fallback: mangler standings for forrige sæson",
       "s2Combined": "Denne sæson viser hele beløbet krediteret i én betaling, base og performance-bonus samlet. Næste sæson splitter de to nedenfor.",
-      "inSeasonBonus": "Løbsdags-, resultat-, mål- og underskriftsbonusser rent faktisk tjent denne sæson. Ikke forecastet for næste sæson, da det afhænger af resultater der endnu ikke er kørt."
+      "inSeasonBonus": "Løbsdags-, resultat-, mål- og underskriftsbonusser rent faktisk tjent denne sæson. Ikke forecastet for næste sæson, da det afhænger af resultater der endnu ikke er kørt.",
+      "notChosen": "Ikke valgt endnu",
+      "defaultDeal": "Regnet med {sponsor}, som du får, hvis du ikke vælger.",
+      "chooseLink": "Vælg sponsor",
+      "contractShort": "Kontraktens garanti med {sponsor}. Etapepenge kommer oveni.",
+      "boardBonus": "Hvis bestyrelsens tillid holder ved sæsonstart.",
+      "stagesUpTo": "Hvis du kører alle etaper. Ikke talt med i netto.",
+      "stagesChoose": "Vælg sponsor for at se beløbet.",
+      "stagesUpToValue": "op til {amount} CZ$"
     },
     "prizeDetail": {
       "realizedFloor": "Mit estimat bygger på holdets optjente præmier, plus/minus 20 %; ikke et målt spænd",
@@ -441,7 +456,7 @@
       "label": "Forecast næste sæson"
     },
     "horizon": {
-      "label": "Forecast-horisont:",
+      "label": "Antal sæsoner:",
       "option": "{count, plural, one {1 sæson} other {# sæsoner}}",
       "rangeSuffix": "({from}–{to})"
     },
@@ -495,7 +510,7 @@
     "nextLinks": {
       "board": {
         "label": "Bestyrelse",
-        "desc": "Forhandl dine 1-års-, 3-års- og 5-årsplaner"
+        "desc": "Vælg Klub-DNA og se bestyrelsesplanen og visionen"
       },
       "help": {
         "label": "Hjælp og regler",

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { STAT_KEYS, STAT_LABELS_MAP } from "./RiderFilters";
 import { buttonClass } from "./ui/buttonStyles.js";
+import AnchoredPanel from "./ui/AnchoredPanel.tsx";
 
 export default function StatsToggle({ visibleStats, onToggleStat, onShowAll, onHideAll }) {
   // Delt på tværs af sider (auktioner + rytterdatabase) → common-namespace.
@@ -46,7 +47,7 @@ export default function StatsToggle({ visibleStats, onToggleStat, onShowAll, onH
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 z-30 w-72 max-w-[calc(100vw-2rem)] bg-cz-card border border-cz-border rounded-cz shadow-overlay p-3">
+        <AnchoredPanel className="absolute right-0 mt-2 z-30 w-72 max-w-[calc(100vw-2rem)] bg-cz-card border border-cz-border rounded-cz shadow-overlay p-3">
           <div className="flex items-center justify-between mb-2">
             <p className="text-cz-2 text-xs uppercase tracking-wider font-semibold">{t("controls.statsToggleHeading")}</p>
             <button
@@ -73,7 +74,7 @@ export default function StatsToggle({ visibleStats, onToggleStat, onShowAll, onH
               );
             })}
           </div>
-        </div>
+        </AnchoredPanel>
       )}
     </div>
   );

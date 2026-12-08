@@ -1,5 +1,7 @@
 {
   "title": "Entrenamiento diario",
+  "pageLoadError": "No se pudo cargar el entrenamiento",
+  "pageLoadErrorBody": "No se ha cambiado nada. Tus planes de entrenamiento están a salvo.",
   "trainToday": "Entrenar hoy",
   "runDayNow": "Ejecutar ahora el entrenamiento de hoy",
   "dayClose": {
@@ -88,7 +90,7 @@
     "recovery": "recuperación activa hoy",
     "reason": "Fatiga {fatigue} con un día duro planificado. El riesgo de lesión es elevado.",
     "use": "Usar",
-    "useAria": "Poner a {name} en recuperación activa",
+    "useAria": "Usar: recuperación activa para {name}",
     "useAll": "Usar las {n} sugerencias",
     "none": "Ningún ciclista necesita un cambio hoy.",
     "failed": "No se pudo guardar. Inténtalo de nuevo.",

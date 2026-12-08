@@ -20,6 +20,7 @@ import { useId, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import "flag-icons/css/flag-icons.min.css";
 import { supabase } from "../../lib/supabase.ts";
+import { onViewerChange } from "../../lib/viewerChange.ts";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import { getCountryName } from "../../lib/countryUtils.js";
 import {
@@ -67,13 +68,19 @@ type UntypedSelect = { from: (table: string) => { select: (columns: string) => Q
 const PAGE_SIZE = 1000;
 
 async function loadChampionTitles(): Promise<Map<string, ChampionTitleRow[]>> {
+  const client = supabase as unknown as UntypedSelect;
+  // #9181: kontakten og den aktive sæson hentes samtidig (før tre kald i træk, så
+  // trøjen kom sent og flyttede rytterprofilens hoved). Sæsonopslaget er uden
+  // titeldata, så det må gerne køre, også når kontakten viser sig at være slukket.
+  const activeSeason = Promise.resolve(client.from("seasons").select("number").eq("status", "active").limit(1))
+    // catch-ok: et fejlet sæsonopslag giver bare ingen trøjer (som før).
+    .catch(() => ({ data: null, error: true }));
   const flags = await fetchPlayerFeatureFlags();
   if (flags?.[CHAMPION_JERSEYS_FLAG_KEY] !== true) return new Map();
   try {
-    const client = supabase as unknown as UntypedSelect;
     // Kun den igangværende sæsons titler: en afsluttet sæsons trøjer udløber ved
     // sæsonskiftet, og næste sæsons titler vises ikke, før den er startet.
-    const active = await client.from("seasons").select("number").eq("status", "active").limit(1);
+    const active = await activeSeason;
     const season = (active.data?.[0] as { number?: unknown } | undefined)?.number;
     if (active.error || typeof season !== "number") return new Map();
     const rows: unknown[] = [];
@@ -103,8 +110,10 @@ function startLoad() {
 function watchViewer() {
   if (authWatched || typeof window === "undefined") return;
   authWatched = true;
-  supabase.auth.onAuthStateChange((event) => {
-    if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+  onViewerChange(supabase.auth, () => {
+    // #9181: kun en ny viewer tæller (lib/viewerChange.ts). SIGNED_IN kommer også,
+    // når fanen får fokus igen; før blev trøjerne nulstillet og hentet forfra hver
+    // gang, så de forsvandt og kom igen og flyttede siden.
     // Ny viewer: intet fra den forrige må stå, heller ikke mens det nye hentes.
     generation += 1;
     setState({ status: "idle", byRider: new Map(), loadedAt: 0 });
@@ -146,6 +155,11 @@ export function useChampionTitles(riderId: string | null | undefined): ChampionT
   return snap.byRider.get(riderId) ?? EMPTY;
 }
 const EMPTY: ChampionTitleRow[] = [];
+
+/** #9181: er titlerne hentet mindst én gang? Starter hentningen, så en side kan vente på dem før visning. */
+export function useChampionTitlesLoaded(): boolean {
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot).loadedAt > 0;
+}
 
 // ── Trøjerne ─────────────────────────────────────────────────────────────────
 // Tegnet i et 24-gitter: krop med korte ærmer og rund hals. Konturen er en tynd
@@ -290,7 +304,7 @@ export function ChampionJerseyMark({ titles }: { titles: readonly ChampionTitleR
         // Rækker i tabeller er ofte klikbare: et tryk på trøjen viser tooltippen
         // og må ikke åbne rytteren.
         onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
-        className="inline-flex items-center justify-center rounded-cz p-0.5 -m-0.5 focus-visible:outline-2 focus-visible:outline-cz-accent"
+        className="relative inline-flex items-center justify-center rounded-cz p-0.5 -my-0.5 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-2 focus-visible:outline-cz-accent"
       >
         <JerseyIcon row={top} size={16} />
       </button>

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 // Source-string-guard for de tre #1480-krav på træningssiden:
 //   1) vis ryttertype  2) gruppér efter type  3) rediger flere ad gangen.
-// Spejler StatBar-guard-mønstret (RidersPage.statBar.test.js).
+// Spejler kilde-guard-mønstret (RidersPage.statBar.test.js).
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(__dirname, "TrainingPage.jsx"), "utf8");
 

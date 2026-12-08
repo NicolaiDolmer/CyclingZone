@@ -1,0 +1,24 @@
+{
+  "_comment": "#7928 preview-variant ?variant=7928: sæson 6 med afsluttede sæsoner 3-5 (inkl. dublet), kommende milepæle 7 og 11, et minut med delta 0 + formandens citat gentaget i referatet, og et utilfreds medlem med årsag. Opdigtede tal.",
+  "vision": {
+    "startSeason": 6,
+    "endSeason": 11,
+    "currentSeason": 6,
+    "titleKey": "vision.title.skandinavisk_udvikling",
+    "milestones": [
+      { "id": "h1", "seasonNumber": 3, "type": "top_n_finish", "target": 6, "labelKey": "goalType.top_n_finish", "status": "achieved", "isCurrentSeason": false },
+      { "id": "h2", "seasonNumber": 3, "type": "min_u25_riders", "target": 4, "labelKey": "goalType.min_u25_riders", "status": "achieved", "isCurrentSeason": false },
+      { "id": "h3", "seasonNumber": 4, "type": "stage_wins", "target": 3, "labelKey": "goalType.stage_wins", "status": "missed", "isCurrentSeason": false },
+      { "id": "h4", "seasonNumber": 5, "type": "top_n_finish", "target": 6, "labelKey": "goalType.top_n_finish", "status": "achieved", "isCurrentSeason": false },
+      { "id": "h4b", "seasonNumber": 5, "type": "top_n_finish", "target": 6, "labelKey": "goalType.top_n_finish", "status": "pending", "isCurrentSeason": false },
+      { "id": "h5", "seasonNumber": 7, "type": "top_n_finish", "target": 4, "labelKey": "goalType.top_n_finish", "status": "pending", "isCurrentSeason": false },
+      { "id": "h6", "seasonNumber": 11, "type": "min_u25_riders", "target": 6, "labelKey": "goalType.min_u25_riders", "status": "pending", "isCurrentSeason": false, "progress": { "current": 4, "target": 6 } }
+    ]
+  },
+  "extraMinutes": [
+    { "id": "min0a", "delta": 0, "textKey": "boardroom.minutesFixture.stageWin", "textParams": null, "memberName": "Ellen Kjær", "occurredAt": "2026-09-01" }
+  ],
+  "moodReasons": {
+    "nationalist_purist": { "kind": "goalBehind", "goal": { "type": "top_n_finish", "target": 40, "labelKey": "goalType.top_n_finish" } }
+  }
+}

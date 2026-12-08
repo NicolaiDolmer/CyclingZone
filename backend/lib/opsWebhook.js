@@ -12,6 +12,8 @@
  * uden at trigge SupabaseClient-init (Node ESM + supabase-realtime websocket-factory).
  */
 
+import { isOwnerAlert, routeToDigest } from "./ownerAlertRouting.js";
+
 /**
  * @returns {string|null} rå mention-streng (fx "<@123>") eller null hvis usat.
  *
@@ -59,6 +61,11 @@ export function withOpsMention(payload, mention = getOpsMention()) {
  * wrapperen `enqueueOnFailure:false`, som webhook-outbox-drainens dead-alarm
  * bruger for ikke at lægge sig selv i outbox'en.
  */
-export function makeSendOpsWebhook(sendWebhookFn, mentionFn = getOpsMention) {
-  return (url, payload, opts) => sendWebhookFn(url, withOpsMention(payload, mentionFn()), opts);
+export function makeSendOpsWebhook(sendWebhookFn, mentionFn = getOpsMention, /** @type {{ logFn?: (line: string) => void }} */ { logFn } = {}) {
+  return (url, payload, opts) => {
+    // #9031: kun alarmer markeret med markOwnerAlert (spillerne rammes) når
+    // Discord. Resten logges som [ops-digest] og samles af Railway-logvagten.
+    if (!isOwnerAlert(payload)) return Promise.resolve(routeToDigest(payload, { logFn }));
+    return sendWebhookFn(url, withOpsMention(payload, mentionFn()), opts);
+  };
 }

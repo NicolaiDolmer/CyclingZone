@@ -77,21 +77,10 @@ const SECTION_DEFS = [
       // #5483 · national kerne-taerskel forklaret lige efter den foerste
       // omtale (season1Baseline), foer selve plan-onboardingen.
       { id: "nationalCoreRule", kind: "text" },
-      { id: "season2Onboarding", kind: "steps" },
-      // #4382 · flerarsplanens livscyklus samlet ET sted (udloeb + nulstilling,
-      // midtvejs-review, obligatorisk genforhandling, bonustilbud fra alle tre
-      // plantyper). Flages til opdatering ved #3514 fase 2, jf. #3522.
-      //
-      // Placeringen er bevidst: planerne INTRODUCERES i season2Onboarding lige
-      // ovenfor, saa deres forloeb hoerer umiddelbart efter. Ejer-beslutning 31/8 -
-      // foerste udkast tilfoejede blokken sidst i sektionen, hvor en spiller med
-      // netop dette spoergsmaal skulle forbi seks urelaterede blokke foerst.
-      { id: "multiYearLifecycle", kind: "textSteps" },
       { id: "strategicDashboard", kind: "text" },
       { id: "namedMembers", kind: "text" },
       { id: "clubDna", kind: "text" },
       { id: "consequenceTiers", kind: "rows" },
-      { id: "requestsAndLocks", kind: "text" },
       { id: "midSeasonCheck", kind: "text" },
     ],
   },
@@ -194,6 +183,8 @@ const SECTION_DEFS = [
     Icon: GlobeIcon,
     blocks: [
       { id: "roadmap", kind: "text" },
+      // #6923: vises foerst naar player_ideas_6923 er taendt for viewer'en (HELP_BLOCK_FLAGS.forum).
+      { id: "playerIdeas", kind: "text" },
       { id: "mentions", kind: "text" },
       { id: "following", kind: "text" },
       { id: "pictures", kind: "text" },
@@ -368,6 +359,7 @@ const SECTION_DEFS = [
       { id: "scoutingEstimate", kind: "text" }, // #6110 tal + ord (HELP_BLOCK_FLAGS.riders)
       { id: "talentMarks", kind: "text", flag: "talent_marks_7879" }, // #7879
       { id: "u25u23", kind: "text" },
+      { id: "savedFilters", kind: "text" }, // #9116 Pro, kontogemte filtre
       { id: "championJerseys", kind: "text", flag: "champion_jerseys_7824" }, // #7824
     ],
   },
@@ -473,7 +465,7 @@ const SECTION_DEFS = [
     key: "academy",
     Icon: BookOpenIcon,
     blocks: [
-      { id: "pageOverview", kind: "text" }, // #8549 (HELP_BLOCK_FLAGS.academy)
+      { id: "pageOverview", kind: "text" }, // #8549 (altid synlig siden #9235)
       { id: "whatAcademy", kind: "text" },
       { id: "intakeCohort", kind: "text" },
       // #6666: optag 2.0 (faciliteten, profilen, prognose gennem træning) vises
@@ -630,7 +622,7 @@ const FAQ_KEYS = [
   "riderDevelopment",
   "academyIntakeScoutingFaq",
   "academyAgeFocusFaq",
-  "academyLedgerFaq", // #8549 (HELP_FAQ_FLAGS)
+  "academyLedgerFaq", // #8549 (altid synlig siden #9235)
   "weekBlocksLockFaq", // #8549 (HELP_FAQ_FLAGS)
   "academyIntakeExpiryFaq",
   "academySigningMidRaceFaq",
@@ -699,18 +691,14 @@ const FAQ_KEYS = [
   "standingsUpdate",
   "adminFinishWithPending",
   "boardSatisfaction",
-  "boardSatisfactionArrow",
   "boardPassiveModifierLayer",
   "boardNegotiation",
   "directYouthToStarSwitch",
   "boardCurrentAssessment",
   "season1BaselineFaq",
-  "buildOnCoreBadge",
   "forgotToNegotiatePlan",
   "boardMembersFaq",
-  "boardMemberWeights",
   "boardChairman",
-  "boardChairmanWarning",
   "memberReactions",
   "starSigningGoal",
   "boardProfileRiders",
@@ -722,11 +710,6 @@ const FAQ_KEYS = [
   "clubDnaFaq",
   "clubDnaEffects",
   "midSeasonCheckFaq",
-  "majorPivotCooldown",
-  "endOfSeasonBlock",
-  "multiYearPlanLock",
-  "tightenedBadge",
-  "boardTradeoffWarning",
   "relativeRankLive",
   "season0To1Special",
   "season1RaceCalendarFaq",

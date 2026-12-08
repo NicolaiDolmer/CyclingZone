@@ -1,5 +1,6 @@
 import { cellClass } from "./tableStyles.js";
-import { SortIndicator } from "./SortableTh.jsx";
+import { useTranslation } from "react-i18next";
+import { SortIndicator, SORT_BUTTON, ariaSortFor } from "./SortableTh.jsx";
 
 export function Table({ className = "", children, ...rest }) {
   return (
@@ -29,21 +30,31 @@ export function Tr({ className = "", children, ...rest }) {
  *   onSort?: any, className?: string, children?: any, [key: string]: any }} props
  */
 export function Th({ numeric = false, sticky = false, sortKey, sort, sortDir, onSort, className = "", children, ...rest }) {
+  const { t } = useTranslation("common");
   const sortable = typeof onSort === "function" && sortKey != null;
   const active = sortable && sort === sortKey;
   const stickyCls = sticky ? "sticky left-0 z-sticky" : "";
-  const sortableCls = sortable
-    ? `cursor-pointer select-none transition-colors ${active ? "text-cz-accent-t/80" : "hover:text-cz-2"}`
-    : "";
+  // #9065: sortable-table-mønstret. Klikket ejes af en <button> i <th> (tastatur),
+  // aria-sort står kun på den aktive kolonne, og kun den viser en pil.
   return (
     <th
-      className={`${cellClass({ numeric, header: true })} bg-cz-subtle ${stickyCls} ${sortableCls} ${className}`}
-      onClick={sortable ? () => onSort(sortKey) : undefined}
-      aria-sort={sortable ? (active ? (sortDir === "desc" ? "descending" : "ascending") : "none") : undefined}
+      className={`${cellClass({ numeric, header: true })} bg-cz-subtle ${stickyCls} ${className}`}
+      aria-sort={sortable ? ariaSortFor(active, sortDir) : undefined}
       {...rest}
     >
-      {children}
-      {sortable && <SortIndicator active={active} dir={sortDir} />}
+      {sortable ? (
+        <button
+          type="button"
+          onClick={() => onSort(sortKey)}
+          aria-description={t("table.sortable")}
+          className={`${SORT_BUTTON} ${active ? "text-cz-1" : "hover:text-cz-2"}`}
+        >
+          {children}
+          <SortIndicator active={active} dir={sortDir} />
+        </button>
+      ) : (
+        children
+      )}
     </th>
   );
 }

@@ -68,3 +68,9 @@ test("alle tre handlere kalder deres onX(...) inde i EN try — bekræfter hvorf
   assert.equal((bidding.match(/try \{/g) || []).length, 3, "handleBid, handleSaveProxy og handleRemoveProxy skal hver have præcis én try");
   assert.equal((bidding.match(/catch \(cause\) \{/g) || []).length, 3);
 });
+
+test("#9213: saldo-tjekket kræver et kendt hold og kendte bundne bud; ukendt er ukendt, ikke 0", () => {
+  const body = handlerBody(bidding, "function handleBid()", "requestBidConfirm({");
+  assert.match(body, /const balanceKnown = Boolean\(myTeamId\) && reservedBalance != null;/);
+  assert.match(body, /if \(balanceKnown && bidAmount > availableForBid\)/);
+});

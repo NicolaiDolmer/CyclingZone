@@ -20,6 +20,7 @@ import {
   useModalA11y,
 } from "./primitives.ts";
 import { BULK_SCOPES, type BulkKind, type BulkScope } from "../../lib/planningWorkbench.ts";
+import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 
 /** Telefonens bredde (Tailwinds sm-graense): her er menuen et ark fra bunden. */
 function useSheetLayout(): boolean {
@@ -164,11 +165,11 @@ export function BulkMenu({ scope, onScope, scopeCounts, nextName, plans, max, lo
       </Button>
       {open && !sheet && (
         // Svaever ud over arbejdsfladen til hoejre (listen er kun 296 px bred), som i designet.
-        <div className="absolute start-0 top-full z-dropdown mt-2 w-80 max-w-[calc(100vw-2rem)]">
+        <AnchoredPanel className="absolute start-0 top-full z-dropdown mt-2 w-80 max-w-[calc(100vw-2rem)]">
           <Menu aria-label={t("bulk.menu")} className="max-h-[80vh] w-full overflow-y-auto" data-testid="planning-bulk-panel">
             {body}
           </Menu>
-        </div>
+        </AnchoredPanel>
       )}
       {open && sheet && <BulkSheet title={t("bulk.menu")} onClose={close}>{body}</BulkSheet>}
     </div>

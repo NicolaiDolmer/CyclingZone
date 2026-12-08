@@ -510,15 +510,27 @@ test("WB-8: Træn nu og afregning ved etapen bevarer samme kilde som om aftenen"
   matchForecast(atStage.forecast(), atStage.state, [null, 0, 1, 4, null], [2, 3], 4);
 });
 
-test("WB-9: en hel bundet hviledato og skade bruger ingen kilde", async () => {
-  for (const options of [{ bound: FIELDS }, { injured: true }]) {
-    const { state, forecast } = scenario({ lock: 4, ...options });
-    const before = forecast([]);
-    await run(state);
-    assert.deepEqual(reports(state).map((report) => report.intensity), FIELDS.map(() => "rest"));
-    assert.equal(state.rider_training_scores.length, 0);
-    matchForecast(before, state, FIELDS.map(() => null), [], null);
-  }
+test("WB-9: en skadet dato bruger ingen kilde", async () => {
+  const { state, forecast } = scenario({ lock: 4, injured: true });
+  const before = forecast([]);
+  await run(state);
+  assert.deepEqual(reports(state).map((report) => report.intensity), FIELDS.map(() => "rest"));
+  assert.equal(state.rider_training_scores.length, 0);
+  matchForecast(before, state, FIELDS.map(() => null), [], null);
+});
+
+test("#9204 (erstatter WB-9's bundne hviledato): en hel bundet dato uden etape placerer som en fri dato", async () => {
+  const free = scenario({ lock: 4 });
+  const freeBefore = free.forecast([]);
+  await run(free.state);
+  const { state, forecast } = scenario({ lock: 4, bound: FIELDS });
+  const before = forecast([]);
+  await run(state);
+  assert.ok(reports(state).every((report) => report.intensity !== "rest"), "ingen tvungen hvile");
+  assert.equal(state.rider_training_scores.length, 5);
+  assert.deepEqual(reports(state).map((report) => report.bound_race_day), FIELDS.map(() => true), "bindingen er uaendret");
+  matchForecast(before, state, freeBefore.fieldSource, freeBefore.taken, freeBefore.lockMovedFrom);
+  assert.deepEqual(sources(state), sources(free.state), "motoren placerer som paa en fri dato");
 });
 
 test("en skade der udløber midt på en etapedato ændrer ikke frie felters prognose", async () => {

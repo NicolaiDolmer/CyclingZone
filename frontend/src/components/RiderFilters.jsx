@@ -15,9 +15,10 @@
  */
 import { useMemo, useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { getCountryName } from "../lib/countryUtils";
+import { getCountryName, sortCountryCodesByName } from "../lib/countryUtils";
 import { Flag } from "./Flag";
 import { Card, Checkbox, ChevronRightIcon, FilterBar, Input, Select, TableTitleBar, XIcon } from "./ui";
+import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { parseAmountInput } from "../lib/amountInput.js";
 
 // #3495: filter-chippen viste tidligere parseInt(filters.min_x) — samme
@@ -83,6 +84,11 @@ export const DEFAULT_FILTERS = {
   // vurderingen) — dette er FORHOLDET mellem de to.
   min_value_deviation_pct: "",
   max_value_deviation_pct: "",
+  // #9162: transfer-markedets auto-accept-pris (saelgerens "koeb straks"-pris).
+  // auto_price_only = kun opslag med auto-pris; min/max = selve auto-prisen.
+  auto_price_only: false,
+  min_auto_price: "",
+  max_auto_price: "",
   u25: false,
   u23: false,
   free_agent: false,
@@ -102,6 +108,7 @@ const BASIC_FILTER_KEYS = [
   "min_age", "max_age",
   "min_auction_price", "max_auction_price", "min_asking_price", "max_asking_price",
   "min_value_deviation_pct", "max_value_deviation_pct",
+  "auto_price_only", "min_auto_price", "max_auto_price",
   "u25", "u23", "free_agent", "contract_by", "show_ai", "team_id",
 ];
 
@@ -245,9 +252,11 @@ function DualStatSlider({ statKey, label, filters, onChange, t }) {
 // ── Main component ────────────────────────────────────────────────────────────
 export default function RiderFilters({
   filters, onChange, onReset,
-  showTeamFilter = true, compact = false, teams = [], nationalities = [],
+  showTeamFilter = true, compact = false, teams = /** @type {any[]} */ ([]), nationalities = /** @type {any[]} */ ([]),
   showAuctionPriceFilter = false, showAskingPriceFilter = false, showAiToggle = false,
   showValueDeviationFilter = false,
+  // #9162: auto-pris-filtre (kun Transfers, og kun naar auto-accept er taendt).
+  showAutoPriceFilter = false,
   // #6967: aktivt saesonnummer -> viser "Contract expires by season"-feltet (kun Rytterdatabasen).
   contractSeasonNumber = /** @type {number | null} */ (null),
   // #4628: felter som kalderen selv har loeftet op i den kanoniske FilterBar-linje
@@ -270,10 +279,32 @@ export default function RiderFilters({
   columnsControl = /** @type {any} */ (null),
   sheetExtra = /** @type {any} */ (null),
   framed = false,
+  // #9011 — Transfers og Auktioner bruger samme titellinje som rytterdatabasen:
+  // `titlePage` (måling), `leadChoices` (fx listevalget "Alle opslag ▾" på
+  // telefon), `bestRoleChoice` (tredje valg på computer, som wireframet),
+  // `chips` (sidens egne chips til telefonens chip-række, fx Mine bud),
+  // `activeChips` (aktive filtre som chips med × på telefon), `saved`
+  // (Gemte filtre-arket) og `trailing` (stille knapper på computer).
+  titlePage = "rider_database",
+  titleTour = "riders-filters",
+  leadChoices = /** @type {any[]} */ ([]),
+  bestRoleChoice = false,
+  // #9011: `barChoices={false}` = ingen land/rolle-ord i linjen (Auktioner,
+  // wireframe 02c: de ligger under Flere filtre).
+  barChoices = true,
+  chips = /** @type {any[] | null} */ (null),
+  activeChips = false,
+  saved = /** @type {any} */ (null),
+  trailing = /** @type {any} */ (null),
 }) {
   const { t, i18n } = useTranslation("riderFilters");
   const { t: tTypes } = useTranslation("riderTypes");
+  // Ejer 4/12 (#9147 afv-09): ingen forkortelser i spillet; sliderne og
+  // chippene bruger evnens fulde navn.
+  const { t: tRider } = useTranslation("rider");
+  const statLabel = (key) => tRider(`racePreview.derived.${key}`);
   const [statsOpen, setStatsOpen] = useState(false);
+  const isMobile = useIsMobileViewport();
   // #2464: på mobil fyldte panelet ~40% af skærmen før første rytter — kollapset
   // som default bag en disclosure (samme mønster som evne-sliderne, statsOpen).
   // Desktop (sm+) er uændret: altid udfoldet. Aktive filter-chips renderes uden
@@ -281,7 +312,7 @@ export default function RiderFilters({
   const [panelOpen, setPanelOpen] = useState(false);
   const countryLocale = i18n.language;
   const sortedNationalities = useMemo(
-    () => [...nationalities].sort((a, b) => getCountryName(a, countryLocale).localeCompare(getCountryName(b, countryLocale), countryLocale)),
+    () => sortCountryCodesByName(nationalities, countryLocale),
     [nationalities, countryLocale],
   );
 
@@ -418,6 +449,10 @@ export default function RiderFilters({
     ...(showValueDeviationFilter
       ? [{ key: "valueDeviation", label: t("fields.valueDeviationRange"), minKey: "min_value_deviation_pct", maxKey: "max_value_deviation_pct", testIdPrefix: "filter-value-deviation" }]
       : []),
+    // #9162: selve auto-prisen (opslag uden auto-pris falder fra, naar feltet er sat).
+    ...(showAutoPriceFilter
+      ? [{ key: "autoPrice", label: t("fields.autoPriceRange"), minKey: "min_auto_price", maxKey: "max_auto_price", testIdPrefix: "filter-auto-price" }]
+      : []),
   ];
 
   const rangeFieldNodes = rangeFields.map(f => (
@@ -433,10 +468,11 @@ export default function RiderFilters({
     { key: "u25", label: t("toggles.u25") },
     { key: "u23", label: t("toggles.u23") },
     ...(showAiInGrid ? [{ key: "show_ai", label: t("toggles.showAi") }] : []),
+    ...(showAutoPriceFilter ? [{ key: "auto_price_only", label: t("toggles.autoPriceOnly") }] : []),
   ];
 
   const togglesNode = (
-    <div className={`grid ${showAiInGrid ? "grid-cols-2" : "grid-cols-3"} gap-2 items-end ${compact ? "sm:col-span-2" : ""}`}>
+    <div className={`grid ${toggleKeys.length === 3 ? "grid-cols-3" : "grid-cols-2"} gap-2 items-end ${compact ? "sm:col-span-2" : ""}`}>
       {toggleKeys.map(({ key, label }) => (
         <button key={key} type="button" onClick={() => onChange(key, !filters[key])}
           aria-pressed={Boolean(filters[key])}
@@ -471,7 +507,7 @@ export default function RiderFilters({
             <DualStatSlider
               key={key}
               statKey={key}
-              label={STAT_LABELS_MAP[key]}
+              label={statLabel(key)}
               filters={filters}
               onChange={onChange}
               t={t}
@@ -500,56 +536,53 @@ export default function RiderFilters({
     </button>
   );
 
+  // #9011: de aktive filtre som DATA, så både chip-rækken under panel/bar og
+  // telefonens chip-række i titellinjen viser præcis de samme filtre.
+  const activeFilterChips = [
+    filters.q && { key: "q", label: `"${filters.q}"`, onRemove: () => onChange("q", "") },
+    filters.nationality_code && {
+      key: "nationality_code",
+      label: <><Flag code={filters.nationality_code} /> {getCountryName(filters.nationality_code, countryLocale)}</>,
+      text: getCountryName(filters.nationality_code, countryLocale),
+      onRemove: () => onChange("nationality_code", ""),
+    },
+    filters.rider_type && { key: "rider_type", label: tTypes(`types.${filters.rider_type}`), onRemove: () => onChange("rider_type", "") },
+    filters.best_role && { key: "best_role", label: `${tTypes("bestRole.label")}: ${tTypes(`types.${filters.best_role}`)}`, onRemove: () => onChange("best_role", "") },
+    filters.min_value && { key: "min_value", label: t("chips.value.min", { amount: formatNumber(parseInt(filters.min_value)) }), onRemove: () => onChange("min_value", "") },
+    filters.max_value && { key: "max_value", label: t("chips.value.max", { amount: formatNumber(parseInt(filters.max_value)) }), onRemove: () => onChange("max_value", "") },
+    filters.min_salary && { key: "min_salary", label: t("chips.salary.min", { amount: formatNumber(parseInt(filters.min_salary)) }), onRemove: () => onChange("min_salary", "") },
+    filters.max_salary && { key: "max_salary", label: t("chips.salary.max", { amount: formatNumber(parseInt(filters.max_salary)) }), onRemove: () => onChange("max_salary", "") },
+    filters.min_age && { key: "min_age", label: t("chips.age.min", { value: filters.min_age }), onRemove: () => onChange("min_age", "") },
+    filters.max_age && { key: "max_age", label: t("chips.age.max", { value: filters.max_age }), onRemove: () => onChange("max_age", "") },
+    filters.min_auction_price && { key: "min_auction_price", label: t("chips.bid.min", { amount: formatNumber(parsedFilterAmount(filters.min_auction_price)) }), onRemove: () => onChange("min_auction_price", "") },
+    filters.max_auction_price && { key: "max_auction_price", label: t("chips.bid.max", { amount: formatNumber(parsedFilterAmount(filters.max_auction_price)) }), onRemove: () => onChange("max_auction_price", "") },
+    showAskingPriceFilter && filters.min_asking_price && { key: "min_asking_price", label: t("chips.askingPrice.min", { amount: formatNumber(parsedFilterAmount(filters.min_asking_price)) }), onRemove: () => onChange("min_asking_price", "") },
+    showAskingPriceFilter && filters.max_asking_price && { key: "max_asking_price", label: t("chips.askingPrice.max", { amount: formatNumber(parsedFilterAmount(filters.max_asking_price)) }), onRemove: () => onChange("max_asking_price", "") },
+    showValueDeviationFilter && filters.min_value_deviation_pct && { key: "min_value_deviation_pct", label: t("chips.valueDeviation.min", { value: filters.min_value_deviation_pct }), onRemove: () => onChange("min_value_deviation_pct", "") },
+    showValueDeviationFilter && filters.max_value_deviation_pct && { key: "max_value_deviation_pct", label: t("chips.valueDeviation.max", { value: filters.max_value_deviation_pct }), onRemove: () => onChange("max_value_deviation_pct", "") },
+    showAutoPriceFilter && filters.auto_price_only && { key: "auto_price_only", label: t("toggles.autoPriceOnly"), onRemove: () => onChange("auto_price_only", false) },
+    showAutoPriceFilter && filters.min_auto_price && { key: "min_auto_price", label: t("chips.autoPrice.min", { amount: formatNumber(parsedFilterAmount(filters.min_auto_price)) }), onRemove: () => onChange("min_auto_price", "") },
+    showAutoPriceFilter && filters.max_auto_price && { key: "max_auto_price", label: t("chips.autoPrice.max", { amount: formatNumber(parsedFilterAmount(filters.max_auto_price)) }), onRemove: () => onChange("max_auto_price", "") },
+    filters.u25 && { key: "u25", label: t("toggles.u25"), onRemove: () => onChange("u25", false) },
+    filters.u23 && { key: "u23", label: t("toggles.u23"), onRemove: () => onChange("u23", false) },
+    filters.free_agent && { key: "free_agent", label: t("toggles.freeAgent"), onRemove: () => onChange("free_agent", false) },
+    filters.contract_by && {
+      key: "contract_by",
+      label: filters.contract_by === CONTRACT_NONE ? t("chips.contract.none") : t("chips.contract.by", { season: filters.contract_by }),
+      onRemove: () => onChange("contract_by", ""),
+    },
+    showAiToggle && filters.show_ai && { key: "show_ai", label: t("toggles.showAi"), onRemove: () => onChange("show_ai", false) },
+    filters.team_id && { key: "team_id", label: t("chips.teamSelected"), onRemove: () => onChange("team_id", "") },
+    ...activeStatKeys.map(key => {
+      const min = parseInt(filters[`${key}_min`]) ?? STAT_DEFAULT_MIN;
+      const max = parseInt(filters[`${key}_max`]) ?? STAT_DEFAULT_MAX;
+      return { key, label: t("chips.statRange", { label: statLabel(key), min, max }), onRemove: () => resetStat(key) };
+    }),
+  ].filter(Boolean);
+
   const chipsNode = hasActiveFilters ? (
     <div className="flex flex-wrap gap-1.5 mb-3">
-      {filters.q && <Chip t={t} label={`"${filters.q}"`} onRemove={() => onChange("q", "")} />}
-      {filters.nationality_code && (
-        <Chip
-          t={t}
-          label={<><Flag code={filters.nationality_code} /> {getCountryName(filters.nationality_code, countryLocale)}</>}
-          onRemove={() => onChange("nationality_code", "")}
-        />
-      )}
-      {filters.rider_type && <Chip t={t} label={tTypes(`types.${filters.rider_type}`)} onRemove={() => onChange("rider_type", "")} />}
-      {filters.best_role && (
-        <Chip t={t} label={`${tTypes("bestRole.label")}: ${tTypes(`types.${filters.best_role}`)}`} onRemove={() => onChange("best_role", "")} />
-      )}
-      {filters.min_value && <Chip t={t} label={t("chips.value.min", { amount: formatNumber(parseInt(filters.min_value)) })} onRemove={() => onChange("min_value", "")} />}
-      {filters.max_value && <Chip t={t} label={t("chips.value.max", { amount: formatNumber(parseInt(filters.max_value)) })} onRemove={() => onChange("max_value", "")} />}
-      {filters.min_salary && <Chip t={t} label={t("chips.salary.min", { amount: formatNumber(parseInt(filters.min_salary)) })} onRemove={() => onChange("min_salary", "")} />}
-      {filters.max_salary && <Chip t={t} label={t("chips.salary.max", { amount: formatNumber(parseInt(filters.max_salary)) })} onRemove={() => onChange("max_salary", "")} />}
-      {filters.min_age && <Chip t={t} label={t("chips.age.min", { value: filters.min_age })} onRemove={() => onChange("min_age", "")} />}
-      {filters.max_age && <Chip t={t} label={t("chips.age.max", { value: filters.max_age })} onRemove={() => onChange("max_age", "")} />}
-      {filters.min_auction_price && <Chip t={t} label={t("chips.bid.min", { amount: formatNumber(parsedFilterAmount(filters.min_auction_price)) })} onRemove={() => onChange("min_auction_price", "")} />}
-      {filters.max_auction_price && <Chip t={t} label={t("chips.bid.max", { amount: formatNumber(parsedFilterAmount(filters.max_auction_price)) })} onRemove={() => onChange("max_auction_price", "")} />}
-      {showAskingPriceFilter && filters.min_asking_price && <Chip t={t} label={t("chips.askingPrice.min", { amount: formatNumber(parsedFilterAmount(filters.min_asking_price)) })} onRemove={() => onChange("min_asking_price", "")} />}
-      {showAskingPriceFilter && filters.max_asking_price && <Chip t={t} label={t("chips.askingPrice.max", { amount: formatNumber(parsedFilterAmount(filters.max_asking_price)) })} onRemove={() => onChange("max_asking_price", "")} />}
-      {showValueDeviationFilter && filters.min_value_deviation_pct && <Chip t={t} label={t("chips.valueDeviation.min", { value: filters.min_value_deviation_pct })} onRemove={() => onChange("min_value_deviation_pct", "")} />}
-      {showValueDeviationFilter && filters.max_value_deviation_pct && <Chip t={t} label={t("chips.valueDeviation.max", { value: filters.max_value_deviation_pct })} onRemove={() => onChange("max_value_deviation_pct", "")} />}
-      {filters.u25 && <Chip t={t} label={t("toggles.u25")} onRemove={() => onChange("u25", false)} />}
-      {filters.u23 && <Chip t={t} label={t("toggles.u23")} onRemove={() => onChange("u23", false)} />}
-      {filters.free_agent && <Chip t={t} label={t("toggles.freeAgent")} onRemove={() => onChange("free_agent", false)} />}
-      {filters.contract_by && (
-        <Chip
-          t={t}
-          label={filters.contract_by === CONTRACT_NONE ? t("chips.contract.none") : t("chips.contract.by", { season: filters.contract_by })}
-          onRemove={() => onChange("contract_by", "")}
-        />
-      )}
-      {showAiToggle && filters.show_ai && <Chip t={t} label={t("toggles.showAi")} onRemove={() => onChange("show_ai", false)} />}
-      {filters.team_id && <Chip t={t} label={t("chips.teamSelected")} onRemove={() => onChange("team_id", "")} />}
-      {activeStatKeys.map(key => {
-        const min = parseInt(filters[`${key}_min`]) ?? STAT_DEFAULT_MIN;
-        const max = parseInt(filters[`${key}_max`]) ?? STAT_DEFAULT_MAX;
-        return (
-          <Chip
-            t={t}
-            key={key}
-            label={t("chips.statRange", { label: STAT_LABELS_MAP[key], min, max })}
-            onRemove={() => resetStat(key)}
-          />
-        );
-      })}
+      {activeFilterChips.map(chip => <Chip key={chip.key} t={t} label={chip.label} onRemove={chip.onRemove} />)}
     </div>
   ) : null;
 
@@ -558,16 +591,49 @@ export default function RiderFilters({
   // lukket som default. Chippene staar under baren, saa et filter der er sat bag
   // folden stadig er synligt og kan fjernes med ét klik.
   if (layout === "titleline") {
-    // Kun det der ligger BAG filter-ikonet tælles dér; søg, land og ryttertype
-    // står synligt i selve linjen.
-    const hiddenActiveCount =
-      activeFilterCount - (filters.q ? 1 : 0) - (filters.nationality_code ? 1 : 0) - (filters.rider_type ? 1 : 0);
+    // Wireframe 02b/02c: står der et telefon-listevalg forrest, viser telefonen
+    // kun det; land og rolle ligger dér under Filtre.
+    const phoneLead = leadChoices.some(c => c.only === "phone");
+    // Kun det der ligger BAG filter-ikonet (telefon: "Filtre N") tælles; søg og
+    // de ord der står synligt i linjen på den aktuelle skærm tælles ikke.
+    const landRoleInLine = barChoices && !(isMobile && phoneLead);
+    const bestRoleInLine = barChoices && bestRoleChoice && !isMobile;
+    const hiddenActiveCount = activeFilterCount
+      - (filters.q ? 1 : 0)
+      - (landRoleInLine ? (filters.nationality_code ? 1 : 0) + (filters.rider_type ? 1 : 0) : 0)
+      - (bestRoleInLine && filters.best_role ? 1 : 0);
+    // #9011: med `bestRoleChoice` står "Bedste rolle nu" som tredje ord på
+    // computeren (og tælles så ikke bag filter-ikonet dér).
+    const titleChoices = [
+      ...leadChoices,
+      ...(barChoices ? barFilters.slice(0, 2).map(f => ({ ...f, value: f.value ?? "", ...(phoneLead ? { only: "desktop" } : {}) })) : []),
+      ...(barChoices && bestRoleChoice ? [{ ...barFilters[2], value: barFilters[2].value ?? "", only: "desktop" }] : []),
+    ];
+    const titleChips = chips || activeChips
+      ? [
+        ...(activeChips
+          ? activeFilterChips
+            .filter(chip => chip.key !== "q")
+            .map(chip => ({
+              key: `filter:${chip.key}`,
+              label: chip.label,
+              onRemove: chip.onRemove,
+              removeLabel: t("chips.remove", { label: typeof chip.label === "string" ? chip.label : chip.text ?? chip.key }),
+              testId: `active-filter-chip-${chip.key}`,
+            }))
+          : []),
+        ...(chips ?? []),
+      ]
+      : null;
     return (
       <TableTitleBar
-        page="rider_database"
-        tour="riders-filters"
+        page={titlePage}
+        tour={titleTour}
         framed={framed}
-        choices={barFilters.slice(0, 2).map(f => ({ ...f, value: f.value ?? "" }))}
+        choices={titleChoices}
+        chips={titleChips}
+        saved={saved}
+        trailing={trailing}
         search={{
           value: filters.q,
           onChange: e => onChange("q", e.target.value),
@@ -582,6 +648,20 @@ export default function RiderFilters({
           children: (
             <div className="flex flex-col gap-4">
               {sheetExtra}
+              {/* Land og ryttertype står i filterarket, når de ikke står i
+                  linjen (Auktioner; telefonens listevalg på Transfers). */}
+              {!landRoleInLine && (
+                <>
+                  <div>
+                    <label className={labelClass()}>{t("fields.country")}</label>
+                    {countrySelect}
+                  </div>
+                  <div>
+                    <label className={labelClass()}>{typeFilterLabel}</label>
+                    {typeSelect}
+                  </div>
+                </>
+              )}
               <div>
                 <label className={labelClass()}>{tTypes("bestRole.label")}</label>
                 {bestRoleSelect}

@@ -14,7 +14,11 @@
     "ratingLabel": "Rating",
     "capacityLabel": "{capacity, plural, one {1 job at a time} other {# jobs at a time}}",
     "capacityHintLocked": "A second job at once needs a chief scout rated about 80 overall. Building the Scouting Network alone doesn't grant it.",
-    "viewProfile": "View profile"
+    "viewProfile": "View profile",
+    "hireLink": "Hire a scout",
+    "eyebrowMany": "Your scouts",
+    "scoutLoad": "{active} of {capacity} running",
+    "capacityHintPerStaff": "Each scout runs their own jobs: 1 at a time, or 2 with a rating of 80 or more. New jobs go to your best scout with a free slot."
   },
   "queue": {
     "title": "Active jobs",
@@ -30,7 +34,8 @@
     "targetReportCountdown": "Report in {minutes, plural, one {1 min} other {# min}}",
     "readyAtTitle": "Report ready at {time} Danish time",
     "loadingRider": "Loading rider…",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "byScout": "Scout: {name}"
   },
   "mission": {
     "form": {
@@ -52,8 +57,13 @@
       "scopeLabel": "Scope",
       "countryLabel": "Country",
       "typeLabel": "Rider type",
-      "submit": "Start mission",
-      "costNote": "Your scout reports back about {hours} hours after you send them, and this mission costs {cost, number} in travel money from your budget. No refund if cancelled."
+      "submit": "Send scout",
+      "busy": "Your scout is busy. The button unlocks when a job reports back.",
+      "busyDue": "A report is ready. Refresh to free your scout.",
+      "busyToday": "Your scout is busy. Free again around {time} today.",
+      "busyTomorrow": "Your scout is busy. Free again around {time} tomorrow.",
+      "busyOn": "Your scout is busy. Free again {date} around {time}.",
+      "costNote": "Your scout reports back about {hours} hours after you send them, and this mission costs {cost, number} CZ$ in travel money from your budget. No refund if cancelled."
     },
     "scope": {
       "u23": "U23 riders",
@@ -106,5 +116,99 @@
     "chartLabel": "Estimate {value}",
     "chartCaption": "Recorded rating, then the curve toward the estimate",
     "chartLegend": "Curve toward the estimate"
+  },
+  "tabs": {
+    "label": "Scouting views",
+    "jobs": "Jobs",
+    "reports": "Reports ({count})"
+  },
+  "reports": {
+    "title": "All scouting reports",
+    "emptyTitle": "Send your scout on a mission",
+    "emptyBody": "Every rider your scouts report on lands here, from missions and from single-rider reports.",
+    "headers": {
+      "rider": "Rider",
+      "type": "Type",
+      "age": "Age",
+      "team": "Team",
+      "potential": "Potential",
+      "scouted": "Scouted",
+      "source": "Source",
+      "date": "Date"
+    },
+    "levelOf": "{level} of {max}",
+    "sourceMission": "Mission: {criteria}",
+    "sourceSingle": "Single rider",
+    "filterSource": "Source",
+    "filterPool": "Riders",
+    "source": {
+      "all": "All sources",
+      "mission": "Missions",
+      "single": "Single riders"
+    },
+    "pool": {
+      "all": "Free agents and other teams",
+      "free_agent": "Free agents",
+      "team": "Other teams",
+      "own": "Your team"
+    },
+    "count": "{count, plural, one {# rider} other {# riders}}",
+    "note": "Riders who retired or can't be viewed right now are left out.",
+    "emptyAction": "Start a mission",
+    "search": "Search rider",
+    "emptyMissionsTitle": "Missions with no riders to show",
+    "ageValue": "Age {age}"
+  },
+  "v2": {
+    "startMission": "Start mission",
+    "summary": "{scouts, plural, one {1 scout} other {# scouts}} · {running, plural, one {1 job running} other {# jobs running}}",
+    "summaryQueue": "{queued} waiting in queue ({queued} of {max})",
+    "hire": "Hire a scout",
+    "jobs": {
+      "title": "Jobs",
+      "headers": {
+        "job": "Job",
+        "kind": "Kind",
+        "scout": "Scout",
+        "status": "Status",
+        "cost": "Cost",
+        "action": "Action"
+      },
+      "kindMission": "Mission",
+      "kindTarget": "Single rider",
+      "nextFreeScout": "Next free scout",
+      "waitingFunds": "Waiting for money",
+      "startsAround": "Starts around {time} today",
+      "startsWhenFree": "Starts when a scout is free",
+      "reportToday": "Report today {time}",
+      "reportTomorrow": "Report tomorrow {time}",
+      "reportOn": "Report {date} {time}",
+      "reportIn": "Report in {minutes, plural, one {1 min} other {# min}}",
+      "reportDue": "Report ready",
+      "cancel": "Cancel",
+      "remove": "Remove",
+      "cost": "{cost, number} CZ$",
+      "empty": "No jobs yet. Start a mission to send a scout out.",
+      "note": "When a scout is free, they take the next job you can afford. Travel costs are paid when a job starts. Up to {max} jobs in the queue.",
+      "shortIn": "{minutes, plural, one {1 min} other {# min}}",
+      "shortToday": "Today {time}",
+      "shortTomorrow": "Tomorrow {time}",
+      "shortQueued": "Waiting",
+      "inQueue": "in queue"
+    },
+    "sheet": {
+      "title": "Start a mission",
+      "busyQueue": "All scouts are busy. The job starts when one is free, around {time}. {cost, number} CZ$ when it starts.",
+      "busyQueueNoTime": "All scouts are busy. The job starts when one is free. {cost, number} CZ$ when it starts.",
+      "busyNoQueue": "All scouts are busy. You can start a mission when one is free.",
+      "queueFull": "The queue is full ({max} of {max}). Remove a job or wait for one to start.",
+      "free": "A scout is free. The mission starts now and costs {cost, number} CZ$.",
+      "addToQueue": "Add to queue",
+      "start": "Start mission",
+      "notNow": "Not now",
+      "close": "Close",
+      "timing": "The report comes back about {hours} hours after the mission starts. No refund if cancelled."
+    },
+    "subtitle": "Your scouts' jobs and every report they have made."
   }
 }

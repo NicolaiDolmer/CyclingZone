@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SortIndicator } from "./SortableTh.jsx";
+import { SortIndicator, SORT_BUTTON, ariaSortFor } from "./SortableTh.jsx";
 import { WRAP, SCROLLER, MOBILE_SCROLLER, TABLE, COUNT, thClass, tdClass, mergeRowProps, zonePillClass } from "./dataTableStyles.js";
 import { TableRowContext } from "./tableRowContext.js";
 import { SENTENCE_CASE } from "./sentenceCase.ts";
@@ -13,6 +13,7 @@ import {
   applyMobileChipOrder,
   defaultMobileColumnKeys,
   mobileColumnLabel,
+  mobileLeadColumns,
   mobileColumnsSignature,
   mobileSwappableColumns,
   orderMobileChips,
@@ -29,7 +30,8 @@ import {
 //   header,       // header-label
 //   numeric,      // true → højrestillet font-data tabular
 //   compact,      // true → halv vandret gutter (px-2); til smalle ét-tals-kolonner
-//   tight,        // true → mindste gutter (px-1); til en MATRIX af tal-celler (de 15 evner)
+//   tight,        // true → mindste gutter (px-1) til smalle tal-kolonner;
+//                 // "matrix" → px-0.5 til evne-matrixen (AbilityValue, ejer 4/12)
 //   sticky,       // true → entity-/navnekolonnen (desktop: pinned; mobil: navneblok)
 //   render,       // (row, i) => node — celleindhold
 //   subline,      // kun sticky: (row, i) => node — text-3xs uppercase underlinje
@@ -42,6 +44,14 @@ import {
 //                 // afgør hvor meget plads navnet får — ét langt ord (PRÆMIEPENGE)
 //                 // kostede navnekolonnen ~40px.
 //   sortKey,      // gør headeren sorterbar når onSort er sat
+//   mobileLead,   // #9065: smal kolonne FORAN navnet på mobil (nationens flag)
+//   mobilePinned, // #9065: altid synlig efter navnet på mobil (alder, status); ingen chip
+//   mobileOrder,  // #9065: orden på mobil (lavest først) uden at ændre desktop
+//   mobileOnly,   // #9011: kolonnen findes kun ≤640px (fx Rating + Potentiale i én kolonne)
+//   desktopOnly,  // #9011: kolonnen findes kun >640px
+//   stickyEnd,    // #9011: desktop: kolonnen står fast i højre kant (handling/byd-blok)
+//   renderHeader, // #9011: ({ sort, sortDir, onSort, mobile }) => node — egen header
+//                 // (fx byd-blokkens to sorterbare overskrifter Højeste bud · Tid)
 // }
 //
 // rowZone(row, i) => "success" | "danger" | null styrer zone-row-tints; 2px
@@ -85,30 +95,41 @@ import {
 // ingen rå hex — og "Fuld tabel" er en NEUTRAL kontrol, aldrig gold: guld er
 // sidens ene primary, og en kolonne-kontrol er ikke sidens primære handling.
 export function DataTable({
-  columns,
+  columns: allColumns,
   rows,
   rowKey,
-  rowZone = null,
-  rowProps = null,
-  sort,
-  sortDir,
-  onSort,
-  count = null,
-  label,
+  rowZone = /** @type {any} */ (null),
+  rowProps = /** @type {any} */ (null),
+  sort = /** @type {any} */ (undefined),
+  sortDir = /** @type {any} */ (undefined),
+  onSort = /** @type {any} */ (undefined),
+  count = /** @type {any} */ (null),
+  label = /** @type {any} */ (undefined),
   className = "",
   dense = false,
-  toolbar = null,
-  empty = null,
-  mobileDefaults = null,
+  toolbar = /** @type {any} */ (null),
+  empty = /** @type {any} */ (null),
+  mobileDefaults = /** @type {any} */ (null),
+  mobileColumnCount = MOBILE_COLUMN_COUNT,
+  onVisibleColumns = /** @type {any} */ (null),
   viewModes = /** @type {any} */ (null),
   titleBar = /** @type {any} */ (null),
+  // #9011: telefonens mindste navnebredde. Markedstabellerne har en handlings-
+  // kolonne (···) mere end rytterdatabasen og skal stadig holde sig i 390px.
+  mobileNameMinClass = "min-w-24",
 }) {
   const { t } = useTranslation("common");
   const isMobile = useIsMobileViewport();
+  // #9011: kolonner der kun hører til den ene skærmstørrelse (Transfers/Auktioner
+  // samler Rating + Potentiale i én kolonne på telefon, to kolonner på computer).
+  const columns = allColumns.filter((c) => (isMobile ? !c.desktopOnly : !c.mobileOnly));
   const zones = rows.map((row, i) => (rowZone ? rowZone(row, i) : null));
   const foldCols = columns.filter((c) => c.fold);
   const entityCol = columns.find((c) => c.sticky) ?? null;
   const swappable = mobileSwappableColumns(columns);
+  // Kolonnerne bærer render/tight m.m. ud over MobileColumnLike; typen følger kalderen.
+  const leadCols = /** @type {any[]} */ (mobileLeadColumns(columns));
+  const columnCount = mobileColumnCount;
 
   // #4625 → D-047: navnekolonnen er stadig den kolonne alt andet hænger på —
   // uden den ved mobil-standarden ikke hvad navneblokken er, og tabellen falder
@@ -122,14 +143,16 @@ export function DataTable({
     );
   }
 
-  const [mobileKeys, setMobileKeys] = useState(() => defaultMobileColumnKeys(columns, mobileDefaults));
+  const [mobileKeys, setMobileKeys] = useState(() => defaultMobileColumnKeys(columns, mobileDefaults, columnCount));
   const [fullTable, setFullTable] = useState(false);
   // En `mobileDefaults`-nøgle der peger på en fold- eller sticky-kolonne (eller
   // på en kolonne der er blevet omdøbt) bliver STILLE kasseret, og pladsen
   // fyldes af den første numeriske kolonne i stedet. Akademiet ramte præcis det
   // (`value` er `fold: true` dér), og ingen kunne se det uden at tælle
   // kolonner i en telefon. Dev-warning, ikke kast — samme linje som ovenfor.
-  if (import.meta.env.DEV && mobileDefaults) {
+  // Kun på telefon: computeren filtrerer `mobileOnly`-kolonner fra (#9011), så
+  // en mobil standardkolonne ville ellers fejlmeldes ved hver render.
+  if (import.meta.env.DEV && mobileDefaults && isMobile) {
     const valid = new Set(swappable.map((c) => c.key));
     const unknown = mobileDefaults.filter((key) => !valid.has(key));
     if (unknown.length > 0) {
@@ -153,7 +176,7 @@ export function DataTable({
   // skærmen — en række der omarrangerer sig under trykket gør næste tryk på
   // samme sted til et tryk på en anden kolonne (fejlklik-generator på mobil).
   const [chipOrder, setChipOrder] = useState(() =>
-    orderMobileChips(columns, defaultMobileColumnKeys(columns, mobileDefaults)).map((c) => c.key)
+    orderMobileChips(columns, defaultMobileColumnKeys(columns, mobileDefaults, columnCount)).map((c) => c.key)
   );
 
   // Kalderne sender nye `columns`/`mobileDefaults`-literaler hver render, men
@@ -163,31 +186,62 @@ export function DataTable({
   // undertrykke reglen. Opdateringen sker i en effekt (aldrig under render) og
   // er DEKLARERET FØRST, så den har skrevet de friske arrays før effekten
   // nedenfor læser dem.
-  const latestColumnsRef = useRef({ columns, mobileDefaults });
+  const latestColumnsRef = useRef({ columns, mobileDefaults, columnCount });
   useEffect(() => {
-    latestColumnsRef.current = { columns, mobileDefaults };
+    latestColumnsRef.current = { columns, mobileDefaults, columnCount };
   });
 
   // Læs det huskede valg EFTER mount (localStorage er per-browser og må ikke
   // gøre first render afhængig af en I/O der kan kaste i et privat vindue).
   useEffect(() => {
     const latest = latestColumnsRef.current;
-    const stored = readMobileColumnKeys(latest.columns, latest.mobileDefaults);
+    const stored = readMobileColumnKeys(latest.columns, latest.mobileDefaults, latest.columnCount);
     setMobileKeys(stored);
     setChipOrder(orderMobileChips(latest.columns, stored).map((c) => c.key));
-  }, [columnSignature, defaultsSignature]);
+  }, [columnSignature, defaultsSignature, columnCount]);
 
   const pickColumn = useCallback((key) => {
     setMobileKeys((current) => {
-      const next = swapMobileColumn(current, key);
+      const next = swapMobileColumn(current, key, latestColumnsRef.current.columnCount);
       writeMobileColumnKeys(latestColumnsRef.current.columns, next);
       return next;
     });
   }, []);
 
   const mobileStandard = isMobile && Boolean(entityCol);
-  const hasChips = mobileStandard && swappable.length > MOBILE_COLUMN_COUNT;
-  const visibleMobileCols = hasChips && !fullTable ? orderMobileColumns(columns, mobileKeys) : swappable;
+  const hasChips = mobileStandard && swappable.length > columnCount;
+  // #9065: faste kolonner (mobilePinned) står med i begge tilstande; uden chips er
+  // alle byttebare kolonner "valgt". "Fuld tabel" viser alle datakolonner.
+  const visibleMobileCols = /** @type {any[]} */ (orderMobileColumns(
+    columns,
+    hasChips && !fullTable ? mobileKeys : swappable.map((c) => c.key)
+  ));
+  const fullTableCols = columns.filter((c) => !c.sticky && !c.fold);
+  // #9065: flere synlige kolonner end standardens tre (faste + lead) => smal
+  // gutter (px-1) paa datacellerne, som 01c's 4 px. Ellers presser luften
+  // navnet og skubber sidste kolonne ud over 390 px. Tabeller med tre er uaendrede.
+  const tightMobile = leadCols.length + visibleMobileCols.length > MOBILE_COLUMN_COUNT;
+
+  // #9065: maaling af kolonnebrug. Siden faar de VISTE kolonnenoegler (aldrig
+  // raekkedata), saa den kan logge hvilke kolonner spillere faktisk kigger paa.
+  const visibleKeys = !entityCol
+    ? []
+    : mobileStandard
+      ? fullTable
+        ? fullTableCols.map((c) => c.key)
+        : [...leadCols, ...visibleMobileCols].map((c) => c.key)
+      : columns.map((c) => c.key);
+  const visibleSignature = `${mobileStandard ? (fullTable ? "full" : "mobile") : "desktop"}:${visibleKeys.join(",")}`;
+  const onVisibleColumnsRef = useRef(onVisibleColumns);
+  useEffect(() => {
+    onVisibleColumnsRef.current = onVisibleColumns;
+  });
+  useEffect(() => {
+    // Signaturen ER kolonnesaettet, saa effekten afhaenger kun af den.
+    const [viewport, keys] = visibleSignature.split(":");
+    if (typeof onVisibleColumnsRef.current !== "function" || !keys) return;
+    onVisibleColumnsRef.current({ viewport, keys: keys.split(",") });
+  }, [visibleSignature]);
 
   // #8280 (P21): med en titellinje er kolonnevalget en knap i linjen (ark), ikke en
   // chip-række over tabellen. Samme state og samme FIFO-bytte som chip-rækken.
@@ -200,7 +254,7 @@ export function DataTable({
   const mobileColumnsControl =
     titleBar && hasChips
       ? {
-          count: fullTable ? pickableColumns.length : MOBILE_COLUMN_COUNT,
+          count: fullTable ? pickableColumns.length : columnCount,
           total: pickableColumns.length,
           hint: t("table.titleBar.swapHint"),
           items: applyMobileChipOrder(columns, chipOrder).filter(isPickableColumn).map((col) => ({
@@ -236,7 +290,7 @@ export function DataTable({
           {hasChips && fullTable ? (
             <MobileFullTable
               entityCol={entityCol}
-              dataCols={swappable}
+              dataCols={fullTableCols}
               rows={rows}
               rowKey={rowKey}
               rowProps={rowProps}
@@ -254,25 +308,36 @@ export function DataTable({
             <div className={MOBILE_SCROLLER}>
               <table className={TABLE} aria-label={label} data-sortable>
                 <TableHead
-                  columns={[entityCol, ...visibleMobileCols]}
+                  columns={[...leadCols, entityCol, ...visibleMobileCols]}
                   sort={sort}
                   sortDir={sortDir}
                   onSort={onSort}
                   dense={dense}
                   mobile
+                  tightCells={tightMobile}
                 />
                 <TableRowContext.Provider value={true}>
                   <tbody>
-                    <EmptyRow rows={rows} empty={empty} colSpan={visibleMobileCols.length + 1} />
+                    <EmptyRow rows={rows} empty={empty} colSpan={leadCols.length + visibleMobileCols.length + 1} />
                     {rows.map((row, i) => {
                       const edges = zoneEdges(zones, i);
                       return (
                         <tr key={rowKey ? rowKey(row, i) : i} {...mergeRowProps(zones[i], rowProps ? rowProps(row, i) : null)}>
+                          {/* #9065: lead-kolonner (nationens flag) staar foran navnet
+                              med mindste gutter og krymper til indholdet. */}
+                          {leadCols.map((col) => (
+                            <td
+                              key={col.key}
+                              className={`${tdClass({ zone: zones[i], ...edges, compact: true, tight: true, dense })} w-px pe-0`}
+                            >
+                              {col.render ? col.render(row, i) : row[col.key]}
+                            </td>
+                          ))}
                           {/* w-full + max-w-0: navnekolonnen tager den plads der
                               er tilovers og GIVER den fra sig igen naar tallene
                               bliver brede — sammen med `wrap` nedenfor er det
                               det der holder tabellen inden for 375px. */}
-                          <td className={`${tdClass({ ...edges, zone: zones[i], compact: true, dense })} w-full max-w-0 min-w-24`}>
+                          <td className={`${tdClass({ ...edges, zone: zones[i], compact: true, dense })} w-full max-w-0 ${mobileNameMinClass}`}>
                             {renderStickyCell(entityCol, row, i, foldCols, true)}
                           </td>
                           {visibleMobileCols.map((col) => (
@@ -283,7 +348,7 @@ export function DataTable({
                                 zone: zones[i],
                                 ...edges,
                                 compact: true,
-                                tight: col.tight,
+                                tight: col.tight || tightMobile,
                                 dense,
                               })}
                             >
@@ -338,7 +403,7 @@ export function DataTable({
                       {columns.map((col) => (
                         <td
                           key={col.key}
-                          className={`${tdClass({ numeric: col.numeric, sticky: col.sticky, zone: zones[i], ...edges, compact: col.compact, tight: col.tight, dense })} ${col.fold ? "hidden sm:table-cell" : ""}`}
+                          className={`${tdClass({ numeric: col.numeric, sticky: col.sticky, stickyEnd: col.stickyEnd, zone: zones[i], ...edges, compact: col.compact, tight: col.tight, dense })} ${col.fold ? "hidden sm:table-cell" : ""}`}
                         >
                           {col.sticky
                             ? renderStickyCell(col, row, i, foldCols)
@@ -391,34 +456,46 @@ function EmptyRow({ rows, empty, colSpan }) {
 // Delt <thead>. `mobile` slaar fold-skjulet fra (mobil-standarden vaelger selv
 // hvilke kolonner der vises) og `stickyHeader:false` bruges af to-lags-
 // tilstanden, hvor to separate tabeller skal have PRAECIS samme header-adfaerd.
-function TableHead({ columns, sort, sortDir, onSort, dense, mobile = false, stickyHeader = true }) {
+function TableHead({ columns, sort, sortDir, onSort, dense, mobile = false, stickyHeader = true, tightCells = false }) {
+  const { t } = useTranslation("common");
   return (
     <thead>
       <tr>
         {columns.map((col) => {
           const sortable = typeof onSort === "function" && col.sortKey != null;
           const active = sortable && sort === col.sortKey;
-          const sortableCls = sortable
-            ? `cursor-pointer select-none transition-colors ${active ? "text-cz-accent-t/80" : "hover:text-cz-2"}`
-            : "";
+          const label = mobile && col.mobileHeader != null ? col.mobileHeader : col.header;
           return (
             <th
               key={col.key}
               // mobile ⇒ compact gutter (px-2) på ALLE celler: på 393px er de
               // 16px ekstra pr. kolonne forskellen på at tabellen passer og på
               // at den skubber sig selv ud over kanten (målt, ikke gættet).
-              className={`${thClass({ numeric: col.numeric, sticky: !mobile && col.sticky, compact: mobile || col.compact, tight: col.tight, dense, stickyHeader, wrap: mobile })} ${!mobile && col.fold ? "hidden sm:table-cell" : ""} ${sortableCls}`}
-              onClick={sortable ? () => onSort(col.sortKey) : undefined}
-              aria-sort={
-                sortable ? (active ? (sortDir === "desc" ? "descending" : "ascending") : "none") : undefined
-              }
+              scope="col"
+              className={`${thClass({ numeric: col.numeric, sticky: !mobile && col.sticky, stickyEnd: !mobile && col.stickyEnd, compact: mobile || col.compact, tight: col.tight || (mobile && (col.mobileLead || (tightCells && !col.sticky))), dense, stickyHeader, wrap: mobile })} ${!mobile && col.fold ? "hidden sm:table-cell" : ""}`}
+              aria-sort={sortable ? ariaSortFor(active, sortDir) : undefined}
             >
-              {mobile && col.mobileHeader != null ? col.mobileHeader : col.header}
-              {/* #8278: U+2060 (word joiner) binder pilen til sidste ord, så en smal
-                  mobilkolonne ikke knækker "RATING" og pilen over to linjer. Lange
-                  overskrifter må stadig bryde mellem deres ord. */}
-              {sortable && <span aria-hidden="true">{"\u2060"}</span>}
-              {sortable && <SortIndicator active={active} dir={sortDir} />}
+              {/* #9065: sortable-table-mønstret. Klikket ejes af en <button> inde i
+                  <th> (tastatur + skærmlæser), aria-sort står kun på den aktive
+                  kolonne, og kun den aktive viser en pil (ejer 3/12). */}
+              {col.renderHeader ? (
+                col.renderHeader({ sort, sortDir, onSort, mobile })
+              ) : sortable ? (
+                <button
+                  type="button"
+                  onClick={() => onSort(col.sortKey)}
+                  aria-description={t("table.sortable")}
+                  className={`${SORT_BUTTON} ${col.tight === "matrix" ? "relative" : ""} ${active ? "text-cz-1" : "hover:text-cz-2"}`}
+                >
+                  {label}
+                  {/* #8278: U+2060 (word joiner) binder pilen til sidste ord, så en smal
+                      mobilkolonne ikke knækker "RATING" og pilen over to linjer. */}
+                  <span aria-hidden="true">{"\u2060"}</span>
+                  <SortIndicator active={active} dir={sortDir} below={col.tight === "matrix"} />
+                </button>
+              ) : (
+                label
+              )}
             </th>
           );
         })}
@@ -751,7 +828,7 @@ function withBreakHints(value) {
 // eller et bredt beløb tabellen ud over 375px, og desktopens scroller ville
 // snige sig tilbage ad bagvejen. `min-w-0` er nødvendig, fordi flex-børn ellers
 // har `min-width: auto` og nægter at krympe under deres indhold.
-function renderStickyCell(col, row, i, foldCols, wrap = false) {
+export function renderStickyCell(col, row, i, foldCols, wrap = false) {
   // `renderShort` (#5383): mobilens KORTE navneform. Ejeren valgte den 18/9
   // (#5350, bygget i #5397 som `riderShortName`) — "A. Pedersen" paa EEN linje
   // frem for "Ada / Pedersen" paa to. Den er opt-in pr. kolonne og ikke
@@ -792,12 +869,11 @@ function renderStickyCell(col, row, i, foldCols, wrap = false) {
     : "whitespace-nowrap";
   return (
     <>
-      {/* #8278 (rettelse 1): `data-name-stack` fortæller RiderNameCell, at den står
-          i mobilens navnecelle. Dér får navnet sin egen linje, og trøje,
-          talentmærke og status-mærker rykker ned på linjen under (TASTE P12-
-          rækkefølgen er den samme). Uden det delte navnet linje med ikon,
-          trøje og stjerne og fik ca. 25 px: "A. / Ped / ers / en". Kun mobil-
-          standarden sætter attributten, så desktop og "Fuld tabel" er uændrede. */}
+      {/* `data-name-stack` fortæller RiderNameCell, at den står i mobilens
+          navnecelle. #9065 (ejer 3/12): trøje og talentstjerne står til højre
+          for navnet på samme linje; navnet bryder kun mellem ord, og status-
+          mærker kan rykke ned på linjen under. Kun mobil-standarden sætter
+          attributten, så desktop og "Fuld tabel" er uændrede. */}
       <span
         className={`flex items-center gap-2 text-[13.5px] font-medium text-cz-1 ${nowrap}`}
         data-name-stack={wrap ? "" : undefined}

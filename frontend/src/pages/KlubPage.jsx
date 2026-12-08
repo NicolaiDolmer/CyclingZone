@@ -82,7 +82,23 @@ export default function KlubPage() {
   const soonFacilities = ordered.filter((f) => !f.effectLive);
   const groupedFacilities = [...liveFacilities, ...soonFacilities];
   const primaryTrack = primaryUpgradeTrack(groupedFacilities);
-  const staffFacility = staffTrack ? byTrack[staffTrack] : null;
+  // #9119 fund 5: /klub?staff=scouting (fx "Hire a scout" fra scouting-centralen)
+  // åbner ansættelsesdialogen direkte, men kun når faciliteten er bygget. Ellers
+  // lander spilleren blot på kortet, hvor bygge-knappen står.
+  const staffParam = searchParams.get("staff");
+  const openStaffTrack = staffTrack
+    ?? (staffParam && byTrack[staffParam]?.effectLive && byTrack[staffParam]?.tier > 0 ? staffParam : null);
+  const staffFacility = openStaffTrack ? byTrack[openStaffTrack] : null;
+  const closeStaffPanel = () => {
+    setStaffTrack(null);
+    if (staffParam) {
+      setSearchParams(prev => {
+        const params = new URLSearchParams(prev);
+        params.delete("staff");
+        return params;
+      }, { replace: true });
+    }
+  };
   const pendingFacility = pendingUpgrade ? byTrack[pendingUpgrade] : null;
   // #6936: backend sender upkeepCharged=false når facilitets-upkeep er fjernet
   // (economy_no_upkeep_v1). Mangler feltet (ældre backend), vises drift som før.
@@ -174,10 +190,10 @@ export default function KlubPage() {
       )}
 
       <StaffPanel
-        open={!!staffTrack}
-        track={staffTrack}
+        open={!!openStaffTrack}
+        track={openStaffTrack}
         facility={staffFacility}
-        onClose={() => setStaffTrack(null)}
+        onClose={closeStaffPanel}
         loadCandidates={facs.loadCandidates}
         onHire={facs.hire}
         onFire={facs.fire}

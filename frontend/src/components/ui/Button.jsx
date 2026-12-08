@@ -8,6 +8,9 @@ import { TableRowContext } from "./tableRowContext.js";
 // en DataTable-raekke (TableRowContext, sat af DataTable.jsx om <tbody>)
 // logger `variant="primary"` et console.error i DEV og tvinges til secondary —
 // blødgjort fra throw 2/9 (PR #4657 opfølgning), migreres i opfølgende PR'er.
+// Løs type: kun ikon-propperne skal kunne være et element (TS udleder ellers
+// `null` fra standardværdien). Varianter og øvrige props tjekkes af buttonClass.
+/** @param {{ iconLeft?: import("react").ReactNode, iconRight?: import("react").ReactNode, [key: string]: any }} props */
 export default function Button({
   variant = "primary",
   size = "md",

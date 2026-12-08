@@ -123,9 +123,10 @@
   "footer": {
     "notSavedLine": "Doe je niets, dan rijden ze precies zo"
   },
+  "rideInCaptainWarning": "Hij laat het lopen in de finale en kan tijd verliezen in het klassement.",
   "hero": {
-    "assistant_one": "{count} renner rijdt het plan van de assistent",
-    "assistant_other": "{count} renners rijden het plan van de assistent"
+    "lockWarning": "Geen opgeslagen plan en geen kopman",
+    "assistant": "{count, plural, one {# renner rijdt het plan van de assistent} other {# renners rijden het plan van de assistent}}"
   },
   "mobile": {
     "numbers": "Rating {rating} · vorm {form} · routematch {match} · vermoeidheid nu {fatigue}"

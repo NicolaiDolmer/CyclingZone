@@ -385,22 +385,22 @@
     },
     "boardMandateOpened": {
       "title": "La direction a convoqué l'assemblée annuelle",
-      "message": "Ta direction a proposé le mandat de la saison prochaine. Prends le temps qu'il te faut. Tu recevras un rappel avant que la direction signe d'elle-même.",
-      "messageWithChairman": "{chairman} a proposé ton mandat pour la saison {season}. Tu as {days} jours avant que la direction signe d'elle-même.",
-      "messageNoChairman": "Ta direction a proposé ton mandat pour la saison {season}. Tu as {days} jours avant que la direction signe d'elle-même."
+      "message": "Ta direction a proposé le plan de la direction pour la saison prochaine. Prends le temps qu'il te faut. Tu recevras un rappel avant que la direction signe d'elle-même.",
+      "messageWithChairman": "{chairman} a proposé ton plan de la direction pour la saison {season}. Tu as {days} jours avant que la direction signe d'elle-même.",
+      "messageNoChairman": "Ta direction a proposé ton plan de la direction pour la saison {season}. Tu as {days} jours avant que la direction signe d'elle-même."
     },
     "boardMandateT3Reminder": {
-      "title": "La direction attend ton mandat annuel",
-      "message": "Il te reste {daysLeft} jours pour négocier ton mandat annuel. Si tu n'agis pas, la direction signera pour toi."
+      "title": "La direction attend ton plan de la direction",
+      "message": "Il te reste {daysLeft} jours pour négocier ton plan de la direction. Si tu n'agis pas, la direction signera pour toi."
     },
     "boardMandateT1Reminder": {
-      "title": "Dernière chance : signe ton mandat annuel",
+      "title": "Dernière chance : signe ton plan de la direction",
       "messageSingle": "La direction signe d'elle-même dans {daysLeft} jour. Ouvre l'assemblée annuelle maintenant.",
       "messageMulti": "La direction signe d'elle-même dans {daysLeft} jours. Ouvre l'assemblée annuelle maintenant."
     },
     "boardMandateAutoAccepted": {
-      "title": "La direction a signé ton mandat annuel pour toi",
-      "message": "Tu n'as pas signé ton mandat annuel à temps. La direction a gardé les objectifs proposés et a signé en ton nom. Tu peux encore demander des changements une fois la saison lancée."
+      "title": "La direction a signé ton plan de la direction pour toi",
+      "message": "Tu n'as pas signé ton plan de la direction à temps. La direction a gardé les objectifs proposés et a signé en ton nom. Tu peux encore demander des changements une fois la saison lancée."
     },
     "autoBidPlaced": {
       "title": "Enchère automatique placée",
@@ -658,6 +658,10 @@
       "wonTitle": "Tu as remporté l'enchère",
       "wonMessage": "{rider} est maintenant dans ton équipe pour {price} CZ$",
       "wonMessageDeferred": "{rider} est acheté pour {price} CZ$. Il rejoint ton équipe une fois sa course par étapes en cours terminée.",
+      "wonMessageJunior": "{rider} est maintenant dans ton équipe junior pour {price} CZ$",
+      "wonMessageU23": "{rider} est maintenant dans ton équipe U23 pour {price} CZ$",
+      "wonMessageDeferredJunior": "{rider} est acheté pour {price} CZ$. Il rejoint ton équipe junior une fois sa course par étapes en cours terminée.",
+      "wonMessageDeferredU23": "{rider} est acheté pour {price} CZ$. Il rejoint ton équipe U23 une fois sa course par étapes en cours terminée.",
       "wonYouthTitle": "Tu as remporté l'enchère de jeunes",
       "wonYouthSeniorMessage": "{rider} est maintenant dans ton effectif senior pour {price} CZ$",
       "wonYouthAcademyMessage": "{rider} est maintenant dans ton académie pour {price} CZ$",
@@ -713,6 +717,14 @@
       "title": "Ton équipe n'a pas pris le départ",
       "message": "Ton équipe n'a pas pris le départ de {race} : moins de {min} coureurs aptes au départ."
     },
+    "raceCancelledNoField": {
+      "title": "Course annulée",
+      "message": "{race} a été annulée : aucune équipe n'a pu prendre le départ. Tes coureurs s'entraînent normalement à la place."
+    },
+    "raceCancelledMissedDate": {
+      "title": "Course annulée",
+      "message": "{race} a été annulée : elle n'a pas pu être courue à sa date. Tes coureurs s'entraînent normalement à la place."
+    },
     "autoBidStopped": {
       "title": "Ton enchère automatique s'est arrêtée",
       "message": "Ton enchère automatique sur {riderName} s'est arrêtée à cause d'un solde insuffisant. Assure-toi d'avoir des fonds sur ton compte pour enchérir à nouveau."
@@ -756,6 +768,13 @@
     "contractReleasedSummary": {
       "title": "Coureurs libérés : contrats expirés",
       "message": "Ces coureurs sont devenus libres après l'expiration de leur contrat à la fin de la saison {season}. Consulte tes contrats restants dans Mon équipe.\n{contractRiders}"
+    },
+    "communityIdea": {
+      "revisionTitle": "Consulte la version révisée de ton idée",
+      "votingTitle": "Ton idée est ouverte au vote",
+      "plannedTitle": "Une idée de joueur est prévue",
+      "liveTitle": "Une idée de joueur est disponible",
+      "archivedTitle": "Ton idée a été archivée"
     }
   },
   "error": {
@@ -843,7 +862,24 @@
         "races": "{count, plural, one {# résultat de course} other {# résultats de course}}",
         "transfers": "{count, plural, one {# offre de transfert} other {# offres de transfert}}",
         "deadlines": "{count, plural, one {# date limite} other {# dates limites}}",
-        "academy": "{count, plural, one {# mise à jour de l'académie} other {# mises à jour de l'académie}}"
+        "academy": "{count, plural, one {# mise à jour de l'académie} other {# mises à jour de l'académie}}",
+        "watchlist": "{count, plural, one {# coureur de ta liste aux enchères} other {# coureurs de ta liste aux enchères}}",
+        "board": "{count, plural, one {# message du conseil} other {# messages du conseil}}"
+      }
+    },
+    "test": {
+      "title": "Test de Cycling Zone",
+      "body": "Les notifications push fonctionnent sur cet appareil."
+    },
+    "deadline": {
+      "more": "{count} autres",
+      "contract_expiring": {
+        "title": "{count, plural, one {# contrat expire} other {# contrats expirent}}",
+        "body": "Les contrats de {names} se terminent bientôt."
+      },
+      "selection_warning": {
+        "title": "{count, plural, one {# course attend ta sélection} other {# courses attendent ta sélection}}",
+        "body": "Choisis tes coureurs pour {names}."
       }
     }
   }

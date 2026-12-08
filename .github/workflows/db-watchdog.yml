@@ -49,6 +49,7 @@ concurrency:
 
 permissions:
   contents: read
+  issues: write   # digest-kommentar (#9031)
   actions: write   # kun til at rydde gamle tilstands-cacher
 
 jobs:
@@ -113,6 +114,8 @@ jobs:
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           DB_WATCHDOG_BACKEND_URL: ${{ github.event.inputs.backend_url }}
+          GITHUB_TOKEN: ${{ github.token }}   # digest-kommentar for ikke-spillerramte fund (#9031)
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: node scripts/ops/db-watchdog.mjs
 
       - name: Save watchdog state

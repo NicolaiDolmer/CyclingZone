@@ -42,6 +42,10 @@
       "contractExpiring": "AFL",
       "listed": "LIJST",
       "junior": "JR"
+    },
+    "text": {
+      "auction": "Op veiling",
+      "auction_short": "Veiling"
     }
   },
   "page": {
@@ -271,7 +275,53 @@
         "event": "Gebeurtenis",
         "amount": "Bedrag"
       },
-      "loadError": "De transfergeschiedenis kon nu niet worden geladen."
+      "loadError": "De historie kon nu niet worden geladen.",
+      "career": {
+        "title": "Loopbaan",
+        "now": "nu",
+        "freeAgent": "Vrije renner",
+        "retired": "Gestopt",
+        "via": {
+          "academy": "Academie",
+          "auction": "Veiling",
+          "transfer": "Transfer",
+          "swap": "Ruil",
+          "signing": "Getekend als vrije renner",
+          "release": "Vrijgegeven",
+          "sanction": "Vrijgegeven na een overtreding van Financial Fair Play",
+          "retirement": "Gestopt",
+          "origin": "Kwam voor het begin van de historie"
+        }
+      },
+      "chip": {
+        "academy": "Academie",
+        "promotion": "Gepromoveerd",
+        "release": "Vrijgegeven",
+        "sanction": "Vrijgegeven",
+        "retirement": "Gestopt",
+        "signing": "Getekend"
+      },
+      "event": {
+        "academy": {
+          "intake": "haalde hem uit de eigen jeugdinstroom",
+          "pull": "koos hem voor de eigen academie",
+          "board_gift": "kreeg hem voor de academie cadeau van het bestuur"
+        },
+        "promotion": "promoveerde hem van het {from} naar het {to}",
+        "promotionGeneric": "promoveerde hem uit de academie",
+        "squad": {
+          "junior": "juniorenteam",
+          "u23": "U23-team",
+          "senior": "seniorenteam"
+        },
+        "releaseBefore": "Verliet",
+        "releaseAfter": "als vrije renner",
+        "sanctionBefore": "Vrijgegeven:",
+        "sanctionAfter": "overtrad de regels van Financial Fair Play",
+        "retirementBefore": "Stopte met koersen bij",
+        "signing": "tekende hem als vrije renner"
+      },
+      "freeAgentsSeller": "Vrije renners"
     },
     "results": {
       "totalsTitle": "Seizoenstotalen",
@@ -369,14 +419,10 @@
       "headline_monitor": "Houd hem in de gaten",
       "headline_solid_contributor": "Solide bijdrager",
       "headline_past_peak": "Over zijn hoogtepunt heen",
-      "confidence_high": "Volledig gescout",
-      "confidence_medium": "Deels gescout",
-      "confidence_low": "Nauwelijks gescout",
       "confidenceTitle_high": "Je weet alles wat je scout over deze renner kan vertellen. Hoe smal de band is, hangt nog steeds af van de rating van je scout, niet hiervan.",
       "confidenceTitle_medium": "Je scout heeft meer dan eens gerapporteerd, maar niet alles wat hij kan. Scout opnieuw om de inschatting compleet te maken.",
       "confidenceTitle_low": "Alleen een eerste inschatting. Scout opnieuw voordat je erop handelt.",
       "verdictIsRead": "Dit is de inschatting van je scout, geen feit. Ze is gebouwd op zijn verwachte niveau, dus de scout van een andere manager kan over dezelfde renner tot een andere conclusie komen.",
-      "verdictTextNoLoft": "Met de juiste training zie ik hem uitkomen op {progLo}-{progHi}, maar dat vraagt de hele weg gerichte focus.",
       "factor_age_upside": "Jong genoeg om nog seizoenen van groei voor zich te hebben",
       "factor_ceiling_gap": "Duidelijk verschil tussen het niveau van vandaag en waar hij naar verwachting uitkomt",
       "factor_near_ceiling": "Zit al dicht bij zijn verwachte niveau, er valt weinig meer te winnen",
@@ -386,6 +432,11 @@
       "factor_watch_races": "Koersuitslagen bevestigen of bevragen deze inschatting",
       "rescoutHint": "Scout hem opnieuw om de schatting te verscherpen. Een scout met een lage rating bereikt zijn eigen nauwkeurigheidsgrens voor het laatste niveau.",
       "typesTitle": "Verwachting per rennerstype",
+      "typesTitlePotential": "Potentieel per rennerstype",
+      "typesSubtitlePotential": "hoe ver hij kan komen",
+      "primaryPotentialLabel": "Potentieel",
+      "typesLegendPotential": "Volle balk = niveau vandaag. De gestippelde markering = zijn potentieel in dat type: hoe ver hij kan komen als hij zich volledig ontwikkelt. Het komt uit de schatting van je scout, dus het wordt scherper met meer bezoeken. Het hangt niet af van zijn recente training.",
+      "typesNoTrainingBasis": "Nog niet genoeg training bij je ploeg voor een verwachting. Tot dan toon ik zijn potentieel per type.",
       "primaryProgressionLabel": "Verwacht",
       "typesSubtitleNoLoft": "potentieel bepaalt het tempo",
       "naturalRolesLabel": "Zijn natuurlijke rollen",
@@ -518,7 +569,8 @@
         "approaching": "Nadert het doel",
         "gapToCeiling": "Grote afstand tot het doel",
         "pastPeak": "Over het hoogtepunt heen, in daling"
-      }
+      },
+      "loadError": "De ontwikkeling kon nu niet worden geladen."
     },
     "physio": {
       "pending": "Fysiologie nog niet beschikbaar",
@@ -678,7 +730,7 @@
     },
     "mod": {
       "short": "VEK",
-      "long": "Veerkracht"
+      "long": "Weerbaarheid"
     },
     "res": {
       "short": "HER",
@@ -948,7 +1000,7 @@
     "pendingJobCountdown": "Scout is bezig, rapport over {minutes, plural, one {1 min} other {# min}}",
     "pendingJobDue": "Rapport klaar. Vernieuw om het te openen.",
     "pendingReadyAtTitle": "Rapport klaar om {time} Deense tijd",
-    "sendScoutJob": "Scout sturen (~{minutes} min, {cost, number})"
+    "sendScoutJob": "Scout sturen (~{minutes} min, {cost, number} CZ$)"
   },
   "condition": {
     "form": "Vorm",

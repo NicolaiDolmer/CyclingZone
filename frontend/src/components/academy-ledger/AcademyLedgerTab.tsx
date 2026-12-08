@@ -7,8 +7,8 @@
 // Udgifter står med minus, så farven aldrig er eneste signal.
 //
 // Namespacet academyLedger lazy-loades (INLINE_EXEMPT), derfor ready-gaten.
-// Fanen monteres i udgave A (academy-v2) når den er merget; uden kontakten
-// academy_page_v2_8081 har svaret intet `ledger`, og fanen tegner intet.
+// Fanen monteres i udgave A (academy-v2). Mangler `ledger` på svaret (hentningen
+// fejlede i backend), tegner fanen intet.
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";

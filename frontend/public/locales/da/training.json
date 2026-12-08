@@ -1,5 +1,7 @@
 {
   "title": "Daglig træning",
+  "pageLoadError": "Træningen kunne ikke hentes",
+  "pageLoadErrorBody": "Intet er ændret. Dine træningsplaner er i sikkerhed.",
   "trainToday": "Træn i dag",
   "runDayNow": "Kør dagens træning nu",
   "dayClose": {
@@ -88,7 +90,7 @@
     "recovery": "aktiv restitution i dag",
     "reason": "Træthed {fatigue} og en hård dag planlagt. Skaderisikoen er forhøjet.",
     "use": "Brug",
-    "useAria": "Sæt {name} til aktiv restitution",
+    "useAria": "Brug: aktiv restitution for {name}",
     "useAll": "Brug alle {n} forslag",
     "none": "Ingen ryttere har brug for en ændring i dag.",
     "failed": "Kunne ikke gemme. Prøv igen.",

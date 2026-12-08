@@ -3,11 +3,12 @@
 // Komponenten (components/ui/RiderHoverCard.tsx) regner intet selv; alt der
 // afgør hvad spilleren ser, staar her og testes i riderHoverCardModel.test.ts.
 //
-// Scouting-fog (#2798, docs/GAME_INVARIANTS.md "fog of war"): potentialet er
-// skjult for andres ryttere. Kortet viser det KUN naar rytteren er paa viewerens
-// eget hold; for alle andre findes potentiale-raekken slet ikke i modellen, saa
-// en kalder ikke ved et uheld kan vise den. Det samme gaelder form, traethed og
-// planen for naeste etape: holdets egne oplysninger, aldrig en andens. Evnerne er
+// Scouting-fog (#2798, docs/GAME_INVARIANTS.md "fog of war"): potentialet for
+// andres ryttere er holdets EGET scoutede skoen (#7986): serveren maskerer det
+// efter holdets kig (POST /scouting/estimates), samme tal som rytterprofilen
+// viser, og en uscoutet rytter vises skjult. Uden viewer-hold eller for en
+// pensioneret rytter findes potentiale-raekken ikke. Form, traethed og
+// planen for naeste etape er holdets egne oplysninger, aldrig en andens. Evnerne er
 // offentlige (samme tal som rytterdatabasen og rytterprofilen viser for alle).
 //
 // Ejer 7/11: samme kort er loebssidens rytterkort (dagens plads, GC, troejer,
@@ -104,7 +105,7 @@ export type RiderHoverCardModel = {
   /** Rytteren er paa viewerens eget hold. */
   isOwn: boolean;
   isRetired: boolean;
-  /** Potentialet maa vises. Altid lig isOwn (scouting-fog). */
+  /** Potentiale-raekken maa vises: viewer har et hold, og rytteren er aktiv (#7986). */
   showPotential: boolean;
   /** Form, traethed og naeste etapes plan. Kun egne ryttere, ellers null. */
   own: HoverCardOwn | null;
@@ -260,7 +261,8 @@ export function buildRiderHoverCardModel(
     groups,
     isOwn,
     isRetired,
-    showPotential: isOwn,
+    // #7986: ogsaa andres ryttere; tallet er holdets scoutede skoen (serveren maskerer).
+    showPotential: viewerTeamId !== null && !isRetired,
     own: isOwn
       ? {
         form: finiteOrNull(ctx.condition?.form),

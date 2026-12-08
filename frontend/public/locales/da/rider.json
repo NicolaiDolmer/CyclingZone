@@ -42,6 +42,10 @@
       "contractExpiring": "UDLØB",
       "listed": "LISTE",
       "junior": "JR"
+    },
+    "text": {
+      "auction": "På auktion",
+      "auction_short": "Auktion"
     }
   },
   "page": {
@@ -271,7 +275,53 @@
         "event": "Begivenhed",
         "amount": "Beløb"
       },
-      "loadError": "Handelshistorikken kunne ikke hentes lige nu."
+      "loadError": "Historikken kunne ikke hentes lige nu.",
+      "career": {
+        "title": "Karrierevej",
+        "now": "nu",
+        "freeAgent": "Fri agent",
+        "retired": "Stoppet",
+        "via": {
+          "academy": "Akademi",
+          "auction": "Auktion",
+          "transfer": "Transfer",
+          "swap": "Bytte",
+          "signing": "Hentet som fri agent",
+          "release": "Frigivet",
+          "sanction": "Frigivet efter brud på Financial Fair Play",
+          "retirement": "Stoppet",
+          "origin": "Kom til før historikken startede"
+        }
+      },
+      "chip": {
+        "academy": "Akademi",
+        "promotion": "Rykket op",
+        "release": "Frigivet",
+        "sanction": "Frigivet",
+        "retirement": "Stoppet",
+        "signing": "Hentet"
+      },
+      "event": {
+        "academy": {
+          "intake": "hentede ham fra sit ungdomsoptag",
+          "pull": "hentede ham til sit akademi",
+          "board_gift": "fik ham til sit akademi som gave fra bestyrelsen"
+        },
+        "promotion": "rykkede ham op fra {from} til {to}",
+        "promotionGeneric": "rykkede ham op fra akademiet",
+        "squad": {
+          "junior": "juniorholdet",
+          "u23": "U23-holdet",
+          "senior": "senior-truppen"
+        },
+        "releaseBefore": "Forlod",
+        "releaseAfter": "som fri agent",
+        "sanctionBefore": "Frigivet:",
+        "sanctionAfter": "brød reglerne for Financial Fair Play",
+        "retirementBefore": "Stoppede karrieren på",
+        "signing": "hentede ham som fri agent"
+      },
+      "freeAgentsSeller": "Frie agenter"
     },
     "results": {
       "totalsTitle": "Sæson-totaler",
@@ -369,14 +419,10 @@
       "headline_monitor": "Hold øje med ham",
       "headline_solid_contributor": "Solid arbejdshest",
       "headline_past_peak": "Forbi sit topniveau",
-      "confidence_high": "Fuldt scoutet",
-      "confidence_medium": "Delvist scoutet",
-      "confidence_low": "Knap nok scoutet",
       "confidenceTitle_high": "Du har lært alt hvad din spejder kan fortælle om denne rytter. Hvor smalt båndet er afhænger stadig af din spejders rating, ikke af dette.",
       "confidenceTitle_medium": "Din spejder har rapporteret mere end én gang, men ikke alt hvad han kan. Scout igen for at gøre aflæsningen færdig.",
       "confidenceTitle_low": "Kun en første aflæsning. Scout igen før du handler på den.",
       "verdictIsRead": "Det er din spejders vurdering, ikke en kendsgerning. Den bygger på hans forventede niveau, så en anden managers spejder kan nå en anden konklusion om samme rytter.",
-      "verdictTextNoLoft": "Med den rette træning ser jeg ham lande på {progLo}-{progHi}, men det kræver dedikeret fokus hele vejen.",
       "factor_age_upside": "Ung nok til at have sæsoners udvikling foran sig",
       "factor_ceiling_gap": "Tydeligt spring mellem niveauet i dag og hvor han er ventet at lande",
       "factor_near_ceiling": "Allerede tæt på sit forventede niveau, lidt tilbage at hente",
@@ -386,6 +432,11 @@
       "factor_watch_races": "Løbsresultater vil be- eller afkræfte vurderingen",
       "rescoutHint": "Scout ham igen for at skærpe estimatet. En lavt ratet spejder rammer sin egen præcisionsgrænse før sidste niveau.",
       "typesTitle": "Prognose pr. ryttertype",
+      "typesTitlePotential": "Potentiale pr. ryttertype",
+      "typesSubtitlePotential": "hvor langt han kan nå",
+      "primaryPotentialLabel": "Potentiale",
+      "typesLegendPotential": "Fyldt bar = niveau i dag. Stiplet mærke = hans potentiale i typen: hvor langt han kan nå, hvis han udvikler sig fuldt. Det bygger på din spejders skøn og bliver skarpere med flere kig. Det afhænger ikke af hans seneste træning.",
+      "typesNoTrainingBasis": "Endnu for lidt træning på dit hold til en prognose. Indtil da viser jeg hans potentiale pr. type.",
       "primaryProgressionLabel": "Forventet",
       "typesSubtitleNoLoft": "potentialet afgør farten",
       "naturalRolesLabel": "Hans naturlige roller",
@@ -462,6 +513,7 @@
       }
     },
     "development": {
+      "loadError": "Udviklingen kunne ikke hentes lige nu.",
       "empty": "Ingen registreret udvikling endnu. Kurven bygges op, når rytteren træner og sæsonerne går.",
       "loading": "Indlæser udvikling...",
       "chart": {
@@ -678,7 +730,7 @@
     },
     "mod": {
       "short": "MOD",
-      "long": "Modstandsdygtighed"
+      "long": "Modstandskraft"
     },
     "res": {
       "short": "RES",
@@ -948,7 +1000,7 @@
     "pendingJobCountdown": "Spejderen arbejder, rapport om {minutes, plural, one {1 min} other {# min}}",
     "pendingJobDue": "Rapporten er klar. Genindlæs for at åbne den.",
     "pendingReadyAtTitle": "Rapporten er klar kl. {time} dansk tid",
-    "sendScoutJob": "Send spejder (~{minutes} min, {cost, number})"
+    "sendScoutJob": "Send spejder (~{minutes} min, {cost, number} CZ$)"
   },
   "condition": {
     "form": "Form",

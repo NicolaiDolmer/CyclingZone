@@ -211,6 +211,22 @@ export const KNOWN_EVENTS = Object.freeze([
   // Bærer KUN {page, control[, item]}: aldrig søgetekst eller filterværdier. Bruges
   // til at vælge standardfiltre og standardkolonner ud fra faktisk brug.
   "table_control_used",
+  // auctions_feed_toggled / auctions_feed_item_clicked (#9147, ejer 4/12) — måler
+  // brugen af Live bud-feedet i 2 uger, før standarden besluttes (opfølgnings-
+  // issue). Bærer kun {visible} hhv. {own}: aldrig navne, beløb eller id'er.
+  "auctions_feed_toggled",
+  "auctions_feed_item_clicked",
+  // push-tragten (#8784, spor 10 forslag 1) — fyrer fra frontend/src/pwa/push/
+  // (pushTelemetry.ts). offered = alle regler sagde ja; shown = bundpladsen blev
+  // givet; answered = spillerens og browserens svar; settings_viewed = fanen
+  // aabnet (baerer support/permission, saa blokerede browsere kan taelles);
+  // turned_off = slaaet fra paa enheden. Baerer KUN {context, platform, outcome |
+  // support, permission, subscribed}: aldrig endpoint, noegler eller id'er.
+  "push_optin_offered",
+  "push_optin_shown",
+  "push_optin_answered",
+  "push_settings_viewed",
+  "push_turned_off",
 ]);
 
 // #4321: spejl eventet til PostHog. Postgres-skrivningen nedenfor er og bliver

@@ -27,6 +27,8 @@ function withEnv(vars, fn) {
   })();
 }
 
+import { markOwnerAlert } from "./ownerAlertRouting.js";
+
 test("getOpsMention — usat → null; sat (m. whitespace) → trimmet", async () => {
   await withEnv({ DISCORD_OPS_MENTION: undefined }, () => {
     assert.equal(getOpsMention(), null);
@@ -103,7 +105,7 @@ test("makeSendOpsWebhook — injicerer mention på send-tid", async () => {
     (url, payload) => { calls.push({ url, payload }); },
     () => "<@999>"
   );
-  send("https://discord.example/ops", { embeds: [{ title: "alarm" }] });
+  send("https://discord.example/ops", markOwnerAlert({ embeds: [{ title: "alarm" }] }));
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://discord.example/ops");
   assert.equal(calls[0].payload.content, "<@999>");
@@ -116,7 +118,26 @@ test("makeSendOpsWebhook — ingen mention → payload sendes uændret", async (
     (url, payload) => { calls.push({ url, payload }); },
     () => null
   );
-  send("https://discord.example/ops", { embeds: [{ title: "alarm" }] });
+  send("https://discord.example/ops", markOwnerAlert({ embeds: [{ title: "alarm" }] }));
   assert.equal(calls[0].payload.content, undefined);
   assert.equal(calls[0].payload.allowed_mentions, undefined);
+});
+
+test("makeSendOpsWebhook — #9031: ikke-markeret alarm når aldrig Discord, men logges som [ops-digest]", async () => {
+  const calls = [];
+  const logs = [];
+  const send = makeSendOpsWebhook((url, payload) => { calls.push(payload); }, () => "<@999>", { logFn: (l) => logs.push(l) });
+  const ok = await send("https://discord.example/ops", { embeds: [{ title: "Svartid over 3 s: x", description: "langsom" }] });
+  assert.equal(ok, true);
+  assert.equal(calls.length, 0);
+  assert.deepEqual(logs, ["[ops-digest] Svartid over 3 s: x | langsom"]);
+});
+
+test("makeSendOpsWebhook — #9031: markeret alarm bevarer markeringen gennem withOpsMention og sendes med ping", async () => {
+  const calls = [];
+  const send = makeSendOpsWebhook((url, payload) => { calls.push(payload); }, () => "<@999>");
+  await send("https://discord.example/ops", markOwnerAlert(withOpsMention({ embeds: [{ title: "Udfald" }] }, "<@1>")));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].content, "<@1>"); // payloadets egen mention vinder, som før
+  assert.ok(!JSON.stringify(calls[0]).includes("cz.ownerAlert"), "markøren må aldrig serialiseres ud på ledningen");
 });

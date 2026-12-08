@@ -16,7 +16,7 @@ import { clampEmbedPayload } from "./discordEmbedLimits.js";
 import { enqueueDm, processDmOutboxDrain } from "./discordDmOutbox.js";
 import { recordPermanentDmFailure, clearDmFailureCount } from "./discordDeadConnection.js";
 import { captureException as sentryCapture } from "./sentry.js";
-import { getOpsWebhookUrl, makeSendOpsWebhook, withOpsMention } from "./opsWebhook.js";
+import { getOpsWebhookUrl, makeSendOpsWebhook } from "./opsWebhook.js";
 import { isDmTypeEnabled } from "./discordDmPrefs.js";
 import { resolveDmRecipient } from "./discordDmRecipient.js";
 import { renderTypeLabel, renderDmText, renderDmFields } from "./discordDmCopy.js";
@@ -300,6 +300,9 @@ export async function getOpsWebhook() {
 
 /** sendWebhook der auto-prepender ops-@mention (DISCORD_OPS_MENTION). */
 export const sendOpsWebhook = makeSendOpsWebhook(sendWebhook);
+
+/** #9031: samme digest-gate som sendOpsWebhook, men uden at prepende @mention (mail-alarmerne styrer selv mention). */
+export const sendOpsWebhookNoMention = makeSendOpsWebhook(sendWebhook, () => null);
 
 // ── Discord DM (Bot REST) ─────────────────────────────────────────────────────
 // Requires DISCORD_BOT_TOKEN in env. Bot must share a server with recipient
@@ -1098,11 +1101,11 @@ export async function notifyForumActivity({
   username,
   teamName,
   sendWebhookFn = sendWebhook,
-  getOpsWebhookFn = getOpsWebhook,
 }) {
   const meta = FORUM_KIND_META[kind] || FORUM_KIND_META.post;
   const dedicated = (process.env.DISCORD_FORUM_WEBHOOK_URL || "").trim();
-  const url = dedicated || (getOpsWebhookFn ? await getOpsWebhookFn() : null);
+  // #9031: uden dedikeret forum-webhook sendes forumindlæg ikke længere til ops-kanalen (det pingede ejeren).
+  const url = dedicated || null;
   if (!url) return;
 
   const fields = [];
@@ -1119,7 +1122,7 @@ export async function notifyForumActivity({
       timestamp: new Date().toISOString(),
     }],
   };
-  await sendWebhookFn(url, dedicated ? payload : withOpsMention(payload));
+  await sendWebhookFn(url, payload);
 }
 
 export async function notifySeasonEvent({ type, seasonNumber, webhookUrl }) {

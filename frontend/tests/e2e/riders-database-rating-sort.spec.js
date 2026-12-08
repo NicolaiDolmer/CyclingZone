@@ -122,4 +122,18 @@ test.describe("Rytterdatabase Rating-kolonne er sorterbar (#4035)", () => {
 
     await page.screenshot({ path: evidenceShotPath(`pr-screens/4035-riders-rating-mobile-sort-${testInfo.project.name}.png`), fullPage: true });
   });
+  test("#9065 mobil: standardsorteringen er Rating, højeste først", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "desktop-chromium", "Computer beholder Værdi som standard.");
+    await login(page);
+    await page.goto("/riders");
+    await expect(page.getByRole("heading", { name: /Rider Database|Rytterdatabase/ })).toBeVisible();
+
+    await expect(page.getByRole("columnheader", { name: /Rating/ })).toHaveAttribute("aria-sort", "descending");
+    const rows = page.locator("table tbody tr");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText("Topline");
+    await expect(rows.nth(2)).toContainText("Lowlands");
+    // Standarden udelades af URL'en, ligesom Værdi på computer.
+    expect(new URL(page.url()).searchParams.get("sort")).toBeNull();
+  });
 });

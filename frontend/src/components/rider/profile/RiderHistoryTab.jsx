@@ -1,7 +1,8 @@
 // RiderHistoryTab — Historik-fanen (#2000): kompakt tabel over rytterens
 // offentlige handelshistorik: Dato | Type-chip | Begivenhed | Beløb.
 //
-// Datalag: buildRiderHistory-events (auction/transfer/swap — allerede
+// Datalag: buildRiderHistory-events (auction/transfer/swap + #9117 karriere-
+// rækker: akademi, oprykning, frigivelse, sanktion, stop, fri-agent — allerede
 // hentet af siden via loadHistory) + auktionsbud fra bid-timelinen (seneste
 // auktion). Række-normalisering + sortering i lib/riderHistoryTable.js.
 // Afviste/pending forhandlinger er private og findes bevidst ikke i laget.
@@ -11,11 +12,11 @@
 // (auktion/transfer = accent, bud/bytte = info).
 
 import { useTranslation } from "react-i18next";
-import { buildHistoryRows, historyRowAmount } from "../../../lib/riderHistoryTable.js";
+import { buildHistoryRows, historyRowAmount, buildCareerPath } from "../../../lib/riderHistoryTable.js";
 import { formatDate, formatNumber } from "../../../lib/intl.js";
 import TeamLink from "../../TeamLink";
 import { SkeletonLines } from "../../ui/Skeleton.jsx";
-import { ExchangeIcon } from "../../ui/icons/index.jsx";
+import { ExchangeIcon, ChevronRightIcon } from "../../ui/icons/index.jsx";
 import { SENTENCE_CASE } from "../../ui/sentenceCase.ts"; // #8816
 
 // #6728: på mobil to linjer pr. række: dato, type og beløb øverst, hele
@@ -32,7 +33,15 @@ const CHIP_TONE = {
   bid: "text-cz-info",
   transfer: "text-cz-accent-t",
   swap: "text-cz-info",
+  academy: "text-cz-accent-t",
+  promotion: "text-cz-success",
+  release: "text-cz-2",
+  sanction: "text-cz-2",
+  retirement: "text-cz-2",
+  signing: "text-cz-accent-t",
 };
+
+const DATE_OPTS = { day: "2-digit", month: "2-digit", year: "2-digit" };
 
 function chipLabel(kind, row, t) {
   switch (kind) {
@@ -43,6 +52,13 @@ function chipLabel(kind, row, t) {
     case "bid": return t("profile.history.chipBid");
     case "transfer": return t("history.transfer.label");
     case "swap": return t("history.swap.label");
+    case "academy":
+    case "promotion":
+    case "release":
+    case "sanction":
+    case "retirement":
+    case "signing":
+      return t(`profile.history.chip.${kind}`);
     default: return kind;
   }
 }
@@ -52,13 +68,14 @@ const AMOUNT_TONE = {
   bid: "text-cz-2",
   transfer: "text-cz-1",
   swap: "text-cz-2",
+  academy: "text-cz-1",
 };
 
 // Begivenheds-cellen — genbruger de eksisterende history.*-sætningsfragmenter
 // så EN/DA-copy er identisk med den gamle liste (ingen ny tone at reviewe).
 function EventCell({ row, t }) {
   const link = (team, fallback) => (
-    <TeamLink id={team?.id} className="font-medium text-cz-1 hover:text-cz-accent-t transition-colors">
+    <TeamLink id={team?.id} tab={undefined} className="font-medium text-cz-1 hover:text-cz-accent-t transition-colors">
       {team?.name || fallback}
     </TeamLink>
   );
@@ -75,7 +92,10 @@ function EventCell({ row, t }) {
           {!(row.seller_is_buyer || (row.seller?.id && row.seller.id === row.buyer?.id)) && (
             <>
               <span className="text-cz-3"> {t("history.auction.wonBy")} </span>
-              {link(row.seller, row.is_ai_sale ? t("history.auction.sellerFallbackAi") : t("history.auction.sellerFallback"))}
+              {/* #9117: ingen sælger-hold = auktion over en fri agent, ikke "Unknown". */}
+              {link(row.seller, row.is_ai_sale ? t("history.auction.sellerFallbackAi")
+                : row.seller_is_free_agent ? t("profile.history.freeAgentsSeller")
+                : t("history.auction.sellerFallback"))}
             </>
           )}
         </>
@@ -104,9 +124,107 @@ function EventCell({ row, t }) {
           {link(row.receiving_team, t("history.swap.teamFallback"))}
         </>
       );
+    case "academy":
+      return (
+        <>
+          {link(row.team, t("history.transfer.buyerFallback"))}
+          <span className="text-cz-3"> {t(`profile.history.event.academy.${["intake", "pull", "board_gift"].includes(row.source) ? row.source : "intake"}`)}</span>
+        </>
+      );
+    case "promotion": {
+      const known = (sq) => ["junior", "u23", "senior"].includes(sq);
+      return (
+        <>
+          {link(row.team, t("history.transfer.buyerFallback"))}
+          <span className="text-cz-3"> {known(row.from_squad) && known(row.to_squad)
+            ? t("profile.history.event.promotion", {
+                from: t(`profile.history.event.squad.${row.from_squad}`),
+                to: t(`profile.history.event.squad.${row.to_squad}`),
+              })
+            : t("profile.history.event.promotionGeneric")}</span>
+        </>
+      );
+    }
+    case "release":
+      return (
+        <>
+          <span className="text-cz-3">{t("profile.history.event.releaseBefore")} </span>
+          {link(row.team, t("history.transfer.sellerFallback"))}
+          <span className="text-cz-3"> {t("profile.history.event.releaseAfter")}</span>
+        </>
+      );
+    case "sanction":
+      // Ejer 4/12: systemfrigivelse efter brud på Financial Fair Play. Rækken må
+      // aldrig sige, at holdet selv frigav rytteren.
+      return (
+        <>
+          <span className="text-cz-3">{t("profile.history.event.sanctionBefore")} </span>
+          {link(row.team, t("history.transfer.sellerFallback"))}
+          <span className="text-cz-3"> {t("profile.history.event.sanctionAfter")}</span>
+        </>
+      );
+    case "retirement":
+      return (
+        <>
+          <span className="text-cz-3">{t("profile.history.event.retirementBefore")} </span>
+          {link(row.team, t("history.transfer.sellerFallback"))}
+        </>
+      );
+    case "signing":
+      return (
+        <>
+          {link(row.team, t("history.transfer.buyerFallback"))}
+          <span className="text-cz-3"> {t("profile.history.event.signing")}</span>
+        </>
+      );
     default:
       return null;
   }
+}
+
+// #9117: karrierevejen — hold i rækkefølge med datoer og hvordan han kom
+// dertil. Mobil: lodret tidslinje; desktop: vandret række der ombrydes.
+function CareerPath({ stints, t }) {
+  if (!stints.length) return null;
+  const date = (d) => (d ? formatDate(d, undefined, DATE_OPTS) : null);
+  return (
+    <section data-testid="rider-career-path" aria-label={t("profile.history.career.title")}
+      className="bg-cz-card border border-cz-border rounded-cz px-4 py-3.5 mb-3">
+      <h3 className={`font-mono text-3xs font-bold uppercase tracking-[0.1em] text-cz-3 mb-2.5 ${SENTENCE_CASE}`}>
+        {t("profile.history.career.title")}
+      </h3>
+      <ol className="flex flex-col sm:flex-row sm:flex-wrap gap-y-3">
+        {stints.map((s, i) => {
+          const isLast = i === stints.length - 1;
+          const name = s.state === "free" ? t("profile.history.career.freeAgent")
+            : s.state === "retired" ? t("profile.history.career.retired")
+            : null;
+          const from = date(s.start);
+          const to = s.state === "retired" ? null : (s.end ? date(s.end) : t("profile.history.career.now"));
+          return (
+            <li key={`${s.via}-${s.start ?? "origin"}-${i}`}
+              className={`sm:flex-1 sm:min-w-[150px] border-l-2 pl-2.5 pr-2 ${isLast && s.state === "team" ? "border-l-cz-accent" : "border-l-cz-border"}`}>
+              <div className={`text-[12.5px] font-semibold leading-snug ${name ? "text-cz-3" : ""}`}>
+                {name ?? (
+                  <TeamLink id={s.team?.id} tab={undefined} className="text-cz-1 hover:text-cz-accent-t transition-colors">
+                    {s.team?.name || (s.ai ? t("history.auction.buyerFallbackAi") : t("history.transfer.buyerFallback"))}
+                  </TeamLink>
+                )}
+              </div>
+              {(from || to) && (
+                <div className="font-mono tabular-nums text-3xs text-cz-3 mt-0.5 whitespace-nowrap inline-flex items-center gap-1">
+                  {from && <span>{from}</span>}
+                  {from && to && <ChevronRightIcon size={10} aria-hidden="true" />}
+                  {to && <span>{to}</span>}
+                </div>
+              )}
+              <div className="text-2xs text-cz-2 mt-0.5">{t(`profile.history.career.via.${s.via}`)}</div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
 }
 
 export default function RiderHistoryTab({ events, bidTimeline }) {
@@ -133,6 +251,7 @@ export default function RiderHistoryTab({ events, bidTimeline }) {
   }
 
   const rows = buildHistoryRows({ events, bidTimeline });
+  const career = buildCareerPath(rows);
   if (rows.length === 0) {
     return (
       <div className="bg-cz-card border border-cz-border rounded-cz p-5">
@@ -143,6 +262,8 @@ export default function RiderHistoryTab({ events, bidTimeline }) {
 
   const th = `font-mono text-3xs font-semibold uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`;
   return (
+    <>
+    <CareerPath stints={career} t={t} />
     <div data-testid="rider-transfer-history" className="bg-cz-card border border-cz-border rounded-cz overflow-hidden">
       <div className={`${GRID} py-2 border-b border-cz-border`}>
         <span className={th}>{t("profile.history.table.date")}</span>
@@ -155,7 +276,7 @@ export default function RiderHistoryTab({ events, bidTimeline }) {
         return (
           <div key={`${row.kind}-${row.date}-${i}`} className={`${GRID} py-2.5 ${i > 0 ? "border-t border-cz-border" : ""}`}>
             <span className="font-mono tabular-nums text-2xs text-cz-3 whitespace-nowrap">
-              {row.date ? formatDate(row.date, null, { day: "2-digit", month: "2-digit", year: "2-digit" }) : t("history.fallbackDash")}
+              {row.date ? formatDate(row.date, undefined, DATE_OPTS) : t("history.fallbackDash")}
             </span>
             <span className={`inline-flex justify-self-start font-mono text-3xs font-bold uppercase tracking-[0.04em] px-1.5 py-[2px] rounded bg-cz-subtle border border-cz-border whitespace-nowrap ${CHIP_TONE[row.kind] ?? "text-cz-2"} ${SENTENCE_CASE}`}>
               {chipLabel(row.kind, row, t)}
@@ -172,5 +293,6 @@ export default function RiderHistoryTab({ events, bidTimeline }) {
         );
       })}
     </div>
+    </>
   );
 }

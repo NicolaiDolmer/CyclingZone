@@ -36,6 +36,7 @@ import {
   BALANCE_DRIFT_TUNING,
 } from "./balanceDriftMetrics.js";
 import { withOpsMention } from "./opsWebhook.js";
+import { markOwnerAlert } from "./ownerAlertRouting.js";
 import { shouldAlertOnChange } from "./opsAlertDedupe.js";
 import { ENGINE_VERSION_V4 } from "./raceEngineV4Bridge.js";
 
@@ -721,7 +722,8 @@ export async function runBalanceDriftWatch({
       // #5516: teksten nævner motorversionen (formatBreachAlert). Kun v3-brud
       // ⇒ byte for byte den tekst vagten sendte før v4-serien fandtes.
       const alertText = formatBreachAlert({ breaches, metrics, targetDate });
-      const payload = withOpsMention({
+      // #9031: penge der ikke stemmer = data i fare, så denne pinger ejeren.
+      const payload = markOwnerAlert(withOpsMention({
         embeds: [
           {
             title: alertText.title,
@@ -731,7 +733,7 @@ export async function runBalanceDriftWatch({
             timestamp: new Date().toISOString(),
           },
         ],
-      });
+      }));
       await sendWebhookFn(url, payload);
     }
   }

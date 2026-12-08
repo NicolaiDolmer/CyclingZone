@@ -1,5 +1,7 @@
-// #7519: prognose-bånd som tekst. Ét tal når lo === hi (samme regel som
-// Trup-fanen), ellers "lo–hi".
-export function formatProjectedBand(lo: number, hi: number): string {
-  return lo === hi ? String(lo) : `${lo}–${hi}`;
+// #9132 (ejer 4/12, "ét tal overalt"): et bånd vises som ét tal, midten, som Trup
+// viser skønnet. Samme midte som sorteringen (scoutSortValue), afrundet til visning.
+// `hi` mangler på et akademibånd uden top: så er tallet bunden. Erstatter #7519's
+// "lo–hi"-tekst, som nu kun står i tooltip'en.
+export function bandMidValue(lo: number, hi: number | null | undefined): number {
+  return Math.round(hi == null ? lo : (lo + hi) / 2);
 }

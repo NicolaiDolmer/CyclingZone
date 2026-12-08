@@ -8,7 +8,8 @@ import { ABILITY_STATS as STATS, ABILITY_SELECT, flattenAbilities } from "../lib
 import { CONDITION_SELECT, flattenCondition, isRiderInjured } from "../lib/training.js";
 import { supabase } from "../lib/supabase";
 import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS, invalidateTransferListings2176 } from "../lib/sharedRequestCache.js";
-import { statStyle, statPlateStyle } from "../lib/statColor";
+import { statPlateStyle } from "../lib/statColor";
+import AbilityValue from "../components/ui/AbilityValue.tsx";
 import NationCell from "../components/rider/NationCell";
 import RiderBadges from "../components/rider/RiderBadges";
 import { squadBadgeKey } from "../lib/squadBadge.ts";
@@ -49,9 +50,13 @@ import ContractsTab from "../components/team/ContractsTab.tsx"; // #6855
 import { readSquadSort, writeSortParams, SQUAD_SORT_PARAM, SQUAD_DIR_PARAM } from "../components/team/contractsTabModel.ts"; // #6855
 import { useRiderReputation } from "../lib/useRiderReputation.ts";
 import { riderReputationBandKey, riderReputationProgress, riderReputationValue } from "../lib/riderReputationView.ts";
-import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, DataTable, Tabs, TabList, Tab, Segmented, HeroStats } from "../components/ui";
+import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented, HeroStats } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
+import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { buttonClass } from "../components/ui/buttonStyles.js";
+
+// #9156: højst så længe venter Mit hold på auktion-/transferliste-opslagene før visning.
+const OWN_LISTINGS_FIRST_WAIT_MS = 1_500;
 
 function ReputationValue({ rider, enabled, t }) {
   const value = riderReputationValue(rider, enabled);
@@ -321,9 +326,7 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
             {STATS.map(({ key, label }) => (
               <div key={key} className="flex items-center justify-between">
                 <span className="text-cz-3 text-xs">{label}</span>
-                <span className="inline-block min-w-[28px] text-center text-xs font-mono px-1 py-0.5 rounded" style={statStyle(rider[key] || 0)}>
-                  {rider[key] || "-"}
-                </span>
+                <AbilityValue value={rider[key]} />
               </div>
             ))}
           </div>
@@ -612,7 +615,7 @@ function OwnTransferListingBadge({ listing }) {
   );
 }
 
-function SquadTab({ riders, scouting, onSelectRider, ownAuctions, ownTransferListings, pendingReleases = {}, seasonYear, activeSeasonNumber, squadFilter, reputationOn }) {
+function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, ownTransferListings, pendingReleases = {}, seasonYear, activeSeasonNumber, squadFilter, reputationOn }) {
   const { t } = useTranslation("team");
   // #1131: fulde stat-navne som native tooltip på de forkortede kolonne-headers.
   const { t: tRider } = useTranslation("rider");
@@ -765,13 +768,8 @@ function SquadTab({ riders, scouting, onSelectRider, ownAuctions, ownTransferLis
     mobileLabel: label,
     sortKey: key,
     numeric: true,
-    tight: true,
-    render: (r) => (
-      <span className="inline-block min-w-[24px] text-center text-xs font-mono px-1 py-0.5 rounded"
-        style={statStyle(r[key] || 0)}>
-        {r[key] || "-"}
-      </span>
-    ),
+    tight: "matrix", // TASTE-tabel (ejer 4/12)
+    render: (r) => <AbilityValue value={r[key]} />,
   }));
 
   // #4381 (spillerforslag @knud_r_flink 28/8, ejer-issue): Mit hold og Akademiet
@@ -1036,10 +1034,15 @@ function SquadTab({ riders, scouting, onSelectRider, ownAuctions, ownTransferLis
            adfærd: mobil-fold (nation/alder/kontrakt ind i navnecellens
            underlinje), sticky navnekolonne, zone-tints og den nye `dense`-
            rækkehøjde rammer alle T2-tabeller på én gang, ikke kun holdsiden. */
-        <DataTable
+        /* #9074: samme tabel-motor-valg som rytterdatabasen (TanStack bag
+           tanstack_table_9074; slukket = den gamle DataTable, uændret).
+           Kun Trups rækker venter på motorvalget (højst FLAG_WAIT_CAP_MS uden
+           husket svar); siden, de andre faner og værktøjslinjen tegnes straks. */
+        <EngineDataTable
+          engine={tableEngine}
           label={t("tabs.squad", { count: displayRiders.length })}
           columns={columns}
-          rows={displayRiders}
+          rows={tableEngine.ready ? displayRiders : []}
           rowKey={(r) => r.id}
           mobileDefaults={mobileDefaults}
           dense
@@ -1053,7 +1056,9 @@ function SquadTab({ riders, scouting, onSelectRider, ownAuctions, ownTransferLis
           /* Trup har ryttere, men den valgte visning/filter er tom. #4628:
              tomtilstanden swapper <tbody> i stedet for hele kortet, så
              filter-kontrollerne i toolbaren stadig kan slås fra igen. */
-          empty={<EmptyState icon={<BikeIcon size={26} aria-hidden="true" />} title={t("squad.emptyView")} />}
+          empty={tableEngine.ready
+            ? <EmptyState icon={<BikeIcon size={26} aria-hidden="true" />} title={t("squad.emptyView")} />
+            : <SkeletonLines lines={4} />}
           count={t("squad.count", { count: displayRiders.length })}
         />
       )}
@@ -1089,6 +1094,9 @@ export function TeamPage() {
   const squadFilter = useSquadGroupFilter();
   const [selectedRider, setSelectedRider] = useState(null);
   const [loading, setLoading] = useState(true);
+  // #9074: motoren vælges samtidig med at data hentes (højst 800 ms, ellers den
+  // gamle tabel), så Trup aldrig skifter tabel, efter rytterne står på skærmen.
+  const tableEngine = useTanstackTableEngine();
   const [ddActive, setDdActive] = useState(false);
   // #5748: rytteren "Move squad"-dialogen er åben for (null = lukket).
   const [moveSquadRider, setMoveSquadRider] = useState(null);
@@ -1246,9 +1254,19 @@ export function TeamPage() {
     }));
     const incomingRiders = (pendingRes.data || []).map(r => ({ ...flattenCondition(flattenAbilities(r)), _isIncoming: true }));
 
+    // #9156: auktions-linjen ("N of your riders are on auction") står OVER
+    // fanerne og trup-tabellen. Kom den først efter siden var vist, skubbede den
+    // faner og tabel 56 px ned (CLS målt 0,010 desktop / 0,020 telefon). Siden
+    // vises derfor først, når begge opslag er svaret; de fejler stille selv.
+    const riderIds = currentRiders.map(r => r.id);
+    // Realtime-auktioner, der lander under ventetiden, skal allerede kende disse ryttere.
+    ownRiderIdsRef.current = new Set(riderIds);
+    // Loft: et opslag der aldrig svarer må ikke holde truppen tilbage.
+    let capTimer;
+    const cap = new Promise(resolve => { capTimer = setTimeout(resolve, OWN_LISTINGS_FIRST_WAIT_MS); });
+    await Promise.race([Promise.all([loadOwnAuctions(riderIds), loadOwnTransferListings(riderIds)]), cap]);
+    clearTimeout(capTimer);
     setRiders([...currentRiders, ...incomingRiders]);
-    loadOwnAuctions(currentRiders.map(r => r.id));
-    loadOwnTransferListings(currentRiders.map(r => r.id));
     setLoading(false);
   }, [loadOwnAuctions, loadOwnTransferListings]);
 
@@ -1377,7 +1395,7 @@ export function TeamPage() {
       </Tabs>
 
       {activeTab === "squad" && (
-        <SquadTab riders={riders} scouting={scouting} onSelectRider={setSelectedRider} ownAuctions={ownAuctions} ownTransferListings={ownTransferListings} pendingReleases={pendingReleases} seasonYear={seasonYear} activeSeasonNumber={activeSeasonNumber}
+        <SquadTab tableEngine={tableEngine} riders={riders} scouting={scouting} onSelectRider={setSelectedRider} ownAuctions={ownAuctions} ownTransferListings={ownTransferListings} pendingReleases={pendingReleases} seasonYear={seasonYear} activeSeasonNumber={activeSeasonNumber}
           squadFilter={squadFilter} reputationOn={reputationOn} />
       )}
       {activeTab === "contracts" && (

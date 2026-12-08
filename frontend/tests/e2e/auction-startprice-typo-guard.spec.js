@@ -205,7 +205,7 @@ test.describe("Auction start-price typo guard (#3184)", () => {
 
     await page.getByRole("button", { name: /Skift sprog|Change language/ }).click();
     await page.getByRole("option", { name: /^English$/ }).click();
-    await expect(page.getByRole("button", { name: "Change language" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Change language/ })).toBeVisible();
 
     await page.getByRole("button", { name: /^(Put up for auction|Sæt til auktion)$/ }).click();
     const priceInput = page.getByTestId("auction-start-price-input");

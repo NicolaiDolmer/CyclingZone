@@ -7,7 +7,7 @@ import { youthBelowFloor, youthIsTraining } from "./youthRacesModel.ts";
 function item(over: Partial<YouthRaceItem>): YouthRaceItem {
   return {
     id: "r1", name: "Race", stages: 1, stagesCompleted: 0, status: "scheduled",
-    startsAt: null, endsAt: null, riders: 0, selection: "none", ...over,
+    startsAt: null, endsAt: null, riders: 0, selection: "none", cancelled: false, cancelReason: null, ...over,
   };
 }
 

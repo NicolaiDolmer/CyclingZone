@@ -31,6 +31,7 @@ RETURNS TABLE (
 LANGUAGE sql
 STABLE
 SECURITY INVOKER
+SET search_path = public, pg_temp
 AS $function$
   SELECT ranking.rider_id, rider.firstname::text, rider.lastname::text,
     rider.nationality_code::text, team.name::text, COALESCE(team.is_ai, false),

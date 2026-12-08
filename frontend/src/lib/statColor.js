@@ -195,8 +195,8 @@ export function statColor(value, { scale = "ability" } = {}) {
   return toHex(last[1]);
 }
 
-export const INK_DARK = "#101014";
-export const INK_LIGHT = "#f5f5fa";
+export const INK_DARK = "#000000";
+export const INK_LIGHT = "#ffffff";
 
 // Relativ luminans (WCAG). Eksporteret så kontrakt-vagten måler mod SAMME
 // funktion som visningen bruger, ikke mod sin egen kopi.
@@ -221,6 +221,10 @@ export function contrastRatio(a, b) {
  * mellemtonerne: målt lå tallets kontrast mod fyldet nede på 2,88:1 ved rating
  * 49 — under de 3:1 som selv stor tekst kræver. Med max-valget er bunden 4,20:1
  * over hele skalaen. Samme to blækfarver, kun valget er blevet rigtigt.
+ *
+ * Spor 9 (ejer 5/12): blækket er nu rent sort og rent hvidt i stedet for
+ * næsten-sort/næsten-hvidt. Fyldfarverne er uændrede. Bunden er 4,63:1 i lyst
+ * tema og 4,60:1 i mørkt, så tallene består WCAG AA for normal tekst (4,5:1).
  */
 export function statTextColor(value, opts) {
   const hex = statColor(value, opts);

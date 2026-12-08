@@ -45,6 +45,7 @@ concurrency:
 
 permissions:
   contents: read
+  issues: write   # digest-kommentar (#9031)
 
 jobs:
   gate:
@@ -100,8 +101,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          DISCORD_OPS_WEBHOOK_URL: ${{ secrets.DISCORD_OPS_WEBHOOK_URL }}
-          DISCORD_OPS_MENTION: ${{ secrets.DISCORD_OPS_MENTION }}
+          GITHUB_TOKEN: ${{ github.token }}   # digest-kommentar (#9031), ingen Discord-ping
           WEEKLY_DRIFT_DAYS: ${{ github.event.inputs.days }}
           WEEKLY_DRIFT_DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: node scripts/ops/weeklyEngineDrift2557.mjs

@@ -126,24 +126,22 @@ test('running release checks without progress are a STALL; -StallMinutes 0 keeps
   assert.deepEqual(run(0, 0.002), { failed: ['7 (release checks ikke faerdige efter 0.002 min)'], stall: null });
 });
 
-test('the Discord ops alarm uses DISCORD_OPS_WEBHOOK_URL, falls back to the console and never prints the URL', () => {
-  const hook = 'https://discord.invalid/api/webhooks/fixture-secret';
+test('the stall alarm is collected in the digest issue (#9031), never pings Discord and falls back to the console', () => {
   const script = posted => `
     $ErrorActionPreference='Stop';
     ${load(['Send-QueueStallAlarm'])}
     $script:calls=@();
-    $r=Send-QueueStallAlarm -Message 'Merge-koe STALL: x' -Post {param($Uri,$Body) ${posted}; $script:calls+=@{uri=$Uri;body=$Body}};
+    $r=Send-QueueStallAlarm -Message 'Merge-koe STALL: x' -Post {param($Body) ${posted}; $script:calls+=@{body=$Body}};
     Write-Output ('RESULT='+(@{r=$r;calls=@($script:calls)}|ConvertTo-Json -Depth 4 -Compress));`;
-  const unset = pwsh(script(''), { DISCORD_OPS_WEBHOOK_URL: '' });
-  assert.deepEqual(unset.result, { r: 'console', calls: [] });
-  assert.match(unset.stdout, /DISCORD_OPS_WEBHOOK_URL er ikke sat/);
-  const sent = pwsh(script(''), { DISCORD_OPS_WEBHOOK_URL: hook });
+  const sent = pwsh(script(''), { DISCORD_OPS_WEBHOOK_URL: 'https://discord.invalid/api/webhooks/fixture-secret' });
   assert.equal(sent.result.r, 'sent');
-  assert.equal(sent.result.calls[0].uri, hook);
-  assert.deepEqual(JSON.parse(sent.result.calls[0].body), { content: 'Merge-koe STALL: x' });
-  const failed = pwsh(script(`throw "POST to ${hook} failed"`), { DISCORD_OPS_WEBHOOK_URL: hook });
+  assert.match(sent.result.calls[0].body, /^<!-- owner-alert-digest -->\n\*\*merge-queue\*\* - Merge-koe STALL: x$/);
+  assert.match(sent.stdout, /digest-issuet #9056/);
+  assert.ok(!sent.stdout.replace(/RESULT=.*/, '').includes('fixture-secret'));
+  const failed = pwsh(script('throw "gh failed"'), {});
   assert.equal(failed.result.r, 'failed');
-  for (const out of [unset.stdout, sent.stdout.replace(/RESULT=.*/, ''), failed.stdout.replace(/RESULT=.*/, '')]) assert.ok(!out.includes('fixture-secret'));
+  assert.match(failed.stdout, /kun meldt her i konsollen/);
+  assert.doesNotMatch(source, /Send-QueueStallAlarm[\s\S]{0,900}DISCORD_OPS_WEBHOOK_URL\)/);
 });
 
 test('Stop-QueueStall writes the STALL line with the cause and merged PRs, alarms and exits 1', () => {
@@ -151,6 +149,7 @@ test('Stop-QueueStall writes the STALL line with the cause and merged PRs, alarm
     $ErrorActionPreference='Stop'; $StallMinutes=15; $script:batchMerged=@(41,42);
     $script:queueStall="Deploy verify (run 10, attempt 1): 'waiting' uden job- eller trin-skift";
     ${load(['Send-QueueStallAlarm', 'Stop-QueueStall'])}
+    function Send-QueueStallAlarm { param([string]$Message) 'sent' }
     Stop-QueueStall
     Write-Output 'NOT REACHED'`, { DISCORD_OPS_WEBHOOK_URL: '' });
   assert.equal(res.status, 1);

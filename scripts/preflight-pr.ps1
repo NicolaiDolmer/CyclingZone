@@ -271,6 +271,10 @@ try {
   node scripts/lint-ui-slop.mjs
   if ($LASTEXITCODE -ne 0) { $failed += "ui-anti-drift-guard" }
 
+  Write-Host "== rider-name-guard (rytternavne kun via RiderNameCell, #9065) ==" -ForegroundColor Cyan
+  node scripts/lint-rider-name.mjs
+  if ($LASTEXITCODE -ne 0) { $failed += "rider-name-guard" }
+
   Write-Host "== eslint-disable-guard (ratchet mod nye eslint-disable-direktiver, #4332/#6616) ==" -ForegroundColor Cyan
   node scripts/check-eslint-disable-count.mjs
   if ($LASTEXITCODE -ne 0) { $failed += "eslint-disable-guard" }

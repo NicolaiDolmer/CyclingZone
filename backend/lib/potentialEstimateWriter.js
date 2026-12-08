@@ -390,7 +390,9 @@ const emptyCounts = () => ({ written: 0, changed: 0, kept: 0, noKnowledge: 0, no
  * (tændingens backfill) kan planlægge igen på samme data, fx for gate H2.
  * `config.truthCache` (valgfri Map) deles på tværs af hold i samme kørsel.
  */
-export async function planTeamEstimatesFromDb({ supabase, teamId, riders, trigger, config, now = new Date() }) {
+// `scoutTier` (#3854 A2, valgfri): niveauet hos spejderen, der lavede netop dette
+// kig. undefined = holdets bedste aktive spejder (som før).
+export async function planTeamEstimatesFromDb({ supabase, teamId, riders, trigger, config, now = new Date(), scoutTier: lookTier }) {
   const candidates = riders.filter((rider) => rider.is_retired !== true);
   if (!candidates.length) return { rows: [], counts: emptyCounts(), context: null };
   const riderIds = candidates.map((rider) => rider.id);
@@ -399,7 +401,7 @@ export async function planTeamEstimatesFromDb({ supabase, teamId, riders, trigge
     loadStoredEstimates(supabase, teamId, riderIds),
     loadLooks(supabase, teamId, riderIds),
     ownIds.length ? loadTrainingDates(supabase, teamId, ownIds) : new Map(),
-    loadScoutTier(supabase, teamId),
+    lookTier !== undefined ? lookTier : loadScoutTier(supabase, teamId),
     ownIds.length ? loadStaffSpeed(supabase, teamId) : 0,
     // XP slukket: ingen ekstra opslag, og det sande tal er talent_ceiling som før.
     config.developmentXp ? loadExpectedTops(supabase, riderIds, config.developmentXp, { cache: config.truthCache ?? null }) : null,
@@ -420,8 +422,8 @@ export async function planTeamEstimatesFromDb({ supabase, teamId, riders, trigge
  * så et nyt kig ikke går tabt. Taber den også, indhenter søndagskørslen det.
  * `changed` tæller første forsøg; tallet bruges kun i logs.
  */
-export async function writeTeamEstimates({ supabase, teamId, riders, trigger, config, now = new Date(), retryLost = true }) {
-  const { rows, counts, context } = await planTeamEstimatesFromDb({ supabase, teamId, riders, trigger, config, now });
+export async function writeTeamEstimates({ supabase, teamId, riders, trigger, config, now = new Date(), retryLost = true, scoutTier }) {
+  const { rows, counts, context } = await planTeamEstimatesFromDb({ supabase, teamId, riders, trigger, config, now, scoutTier });
   if (!context) return counts;
   const candidates = context.riders;
   const lost = await persistRows(supabase, rows, context.storedByRider);
@@ -429,7 +431,7 @@ export async function writeTeamEstimates({ supabase, teamId, riders, trigger, co
   counts.written -= lost.size;
   if (!retryLost) return counts;
   const retried = await writeTeamEstimates({
-    supabase, teamId, riders: candidates.filter((rider) => lost.has(rider.id)), trigger, config, now, retryLost: false,
+    supabase, teamId, riders: candidates.filter((rider) => lost.has(rider.id)), trigger, config, now, retryLost: false, scoutTier,
   });
   return { ...counts, written: counts.written + retried.written, kept: counts.kept + retried.kept };
 }
@@ -445,7 +447,8 @@ export async function loadEstimateTeamIds(supabase) {
  * kigget er talt med. Kaster ALDRIG: kigget er allerede betalt og gemt, og et
  * skøn der ikke blev skrevet, indhentes af søndagskørslen.
  */
-export async function recordScoutLooks({ supabase, teamId, riderIds, now = new Date() }) {
+// `scoutTier` (#3854 A2): spejderen, der lavede kigget; undefined = holdets bedste.
+export async function recordScoutLooks({ supabase, teamId, riderIds, now = new Date(), scoutTier }) {
   try {
     const config = await loadEstimateWriteConfig(supabase, { now });
     if (!config.enabled) return { skipped: config.reason };
@@ -453,7 +456,7 @@ export async function recordScoutLooks({ supabase, teamId, riderIds, now = new D
     // schema-columns-ok: talent_ceiling kommer fra 2026-11-04-6110-potential-estimates.sql, snapshottet er ældre
     const riders = await fetchAllRowsChunkedIn(ids, (chunk) => supabase
       .from("riders").select(ESTIMATE_RIDER_COLUMNS).in("id", chunk).order("id"));
-    return await writeTeamEstimates({ supabase, teamId, riders, trigger: "new_knowledge", config, now });
+    return await writeTeamEstimates({ supabase, teamId, riders, trigger: "new_knowledge", config, now, scoutTier });
   } catch (err) {
     console.error(`  potential estimate after look failed for team ${teamId}:`, err.message);
     captureException(err, { tags: { flow: "potential-estimate", stage: "new-look" }, teamId });

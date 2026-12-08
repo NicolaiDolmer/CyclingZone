@@ -82,9 +82,10 @@ test("W1 v2: the Train now explanation follows the action", async ({ page }, tes
   await page.getByRole("tab", { name: "Program", exact: true }).click();
   await expect(page.getByTestId("program-w1")).toBeVisible();
   await expect(page.getByText("Løbsdag 1", { exact: true }).first()).toBeVisible();
-  await expect(action).toHaveCount(0);
+  // #9221 v3 (ejer 5/12): Train now staar ogsaa paa Program, graa i hjoernet, saa forklaringen foelger med.
+  await expect(action).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("program.png"), animations: "disabled" });
-  await expect(note).toHaveCount(0, { timeout: 1_000 });
+  await expect(note).toBeVisible();
 
   await page.getByRole("tab", { name: /^I dag/ }).click();
   await expect(action).toBeVisible();

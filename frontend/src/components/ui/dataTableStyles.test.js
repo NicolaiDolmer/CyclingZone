@@ -89,6 +89,24 @@ test("gutter i tre trin: px-4 default, px-2 compact, px-1 tight", () => {
   assert.ok(thClass({ tight: true }).includes("px-1"), "headeren skal følge cellen, ellers flugter kolonnen ikke");
 });
 
+test("matrix-trinnet (evnerne, ejer 4/12): px-0.5 mellem brikkerne, kant-luft yderst", () => {
+  const td = tdClass({ tight: "matrix" });
+  const th = thClass({ tight: "matrix" });
+  assert.ok(td.includes("px-0.5") && td.includes("last:pr-2"));
+  assert.ok(th.includes("px-0.5"), "headeren skal følge cellen");
+  assert.ok(!td.includes("px-1 "));
+});
+
+test("matrix-kolonnen centrerer overskrift og brik og krymper til brikken (ejer 4/12)", () => {
+  const td = tdClass({ tight: "matrix", numeric: true });
+  const th = thClass({ tight: "matrix", numeric: true });
+  assert.ok(td.includes("text-center") && th.includes("text-center"), "midte over midte");
+  assert.ok(!td.includes("text-right") && !th.includes("text-right"));
+  assert.ok(td.includes("w-px") && th.includes("w-px"), "ekstra bredde må ikke sprede brikkerne");
+  assert.ok(td.includes("tabular-nums"), "tal-kolonnen beholder tabulære tal");
+  assert.ok(tdClass({ numeric: true }).includes("text-right"), "andre tal-kolonner er uændrede");
+});
+
 test("tight vinder over compact når begge er sat", () => {
   const c = tdClass({ compact: true, tight: true });
   assert.ok(c.includes("px-1"));

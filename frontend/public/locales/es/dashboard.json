@@ -50,6 +50,8 @@
     "lockedInBids": "{value} CZ$ bloqueados en pujas"
   },
   "nextActions": {
+    "lockWarningStage": "{race}, etapa {stage}: sin plan guardado y sin capitán. Se bloquea en {minutes, plural, one {# minuto} other {# minutos}}",
+    "lockWarningOneDay": "{race}: sin plan guardado y sin capitán. Se bloquea en {minutes, plural, one {# minuto} other {# minutos}}",
     "title": "Próximo paso",
     "loading": "Comprobando qué te necesita…",
     "allClear": "Estás al día. Ahora mismo nada requiere tu acción.",
@@ -77,7 +79,7 @@
         "desc": "Los planes de entrenamiento pertenecen a una temporada, así que el plan de la temporada pasada ya no se aplica."
       },
       "board": {
-        "title": "Firma tu mandato",
+        "title": "Firma tu plan de la directiva",
         "desc": "La junta anual está abierta. Responde a cada objetivo y firma, o la directiva firma por ti cuando se agote el plazo."
       },
       "boardLegacy": {
@@ -307,7 +309,7 @@
       "exceedsTitle": "Esta categoría puntuó por encima del 100 %. Has superado las expectativas de la directiva aquí.",
       "meetingNudge": {
         "title": "La junta anual está abierta",
-        "subtitle": "Tu directiva ha propuesto el mandato de la próxima temporada. Ajusta, solicita y firma.",
+        "subtitle": "Tu directiva ha propuesto el plan de la directiva para la próxima temporada. Ajusta, solicita y firma.",
         "daysLeft": "{count, plural, one {Queda # día para la firma automática} other {Quedan # días para la firma automática}}",
         "cta": "Ir a la junta anual"
       }
@@ -371,20 +373,20 @@
   "forecast": {
     "loading": "Calculando la previsión…",
     "title": "Próxima temporada · previsión",
-    "subtitle": "Flujo de caja esperado según la plantilla + préstamos + patrocinio + costes de funcionamiento",
+    "subtitle": "Flujo de caja esperado según salarios, préstamos, patrocinio y premios",
     "tier": {
       "green": {
-        "label": "Verde",
+        "label": "Sana",
         "headline": "Finanzas sanas",
         "summary": "Superávit esperado y deuda bajo control. Puedes jugar a la ofensiva."
       },
       "yellow": {
-        "label": "Amarillo",
+        "label": "Ajustada",
         "headline": "Margen estrecho",
         "summary": "No hay mucho margen. Una mala carrera o un contrato caro pueden darle la vuelta."
       },
       "red": {
-        "label": "Rojo",
+        "label": "En riesgo",
         "headline": "Riesgo de bancarrota",
         "summary": "Déficit elevado o deuda cerca del tope. Actúa ya."
       }
@@ -411,7 +413,12 @@
       "facilityUpkeep": "Mantenimiento de instalaciones",
       "staffSalary": "Salarios del personal técnico",
       "loanInterest": "Intereses de préstamos",
-      "academyDrift": "Mantenimiento de la academia"
+      "academyDrift": "Mantenimiento de la academia",
+      "sponsor": "Patrocinador",
+      "boardBonus": "Bonificación de la junta +{pct} %",
+      "boardCut": "Recorte de la junta -{pct} %",
+      "sponsorPullout": "Retirada parcial del patrocinador",
+      "sponsorStages": "Patrocinador por etapa"
     },
     "sponsorDetail": {
       "contract": "Patrocinador de la próxima temporada: {sponsor} · base garantizada {base}, más ingresos por día de carrera",
@@ -419,7 +426,15 @@
       "intro": "Temporada de presentación: el patrocinio variable empieza en la temporada 2",
       "fallback": "Alternativa: faltan las clasificaciones de la temporada anterior",
       "s2Combined": "Esta temporada muestra el importe completo abonado en un solo pago, con la base y la prima de rendimiento juntas. La próxima temporada separa las dos abajo.",
-      "inSeasonBonus": "Primas por día de carrera, resultado, objetivo y firma realmente ganadas esta temporada. No se prevén para la próxima temporada, porque dependen de resultados que aún no se han corrido."
+      "inSeasonBonus": "Primas por día de carrera, resultado, objetivo y firma realmente ganadas esta temporada. No se prevén para la próxima temporada, porque dependen de resultados que aún no se han corrido.",
+      "notChosen": "Aún sin elegir",
+      "defaultDeal": "Calculado con {sponsor}, el acuerdo que recibes si no eliges.",
+      "chooseLink": "Elegir patrocinador",
+      "contractShort": "Garantía del contrato con {sponsor}. El dinero por etapa va aparte.",
+      "boardBonus": "Si la confianza de la junta se mantiene al inicio de temporada.",
+      "stagesUpTo": "Si corres todas las etapas. No se cuenta en el neto.",
+      "stagesChoose": "Elige un patrocinador para ver el importe.",
+      "stagesUpToValue": "hasta {amount} CZ$"
     },
     "prizeDetail": {
       "realizedFloor": "Mi estimación se basa en los premios ganados por tu equipo, con un margen del ±20 %; no es un rango medido",
@@ -441,7 +456,7 @@
       "label": "Previsión de la próxima temporada"
     },
     "horizon": {
-      "label": "Horizonte de la previsión:",
+      "label": "Temporadas:",
       "option": "{count, plural, one {1 temporada} other {# temporadas}}",
       "rangeSuffix": "({from}–{to})"
     },
@@ -495,7 +510,7 @@
     "nextLinks": {
       "board": {
         "label": "Directiva",
-        "desc": "Negocia tus planes a 1, 3 y 5 años"
+        "desc": "Elige el ADN del club y mira tu plan de la directiva y la visión"
       },
       "help": {
         "label": "Ayuda y reglas",

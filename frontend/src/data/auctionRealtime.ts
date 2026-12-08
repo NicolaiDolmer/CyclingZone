@@ -11,7 +11,7 @@ type Change = { revision: number; patch: Partial<AuctionView>; removed: boolean;
 type Uncertainty = { scope: DataScope; revision: number; needsTeam: boolean; unsubscribe: () => void };
 const uncertainty = new WeakMap<DataRuntime, Uncertainty>();
 const sameScope = (a: DataScope, b: DataScope) => a.generation === b.generation && a.viewerId === b.viewerId && a.teamId === b.teamId;
-const fields = ["rider_id", "current_price", "min_increment", "calculated_end", "status", "is_guaranteed_sale", "is_flash", "is_youth", "seller_team_id", "current_bidder_id"] as const;
+const fields = ["rider_id", "current_price", "min_increment", "calculated_end", "status", "is_guaranteed_sale", "is_flash", "is_youth", "seller_team_id", "current_bidder_id", "reservation_squad"] as const;
 const object = (value: unknown): Record<string, unknown> => value && typeof value === "object" ? value as Record<string, unknown> : {};
 const active = (row: AuctionView) => row.status === "active" || row.status === "extended";
 
@@ -222,7 +222,7 @@ export function createAuctionRealtime({ runtime, scope, resolveTeam }: {
         if (field === "current_price") return typeof value !== "number" || !Number.isFinite(value);
         if (field === "min_increment") return value !== null && (typeof value !== "number" || !Number.isFinite(value));
         if (field === "calculated_end") return typeof value !== "string" || !Number.isFinite(Date.parse(value));
-        if (field === "seller_team_id" || field === "current_bidder_id") return value !== null && typeof value !== "string";
+        if (field === "seller_team_id" || field === "current_bidder_id" || field === "reservation_squad") return value !== null && typeof value !== "string";
         if (field === "status") return value !== null && (typeof value !== "string" || !value);
         if (field === "rider_id") return typeof value !== "string" || !value;
         if (field === "is_guaranteed_sale") return value !== null && typeof value !== "boolean";

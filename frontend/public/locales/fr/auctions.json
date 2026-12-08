@@ -54,7 +54,11 @@
     "feedTitleOff": "Afficher le panneau des enchères en direct",
     "searchPlaceholder": "Rechercher des coureurs",
     "searchAria": "Rechercher des coureurs aux enchères",
-    "moreFilters": "Plus de filtres"
+    "moreFilters": "Plus de filtres",
+    "myBids": "Mes enchères",
+    "hideOutbid": "Masquer surenchéries",
+    "listLabel": "Enchères",
+    "listAll": "Toutes les enchères"
   },
   "nav": {
     "history": "Historique"
@@ -107,13 +111,14 @@
     "salary": "Salaire",
     "potential": "Potentiel",
     "popularity": "Popularité",
-    "popularityTitle": "Popularité auprès des fans (0-100). Utilisée par l'objectif de coureur star du plan quinquennal de la direction.",
+    "popularityTitle": "Popularité auprès des fans (0-100). Utilisée par l'objectif de coureurs stars de la direction.",
     "reputation": "Réputation",
     "reputationTitle": "Réputation de course acquise. C'est le chiffre que la direction lit pour les coureurs à profil.",
     "seller": "Vendeur",
     "bid": "Enchère",
     "ovr": "Note",
-    "ovrTitle": "La moyenne pondérée des aptitudes que demande son propre rôle. Le même chiffre correspond au même niveau, quel que soit le rôle."
+    "ovrTitle": "La moyenne pondérée des aptitudes que demande son propre rôle. Le même chiffre correspond au même niveau, quel que soit le rôle.",
+    "bidTime": "Enchère · temps"
   },
   "card": {
     "time": "Temps",
@@ -155,7 +160,8 @@
     "expired": "Expirée",
     "hoursMinutes": "{h} h {m} min",
     "minutesSeconds": "{m} min {s} s",
-    "seconds": "{s} s"
+    "seconds": "{s} s",
+    "daysHours": "{d}j {h}h"
   },
   "badge": {
     "winning": "En tête",
@@ -173,11 +179,7 @@
     "bothFull": "Plus de place dans ton académie ni dans ton effectif senior (30/30). Vends un coureur pour enchérir.",
     "bothFullU23": "Plus de place dans ton équipe U23 ({max}/{max}) ni dans ton effectif senior (30/30). Vends un coureur pour enchérir.",
     "bothFullJunior": "Plus de place dans ton équipe juniors ({max}/{max}) ni dans ton effectif senior (30/30). Vends un coureur pour enchérir.",
-    "seniorFull": "Ton effectif senior est complet (30/30). Vends un coureur pour enchérir.",
-    "toSenior": "-> rejoint ton effectif senior",
-    "toAcademy": "-> rejoint ton académie",
-    "toU23": "-> rejoint ton équipe U23",
-    "toJunior": "-> rejoint ton équipe juniors"
+    "seniorFull": "Ton effectif senior est complet (30/30). Vends un coureur pour enchérir."
   },
   "bid": {
     "minBid": "Min. {amount} CZ$",
@@ -186,8 +188,6 @@
     "buttonPlace": "Enchérir",
     "buttonRaise": "Surenchérir",
     "buttonError": "Erreur",
-    "buttonPlaceAria": "Placer l'enchère",
-    "buttonRaiseAria": "Surenchérir sur ton enchère",
     "sellerLabel": "Tu vends",
     "blockedBelowMin": "Monte ton enchère à au moins {amount} CZ$ pour enchérir.",
     "blockedExpired": "Cette enchère est terminée. Actualise pour voir le résultat.",
@@ -224,7 +224,8 @@
     "startAuctionSuggestion": "Va dans Coureurs et lance une enchère",
     "actionClearWishlist": "Afficher toutes les enchères",
     "actionBrowseAll": "Parcourir toutes les enchères",
-    "actionStartAuction": "Aller aux coureurs"
+    "actionStartAuction": "Aller aux coureurs",
+    "actionClearFilters": "Retirer Mes enchères et Masquer surenchéries"
   },
   "feed": {
     "title": "Enchères en direct · tes enchères",
@@ -294,5 +295,18 @@
     "over": "{pct} % au-dessus de la valeur est.",
     "at": "Proche de la valeur est.",
     "title": "Valeur de marché estimée : {amount} CZ$. Une estimation du modèle, pas un prix garanti."
+  },
+  "status": {
+    "leading": "Tu mènes",
+    "outbid": "Surenchéri"
+  },
+  "sheet": {
+    "yourBid": "Ton enchère",
+    "newBid": "Nouvelle enchère (au moins {amount} CZ$)",
+    "openProfile": "Ouvrir le profil",
+    "moreAria": "Plus pour {name}",
+    "meta": "{seller} · {age} ans",
+    "close": "Fermer",
+    "strongestAbilities": "Meilleures capacités"
   }
 }

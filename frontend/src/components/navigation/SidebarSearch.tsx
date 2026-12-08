@@ -3,13 +3,16 @@ import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { apiFetch } from "../../lib/apiFetch.ts";
 import { authHeaders, supabase } from "../../lib/supabase";
+import { capturePosthogEvent } from "../../lib/posthogCapture.ts";
 import { SearchIcon } from "../ui/icons";
 
 type Rider = { id: string; firstname: string; lastname: string };
 type Team = { id: string; name: string };
 type Results = { riders: Rider[]; teams: Team[] };
 
-export default function SidebarSearch({ onNavigate }: { onNavigate: () => void }) {
+// #9153 (ejer 4/12): feltet står bag menuens lup. Det får fokus, når det åbnes,
+// og Escape lukker det igen (fokus tilbage til lupen, se Layout).
+export default function SidebarSearch({ onNavigate, onClose }: { onNavigate: () => void; onClose?: () => void }) {
   const { t } = useTranslation();
   const id = useId();
   const [query, setQuery] = useState("");
@@ -38,6 +41,11 @@ export default function SidebarSearch({ onNavigate }: { onNavigate: () => void }
       if (!riders.ok || !Array.isArray(riderResults) || teams.error) throw new Error("Search failed");
       if (current !== generation.current) return;
       setResults({ riders: riderResults, teams: teams.data ?? [] });
+      // #9081: hvad spillerne leder efter uden at finde det. Aldrig selve
+      // teksten (samme regel som table_control_used), kun laengde og flade.
+      if (riderResults.length === 0 && (teams.data ?? []).length === 0) {
+        capturePosthogEvent("search_no_results", { surface: "sidebar", term_length: term.length });
+      }
       setState("idle");
     } catch {
       if (current === generation.current) setState("error");
@@ -47,11 +55,17 @@ export default function SidebarSearch({ onNavigate }: { onNavigate: () => void }
   const resultCount = (results?.riders.length ?? 0) + (results?.teams.length ?? 0);
 
   return (
-    <search className="mx-2 mb-2 px-3 py-1">
+    <search className="mx-2 mb-2 px-3 py-1"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && onClose) {
+          event.stopPropagation();
+          onClose();
+        }
+      }}>
       <form onSubmit={search}>
         <label htmlFor={id} className="mb-1 block text-xs text-cz-sidebar-2">{t("sidebar.searchLabel")}</label>
         <div className="flex items-center rounded-cz border border-cz-sidebar-border focus-within:border-cz-sidebar-2">
-          <input id={id} type="search" value={query} minLength={2} maxLength={80}
+          <input id={id} type="search" value={query} minLength={2} maxLength={80} autoFocus={Boolean(onClose)}
             autoCapitalize="none" autoCorrect="off" spellCheck={false}
             onChange={(event) => {
               generation.current += 1;

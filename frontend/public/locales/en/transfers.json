@@ -86,8 +86,6 @@
     "from": "From",
     "to": "To",
     "round": "Round {round}",
-    "squadCriticalReceived": "Below minimum",
-    "squadCriticalSent": "Seller below min.",
     "offerLabel": "Offer",
     "counterLabel": "Your counter",
     "counterAmountLabel": "Counter offer",
@@ -310,7 +308,15 @@
     "offerAria": "Send offer on {riderName}",
     "manageAria": "Manage listing for {riderName}",
     "selectAria": "Select {riderName} for bulk price edit",
-    "countLine": "Showing {shown} of {total} listings"
+    "selectInSheet": "Select for a price change on several listings",
+    "countLine": "Showing {shown} of {total} listings",
+    "ownListing": "Your listing",
+    "rating": "Rating",
+    "priceShort": "Price",
+    "moreAria": "More for {riderName}",
+    "openProfile": "Open profile",
+    "sheetMeta": "{seller} · {age} years",
+    "offerLabel": "Your offer (CZ$)"
   },
   "bulkPrice": {
     "selected": "{count} selected",
@@ -341,7 +347,10 @@
     "under": "{pct}% below est. value",
     "over": "{pct}% above est. value",
     "at": "Near est. value",
-    "title": "Estimated market value: {amount} CZ$. A model estimate, not a guaranteed price."
+    "title": "Estimated market value: {amount} CZ$. A model estimate, not a guaranteed price.",
+    "underShort": "{pct}% under",
+    "overShort": "{pct}% over",
+    "atShort": "Near value"
   },
   "autoAccept": {
     "duration": "Duration",
@@ -395,5 +404,11 @@
     "doneAuction": "Auction started: {amount} for {rider}, ends {end}. Other managers can bid.",
     "riderText": "Bid {price} or more to start a public auction. Lower offers go to the seller.",
     "riderLink": "Go to the transfer list"
+  },
+  "marketList": {
+    "label": "Listings",
+    "all": "All listings",
+    "mine": "My listings",
+    "others": "Other managers"
   }
 }

@@ -54,7 +54,11 @@
     "feedTitleOff": "Show the live bids panel",
     "searchPlaceholder": "Search riders",
     "searchAria": "Search riders on auction",
-    "moreFilters": "More filters"
+    "moreFilters": "More filters",
+    "myBids": "My bids",
+    "hideOutbid": "Hide outbid",
+    "listLabel": "Auctions",
+    "listAll": "All auctions"
   },
   "nav": {
     "history": "History"
@@ -107,13 +111,14 @@
     "salary": "Salary",
     "potential": "Potential",
     "popularity": "Popularity",
-    "popularityTitle": "Fan popularity (0-100). Used by the board's 5-year plan star-rider goal.",
+    "popularityTitle": "Fan popularity (0-100). Used by the board's star-rider goal.",
     "reputation": "Reputation",
     "reputationTitle": "Earned race reputation. This is the number the board reads for profile riders.",
     "seller": "Seller",
     "bid": "Bid",
     "ovr": "OVR",
-    "ovrTitle": "The weighted average of the abilities his own role needs. The same number means the same level in any role."
+    "ovrTitle": "The weighted average of the abilities his own role needs. The same number means the same level in any role.",
+    "bidTime": "Bid · time"
   },
   "card": {
     "time": "Time",
@@ -155,7 +160,8 @@
     "expired": "Expired",
     "hoursMinutes": "{h}h {m}m",
     "minutesSeconds": "{m}m {s}s",
-    "seconds": "{s}s"
+    "seconds": "{s}s",
+    "daysHours": "{d}d {h}h"
   },
   "badge": {
     "winning": "Winning",
@@ -173,11 +179,7 @@
     "bothFull": "No room in your academy or senior squad (30/30). Sell a rider to bid.",
     "bothFullU23": "No room on your U23 team ({max}/{max}) or senior squad (30/30). Sell a rider to bid.",
     "bothFullJunior": "No room on your junior team ({max}/{max}) or senior squad (30/30). Sell a rider to bid.",
-    "seniorFull": "Your senior squad is full (30/30). Sell a rider to bid.",
-    "toSenior": "-> joins your senior squad",
-    "toAcademy": "-> joins your academy",
-    "toU23": "-> joins your U23 team",
-    "toJunior": "-> joins your junior team"
+    "seniorFull": "Your senior squad is full (30/30). Sell a rider to bid."
   },
   "bid": {
     "minBid": "Min. {amount} CZ$",
@@ -186,8 +188,6 @@
     "buttonPlace": "Bid",
     "buttonRaise": "Raise",
     "buttonError": "Error",
-    "buttonPlaceAria": "Place bid",
-    "buttonRaiseAria": "Raise your bid",
     "sellerLabel": "You're selling",
     "blockedBelowMin": "Raise your bid to at least {amount} CZ$ to bid.",
     "blockedExpired": "This auction has ended. Refresh to see the result.",
@@ -224,7 +224,8 @@
     "startAuctionSuggestion": "Go to Riders and start an auction",
     "actionClearWishlist": "Show all auctions",
     "actionBrowseAll": "Browse all auctions",
-    "actionStartAuction": "Go to riders"
+    "actionStartAuction": "Go to riders",
+    "actionClearFilters": "Clear my bids and outbid filters"
   },
   "feed": {
     "title": "Live bids · your auctions",
@@ -294,5 +295,18 @@
     "over": "{pct}% above est. value",
     "at": "Near est. value",
     "title": "Estimated market value: {amount} CZ$. A model estimate, not a guaranteed price."
+  },
+  "status": {
+    "leading": "You lead",
+    "outbid": "Outbid"
+  },
+  "sheet": {
+    "yourBid": "Your bid",
+    "newBid": "New bid (at least {amount} CZ$)",
+    "openProfile": "Open profile",
+    "moreAria": "More for {name}",
+    "meta": "{seller} · {age} years",
+    "close": "Close",
+    "strongestAbilities": "Strongest abilities"
   }
 }

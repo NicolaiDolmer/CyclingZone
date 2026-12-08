@@ -138,6 +138,21 @@ test("saveSelection: en URELATERET RPC-fejl får IKKE selection_rider_bound-kode
   );
 });
 
+// #9231 fund 3: startliste-triggeren afviser en afregnet dato (23514) eller svarer
+// "optaget", mens datoen afregnes (55P03). Begge får en navngiven kode, så ruten svarer
+// den sande tekst (409) eller "prøv igen" (503) i stedet for en opak 500.
+for (const [label, save] of [
+  ["saveSelection", (supabase) => saveSelection({ supabase, race: { id: "race1", status: "scheduled", stages_completed: 0 }, teamId: "t1", riderIds: ["r1"], captainId: "r1" })],
+  ["saveSelectionBulk", (supabase) => saveSelectionBulk({ supabase, teamId: "t1", changes: [{ race_id: "race1", rider_ids: ["r1"], roles: ["captain"] }] })],
+]) {
+  test(`${label}: startliste-triggerens fejl får navngivne koder (#9231)`, async () => {
+    const settled = { rpc: () => Promise.resolve({ error: { code: "23514", message: "selection_rider_date_settled: rider r1 already trained on a stage date of race race1" } }) };
+    await assert.rejects(() => save(settled), (err) => err.code === "selection_rider_date_settled");
+    const busy = { rpc: () => Promise.resolve({ error: { code: "55P03", message: "selection_save_busy: training date 2026-11-09 is settling" } }) };
+    await assert.rejects(() => save(busy), (err) => err.code === "selection_save_busy");
+  });
+}
+
 test("saveSelection: et igangværende løb afvises med race_lineup_frozen", async () => {
   const supabase = { rpc: () => Promise.resolve({ error: null }) };
   const race = { id: "race1", status: "scheduled", stages_completed: 3 };
@@ -1133,4 +1148,23 @@ for(const chooseOld of [false,true])test('#7153 withdrawn history is inactive fo
  const race={id:'race1',status:'scheduled',stages_completed:0,league_division_id:'d1',race_class:'Class2',season_id:ACTIVE_SEASON_ID};
  const id=chooseOld?'old':'fresh';const result=await prepareSelectionChange({supabase:makeSelectionSupabase(state),race,teamId:'t1',teamDivisionId:'d1',body:{rider_ids:[id],captain_id:id},now:TEST_NOW_6959,rejoining:true});
  assert.equal(result.ok,!chooseOld);if(chooseOld)assert.equal(result.error,'selection_train_now_locked');
+});
+
+test("#9231 prepareSelectionChange: en tilføjet rytter med afregnet dato afvises med navngiven fejl; en der allerede står i truppen, må blive", async () => {
+  const state = { seasons: ACTIVE_SEASONS, riders: ["kept", "fresh", "closed"].map((id) => ({ id, team_id: "t1", is_academy: false, is_retired: false, firstname: id, lastname: "X" })),
+    race_stage_profiles: [], rider_derived_abilities: [], rider_condition: [],
+    race_entries: [{ race_id: "race1", team_id: "t1", rider_id: "kept", race_role: "captain", is_auto_filled: false }],
+    race_stage_schedule: [{ race_id: "race1", stage_number: 1, game_day: 3, scheduled_at: "2026-10-29T13:00:00Z" }] };
+  const race = { id: "race1", status: "scheduled", stages_completed: 0, league_division_id: "d1", race_class: "Class2", season_id: ACTIVE_SEASON_ID };
+  const asked = [];
+  const loadSettledRiderIds = async ({ raceId, riderIds, finalOnly }) => { asked.push({ raceId, riderIds, finalOnly }); return new Set(riderIds.filter((id) => id === "closed" || id === "kept")); };
+  const base = { supabase: makeSelectionSupabase(state), race, teamId: "t1", teamDivisionId: "d1", now: TEST_NOW_6959, loadSettledRiderIds };
+  const rejected = await prepareSelectionChange({ ...base, body: { rider_ids: ["kept", "closed"], captain_id: "kept" } });
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.status, 409);
+  assert.equal(rejected.error, "selection_rider_date_settled");
+  assert.deepEqual(rejected.settled_rider_ids, ["closed"]);
+  assert.deepEqual(asked[0], { raceId: "race1", riderIds: ["closed"], finalOnly: true }, "kun de nye ryttere tjekkes, og kun færdige afregninger afviser");
+  const kept = await prepareSelectionChange({ ...base, body: { rider_ids: ["kept", "fresh"], captain_id: "kept" } });
+  assert.notEqual(kept.error, "selection_rider_date_settled");
 });

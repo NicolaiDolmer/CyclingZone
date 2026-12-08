@@ -226,10 +226,11 @@ test("#4851 Score-kolonnen er sorterbar som de oevrige", async ({ page }, testIn
   await login(page);
   await page.goto("/training");
 
-  // Samme SortableTh-kontrakt som alder/form/traethed: aria-sort gaar fra
-  // "none" til en retning ved klik. Et bart <th> var netop fejlen #3706 rettede.
+  // Samme SortableTh-kontrakt som alder/form/traethed: aria-sort kommer
+  // ved klik (før: intet). Et bart <th> var netop fejlen #3706 rettede.
   const header = page.getByRole("columnheader", { name: /^Score/ }).first();
-  await expect(header).toHaveAttribute("aria-sort", "none");
+  // #9065: kun den aktive kolonne har aria-sort (sortable-table-mønstret).
+  await expect(header).not.toHaveAttribute("aria-sort");
   await header.getByRole("button").first().click();
   await expect(header).toHaveAttribute("aria-sort", "descending");
 

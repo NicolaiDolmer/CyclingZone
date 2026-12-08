@@ -49,6 +49,19 @@ export function getCountryName(code, locale) {
   }
 }
 
+// Landekoder sorteret alfabetisk efter det VISTE, lokaliserede navn (fx "Østrig"
+// sidst på dansk, "Austria" tidligt på engelsk). Bruges af alle land-dropdowns,
+// så rækkefølgen aldrig følger en intern tabel (Discord 3/12: scouting-missionens
+// landeliste startede med Andorra). Returnerer en ny liste.
+export function sortCountryCodesByName(codes, locale) {
+  const loc = currentLocale(locale);
+  const collator = new Intl.Collator([loc, "en"], { sensitivity: "base" });
+  return [...(codes ?? [])]
+    .map((code) => ({ code, name: getCountryName(code, loc) }))
+    .sort((a, b) => collator.compare(a.name, b.name))
+    .map((entry) => entry.code);
+}
+
 export function getCountryDisplay(code, locale) {
   const normalizedCode = normalizeCountryCode(code);
   const flag = getFlagEmoji(normalizedCode);

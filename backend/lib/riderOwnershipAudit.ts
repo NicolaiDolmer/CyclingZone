@@ -66,6 +66,9 @@ export const RIDER_OWNERSHIP_REASON = Object.freeze({
   SEASON_TRANSITION: "season_transition",
   ADMIN: "admin",
   STAGE_RACE_DEFERRED_FLUSH: "stage_race_deferred_flush",
+  RETIREMENT: "retirement",
+  // #9117: systemfrigivelse fordi holdet brød reglerne for Financial Fair Play.
+  FAIR_PLAY_SANCTION: "fair_play_sanction",
 });
 
 /**

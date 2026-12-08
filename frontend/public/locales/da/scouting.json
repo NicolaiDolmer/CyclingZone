@@ -14,7 +14,11 @@
     "ratingLabel": "Rating",
     "capacityLabel": "{capacity, plural, one {1 opgave ad gangen} other {# opgaver ad gangen}}",
     "capacityHintLocked": "En 2. samtidig opgave kræver en chefspejder med en overall omkring 80. At bygge Scouting Network alene giver den ikke.",
-    "viewProfile": "Se profil"
+    "viewProfile": "Se profil",
+    "hireLink": "Ansæt en spejder",
+    "eyebrowMany": "Dine spejdere",
+    "scoutLoad": "{active} af {capacity} i gang",
+    "capacityHintPerStaff": "Hver spejder kører sine egne opgaver: 1 ad gangen, eller 2 med en rating på 80 eller mere. Nye opgaver går til din bedste spejder med en ledig plads."
   },
   "queue": {
     "title": "Aktive opgaver",
@@ -30,7 +34,8 @@
     "targetReportCountdown": "Rapport om {minutes, plural, one {1 min} other {# min}}",
     "readyAtTitle": "Rapporten er klar kl. {time} dansk tid",
     "loadingRider": "Indlæser rytter…",
-    "cancel": "Annullér"
+    "cancel": "Annullér",
+    "byScout": "Spejder: {name}"
   },
   "mission": {
     "form": {
@@ -52,8 +57,13 @@
       "scopeLabel": "Omfang",
       "countryLabel": "Land",
       "typeLabel": "Ryttertype",
-      "submit": "Start mission",
-      "costNote": "Spejderen melder tilbage cirka {hours} timer efter afsendelse, og missionen koster {cost, number} i rejseomkostninger fra din kasse. Ingen refusion ved annullering."
+      "submit": "Send spejder",
+      "busy": "Din spejder er optaget. Knappen åbner, når en opgave melder tilbage.",
+      "busyDue": "En rapport er klar. Opdatér siden for at frigøre din spejder.",
+      "busyToday": "Din spejder er optaget. Ledig igen omkring kl. {time} i dag.",
+      "busyTomorrow": "Din spejder er optaget. Ledig igen omkring kl. {time} i morgen.",
+      "busyOn": "Din spejder er optaget. Ledig igen {date} omkring kl. {time}.",
+      "costNote": "Spejderen melder tilbage cirka {hours} timer efter afsendelse, og missionen koster {cost, number} CZ$ i rejseomkostninger fra din kasse. Ingen refusion ved annullering."
     },
     "scope": {
       "u23": "U23-ryttere",
@@ -106,5 +116,99 @@
     "chartLabel": "Skøn {value}",
     "chartCaption": "Registreret rating, derefter kurven mod skønnet",
     "chartLegend": "Kurve mod skønnet"
+  },
+  "tabs": {
+    "label": "Talentspejder-visninger",
+    "jobs": "Opgaver",
+    "reports": "Rapporter ({count})"
+  },
+  "reports": {
+    "title": "Alle spejderrapporter",
+    "emptyTitle": "Send din spejder på en mission",
+    "emptyBody": "Alle ryttere, dine spejdere rapporterer om, lander her, både fra missioner og fra rapporter om enkelte ryttere.",
+    "headers": {
+      "rider": "Rytter",
+      "type": "Type",
+      "age": "Alder",
+      "team": "Hold",
+      "potential": "Potentiale",
+      "scouted": "Scoutet",
+      "source": "Kilde",
+      "date": "Dato"
+    },
+    "levelOf": "{level} af {max}",
+    "sourceMission": "Mission: {criteria}",
+    "sourceSingle": "Enkelt rytter",
+    "filterSource": "Kilde",
+    "filterPool": "Ryttere",
+    "source": {
+      "all": "Alle kilder",
+      "mission": "Missioner",
+      "single": "Enkelte ryttere"
+    },
+    "pool": {
+      "all": "Kontraktfrie og andre hold",
+      "free_agent": "Kontraktfrie",
+      "team": "Andre hold",
+      "own": "Dit hold"
+    },
+    "count": "{count, plural, one {# rytter} other {# ryttere}}",
+    "note": "Ryttere, der er stoppet eller ikke kan ses lige nu, er udeladt.",
+    "emptyAction": "Start en mission",
+    "search": "Søg rytter",
+    "emptyMissionsTitle": "Missioner uden ryttere at vise",
+    "ageValue": "Alder {age}"
+  },
+  "v2": {
+    "startMission": "Start mission",
+    "summary": "{scouts, plural, one {1 spejder} other {# spejdere}} · {running, plural, one {1 opgave i gang} other {# opgaver i gang}}",
+    "summaryQueue": "{queued} venter i kø ({queued} af {max})",
+    "hire": "Ansæt en spejder",
+    "jobs": {
+      "title": "Opgaver",
+      "headers": {
+        "job": "Opgave",
+        "kind": "Slags",
+        "scout": "Spejder",
+        "status": "Status",
+        "cost": "Pris",
+        "action": "Handling"
+      },
+      "kindMission": "Mission",
+      "kindTarget": "Enkelt rytter",
+      "nextFreeScout": "Næste ledige spejder",
+      "waitingFunds": "Venter på penge",
+      "startsAround": "Starter omkring kl. {time} i dag",
+      "startsWhenFree": "Starter, når en spejder er ledig",
+      "reportToday": "Rapport i dag kl. {time}",
+      "reportTomorrow": "Rapport i morgen kl. {time}",
+      "reportOn": "Rapport {date} kl. {time}",
+      "reportIn": "Rapport om {minutes, plural, one {1 min} other {# min}}",
+      "reportDue": "Rapporten er klar",
+      "cancel": "Annullér",
+      "remove": "Fjern",
+      "cost": "{cost, number} CZ$",
+      "empty": "Ingen opgaver endnu. Start en mission for at sende en spejder ud.",
+      "note": "Når en spejder er ledig, tager spejderen den næste opgave, du har råd til. Rejsepengene betales, når opgaven starter. Op til {max} opgaver i køen.",
+      "shortIn": "{minutes, plural, one {1 min} other {# min}}",
+      "shortToday": "I dag {time}",
+      "shortTomorrow": "I morgen {time}",
+      "shortQueued": "Venter",
+      "inQueue": "i kø"
+    },
+    "sheet": {
+      "title": "Start en mission",
+      "busyQueue": "Alle spejdere er optaget. Opgaven starter, når en er ledig, omkring kl. {time}. {cost, number} CZ$, når den starter.",
+      "busyQueueNoTime": "Alle spejdere er optaget. Opgaven starter, når en er ledig. {cost, number} CZ$, når den starter.",
+      "busyNoQueue": "Alle spejdere er optaget. Du kan starte en mission, når en er ledig.",
+      "queueFull": "Køen er fuld ({max} af {max}). Fjern en opgave, eller vent til en starter.",
+      "free": "En spejder er ledig. Missionen starter nu og koster {cost, number} CZ$.",
+      "addToQueue": "Læg i kø",
+      "start": "Start mission",
+      "notNow": "Ikke nu",
+      "close": "Luk",
+      "timing": "Rapporten kommer cirka {hours} timer efter, at missionen starter. Ingen refusion ved annullering."
+    },
+    "subtitle": "Dine spejderes opgaver og alle de rapporter, de har lavet."
   }
 }

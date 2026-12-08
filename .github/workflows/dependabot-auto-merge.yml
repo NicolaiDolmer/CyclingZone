@@ -154,8 +154,110 @@ jobs:
           echo "frontend-smoke is still running after 15 min; leaving PR open for manual follow-up."
           exit 1
 
+      # Plan B (ejer 5/12, #9188): Codex reviewer ikke en PR som Dependabot har aabnet, og
+      # svarer heller ikke paa en `@codex review` fra github-actions[bot] (probe #9186). Saa
+      # AI-review-trinnet timede altid ud. Lockfil-only patch-bumps af development-
+      # afhaengigheder springer derfor AI-reviewet over og merges uden et menneske.
+      # NB: dev-afhaengigheder er ikke harmloese. vite og dets plugins er dev, men former
+      # den bundle spillerne faar; derfor er filteret smalt og fail-closed, og CI +
+      # frontend-smoke koerer stadig fuldt.
+      # skip=true kraever bevis for HVER aendret post i lockfilens "packages":
+      #   - posten fandtes foer (nye pakker = ny kode i kaeden -> AI-review); fjernede
+      #     dev-pakker maa passere,
+      #   - dev: true foer og efter (devOptional/prod -> AI-review),
+      #   - kun version, resolved og integrity maa aendre sig; alle andre noegler
+      #     (dependencies, bin, link, hasInstallScript, ...) er ens foer og efter,
+      #   - resolved er praecis https://registry.npmjs.org/<navn>/-/<basename>-<version>.tgz
+      #     foer og efter, hvor <navn> kommer fra noeglen node_modules/.../<navn>,
+      #   - integrity findes foer og efter,
+      #   - version er ren X.Y.Z (ingen prerelease/build), samme X.Y, og Z stiger reelt
+      #     (ingen nedgradering; samme version med ny resolved/integrity -> AI-review).
+      # Desuden: semver-patch i metadata, kun package-lock.json-filer, alt uden for
+      # "packages" og rodposten uaendret, og HEAD er det commit koerslen blev startet for.
+      # Enhver fejl, ukendt fil eller tvivl giver skip=false (= kraev AI-review).
+      # Det klassificerede HEAD sendes videre, og merge-trinnet merger kun netop det.
+      - name: Classify lockfile-only dev patch (patch only)
+        id: devlock
+        if: steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -uo pipefail
+          HEAD_SHA=""
+          classify() {
+            local base files f tmp verdict
+            HEAD_SHA=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json headRefOid --jq .headRefOid) || return 1
+            [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || return 1
+            if [ "$HEAD_SHA" != "$EVENT_HEAD_SHA" ]; then
+              echo "HEAD moved since this run started ($EVENT_HEAD_SHA -> $HEAD_SHA); AI review required."
+              return 1
+            fi
+            base=$(gh api "repos/${{ github.repository }}/compare/$BASE_REF...$HEAD_SHA" --jq .merge_base_commit.sha) || return 1
+            [[ "$base" =~ ^[0-9a-f]{40}$ ]] || return 1
+            files=$(gh api "repos/${{ github.repository }}/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename') || return 1
+            [ -n "$files" ] || return 1
+            tmp=$(mktemp -d) || return 1
+            while IFS= read -r f; do
+              case "$f" in
+                package-lock.json|*/package-lock.json) ;;
+                *) echo "Not lockfile-only ($f); AI review required."; return 1 ;;
+              esac
+              gh api -H "Accept: application/vnd.github.raw" "repos/${{ github.repository }}/contents/$f?ref=$base" > "$tmp/base.json" || return 1
+              gh api -H "Accept: application/vnd.github.raw" "repos/${{ github.repository }}/contents/$f?ref=$HEAD_SHA" > "$tmp/head.json" || return 1
+              verdict=$(jq -n -r --slurpfile b "$tmp/base.json" --slurpfile h "$tmp/head.json" '
+                def semver: if type == "string" and test("^[0-9]+[.][0-9]+[.][0-9]+$")
+                            then split(".") | map(tonumber) else null end;
+                # Pakkenavn fra noeglen node_modules/.../<navn> (npm-navneregel), ellers null.
+                def pkgname:
+                  if type == "string" and startswith("node_modules/")
+                  then (split("node_modules/") | last)
+                       | if test("^(@[a-z0-9~-][a-z0-9._~-]*/)?[a-z0-9~-][a-z0-9._~-]*$") then . else null end
+                  else null end;
+                def pinned($key; $p):
+                  ($key | pkgname) as $n
+                  | $n != null and ($p.version | type) == "string"
+                    and ($p.integrity | type) == "string" and ($p.integrity | length) > 0
+                    and $p.resolved == "https://registry.npmjs.org/\($n)/-/\($n | split("/") | last)-\($p.version).tgz";
+                def same_rest($b; $h):
+                  ($b | del(.version, .resolved, .integrity)) == ($h | del(.version, .resolved, .integrity));
+                def ok_change($key; $b; $h):
+                  if $b == null then false
+                  elif $h == null then ($b.dev == true)
+                  else ($b.dev == true) and same_rest($b; $h)
+                    and pinned($key; $b) and pinned($key; $h)
+                    and (($b.version | semver) as $bv | ($h.version | semver) as $hv
+                         | $bv != null and $hv != null
+                           and $bv[0] == $hv[0] and $bv[1] == $hv[1] and $hv[2] > $bv[2])
+                  end;
+                ($b[0]) as $BD | ($h[0]) as $HD
+                | ($BD.packages) as $B | ($HD.packages) as $H
+                | if ($B | type) != "object" or ($H | type) != "object" then "no-packages"
+                  elif ($BD | del(.packages)) != ($HD | del(.packages)) then "outside-packages-changed"
+                  else ([($B + $H) | keys[] | select($B[.] != $H[.])]) as $changed
+                  | if ($changed | length) == 0 then "no-change"
+                    elif ([$changed[] | ok_change(.; $B[.]; $H[.])] | all)
+                    then "dev-patch" else "not-dev-patch" end
+                  end') || return 1
+              echo "$f: $verdict"
+              [ "$verdict" = "dev-patch" ] || return 1
+            done <<< "$files"
+            return 0
+          }
+          if classify; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "head=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+            echo "Lockfile-only dev patch bump on $HEAD_SHA: advisory AI review is skipped (plan B, #9188)."
+            gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "ℹ️ **AI-review sprunget over**: kun package-lock.json er ændret, og hver ændret pakke er en eksisterende development-afhængighed fra registry.npmjs.org med et ægte patch-bump og intet nyt install-script (plan B, #9188). Den merges uden et menneske. Required checks og \`frontend-smoke\` gælder stadig, og kun commit \`$HEAD_SHA\` kan merges." || true
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "Not a proven lockfile-only dev patch bump: AI review stays required."
+          fi
+
       - name: Wait for advisory AI review if present (patch/minor)
-        if: steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        if: (steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor') && steps.devlock.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -210,8 +312,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.AUTO_MERGE_PAT }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          # #9188: merge kun det commit der blev klassificeret (dev-lockfil-skip), ellers det
+          # commit denne koersel blev startet for. Et nyt push imellem -> merge afvises.
+          MATCH_SHA: ${{ steps.devlock.outputs.head || github.event.pull_request.head.sha }}
         run: |
-          gh pr merge "$PR_NUMBER" --repo "${{ github.repository }}" --squash --delete-branch --admin
+          set -euo pipefail
+          gh pr merge "$PR_NUMBER" --repo "${{ github.repository }}" --squash --delete-branch --admin --match-head-commit "$MATCH_SHA"
           SHA=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json mergeCommit --jq .mergeCommit.oid)
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "Merged to $SHA"

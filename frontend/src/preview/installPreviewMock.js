@@ -9,7 +9,7 @@ import { parseTable, parseRpc, rpcResponse, wantsObject, restRows, restObject, a
 import { clubMockRoute } from "./clubMock.js";
 import { plannerMockRoute } from "./plannerMock.js";
 import { scoutingMockRoute } from "./scoutingMock.js";
-import { previewEstimate, previewPotentialEstimateEnabled } from "./potentialEstimateMock.ts";
+import { previewEstimate, previewPotentialEstimateEnabled, previewScoutLevels } from "./potentialEstimateMock.ts";
 import { contractsBatchMockRoute } from "./contractsBatchMock.ts"; // #6855
 import { previewLockedSalesPayload } from "./lockedSalesMock.ts"; // #6181
 import { boardMeetingMockRoute } from "./boardMeetingMock.js";
@@ -24,6 +24,7 @@ import { trainingReceiptMock } from "./trainingReceiptMock.ts";
 import { isWorkbenchPreview } from "./planningWorkbenchMock.ts"; // #7535
 import { trainNowPreviewRoute, trainNowSelectionPreview, trainNowBoardPreview, trainNowSeasonPreview } from "../components/training/TrainNowPreviewMock.ts"; // #4847/#6139/#6383
 import { raceStartBoardPreview, raceStartPreviewNotifications } from "./raceStartPreviewMock.ts"; // #6740
+import { lockWarningPreviewActive, lockWarningSchedule, lockWarningStageRoles, lockWarningTeamOrders } from "./lockWarning7866PreviewMock.ts"; // #7866
 import {
   TEST_USER, TEST_TEAM, SEED_ONBOARDING_PROGRESS, SEED_TRAINING, SEED_SCOUT_ESTIMATES,
   SEED_TEAM_ORDERS,
@@ -39,6 +40,9 @@ import { luxuryHelperPreviewActive, withLuxuryHelperSelection, withLuxuryHelperS
 import { film7861Profiles, film7861Results, film7861Timeline } from "./raceFilm7861PreviewMock.ts"; // #7861
 import { longAttackPreviewActive, withLongAttackPreview } from "./longAttack7884PreviewMock.ts"; // #8828
 import { attackStory8045Profiles, attackStory8045Results, attackStory8045Timeline } from "./attackStory8045PreviewMock.ts"; // #8045
+import { withSponsor7928Preview } from "./sponsorBoard7928PreviewMock.ts"; // #7928
+import { adminIntakePreviewRoute } from "./adminIntake9118PreviewMock.ts"; // #9118
+import { withRaceCancelled9205Preview } from "./raceCancelled9205PreviewMock.ts"; // #9205
 
 // [epic #4592 del 3] "Tilmeld dig næste sæson" (#452) — statefuld in-memory
 // toggle, samme princip som klubMock/plannerMock: POST flipper den, GET
@@ -165,6 +169,17 @@ function applyNoActiveSeasonParam() {
   }
 }
 
+
+// #9116: preview-mockens gemte filtre på "kontoen". Ligger i sessionStorage, så
+// de overlever en genindlæsning ligesom en rigtig konto.
+const PREVIEW_SAVED_FILTERS_KEY = "cz_mock_account_saved_filters";
+function readPreviewSavedFilters() {
+  try { return JSON.parse(sessionStorage.getItem(PREVIEW_SAVED_FILTERS_KEY) || "[]"); } catch { return []; }
+}
+function writePreviewSavedFilters(list) {
+  try { sessionStorage.setItem(PREVIEW_SAVED_FILTERS_KEY, JSON.stringify(list)); } catch { /* kun preview */ }
+}
+
 export function installPreviewMock() {
   applyNoActiveSeasonParam();
   const realFetch = window.fetch.bind(window);
@@ -216,6 +231,15 @@ export function installPreviewMock() {
           rows.push({ ...own[0], race_id: `preview-nps-race-${rows.length}` });
         }
         return jsonResponse(rows);
+      }
+
+      // #9118 · ?adminIntake=1: rytterdatabasen som admin med tilbudte akademi-kandidater.
+      {
+        const adminIntake = adminIntakePreviewRoute(method, url);
+        if (adminIntake !== undefined) {
+          const one = wantsObject(accept) && Array.isArray(adminIntake);
+          return jsonResponse(one ? adminIntake[0] ?? null : adminIntake);
+        }
       }
 
       // #4943 · Rolle-opslaget bag admin-fladens rute-guard. Bevidst KUN på
@@ -273,6 +297,10 @@ export function installPreviewMock() {
           return jsonResponse(wantsObject(accept) ? {} : []);
         }
         const table = parseTable(url);
+        // #7866: ?lockWarning=1 lader etape 3 i race-live-1 laase om 28 min.
+        if (table === "race_stage_schedule" && !wantsObject(accept) && lockWarningPreviewActive()) {
+          return jsonResponse(lockWarningSchedule(restRows(table, url), url));
+        }
         if (!wantsObject(accept)) {
           const filmRows = attackStory8045Results(url, restRows(table, url)) ?? attackStory8045Profiles(url, restRows(table, url)) // #8045 (?attackStoryStage=1)
             ?? film7861Results(url, restRows(table, url)) ?? film7861Profiles(url, restRows(table, url)); // #7861
@@ -375,6 +403,10 @@ export function installPreviewMock() {
         let body = null;
         if (method !== "GET" && init && init.body) { try { body = JSON.parse(init.body); } catch { body = null; } }
         const res = scoutingMockRoute(method, u.pathname, body);
+        // #9065: tændt estimat-visning henter niveauet her, som i prod.
+        if (res && method === "GET" && u.pathname.endsWith("/api/scouting/me") && previewPotentialEstimateEnabled()) {
+          return jsonResponse({ ...res.body, levels: { ...previewScoutLevels(SEED_SCOUT_ESTIMATES), ...res.body.levels } }, res.status);
+        }
         if (res) return jsonResponse(res.body, res.status);
       }
 
@@ -443,7 +475,8 @@ export function installPreviewMock() {
         const raceId = decodeURIComponent(teamOrdersMatch[1]);
         const body = SEED_TEAM_ORDERS_BY_RACE[raceId] ?? SEED_TEAM_ORDERS;
         const planned = stagePlanPreviewActive() ? withStagePlanPreview(body) : body; // #7003: ?stagePlan=1
-        return jsonResponse(planned !== body && longAttackPreviewActive() ? withLongAttackPreview(planned, raceId) : planned); // #8828: ?longAttack=1
+        const orders = planned !== body && longAttackPreviewActive() ? withLongAttackPreview(planned, raceId) : planned; // #8828: ?longAttack=1
+        return jsonResponse(lockWarningPreviewActive() ? lockWarningTeamOrders(orders, raceId) : orders); // #7866: ?lockWarning=1
       }
       if (method === "GET" && stagePlanPreviewActive() && /\/api\/races\/race-live-1\/timeline\?stage=2(?:&|$)/.test(url)) {
         return jsonResponse(stagePlanPreviewTimeline()); // #7003
@@ -499,6 +532,45 @@ export function installPreviewMock() {
           next_season_signup_at: new Date().toISOString(),
           next_season_number: ACTIVE_SEASON.number + 1,
         });
+      }
+
+      // #9116 · Gemte filtre på kontoen, i hukommelsen (samme regler som
+      // backenden: Pro til at gemme/flytte, loft 10, unikke navne).
+      if (/\/api\/me\/saved-filters(\/|$)/.test(url)) {
+        let previewSavedFilters = readPreviewSavedFilters();
+        const list = previewSavedFilters;
+        if (method === "GET") return jsonResponse({ available: true, filters: list });
+        if (method === "DELETE") {
+          const id = decodeURIComponent(url.split("/api/me/saved-filters/")[1] || "");
+          const before = list.length;
+          previewSavedFilters = list.filter((f) => f.id !== id);
+          writePreviewSavedFilters(previewSavedFilters);
+          return jsonResponse({ ok: true, deleted: previewSavedFilters.length < before });
+        }
+        if (method === "POST") {
+          if (!mockProEnabled()) return jsonResponse({ error: "Pro required", errorCode: "pro_required" }, 403);
+          const body = JSON.parse(String(init?.body || "{}"));
+          const add = (name, filters, clientId) => {
+            if (clientId && list.some((f) => f.client_id === clientId)) return "already";
+            if (previewSavedFilters.some((f) => f.name.toLowerCase() === name.toLowerCase())) return "duplicate_name";
+            if (previewSavedFilters.length >= 10) return "over_limit";
+            const item = { id: `00000000-0000-4000-8000-${String(Date.now() + previewSavedFilters.length).slice(-12).padStart(12, "0")}`, name, filters, client_id: clientId ?? null, created_at: new Date().toISOString() };
+            previewSavedFilters = [item, ...previewSavedFilters];
+            writePreviewSavedFilters(previewSavedFilters);
+            return item;
+          };
+          if (/\/import$/.test(url)) {
+            const results = (body.items || []).map((it) => {
+              const r = add(String(it.name || "").trim(), it.filters || {}, it.client_id);
+              return { client_id: it.client_id, status: typeof r === "string" ? r : "imported" };
+            });
+            return jsonResponse({ ok: true, results });
+          }
+          const r = add(String(body.name || "").trim(), body.filters || {}, null);
+          if (r === "duplicate_name") return jsonResponse({ errorCode: "saved_filter_duplicate" }, 409);
+          if (r === "over_limit") return jsonResponse({ errorCode: "saved_filters_limit" }, 422);
+          return jsonResponse({ ok: true, item: r }, 201);
+        }
       }
 
       // #4649 · Pro v1.1-ruter. Ny funktionalitet (ingen eksisterende preview/
@@ -613,6 +685,11 @@ export function installPreviewMock() {
         if (luxuryHelperPreviewActive() && /\/api\/races\/[^/]+\/stage-roles$/.test(parsed.pathname)) {
           return jsonResponse(withLuxuryHelperStageRoles(apiResponse(parsed.pathname, parsed.search)));
         }
+        // #7866: ?lockWarning=1 fjerner kaptajnen og etape 3's undtagelser i race-live-1.
+        const stageRoles7866 = lockWarningPreviewActive() ? parsed.pathname.match(/\/api\/races\/([^/]+)\/stage-roles$/) : null;
+        if (stageRoles7866) {
+          return jsonResponse(lockWarningStageRoles(apiResponse(parsed.pathname, parsed.search), decodeURIComponent(stageRoles7866[1])));
+        }
         return jsonResponse(apiResponse(parsed.pathname, parsed.search));
       }
     } catch (err) {
@@ -628,7 +705,10 @@ export function installPreviewMock() {
     const url = typeof input === "string" ? input : (input && input.url) || "";
     const method = ((init && init.method) || (typeof input !== "string" && input && input.method) || "GET").toUpperCase();
     // #7947: ?xp=1 viser evnelinjerne som "x / y XP" (opfundne tal).
-    return withXpLinesPreview(url, method, await withFatigueNowPreview(url, method, await mockFetch(input, init)));
+    // #7928: ?sponsor7928=1 viser bestyrelsens tillæg på sponsorpengene (opfundne tal).
+    // #9205: ?raceCancelled=1 viser et aflyst loeb i kalender, loebsside, ungdomsloeb og indbakke.
+    const base = withSponsor7928Preview(url, method, await withXpLinesPreview(url, method, await withFatigueNowPreview(url, method, await mockFetch(input, init))));
+    return withRaceCancelled9205Preview(url, method, await base, TEST_USER.id);
   };
 
   console.info("[preview-mock] aktiv — seed-data serveres lokalt, prod røres ikke.");

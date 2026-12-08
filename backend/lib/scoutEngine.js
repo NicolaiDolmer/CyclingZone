@@ -59,6 +59,40 @@ export function scoutCapacity(scout = DEFAULT_SCOUT) {
   return overall >= CAPACITY_HIGH_THRESHOLD ? 2 : 1;
 }
 
+// #3854 (ejer 4/12, A2): kapacitet pr. spejder. Hver aktiv spejder har sin egen
+// scoutCapacity; holdets loft er summen. Uden hyret spejder gælder
+// standardspejderen med 1. `scouts` er sorteret stærkeste først (loadScouts).
+export function teamScoutCapacity(scouts) {
+  const list = Array.isArray(scouts) && scouts.length ? scouts : [DEFAULT_SCOUT];
+  return list.reduce((sum, scout) => sum + scoutCapacity(scout), 0);
+}
+
+// Hvor mange aktive opgaver hver spejder kører. Opgaver uden staff_id eller med
+// en spejder, der ikke længere er aktiv, lægges på den stærkeste (fyring
+// annullerer ikke opgaver). Returnerer Map staffId -> antal (standardspejder: null).
+export function activeCountByScout(scouts, active) {
+  const list = Array.isArray(scouts) && scouts.length ? scouts : [DEFAULT_SCOUT];
+  const ids = list.map((scout) => (scout.isDefault ? null : scout.id ?? null));
+  const counts = new Map(ids.map((id) => [id, 0]));
+  for (const row of active ?? []) {
+    const id = row?.staff_id ?? null;
+    const key = counts.has(id) ? id : ids[0];
+    counts.set(key, counts.get(key) + 1);
+  }
+  return counts;
+}
+
+// Den stærkeste spejder med ledig plads, eller null når alle er optaget.
+export function pickScoutForAssignment(scouts, active) {
+  const list = Array.isArray(scouts) && scouts.length ? scouts : [DEFAULT_SCOUT];
+  const counts = activeCountByScout(list, active);
+  for (const scout of list) {
+    const id = scout.isDefault ? null : scout.id ?? null;
+    if ((counts.get(id) ?? 0) < scoutCapacity(scout)) return scout;
+  }
+  return null;
+}
+
 const GULV_FLOOR_OVERALL = 40;
 const GULV_FLOOR_VALUE = 5.0;
 const GULV_CEIL_OVERALL = 99;
@@ -208,8 +242,9 @@ export function missionReadyAt(createdAt, days = SCOUT_JOB_CONFIG.mission.days) 
 //   balance     : holdets nuværende kassebeholdning
 //   cost        : rejseomkostning for den ønskede opgave
 // Returnerer { ok, reason } hvor reason ∈ "capacity" | "insufficient_funds" | null.
-export function canStartAssignment({ activeCount, scout = DEFAULT_SCOUT, balance, cost }) {
-  const capacity = scoutCapacity(scout);
+//   capacity    : (valgfri, #3854) holdets loft; ellers spejderens egen kapacitet
+export function canStartAssignment({ activeCount, scout = DEFAULT_SCOUT, capacity: capacityOverride, balance, cost }) {
+  const capacity = Number.isFinite(capacityOverride) ? capacityOverride : scoutCapacity(scout);
   if ((Number(activeCount) || 0) >= capacity) return { ok: false, reason: "capacity" };
   if ((Number(balance) || 0) < (Number(cost) || 0)) return { ok: false, reason: "insufficient_funds" };
   return { ok: true, reason: null };

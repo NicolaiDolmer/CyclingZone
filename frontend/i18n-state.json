@@ -32385,14 +32385,6 @@
           "srcHash": "aba67020529e352d",
           "status": "reviewed"
         },
-        "offerCard.squadCriticalReceived": {
-          "srcHash": "13bbacecc1f65c59",
-          "status": "reviewed"
-        },
-        "offerCard.squadCriticalSent": {
-          "srcHash": "99db92e18c2b0ea3",
-          "status": "reviewed"
-        },
         "offerCard.offerLabel": {
           "srcHash": "0cf57c63eb976556",
           "status": "reviewed"

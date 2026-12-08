@@ -268,7 +268,7 @@
     "editInProgram": "Ret {weekday} i Program"
   },
   "dayOverride": {
-    "replacedRest": "Dit valg for {weekday} gælder ikke: rytteren hviler (skade eller hviledag i et etapeløb).",
+    "replacedRest": "Dit valg for {weekday} gælder ikke: rytteren er skadet og hviler.",
     "action": "Kun {day}",
     "title": "Kun {day}",
     "description": "Vælg et andet pas for denne dato. Ugeplanen ændres ikke, og dagen efter kører planen igen.",
@@ -343,11 +343,15 @@
     },
     "groups": {
       "follows": "Følger gruppen",
+      "loadErrorTitle": "Grupperne kunne ikke hentes",
       "withoutGroup": "Uden gruppe",
       "emptyTitle": "Lav din første gruppe",
       "emptyBody": "En gruppe deler én ugeplan. Hver rytter kan stadig få sin egen.",
       "offTitle": "Grupper er ikke åbne endnu",
       "offBody": "Planlæg hver rytters uge i Program."
-    }
+    },
+    "lockedPass": "Låst",
+    "takenByRace": "Taget af løb:",
+    "notMadeUp": "Indhentes ikke"
   }
 }

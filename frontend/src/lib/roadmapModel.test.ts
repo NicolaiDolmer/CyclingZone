@@ -4,7 +4,7 @@ import {
   parseTab, partitionItems, isRated, countUnrated, filterUnrated,
   engineCounts, issueAreaCounts, splitChecking, CHECKING_VISIBLE, splitIssues, buildDoneList, latestIssueUpdates,
   groupPlan, planRanks, planStage, normalizeHorizon, issueTimeline,
-  splitRecentDone, patchNotesByIssue, pickPatchNote, searchRoadmap, normalizeSearch,
+  splitRecentDone, patchNotesByIssue, pickPatchNote, searchRoadmap, similarPublicIdeas, normalizeSearch,
   holdsItem, doneLimitFor, roadmapRowId, DONE_PAGE_SIZE, isFoldedHorizon, parseHorizon, horizonRank,
   type RoadmapItem, type RoadmapVote, type KnownIssue,
 } from "./roadmapModel.ts";
@@ -330,4 +330,18 @@ test("horisont-hjælpere (#7895): navne, rækkefølge og fold", () => {
   assert.ok(horizonRank("q4_2027") < horizonRank("y2027"));
   assert.equal(isFoldedHorizon("season_6"), false);
   assert.equal(isFoldedHorizon("q1_2027"), true);
+});
+
+
+test("similar ideas rank shared words and exclude unapproved and internal cards", () => {
+  const rows = [
+    item({ id: "single", title_en: "Training goals" }),
+    item({ id: "both", title_en: "Training calendar notes" }),
+    item({ id: "exact", title_en: "Training calendar reminders" }),
+    item({ id: "private", title_en: "Training calendar reminders", approved: false }),
+    item({ id: "internal", title_en: "Training calendar reminders", category: "growth" }),
+    item({ id: "unrelated", title_en: "Staff contracts" }),
+  ];
+  assert.deepEqual(similarPublicIdeas("Training calendar reminders", rows).map(hit => hit.id), ["exact", "both", "single"]);
+  assert.deepEqual(similarPublicIdeas("", rows), []);
 });

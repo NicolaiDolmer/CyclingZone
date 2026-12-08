@@ -268,7 +268,7 @@
     "editInProgram": "Modifier le {weekday} dans Programme"
   },
   "dayOverride": {
-    "replacedRest": "Ton choix pour {weekday} ne s'applique pas : le coureur se repose (blessure ou jour de repos d'une course à étapes).",
+    "replacedRest": "Ton choix pour {weekday} ne s'applique pas : le coureur est blessé et se repose.",
     "action": "Seulement {day}",
     "title": "Seulement {day}",
     "description": "Choisis une autre séance pour cette date. Le plan de la semaine ne change pas, et le plan reprend le lendemain.",
@@ -347,7 +347,11 @@
       "emptyTitle": "Crée ton premier groupe",
       "emptyBody": "Un groupe partage un plan de semaine. Chaque coureur peut garder le sien.",
       "offTitle": "Les groupes ne sont pas encore ouverts",
-      "offBody": "Planifie la semaine de chaque coureur dans Programme."
-    }
+      "offBody": "Planifie la semaine de chaque coureur dans Programme.",
+      "loadErrorTitle": "Impossible de charger les groupes"
+    },
+    "lockedPass": "Verrouillée",
+    "takenByRace": "Prise par la course :",
+    "notMadeUp": "Non rattrapée"
   }
 }

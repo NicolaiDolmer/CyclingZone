@@ -12,7 +12,6 @@ export function readPublicRows(payload: unknown): Contribution[] {
     !Array.isArray(payload.rows)
   )
     throw new Error("Invalid leaderboard");
-  const seen = new Set<string>();
   return payload.rows.map((row) => {
     if (
       !row ||
@@ -20,12 +19,10 @@ export function readPublicRows(payload: unknown): Contribution[] {
       Object.keys(row).length !== 5 ||
       typeof row.handle !== "string" ||
       !row.handle.trim() ||
-      seen.has(row.handle) ||
       !metrics.every((key) => Number.isSafeInteger(row[key]) && row[key] >= 0)
     ) {
       throw new Error("Invalid public row");
     }
-    seen.add(row.handle);
     return {
       handle: row.handle,
       rated: row.rated,

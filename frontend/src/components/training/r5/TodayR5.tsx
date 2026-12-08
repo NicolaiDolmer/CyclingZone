@@ -35,6 +35,7 @@ import type { DecisionRow } from "../DailyDecision.tsx";
 import { buildAllDecisions } from "../DailyDecisionModel.ts";
 import FatigueRuleSummary from "../FatigueRuleSummary.tsx";
 import { raceSlotsFor, type ForecastResponse } from "../FatigueForecastModel.ts";
+import { ranSlotsFor } from "../settleAfterStage7982/settleAfterStageModel.ts"; // #9157
 import { TIRED_FATIGUE_FROM } from "../trainingOverview.ts";
 import { hasOwnProgram } from "../todayRowModel.ts";
 import { daysOverLimit } from "../TrainingTeamTableBModel.ts";
@@ -54,7 +55,7 @@ import {
   AGE_FILTERS, ALL_SESSIONS_STORAGE_KEY, EFFORTS, NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE, PENDING,
   bulkPlan, bulkPlanLevels, dayEffort, dayFields, dayLoad, effortOf, effortOfIntensity, fieldEfforts, filtersActive, levelForDayEntry, matchesFilters,
   matchesOverview, nextSort, overviewCounts, planEffort, readStoredFlag, settledDayFields, settledFieldEfforts, showsInjuryRisk,
-  sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
+  canSetTrainingToday, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
   writeForEffort, writeForLevel, writeForTraining, writeForTrainingAtLevel, writeStoredFlag, yourDay,
   STATUS_TONE, assistantVerdict, statusWordKey,
   type AssistantVerdict, type Effort, type EffortLevel, type Field, type Filters, type OverviewKey, type R5Row, type SettledActivity, type SettledRow, type Sort,
@@ -286,11 +287,23 @@ function ProgramButton({ row, r5, wrap = false }: { row: Row; r5: TodayR5Props; 
   );
 }
 
-function RaceCell({ row, compact = false }: { row: Row; compact?: boolean }) {
+function RaceCell({ row, compact = false, stacked = false }: { row: Row; compact?: boolean; stacked?: boolean }) {
   const { t } = useTranslation("training");
   const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
+  // #9157: i den smalle Dagens belastning-kolonne (rytteren traener ogsaa) staar loebets navn under ordet.
+  if (stacked) {
+    return (
+      <span className="flex min-w-0 flex-col text-xs text-cz-1" data-testid="r5-race-cell">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold">
+          <LockIcon size={12} aria-hidden="true" className="shrink-0 text-cz-3" />
+          {tR5("race")}
+        </span>
+        {row.raceName && <span className="mt-0.5 line-clamp-2 text-2xs leading-tight text-cz-2">{row.raceName}</span>}
+      </span>
+    );
+  }
   return (
-    <span className={`inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs text-cz-1 ${compact ? "font-semibold" : ""}`}>
+    <span className={`inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs text-cz-1 ${compact ? "font-semibold" : ""}`} data-testid="r5-race-cell">
       <LockIcon size={12} aria-hidden="true" className="shrink-0 text-cz-3" />
       <span className="whitespace-nowrap font-semibold">{tR5("race")}</span>
       {!compact && row.raceName && <span className="min-w-0 truncate text-cz-2">· {row.raceName}</span>}
@@ -507,7 +520,7 @@ function RowMenu({ row, r5, open, onToggleDetails, phone = false }: { row: Row; 
           {row.program.kind === "none" ? tR5("program.backToTeam") : tR5("yourDay.backToProgram")}
         </MenuItem>
       )}
-      {!locked && !row.racing && <MenuItem onClick={() => r5.onPickSession(row.id)}>{tR5("program.changeToday")}</MenuItem>}
+      {!locked && canSetTrainingToday(row) && <MenuItem onClick={() => r5.onPickSession(row.id)}>{tR5("program.changeToday")}</MenuItem>}
       <MenuItem active={open} onClick={onToggleDetails}>{tR5("row.details")}</MenuItem>
     </Dropdown>
   );
@@ -709,6 +722,10 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
     });
     // Codex P2 paa #8511: et allerede koert felt viser kvitteringen, ikke den redigerbare plan.
     const fields = settledDayFields(planned, r5.settledToday?.[id], settledSession, r5.settledGameDays);
+    // #9157: en loebsrytters frie felter kendes kun, naar prognosen har vist hans loebsfelter;
+    // felter med kvittering (#7982) er koert og kan ikke aendres.
+    const raceFieldsKnown = hasForecastFields;
+    const ranSlots = ranSlotsFor(r5.forecast, id);
     const programKey = r5.programAssigned?.[id] ?? null;
     const groupName = groupNames.get(id) ?? null;
     const program = programKey
@@ -755,6 +772,8 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
       program,
       groupId: groupIdByRider.get(id) ?? null,
       fields,
+      raceFieldsKnown,
+      ranSlots,
       pendingNonStarterSessions: riderForecast?.pendingNonStarterSessions,
       ownDay: !!plan?.focus,
       hasOwn: own.any,
@@ -929,7 +948,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
     <span className="ms-auto inline-flex items-center gap-2">
       <span className="text-cz-2">{t("today.setForGroup")}</span>
       <EffortControl levelsOn={levelsOn} scope={`${t("today.setForGroup")} ${g.label}`} value={null}
-        onPick={(v) => { void applyEffort(v, g.rows.filter((r) => !r.racing).map((r) => r.id)); }}
+        onPick={(v) => { void applyEffort(v, g.rows.filter(canSetTrainingToday).map((r) => r.id)); }}
         disabled={r5.bulkApplying} testId="r5-group-effort" />
     </span>
   );
@@ -1007,11 +1026,12 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                     <td className={CELL}><ProgramButton row={row} r5={r5} wrap /></td>
                     <td className={CELL}><FormPlate value={row.form} /></td>
                     <td className={CELL}><FatiguePlate value={row.fatigue} /></td>
-                    <td className={`${CELL} [&>span]:whitespace-normal [&>span]:leading-tight`}>{row.racing ? <RaceCell row={row} compact /> : <DayLoadCell load={load} label={(l) => tR5(`load.${l}`)} />}</td>
+                    <td className={`${CELL} [&>span]:whitespace-normal [&>span]:leading-tight`}>{row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <DayLoadCell load={load} label={(l) => tR5(`load.${l}`)} />}</td>
                     <td className={CELL}><StatusCell row={row} /></td>
-                    {row.racing || locked ? (
+                    {/* #9157: kun en rytter med loeb paa ALLE dagens loebsdage mister vaelgeren; loeb paa een loebsdag laaser kun det felt. */}
+                    {!canSetTrainingToday(row) || locked ? (
                       <td colSpan={2} className={`relative ${CELL}`}>
-                        {row.racing ? <RaceCell row={row} /> : <TrainedMark row={row} />}
+                        {!canSetTrainingToday(row) ? <RaceCell row={row} /> : <TrainedMark row={row} />}
                       </td>
                     ) : (
                       <>
@@ -1090,7 +1110,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                 {!locked && (
                   <div className="basis-full">
                     <EffortControl levelsOn={levelsOn} scope={`${t("today.setForGroup")} ${g.label}`} value={null}
-                      onPick={(v) => { void applyEffort(v, g.rows.filter((r) => !r.racing).map((r) => r.id)); }}
+                      onPick={(v) => { void applyEffort(v, g.rows.filter(canSetTrainingToday).map((r) => r.id)); }}
                       disabled={r5.bulkApplying} full testId="r5-group-effort" />
                   </div>
                 )}
@@ -1122,7 +1142,8 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                       <div><dt className={LABEL}>{tR5("col.fatigueNow")}</dt><dd className="mt-0.5"><FatiguePlate value={row.fatigue} /></dd></div>
                       <div><dt className={LABEL}>{tR5("col.dayLoad")}</dt>
                         <dd className="mt-0.5 [&>span]:whitespace-normal [&>span]:text-2xs [&>span]:leading-tight">
-                          {row.racing ? <RaceCell row={row} compact /> : <DayLoadCell load={dayLoad(row.fields, row.efforts)} label={(l) => tR5(`load.${l}`)} />}
+                          {/* #9157: med vaelgeren i kortet staar loebets navn her (ellers kun i detaljerne) */}
+                          {row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <DayLoadCell load={dayLoad(row.fields, row.efforts)} label={(l) => tR5(`load.${l}`)} />}
                         </dd>
                       </div>
                       {row.status.length > 0 && (
@@ -1130,7 +1151,8 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                       )}
                     </dl>
                   </div>
-                  {!row.racing && !pickMode && (
+                  {/* #9157: loeb paa een loebsdag laaser kun det felt, ikke de andre fire */}
+                  {canSetTrainingToday(row) && !pickMode && (
                     <div className="flex flex-col gap-1.5 px-3 pb-2" data-testid="r5-onetap">
                       {locked ? <TrainedMark row={row} /> : (
                         <div className="grid gap-1.5 @[34rem]:grid-cols-[minmax(0,1fr)_auto]" data-tour={tourAnchor()}>

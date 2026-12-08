@@ -34,10 +34,11 @@ test("PATCH /auctions/:id/proxy bruger getAuctionBidRoomBlock (samme delte helpe
     /getAuctionBidSquadBlock\(\{/,
     "proxy-route må ikke længere kalde den senior-only getAuctionBidSquadBlock direkte"
   );
-  assert.match(block, /isYouth:\s*auction\.is_youth/);
-  // #5568: loftet er rytterens MÅL-trup (youthAuctionAcademyRoom), ikke det
-  // flade ACADEMY.SLOTS — samme helper som bud-routen.
-  assert.match(block, /youthAuctionAcademyRoom\(req\.team\.id,\s*auction\.rider_id\)/);
+  // #9158: ungdomsauktion ELLER ung markedsrytter med ungdomstrup.
+  assert.match(block, /isYouth:\s*Boolean\(auction\.is_youth \|\| proxyAcademyRoom\)/);
+  // #5568/#9158: loftet er rytterens MÅL-trup via den delte auctionYouthRoom
+  // (youthAuctionAcademyRoom / marketYouthAuctionRoom), ikke ACADEMY.SLOTS.
+  assert.match(block, /auctionYouthRoom\(auction,\s*req\.team\.id\)/);
   assert.match(block, /academySlots:\s*proxyAcademyRoom\?\.max/);
   assert.doesNotMatch(block, /ACADEMY\.SLOTS/);
   assert.match(block, /errorCode:\s*"no_eligible_room_bid"/);
@@ -45,7 +46,7 @@ test("PATCH /auctions/:id/proxy bruger getAuctionBidRoomBlock (samme delte helpe
 
 test("#5568: POST /auctions/:id/bid tæller akademi-grenen pr. mål-trup, ikke mod ACADEMY.SLOTS", () => {
   const block = routeBlock('router.post("/auctions/:id/bid"');
-  assert.match(block, /youthAuctionAcademyRoom\(req\.team\.id,\s*auction\.rider_id\)/);
+  assert.match(block, /auctionYouthRoom\(auction,\s*req\.team\.id\)/);
   assert.match(block, /academySlots:\s*academyRoom\?\.max/);
   assert.doesNotMatch(block, /ACADEMY\.SLOTS/);
 });

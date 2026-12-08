@@ -255,8 +255,9 @@ test("loadNamedCheckValues() parser rider_ownership_events' 'IS NULL OR ... IN (
   // parseren ikke klarer den, ville tabellen se ud som om den slet ikke har et CHECK.
   const reason = loadNamedCheckValues("rider_ownership_events_reason_check");
   assert.ok(reason.source, "fandt ingen rider_ownership_events_reason_check-definition");
-  // #6504: +retirement (DB-triggeren for udgang fra et hold).
-  assert.equal(reason.values.size, 11, `forventede 11 reason-værdier, fandt ${reason.values.size}`);
+  // #6504: +retirement (DB-triggeren for udgang fra et hold). #9117: +fair_play_sanction.
+  assert.equal(reason.values.size, 12, `forventede 12 reason-værdier, fandt ${reason.values.size}`);
+  assert.ok(reason.values.has("fair_play_sanction"));
   assert.ok(reason.values.has("stage_race_deferred_flush"));
   assert.ok(reason.values.has("retirement"));
 
@@ -481,6 +482,7 @@ test("negativ kontrol: collectAuditEnumDrift() flager en fiktiv audit-enum-værd
 
 test("extractConstantValues() slår konstant-filen op ud fra navnet (RIDER_OWNERSHIP_REASON)", () => {
   const reasons = extractConstantValues("RIDER_OWNERSHIP_REASON");
-  assert.equal(reasons.size, 10, `forventede 10 RIDER_OWNERSHIP_REASON-værdier, fandt ${reasons.size}`);
+  // #9117: +RETIREMENT og +FAIR_PLAY_SANCTION (konstanter for trigger-årsagerne).
+  assert.equal(reasons.size, 12, `forventede 12 RIDER_OWNERSHIP_REASON-værdier, fandt ${reasons.size}`);
   assert.equal(reasons.get("auction_win"), "AUCTION_WIN");
 });

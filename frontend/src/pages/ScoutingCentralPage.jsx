@@ -21,27 +21,64 @@
 // sub-brand") er normaliseret til kanonisk SectionHeader. #8069 T08 (ejer 16/11):
 // sidens egne Bebas-sidehoved og Bebas-korttitler er afløst af PageHeader og
 // kortets 15/600-titel (P4).
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams, Link } from "react-router";
 import {
   EmptyState, ErrorState, PageLoader, PageHeader, Button, Select,
-  Section, SectionStack, SectionHeader, ChevronRightIcon,
+  Section, SectionStack, SectionHeader, ChevronRightIcon, Tabs, TabList, Tab,
 } from "../components/ui";
 import RiderLink from "../components/RiderLink";
+import ScoutReportsTable from "../components/ScoutReportsTable";
+import TargetPoolCard from "../components/scouting/TargetPoolCard";
+import ScoutJobsTable from "../components/scouting/ScoutJobsTable";
+import MissionSheet from "../components/scouting/MissionSheet";
+import ScoutsOverview from "../components/scouting/ScoutsOverview";
+import { useScoutingV2Flag } from "../lib/useScoutingV2Flag";
+import { buildScoutReportRows } from "../lib/scoutReportRows";
+import { useScouting } from "../lib/useScouting";
+import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear";
 import { useScoutingCentral } from "../lib/useScoutingCentral";
 import { useRiderNames } from "../lib/useRiderNames";
 import { daysUntil, missionCriteriaLabel } from "../lib/scoutingCentralDisplay";
 import { useScoutCountdown, scoutReadyClock, missionReadyLabel } from "../lib/scoutCountdown";
-import { getCountryName } from "../lib/countryUtils";
+import { getCountryName, sortCountryCodesByName } from "../lib/countryUtils";
 import { ISO2_TO_IOC } from "../lib/countryCodes";
 import { RIDER_TYPE_KEYS } from "../lib/riderTypeKeys";
 import { formatDate } from "../lib/intl";
 
 const COUNTRY_CODES = Object.keys(ISO2_TO_IOC);
 
-function ScoutCard({ scout, capacity, t }) {
+function ScoutCard({ scout, scouts, perStaff, capacity, t }) {
   const isDefault = scout?.isDefault !== false;
+  // #3854: med kapacitet pr. spejder vises hver hyret spejder med sit eget loft.
+  const hired = perStaff ? (scouts ?? []).filter((s) => s.isDefault === false) : [];
+  if (hired.length > 0) {
+    return (
+      <Section>
+        <SectionHeader title={t(hired.length > 1 ? "scoutCard.eyebrowMany" : "scoutCard.eyebrow")} />
+        <ul className="list-none p-0 m-0 space-y-2">
+          {hired.map((s) => (
+            <li key={s.id} className="flex items-baseline justify-between gap-3 border-t border-cz-border pt-2 first:border-0 first:pt-0">
+              <div className="min-w-0">
+                <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0 truncate">{s.name}</h3>
+                <p className="text-cz-2 text-[12.5px] mt-1 mb-0">
+                  {t("scoutCard.ratingLabel")}: <span className="font-mono text-cz-1">{s.overall}</span>
+                </p>
+              </div>
+              <span className="text-cz-2 text-2xs tabular-nums whitespace-nowrap">
+                {t("scoutCard.scoutLoad", { active: s.activeCount ?? 0, capacity: s.capacity ?? 1 })}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-cz-3 text-2xs mt-3 pt-2.5 border-t border-cz-border mb-0">
+          {t("scoutCard.capacityLabel", { capacity })}
+        </p>
+        <p className="text-cz-3 text-3xs mt-1 mb-0">{t("scoutCard.capacityHintPerStaff")}</p>
+      </Section>
+    );
+  }
   return (
     <Section>
       <SectionHeader title={t("scoutCard.eyebrow")} />
@@ -53,6 +90,14 @@ function ScoutCard({ scout, capacity, t }) {
           <p className="text-cz-2 text-[12.5px] leading-[1.55] mt-2 mb-0 max-w-prose">
             {t("scoutCard.defaultBody", { overall: scout?.overall ?? 40 })}
           </p>
+          {/* #9119 fund 5: vejen fra standardspejderen til ansættelse. Åbner
+              ansættelsesdialogen i Klub direkte (KlubPage ?staff=scouting). */}
+          <Link
+            to="/klub?staff=scouting"
+            className="inline-block text-[12.5px] text-cz-accent-t underline underline-offset-2 mt-2"
+          >
+            {t("scoutCard.hireLink")}
+          </Link>
         </>
       ) : (
         <>
@@ -79,7 +124,7 @@ function ScoutCard({ scout, capacity, t }) {
 // Én række i opgavekøen. Egen komponent fordi målrettede opgaver nu tæller ned
 // (#3548) og useScoutCountdown derfor skal kaldes pr. række — en hook kan ikke
 // kaldes inde i en .map()-callback.
-function ActiveJobRow({ assignment: a, riderNames, onCancel, cancellingId, jobConfig, t, tTypes }) {
+function ActiveJobRow({ assignment: a, riderNames, scoutName, onCancel, cancellingId, jobConfig, t, tTypes }) {
   // #3548/#3997: serveren leverer ready_at på BÅDE målrettede opgaver
   // (created_at + etaMinutes) og missioner (created_at + mission.days×24t) —
   // FØR modnede missioner via den dags-granulære ready_on-kolonne + den
@@ -148,6 +193,10 @@ function ActiveJobRow({ assignment: a, riderNames, onCancel, cancellingId, jobCo
         >
           {reportLabel}
         </p>
+        {/* #3854 (#9119 fund 10): hvilken spejder kører opgaven. */}
+        {scoutName && (
+          <p className="text-cz-3 text-2xs m-0 mt-0.5">{t("queue.byScout", { name: scoutName })}</p>
+        )}
       </div>
       <Button
         variant="ghost" size="sm"
@@ -160,7 +209,7 @@ function ActiveJobRow({ assignment: a, riderNames, onCancel, cancellingId, jobCo
   );
 }
 
-function ActiveQueue({ active, riderNames, onCancel, cancellingId, jobConfig, t, tTypes }) {
+function ActiveQueue({ active, riderNames, scoutNameFor, onCancel, cancellingId, jobConfig, t, tTypes }) {
   if (active.length === 0) {
     return (
       <Section>
@@ -178,6 +227,7 @@ function ActiveQueue({ active, riderNames, onCancel, cancellingId, jobConfig, t,
             key={a.id}
             assignment={a}
             riderNames={riderNames}
+            scoutName={scoutNameFor ? scoutNameFor(a) : null}
             onCancel={onCancel}
             cancellingId={cancellingId}
             jobConfig={jobConfig}
@@ -190,41 +240,14 @@ function ActiveQueue({ active, riderNames, onCancel, cancellingId, jobConfig, t,
   );
 }
 
-// #2644 del 2 (ejer-godkendt mockup, 18/7): targeting-valg-kort — radio-adfærd,
-// ét valgt ad gangen. Native radio (sr-only) under en styled <label> for a11y/
-// keyboard uden at give afkald på card-visuallet.
-function TargetPoolCard({ id, name, title, subtitle, recommended, selected, onSelect, t }) {
-  return (
-    <label
-      htmlFor={id}
-      className={`flex-1 min-w-[190px] cursor-pointer rounded-cz border-2 px-3 py-2.5 transition-colors ${
-        selected ? "border-cz-1 bg-cz-subtle" : "border-cz-border bg-cz-card hover:border-cz-3"
-      }`}
-    >
-      <input
-        type="radio" id={id} name={name} className="sr-only"
-        checked={selected} onChange={onSelect}
-      />
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-semibold leading-tight text-cz-1">
-          {title}
-        </span>
-        {recommended && (
-          <span
-            className="text-3xs font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-cz-pill shrink-0 bg-cz-accent text-cz-on-accent"
-          >
-            {t("mission.form.recommended")}
-          </span>
-        )}
-      </div>
-      <p className="text-cz-3 text-2xs mt-1.5 mb-0 leading-snug">{subtitle}</p>
-    </label>
-  );
-}
-
-function MissionForm({ onSubmit, busy, jobConfig, t, tTypes }) {
+function MissionForm({ onSubmit, busy, jobConfig, atCapacity, freeAt, t, tTypes }) {
+  const { i18n } = useTranslation();
+  const countryLocale = i18n.language;
+  // Discord 3/12: landene stod i den interne tabels rækkefølge (Andorra først).
+  // Nu alfabetisk efter det viste navn på spillerens sprog.
+  const countryCodes = useMemo(() => sortCountryCodesByName(COUNTRY_CODES, countryLocale), [countryLocale]);
   const [scope, setScope] = useState("u23");
-  const [country, setCountry] = useState(COUNTRY_CODES[0] ?? "dk");
+  const [country, setCountry] = useState(() => countryCodes[0] ?? "dk");
   // #3657: ryttertype-targeting — genbruger riders.primary_type (samme
   // klassificering som RiderFilters/RiderScoutingTab), ingen nyt datafelt.
   const [riderType, setRiderType] = useState(RIDER_TYPE_KEYS[0]);
@@ -259,7 +282,7 @@ function MissionForm({ onSubmit, busy, jobConfig, t, tTypes }) {
         className="flex gap-2.5 flex-wrap mb-1"
       >
         <TargetPoolCard
-          id="target-pool-free-agents" name="targetPool" t={t}
+          id="target-pool-free-agents" name="targetPool" recommendedLabel={t("mission.form.recommended")}
           title={t("mission.form.pool.freeAgents.title")}
           subtitle={t("mission.form.pool.freeAgents.subtitle")}
           recommended
@@ -267,7 +290,7 @@ function MissionForm({ onSubmit, busy, jobConfig, t, tTypes }) {
           onSelect={() => setTargetPool("free_agents")}
         />
         <TargetPoolCard
-          id="target-pool-other-teams" name="targetPool" t={t}
+          id="target-pool-other-teams" name="targetPool"
           title={t("mission.form.pool.otherTeams.title")}
           subtitle={t("mission.form.pool.otherTeams.subtitle")}
           selected={targetPool === "other_teams"}
@@ -289,8 +312,8 @@ function MissionForm({ onSubmit, busy, jobConfig, t, tTypes }) {
           <div>
             <label className="block text-cz-3 text-3xs uppercase tracking-wider mb-1">{t("mission.form.countryLabel")}</label>
             <Select value={country} onChange={(e) => setCountry(e.target.value)}>
-              {COUNTRY_CODES.map((code) => (
-                <option key={code} value={code}>{getCountryName(code)}</option>
+              {countryCodes.map((code) => (
+                <option key={code} value={code}>{getCountryName(code, countryLocale)}</option>
               ))}
             </Select>
           </div>
@@ -305,10 +328,17 @@ function MissionForm({ onSubmit, busy, jobConfig, t, tTypes }) {
             </Select>
           </div>
         )}
-        <Button type="submit" variant="primary" size="sm" loading={busy}>
+        <Button type="submit" variant="primary" size="sm" loading={busy} disabled={atCapacity}>
           {t("mission.form.submit")}
         </Button>
       </form>
+      {/* #9119 fund 4: før kunne spilleren klikke og først bagefter få
+          kapacitets-fejlen. Nu er knappen grå, og teksten siger hvornår. */}
+      {atCapacity && (
+        <p className="text-cz-2 text-2xs mt-2 mb-0 tabular-nums" role="status">
+          {busyLabel(freeAt, t)}
+        </p>
+      )}
       {/* Varighed/pris fra jobConfig (SSOT: backend scoutEngine.SCOUT_JOB_CONFIG); fallbacks dækker kun før første fetch. */}
       <p className="text-cz-3 text-3xs mt-2.5 mb-0">
         {/* #3652: fallback rettet 14→1 (var stale siden #2458's 14→2-rebalance i
@@ -326,6 +356,47 @@ function MissionForm({ onSubmit, busy, jobConfig, t, tTypes }) {
   );
 }
 
+// #3854: spejderens navn på en aktiv opgave. Opgaver uden kendt spejder (fra før
+// kapacitet pr. spejder, eller en fyret spejder) ligger hos den stærkeste, som
+// serveren også regner dem.
+/** @param {Array<{ id?: string, name?: string, isDefault?: boolean }> | null | undefined} scouts */
+function scoutNameResolver(scouts, t) {
+  const list = scouts ?? [];
+  const byId = new Map(list.filter((s) => s.isDefault === false).map((s) => [s.id, s.name]));
+  const fallback = list[0]?.isDefault === false ? list[0].name : t("scoutCard.defaultTitle");
+  /** @param {{ staff_id?: string | null }} a */
+  return (a) => byId.get(a?.staff_id ?? "") ?? fallback;
+}
+
+// Hvornår er spejderen ledig igen? Tidligste ready_at blandt de aktive opgaver,
+// vist som "i dag/i morgen kl." (samme dagslogik som missionReadyLabel).
+/** @param {Array<{ ready_at?: string | null }> | null | undefined} active @returns {string | null} */
+function earliestActiveReadyAt(active) {
+  let bestMs = Infinity;
+  for (const a of active ?? []) {
+    const ms = a?.ready_at ? Date.parse(a.ready_at) : NaN;
+    if (Number.isFinite(ms) && ms < bestMs) bestMs = ms;
+  }
+  return Number.isFinite(bestMs) ? new Date(bestMs).toISOString() : null;
+}
+
+function busyLabel(freeAt, t) {
+  const label = missionReadyLabel(freeAt);
+  if (!label) return t("mission.form.busy");
+  if (label.state === "due") return t("mission.form.busyDue");
+  if (label.state === "today") return t("mission.form.busyToday", { time: label.time });
+  if (label.state === "tomorrow") return t("mission.form.busyTomorrow", { time: label.time });
+  return t("mission.form.busyOn", { date: formatDate(label.date), time: label.time });
+}
+
+// #9119 (ejer 6/12): "Der mangler faner", "en tabel med alle
+// talentspejderrapporterne" og "Missioner og rapporter af enkelte ryttere skal
+// ende i samme visning". Opgaver-fanen har spejdere, kø og ny mission;
+// Rapporter-fanen har ÉN tabel (ScoutReportsTable) i stedet for de to gamle
+// lister (missions-shortlists som flydende tekst + holdets enkelt-rapporter).
+// URL'en er fane-tilstanden (/scouting?tab=reports), samme mønster som KlubPage.
+// #9119: siden UDEN kontakten scouting_v2_9119 er uaendret fra foer (ejer 7/12:
+// "bag den slukkede kontakt"). ShortlistFeed og TeamScoutHistory bruges kun der.
 function ShortlistFeed({ completed, riderNames, t, tTypes }) {
   // #6551: en fuldført mission med tom liste skjules ikke længere. Enten fandt
   // spejderen ingen (hiddenCount 0), eller også er alle fund skjult siden
@@ -420,7 +491,9 @@ function ShortlistFeed({ completed, riderNames, t, tTypes }) {
 // forespørgsel med 50-loft, afkoblet fra mission-completions — samme mønster
 // pr.-scout-historikken (#3203) allerede bruger.
 function TeamScoutHistory({ teamHistory, riderNames, t }) {
-  const investigations = teamHistory;
+  // #9119: backenden sender nu op til 200 (Rapporter-tabellen); siden uden
+  // kontakten viser fortsat de 50 nyeste som foer.
+  const investigations = teamHistory.slice(0, 50);
   if (investigations.length === 0) {
     return (
       <Section>
@@ -457,6 +530,8 @@ function TeamScoutHistory({ teamHistory, riderNames, t }) {
   );
 }
 
+const VALID_TABS = ["jobs", "reports"];
+
 export default function ScoutingCentralPage() {
   const { t } = useTranslation("scouting");
   // #3657: ryttertype-navne (samme namespace som RiderFilters/RiderScoutingTab)
@@ -465,17 +540,46 @@ export default function ScoutingCentralPage() {
   const navigate = useNavigate();
   const central = useScoutingCentral();
   const [cancellingId, setCancellingId] = useState(null);
+  // #9119 v2 bag kontakten scouting_v2_9119 (slukket = siden som foer).
+  const v2 = useScoutingV2Flag();
+  const [sheetOpen, setSheetOpen] = useState(false);
 
-  const targetRiderIds = central.active.filter((a) => a.kind === "target").map((a) => a.rider_id);
-  const shortlistRiderIds = central.completed
-    .filter((c) => c.kind === "mission")
-    .flatMap((c) => c.result?.shortlist ?? []);
-  // #2721: team-historikkens rytter-id'er skal med i samme batch-navneopslag.
-  // Kilde er `teamHistory` (egen target-only forespørgsel), ikke `completed`.
-  const historyRiderIds = (central.teamHistory ?? [])
-    .map((c) => c.rider_id)
-    .filter(Boolean);
-  const riderNames = useRiderNames([...new Set([...targetRiderIds, ...shortlistRiderIds, ...historyRiderIds])]);
+  const scouting = useScouting();
+  const seasonYear = useActiveSeasonYear();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const tab = VALID_TABS.includes(tabParam ?? "") ? tabParam : "jobs";
+  const changeTab = useCallback((next) => {
+    setSearchParams((prev) => {
+      const params = new URLSearchParams(prev);
+      if (next === "jobs") params.delete("tab");
+      else params.set("tab", next);
+      return params;
+    }, { replace: true });
+  }, [setSearchParams]);
+
+  // Navne skal kun slås op for aktive enkelt-rytter-opgaver; Rapporter-tabellen
+  // henter selv sine ryttere.
+  const targetRiderIds = [...central.active, ...(central.queue ?? [])].filter((a) => a.kind === "target" && a.rider_id).map((a) => a.rider_id);
+  // Uden kontakten viser siden som foer missionernes fund og holdets historik ved navn.
+  const legacyRiderIds = v2 ? [] : [
+    ...central.completed.filter((c) => c.kind === "mission").flatMap((c) => c.result?.shortlist ?? []),
+    ...(central.teamHistory ?? []).map((c) => c.rider_id).filter(Boolean),
+  ];
+  const riderNames = useRiderNames([...new Set([...targetRiderIds, ...legacyRiderIds])]);
+  const serverReportCount = useMemo(
+    () => buildScoutReportRows({ completed: central.completed, teamHistory: central.teamHistory }).length,
+    [central.completed, central.teamHistory],
+  );
+  // Tabellen melder det synlige antal (uden ryttere, der er stoppet siden), så
+  // fanens tal altid er det samme som tabellens.
+  const [visibleReportCount, setVisibleReportCount] = useState(/** @type {number | null} */ (null));
+  const reportCount = visibleReportCount ?? serverReportCount;
+  const missionLabel = useCallback((criteria) => missionCriteriaLabel(criteria, {
+    translateScope: (s) => t(`mission.scope.${s}`),
+    translateCountry: (code) => getCountryName(code),
+    translateType: (key) => tTypes(`types.${key}`),
+  }), [t, tTypes]);
 
   const handleCancel = useCallback(async (id) => {
     setCancellingId(id);
@@ -510,6 +614,90 @@ export default function ScoutingCentralPage() {
     );
   }
 
+  const atCapacity = central.perStaff && central.scouts?.length
+    ? central.scouts.every((s) => (s.activeCount ?? 0) >= (s.capacity ?? 1))
+    : central.active.length >= (central.capacity ?? 1);
+
+  if (v2) {
+    const queued = central.queue?.length ?? 0;
+    const jobCfg = /** @type {{ missionCost?: number, missionDays?: number } | null | undefined} */ (central.jobConfig);
+    // T2 (op til 1600 px): fanerne har tabeller (PAGE_TEMPLATES regel 2, ejer 12/11, #8070).
+    return (
+      <div className="max-w-[1600px] mx-auto">
+        <PageHeader
+          title={t("page.title")}
+          subtitle={t("v2.subtitle")}
+          actions={(
+            <Button variant="primary" size="sm" onClick={() => setSheetOpen(true)}>{t("v2.startMission")}</Button>
+          )}
+        />
+        <Tabs value={tab} onChange={changeTab} className="mb-3">
+          <TabList label={t("tabs.label")} accent>
+            <Tab value="jobs">{t("tabs.jobs")}</Tab>
+            <Tab value="reports">{t("tabs.reports", { count: reportCount })}</Tab>
+          </TabList>
+        </Tabs>
+        {/* Tabellen er altid monteret (skjult på Jobs), så fanens tal er det synlige antal fra start. */}
+        <div hidden={tab !== "reports"}>
+          <ScoutReportsTable
+            completed={central.completed}
+            teamHistory={central.teamHistory ?? []}
+            scouting={scouting}
+            seasonYear={seasonYear}
+            missionLabel={missionLabel}
+            onVisibleCount={setVisibleReportCount}
+            onGoToJobs={() => setSheetOpen(true)}
+            framedFilters
+          />
+        </div>
+        {tab !== "reports" && (
+          <div>
+            <ScoutsOverview
+              scout={central.scout}
+              scouts={central.scouts}
+              perStaff={Boolean(central.perStaff)}
+              capacity={central.capacity ?? 1}
+              running={central.active.length}
+              queued={queued}
+              queueEnabled={Boolean(central.queueEnabled)}
+              queueMax={central.queueMax ?? 5}
+            />
+            <ScoutJobsTable
+              active={central.active}
+              queue={central.queueEnabled ? (central.queue ?? []) : []}
+              riderNames={riderNames}
+              missionLabel={missionLabel}
+              scoutNameFor={scoutNameResolver(central.scouts, t)}
+              jobConfig={central.jobConfig}
+              freeAt={earliestActiveReadyAt(central.active)}
+              cancellingId={cancellingId}
+              onCancel={handleCancel}
+              onStartMission={() => setSheetOpen(true)}
+              // Fejler fjernelsen (fx er opgaven netop startet), hentes koeen igen, saa listen viser det, der er sandt.
+              onRemove={(id) => { void central.removeQueued(id).then((r) => { if (!r.ok) void central.refresh(); }); }}
+            />
+            {central.queueEnabled && (
+              <p className="text-cz-3 text-2xs mt-2 mb-0">{t("v2.jobs.note", { max: central.queueMax })}</p>
+            )}
+          </div>
+        )}
+        <MissionSheet
+          open={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          onSubmit={central.startMission}
+          busy={central.busy}
+          atCapacity={atCapacity}
+          queueEnabled={central.queueEnabled}
+          queueLength={queued}
+          queueMax={central.queueMax}
+          freeAt={earliestActiveReadyAt(central.active)}
+          missionCost={jobCfg?.missionCost ?? 6000}
+          missionHours={(jobCfg?.missionDays ?? 1) * 24}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-4xl mx-auto">
       <PageHeader
@@ -528,9 +716,17 @@ export default function ScoutingCentralPage() {
       />
 
       <SectionStack>
-        <ScoutCard scout={central.scout} capacity={central.capacity} t={t} />
-        <ActiveQueue active={central.active} riderNames={riderNames} onCancel={handleCancel} cancellingId={cancellingId} jobConfig={central.jobConfig} t={t} tTypes={tTypes} />
-        <MissionForm onSubmit={central.startMission} busy={central.busy} jobConfig={central.jobConfig} t={t} tTypes={tTypes} />
+        <ScoutCard scout={central.scout} scouts={central.scouts} perStaff={central.perStaff} capacity={central.capacity} t={t} />
+        <ActiveQueue active={central.active} riderNames={riderNames} scoutNameFor={central.perStaff ? scoutNameResolver(central.scouts, t) : null} onCancel={handleCancel} cancellingId={cancellingId} jobConfig={central.jobConfig} t={t} tTypes={tTypes} />
+        <MissionForm
+          onSubmit={central.startMission}
+          busy={central.busy}
+          jobConfig={central.jobConfig}
+          atCapacity={atCapacity}
+          freeAt={earliestActiveReadyAt(central.active)}
+          t={t}
+          tTypes={tTypes}
+        />
         <ShortlistFeed completed={central.completed} riderNames={riderNames} t={t} tTypes={tTypes} />
         <TeamScoutHistory teamHistory={central.teamHistory ?? []} riderNames={riderNames} t={t} />
       </SectionStack>

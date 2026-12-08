@@ -6,6 +6,7 @@ import {
   getPendingContract,
   getNegotiationState,
   getOffers,
+  getDefaultRenewOffer,
   acceptOffer,
   acceptOfferImmediately,
   expireAndRenewContracts,
@@ -599,6 +600,25 @@ test("#4860 D: tavshed giver ALDRIG en højere base end et manuelt valg samme da
   assert.ok(
     silence <= action,
     `tavshed (${silence}) må aldrig overstige et manuelt valg samme dag (${action})`,
+  );
+});
+
+test("#7928 F1: prognosens default-tilbud er sæsonskiftets vindues-minimum — hold i fremgang ser den lave garanti", async () => {
+  // Nr. 5 da vinduet åbnede, nr. 1 nu. Det levende tilbud (getOffers) er højt, men
+  // tavsheden giver vindues-prisen. Prognosen skal vise den lave, ikke den levende.
+  const world = makeSilenceVsActionWorld({ windowOpenRank: 5, finalRank: 1 });
+  const supabase = makeSupabase({ team: { id: "t1", division: 2 }, ...world });
+
+  const forecastSafe = await getDefaultRenewOffer({ supabase, teamId: "t1", newSeasonNumber: 4 });
+  const live = (await getOffers({ supabase, teamId: "t1", seasonNumber: 4 }))
+    .find((o) => o.variant === DEFAULT_RENEW_VARIANT);
+  const silence = await baseFromSilence(world);
+
+  assert.ok(forecastSafe);
+  assert.equal(forecastSafe.guaranteedBase, silence, "prognosen = det fornyelsen faktisk giver");
+  assert.ok(
+    forecastSafe.guaranteedBase < live.guaranteedBase,
+    `prognosen (${forecastSafe.guaranteedBase}) må ikke love det levende tilbud (${live.guaranteedBase})`,
   );
 });
 
@@ -1984,4 +2004,17 @@ test("contractSigningBonus: læser signing-klausulen, ellers 0", () => {
   assert.equal(contractSigningBonus({ bonus_clauses: [{ type: "podium", amount: 5_000 }] }), 0);
   assert.equal(contractSigningBonus({}), 0);
   assert.equal(contractSigningBonus(null), 0);
+});
+
+test("#7928 F10 divisionStandingFromRows: placering og puljestoerrelse som saesonmaalets evaluering", async () => {
+  const { divisionStandingFromRows } = await import("./sponsorContractsService.js");
+  const rows = [
+    { team_id: "a", league_division_id: 1, rank_in_division: 9 },
+    ...Array.from({ length: 19 }, (_, i) => ({ team_id: `p${i}`, league_division_id: 1, rank_in_division: i + 1 })),
+    { team_id: "x", league_division_id: 2, rank_in_division: 1 },
+  ];
+  assert.deepEqual(divisionStandingFromRows(rows, "a"), { rank: 9, poolSize: 20 });
+  assert.equal(divisionStandingFromRows(rows, "ukendt"), null);
+  assert.equal(divisionStandingFromRows([{ team_id: "a", league_division_id: null, rank_in_division: 3 }], "a"), null);
+  assert.equal(divisionStandingFromRows([{ team_id: "a", league_division_id: 1, rank_in_division: null }], "a"), null);
 });

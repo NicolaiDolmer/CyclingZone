@@ -74,6 +74,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fetchAllRowsChunkedIn, fetchAllRowsKeyset } from "../../lib/supabasePagination.js";
 import { getOpsMention, withOpsMention } from "../../lib/opsWebhook.js";
+import { postOwnerDigest, summarizePayload } from "../../lib/ownerAlertRouting.js";
 import { clampEmbed } from "../../lib/discordEmbedLimits.js";
 import { readPrivateConfigEntry } from "../../lib/privateConfig.ts";
 import { DRIFT_GROUPS } from "../../lib/weeklyEngineDriftThresholds.ts";
@@ -775,7 +776,7 @@ async function postDiscord(fetchFn, url, payload) {
 }
 
 export function missingEnv(env) {
-  return ["SUPABASE_URL", "SUPABASE_SERVICE_KEY", "DISCORD_OPS_WEBHOOK_URL"].filter((k) => !String(env[k] ?? "").trim());
+  return ["SUPABASE_URL", "SUPABASE_SERVICE_KEY", ...(String(env.GITHUB_TOKEN ?? "").trim() ? [] : ["DISCORD_OPS_WEBHOOK_URL"])].filter((k) => !String(env[k] ?? "").trim());
 }
 
 function isMain() {
@@ -860,11 +861,22 @@ export async function main({
     writeFileSync(env.WEEKLY_DRIFT_OUT, `${report}\n`);
   }
   if (!dry) {
-    const rawMention = String(env.DISCORD_OPS_MENTION ?? "").trim();
-    const mention = !rawMention ? null : /^\d+$/.test(rawMention) ? `<@${rawMention}>` : rawMention;
-    for (const payload of buildPayloads(result, report, { mention })) {
-      if (!await postDiscord(fetchFn, env.DISCORD_OPS_WEBHOOK_URL.trim(), payload)) {
-        errorLog("weekly-engine-drift: kunne ikke sende rapporten til Discord-ops");
+    if (String(env.DISCORD_OPS_WEBHOOK_URL ?? "").trim()) {
+      const rawMention = String(env.DISCORD_OPS_MENTION ?? "").trim();
+      const mention = !rawMention ? null : /^\d+$/.test(rawMention) ? `<@${rawMention}>` : rawMention;
+      for (const payload of buildPayloads(result, report, { mention })) {
+        if (!await postDiscord(fetchFn, env.DISCORD_OPS_WEBHOOK_URL.trim(), payload)) {
+          errorLog("weekly-engine-drift: kunne ikke sende rapporten til Discord-ops");
+          return 3;
+        }
+      }
+    } else {
+      // #9031: ugerapporten er digest, ikke en ejer-ping. Workflowet sætter ikke webhooken; resumeet samles i digest-issuet.
+      const [first] = buildPayloads(result, report, { mention: null });
+      const { title, detail } = summarizePayload(first);
+      const runUrl = env.GITHUB_SERVER_URL && env.GITHUB_RUN_ID && env.GITHUB_REPOSITORY ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : "";
+      if (!await postOwnerDigest({ fetchFn, env, source: "weekly-engine-drift", title, detail: detail || summaryLine(result), url: runUrl, now })) {
+        errorLog("weekly-engine-drift: kunne ikke skrive rapporten til digest-issuet");
         return 3;
       }
     }

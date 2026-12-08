@@ -49,7 +49,7 @@ test("Segmented er en role=group med aria-label og aria-pressed pr. segment", ()
 // en fritsvaevende raekke over den ("no orphan action rows", PAGE_TEMPLATES).
 // DataTable har nu en toolbar INDE i tabellens hairline-ramme.
 test("DataTable har en toolbar-slot inde i rammen, over scrolleren", () => {
-  assert.match(dataTable, /toolbar = null/, "toolbar er en opt-in prop");
+  assert.match(dataTable, /toolbar = (?:\/\*\* @type \{any\} \*\/ \()?null/, "toolbar er en opt-in prop");
   assert.match(
     dataTable,
     // #8278: rækken findes også, når kun `viewModes` (Overblik/Evner) er sat.

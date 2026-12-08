@@ -123,9 +123,10 @@
   "footer": {
     "notSavedLine": "Si no haces nada, corren exactamente así"
   },
+  "rideInCaptainWarning": "Afloja en el final y puede perder tiempo en la general.",
   "hero": {
-    "assistant_one": "{count} corredor sigue el plan del asistente",
-    "assistant_other": "{count} corredores siguen el plan del asistente"
+    "lockWarning": "Sin plan guardado y sin capitán",
+    "assistant": "{count, plural, one {# corredor sigue el plan del asistente} other {# corredores siguen el plan del asistente}}"
   },
   "mobile": {
     "numbers": "Valoración {rating} · forma {form} · encaje {match} · fatiga ahora {fatigue}"

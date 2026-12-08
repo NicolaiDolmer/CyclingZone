@@ -28,6 +28,38 @@ const DEFAULT_SCOUT = Object.freeze({
 });
 const CAPACITY = 1;
 
+// #3854: preview af "kapacitet pr. spejder" (kontakten scout_per_staff_3854).
+// Tændes i preview med localStorage cz_preview_scout_per_staff = "1": to hyrede
+// spejdere (85 → 2 pladser, 52 → 1 plads), nye opgaver til den stærkeste ledige.
+const PER_STAFF_SCOUTS = Object.freeze([
+  Object.freeze({ id: "mock-scout-top", name: "Karin Holm", tier: 5, overall: 85, isDefault: false, capacity: 2 }),
+  Object.freeze({ id: "mock-scout-2", name: "Luca Bianchi", tier: 2, overall: 52, isDefault: false, capacity: 1 }),
+]);
+function perStaffPreview() {
+  try { return globalThis.localStorage?.getItem("cz_preview_scout_per_staff") === "1"; } catch { return false; }
+}
+// Samme to hyrede spejdere med kontakten SLUKKET (værdien "0"): backend giver da
+// den stærkeste hyrede spejder og dens kapacitet (85 → 2), ikke default-spejderen.
+function hiredOffPreview() {
+  try { return globalThis.localStorage?.getItem("cz_preview_scout_per_staff") === "0"; } catch { return false; }
+}
+function offScout() {
+  return hiredOffPreview() ? { ...PER_STAFF_SCOUTS[0] } : { ...DEFAULT_SCOUT };
+}
+function offCapacity() {
+  return hiredOffPreview() ? PER_STAFF_SCOUTS[0].capacity : CAPACITY;
+}
+function perStaffScouts() {
+  // Opgaver uden spejder ligger hos den stærkeste (som backend).
+  return PER_STAFF_SCOUTS.map((scout) => ({
+    ...scout,
+    activeCount: state.active.filter((a) => (/** @type {{ staff_id?: string }} */ (a).staff_id ?? PER_STAFF_SCOUTS[0].id) === scout.id).length,
+  }));
+}
+function pickPerStaffScout() {
+  return perStaffScouts().find((s) => s.activeCount < s.capacity) ?? null;
+}
+
 // Fiktive kontraktfrie ryttere til shortlist-feedet (#2644 del 2: status-labels).
 // Egne ids (ikke i RIDERS) så seed-rosteret ikke røres; navne serveres via
 // /api/riders/names-mocken nedenfor.
@@ -36,6 +68,14 @@ const FREE_AGENTS = Object.freeze({
   "scout-fa-2": "Emil Nørgaard",
   "scout-fa-3": "Théo Lambert",
 });
+
+// #9119: Rapporter-tabellen henter rytterens række fra riders-tabellen; uden disse
+// rækker faldt de kontraktfrie fund ud af preview-billedet (main viser dem).
+export const SCOUT_FREE_AGENT_ROWS = Object.freeze([
+  { id: "scout-fa-1", firstname: "Jonas", lastname: "Vinter", nationality_code: "dk", primary_type: "climber", secondary_type: null, birthdate: "2005-03-11", team_id: null, is_retired: false, team: null },
+  { id: "scout-fa-2", firstname: "Emil", lastname: "Nørgaard", nationality_code: "dk", primary_type: "sprinter", secondary_type: null, birthdate: "2004-08-02", team_id: null, is_retired: false, team: null },
+  { id: "scout-fa-3", firstname: "Théo", lastname: "Lambert", nationality_code: "fr", primary_type: "puncheur", secondary_type: null, birthdate: "2003-01-20", team_id: null, is_retired: false, team: null },
+]);
 
 // Én afsluttet mission i seed så shortlist-feedet (inkl. topFind-badge og
 // #2644-status-labels: kontraktfri vs. holdnavn) kan verificeres uden klik.
@@ -102,6 +142,51 @@ const state = {
   nextId: 1,
 };
 
+// #9119/#9160: køen er tændt på preview som i prod (cz_mock_scout_v2, sat i betaAccessMock);
+// ?scoutV2=off slukker den. Kø-demoen (alle spejdere optaget, to opgaver i kø) vises kun
+// med ?scoutV2=on.
+function scoutV2Off() {
+  try { return globalThis.localStorage?.getItem("cz_mock_scout_v2") === "0"; } catch { return false; }
+}
+function scoutV2QueueDemo() {
+  try { return globalThis.localStorage?.getItem("cz_mock_scout_v2") === "1"; } catch { return false; }
+}
+let queueSeeded = false;
+function seedQueueOnce() {
+  if (queueSeeded || !scoutV2QueueDemo()) return;
+  queueSeeded = true;
+  // En kø findes kun, når alle spejdere er optaget: fyld alle pladser først.
+  if (state.active.length === 0) {
+    const jobs = [
+      { kind: "mission", mission_criteria: { scope: "u23", targetPool: "free_agents" }, ready_on: isoDatePlusDays(JOB_CONFIG.missionDays), ready_at: missionReadyAtIso() },
+      { kind: "target", rider_id: "scout-fa-1", ready_on: isoDatePlusDays(0), ready_at: targetReadyAtIso() },
+      { kind: "mission", mission_criteria: { scope: "type", value: "climber", targetPool: "other_teams" }, ready_on: isoDatePlusDays(JOB_CONFIG.missionDays), ready_at: missionReadyAtIso() },
+    ];
+    const slots = perStaffPreview()
+      ? PER_STAFF_SCOUTS.flatMap((sc) => Array.from({ length: sc.capacity }, () => sc.id))
+      : Array.from({ length: offCapacity() }, () => null);
+    slots.forEach((staffId, i) => {
+      /** @type {any[]} */ (state.active).push({ id: `scout-mock-${state.nextId++}`, status: "active", ...jobs[i % jobs.length], ...(staffId ? { staff_id: staffId } : {}) });
+    });
+  }
+  state.queue = [
+    { id: "scout-queue-1", kind: "mission", rider_id: null, mission_criteria: { scope: "country", value: "no", targetPool: "free_agents" }, position: 1, waiting_reason: null },
+    { id: "scout-queue-2", kind: "target", rider_id: "scout-fa-2", mission_criteria: null, position: 2, waiting_reason: null },
+  ];
+}
+/** @returns {any} Koe-felterne er valgfrie; svaret skal forblive frit typet som foer. */
+function queueFields() {
+  seedQueueOnce();
+  return scoutV2Off() ? {} : { queueEnabled: true, queueMax: 5, queue: state.queue ?? [] };
+}
+function removeQueuedMock(id) {
+  const idx = (state.queue ?? []).findIndex((q) => q.id === id);
+  if (idx === -1) return { status: 404, body: { ok: false, error: "not_found" } };
+  const [item] = state.queue.splice(idx, 1);
+  state.queue.forEach((q, i) => { q.position = i + 1; });
+  return { status: 200, body: { ok: true, item } };
+}
+
 function isoDatePlusDays(days) {
   const d = new Date(Date.now() + days * 86400000);
   return d.toISOString().slice(0, 10);
@@ -132,21 +217,39 @@ function teamHistoryPayload() {
 }
 
 function centralPayload() {
+  if (perStaffPreview()) {
+    return {
+      teamId: TEST_TEAM.id,
+      scout: { ...PER_STAFF_SCOUTS[0] },
+      scouts: perStaffScouts(),
+      perStaff: true,
+      active: state.active,
+      completed: state.completed,
+      teamHistory: teamHistoryPayload(),
+      capacity: PER_STAFF_SCOUTS.reduce((sum, s) => sum + s.capacity, 0),
+      jobConfig: { ...JOB_CONFIG },
+      ...queueFields(),
+    };
+  }
   return {
     teamId: TEST_TEAM.id,
-    scout: { ...DEFAULT_SCOUT },
+    scout: offScout(),
     active: state.active,
     completed: state.completed,
     teamHistory: teamHistoryPayload(),
-    capacity: CAPACITY,
+    capacity: offCapacity(),
     jobConfig: { ...JOB_CONFIG },
+    ...queueFields(),
   };
 }
 
 function startAssignment(body) {
   // Spejler canStartAssignment-guarden (kapacitet før alt andet) med samme
   // fejl-nøgle som frontendens error.capacity-oversættelse forventer.
-  if (state.active.length >= CAPACITY) return { status: 409, body: { ok: false, error: "capacity" } };
+  const perStaffScout = perStaffPreview() ? pickPerStaffScout() : null;
+  if (perStaffPreview() ? !perStaffScout : state.active.length >= offCapacity()) {
+    return { status: 409, body: { ok: false, error: "capacity" } };
+  }
 
   const kind = body?.kind;
   let assignment;
@@ -174,6 +277,7 @@ function startAssignment(body) {
     return { status: 400, body: { ok: false, error: "failed" } };
   }
 
+  if (perStaffScout) assignment.staff_id = perStaffScout.id;
   state.active.push(assignment);
   return { status: 200, body: { ok: true, assignment } };
 }
@@ -223,10 +327,10 @@ export function scoutingMockRoute(method, pathname, body) {
         teamId: TEST_TEAM.id,
         scoutSystemEnabled: true,
         jobModel: {
-          scout: { ...DEFAULT_SCOUT },
+          scout: offScout(),
           active: state.active,
           completed: state.completed,
-          capacity: CAPACITY,
+          capacity: offCapacity(),
           jobConfig: { ...JOB_CONFIG },
         },
       },
@@ -241,6 +345,9 @@ export function scoutingMockRoute(method, pathname, body) {
   if (method === "POST" && /\/api\/scouting\/assignments\/[^/]+\/cancel$/.test(pathname)) {
     const id = pathname.split("/").slice(-2)[0];
     return removeMockAssignment(id);
+  }
+  if (method === "POST" && /\/api\/scouting\/queue\/[^/]+\/remove$/.test(pathname)) {
+    return removeQueuedMock(pathname.split("/").slice(-2)[0]);
   }
   if (method === "POST" && pathname.endsWith("/api/riders/names")) {
     return riderNames(body);

@@ -34,8 +34,6 @@ export const STAGE_FLAGS = Object.freeze([
   // ── Spiller-vendte funktioner ─────────────────────────────────────────────
   { key: "academy_enabled", area: "academy", label: "Akademi" },
   { key: "academy_intake_pull_enabled", area: "academy", label: "Akademi — træk af nye talenter" },
-  // #8081: akademisiden udgave A (overblik + faner) og aldersfokus i profilen. Seedet off; ejer-only flip.
-  { key: "academy_page_v2_8081", area: "academy", label: "Akademisiden udgave A + aldersfokus" },
   { key: "intake_offer_expiry_enabled", area: "academy", label: "Akademi — udløb på tilbud" },
   { key: "season_academy_intake_enabled", area: "academy", label: "Akademi — sæsonoptag" },
   { key: "board_mandate_model_enabled", area: "board", label: "Bestyrelse — mandat-modellen" },
@@ -111,6 +109,10 @@ export const STAGE_FLAGS = Object.freeze([
   // sat til `beta`, ser beta-testere job-modellen mens spillerne ser slots —
   // hvilket er praecis den udrulning A4b-moenstret beskriver med admin-preview.
   { key: "scout_system_enabled", area: "scouting", label: "Scouting — job-modellen" },
+  // #3854: kapacitet pr. talentspejder + præcision efter den spejder, der lavede kigget. Seedet off; kun "on" tænder.
+  { key: "scout_per_staff_3854", area: "scouting", label: "Scouting — kapacitet pr. spejder" },
+  // #9160: kø til talentspejdere (næste ledige spejder tager næste opgave). Seedet off; kun "on" tænder.
+  { key: "scout_queue_9160", area: "scouting", label: "Scouting — kø til spejderne" },
   { key: "season_signup_enabled", area: "season", label: "Tilmelding til næste sæson" },
   { key: "race_stage_timeline", area: "race-day", label: "Etape-tidslinje" },
   { key: "race_day_development_enabled", area: "race-day", label: "Udvikling på løbsdage" },
@@ -140,8 +142,12 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "talent_marks_7879", area: "squad", label: "Talentmærker ved rytternavne (Toptalent, Næste generation)" },
   // #2009: hover-miniprofil på rytternavne. Kun visning, seedet off; beta først (ejer 7/11).
   { key: "rider_hover_card", area: "squad", label: "Hover-miniprofil på ryttere" },
+  // #9119: talentspejder v2 (faner Jobs/Reports, én rapporttabel, mission-sheet). Kun visning, seedet off.
+  { key: "scouting_v2_9119", area: "squad", label: "Talentspejder v2: faner og én rapporttabel" },
   // #8725 (TASTE v2 M1): små labels i sentence case i stedet for versaler. Kun visning, seedet off; beta først.
   { key: "sentence_case_8725", area: "squad", label: "Design: små labels uden versaler (sentence case)" },
+  // #9074 (TASTE P22): rytterdatabasen på den fælles TanStack-tabel. Kun visning, seedet off.
+  { key: "tanstack_table_9074", area: "squad", label: "Design: rytterdatabasen og Trup på den nye fælles tabel (TanStack)" },
   // #7535: den nye planlægningsside (løbsliste, ugeoversigt, trup-tabel, ruteprofil). Kun visning, beta først.
   { key: "planning_workbench", area: "race-day", label: "Ny planlægningsside (/planning/workbench)" },
   // #8419: den samlede planlægningsside som standard på /planning (kræver planning_workbench). Kun visning, seedet off.
@@ -265,6 +271,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "release_defer_8153", area: "market", label: "Frigivelse midt i etapeløb venter til løbets slut" },
   { key: "rider_primary_type_from_distribution", area: "squad", label: "Rytter-generator: primær type fra mål-fordelingen" },
   { key: "alunta_reconcile_enabled", area: "billing", label: "Alunta-afstemning" },
+  // #6923: spillernes roadmap-idéer (indsendelse og følg). Seedet off af migrationen; databasen læser samme række.
+  { key: "player_ideas_6923", area: "social", label: "Roadmap: spillernes egne idéer (indsendelse og følg)" },
 ]);
 
 const STAGE_FLAG_KEY_SET = new Set(STAGE_FLAGS.map((f) => f.key));
@@ -373,6 +381,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "talent_marks_7879",
   // #2009: rytternavnene viser hover-miniprofilen paa dette flag.
   "rider_hover_card",
+  // #9119: /scouting vaelger v2-siden (faner, rapporttabel, mission-sheet) paa dette flag.
+  "scouting_v2_9119",
   // #8049: patch notes-siden vaelger den nye side paa dette flag (ogsaa for udloggede, naar det er on).
   "patch_notes_v2_8049",
   // #8045: loebsfilmen fortaeller angrebet kronologisk paa dette flag.
@@ -399,8 +409,6 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "sale_escrow_enabled",
   // #6490: traeningssiden vaelger laesevej paa dette flag (binaert, som backend og peak-signalet).
   "training_history_from_ticks_6490",
-  // #8081: akademisiden vaelger udgave A paa dette flag.
-  "academy_page_v2_8081",
   // #7855: Hjaelp og patch-noten laeser troejejagtens kontakt herfra (binaert, som motoren: kun "on").
   "jersey_hunt_7855",
   // #6110: Hjaelp viser XP-tvillingerne (HELP_BLOCK_FLAGS/HELP_FAQ_FLAGS) paa dette flag (binaert, som kurve B).
@@ -414,6 +422,12 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   // #7947 W1 v2: Program-fanens ugeplan og Grupper-fanen paa dette flag. Kun skaermen, ingen
   // regler, saa "beta" viser den for beta-testere (ejer 30/11: beta foerst).
   "training_w1_v2",
+  // #6923: roadmap-siden viser indsendelse og følg paa dette flag; databasen haandhaever samme raekke.
+  "player_ideas_6923",
+  // #9074: rytterdatabasen vaelger den faelles TanStack-tabel paa dette flag (kun visning; beta = beta-testerne).
+  "tanstack_table_9074",
+  // #3854: patch-noten 7.597 laeser spejderkapacitetens kontakt herfra (binaert som motoren: "beta" = slukket).
+  "scout_per_staff_3854",
 ]);
 
 // #3564: spiller-synlige flag som serveren selv laeser binaert (kun "on" taender,
@@ -421,4 +435,4 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
 // en flade aldrig beskriver en model motoren ikke koerer for beta-gruppen.
 // #7536: condition_v2_race_date_training_day laeses ogsaa kun som "on" af motoren
 // (conditionModelV2Flag.isRaceDateTrainingDayEnabled).
-export const PLAYER_VISIBLE_BINARY_FLAG_KEYS = Object.freeze(["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_page_r5", "training_effort_levels"]);
+export const PLAYER_VISIBLE_BINARY_FLAG_KEYS = Object.freeze(["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_page_r5", "training_effort_levels", "scout_per_staff_3854"]);

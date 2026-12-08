@@ -33,7 +33,7 @@ export interface DataTableColumn<Row> {
   sortKey?: string;
   numeric?: boolean;
   compact?: boolean;
-  tight?: boolean;
+  tight?: boolean | "matrix"; // "matrix": evne-matrixen (TASTE-tabel, ejer 4/12)
   sticky?: boolean;
   fold?: boolean;
   foldValue?: (row: Row) => string;

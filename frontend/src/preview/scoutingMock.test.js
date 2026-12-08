@@ -120,3 +120,20 @@ test("uhåndterede paths (fx estimates) → null, så generisk /api-blok tager o
   assert.equal(scoutingMockRoute("POST", "/api/scouting/estimates", { riderIds: [] }), null);
   assert.equal(scoutingMockRoute("GET", "/api/riders/rider-1", null), null);
 });
+
+test("#3854 kontakten slukket med hyrede spejdere (\"0\"): central viser den stærkeste hyrede, ikke default", () => {
+  const prev = globalThis.localStorage;
+  /** @type {Record<string, string>} */
+  const store = { cz_preview_scout_per_staff: "0" };
+  globalThis.localStorage = /** @type {any} */ ({ getItem: (/** @type {string} */ k) => store[k] ?? null });
+  try {
+    const res = scoutingMockRoute("GET", "/api/scouting/central", null);
+    assert.ok(res);
+    assert.equal(res.body.scout.isDefault, false);
+    assert.equal(res.body.scout.name, "Karin Holm");
+    assert.equal(res.body.capacity, 2);
+    assert.equal(res.body.perStaff, undefined);
+  } finally {
+    globalThis.localStorage = prev;
+  }
+});

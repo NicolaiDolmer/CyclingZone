@@ -173,7 +173,8 @@ test("Sværere hæver målet og viser bestyrelsens reaktion (#5850)", async ({ p
   // den eneste AKTIVEREDE (Goal 2 er binær og har ingen Stræk-mulighed).
   const harder = page.getByRole("button", { name: /^Sværere/ }).first();
   await expect(page.getByText(/hvordan du klarer hele mandatet/)).toBeVisible();
-  await expect(harder).toHaveText("Sværere");
+  // #7928 (ejer 4/12): knappen viser det nye maal, "Sværere: 5".
+  await expect(harder).toHaveText(/^Sværere: 5$/);
   await expect(harder).toHaveAttribute("aria-pressed", "false");
   await harder.click();
   await expect(harder).toHaveAttribute("aria-pressed", "true");

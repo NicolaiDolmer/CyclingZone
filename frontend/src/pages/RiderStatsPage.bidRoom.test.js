@@ -19,7 +19,9 @@ test("RiderBidPanel bruger computeBidRoom (#3066)", () => {
     source,
     // #5568: akademi-delen tæller pr. MÅL-trup, som afgøres af rytterens
     // fødselsdato + sæsonen — derfor birthdate/seasonYear med ind.
-    /computeBidRoom\(\{\s*isYouth:\s*auction\.is_youth,\s*seniorCount,\s*academySquadCounts,\s*birthdate:\s*riderBirthdate,\s*seasonYear\s*\}\)/,
+    // #9158: + seniorLeads/leadsThis (førende bud med seniorplads) og
+    // heldSquad (gemt reservation ved forsvarsbud).
+    /computeBidRoom\(\{\s*isYouth:\s*auction\.is_youth,\s*seniorCount,\s*seniorLeads,\s*leadsThis:\s*imWinning && holdsSeniorSeat\(auction\),\s*heldSquad:\s*imWinning \? auction\.reservation_squad : null,\s*academySquadCounts,\s*birthdate:\s*riderBirthdate,\s*seasonYear\s*\}\)/,
     "RiderBidPanel skal spejle samme bud-plads-gate som AuctionsPage.jsx (AuctionRow/AuctionCard)",
   );
 });

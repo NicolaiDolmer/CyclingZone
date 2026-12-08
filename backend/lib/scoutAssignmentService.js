@@ -5,15 +5,21 @@
 // Scout-opslag: aktiv team_staff-row med role='scouting' + dens
 // staff_derived_abilities (roleSkills: evaluation/reach). Ingen hyret spejder →
 // DEFAULT_SCOUT (overall 40) — systemet skal virke for alle hold fra dag 1.
-import { DEFAULT_SCOUT, SCOUT_JOB_CONFIG, scoutCapacity, travelCostFor, readyDateFor, targetReadyAt, missionReadyAt, canStartAssignment } from "./scoutEngine.js";
+import { DEFAULT_SCOUT, SCOUT_JOB_CONFIG, scoutCapacity, teamScoutCapacity, activeCountByScout, pickScoutForAssignment, travelCostFor, readyDateFor, targetReadyAt, missionReadyAt, canStartAssignment } from "./scoutEngine.js";
+import { isScoutPerStaffEnabled } from "./scoutPerStaffFlag.js";
 import { debitTeam } from "./economyEngine.js";
 import { checkAvailableSpend } from "./availableBalance.js";
 import { createScoutAssignmentBeta2176 } from "./marketPurchase2176.ts";
 import { FINANCE_REASON } from "./economyConstants.js";
 import { hydrateCompletedVisibility } from "./scoutReportVisibility.js";
 import { lazyCompleteDueTargetAssignments } from "./scoutTargetMaturation.js";
+import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
 
-const COMPLETED_LIMIT = 20;
+// #9119/#9160 (ejer 6/12: "Den skal gemme flere end 6 talentspejder missioner"):
+// completed er nu KUN missioner med sit eget loft. Før delte missioner og
+// enkelt-rytter-undersøgelser ét loft på 20, så aktive spillere så ~6 missioner.
+// Enkelt-rytter-rapporter har deres egen liste (loadTeamScoutHistory).
+const COMPLETED_MISSION_LIMIT = 100;
 
 async function loadTeamBalance(teamId, supabaseClient) {
   const { data, error } = await supabaseClient
@@ -29,17 +35,41 @@ async function loadTeamBalance(teamId, supabaseClient) {
 // Eksporteret (#3213): api.js' display-endpoints bruger samme opslag så
 // spejder-ratingen driver bånd-gulvet i buildScoutEstimate/buildTypeCeilingBands.
 //
-// #3489 (flere spejdere samtidigt — vertikal skive): holdet kan nu have op til
-// MAX_STAFF_SLOTS_PER_ROLE (2) aktive scouting-staff. Motoren her vælger den
-// STÆRKESTE (højeste overall) af dem som "den handlende spejder" for kapacitet/
-// præcision — samme "bedste-af-flere"-valg som trainingStaffContext.js og
-// facilityRoutesHandlers.getClubFacilitiesHandler. Ved 0 eller 1 aktiv er
-// adfærden UÆNDRET. Ægte PR-KAPACITETSUDVIDELSE (2 scouts = 2 SAMTIDIGE
-// missioner/undersøgelser, hver spejder ruter sine egne opgaver) kræver at
-// scoutEngine.canStartAssignment/scoutCapacity og scout_assignments.staff_id
-// bliver PR-scout-specifikke i stedet for pr.-hold — bevidst UDENFOR denne
-// slice, se opfølgnings-punkt i PR-beskrivelsen.
+// #3489: holdet kan have op til 2 aktive scouting-staff. loadScout giver den
+// STÆRKESTE (højeste overall), som driver visning og præcision. #3854: med
+// kontakten scout_per_staff_3854 tændt kører hver spejder sine egne opgaver
+// (loadScouts + planAssignmentScout); slukket er det ét fælles loft som før.
 export async function loadScout(teamId, supabaseClient) {
+  const scouts = await loadScouts(teamId, supabaseClient);
+  return scouts[0] ?? { ...DEFAULT_SCOUT };
+}
+
+function toScout(staffRow, abilities) {
+  return {
+    id: staffRow.id,
+    name: staffRow.name,
+    tier: staffRow.tier,
+    // #3334: hvornår DENNE scout blev ansat — bruges af scouting-report-provenance
+    // (frontend "assessed by X, since <dato>") så rapport-omskrivning ved scout-
+    // skift ikke opleves som en uforklaret rytter-forringelse.
+    hiredAt: staffRow.created_at ?? null,
+    overall: abilities.overall,
+    roleSkills: abilities.role_skills ?? DEFAULT_SCOUT.roleSkills,
+    isDefault: false,
+  };
+}
+
+async function loadAbilities(staffIds, supabaseClient, label) {
+  const { data: abilityRows, error: abilityError } = await supabaseClient
+    .from("staff_derived_abilities")
+    .select("staff_id, overall, role_skills")
+    .in("staff_id", staffIds);
+  if (abilityError) throw new Error(`scoutAssignmentService: could not load staff abilities for ${label}: ${abilityError.message}`);
+  return new Map((abilityRows ?? []).map((a) => [a.staff_id, a]));
+}
+
+// #3854: alle aktive hyrede spejdere, stærkeste først. Tom liste = kun standardspejderen.
+export async function loadScouts(teamId, supabaseClient) {
   const { data: staffRows, error: staffError } = await supabaseClient
     .from("team_staff")
     .select("id, name, role, tier, salary, status, created_at")
@@ -47,36 +77,122 @@ export async function loadScout(teamId, supabaseClient) {
     .eq("role", "scouting")
     .eq("status", "active");
   if (staffError) throw new Error(`scoutAssignmentService: could not load scouting staff for ${teamId}: ${staffError.message}`);
-  if (!staffRows?.length) return { ...DEFAULT_SCOUT };
+  if (!staffRows?.length) return [];
+  const abilityByStaffId = await loadAbilities(staffRows.map((r) => r.id), supabaseClient, teamId);
+  return staffRows
+    // #2216 A4 self-heal-scope: ingen ability-row → udelades, ikke crash.
+    .filter((row) => abilityByStaffId.has(row.id))
+    .map((row) => toScout(row, abilityByStaffId.get(row.id)))
+    .sort((a, b) => b.overall - a.overall);
+}
 
-  const staffIds = staffRows.map((r) => r.id);
-  const { data: abilityRows, error: abilityError } = await supabaseClient
-    .from("staff_derived_abilities")
-    .select("staff_id, overall, role_skills")
-    .in("staff_id", staffIds);
-  if (abilityError) throw new Error(`scoutAssignmentService: could not load staff abilities for ${teamId}: ${abilityError.message}`);
-  const abilityByStaffId = new Map((abilityRows ?? []).map((a) => [a.staff_id, a]));
+// #3854 A2: den spejder, der lavede et bestemt kig, også efter fyring.
+// null når rækken eller dens evner ikke findes.
+export async function loadScoutById(staffId, supabaseClient) {
+  if (!staffId) return null;
+  const { data: staffRow, error } = await supabaseClient
+    .from("team_staff")
+    .select("id, name, role, tier, salary, status, created_at")
+    .eq("id", staffId)
+    .maybeSingle();
+  if (error) throw new Error(`scoutAssignmentService: could not load scout ${staffId}: ${error.message}`);
+  if (!staffRow) return null;
+  const abilities = (await loadAbilities([staffId], supabaseClient, staffId)).get(staffId);
+  return abilities ? toScout(staffRow, abilities) : null;
+}
 
-  let best = null;
-  for (const staffRow of staffRows) {
-    const abilities = abilityByStaffId.get(staffRow.id);
-    if (!abilities) continue; // #2216 A4 self-heal-scope: ingen ability-row → udelades, ikke crash.
-    if (!best || abilities.overall > best.abilities.overall) best = { staffRow, abilities };
+// #3854 A2: spejderen bag rapporten om en rytter. Med kontakten tændt: den, der
+// lavede det seneste kig (også efter fyring). Kig uden spejder (standardspejderen
+// eller fra før kontakten), egne ryttere (ejer 4/12, valg A) og kontakten slukket:
+// holdets stærkeste.
+// Én regel for både rapporten (én rytter) og tabellens skøn (mange ryttere), så
+// de to flader ikke kan vise forskellig præcision for samme rytter.
+export async function loadReportScoutsForRiders(teamId, riderIds, supabaseClient) {
+  const fallback = await loadScout(teamId, supabaseClient);
+  const ids = [...new Set((riderIds ?? []).filter(Boolean))];
+  if (ids.length === 0 || !(await isScoutPerStaffEnabled(supabaseClient))) {
+    return { fallback, scoutFor: () => fallback };
   }
-  if (!best) return { ...DEFAULT_SCOUT };
-
+  // schema-columns-ok: staff_id kommer fra 2026-12-04-3854-scout-capacity-per-staff.sql, snapshottet er ældre
+  const rows = await fetchAllRowsChunkedIn(ids, (chunk) => supabaseClient
+    .from("scout_actions")
+    .select("rider_id, staff_id, created_at")
+    .eq("team_id", teamId)
+    .in("rider_id", chunk)
+    .order("created_at", { ascending: false })
+    .order("rider_id", { ascending: true }));
+  // Rækkerne er nyeste først inden for hver chunk, og en rytter ligger kun i én chunk.
+  const latestStaff = new Map();
+  for (const row of rows ?? []) {
+    if (!latestStaff.has(row.rider_id)) latestStaff.set(row.rider_id, row.staff_id ?? null);
+  }
+  const scoutsById = new Map();
+  for (const staffId of new Set([...latestStaff.values()].filter(Boolean))) {
+    scoutsById.set(staffId, await loadScoutById(staffId, supabaseClient));
+  }
   return {
-    id: best.staffRow.id,
-    name: best.staffRow.name,
-    tier: best.staffRow.tier,
-    // #3334: hvornår DENNE scout blev ansat — bruges af scouting-report-provenance
-    // (frontend "assessed by X, since <dato>") så rapport-omskrivning ved scout-
-    // skift ikke opleves som en uforklaret rytter-forringelse.
-    hiredAt: best.staffRow.created_at ?? null,
-    overall: best.abilities.overall,
-    roleSkills: best.abilities.role_skills ?? DEFAULT_SCOUT.roleSkills,
-    isDefault: false,
+    fallback,
+    // #3854 (ejer 4/12, valg A): egne ryttere vurderes altid af holdets stærkeste.
+    scoutFor: (riderId, { own = false } = {}) => (own ? fallback : scoutsById.get(latestStaff.get(riderId)) ?? fallback),
   };
+}
+
+// #3854: hvilken spejder der tager en ny opgave, og med hvilke lofter.
+//   OFF: holdets stærkeste, ét fælles loft = dens kapacitet (som før #3854).
+//   ON : stærkeste med ledig plads; holdloft = summen, spejderloft = dens egen.
+// scout er null når alle er optaget (ON).
+function planAssignmentScout({ perStaff, scouts, active }) {
+  const strongest = scouts[0] ?? { ...DEFAULT_SCOUT };
+  if (!perStaff) {
+    return { scout: strongest, teamCapacity: scoutCapacity(strongest), staffCapacity: null };
+  }
+  const scout = pickScoutForAssignment(scouts, active);
+  const list = scouts.length ? scouts : [{ ...DEFAULT_SCOUT }];
+  return {
+    scout,
+    teamCapacity: teamScoutCapacity(scouts),
+    staffCapacity: scout ? scoutCapacity(scout) : null,
+    // Valgt spejder først, derefter resten i styrke-rækkefølge (kapløbs-genforsøg).
+    alternatives: scout ? [scout, ...list.filter((s) => s !== scout)] : [],
+  };
+}
+
+// #3854: kapacitetstjek og INSERT i én transaktion under holdets lås
+// (scout_assignment_insert_guarded_3854), så to samtidige klik ikke begge kommer
+// over loftet. Findes funktionen ikke endnu (deploy før migration), bruges den
+// gamle INSERT, som før.
+const MISSING_FUNCTION_CODES = new Set(["PGRST202", "42883"]);
+//
+// Med kontakten tændt: afviser guarden den valgte spejder (et samtidigt klik tog
+// pladsen), prøves de næste spejdere i rækkefølge, før "capacity" gives.
+async function insertAssignmentGuarded(supabaseClient, assignment, plan) {
+  const candidates = plan.alternatives?.length ? plan.alternatives : [null];
+  let last = null;
+  for (const alt of candidates) {
+    if (alt) {
+      assignment.staff_id = alt.isDefault ? null : alt.id;
+      last = await insertAssignmentOnce(supabaseClient, assignment, { teamCapacity: plan.teamCapacity, staffCapacity: scoutCapacity(alt) });
+    } else {
+      last = await insertAssignmentOnce(supabaseClient, assignment, plan);
+    }
+    if (!last.refused) return last;
+  }
+  return last;
+}
+
+async function insertAssignmentOnce(supabaseClient, assignment, { teamCapacity, staffCapacity }) {
+  const { data, error } = await supabaseClient.rpc("scout_assignment_insert_guarded_3854", {
+    p_team_id: assignment.team_id,
+    p_assignment: assignment,
+    p_staff_capacity: staffCapacity,
+    p_team_capacity: teamCapacity,
+  });
+  if (error && MISSING_FUNCTION_CODES.has(error.code)) {
+    return supabaseClient.from("scout_assignments").insert(assignment).select("id, created_at").single();
+  }
+  if (error) return { data: null, error };
+  if (data?.status === "refused") return { data: null, error: null, refused: data.error ?? "capacity" };
+  return { data: data?.assignment ?? null, error: null };
 }
 
 // #3548/#3997: aktive scout_assignments får `ready_at` (ISO UTC) med ud.
@@ -116,8 +232,9 @@ async function loadCompletedAssignments(teamId, supabaseClient) {
     .select("*")
     .eq("team_id", teamId)
     .eq("status", "completed")
+    .eq("kind", "mission")
     .order("completed_at", { ascending: false })
-    .limit(COMPLETED_LIMIT);
+    .limit(COMPLETED_MISSION_LIMIT);
   if (error) throw new Error(`scoutAssignmentService: could not load completed assignments for ${teamId}: ${error.message}`);
   return data ?? [];
 }
@@ -189,7 +306,7 @@ export async function loadScoutHistory({ teamId, staffId }, supabaseClient) {
 // EGEN target-only forespørgsel med et 50-loft; denne funktion giver
 // hold-historikken (på tværs af scouts) samme afkobling og samme loft, i
 // stedet for at dele completed's blandede 20-cap.
-const TEAM_HISTORY_LIMIT = 50;
+const TEAM_HISTORY_LIMIT = 200; // #9119: Rapporter-tabellen viser alle enkelt-rytter-rapporter
 
 export async function loadTeamScoutHistory(teamId, supabaseClient) {
   const { data, error } = await supabaseClient
@@ -216,28 +333,46 @@ export async function getScoutState(teamId, supabaseClient) {
   // åbner siden. Skal ske FØR active/completed loades, så en netop-due
   // undersøgelse dukker op som færdig rapport i samme svar.
   await lazyCompleteDueTargetAssignments({ supabase: supabaseClient, teamId });
-  const [scout, active, completedRaw, teamHistory] = await Promise.all([
-    loadScout(teamId, supabaseClient),
+  const [scouts, active, completedRaw, teamHistory, perStaff] = await Promise.all([
+    loadScouts(teamId, supabaseClient),
     loadActiveAssignments(teamId, supabaseClient),
     loadCompletedAssignments(teamId, supabaseClient),
     loadTeamScoutHistory(teamId, supabaseClient),
+    isScoutPerStaffEnabled(supabaseClient),
   ]);
   const completed = await hydrateCompletedVisibility(supabaseClient, completedRaw);
-  return { scout, active, completed, teamHistory, capacity: scoutCapacity(scout), jobConfig: JOB_CONFIG_RESPONSE };
+  const scout = scouts[0] ?? { ...DEFAULT_SCOUT };
+  if (!perStaff) {
+    return { scout, active, completed, teamHistory, capacity: scoutCapacity(scout), jobConfig: JOB_CONFIG_RESPONSE, perStaff: false };
+  }
+  // #3854: hver spejder med sit eget loft og antal opgaver i gang.
+  const list = scouts.length ? scouts : [{ ...DEFAULT_SCOUT }];
+  const counts = activeCountByScout(list, active);
+  const scoutsOut = list.map((s) => ({
+    ...s, capacity: scoutCapacity(s), activeCount: counts.get(s.isDefault ? null : s.id) ?? 0,
+  }));
+  return {
+    scout, scouts: scoutsOut, active, completed, teamHistory,
+    capacity: teamScoutCapacity(scouts), jobConfig: JOB_CONFIG_RESPONSE, perStaff: true,
+  };
 }
 
 export async function startTargetAssignment({ teamId, riderId, seasonId }, supabaseClient, now = new Date()) {
-  const [scout, active, balance, fromLevel] = await Promise.all([
-    loadScout(teamId, supabaseClient),
+  const [scouts, active, balance, fromLevel, perStaff] = await Promise.all([
+    loadScouts(teamId, supabaseClient),
     loadActiveAssignments(teamId, supabaseClient),
     loadTeamBalance(teamId, supabaseClient),
     loadCurrentLevel(teamId, riderId, supabaseClient),
+    isScoutPerStaffEnabled(supabaseClient),
   ]);
+  const plan = planAssignmentScout({ perStaff, scouts, active });
+  if (!plan.scout) return { ok: false, error: "capacity" };
+  const scout = plan.scout;
   if (fromLevel >= 3) return { ok: false, error: "max_level" };
 
   const toLevel = fromLevel + 1;
   const cost = travelCostFor("target", { fromLevel, toLevel });
-  const guard = canStartAssignment({ activeCount: active.length, scout, balance, cost });
+  const guard = canStartAssignment({ activeCount: active.length, capacity: plan.teamCapacity, balance, cost });
   if (!guard.ok) return { ok: false, error: guard.reason };
   // #6237: penge låst i auktionsbud må ikke bruges på rejseomkostning.
   const spendIssue = await checkAvailableSpend(supabaseClient, { teamId, balance, cost });
@@ -263,15 +398,13 @@ export async function startTargetAssignment({ teamId, riderId, seasonId }, supab
     assignment: assignment2176, sourcePath: "scoutAssignmentService.startTargetAssignment", metadata: travelMetadata2176,
   });
   if (atomic2176?.status === "refused") return { ok: false, ...atomic2176.issue };
-  const { data: inserted, error: insertError } = atomic2176?.status === "created"
-    ? { data: atomic2176.assignment, error: null } : await supabaseClient
-    .from("scout_assignments")
-    .insert(assignment2176)
-    // #3548: created_at læses tilbage fra DB'en (ikke fra `now`), så det
-    // klar-tidspunkt klienten viser er udledt af PRÆCIS den timestamp
-    // lazyCompleteDueTargetAssignments senere måler deadline'en mod.
-    .select("id, created_at")
-    .single();
+  // #3854: INSERT går gennem den låste guard (kapacitet tjekkes i samme transaktion).
+  // #3548: created_at læses tilbage fra DB'en (ikke fra `now`), så det
+  // klar-tidspunkt klienten viser er udledt af PRÆCIS den timestamp
+  // lazyCompleteDueTargetAssignments senere måler deadline'en mod.
+  const { data: inserted, error: insertError, refused } = atomic2176?.status === "created"
+    ? { data: atomic2176.assignment, error: null } : await insertAssignmentGuarded(supabaseClient, assignment2176, plan);
+  if (refused) return { ok: false, error: refused };
   if (insertError) throw new Error(`scoutAssignmentService: target insert failed for ${teamId}/${riderId}: ${insertError.message}`);
 
   const debit = atomic2176?.status === "created" ? atomic2176.debit : await debitTeam(teamId, cost, "scout_travel", null, seasonId, supabaseClient, {
@@ -316,14 +449,18 @@ export async function startMission({ teamId, criteria, seasonId }, supabaseClien
   }
   const normalizedCriteria = { ...criteria, targetPool };
 
-  const [scout, active, balance] = await Promise.all([
-    loadScout(teamId, supabaseClient),
+  const [scouts, active, balance, perStaff] = await Promise.all([
+    loadScouts(teamId, supabaseClient),
     loadActiveAssignments(teamId, supabaseClient),
     loadTeamBalance(teamId, supabaseClient),
+    isScoutPerStaffEnabled(supabaseClient),
   ]);
+  const plan = planAssignmentScout({ perStaff, scouts, active });
+  if (!plan.scout) return { ok: false, error: "capacity" };
+  const scout = plan.scout;
 
   const cost = travelCostFor("mission");
-  const guard = canStartAssignment({ activeCount: active.length, scout, balance, cost });
+  const guard = canStartAssignment({ activeCount: active.length, capacity: plan.teamCapacity, balance, cost });
   if (!guard.ok) return { ok: false, error: guard.reason };
   // #6237: samme disponibel-saldo-gate som target-stien.
   const spendIssue = await checkAvailableSpend(supabaseClient, { teamId, balance, cost });
@@ -348,15 +485,13 @@ export async function startMission({ teamId, criteria, seasonId }, supabaseClien
     assignment: assignment2176, sourcePath: "scoutAssignmentService.startMission", metadata: travelMetadata2176,
   });
   if (atomic2176?.status === "refused") return { ok: false, ...atomic2176.issue };
-  const { data: inserted, error: insertError } = atomic2176?.status === "created"
-    ? { data: atomic2176.assignment, error: null } : await supabaseClient
-    .from("scout_assignments")
-    .insert(assignment2176)
-    // #3997: created_at læses tilbage fra DB'en (samme mønster som
-    // startTargetAssignment) — readyAt i svaret er udledt af PRÆCIS den
-    // timestamp completeDueMissionAssignments senere måler deadline'en mod.
-    .select("id, created_at")
-    .single();
+  // #3854: INSERT går gennem den låste guard (kapacitet tjekkes i samme transaktion).
+  // #3997: created_at læses tilbage fra DB'en (samme mønster som
+  // startTargetAssignment) — readyAt i svaret er udledt af PRÆCIS den
+  // timestamp completeDueMissionAssignments senere måler deadline'en mod.
+  const { data: inserted, error: insertError, refused } = atomic2176?.status === "created"
+    ? { data: atomic2176.assignment, error: null } : await insertAssignmentGuarded(supabaseClient, assignment2176, plan);
+  if (refused) return { ok: false, error: refused };
   if (insertError) throw new Error(`scoutAssignmentService: mission insert failed for ${teamId}: ${insertError.message}`);
 
   const debit = atomic2176?.status === "created" ? atomic2176.debit : await debitTeam(teamId, cost, "scout_travel", null, seasonId, supabaseClient, {

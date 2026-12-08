@@ -67,6 +67,7 @@ function createErroringSupabase(errorTable, errorObj = { message: "boom" }) {
       // (teamTransferHistory pagineres, #6965) — begge giver samme resultat.
       order() { return chain; },
       range() { return chain; },
+      limit() { return chain; }, // #9117: karriere-forespørgslerne har et loft
       then(resolve, reject) {
         const res = table === errorTable
           ? { data: null, error: errorObj }

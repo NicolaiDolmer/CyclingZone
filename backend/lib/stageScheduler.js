@@ -236,8 +236,15 @@ export async function runStageScheduler({
   // finalization-sti, så scheduleren skal blot udvælge dem. Tælles IKKE i den
   // daglige stage-cap (ingen ny etape simuleres — kun finalization).
   const RECOVERY_MAX_PER_TICK = 20;
+  // #9231: et løb holdt til ejer-gennemgang (condition_recovery_hold) kan ikke afvikles
+  // eller genoptages af motoren. Det springes over, i stedet for at fejle hvert tick;
+  // holdet alarmerede, da det blev sat (raceSettledDate9231.js).
+  /** @param {{ finalize_state?: { condition_recovery_hold?: unknown } | null } | null | undefined} r */
+  const isHeld = (r) => Boolean(r?.finalize_state?.condition_recovery_hold);
+  const heldCount = (races || []).filter(isHeld).length;
+  if (heldCount > 0) console.log(`  ⏸️ stage-scheduler: ${heldCount} løb holdt til ejer-gennemgang, springes over (#9231)`);
   const recoveryRaces = (races || [])
-    .filter((r) => (r.stages_completed || 0) >= (r.stages || 1) && !inEmptyPool(r))
+    .filter((r) => (r.stages_completed || 0) >= (r.stages || 1) && !inEmptyPool(r) && !isHeld(r))
     .slice(0, RECOVERY_MAX_PER_TICK);
 
   // #4147: genoptagelse af en afbrudt afslutning. recoveryRaces ovenfor fanger KUN løb
@@ -252,6 +259,7 @@ export async function runStageScheduler({
   // køres.
   const resumeRaces = (races || [])
     .filter((r) => {
+      if (isHeld(r)) return false;
       const st = r.finalize_state;
       if (!st || typeof st !== "object") return false;
       if (inEmptyPool(r)) return false;
@@ -277,6 +285,7 @@ export async function runStageScheduler({
     const nextStageNumber = (race.stages_completed || 0) + 1;
     if (s.stage_number !== nextStageNumber) continue; // ikke næste etape → ikke due endnu
     if (inEmptyPool(race)) { seen.add(s.race_id); skippedEmptyPool++; continue; }
+    if (isHeld(race)) { seen.add(s.race_id); continue; } // #9231
     // #4147: har løbet en ufuldstændig afslutning fra en TIDLIGERE etape, skal den
     // gøres færdig først. At køre etape N+1 oven på en halv etape N ville cementere
     // hullet (standings/berigelse for etape N ville aldrig blive skrevet).

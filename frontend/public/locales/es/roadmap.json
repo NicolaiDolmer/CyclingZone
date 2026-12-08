@@ -1,4 +1,42 @@
 {
+  "contributions": {
+    "title": "Clasificación de contribuciones",
+    "manager": "Mánager",
+    "period": "Período",
+    "season": "Esta temporada",
+    "all": "Histórico",
+    "sort": "Ordenar por",
+    "highest": "Mayor primero",
+    "lowest": "Menor primero",
+    "rated": "Ideas valoradas",
+    "shipped": "Ideas publicadas valoradas",
+    "strong": "Ideas publicadas apoyadas",
+    "authored": "Ideas propias publicadas",
+    "how": "Cómo cuentan las contribuciones",
+    "loading": "Cargando contribuciones…",
+    "empty": "No hay contribuciones verificadas en este período.",
+    "error": "No se pudieron cargar las contribuciones.",
+    "retry": "Reintentar",
+    "history": "Las contribuciones anteriores solo aparecen cuando hay pruebas verificables.",
+    "explain": {
+      "rated": "Cada idea cuenta en la temporada de su primera valoración verificada del 1 al 6. Los cambios no cuentan dos veces. “No lo sé” y las valoraciones de importancia quedan fuera.",
+      "shipped": "Una idea cuenta en su temporada de publicación si el mánager le dio una valoración verificada del 1 al 6 antes de que se publicara.",
+      "strong": "Una idea cuenta en su temporada de publicación si la última valoración verificada antes de publicarse fue un 5 o un 6. Los cambios posteriores no cuentan.",
+      "authored": "Una propuesta aceptada cuenta para quien la presentó cuando se publica. Seguir una idea o presentar un duplicado no suma."
+    },
+    "feedback": {
+      "privateTitle": "Tus comentarios",
+      "publicTitle": "Comentarios de la comunidad",
+      "guest": "Inicia sesión para ver tu valoración.",
+      "error": "No se pudo cargar tu valoración.",
+      "loading": "Cargando tu valoración…",
+      "unspecified": "Esta idea se descartó tras consultar a la comunidad.",
+      "mixed": "Las opiniones de la comunidad estaban divididas. La idea se descartó.",
+      "low-support": "La comunidad mostró poco apoyo a esta idea. La idea se descartó.",
+      "ownScore": "Valoraste la idea con {score} de 6.",
+      "noScore": "No tienes ninguna valoración numérica verificada para esta idea."
+    }
+  },
   "meta": {
     "title": "Hoja de ruta · Cycling Zone",
     "description": "Qué se está construyendo en Cycling Zone, qué pueden votar los jugadores, qué está en beta y qué problemas se están corrigiendo."
@@ -38,7 +76,8 @@
     "beta": "Beta",
     "vote": "Votar",
     "issues": "Problemas conocidos",
-    "done": "Hecho"
+    "done": "Hecho",
+    "ideas": "Ideas"
   },
   "voting": {
     "idea": "¿Buena idea?",
@@ -91,7 +130,8 @@
     "areaLabel": "Área",
     "all": "Todas",
     "unrated": "A {unrated} de {total} les falta tu respuesta",
-    "forum": "¿Tienes una idea propia? Publícala en el foro"
+    "forum": "¿Tienes una idea propia? Publícala en el foro",
+    "suggestIdea": "¿Tienes una idea propia? Propónla en Ideas"
   },
   "issues": {
     "areaLabel": "Área",
@@ -203,5 +243,56 @@
     "other": {
       "title": "Otros"
     }
+  },
+  "playerIdeas": {
+    "heading": "Tus ideas para el juego",
+    "intro": "Propón algo que quieras ver en Cycling Zone. Leo cada idea en privado antes de que pase a una votación pública.",
+    "suggest": "Proponer una idea",
+    "closeForm": "Cerrar formulario",
+    "checkSaved": "Comprobar el envío guardado",
+    "previewHeading": "Vista previa de la tarjeta pública",
+    "titleLabel": "Título en inglés",
+    "explanationLabel": "Explicación breve en inglés",
+    "englishNote": "Escribe tu idea en inglés para que todos los mánagers puedan leerla y votar.",
+    "categoryLabel": "Categoría",
+    "chooseCategory": "Elige una categoría",
+    "similarHeading": "Ideas públicas parecidas",
+    "similarHint": "Si alguna ya cubre tu idea, síguela en su lugar.",
+    "showName": "Mostrar mi nombre público de mánager ({name})",
+    "showNameNoHandle": "Mostrar mi nombre público de mánager",
+    "edit": "Editar",
+    "previewIdea": "Ver la idea",
+    "submit": "Enviar para revisión",
+    "mineHeading": "Mis ideas",
+    "mineHint": "Solo tú y yo vemos las ideas que esperan revisión. Cuando abro una a votación, todos pueden verla.",
+    "mineEmpty": "Todavía no has propuesto ninguna idea.",
+    "followingHeading": "Ideas que sigues",
+    "followedFallback": "Una idea que seguiste antes",
+    "follow": "Seguir",
+    "unfollow": "Dejar de seguir",
+    "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
+    "nameHidden": "Tu nombre de mánager está oculto",
+    "nameShown": "Se muestra con tu nombre de mánager: {name}",
+    "nameShownPending": "Se muestra con tu nombre de mánager",
+    "issueDate": "Issue #{issue} · {date}",
+    "approveRevision": "Aprobar esta revisión (versión {version})",
+    "received": "Idea recibida. La leeré pronto.",
+    "alreadyReceived": "Ya tengo “{title}”.",
+    "notFound": "No encontré ninguna idea guardada para este envío. Revisa tu texto y tu elección de nombre y vuelve a enviarla.",
+    "checkFailed": "No se pudo comprobar el envío. Inténtalo de nuevo.",
+    "submitFailed": "No se pudo confirmar tu idea. Comprueba qué se guardó antes de editar o volver a intentarlo.",
+    "revisionApproved": "Revisión aprobada.",
+    "approveFailed": "No se pudo aprobar la revisión. Mira la versión actual e inténtalo de nuevo.",
+    "cardLabel": "Idea de un jugador",
+    "cardBy": "Idea de {name}",
+    "writtenInEnglish": "Escrita en inglés",
+    "statusReceived": "Recibida",
+    "statusNeedsApproval": "Necesita tu aprobación",
+    "statusVoting": "Abierta a votación",
+    "statusPlanned": "Planificada",
+    "statusLive": "Disponible",
+    "statusDuplicate": "Ya está en la hoja de ruta",
+    "statusNotSelected": "No seleccionada",
+    "statusArchived": "Archivada"
   }
 }

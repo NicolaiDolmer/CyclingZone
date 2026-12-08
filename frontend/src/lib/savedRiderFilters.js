@@ -1,5 +1,7 @@
-// #4649 · Gemte filtre (Pro v1.1, del C). Rene localStorage-helpers — v1 er
-// bevidst KUN klient-lokal (ejer-beslutning i issuet: "ingen migration").
+// #4649 · Gemte filtre (Pro v1.1, del C). Rene localStorage-helpers.
+// #9116: kontoen er nu sandheden (lib/savedFilters.ts). Denne liste bruges kun
+// til at flytte v1-filtre til kontoen, og som reserve hvis serveren ikke kan
+// gemme endnu. Flyttede filtre arkiveres under en "-moved"-nøgle (rule 38).
 // Nøglen er pr. bruger (userId), så et delt device ikke blander to spilleres
 // gemte filtre.
 //
@@ -65,4 +67,24 @@ export function removeSavedFilter(userId, id) {
   const next = loadSavedFilters(userId).filter((f) => f.id !== id);
   persist(userId, next);
   return next;
+}
+
+// #9116: flyttede filtre fjernes fra den aktive liste og lægges i et arkiv på
+// enheden (samme bruger, dato i nøglen), så intet slettes. Filtre der ikke kunne
+// flyttes (fx over loftet) bliver i den aktive liste og prøves igen næste gang.
+export function archiveMovedSavedFilters(userId, movedIds, today = new Date().toLocaleDateString("sv-SE")) {
+  if (!userId || !movedIds?.length) return;
+  const moved = new Set(movedIds);
+  const list = loadSavedFilters(userId);
+  const keep = list.filter((f) => !moved.has(f.id));
+  const gone = list.filter((f) => moved.has(f.id));
+  if (!gone.length) return;
+  const archiveKey = `${storageKey(userId)}-moved-${today}`;
+  try {
+    const prev = JSON.parse(localStorage.getItem(archiveKey) || "[]");
+    localStorage.setItem(archiveKey, JSON.stringify([...(Array.isArray(prev) ? prev : []), ...gone]));
+  } catch {
+    return; // kunne ikke arkivere: behold den aktive liste urørt (intet tab)
+  }
+  persist(userId, keep);
 }

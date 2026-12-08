@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { CERTAINTIES, certaintyStep, prognosisTitleKey } from "../../lib/potentialEstimateDisplay";
 import type { Certainty, PotentialView, PrognosisView } from "../../lib/potentialEstimateDisplay";
 import { SENTENCE_CASE } from "../ui/sentenceCase.ts"; // #8816
+import { Tooltip } from "../ui";
 
 // #6110 Udvikling 2.0 (spec §3.4, §3.6): potentialet som ét skønnet tal + ét ord for,
 // hvor sikkert skønnet er, og de to tomme tilstande. Komponenten er ren visning:
@@ -123,6 +124,15 @@ export default function PotentialEstimate({ view, size = "cell", action = null, 
   // AI-holdenes ryttere kan ikke scoutes: "?" uden knap og med forklaringen.
   if (view.hidden && (view.reason === "unscouted" || view.reason === "aiTeam")) {
     const aiTeam = view.reason === "aiTeam";
+    // Ejer 3/12 (#8523, #9104 valg A): med en Scout-knap står kun knappen, uden "?".
+    // "?" står kun, hvor der ingen knap er (AI-hold, eller ingen scouting mulig).
+    if (!aiTeam && action) {
+      return (
+        <span className="inline-flex items-center gap-2 flex-wrap" data-testid="potential-estimate-unscouted" data-potential-hidden={view.reason}>
+          {action}
+        </span>
+      );
+    }
     return (
       <span className="inline-flex items-center gap-2 flex-wrap" data-testid="potential-estimate-unscouted" data-potential-hidden={view.reason}>
         <span
@@ -154,14 +164,20 @@ export default function PotentialEstimate({ view, size = "cell", action = null, 
   return (
     <span className="inline-flex flex-col gap-1">
       <span className={`inline-flex items-baseline gap-x-1.5 gap-y-1 ${size === "cell" ? "flex-nowrap" : "flex-wrap"}`} data-testid="potential-estimate">
-        <span
-          className={`tabular-nums whitespace-nowrap ${unsure ? "text-cz-3" : "text-cz-1"} ${NUMBER_CLASS[size]}`}
-          title={`${certaintyWord}. ${t("rider:potentialEstimate.notAFact")}`}
-          data-potential-value={view.value}
-          data-potential-certainty={view.certainty}
-        >
-          {view.value}
-        </span>
+        {/* Ejer 3/12 (#9104, #9064-mønstret): sikkerhedsordet står i en tooltip, der
+            åbner ved hover, fokus og tryk på telefon. Knappen er kun et anker: et tryk
+            viser tooltippen og må ikke åbne rytteren i en klikbar tabelrække. */}
+        <Tooltip label={`${certaintyWord}. ${t("rider:potentialEstimate.notAFact")}`} id={undefined}>
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
+            className={`tabular-nums whitespace-nowrap rounded-cz px-1 -mx-1 focus-visible:outline-2 focus-visible:outline-cz-accent ${unsure ? "text-cz-3" : "text-cz-1"} ${NUMBER_CLASS[size]}`}
+            data-potential-value={view.value}
+            data-potential-certainty={view.certainty}
+          >
+            {view.value}
+          </button>
+        </Tooltip>
         {action}
       </span>
       {sub && <span className="text-2xs font-normal text-cz-3">{sub}</span>}

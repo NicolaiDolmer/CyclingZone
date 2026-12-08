@@ -64,6 +64,18 @@ export function academyTargetSquad(birthdate: string | null | undefined, seasonY
 }
 
 /**
+ * #9158: youth squad for a rider on the normal market, or null when he has
+ * none. Mirror of backend auction_market_youth_squad_9158: season age 23+ or an
+ * unknown age has no youth squad (no guess), unlike academyTargetSquad.
+ */
+export function marketYouthSquad(birthdate: string | null | undefined, seasonYear: number | null | undefined): YouthSquad | null {
+  if (!Number.isFinite(seasonYear)) return null;
+  const age = ageForSeason(birthdate, seasonYear);
+  if (age === null || age > U23_MAX_SEASON_AGE) return null;
+  return age <= JUNIOR_MAX_SEASON_AGE ? "junior" : "u23";
+}
+
+/**
  * Er truppen fuld? Et ukendt antal (null) eller en ukendt trup er aldrig fuld:
  * frontenden er kun et UX-spejl, backend-RPC'en er den autoritative gate, og vi
  * må hellere lade et bud gå til serveren end spærre en spiller der har plads.

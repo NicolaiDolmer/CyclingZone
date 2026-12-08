@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildSponsorPayments, projectRemainingStages } from "./sponsorPayments.js";
+import { buildSponsorPayments, deriveBoardSponsorEffect, projectRemainingStages } from "./sponsorPayments.js";
 import { projectOffer } from "./sponsorOfferProjection.js";
 
 // #4265 — Sponsors-sidens Payments-fane + Overview-tal. Fixturen spejler
@@ -159,4 +159,27 @@ test("projectOffer — ukendt etapetal viser puljen, men ingen opdigtet sats", (
   assert.equal(p.certain, 200);
   assert.equal(p.raceDayPool, 100);
   assert.equal(p.rate, null);
+});
+
+// #7928 (ejer 4/12, W1): bestyrelsens tillæg står som sin egen linje.
+test("#7928: sæsonstartens kontrakt-række deles i garanti + bestyrelsens tillæg", () => {
+  const rows = [{
+    type: "sponsor",
+    amount: 685_350,
+    metadata: { code: "tx.sponsor.seasonStartContract", params: { base: 571_125, modifier: 1.2 } },
+  }];
+  assert.deepEqual(deriveBoardSponsorEffect(rows), { contractBase: 571_125, paid: 685_350, bonus: 114_225, pct: 20 });
+  const payments = buildSponsorPayments({ contract: { per_race_day_rate: 460 }, seasonNumber: 6, transactions: rows });
+  assert.deepEqual(payments.guaranteed.rows, [
+    { kind: "base", amount: 571_125 },
+    { kind: "boardBonus", amount: 114_225, pct: 20 },
+  ]);
+  assert.equal(payments.guaranteed.total, 685_350);
+});
+
+test("#7928: uden kontrakt-metadata vises ingen split (intet gættes)", () => {
+  const rows = [{ type: "sponsor", amount: 500_000, metadata: null }];
+  assert.equal(deriveBoardSponsorEffect(rows), null);
+  const payments = buildSponsorPayments({ transactions: rows });
+  assert.deepEqual(payments.guaranteed.rows, [{ kind: "base", amount: 500_000 }]);
 });

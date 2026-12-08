@@ -1,6 +1,7 @@
 import { test, expect } from "./e2e-base.js";
 import { installNetworkMocks, login, stabilizePage, json, RIDERS, TEST_TEAM, evidenceShotPath } from "./fixtures.js";
 import { riderSearchInput, resetRiderFilters } from "./lib/riders-title-bar.ts";
+import { riderLinkName } from "./lib/rider-link-name.ts"; // #7947: navnet starter med den synlige tekst
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-09-16T12:00:00Z"));
@@ -21,14 +22,14 @@ test("filters, sort and page survive a rider visit and browser back", async ({ p
   await expect(search).toHaveValue("Ada");
   await expect(page).not.toHaveURL(new URL(rawUrl, page.url()).href);
   const filteredUrl = await page.evaluate(() => location.href);
-  await page.getByRole("link", { name: "Ada Pedersen", exact: true }).click();
+  await page.getByRole("link", { name: riderLinkName("Ada Pedersen") }).click();
   await expect(page).toHaveURL(/\/riders\/rider-1/);
   await page.goBack();
   await expect(page).toHaveURL(filteredUrl);
   await expect(search).toHaveValue("Ada");
-  await expect(page.getByRole("link", { name: "Ada Pedersen", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: riderLinkName("Ada Pedersen") })).toBeVisible();
   await expect(page).toHaveURL(/page=2/);
-  await page.getByRole("link", { name: "Ada Pedersen", exact: true }).click();
+  await page.getByRole("link", { name: riderLinkName("Ada Pedersen") }).click();
   await page.getByRole("button", { name: "Tilbage", exact: true }).click();
   await expect(page).toHaveURL(filteredUrl);
   await expect(search).toHaveValue("Ada");
@@ -37,7 +38,7 @@ test("filters, sort and page survive a rider visit and browser back", async ({ p
 test("the existing session fallback restores filters on direct list navigation and a URL takes precedence", async ({ page }) => {
   await page.goto("/riders?q=Ada&sort=firstname&sort_dir=asc");
   await expect(page.getByTestId("filter-name")).toHaveValue("Ada");
-  await page.getByRole("link", { name: "Ada Pedersen", exact: true }).click();
+  await page.getByRole("link", { name: riderLinkName("Ada Pedersen") }).click();
   await expect(page).toHaveURL(/\/riders\/rider-1/);
   await page.goto("/riders");
   await expect(page.getByTestId("filter-name")).toHaveValue("Ada");
@@ -82,7 +83,7 @@ test("rapid typing never loses characters to an older URL transition", async ({ 
   }
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-  await page.getByRole("link", { name: "Ada Pedersen", exact: true }).click();
+  await page.getByRole("link", { name: riderLinkName("Ada Pedersen") }).click();
   await page.goBack();
   await expect(page.getByTestId("filter-name")).toHaveValue("Ada Pedersen");
 });
@@ -93,7 +94,7 @@ test("legacy filter URL normalizes once and reset stays empty after profile/back
   await expect.poll(() => new URL(page.url()).searchParams.has("min_uci")).toBe(false);
   await resetRiderFilters(page);
   await expect(page.getByTestId("filter-name")).toHaveValue("");
-  await page.getByRole("link", { name: "Ada Pedersen", exact: true }).click();
+  await page.getByRole("link", { name: riderLinkName("Ada Pedersen") }).click();
   await page.goBack();
   await expect(page.getByTestId("filter-name")).toHaveValue("");
   await expect.poll(() => new URL(page.url()).search).toBe("");
@@ -115,7 +116,7 @@ test("quick scout needs no column switch or horizontal scroll and stays on the f
     return json(route, { ok: true, assignment: { readyOn: "2026-09-17" } });
   });
   await page.goto("/riders?nationality_code=dk");
-  const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: "Mikkel Hansen", exact: true }) });
+  const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: riderLinkName("Mikkel Hansen") }) });
   const scout = row.getByRole("button", { name: /^Scout$/ });
   await expect(scout).toBeVisible();
   // Mobile may need vertical scrolling to the second row. The action must
@@ -138,7 +139,8 @@ test("quick scout needs no column switch or horizontal scroll and stays on the f
   await expect(row.getByText(/Rapport om/)).toBeVisible();
   if (testInfo.project.name === "mobile-chromium") {
     await page.setViewportSize({ width: 375, height: 852 });
-    await expect(page.getByRole("columnheader")).toHaveCount(4);
+    // #9065 (ejer 3/12, 01d A + 01f B): Flag, Rytter, Alder, Rating og Potentiale med Scout.
+    await expect(page.getByRole("columnheader")).toHaveCount(5);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });
@@ -153,7 +155,7 @@ test("a rejected scout shows an error and preserves the filters for retry", asyn
   }));
   await page.route("**/api/scouting/assignments", route => json(route, { ok: false, error: "failed" }, 400));
   await page.goto("/riders?q=Mikkel");
-  const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: "Mikkel Hansen", exact: true }) });
+  const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: riderLinkName("Mikkel Hansen") }) });
   await row.getByRole("button", { name: /^Scout$/ }).click();
   await expect(row.getByRole("alert")).toBeVisible();
   await expect(page.getByTestId("filter-name")).toHaveValue("Mikkel");

@@ -46,15 +46,22 @@ export function useYouthRaces(squad: YouthSquad) {
 
       // pagination-safe: én pulje i én sæson for én trup (S4: 80 U23-løb og
       // 40 juniorløb fordelt på alle grupper), langt under 1000 rækker.
-      const racesRes = await supabase.from("races")
-        .select("id, name, race_type, stages, stages_completed, status")
+      // #9205: cancelled_at kommer med database/2026-12-05-9205-race-cancelled-no-field.sql.
+      // Foer migrationen findes kolonnen ikke: hent saa uden (intet loeb er aflyst endnu).
+      const loadRaces = (columns: string) => supabase.from("races")
+        .select(columns)
         .eq("season_id", seasonId)
         // Ungdomspuljen er trup-specifik (#5517), så puljen alene udpeger
         // truppens løb; races.squad er ikke i de genererede typer endnu.
         .eq("league_division_id", poolId);
+      // schema-columns-ok: cancelled_at og cancel_reason tilfoejes af database/2026-12-05-9205-race-cancelled-no-field.sql, applied post-merge.
+      let racesRes = await loadRaces("id, name, race_type, stages, stages_completed, status, cancelled_at, cancel_reason");
+      if (racesRes.error && /cancelled_at|cancel_reason/.test(String(racesRes.error.message ?? ""))) {
+        racesRes = await loadRaces("id, name, race_type, stages, stages_completed, status");
+      }
       if (!isCurrent()) return;
       if (racesRes.error) { setStatus("error"); return; }
-      const races = (racesRes.data ?? []) as YouthRaceRow[];
+      const races = (racesRes.data ?? []) as unknown as YouthRaceRow[];
       const raceIds = races.map((r) => r.id);
 
       let schedule: YouthScheduleRow[] = [];

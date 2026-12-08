@@ -180,7 +180,8 @@ test("Deal-fanen viser aftalens rækker, inkl. divisions-tillægget (#4376)", as
 
   await expect(page.getByText("Garanteret ved sæsonstart")).toBeVisible();
   await expect(page.getByText("214.200 CZ$")).toBeVisible();
-  await expect(page.getByText("124 etaper i division 2")).toBeVisible();
+  // #7928 W1: underteksten viser sæsonens stand i stedet for divisionens etapetal.
+  await expect(page.getByText("33 af 124 etaper kørt")).toBeVisible();
   await expect(page.getByText("42.780 CZ$ over sæsonen")).toBeVisible();
   // Aftalen er prissat i D3, holdet kører i D2 → gulv 0 + 50 % af (400.000 −
   // 340.000) = 30.000. Tallet skal staa paa fladen, ikke kun i motoren.
@@ -220,6 +221,7 @@ test("Payments-fanen grupperer sæsonens udbetalinger og summer til det samme ta
 
 test("Next season: tilbuddene inline, Review & sign → confirm-strip, og kun ét guld", async ({ page }, testInfo) => {
   const capture = testInfo.project.name === "desktop-chromium";
+  const isPhone = testInfo.project.name.startsWith("mobile");
   await login(page);
   await page.goto("/sponsors");
 
@@ -229,25 +231,39 @@ test("Next season: tilbuddene inline, Review & sign → confirm-strip, og kun é
 
   await page.getByRole("tab", { name: "Næste sæson" }).click();
   await expect(page).toHaveURL(/\/sponsors\?tab=next$/);
-  // ... og paa Next season-fanen dæmpes den, saa "Underskriv aftale" er skærmens ene guld.
-  await expect(headerCta).not.toHaveClass(/bg-cz-accent/);
+  // #7928 W2: paa Next season-fanen er knappen en genvej til stedet man staar,
+  // saa den skjules; "Underskriv aftale" er skærmens ene guld.
+  await expect(headerCta).toHaveCount(0);
 
   await expect(page.getByText("5 tilbud · division 2 · 124 etaper")).toBeVisible();
+  // #7928 W2: én kort linje; forklaringen bor i folden.
   await expect(
-    page.getByText(/Beløbet låses i det øjeblik du skriver under/),
+    page.getByText(/Det store tal er det, sponsoren betaler, hvis du kører alle 124 etaper/),
   ).toBeVisible();
 
-  // Fem tilbud som tabelrækker (ikke en modal).
-  await expect(page.getByRole("button", { name: "Gennemgå og underskriv" })).toHaveCount(5);
-  await expect(page.getByText("Meridian Bank")).toBeVisible();
-  await expect(page.getByText("Den sikre aftale · 1 sæson")).toBeVisible();
-  await expect(page.getByText("412.160 CZ$")).toBeVisible();
-  await expect(page.getByText("448.000 CZ$ hvis du kører hver etape")).toBeVisible();
-  await expect(page.getByText("289 CZ$")).toBeVisible();
+  // Telefon: ét kort pr. tilbud. Computer: tabelrækker. Begge findes i DOM'en,
+  // saa tekst-opslag filtreres til det synlige.
+  const visible = (locator) => locator.filter({ visible: true });
+  await expect(page.getByRole("button", { name: /Gennemgå og underskriv/ })).toHaveCount(5);
+  await expect(visible(page.getByText("Meridian Bank", { exact: true }))).toBeVisible();
+  await expect(visible(page.getByText(/^Den sikre aftale · 1 sæson$/i))).toBeVisible();
+  // #7928 W2: det store tal er beløbet ved alle etaper, højeste først
+  // (Alta 483.840 > Meridian 448.000); garantien står småt under.
+  await expect(visible(page.getByText("483.840 CZ$"))).toBeVisible();
+  await expect(visible(page.getByText("448.000 CZ$"))).toBeVisible();
+  if (isPhone) {
+    await expect(visible(page.getByText("412.160 CZ$"))).toBeVisible();
+  } else {
+    await expect(page.getByRole("columnheader", { name: "Ved alle etaper" })).toBeVisible();
+    await expect(page.getByText("412.160 CZ$ garanteret")).toBeVisible();
+    const firstRow = page.getByRole("row").nth(1);
+    await expect(firstRow).toContainText("Alta Cycles");
+  }
+  await expect(visible(page.getByText("289 CZ$"))).toBeVisible();
   // Projicerede rater, ikke payloadens perRaceDayRate — fanger drift i projektionen.
-  await expect(page.getByText("2.095 CZ$")).toBeVisible();
-  await expect(page.getByText(/35\.840 CZ\$ underskriftsbonus/)).toBeVisible();
-  await expect(page.getByText(/Slut i top-40% af din division/)).toBeVisible();
+  await expect(visible(page.getByText("2.095 CZ$"))).toBeVisible();
+  await expect(visible(page.getByText(/35\.840 CZ\$ underskriftsbonus/))).toBeVisible();
+  await expect(visible(page.getByText(/Slut i top-40% af din division/))).toBeVisible();
 
   if (capture) {
     await page.screenshot({
@@ -256,7 +272,9 @@ test("Next season: tilbuddene inline, Review & sign → confirm-strip, og kun é
     });
   }
 
-  const reviewButton = page.getByRole("button", { name: "Gennemgå og underskriv" }).first();
+  const reviewButton = page.getByRole("button", { name: /Gennemgå og underskriv/ })
+    .filter({ visible: true })
+    .nth(1); // Meridian står nr. 2 (448.000 efter Altas 483.840)
   await reviewButton.scrollIntoViewIfNeeded();
   await reviewButton.click();
   await expect(page.getByText(/Underskriv med Meridian Bank i 1 sæson\?/)).toBeVisible();
@@ -293,7 +311,7 @@ test("prissætnings-forklaringen overlevede modalen: enhed, division og tillæg 
   await page.getByRole("button", { name: "Division 1 · 140 etaper" }).click();
   await expect(page.getByText(/divisions-tillæg på 100\.000 CZ\$/)).toBeVisible();
   // Raten følger den valgte divisions etapetal (140 i D1).
-  await expect(page.getByText("256 CZ$")).toBeVisible();
+  await expect(page.getByText("256 CZ$").filter({ visible: true })).toBeVisible();
 
   // Bestyrelsens modifier rører kun garantien (BOARD_RULES.md §5).
   await expect(page.getByText(/Den rører ikke etape-pengene eller bonusserne/)).toBeVisible();

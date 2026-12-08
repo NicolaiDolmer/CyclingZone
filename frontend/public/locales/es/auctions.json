@@ -54,7 +54,11 @@
     "feedTitleOff": "Mostrar el panel de pujas en directo",
     "searchPlaceholder": "Buscar ciclistas",
     "searchAria": "Buscar ciclistas en subasta",
-    "moreFilters": "Más filtros"
+    "moreFilters": "Más filtros",
+    "myBids": "Mis pujas",
+    "hideOutbid": "Ocultar superadas",
+    "listLabel": "Subastas",
+    "listAll": "Todas las subastas"
   },
   "nav": {
     "history": "Historial"
@@ -107,13 +111,14 @@
     "salary": "Salario",
     "potential": "Potencial",
     "popularity": "Popularidad",
-    "popularityTitle": "Popularidad entre los aficionados (0-100). La usa el objetivo de ciclista estrella del plan a 5 años de la directiva.",
+    "popularityTitle": "Popularidad entre los aficionados (0-100). La usa el objetivo de ciclistas estrella de la directiva.",
     "reputation": "Reputación",
     "reputationTitle": "Reputación en carrera ganada. Es el número que lee la directiva para los ciclistas con perfil.",
     "seller": "Vendedor",
     "bid": "Puja",
     "ovr": "OVR",
-    "ovrTitle": "La media ponderada de las habilidades que necesita su propio rol. El mismo número significa el mismo nivel en cualquier rol."
+    "ovrTitle": "La media ponderada de las habilidades que necesita su propio rol. El mismo número significa el mismo nivel en cualquier rol.",
+    "bidTime": "Puja · tiempo"
   },
   "card": {
     "time": "Tiempo",
@@ -155,7 +160,8 @@
     "expired": "Caducada",
     "hoursMinutes": "{h} h {m} min",
     "minutesSeconds": "{m} min {s} s",
-    "seconds": "{s} s"
+    "seconds": "{s} s",
+    "daysHours": "{d}d {h}h"
   },
   "badge": {
     "winning": "Ganando",
@@ -173,11 +179,7 @@
     "bothFull": "No hay sitio en tu academia ni en tu plantilla sénior (30/30). Vende a un ciclista para pujar.",
     "bothFullU23": "No hay sitio en tu equipo sub-23 ({max}/{max}) ni en tu plantilla sénior (30/30). Vende a un ciclista para pujar.",
     "bothFullJunior": "No hay sitio en tu equipo júnior ({max}/{max}) ni en tu plantilla sénior (30/30). Vende a un ciclista para pujar.",
-    "seniorFull": "Tu plantilla sénior está llena (30/30). Vende a un ciclista para pujar.",
-    "toSenior": "-> se une a tu plantilla sénior",
-    "toAcademy": "-> se une a tu academia",
-    "toU23": "-> se une a tu equipo sub-23",
-    "toJunior": "-> se une a tu equipo júnior"
+    "seniorFull": "Tu plantilla sénior está llena (30/30). Vende a un ciclista para pujar."
   },
   "bid": {
     "minBid": "Mín. {amount} CZ$",
@@ -186,8 +188,6 @@
     "buttonPlace": "Pujar",
     "buttonRaise": "Subir",
     "buttonError": "Error",
-    "buttonPlaceAria": "Hacer puja",
-    "buttonRaiseAria": "Subir tu puja",
     "sellerLabel": "Estás vendiendo",
     "blockedBelowMin": "Sube tu puja a al menos {amount} CZ$ para pujar.",
     "blockedExpired": "Esta subasta ha terminado. Actualiza para ver el resultado.",
@@ -224,7 +224,8 @@
     "startAuctionSuggestion": "Ve a Ciclistas e inicia una subasta",
     "actionClearWishlist": "Mostrar todas las subastas",
     "actionBrowseAll": "Explorar todas las subastas",
-    "actionStartAuction": "Ir a ciclistas"
+    "actionStartAuction": "Ir a ciclistas",
+    "actionClearFilters": "Quitar Mis pujas y Ocultar superadas"
   },
   "feed": {
     "title": "Pujas en directo · tus subastas",
@@ -294,5 +295,18 @@
     "over": "{pct} % por encima del valor est.",
     "at": "Cerca del valor est.",
     "title": "Valor de mercado estimado: {amount} CZ$. Es una estimación de un modelo, no un precio garantizado."
+  },
+  "status": {
+    "leading": "Vas primero",
+    "outbid": "Superado"
+  },
+  "sheet": {
+    "yourBid": "Tu puja",
+    "newBid": "Nueva puja (mínimo {amount} CZ$)",
+    "openProfile": "Abrir perfil",
+    "moreAria": "Más sobre {name}",
+    "meta": "{seller} · {age} años",
+    "close": "Cerrar",
+    "strongestAbilities": "Mejores habilidades"
   }
 }

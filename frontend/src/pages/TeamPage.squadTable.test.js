@@ -16,7 +16,8 @@ const src = readFileSync(join(__dirname, "TeamPage.jsx"), "utf8");
 const localesDir = join(__dirname, "..", "..", "public", "locales");
 
 test("truppen bruger den KANONISKE DataTable, ikke sin egen tabel-markup (#2888)", () => {
-  assert.match(src, /<DataTable\b/, "trup-tabellen skal renderes af den delte DataTable");
+  // #9074: EngineDataTable vælger mellem DataTable og TanStack-tabellen (samme props).
+  assert.match(src, /<EngineDataTable\b/, "trup-tabellen skal renderes af den delte tabel (EngineDataTable)");
   assert.doesNotMatch(
     src,
     /<table\b/,
@@ -33,7 +34,7 @@ test("rækkeklik navigerer stadig til rytterprofilen via rowProps (#1796)", () =
 });
 
 test("trup-tabellen er dense — lavere rækker (#2906 punkt 3)", () => {
-  assert.match(src, /<DataTable[\s\S]{0,400}?\bdense\b/, "DataTable skal få dense-flaget");
+  assert.match(src, /<EngineDataTable[\s\S]{0,400}?\bdense\b/, "tabellen skal få dense-flaget");
 });
 
 test("rating vises som TAL og kan sorteres (#2906 punkt 2 / #2888 punkt 2)", () => {
@@ -86,7 +87,8 @@ test("evne-tilstanden viser alle 15 evner + rating, uden de beskrivende kolonner
 test("evne-matricen bruger den strammeste gutter (ejer 25/7: 'for langt fra hinanden')", () => {
   const abilityBlock = src.match(/const abilityColumns = STATS\.map[\s\S]{0,900}?\n {2}\}\)\);/);
   assert.ok(abilityBlock, "abilityColumns skal findes");
-  assert.match(abilityBlock[0], /tight: true/, "de 15 evne-kolonner skal bruge tight (px-1), ikke compact (px-2)");
+  // TASTE-tabel (ejer 4/12): evnerne står endnu tættere, i matrix-trinnet (px-0.5).
+  assert.match(abilityBlock[0], /tight: "matrix"/, "de 15 evne-kolonner skal bruge matrix-gutteren, ikke compact (px-2)");
   assert.doesNotMatch(abilityBlock[0], /compact: true/);
 });
 

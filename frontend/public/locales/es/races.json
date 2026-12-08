@@ -127,6 +127,7 @@
     "luxuryHelperPlan": "Sin plan guardado. Como gregario de lujo, sigue la sugerencia.",
     "luxuryHelperPlanLocked": "Sin plan guardado. Como gregario de lujo, siguió la sugerencia.",
     "noFit": "Este plan ya no encaja con su rol. Elige uno nuevo.",
+    "rideInCaptainWarning": "Afloja en el final y puede perder tiempo en la general.",
     "colPlan": "Plan para la etapa {number}",
     "colPlanRaceDay": "Plan para la carrera",
     "change": "Cambiar",
@@ -1161,6 +1162,7 @@
       "selection_withdrawn_locked": "Retiraste al equipo. La participación queda cerrada tras la primera etapa.",
       "selection_withdrawn": "Te has retirado de esta carrera, así que no se puede guardar una alineación para ella.",
       "selection_train_now_locked": "A los ciclistas que han entrenado hoy no se les puede añadir ni quitar de la carrera de hoy.",
+      "selection_rider_date_settled": "Los ciclistas que ya entrenaron en la fecha de esta carrera no se pueden añadir a la carrera.",
       "selection_youth_squad_train_only": "Esta plantilla está en Solo entrenar. Cámbiala a Participar en carreras en la página de la plantilla para inscribirla.",
       "selection_duplicate_race": "No se pudo guardar: la misma carrera se incluyó dos veces. Inténtalo de nuevo.",
       "selection_bulk_too_large": "Puedes guardar como máximo {max} carreras modificadas a la vez. Guarda algunas ahora y luego el resto.",
@@ -1649,6 +1651,10 @@
       "nextStage": "Próxima etapa"
     },
     "backToLibrary": "Biblioteca de carreras",
+    "cancelledTitle": "Carrera cancelada",
+    "cancelledBody": "Ningún equipo pudo tomar la salida, así que la carrera no se disputó. Sin resultados, puntos ni premios. Los ciclistas previstos entrenaron con normalidad en su lugar.",
+    "cancelledBodyMissedDate": "La carrera no se pudo disputar en su fecha, así que se canceló. Sin resultados, puntos ni premios. Los ciclistas previstos entrenaron con normalidad en su lugar.",
+    "cancelledStatus": "Cancelada",
     "back": "Atrás",
     "raceDnaLabel": "Esta carrera:",
     "terrainDna": {

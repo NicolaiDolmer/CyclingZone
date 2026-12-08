@@ -29,10 +29,15 @@
 // ejeren valgte rammen 14/8.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { statColor, statTextColor, contrastRatio } from "./statColor.js";
+import { statColor, statTextColor, contrastRatio, INK_DARK, INK_LIGHT } from "./statColor.js";
 
 const THEMES = ["light", "dark"];
-const MIN_INK_CONTRAST = 3.0;   // WCAG stor tekst
+
+test("blækket er rent sort og rent hvidt (ejer 5/12)", () => {
+  assert.equal(INK_DARK, "#000000");
+  assert.equal(INK_LIGHT, "#ffffff");
+});
+const MIN_INK_CONTRAST = 4.5;   // WCAG AA normal tekst (spor 9, ejer 5/12: rent sort/hvidt blæk)
 const MIN_STEP_SEPARATION = 3.0; // ΔE (OKLab ×100) for et 10-points spring
 const MIN_ENDS_SEPARATION = 25;  // ΔE mellem rating 5 og 90
 

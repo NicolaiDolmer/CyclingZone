@@ -62,20 +62,20 @@ function previewTrainingWeekEnabled() {
     const param = new URLSearchParams(window.location.search).get("trainingWeek");
     if (param === "1") localStorage.setItem("cz_mock_training_week", "1");
     if (param === "0") localStorage.setItem("cz_mock_training_week", "0");
-    return localStorage.getItem("cz_mock_training_week") === "1";
+    return localStorage.getItem("cz_mock_training_week") !== "0";
   } catch {
     return false;
   }
 }
 
-// #8592: "Kun denne dag" paa preview (?dayOverride=1); kontakten er off i prod. Valgene lever i
+// #8592: "Kun denne dag" paa preview. Kontakten er on i prod, saa preview er det ogsaa; ?dayOverride=0 slukker. Valgene lever i
 // hukommelsen for preview-sessionen (Map dato -> { rytter: { session } }).
 function previewDayOverrideEnabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("dayOverride");
     if (param === "1") localStorage.setItem("cz_mock_day_override", "1");
     if (param === "0") localStorage.setItem("cz_mock_day_override", "0");
-    return localStorage.getItem("cz_mock_day_override") === "1";
+    return localStorage.getItem("cz_mock_day_override") !== "0";
   } catch {
     return false;
   }
@@ -180,6 +180,55 @@ export function previewSingleRaceDay() {
 
 const assigned = {};
 
+// #8548/#8549 (spor 9, 5/12): plantype pr. rytter, som GET /programs' rotations-del. Kontakterne
+// training_rotation og training_week_priority er on i prod, saa preview viser dem ogsaa.
+// ?weekBlocks=0 slukker begge (Program som foer ugeblokkene).
+const planKinds = {};
+let weekBlocksSeeded = false;
+
+export function previewWeekBlocksEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("weekBlocks");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_week_blocks", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_week_blocks", "0");
+    return localStorage.getItem("cz_mock_week_blocks") !== "0";
+  } catch {
+    return false;
+  }
+}
+
+// Een rytter (den der koerer loeb i preview-ugen) staar paa ugeblokke med det haarde pas laast
+// paa foerste felt, saa laasen og "taget af loeb" kan ses uden at klikke noget. Fiktion, ingen motortal.
+const PREVIEW_BLOCK_HARD = { mon: "vo2max", tue: "threshold", wed: "vo2max", thu: "recovery", fri: "threshold", sat: "tempo" };
+export function previewWeekBlockDays() {
+  return Object.fromEntries(WEEKDAYS.map((w) => {
+    if (w === "sun") return [w, { session: "rest", intensity: INTENSITY.rest }];
+    const hard = PREVIEW_BLOCK_HARD[w];
+    const slots = [hard, "endurance", "technique", "recovery", "endurance"];
+    return [w, { session: hard, intensity: INTENSITY[hard], slots, lockSlot: 0 }];
+  }));
+}
+
+function seedWeekBlocks(seedTraining, riderIds) {
+  if (weekBlocksSeeded || !riderIds.length) return;
+  weekBlocksSeeded = true;
+  seedTraining.riderWeekPlans[riderIds[0]] = previewWeekBlockDays();
+  planKinds[riderIds[0]] = { planKind: "week", rotation: null };
+}
+
+function rotationWrite(body, seedTraining) {
+  const riderId = body?.riderId;
+  if (typeof riderId !== "string" || !(riderId in (seedTraining.condition ?? {}))) return { status: 400, body: { error: "invalid_rider" } };
+  const prev = planKinds[riderId] ?? { planKind: null, rotation: null };
+  const rotation = Array.isArray(body.passes)
+    ? { passes: body.passes, keepPlace: body.keepPlace === true, startIndex: Number.isInteger(body.startIndex) ? body.startIndex : 0 }
+    : prev.rotation;
+  const planKind = body.planKind === "week" || body.planKind === "rotation" ? body.planKind : prev.planKind;
+  planKinds[riderId] = { planKind, rotation };
+  if (!seedTraining.riderWeekPlans[riderId]?.mon?.session) seedTraining.riderWeekPlans[riderId] = previewSeed();
+  return { status: 200, body: { ok: true, riderId, ...planKinds[riderId] } };
+}
+
 function copyOf(program) {
   return Object.fromEntries(WEEKDAYS.map((w) => [w, { session: program.days[w], intensity: INTENSITY[program.days[w]] }]));
 }
@@ -221,7 +270,8 @@ function previewForecast(seedTraining) {
   ids.forEach((id, index) => {
     const days = seedTraining.riderWeekPlans?.[id] ?? previewSeed();
     const entry = days[TODAY_WEEKDAY()] ?? { session: "endurance" };
-    const raceSlots = index === 0 ? [2] : [];
+    // #9157: en rytter i dagens loeb (racingToday) koerer loebet paa et af felterne, som i prod.
+    const raceSlots = index === 0 || seedTraining.racingToday?.[id] ? [2] : [];
     let fatigue = Number(seedTraining.condition[id]?.fatigue ?? 40);
     for (let slot = 0; slot < SLOTS; slot += 1) {
       const session = raceSlots.includes(slot) ? "race" : (entry.slots?.[slot] ?? entry.session);
@@ -241,7 +291,7 @@ function previewForecast(seedTraining) {
 export function trainingProgramsMockRoute(method, pathname, body, seedTraining) {
   if (!/^\/api\/training\/programs(\/|$)/.test(pathname)) return null;
   if (/\/programs\/day-overrides\/?$/.test(pathname)) return dayOverridesMockRoute(method, body, seedTraining); // #8592
-  // #8580: dagsvaelgerens uge. ?trainingWeek=1 taender den paa preview (kontakten er off i prod).
+  // #8580: dagsvaelgerens uge. On som i prod; ?trainingWeek=0 slukker den paa preview.
   if (method === "GET" && pathname.endsWith("/forecast/week")) {
     return { status: 200, body: previewTrainingWeekEnabled() ? previewWeek(seedTraining) : { available: false, reason: "disabled", days: [] } };
   }
@@ -259,13 +309,26 @@ export function trainingProgramsMockRoute(method, pathname, body, seedTraining) 
   if (method === "GET" && pathname.endsWith("/forecast")) {
     return { status: 200, body: cellsOn ? previewForecast(seedTraining) : { available: false, riders: {} } };
   }
+  const blocksOn = cellsOn && previewWeekBlocksEnabled();
+  if (blocksOn) seedWeekBlocks(seedTraining, riderIds);
+  if (method === "PUT" && pathname.endsWith("/rotation")) {
+    return blocksOn ? rotationWrite(body, seedTraining) : { status: 409, body: { error: "feature_disabled" } };
+  }
   if (method === "GET" && /\/programs\/?$/.test(pathname)) {
     const seeds = cellsOn
       ? Object.fromEntries(riderIds.filter((id) => !seedTraining.riderWeekPlans[id]?.mon?.session).map((id) => [id, previewSeed()]))
       : {};
     return {
       status: 200,
-      body: { enabled: catalogOn, cellsEnabled: cellsOn, slots: SLOTS, catalog: catalogOn ? PREVIEW_TRAINING_PROGRAMS : [], assigned: { ...assigned }, seeds },
+      body: {
+        enabled: catalogOn, cellsEnabled: cellsOn, slots: SLOTS, catalog: catalogOn ? PREVIEW_TRAINING_PROGRAMS : [], assigned: { ...assigned }, seeds,
+        ...(blocksOn ? {
+          rotationEnabled: true,
+          rotations: Object.fromEntries(Object.entries(planKinds).filter(([, v]) => v.planKind || v.rotation)),
+          weekPriorityEnabled: true,
+          weekPriorityPlans: Object.keys(planKinds).filter((id) => planKinds[id].planKind === "week"),
+        } : {}),
+      },
     };
   }
   if (!catalogOn && method === "POST") return { status: 404, body: { error: "not_found" } };
@@ -285,6 +348,16 @@ export function trainingProgramsMockRoute(method, pathname, body, seedTraining) 
   if (method === "PUT" && pathname.endsWith("/cell")) {
     const days = seedTraining.riderWeekPlans[body?.riderId];
     if (!days?.[body?.weekday]?.session) return { status: 409, body: { error: "no_program" } };
+    if (body.weekBlock !== undefined) {
+      if (!blocksOn) return { status: 409, body: { error: "feature_disabled" } };
+      const block = body.weekBlock;
+      if (!Array.isArray(block?.slots) || block.slots.length !== SLOTS) return { status: 400, body: { error: "invalid_week_block" } };
+      const day = { ...days[body.weekday], slots: [...block.slots], lockSlot: block.lockSlot };
+      if (day.lockSlot == null) delete day.lockSlot;
+      seedTraining.riderWeekPlans[body.riderId] = { ...days, [body.weekday]: day };
+      if (body.planKind === "week") planKinds[body.riderId] = { ...(planKinds[body.riderId] ?? { rotation: null }), planKind: "week" };
+      return { status: 200, body: { ok: true, riderId: body.riderId, days: seedTraining.riderWeekPlans[body.riderId] } };
+    }
     const entry = { ...days[body.weekday] };
     if (body.slotIndex == null) {
       entry.session = body.session;

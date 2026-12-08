@@ -123,21 +123,65 @@ export function formatGoalValue(value, type) {
   return formatNumber(num);
 }
 
-// #5633 (N4, beta-sweep 26/9) · Visionens meta-linje var "S3 to S6": et raat,
-// absolut saesonnummer uden forklaring, som spillere laeste som en fejl. Nu
-// "4-season plan" i meta-linjen og "Season 3" ved hver milepael (kort nok til
-// 390 px). Planen starter ved den tidligste milepael,
-// hvis den ligger foer startSeason (backend saetter startSeason = mandatets
-// saeson, saa en milepael fra en tidligere saeson ellers faldt uden for spaendet).
-export function visionSpan(vision) {
-  const milestoneSeasons = (vision?.milestones || [])
-    .map((m) => (m?.seasonNumber == null ? NaN : Number(m.seasonNumber)))
-    .filter(Number.isFinite);
-  const pick = (value) => (value == null ? [] : [Number(value)].filter(Number.isFinite));
-  const starts = [...pick(vision?.startSeason), ...milestoneSeasons];
-  const ends = [...pick(vision?.endSeason), ...milestoneSeasons];
-  if (!starts.length || !ends.length) return { start: null, end: null, seasons: null };
-  const start = Math.min(...starts);
-  const end = Math.max(...ends);
-  return { start, end, seasons: end - start + 1 };
+// #7928 (F6, ejer 4/12, design A) · Visionens tidslinje. Afsluttede saesoner
+// (foer den nuvaerende) samles i én linje ("Saeson 3 til 5: 8 af 10 milepaele
+// naaet"), og tidslinjen starter ved "Du er her" i den nuvaerende saeson med de
+// kommende milepaele efter. Samme maal i samme saeson vises én gang (de gamle 3-
+// og 5-aarsplaner kunne begge give samme milepael). Ingen milepael i den
+// nuvaerende saeson: tidslinjen faar et "Du er her"-punkt uden maal.
+function milestoneIdentity(m) {
+  return [
+    m?.type ?? m?.labelKey ?? "",
+    m?.target ?? "",
+    m?.race_scope ?? m?.raceScope ?? "",
+    m?.nationality_code ?? m?.nationalityCode ?? "",
+    m?.cumulative ? 1 : 0,
+    m?.seasonNumber ?? "",
+  ].join("|");
+}
+
+const STATUS_RANK = { achieved: 3, missed: 2, pending: 1 };
+
+export function buildVisionTimeline(vision) {
+  const seen = new Map();
+  for (const m of vision?.milestones || []) {
+    const key = milestoneIdentity(m);
+    const prev = seen.get(key);
+    // Ved en dublet vinder den afgjorte status (naaet/ikke naaet) over "pending".
+    if (!prev || (STATUS_RANK[m.status] ?? 0) > (STATUS_RANK[prev.status] ?? 0)) seen.set(key, m);
+  }
+  const milestones = [...seen.values()]
+    .filter((m) => Number.isFinite(Number(m?.seasonNumber)))
+    .sort((a, b) => Number(a.seasonNumber) - Number(b.seasonNumber));
+
+  const flagged = milestones.find((m) => m.isCurrentSeason);
+  let current = vision?.currentSeason ?? (flagged ? flagged.seasonNumber : null);
+  current = current == null ? null : Number(current);
+  if (!Number.isFinite(current)) {
+    const open = milestones.find((m) => m.status !== "achieved" && m.status !== "missed");
+    current = open ? Number(open.seasonNumber) : (milestones.length ? Number(milestones[milestones.length - 1].seasonNumber) + 1 : null);
+  }
+
+  const past = milestones.filter((m) => Number(m.seasonNumber) < current);
+  const upcoming = milestones.filter((m) => Number(m.seasonNumber) >= current);
+  const completed = past.length ? {
+    start: Number(past[0].seasonNumber),
+    end: Number(past[past.length - 1].seasonNumber),
+    reached: past.filter((m) => m.status === "achieved").length,
+    total: past.length,
+    milestones: past,
+  } : null;
+
+  /** @type {Array<{ kind: string, milestone?: any, seasonNumber?: number, isHere: boolean }>} */
+  const nodes = upcoming.map((m) => ({ kind: "milestone", milestone: m, isHere: Number(m.seasonNumber) === current }));
+  if (current != null && !nodes.some((n) => n.isHere)) nodes.unshift({ kind: "here", seasonNumber: current, isHere: true });
+  // Kun det foerste punkt i den nuvaerende saeson baerer "Du er her".
+  let hereShown = false;
+  for (const n of nodes) {
+    if (n.isHere && !hereShown) { hereShown = true; continue; }
+    n.isHere = false;
+  }
+
+  const end = upcoming.length ? Number(upcoming[upcoming.length - 1].seasonNumber) : current;
+  return { current, completed, nodes, upcomingCount: upcoming.length, span: current == null ? null : { start: current, end } };
 }

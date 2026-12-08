@@ -23,7 +23,7 @@ test("#4557 board: contextKey er selv betinget (citat-nøgler kan mangle pr. ark
 });
 
 test("#4557 board: minute-feed rækker attribueres altid til memberName, aldrig anonymt", () => {
-  assert.match(source, /\[minute\.memberName, formatWeekdayOnly\(minute\.occurredAt\)\]\.filter\(Boolean\)/);
+  assert.match(source, /\[minute\.memberName, formatWeekdayShortDate\(minute\.occurredAt\)\]\.filter\(Boolean\)/);
   assert.match(source, /t\(minute\.textKey, minute\.textParams \|\| \{\}\)/);
 });
 
@@ -59,4 +59,16 @@ test("#5633 board: synlig instruktion over medlems-gitteret (ikke kun en hover-o
 test("#5633 board: medlems-tiles reserverer samme navne-hoejde uanset navnelaengde (ingen ujaevnt gitter)", () => {
   assert.match(source, /line-clamp-2 min-h-\[26px\] w-full wrap-break-word/);
   assert.match(source, /className="flex w-full min-w-0 flex-col items-center gap-0 text-center transition-opacity hover:opacity-80"/);
+});
+
+test("#7928 F4 referat: formandens citat gentages ikke i feedet, og delta 0 skjules", () => {
+  assert.match(source, /minute\.textKey !== quoteKey/);
+  assert.match(source, /minute\.delta !== 0/);
+});
+
+test("#7928 F4 medlemspanel: stemningen forklares med aarsag (moodReason), ellers gammel linje", () => {
+  const panel = readFileSync(join(__dirname, "MemberPanel.jsx"), "utf8");
+  assert.match(panel, /member\.moodReason/);
+  assert.match(panel, /boardroom\.board\.moodReason\.line/);
+  assert.match(panel, /m\.delta !== 0/);
 });

@@ -23,13 +23,15 @@
     "contractBy": "Kontrakt udløber senest sæson",
     "contractAny": "Alle kontrakter",
     "contractNone": "Uden kontrakt",
-    "contractSeason": "Sæson {season}"
+    "contractSeason": "Sæson {season}",
+    "autoPriceRange": "Auto-pris CZ$ (min-max)"
   },
   "toggles": {
     "freeAgent": "Fri agent",
     "u25": "U25",
     "u23": "U23",
-    "showAi": "Vis AI-hold"
+    "showAi": "Vis AI-hold",
+    "autoPriceOnly": "Har auto-pris"
   },
   "stats": {
     "section": "Evne-filtre",
@@ -61,6 +63,10 @@
     "valueDeviation": {
       "min": "Afvigelse ≥ {value}%",
       "max": "Afvigelse ≤ {value}%"
+    },
+    "autoPrice": {
+      "min": "Auto-pris ≥ {amount} CZ$",
+      "max": "Auto-pris ≤ {amount} CZ$"
     },
     "teamSelected": "Hold valgt",
     "statRange": "{label} {min}-{max}",

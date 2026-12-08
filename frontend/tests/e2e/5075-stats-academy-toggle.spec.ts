@@ -2,6 +2,7 @@ import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { installNetworkMocks, login, stabilizePage, RIDERS, TEST_TEAM, json, evidenceShotPath } from "./fixtures.js";
 import { wantsObject } from "../../src/preview/mockHandlers.js";
+import { riderLinkName } from "./lib/rider-link-name.ts"; // #7947: navnet starter med den synlige tekst
 
 // #5075 (spillerforslag @cybersimon 9/9, Discord #feedback-and-ideas): Stats-
 // fanen under Mit hold manglede den til-/fravalg af akademiryttere som Trup-
@@ -69,8 +70,8 @@ test("Stats-fanen deler akademi-filteret med Trup-fanen — akademiryttere forsv
   await page.goto("/team");
 
   // Trup-fanen (default) viser begge ryttere.
-  await expect(page.getByRole("link", { name: "Ada Pedersen", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Oskar Berg", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: riderLinkName("Ada Pedersen") })).toBeVisible();
+  await expect(page.getByRole("link", { name: riderLinkName("Oskar Berg") })).toBeVisible();
 
   // Skift til Stats-fanen — SAMME to ryttere skal være der, kontrollen skal
   // findes her, og den skal starte i samme default (begge til) som Trup-fanen.
@@ -78,15 +79,15 @@ test("Stats-fanen deler akademi-filteret med Trup-fanen — akademiryttere forsv
   const statsAcademyToggle = page.getByRole("button", { name: "Akademi (1)" });
   await expect(statsAcademyToggle).toBeVisible();
   await expect(statsAcademyToggle).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("link", { name: "Ada Pedersen", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Oskar Berg", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: riderLinkName("Ada Pedersen") })).toBeVisible();
+  await expect(page.getByRole("link", { name: riderLinkName("Oskar Berg") })).toBeVisible();
 
   // Slå akademi-visningen fra i Stats-fanen — akademirytteren forsvinder fra
   // TABELLEN, seniorrytteren og resten af UI'et er upåvirket.
   await statsAcademyToggle.click();
   await expect(statsAcademyToggle).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByRole("link", { name: "Oskar Berg", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Ada Pedersen", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: riderLinkName("Oskar Berg") })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: riderLinkName("Ada Pedersen") })).toBeVisible();
 
   // PR-bevis (#5075-scope: "Billeder desktop 1440 + mobil 390"). Kun skrevet
   // til repoet når CZ_WRITE_COMMITTED_SHOTS=1 (evidenceShotPath) — en normal
@@ -101,14 +102,14 @@ test("Stats-fanen deler akademi-filteret med Trup-fanen — akademiryttere forsv
   await page.getByRole("tab", { name: /^Trup/ }).click();
   const squadAcademyToggle = page.getByRole("button", { name: "Akademi (1)" });
   await expect(squadAcademyToggle).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByRole("link", { name: "Oskar Berg", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Ada Pedersen", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: riderLinkName("Oskar Berg") })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: riderLinkName("Ada Pedersen") })).toBeVisible();
 
   // Slå filteret til igen FRA Trup-fanen — Stats-fanen skal følge med tilbage.
   await squadAcademyToggle.click();
   await page.getByRole("tab", { name: "Statistik" }).click();
   await expect(page.getByRole("button", { name: "Akademi (1)" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("link", { name: "Oskar Berg", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: riderLinkName("Oskar Berg") })).toBeVisible();
 });
 
 test("Stats-fanen viser ingen tom værktøjslinje for hold uden akademiryttere (#5075 rettespor)", async ({ page }) => {
@@ -118,7 +119,7 @@ test("Stats-fanen viser ingen tom værktøjslinje for hold uden akademiryttere (
   // slet ikke sende et toolbar-element til DataTable.
   await page.goto("/team");
   await page.getByRole("tab", { name: "Statistik" }).click();
-  await expect(page.getByRole("link", { name: "Ada Pedersen", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: riderLinkName("Ada Pedersen") })).toBeVisible();
 
   // Selve filter-kontrollen findes slet ikke (holdet har intet at filtrere på).
   await expect(page.getByRole("button", { name: /^Akademi/ })).toHaveCount(0);
@@ -135,7 +136,7 @@ test("Stats-fanen viser ingen tom værktøjslinje for hold uden akademiryttere (
 
   // Samme tjek på mobil (390 — samme bredde som PR-bevis-screenshottet ovenfor).
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("link", { name: "Ada Pedersen", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: riderLinkName("Ada Pedersen") })).toBeVisible();
   await expect(toolbarBar).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Akademi/ })).toHaveCount(0);
 });

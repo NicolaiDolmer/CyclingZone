@@ -139,7 +139,6 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     stage_page_v2: false,
     training_bulk_day: false,
     academy_intake_pull_enabled: false,
-    academy_page_v2_8081: false,
     jersey_hunt_7855: false, // #7855
 
     development_v2_aging_enabled: false,
@@ -163,6 +162,7 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     spoiler_shield_7859: false,
     talent_marks_7879: false,
     rider_hover_card: false,
+    scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
     day_words_7725: false,
@@ -180,6 +180,9 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
+    player_ideas_6923: false, // #6923 spillernes roadmap-idéer
+    tanstack_table_9074: false, // #9074
+    scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
   });
   assert.equal(f.betaLookups(), 0, "en anonym forespoergsel maa ikke slaa en bruger op");
 });
@@ -230,7 +233,6 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     stage_page_v2: false,
     training_bulk_day: false,
     academy_intake_pull_enabled: false,
-    academy_page_v2_8081: false,
     jersey_hunt_7855: false, // #7855
 
     development_v2_aging_enabled: false,
@@ -254,6 +256,7 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     spoiler_shield_7859: false,
     talent_marks_7879: false,
     rider_hover_card: false,
+    scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
     day_words_7725: false,
@@ -271,6 +274,9 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
+    player_ideas_6923: false, // #6923 spillernes roadmap-idéer
+    tanstack_table_9074: false, // #9074
+    scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
   });
 });
 
@@ -329,7 +335,6 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     stage_page_v2: false,
     training_bulk_day: false,
     academy_intake_pull_enabled: false,
-    academy_page_v2_8081: false,
     jersey_hunt_7855: false, // #7855
 
     development_v2_aging_enabled: false,
@@ -353,6 +358,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     spoiler_shield_7859: false,
     talent_marks_7879: false,
     rider_hover_card: false,
+    scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
     day_words_7725: false,
@@ -370,6 +376,9 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
+    player_ideas_6923: false, // #6923 spillernes roadmap-idéer
+    tanstack_table_9074: false, // #9074
+    scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
   });
   assert.deepEqual(await readPlayerFeatureFlags(supabase, { isBetaTester: true }), {
     auto_accept_enabled: false,
@@ -389,7 +398,6 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     stage_page_v2: false,
     training_bulk_day: false,
     academy_intake_pull_enabled: false,
-    academy_page_v2_8081: false,
     jersey_hunt_7855: false, // #7855
 
     development_v2_aging_enabled: false,
@@ -413,6 +421,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     spoiler_shield_7859: false,
     talent_marks_7879: false,
     rider_hover_card: false,
+    scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
     day_words_7725: false,
@@ -430,6 +439,9 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
+    player_ideas_6923: false, // #6923 spillernes roadmap-idéer
+    tanstack_table_9074: false, // #9074
+    scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
   });
 });
 

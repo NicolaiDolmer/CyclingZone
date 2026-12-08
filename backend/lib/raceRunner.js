@@ -141,6 +141,8 @@ import { loadWithdrawnTeamIds, releaseTeamsThatDidNotStart, reconcileDidNotStart
 import { loadClearedTeamIds } from "./raceEntryClears.js";
 import { floorAwareRescueCap, loadSameDaySiblingNeeds } from "./raceDayFloorPlan.js"; // #7339
 import { recoverInstantTrainingBeforeStage } from "./trainNowInstantRecovery7737.js";
+import { cancelEmptyRaceAtStart } from "./raceCancellation.js"; // #9205
+import { checkStageDateOpen, cancelRaceMissedDateAtStart, holdRaceForSettledDate, isSettledDateLoadError, isStageReleasedForDate, loadRaceSettledRiderIds, releasedStageMayRun, settlementPendingError } from "./raceSettledDate9231.js"; // #9231, #9248
 import { loadRaceTrainNowLock, loadTrainNowInstantRiderIds } from "./trainNowLock.js"; // #6006/#6139, #7737
 import { AUTO_FILL_SOURCES, writeRaceEntriesWithSource } from "./raceEntryAutoFillSource.js";
 import { captureException } from "./sentry.js";
@@ -1463,6 +1465,7 @@ export async function fillMissingTeamEntries({
   // `notify`-parametre) — default rammer den rigtige notifikationsfunktion i drift.
   notify = notifyAssistantFilledSquad,
   today = null, // #6739 (AGENTS 16): injicérbar dag (YYYY-MM-DD) til skadefilteret; null = Copenhagen-dag nu
+  loadSettledRiderIds = loadRaceSettledRiderIds, // #9231: injicérbar for test
 }) {
   // #2962: ufiltreret teams-select (kun test-konto-filtreret, ellers ALLE hold) —
   // 155 rækker 25/7, samme #2951-klasse (vokser med hver signup). Pagineret via
@@ -1607,10 +1610,15 @@ export async function fillMissingTeamEntries({
   // hold der overlevede felt-cap'et, så cappede hold ikke smutter ind i feltet.
   // #4295: en rytter der ALLEREDE står i feltet (holdets egne manuelle picks) må ikke
   // fyldes ind igen af redningen — det ville give en dublet-entry for samme (race, rider).
-  const candidates = (riders || []).filter(
+  const unsettled = (riders || []).filter(
     (r) => !injuredIds.has(r.id) && keptTeamSet.has(r.team_id) && !alreadyEnteredRiderIds.has(r.id)
       && !trainNowLockedRiders.has(r.id)
   );
+  // #9231 (ejer 6/12, valg A): ved en sen start springes ryttere over, hvis en af løbets
+  // etapedatoer allerede er afregnet for dem. Bliver feltet derved for lille, aflyses løbet
+  // af den almindelige gulv-regel (#9205), ikke af datovagten.
+  const settledRiderIds = await loadSettledRiderIds({ supabase, raceId: race.id, riderIds: unsettled.map((r) => r.id) });
+  const candidates = unsettled.filter((r) => !settledRiderIds.has(r.id));
   if (!candidates.length) return [];
 
   const candidateIds = candidates.map((r) => r.id);
@@ -1723,7 +1731,10 @@ export async function fillMissingTeamEntries({
     // #5246: tolerant skrivning — i vinduet mellem backend-deploy og migrationen
     // findes auto_filled_source ikke endnu; saa skrives raekkerne uden kilden i
     // stedet for at vaelte loebsstartens autofyld (raceEntryAutoFillSource.js).
-    const { error: insErr } = await writeRaceEntriesWithSource({ supabase, rows });
+    // #9231 fund 3: en rytter, hvis dato blev afregnet efter udvaelgelsen ovenfor, tages ud
+    // (startliste-triggeren afviser ham), og resten skrives; een rytter vaelter aldrig startet.
+    const { error: insErr, writtenRows, droppedRiderIds } = await writeRaceEntriesWithSource({ supabase, rows, dropRejectedRiders: true });
+    if (!insErr && droppedRiderIds.length) rows.splice(0, rows.length, ...writtenRows);
     if (insErr) {
       // #3420: DB-backstoppet (no_rider_double_booking) er den sidste linje hvis
       // loadFieldBindingContext/excludeBoundRiders ovenfor alligevel skulle overse
@@ -1845,7 +1856,7 @@ export async function resolveRaceSquad({ supabase, race }) {
 // med navn, is_u25, abilities + race_role. Hold MED manager-udtagne entries røres ikke.
 // persist=false (#1102 dryRun): auto-fill beregnes i hukommelsen — ingen DB-insert.
 // stages bruges af autopick til egnethedsscore (suitabilityScore pr. terrain).
-export async function loadEntrantsForRace({ supabase, race, stages = [], persist = true, allowAutofill = true, onTeamsDropped = null, today = null, startedFieldLock = false }) {
+export async function loadEntrantsForRace({ supabase, race, stages = [], persist = true, allowAutofill = true, onTeamsDropped = null, today = null, startedFieldLock = false, onSettledRemoved = null, loadSettledRiderIds = loadRaceSettledRiderIds }) {
   // #4357: Postgres garanterer INGEN rækkefølge uden ORDER BY — kan skifte efter
   // updates/vacuum/planændring. Selve motoren (buildTeamContext) er nu FØRSTE-
   // vinder-deterministisk uafhængigt af denne rækkefølge (se raceSimulator.js), men
@@ -1969,6 +1980,35 @@ export async function loadEntrantsForRace({ supabase, race, stages = [], persist
     }
     existingEntries=existingEntries.filter(row=>!spent.has(row.rider_id));
     injuredEntries=injuredEntries.filter(row=>!spent.has(row.rider_id));
+  }
+  // #9231 (dirigent 6/12): en udtaget rytter, hvis træningsdag på en af løbets datoer allerede
+  // er gjort færdig op, kan ikke starte: ledgeren tager aldrig imod hans belastning. Han tages
+  // ud FØR redning og gulv, så assistenten kan fylde op med ryttere med åben dato, og gulvet
+  // (#4295) afgør resten. Det er ikke en skade, så holdet får ingen skade-undtagelse.
+  // Kun i hukommelsen (dommer M1): rækkerne bliver stående, til etape 1 skrives, så hvert
+  // forsøg ser det samme, og et hold, der ikke kan stille op, stadig får sin besked.
+  // Kalderen sletter de startende holds rækker lige før skrivningen.
+  if (allowAutofill && !(Number(race.stages_completed) > 0) && (existingEntries.length || injuredEntries.length)) {
+    const settled = await loadSettledRiderIds({ supabase, raceId: race.id, riderIds: [...existingEntries, ...injuredEntries].map((row) => row.rider_id), finalOnly: true });
+    if (settled.size) {
+      const removedRows = [...new Map([...existingEntries, ...injuredEntries]
+        .filter((row) => settled.has(row.rider_id)).map((row) => [row.rider_id, { rider_id: row.rider_id, team_id: row.team_id }])).values()];
+      if (persist) onSettledRemoved?.(removedRows);
+      // Codex P1 (#9244): et hold, hvis udtagne alle er afregnet, ser tomt ud og fyldes op af
+      // assistenten med en ny kaptajn, mens de gamle rækker står til etape 1 skrives. De gamle
+      // rækkers lederroller sættes derfor til hjælper først, så de unikke rolle-indeks
+      // (uq_race_entries_captain m.fl.) ikke afviser opfyldningen. Rytterne kan ikke starte,
+      // og rytter-sættet er uændret, så hvert forsøg stadig ser det samme.
+      const leaderIds = [...new Set([...existingEntries, ...injuredEntries]
+        .filter((row) => settled.has(row.rider_id) && row.race_role && row.race_role !== "helper").map((row) => row.rider_id))];
+      if (persist && leaderIds.length) {
+        const { error: roleError } = await supabase.from("race_entries").update({ race_role: "helper" }).eq("race_id", race.id).in("rider_id", leaderIds);
+        if (roleError) throw new Error(`settled-date role release (#9231): ${roleError.message}`);
+      }
+      console.log(`[race ${race.id}] ${removedRows.length} udtaget rytter(e) starter ikke: træningsdagen på løbets dato er allerede gjort op (#9231)`);
+      existingEntries = existingEntries.filter((row) => !settled.has(row.rider_id));
+      injuredEntries = injuredEntries.filter((row) => !settled.has(row.rider_id));
+    }
   }
   // #6740 (ejer-beslutning B 16/10): hold der kun er under gulvet fordi udtagne ryttere
   // blev skadet efter udtagelsen. Måles EFTER afmelding og spent days ovenfor, så de
@@ -2403,6 +2443,17 @@ export function notStartedTeams({ droppedTeamIds = [], selectedTeamIds = new Set
 
 // #6740: "dit hold stillede ikke op" — kaldes kun EFTER at etape 1's resultater er
 // committet. Fejl isoleres: en besked må aldrig vælte en afviklet etape.
+// #9231 (dommer M1): udtagne med afregnet dato på hold, der stiller op, slettes lige før
+// etape 1 skrives. Hold uden en startende beholder rækkerne (frigives som "stillede ikke op").
+export async function removeSettledStarterRows({ supabase, race, removedRows, entrants }) {
+  const startingTeams = new Set((entrants ?? []).map((e) => e.team_id));
+  const riderIds = [...new Set((removedRows ?? []).filter((row) => startingTeams.has(row.team_id)).map((row) => row.rider_id))];
+  if (!riderIds.length) return 0;
+  const { error } = await supabase.from("race_entries").delete().eq("race_id", race.id).in("rider_id", riderIds);
+  if (error) throw new Error(`settled-date selection cleanup (#9231): ${error.message}`);
+  return riderIds.length;
+}
+
 async function sendDidNotStartNotices({ supabase, race, teamIds }) {
   if (!teamIds?.length) return;
   // #6740 (Friis 17/10): frigiv rytterne FØR beskeden — ellers står de bundet løbet ud
@@ -2719,6 +2770,8 @@ export async function simulateRace({
   resolvePeakTrainingQualities: resolveTQsFn = resolvePeakTrainingQualities,
   // #8180: injectable, default stempler/læser races.peak_leadup_all_rows_8180. Kun kaldt når v3=true.
   resolvePeakLeadupAllRows8180: resolvePeakLeadupAllRowsFn = resolvePeakLeadupAllRows8180,
+  // #9205: injectable, default aflyser et løb uden felt ved start.
+  cancelEmptyRace = cancelEmptyRaceAtStart,
 }) {
   if (!supabase?.from) throw new Error("supabase client required");
   if (!race?.id || !race?.season_id) throw new Error("race {id, season_id} required");
@@ -2769,7 +2822,13 @@ export async function simulateRace({
   const entrants = await loadEntrantsForRace({
     supabase, race, stages, persist: !dryRun, onTeamsDropped: (ids) => droppedAtStart.push(...ids),
   });
-  if (!entrants.length) throw new Error(`No start list for race ${race.id}`);
+  if (!entrants.length) {
+    // #9205 / #6490: samme aflysning som simulateStageByIndex' etape 1.
+    if (!dryRun && await cancelEmptyRace({ supabase, race, now: new Date() })) {
+      return { cancelled: true, rowsImported: 0, rows: 0, entrants: 0, stages: stages.length };
+    }
+    throw new Error(`No start list for race ${race.id}`);
+  }
   // #7737 (foer taending): den fulde kørsel har hverken genoptagelse af et afbrudt tryk eller
   // motorens rekonstruktion af en stemplet rytters tilstand. Fail-closed som ved flere etaper
   // under condition_model_v2: kør løbet etape for etape, som håndterer begge.
@@ -3543,6 +3602,11 @@ export async function simulateStageByIndex({
   checkFinalizeResumable = isRaceFinalizeResumableEnabled,
   readFinalizeStateFn = readFinalizeState,
   writeFinalizeStateFn = writeFinalizeState,
+  // #9205: injectable, default aflyser via cancel_race_without_field + indbakke-besked.
+  cancelEmptyRace = cancelEmptyRaceAtStart,
+  stageDateGuard = checkStageDateOpen, // #9231
+  cancelMissedDate = cancelRaceMissedDateAtStart, // #9231
+  holdSettledDate = holdRaceForSettledDate, // #9231
 }) {
   if (!supabase?.from) throw new Error("supabase client required");
   if (!race?.id || !race?.season_id) throw new Error("race {id, season_id} required");
@@ -3613,9 +3677,11 @@ export async function simulateStageByIndex({
   const finalizeStartedAt = new Date().toISOString();
   let finalizeDone = [];
   let resumedState = null;
+  let finalizeStateRaw = null; // #9248: ejerens frigivelse af et holdt løb læses herfra
   if (resumeEnabled || trainingOwnsRecovery) {
     const row = await readFinalizeStateFn(supabase, race.id);
     if(row?.finalize_state?.condition_recovery_hold) throw new Error('Race is held for reviewed historical recovery');
+    finalizeStateRaw = row?.finalize_state ?? null;
     if(resumeEnabled) {
       resumedState = normalizeFinalizeState(row?.finalize_state, { stageNumber });
       if (resumedState) finalizeDone = [...resumedState.done];
@@ -3737,6 +3803,7 @@ export async function simulateStageByIndex({
   let timelines = [];
   let applied = { rowsImported: 0 };
   const droppedAtStart = []; // #6740
+  const settledRemovedAtStart = []; // #9231: {rider_id, team_id} for udtagne, hvis dato allerede var gjort op
   // #4418: start-felt-ryttere der ikke kunne stille til start paa DENNE etape fordi
   // de var skadet. Samles ved frysningen nedenfor, skrives efter persistIncidents.
   let injuryWithdrawals = [];
@@ -3754,6 +3821,7 @@ export async function simulateStageByIndex({
       supabase, race, stages, persist: persistEntries, allowAutofill: stageIndex === 0,
       onTeamsDropped: (ids) => droppedAtStart.push(...ids), // #6740: sendes efter result-skrivningen
       startedFieldLock,
+      onSettledRemoved: (ids) => settledRemovedAtStart.push(...ids), // #9231
     });
 
     // #2352: kill-switch læst ÉN gang pr. etape-invokation (hver stageIndex-kald
@@ -3864,7 +3932,50 @@ export async function simulateStageByIndex({
           + `(data integrity: results written outside the engine? Reset the race — see #2103)`
         );
       }
+      // #9231 (dirigent 6/12): tomt, fordi udtagne blev taget ud med en afregnet dato =>
+      // samme varige aflysning, men med den sande grund ('missed_date').
+      if (persistEntries && trainingOwnsRecovery && settledRemovedAtStart.length && await cancelMissedDate({ supabase, race, now })) {
+        return { stageNumber, isFinalStage, cancelled: true, cancelReason: "missed_date", rowsImported: 0, rows: 0, entrants: 0, stages: totalStages };
+      }
+      // #9205 / #6490 (ejer 5/12, valg A): intet felt ved en rigtig første start =>
+      // løbet aflyses varigt (ikke afholdt), i stedet for at fejle hvert minut. Kun
+      // når RPC'en accepterer (ingen kørt etape, ingen resultater); ellers som før.
+      if (persistEntries && await cancelEmptyRace({ supabase, race, now })) {
+        return { stageNumber, isFinalStage, cancelled: true, rowsImported: 0, rows: 0, entrants: 0, stages: totalStages };
+      }
       throw new Error(`No start list for race ${race.id}`);
+    }
+
+    // #9231 (ejer 6/12): en etape køres aldrig, efter at dens træningsdato er afregnet.
+    // Tjekket FØR første skrivning af etapen (ikke ved genoptagelse, hvor write er sket).
+    if (trainingOwnsRecovery && !dryRun && !resuming) {
+      // Også når datoens afregningsfrist er inden for marginen (closing): ellers kan
+      // afregningen lande mellem tjekket og bogføringen.
+      const { tickDate, settled, missing, closing, overdue } = await stageDateGuard({ supabase, race, stageNumber, riderIds: entrants.map((e) => e.rider_id), teamIds: entrants.map((e) => e.team_id), now });
+      if (stageIndex === 0 && completedBefore === 0) {
+        // Etape 1 (dirigent 6/12): aflys aldrig hele løbet her. En startende, der blev afregnet
+        // efter at feltet blev bygget, tages ud ved næste forsøg (loadEntrantsForRace), og
+        // gulvet afgør resten. Inden for marginen ventes, til datoens afregning har kørt for
+        // alle startende: så står de som 'needs_reconciliation', og belastningen tages imod.
+        if (settled > 0) {
+          throw settlementPendingError(`Race ${race.id} stage 1: ${settled} starter(s) settled on ${tickDate} after the field was built; the next try takes them out (#9231)`);
+        }
+        if (closing === true && missing > 0) {
+          const message = `Race ${race.id} stage 1: date ${tickDate} is closing and ${missing} starter(s) are not settled yet; waiting for the date close (#9231)`;
+          if (overdue === true) throw new Error(`${message}, overdue`);
+          throw settlementPendingError(message);
+        }
+      } else if (settled > 0 || closing === true) {
+        // #9248 (ejer 6/12): efter datoen køres etapen kun, når ejeren har frigivet netop den
+        // etape og dato, ingen startende har en færdig afregning, og alle er afregnet.
+        const released = isStageReleasedForDate(finalizeStateRaw, stageNumber, tickDate);
+        if (releasedStageMayRun({ released, settled, missing })) {
+          console.log(`  ▶️ race ${race.id} stage ${stageNumber}: released by owner for ${tickDate}, all starters awaiting reconciliation (#9248)`);
+        } else {
+          await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate, settled, now });
+          throw new Error(`Race ${race.id} stage ${stageNumber}: date ${tickDate} ${settled > 0 ? `already settled for ${settled} starter(s)` : "closes for settlement"}; race held (#9231)`);
+        }
+      }
     }
 
     const racePoints = await loadRacePoints(supabase, race.race_class);
@@ -3963,6 +4074,12 @@ export async function simulateStageByIndex({
     if (stepDone("write")) {
       __markPhase("write-resumed");
     } else {
+      // #9231 (dommer M1): udtagne med afregnet dato på et hold, der starter, slettes først nu,
+      // lige før etape 1 skrives (efter skrivningen tillader race_entries-vagten det ikke).
+      // Et hold, der ikke kan stille op, beholder sine rækker og frigives som "stillede ikke op".
+      if (stageIndex === 0 && persistEntries && settledRemovedAtStart.length) {
+        await removeSettledStarterRows({ supabase, race, removedRows: settledRemovedAtStart, entrants });
+      }
       ({ lockWon, rowsImported } = await applyStageResult(supabase, {
         raceId: race.id,
         stageIndex,
@@ -4161,6 +4278,19 @@ export async function simulateStageByIndex({
         // #2389 A2: mirror fuld-sim-grenen ovenfor — capture.
         console.error(`  ⚠️  race fatigue upsert failed (stage ${stageNumber}, ${thisStage.profile_type}): ${err.message}`);
         captureException(err, { tags: { flow: "race-run", stage: "fatigue-upsert" }, raceId: race.id, stageNumber });
+        // #9231: afregnet dato => et genforsøg kan aldrig lykkes. Hold løbet (én alarm), så
+        // scheduleren holder op med at prøve hvert femte minut. Reparationen er ejer-gated.
+        if (trainingOwnsRecovery && isSettledDateLoadError(err)) {
+          // Sentry CYCLINGZONE-BV: uden dato og antal sagde alarmen "date ? ... ? starter(s)".
+          // Datovagten slås op bedst muligt; fejler opslaget, holdes løbet stadig.
+          let guard = null;
+          try {
+            guard = await stageDateGuard({ supabase, race, stageNumber, riderIds: entrants.map((e) => e.rider_id), teamIds: entrants.map((e) => e.team_id), now });
+          } catch (guardErr) { // best-effort: holdet skrives alligevel; kun alarmens dato og antal mangler
+            console.error(`  ⚠️  race ${race.id} stage ${stageNumber}: date lookup for the hold failed: ${guardErr.message}`);
+          }
+          await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate: guard?.tickDate ?? null, settled: guard?.settled ?? null, now });
+        }
         if (trainingOwnsRecovery) throw err;
       }
     });

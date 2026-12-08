@@ -11,6 +11,7 @@ import {
   buildPotentialView,
   buildProjectionFromView,
   buildScoutingReportFromView,
+  buildTypePotentials,
   buildTypePrognoses,
   fillMissingOwnEstimates,
   loadPotentialViews,
@@ -47,12 +48,13 @@ function fakeSupabase(tables) {
     from(table) {
       const filters = [];
       let columns = "*";
+      let limit = Infinity;
       const project = (row) => (columns === "*"
         ? row
         : Object.fromEntries(columns.split(",").map((c) => c.trim()).map((c) => [c, row[c]])));
       const rows = () => (tables[table] ?? [])
         .filter((row) => filters.every(({ column, values, test: match }) => (match ? match(row[column]) : values.includes(row[column]))))
-        .map(project);
+        .slice(0, limit).map(project);
       const query = {
         select(selected) { columns = selected; reads.push({ table, columns: selected }); return query; },
         eq(column, value) { filters.push({ column, values: [value] }); return query; },
@@ -61,6 +63,7 @@ function fakeSupabase(tables) {
         gte(column, value) { filters.push({ column, test: (cell) => cell >= value }); return query; },
         then(resolve, reject) { return Promise.resolve({ data: rows(), error: null }).then(resolve, reject); },
         order() { return query; },
+        limit(value) { limit = value; return query; },
         range: async () => ({ data: rows(), error: null }),
         maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
       };
@@ -259,9 +262,13 @@ const roleInput = (over = {}) => reportInput({
   ...over,
 });
 
-test("scouting-rapporten: scoutet fremmed rytter får ét prognosetal pr. ryttertype, intet bånd", async () => {
+test("scouting-rapporten: scoutet fremmed rytter får ét potentialetal pr. ryttertype, intet bånd (#9106 B)", async () => {
   const report = await buildScoutingReportFromView(world(), roleInput());
   assert.equal(report.types.length, 8);
+  assert.equal(report.typesBasis, "potential", "andres ryttere viser potentiale pr. type");
+  assert.ok(!("typesFallback" in report), "ingen forklaring på andres ryttere");
+  const top = Math.max(...report.types.map((row) => row.prog));
+  assert.equal(top, report.potentialView.value, "den højeste type har skønnet selv");
   for (const row of report.types) {
     assert.deepEqual(Object.keys(row), ["key", "now", "prog"], row.key);
     assert.ok(Number.isInteger(row.now) && Number.isInteger(row.prog), row.key);
@@ -270,6 +277,25 @@ test("scouting-rapporten: scoutet fremmed rytter får ét prognosetal pr. rytter
   assert.ok(report.types.some((row) => row.key === "climber"));
   assert.doesNotMatch(JSON.stringify(report), /progLo|progHi|ceilLo|ceilHi|loft/);
   assert.doesNotMatch(JSON.stringify(report), FORBIDDEN);
+});
+
+// #9106 afløser #8900-særreglen: en fri rytter er altid "en andens", så han får
+// potentiale pr. type uanset hvor han kom fra, og rapporten læser ingen fart-billeder.
+test("#9106: a scouted free agent from a parked team gets potential per type, no special rule", async () => {
+  const rider = { ...roleInput().rider, team_id: null };
+  const supabase = world({
+    riders: [{ ...rider, best_role_rating: 60 }],
+    rider_ownership_events: [{ rider_id: rider.id, from_team_id: OTHER_TEAM, to_team_id: null }],
+    teams: [{ id: OTHER_TEAM, parked_at: "2026-11-18T12:00:00Z" }],
+  });
+  const report = await buildScoutingReportFromView(supabase, roleInput({ rider }));
+  assert.equal(report.potentialView.value, 74);
+  assert.equal(report.typesBasis, "potential");
+  assert.ok(report.types?.length > 0);
+  assert.equal(report.prognosisHiddenReason, undefined);
+  assert.equal(Math.max(...report.types.map((row) => row.prog)), 74);
+  const untouched = new Set(["rider_derived_ability_history", "rider_ability_race_day_history", "rider_ownership_events", "teams"]);
+  assert.ok(!supabase.reads.some(({ table }) => untouched.has(table)));
 });
 
 test("scouting-rapporten: egen rytter får hele listen", async () => {
@@ -301,9 +327,25 @@ test("scouting-rapporten: den bedste rolle har samme tal som den samlede prognos
   assert.ok(climber.prog > climber.now, "fremgang giver en prognose over niveauet i dag");
 });
 
-test("scouting-rapporten: uden fremgang står hver type på sit niveau i dag", async () => {
+test("scouting-rapporten: egen rytter med træningsgrundlag får prognose pr. type (#9106 B)", async () => {
+  const report = await buildScoutingReportFromView(growingWorld(), growingInput());
+  assert.equal(report.typesBasis, "prognosis");
+  assert.ok(!("typesFallback" in report));
+});
+
+test("scouting-rapporten: egen rytter uden træningsgrundlag får potentiale pr. type med forklaring (#9106 B)", async () => {
   const report = await buildScoutingReportFromView(growingWorld({ rider_derived_ability_history: [] }), growingInput());
-  for (const row of report.types) assert.equal(row.prog, row.now, row.key);
+  assert.equal(report.typesBasis, "potential");
+  assert.equal(report.typesFallback, "noTrainingBasis");
+  const top = Math.max(...report.types.map((row) => row.prog));
+  assert.equal(top, report.potentialView.value, "listen står ikke stille på niveauet i dag");
+  for (const row of report.types) assert.ok(row.prog >= row.now, row.key);
+});
+
+test("scouting-rapporten: andres ryttere læser ingen evne-billeder (#9106)", async () => {
+  const supabase = world();
+  await buildScoutingReportFromView(supabase, roleInput());
+  assert.ok(!supabase.reads.some((read) => String(read.table ?? read).includes("ability_history")), "ingen billeder for andres ryttere");
 });
 
 test("scouting-rapporten: efter toppen vokser ingen type", async () => {
@@ -313,6 +355,35 @@ test("scouting-rapporten: efter toppen vokser ingen type", async () => {
   );
   assert.equal(report.prognosisView.reason, "pastPeak");
   for (const row of report.types) assert.equal(row.prog, row.now, row.key);
+});
+
+test("buildTypePotentials: den højeste type har skønnet, de andre ligger under, aldrig under niveauet i dag (#9106)", () => {
+  // Den rolle, der står højest i dag (cobbles), er ikke den, spejderen ser højest (baroudeur).
+  const bands = [
+    { key: "brostensrytter", now: 59, progLo: 70, progHi: 76 },
+    { key: "baroudeur", now: 56, progLo: 76, progHi: 86 },
+    { key: "sprinter", now: 50, progLo: 20, progHi: 26 },
+    { key: "gc", now: null, progLo: null, progHi: null },
+  ];
+  const byKey = Object.fromEntries(buildTypePotentials({ bands, estimate: 91, age: 17 }).map((row) => [row.key, row.prog]));
+  assert.equal(byKey.baroudeur, 91, "ankeret er typen med det højeste skøn");
+  assert.equal(byKey.brostensrytter, 83, "skønnet minus afstanden mellem typernes skøn (81 mod 73)");
+  assert.equal(byKey.sprinter, 50, "et mål under niveauet i dag viser niveauet i dag");
+  assert.ok(!("gc" in byKey), "en type uden niveau er ikke med");
+  for (const value of Object.values(byKey)) assert.ok(value <= 91, "intet typetal over potentialet");
+  for (const row of buildTypePotentials({ bands, estimate: 91, age: 31 })) assert.equal(row.prog, row.now, `efter toppen: ${row.key}`);
+});
+
+test("buildTypePrognoses: ankeret er typen med det højeste skøn, så ingen type får et mål over potentialet (#9106)", () => {
+  const liveAbilities = abilitiesAt(50);
+  const snapshots = [{ snapshot_date: "2026-10-15", abilities: abilitiesAt(30) }];
+  const bands = [
+    { key: "climber", now: 50, progLo: 60, progHi: 70 },
+    { key: "gc", now: 50, progLo: 90, progHi: 100 },
+  ];
+  for (const row of buildTypePrognoses({ bands, liveAbilities, snapshots, today: "2026-11-20", estimate: 60, age: 18 })) {
+    assert.ok(row.prog <= 60, `${row.key}: ${row.prog} over potentialet`);
+  }
 });
 
 test("buildTypePrognoses: målet for hver type er skønnet, flyttet med typens afstand i spejderens fremskrivning", () => {

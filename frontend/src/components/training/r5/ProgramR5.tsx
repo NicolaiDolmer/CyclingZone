@@ -59,6 +59,7 @@ import ProgramR5Phone, { type PhoneChip } from "./ProgramR5Phone.tsx";
 import RotationEditor, { type RotationPreviewDay } from "./RotationEditor.tsx";
 import { useTrainingWeek } from "./useTrainingWeek.ts";
 import WeekBlockEditor from "./WeekBlockEditor.tsx";
+import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
 
 type RawRider = { id: string; firstname?: string | null; lastname?: string | null; primary_type?: string | null };
 type ProgramsClient = {
@@ -1182,7 +1183,7 @@ function GroupMenu({
         <MoreIcon size={14} aria-hidden="true" />
       </button>
       {open && (
-        <div className="absolute end-0 z-dropdown mt-1 min-w-[168px]">
+        <AnchoredPanel className="absolute end-0 z-dropdown mt-1 min-w-[168px]">
           <Menu aria-label={label}>
             {actions.map((action) => (
               <MenuItem key={action} danger={action === "delete"} className={touch ? "min-h-11" : ""}
@@ -1191,7 +1192,7 @@ function GroupMenu({
               </MenuItem>
             ))}
           </Menu>
-        </div>
+        </AnchoredPanel>
       )}
     </div>
   );

@@ -21,6 +21,7 @@ import { setSentryUser, clearSentryUser, AnalyticsBoundary } from "./lib/sentry.
 import { sharedRequestCache } from "./lib/sharedRequestCache.js";
 import { safeNextPath } from "./lib/safeNextPath.js";
 import AuthLoading from "./components/ui/AuthLoading.tsx";
+import UnknownRoute from "./components/routing/UnknownRoute.tsx"; // #9081
 
 // Layout + analytics integrations lazy-loaded for #479: public routes
 // (/founder-supporter, /login, /privacy-*) ikke betaler for app-shell + Clarity/Vercel
@@ -105,8 +106,7 @@ const RiderComparePage = lazy(() => import("./pages/RiderComparePage"));
 const WatchlistPage = lazy(() => import("./pages/WatchlistPage"));
 const HelpPage = lazy(() => import("./pages/HelpPage"));
 const PatchNotesPage = lazy(() => import("./pages/PatchNotesPage"));
-const DeclineDraftPage = import.meta.env.DEV ? lazy(() => import("./components/roadmapContributions/DeclineDraftPage")) : null;
-const ContributionLeaderboard = import.meta.env.DEV ? lazy(() => import("./components/roadmapContributions/ContributionLeaderboard")) : null;
+const ContributionLeaderboard = import.meta.env.DEV && import.meta.env.VITE_LOCAL_ROADMAP_CONTRIBUTIONS === "1" ? lazy(() => import("./components/roadmapContributions/ContributionLeaderboard")) : null;
 const RoadmapPage = lazy(() => import("./pages/RoadmapPage"));
 const SurveyPage = lazy(() => import("./pages/SurveyPage")); // #4943
 const RulesPage = lazy(() => import("./pages/RulesPage"));
@@ -376,12 +376,12 @@ export default function App({ initialSession = undefined }) {
             <Route path="standings" element={<I18nReadyGate ns="standings"><RankingsHubPage /></I18nReadyGate>} />
             {/* #5848: aarsmoedet bor INDE i Layout (sidebaren bliver); Layout.jsx goer
                 ruten full-bleed, saa spec §4.7's navy-baand stadig spaender bredden. */}
-            <Route path="board/meeting" element={<I18nReadyGate ns="board"><I18nReadyGate ns="backendMessages"><AnnualMeetingRoute /></I18nReadyGate></I18nReadyGate>} />
-            <Route path="board" element={<I18nReadyGate ns="board"><I18nReadyGate ns="backendMessages"><BoardroomRoute LegacyBoardPage={BoardPage} /></I18nReadyGate></I18nReadyGate>} />
+            <Route path="board/meeting" element={<I18nReadyGate ns={["board", "backendMessages"]}><AnnualMeetingRoute /></I18nReadyGate>} />
+            <Route path="board" element={<I18nReadyGate ns={["board", "backendMessages"]}><BoardroomRoute LegacyBoardPage={BoardPage} /></I18nReadyGate>} />
             {/* #4265: sponsorerne har egen side under Klubhus — forhandlingen er
                 flyttet af Board-fladen (BOARD_RULES.md §5). */}
             <Route path="sponsors" element={<I18nReadyGate ns="sponsor"><SponsorsPage /></I18nReadyGate>} />
-            <Route path="notifications" element={<I18nReadyGate ns="notifications"><I18nReadyGate ns="backendMessages"><NotificationsPage /></I18nReadyGate></I18nReadyGate>} />
+            <Route path="notifications" element={<I18nReadyGate ns={["notifications", "backendMessages"]}><NotificationsPage /></I18nReadyGate>} />
             {/* #3199: forum (opslag + tråd-detalje). */}
             <Route path="forum" element={<I18nReadyGate ns="forum"><ForumPage /></I18nReadyGate>} />
             <Route path="forum/:postId" element={<I18nReadyGate ns="forum"><ForumPostPage /></I18nReadyGate>} />
@@ -454,7 +454,7 @@ export default function App({ initialSession = undefined }) {
               <Route path="system"  element={<AdminSystemTab />} />
               <Route path="*"       element={<Navigate to="/admin/season" replace />} />
             </Route>
-            <Route path="admin/growth" element={<AdminGrowthPage />} />
+            <Route path="admin/growth" element={<AdminGrowthPage key={session?.user?.id ?? "guest"} />} />
             <Route path="admin/fairplay" element={<AdminFairplayPage />} /> {/* #3138 */}
             <Route path="admin/value-transition" element={<AdminValueTransitionPage />} /> {/* #3750/#4000 */}
             <Route path="admin/value-preview" element={<I18nReadyGate ns="admin"><AdminValuePreviewPage /></I18nReadyGate>} /> {/* #5686 */}
@@ -488,7 +488,6 @@ export default function App({ initialSession = undefined }) {
                 lukker, og segmenteringen joines fra teams/users). */}
             <Route path="survey/:slug" element={<I18nReadyGate ns="survey"><SurveyPage /></I18nReadyGate>} />
 
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Route>
 
           {/* #2042 A (public-pages login-wall loosening, refs #2824): trust/marketing
@@ -501,19 +500,20 @@ export default function App({ initialSession = undefined }) {
           <Route element={<Layout viewerId={session?.user?.id} />}>
             <Route path="help" element={<HelpPage />} />
             <Route path="rules" element={<RulesPage />} />
-            {DeclineDraftPage && <Route path="roadmap/feedback" element={<I18nReadyGate ns="roadmap"><DeclineDraftPage /></I18nReadyGate>} />}
-            {DeclineDraftPage && <Route path="roadmap/my-feedback" element={<I18nReadyGate ns="roadmap"><DeclineDraftPage own /></I18nReadyGate>} />}
             {ContributionLeaderboard && <Route path="roadmap/contributions" element={<I18nReadyGate ns="roadmap"><ContributionLeaderboard /></I18nReadyGate>} />}
             <Route path="patch-notes" element={<PatchNotesPage />} />
             <Route
               path="roadmap"
               element={session === undefined ? <RouteFallback /> : (
-                <I18nReadyGate ns="roadmap"><RoadmapPage isGuest={session === null} /></I18nReadyGate>
+                <I18nReadyGate ns="roadmap"><RoadmapPage key={session?.user?.id ?? "guest"} isGuest={session === null} /></I18nReadyGate>
               )}
             />
           </Route>
 
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          {/* #9081: den ene catch-all, uden for den beskyttede layout-rute, saa ogsaa
+              gaesters doede links logges. Omdirigeringen er uaendret: logget ind ->
+              /dashboard, gaest -> /login?next=<stien>, ukendt auth -> loader. */}
+          <Route path="*" element={session === undefined ? <LoadingScreen /> : <UnknownRoute authed={Boolean(session)} />} />
         </Routes>
         {/* #4925: SIDSTE barn i rute-boundary'en. Renderer intet (ændrer ikke
             prerender-HTML'en); dens effekt melder at boundary'en er hydreret,

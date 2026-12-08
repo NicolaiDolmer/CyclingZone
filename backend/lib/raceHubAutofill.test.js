@@ -10,7 +10,7 @@ import { raceBindingWindow } from "./raceBinding.js";
 // ── Fake race_entries-tabel med rider-day-invarianten (#3420) som DB-backstop ──────
 // dayByRace: race_id → [game_day]. En rytter må kun stå i ÉT løb pr. game_day, præcis
 // som no_rider_double_booking_day (UNIQUE rider_id, season_id, game_day).
-function makeFakeSupabase({ entries = [], dayByRace = {}, failInsert = null } = {}) {
+function makeFakeSupabase({ entries = [], dayByRace = {}, failInsert = null, rpcMissing = false } = {}) {
   const state = { entries: entries.map((r) => ({ ...r })) };
   const violation = { code: "23505", message: 'duplicate key value violates unique constraint "no_rider_double_booking_day"' };
   const sharesDay = (a, b) => (dayByRace[a] || []).some((d) => (dayByRace[b] || []).includes(d));
@@ -45,8 +45,22 @@ function makeFakeSupabase({ entries = [], dayByRace = {}, failInsert = null } = 
     return b;
   }
 
+  // #9231 (Codex P1 på #9247): replace_team_race_entries er én transaktion. Fejler
+  // indsætningen, ruller sletningen tilbage. rpcMissing efterligner deploy-vinduet.
+  const calls = { rpc: 0 };
   return {
     state,
+    calls,
+    async rpc(name, args) {
+      assert.equal(name, "replace_team_race_entries");
+      calls.rpc += 1;
+      if (rpcMissing) return { error: { code: "PGRST202", message: "Could not find the function public.replace_team_race_entries(p_race_id, p_rows, p_team_id) in the schema cache" } };
+      const before = state.entries;
+      state.entries = state.entries.filter((r) => !(r.race_id === args.p_race_id && r.team_id === args.p_team_id));
+      const { error } = write(args.p_rows.map((row) => ({ race_id: args.p_race_id, team_id: args.p_team_id, ...row })));
+      if (error) state.entries = before;
+      return { error };
+    },
     from(table) {
       assert.equal(table, "race_entries");
       return {
@@ -141,18 +155,44 @@ test("#5789: fuld gensidig swap mellem to same-day-løb lykkes", async () => {
 test("#5789: fejler mål-løbets insert, genskabes den sluppede rytter i sit urørte kilde-løb", async () => {
   const { dayByRace, entries, target, picksByRace } = sameDayMove();
   const supabase = makeFakeSupabase({
-    entries, dayByRace, failInsert: (rows) => rows.some((r) => r.race_id === "S1"),
+    entries, dayByRace, failInsert: (rows) => rows.some((r) => r.race_id === "S1" && r.rider_id === "x"),
   });
   await assert.rejects(
     writeRegeneratedLineups({ supabase, teamId: "T", target, picksByRace, existingEntries: entries }),
     /race_entries insert \(S1\): injected failure/,
   );
-  // S1 blev slettet og fejlede (eksisterende adfærd: fejlen er synlig + retry-bar).
-  // S2 nåede aldrig at blive skrevet om → x står der igen med sin gamle rolle.
+  // #9231 (Codex P1 på #9247): S1's erstatning er atomisk og rullede tilbage, så intet løb er
+  // rørt. Begge sluppede ryttere står igen i deres kilde-løb med deres gamle roller.
   const x = supabase.state.entries.find((r) => r.rider_id === "x");
   assert.equal(x?.race_id, "S2", "x forsvandt ikke fra begge løb");
   assert.equal(x.race_role, "captain");
   assert.deepEqual(supabase.state.entries.filter((r) => r.race_id === "S2").map((r) => r.rider_id).sort(), ["c", "x"]);
+  assert.deepEqual(supabase.state.entries.filter((r) => r.race_id === "S1").map((r) => r.rider_id).sort(), ["a", "b"]);
+});
+
+test("#9231 (Codex P1 på #9247): afvises et løbs erstatning, står holdets tidligere startliste for løbet urørt", async () => {
+  const entries = [e("S1", "a", "captain"), e("S1", "b")];
+  const supabase = makeFakeSupabase({ entries, dayByRace: { S1: [25] }, failInsert: (rows) => rows.some((r) => r.rider_id === "n") });
+  await assert.rejects(
+    writeRegeneratedLineups({
+      supabase, teamId: "T", target: [race("S1")], existingEntries: entries,
+      picksByRace: { S1: [{ rider_id: "n", race_role: "captain" }, { rider_id: "a", race_role: "helper" }] },
+    }),
+    /race_entries insert \(S1\): injected failure/,
+  );
+  assert.equal(supabase.calls.rpc, 1);
+  assert.deepEqual(supabase.state.entries.map((r) => `${r.rider_id}:${r.race_role}`).sort(), ["a:captain", "b:helper"]);
+});
+
+test("#9231: før migrationen (RPC'en mangler) bruges den gamle slet-og-indsæt", async () => {
+  const entries = [e("S1", "a", "captain"), e("S1", "b")];
+  const supabase = makeFakeSupabase({ entries, dayByRace: { S1: [25] }, rpcMissing: true });
+  await writeRegeneratedLineups({
+    supabase, teamId: "T", target: [race("S1")], existingEntries: entries,
+    picksByRace: { S1: [{ rider_id: "n", race_role: "captain" }, { rider_id: "a", race_role: "helper" }] },
+  });
+  assert.equal(supabase.calls.rpc, 1);
+  assert.deepEqual(supabase.state.entries.map((r) => `${r.rider_id}:${r.race_role}`).sort(), ["a:helper", "n:captain"]);
 });
 
 test("#5789: fejler OGSÅ genskabelsen, er det stadig den oprindelige fejl kalderen får", async () => {

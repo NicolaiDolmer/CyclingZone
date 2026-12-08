@@ -178,7 +178,12 @@ export default function BoardroomPage({ data, onReload, dnaPreview = null, meeti
                 onChoose={chooseDna}
               />
             )}
-            <ConfidenceCard confidence={data.confidence} lastMovement={(data.minutes || [])[0] || null} />
+            <ConfidenceCard
+              confidence={data.confidence}
+              lastMovement={(data.minutes || [])[0] || null}
+              passiveModifier={data.passiveModifier ?? null}
+              sponsorEffect={data.sponsorEffect ?? null}
+            />
             <MandateSummaryCard
               mandate={data.mandate}
               bonusOffer={data.bonusOffer}

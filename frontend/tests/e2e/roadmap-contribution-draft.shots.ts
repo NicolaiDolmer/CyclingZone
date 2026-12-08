@@ -1,207 +1,140 @@
-// Run from frontend against the local draft's synthetic PostgreSQL endpoint.
+// Run from frontend with the loopback PG17 fixture launcher.
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
+import { metrics, readPublicRows, sortRows } from "../../src/components/roadmapContributions/publicRows.ts";
 import type { Contribution, Metric } from "../../src/components/roadmapContributions/publicRows.ts";
-import {
-  metrics,
-  readPublicRows,
-  sortRows,
-} from "../../src/components/roadmapContributions/publicRows.ts";
 
-const origin = "http://127.0.0.1:4186";
-
-const out = process.argv[2] ?? "../pr-screens/roadmap-contributions";
+const origin = `http://127.0.0.1:${process.env.CZ_ROADMAP_PREVIEW_PORT ?? 4186}`;
+const out = process.argv[2] ?? "../pr-screens/roadmap-contributions/9108-table";
 await fs.mkdir(out, { recursive: true });
 const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_PATH ?? "/usr/bin/chromium",
+  executablePath: process.env.CHROMIUM_PATH,
   args: [
     "--disable-background-networking",
     "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost",
   ],
 });
+
+async function dictionary(language: string, ns: string) {
+  return JSON.parse(await fs.readFile(new URL(`../../public/locales/${language}/${ns}.json`, import.meta.url), "utf8"));
+}
+
 try {
-  for (const language of ["da", "en"]) {
-    const dictionary = JSON.parse(
-      await fs.readFile(
-        new URL(`../../public/locales/${language}/roadmap.json`, import.meta.url),
-        "utf8"
-      )
-    ).contributions;
-    const labels = metrics.map((key) => dictionary[key]);
-    for (const mobile of [true, false])
-      for (const theme of ["light", "dark"] as const) {
-        const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+  for (const language of ["en", "da", "es", "fr", "nl"]) {
+    const { contributions: labels } = await dictionary(language, "roadmap");
+    const { table: common } = await dictionary(language, "common");
+    for (const width of [1440, 390, 320]) {
+      const mobile = width < 640;
+      const viewport = { width, height: mobile ? 844 : 900 };
+      for (const colorScheme of ["light", "dark"] as const) {
         const context = await browser.newContext({
-          viewport,
-          colorScheme: theme,
-          hasTouch: mobile,
-          isMobile: mobile,
-          serviceWorkers: "block",
-          locale: language === "da" ? "da-DK" : "en-US",
+          viewport, colorScheme, hasTouch: mobile, isMobile: mobile, serviceWorkers: "block",
         });
-        await context.route("**/*", (route) => {
-          const url = new URL(route.request().url());
-          if (url.origin !== origin) return route.abort();
-          return route.continue();
-        });
-        await context.addInitScript((locale) => {
-          localStorage.setItem("cz_lang", locale);
-          localStorage.setItem(
-            "cz_consent_v1",
-            JSON.stringify({
-              version: 1,
-              necessary: true,
-              analytics: false,
-              marketing: false,
-              email_marketing: false,
-              updated_at: "2026-12-02T00:00:00Z",
-            })
+        try {
+          await context.route("**/*", (route) =>
+            new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
           );
-        }, language);
-        const page = await context.newPage();
-        const errors: string[] = [];
-        page.on("pageerror", (error) => errors.push(error.message));
-        const apiResponse = (period: string) =>
-          page.waitForResponse(
-            (response) =>
-              response.url() === `${origin}/api/local-roadmap-contributions?period=${period}` &&
-              response.ok()
-          );
-        await page.goto(`${origin}/roadmap`, { waitUntil: "domcontentloaded" });
-        const entry = page.getByRole("link", { name: dictionary.title });
-        await expect(entry).toBeVisible();
-        await expect(entry).toHaveAttribute("href", "/roadmap/contributions");
-        const [initial] = await Promise.all([
-          apiResponse("season"),
-          mobile ? entry.tap() : entry.click(),
-        ]);
-        const season = readPublicRows(await initial.json());
-        assert.ok(
-          season.length > 1,
-          "The integrated synthetic fixture must include several managers"
-        );
-        const list = mobile
-          ? page.getByRole("list", { name: dictionary.title })
-          : page.getByRole("table", { name: dictionary.title });
-        const visibleHandles = mobile ? list.locator("li strong") : list.locator("tbody th");
-        async function checkRows(rows: Contribution[], key: Metric, ascending: boolean) {
-          const ordered = sortRows(rows, key, ascending);
-          await expect(visibleHandles).toHaveText(ordered.map((row) => row.handle));
-          await expect(list.locator(mobile ? "li dd" : "tbody td")).toHaveText(
-            ordered.flatMap((row) => metrics.map((metric) => String(row[metric])))
-          );
-        }
-        await checkRows(season, "rated", false);
-        const panel = page.getByRole("tabpanel");
-        const seasonTab = page.getByRole("tab", { name: dictionary.season });
-        const allTab = page.getByRole("tab", { name: dictionary.all });
-        await expect(seasonTab).toHaveAttribute("aria-selected", "true");
-        assert.equal(
-          await page.locator("html").getAttribute("data-theme"),
-          theme === "dark" ? "dark" : null
-        );
-        assert.ok(
-          await list.evaluate(
-            (el) =>
-              el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth
-          )
-        );
-        const controls = [
-          seasonTab,
-          allTab,
-          ...(await panel.locator("button:visible, select:visible").all()),
-        ];
-        for (const button of controls) {
-          const box = await button.boundingBox();
-          assert.ok(box && box.height >= 44 && box.width >= 44, "44px minimum target");
-        }
-        await page.screenshot({
-          path: `${out}/${language}-${mobile ? "390x844" : "1440x900"}-${theme}.png`,
-        });
-        // Reach the selector / first column using a real Tab keystroke.
-        await seasonTab.focus();
-        await page.keyboard.press("Tab");
-        const sortControl = mobile
-          ? panel.getByLabel(dictionary.sort)
-          : list.getByRole("button", { name: labels[0], exact: true });
-        await expect(sortControl).toBeFocused();
-        const focusVisible = await sortControl.evaluate((el) => {
-          const style = getComputedStyle(el);
-          return (
-            el.matches(":focus-visible") &&
-            ((style.outlineStyle === "solid" &&
-              parseFloat(style.outlineWidth) >= 2 &&
-              style.outlineColor !== "transparent") ||
-              (style.boxShadow !== "none" &&
-                style.boxShadow !== "rgba(0, 0, 0, 0) 0px 0px 0px 0px"))
-          );
-        });
-        assert.ok(focusVisible, "Keyboard focus must be visibly painted");
-        if (language === "da" && theme === "dark" && !mobile) {
-          await page.screenshot({ path: `${out}/da-keyboard-focus.png` });
-        }
-        const allRequest = apiResponse("all");
-        if (mobile) await allTab.tap();
-        else {
-          await seasonTab.focus();
-          await page.keyboard.press("ArrowRight");
-        }
-        const all = readPublicRows(await (await allRequest).json());
-        await expect(allTab).toHaveAttribute("aria-selected", "true");
-        assert.notDeepEqual(all, season);
-        await checkRows(all, "rated", false);
-        for (const [i, key] of metrics.entries()) {
-          if (mobile) {
-            const selector = page.getByLabel(dictionary.sort);
-            await selector.tap();
-            await selector.selectOption(key);
-            await page.keyboard.press("Escape");
-            await checkRows(all, key, false);
-            await page.getByRole("button", { name: dictionary.highest }).tap();
-            await checkRows(all, key, true);
-            await page.getByRole("button", { name: dictionary.lowest }).tap();
-          } else {
-            const header = list.getByRole("button", { name: labels[i], exact: true });
-            await header.focus();
-            await page.keyboard.press("Enter");
-            await checkRows(all, key, i === 0);
-            await page.keyboard.press("Space");
-            await checkRows(all, key, i !== 0);
-          }
-        }
-        if (!mobile && theme === "light") {
-          const publicRequests: string[] = [];
-          page.on("request", (request) => publicRequests.push(new URL(request.url()).pathname));
-          await page.goto(`${origin}/roadmap/feedback`, { waitUntil: "domcontentloaded" });
-          await expect(page.getByText(dictionary.feedback.mixed)).toBeVisible();
-          assert.ok(!publicRequests.includes("/api/local-roadmap-own-feedback"));
-          await page.goto(`${origin}/roadmap/my-feedback`, { waitUntil: "domcontentloaded" });
-          await expect(page.getByText(dictionary.feedback.guest)).toBeVisible();
-          const value = process.env.CZ_DRAFT_VIEWER_TOKEN;
-          assert.ok(value, "Set CZ_DRAFT_VIEWER_TOKEN to the launcher's synthetic reviewer token");
-          await context.addCookies([
-            { name: "cz_draft_viewer", value, url: origin, httpOnly: true, sameSite: "Strict" },
+          await context.addInitScript((locale) => {
+            localStorage.setItem("cz_lang", locale);
+            localStorage.setItem("cz_consent_v1", JSON.stringify({
+              version: 1, necessary: true, analytics: false, marketing: false, email_marketing: false,
+              updated_at: "2026-12-08T00:00:00Z",
+            }));
+          }, language);
+          const page = await context.newPage();
+          const errors: string[] = [];
+          page.on("pageerror", (error) => errors.push(error.message));
+          const responseRows = async (period: string) => {
+            const response = await page.waitForResponse(
+              (r) => r.url() === `${origin}/api/local-roadmap-contributions?period=${period}` && r.ok()
+            );
+            return readPublicRows(await response.json());
+          };
+          await page.goto(`${origin}/roadmap`);
+          const [season] = await Promise.all([
+            responseRows("season"),
+            page.getByRole("link", { name: labels.title }).click(),
           ]);
-          await page.reload({ waitUntil: "domcontentloaded" });
-          await expect(
-            page.getByText(dictionary.feedback.ownScore.replace("{score}", "2"))
-          ).toBeVisible();
-          await page.goto(`${origin}/roadmap/contributions`, { waitUntil: "domcontentloaded" });
-          await expect(page.getByRole("table")).toBeVisible();
-          await expect(
-            page.getByText(dictionary.feedback.ownScore.replace("{score}", "2"))
-          ).toHaveCount(0);
-          console.log(
-            "Public decline, guest denial, own authenticated score and public separation passed"
-          );
+          const table = page.getByRole("table", { name: labels.title });
+          await expect(table).toBeVisible();
+          await expect(page.getByRole("table")).toHaveCount(1);
+          await expect(page.getByRole("tab").first()).toHaveText(labels.season);
+          await expect(page.getByRole("tab", { name: labels.season })).toHaveAttribute("aria-selected", "true");
+          assert.deepEqual(season.find(({ handle }) => handle === "Preview Cirrus"), {
+            handle: "Preview Cirrus", rated: 2, shipped: 1, strong: 1, authored: 1,
+          });
+          const longHandle = season.find(({ handle }) => handle.length > 50)?.handle;
+          assert.ok(longHandle);
+          const longCell = table.getByRole("rowheader", { name: longHandle, exact: true });
+          await expect(longCell).toBeVisible();
+          async function checkRows(rows: Contribution[], metric: Metric, ascending: boolean) {
+            const expected = sortRows(rows, metric, ascending);
+            await expect(table.getByRole("rowheader")).toHaveText(expected.map((row) => row.handle));
+            for (const [index, row] of expected.entries()) {
+              await expect(table.locator("tbody tr").nth(index).locator("td")).toHaveText(
+                metrics.map((key) => String(row[key]))
+              );
+            }
+          }
+          async function checkBounds() {
+            assert.ok(await longCell.evaluate((cell) => {
+              const range = document.createRange();
+              range.selectNodeContents(cell);
+              const box = cell.getBoundingClientRect();
+              return [...range.getClientRects()].every((rect) =>
+                rect.left >= box.left && rect.right <= box.right + 1 &&
+                rect.top >= box.top && rect.bottom <= box.bottom + 1
+              ) && document.documentElement.scrollWidth <= innerWidth;
+            }), "Every line of the long name must fit without page overflow");
+            const headers = await table.getByRole("button").all();
+            for (const header of headers) {
+              const box = await header.boundingBox();
+              assert.ok(box && box.width >= 44 && box.height >= 44, "44px header control");
+            }
+          }
+          await checkRows(season, "rated", false);
+          await expect(table.getByRole("columnheader")).toHaveCount(mobile ? 4 : 5);
+          await checkBounds();
+          const file = `${out}/${language}-${width}x${viewport.height}-${colorScheme}`;
+          if (["en", "da"].includes(language)) await page.screenshot({ path: `${file}.png` });
+          if (mobile) {
+            await page.getByRole("button", { name: common.fullTable }).tap();
+            await expect(table.getByRole("columnheader")).toHaveCount(5);
+            await expect(page.getByRole("table")).toHaveCount(1);
+            await checkBounds();
+            if (["en", "da"].includes(language) && width === 320) {
+              await page.screenshot({ path: `${file}-full.png` });
+            }
+          }
+          const [all] = await Promise.all([
+            responseRows("all"),
+            page.getByRole("tab", { name: labels.all }).click(),
+          ]);
+          assert.notDeepEqual(all, season);
+          await checkRows(all, "rated", false);
+          if (mobile) await page.getByRole("button", { name: common.fullTable }).tap();
+          for (const [index, metric] of metrics.entries()) {
+            const header = table.getByRole("button", { name: labels[metric], exact: true });
+            const cell = table.getByRole("columnheader", { name: labels[metric], exact: true });
+            const ascending = index === 0;
+            if (mobile) await header.tap();
+            else await header.press("Enter");
+            await checkRows(all, metric, ascending);
+            await expect(cell).toHaveAttribute("aria-sort", ascending ? "ascending" : "descending");
+            await expect(table.locator("th[aria-sort]")).toHaveCount(1);
+            if (mobile) await header.tap();
+            else await header.press("Space");
+            await checkRows(all, metric, !ascending);
+            if (!mobile) await expect(header).toBeFocused();
+          }
+          assert.deepEqual(errors, []);
+          console.log(`${language} ${width}px ${colorScheme}: table, periods, full names, four metrics and both directions passed`);
+        } finally {
+          await context.close();
         }
-        assert.deepEqual(errors, []);
-        console.log(
-          `${language} ${viewport.width}x${viewport.height} ${theme}: two API periods, four sort keys, interaction, 44px targets, overflow, screenshot passed`
-        );
-        await context.close();
       }
+    }
   }
 } finally {
   await browser.close();

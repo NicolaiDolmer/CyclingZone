@@ -86,8 +86,6 @@
     "from": "Van",
     "to": "Naar",
     "round": "Ronde {round}",
-    "squadCriticalReceived": "Onder het minimum",
-    "squadCriticalSent": "Verkoper onder min.",
     "offerLabel": "Aanbieding",
     "counterLabel": "Jouw tegenbod",
     "counterAmountLabel": "Tegenbod",
@@ -310,7 +308,15 @@
     "offerAria": "Aanbieding versturen voor {riderName}",
     "manageAria": "Aanbieding voor {riderName} beheren",
     "selectAria": "{riderName} selecteren voor bulkwijziging van de prijs",
-    "countLine": "{shown} van {total} aanbiedingen getoond"
+    "selectInSheet": "Selecteren om de prijs van meerdere aanbiedingen te wijzigen",
+    "countLine": "{shown} van {total} aanbiedingen getoond",
+    "ownListing": "Jouw aanbieding",
+    "rating": "Rating",
+    "priceShort": "Prijs",
+    "moreAria": "Meer over {riderName}",
+    "openProfile": "Profiel openen",
+    "sheetMeta": "{seller} · {age} jaar",
+    "offerLabel": "Jouw bod (CZ$)"
   },
   "bulkPrice": {
     "selected": "{count} geselecteerd",
@@ -341,7 +347,10 @@
     "under": "{pct}% onder de gesch. waarde",
     "over": "{pct}% boven de gesch. waarde",
     "at": "Dicht bij de gesch. waarde",
-    "title": "Geschatte marktwaarde: {amount} CZ$. Een modelschatting, geen gegarandeerde prijs."
+    "title": "Geschatte marktwaarde: {amount} CZ$. Een modelschatting, geen gegarandeerde prijs.",
+    "underShort": "{pct}% onder",
+    "overShort": "{pct}% boven",
+    "atShort": "Rond waarde"
   },
   "autoAccept": {
     "listPrice": "Vraagprijs",
@@ -395,5 +404,11 @@
     "doneAuction": "Veiling gestart: {amount} voor {rider}, eindigt {end}. Andere managers kunnen bieden.",
     "riderText": "Bied {price} of meer om een openbare veiling te starten. Lagere biedingen gaan naar de verkoper.",
     "riderLink": "Naar de transferlijst"
+  },
+  "marketList": {
+    "label": "Aanbiedingen",
+    "all": "Alle aanbiedingen",
+    "mine": "Mijn aanbiedingen",
+    "others": "Andere managers"
   }
 }

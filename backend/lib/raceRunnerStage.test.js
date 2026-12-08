@@ -923,10 +923,12 @@ for (const value of ["on", "beta"]) {
     const race = { ...STAGE_RACE };
     const supabase = cannedFor(race, STAGES_3, {
       app_config: [{ key: "training_tick_per_race_day", value }, { key: "training_condition_per_date", value }],
-      race_stage_schedule: STAGES_3.map((s, i) => ({ race_id: race.id, stage_number: s.stage_number, game_day: i * 5 + 1 })),
+      // #9231: etapens dato læses før første skrivning (afregnet dato => ingen kørsel).
+      race_stage_schedule: STAGES_3.map((s, i) => ({ race_id: race.id, stage_number: s.stage_number, game_day: i * 5 + 1, scheduled_at: `2026-11-0${i + 1}T13:00:00Z` })),
     });
     let recoveryCalls = 0;
     await simulateStageByIndex({ supabase, race, stageIndex: 1, ...NOOP_DEPS,
+      now: new Date("2026-11-01T14:00:00Z"), // #9231: etapen kører på sin egen dato
       checkFinalizeResumable: async () => true,
       applyGrandTourRestDayFatigue: async () => { recoveryCalls++; },
     });

@@ -161,6 +161,7 @@ export function expandStageEvents(entries) {
         poolLabel: e.poolLabel,
         isMine: e.isMine,
         leaderSet: e.leaderSet,
+        cancelled: Boolean(e.cancelled), // #9205
       });
     }
   }
