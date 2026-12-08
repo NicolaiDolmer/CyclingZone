@@ -1,7 +1,7 @@
 -- #6514 trin 2: én målrettet læsning til løbssiden (palmarès-matrix,
 -- vindere pr. sæson, mest succesfulde). Erstatter klientens hentning af
 -- alle race_results for løbet (Giro della Penisola: 86.903 rækker, ~40 MB,
--- mean 966 ms) med ét svar på ~10-20 KB. Prototype målt 14 ms på prod
+-- mean 966 ms) med ét svar på ~10-20 KB. Prototype målt på prod
 -- (EXPLAIN ANALYZE 8/12) med eksisterende indekser
 -- idx_race_results_race_id_rank_id + idx_race_results_rank_dupe_check.
 --
@@ -64,7 +64,7 @@ AS $$
     SELECT k, season, max(name) AS name, max(nat) AS nat,
            min(gc_rank) AS gc_rank, sum(sw) AS sw, sum(st3) AS st3
     FROM per GROUP BY k, season
-  ), riders AS (
+  ), palm AS (
     SELECT a.k, max(a.name) AS name, max(a.nat) AS nat,
            count(*) FILTER (WHERE a.gc_rank = 1) AS wins,
            count(*) FILTER (WHERE a.gc_rank <= 3) AS podiums,
@@ -73,6 +73,30 @@ AS $$
            jsonb_agg(jsonb_build_object('season', a.season, 'gc', a.gc_rank, 'stageWins', a.sw)
                      ORDER BY a.season) AS seasons
     FROM agg AS a GROUP BY a.k
+  ), pts AS (
+    -- Point i alt (alle resultattyper), som den gamle side viste. Kun
+    -- raekker med point (~2.100 af ~87.000 for Giro della Penisola).
+    SELECT coalesce(rr.rider_id::text, 'n:' || coalesce(ri.firstname || ' ' || ri.lastname, rr.rider_name)) AS k,
+           max(coalesce(ri.firstname || ' ' || ri.lastname, rr.rider_name)) AS name,
+           max(ri.nationality_code) AS nat,
+           sum(rr.points_earned) AS points
+    FROM public.race_results AS rr
+    JOIN ed ON ed.id = rr.race_id
+    LEFT JOIN public.riders AS ri ON ri.id = rr.rider_id
+    WHERE rr.points_earned > 0
+    GROUP BY 1
+  ), riders AS (
+    SELECT coalesce(pa.k, pt.k) AS k,
+           coalesce(pa.name, pt.name) AS name,
+           coalesce(pa.nat, pt.nat) AS nat,
+           coalesce(pa.wins, 0) AS wins,
+           coalesce(pa.podiums, 0) AS podiums,
+           coalesce(pa.stage_wins, 0) AS stage_wins,
+           coalesce(pa.stage_top3, 0) AS stage_top3,
+           coalesce(pt.points, 0) AS points,
+           coalesce(pa.seasons, '[]'::jsonb) AS seasons
+    FROM palm AS pa
+    FULL JOIN pts AS pt ON pt.k = pa.k
   )
   SELECT jsonb_build_object(
     'editions', coalesce((SELECT jsonb_agg(jsonb_build_object('season', e.season, 'raceId', e.id) ORDER BY e.season DESC) FROM ed AS e), '[]'::jsonb),
@@ -82,9 +106,9 @@ AS $$
         ORDER BY p.season DESC, p.rank) FROM podium AS p), '[]'::jsonb),
     'riders', coalesce((SELECT jsonb_agg(jsonb_build_object(
         'key', x.k, 'name', x.name, 'nat', x.nat, 'wins', x.wins, 'podiums', x.podiums, 'stageWins', x.stage_wins,
-        'stageTop3', x.stage_top3, 'seasons', x.seasons)
-        ORDER BY x.wins DESC, x.stage_wins DESC, x.podiums DESC, x.stage_top3 DESC)
-      FROM (SELECT * FROM riders ORDER BY wins DESC, stage_wins DESC, podiums DESC, stage_top3 DESC LIMIT 25) AS x), '[]'::jsonb)
+        'stageTop3', x.stage_top3, 'points', x.points, 'seasons', x.seasons)
+        ORDER BY x.wins DESC, x.stage_wins DESC, x.podiums DESC, x.stage_top3 DESC, x.points DESC)
+      FROM (SELECT * FROM riders ORDER BY wins DESC, stage_wins DESC, podiums DESC, stage_top3 DESC, points DESC LIMIT 25) AS x), '[]'::jsonb)
   );
 $$;
 
