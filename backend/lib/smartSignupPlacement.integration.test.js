@@ -122,10 +122,10 @@ beforeEach(async () => {
     VALUES (${POOL_A}, 3, 0, 'Fixture A'), (${POOL_B}, 3, 1, 'Fixture B')`);
 });
 
-async function seedPool(poolId, aiCount) {
+async function seedPool(poolId, aiCount, size = POOL_SIZE) {
   await db.query(`INSERT INTO teams (name, league_division_id, is_ai)
     SELECT 'Fixture ' || $1::text || '-' || i, $1::bigint, i <= $2
-    FROM generate_series(1, $3::integer) i`, [poolId, aiCount, POOL_SIZE]);
+    FROM generate_series(1, $3::integer) i`, [poolId, aiCount, size]);
 }
 
 async function place(client, name, userId = randomUUID()) {
@@ -177,6 +177,16 @@ test("idempotency: simultaneous requests for one user allocate one seat and retu
   assert.equal(new Set(receipts.map(result => result.team.id)).size, 1);
   assert.equal(receipts.filter(result => result.created).length, 1);
   assert.equal(receipts.filter(result => result.retired_team_id).length, 1);
+  assert.deepEqual(await poolCounts(), [POOL_SIZE, POOL_SIZE]);
+});
+
+test("signup fills a vacant seat without retiring AI or preparing overflow", { skip: baseline }, async () => {
+  await seedPool(POOL_A, 0, POOL_SIZE - 1);
+  await seedPool(POOL_B, 0);
+  const result = await requestOverflow(db, "Vacant seat");
+  assert.equal(result.status, "placed");
+  assert.equal(Number(result.team.league_division_id), POOL_A);
+  assert.equal(result.retired_team_id, null);
   assert.deepEqual(await poolCounts(), [POOL_SIZE, POOL_SIZE]);
 });
 

@@ -35,7 +35,7 @@ BEGIN
   -- Historical results, teams and offers retain their original identities.
   INSERT INTO public.notifications (user_id, type, title, message, related_id, metadata)
     SELECT w.user_id, 'watchlist_departed', 'Rider has left the game',
-      concat_ws(' ', r.firstname, r.lastname) || ' has been removed from your watchlist.', r.id,
+      concat_ws(' ', r.firstname, r.lastname) || ' has left the game and was removed from your watchlist.', r.id,
       jsonb_build_object('riderId', r.id, 'titleCode', 'notif.watchlistDeparted.title', 'titleParams', '{}'::jsonb,
         'messageCode', 'notif.watchlistDeparted.message',
         'messageParams', jsonb_build_object('rider', concat_ws(' ', r.firstname, r.lastname)))
@@ -82,6 +82,7 @@ CREATE OR REPLACE FUNCTION public.smart_place_signup(
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 DECLARE
   v_team public.teams%ROWTYPE;
+  v_vacant_pool_id bigint;
   v_candidate record;
   v_result jsonb;
 BEGIN
@@ -97,15 +98,33 @@ BEGIN
   END IF;
 
   PERFORM pg_catalog.pg_advisory_xact_lock(93071, p_division);
-  IF NOT public.ai_pool_retirement_enabled() THEN
-    RETURN jsonb_build_object('status', 'needs_overflow');
-  END IF;
-
   -- Existing placement and retirement also take these locks. Lock all affected
   -- senior pools in id order before ranking, including any earlier extra pool.
   PERFORM 1 FROM public.league_divisions
     WHERE tier = p_division AND coalesce(squad, 'senior') = 'senior' AND retired_at IS NULL
     ORDER BY id FOR NO KEY UPDATE;
+
+  -- Keep empty pools on the calendar activation path. Fill an occupied pool's
+  -- actual vacant seat before considering an AI retirement in this division.
+  SELECT d.id INTO v_vacant_pool_id
+  FROM public.league_divisions d
+  JOIN public.teams t ON t.league_division_id = d.id AND t.is_bank IS NOT TRUE
+  WHERE d.tier = p_division AND coalesce(d.squad, 'senior') = 'senior' AND d.retired_at IS NULL
+  GROUP BY d.id, d.pool_index
+  HAVING count(t.id) < 24
+  ORDER BY count(t.id) DESC, d.pool_index, d.id
+  LIMIT 1;
+
+  IF FOUND THEN
+    INSERT INTO public.teams (user_id, name, manager_name, division, league_division_id, balance, sponsor_income, is_ai)
+    VALUES (p_user_id, p_name, p_manager_name, p_division, v_vacant_pool_id, p_balance, p_sponsor_income, false)
+    RETURNING * INTO v_team;
+    RETURN jsonb_build_object('status', 'placed', 'created', true, 'team', to_jsonb(v_team), 'retired_team_id', NULL);
+  END IF;
+
+  IF NOT public.ai_pool_retirement_enabled() THEN
+    RETURN jsonb_build_object('status', 'needs_overflow');
+  END IF;
 
   FOR v_candidate IN
     WITH population AS (
