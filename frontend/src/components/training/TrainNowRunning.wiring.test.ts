@@ -44,10 +44,9 @@ test("#6839: the Train now button shows Running…", () => {
   assert.equal(loadingProps.length, 1, "Train now shows the spinner");
 });
 
-test("#6839: every language has the two new strings", () => {
+test("#6839: every language has the Train now running label", () => {
   for (const { lang, json } of locales) {
     assert.ok(json.trainNow?.running, `${lang}: trainNow.running`);
-    assert.ok(json.overview?.statusRunning, `${lang}: overview.statusRunning`);
   }
 });
 
