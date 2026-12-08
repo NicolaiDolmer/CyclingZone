@@ -82,9 +82,6 @@
     "report": "Rapport",
     "program": "Programme"
   },
-  "primary": {
-    "setDays": "Fixer les jours pour {n, plural, one {# coureur} other {# coureurs}}"
-  },
   "decision": {
     "title": "Décision du jour",
     "recovery": "récupération active aujourd'hui",
@@ -93,73 +90,18 @@
     "useAria": "Utiliser : récupération active pour {name}",
     "useAll": "Utiliser les {n} suggestions",
     "none": "Aucun coureur n'a besoin d'un changement aujourd'hui.",
-    "failed": "Enregistrement impossible. Réessaie.",
-    "segLabel": "Filtrer les coureurs",
-    "segAll": "Tous {n}",
-    "segTraining": "Entraînement {n}",
-    "segRacing": "Course {n}",
-    "segTired": "Fatigue {from}+ {n}",
-    "colDays70": "Jours {from}+",
-    "days70Hint": "Jours consécutifs avec une fatigue de {from} ou plus",
-    "colAssistant": "Assistant",
-    "assistantRecovery": "Récupération active",
-    "agrees": "D'accord",
-    "raceChip": "Course"
+    "failed": "Enregistrement impossible. Réessaie."
   },
   "overview": {
-    "label": "Aujourd'hui en un coup d'œil",
     "needsDay": "Pas de plan aujourd'hui",
-    "racing": "Court aujourd'hui",
-    "training": "S'entraîne aujourd'hui",
-    "tired": "Fatigué · fatigue {from}+",
-    "needsDayShort": "Sans plan",
-    "racingShort": "En course",
-    "trainingShort": "Entraînement",
-    "tiredShort": "Fatigué",
-    "restRecovery": "{rest} repos · {recovery} récupération",
-    "more": "+{n} de plus",
-    "filterAria": "Afficher uniquement : {label}",
-    "status": "Entraînement du jour",
-    "statusPaused": "En pause",
-    "statusNotYet": "Pas encore lancé",
-    "statusWaiting": "Se lance tout seul à partir de {hour}:00",
-    "statusRunning": "En cours, se met à jour",
-    "statusReady": "Prêt à lancer",
-    "runNow": "Lancer maintenant",
-    "showing": "Affichage : {label}",
     "showAll": "Tout afficher",
     "emptyFiltered": "Aucun coureur ici pour l'instant.",
     "changesTomorrow": "Les changements prennent effet demain."
   },
   "today": {
-    "colSelect": "Sélection",
-    "colDay": "Jour du jour",
     "colSeasonPoints": "Pts saison",
-    "colFatigueTonight": "Fatigue maintenant / ce soir",
-    "fatigueTonightAria": "Fatigue maintenant {now}, ce soir environ {value}. {band}",
-    "selectRider": "Sélectionner {name}",
-    "applyTo": "Appliquer à {n}",
-    "bulkLead": "Fixer le jour du jour pour",
-    "bulkScopeAll": "Tous les {n, plural, one {# coureur} other {# coureurs}}",
-    "bulkTo": "sur",
-    "bulkApply": "Appliquer",
-    "bulkHint": "Coche des coureurs pour le fixer seulement pour eux.",
     "setForGroup": "Fixer pour le groupe",
-    "raceDaysHint": "Ce que le coureur fait à chacun des jours de course du jour.",
-    "clear": "Effacer",
-    "noDaySet": "Aucun jour fixé pour l'instant",
-    "useAssistantPick": "Utiliser le choix de l'assistant : {session}",
-    "count": "{n, plural, one {# coureur} other {# coureurs}}"
-  },
-  "daySelect": {
-    "placeholder": "Fixer le jour",
-    "saved": "Enregistré",
-    "aria": "Jour du jour pour {name}"
-  },
-  "resetProgram": {
-    "action": "Retour au programme de l'équipe",
-    "done": "De retour sur le programme de l'équipe",
-    "error": "Impossible de réinitialiser. Réessaie dans un instant."
+    "clear": "Effacer"
   },
   "card": {
     "changeDay": "Changer le jour",
@@ -173,8 +115,6 @@
   "weekPlan": {
     "title": "Plan de la semaine",
     "planFor": "Plan pour",
-    "team": "Équipe · {n, plural, one {# coureur} other {# coureurs}}",
-    "teamIntro": "Fixe l'intensité pour chaque jour de la semaine.",
     "colDay": "Jour",
     "colWholeDay": "Journée entière",
     "today": "Aujourd'hui",
@@ -289,7 +229,6 @@
   "bulkSmartFocusOption": "Axe intelligent (selon le type de coureur)",
   "bulkSmartSkippedHasPlan": "{n, plural, one {# coureur ayant déjà un plan a été ignoré.} other {# coureurs ayant déjà un plan ont été ignorés.}}",
   "assistantSuggestions": {
-    "openButton": "Obtenir des suggestions de l'assistant",
     "title": "Suggestions de l'assistant",
     "intro": "L'assistant suggère un axe d'entraînement pour tes coureurs. Passe-les en revue ci-dessous, puis accepte tout ou seulement ceux que tu veux.",
     "onlyNoPlanToggle": "Uniquement les coureurs sans plan ({n})",
@@ -557,16 +496,12 @@
     "clear": "Retirer le plan",
     "save": "Enregistrer le jour",
     "done": "Terminé",
-    "pickSession": "Choisis d'abord une séance à l'étape 2.",
-    "bulkSetDay": "Fixer le jour",
-    "bulkWholeDay": "Journée entière"
+    "pickSession": "Choisis d'abord une séance à l'étape 2."
   },
   "score": {
     "column": "Score",
     "raceDay": "Course",
     "sparkAria": "Score d'entraînement, 7 derniers jours : {name}",
-    "columnHint": "La qualité de la séance du jour, de 1 à 99. Les jours de course affichent “Course”.",
-    "columnHelpAria": "Ce que signifie le score d'entraînement : à lire dans l'aide",
     "latest": "dernier",
     "latestHint": "La séance du jour n'a pas encore eu lieu. C'est le dernier score.",
     "factor_intensity": "Séance",
@@ -579,7 +514,6 @@
     "factor_noise": "Le jour"
   },
   "mobile": {
-    "today": "Aujourd'hui",
     "raceDayShort": "JC {n}",
     "raceDayState_done": "Terminé",
     "raceDayState_now": "Maintenant",
@@ -589,10 +523,8 @@
     "programEdit": "Modifier",
     "programNote": "7 jours de la semaine × {n} jours de course · un jour de course est une course ou une séance",
     "programNoteSingle": "7 jours de la semaine · une séance par jour",
-    "raceShort": "Course",
     "rosterTitle": "L'effectif aujourd'hui",
     "riderCount": "{n, plural, one {# coureur} other {# coureurs}}",
-    "noDay": "Pas fixé",
     "formShort": "F",
     "fatigueShort": "Fa",
     "countsFor": "Compte pour {role}",
@@ -601,7 +533,6 @@
     "seasonPoints": "Cette saison : +{n, plural, one {# point} other {# points}}",
     "change": "Changer",
     "assistantTitle": "Assistant",
-    "assistantCount": "{n, plural, one {# suggestion} other {# suggestions}}",
     "sessionShort_rest": "Repos",
     "sessionShort_recovery": "Récup",
     "sessionShort_endurance": "Longue",
@@ -624,10 +555,7 @@
     "sessionShort_technique": "Tech",
     "sessionShort_aero": "Aéro",
     "sessionShort_loebslaere": "Sens",
-    "selectRiders": "Sélectionner des coureurs",
-    "selectDone": "Terminé",
-    "restSelected": "Mettre au repos",
-    "pickHint": "Touche les coureurs que tu veux changer."
+    "selectRiders": "Sélectionner des coureurs"
   },
   "settleAfterStage": {
     "ran": "Faite",
@@ -638,13 +566,8 @@
   "programs": {
     "title": "Programmes d'entraînement",
     "intro": "Choisis un programme et applique-le à un coureur ou à tout l'effectif. Il est copié dans le plan, tu peux donc modifier n'importe quel jour ensuite.",
-    "putOn": "Appliquer à",
-    "squad": "Tout l'effectif · {n, plural, one {# coureur} other {# coureurs}}",
-    "squadShort": "tout l'effectif",
     "apply": "Appliquer le programme",
     "applying": "Application…",
-    "replacesSquad": "Remplace le plan de la semaine de {n, plural, one {# coureur} other {# coureurs}}.",
-    "applied": "{name} suit maintenant {target}.",
     "error": "Impossible d'enregistrer. Réessaie.",
     "planTitle": "Plan",
     "basedOn": "Basé sur {name}",
@@ -665,15 +588,7 @@
     "cellsIntro": "Chaque jour a cinq cases de jour de course. La séance du jour de la semaine les remplit. Modifie des cases une à une pour choisir combien sont de la récupération.",
     "seededHint": "Montre ce que le coureur s'entraîne actuellement. Ton premier changement l'enregistre comme son plan propre.",
     "stageLocked": "Étape",
-    "stageLockedTitle": "Verrouillé par la course",
-    "listNote": "Touche un programme pour voir sa semaine. Il est copié dans Plan, tu peux donc modifier n'importe quelle case ensuite.",
-    "pickTarget": "Choisis d'abord un coureur ou un groupe",
-    "pickTargetToPutOn": "Choisis pour qui est le programme",
-    "fitsType": "Convient à {type}",
-    "otherPrograms": "Autres programmes",
-    "current": "Actuel",
-    "browse": "Parcourir les programmes",
-    "closeCatalog": "Fermer le catalogue"
+    "stageLockedTitle": "Verrouillé par la course"
   },
   "dailyReceipt": {
     "status": {
@@ -749,23 +664,15 @@
     "band_warn": "Fatigué",
     "band_risk": "Au-dessus de la limite de blessure",
     "aria": "Fatigue ce soir : environ {value}. {band}",
-    "ariaSettled": "Fatigue ce soir : {value}. {band}",
-    "teamLabel": "Fatigue ce soir, la plus haute"
+    "ariaSettled": "Fatigue ce soir : {value}. {band}"
   },
   "oneTap": {
-    "choice_rest": "Repos",
-    "choice_recovery": "Récupération",
-    "choice_session": "Programme",
-    "groupAria": "Aujourd'hui pour {name}",
-    "approx": "~{value}",
-    "stageToday": "étape aujourd'hui",
     "locked": "Aujourd'hui est verrouillé après S'entraîner maintenant."
   },
   "groups": {
     "section_groups": "Groupes",
     "section_riders": "Coureurs",
     "count": "{n, plural, one {# coureur} other {# coureurs}}",
-    "newOption": "+ Nouveau groupe",
     "newTitle": "Nouveau groupe",
     "editTitle": "Modifier le groupe",
     "close": "Fermer",
@@ -781,13 +688,8 @@
     "save": "Enregistrer",
     "delete": "Supprimer le groupe",
     "error": "Impossible d'enregistrer. Réessaie.",
-    "locked": "Aujourd'hui est verrouillé après S'entraîner maintenant. Modifie un autre jour.",
     "edit": "Modifier le groupe",
-    "followAll": "Suivre le groupe ({n})",
-    "intro": "Un changement fixe le champ pour {n, plural, one {# coureur} other {les # coureurs}} du groupe. Les coureurs ayant une étape gardent l'étape.",
-    "seedHint": "Montre la semaine du premier coureur. Ton premier changement la fixe pour tout le groupe.",
     "emptyHint": "Pas encore de coureurs dans ce groupe. Modifie le groupe pour en ajouter.",
-    "putOnGroup": "Groupe : {name}",
     "fatigueChip": "Groupe : {name} · {threshold} · {fallback}",
     "fatigueChipOff": "Groupe : {name} · sans limite",
     "fatigueAdd": "Groupe",
@@ -837,11 +739,5 @@
     "summaryEdit": "Modifier",
     "summarySet": "Configurer"
   },
-  "subtabs": {
-    "label": "Vues du programme",
-    "plan": "Plan",
-    "programs": "Programmes",
-    "limit": "Limite de fatigue",
-    "limitShort": "Limite"
-  }
+  "subtabs": {}
 }

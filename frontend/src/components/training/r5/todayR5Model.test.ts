@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
   NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE,
-  dayEffort, dayFields, dayLoad, effortOf, isTraining, matchesFilters, nextSort, overviewCounts,
+  dayEffort, dayFields, dayLoad, daysOverLimit, effortOf, isTraining, matchesFilters, nextSort, overviewCounts,
   bulkPlan, readStoredFlag, settledDayFields, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
   writeForEffort, writeForTraining, writeStoredFlag, yourDay,
   bulkPlanLevels, effortOfIntensity, effortOfLevel, fieldEfforts, levelForDayEntry, levelOfEffort, planEffort,
@@ -521,4 +521,12 @@ test("#9157 canSetTrainingToday: loebsrytter uden loebsfelt i prognosen bevarer 
   assert.equal(canSetTrainingToday({ racing: false, fields: noRace }), true, "ikke i loeb: uaendret");
   const pending = ["tempo", PENDING_9157, "tempo", "tempo", "tempo"];
   assert.equal(canSetTrainingToday({ racing: true, fields: pending, raceFieldsKnown: true }), true, "ukendt loeb taeller som loebsfelt");
+});
+
+test("Dage 70+: manglende felt = null, manglende rytter = 0, tal passerer", () => {
+  assert.equal(daysOverLimit(null, "a"), null);
+  assert.equal(daysOverLimit(undefined, "a"), null);
+  assert.equal(daysOverLimit({}, "a"), 0);
+  assert.equal(daysOverLimit({ a: 4 }, "a"), 4);
+  assert.equal(daysOverLimit({ a: -1 }, "a"), 0);
 });

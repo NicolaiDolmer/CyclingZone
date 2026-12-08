@@ -82,9 +82,6 @@
     "report": "Rapport",
     "program": "Programma"
   },
-  "primary": {
-    "setDays": "Dagen instellen voor {n, plural, one {# renner} other {# renners}}"
-  },
   "decision": {
     "title": "Beslissing van vandaag",
     "recovery": "actief herstel vandaag",
@@ -93,73 +90,18 @@
     "useAria": "Gebruik: actief herstel voor {name}",
     "useAll": "Gebruik alle {n} suggesties",
     "none": "Geen renner heeft vandaag een aanpassing nodig.",
-    "failed": "Opslaan mislukt. Probeer het opnieuw.",
-    "segLabel": "Renners filteren",
-    "segAll": "Alle {n}",
-    "segTraining": "Training {n}",
-    "segRacing": "Wedstrijd {n}",
-    "segTired": "Vermoeidheid {from}+ {n}",
-    "colDays70": "Dagen {from}+",
-    "days70Hint": "Dagen op rij met vermoeidheid van {from} of hoger",
-    "colAssistant": "Assistent",
-    "assistantRecovery": "Actief herstel",
-    "agrees": "Eens",
-    "raceChip": "Wedstrijd"
+    "failed": "Opslaan mislukt. Probeer het opnieuw."
   },
   "overview": {
-    "label": "Vandaag in één oogopslag",
     "needsDay": "Geen plan vandaag",
-    "racing": "Koerst vandaag",
-    "training": "Traint vandaag",
-    "tired": "Moe · vermoeidheid {from}+",
-    "needsDayShort": "Geen plan",
-    "racingShort": "Koerst",
-    "trainingShort": "Traint",
-    "tiredShort": "Moe",
-    "restRecovery": "{rest} rust · {recovery} herstel",
-    "more": "+{n} meer",
-    "filterAria": "Alleen tonen: {label}",
-    "status": "Training van vandaag",
-    "statusPaused": "Gepauzeerd",
-    "statusNotYet": "Nog niet gedraaid",
-    "statusWaiting": "Draait vanzelf vanaf {hour}:00",
-    "statusRunning": "Bezig, ververst zelf",
-    "statusReady": "Klaar om te draaien",
-    "runNow": "Nu draaien",
-    "showing": "Getoond: {label}",
     "showAll": "Alles tonen",
     "emptyFiltered": "Op dit moment geen renners hier.",
     "changesTomorrow": "Wijzigingen gelden nu vanaf morgen."
   },
   "today": {
-    "colSelect": "Selecteren",
-    "colDay": "Dag van vandaag",
     "colSeasonPoints": "Seizoenspnt",
-    "colFatigueTonight": "Vermoeidheid nu / vanavond",
-    "fatigueTonightAria": "Vermoeidheid nu {now}, vanavond circa {value}. {band}",
-    "selectRider": "{name} selecteren",
-    "applyTo": "Toepassen op {n}",
-    "bulkLead": "De dag van vandaag instellen voor",
-    "bulkScopeAll": "Alle {n, plural, one {# renner} other {# renners}}",
-    "bulkTo": "op",
-    "bulkApply": "Toepassen",
-    "bulkHint": "Vink renners aan om het alleen voor hen in te stellen.",
     "setForGroup": "Voor groep instellen",
-    "raceDaysHint": "Wat de renner doet op elk van de koersdagen van vandaag.",
-    "clear": "Wissen",
-    "noDaySet": "Nog geen dag ingesteld",
-    "useAssistantPick": "Keuze van de assistent gebruiken: {session}",
-    "count": "{n, plural, one {# renner} other {# renners}}"
-  },
-  "daySelect": {
-    "placeholder": "Dag instellen",
-    "saved": "Opgeslagen",
-    "aria": "Dag van vandaag voor {name}"
-  },
-  "resetProgram": {
-    "action": "Terug naar teamprogramma",
-    "done": "Weer op het teamprogramma",
-    "error": "Terugzetten is niet gelukt. Probeer het over een moment opnieuw."
+    "clear": "Wissen"
   },
   "card": {
     "changeDay": "Dag wijzigen",
@@ -173,8 +115,6 @@
   "weekPlan": {
     "title": "Weekplan",
     "planFor": "Plan voor",
-    "team": "Team · {n, plural, one {# renner} other {# renners}}",
-    "teamIntro": "Stel de intensiteit in voor elke dag van de week.",
     "colDay": "Dag",
     "colWholeDay": "Hele dag",
     "today": "Vandaag",
@@ -289,7 +229,6 @@
   "bulkSmartFocusOption": "Slimme focus (op rennerstype)",
   "bulkSmartSkippedHasPlan": "{n, plural, one {# renner met een bestaand plan overgeslagen.} other {# renners met een bestaand plan overgeslagen.}}",
   "assistantSuggestions": {
-    "openButton": "Suggesties van de assistent opvragen",
     "title": "Suggesties van de assistent",
     "intro": "De assistent stelt een trainingsfocus voor je renners voor. Bekijk ze hieronder en accepteer ze allemaal of alleen de gewenste.",
     "onlyNoPlanToggle": "Alleen renners zonder plan ({n})",
@@ -557,16 +496,12 @@
     "clear": "Plan verwijderen",
     "save": "Dag opslaan",
     "done": "Klaar",
-    "pickSession": "Kies eerst een sessie in stap 2.",
-    "bulkSetDay": "Dag instellen",
-    "bulkWholeDay": "Hele dag"
+    "pickSession": "Kies eerst een sessie in stap 2."
   },
   "score": {
     "column": "Score",
     "raceDay": "Koers",
     "sparkAria": "Trainingsscore, laatste 7 dagen: {name}",
-    "columnHint": "Hoe goed de sessie van vandaag was, 1-99. Koersdagen tonen 'Koers'.",
-    "columnHelpAria": "Wat de trainingsscore betekent: lees het in Help",
     "latest": "laatste",
     "latestHint": "De sessie van vandaag is nog niet gedraaid. Dit is de laatste score.",
     "factor_intensity": "Sessie",
@@ -579,7 +514,6 @@
     "factor_noise": "De dag"
   },
   "mobile": {
-    "today": "Vandaag",
     "raceDayShort": "KD {n}",
     "raceDayState_done": "Klaar",
     "raceDayState_now": "Nu",
@@ -589,10 +523,8 @@
     "programEdit": "Aanpassen",
     "programNote": "7 weekdagen × {n} koersdagen · een koersdag is één koers of één sessie",
     "programNoteSingle": "7 weekdagen · één sessie per dag",
-    "raceShort": "Koers",
     "rosterTitle": "De selectie vandaag",
     "riderCount": "{n, plural, one {# renner} other {# renners}}",
-    "noDay": "Niet ingesteld",
     "formShort": "V",
     "fatigueShort": "M",
     "countsFor": "Telt voor {role}",
@@ -601,7 +533,6 @@
     "seasonPoints": "Dit seizoen: +{n, plural, one {# punt} other {# punten}}",
     "change": "Wijzigen",
     "assistantTitle": "Assistent",
-    "assistantCount": "{n, plural, one {# suggestie} other {# suggesties}}",
     "sessionShort_rest": "Rust",
     "sessionShort_recovery": "Herst",
     "sessionShort_endurance": "Lang",
@@ -624,10 +555,7 @@
     "sessionShort_technique": "Tech",
     "sessionShort_aero": "Aero",
     "sessionShort_loebslaere": "Inzicht",
-    "selectRiders": "Renners selecteren",
-    "selectDone": "Klaar",
-    "restSelected": "Op rust zetten",
-    "pickHint": "Tik op de renners die je wilt wijzigen."
+    "selectRiders": "Renners selecteren"
   },
   "settleAfterStage": {
     "ran": "Gedaan",
@@ -638,13 +566,8 @@
   "programs": {
     "title": "Trainingsprogramma's",
     "intro": "Kies een programma en zet het op een renner of de hele selectie. Het wordt in het plan gekopieerd, dus je kunt daarna elke dag wijzigen.",
-    "putOn": "Zetten op",
-    "squad": "Hele selectie · {n, plural, one {# renner} other {# renners}}",
-    "squadShort": "de hele selectie",
     "apply": "Programma toepassen",
     "applying": "Toepassen…",
-    "replacesSquad": "Vervangt het weekplan van {n, plural, one {# renner} other {# renners}}.",
-    "applied": "{name} zit nu op {target}.",
     "error": "Opslaan is niet gelukt. Probeer het opnieuw.",
     "planTitle": "Plan",
     "basedOn": "Gebaseerd op {name}",
@@ -665,15 +588,7 @@
     "cellsIntro": "Elke dag heeft vijf koersdagcellen. De sessie van de weekdag vult ze. Wijzig afzonderlijke cellen om te kiezen hoeveel er herstel zijn.",
     "seededHint": "Toont wat de renner nu traint. Je eerste wijziging slaat het op als zijn eigen plan.",
     "stageLocked": "Etappe",
-    "stageLockedTitle": "Vergrendeld door de koers",
-    "listNote": "Tik op een programma om de week te zien. Het wordt in Plan gekopieerd, dus je kunt daarna elke cel wijzigen.",
-    "pickTarget": "Kies eerst een renner of groep",
-    "pickTargetToPutOn": "Kies voor wie het programma is",
-    "fitsType": "Past bij {type}",
-    "otherPrograms": "Andere programma's",
-    "current": "Huidig",
-    "browse": "Programma's bekijken",
-    "closeCatalog": "Catalogus sluiten"
+    "stageLockedTitle": "Vergrendeld door de koers"
   },
   "dailyReceipt": {
     "status": {
@@ -749,23 +664,15 @@
     "band_warn": "Moe",
     "band_risk": "Boven de blessuregrens",
     "aria": "Vermoeidheid vanavond: circa {value}. {band}",
-    "ariaSettled": "Vermoeidheid vanavond: {value}. {band}",
-    "teamLabel": "Vermoeidheid vanavond, hoogste"
+    "ariaSettled": "Vermoeidheid vanavond: {value}. {band}"
   },
   "oneTap": {
-    "choice_rest": "Rust",
-    "choice_recovery": "Herstel",
-    "choice_session": "Programma",
-    "groupAria": "Vandaag voor {name}",
-    "approx": "~{value}",
-    "stageToday": "etappe vandaag",
     "locked": "Vandaag is vergrendeld na Nu trainen."
   },
   "groups": {
     "section_groups": "Groepen",
     "section_riders": "Renners",
     "count": "{n, plural, one {# renner} other {# renners}}",
-    "newOption": "+ Nieuwe groep",
     "newTitle": "Nieuwe groep",
     "editTitle": "Groep aanpassen",
     "close": "Sluiten",
@@ -781,13 +688,8 @@
     "save": "Opslaan",
     "delete": "Groep verwijderen",
     "error": "Opslaan is niet gelukt. Probeer het opnieuw.",
-    "locked": "Vandaag is vergrendeld na Nu trainen. Wijzig een andere dag.",
     "edit": "Groep aanpassen",
-    "followAll": "Groep volgen ({n})",
-    "intro": "Eén wijziging stelt het veld in voor {n, plural, one {# renner} other {alle # renners}} in de groep. Renners met een etappe houden de etappe.",
-    "seedHint": "Toont de week van de eerste renner. Je eerste wijziging stelt hem in voor de hele groep.",
     "emptyHint": "Nog geen renners in deze groep. Pas de groep aan om renners toe te voegen.",
-    "putOnGroup": "Groep: {name}",
     "fatigueChip": "Groep: {name} · {threshold} · {fallback}",
     "fatigueChipOff": "Groep: {name} · geen limiet",
     "fatigueAdd": "Groep",
@@ -837,11 +739,5 @@
     "summaryEdit": "Aanpassen",
     "summarySet": "Instellen"
   },
-  "subtabs": {
-    "label": "Programmaweergaven",
-    "plan": "Plan",
-    "programs": "Programma's",
-    "limit": "Vermoeidheidslimiet",
-    "limitShort": "Limiet"
-  }
+  "subtabs": {}
 }

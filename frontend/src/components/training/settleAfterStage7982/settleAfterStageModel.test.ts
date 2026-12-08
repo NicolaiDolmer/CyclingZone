@@ -91,7 +91,7 @@ test("en afgjort dato vises som i dag, ogsaa med kontakten on", () => {
   assert.equal(raceSessionNote(settled), null);
 });
 
-test("wiring: gitteret og grupperne faar laasen og 'koert' fra modellen; teksten om etapen beholdes", () => {
+test("wiring: ugegitteret faar laasen fra modellen, og teksten om etapen beholdes", () => {
   const page = read("../../../pages/TrainingPage.jsx");
   assert.match(page, /<RaceSessionNote forecast=\{fatigueForecast\.forecast\}/);
   for (const program of ["ProgramR5", "ProgramWeekV2"]) {
@@ -99,7 +99,6 @@ test("wiring: gitteret og grupperne faar laasen og 'koert' fra modellen; teksten
   }
   const card = read("../TrainingPlanCard.tsx");
   assert.match(card, /settleAfterStage\.ran/);
-  assert.match(read("../TrainingGroupsPlan.tsx"), /ranToday: groupLockedSlots\(memberIds\.map\(ranFor\)\)/);
   const en = JSON.parse(read("../../../../public/locales/en/training.json"));
   assert.equal(en.trainNow.afterRace, "Riders racing today are settled after their stage.");
 });

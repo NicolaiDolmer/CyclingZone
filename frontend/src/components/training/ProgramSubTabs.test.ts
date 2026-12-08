@@ -10,7 +10,7 @@ const read = (rel: string) => readFileSync(join(here, rel), "utf8");
 const page = read("../../pages/TrainingPage.jsx");
 
 test("ingen ny gold: graensen gemmes ved aendring, programmer saettes paa med et valg", () => {
-  for (const file of ["FatigueRulePanel.tsx", "TrainingProgramList.tsx", "TrainingPlanCard.tsx", "FatigueRuleSummary.tsx"]) {
+  for (const file of ["FatigueRulePanel.tsx", "TrainingPlanCard.tsx", "FatigueRuleSummary.tsx"]) {
     assert.doesNotMatch(read(file), /variant="primary"/, file);
   }
   assert.doesNotMatch(read("FatigueRulePanel.tsx"), /fatigueRule\.save"/);
@@ -20,10 +20,6 @@ test("ingen ny gold: graensen gemmes ved aendring, programmer saettes paa med et
 test("i18n: EN og DA har de nye noegler, uden em-dash", () => {
   const en = JSON.parse(read("../../../public/locales/en/training.json"));
   const da = JSON.parse(read("../../../public/locales/da/training.json"));
-  assert.deepEqual(Object.keys(en.subtabs).sort(), Object.keys(da.subtabs).sort());
-  assert.equal(en.subtabs.limit, "Fatigue limit");
-  assert.equal(da.subtabs.limit, "Træthedsgrænse");
-  assert.equal(da.subtabs.programs, "Programmer");
   const keys = [
     "teamRuleAbove", "teamRuleRun", "teamRuleInstead", "add", "chipOwn", "chipOff",
     "summaryRule", "summaryAfterStage", "summaryExceptionsOnly", "summaryOff", "summaryToday", "summaryEdit", "summarySet",
@@ -33,6 +29,6 @@ test("i18n: EN og DA har de nye noegler, uden em-dash", () => {
     assert.doesNotMatch(`${en.fatigueRule[key]}${da.fatigueRule[key]}`, /—/, key);
   }
   for (const lang of [en, da]) {
-    assert.ok(lang.forecast.teamLabel && lang.weekPlan.ownPlansChips && lang.programs.listNote);
+    assert.ok(lang.weekPlan.ownPlansChips);
   }
 });

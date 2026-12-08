@@ -82,9 +82,6 @@
     "report": "Informe",
     "program": "Programa"
   },
-  "primary": {
-    "setDays": "Fijar días para {n, plural, one {# ciclista} other {# ciclistas}}"
-  },
   "decision": {
     "title": "Decisión de hoy",
     "recovery": "recuperación activa hoy",
@@ -93,73 +90,18 @@
     "useAria": "Usar: recuperación activa para {name}",
     "useAll": "Usar las {n} sugerencias",
     "none": "Ningún ciclista necesita un cambio hoy.",
-    "failed": "No se pudo guardar. Inténtalo de nuevo.",
-    "segLabel": "Filtrar ciclistas",
-    "segAll": "Todos {n}",
-    "segTraining": "Entrenan {n}",
-    "segRacing": "Carrera {n}",
-    "segTired": "Fatiga {from}+ {n}",
-    "colDays70": "Días {from}+",
-    "days70Hint": "Días seguidos con fatiga de {from} o más",
-    "colAssistant": "Asistente",
-    "assistantRecovery": "Recuperación activa",
-    "agrees": "De acuerdo",
-    "raceChip": "Carrera"
+    "failed": "No se pudo guardar. Inténtalo de nuevo."
   },
   "overview": {
-    "label": "Hoy de un vistazo",
     "needsDay": "Sin plan hoy",
-    "racing": "Corren hoy",
-    "training": "Entrenan hoy",
-    "tired": "Cansados · fatiga {from}+",
-    "needsDayShort": "Sin plan",
-    "racingShort": "Corren",
-    "trainingShort": "Entrenan",
-    "tiredShort": "Cansados",
-    "restRecovery": "{rest} descanso · {recovery} recuperación",
-    "more": "+{n} más",
-    "filterAria": "Mostrar solo: {label}",
-    "status": "Entrenamiento de hoy",
-    "statusPaused": "En pausa",
-    "statusNotYet": "Aún sin ejecutar",
-    "statusWaiting": "Se ejecuta solo desde las {hour}:00",
-    "statusRunning": "En curso, se actualiza",
-    "statusReady": "Listo para ejecutar",
-    "runNow": "Ejecutar ahora",
-    "showing": "Mostrando: {label}",
     "showAll": "Mostrar todo",
     "emptyFiltered": "Ahora mismo no hay ciclistas aquí.",
     "changesTomorrow": "Los cambios ahora tienen efecto mañana."
   },
   "today": {
-    "colSelect": "Seleccionar",
-    "colDay": "Día de hoy",
     "colSeasonPoints": "Pts temporada",
-    "colFatigueTonight": "Fatiga ahora / esta noche",
-    "fatigueTonightAria": "Fatiga ahora {now}, esta noche aprox. {value}. {band}",
-    "selectRider": "Seleccionar a {name}",
-    "applyTo": "Aplicar a {n}",
-    "bulkLead": "Fijar el día de hoy para",
-    "bulkScopeAll": "Todos los {n, plural, one {# ciclista} other {# ciclistas}}",
-    "bulkTo": "a",
-    "bulkApply": "Aplicar",
-    "bulkHint": "Marca ciclistas para fijarlo solo para ellos.",
     "setForGroup": "Fijar para el grupo",
-    "raceDaysHint": "Lo que hace el ciclista en cada uno de los días de carrera de hoy.",
-    "clear": "Borrar",
-    "noDaySet": "Aún sin día fijado",
-    "useAssistantPick": "Usar la elección del asistente: {session}",
-    "count": "{n, plural, one {# ciclista} other {# ciclistas}}"
-  },
-  "daySelect": {
-    "placeholder": "Fijar día",
-    "saved": "Guardado",
-    "aria": "Día de hoy para {name}"
-  },
-  "resetProgram": {
-    "action": "Volver al programa del equipo",
-    "done": "De vuelta en el programa del equipo",
-    "error": "No se pudo restablecer. Inténtalo de nuevo en un momento."
+    "clear": "Borrar"
   },
   "card": {
     "changeDay": "Cambiar día",
@@ -173,8 +115,6 @@
   "weekPlan": {
     "title": "Plan semanal",
     "planFor": "Plan para",
-    "team": "Equipo · {n, plural, one {# ciclista} other {# ciclistas}}",
-    "teamIntro": "Fija la intensidad de cada día de la semana.",
     "colDay": "Día",
     "colWholeDay": "Día completo",
     "today": "Hoy",
@@ -289,7 +229,6 @@
   "bulkSmartFocusOption": "Enfoque inteligente (según el tipo de ciclista)",
   "bulkSmartSkippedHasPlan": "{n, plural, one {Se ha omitido # ciclista con un plan existente.} other {Se han omitido # ciclistas con un plan existente.}}",
   "assistantSuggestions": {
-    "openButton": "Pedir sugerencias al asistente",
     "title": "Sugerencias del asistente",
     "intro": "El asistente sugiere un enfoque de entrenamiento para tus ciclistas. Revísalas abajo y luego acepta todas o solo las que quieras.",
     "onlyNoPlanToggle": "Solo ciclistas sin plan ({n})",
@@ -557,16 +496,12 @@
     "clear": "Quitar plan",
     "save": "Guardar día",
     "done": "Hecho",
-    "pickSession": "Elige primero una sesión en el paso 2.",
-    "bulkSetDay": "Fijar día",
-    "bulkWholeDay": "Día completo"
+    "pickSession": "Elige primero una sesión en el paso 2."
   },
   "score": {
     "column": "Puntuación",
     "raceDay": "Carrera",
     "sparkAria": "Puntuación de entrenamiento, últimos 7 días: {name}",
-    "columnHint": "Lo buena que fue la sesión de hoy, de 1 a 99. Los días de carrera muestran “Carrera”.",
-    "columnHelpAria": "Qué significa la puntuación de entrenamiento: léelo en Ayuda",
     "latest": "última",
     "latestHint": "La sesión de hoy aún no se ha ejecutado. Esta es la última puntuación.",
     "factor_intensity": "Sesión",
@@ -579,7 +514,6 @@
     "factor_noise": "El día"
   },
   "mobile": {
-    "today": "Hoy",
     "raceDayShort": "DC {n}",
     "raceDayState_done": "Hecho",
     "raceDayState_now": "Ahora",
@@ -589,10 +523,8 @@
     "programEdit": "Editar",
     "programNote": "7 días de la semana × {n} días de carrera · un día de carrera es una carrera o una sesión",
     "programNoteSingle": "7 días de la semana · una sesión al día",
-    "raceShort": "Carrera",
     "rosterTitle": "La plantilla hoy",
     "riderCount": "{n, plural, one {# ciclista} other {# ciclistas}}",
-    "noDay": "Sin fijar",
     "formShort": "F",
     "fatigueShort": "T",
     "countsFor": "Cuenta para {role}",
@@ -601,7 +533,6 @@
     "seasonPoints": "Esta temporada: +{n, plural, one {# punto} other {# puntos}}",
     "change": "Cambiar",
     "assistantTitle": "Asistente",
-    "assistantCount": "{n, plural, one {# sugerencia} other {# sugerencias}}",
     "sessionShort_rest": "Desc.",
     "sessionShort_recovery": "Recup.",
     "sessionShort_endurance": "Fondo",
@@ -624,10 +555,7 @@
     "sessionShort_technique": "Téc.",
     "sessionShort_aero": "Aero",
     "sessionShort_loebslaere": "Oficio",
-    "selectRiders": "Seleccionar ciclistas",
-    "selectDone": "Hecho",
-    "restSelected": "Poner en descanso",
-    "pickHint": "Toca los ciclistas que quieras cambiar."
+    "selectRiders": "Seleccionar ciclistas"
   },
   "settleAfterStage": {
     "ran": "Hecha",
@@ -638,13 +566,8 @@
   "programs": {
     "title": "Programas de entrenamiento",
     "intro": "Elige un programa y aplícaselo a un ciclista o a toda la plantilla. Se copia al plan, así que luego puedes cambiar cualquier día.",
-    "putOn": "Aplicar a",
-    "squad": "Toda la plantilla · {n, plural, one {# ciclista} other {# ciclistas}}",
-    "squadShort": "toda la plantilla",
     "apply": "Aplicar programa",
     "applying": "Aplicando…",
-    "replacesSquad": "Sustituye el plan semanal de {n, plural, one {# ciclista} other {# ciclistas}}.",
-    "applied": "{name} ahora sigue {target}.",
     "error": "No se pudo guardar. Inténtalo de nuevo.",
     "planTitle": "Plan",
     "basedOn": "Basado en {name}",
@@ -665,15 +588,7 @@
     "cellsIntro": "Cada día tiene cinco casillas de día de carrera. La sesión del día de la semana las rellena. Cambia casillas sueltas para elegir cuántas son de recuperación.",
     "seededHint": "Muestra lo que entrena el ciclista ahora. Tu primer cambio lo guarda como su plan propio.",
     "stageLocked": "Etapa",
-    "stageLockedTitle": "Bloqueado por la carrera",
-    "listNote": "Toca un programa para ver su semana. Se copia a Plan, así que luego puedes cambiar cualquier casilla.",
-    "pickTarget": "Elige primero un ciclista o un grupo",
-    "pickTargetToPutOn": "Elige para quién es el programa",
-    "fitsType": "Encaja con {type}",
-    "otherPrograms": "Otros programas",
-    "current": "Actual",
-    "browse": "Explorar programas",
-    "closeCatalog": "Cerrar catálogo"
+    "stageLockedTitle": "Bloqueado por la carrera"
   },
   "dailyReceipt": {
     "status": {
@@ -749,23 +664,15 @@
     "band_warn": "Cansado",
     "band_risk": "Por encima del límite de lesión",
     "aria": "Fatiga esta noche: aprox. {value}. {band}",
-    "ariaSettled": "Fatiga esta noche: {value}. {band}",
-    "teamLabel": "Fatiga esta noche, la más alta"
+    "ariaSettled": "Fatiga esta noche: {value}. {band}"
   },
   "oneTap": {
-    "choice_rest": "Descanso",
-    "choice_recovery": "Recuperación",
-    "choice_session": "Programa",
-    "groupAria": "Hoy para {name}",
-    "approx": "~{value}",
-    "stageToday": "etapa hoy",
     "locked": "Hoy está bloqueado tras Entrenar ahora."
   },
   "groups": {
     "section_groups": "Grupos",
     "section_riders": "Ciclistas",
     "count": "{n, plural, one {# ciclista} other {# ciclistas}}",
-    "newOption": "+ Grupo nuevo",
     "newTitle": "Grupo nuevo",
     "editTitle": "Editar grupo",
     "close": "Cerrar",
@@ -781,13 +688,8 @@
     "save": "Guardar",
     "delete": "Eliminar grupo",
     "error": "No se pudo guardar. Inténtalo de nuevo.",
-    "locked": "Hoy está bloqueado tras Entrenar ahora. Cambia otro día.",
     "edit": "Editar grupo",
-    "followAll": "Seguir al grupo ({n})",
-    "intro": "Un cambio fija el campo para {n, plural, one {# ciclista} other {todos los # ciclistas}} del grupo. Los ciclistas con una etapa conservan la etapa.",
-    "seedHint": "Muestra la semana del primer ciclista. Tu primer cambio la fija para todo el grupo.",
     "emptyHint": "Aún no hay ciclistas en este grupo. Edita el grupo para añadir ciclistas.",
-    "putOnGroup": "Grupo: {name}",
     "fatigueChip": "Grupo: {name} · {threshold} · {fallback}",
     "fatigueChipOff": "Grupo: {name} · sin límite",
     "fatigueAdd": "Grupo",
@@ -837,11 +739,5 @@
     "summaryEdit": "Editar",
     "summarySet": "Configurar"
   },
-  "subtabs": {
-    "label": "Vistas del programa",
-    "plan": "Plan",
-    "programs": "Programas",
-    "limit": "Límite de fatiga",
-    "limitShort": "Límite"
-  }
+  "subtabs": {}
 }

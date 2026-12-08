@@ -79,6 +79,7 @@ async function openTraining(page: Page, { decisionCard, width = 1440, height = 9
   const me = trainingMe(decisionCard, ownWeekPlanFor);
   await page.setViewportSize({ width, height });
   await stabilizePage(page);
+  await page.clock.setFixedTime(new Date("2026-11-23T12:00:00Z"));
   await installNetworkMocks(page);
   await page.route("**/rest/v1/riders**", (route: Route) => (preflight(route) ? undefined : json(route, SQUAD)));
   await page.route("**/rest/v1/training_day_runs**", (route: Route) => (preflight(route) ? undefined : json(route, [])));
@@ -101,7 +102,7 @@ async function openTraining(page: Page, { decisionCard, width = 1440, height = 9
   await login(page);
   await page.addInitScript(() => window.localStorage.setItem("cz_lang", "en"));
   await page.goto("/training");
-  await page.getByTestId("r5-table").waitFor();
+  await expect(page.getByTestId("r5-row")).toHaveCount(SQUAD.length);
   return posts;
 }
 
@@ -116,20 +117,19 @@ test("flag ON: kortet staar oeverst med forslag for de traette, traetteste foers
   await expect(rows(page).nth(0)).toContainText("Mathias Sørensen");
   await expect(rows(page).nth(0)).toContainText("Fatigue 86");
   await expect(rows(page).nth(1)).toContainText("Tom Van Aerde");
-  // Over overblikket.
+  // R5 viser dagens overblik lige før beslutningskortet.
   const cardY = (await card.boundingBox())!.y;
-  const overviewY = (await page.getByTestId("training-overview").boundingBox())!.y;
-  expect(cardY).toBeLessThan(overviewY);
+  const overviewY = (await page.getByTestId("r5-overview").boundingBox())!.y;
+  expect(cardY).toBeGreaterThan(overviewY);
 });
 
 const teamRows = (page: Page) => page.getByTestId("r5-row");
+const rider = (page: Page, index: number) => teamRows(page).filter({ hasText: FIRST[index] + " " + LAST[index] });
 
-test("flag ON: holdtabel B staar under kortet med kolonnerne, uden sygdomsrisiko", async ({ page }) => {
+test("flag ON: R5-tabellen står under kortet med status og forslag", async ({ page }) => {
   await openTraining(page, { decisionCard: true, height: 1250 });
   const table = page.getByTestId("r5-table");
   await expect(table).toBeVisible();
-  // Flag ON = B i stedet for den gamle tabel.
-  await expect(page.getByTestId("training-today-table")).toHaveCount(0);
   await expect(teamRows(page)).toHaveCount(6);
   const heads = await table.locator("thead th").allInnerTexts();
   const head = heads.join(" | ").toLowerCase();
@@ -141,23 +141,23 @@ test("flag ON: holdtabel B staar under kortet med kolonnerne, uden sygdomsrisiko
   const tableBox = (await table.boundingBox())!;
   expect(tableBox.y).toBeGreaterThan(cardBox.y + cardBox.height - 1);
   // Dage 70+: tal fra serveren, 0 hvor rytteren ikke er med, og rytterens status-badge bevares.
-  await expect(teamRows(page).nth(0)).toContainText("High injury risk");
+  await expect(rider(page, 0)).toContainText("High injury risk");
   // Assistent: forslag har Use, de andre er enige; loebsrytteren har et loebsmaerke.
-  await expect(teamRows(page).nth(0).getByTestId("r5-assistant").getByRole("button")).toBeVisible();
-  await expect(teamRows(page).nth(3).getByTestId("r5-assistant")).toContainText("Agrees");
-  await expect(teamRows(page).nth(5).getByTestId("r5-race-cell")).toBeVisible();
+  await expect(rider(page, 0).getByTestId("r5-assistant")).toBeVisible();
+  await expect(rider(page, 3).getByTestId("r5-assistant")).toHaveAttribute("data-verdict", "agrees");
+  await expect(rider(page, 5).getByTestId("r5-race-cell").filter({ hasText: "Test Classic" })).toBeVisible();
   await page.screenshot({ path: evidenceShotPath("pr-screens/6110/after-desktop.png") });
 });
 
-test("holdtabel B: Use i raekken skriver aktiv restitution for netop den rytter", async ({ page }) => {
+test("R5: Use i raekken skriver aktiv restitution for netop den rytter", async ({ page }) => {
   const posts = await openTraining(page, { decisionCard: true });
-  await teamRows(page).nth(1).getByTestId("r5-assistant").getByRole("button").click();
+  await rider(page, 1).getByTestId("r5-assistant").click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0]).toMatchObject({ riderId: SQUAD[1].id, dayType: "recovery", session: null });
-  await expect(teamRows(page).nth(1).getByTestId("r5-assistant")).toContainText("Agrees");
+  await expect(rider(page, 1).getByTestId("r5-assistant")).toHaveAttribute("data-verdict", "agrees");
 });
 
-test("holdtabel B: segmenterne deler overblikkets filter", async ({ page }) => {
+test("R5: segmenterne deler overblikkets filter", async ({ page }) => {
   await openTraining(page, { decisionCard: true });
   await page.getByRole("button", { name: /^3 tired$/ }).click();
   await expect(teamRows(page)).toHaveCount(3);
@@ -201,8 +201,8 @@ test("risikoen hentes igen efter en aendring: forslaget forsvinder og raekken er
   const posts = await openTraining(page, { decisionCard: true });
   await rows(page).nth(0).getByTestId("daily-decision-use").click();
   await expect.poll(() => posts.length).toBe(1);
-  await expect(teamRows(page).nth(0).getByTestId("r5-assistant")).toContainText("Agrees");
-  await expect(teamRows(page).nth(0)).not.toContainText("High injury risk");
+  await expect(rider(page, 0).getByTestId("r5-assistant")).toHaveAttribute("data-verdict", "agrees");
+  await expect(rider(page, 0)).not.toContainText("High injury risk");
 });
 
 test("rytter med egen ugeplan faar intet forslag (hans egen dag vinder over holdets)", async ({ page }) => {

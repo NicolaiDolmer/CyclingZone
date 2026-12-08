@@ -113,7 +113,7 @@ test.beforeEach(async ({ page }) => {
 // Kravet fra #3761 er uændret: badgen står på den rytter den gælder og kun dér.
 const rowFor = (page, name) => page.getByTestId("r5-row").filter({ hasText: name });
 async function openCard(page, name) {
-  await rowFor(page, name).getByRole("button", { name: new RegExp(name) }).click();
+  await rowFor(page, name).getByRole("button", { name: "Pas og detaljer for " + name, exact: true }).click();
   const card = page.locator("[id^=r5-card-]");
   await expect(card).toBeVisible();
   return card;

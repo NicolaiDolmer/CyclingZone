@@ -82,6 +82,14 @@ test("Program R5 requires a catalog choice and confirms rider and group assignme
   const addTarget = page.getByTestId("program-r5-add-target");
   await expect(copy).toBeDisabled();
   let library = await openLibrary();
+  if (isMobile) {
+    await expect(library).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).last().click();
+    await expect(library).toBeHidden();
+    expect(writes).toEqual([]);
+    library = await openLibrary();
+  }
   await expect(library.getByRole("button", { pressed: true })).toHaveCount(0);
   await expect(addTarget).toHaveCount(0);
   await library.getByTestId("program-r5-group").filter({ hasText: "Group A" })

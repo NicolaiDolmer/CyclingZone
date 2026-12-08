@@ -1,6 +1,6 @@
 import { test, expect } from "./e2e-base.js";
 import {
-  installNetworkMocks, stabilizePage, login, json, corsHeaders, TEST_TEAM, evidenceShotPath,
+  installNetworkMocks, stabilizePage, login, json, corsHeaders, RIDERS, TEST_TEAM, evidenceShotPath,
 } from "./fixtures.js";
 
 // #3709 trin 1 (afløser #3639's oprindelige dækning) — kvitteringen pr. evne.
@@ -75,7 +75,7 @@ async function mockTrainingRuns(page, rows = TRAINING_DAY_RUNS) {
 // AbilityReceiptRow som før, så kravene nedenfor er de samme.
 async function openCard(page, name = "Ada Pedersen") {
   await page.getByTestId("r5-row").filter({ hasText: name })
-    .getByRole("button", { name: new RegExp(name) }).click();
+    .getByRole("button", { name: "Pas og detaljer for " + name, exact: true }).click();
   const card = page.locator("[id^=r5-card-]");
   await expect(card).toBeVisible();
   return card;
@@ -155,26 +155,17 @@ test("#3709 de tre loft-tekster er væk fra fladen", async ({ page }) => {
   await expect(receipt.getByText("færdig", { exact: true })).toHaveCount(3);
 });
 
-test("#3706 Status-sorteringen samler akademi-rytterne", async ({ page }) => {
-  await mockTrainingMe(page, { capped: {} });
+test("#3706 R5 shows academy status in the rider's desktop row", async ({ page }) => {
   await mockTrainingRuns(page);
+  await mockTrainingMe(page);
+  await page.route("**/rest/v1/riders**", route => route.request().method() === "OPTIONS"
+    ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) })
+    : json(route, RIDERS.map(rider => rider.id === "rider-1" ? { ...rider, is_academy: true } : rider)));
   await login(page);
   await page.goto("/training");
 
-  // Overskriften var et bart <th> uden aria-sort og uden comparator, så et klik
-  // gjorde ingenting (@cybersimon, Discord 13/8). #5485: Status er ikke længere
-  // en kolonne (akademi, kontrakt og pension står i rytterens kort), men
-  // sort-nøglen findes stadig i tabellens "Sortér efter" — samme kontrol og
-  // samme comparator som telefonen.
-  const table = page.getByTestId("training-today-table");
-  const sortBy = table.getByRole("combobox", { name: "Sortér efter" });
-  await sortBy.selectOption("status");
-  await expect(sortBy).toHaveValue("status");
-  // Desc-først, så akademi-rytterne lander øverst med ét klik.
-  const dir = table.getByRole("button", { name: /Sorterer faldende/ });
-  await expect(dir).toBeVisible();
-  await dir.click();
-  await expect(table.getByRole("button", { name: /Sorterer stigende/ })).toBeVisible();
+  const row = page.getByTestId("r5-row").filter({ hasText: "Ada Pedersen" });
+  await expect(row.getByTestId("r5-row-status").locator('[data-status="academy"]')).toBeVisible();
 });
 
 test("#3709 EN-bevis: kvitteringen på rytterprofilens Træning-fane", async ({ page }, testInfo) => {
@@ -221,21 +212,9 @@ test("#3709 EN-bevis: kvitteringen på rytterprofilens Træning-fane", async ({ 
 
   // Den anden flade i samme sprog og samme kørsel: roster-tabellens kvittering.
   await page.goto("/training");
-  await expect(page.locator("tbody tr", { hasText: "Ada Pedersen" }).first()).toBeVisible();
+  await expect(page.getByTestId("r5-row").filter({ hasText: "Ada Pedersen" })).toBeVisible();
   await page.screenshot({
     path: evidenceShotPath(`pr-screens/3709-training-roster-${label}-en.png`),
     fullPage: false,
   });
-
-  // #3706-bevis: sorteret på Status via tabellens "Sort by" (#5485: Status er
-  // ikke længere en kolonne; nøglen bor i sorteringen).
-  const sortBy = page.getByTestId("training-today-table").getByRole("combobox", { name: "Sort by" });
-  await sortBy.selectOption("status");
-  await expect(sortBy).toHaveValue("status");
-  if (label === "desktop") {
-    await page.screenshot({
-      path: evidenceShotPath("pr-screens/3709-training-status-sort-desktop-en.png"),
-      fullPage: false,
-    });
-  }
 });

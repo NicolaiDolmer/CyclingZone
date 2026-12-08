@@ -82,9 +82,6 @@
     "report": "Rapport",
     "program": "Program"
   },
-  "primary": {
-    "setDays": "Sæt dag for {n, plural, one {# rytter} other {# ryttere}}"
-  },
   "decision": {
     "title": "Dagens beslutning",
     "recovery": "aktiv restitution i dag",
@@ -93,73 +90,18 @@
     "useAria": "Brug: aktiv restitution for {name}",
     "useAll": "Brug alle {n} forslag",
     "none": "Ingen ryttere har brug for en ændring i dag.",
-    "failed": "Kunne ikke gemme. Prøv igen.",
-    "segLabel": "Filtrér ryttere",
-    "segAll": "Alle {n}",
-    "segTraining": "Træner {n}",
-    "segRacing": "Løb {n}",
-    "segTired": "Træthed {from}+ {n}",
-    "colDays70": "Dage {from}+",
-    "days70Hint": "Afregnede dage i træk med træthed på {from} eller mere",
-    "colAssistant": "Assistent",
-    "assistantRecovery": "Aktiv restitution",
-    "agrees": "Enig",
-    "raceChip": "Løb"
+    "failed": "Kunne ikke gemme. Prøv igen."
   },
   "overview": {
-    "label": "Dagen på et blik",
     "needsDay": "Mangler plan i dag",
-    "racing": "Kører løb i dag",
-    "training": "Træner i dag",
-    "tired": "Trætte · træthed {from}+",
-    "needsDayShort": "Uden plan",
-    "racingShort": "Løb",
-    "trainingShort": "Træner",
-    "tiredShort": "Trætte",
-    "restRecovery": "{rest} hviler · {recovery} restitution",
-    "more": "+{n} mere",
-    "filterAria": "Vis kun: {label}",
-    "status": "Dagens træning",
-    "statusPaused": "Sat på pause",
-    "statusNotYet": "Ikke kørt endnu",
-    "statusWaiting": "Starter automatisk fra klokken {hour}:00",
-    "statusRunning": "Kører, opdaterer selv",
-    "statusReady": "Klar til at køre",
-    "runNow": "Kør nu",
-    "showing": "Viser: {label}",
     "showAll": "Vis alle",
     "emptyFiltered": "Ingen ryttere her lige nu.",
     "changesTomorrow": "Ændringer gælder nu fra i morgen."
   },
   "today": {
-    "colSelect": "Vælg",
-    "colDay": "Dagens dag",
     "colSeasonPoints": "Sæsonpoint",
-    "colFatigueTonight": "Træthed nu / i aften",
-    "fatigueTonightAria": "Træthed nu {now}, i aften ca. {value}. {band}",
-    "selectRider": "Vælg {name}",
-    "applyTo": "Brug på {n}",
-    "bulkLead": "Sæt dagens dag for",
-    "bulkScopeAll": "Alle {n, plural, one {# rytter} other {# ryttere}}",
-    "bulkTo": "til",
-    "bulkApply": "Brug",
-    "bulkHint": "Sæt flueben ved ryttere for kun at ramme dem.",
     "setForGroup": "Sæt for gruppen",
-    "raceDaysHint": "Hvad rytteren laver på hver af dagens løbsdage.",
-    "clear": "Ryd",
-    "noDaySet": "Ingen dag valgt endnu",
-    "useAssistantPick": "Brug assistentens bud: {session}",
-    "count": "{n, plural, one {# rytter} other {# ryttere}}"
-  },
-  "daySelect": {
-    "placeholder": "Vælg dag",
-    "saved": "Gemt",
-    "aria": "Dagens dag for {name}"
-  },
-  "resetProgram": {
-    "action": "Tilbage til holdprogram",
-    "done": "Tilbage på holdprogram",
-    "error": "Kunne ikke nulstille. Prøv igen om et øjeblik."
+    "clear": "Ryd"
   },
   "card": {
     "changeDay": "Skift dag",
@@ -173,8 +115,6 @@
   "weekPlan": {
     "title": "Ugeplan",
     "planFor": "Plan for",
-    "team": "Hold · {n, plural, one {# rytter} other {# ryttere}}",
-    "teamIntro": "Sæt intensiteten for hver af ugens dage.",
     "colDay": "Dag",
     "colWholeDay": "Hele dagen",
     "today": "I dag",
@@ -289,7 +229,6 @@
   "bulkSmartFocusOption": "Smart fokus (efter ryttertype)",
   "bulkSmartSkippedHasPlan": "{n, plural, one {Sprang # rytter med eksisterende plan over.} other {Sprang # ryttere med eksisterende plan over.}}",
   "assistantSuggestions": {
-    "openButton": "Modtag forslag fra assistenten",
     "title": "Assistentens forslag",
     "intro": "Assistenten foreslår et træningsfokus til dine ryttere. Gennemse dem herunder, og acceptér alle eller kun de udvalgte.",
     "onlyNoPlanToggle": "Kun ryttere uden en plan ({n})",
@@ -557,16 +496,12 @@
     "clear": "Fjern plan",
     "save": "Gem dag",
     "done": "Færdig",
-    "pickSession": "Vælg først en session i trin 2.",
-    "bulkSetDay": "Sæt dag",
-    "bulkWholeDay": "Hele dagen"
+    "pickSession": "Vælg først en session i trin 2."
   },
   "score": {
     "column": "Score",
     "raceDay": "Løb",
     "sparkAria": "Træningsscore, seneste 7 dage: {name}",
-    "columnHint": "Hvor godt dagens pas var, 1-99. Løbsdage viser \"Løb\".",
-    "columnHelpAria": "Hvad træningsscoren betyder: læs det i Hjælp",
     "latest": "seneste",
     "latestHint": "Dagens pas er ikke kørt endnu. Det her er den seneste score.",
     "factor_intensity": "Passet",
@@ -579,7 +514,6 @@
     "factor_noise": "Dagen"
   },
   "mobile": {
-    "today": "I dag",
     "raceDayShort": "LD {n}",
     "raceDayState_done": "Kørt",
     "raceDayState_now": "Nu",
@@ -589,10 +523,8 @@
     "programEdit": "Redigér",
     "programNote": "7 ugedage × {n} løbsdage · en løbsdag er ét løb eller én session",
     "programNoteSingle": "7 ugedage · én session om dagen",
-    "raceShort": "Løb",
     "rosterTitle": "Truppen i dag",
     "riderCount": "{n, plural, one {# rytter} other {# ryttere}}",
-    "noDay": "Ikke valgt",
     "formShort": "F",
     "fatigueShort": "T",
     "countsFor": "Tæller for {role}",
@@ -601,7 +533,6 @@
     "seasonPoints": "Denne sæson: +{n, plural, one {# point} other {# point}}",
     "change": "Skift",
     "assistantTitle": "Assistent",
-    "assistantCount": "{n, plural, one {# forslag} other {# forslag}}",
     "sessionShort_rest": "Hvile",
     "sessionShort_recovery": "Restit.",
     "sessionShort_endurance": "Lang",
@@ -624,10 +555,7 @@
     "sessionShort_technique": "Teknik",
     "sessionShort_aero": "Aero",
     "sessionShort_loebslaere": "Løbslære",
-    "selectRiders": "Vælg ryttere",
-    "selectDone": "Færdig",
-    "restSelected": "Sæt til hvile",
-    "pickHint": "Tryk på de ryttere, du vil ændre."
+    "selectRiders": "Vælg ryttere"
   },
   "settleAfterStage": {
     "ran": "Kørt",
@@ -638,13 +566,8 @@
   "programs": {
     "title": "Træningsprogrammer",
     "intro": "Vælg et program og læg det på en rytter eller hele truppen. Det kopieres ind i planen, så du kan rette enhver dag bagefter.",
-    "putOn": "Læg på",
-    "squad": "Hele truppen · {n, plural, one {# rytter} other {# ryttere}}",
-    "squadShort": "hele truppen",
     "apply": "Brug program",
     "applying": "Lægger på…",
-    "replacesSquad": "Erstatter ugeplanen for {n, plural, one {# rytter} other {# ryttere}}.",
-    "applied": "{name} er nu lagt på {target}.",
     "error": "Kunne ikke gemme. Prøv igen.",
     "planTitle": "Plan",
     "basedOn": "Baseret på {name}",
@@ -665,15 +588,7 @@
     "cellsIntro": "Hver dag har fem løbsdagsfelter. Ugedagens session udfylder dem. Ret enkelte felter for at vælge, hvor mange der er restitution.",
     "seededHint": "Viser hvad rytteren træner nu. Din første ændring gemmer det som hans egen plan.",
     "stageLocked": "Etape",
-    "stageLockedTitle": "Låst af løbet",
-    "listNote": "Tryk på et program for at se ugen. Det kopieres ind i Plan, så du kan rette hvert felt bagefter.",
-    "pickTarget": "Vælg først en rytter eller gruppe",
-    "pickTargetToPutOn": "Vælg hvem programmet skal på",
-    "fitsType": "Passer til {type}",
-    "otherPrograms": "Andre programmer",
-    "current": "Nuværende",
-    "browse": "Gennemse programmer",
-    "closeCatalog": "Luk katalog"
+    "stageLockedTitle": "Låst af løbet"
   },
   "dailyReceipt": {
     "status": {
@@ -749,23 +664,15 @@
     "band_warn": "Træt",
     "band_risk": "Over skadegrænsen",
     "aria": "Træthed i aften: ca. {value}. {band}",
-    "ariaSettled": "Træthed i aften: {value}. {band}",
-    "teamLabel": "Træthed i aften, højest"
+    "ariaSettled": "Træthed i aften: {value}. {band}"
   },
   "oneTap": {
-    "choice_rest": "Hvile",
-    "choice_recovery": "Restitution",
-    "choice_session": "Program",
-    "groupAria": "I dag for {name}",
-    "approx": "~{value}",
-    "stageToday": "etape i dag",
     "locked": "I dag er låst efter Træn nu."
   },
   "groups": {
     "section_groups": "Grupper",
     "section_riders": "Ryttere",
     "count": "{n, plural, one {# rytter} other {# ryttere}}",
-    "newOption": "+ Ny gruppe",
     "newTitle": "Ny gruppe",
     "editTitle": "Redigér gruppe",
     "close": "Luk",
@@ -781,13 +688,8 @@
     "save": "Gem",
     "delete": "Slet gruppe",
     "error": "Kunne ikke gemme. Prøv igen.",
-    "locked": "I dag er låst efter Træn nu. Ret en anden dag.",
     "edit": "Redigér gruppe",
-    "followAll": "Følg gruppen ({n})",
-    "intro": "Én ændring sætter feltet for {n, plural, one {# rytter} other {alle # ryttere}} i gruppen. Ryttere med etape beholder etapen.",
-    "seedHint": "Viser den første rytters uge. Din første ændring sætter den for hele gruppen.",
     "emptyHint": "Ingen ryttere i gruppen endnu. Redigér gruppen for at tilføje ryttere.",
-    "putOnGroup": "Gruppe: {name}",
     "fatigueChip": "Gruppe: {name} · {threshold} · {fallback}",
     "fatigueChipOff": "Gruppe: {name} · ingen grænse",
     "fatigueAdd": "Gruppe",
@@ -837,11 +739,5 @@
     "summaryEdit": "Ret",
     "summarySet": "Sæt op"
   },
-  "subtabs": {
-    "label": "Program-visninger",
-    "plan": "Plan",
-    "programs": "Programmer",
-    "limit": "Træthedsgrænse",
-    "limitShort": "Grænse"
-  }
+  "subtabs": {}
 }

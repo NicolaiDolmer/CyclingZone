@@ -54,7 +54,6 @@ test("kildeanalyse: knappen bor kun i intensitets-gitteret og rammer ingen rytte
   // 44px touch paa mobil.
   assert.match(card.slice(btn - 400, btn), /min-h-11/);
   // Gruppevisning og program-felter er urørt.
-  assert.doesNotMatch(read("TrainingGroupsPlan.tsx"), /copyDayPlan/);
   assert.doesNotMatch(read("../../pages/TrainingPage.jsx"), /copyDayPlan/);
 });
 

@@ -82,9 +82,6 @@
     "report": "Report",
     "program": "Program"
   },
-  "primary": {
-    "setDays": "Set days for {n, plural, one {# rider} other {# riders}}"
-  },
   "decision": {
     "title": "Today's decision",
     "recovery": "active recovery today",
@@ -93,73 +90,18 @@
     "useAria": "Use: active recovery for {name}",
     "useAll": "Use all {n} suggestions",
     "none": "No rider needs a change today.",
-    "failed": "Could not save. Try again.",
-    "segLabel": "Filter riders",
-    "segAll": "All {n}",
-    "segTraining": "Training {n}",
-    "segRacing": "Racing {n}",
-    "segTired": "Fatigue {from}+ {n}",
-    "colDays70": "Days {from}+",
-    "days70Hint": "Settled days in a row at fatigue {from} or more",
-    "colAssistant": "Assistant",
-    "assistantRecovery": "Active recovery",
-    "agrees": "Agrees",
-    "raceChip": "Race"
+    "failed": "Could not save. Try again."
   },
   "overview": {
-    "label": "Today at a glance",
     "needsDay": "No plan today",
-    "racing": "Racing today",
-    "training": "Training today",
-    "tired": "Tired · fatigue {from}+",
-    "needsDayShort": "No plan",
-    "racingShort": "Racing",
-    "trainingShort": "Training",
-    "tiredShort": "Tired",
-    "restRecovery": "{rest} rest · {recovery} recovery",
-    "more": "+{n} more",
-    "filterAria": "Show only: {label}",
-    "status": "Today's training",
-    "statusPaused": "Paused",
-    "statusNotYet": "Not run yet",
-    "statusWaiting": "Runs on its own from {hour}:00",
-    "statusRunning": "Running, auto-updates",
-    "statusReady": "Ready to run",
-    "runNow": "Run now",
-    "showing": "Showing: {label}",
     "showAll": "Show all",
     "emptyFiltered": "No riders here right now.",
     "changesTomorrow": "Changes now take effect tomorrow."
   },
   "today": {
-    "colSelect": "Select",
-    "colDay": "Today's day",
     "colSeasonPoints": "Season pts",
-    "colFatigueTonight": "Fatigue now / tonight",
-    "fatigueTonightAria": "Fatigue now {now}, tonight approx. {value}. {band}",
-    "selectRider": "Select {name}",
-    "applyTo": "Apply to {n}",
-    "bulkLead": "Set today's day for",
-    "bulkScopeAll": "All {n, plural, one {# rider} other {# riders}}",
-    "bulkTo": "to",
-    "bulkApply": "Apply",
-    "bulkHint": "Tick riders to set it for just them.",
     "setForGroup": "Set for group",
-    "raceDaysHint": "What the rider does on each of today's race days.",
-    "clear": "Clear",
-    "noDaySet": "No day set yet",
-    "useAssistantPick": "Use assistant pick: {session}",
-    "count": "{n, plural, one {# rider} other {# riders}}"
-  },
-  "daySelect": {
-    "placeholder": "Set day",
-    "saved": "Saved",
-    "aria": "Today's day for {name}"
-  },
-  "resetProgram": {
-    "action": "Back to team program",
-    "done": "Back on team program",
-    "error": "Could not reset. Try again in a moment."
+    "clear": "Clear"
   },
   "card": {
     "changeDay": "Change day",
@@ -173,8 +115,6 @@
   "weekPlan": {
     "title": "Week plan",
     "planFor": "Plan for",
-    "team": "Team · {n, plural, one {# rider} other {# riders}}",
-    "teamIntro": "Set the intensity for each day of the week.",
     "colDay": "Day",
     "colWholeDay": "Whole day",
     "today": "Today",
@@ -289,7 +229,6 @@
   "bulkSmartFocusOption": "Smart focus (by rider type)",
   "bulkSmartSkippedHasPlan": "{n, plural, one {Skipped # rider with an existing plan.} other {Skipped # riders with an existing plan.}}",
   "assistantSuggestions": {
-    "openButton": "Get suggestions from the assistant",
     "title": "Assistant suggestions",
     "intro": "The assistant suggests a training focus for your riders. Review them below, then accept all or only the ones you want.",
     "onlyNoPlanToggle": "Only riders without a plan ({n})",
@@ -557,16 +496,12 @@
     "clear": "Remove plan",
     "save": "Save day",
     "done": "Done",
-    "pickSession": "Pick a session in step 2 first.",
-    "bulkSetDay": "Set day",
-    "bulkWholeDay": "Whole day"
+    "pickSession": "Pick a session in step 2 first."
   },
   "score": {
     "column": "Score",
     "raceDay": "Race",
     "sparkAria": "Training score, last 7 days: {name}",
-    "columnHint": "How good today's session was, 1-99. Race days read 'Race'.",
-    "columnHelpAria": "What the training score means: read it in Help",
     "latest": "latest",
     "latestHint": "Today's session has not run yet. This is the latest score.",
     "factor_intensity": "Session",
@@ -579,7 +514,6 @@
     "factor_noise": "The day"
   },
   "mobile": {
-    "today": "Today",
     "raceDayShort": "RD {n}",
     "raceDayState_done": "Done",
     "raceDayState_now": "Now",
@@ -589,10 +523,8 @@
     "programEdit": "Edit",
     "programNote": "7 weekdays × {n} race days · a race day is one race or one session",
     "programNoteSingle": "7 weekdays · one session a day",
-    "raceShort": "Race",
     "rosterTitle": "The squad today",
     "riderCount": "{n, plural, one {# rider} other {# riders}}",
-    "noDay": "Not set",
     "formShort": "F",
     "fatigueShort": "T",
     "countsFor": "Counts for {role}",
@@ -601,7 +533,6 @@
     "seasonPoints": "This season: +{n, plural, one {# point} other {# points}}",
     "change": "Change",
     "assistantTitle": "Assistant",
-    "assistantCount": "{n, plural, one {# suggestion} other {# suggestions}}",
     "sessionShort_rest": "Rest",
     "sessionShort_recovery": "Recov",
     "sessionShort_endurance": "Long",
@@ -624,10 +555,7 @@
     "sessionShort_technique": "Tech",
     "sessionShort_aero": "Aero",
     "sessionShort_loebslaere": "Craft",
-    "selectRiders": "Select riders",
-    "selectDone": "Done",
-    "restSelected": "Set to rest",
-    "pickHint": "Tap the riders you want to change."
+    "selectRiders": "Select riders"
   },
   "settleAfterStage": {
     "ran": "Run",
@@ -638,13 +566,8 @@
   "programs": {
     "title": "Training programs",
     "intro": "Pick a program and put it on a rider or the whole squad. It is copied into the plan, so you can change any day afterwards.",
-    "putOn": "Put on",
-    "squad": "Whole squad · {n, plural, one {# rider} other {# riders}}",
-    "squadShort": "the whole squad",
     "apply": "Apply program",
     "applying": "Applying…",
-    "replacesSquad": "Replaces the week plan of {n, plural, one {# rider} other {# riders}}.",
-    "applied": "{name} is now on {target}.",
     "error": "Could not save. Try again.",
     "planTitle": "Plan",
     "basedOn": "Based on {name}",
@@ -665,15 +588,7 @@
     "cellsIntro": "Each day has five race-day cells. The weekday's session fills them. Change single cells to choose how many are recovery.",
     "seededHint": "Shows what the rider trains now. Your first change saves it as his own plan.",
     "stageLocked": "Stage",
-    "stageLockedTitle": "Locked by the race",
-    "listNote": "Tap a program to see its week. It is copied into Plan, so you can change any cell after.",
-    "pickTarget": "Pick a rider or group first",
-    "pickTargetToPutOn": "Choose who the program is for",
-    "fitsType": "Fits {type}",
-    "otherPrograms": "Other programs",
-    "current": "Current",
-    "browse": "Browse programs",
-    "closeCatalog": "Close catalog"
+    "stageLockedTitle": "Locked by the race"
   },
   "dailyReceipt": {
     "status": {
@@ -749,23 +664,15 @@
     "band_warn": "Tired",
     "band_risk": "Above the injury limit",
     "aria": "Fatigue tonight: approx. {value}. {band}",
-    "ariaSettled": "Fatigue tonight: {value}. {band}",
-    "teamLabel": "Fatigue tonight, highest"
+    "ariaSettled": "Fatigue tonight: {value}. {band}"
   },
   "oneTap": {
-    "choice_rest": "Rest",
-    "choice_recovery": "Recovery",
-    "choice_session": "Program",
-    "groupAria": "Today for {name}",
-    "approx": "~{value}",
-    "stageToday": "stage today",
     "locked": "Today is locked after Train now."
   },
   "groups": {
     "section_groups": "Groups",
     "section_riders": "Riders",
     "count": "{n, plural, one {# rider} other {# riders}}",
-    "newOption": "+ New group",
     "newTitle": "New group",
     "editTitle": "Edit group",
     "close": "Close",
@@ -781,13 +688,8 @@
     "save": "Save",
     "delete": "Delete group",
     "error": "Could not save. Try again.",
-    "locked": "Today is locked after Train now. Change another day.",
     "edit": "Edit group",
-    "followAll": "Follow group ({n})",
-    "intro": "One change sets the field for {n, plural, one {# rider} other {all # riders}} in the group. Riders with a stage keep the stage.",
-    "seedHint": "Shows the week of the first rider. Your first change sets it for the whole group.",
     "emptyHint": "No riders in this group yet. Edit the group to add riders.",
-    "putOnGroup": "Group: {name}",
     "fatigueChip": "Group: {name} · {threshold} · {fallback}",
     "fatigueChipOff": "Group: {name} · no limit",
     "fatigueAdd": "Group",
@@ -837,11 +739,5 @@
     "summaryEdit": "Edit",
     "summarySet": "Set up"
   },
-  "subtabs": {
-    "label": "Program views",
-    "plan": "Plan",
-    "programs": "Programs",
-    "limit": "Fatigue limit",
-    "limitShort": "Limit"
-  }
+  "subtabs": {}
 }
