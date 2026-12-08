@@ -297,6 +297,8 @@ holdkonkurrence, podier, præmier og forløbsgrafen (pointkolonnen kommer fra
 `season_standings`, som skrives ved finaliseringen), i Europe/Copenhagen-tid, og kun når opslaget,
 der startes før tallene læses, har svaret, inden tallene er hentet.
 
+**Skrivefri readiness (#6765).** Rebuild-state publiceres som del af den eksisterende `apply_ranking_deltas`-transaktion efter batchens ændringer. `get_ranking_shadow_read_ready()` læser udelukkende den committede publicering. Læseren venter derfor ikke på checkpointets rækkelås. Mens checkpointet mangler eller er under rebuild, bruger kildevalget de samme uafhængige materialiserede visninger og deres eksisterende refresh-kontrakt.
+
 **Concurrent RPC-overloads (#5692, separat SQL-forberedelse):**
 `database/2026-10-05-5692-ranking-refresh.sql` tilfoejer de fem refresh-funktioners
 boolean-overloads paa den eksisterende RPC-transport. Kun service_role maa kalde
