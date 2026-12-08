@@ -20,6 +20,50 @@
   Prod har EXECUTE for `authenticated` og `service_role`; `anon` har ingen.
 
 
+## Klassifikation 8/12, #5153 og #9289
+
+Supabase `get_advisors(type: "security")` observerede 8/12 kl. 09:53 UTC
+seks WARN for de fire funktioner nedenfor. To af funktionerne giver den
+offentlige roadmap adgang til afgrænsede læseresultater. Begge returnerer
+kun data om offentlige, godkendte roadmap-punkter.
+
+- **`player_ideas_public()` — bevidst offentlig for `anon` og
+  `authenticated`.** `/roadmap` viser godkendte spilleridéer for besøgende
+  med og uden login via `PlayerIdeas.tsx` og `loadPublicIdeas()`.
+  `player_ideas(action, payload)` bruger også funktionen for handlingen
+  `public`. SECURITY DEFINER læser kilderne i det private
+  `community_ideas`-skema. JSON-felterne er `item_id`, `title`,
+  `explanation`, `category`, `submitted_at` og `handle`. `handle`
+  er kun udfyldt, når afsenderen har valgt offentlig navnevisning.
+  Kilden filtrerer status på både idé og roadmap-punkt og udelader Growth.
+- **`roadmap_vote_counts()` — bevidst offentlig for `anon` og
+  `authenticated`.** `RoadmapPage.jsx` læser optællingen med og uden
+  session. SECURITY DEFINER aggregerer stemmer på tværs af vælgere over
+  godkendte, ikke-arkiverede roadmap-punkter uden for Growth. Resultatet
+  har kun `item_id` (uuid) og `votes` (bigint). Stemmer uden
+  `importance_score` tæller ikke med. Individuelle stemmer, vurderinger
+  og bruger-id'er indgår ikke i resultatet.
+
+De to legacy-RPC'er er direkte browserkald fra Growth-admin
+(`PlayerIdeaReview.tsx`). De har et tilsigtet `authenticated`-grant,
+og begge kræver `auth.uid()` og `public.is_admin()` før læsning eller
+skrivning. Afviste kald får SQLSTATE `42501`. Advisoren ser grantet på
+Postgres-rollen, som admin-sessioner deler med øvrige indloggede.
+
+- **`player_ideas_legacy_review()` — adminlæsning.** Returnerer
+  `item_id`, `title` og `status` for godkendte, leverede legacy-kort,
+  hvor spillerudgivelse stadig skal bekræftes. Læser den private
+  milepælstabel for at finde de relevante kort.
+- **`player_ideas_legacy_live(uuid,boolean)` — adminskrivning.**
+  Returnerer `void`. Kræver en eksplicit udgivelsesbekræftelse og
+  validerer kortets status, godkendelse, kategori, manglende flag og den
+  reserverede legacy-milepæl, før den registrerer leveringen.
+
+**UKLAR til dirigenten:** Om Growth-adgangen skal flyttes bag backend,
+så `authenticated`-grantet kan fjernes. En isoleret REVOKE vil bryde
+begge eksisterende admin-kald. Der er ingen ændring af grants i denne
+klassifikation.
+
 ## Status 17/10 2026 (kl. 09:45 UTC), #6752
 
 **Målt med `get_advisors(type: "security")`: 4 WARN + 160 INFO**,
