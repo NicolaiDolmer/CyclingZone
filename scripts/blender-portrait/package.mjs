@@ -42,15 +42,25 @@ async function glbStats(path, textures) {
   const morphs = [...new Set(json.meshes.flatMap(mesh => mesh.extras?.targetNames ?? []))];
   const skin = json.nodes.find(node => node.name === 'mpfb-face');
   const hash = createHash('sha256');
+  function hashBufferView(index) {
+    if (index === undefined) return;
+    const view = json.bufferViews[index];
+    const start = 28 + jsonSize + (view.byteOffset ?? 0);
+    hash.update(JSON.stringify([view.byteLength, view.byteStride]));
+    hash.update(bytes.subarray(start, start + view.byteLength));
+  }
   if (textures) for (const primitive of json.meshes[skin.mesh].primitives) {
     for (const i of [
       primitive.attributes.POSITION, primitive.indices,
       ...primitive.targets.map(target => target.POSITION),
     ]) {
       const accessor = json.accessors[i];
-      const view = json.bufferViews[accessor.bufferView];
-      const start = 28 + jsonSize + (view.byteOffset ?? 0);
-      hash.update(bytes.subarray(start, start+view.byteLength));
+      const sparse = accessor.sparse;
+      hash.update(JSON.stringify([accessor.count, accessor.componentType, accessor.type, accessor.byteOffset,
+        sparse?.count, sparse?.indices.componentType, sparse?.indices.byteOffset, sparse?.values.byteOffset]));
+      hashBufferView(accessor.bufferView);
+      hashBufferView(sparse?.indices.bufferView);
+      hashBufferView(sparse?.values.bufferView);
     }
   }
   const images = [];

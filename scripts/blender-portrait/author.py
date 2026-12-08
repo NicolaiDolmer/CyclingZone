@@ -122,7 +122,7 @@ def character(genome):
         source, str(root / "head/head-fat-incr.target.gz"), name="face-fat")
     skin = material("skin", genome["skin"])
     groups = bones(source)
-    bust, points, recipes = crop(source, groups["body"], baseline, skin, .632)
+    bust, points, recipes = crop(source, groups["body"], baseline, skin, .656)
     original_basis = source.data.shape_keys.key_blocks[0]
     add_keys(bust, {
         name: [point + (key.data[a].co - original_basis.data[a].co).lerp(
@@ -237,8 +237,8 @@ def wrinkles(tree, genome):
 
 def jersey(livery, texture):
     rings = [(.43,.171,.094,-.020),(.50,.199,.100,-.021),(.55,.193,.094,-.024),
-             (.575,.164,.079,-.027),(.595,.102,.056,-.033),(.617,.064,.050,-.035),
-             (.641,.060,.048,-.040)]
+             (.575,.164,.079,-.027),(.595,.102,.056,-.033),(.630,.071,.053,-.044),
+             (.663,.067,.053,-.048)]
     n = 48
     coords, faces = [], []
     for row, (z, width, depth, y) in enumerate(rings):
