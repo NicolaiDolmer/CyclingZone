@@ -16,8 +16,8 @@
     "history": "Earlier contributions appear only where the evidence can be verified.",
     "short": {
       "rated": "Rated",
-      "shipped": "Ship. rated",
-      "strong": "Ship. support"
+      "shipped": "Delivered",
+      "strong": "Supported"
     },
     "emptyTitle": "Rate a roadmap idea",
     "emptyAction": "Go to Vote"

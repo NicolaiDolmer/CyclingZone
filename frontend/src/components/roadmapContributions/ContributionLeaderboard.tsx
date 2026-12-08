@@ -129,7 +129,7 @@ function PeriodList({
 
   const rows = sortRows(result.rows, column, ascending, i18n.resolvedLanguage);
   const metricCell = (key: SortColumn) => compact && key === "authored" ? "hidden" : "";
-  const sortClass = "p-0 text-2xs font-medium [&_button]:min-h-11 [&_button]:px-1 [&_button]:py-2 [&_button]:[overflow-wrap:normal] [&_button]:[word-break:normal] sm:[&_button]:px-4";
+  const sortClass = "p-0 text-2xs font-medium [&_button]:min-h-11 [&_button]:py-2 [&_button]:[overflow-wrap:normal] [&_button]:[word-break:normal]";
 
   return (
     <div className={WRAP}>
@@ -142,7 +142,7 @@ function PeriodList({
         aria-label={scrollable ? common("table.fullTable") : undefined}
         tabIndex={scrollable ? 0 : undefined}
       >
-        <table className={`${TABLE} table-fixed text-sm ${scrollable ? "min-w-[34rem]" : ""}`} data-sortable aria-label={t("contributions.title")}>
+        <table className={`${TABLE} ${compact ? "table-auto" : "table-fixed"} text-sm ${scrollable ? "min-w-[34rem]" : ""}`} data-sortable aria-label={t("contributions.title")}>
           <thead className="sticky top-0 z-table-head bg-cz-card">
             <tr className="border-b border-cz-border">
               {columns.map((key) => {
@@ -157,10 +157,10 @@ function PeriodList({
                   ariaLabel={shortened ? header : undefined}
                   title={shortened ? header : undefined}
                   className={`${sortClass} ${key === "handle"
-                    ? `${compact ? "w-[46%]" : "w-[30%]"} border-e border-cz-border [&_button]:text-start [&_button]:px-2 ${scrollable ? "sticky left-0 z-table-corner bg-cz-card" : ""}`
-                    : `[&_button]:text-end ${metricCell(key)}`}`}
+                    ? `${compact ? "w-[46%]" : "w-[30%]"} border-e border-cz-border [&_button]:text-start [&_button]:px-2 sm:[&_button]:px-4 ${scrollable ? "sticky left-0 z-table-corner bg-cz-card" : ""}`
+                    : `[&_button]:text-end ${compact ? "[&_button]:min-w-11 [&_button]:pe-2 [@media(max-width:375px)]:[&_button]:pe-0" : "[&_button]:px-1 sm:[&_button]:px-4"} ${metricCell(key)}`}`}
                 >
-                  {shortened ? t(`contributions.short.${key}`) : header}
+                  {shortened ? <span className="block">{t(`contributions.short.${key}`)}</span> : header}
                 </SortableTh>;
               })}
             </tr>
@@ -172,7 +172,7 @@ function PeriodList({
                   <ManagerNameLink row={row} />
                 </th>
                 {metrics.map((key) => (
-                  <td key={key} className={`px-1 text-end font-data tabular-nums [overflow-wrap:anywhere] sm:px-4 ${metricCell(key)}`}>
+                  <td key={key} className={`px-2 text-end font-data tabular-nums [overflow-wrap:anywhere] sm:px-4 ${metricCell(key)}`}>
                     {row[key]}
                   </td>
                 ))}

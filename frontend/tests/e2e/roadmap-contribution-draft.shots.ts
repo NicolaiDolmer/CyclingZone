@@ -93,6 +93,10 @@ try {
             }, mobile), "Responsive name clamp without page overflow");
             assert.ok(await longLink.locator("span").evaluate(isClipped), "The long fixture name is truncated");
             assert.equal(await nameText("Preview Boreal").evaluate(isClipped), false, "Preview Boreal is fully visible");
+            const padding = await table.locator("tbody tr").first().locator("td:visible").evaluateAll((cells) =>
+              cells.map((cell) => parseFloat(getComputedStyle(cell).paddingRight))
+            );
+            assert.ok(padding.every((value) => value === padding[0] && value >= 8), "Every number gets at least the compact right gutter");
             const headers = await table.getByRole("button").all();
             for (const header of headers) {
               const box = await header.boundingBox();
@@ -120,6 +124,7 @@ try {
             const bounds = await table.boundingBox();
             assert.ok(manager && bounds && Math.abs(manager.width / bounds.width - 0.46) < 0.02);
             for (const key of ["rated", "shipped", "strong"] as const) {
+              assert.match(labels.short[key], /^\p{L}+$/u, "Compact headers must be a whole word");
               const header = table.getByRole("columnheader", { name: labels[key], exact: true });
               await expect(header).toHaveAttribute("title", labels[key]);
               await expect(header.getByRole("button", { name: labels[key], exact: true })).toHaveText(labels.short[key]);

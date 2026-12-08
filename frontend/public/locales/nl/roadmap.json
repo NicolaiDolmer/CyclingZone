@@ -15,9 +15,9 @@
     "retry": "Opnieuw proberen",
     "history": "Eerdere bijdragen worden alleen getoond als er controleerbaar bewijs is.",
     "short": {
-      "rated": "Beoord.",
-      "shipped": "Uit. beo.",
-      "strong": "Uit. steun"
+      "rated": "Beoordeeld",
+      "shipped": "Geleverd",
+      "strong": "Gesteund"
     },
     "emptyTitle": "Beoordeel een idee op de roadmap",
     "emptyAction": "Naar Stemmen"

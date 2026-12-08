@@ -16,8 +16,8 @@
     "history": "Les contributions antérieures apparaissent uniquement si elles sont vérifiables.",
     "short": {
       "rated": "Notées",
-      "shipped": "Sorties notées",
-      "strong": "Sorties sout."
+      "shipped": "Livrées",
+      "strong": "Soutenues"
     },
     "emptyTitle": "Notez une idée de la feuille de route",
     "emptyAction": "Aller aux votes"

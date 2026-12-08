@@ -16,8 +16,8 @@
     "history": "Tidligere bidrag vises kun, når de kan dokumenteres.",
     "short": {
       "rated": "Bedømt",
-      "shipped": "Lev. bedømt",
-      "strong": "Lev. støttet"
+      "shipped": "Leveret",
+      "strong": "Støttet"
     },
     "emptyTitle": "Bedøm en idé på roadmappen",
     "emptyAction": "Gå til Stem"

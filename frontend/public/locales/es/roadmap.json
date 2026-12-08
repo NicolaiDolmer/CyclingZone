@@ -15,9 +15,9 @@
     "retry": "Reintentar",
     "history": "Las contribuciones anteriores solo aparecen cuando hay pruebas verificables.",
     "short": {
-      "rated": "Valor.",
-      "shipped": "Publ. valor.",
-      "strong": "Publ. apoyo"
+      "rated": "Valoradas",
+      "shipped": "Lanzadas",
+      "strong": "Apoyadas"
     },
     "emptyTitle": "Valora una idea del plan",
     "emptyAction": "Ir a Votar"
