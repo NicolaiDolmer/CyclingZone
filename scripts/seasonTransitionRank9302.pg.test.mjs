@@ -698,6 +698,7 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
   try {
     // pg_dump 17 emits psql restriction commands outside the SQL payload.
     await referenceDb.query(dump.stdout.split('\n').filter(line => !line.startsWith('\\')).join('\n'));
+    await referenceDb.query('RESET search_path');
     const uninterrupted = invoke('2026-12-27T01:00:00Z', null, former, 'cutover_reference');
     assert.equal(uninterrupted.status, 0, uninterrupted.error?.message ?? uninterrupted.stderr + uninterrupted.stdout);
     assert.equal(JSON.parse(uninterrupted.stdout.trim().split('\n').at(-1)).status, 'published');
