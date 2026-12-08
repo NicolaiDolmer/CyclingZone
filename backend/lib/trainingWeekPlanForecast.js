@@ -414,7 +414,9 @@ const unwrap = (outcome) => {
 // faktiske traethed, ikke en prognose.
 // #8592: `dateOverrideByRider` (datoens valg) hentes af ruten bag kontakten; motoren bruger det kun
 // med programceller, saa prognosen goer det samme (I5). Uden = praecis som foer, intet ekstra opslag.
-export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = new Date(), dateOverrideByRider = null }) {
+export async function loadTeamFatigueForecast({
+  supabase, team, seasonId, now = new Date(), dateOverrideByRider = null, includeGameDayStrip = false,
+}) {
   const tickDate = copenhagenDateString(now);
   const previousDate = previousDateString(tickDate);
   const base = { tickDate, riders: {} };
@@ -433,7 +435,7 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
   const close = unwrap(await closeP);
   const dateGameDays = [...new Set((close.gameDays ?? []).map(Number).filter(Number.isFinite))].sort((a, b) => a - b);
   if (dateGameDays.length !== FORECAST_SLOTS) return { ...base, available: false, reason: "no_full_date" };
-  const dateBase = { ...base, gameDays: dateGameDays };
+  const dateBase = includeGameDayStrip ? { ...base, gameDays: dateGameDays } : base;
 
   const riders = unwrap(await ridersP);
   const riderIds = riders.map((rider) => rider.id);
@@ -490,7 +492,7 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
   const settled = !hasUnsettledInstant && (work?.status === "complete" || riderIds.every((id) => dateGameDays.every((day) => dateReceipts.some((row) => row.rider_id === id && row.game_day === day))));
   if (settled && !weekPriority && !rotationByRider.size) {
     const actual = {};
-    const raceStages = forecastRaceStages({ dateGameDays, recordedLoads: loads });
+    const raceStages = includeGameDayStrip ? forecastRaceStages({ dateGameDays, recordedLoads: loads }) : {};
     for (const id of riderIds) {
       const fatigue = Number(conditionByRider.get(id)?.fatigue);
       if (Number.isFinite(fatigue)) actual[id] = { fatigue, band: forecastBand(fatigue) };
@@ -530,13 +532,21 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
   const gameDays = new Set(dateGameDays);
   const divisionSchedule = (close.stages ?? []).filter((stage) =>
     scheduledIds.has(stage.race_id) && gameDays.has(Number(stage.game_day)));
+  async function loadOtherSchedule() {
+    if (!outsideDivision.length) return [];
+    const columns = "race_id, stage_number, game_day, scheduled_at";
+    // schema-columns-ok: races.cancelled_at is supplied by 2026-12-05-9205-race-cancelled-no-field.sql.
+    const select = includeGameDayStrip ? columns + ", races!inner(cancelled_at)" : columns;
+    // pagination-safe: the rider roster’s bound races on five game days.
+    let query = supabase.from("race_stage_schedule").select(select)
+      .in("race_id", outsideDivision).in("game_day", dateGameDays);
+    if (includeGameDayStrip) query = query.is("races.cancelled_at", null);
+    return rows(query, "forecast stage schedule");
+  }
   const [otherSchedule, profiles, exits] = scheduledRaceIds.length
     ? await Promise.all([
       // pagination-safe: a few bound races x five game days.
-      // schema-columns-ok: races.cancelled_at is supplied by 2026-12-05-9205-race-cancelled-no-field.sql.
-      outsideDivision.length ? rows(supabase.from("race_stage_schedule")
-        .select("race_id, stage_number, game_day, scheduled_at, races!inner(cancelled_at)")
-        .in("race_id", outsideDivision).in("game_day", dateGameDays).is("races.cancelled_at", null), "forecast stage schedule") : [],
+      loadOtherSchedule(),
       // pagination-safe: a few bound races, at most 21 stages each.
       raceIds.length ? rows(supabase.from("race_stage_profiles").select("race_id, stage_number, profile_type").in("race_id", raceIds), "forecast stage profiles") : [],
       // #5949: same exit lookup as the engine's binding (I5: no copy of the rule).
@@ -546,7 +556,7 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
       }),
     ])
     : [[], [], new Map()];
-  const cancelled = new Set(close.cancelledRaceIds ?? []);
+  const cancelled = new Set(includeGameDayStrip ? close.cancelledRaceIds ?? [] : []);
   const schedule = [...divisionSchedule.filter((stage) => !cancelled.has(stage.race_id)), ...otherSchedule];
   const { plannedStages } = forecastBindingsFromEntryDays({ entryDays, schedule, profiles, exits });
   const keptEntries = new Set(entryDays);
@@ -616,9 +626,11 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
       forecast[id] = { ...fields, fatigue, band: forecastBand(fatigue) };
     }
   }
-  const raceStages = forecastRaceStages({ dateGameDays, plannedStages, recordedLoads: loads });
-  for (const [id, stages] of Object.entries(raceStages)) {
-    (forecast[id] ??= { fatigue: null, band: null }).raceStages = stages;
+  if (includeGameDayStrip) {
+    const raceStages = forecastRaceStages({ dateGameDays, plannedStages, recordedLoads: loads });
+    for (const [id, stages] of Object.entries(raceStages)) {
+      (forecast[id] ??= { fatigue: null, band: null }).raceStages = stages;
+    }
   }
   return {
     ...dateBase, available: true, settled, riders: forecast,

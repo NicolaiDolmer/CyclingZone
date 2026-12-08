@@ -496,7 +496,9 @@ export function createTrainingProgramsRouter({
       const seasonId = await activeSeasonId();
       const now = clock();
       const dateOverrideByRider = (await dayOverridesFor(req, now))?.get(copenhagenDateString(now)) ?? null; // #8592
-      const forecast = await loadTeamFatigueForecast({ supabase, team: req.team, seasonId, now, dateOverrideByRider });
+      const forecast = await loadTeamFatigueForecast({
+        supabase, team: req.team, seasonId, now, dateOverrideByRider, includeGameDayStrip: true,
+      });
       if (forecast.available && await isWeekPriorityEditorEnabled(supabase, await isViewerBetaTester(req))) {
         forecast.weekPrioritySettled = await loadWeekPrioritySettled({ supabase, teamId: req.team.id, seasonId, tickDate: forecast.tickDate });
       }
