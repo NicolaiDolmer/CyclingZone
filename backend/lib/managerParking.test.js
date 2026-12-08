@@ -544,6 +544,30 @@ test("runParkingSweep: parkerer, genindplacerer og nulstiller tilmeldinger i ét
   }
 });
 
+test("S7 parking finalization sends failed returning teams to the atomic RPC", async () => {
+  const db = makeFakeDb({
+    teams: [team({ id: "returning", user_id: "u", parked_at: daysAgo(90), next_season_signup_at: daysAgo(1) })],
+    users: [user("u", 1)],
+  });
+  db.tables.seasons = [{ id: "season-7", number: 7 }];
+  const calls = [];
+  db.rpc = async (name, args) => {
+    calls.push({ name, args });
+    return { data: 0, error: null };
+  };
+  const result = await runParkingSweep({
+    supabase: db, seasonId: "season-6", mandateSeasonNumber: 7, now: NOW,
+    pickDivision: async () => { throw new Error("no assignment in fixture"); },
+  });
+  assert.equal(result.signupsReset, 0);
+  assert.equal(result.signupsResetError, null);
+  assert.deepEqual(calls, [{
+    name: "finish_cutover_parking_sweep",
+    args: { p_season_id: "season-6", p_keep_team_ids: ["returning"], p_now: NOW.toISOString() },
+  }]);
+  assert.equal(db.row("returning").next_season_signup_at, daysAgo(1));
+});
+
 test("runParkingSweep: en fejlende nulstilling vælter ikke sweepen, men rapporteres", async () => {
   const db = makeFakeDb({ teams: [team({ id: "dormant", user_id: "u1" })], users: [user("u1", 60)] });
   const originalFrom = db.from;

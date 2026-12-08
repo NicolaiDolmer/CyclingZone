@@ -8,6 +8,7 @@
 // en kalender med scheduled_at <= now på et live spil). Se .claude/learnings/2026-06-27-d3-reset-blitz.md.
 
 import { copenhagenDateString } from "./copenhagenTime.js";
+import { SUNDAY_TRANSITION_FROM_SEASON } from "./seasonLookup.js";
 
 // "YYYY-MM-DD" → ugedag (0=søn..6=lør). Tz-uafhængigt: en kalenderdatos ugedag er entydig,
 // ankret kl. 12 UTC (midt på dagen, ingen DST-kant).
@@ -61,7 +62,7 @@ export function resolveCalendarFrom({ firstRaceDate, now = new Date() } = {}) {
 
 /** Første sæson hvor sidste løbsdag er en LØRDAG (#5833, ejer 14/10). Før: søndag (#4131). */
 export const SATURDAY_FINISH_FROM_SEASON = 5;
-export const SUNDAY_TRANSITION_FROM_SEASON = 7;
+export { SUNDAY_TRANSITION_FROM_SEASON };
 
 export const RACE_DATES_WITH_SUNDAY_TRANSITION = 27;
 

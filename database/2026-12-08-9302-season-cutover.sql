@@ -108,8 +108,10 @@ REVOKE ALL ON FUNCTION public.commit_season_cutover_reset(uuid, uuid, text, time
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.commit_season_cutover_reset(uuid, uuid, text, timestamptz, jsonb, boolean) TO service_role;
 
+-- S0-S5 retain their legacy activation order. The first atomic cutover
+-- covers outgoing S6 and every subsequently activated season.
 CREATE UNIQUE INDEX IF NOT EXISTS seasons_one_active_cutover
-  ON public.seasons (status) WHERE status = 'active';
+  ON public.seasons (status) WHERE status = 'active' AND number >= 6;
 
 CREATE OR REPLACE FUNCTION public.publish_prepared_season_cutover(
   p_from_season_id uuid, p_to_season_id uuid, p_now timestamptz
