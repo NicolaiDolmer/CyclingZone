@@ -137,6 +137,6 @@ jobs:
             echo "- Tag: \`$IMAGE:$GITHUB_SHA\`"
             echo "- Pushet: $PUSH"
             if [ -n "$DIGEST" ]; then
-              printf -- '- Deploy-reference: `%s@%s`\n' "$IMAGE" "$DIGEST"
+              echo "- Deploy-reference: \`$IMAGE@$DIGEST\`"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
