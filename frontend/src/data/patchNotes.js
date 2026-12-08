@@ -1,29 +1,5 @@
 export const PATCHES = [
 {
-  "version": "7.620",
-  "date": "2026-12-08",
-  "changes": [
-    {
-      "category": "fixed",
-      "audience": "player",
-      "rollout": "live",
-      "topic": "Training",
-      "area": "training",
-      "en": {
-        "title": "A rider who rests all day shows Rest day",
-        "body": "On the Today tab, Day load said Easy day for a rider resting on all 5 sessions. It now says Rest day. Easy day is only for riders who actually train lightly."
-      },
-      "da": {
-        "title": "En rytter, der hviler hele dagen, viser Hviledag",
-        "body": "På fanen I dag stod der Let dag under Dagens belastning for en rytter, der hviler på alle 5 pas. Nu står der Hviledag. Let dag bruges kun til ryttere, der faktisk træner let."
-      },
-      "refs": [
-        9253
-      ]
-    }
-  ]
-},
-{
   "version": "7.619",
   "date": "2026-12-08",
   "changes": [
