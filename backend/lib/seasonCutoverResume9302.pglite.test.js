@@ -55,3 +55,46 @@ test('S17 season-end restart retains one original claim and rejects the previous
   assert.equal((await d.query("SELECT id FROM seasons WHERE status='active'")).rows[0].id, outgoing);
   assert.ok((await d.query('SELECT season_end_completed_at FROM season_cutover_readiness')).rows[0].season_end_completed_at);
 });
+
+test('S7 academy intake rolls back orphan riders and resumes from a committed cohort', async t => {
+  const d = new PGlite();
+  t.after(() => d.close());
+  await d.exec(`
+    CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+    CREATE TABLE seasons(id uuid PRIMARY KEY,status text);
+    CREATE TABLE season_cutover_readiness(to_season_id uuid PRIMARY KEY,season_end_completed_at timestamptz,opened_at timestamptz);
+    CREATE TABLE academy_season_intake_runs(team_id uuid,season_id uuid,PRIMARY KEY(team_id,season_id));
+    CREATE TABLE riders(
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), firstname text NOT NULL, lastname text NOT NULL, birthdate date,
+      nationality_code text, height integer, weight integer, potentiale numeric, generation_tag text, archetype_draw jsonb,
+      base_talent smallint, talent_ceiling smallint, stat_fl integer, stat_bj integer, stat_kb integer, stat_bk integer,
+      stat_tt integer, stat_prl integer, stat_bro integer, stat_sp integer, stat_acc integer, stat_ned integer,
+      stat_udh integer, stat_mod integer, stat_res integer, stat_ftr integer
+    );
+    CREATE TABLE academy_intake(team_id uuid, rider_id uuid REFERENCES riders, season_id uuid,
+      is_serious boolean NOT NULL, status text);
+  `);
+  await d.query("INSERT INTO seasons VALUES ($1,'upcoming')", [incoming]);
+  await d.query("INSERT INTO season_cutover_readiness VALUES ($1,'2026-12-27T00:00:00Z',NULL)", [incoming]);
+  const migration = new URL('../../database/2026-12-08-9302-youth-season-intake.sql', import.meta.url);
+  await d.exec(readFileSync(migration, 'utf8'));
+  await d.exec(readFileSync(migration, 'utf8'));
+
+  const candidate = { rider: { firstname: 'Fixture', lastname: 'Rider', generation_tag: 's7', stat_acc: 49 }, is_serious: true };
+  const intake = async candidates => (await d.query('SELECT public.commit_cutover_academy_intake($1,$2,$3) AS ids',
+    [team, incoming, JSON.stringify(candidates)])).rows[0].ids;
+  await d.exec('SET ROLE authenticated');
+  await assert.rejects(intake([candidate]), { code: '42501' });
+  await d.exec('SET ROLE service_role');
+  await assert.rejects(intake([candidate, { ...candidate, is_serious: null }]), { code: '23502' });
+  await d.exec('RESET ROLE');
+  assert.equal((await d.query('SELECT count(*)::int AS n FROM riders')).rows[0].n, 0);
+  assert.equal((await d.query('SELECT count(*)::int AS n FROM academy_season_intake_runs')).rows[0].n, 0);
+  await d.exec('SET ROLE service_role');
+  const ids = await intake([candidate]);
+  assert.equal(ids.length, 1);
+  assert.deepEqual(await intake([candidate]), []);
+  await d.exec('RESET ROLE');
+  assert.deepEqual((await d.query('SELECT cutover_rider_ids,cutover_derived_at FROM academy_season_intake_runs')).rows,
+    [{ cutover_rider_ids: ids, cutover_derived_at: null }]);
+});
