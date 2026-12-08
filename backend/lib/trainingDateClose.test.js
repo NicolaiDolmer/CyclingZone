@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runNormalizedTrainingDateSweep, dispatchTrainingDateAlarms, departTrainingDateRiders, __resetNormalizedTrainingDateCacheForTests,
+import { runNormalizedTrainingDateSweep, dispatchTrainingDateAlarms, trainingOpsAlarmDescription, departTrainingDateRiders, __resetNormalizedTrainingDateCacheForTests,
   loadTrainingDateIndex, loadJustCompletedFinalTrainingDate } from './trainingDateClose.js';
 import { runTrainingDayCloseSweep, __resetTrainingDayCloseStateForTests } from './trainingDayCloseTrigger.js';
 import { loadTrainingDateContext } from './trainingDateReadiness.js';
@@ -87,6 +87,23 @@ test('deadline alarms aggregate per date and delivery failure leaves a durable r
   assert.equal(opsCalls, 2);
   assert.equal(sentryCalls, 2);
   assert.equal(attempts.length, 2);
+});
+
+test('#9031 ops alarm includes both reconciliation rows and race slot conflicts', () => {
+  const reconciliation = { payload: { missing_evidence: [{ rider_id: 'a' }, { rider_id: 'b' }] } };
+  const mixed = { ...reconciliation, race_slot_conflicts: { 43: true } };
+  const conflictOnly = { payload: {}, race_slot_conflicts: { 41: true } };
+  const tickDate = '2026-09-29';
+  const raceSlotConflicts = [{ game_day: 43 }, { game_day: 41 }];
+  const description = trainingOpsAlarmDescription({ tickDate, rows: [mixed, conflictOnly], raceSlotConflicts });
+  assert.match(description, /Reconciliation rows: 1 \(2 missing items\)/);
+  assert.match(description, /Race-slot conflicts: 2 \(game days 41, 43\)/);
+  const single = trainingOpsAlarmDescription({ tickDate, rows: [reconciliation] });
+  assert.match(single, /Reconciliation rows: 1/);
+  assert.doesNotMatch(single, /Race-slot conflicts/);
+  const onlyConflict = trainingOpsAlarmDescription({ tickDate, rows: [conflictOnly], raceSlotConflicts: raceSlotConflicts.slice(1) });
+  assert.doesNotMatch(onlyConflict, /Reconciliation rows/);
+  assert.match(onlyConflict, /Race-slot conflicts: 1/);
 });
 
 test('#9031 includes the held race slot in the date alarm and marks it delivered', async () => {

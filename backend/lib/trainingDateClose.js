@@ -364,7 +364,21 @@ const NO_REGISTERED_TEAMS = new Set();
 const fullPassDates = new Set();
 export function __resetNormalizedTrainingDateCacheForTests() { completedDates.clear(); fullPassDates.clear(); }
 
-async function sendTrainingOpsAlarm({ tickDate, rows, now, raceSlotConflicts = [] }) {
+export function trainingOpsAlarmDescription({ tickDate, rows, raceSlotConflicts = [] }) {
+  const missingCounts = rows.map(row => row.payload?.missing_evidence?.length ?? 0).filter(Boolean);
+  const lines = ["Date: " + tickDate + ". Affected teams: " + rows.length + "."];
+  if (missingCounts.length) {
+    const missingTotal = missingCounts.reduce((sum, count) => sum + count, 0);
+    lines.push("Reconciliation rows: " + missingCounts.length + " (" + missingTotal + " missing items).");
+  }
+  if (raceSlotConflicts.length) {
+    const gameDays = [...new Set(raceSlotConflicts.map(slot => slot.game_day))].sort((a, b) => a - b);
+    lines.push("Race-slot conflicts: " + raceSlotConflicts.length + " (game days " + gameDays.join(", ") + "). Unfinished work remains queued for retry.");
+  }
+  return lines.join('\n');
+}
+
+async function sendTrainingOpsAlarm({ tickDate, rows, now, raceSlotConflicts }) {
   // #9031 (ejer 4/12): træningspoint der ikke stemmer rammer spillerne, så afstemningen
   // pinger ejeren. Lazy import: tests and ordinary dates never initialise a Discord client.
   const [{ getOpsWebhook }, { attemptWebhookDelivery }, { assertDiscordWebhookUrl }, { withOpsMention }, { markOwnerAlert }] = await Promise.all([
@@ -374,9 +388,7 @@ async function sendTrainingOpsAlarm({ tickDate, rows, now, raceSlotConflicts = [
   if (!url) throw new Error('Training reconciliation ops webhook is not configured');
   const result = await attemptWebhookDelivery({ webhookUrl: assertDiscordWebhookUrl(url), payload: markOwnerAlert(withOpsMention({
     embeds: [{ title: 'Training settlement needs reconciliation',
-      description: raceSlotConflicts.length
-        ? 'Date: ' + tickDate + '. Affected teams: ' + rows.length + '. Race-slot ownership rejected a training commit. Unfinished work remains queued for retry.'
-        : `Date: ${tickDate}. Affected teams: ${rows.length}. Available activity was settled; unavailable riders or missing activity evidence remain queued for review.`,
+      description: trainingOpsAlarmDescription({ tickDate, rows, raceSlotConflicts }),
       timestamp: now.toISOString() }],
   })) });
   if (!result.ok) throw new Error(`Training reconciliation ops delivery failed (${result.status ?? 'network'})`);
