@@ -10,6 +10,8 @@
 --     (dagens stilling hedder 'leader', 'points_day', ...), så podie og
 --     trøjer læses direkte uden etapefilter
 --   * etapesejre/etape-top-3 tæller kun result_type 'stage' i etapeløb
+--   * #7031: intet ungdomsklassement i U23-/juniorløb, heller ikke i ældre
+--     udgaver (samme regel som frontend/src/lib/youthClassification.ts)
 -- SECURITY INVOKER: læseren ser kun, hvad RLS allerede tillader.
 BEGIN;
 
@@ -23,7 +25,8 @@ LANGUAGE sql STABLE SECURITY INVOKER
 SET search_path = pg_catalog
 AS $$
   WITH ed AS (
-    SELECT r.id, r.race_type, s.number AS season
+    SELECT r.id, r.race_type, s.number AS season,
+           coalesce(r.squad, '') NOT IN ('u23', 'junior') AS has_youth
     FROM public.races AS r
     JOIN public.seasons AS s ON s.id = r.season_id
     WHERE r.name ILIKE p_name
@@ -39,7 +42,8 @@ AS $$
     JOIN ed ON ed.id = rr.race_id
     LEFT JOIN public.riders AS ri ON ri.id = rr.rider_id
     WHERE (rr.result_type = 'gc' AND rr.rank <= 3)
-       OR (rr.result_type IN ('points', 'mountain', 'young') AND rr.rank = 1)
+       OR (rr.result_type IN ('points', 'mountain') AND rr.rank = 1)
+       OR (rr.result_type = 'young' AND rr.rank = 1 AND ed.has_youth)
   ), st AS (
     SELECT ed.season, rr.rider_id, rr.rank,
            coalesce(ri.firstname || ' ' || ri.lastname, rr.rider_name) AS name,
@@ -83,6 +87,7 @@ AS $$
     JOIN ed ON ed.id = rr.race_id
     LEFT JOIN public.riders AS ri ON ri.id = rr.rider_id
     WHERE rr.points_earned > 0
+      AND (ed.has_youth OR rr.result_type NOT IN ('young', 'young_day'))
     GROUP BY 1
   ), riders AS (
     SELECT coalesce(pa.k, pt.k) AS k,
