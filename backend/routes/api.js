@@ -1035,13 +1035,17 @@ async function requireAuth(req, res, next) {
   next();
 }
 
+function createViewerSupabaseClient(authorization) {
+  return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, {
+    global: { headers: { Authorization: authorization }, fetch: createSupabaseFetchWithRetry() }, // #7917
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
+
 router.use("/rankings", createRankingFreshnessRouter({ supabase, requireAuth, reportError: captureException })); // #7664
 router.use("/rankings", rankingReadWithFallback7664(supabase, createRankingsRouter({ // #7664: kontakt slukket = samme tabeller; fejl i de nye -> de gamle
   supabase: createRankingReadClient(supabase), requireAuth, reportError: withShadowFallbackReport(captureException),
-  viewerClient: (authorization) => createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, {
-    global: { headers: { Authorization: authorization }, fetch: createSupabaseFetchWithRetry() }, // #7917
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  }),
+  viewerClient: createViewerSupabaseClient,
 }), { captureExceptionFn: captureException }));
 router.use("/feature-flags", createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, reportError: captureException })); // #4948
 router.use("/academy/v2", createAcademyV2Router({ supabase, requireAuth, writeLimiter: marketWriteLimiter, isViewerBetaTester, reportError: captureException })); // #8081
@@ -1096,7 +1100,7 @@ async function requireAdmin(req, res, next) {
 }
 
 router.use("/admin/roadmap", createAdminRoadmapRouter({
-  supabase, requireAdmin, writeLimiter: adminWriteLimiter, captureExceptionFn: captureException,
+  supabase, requireAdmin, viewerClient: createViewerSupabaseClient, writeLimiter: adminWriteLimiter, captureExceptionFn: captureException,
 }));
 // #6181/#7871: låste salg og den manuelle vej for et fastlåst bytte.
 router.use("/admin/sale-escrows", createAdminSaleEscrowsRouter({
