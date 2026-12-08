@@ -15,7 +15,7 @@ og Windows-checkoutet (core.autocrlf=true) gav filen CRLF.
 **Permanent rettelse (PR'en med denne fil):**
 - `frontend/playwright.noDiffGate.ts`: `playwright.config.js` stopper en fuld lokal suite, naar intet under
   `frontend/` afviger fra origin/main. CI, maalrettede specs og `E2E_ALLOW_NO_DIFF=1` gaar igennem; git-fejl er
-  fail-open. Test: `playwright.noDiffGate.test.js`.
+  fail-open. Test: `playwright.noDiffGate.test.ts`.
 - `.gitattributes`: `*.ts/*.tsx/*.js/*.jsx/*.mjs/*.cjs/*.json/*.sql/*.css text eol=lf`. Indekset havde 0 CRLF-filer
   for disse, undtagen `backend/lib/raceStageRoles.js` og `backend/lib/trainingDateSpans.js` (ligger med CRLF), som
   er undtaget med `-text`, til spor 1's PR #9298 er merget; derefter normaliseres de i egen PR.
