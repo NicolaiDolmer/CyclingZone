@@ -206,6 +206,19 @@ Alle nye tabeller bygges efter moderne best practice og skal være bedre end de 
 
 - **Spørgsmål:** Er tabellen bygget på den fælles TanStack-`DataTable`? Opfylder den alle punkter ovenfor? Findes der et før/efter-billede, der viser, at intet er blevet dårligere?
 
+### P23 · Indholdet bestemmer bredden, rammen bestemmer formen (ejer 8/12, #9065)
+
+En tabel er så bred, som dens kolonner har brug for, og den strækkes aldrig ud for at fylde skærmen. Skabelonens bredde (T1 896 px, T2 1600 px) er et loft, ikke et mål. Tabellen tilpasser sig sin egen ramme med container queries (modern-web-guidance `responsive-table` og `size-aware-styling`), så den ser rigtig ud i en fuld side, et kort, en dialog og på en telefon. Den tilpasser sig ikke kun skærmens bredde. Telefonreglen D-047 (navn og tre tal, ingen vandret scroll, navnet må gå på to linjer) gælder uændret inde i rammen. Det bygges én gang i den fælles `DataTable` (P22). Hver side flyttes over med et før/efter-billede, som ejeren godkender. Roadmappets rangliste (#9305) flyttes først.
+
+- **Spørgsmål:** Står tabellen i sin naturlige bredde uden at være strakt? Skifter den form efter sin ramme (container query) og ikke kun efter skærmen?
+
+### P24 · Sådan ændres TASTE (ejer 8/12, #9065)
+
+1. **Ejeren vælger, visuelt.** En ny eller ændret TASTE-regel kommer altid som visuelle muligheder side om side. Mindst én mulighed skal skubbe til status quo og grænserne for, hvad der er muligt i genren. Dirigenten anbefaler, og ejeren træffer den endelige beslutning.
+2. **Aldrig dårligere.** Ingen funktion, side eller tabel må blive dårligere, når TASTE opdateres. Den skal være den samme eller bedre, og det vises med før/efter-billeder.
+3. **UI og UX hører sammen.** En TASTE-ændring beskriver både udseendet (UI) og brugen (UX): hvad spilleren skal gøre, hvor mange tryk, tastatur, skærmlæser, telefon.
+4. **Låst er låst.** En valgt standard for computer og telefon står fast. Den åbnes kun igen, hvis ejeren selv beder om det, eller hvis en måling viser et konkret problem. Så slipper vi for frem og tilbage.
+
 ## 2. Genre-referencer: hvad de gør bedre, hvad vi ikke vil
 
 | Reference | Det de gør bedre end os (lær) | Det vi IKKE vil have (undgå) |
