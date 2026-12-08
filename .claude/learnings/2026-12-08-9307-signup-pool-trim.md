@@ -17,8 +17,8 @@ læsninger i prod.
 [Grøn audit](https://github.com/NicolaiDolmer/CyclingZone/actions/runs/48051488986)
 
 SQL viste, at alle tre pensionerede hold var AI uden en tilknyttet manager.
-Den deployede pensionsfunktion kræver samme betingelser. Blandt de 13
-managerhold i den aktive sæsons stillinger for A, C og D var der 0 i en
+Den deployede pensionsfunktion kræver samme betingelser. Blandt
+managerholdene i den aktive sæsons stillinger for A, C og D var der 0 i en
 anden pulje, 0 frosne og 0 med ny parkering eller pensionering siden den
 røde audit. Det afgrænser effekten af den identificerede trim. Målingen
 er et snapshot, så den kan ikke give historik for andre handlinger.
@@ -34,7 +34,7 @@ er et snapshot, så den kan ikke give historik for andre handlinger.
   trim. Det er den reproducerbare mekanisme bag den tavse overfyldning.
 - Den konkrete udløser for de berørte tilmeldinger er ikke fastslået. Sentry
   havde 0 issues med komponent-tagget for signup-trim i det læste vindue.
-  Railway viste et HTTP 201-svar omkring hvert af de fire oprettelsestidspunkter
+  Railway viste et HTTP 201-svar omkring hvert oprettelsestidspunkt
   og ingen loglinje, der forklarede de manglende reservationer. Begge
   placeringstriggere og begge trim-flags var aktive ved genmålingen.
 
