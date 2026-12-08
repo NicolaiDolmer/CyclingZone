@@ -16,14 +16,27 @@
 //  3. En ny markoer efter en spillervendt aendring skal i samme kommentar linke
 //     det nye foer/efter ("Nyt før/efter: <link>"), saa et nyt go aldrig skrives
 //     uden at ejeren har set det nye billede.
+//  4. Undtagelse (dirigent-review 8/12): et delta, der KUN roerer UI-filer uden
+//     spillertekst og spillertal (fx en CSS-rettelse, dommeren kraevede), bevarer
+//     go'et, naar en uafhaengig review-markoer daekker praecis det delta:
+//       <!-- claude-review: clean|notes sha=<ny> --> + "<forrige>..<ny>" i samme kommentar.
+//     Tekst (locales, help.json, patch notes, index.html) og tal kraever altid nyt billede.
+//  Filreglerne er klassifikatorens (merge-queue-classify.mjs), minus tests.
 //  Kan aendringerne ikke afgoeres (fx force-push der fjernede det gamle commit),
 //  er go'et ugyldigt (fail-closed).
+
+import { isFrontendUiFile, isPlayerNumberFile, isPlayerTextFile, isTestFile } from '../merge-queue-classify.mjs';
 
 export const OWNER_MERGE_MARKER_GLOBAL_RE = /<!--\s*merge-autotrain:\s*ejer-merge\s+sha=([0-9a-f]{7,40})\s*-->/gi;
 export const STALE_MARKER_PREFIX = 'owner-go-stale:';
 
-const PLAYER_FACING_RE = /^frontend\/src\/|(?:^|\/)locales\/|(?:^|\/)help\.json$|PatchNotesPage/;
-export const isPlayerFacing = (p) => PLAYER_FACING_RE.test(String(p ?? ''));
+// Samme filregler som klassifikatoren (ejer-go): UI, spillertekst og spillertal, minus tests.
+export const isPlayerFacing = (p) => {
+  const f = String(p ?? '');
+  return Boolean(f) && !isTestFile(f) && (isFrontendUiFile(f) || isPlayerTextFile(f) || isPlayerNumberFile(f));
+};
+/** UI uden spillertekst og spillertal: et review-daekket delta bevarer go'et (regel 4). */
+export const isUiOnly = (p) => isFrontendUiFile(String(p ?? ''));
 
 const lower = (s) => String(s ?? '').toLowerCase();
 const sha7 = (s) => String(s ?? '').slice(0, 7);
@@ -46,6 +59,33 @@ export function hasBeforeAfterEvidence(body, prevSha, latestSha) {
     if (sameSha(m[1], prevSha) && sameSha(m[2], latestSha)) return true;
   }
   return false;
+}
+
+const REVIEW_MARKER_RE = /<!--\s*claude-review:\s*(clean|notes)\s+sha=([0-9a-f]{7,40})\s*-->/gi;
+/**
+ * Review-markoerer (clean/notes) med sha: [{sha, body}]. Kun fra repo-ejerens konto
+ * (sessionerne skriver dem med den): repoet er offentligt, saa enhver kan kommentere.
+ */
+export function reviewMarkers(comments, ownerLogin) {
+  const owner = lower(ownerLogin);
+  const out = [];
+  if (!owner) return out;
+  for (const c of comments ?? []) {
+    if (lower(c?.author?.login) !== owner) continue;
+    for (const m of String(c?.body ?? '').matchAll(REVIEW_MARKER_RE)) out.push({ sha: m[2].toLowerCase(), body: String(c.body) });
+  }
+  return out;
+}
+
+/** Daekker en review-markoer praecis deltaet from..to? (markoer paa `to` + intervallet i samme kommentar) */
+export function reviewCoversDelta(reviews, from, to) {
+  return (reviews ?? []).some((r) => {
+    if (!sameSha(r.sha, to)) return false;
+    for (const m of String(r.body).matchAll(RANGE_RE)) {
+      if (sameSha(m[1], from) && sameSha(m[2], to)) return true;
+    }
+    return false;
+  });
 }
 
 /** Ejerens merge-markoerer i kronologisk raekkefoelge: [{sha, body, at}]. Andre konti ignoreres. */
@@ -71,7 +111,7 @@ export function ownerMarkers(comments, ownerLogin) {
  *        PR'ens egne spillervendte filer aendret fra `from` til `to`; null = ukendt.
  * @returns {{valid: boolean, code: string, reason: string, markerSha?: string, files?: string[]}}
  */
-export function evaluateOwnerGo({ headSha, markers, playerFacingChanged }) {
+export function evaluateOwnerGo({ headSha, markers, playerFacingChanged, reviews = [] }) {
   const list = markers ?? [];
   if (!list.length) {
     return { valid: false, code: 'missing', reason: 'ingen ejer-merge-markoer; ejerens ordrette "merge" paa netop dette hoved mangler' };
@@ -82,6 +122,9 @@ export function evaluateOwnerGo({ headSha, markers, playerFacingChanged }) {
   if (!sameSha(latest.sha, headSha)) {
     const files = playerFacingChanged(latest.sha, headSha);
     if (files === null) return out(false, 'unknown', `kan ikke se aendringerne fra ejer-go ${sha7(latest.sha)} til hoved ${sha7(headSha)} (fail-closed)`);
+    if (files.length && files.every(isUiOnly) && reviewCoversDelta(reviews, latest.sha, headSha)) {
+      return out(true, 'carried-reviewed', `ejer-go ${sha7(latest.sha)} gaelder stadig: deltaet til ${sha7(headSha)} er kun UI uden spillertekst og er reviewet`, { files });
+    }
     if (files.length) {
       return out(false, 'stale', `ejer-go gaelder ${sha7(latest.sha)}, men hoved ${sha7(headSha)} har aendret spillervendte filer; vis ejeren et nyt foer/efter-billede`, { files });
     }
@@ -92,7 +135,7 @@ export function evaluateOwnerGo({ headSha, markers, playerFacingChanged }) {
   if (prev && !hasBeforeAfterEvidence(latest.body, prev.sha, latest.sha)) {
     const files = playerFacingChanged(prev.sha, latest.sha);
     if (files === null) return out(false, 'unknown', `kan ikke se aendringerne mellem ejer-go ${sha7(prev.sha)} og ${sha7(latest.sha)} (fail-closed)`);
-    if (files.length) {
+    if (files.length && !(files.every(isUiOnly) && reviewCoversDelta(reviews, prev.sha, latest.sha))) {
       return out(false, 'no-evidence', `nyt ejer-go ${sha7(latest.sha)} efter spillervendt aendring siden ${sha7(prev.sha)} mangler "Nyt foer/efter: <link>" (eller delta ${sha7(prev.sha)}..${sha7(latest.sha)}) i samme kommentar`, { files });
     }
   }
@@ -109,14 +152,15 @@ export function staleCommentBody({ verdict, headSha }) {
     ...files,
     ...(verdict.files?.length > 15 ? [`- … og ${verdict.files.length - 15} til`] : []),
     '',
-    'Dirigenten viser ejeren et nyt før/efter-billede af netop dette hoved. Først efter ejerens nye "merge" skrives en ny markør, og den skal linke billedet: `Nyt før/efter: <link>`.',
+    'Dirigenten viser ejeren et nyt før/efter-billede af netop dette hoved (ved kun UI uden spillertekst rækker en review-markør på deltaet <forrige>..<ny>). Først efter ejerens nye "merge" skrives en ny markør, og den skal linke billedet: `Nyt før/efter: <link>`.',
     '',
     '<sub>Automatisk (#9289 punkt 11). Merge-køen merger ikke PR\'en, før det er sket.</sub>',
     `<!-- ${STALE_MARKER_PREFIX} marker=${verdict.markerSha} head=${lower(headSha)} -->`,
   ].join('\n');
 }
 
-export function alreadyWarned(comments, markerSha, headSha) {
-  const needle = `${STALE_MARKER_PREFIX} marker=${lower(markerSha)} head=${lower(headSha)}`;
+// En kommentar pr. ejer-markoer, ikke pr. push (dirigent-review 8/12).
+export function alreadyWarned(comments, markerSha) {
+  const needle = `${STALE_MARKER_PREFIX} marker=${lower(markerSha)} `;
   return (comments ?? []).some((c) => String(c?.body ?? '').includes(needle));
 }

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alreadyWarned, evaluateOwnerGo, hasBeforeAfterEvidence, isPlayerFacing, ownerMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
-import { checkPr, makePlayerFacingChanged, parseArgs } from './owner-go-check.mjs';
+import { alreadyWarned, evaluateOwnerGo, hasBeforeAfterEvidence, isPlayerFacing, isUiOnly, ownerMarkers, reviewMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
+import { checkPr, main, makePlayerFacingChanged, parseArgs } from './owner-go-check.mjs';
+import { hasOwnerMergeApproval } from './merge-autotrain.mjs';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -9,9 +10,18 @@ const C = 'c'.repeat(40);
 const mk = (sha, extra = '') => `${extra}\n<!-- merge-autotrain: ejer-merge sha=${sha} -->`;
 const comment = (body, login = 'NicolaiDolmer', at = '2026-12-08T10:00:00Z') => ({ body, author: { login }, createdAt: at });
 
-test('isPlayerFacing: de fire spillervendte omraader', () => {
-  for (const p of ['frontend/src/pages/X.tsx', 'frontend/public/locales/da/riders.json', 'backend/data/help.json', 'frontend/src/pages/PatchNotesPage.jsx']) assert.ok(isPlayerFacing(p), p);
-  for (const p of ['backend/routes/x.js', 'scripts/x.mjs', 'docs/help.md', 'frontend/e2e/x.spec.ts']) assert.ok(!isPlayerFacing(p), p);
+test('isPlayerFacing = klassifikatorens UI, spillertekst og spillertal, minus tests', () => {
+  for (const p of ['frontend/src/pages/X.tsx', 'frontend/public/locales/da/riders.json', 'frontend/public/locales/en/help.json',
+    'frontend/src/pages/PatchNotesPage.jsx', 'frontend/index.html', 'frontend/public/logo.svg', 'backend/lib/economy.js', 'backend/lib/salaryCalc.js']) assert.ok(isPlayerFacing(p), p);
+  // FOER: testfiler i frontend/src ugyldiggjorde go'et ved en fejl.
+  for (const p of ['backend/routes/x.js', 'scripts/x.mjs', 'docs/help.md', 'frontend/e2e/x.spec.ts',
+    'frontend/src/pages/PatchNotesPage.test.js', 'frontend/src/lib/x.test.jsx', 'frontend/src/__tests__/a.js']) assert.ok(!isPlayerFacing(p), p);
+});
+
+test('isUiOnly: UI uden spillertekst og spillertal', () => {
+  for (const p of ['frontend/src/pages/X.tsx', 'frontend/src/index.css', 'frontend/public/logo.svg']) assert.ok(isUiOnly(p), p);
+  for (const p of ['frontend/public/locales/en/help.json', 'frontend/src/pages/PatchNotesPage.jsx', 'frontend/src/data/patchNotes.js',
+    'frontend/index.html', 'backend/lib/economy.js']) assert.ok(!isUiOnly(p), p);
 });
 
 test('ownerMarkers: kun ejerens konto, kronologisk', () => {
@@ -72,13 +82,92 @@ test('hasBeforeAfterEvidence: foer/efter skal have link eller billede paa linjen
   assert.equal(hasBeforeAfterEvidence('Før/efter ![x](https://a/b.png)'), true);
 });
 
-test('stale-kommentar: dansk, filer, idempotens pr. markoer og hoved', () => {
+test('stale-kommentar: dansk, filer, EN kommentar pr. markoer (ikke pr. push)', () => {
   const verdict = { markerSha: A, files: ['frontend/src/a.tsx'] };
   const body = staleCommentBody({ verdict, headSha: B });
   assert.match(body, /Ejer-go gælder ikke længere/);
   assert.match(body, /`frontend\/src\/a\.tsx`/);
-  assert.equal(alreadyWarned([{ body }], A, B), true);
-  assert.equal(alreadyWarned([{ body }], A, C), false);
+  assert.equal(alreadyWarned([{ body }], A), true);
+  assert.equal(alreadyWarned([{ body }], B), false);
+});
+
+// Regel 4: review-daekket UI-delta (dirigent-review 8/12, ejerens klage paa #9305).
+const review = (sha, extra = '', login = 'NicolaiDolmer') => comment(`<!-- claude-review: clean sha=${sha} -->\n**Claude-review:** ren. ${extra}`, login);
+
+test('FOER/EFTER CSS-rettelse: UI-delta uden tekst + review paa praecis deltaet bevarer go', () => {
+  const css = () => ['frontend/src/index.css'];
+  const without = evaluateOwnerGo({ headSha: B, markers: [{ sha: A, body: '' }], playerFacingChanged: css });
+  assert.equal(without.code, 'stale');
+  const reviews = reviewMarkers([review(B, `delta ${A.slice(0, 8)}..${B.slice(0, 8)}`)], 'NicolaiDolmer');
+  const kept = evaluateOwnerGo({ headSha: B, markers: [{ sha: A, body: '' }], playerFacingChanged: css, reviews });
+  assert.equal(kept.valid, true);
+  assert.equal(kept.code, 'carried-reviewed');
+});
+
+test('review-undtagelsen: aldrig for spillertekst/tal, forkert delta, forkert sha eller fremmed konto', () => {
+  const delta = `delta ${A.slice(0, 8)}..${B.slice(0, 8)}`;
+  const ok = reviewMarkers([review(B, delta)], 'NicolaiDolmer');
+  for (const f of ['frontend/public/locales/en/help.json', 'frontend/src/data/patchNotes.js', 'frontend/index.html', 'backend/lib/economy.js']) {
+    assert.equal(evaluateOwnerGo({ headSha: B, markers: [{ sha: A, body: '' }], playerFacingChanged: () => ['frontend/src/x.css', f], reviews: ok }).code, 'stale', f);
+  }
+  const css = () => ['frontend/src/x.css'];
+  const wrongRange = reviewMarkers([review(B, `delta ${C.slice(0, 8)}..${B.slice(0, 8)}`)], 'NicolaiDolmer');
+  assert.equal(evaluateOwnerGo({ headSha: B, markers: [{ sha: A, body: '' }], playerFacingChanged: css, reviews: wrongRange }).code, 'stale');
+  const wrongSha = reviewMarkers([review(C, delta)], 'NicolaiDolmer');
+  assert.equal(evaluateOwnerGo({ headSha: B, markers: [{ sha: A, body: '' }], playerFacingChanged: css, reviews: wrongSha }).code, 'stale');
+  assert.deepEqual(reviewMarkers([review(B, delta, 'mallory')], 'NicolaiDolmer'), []);
+  const blocking = reviewMarkers([comment(`<!-- claude-review: blocking sha=${B} --> ${delta}`)], 'NicolaiDolmer');
+  assert.deepEqual(blocking, []);
+});
+
+test('review-undtagelsen gaelder ogsaa et nyt go efter et review-daekket UI-delta', () => {
+  const reviews = reviewMarkers([review(B, `${A.slice(0, 8)}..${B.slice(0, 8)}`)], 'NicolaiDolmer');
+  const v = evaluateOwnerGo({ headSha: B, markers: [{ sha: A, body: '' }, { sha: B, body: mk(B) }], playerFacingChanged: () => ['frontend/src/x.css'], reviews });
+  assert.equal(v.valid, true);
+});
+
+test('toget og koeen er enige: hasOwnerMergeApproval bruger evaluateOwnerGo', () => {
+  const comments = [comment(mk(A)), review(B, `${A.slice(0, 8)}..${B.slice(0, 8)}`)];
+  const opts = { headSha: B, ownerLogin: 'NicolaiDolmer' };
+  assert.equal(hasOwnerMergeApproval(comments, opts), false, 'uden diff-viden: kun markoer paa HEAD');
+  assert.equal(hasOwnerMergeApproval(comments, { ...opts, playerFacingChanged: () => ['frontend/src/x.css'] }), true);
+  assert.equal(hasOwnerMergeApproval(comments, { ...opts, playerFacingChanged: () => ['frontend/public/locales/en/x.json'] }), false);
+  assert.equal(hasOwnerMergeApproval([comment(mk(A)), comment(mk(B))], { ...opts, playerFacingChanged: () => ['frontend/src/x.tsx'] }), false, 'nyt go uden foer/efter');
+  assert.equal(hasOwnerMergeApproval([comment(mk(B))], opts), true);
+});
+
+// main --notify-stale: fake gh med pr view, compare og kommentar-POST.
+function fakeGh({ comments, diffs, files = [{ path: 'frontend/src/a.tsx' }] }) {
+  const posted = [];
+  const gh = (args, input) => {
+    const a = args.join(' ');
+    if (args[0] === 'pr' && args[1] === 'view') {
+      return JSON.stringify({ number: 9305, title: 'feat(ui): x', body: '', headRefOid: B, baseRefName: 'main', isDraft: false,
+        labels: [], author: { login: 'NicolaiDolmer' }, files, comments });
+    }
+    if (/compare\/main\.\.\./.test(a)) return ghDiffs(diffs)(args);
+    if (args[0] === 'api' && args.includes('POST')) { posted.push(JSON.parse(input).body); return '{}'; }
+    throw new Error(`uventet gh: ${a}`);
+  };
+  return { gh, posted };
+}
+
+test('main --notify-stale: EN kommentar, og ingen ny ved naeste push paa samme markoer', () => {
+  const diffs = { [A]: { 'frontend/src/a.tsx': '+1' }, [B]: { 'frontend/src/a.tsx': '+2' } };
+  const first = fakeGh({ comments: [comment(mk(A))], diffs });
+  assert.equal(main(['--pr', '9305', '--notify-stale'], { gh: first.gh, log: () => {} }), 0);
+  assert.equal(first.posted.length, 1);
+  assert.match(first.posted[0], /owner-go-stale: marker=a{40} head=b{40}/);
+  const again = fakeGh({ comments: [comment(mk(A)), comment(first.posted[0])], diffs });
+  main(['--pr', '9305', '--notify-stale'], { gh: again.gh, log: () => {} });
+  assert.equal(again.posted.length, 0);
+});
+
+test('main --notify-stale: review-daekket CSS-delta skriver ingen kommentar', () => {
+  const diffs = { [A]: { 'frontend/src/a.css': '+1' }, [B]: { 'frontend/src/a.css': '+2' } };
+  const { gh, posted } = fakeGh({ comments: [comment(mk(A)), review(B, `${A.slice(0, 8)}..${B.slice(0, 8)}`)], diffs, files: [{ path: 'frontend/src/a.css' }] });
+  main(['--pr', '9305', '--notify-stale'], { gh, log: () => {} });
+  assert.equal(posted.length, 0);
 });
 
 // Fake compare: diffs[sha] = PR'ens egen diff mod main ved det hoved ({filename: patch}).

@@ -15,7 +15,7 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { CATEGORY, DEFAULT_REPO, classifyPr, fetchMigrationFacts, fetchPrFromGh } from './merge-queue-classify.mjs';
-import { alreadyWarned, evaluateOwnerGo, isPlayerFacing, ownerMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
+import { alreadyWarned, evaluateOwnerGo, isPlayerFacing, ownerMarkers, reviewMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
 
 export function parseArgs(argv) {
   const o = { repo: DEFAULT_REPO, json: false, notifyStale: false };
@@ -111,12 +111,13 @@ export function checkPr({ pr, repo, head, classification, gh = defaultGh }) {
   // Kun spillervendte PR'er (#9289 pkt. 11). Ejer-go af andre grunde (migration, ops)
   // haandteres som hidtil. Ukendt/afkortet filliste = spillervendt (fail-closed).
   if (!filesUnknown(pr?.files) && !filePaths(pr?.files).some(isPlayerFacing)) {
-    return { valid: true, code: 'not-player-facing', reason: 'ejer-go, men ingen spillervendte filer (frontend/src, locales, help.json, PatchNotesPage)' };
+    return { valid: true, code: 'not-player-facing', reason: 'ejer-go, men ingen spillervendte filer (UI, spillertekst eller spillertal)' };
   }
   const ownerLogin = repo.split('/')[0];
   return evaluateOwnerGo({
     headSha,
     markers: ownerMarkers(pr?.comments, ownerLogin),
+    reviews: reviewMarkers(pr?.comments, ownerLogin),
     playerFacingChanged: makePlayerFacingChanged({ repo, prFiles: pr?.files, gh }),
   });
 }
@@ -130,7 +131,7 @@ export function main(argv = process.argv.slice(2), { gh = defaultGh, log = (s) =
   const verdict = checkPr({ pr, repo: o.repo, head: o.head, classification, gh });
   if (o.notifyStale) {
     const headSha = String(pr.headRefOid ?? '').toLowerCase();
-    if (verdict.code === 'stale' && !alreadyWarned(pr.comments, verdict.markerSha, headSha)) {
+    if (verdict.code === 'stale' && !alreadyWarned(pr.comments, verdict.markerSha)) {
       gh(['api', '-X', 'POST', `repos/${o.repo}/issues/${o.pr}/comments`, '--input', '-'], JSON.stringify({ body: staleCommentBody({ verdict, headSha }) }));
       log(`PR #${o.pr}: ejer-go ugyldigt (${verdict.files.length} spillervendte filer); kommentar skrevet.`);
     } else {

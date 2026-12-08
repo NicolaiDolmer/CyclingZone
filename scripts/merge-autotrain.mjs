@@ -58,6 +58,8 @@ import { deploymentAttemptState, handedOffRunVerdict } from './ci/deploy-verific
 import { classifyPrFiles, mustRunAlone, needsRailwayVerification, touchesVercel } from './merge-queue-files.mjs';
 import { createAffectedCronJobs } from './ci/cron-deploy-verification.mjs';
 import { latestOwnerMarkerSha, runMergeGuard } from './merge-guard.mjs';
+import { evaluateOwnerGo, ownerMarkers, reviewMarkers } from './lib/owner-go-sha.mjs';
+import { makePlayerFacingChanged } from './owner-go-check.mjs';
 import { runStallComments } from './merge-stall-comment.mjs';
 import { CODEX_LOGIN, EXEMPT_AUTHORS, TRUSTED_GATE_EVENT, evaluateCodex } from './review-gate.mjs';
 
@@ -119,15 +121,18 @@ export function reviewGateStatus(allChecks) {
 }
 
 /** Ejerens merge-markoer, skrevet fra ejerens konto og bundet til det nuvaerende hoved. */
-export function hasOwnerMergeApproval(comments, { headSha, ownerLogin }) {
+// Samme dom som merge-koeen (owner-go-check.mjs, #9289 pkt. 11): toget og koeen er enige.
+// Uden `playerFacingChanged` kan et flyttet hoved ikke afgoeres: kun markoer paa HEAD gaelder.
+export function hasOwnerMergeApproval(comments, { headSha, ownerLogin, playerFacingChanged = () => null }) {
   const head = String(headSha ?? '').toLowerCase();
   const owner = String(ownerLogin ?? '').toLowerCase();
   if (!/^[0-9a-f]{40}$/.test(head) || !owner) return false;
-  return (comments ?? []).some((c) => {
-    if (String(c?.author?.login ?? '').toLowerCase() !== owner) return false;
-    const m = OWNER_MERGE_MARKER_RE.exec(String(c?.body ?? ''));
-    return Boolean(m) && head.startsWith(m[1].toLowerCase());
-  });
+  return evaluateOwnerGo({
+    headSha: head,
+    markers: ownerMarkers(comments, owner),
+    reviews: reviewMarkers(comments, owner),
+    playerFacingChanged,
+  }).valid;
 }
 
 function labelNames(labels) {
@@ -162,7 +167,7 @@ export function deployImpact(files, affected) {
   return { deploys: Boolean(touchesBackend || touchesRailway || needVercel || solo), solo, needRailway, touchesVercel: needVercel };
 }
 
-export function evaluatePr(pr, { requiredChecks, allChecks, classification, ownerLogin, baseBranch = 'main', deploy = null }) {
+export function evaluatePr(pr, { requiredChecks, allChecks, classification, ownerLogin, baseBranch = 'main', deploy = null, playerFacingChanged }) {
   const out = {
     number: Number(pr?.number),
     title: String(pr?.title ?? ''),
@@ -189,8 +194,8 @@ export function evaluatePr(pr, { requiredChecks, allChecks, classification, owne
   const ready = { ...out, ready: true };
   if (!classification) return { ...ready, reason: 'kunne ikke klassificeres (ejer-go)' };
   if (classification.category !== CATEGORY.OWNER) return { ...ready, eligible: true, reason: `staaende kategori ${classification.category}` };
-  if (hasOwnerMergeApproval(pr?.comments, { headSha: pr?.headRefOid, ownerLogin })) {
-    return { ...ready, eligible: true, reason: 'ejer-go med ejerens merge-markoer paa nuvaerende hoved' };
+  if (hasOwnerMergeApproval(pr?.comments, { headSha: pr?.headRefOid, ownerLogin, playerFacingChanged })) {
+    return { ...ready, eligible: true, reason: 'ejer-go med gyldig ejer-merge-markoer for nuvaerende hoved' };
   }
   return { ...ready, reason: 'klar, men kraever ejer-go' };
 }
@@ -327,6 +332,7 @@ export function evaluateOne(pr, { repo, ownerLogin, gh, log = () => {}, pause = 
   });
   let classification = null;
   let deploy = null;
+  let playerFacingChanged;
   // Klassifikationen kraever kun groenne paakraevede checks (review-gate er ikke paakraevet):
   // en PR med roed/manglende review-gate skal ogsaa kendes som staaende kategori (#7654).
   if (requiredChecksStatus(requiredChecks).green) {
@@ -340,12 +346,13 @@ export function evaluateOne(pr, { repo, ownerLogin, gh, log = () => {}, pause = 
         const full = { ...pr, files };
         Object.assign(full, fetchMigrationFacts(full, repo, { runGh: gh.text }));
         classification = classifyPr(full);
+        playerFacingChanged = makePlayerFacingChanged({ repo, prFiles: files, gh: (args) => gh.text(args) });
       }
     } catch (err) {
       log(`  #${pr.number}: klassifikation fejlede (${err?.message ?? err}); behandles som ejer-go.`);
     }
   }
-  return evaluatePr(pr, { requiredChecks, allChecks, classification, ownerLogin, deploy });
+  return evaluatePr(pr, { requiredChecks, allChecks, classification, ownerLogin, deploy, playerFacingChanged });
 }
 
 const DEFAULT_GH = { json: ghJson, text: ghText };
