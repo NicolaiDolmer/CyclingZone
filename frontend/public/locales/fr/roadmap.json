@@ -13,7 +13,14 @@
     "empty": "Aucune contribution vérifiée pour cette période.",
     "error": "Impossible de charger les contributions.",
     "retry": "Réessayer",
-    "history": "Les contributions antérieures apparaissent uniquement si elles sont vérifiables."
+    "history": "Les contributions antérieures apparaissent uniquement si elles sont vérifiables.",
+    "short": {
+      "rated": "Notées",
+      "shipped": "Sorties notées",
+      "strong": "Sorties sout."
+    },
+    "emptyTitle": "Notez une idée de la feuille de route",
+    "emptyAction": "Aller aux votes"
   },
   "meta": {
     "title": "Feuille de route · Cycling Zone",

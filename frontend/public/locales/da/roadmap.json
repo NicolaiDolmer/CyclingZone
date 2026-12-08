@@ -13,7 +13,14 @@
     "empty": "Ingen dokumenterede bidrag i denne periode.",
     "error": "Bidragene kunne ikke hentes.",
     "retry": "Prøv igen",
-    "history": "Tidligere bidrag vises kun, når de kan dokumenteres."
+    "history": "Tidligere bidrag vises kun, når de kan dokumenteres.",
+    "short": {
+      "rated": "Bedømt",
+      "shipped": "Lev. bedømt",
+      "strong": "Lev. støttet"
+    },
+    "emptyTitle": "Bedøm en idé på roadmappen",
+    "emptyAction": "Gå til Stem"
   },
   "meta": {
     "title": "Roadmap · Cycling Zone",

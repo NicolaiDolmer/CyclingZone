@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "Tooltip.jsx"), "utf8");
 
 test("Tooltip er group-ankret med role=tooltip + tooltipClass", () => {
-  assert.match(src, /className="group relative/);
+  assert.match(src, /className=\{`group relative \$\{anchorClassName\}`\}/);
+  assert.match(src, /anchorClassName = "inline-flex"/);
   assert.match(src, /role="tooltip"/);
   assert.match(src, /tooltipClass\(/);
 });

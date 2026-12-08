@@ -13,7 +13,14 @@
     "empty": "No verified contributions for this period.",
     "error": "Contributions could not be loaded.",
     "retry": "Try again",
-    "history": "Earlier contributions appear only where the evidence can be verified."
+    "history": "Earlier contributions appear only where the evidence can be verified.",
+    "short": {
+      "rated": "Rated",
+      "shipped": "Ship. rated",
+      "strong": "Ship. support"
+    },
+    "emptyTitle": "Rate a roadmap idea",
+    "emptyAction": "Go to Vote"
   },
   "meta": {
     "title": "Roadmap · Cycling Zone",

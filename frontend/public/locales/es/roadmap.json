@@ -13,7 +13,14 @@
     "empty": "No hay contribuciones verificadas en este período.",
     "error": "No se pudieron cargar las contribuciones.",
     "retry": "Reintentar",
-    "history": "Las contribuciones anteriores solo aparecen cuando hay pruebas verificables."
+    "history": "Las contribuciones anteriores solo aparecen cuando hay pruebas verificables.",
+    "short": {
+      "rated": "Valor.",
+      "shipped": "Publ. valor.",
+      "strong": "Publ. apoyo"
+    },
+    "emptyTitle": "Valora una idea del plan",
+    "emptyAction": "Ir a Votar"
   },
   "meta": {
     "title": "Hoja de ruta · Cycling Zone",

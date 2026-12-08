@@ -25,7 +25,7 @@ try {
     const { contributions: labels } = await dictionary(language, "roadmap");
     const { table: common } = await dictionary(language, "common");
     for (const width of [1440, 390, 320]) {
-      const mobile = width < 640;
+      const mobile = width <= 640;
       const viewport = { width, height: mobile ? 844 : 900 };
       for (const colorScheme of ["light", "dark"] as const) {
         const context = await browser.newContext({
@@ -81,22 +81,50 @@ try {
               );
             }
           }
+          const nameText = (handle: string) => table.getByRole("link", { name: handle, exact: true }).locator("span");
+          const isClipped = (el: HTMLElement) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
           async function checkBounds() {
-            assert.ok(await longLink.locator("span").evaluate((name) => {
+            assert.ok(await longLink.locator("span").evaluate((name, mobileViewport) => {
               const style = getComputedStyle(name);
-              return style.whiteSpace === "nowrap" && style.textOverflow === "ellipsis"
+              return (mobileViewport
+                ? style.webkitLineClamp === "2" && name.clientHeight <= parseFloat(style.lineHeight) * 2 + 1
+                : style.whiteSpace === "nowrap" && style.textOverflow === "ellipsis")
                 && document.documentElement.scrollWidth <= innerWidth;
-            }), "Single-line visual ellipsis without page overflow");
-            if (mobile) assert.ok(await longLink.locator("span").evaluate((name) => name.scrollWidth > name.clientWidth));
+            }, mobile), "Responsive name clamp without page overflow");
+            assert.ok(await longLink.locator("span").evaluate(isClipped), "The long fixture name is truncated");
+            assert.equal(await nameText("Preview Boreal").evaluate(isClipped), false, "Preview Boreal is fully visible");
             const headers = await table.getByRole("button").all();
             for (const header of headers) {
               const box = await header.boundingBox();
               assert.ok(box && box.width >= 44 && box.height >= 44, "44px header control");
+              assert.ok(await header.evaluate((button) => {
+                const style = getComputedStyle(button);
+                return style.overflowWrap === "normal" && style.wordBreak === "normal"
+                  && button.scrollWidth <= button.clientWidth + 1;
+              }), "Header words fit without forced breaks");
             }
           }
           await checkRows(season, "rated", false);
           await expect(table.getByRole("columnheader")).toHaveCount(mobile ? 4 : 5);
           await checkBounds();
+          const boreal = table.getByRole("link", { name: "Preview Boreal", exact: true });
+          const tooltip = page.getByRole("tooltip", { includeHidden: true });
+          await boreal.focus();
+          await expect(tooltip.filter({ hasText: "Preview Boreal" })).toHaveCount(0);
+          await boreal.hover();
+          await expect(tooltip.filter({ hasText: "Preview Boreal" })).toHaveCount(0);
+          await page.mouse.move(0, 0);
+          await boreal.blur();
+          if (mobile) {
+            const manager = await table.getByRole("columnheader", { name: labels.manager }).boundingBox();
+            const bounds = await table.boundingBox();
+            assert.ok(manager && bounds && Math.abs(manager.width / bounds.width - 0.46) < 0.02);
+            for (const key of ["rated", "shipped", "strong"] as const) {
+              const header = table.getByRole("columnheader", { name: labels[key], exact: true });
+              await expect(header).toHaveAttribute("title", labels[key]);
+              await expect(header.getByRole("button", { name: labels[key], exact: true })).toHaveText(labels.short[key]);
+            }
+          }
           const file = `${out}/${language}-${width}x${viewport.height}-${colorScheme}`;
           if (["en", "da"].includes(language)) await page.screenshot({ path: `${file}.png` });
           if (mobile) await longLink.tap();
@@ -110,8 +138,18 @@ try {
             await expect(table.getByRole("columnheader")).toHaveCount(5);
             await expect(page.getByRole("table")).toHaveCount(1);
             await checkBounds();
+            const scroller = page.getByRole("region", { name: common.fullTable });
+            assert.ok(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth), "Full table has horizontal scroll");
+            for (const metric of metrics) {
+              await expect(table.getByRole("button", { name: labels[metric], exact: true })).toHaveText(labels[metric]);
+            }
             if (["en", "da"].includes(language) && width === 320) {
               await page.screenshot({ path: `${file}-full.png` });
+              if (language === "da" && colorScheme === "light") {
+                await scroller.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+                await page.screenshot({ path: `${file}-full-right.png` });
+                await scroller.evaluate((el) => { el.scrollLeft = 0; });
+              }
             }
           }
           const nameHeader = table.getByRole("button", { name: labels.manager, exact: true });
@@ -162,8 +200,10 @@ try {
             await expect(failure).toBeVisible();
             retryResult = true;
             await failure.getByRole("button", { name: labels.retry }).tap();
+            await expect(page.getByText(labels.emptyTitle)).toBeVisible();
             await expect(page.getByText(labels.empty)).toBeVisible();
-            const vote = page.locator('a[href="/roadmap?tab=vote"]').filter({ visible: true });
+            const vote = page.getByRole("link", { name: labels.emptyAction, exact: true });
+            await expect(vote).toHaveAttribute("href", "/roadmap?tab=vote");
             await expect(vote).toBeVisible();
             await vote.tap();
             await expect(page).toHaveURL(/\/roadmap\?tab=vote$/);

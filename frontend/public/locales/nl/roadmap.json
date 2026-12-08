@@ -13,7 +13,14 @@
     "empty": "Geen geverifieerde bijdragen in deze periode.",
     "error": "De bijdragen konden niet worden geladen.",
     "retry": "Opnieuw proberen",
-    "history": "Eerdere bijdragen worden alleen getoond als er controleerbaar bewijs is."
+    "history": "Eerdere bijdragen worden alleen getoond als er controleerbaar bewijs is.",
+    "short": {
+      "rated": "Beoord.",
+      "shipped": "Uit. beo.",
+      "strong": "Uit. steun"
+    },
+    "emptyTitle": "Beoordeel een idee op de roadmap",
+    "emptyAction": "Naar Stemmen"
   },
   "meta": {
     "title": "Roadmap · Cycling Zone",
