@@ -58,7 +58,8 @@ const preview: Preview = {
       toolbar: { title: "Sprog", icon: "globe", items: [{ value: "en", title: "English" }, { value: "da", title: "Dansk" }], dynamicTitle: true },
     },
   },
-  initialGlobals: { theme: "light", locale: "en" },
+  // Playwright owns the automated axe run. The panel can still run axe on demand.
+  initialGlobals: { theme: "light", locale: "en", a11y: { manual: true } },
   parameters: {
     layout: "fullscreen",
     // TASTE: computer 1440 og telefon 390 (MOBILE_TASTE).
