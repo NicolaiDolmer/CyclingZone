@@ -57,9 +57,16 @@ async function openNativeFixture(t) {
   runBinary('initdb', ['-D', data, '-U', 'postgres', '-A', 'trust', '--no-locale']);
   const config = { host: '127.0.0.1', port, user: 'postgres', database: 'postgres', ssl: false };
   const db = new pg.Client(config);
+  const clients = [db];
+  async function connectSession() {
+    const client = new pg.Client(config);
+    clients.push(client);
+    await client.connect();
+    return client;
+  }
   t.after(async () => {
     try {
-      await db.end();
+      await Promise.all(clients.map(client => client.end()));
     } finally {
       if (runBinary('pg_ctl', ['-D', data, 'status'], [0, 3]) === 0) {
         runBinary('pg_ctl', ['-D', data, '-m', 'fast', '-w', 'stop']);
@@ -83,7 +90,7 @@ async function openNativeFixture(t) {
   const migration = readFileSync(proposal, 'utf8');
   await db.query(migration);
   await db.query(migration);
-  return { db, config };
+  return { db, config, connectSession };
 }
 
 test('S16 ranglistefasen er idempotent ved straks-kald, ny proces og eksplicit S6', {
@@ -148,10 +155,10 @@ test('S16 ranglistefasen er idempotent ved straks-kald, ny proces og eksplicit S
 test('S22 database publication: a player sees one active season and training opens at the same commit', {
   skip: !binDir && 'Sæt CZ9302_PG_BIN og CZ9302_PG_PORT til en lokal PostgreSQL 17-prøve',
 }, async t => {
-  const { db, config } = await openNativeFixture(t);
-  const player = new pg.Client(config);
-  await player.connect();
-  t.after(() => player.end());
+  const { db, connectSession } = await openNativeFixture(t);
+  const player = await connectSession();
+  const serviceReader = await connectSession();
+  await serviceReader.query('SET ROLE service_role');
   await db.query(`
     ALTER TABLE seasons ALTER COLUMN start_date TYPE date, ALTER COLUMN end_date TYPE date;
     ALTER TABLE seasons ENABLE ROW LEVEL SECURITY;
@@ -190,12 +197,13 @@ test('S22 database publication: a player sees one active season and training ope
     await db.query('RESET ROLE');
   }
   const publish = 'SELECT public.publish_prepared_season_cutover($1,$2,$3) AS result';
-  const trainingOpen = async () => (await player.query(
+  const trainingOpen = async () => (await serviceReader.query(
     'SELECT public.is_season_training_open($1) AS open', [next],
   )).rows[0].open;
   const oldRank = (await player.query('SELECT * FROM global_rank_mv ORDER BY team_id')).rows;
   assert.equal(await trainingOpen(), false);
   await assert.rejects(player.query(publish, [former, next, at]), { code: '42501' });
+  await assert.rejects(player.query('SELECT public.is_season_training_open($1)', [next]), { code: '42501' });
   await assert.rejects(db.query(publish, [former, next, at]), { code: '55000' });
   await db.query(`INSERT INTO season_cutover_readiness (
     from_season_id,to_season_id,season_end_completed_at,fatigue_reset_at,injury_reset_at,plans_carried_at

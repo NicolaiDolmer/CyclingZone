@@ -88,7 +88,7 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION public.is_season_training_open(uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.is_season_training_open(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.is_season_training_open(uuid) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.require_published_season_for_training()
 RETURNS trigger

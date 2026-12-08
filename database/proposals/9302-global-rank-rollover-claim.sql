@@ -77,4 +77,3 @@ GRANT EXECUTE ON FUNCTION public.apply_global_rank_season_rollover(uuid) TO serv
 NOTIFY pgrst, 'reload schema';
 
 COMMIT;
-
