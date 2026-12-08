@@ -1148,9 +1148,9 @@ export async function proposeNextMandate(supabase, {
  * skrevet og returneres uanset (`opening_notice.sent === false`).
  */
 export async function advanceMandateAtSeasonEnd(supabase, {
-  teamId,
-  seasonId,
-  currentSeasonNumber,
+  teamId = /** @type {string | undefined} */ (undefined),
+  seasonId = /** @type {string | undefined} */ (undefined),
+  currentSeasonNumber = /** @type {number | undefined} */ (undefined),
   team = null,
   riders = [],
   standing = null,

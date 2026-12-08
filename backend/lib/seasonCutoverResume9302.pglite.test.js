@@ -85,6 +85,8 @@ test('S7 academy intake rolls back orphan riders and resumes from a committed co
     [team, incoming, JSON.stringify(candidates)])).rows[0].ids;
   await d.exec('SET ROLE authenticated');
   await assert.rejects(intake([candidate]), { code: '42501' });
+  const readPending = async () => (await d.query('SELECT public.read_unfinished_cutover_academy_intake($1) AS receipts', [incoming])).rows[0].receipts;
+  await assert.rejects(readPending, { code: '42501' });
   await d.exec('SET ROLE service_role');
   await assert.rejects(intake([candidate, { ...candidate, is_serious: null }]), { code: '23502' });
   await d.exec('RESET ROLE');
@@ -94,6 +96,7 @@ test('S7 academy intake rolls back orphan riders and resumes from a committed co
   const ids = await intake([candidate]);
   assert.equal(ids.length, 1);
   assert.deepEqual(await intake([candidate]), []);
+  assert.deepEqual(await readPending(), [{ team_id: team, cutover_rider_ids: ids }]);
   await d.exec('RESET ROLE');
   assert.deepEqual((await d.query('SELECT cutover_rider_ids,cutover_derived_at FROM academy_season_intake_runs')).rows,
     [{ cutover_rider_ids: ids, cutover_derived_at: null }]);

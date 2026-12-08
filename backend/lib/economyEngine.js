@@ -643,17 +643,20 @@ export async function processSeasonStart(seasonId, deps = {}) {
   // her må ikke rulle sponsor/payroll tilbage (allerede skrevet) → fang + rapportér.
   // Gaten (progressionWillRun) afgøres før payroll ovenfor — se #1155/#4153 dér.
   const developFn = deps.developRidersForSeason ?? developRidersForSeason;
+  /** @type {{ developed?: number, grew?: number, declined?: number, retired?: number, error?: string } | null} */
   let progression = null;
   if (progressionWillRun) {
     try {
       progression = await developFn({ supabase: supabaseClient, seasonId, seasonNumber });
-      console.log(`  ✅ Rytterudvikling: ${progression.developed} udviklet · ${progression.grew}↑ ${progression.declined}↓ · ${progression.retired} pensioneret`);
+      if (progression) {
+        console.log(`  ✅ Rytterudvikling: ${progression.developed} udviklet · ${progression.grew}↑ ${progression.declined}↓ · ${progression.retired} pensioneret`);
+      }
     } catch (err) {
       // #2389 A2: progression.error-feltet overvåges ikke af nogen — capture, ellers
       // gennemføres en sæson-transition tavst UDEN rytterudvikling.
       console.error(`  ⚠️ Rytterudvikling fejlede (transition fuldføres; kan re-køres): ${err.message}`);
       captureException(err, { tags: { flow: "season-transition", stage: "rider-progression" } });
-      progression = { error: err.message };
+      progression = { error: err instanceof Error ? err.message : String(err) };
     }
   }
 
@@ -1701,6 +1704,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
         console.log(`  🅿️  Parkering (#4592 del 2): allerede kørt for sæson ${seasonId} — springes over.`);
       } else {
         const { park, unpark } = sweep;
+        if (!park || !unpark) throw new Error("Missing parking sweep result");
         console.log(
           `  🅿️  Parkering (#4592 del 2): ${park.parked}/${park.candidates} inaktive hold parkeret`
           + ` (${park.skipped} sprunget over, ${park.subscriptionProtectedTeamIds?.length ?? 0} beskyttet af abonnement)`
@@ -2306,6 +2310,7 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
     }
 
     if (deps.atomicCutover) appliedCutoverBoards.push(board.id);
+    /** @type {Awaited<ReturnType<typeof processReplacementTrigger>> | null} */
     let replacementInfo = null;
     if (planIsComplete) {
       // Plan expired — reset for re-negotiation

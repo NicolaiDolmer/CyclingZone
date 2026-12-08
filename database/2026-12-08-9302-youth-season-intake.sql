@@ -57,5 +57,17 @@ $$;
 
 REVOKE ALL ON FUNCTION public.commit_cutover_academy_intake(uuid,uuid,jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.commit_cutover_academy_intake(uuid,uuid,jsonb) TO service_role;
+CREATE OR REPLACE FUNCTION public.read_unfinished_cutover_academy_intake(p_season_id uuid)
+RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('team_id', team_id, 'cutover_rider_ids', cutover_rider_ids) ORDER BY team_id),
+    '[]'::jsonb)
+  FROM public.academy_season_intake_runs
+  WHERE season_id = p_season_id AND cutover_rider_ids IS NOT NULL AND cutover_derived_at IS NULL;
+$$;
+REVOKE ALL ON FUNCTION public.read_unfinished_cutover_academy_intake(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.read_unfinished_cutover_academy_intake(uuid) TO service_role;
 NOTIFY pgrst, 'reload schema';
 COMMIT;

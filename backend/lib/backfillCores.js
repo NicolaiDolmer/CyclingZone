@@ -478,7 +478,7 @@ export async function deriveNewRiderRows(supabase, riders, { seasonNumber, now }
 /**
  * @param {import("@supabase/supabase-js").SupabaseClient} supabase
  * @param {string[]} riderIds
- * @param {RiderDeriveModels & { dryRun?: boolean, now?: string, log?: (message: string) => void }} [options]
+ * @param {RiderDeriveModels & { dryRun?: boolean, now?: string, seasonNumber?: number | null, log?: (message: string) => void }} [options]
  */
 export async function deriveForRiderIds(supabase, riderIds, {
   dryRun = false,

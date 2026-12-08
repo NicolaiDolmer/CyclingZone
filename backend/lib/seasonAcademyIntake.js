@@ -99,11 +99,9 @@ export function planSeasonAcademyIntake({
  * (samme disciplin som sundayIntakeTick.js).
  */
 async function settleAcademyCutoverDerivation(supabase, season, deriveRiders, now) {
-  const { data: receipts, error } = await fetchAllPaged(() => supabase.from("academy_season_intake_runs")
-    .select("team_id,cutover_rider_ids").eq("season_id", season.id)
-    .not("cutover_rider_ids", "is", null).is("cutover_derived_at", null).order("team_id"));
+  const { data: receipts, error } = await supabase.rpc("read_unfinished_cutover_academy_intake", { p_season_id: season.id });
   if (error) throw new Error(error.message);
-  for (const receipt of receipts) {
+  for (const receipt of receipts ?? []) {
     if (receipt.cutover_rider_ids.length) {
       await deriveRiders(supabase, receipt.cutover_rider_ids, {
         dryRun: false, seasonNumber: season.number, now: now.toISOString(),
