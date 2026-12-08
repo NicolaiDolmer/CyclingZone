@@ -52,6 +52,8 @@ Stablede PR'er (#7911): før en base-PR merges, finder køen åbne PR'er med den
 | E2E FULD | Frontend/i18n-PR'er | HELE `npm run test:e2e` (alle 3 projekter) lokalt før push — ejer-krav 7/8, CI kører ALLE specs |
 | **WAVE** (ejer 6/9) | Workers i en bølge (natbølge, byg-bølge med orkestrator) | Kun målrettede tests for de rørte filer + `tsc` + `preflight-pr.ps1`; `verify-affected.mjs` for UI. **CI er den fulde gate**, intet merges uden grøn CI. Harness: én baseline pr. main (orkestratoren), laner kører kun egen branch. Fuld e2e lokalt kun ved markup/snapshot-ændringer. **Loft (opdateret 11/9, #5142): 4 laner + verifikations-semafor 2** (`scripts/verify-lock.ps1`) — afløser "maks 3 samtidige byg-workers pr. PC". Detaljer: `NIGHT_WAVE_RUNBOOK.md` §Agent-regler |
 
+**Tier følger diffen, ikke opgaven (#9289, 8/12):** ingen diff = ingen testsuite. En ren verifikation (fx "er sårbarheden allerede lukket på main?") kører kun det, der beviser påstanden (audit, én målrettet test); main er testet af CI. `playwright.config.js` stopper selv en fuld lokal e2e uden ændring under `frontend/` (`playwright.noDiffGate.js`); målrettede specs er altid tilladt, bevidst baseline sætter `E2E_ALLOW_NO_DIFF=1`.
+
 Visuelle ændringer eller snapshot-refresh: kør ALLE 3 Playwright-projekter, ellers fejler CI på mobile (#536, 21/5).
 
 **Billedstationen (#5565): ægte-data-billeder af enhver PR fra én fast lokal origin med ét login.** Hver UI-PR får billederne (desktop 1440 + mobil 390, før/efter) FØR ejeren spørges om go; go-kortet vedhæfter `before-after.png` og linker til Vercel-previewet (billederne aldrig på GitHub: ægte spillernavne).
