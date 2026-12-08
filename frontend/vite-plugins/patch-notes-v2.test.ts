@@ -6,6 +6,7 @@ import { gzipSync } from "node:zlib";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SUPPORTED_LANGS } from "../src/i18n/languages.js";
 import { PATCHES } from "../src/data/patchNotes.js";
 import { buildPatchNotesV2Files, buildLangFiles, buildSeenKeys, latestSeenKeyOf, RECENT_WEEKS } from "./patch-notes-v2.ts";
 import patchNotesV2Plugin from "./patch-notes-v2.ts";
@@ -20,7 +21,7 @@ const RECENT_GZIP_BUDGET = 40 * 1024;
 
 test("åbning henter kun recent, under 40 KB pakket pr. sprog", () => {
   const files = buildPatchNotesV2Files(PATCHES);
-  for (const lang of ["en", "da"]) {
+  for (const lang of SUPPORTED_LANGS) {
     const source = files[`patch-notes-data/recent.${lang}.json`];
     assert.ok(source, `recent.${lang}`);
     const gz = gzipSync(source).length;
@@ -76,6 +77,9 @@ test("et nummereret fragment ender i recent med sit område og sit løbenummer",
       category: "improved", audience: "player", rollout: "live", topic: "Economy", area: "economy",
       en: { title: "Fragment-test unique EN title", body: "A short body." },
       da: { title: "Fragment-test unik DA-titel", body: "En kort tekst." },
+      fr: { title: "Titre FR", body: "Un texte court." },
+      es: { title: "Título ES", body: "Un texto breve." },
+      nl: { title: "Titel NL", body: "Een korte tekst." },
       refs: [8049],
     }],
   };
@@ -90,10 +94,12 @@ test("et nummereret fragment ender i recent med sit område og sit løbenummer",
   assert.equal(after.length, before.length + 1);
   assert.equal(after[0].version, assigned[0].version);
 
-  for (const lang of ["en", "da"] as const) {
-    const recent = buildLangFiles(after, lang)[`recent.${lang}.json`];
-    const item = recent.items.find((i: { ti: string }) => i.ti.startsWith(lang === "en" ? "Fragment-test unique" : "Fragment-test unik"));
+  const files = buildPatchNotesV2Files(after);
+  for (const lang of ["en", "da", "fr", "es", "nl"] as const) {
+    const recent = JSON.parse(files[`patch-notes-data/recent.${lang}.json`]);
+    const item = recent.items.find((entry: { ti: string }) => entry.ti === fragment.changes[0][lang].title);
     assert.ok(item, `${lang}: det nummererede fragment mangler i recent`);
+    assert.equal(item.b, fragment.changes[0][lang].body);
     assert.equal(item.a, "economy");
     assert.equal(item.v, assigned[0].version);
     assert.ok(recent.items.every((i: { a: string }) => i.a), "alle punkter har et område");

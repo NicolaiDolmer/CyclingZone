@@ -1,0 +1,37 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Race stages and daily training",
+        "body": "What changed: I fixed how race stages and training share the day. A stage takes its own race-day slot, and riders follow their training plans in the other slots. Injured slots show as Injured and don't train.\n\nWhat it means for you: On Training Today, you can see each rider's race days in order. Select the stage in the strip to open it."
+      },
+      "da": {
+        "title": "Etaper og dagens træning",
+        "body": "Hvad er ændret: Jeg har rettet, hvordan etaper og træning deler dagen. En etape optager sit eget løbsdagsfelt, og rytteren følger træningsplanen i de øvrige felter. Felter, hvor rytteren er skadet, står som Skadet og træner ikke.\n\nHvad betyder det for dig: På træningssidens I dag-fane kan du se hver rytters løbsdage i rækkefølge. Tryk på etapen i strimlen for at åbne den."
+      },
+      "fr": {
+        "title": "Étapes et entraînement du jour",
+        "body": "Ce qui a changé : J’ai corrigé la répartition des étapes et des entraînements dans la journée. Une étape occupe son propre créneau de course et les coureurs suivent leur plan d’entraînement sur les autres créneaux. Si un coureur est blessé sur un créneau, celui-ci affiche Blessé et il ne s’entraîne pas.\n\nCe que ça change pour toi : Dans l’onglet Aujourd’hui de l’entraînement, tu vois les jours de course de chaque coureur dans l’ordre. Sélectionne l’étape dans la bande pour l’ouvrir."
+      },
+      "es": {
+        "title": "Etapas y entrenamiento del día",
+        "body": "Qué ha cambiado: He corregido cómo se reparten las etapas y los entrenamientos a lo largo del día. Cada etapa ocupa su propio hueco de carrera y los ciclistas siguen su plan de entrenamiento en los demás huecos. Si un ciclista está lesionado en un hueco, aparece como Lesionado y no entrena.\n\nQué significa para ti: En la pestaña Hoy de entrenamiento puedes ver los días de carrera de cada ciclista en orden. Selecciona la etapa en la tira para abrirla."
+      },
+      "nl": {
+        "title": "Etappes en de training van vandaag",
+        "body": "Wat is er veranderd: Ik heb aangepast hoe etappes en trainingen over de dag zijn verdeeld. Een etappe neemt haar eigen koersdagvak in en renners volgen in de andere vakken hun trainingsplan. Vakken waarin een renner geblesseerd is, tonen ‘Geblesseerd’ en leveren geen training op.\n\nWat merk je ervan: Op het tabblad Vandaag bij Training zie je de koersdagen per renner op volgorde. Selecteer de etappe in de rij om die te openen."
+      },
+      "refs": [
+        9240,
+        9231,
+        9248,
+        9339
+      ]
+    }
+  ]
+}

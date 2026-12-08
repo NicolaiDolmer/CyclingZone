@@ -55,7 +55,8 @@ const FRAGMENT_KEYS = ['changes', 'label'];
 // den test ser foerst noten paa main efter nummereringen, saa fragmentet maa ikke kunne
 // slippe igennem med noget den afviser.
 const STAGES = ['beta'];
-const LEAK_RE = /(\bSELECT \b|\bINSERT \b|\bGRANT \b|service_role|\.sql\b|scripts\/|\bRLS\b|\.github\/)/i;
+// The training help uses this exact UI instruction, which is not a SQL keyword usage.
+const LEAK_RE = /(\bSELECT (?!the stage in the strip to open it\.)\b|\bINSERT \b|\bGRANT \b|service_role|\.sql\b|scripts\/|\bRLS\b|\.github\/)/i;
 
 // Maskinlinje til merge-koeen (scripts/merge-queue.ps1, Invoke-TrainCloseOut): den nye
 // main-SHA, som koeen skal verificere (main-CI + deploy) foer close-out er faerdig.
@@ -107,8 +108,8 @@ export function validateFragment(name, text) {
     if (!CATEGORIES.includes(c.category)) at(`category skal vaere ${CATEGORIES.join('|')}`);
     if (!AUDIENCES.includes(c.audience)) at(`audience skal vaere ${AUDIENCES.join('|')}`);
     if (c.stage !== undefined && !STAGES.includes(c.stage)) at(`stage (hvis sat) skal vaere ${STAGES.join('|')}`);
-    const langs = ['en', 'da'].filter((lang) => c[lang] !== undefined);
-    if (!langs.some((lang) => typeof c[lang]?.body === 'string' && c[lang].body.trim())) at('mindst eet sprog (en/da) skal have en body');
+    const langs = ['en', 'da', 'fr', 'es', 'nl'].filter((lang) => c[lang] !== undefined);
+    if (!langs.some((lang) => typeof c[lang]?.body === 'string' && c[lang].body.trim())) at('mindst eet sprog skal have en body');
     for (const lang of langs) {
       const t = c[lang];
       if (!t || typeof t !== 'object') { at(`${lang} skal vaere { title, body }`); continue; }

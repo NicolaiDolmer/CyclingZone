@@ -98,6 +98,13 @@ test('validateFragment: filnavn, JSON, felter, sprog, laek og refs', () => {
   assert.deepEqual(validateFragment('8346-x-y.json', fragmentText({ audience: 'internal', en: { title: 't', body: 'scripts/foo.mjs' } })).errors, []);
 });
 
+test('validateFragment: the stage-link instruction is valid copy and SQL is still rejected', () => {
+  const ui = { en: { title: 'Training', body: 'Select the stage in the strip to open it.' } };
+  assert.deepEqual(validateFragment('9248-race-day-training.json', fragmentText(ui)).errors, []);
+  const sql = { fr: { title: 'Training', body: 'SELECT rider_id FROM riders' } };
+  assert.ok(validateFragment('9248-race-day-training.json', fragmentText(sql)).errors.some((error) => error.includes('fr.body')));
+});
+
 test('isPendingFragmentPath: kun json direkte i pending/', () => {
   assert.equal(isPendingFragmentPath(`${PENDING_DIR}/8346-x.json`), true);
   assert.equal(isPendingFragmentPath(`${PENDING_DIR}/.gitkeep`), false);

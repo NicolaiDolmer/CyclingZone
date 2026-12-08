@@ -17,13 +17,19 @@ const condition = Object.fromEntries(squad.map(({ id }) => [id, {
   form: 62, fatigue: 42, risk: 0, injured_until: id === "kenji" ? date : null,
   injury_race_days_left: id === "kenji" ? 2 : null,
 }]));
+const adaRace = { raceId: "race-up-1", name: "Forårsløbet", stageNumber: 1 };
+const erikRace = { raceId: "race-live-1", name: "Byrunden", stageNumber: 3 };
+const racingToday = { ada: { race: adaRace.name }, senior: { race: erikRace.name } };
+const weekRaces = [adaRace, erikRace].map(({ raceId, name, stageNumber }) => ({
+  raceId, name, kind: "stage", stages: [stageNumber], ownRiders: 1,
+}));
 const forecast = {
   available: true, settled: false, tickDate: date, gameDays,
   riders: {
-    ada: { fatigue: 42, band: "ok", raceSlots: [0], raceStages: { 0: { raceId: "race-up-1", stageNumber: 1 } },
+    ada: { fatigue: 42, band: "ok", raceSlots: [0], raceStages: { 0: { raceId: adaRace.raceId, stageNumber: adaRace.stageNumber } },
       dateOverride: { session: "rest", outcome: "race", some: true } },
     kenji: { fatigue: 42, band: "ok", raceSlots: [], injuredSlots: [0, 1] },
-    senior: { fatigue: 42, band: "ok", raceSlots: [2], raceStages: { 2: { raceId: "race-live-1", stageNumber: 3 } } },
+    senior: { fatigue: 42, band: "ok", raceSlots: [2], raceStages: { 2: { raceId: erikRace.raceId, stageNumber: erikRace.stageNumber } } },
     settled: { fatigue: 42, band: "ok", raceSlots: [] },
   },
 };
@@ -45,7 +51,7 @@ for (const r5 of [false, true]) {
       : json(route, squad));
     await page.route("**/api/training/me**", (route) => json(route, {
       enabled: true, betaTester: true, mobileTable: true, teamId: TEST_TEAM.id, plans, condition, todayRuns,
-      progress: {}, capped: {}, trainability: {}, riderWeekPlans: {}, racingToday: {},
+      progress: {}, capped: {}, trainability: {}, riderWeekPlans: {}, racingToday,
     }));
     let allInjured = false;
     await page.route("**/api/training/programs**", (route) => {
@@ -56,7 +62,7 @@ for (const r5 of [false, true]) {
       } : forecast);
       if (path.endsWith("/forecast/week")) return json(route, {
         available: true, tickDate: date, days: [
-          { date, weekday: "sat", available: true, races: [], today: { riders: forecast.riders } },
+          { date, weekday: "sat", available: true, races: weekRaces, today: { riders: forecast.riders } },
           { date: "2026-12-06", weekday: "sun", available: true, races: [] },
         ],
       });
@@ -69,8 +75,11 @@ for (const r5 of [false, true]) {
     const strip = (name: string) => page.getByTestId("training-game-day-strip").filter({ visible: true }).and(page.getByRole("list", { name }));
     await expect(strip("Ingrid Berg")).toBeVisible();
 
-    if (r5) await expect(page.getByTestId("r5-day-override-outcome").filter({ hasText: "Ada Pedersen" }))
-      .toContainText("Løb i nogle felter");
+    if (r5) {
+      await expect(page.getByText("2 kører løb", { exact: true })).toBeVisible();
+      await expect(page.getByTestId("r5-day-override-outcome").filter({ hasText: "Ada Pedersen" }))
+        .toContainText("Løb i nogle felter");
+    }
     const evidence = process.env.CZ_9323_EVIDENCE;
     if (r5 && (evidence === "before" || evidence === "after")) {
       await page.screenshot({ path: evidenceShotPath(`pr-screens/9248/${evidence}-${width}.png`), fullPage: true, animations: "disabled", scale: "css" });

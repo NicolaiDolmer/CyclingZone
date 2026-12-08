@@ -76,18 +76,24 @@ export function weekGameDaysByDate({ dates, stagesByDate, divisionId, basePrior 
  * Et felt i ingen af dem er planens pas. #9204: bundet uden etape (GT-hviledag, en dato uden
  * etape i et udstrakt ungdomsløb) er planens pas, som i motoren.
  */
-// Forrang som dagens forecastSlotActivity: etape > skade > planens pas.
+// Samme forrang som dagens forecastSlotActivity: en kørt udgangsetape består.
+// Ellers viger den planlagte etape for skade, og et frit felt følger planen.
 export function weekDateRiderFields({ gameDays, riderIds, plannedStages, injuredOn = () => false }) {
   const out = {};
-  const days = new Set(gameDays.map(Number));
   for (const id of riderIds) {
-    const stageDays = new Set(plannedStages.filter((row) => row.rider_id === id && days.has(Number(row.game_day))).map((row) => Number(row.game_day)));
+    const stages = new Map();
+    for (const row of plannedStages) {
+      if (row.rider_id !== id) continue;
+      const day = Number(row.game_day);
+      stages.set(day, stages.get(day) === true || row.rodeExitStage === true);
+    }
     const raceSlots = [];
     const restSlots = [];
     for (const day of gameDays) {
       const slot = programSlotForRaceDay(day, gameDays);
-      if (stageDays.has(Number(day))) raceSlots.push(slot);
-      else if (injuredOn(id, Number(day))) restSlots.push(slot);
+      const injured = injuredOn(id, Number(day));
+      if (stages.get(Number(day)) === true || (stages.has(Number(day)) && !injured)) raceSlots.push(slot);
+      else if (injured) restSlots.push(slot);
     }
     out[id] = { raceSlots, restSlots };
   }
@@ -298,22 +304,32 @@ export async function loadTeamWeekForecast({ supabase, team, seasonId, now = new
   const [rotationRules, catalogV3] = rotations.size ? await Promise.all([
     loadTeamFatigueRules(supabase, team.id), catalogV3GateForTeam(supabase, team.id),
   ]) : [null, false];
+  const injuredOnDate = (date, id, gameDay) => isInjuredOnRaceDay({
+    condition: conditionByRider.get(id), seasonId, gameDay, tickDate: date,
+  });
+  const todayGameDays = today.gameDays ?? gameDaysByDate.get(tickDate) ?? [];
+  const stagesByRiderAvailability = dates.map((date) => plannedStages.filter((stage) => {
+    if (stage.rodeExitStage === true || !injuredOnDate(date, stage.rider_id, stage.game_day)) return true;
+    // Dagens prognose bevarer løb med registreret belastning, selv hvis rytteren er skadet nu.
+    return date === tickDate && today.riders?.[stage.rider_id]?.raceSlots
+      ?.some((slot) => Number(todayGameDays[slot]) === Number(stage.game_day));
+  }));
   const days = dates.map((date, i) => {
     const weekday = copenhagenWeekdayKey(date);
-    const dateRaces = weekDateRaces({ stages: stagesByDate.get(date) ?? [], races, plannedStages, raceIdByEntry, entryRows, exits: entryExits, startedRaceIds });
+    const dateRaces = weekDateRaces({ stages: stagesByDate.get(date) ?? [], races, plannedStages: stagesByRiderAvailability[i], raceIdByEntry, entryRows, exits: entryExits, startedRaceIds });
     if (i === 0) {
       return { date, weekday, available: today.available === true, races: dateRaces, today };
     }
     const gameDays = gameDaysByDate.get(date);
     if (!gameDays) return { date, weekday, available: false, races: dateRaces, riders: {} };
     const riderFields = weekDateRiderFields({
-      gameDays, riderIds, plannedStages,
-      injuredOn: (id, gameDay) => isInjuredOnRaceDay({ condition: conditionByRider.get(id), seasonId, gameDay, tickDate: date }),
+      gameDays, riderIds, plannedStages: stagesByRiderAvailability[i],
+      injuredOn: (id, gameDay) => injuredOnDate(date, id, gameDay),
     });
     for (const [id, rotation] of rotations) {
       if (dayOverrides?.get(date)?.has(id)) continue; // #8592
       const previousDays = gameDaysByDate.get(dates[i - 1]) ?? [];
-      const rodeStagePreviousDate = plannedStages.some((stage) => stage.rider_id === id && previousDays.includes(stage.game_day))
+      const rodeStagePreviousDate = stagesByRiderAvailability[i - 1].some((stage) => stage.rider_id === id && previousDays.includes(stage.game_day))
         || (i === 1 && (today.riders?.[id]?.raceSlots?.length ?? 0) > 0);
       riderFields[id] = forecastRotationFields({
         rotation, startIndex: rotationStarts.get(id), gameDays, fields: riderFields[id],

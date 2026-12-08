@@ -35,6 +35,10 @@ test("pickLang vælger aktivt sprog, falder tilbage med flag", () => {
   const fb = pickLang(c, "en");
   assert.equal(fb.body, "Nyt akademi");
   assert.equal(fb.isFallback, true);
+  for (const lang of ["fr", "es", "nl"]) {
+    assert.equal(pickLang(PATCHES[0].changes[0], lang).lang, "en");
+    assert.equal(pickLang(c, lang).lang, "da");
+  }
 });
 
 test("filterChanges fjerner interne + matcher kategori og query", () => {
