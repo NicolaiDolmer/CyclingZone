@@ -58,6 +58,7 @@ try {
           ]);
           const table = page.getByRole("table", { name: labels.title });
           await expect(table).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
           await expect(page.getByRole("table")).toHaveCount(1);
           await expect(page.getByRole("tab").first()).toHaveText(labels.season);
           await expect(page.getByRole("tab", { name: labels.season })).toHaveAttribute("aria-selected", "true");
@@ -128,6 +129,18 @@ try {
               const header = table.getByRole("columnheader", { name: labels[key], exact: true });
               await expect(header).toHaveAttribute("title", labels[key]);
               await expect(header.getByRole("button", { name: labels[key], exact: true })).toHaveText(labels.short[key]);
+              const textDifference = await header.evaluate((cell) => {
+                const table = cell.closest("table")!;
+                const columnIndex = (cell as HTMLTableCellElement).cellIndex;
+                const number = table.tBodies[0].rows[0].cells[columnIndex];
+                const label = cell.querySelector("button > span")!;
+                const range = document.createRange();
+                range.selectNodeContents(label);
+                const labelRight = range.getBoundingClientRect().right;
+                range.selectNodeContents(number);
+                return labelRight - range.getBoundingClientRect().right;
+              });
+              assert.ok(Math.abs(textDifference) <= 1, `${key} label and number right edges differ by ${textDifference}px`);
             }
           }
           const file = `${out}/${language}-${width}x${viewport.height}-${colorScheme}`;

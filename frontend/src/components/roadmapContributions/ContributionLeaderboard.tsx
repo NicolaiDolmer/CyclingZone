@@ -132,7 +132,7 @@ function PeriodList({
   const sortClass = "p-0 text-2xs font-medium [&_button]:min-h-11 [&_button]:py-2 [&_button]:[overflow-wrap:normal] [&_button]:[word-break:normal]";
 
   return (
-    <div className={WRAP}>
+    <div className={`${WRAP} ${compact ? "max-[375px]:-mx-2" : ""}`}>
       {mobile && <div className="border-b border-cz-border px-2 pt-2 [&_button]:min-h-11">
         <FullTableToggle fullTable={fullTable} onToggle={onToggleFullTable} />
       </div>}
@@ -158,7 +158,7 @@ function PeriodList({
                   title={shortened ? header : undefined}
                   className={`${sortClass} ${key === "handle"
                     ? `${compact ? "w-[46%]" : "w-[30%]"} border-e border-cz-border [&_button]:text-start [&_button]:px-2 sm:[&_button]:px-4 ${scrollable ? "sticky left-0 z-table-corner bg-cz-card" : ""}`
-                    : `[&_button]:text-end ${compact ? "[&_button]:min-w-11 [&_button]:pe-2 [@media(max-width:375px)]:[&_button]:pe-0" : "[&_button]:px-1 sm:[&_button]:px-4"} ${metricCell(key)}`}`}
+                    : `[&_button]:text-end ${compact ? "[&_button]:min-w-11 [&_button]:pe-2 max-[375px]:font-data max-[375px]:tracking-tight" : "[&_button]:px-1 sm:[&_button]:px-4"} ${metricCell(key)}`}`}
                 >
                   {shortened ? <span className="block">{t(`contributions.short.${key}`)}</span> : header}
                 </SortableTh>;
