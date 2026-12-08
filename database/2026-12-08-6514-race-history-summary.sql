@@ -1,14 +1,15 @@
--- #6514 trin 2: én målrettet læsning til løbssiden (palmarès-matrix,
--- vindere pr. sæson, mest succesfulde). Erstatter klientens hentning af
--- alle race_results for løbet (Giro della Penisola: 86.903 rækker, ~40 MB,
--- mean 966 ms) med ét svar på ~10-20 KB. Prototype målt på prod
--- (EXPLAIN ANALYZE 8/12) med eksisterende indekser
--- idx_race_results_race_id_rank_id + idx_race_results_rank_dupe_check.
+-- #6514 trin 2: én målrettet læsning til løbssiden (rekordlinje,
+-- palmarès-matrix, vindere pr. sæson, mest succesfulde). Erstatter
+-- klientens hentning af alle race_results for løbet (Giro della Penisola:
+-- 86.903 rækker, ~40 MB, mean 966 ms) med ét svar på ~10 KB. Kroppen er
+-- målt read-only på prod 8/12 med eksisterende indekser.
 --
 -- Kanoniske tal (GAME_INVARIANTS):
 --   * kun kørte udgaver (races.status = 'completed')
---   * vinder/podie = gc rank 1-3 efter sidste gc-etape (ikke dagens fører)
---   * etape-top-3 tæller kun result_type 'stage'
+--   * 'gc', 'points', 'mountain', 'young' er altid den ENDELIGE stilling
+--     (dagens stilling hedder 'leader', 'points_day', ...), så podie og
+--     trøjer læses direkte uden etapefilter
+--   * etapesejre/etape-top-3 tæller kun result_type 'stage' i etapeløb
 -- SECURITY INVOKER: læseren ser kun, hvad RLS allerede tillader.
 BEGIN;
 
@@ -22,7 +23,7 @@ LANGUAGE sql STABLE SECURITY INVOKER
 SET search_path = pg_catalog
 AS $$
   WITH ed AS (
-    SELECT r.id, s.number AS season
+    SELECT r.id, r.race_type, s.number AS season
     FROM public.races AS r
     JOIN public.seasons AS s ON s.id = r.season_id
     WHERE r.name ILIKE p_name
@@ -30,44 +31,42 @@ AS $$
       AND (p_pool IS NULL OR r.league_division_id = p_pool)
       AND r.status = 'completed'
   ), fin AS (
-    SELECT rr.race_id, max(rr.stage_number) AS st
-    FROM public.race_results AS rr
-    JOIN ed ON ed.id = rr.race_id
-    WHERE rr.result_type = 'gc' AND rr.rank = 1
-    GROUP BY rr.race_id
-  ), podium AS (
-    SELECT ed.season, rr.race_id, rr.rank, rr.rider_id,
+    -- Endelig stilling: podie (gc 1-3) og trøjevindere (rang 1).
+    SELECT ed.season, rr.race_id, rr.result_type, rr.rank, rr.rider_id,
            coalesce(ri.firstname || ' ' || ri.lastname, rr.rider_name) AS name,
            ri.nationality_code AS nat, rr.team_id, rr.team_name
     FROM public.race_results AS rr
-    JOIN fin ON fin.race_id = rr.race_id AND rr.stage_number = fin.st
     JOIN ed ON ed.id = rr.race_id
     LEFT JOIN public.riders AS ri ON ri.id = rr.rider_id
-    WHERE rr.result_type = 'gc' AND rr.rank <= 3
+    WHERE (rr.result_type = 'gc' AND rr.rank <= 3)
+       OR (rr.result_type IN ('points', 'mountain', 'young') AND rr.rank = 1)
   ), st AS (
     SELECT ed.season, rr.rider_id, rr.rank,
            coalesce(ri.firstname || ' ' || ri.lastname, rr.rider_name) AS name,
            ri.nationality_code AS nat
     FROM public.race_results AS rr
-    JOIN ed ON ed.id = rr.race_id
+    JOIN ed ON ed.id = rr.race_id AND ed.race_type = 'stage_race'
     LEFT JOIN public.riders AS ri ON ri.id = rr.rider_id
     WHERE rr.result_type = 'stage' AND rr.rank <= 3
   ), per AS (
     SELECT coalesce(rider_id::text, 'n:' || name) AS k, season, max(name) AS name, max(nat) AS nat,
-           min(rank) AS gc_rank, 0::bigint AS sw, 0::bigint AS st3
-    FROM podium GROUP BY 1, 2
+           min(rank) FILTER (WHERE result_type = 'gc') AS gc_rank,
+           count(*) FILTER (WHERE result_type <> 'gc') AS jerseys,
+           0::bigint AS sw, 0::bigint AS st3
+    FROM fin GROUP BY 1, 2
     UNION ALL
     SELECT coalesce(rider_id::text, 'n:' || name), season, max(name), max(nat),
-           NULL, count(*) FILTER (WHERE rank = 1), count(*)
+           NULL, 0, count(*) FILTER (WHERE rank = 1), count(*)
     FROM st GROUP BY 1, 2
   ), agg AS (
-    SELECT k, season, max(name) AS name, max(nat) AS nat,
-           min(gc_rank) AS gc_rank, sum(sw) AS sw, sum(st3) AS st3
+    SELECT k, season, max(name) AS name, max(nat) AS nat, min(gc_rank) AS gc_rank,
+           sum(jerseys) AS jerseys, sum(sw) AS sw, sum(st3) AS st3
     FROM per GROUP BY k, season
   ), palm AS (
     SELECT a.k, max(a.name) AS name, max(a.nat) AS nat,
            count(*) FILTER (WHERE a.gc_rank = 1) AS wins,
            count(*) FILTER (WHERE a.gc_rank <= 3) AS podiums,
+           sum(a.jerseys) AS jerseys,
            sum(a.sw) AS stage_wins,
            sum(a.st3) AS stage_top3,
            jsonb_agg(jsonb_build_object('season', a.season, 'gc', a.gc_rank, 'stageWins', a.sw)
@@ -75,7 +74,7 @@ AS $$
     FROM agg AS a GROUP BY a.k
   ), pts AS (
     -- Point i alt (alle resultattyper), som den gamle side viste. Kun
-    -- raekker med point (~2.100 af ~87.000 for Giro della Penisola).
+    -- rækker med point (~2.100 af ~87.000 for Giro della Penisola).
     SELECT coalesce(rr.rider_id::text, 'n:' || coalesce(ri.firstname || ' ' || ri.lastname, rr.rider_name)) AS k,
            max(coalesce(ri.firstname || ' ' || ri.lastname, rr.rider_name)) AS name,
            max(ri.nationality_code) AS nat,
@@ -91,24 +90,33 @@ AS $$
            coalesce(pa.nat, pt.nat) AS nat,
            coalesce(pa.wins, 0) AS wins,
            coalesce(pa.podiums, 0) AS podiums,
+           coalesce(pa.jerseys, 0) AS jerseys,
            coalesce(pa.stage_wins, 0) AS stage_wins,
            coalesce(pa.stage_top3, 0) AS stage_top3,
            coalesce(pt.points, 0) AS points,
            coalesce(pa.seasons, '[]'::jsonb) AS seasons
     FROM palm AS pa
     FULL JOIN pts AS pt ON pt.k = pa.k
+  ), rider_json AS (
+    SELECT r.*, jsonb_build_object(
+        'key', r.k, 'name', r.name, 'nat', r.nat, 'wins', r.wins, 'podiums', r.podiums,
+        'jerseys', r.jerseys, 'stageWins', r.stage_wins, 'stageTop3', r.stage_top3,
+        'points', r.points, 'seasons', r.seasons) AS j
+    FROM riders AS r
   )
   SELECT jsonb_build_object(
     'editions', coalesce((SELECT jsonb_agg(jsonb_build_object('season', e.season, 'raceId', e.id) ORDER BY e.season DESC) FROM ed AS e), '[]'::jsonb),
-    'podiums', coalesce((SELECT jsonb_agg(jsonb_build_object(
-        'season', p.season, 'raceId', p.race_id, 'rank', p.rank, 'riderId', p.rider_id,
-        'name', p.name, 'nat', p.nat, 'teamId', p.team_id, 'team', p.team_name)
-        ORDER BY p.season DESC, p.rank) FROM podium AS p), '[]'::jsonb),
-    'riders', coalesce((SELECT jsonb_agg(jsonb_build_object(
-        'key', x.k, 'name', x.name, 'nat', x.nat, 'wins', x.wins, 'podiums', x.podiums, 'stageWins', x.stage_wins,
-        'stageTop3', x.stage_top3, 'points', x.points, 'seasons', x.seasons)
-        ORDER BY x.wins DESC, x.stage_wins DESC, x.podiums DESC, x.stage_top3 DESC, x.points DESC)
-      FROM (SELECT * FROM riders ORDER BY wins DESC, stage_wins DESC, podiums DESC, stage_top3 DESC, points DESC LIMIT 25) AS x), '[]'::jsonb)
+    'finals', coalesce((SELECT jsonb_agg(jsonb_build_object(
+        'season', f.season, 'raceId', f.race_id, 'type', f.result_type, 'rank', f.rank,
+        'riderId', f.rider_id, 'name', f.name, 'nat', f.nat, 'teamId', f.team_id, 'team', f.team_name)
+        ORDER BY f.season DESC, f.result_type, f.rank) FROM fin AS f), '[]'::jsonb),
+    -- Mest succesfulde: top 25 efter sejre, etapesejre, podier, etape-top-3, point.
+    'riders', coalesce((SELECT jsonb_agg(x.j ORDER BY x.wins DESC, x.stage_wins DESC, x.podiums DESC, x.stage_top3 DESC, x.points DESC)
+      FROM (SELECT * FROM rider_json ORDER BY wins DESC, stage_wins DESC, podiums DESC, stage_top3 DESC, points DESC LIMIT 25) AS x), '[]'::jsonb),
+    -- Rekord for flest etapesejre, uafhængigt af top 25 (alle med flest).
+    'stageWinRecord', coalesce((SELECT jsonb_agg(x.j ORDER BY x.name)
+      FROM rider_json AS x
+      WHERE x.stage_wins > 0 AND x.stage_wins = (SELECT max(stage_wins) FROM riders)), '[]'::jsonb)
   );
 $$;
 
