@@ -26,6 +26,7 @@
 
 import { allocateStarterSquadForTeam } from "./starterSquadAllocator.js";
 import { fetchAllRows } from "./supabasePagination.js";
+import { withSmartSignupBootstrap } from "./smartSignupPlacement.js";
 
 // Lad et in-flight signup fuldføre sin synkrone allokering selv, før sweep'en rører
 // holdet — undgår dobbelt-arbejde og en unødig race mod den normale sti.
@@ -49,7 +50,7 @@ export async function runStarterSquadHealSweep({
   const candidates = await fetchAllRows(() =>
     supabase
       .from("teams")
-      .select("id, created_at")
+      .select("*")
       .eq("is_ai", false)
       .is("starter_squad_allocated_at", null)
       .lt("created_at", cutoffIso)
@@ -61,7 +62,10 @@ export async function runStarterSquadHealSweep({
 
   for (const team of candidates) {
     try {
-      const res = await allocate(supabase, team.id);
+      const run = () => allocate(supabase, team.id);
+      const res = team.smart_signup_bootstrap_pending
+        ? (await withSmartSignupBootstrap({ supabase, teamId: team.id, run, complete: false })).result
+        : await run();
       // skipped (markør nået i mellemtiden) tæller ikke som heal.
       if (res?.assigned > 0 || res?.recovered) healed += 1;
     } catch (err) {

@@ -14,6 +14,7 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
     let offset = 0;
     let cardinality;
     let countOnly = false;
+    let returning = false;
     const param = (value) => {
       params.push(value);
       return "$" + params.length;
@@ -45,11 +46,13 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
     const query = {
       select(value = "*", options = {}) {
         columns = value;
+        returning = true;
         countOnly = options.head === true && options.count === "exact";
         return this;
       },
       eq(key, value) { return filter(key, " = ", value); },
       gt(key, value) { return filter(key, " > ", value); },
+      lt(key, value) { return filter(key, " < ", value); },
       neq(key, value) { return filter(key, " <> ", value); },
       ilike(key, value) { return filter(key, " ILIKE ", value); },
       gte(key, value) { return filter(key, " >= ", value); },
@@ -81,9 +84,12 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
           let sql;
           switch (operation) {
             case "insert": {
-              const fields = Object.keys(payload);
+              const records = Array.isArray(payload) ? payload : [payload];
+              const fields = Object.keys(records[0]);
+              const values = records.map((row) => "(" + fields.map((key) =>
+                param(Array.isArray(row[key]) ? JSON.stringify(row[key]) : row[key] ?? null)).join(", ") + ")");
               sql = "INSERT INTO " + tableSql + " (" + fields.map(identifier).join(", ")
-                + ") VALUES (" + fields.map((key) => param(Array.isArray(payload[key]) ? JSON.stringify(payload[key]) : payload[key])).join(", ") + ")";
+                + ") VALUES " + values.join(", ") + (returning ? " RETURNING " + projection() : "");
               break;
             }
             case "update":

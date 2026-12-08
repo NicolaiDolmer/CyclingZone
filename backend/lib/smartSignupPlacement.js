@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import { prepareExtraPoolAiTeams } from "./aiTeamGenerator.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
@@ -83,4 +83,39 @@ export async function createSmartSignupTeam({
     }
   }
   throw new Error("Could not commit an overflow pool against the current calendar");
+}
+
+/**
+ * A committed smart signup can be resumed by its next profile request. Only
+ * the holder of the database claim runs its bootstrap or the starter heal.
+ */
+export async function withSmartSignupBootstrap({ supabase, teamId, run, complete }) {
+  const token = randomUUID();
+  const transition = (action) => withSupabaseRetry(async () => {
+    const { data, error } = await supabase.rpc("smart_signup_bootstrap", {
+      p_team_id: teamId, p_token: token, p_action: action,
+    });
+    if (error) throw error;
+    return data;
+  });
+  try {
+    const state = await transition("claim");
+    if (state === "busy" || state === "complete") return { state };
+    if (state !== "acquired") throw new Error("Invalid smart signup bootstrap claim result");
+
+    const result = await run();
+    if (complete) {
+      if (await transition("complete") !== "complete") throw new Error("Smart signup bootstrap claim was lost");
+      return { state: "complete", result, ran: true };
+    }
+    await transition("release");
+    return { state: "released", result, ran: true };
+  } catch (error) {
+    try {
+      await transition("release");
+    } catch (releaseError) {
+      captureException(releaseError, { tags: { component: "smart-signup-bootstrap-release" } });
+    }
+    throw error;
+  }
 }

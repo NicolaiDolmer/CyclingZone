@@ -12,6 +12,7 @@ const POOL_B = 12;
 const POOL_SIZE = 24;
 const MIGRATION = "2026-12-08-9307-smart-signup-placement.sql";
 const existingMigrations = [
+  "2026-05-26-backend-message-codes.sql",
   "2026-06-11-teams-unique-user-and-name.sql",
   "2026-09-09-4753-ai-pool-retirement.sql",
   "2026-09-25-4592-d4-retire-pools.sql",
@@ -72,8 +73,18 @@ before(async () => {
       plan_start_sponsor_income bigint, seasons_completed integer, cumulative_stage_wins integer,
       cumulative_gc_wins integer, UNIQUE (team_id, plan_type)
     );
-    CREATE TABLE sponsor_contracts (id uuid PRIMARY KEY, team_id uuid REFERENCES teams ON DELETE CASCADE,
-      status text);
+    CREATE TABLE sponsor_contracts (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), team_id uuid REFERENCES teams ON DELETE CASCADE,
+      status text, sponsor_name text, guaranteed_base bigint, per_race_day_rate bigint,
+      length_seasons integer, start_season integer, expires_after_season integer, variant text,
+      guaranteed_fraction numeric, race_day_share numeric, bonus_clauses jsonb, signed_division integer
+    );
+    CREATE TABLE finance_transactions (
+      team_id uuid REFERENCES teams ON DELETE CASCADE, type text, amount bigint, description text,
+      season_id uuid, race_id uuid, related_loan_id uuid, actor_type text, actor_id uuid,
+      source_path text, reason_code text, before_balance bigint, after_balance bigint,
+      related_entity_type text, related_entity_id uuid, idempotency_key text UNIQUE
+    );
     CREATE TABLE season_end_claims (season_id uuid PRIMARY KEY REFERENCES seasons);
     CREATE TABLE private_config (key text PRIMARY KEY, value jsonb NOT NULL);
     CREATE TABLE ops_alert_state (alert_key text PRIMARY KEY, signature text NOT NULL,
@@ -107,7 +118,7 @@ before(async () => {
       height_cm numeric, weight_kg numeric, source text, version integer, updated_at timestamptz, aero numeric);
     CREATE TABLE rider_derived_abilities (rider_id uuid PRIMARY KEY REFERENCES riders, formula_version integer, climbing integer,
       time_trial integer, sprint integer, punch integer, endurance integer, cobblestone integer, acceleration integer,
-      recovery integer, tactics integer, positioning integer, generated_at timestamptz, prolog integer, flat integer,
+      recovery integer, tactics integer, positioning integer, aggression integer, generated_at timestamptz, prolog integer, flat integer,
       tempo integer, durability integer, descending integer, hidden_potential jsonb, ability_caps jsonb,
       ability_progress jsonb, teamwork integer, leadership integer);
   `);
@@ -283,6 +294,10 @@ test("a name conflict rolls back the replacement and its watchlist side effects"
   assert.equal(rows[0].retired, 0);
 });
 
+function bootstrapQuery({ p_team_id, p_token, p_action }) {
+  return ["SELECT public.smart_signup_bootstrap($1, $2, $3) AS result", [p_team_id, p_token, p_action]];
+}
+
 async function requestOverflow(client, name, userId = randomUUID(), overflow = null) {
   const { rows } = await client.query(
     "SELECT public.smart_signup($1, $2, $3, $4, $5, $6, $7, $8) AS result",
@@ -345,6 +360,7 @@ test("team profile creates and reuses an overflow pool through the real JS prepa
   const supabase = createPgFixtureClient(db, {
     errors,
     rpcQueries: {
+      smart_signup_bootstrap: bootstrapQuery,
       smart_signup: ({ p_user_id, p_name, p_manager_name, p_division, p_balance, p_sponsor_income, p_now, p_overflow }) => {
         rpcResults.push(p_overflow === null ? "placement" : "prepared overflow");
         return ["SELECT public.smart_signup($1, $2, $3, $4, $5, $6, $7, $8) AS result",
@@ -399,6 +415,95 @@ test("team profile creates and reuses an overflow pool through the real JS prepa
   assert.equal(retry.team.id, result.team.id);
   assert.deepEqual(starterAllocations, [result.team.id]);
   assert.deepEqual(rpcResults, ["placement", "prepared overflow"]);
+});
+
+test("a lost smart signup response after commit resumes bootstrap on the same team", { skip: baseline }, async () => {
+  process.env.SUPABASE_URL ??= "https://example.supabase.co";
+  process.env.SUPABASE_SERVICE_KEY ??= "test-service-key";
+  const { upsertOwnTeamProfile } = await import("./teamProfileEngine.js");
+  const { allocateStarterSquadForTeam, STARTER_SQUAD } = await import("./starterSquadAllocator.js");
+  const { ensureMidSeasonSponsor } = await import("./midSeasonSponsor.js");
+  await db.query("INSERT INTO seasons(id, number, status, race_days_total, race_days_completed) VALUES (gen_random_uuid(), 6, 'active', 20, 10)");
+  await seedPool(POOL_A, 0, POOL_SIZE - 1);
+  const receipts = [];
+  const userId = randomUUID();
+  const supabase = createPgFixtureClient(db, {
+    rpcQueries: {
+      smart_signup_bootstrap: bootstrapQuery,
+      increment_balance_with_audit: ({ p_team_id, p_delta, p_finance_payload }) => [
+        "SELECT public.increment_balance_with_audit($1, $2, $3) AS result",
+        [p_team_id, p_delta, p_finance_payload],
+      ],
+    },
+  });
+  const sqlRpc = supabase.rpc;
+  supabase.rpc = async (name, args) => {
+    if (name !== "smart_signup") return sqlRpc(name, args);
+    const result = await requestOverflow(db, args.p_name, args.p_user_id, args.p_overflow);
+    receipts.push(result);
+    if (receipts.length === 1) {
+      const { rows } = await db.query("SELECT id FROM teams WHERE user_id = $1", [userId]);
+      assert.deepEqual(rows, [{ id: result.team.id }], "placement transaction already committed");
+      return { data: null, error: { message: "socket hang up" } };
+    }
+    return { data: result, error: null };
+  };
+  let failDeriveOnce = true;
+  const profile = {
+    supabase, userId, name: "Retry Manager Team", managerName: "Manager", signupNow: new Date(NOW),
+    smartSignupEnabled: async () => true,
+    allocateStarterSquad: async (client, teamId) => {
+      // A second request reaches PostgreSQL while the first worker holds the claim.
+      await assert.rejects(upsertOwnTeamProfile({ ...profile, signupNow: new Date('2026-12-09T12:00:00Z') }), { statusCode: 503 });
+      return allocateStarterSquadForTeam(client, teamId, {
+        now: () => new Date(NOW),
+        // Synthetic valuation. The normal allocator inserts and marks the roster.
+        derive: async (_client, riderIds) => {
+          if (failDeriveOnce) {
+            failDeriveOnce = false;
+            throw new Error("fixture valuation stopped after roster insert");
+          }
+          await db.query("UPDATE riders SET current_production_value = 1000 WHERE id = ANY($1::uuid[])", [riderIds]);
+        },
+      });
+    },
+    ensureSignupSponsor: (args) => ensureMidSeasonSponsor({
+      ...args,
+      getOffersFn: async () => [{
+        variant: "safe", sponsorName: "Fixture", guaranteedBase: 100, guaranteedFraction: 0.5,
+        raceDayShare: 0.2, lengthSeasons: 1, clauses: [],
+      }],
+      loadSeasonStageCountsFn: async () => null,
+    }),
+    academyEnabled: async () => false,
+    ensureFormationMandate: async () => {},
+    assignYouthGroups: async () => {},
+  };
+
+  await assert.rejects(upsertOwnTeamProfile(profile), /fixture valuation stopped/);
+  assert.deepEqual(receipts.map(({ created }) => created), [true, false]);
+  const { rows: [existingTeam] } = await db.query("SELECT * FROM teams WHERE user_id = $1", [userId]);
+  assert.equal(existingTeam.smart_signup_bootstrap_pending, true);
+  assert.equal(existingTeam.smart_signup_bootstrap_token, null, "failed bootstrap released the claim");
+  const { rows: before } = await db.query("SELECT id FROM riders WHERE team_id = $1 ORDER BY id", [existingTeam.id]);
+  assert.equal(before.length, STARTER_SQUAD.TOTAL_SIZE);
+  const result = await upsertOwnTeamProfile({ ...profile, existingTeam, smartSignupEnabled: async () => false });
+  assert.equal(result.created, true);
+  assert.equal(result.team.id, receipts[0].team.id);
+  const snapshot = () => db.query(`
+    SELECT t.id, t.starter_squad_allocated_at IS NOT NULL AS started,
+      t.smart_signup_bootstrap_pending AS pending, count(r.id)::int AS riders,
+      count(r.salary)::int AS contracted,
+      (SELECT count(*)::int FROM sponsor_contracts c WHERE c.team_id = t.id) AS sponsors,
+      (SELECT count(*)::int FROM finance_transactions f WHERE f.team_id = t.id) AS credits
+    FROM teams t LEFT JOIN riders r ON r.team_id = t.id WHERE t.user_id = $1 GROUP BY t.id
+  `, [userId]);
+  const expected = [{ id: result.team.id, started: true, pending: false,
+    riders: STARTER_SQUAD.TOTAL_SIZE, contracted: STARTER_SQUAD.TOTAL_SIZE, sponsors: 1, credits: 1 }];
+  assert.deepEqual((await snapshot()).rows, expected);
+  assert.equal((await upsertOwnTeamProfile({ ...profile, existingTeam: result.team })).created, false);
+  assert.deepEqual((await snapshot()).rows, expected);
+  assert.deepEqual((await db.query("SELECT id FROM riders WHERE team_id = $1 ORDER BY id", [existingTeam.id])).rows, before);
 });
 
 test("P2: callers share one extra pool when no ordinary AI can leave", { skip: baseline }, async () => {

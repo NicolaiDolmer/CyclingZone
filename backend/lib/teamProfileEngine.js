@@ -21,7 +21,7 @@ import {
   SPONSOR_INCOME_BASE,
 } from "./economyConstants.js";
 import { likeEscape } from "./likeEscape.js";
-import { createSmartSignupTeam } from "./smartSignupPlacement.js";
+import { createSmartSignupTeam, withSmartSignupBootstrap } from "./smartSignupPlacement.js";
 import { isSmartSignupPlacementEnabled } from "./smartSignupPlacementFlag.js";
 
 const DEFAULT_TEAM_VALUES = {
@@ -565,6 +565,7 @@ export async function upsertOwnTeamProfile({
   // #1560: DI så testen kan verificere at allokeringen kaldes (created===true) vs.
   // ikke (created===false) uden at skulle mocke hele riders/derive-kæden.
   allocateStarterSquad = allocateStarterSquadForTeam,
+  ensureSignupSponsor = ensureMidSeasonSponsor,
   // Forever-relaunch (spejler #1560): et NYT hold skal også have ét akademi-kuld.
   // DI så testen kan verificere koblingen + den globale flag-gate uden at mocke
   // hele riders/derive-kæden eller app_config.
@@ -671,9 +672,7 @@ export async function upsertOwnTeamProfile({
   // #1560: et NYT hold skal have en spilbar start-trup (8 ryttere fra den svage
   // #1487-pulje) FØR signup-responsen — ellers er holdet en tom-trup-blindgyde
   // (kan ikke stille op til løb, onboarding-trin 2 kan aldrig fuldføres).
-  // Only the request that created the team can run the starter bootstrap.
-  // Its marker supports recovery after a failure, but does not serialize inserts.
-  if (created) {
+  const finishNewTeam = async () => {
     try {
       await allocateStarterSquad(supabase, team.id);
     } catch (allocError) {
@@ -751,7 +750,7 @@ export async function upsertOwnTeamProfile({
     // ovenfor: et hold uden sponsor er fattigt, men spilbart, og kan repareres bagefter.
     // En blokeret signup kan ikke. Fejlen logges + sendes til Sentry, så den ikke er tavs.
     try {
-      await ensureMidSeasonSponsor({ supabase, team });
+      await ensureSignupSponsor({ supabase, team });
     } catch (sponsorError) {
       console.error(
         `[teamProfileEngine] #3730 forholdsmæssig sponsor FEJLEDE for nyt hold ${team.id} (ikke-fatal, signup fortsætter):`,
@@ -802,7 +801,7 @@ export async function upsertOwnTeamProfile({
     // er desuden idempotent (reconcileAiTeamsForPool top-up'er/trimmer mod target hver
     // gang), så en næste reconcile/relaunch retter en sprunget kørsel. Springes når
     // holdet ikke landede i en pulje (league_division_id=null, pre-migration / mock).
-    if (!smartSignup && team.league_division_id != null) {
+    if (!smartSignup && !team.smart_signup_bootstrap_pending && team.league_division_id != null) {
       try {
         await reconcileAiTeams({ supabase, poolId: team.league_division_id });
       } catch (reconcileError) {
@@ -859,6 +858,18 @@ export async function upsertOwnTeamProfile({
         { tags: { component: "team-create-youth-groups" }, extra: { teamId: team.id } },
       );
     }
+  };
+
+  if (team.smart_signup_bootstrap_pending) {
+    const { state, ran } = await withSmartSignupBootstrap({
+      supabase, teamId: team.id, run: finishNewTeam, complete: true,
+    });
+    if (state === "busy") throw createHttpError(503, "Kunne ikke gemme holdprofil");
+    // Only the request that completed provisioning runs the route's creation hooks.
+    created = ran === true;
+    team = { ...team, smart_signup_bootstrap_pending: false };
+  } else if (created) {
+    await finishNewTeam();
   }
 
   return {

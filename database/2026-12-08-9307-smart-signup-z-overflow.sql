@@ -2,6 +2,50 @@ BEGIN;
 SET lock_timeout = '3s';
 -- Season-scoped overflow rows remain referencable after their retirement.
 ALTER TABLE public.league_divisions ADD COLUMN IF NOT EXISTS overflow_season_id uuid REFERENCES public.seasons(id) ON DELETE SET NULL;
+ALTER TABLE public.teams
+  ADD COLUMN IF NOT EXISTS smart_signup_bootstrap_pending boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS smart_signup_bootstrap_token uuid;
+
+-- Initial creation and the durable pending marker commit together. Hold a
+-- token across the JS bootstrap. The roster and academy writes span multiple
+-- requests and do not accept a fencing token, so elapsed time alone cannot
+-- authorize a second worker. Retrying a failed step releases the token.
+CREATE OR REPLACE FUNCTION public.smart_signup_bootstrap(
+  p_team_id uuid, p_token uuid, p_action text
+)
+RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+BEGIN
+  IF p_token IS NULL THEN
+    RAISE EXCEPTION 'Smart signup bootstrap requires a token';
+  END IF;
+
+  IF p_action = 'claim' THEN
+    UPDATE public.teams
+    SET smart_signup_bootstrap_token = p_token
+    WHERE id = p_team_id AND smart_signup_bootstrap_pending
+      AND (smart_signup_bootstrap_token IS NULL OR smart_signup_bootstrap_token = p_token);
+    IF FOUND THEN RETURN 'acquired'; END IF;
+  ELSIF p_action IN ('complete', 'release') THEN
+    UPDATE public.teams
+    SET smart_signup_bootstrap_pending = (p_action = 'release'),
+        smart_signup_bootstrap_token = NULL
+    WHERE id = p_team_id AND smart_signup_bootstrap_pending
+      AND smart_signup_bootstrap_token = p_token;
+    IF FOUND THEN RETURN p_action; END IF;
+  ELSE
+    RAISE EXCEPTION 'Unknown smart signup bootstrap action';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.teams WHERE id = p_team_id AND smart_signup_bootstrap_pending)
+    THEN RETURN 'busy';
+  END IF;
+  RETURN 'complete';
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.smart_signup_bootstrap(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.smart_signup_bootstrap(uuid, uuid, text) TO service_role;
+
 
 CREATE OR REPLACE FUNCTION cyclingzone_internal.insert_extra_pool_rider(
   p_team_id uuid, p_birth jsonb
@@ -161,7 +205,10 @@ DECLARE
 BEGIN
   v_result := public.smart_place_signup(p_user_id, p_name, p_manager_name, p_division, p_balance, p_sponsor_income, p_now);
   IF v_result->>'status' = 'placed' AND (v_result->>'created')::boolean THEN
-    RETURN v_result || jsonb_build_object('low_capacity_alert', cyclingzone_internal.signup_capacity_crossed(p_division, p_now));
+    UPDATE public.teams SET smart_signup_bootstrap_pending = true
+    WHERE id = (v_result#>>'{team,id}')::uuid RETURNING * INTO v_team;
+    RETURN v_result || jsonb_build_object('team', to_jsonb(v_team),
+      'low_capacity_alert', cyclingzone_internal.signup_capacity_crossed(p_division, p_now));
   END IF;
   IF v_result->>'status' = 'needs_overflow' THEN
     v_result := v_result || jsonb_build_object('ordinary_pool_ids', (
@@ -241,8 +288,9 @@ BEGIN
       JOIN public.races r ON r.id = s.race_id WHERE r.league_division_id = v_pool_id) <> v_remaining THEN
     RAISE EXCEPTION 'Extra-pool calendar changed the remaining race days';
   END IF;
-  INSERT INTO public.teams (user_id, name, manager_name, division, league_division_id, balance, sponsor_income, is_ai)
-  VALUES (p_user_id, p_name, p_manager_name, p_division, v_pool_id, p_balance, p_sponsor_income, false)
+  INSERT INTO public.teams (user_id, name, manager_name, division, league_division_id, balance,
+    sponsor_income, is_ai, smart_signup_bootstrap_pending)
+  VALUES (p_user_id, p_name, p_manager_name, p_division, v_pool_id, p_balance, p_sponsor_income, false, true)
   RETURNING * INTO v_team;
   RETURN jsonb_build_object('status', 'placed', 'created', true, 'team', to_jsonb(v_team), 'overflow_created', true, 'low_capacity_alert', cyclingzone_internal.signup_capacity_crossed(p_division, p_now));
 END;
