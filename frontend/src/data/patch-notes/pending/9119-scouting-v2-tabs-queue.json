@@ -21,7 +21,7 @@
       "audience": "player",
       "rollout": "live",
       "topic": "Scouting",
-      "area": "gameplay",
+      "area": "academy",
       "en": {
         "title": "Queue jobs when all your scouts are busy",
         "body": "When every scout is busy, Start mission becomes Add to queue. The job starts by itself as soon as a scout is free, and you pay when it starts, not when you queue it. The queue holds 5 jobs, 25 with Pro. You can remove a job from the queue at any time."
