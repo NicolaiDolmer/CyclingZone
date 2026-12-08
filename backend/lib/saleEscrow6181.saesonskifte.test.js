@@ -11,6 +11,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
+import { assertStoredSeasonTrainingCalendar } from "./seasonActivationCalendar9302.js";
 import { saleEscrowTransitionGuard, SALE_ESCROW_FORCE_BLOCKED_ERROR } from "./saleEscrowView6181.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -124,13 +126,13 @@ class FixedDate extends Date { constructor(...args) { super(...(args.length ? ar
 /** Manuel saesonstart: stopper ved spaerren, eller naar foerste skrivning (ensureSeasonStandings). */
 async function runManualStart(dbOpts) {
   const supabase = seasonDb({ status: "upcoming", ...dbOpts });
-  const handler = routeHandler("/admin/seasons/:id/start", ["supabase", "Date", "ensureSeasonStandings", "captureApiRouteError", "saleEscrowTransitionGuard", "SALE_ESCROW_FORCE_BLOCKED_ERROR"]);
+  const handler = routeHandler("/admin/seasons/:id/start", ["supabase", "Date", "ensureSeasonStandings", "captureApiRouteError", "saleEscrowTransitionGuard", "SALE_ESCROW_FORCE_BLOCKED_ERROR", "SUNDAY_TRANSITION_FROM_SEASON", "assertStoredSeasonTrainingCalendar"]);
   let wrote = false;
   const out = captureRes();
   await handler({ params: { id: "s5" } }, out.res, supabase, FixedDate,
     async () => { wrote = true; throw REACHED_FIRST_WRITE; },
     (e) => { if (e !== REACHED_FIRST_WRITE) throw e; },
-    saleEscrowTransitionGuard, SALE_ESCROW_FORCE_BLOCKED_ERROR);
+    saleEscrowTransitionGuard, SALE_ESCROW_FORCE_BLOCKED_ERROR, SUNDAY_TRANSITION_FROM_SEASON, assertStoredSeasonTrainingCalendar);
   return { ...out, wrote, reads: supabase.reads };
 }
 
