@@ -114,7 +114,7 @@ test.beforeEach(async ({ page }) => {
 const rowFor = (page, name) => page.getByTestId("r5-row").filter({ hasText: name });
 async function openCard(page, name) {
   await rowFor(page, name).getByRole("button", { name: "Pas og detaljer for " + name, exact: true }).click();
-  const card = page.locator("[id^=r5-card-]");
+  const card = page.getByRole("region", { name, exact: true });
   await expect(card).toBeVisible();
   return card;
 }
@@ -141,24 +141,23 @@ test("#3761 rytterens kort viser kontraktudløb + pensionsrisiko, og kun på den
   }
 
   // 22 år + kontrakt til sæson 5 → ingen af dem. Badgen må ikke stå på alle.
-  // Ét kort ad gangen: et tryk på den næste rytter flytter kortet.
+  // R5 kan vise flere åbne kort. Hvert mærke skal blive hos sin rytter.
   const youngCard = await openCard(page, "Ida Bendtsen");
-  await expect(page.locator("[id^=r5-card-]")).toHaveCount(1);
+  await expect(veteranCard).toBeVisible();
   await expect(youngCard).toContainText("Ida Bendtsen");
   await expect(youngCard.getByText("35+", { exact: true })).toHaveCount(0);
   await expect(youngCard.getByText("UDLØB", { exact: true })).toHaveCount(0);
 });
 
-test("#3815 alderen står på rytteren — i rækkens underlinje og i kortet", async ({ page }, testInfo) => {
+test("#3815 alderen står i R5-tabellens alderskolonne og i kortet", async ({ page }, testInfo) => {
   await login(page);
   await page.goto("/training");
   await expect(rowFor(page, "Mads Aagaard")).toBeVisible();
 
-  // Sæson-alderen (2026 − 1988 = 38, 2026 − 2004 = 22) står som sidste led i
-  // navnets underlinje ("type · alder"). Hele leddet matches, så et bart tal i
-  // form/træthed ikke kan give et falsk grønt.
-  await expect(rowFor(page, "Mads Aagaard").getByRole("cell", { name: "38", exact: true })).toBeVisible();
-  await expect(rowFor(page, "Ida Bendtsen").getByRole("cell", { name: "22", exact: true })).toBeVisible();
+  const ageColumn = page.getByTestId("r5-table").getByRole("columnheader", { name: "Alder", exact: true });
+  const ageIndex = await ageColumn.evaluate((header) => header.cellIndex);
+  await expect(rowFor(page, "Mads Aagaard").getByRole("cell").nth(ageIndex)).toHaveText("38");
+  await expect(rowFor(page, "Ida Bendtsen").getByRole("cell").nth(ageIndex)).toHaveText("22");
 
   const card = await openCard(page, "Mads Aagaard");
   await expect(card.getByText(/Alder 38/)).toBeVisible();
