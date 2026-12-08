@@ -423,8 +423,12 @@ export function settledDayFields(
 
 // --- Day load: ord + pil (ejer 17/11 paa #8354) --------------------------------
 
-export type DayLoad = "easy" | "light" | "normal" | "hard" | "veryHard";
-export const DAY_LOADS: readonly DayLoad[] = Object.freeze(["easy", "light", "normal", "hard", "veryHard"]);
+// "rest" (#9253, ejer 8/12): kun naar alle fem pas er sessionen Hvile. Aktiv
+// restitution og let traening er stadig "easy", saa spilleren ser forskellen.
+export type DayLoad = "rest" | "easy" | "light" | "normal" | "hard" | "veryHard";
+export const DAY_LOADS: readonly DayLoad[] = Object.freeze(["rest", "easy", "light", "normal", "hard", "veryHard"]);
+const REST_SESSION = "rest";
+const BAND_LOADS: readonly DayLoad[] = Object.freeze(["easy", "light", "normal", "hard", "veryHard"]);
 
 // Skitsens regel (r5model.ts): felterne laegges sammen efter indsats (en etape
 // tæller som haard) og deles i fem baand. Ord, ikke et tal for aftenen.
@@ -433,10 +437,11 @@ const LOAD_BANDS: readonly number[] = [2, 5, 8, 11];
 /** Dagens belastning, eller null naar rytteren ingen dag har (aldrig et opdigtet ord). */
 export function dayLoad(fields: readonly Field[], efforts?: readonly (Effort | null)[]): DayLoad | null {
   if (fields.every((f) => f === null || f === PENDING)) return null;
+  if (fields.every((f) => f === REST_SESSION)) return "rest";
   let sum = 0;
   fields.forEach((f, i) => { sum += f === STAGE ? EFFORT_RANK.hard : EFFORT_RANK[(efforts ? efforts[i] : null) ?? effortOf(f) ?? "rest"]; });
   const band = LOAD_BANDS.findIndex((max) => sum <= max);
-  return DAY_LOADS[band === -1 ? DAY_LOADS.length - 1 : band];
+  return BAND_LOADS[band === -1 ? BAND_LOADS.length - 1 : band];
 }
 
 // --- Status i raekken (hul 5 + afvigelse 3) ------------------------------------

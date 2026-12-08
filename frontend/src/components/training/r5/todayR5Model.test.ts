@@ -12,8 +12,8 @@ import {
   writeForEffort, writeForTraining, writeStoredFlag, yourDay,
   bulkPlanLevels, effortOfIntensity, effortOfLevel, fieldEfforts, levelForDayEntry, levelOfEffort, planEffort,
   settledFieldEfforts, showsInjuryRisk, writeForLevel, writeForTrainingAtLevel,
-  STATUS_TONE, assistantVerdict, statusWordKey,
-  type R5Row, type SettledActivity, type SettledRow, type StatusInput,
+  STATUS_TONE, DAY_LOADS, assistantVerdict, statusWordKey,
+  type Effort, type R5Row, type SettledActivity, type SettledRow, type StatusInput,
 } from "./todayR5Model.ts";
 import { trainingR5On } from "./trainingPageR5Flag.ts";
 import { TODAY_PANEL_MERGE_BASE } from "./todayPanelMergeBase.golden.ts";
@@ -189,8 +189,6 @@ test("settledDayFields/settledFieldEfforts: et delvist afregnet felt lander paa 
 test("dayLoad: ord fra let til meget haard; ingen dag = intet ord", () => {
   const all = (s: string) => [s, s, s, s, s];
   assert.equal(dayLoad([null, null, null, null, null]), null);
-  assert.equal(dayLoad(all("rest")), "easy");
-  assert.equal(dayLoad(all("recovery")), "easy");
   assert.equal(dayLoad(all("endurance")), "light");
   assert.equal(dayLoad(["tempo", "tempo", "rest", "rest", "rest"]), "light");
   assert.equal(dayLoad(["tempo", "tempo", "tempo", "rest", "rest"]), "normal");
@@ -199,6 +197,20 @@ test("dayLoad: ord fra let til meget haard; ingen dag = intet ord", () => {
   // En etape taeller som haard: etape + fire hviledage er en let dag, etape + haarde felter meget haard.
   assert.equal(dayLoad([STAGE, "rest", "rest", "rest", "rest"]), "light");
   assert.equal(dayLoad([STAGE, "vo2max", "vo2max", "vo2max", "vo2max"]), "veryHard");
+});
+
+test("dayLoad: hvile paa alle fem pas er en hviledag, ikke en let dag (#9253)", () => {
+  const all = (s: string) => [s, s, s, s, s];
+  assert.equal(dayLoad(all("rest")), "rest");
+  assert.equal(dayLoad(all("rest"), all("rest") as Effort[]), "rest");
+  // Aktiv restitution er let traening, ikke hvile.
+  assert.equal(dayLoad(all("recovery")), "easy");
+  // Et enkelt traeningspas, en etape eller et felt uden dag giver aldrig "rest".
+  assert.equal(dayLoad(["rest", "rest", "rest", "rest", "endurance"]), "easy");
+  assert.equal(dayLoad([STAGE, "rest", "rest", "rest", "rest"]), "light");
+  assert.equal(dayLoad(["rest", "rest", "rest", "rest", null]), "easy");
+  // Hviledagen sorterer som den letteste dag.
+  assert.equal(DAY_LOADS[0], "rest");
 });
 
 // --- Status i raekken ----------------------------------------------------------------

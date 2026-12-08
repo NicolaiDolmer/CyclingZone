@@ -58,7 +58,7 @@ import {
   canSetTrainingToday, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
   writeForEffort, writeForLevel, writeForTraining, writeForTrainingAtLevel, writeStoredFlag, yourDay,
   STATUS_TONE, assistantVerdict, statusWordKey,
-  type AssistantVerdict, type Effort, type EffortLevel, type Field, type Filters, type OverviewKey, type R5Row, type SettledActivity, type SettledRow, type Sort,
+  type AssistantVerdict, type DayLoad, type Effort, type EffortLevel, type Field, type Filters, type OverviewKey, type R5Row, type SettledActivity, type SettledRow, type Sort,
   type SortKey, type StatusKey, type StatusTone, type YourDay,
 } from "./todayR5Model.ts";
 import EffortPickerR5, { HardRiskIcon, HardRiskLine } from "./EffortPickerR5.tsx";
@@ -157,6 +157,12 @@ const HEAD = "font-data text-2xs font-semibold uppercase tracking-[.06em] text-c
 const EFFORT_TONE: Readonly<Record<Effort, string>> = {
   rest: "text-cz-3", easy: "text-cz-2", medium: "text-cz-1", hard: "font-semibold text-cz-warning",
 };
+
+/** Dagens belastning; en hviledag (#9253) staar uden pil, saa den ikke ligner let traening. */
+function TodayLoadCell({ load, label }: { load: DayLoad | null; label: (load: DayLoad) => string }) {
+  if (load === "rest") return <span data-day-load="rest" className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-cz-2">{label(load)}</span>;
+  return <DayLoadCell load={load} label={label} />;
+}
 
 function EffortWord({ effort }: { effort: Effort }) {
   const { t } = useTranslation("training");
@@ -1026,7 +1032,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                     <td className={CELL}><ProgramButton row={row} r5={r5} wrap /></td>
                     <td className={CELL}><FormPlate value={row.form} /></td>
                     <td className={CELL}><FatiguePlate value={row.fatigue} /></td>
-                    <td className={`${CELL} [&>span]:whitespace-normal [&>span]:leading-tight`}>{row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <DayLoadCell load={load} label={(l) => tR5(`load.${l}`)} />}</td>
+                    <td className={`${CELL} [&>span]:whitespace-normal [&>span]:leading-tight`}>{row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <TodayLoadCell load={load} label={(l) => tR5(`load.${l}`)} />}</td>
                     <td className={CELL}><StatusCell row={row} /></td>
                     {/* #9157: kun en rytter med loeb paa ALLE dagens loebsdage mister vaelgeren; loeb paa een loebsdag laaser kun det felt. */}
                     {!canSetTrainingToday(row) || locked ? (
@@ -1143,7 +1149,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                       <div><dt className={LABEL}>{tR5("col.dayLoad")}</dt>
                         <dd className="mt-0.5 [&>span]:whitespace-normal [&>span]:text-2xs [&>span]:leading-tight">
                           {/* #9157: med vaelgeren i kortet staar loebets navn her (ellers kun i detaljerne) */}
-                          {row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <DayLoadCell load={dayLoad(row.fields, row.efforts)} label={(l) => tR5(`load.${l}`)} />}
+                          {row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <TodayLoadCell load={dayLoad(row.fields, row.efforts)} label={(l) => tR5(`load.${l}`)} />}
                         </dd>
                       </div>
                       {row.status.length > 0 && (

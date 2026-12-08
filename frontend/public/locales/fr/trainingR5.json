@@ -10,6 +10,7 @@
     "hard": "Dur"
   },
   "load": {
+    "rest": "Journée de repos",
     "easy": "Journée facile",
     "light": "Journée légère",
     "normal": "Journée normale",
