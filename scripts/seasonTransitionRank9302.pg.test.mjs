@@ -570,7 +570,12 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
     );
     CREATE TABLE notifications (id uuid DEFAULT gen_random_uuid(), user_id uuid, type text, title text,
       message text, related_id uuid, metadata jsonb, created_at timestamptz DEFAULT now());
-    INSERT INTO app_config(key,value) VALUES ('season_end_skip_division_movement','"on"');
+    INSERT INTO app_config(key,value) VALUES
+      ('season_end_skip_division_movement','"on"'),('season_fatigue_reset_enabled','"on"'),
+      ('season_injury_reset_mode','"clear"'),('season_form_reset_mode','"baseline"');
+    INSERT INTO riders(id) VALUES ('00000000-0000-0000-0000-000000000900');
+    INSERT INTO rider_condition VALUES
+      ('00000000-0000-0000-0000-000000000900','2026-12-26T14:00:00Z',18,72,'2027-01-03','stroke',6,NULL,4);
     INSERT INTO seasons(id,number,status,start_date,end_date) VALUES
       ('${former}',6,'active','2026-11-30',NULL),('${next}',7,'upcoming','2026-12-27',NULL);
     INSERT INTO teams(id,user_id,name,division,league_division_id) VALUES
@@ -613,7 +618,7 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
     'database/2026-12-08-9302-youth-season-intake.sql',
   ]) await db.query(source(migration));
 
-  const worker = `
+  const worker = String.raw`
     import { spawnSync } from 'node:child_process';
     import { nativeClient, installNoNetworkBoundary } from './scripts/seasonTransitionRehearsal7325.mjs';
     const options = JSON.parse(process.argv[1]);
@@ -623,7 +628,7 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
       "') THEN RAISE EXCEPTION 'Wrong PostgreSQL cluster'; END IF; END $$;";
     const supabase = nativeClient(sql => {
       const result = spawnSync(options.psql, ['-X','-q','-tA','-h','127.0.0.1','-p',String(options.port),
-        '-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-c',guard,'-f','-'],
+        '-U','postgres','-d',options.database,'-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-c',guard,'-f','-'],
       { input: sql + String.fromCharCode(10), encoding: 'utf8', windowsHide: true, timeout: 5000 });
       if (result.error || result.status !== 0) throw Object.assign(new Error(result.error?.message ?? result.stderr),
         { sqlState: (result.stderr ?? '').match(/ERROR:\s+([0-9A-Z]{5}):/)?.[1] });
@@ -635,7 +640,9 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
         && mutation.data?.status === 'published';
       const boardCommitted = options.stop === 'board' && mutation.table === 'rpc:commit_cutover_board_season_end'
         && mutation.data === 'applied';
-      if (ended || published || boardCommitted) process.exit(86);
+      const reset = options.stop === mutation.rows?.p_phase
+        && mutation.table === 'rpc:commit_season_cutover_reset' && mutation.data === 'applied';
+      if (ended || published || boardCommitted || reset) process.exit(86);
     } });
     const { advanceSeasonCutover } = await import('./backend/lib/seasonTransition.js');
     const now = new Date(options.at);
@@ -658,9 +665,42 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
     return;
   }
   const psql = join(binDir, 'psql' + (process.platform === 'win32' ? '.exe' : ''));
-  const invoke = (at, stop = null, fromSeasonId = former) => spawnSync(process.execPath, ['--input-type=module','-e',worker,
-    JSON.stringify({ at, stop, dataDir, port: config.port, psql, fromSeasonId }),
+  const invoke = (at, stop = null, fromSeasonId = former, database = config.database) => spawnSync(process.execPath, ['--input-type=module','-e',worker,
+    JSON.stringify({ at, stop, dataDir, port: config.port, psql, fromSeasonId, database }),
   ], { encoding: 'utf8', timeout: 150_000, windowsHide: true });
+  const admin = new pg.Client({ ...config, database: 'template1' });
+  await admin.connect();
+  const pgDump = join(binDir, 'pg_dump' + (process.platform === 'win32' ? '.exe' : ''));
+  const dump = spawnSync(pgDump, ['-h', '127.0.0.1', '-p', String(config.port), '-U', 'postgres',
+    '-d', config.database, '--inserts', '--no-owner'], { encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+  try {
+    assert.equal(dump.status, 0, dump.error?.message ?? dump.stderr);
+    await admin.query('CREATE DATABASE cutover_reference');
+  } finally {
+    await admin.end();
+  }
+  const compareBusinessState = async client => ({
+    ...await snapshot(client),
+    statuses: (await client.query('SELECT number,status,start_date,end_date FROM seasons ORDER BY number')).rows,
+    board: (await client.query('SELECT seasons_completed,satisfaction,cumulative_stage_wins,cumulative_gc_wins FROM board_profiles ORDER BY team_id')).rows,
+    condition: (await client.query('SELECT rider_id,form,fatigue,injured_until,injury_cause,injury_end_game_day,injury_season_id,injury_race_days_left FROM rider_condition ORDER BY rider_id')).rows,
+    claims: (await client.query('SELECT season_id FROM season_end_claims ORDER BY season_id')).rows,
+  });
+  const referenceDb = new pg.Client({ ...config, database: 'cutover_reference' });
+  await referenceDb.connect();
+  let reference;
+  try {
+    // pg_dump 17 emits psql restriction commands outside the SQL payload.
+    await referenceDb.query(dump.stdout.split('\n').filter(line => !line.startsWith('\\')).join('\n'));
+    const uninterrupted = invoke('2026-12-27T01:00:00Z', null, former, 'cutover_reference');
+    assert.equal(uninterrupted.status, 0, uninterrupted.error?.message ?? uninterrupted.stderr + uninterrupted.stdout);
+    assert.equal(JSON.parse(uninterrupted.stdout.trim().split('\n').at(-1)).status, 'published');
+    reference = await compareBusinessState(referenceDb);
+  } finally {
+    await referenceDb.end();
+  }
+  t.diagnostic('PostgreSQL ' + (await db.query('SHOW server_version')).rows[0].server_version);
+
   const boardCount = async () => (await db.query("SELECT seasons_completed FROM board_profiles WHERE plan_type='3yr'")).rows[0].seasons_completed;
   const partialBoard = invoke('2026-12-26T22:00:00Z', 'board');
   assert.equal(partialBoard.status, 86, partialBoard.error?.message ?? partialBoard.stderr + partialBoard.stdout);
@@ -674,12 +714,24 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
   assert.equal(await boardCount(), 2);
   assert.ok((await db.query('SELECT cutover_effects_completed_at FROM board_plan_snapshots')).rows[0].cutover_effects_completed_at);
 
-  const publication = invoke('2026-12-27T01:00:00Z', 'published');
+  for (const [phase, at] of [
+    ['fatigue', '2026-12-27T00:00:00Z'],
+    ['injury', '2026-12-27T00:35:00Z'],
+    ['form', '2026-12-27T01:10:00Z'],
+  ]) {
+    const stopped = invoke(at, phase);
+    assert.equal(stopped.status, 86, stopped.error?.message ?? stopped.stderr + stopped.stdout);
+    assert.equal((await db.query("SELECT id FROM seasons WHERE status='active'")).rows[0].id, former);
+    const receipts = (await db.query('SELECT fatigue_reset_at,injury_reset_at,form_reset_at FROM season_cutover_readiness')).rows[0];
+    assert.ok(receipts[phase + '_reset_at']);
+  }
+
+  const publication = invoke('2026-12-27T02:00:00Z', 'published');
   assert.equal(publication.status, 86, publication.error?.message ?? publication.stderr + publication.stdout);
   assert.deepEqual((await db.query("SELECT id FROM seasons WHERE status='active'")).rows, [{ id: next }]);
   assert.equal((await db.query('SELECT finalization_completed_at FROM season_cutover_readiness')).rows[0].finalization_completed_at, null);
 
-  const resumed = invoke('2026-12-27T02:00:00Z', null, null);
+  const resumed = invoke('2026-12-27T03:00:00Z', null, null);
   assert.equal(resumed.status, 0, resumed.error?.message ?? resumed.stderr + resumed.stdout);
   assert.equal(JSON.parse(resumed.stdout.trim().split('\n').at(-1)).status, 'already_published');
   assert.ok((await db.query('SELECT finalization_completed_at FROM season_cutover_readiness')).rows[0].finalization_completed_at);
@@ -687,9 +739,11 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
   assert.equal(await boardCount(), 2);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM finance_transactions WHERE type='sponsor' AND season_id=$1", [next])).rows[0].n, 1);
 
-  const beforeReplay = await snapshot(db);
-  const replay = invoke('2026-12-27T03:00:00Z', null, null);
+  const beforeReplay = await compareBusinessState(db);
+  assert.deepEqual(beforeReplay, reference);
+  const replay = invoke('2026-12-27T04:00:00Z', null, null);
   assert.equal(replay.status, 0, replay.error?.message ?? replay.stderr + replay.stdout);
   assert.equal(JSON.parse(replay.stdout.trim().split('\n').at(-1)).status, 'already_published');
-  assert.deepEqual(await snapshot(db), beforeReplay);
+  assert.deepEqual(await compareBusinessState(db), beforeReplay);
+  t.diagnostic(JSON.stringify(reference.hashes));
 });
