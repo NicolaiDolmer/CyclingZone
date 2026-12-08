@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, InfoIcon, Tooltip } from "../../src/components/ui";
+import { Button, InfoIcon } from "../../src/components/ui";
 import { placeTooltip } from "../../src/components/ui/tooltipPlacement";
 
 const meta = { title: "TASTE/Wireframes/Tooltip" } satisfies Meta;
@@ -16,7 +16,7 @@ function Definition({ after }: { after: boolean }) {
   return (
     <div className="mx-auto max-w-lg pt-32">
       {after ? <DefinitionButton label={label} description={definition} />
-        : <Tooltip label={definition} open><Button variant="secondary">{label}</Button></Tooltip>}
+        : <Button variant="secondary" title={definition}>{label}</Button>}
     </div>
   );
 }

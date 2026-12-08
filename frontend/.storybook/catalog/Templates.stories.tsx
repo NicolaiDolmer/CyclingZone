@@ -7,7 +7,7 @@ import {
 import ReservedBody from "../../src/components/ui/ReservedBody";
 import { RiderTable } from "./Table.stories";
 
-const meta = { title: "TASTE/Templates" } satisfies Meta;
+const meta = { title: "TASTE/Templates", parameters: { pageTemplate: true } } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 type State = "ready" | "loading" | "empty" | "error";
@@ -40,9 +40,9 @@ function TemplateExample({ template, initialState }: { template: Template; initi
   );
 
   return (
-    <main className={`mx-auto min-w-0 pt-7 sm:px-2 ${width}`}>
+    <main className={`mx-auto min-w-0 px-4 pt-7 pb-16 sm:px-8 ${width}`}>
       {template === "t3" ? (
-        <Section className="mb-6">
+        <Section className="mb-6" borderClass="border-cz-border border-t-2 border-t-cz-accent">
           <div className="flex items-start gap-4">
             <Avatar name={`${CATALOG_RIDERS.plain.firstname} ${CATALOG_RIDERS.plain.lastname}`} />
             <PageHeader title={title} subtitle="Northern Racing" />

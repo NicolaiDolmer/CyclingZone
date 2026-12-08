@@ -22,9 +22,8 @@ export const FormFields: Story = {
         <Select id="strategy" defaultValue="gc"><option value="gc">General classification</option><option value="stage">Stage wins</option></Select>
       </Field>
       <Field label="Budget" htmlFor="budget" helper="Amounts are in CZ$."><AmountInput id="budget" value={150000} /></Field>
-      <Field label="Bid" htmlFor="bid" error="Exceeds remaining balance.">
+      <Field label="Bid" htmlFor="bid" error={<span id="bid-error">Exceeds remaining balance.</span>}>
         <Input id="bid" defaultValue="1,400,000" error aria-invalid="true" aria-describedby="bid-error" />
-        <span id="bid-error" className="sr-only">Exceeds remaining balance.</span>
       </Field>
       <Field label="Team tactics" htmlFor="tactics"><Textarea id="tactics" rows={3} defaultValue="Protect the leader on the final climb." /></Field>
       <Field label="Division" htmlFor="division" helper="Assigned at season start."><Input id="division" defaultValue="Division 3" disabled /></Field>

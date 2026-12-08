@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { CATALOG_RIDERS } from "../mocks/catalogData";
 import RiderNameCell from "../../src/components/rider/RiderNameCell";
 import { Table, Td, Th, Tr } from "../../src/components/ui";
+import { FATIGUE_RING_ZONES } from "./fatigueTokens";
 
 const meta = { title: "TASTE/Wireframes/Fatigue" } satisfies Meta;
 export default meta;
@@ -10,10 +11,11 @@ type Story = StoryObj<typeof meta>;
 
 const examples = [
   { rider: CATALOG_RIDERS.plain, value: 0 },
-  { rider: CATALOG_RIDERS.national, value: 18 },
-  { rider: CATALOG_RIDERS.talent, value: 52 },
-  { rider: CATALOG_RIDERS.both, value: 88 },
-  { rider: CATALOG_RIDERS.world, value: 100 },
+  { rider: CATALOG_RIDERS.national, value: 39 },
+  { rider: CATALOG_RIDERS.talent, value: 40 },
+  { rider: CATALOG_RIDERS.both, value: 69 },
+  { rider: CATALOG_RIDERS.world, value: 70 },
+  { rider: CATALOG_RIDERS.nextGen, value: 100 },
   { rider: CATALOG_RIDERS.long, value: null },
 ];
 
@@ -23,11 +25,11 @@ function FatigueExample({ after }: { after: boolean }) {
   return (
     <div className="mx-auto max-w-lg">
       <Table aria-label={label} className="w-full table-fixed">
-        <thead><Tr><Th>Rider</Th><Th numeric>{label}</Th></Tr></thead>
+        <thead><Tr><Th>Rider</Th><Th numeric className="w-28">{label}</Th></Tr></thead>
         <tbody>
           {examples.map(({ rider, value }) => (
             <Tr key={rider.id}>
-              <Td><RiderNameCell {...rider} /></Td>
+              <Td><RiderNameCell {...rider} wrap /></Td>
               <Td numeric>{after ? <FatigueCircle value={value} label={label} /> : <FatigueBar value={value} />}</Td>
             </Tr>
           ))}
@@ -44,15 +46,16 @@ function FatigueBar({ value }: { value: number | null }) {
       <span className="relative h-1.5 w-16 rounded-full bg-cz-subtle" aria-hidden="true">
         <span className="absolute inset-y-0 left-0 rounded-full bg-cz-warning/80" style={{ width: `${value ?? 0}%` }} />
       </span>
-      <span className="w-6 text-right tabular-nums">{value ?? "–"}</span>
+      <span className="w-6 text-right tabular-nums">{value ?? "—"}</span>
     </span>
   );
 }
 
 // #8325. The arc and visible number convey magnitude independently of color.
 function FatigueCircle({ value, label }: { value: number | null; label: string }) {
-  if (value === null) return <span>–</span>;
-  const stroke = `color-mix(in oklch, var(--color-cz-success) ${100 - value}%, var(--color-cz-danger))`;
+  if (value === null) return <span>—</span>;
+  const { green, yellow, red } = FATIGUE_RING_ZONES;
+  const stroke = value >= red.start ? red.color : value >= yellow.start ? yellow.color : green.color;
 
   return (
     <span role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}

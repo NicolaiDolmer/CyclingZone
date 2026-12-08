@@ -19,7 +19,7 @@ Kataloget bruger samme CSS og komponenter som appen og faste, fiktive testdata m
 | Toast | Surfaces / Toasts |
 | Dialog, Dropdown menu | Controls / Dialog og Default Menu |
 
-Controls / Rider Hover Card viser det eksisterende rytterkort på desktop og mobil. Controls / Mobile Navigation viser den fælles bundnavigation ved mobilbredde. RiderNameCell har særskilte stories for lange navne, trøjer og talentmærker. Forslagene til tooltip (#9064) og træthedscirkel (#8325) har hver en før- og en efter-story. Ejeren ser begge størrelser, før en separat PR eventuelt bruger forslagene på en side. Udfasning af /ui følges separat på #9065.
+Controls / Rider Hover Card viser det eksisterende rytterkort på desktop og mobil. Controls / Mobile Navigation viser den fælles bundnavigation ved mobilbredde. RiderNameCell har særskilte stories for lange navne, trøjer og talentmærker. Forslagene til tooltip (#9064) og træthedscirkel (#8325) har hver en før- og en efter-story. Tooltip-før viser en native `title`, som ikke åbner en forklaring ved tryk på telefonen. Træthedscirklen bruger de godkendte grønne, gule og røde visningszoner med tallet i midten. Zonegrænserne ligger i katalogets `fatigueTokens.ts`, som bruger de eksisterende semantiske farvetokens i begge temaer. Playwright kontrollerer begge zoneskift og mindst 4,5:1 kontrast mod katalogets baggrund. [Ejervalg 8/12](https://github.com/NicolaiDolmer/CyclingZone/pull/9311#issuecomment-7517510957). Ejeren ser begge størrelser, før en separat PR eventuelt bruger forslagene på en side. Udfasning af /ui følges separat på #9065.
 
 ## Lokal kontrol
 
@@ -31,7 +31,7 @@ Set-Location frontend
 pwsh -File ../scripts/verify-lock.ps1 -Max 2 -- npm exec -- playwright test -c playwright.storybook.config.ts
 ```
 
-Storybook Visual sammenligner pixels i det låste Playwright-image, som kører i GitHub Actions. Playwright bruger 1440 × 900 på desktop og 390 × 844 i begge mobilprojekter, i lyst og mørkt tema. Lokal kørsel uden imaget gemmer billeder og kører axe. Brug PR-labelen `storybook snapshots` til selv at starte en baselinekørsel på en kladde. Nye stories får baselines i Actions-artifaktet. Gennemgå billederne og commit dem som en del af PR'en. Ved en tilsigtet ændring af en eksisterende story kan den specifikke baseline fornys med `--update-snapshots=changed` i samme image.
+Storybook Visual sammenligner pixels i det låste Playwright-image, som kører i GitHub Actions. Playwright bruger 1440 × 900 på desktop og 390 × 844 i begge mobilprojekter, i lyst og mørkt tema. Lokal kørsel uden imaget gemmer billeder og kører axe. Ved en tilsigtet visuel ændring starter PR-labelen `storybook snapshots` en særskilt kørsel i samme Linux-image, også på en kladde. Den kører `--update-snapshots=changed` og committer de validerede PNG-ændringer på PR'ens branch, hvis prøverne består. Gennemgå billederne i PR-diffet. Den almindelige billedvagt sammenligner de committede baselines og dækker fælles komponenter, katalogets konfiguration og tests, appens hoved-CSS og frontends lockfil.
 
 ## Vercel-preview
 

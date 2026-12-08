@@ -4,8 +4,11 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths:
-      - "frontend/**"
-      - ".github/workflows/storybook-visual.yml"
+      - "frontend/src/components/**"
+      - "frontend/src/index.css"
+      - "frontend/.storybook/**"
+      - "frontend/tests/storybook/**"
+      - "frontend/package-lock.json"
 
 permissions:
   contents: read
@@ -20,7 +23,8 @@ jobs:
     if: >-
       (github.event.action != 'labeled' && !github.event.pull_request.draft) ||
       (github.event.action == 'labeled' && github.event.label.name == 'storybook snapshots' &&
-       github.event.pull_request.head.repo.full_name == github.repository)
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.head.ref != github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     container:
@@ -45,23 +49,18 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build-storybook
-      - name: Compare stories and collect any new baselines
-        run: npm exec -- playwright test -c playwright.storybook.config.ts --update-snapshots=missing
-      - name: Require reviewed baselines for new stories
-        if: "${{ !cancelled() }}"
-        run: |
-          changes="$(git status --porcelain --untracked-files=all -- tests/storybook/snapshots)"
-          if [ -n "$changes" ]; then
-            echo "::error::New Storybook baselines require review. Download the Storybook snapshots artifact and commit the reviewed PNGs."
-            printf '%s\n' "$changes"
-            exit 1
-          fi
+      - name: Compare stories to committed baselines
+        if: github.event.action != 'labeled'
+        run: npm exec -- playwright test -c playwright.storybook.config.ts --update-snapshots=none
+      - name: Refresh changed baselines
+        if: github.event.action == 'labeled'
+        run: npm exec -- playwright test -c playwright.storybook.config.ts --update-snapshots=changed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: "${{ !cancelled() }}"
+        if: github.event.action == 'labeled'
         with:
           name: storybook-snapshots
           path: frontend/tests/storybook/snapshots/
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
@@ -69,3 +68,122 @@ jobs:
           name: storybook-visual-report
           path: frontend/playwright-report/storybook/
           retention-days: 7
+          if-no-files-found: ignore
+
+  commit-baselines:
+    needs: storybook-visual
+    if: >-
+      github.event.action == 'labeled' && github.event.label.name == 'storybook snapshots' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      GIT_CONFIG_GLOBAL: /dev/null
+      GIT_CONFIG_SYSTEM: /dev/null
+      GIT_CONFIG_NOSYSTEM: "1"
+    steps:
+      # As in update-snapshots.yml, the write job has no PR checkout and executes
+      # no PR code. It builds a commit from validated PNGs in a fresh bare repo.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: storybook-snapshots
+          path: ${{ runner.temp }}/storybook-snapshots
+      - name: Commit and push refreshed PNGs
+        shell: bash
+        env:
+          PUSH_TOKEN: ${{ secrets.AUTO_MERGE_PAT || github.token }}
+          HAS_PAT: ${{ secrets.AUTO_MERGE_PAT != '' }}
+        run: |
+          set -euo pipefail
+          g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          gr() { g -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" "$@"; }
+
+          remote="https://github.com/$REPO.git"
+          ref="refs/heads/$HEAD_REF"
+          g check-ref-format "$ref"
+          if [ "$(gr ls-remote "$remote" "$ref" | cut -f1)" != "$HEAD_SHA" ]; then
+            echo "::error::The PR branch moved. Reapply the label to refresh its current head."
+            exit 1
+          fi
+
+          src="$RUNNER_TEMP/storybook-snapshots"
+          prefix="frontend/tests/storybook/snapshots"
+          png_path='^(desktop-chromium|mobile-chromium|mobile-webkit)/taste-[a-z0-9-]+-(light|dark)\.png$'
+          if [ ! -d "$src" ] || [ -n "$(find "$src" ! -type f ! -type d -print -quit)" ]; then
+            echo "::error::Expected a directory of regular PNG files."
+            exit 1
+          fi
+          g init -q --bare "$RUNNER_TEMP/storybook-snapshot-repo.git"
+          export GIT_DIR="$RUNNER_TEMP/storybook-snapshot-repo.git"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/storybook-snapshot-index"
+          gr fetch -q --no-tags --depth=1 "$remote" "$HEAD_SHA"
+          g read-tree "$HEAD_SHA"
+          mode_at() { g ls-tree "$HEAD_SHA" -- "$1" | cut -d ' ' -f1; }
+
+          count=0
+          while IFS= read -r -d '' file; do
+            name="${file#"$src"/}"
+            if [[ ! "$name" =~ $png_path ]] ||
+              [ "$(od -An -tx1 -N8 "$file" | tr -d ' \n')" != 89504e470d0a1a0a ]; then
+              echo "::error::Unexpected path or non-PNG file in the Storybook artifact."
+              exit 1
+            fi
+            rel="$prefix/$name"
+            for parent in frontend frontend/tests frontend/tests/storybook "$prefix" "$prefix/${name%%/*}"; do
+              mode=$(mode_at "$parent")
+              if [ -n "$mode" ] && [ "$mode" != 040000 ]; then
+                echo "::error::A snapshot ancestor is not a directory."
+                exit 1
+              fi
+            done
+            mode=$(mode_at "$rel")
+            if [ -n "$mode" ] && [ "$mode" != 100644 ]; then
+              echo "::error::The snapshot destination is not a normal file."
+              exit 1
+            fi
+            blob=$(g hash-object -w -- "$file")
+            g update-index --add --cacheinfo "100644,$blob,$rel"
+            count=$((count + 1))
+          done < <(find "$src" -type f -print0)
+          if [ "$count" = 0 ]; then
+            echo "::error::The Storybook artifact contained no snapshots."
+            exit 1
+          fi
+
+          tree=$(g write-tree)
+          if [ "$tree" != "$(g rev-parse "$HEAD_SHA^{tree}")" ]; then
+            commit=$(g -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit-tree "$tree" -p "$HEAD_SHA" -m 'test(storybook): refresh Linux baselines' \
+              -m "PR #$PR_NUMBER. Run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID")
+            push_auth=$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)
+            echo "::add-mask::$push_auth"
+            used_pat="$HAS_PAT"
+            if ! g -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $push_auth" push -q "$remote" "$commit:$ref"; then
+              if [ "$HAS_PAT" != true ] || [ "$(gr ls-remote "$remote" "$ref" | cut -f1)" != "$HEAD_SHA" ]; then
+                echo "::error::The snapshot commit could not be pushed to the original PR head."
+                exit 1
+              fi
+              gr push -q "$remote" "$commit:$ref"
+              used_pat=false
+            fi
+            printf 'Updated Storybook baselines on the PR branch at `%s`.\n' "$commit" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$used_pat" != true ]; then
+              printf '%s\n' 'The GitHub Actions token pushed the commit. This does not start CI on the new head. A draft can be marked ready to start checks. For an already-ready PR, close and reopen it to restart CI.' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo "The committed Storybook baselines already match." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Clear snapshot refresh label
+        if: "${{ !cancelled() }}"
+        run: gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label "storybook snapshots"

@@ -50,13 +50,59 @@ for (const { id } of stories) {
         await expect(tip).toBeVisible();
       }
       if (id === "taste-wireframes-tooltip--before") {
-        await expect(page.getByRole("tooltip")).toContainText("0-100");
+        const trigger = page.getByRole("button", { name: "Form and Fatigue" });
+        await expect(trigger).toHaveAttribute("title", /0-100/);
+        await expect(page.getByRole("tooltip")).toHaveCount(0);
       }
       if (id === "taste-controls--rider-hover-card") {
         await expect(page.getByRole("dialog")).toContainText("Northern Racing");
       }
       if (["taste-ridernamecell--marks", "taste-wireframes-fatigue--before", "taste-wireframes-fatigue--after"].includes(id)) {
         await expect(page.getByTestId("champion-jersey-world")).toBeVisible();
+      }
+
+      if (id.startsWith("taste-wireframes-fatigue--") && testInfo.project.name.startsWith("mobile-")) {
+        const name = page.getByRole("link", { name: "Maximiliano Alejandro Fernández-Castellanos de la Vega" });
+        await expect(name).toHaveCSS("white-space", "normal");
+        expect(await name.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
+      }
+      if (id === "taste-wireframes-fatigue--after") {
+        for (const [value, token] of [[39, "success"], [40, "warning"], [69, "warning"], [70, "danger"]] as const) {
+          const meter = page.getByRole("meter").and(page.locator(`[aria-valuenow="${value}"]`));
+          await expect(meter).toHaveText(String(value));
+          const reading = await meter.evaluate((element, tone) => {
+            const style = getComputedStyle(element);
+            const arc = element.querySelector("circle:last-child")!;
+            const luminance = (rgb: number[]) => rgb
+              .map((channel) => channel / 255)
+              .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+              .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+            const color = (css: string) => css.match(/\d+/g)!.map(Number);
+            const expected = color(style.getPropertyValue(`--${tone}`));
+            const canvas = style.getPropertyValue("--bg-body").trim();
+            const background = [1, 3, 5].map((offset) => parseInt(canvas.slice(offset, offset + 2), 16));
+            const [hi, lo] = [luminance(expected), luminance(background)].sort((a, b) => b - a);
+            return {
+              expected,
+              stroke: color(getComputedStyle(arc).stroke),
+              fill: arc.getAttribute("stroke-dasharray"),
+              contrast: (hi + 0.05) / (lo + 0.05),
+            };
+          }, token);
+          expect(reading.stroke).toEqual(reading.expected);
+          expect(reading.fill).toBe(`${value} 100`);
+          expect(reading.contrast).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      if (/^taste-templates--t-[12]-/.test(id)) {
+        const main = page.getByRole("main");
+        await expect(main).toHaveCSS("padding-top", "28px");
+        await expect(main).toHaveCSS("padding-bottom", "64px");
+        await expect(main).toHaveCSS("padding-left", testInfo.project.name.startsWith("mobile-") ? "16px" : "32px");
+        await expect(main.locator("..")).toHaveCSS("padding-left", "0px");
+      }
+      if (id.startsWith("taste-templates--t-3-")) {
+        await expect(page.getByRole("main").locator("> div").first()).toHaveCSS("border-top-width", "2px");
       }
 
       await page.evaluate(() => document.fonts.ready);

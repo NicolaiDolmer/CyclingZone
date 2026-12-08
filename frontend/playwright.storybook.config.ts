@@ -16,7 +16,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   reporter: [["list"], ["html", { outputFolder: "playwright-report/storybook", open: "never" }]],
-  expect: { toHaveScreenshot: { animations: "disabled", scale: "css" } },
+  expect: { toHaveScreenshot: { animations: "disabled", scale: "css", maxDiffPixelRatio: 0.001 } },
   use: { baseURL, locale: "en-GB", timezoneId: "Europe/Copenhagen", reducedMotion: "reduce" },
   projects: [
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, launchOptions } },

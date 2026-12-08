@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { CATALOG_RIDERS } from "../mocks/catalogData";
 import { Flag } from "../../src/components/Flag";
 import NationCell from "../../src/components/rider/NationCell";
@@ -7,7 +7,7 @@ import RiderNameCell from "../../src/components/rider/RiderNameCell";
 import TeamCell from "../../src/components/rider/TeamCell";
 import AbilityValue from "../../src/components/ui/AbilityValue";
 import SortableTh from "../../src/components/ui/SortableTh";
-import { CategoryTag, DataTable, FilterBar, JerseyDot, Segmented, Table, Td, Th, Tr, ZonePill } from "../../src/components/ui";
+import { CategoryTag, Checkbox, DataTable, FilterBar, JerseyDot, Segmented, Table, Td, Th, Tr, ZonePill } from "../../src/components/ui";
 
 const meta = { title: "TASTE/Table", excludeStories: ["RiderTable"] } satisfies Meta;
 export default meta;
@@ -20,6 +20,7 @@ const roster = [
 ];
 
 export function RiderTable({ empty = false, dense = false }) {
+  const filterId = useId();
   const [sort, setSort] = useState("rating");
   const [descending, setDescending] = useState(true);
   const [search, setSearch] = useState("");
@@ -43,11 +44,11 @@ export function RiderTable({ empty = false, dense = false }) {
 
   return (
     <div className="space-y-4">
-      <FilterBar search={{ value: search, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSearch(event.target.value), placeholder: "Search riders" }}
-        meta={`${rows.length} riders`}>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={activeOnly} onChange={(event) => setActiveOnly(event.target.checked)} /> Active riders
-        </label>
+      <FilterBar
+        search={{ value: search, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSearch(event.target.value), placeholder: "Search riders" }}
+        meta={`${rows.length} riders`}
+      >
+        <Checkbox id={filterId} label="Active riders" checked={activeOnly} onChange={(event) => setActiveOnly(event.target.checked)} />
       </FilterBar>
       <DataTable
         label="Riders"
