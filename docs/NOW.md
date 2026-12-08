@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (8/12):** **Ny PC overtager som dirigent: læs #9289 FØRST** (ejerens 16 svar + 7 Codex-spor: #9240/#9231 → #9176 #9138 → #9210/#9222 note → hooks #8370/#8209/#8617 → CI #9278/#9188 → #9287/#9285; claude:done-oprydning hos dirigenten) · DolmerPC afslutter #9288 + spejder v2 til alle (beta 08:25) og går på pause · #9230 §10.3 ejer 9/12 · PC1 fase 0 (#9263).
+> **🎯 Next action (8/12):** **Ny PC overtager som dirigent: læs #9289 + ALLE kommentarer FØRST** (ejerens 27 svar; spor: #9240/#9231+#9290 → #9176 #9138 + 4 SECURITY DEFINER-advarsler (frist ~11/12) → #9210/#9222 note → DB-spor (langsomme forespørgsler + indeks/størrelse) → hooks #8370/#8209/#8617 → CI #9278/#9188/#9291 → #9287/#9285; claude:done-oprydning, motor-drift, #7829, #7029 hos dirigenten) · DolmerPC færdig: #9288 + spejder v2/kø live for alle (#9294 e8be099bf), tog stoppet · #9230 §10.3 ejer 9/12 · PC1 fase 0 (#9263).
 >
 > **🤖 Working agent:** Dirigent 8/12 (Claude Code, NDOLMERPC) fra ca. 10:45, SSOT #9289. DolmerPC på pause.
 
