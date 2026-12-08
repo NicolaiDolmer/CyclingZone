@@ -151,6 +151,10 @@ PR'er med ejerens markør gik i stå i stilhed. Auto-toget kører derfor `script
 - `.claude/run/merge-guard.json` tæller kørsler i træk pr. PR og årsag; tælleren nulstilles, når PR'en er klar, merget eller lukket. Efter 2 kørsler med samme årsag kommer PR'en i `alerts` med forslag, loggen får `MERGE-VAGT: #N ...`, og Stop-hooken (`scripts/check-now-md.sh`) beder Claude spørge ejeren med det samme.
 - Eneste automatiske handling: ved "CI ikke startet" lukkes og genåbnes PR'en én gang pr. hoved-SHA. En markør flyttes aldrig; ejerens go gælder kun den SHA, ejeren har set.
 
+### Ejer-go bundet til version (#9289 pkt. 11, ejer 8/12)
+
+Merge-køen kalder `scripts/owner-go-check.mjs --pr N --head <sha>` ved live-gaten (plan, frisk-tjek, lige før merge). En spillervendt PR uden gyldigt ejer-go springes over med årsagen; der ventes ikke. Ejer-go gælder hovedet, eller et tidligere hoved hvis PR'ens spillervendte filer er uændrede siden. Ved hvert push skriver `owner-go-stale.yml` på PR'en, hvis go'et er blevet ugyldigt. Dirigenten viser så ejeren nyt før/efter af netop det hoved, og efter ejerens nye "merge" skrives markøren med `Nyt før/efter: <link>` (eller delta `<forrige>..<ny>`) i samme kommentar.
+
 ## Arbejdsstandard for merges (ejer 18/10: branchens bedste praksis)
 
 Efter 18/10, hvor intet blev merget i ca. 2 timer, gælder disse regler for alle sessioner:

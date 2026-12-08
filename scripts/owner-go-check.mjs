@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+// Ejer-go bundet til version (#9289 punkt 11). Se scripts/lib/owner-go-sha.mjs.
+//
+//   node scripts/owner-go-check.mjs --pr N [--head <sha>] [--repo o/r] [--json]
+//     exit 0 = maa merges (ikke ejer-go, eller gyldigt ejer-go paa dette hoved)
+//     exit 1 = ejer-go mangler eller er ugyldigt (aarsag paa stdout)
+//     exit 2 = fejl (merge-koeen behandler det som 1: fail-closed)
+//   --notify-stale: skriv EN kommentar paa PR'en, naar ejer-go er blevet ugyldigt
+//     af en spillervendt aendring (bruges af .github/workflows/owner-go-stale.yml).
+//     Exit 0 uanset dom.
+//
+// Kaldes af scripts/merge-queue.ps1 lige ved den live review-gate (plan,
+// frisk-tjek og lige foer merge).
+
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { CATEGORY, DEFAULT_REPO, classifyPr, fetchMigrationFacts, fetchPrFromGh } from './merge-queue-classify.mjs';
+import { alreadyWarned, evaluateOwnerGo, isPlayerFacing, ownerMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
+
+export function parseArgs(argv) {
+  const o = { repo: DEFAULT_REPO, json: false, notifyStale: false };
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (a === '--pr') o.pr = Number(argv[++i]);
+    else if (a === '--head') o.head = String(argv[++i] ?? '').toLowerCase();
+    else if (a === '--repo') o.repo = argv[++i];
+    else if (a === '--json') o.json = true;
+    else if (a === '--notify-stale') o.notifyStale = true;
+    else throw new Error(`ukendt argument: ${a}`);
+  }
+  if (!Number.isSafeInteger(o.pr) || o.pr <= 0) throw new Error('--pr N er paakraevet');
+  if (o.head && !/^[0-9a-f]{40}$/.test(o.head)) throw new Error('--head skal vaere en fuld SHA');
+  return o;
+}
+
+const defaultGh = (args, input) =>
+  execFileSync('gh', args, { encoding: 'utf8', input, timeout: 60_000, maxBuffer: 32 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] });
+
+// gh pr view --json files viser hoejst 100 filer.
+export const GH_FILES_CAP = 100;
+const filePaths = (files) => (files ?? []).map((f) => (typeof f === 'string' ? f : f?.path)).filter(Boolean);
+const filesUnknown = (files) => !Array.isArray(files) || !files.length || files.length >= GH_FILES_CAP;
+
+/** PR'ens egne spillervendte filer aendret fra `from` til `to`; null = ukendt (fail-closed). */
+export function makePlayerFacingChanged({ repo, prFiles, gh = defaultGh }) {
+  const own = new Set(filePaths(prFiles));
+  return (from, to) => {
+    if (filesUnknown(prFiles)) return null;
+    let res;
+    try {
+      res = JSON.parse(gh(['api', `repos/${repo}/compare/${from}...${to}`]));
+    } catch {
+      return null;
+    }
+    const files = Array.isArray(res?.files) ? res.files : null;
+    // GitHub viser hoejst 300 filer i en sammenligning: flere = ukendt.
+    if (!files || files.length >= 300) return null;
+    return files
+      .flatMap((f) => [f?.filename, f?.previous_filename])
+      .filter((p) => p && own.has(p) && isPlayerFacing(p))
+      .filter((p, i, a) => a.indexOf(p) === i);
+  };
+}
+
+export function checkPr({ pr, repo, head, classification, gh = defaultGh }) {
+  const headSha = String(pr?.headRefOid ?? '').toLowerCase();
+  if (head && head !== headSha) {
+    return { valid: false, code: 'moved', reason: `PR'ens hoved er ${headSha.slice(0, 7)}, ikke det ventede ${head.slice(0, 7)}` };
+  }
+  if (classification?.category !== CATEGORY.OWNER) {
+    return { valid: true, code: 'not-owner-go', reason: `ikke ejer-go (kategori ${classification?.category ?? '?'})` };
+  }
+  // Kun spillervendte PR'er (#9289 pkt. 11). Ejer-go af andre grunde (migration, ops)
+  // haandteres som hidtil. Ukendt/afkortet filliste = spillervendt (fail-closed).
+  if (!filesUnknown(pr?.files) && !filePaths(pr?.files).some(isPlayerFacing)) {
+    return { valid: true, code: 'not-player-facing', reason: 'ejer-go, men ingen spillervendte filer (frontend/src, locales, help.json, PatchNotesPage)' };
+  }
+  const ownerLogin = repo.split('/')[0];
+  return evaluateOwnerGo({
+    headSha,
+    markers: ownerMarkers(pr?.comments, ownerLogin),
+    playerFacingChanged: makePlayerFacingChanged({ repo, prFiles: pr?.files, gh }),
+  });
+}
+
+export function main(argv = process.argv.slice(2), { gh = defaultGh, log = (s) => process.stdout.write(`${s}\n`) } = {}) {
+  const o = parseArgs(argv);
+  const pr = fetchPrFromGh(o.pr, o.repo, (args) => gh(args));
+  Object.assign(pr, fetchMigrationFacts(pr, o.repo, { runGh: (args) => gh(args) }));
+  let classification;
+  try { classification = classifyPr(pr); } catch { classification = { category: CATEGORY.OWNER }; }
+  const verdict = checkPr({ pr, repo: o.repo, head: o.head, classification, gh });
+  if (o.notifyStale) {
+    const headSha = String(pr.headRefOid ?? '').toLowerCase();
+    if (verdict.code === 'stale' && !alreadyWarned(pr.comments, verdict.markerSha, headSha)) {
+      gh(['api', '-X', 'POST', `repos/${o.repo}/issues/${o.pr}/comments`, '--input', '-'], JSON.stringify({ body: staleCommentBody({ verdict, headSha }) }));
+      log(`PR #${o.pr}: ejer-go ugyldigt (${verdict.files.length} spillervendte filer); kommentar skrevet.`);
+    } else {
+      log(`PR #${o.pr}: ${verdict.reason}`);
+    }
+    return 0;
+  }
+  log(o.json ? JSON.stringify({ pr: o.pr, ...verdict }) : `PR #${o.pr}: ${verdict.valid ? 'OK' : 'BLOKERET'}: ${verdict.reason}`);
+  return verdict.valid ? 0 : 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    process.exitCode = main();
+  } catch (err) {
+    process.stdout.write(`owner-go-check: fejl: ${String(err?.message ?? err).split('\n')[0]}\n`);
+    process.exitCode = 2;
+  }
+}

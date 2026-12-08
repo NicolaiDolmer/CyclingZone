@@ -1,0 +1,56 @@
+name: Owner-go stale
+
+# Ejer-go bundet til version (#9289 punkt 11, ejer-ja 8/12).
+#
+# HVORFOR: ejeren gav "merge" paa #9305 (b42127d), og bagefter skulle versionen
+# aendres visuelt. Et go maa aldrig daekke et billede, ejeren ikke har set.
+#
+# Ved hvert push til en PR: har PR'en ejerens merge-markoer paa et tidligere
+# hoved, og har pushet aendret PR'ens spillervendte filer (frontend/src, locales,
+# help.json, PatchNotesPage), skrives EN kommentar: go'et gaelder ikke laengere,
+# og dirigenten skal vise ejeren et nyt foer/efter-billede. Selve spaerringen
+# sidder i merge-koeen (scripts/merge-queue.ps1 -> scripts/owner-go-check.mjs);
+# denne workflow siger det bare hoejt med det samme.
+#
+# Koerer main's version af tjekket (ikke PR'ens kode) og kun for PR'er fra
+# dette repo. Kun node + gh, ingen npm ci.
+#
+# Refs #9289.
+
+on:
+  pull_request:
+    types: [synchronize]
+
+concurrency:
+  group: owner-go-stale-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  stale:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+
+      - name: Tjek ejer-go mod det nye hoved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # Indtil tjekket findes paa main (foerste PR), er der intet at koere.
+          if [ ! -f scripts/owner-go-check.mjs ]; then echo "owner-go-check.mjs findes ikke paa main endnu"; exit 0; fi
+          node scripts/owner-go-check.mjs --pr "$PR" --repo "$GITHUB_REPOSITORY" --notify-stale

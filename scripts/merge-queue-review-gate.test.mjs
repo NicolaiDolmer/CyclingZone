@@ -57,7 +57,7 @@ test('Get-LiveReviewGateVerdict: fail-closed ved andet hoved, modsigende exit, s
 
 // Koerer merge-queue.ps1's rigtige Get-PrPlanEntry. $gateBucket = review-gate-checkets status,
 // $live = merge-check-svaret (null = merge-check maa ikke kaldes).
-function planEntry({ gateBucket, live, liveExit = live?.ok ? 0 : 1, required = 'pass' }) {
+function planEntry({ gateBucket, live, liveExit = live?.ok ? 0 : 1, required = 'pass', ownerGo = { exit: 0, out: 'PR #8935: OK: ikke ejer-go (kategori d)' } }) {
   const script = `
 $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
 $ast=[Management.Automation.Language.Parser]::ParseFile(${quote(queuePath)},[ref]$null,[ref]$null)
@@ -67,7 +67,7 @@ Invoke-Expression ($fn.Extent.Text.Replace('$PSScriptRoot', '$global:QueueRoot')
 $script:planError = $null
 . ${quote(libPath)}
 $Repo='NicolaiDolmer/CyclingZone'; $CodeRabbitNight=$false; $global:QueueRoot=${quote(fileURLToPath(new URL('.', import.meta.url)))}
-$script:head=${quote(HEAD)}; $script:liveCalls=0
+$script:head=${quote(HEAD)}; $script:liveCalls=0; $script:ownerCalls=0
 function Get-PrCheckSnapshot { [pscustomobject]@{
   required=@([pscustomobject]@{ name='ci'; bucket=${quote(required)} })
   all=@([pscustomobject]@{ name='ci'; bucket=${quote(required)} }, [pscustomobject]@{ name='review-gate'; bucket=${quote(gateBucket)}; startedAt='2026-11-30T13:07:00Z'; event='review-gate-status-verified' }) } }
@@ -84,11 +84,18 @@ function node {
     $global:LASTEXITCODE = ${liveExit}
     return ${live ? quote(JSON.stringify(live)) : "''"}
   }
+  if ($args[0] -match 'owner-go-check\\.mjs$') {
+    $script:ownerCalls++
+    $hi = [array]::IndexOf($args, '--head')
+    if ($hi -lt 0 -or $args[$hi + 1] -ne $script:head) { throw 'owner-go-check skal have det pinnede hoved' }
+    $global:LASTEXITCODE = ${ownerGo.exit}
+    return ${quote(ownerGo.out)}
+  }
   if ($args[0] -match 'merge-queue-files\\.mjs$') { $global:LASTEXITCODE = 0; return '{"touchesBackend":true,"touchesRailway":true,"touchesVercel":false,"solo":false,"needRailway":true}' }
   throw "uventet node-kald: $($args -join ' ')"
 }
 $e = Get-PrPlanEntry 8935
-[pscustomobject]@{ checksExit=$e.checksExit; checksSummary=$e.checksSummary; liveCalls=$script:liveCalls; planError=$script:planError } | ConvertTo-Json -Compress
+[pscustomobject]@{ checksExit=$e.checksExit; checksSummary=$e.checksSummary; liveCalls=$script:liveCalls; ownerCalls=$script:ownerCalls; ownerGoBlocked=$e.ownerGoBlocked; planError=$script:planError } | ConvertTo-Json -Compress
 `;
   return pwsh(script);
 }
@@ -135,4 +142,42 @@ test('koeen genlaeser Get-PrPlanEntry (inkl. live-gaten) lige foer selve merget'
   const merge = source.indexOf("& node (Join-Path $PSScriptRoot 'wave-policy.mjs') assert-merge-allowed --pr \"$n\" --repo $Repo\n  if ($LASTEXITCODE -ne 0) {\n    Write-Host \"STOP: Boelgen har aendret sig siden preflight");
   assert.ok(recheck > 0 && merge > recheck, 'recheck sker efter alle ventetider og foer merge-kaldet');
   assert.match(source, /if \(\$recheck\.checksExit -ne 0 -or/);
+});
+
+// #9289 punkt 11 (ejer 8/12): ejer-go bundet til version. #9305 fik "merge" paa b42127d,
+// og bagefter skulle versionen aendres visuelt. Koeen merger kun en spillervendt PR, naar
+// owner-go-check.mjs godkender netop det pinnede hoved.
+const GREEN = { gateBucket: 'pass', live: { ok: true, headSha: HEAD, reason: 'review-gate groen' } };
+
+test('#9289 pkt. 11: ejer-go ugyldigt paa HEAD -> roed, markeret og med aarsag', () => {
+  const entry = planEntry({ ...GREEN, ownerGo: { exit: 1, out: 'PR #8935: BLOKERET: ejer-go gaelder b42127d, men hoved aaaaaaa har aendret spillervendte filer' } });
+  assert.equal(entry.planError, null);
+  assert.equal(entry.ownerCalls, 1);
+  assert.equal(entry.checksExit, 1);
+  assert.equal(entry.ownerGoBlocked, true);
+  assert.match(entry.checksSummary, /ejer-go: .*spillervendte filer/);
+});
+
+test('#9289 pkt. 11: fejl i ejer-go-kontrollen = blokeret (fail-closed)', () => {
+  const entry = planEntry({ ...GREEN, ownerGo: { exit: 2, out: 'owner-go-check: fejl: gh' } });
+  assert.equal(entry.checksExit, 1);
+  assert.equal(entry.ownerGoBlocked, true);
+});
+
+test('#9289 pkt. 11: gyldigt ejer-go (eller ikke spillervendt) = groen; roed live-gate springer kontrollen over', () => {
+  const ok = planEntry(GREEN);
+  assert.equal(ok.planError, null);
+  assert.equal(ok.checksExit, 0);
+  assert.equal(ok.ownerCalls, 1);
+  assert.equal(ok.ownerGoBlocked, false);
+  const red = planEntry({ gateBucket: 'pass', live: { ok: false, headSha: HEAD, reason: 'roed' } });
+  assert.equal(red.ownerCalls, 0);
+  assert.equal(red.ownerGoBlocked, false);
+});
+
+test('#9289 pkt. 11: koeen springer en ejer-go-blokeret PR over uden at vente', () => {
+  const source = readFileSync(queuePath, 'utf8').replace(/\r\n/g, '\n');
+  const skip = source.indexOf('  if ($fresh.ownerGoBlocked) {');
+  const wait = source.indexOf('try { $fresh = Wait-PrGreen $n $WaitPendingMinutes }');
+  assert.ok(skip > 0 && wait > skip, 'SKIP sker foer ventetiden paa groenne checks');
 });
