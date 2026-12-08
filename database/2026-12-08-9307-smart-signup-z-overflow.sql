@@ -1,4 +1,5 @@
 BEGIN;
+SET lock_timeout = '3s';
 -- Season-scoped overflow rows remain referencable after their retirement.
 ALTER TABLE public.league_divisions ADD COLUMN IF NOT EXISTS overflow_season_id uuid REFERENCES public.seasons(id) ON DELETE SET NULL;
 
