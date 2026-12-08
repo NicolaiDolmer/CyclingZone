@@ -104,6 +104,7 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
           if (cardinality === "optional") assert.ok(rows.length <= 1, table);
           return resolve({ data: cardinality ? rows[0] ?? null : rows, error: null });
         } catch (error) {
+          // best-effort: surface PostgreSQL errors in the same result shape as PostgREST.
           if (error instanceof assert.AssertionError) return reject(error);
           errors.push({ table, message: error.message });
           return resolve({ data: null, error });
@@ -122,6 +123,7 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
         const { rows } = await db.query(sql, params);
         return { data: rows[0].result, error: null };
       } catch (error) {
+        // best-effort: return the RPC error to the application for normal error handling.
         errors.push({ table: name, message: error.message });
         return { data: null, error };
       }
