@@ -401,6 +401,23 @@ test("#4759 sen redning (1..5 eksisterende entries): notify kaldes ALDRIG — ma
   assert.deepEqual(calls, [], "1..5 er en redning af en EGEN delvis trup, ikke 'du havde intet inde'");
 });
 
+test("P11: sen autofyld bruger kun åbne ryttere, når feltet stadig når gulvet", async () => {
+  for (const blocked of [3, 4]) {
+    const state = baseState();
+    state.teams = state.teams.filter((team) => team.id === "t1");
+    state.riders = state.riders.filter((rider) => rider.team_id === "t1" && rider.id !== "t1-r9");
+    state.race_entries = [0, 1].map((n) => ({
+      race_id: race.id, team_id: "t1", rider_id: "t1-r" + n, race_role: n ? "helper" : "captain",
+    }));
+    const settled = new Set(Array.from({ length: blocked }, (_, i) => "t1-r" + (i + 2)));
+    const added = await fillMissingTeamEntries({
+      supabase: makeSupabase(state), race, stages, existingEntries: state.race_entries,
+      today: "2026-12-05", loadSettledRiderIds: async () => settled, persist: true,
+    });
+    assert.deepEqual(added.map((row) => row.rider_id).sort(), blocked === 3 ? ["t1-r5", "t1-r6", "t1-r7", "t1-r8"] : []);
+  }
+});
+
 test("#4759: persist=false sender aldrig en notifikation (intet blev rent faktisk skrevet)", async () => {
   const state = baseState();
   state.teams[0].user_id = "u-t1";

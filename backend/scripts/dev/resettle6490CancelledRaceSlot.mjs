@@ -39,11 +39,11 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
  * Backup before the apply (rule 38: nothing changes without an archive). Run in the same session,
  * after the owner's go, before applyResettlement6490.mjs. One archive table per date.
  */
-export function backupSql(tickDate) {
+export function backupSql(tickDate, { incidentRepair = false } = {}) {
   if (!ISO_DATE.test(tickDate ?? '')) throw new Error('--tick-date=YYYY-MM-DD required');
-  const table = `backup_6490_resettle_${tickDate.replaceAll('-', '')}`;
+  const table = `backup_${incidentRepair ? '9231' : '6490'}_resettle_${tickDate.replaceAll('-', '')}`;
   return `
-CREATE TABLE IF NOT EXISTS public.${table} AS
+CREATE TABLE ${incidentRepair ? '' : 'IF NOT EXISTS '}public.${table} AS
 WITH s AS (
   SELECT rider_id, season_id FROM public.training_condition_settlements
   WHERE tick_date = DATE '${tickDate}' AND status = 'needs_reconciliation'
@@ -159,17 +159,21 @@ export function parseResettleArgs(argv) {
   return opts;
 }
 
-async function main() {
-  const opts = parseResettleArgs(process.argv.slice(2));
-  if (opts.printBackup) { console.log(backupSql(opts.tickDate)); return; }
+export async function createResettlementClient() {
   const { createClient } = await import('@supabase/supabase-js');
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) throw new Error('Supabase credentials required');
-  const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
+  return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
+}
+
+export async function dryRunCancelledRaceResettlement(opts) {
+  if (opts.printBackup) { console.log(backupSql(opts.tickDate)); return; }
+  const supabase = opts.supabase ?? await createResettlementClient();
   const tickDate = opts.tickDate;
 
   // 1. The slots: settlements awaiting reconciliation, their evidence, ticks, races and dates.
-  const settlements = await fetchAllRows(() => supabase.from('training_condition_settlements')
+  const dateSettlements = await fetchAllRows(() => supabase.from('training_condition_settlements')
     .select('rider_id,season_id,tick_date,team_id,status,missing_evidence').eq('tick_date', tickDate).eq('status', 'needs_reconciliation').order('rider_id'));
+  const settlements = opts.scope ? dateSettlements.filter((row) => row.season_id === opts.scope.seasonId && opts.scope.teamIds.has(row.team_id)) : dateSettlements;
   if (!settlements.length) { console.log('Intet at genafregne: ingen afregninger venter på afstemning på datoen.'); return; }
   const riderIds = [...new Set(settlements.map((s) => s.rider_id))];
   const raceIds = [...new Set(settlements.flatMap((s) => (s.missing_evidence ?? []).map((e) => e.raceId)).filter(Boolean))];
@@ -178,7 +182,8 @@ async function main() {
     loadEvidenceRaces(supabase, raceIds, { preview: opts.preview === true }),
     fetchAllRows(() => supabase.from('training_date_work').select('team_id,season_id,tick_date,game_days,opening_conditions,status').eq('tick_date', tickDate).order('team_id')),
   ]);
-  const { slots, blocked: slotBlocked } = selectResettleSlots({ tickDate, settlements, ticks, races, works, previewUncancelled: opts.preview === true });
+  const eligibleWork = opts.scope ? works.filter((work) => work.status === 'needs_reconciliation') : works;
+  const { slots, blocked: slotBlocked } = selectResettleSlots({ tickDate, settlements, ticks, races, works: eligibleWork, previewUncancelled: opts.preview === true });
   if (!slots.length) { console.log(JSON.stringify({ resettleable: 0, blocked: slotBlocked.length, reasons: countBy(slotBlocked) })); return; }
 
   // 2. The #6061/#8606 calculation on the narrowed inputs (hash, read, hash again).
@@ -233,6 +238,10 @@ async function loadEvidenceRaces(supabase, raceIds, { preview }) {
 
 function countBy(rows) {
   return rows.reduce((acc, r) => ({ ...acc, [r.reason]: (acc[r.reason] ?? 0) + 1 }), {});
+}
+
+async function main() {
+  return dryRunCancelledRaceResettlement(parseResettleArgs(process.argv.slice(2)));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((error) => { console.error(error.message); process.exitCode = 1; });

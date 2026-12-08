@@ -60,7 +60,7 @@ import { isCalendarTickAiOnly } from './trainingCalendarTickFlag.js'; // #6110 e
 import { startRaceSessionSettlementAfterStages } from './trainingSettleRaceSession7982.js';
 import { captureException as sentryCapture } from "./sentry.js"; // #8914
 import { trainingDateContractApplies } from "./trainingCalendarGuard8914.js"; // #8914
-import { withSeniorSquadScope } from "./squads.js"; // #8914
+import { isSeniorSquadRow, withSeniorSquadScope } from "./squads.js"; // #8914
 // #8914: spaend-reglen bor i et rent modul (genbruges af kalendervagten); re-eksporteret her.
 import {
   MAX_GAME_DAY_CATCH_UP, MAX_TRAINING_DAYS_PER_DATE, TrainingDateSpanError, NO_PRIOR_GAME_DAY,
@@ -176,15 +176,12 @@ let sweepRunning = false;
 let lastCompletedDate = null;
 // #4848: off-season logges ÉN gang pr. dansk dato (se runTrainingDayCloseSweep).
 let lastOffSeasonLogDate = null;
-// #8914: dato-loftets spring logges én gang pr. (dato, indhold) (makeLoggedDayCloseSpanLoader).
-let lastPerDateSkipLogKey = null;
 
 /** Kun til test: nulstil overlap-guard, dags-claim og off-season-loggen. */
 export function __resetTrainingDayCloseStateForTests() {
   sweepRunning = false;
   lastCompletedDate = null;
   lastOffSeasonLogDate = null;
-  lastPerDateSkipLogKey = null;
 }
 
 /** Kun til test/ops: er en sweep i gang lige nu? */
@@ -439,27 +436,31 @@ export async function loadDayCloseSpans({
 }
 
 /**
- * #8914 (Fables fund): sweepens loader med en synlig linje naar design A's dato-loft
- * springer en loebsdag uden etape over (`perDateSkippedGameDays`). Samme spaend som
- * `loadDayCloseSpans`; kun loggen er ny. Een linje pr. (dato, indhold) pr. proces
- * (modul-tilstand): sweepen spoerger hvert 5. minut, og samme spring maa ikke fylde
- * loggen. ASCII-only: ops-log.
+ * #9240: forventede spring uden etaper er info for seniorpuljerne. Databasens
+ * claim er fælles for sweep-instancer og overlever deploy. Spændet returneres
+ * uanset logningen, så diagnostik aldrig stopper afregningen.
  */
 export function makeLoggedDayCloseSpanLoader({ logger = console, load = loadDayCloseSpans } = {}) {
   return async (args) => {
     const spans = await load(args);
-    const skipped = [...(spans ?? new Map())]
-      .filter(([, span]) => span?.perDateSkippedGameDays?.length)
+    const seniorDivisions = new Set(args.raceRows.filter(isSeniorSquadRow).map((race) => race.league_division_id));
+    const skipped = [...spans]
+      .filter(([divisionId, span]) => seniorDivisions.has(divisionId) && span.perDateSkippedGameDays.length)
       .map(([divisionId, span]) => `${divisionId}:${span.perDateSkippedGameDays.join("/")}`)
       .sort();
-    if (skipped.length) {
-      const key = `${args?.dayStart?.toISOString?.() ?? "?"}|${skipped.join(",")}`;
-      if (key !== lastPerDateSkipLogKey) {
-        lastPerDateSkipLogKey = key;
-        logger.warn?.(
-          `  Traenings-lukning: dato-loftet (${MAX_TRAINING_DAYS_PER_DATE} pr. dato) sprang loebsdag(e) uden etape over i ${skipped.length} division(er): ${skipped.slice(0, 20).join(", ")}`,
-        );
-      }
+    if (!skipped.length) return spans;
+
+    try {
+      const { data: claimed, error } = await args.supabase.rpc("claim_training_date_cap_log", {
+        p_tick_date: copenhagenDateString(args.dayStart), p_skipped: skipped,
+      });
+      // During roll-out, the writer can start before auto-migrate.
+      if (error && !["42883", "PGRST202"].includes(error.code)) throw error;
+      if (claimed === true) logger.info?.(
+        `  Traenings-lukning: dato-loftet (${MAX_TRAINING_DAYS_PER_DATE} pr. dato) sprang loebsdag(e) uden etape over i ${skipped.length} seniordivision(er): ${skipped.slice(0, 20).join(", ")}`,
+      );
+    } catch (error) {
+      logger.error?.("Traenings-lukning: kunne ikke registrere dato-loftets spring", error.message);
     }
     return spans;
   };
@@ -523,7 +524,7 @@ export function buildSweepPlan({
  * holder dagen aaben. Foer migrationen findes kolonnen ikke: hent uden (intet er aflyst endnu),
  * samme fallback som trainingDateReadiness.loadTrainingDateRaces.
  */
-const DAY_CLOSE_RACE_COLUMNS = "id, league_division_id, stages_completed, finalize_state";
+const DAY_CLOSE_RACE_COLUMNS = "id, league_division_id, squad, stages_completed, finalize_state";
 export function isMissingCancelledAtColumn(error) {
   if (error?.code !== "42703" && error?.code !== "PGRST204") return false;
   return String(error?.message ?? "").includes("cancelled_at");
@@ -718,8 +719,13 @@ export async function runTrainingDayCloseSweep(args = {}) {
     return { ran: false, skipped: "overlap" };
   }
   sweepRunning = true;
+  const now = args.now ?? new Date();
   try {
-    return await runTrainingDayCloseSweepGuarded(args);
+    return await runTrainingDayCloseSweepGuarded({ ...args, now });
+  } catch (error) {
+    if (!(error instanceof TrainingDateSpanError)) throw error;
+    captureDayCloseStatusError(error, { divisionId: error.divisionId }, args.captureExceptionFn ?? sentryCapture, now.getTime());
+    throw error;
   } finally {
     sweepRunning = false;
   }

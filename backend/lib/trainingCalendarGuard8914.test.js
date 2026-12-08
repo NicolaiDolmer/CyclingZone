@@ -14,6 +14,7 @@ import {
 } from "./trainingCalendarGuard8914.js";
 import {
   MAX_TRAINING_DAYS_PER_DATE, resolveDayCloseStatus, makeLoggedDayCloseSpanLoader, dryRunTomorrowTrainingDate,
+  gameDaySpansByDivision, NO_PRIOR_GAME_DAY, runTrainingDayCloseSweep, TrainingDateSpanError,
   __resetDayCloseStatusCaptureForTests, __resetTrainingDayCloseStateForTests,
   DAY_CLOSE_STATUS_CAPTURE_INTERVAL_MS,
 } from "./trainingDayCloseTrigger.js";
@@ -36,6 +37,26 @@ describe("#8914 vagten mod S6's kalender", () => {
     const result = checkTrainingCalendarFit({ divisions: s6GuardDivisions(), raceDaysPerSeason: S6_RACE_DAYS_PER_SEASON });
     assert.deepEqual(result.breaches, [], formatTrainingCalendarBreaches(result).join("\n"));
     assert.equal(result.ok, true);
+  });
+
+  it("P3: alle seniorpuljer i S6 har 135 unikke træningsløbsdage", () => {
+    for (const division of s6GuardDivisions().filter((entry) => entry.requireTrainingEveryDate)) {
+      let prior = NO_PRIOR_GAME_DAY;
+      const ticked = [];
+      for (const [index, date] of division.dates.entries()) {
+        const stages = date.gameDays.map((game_day) => ({ race_id: "r", game_day }));
+        const span = gameDaySpansByDivision(stages, new Map([["r", division.divisionId]]),
+          new Map([[division.divisionId, prior]]), {
+            axisEndByDivision: index === division.dates.length - 1
+              ? new Map([[division.divisionId, S6_RACE_DAYS_PER_SEASON - 1]]) : null,
+          }).get(division.divisionId);
+        assert.equal(span.gameDays.length, 5);
+        ticked.push(...span.gameDays);
+        prior = Math.max(...date.gameDays);
+      }
+      assert.equal(ticked.length, 135);
+      assert.equal(new Set(ticked).size, 135);
+    }
   });
 
   it("design A's spring i S6 ligger kun paa saesonens foerste datoer og kun i senioren med én pr. dato", () => {
@@ -321,6 +342,27 @@ describe("#8914 Fables fund i trainingDayCloseTrigger.js", () => {
     assert.equal(captured[0].ctx.tags.area, "training-day-close-status");
   });
 
+  it("P2: aftensweep standser ved et tabt etapeslot og drosler samme Sentry-fejl", async () => {
+    const captured = [];
+    const args = {
+      supabase: fakeSupabase({ app_config: [
+        { key: "training_condition_per_date", value: true },
+        { key: "training_tick_per_race_day", value: true },
+        { key: "daily_training_enabled", value: true },
+      ] }),
+      now: new Date("2026-12-04T20:00:00Z"),
+      runNormalized: async () => {
+        throw new TrainingDateSpanError({ divisionId: "d2", droppedGameDays: [23], stagedGameDays: [23] });
+      },
+      captureExceptionFn: (err) => captured.push(err),
+    };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await assert.rejects(runTrainingDayCloseSweep(args), TrainingDateSpanError);
+    }
+    assert.equal(captured.length, 1);
+    assert.deepEqual(captured[0].stagedGameDays, [23]);
+  });
+
   it("drosslingen foelger det injicerede ur: ny capture foerst naar intervallet er udloebet", async () => {
     const tables = s6Tables({
       mutate: (divisions) => { divisions[0].dates[2].gameDays = [divisions[0].dates[1].gameDays.at(-1) + 1, ...divisions[0].dates[2].gameDays]; },
@@ -340,20 +382,33 @@ describe("#8914 Fables fund i trainingDayCloseTrigger.js", () => {
     assert.equal(captured.length, 2, "nyt interval regnes fra seneste capture");
   });
 
-  it("sweepens loader logger dato-loftets spring én gang pr. (dato, indhold)", async () => {
-    const warnings = [];
-    const logger = { warn: (line) => warnings.push(line) };
-    const spans = new Map([["d1", { gameDays: [1, 2, 3, 4, 5], perDateSkippedGameDays: [0] }]]);
+  it("P1: dato-loftet beholder løbsdag 24–28 og logger kun seniorspring som info", async () => {
+    const info = [], warnings = [];
+    const logger = { info: (line) => info.push(line), warn: (line) => warnings.push(line) };
+    const raceRows = [
+      { id: "senior", league_division_id: "d2", squad: "senior" },
+      { id: "junior", league_division_id: "j1", squad: "junior" },
+    ];
+    const spans = gameDaySpansByDivision([
+      { race_id: "senior", game_day: 28 }, { race_id: "junior", game_day: 28 },
+    ], new Map([["senior", "d2"], ["junior", "j1"]]), new Map([["d2", 22], ["j1", 21]]));
+    const claims = new Set();
+    const supabase = { rpc: async (name, args) => {
+      assert.equal(name, "claim_training_date_cap_log");
+      const key = JSON.stringify(args);
+      const data = !claims.has(key);
+      claims.add(key);
+      return { data, error: null };
+    } };
     const load = makeLoggedDayCloseSpanLoader({ logger, load: async () => spans });
-    const dayStart = new Date("2026-11-29T23:00:00Z");
-    assert.equal(await load({ dayStart }), spans, "spaendet er uaendret");
-    await load({ dayStart });
-    assert.equal(warnings.length, 1);
-    assert.match(warnings[0], /d1:0/);
-    await load({ dayStart: new Date("2026-11-30T23:00:00Z") });
-    assert.equal(warnings.length, 2, "ny dato = ny linje");
-    const quiet = makeLoggedDayCloseSpanLoader({ logger, load: async () => new Map([["d1", { gameDays: [5], perDateSkippedGameDays: [] }]]) });
-    await quiet({ dayStart });
-    assert.equal(warnings.length, 2, "intet spring = ingen linje");
+    const args = { supabase, raceRows, dayStart: new Date("2026-12-03T23:00:00Z") };
+    assert.equal(await load(args), spans);
+    await load(args);
+    assert.deepEqual(spans.get("d2").gameDays, [24, 25, 26, 27, 28]);
+    assert.deepEqual(spans.get("d2").perDateSkippedGameDays, [23]);
+    assert.equal(warnings.length, 0);
+    assert.equal(info.length, 1);
+    assert.match(info[0], /d2:23/);
+    assert.doesNotMatch(info[0], /j1/);
   });
 });
