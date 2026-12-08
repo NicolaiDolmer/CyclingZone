@@ -1,5 +1,5 @@
 import { expect, test } from "./e2e-base.js";
-import { installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
+import { corsHeaders, installNetworkMocks, json, login, RIDERS, stabilizePage, TEST_TEAM } from "./fixtures.js";
 
 // #5159 — porten foran automatisk genindlaesning (Codex-fund B1 + M1 + M2 + M3).
 //
@@ -430,31 +430,39 @@ test("ingen opdaterings-stribe for en anonym besoegende paa forsiden", async ({ 
 
 // --- B1: en spilflade bag login --------------------------------------------
 
-test("B1 traening: en ugemt ugekladde blokerer reloadet, Gem frigiver det", async ({ page, browserName }) => {
+test("B1 traening: en ugemt ugekladde blokerer reloadet efter blur", async ({ page, browserName }) => {
   test.skip(
     browserName !== "chromium",
     "Ren mekanik uden motor-afhaengighed: daekket linje for linje af releaseWatch.test.js og koert i Chromium. WebKit-shard'en ligger paa tidsbudgettet (#4647); de motor-afhaengige scenarier — B1-blur-reproduktionen, det sikre punkt, bannerets bekraeftelse + klik, den glade sti, M2 og M3 — koerer i BEGGE motorer.",
   );
   const state = await setupReleaseHarness(page);
+  await page.clock.setSystemTime(new Date("2026-11-23T12:00:00Z"));
+  const rider = { ...RIDERS[0], team_id: TEST_TEAM.id };
+  const days = Object.fromEntries(["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((day) => [day, { session: "tempo" }]));
+  await page.route("**/api/feature-flags", (route) => json(route, {
+    flags: { training_w1_v2: true, training_groups: true, training_programs: true, training_program_cells: true },
+  }));
+  await page.route("**/rest/v1/riders**", (route) => route.request().method() === "OPTIONS"
+    ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) })
+    : json(route, [rider]));
+  await page.route("**/api/training/me**", (route) => json(route, {
+    enabled: true, betaTester: true, teamId: TEST_TEAM.id, plans: {}, condition: {}, progress: {}, capped: {},
+    trainability: {}, weekPlan: null, riderWeekPlans: {}, racingToday: {}, effortLevels: true,
+  }));
+  await page.route("**/api/training/groups", (route) => json(route, {
+    enabled: true, groups: [{ id: "group-a", name: "Group A", programKey: "sprinter", days, members: [{ riderId: rider.id, followsGroup: true }] }],
+  }));
+  await page.route("**/api/training/programs", (route) => json(route, {
+    enabled: true, cellsEnabled: true, assigned: {}, seeds: {},
+    catalog: [{ key: "sprinter", name: { en: "Sprinter" }, tagline: { en: "Sprint week" }, days: Object.fromEntries(Object.keys(days).map((day) => [day, "tempo"])) }],
+  }));
   await login(page);
-  // Ugerytme-editoren bor paa "Week plan"-fanen (#3746 trin 7).
   await page.goto("/training?tab=weekplan");
-  await expect(page.locator("#root")).toBeVisible();
   const loadsBefore = await documentLoads(page);
 
-  // Ugerytme-panelets select'er er kladde indtil Gem. Vi aendrer én og flytter
-  // fokus vaek — den praecise tilstand auditten kaldte "beskytter fokus, ikke
-  // arbejde". #5485: fanens foerste select er "Plan for" (hold/rytter), som
-  // ikke er en kladde; dagenes vaelgere staar i ugeplanens raekker.
-  const weekSelect = page.locator('[data-testid="training-week-plan-row"] select:visible').first();
-  await expect(weekSelect).toBeVisible({ timeout: 20_000 });
-  const options = await weekSelect.locator("option").all();
-  const values = [];
-  for (const option of options) values.push(await option.getAttribute("value"));
-  const current = await weekSelect.inputValue();
-  const other = values.find((v) => v && v !== current);
-  test.skip(!other, "ugerytme-panelet har kun én mulig vaerdi i dette mock-datasaet");
-  await weekSelect.selectOption(other);
+  const monday = page.locator('[data-testid="program-w1-day"][data-weekday="mon"]');
+  await monday.getByTestId("program-w1-effort-hard").first().click();
+  await expect(page.getByTestId("program-w1-unsaved")).toContainText("1");
   await page.locator("h1").first().click();
 
   state.served = { release: "e2e-sha-b", frontend: "e2e-frontend-b" };
