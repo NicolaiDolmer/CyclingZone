@@ -367,14 +367,19 @@ test("#9231 (Codex P1 #9244) ingen afregnede ledere: ingen rolle-skrivning", asy
   assert.equal(f.supabase.__writes.filter((w) => w.table === "race_entries" && w.op === "update").length, 0);
 });
 
-test("#9231 etape 1: tømmes feltet af afregnede ryttere, aflyses løbet med den sande grund", async () => {
-  const f = await freshStage({ stageIndex: 0, settlements: ENTRANTS.map((e) => ({ rider_id: e.rider_id, status: "complete" })) });
-  const result = await f.run();
-  assert.equal(result.cancelled, true);
-  assert.equal(result.cancelReason, "missed_date");
-  assert.deepEqual(f.calls.cancel, ["race-1"]);
-  assert.equal(f.calls.applyStageResult, 0);
-  assert.equal(f.calls.hold.length, 0);
+test("P8: en afregnet rytter sender feltet under gulvet, så etapen aflyses", async () => {
+  const entrants = ENTRANTS.filter((entry) => entry.team_id === "A");
+  assert.equal(entrants.length, 6);
+  for (const now of ["2026-12-05T00:50:00Z", "2026-12-05T10:00:00Z"]) {
+    const f = await freshStage({ stageIndex: 0, entrants, settlements: [{ rider_id: "a1", status: "complete" }] });
+    const result = await f.run({ now: new Date(now) });
+    assert.equal(result.cancelled, true);
+    assert.equal(result.cancelReason, "missed_date");
+    assert.deepEqual(f.calls.cancel, ["race-1"]);
+    assert.equal(f.calls.applyStageResult, 0);
+    assert.equal(f.calls.fatigue, 0);
+    assert.equal(f.calls.hold.length, 0);
+  }
 });
 
 test("#9231 etape 1: afregnes en startende efter at feltet blev bygget, venter etapen stille (ingen hold, ingen aflysning)", async () => {

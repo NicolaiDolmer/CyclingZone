@@ -58,7 +58,7 @@ import { processDailySeasonCountCheck } from "./lib/dailySeasonCountCheck.js";
 import { checkSeasonTransitionKeyDrift } from "./lib/seasonTransitionKeyGuard.js"; // #4129
 import { processDiscordBotTokenCheck } from "./lib/discordBotTokenCheck.js";
 import { runTrainingSweep } from "./lib/trainingSweep.js";
-import { runTrainingDayCloseSweep, createTrainingDayCloseFailureTracker, dryRunTomorrowTrainingDate } from "./lib/trainingDayCloseTrigger.js"; // #4847, #8914
+import { runTrainingDayCloseSweep, createTrainingDayCloseFailureTracker, dryRunTomorrowTrainingDate, TrainingDateSpanError } from "./lib/trainingDayCloseTrigger.js"; // #4847, #8914
 import { runAiRecoverySweep } from "./lib/aiRecoverySweep.js";
 import { runScoutSweep } from "./lib/scoutSweep.js";
 import { runWageDeductionSweep } from "./lib/wageDeductionSweep.js";
@@ -725,6 +725,10 @@ async function runTrainingSweepCron() {
 // rent no-op-tick, saa den kan sameksistere med runTrainingSweepCron ovenfor indtil
 // cutover. Overlap-guarden bor i modulet (kode-invariant, testet), ikke her.
 const trainingDayCloseFailureTracker = createTrainingDayCloseFailureTracker();
+function captureUnhandledTrainingDayCloseError(error, context) {
+  // The sweep already reports this typed error with a shared throttle.
+  if (!(error instanceof TrainingDateSpanError)) sentryCapture(error, context);
+}
 async function runTrainingDayCloseCron() {
   const result = await runTrainingDayCloseSweep({
     supabase,
@@ -2098,7 +2102,7 @@ export function startCron() {
   // besvares når den er det — sweepen selv er gated (kl. 20 + finalization + flag)
   // og har både overlap-guard og dags-claim, så en tæt polling er gratis.
   startClockAlignedInterval(
-    trackedTick("training day-close", monitorCron("training-day-close", runTrainingDayCloseCron, CRON_MONITOR_5MIN)),
+    trackedTick("training day-close", monitorCron("training-day-close", runTrainingDayCloseCron, CRON_MONITOR_5MIN), { captureException: captureUnhandledTrainingDayCloseError }),
     { offsetMs: 25 * 1000, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS }
   );
 

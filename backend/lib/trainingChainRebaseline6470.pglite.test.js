@@ -12,6 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
+import { makeLoggedDayCloseSpanLoader, gameDaySpansByDivision, TrainingDateSpanError, __resetTrainingDayCloseStateForTests } from './trainingDayCloseTrigger.js';
 import { runNormalizedTrainingDateSweep, healExplainedTrainingQuarantine, TRAINING_QUARANTINE_HEAL_CALLS, __resetNormalizedTrainingDateCacheForTests } from './trainingDateClose.js';
 
 const file = async name => (await readFile(new URL(`../../database/${name}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
@@ -20,7 +21,7 @@ const id = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const SEASON = id(900), TEAM = id(1), OTHER_TEAM = id(2);
 const RIDERS = [id(11), id(12), id(13)];
 const D6 = '2026-12-06', D7 = '2026-12-07', D8 = '2026-12-08';
-const DAYS = { [D6]: [35, 36, 37, 38, 39], [D7]: [40, 41, 42, 43, 44], [D8]: [45, 46, 47, 48, 49] };
+const DAYS = { '2026-12-04': [24, 25, 26, 27, 28], '2026-12-05': [30, 31, 32, 33, 34], [D6]: [35, 36, 37, 38, 39], [D7]: [40, 41, 42, 43, 44], [D8]: [45, 46, 47, 48, 49] };
 const AT = {
   registered6: '2026-12-06T07:09:36Z', evening6: '2026-12-06T19:25:32Z', registered7: '2026-12-07T11:02:29Z',
   late6: '2026-12-07T13:30:25Z', evening7: '2026-12-07T19:00:00Z', heal: '2026-12-08T09:00:00Z', registered8: '2026-12-08T08:00:00Z',
@@ -75,15 +76,19 @@ const count = async (db, sql) => (await db.query(sql)).rows[0].n;
 
 // The real save for one race day, shaped like the engine's report. The date's last race day
 // settles the condition: `closing` gives each rider's settled condition (default: unchanged).
-async function commitDay(db, { date, day, at, riders = RIDERS, team = TEAM, closing = {}, openings: read = null }) {
+async function commitDay(db, { date, day, at, riders = RIDERS, team = TEAM, closing = {}, openings: read = null, raceLoads = [], observeReceipts = false }) {
   const openings = read ?? (await workRow(db, date, team)).opening_conditions;
   const current = Object.fromEntries((await db.query(`SELECT rider_id, to_jsonb(c) AS c FROM rider_condition c WHERE rider_id = ANY(${arr(riders)})`)).rows.map(r => [r.rider_id, r.c]));
+  const receiptDays = new Map(observeReceipts ? (await db.query(
+    'SELECT rider_id,array_agg(game_day ORDER BY game_day) AS days FROM training_rider_ticks WHERE season_id=$1 AND tick_date=$2 GROUP BY rider_id',
+    [SEASON, date])).rows.map(row => [row.rider_id, row.days]) : []);
   const report = { condition_per_date: true, riders: riders.map(rider => ({
-    rider_id: rider, game_day: day, intensity: 'normal', condition_before_date: openings[rider], condition_observed: current[rider], missing_evidence: [],
+    rider_id: rider, game_day: day, intensity: raceLoads.some(load => load.rider_id === rider && load.game_day === day) ? 'race' : 'normal', condition_before_date: openings[rider], condition_observed: current[rider], missing_evidence: [],
+    ...(observeReceipts ? { expected_date_receipt_days: receiptDays.get(rider) ?? [] } : {}),
   })) };
   const conditions = day === DAYS[date].at(-1)
     ? riders.map(rider => ({ ...openings[rider], rider_id: rider, ...(closing[rider] ?? {}), updated_at: at })) : [];
-  return (await db.query(`SELECT commit_training_date_tick('${team}','${SEASON}','senior',${day},'${date}','{${DAYS[date]}}','assistant',${j(report)},'[]',${j(conditions)},'[]','[]','[]','[]',false,'${at}') AS r`)).rows[0].r;
+  return (await db.query(`SELECT commit_training_date_tick('${team}','${SEASON}','senior',${day},'${date}','{${DAYS[date]}}','assistant',${j(report)},'[]',${j(conditions)},'[]','[]','[]',${j(raceLoads)},false,'${at}') AS r`)).rows[0].r;
 }
 
 const closing6 = Object.fromEntries(RIDERS.map(rider => [rider, { fatigue: FATIGUE_AFTER_6[rider] }]));
@@ -409,4 +414,216 @@ test('aftenkørslen selv: helingen sker før indekset, og den helede dato afregn
   assert.equal((await workRow(db, D7)).status, 'complete');
   assert.equal(await count(db, `SELECT count(*)::int n FROM training_condition_settlements WHERE tick_date='${D7}'`), 3);
   await db.close();
+});
+
+const date4 = '2026-12-04', date5 = '2026-12-05';
+const closeAt = date => date + 'T20:00:00Z';
+const repairMigration = '2026-12-08-9240-owner-gated-training-repair.sql';
+
+async function incidentDb(t) {
+  const db = await database();
+  t.after(() => db.close());
+  await db.exec("ALTER TABLE races ADD COLUMN cancelled_at timestamptz; ALTER TABLE race_entries ADD COLUMN is_auto_filled boolean, ADD COLUMN auto_filled_source text");
+  await db.exec((await file('2026-12-06-9231-start-list-owns-date.sql'))
+    .replaceAll('clock_timestamp()', "'2026-12-05T10:00:00Z'::timestamptz"));
+  await db.exec(await file('2026-12-07-9231-frozen-slot-skip-cancelled.sql'));
+  await addRiders(db);
+  await db.exec("UPDATE rider_condition SET updated_at='2026-12-03T10:00:00Z'");
+  return db;
+}
+
+async function settleIncidentDate(db, date) {
+  await register(db, date, date + 'T09:00:00Z');
+  for (const day of DAYS[date]) await commitDay(db, { date, day, at: closeAt(date) });
+}
+
+async function dateSnapshot(db) {
+  return (await db.query(`SELECT
+    (SELECT jsonb_agg(to_jsonb(w) ORDER BY tick_date, team_id) FROM training_date_work w) AS work,
+    (SELECT jsonb_agg(to_jsonb(t) ORDER BY tick_date, rider_id, game_day) FROM training_rider_ticks t) AS ticks,
+    (SELECT jsonb_agg(to_jsonb(s) ORDER BY tick_date, rider_id) FROM training_condition_settlements s) AS settlements,
+    (SELECT jsonb_agg(to_jsonb(c) ORDER BY rider_id) FROM rider_condition c) AS conditions,
+    (SELECT jsonb_agg(to_jsonb(a) ORDER BY tick_date, team_id) FROM training_condition_timeout_outbox a) AS alarms`)).rows[0];
+}
+
+async function repeatSweep(db, { dates, loadSpans, rpc }) {
+  const today = dates.at(-1), team = { id: TEAM, league_division_id: 'd2' };
+  const jobs = dates.map(tickDate => ({ tickDate, season: { id: SEASON, number: 6 } }));
+  const result = await runNormalizedTrainingDateSweep({
+    supabase: { rpc }, now: new Date(today + 'T21:00:00Z'), elapsedClock: () => 0,
+    loadIndex: async () => ({ jobs, today, activeSeasonId: SEASON }),
+    loadTeams: async () => [team],
+    loadContext: async ({ tickDate }) => {
+      if (loadSpans) await loadSpans({
+        supabase: { rpc }, dayStart: new Date(tickDate + 'T00:00:00Z'),
+        raceRows: [{ league_division_id: 'd2', squad: 'senior' }],
+      });
+      return { teams: [team], riders: RIDERS.map(id => ({ id, team_id: TEAM })) };
+    },
+    loadWorkRows: async ({ tickDate }) => [await workRow(db, tickDate)],
+    loadJoinedRiders: async () => [],
+    healQuarantine: async () => [],
+    dispatchAlarms: async () => ({ dates: 0, failed: 0 }),
+    refreshRankings: async () => {},
+    runDay: async () => assert.fail('No completed training tick may run again'),
+  });
+  assert.equal(result.failed, 0);
+  assert.equal(result.planned, 0);
+}
+
+test('P12: sweep, late race load and selection preserve a complete date', async (t) => {
+  const db = await incidentDb(t);
+  await settleIncidentDate(db, date4);
+  const before = await dateSnapshot(db);
+  const race = id(930), rider = RIDERS[0];
+  const loads = [{ rider_id: rider, load: 10 }];
+  await db.query("INSERT INTO races(id,season_id) VALUES($1,$2)", [race, SEASON]);
+  await db.query("INSERT INTO race_stage_schedule VALUES($1,1,27,'2026-12-04T14:20:00Z')", [race]);
+  await db.query("INSERT INTO race_simulation_runs(race_id,stage_number,entrant_snapshot,condition_load_snapshot) VALUES($1,1,$2,$3)",
+    [race, JSON.stringify([rider]), JSON.stringify(loads)]);
+  await assert.rejects(db.query('SELECT record_training_race_load($1,1,$2)', [race, JSON.stringify(loads)]),
+    /Race load arrived after date settlement/);
+  const anotherRace = id(931);
+  await db.query("INSERT INTO races(id,season_id) VALUES($1,$2)", [anotherRace, SEASON]);
+  await db.query("INSERT INTO race_stage_schedule VALUES($1,1,27,'2026-12-04T15:20:00Z')", [anotherRace]);
+  const rejected = err => err.code === '23514' && /selection_rider_date_settled/.test(err.message);
+  await assert.rejects(db.query("INSERT INTO race_entries(race_id,rider_id,team_id,race_role) VALUES($1,$2,$3,'helper')",
+    [anotherRace, rider, TEAM]), rejected);
+  for (const source of ['hub', 'assistant']) {
+    await assert.rejects(db.query('SELECT replace_team_race_entries($1,$2,$3)', [TEAM, anotherRace,
+      JSON.stringify([{ rider_id: rider, race_role: 'helper', auto_filled_source: source }])]), rejected);
+  }
+  __resetNormalizedTrainingDateCacheForTests();
+  await repeatSweep(db, { dates: [date4] });
+  assert.deepEqual(await dateSnapshot(db), before);
+  assert.equal(await count(db, 'SELECT count(*)::int n FROM training_race_loads'), 0);
+});
+
+test('P13: sweeping both settled dates after restart adds no ticks, log claims or alarms', async (t) => {
+  const db = await incidentDb(t);
+  const logMigration = await file('2026-12-08-9240-training-date-cap-log.sql');
+  await db.exec(logMigration);
+  await db.exec(logMigration);
+  await settleIncidentDate(db, date4);
+  await settleIncidentDate(db, date5);
+  const before = await dateSnapshot(db);
+  const rpc = async (name, args) => {
+    assert.equal(name, 'claim_training_date_cap_log');
+    const { rows } = await db.query('SELECT claim_training_date_cap_log($1,$2) AS claimed', [args.p_tick_date, args.p_skipped]);
+    return { data: rows[0].claimed, error: null };
+  };
+  const logs = [];
+  for (let boot = 0; boot < 2; boot++) {
+    __resetNormalizedTrainingDateCacheForTests();
+    __resetTrainingDayCloseStateForTests();
+    const loadSpans = makeLoggedDayCloseSpanLoader({
+      logger: { info: line => logs.push(line) },
+      load: async () => new Map([['d2', { perDateSkippedGameDays: [23] }]]),
+    });
+    await repeatSweep(db, { loadSpans, rpc, dates: [date4, date5] });
+    assert.equal(logs.length, 2, 'one log per date despite alternating dates and resetting process state');
+    assert.equal(await count(db, 'SELECT count(*)::int n FROM training_date_cap_log'), 2);
+    assert.deepEqual(await dateSnapshot(db), before);
+  }
+});
+
+test('P14b: otherwise explainable quarantines on both incident dates stay owner-gated', async (t) => {
+  const db = await incidentDb(t);
+  for (const [date, rider] of [[date4, RIDERS[0]], [date5, RIDERS[1]]]) {
+    await register(db, date, date + 'T09:00:00Z', [rider]);
+    await db.query(`INSERT INTO training_condition_settlements(rider_id,season_id,tick_date,team_id,status,opening_condition,applied_condition)
+      SELECT $1,$2,DATE '2026-12-03',$3,'complete',opening_conditions->($1::uuid::text),opening_conditions->($1::uuid::text)
+      FROM training_date_work WHERE tick_date=$4`, [rider, SEASON, TEAM, date]);
+    await db.query('SELECT quarantine_training_date_riders($1,$2,$3,$4,$5,$6)',
+      [TEAM, SEASON, date, [rider], 'unsafe_current_state', closeAt(date)]);
+    assert.equal((await db.query('SELECT * FROM training_quarantine_heal_candidates($1,$2,$3)', [TEAM, SEASON, date])).rows.length, 1);
+  }
+  const before = await dateSnapshot(db);
+  await db.exec(await file(repairMigration));
+  assert.deepEqual(await heal(db), []);
+  assert.deepEqual(await dateSnapshot(db), before);
+});
+
+test('P15: the date lifecycle preserves the race-or-training invariant from pending through complete', async (t) => {
+  const db = await incidentDb(t);
+  const activeRace = id(930), cancelledRace = id(931), rider = RIDERS[0];
+  await db.query("INSERT INTO races(id,season_id,stages) VALUES($1,$3,2),($2,$3,3)", [activeRace, cancelledRace, SEASON]);
+  await db.query(`INSERT INTO race_stage_schedule VALUES
+    ($1,1,31,'2026-12-05T14:20:00Z'),($1,2,37,'2026-12-06T14:20:00Z'),
+    ($2,1,32,'2026-12-05T14:20:00Z')`, [activeRace, cancelledRace]);
+  const loads = [{ rider_id: rider, race_id: activeRace, stage_number: 1, game_day: 31, load: 10 }];
+  const recordLoad = () => db.query('SELECT record_training_race_load($1,1,$2)', [activeRace, JSON.stringify(loads)]);
+  for (const [raceId, entrant, day] of [[activeRace, rider, 31], [cancelledRace, RIDERS[1], 32]]) {
+    await db.query("INSERT INTO race_entries(race_id,rider_id,team_id,race_role) VALUES($1,$2,$3,'helper')", [raceId, entrant, TEAM]);
+    await db.query(`INSERT INTO training_train_now_locks(rider_id,team_id,season_id,tick_date,instant_at,instant_entry_snapshot)
+      VALUES($1,$2,$3,$4,'2026-12-05T09:00:00Z',$5)`,
+    [entrant, TEAM, SEASON, date5, JSON.stringify({ slots: [{ raceId, stageNumber: 1, gameDay: day }] })]);
+  }
+  await register(db, date5, date5 + 'T09:00:00Z');
+  assert.equal((await workRow(db, date5)).status, 'pending');
+  await commitDay(db, { date: date5, day: 30, at: closeAt(date5), observeReceipts: true });
+  assert.equal((await workRow(db, date5)).status, 'partial');
+  await assert.rejects(commitDay(db, { date: date5, day: 31, at: closeAt(date5), observeReceipts: true }), /Frozen training slot requires current race evidence/);
+  await db.query("UPDATE races SET cancelled_at='2026-12-05T16:00:00Z' WHERE id=$1", [cancelledRace]);
+  await commitDay(db, { date: date5, day: 32, at: closeAt(date5), observeReceipts: true, riders: [RIDERS[1]] });
+  await db.query("INSERT INTO race_simulation_runs(race_id,stage_number,entrant_snapshot,condition_load_snapshot) VALUES($1,1,$2,$3)",
+    [activeRace, JSON.stringify([rider]), JSON.stringify(loads)]);
+  await db.query("UPDATE races SET stages_completed=1 WHERE id=$1", [activeRace]);
+  await recordLoad();
+  for (const day of DAYS[date5].slice(1)) await commitDay(db, { date: date5, day, at: closeAt(date5), observeReceipts: true, raceLoads: loads });
+  assert.equal((await workRow(db, date5)).status, 'complete');
+  const { rows } = await db.query(`SELECT t.rider_id,t.game_day,t.report->>'intensity' AS intensity, l.load IS NOT NULL AS raced
+    FROM training_rider_ticks t LEFT JOIN training_race_loads l USING (rider_id,season_id,game_day,tick_date)
+    WHERE t.tick_date=$1`, [date5]);
+  assert.equal(rows.length, 15);
+  assert.equal(rows.filter(row => row.raced).length, 1);
+  assert.ok(rows.every(row => row.intensity === (row.raced ? 'race' : 'normal')));
+  const before = await dateSnapshot(db);
+  await recordLoad();
+  assert.equal((await commitDay(db, { date: date5, day: 31, at: closeAt(date5), observeReceipts: true, raceLoads: loads })).already_ran, true);
+  assert.deepEqual(await dateSnapshot(db), before);
+  assert.throws(() => gameDaySpansByDivision(
+    [{ race_id: activeRace, game_day: 29 }, { race_id: activeRace, game_day: 34 }],
+    new Map([[activeRace, 'd2']]), new Map([['d2', 28]])), TrainingDateSpanError);
+});
+
+test('P7: the cancelled junior race does not block the sweep or any frozen training slot', async (t) => {
+  const db = await incidentDb(t);
+  const raceId = id(930);
+  await db.query("INSERT INTO races(id,season_id,stages) VALUES($1,$2,3)", [raceId, SEASON]);
+  await db.query("INSERT INTO race_stage_schedule VALUES($1,1,27,'2026-12-04T14:20:00Z')", [raceId]);
+  for (const rider of RIDERS) {
+    await db.query("INSERT INTO race_entries(race_id,rider_id,team_id,race_role) VALUES($1,$2,$3,'helper')", [raceId, rider, TEAM]);
+    await db.query(`INSERT INTO training_train_now_locks(rider_id,team_id,season_id,tick_date,instant_at,instant_entry_snapshot)
+      VALUES($1,$2,$3,$4,'2026-12-04T09:00:00Z',$5)`,
+    [rider, TEAM, SEASON, date4, JSON.stringify({ slots: [{ raceId, stageNumber: 1, gameDay: 27 }] })]);
+  }
+  await db.query("UPDATE races SET cancelled_at='2026-12-04T15:00:00Z' WHERE id=$1", [raceId]);
+  await register(db, date4, date4 + 'T09:00:00Z');
+  __resetNormalizedTrainingDateCacheForTests();
+  const result = await runNormalizedTrainingDateSweep({
+    supabase: {}, now: new Date(closeAt(date4)), elapsedClock: () => 0,
+    loadIndex: async () => ({ jobs: [{ tickDate: date4, season: { id: SEASON, number: 6 } }], today: date4, activeSeasonId: SEASON }),
+    loadContext: async () => ({
+      teams: [{ id: TEAM, league_division_id: 'd2' }],
+      riders: RIDERS.map(id => ({ id, team_id: TEAM })),
+      races: [{ id: raceId, cancelled_at: '2026-12-04T15:00:00Z', stages_completed: 0, squad: 'junior' }],
+      stages: [{ race_id: raceId, stage_number: 1, game_day: 27 }],
+      entries: RIDERS.map(rider_id => ({ rider_id, race_id: raceId })),
+    }),
+    loadWorkRows: async () => [await workRow(db, date4)],
+    loadSweepMemory: async () => false,
+    healQuarantine: async () => [],
+    dispatchAlarms: async () => ({ dates: 0, failed: 0 }),
+    refreshRankings: async () => {},
+    runDay: async ({ gameDay, eligibleRiderIds }) => {
+      assert.deepEqual(eligibleRiderIds, RIDERS);
+      return commitDay(db, { date: date4, day: gameDay, at: closeAt(date4), observeReceipts: true });
+    },
+  });
+  assert.equal(result.failed, 0);
+  assert.equal(result.pending, 0);
+  assert.equal((await workRow(db, date4)).status, 'complete');
+  assert.equal(await count(db, "SELECT count(*)::int n FROM training_rider_ticks WHERE report->>'intensity'='normal'"), 15);
+  assert.equal(await count(db, 'SELECT count(*)::int n FROM training_condition_timeout_outbox'), 0);
 });

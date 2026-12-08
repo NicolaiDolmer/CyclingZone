@@ -20,6 +20,7 @@ import { incidentInjuryUpsertRows } from './raceRunner.js';
 import { resolveIncidentInjuryEndDate } from './injuryRaceDays.js';
 import { programWeekDaysFor, setProgramCell, stripProgramFromWeekDays } from "./trainingPrograms.js";
 import { TRAINING_PROGRAMS_FLAG_KEY } from "./trainingProgramsFlag.js";
+import { findManualOverlapConflicts, raceBindingWindow } from "./raceBinding.js";
 import { applyJsonArrowProjection } from "./__fixtures__/postgrestJsonProjection.js";
 
 // ── In-memory Supabase-mock ───────────────────────────────────────────────────
@@ -2151,7 +2152,18 @@ async function runDate9204(state) {
 }
 const intensities9204 = (byDay, riderId) => DAYS_9204.map((day) => byDay.get(day)[riderId].intensity);
 
-test("#9204: junior bundet til et etapeloeb uden etape paa datoen traener alle fem felter", async () => {
+test("P6: junior bundet til et etapeloeb uden etape paa datoen traener alle fem felter", async () => {
+  const windowByRace = new Map([
+    ["junior-tour", raceBindingWindow([
+      { game_day: 27, scheduled_at: "2026-12-04T14:20:00Z" },
+      { game_day: 37, scheduled_at: "2026-12-06T14:20:00Z" },
+    ])],
+    ["other-race", raceBindingWindow([{ game_day: 31, scheduled_at: "2026-12-05T14:20:00Z" }])],
+  ]);
+  assert.deepEqual(findManualOverlapConflicts({
+    windowByRace,
+    entries: ["junior-tour", "other-race"].map(race_id => ({ race_id, rider_id: "r-jun" })),
+  }), [{ rider_id: "r-jun", keepRaceId: "junior-tour", dropRaceId: "other-race" }]);
   const state = seedThreeSquadsDate9204();
   const byDay = await runDate9204(state);
   assert.deepEqual(intensities9204(byDay, "r-jun"), ["hard", "hard", "hard", "hard", "hard"], "ingen tvungen hvile");
@@ -2162,11 +2174,13 @@ test("#9204: junior bundet til et etapeloeb uden etape paa datoen traener alle f
   assert.ok(scores.every((row) => row.was_race_day === false));
 });
 
-test("#9204: senior paa en GT-dato koerer sit felt og traener GT-hviledagens fire felter", async () => {
+test("P5: senior paa en GT-dato koerer sit felt og traener GT-hviledagens fire felter", async () => {
   const state = seedThreeSquadsDate9204();
   const byDay = await runDate9204(state);
   assert.deepEqual(intensities9204(byDay, "r-sen"), ["hard", "hard", "race", "hard", "hard"]);
   assert.equal(byDay.get(22)["r-sen"].race_day, true);
+  const trainingDays = (state.rider_training_scores ?? []).filter((row) => row.rider_id === "r-sen" && !row.was_race_day);
+  assert.deepEqual(trainingDays.map((row) => row.game_day), DAYS_9204.filter((day) => day !== 22));
 });
 
 test("#9204: U23 koerer sit felt og traener resten, samme regel som senior og junior", async () => {

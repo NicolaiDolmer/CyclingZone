@@ -354,7 +354,7 @@ test("#9248 (dommer fund 6) holdte løb læses med eget opslag, uafhængigt af m
 
 // Krav e (dirigent 7/12): flere datoer. Vagten kører hvert kvarter; ops_alert_state bærer
 // signaturen fra kørsel til kørsel. Ét hold giver én alarm, uanset hvor mange vagtløb der ser det.
-test("#9248 krav e: holdet på 4/12 og senere på 5/12 giver hver én alarm, gentagne vagtløb ingen ekstra", async () => {
+test("P9: holdet på 4/12 og senere på 5/12 giver hver én alarm, gentagne vagtløb ingen ekstra", async () => {
   const at = (iso) => new Date(iso);
   const heldOn = (stage, tickDate, heldAt) => ({
     id: "r9", name: "Junior Tour", finalize_updated_at: heldAt,

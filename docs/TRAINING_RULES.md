@@ -250,6 +250,28 @@ kopieres aldrig ind som registrerede aktiviteter; manglende rapportbevis
 bevares som manglende. Dagsprojektionen samler stadig datoens faktiske ticks
 i `trainingDailyReceipt.ts`. Ingen træningsskrivning eller flag ændres.
 
+## Dato-loftets log og afstemning for 4.–5. december 2026 (#9240, #9231)
+
+Et registreret spring over en løbsdag uden etape logges som info for seniorpuljer.
+Databasen gemmer én logregistrering pr. dansk dato og sæt af spring, også på tværs
+af genstart. En etapedag, der falder uden for datoens spænd, stopper afregningen
+for datoen og rapporteres til Sentry med samme drossling som Træn nu.
+
+Kun aktive managerhold, der var berettigede på datoen, tæller i efterkontrollen
+af S6 den 4/12 og 5/12. Uafklarede afregninger på de to datoer er udelukket fra
+den automatiske heling. `backend/scripts/dev/repairTrainingDates9231.mjs` bruger
+#6490's beregning og writer til dokumenterede, aflyste løb. Uafklarede rækker med
+andet eller manglende bevis forbliver til afstemning.
+
+Kør dry-run for én dato ad gangen fra `backend/` med `--tick-date=YYYY-MM-DD
+--as-of=<ISO-tidspunkt>`. Dirigenten viser optælling, blokerede årsager og
+planens præcise SHA-256 til ejeren. Efter ejerens ordrette "kør" tages backup
+med værktøjets `--print-backup-sql` og derefter apply med `--apply --owner-go=kør
+--plan=<payload> --approved-hash=<SHA-256>`, mens afregningen står stille. En
+ændret kilde kræver en ny dry-run. Verificér bagefter hver dato for alle
+berettigede hold og deres ryttere med `--tick-date=YYYY-MM-DD --verify`.
+Kontrollen omfatter manglende holdregistreringer og ryttere uden fem kvitteringer.
+
 ## Aflyste løb er aldrig træningsbevis ([#9205](https://github.com/NicolaiDolmer/CyclingZone/issues/9205) / [#6490](https://github.com/NicolaiDolmer/CyclingZone/issues/6490), ejer 5/12)
 
 - Et aflyst løb (`races.cancelled_at` sat, se RACE_ENGINE_RULES "Et løb uden felt ved første start aflyses varigt") blev aldrig afholdt. Ingen af dets etaper er en aktivitet på datoen.
