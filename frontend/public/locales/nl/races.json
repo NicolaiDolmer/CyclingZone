@@ -2324,6 +2324,7 @@
     "accumulatedSub": "Topscorers per totaal aantal punten over alle edities",
     "palmares": "Palmares",
     "winnersBySeason": "Winnaars per seizoen",
+    "scrollHint": "Veeg voor meer kolommen",
     "viewLabel": "Toon geschiedenis als",
     "matrixHint": "Wijs een renner aan om alle plaatsen van die renner op te lichten.",
     "bestRidersAcross": "{count, plural, one {Over # editie} other {Over # edities}}",

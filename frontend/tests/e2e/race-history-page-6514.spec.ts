@@ -159,15 +159,15 @@ test.describe("løbssiden #6514", () => {
     const scroller = page.getByTestId("race-history-best").locator("[data-scroll-x]");
     const widths = await scroller.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
     expect(widths.scroll).toBeGreaterThan(widths.client);
-    // Fade i højre kant viser flere kolonner, indtil man har scrollet til enden.
-    const fade = page.getByTestId("race-history-best").locator("[data-scroll-fade]");
-    await expect(fade).toBeVisible();
+    // En linje under tabellen viser flere kolonner, indtil man har scrollet til enden.
+    const hint = page.getByTestId("race-history-best").locator("[data-scroll-hint]");
+    await expect(hint).toBeVisible();
     const nameCell = page.getByTestId("race-history-best").locator("tbody tr").first().locator("td").first();
     const before = await nameCell.boundingBox();
     await scroller.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
     const after = await nameCell.boundingBox();
     expect(Math.round(after!.x)).toBe(Math.round(before!.x));
-    await expect(fade).toHaveCount(0);
+    await expect(hint).toHaveCount(0);
   });
 
   test("billeder: løbssiden desktop + mobil", async ({ page }) => {

@@ -2305,6 +2305,7 @@
     "accumulatedSub": "Top riders by total points across all editions",
     "palmares": "Palmarès",
     "winnersBySeason": "Winners by season",
+    "scrollHint": "Swipe for more columns",
     "viewLabel": "Show history as",
     "matrixHint": "Point at a rider to light up every place they own.",
     "bestRidersAcross": "{count, plural, one {Across # edition} other {Across # editions}}",

@@ -2324,6 +2324,7 @@
     "accumulatedSub": "Meilleurs coureurs selon le total de points sur toutes les éditions",
     "palmares": "Palmarès",
     "winnersBySeason": "Vainqueurs par saison",
+    "scrollHint": "Faites glisser pour voir plus de colonnes",
     "viewLabel": "Afficher l'historique en",
     "matrixHint": "Survolez un coureur pour mettre en évidence toutes ses places.",
     "bestRidersAcross": "{count, plural, one {Sur # édition} other {Sur # éditions}}",

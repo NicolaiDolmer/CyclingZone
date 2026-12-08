@@ -43,7 +43,7 @@ function RiderName({ f, hoverKey, onHover, className = "" }) {
       onMouseLeave={() => onHover(null)}
       className={`inline-flex min-w-0 items-center gap-1 rounded-cz-sm ${lit ? "bg-cz-accent/10 text-cz-accent-t" : ""} ${className}`}
     >
-      {f.nat && <Flag code={f.nat} />}
+      {f.nat && <Flag code={f.nat} title={undefined} />}
       {f.riderId ? (
         <RiderLink id={f.riderId} className="truncate hover:text-cz-accent-t transition-colors">{f.name}</RiderLink>
       ) : (
@@ -55,10 +55,10 @@ function RiderName({ f, hoverKey, onHover, className = "" }) {
 
 /**
  * Vandret scroll til brede tabeller på mobil. Scrollbaren er tynd og altid
- * synlig, og en fade i højre kant viser, at der er flere kolonner, indtil
- * man har scrollet til enden. Navnekolonnen er sticky i selve tabellen.
+ * synlig, og en linje under tabellen viser på mobil, at der er flere
+ * kolonner, indtil man har scrollet til enden. Navnekolonnen er sticky i selve tabellen.
  */
-function ScrollX({ children }) {
+function ScrollX({ children, hint }) {
   const ref = useRef(null);
   const [more, setMore] = useState(false);
   useEffect(() => {
@@ -72,7 +72,7 @@ function ScrollX({ children }) {
     return () => { el.removeEventListener("scroll", update); ro?.disconnect(); };
   }, []);
   return (
-    <div className="relative">
+    <div>
       <div
         ref={ref}
         data-scroll-x
@@ -81,7 +81,9 @@ function ScrollX({ children }) {
         {children}
       </div>
       {more && (
-        <div aria-hidden="true" data-scroll-fade className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-cz-card to-transparent" />
+        <p data-scroll-hint className="mt-1 flex items-center justify-end gap-0.5 text-xs text-cz-3 md:hidden">
+          {hint}<ChevronRightIcon size={12} aria-hidden="true" />
+        </p>
       )}
     </div>
   );
@@ -102,7 +104,7 @@ function holderLine(holders, t, manyKey = "history.records.shared") {
   return holders.map((h, i) => (
     <span key={h.key}>
       {i > 0 && " · "}
-      {h.nat && <Flag code={h.nat} className="me-1" />}
+      {h.nat && <Flag code={h.nat} className="me-1" title={undefined} />}
       {h.name}
     </span>
   ));
@@ -233,7 +235,7 @@ export default function RaceHistoryPage() {
               {records.strongestNation && (
                 <RecordCell
                   label={t("history.records.strongestNation")}
-                  value={<><Flag code={records.strongestNation.nat} className="me-1.5" />{getCountryName(records.strongestNation.nat, i18n.language)}</>}
+                  value={<><Flag code={records.strongestNation.nat} className="me-1.5" title={undefined} />{getCountryName(records.strongestNation.nat, i18n.language)}</>}
                 >
                   {t("history.records.nationLine", { podiums: records.strongestNation.podiums, jerseys: records.strongestNation.jerseys })}
                 </RecordCell>
@@ -285,7 +287,7 @@ export default function RaceHistoryPage() {
                     {[0, 1, 2].map((i) => (
                       <tr key={`p${i}`}>
                         <th scope="row" className="sticky left-0 z-table-col whitespace-nowrap border-b border-cz-border bg-cz-card py-2 pe-3 text-left text-[12.5px] font-medium text-cz-2">
-                          {i === 0 && <JerseyDot color={JERSEY_COLOR.gc} className="me-1.5 align-[-1px]" />}
+                          {i === 0 && <JerseyDot color={JERSEY_COLOR.gc} className="me-1.5 align-[-1px]" title={undefined} />}
                           {podiumLabel(i + 1)}
                         </th>
                         {rows.map((r) => (
@@ -298,7 +300,7 @@ export default function RaceHistoryPage() {
                     {jerseys.map((type) => (
                       <tr key={type}>
                         <th scope="row" className="sticky left-0 z-table-col whitespace-nowrap border-b border-cz-border bg-cz-card py-2 pe-3 text-left text-[12.5px] font-medium text-cz-2">
-                          <JerseyDot color={JERSEY_COLOR[type]} className="me-1.5 align-[-1px]" />
+                          <JerseyDot color={JERSEY_COLOR[type]} className="me-1.5 align-[-1px]" title={undefined} />
                           {jerseyLabel(type)}
                         </th>
                         {rows.map((r) => (
@@ -316,7 +318,7 @@ export default function RaceHistoryPage() {
 
             {/* Vindere pr. sæson (A). Altid på mobil; på desktop via "Vindere pr. sæson". */}
             <div className={view === "palmares" ? "md:hidden" : ""} data-testid="race-history-winners">
-              <ScrollX>
+              <ScrollX hint={t("history.scrollHint")}>
                 <table className="w-full border-collapse text-[13px]" aria-label={t("history.winnersBySeason")}>
                   <thead>
                     <tr className="text-left text-2xs uppercase tracking-[.04em] text-cz-3">
@@ -327,7 +329,7 @@ export default function RaceHistoryPage() {
                       <th scope="col" className="border-b border-cz-border px-3 py-2 font-medium">{podiumLabel(3)}</th>
                       {jerseys.map((type) => (
                         <th key={type} scope="col" className="hidden whitespace-nowrap border-b border-cz-border px-3 py-2 font-medium md:table-cell">
-                          <JerseyDot color={JERSEY_COLOR[type]} className="me-1.5 align-[-1px]" />{jerseyLabel(type)}
+                          <JerseyDot color={JERSEY_COLOR[type]} className="me-1.5 align-[-1px]" title={undefined} />{jerseyLabel(type)}
                         </th>
                       ))}
                     </tr>
@@ -343,7 +345,7 @@ export default function RaceHistoryPage() {
                         </td>
                         <td className="hidden border-b border-cz-border px-3 py-2 text-cz-2 md:table-cell">
                           {r.podium[0]?.team
-                            ? <TeamLink id={r.podium[0].teamId} className="hover:text-cz-accent-t transition-colors">{r.podium[0].team}</TeamLink>
+                            ? <TeamLink id={r.podium[0].teamId} tab={undefined} className="hover:text-cz-accent-t transition-colors">{r.podium[0].team}</TeamLink>
                             : "–"}
                         </td>
                         <td className="border-b border-cz-border px-3 py-2"><RiderName f={r.podium[1]} hoverKey={hoverKey} onHover={setHoverKey} /></td>
@@ -368,7 +370,7 @@ export default function RaceHistoryPage() {
             {riders.length === 0 ? (
               <p className="py-4 text-center text-sm text-cz-3">{t("history.noResultsYet")}</p>
             ) : (
-              <ScrollX>
+              <ScrollX hint={t("history.scrollHint")}>
                 <table className="w-full border-collapse text-[13px]" aria-label={t("history.bestRiders")}>
                   <thead>
                     <tr className="text-2xs uppercase tracking-[.04em] text-cz-3">
@@ -414,8 +416,8 @@ export default function RaceHistoryPage() {
                   const pct = (r.points / maxPoints) * 100;
                   return (
                     <div key={r.key} className="flex items-center gap-3">
-                      <div className="w-32 shrink-0 truncate text-right text-xs text-cz-2 sm:w-44" title={r.name}>
-                        {r.nat && <Flag code={r.nat} className="me-0.5" />}
+                      <div className="w-32 shrink-0 truncate text-right text-xs text-cz-2 sm:w-44" title={r.name ?? undefined}>
+                        {r.nat && <Flag code={r.nat} className="me-0.5" title={undefined} />}
                         {r.name}
                       </div>
                       <div className="h-5 flex-1 overflow-hidden rounded-full bg-cz-subtle">

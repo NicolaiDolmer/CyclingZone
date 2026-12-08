@@ -2324,6 +2324,7 @@
     "accumulatedSub": "Mejores ciclistas por total de puntos en todas las ediciones",
     "palmares": "Palmarés",
     "winnersBySeason": "Ganadores por temporada",
+    "scrollHint": "Desliza para ver más columnas",
     "viewLabel": "Mostrar el historial como",
     "matrixHint": "Señala a un corredor para resaltar todos sus puestos.",
     "bestRidersAcross": "{count, plural, one {En # edición} other {En # ediciones}}",

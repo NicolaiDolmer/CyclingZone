@@ -2305,6 +2305,7 @@
     "accumulatedSub": "Top ryttere efter samlede point på tværs af alle udgaver",
     "palmares": "Palmarès",
     "winnersBySeason": "Vindere pr. sæson",
+    "scrollHint": "Stryg til siden for flere kolonner",
     "viewLabel": "Vis historikken som",
     "matrixHint": "Peg på en rytter for at fremhæve alle rytterens pladser.",
     "bestRidersAcross": "{count, plural, one {På tværs af # udgave} other {På tværs af # udgaver}}",
