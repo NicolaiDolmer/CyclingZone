@@ -63,6 +63,7 @@
  */
 
 import { applyHumanTeamFilter } from "./humanTeamFilter.js";
+import { SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { captureException } from "./sentry.js";
 
@@ -372,6 +373,7 @@ export async function carryTrainingPlans({
   supabase,
   fromSeasonId,
   toSeasonId,
+  toSeasonNumber = null,
   dryRun = false,
   humanTeams = null,
   ridersByTeam = null,
@@ -412,6 +414,7 @@ export async function carryTrainingPlans({
     teams: 0,
   };
 
+  const keepRestPlans = Number(toSeasonNumber) >= SUNDAY_TRANSITION_FROM_SEASON;
   const rows = [];
   const teamsWithCarry = new Set();
   for (const plan of source) {
@@ -433,7 +436,7 @@ export async function carryTrainingPlans({
       stats.skipped_already_present += 1;
       continue;
     }
-    if (plan.intensity === "rest") {
+    if (!keepRestPlans && plan.intensity === "rest") {
       // #7637: en hvile-plan som ingen har rørt må ikke følge med ind i en ny
       // sæson og lade rytteren stå stille. Rytteren får standardplanen, og
       // manageren kan stadig vælge hvile bevidst i den nye sæson.
@@ -724,6 +727,7 @@ export function findHandlerDrift() {
  * @param {object}  args.supabase
  * @param {string}  args.fromSeasonId  sæsonen der lukkes
  * @param {string}  args.toSeasonId    sæsonen der åbnes
+ * @param {number|null} [args.toSeasonNumber] sæsonnummeret styrer overførsel af hvileplaner
  * @param {boolean} [args.dryRun]      true = ingen writes, kun tal
  * @returns {Promise<object>}
  */
@@ -731,6 +735,7 @@ export async function carryOverManagerSetup({
   supabase,
   fromSeasonId,
   toSeasonId,
+  toSeasonNumber = null,
   dryRun = false,
 }) {
   if (!supabase?.from) throw new Error("Supabase client required");
@@ -762,6 +767,7 @@ export async function carryOverManagerSetup({
     supabase,
     fromSeasonId,
     toSeasonId,
+    toSeasonNumber,
     dryRun,
     humanTeams,
     ridersByTeam,

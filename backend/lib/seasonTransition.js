@@ -1080,6 +1080,7 @@ export async function transitionToNextSeason({
         supabase,
         fromSeasonId,
         toSeasonId: plan.to_season.id,
+        toSeasonNumber: plan.to_season.number,
         dryRun: true,
       });
     } catch (err) {
@@ -1599,6 +1600,7 @@ export async function transitionToNextSeason({
       supabase,
       fromSeasonId,
       toSeasonId: plan.to_season.id,
+      toSeasonNumber: plan.to_season.number,
       dryRun: false,
     });
     log.push({ phase: "manager_setup_carry_over", ...carry });
