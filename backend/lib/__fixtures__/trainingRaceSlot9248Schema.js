@@ -42,6 +42,7 @@ const migrations = [
   '2026-09-30-5860-shared-race-day-recovery.sql',
   '2026-09-30-5860-spent-race-days.sql',
   '2026-10-01-traen-nu-locks.sql',
+  '2026-10-01-training-fatigue-rules.sql',
   '2026-10-01-training-groups.sql',
   '2026-10-10-6439-training-follows-rider.sql',
   '2026-10-12-6490-rider-training-seen.sql',
@@ -82,7 +83,9 @@ export async function setupTrainingRaceSlotPg17(t, port) {
   }
   t.after(async () => {
     await db.end();
-    try { await admin.query("DROP DATABASE " + database + " WITH (FORCE)"); }
+    // Pool shutdown can resolve before the server observes every socket close.
+    // Let PostgreSQL wait for normal disconnects before dropping the fixture.
+    try { await admin.query("DROP DATABASE " + database); }
     finally { await admin.end(); }
   });
 
