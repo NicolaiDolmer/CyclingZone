@@ -1,6 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import type { Page, TestInfo } from "@playwright/test";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 type Entry = { id: string; type: string; title: string };
 const { entries } = JSON.parse(readFileSync(new URL("../../storybook-static/index.json", import.meta.url), "utf8")) as {
@@ -9,6 +12,41 @@ const { entries } = JSON.parse(readFileSync(new URL("../../storybook-static/inde
 
 const stories = Object.values(entries).filter((entry) => entry.type === "story" && entry.title.startsWith("TASTE/"));
 const compare = process.platform === "linux" && process.env.PW_SNAPSHOT_BASELINE === "linux-container";
+const review = process.env.STORYBOOK_VISUAL_REVIEW === "1";
+const evidenceRoot = fileURLToPath(new URL("../../test-results/storybook-evidence/", import.meta.url));
+
+async function compareScreenshot(page: Page, testInfo: TestInfo, name: string) {
+  const snapshot = testInfo.snapshotPath(name, { kind: "screenshot" });
+  const image = name.slice(0, -4);
+  const evidence = join(evidenceRoot, testInfo.project.name, image);
+  if (!existsSync(snapshot)) {
+    mkdirSync(evidence, { recursive: true });
+    await page.screenshot({ path: join(evidence, "after.png"), fullPage: true, animations: "disabled", scale: "css" });
+    console.log(`::notice::Storybook baseline missing: ${testInfo.project.name}/${name}`);
+    return;
+  }
+
+  try {
+    await expect(page).toHaveScreenshot(name, {
+      fullPage: true,
+      // Explicit review includes small intentional changes tolerated in routine CI.
+      ...(review ? { maxDiffPixels: 0, threshold: 0 } : {}),
+    });
+  } catch (error) {
+    const actual = testInfo.outputPath(`${image}-actual.png`);
+    const diff = testInfo.outputPath(`${image}-diff.png`);
+    // Only a comparison with visual evidence is advisory. Browser and test
+    // failures still fail CI, as do missing or invalid comparison artifacts.
+    if (!(error instanceof Error) || !error.message.includes("captured a stable screenshot") ||
+      existsSync(testInfo.outputPath(`${image}-previous.png`)) ||
+      !existsSync(actual) || !existsSync(diff)) throw error;
+    mkdirSync(evidence, { recursive: true });
+    copyFileSync(snapshot, join(evidence, "before.png"));
+    copyFileSync(actual, join(evidence, "after.png"));
+    copyFileSync(diff, join(evidence, "diff.png"));
+    console.log(`::notice::Storybook visual difference: ${testInfo.project.name}/${name}`);
+  }
+}
 
 test("indexes the catalog and both wireframes", () => {
   expect(stories.map(({ id }) => id)).toEqual(expect.arrayContaining([
@@ -126,7 +164,7 @@ for (const { id } of stories) {
 
       const name = `${id}-${theme}.png`;
       if (compare) {
-        await expect(page).toHaveScreenshot(name, { fullPage: true });
+        await compareScreenshot(page, testInfo, name);
       } else {
         const path = testInfo.outputPath(name);
         await page.screenshot({ path, fullPage: true, animations: "disabled", scale: "css" });

@@ -8,7 +8,9 @@ on:
       - "frontend/src/index.css"
       - "frontend/.storybook/**"
       - "frontend/tests/storybook/**"
+      - "frontend/playwright.storybook.config.ts"
       - "frontend/package-lock.json"
+      - ".github/workflows/storybook-visual.yml"
 
 permissions:
   contents: read
@@ -19,12 +21,11 @@ concurrency:
 
 jobs:
   storybook-visual:
-    # Drafts only run through the repository's explicit snapshot refresh label.
+    # A same-repository label can request evidence on a draft.
     if: >-
       (github.event.action != 'labeled' && !github.event.pull_request.draft) ||
       (github.event.action == 'labeled' && github.event.label.name == 'storybook snapshots' &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       github.event.pull_request.head.ref != github.event.repository.default_branch)
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     container:
@@ -33,6 +34,9 @@ jobs:
       options: --ipc=host
     env:
       PW_SNAPSHOT_BASELINE: linux-container
+      STORYBOOK_VISUAL_REVIEW: ${{ github.event.action == 'labeled' && '1' || '0' }}
+    outputs:
+      evidence: ${{ steps.evidence.outputs.present }}
     defaults:
       run:
         working-directory: frontend
@@ -50,16 +54,27 @@ jobs:
       - run: npm ci
       - run: npm run build-storybook
       - name: Compare stories to committed baselines
-        if: github.event.action != 'labeled'
         run: npm exec -- playwright test -c playwright.storybook.config.ts --update-snapshots=none
-      - name: Refresh changed baselines
-        if: github.event.action == 'labeled'
-        run: npm exec -- playwright test -c playwright.storybook.config.ts --update-snapshots=changed
+      - name: Summarize visual differences
+        id: evidence
+        if: "${{ !cancelled() }}"
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=test-results/storybook-evidence
+          if [ -d "$dir" ]; then
+            count=$(find "$dir" -name after.png -type f | wc -l)
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            printf '%s Storybook comparisons have images for review in the storybook-visual-evidence artifact.\n' "$count" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "No Storybook pixel differences or missing baselines were recorded." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: github.event.action == 'labeled'
+        if: "${{ !cancelled() && steps.evidence.outputs.present == 'true' }}"
         with:
-          name: storybook-snapshots
-          path: frontend/tests/storybook/snapshots/
+          name: storybook-visual-evidence
+          path: frontend/test-results/storybook-evidence/
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -70,12 +85,12 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  commit-baselines:
+  publish-evidence:
     needs: storybook-visual
     if: >-
-      github.event.action == 'labeled' && github.event.label.name == 'storybook snapshots' &&
+      !cancelled() && github.event.action == 'labeled' && github.event.label.name == 'storybook snapshots' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.head.ref != github.event.repository.default_branch
+      (!github.event.pull_request.draft || needs.storybook-visual.result != 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -84,54 +99,46 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
-      HEAD_REF: ${{ github.event.pull_request.head.ref }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
       GIT_CONFIG_GLOBAL: /dev/null
       GIT_CONFIG_SYSTEM: /dev/null
       GIT_CONFIG_NOSYSTEM: "1"
     steps:
-      # As in update-snapshots.yml, the write job has no PR checkout and executes
-      # no PR code. It builds a commit from validated PNGs in a fresh bare repo.
+      # The write job has no PR checkout and runs no PR code. It publishes only
+      # review PNGs to a dedicated ref. A person commits any approved baselines.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.storybook-visual.result == 'success' && needs.storybook-visual.outputs.evidence == 'true'
         with:
-          name: storybook-snapshots
-          path: ${{ runner.temp }}/storybook-snapshots
-      - name: Commit and push refreshed PNGs
+          name: storybook-visual-evidence
+          path: ${{ runner.temp }}/storybook-evidence
+      - name: Show before, after and diff images in the pull request
+        if: needs.storybook-visual.result == 'success'
         shell: bash
         env:
-          PUSH_TOKEN: ${{ secrets.AUTO_MERGE_PAT || github.token }}
-          HAS_PAT: ${{ secrets.AUTO_MERGE_PAT != '' }}
+          HAS_EVIDENCE: ${{ needs.storybook-visual.outputs.evidence }}
         run: |
           set -euo pipefail
-          g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }
-          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
-          echo "::add-mask::$auth"
-          gr() { g -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" "$@"; }
-
-          remote="https://github.com/$REPO.git"
-          ref="refs/heads/$HEAD_REF"
-          g check-ref-format "$ref"
-          if [ "$(gr ls-remote "$remote" "$ref" | cut -f1)" != "$HEAD_SHA" ]; then
-            echo "::error::The PR branch moved. Reapply the label to refresh its current head."
-            exit 1
+          run_url="$GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"
+          if [ "$(gh pr view "$PR_NUMBER" --repo "$REPO" --json headRefOid --jq .headRefOid)" != "$HEAD_SHA" ]; then
+            echo "::warning::The PR moved. Reapply the label to review the current head."
+            exit 0
+          fi
+          if [ "$HAS_EVIDENCE" != true ]; then
+            gh pr comment "$PR_NUMBER" --repo "$REPO" --body "Storybook found no visual differences on $HEAD_SHA. [Run]($run_url)"
+            exit 0
           fi
 
-          src="$RUNNER_TEMP/storybook-snapshots"
-          prefix="frontend/tests/storybook/snapshots"
-          png_path='^(desktop-chromium|mobile-chromium|mobile-webkit)/taste-[a-z0-9-]+-(light|dark)\.png$'
+          src="$RUNNER_TEMP/storybook-evidence"
+          png_path='^(desktop-chromium|mobile-chromium|mobile-webkit)/taste-[a-z0-9-]+-(light|dark)/(before|after|diff)\.png$'
           if [ ! -d "$src" ] || [ -n "$(find "$src" ! -type f ! -type d -print -quit)" ]; then
-            echo "::error::Expected a directory of regular PNG files."
+            echo "::error::Expected a directory of regular evidence PNGs."
             exit 1
           fi
-          g init -q --bare "$RUNNER_TEMP/storybook-snapshot-repo.git"
-          export GIT_DIR="$RUNNER_TEMP/storybook-snapshot-repo.git"
-          export GIT_INDEX_FILE="$RUNNER_TEMP/storybook-snapshot-index"
-          gr fetch -q --no-tags --depth=1 "$remote" "$HEAD_SHA"
-          g read-tree "$HEAD_SHA"
-          mode_at() { g ls-tree "$HEAD_SHA" -- "$1" | cut -d ' ' -f1; }
-
-          count=0
+          g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }
+          g init -q --bare "$RUNNER_TEMP/storybook-evidence.git"
+          export GIT_DIR="$RUNNER_TEMP/storybook-evidence.git"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/storybook-evidence-index"
           while IFS= read -r -d '' file; do
             name="${file#"$src"/}"
             if [[ ! "$name" =~ $png_path ]] ||
@@ -139,51 +146,51 @@ jobs:
               echo "::error::Unexpected path or non-PNG file in the Storybook artifact."
               exit 1
             fi
-            rel="$prefix/$name"
-            for parent in frontend frontend/tests frontend/tests/storybook "$prefix" "$prefix/${name%%/*}"; do
-              mode=$(mode_at "$parent")
-              if [ -n "$mode" ] && [ "$mode" != 040000 ]; then
-                echo "::error::A snapshot ancestor is not a directory."
-                exit 1
-              fi
-            done
-            mode=$(mode_at "$rel")
-            if [ -n "$mode" ] && [ "$mode" != 100644 ]; then
-              echo "::error::The snapshot destination is not a normal file."
-              exit 1
-            fi
             blob=$(g hash-object -w -- "$file")
-            g update-index --add --cacheinfo "100644,$blob,$rel"
-            count=$((count + 1))
+            g update-index --add --cacheinfo "100644,$blob,$name"
           done < <(find "$src" -type f -print0)
-          if [ "$count" = 0 ]; then
-            echo "::error::The Storybook artifact contained no snapshots."
+          mapfile -t cases < <(find "$src" -mindepth 2 -maxdepth 2 -type d | LC_ALL=C sort)
+          if [ "${#cases[@]}" -eq 0 ]; then
+            echo "::error::The Storybook artifact contained no comparison cases."
             exit 1
           fi
+          for dir in "${cases[@]}"; do
+            if [ ! -f "$dir/after.png" ] ||
+              { [ -f "$dir/before.png" ] && [ ! -f "$dir/diff.png" ]; } ||
+              { [ -f "$dir/diff.png" ] && [ ! -f "$dir/before.png" ]; }; then
+              echo "::error::Incomplete Storybook comparison."
+              exit 1
+            fi
+          done
 
+          ref="refs/heads/storybook-evidence/pr-$PR_NUMBER/run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           tree=$(g write-tree)
-          if [ "$tree" != "$(g rev-parse "$HEAD_SHA^{tree}")" ]; then
-            commit=$(g -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit-tree "$tree" -p "$HEAD_SHA" -m 'test(storybook): refresh Linux baselines' \
-              -m "PR #$PR_NUMBER. Run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID")
-            push_auth=$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)
-            echo "::add-mask::$push_auth"
-            used_pat="$HAS_PAT"
-            if ! g -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $push_auth" push -q "$remote" "$commit:$ref"; then
-              if [ "$HAS_PAT" != true ] || [ "$(gr ls-remote "$remote" "$ref" | cut -f1)" != "$HEAD_SHA" ]; then
-                echo "::error::The snapshot commit could not be pushed to the original PR head."
-                exit 1
-              fi
-              gr push -q "$remote" "$commit:$ref"
-              used_pat=false
-            fi
-            printf 'Updated Storybook baselines on the PR branch at %s.\n' "$commit" >> "$GITHUB_STEP_SUMMARY"
-            if [ "$used_pat" != true ]; then
-              printf '%s\n' 'The GitHub Actions token pushed the commit. This does not start CI on the new head. A draft can be marked ready to start checks. For an already-ready PR, close and reopen it to restart CI.' >> "$GITHUB_STEP_SUMMARY"
-            fi
-          else
-            echo "The committed Storybook baselines already match." >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - name: Clear snapshot refresh label
+          commit=$(g -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit-tree "$tree" -m "docs(storybook): visual evidence for PR #$PR_NUMBER")
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          g -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push -q "https://github.com/$REPO.git" "$commit:$ref"
+
+          raw="https://raw.githubusercontent.com/$REPO/$commit"
+          comment="$RUNNER_TEMP/storybook-comment.md"
+          for ((offset=0; offset<${#cases[@]}; offset+=24)); do
+            {
+              printf '### Storybook visual review\n\nHead: %s · [Run and PNG artifact](%s)\n\n' "$HEAD_SHA" "$run_url"
+              printf '%s\n\n' 'Review the images before committing any approved after PNGs as baselines.'
+              printf '%s\n' '| Story and browser | Before | After | Diff |' '| --- | --- | --- | --- |'
+              for dir in "${cases[@]:offset:24}"; do
+                name="${dir#"$src"/}"
+                printf '| %s | ' "$name"
+                if [ -f "$dir/before.png" ]; then
+                  printf '![Before](%s/%s/before.png) | ![After](%s/%s/after.png) | ![Diff](%s/%s/diff.png) |\n' "$raw" "$name" "$raw" "$name" "$raw" "$name"
+                else
+                  printf 'New baseline | ![After](%s/%s/after.png) | No previous image |\n' "$raw" "$name"
+                fi
+              done
+            } > "$comment"
+            gh pr comment "$PR_NUMBER" --repo "$REPO" --body-file "$comment"
+          done
+      - name: Clear snapshot review label
         if: "${{ !cancelled() }}"
         run: gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label "storybook snapshots"
