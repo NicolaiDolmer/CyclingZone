@@ -219,6 +219,24 @@ En tabel er så bred, som dens kolonner har brug for, og den strækkes aldrig ud
 3. **UI og UX hører sammen.** En TASTE-ændring beskriver både udseendet (UI) og brugen (UX): hvad spilleren skal gøre, hvor mange tryk, tastatur, skærmlæser, telefon.
 4. **Låst er låst.** En valgt standard for computer og telefon står fast. Den åbnes kun igen, hvis ejeren selv beder om det, eller hvis en måling viser et konkret problem. Så slipper vi for frem og tilbage.
 
+### P25 · Tabelstandarden: alle tabeller ens (FORSLAG 8/12, afventer ejerens valg, #9329)
+
+> **Status: forslag efter P24.** Intet bygges, før ejeren har valgt A eller B og sagt ja. Specifikationen er det levende wireframe; detaljer, inventering og udrulning står i [`TABLE_STANDARD.md`](TABLE_STANDARD.md).
+
+Alle datatabeller i manager-appen (ca. 150, se inventeringen) bygges på den fælles TanStack-`DataTable` (P22) og opfører sig ens:
+
+1. **Overskriften bliver stående**, når spilleren ruller ned.
+2. **Nation og navn bliver stående**, når spilleren ruller til siden. Tabellens rækkehandling (fx «Byd») står fast i højre kant.
+3. **Scrollbaren er altid synlig.** Er tabellen bredere end rammen, står den vandrette scrollbar nederst på skærmen, også før spilleren har rullet. Ejervalg mellem:
+   - **A · boks der passer:** tabellens rulleboks måles fra sin egen top, så bunden altid står på skærmen. Ens i alle browsere. Ulempe: to rulleflader (siden og boksen).
+   - **B · siden ruller, scrollbaren følger med (anbefalet):** siden ruller som én flade, overskriften står øverst på skærmen, og scrollbaren står fast nederst, så længe tabellen er i billedet. Kræver Chrome/Edge 156+ (også Android). Safari, iPhone og Firefox får automatisk A.
+4. **Rækkerne er 33 px** på computeren (`dense` er standard på alle datatabeller). Kontroller i rækker er 26 px høje. Én værdi pr. celle: bud og sluttid står i hver sin kolonne. Trykflader på touch er stadig 44 px (P16).
+5. **Én kolonneknap pr. tabel**, «Kolonner N/M» i titellinjen (P21). Den åbner kolonnearket med **alle** tabellens kolonner i grupper, med «Vis alle» / «Skjul alle» pr. gruppe. Navnet er altid synligt. Valget gemmes på kontoen. Evne-knapperne over tabellen og sidernes egne kolonnevælgere udgår.
+6. **Telefon:** D-047 er uændret (navn og tre tal uden vandret rul). Formen vælges af rammens bredde med container queries, ikke af skærmen. «Fuld tabel» får også sticky overskrift og scrollbaren fast over bundmenuen.
+7. **Sortering, tilstande og tastatur** som P22 og skabelonen. Rulleområdet er en navngiven region med `tabindex="0"`, så det kan rulles med tastaturet.
+
+- **Spørgsmål:** Bliver overskrift og navn stående, er scrollbaren synlig uden at rulle, er rækkerne 33 px, og viser kolonnearket alle kolonner?
+
 ## 2. Genre-referencer: hvad de gør bedre, hvad vi ikke vil
 
 | Reference | Det de gør bedre end os (lær) | Det vi IKKE vil have (undgå) |
