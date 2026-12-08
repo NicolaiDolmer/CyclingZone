@@ -79,7 +79,7 @@
   "../backend/lib/boardMandateEngine.js": {
     "TS18046": 4,
     "TS2322": 5,
-    "TS2339": 60,
+    "TS2339": 57,
     "TS2353": 13
   },
   "../backend/lib/boardMandateNames.js": {
@@ -89,10 +89,9 @@
   "../backend/lib/boardMembers.js": {
     "TS18047": 9,
     "TS2322": 9,
-    "TS2339": 63,
-    "TS2353": 12,
-    "TS2561": 1,
-    "TS2739": 5,
+    "TS2339": 57,
+    "TS2353": 11,
+    "TS2739": 4,
     "TS2741": 1
   },
   "../backend/lib/boardMidSeason.js": {
@@ -165,8 +164,8 @@
     "TS2339": 2
   },
   "../backend/lib/economyEngine.js": {
-    "TS18046": 9,
-    "TS18047": 5,
+    "TS18046": 8,
+    "TS18047": 1,
     "TS2322": 4,
     "TS2339": 20,
     "TS2345": 2,
