@@ -90,6 +90,12 @@
       "action": "{pool} tonen",
       "latest": "Bekijk de laatste uitslagen"
     },
+    "otherPools": {
+      "title": "In andere divisies",
+      "emptyHere": "Niet in {pool}",
+      "emptyHereDesc": "De koers wordt in een andere divisie gereden. Open hem hieronder.",
+      "editions": "{count, plural, one {# editie} other {# edities}}"
+    },
     "emptySearch": {
       "title": "Probeer een andere zoekopdracht",
       "desc": "Geen afgelopen koers komt overeen met die naam.",

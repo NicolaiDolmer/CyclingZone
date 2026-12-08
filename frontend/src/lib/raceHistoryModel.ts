@@ -63,6 +63,62 @@ export function matchesSearch(name: string, query: string): boolean {
   return q === "" || normalizeRaceName(name).includes(q);
 }
 
+// #6514 (ejer 8/12): søgningen skal finde løb i ALLE divisioner, ikke kun den valgte
+// pulje (Grand Tours findes kun i Division 1). Serveren kan ikke fjerne accenter, så
+// vi spørger med et løst ilike-mønster af søgningens "sikre" tegn i rækkefølge og
+// filtrerer præcist med matchesSearch bagefter. Bogstaver, der kan have accent eller
+// cedille (a e i o u y c n s z), springes over i mønstret, så "iberica" også rammer
+// "Ibérica". Returnerer null, når søgningen er for kort til at være meningsfuld.
+const ACCENTABLE = new Set(["a", "e", "i", "o", "u", "y", "c", "n", "s", "z"]);
+export function crossPoolSearchPattern(query: string): string | null {
+  const q = normalizeRaceName(query);
+  if (q.length < 3) return null;
+  const safe = [...q].filter((ch) => !ACCENTABLE.has(ch));
+  return safe.length ? `%${safe.join("%")}%` : "%";
+}
+
+export interface PoolRaceRow {
+  name: string;
+  race_type?: string | null;
+  race_class?: string | null;
+  stages?: number | null;
+  league_division_id: number | null;
+}
+export interface OtherPoolMatch {
+  key: string;
+  name: string;
+  raceType: string | null;
+  raceClass: string | null;
+  stages: number;
+  poolId: number;
+  editions: number;
+}
+
+/**
+ * Træffere i andre puljer end den viste: ét løb (navn + type) pr. pulje med antal
+ * afsluttede udgaver. Den viste pulje udelades (den står allerede i tabellen).
+ * Sorteret efter pulje-rækkefølgen (division først), derefter navn.
+ */
+export function otherPoolMatches(
+  rows: readonly PoolRaceRow[], query: string, currentPoolId: number | null, poolOrder: readonly number[],
+): OtherPoolMatch[] {
+  if (!normalizeRaceName(query)) return [];
+  const byKey = new Map<string, OtherPoolMatch>();
+  for (const r of rows) {
+    if (r.league_division_id == null || r.league_division_id === currentPoolId) continue;
+    if (!matchesSearch(r.name, query)) continue;
+    const key = `${r.league_division_id}|${r.race_type ?? ""}|${r.name}`;
+    const cur = byKey.get(key);
+    if (cur) { cur.editions += 1; continue; }
+    byKey.set(key, {
+      key, name: r.name, raceType: r.race_type ?? null, raceClass: r.race_class ?? null,
+      stages: Number(r.stages) || 1, poolId: r.league_division_id, editions: 1,
+    });
+  }
+  const rank = (id: number) => { const i = poolOrder.indexOf(id); return i === -1 ? Number.MAX_SAFE_INTEGER : i; };
+  return [...byKey.values()].sort((a, b) => rank(a.poolId) - rank(b.poolId) || a.name.localeCompare(b.name));
+}
+
 const isStageRace = (race: HistoryRace | undefined) => race?.race_type === "stage_race";
 // Motoren gemmer ALTID den endelige klassifikation som "gc" (endagsløb: etape 1).
 const primaryType = (_race: HistoryRace | undefined) => "gc";
