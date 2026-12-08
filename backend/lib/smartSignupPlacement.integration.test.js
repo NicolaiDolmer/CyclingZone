@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { runLeagueSizeAudit } from "../scripts/audit-league-size-invariant.js";
+import { createPgFixtureClient } from "./testdb/createPgFixtureClient.js";
 
 const NOW = "2026-12-08T12:00:00Z";
 const POOL_A = 11;
@@ -60,7 +61,19 @@ before(async () => {
     ALTER TABLE league_divisions ADD COLUMN squad text DEFAULT 'senior';
     ALTER TABLE teams ADD COLUMN division integer, ADD COLUMN manager_name text,
       ADD COLUMN balance integer, ADD COLUMN sponsor_income integer;
-    CREATE TABLE seasons (id uuid PRIMARY KEY, number integer NOT NULL, status text NOT NULL);
+    CREATE TABLE seasons (id uuid PRIMARY KEY, number integer NOT NULL, status text NOT NULL,
+      start_date date, race_days_total integer DEFAULT 0, race_days_completed integer DEFAULT 0);
+    ALTER TABLE teams ADD COLUMN season_1_identity_basis jsonb, ADD COLUMN starter_squad_allocated_at timestamptz;
+    ALTER TABLE riders ADD COLUMN reputation integer;
+    CREATE TABLE board_profiles (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), team_id uuid REFERENCES teams ON DELETE CASCADE,
+      plan_type text, focus text, satisfaction integer, budget_modifier numeric, season_id uuid,
+      current_goals jsonb, negotiation_status text, is_baseline boolean, plan_start_balance bigint,
+      plan_start_sponsor_income bigint, seasons_completed integer, cumulative_stage_wins integer,
+      cumulative_gc_wins integer, UNIQUE (team_id, plan_type)
+    );
+    CREATE TABLE sponsor_contracts (id uuid PRIMARY KEY, team_id uuid REFERENCES teams ON DELETE CASCADE,
+      status text);
     CREATE TABLE season_end_claims (season_id uuid PRIMARY KEY REFERENCES seasons);
     CREATE TABLE private_config (key text PRIMARY KEY, value jsonb NOT NULL);
     CREATE TABLE ops_alert_state (alert_key text PRIMARY KEY, signature text NOT NULL,
@@ -78,7 +91,7 @@ before(async () => {
       PRIMARY KEY (race_id, stage_number));
     ALTER TABLE riders ADD COLUMN pcm_id integer, ADD COLUMN nationality_code text, ADD COLUMN birthdate date,
       ADD COLUMN height integer, ADD COLUMN weight integer, ADD COLUMN popularity integer, ADD COLUMN uci_points integer,
-      ADD COLUMN is_u25 boolean, ADD COLUMN potentiale integer, ADD COLUMN archetype_draw jsonb, ADD COLUMN generation_tag text,
+      ADD COLUMN is_u25 boolean, ADD COLUMN potentiale decimal(3,1), ADD COLUMN archetype_draw jsonb, ADD COLUMN generation_tag text,
       ADD COLUMN stat_fl integer, ADD COLUMN stat_bj integer, ADD COLUMN stat_kb integer, ADD COLUMN stat_bk integer,
       ADD COLUMN stat_tt integer, ADD COLUMN stat_prl integer, ADD COLUMN stat_bro integer, ADD COLUMN stat_sp integer,
       ADD COLUMN stat_acc integer, ADD COLUMN stat_ned integer, ADD COLUMN stat_udh integer, ADD COLUMN stat_mod integer,
@@ -86,6 +99,7 @@ before(async () => {
       ADD COLUMN valuation_type text, ADD COLUMN base_value integer, ADD COLUMN current_production_value integer,
       ADD COLUMN best_role text, ADD COLUMN best_role_rating integer, ADD COLUMN salary integer,
       ADD COLUMN contract_length integer, ADD COLUMN contract_end_season integer;
+    ALTER TABLE riders ADD COLUMN market_value integer GENERATED ALWAYS AS (COALESCE(base_value, 1000)) STORED;
     CREATE TABLE rider_physiology_profiles (rider_id uuid PRIMARY KEY REFERENCES riders, ftp_wkg numeric, ftp_watts integer,
       vo2max_power_wkg numeric, zone2_power_wkg numeric, pmax_watts integer, power_5s_wkg numeric, power_15s_wkg numeric,
       power_1m_wkg numeric, power_2m_wkg numeric, power_5m_wkg numeric, power_10m_wkg numeric,
@@ -182,11 +196,21 @@ test("idempotency: simultaneous requests for one user allocate one seat and retu
 
 test("signup fills a vacant seat without retiring AI or preparing overflow", { skip: baseline }, async () => {
   await seedPool(POOL_A, 0, POOL_SIZE - 1);
-  await seedPool(POOL_B, 0);
+  await seedPool(POOL_B, 2);
+  const { rows: eligible } = await db.query(`
+    SELECT id FROM teams WHERE league_division_id = $1 AND is_ai
+      AND ai_team_retirement_reason(id) IS NULL ORDER BY id
+  `, [POOL_B]);
+  assert.ok(eligible.length > 0);
   const result = await requestOverflow(db, "Vacant seat");
   assert.equal(result.status, "placed");
   assert.equal(Number(result.team.league_division_id), POOL_A);
   assert.equal(result.retired_team_id, null);
+  const { rows: preserved } = await db.query(`
+    SELECT id FROM teams WHERE league_division_id = $1 AND retired_at IS NULL
+      AND id = ANY($2::uuid[]) ORDER BY id
+  `, [POOL_B, eligible.map(({ id }) => id)]);
+  assert.deepEqual(preserved, eligible);
   assert.deepEqual(await poolCounts(), [POOL_SIZE, POOL_SIZE]);
 });
 
@@ -266,6 +290,116 @@ async function requestOverflow(client, name, userId = randomUUID(), overflow = n
   );
   return rows[0].result;
 }
+
+test("team profile creates and reuses an overflow pool through the real JS preparation and SQL", { skip: baseline }, async (t) => {
+  const isolatedEnv = {
+    SUPABASE_URL: "https://example.supabase.co",
+    SUPABASE_SERVICE_KEY: "test-service-key",
+    DISCORD_OPS_WEBHOOK_URL: "http://127.0.0.1:1",
+    DISCORD_LIVE_MESSAGING: "deny",
+  };
+  const priorEnv = Object.keys(isolatedEnv).map((key) => [key, process.env[key]]);
+  Object.assign(process.env, isolatedEnv);
+  t.after(() => {
+    for (const [key, value] of priorEnv) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  const { upsertOwnTeamProfile } = await import("./teamProfileEngine.js");
+  const seasonId = randomUUID();
+  await db.query("INSERT INTO seasons(id, number, status, start_date) VALUES ($1, 6, 'active', '2026-11-01')", [seasonId]);
+  await db.query("INSERT INTO app_config(key,value) VALUES ('smart_signup_placement_enabled', $1)", ["\"on\""]);
+  t.after(() => db.query("DELETE FROM app_config WHERE key = 'smart_signup_placement_enabled'"));
+
+  for (const poolId of [POOL_A, POOL_B]) {
+    await seedPool(poolId, 3);
+    const { rows: [past] } = await db.query(`
+      INSERT INTO races(season_id, league_division_id, pool_race_id, stages, stages_completed)
+      VALUES ($1,$2,gen_random_uuid(),2,1) RETURNING id
+    `, [seasonId, poolId]);
+    await db.query(`
+      INSERT INTO race_stage_schedule VALUES ($1, 1, '2026-12-08T09:00:00Z', 0)
+    `, [past.id]);
+    await db.query(`
+      WITH assigned AS (INSERT INTO riders(team_id) SELECT id FROM teams WHERE is_ai AND league_division_id = $2
+        RETURNING id, team_id)
+      INSERT INTO race_entries(race_id, rider_id, team_id)
+      SELECT $1, id, team_id FROM assigned
+    `, [past.id, poolId]);
+    const { rows: [future] } = await db.query(`
+      INSERT INTO races(season_id, league_division_id, pool_race_id, stages, name, race_class, race_type, edition_year)
+      VALUES ($1,$2,gen_random_uuid(),1,'Fixture calendar classic','C1','single',2031) RETURNING id
+    `, [seasonId, poolId]);
+    await db.query(`
+      INSERT INTO race_stage_schedule VALUES ($1, 1, '2026-12-10T09:00:00Z', 1)
+    `, [future.id]);
+    await db.query(`
+      INSERT INTO race_stage_profiles (race_id, stage_number, profile_type, distance_km, generator_version)
+      VALUES ($1, 1, 'flat', 120, 1)
+    `, [future.id]);
+  }
+
+  const rpcResults = [];
+  const errors = [];
+  const supabase = createPgFixtureClient(db, {
+    errors,
+    rpcQueries: {
+      smart_signup: ({ p_user_id, p_name, p_manager_name, p_division, p_balance, p_sponsor_income, p_now, p_overflow }) => {
+        rpcResults.push(p_overflow === null ? "placement" : "prepared overflow");
+        return ["SELECT public.smart_signup($1, $2, $3, $4, $5, $6, $7, $8) AS result",
+          [p_user_id, p_name, p_manager_name, p_division, p_balance, p_sponsor_income, p_now, p_overflow]];
+      },
+    },
+  });
+
+  // Exercise all overflow work. The separate manager-starter generator and
+  // optional onboarding follow-ups are outside the overflow transaction.
+  const userId = randomUUID();
+  const starterAllocations = [];
+  const profile = {
+    supabase, userId, name: "Fixture new manager", managerName: "Fixture Manager", signupNow: new Date(NOW),
+    allocateStarterSquad: async (_supabase, teamId) => { starterAllocations.push(teamId); },
+    academyEnabled: async () => false,
+    ensureFormationMandate: async () => {},
+    assignYouthGroups: async () => {},
+  };
+  const result = await upsertOwnTeamProfile(profile);
+  assert.equal(result.created, true);
+  assert.equal(result.team.user_id, userId);
+  assert.equal(result.boardProfileCreated, true);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(starterAllocations, [result.team.id]);
+  assert.deepEqual(rpcResults, ["placement", "prepared overflow"]);
+  const poolId = result.team.league_division_id;
+  assert.ok(![POOL_A, POOL_B].includes(Number(poolId)));
+  assert.deepEqual((await db.query("SELECT overflow_season_id FROM league_divisions WHERE id = $1", [poolId])).rows,
+    [{ overflow_season_id: seasonId }]);
+  assert.deepEqual(await poolCounts(), [POOL_SIZE, POOL_SIZE, POOL_SIZE]);
+
+  const { rows: ai } = await db.query(`
+    SELECT t.id, count(r.id)::int AS riders, count(p.rider_id)::int AS profiles, count(a.rider_id)::int AS abilities
+    FROM teams t LEFT JOIN riders r ON r.team_id = t.id
+    LEFT JOIN rider_physiology_profiles p ON p.rider_id = r.id
+    LEFT JOIN rider_derived_abilities a ON a.rider_id = r.id
+    WHERE t.league_division_id = $1 AND t.is_ai GROUP BY t.id
+  `, [poolId]);
+  assert.equal(ai.length, POOL_SIZE - 1);
+  assert.ok(ai.every(({ riders, profiles, abilities }) => riders >= 8 && profiles === riders && abilities === riders));
+  const { rows: calendar } = await db.query(`
+    SELECT r.name, s.game_day, p.profile_type, s.scheduled_at = '2026-12-10T09:00:00Z' AS same_time
+    FROM races r JOIN race_stage_schedule s ON s.race_id = r.id
+    JOIN race_stage_profiles p ON p.race_id = s.race_id AND p.stage_number = s.stage_number
+    WHERE r.league_division_id = $1 AND r.season_id = $2
+  `, [poolId, seasonId]);
+  assert.deepEqual(calendar, [{ name: "Fixture calendar classic", game_day: 0, profile_type: "flat", same_time: true }]);
+
+  const retry = await upsertOwnTeamProfile(profile);
+  assert.equal(retry.created, false);
+  assert.equal(retry.team.id, result.team.id);
+  assert.deepEqual(starterAllocations, [result.team.id]);
+  assert.deepEqual(rpcResults, ["placement", "prepared overflow"]);
+});
 
 test("P2: callers share one extra pool when no ordinary AI can leave", { skip: baseline }, async () => {
   await seedPool(POOL_A, 4);

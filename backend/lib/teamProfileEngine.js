@@ -21,7 +21,8 @@ import {
   SPONSOR_INCOME_BASE,
 } from "./economyConstants.js";
 import { likeEscape } from "./likeEscape.js";
-import { createSmartSignupTeam, isSmartSignupPlacementEnabled } from "./smartSignupPlacement.js";
+import { createSmartSignupTeam } from "./smartSignupPlacement.js";
+import { isSmartSignupPlacementEnabled } from "./smartSignupPlacementFlag.js";
 
 const DEFAULT_TEAM_VALUES = {
   balance: INITIAL_BALANCE,

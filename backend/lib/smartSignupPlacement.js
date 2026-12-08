@@ -4,16 +4,9 @@ import { prepareExtraPoolAiTeams } from "./aiTeamGenerator.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { withSupabaseRetry } from "./supabaseErrorNormalize.js";
 import { prepareExtraSeniorPoolCalendar } from "./tierCalendarMaterializer.js";
-import { evaluateFlagStage, readFlagStage } from "./featureStage.js";
 import { getOpsWebhook, sendOpsWebhook } from "./discordNotifier.js";
 import { markOwnerAlert } from "./ownerAlertRouting.js";
 import { captureException } from "./sentry.js";
-
-export const SMART_SIGNUP_PLACEMENT_FLAG = "smart_signup_placement_enabled";
-
-export async function isSmartSignupPlacementEnabled(supabase) {
-  return evaluateFlagStage(await readFlagStage(supabase, SMART_SIGNUP_PLACEMENT_FLAG));
-}
 
 async function prepareSignupOverflow({ supabase, division, now, ordinaryPoolIds }) {
   const season = await loadSingleActiveSeason(supabase, { select: "id, number, start_date", tag: "smart-signup-overflow" });

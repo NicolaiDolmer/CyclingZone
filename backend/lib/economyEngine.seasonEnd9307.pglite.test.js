@@ -2,128 +2,15 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { createPgFixtureClient } from "./testdb/createPgFixtureClient.js";
 
 process.env.SUPABASE_URL ??= "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_KEY ??= "test-service-key";
-const { processSeasonEnd, SeasonOverflowPreflightError } = await import("./economyEngine.js");
+const { assertSeasonOverflowCapacity, processSeasonEnd, SeasonOverflowPreflightError } = await import("./economyEngine.js");
 
 const NOW = new Date("2026-12-08T12:00:00Z");
 const SEASON = "00000000-0000-4000-8000-000000000001";
 const MOVEMENT_FLAG = "season_end_skip_division_movement";
-
-// Translate the PostgREST operations used by this fixture into actual SQL.
-// Unsupported shapes fail rather than returning synthetic data.
-function pgClient(db, calls) {
-  function from(table) {
-    const where = [];
-    const order = [];
-    const params = [];
-    let columns = "*";
-    let operation = "select";
-    let payload;
-    let limit;
-    let offset = 0;
-    let cardinality;
-    const param = (value) => {
-      params.push(value);
-      return "$" + params.length;
-    };
-    const identifier = (name) => {
-      assert.match(name, /^[a-z_][a-z_0-9]*$/u);
-      return '"' + name + '"';
-    };
-    const filter = (key, op, value) => {
-      where.push("t." + identifier(key) + op + param(value));
-      return query;
-    };
-    function projection() {
-      if (columns === "*, team:team_id(*)") {
-        assert.equal(table, "season_standings");
-        return "t.*, (SELECT to_jsonb(team) FROM teams team WHERE team.id = t.team_id) AS team";
-      }
-      const embed = columns.match(/, rider_derived_abilities\(([^()]*)\)$/u);
-      const fields = (embed ? columns.slice(0, embed.index) : columns)
-        .split(",").map((name) => name.trim()).map((name) => name === "*" ? "t.*" : "t." + identifier(name));
-      if (embed) {
-        assert.equal(table, "riders");
-        const abilities = embed[1].split(",").map((name) => "a." + identifier(name.trim())).join(", ");
-        fields.push("(SELECT to_jsonb(d) FROM (SELECT " + abilities
-          + " FROM rider_derived_abilities a WHERE a.rider_id = t.id) d) AS rider_derived_abilities");
-      }
-      return fields.join(", ");
-    }
-    const query = {
-      select(value = "*") { columns = value; return this; },
-      eq(key, value) { return filter(key, " = ", value); },
-      gte(key, value) { return filter(key, " >= ", value); },
-      lte(key, value) { return filter(key, " <= ", value); },
-      is(key, value) { assert.equal(value, null); where.push("t." + identifier(key) + " IS NULL"); return this; },
-      in(key, values) { where.push("t." + identifier(key) + " = ANY(" + param(values) + ")"); return this; },
-      or(value) {
-        assert.equal(value, "squad.is.null,squad.eq.senior");
-        where.push("(t.squad IS NULL OR t.squad = 'senior')");
-        return this;
-      },
-      order(key, { ascending = true } = {}) { order.push("t." + identifier(key) + (ascending ? " ASC" : " DESC")); return this; },
-      limit(size) { limit = size; return this; },
-      range(first, last) { offset = first; limit = last - first + 1; return this; },
-      maybeSingle() { cardinality = "optional"; return this; },
-      single() { cardinality = "one"; return this; },
-      update(values) { operation = "update"; payload = values; return this; },
-      insert(values) { operation = "insert"; payload = values; return this; },
-      async then(resolve, reject) {
-        calls.push({ operation, table, columns, params: [...params] });
-        try {
-          const tableSql = identifier(table) + " AS t";
-          const filters = where.length ? " WHERE " + where.join(" AND ") : "";
-          let sql;
-          switch (operation) {
-            case "insert": {
-              const fields = Object.keys(payload);
-              sql = "INSERT INTO " + tableSql + " (" + fields.map(identifier).join(", ")
-                + ") VALUES (" + fields.map((key) => param(payload[key])).join(", ") + ")";
-              break;
-            }
-            case "update":
-              sql = "UPDATE " + tableSql + " SET "
-                + Object.entries(payload).map(([key, value]) => identifier(key) + " = " + param(value)).join(", ")
-                + filters + " RETURNING " + projection();
-              break;
-            case "select":
-              sql = "SELECT " + projection() + " FROM " + tableSql + filters
-                + (order.length ? " ORDER BY " + order.join(", ") : "")
-                + (limit == null ? "" : " LIMIT " + param(limit)) + (offset ? " OFFSET " + param(offset) : "");
-              break;
-            default:
-              assert.fail("Unsupported PostgREST operation " + operation);
-          }
-          const { rows } = await db.query(sql, params);
-          if (cardinality === "one") assert.equal(rows.length, 1, table);
-          if (cardinality === "optional") assert.ok(rows.length <= 1, table);
-          return resolve({ data: cardinality ? rows[0] ?? null : rows, error: null });
-        } catch (error) {
-          if (error instanceof assert.AssertionError) return reject(error);
-          return resolve({ data: null, error });
-        }
-      },
-    };
-    return query;
-  }
-  return {
-    from,
-    async rpc(name, { p_team_id, p_delta, p_finance_payload }) {
-      assert.equal(name, "increment_balance_with_audit");
-      calls.push({ operation: "rpc", table: name });
-      try {
-        const { rows } = await db.query("SELECT increment_balance_with_audit($1, $2, $3) AS balance",
-          [p_team_id, p_delta, p_finance_payload]);
-        return { data: rows[0].balance, error: null };
-      } catch (error) {
-        return { data: null, error };
-      }
-    },
-  };
-}
 
 async function fixture(t) {
   const db = new PGlite();
@@ -218,7 +105,14 @@ async function fixture(t) {
   `);
   await db.exec(await readFile(new URL("../../database/2026-05-26-backend-message-codes.sql", import.meta.url), "utf8"));
   const calls = [];
-  return { db, calls, run: () => processSeasonEnd(SEASON, { supabase: pgClient(db, calls), now: NOW }) };
+  const rpcQueries = {
+    increment_balance_with_audit: ({ p_team_id, p_delta, p_finance_payload }) => [
+      "SELECT increment_balance_with_audit($1, $2, $3) AS result",
+      [p_team_id, p_delta, p_finance_payload],
+    ],
+  };
+  const newClient = () => createPgFixtureClient(db, { calls, rpcQueries });
+  return { db, calls, newClient, run: () => processSeasonEnd(SEASON, { supabase: newClient(), now: NOW }) };
 }
 
 async function verifyCompleted(db) {
@@ -228,6 +122,10 @@ async function verifyCompleted(db) {
     { name: "Stays", division: 3, league_division_id: 30 },
     { name: "Relegated", division: 4, league_division_id: 40 },
   ]);
+  const { rows: aiCounts } = await db.query(`
+    SELECT league_division_id, count(*)::int AS count FROM teams WHERE is_ai GROUP BY league_division_id ORDER BY league_division_id
+  `);
+  assert.deepEqual(aiCounts, [20, 30, 40].map((id) => ({ league_division_id: id, count: 23 })));
   const { rows: notifications } = await db.query(`
     SELECT t.name, n.type, n.title, n.message, n.metadata
     FROM notifications n JOIN teams t USING (user_id) ORDER BY n.id
@@ -258,18 +156,23 @@ async function verifyCompleted(db) {
 }
 
 test("ordinary processSeasonEnd finishes after resuming from a failed relegation on PGlite", async (t) => {
-  const { db, calls, run } = await fixture(t);
+  const { db, calls, newClient, run } = await fixture(t);
   await db.exec(`
+    ALTER TABLE league_divisions DROP COLUMN overflow_season_id;
     CREATE FUNCTION fixture_block_move() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN RAISE EXCEPTION 'fixture interrupts relegation'; END $$;
     CREATE TRIGGER block_move BEFORE UPDATE OF league_division_id ON teams
       FOR EACH ROW WHEN (OLD.name = 'Relegated') EXECUTE FUNCTION fixture_block_move();
   `);
+  await assertSeasonOverflowCapacity(newClient(), SEASON, 4);
+  assert.deepEqual(calls.map(({ table }) => table), ["app_config"]);
+  calls.length = 0;
   await assert.rejects(run, /fixture interrupts relegation/);
   const flagRead = calls.findIndex(({ table, params }) => table === "app_config" && params[0] === MOVEMENT_FLAG);
-  const poolRead = calls.findIndex(({ table, columns }) => table === "league_divisions" && columns === "*");
+  const poolRead = calls.findIndex(({ table, columns }) => table === "league_divisions" && columns === "id, tier, pool_index");
   const bonus = calls.findIndex(({ operation }) => operation === "rpc");
-  assert.ok(flagRead >= 0 && flagRead < poolRead && poolRead < bonus, JSON.stringify(calls));
+  assert.ok(bonus >= 0 && bonus < flagRead && flagRead < poolRead, JSON.stringify(calls));
+  assert.equal(calls.some(({ table, columns }) => table === "league_divisions" && columns === "*"), false);
   assert.deepEqual((await db.query("SELECT kind FROM events ORDER BY id")).rows,
     [{ kind: "bonus" }, { kind: "bonus" }, { kind: "move" }, { kind: "notification" }]);
   assert.equal((await db.query("SELECT status FROM seasons WHERE id = $1", [SEASON])).rows[0].status, "active");
@@ -285,6 +188,7 @@ test("overflow preflight aborts before bonus, movements and messages, then ordin
     VALUES (31, 3, 1, 'Extra fixture', 'senior', $1)
   `, [SEASON]);
   await db.exec(`
+    UPDATE app_config SET value = '"on"' WHERE key = 'smart_signup_placement_enabled';
     INSERT INTO teams (name, division, league_division_id, user_id)
     SELECT 'Overflow manager ' || n, 3, 31, gen_random_uuid() FROM generate_series(1, 25) n
   `);
@@ -293,6 +197,7 @@ test("overflow preflight aborts before bonus, movements and messages, then ordin
     assert.match(error.cause.message, /overflow capacity/);
     return true;
   });
+  assert.ok(calls.some(({ table, columns }) => table === "league_divisions" && columns === "*"));
   assert.equal(calls.some(({ operation }) => operation !== "select"), false);
   assert.deepEqual((await db.query("SELECT kind FROM events")).rows, []);
   assert.deepEqual((await db.query("SELECT status FROM board_mandates ORDER BY id")).rows,
