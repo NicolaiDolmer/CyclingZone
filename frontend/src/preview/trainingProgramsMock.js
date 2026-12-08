@@ -272,7 +272,7 @@ const TODAY_WEEKDAY = () => WEEKDAYS[(new Date().getDay() + 6) % 7];
 function previewForecast(seedTraining) {
   const riders = {};
   const ids = Object.keys(seedTraining.condition ?? {});
-  ids.forEach((id, index) => {
+  ids.forEach((id) => {
     const days = seedTraining.riderWeekPlans?.[id] ?? previewSeed();
     const entry = days[TODAY_WEEKDAY()] ?? { session: "endurance" };
     // #9157: en rytter i dagens loeb (racingToday) koerer loebet paa et af felterne, som i prod.
