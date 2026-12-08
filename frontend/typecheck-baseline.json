@@ -19,7 +19,6 @@
   },
   "../backend/lib/aiTeamGenerator.js": {
     "TS18046": 2,
-    "TS2322": 1,
     "TS2339": 11,
     "TS2739": 1,
     "TS2741": 1
@@ -170,7 +169,7 @@
     "TS18047": 5,
     "TS2322": 4,
     "TS2339": 22,
-    "TS2345": 14,
+    "TS2345": 13,
     "TS2353": 6
   },
   "../backend/lib/errorMiddleware.js": {

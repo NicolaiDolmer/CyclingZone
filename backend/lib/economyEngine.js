@@ -78,6 +78,7 @@ import { isSeasonSignupEnabled } from "./seasonSignupFlag.js";
 import { runParkingSweep, isParkedTeam, hasParkingSweepRunForSeason } from "./managerParking.js";
 import { boardJudgmentHold, isComebackSeason } from "./boardComeback.js";
 import { buildTierInputs, planRealTeamReseed } from "./poolBalance.js";
+import { planOverflowConsolidation } from "./seasonOverflowPlacement.js";
 import { isPoolReseedEnabled, readPoolReseedThreshold } from "./poolReseedFlag.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
 import { closeTransferListingsForRiders } from "./marketUtils.js";
@@ -1556,6 +1557,12 @@ export async function payDivisionBonuses(standings, seasonId, supabaseClient) {
  * 4. Update divisions (promotion/relegation)
  * 5. Update sponsor income for next season
  */
+export class SeasonOverflowPreflightError extends Error {
+  constructor(cause) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+  }
+}
+
 export async function processSeasonEnd(seasonId, deps = {}) {
   console.log(`\n🏆 Processing season end: ${seasonId}`);
   const supabaseClient = deps.supabase ?? await getDefaultSupabaseClient();
@@ -1589,6 +1596,15 @@ export async function processSeasonEnd(seasonId, deps = {}) {
   // Load finance/board inputs before any writes, so relationship drift cannot
   // trigger division movement and then skip the finance loop.
   const teams = await loadHumanSeasonEndTeams(supabaseClient);
+  const preflightTree = await buildPoolTree(supabaseClient);
+  if ([...preflightTree.byId.values()].some((pool) => pool.overflow_season_id === seasonId)) {
+    try {
+      await projectSeasonOverflow({ supabase: supabaseClient, standings, seasonNumber: currentSeasonNumber, poolTree: preflightTree });
+    } catch (error) {
+      // The manual caller may release its claim before any finance work starts.
+      throw new SeasonOverflowPreflightError(error);
+    }
+  }
 
   // #805 · board test-mode hentes én gang her og videregives til hver
   // processTeamSeasonEnd så lag 4/5-konsekvenser suppress under test-perioden.
@@ -1687,7 +1703,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
     // ikke tavst springes over ved sæson-slut. MAX_DIVISION lever i economyConstants.
     // #1152: byg pulje-træet én gang og videregiv til hver processDivisionEnd, så
     // op/nedrykning kan route til forælder/barn-puljer (binær-træ via pool_index).
-    const poolTree = await buildPoolTree(supabaseClient);
+    let poolTree = preflightTree;
     // Injicérbare seams (samme mønster som reseedTierPools nedenfor), så en test
     // kan bevise rækkefølgen op/nedrykning → reseed → AI-fyld → parkering.
     const movementSeams = /** @type {{ processDivisionEnd?: typeof processDivisionEnd,
@@ -1695,17 +1711,25 @@ export async function processSeasonEnd(seasonId, deps = {}) {
     const processDivisionEndFn = movementSeams.processDivisionEnd ?? processDivisionEnd;
     const reconcileAiTeamsFn = movementSeams.reconcileAiTeamsForPool ?? reconcileAiTeamsForPool;
 
-    for (let division = MIN_DIVISION; division <= MAX_DIVISION; division++) {
-      const divStandings = standings.filter(s => s.division === division);
-      await processDivisionEndFn(divStandings, division, seasonId, currentSeasonNumber, {
-        supabase: supabaseClient,
-        now: notificationNow,
-        poolTree,
-        // #2976 · observabilitets-seam for notifyManagerSafe (samme mønster som
-        // defaultRunSeasonPayroll). En fejlet op/nedryknings-besked må ikke
-        // efterlade pyramiden halvt flyttet.
-        captureException: deps.captureException,
+    if ([...poolTree.byId.values()].some((pool) => pool.overflow_season_id === seasonId)) {
+      await consolidateSeasonOverflow({
+        supabase: supabaseClient, standings, seasonId, seasonNumber: currentSeasonNumber,
+        poolTree, now: notificationNow, capture: deps.captureException,
       });
+      poolTree = await buildPoolTree(supabaseClient);
+    } else {
+      for (let division = MIN_DIVISION; division <= MAX_DIVISION; division++) {
+        const divStandings = standings.filter(s => s.division === division);
+        await processDivisionEndFn(divStandings, division, seasonId, currentSeasonNumber, {
+          supabase: supabaseClient,
+          now: notificationNow,
+          poolTree,
+          // #2976 · observabilitets-seam for notifyManagerSafe (samme mønster som
+          // defaultRunSeasonPayroll). En fejlet op/nedryknings-besked må ikke
+          // efterlade pyramiden halvt flyttet.
+          captureException: deps.captureException,
+        });
+      }
     }
 
     // #4592 ejer-valg (a) = A: parkering efter op/nedrykning, før reseed og AI-fyld.
@@ -2693,7 +2717,7 @@ async function withoutRetiredPools(run) {
 function loadPoolTreeRows(client, squad) {
   if (squad === DEFAULT_SQUAD) {
     return withSeniorSquadScope((senior) => withoutRetiredPools((active) =>
-      active(senior(client.from("league_divisions").select("id, tier, pool_index")))));
+      active(senior(client.from("league_divisions").select("*")))));
   }
   return withoutRetiredPools((active) =>
     active(client.from("league_divisions").select("id, tier, pool_index").eq("squad", squad)));
@@ -2722,14 +2746,20 @@ export async function buildPoolTree(client, { squad = DEFAULT_SQUAD } = {}) {
   const poolsPerTier = new Map();
   for (const ld of lds || []) {
     byId.set(ld.id, ld);
+    if (ld.overflow_season_id != null) continue;
     byTierIdx.set(`${ld.tier}:${ld.pool_index}`, ld.id);
     poolsPerTier.set(ld.tier, (poolsPerTier.get(ld.tier) || 0) + 1);
   }
+  // Overflow pools do not change the ordinary pyramid ratio. Their sporting
+  // parent/children use a deterministic index within the ordinary division.
+  const sourceIndex = (pool) => pool.overflow_season_id == null
+    ? pool.pool_index
+    : pool.pool_index % poolsPerTier.get(pool.tier);
   const parentOf = (poolId) => {
     const p = byId.get(poolId);
     if (!p || p.tier <= MIN_DIVISION) return null;
     const ratio = (poolsPerTier.get(p.tier) || 1) / (poolsPerTier.get(p.tier - 1) || 1) || 1;
-    return byTierIdx.get(`${p.tier - 1}:${Math.floor(p.pool_index / ratio)}`) ?? null;
+    return byTierIdx.get(`${p.tier - 1}:${Math.floor(sourceIndex(p) / ratio)}`) ?? null;
   };
   const childrenOf = (poolId) => {
     const p = byId.get(poolId);
@@ -2737,7 +2767,7 @@ export async function buildPoolTree(client, { squad = DEFAULT_SQUAD } = {}) {
     const ratio = (poolsPerTier.get(p.tier + 1) || 1) / (poolsPerTier.get(p.tier) || 1) || 1;
     const ids = [];
     for (let k = 0; k < ratio; k++) {
-      const id = byTierIdx.get(`${p.tier + 1}:${p.pool_index * ratio + k}`);
+      const id = byTierIdx.get(`${p.tier + 1}:${sourceIndex(p) * ratio + k}`);
       if (id != null) ids.push(id);
     }
     return ids;
@@ -2758,101 +2788,123 @@ export async function buildPoolTree(client, { squad = DEFAULT_SQUAD } = {}) {
  * bund RELEGATION_SLOTS til deres børne-puljer, også D3 -> D4 når D3 har AI-fyld.
  * Forælder/barn udledes fra pool_index (ingen migration).
  */
+export function planDivisionEndMoves(standings, division, tree) {
+  const byPool = new Map();
+  for (const row of standings) {
+    if (row.league_division_id == null) continue;
+    const poolRows = byPool.get(row.league_division_id) ?? [];
+    poolRows.push(row);
+    byPool.set(row.league_division_id, poolRows);
+  }
+  const moves = [];
+  for (const [poolId, rows] of byPool) {
+    rows.sort((a, b) => (a.rank_in_division ?? 1e9) - (b.rank_in_division ?? 1e9));
+    if (rows.length < PROMOTION_SLOTS + 1) continue;
+
+    const parent = tree.parentOf(poolId);
+    if (division > MIN_DIVISION && parent != null) {
+      for (const row of rows.slice(0, PROMOTION_SLOTS)) {
+        if (!row.team?.is_ai) moves.push({ teamId: row.team_id, toPoolId: parent, division: division - 1, promoted: true });
+      }
+    }
+
+    const children = tree.childrenOf(poolId);
+    if (division < MAX_DIVISION && children.length) {
+      const bottom = rows.slice(Math.max(PROMOTION_SLOTS, rows.length - RELEGATION_SLOTS));
+      let managerIndex = 0;
+      for (const row of bottom) {
+        if (row.team?.is_ai) continue;
+        const toPoolId = children[managerIndex++ % children.length];
+        moves.push({ teamId: row.team_id, toPoolId, division: division + 1, promoted: false });
+      }
+    }
+  }
+  return moves;
+}
+
+async function notifyDivisionEndMove(move, seasonId, deps) {
+  const { teamId, division, promoted } = move;
+  await notifyManagerSafe(
+    teamId, "board_update", promoted ? "Promoted! 🎉" : "Relegation",
+    promoted ? `Congratulations! Your team moves up to Division ${division}.` : `Your team drops to Division ${division}.`,
+    { supabase: deps.supabase, now: deps.now },
+    {
+      titleCode: promoted ? "notif.divisionPromoted.title" : "notif.divisionRelegated.title",
+      titleParams: {},
+      messageCode: promoted ? "notif.divisionPromoted.message" : "notif.divisionRelegated.message",
+      messageParams: { division },
+    },
+    {
+      sourcePath: promoted ? "processDivisionEnd.divisionPromoted" : "processDivisionEnd.divisionRelegated",
+      seasonId,
+      captureException: deps.captureException,
+    },
+  );
+}
+
+async function projectSeasonOverflow({ supabase, standings, seasonNumber, poolTree }) {
+  const pools = [...poolTree.byId.values()];
+  const sport = seasonNumber >= FIRST_PROMOTION_RELEGATION_SEASON
+    ? [...poolTree.poolsPerTier.keys()].flatMap((division) =>
+      planDivisionEndMoves(standings.filter((row) => row.division === division), division, poolTree))
+    : [];
+  const teams = await fetchAllRowsOrThrow(() => supabase.from("teams")
+    .select("id,is_ai,is_bank,retired_at,league_division_id").order("id"), "Could not load overflow members");
+  const plan = planOverflowConsolidation({ pools, teams, sportsDestinations: sport });
+  if (plan.blockedTier != null) {
+    throw new Error("Season overflow capacity needs an owner decision");
+  }
+  const members = teams.filter((team) => !team.is_ai && !team.is_bank && team.retired_at == null
+    && poolTree.byId.has(team.league_division_id))
+    .map((team) => ({ teamId: team.id, poolId: team.league_division_id }));
+  return { plan, members, sport };
+}
+
+export async function assertSeasonOverflowCapacity(supabase, seasonId, seasonNumber) {
+  const poolTree = await buildPoolTree(supabase);
+  if (![...poolTree.byId.values()].some((pool) => pool.overflow_season_id === seasonId)) return;
+  const standings = await fetchAllRowsOrThrow(() => supabase.from("season_standings")
+    .select("*, team:team_id(*)").eq("season_id", seasonId)
+    .order("total_points", { ascending: false }).order("id", { ascending: true }), "Could not load overflow standings");
+  await projectSeasonOverflow({ supabase, standings, seasonNumber, poolTree });
+}
+
+async function consolidateSeasonOverflow({ supabase, standings, seasonId, seasonNumber, poolTree, now, capture }) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { plan, members, sport } = await projectSeasonOverflow({ supabase, standings, seasonNumber, poolTree });
+    const { data, error } = await supabase.rpc("consolidate_signup_overflow", {
+      p_season_id: seasonId, p_members: members, p_moves: plan.moves, p_now: now.toISOString(),
+    });
+    throwIfSupabaseError(error, "Could not consolidate season overflow");
+    if (data?.reason === "membership_changed") continue;
+    if (data?.reason === "no_overflow") return;
+    if (!data?.applied) throw new Error("Invalid season overflow consolidation result");
+    for (const move of sport) {
+      await notifyDivisionEndMove(move, seasonId, { supabase, now, captureException: capture });
+    }
+    return;
+  }
+  throw new Error("Manager membership kept changing during season overflow consolidation");
+}
+
 export async function processDivisionEnd(standings, division, seasonId, seasonNumber, deps = {}) {
   const client = deps.supabase ?? await getDefaultSupabaseClient();
-  const notificationDeps = { supabase: client, now: deps.now };
   if (seasonNumber < FIRST_PROMOTION_RELEGATION_SEASON) {
     console.log(`  ⏸  Div ${division}: op/nedrykning sprunget over (sæson ${seasonNumber} < ${FIRST_PROMOTION_RELEGATION_SEASON})`);
     return;
   }
-
   const tree = deps.poolTree ?? await buildPoolTree(client);
-
-  // Gruppér tierens standings pr. pulje. rank_in_division er allerede pr. pulje, så vi
-  // sorterer på den (rank 1 = bedst).
-  const byPool = new Map();
-  for (const s of standings) {
-    if (s.league_division_id == null) continue; // pre-pulje-hold (NULL) springes over
-    if (!byPool.has(s.league_division_id)) byPool.set(s.league_division_id, []);
-    byPool.get(s.league_division_id).push(s);
+  const moves = planDivisionEndMoves(standings, division, tree);
+  for (const move of moves) {
+    const { error } = await client.from("teams")
+      .update({ division: move.division, league_division_id: move.toPoolId })
+      .eq("id", move.teamId);
+    throwIfSupabaseError(error, `Could not ${move.promoted ? "promote" : "relegate"} team ${move.teamId}`);
+    await notifyDivisionEndMove(move, seasonId, { ...deps, supabase: client });
   }
-
-  let promoted = 0;
-  let relegated = 0;
-  for (const [poolId, poolStandings] of byPool) {
-    poolStandings.sort((a, b) => (a.rank_in_division ?? 1e9) - (b.rank_in_division ?? 1e9));
-    if (poolStandings.length < PROMOTION_SLOTS + 1) continue; // for lille pulje at flytte
-
-    // ── OP: top PROMOTION_SLOTS → forælder-pulje ──
-    if (division > MIN_DIVISION) {
-      const parentPoolId = tree.parentOf(poolId);
-      if (parentPoolId != null) {
-        for (const s of poolStandings.slice(0, PROMOTION_SLOTS)) {
-          if (s.team?.is_ai) continue; // AI er fyld — flyttes ikke
-          const { error } = await client.from("teams")
-            .update({ division: division - 1, league_division_id: parentPoolId })
-            .eq("id", s.team_id);
-          throwIfSupabaseError(error, `Could not promote team ${s.team_id}`);
-          // #2164: var hardkodet dansk (ingen metadata) mens relegation nedenfor
-          // allerede havde titleCode/messageCode — EN-first fallback + i18n-koder
-          // så EN-brugere ikke længere får rå dansk tekst (frontend-nøglerne
-          // notif.divisionPromoted.* fandtes allerede, ubrugte, i backendMessages.json).
-          // #2976: divisionen ER allerede flyttet ovenfor. Kastede beskeden,
-          // ville resten af op/nedrykningen udeblive og efterlade pyramiden
-          // halvt flyttet — værre end en manglende lykønskning.
-          await notifyManagerSafe(
-            s.team_id, "board_update", "Promoted! 🎉",
-            `Congratulations! Your team moves up to Division ${division - 1}.`, notificationDeps,
-            {
-              titleCode: "notif.divisionPromoted.title",
-              titleParams: {},
-              messageCode: "notif.divisionPromoted.message",
-              messageParams: { division: division - 1 },
-            },
-            { sourcePath: "processDivisionEnd.divisionPromoted", seasonId, captureException: deps.captureException }
-          );
-          promoted++;
-        }
-      }
-    }
-
-    // ── NED: bund RELEGATION_SLOTS delt ligeligt → børne-puljer ──
-    if (division < MAX_DIVISION) {
-      const childPoolIds = tree.childrenOf(poolId);
-      // #6771 (ejer 18/10, valg A): Div4-udskydelsen er fjernet. Under S4-formen (1/2/4/4,
-      // #5642) er D4-puljerne altid aktive og AI-fyldte, så gaten "kun når puljen er all-real"
-      // lukkede nedrykningen D3 -> D4 helt. Nu rykker bund 4 ned i alle puljer, som Hjælp lover.
-      // AI-hold i bunden flyttes stadig ikke (samme regel som i alle tiers).
-      if (childPoolIds.length) {
-        const bottom = poolStandings.slice(Math.max(PROMOTION_SLOTS, poolStandings.length - RELEGATION_SLOTS));
-        let realIdx = 0;
-        for (const s of bottom) {
-          if (s.team?.is_ai) continue;
-          const dest = childPoolIds[realIdx % childPoolIds.length];
-          realIdx++;
-          const { error } = await client.from("teams")
-            .update({ division: division + 1, league_division_id: dest })
-            .eq("id", s.team_id);
-          throwIfSupabaseError(error, `Could not relegate team ${s.team_id}`);
-          await notifyManagerSafe(
-            s.team_id, "board_update", "Relegation",
-            `Your team drops to Division ${division + 1}.`, notificationDeps,
-            {
-              titleCode: "notif.divisionRelegated.title",
-              titleParams: {},
-              messageCode: "notif.divisionRelegated.message",
-              messageParams: { division: division + 1 },
-            },
-            { sourcePath: "processDivisionEnd.divisionRelegated", seasonId, captureException: deps.captureException }
-          );
-          relegated++;
-        }
-      }
-    }
-  }
-
-  if (promoted || relegated) {
-    console.log(`  📈 Div ${division}: ${promoted} oprykket, ${relegated} relegeret (per pulje)`);
+  if (moves.length) {
+    const promoted = moves.filter((move) => move.promoted).length;
+    console.log(`  📈 Div ${division}: ${promoted} oprykket, ${moves.length - promoted} relegeret (per pulje)`);
   }
 }
 

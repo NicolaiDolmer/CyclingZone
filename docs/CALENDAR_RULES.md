@@ -505,6 +505,13 @@ frem til S4-cutoveren 27.-28/9 — samme cutover-vindue som sæson-rækken ovenf
 
 ## 2e. En pulje der aktiveres MIDT i sæsonen ([#5272](https://github.com/NicolaiDolmer/CyclingZone/issues/5272))
 
+**Sæsonafgrænset ekstrapulje (#9307).** Ved smart signup arver den nye seniorpulje
+de hele, endnu ikke startede løb fra en ordinær pulje i samme division. Datoer og
+etapeprofiler bevares. Løbsdagsindeks forskydes til den nye puljes resterende akse,
+inklusive ubrugte pladser, og målet skal stemme med de ordinære puljer. En afviklet
+etape eller en allerede startet etaperække kopieres ikke. Løbene publiceres i samme
+transaktion som puljen og holdene.
+
 `reconcilePoolCalendarOnActivation` (`backend/lib/tierCalendarMaterializer.js`) bygger
 kalenderen for en pulje der vågner efter sæsonen er gået i gang — §2c's ene undtagelse fra
 låsen ved aktivering. Den er ikke en regenerering, men den skal ramme **begge** akser i §0:

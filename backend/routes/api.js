@@ -410,6 +410,8 @@ import {
   DEFAULT_SPONSOR_INCOME,
   loadHumanSeasonEndTeams,
   processSeasonEnd,
+  assertSeasonOverflowCapacity,
+  SeasonOverflowPreflightError,
   processSeasonStart,
   updateRiderValues,
   updateStandings,
@@ -12892,6 +12894,7 @@ router.post("/admin/seasons/:id/end", requireAdmin, adminWriteLimiter, async (re
     if (trainingSettlement.blocked) {
       return res.status(400).json({ error: trainingSettlement.detail, training_settlement: trainingSettlement });
     }
+    if (season.number !== 0) await assertSeasonOverflowCapacity(supabase, seasonId, season.number);
     // #6181 (ejer 13/11, fast regel): ingen manuel saesonafslutning forbi laaste salg; foer claim'et.
     const saleEscrowGuard = await saleEscrowTransitionGuard(supabase, { execute: true });
     if (saleEscrowGuard.blocked) return res.status(409).json({ error: SALE_ESCROW_FORCE_BLOCKED_ERROR, code: "held_sale_escrows", held_sale_escrows: saleEscrowGuard.held });
@@ -12916,7 +12919,15 @@ router.post("/admin/seasons/:id/end", requireAdmin, adminWriteLimiter, async (re
     } else {
       await ensureSeasonStandings(seasonId);
       await updateStandings(seasonId);
-      await processSeasonEnd(seasonId);
+      try {
+        await processSeasonEnd(seasonId);
+      } catch (error) {
+        if (error instanceof SeasonOverflowPreflightError) {
+          const { error: releaseError } = await supabase.from("season_end_claims").delete().eq("season_id", seasonId);
+          if (releaseError) console.error("[season-end] Could not release the claim after overflow preflight", releaseError);
+        }
+        throw error;
+      }
     }
 
     // #532 — eksplicit status='completed' i seasons.update():

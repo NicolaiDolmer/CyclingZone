@@ -60,6 +60,42 @@ before(async () => {
     ALTER TABLE league_divisions ADD COLUMN squad text DEFAULT 'senior';
     ALTER TABLE teams ADD COLUMN division integer, ADD COLUMN manager_name text,
       ADD COLUMN balance integer, ADD COLUMN sponsor_income integer;
+    CREATE TABLE seasons (id uuid PRIMARY KEY, number integer NOT NULL, status text NOT NULL);
+    CREATE TABLE season_end_claims (season_id uuid PRIMARY KEY REFERENCES seasons);
+    CREATE TABLE private_config (key text PRIMARY KEY, value jsonb NOT NULL);
+    CREATE TABLE ops_alert_state (alert_key text PRIMARY KEY, signature text NOT NULL,
+      last_alerted_at timestamptz, updated_at timestamptz NOT NULL);
+    CREATE SEQUENCE overflow_pool_ids START 100;
+    ALTER TABLE league_divisions ALTER COLUMN id SET DEFAULT nextval('overflow_pool_ids');
+    ALTER TABLE races ADD COLUMN season_id uuid REFERENCES seasons, ADD COLUMN league_division_id bigint REFERENCES league_divisions,
+      ADD COLUMN pool_race_id uuid, ADD COLUMN name text, ADD COLUMN race_type text, ADD COLUMN race_class text,
+      ADD COLUMN stages integer, ADD COLUMN edition_year integer, ADD COLUMN scheduled_for timestamptz, ADD COLUMN game_day_start integer;
+    CREATE TABLE race_stage_schedule (race_id uuid REFERENCES races, stage_number integer, scheduled_at timestamptz,
+      game_day integer, PRIMARY KEY (race_id, stage_number));
+    CREATE TABLE race_stage_profiles (race_id uuid REFERENCES races, stage_number integer, profile_type text, finale_type text,
+      demand_vector jsonb, distance_km numeric, elevation_gain_m numeric, climbs jsonb, sprints jsonb, sectors jsonb,
+      segments jsonb, weather jsonb, elevation_profile jsonb, generator_version integer, is_manual boolean,
+      PRIMARY KEY (race_id, stage_number));
+    ALTER TABLE riders ADD COLUMN pcm_id integer, ADD COLUMN nationality_code text, ADD COLUMN birthdate date,
+      ADD COLUMN height integer, ADD COLUMN weight integer, ADD COLUMN popularity integer, ADD COLUMN uci_points integer,
+      ADD COLUMN is_u25 boolean, ADD COLUMN potentiale integer, ADD COLUMN archetype_draw jsonb, ADD COLUMN generation_tag text,
+      ADD COLUMN stat_fl integer, ADD COLUMN stat_bj integer, ADD COLUMN stat_kb integer, ADD COLUMN stat_bk integer,
+      ADD COLUMN stat_tt integer, ADD COLUMN stat_prl integer, ADD COLUMN stat_bro integer, ADD COLUMN stat_sp integer,
+      ADD COLUMN stat_acc integer, ADD COLUMN stat_ned integer, ADD COLUMN stat_udh integer, ADD COLUMN stat_mod integer,
+      ADD COLUMN stat_res integer, ADD COLUMN stat_ftr integer, ADD COLUMN primary_type text, ADD COLUMN secondary_type text,
+      ADD COLUMN valuation_type text, ADD COLUMN base_value integer, ADD COLUMN current_production_value integer,
+      ADD COLUMN best_role text, ADD COLUMN best_role_rating integer, ADD COLUMN salary integer,
+      ADD COLUMN contract_length integer, ADD COLUMN contract_end_season integer;
+    CREATE TABLE rider_physiology_profiles (rider_id uuid PRIMARY KEY REFERENCES riders, ftp_wkg numeric, ftp_watts integer,
+      vo2max_power_wkg numeric, zone2_power_wkg numeric, pmax_watts integer, power_5s_wkg numeric, power_15s_wkg numeric,
+      power_1m_wkg numeric, power_2m_wkg numeric, power_5m_wkg numeric, power_10m_wkg numeric,
+      high_intensity_energy_kj numeric, time_to_exhaustion_ftp_min integer, fatigue_resistance numeric, recovery_rate numeric,
+      height_cm numeric, weight_kg numeric, source text, version integer, updated_at timestamptz, aero numeric);
+    CREATE TABLE rider_derived_abilities (rider_id uuid PRIMARY KEY REFERENCES riders, formula_version integer, climbing integer,
+      time_trial integer, sprint integer, punch integer, endurance integer, cobblestone integer, acceleration integer,
+      recovery integer, tactics integer, positioning integer, generated_at timestamptz, prolog integer, flat integer,
+      tempo integer, durability integer, descending integer, hidden_potential jsonb, ability_caps jsonb,
+      ability_progress jsonb, teamwork integer, leadership integer);
   `);
   for (const migration of existingMigrations) {
     await execute(await readFile(new URL(`../../database/${migration}`, import.meta.url), "utf8"));
@@ -68,6 +104,9 @@ before(async () => {
     const sql = await readFile(new URL(`../../database/${MIGRATION}`, import.meta.url), "utf8");
     await execute(sql);
     await execute(sql);
+    const overflow = await readFile(new URL("../../database/2026-12-08-9307-smart-signup-z-overflow.sql", import.meta.url), "utf8");
+    await execute(overflow);
+    await execute(overflow);
   }
 });
 
@@ -77,7 +116,7 @@ after(async () => {
 });
 
 beforeEach(async () => {
-  await execute(`TRUNCATE league_divisions CASCADE;
+  await execute(`TRUNCATE seasons, league_divisions CASCADE;
     TRUNCATE races, rider_watchlist, auctions, swap_offers, transfer_listings, transfer_offers, notifications CASCADE;
     INSERT INTO league_divisions (id, tier, pool_index, label)
     VALUES (${POOL_A}, 3, 0, 'Fixture A'), (${POOL_B}, 3, 1, 'Fixture B')`);
@@ -208,4 +247,135 @@ test("a name conflict rolls back the replacement and its watchlist side effects"
   assert.deepEqual(await poolCounts(), [POOL_SIZE, POOL_SIZE]);
   const { rows } = await db.query("SELECT count(*)::int AS retired FROM teams WHERE retired_at IS NOT NULL");
   assert.equal(rows[0].retired, 0);
+});
+
+async function requestOverflow(client, name, userId = randomUUID(), overflow = null) {
+  const { rows } = await client.query(
+    "SELECT public.smart_signup($1, $2, $3, $4, $5, $6, $7, $8) AS result",
+    [userId, name, "Manager", 3, 100, 100, NOW, overflow],
+  );
+  return rows[0].result;
+}
+
+test("P2: callers share one extra pool when no ordinary AI can leave", { skip: baseline }, async () => {
+  await seedPool(POOL_A, 4);
+  await seedPool(POOL_B, 2);
+  await execute(`
+    WITH race AS (INSERT INTO races(stages_completed) VALUES (1) RETURNING id),
+    assigned AS (INSERT INTO riders(team_id) SELECT id FROM teams WHERE is_ai RETURNING id, team_id)
+    INSERT INTO race_entries(race_id, rider_id, team_id)
+    SELECT race.id, assigned.id, assigned.team_id FROM race CROSS JOIN assigned
+  `);
+  const request = await requestOverflow(db, "Overflow planning");
+  assert.equal(request.status, "needs_overflow");
+  assert.deepEqual(await poolCounts(), [POOL_SIZE, POOL_SIZE]);
+  assert.equal((await db.query("SELECT count(*)::int AS teams FROM teams WHERE user_id IS NOT NULL")).rows[0].teams, 0);
+  const seasonId = randomUUID();
+  await db.query("INSERT INTO seasons(id, number, status) VALUES ($1, 6, 'active')", [seasonId]);
+  for (const poolId of [POOL_A, POOL_B]) {
+    const { rows } = await db.query(`INSERT INTO races(season_id, league_division_id, pool_race_id, stages)
+      VALUES ($1, $2, gen_random_uuid(), 2) RETURNING id`, [seasonId, poolId]);
+    await db.query(`INSERT INTO race_stage_schedule(race_id, stage_number, scheduled_at, game_day)
+      VALUES ($1, 1, '2026-12-08T09:00:00Z', 4), ($1, 2, '2026-12-10T09:00:00Z', 5)`, [rows[0].id]);
+  }
+  const raceId = randomUUID();
+  const when = "2026-12-10T09:00:00.000Z";
+  const overflow = {
+    seasonId,
+    horizon: { from: "2026-12-09T00:00:00.000Z", lastStageAt: when, remainingRaceDays: 1 },
+    races: [{
+      race: { id: raceId, pool_race_id: randomUUID(), name: "Fixture race", stages: 1, scheduled_for: when, game_day_start: 0 },
+      profiles: [{ race_id: raceId, stage_number: 1, profile_type: "flat", generator_version: 1 }],
+      schedule: [{ race_id: raceId, stage_number: 1, game_day: 0, scheduled_at: when }],
+    }],
+    aiTeams: Array.from({ length: POOL_SIZE - 1 }, (_, index) => ({
+      id: randomUUID(), name: `Extra AI ${index}`, balance: 100,
+      births: Array.from({ length: 8 }, (_, riderIndex) => {
+        const id = randomUUID();
+        return {
+          rider: { id, firstname: "Fixture", lastname: `${index}-${riderIndex}`, base_value: 100, current_production_value: 100 },
+          profile: { rider_id: id }, abilities: { rider_id: id },
+        };
+      }),
+    })),
+  };
+  const receipts = await parallel(20, (client, index) => requestOverflow(client, `Shared overflow ${index}`, randomUUID(), overflow));
+  assert.ok(receipts.every(result => result.status === "placed" && result.created));
+  assert.equal(receipts.filter(result => result.overflow_created).length, 1);
+  assert.equal(new Set(receipts.map(result => result.team.league_division_id)).size, 1);
+  assert.deepEqual(await poolCounts(), [POOL_SIZE, POOL_SIZE, POOL_SIZE]);
+  const { rows: created } = await db.query(`
+    SELECT d.overflow_season_id, max(s.game_day) + 1 AS race_days
+    FROM league_divisions d JOIN races r ON r.league_division_id = d.id
+    JOIN race_stage_schedule s ON s.race_id = r.id
+    WHERE d.overflow_season_id IS NOT NULL GROUP BY d.id`);
+  assert.deepEqual(created, [{ overflow_season_id: seasonId, race_days: 1 }]);
+  assert.equal((await runLeagueSizeAudit({ supabase: leagueAuditClient(), now: new Date(NOW) })).total_findings, 0);
+});
+
+async function seedSeasonOverflow() {
+  const season = randomUUID();
+  await db.query("INSERT INTO seasons(id, number, status) VALUES ($1, 6, 'active')", [season]);
+  const { rows } = await db.query(`INSERT INTO league_divisions(tier,pool_index,label,overflow_season_id)
+    VALUES (3, 5, 'Fixture extra', $1) RETURNING id::int`, [season]);
+  const extraPoolId = rows[0].id;
+  const { rows: history } = await db.query(`INSERT INTO races(season_id, league_division_id, status)
+    VALUES ($1, $2, 'completed') RETURNING id`, [season, extraPoolId]);
+  const { rows: members } = await db.query(`INSERT INTO teams(name, league_division_id, user_id, division)
+    VALUES ('Extra manager', $1, gen_random_uuid(), 3) RETURNING id`, [extraPoolId]);
+  await db.query("INSERT INTO teams(name, league_division_id, is_ai) VALUES ('Extra AI conservation', $1, true)", [extraPoolId]);
+  return { season, extraPoolId, raceId: history[0].id, teamId: members[0].id };
+}
+
+async function commitSeasonOverflow({ season, teamId, extraPoolId }) {
+  const { rows: members } = await db.query(`SELECT id AS "teamId",league_division_id::int AS "poolId"
+    FROM teams WHERE is_ai IS NOT TRUE AND is_bank IS NOT TRUE AND league_division_id IS NOT NULL`);
+  const changes = [{ teamId, fromPoolId: extraPoolId, toPoolId: POOL_A, division: 3 }];
+  const { rows } = await db.query("SELECT public.consolidate_signup_overflow($1,$2,$3,$4) AS result",
+    [season, JSON.stringify(members), JSON.stringify(changes), NOW]);
+  return rows[0].result;
+}
+
+test("#9307 season switch consolidates overflow, trims AI and preserves the old races", { skip: baseline }, async () => {
+  await seedPool(POOL_A, 2);
+  await seedPool(POOL_B, 1);
+  const fixture = await seedSeasonOverflow();
+  assert.equal((await commitSeasonOverflow(fixture)).applied, true);
+  assert.deepEqual(await poolCounts(), [POOL_SIZE, POOL_SIZE]);
+  assert.equal(Number((await db.query("SELECT league_division_id FROM teams WHERE id=$1", [fixture.teamId])).rows[0].league_division_id), POOL_A);
+  assert.equal(Number((await db.query("SELECT league_division_id FROM races WHERE id=$1", [fixture.raceId])).rows[0].league_division_id), fixture.extraPoolId);
+  assert.ok((await db.query("SELECT retired_at FROM league_divisions WHERE id=$1", [fixture.extraPoolId])).rows[0].retired_at);
+});
+
+test("#9307 season switch with insufficient capacity preserves every membership", { skip: baseline }, async () => {
+  await seedPool(POOL_A, 0);
+  await seedPool(POOL_B, 0);
+  const fixture = await seedSeasonOverflow();
+  const before = (await db.query("SELECT id,league_division_id,retired_at FROM teams ORDER BY id")).rows;
+  await assert.rejects(commitSeasonOverflow(fixture), /season overflow capacity/);
+  assert.deepEqual((await db.query("SELECT id,league_division_id,retired_at FROM teams ORDER BY id")).rows, before);
+});
+
+test("#9307 capacity warning is emitted before an extra pool and once per crossing", { skip: baseline }, async () => {
+  await seedPool(POOL_A, 3);
+  await seedPool(POOL_B, 1);
+  await db.query("INSERT INTO private_config(key,value) VALUES ('smart_signup_capacity_alert_threshold',$1)", [2]);
+  const first = await requestOverflow(db, "Capacity first");
+  const second = await requestOverflow(db, "Capacity threshold");
+  const third = await requestOverflow(db, "Capacity below threshold");
+  assert.equal(first.low_capacity_alert, false);
+  assert.equal(second.low_capacity_alert, true);
+  assert.equal(third.low_capacity_alert, false);
+  assert.deepEqual(await poolCounts(), [POOL_SIZE, POOL_SIZE]);
+});
+
+test("#9307 an active season-end claim cannot be followed by a new pool in the closing season", { skip: baseline }, async () => {
+  await seedPool(POOL_A, 0);
+  await seedPool(POOL_B, 0);
+  const season = randomUUID();
+  await db.query("INSERT INTO seasons(id,number,status) VALUES ($1,6,'active')", [season]);
+  await db.query("INSERT INTO season_end_claims(season_id) VALUES ($1)", [season]);
+  const result = await requestOverflow(db, "Closing season signup", randomUUID(), { seasonId: season });
+  assert.equal(result.status, "season_closing");
+  assert.deepEqual(await poolCounts(), [POOL_SIZE, POOL_SIZE]);
 });
