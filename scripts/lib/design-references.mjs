@@ -22,9 +22,25 @@
 // scripts/hooks/require-design-references.mjs (start_session og Workflow) og
 // af scripts/make-wave-brief.mjs (boelge-intake for Claude og Codex).
 
-// Ord der goer en opgave til et designspor. "teknisk design" (AGENTS 36) taeller ikke.
-const DESIGN_RE = /(?<![\p{L}\p{N}])(design\w*|ui|ux|portr(?:æ|ae|a)t\w*|portrait\w*|wireframe\w*|mockup\w*|taste|smagsrunde\w*|stilbillede\w*|layout\w*|visuel\w*|visual\w*|grafik\w*|illustration\w*|ikoner?|icons?)(?![\p{L}\p{N}])/iu;
-const NOT_DESIGN_CONTEXT_RE = /\b(teknisk|technical|database|db|system|api|schema|test)[- ]?design\w*/giu;
+// Hvornaar er en opgave et designspor? (review 8/12: "UI", "layout", "visuel" og
+// "design" staar ogsaa i rene backend-/test-/DB-opgaver.)
+//  - STAERKE ord goer opgaven til et designspor, uanset hvor de staar.
+//  - SVAGE ord taeller kun i TITLEN, og kun naar de ikke er negeret ("ingen UI")
+//    eller er teknik ("teknisk design", "visual regression", "layout-skift" i test).
+const STRONG_RE = /(?<![\p{L}\p{N}])(portr(?:æ|ae|a)t\w*|portrait\w*|wireframe\w*|mockup\w*|smagsrunde\w*|stilbillede\w*|redesign\w*|taste-?(?:regler|tjek|check)\w*|ui-(?:polish|design|redesign|look)\w*)(?![\p{L}\p{N}])/iu;
+const WEAK_RE = /(?<![\p{L}\p{N}])(design\w*|ui|ux|layout\w*|visuel\w*|visual\w*|grafik\w*|illustration\w*|ikoner?|icons?|taste)(?![\p{L}\p{N}])/iu;
+const NOT_DESIGN_CONTEXT_RE = /(?<![\p{L}])(?:(?:teknisk|technical|database|db|system|api|schema|test|tactical|taktisk)[- ]?design\w*|(?:ingen|ikke|uden|no|without|non)[- ](?:ui|ux|design|layout|visuel\w*|visual\w*)\w*|(?:visual|visuel)\w*[- ](?:regression|snapshot)\w*|(?:e2e|snapshot|playwright)\w*)/giu;
+
+const TEST_TITLE_RE = /(?<![\p{L}])(?:e2e\w*|tests?|snapshot\w*|playwright|regression\w*|ci|lint\w*)(?![\p{L}])/iu;
+const neutral = (s) => String(s ?? '').replace(NOT_DESIGN_CONTEXT_RE, ' ');
+
+/** Er opgaven et design-, UI- eller portraetspor? `title` vejer tungere end resten. */
+export function isDesignTask(text, title = '') {
+  if (STRONG_RE.test(neutral(text)) || STRONG_RE.test(neutral(title))) return true;
+  // En titel om tests/CI ("Ret e2e-test for layout-skift") er ikke et designspor.
+  if (TEST_TITLE_RE.test(title)) return false;
+  return WEAK_RE.test(neutral(title));
+}
 
 export const REQUIRED = Object.freeze([
   { key: 'smagsrunder', label: 'Smagsrunder', re: /^(?:smagsrunde(?:r)?|handoff|smagsrunder\/handoff)$/i },
@@ -39,12 +55,6 @@ export const REQUIRED = Object.freeze([
 
 const OPT_OUT_RE = /^\s*[-*]?\s*referencer\s*:\s*ikke\s+designspor\s*\(([^)]{3,})\)/im;
 const PLACEHOLDER_RE = /^(?:<[^>]*>|\.{2,}|…|todo|tbd|\?+|-+|x)$/i;
-
-/** Er opgaven et design-, UI- eller portraetspor? */
-export function isDesignTask(text) {
-  const t = String(text ?? '').replace(NOT_DESIGN_CONTEXT_RE, ' ');
-  return DESIGN_RE.test(t);
-}
 
 /** Linjer "label: vaerdi" (med eller uden listetegn/fed skrift). */
 function labeledLines(text) {
@@ -66,12 +76,12 @@ function valueProblem(value, req) {
 }
 
 /**
- * Kontroller en opgavetekst.
+ * Kontroller en opgavetekst (`title` = sporets/sessionens titel, hvis den findes).
  * @returns {{design: boolean, ok: boolean, optOut?: string, missing: string[]}}
  */
-export function checkDesignReferences(text) {
+export function checkDesignReferences(text, { title = '' } = {}) {
   const body = String(text ?? '');
-  if (!isDesignTask(body)) return { design: false, ok: true, missing: [] };
+  if (!isDesignTask(body, title)) return { design: false, ok: true, missing: [] };
   const opt = OPT_OUT_RE.exec(body);
   if (opt) return { design: true, ok: true, optOut: opt[1].trim(), missing: [] };
   const lines = labeledLines(body);

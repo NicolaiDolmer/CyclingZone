@@ -326,7 +326,7 @@ export function generateBrief(config) {
   const title = requireField(config, "title");
   const scopeText = config.scopeText || "";
   // #9289 punkt 7: design-, UI- og portraetspor starter aldrig uden referencer.
-  const refs = checkDesignReferences([title, scopeText].join("\n"));
+  const refs = checkDesignReferences(scopeText, { title });
   if (!refs.ok) throw new Error(formatMissing(`make-wave-brief: sporet #${issue}`, refs.missing));
   const ownership = config.ownership || [];
   const tier = config.tier === "FULL" ? "FULL" : "TARGETED";

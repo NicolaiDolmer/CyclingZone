@@ -20,15 +20,19 @@ export function textsToCheck(input) {
   const tool = String(input?.tool_name ?? '');
   const ti = input?.tool_input ?? {};
   if (/start_session$/.test(tool)) {
-    // Et "offer" eller start af et eksisterende forslag har endnu ingen brief.
-    if (!ti.prompt || ti.proposal_id) return [];
-    return [{ where: `Sessionen "${ti.title ?? ''}"`, text: [ti.title, ti.prompt, ti.background].filter(Boolean).join('\n') }];
+    // Et "offer" (kun titel) eller start af et forslag uden ny brief har intet at tjekke;
+    // briefen blev tjekket, da forslaget blev lavet. Sendes en brief med proposal_id
+    // (offer -> "New session"), tjekkes den.
+    if (!ti.prompt) return [];
+    return [{ where: `Sessionen "${ti.title ?? ti.proposal_id ?? ''}"`, title: String(ti.title ?? ''), text: [ti.prompt, ti.background].filter(Boolean).join('\n') }];
   }
   if (tool === 'Workflow') {
-    const tracks = Array.isArray(ti?.args?.tracks) ? ti.args.tracks : [];
+    // wave.js godtager ogsaa args som et rent array af spor.
+    const tracks = Array.isArray(ti?.args) ? ti.args : Array.isArray(ti?.args?.tracks) ? ti.args.tracks : [];
     return tracks.map((t) => ({
       where: `Bølgesporet #${t?.issue ?? '?'} "${t?.title ?? ''}"`,
-      text: [t?.title, t?.scopeText, t?.brief].filter(Boolean).join('\n'),
+      title: String(t?.title ?? ''),
+      text: [t?.scopeText, t?.brief].filter(Boolean).join('\n'),
     }));
   }
   return [];
@@ -36,8 +40,8 @@ export function textsToCheck(input) {
 
 export function evaluate(input) {
   const problems = [];
-  for (const { where, text } of textsToCheck(input)) {
-    const r = checkDesignReferences(text);
+  for (const { where, title, text } of textsToCheck(input)) {
+    const r = checkDesignReferences(text, { title });
     if (!r.ok) problems.push(formatMissing(where, r.missing));
   }
   return problems;
