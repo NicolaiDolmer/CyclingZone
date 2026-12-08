@@ -1,0 +1,36 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "Scouting has two tabs: Jobs and Reports",
+        "body": "Jobs shows your scouts, every running job and when each report is ready. Reports collects every report in one table you can sort, filter and search. Riders on your own team are hidden by default. Pick Your team in the rider filter to see them."
+      },
+      "da": {
+        "title": "Talentspejderen har to faner: Opgaver og Rapporter",
+        "body": "Opgaver viser dine spejdere, alle igangværende opgaver og hvornår hver rapport er klar. Rapporter samler alle rapporter i én tabel, du kan sortere, filtrere og søge i. Ryttere på dit eget hold er skjult som standard. Vælg Dit hold i rytterfilteret for at se dem."
+      },
+      "refs": [9119]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "academy",
+      "en": {
+        "title": "Queue jobs when all your scouts are busy",
+        "body": "When every scout is busy, Start mission becomes Add to queue. The job starts by itself as soon as a scout is free, and you pay when it starts, not when you queue it. The queue holds 5 jobs, 25 with Pro. You can remove a job from the queue at any time."
+      },
+      "da": {
+        "title": "Læg opgaver i kø, når alle dine spejdere er optaget",
+        "body": "Når alle spejdere er optaget, bliver Start mission til Læg i kø. Opgaven starter af sig selv, så snart en spejder er ledig, og du betaler, når den starter, ikke når du lægger den i kø. Køen har plads til 5 opgaver, 25 med Pro. Du kan fjerne en opgave fra køen når som helst."
+      },
+      "refs": [9160]
+    }
+  ]
+}

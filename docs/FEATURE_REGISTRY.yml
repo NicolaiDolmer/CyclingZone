@@ -1227,25 +1227,22 @@ features:
     area: academy
     title_en: Scouting with tabs and one reports table
     title_da: Talentspejder med faner og én rapporttabel
-    state: building
+    state: live
     flag: scouting_v2_9119
-    decision: taend
-    decide_by: 2026-12-14
     epic: 9119
-    verified: 2026-12-07
-    note: Bygget bag slukket kontakt scouting_v2_9119 (seedet off). Venter på ejerens godkendelse af wireframe og billeder 7/12.
+    verified: 2026-12-08
+    note: Tændt for alle 8/12 efter 1 time på beta (ejer og beta-testere) uden fejl (#9276).
+
   - id: scout-queue
     area: academy
     title_en: Scout queue
     title_da: Kø til spejderne
-    state: building
+    state: live
     flag: scout_queue_9160
-    decision: taend
-    decide_by: 2026-12-14
     ssot: docs/YOUTH_RULES.md
     epic: 9160
-    verified: 2026-12-07
-    note: Bygget bag kontakten scout_queue_9160 (off). Næste ledige spejder tager næste opgave; rejsepenge trækkes ved start; 5 i kø, 25 med Pro; en opgave uden penge blokerer ikke køen (ejer 7/12).
+    verified: 2026-12-08
+    note: Tændt 8/12. Næste ledige spejder tager næste opgave; rejsepenge trækkes ved start; 5 i kø, 25 med Pro; en opgave uden penge blokerer ikke køen (ejer 7/12).
 
   - id: academy-sunday-drip
     area: academy
