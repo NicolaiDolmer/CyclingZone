@@ -177,7 +177,7 @@ jobs:
               gr push -q "$remote" "$commit:$ref"
               used_pat=false
             fi
-            printf 'Updated Storybook baselines on the PR branch at `%s`.\n' "$commit" >> "$GITHUB_STEP_SUMMARY"
+            printf 'Updated Storybook baselines on the PR branch at %s.\n' "$commit" >> "$GITHUB_STEP_SUMMARY"
             if [ "$used_pat" != true ]; then
               printf '%s\n' 'The GitHub Actions token pushed the commit. This does not start CI on the new head. A draft can be marked ready to start checks. For an already-ready PR, close and reopen it to restart CI.' >> "$GITHUB_STEP_SUMMARY"
             fi

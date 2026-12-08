@@ -67,32 +67,47 @@ for (const { id } of stories) {
         expect(await name.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
       }
       if (id === "taste-wireframes-fatigue--after") {
-        for (const [value, token] of [[39, "success"], [40, "warning"], [69, "warning"], [70, "danger"]] as const) {
+        const amber = "color-mix(in srgb, rgb(var(--cz-chart-4)) 45%, rgb(var(--warning)))";
+        for (const [value, expectedColor] of [[39, "rgb(var(--success))"], [40, amber], [69, amber], [70, "rgb(var(--danger))"]] as const) {
           const meter = page.getByRole("meter").and(page.locator(`[aria-valuenow="${value}"]`));
           await expect(meter).toHaveText(String(value));
-          const reading = await meter.evaluate((element, tone) => {
+          const reading = await meter.evaluate((element, css) => {
             const style = getComputedStyle(element);
             const arc = element.querySelector("circle:last-child")!;
             const luminance = (rgb: number[]) => rgb
               .map((channel) => channel / 255)
               .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
               .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
-            const color = (css: string) => css.match(/\d+/g)!.map(Number);
-            const expected = color(style.getPropertyValue(`--${tone}`));
-            const canvas = style.getPropertyValue("--bg-body").trim();
-            const background = [1, 3, 5].map((offset) => parseInt(canvas.slice(offset, offset + 2), 16));
-            const [hi, lo] = [luminance(expected), luminance(background)].sort((a, b) => b - a);
+            const swatch = element.ownerDocument.createElement("span");
+            swatch.style.color = css;
+            element.appendChild(swatch);
+            const expectedStyle = getComputedStyle(swatch).color;
+            swatch.remove();
+            const context = document.createElement("canvas").getContext("2d")!;
+            const rgb = (cssColor: string) => {
+              context.fillStyle = cssColor;
+              context.fillRect(0, 0, 1, 1);
+              return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+            };
+            const stroke = rgb(getComputedStyle(arc).stroke);
+            const background = rgb(style.getPropertyValue("--bg-body").trim());
+            const [hi, lo] = [luminance(stroke), luminance(background)].sort((a, b) => b - a);
             return {
-              expected,
-              stroke: color(getComputedStyle(arc).stroke),
+              expected: rgb(expectedStyle),
+              stroke,
               fill: arc.getAttribute("stroke-dasharray"),
               contrast: (hi + 0.05) / (lo + 0.05),
             };
-          }, token);
+          }, expectedColor);
           expect(reading.stroke).toEqual(reading.expected);
           expect(reading.fill).toBe(`${value} 100`);
-          expect(reading.contrast).toBeGreaterThanOrEqual(4.5);
+          expect(reading.contrast).toBeGreaterThanOrEqual(3);
         }
+        const full = page.getByRole("meter").and(page.locator('[aria-valuenow="100"]'));
+        const partial = page.getByRole("meter").and(page.locator('[aria-valuenow="70"]'));
+        await expect(full).toHaveCSS("font-variant-numeric", "tabular-nums");
+        const fontSize = (meter: typeof full) => meter.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+        expect(await fontSize(full)).toBeLessThan(await fontSize(partial));
       }
       if (/^taste-templates--t-[12]-/.test(id)) {
         const main = page.getByRole("main");

@@ -56,10 +56,11 @@ function FatigueCircle({ value, label }: { value: number | null; label: string }
   if (value === null) return <span>—</span>;
   const { green, yellow, red } = FATIGUE_RING_ZONES;
   const stroke = value >= red.start ? red.color : value >= yellow.start ? yellow.color : green.color;
+  const numberSize = value >= 100 ? "text-3xs" : "text-2xs";
 
   return (
     <span role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}
-      className="relative inline-grid size-10 place-items-center align-middle font-data text-2xs tabular-nums">
+      className={`relative inline-grid size-10 place-items-center align-middle font-data tabular-nums ${numberSize}`}>
       <svg viewBox="0 0 40 40" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
         <circle cx="20" cy="20" r="17" stroke="currentColor" fill="none" strokeWidth="3" className="text-cz-border-strong" />
         <circle cx="20" cy="20" r="17" stroke={stroke} fill="none" strokeWidth="3" pathLength="100" strokeDasharray={`${value} 100`} />
