@@ -2,7 +2,7 @@
 // changelog'en. SSOT er stadig src/data/patchNotes.js; alt her genereres i build og
 // committes aldrig.
 //
-// Pr. sprog (en, da; manglende sprog falder tilbage som i dag):
+// Pr. sprog (manglende oversættelser falder tilbage til en eller da):
 //   patch-notes-data/recent.<lang>.json   de seneste 6 uger + listen over arkivmåneder
 //   patch-notes-data/index.<lang>.json    titler på alt ældre (søgning i arkivet)
 //   patch-notes-data/<YYYY-MM>.<lang>.json én fil pr. arkivmåned
@@ -16,13 +16,14 @@
 import path from "node:path";
 import type { Plugin } from "vite";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { SUPPORTED_LANGS } from "../src/i18n/languages.js";
 import { resolveArea, resolveImage } from "../src/lib/patchNotesArea.ts";
 import { PATCH_NOTES_DATA_DIR, weekStartOf, addDaysIso, pickLang } from "../src/lib/patchNotes.js";
 
 interface ChangeText { title?: string; body?: string }
 interface PatchChange {
   category?: string; audience?: string; rollout?: string; stage?: string; flag?: string; topic?: string;
-  area?: unknown; image?: unknown; highlight?: unknown; replaces?: unknown; en?: ChangeText; da?: ChangeText;
+  area?: unknown; image?: unknown; highlight?: unknown; replaces?: unknown; en?: ChangeText; da?: ChangeText; fr?: ChangeText; es?: ChangeText; nl?: ChangeText;
 }
 interface PatchEntry { version: string; date: string; changes?: PatchChange[] }
 /** Et punkt i filerne (kompakte nøgler, se lib/patchNotes.js). */
@@ -33,7 +34,7 @@ export interface PatchItem {
 
 const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DATA_FILE = path.resolve(PLUGIN_DIR, "..", "src", "data", "patchNotes.js");
-export const PATCH_NOTES_V2_LANGS = Object.freeze(["en", "da"]);
+export const PATCH_NOTES_V2_LANGS = Object.freeze([...SUPPORTED_LANGS]);
 /** Denne uge + 5 forrige: "Denne uge", "Sidste uge" og 4 tidligere uger har altid deres tekst. */
 export const RECENT_WEEKS = 6;
 

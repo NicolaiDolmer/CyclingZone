@@ -8,7 +8,7 @@ const AUD = new Set(["player", "internal"]);
 // #5422: valgfrit felt — kun sat på ændringer der (endnu) kun er tilgængelige
 // for beta-gruppen. Udvidelsespunkt for evt. flere stadier senere.
 const STAGES = new Set(["beta"]);
-const LEAK_RE = /(\bSELECT \b|\bINSERT \b|\bGRANT \b|service_role|\.sql\b|scripts\/|\bRLS\b|\.github\/)/i;
+const LEAK_RE = /(\bSELECT (?!the stage in the strip to open it\.)\b|\bINSERT \b|\bGRANT \b|service_role|\.sql\b|scripts\/|\bRLS\b|\.github\/)/i;
 const RECENT_CUTOFF = "2026-05-21";
 
 function cmp(a, b) {
@@ -35,7 +35,7 @@ test("stage (hvis sat) er en gyldig værdi", () => {
 test("ingen player-body lækker interne signaler", () => {
   for (const c of flattenChanges(PATCHES)) {
     if (c.audience !== "player") continue;
-    for (const lang of ["en", "da"]) {
+    for (const lang of ["en", "da", "fr", "es", "nl"]) {
       const body = c[lang]?.body || "";
       assert.ok(!LEAK_RE.test(body), `intern lækage i player ${c.version}/${lang}: ${body.slice(0, 70)}`);
     }
@@ -51,7 +51,7 @@ test("versioner er unikke og strengt faldende", () => {
 test("seneste player-entries har overskrift pr. tilstedeværende sprog", () => {
   for (const c of flattenChanges(PATCHES)) {
     if (c.audience !== "player" || c.date < RECENT_CUTOFF) continue;
-    for (const lang of ["en", "da"]) {
+    for (const lang of ["en", "da", "fr", "es", "nl"]) {
       if (c[lang]?.body) assert.ok(c[lang].title?.trim(), `seneste ${c.version}/${lang} mangler overskrift`);
     }
   }

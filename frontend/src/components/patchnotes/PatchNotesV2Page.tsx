@@ -19,6 +19,7 @@ import {
 } from "../../lib/patchNotes.js";
 import { markSeen, readLocalSeenMarker, useSeenMarkersSynced } from "../../lib/seenMarkers6515.ts";
 import { readFlooredMarker } from "../../lib/accountFloor8968.ts"; // #8968
+import { documentLang } from "../../i18n/languages.js";
 import { intlLocale } from "../../lib/intlLocale.ts";
 import {
   PageHeader, Section, SectionStack, SectionHeader, Input, Select, Toggle, Button, EmptyState,
@@ -64,7 +65,7 @@ function capitalize(text: string, locale: string): string {
 export default function PatchNotesV2Page({ liveFlags = null, initialMarker }: { liveFlags?: LiveFlags; initialMarker?: string | null }) {
   const { t: translate, i18n } = useTranslation("patchnotes");
   const t = translate as unknown as Translate;
-  const lang = i18n.language?.startsWith("da") ? "da" : "en";
+  const lang = documentLang(i18n.language);
   const locale = intlLocale(i18n.language);
 
   const [recent, setRecent] = useState<RecentFile | null>(null);

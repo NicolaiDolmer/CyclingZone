@@ -143,7 +143,7 @@ test("settledDayFields: en redigeret plan efter afregning aendrer hverken felter
     // Gemt i en anden raekkefoelge end loebsdagene: felterne foelger loebsdagen.
     activities: [
       { game_day: 13, focus: "vo2max", intensity: "hard" },
-      { game_day: 11, race_day: true, focus: null, intensity: null },
+      { game_day: 11, race_day: false, focus: null, intensity: "race" },
       { game_day: 12, focus: "vo2max", intensity: "hard" },
       { game_day: 14, focus: null, intensity: "rest" },
       { game_day: 15, focus: "vo2max", intensity: "hard" },

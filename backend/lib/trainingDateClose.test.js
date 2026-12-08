@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runNormalizedTrainingDateSweep, dispatchTrainingDateAlarms, departTrainingDateRiders, __resetNormalizedTrainingDateCacheForTests,
+import { runNormalizedTrainingDateSweep, dispatchTrainingDateAlarms, trainingOpsAlarmDescription, departTrainingDateRiders, __resetNormalizedTrainingDateCacheForTests,
   loadTrainingDateIndex, loadJustCompletedFinalTrainingDate } from './trainingDateClose.js';
 import { runTrainingDayCloseSweep, __resetTrainingDayCloseStateForTests } from './trainingDayCloseTrigger.js';
 import { loadTrainingDateContext } from './trainingDateReadiness.js';
@@ -87,6 +87,41 @@ test('deadline alarms aggregate per date and delivery failure leaves a durable r
   assert.equal(opsCalls, 2);
   assert.equal(sentryCalls, 2);
   assert.equal(attempts.length, 2);
+});
+
+test('#9031 ops alarm includes both reconciliation rows and race slot conflicts', () => {
+  const reconciliation = { payload: { missing_evidence: [{ rider_id: 'a' }, { rider_id: 'b' }] } };
+  const mixed = { ...reconciliation, race_slot_conflicts: { 43: true } };
+  const conflictOnly = { payload: {}, race_slot_conflicts: { 41: true } };
+  const tickDate = '2026-09-29';
+  const raceSlotConflicts = [{ game_day: 43 }, { game_day: 41 }];
+  const description = trainingOpsAlarmDescription({ tickDate, rows: [mixed, conflictOnly], raceSlotConflicts });
+  assert.match(description, /Reconciliation rows: 1 \(2 missing items\)/);
+  assert.match(description, /Race-slot conflicts: 2 \(game days 41, 43\)/);
+  const single = trainingOpsAlarmDescription({ tickDate, rows: [reconciliation] });
+  assert.match(single, /Reconciliation rows: 1/);
+  assert.doesNotMatch(single, /Race-slot conflicts/);
+  const onlyConflict = trainingOpsAlarmDescription({ tickDate, rows: [conflictOnly], raceSlotConflicts: raceSlotConflicts.slice(1) });
+  assert.doesNotMatch(onlyConflict, /Reconciliation rows/);
+  assert.match(onlyConflict, /Race-slot conflicts: 1/);
+});
+
+test('#9031 includes the held race slot in the date alarm and marks it delivered', async () => {
+  const row = { id: 'observed', team_id: 'team', tick_date: '2026-09-29', updated_at: '2026-09-30T00:00:00Z', payload: {}, race_slot_conflicts: { 5: true } };
+  const query = { select() { return this; }, is() { return this; }, lte() { return this; }, order() { return this; }, async range() { return { data: [row], error: null }; } };
+  const sent = [];
+  const expected = [{ reason: 'race_slot_reserved', team_id: 'team', game_day: 5 }];
+  const result = await dispatchTrainingDateAlarms({
+    supabase: { from: () => query, async rpc(name, args) { sent.push({ name, args }); return { error: null }; } },
+    now: new Date('2026-09-30T00:05:00Z'),
+    onAlarm: (_, details) => assert.deepEqual(JSON.parse(details.pendingEvidence), expected),
+    sendOps: ({raceSlotConflicts}) => assert.deepEqual(raceSlotConflicts, expected),
+  });
+  assert.deepEqual(result, { dates: 1, failed: 0 });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].name, 'mark_training_date_alarm_observations');
+  assert.equal(sent[0].args.p_delivered, true);
+  assert.deepEqual(sent[0].args.p_observed, [{id: row.id, updated_at: row.updated_at, payload: {}, race_slot_conflicts: {5:true}}]);
 });
 
 test('registered frozen and emptied teams reach reconciliation without a legacy condition write', async () => {

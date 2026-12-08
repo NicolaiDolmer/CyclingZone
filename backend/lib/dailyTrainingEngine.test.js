@@ -3907,3 +3907,32 @@ test("#7489: mangler depart-RPC'en (deploy-vindue), karantænesættes som før o
   assert.deepEqual(ticksOf7489(state, "r1"), [1, 2]);
   assert.deepEqual(ticksOf7489(state, "r2"), [1]);
 });
+
+test('#9031 queues a rejected race-slot commit for ops while leaving the team retryable', async () => {
+  const state = seedState();
+  seedRaceDayTick(state, {gameDay:1});
+  state.app_config.push({key:'training_condition_per_date',value:'on'});
+  const supabase = createMockSupabase(state);
+  const rpc = supabase.rpc.bind(supabase);
+  const alarms = [];
+  let reason = 'training_race_slot_reserved: rider r1';
+  supabase.rpc = async (name, args) => {
+    if (name === 'enqueue_training_race_slot_alarm') {
+      alarms.push(args);
+      return {data:null,error:null};
+    }
+    if (name === 'try_commit_training_date_tick') {
+      return {data:null,error:{code:reason.startsWith('training_') ? '23514' : '55P03',message:reason}};
+    }
+    return rpc(name,args);
+  };
+  const args = {gameDay:1,dateGameDays:[1,2,3,4,5],supabase};
+  await assert.rejects(runDay(state,args), {code:'training_reservation_held'});
+  assert.equal(alarms.length,1);
+  assert.equal(alarms[0].p_team_id,TEAM_ID);
+  assert.equal(alarms[0].p_game_day,1);
+  assert.equal(state.training_day_runs.length,0);
+  reason = 'selection_save_busy: race day 1 is settling';
+  await assert.rejects(runDay(state,args), {code:'training_reservation_held'});
+  assert.equal(alarms.length,1,'ordinary lock contention does not ping the owner');
+});

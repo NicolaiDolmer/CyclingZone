@@ -43,9 +43,11 @@ export function flattenChanges(patches) {
 export function pickLang(change, lang) {
   const primary = change?.[lang];
   if (primary && primary.body) return { title: primary.title || "", body: primary.body, isFallback: false, lang };
-  const other = lang === "da" ? "en" : "da";
-  const alt = change?.[other];
-  if (alt && alt.body) return { title: alt.title || "", body: alt.body, isFallback: true, lang: other };
+  for (const other of ["en", "da"]) {
+    if (other === lang) continue;
+    const alt = change?.[other];
+    if (alt?.body) return { title: alt.title || "", body: alt.body, isFallback: true, lang: other };
+  }
   return { title: "", body: "", isFallback: false, lang };
 }
 

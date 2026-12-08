@@ -148,7 +148,7 @@ test("route: kontakten off giver { available:false, reason:'disabled' } og samme
 });
 
 // ── Fable-dom 22/11, fund 1, 2 og 5 ──────────────────────────────────────────
-test("fund 1: skadet rytter er hvile paa loebsdage t.o.m. skadens slut-loebsdag; etape vinder over skade", () => {
+test("fund 1: skadet rytter er hvile paa loebsdage t.o.m. skadens slut-loebsdag; en uafviklet etape viger for skade", () => {
   const { plannedStages } = forecastBindingsFromEntryDays({ entryDays: [], schedule: [], profiles: [], exits: new Map() });
   const injuredOn = (id, gd) => id === "r1" && gd <= 22;
   const out = weekDateRiderFields({ gameDays: GD, riderIds: ["r1", "r2"], plannedStages, injuredOn });
@@ -156,7 +156,7 @@ test("fund 1: skadet rytter er hvile paa loebsdage t.o.m. skadens slut-loebsdag;
   assert.deepEqual(out.r2, { raceSlots: [], restSlots: [] });
   const withStage = forecastBindingsFromEntryDays({ entryDays: [{ rider_id: "r1", race_id: "one", game_day: 21 }], schedule: [st("one", 21)], profiles: [], exits: new Map() });
   const out2 = weekDateRiderFields({ gameDays: GD, riderIds: ["r1"], ...withStage, injuredOn });
-  assert.deepEqual(out2.r1, { raceSlots: [1], restSlots: [0, 2] });
+  assert.deepEqual(out2.r1, { raceSlots: [], restSlots: [0, 1, 2] });
 });
 
 test("fund 2: hvert loeb siger, hvor mange af holdets ryttere der koerer det paa datoen", () => {
@@ -256,7 +256,11 @@ test("fund 5: I/O med etaper over to datoer (inkl. sommertidsskift), binding og 
     if (table === "race_stage_schedule" && select.includes("races!inner")) return stages.map((s) => ({ ...s, races: {} }));
     if (table === "race_stage_schedule" && select === "game_day") return []; // ingen loeb foer ugen: saesonstart
     if (table === "race_stage_schedule") return stages.map(({ scheduled_at: _s, ...s }) => s);
-    if (table === "race_entry_days") return [0, 5, 6, 7, 8, 9].map((g) => ({ rider_id: "r1", race_id: "gt", game_day: g }));
+    if (table === "race_entry_days") return [
+      ...[0, 5, 6, 7, 8, 9].map((g) => ({ rider_id: "r1", race_id: "gt", game_day: g })),
+      { rider_id: "r2", race_id: "gt", game_day: 0 },
+      { rider_id: "r2", race_id: "gt", game_day: 6 },
+    ];
     if (table === "rider_condition") return [{ rider_id: "r2", injury_season_id: "s1", injury_end_game_day: 7 }];
     if (table === "race_incidents") return [];
     void filters;
@@ -264,10 +268,11 @@ test("fund 5: I/O med etaper over to datoer (inkl. sommertidsskift), binding og 
   });
   const week = await loadTeamWeekForecast({
     supabase, team: { id: "t1", league_division_id: DIV }, seasonId: "s1",
-    now: new Date("2027-03-27T09:00:00+01:00"), loadToday: async () => ({ available: true, riders: {} }),
+    now: new Date("2027-03-27T12:30:00+01:00"),
+    loadToday: async () => ({ available: true, gameDays: [0, 1, 2, 3, 4], riders: { r2: { raceSlots: [0] } } }),
   });
   assert.equal(week.days[0].date, "2027-03-27");
-  assert.deepEqual(week.days[0].races.map((r) => r.ownRiders), [1], "dag 0: r1 kører etapen på LD 0, så I dag-chippen kan sige Etape");
+  assert.deepEqual(week.days[0].races.map((r) => r.ownRiders), [2], "dag 0: r1 kører, og dagens prognose bevarer r2’s registrerede løb trods skade");
   const sun = week.days[1];
   assert.equal(sun.date, "2027-03-28");
   assert.equal(sun.available, true, "akse 5-9 kaedet fra lørdagens 0-4");
@@ -314,4 +319,13 @@ test("UGE-4b (Codex P2): ryttere, der er staaet af, kommer ikke tilbage via tilm
     plannedStages: [], raceIdByEntry: new Map([["r1:20", "gt"]]),
   });
   assert.deepEqual(bound.map((r) => [r.ownRiders, r.autoLineup]), [[0, false]]);
+});
+
+test("#9339 week fields preserve the ridden exit stage and rest only on the other injured days", () => {
+  const schedule = [st("tour", 21, 2), st("tour", 22, 3), st("other", 23)];
+  const entryDays = schedule.map(({ race_id, game_day }) => ({ rider_id: "r1", race_id, game_day }));
+  const stages = forecastBindingsFromEntryDays({ entryDays, schedule, exits: new Map([["r1:tour", 21]]) });
+  const injuredOn = (id, day) => id === "r1" && day <= 22;
+  const out = weekDateRiderFields({ gameDays: GD, riderIds: ["r1"], ...stages, injuredOn });
+  assert.deepEqual(out.r1, { raceSlots: [1, 3], restSlots: [0, 2] });
 });

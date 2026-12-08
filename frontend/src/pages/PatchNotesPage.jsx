@@ -35,8 +35,7 @@ function rolloutOf(change, liveFlags) {
   return ROLLOUT_CHIP[r] ? r : null;
 }
 
-// Codex (#6837): datoen formateres i spillerens aktive sprog (også fr/es/nl);
-// en/da-fallbacken gælder kun valget af patch-note-prosa (pickLang).
+// #6837: datoen formateres i spillerens aktive sprog.
 function formatDate(iso, language) {
   const d = new Date(`${iso}T00:00:00`);
   const locale = intlLocale(language);
@@ -60,7 +59,7 @@ function LegacyPatchNotesPage({ arrivalMarker = undefined }) {
   // `ready` indgår i PageLoader-gaten nedenfor så raw keys aldrig rammer first
   // paint. Se INLINE_EXEMPT i scripts/i18n-check-namespace-inline.mjs.
   const { t, i18n, ready } = useTranslation("patchnotes");
-  const lang = i18n.language?.startsWith("da") ? "da" : "en";
+  const lang = documentLang(i18n.language);
   // Per-route head (#5494) — se HelpPage for hvorfor titlen venter på `ready`.
   useDocumentHead({
     title: ready ? t("meta.title") : undefined,
