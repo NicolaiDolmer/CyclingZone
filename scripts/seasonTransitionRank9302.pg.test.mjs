@@ -618,6 +618,12 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
     'database/2026-12-08-9302-youth-season-intake.sql',
   ]) await db.query(source(migration));
 
+  await db.query(`
+    GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO service_role;
+    GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO service_role;
+    REVOKE ALL ON public.season_cutover_readiness, public.season_cutover_board_replay FROM service_role;
+  `);
+
   const worker = String.raw`
     import { spawnSync } from 'node:child_process';
     import { nativeClient, installNoNetworkBoundary } from './scripts/seasonTransitionRehearsal7325.mjs';
@@ -628,7 +634,7 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
       "') THEN RAISE EXCEPTION 'Wrong PostgreSQL cluster'; END IF; END $$;";
     const supabase = nativeClient(sql => {
       const result = spawnSync(options.psql, ['-X','-q','-tA','-h','127.0.0.1','-p',String(options.port),
-        '-U','postgres','-d',options.database,'-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-c',guard,'-f','-'],
+        '-U','postgres','-d',options.database,'-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-c',guard,'-c','SET ROLE service_role','-f','-'],
       { input: sql + String.fromCharCode(10), encoding: 'utf8', windowsHide: true, timeout: 5000 });
       if (result.error || result.status !== 0) throw Object.assign(new Error(result.error?.message ?? result.stderr),
         { sqlState: (result.stderr ?? '').match(/ERROR:\s+([0-9A-Z]{5}):/)?.[1] });
