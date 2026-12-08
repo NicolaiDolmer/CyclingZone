@@ -89,6 +89,24 @@ test('deadline alarms aggregate per date and delivery failure leaves a durable r
   assert.equal(attempts.length, 2);
 });
 
+test('#9031 includes the held race slot in the date alarm and marks it delivered', async () => {
+  const row = { id: 'observed', team_id: 'team', tick_date: '2026-09-29', updated_at: '2026-09-30T00:00:00Z', payload: {}, race_slot_conflicts: { 5: true } };
+  const query = { select() { return this; }, is() { return this; }, lte() { return this; }, order() { return this; }, async range() { return { data: [row], error: null }; } };
+  const sent = [];
+  const expected = [{ reason: 'race_slot_reserved', team_id: 'team', game_day: 5 }];
+  const result = await dispatchTrainingDateAlarms({
+    supabase: { from: () => query, async rpc(name, args) { sent.push({ name, args }); return { error: null }; } },
+    now: new Date('2026-09-30T00:05:00Z'),
+    onAlarm: (_, details) => assert.deepEqual(JSON.parse(details.pendingEvidence), expected),
+    sendOps: ({raceSlotConflicts}) => assert.deepEqual(raceSlotConflicts, expected),
+  });
+  assert.deepEqual(result, { dates: 1, failed: 0 });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].name, 'mark_training_date_alarm_observations');
+  assert.equal(sent[0].args.p_delivered, true);
+  assert.deepEqual(sent[0].args.p_observed, [{id: row.id, updated_at: row.updated_at, payload: {}, race_slot_conflicts: {5:true}}]);
+});
+
 test('registered frozen and emptied teams reach reconciliation without a legacy condition write', async () => {
   __resetNormalizedTrainingDateCacheForTests();
   const work = { team_id: 'frozen', game_days: [5, 6, 7, 8, 9], expected_rider_ids: ['missing'], status: 'partial', opening_conditions: { missing: { fatigue: 30, form: 50 } } };

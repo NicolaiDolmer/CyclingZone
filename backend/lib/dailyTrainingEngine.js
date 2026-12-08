@@ -740,7 +740,22 @@ async function commitTrainingDateTick({
     p_deadline_reached:deadlineReached,p_now:now.toISOString(),
   };
   const { data, error } = await trainingDateRpc(supabase, 'commit_training_date_tick', args, executedBy === 'manager');
-  if (error?.message?.startsWith('training_race_slot_reserved:') || error?.message?.startsWith('selection_save_busy:')) {
+  if (error?.code === '23514' && error.message?.startsWith('training_race_slot_reserved:')) {
+    // The failed tick rolled back atomically. Retain the date for retry and queue
+    // the owner alarm in a separate transaction, even if the request was a press.
+    try {
+      const { error: alarmError } = await supabase.rpc('enqueue_training_race_slot_alarm', {
+        p_team_id: teamId, p_season_id: seasonId, p_tick_date: tickDate, p_game_day: raceDay, p_now: now.toISOString(),
+      });
+      if (alarmError) throw alarmError;
+    } catch (alarmError) {
+      captureException(new Error("Could not enqueue rejected training slot: " + String(alarmError?.message ?? alarmError)), {
+        tags: { flow: "training-date", stage: "race-slot-alert-enqueue" }, teamId, seasonId, tickDate, raceDay,
+      });
+    }
+    throw reservationHeldError(teamId, tickDate);
+  }
+  if (error?.message?.startsWith('selection_save_busy:')) {
     throw reservationHeldError(teamId, tickDate);
   }
   if (error) throw new Error(`daily condition commit: ${error.message}`);

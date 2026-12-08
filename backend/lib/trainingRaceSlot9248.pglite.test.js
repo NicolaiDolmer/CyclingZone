@@ -194,3 +194,30 @@ test('B8/B9: PostgreSQL serializes opposing writes on the same slot in both orde
       await contend(training(43),selection,/23514: selection_rider_date_settled/);
     }
   });
+
+test('#9248: changing team metadata does not re-claim an already recorded DNS stage', async t => {
+  const db = await database(t);
+  const nextTeam = '00000000-0000-0000-0000-000000000006';
+  await stage(db,42);
+  await stage(db,43,2);
+  await enter(db);
+  await db.query("INSERT INTO race_simulation_runs VALUES($1,1,'[]')", [L]);
+  await db.query('UPDATE races SET stages_completed=1 WHERE id=$1', [L]);
+  await tick(db,42);
+  await db.query('UPDATE riders SET team_id=$2 WHERE id=$1', [R,nextTeam]);
+  await db.query('UPDATE race_entries SET team_id=$2 WHERE race_id=$1', [L,nextTeam]);
+  await tick(db,43);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM training_rider_ticks')).rows[0].n, 2);
+  const thirdTeam = '00000000-0000-0000-0000-000000000007';
+  await db.query('UPDATE riders SET team_id=$2 WHERE id=$1', [R,thirdTeam]);
+  await assert.rejects(db.query('UPDATE race_entries SET team_id=$2 WHERE race_id=$1', [L,thirdTeam]), /already trained on race day 43/);
+});
+
+test('#9248: a closed condition date prevents a new start even without training on the target slot', async t => {
+  const db = await database(t);
+  await stage(db,43);
+  await tick(db,42);
+  await db.query("INSERT INTO training_condition_settlements VALUES($1,$2,$3,'complete')", [R,S,DATE]);
+  await assert.rejects(enter(db), /has finalized condition/);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM race_entries')).rows[0].n, 0);
+});

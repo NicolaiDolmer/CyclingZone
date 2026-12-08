@@ -71,11 +71,25 @@ BEGIN
     SELECT s.game_day, s.stage_number, (s.scheduled_at AT TIME ZONE 'Europe/Copenhagen')::date AS tick_date
     FROM public.race_stage_schedule s
     WHERE s.race_id=NEW.race_id AND s.game_day IS NOT NULL
+      -- On a completed stage with a recorded start field, changing the entry
+      -- cannot change who started or turn a recorded DNS into a reservation.
+      AND (s.stage_number>COALESCE(v_race.stages_completed,0) OR NOT EXISTS (
+        SELECT 1 FROM public.race_simulation_runs run
+        WHERE (run.race_id,run.stage_number)=(s.race_id,s.stage_number)
+          AND jsonb_typeof(run.entrant_snapshot)='array'
+      ))
     ORDER BY s.game_day,s.stage_number
   LOOP
     PERFORM public.assert_untrained_race_slot(NEW.rider_id,v_race.season_id,v_stage.game_day);
-    -- A finalized condition receipt is a separate bar to a new race load.
-    IF v_stage.stage_number>COALESCE(v_race.stages_completed,0) AND EXISTS (
+    -- The condition commit can finalize the date while writing a different slot.
+    -- Reuse its date lock, without waiting while holding the race-slot lock.
+    IF v_stage.stage_number<=COALESCE(v_race.stages_completed,0) OR v_stage.tick_date IS NULL THEN CONTINUE; END IF;
+    IF v_stage.tick_date<=(clock_timestamp() AT TIME ZONE 'Europe/Copenhagen')::date AND NOT pg_try_advisory_xact_lock(
+      hashtextextended('training-condition:'||NEW.rider_id::text||':'||v_stage.tick_date::text,0)
+    ) THEN
+      RAISE EXCEPTION 'selection_save_busy: training date % is settling', v_stage.tick_date USING ERRCODE='55P03';
+    END IF;
+    IF EXISTS (
       SELECT 1 FROM public.training_condition_settlements c
       WHERE (c.rider_id,c.season_id,c.tick_date)=(NEW.rider_id,v_race.season_id,v_stage.tick_date)
         AND c.status IS DISTINCT FROM 'needs_reconciliation'

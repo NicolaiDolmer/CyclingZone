@@ -364,7 +364,7 @@ const NO_REGISTERED_TEAMS = new Set();
 const fullPassDates = new Set();
 export function __resetNormalizedTrainingDateCacheForTests() { completedDates.clear(); fullPassDates.clear(); }
 
-async function sendTrainingOpsAlarm({ tickDate, rows, now }) {
+async function sendTrainingOpsAlarm({ tickDate, rows, now, raceSlotConflicts = [] }) {
   // #9031 (ejer 4/12): træningspoint der ikke stemmer rammer spillerne, så afstemningen
   // pinger ejeren. Lazy import: tests and ordinary dates never initialise a Discord client.
   const [{ getOpsWebhook }, { attemptWebhookDelivery }, { assertDiscordWebhookUrl }, { withOpsMention }, { markOwnerAlert }] = await Promise.all([
@@ -374,7 +374,9 @@ async function sendTrainingOpsAlarm({ tickDate, rows, now }) {
   if (!url) throw new Error('Training reconciliation ops webhook is not configured');
   const result = await attemptWebhookDelivery({ webhookUrl: assertDiscordWebhookUrl(url), payload: markOwnerAlert(withOpsMention({
     embeds: [{ title: 'Training settlement needs reconciliation',
-      description: `Date: ${tickDate}. Affected teams: ${rows.length}. Available activity was settled; unavailable riders or missing activity evidence remain queued for review.`,
+      description: raceSlotConflicts.length
+        ? 'Date: ' + tickDate + '. Affected teams: ' + rows.length + '. Race-slot ownership rejected a training commit. Unfinished work remains queued for retry.'
+        : `Date: ${tickDate}. Affected teams: ${rows.length}. Available activity was settled; unavailable riders or missing activity evidence remain queued for review.`,
       timestamp: now.toISOString() }],
   })) });
   if (!result.ok) throw new Error(`Training reconciliation ops delivery failed (${result.status ?? 'network'})`);
@@ -382,7 +384,7 @@ async function sendTrainingOpsAlarm({ tickDate, rows, now }) {
 
 export async function dispatchTrainingDateAlarms({ supabase, now, onAlarm, sendOps = sendTrainingOpsAlarm, logger = console }) {
   const cutoff = now.toISOString();
-  const rows = await fetchAllRows(() => supabase.from('training_condition_timeout_outbox').select('id,tick_date,payload,updated_at').is('delivered_at', null).lte('updated_at', cutoff).order('id'));
+  const rows = await fetchAllRows(() => supabase.from('training_condition_timeout_outbox').select('*').is('delivered_at', null).lte('updated_at', cutoff).order('id'));
   const byDate = new Map();
   for (const row of rows) { if (!byDate.has(row.tick_date)) byDate.set(row.tick_date, []); byDate.get(row.tick_date).push(row); }
   let failed = 0;
@@ -390,7 +392,10 @@ export async function dispatchTrainingDateAlarms({ supabase, now, onAlarm, sendO
     let failure = null;
     try {
       if (!onAlarm) throw new Error('Training reconciliation Sentry callback is required');
-      const pending = dateRows.flatMap(row => row.payload?.missing_evidence ?? []);
+      const raceSlotConflicts = dateRows.flatMap(row => Object.keys(row.race_slot_conflicts ?? {}).map(gameDay => ({
+        reason: 'race_slot_reserved', team_id: row.team_id, game_day: Number(gameDay),
+      })));
+      const pending = [...dateRows.flatMap(row => row.payload?.missing_evidence ?? []), ...raceSlotConflicts];
       await onAlarm(new Error('Training date requires reconciliation'), {
         tickDate, eventKey: `training-date:${tickDate}`,
         pending,
@@ -398,16 +403,20 @@ export async function dispatchTrainingDateAlarms({ supabase, now, onAlarm, sendO
         // through Sentry's normalization depth instead of becoming [Object].
         pendingEvidence: JSON.stringify(pending.slice(0, 20)),
       });
-      await sendOps({ tickDate, rows: dateRows, now });
+      await sendOps({ tickDate, rows: dateRows, now, raceSlotConflicts });
     } catch (error) {
       // best-effort: retain the durable outbox; alarm transport never rolls training back.
       failure = error.message; failed++;
       logger.error?.('[training-date:alarm] delivery retained for retry', failure);
     }
-    await checked(supabase.rpc('mark_training_condition_alert_attempt', {
-      p_tick_date: tickDate, p_cutoff: cutoff, p_attempted_at: now.toISOString(),
-      p_delivered: failure === null, p_error: failure,
-    }), 'training alert receipt');
+    const outcome = { p_tick_date: tickDate, p_attempted_at: cutoff, p_delivered: failure === null, p_error: failure };
+    // An older schema has no concurrent race-slot alert writer.
+    const receipt = Object.hasOwn(dateRows[0], 'race_slot_conflicts')
+      ? supabase.rpc('mark_training_date_alarm_observations', { ...outcome, p_observed: dateRows.map(
+        ({ id, updated_at, payload, race_slot_conflicts }) => ({ id, updated_at, payload, race_slot_conflicts }),
+      ) })
+      : supabase.rpc('mark_training_condition_alert_attempt', { ...outcome, p_cutoff: cutoff });
+    await checked(receipt, 'training alert receipt');
   }
   return { dates: byDate.size, failed };
 }

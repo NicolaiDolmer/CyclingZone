@@ -305,7 +305,11 @@ En senere etape, der når sin datos afregningsfrist eller har en startende med f
 
 En gyldig startliste reserverer etapens løbsdag. Med fem felter på datoen giver én etape fire træningsfelter og to etaper tre. En hel dato uden etape følger træningsplanen (#9204). Datoens ungdomsetape ligger i det første felt.
 
-Databasen håndhæver gensidig udelukkelse mellem træningskvitteringer og løb under samme lås for rytter, sæson og løbsdag. Datobogens endelige tilstandsafregning beskytter fortsat allerede afsluttede datoer.
+Databasen håndhæver gensidig udelukkelse mellem træningskvitteringer og løb under samme lås for rytter, sæson og løbsdag. Afvisningen pr. kalenderdato er bevidst, når rytteren har en endelig tilstandsafregning. En udtagelse til en endnu uafviklet etape kan i det tilfælde ikke bogføre en ny løbsbelastning på datoen, selv om etapens eget felt er ledigt. Afregninger med status needs_reconciliation har den særskilte vej til ejer-godkendt afstemning.
+
+Når en afviklet etapes gemte startfelt findes, ændrer et holdskifte på startlisten ikke det historiske startfelt. Kommende etaper og afviklede etaper uden det bevis kontrolleres under løbsdagslåsen.
+
+Afbryder værnet en træningsskrivning, står holdets arbejde klar til genforsøg. Ejerens driftsalarm samles pr. dato og registrerer samme hold og felt én gang. Almindelig låseventetid giver genforsøg uden ejerping (#9031).
 
 For datoer registreret efter migrationen stopper et straks-tryk foran første uafgjorte etapefelt. En tidlig etapeafregning venter på de foregående kvitteringer. Aftenafregningen gennemløber felterne i rækkefølge. Belastningen bogføres på selve etapefeltet, så efterfølgende pas kan regnes med etapens belastning.
 
