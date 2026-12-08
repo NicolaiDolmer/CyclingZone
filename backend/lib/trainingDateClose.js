@@ -328,7 +328,8 @@ export async function healExplainedTrainingQuarantine({ supabase, now, logger = 
     if (error) throw new Error(`heal explained training quarantine: ${error.message}`);
     for (const row of data?.healed ?? []) {
       healed.push(row);
-      logger.warn?.('[training-date:heal] quarantine lifted, explained by an earlier date settlement', row.team_id, row.tick_date, row.rider_ids?.length ?? 0);
+      // Info, not warn: a heal is the intended recovery, and stderr shows as error in Railway (log watch).
+      logger.info?.('[training-date:heal] quarantine lifted, explained by an earlier date settlement', row.team_id, row.tick_date, row.rider_ids?.length ?? 0);
     }
     if (data?.more !== true) break;
   }
