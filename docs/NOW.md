@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **8/12** · #9282 #9286 #9288 #9298 (træning) · #9276 + #9294 spejder v2 og kø live for alle · #9280 design #9230 · TASTE P23 (bredde efter indhold, container queries) + P24 (sådan ændres TASTE) `7c818e3f` · **Ejer 8/12:** efterbetaling 4-5/12 ja (#9240: dry-run → Opus → "kør") · Railway GHCR-image ja (#7034, skift efter 11/12) · fire låste fundamenter (#9065) · #9248 ingen træning på løbsdato.
+- **8/12** · #9282 #9286 #9288 #9298 (træning) · #9276 + #9294 spejder v2 og kø live for alle · #9280 design #9230 · TASTE P23 (bredde efter indhold, container queries) + P24 (sådan ændres TASTE) `7c818e3f` · **Ejer 8/12:** efterbetaling 4-5/12 ja (#9240: dry-run → Opus → "kør") · Railway GHCR-image ja (#7034, skift efter 11/12) · fire låste fundamenter (#9065) · #9248 ingen træning på løbsdato · regel 43 beviset må ikke godkende sig selv `4c26d4e4`.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
