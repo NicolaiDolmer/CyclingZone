@@ -239,6 +239,10 @@ Den anbefalede arbejdsgang er nu beskrevet i [`docs/AGENT_DISPATCH.md`](AGENT_DI
 - Når jeg opdager noget out-of-scope: opretter issue med `claude:todo` i stedet for at sidetracke nuværende arbejde
 - Når jeg er blokeret af en beslutning du skal træffe: kommenterer på issue, sætter `claude:blocked`
 
+### Spor der venter på en anden PR/issue (#9289 punkt 5, ejer 8/12)
+
+Skriv ventetiden på sporets issue med nummeret lige efter venteordet: `afventer #N`, `venter på #N`, `blokeret af #N` eller `blocked by #N`. Så finder [`blocker-notify.yml`](../.github/workflows/blocker-notify.yml) den: når #N merges eller lukkes, får sporet straks en kommentar (**Blokering løst:**). Hver 2. time fanger samme workflow spor, der har ventet over 1 time på noget, der allerede er sket, uden at nogen har skrevet siden (**Venter forgæves:**, liste i job-summary). Får sporet beskeden, fortsætter det eller skriver, hvad det stadig venter på. Manuel kørsel: `node scripts/blocker-notify.mjs --target N --dry-run` eller `--sweep --dry-run`.
+
 ## Label-state-maskine
 
 | Label | Hvem sætter | Betydning |

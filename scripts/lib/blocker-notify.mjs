@@ -1,0 +1,152 @@
+// Blokerer-notifikation (#9289 punkt 5, ejer-ja 8/12).
+//
+// Fejlklassen 8/12: to Codex-spor ventede i timevis paa PR #9309, der allerede
+// var merget. Ventetiden stod kun som prosa ("afventer #9309") i sporenes
+// issues, og ingen fortalte sporene, at blokeringen var vaek.
+//
+// Denne fil er den rene kerne (ingen netvaerk): find "venter paa #N"-omtaler i
+// en tekst, og afgoer om et spor skal have besked. CLI'en
+// (scripts/blocker-notify.mjs) henter data via gh og skriver kommentarerne.
+
+export const MARKER_PREFIX = 'blocker-notify: target=';
+export const marker = (target) => `<!-- ${MARKER_PREFIX}${target} -->`;
+const MARKER_RE = /<!--\s*blocker-notify:\s*target=(\d+)\s*-->/g;
+
+// Ordene der betyder "dette spor venter paa". Dansk med og uden aeoeaa, engelsk.
+const WAIT_WORDS = [
+  'afventer',
+  'venter\\s+p(?:å|aa|a)',
+  'venter\\s+indtil',
+  'blokeret\\s+af',
+  'blokeres\\s+af',
+  'afh(?:æ|ae)nger\\s+af',
+  'blocked\\s+(?:by|on)',
+  'waiting\\s+(?:on|for)',
+  'depends\\s+on',
+];
+const WAIT_RE = new RegExp(`(?:^|[^\\p{L}])(?:${WAIT_WORDS.join('|')})(?![\\p{L}])`, 'giu');
+
+// Efter vente-ordet laeses et kort vindue (til saetningens slutning, maks 120 tegn).
+const WINDOW_MAX = 120;
+const REF_RE = /(?:#|\/(?:pull|issues)\/)(\d{1,7})\b/g;
+
+/**
+ * Alle issue-/PR-numre en tekst siger, at den venter paa.
+ * "afventer #9309", "venter på at PR #9309 merges", "blocked by #1, #2".
+ * Citater ("> ...") og kodeblokke springes over: de gengiver andres ord.
+ * @returns {number[]} unikke numre i forekomst-raekkefoelge
+ */
+export function waitingTargets(text) {
+  const clean = stripQuotesAndCode(String(text ?? ''));
+  const found = [];
+  for (const m of clean.matchAll(WAIT_RE)) {
+    const start = m.index + m[0].length;
+    let window = clean.slice(start, start + WINDOW_MAX);
+    const stop = window.search(/[.;!?](?=\s|$)|\n|\s{2,}/);
+    if (stop >= 0) window = window.slice(0, stop);
+    for (const r of window.matchAll(REF_RE)) {
+      const n = Number(r[1]);
+      if (Number.isSafeInteger(n) && n > 0 && !found.includes(n)) found.push(n);
+    }
+  }
+  return found;
+}
+
+function stripQuotesAndCode(text) {
+  return text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`\n]*`/g, ' ')
+    .split('\n')
+    .filter((line) => !/^\s*>/.test(line))
+    .join('\n');
+}
+
+/** Numre spor allerede har faaet besked om (idempotens). */
+export function notifiedTargets(comments) {
+  const out = new Set();
+  for (const c of comments ?? []) {
+    for (const m of String(c?.body ?? '').matchAll(MARKER_RE)) out.add(Number(m[1]));
+  }
+  return out;
+}
+
+export const isBot = (c) =>
+  String(c?.user?.type ?? '').toLowerCase() === 'bot' || /\[bot\]$/i.test(String(c?.user?.login ?? ''));
+
+/**
+ * Seneste omtale (body eller kommentar) hvor `source` siger, den venter paa `target`.
+ * @returns {{at: string, excerpt: string} | null}
+ */
+export function latestWaitingMention(source, target) {
+  const items = [
+    { body: source?.body, created_at: source?.created_at },
+    ...(source?.comments ?? []).filter((c) => !isBot(c) && !notifiedTargets([c]).size),
+  ];
+  let latest = null;
+  for (const it of items) {
+    if (!waitingTargets(it.body).includes(target)) continue;
+    if (!latest || Date.parse(it.created_at) >= Date.parse(latest.at)) {
+      latest = { at: String(it.created_at ?? ''), excerpt: excerptAround(it.body, target) };
+    }
+  }
+  return latest;
+}
+
+function excerptAround(text, target) {
+  const clean = stripQuotesAndCode(String(text ?? '')).replace(/\s+/g, ' ');
+  const i = clean.indexOf(`#${target}`);
+  const from = Math.max(0, i - 60);
+  const s = clean.slice(from, i + String(target).length + 40).trim();
+  return (from > 0 ? '…' : '') + s.replace(/"/g, "'") + '…';
+}
+
+/**
+ * Skal `source` have besked om, at `target` er lukket/merget?
+ * mode 'merged': kaldet straks efter merge/lukning. Besked hvis kilden er aaben,
+ *   siger den venter paa target, og ikke allerede har faaet besked.
+ * mode 'sweep': fangst af spor der venter forgaeves. Derudover skal ventetiden
+ *   vaere over `minWaitMs` (default 1 t) siden target lukkede eller omtalen kom
+ *   (det seneste af de to), og ingen ikke-bot har skrevet paa kilden siden da
+ *   (saa har nogen allerede handlet), og omtalen er hoejst `maxMentionAgeMs` gammel.
+ * @returns {{notify: boolean, reason: string, mention?: object}}
+ */
+export function shouldNotify({ source, target, mode = 'merged', now = new Date(), minWaitMs = 60 * 60 * 1000, maxMentionAgeMs = 3 * 864e5 }) {
+  if (!source || source.state !== 'open') return { notify: false, reason: 'kilden er ikke aaben' };
+  if (!target?.closed_at) return { notify: false, reason: 'target er ikke lukket' };
+  if (Number(source.number) === Number(target.number)) return { notify: false, reason: 'samme nummer' };
+  if (notifiedTargets(source.comments).has(Number(target.number))) return { notify: false, reason: 'allerede besked' };
+  const mention = latestWaitingMention(source, Number(target.number));
+  if (!mention) return { notify: false, reason: 'ingen vente-omtale' };
+  if (mode === 'merged') return { notify: true, reason: 'venter paa netop lukket target', mention };
+  // Gamle omtaler (fx i en beslutningsdagbog) er historik, ikke et spor der venter nu.
+  if (now.getTime() - Date.parse(mention.at) > maxMentionAgeMs) return { notify: false, reason: 'omtalen er for gammel' };
+  const since = Math.max(Date.parse(target.closed_at), Date.parse(mention.at));
+  if (!Number.isFinite(since)) return { notify: false, reason: 'ukendt tidspunkt' };
+  if (now.getTime() - since < minWaitMs) return { notify: false, reason: 'under ventegraensen' };
+  const acted = (source.comments ?? []).some((c) => !isBot(c) && Date.parse(c.created_at) > since);
+  if (acted) return { notify: false, reason: 'nogen har skrevet siden' };
+  return { notify: true, reason: 'venter forgaeves', mention, waitedMs: now.getTime() - since };
+}
+
+const fmtCph = (iso) =>
+  new Intl.DateTimeFormat('da-DK', {
+    timeZone: 'Europe/Copenhagen', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit',
+  }).format(new Date(iso));
+
+/** Kommentaren til det ventende spor (dansk, kort). */
+export function notifyBody({ target, mention, mode }) {
+  const what = target.merged_at ? 'blev merget' : target.state_reason === 'not_planned' ? 'blev lukket (ikke planlagt)' : target.pull_request ? 'blev lukket uden merge' : 'blev lukket';
+  const when = fmtCph(target.merged_at || target.closed_at);
+  const lead = mode === 'sweep' ? '**Venter forgæves:**' : '**Blokering løst:**';
+  const next = target.pull_request && !target.merged_at
+    ? 'Afklar, hvad sporet nu venter på, og skriv det her.'
+    : 'Fortsæt sporet, eller skriv her, hvad det stadig venter på.';
+  return [
+    `${lead} #${target.number} ${what} ${when} (dansk tid). Dette spor skrev, at det ventede på den: "${mention.excerpt}"`,
+    '',
+    next,
+    '',
+    `<sub>Automatisk besked fra blocker-notify (#9289 punkt 5).</sub>`,
+    marker(target.number),
+  ].join('\n');
+}
