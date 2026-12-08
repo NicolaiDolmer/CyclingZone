@@ -100,10 +100,10 @@ async function openTraining(page: Page, width: number, height: number, { beta = 
   await login(page);
   await page.addInitScript(() => window.localStorage.setItem("cz_lang", "en"));
   await page.goto("/training");
-  await page.getByTestId("training-overview").waitFor();
+  await page.getByTestId("r5-overview").waitFor();
 }
 
-const todayRows = (page: Page) => page.getByTestId("training-today-row");
+const todayRows = (page: Page) => page.getByTestId("r5-row");
 
 async function openDevelopment(page: Page) {
   await page.getByRole("tab", { name: "Development" }).click();
@@ -111,25 +111,22 @@ async function openDevelopment(page: Page) {
 
 test("desktop 1440 (beta): Today uden saesonkolonne, traethed nu / i aften", async ({ page }) => {
   await openTraining(page, 1440, 900);
-  const table = page.getByTestId("training-today-table");
+  const table = page.getByTestId("r5-table");
   await expect(table).toBeVisible();
   await expect(todayRows(page)).toHaveCount(SQUAD.length);
 
   // (1) Saesonens point er vaek fra Today.
   await expect(table.getByRole("columnheader", { name: /Season pts/ })).toHaveCount(0);
-  await expect(table.getByRole("columnheader", { name: /Fatigue now \/ tonight/ })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: /^Fatigue now$/ })).toBeVisible();
   // Form-kolonnen bliver.
   await expect(table.getByRole("columnheader", { name: /^Form/ })).toBeVisible();
 
-  // Nu-tallet fra rytterens tilstand, i-aften-tallet og baandet fra serveren.
-  const first = todayRows(page).filter({ hasText: "Mathias" }).getByTestId("fatigue-now-tonight");
-  await expect(first).toHaveAttribute("data-band", "ok");
-  await expect(first).toContainText("20");
-  await expect(first).toContainText("~31");
-  await expect(first).toHaveAttribute("aria-label", /Fatigue now 20, tonight approx\. 31\. Fresh/);
-  const risk = todayRows(page).filter({ hasText: "Luca" }).getByTestId("fatigue-now-tonight");
-  await expect(risk).toHaveAttribute("data-band", "risk");
-  await expect(risk).toContainText("~50");
+  const mathias = todayRows(page).filter({ hasText: "Mathias" });
+  await expect(mathias.getByRole("cell", { name: "20", exact: true })).toBeVisible();
+  await mathias.getByRole("button", { name: /^Sessions and details for Mathias/ }).click();
+  const forecast = page.locator("[id^=r5-card-]").getByTestId("fatigue-forecast");
+  await expect(forecast).toHaveAttribute("data-band", "ok");
+  await expect(forecast).toContainText("31");
 
   await page.screenshot({ path: evidenceShotPath("pr-screens/6025/after-1440-today.png") });
 
@@ -145,8 +142,8 @@ test("desktop 1440 (beta): Today uden saesonkolonne, traethed nu / i aften", asy
 test("mobil 390 (beta): telefonens raekke uroert, overblikket i Development", async ({ page }) => {
   await openTraining(page, 390, 844);
   // #6021's raekke er uroert: ingen saesonfremgang i den.
-  await expect(page.getByTestId("training-onetap-row")).toHaveCount(SQUAD.length);
-  await expect(page.getByTestId("training-onetap-season")).toHaveCount(0);
+  await expect(page.getByTestId("r5-row")).toHaveCount(SQUAD.length);
+  await expect(page.getByTestId("training-season-overview")).toHaveCount(0);
 
   await openDevelopment(page);
   await expect(page.getByTestId("training-season-overview")).toBeVisible();

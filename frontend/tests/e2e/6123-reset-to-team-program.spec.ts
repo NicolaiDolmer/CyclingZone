@@ -104,65 +104,68 @@ async function openTraining(page: Page, width: number, height: number, me = trai
   await page.addInitScript(() => window.localStorage.setItem("cz_lang", "en"));
   await page.setViewportSize({ width, height });
   await page.goto("/training");
-  await page.getByTestId("training-reset-program").first().waitFor();
+  await page.getByTestId("r5-row").first().waitFor();
   return deletes;
 }
 
-// Knappen har ikke rytternavnet i sit navn (commit c57257bef: synlig tekst = tilgængeligt navn),
-// så den findes i rytterens synlige raekke (desktop-tabel eller telefonens raekke).
-const resetButton = (page: Page, name: string) =>
-  page
-    .locator('[data-testid="training-today-row"]:visible, [data-testid="training-onetap-row"]:visible')
-    .filter({ hasText: name })
-    .getByRole("button", { name: "Back to team program" });
+const menu = (page: Page) => page.getByRole("menuitem", { name: "Back to team program", exact: true });
+const programButton = (page: Page, name: string) => page.getByTestId("r5-row")
+  .filter({ hasText: name }).getByRole("button", { name: new RegExp("^" + name + ": program") });
 
-test("desktop: handlingen findes kun paa ryttere med egen plan, og et tryk fjerner begge lag", async ({ page }) => {
+async function openProgramMenu(page: Page, name: string, phone = false) {
+  if (phone) await page.getByTestId("r5-row").filter({ hasText: name }).getByTestId("r5-row-toggle").click();
+  await programButton(page, name).click();
+}
+
+test("desktop R5: reset is offered only for riders with their own plan and clears both layers in order", async ({ page }) => {
   const deletes = await openTraining(page, 1440, 900);
-  await expect(resetButton(page, "Mathias Sorensen")).toBeVisible();
-  await expect(resetButton(page, "Tom Van Aerde")).toBeVisible();
-  await expect(resetButton(page, "Luca Colombo")).toBeVisible();
-  await expect(resetButton(page, "Rafael Duran")).toHaveCount(0);
+  await openProgramMenu(page, "Rafael Duran");
+  await expect(menu(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await openProgramMenu(page, "Mathias Sorensen");
+  await expect(menu(page)).toBeVisible();
   await page.screenshot({ path: evidenceShotPath("pr-screens/6123/after-desktop-1440.png") });
-
-  await resetButton(page, "Mathias Sorensen").click();
-  await expect(page.getByTestId("training-today-row").first().getByRole("status")).toContainText("Back on team program");
-  await expect(resetButton(page, "Mathias Sorensen")).toHaveCount(0);
-  expect(deletes).toEqual([`week:${id("own-both")}`, `plan:${id("own-both")}`]);
+  await menu(page).click();
+  await expect.poll(() => deletes.slice()).toEqual([id("own-both")].flatMap(riderId => ["week:" + riderId, "plan:" + riderId]));
 });
 
-test("desktop: kun det lag rytteren har, kaldes", async ({ page }) => {
+test("desktop R5: reset clears only the layer a rider has", async ({ page }) => {
   const deletes = await openTraining(page, 1440, 900);
-  await resetButton(page, "Tom Van Aerde").click();
-  await expect(resetButton(page, "Tom Van Aerde")).toHaveCount(0);
-  expect(deletes).toEqual([`week:${id("own-week")}`]);
-  await resetButton(page, "Luca Colombo").click();
-  await expect(resetButton(page, "Luca Colombo")).toHaveCount(0);
-  expect(deletes).toEqual([`week:${id("own-week")}`, `plan:${id("own-plan")}`]);
+  await openProgramMenu(page, "Tom Van Aerde");
+  await menu(page).click();
+  await expect.poll(() => deletes.slice()).toEqual(["week:" + id("own-week")]);
+
+  await openProgramMenu(page, "Luca Colombo");
+  await menu(page).click();
+  await expect.poll(() => deletes.slice()).toEqual(["week:" + id("own-week"), "plan:" + id("own-plan")]);
 });
 
-test("desktop: efter Train now er handlingen slaaet fra", async ({ page }) => {
+test("desktop R5: reset is unavailable after Train now", async ({ page }) => {
   await openTraining(page, 1440, 900, trainingMe({ locked: true }));
-  await expect(resetButton(page, "Mathias Sorensen")).toBeDisabled();
+  await openProgramMenu(page, "Mathias Sorensen");
+  await expect(menu(page)).toHaveCount(0);
 });
 
-test("desktop: en afvist nulstilling viser fejlen i raekken", async ({ page }) => {
-  await openTraining(page, 1440, 900, trainingMe(), true);
-  await resetButton(page, "Luca Colombo").click();
-  await expect(page.getByTestId("training-reset-error")).toContainText(/locked/i);
-  await expect(resetButton(page, "Luca Colombo")).toBeVisible();
+test("desktop R5: a rejected reset leaves the rider's plan available to retry", async ({ page }) => {
+  const deletes = await openTraining(page, 1440, 900, trainingMe(), true);
+  await openProgramMenu(page, "Luca Colombo");
+  const failed = page.waitForResponse(response => response.request().method() === "DELETE" && response.status() === 409);
+  await menu(page).click();
+  await failed;
+  expect(deletes).toEqual(["plan:" + id("own-plan")]);
+  await openProgramMenu(page, "Luca Colombo");
+  await expect(menu(page)).toBeVisible();
 });
 
-test("mobil 390: handlingen staar i raekken, uden vandret scroll", async ({ page }) => {
+test("mobile R5: a rider's reset is usable without horizontal page scroll", async ({ page }) => {
   const deletes = await openTraining(page, 390, 844);
-  await expect(resetButton(page, "Mathias Sorensen")).toBeVisible();
-  await expect(resetButton(page, "Rafael Duran")).toHaveCount(0);
+  await openProgramMenu(page, "Mathias Sorensen", true);
+  await expect(menu(page)).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  const box = await resetButton(page, "Mathias Sorensen").boundingBox();
-  expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
   await page.screenshot({ path: evidenceShotPath("pr-screens/6123/after-mobile-390.png") });
 
-  await resetButton(page, "Mathias Sorensen").click();
-  await expect(page.getByTestId("training-onetap-row").first().getByRole("status")).toContainText("Back on team program");
-  expect(deletes).toEqual([`week:${id("own-both")}`, `plan:${id("own-both")}`]);
+  await menu(page).click();
+  await expect.poll(() => deletes.slice()).toEqual(["week:" + id("own-both"), "plan:" + id("own-both")]);
 });

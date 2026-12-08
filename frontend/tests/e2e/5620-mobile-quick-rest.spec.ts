@@ -96,7 +96,7 @@ async function openTraining(page: Page, width: number, height: number) {
   // Copy'en er EN-first; sproget flyttes efter login (samme greb som 5485-specen).
   await page.addInitScript(() => window.localStorage.setItem("cz_lang", "en"));
   await page.goto("/training");
-  await page.getByTestId("training-overview").waitFor();
+  await page.getByTestId("r5-overview").waitFor();
   return bulkCalls;
 }
 
