@@ -187,16 +187,17 @@ function previewRacePageV6Enabled() {
 }
 previewRacePageV6Enabled();
 
-// #9119: Spejder v2 er OFF på preview (som i prod); ?scoutV2=on viser faner, opgavetabel
-// og kø, ?scoutV2=off slukker igen. Huskes i localStorage (læses også af scoutingMock).
+// #9119: Spejder v2 er ON på preview (som i prod siden 8/12); ?scoutV2=off slukker den,
+// ?scoutV2=on tænder igen og viser kø-demoen (alle spejdere optaget). Huskes i localStorage
+// (læses også af scoutingMock).
 function previewScoutV2Enabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("scoutV2");
     if (param === "on") localStorage.setItem("cz_mock_scout_v2", "1");
     if (param === "off") localStorage.setItem("cz_mock_scout_v2", "0");
-    return localStorage.getItem("cz_mock_scout_v2") === "1";
+    return localStorage.getItem("cz_mock_scout_v2") !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 previewScoutV2Enabled();

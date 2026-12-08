@@ -142,14 +142,18 @@ const state = {
   nextId: 1,
 };
 
-// #9119/#9160: med ?scoutV2=on (cz_mock_scout_v2, sat i betaAccessMock) viser preview
-// køen: alle spejdere optaget, én opgave der venter på penge og én målrettet.
-function scoutV2Preview() {
+// #9119/#9160: køen er tændt på preview som i prod (cz_mock_scout_v2, sat i betaAccessMock);
+// ?scoutV2=off slukker den. Kø-demoen (alle spejdere optaget, to opgaver i kø) vises kun
+// med ?scoutV2=on.
+function scoutV2Off() {
+  try { return globalThis.localStorage?.getItem("cz_mock_scout_v2") === "0"; } catch { return false; }
+}
+function scoutV2QueueDemo() {
   try { return globalThis.localStorage?.getItem("cz_mock_scout_v2") === "1"; } catch { return false; }
 }
 let queueSeeded = false;
 function seedQueueOnce() {
-  if (queueSeeded || !scoutV2Preview()) return;
+  if (queueSeeded || !scoutV2QueueDemo()) return;
   queueSeeded = true;
   // En kø findes kun, når alle spejdere er optaget: fyld alle pladser først.
   if (state.active.length === 0) {
@@ -173,7 +177,7 @@ function seedQueueOnce() {
 /** @returns {any} Koe-felterne er valgfrie; svaret skal forblive frit typet som foer. */
 function queueFields() {
   seedQueueOnce();
-  return scoutV2Preview() ? { queueEnabled: true, queueMax: 5, queue: state.queue ?? [] } : {};
+  return scoutV2Off() ? {} : { queueEnabled: true, queueMax: 5, queue: state.queue ?? [] };
 }
 function removeQueuedMock(id) {
   const idx = (state.queue ?? []).findIndex((q) => q.id === id);
