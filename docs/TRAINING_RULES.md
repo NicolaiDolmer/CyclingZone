@@ -10,7 +10,7 @@ planlagte løbsdato: seneste `race_stage_schedule.scheduled_at`, scoped gennem
 sæsonskiftet. Manglende/ugyldig kalender, læsefejl eller en slutdato i fremtiden
 blokerer med en konkret årsag; der gættes aldrig ud fra dagens dato eller end_date.
 Alle registrerede hold skal være `complete` eller `needs_reconciliation`; sidstnævnte
-er den eksisterende terminaltilstand med manuel afstemning, ikke en genafregning.
+er den eksisterende terminaltilstand med manuel afstemning, ikke en genafregning (undtagen automatisk heling af en forklaret karantæne, se "Sen afregning og automatisk heling").
 `pending`, `partial`, ukendte tilstande og læsefejl stopper afslutningen.
 
 Et tomt registreringsopslag er aldrig tilstrækkeligt bevis. Holdpopulationen følger
@@ -99,6 +99,25 @@ det frøs rytternes starttilstand før sæsonstartens form- og træthedsnulstill
 deres starttilstand er den nulstillede, og datoens træning lægges oven på den. Fra kl. 20
 og alle senere dage kræves bevis som før, fordi uafregnet arbejde så betyder en fejl i
 kørslen. Læsefejl og manglende kalender fejler fortsat lukket.
+
+## Sen afregning og automatisk heling (#6470, ejer-go 7/12/2026)
+
+Hvorfor: en dato registreres med frosset udgangstilstand (`opening_conditions`). Blev den forrige dato afregnet senere end den næste dato blev registreret, var "nu" forskellig fra det frosne ved den næste afregning, og rytterne røg i karantæne (`unsafe_current_state`, Sentry CYCLINGZONE-A6), selv om ændringen kun var den forrige dags rigtige kvittering. Migration: `database/2026-12-08-6470-training-chain-rebaseline.sql`.
+
+**Regel 1, re-baseline i samme transaktion** (`commit_training_date_tick`): når dato N afregner en rytter, får en senere dato i samme sæson hans nye `rider_condition` som udgangspunkt, kun når
+- den senere datos frosne tilstand for ham er præcis N's frosne (fuld jsonb-lighed),
+- han har ingen kvittering og ingen afregning på den senere dato og er ikke i karantæne dér,
+- den senere dato står `pending`/`partial`.
+Andre holds rækker låses med `FOR UPDATE SKIP LOCKED`; en sprunget række dækkes af regel 2. Commit afviser en kvittering, hvis `condition_before_date` ikke er datoens aktuelle udgangspunkt ("Training date opening changed; retry with the current opening"), så intet regnes fra en forældet tilstand.
+
+**Regel 2, heling af forklaret karantæne** (`heal_explained_training_quarantine(p_since, p_now)`, kaldt af aftenkørslen før hver runde via `healExplainedTrainingQuarantine`): vindue 7 dage, højst én dato (ét hold) pr. kald, højst 20 kald pr. runde. En rytter heles kun når alle betingelser holder (`training_quarantine_heal_candidates`, genberegnet under låsene):
+- alle hans karantæne-beviser på datoen er `unsafe_current_state` uden kvitteringer,
+- hans seneste tidligere afregning i samme sæson er `complete`, dens udgangstilstand er præcis datoens frosne, og hans tilstand nu (form, træthed, skade) er præcis det, den afregning skrev,
+- intet på datoen eller senere har brugt eller skadet ham (kvitteringer, afregninger, løbsstyrt), han er på et hold og ikke pensioneret, og intet andet hold har ham på datoen,
+- han er ikke helet før på samme dato (én gang pr. rytter og dato, ingen løkke).
+Helingen sætter udgangstilstanden til nu, ophæver karantænen, genberegner manglende bevis og status som `quarantine_training_date_riders`, lukker datoens uleverede alarm når intet mangler, og arkiverer beviset i `training_quarantine_heals` (intet slettes). Datoen står derefter `partial`, og den almindelige afregning træner rytterne.
+
+`needs_reconciliation` er dermed kun terminal for karantæner, regel 2 ikke kan forklare. Ikke dækket (bevidst): en sen afregning hen over et sæsonskifte giver karantæne som før.
 
 ## Kompensationsinfrastruktur #6061 (#6219, verificeret 6/10)
 
