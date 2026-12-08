@@ -9,7 +9,12 @@ import { processSeasonEnd, updateStandings } from './economyEngine.js';
 
 async function rpc(supabase, name, args) {
   const { data, error } = await supabase.rpc(name, args);
-  if (error) throw Object.assign(new Error(error.message), { code: error.code });
+  if (error) {
+    const code = error.code === '55000' && error.message.startsWith('Season cutover worker no longer owns')
+      ? 'season_cutover_claim_lost'
+      : error.code;
+    throw Object.assign(new Error(error.message), { code });
+  }
   return data;
 }
 
@@ -18,7 +23,7 @@ function blocked(detail, code = 'season_end_incomplete') {
 }
 
 /** Run preparation with the same source, destination and persistent claim on retry. */
-export async function withSeasonCutoverWorker({ supabase, fromSeason, toSeason, now, clock, work }) {
+export async function withSeasonCutoverWorker({ supabase, fromSeason, toSeason, now, clock, beforeTransitionWrites, work }) {
   const pair = { p_from_season_id: fromSeason.id, p_to_season_id: toSeason.id };
   const existing = await rpc(supabase, 'read_season_cutover_preparation', pair);
   if (existing?.finalization_completed_at) return { status: 'already_published', from_season_id: fromSeason.id, to_season_id: toSeason.id };
@@ -58,6 +63,7 @@ export async function withSeasonCutoverWorker({ supabase, fromSeason, toSeason, 
       throw blocked('Incoming season must begin the day after the outgoing final training date');
     }
     resolveFixedCalendarAnchor({ seasonNumber: toSeason.number, seasonStartDate: startDate });
+    await beforeTransitionWrites?.();
     if (!toSeason.status) {
       const { error } = await supabase.from('seasons').upsert({
         id: toSeason.id, number: toSeason.number, status: 'upcoming', start_date: startDate,
@@ -67,6 +73,8 @@ export async function withSeasonCutoverWorker({ supabase, fromSeason, toSeason, 
       toSeason.status = 'upcoming';
     }
   }
+
+  if (existing?.from_season_id) await beforeTransitionWrites?.();
 
   const token = randomUUID();
   const identity = { p_from: fromSeason.id, p_to: toSeason.id, p_token: token };
@@ -80,7 +88,7 @@ export async function withSeasonCutoverWorker({ supabase, fromSeason, toSeason, 
 
   const renew = async () => {
     const renewed = await claim();
-    if (renewed?.status !== 'claimed') throw blocked('Season cutover worker no longer owns the claim');
+    if (renewed?.status !== 'claimed') throw blocked('Season cutover worker no longer owns the claim', 'season_cutover_claim_lost');
   };
 
   try {
@@ -113,6 +121,7 @@ export async function withSeasonCutoverWorker({ supabase, fromSeason, toSeason, 
     try {
       await mark('release');
     } catch (releaseError) {
+      if (error.code === "season_cutover_claim_lost") throw error;
       throw new AggregateError([error, releaseError], error.message, { cause: releaseError });
     }
     throw error;

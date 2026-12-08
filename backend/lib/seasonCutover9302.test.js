@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { publishReadySeasonCutover } from './seasonCutover9302.js';
+import { isAutomaticSeasonCutoverEnabled, publishReadySeasonCutover } from './seasonCutover9302.js';
+
+import { withSeasonCutoverWorker } from './seasonCutoverWorker9302.js';
 
 const now = new Date('2026-12-27T14:00:00Z');
 const season = { id: 's7', number: 7, start_date: '2026-12-27' };
@@ -55,4 +57,45 @@ test('S22 #9302: incomplete proof is retryable without falling back to legacy wr
     supabase: { async rpc() { return { error: { code: 'PGRST202', message: 'publication RPC missing' } }; } },
     now, fromSeasonId: 's6',
   }), { code: 'PGRST202' });
+});
+
+test('OPUS #9304: automatic cutover stays off unless the fresh flag explicitly enables it', async () => {
+  const values = [null, { value: 'off' }, { value: 'beta' }, { value: 'on' }, { value: 'off' }];
+  const supabase = { from(table) {
+    assert.equal(table, 'app_config');
+    return {
+      select() { return this; },
+      eq(column, key) {
+        assert.equal(column, 'key');
+        assert.equal(key, 'season_cutover_enabled');
+        return this;
+      },
+      async maybeSingle() {
+        return values.length ? { data: values.shift(), error: null } : { data: null, error: { message: 'unavailable' } };
+      },
+    };
+  } };
+  const expected = [false, false, false, true, false, false];
+  for (const enabled of expected) assert.equal(await isAutomaticSeasonCutoverEnabled(supabase), enabled);
+});
+
+test('OPUS #9304: a lost cutover claim propagates as an alarmable error', async () => {
+  let claims = 0;
+  let worked = false;
+  const supabase = { async rpc(name) {
+    if (name === 'read_season_cutover_preparation') {
+      return { data: { from_season_id: 's6', opened_at: now.toISOString() } };
+    }
+    if (name === 'claim_season_cutover') {
+      if (++claims > 1) return { data: { status: 'busy' } };
+      return { data: { status: 'claimed', standings_completed_at: true, season_end_completed_at: true, start_completed_at: true } };
+    }
+    assert.equal(name, 'record_season_cutover_progress');
+    return { error: { code: '55000', message: 'Season cutover worker no longer owns the claim' } };
+  } };
+  await assert.rejects(withSeasonCutoverWorker({
+    supabase, fromSeason: { id: 's6' }, toSeason: season, now, clock: () => now,
+    work: async () => { worked = true; },
+  }), { code: 'season_cutover_claim_lost' });
+  assert.equal(worked, false);
 });

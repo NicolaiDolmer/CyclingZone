@@ -1,3 +1,4 @@
+import { isAutomaticSeasonCutoverEnabled } from "./lib/seasonCutover9302.js";
 /**
  * Cycling Zone Manager — Scheduled Tasks (Cron)
  * ===============================================
@@ -766,9 +767,11 @@ async function runTrainingDayCloseCron() {
   // Cron re-enters the same publication step after each sweep. The database
   // returns waiting until the outgoing season and next-season preparations are proven.
   try {
-    await advanceSeasonCutover({ supabase, now });
+    if (await isAutomaticSeasonCutoverEnabled(supabase)) {
+      await advanceSeasonCutover({ supabase, now });
+    }
   } catch (error) {
-    sentryCapture(error, { tags: { cron: 'season-cutover' } });
+    sentryCapture(error, { tags: { cron: 'season-cutover', code: error.code ?? 'unknown' } });
   }
 }
 

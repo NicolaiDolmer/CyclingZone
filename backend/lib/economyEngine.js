@@ -2097,7 +2097,6 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
   // #805 · forudhentet af processSeasonEnd (én query), fallback til egen lookup
   // hvis kaldt direkte (fx repair-stien).
   const boardTestMode = deps.boardTestMode ?? await isBoardTestModeActive(supabaseClient);
-  const notificationDeps = { supabase: supabaseClient, now: deps.now };
   const boards = team.board_profiles || [];
   const appliedCutoverBoards = [];
   const boardReplays = new Map();
@@ -2134,6 +2133,7 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
     const receipt = boardReplays.get(currentBoard.id);
     if (receipt?.cutover_effects_completed_at) continue;
     const board = receipt?.basis?.board ?? currentBoard;
+    const notificationDeps = { supabase: supabaseClient, now: deps.now, cutoverBoardId: deps.atomicCutover ? board.id : null };
     if (board.is_baseline || board.plan_type === "baseline") continue;
 
     // #1187 · Weekend-target-tracking flytter board.satisfaction LØBENDE i
@@ -2511,7 +2511,8 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
         // catch'en nedenfor ville rapportere det som "board consequences
         // failed" selv om konsekvensen faktisk lykkedes. Begge dele forkerte.
         notify: ({ type, title, message, metadata }) => notifyManagerSafe(
-          team.id, type, title, message, notificationDeps, metadata ?? null,
+          team.id, type, title, message,
+          { supabase: supabaseClient, now: deps.now, cutoverBoardId: deps.atomicCutover ? team.id : null }, metadata ?? null,
           { sourcePath: "processTeamSeasonEnd.boardConsequences", seasonId, captureException: deps.captureException },
         ),
       });
@@ -3012,7 +3013,7 @@ async function consolidateSeasonOverflow({ supabase, standings, seasonId, season
 
 export async function processDivisionEnd(standings, division, seasonId, seasonNumber, deps = {}) {
   const client = deps.supabase ?? await getDefaultSupabaseClient();
-  const notificationDeps = { supabase: client, now: deps.now };
+  const notificationDeps = { supabase: client, now: deps.now, cutoverBoardId: deps.moveCutoverTeam ? seasonId : null };
   const moveTeam = async (teamId, tier, poolId) => {
     if (deps.moveCutoverTeam) return deps.moveCutoverTeam(teamId, tier, poolId);
     const { error } = await client.from("teams")
@@ -3563,7 +3564,7 @@ export async function debitTeam(teamId, amount, type, description, seasonId, sup
 
 /** @typedef {{titleCode?: string, titleParams?: object, messageCode?: string, messageParams?: object}} SeasonNotificationMetadata */
 /**
- * @typedef {{ supabase?: Awaited<ReturnType<typeof getDefaultSupabaseClient>>, now?: Date }} EconomyNotificationOptions
+ * @typedef {{ supabase?: Awaited<ReturnType<typeof getDefaultSupabaseClient>>, now?: Date, cutoverBoardId?: string|null }} EconomyNotificationOptions
  * @typedef {Record<string, unknown> & { messageCode?: string }} EconomyNotificationMetadata
  * @param {string} teamId
  * @param {string} type
@@ -3572,7 +3573,7 @@ export async function debitTeam(teamId, amount, type, description, seasonId, sup
  * @param {EconomyNotificationOptions} deps
  * @param {EconomyNotificationMetadata | null} metadata
  */
-async function notifyManager(teamId, type, title, message, deps = {}, metadata = null) {
+async function notifyManager(teamId, type, title, message, deps = {}, metadata = null, cutoverKey = /** @type {string|null} */ (null)) {
   const client = deps.supabase ?? await getDefaultSupabaseClient();
   await notifyTeamOwnerShared({
     supabase: client,
@@ -3582,6 +3583,7 @@ async function notifyManager(teamId, type, title, message, deps = {}, metadata =
     message,
     metadata,
     now: deps.now,
+    ...(cutoverKey ? { cutoverKey } : {}),
   });
 }
 
@@ -3630,7 +3632,10 @@ async function notifyManager(teamId, type, title, message, deps = {}, metadata =
  */
 async function notifyManagerSafe(teamId, type, title, message, deps = {}, metadata = null, context = {}) {
   try {
-    await notifyManager(teamId, type, title, message, deps, metadata);
+    const cutoverKey = deps.cutoverBoardId
+      ? ["board", context.seasonId, teamId, deps.cutoverBoardId, type, metadata?.messageCode ?? context.sourcePath].join(":")
+      : null;
+    await notifyManager(teamId, type, title, message, deps, metadata, cutoverKey);
     return true;
   } catch (error) {
     const capture = context.captureException ?? captureException;

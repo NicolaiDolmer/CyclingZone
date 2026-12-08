@@ -15489,8 +15489,21 @@ router.post("/admin/season-transition", requireAdmin, adminWriteLimiter, async (
         sourceSeason = data;
       }
       if (Number(sourceSeason?.number) + 1 >= SUNDAY_TRANSITION_FROM_SEASON) {
+        if (force) {
+          beforeTransitionWrites = async () => {
+            const { error } = await supabase.from("admin_log").insert({
+              admin_user_id: req.user?.id ?? null,
+              action_type: ADMIN_ACTION_TYPE.MANUAL_OVERRIDE,
+              description: "Force requested for atomic season transition",
+              target_team_id: null,
+              meta: { source: "season_transition_force", from_season_id: fromSeasonId, atomic_cutover: true },
+            });
+            if (error) throw new Error(error.message);
+          };
+        }
         const cutover = await advanceSeasonCutover({
           supabase, fromSeasonId: bodyFromSeasonId ?? null, now: new Date(), adminUserId: req.user?.id,
+          beforeTransitionWrites,
         });
         return res.status(['waiting', 'busy'].includes(cutover.status) ? 409 : 200).json({ ok: !['waiting', 'busy'].includes(cutover.status), cutover });
       }

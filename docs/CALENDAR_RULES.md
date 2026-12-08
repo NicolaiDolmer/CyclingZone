@@ -278,6 +278,25 @@ Alle puljer i en division kører stadig den samme kalender (#2276), så D4's lø
 
 Fra S7 måler generatoren de pakkede træningspladser før dato-loftet. Seniorkalenderen skal have fem pladser og mindst én etape på hver løbsdato. Ungdomsløbene kan have løbsfrie datoer, og hver etapes plads skal høre til dens kalenderdato. Kalenderkontrollen afviser mere end fem etapepositioner i samme pulje på samme dato, også hvis to etaper deler en plads. [Ejerens valg om sjette etape](https://github.com/NicolaiDolmer/CyclingZone/issues/9302#issuecomment-7517626838). Før aktivering kontrolleres det gemte skema for aktive manageres puljer. Kun sæsonens første søndag er overgangsdag. S22 kræver atomisk publicering af aktiv sæson, rangliste og træningsåbning efter bekræftet sæsonafslutning, nulstillinger og planoverførsel. Admin, script og det automatiske skifte bruger samme kalenderkontrol før publiceringen. Databasetrinnet kontrollerer også antallet af faktiske etapepositioner i transaktionen. Publiceringen afventer varige afslutnings- og nulstillingsbeviser. [Ejerens præcisering](https://github.com/NicolaiDolmer/CyclingZone/issues/9302#issuecomment-7515610913).
 
+### Forberedelse og publicering fra S7
+
+Cron læser `season_cutover_enabled` frisk før hvert forsøg. Fravær, læsefejl og en slukket værdi holder automatisk sæsonskifte lukket. Ejeren beslutter aktivering i drift. Sæsonskiftets manuelle admin- og scriptindgange kræver fortsat afgangsbeviser og den samme publiceringsport.
+
+Tilsigtede afvigelser fra den gamle kæde på `origin/main` (`349ddb1d7`):
+
+| Trin | Gammel kæde | Fælles kæde fra S7 |
+| --- | --- | --- |
+| Aktiv sæson | S7 bliver aktiv før starttrinnene. | S6 er aktiv under starttrinnene. S7 er kommende, indtil status, rangliste og træningsadgang kan publiceres samlet. |
+| Sponsor og løn | Beregnes med S7 aktiv. | Får S7-id og nummer direkte. Sponsorens forrige slutstilling hentes fra S6. |
+| Kontrakter | Sponsorfornyelse bruger næste sæson. AI-fornyelse og udløb bruger den afgående sæson. | Samme eksplicitte sæsonvalg. Visning af sponsortilbud kan stadig se den aktive kalender. Vedvarende kontraktberegning bruger målsæsonens etaper. |
+| Bestyrelse og akademi | Testreset og akademiets afledning kan læse den aktive sæson. | Testreset, ungdomsoprykning, optag og kandidat-afledning får S7 eksplicit. |
+| Progression, kalender og tilmelding | Kaldes efter aktivering og får S7. | Samme målsæson gives eksplicit, mens den stadig er kommende. |
+| Træningsplaner | Fortsættende aktive planer kopieres som del af den gamle kæde. | Forberedelsen kopierer de valgte planer inklusive hvile. Publiceringen udfylder manglende rækker og åbner træning. Et valg, der allerede er gemt for målsæsonen, bevares. |
+| Rangliste | Rollover ligger før starttrinnene. | Den eksisterende rangberegning køres til sidst, i publiceringstransaktionen sammen med sæsonstatusserne. Sponsor og løn anvender slutstillingen og læser ikke den nye globale rangliste. |
+| Efter publicering | Spiller- og Discord-beskeder sendes fra skiftekaldet. | Spillerbeskeder har varige sæsonnøgler. Discord-hændelser lægges i den eksisterende outbox med en varig kvittering. |
+
+Tabellen beskriver kontrakt og rækkefølge. Sammenligningen af genoptagelse med en uafbrudt fixture handler om den fælles kæde fra S7.
+
 ## 2. Sæsonens rammer
 
 | Regel | Værdi | Låst | Kilde |

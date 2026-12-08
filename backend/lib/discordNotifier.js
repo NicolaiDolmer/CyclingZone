@@ -1125,7 +1125,7 @@ export async function notifyForumActivity({
   await sendWebhookFn(url, payload);
 }
 
-export async function notifySeasonEvent({ type, seasonNumber, webhookUrl }) {
+export async function notifySeasonEvent({ type, seasonNumber, webhookUrl, cutover = /** @type {{supabase: typeof supabase, fromSeasonId: string}|null} */ (null) }) {
   const url = webhookUrl || await getDefaultWebhook();
   if (!url) return;
   const payload = buildEmbed(
@@ -1135,5 +1135,12 @@ export async function notifySeasonEvent({ type, seasonNumber, webhookUrl }) {
       ? `Season ${seasonNumber} has now started! Good luck to all managers. 🚴`
       : `Season ${seasonNumber} has ended! Results and promotion/relegation have been processed.`
   );
+  if (cutover) {
+    const { error } = await cutover.supabase.rpc("enqueue_cutover_discord", {
+      p_from: cutover.fromSeasonId, p_event: type, p_webhook: url, p_payload: payload,
+    });
+    if (error) throw new Error(error.message);
+    return { queued: true };
+  }
   await sendWebhook(url, payload);
 }

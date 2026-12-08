@@ -203,6 +203,7 @@ export async function emitSeasonStartedNotifications({
   toSeason,
   humanTeams = null,
   notify = notifyUser,
+  cutover = false,
   loadSponsorPayouts = loadSeasonStartedSponsorPayouts,
   squadPromotions = [],
 }) {
@@ -265,6 +266,7 @@ export async function emitSeasonStartedNotifications({
         title: `Season ${seasonNumber} has started`,
         message: buildSeasonStartedFallbackMessage(hasSponsorAmount ? sponsorAmount : undefined),
         relatedId: toSeason.id,
+        ...(cutover ? { cutoverKey: "season_started:" + toSeason.id + ":" + team.id } : {}),
         metadata: hasSponsorAmount
           ? {
               titleCode: "notif.seasonStarted.title",
@@ -323,6 +325,7 @@ export async function emitSeasonEndedNotifications({
   endedSeason,
   humanTeams = null,
   notify = notifyUser,
+  cutover = false,
   loadPersonalization = loadSeasonEndedPersonalization,
   isDivisionMovementSkipped = isSeasonEndDivisionMovementSkipped,
 }) {
@@ -413,6 +416,7 @@ export async function emitSeasonEndedNotifications({
         title: `Season ${seasonNumber} has ended`,
         message: personal?.message || SEASON_ENDED_FALLBACK_MESSAGE,
         relatedId: endedSeason.id,
+        ...(cutover ? { cutoverKey: "season_ended:" + endedSeason.id + ":" + team.id } : {}),
         metadata: {
           titleCode: "notif.seasonEnded.title",
           titleParams: { number: seasonNumber },
@@ -1111,6 +1115,7 @@ export async function transitionToNextSeason({
     const clock = deps.cutoverClock ?? (() => new Date());
     const cutover = await withSeasonCutoverWorker({
       supabase, fromSeason: plan.from_season, toSeason: plan.to_season, now, clock,
+      beforeTransitionWrites: deps.beforeTransitionWrites,
       work: async ({ progress, mark, renew }) => {
         if (progress.start_completed_at) {
           const published = await publishReadySeasonCutover({ supabase, now: clock(), fromSeasonId, toSeasonId: plan.to_season.id });
@@ -1267,10 +1272,10 @@ async function runSeasonTransitionSteps({
   }
   if (prevWindow?.board_test_mode === true) {
     const resetBetaBoardProfilesFn = deps.resetBetaBoardProfiles ?? (await getResetBetaBoardProfiles());
-    log.push({
-      phase: "reset_board_test_data",
-      ...(await resetBetaBoardProfilesFn(supabase)),
-    });
+    const reset = publish
+      ? await resetBetaBoardProfilesFn(supabase, { targetSeasonId: plan.to_season.id })
+      : await resetBetaBoardProfilesFn(supabase);
+    log.push({ phase: "reset_board_test_data", ...reset });
   }
 
   // Phase 5a-2 (#2948): sæsonmåls-bonusser for den NETOP AFSLUTTEDE sæson —
@@ -1729,10 +1734,14 @@ async function finalizeSeasonTransition({
   const notifyFn = deps.notifySeasonEvent ?? defaultNotifySeasonEvent;
   if (atomicCutover) {
     try {
-      await notifyFn({ type: "season_ended", seasonNumber: plan.from_season.number });
+      await notifyFn({ type: "season_ended", seasonNumber: plan.from_season.number, cutover: { supabase, fromSeasonId } });
+    } catch (error) {
+      captureException(error, { tags: { phase: "season_ended_discord" }, extra: { fromSeasonId } });
+    }
+    try {
       log.push({
         phase: "season_ended_notifications",
-        ...(await emitSeasonEndedNotifications({ supabase, endedSeason: plan.from_season })),
+        ...(await emitSeasonEndedNotifications({ supabase, endedSeason: plan.from_season, cutover: true })),
       });
     } catch (error) {
       log.push({ phase: "season_ended_notifications", error: error.message });
@@ -1740,8 +1749,9 @@ async function finalizeSeasonTransition({
     }
   }
   try {
-    await notifyFn({ type: "season_started", seasonNumber: plan.to_season.number });
-    log.push({ phase: "discord_broadcast", sent: true });
+    const result = await notifyFn({ type: "season_started", seasonNumber: plan.to_season.number,
+      ...(atomicCutover ? { cutover: { supabase, fromSeasonId } } : {}) });
+    log.push({ phase: "discord_broadcast", ...(atomicCutover ? { queued: result?.queued === true } : { sent: true }) });
   } catch (err) {
     log.push({ phase: "discord_broadcast", sent: false, error: err.message });
   }
@@ -1761,6 +1771,7 @@ async function finalizeSeasonTransition({
       ...(await emitSeasonStarted({
         supabase,
         squadPromotions: promotions,
+        ...(atomicCutover ? { cutover: true } : {}),
         toSeason: plan.to_season,
       })),
     });
@@ -1784,6 +1795,7 @@ async function finalizeSeasonTransition({
       ...(await emitContractExpiring({
         supabase,
         seasonNumber: plan.to_season.number,
+        ...(atomicCutover ? { cutover: true } : {}),
       })),
     });
   } catch (err) {
@@ -1814,7 +1826,7 @@ async function finalizeSeasonTransition({
 
 
 /** Shared event entry point for cron and the S7+ admin actions. */
-export async function advanceSeasonCutover({ supabase, fromSeasonId = null, toSeasonId = null, now, clock, adminUserId = null }) {
+export async function advanceSeasonCutover({ supabase, fromSeasonId = null, toSeasonId = null, now, clock, adminUserId = null, beforeTransitionWrites }) {
   let sourceId = fromSeasonId;
   if (!sourceId && toSeasonId) {
     const { data: target, error } = await supabase.from('seasons').select('number').eq('id', toSeasonId).maybeSingle();
@@ -1842,7 +1854,7 @@ export async function advanceSeasonCutover({ supabase, fromSeasonId = null, toSe
           if (receiptError) throw new Error(receiptError.message);
           if (receipt?.opened_at) {
             if (receipt.finalization_completed_at) return { status: 'already_published' };
-            return advanceSeasonCutover({ supabase, fromSeasonId: previous.id, now, clock, adminUserId });
+            return advanceSeasonCutover({ supabase, fromSeasonId: previous.id, now, clock, adminUserId, beforeTransitionWrites });
           }
         }
       }
@@ -1853,7 +1865,7 @@ export async function advanceSeasonCutover({ supabase, fromSeasonId = null, toSe
 
   try {
     const result = await transitionToNextSeason({
-      supabase, fromSeasonId: sourceId, transitionAt: now, adminUserId, deps: { cutoverClock: clock },
+      supabase, fromSeasonId: sourceId, transitionAt: now, adminUserId, deps: { cutoverClock: clock, beforeTransitionWrites },
     });
     return result.cutover;
   } catch (error) {
