@@ -237,6 +237,16 @@ Alle datatabeller i manager-appen (ca. 150, se inventeringen) bygges på den fæ
 
 - **Spørgsmål:** Bliver overskrift og navn stående, er scrollbaren synlig uden at rulle, er rækkerne 33 px, og viser kolonnearket alle kolonner?
 
+### P26 · Moderne CSS som tilføjelse, aldrig som krav (FORSLAG 8/12, godkendes sammen med P25, #9327)
+> **Status: forslag efter P24.** Hører sammen med P25. Alt herunder er progressive enhancement: Safari, iPhone og Firefox skal se rigtige og pæne ud uden det, og ingen funktion må kræve det.
+
+1. **Hairlines i gitre med gap decorations.** Gitre med felter side om side (nøgletal-strimler, kortgitre, palmarès-matricen i #6514) får skillelinjer med `column-rule`/`row-rule` på selve gitteret. I dag står `divide-x`/`divide-y` 58 steder i koden, og de tegner forkert, når rækken brydes (linjen havner i venstre kant af den nye række). Gap decorations følger brydningen. Fallback: browsere uden understøttelse (`@supports not (row-rule: 1px solid)`) beholder dagens kantlinjer. Linjen er 1 px `--border`, uden skygge. **Ikke** i `<table>`, hvor P25's cellekanter gælder; gap decorations virker kun på grid, flex og multicol.
+2. **Læsbar tekst på farvede flader med `contrast-color()`.** Tekst og ikoner på en farve, vi ikke kender på forhånd (holdfarver, trøjer, brugervalgte farver), får `color: contrast-color(var(--fill))`. Fallback: vores egen beregnede sort/hvid-farve (samme regel i JS), så Safari før understøttelsen aldrig får ulæselig tekst. **Fund 8/12:** spillets data har endnu ingen holdfarver (ingen farvekolonner i `schema-snapshot.json`), og ratingfarverne (`statColor`) farver teksten, ikke fladen. Reglen gælder derfor fra den dag, holdfarver eller trøjer kommer, og for nye farvede mærker. Eksisterende guld- og statusmærker har faste, kontrastmålte farver og ændres ikke.
+3. **Siden bag en dialog ruller ikke med.** Den fælles `Modal` (en `div` med `role="dialog"`, ikke `<dialog>`) får `overscroll-behavior: contain` både på panelet og på laget bagved. Rul i dialogen eller på det mørke lag bevæger ikke siden bagved. Det samme gælder `PhoneSheet`, `RaceSheet` og hover-kortet, som allerede har det på panelet. Fallback: i browsere, hvor laget bagved ikke kan holde rullet, opfører siden sig som i dag. Hvis vi senere flytter til `<dialog>`, gælder reglen for `dialog` og `::backdrop`.
+4. **Tekststørrelse fra systemet** (`<meta name="text-scale" content="scale">`) slås **ikke** til i dette forslag. Det er målt for sig (#9327, punkt «Mål først»), og ejeren beslutter ud fra målingen.
+
+- **Spørgsmål:** Ser gitrene ens ud med og uden gap decorations, er teksten læsbar på alle farvede flader, og står siden stille, når der rulles i en dialog?
+
 ## 2. Genre-referencer: hvad de gør bedre, hvad vi ikke vil
 
 | Reference | Det de gør bedre end os (lær) | Det vi IKKE vil have (undgå) |
