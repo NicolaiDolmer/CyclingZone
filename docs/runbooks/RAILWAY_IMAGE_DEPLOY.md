@@ -15,6 +15,13 @@ Railway pausede alle builds fra 21/10 (sikkerhedshændelse, #7029). Backenden k�
 | Tags | `ghcr.io/nicolaidolmer/cyclingzone-backend:<commit-sha>` og `:main` |
 | Røgtest | Node-version = `engines.node`, hele runtime-modulgrafen loader uden devDependencies, kører som brugeren `node` |
 
+## Prøvekørsel på separat Railway-service
+
+1. Kør **Backend image** manuelt på prøvebranchen med `publish_rehearsal=true`. Workflowet bygger og røgtester én gang og pusher kun `:<commit-sha>`.
+2. Notér kandidatens SHA og den foregående publicerede SHA. Brug de eksakte tags på en ny service i stagingprojektet. Giv prøveservicen testværdier, så den kan boote uden adgang til produktionsdatabasen, og sæt healthcheck til `/health`.
+3. Deploy kandidatens tag. Bekræft, at Railway rapporterer det valgte image og en succesfuld deployment med healthcheck.
+4. Skift prøveservicen til den foregående SHA. Bekræft succes og healthcheck igen. Gem beviset på #7034 før et produktionsskift.
+
 ## Skiftet (ejer-go pr. skridt)
 
 1. **Gør pakken offentlig** (GitHub → Packages → `cyclingzone-backend` → Package settings → Change visibility → Public). Koden er i forvejen offentligt læsbar, og imaget indeholder ingen hemmeligheder (de kommer som miljøvariabler ved runtime). En offentlig pakke kræver ingen registry-adgangskode i Railway. Det betyder noget her, fordi Railways hændelse også omfattede private registry-credentials. Alternativet er en privat pakke med et GitHub-token i Railway, som skal roteres. *Ikke verificeret:* om Railway-planen tillader private registries.
@@ -27,7 +34,7 @@ Railway pausede alle builds fra 21/10 (sikkerhedshændelse, #7029). Backenden k�
    - Miljøvariabler: uændrede (de hører til servicen, ikke kilden). `RAILWAY_GIT_COMMIT_SHA` findes ikke ved image-kilde; imaget sætter i stedet `SENTRY_RELEASE` til commit-SHA'en, så Sentry stadig kan knytte fejl til en commit. Sæt ikke `SENTRY_RELEASE` på servicen, så overskrives imagets værdi.
    - Node-patchversionen kan skifte: imaget er låst til 24.22.1 (digest-pinnet), mens Railway i dag selv vælger en 24.x.
 5. **Deploy og verificér:** `/health` 200, Sentry uden nye fejl de første 15 min, næste etape-tick afvikles, cron-logs i Railway viser normal start.
-6. **Rollback:** sæt Source tilbage til GitHub-repo med root `/backend`. Så gælder `railway.json` igen.
+6. **Rollback:** sæt Source til den forrige verificerede SHA i GHCR og verificér `/health`. Gem den oprindelige GitHub-kilde med root `/backend` som fallback, hvis selve imagekilden skal fravælges.
 
 ## Efter skiftet (separat ejer-go)
 

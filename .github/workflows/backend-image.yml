@@ -8,6 +8,7 @@
 #
 # PR: byg + roegtest, intet push. main: byg + roegtest + push
 # ghcr.io/<owner>/cyclingzone-backend:<sha> og :main.
+# Manuel proevekoersel fra en branch: kun <sha>, aldrig :main.
 
 name: Backend image
 
@@ -24,6 +25,11 @@ on:
       - "backend/**"
       - ".github/workflows/backend-image.yml"
   workflow_dispatch:
+    inputs:
+      publish_rehearsal:
+        description: Publish the tested commit SHA for a Railway rehearsal
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,7 +48,7 @@ jobs:
       packages: write
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/cyclingzone-backend
-      PUSH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      PUSH: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && inputs.publish_rehearsal) }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -103,8 +109,11 @@ jobs:
       # Pusher netop det image, roegtesten koerte paa (ingen ny build).
       - name: Push tested image
         if: env.PUSH == 'true'
+        run: docker push "$IMAGE:$GITHUB_SHA"
+
+      - name: Update main image tag
+        if: env.PUSH == 'true' && github.ref == 'refs/heads/main' && !inputs.publish_rehearsal
         run: |
-          docker push "$IMAGE:$GITHUB_SHA"
           docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:main"
           docker push "$IMAGE:main"
 
