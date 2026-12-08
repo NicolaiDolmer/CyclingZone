@@ -4,7 +4,7 @@ import type { StorybookConfig } from "@storybook/react-vite";
 // Én historie pr. komponent med alle tilstande, i lys og mørk, 1440 og 390 px.
 // Kun devDependency: intet herfra kommer med i spillerens pakke.
 const config: StorybookConfig = {
-  stories: ["../src/**/*.stories.@(ts|tsx)"],
+  stories: ["../src/**/*.stories.@(ts|tsx)", "./catalog/*.stories.tsx"],
   addons: ["@storybook/addon-docs", "@storybook/addon-a11y"],
   framework: {
     name: "@storybook/react-vite",

@@ -8,12 +8,13 @@ import "../src/index.css";
 // Temaet sættes som i appen (src/lib/theme.jsx): data-theme="dark" på <html>.
 const withTheme: Decorator = (Story, context) => {
   const dark = context.globals.theme === "dark";
+  const padding = context.parameters.pageTemplate ? "" : "p-6";
   useEffect(() => {
     if (dark) document.documentElement.setAttribute("data-theme", "dark");
     else document.documentElement.removeAttribute("data-theme");
   }, [dark]);
   return (
-    <div className="min-h-screen bg-cz-body p-6 text-cz-1 font-sans">
+    <div className={`min-h-screen bg-cz-body text-cz-1 font-sans ${padding}`}>
       <Story />
     </div>
   );
@@ -58,7 +59,8 @@ const preview: Preview = {
       toolbar: { title: "Sprog", icon: "globe", items: [{ value: "en", title: "English" }, { value: "da", title: "Dansk" }], dynamicTitle: true },
     },
   },
-  initialGlobals: { theme: "light", locale: "en" },
+  // Playwright owns the automated axe run. The panel can still run axe on demand.
+  initialGlobals: { theme: "light", locale: "en", a11y: { manual: true } },
   parameters: {
     layout: "fullscreen",
     // TASTE: computer 1440 og telefon 390 (MOBILE_TASTE).
