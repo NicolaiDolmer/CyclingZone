@@ -108,16 +108,16 @@ Hvorfor: en dato registreres med frosset udgangstilstand (`opening_conditions`).
 - den senere datos frosne tilstand for ham er præcis N's frosne (fuld jsonb-lighed),
 - han har ingen kvittering og ingen afregning på den senere dato og er ikke i karantæne dér,
 - den senere dato står `pending`/`partial`.
-Andre holds rækker låses med `FOR UPDATE SKIP LOCKED`; en sprunget række dækkes af regel 2. Commit afviser en kvittering, hvis `condition_before_date` ikke er datoens aktuelle udgangspunkt ("Training date opening changed; retry with the current opening"), så intet regnes fra en forældet tilstand.
+Senere datorækker låses med `FOR UPDATE SKIP LOCKED`; en sprunget række dækkes af regel 2. Når kvitteringen har et `condition_before_date`-objekt, afviser commit den, hvis dets form, træthed eller skade ikke er datoens aktuelle udgangspunkt ("Training date opening changed; retry with the current opening"), så intet regnes fra en forældet tilstand.
 
-**Regel 2, heling af forklaret karantæne** (`heal_explained_training_quarantine(p_since, p_now)`, kaldt af aftenkørslen før hver runde via `healExplainedTrainingQuarantine`): vindue 7 dage, højst én dato (ét hold) pr. kald, højst 20 kald pr. runde. En rytter heles kun når alle betingelser holder (`training_quarantine_heal_candidates`, genberegnet under låsene):
+**Regel 2, heling af forklaret karantæne** (`heal_explained_training_quarantine(p_since, p_now)`, kaldt af afregnings-sweepen (hvert 5. minut) før hver runde via `healExplainedTrainingQuarantine`): vindue 7 dage, højst én dato (ét hold) pr. kald, højst 20 kald pr. runde. En rytter heles kun når alle betingelser holder (`training_quarantine_heal_candidates`, genberegnet under låsene):
 - alle hans karantæne-beviser på datoen er `unsafe_current_state` uden kvitteringer,
 - hans seneste tidligere afregning i samme sæson er `complete`, dens udgangstilstand er præcis datoens frosne, og hans tilstand nu (form, træthed, skade) er præcis det, den afregning skrev,
 - intet på datoen eller senere har brugt eller skadet ham (kvitteringer, afregninger, løbsstyrt), han er på et hold og ikke pensioneret, og intet andet hold har ham på datoen,
 - han er ikke helet før på samme dato (én gang pr. rytter og dato, ingen løkke).
-Helingen sætter udgangstilstanden til nu, ophæver karantænen, genberegner manglende bevis og status som `quarantine_training_date_riders`, lukker datoens uleverede alarm når intet mangler, og arkiverer beviset i `training_quarantine_heals` (intet slettes). Datoen står derefter `partial`, og den almindelige afregning træner rytterne.
+Helingen sætter udgangstilstanden til nu, ophæver karantænen, genberegner manglende bevis som `quarantine_training_date_riders` og status som `commit_training_date_tick`, lukker datoens uleverede alarm når intet mangler, og arkiverer beviset i `training_quarantine_heals` (intet slettes). Datoen står derefter `partial`, og den almindelige afregning træner rytterne.
 
-`needs_reconciliation` er dermed kun terminal for karantæner, regel 2 ikke kan forklare. Ikke dækket (bevidst): en sen afregning hen over et sæsonskifte giver karantæne som før.
+`needs_reconciliation` forbliver terminal i alle andre tilfælde, også for en forklarlig karantæne ældre end 7 dage. Ikke dækket (bevidst): en sen afregning hen over et sæsonskifte giver karantæne som før.
 
 ## Kompensationsinfrastruktur #6061 (#6219, verificeret 6/10)
 
