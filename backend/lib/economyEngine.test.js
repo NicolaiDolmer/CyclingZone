@@ -7726,6 +7726,14 @@ function createMultiTeamSeasonEndSupabase({ teams, boards, standings, failNotifi
             },
           };
         }
+        case "league_divisions": {
+          const query = {
+            select() { return query; },
+            eq() { return query; },
+            is() { return Promise.resolve({ data: [], error: null }); },
+          };
+          return query;
+        }
         default:
           throw new Error(`Unexpected table in multi-team season-end test: ${table}`);
       }

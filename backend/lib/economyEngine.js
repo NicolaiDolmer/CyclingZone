@@ -1597,8 +1597,16 @@ export async function processSeasonEnd(seasonId, deps = {}) {
   // Load finance/board inputs before any writes, so relationship drift cannot
   // trigger division movement and then skip the finance loop.
   const teams = await loadHumanSeasonEndTeams(supabaseClient);
-  const preflightTree = await buildPoolTree(supabaseClient);
-  if ([...preflightTree.byId.values()].some((pool) => pool.overflow_season_id === seasonId)) {
+  // #2851 · Engangs-gate (S1→S2 pyramide-komprimering): når app_config-nøglen
+  // season_end_skip_division_movement er 'on' springes divisions-flytningen
+  // (processDivisionEnd) OG AI-fyld-sweepen over — scripts/compressPyramid.js ER
+  // flytningen i det skifte og kører sit eget reconcile bagefter. Fail-safe:
+  // manglende nøgle/fejl → false → motorens normale adfærd (ejer-gate 25/7).
+  const isMovementSkippedFn =
+    deps.isSeasonEndDivisionMovementSkipped ?? isSeasonEndDivisionMovementSkipped;
+  const skipDivisionMovement = await isMovementSkippedFn(supabaseClient);
+  const preflightTree = skipDivisionMovement ? null : await buildPoolTree(supabaseClient);
+  if (preflightTree && [...preflightTree.byId.values()].some((pool) => pool.overflow_season_id === seasonId)) {
     try {
       await projectSeasonOverflow({ supabase: supabaseClient, standings, seasonNumber: currentSeasonNumber, poolTree: preflightTree });
     } catch (error) {
@@ -1637,15 +1645,6 @@ export async function processSeasonEnd(seasonId, deps = {}) {
 
   // Pay division bonuses based on final standings
   await payDivisionBonuses(standings, seasonId, supabaseClient);
-
-  // #2851 · Engangs-gate (S1→S2 pyramide-komprimering): når app_config-nøglen
-  // season_end_skip_division_movement er 'on' springes divisions-flytningen
-  // (processDivisionEnd) OG AI-fyld-sweepen over — scripts/compressPyramid.js ER
-  // flytningen i det skifte og kører sit eget reconcile bagefter. Fail-safe:
-  // manglende nøgle/fejl → false → motorens normale adfærd (ejer-gate 25/7).
-  const isMovementSkippedFn =
-    deps.isSeasonEndDivisionMovementSkipped ?? isSeasonEndDivisionMovementSkipped;
-  const skipDivisionMovement = await isMovementSkippedFn(supabaseClient);
 
   // [epic #4592 del 2] Parkerings-sweep — KUN når season_signup_enabled er 'on'
   // (fælles flag med tilmeld-knappen, del 3): parkér inaktive (aldrig et hold
@@ -1704,7 +1703,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
     // ikke tavst springes over ved sæson-slut. MAX_DIVISION lever i economyConstants.
     // #1152: byg pulje-træet én gang og videregiv til hver processDivisionEnd, så
     // op/nedrykning kan route til forælder/barn-puljer (binær-træ via pool_index).
-    let poolTree = preflightTree;
+    let poolTree = preflightTree ?? await buildPoolTree(supabaseClient);
     // Injicérbare seams (samme mønster som reseedTierPools nedenfor), så en test
     // kan bevise rækkefølgen op/nedrykning → reseed → AI-fyld → parkering.
     const movementSeams = /** @type {{ processDivisionEnd?: typeof processDivisionEnd,
