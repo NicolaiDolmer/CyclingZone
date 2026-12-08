@@ -138,6 +138,5 @@
     "columnsButton": "Colonnes",
     "columnsHeading": "Afficher les colonnes",
     "legendSort": "Clique sur une colonne pour trier"
-  },
-  "adminIntakeOverCap": "Vue admin : il y a plus de {cap} candidats de l'académie non récupérés, ils sont donc affichés ici. Les joueurs ne les voient pas."
+  }
 }

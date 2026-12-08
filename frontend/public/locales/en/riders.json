@@ -138,6 +138,5 @@
     "columnsButton": "Columns",
     "columnsHeading": "Show columns",
     "legendSort": "Click a column to sort"
-  },
-  "adminIntakeOverCap": "Admin view: there are more than {cap} unclaimed academy candidates, so they are shown here. Players do not see them."
+  }
 }
