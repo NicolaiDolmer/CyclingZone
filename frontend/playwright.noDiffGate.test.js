@@ -29,5 +29,8 @@ test("maalrettede koersler er altid tilladt; flag alene er ikke et filter", () =
   assert.equal(hasSpecFilter([...full, "--project", "desktop-chromium"]), false);
   assert.equal(hasSpecFilter([...full, "--workers=1", "--update-snapshots"]), false);
   assert.equal(hasSpecFilter(full), false);
+  for (const f of ["--list", "--only-changed", "--only-changed=origin/main", "--last-failed", "--ui", "--debug"]) {
+    assert.equal(hasSpecFilter([...full, f]), true, f);
+  }
   assert.equal(decide({ env: local, argv: [...full, "foo.spec.ts"], changedFiles: [] }).block, false);
 });

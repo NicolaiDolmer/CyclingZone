@@ -25,6 +25,8 @@ export function hasSpecFilter(argv) {
   for (let j = 0; j < rest.length; j++) {
     const a = rest[j];
     if (a === "-g" || a === "--grep" || a.startsWith("--grep=")) return true;
+    // Delmaengde, ingen test eller interaktiv undersoegelse: aldrig en fuld suite.
+    if (["--list", "--only-changed", "--last-failed", "--ui", "--debug"].includes(a) || a.startsWith("--only-changed=")) return true;
     if (a.startsWith("-")) {
       // Flag med vaerdi som separat argument (fx --project desktop-chromium).
       if (!a.includes("=") && ["--project", "--config", "-c", "--workers", "-j", "--reporter", "--shard", "--retries", "--timeout", "--repeat-each", "--max-failures", "--output", "--grep-invert"].includes(a)) j++;
@@ -48,7 +50,7 @@ export function decide({ env, argv, changedFiles }) {
 }
 
 function gitLines(cwd, args) {
-  return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+  return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 })
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);

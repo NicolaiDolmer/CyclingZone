@@ -42,3 +42,5 @@ backend/lib/locales/*.generated.json text eol=lf
 # den PR ikke faar en 466-linjers whitespace-konflikt.
 backend/lib/raceStageRoles.js -text
 backend/lib/trainingDateSpans.js -text
+# Har 2 NUL-bytes i indekset (ingen CR). Undtaget, saa attributten ikke giver fantom-aendringer.
+scripts/check-maybesingle-unique-scope.mjs -text
