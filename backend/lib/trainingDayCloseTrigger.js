@@ -460,6 +460,7 @@ export function makeLoggedDayCloseSpanLoader({ logger = console, load = loadDayC
         `  Traenings-lukning: dato-loftet (${MAX_TRAINING_DAYS_PER_DATE} pr. dato) sprang loebsdag(e) uden etape over i ${skipped.length} seniordivision(er): ${skipped.slice(0, 20).join(", ")}`,
       );
     } catch (error) {
+      // best-effort: a diagnostic claim must never stop training settlement.
       logger.error?.("Traenings-lukning: kunne ikke registrere dato-loftets spring", error.message);
     }
     return spans;

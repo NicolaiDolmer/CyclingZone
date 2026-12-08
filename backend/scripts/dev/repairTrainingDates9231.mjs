@@ -70,6 +70,7 @@ export function summarizeActiveManagerDates({ teams, works, tickDate, seasonId }
 async function loadScope(supabase, tickDate) {
   const [{ data: season, error }, teams, works] = await Promise.all([
     supabase.from('seasons').select('id').eq('number', 6).single(),
+    // schema-columns-ok: teams.comeback_at is defined in database/2026-10-17-6811-team-comeback-at.sql.
     fetchAllRows(() => supabase.from('teams')
       .select('id,user_id,is_ai,is_bank,is_frozen,is_test_account,parked_at,created_at,comeback_at').order('id')),
     fetchAllRows(() => supabase.from('training_date_work')

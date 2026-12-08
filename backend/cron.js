@@ -725,6 +725,10 @@ async function runTrainingSweepCron() {
 // rent no-op-tick, saa den kan sameksistere med runTrainingSweepCron ovenfor indtil
 // cutover. Overlap-guarden bor i modulet (kode-invariant, testet), ikke her.
 const trainingDayCloseFailureTracker = createTrainingDayCloseFailureTracker();
+function captureUnhandledTrainingDayCloseError(error, context) {
+  // The sweep already reports this typed error with a shared throttle.
+  if (!(error instanceof TrainingDateSpanError)) sentryCapture(error, context);
+}
 async function runTrainingDayCloseCron() {
   const result = await runTrainingDayCloseSweep({
     supabase,
@@ -2098,12 +2102,7 @@ export function startCron() {
   // besvares når den er det — sweepen selv er gated (kl. 20 + finalization + flag)
   // og har både overlap-guard og dags-claim, så en tæt polling er gratis.
   startClockAlignedInterval(
-    trackedTick("training day-close", monitorCron("training-day-close", runTrainingDayCloseCron, CRON_MONITOR_5MIN), {
-      captureException: (error, context) => {
-        // The sweep already reports this typed error with a shared throttle.
-        if (!(error instanceof TrainingDateSpanError)) sentryCapture(error, context);
-      },
-    }),
+    trackedTick("training day-close", monitorCron("training-day-close", runTrainingDayCloseCron, CRON_MONITOR_5MIN), { captureException: captureUnhandledTrainingDayCloseError }),
     { offsetMs: 25 * 1000, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS }
   );
 
