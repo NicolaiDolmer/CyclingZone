@@ -1,6 +1,13 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
+. (Join-Path $PSScriptRoot "lib/verify-entry.ps1")
+if (Test-AutomaticVerifyLock) {
+  $pwsh = Join-Path $PSHOME "pwsh.exe"
+  & $pwsh -NoProfile -File (Join-Path $PSScriptRoot "verify-lock.ps1") -Automatic -Label "verify-local" -- $pwsh -NoProfile -File $PSCommandPath
+  exit $LASTEXITCODE
+}
+
 function Resolve-GitPath {
   $gitCommand = Get-Command git -ErrorAction SilentlyContinue
   if ($gitCommand) {
@@ -119,7 +126,7 @@ if (-not (Test-Path $vitePath)) {
 Write-Host "[3/4] Frontend tests"
 Push-Location (Join-Path $repoRoot "frontend")
 try {
-  & $nodePath --test
+  & $nodePath ../scripts/run-verification.mjs node --test
   if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
   }

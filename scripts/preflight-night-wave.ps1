@@ -329,7 +329,7 @@ if ($mainTestSkip) {
     Write-Host "  [info] frontend/ er identisk med origin/main ($originMainSha) — koerer node --test (~2s)..."
     Push-Location (Join-Path $repoRoot "frontend")
     try {
-      $testOut = & $nodeCmd.Source --test 2>&1
+      $testOut = & $nodeCmd.Source ../scripts/run-verification.mjs node --test 2>&1
       $testExit = $LASTEXITCODE
     } finally {
       Pop-Location

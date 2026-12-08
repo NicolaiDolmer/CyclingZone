@@ -43,6 +43,8 @@ Stablede PR'er (#7911): før en base-PR merges, finder køen åbne PR'er med den
 - `node --test` i `frontend/` er **obligatorisk**: Vite/esbuild tilgiver extensionless imports, Node's ESM-loader (som CI bruger) gør ikke, så en manglende `.js` fejler først i CI ([#803](https://github.com/NicolaiDolmer/CyclingZone/issues/803)).
 - `npm run lint` er også obligatorisk: hverken `verify-local` eller vite-build kører ESLint, men CI's frontend-build gør (react-hooks/purity + refs), oveni warning-budget, perf-gate (bundle) og `check-verification`.
 
+På Windows tager backend-testpakken, `npm test --prefix frontend`, frontend-lint, build og Playwright, `npm run check:i18n`, `verify-local.ps1` og `preflight-pr.ps1` automatisk et fælles verifikationsslot. Underkommandoer arver slottet. Git common-dir samler alle repoets worktrees, også `~/.codex/worktrees`. Se `pwsh -File scripts/verify-lock.ps1 -Status` for aktive slots, ventende job og årsagen til ventetiden. `scripts/verify-capacity.json` sætter maskinloftet (1 eller 2, default 2). CI springer den automatiske lås over. Den lokale nødudgang for en enkelt shell er `$env:VERIFY_LOCK = 'off'`. Brug `npm test --prefix frontend` til hele frontend-suiten, så den rå `node --test`-kommando køres under låsen.
+
 **Verifikations-tiers (#3556, ejer-godkendt 8/8) — lagdelt, ikke valgfrit:**
 
 | Tier | Hvornår | Lokalt krav |

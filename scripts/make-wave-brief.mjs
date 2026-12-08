@@ -217,7 +217,7 @@ function verifikationsBlok(tier, verifyCommands, wd) {
     lines.push("- KUN én worker i boelgen maa have FULL - bekraeft det med orkestratoren foer du starter.");
     lines.push("- Fuld lokal suite (jf. scripts/verify-local.ps1-omfanget) + nedenstaaende.");
   } else {
-    lines.push(`- TARGETED: \`${lock} node scripts/verify-affected.mjs\` + \`npm run lint\` + frontend \`node --test\`.`);
+    lines.push(`- TARGETED: \`${lock} node scripts/verify-affected.mjs\` + \`npm run lint\` + frontend \`npm test\`.`);
     lines.push(
       "- FORBUDT paa TARGETED: fuld e2e-suite (`npm run test:e2e`) og `scripts/verify-local.ps1`. Begge er orkestratorens, ikke lanens - CI er den fulde gate (TIER WAVE, ejer 6/9).",
     );

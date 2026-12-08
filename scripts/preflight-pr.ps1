@@ -19,6 +19,16 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+. (Join-Path $PSScriptRoot "lib/verify-entry.ps1")
+if (Test-AutomaticVerifyLock) {
+  $pwsh = Join-Path $PSHOME "pwsh.exe"
+  $scriptArgs = @()
+  if ($PrTitle) { $scriptArgs += @("-PrTitle", $PrTitle) }
+  if ($PrBodyFile) { $scriptArgs += @("-PrBodyFile", $PrBodyFile) }
+  & $pwsh -NoProfile -File (Join-Path $PSScriptRoot "verify-lock.ps1") -Automatic -Label "preflight-pr" -- $pwsh -NoProfile -File $PSCommandPath @scriptArgs
+  exit $LASTEXITCODE
+}
 $root = (& git rev-parse --show-toplevel).Trim()
 Push-Location $root
 $failed = @()
