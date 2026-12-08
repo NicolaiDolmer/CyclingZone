@@ -1,0 +1,94 @@
+{
+  "ages": [
+    {
+      "age": 16,
+      "face-fat": 0.44,
+      "hairline": 0,
+      "wrinkles": 0,
+      "grey": 0
+    },
+    {
+      "age": 25,
+      "face-fat": 0.24,
+      "hairline": 0.13,
+      "wrinkles": 0.03,
+      "grey": 0
+    },
+    {
+      "age": 35,
+      "face-fat": 0.3,
+      "hairline": 0.38,
+      "wrinkles": 0.28,
+      "grey": 0.16
+    },
+    {
+      "age": 60,
+      "face-fat": 0.58,
+      "hairline": 1,
+      "wrinkles": 1,
+      "grey": 0.88
+    }
+  ],
+  "liveries": [
+    {
+      "id": "north",
+      "label": "Nord",
+      "base": "#193755",
+      "secondary": "#e4eceb",
+      "accent": "#b0ce55",
+      "logo": "NORD",
+      "helmet": true
+    },
+    {
+      "id": "copper",
+      "label": "Kobber",
+      "base": "#a02f42",
+      "secondary": "#e8d8ba",
+      "accent": "#5bc5b3",
+      "logo": "KOBBER",
+      "helmet": true
+    },
+    {
+      "id": "coach",
+      "label": "Træner",
+      "base": "#28383a",
+      "secondary": "#c4d2cc",
+      "accent": "#dfb778",
+      "logo": "STAFF",
+      "helmet": false
+    }
+  ],
+  "styles": [
+    {
+      "id": "cel",
+      "label": "Hård cel · 2 toner",
+      "threshold": 0.42,
+      "softness": 0,
+      "shade": 0.63
+    },
+    {
+      "id": "soft",
+      "label": "Blød cel · 2 toner",
+      "threshold": 0.42,
+      "softness": 0.17,
+      "shade": 0.72
+    }
+  ],
+  "light": [
+    -0.45,
+    -0.66,
+    0.61
+  ],
+  "camera": {
+    "azimuth": 17,
+    "elevation": 3,
+    "ortho": 0.46
+  },
+  "size": 512,
+  "delivery": [
+    24,
+    40,
+    96,
+    256
+  ]
+}
