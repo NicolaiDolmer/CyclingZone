@@ -541,7 +541,8 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
         if (error) throw new Error(`forecast race exits: ${error.message ?? error}`);
         return data;
       }),
-      // Only today’s candidate races for this roster can contribute a stage.
+      // pagination-safe: one team roster times five game days.
+      // schema-columns-ok: races.cancelled_at is supplied by 2026-12-05-9205-race-cancelled-no-field.sql.
       rows(supabase.from("races").select("id, cancelled_at").in("id", scheduledRaceIds), "forecast race cancellation"),
     ])
     : [[], [], new Map(), []];
