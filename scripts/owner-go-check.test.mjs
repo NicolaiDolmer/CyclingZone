@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { alreadyWarned, evaluateOwnerGo, hasBeforeAfterEvidence, isPlayerFacing, isUiOnly, ownerMarkers, reviewMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
 import { checkPr, main, makePlayerFacingChanged, parseArgs } from './owner-go-check.mjs';
-import { hasOwnerMergeApproval } from './merge-autotrain.mjs';
+import { hasOwnerMergeApproval, ownerGoApproved } from './merge-autotrain.mjs';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -221,4 +221,31 @@ test('parseArgs', () => {
   assert.throws(() => parseArgs([]));
   assert.throws(() => parseArgs(['--pr', '1', '--head', 'kort']));
   assert.equal(parseArgs(['--pr', '9305', '--head', A]).head, A);
+});
+
+// Dirigent-review runde 2: toget maa ikke baere et go over en ikke-spillervendt aendring.
+test('FOER/EFTER toget: migration med go paa A og DROP TABLE paa B kraever markoer paa B', () => {
+  const migration = { headRefOid: B, files: [{ path: 'database/migrations/20261208_drop.sql' }], comments: [comment(mk(A))] };
+  const owner = { category: 'ejer-go' };
+  // FOER (runde 1): evaluateOwnerGo med diff-viden saa ingen spillervendte filer -> go baaret med.
+  assert.equal(hasOwnerMergeApproval(migration.comments, { headSha: B, ownerLogin: 'NicolaiDolmer', playerFacingChanged: () => [] }), true);
+  // EFTER: toget bruger checkPr; ikke spillervendt -> markoer paa praecis HEAD.
+  const ownerGo = checkPr({ pr: migration, repo: 'NicolaiDolmer/r', classification: owner, gh: never });
+  assert.equal(ownerGo.code, 'not-player-facing');
+  assert.equal(ownerGoApproved(migration, { ownerLogin: 'NicolaiDolmer', ownerGo }), false);
+  const onHead = { ...migration, comments: [comment(mk(A)), comment(mk(B))] };
+  assert.equal(ownerGoApproved(onHead, { ownerLogin: 'NicolaiDolmer', ownerGo }), true);
+});
+
+test('toget: spillervendt PR foelger checkPr (stale = nej, review-daekket CSS = ja)', () => {
+  const ui = { headRefOid: B, files: [{ path: 'frontend/src/a.css' }], comments: [comment(mk(A))] };
+  const owner = { category: 'ejer-go' };
+  const diffs = { [A]: { 'frontend/src/a.css': '+1' }, [B]: { 'frontend/src/a.css': '+2' } };
+  const stale = checkPr({ pr: ui, repo: 'NicolaiDolmer/r', classification: owner, gh: ghDiffs(diffs) });
+  assert.equal(ownerGoApproved(ui, { ownerLogin: 'NicolaiDolmer', ownerGo: stale }), false);
+  const reviewed = { ...ui, comments: [...ui.comments, review(B, `${A.slice(0, 8)}..${B.slice(0, 8)}`)] };
+  const ok = checkPr({ pr: reviewed, repo: 'NicolaiDolmer/r', classification: owner, gh: ghDiffs(diffs) });
+  assert.equal(ownerGoApproved(reviewed, { ownerLogin: 'NicolaiDolmer', ownerGo: ok }), true);
+  // Uden ownerGo (ingen filliste): kun markoer paa HEAD.
+  assert.equal(ownerGoApproved(ui, { ownerLogin: 'NicolaiDolmer' }), false);
 });
