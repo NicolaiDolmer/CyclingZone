@@ -22,10 +22,12 @@ import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { notifyBody, shouldNotify, waitingTargets } from './lib/blocker-notify.mjs';
 
+const DAY_MS = 864e5;
+
 const SEARCH_TERMS = ['afventer', '"venter på"', '"venter paa"', '"blocked by"', 'blokeret', '"waiting on"', '"depends on"', 'afhænger'];
 
 export function parseArgs(argv) {
-  const opts = { repo: process.env.GITHUB_REPOSITORY || 'NicolaiDolmer/CyclingZone', dryRun: false, days: 7, minWaitMin: 60, maxComments: 15, maxSources: 150 };
+  const opts = { repo: process.env.GITHUB_REPOSITORY || 'NicolaiDolmer/CyclingZone', dryRun: false, days: 7, mentionDays: 3, minWaitMin: 60, maxComments: 15, maxSources: 150 };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     const val = () => argv[++i];
@@ -34,6 +36,7 @@ export function parseArgs(argv) {
     else if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--repo') opts.repo = val();
     else if (a === '--days') opts.days = Number(val());
+    else if (a === '--mention-days') opts.mentionDays = Number(val());
     else if (a === '--min-wait-min') opts.minWaitMin = Number(val());
     else if (a === '--max-comments') opts.maxComments = Number(val());
     else throw new Error(`ukendt argument: ${a}`);
@@ -42,40 +45,37 @@ export function parseArgs(argv) {
   return opts;
 }
 
-function gh(args, input) {
+function defaultGh(args, input) {
   return execFileSync('gh', args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] });
 }
-const ghJson = (path) => JSON.parse(gh(['api', path]));
-function ghPaged(path) {
-  // --slurp samler alle sider til et array af sider.
-  const pages = JSON.parse(gh(['api', '--paginate', '--slurp', path]));
-  return pages.flat();
-}
+const ghJson = (gh, path) => JSON.parse(gh(['api', path]));
+// --slurp samler alle sider til et array af sider.
+const ghPaged = (gh, path) => JSON.parse(gh(['api', '--paginate', '--slurp', path])).flat();
 
 function normalize(issue) {
   return { ...issue, merged_at: issue?.pull_request?.merged_at ?? null };
 }
 
-function makeLoader(repo) {
+function makeLoader(repo, gh) {
   const cache = new Map();
   return {
     issue(n) {
       if (!cache.has(n)) {
-        try { cache.set(n, normalize(ghJson(`repos/${repo}/issues/${n}`))); } catch { cache.set(n, null); }
+        try { cache.set(n, normalize(ghJson(gh, `repos/${repo}/issues/${n}`))); } catch { cache.set(n, null); }
       }
       return cache.get(n);
     },
     withComments(n) {
       const issue = this.issue(n);
       if (!issue) return null;
-      if (!issue.comments_list) issue.comments_list = ghPaged(`repos/${repo}/issues/${n}/comments?per_page=100`);
+      if (!issue.comments_list) issue.comments_list = ghPaged(gh, `repos/${repo}/issues/${n}/comments?per_page=100`);
       return { ...issue, comments: issue.comments_list };
     },
   };
 }
 
-function crossReferencingSources(repo, target) {
-  const events = ghPaged(`repos/${repo}/issues/${target}/timeline?per_page=100`);
+export function crossReferencingSources(repo, target, gh = defaultGh) {
+  const events = ghPaged(gh, `repos/${repo}/issues/${target}/timeline?per_page=100`);
   const out = new Set();
   for (const e of events) {
     const src = e?.event === 'cross-referenced' ? e?.source?.issue : null;
@@ -87,8 +87,8 @@ function crossReferencingSources(repo, target) {
   return [...out];
 }
 
-function sweepSources(repo, days, max) {
-  const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+export function sweepSources(repo, days, max, gh = defaultGh, { now = new Date(), log = console.error } = {}) {
+  const since = new Date(now.getTime() - days * DAY_MS).toISOString().slice(0, 10);
   const out = new Set();
   for (const term of SEARCH_TERMS) {
     const q = `repo:${repo} is:open updated:>=${since} ${term}`;
@@ -96,31 +96,30 @@ function sweepSources(repo, days, max) {
       const res = JSON.parse(gh(['api', '-X', 'GET', 'search/issues', '-f', `q=${q}`, '-f', 'per_page=100']));
       for (const it of res.items ?? []) out.add(Number(it.number));
     } catch (err) {
-      console.error(`soegning fejlede (${term}): ${String(err?.message ?? err).split('\n')[0]}`);
+      log(`soegning fejlede (${term}): ${String(err?.message ?? err).split('\n')[0]}`);
     }
     if (out.size >= max) break;
   }
   return [...out].slice(0, max);
 }
 
-function postComment(repo, number, body) {
+function postComment(gh, repo, number, body) {
   gh(['api', '-X', 'POST', `repos/${repo}/issues/${number}/comments`, '--input', '-'], JSON.stringify({ body }));
 }
 
-export function run(opts, { log = console.log } = {}) {
-  const load = makeLoader(opts.repo);
-  const now = new Date();
+export function run(opts, { log = console.log, gh = defaultGh, now = new Date() } = {}) {
+  const load = makeLoader(opts.repo, gh);
   const actions = [];
   const pairs = [];
   if (opts.sweep) {
-    for (const s of sweepSources(opts.repo, opts.days, opts.maxSources)) {
+    for (const s of sweepSources(opts.repo, opts.days, opts.maxSources, gh, { now, log })) {
       const src = load.withComments(s);
       if (!src) continue;
       const targets = new Set([src.body, ...src.comments.map((c) => c.body)].flatMap((t) => waitingTargets(t)));
       for (const t of targets) pairs.push([src, t]);
     }
   } else {
-    for (const s of crossReferencingSources(opts.repo, opts.target)) {
+    for (const s of crossReferencingSources(opts.repo, opts.target, gh)) {
       const src = load.withComments(s);
       if (src) pairs.push([src, opts.target]);
     }
@@ -129,7 +128,7 @@ export function run(opts, { log = console.log } = {}) {
     const target = load.issue(t);
     if (!target) continue;
     const mode = opts.sweep ? 'sweep' : 'merged';
-    const verdict = shouldNotify({ source: src, target, mode, now, minWaitMs: opts.minWaitMin * 60e3, maxMentionAgeMs: opts.days * 864e5 });
+    const verdict = shouldNotify({ source: src, target, mode, now, minWaitMs: opts.minWaitMin * 60e3, maxMentionAgeMs: opts.mentionDays * DAY_MS });
     if (!verdict.notify) continue;
     actions.push({ source: src.number, title: src.title, target: t, mention: verdict.mention, waitedMs: verdict.waitedMs, body: notifyBody({ target, mention: verdict.mention, mode }) });
   }
@@ -139,7 +138,7 @@ export function run(opts, { log = console.log } = {}) {
     if (opts.dryRun) continue;
     // Et laast issue eller en fork-PR (403) maa ikke stoppe resten af sporene.
     try {
-      postComment(opts.repo, a.source, a.body);
+      postComment(gh, opts.repo, a.source, a.body);
       a.posted = true;
     } catch (err) {
       a.error = String(err?.stderr || err?.message || err).split('\n')[0];

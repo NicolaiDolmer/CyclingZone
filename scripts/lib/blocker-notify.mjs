@@ -74,6 +74,12 @@ export function notifiedTargets(comments) {
   return out;
 }
 
+// Dirigent-/samle-issues naevner mange PR'er og vil faa en kommentar ved hver merge
+// (dirigent-review 8/12). Saet en af disse labels for at udelukke dem.
+export const SKIP_LABELS = Object.freeze(['dirigent', 'blocker-notify:skip']);
+export const hasSkipLabel = (issue) =>
+  (issue?.labels ?? []).some((l) => SKIP_LABELS.includes(String(typeof l === 'string' ? l : l?.name ?? '').toLowerCase()));
+
 export const isBot = (c) =>
   String(c?.user?.type ?? '').toLowerCase() === 'bot' || /\[bot\]$/i.test(String(c?.user?.login ?? ''));
 
@@ -96,6 +102,22 @@ export function latestWaitingMention(source, target) {
   return latest;
 }
 
+/** Tidspunkt for seneste ikke-bot-tekst (body eller kommentar), der overhovedet naevner `target`. */
+export function latestReferenceAt(source, target) {
+  const items = [
+    { body: source?.body, created_at: source?.created_at },
+    ...(source?.comments ?? []).filter((c) => !isBot(c) && !notifiedTargets([c]).size),
+  ];
+  let latest = null;
+  for (const it of items) {
+    const refs = [...stripQuotesAndCode(String(it.body ?? '')).matchAll(REF_RE)].map((r) => Number(r[1]));
+    if (!refs.includes(Number(target))) continue;
+    const t = Date.parse(it.created_at);
+    if (Number.isFinite(t) && (latest === null || t > latest)) latest = t;
+  }
+  return latest;
+}
+
 function excerptAround(text, target) {
   const clean = stripQuotesAndCode(String(text ?? '')).replace(/\s+/g, ' ');
   const i = clean.indexOf(`#${target}`);
@@ -107,30 +129,31 @@ function excerptAround(text, target) {
 
 /**
  * Skal `source` have besked om, at `target` er lukket/merget?
- * mode 'merged': kaldet straks efter merge/lukning. Besked hvis kilden er aaben,
- *   siger den venter paa target, og ikke allerede har faaet besked.
+ * Begge tilstande: kilden er aaben, uden dirigent-label, siger den venter paa
+ *   target, har ikke faaet besked, omtalen er hoejst `maxMentionAgeMs` (3 dage)
+ *   gammel, og omtalen er den SENESTE ikke-bot-tekst om target (skrev nogen
+ *   bagefter "#N er merget", er det handlet; dirigent-review 8/12).
+ * mode 'merged': kaldet straks efter merge/lukning.
  * mode 'sweep': fangst af spor der venter forgaeves. Derudover skal ventetiden
  *   vaere over `minWaitMs` (default 1 t) siden target lukkede eller omtalen kom
  *   (det seneste af de to), og ingen ikke-bot har skrevet paa kilden siden da
  *   (saa har nogen allerede handlet), og omtalen er hoejst `maxMentionAgeMs` gammel.
  * @returns {{notify: boolean, reason: string, mention?: object}}
  */
-export const MERGED_MAX_MENTION_AGE_MS = 30 * 864e5;
-
 export function shouldNotify({ source, target, mode = 'merged', now = new Date(), minWaitMs = 60 * 60 * 1000, maxMentionAgeMs = 3 * 864e5 }) {
   if (!source || source.state !== 'open') return { notify: false, reason: 'kilden er ikke aaben' };
   if (!target?.closed_at) return { notify: false, reason: 'target er ikke lukket' };
   if (Number(source.number) === Number(target.number)) return { notify: false, reason: 'samme nummer' };
+  if (hasSkipLabel(source)) return { notify: false, reason: 'dirigent-issue (label)' };
   if (notifiedTargets(source.comments).has(Number(target.number))) return { notify: false, reason: 'allerede besked' };
   const mention = latestWaitingMention(source, Number(target.number));
   if (!mention) return { notify: false, reason: 'ingen vente-omtale' };
   // Gamle omtaler (fx i en beslutningsdagbog) er historik, ikke et spor der venter nu.
-  if (mode === 'merged') {
-    if (now.getTime() - Date.parse(mention.at) > MERGED_MAX_MENTION_AGE_MS) return { notify: false, reason: 'omtalen er for gammel' };
-    return { notify: true, reason: 'venter paa netop lukket target', mention };
+  if (!(now.getTime() - Date.parse(mention.at) <= maxMentionAgeMs)) return { notify: false, reason: 'omtalen er for gammel' };
+  if (latestReferenceAt(source, Number(target.number)) > Date.parse(mention.at)) {
+    return { notify: false, reason: 'en senere kommentar om target er ikke en vente-omtale' };
   }
-  // Gamle omtaler (fx i en beslutningsdagbog) er historik, ikke et spor der venter nu.
-  if (now.getTime() - Date.parse(mention.at) > maxMentionAgeMs) return { notify: false, reason: 'omtalen er for gammel' };
+  if (mode === 'merged') return { notify: true, reason: 'venter paa netop lukket target', mention };
   const since = Math.max(Date.parse(target.closed_at), Date.parse(mention.at));
   if (!Number.isFinite(since)) return { notify: false, reason: 'ukendt tidspunkt' };
   if (now.getTime() - since < minWaitMs) return { notify: false, reason: 'under ventegraensen' };
@@ -148,7 +171,9 @@ const fmtCph = (iso) =>
 export function notifyBody({ target, mention, mode }) {
   const what = target.merged_at ? 'blev merget' : target.state_reason === 'not_planned' ? 'blev lukket (ikke planlagt)' : target.pull_request ? 'blev lukket uden merge' : 'blev lukket';
   const when = fmtCph(target.merged_at || target.closed_at);
-  const lead = mode === 'sweep' ? '**Venter forgæves:**' : '**Blokering løst:**';
+  // "Løst" kun naar target faktisk blev gennemfoert (merget PR / issue lukket som udfoert).
+  const resolved = Boolean(target.merged_at) || (!target.pull_request && target.state_reason !== 'not_planned');
+  const lead = mode === 'sweep' ? '**Venter forgæves:**' : resolved ? '**Blokering løst:**' : '**Blokeringen er lukket, ikke løst:**';
   const next = target.pull_request && !target.merged_at
     ? 'Afklar, hvad sporet nu venter på, og skriv det her.'
     : 'Fortsæt sporet, eller skriv her, hvad det stadig venter på.';
