@@ -10,6 +10,8 @@ export type ForecastEntry = {
   rotationSlots?: RotationPreviewSlot[];
   nextRotationIndex?: number;
   restSlots?: number[];
+  // #9339: dagens felter, skaden goer til hvile (samme regel som motoren). Sendes altid.
+  injuredSlots?: number[];
   recoverySlots?: number[];
   fieldSource?: (number | null)[];
   taken?: number[];
@@ -35,4 +37,10 @@ export function forecastTone(entry: Pick<ForecastEntry, "band">): ForecastBand {
 export function raceSlotsFor(forecast: ForecastResponse | null, riderId: string | null | undefined): ReadonlySet<number> {
   if (!forecast?.available || forecast.settled || !riderId) return new Set();
   return new Set(forecast.riders?.[riderId]?.raceSlots ?? []);
+}
+
+// #9339: felter skaden goer til hvile i dag, som 0-baserede slots (samme vagter som loebsfelterne).
+export function injuredSlotsFor(forecast: ForecastResponse | null, riderId: string | null | undefined): ReadonlySet<number> {
+  if (!forecast?.available || forecast.settled || !riderId) return new Set();
+  return new Set(forecast.riders?.[riderId]?.injuredSlots ?? []);
 }

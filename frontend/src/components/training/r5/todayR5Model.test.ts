@@ -550,3 +550,43 @@ test("#9157 canSetTrainingToday: loebsrytter uden loebsfelt i prognosen bevarer 
   const pending = ["tempo", PENDING_9157, "tempo", "tempo", "tempo"];
   assert.equal(canSetTrainingToday({ racing: true, fields: pending, raceFieldsKnown: true }), true, "ukendt loeb taeller som loebsfelt");
 });
+
+// #9339 (ejer 8/12, mulighed A): skadens felter staar som hvile og kan ikke aendres.
+import { INJURED, canSetTrainingToday as canSet9339, isTraining as isTraining9339 } from "./todayR5Model.ts";
+import { injuredSlotsFor } from "../FatigueForecastModel.ts";
+import { previewInjuredSlots } from "../../../preview/trainingProgramsMock.js";
+test("#9339 dayFields: prognosens skadede felter bliver INJURED; et loebsfelt vinder", () => {
+  const fields = dayFields({ programSlot: () => null, planSession: "tempo", raceSlots: new Set([1]), injuredSlots: new Set([0, 1]) });
+  assert.deepEqual(fields, [INJURED, STAGE, "tempo", "tempo", "tempo"]);
+  assert.deepEqual(dayFields({ programSlot: () => null, planSession: "tempo", raceSlots: new Set() }), ["tempo", "tempo", "tempo", "tempo", "tempo"], "uden skade uaendret");
+});
+test("#9339 skadede felter hviler: indsats, belastning, din dag og laasen", () => {
+  const fields = [INJURED, INJURED, "tempo", "tempo", "tempo"];
+  assert.equal(effortOf(INJURED), "rest");
+  assert.deepEqual(fieldEfforts(fields, () => "medium"), ["rest", "rest", "medium", "medium", "medium"]);
+  // 3 x mellem = 6 -> "normal" (billede A), ikke "hard" som 5 x mellem.
+  assert.equal(dayLoad(fields, fieldEfforts(fields, () => "medium")), "normal");
+  assert.equal(dayLoad(Array(5).fill("tempo"), Array(5).fill("medium")), "hard");
+  assert.deepEqual(yourDay(fields, "tempo"), { session: "tempo", count: 3, free: 3 });
+  const row = { racing: false, fields, raceFieldsKnown: true, ranSlots: new Set<number>() };
+  assert.equal(canSet9339(row), true, "de frie felter kan stadig aendres");
+  assert.equal(isTraining9339(row), true);
+  const all = { ...row, fields: Array(5).fill(INJURED) };
+  assert.equal(canSet9339(all), false, "skadet hele dagen: intet at saette");
+  assert.equal(isTraining9339(all), false);
+});
+test("#9339 injuredSlotsFor: kun fra en aaben prognose", () => {
+  const forecast = { available: true, settled: false, riders: { r1: { fatigue: 40, band: "ok" as const, injuredSlots: [0, 1] } } };
+  assert.deepEqual([...injuredSlotsFor(forecast, "r1")], [0, 1]);
+  assert.deepEqual([...injuredSlotsFor({ ...forecast, settled: true }, "r1")], []);
+  assert.deepEqual([...injuredSlotsFor(forecast, "r2")], []);
+  assert.deepEqual([...injuredSlotsFor(null, "r1")], []);
+});
+test("#9339 preview-mocken laeser skaden som prod skriver den (A2: resten taeller den koerte loebsdag med)", () => {
+  const today = "2026-12-08";
+  assert.deepEqual(previewInjuredSlots({ injured_until: today, injury_race_days_left: 3 }, today), [0, 1]);
+  assert.deepEqual(previewInjuredSlots({ injured_until: today, injury_race_days_left: 1 }, today), [], "kun den koerte dag tilbage: rask i dag");
+  assert.deepEqual(previewInjuredSlots({ injured_until: "2026-12-09", injury_race_days_left: 7 }, today), [0, 1, 2, 3, 4]);
+  assert.deepEqual(previewInjuredSlots({ injured_until: "2026-12-07" }, today), []);
+  assert.deepEqual(previewInjuredSlots({ injured_until: null }, today), []);
+});

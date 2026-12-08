@@ -39,7 +39,20 @@ async function runForecast(name, flag, mutate, team, fail = null) {
   } catch (err) {
     svar = { kastet: err?.constructor?.name ?? "Error", tekst: String(err?.message ?? err) };
   }
-  return { svar, log: fake.log };
+  return { svar: withoutInjuredSlots(svar), log: fake.log };
+}
+
+// #9339 (ejer 8/12): prognosen sender nu skadens hvilefelter (`injuredSlots`) for alle ryttere.
+// Noeglen er bevidst ny og findes ikke i den frosne merge-base; den fjernes foer hash, saa ALT
+// andet i svaret stadig skal vaere bit-identisk. Selve felterne testes i trainingWeekPlanForecast.test.js.
+function withoutInjuredSlots(svar) {
+  if (!svar?.riders) return svar;
+  const riders = Object.fromEntries(Object.entries(svar.riders).map(([id, entry]) => {
+    if (!entry || !("injuredSlots" in entry)) return [id, entry];
+    const { injuredSlots: _new9339, ...rest } = entry;
+    return [id, rest];
+  }));
+  return { ...svar, riders };
 }
 
 /** { kontakt: { variant: { scenarie: { hold: <sha> } } }, fejl: { scenarie: { hold: { "<maal>:<maade>": <sha> } } } } */

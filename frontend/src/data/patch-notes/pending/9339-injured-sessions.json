@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training shows the sessions an injured rider sits out",
+        "body": "An injured rider rests on the sessions where he is still injured, but the training row showed your plan on all five. Those sessions now say Injured, and Your day and Day load count only the sessions he actually trains."
+      },
+      "da": {
+        "title": "Træningen viser de pas, en skadet rytter står over",
+        "body": "En skadet rytter hviler på de pas, hvor han stadig er skadet, men træningsrækken viste din plan på alle fem. De pas hedder nu Skadet, og Din dag og Dagens belastning tæller kun de pas, han faktisk træner."
+      },
+      "refs": [9339]
+    }
+  ]
+}

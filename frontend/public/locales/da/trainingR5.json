@@ -1,4 +1,5 @@
 {
+  "injuredField": "Skadet",
   "saved": "Gemt",
   "trained": "Trænet",
   "race": "Løb",
@@ -90,6 +91,9 @@
     "riskGeneric": "Hård øger skaderisikoen"
   },
   "yourDay": {
+    "injured": "Skadet",
+    "onSlots": "{n, plural, one {på pas {list}} other {på pas {list}}}",
+    "slotRange": "{from} til {to}",
     "onAll": "{n, plural, one {på # pas} other {på alle # pas}}",
     "onSome": "på {n} af {total} pas",
     "backToProgram": "Tilbage til programmet"

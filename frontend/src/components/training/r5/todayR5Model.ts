@@ -24,7 +24,8 @@ const HARD_SESSIONS = new Set([
   "cobbled_sectors", "echelon_drills", "attack_repeats",
   "long_climbs", "lead_out", "itt_short", "itt_long", "cobbled_classic",
 ]);
-const REST_SESSIONS = new Set(["rest", "recovery", "restitution"]);
+// "injured" (#9339): et felt skaden goer til hvile, vist laast som "Skadet / Hvile".
+const REST_SESSIONS = new Set(["rest", "recovery", "restitution", "injured"]);
 
 /** Et felts indsats som et af de fire ord. null = ukendt felt (ingen dag, en etape). */
 export function effortOf(session: string | null | undefined): Effort | null {
@@ -275,7 +276,7 @@ export type YourDay = { session: string; count: number; free: number };
 
 export function yourDay(fields: readonly Field[], daySession: string | null | undefined): YourDay | null {
   if (!daySession) return null;
-  const free = fields.filter((f) => f !== STAGE && f !== PENDING).length;
+  const free = fields.filter((f) => f !== STAGE && f !== PENDING && f !== INJURED).length;
   const count = fields.filter((f) => f === daySession).length;
   return count > 0 ? { session: daySession, count, free } : null;
 }
@@ -284,6 +285,9 @@ export function yourDay(fields: readonly Field[], daySession: string | null | un
 
 export const STAGE = "stage" as const;
 export const PENDING = "unknown_pending" as const;
+// #9339 (ejer 8/12, mulighed A): et felt skaden goer til hvile. Prognosen afgoer det med motorens
+// egen regel (slut-loebsdagen), aldrig ud fra injury_race_days_left, som taeller en koert dag med (A2).
+export const INJURED = "injured" as const;
 export type Field = string | null | typeof STAGE;
 export const SLOTS = 5;
 
@@ -294,16 +298,18 @@ export const SLOTS = 5;
 export function dayFields({
   programSlot,
   planSession,
-  raceSlots, pendingSlots = [],
+  raceSlots, pendingSlots = [], injuredSlots = new Set(),
 }: {
   programSlot: (slot: number) => string | null;
   planSession: string | null;
   raceSlots: ReadonlySet<number>;
   pendingSlots?: readonly number[];
+  injuredSlots?: ReadonlySet<number>;
 }): Field[] {
   return Array.from({ length: SLOTS }, (_, slot) => {
     if (raceSlots.has(slot)) return STAGE;
     if (pendingSlots.includes(slot)) return PENDING;
+    if (injuredSlots.has(slot)) return INJURED;
     return programSlot(slot) ?? planSession ?? null;
   });
 }
@@ -316,7 +322,7 @@ export function dayFields({
  * er koert i dag (`ranSlots`, kvittering efter etapen #7982) kan ikke aendres laengere.
  */
 export function trainsBesideRace(fields: readonly Field[], ranSlots: ReadonlySet<number> = new Set()): boolean {
-  return fields.some((f, slot) => f !== STAGE && f !== PENDING && !ranSlots.has(slot));
+  return fields.some((f, slot) => f !== STAGE && f !== PENDING && f !== INJURED && !ranSlots.has(slot));
 }
 
 /**
@@ -328,6 +334,8 @@ export function trainsBesideRace(fields: readonly Field[], ranSlots: ReadonlySet
  * der er i loeb, er kilderne uenige, og laasen bevares ogsaa (P3-1).
  */
 export function canSetTrainingToday(row: Pick<R5Row, "racing" | "fields" | "raceFieldsKnown" | "ranSlots">): boolean {
+  // #9339: en skadet rytter uden et eneste frit felt i dag kan ikke saettes til at traene.
+  if (row.fields.some((f) => f === INJURED) && !trainsBesideRace(row.fields, row.ranSlots)) return false;
   if (!row.racing) return true;
   const showsRace = row.fields.some((f) => f === STAGE || f === PENDING);
   return row.raceFieldsKnown === true && showsRace && trainsBesideRace(row.fields, row.ranSlots);

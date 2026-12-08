@@ -1,4 +1,5 @@
 {
+  "injuredField": "Lesionado",
   "saved": "Guardado",
   "trained": "Entrenado",
   "race": "Carrera",
@@ -90,6 +91,9 @@
     "riskGeneric": "Duro aumenta el riesgo de lesión"
   },
   "yourDay": {
+    "injured": "Lesionado",
+    "onSlots": "{n, plural, one {en la sesión {list}} other {en las sesiones {list}}}",
+    "slotRange": "{from} a {to}",
     "onAll": "{n, plural, one {en # sesión} other {en las # sesiones}}",
     "onSome": "en {n} de {total} sesiones",
     "backToProgram": "Volver al programa"

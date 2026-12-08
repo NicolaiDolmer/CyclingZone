@@ -275,6 +275,14 @@ export function buildTeamFatigueForecast({
       slot.intensity === "race" || (placement?.fieldSource[index] === null && !slot.weekRest) ? [index] : []
     ));
     out[rider.id] = { fatigue, band: forecastBand(fatigue), raceSlots };
+    // #9339 (ejer 8/12): skadens hvilefelter sendes altid, ikke kun ved ugeblokke/rotation.
+    // Samme regel som motoren (isInjuredOnRaceDay pr. loebsdag paa injury_end_game_day);
+    // injury_race_days_left bruges ikke, fordi den taeller den sidst afregnede loebsdag med (A2).
+    // Et loebsfelt er en kendsgerning og vinder.
+    const injuredSlots = days.flatMap((day, index) => (
+      !raceSlots.includes(index) && isInjuredOnRaceDay({ condition: cond, seasonId, gameDay: day, tickDate }) ? [index] : []
+    ));
+    if (injuredSlots.length) out[rider.id].injuredSlots = injuredSlots;
     if (dateOverride) {
       // #8592 + #8819 fund 1: valget og det, der skete med det i dag (I dag viser linjen).
       const summary = summarizeOverrideOutcomes(overrideOutcomes);

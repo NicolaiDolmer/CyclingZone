@@ -135,6 +135,28 @@ test("skadet rytter hviler; ufuldstaendig dato giver ingen prognose", () => {
   assert.equal(forecastRiderFatigue({ riderId: "r1", dateStr: TICK_DATE, opening: {}, slots: [] }), null);
 });
 
+test("#9339: skadens hvilefelter sendes altid, som motoren (slut-loebsdagen, ikke injury_race_days_left)", () => {
+  // Skadet til og med loebsdag 42 = datoens felt 1 og 2. Ingen ugeblokke eller rotation.
+  // A2 (prod 8/12): injury_race_days_left = slut - sidst afregnede loebsdag + 1, saa den
+  // taeller den allerede koerte loebsdag 40 med (3). Prognosen maa ikke bruge den.
+  const partial = buildTeamFatigueForecast(base({
+    conditionByRider: new Map([["r1", { fatigue: 55, form: 50, injured_until: "2026-10-01", injury_end_game_day: 42, injury_season_id: SEASON, injury_race_days_left: 3 }]]),
+  }));
+  assert.deepEqual(partial.r1.injuredSlots, [0, 1]);
+  assert.equal(partial.r1.restSlots, undefined, "restSlots beholder sin betydning (ugeblokke/rotation)");
+  const whole = buildTeamFatigueForecast(base({
+    conditionByRider: new Map([["r1", { fatigue: 55, form: 50, injured_until: "2026-10-03" }]]),
+  }));
+  assert.deepEqual(whole.r1.injuredSlots, [0, 1, 2, 3, 4], "uden loebsdags-akse: datoen afgoer");
+  const healthy = buildTeamFatigueForecast(base());
+  assert.equal(healthy.r1.injuredSlots, undefined);
+  // En anden saesons slut-loebsdag gaelder ikke; datoen afgoer (som isInjuredOnRaceDay).
+  const otherSeason = buildTeamFatigueForecast(base({
+    conditionByRider: new Map([["r1", { fatigue: 55, form: 50, injured_until: "2026-09-30", injury_end_game_day: 44, injury_season_id: "s3" }]]),
+  }));
+  assert.equal(otherSeason.r1.injuredSlots, undefined);
+});
+
 // #5949: et 8-etapers loeb paa loebsdag 40..47 (etape n paa loebsdag 39+n).
 // Rytteren udgaar paa etape 2 (loebsdag 41 = datoens foerste felt).
 function tourBindings(exits) {
