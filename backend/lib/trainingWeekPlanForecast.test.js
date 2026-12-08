@@ -192,10 +192,10 @@ test("farvebaand foelger de eksisterende graenser (formzonens top, skadegraensen
   assert.equal(forecastBand(null), null);
 });
 
-test("forecastSlotActivity: kvittering > registreret belastning > planlagt etape > skade > plan", () => {
+test("forecastSlotActivity: kvittering > registreret belastning > skade > planlagt etape > plan", () => {
   assert.deepEqual(forecastSlotActivity({ riderId: "r1", receipt: { report: { intensity: "hard" } }, planIntensity: "easy" }), { intensity: "hard", raceLoad: 0 });
   assert.deepEqual(forecastSlotActivity({ riderId: "r1", recordedLoad: 9, injured: true, planIntensity: "easy" }), { intensity: "race", raceLoad: 9 });
-  assert.equal(forecastSlotActivity({ riderId: "r1", plannedStageProfile: "flat", injured: true, planIntensity: "easy" }).intensity, "race");
+  assert.equal(forecastSlotActivity({ riderId: "r1", plannedStageProfile: "flat", injured: true, planIntensity: "easy" }).intensity, "rest");
   assert.equal(forecastSlotActivity({ riderId: "r1", injured: true, planIntensity: "hard" }).intensity, "rest");
   assert.equal(forecastSlotActivity({ riderId: "r1", planIntensity: "normal" }).intensity, "normal");
 });
@@ -214,4 +214,31 @@ test("#9248: stage links follow the game's slot and actual race evidence takes p
   assert.deepEqual(forecastRaceStages({ dateGameDays: DAYS, recordedLoads: [actual] }), {
     senior: { 2: { raceId: "tour", stageNumber: 3 } },
   });
+});
+
+test("#9339: current injury covers only unrecorded slots, and recorded injury stays after recovery", () => {
+  const injury = { injury_end_game_day: 44, injury_season_id: SEASON, injured_until: TICK_DATE };
+  const receipts = [
+    { rider_id: "r1", game_day: 41, report: { injured: false, intensity: "normal" } },
+    { rider_id: "r1", game_day: 42, report: { injured: true, intensity: "rest" } },
+  ];
+  const forecast = (condition) => buildTeamFatigueForecast(base({
+    includeGameDayStrip: true,
+    conditionByRider: new Map([["r1", { fatigue: 55, form: 50, ...condition }]]),
+    receipts,
+    recordedLoads: [{ rider_id: "r1", game_day: 43, load: 8, duplicate_of_race_id: null }],
+  })).r1;
+  assert.deepEqual(forecast(injury).injuredSlots, [1, 3]);
+  assert.deepEqual(forecast(null).injuredSlots, [1]);
+
+  const result = buildTeamFatigueForecast(base({
+    includeGameDayStrip: true,
+    conditionByRider: new Map([["r1", { fatigue: 55, form: 50, injury_season_id: SEASON, injury_end_game_day: 41 }]]),
+    plannedStages: [{ rider_id: "r1", game_day: 41, profile_type: "flat" }],
+    dateOverrideByRider: new Map([["r1", { session: "rest" }]]),
+  }));
+  assert.deepEqual(result.r1.raceSlots, []);
+  assert.deepEqual(result.r1.injuredSlots, [0]);
+  assert.equal(result.r1.dateOverride.outcome, "injured");
+  assert.equal(result.r1.dateOverride.some, true);
 });

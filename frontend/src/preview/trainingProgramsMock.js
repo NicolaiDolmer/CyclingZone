@@ -274,17 +274,19 @@ function previewForecast(seedTraining) {
     // #9157: en rytter i dagens loeb (racingToday) koerer loebet paa et af felterne, som i prod.
     const raceStages = stripDemo === "before" || stripDemo === "1"
       ? id === "rider-r5-8" ? { 0: { raceId: "race-up-1", stageNumber: 1 } }
-        : id === "rider-r5-2" ? { 2: { raceId: "race-live-1", stageNumber: 3 } } : {}
+        : id === "rider-r5-2" ? { 2: { raceId: "race-live-1", stageNumber: 3 } }
+          : id === "rider-1" && previewDayOverrideEnabled() ? { 0: { raceId: "race-up-1", stageNumber: 1 } } : {}
       : null;
     const raceSlots = raceStages ? Object.keys(raceStages).map(Number)
       : index === 0 || seedTraining.racingToday?.[id] ? [2] : [];
+    const injuredSlots = stripDemo === "1" && id === "rider-r5-7" ? [0, 1] : [];
     let fatigue = Number(seedTraining.condition[id]?.fatigue ?? 40);
     for (let slot = 0; slot < SLOTS; slot += 1) {
-      const session = raceSlots.includes(slot) ? "race" : (entry.slots?.[slot] ?? entry.session);
+      const session = injuredSlots.includes(slot) ? "rest" : raceSlots.includes(slot) ? "race" : (entry.slots?.[slot] ?? entry.session);
       fatigue += PREVIEW_LOAD[session === "race" ? "race" : INTENSITY[session]] ?? 0;
     }
     fatigue = Math.max(0, Math.min(100, Math.round(fatigue)));
-    riders[id] = { fatigue, band: fatigue >= 70 ? "risk" : fatigue > 60 ? "warn" : "ok", raceSlots, ...(raceStages && { raceStages }) };
+    riders[id] = { fatigue, band: fatigue >= 70 ? "risk" : fatigue > 60 ? "warn" : "ok", raceSlots, ...(raceStages && { raceStages }), ...(injuredSlots.length && { injuredSlots }) };
   });
   // #8819 fund 1: dagens valg med udfald paa preview (fiktion), saa linjerne over I dag kan ses.
   if (previewDayOverrideEnabled() && ids.length >= 2) {

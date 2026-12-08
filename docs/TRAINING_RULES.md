@@ -311,6 +311,8 @@ Når en afviklet etapes gemte startfelt findes, ændrer et holdskifte på startl
 
 Afbryder værnet en træningsskrivning, står holdets arbejde klar til genforsøg. Ejerens driftsalarm samles pr. dato og registrerer samme hold og felt én gang. Almindelig låseventetid giver genforsøg uden ejerping (#9031).
 
+Strimlen på I dag viser en gemt kvittering på dens egen løbsdag. For et åbent felt viser strimlen Skadet, når motorens skaderegel dækker det. Feltet kan ikke redigeres og tæller ikke som træning. Et allerede registreret løb står stadig på sin løbsdag. [Ejerens valg A (#9339)](https://github.com/NicolaiDolmer/CyclingZone/issues/9339#issuecomment-7525736363).
+
 **Ops-runbook (#9031).** Find `team_id`, `tick_date` og `game_day` i alarmens Sentry-bevis. Sammenhold træningskvitteringer, startfelt og løbsbelastning for det felt. Bevar de gemte kvitteringer. Bekræft, at det normale genforsøg på datoen lykkes efter rettet kildebevis. Eskalér en vedvarende konflikt til dirigenten og ejeren. En manuel frigivelse kræver ejerens godkendelse.
 
 For datoer registreret efter migrationen stopper et straks-tryk foran første uafgjorte etapefelt. En tidlig etapeafregning venter på de foregående kvitteringer. Aftenafregningen gennemløber felterne i rækkefølge. Belastningen bogføres på selve etapefeltet, så efterfølgende pas kan regnes med etapens belastning.

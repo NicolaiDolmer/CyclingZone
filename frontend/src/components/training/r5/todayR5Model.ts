@@ -9,6 +9,7 @@
 // kommer fra i18n i komponenten; modellen returnerer kun noegler og tal.
 
 import { pruneSelection } from "../trainingOverview.ts";
+import { DAY_TYPES_WITHOUT_SESSION, dayTypeForProgram, sessionForProgram } from "../../../lib/trainingDayTypes.js";
 
 // --- Indsatsen: fire knapper (ejer 17/11 punkt 5) ---------------------------
 
@@ -46,7 +47,7 @@ const EFFORT_RANK: Readonly<Record<Effort, number>> = Object.freeze({ rest: 0, e
 export function dayEffort(fields: readonly Field[], efforts?: readonly (Effort | null)[]): Effort | null {
   let best: Effort | null = null;
   fields.forEach((f, i) => {
-    if (f === STAGE || f === PENDING) return;
+    if (f === STAGE || f === PENDING || f === INJURED) return;
     const e = efforts ? efforts[i] ?? null : effortOf(f);
     if (e && (best === null || EFFORT_RANK[e] > EFFORT_RANK[best])) best = e;
   });
@@ -159,7 +160,7 @@ export function fieldEfforts(
   levelFor: (slot: number, session: string) => Effort | null,
 ): (Effort | null)[] {
   return fields.map((f, slot) => {
-    if (f === STAGE || f === PENDING || f === null) return null;
+    if (f === STAGE || f === PENDING || f === INJURED || f === null) return null;
     if (isRestSession(f)) return "rest";
     return levelFor(slot, f) ?? effortOf(f);
   });
@@ -275,7 +276,7 @@ export type YourDay = { session: string; count: number; free: number };
 
 export function yourDay(fields: readonly Field[], daySession: string | null | undefined): YourDay | null {
   if (!daySession) return null;
-  const free = fields.filter((f) => f !== STAGE && f !== PENDING).length;
+  const free = fields.filter((f) => f !== STAGE && f !== PENDING && f !== INJURED).length;
   const count = fields.filter((f) => f === daySession).length;
   return count > 0 ? { session: daySession, count, free } : null;
 }
@@ -284,6 +285,7 @@ export function yourDay(fields: readonly Field[], daySession: string | null | un
 
 export const STAGE = "stage" as const;
 export const PENDING = "unknown_pending" as const;
+export const INJURED = "injured" as const;
 export type Field = string | null | typeof STAGE;
 export const SLOTS = 5;
 
@@ -294,14 +296,16 @@ export const SLOTS = 5;
 export function dayFields({
   programSlot,
   planSession,
-  raceSlots, pendingSlots = [],
+  raceSlots, pendingSlots = [], injuredSlots = [],
 }: {
   programSlot: (slot: number) => string | null;
   planSession: string | null;
   raceSlots: ReadonlySet<number>;
   pendingSlots?: readonly number[];
+  injuredSlots?: readonly number[];
 }): Field[] {
   return Array.from({ length: SLOTS }, (_, slot) => {
+    if (injuredSlots.includes(slot)) return INJURED;
     if (raceSlots.has(slot)) return STAGE;
     if (pendingSlots.includes(slot)) return PENDING;
     return programSlot(slot) ?? planSession ?? null;
@@ -316,7 +320,7 @@ export function dayFields({
  * er koert i dag (`ranSlots`, kvittering efter etapen #7982) kan ikke aendres laengere.
  */
 export function trainsBesideRace(fields: readonly Field[], ranSlots: ReadonlySet<number> = new Set()): boolean {
-  return fields.some((f, slot) => f !== STAGE && f !== PENDING && !ranSlots.has(slot));
+  return fields.some((f, slot) => f !== STAGE && f !== PENDING && f !== INJURED && !ranSlots.has(slot));
 }
 
 /**
@@ -328,7 +332,7 @@ export function trainsBesideRace(fields: readonly Field[], ranSlots: ReadonlySet
  * der er i loeb, er kilderne uenige, og laasen bevares ogsaa (P3-1).
  */
 export function canSetTrainingToday(row: Pick<R5Row, "racing" | "fields" | "raceFieldsKnown" | "ranSlots">): boolean {
-  if (!row.racing) return true;
+  if (!row.racing) return !row.fields.every((field) => field === INJURED);
   const showsRace = row.fields.some((f) => f === STAGE || f === PENDING);
   return row.raceFieldsKnown === true && showsRace && trainsBesideRace(row.fields, row.ranSlots);
 }
@@ -341,9 +345,17 @@ export type SettledActivity = {
   focus?: string | null;
   intensity?: string | null;
   race_day?: boolean | null;
+  injured?: boolean | null;
   game_day?: number | null;
 };
 export type SettledRow = SettledActivity & { activities?: readonly SettledActivity[] | null };
+
+export function settledSession(activity: SettledActivity): string | null {
+  if (activity.injured === true && activity.intensity === "rest") return INJURED;
+  if (!activity.focus && !activity.intensity) return null;
+  const day = dayTypeForProgram(activity) as string;
+  return (DAY_TYPES_WITHOUT_SESSION as readonly string[]).includes(day) ? day : sessionForProgram(activity) as string | null;
+}
 
 // Kvitteringens aktiviteter i loebsdags-orden (felt 1 er den foerste).
 function settledActivities(receipt: SettledRow): SettledActivity[] {
@@ -417,7 +429,7 @@ export function settledDayFields(
     const a = bySlot[slot];
     if (!a) return f;
     if (a.intensity === PENDING) return planned[slot] === STAGE ? STAGE : PENDING;
-    return a.race_day === true ? STAGE : sessionOf(a);
+    return a.race_day === true || a.intensity === "race" ? STAGE : sessionOf(a);
   });
 }
 
@@ -432,7 +444,7 @@ const LOAD_BANDS: readonly number[] = [2, 5, 8, 11];
 
 /** Dagens belastning, eller null naar rytteren ingen dag har (aldrig et opdigtet ord). */
 export function dayLoad(fields: readonly Field[], efforts?: readonly (Effort | null)[]): DayLoad | null {
-  if (fields.every((f) => f === null || f === PENDING)) return null;
+  if (fields.every((f) => f === null || f === PENDING || f === INJURED)) return null;
   let sum = 0;
   fields.forEach((f, i) => { sum += f === STAGE ? EFFORT_RANK.hard : EFFORT_RANK[(efforts ? efforts[i] : null) ?? effortOf(f) ?? "rest"]; });
   const band = LOAD_BANDS.findIndex((max) => sum <= max);

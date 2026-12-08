@@ -235,3 +235,39 @@ test("#9248 PG17: a stale sweep rolls back its whole slot, alerts once and resum
   for (const day of gameDays) assert.equal((await run(day)).alreadyRan, true);
   assert.deepEqual(await state(), settled);
 });
+
+test("#9339 A2 PG17: a completed stage keeps its receipt and the next two game days consume the injury", { skip: !port }, async (t) => {
+  const db = await setupTrainingRaceSlotPg17(t, port);
+  const supabase = transport(db);
+  await seed(db, supabase);
+
+  const run = (gameDay, override = {}) => runTeamTrainingDay({
+    supabase, teamId: team.id, seasonId: season.id, seasonNumber: season.number,
+    now: at, tickDateOverride: tickDate, gameDay, dateGameDays: gameDays,
+    executedBy: "assistant", eligibleRiderIds: available, ...override,
+  });
+  const result = () => db.query(
+    "SELECT game_day, report->>'intensity' AS intensity, report->'injured' AS injured FROM training_rider_ticks WHERE rider_id=$1 ORDER BY game_day",
+    [rider],
+  );
+
+  await run(41);
+  await run(42);
+  await recordStage(db);
+  await run(43);
+  const original = (await result()).rows;
+  assert.equal(original[2].intensity, "race");
+
+  // A crash on field 43 leaves two race days, both after the recorded stage.
+  await db.query(
+    "UPDATE rider_condition SET injured_until=$1, injury_end_game_day=45, injury_season_id=$2, injury_race_days_left=2, updated_at=$4 WHERE rider_id=$3",
+    [tickDate, season.id, rider, at.toISOString()],
+  );
+  await run(44);
+  await run(45);
+  assert.deepEqual((await result()).rows, [
+    ...original,
+    { game_day: 44, intensity: "rest", injured: true },
+    { game_day: 45, intensity: "rest", injured: true },
+  ]);
+});

@@ -9,6 +9,7 @@ export type ForecastRaceStages = Partial<Record<number, ForecastRaceStage>>;
 
 export type ForecastEntry = {
   raceStages?: ForecastRaceStages;
+  injuredSlots?: number[];
   fatigue: number | null; band: ForecastBand | null; raceSlots?: number[]; pendingSlots?: number[];
   pendingNonStarterSessions?: Partial<Record<number, string>>;
   rotationSlots?: RotationPreviewSlot[];

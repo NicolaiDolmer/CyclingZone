@@ -72,7 +72,7 @@ export function forecastBand(fatigue) {
 // Returnerer { intensity, raceLoad } for ET af datoens fem felter.
 export function forecastSlotActivity({
   riderId, receipt = null, recordedLoad = null, plannedStageProfile = null,
-  injured = false, planIntensity, conditionModelV2 = false, overdue = false,
+  injured = false, rodeExitStage = false, planIntensity, conditionModelV2 = false, overdue = false,
 }) {
   if (receipt) {
     // Samme valg som motorens priorDateReports-linje.
@@ -81,6 +81,7 @@ export function forecastSlotActivity({
   }
   if (recordedLoad != null) return { intensity: "race", raceLoad: Number(recordedLoad) };
   if (overdue) return { intensity: "unknown_pending", raceLoad: 0 };
+  if (injured && !rodeExitStage) return { intensity: "rest", raceLoad: 0 };
   if (plannedStageProfile) {
     // #6984: under v2 samme belastningsfunktion som loebet fryser; laengde og saesonens
     // loebsdage kendes ikke her, saa tallet er et "ca."-estimat (som indsatsen i dag).
@@ -88,7 +89,6 @@ export function forecastSlotActivity({
       conditionModelV2 ? { distanceKm: null, seasonRaceDaysByRider: new Map() } : null);
     return { intensity: "race", raceLoad: Number(estimate?.load ?? 0) };
   }
-  if (injured) return { intensity: "rest", raceLoad: 0 };
   // #9204: et felt uden etape traener efter planen, ogsaa naar rytteren er bundet til et etapeloeb.
   return { intensity: planIntensity, raceLoad: 0 };
 }
@@ -131,6 +131,7 @@ export function buildTeamFatigueForecast({
   fatigueRules = null, stageYesterdayRiderIds = new Set(),
   fatigueNow = false, // #7801: reglen paa traetheden lige nu, samme tal som motoren (I5)
   ranSlots = false, // #7982: kun med training_settle_race_session on; slukket = feltet findes ikke
+  includeGameDayStrip = false,
   effortLevels = false, // #7947: samme kontakt som motoren
   // #8549: Week blocks som motoren (I5). Off = kildefeltet er feltet (dagens prognose).
   weekPriority = false, teamWeekRow = null, riderWeekRowByRider = new Map(), overdueByRider = new Map(),
@@ -214,6 +215,7 @@ export function buildTeamFatigueForecast({
         recordedLoad: recorded ? recorded.load : null,
         plannedStageProfile: plannedStage ? (plannedStage.profile_type ?? "rolling") : null,
         injured,
+        rodeExitStage: plannedStage?.rodeExitStage === true,
         planIntensity,
         conditionModelV2,
         overdue: overdue?.has(day),
@@ -264,7 +266,11 @@ export function buildTeamFatigueForecast({
           activity.recovery = true;
         }
       }
-      return { ...activity, selectedRace: !!plannedStage };
+      return {
+        ...activity,
+        selectedRace: !!plannedStage,
+        injured: activity.intensity === "rest" && (receipt ? receipt.report?.injured === true : injured),
+      };
     });
     const fatigue = forecastRiderFatigue({ riderId: rider.id, dateStr: tickDate, opening, slots, recoveryAbility, recoveryConfig, conditionModelV2, medicalBonus, raceDateTrainingDay });
     if (fatigue == null && !placement && !rotation && !dateOverride) continue;
@@ -275,6 +281,10 @@ export function buildTeamFatigueForecast({
       slot.intensity === "race" || (placement?.fieldSource[index] === null && !slot.weekRest) ? [index] : []
     ));
     out[rider.id] = { fatigue, band: forecastBand(fatigue), raceSlots };
+    if (includeGameDayStrip) {
+      const injuredSlots = slots.flatMap((slot, index) => slot.injured ? [index] : []);
+      if (injuredSlots.length) out[rider.id].injuredSlots = injuredSlots;
+    }
     if (dateOverride) {
       // #8592 + #8819 fund 1: valget og det, der skete med det i dag (I dag viser linjen).
       const summary = summarizeOverrideOutcomes(overrideOutcomes);
@@ -325,6 +335,7 @@ export function forecastBindingsFromEntryDays({ entryDays = [], schedule = [], p
     plannedStages.push({
       rider_id: entry.rider_id, game_day: Number(entry.game_day), profile_type: profile?.profile_type ?? null,
       race_id: stage.race_id, stage_number: stage.stage_number,
+      ...(exits.get(`${entry.rider_id}:${entry.race_id}`) === Number(entry.game_day) ? { rodeExitStage: true } : {}),
     });
   }
   return { plannedStages };
@@ -602,6 +613,7 @@ export async function loadTeamFatigueForecast({
     raceDayEngineOn,
     catalogV3,
     ranSlots: settleRaceSession,
+    includeGameDayStrip,
     effortLevels,
     weekPriority,
     overdueByRider,

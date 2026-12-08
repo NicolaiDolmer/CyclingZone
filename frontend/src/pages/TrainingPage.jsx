@@ -97,6 +97,7 @@ import { DISPLAY_RECIPES } from "../lib/generated/displayRecipes.js";
 // #5685/#5630 (retning A, ejer 1/10): eet-tryks dagvalg i telefonens raekke.
 import TodayRowsMobile from "../components/training/TodayRowMobile.tsx";
 import TodayGameDayStrip from "../components/training/TodayGameDayStrip.tsx";
+import { INJURED, STAGE, settledDayFields, settledSession } from "../components/training/r5/todayR5Model.ts";
 import { pressedChoice, pressedChoiceFromSession, rowLocked, rowForecast, hasOwnProgram } from "../components/training/todayRowModel.ts";
 import ResetToTeamProgram from "../components/training/ResetToTeamProgram.tsx";
 import XpReportSwitch from "../components/training/reportXp/XpReportSwitch.tsx"; // #7627
@@ -1325,10 +1326,12 @@ export default function TrainingPage() {
     const plan = planFor(riderId);
     const dayType = plan?.focus ? dayTypeForProgram(plan) : null;
     const planSession = dayType && DAY_TYPES_WITHOUT_SESSION.includes(dayType) ? dayType : sessionForProgram(plan);
-    const fields = gameDays.map((_, slot) => entry?.raceSlots?.includes(slot) ? t("mobile.raceShort")
+    const planned = gameDays.map((_, slot) => entry?.injuredSlots?.includes(slot) ? INJURED
+      : (entry?.raceSlots?.includes(slot) ?? !!entry?.raceStages?.[slot]) ? STAGE
       : entry?.dateOverride?.session
         ?? programSessionToday(riderWeekPlans[riderId], WEEKDAY_KEYS, todayWeekday, slot + 1)
         ?? planSession ?? null);
+    const fields = settledDayFields(planned, todayRowByRider[riderId], settledSession, gameDays);
     return <TodayGameDayStrip riderName={`${rider.firstname ?? ""} ${rider.lastname ?? ""}`.trim()}
       fields={fields} gameDays={gameDays} raceStages={entry?.raceStages} />;
   };
