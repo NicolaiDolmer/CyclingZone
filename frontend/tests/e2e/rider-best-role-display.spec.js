@@ -56,7 +56,7 @@ const RIDERS = [
 ];
 
 async function mockRiders(page) {
-  await page.route("**/rest/v1/riders*", route => {
+  await page.route("**/rest/v1/rider_database_riders*", route => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
     const search = decodeURIComponent(new URL(request.url()).search);
