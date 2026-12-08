@@ -116,5 +116,99 @@
     "chartLabel": "Estimación {value}",
     "chartCaption": "Valoración registrada y después la curva hacia la estimación",
     "chartLegend": "Curva hacia la estimación"
+  },
+  "tabs": {
+    "label": "Vistas de ojeo",
+    "jobs": "Tareas",
+    "reports": "Informes ({count})"
+  },
+  "reports": {
+    "title": "Todos los informes de ojeo",
+    "emptyTitle": "Envía a tu ojeador a una misión",
+    "emptyBody": "Todos los corredores sobre los que informan tus ojeadores aparecen aquí, tanto de misiones como de informes de corredores individuales.",
+    "headers": {
+      "rider": "Corredor",
+      "type": "Tipo",
+      "age": "Edad",
+      "team": "Equipo",
+      "potential": "Potencial",
+      "scouted": "Ojeado",
+      "source": "Origen",
+      "date": "Fecha"
+    },
+    "levelOf": "{level} de {max}",
+    "sourceMission": "Misión: {criteria}",
+    "sourceSingle": "Corredor individual",
+    "filterSource": "Origen",
+    "filterPool": "Corredores",
+    "source": {
+      "all": "Todos los orígenes",
+      "mission": "Misiones",
+      "single": "Corredores individuales"
+    },
+    "pool": {
+      "all": "Agentes libres y otros equipos",
+      "free_agent": "Agentes libres",
+      "team": "Otros equipos",
+      "own": "Tu equipo"
+    },
+    "count": "{count, plural, one {# corredor} other {# corredores}}",
+    "note": "Se omiten los corredores retirados o que no se pueden ver ahora.",
+    "emptyAction": "Iniciar una misión",
+    "search": "Buscar ciclista",
+    "emptyMissionsTitle": "Misiones sin ciclistas que mostrar",
+    "ageValue": "Edad {age}"
+  },
+  "v2": {
+    "startMission": "Iniciar misión",
+    "summary": "{scouts, plural, one {1 ojeador} other {# ojeadores}} · {running, plural, one {1 tarea en curso} other {# tareas en curso}}",
+    "summaryQueue": "{queued} en cola ({queued} de {max})",
+    "hire": "Contratar un ojeador",
+    "jobs": {
+      "title": "Tareas",
+      "headers": {
+        "job": "Tarea",
+        "kind": "Tipo",
+        "scout": "Ojeador",
+        "status": "Estado",
+        "cost": "Coste",
+        "action": "Acción"
+      },
+      "kindMission": "Misión",
+      "kindTarget": "Un solo ciclista",
+      "nextFreeScout": "Próximo ojeador libre",
+      "waitingFunds": "Esperando dinero",
+      "startsAround": "Empieza hacia las {time} hoy",
+      "startsWhenFree": "Empieza cuando haya un ojeador libre",
+      "reportToday": "Informe hoy {time}",
+      "reportTomorrow": "Informe mañana {time}",
+      "reportOn": "Informe {date} {time}",
+      "reportIn": "Informe en {minutes, plural, one {1 min} other {# min}}",
+      "reportDue": "Informe listo",
+      "cancel": "Cancelar",
+      "remove": "Quitar",
+      "cost": "{cost, number} CZ$",
+      "empty": "Aún no hay tareas. Inicia una misión para enviar a un ojeador.",
+      "note": "Cuando un ojeador queda libre, toma la siguiente tarea que puedes pagar. Los gastos de viaje se pagan al empezar una tarea. Hasta {max} tareas en la cola.",
+      "shortIn": "{minutes, plural, one {1 min} other {# min}}",
+      "shortToday": "Hoy {time}",
+      "shortTomorrow": "Mañana {time}",
+      "shortQueued": "En espera",
+      "inQueue": "en cola"
+    },
+    "sheet": {
+      "title": "Iniciar una misión",
+      "busyQueue": "Todos los ojeadores están ocupados. La tarea empieza cuando uno quede libre, hacia las {time}. {cost, number} CZ$ al empezar.",
+      "busyQueueNoTime": "Todos los ojeadores están ocupados. La tarea empieza cuando uno quede libre. {cost, number} CZ$ al empezar.",
+      "busyNoQueue": "Todos los ojeadores están ocupados. Podrás iniciar una misión cuando uno quede libre.",
+      "queueFull": "La cola está llena ({max} de {max}). Quita una tarea o espera a que empiece una.",
+      "free": "Hay un ojeador libre. La misión empieza ahora y cuesta {cost, number} CZ$.",
+      "addToQueue": "Añadir a la cola",
+      "start": "Iniciar misión",
+      "notNow": "Ahora no",
+      "close": "Cerrar",
+      "timing": "El informe llega unas {hours} horas después de que empiece la misión. Sin reembolso si se cancela."
+    },
+    "subtitle": "Las tareas de tus ojeadores y todos los informes que han hecho."
   }
 }

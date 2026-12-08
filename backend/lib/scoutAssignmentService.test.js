@@ -360,7 +360,7 @@ test("getScoutState: fired scouting-staff does NOT count as hired", async () => 
   assert.deepEqual(result.scout, DEFAULT_SCOUT);
 });
 
-test("getScoutState: returns active + completed (capped 20) assignments", async () => {
+test("getScoutState: returns active + completed missions (#9119: kun missioner)", async () => {
   const assignments = [
     { id: "a1", team_id: "team-1", status: "active", kind: "target" },
     { id: "a2", team_id: "team-1", status: "completed", kind: "target", completed_at: "2026-07-01T00:00:00Z" },
@@ -371,7 +371,25 @@ test("getScoutState: returns active + completed (capped 20) assignments", async 
   const result = await getScoutState("team-1", supabase);
   assert.equal(result.active.length, 1);
   assert.equal(result.active[0].id, "a1");
-  assert.deepEqual(result.completed.map((r) => r.id), ["a3", "a2"]); // nyeste først
+  // #9119: completed er kun missioner; enkelt-rapporter ligger i teamHistory.
+  assert.deepEqual(result.completed.map((r) => r.id), ["a3"]);
+});
+
+// #9119/#9160 (ejer 6/12): "Den skal gemme flere end 6 talentspejder missioner".
+// Missioner deler ikke længere loft med enkelt-rytter-undersøgelser.
+test("getScoutState: mange enkelt-rapporter skubber ikke missioner ud (#9119)", async () => {
+  const oldMissions = Array.from({ length: 8 }, (_, i) => ({
+    id: `m${i}`, team_id: "team-1", status: "completed", kind: "mission",
+    completed_at: `2026-01-0${i + 1}T00:00:00Z`, result: { shortlist: [] },
+  }));
+  const laterTargets = Array.from({ length: 25 }, (_, i) => ({
+    id: `t${i}`, team_id: "team-1", status: "completed", kind: "target", target_level: 1,
+    completed_at: `2026-02-${String(i + 1).padStart(2, "0")}T00:00:00Z`,
+  }));
+  const supabase = createScoutSupabase({ team: { id: "team-1", balance: 100_000 }, assignments: [...oldMissions, ...laterTargets] });
+  const result = await getScoutState("team-1", supabase);
+  assert.equal(result.completed.length, 8);
+  assert.ok(result.completed.every((r) => r.kind === "mission"));
 });
 
 // #2721 — det REELLE gap efter #3369: `teamHistory` skal IKKE forsvinde bare
@@ -379,7 +397,7 @@ test("getScoutState: returns active + completed (capped 20) assignments", async 
 // præcis symptomet issuet blev genåbnet for (audit 2026-08-15): en target-
 // undersøgelse fra før 20 senere mission-fund er stadig synlig i teamHistory,
 // selvom den er røget ud af `completed`.
-test("getScoutState: teamHistory er afkoblet fra completed's blandede 20-cap (#2721)", async () => {
+test("getScoutState: teamHistory er afkoblet fra completed (#2721)", async () => {
   const oldTarget = {
     id: "t-old", team_id: "team-1", status: "completed", kind: "target",
     rider_id: "rider-old", target_level: 1, completed_at: "2026-01-01T00:00:00Z",
@@ -396,7 +414,7 @@ test("getScoutState: teamHistory er afkoblet fra completed's blandede 20-cap (#2
     riders,
   });
   const result = await getScoutState("team-1", supabase);
-  // completed er stadig 20-cap og har skubbet den gamle target-undersøgelse ud.
+  // completed er kun missioner (#9119), så target-undersøgelsen står aldrig dér.
   assert.equal(result.completed.length, 20);
   assert.ok(!result.completed.some((r) => r.id === "t-old"));
   // ...men teamHistory (egen target-only forespørgsel) har den stadig.
@@ -514,7 +532,7 @@ test("getScoutState: rytter der har fået et hold siden rapporten blev genereret
   const result = await getScoutState("team-1", supabase);
   const mission = result.completed.find((a) => a.id === "m1");
   assert.deepEqual(mission.result.shortlist, ["rider-signed"]); // IKKE skjult — bare ikke længere fri agent
-  assert.deepEqual(mission.riderStatus, { "rider-signed": { status: "team", teamName: "FC Nordkyst" } });
+  assert.deepEqual(mission.riderStatus, { "rider-signed": { status: "team", teamId: "team-42", teamName: "FC Nordkyst" } });
 });
 
 // #2644 del 2: en mission startet med targetPool "other_teams" finder pr.
@@ -534,7 +552,7 @@ test("getScoutState: other_teams-mission viser fundne ryttere med korrekt holdna
   const result = await getScoutState("team-1", supabase);
   const mission = result.completed.find((a) => a.id === "m1");
   assert.deepEqual(mission.result.shortlist, ["rider-rival"]);
-  assert.deepEqual(mission.riderStatus, { "rider-rival": { status: "team", teamName: "Team Rival" } });
+  assert.deepEqual(mission.riderStatus, { "rider-rival": { status: "team", teamId: "team-77", teamName: "Team Rival" } });
 });
 
 test("getScoutState: target-rapport skjuler rider_id hvis rytteren er blevet usøgbar siden opgaven modnede", async () => {
@@ -545,7 +563,8 @@ test("getScoutState: target-rapport skjuler rider_id hvis rytteren er blevet us�
   const riders = [{ id: "rider-hidden", team_id: null, pending_team_id: "team-9", is_academy: false, team: null }];
   const supabase = createScoutSupabase({ team: { id: "team-1", balance: 100_000 }, assignments, riders });
   const result = await getScoutState("team-1", supabase);
-  const target = result.completed.find((a) => a.id === "t1");
+  // #9119: enkelt-rapporter står i teamHistory, ikke i completed.
+  const target = result.teamHistory.find((a) => a.id === "t1");
   assert.equal(target.rider_id, null);
   assert.deepEqual(target.riderStatus, {});
 });

@@ -27,6 +27,10 @@ export function useScoutingCentral() {
   // #3854: hver spejder med eget loft (kun når serveren har kapacitet pr. spejder tændt).
   const [scouts, setScouts] = useState(/** @type {Array<{ id?: string, name?: string, overall?: number, isDefault?: boolean, capacity?: number, activeCount?: number }> | null} */ (null));
   const [perStaff, setPerStaff] = useState(false);
+  // #9160: køen (kun når serveren har kontakten scout_queue_9160 tændt).
+  const [queue, setQueue] = useState(/** @type {Array<{ id: string, kind: string, rider_id?: string | null, mission_criteria?: unknown, position: number, waiting_reason?: string | null }>} */ ([]));
+  const [queueMax, setQueueMax] = useState(5);
+  const [queueEnabled, setQueueEnabled] = useState(false);
   const [jobConfig, setJobConfig] = useState(null); // { targetEtaMinutes, targetCostPerLevel, missionDays, missionCost } | null (før første fetch)
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -77,6 +81,10 @@ export function useScoutingCentral() {
       setScouts(Array.isArray(perStaffData.scouts) ? perStaffData.scouts : null);
       setPerStaff(perStaffData.perStaff === true);
       setJobConfig(data.jobConfig ?? null);
+      const queueData = /** @type {{ queue?: unknown, queueMax?: unknown, queueEnabled?: unknown }} */ (res.data ?? {});
+      setQueue(Array.isArray(queueData.queue) ? /** @type {any} */ (queueData.queue) : []);
+      setQueueMax(typeof queueData.queueMax === "number" ? queueData.queueMax : 5);
+      setQueueEnabled(queueData.queueEnabled === true);
       setError(null);
     } catch {
       /* netværk — behold tidligere state */
@@ -110,13 +118,14 @@ export function useScoutingCentral() {
     }
   }, [refresh]);
 
-  const startMission = useCallback(async (criteria) => {
+  // #9160: { queue: true } lægger missionen i kø, hvis alle spejdere er optaget.
+  const startMission = useCallback(async (criteria, { queue: toQueue = false } = {}) => {
     const headers = await authHeaders();
     if (!headers) return { ok: false, error: "auth" };
     setBusy(true);
     try {
       const res = await apiFetch(`${API}/api/scouting/assignments`, {
-        method: "POST", headers, body: JSON.stringify({ kind: "mission", criteria }),
+        method: "POST", headers, body: JSON.stringify(toQueue ? { kind: "mission", criteria, queue: true } : { kind: "mission", criteria }),
       });
       if (res.networkError) return { ok: false, error: "network" };
       const data = res.data || {};
@@ -149,8 +158,21 @@ export function useScoutingCentral() {
     }
   }, [refresh]);
 
+  // #9160: fjern en opgave fra køen (gratis; intet er betalt endnu).
+  const removeQueued = useCallback(async (queueId) => {
+    const headers = await authHeaders();
+    if (!headers) return { ok: false, error: "auth" };
+    const res = await apiFetch(`${API}/api/scouting/queue/${queueId}/remove`, { method: "POST", headers });
+    if (res.networkError) return { ok: false, error: "network" };
+    const data = /** @type {{ ok?: boolean, error?: string }} */ (res.data || {});
+    if (!res.ok || data.ok === false) return { ok: false, error: data.error || "failed" };
+    await refresh();
+    return { ok: true };
+  }, [refresh]);
+
   return {
     enabled, scout, scouts, perStaff, active, completed, teamHistory, capacity, jobConfig, loading, error, busy,
-    refresh, startTarget, startMission, cancelAssignment,
+    queue, queueMax, queueEnabled,
+    refresh, startTarget, startMission, cancelAssignment, removeQueued,
   };
 }

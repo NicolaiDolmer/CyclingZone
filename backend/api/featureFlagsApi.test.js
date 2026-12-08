@@ -162,6 +162,7 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     spoiler_shield_7859: false,
     talent_marks_7879: false,
     rider_hover_card: false,
+    scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
     day_words_7725: false,
@@ -255,6 +256,7 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     spoiler_shield_7859: false,
     talent_marks_7879: false,
     rider_hover_card: false,
+    scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
     day_words_7725: false,
@@ -356,6 +358,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     spoiler_shield_7859: false,
     talent_marks_7879: false,
     rider_hover_card: false,
+    scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
     day_words_7725: false,
@@ -418,6 +421,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     spoiler_shield_7859: false,
     talent_marks_7879: false,
     rider_hover_card: false,
+    scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
     day_words_7725: false,

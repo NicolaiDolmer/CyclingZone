@@ -27,7 +27,10 @@
 // to-lags-mønster som offered-intake — udelukkes både ved generering OG servering.
 
 // Rent predikat — testbart uden I/O.
-export function isRiderHiddenFromReport({ teamId, pendingTeamId, isAcademy, hasOpenIntakeOffer, ownerIsAi }) {
+export function isRiderHiddenFromReport({ teamId, pendingTeamId, isAcademy, hasOpenIntakeOffer, ownerIsAi, isRetired = false }) {
+  // #9119 (ejer 6/12): "Hvis ryttere ikke længere er tilgængelige, så skal de
+  // fjernes fra talentspejder oversigterne". En pensioneret rytter kan ikke købes.
+  if (isRetired === true) return true;
   if (pendingTeamId != null) return true;
   if (ownerIsAi === true) return true; // #2581: AI-ejede ryttere er skjulte for spillere i RidersPage
   // Spejler offered_intake_rider_ids(): åbent tilbud + endnu ikke hentet af noget hold.
@@ -37,8 +40,9 @@ export function isRiderHiddenFromReport({ teamId, pendingTeamId, isAcademy, hasO
 
 // Statuslabel til visning (#2644 beslutning 4) — { status: 'free_agent' } eller
 // { status: 'team', teamName }.
+// #9265: teamId med, så holdnavnet kan blive et link.
 export function riderReportStatus({ teamId, teamName }) {
-  return teamId ? { status: "team", teamName: teamName ?? null } : { status: "free_agent" };
+  return teamId ? { status: "team", teamId, teamName: teamName ?? null } : { status: "free_agent" };
 }
 
 // Samler alle rider-id'er der reelt optræder i completed-assignments (mission-
@@ -59,7 +63,7 @@ export async function hydrateCompletedVisibility(supabaseClient, completed) {
 
   const ids = [...riderIds];
   const [{ data: riders, error: riderErr }, { data: offered, error: intakeErr }] = await Promise.all([
-    supabaseClient.from("riders").select("id, team_id, pending_team_id, is_academy, owner_is_ai, team:team_id(name)").in("id", ids),
+    supabaseClient.from("riders").select("id, team_id, pending_team_id, is_academy, owner_is_ai, is_retired, team:team_id(name)").in("id", ids),
     supabaseClient.from("academy_intake").select("rider_id").eq("status", "offered").in("rider_id", ids),
   ]);
   if (riderErr) throw new Error(`hydrateCompletedVisibility: riders load failed: ${riderErr.message}`);
@@ -79,6 +83,7 @@ export async function hydrateCompletedVisibility(supabaseClient, completed) {
       isAcademy: r.is_academy,
       hasOpenIntakeOffer: offeredIds.has(id),
       ownerIsAi: r.owner_is_ai,
+      isRetired: r.is_retired,
     });
     if (hidden) { hiddenIds.add(id); continue; }
     statusById[id] = riderReportStatus({ teamId: r.team_id, teamName: r.team?.name });

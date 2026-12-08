@@ -1223,6 +1223,17 @@ features:
     verified: 2026-12-05
     note: Kontakt scout_per_staff_3854 on for alle siden 5/12 (ejer-ja; læst i app_config i prod 5/12). Egne ryttere vurderes af holdets stærkeste spejder (#9148).
 
+  - id: scouting-v2
+    area: academy
+    title_en: Scouting with tabs and one reports table
+    title_da: Talentspejder med faner og én rapporttabel
+    state: building
+    flag: scouting_v2_9119
+    decision: taend
+    decide_by: 2026-12-14
+    epic: 9119
+    verified: 2026-12-07
+    note: Bygget bag slukket kontakt scouting_v2_9119 (seedet off). Venter på ejerens godkendelse af wireframe og billeder 7/12.
   - id: scout-queue
     area: academy
     title_en: Scout queue

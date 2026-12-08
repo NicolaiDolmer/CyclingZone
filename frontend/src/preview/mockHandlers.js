@@ -3,6 +3,7 @@
 // referencer (CORS/fulfill bliver i fixtures.js). Datakilden er seedData.js, så
 // begge konsumenter serverer præcis det samme.
 import { previewPlannerBoard } from "./plannerMock.js";
+import { SCOUT_FREE_AGENT_ROWS } from "./scoutingMock.js"; // #9119
 import { isWorkbenchPreview, PLANNING_SEASON_SEED, PLANNING_STAGE_PROFILES, PLANNING_RIDER_ROWS, PLANNING_SEASON_LOAD, planningSelectionSeed, planningBrowseSeed } from "./planningWorkbenchMock.ts"; // #7535, #8419
 import { previewAcademy, previewPotentialEstimateEnabled, previewProjection, previewReport } from "./potentialEstimateMock.ts";
 import { raceHasReportableResults } from "../lib/raceResultVisibility.js";
@@ -233,7 +234,7 @@ export function restRows(table, requestUrl = "") {
       const idIn = decodeURIComponent(url.search).match(/[?&]id=in\.\(([^)]*)\)/);
       if (idIn) {
         const ids = new Set(idIn[1].split(",").map(s => s.trim().replace(/^"|"$/g, "")).filter(Boolean));
-        return [...RIDERS, ...PLANNING_RIDER_ROWS].filter(rider => ids.has(rider.id)); // #7535: planlaegningssidens ryttere
+        return [...RIDERS, ...PLANNING_RIDER_ROWS, ...SCOUT_FREE_AGENT_ROWS].filter(rider => ids.has(rider.id)); // #7535: planlaegningssidens ryttere; #9119: spejderfund
       }
       if (url.search.includes("team_id=eq.team-e2e")) {
         return RIDERS.filter(rider => rider.team_id === TEST_TEAM.id);

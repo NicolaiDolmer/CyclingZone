@@ -2271,9 +2271,9 @@
   "src/pages/ScoutingCentralPage.jsx": {
     "TS18047": 1,
     "TS2322": 1,
-    "TS2339": 8,
+    "TS2339": 6,
     "TS2345": 1,
-    "TS2741": 2
+    "TS2741": 1
   },
   "src/pages/SeasonEndPage.jsx": {
     "TS18047": 1,
