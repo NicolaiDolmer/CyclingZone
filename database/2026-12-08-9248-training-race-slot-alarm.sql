@@ -1,6 +1,7 @@
 -- #9031: rejected training commits roll back. Persist their alert in a separate
 -- transaction, on the same retryable owner-alarm outbox as reconciliation.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
 
 ALTER TABLE public.training_condition_timeout_outbox
   ADD COLUMN IF NOT EXISTS race_slot_conflicts jsonb NOT NULL DEFAULT '{}'::jsonb;
