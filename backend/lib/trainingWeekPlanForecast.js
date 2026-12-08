@@ -530,10 +530,13 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
   const gameDays = new Set(dateGameDays);
   const divisionSchedule = (close.stages ?? []).filter((stage) =>
     scheduledIds.has(stage.race_id) && gameDays.has(Number(stage.game_day)));
-  const [otherSchedule, profiles, exits, raceCancellation] = scheduledRaceIds.length
+  const [otherSchedule, profiles, exits] = scheduledRaceIds.length
     ? await Promise.all([
       // pagination-safe: a few bound races x five game days.
-      outsideDivision.length ? rows(supabase.from("race_stage_schedule").select("race_id, stage_number, game_day, scheduled_at").in("race_id", outsideDivision).in("game_day", dateGameDays), "forecast stage schedule") : [],
+      // schema-columns-ok: races.cancelled_at is supplied by 2026-12-05-9205-race-cancelled-no-field.sql.
+      outsideDivision.length ? rows(supabase.from("race_stage_schedule")
+        .select("race_id, stage_number, game_day, scheduled_at, races!inner(cancelled_at)")
+        .in("race_id", outsideDivision).in("game_day", dateGameDays).is("races.cancelled_at", null), "forecast stage schedule") : [],
       // pagination-safe: a few bound races, at most 21 stages each.
       raceIds.length ? rows(supabase.from("race_stage_profiles").select("race_id, stage_number, profile_type").in("race_id", raceIds), "forecast stage profiles") : [],
       // #5949: same exit lookup as the engine's binding (I5: no copy of the rule).
@@ -541,13 +544,10 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
         if (error) throw new Error(`forecast race exits: ${error.message ?? error}`);
         return data;
       }),
-      // pagination-safe: one team roster times five game days.
-      // schema-columns-ok: races.cancelled_at is supplied by 2026-12-05-9205-race-cancelled-no-field.sql.
-      rows(supabase.from("races").select("id, cancelled_at").in("id", scheduledRaceIds), "forecast race cancellation"),
     ])
-    : [[], [], new Map(), []];
-  const cancelled = new Set(raceCancellation.filter((race) => race.cancelled_at != null).map((race) => race.id));
-  const schedule = [...divisionSchedule, ...otherSchedule].filter((stage) => !cancelled.has(stage.race_id));
+    : [[], [], new Map()];
+  const cancelled = new Set(close.cancelledRaceIds ?? []);
+  const schedule = [...divisionSchedule.filter((stage) => !cancelled.has(stage.race_id)), ...otherSchedule];
   const { plannedStages } = forecastBindingsFromEntryDays({ entryDays, schedule, profiles, exits });
   const keptEntries = new Set(entryDays);
   const nonStartersByRider = new Map();

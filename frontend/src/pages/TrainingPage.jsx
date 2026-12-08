@@ -1319,7 +1319,7 @@ export default function TrainingPage() {
   const riderByIdMap = new Map(riders.map((r) => [r.id, r]));
   const renderGameDayStrip = (riderId) => {
     const gameDays = fatigueForecast.forecast?.gameDays;
-    const rider = riderByIdMap.get(riderId);
+    const rider = /** @type {{firstname?: string, lastname?: string} | undefined} */ (riderByIdMap.get(riderId));
     if (!gameDays?.length || !rider) return null;
     const entry = forecastFor(riderId);
     const plan = planFor(riderId);

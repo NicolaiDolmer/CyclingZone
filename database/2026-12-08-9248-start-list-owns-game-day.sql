@@ -90,6 +90,7 @@ $$;
 DROP TRIGGER IF EXISTS race_entries_z_start_list_owns_date ON public.race_entries;
 CREATE TRIGGER race_entries_z_start_list_owns_date BEFORE INSERT OR UPDATE OF race_id,rider_id,team_id ON public.race_entries
   FOR EACH ROW EXECUTE FUNCTION public.race_entries_start_list_owns_date();
+REVOKE ALL ON FUNCTION public.race_entries_start_list_owns_date() FROM PUBLIC,anon,authenticated;
 
 CREATE OR REPLACE FUNCTION public.training_rider_ticks_start_list_owns_date()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
@@ -141,6 +142,7 @@ DROP TRIGGER IF EXISTS training_rider_ticks_start_list_owns_date ON public.train
 CREATE TRIGGER training_rider_ticks_start_list_owns_date
   BEFORE INSERT OR UPDATE OF rider_id,season_id,game_day,report ON public.training_rider_ticks
   FOR EACH ROW EXECUTE FUNCTION public.training_rider_ticks_start_list_owns_date();
+REVOKE ALL ON FUNCTION public.training_rider_ticks_start_list_owns_date() FROM PUBLIC,anon,authenticated;
 
 CREATE OR REPLACE FUNCTION public.race_stage_schedule_owns_training_slot()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
