@@ -605,9 +605,7 @@ export async function upsertOwnTeamProfile({
     throw createHttpError(400, "Managernavn skal være mindst 2 tegn");
   }
 
-  const smartPlacementEnabled = (!existingTeam?.id || existingTeam.starter_squad_allocated_at == null)
-    && await smartSignupEnabled(supabase);
-  const smartSignup = !existingTeam?.id && smartPlacementEnabled;
+  const smartSignup = !existingTeam?.id && await smartSignupEnabled(supabase);
   let retriedTeam = smartSignup ? await fetchTeamByUserId({ supabase, userId }) : null;
   if (!retriedTeam) {
     try {
@@ -672,9 +670,9 @@ export async function upsertOwnTeamProfile({
   // #1560: et NYT hold skal have en spilbar start-trup (8 ryttere fra den svage
   // #1487-pulje) FØR signup-responsen — ellers er holdet en tom-trup-blindgyde
   // (kan ikke stille op til løb, onboarding-trin 2 kan aldrig fuldføres).
-  // Ved smart placering kan RPC'en have committed, selv om svaret gik tabt.
-  // Genoptag tildelingen på samme hold. Allokeringen er selv idempotent.
-  if (created || (smartPlacementEnabled && team.starter_squad_allocated_at == null)) {
+  // Only the request that created the team can run the starter bootstrap.
+  // Its marker supports recovery after a failure, but does not serialize inserts.
+  if (created) {
     try {
       await allocateStarterSquad(supabase, team.id);
     } catch (allocError) {
@@ -803,7 +801,7 @@ export async function upsertOwnTeamProfile({
     // er desuden idempotent (reconcileAiTeamsForPool top-up'er/trimmer mod target hver
     // gang), så en næste reconcile/relaunch retter en sprunget kørsel. Springes når
     // holdet ikke landede i en pulje (league_division_id=null, pre-migration / mock).
-    if (!smartPlacementEnabled && team.league_division_id != null) {
+    if (!smartSignup && team.league_division_id != null) {
       try {
         await reconcileAiTeams({ supabase, poolId: team.league_division_id });
       } catch (reconcileError) {

@@ -1868,7 +1868,7 @@ test("#6130 et kastende mandat-hook vaelter ikke signup", async () => {
   assert.equal(result.created, true);
 });
 
-test("#9307 resumes the starter squad after the placement response was lost", async () => {
+test("#9307 a signup replay cannot bootstrap a second starter squad", async () => {
   const supabase = createSupabaseDouble({
     teams: [{ id: "placed-team", user_id: "user-9307", name: "Placed", manager_name: "Manager",
       league_division_id: 8, division: 4, starter_squad_allocated_at: null }],
@@ -1885,5 +1885,5 @@ test("#9307 resumes the starter squad after the placement response was lost", as
   });
   assert.equal(result.created, false);
   assert.equal(result.team.league_division_id, 8);
-  assert.deepEqual(calls, ["placed-team"]);
+  assert.deepEqual(calls, []);
 });

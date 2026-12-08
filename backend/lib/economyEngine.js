@@ -1558,6 +1558,7 @@ export async function payDivisionBonuses(standings, seasonId, supabaseClient) {
  * 5. Update sponsor income for next season
  */
 export class SeasonOverflowPreflightError extends Error {
+  /** @param {unknown} cause */
   constructor(cause) {
     super(cause instanceof Error ? cause.message : String(cause), { cause });
   }
@@ -2741,8 +2742,11 @@ export async function buildPoolTree(client, { squad = DEFAULT_SQUAD } = {}) {
   if (!isSquad(squad)) throw new TypeError(`buildPoolTree: ukendt trup ${JSON.stringify(squad)}`);
   const { data: lds, error } = await loadPoolTreeRows(client, squad);
   throwIfSupabaseError(error, "Could not load league_divisions for pool tree");
+  /** @type {Map<number, SeniorPoolRow>} */
   const byId = new Map();
+  /** @type {Map<string, number>} */
   const byTierIdx = new Map();
+  /** @type {Map<number, number>} */
   const poolsPerTier = new Map();
   for (const ld of lds || []) {
     byId.set(ld.id, ld);
@@ -2752,15 +2756,18 @@ export async function buildPoolTree(client, { squad = DEFAULT_SQUAD } = {}) {
   }
   // Overflow pools do not change the ordinary pyramid ratio. Their sporting
   // parent/children use a deterministic index within the ordinary division.
+  /** @param {SeniorPoolRow} pool */
   const sourceIndex = (pool) => pool.overflow_season_id == null
     ? pool.pool_index
-    : pool.pool_index % poolsPerTier.get(pool.tier);
+    : pool.pool_index % (poolsPerTier.get(pool.tier) ?? 1);
+  /** @param {number} poolId */
   const parentOf = (poolId) => {
     const p = byId.get(poolId);
     if (!p || p.tier <= MIN_DIVISION) return null;
     const ratio = (poolsPerTier.get(p.tier) || 1) / (poolsPerTier.get(p.tier - 1) || 1) || 1;
     return byTierIdx.get(`${p.tier - 1}:${Math.floor(sourceIndex(p) / ratio)}`) ?? null;
   };
+  /** @param {number} poolId */
   const childrenOf = (poolId) => {
     const p = byId.get(poolId);
     if (!p || p.tier >= MAX_DIVISION) return [];
@@ -2775,6 +2782,13 @@ export async function buildPoolTree(client, { squad = DEFAULT_SQUAD } = {}) {
   return { byId, parentOf, childrenOf, poolsPerTier };
 }
 
+/** @typedef {{id: number, tier: number, pool_index: number, overflow_season_id?: string | null, retired_at?: string | null}} SeniorPoolRow */
+/** @typedef {{team_id: string, division: number, league_division_id?: number | null, rank_in_division?: number | null, team?: {is_ai?: boolean} | null}} SeasonStanding */
+/** @typedef {{teamId: string, toPoolId: number, division: number, promoted: boolean}} DivisionMove */
+/** @typedef {Awaited<ReturnType<typeof buildPoolTree>>} PoolTree */
+/** @typedef {import("@supabase/supabase-js").SupabaseClient} SeasonOverflowClient */
+/** @typedef {{supabase: SeasonOverflowClient, standings: SeasonStanding[], seasonNumber: number, poolTree: PoolTree}} SeasonOverflowProjection */
+
 /**
  * Per-pulje op/nedrykning (#1152 binær-træ-model, ejer-besluttet 2026-06-23).
  *
@@ -2787,8 +2801,13 @@ export async function buildPoolTree(client, { squad = DEFAULT_SQUAD } = {}) {
  * #6771 (ejer 18/10): Div4-udskydelsen er fjernet. Alle puljer over bunden relegerer
  * bund RELEGATION_SLOTS til deres børne-puljer, også D3 -> D4 når D3 har AI-fyld.
  * Forælder/barn udledes fra pool_index (ingen migration).
+ *
+ * @param {SeasonStanding[]} standings
+ * @param {number} division
+ * @param {PoolTree} tree
  */
 export function planDivisionEndMoves(standings, division, tree) {
+  /** @type {Map<number, SeasonStanding[]>} */
   const byPool = new Map();
   for (const row of standings) {
     if (row.league_division_id == null) continue;
@@ -2822,6 +2841,11 @@ export function planDivisionEndMoves(standings, division, tree) {
   return moves;
 }
 
+/**
+ * @param {DivisionMove} move
+ * @param {string} seasonId
+ * @param {{supabase: SeasonOverflowClient, now?: Date, captureException?: Function}} deps
+ */
 async function notifyDivisionEndMove(move, seasonId, deps) {
   const { teamId, division, promoted } = move;
   await notifyManagerSafe(
@@ -2842,6 +2866,7 @@ async function notifyDivisionEndMove(move, seasonId, deps) {
   );
 }
 
+/** @param {SeasonOverflowProjection} input */
 async function projectSeasonOverflow({ supabase, standings, seasonNumber, poolTree }) {
   const pools = [...poolTree.byId.values()];
   const sport = seasonNumber >= FIRST_PROMOTION_RELEGATION_SEASON
@@ -2860,6 +2885,11 @@ async function projectSeasonOverflow({ supabase, standings, seasonNumber, poolTr
   return { plan, members, sport };
 }
 
+/**
+ * @param {SeasonOverflowClient} supabase
+ * @param {string} seasonId
+ * @param {number} seasonNumber
+ */
 export async function assertSeasonOverflowCapacity(supabase, seasonId, seasonNumber) {
   const poolTree = await buildPoolTree(supabase);
   if (![...poolTree.byId.values()].some((pool) => pool.overflow_season_id === seasonId)) return;
@@ -2869,6 +2899,7 @@ export async function assertSeasonOverflowCapacity(supabase, seasonId, seasonNum
   await projectSeasonOverflow({ supabase, standings, seasonNumber, poolTree });
 }
 
+/** @param {SeasonOverflowProjection & {seasonId: string, now: Date, capture: Function}} input */
 async function consolidateSeasonOverflow({ supabase, standings, seasonId, seasonNumber, poolTree, now, capture }) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const { plan, members, sport } = await projectSeasonOverflow({ supabase, standings, seasonNumber, poolTree });
