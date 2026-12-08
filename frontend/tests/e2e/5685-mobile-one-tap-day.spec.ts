@@ -159,7 +159,11 @@ test("mobile R5: selecting riders hides individual controls and changes the team
   await openTraining(page, 390, 844);
   await page.getByTestId("r5-mobile-tools").getByRole("button", { name: "Select riders" }).click();
   await expect(page.getByTestId("r5-row-effort")).toHaveCount(0);
-  const target = rider(page, 1).getByTestId("r5-row-toggle");
+  const racingRider = rider(page, 1).getByTestId("r5-row-toggle");
+  await racingRider.click();
+  await expect(page.getByTestId("r5-team-scope")).toHaveText("0 selected today");
+
+  const target = rider(page, 0).getByTestId("r5-row-toggle");
   await target.click();
   await expect(target).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("r5-team-scope")).toHaveText("1 selected today");

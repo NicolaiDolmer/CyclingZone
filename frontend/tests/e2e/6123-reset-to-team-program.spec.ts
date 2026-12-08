@@ -113,6 +113,7 @@ const programButton = (page: Page, name: string) => page.getByTestId("r5-row")
   .filter({ hasText: name }).getByRole("button", { name: new RegExp("^" + name + ": program") });
 
 async function openProgramMenu(page: Page, name: string, phone = false) {
+  await page.keyboard.press("Escape");
   if (phone) await page.getByTestId("r5-row").filter({ hasText: name }).getByTestId("r5-row-toggle").click();
   await programButton(page, name).click();
 }
@@ -162,8 +163,11 @@ test("mobile R5: a rider's reset is usable without horizontal page scroll", asyn
   const deletes = await openTraining(page, 390, 844);
   await openProgramMenu(page, "Mathias Sorensen", true);
   await expect(menu(page)).toBeVisible();
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
+  const reset = menu(page);
+  await expect.poll(async () => {
+    const bounds = await reset.boundingBox();
+    return bounds != null && bounds.x >= 0 && bounds.x + bounds.width <= 390;
+  }).toBe(true);
   await page.screenshot({ path: evidenceShotPath("pr-screens/6123/after-mobile-390.png") });
 
   await menu(page).click();

@@ -64,7 +64,7 @@ test("#3459 R5 renders the racing rider's name and race without writing their pl
   await page.goto("/training");
 
   const row = rowFor(page);
-  await expect(row.getByTestId("r5-race-cell").first()).toContainText("Trofeo Ligure");
+  await expect(row.getByTestId("r5-race-cell").filter({ hasText: "Trofeo Ligure" })).toBeVisible();
   const racing = page.getByTestId("r5-overview").getByRole("button", { name: /1.*løb/i });
   await expect(racing).toBeVisible();
   expect(planWrites).toHaveLength(0);
