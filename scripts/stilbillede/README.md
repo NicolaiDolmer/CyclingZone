@@ -30,4 +30,4 @@ node scripts/stilbillede/run.mjs <stage> <three+esbuild-værktøj> <node_modules
 
 Trøjen er MakeHuman-communityets CC0-bodysuit (afledt af MPFB's tights-helper), bundet til basemeshet via MHCLO. Den følger derfor aldersmakroen, og dens `delete_verts` skjuler huden nedenunder. Krave, lynlås og brystbånd er livery-farver i shaderen, ikke geometri.
 
-Ingen hjelm i fase A: der findes ingen CC0-landevejshjelm på de godkendte værter (#5113 kommentar 7520998512). Mint- og tevy-aktiverne fra Codex-forsøget er ikke brugt.
+Ingen hjelm i portrættet: ejerbeslutning 8/12 ("Portræt uden hjelm", #5113). Ansigt, hår, hårgrænse og grå tindinger viser alderen. Hjelmen hører til race-replay og kommer, når der findes et rigtigt aktiv (der findes ingen CC0-landevejshjelm på de godkendte værter). Trøjen `MC-SkinSuit_2022` er ejergodkendt. Mint- og tevy-aktiverne fra Codex-forsøget er ikke brugt.

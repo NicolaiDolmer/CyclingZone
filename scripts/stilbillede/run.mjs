@@ -99,7 +99,7 @@ try {
 for (const age of AGES) {
   const m = meta.ages[age];
   report.mesh[age] = { jerseySkinTriangles: m.jerseySkinTriangles, hairSkinTriangles: m.hairSkinTriangles,
-    helmet: 'ingen hjelm i fase A (afventer dirigent, #5113 7520998512)' };
+    helmet: 'ingen hjelm i portraet (ejerbeslutning 8/12, #5113)' };
   if (m.jerseySkinTriangles !== 0) failures.push({ age, mesh: report.mesh[age] });
 }
 report.ageMacro = meta.ageMacro;
