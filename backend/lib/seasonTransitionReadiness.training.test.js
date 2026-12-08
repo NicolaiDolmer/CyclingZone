@@ -4,6 +4,10 @@ import { readFileSync } from 'node:fs';
 const { PGlite } = await import(process.env.CZ_READINESS_PGLITE_MODULE || '@electric-sql/pglite');
 import * as readiness from './seasonTransitionReadiness.js';
 
+process.env.SUPABASE_URL ??= 'https://example.supabase.co';
+process.env.SUPABASE_SERVICE_KEY ??= 'test-service-key';
+const { assertSeasonOverflowCapacity } = await import('./economyEngine.js');
+
 const now = new Date('2026-10-25T19:00:00Z'); // 20:00 Copenhagen, after DST.
 const season = { id: 's4', number: 4, end_date: null };
 let db;
@@ -164,7 +168,9 @@ test('season-end route checks settlement before claim and irreversible work', ()
 // Exercise the actual async route body with a fixed Date constructor, local SQL
 // reads and a claim sentinel. A blocked request must never reach the first write.
 for (const scenario of ['complete', 'pending', 'partial', 'missing', 'read_error']) {
-  test(`season-end API at fixed 20:00: ${scenario} stops at the correct boundary`, async () => {
+  test(`season-end API at fixed 20:00: ${scenario} stops at the correct boundary`, async (t) => {
+    await db.exec('CREATE TABLE app_config(key text PRIMARY KEY, value jsonb)');
+    t.after(() => db.exec('DROP TABLE app_config'));
     if (scenario === 'pending' || scenario === 'partial') await db.query('UPDATE training_date_work SET status=$1 WHERE team_id=$2', [scenario, 'b']);
     if (scenario === 'missing') await db.exec('DELETE FROM training_date_work');
     const source = readFileSync(new URL('../routes/api.js', import.meta.url), 'utf8');
@@ -172,7 +178,7 @@ for (const scenario of ['complete', 'pending', 'partial', 'missing', 'read_error
     const bodyStart = source.indexOf('async (req, res) => {', start) + 'async (req, res) => {'.length;
     const bodyEnd = source.indexOf('\n});', bodyStart);
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-    const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', source.slice(bodyStart, bodyEnd));
+    const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', 'assertSeasonOverflowCapacity', source.slice(bodyStart, bodyEnd));
     const fixture = client(scenario === 'read_error' ? 'riders' : null);
     const supabase = { from(table) {
       if (table === 'seasons') {
@@ -187,7 +193,8 @@ for (const scenario of ['complete', 'pending', 'partial', 'missing', 'read_error
     const res = { status(value) { status = value; return res; }, json(value) { response = value; return res; } };
     await handler({ params: { id: season.id } }, res, supabase, FixedDate,
       async () => ({ blocked: false }), readiness.assessFinalTrainingDateSettlement,
-      async () => { claimed = true; return false; }, () => {}, async () => ({ blocked: false, held: 0 }));
+      async () => { claimed = true; return false; }, () => {}, async () => ({ blocked: false, held: 0 }),
+      assertSeasonOverflowCapacity);
     assert.equal(claimed, scenario === 'complete');
     if (scenario !== 'complete') {
       assert.equal(status, scenario === 'read_error' ? 500 : 400);
@@ -265,12 +272,13 @@ test('#6924: settled at 18:00 is not deferred; 19:59 still defers; 20:00 and the
   await assert.rejects(() => assess(client('riders'), { now: at18 }), /fixture read failure/, 'read failures stay fail-closed');
 });
 test('#6924: season-end API at 18:00 with no registrations reaches the claim', async () => {
+  await db.exec('CREATE TABLE IF NOT EXISTS app_config(key text PRIMARY KEY, value jsonb)');
   await db.exec('DELETE FROM training_date_work');
   const source = readFileSync(new URL('../routes/api.js', import.meta.url), 'utf8');
   const start = source.indexOf('router.post("/admin/seasons/:id/end"');
   const bodyStart = source.indexOf('async (req, res) => {', start) + 'async (req, res) => {'.length;
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', source.slice(bodyStart, source.indexOf('\n});', bodyStart)));
+  const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', 'assertSeasonOverflowCapacity', source.slice(bodyStart, source.indexOf('\n});', bodyStart)));
   const fixture = client();
   const supabase = { from(table) {
     if (table === 'seasons') {
@@ -284,7 +292,8 @@ test('#6924: season-end API at 18:00 with no registrations reaches the claim', a
   let claimed = false;
   const res = { status() { return res; }, json() { return res; } };
   await handler({ params: { id: season.id } }, res, supabase, FixedDate, async () => ({ blocked: false }),
-    readiness.assessFinalTrainingDateSettlement, async () => { claimed = true; return false; }, () => {}, async () => ({ blocked: false, held: 0 }));
+    readiness.assessFinalTrainingDateSettlement, async () => { claimed = true; return false; }, () => {}, async () => ({ blocked: false, held: 0 }),
+    assertSeasonOverflowCapacity);
   assert.equal(claimed, true);
 });
 test('#6924: active-source transition at 18:00 reaches its first write before the evening run', async () => {
