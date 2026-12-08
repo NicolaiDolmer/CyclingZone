@@ -1734,7 +1734,7 @@ async function finalizeSeasonTransition({
   const notifyFn = deps.notifySeasonEvent ?? defaultNotifySeasonEvent;
   if (atomicCutover) {
     try {
-      await notifyFn({ type: "season_ended", seasonNumber: plan.from_season.number, cutover: { supabase, fromSeasonId } });
+      await notifyFn({ type: "season_ended", seasonNumber: plan.from_season.number, cutover: { supabase, fromSeasonId, at: transitionAtIso } });
     } catch (error) {
       captureException(error, { tags: { phase: "season_ended_discord" }, extra: { fromSeasonId } });
     }
@@ -1750,7 +1750,7 @@ async function finalizeSeasonTransition({
   }
   try {
     const result = await notifyFn({ type: "season_started", seasonNumber: plan.to_season.number,
-      ...(atomicCutover ? { cutover: { supabase, fromSeasonId } } : {}) });
+      ...(atomicCutover ? { cutover: { supabase, fromSeasonId, at: transitionAtIso } } : {}) });
     log.push({ phase: "discord_broadcast", ...(atomicCutover ? { queued: result?.queued === true } : { sent: true }) });
   } catch (err) {
     log.push({ phase: "discord_broadcast", sent: false, error: err.message });
