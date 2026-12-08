@@ -59,10 +59,13 @@ Postgres-rollen, som admin-sessioner deler med øvrige indloggede.
   validerer kortets status, godkendelse, kategori, manglende flag og den
   reserverede legacy-milepæl, før den registrerer leveringen.
 
-**UKLAR til dirigenten:** Om Growth-adgangen skal flyttes bag backend,
-så `authenticated`-grantet kan fjernes. En isoleret REVOKE vil bryde
-begge eksisterende admin-kald. Der er ingen ændring af grants i denne
-klassifikation.
+**Beslutning 8/12:** Begge Growth-kald flyttes bag backendens
+admin-autentifikation som beskrevet i [spor 5 på #9138](https://github.com/NicolaiDolmer/CyclingZone/issues/9138#issuecomment-7514707984).
+Først tilføjes endpoint og frontend-skift, og det nye flow verificeres
+i produktion. Derefter får backenden serviceadgang, og en idempotent
+migration tilbagekalder EXECUTE fra `authenticated` og `anon`.
+De nuværende grants virker i overgangsperioden, så Growth-admin
+fortsat kan hente og bekræfte kort.
 
 ## Status 17/10 2026 (kl. 09:45 UTC), #6752
 
