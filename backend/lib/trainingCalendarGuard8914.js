@@ -184,6 +184,9 @@ export function checkFixedSeasonTrainingCalendar({ seasonStartDate, seasonNumber
     }
 
     for (const { date, gameDays } of scheduled) {
+      if (gameDays.length > slots) {
+        report(divisionId, date, "too_many_stage_positions", gameDays.length, `expected at most ${slots} stage positions`);
+      }
       const index = dateIndex.get(date);
       if (index === undefined) {
         report(divisionId, date, "outside_window", gameDays.length, "stages must be within the race window");

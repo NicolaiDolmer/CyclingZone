@@ -450,3 +450,17 @@ it("S9/S10 generation cases (#9302): the S7 training calendar rejects the wrong 
     b => b.divisionId === "D1" && b.date === raceDates[0] && b.count === 0,
   ));
 });
+
+it("S9 (#9302): a sixth actual stage position fails even when game days share a slot", () => {
+  const result = checkFixedSeasonTrainingCalendar({
+    seasonStartDate: "2026-12-27", seasonNumber: 7,
+    divisions: [{
+      divisionId: "junior/j1", requireTrainingEveryDate: false,
+      dates: [{ date: "2026-12-28", gameDays: [0, 1, 2, 3, 4, 4] }],
+    }],
+  });
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.breaches.map(({ divisionId, date, code, count }) => ({ divisionId, date, code, count })), [
+    { divisionId: "junior/j1", date: "2026-12-28", code: "too_many_stage_positions", count: 6 },
+  ]);
+});

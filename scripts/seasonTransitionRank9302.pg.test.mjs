@@ -50,11 +50,9 @@ async function snapshot(db) {
   return { rows, hashes };
 }
 
-test('S16 ranglistefasen er idempotent ved straks-kald, ny proces og eksplicit S6', {
-  skip: !binDir && 'Sæt CZ9302_PG_BIN og CZ9302_PG_PORT til en lokal PostgreSQL 17-prøve',
-}, async t => {
+async function openNativeFixture(t) {
   assert.ok(Number.isInteger(port) && port > 1024 && port <= 65535, 'Vælg en ledig lokal testport');
-  const scratch = mkdtempSync(join(tmpdir(), 'cz9302-s16-'));
+  const scratch = mkdtempSync(join(tmpdir(), 'cz9302-native-'));
   const data = join(scratch, 'data');
   runBinary('initdb', ['-D', data, '-U', 'postgres', '-A', 'trust', '--no-locale']);
   const config = { host: '127.0.0.1', port, user: 'postgres', database: 'postgres', ssl: false };
@@ -85,6 +83,13 @@ test('S16 ranglistefasen er idempotent ved straks-kald, ny proces og eksplicit S
   const migration = readFileSync(proposal, 'utf8');
   await db.query(migration);
   await db.query(migration);
+  return { db, config };
+}
+
+test('S16 ranglistefasen er idempotent ved straks-kald, ny proces og eksplicit S6', {
+  skip: !binDir && 'Sæt CZ9302_PG_BIN og CZ9302_PG_PORT til en lokal PostgreSQL 17-prøve',
+}, async t => {
+  const { db, config } = await openNativeFixture(t);
   await db.query(`
     INSERT INTO seasons(id,number,status) VALUES ('${former}',6,'completed'), ('${next}',7,'active');
     INSERT INTO teams(id, name) VALUES ('${team}', 'Synthetic S16');
@@ -140,3 +145,208 @@ test('S16 ranglistefasen er idempotent ved straks-kald, ny proces og eksplicit S
   assert.deepEqual(completed.rows, [{ outcome: 'applied' }]);
 });
 
+test('S22 database publication: a player sees one active season and training opens at the same commit', {
+  skip: !binDir && 'Sæt CZ9302_PG_BIN og CZ9302_PG_PORT til en lokal PostgreSQL 17-prøve',
+}, async t => {
+  const { db, config } = await openNativeFixture(t);
+  const player = new pg.Client(config);
+  await player.connect();
+  t.after(() => player.end());
+  await db.query(`
+    ALTER TABLE seasons ALTER COLUMN start_date TYPE date, ALTER COLUMN end_date TYPE date;
+    ALTER TABLE seasons ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE app_config ADD COLUMN description text;
+    CREATE TABLE training_rider_ticks (season_id uuid NOT NULL, rider_id uuid NOT NULL, tick_date date NOT NULL);
+    CREATE POLICY "Public read seasons" ON seasons FOR SELECT USING (true);
+    GRANT SELECT ON seasons TO authenticated;
+    INSERT INTO seasons(id,number,status,start_date) VALUES
+      ('${former}',6,'active','2026-11-30'), ('${next}',7,'upcoming','2026-12-27');
+    INSERT INTO teams(id, name) VALUES ('${team}', 'Synthetic S22');
+    INSERT INTO team_global_rank_points(team_id,banked_points) VALUES ('${team}',37);
+    INSERT INTO season_standings(season_id,team_id,division,rank_in_division,total_points)
+      VALUES ('${former}','${team}',1,1,11);
+    REFRESH MATERIALIZED VIEW global_rank_mv;
+  `);
+  await player.query('SET ROLE authenticated');
+  const activeRows = async () => (await player.query("SELECT id FROM seasons WHERE status='active' ORDER BY number")).rows;
+  assert.deepEqual(await activeRows(), [{ id: former }]);
+  await db.query(source('database/2026-10-01-traen-nu-locks.sql'));
+  const rider = '00000000-0000-0000-0000-000000000221';
+  await db.query('INSERT INTO riders(id,team_id) VALUES ($1,$2)', [rider, team]);
+  const migration = source('database/proposals/9302-atomic-season-publication.sql');
+  await db.query(migration);
+  await db.query(migration);
+  const at = '2026-12-27T14:00:00Z';
+  const playerWrites = [
+    () => db.query("INSERT INTO training_date_work(team_id,season_id,tick_date,status) VALUES ($1,$2,'2026-12-27','pending')", [team, next]),
+    () => db.query("INSERT INTO training_train_now_locks(rider_id,tick_date,season_id,team_id) VALUES ($1,'2026-12-27',$2,$3)", [rider, next, team]),
+    () => db.query("INSERT INTO training_rider_ticks(season_id,rider_id,tick_date) VALUES ($1,$2,'2026-12-27')", [next, rider]),
+  ];
+  await db.query('GRANT INSERT ON training_date_work, training_rider_ticks TO service_role');
+  await db.query('SET ROLE service_role');
+  try {
+    for (const write of playerWrites) await assert.rejects(write, { code: '55000' });
+  } finally {
+    await db.query('RESET ROLE');
+  }
+  const publish = 'SELECT public.publish_prepared_season_cutover($1,$2,$3) AS result';
+  const trainingOpen = async () => (await player.query(
+    'SELECT public.is_season_training_open($1) AS open', [next],
+  )).rows[0].open;
+  const oldRank = (await player.query('SELECT * FROM global_rank_mv ORDER BY team_id')).rows;
+  assert.equal(await trainingOpen(), false);
+  await assert.rejects(player.query(publish, [former, next, at]), { code: '42501' });
+  await assert.rejects(db.query(publish, [former, next, at]), { code: '55000' });
+  await db.query(`INSERT INTO season_cutover_readiness (
+    from_season_id,to_season_id,season_end_completed_at,fatigue_reset_at,injury_reset_at,plans_carried_at
+  ) VALUES ($1,$2,$3,$3,$3,$3)`, [former, next, at]);
+  await assert.rejects(db.query(publish, [former, next, at]), { code: '55000' });
+  assert.equal(await trainingOpen(), false);
+  assert.deepEqual(await activeRows(), [{ id: former }]);
+  assert.deepEqual((await player.query('SELECT * FROM global_rank_mv ORDER BY team_id')).rows, oldRank);
+
+  await db.query('UPDATE season_cutover_readiness SET form_reset_at=$1', [at]);
+  await db.query('ALTER TABLE team_global_rank_points ADD CONSTRAINT s22_injected_failure CHECK (banked_points=37)');
+  await assert.rejects(db.query(publish, [former, next, at]), { code: '23514' });
+  assert.deepEqual(await activeRows(), [{ id: former }]);
+  assert.equal(await trainingOpen(), false);
+  assert.deepEqual((await player.query('SELECT * FROM global_rank_mv ORDER BY team_id')).rows, oldRank);
+  await db.query('ALTER TABLE team_global_rank_points DROP CONSTRAINT s22_injected_failure');
+
+  await db.query('BEGIN');
+  try {
+    await db.query('SET LOCAL ROLE service_role');
+    assert.deepEqual((await db.query(publish, [former, next, at])).rows, [{ result: 'applied' }]);
+    assert.deepEqual(await activeRows(), [{ id: former }]);
+    assert.equal(await trainingOpen(), false);
+    assert.deepEqual((await player.query('SELECT * FROM global_rank_mv ORDER BY team_id')).rows, oldRank);
+    await db.query('COMMIT');
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  }
+  assert.deepEqual(await activeRows(), [{ id: next }]);
+  assert.equal(await trainingOpen(), true);
+  await db.query('SET ROLE service_role');
+  try {
+    for (const write of playerWrites) await write();
+  } finally {
+    await db.query('RESET ROLE');
+  }
+  assert.notDeepEqual((await player.query('SELECT * FROM global_rank_mv ORDER BY team_id')).rows, oldRank);
+  const published = await snapshot(db);
+  assert.deepEqual((await db.query(publish, [former, next, at])).rows, [{ result: 'already_applied' }]);
+  assert.deepEqual(await snapshot(db), published);
+  assert.deepEqual((await db.query("SELECT start_date::text,end_date::text FROM seasons WHERE number=6")).rows,
+    [{ start_date: '2026-11-30', end_date: '2026-12-26' }]);
+  t.diagnostic('S22 database publication ' + JSON.stringify(published.hashes));
+});
+
+test('S18 database replay: committed rank, sponsor and payroll/progression primitives converge', {
+  skip: !binDir && 'Sæt CZ9302_PG_BIN og CZ9302_PG_PORT til en lokal PostgreSQL 17-prøve',
+}, async t => {
+  const { db, config } = await openNativeFixture(t);
+  const { balanceRpcFrom } = await import('../backend/lib/__fixtures__/saleEscrow6181Schema.js');
+  const rider = '00000000-0000-0000-0000-000000000201';
+  await db.query(balanceRpcFrom(source('database/2026-05-26-backend-message-codes.sql')));
+  await db.query(source('database/2026-08-18-2847-season-end-idempotency.sql'));
+  const development = source('database/2026-06-07-rider-progression-l0.sql');
+  const start = development.indexOf('CREATE TABLE IF NOT EXISTS rider_development_log');
+  const end = development.indexOf(';', start);
+  assert.ok(start >= 0 && end > start);
+  await db.query(development.slice(start, end + 1));
+  await db.query(`
+    CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE
+      AS 'SELECT current_setting(''request.jwt.claim.role'', true)';
+    ALTER TABLE riders ADD COLUMN is_u25 boolean, ADD COLUMN base_value integer,
+      ADD COLUMN current_production_value integer, ADD COLUMN retirement_notice_season integer,
+      ADD COLUMN retirement_notice_after_season integer, ADD COLUMN retirement_notice_given_at timestamptz;
+    CREATE TABLE rider_derived_abilities (
+      rider_id uuid PRIMARY KEY REFERENCES riders(id),
+      climbing smallint, time_trial smallint, flat smallint, tempo smallint, sprint smallint,
+      acceleration smallint, punch smallint, endurance smallint, recovery smallint, durability smallint,
+      descending smallint, cobblestone smallint, positioning smallint, aggression smallint, tactics smallint,
+      ability_caps jsonb, ability_progress jsonb
+    );
+  `);
+  await db.query(source('database/2026-11-20-6110-rider-wear.sql'));
+  await db.query('INSERT INTO teams(id,name) VALUES ($1,$2)', [team, 'Synthetic S18']);
+  await db.query('INSERT INTO riders(id,team_id) VALUES ($1,$2)', [rider, team]);
+  await db.query(`INSERT INTO seasons(id,number,status) VALUES
+    ('${former}',6,'completed'), ('${next}',7,'active')`);
+  await db.query(`INSERT INTO season_standings(season_id,team_id,division,rank_in_division,total_points)
+    VALUES ('${former}','${team}',1,1,11)`);
+
+  const reset = async () => {
+    await db.query(`
+      TRUNCATE global_rank_rollover_claims, global_rank_season_start_snapshot,
+        team_global_rank_points, finance_transactions, season_end_claims,
+        rider_development_log, rider_wear, rider_derived_abilities;
+      UPDATE teams SET balance=1000 WHERE id='${team}';
+      INSERT INTO team_global_rank_points(team_id,banked_points) VALUES ('${team}',37);
+      INSERT INTO season_end_claims(season_id) VALUES ('${former}');
+      INSERT INTO rider_derived_abilities(rider_id,climbing,ability_progress)
+        VALUES ('${rider}',41,'{"climbing":2}');
+      REFRESH MATERIALIZED VIEW global_rank_mv;
+    `);
+  };
+  const phases = [
+    async (conn, alreadyRan) => {
+      const result = await conn.query('SELECT public.apply_global_rank_season_rollover($1) AS outcome', [former]);
+      assert.equal(result.rows[0].outcome, alreadyRan ? 'already_applied' : 'applied');
+    },
+    (conn, alreadyRan) => balance(conn, 'sponsor', 100, alreadyRan),
+    async (conn, alreadyRan) => {
+      await balance(conn, 'salary', -30, alreadyRan);
+      await conn.query("SELECT set_config('request.jwt.claim.role','service_role',false)");
+      const result = await conn.query('SELECT public.apply_rider_development($1,$2,7,$3,$4,$5) AS applied', [
+        rider, next, { climbing: 42, ability_wear: { climbing: 1 } }, {}, { age: 24, abilities: { climbing: 42 } },
+      ]);
+      assert.equal(result.rows[0].applied, !alreadyRan);
+    },
+  ];
+
+  async function balance(conn, type, amount, alreadyRan) {
+    const call = () => conn.query('SELECT public.increment_balance_with_audit($1,$2,$3)', [
+      team, amount, { type, amount, season_id: next, idempotency_key: `${type}:${team}:${next}` },
+    ]);
+    if (alreadyRan) await assert.rejects(call, { code: '23505' });
+    else await call();
+  }
+  async function state() {
+    return {
+      rank: await snapshot(db),
+      balance: (await db.query('SELECT id,balance FROM teams ORDER BY id')).rows,
+      finance: (await db.query(`SELECT team_id,type,season_id,amount,idempotency_key,before_balance,after_balance
+        FROM finance_transactions ORDER BY team_id,type,season_id,idempotency_key`)).rows,
+      claims: (await db.query('SELECT season_id FROM season_end_claims ORDER BY season_id')).rows,
+      development: (await db.query(`SELECT rider_id,season_id,age,abilities FROM rider_development_log
+        ORDER BY rider_id,season_id`)).rows,
+      wear: (await db.query('SELECT rider_id,season_id,wear FROM rider_wear ORDER BY rider_id')).rows,
+      abilities: (await db.query('SELECT rider_id,climbing,ability_progress FROM rider_derived_abilities ORDER BY rider_id')).rows,
+    };
+  }
+  await reset();
+  for (const phase of phases) await phase(db, false);
+  const reference = await state();
+  assert.equal(reference.finance.length, 2);
+  assert.equal(reference.development.length, 1);
+  assert.equal(reference.abilities[0].climbing, 42);
+  for (const [index, boundary] of ['P3', 'P4', 'P5'].entries()) {
+    await t.test(`S18 ${boundary} database primitives after committed interruption and replay`, async t => {
+      await reset();
+      for (const phase of phases.slice(0, index + 1)) await phase(db, false);
+      const resume = new pg.Client(config);
+      await resume.connect();
+      try {
+        for (const [phaseIndex, phase] of phases.entries()) await phase(resume, phaseIndex <= index);
+        assert.deepEqual(await state(), reference);
+        for (const phase of phases) await phase(resume, true);
+        assert.deepEqual(await state(), reference);
+        t.diagnostic(boundary + ' ' + createHash('sha256').update(JSON.stringify(reference)).digest('hex'));
+      } finally {
+        await resume.end();
+      }
+    });
+  }
+});
