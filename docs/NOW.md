@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (8/12):** **Ny PC overtager som dirigent: læs #9289 + ALLE kommentarer FØRST** (ejerens 27 svar; spor: #9240/#9231+#9290 → #9176 #9138 + 4 SECURITY DEFINER-advarsler (frist ~11/12) → #9210/#9222 note → DB-spor (langsomme forespørgsler + indeks/størrelse) → hooks #8370/#8209/#8617 → CI #9278/#9188/#9291 → #9287/#9285; claude:done-oprydning, motor-drift, #7829, #7029 hos dirigenten) · DolmerPC færdig: #9288 + spejder v2/kø live for alle (#9294 e8be099bf), tog stoppet · #9230 §10.3 ejer 9/12 · PC1 fase 0 (#9263).
+> **🎯 Next action (8/12):** Dirigent følger #9289 (ejerens svar + spor-rækkefølge). Codex: spor 1 (#9240/#9231, prøver på #9240), 4 (#9176), 5 (#9138 + 4 SECURITY DEFINER, frist ~11/12) i gang; derefter 2 → DB → 3, 6 → 8 → 7 → 9. Dirigent: claude:done, motor-drift, #7829, #7029 · #9230 §10.3 ejer 9/12 · PC1 fase 0 (#9263).
 >
 > **🤖 Working agent:** Dirigent 8/12 (Claude Code, NDOLMERPC) fra ca. 10:45, SSOT #9289. DolmerPC på pause.
 
@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **05-06/12** · 23 PR'er nat/aften (main grøn) · 6/12: #9228 #9218 #9242 merged, roadmap rettet, stash arkiveret, motor-valg låst; #9214 #9241 #9215 merged + verificeret, 9 issues lukket m. prod-bevis; ejer-go på #9243+#9244 (titel rettet, M2 valgt).
+- **8/12** · #9282 #9286 #9288 (træning) · #9276 + #9294 spejder v2 og kø live for alle · #9280 design #9230.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
