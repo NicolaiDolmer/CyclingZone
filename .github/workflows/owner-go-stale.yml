@@ -19,7 +19,7 @@ name: Owner-go stale
 
 on:
   pull_request:
-    types: [synchronize]
+    types: [synchronize, ready_for_review]
 
 concurrency:
   group: owner-go-stale-${{ github.event.pull_request.number }}
@@ -32,7 +32,7 @@ permissions:
 
 jobs:
   stale:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
