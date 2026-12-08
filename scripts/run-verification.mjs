@@ -22,7 +22,7 @@ export function runVerification(executable, args, { cwd, label, lockRequired = n
   return result.status ?? 1;
 }
 
-if (import.meta.main) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, ...args] = process.argv.slice(2);
   const label = process.env.npm_lifecycle_event ?? "node verification";
   if (command === "node") {

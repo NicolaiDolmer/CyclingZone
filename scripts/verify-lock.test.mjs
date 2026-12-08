@@ -24,7 +24,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import {
-  mkdtempSync, rmSync, writeFileSync, readdirSync, readFileSync, mkdirSync, existsSync, unlinkSync, utimesSync,
+  mkdtempSync, rmSync, writeFileSync, readdirSync, readFileSync, mkdirSync, existsSync, unlinkSync, utimesSync, statSync,
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -645,4 +645,111 @@ test("machine capacity also limits explicitly wrapped commands", { skip: !hasPws
   ]);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /0\/1 slots i brug/);
+});
+test("a heartbeat-aware waiter with a live PID and stale mtime cannot block the queue", { skip: !hasPwsh }, () => {
+  const slots = freshDir("stale-heartbeat");
+  const file = join(slots, `waiting-20000101T000000000-${process.pid}-stale.json`);
+  writeFileSync(file, JSON.stringify({
+    pid: process.pid, acquiredAt: "2000-01-01T00:00:00Z", expiresAt: "2099-01-01T00:00:00Z",
+    heartbeat: "mtime", runtime: "codex", label: "paused waiter",
+  }));
+  const stale = new Date("2000-01-01T00:00:00Z");
+  utimesSync(file, stale, stale);
+  const result = lockSync(slots, ["-Runtime", "claude", "-Timeout", "3"], ["node", "-e", ""]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(existsSync(file), false);
+});
+
+function copyLockFiles(scripts) {
+  for (const name of ["verify-lock.ps1", "verify-capacity.json", "run-verification.mjs", "lib/verify-entry.ps1"]) {
+    const target = join(scripts, name);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, readFileSync(new URL(name, import.meta.url)));
+  }
+}
+
+for (const name of ["preflight-pr.ps1", "verify-local.ps1"]) {
+  const hasWindowsPowerShell = isWindows && existsSync(join(
+    process.env.SystemRoot ?? "C:/Windows", "System32/WindowsPowerShell/v1.0/powershell.exe"
+  ));
+  for (const [shell, installed] of [["pwsh", hasPwsh], ["powershell.exe", hasWindowsPowerShell]]) {
+    test(`${name} inherits one slot and preserves arguments and exit status under ${shell}`, {
+      skip: !isWindows || !hasPwsh || !installed,
+    }, () => {
+      const fixture = freshDir(`ps-entry-${name}-${shell}`);
+      copyLockFiles(fixture);
+      const entry = join(fixture, name);
+      const source = readFileSync(new URL(name, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+      const bodyStart = name === "preflight-pr.ps1" ? "\n$root = " : "\nfunction Resolve-GitPath";
+      const boundary = source.indexOf(bodyStart);
+      assert(boundary > 0, "fixture should replace only the heavy verification body");
+      writeFileSync(entry, source.slice(0, boundary) + [
+        "",
+        '$title = if (Test-Path variable:PrTitle) { $PrTitle } else { "" }',
+        '$body = if (Test-Path variable:PrBodyFile) { $PrBodyFile } else { "" }',
+        '@{slot=$env:CZ_VERIFY_LOCK_HELD_SLOT; title=$title; body=$body; major=$PSVersionTable.PSVersion.Major} | ConvertTo-Json -Compress',
+        "exit 23",
+        "",
+      ].join("\n"));
+      const inputs = name === "preflight-pr.ps1" ? ["-PrTitle", "A: title with spaces", "-PrBodyFile", "C:/body with spaces.md"] : [];
+      const slots = join(fixture, "slots");
+      const result = launch(shell, ["-NoProfile", "-File", entry, ...inputs], { CZ_VERIFY_SLOT_DIR: slots });
+      assert.equal(result.status, 23, result.stderr);
+      const output = JSON.parse(result.stdout);
+      assert.match(output.slot, /slot-.*\.json$/);
+      assert.equal(output.major, 7);
+      assert.equal(output.title, inputs[1] ?? "");
+      assert.equal(output.body, inputs[3] ?? "");
+      assert.deepEqual(slotFiles(slots), []);
+    });
+  }
+}
+
+test("backend run-tests restarts under one slot and forwards Node test filters and failures", {
+  skip: !isWindows || !hasPwsh,
+}, () => {
+  const fixture = freshDir("backend-entry");
+  const backend = join(fixture, "backend");
+  mkdirSync(join(backend, "scripts"), { recursive: true });
+  mkdirSync(join(backend, "lib"));
+  copyLockFiles(join(fixture, "scripts"));
+  for (const name of ["run-tests.js", "run-tests-args.mjs"]) {
+    writeFileSync(join(backend, "scripts", name), readFileSync(new URL(`../backend/scripts/${name}`, import.meta.url)));
+  }
+  writeFileSync(join(backend, "package.json"), '{"type":"module"}');
+  writeFileSync(join(backend, "test-setup.js"), "");
+  writeFileSync(join(backend, "lib/economyEngine.test.js"), [
+    'import { test } from "node:test";',
+    'test("selected", () => {',
+    '  if (!process.env.CZ_VERIFY_LOCK_HELD_SLOT) throw new Error("slot missing");',
+    '  throw new Error("intentional fixture failure under a slot");',
+    '});',
+    'test("filtered", () => { throw new Error("filter did not reach suite"); });',
+  ].join("\n"));
+
+  const slots = join(fixture, "slots");
+  const result = launch(process.execPath, [
+    join(backend, "scripts/run-tests.js"), "--test-name-pattern=^selected$", "--test-reporter=spec",
+  ], { CZ_VERIFY_SLOT_DIR: slots });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /intentional fixture failure under a slot/);
+  assert.doesNotMatch(result.stdout, /slot missing|filter did not reach suite/);
+  assert.deepEqual(slotFiles(slots), []);
+});
+test("an active waiter renews its heartbeat while capacity is full", { skip: !hasPwsh }, async () => {
+  const slots = freshDir("renewed-heartbeat");
+  const holder = runtimeHolder(slots, "claude", "heartbeat-holder", 1);
+  let waiter;
+  try {
+    await entered(holder);
+    waiter = runtimeHolder(slots, "claude", "heartbeat-waiter", 1);
+    const ticket = () => readdirSync(slots).find(name => name.startsWith("waiting-") && name.includes(`-${waiter.child.pid}-`));
+    assert(await waitFor(ticket, 10000), "waiter published a ticket");
+    const file = join(slots, ticket());
+    const initial = statSync(file).mtimeMs;
+    assert(await waitFor(() => statSync(file).mtimeMs > initial, 10000), "queued waiter refreshed mtime");
+    assert.equal(existsSync(waiter.marker), false, "renewing a ticket does not admit the waiter");
+  } finally {
+    await releaseHolders([holder, ...(waiter ? [waiter] : [])]);
+  }
 });

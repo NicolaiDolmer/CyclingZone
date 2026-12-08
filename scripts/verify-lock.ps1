@@ -200,6 +200,7 @@ $SlotDir = (Resolve-Path -LiteralPath $SlotDir).ProviderPath
 $StartTimeToleranceSec = 2
 # En ulaeselig slot-fil yngre end dette taeller som levende (kandidat under skrivning).
 $UnreadableGraceSec = 10
+$WaiterHeartbeatGraceSec = 30
 
 # Testsoem (#5566): de foerste N sletninger i denne proces fejler med vilje, saa
 # retry og udskudt sletning kan testes hvor en aaben fil aldrig blokerer en
@@ -251,7 +252,7 @@ function Read-SlotInfo([string]$path) {
   # lokal tid bag vores ryg, saa startedAt kommer ud som den blev skrevet.
   $doc = [System.Text.Json.JsonDocument]::Parse($text)
   try {
-    $info = [ordered]@{ pid = 0; startedAt = ""; acquiredAt = ""; expiresAt = ""; label = ""; runtime = "unknown"; worktree = "" }
+    $info = [ordered]@{ pid = 0; startedAt = ""; acquiredAt = ""; expiresAt = ""; heartbeat = ""; label = ""; runtime = "unknown"; worktree = "" }
     foreach ($prop in $doc.RootElement.EnumerateObject()) {
       $v = $prop.Value
       switch ($prop.Name) {
@@ -335,7 +336,7 @@ function Get-LiveSlots([int]$OwnPid = 0) {
 # A waiting record survives retries. It is never counted as a running slot by
 # older wrappers. Admission is serialized through a persistent FileShare.None
 # gate; do not unlink the gate when releasing its handle.
-function Get-LiveWaiters {
+function Get-LiveWaiters([switch]$Prune) {
   $result = New-Object System.Collections.Generic.List[object]
   $now = [DateTime]::UtcNow
   foreach ($file in @(Get-ChildItem -LiteralPath $SlotDir -Filter 'waiting-*.json' -File -ErrorAction SilentlyContinue)) {
@@ -348,8 +349,11 @@ function Get-LiveWaiters {
         if ($null -eq $queuedAt) { $queuedAt = $file.LastWriteTimeUtc }
         $expires = $queuedAt.AddSeconds($DefaultTimeout)
       }
-      if ($expires -le $now -or -not (Test-SlotOwnerAlive $info.pid $info.startedAt)) {
-        $null = Remove-SlotFile $file.FullName 1
+      # Legacy waiters do not update mtime. Their original deadline still applies.
+      $heartbeatExpired = $info.heartbeat -eq 'mtime' -and
+        ($now - $file.LastWriteTimeUtc).TotalSeconds -ge $WaiterHeartbeatGraceSec
+      if ($heartbeatExpired -or $expires -le $now -or -not (Test-SlotOwnerAlive $info.pid $info.startedAt)) {
+        if ($Prune) { $null = Remove-SlotFile $file.FullName 1 }
         continue
       }
       $result.Add([pscustomobject]@{ Name=$file.Name; Info=$info })
@@ -357,7 +361,7 @@ function Get-LiveWaiters {
     catch {
       if (((Get-Date).ToUniversalTime() - $file.LastWriteTimeUtc).TotalSeconds -lt $UnreadableGraceSec) {
         $result.Add([pscustomobject]@{ Name=$file.Name; Info=[pscustomobject]@{runtime='unknown';pid=0} })
-      } else { $null = Remove-SlotFile $file.FullName 1 }
+      } elseif ($Prune) { $null = Remove-SlotFile $file.FullName 1 }
     }
   }
   return $result.ToArray()
@@ -389,9 +393,9 @@ function Test-RuntimeEligible([string]$family, $running, $waiting) {
   return $same -lt $limit
 }
 
-function Get-QueuedWaiters($running) {
+function Get-QueuedWaiters($running, [switch]$Prune) {
   $runningIds = @($running | Where-Object { $null -ne $_.Info } | ForEach-Object { $_.Info.pid })
-  Get-LiveWaiters | Where-Object { $_.Info.pid -notin $runningIds }
+  Get-LiveWaiters -Prune:$Prune | Where-Object { $_.Info.pid -notin $runningIds }
 }
 
 function Get-EligibleWaiters($running, $waiting) {
@@ -488,11 +492,26 @@ if ($env:CZ_VERIFY_LOCK_HELD_SLOT) {
   }
 }
 
+function Update-WaitingTicket([string]$path) {
+  $now = [DateTime]::UtcNow
+  if ($path) {
+    $file = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+    if ($file -and ($now - $file.LastWriteTimeUtc).TotalSeconds -lt $WaiterHeartbeatGraceSec) {
+      [IO.File]::SetLastWriteTimeUtc($path, $now)
+      return $path
+    }
+    # A resumed waiter rejoins at the back and keeps its original deadline.
+    if ($file -and -not (Remove-SlotFile $path 1)) { Add-Pending $path }
+  }
+  $name = "waiting-$($now.ToString('yyyyMMddTHHmmssfff'))-$myPid-$([guid]::NewGuid().ToString('N').Substring(0,8)).json"
+  $newPath = Join-Path $SlotDir $name
+  $payload = [ordered]@{pid=$myPid;startedAt=$myStart;acquiredAt=$now.ToString('o');expiresAt=$deadline.AddSeconds(5).ToString('o');heartbeat='mtime';label=$labelText;runtime=$Runtime;worktree=$Worktree}
+  Write-SlotFile $newPath ([pscustomobject]$payload | ConvertTo-Json -Compress)
+  return $newPath
+}
+
 try {
-  $waitingName = "waiting-$((Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssfff'))-$myPid-$([guid]::NewGuid().ToString('N').Substring(0,8)).json"
-  $waitingFile = Join-Path $SlotDir $waitingName
-  $waitingPayload = [ordered]@{pid=$myPid;startedAt=$myStart;acquiredAt=(Get-Date).ToString('o');expiresAt=$deadline.AddSeconds(5).ToString('o');label=$labelText;runtime=$Runtime;worktree=$Worktree}
-  Write-SlotFile $waitingFile ([pscustomobject]$waitingPayload | ConvertTo-Json -Compress)
+  $waitingFile = Update-WaitingTicket
   while ($true) {
     Clear-Pending 1
 
@@ -502,9 +521,12 @@ try {
       try { $gate = [System.IO.File]::Open((Join-Path $SlotDir '.admission.lock'), [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None) }
       catch [System.IO.IOException] { $gate = $null }
       if ($null -ne $gate) {
+        # Renew under the same gate that removes stale waiting tickets.
+        $waitingFile = Update-WaitingTicket $waitingFile
+        $waitingName = [IO.Path]::GetFileName($waitingFile)
         $running = @(Get-LiveSlots -OwnPid $myPid | Where-Object { -not $_.Own })
         $inUse = $running.Count
-        $waiting = @(Get-QueuedWaiters $running)
+        $waiting = @(Get-QueuedWaiters $running -Prune)
         $eligible = @(Get-EligibleWaiters $running $waiting)
         # A short-lived ticket is still published for old wrapper compatibility.
         # Losers delete it before releasing admission, with the original retry

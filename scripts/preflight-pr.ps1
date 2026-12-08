@@ -22,7 +22,7 @@ $ErrorActionPreference = "Stop"
 
 . (Join-Path $PSScriptRoot "lib/verify-entry.ps1")
 if (Test-AutomaticVerifyLock) {
-  $pwsh = Join-Path $PSHOME "pwsh.exe"
+  $pwsh = (Get-Command pwsh -CommandType Application | Select-Object -First 1).Source
   $scriptArgs = @()
   if ($PrTitle) { $scriptArgs += @("-PrTitle", $PrTitle) }
   if ($PrBodyFile) { $scriptArgs += @("-PrBodyFile", $PrBodyFile) }

@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 
 . (Join-Path $PSScriptRoot "lib/verify-entry.ps1")
 if (Test-AutomaticVerifyLock) {
-  $pwsh = Join-Path $PSHOME "pwsh.exe"
+  $pwsh = (Get-Command pwsh -CommandType Application | Select-Object -First 1).Source
   & $pwsh -NoProfile -File (Join-Path $PSScriptRoot "verify-lock.ps1") -Automatic -Label "verify-local" -- $pwsh -NoProfile -File $PSCommandPath
   exit $LASTEXITCODE
 }
