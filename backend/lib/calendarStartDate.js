@@ -61,6 +61,38 @@ export function resolveCalendarFrom({ firstRaceDate, now = new Date() } = {}) {
 
 /** Første sæson hvor sidste løbsdag er en LØRDAG (#5833, ejer 14/10). Før: søndag (#4131). */
 export const SATURDAY_FINISH_FROM_SEASON = 5;
+export const SUNDAY_TRANSITION_FROM_SEASON = 7;
+
+const RACE_DATES_WITH_SUNDAY_TRANSITION = 27;
+
+function resolveSundayTransitionWindow({ firstRaceDay, raceDays, lastRaceDay, finishWeekday, finishWeekdayName }) {
+  const firstInstant = new Date(`${firstRaceDay}T12:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(firstRaceDay)
+    || !Number.isFinite(firstInstant.getTime())
+    || firstInstant.toISOString().slice(0, 10) !== firstRaceDay) {
+    throw new Error(`invalid first race date ${firstRaceDay}`);
+  }
+  if (weekday(firstRaceDay) !== 1) {
+    throw new Error(`first race date ${firstRaceDay} must be a Monday after the Sunday transition`);
+  }
+
+  const requiredLastRaceDay = addDays(firstRaceDay, RACE_DATES_WITH_SUNDAY_TRANSITION - 1);
+  if ((raceDays != null && raceDays !== RACE_DATES_WITH_SUNDAY_TRANSITION)
+    || (lastRaceDay != null && lastRaceDay !== requiredLastRaceDay)) {
+    throw new Error(`first race date ${firstRaceDay} requires ${RACE_DATES_WITH_SUNDAY_TRANSITION} race dates ending ${requiredLastRaceDay}`);
+  }
+
+  return {
+    seasonStartDate: addDays(firstRaceDay, -1),
+    firstRaceDay,
+    lastRaceDay: requiredLastRaceDay,
+    raceDays: RACE_DATES_WITH_SUNDAY_TRANSITION,
+    candidates: [{ lastRaceDay: requiredLastRaceDay, raceDays: RACE_DATES_WITH_SUNDAY_TRANSITION }],
+    derived: false,
+    finishWeekday,
+    finishWeekdayName,
+  };
+}
 
 const WEEKDAY_NAME = Object.freeze({ 0: "Sunday", 6: "Saturday" });
 
@@ -128,7 +160,8 @@ export function sundayEndCandidates(firstRaceDay, { minRaceDays = 21, maxRaceDay
 /**
  * Løs sæsonvinduet for en ny kalender.
  *
- * Præcedens: eksplicit `raceDays` > eksplicit `lastRaceDay` > udledt forslag.
+ * Fra S7 er vinduet fast: søndag som overgangsdag og 27 løbsdatoer fra mandag.
+ * For tidligere sæsoner er præcedens: eksplicit `raceDays` > eksplicit `lastRaceDay` > udledt forslag.
  * Det UDLEDTE forslag er den §2-lovlige længde der ligger tættest på S3's 31 (ved
  * uafgjort: den korteste). Det er et FORSLAG scriptet printer og ejeren kan overstyre —
  * ikke en ny låst konstant. Kaster hvis den valgte slutdato ikke ligger på sæsonens
@@ -138,7 +171,7 @@ export function sundayEndCandidates(firstRaceDay, { minRaceDays = 21, maxRaceDay
  * @param {{firstRaceDay:string, raceDays?:number|null, lastRaceDay?:string|null,
  *          seasonNumber?:number|null, referenceRaceDays?:number}} args
  *   seasonNumber: afgør slut-ugedagen. Uden den gælder søndag (reglen fra før #5833).
- * @returns {{firstRaceDay:string, lastRaceDay:string, raceDays:number, candidates:Array,
+ * @returns {{seasonStartDate?:string, firstRaceDay:string, lastRaceDay:string, raceDays:number, candidates:Array,
  *            derived:boolean, finishWeekday:number, finishWeekdayName:string}}
  */
 export function resolveSeasonWindow({
@@ -148,6 +181,9 @@ export function resolveSeasonWindow({
   if (!firstRaceDay) throw new Error("resolveSeasonWindow: firstRaceDay is required");
   const finishWeekday = seasonFinishWeekday(seasonNumber);
   const finishWeekdayName = WEEKDAY_NAME[finishWeekday];
+  if (Number(seasonNumber) >= SUNDAY_TRANSITION_FROM_SEASON) {
+    return resolveSundayTransitionWindow({ firstRaceDay, raceDays, lastRaceDay, finishWeekday, finishWeekdayName });
+  }
   const candidates = seasonEndCandidates(firstRaceDay, { finishWeekday });
 
   let chosenDays = null;

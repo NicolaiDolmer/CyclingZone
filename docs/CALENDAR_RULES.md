@@ -15,7 +15,7 @@ Reglerne lå før spredt over seks filer med hver sin dato og issue-reference. D
 
 Alle kalenderregler på ét sted: én række pr. niveau, én kolonne pr. løbstype. Hver celle peger på paragraffen hvor reglen, tallet, filen og begrundelsen står. Ændrer du en regel, ændrer du den i paragraffen **og** her. "—" betyder at løbstypen ikke findes på niveauet. **Fra S6** betyder at reglen kun binder kalendere bygget fra S6 (`calendarPlacementRulesForSeason`, `calendarTierCaps.js`); S3-S5 dømmes efter de regler de blev bygget med.
 
-**Gælder alle seniorniveauer og alle løbstyper:** løb hver kalenderdag (§2, 25/8) · eksakt kvote = density × løbsdatoer (§1b, 3/9) · samme antal løbsdage i alle fire divisioner, S6 = 140 (§1d, ejer 26/11) · én rytter ét løb pr. løbsdag (§2b, 25/8) · højst 5 datoer i træk uden endagsløb og uden etapeløb (§1a R16, 27/9) · **sæsonens sidste løbsdag har kun endagsløb** (§2, fra S6, ejer 26/11) · S6-vindue mandag 30/11 → lørdag 26/12 = 27 løbsdatoer, låst, med løb i julen (§2, ejer 26/11).
+**Gælder alle seniorniveauer og alle løbstyper:** løb hver kalenderdag i løbsvinduet (§2, 25/8) · eksakt kvote = density × løbsdatoer (§1b, 3/9) · samme antal løbsdage i alle fire divisioner, S6 = 140 (§1d, ejer 26/11) · én rytter ét løb pr. løbsdag (§2b, 25/8) · højst 5 datoer i træk uden endagsløb og uden etapeløb (§1a R16, 27/9) · **sæsonens sidste løbsdag har kun endagsløb** (§2, fra S6, ejer 26/11) · S6-vindue mandag 30/11 → lørdag 26/12 = 27 løbsdatoer, låst, med løb i julen (§2, ejer 26/11).
 
 | Niveau | Hele kalenderen | Monument | Endagsløb | Etapeløb | Grand Tour | World Tour-klasse |
 |---|---|---|---|---|---|---|
@@ -280,12 +280,13 @@ Alle puljer i en division kører stadig den samme kalender (#2276), så D4's lø
 
 | Regel | Værdi | Låst | Kilde |
 |---|---|---|---|
+| **Sæsonvindue fra S7** | 28 kalenderdatoer fra søndag til lørdag. Søndag er overgangsdag i den nye sæson uden løb. Første løbsdato er mandag og vinduet har 27 løbsdatoer. | **ejer 8/12** | [#9289](https://github.com/NicolaiDolmer/CyclingZone/issues/9289), [#9302](https://github.com/NicolaiDolmer/CyclingZone/issues/9302), `resolveSeasonWindow` i `calendarStartDate.js` |
 | **Løbsdatoer, sæson 6** | **27** (man 30/11 → **lør** 26/12), **med løb i julen** | **ejer 26/11** | [#5841](https://github.com/NicolaiDolmer/CyclingZone/issues/5841), `SEASON_RACE_DAYS_DEFAULT` + `SEASON_RACE_DATES` i `calendarStartDate.js`; mål 140 løbsdage i `SEASON_RACE_DAY_TARGET` (§1d) |
 | **Sæsonen slutter med endagsløb, fra S6** | sæsonens sidste løbsdag med løb bærer kun endagsløb; Vueltaen er aldrig sidste løb | **ejer 26/11** | #5841, binding R19 i `raceCalendarLanePacker.js`, gate `detectSeasonPlacementRuleViolations` |
 | **Løbsdatoer, sæson 5** | **32** (ons 28/10 → **lør** 28/11) | **14/10** | [#5833](https://github.com/NicolaiDolmer/CyclingZone/issues/5833) (forum-afstemning). Ikke i `SEASON_RACE_DAYS_DEFAULT`: `--last-day 2026-11-28` skal med ved `--apply` |
 | **Løbsdatoer, sæson 4** | **28** (man 28/9 → søn 25/10) | **3/9** | [#4270](https://github.com/NicolaiDolmer/CyclingZone/issues/4270), `SEASON_RACE_DAYS_DEFAULT` i `calendarStartDate.js` |
 | Løbsdatoer pr. sæson (S3) | 31 (28/8-27/9) | 25/8 | [#4218](https://github.com/NicolaiDolmer/CyclingZone/issues/4215) |
-| **Løb hver kalenderdag** | **ingen løbsfri dage inde i sæsonen — i ALLE divisioner** | 25/8 | [#4218](https://github.com/NicolaiDolmer/CyclingZone/issues/4215) |
+| **Løb hver kalenderdag** | **ingen løbsfri dage inde i løbsvinduet i seniordivisionerne. Fra S7 ligger overgangsdagen før første løbsdato.** | 25/8 | [#4218](https://github.com/NicolaiDolmer/CyclingZone/issues/4215) |
 | **Sæsonen slutter, fra S5** | **altid en lørdag** (erstatter søndagsreglen fra S5; søndag afvises) | **14/10** | [#5833](https://github.com/NicolaiDolmer/CyclingZone/issues/5833), `seasonFinishWeekday` i `calendarStartDate.js` |
 | Sæsonen slutter, S1-S4 | altid en søndag (uændret; S4 slutter søndag 25/10) | 23/8 | [#4131](https://github.com/NicolaiDolmer/CyclingZone/issues/4131) |
 | Bufferdag efter cutover | 1 dag uden løb | 18/8 | [#3467](https://github.com/NicolaiDolmer/CyclingZone/issues/3467) |

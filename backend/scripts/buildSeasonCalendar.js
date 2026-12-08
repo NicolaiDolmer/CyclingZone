@@ -120,7 +120,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { materializeTierCalendars, TIER_DENSITY } from "../lib/tierCalendarMaterializer.js";
-import { resolveCalendarFrom, resolveSeasonWindow, SEASON_RACE_DAYS_DEFAULT } from "../lib/calendarStartDate.js";
+import { resolveCalendarFrom, resolveSeasonWindow, SEASON_RACE_DAYS_DEFAULT, SUNDAY_TRANSITION_FROM_SEASON } from "../lib/calendarStartDate.js";
 import {
   SEASON_RACE_DAY_TARGET, resolveCommonRaceDayTarget, detectRaceDayEqualityViolations,
 } from "../lib/calendarRaceDayTargets.js";
@@ -711,6 +711,10 @@ if (isMain) {
   if (!Number.isInteger(seasonNumber) || seasonNumber < 1) {
     console.error("--season <N> kræves (heltal ≥ 1)"); process.exit(2);
   }
+  if (seasonNumber >= SUNDAY_TRANSITION_FROM_SEASON && !firstDay) {
+    console.error("--first-day YYYY-MM-DD kræves fra S7. Brug mandagens første løbsdato.");
+    process.exit(2);
+  }
   try { assertCalendarSquad(squad); } catch (e) { console.error(`--squad: ${e.message}`); process.exit(2); }
 
   // #5795: planlæg mod S4's MÅLSTRUKTUR (D4 E-H behandles som pensioneret), så kalenderen kan
@@ -739,8 +743,10 @@ if (isMain) {
     // `from` = dagen FØR første løbsdag. resolveCalendarFrom kaster hvis datoen ikke er
     // strengt i fremtiden (27/6-blitz-guarden) — vi fanger den ikke, den SKAL stoppe os.
     const from = resolveCalendarFrom({ firstRaceDate: firstDay || undefined });
-    // resolveCalendarFrom's `from` er dagen FØR dag 0; første løbsdag er dagen efter.
-    const firstRaceDay = new Date(from.getTime() + 86_400_000).toISOString().slice(0, 10);
+    // Fra S7 valideres den eksplicitte dato uden normalisering. Ældre sæsoner bruger det hidtidige anker.
+    const firstRaceDay = seasonNumber >= SUNDAY_TRANSITION_FROM_SEASON
+      ? firstDay
+      : new Date(from.getTime() + 86_400_000).toISOString().slice(0, 10);
 
     // §2: længden UDLEDES (fast slut-ugedag, løbsdatoer = slut − start + 1). Slut-ugedagen
     // er søndag til og med S4 (#4131) og lørdag fra S5 (#5833, ejer 14/10). Uden et
@@ -752,6 +758,7 @@ if (isMain) {
     const { window, seasonDefaultDays, explicitDays, finishLabel } = resolveBuildSeasonWindow({
       seasonNumber, firstRaceDay, raceDaysArg, lastDayArg,
     });
+    const seasonStartDate = window.seasonStartDate ?? firstDay ?? firstRaceDay;
     const realDays = window.raceDays;
     const quotas = quotasForRaceDays(realDays);
 
@@ -775,11 +782,15 @@ if (isMain) {
     }
 
     // Sæson-rækken skal findes: races.season_id har FK til seasons.id.
-    const { data: seasonRow } = await supabase.from("seasons").select("id, number, status, start_date").eq("id", seasonId).maybeSingle();
+    const { data: seasonRow, error: seasonReadError } = await supabase.from("seasons").select("id, number, status, start_date").eq("id", seasonId).maybeSingle();
+    if (seasonReadError) throw new Error(`sæson ${seasonNumber}: kunne ikke læse startdato: ${seasonReadError.message}`);
+    if (seasonRow && window.seasonStartDate && seasonRow.start_date !== seasonStartDate) {
+      throw new Error(`sæson ${seasonNumber}: start_date ${seasonRow.start_date} skal være overgangsdatoen ${seasonStartDate}`);
+    }
     if (!seasonRow) {
       console.log(`\n  ⚠ sæson ${seasonNumber} findes ikke i seasons.`);
       if (!apply) {
-        console.log(`     Ved --apply oprettes den med status='upcoming' og start_date = første løbsdag.`);
+        console.log(`     Ved --apply oprettes den med status='upcoming' og start_date = ${seasonStartDate}.`);
         console.log(`     Sæson-transitionen promoverer selv 'upcoming' → 'active' (insertSeasonIfMissing i seasonTransition.js),`);
         console.log(`     så pre-create kolliderer IKKE med cutoveren.`);
       }
@@ -1131,7 +1142,7 @@ if (isMain) {
       }
 
       if (!seasonRow) {
-        const { error } = await supabase.from("seasons").insert({ id: seasonId, number: seasonNumber, status: "upcoming", start_date: firstDay, end_date: null });
+        const { error } = await supabase.from("seasons").insert({ id: seasonId, number: seasonNumber, status: "upcoming", start_date: seasonStartDate, end_date: null });
         if (error) throw new Error(`kunne ikke oprette sæson-rækken: ${error.message}`);
         console.log(`\n  ✓ sæson ${seasonNumber} oprettet med status='upcoming' (transitionen promoverer den til 'active').`);
 
@@ -1142,6 +1153,9 @@ if (isMain) {
         const { data: createdRow } = await supabase.from("seasons").select("id, number, status, start_date").eq("id", seasonId).maybeSingle();
         const createdGate = evaluateSeasonCalendarWriteGate({ seasonRow: createdRow });
         console.log(`  §2c skrive-gate mod den oprettede række: ${createdGate.allowed ? "✅ TILLADT" : "❌ NÆGTET"} (${createdGate.code})`);
+        if (window.seasonStartDate && createdRow?.start_date !== seasonStartDate) {
+          throw new Error(`sæson ${seasonNumber}: den oprettede rækkes startdato skal være ${seasonStartDate}`);
+        }
         if (!createdGate.allowed) {
           console.error(`\n❌ STOP: ${describeSeasonCalendarWriteGate(createdGate, seasonNumber)}`);
           console.error(`   Sæson-rækken er oprettet, men INGEN kalender er skrevet. Undersøg rækkens status før du kører igen.`);
@@ -1184,7 +1198,7 @@ if (isMain) {
       // kalenderen skrives.
       const transitionKeyResult = await ensureSeasonTransitionPlannedAt({
         supabase,
-        seasonStartDate: seasonRow?.start_date ?? firstDay,
+        seasonStartDate: seasonRow?.start_date ?? seasonStartDate,
         target: transition.at,
       });
       if (transitionKeyResult.updated) {
