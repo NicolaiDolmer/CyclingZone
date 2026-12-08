@@ -104,6 +104,7 @@ export async function withSeasonCutoverWorker({ supabase, fromSeason, toSeason, 
       await mark('season_end');
     }
     await renew();
+    if (!progress.start_completed_at) await ensureSeasonStandings(supabase, toSeason.id);
     const result = await work({ progress, mark, renew });
     if (['published', 'already_published'].includes(result?.status)) await mark('finalization');
     else await mark('release');

@@ -12752,7 +12752,8 @@ router.post("/admin/seasons/:id/start", requireAdmin, adminWriteLimiter, async (
     if (!season) return res.status(404).json({ error: "Sæson ikke fundet" });
     if (Number(season.number) >= SUNDAY_TRANSITION_FROM_SEASON) {
       const cutover = await advanceSeasonCutover({ supabase, toSeasonId: seasonId, now: new Date(), adminUserId: req.user?.id });
-      return res.status(['waiting', 'busy'].includes(cutover.status) ? 409 : 200).json({ ok: !['waiting', 'busy'].includes(cutover.status), cutover });
+      const success = !['waiting', 'busy'].includes(cutover.status);
+      return res.status(success ? 200 : 409).json({ success, season_id: seasonId, number: season.number, cutover });
     }
     if (season.status !== "upcoming") {
       return res.status(400).json({ error: "Kun kommende sæsoner kan startes" });

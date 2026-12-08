@@ -1,3 +1,4 @@
+import { runValuesAfterTransition } from "./sundayValueSweep.js";
 import { isAcademyEnabled } from "./academyFlag.js";
 import { promoteSeasonSquads, loadSquadPromotionNotices, readSeasonSquadPromotions } from "./seasonSquadPromotion.js";
 import { assessFinalTrainingDateSettlement, loadFinalTrainingDate } from './seasonTransitionReadiness.js';
@@ -1787,6 +1788,10 @@ async function finalizeSeasonTransition({
     });
   } catch (err) {
     log.push({ phase: "contract_expiring_notifications", error: err.message });
+  }
+
+  if (atomicCutover) {
+    void runValuesAfterTransition({ supabase, now: new Date(transitionAtIso) });
   }
 
   // #2921 · SLUT-anker med hele fase-listen (inkl. de fejl som de isolerede
