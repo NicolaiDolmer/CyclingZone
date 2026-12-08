@@ -25,7 +25,7 @@ test('#9031 acknowledges exactly the outbox versions that reached the sender', a
     await db.exec(tableDefinition(partial,table));
   }
   await db.exec(await file('2026-12-08-9248-training-race-slot-alarm.sql'));
-  const attemptedAt = new Date().toISOString();
+  const attemptedAt = '2026-12-06T01:15:00Z';
   for (const team of [TEAM,OTHER_TEAM]) {
     await db.query("INSERT INTO training_date_work(team_id,season_id,tick_date,game_days,expected_rider_ids,deadline_at) " +
       "VALUES($1,$2,$3,ARRAY[41,42,43,44,45],'{}','2026-12-06T01:00Z')", [team,SEASON,DATE]);

@@ -218,7 +218,8 @@ jobs:
           set -euo pipefail
           test -n "$RACE_SLOT_PG_PORT"
           psql_path=$(command -v psql)
-          export RACE_SLOT_PG_BIN="$(dirname "$psql_path")"
+          RACE_SLOT_PG_BIN=$(dirname "$psql_path")
+          export RACE_SLOT_PG_BIN
           node --test --test-reporter=spec lib/trainingRaceSlot9248.pg17.test.js lib/trainingRaceSlot9248.pglite.test.js
 
       # #5928: offline recovery replay drives the real training engine; a new
