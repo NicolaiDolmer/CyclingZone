@@ -199,6 +199,11 @@ export const MANAGER_SETUP_REGISTRY = Object.freeze([
     why: "#5928: deadline reconciliation alarms retain historical evidence and must never be copied as new-season work.",
   },
   {
+    table: "training_quarantine_heals",
+    disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
+    why: "#6470: archived evidence for an automatically healed quarantine on one training date; history of its original season, never manager configuration.",
+  },
+  {
     table: "academy_graduation",
     disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
     why: "Motor-output fra akademiet — hvem der dimitterede en given sæson. Manageren konfigurerer intet her.",

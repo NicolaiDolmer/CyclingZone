@@ -64,6 +64,7 @@ export async function runSweepScenario({ runNormalizedTrainingDateSweep, resetCa
     ...(logger ? { logger } : {}),
     now: new Date("2026-11-20T21:00:00Z"),
     elapsedClock: () => 0,
+    healQuarantine: async () => [], // #6470: no quarantine to heal in these scenarios
     loadIndex: async () => ({ today: "2026-11-20", jobs: [{ tickDate: "2026-11-20", season: { id: "s", number: 6 } }] }),
     loadContext: async () => context,
     loadWorkRows: async () => workRows,
