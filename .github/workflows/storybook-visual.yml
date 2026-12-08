@@ -19,7 +19,7 @@ jobs:
     # Drafts only run through the repository's explicit snapshot refresh label.
     if: >-
       (github.event.action != 'labeled' && !github.event.pull_request.draft) ||
-      (github.event.action == 'labeled' && github.event.label.name == 'opdater snapshots' &&
+      (github.event.action == 'labeled' && github.event.label.name == 'storybook snapshots' &&
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -35,6 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ github.event.action == 'labeled' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7

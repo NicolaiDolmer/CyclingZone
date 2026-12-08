@@ -31,7 +31,7 @@ Set-Location frontend
 pwsh -File ../scripts/verify-lock.ps1 -Max 2 -- npm exec -- playwright test -c playwright.storybook.config.ts
 ```
 
-Storybook Visual sammenligner pixels i det låste Playwright-image, som kører i GitHub Actions. Playwright bruger 1440 × 900 på desktop og 390 × 844 i begge mobilprojekter, i lyst og mørkt tema. Lokal kørsel uden imaget gemmer billeder og kører axe. Brug PR-labelen `opdater snapshots` til selv at starte en baselinekørsel på en kladde. Nye stories får baselines i Actions-artifaktet. Gennemgå billederne og commit dem som en del af PR'en. Ved en tilsigtet ændring af en eksisterende story kan den specifikke baseline fornys med `--update-snapshots=changed` i samme image.
+Storybook Visual sammenligner pixels i det låste Playwright-image, som kører i GitHub Actions. Playwright bruger 1440 × 900 på desktop og 390 × 844 i begge mobilprojekter, i lyst og mørkt tema. Lokal kørsel uden imaget gemmer billeder og kører axe. Brug PR-labelen `storybook snapshots` til selv at starte en baselinekørsel på en kladde. Nye stories får baselines i Actions-artifaktet. Gennemgå billederne og commit dem som en del af PR'en. Ved en tilsigtet ændring af en eksisterende story kan den specifikke baseline fornys med `--update-snapshots=changed` i samme image.
 
 ## Vercel-preview
 
