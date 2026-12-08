@@ -43,9 +43,18 @@ import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { needsVerifyLock, runVerification } from "../../scripts/run-verification.mjs";
 import { testArgumentBatches } from "./run-tests-args.mjs";
 
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+if (needsVerifyLock()) {
+  process.exit(runVerification(process.execPath, process.argv.slice(1), {
+    cwd: backendRoot,
+    label: "backend test suite",
+    lockRequired: true,
+  }));
+}
+
 const ISOLATED_RELATIVE = path.join("lib", "economyEngine.test.js");
 const IGNORED_DIRS = new Set(["node_modules", ".git"]);
 const TEST_FILE_SUFFIXES = Object.freeze([".test.js", ".test.ts", ".test.mjs"]);

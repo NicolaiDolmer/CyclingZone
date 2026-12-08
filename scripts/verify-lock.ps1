@@ -90,11 +90,13 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $Max = 2
-$Timeout = 1800
+$DefaultTimeout = 1800
+$Timeout = $DefaultTimeout
 $SlotDir = ""
 $Label = ""
 $Status = $false
 $Runtime = ""
+$Automatic = $false
 $Worktree = [System.IO.Path]::GetFullPath($PWD.ProviderPath)
 $cmd = @()
 
@@ -120,7 +122,7 @@ function Get-RawScriptArgs {
   return $null
 }
 $rawArgs = Get-RawScriptArgs
-$argv = if ($null -ne $rawArgs) { @($rawArgs) } else { @($args) }
+$argv = @(if ($null -ne $rawArgs) { $rawArgs } else { $args })
 $i = 0
 while ($i -lt $argv.Count) {
   $a = [string]$argv[$i]
@@ -134,6 +136,7 @@ while ($i -lt $argv.Count) {
   if ($a -ieq '-SlotDir' -and ($i + 1) -lt $argv.Count) { $SlotDir = [string]$argv[$i + 1]; $i += 2; continue }
   if ($a -ieq '-Label' -and ($i + 1) -lt $argv.Count) { $Label = [string]$argv[$i + 1]; $i += 2; continue }
   if ($a -ieq '-Runtime' -and ($i + 1) -lt $argv.Count) { $Runtime = [string]$argv[$i + 1]; $i += 2; continue }
+  if ($a -ieq '-Automatic') { $Automatic = $true; $i++; continue }
   if ($a -ieq '-Status') { $Status = $true; $i++; continue }
   # Alt andet = starten paa kommandoen (saa "-- " kan udelades).
   while ($i -lt $argv.Count) { $cmd += [string]$argv[$i]; $i++ }
@@ -151,11 +154,19 @@ if (-not $Runtime) {
   if ($env:CZ_VERIFY_RUNTIME) { $Runtime = $env:CZ_VERIFY_RUNTIME }
   elseif ($env:CODEX_THREAD_ID -or $env:CODEX_SESSION_ID) { $Runtime = 'codex' }
   elseif ($env:CLAUDECODE) { $Runtime = 'claude' }
+  elseif ($Automatic) { $Runtime = 'manual' }
   else { $Runtime = 'unknown' }
 }
 $Runtime = $Runtime.ToLowerInvariant()
 if ($Runtime -notin @('codex','claude','manual','unknown')) { Write-Fail 'verify-lock: Runtime must be codex, claude, manual or unknown.'; exit 2 }
 if ($Max -lt 1 -or $Max -gt 2) { Write-Fail 'verify-lock: Max must be 1 or 2.'; exit 2 }
+
+# Applies to both automatic commands and explicitly wrapped legacy callers.
+$capacity = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'verify-capacity.json') -Raw | ConvertFrom-Json -AsHashtable
+$machine = [Environment]::MachineName.ToUpperInvariant()
+$machineMax = if ($capacity.ContainsKey($machine)) { $capacity[$machine] } else { $capacity['default'] }
+if ($machineMax -notin @(1, 2)) { Write-Fail 'verify-lock: machine capacity must be 1 or 2.'; exit 2 }
+$Max = [Math]::Min($Max, $machineMax)
 
 # --- Slot-mappe --------------------------------------------------------------
 if (-not $SlotDir) {
@@ -189,6 +200,7 @@ $SlotDir = (Resolve-Path -LiteralPath $SlotDir).ProviderPath
 $StartTimeToleranceSec = 2
 # En ulaeselig slot-fil yngre end dette taeller som levende (kandidat under skrivning).
 $UnreadableGraceSec = 10
+$WaiterHeartbeatGraceSec = 30
 
 # Testsoem (#5566): de foerste N sletninger i denne proces fejler med vilje, saa
 # retry og udskudt sletning kan testes hvor en aaben fil aldrig blokerer en
@@ -240,7 +252,7 @@ function Read-SlotInfo([string]$path) {
   # lokal tid bag vores ryg, saa startedAt kommer ud som den blev skrevet.
   $doc = [System.Text.Json.JsonDocument]::Parse($text)
   try {
-    $info = [ordered]@{ pid = 0; startedAt = ""; acquiredAt = ""; label = ""; runtime = "unknown"; worktree = "" }
+    $info = [ordered]@{ pid = 0; startedAt = ""; acquiredAt = ""; expiresAt = ""; heartbeat = ""; label = ""; runtime = "unknown"; worktree = "" }
     foreach ($prop in $doc.RootElement.EnumerateObject()) {
       $v = $prop.Value
       switch ($prop.Name) {
@@ -257,7 +269,7 @@ function Read-SlotInfo([string]$path) {
 }
 
 function Invoke-SlotDelete([string]$path) {
-  if ($script:injectedDeleteFailures -gt 0) {
+  if ($script:injectedDeleteFailures -gt 0 -and (Get-SlotNamePid ([IO.Path]::GetFileName($path))) -gt 0) {
     $script:injectedDeleteFailures--
     throw [System.IO.IOException]::new("verify-lock testsoem: injiceret slettefejl")
   }
@@ -324,18 +336,32 @@ function Get-LiveSlots([int]$OwnPid = 0) {
 # A waiting record survives retries. It is never counted as a running slot by
 # older wrappers. Admission is serialized through a persistent FileShare.None
 # gate; do not unlink the gate when releasing its handle.
-function Get-LiveWaiters {
+function Get-LiveWaiters([switch]$Prune) {
   $result = New-Object System.Collections.Generic.List[object]
+  $now = [DateTime]::UtcNow
   foreach ($file in @(Get-ChildItem -LiteralPath $SlotDir -Filter 'waiting-*.json' -File -ErrorAction SilentlyContinue)) {
     try {
       $info = Read-SlotInfo $file.FullName
-      if (Test-SlotOwnerAlive $info.pid $info.startedAt) { $result.Add([pscustomobject]@{ Name=$file.Name; Info=$info }) }
-      else { $null = Remove-SlotFile $file.FullName 1 }
+      $expires = ConvertTo-UtcInstant $info.expiresAt
+      if ($null -eq $expires) {
+        # Old wrappers did not record their timeout. Bound their age by the legacy default.
+        $queuedAt = ConvertTo-UtcInstant $info.acquiredAt
+        if ($null -eq $queuedAt) { $queuedAt = $file.LastWriteTimeUtc }
+        $expires = $queuedAt.AddSeconds($DefaultTimeout)
+      }
+      # Legacy waiters do not update mtime. Their original deadline still applies.
+      $heartbeatExpired = $info.heartbeat -eq 'mtime' -and
+        ($now - $file.LastWriteTimeUtc).TotalSeconds -ge $WaiterHeartbeatGraceSec
+      if ($heartbeatExpired -or $expires -le $now -or -not (Test-SlotOwnerAlive $info.pid $info.startedAt)) {
+        if ($Prune) { $null = Remove-SlotFile $file.FullName 1 }
+        continue
+      }
+      $result.Add([pscustomobject]@{ Name=$file.Name; Info=$info })
     } catch [System.IO.FileNotFoundException], [System.IO.DirectoryNotFoundException] { continue }
     catch {
       if (((Get-Date).ToUniversalTime() - $file.LastWriteTimeUtc).TotalSeconds -lt $UnreadableGraceSec) {
         $result.Add([pscustomobject]@{ Name=$file.Name; Info=[pscustomobject]@{runtime='unknown';pid=0} })
-      } else { $null = Remove-SlotFile $file.FullName 1 }
+      } elseif ($Prune) { $null = Remove-SlotFile $file.FullName 1 }
     }
   }
   return $result.ToArray()
@@ -367,8 +393,21 @@ function Test-RuntimeEligible([string]$family, $running, $waiting) {
   return $same -lt $limit
 }
 
+function Get-QueuedWaiters($running, [switch]$Prune) {
+  $runningIds = @($running | Where-Object { $null -ne $_.Info } | ForEach-Object { $_.Info.pid })
+  Get-LiveWaiters -Prune:$Prune | Where-Object { $_.Info.pid -notin $runningIds }
+}
+
+function Get-EligibleWaiters($running, $waiting) {
+  $waveRuntime = Get-WaveRuntime
+  $waiting | Where-Object { Test-RuntimeEligible (Get-DeclaredRuntime $_) $running $waiting } |
+    Sort-Object @{Expression={if ((Get-DeclaredRuntime $_) -eq $waveRuntime) {0}else{1}}}, Name
+}
+
 if ($Status) {
   $slots = @(Get-LiveSlots)
+  $waiting = @(Get-QueuedWaiters $slots)
+  $eligible = @(Get-EligibleWaiters $slots $waiting)
   Write-Host "=== verify-lock status ($($slots.Count)/$Max slots i brug) ===" -ForegroundColor Cyan
   Write-Host "Slot-mappe: $SlotDir"
   foreach ($s in $slots) {
@@ -380,12 +419,23 @@ if ($Status) {
       Write-Host "  (ulaeselig: $($s.Name))"
     }
   }
+  Write-Host "Koe: venter=$($waiting.Count)"
+  foreach ($waiter in $waiting) {
+    $info = $waiter.Info
+    if (-not $info.pid) { Write-Host "  (venter paa laesbar koe-post: $($waiter.Name))"; continue }
+    $reason = if ($slots.Count -ge $Max) { 'alle slots er optaget' }
+      elseif ($waiter.Name -notin @($eligible | ForEach-Object { $_.Name })) { 'runtime-adgang' }
+      elseif ($waiter.Name -ne $eligible[0].Name) { "bag pid=$($eligible[0].Info.pid) i koe" }
+      else { 'klar til admission' }
+    $queued = ConvertTo-UtcInstant $info.acquiredAt
+    $age = if ($null -ne $queued) { [Math]::Round([Math]::Max(0, ([DateTime]::UtcNow - $queued).TotalMinutes), 1) } else { 'ukendt' }
+    Write-Host ("  pid={0} runtime={1} worktree={2} alderMin={3} aarsag={4} label={5}" -f $info.pid,$info.runtime,$info.worktree,$age,$reason,$info.label)
+  }
   exit 0
 }
 
 # --- Kommando ----------------------------------------------------------------
-$cmd = @($cmd | Where-Object { $_ -ne "" })
-if ($cmd.Count -eq 0) {
+if ($cmd.Count -eq 0 -or -not $cmd[0]) {
   Write-Fail "verify-lock: ingen kommando. Brug: pwsh -File scripts/verify-lock.ps1 -Max 2 -Timeout 1800 -- <kommando>"
   exit 2
 }
@@ -442,11 +492,26 @@ if ($env:CZ_VERIFY_LOCK_HELD_SLOT) {
   }
 }
 
+function Update-WaitingTicket([string]$path) {
+  $now = [DateTime]::UtcNow
+  if ($path) {
+    $file = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+    if ($file -and ($now - $file.LastWriteTimeUtc).TotalSeconds -lt $WaiterHeartbeatGraceSec) {
+      [IO.File]::SetLastWriteTimeUtc($path, $now)
+      return $path
+    }
+    # A resumed waiter rejoins at the back and keeps its original deadline.
+    if ($file -and -not (Remove-SlotFile $path 1)) { Add-Pending $path }
+  }
+  $name = "waiting-$($now.ToString('yyyyMMddTHHmmssfff'))-$myPid-$([guid]::NewGuid().ToString('N').Substring(0,8)).json"
+  $newPath = Join-Path $SlotDir $name
+  $payload = [ordered]@{pid=$myPid;startedAt=$myStart;acquiredAt=$now.ToString('o');expiresAt=$deadline.AddSeconds(5).ToString('o');heartbeat='mtime';label=$labelText;runtime=$Runtime;worktree=$Worktree}
+  Write-SlotFile $newPath ([pscustomobject]$payload | ConvertTo-Json -Compress)
+  return $newPath
+}
+
 try {
-  $waitingName = "waiting-$((Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssfff'))-$myPid-$([guid]::NewGuid().ToString('N').Substring(0,8)).json"
-  $waitingFile = Join-Path $SlotDir $waitingName
-  $waitingPayload = [ordered]@{pid=$myPid;startedAt=$myStart;acquiredAt=(Get-Date).ToString('o');label=$labelText;runtime=$Runtime;worktree=$Worktree}
-  Write-SlotFile $waitingFile ([pscustomobject]$waitingPayload | ConvertTo-Json -Compress)
+  $waitingFile = Update-WaitingTicket
   while ($true) {
     Clear-Pending 1
 
@@ -456,13 +521,13 @@ try {
       try { $gate = [System.IO.File]::Open((Join-Path $SlotDir '.admission.lock'), [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None) }
       catch [System.IO.IOException] { $gate = $null }
       if ($null -ne $gate) {
+        # Renew under the same gate that removes stale waiting tickets.
+        $waitingFile = Update-WaitingTicket $waitingFile
+        $waitingName = [IO.Path]::GetFileName($waitingFile)
         $running = @(Get-LiveSlots -OwnPid $myPid | Where-Object { -not $_.Own })
         $inUse = $running.Count
-        $runningIds = @($running | Where-Object { $null -ne $_.Info } | ForEach-Object { $_.Info.pid })
-        $waiting = @(Get-LiveWaiters | Where-Object { $_.Info.pid -notin $runningIds })
-        $waveRuntime = Get-WaveRuntime
-        $eligible = @($waiting | Where-Object { Test-RuntimeEligible (Get-DeclaredRuntime $_) $running $waiting } |
-          Sort-Object @{Expression={if ((Get-DeclaredRuntime $_) -eq $waveRuntime) {0}else{1}}}, Name)
+        $waiting = @(Get-QueuedWaiters $running -Prune)
+        $eligible = @(Get-EligibleWaiters $running $waiting)
         # A short-lived ticket is still published for old wrapper compatibility.
         # Losers delete it before releasing admission, with the original retry
         # path for pinned/deferred own files (#5566).
@@ -477,6 +542,8 @@ try {
         $rank = [array]::IndexOf($ranked,$name)
         if ($inUse -lt $Max -and $eligible.Count -gt 0 -and $eligible[0].Name -eq $waitingName -and $rank -ge 0 -and $rank -lt $Max) {
           $slotFile=$candidate; $candidate=$null
+          # After admission this owner no longer belongs to the queue.
+          if (-not (Remove-SlotFile $waitingFile 1)) { Add-Pending $waitingFile }
         } else {
           if (-not (Remove-SlotFile $candidate)) {
             Add-Pending $candidate
