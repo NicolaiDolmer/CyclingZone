@@ -28,6 +28,8 @@ const WAIT_RE = new RegExp(`(?:^|[^\\p{L}])(?:${WAIT_WORDS.join('|')})(?![\\p{L}
 
 // Efter vente-ordet laeses et kort vindue (til saetningens slutning, maks 120 tegn).
 const WINDOW_MAX = 120;
+const NEGATION_RE = /^\s*(?:ikke|ej|not|no\s+longer|længere\s+ikke)(?![\p{L}])/iu;
+const NEGATION_BEFORE_RE = /(?:ikke|ej|not|no\s+longer)\s*$/i;
 const REF_RE = /(?:#|\/(?:pull|issues)\/)(\d{1,7})\b/g;
 
 /**
@@ -44,6 +46,8 @@ export function waitingTargets(text) {
     let window = clean.slice(start, start + WINDOW_MAX);
     const stop = window.search(/[.;!?](?=\s|$)|\n|\s{2,}/);
     if (stop >= 0) window = window.slice(0, stop);
+    // "afventer ikke længere #N" / "no longer waiting on #N" er det modsatte.
+    if (NEGATION_RE.test(window) || NEGATION_BEFORE_RE.test(clean.slice(Math.max(0, m.index - 16), m.index + 1))) continue;
     for (const r of window.matchAll(REF_RE)) {
       const n = Number(r[1]);
       if (Number.isSafeInteger(n) && n > 0 && !found.includes(n)) found.push(n);
@@ -97,7 +101,8 @@ function excerptAround(text, target) {
   const i = clean.indexOf(`#${target}`);
   const from = Math.max(0, i - 60);
   const s = clean.slice(from, i + String(target).length + 40).trim();
-  return (from > 0 ? '…' : '') + s.replace(/"/g, "'") + '…';
+  // @login i et citat maa ikke pinge personen igen (offentligt repo).
+  return (from > 0 ? '…' : '') + s.replace(/"/g, "'").replace(/@(?=[\w-])/g, '@\u200b') + '…';
 }
 
 /**
@@ -110,6 +115,8 @@ function excerptAround(text, target) {
  *   (saa har nogen allerede handlet), og omtalen er hoejst `maxMentionAgeMs` gammel.
  * @returns {{notify: boolean, reason: string, mention?: object}}
  */
+export const MERGED_MAX_MENTION_AGE_MS = 30 * 864e5;
+
 export function shouldNotify({ source, target, mode = 'merged', now = new Date(), minWaitMs = 60 * 60 * 1000, maxMentionAgeMs = 3 * 864e5 }) {
   if (!source || source.state !== 'open') return { notify: false, reason: 'kilden er ikke aaben' };
   if (!target?.closed_at) return { notify: false, reason: 'target er ikke lukket' };
@@ -117,7 +124,11 @@ export function shouldNotify({ source, target, mode = 'merged', now = new Date()
   if (notifiedTargets(source.comments).has(Number(target.number))) return { notify: false, reason: 'allerede besked' };
   const mention = latestWaitingMention(source, Number(target.number));
   if (!mention) return { notify: false, reason: 'ingen vente-omtale' };
-  if (mode === 'merged') return { notify: true, reason: 'venter paa netop lukket target', mention };
+  // Gamle omtaler (fx i en beslutningsdagbog) er historik, ikke et spor der venter nu.
+  if (mode === 'merged') {
+    if (now.getTime() - Date.parse(mention.at) > MERGED_MAX_MENTION_AGE_MS) return { notify: false, reason: 'omtalen er for gammel' };
+    return { notify: true, reason: 'venter paa netop lukket target', mention };
+  }
   // Gamle omtaler (fx i en beslutningsdagbog) er historik, ikke et spor der venter nu.
   if (now.getTime() - Date.parse(mention.at) > maxMentionAgeMs) return { notify: false, reason: 'omtalen er for gammel' };
   const since = Math.max(Date.parse(target.closed_at), Date.parse(mention.at));

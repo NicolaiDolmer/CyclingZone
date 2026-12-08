@@ -86,3 +86,15 @@ test('parseArgs og summary', () => {
   const md = summaryMarkdown({ actions: [{ source: 1, title: 'a|b', target: 2, waitedMs: 2 * 36e5 }] }, { sweep: true });
   assert.match(md, /\| #1 \| a\/b \| #2 \| 2 t \|/);
 });
+
+test('review 8/12: negationer, @-ping og gamle omtaler i merged-mode', () => {
+  assert.deepEqual(waitingTargets('Afventer ikke længere #9309'), []);
+  assert.deepEqual(waitingTargets('Venter ikke på #5 mere'), []);
+  assert.deepEqual(waitingTargets('No longer blocked by #7'), []);
+  const v = shouldNotify({ source: src([c(9, 'afventer #9309 fra @someone')]), target });
+  assert.equal(v.notify, true);
+  assert.ok(!/@someone/.test(v.mention.excerpt), 'citatet pinger ikke');
+  const old = src([c(9, 'afventer #9309')]);
+  const now = new Date(Date.UTC(2027, 1, 1));
+  assert.equal(shouldNotify({ source: old, target, now }).notify, false, 'over 30 dage gammel omtale');
+});

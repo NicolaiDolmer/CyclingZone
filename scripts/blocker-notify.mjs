@@ -136,11 +136,19 @@ export function run(opts, { log = console.log } = {}) {
   const capped = actions.slice(0, opts.maxComments);
   for (const a of capped) {
     log(`${opts.dryRun ? '[dry-run] ' : ''}#${a.source} venter paa #${a.target} (lukket) -> kommentar`);
-    if (!opts.dryRun) postComment(opts.repo, a.source, a.body);
+    if (opts.dryRun) continue;
+    // Et laast issue eller en fork-PR (403) maa ikke stoppe resten af sporene.
+    try {
+      postComment(opts.repo, a.source, a.body);
+      a.posted = true;
+    } catch (err) {
+      a.error = String(err?.stderr || err?.message || err).split('\n')[0];
+      log(`  kunne ikke skrive paa #${a.source}: ${a.error}`);
+    }
   }
   if (actions.length > capped.length) log(`(${actions.length - capped.length} flere over loftet --max-comments ${opts.maxComments}; tages i naeste koersel)`);
   if (!actions.length) log('Ingen spor venter paa noget, der allerede er sket.');
-  return { actions, posted: opts.dryRun ? 0 : capped.length };
+  return { actions, posted: capped.filter((a) => a.posted).length };
 }
 
 export function summaryMarkdown(result, opts) {
