@@ -1,6 +1,18 @@
 -- Refs #6765, #9297. Publish the rebuild checkpoint in the incremental
 -- writer. API source selection can then read it without taking a row lock.
 -- The independent legacy matviews and refresh cadence remain the fallback.
+--
+-- POST-VERIFY (read-only after apply): as service_role, call
+-- SELECT public.get_ranking_shadow_read_ready(); in BEGIN READ ONLY and confirm
+-- the response includes boolean ready. Check PostgREST resolves both public
+-- signatures after the schema reload. The DO block checks ACLs and volatility.
+--
+-- Rollback: restore both original public function bodies and grants together
+-- in one approved migration and reload the PostgREST schema. Manually replaying
+-- an older #6765 writer migration overwrites the wrapper alone, which removes
+-- checkpoint publication while the read RPC still expects it. Avoid partial
+-- replay. A checkpoint publication lock_timeout aborts the entire batch;
+-- the queue claim and summary changes roll back and can be retried.
 BEGIN;
 SET LOCAL lock_timeout = '2s';
 SET LOCAL statement_timeout = '30s';
@@ -79,5 +91,34 @@ $function$;
 REVOKE ALL ON FUNCTION public.get_ranking_shadow_read_ready()
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_ranking_shadow_read_ready() TO service_role;
+
+DO $verify$
+DECLARE
+  writer regprocedure := 'public.apply_ranking_deltas(integer,uuid,bigint,boolean)'::regprocedure;
+  reader regprocedure := 'public.get_ranking_shadow_read_ready()'::regprocedure;
+  internal_writer regprocedure := 'public.apply_ranking_deltas_unpublished_6765(integer,uuid,bigint,boolean)'::regprocedure;
+  checkpoint regprocedure := 'public.publish_ranking_shadow_readiness_6765()'::regprocedure;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc WHERE oid = reader AND provolatile = 's'
+  ) OR jsonb_typeof(public.get_ranking_shadow_read_ready()->'ready') IS DISTINCT FROM 'boolean' THEN
+    RAISE EXCEPTION '#6765: readiness RPC did not expose a stable boolean checkpoint';
+  END IF;
+
+  IF NOT has_function_privilege('service_role', writer, 'EXECUTE')
+     OR NOT has_function_privilege('service_role', reader, 'EXECUTE')
+     OR has_function_privilege('service_role', internal_writer, 'EXECUTE')
+     OR has_function_privilege('service_role', checkpoint, 'EXECUTE')
+     OR EXISTS (
+       SELECT 1 FROM unnest(ARRAY['anon', 'authenticated']) AS client(role_name)
+       CROSS JOIN unnest(ARRAY[writer, reader, internal_writer, checkpoint]) AS proc(signature)
+       WHERE has_function_privilege(client.role_name, proc.signature, 'EXECUTE')
+     ) THEN
+    RAISE EXCEPTION '#6765: unexpected ranking publication RPC privileges';
+  END IF;
+END;
+$verify$;
+
+NOTIFY pgrst, 'reload schema';
 
 COMMIT;
