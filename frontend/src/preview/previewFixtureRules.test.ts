@@ -35,6 +35,9 @@ test("fanger en skadet rytter der traener (#9253 fund 3)", () => {
   assert.equal(checkRiderDate(ctx, acts, { injuredSlots: [0, 1, 2, 3, 4] }).filter((x) => x.rule === "skadet-hviler").length, 5);
   assert.deepEqual(checkForecastFields(ctx, { raceSlots: [], restSlots: [] }, [0, 1]).map((x) => x.rule), ["skadet-hviler", "skadet-hviler"]);
   assert.deepEqual(checkForecastFields(ctx, { raceSlots: [], restSlots: [0, 1] }, [0, 1]), []);
+  // Dagsprognosen uden Ugeblokke sender ingen restSlots (prod); et loeb paa et skadet felt fanges stadig.
+  assert.deepEqual(checkForecastFields(ctx, { raceSlots: [], restSlots: [] }, [0, 1], false), []);
+  assert.deepEqual(checkForecastFields(ctx, { raceSlots: [1], restSlots: [] }, [0, 1], false).map((x) => x.rule), ["skadet-hviler"]);
 });
 
 test("fanger et loebstal der ikke passer (#9253 fund 4)", () => {
@@ -109,7 +112,7 @@ async function checkTrainingPreview(label: string, search: string): Promise<Viol
     const week = trainingProgramsMockRoute("GET", "/api/training/programs/forecast/week", null, seed)?.body as { days: WeekDay[] };
     for (const [id, cond] of Object.entries(seed.condition)) {
       out.push(...checkInjuryAxes({ file, rider: id, date }, cond, today));
-      out.push(...checkForecastFields({ file, rider: id, date }, forecast.riders[id] ?? {}, injuredSlotsOn(cond, today)));
+      out.push(...checkForecastFields({ file, rider: id, date }, forecast.riders[id] ?? {}, injuredSlotsOn(cond, today), false));
     }
     const racers = Object.entries(forecast.riders).filter(([, r]) => (r.raceSlots ?? []).length > 0).map(([id]) => id);
     out.push(...checkRacingCount({ file, rider: "(holdet)", date }, Object.keys(seed.racingToday ?? {}).length, racers));
@@ -119,7 +122,7 @@ async function checkTrainingPreview(label: string, search: string): Promise<Viol
       const withRace = Object.entries(riders).filter(([, r]) => (r.raceSlots ?? []).length > 0).map(([id]) => id);
       out.push(...checkRacingCount({ file: `${file} (uge)`, rider: "(holdet)", date: d.date }, d.races.reduce((n, r) => n + (r.ownRiders ?? 0), 0), withRace));
       for (const [id, r] of Object.entries(riders)) {
-        out.push(...checkForecastFields({ file: `${file} (uge)`, rider: id, date: d.date }, r, injuredSlotsOn(seed.condition[id], today, offset)));
+        out.push(...checkForecastFields({ file: `${file} (uge)`, rider: id, date: d.date }, r, injuredSlotsOn(seed.condition[id], today, offset), offset > 0));
       }
     });
     return out;
@@ -141,4 +144,27 @@ test("preview I dag (?trainingR5=1) foelger spillets regler", async () => {
 test("e2e fixtures/8548-rotation-days.ts foelger prognosens regler", async () => {
   const { ROTATION_DAYS } = await import("../../tests/e2e/fixtures/8548-rotation-days.ts");
   assertClean(ROTATION_DAYS.flatMap((d: ForecastRider, i: number) => checkForecastFields({ file: "8548-rotation-days.ts", rider: "e2e-rytter", date: `dag ${i}` }, d)));
+});
+
+// KENDT PRODUKTHUL (#9253 fund 3, ikke en mock-fejl): prod-dagsprognosen sender kun skadede felter
+// som restSlots ved Ugeblokke/rotation, saa I dag (TodayR5 -> dayFields) viser en skadet rytters
+// plan paa felter, motoren hviler. Rettes i produktet (opfoelgning paa #9328); fjern `todo`, naar
+// prognosen sender skadede felter for alle ryttere, saa tjekket herefter holder det.
+test("I dag viser hvile paa en skadet rytters felter (produkthul, opfoelgning #9328)", { todo: "prognosen sender ikke skadede felter uden Ugeblokke" }, async () => {
+  const g = globalThis as Record<string, unknown>;
+  g.window = { location: { search: "?trainingR5=1" } };
+  g.localStorage = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
+  try {
+    const { SEED_TRAINING } = await import("./seedData.js");
+    (await import("../components/training/r5/todayR5PreviewSeed.ts")).seedTodayR5Preview();
+    const { trainingProgramsMockRoute } = await import("./trainingProgramsMock.js");
+    const seed = SEED_TRAINING as unknown as Seed;
+    const today = new Date();
+    const forecast = trainingProgramsMockRoute("GET", "/api/training/programs/forecast", null, seed)?.body as { riders: Record<string, ForecastRider> };
+    assertClean(Object.entries(seed.condition).flatMap(([id, cond]) =>
+      checkForecastFields({ file: "I dag (dagsprognose)", rider: id, date: today.toISOString().slice(0, 10) }, forecast.riders[id] ?? {}, injuredSlotsOn(cond, today), true)));
+  } finally {
+    delete g.window;
+    delete g.localStorage;
+  }
 });

@@ -151,7 +151,8 @@ function previewWeek(seedTraining) {
     }
     if (i === 6) { days.push({ date, weekday, available: false, races: [], riders: {} }); continue; }
     const fx = fixtures[i];
-    // #9253: en skadet rytter hviler sine skadede felter og starter ikke (som motoren).
+    // #9253: en skadet rytter hviler sine skadede felter og starter ikke (som motoren); ugens
+    // prognose sender skadede felter som restSlots for alle ryttere (trainingWeekForecast.js).
     const injured = Object.fromEntries(ids.map((id) => [id, injuredSlotsToday(seedTraining.condition[id], new Date(), SLOTS, i)]));
     const racers = fx ? ids.filter((id, idx) => idx % 3 === 0 && injured[id].length === 0) : [];
     const riders = Object.fromEntries(ids.map((id, idx) => [id, {
@@ -277,17 +278,19 @@ function previewForecast(seedTraining) {
     // #9157: en rytter i dagens loeb (racingToday) koerer loebet paa et af felterne, som i prod.
     // #9253 fund 4: KUN racingToday giver et loebsfelt, ellers siger overblikket "2 koerer loeb"
     // mens 3 ryttere har en etape (den gamle `index === 0` gav seedets foerste rytter et loeb).
-    // #9253 fund 3: en skadet rytter hviler de skadede felter, som prod-prognosens restSlots
-    // (trainingWeekPlanForecast.js, isInjuredOnRaceDay), og starter ikke i loebet.
-    const restSlots = injuredSlotsToday(seedTraining.condition[id], new Date(), SLOTS);
-    const raceSlots = seedTraining.racingToday?.[id] && !restSlots.includes(2) ? [2] : [];
+    // #9253 fund 3: en skadet rytter starter ikke og hviler sine skadede felter (motoren). Prod-
+    // prognosen sender kun restSlots ved Ugeblokke/rotation (trainingWeekPlanForecast.js), saa
+    // dagsprognosen her sender dem heller ikke; hvilen taeller kun med i traetheden. At I dag viser
+    // en skadet rytters plan, er en produktfejl med egen opfoelgning (se previewFixtureRules.test.ts).
+    const injured = injuredSlotsToday(seedTraining.condition[id], new Date(), SLOTS);
+    const raceSlots = seedTraining.racingToday?.[id] && !injured.includes(2) ? [2] : [];
     let fatigue = Number(seedTraining.condition[id]?.fatigue ?? 40);
     for (let slot = 0; slot < SLOTS; slot += 1) {
-      const session = raceSlots.includes(slot) ? "race" : restSlots.includes(slot) ? "rest" : (entry.slots?.[slot] ?? entry.session);
+      const session = raceSlots.includes(slot) ? "race" : injured.includes(slot) ? "rest" : (entry.slots?.[slot] ?? entry.session);
       fatigue += PREVIEW_LOAD[session === "race" ? "race" : INTENSITY[session]] ?? 0;
     }
     fatigue = Math.max(0, Math.min(100, Math.round(fatigue)));
-    riders[id] = { fatigue, band: fatigue >= 70 ? "risk" : fatigue > 60 ? "warn" : "ok", raceSlots, ...(restSlots.length ? { restSlots } : {}) };
+    riders[id] = { fatigue, band: fatigue >= 70 ? "risk" : fatigue > 60 ? "warn" : "ok", raceSlots };
   });
   // #8819 fund 1: dagens valg med udfald paa preview (fiktion), saa linjerne over I dag kan ses.
   if (previewDayOverrideEnabled() && ids.length >= 2) {
