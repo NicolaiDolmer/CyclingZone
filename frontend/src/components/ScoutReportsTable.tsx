@@ -259,7 +259,8 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
       sortKey: "_potentialSort",
       numeric: true,
       compact: true,
-      render: (r: (typeof rows)[number]) => <ScoutablePotentiale rider={{ id: r.riderId }} scouting={scouting} hideLevel />,
+      // Én linje, også på telefon: "Learning · 3 of 5" må ikke brydes (ejerens gulv: ikke ringere end main).
+      render: (r: (typeof rows)[number]) => <span className="whitespace-nowrap"><ScoutablePotentiale rider={{ id: r.riderId }} scouting={scouting} hideLevel /></span>,
     },
     {
       key: "level",
