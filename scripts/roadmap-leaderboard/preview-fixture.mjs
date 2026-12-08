@@ -12,11 +12,17 @@ export async function makePreview() {
   const db = await setup();
   try {
     assert.equal(Math.floor(Number((await db.query("SHOW server_version_num")).rows[0].server_version_num) / 10000), 17);
+    const teamIds = new Map();
     for (const [manager, name] of Object.entries({
       ana: longName, bo: "Preview Boreal", cy: example, di: "Preview Delta",
       eve: "Preview Juniper", fi: "Preview Fen", gus: "Preview Gale", hal: "Preview Hill",
     })) {
-      await db.query("UPDATE public.teams SET manager_name=$1 WHERE user_id=$2", [name, U[manager]]);
+      // These handles are unique by construction in the synthetic directory.
+      assert.ok(!teamIds.has(name));
+      const { rows: [team] } = await db.query(
+        "UPDATE public.teams SET manager_name=$1 WHERE user_id=$2 RETURNING id", [name, U[manager]]
+      );
+      teamIds.set(name, team.id);
     }
     await db.exec(PLAYER_IDEAS);
     await db.exec(`UPDATE public.app_config SET value='"on"' WHERE key='player_ideas_6923';`);
@@ -57,7 +63,12 @@ export async function makePreview() {
     const after = season.find((row) => row.handle === example);
     assert.deepEqual(totals(before), [1, 0, 0, 0]);
     assert.deepEqual(totals(after), [2, 1, 1, 1]);
-    return { season, all, before, after };
+    const withProfiles = (rows) => rows.map((row) => {
+      const teamId = teamIds.get(row.handle);
+      assert.ok(teamId, "A synthetic aggregate must have a matching profile");
+      return { ...row, teamId };
+    });
+    return { season: withProfiles(season), all: withProfiles(all), before, after };
   } finally {
     await db.close();
   }

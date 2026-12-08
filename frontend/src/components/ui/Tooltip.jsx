@@ -10,7 +10,7 @@ import { placeTooltip, tooltipMaxWidth } from "./tooltipPlacement.ts";
 // inde fra kanten. Samme greb som MarkerTip i RaceDetailPage.jsx (#6185).
 // Hover viser den, fokus (tryk på mobil) viser den, `open` tvinger den åben
 // (kitchen-sink/snapshot).
-export default function Tooltip({ label, side = "top", open = false, dismissOnEscape = false, labelTrigger = false, id, className = "", children }) {
+export default function Tooltip({ label, side = "top", open = false, dismissOnEscape = false, labelTrigger = false, visualOnly = false, id, className = "", children }) {
   const anchorRef = useRef(null);
   const bubbleRef = useRef(null);
   // Hover og fokus holdes hver for sig, som group-hover/group-focus-within
@@ -25,7 +25,8 @@ export default function Tooltip({ label, side = "top", open = false, dismissOnEs
   // får teksten fra en altid tilstedeværende sr-only-kopi, som ankeret peger
   // på via aria-describedby.
   const descId = `${useId()}-desc`;
-  const trigger = isValidElement(children)
+  // A repeated label stays visual when the trigger already exposes the full text.
+  const trigger = !visualOnly && isValidElement(children)
     ? cloneElement(children, labelTrigger
       ? { "aria-labelledby": descId }
       : { "aria-describedby": [children.props["aria-describedby"], descId].filter(Boolean).join(" ") })
@@ -67,10 +68,10 @@ export default function Tooltip({ label, side = "top", open = false, dismissOnEs
         setDismissed(true);
       }}>
       {trigger}
-      <span id={descId} className="sr-only">{label}</span>
+      {!visualOnly && <span id={descId} className="sr-only">{label}</span>}
       {visible && (
         <Portal>
-          <span ref={bubbleRef} role="tooltip" id={id}
+          <span ref={bubbleRef} role="tooltip" aria-hidden={visualOnly || undefined} id={id}
             className={`${tooltipClass({ side })} opacity-100! ${className}`}
             /* Tailwind 4 skriver -translate-x-1/2 som `translate`, så både
                transform og translate nulstilles (#6271). Indtil første måling

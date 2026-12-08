@@ -12,9 +12,9 @@ async function request(suffix, load, method = "GET") {
   return res;
 }
 
-test("only aggregate fields cross the HTTP boundary for either period", async () => {
+test("only public team IDs and aggregates cross the HTTP boundary for either period", async () => {
   for (const [query, period] of [["", "season"], ["?period=all", "all"]]) {
-    const publicRow = { handle: "Test-Mistral", rated: 3, shipped: 1, strong: 0, authored: 1 };
+    const publicRow = { teamId: 7, handle: "Test-Mistral", rated: 3, shipped: 1, strong: 0, authored: 1 };
     const response = await request(query, async value => {
       assert.equal(value, period);
       return [{ ...publicRow, manager_id: "private", item_id: "private", vote_time: "private" }];

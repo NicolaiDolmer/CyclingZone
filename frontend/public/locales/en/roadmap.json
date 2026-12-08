@@ -5,37 +5,15 @@
     "period": "Period",
     "season": "This season",
     "all": "All time",
-    "sort": "Sort by",
-    "highest": "Highest first",
-    "lowest": "Lowest first",
     "rated": "Ideas rated",
     "shipped": "Shipped ideas rated",
     "strong": "Shipped ideas supported",
     "authored": "Own ideas live",
-    "how": "How contributions count",
     "loading": "Loading contributions…",
     "empty": "No verified contributions for this period.",
     "error": "Contributions could not be loaded.",
     "retry": "Try again",
-    "history": "Earlier contributions appear only where the evidence can be verified.",
-    "explain": {
-      "rated": "An idea counts in the season of the first verified idea rating from 1 to 6. Edits never count twice. “Don’t know” and importance ratings are excluded.",
-      "shipped": "An idea counts in its launch season if the manager gave it a verified idea rating from 1 to 6 before it went live.",
-      "strong": "An idea counts in its launch season if its last verified idea rating before launch was 5 or 6. Later edits do not count.",
-      "authored": "An accepted community suggestion counts for its original manager when the idea goes live. Following or submitting a duplicate adds nothing."
-    },
-    "feedback": {
-      "privateTitle": "Your feedback",
-      "publicTitle": "Community feedback",
-      "guest": "Sign in to see your own rating.",
-      "error": "Your rating could not be loaded.",
-      "loading": "Loading your rating…",
-      "unspecified": "This idea was declined after community feedback.",
-      "mixed": "Community feedback was mixed. The idea was declined.",
-      "low-support": "Community feedback showed limited support for this idea. The idea was declined.",
-      "ownScore": "Your idea rating was {score} out of 6.",
-      "noScore": "You have no verified numeric rating for this idea."
-    }
+    "history": "Earlier contributions appear only where the evidence can be verified."
   },
   "meta": {
     "title": "Roadmap · Cycling Zone",

@@ -5,37 +5,15 @@
     "period": "Período",
     "season": "Esta temporada",
     "all": "Histórico",
-    "sort": "Ordenar por",
-    "highest": "Mayor primero",
-    "lowest": "Menor primero",
     "rated": "Ideas valoradas",
     "shipped": "Ideas publicadas valoradas",
     "strong": "Ideas publicadas apoyadas",
     "authored": "Ideas propias publicadas",
-    "how": "Cómo cuentan las contribuciones",
     "loading": "Cargando contribuciones…",
     "empty": "No hay contribuciones verificadas en este período.",
     "error": "No se pudieron cargar las contribuciones.",
     "retry": "Reintentar",
-    "history": "Las contribuciones anteriores solo aparecen cuando hay pruebas verificables.",
-    "explain": {
-      "rated": "Cada idea cuenta en la temporada de su primera valoración verificada del 1 al 6. Los cambios no cuentan dos veces. “No lo sé” y las valoraciones de importancia quedan fuera.",
-      "shipped": "Una idea cuenta en su temporada de publicación si el mánager le dio una valoración verificada del 1 al 6 antes de que se publicara.",
-      "strong": "Una idea cuenta en su temporada de publicación si la última valoración verificada antes de publicarse fue un 5 o un 6. Los cambios posteriores no cuentan.",
-      "authored": "Una propuesta aceptada cuenta para quien la presentó cuando se publica. Seguir una idea o presentar un duplicado no suma."
-    },
-    "feedback": {
-      "privateTitle": "Tus comentarios",
-      "publicTitle": "Comentarios de la comunidad",
-      "guest": "Inicia sesión para ver tu valoración.",
-      "error": "No se pudo cargar tu valoración.",
-      "loading": "Cargando tu valoración…",
-      "unspecified": "Esta idea se descartó tras consultar a la comunidad.",
-      "mixed": "Las opiniones de la comunidad estaban divididas. La idea se descartó.",
-      "low-support": "La comunidad mostró poco apoyo a esta idea. La idea se descartó.",
-      "ownScore": "Valoraste la idea con {score} de 6.",
-      "noScore": "No tienes ninguna valoración numérica verificada para esta idea."
-    }
+    "history": "Las contribuciones anteriores solo aparecen cuando hay pruebas verificables."
   },
   "meta": {
     "title": "Hoja de ruta · Cycling Zone",

@@ -1,6 +1,6 @@
 # Roadmap leaderboard preview (#9108)
 
-The local preview reads the existing #9123 evidence contract. It runs the #9051 schema, deployed log migration and draft aggregate reader in an in-memory PostgreSQL 17 (PGlite) database with synthetic managers and a controlled clock. The local HTTP handler returns only the manager name and four totals. There is no production reader migration. The roadmap link and route require both the Vite development mode and the opt-in the loopback launcher sets.
+The local preview reads the existing #9123 evidence contract. It runs the #9051 schema, deployed log migration and draft aggregate reader in an in-memory PostgreSQL 17 (PGlite) database with synthetic managers and a controlled clock. The local HTTP handler returns the manager name, synthetic public team ID for the profile link, and four totals. There is no production reader migration. The roadmap link and route require both the Vite development mode and the opt-in the loopback launcher sets.
 
 ## Reproduce
 
@@ -21,7 +21,7 @@ Open `http://127.0.0.1:4186/roadmap` in the browser and choose the leaderboard. 
 pwsh -File ../scripts/verify-lock.ps1 -Max 2 -- node tests/e2e/roadmap-contribution-draft.shots.ts
 ```
 
-Set `CZ_ROADMAP_PREVIEW_PORT` in both terminals to use a different loopback port. Playwright uses its installed Chromium unless `CHROMIUM_PATH` points to a local Chromium browser. The browser test blocks external requests and covers both themes and all five languages at 1440, 390 and 320 px.
+Set `CZ_ROADMAP_PREVIEW_PORT` in both terminals to use a different loopback port. Playwright uses its installed Chromium unless `CHROMIUM_PATH` points to a local Chromium browser. The browser test blocks external requests and covers both themes and all five languages at 1440, 390 and 320 px. At the start of the leaderboard a long synthetic name tests single-line ellipsis and full-name reveal. A touch on the truncated link shows the name, and a second touch opens the manager profile route. The regular sign-in guard applies. The local adapter links synthetic teams only. A future release must expose the public team ID from the same manager grouping as the aggregate.
 
 ## Observed fixture row
 
@@ -34,4 +34,4 @@ The next verified idea rating increases the first count. Its first player-live d
 
 New screenshots are under [9108-table](../../pr-screens/roadmap-contributions/9108-table). The earlier screenshots and Docker fixture remain in prototype commit `cb77ea2d`.
 
-Patch notes and help belong to an approved rollout. Beta, activation, distribution and merge are outside the preview scope.
+Patch notes and the detailed contribution explanations in Help belong to an approved rollout. The owner requires approved screenshots, clean independent review, translations and the player-ideas beta (#9107) before the leaderboard beta. Beta lasts about one week. Each activation requires the owner’s approval.

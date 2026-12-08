@@ -23,8 +23,8 @@ export function localLeaderboardApi(load) {
     }
     try {
       const rows = await load(period);
-      return send(200, { rows: rows.map(({ handle, rated, shipped, strong, authored }) =>
-        ({ handle, rated, shipped, strong, authored })) });
+      return send(200, { rows: rows.map(({ teamId, handle, rated, shipped, strong, authored }) =>
+        ({ teamId, handle, rated, shipped, strong, authored })) });
     } catch {
       return send(503, { error: "Local leaderboard unavailable" });
     }

@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
-import { metrics, readPublicRows, sortRows } from "../../src/components/roadmapContributions/publicRows.ts";
-import type { Contribution, Metric } from "../../src/components/roadmapContributions/publicRows.ts";
+import { columns, metrics, readPublicRows, sortRows } from "../../src/components/roadmapContributions/publicRows.ts";
+import type { Contribution, SortColumn } from "../../src/components/roadmapContributions/publicRows.ts";
 
 const origin = `http://127.0.0.1:${process.env.CZ_ROADMAP_PREVIEW_PORT ?? 4186}`;
 const out = process.argv[2] ?? "../pr-screens/roadmap-contributions/9108-table";
@@ -62,14 +62,18 @@ try {
           await expect(page.getByRole("tab").first()).toHaveText(labels.season);
           await expect(page.getByRole("tab", { name: labels.season })).toHaveAttribute("aria-selected", "true");
           assert.deepEqual(season.find(({ handle }) => handle === "Preview Cirrus"), {
+            teamId: season.find(({ handle }) => handle === "Preview Cirrus")?.teamId,
             handle: "Preview Cirrus", rated: 2, shipped: 1, strong: 1, authored: 1,
           });
           const longHandle = season.find(({ handle }) => handle.length > 50)?.handle;
           assert.ok(longHandle);
           const longCell = table.getByRole("rowheader", { name: longHandle, exact: true });
+          const longLink = longCell.getByRole("link", { name: longHandle });
+          const teamId = season.find(({ handle }) => handle === longHandle)?.teamId;
+          await expect(longLink).toHaveAttribute("href", `/managers/${teamId}`);
           await expect(longCell).toBeVisible();
-          async function checkRows(rows: Contribution[], metric: Metric, ascending: boolean) {
-            const expected = sortRows(rows, metric, ascending);
+          async function checkRows(rows: Contribution[], metric: SortColumn, ascending: boolean) {
+            const expected = sortRows(rows, metric, ascending, language);
             await expect(table.getByRole("rowheader")).toHaveText(expected.map((row) => row.handle));
             for (const [index, row] of expected.entries()) {
               await expect(table.locator("tbody tr").nth(index).locator("td")).toHaveText(
@@ -78,15 +82,12 @@ try {
             }
           }
           async function checkBounds() {
-            assert.ok(await longCell.evaluate((cell) => {
-              const range = document.createRange();
-              range.selectNodeContents(cell);
-              const box = cell.getBoundingClientRect();
-              return [...range.getClientRects()].every((rect) =>
-                rect.left >= box.left && rect.right <= box.right + 1 &&
-                rect.top >= box.top && rect.bottom <= box.bottom + 1
-              ) && document.documentElement.scrollWidth <= innerWidth;
-            }), "Every line of the long name must fit without page overflow");
+            assert.ok(await longLink.locator("span").evaluate((name) => {
+              const style = getComputedStyle(name);
+              return style.whiteSpace === "nowrap" && style.textOverflow === "ellipsis"
+                && document.documentElement.scrollWidth <= innerWidth;
+            }), "Single-line visual ellipsis without page overflow");
+            if (mobile) assert.ok(await longLink.locator("span").evaluate((name) => name.scrollWidth > name.clientWidth));
             const headers = await table.getByRole("button").all();
             for (const header of headers) {
               const box = await header.boundingBox();
@@ -98,6 +99,12 @@ try {
           await checkBounds();
           const file = `${out}/${language}-${width}x${viewport.height}-${colorScheme}`;
           if (["en", "da"].includes(language)) await page.screenshot({ path: `${file}.png` });
+          if (mobile) await longLink.tap();
+          else await longLink.hover();
+          await expect(page.getByRole("tooltip", { includeHidden: true }).filter({ hasText: longHandle })).toBeVisible();
+          if (language === "da" && colorScheme === "light" && width !== 320) {
+            await page.screenshot({ path: `${file}-name.png` });
+          }
           if (mobile) {
             await page.getByRole("button", { name: common.fullTable }).tap();
             await expect(table.getByRole("columnheader")).toHaveCount(5);
@@ -107,17 +114,22 @@ try {
               await page.screenshot({ path: `${file}-full.png` });
             }
           }
+          const nameHeader = table.getByRole("button", { name: labels.manager, exact: true });
+          if (mobile) await nameHeader.tap();
+          else await nameHeader.press("Enter");
+          await checkRows(season, "handle", true);
           const [all] = await Promise.all([
             responseRows("all"),
             page.getByRole("tab", { name: labels.all }).click(),
           ]);
           assert.notDeepEqual(all, season);
-          await checkRows(all, "rated", false);
-          if (mobile) await page.getByRole("button", { name: common.fullTable }).tap();
-          for (const [index, metric] of metrics.entries()) {
-            const header = table.getByRole("button", { name: labels[metric], exact: true });
-            const cell = table.getByRole("columnheader", { name: labels[metric], exact: true });
-            const ascending = index === 0;
+          await checkRows(all, "handle", true);
+          if (mobile) await expect(page.getByRole("button", { name: common.fullTable })).toHaveAttribute("aria-pressed", "true");
+          for (const metric of columns) {
+            const label = labels[metric === "handle" ? "manager" : metric];
+            const header = table.getByRole("button", { name: label, exact: true });
+            const cell = table.getByRole("columnheader", { name: label, exact: true });
+            const ascending = false;
             if (mobile) await header.tap();
             else await header.press("Enter");
             await checkRows(all, metric, ascending);
@@ -128,8 +140,36 @@ try {
             await checkRows(all, metric, !ascending);
             if (!mobile) await expect(header).toBeFocused();
           }
+          const [back] = await Promise.all([
+            responseRows("season"),
+            page.getByRole("tab", { name: labels.season }).click(),
+          ]);
+          await checkRows(back, "authored", true);
+          if (mobile) await expect(page.getByRole("button", { name: common.fullTable })).toHaveAttribute("aria-pressed", "true");
+          if (language === "en" && width === 390 && colorScheme === "light") {
+            // Profile links preserve their real app route and respect its normal sign-in guard.
+            await longLink.tap();
+            await expect(page.getByRole("tooltip", { includeHidden: true }).filter({ hasText: longHandle })).toBeVisible();
+            await longLink.tap();
+            await expect(page).toHaveURL(new RegExp(`/login.*${teamId}`));
+
+            let retryResult = false;
+            await page.route("**/api/local-roadmap-contributions?period=season", (route) =>
+              retryResult ? route.fulfill({ json: { rows: [] } }) : route.fulfill({ status: 503 })
+            );
+            await page.goto(`${origin}/roadmap/contributions`);
+            const failure = page.getByRole("alert").filter({ hasText: labels.error });
+            await expect(failure).toBeVisible();
+            retryResult = true;
+            await failure.getByRole("button", { name: labels.retry }).tap();
+            await expect(page.getByText(labels.empty)).toBeVisible();
+            const vote = page.locator('a[href="/roadmap?tab=vote"]').filter({ visible: true });
+            await expect(vote).toBeVisible();
+            await vote.tap();
+            await expect(page).toHaveURL(/\/roadmap\?tab=vote$/);
+          }
           assert.deepEqual(errors, []);
-          console.log(`${language} ${width}px ${colorScheme}: table, periods, full names, four metrics and both directions passed`);
+          console.log(`${language} ${width}px ${colorScheme}: table, periods, full names, five columns, both directions, and retained controls passed`);
         } finally {
           await context.close();
         }

@@ -5,37 +5,15 @@
     "period": "Période",
     "season": "Cette saison",
     "all": "Depuis le début",
-    "sort": "Trier par",
-    "highest": "Les plus élevés d’abord",
-    "lowest": "Les plus bas d’abord",
     "rated": "Idées notées",
     "shipped": "Idées sorties et notées",
     "strong": "Idées sorties et soutenues",
     "authored": "Idées propres sorties",
-    "how": "Comment les contributions sont comptées",
     "loading": "Chargement des contributions…",
     "empty": "Aucune contribution vérifiée pour cette période.",
     "error": "Impossible de charger les contributions.",
     "retry": "Réessayer",
-    "history": "Les contributions antérieures apparaissent uniquement si elles sont vérifiables.",
-    "explain": {
-      "rated": "Chaque idée compte dans la saison de sa première note vérifiée de 1 à 6. Les modifications ne comptent pas deux fois. Les réponses “Je ne sais pas” et les notes d’importance sont exclues.",
-      "shipped": "Une idée compte dans sa saison de sortie si le manager lui a donné une note vérifiée de 1 à 6 avant sa sortie.",
-      "strong": "Une idée compte dans sa saison de sortie si sa dernière note vérifiée avant sa sortie était de 5 ou 6. Les modifications ultérieures ne comptent pas.",
-      "authored": "Une suggestion acceptée compte pour la personne qui l’a proposée à sa sortie. Suivre une idée ou soumettre un doublon ne rapporte rien."
-    },
-    "feedback": {
-      "privateTitle": "Votre avis",
-      "publicTitle": "Avis de la communauté",
-      "guest": "Connectez-vous pour voir votre note.",
-      "error": "Impossible de charger votre note.",
-      "loading": "Chargement de votre note…",
-      "unspecified": "Cette idée a été écartée après consultation de la communauté.",
-      "mixed": "Les avis de la communauté étaient partagés. L’idée a été écartée.",
-      "low-support": "La communauté a peu soutenu cette idée, qui a été écartée.",
-      "ownScore": "Vous avez donné une note de {score} sur 6 à cette idée.",
-      "noScore": "Vous n’avez aucune note chiffrée vérifiée pour cette idée."
-    }
+    "history": "Les contributions antérieures apparaissent uniquement si elles sont vérifiables."
   },
   "meta": {
     "title": "Feuille de route · Cycling Zone",

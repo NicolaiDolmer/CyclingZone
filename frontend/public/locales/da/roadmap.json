@@ -5,37 +5,15 @@
     "period": "Periode",
     "season": "Denne sæson",
     "all": "Alle tider",
-    "sort": "Sortér efter",
-    "highest": "Højeste først",
-    "lowest": "Laveste først",
     "rated": "Idéer bedømt",
     "shipped": "Leverede idéer bedømt",
     "strong": "Leverede idéer støttet",
     "authored": "Egne idéer live",
-    "how": "Sådan tæller bidrag",
     "loading": "Henter bidrag…",
     "empty": "Ingen dokumenterede bidrag i denne periode.",
     "error": "Bidragene kunne ikke hentes.",
     "retry": "Prøv igen",
-    "history": "Tidligere bidrag vises kun, når de kan dokumenteres.",
-    "explain": {
-      "rated": "En idé tæller i sæsonen med den første dokumenterede idékarakter fra 1 til 6. En rettelse tæller ikke igen. “Ved ikke” og vigtighed tæller ikke.",
-      "shipped": "En idé tæller i lanceringssæsonen, hvis manageren gav den en dokumenteret idékarakter fra 1 til 6, før den gik live.",
-      "strong": "En idé tæller i lanceringssæsonen, hvis den senest dokumenterede idékarakter før lanceringen var 5 eller 6. Senere ændringer tæller ikke.",
-      "authored": "Et accepteret forslag fra fællesskabet tæller for den oprindelige forslagsstiller, når idéen kommer med i spillet. Følgere og dubletter giver ingen bidrag."
-    },
-    "feedback": {
-      "privateTitle": "Din feedback",
-      "publicTitle": "Fællesskabets feedback",
-      "guest": "Log ind for at se din egen karakter.",
-      "error": "Din karakter kunne ikke hentes.",
-      "loading": "Henter din karakter…",
-      "unspecified": "Idéen blev afvist efter feedback fra fællesskabet.",
-      "mixed": "Fællesskabets vurderinger var delte. Idéen blev afvist.",
-      "low-support": "Fællesskabets vurderinger viste begrænset opbakning. Idéen blev afvist.",
-      "ownScore": "Din idékarakter var {score} ud af 6.",
-      "noScore": "Du har ingen dokumenteret talkarakter for idéen."
-    }
+    "history": "Tidligere bidrag vises kun, når de kan dokumenteres."
   },
   "meta": {
     "title": "Roadmap · Cycling Zone",
