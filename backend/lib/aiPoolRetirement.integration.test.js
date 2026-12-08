@@ -19,6 +19,7 @@ before(async () => {
   await db.exec(await readFile(new URL('../../database/2026-09-09-4753-ai-pool-retirement.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../database/2026-09-28-4753-youth-pool-retirement-replacement.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../database/2026-10-22-7039-youth-retire-vacate-fallback.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../database/2026-12-08-9307-smart-signup-placement.sql', import.meta.url), 'utf8'));
 });
 after(async () => { await db?.close(); });
 beforeEach(async () => {
