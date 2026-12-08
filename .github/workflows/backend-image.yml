@@ -109,7 +109,18 @@ jobs:
       # Pusher netop det image, roegtesten koerte paa (ingen ny build).
       - name: Push tested image
         if: env.PUSH == 'true'
-        run: docker push "$IMAGE:$GITHUB_SHA"
+        id: publish
+        shell: bash
+        run: |
+          set -o pipefail
+          push_log="$RUNNER_TEMP/backend-image-push.log"
+          docker push "$IMAGE:$GITHUB_SHA" | tee "$push_log"
+          digest=$(awk -v tag="$GITHUB_SHA:" '$1 == tag && $2 == "digest:" && $4 == "size:" { print $3 }' "$push_log")
+          if [[ ! $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Expected exactly one SHA-256 manifest digest from the commit-tag push"
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       - name: Update main image tag
         if: env.PUSH == 'true' && github.ref == 'refs/heads/main' && !inputs.publish_rehearsal
@@ -118,9 +129,14 @@ jobs:
           docker push "$IMAGE:main"
 
       - name: Summary
+        env:
+          DIGEST: ${{ steps.publish.outputs.digest }}
         run: |
           {
             echo "### Backend image"
             echo "- Tag: \`$IMAGE:$GITHUB_SHA\`"
             echo "- Pushet: $PUSH"
+            if [ -n "$DIGEST" ]; then
+              printf -- '- Deploy-reference: `%s@%s`\n' "$IMAGE" "$DIGEST"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
