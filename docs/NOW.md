@@ -4,9 +4,9 @@
 
 ## Aktiv styring
 
-> **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · slet Railway-var `RACE_DAY_ROLE_YIELD_PARAMS` · sikkerhed #691/#720/#748.
+> **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (8/12):** Dirigent følger #9289 (ejerens svar + spor-rækkefølge). Codex: spor 1 (#9240/#9231, prøver på #9240), 4 (#9176), 5 (#9138 + 4 SECURITY DEFINER, frist ~11/12) i gang; derefter 2 → DB → 3, 6 → 8 → 7 → 9. Dirigent: claude:done, motor-drift, #7829, #7029 · #9230 §10.3 ejer 9/12 · PC1 fase 0 (#9263).
+> **🎯 Next action (8/12):** Dirigent følger #9289 (ejerens svar + spor-rækkefølge). Codex: spor 1 (#9240/#9231, prøver på #9240), 4 (#9176), 5 (#9138 + 4 SECURITY DEFINER, frist ~11/12) i gang; derefter 2 → DB → 3, 6 → 8 → 7 → 9. Dirigent: claude:done, motor-drift, #7829, #7029 · #9230 §10.3 ejer 9/12 · NICOLAIPC fase 0 (#9263, ejer ser på den senere på ugen; påmind) · spillersvar #8086 9/12.
 >
 > **🤖 Working agent:** Dirigent 8/12 (Claude Code, NDOLMERPC) fra ca. 10:45, SSOT #9289. DolmerPC på pause.
 
