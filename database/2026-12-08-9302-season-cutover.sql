@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS public.season_cutover_readiness (
   opened_at timestamptz,
   CHECK (from_season_id <> to_season_id)
 );
+ALTER TABLE public.season_cutover_readiness ADD COLUMN IF NOT EXISTS start_completed_at timestamptz;
 ALTER TABLE public.season_cutover_readiness ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.season_cutover_readiness FROM PUBLIC, anon, authenticated, service_role;
 
@@ -134,7 +135,7 @@ BEGIN
   IF readiness.opened_at IS NOT NULL THEN
     RETURN 'already_applied';
   END IF;
-  IF p_now IS NULL OR readiness.season_end_completed_at IS NULL
+  IF p_now IS NULL OR readiness.season_end_completed_at IS NULL OR readiness.start_completed_at IS NULL
       OR readiness.fatigue_reset_at IS NULL OR readiness.injury_reset_at IS NULL
       OR readiness.form_reset_at IS NULL THEN
     RAISE EXCEPTION 'Cutover preparation is incomplete' USING ERRCODE = '55000';
@@ -267,9 +268,10 @@ BEGIN
     ) OR (
       previous.status = 'active' AND next.status = 'upcoming'
       AND greatest(cutover.season_end_completed_at, cutover.fatigue_reset_at, cutover.injury_reset_at,
-        cutover.form_reset_at) <= p_now
+        cutover.form_reset_at, cutover.start_completed_at) <= p_now
       AND cutover.season_end_completed_at IS NOT NULL AND cutover.fatigue_reset_at IS NOT NULL
       AND cutover.injury_reset_at IS NOT NULL AND cutover.form_reset_at IS NOT NULL
+      AND cutover.start_completed_at IS NOT NULL
     ))
   ORDER BY (cutover.opened_at IS NULL) DESC, next.number DESC
   LIMIT 1;

@@ -57,7 +57,7 @@ import { FIRST_PROMOTION_RELEGATION_SEASON } from "./economyConstants.js";
 import { loadEmptyPoolFilter } from "./emptyPoolPolicy.js";
 import { getSquadLimits } from "./marketUtils.js";
 import { applySeniorSquadFilter } from "./squads.js";
-import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { fetchAllRows, fetchAllRowsChunkedIn, SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
 import { listHeldSaleEscrowsForAdmin } from "./saleEscrowFlow6181.js";
 import { countActivePendingReleases } from "./riderReleaseDefer8153.js"; // #8153
 
@@ -515,4 +515,19 @@ export async function assessFinalTrainingDateSettlement({ supabase, season, now,
     detail: blockers.length ? `Sæsonen kan ikke afsluttes: træning ${tickDate} er ikke fuldt afregnet. ` +
       blockers.slice(0, 5).map(row => `${row.team_id}: ${row.reason}`).join(', ') +
       (blockers.length > 5 ? ` (+${blockers.length - 5} hold)` : '') : null };
+}
+
+export async function countPendingRaceResults(supabaseClient, raceIds, { chunkSize = SUPABASE_IN_CHUNK_SIZE } = {}) {
+  let pendingCount = 0;
+  for (let i = 0; i < raceIds.length; i += chunkSize) {
+    const chunk = raceIds.slice(i, i + chunkSize);
+    const { count, error } = await supabaseClient
+      .from("pending_race_results")
+      .select("id", { count: "exact", head: true })
+      .in("race_id", chunk)
+      .eq("status", "pending");
+    if (error) throw error;
+    pendingCount += count || 0;
+  }
+  return pendingCount;
 }

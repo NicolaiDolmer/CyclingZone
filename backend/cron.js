@@ -55,7 +55,7 @@ import { isParkedTeam } from "./lib/managerParking.js"; // #8110
 import { countStaleActiveMandates } from "./lib/boardMandateEngine.js"; // #6773
 import { processMidSeasonReviewCron } from "./lib/boardMidSeason.js";
 import { processDailySeasonCountCheck } from "./lib/dailySeasonCountCheck.js";
-import { publishReadySeasonCutover } from "./lib/seasonCutover9302.js";
+import { advanceSeasonCutover } from "./lib/seasonTransition.js";
 import { checkSeasonTransitionKeyDrift } from "./lib/seasonTransitionKeyGuard.js"; // #4129
 import { processDiscordBotTokenCheck } from "./lib/discordBotTokenCheck.js";
 import { runTrainingSweep } from "./lib/trainingSweep.js";
@@ -766,7 +766,7 @@ async function runTrainingDayCloseCron() {
   // Cron re-enters the same publication step after each sweep. The database
   // returns waiting until the outgoing season and next-season preparations are proven.
   try {
-    await publishReadySeasonCutover({ supabase, now });
+    await advanceSeasonCutover({ supabase, now });
   } catch (error) {
     sentryCapture(error, { tags: { cron: 'season-cutover' } });
   }

@@ -760,7 +760,7 @@ export function decorateReactionWithName(reaction, { teamId, dnaKey = null, memb
  *
  * Skalerer for variabelt manager-antal: én læsning + én write pr. team-trigger.
  *
- * @param {{ supabase: object, teamId: string, satisfaction: number, identityBasis: object }} args
+ * @param {{ supabase: import("@supabase/supabase-js").SupabaseClient, teamId: string, satisfaction: number, identityBasis: object, dnaKey?: string | null, cutover?: { seasonId: string, boardId: string } | null }} args
  * @returns {Promise<{ counter: number, replaced: boolean, old_chairman_key?, new_chairman_key? }>}
  */
 export async function processReplacementTrigger({
@@ -769,6 +769,7 @@ export async function processReplacementTrigger({
   satisfaction,
   identityBasis,
   dnaKey = null,
+  cutover = null,
 } = {}) {
   if (!supabase?.from) throw new Error("Supabase client is required");
   if (!teamId) throw new Error("teamId is required");
@@ -787,6 +788,24 @@ export async function processReplacementTrigger({
 
   const currentCounter = Number(team.consecutive_low_satisfaction_expirations || 0);
   const isLowSat = Number(satisfaction) < LOW_SATISFACTION_THRESHOLD;
+
+  if (cutover) {
+    const nextCounter = isLowSat ? currentCounter + 1 : 0;
+    const replaced = nextCounter >= REPLACEMENT_TRIGGER_THRESHOLD;
+    const prepared = replaced ? await replaceChairman({
+      supabase, teamId, identityBasis: identityBasis ?? team.season_1_identity_basis ?? null,
+      dnaKey: dnaKey ?? team.team_dna_key ?? null, prepareOnly: true,
+    }) : {};
+    const { plannedReplacement = null, ...outcome } = /** @type {{ plannedReplacement?: { old_id: string, new_key: string, alignment: number } }} */ (prepared);
+    const counter = replaced ? 0 : nextCounter;
+    const { data, error } = await supabase.rpc("commit_cutover_chairman_replacement", {
+      p_season_id: cutover.seasonId, p_board_id: cutover.boardId, p_team_id: teamId,
+      p_expected_counter: currentCounter, p_counter: counter, p_replacement: plannedReplacement,
+      p_result: { ...outcome, counter, replaced },
+    });
+    throwIfSupabaseError(error, "Could not commit cutover chairman replacement");
+    return data;
+  }
 
   if (!isLowSat) {
     // Reset counter — gode tider, formanden bliver
@@ -836,7 +855,7 @@ export async function processReplacementTrigger({
   };
 }
 
-async function replaceChairman({ supabase, teamId, identityBasis, dnaKey = null }) {
+async function replaceChairman({ supabase, teamId, identityBasis, dnaKey = null, prepareOnly = false }) {
   const { data: members, error: membersError } = await supabase
     .from("team_board_members")
     .select("id, archetype_key, alignment_score, is_chairman")
@@ -892,6 +911,18 @@ async function replaceChairman({ supabase, teamId, identityBasis, dnaKey = null 
     };
   }
 
+  const result = {
+    old_chairman_key: oldChairman.archetype_key,
+    new_chairman_key: newChairmanCandidate.key,
+    new_chairman_label: newChairmanCandidate.archetype.label,
+    new_board_member_keys: [...remainingMembers.map((m) => m.archetype_key), newChairmanCandidate.key],
+  };
+  if (prepareOnly) {
+    return { ...result, plannedReplacement: {
+      old_id: oldChairman.id, new_key: newChairmanCandidate.key, alignment: newChairmanCandidate.score,
+    } };
+  }
+
   // DELETE old chairman row, derefter INSERT ny chairman.
   // Invariant beskyttet af selectBoardMembers: kun én is_chairman=true pr. team.
   const { error: deleteError } = await supabase
@@ -911,16 +942,5 @@ async function replaceChairman({ supabase, teamId, identityBasis, dnaKey = null 
     });
   throwIfSupabaseError(insertError, "Could not insert new chairman");
 
-  return {
-    old_chairman_key: oldChairman.archetype_key,
-    new_chairman_key: newChairmanCandidate.key,
-    new_chairman_label: newChairmanCandidate.archetype.label,
-    // #4556 review-fund (faldgrube 2): den FULDE post-udskiftnings-medlemsliste,
-    // så en kalder kan navngive hele holdet i ét generateBoardMemberNames-kald
-    // (samme mønster som boardRoom.js) i stedet for kun formandens nøgle
-    // isoleret, hvilket kan salte anderledes ved en navne-kollision. Rækkefølge:
-    // de 4 tilbageværende medlemmer (uændret query-orden) + den nye formand sidst
-    // (matcher insert-rækkefølgen en efterfølgende team_board_members-select ser).
-    new_board_member_keys: [...remainingMembers.map((m) => m.archetype_key), newChairmanCandidate.key],
-  };
+  return result;
 }

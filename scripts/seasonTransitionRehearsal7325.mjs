@@ -170,6 +170,21 @@ export function nativeClient(sql, { afterCommit = () => {} } = {}) {
         embedded.push('jsonb_build_object('+fields.split(',').flatMap(x=>[value(x.trim()),alias+'.'+identifier(x.trim())]).join(',')+') AS '+alias);
         return '';
       });
+      flat=flat.replace(/(team:team_id|rider:rider_id)(!inner)?\(([^()]*)\)/g, (_, tag, inner, fields) => {
+        const [alias, key] = tag.split(':');
+        const relation = alias === 'team' ? 'teams' : 'riders';
+        const selected = fields === '*' ? '*' : fields.split(',').map(field => identifier(field.trim())).join(',');
+        if (inner) joins+=' JOIN '+relation+' '+alias+' ON '+alias+'.id=t.'+identifier(key);
+        embedded.push('(SELECT to_jsonb(row) FROM (SELECT '+selected+' FROM '+relation+
+          ' WHERE id=t.'+identifier(key)+') row) AS '+alias);
+        return '';
+      });
+      flat=flat.replace(/rider_derived_abilities\(([^()]*)\)/g, (_, fields) => {
+        const selected=fields==='*'?'*':fields.split(',').map(field=>identifier(field.trim())).join(',');
+        embedded.push('(SELECT to_jsonb(row) FROM (SELECT '+selected+
+          ' FROM rider_derived_abilities WHERE rider_id=t.id) row) AS rider_derived_abilities');
+        return '';
+      });
       if (/[()!]/.test(flat)) throw Error('Unsupported embedded select: '+columns);
       return { joins, select: [...flat.split(',').map(x=>x.trim()).filter(Boolean).map(x=>x==='*'?'t.*':col(x)),...embedded].join(',') };
     }
@@ -193,6 +208,7 @@ export function nativeClient(sql, { afterCommit = () => {} } = {}) {
           const [c,op,...rest]=part.split('.'); const v=rest.join('.');
           if(op==='is'&&v==='null')return col(c)+' IS NULL';
           if(op==='eq')return col(c)+' = '+value(v);
+          if(op==='neq')return col(c)+' <> '+value(v);
           throw Error('Unsupported or: '+expression);
         }).join(' OR ')+')');return query;
       },
@@ -202,7 +218,7 @@ export function nativeClient(sql, { afterCommit = () => {} } = {}) {
       maybeSingle() {single='maybe';return query;},
       single() {single='required';return query;},
       then(yes,no) {
-        return Promise.resolve().then(()=>{
+        return Promise.resolve().then(async ()=>{
           const where=filters.length?' WHERE '+filters.join(' AND '):'';
           let statement;
           if(operation==='select') {
@@ -224,7 +240,7 @@ export function nativeClient(sql, { afterCommit = () => {} } = {}) {
             const text=operation==='select'?
               'SELECT COALESCE(jsonb_agg(to_jsonb(q)),\'[]\'::jsonb) FROM ('+statement+') q':
               'WITH q AS ('+statement+') SELECT COALESCE(jsonb_agg(to_jsonb(q)),\'[]\'::jsonb) FROM q';
-            const data=JSON.parse(sql(text));
+            const data=JSON.parse(await sql(text));
             if(operation!=='select')afterCommit({table,operation,rows,data});
             if(single && (data.length>1 || (single==='required'&&!data.length))) {
               return {data:null,error:{message:'Expected single row, got '+data.length,code:'PGRST116'}};
@@ -238,7 +254,7 @@ export function nativeClient(sql, { afterCommit = () => {} } = {}) {
   }
   return { from, async rpc(name,args={}) {
     try {
-      const data=JSON.parse(sql('SELECT to_jsonb('+identifier(name)+'('+Object.entries(args).map(([k,v])=>identifier(k)+' := '+value(v)).join(',')+'))') || 'null');
+      const data=JSON.parse(await sql('SELECT to_jsonb('+identifier(name)+'('+Object.entries(args).map(([k,v])=>identifier(k)+' := '+value(v)).join(',')+'))') || 'null');
       afterCommit({table:'rpc:'+name,operation:'rpc',rows:args,data});
       return {data,error:null};
     } catch(error){return {data:null,error:{message:error.message,code:error.sqlState||'NATIVE_SQL_ERROR'}};}

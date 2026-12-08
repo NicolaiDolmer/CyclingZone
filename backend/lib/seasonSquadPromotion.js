@@ -49,6 +49,15 @@ export async function promoteSeasonSquads({ supabase, seasonId, seasonNumber, tr
   return data;
 }
 
+export async function readSeasonSquadPromotions(supabase, seasonId) {
+  const { data, error } = await supabase.from("academy_graduation")
+    .select("rider_id,team_id,to_squad,rider:rider_id(firstname,lastname)")
+    .eq("season_id", seasonId).eq("status", "promoted").eq("automatic", true)
+    .order("team_id").order("rider_id");
+  if (error) throw new Error(`Could not read promoted riders: ${error.message}`);
+  return (data ?? []).map(({ rider, ...promotion }) => ({ ...promotion, ...rider }));
+}
+
 export async function loadSquadPromotionNotices(supabase, promotions) {
   const notices = new Map();
   for (const { team_id, to_squad, firstname, lastname } of promotions) {

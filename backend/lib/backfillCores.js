@@ -486,6 +486,7 @@ export async function deriveForRiderIds(supabase, riderIds, {
   youthTypesBaseline,
   valuationModel,
   productionValuationModel,
+  seasonNumber: targetSeasonNumber = null,
   now,
   log = noop,
 } = {}) {
@@ -499,7 +500,7 @@ export async function deriveForRiderIds(supabase, riderIds, {
   });
   // #3570: seasonNumber flyttet HERTIL (var tidligere kun hentet ved trin 5) — trin 4
   // (ENDELIG type) skal nu også kende alderen for at vælge baseline.
-  const seasonNumber = await activeSeasonNumber(supabase);
+  const seasonNumber = targetSeasonNumber ?? await activeSeasonNumber(supabase);
 
   // Hent de berørte ryttere (legacy stat-felter + krop til physiology-seed).
   // #3345: valuation_type med i selectet — se trin 5's kommentar for hvorfor

@@ -80,6 +80,11 @@ async function openNativeFixture(t) {
   await db.connect();
   const version = Number((await db.query('SHOW server_version_num')).rows[0].server_version_num);
   assert.equal(Math.floor(version / 10000), 17);
+  await seedRankFixture(db);
+  return { db, config, connectSession, data };
+}
+
+async function seedRankFixture(db) {
   await db.query('CREATE ROLE authenticated; CREATE ROLE anon; CREATE ROLE service_role BYPASSRLS;');
   await db.query(source('scripts/fixtures/seasonTransition7325/schema.sql'));
   const rankSource = source('database/2026-07-17-global-rank.sql');
@@ -91,7 +96,6 @@ async function openNativeFixture(t) {
   const migration = readFileSync(proposal, 'utf8');
   await db.query(migration);
   await db.query(migration);
-  return { db, config, connectSession };
 }
 
 test('S16 ranglistefasen er idempotent ved straks-kald, ny proces og eksplicit S6', {
@@ -324,6 +328,7 @@ test('S22 database publication: a player sees one active season and training ope
     assert.equal(await prepare(resetClient(restarted)), true);
     assert.deepEqual((await check()).rows, complete);
   });
+  await db.query('UPDATE season_cutover_readiness SET start_completed_at=$1', [at]);
   assert.deepEqual((await db.query(inspect, [null, null, at])).rows, [{
     result: { status: 'ready', from_season_id: former, to_season: { id: next, number: 7, start_date: '2026-12-27' } },
   }]);
@@ -497,4 +502,194 @@ test('S18 database replay: committed rank, sponsor and payroll/progression primi
       }
     });
   }
+});
+
+
+test('S6 to S7 production chain resumes from a committed season end in a new process', {
+  skip: !binDir && !process.env.CZ9302_PGLITE_DEV && 'Requires the owned local PostgreSQL 17 fixture',
+}, async t => {
+  const embedded = process.env.CZ9302_PGLITE_DEV === '1';
+  let fixture;
+  if (embedded) {
+    const { PGlite } = await import('../backend/node_modules/@electric-sql/pglite/dist/index.js');
+    const lite = new PGlite();
+    t.after(() => lite.close());
+    const db = { query: async (sql, args) => args ? lite.query(sql, args) : (await lite.exec(sql))[0] };
+    await seedRankFixture(db);
+    fixture = { db };
+  } else {
+    fixture = await openNativeFixture(t);
+  }
+  const { db, config, data: dataDir } = fixture;
+  await db.query(`
+    ALTER TABLE seasons ALTER COLUMN start_date TYPE date, ALTER COLUMN end_date TYPE date;
+    ALTER TABLE teams ADD COLUMN u23_league_division_id integer, ADD COLUMN junior_league_division_id integer,
+      ADD COLUMN assistant_autopick_enabled boolean DEFAULT false, ADD COLUMN created_at timestamptz,
+      ADD COLUMN comeback_at timestamptz, ADD COLUMN next_season_signup_at timestamptz,
+      ADD COLUMN season_1_identity_basis text, ADD COLUMN team_dna_key text,
+      ADD COLUMN debt_breach_streak integer DEFAULT 0, ADD COLUMN transfer_frozen boolean DEFAULT false,
+      ADD COLUMN consecutive_low_satisfaction_expirations integer DEFAULT 0;
+    ALTER TABLE season_standings ADD COLUMN penalty_points integer DEFAULT 0, ADD COLUMN league_division_id integer,
+      ADD COLUMN stage_wins integer DEFAULT 0, ADD COLUMN gc_wins integer DEFAULT 0,
+      ADD COLUMN races_completed integer DEFAULT 0, ADD COLUMN updated_at timestamptz,
+      ADD UNIQUE(season_id,team_id);
+    ALTER TABLE app_config ADD COLUMN description text, ADD COLUMN updated_at timestamptz;
+    ALTER TABLE riders ADD COLUMN pending_team_id uuid, ADD COLUMN is_academy boolean DEFAULT false,
+      ADD COLUMN firstname text, ADD COLUMN lastname text, ADD COLUMN contract_length integer,
+      ADD COLUMN current_production_value integer, ADD COLUMN market_value integer,
+      ADD COLUMN primary_type text, ADD COLUMN secondary_type text, ADD COLUMN potentiale integer,
+      ADD COLUMN birthdate date, ADD COLUMN is_u25 boolean DEFAULT false,
+      ADD COLUMN retirement_notice_season integer, ADD COLUMN retirement_notice_after_season integer,
+      ADD COLUMN retirement_notice_given_at timestamptz;
+    CREATE TABLE race_results (id uuid PRIMARY KEY, race_id uuid, team_id uuid, rider_id uuid, result_type text,
+      rank integer, points_earned integer, stage_number integer);
+    ALTER TABLE riders ADD COLUMN salary bigint, ADD COLUMN uci_points integer, ADD COLUMN nationality_code text,
+      ADD COLUMN popularity integer, ADD COLUMN reputation integer, ADD COLUMN stat_fl int, ADD COLUMN stat_bj int,
+      ADD COLUMN stat_kb int, ADD COLUMN stat_bk int, ADD COLUMN stat_tt int, ADD COLUMN stat_bro int,
+      ADD COLUMN stat_sp int, ADD COLUMN stat_acc int, ADD COLUMN stat_udh int, ADD COLUMN stat_mod int,
+      ADD COLUMN stat_res int, ADD COLUMN stat_ftr int;
+    CREATE TABLE rider_derived_abilities (rider_id uuid PRIMARY KEY, climbing int, time_trial int, flat int, tempo int,
+      sprint int, acceleration int, punch int, endurance int, recovery int, durability int, descending int,
+      cobblestone int, positioning int, aggression int);
+    CREATE TABLE rider_development_log (id uuid PRIMARY KEY, rider_id uuid, season_id uuid);
+    CREATE TABLE sale_escrows (id uuid, status text);
+    CREATE TABLE pending_race_results (id uuid, race_id uuid, status text);
+    CREATE TABLE pending_rider_releases (id uuid, status text);
+    CREATE TABLE auctions (id uuid, status text);
+    CREATE TABLE training_rider_ticks (season_id uuid, rider_id uuid, tick_date date);
+    CREATE TABLE rider_condition (rider_id uuid PRIMARY KEY, updated_at timestamptz,
+      form smallint, fatigue smallint, injured_until date, injury_cause text,
+      injury_end_game_day integer, injury_season_id uuid, injury_race_days_left integer);
+    CREATE TABLE loans (id uuid, team_id uuid, amount_remaining bigint, status text);
+    ALTER TABLE races ADD COLUMN race_type text;
+    ALTER TABLE board_consequences ADD COLUMN expires_at_season_id uuid, ADD COLUMN resolved_at timestamptz;
+    CREATE TABLE board_mandates (id uuid, team_id uuid, season_number integer, status text, updated_at timestamptz);
+    CREATE TABLE team_board_members (id uuid, team_id uuid, archetype_key text, is_chairman boolean);
+    CREATE TABLE academy_season_intake_runs (
+      team_id uuid, season_id uuid, PRIMARY KEY (team_id, season_id)
+    );
+    CREATE TABLE notifications (id uuid DEFAULT gen_random_uuid(), user_id uuid, type text, title text,
+      message text, related_id uuid, metadata jsonb, created_at timestamptz DEFAULT now());
+    INSERT INTO app_config(key,value) VALUES ('season_end_skip_division_movement','"on"');
+    INSERT INTO seasons(id,number,status,start_date,end_date) VALUES
+      ('${former}',6,'active','2026-11-30',NULL),('${next}',7,'upcoming','2026-12-27',NULL);
+    INSERT INTO teams(id,user_id,name,division,league_division_id) VALUES
+      ('${team}',gen_random_uuid(),'Synthetic manager team',1,101);
+    INSERT INTO league_divisions(id,tier) VALUES (101,1);
+    INSERT INTO races VALUES ('00000000-0000-0000-0000-000000000230','${former}',101,1,'senior','completed');
+    INSERT INTO race_stage_schedule VALUES ('00000000-0000-0000-0000-000000000230',1,134,'2026-12-26T14:00:00Z');
+    INSERT INTO races VALUES ('00000000-0000-0000-0000-000000000231','${next}',101,135,'senior','scheduled',NULL);
+    INSERT INTO race_stage_schedule
+      SELECT '00000000-0000-0000-0000-000000000231', d+1, d,
+        '2026-12-28T15:00:00Z'::timestamptz + (d/5) * interval '1 day'
+      FROM generate_series(0,134) AS d;
+  `);
+  const scoreMigration = source('database/2026-09-15-4851-rider-training-scores.sql');
+  const scoreTable = scoreMigration.indexOf('CREATE TABLE IF NOT EXISTS public.rider_training_scores (');
+  await db.query(scoreMigration.slice(scoreTable, scoreMigration.indexOf('\n);',scoreTable) + 4));
+  await db.query('ALTER TABLE rider_training_scores ADD COLUMN intensity text');
+  const schema = source('database/schema.sql');
+  const sponsor = schema.indexOf('CREATE TABLE sponsor_contracts (');
+  assert.ok(sponsor >= 0);
+  await db.query(schema.slice(sponsor, schema.indexOf('\n);', sponsor) + 4));
+  const boards = schema.indexOf('CREATE TABLE board_profiles (');
+  await db.query('DROP TABLE board_profiles');
+  await db.query(schema.slice(boards, schema.indexOf('\n);',boards)+4).replace('uuid_generate_v4()', 'gen_random_uuid()'));
+  const snapshots = schema.indexOf('CREATE TABLE board_plan_snapshots (');
+  await db.query(schema.slice(snapshots, schema.indexOf('\n);',snapshots)+4).replace('uuid_generate_v4()', 'gen_random_uuid()'));
+  await db.query('ALTER TABLE board_plan_snapshots ADD COLUMN u25_stat_sum integer, ADD COLUMN u25_count integer');
+  await db.query(source('database/2026-12-08-9302-board-season-end.sql'));
+  await db.query("INSERT INTO board_profiles(team_id,plan_type,negotiation_status,seasons_completed) VALUES ($1,'3yr','completed',1)", [team]);
+  const { balanceRpcFrom } = await import('../backend/lib/__fixtures__/saleEscrow6181Schema.js');
+  await db.query(balanceRpcFrom(source('database/2026-05-26-backend-message-codes.sql')));
+
+  for (const migration of [
+    'database/2026-06-08-training-l2-teaser.sql',
+    'database/2026-08-18-2847-season-end-idempotency.sql',
+    'database/2026-10-01-traen-nu-locks.sql',
+    'database/2026-12-08-9302-season-cutover.sql',
+    'database/2026-12-08-9302-season-resume.sql',
+    'database/2026-12-08-9302-youth-promotion.sql',
+    'database/2026-12-08-9302-youth-season-intake.sql',
+  ]) await db.query(source(migration));
+
+  const worker = `
+    import { spawnSync } from 'node:child_process';
+    import { nativeClient, installNoNetworkBoundary } from './scripts/seasonTransitionRehearsal7325.mjs';
+    const options = JSON.parse(process.argv[1]);
+    await installNoNetworkBoundary();
+    const dataDir = options.dataDir.replaceAll(String.fromCharCode(92), '/').replaceAll("'", "''");
+    const guard = "DO $$ BEGIN IF lower(replace(current_setting('data_directory'),chr(92),'/')) <> lower('" + dataDir +
+      "') THEN RAISE EXCEPTION 'Wrong PostgreSQL cluster'; END IF; END $$;";
+    const supabase = nativeClient(sql => {
+      const result = spawnSync(options.psql, ['-X','-q','-tA','-h','127.0.0.1','-p',String(options.port),
+        '-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-c',guard,'-f','-'],
+      { input: sql + String.fromCharCode(10), encoding: 'utf8', windowsHide: true, timeout: 5000 });
+      if (result.error || result.status !== 0) throw Object.assign(new Error(result.error?.message ?? result.stderr),
+        { sqlState: (result.stderr ?? '').match(/ERROR:\s+([0-9A-Z]{5}):/)?.[1] });
+      return result.stdout.trim();
+    }, { afterCommit: mutation => {
+      const ended = options.stop === 'season_end' && mutation.table === 'rpc:record_season_cutover_progress'
+        && mutation.rows.p_phase === 'season_end';
+      const published = options.stop === 'published' && mutation.table === 'rpc:publish_ready_season_cutover'
+        && mutation.data?.status === 'published';
+      const boardCommitted = options.stop === 'board' && mutation.table === 'rpc:commit_cutover_board_season_end'
+        && mutation.data === 'applied';
+      if (ended || published || boardCommitted) process.exit(86);
+    } });
+    const { advanceSeasonCutover } = await import('./backend/lib/seasonTransition.js');
+    const now = new Date(options.at);
+    const result = await advanceSeasonCutover({ supabase, fromSeasonId: options.fromSeasonId, now, clock: () => now });
+    console.log(JSON.stringify(result));
+  `;
+  if (embedded) {
+    const { nativeClient, installNoNetworkBoundary } = await import('./seasonTransitionRehearsal7325.mjs');
+    await installNoNetworkBoundary();
+    const supabase = nativeClient(async sql => {
+      const result = await db.query(sql);
+      const row = result.rows[0];
+      if (!row) return '';
+      return JSON.stringify(Object.values(row)[0]);
+    });
+    const { advanceSeasonCutover } = await import('../backend/lib/seasonTransition.js');
+    const now = new Date('2026-12-27T01:00:00Z');
+    const result = await advanceSeasonCutover({ supabase, fromSeasonId: former, now, clock: () => now });
+    assert.equal(result.status, 'published');
+    return;
+  }
+  const psql = join(binDir, 'psql' + (process.platform === 'win32' ? '.exe' : ''));
+  const invoke = (at, stop = null, fromSeasonId = former) => spawnSync(process.execPath, ['--input-type=module','-e',worker,
+    JSON.stringify({ at, stop, dataDir, port: config.port, psql, fromSeasonId }),
+  ], { encoding: 'utf8', timeout: 150_000, windowsHide: true });
+  const boardCount = async () => (await db.query("SELECT seasons_completed FROM board_profiles WHERE plan_type='3yr'")).rows[0].seasons_completed;
+  const partialBoard = invoke('2026-12-26T22:00:00Z', 'board');
+  assert.equal(partialBoard.status, 86, partialBoard.error?.message ?? partialBoard.stderr + partialBoard.stdout);
+  assert.equal(await boardCount(), 2);
+  assert.equal((await db.query('SELECT cutover_effects_completed_at FROM board_plan_snapshots')).rows[0].cutover_effects_completed_at, null);
+
+  const first = invoke('2026-12-26T23:00:00Z', 'season_end');
+  assert.equal(first.status, 86, first.error?.message ?? first.stderr + first.stdout);
+  assert.equal((await db.query("SELECT id FROM seasons WHERE status='active'")).rows[0].id, former);
+  assert.ok((await db.query('SELECT season_end_completed_at FROM season_cutover_readiness')).rows[0].season_end_completed_at);
+  assert.equal(await boardCount(), 2);
+  assert.ok((await db.query('SELECT cutover_effects_completed_at FROM board_plan_snapshots')).rows[0].cutover_effects_completed_at);
+
+  const publication = invoke('2026-12-27T01:00:00Z', 'published');
+  assert.equal(publication.status, 86, publication.error?.message ?? publication.stderr + publication.stdout);
+  assert.deepEqual((await db.query("SELECT id FROM seasons WHERE status='active'")).rows, [{ id: next }]);
+  assert.equal((await db.query('SELECT finalization_completed_at FROM season_cutover_readiness')).rows[0].finalization_completed_at, null);
+
+  const resumed = invoke('2026-12-27T02:00:00Z', null, null);
+  assert.equal(resumed.status, 0, resumed.error?.message ?? resumed.stderr + resumed.stdout);
+  assert.equal(JSON.parse(resumed.stdout.trim().split('\n').at(-1)).status, 'already_published');
+  assert.ok((await db.query('SELECT finalization_completed_at FROM season_cutover_readiness')).rows[0].finalization_completed_at);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM season_end_claims')).rows[0].n, 1);
+  assert.equal(await boardCount(), 2);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM finance_transactions WHERE type='sponsor' AND season_id=$1", [next])).rows[0].n, 1);
+
+  const beforeReplay = await snapshot(db);
+  const replay = invoke('2026-12-27T03:00:00Z', null, null);
+  assert.equal(replay.status, 0, replay.error?.message ?? replay.stderr + replay.stdout);
+  assert.equal(JSON.parse(replay.stdout.trim().split('\n').at(-1)).status, 'already_published');
+  assert.deepEqual(await snapshot(db), beforeReplay);
 });

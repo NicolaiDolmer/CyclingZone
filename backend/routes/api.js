@@ -9,7 +9,8 @@
  *   /api/admin      — season, races, overrides
  */
 
-import { publishReadySeasonCutover } from "../lib/seasonCutover9302.js";
+import { advanceSeasonCutover } from "../lib/seasonTransition.js";
+import { countPendingRaceResults } from "../lib/seasonTransitionReadiness.js";
 import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "../lib/calendarStartDate.js";
 import { loadDoctorReportForSelection } from "../lib/doctorReport.js";
 import express from "express";
@@ -1271,21 +1272,7 @@ export async function claimSeasonEndOrReject(supabaseClient, seasonId, res) {
 // assessSeasonEndBlockers lige nedenfor i denne route (#3038/bf5edfcb1). Chunk
 // id-listen og summer pending-count per chunk i stedet for at stole på én query.
 // Exported for unit-testing (api.test.js).
-export async function countPendingRaceResults(supabaseClient, raceIds, { chunkSize = SUPABASE_IN_CHUNK_SIZE } = {}) {
-  let pendingCount = 0;
-  for (let i = 0; i < raceIds.length; i += chunkSize) {
-    const chunk = raceIds.slice(i, i + chunkSize);
-    const { count, error } = await supabaseClient
-      .from("pending_race_results")
-      .select("id", { count: "exact", head: true })
-      .in("race_id", chunk)
-      .eq("status", "pending");
-    if (error) throw error;
-    pendingCount += count || 0;
-  }
-  return pendingCount;
-}
-
+export { countPendingRaceResults };
 // ── Fair-play prisbånd (#3133) — delt fejlsvar ───────────────────────────────
 // Bruges af transfer_offers-accept, swap_offers-accept og auktions-oprettelse
 // (POST /auctions). `issue` kommer fra getPriceBandViolation/getSwapPriceBandViolation
@@ -12764,8 +12751,8 @@ router.post("/admin/seasons/:id/start", requireAdmin, adminWriteLimiter, async (
     if (seasonError) return res.status(500).json({ error: seasonError.message });
     if (!season) return res.status(404).json({ error: "Sæson ikke fundet" });
     if (Number(season.number) >= SUNDAY_TRANSITION_FROM_SEASON) {
-      const cutover = await publishReadySeasonCutover({ supabase, toSeasonId: seasonId, now: new Date() });
-      return res.status(cutover.status === 'waiting' ? 409 : 200).json({ ok: cutover.status !== 'waiting', cutover });
+      const cutover = await advanceSeasonCutover({ supabase, toSeasonId: seasonId, now: new Date(), adminUserId: req.user?.id });
+      return res.status(['waiting', 'busy'].includes(cutover.status) ? 409 : 200).json({ ok: !['waiting', 'busy'].includes(cutover.status), cutover });
     }
     if (season.status !== "upcoming") {
       return res.status(400).json({ error: "Kun kommende sæsoner kan startes" });
@@ -12864,8 +12851,9 @@ router.post("/admin/seasons/:id/end", requireAdmin, adminWriteLimiter, async (re
     if (seasonError) return res.status(500).json({ error: seasonError.message });
     if (!season) return res.status(404).json({ error: "Sæson ikke fundet" });
     if (Number(season.number) + 1 >= SUNDAY_TRANSITION_FROM_SEASON) {
-      const cutover = await publishReadySeasonCutover({ supabase, fromSeasonId: seasonId, now: new Date() });
-      return res.status(cutover.status === 'waiting' ? 409 : 200).json({ ok: cutover.status !== 'waiting', cutover });
+      const cutover = await advanceSeasonCutover({ supabase, fromSeasonId: seasonId, now: new Date(), adminUserId: req.user?.id });
+      const success = !['waiting', 'busy'].includes(cutover.status);
+      return res.status(success ? 200 : 409).json({ success, season_id: seasonId, number: season.number, cutover });
     }
     if (season.status !== "active") {
       return res.status(400).json({ error: "Kun aktive sæsoner kan afsluttes" });
@@ -15500,10 +15488,10 @@ router.post("/admin/season-transition", requireAdmin, adminWriteLimiter, async (
         sourceSeason = data;
       }
       if (Number(sourceSeason?.number) + 1 >= SUNDAY_TRANSITION_FROM_SEASON) {
-        const cutover = await publishReadySeasonCutover({
-          supabase, fromSeasonId: bodyFromSeasonId ?? null, now: new Date(),
+        const cutover = await advanceSeasonCutover({
+          supabase, fromSeasonId: bodyFromSeasonId ?? null, now: new Date(), adminUserId: req.user?.id,
         });
-        return res.status(cutover.status === 'waiting' ? 409 : 200).json({ ok: cutover.status !== 'waiting', cutover });
+        return res.status(['waiting', 'busy'].includes(cutover.status) ? 409 : 200).json({ ok: !['waiting', 'busy'].includes(cutover.status), cutover });
       }
     }
     if (!dryRun) {
