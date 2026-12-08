@@ -760,8 +760,10 @@ export function decorateReactionWithName(reaction, { teamId, dnaKey = null, memb
  *
  * Skalerer for variabelt manager-antal: én læsning + én write pr. team-trigger.
  *
- * @param {{ supabase: import("@supabase/supabase-js").SupabaseClient, teamId: string, satisfaction: number, identityBasis: object, dnaKey?: string | null, cutover?: { seasonId: string, boardId: string } | null }} args
- * @returns {Promise<{ counter: number, replaced: boolean, old_chairman_key?, new_chairman_key? }>}
+ * @param {{ supabase?: import("@supabase/supabase-js").SupabaseClient, teamId?: string, satisfaction?: number,
+ *   identityBasis?: object | null, dnaKey?: string | null, cutover?: { seasonId: string, boardId: string } | null }} args
+ * @returns {Promise<{ counter: number, replaced: boolean, skipped?: boolean, old_chairman_key?: string | null,
+ *   new_chairman_key?: string | null, new_chairman_label?: string | null, new_board_member_keys?: string[] }>}
  */
 export async function processReplacementTrigger({
   supabase,
@@ -855,6 +857,10 @@ export async function processReplacementTrigger({
   };
 }
 
+/**
+ * @param {{ supabase: import("@supabase/supabase-js").SupabaseClient, teamId: string,
+ *   identityBasis?: object | null, dnaKey?: string | null, prepareOnly?: boolean }} options
+ */
 async function replaceChairman({ supabase, teamId, identityBasis, dnaKey = null, prepareOnly = false }) {
   const { data: members, error: membersError } = await supabase
     .from("team_board_members")

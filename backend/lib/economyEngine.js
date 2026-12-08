@@ -3557,7 +3557,16 @@ export async function debitTeam(teamId, amount, type, description, seasonId, sup
 }
 
 /** @typedef {{titleCode?: string, titleParams?: object, messageCode?: string, messageParams?: object}} SeasonNotificationMetadata */
-/** @param {SeasonNotificationMetadata | null} [metadata] */
+/**
+ * @typedef {{ supabase?: Awaited<ReturnType<typeof getDefaultSupabaseClient>>, now?: Date }} EconomyNotificationOptions
+ * @typedef {Record<string, unknown> & { messageCode?: string }} EconomyNotificationMetadata
+ * @param {string} teamId
+ * @param {string} type
+ * @param {string} title
+ * @param {string} message
+ * @param {EconomyNotificationOptions} deps
+ * @param {EconomyNotificationMetadata | null} metadata
+ */
 async function notifyManager(teamId, type, title, message, deps = {}, metadata = null) {
   const client = deps.supabase ?? await getDefaultSupabaseClient();
   await notifyTeamOwnerShared({
@@ -3605,7 +3614,14 @@ async function notifyManager(teamId, type, title, message, deps = {}, metadata =
  * try/catch + captureException.
  *
  * Returnerer true hvis beskeden blev afsendt, false hvis den fejlede.
- * @param {SeasonNotificationMetadata | null} [metadata]
+ *
+ * @param {string} teamId
+ * @param {string} type
+ * @param {string} title
+ * @param {string} message
+ * @param {EconomyNotificationOptions} deps
+ * @param {EconomyNotificationMetadata | null} metadata
+ * @param {{ sourcePath?: string, seasonId?: string | null, captureException?: typeof captureException }} context
  */
 async function notifyManagerSafe(teamId, type, title, message, deps = {}, metadata = null, context = {}) {
   try {
@@ -3615,7 +3631,7 @@ async function notifyManagerSafe(teamId, type, title, message, deps = {}, metada
     const capture = context.captureException ?? captureException;
     console.error(
       `  ❌ [economy] NOTIFIKATION FEJLEDE (${context.sourcePath || "unknown"}) for hold ${teamId}`
-        + ` · type=${type} code=${metadata?.messageCode ?? "n/a"} · ${error?.message || error}`
+        + ` · type=${type} code=${metadata?.messageCode ?? "n/a"} · ${error instanceof Error ? error.message : String(error)}`
         + " — payroll fortsætter, beskeden er tabt for dette hold",
     );
     // Ingen indre try/catch omkring capture: den ville være en svalgt catch
