@@ -149,7 +149,8 @@
     "pool": {
       "all": "Vrije renners en andere ploegen",
       "free_agent": "Vrije renners",
-      "team": "Andere ploegen"
+      "team": "Andere ploegen",
+      "own": "Jouw ploeg"
     },
     "count": "{count, plural, one {# renner} other {# renners}}",
     "note": "Renners die gestopt zijn of nu niet te bekijken zijn, worden weggelaten.",

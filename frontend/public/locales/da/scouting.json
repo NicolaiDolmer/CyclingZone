@@ -149,7 +149,8 @@
     "pool": {
       "all": "Kontraktfrie og andre hold",
       "free_agent": "Kontraktfrie",
-      "team": "Andre hold"
+      "team": "Andre hold",
+      "own": "Dit hold"
     },
     "count": "{count, plural, one {# rytter} other {# ryttere}}",
     "note": "Ryttere, der er stoppet eller ikke kan ses lige nu, er udeladt.",

@@ -63,7 +63,7 @@ type Props = {
 };
 
 const SOURCE_FILTERS = ["all", "mission", "single"] as const;
-const POOL_FILTERS = ["all", "free_agent", "team"] as const;
+const POOL_FILTERS = ["all", "free_agent", "team", "own"] as const;
 
 export default function ScoutReportsTable({ completed, teamHistory, scouting, seasonYear, missionLabel, onVisibleCount, onGoToJobs, framedFilters = false }: Props) {
   const { t } = useTranslation("scouting");
@@ -108,12 +108,13 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
   const decorated = useMemo(() => baseRows
     .map((row) => ({ row, rider: riders[row.riderId] }))
     // Pensionerede og ikke-fundne ryttere er ikke længere tilgængelige (ejer 6/12).
-    // Egne ryttere hører ikke til her: tabellen er kontraktfri og andre holds ryttere
-    // (ejer-godkendt filtertekst 7/12); en købt rytters viden vises på profilen (#8024).
-    .filter(({ rider }) => rider && rider.is_retired !== true && !(scouting.teamId && rider.team_id === scouting.teamId))
+    // Egne ryttere vises kun under filteret "Your team" (ejer 8/12, A/B 2): standardvisningen
+    // er kontraktfrie og andre hold (ejer-godkendt filtertekst 7/12), men viden går ikke tabt.
+    .filter(({ rider }) => rider && rider.is_retired !== true)
     .map(({ row, rider }) => ({
       ...row,
       rider: rider as RiderInfo,
+      _own: Boolean(scouting.teamId && rider?.team_id === scouting.teamId),
       _name: `${rider?.lastname ?? ""} ${rider?.firstname ?? ""}`.trim(),
       _age: getRiderAge(rider?.birthdate ?? null, seasonYear),
       _team: rider?.team?.name ?? "",
@@ -148,14 +149,16 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
 
   const loaded = baseRows.length === 0 || loadFailed || Object.keys(riders).length > 0;
   // Fanens tal er det, spilleren kan se: 0 ved en fejlet hentning.
-  const visibleCount = loadFailed ? 0 : decorated.length;
+  // Tallet følger standardvisningen (kontraktfrie og andre hold, uden egne ryttere).
+  const visibleCount = loadFailed ? 0 : decorated.filter((r) => !r._own).length;
   useEffect(() => {
     if (loaded) onVisibleCount?.(visibleCount);
   }, [loaded, visibleCount, onVisibleCount]);
 
   const rows = useMemo(() => {
     const filtered = decorated.filter((r) => (source === "all" || r.source === source)
-      && (pool === "all" || (pool === "free_agent" ? !r.rider.team_id : Boolean(r.rider.team_id)))
+      && (pool === "own" ? r._own
+        : !r._own && (pool === "all" || (pool === "free_agent" ? !r.rider.team_id : Boolean(r.rider.team_id))))
       && (!query.trim() || `${r.rider.firstname ?? ""} ${r.rider.lastname ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())));
     const dir = sortDir === "asc" ? 1 : -1;
     return [...filtered].sort((a, b) => {

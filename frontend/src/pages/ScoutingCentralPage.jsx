@@ -621,8 +621,9 @@ export default function ScoutingCentralPage() {
   if (v2) {
     const queued = central.queue?.length ?? 0;
     const jobCfg = /** @type {{ missionCost?: number, missionDays?: number } | null | undefined} */ (central.jobConfig);
+    // T2 (op til 1600 px): fanerne har tabeller (PAGE_TEMPLATES regel 2, ejer 12/11, #8070).
     return (
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-[1600px] mx-auto">
         <PageHeader
           title={t("page.title")}
           subtitle={t("v2.subtitle")}

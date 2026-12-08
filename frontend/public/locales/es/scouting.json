@@ -149,7 +149,8 @@
     "pool": {
       "all": "Agentes libres y otros equipos",
       "free_agent": "Agentes libres",
-      "team": "Otros equipos"
+      "team": "Otros equipos",
+      "own": "Tu equipo"
     },
     "count": "{count, plural, one {# corredor} other {# corredores}}",
     "note": "Se omiten los corredores retirados o que no se pueden ver ahora.",

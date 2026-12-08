@@ -149,7 +149,8 @@
     "pool": {
       "all": "Free agents and other teams",
       "free_agent": "Free agents",
-      "team": "Other teams"
+      "team": "Other teams",
+      "own": "Your team"
     },
     "count": "{count, plural, one {# rider} other {# riders}}",
     "note": "Riders who retired or can't be viewed right now are left out.",
