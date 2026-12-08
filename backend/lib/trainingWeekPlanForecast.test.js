@@ -6,7 +6,7 @@ import test from "node:test";
 
 import {
   buildTeamFatigueForecast, forecastBand, forecastRiderFatigue, forecastSlotActivity,
-  forecastBindingsFromEntryDays,
+  forecastBindingsFromEntryDays, forecastRaceStages,
 } from "./trainingWeekPlanForecast.js";
 import { settleTrainingDateCondition } from "./trainingDateCondition.js";
 import { CONDITION_CONFIG, RACE_DAY_ENGINE_RECOVERY_CONFIG } from "./riderCondition.js";
@@ -198,4 +198,20 @@ test("forecastSlotActivity: kvittering > registreret belastning > planlagt etape
   assert.equal(forecastSlotActivity({ riderId: "r1", plannedStageProfile: "flat", injured: true, planIntensity: "easy" }).intensity, "race");
   assert.equal(forecastSlotActivity({ riderId: "r1", injured: true, planIntensity: "hard" }).intensity, "rest");
   assert.equal(forecastSlotActivity({ riderId: "r1", planIntensity: "normal" }).intensity, "normal");
+});
+
+test("#9248: stage links follow the game's slot and actual race evidence takes precedence", () => {
+  const planned = [
+    { rider_id: "junior", game_day: 41, race_id: "youth-tour", stage_number: 2 },
+    { rider_id: "senior", game_day: 43, race_id: "old-selection", stage_number: 1 },
+    { rider_id: "free-today", game_day: 46, race_id: "tomorrow", stage_number: 4 },
+  ];
+  const actual = { rider_id: "senior", game_day: 43, race_id: "tour", stage_number: 3 };
+  assert.deepEqual(forecastRaceStages({ dateGameDays: DAYS, plannedStages: planned, recordedLoads: [actual] }), {
+    junior: { 0: { raceId: "youth-tour", stageNumber: 2 } },
+    senior: { 2: { raceId: "tour", stageNumber: 3 } },
+  });
+  assert.deepEqual(forecastRaceStages({ dateGameDays: DAYS, recordedLoads: [actual] }), {
+    senior: { 2: { raceId: "tour", stageNumber: 3 } },
+  });
 });

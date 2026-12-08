@@ -4,7 +4,11 @@
 export type ForecastBand = "ok" | "warn" | "risk";
 import type { RotationPreviewSlot } from "./r5/programR5Model.ts";
 
+export type ForecastRaceStage = { raceId: string; stageNumber: number };
+export type ForecastRaceStages = Partial<Record<number, ForecastRaceStage>>;
+
 export type ForecastEntry = {
+  raceStages?: ForecastRaceStages;
   fatigue: number | null; band: ForecastBand | null; raceSlots?: number[]; pendingSlots?: number[];
   pendingNonStarterSessions?: Partial<Record<number, string>>;
   rotationSlots?: RotationPreviewSlot[];
@@ -21,6 +25,7 @@ export type ForecastResponse = {
   available?: boolean;
   settled?: boolean;
   tickDate?: string;
+  gameDays?: readonly number[];
   riders?: Record<string, ForecastEntry>;
   weekPrioritySettled?: Record<string, Record<number, number | null>>;
 };

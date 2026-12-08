@@ -77,6 +77,11 @@ export function stageEntrantSnapshotIds(run) {
   return ids.every(id => typeof id === 'string' && id.length > 0) ? ids : null;
 }
 
+export function firstUnresolvedRaceDay(slots = []) {
+  return Math.min(...slots.map((slot) => slot?.gameDay != null && Number.isInteger(Number(slot.gameDay))
+    ? Number(slot.gameDay) : -Infinity));
+}
+
 export function resolveTrainingDateReadiness({
   tickDate, now, riderIds, stages = [], races = [], runs = [], entries = [],
   results = [], incidents = [], loads = [], candidateRiderIdsByRace = new Map(), frozenEntries = [],

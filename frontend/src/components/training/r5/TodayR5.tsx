@@ -35,6 +35,7 @@ import type { DecisionRow } from "../DailyDecision.tsx";
 import { buildAllDecisions } from "../DailyDecisionModel.ts";
 import FatigueRuleSummary from "../FatigueRuleSummary.tsx";
 import { raceSlotsFor, type ForecastResponse } from "../FatigueForecastModel.ts";
+import TodayGameDayStrip from "../TodayGameDayStrip.tsx";
 import { ranSlotsFor } from "../settleAfterStage7982/settleAfterStageModel.ts"; // #9157
 import { TIRED_FATIGUE_FROM } from "../trainingOverview.ts";
 import { hasOwnProgram } from "../todayRowModel.ts";
@@ -960,6 +961,12 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
   // Bredderne er regnet til indholdsbredden ved 1440 (ca. 1165 px): ingen vandret scroll dér.
   // Markering + fold-ud deler den foerste celle, og assistent + menu den sidste.
   const colCount = 12;
+  const gameDays = r5.forecast?.gameDays ?? r5.settledGameDays;
+  const gameDayStrip = (row: Row) => gameDays?.length ? (
+    <TodayGameDayStrip riderName={row.name} fields={row.fields.map((field) =>
+      field === STAGE ? tR5("race") : field === PENDING ? null : field)}
+      gameDays={gameDays} raceStages={r5.forecast?.riders?.[row.id]?.raceStages} />
+  ) : null;
   const onSort = (k: SortKey) => setSort((s) => nextSort(s, k));
   const CELL = "px-1.5 py-1.5";
   const desktopTable = (
@@ -1058,6 +1065,11 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                       </span>
                     </td>
                   </tr>
+                  {gameDays?.length ? (
+                    <tr className={o || sel ? "bg-cz-subtle/40" : ""}>
+                      <td colSpan={colCount} className="px-3 pb-2 ps-10">{gameDayStrip(row)}</td>
+                    </tr>
+                  ) : null}
                   {o && (
                     <tr className="bg-cz-subtle/40">
                       <td />
@@ -1151,6 +1163,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                       )}
                     </dl>
                   </div>
+                  {!pickMode && gameDays?.length ? <div className="px-3 pb-2">{gameDayStrip(row)}</div> : null}
                   {/* #9157: loeb paa een loebsdag laaser kun det felt, ikke de andre fire */}
                   {canSetTrainingToday(row) && !pickMode && (
                     <div className="flex flex-col gap-1.5 px-3 pb-2" data-testid="r5-onetap">
