@@ -17,6 +17,7 @@
 
 import { Fragment, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { Link } from "react-router";
 import ButtonJs from "../../ui/Button.jsx";
 import EmptyState from "../../ui/EmptyState.jsx";
@@ -361,25 +362,45 @@ function DayLine({ row, r5 }: { row: Row; r5: TodayR5Props }) {
   if (r5.trainedToday) {
     return <span>{tR5("trained")}{row.effective && <> · <EffortWord effort={row.effective} /></>}</span>;
   }
+  // #9339 (ejer 8/12, billede A): de pas, skaden goer til hvile, staar foerst.
+  const injured = slotsWhere(row.fields, (f) => f === INJURED);
+  const injuredPart = injured.length ? (
+    <><span className="font-semibold text-cz-danger">{tR5("yourDay.injured")}</span> {onSlots(tR5, injured)}</>
+  ) : null;
   if (day) {
     const effort = row.ownEffort;
     const withEffort = day.session !== "rest" && day.session !== RECOVERY_CHOICE && effort;
     return (
       <span data-testid="r5-your-day">
-        {tR5("source.own")}: <span className="font-medium text-cz-1">{name(day.session)}</span>
+        {tR5("source.own")}: {injuredPart && <>{injuredPart}, </>}<span className="font-medium text-cz-1">{name(day.session)}</span>
         {withEffort && <>, <EffortWord effort={effort} /></>}{" "}
-        {day.count === day.free ? tR5("yourDay.onAll", { n: day.count }) : tR5("yourDay.onSome", { n: day.count, total: day.free })}
+        {injuredPart ? onSlots(tR5, slotsWhere(row.fields, (f) => f === day.session))
+          : day.count === day.free ? tR5("yourDay.onAll", { n: day.count }) : tR5("yourDay.onSome", { n: day.count, total: day.free })}
       </span>
     );
   }
   if (row.program.kind !== "none") {
     return (
       <span>
+        {injuredPart && <>{injuredPart} · </>}
         {row.program.kind === "own" ? tR5("program.own") : tR5(`source.${row.program.kind}`)}: {row.effective ? <EffortWord effort={row.effective} /> : tR5("source.noDay")}
       </span>
     );
   }
-  return <span>{tR5("source.noDay")}</span>;
+  return <span>{injuredPart && <>{injuredPart} · </>}{tR5("source.noDay")}</span>;
+}
+
+/** 0-baserede felter, der opfylder testen (#9339). */
+function slotsWhere(fields: readonly Field[], test: (f: Field) => boolean): number[] {
+  return fields.flatMap((f, slot) => (test(f) ? [slot] : []));
+}
+
+/** "paa pas 1 til 2" / "paa pas 3, 5": samlede felter som interval, ellers en liste (#9339). */
+function onSlots(tR5: TFunction, slots: readonly number[]): string {
+  const n = slots.map((slot) => slot + 1);
+  const contiguous = n.length > 1 && n.every((v, i) => i === 0 || v === n[i - 1] + 1);
+  const list = contiguous ? tR5("yourDay.slotRange", { from: n[0], to: n[n.length - 1] }) : n.join(", ");
+  return tR5("yourDay.onSlots", { n: n.length, list });
 }
 
 // Det raekken siger ved hover/fokus/tryk: dagen, skaderisikoen paa Haard og assistentens dom.

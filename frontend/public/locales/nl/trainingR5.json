@@ -90,6 +90,9 @@
     "riskGeneric": "Zwaar vergroot het blessurerisico"
   },
   "yourDay": {
+    "injured": "Geblesseerd",
+    "onSlots": "{n, plural, one {in sessie {list}} other {in sessies {list}}}",
+    "slotRange": "{from} tot {to}",
     "onAll": "{n, plural, one {op # sessie} other {op alle # sessies}}",
     "onSome": "op {n} van {total} sessies",
     "backToProgram": "Terug naar programma"

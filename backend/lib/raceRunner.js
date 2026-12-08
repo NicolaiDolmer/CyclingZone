@@ -71,7 +71,7 @@ import { bindRaceTimeLimitFatigue7715, isTimeLimitFatigue7715Enabled, raceBoundT
 // #5462: skadens varighed i LOEBSDAGE naar loebsdagen er tick-enheden.
 import { isTrainingTickPerRaceDayEnabled } from "./trainingTickRaceDayFlag.js";
 import { isTrainingConditionPerDateEnabled } from './trainingDateConditionFlag.js';
-import { injuryEndGameDay, injuryRaceDaysLeft, resolveInjuryEndDates, resolveIncidentInjuryEndDate } from "./injuryRaceDays.js";
+import { injuryEndGameDay, injuryRaceDaysAfterRun, resolveInjuryEndDates, resolveIncidentInjuryEndDate } from "./injuryRaceDays.js";
 // Løbsmotor v4 (#3855/#4707) — flip-infrastruktur. Broen indlæser v4-kernen
 // DYNAMISK (se raceEngineV4Bridge.js designvalg 2), så flag-off ikke loader ét
 // eneste v4-modul og "flag off ⇒ ingen v4-import" er en hård, testbar garanti.
@@ -2411,7 +2411,8 @@ export function incidentInjuryUpsertRows({ incidents = [], todayStr, gameDayBySt
         : {
           injury_end_game_day: endGameDay,
           injury_season_id: seasonId,
-          injury_race_days_left: injuryRaceDaysLeft({ endGameDay, currentGameDay: Number(rawGameDay) }),
+          // #9339: etapens loebsdag er koert; resten taeller fra den naeste.
+          injury_race_days_left: injuryRaceDaysAfterRun({ endGameDay, lastRunGameDay: Number(rawGameDay) }),
         }),
     };
   });

@@ -68,6 +68,68 @@ const migrations = [
 
 const source = (name) => readFile(new URL("../../../database/" + name, import.meta.url), "utf8");
 
+// Vanilla PG and PGlite provide no Supabase Auth schema or API roles. These tests
+// never authenticate a browser user. The application tables are all real DDL.
+const AUTH_STUB = `
+    DO $$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+    DO $$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+    DO $$ BEGIN CREATE ROLE service_role BYPASSRLS NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+    CREATE SCHEMA auth;
+    CREATE TABLE auth.users(id uuid PRIMARY KEY);
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS 'SELECT null::uuid';
+  `;
+
+async function loadTrainingChain(run, prepare = (ddl) => ddl) {
+  await run(AUTH_STUB);
+  for (const migration of migrations) {
+    let ddl = await source(migration);
+    if (migration === "schema.sql") {
+      // The reference dump's policies depend on this function just after users exists.
+      const adminDdl = await source("2026-05-15-founder-supporter-waitlist.sql");
+      const definition = adminDdl.slice(adminDdl.indexOf("CREATE OR REPLACE FUNCTION public.is_admin()"), adminDdl.indexOf("-- 2. Tabel:"));
+      assert.ok(definition);
+      ddl = ddl.replace("-- league_divisions =", () => definition + "\n-- league_divisions =");
+    }
+    if (migration === "2026-06-20-races-stage-progress.sql") {
+      // The checked-in schema snapshot and generated DB types record this
+      // nullable integer from the calendar rollout. Its original ALTER is
+      // absent from the older reference dump and dated migration chain.
+      const snapshot = JSON.parse(await source("schema-snapshot.json"));
+      assert.ok(snapshot.relations.race_stage_schedule.columns.includes("game_day"));
+      ddl += "\nALTER TABLE public.race_stage_schedule ADD COLUMN IF NOT EXISTS game_day integer;";
+    }
+    try { await run(prepare(ddl)); } catch (error) {
+      throw new Error(migration + ": " + error.message, { cause: error });
+    }
+  }
+}
+
+// #9339: the same checked-in chain in PGlite, so the engine bridge also runs
+// locally and in every backend shard. The sanitizer strips only RLS policies,
+// grants, comments and CREATE EXTENSION; the extensions load as PGlite contribs.
+// The returned object answers query(text, values) like a pg.Pool.
+export async function setupTrainingChainPglite(t) {
+  const [{ PGlite }, { uuid_ossp }, { pgcrypto }, { btree_gist }, { sanitizeForPglite }] = await Promise.all([
+    import("@electric-sql/pglite"),
+    import("@electric-sql/pglite/contrib/uuid_ossp"),
+    import("@electric-sql/pglite/contrib/pgcrypto"),
+    import("@electric-sql/pglite/contrib/btree_gist"),
+    import("../testdb/sanitizeForPglite.js"),
+  ]);
+  const lite = new PGlite({ extensions: { uuid_ossp, pgcrypto, btree_gist } });
+  t.after(() => lite.close());
+  await lite.exec('CREATE EXTENSION "uuid-ossp"; CREATE EXTENSION pgcrypto; CREATE EXTENSION btree_gist;');
+  const db = {
+    async query(text, values = []) {
+      if (values.length) return lite.query(text, values);
+      const results = await lite.exec(text);
+      return results.at(-1) ?? { rows: [] };
+    },
+  };
+  await loadTrainingChain((ddl) => db.query(ddl), sanitizeForPglite);
+  return db;
+}
+
 export async function setupTrainingRaceSlotPg17(t, port) {
   const local = { host: "127.0.0.1", port: Number(port), user: "postgres" };
   const admin = new pg.Pool({ ...local, database: "postgres" });
@@ -89,36 +151,6 @@ export async function setupTrainingRaceSlotPg17(t, port) {
     finally { await admin.end(); }
   });
 
-  // Vanilla PG provides no Supabase Auth schema or API roles. This test never
-  // authenticates a browser user. The application tables are all real DDL.
-  await db.query(`
-    DO $$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-    DO $$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-    DO $$ BEGIN CREATE ROLE service_role BYPASSRLS NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-    CREATE SCHEMA auth;
-    CREATE TABLE auth.users(id uuid PRIMARY KEY);
-    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS 'SELECT null::uuid';
-  `);
-  for (const migration of migrations) {
-    let ddl = await source(migration);
-    if (migration === "schema.sql") {
-      // The reference dump's policies depend on this function just after users exists.
-      const adminDdl = await source("2026-05-15-founder-supporter-waitlist.sql");
-      const definition = adminDdl.slice(adminDdl.indexOf("CREATE OR REPLACE FUNCTION public.is_admin()"), adminDdl.indexOf("-- 2. Tabel:"));
-      assert.ok(definition);
-      ddl = ddl.replace("-- league_divisions =", () => definition + "\n-- league_divisions =");
-    }
-    if (migration === "2026-06-20-races-stage-progress.sql") {
-      // The checked-in schema snapshot and generated DB types record this
-      // nullable integer from the calendar rollout. Its original ALTER is
-      // absent from the older reference dump and dated migration chain.
-      const snapshot = JSON.parse(await source("schema-snapshot.json"));
-      assert.ok(snapshot.relations.race_stage_schedule.columns.includes("game_day"));
-      ddl += "\nALTER TABLE public.race_stage_schedule ADD COLUMN IF NOT EXISTS game_day integer;";
-    }
-    try { await db.query(ddl); } catch (error) {
-      throw new Error(migration + ": " + error.message, { cause: error });
-    }
-  }
+  await loadTrainingChain((ddl) => db.query(ddl));
   return db;
 }
