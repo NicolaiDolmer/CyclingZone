@@ -1,0 +1,67 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  normalizeSummary, editionRows, awardedJerseys, raceRecords, riderKey, riderIdFromKey,
+  type SummaryFinal, type RaceHistorySummary,
+} from "./raceHistorySummary.ts";
+
+const fin = (season: number, type: SummaryFinal["type"], rank: number, name: string, nat: string | null, riderId: string | null = `id-${name}`): SummaryFinal =>
+  ({ season, raceId: `r${season}`, type, rank, riderId, name, nat, teamId: null, team: "Hold" });
+
+const SUMMARY: RaceHistorySummary = {
+  editions: [{ season: 1, raceId: "r1" }, { season: 3, raceId: "r3" }, { season: 2, raceId: "r2" }],
+  finals: [
+    fin(1, "gc", 1, "Ana", "CO", null), fin(1, "gc", 2, "Bo", "DK"), fin(1, "gc", 3, "Cy", "FR"),
+    fin(1, "young", 1, "Ana", "CO", null),
+    fin(2, "gc", 1, "Bo", "DK"), fin(2, "gc", 2, "Ana", "CO", null), fin(2, "gc", 3, "Dan", "CO"),
+    fin(2, "points", 1, "Cy", "FR"), fin(2, "young", 1, "Dan", "CO"),
+    fin(3, "gc", 1, "Bo", "DK"), fin(3, "gc", 2, "Cy", "FR"),
+    fin(3, "young", 1, "Bo", "DK"),
+  ],
+  riders: [],
+  stageWinRecord: [
+    { key: "id-Cy", name: "Cy", nat: "FR", wins: 0, podiums: 2, jerseys: 1, stageWins: 4, stageTop3: 6, points: 0, seasons: [] },
+    { key: "n:Eve", name: "Eve", nat: null, wins: 0, podiums: 0, jerseys: 0, stageWins: 4, stageTop3: 5, points: 0, seasons: [] },
+  ],
+};
+
+test("#6514 riderKey matcher RPC'ens nøgle; navne uden id har ingen profil", () => {
+  assert.equal(riderKey({ riderId: "abc", name: "X" }), "abc");
+  assert.equal(riderKey({ riderId: null, name: "Ana" }), "n:Ana");
+  assert.equal(riderIdFromKey("n:Ana"), null);
+  assert.equal(riderIdFromKey("abc"), "abc");
+});
+
+test("#6514 normalizeSummary tåler tomt og delvist svar", () => {
+  assert.deepEqual(normalizeSummary(null).editions, []);
+  const s = normalizeSummary({ editions: [{ season: 1, raceId: "a" }], riders: [{ key: "k" }] });
+  assert.deepEqual(s.finals, []);
+  assert.deepEqual(s.riders[0].seasons, []);
+});
+
+test("#6514 editionRows: nyeste først, podie og trøjer pr. udgave, tomme pladser er null", () => {
+  const rows = editionRows(SUMMARY);
+  assert.deepEqual(rows.map((r) => r.season), [3, 2, 1]);
+  assert.deepEqual(rows[0].podium.map((p) => p?.name ?? null), ["Bo", "Cy", null]);
+  assert.equal(rows[1].jerseys.points?.name, "Cy");
+  assert.equal(rows[1].jerseys.mountain, null);
+  assert.deepEqual(awardedJerseys(rows), ["points", "young"]);
+});
+
+test("#6514 raceRecords: rekorder fra de endelige stillinger", () => {
+  const r = raceRecords(SUMMARY);
+  assert.equal(r.mostWins?.count, 2);
+  assert.deepEqual(r.mostWins?.holders.map((h) => h.name), ["Bo"]);
+  assert.equal(r.mostStageWins?.count, 4);
+  assert.deepEqual(r.mostStageWins?.holders.map((h) => [h.name, h.riderId]), [["Cy", "id-Cy"], ["Eve", null]]);
+  // Ana (sæson 1, uden id) og Bo (sæson 3) vandt både samlet og ungdom.
+  assert.equal(r.overallAndYouth?.count, 2);
+  assert.deepEqual(r.overallAndYouth?.holders.map((h) => h.name).sort(), ["Ana", "Bo"]);
+  // CO: 3 podier (Ana 2, Dan 1) + 2 trøjer; DK: 3 podier + 1; CO vinder på trøjer.
+  assert.deepEqual(r.strongestNation, { nat: "CO", podiums: 3, jerseys: 2 });
+});
+
+test("#6514 raceRecords: ingen udgaver = ingen rekorder (aldrig et opdigtet tal)", () => {
+  const r = raceRecords(normalizeSummary({}));
+  assert.deepEqual(r, { mostWins: null, mostStageWins: null, overallAndYouth: null, strongestNation: null });
+});

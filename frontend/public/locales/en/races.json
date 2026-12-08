@@ -2298,19 +2298,47 @@
     },
     "backToLibrary": "Race library",
     "editionsCount": "{count, plural, one {# edition} other {# editions}}",
-    "editions": "Editions",
     "season": "Season {number}",
-    "noResults": "No results",
-    "bestRiders": "Best riders",
-    "bestRidersSub": "Accumulated across all editions",
+    "bestRiders": "Most successful",
     "noResultsYet": "No results yet",
-    "statGc": "{count, plural, one {# overall win} other {# overall wins}}",
-    "statPoints": "{count, plural, one {# point} other {# points}}",
-    "statStageWins": "{count, plural, one {# stage win} other {# stage wins}}",
-    "statTop3": "{count} top-3",
-    "noWins": "No wins",
     "accumulatedTitle": "Accumulated points total",
-    "accumulatedSub": "Top riders by total points across all editions"
+    "accumulatedSub": "Top riders by total points across all editions",
+    "palmares": "Palmarès",
+    "winnersBySeason": "Winners by season",
+    "viewLabel": "Show history as",
+    "matrixHint": "Point at a rider to light up every place they own.",
+    "bestRidersAcross": "{count, plural, one {Across # edition} other {Across # editions}}",
+    "podium": {
+      "1": "Winner",
+      "2": "2nd",
+      "3": "3rd"
+    },
+    "jersey": {
+      "points": "Points",
+      "mountain": "Mountains",
+      "young": "Youth"
+    },
+    "col": {
+      "season": "Season",
+      "team": "Team",
+      "rider": "Rider",
+      "wins": "Overall wins",
+      "podiums": "Podiums",
+      "stageWins": "Stage wins",
+      "stageTop3": "Stage top 3",
+      "jerseys": "Jersey wins",
+      "points": "Points"
+    },
+    "records": {
+      "mostWins": "Most overall wins",
+      "mostStageWins": "Most stage wins",
+      "overallAndYouth": "Won overall and youth",
+      "strongestNation": "Strongest nation",
+      "shared": "{count} riders share it",
+      "riders": "{count} riders",
+      "times": "{count, plural, one {# time} other {# times}}",
+      "nationLine": "{podiums, plural, one {# podium} other {# podiums}} · {jerseys, plural, one {# jersey} other {# jerseys}}"
+    }
   },
   "browse": {
     "error": {

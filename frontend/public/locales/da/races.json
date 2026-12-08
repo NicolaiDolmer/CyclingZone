@@ -2298,19 +2298,47 @@
     },
     "backToLibrary": "Løbsbibliotek",
     "editionsCount": "{count, plural, one {# udgave} other {# udgaver}}",
-    "editions": "Udgaver",
     "season": "Sæson {number}",
-    "noResults": "Ingen resultater",
-    "bestRiders": "Bedste ryttere",
-    "bestRidersSub": "Akkumuleret på tværs af alle udgaver",
+    "bestRiders": "Mest succesfulde",
     "noResultsYet": "Ingen resultater endnu",
-    "statGc": "{count, plural, one {# samlet sejr} other {# samlede sejre}}",
-    "statPoints": "{count, plural, one {# point} other {# point}}",
-    "statStageWins": "{count, plural, one {# etapesejr} other {# etapesejre}}",
-    "statTop3": "{count} top-3",
-    "noWins": "Ingen sejre",
     "accumulatedTitle": "Akkumuleret point-total",
-    "accumulatedSub": "Top ryttere efter samlede point på tværs af alle udgaver"
+    "accumulatedSub": "Top ryttere efter samlede point på tværs af alle udgaver",
+    "palmares": "Palmarès",
+    "winnersBySeason": "Vindere pr. sæson",
+    "viewLabel": "Vis historikken som",
+    "matrixHint": "Peg på en rytter for at fremhæve alle rytterens pladser.",
+    "bestRidersAcross": "{count, plural, one {På tværs af # udgave} other {På tværs af # udgaver}}",
+    "podium": {
+      "1": "Vinder",
+      "2": "Nr. 2",
+      "3": "Nr. 3"
+    },
+    "jersey": {
+      "points": "Point",
+      "mountain": "Bjerg",
+      "young": "Ungdom"
+    },
+    "col": {
+      "season": "Sæson",
+      "team": "Hold",
+      "rider": "Rytter",
+      "wins": "Samlede sejre",
+      "podiums": "Podier",
+      "stageWins": "Etapesejre",
+      "stageTop3": "Etape-top-3",
+      "jerseys": "Trøjer",
+      "points": "Point"
+    },
+    "records": {
+      "mostWins": "Flest samlede sejre",
+      "mostStageWins": "Flest etapesejre",
+      "overallAndYouth": "Vandt samlet og ungdom",
+      "strongestNation": "Stærkeste nation",
+      "shared": "{count} ryttere deler den",
+      "riders": "{count} ryttere",
+      "times": "{count, plural, one {# gang} other {# gange}}",
+      "nationLine": "{podiums, plural, one {# podie} other {# podier}} · {jerseys, plural, one {# trøje} other {# trøjer}}"
+    }
   },
   "browse": {
     "error": {

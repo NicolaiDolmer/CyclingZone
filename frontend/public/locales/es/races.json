@@ -2317,19 +2317,47 @@
     },
     "backToLibrary": "Biblioteca de carreras",
     "editionsCount": "{count, plural, one {# edición} other {# ediciones}}",
-    "editions": "Ediciones",
     "season": "Temporada {number}",
-    "noResults": "Sin resultados",
-    "bestRiders": "Mejores ciclistas",
-    "bestRidersSub": "Acumulado de todas las ediciones",
+    "bestRiders": "Los más laureados",
     "noResultsYet": "Aún no hay resultados",
-    "statGc": "{count, plural, one {# victoria en la clasificación general} other {# victorias en la clasificación general}}",
-    "statPoints": "{count, plural, one {# punto} other {# puntos}}",
-    "statStageWins": "{count, plural, one {# victoria de etapa} other {# victorias de etapa}}",
-    "statTop3": "{count} top 3",
-    "noWins": "Sin victorias",
     "accumulatedTitle": "Total de puntos acumulados",
-    "accumulatedSub": "Mejores ciclistas por total de puntos en todas las ediciones"
+    "accumulatedSub": "Mejores ciclistas por total de puntos en todas las ediciones",
+    "palmares": "Palmarés",
+    "winnersBySeason": "Ganadores por temporada",
+    "viewLabel": "Mostrar el historial como",
+    "matrixHint": "Señala a un corredor para resaltar todos sus puestos.",
+    "bestRidersAcross": "{count, plural, one {En # edición} other {En # ediciones}}",
+    "podium": {
+      "1": "Ganador",
+      "2": "2.º",
+      "3": "3.º"
+    },
+    "jersey": {
+      "points": "Puntos",
+      "mountain": "Montaña",
+      "young": "Jóvenes"
+    },
+    "col": {
+      "season": "Temporada",
+      "team": "Equipo",
+      "rider": "Corredor",
+      "wins": "Victorias en la general",
+      "podiums": "Podios",
+      "stageWins": "Victorias de etapa",
+      "stageTop3": "Top 3 de etapa",
+      "jerseys": "Maillots",
+      "points": "Puntos"
+    },
+    "records": {
+      "mostWins": "Más victorias en la general",
+      "mostStageWins": "Más victorias de etapa",
+      "overallAndYouth": "General y jóvenes",
+      "strongestNation": "Nación más fuerte",
+      "shared": "{count} corredores lo comparten",
+      "riders": "{count} corredores",
+      "times": "{count, plural, one {# vez} other {# veces}}",
+      "nationLine": "{podiums, plural, one {# podio} other {# podios}} · {jerseys, plural, one {# maillot} other {# maillots}}"
+    }
   },
   "browse": {
     "error": {
