@@ -2,15 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { runStarterSquadHealSweep, HEAL_MIN_AGE_MS } from "./starterSquadHealSweep.js";
+import { isOwnerAlert } from "./ownerAlertRouting.js";
 
 // Mock af teams-tabellen for sweep-queryen:
 //   select("id, created_at").eq("is_ai", false).is("starter_squad_allocated_at", null)
 //     .lt("created_at", cutoff).order().range()
-function teamsMock(rows) {
+function teamsMock(rows, { missingBootstrapColumns = false } = {}) {
   return {
     from(table) {
       assert.equal(table, "teams", "sweep'en queryer kun teams");
       let isNullCol = null;
+      let includeBootstrap = false;
       let ltCol = null;
       let ltVal = null;
       const eqFilters = [];
@@ -18,16 +20,26 @@ function teamsMock(rows) {
         select() { return b; },
         eq(col, val) { eqFilters.push([col, val]); return b; },
         is(col, val) { if (val === null) isNullCol = col; return b; },
+        or(filter) {
+          assert.equal(filter, "starter_squad_allocated_at.is.null,and(smart_signup_bootstrap_pending.eq.true,smart_signup_bootstrap_token.not.is.null)");
+          includeBootstrap = true;
+          return b;
+        },
         lt(col, val) { ltCol = col; ltVal = val; return b; },
         order() { return b; },
         range() {
           let out = [...rows];
           if (isNullCol) out = out.filter((r) => r[isNullCol] == null);
+          if (includeBootstrap && missingBootstrapColumns) {
+            return Promise.resolve({ data: null, error: { code: "42703", message: "column smart_signup_bootstrap_pending does not exist" } });
+          }
+          if (includeBootstrap) out = out.filter((r) => r.starter_squad_allocated_at == null
+            || (r.smart_signup_bootstrap_pending && r.smart_signup_bootstrap_token != null));
           if (ltCol) out = out.filter((r) => r[ltCol] < ltVal);
           // Ikke-seedet is_ai betyder "ægte hold" i disse fixtures (mirror af DB'ens
           // NOT NULL DEFAULT false), så ældre tests behøver ikke sætte feltet.
           for (const [col, val] of eqFilters) out = out.filter((r) => (r[col] ?? false) === val);
-          return Promise.resolve({ data: out.map((r) => ({ id: r.id, created_at: r.created_at })), error: null });
+          return Promise.resolve({ data: out, error: null });
         },
       };
       return b;
@@ -112,4 +124,62 @@ test("#1563 sweep: et hold der allerede er markeret (skipped) tæller ikke som h
   assert.equal(res.candidates, 1);
   assert.equal(res.healed, 0, "skipped (ingen reel allokering) tæller ikke som heal");
   assert.equal(res.failed, 0);
+});
+
+test("#9307 sweep: reports an old busy signup and continues healing other holds", async () => {
+  const now = new Date("2026-12-08T12:00:00Z");
+  const old = "2026-12-08T11:50:00Z";
+  const claimed = {
+    id: "busy-signup", created_at: old, smart_signup_bootstrap_pending: true,
+    smart_signup_bootstrap_token: "fixture-token", starter_squad_allocated_at: old,
+  };
+  const supabase = teamsMock([
+    claimed,
+    { ...claimed, id: "fresh-signup", created_at: "2026-12-08T11:59:00Z" },
+    { id: "next-team", created_at: old },
+  ]);
+  const rpcCalls = [];
+  supabase.rpc = async (name, args) => {
+    rpcCalls.push(args.p_team_id);
+    assert.equal(name, "smart_signup_bootstrap");
+    assert.equal(args.p_action, "claim");
+    return { data: "busy", error: null };
+  };
+
+  const captures = [];
+  const alerts = [];
+  const allocations = [];
+  const result = await runStarterSquadHealSweep({
+    supabase, now,
+    allocate: async (_client, id) => { allocations.push(id); return { assigned: 1 }; },
+    captureExceptionFn: (error, context) => captures.push({ error, context }),
+    getOpsWebhookFn: async () => "fixture-webhook",
+    sendWebhookFn: async (url, payload) => alerts.push({ url, payload }),
+  });
+
+  assert.deepEqual(rpcCalls, ["busy-signup"]);
+  assert.deepEqual(allocations, ["next-team"]);
+  assert.equal(result.busy, 1);
+  assert.equal(result.healed, 1);
+  assert.equal(result.failed, 0);
+  assert.equal(captures.length, 1);
+  assert.equal(captures[0].context.extra.teamId, "busy-signup");
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].url, "fixture-webhook");
+  assert.equal(isOwnerAlert(alerts[0].payload), true);
+  assert.match(alerts[0].payload.embeds[0].description, /busy-signup/);
+  assert.doesNotMatch(JSON.stringify(alerts), /fixture-token/);
+});
+
+test("#9307 sweep: keeps healing before the signup migration is applied", async () => {
+  const calls = [];
+  const result = await runStarterSquadHealSweep({
+    supabase: teamsMock([{ id: "legacy", created_at: "2026-12-08T11:50:00Z" }], {
+      missingBootstrapColumns: true,
+    }),
+    now: new Date("2026-12-08T12:00:00Z"),
+    allocate: async (_client, id) => { calls.push(id); return { assigned: 1 }; },
+  });
+  assert.deepEqual(calls, ["legacy"]);
+  assert.deepEqual(result, { candidates: 1, healed: 1, busy: 0, failed: 0, errors: [] });
 });

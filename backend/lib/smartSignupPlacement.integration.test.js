@@ -64,7 +64,8 @@ before(async () => {
       ADD COLUMN balance integer, ADD COLUMN sponsor_income integer;
     CREATE TABLE seasons (id uuid PRIMARY KEY, number integer NOT NULL, status text NOT NULL,
       start_date date, race_days_total integer DEFAULT 0, race_days_completed integer DEFAULT 0);
-    ALTER TABLE teams ADD COLUMN season_1_identity_basis jsonb, ADD COLUMN starter_squad_allocated_at timestamptz;
+    ALTER TABLE teams ADD COLUMN season_1_identity_basis jsonb, ADD COLUMN starter_squad_allocated_at timestamptz,
+      ADD COLUMN created_at timestamptz;
     ALTER TABLE riders ADD COLUMN reputation integer;
     CREATE TABLE board_profiles (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), team_id uuid REFERENCES teams ON DELETE CASCADE,
@@ -504,6 +505,34 @@ test("a lost smart signup response after commit resumes bootstrap on the same te
   assert.equal((await upsertOwnTeamProfile({ ...profile, existingTeam: result.team })).created, false);
   assert.deepEqual((await snapshot()).rows, expected);
   assert.deepEqual((await db.query("SELECT id FROM riders WHERE team_id = $1 ORDER BY id", [existingTeam.id])).rows, before);
+});
+
+test("the heal sweep alerts on old claimed bootstrap even after roster completion", { skip: baseline }, async () => {
+  const { runStarterSquadHealSweep } = await import("./starterSquadHealSweep.js");
+  const teamId = randomUUID();
+  const token = randomUUID();
+  await db.query(`
+    INSERT INTO teams(id, name, created_at, starter_squad_allocated_at,
+      smart_signup_bootstrap_pending, smart_signup_bootstrap_token)
+    VALUES ($1, 'Stale signup', '2026-12-08T11:50:00Z', '2026-12-08T11:51:00Z', TRUE, $2)
+  `, [teamId, token]);
+  const supabase = createPgFixtureClient(db, { rpcQueries: { smart_signup_bootstrap: bootstrapQuery } });
+  const captured = [];
+  const alerts = [];
+  const result = await runStarterSquadHealSweep({
+    supabase, now: new Date(NOW),
+    allocate: async () => assert.fail("busy signup must not be allocated again"),
+    captureExceptionFn: (_error, context) => captured.push(context.extra.teamId),
+    getOpsWebhookFn: async () => "fixture-webhook",
+    sendWebhookFn: async (_url, payload) => alerts.push(payload),
+  });
+  assert.deepEqual(result, { candidates: 1, healed: 0, busy: 1, failed: 0, errors: [] });
+  assert.deepEqual(captured, [teamId]);
+  assert.equal(alerts.length, 1);
+  assert.ok(alerts[0].embeds[0].description.includes(teamId));
+  assert.ok(!JSON.stringify(alerts).includes(token));
+  const { rows } = await db.query("SELECT smart_signup_bootstrap_token AS token FROM teams WHERE id=$1", [teamId]);
+  assert.deepEqual(rows, [{ token }], "the sweep must not release another worker's claim");
 });
 
 test("P2: callers share one extra pool when no ordinary AI can leave", { skip: baseline }, async () => {

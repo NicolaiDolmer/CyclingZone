@@ -60,8 +60,12 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       is(key, value) { assert.equal(value, null); where.push("t." + identifier(key) + " IS NULL"); return this; },
       in(key, values) { where.push("t." + identifier(key) + " = ANY(" + param(values) + ")"); return this; },
       or(value) {
-        assert.equal(value, "squad.is.null,squad.eq.senior");
-        where.push("(t.squad IS NULL OR t.squad = 'senior')");
+        if (value === "squad.is.null,squad.eq.senior") {
+          where.push("(t.squad IS NULL OR t.squad = 'senior')");
+        } else {
+          assert.equal(value, "starter_squad_allocated_at.is.null,and(smart_signup_bootstrap_pending.eq.true,smart_signup_bootstrap_token.not.is.null)");
+          where.push("(t.starter_squad_allocated_at IS NULL OR (t.smart_signup_bootstrap_pending AND t.smart_signup_bootstrap_token IS NOT NULL))");
+        }
         return this;
       },
       order(key, { ascending = true } = {}) { order.push("t." + identifier(key) + (ascending ? " ASC" : " DESC")); return this; },
