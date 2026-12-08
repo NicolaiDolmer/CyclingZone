@@ -2550,7 +2550,9 @@ export function computeTrainingDayTick(input) {
           // naeste; feltet er aldrig en nedtaelling der kan drive.
           injury_race_days_left: newInjuryEndGameDay == null
             ? null
-            // #9339: settleGameDay er koert; resten taeller fra den naeste loebsdag.
+            // #9339: settleGameDay er koert; resten taeller fra den naeste loebsdag. For en
+            // train-now-rytter er settleGameDay datoens sidste loebsdag (I1, #7737), saa maerket
+            // viser tilstanden efter datoen, ogsaa hvis han trykker foer datoens etaper er koert.
             : injuryRaceDaysAfterRun({ endGameDay: newInjuryEndGameDay, lastRunGameDay: settleGameDay }),
         }
         : {}),
