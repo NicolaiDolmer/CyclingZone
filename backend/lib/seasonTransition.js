@@ -66,6 +66,8 @@ import { renewExpiringAiContracts as defaultRenewExpiringAiContracts } from "./a
 import { releaseRetiredRiders as defaultReleaseRetiredRiders } from "./retirementRelease.js";
 import { detectAndNotifySquadsBelowMinimum as defaultDetectAndNotifySquadsBelowMinimum } from "./squadBelowMinimumCheck.js";
 import { isAutoCalendarEnabled } from "./autoCalendarFlag.js";
+import { assertStoredSeasonTrainingCalendar } from "./seasonActivationCalendar9302.js";
+import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
 import { SEASON_RACE_DAY_TARGET } from "./calendarRaceDayTargets.js";
 import { captureException } from "./sentry.js";
 import { isAutoEntryGeneratorEnabled } from "./autoEntryGeneratorFlag.js";
@@ -483,7 +485,7 @@ export async function buildTransitionPlan({ supabase, fromSeasonId }) {
   const toWindowId = computeTransferWindowUuid(toSeasonNumber);
 
   const { data: existingTo, error: existingToError } = await supabase
-    .from("seasons").select("id, status").eq("id", toSeasonId).maybeSingle();
+    .from("seasons").select("id, status, start_date").eq("id", toSeasonId).maybeSingle();
   if (existingToError) throw new Error(`Could not check next season ${toSeasonId}: ${existingToError.message}`);
 
   // Resume-support (#578): tillad completed fromSeason når toSeason eksisterer.
@@ -583,6 +585,7 @@ export async function buildTransitionPlan({ supabase, fromSeasonId }) {
     to_season: {
       id: toSeasonId,
       number: toSeasonNumber,
+      ...(toSeasonNumber >= SUNDAY_TRANSITION_FROM_SEASON ? { start_date: existingTo?.start_date ?? null, status: existingTo?.status ?? null } : {}),
       transfer_window_id: toWindowId,
     },
     already_transitioned: Boolean(existingTo),
@@ -1098,10 +1101,20 @@ export async function transitionToNextSeason({
     return { ok: true, dryRun: true, plan, carryOverPreview };
   }
 
+  const fixedCalendar = Number.isSafeInteger(plan.to_season.number) && plan.to_season.number >= SUNDAY_TRANSITION_FROM_SEASON
+    ? resolveFixedCalendarAnchor({ seasonNumber: plan.to_season.number, seasonStartDate: plan.to_season.start_date })
+    : null;
+  if (fixedCalendar) {
+    if (plan.from_season.status !== "completed") {
+      throw Object.assign(new Error("season-end work must finish before the next season starts"), { code: "season_end_incomplete" });
+    }
+    await assertStoredSeasonTrainingCalendar({ supabase, season: plan.to_season });
+  }
+
   // #6898: force/admin/scripts all enter here. An active source must retain
   // its final training date until settled; completed-source retries must not
   // re-check rosters after season-end/reset has already changed them.
-  if (plan.from_season.status === 'active') {
+  if (plan.from_season.status === 'active' || (fixedCalendar && plan.to_season.status === 'upcoming')) {
     const settlement = await assessFinalTrainingDateSettlement({
       supabase, season: plan.from_season, now: new Date(transitionAtIso),
     });
@@ -1509,12 +1522,15 @@ export async function transitionToNextSeason({
     // eller skriver en kalender hvor D1 har ~40 % flere trænings-ticks end D4. Fanget af
     // CodeRabbit 19/9 på PR #5169. null = sæsonen har intet mål (adfærd som før #4845).
     const seasonRaceDayTarget = SEASON_RACE_DAY_TARGET[Number(plan.to_season.number)] ?? null;
+    const transitionTime = new Date(transitionAtIso);
+    const calendarWindow = fixedCalendar
+      ? { seasonStartDate: fixedCalendar.seasonStartDate, from: fixedCalendar.from, realDays: fixedCalendar.raceDays, seasonLastRaceDay: fixedCalendar.lastRaceDay }
+      : { seasonStartDate: transitionAtIso, from: transitionTime };
     try {
       const dryPlan = await materializeFn({
         supabase,
         seasonId: plan.to_season.id,
-        seasonStartDate: transitionAtIso,
-        from: transitionAt instanceof Date ? transitionAt : new Date(transitionAtIso),
+        ...calendarWindow,
         dryRun: true,
         raceDayTarget: seasonRaceDayTarget,
         // #5592: første etape mindst 24 timer efter det FAKTISKE sæsonskifte, ikke
@@ -1529,6 +1545,7 @@ export async function transitionToNextSeason({
       // kaldet kaster. Apply-kaldet naegter ogsaa selv (fail-closed), hvis denne linje mangler.
       const blocking = [
         ...(gated.blocking ?? []),
+        ...(dryPlan.trainingCalendarFit?.breaches ?? []),
         ...(dryPlan?.s5Benchmark?.applies && !dryPlan.s5Benchmark.green ? (dryPlan.s5Benchmark.blocking ?? []) : []),
       ];
 
@@ -1545,8 +1562,7 @@ export async function transitionToNextSeason({
         const applied = await materializeFn({
           supabase,
           seasonId: plan.to_season.id,
-          seasonStartDate: transitionAtIso,
-          from: transitionAt instanceof Date ? transitionAt : new Date(transitionAtIso),
+          ...calendarWindow,
           dryRun: false,
           raceDayTarget: seasonRaceDayTarget,
           seasonTransitionAt: transitionAt instanceof Date ? transitionAt : new Date(transitionAtIso), // #5592, samme som dry-run

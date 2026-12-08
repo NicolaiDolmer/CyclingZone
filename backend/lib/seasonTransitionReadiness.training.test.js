@@ -486,3 +486,14 @@ test('#6110 training_calendar_tick_ai_only on: a human team without a division n
     await db.exec(`DROP TABLE IF EXISTS app_config`);
   }
 });
+
+test('S5/S12 strict cutover prerequisite (#9302): requires complete active-manager work without rewriting history', async () => {
+  await db.exec("UPDATE training_date_work SET status='needs_reconciliation' WHERE team_id='b'");
+  await db.exec("INSERT INTO teams(id,is_ai) VALUES('ai',true); INSERT INTO riders(id,team_id) VALUES('ai-rider','ai')");
+  const result = await assess(client(), { strictCutover: true });
+  assert.equal(result.blocked, true);
+  assert.deepEqual(result.blockers, [{ team_id: 'b', reason: 'needs_reconciliation' }]);
+  assert.equal((await db.query("SELECT status FROM training_date_work WHERE team_id='b'")).rows[0].status, 'needs_reconciliation');
+  await db.exec("UPDATE training_date_work SET status='complete' WHERE team_id='b'");
+  assert.equal((await assess(client(), { strictCutover: true })).blocked, false);
+});

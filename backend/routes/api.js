@@ -9,6 +9,8 @@
  *   /api/admin      — season, races, overrides
  */
 
+import { assertStoredSeasonTrainingCalendar } from "../lib/seasonActivationCalendar9302.js";
+import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "../lib/calendarStartDate.js";
 import { loadDoctorReportForSelection } from "../lib/doctorReport.js";
 import express from "express";
 import { loadDevelopmentReceiptHistory } from "../lib/riderDevelopmentReceipt.js";
@@ -12773,6 +12775,9 @@ router.post("/admin/seasons/:id/start", requireAdmin, adminWriteLimiter, async (
     if ((activeCount || 0) > 0) {
       return res.status(400).json({ error: "Der findes allerede en aktiv sæson" });
     }
+    if (Number(season.number) >= SUNDAY_TRANSITION_FROM_SEASON) {
+      await assertStoredSeasonTrainingCalendar({ supabase, season });
+    }
     // #6181 (ejer 13/11, fast regel): ingen manuel saesonstart (loen) forbi laaste salg.
     const saleEscrowGuard = await saleEscrowTransitionGuard(supabase, { execute: true });
     if (saleEscrowGuard.blocked) return res.status(409).json({ error: SALE_ESCROW_FORCE_BLOCKED_ERROR, code: "held_sale_escrows", held_sale_escrows: saleEscrowGuard.held });
@@ -13127,6 +13132,18 @@ router.post("/admin/seasons/:id/generate-entries", requireAdmin, adminWriteLimit
 // (deterministisk, varierer pr. sæson så S2 ikke bliver identisk med S1). realDays =
 // løbsdags-vindue (default 28 = som sæson 1). Alle tre kan overrides via query.
 function resolveCalendarAnchor(season, query = {}) {
+  const seedQ = Number.parseInt(query.seed, 10);
+  const baseSeed = Number.isFinite(seedQ) && seedQ >= 0 ? seedQ : (Number(season.number) || 1);
+  if (Number(season.number) >= SUNDAY_TRANSITION_FROM_SEASON) {
+    const { from, firstRaceDay, raceDays } = resolveFixedCalendarAnchor({
+      seasonNumber: season.number, seasonStartDate: season.start_date,
+    });
+    if ((query.firstRaceDay != null && query.firstRaceDay !== firstRaceDay) ||
+      (query.realDays != null && Number(query.realDays) !== raceDays)) {
+      throw new Error(`season ${season.number}: expected ${raceDays} race dates starting ${firstRaceDay}`);
+    }
+    return { from, firstRaceDay, realDays: raceDays, baseSeed };
+  }
   const firstRaceDay = query.firstRaceDay && /^\d{4}-\d{2}-\d{2}$/.test(query.firstRaceDay)
     ? query.firstRaceDay
     : (season.start_date ? String(season.start_date).slice(0, 10) : null);
@@ -13136,12 +13153,11 @@ function resolveCalendarAnchor(season, query = {}) {
     from = new Date(Date.UTC(y, m - 1, d - 1, 12, 0, 0)); // dagen før, middag UTC (TZ-robust)
   }
   const realDaysQ = Number.parseInt(query.realDays, 10);
-  const seedQ = Number.parseInt(query.seed, 10);
   return {
     from,
     firstRaceDay,
     realDays: realDaysQ > 0 ? realDaysQ : 28,
-    baseSeed: Number.isFinite(seedQ) && seedQ >= 0 ? seedQ : (Number(season.number) || 1),
+    baseSeed,
   };
 }
 

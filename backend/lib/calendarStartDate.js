@@ -63,7 +63,7 @@ export function resolveCalendarFrom({ firstRaceDate, now = new Date() } = {}) {
 export const SATURDAY_FINISH_FROM_SEASON = 5;
 export const SUNDAY_TRANSITION_FROM_SEASON = 7;
 
-const RACE_DATES_WITH_SUNDAY_TRANSITION = 27;
+export const RACE_DATES_WITH_SUNDAY_TRANSITION = 27;
 
 function resolveSundayTransitionWindow({ firstRaceDay, raceDays, lastRaceDay, finishWeekday, finishWeekdayName }) {
   const firstInstant = new Date(`${firstRaceDay}T12:00:00Z`);
@@ -92,6 +92,16 @@ function resolveSundayTransitionWindow({ firstRaceDay, raceDays, lastRaceDay, fi
     finishWeekday,
     finishWeekdayName,
   };
+}
+
+/** Use the stored season date as the race-calendar anchor from S7. */
+export function resolveFixedCalendarAnchor({ seasonNumber, seasonStartDate }) {
+  const from = new Date(`${seasonStartDate}T12:00:00Z`);
+  if (!Number.isFinite(from.getTime()) || from.toISOString().slice(0, 10) !== seasonStartDate || weekday(seasonStartDate) !== 0) {
+    throw new Error(`season ${seasonNumber}: expected a Sunday transition date, got ${seasonStartDate}`);
+  }
+  const window = resolveSeasonWindow({ firstRaceDay: addDays(seasonStartDate, 1), seasonNumber });
+  return { ...window, from };
 }
 
 const WEEKDAY_NAME = Object.freeze({ 0: "Sunday", 6: "Saturday" });
@@ -136,7 +146,7 @@ export const SEASON_RACE_DAYS_DEFAULT = Object.freeze({ 4: 28, 6: 27 });
 //   S6 = 27 (man 30/11 -> loer 26/12, ejer 26/11, #5841).
 // VAGT: en saeson med et loebsdagsmaal (SEASON_RACE_DAY_TARGET) SKAL staa her, ellers
 // fejler injuryRaceDays.test.js. Naeste saeson tilfoejes samtidig med sit maal.
-export const SEASON_RACE_DATES = Object.freeze({ 4: SEASON_RACE_DAYS_DEFAULT[4], 5: 32, 6: SEASON_RACE_DAYS_DEFAULT[6] });
+export const SEASON_RACE_DATES = Object.freeze({ 4: SEASON_RACE_DAYS_DEFAULT[4], 5: 32, 6: SEASON_RACE_DAYS_DEFAULT[6], 7: RACE_DATES_WITH_SUNDAY_TRANSITION });
 
 /**
  * Alle §2-lovlige længder for en given første løbsdag: dem hvor sidste løbsdag ligger på

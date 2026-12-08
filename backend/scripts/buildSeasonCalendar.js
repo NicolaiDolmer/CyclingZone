@@ -598,6 +598,7 @@ export async function runSquadCalendar({
   if ((plan?.planTiers ?? []).some((t) => (t.raceCount ?? 0) === 0)) blocking.push(`${squad}: en tier har 0 løb — kalenderen ville være tom`);
   // #6367: S5-benchmark-gaten (scope "partial" for en trup) fra materializeren. Apply-kaldet
   // naegter selv ved roed gate; her vises og doemmes den allerede i dry-runnet.
+  if (plan?.trainingCalendarFit?.ok === false) blocking.push(...plan.trainingCalendarFit.breaches);
   if (plan?.s5Benchmark?.applies) {
     for (const line of plan.s5Benchmark.lines ?? []) log(line);
     for (const b of plan.s5Benchmark.blocking ?? []) blocking.push(b);
@@ -902,7 +903,7 @@ if (isMain) {
 
     // 1) Planlæg (altid dry-run først — også når vi skal apply'e).
     const plan = await materializeTierCalendars({
-      supabase, seasonId, seasonNumber, seasonStartDate: firstRaceDay, from, dryRun: true, log: () => {}, s5BenchmarkInputs,
+      supabase, seasonId, seasonNumber, seasonStartDate: window.seasonStartDate ?? firstRaceDay, from, dryRun: true, log: () => {}, s5BenchmarkInputs,
       realDays, quotas, useUniformTierTilt: uniformTilt, raceDayTarget, ...planningWindowArgs, squad, ...cutoverArgs,
     });
 
@@ -922,7 +923,7 @@ if (isMain) {
       await runSquadCalendar({
         supabase, squad, seasonId, seasonNumber, seasonRow, writeGate, replacement, existingRaces,
         apply, replaceExisting, snapshotDir, firstDay, window, plan,
-        materializeArgs: { seasonNumber, s5BenchmarkInputs, seasonStartDate: firstDay, from, realDays, quotas, raceDayTarget, ...planningWindowArgs },
+        materializeArgs: { seasonNumber, s5BenchmarkInputs, seasonStartDate, from, realDays, quotas, raceDayTarget, ...planningWindowArgs },
       });
       process.exit(process.exitCode ?? 0);
     }
@@ -1044,7 +1045,7 @@ if (isMain) {
     // #3329 mindste-overlap) er HAARDE krav uden override — men de stopper kun --apply.
     // Dry-runnet skal kunne koeres til ende, fordi det er det ENESTE sted man kan maale hvor
     // langt der er igen: nogle af dem lukkes af kataloget, ikke af en regel (§5b).
-    const applyBlocking = [...(scorecardGates.applyBlocking ?? [])];
+    const applyBlocking = [...(scorecardGates.applyBlocking ?? []), ...(plan.trainingCalendarFit?.breaches ?? [])];
 
     // #6367 (S5-etapeprofiler, spec §5): BENCHMARK-GATEN. Kun S5-modellen (saeson 5 og
     // frem). Haardt krav UDEN override, i samme klasse som placerings-gatesne: stopper
@@ -1217,7 +1218,7 @@ if (isMain) {
       // godkendte. Kalenderen genereres kun EEN gang pr. saeson (§2c), saa den fejl kunne
       // ikke rettes bagefter.
       const applied = await materializeTierCalendars({
-        supabase, seasonId, seasonNumber, seasonStartDate: firstDay, from, dryRun: false, log: (m) => console.log(m), s5BenchmarkInputs,
+        supabase, seasonId, seasonNumber, seasonStartDate, from, dryRun: false, log: (m) => console.log(m), s5BenchmarkInputs,
         realDays, quotas, useUniformTierTilt: uniformTilt, raceDayTarget, ...planningWindowArgs, ...cutoverArgs,
       });
       console.log(`\n  ${applied.racesInserted} løb · ${applied.stageProfiles} etape-profiler · ${applied.stageSchedules} etape-tider indsat.`);
