@@ -30,6 +30,15 @@ test('#7864 team plans are off when absent, respect the viewer stage, and fail c
   assert.equal(failed.tactics_ready_7864, false);
 });
 
+test("#9235 the retired R5 flag is neither read nor exposed", async () => {
+  const supabase = fakeSupabase({ training_page_r5: "off", training_w1_v2: "on" });
+  const flags = await readPlayerFeatureFlags(supabase);
+  assert.equal(Object.hasOwn(flags, "training_page_r5"), false);
+  assert.equal(isStageFlagKey("training_page_r5"), false);
+  assert.equal(supabase.reads.some(({ key, keys }) => key === "training_page_r5" || keys?.includes("training_page_r5")), false);
+  assert.equal(flags.training_w1_v2, true);
+});
+
 function fakeSupabase(rows, { failKeys = [] } = {}) {
   const reads = [];
   return {
@@ -176,7 +185,6 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     training_train_now_bonus: false, // #7741
     sale_escrow_enabled: false, // #6181
     development_xp_model: false, // #6110 Hjaelp (binaert)
-    training_page_r5: false, // #7947 I dag R5 (binaert)
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
@@ -270,7 +278,6 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     training_train_now_bonus: false, // #7741
     sale_escrow_enabled: false, // #6181
     development_xp_model: false, // #6110 Hjaelp (binaert)
-    training_page_r5: false, // #7947 I dag R5 (binaert)
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
@@ -372,7 +379,6 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_train_now_bonus: false, // #7741
     sale_escrow_enabled: false, // #6181
     development_xp_model: false, // #6110 Hjaelp (binaert)
-    training_page_r5: false, // #7947 I dag R5 (binaert)
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
@@ -435,7 +441,6 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_train_now_bonus: false, // #7741
     sale_escrow_enabled: false, // #6181
     development_xp_model: false, // #6110 Hjaelp (binaert)
-    training_page_r5: false, // #7947 I dag R5 (binaert)
     training_effort_levels: false, // #8570 Hjaelp (binaert)
     sentence_case_8725: false, // #8725
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)

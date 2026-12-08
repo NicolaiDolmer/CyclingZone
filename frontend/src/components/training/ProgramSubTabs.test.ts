@@ -9,22 +9,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFileSync(join(here, rel), "utf8");
 const page = read("../../pages/TrainingPage.jsx");
 
-test("under-fanerne huskes i ?sub=; kataloget gates stadig af training_programs", () => {
-  assert.match(page, /searchParams\.get\("sub"\)/);
-  assert.match(page, /p\.set\("sub", sub\)/);
-  // #6030: felter og traethedsgraense er on for alle; kun kataloget er beta.
-  assert.match(page, /const programSubTabs = \["plan", \.\.\.\(programsOn \? \["programs"\] : \[\]\), "limit"\];/);
-  assert.match(page, /\{renderProgramTab\(\)\}/);
-});
-
-test("Today-fanen faar een linje i overblikket, intet nyt kort", () => {
-  // Linjen tegner selv intet foer reglen er aaben (data.enabled), #6030.
-  // #8279: på telefonen deler assistent-rækken kortets fod (fragment), stadig intet nyt kort.
-  assert.match(page, /footer=\{<>\s*<FatigueRuleSummary data=\{fatigueRules\.data\}/);
-  assert.match(read("FatigueRuleSummary.tsx"), /if \(!data\?\.enabled\) return null;/);
-  assert.match(page, /onEdit=\{\(\) => setSub\("limit"\)\}/);
-});
-
 test("ingen ny gold: graensen gemmes ved aendring, programmer saettes paa med et valg", () => {
   for (const file of ["FatigueRulePanel.tsx", "TrainingProgramList.tsx", "TrainingPlanCard.tsx", "FatigueRuleSummary.tsx"]) {
     assert.doesNotMatch(read(file), /variant="primary"/, file);

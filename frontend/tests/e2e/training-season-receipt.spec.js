@@ -74,9 +74,9 @@ async function mockTrainingRuns(page, rows = TRAINING_DAY_RUNS) {
 // rytterens kort, som navnet folder ud lige under rækken. Samme
 // AbilityReceiptRow som før, så kravene nedenfor er de samme.
 async function openCard(page, name = "Ada Pedersen") {
-  await page.getByTestId("training-today-row").filter({ hasText: name })
+  await page.getByTestId("r5-row").filter({ hasText: name })
     .getByRole("button", { name: new RegExp(name) }).click();
-  const card = page.getByTestId("training-rider-detail");
+  const card = page.locator("[id^=r5-card-]");
   await expect(card).toBeVisible();
   return card;
 }
@@ -141,7 +141,7 @@ test("#3709 de tre loft-tekster er væk fra fladen", async ({ page }) => {
   await login(page);
   await page.goto("/training");
 
-  const row = page.getByTestId("training-today-row").filter({ hasText: "Ada Pedersen" });
+  const row = page.getByTestId("r5-row").filter({ hasText: "Ada Pedersen" });
   const receipt = await openCard(page);
 
   // Teksterne lovede "stiger ikke igen, uanset hvordan rytteren træner".

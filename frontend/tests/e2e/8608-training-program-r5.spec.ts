@@ -25,7 +25,7 @@ test("Program R5 requires a catalog choice and confirms rider and group assignme
   await page.clock.setFixedTime(new Date("2026-11-23T12:00:00Z"));
   await installNetworkMocks(page);
   await page.route("**/api/feature-flags", (route) => json(route, {
-    flags: { training_page_r5: true, training_groups: true, training_programs: true, training_program_cells: true },
+    flags: { training_groups: true, training_programs: true, training_program_cells: true },
   }));
   await page.route("**/rest/v1/riders**", (route) => route.request().method() === "OPTIONS"
     ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) })

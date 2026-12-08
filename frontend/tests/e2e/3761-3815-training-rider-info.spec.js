@@ -111,10 +111,10 @@ test.beforeEach(async ({ page }) => {
 // #5485 (A3): desktop-rækken bærer navn, type og alder; akademi, kontrakt og
 // pension står i rytterens kort, som navnet folder ud lige under rækken.
 // Kravet fra #3761 er uændret: badgen står på den rytter den gælder og kun dér.
-const rowFor = (page, name) => page.getByTestId("training-today-row").filter({ hasText: name });
+const rowFor = (page, name) => page.getByTestId("r5-row").filter({ hasText: name });
 async function openCard(page, name) {
   await rowFor(page, name).getByRole("button", { name: new RegExp(name) }).click();
-  const card = page.getByTestId("training-rider-detail");
+  const card = page.locator("[id^=r5-card-]");
   await expect(card).toBeVisible();
   return card;
 }
@@ -143,7 +143,7 @@ test("#3761 rytterens kort viser kontraktudløb + pensionsrisiko, og kun på den
   // 22 år + kontrakt til sæson 5 → ingen af dem. Badgen må ikke stå på alle.
   // Ét kort ad gangen: et tryk på den næste rytter flytter kortet.
   const youngCard = await openCard(page, "Ida Bendtsen");
-  await expect(page.getByTestId("training-rider-detail")).toHaveCount(1);
+  await expect(page.locator("[id^=r5-card-]")).toHaveCount(1);
   await expect(youngCard).toContainText("Ida Bendtsen");
   await expect(youngCard.getByText("35+", { exact: true })).toHaveCount(0);
   await expect(youngCard.getByText("UDLØB", { exact: true })).toHaveCount(0);
@@ -157,8 +157,8 @@ test("#3815 alderen står på rytteren — i rækkens underlinje og i kortet", a
   // Sæson-alderen (2026 − 1988 = 38, 2026 − 2004 = 22) står som sidste led i
   // navnets underlinje ("type · alder"). Hele leddet matches, så et bart tal i
   // form/træthed ikke kan give et falsk grønt.
-  await expect(rowFor(page, "Mads Aagaard").getByText(/· 38$/)).toBeVisible();
-  await expect(rowFor(page, "Ida Bendtsen").getByText(/· 22$/)).toBeVisible();
+  await expect(rowFor(page, "Mads Aagaard").getByRole("cell", { name: "38", exact: true })).toBeVisible();
+  await expect(rowFor(page, "Ida Bendtsen").getByRole("cell", { name: "22", exact: true })).toBeVisible();
 
   const card = await openCard(page, "Mads Aagaard");
   await expect(card.getByText(/Alder 38/)).toBeVisible();
@@ -180,9 +180,9 @@ test("#3815 alderen forsvinder ikke på mobil — den står i rytterens kort", a
   await page.setViewportSize({ width: 412, height: 915 });
   await page.goto("/training");
   // #6030: telefonens Today er række-listen (TodayRowsMobile) for alle.
-  await page.getByTestId("training-onetap-rows").waitFor();
+  await page.getByTestId("r5-mobile-tools").waitFor();
 
-  await page.getByTestId("training-onetap-row").filter({ hasText: "Aagaard" }).getByRole("button").first().click();
+  await page.getByTestId("r5-row").filter({ hasText: "Aagaard" }).getByRole("button").first().click();
   await expect(page.getByText(/Alder 38/i)).toBeVisible();
 });
 
@@ -192,19 +192,16 @@ test("#3815 alderen er sorterbar på desktop via tabellens sortering", async ({ 
   await login(page);
   await page.goto("/training");
 
-  // #5485: Alder er ikke længere en egen kolonne, men den SAMME sort-nøgle
-  // findes i tabellens "Sortér efter" (samme kontrol som telefonen bruger), så
-  // valget ikke forsvandt med kolonnen.
-  const table = page.getByTestId("training-today-table");
-  const sortBy = table.getByRole("combobox", { name: "Sortér efter" });
-  await sortBy.selectOption("age");
-  await expect(sortBy).toHaveValue("age");
+  const column = page.getByTestId("r5-table").getByRole("columnheader", { name: "Alder" });
+  await column.getByRole("button").click();
+  await expect(column).toHaveAttribute("aria-sort", "descending");
 
   // Første valg af alder er faldende: den ældste (38) står øverst.
-  const rows = page.getByTestId("training-today-row");
+  const rows = page.getByTestId("r5-row");
   await expect(rows.first()).toContainText("Mads Aagaard");
 
-  await table.getByRole("button", { name: /Sorterer faldende/ }).click();
+  await column.getByRole("button").click();
+  await expect(column).toHaveAttribute("aria-sort", "ascending");
   await expect(rows.first()).toContainText("Ida Bendtsen");
 
   await page.screenshot({ path: evidenceShotPath("pr-screens/3815-training-alder-kolonne.png"), fullPage: false });

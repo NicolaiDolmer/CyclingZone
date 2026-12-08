@@ -67,10 +67,10 @@ const REPORT_DIR = path.resolve(
 // der paa tabellen og paa kortet, saa en mock der holder op med at taende den
 // nye gren fejler hoejlydt i stedet for at se groen ud.
 async function expandFirstRider(page) {
-  const button = page.locator('[data-testid="training-onetap-row"] button[aria-expanded]').first();
+  const button = page.locator('[data-testid="r5-row"] button[aria-expanded]').first();
   await button.waitFor();
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
-  await page.locator('[data-testid="training-onetap-detail"]').waitFor();
+  await page.locator('[id^="r5-card-"]').waitFor();
 }
 
 // Siderne. `name` er noeglen undtagelser slaas op paa, saa den maa ikke aendres

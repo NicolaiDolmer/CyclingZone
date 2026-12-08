@@ -1,4 +1,4 @@
-// #7947 · Traenings I dag-fane i R5-udgaven, bag kontakten training_page_r5 (ejer 20/11).
+// #7947 · Traenings I dag-fane i R5-udgaven (ejer 20/11).
 //
 // Specifikationen er R5-skitsen (design/7947-r5-idag: R5.tsx, R5Parts.tsx, r5data.ts)
 // og ejerens beslutninger paa #7947: een linje pr. rytter (navnecellen er kun navnet,

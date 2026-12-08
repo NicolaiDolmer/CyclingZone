@@ -336,7 +336,7 @@ test("#4851 mobil: tal + kurve i rytterens kort", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/training");
 
-  const holm = page.getByTestId("training-onetap-row").filter({ hasText: /Holm/ });
+  const holm = page.getByTestId("r5-row").filter({ hasText: /Holm/ });
   await holm.first().waitFor();
 
   // Ingen rytter er foldet ud ved indlæsning, så trykket er også det der
@@ -355,11 +355,11 @@ test("#4851 mobil, flag off: ingen score-blok i kortet", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/training");
 
-  const holm = page.getByTestId("training-onetap-row").filter({ hasText: /Holm/ });
+  const holm = page.getByTestId("r5-row").filter({ hasText: /Holm/ });
   await holm.first().waitFor();
   // Kortet er lukket ved indlaesning, saa rytteren foldes ud FOERST, saa
   // maalingen siger noget om flaget og ikke om udgangstilstanden.
   await holm.first().getByRole("button").first().click();
-  await expect(page.getByTestId("training-onetap-detail")).toHaveCount(1);
+  await expect(page.locator("[id^=r5-card-]")).toHaveCount(1);
   await expect(page.locator('[data-testid="training-mobile-score"]')).toHaveCount(0);
 });

@@ -100,57 +100,52 @@ async function openTraining(page: Page, width: number, height: number) {
   return bulkCalls;
 }
 
-// #6030: telefonens Today er række-listen (TodayRowsMobile) for alle.
-const roster = (page: Page) => page.getByTestId("training-onetap-rows");
-const bulkBar = (page: Page) => page.getByTestId("training-mobile-bulk-bar");
-const selectRiders = (page: Page) => page.getByTestId("training-mobile-select-riders");
-const rowButton = (page: Page, i: number) => roster(page).getByTestId("training-onetap-row").nth(i).getByRole("button").first();
+const roster = (page: Page) => page.getByTestId("r5-today");
+const tools = (page: Page) => page.getByTestId("r5-mobile-tools");
+const scope = (page: Page) => page.getByTestId("r5-team-scope");
+const rowButton = (page: Page, i: number) => roster(page).getByTestId("r5-row")
+  .filter({ hasText: FIRST[i] + " " + LAST[i] }).getByTestId("r5-row-toggle");
+const selectRiders = (page: Page) => tools(page).getByRole("button", { name: "Select riders" });
 
-test("mobil 390 × 844: vælg tre ryttere og sæt dem til hvile med ét tryk", async ({ page }) => {
+test("mobile R5: choose three riders and rest only those riders", async ({ page }) => {
   const bulkCalls = await openTraining(page, 390, 844);
   await expect(roster(page)).toBeVisible();
-  await expect(roster(page).getByTestId("training-mobile-pick-box")).toHaveCount(0);
+  await expect(roster(page).getByTestId("r5-row-toggle").first()).toHaveAttribute("aria-expanded", "false");
 
   await selectRiders(page).click();
-  await expect(roster(page).getByTestId("training-mobile-pick-box")).toHaveCount(SQUAD.length);
-
   for (const i of [0, 1, 2]) await rowButton(page, i).click();
   for (const i of [0, 1, 2]) await expect(rowButton(page, i)).toHaveAttribute("aria-pressed", "true");
   await expect(rowButton(page, 3)).toHaveAttribute("aria-pressed", "false");
-  // Et tryk markerer; det folder ikke rytterens kort ud.
-  await expect(page.getByTestId("training-onetap-detail")).toHaveCount(0);
-  await expect(bulkBar(page)).toContainText("3 selected");
+  await expect(page.locator("[id^=r5-card-]")).toHaveCount(0);
+  await expect(scope(page)).toHaveText("3 selected today");
   await page.screenshot({ path: evidenceShotPath("pr-screens/5620-quick-rest-390-selected.png") });
 
-  await bulkBar(page).getByRole("button", { name: "Set to rest" }).click();
+  await page.getByTestId("r5-team-effort").getByRole("button", { name: "Rest", exact: true }).click();
   await expect.poll(() => bulkCalls.length).toBe(1);
   expect(bulkCalls[0].dayType).toBe("rest");
   expect(bulkCalls[0].session).toBeNull();
   expect([...bulkCalls[0].riderIds].sort()).toEqual(["rider-5620-0", "rider-5620-1", "rider-5620-2"]);
 
-  // Markeringen slutter, og beskeden står i linjen.
-  await expect(selectRiders(page)).toBeVisible();
-  await expect(roster(page).getByTestId("training-mobile-pick-box")).toHaveCount(0);
-  await expect(bulkBar(page).getByRole("status")).toBeVisible();
+  await expect(scope(page)).toHaveText("Whole team today");
+  await expect(page.getByTestId("r5-team-line").getByRole("status")).toBeVisible();
   await page.screenshot({ path: evidenceShotPath("pr-screens/5620-quick-rest-390-done.png") });
 });
 
-test("mobil 390 × 844: Done slår markeringen fra uden at gemme", async ({ page }) => {
+test("mobile R5: exit rider selection without writing", async ({ page }) => {
   const bulkCalls = await openTraining(page, 390, 844);
   await selectRiders(page).click();
   await rowButton(page, 4).click();
-  await bulkBar(page).getByRole("button", { name: "Done" }).click();
-  await expect(roster(page).getByTestId("training-mobile-pick-box")).toHaveCount(0);
+  await tools(page).getByRole("button", { name: "1 selected" }).click();
+  await expect(selectRiders(page)).toHaveAttribute("aria-pressed", "false");
   expect(bulkCalls).toHaveLength(0);
-  // Uden markering folder et tryk kortet ud som før.
   await rowButton(page, 4).click();
-  await expect(page.getByTestId("training-onetap-detail")).toHaveCount(1);
+  await expect(page.locator("[id^=r5-card-]")).toHaveCount(1);
 });
 
-test("desktop 1440 × 900: telefonens værktøjslinje findes ikke", async ({ page }) => {
+test("desktop R5: selection uses the table and has no phone toolbar", async ({ page }) => {
   await openTraining(page, 1440, 900);
-  await expect(page.getByTestId("training-today-table")).toBeVisible();
-  await expect(bulkBar(page)).toHaveCount(0);
-  await expect(selectRiders(page)).toHaveCount(0);
+  await expect(page.getByTestId("r5-table")).toBeVisible();
+  await expect(tools(page)).toHaveCount(0);
+  await expect(page.getByTestId("r5-row").first().getByRole("checkbox")).toBeVisible();
   await page.screenshot({ path: evidenceShotPath("pr-screens/5620-quick-rest-1440.png") });
 });

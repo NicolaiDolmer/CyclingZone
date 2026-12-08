@@ -93,10 +93,10 @@ test("en afgjort dato vises som i dag, ogsaa med kontakten on", () => {
 
 test("wiring: gitteret og grupperne faar laasen og 'koert' fra modellen; teksten om etapen beholdes", () => {
   const page = read("../../../pages/TrainingPage.jsx");
-  assert.match(page, /lockedToday: todayLockedSlots\(fatigueForecast\.forecast, key\)/);
-  assert.match(page, /ranToday: ranSlotsFor\(fatigueForecast\.forecast, key\)/);
-  assert.match(page, /lockedFor=\{\(id\) => todayLockedSlots\(fatigueForecast\.forecast, id\)\}/);
   assert.match(page, /<RaceSessionNote forecast=\{fatigueForecast\.forecast\}/);
+  for (const program of ["ProgramR5", "ProgramWeekV2"]) {
+    assert.match(read("../r5/" + program + ".tsx"), /todayLockedSlots\(forecast, id\)/);
+  }
   const card = read("../TrainingPlanCard.tsx");
   assert.match(card, /settleAfterStage\.ran/);
   assert.match(read("../TrainingGroupsPlan.tsx"), /ranToday: groupLockedSlots\(memberIds\.map\(ranFor\)\)/);

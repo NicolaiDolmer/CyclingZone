@@ -1,5 +1,5 @@
 // ProgramR5Phone — telefonudgaven af Program-fanen R5 (#8547/#7456, ejer 21/11), bag
-// training_page_r5. Ejerens valg paa billederne i PR #8506: en SKIFTER mellem to visninger,
+// Program R5. Ejerens valg paa billederne i PR #8506: en SKIFTER mellem to visninger,
 //   Dag   en dag ad gangen, dagene i EN linje med en pil i hver side (og swipe),
 //   Uge   hele ugen som liste med de fulde sessionsnavne; en dag foldes ud og rettes.
 // Hovedet: programnavnet som overskrift oeverst, rytterne (og grupperne) som chips under, saa

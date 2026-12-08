@@ -69,7 +69,7 @@ const INLINE_EXEMPT = new Set([
   "staffOverview", // StaffOverviewPage (tab i KlubPage) — ready-gate
   "dashboard", // #8709: protected game routes
   "training", // #8709: protected game routes
-  "trainingR5", // #7947 R5 I dag-fanen (TodayR5, bag training_page_r5) — I18nReadyGate i TrainingPage
+  "trainingR5", // #7947 R5 I dag-fanen (TodayR5) — I18nReadyGate i TrainingPage
   "standings",
   "squad", // #5519 SquadPage (U23 team / Junior team): I18nReadyGate i App.jsx
   "pwa", // #6584 InstallPrompt: mountInstallPrompt venter paa loadNamespaces + ready-gate

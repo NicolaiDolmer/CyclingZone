@@ -89,71 +89,57 @@ async function openTraining(page: Page, { width = 1440, height = 900 }: { width?
   await login(page);
   await page.addInitScript(() => window.localStorage.setItem("cz_lang", "en"));
   await page.goto("/training");
-  await page.getByTestId("training-overview").waitFor();
+  await page.getByTestId("r5-overview").waitFor();
   return bulkPosts;
 }
 
-const todayRows = (page: Page) => page.getByTestId("training-today-row");
+const rows = (page: Page) => page.getByTestId("r5-row");
+const rest = (page: Page) => page.getByTestId("r5-team-effort").getByRole("button", { name: "Rest", exact: true });
 
-test("linjen er altid synlig, 'All N riders' som standard, og Apply rammer alle", async ({ page }) => {
-  const posts = await openTraining(page, {});
-  await expect(todayRows(page)).toHaveCount(SQUAD.length);
-  const bar = page.getByTestId("training-bulk-bar");
-  await expect(bar).toBeVisible();
-  await expect(bar).toContainText("Set today's day for");
-  await expect(page.getByTestId("training-bulk-scope")).toHaveText(`All ${SQUAD.length} riders`);
-  await page.screenshot({ path: evidenceShotPath("pr-screens/6523/after-1440-on.png") });
-
-  // Uden et valg: en venlig besked, intet POST.
-  await page.getByTestId("training-bulk-apply").click();
-  await expect(bar.getByRole("status")).toContainText("Pick a focus");
+test("R5 bulk applies rest to the whole team when nobody is selected", async ({ page }) => {
+  const posts = await openTraining(page);
+  await expect(rows(page)).toHaveCount(SQUAD.length);
+  await expect(page.getByTestId("r5-team-scope")).toHaveText("Whole team today");
   expect(posts).toHaveLength(0);
 
-  await bar.getByRole("combobox").selectOption("rest");
-  await page.getByTestId("training-bulk-apply").click();
-  await expect(bar.getByRole("status")).toContainText(String(SQUAD.length));
-  expect(posts).toHaveLength(1);
+  await rest(page).click();
+  await expect.poll(() => posts.length).toBe(1);
   expect(posts[0].dayType).toBe("rest");
   expect([...posts[0].riderIds].sort()).toEqual(SQUAD.map((r) => r.id).sort());
+  await expect(page.getByTestId("r5-team-line").getByRole("status")).toContainText(String(SQUAD.length));
 });
 
-test("markering skifter scope til 'N selected' og Apply rammer kun dem", async ({ page }) => {
-  const posts = await openTraining(page, {});
-  const bar = page.getByTestId("training-bulk-bar");
-  await todayRows(page).nth(0).getByRole("checkbox").check();
-  await todayRows(page).nth(2).getByRole("checkbox").check();
-  await expect(page.getByTestId("training-bulk-scope")).toHaveText("2 selected");
-  await expect(bar.getByRole("button", { name: "Clear" })).toBeVisible();
+test("R5 bulk applies rest to the selected riders only", async ({ page }) => {
+  const posts = await openTraining(page);
+  await rows(page).nth(0).getByRole("checkbox").check();
+  await rows(page).nth(2).getByRole("checkbox").check();
+  await expect(page.getByTestId("r5-team-scope")).toHaveText("2 selected today");
+  await expect(page.getByTestId("r5-team-line").getByRole("button", { name: "Clear" })).toBeVisible();
 
-  await bar.getByRole("combobox").selectOption("rest");
-  await page.getByTestId("training-bulk-apply").click();
+  await rest(page).click();
   await expect.poll(() => posts.length).toBe(1);
   expect([...posts[0].riderIds].sort()).toEqual([SQUAD[0].id, SQUAD[2].id].sort());
 });
 
-test("Group by type giver 'Set for group', og Today-overskriften har en forklaring", async ({ page }) => {
-  const posts = await openTraining(page, {});
-  const head = page.getByTestId("training-race-day-head").first();
-  await expect(head).toBeVisible();
-  await expect(head).toHaveText("Today");
-  await expect(head).toHaveAttribute("title", /race days/);
+test("R5 Group by type applies rest to one group", async ({ page }) => {
+  const posts = await openTraining(page);
+  await page.getByRole("button", { name: "Group by type" }).click();
+  const groupEffort = page.getByTestId("r5-group-effort");
+  await expect(groupEffort).toHaveCount(2);
 
-  await page.getByLabel("Group by type").check();
-  const buttons = page.getByTestId("training-set-for-group");
-  await expect(buttons).toHaveCount(2);
-
-  await page.getByTestId("training-bulk-bar").getByRole("combobox").selectOption("rest");
-  await buttons.first().click();
+  await groupEffort.first().getByRole("button", { name: "Rest", exact: true }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0].dayType).toBe("rest");
-  // Gruppen er en af de to typer, aldrig hele truppen.
-  expect(posts[0].riderIds.length).toBe(3);
+  expect(posts[0].riderIds).toHaveLength(3);
+  const types = new Set(posts[0].riderIds.map(id => SQUAD.find(rider => rider.id === id)?.primary_type));
+  expect(types.size).toBe(1);
   await page.screenshot({ path: evidenceShotPath("pr-screens/6523/after-1440-group.png") });
 });
 
-test("mobil 390: telefonen er uroert (linjen er kun paa desktop-fanen)", async ({ page }) => {
+test("R5 bulk is available on a phone without a desktop table", async ({ page }) => {
   await openTraining(page, { width: 390, height: 844 });
-  await expect(page.getByTestId("training-bulk-bar")).toHaveCount(0);
-  await expect(page.getByTestId("training-set-for-group")).toHaveCount(0);
+  await expect(page.getByTestId("r5-table")).toHaveCount(0);
+  await expect(page.getByTestId("r5-mobile-tools")).toBeVisible();
+  await expect(rest(page)).toBeEnabled();
   await page.screenshot({ path: evidenceShotPath("pr-screens/6523/after-390-on.png") });
 });
