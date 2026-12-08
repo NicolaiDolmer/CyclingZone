@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "cz-prototype-5113",
+  "seed": 511308,
+  "bodyType": "climber",
+  "skin": "#ba7956",
+  "hair": "#372521",
+  "eyes": "brown",
+  "face": {
+    "nose-profile": {
+      "target": "nose/nose-hump-incr.target.gz",
+      "weight": 0.44
+    },
+    "chin-width": {
+      "target": "chin/chin-width-decr.target.gz",
+      "weight": 0.38
+    },
+    "chin-height": {
+      "target": "chin/chin-height-incr.target.gz",
+      "weight": 0.31
+    },
+    "cheekbone-left": {
+      "target": "cheek/l-cheek-bones-incr.target.gz",
+      "weight": 0.26
+    },
+    "cheekbone-right": {
+      "target": "cheek/r-cheek-bones-incr.target.gz",
+      "weight": 0.23
+    }
+  }
+}
