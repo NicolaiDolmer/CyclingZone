@@ -22,3 +22,25 @@ backend/lib/locales/*.generated.json text eol=lf
 # og Workflow({ scriptPath/name }) fejler saa med 'script contains control characters'.
 # Bidt 11/9 (to gange samme dag). Refs #5142.
 .claude/workflows/*.js text eol=lf
+
+# Klassen bag alle linjerne ovenfor (#3570, #3665, #4734, #5142): kildekode tjekkes
+# ALTID ud med LF, uanset core.autocrlf. Bidt igen 8/12 (#9289): planning9245.test.ts
+# laeser RouteProfile.tsx og leder efter "\n}\n"; i Windows-checkouts med CRLF fejlede
+# den falsk i to Codex-sessioner, som brugte tid paa at jagte en ikke-fejl. Indekset
+# har 0 CRLF-filer (git ls-files --eol), saa linjerne aendrer ingen indhold, kun checkout.
+*.ts text eol=lf
+*.tsx text eol=lf
+*.js text eol=lf
+*.jsx text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.json text eol=lf
+*.sql text eol=lf
+*.css text eol=lf
+# Undtaget indtil videre: ligger med CRLF i indekset (raceStageRoles.js har ogsaa 2 NUL-bytes).
+# trainingDateSpans.js er i spor 1's aabne PR #9298; normaliseres i egen PR efter merge, saa
+# den PR ikke faar en 466-linjers whitespace-konflikt.
+backend/lib/raceStageRoles.js -text
+backend/lib/trainingDateSpans.js -text
+# Har 2 NUL-bytes i indekset (ingen CR). Undtaget, saa attributten ikke giver fantom-aendringer.
+scripts/check-maybesingle-unique-scope.mjs -text
