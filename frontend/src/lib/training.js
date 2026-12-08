@@ -211,6 +211,21 @@ export function injuryTimeLeft(condition, today = new Date()) {
   };
 }
 
+// #9253 (regeltjek af mock-data): hvilke af dagens felter er skadede, naar ingen af dem er
+// koert endnu? Paa loebsdags-aksen er `injury_race_days_left` de resterende loebsdage
+// INKLUSIV den indevaerende, saa de foerste min(N, slots) felter er skadede; paa
+// kalender-aksen er hele dagen skadet. Samme svar som motorens isInjuredOnRaceDay pr. felt
+// (TRAINING_RULES §5.4: en skadet rytter hviler, ingen gevinst, starter ikke).
+// `daysAhead` > 0 svarer for en senere dato i ugen: loebsdagsaksen fortsaetter med `slots`
+// felter pr. dato, kalenderaksen taeller hele datoer.
+export function injuredSlotsToday(condition, today = new Date(), slots = 5, daysAhead = 0) {
+  const left = injuryTimeLeft(condition, today);
+  if (left.count <= 0) return [];
+  const all = Array.from({ length: slots }, (_, slot) => slot);
+  if (left.unit !== "race_day") return daysAhead < left.count ? all : [];
+  return all.filter((slot) => daysAhead * slots + slot < left.count);
+}
+
 // #7801: traetheden rytterprofilens "Form & restitution" viser (fra /api/training/me).
 // Med kontakten fatigue_now_7801 sender serveren feltet `fatigue_at_start`; er tallet
 // lige nu da ukendt (null), er svaret null = en streg, aldrig 0. Uden kontakten som foer

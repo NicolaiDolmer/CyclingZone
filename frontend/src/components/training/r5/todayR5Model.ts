@@ -294,16 +294,19 @@ export const SLOTS = 5;
 export function dayFields({
   programSlot,
   planSession,
-  raceSlots, pendingSlots = [],
+  raceSlots, pendingSlots = [], restSlots = [],
 }: {
   programSlot: (slot: number) => string | null;
   planSession: string | null;
   raceSlots: ReadonlySet<number>;
   pendingSlots?: readonly number[];
+  /** #9253: prognosens skadede felter (restSlots): motoren hviler dem, planen gaelder ikke. */
+  restSlots?: readonly number[];
 }): Field[] {
   return Array.from({ length: SLOTS }, (_, slot) => {
     if (raceSlots.has(slot)) return STAGE;
     if (pendingSlots.includes(slot)) return PENDING;
+    if (restSlots.includes(slot)) return "rest";
     return programSlot(slot) ?? planSession ?? null;
   });
 }

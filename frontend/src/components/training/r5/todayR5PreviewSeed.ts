@@ -68,7 +68,9 @@ export function seedTodayR5Preview(): void {
     "rider-r5-4": { form: 66, fatigue: 34, risk: 0.02, injured_until: null },
     "rider-r5-5": { form: 69, fatigue: 29, risk: 0.01, injured_until: null },
     "rider-r5-6": { form: 62, fatigue: 71, risk: 0.04, injured_until: null },
-    "rider-r5-7": { form: 60, fatigue: 41, risk: 0.02, injured_until: inDays(3), injury_race_days_left: 2 },
+    // #9253 fund 3: 7 loebsdage tilbage inkl. i dag = alle 5 felter i dag + 2 i morgen, saa
+    // datoen er i morgen (de to akser skal passe sammen; regeltjekket i previewFixtureRules.test.ts).
+    "rider-r5-7": { form: 60, fatigue: 41, risk: 0.02, injured_until: inDays(1), injury_race_days_left: 7 },
     "rider-r5-8": { form: 55, fatigue: 22, risk: 0.01, injured_until: null },
   };
   seed.smartDefaultFocus = { ...(seed.smartDefaultFocus ?? {}), "rider-r5-1": "vo2max_climb", "rider-r5-2": "threshold", "rider-r5-4": "vo2max_punch", "rider-r5-6": "threshold" };

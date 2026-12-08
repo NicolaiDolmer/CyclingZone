@@ -719,6 +719,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
       planSession: planSession ?? null,
       raceSlots,
       pendingSlots: riderForecast?.pendingSlots,
+      restSlots: riderForecast?.restSlots, // #9253: en skadet rytter hviler (som motoren), planen vises ikke
     });
     // Codex P2 paa #8511: et allerede koert felt viser kvitteringen, ikke den redigerbare plan.
     const fields = settledDayFields(planned, r5.settledToday?.[id], settledSession, r5.settledGameDays);

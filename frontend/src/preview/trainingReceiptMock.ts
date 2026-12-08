@@ -14,7 +14,8 @@ export function trainingReceiptMock(seed: Record<string, unknown>, mode: string 
     report:{condition_per_date:true,condition_settled:day===4,date_game_days:[0,1,2,3,4],
       riders:own.map((rider,index)=>({
         rider_id:rider.id,name:`${rider.firstname} ${rider.lastname}`,
-        game_day:day,focus:day===4?null:"sprint",intensity:day===4?"rest":"normal",
+        // #9253: loebsdagen er et loeb, ikke ogsaa traening (#9248); motoren skriver intensity "race".
+        game_day:day,focus:day===4?null:"sprint",intensity:day===4?"rest":day===1?"race":"normal",
         race_day:day===1, status:mode==="reconciliation"&&index===0&&day===2?"unknown_pending":"normal",
         settlement_status:mode==="reconciliation"&&index===0&&day===2?"needs_reconciliation":"complete",
         gains:day===1||day===3?{sprint:1}:{},
