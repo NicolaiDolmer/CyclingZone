@@ -222,3 +222,26 @@ test('run --sweep: finder ventende spor via soegning og respekterer --max-commen
   assert.match(posted[0].body, /Venter forgæves/);
   assert.ok(logs.some((l) => /1 flere over loftet/.test(l)));
 });
+
+// ── Dirigent-review 8/12, runde 2 ───────────────────────────────────────────
+
+test('vinduet stopper ved komma, parentes og "se": kun det sporet venter paa', () => {
+  assert.deepEqual(waitingTargets('Afventer review, se #44'), []);
+  assert.deepEqual(waitingTargets('Afventer #9309 (se også #42 og #43)'), [9309]);
+  assert.deepEqual(waitingTargets('Afventer #9309, se også #42'), [9309]);
+  assert.deepEqual(waitingTargets('blocked by #1 (see #2)'), [1]);
+  assert.deepEqual(waitingTargets('venter på #5 jf. #6'), [5]);
+  // Lister og tekst foran foerste nummer virker stadig.
+  assert.deepEqual(waitingTargets('venter paa #12, #13 og #14'), [12, 13, 14]);
+  assert.deepEqual(waitingTargets('Venter på at PR #9309 merges'), [9309]);
+  assert.deepEqual(waitingTargets('Blocked by #77 and https://github.com/x/y/pull/78'), [77, 78]);
+});
+
+test('overskrift: duplicate og manglende state_reason er ikke "løst"', () => {
+  const mention = { excerpt: 'x' };
+  const issue = { number: 5, closed_at: at(10) };
+  for (const state_reason of ['duplicate', null, undefined, 'not_planned']) {
+    assert.match(notifyBody({ target: { ...issue, state_reason }, mention, mode: 'merged' }), /^\*\*Blokeringen er lukket, ikke løst:\*\*/, String(state_reason));
+  }
+  assert.match(notifyBody({ target: { ...issue, state_reason: 'completed' }, mention, mode: 'merged' }), /^\*\*Blokering løst:\*\*/);
+});

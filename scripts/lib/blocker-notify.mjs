@@ -30,7 +30,9 @@ const WAIT_RE = new RegExp(`(?:^|[^\\p{L}])(?:${WAIT_WORDS.join('|')})(?![\\p{L}
 const WINDOW_MAX = 120;
 const NEGATION_RE = /^\s*(?:ikke|ej|not|no\s+longer|længere\s+ikke)(?![\p{L}])/iu;
 const NEGATION_BEFORE_RE = /(?:ikke|ej|not|no\s+longer)\s*$/i;
-const REF_RE = /(?:#|\/(?:pull|issues)\/)(\d{1,7})\b/g;
+const LEAD_STOP_RE = /[,(]|(?:^|[^\p{L}])(?:se|see|jf|cf)(?![\p{L}])/iu;
+const LIST_GAP_RE = /^\s*(?:,\s*)?(?:(?:og|and|eller|or|samt|&|\+)\s+)?(?:(?:pr|issue)\s+)?$/i;
+const REF_RE =/(?:#|\/(?:pull|issues)\/)(\d{1,7})\b/g;
 
 /**
  * Alle issue-/PR-numre en tekst siger, at den venter paa.
@@ -48,9 +50,17 @@ export function waitingTargets(text) {
     if (stop >= 0) window = window.slice(0, stop);
     // "afventer ikke længere #N" / "no longer waiting on #N" er det modsatte.
     if (NEGATION_RE.test(window) || NEGATION_BEFORE_RE.test(clean.slice(Math.max(0, m.index - 16), m.index + 1))) continue;
+    // Kun det, sporet venter paa: foerste nummer uden komma/parentes/"se" foran, og
+    // derefter kun numre i en liste ("#1, #2 og #3"). "Afventer review, se #44" og
+    // "afventer #9309 (se også #42)" giver altsaa ikke #44/#42 (dirigent-review 8/12).
+    let prevEnd = null;
     for (const r of window.matchAll(REF_RE)) {
+      const gap = window.slice(prevEnd ?? 0, r.index).replace(/https?:\/\/\S*$/i, '');
+      const ok = prevEnd === null ? !LEAD_STOP_RE.test(gap) : LIST_GAP_RE.test(gap);
+      if (!ok) break;
       const n = Number(r[1]);
       if (Number.isSafeInteger(n) && n > 0 && !found.includes(n)) found.push(n);
+      prevEnd = r.index + r[0].length;
     }
   }
   return found;
@@ -172,7 +182,8 @@ export function notifyBody({ target, mention, mode }) {
   const what = target.merged_at ? 'blev merget' : target.state_reason === 'not_planned' ? 'blev lukket (ikke planlagt)' : target.pull_request ? 'blev lukket uden merge' : 'blev lukket';
   const when = fmtCph(target.merged_at || target.closed_at);
   // "Løst" kun naar target faktisk blev gennemfoert (merget PR / issue lukket som udfoert).
-  const resolved = Boolean(target.merged_at) || (!target.pull_request && target.state_reason !== 'not_planned');
+  // duplicate/not_planned/null er ikke "løst"; kun et issue lukket som udfoert.
+  const resolved = Boolean(target.merged_at) || (!target.pull_request && target.state_reason === 'completed');
   const lead = mode === 'sweep' ? '**Venter forgæves:**' : resolved ? '**Blokering løst:**' : '**Blokeringen er lukket, ikke løst:**';
   const next = target.pull_request && !target.merged_at
     ? 'Afklar, hvad sporet nu venter på, og skriv det her.'
