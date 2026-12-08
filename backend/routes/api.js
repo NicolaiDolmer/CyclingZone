@@ -9,7 +9,7 @@
  *   /api/admin      — season, races, overrides
  */
 
-import { assertStoredSeasonTrainingCalendar } from "../lib/seasonActivationCalendar9302.js";
+import { publishReadySeasonCutover } from "../lib/seasonCutover9302.js";
 import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "../lib/calendarStartDate.js";
 import { loadDoctorReportForSelection } from "../lib/doctorReport.js";
 import express from "express";
@@ -12763,6 +12763,10 @@ router.post("/admin/seasons/:id/start", requireAdmin, adminWriteLimiter, async (
       .single();
     if (seasonError) return res.status(500).json({ error: seasonError.message });
     if (!season) return res.status(404).json({ error: "Sæson ikke fundet" });
+    if (Number(season.number) >= SUNDAY_TRANSITION_FROM_SEASON) {
+      const cutover = await publishReadySeasonCutover({ supabase, toSeasonId: seasonId, now: new Date() });
+      return res.status(cutover.status === 'waiting' ? 409 : 200).json({ ok: cutover.status !== 'waiting', cutover });
+    }
     if (season.status !== "upcoming") {
       return res.status(400).json({ error: "Kun kommende sæsoner kan startes" });
     }
@@ -12774,9 +12778,6 @@ router.post("/admin/seasons/:id/start", requireAdmin, adminWriteLimiter, async (
     if (activeError) return res.status(500).json({ error: activeError.message });
     if ((activeCount || 0) > 0) {
       return res.status(400).json({ error: "Der findes allerede en aktiv sæson" });
-    }
-    if (Number(season.number) >= SUNDAY_TRANSITION_FROM_SEASON) {
-      await assertStoredSeasonTrainingCalendar({ supabase, season });
     }
     // #6181 (ejer 13/11, fast regel): ingen manuel saesonstart (loen) forbi laaste salg.
     const saleEscrowGuard = await saleEscrowTransitionGuard(supabase, { execute: true });
@@ -12862,6 +12863,10 @@ router.post("/admin/seasons/:id/end", requireAdmin, adminWriteLimiter, async (re
       .single();
     if (seasonError) return res.status(500).json({ error: seasonError.message });
     if (!season) return res.status(404).json({ error: "Sæson ikke fundet" });
+    if (Number(season.number) + 1 >= SUNDAY_TRANSITION_FROM_SEASON) {
+      const cutover = await publishReadySeasonCutover({ supabase, fromSeasonId: seasonId, now: new Date() });
+      return res.status(cutover.status === 'waiting' ? 409 : 200).json({ ok: cutover.status !== 'waiting', cutover });
+    }
     if (season.status !== "active") {
       return res.status(400).json({ error: "Kun aktive sæsoner kan afsluttes" });
     }
@@ -15471,6 +15476,7 @@ router.post("/admin/season-transition", requireAdmin, adminWriteLimiter, async (
     // Strict === true: en string "false" må aldrig tælle som override.
     const force = (req.body || {}).force === true;
     let fromSeasonId = bodyFromSeasonId;
+    let sourceSeason = null;
     if (!fromSeasonId) {
       // #1166: samme fallback som preview-endpointet — seneste 'completed'
       // sæson når ingen 'active' findes (resume-stien, #578).
@@ -15478,6 +15484,7 @@ router.post("/admin/season-transition", requireAdmin, adminWriteLimiter, async (
       if (!fromSeason) {
         return res.status(404).json({ error: "Ingen aktiv eller afsluttet sæson fundet" });
       }
+      sourceSeason = fromSeason;
       fromSeasonId = fromSeason.id;
     }
     resolvedFromSeasonId = fromSeasonId;
@@ -15486,6 +15493,19 @@ router.post("/admin/season-transition", requireAdmin, adminWriteLimiter, async (
     // (ingen writes). Force er en bevidst, logget nødudgang (ejer-beslutning
     // 12/6) til resume-edge-cases og bevidst tidlig sæsonlukning.
     let beforeTransitionWrites;
+    if (!dryRun) {
+      if (!sourceSeason) {
+        const { data, error } = await supabase.from('seasons').select('id,number').eq('id', fromSeasonId).maybeSingle();
+        if (error) throw new Error(error.message);
+        sourceSeason = data;
+      }
+      if (Number(sourceSeason?.number) + 1 >= SUNDAY_TRANSITION_FROM_SEASON) {
+        const cutover = await publishReadySeasonCutover({
+          supabase, fromSeasonId: bodyFromSeasonId ?? null, now: new Date(),
+        });
+        return res.status(cutover.status === 'waiting' ? 409 : 200).json({ ok: cutover.status !== 'waiting', cutover });
+      }
+    }
     if (!dryRun) {
       const readiness = await assessTransitionReadiness({ supabase, fromSeasonId });
       if (!readiness.ready && !force) {

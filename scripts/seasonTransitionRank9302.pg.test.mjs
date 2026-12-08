@@ -162,6 +162,7 @@ test('S22 database publication: a player sees one active season and training ope
   await db.query(`
     ALTER TABLE seasons ALTER COLUMN start_date TYPE date, ALTER COLUMN end_date TYPE date;
     ALTER TABLE seasons ENABLE ROW LEVEL SECURITY;
+    CREATE TABLE sale_escrows (id bigint GENERATED ALWAYS AS IDENTITY, status text NOT NULL);
     ALTER TABLE app_config ADD COLUMN description text;
     CREATE TABLE training_rider_ticks (season_id uuid NOT NULL, rider_id uuid NOT NULL, tick_date date NOT NULL);
     CREATE POLICY "Public read seasons" ON seasons FOR SELECT USING (true);
@@ -180,6 +181,16 @@ test('S22 database publication: a player sees one active season and training ope
   await db.query(source('database/2026-10-01-traen-nu-locks.sql'));
   const rider = '00000000-0000-0000-0000-000000000221';
   await db.query('INSERT INTO riders(id,team_id) VALUES ($1,$2)', [rider, team]);
+  await db.query(source('database/2026-06-08-training-l2-teaser.sql'));
+  const preservedRider = '00000000-0000-0000-0000-000000000222';
+  await db.query('INSERT INTO riders(id,team_id) VALUES ($1,$2)', [preservedRider, team]);
+  await db.query(`INSERT INTO training_plans(team_id,rider_id,season_id,focus,intensity) VALUES
+    ($1,$2,$3,'climbing','rest'), ($1,$4,$3,'climbing','rest'), ($1,$4,$5,'sprint','normal')`,
+  [team, rider, former, preservedRider, next]);
+  const readIncomingPlans = async (client = db) => (await client.query(
+    'SELECT rider_id,focus,intensity FROM training_plans WHERE season_id=$1 ORDER BY rider_id', [next],
+  )).rows;
+  const alreadySelected = [{ rider_id: preservedRider, focus: 'sprint', intensity: 'normal' }];
   const migration = source('database/proposals/9302-atomic-season-publication.sql');
   await db.query(migration);
   await db.query(migration);
@@ -197,34 +208,59 @@ test('S22 database publication: a player sees one active season and training ope
     await db.query('RESET ROLE');
   }
   const publish = 'SELECT public.publish_prepared_season_cutover($1,$2,$3) AS result';
+  const dispatch = 'SELECT public.publish_ready_season_cutover($1,$2,$3) AS result';
+  const inspect = 'SELECT public.publish_ready_season_cutover($1,$2,$3,true) AS result';
+  const status = (await db.query(inspect, [null, null, at])).rows[0].result.status;
+  assert.equal(status, 'waiting');
   const trainingOpen = async () => (await serviceReader.query(
     'SELECT public.is_season_training_open($1) AS open', [next],
   )).rows[0].open;
   const oldRank = (await player.query('SELECT * FROM global_rank_mv ORDER BY team_id')).rows;
   assert.equal(await trainingOpen(), false);
   await assert.rejects(player.query(publish, [former, next, at]), { code: '42501' });
+  await assert.rejects(player.query(dispatch, [null, null, at]), { code: '42501' });
+  await assert.rejects(serviceReader.query(publish, [former, next, at]), { code: '42501' });
   await assert.rejects(player.query('SELECT public.is_season_training_open($1)', [next]), { code: '42501' });
   await assert.rejects(db.query(publish, [former, next, at]), { code: '55000' });
   await db.query(`INSERT INTO season_cutover_readiness (
-    from_season_id,to_season_id,season_end_completed_at,fatigue_reset_at,injury_reset_at,plans_carried_at
-  ) VALUES ($1,$2,$3,$3,$3,$3)`, [former, next, at]);
+    from_season_id,to_season_id,season_end_completed_at,fatigue_reset_at,injury_reset_at
+  ) VALUES ($1,$2,$3,$3,$3)`, [former, next, at]);
   await assert.rejects(db.query(publish, [former, next, at]), { code: '55000' });
   assert.equal(await trainingOpen(), false);
   assert.deepEqual(await activeRows(), [{ id: former }]);
   assert.deepEqual((await player.query('SELECT * FROM global_rank_mv ORDER BY team_id')).rows, oldRank);
 
+  assert.deepEqual((await db.query(dispatch, [former, next, at])).rows, [{ result: { status: 'waiting' } }]);
   await db.query('UPDATE season_cutover_readiness SET form_reset_at=$1', [at]);
+  assert.deepEqual((await db.query(inspect, [null, null, at])).rows, [{
+    result: { status: 'ready', from_season_id: former, to_season: { id: next, number: 7, start_date: '2026-12-27' } },
+  }]);
+  assert.deepEqual(await activeRows(), [{ id: former }]);
+  await db.query("INSERT INTO sale_escrows(status) VALUES ('held')");
+  await assert.rejects(db.query(dispatch, [null, null, at]), { code: '55000', message: /held sales/ });
+  assert.equal(await trainingOpen(), false);
+  await db.query("UPDATE sale_escrows SET status='released'");
+  const race = '00000000-0000-0000-0000-000000000230';
+  await db.query('INSERT INTO races(id,season_id,league_division_id) VALUES ($1,$2,101)', [race, next]);
+  await db.query(`INSERT INTO race_stage_schedule(race_id,stage_number,game_day,scheduled_at)
+    SELECT $1, stage, least(stage, 5), '2026-12-28T15:00:00Z' FROM generate_series(1,6) AS stage`, [race]);
+  await assert.rejects(db.query(dispatch, [null, null, at]), { code: '23514', message: /more than five stage positions/ });
+  assert.deepEqual(await activeRows(), [{ id: former }]);
+  assert.equal(await trainingOpen(), false);
+  await db.query('DELETE FROM race_stage_schedule WHERE race_id=$1 AND stage_number=6', [race]);
   await db.query('ALTER TABLE team_global_rank_points ADD CONSTRAINT s22_injected_failure CHECK (banked_points=37)');
   await assert.rejects(db.query(publish, [former, next, at]), { code: '23514' });
   assert.deepEqual(await activeRows(), [{ id: former }]);
   assert.equal(await trainingOpen(), false);
   assert.deepEqual((await player.query('SELECT * FROM global_rank_mv ORDER BY team_id')).rows, oldRank);
+  assert.deepEqual(await readIncomingPlans(), alreadySelected);
   await db.query('ALTER TABLE team_global_rank_points DROP CONSTRAINT s22_injected_failure');
 
   await db.query('BEGIN');
   try {
     await db.query('SET LOCAL ROLE service_role');
-    assert.deepEqual((await db.query(publish, [former, next, at])).rows, [{ result: 'applied' }]);
+    assert.deepEqual((await db.query(dispatch, [null, null, at])).rows,
+      [{ result: { status: 'published', from_season_id: former, to_season_id: next } }]);
     assert.deepEqual(await activeRows(), [{ id: former }]);
     assert.equal(await trainingOpen(), false);
     assert.deepEqual((await player.query('SELECT * FROM global_rank_mv ORDER BY team_id')).rows, oldRank);
@@ -241,9 +277,21 @@ test('S22 database publication: a player sees one active season and training ope
   } finally {
     await db.query('RESET ROLE');
   }
+  await t.test('S22 UKLAR 6: selected training and rest plans follow the publication commit', async () => {
+    assert.deepEqual(await readIncomingPlans(), [
+      { rider_id: rider, focus: 'climbing', intensity: 'rest' },
+      ...alreadySelected,
+    ]);
+    assert.deepEqual((await db.query('SELECT opened_at = plans_carried_at AS together FROM season_cutover_readiness')).rows,
+      [{ together: true }]);
+  });
   assert.notDeepEqual((await player.query('SELECT * FROM global_rank_mv ORDER BY team_id')).rows, oldRank);
   const published = await snapshot(db);
   assert.deepEqual((await db.query(publish, [former, next, at])).rows, [{ result: 'already_applied' }]);
+  for (const [source, target] of [[null, null], [former, null], [null, next]]) {
+    assert.deepEqual((await db.query(dispatch, [source, target, at])).rows,
+      [{ result: { status: 'already_published', from_season_id: former, to_season_id: next } }]);
+  }
   assert.deepEqual(await snapshot(db), published);
   assert.deepEqual((await db.query("SELECT start_date::text,end_date::text FROM seasons WHERE number=6")).rows,
     [{ start_date: '2026-11-30', end_date: '2026-12-26' }]);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const { PGlite } = await import(process.env.CZ_READINESS_PGLITE_MODULE || '@electric-sql/pglite');
 import * as readiness from './seasonTransitionReadiness.js';
+import { SUNDAY_TRANSITION_FROM_SEASON } from './calendarStartDate.js';
 
 process.env.SUPABASE_URL ??= 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_KEY ??= 'test-service-key';
@@ -178,7 +179,7 @@ for (const scenario of ['complete', 'pending', 'partial', 'missing', 'read_error
     const bodyStart = source.indexOf('async (req, res) => {', start) + 'async (req, res) => {'.length;
     const bodyEnd = source.indexOf('\n});', bodyStart);
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-    const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', 'assertSeasonOverflowCapacity', source.slice(bodyStart, bodyEnd));
+    const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', 'assertSeasonOverflowCapacity', 'SUNDAY_TRANSITION_FROM_SEASON', source.slice(bodyStart, bodyEnd));
     const fixture = client(scenario === 'read_error' ? 'riders' : null);
     const supabase = { from(table) {
       if (table === 'seasons') {
@@ -194,7 +195,7 @@ for (const scenario of ['complete', 'pending', 'partial', 'missing', 'read_error
     await handler({ params: { id: season.id } }, res, supabase, FixedDate,
       async () => ({ blocked: false }), readiness.assessFinalTrainingDateSettlement,
       async () => { claimed = true; return false; }, () => {}, async () => ({ blocked: false, held: 0 }),
-      assertSeasonOverflowCapacity);
+      assertSeasonOverflowCapacity, SUNDAY_TRANSITION_FROM_SEASON);
     assert.equal(claimed, scenario === 'complete');
     if (scenario !== 'complete') {
       assert.equal(status, scenario === 'read_error' ? 500 : 400);
@@ -278,7 +279,7 @@ test('#6924: season-end API at 18:00 with no registrations reaches the claim', a
   const start = source.indexOf('router.post("/admin/seasons/:id/end"');
   const bodyStart = source.indexOf('async (req, res) => {', start) + 'async (req, res) => {'.length;
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', 'assertSeasonOverflowCapacity', source.slice(bodyStart, source.indexOf('\n});', bodyStart)));
+  const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', 'assertSeasonOverflowCapacity', 'SUNDAY_TRANSITION_FROM_SEASON', source.slice(bodyStart, source.indexOf('\n});', bodyStart)));
   const fixture = client();
   const supabase = { from(table) {
     if (table === 'seasons') {
@@ -293,7 +294,7 @@ test('#6924: season-end API at 18:00 with no registrations reaches the claim', a
   const res = { status() { return res; }, json() { return res; } };
   await handler({ params: { id: season.id } }, res, supabase, FixedDate, async () => ({ blocked: false }),
     readiness.assessFinalTrainingDateSettlement, async () => { claimed = true; return false; }, () => {}, async () => ({ blocked: false, held: 0 }),
-    assertSeasonOverflowCapacity);
+    assertSeasonOverflowCapacity, SUNDAY_TRANSITION_FROM_SEASON);
   assert.equal(claimed, true);
 });
 test('#6924: active-source transition at 18:00 reaches its first write before the evening run', async () => {
@@ -400,7 +401,7 @@ for (const scenario of ['pending', 'partial', 'missing', 'complete', 'dry_run', 
     const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessTransitionReadiness',
       'transitionToNextSeason', 'formatForceOverrideDescription', 'TRANSITION_BLOCKED_ERROR',
       'ADMIN_ACTION_TYPE', 'captureException', 'logTransitionPhaseSafe', 'TRANSITION_PHASE_STATUS',
-      'captureApiRouteError', 'runValuesAfterTransition', 'countHeldSaleEscrowsForForce', 'SALE_ESCROW_FORCE_BLOCKED_ERROR', routeSource.slice(bodyStart, bodyEnd));
+      'captureApiRouteError', 'runValuesAfterTransition', 'countHeldSaleEscrowsForForce', 'SALE_ESCROW_FORCE_BLOCKED_ERROR', 'SUNDAY_TRANSITION_FROM_SEASON', routeSource.slice(bodyStart, bodyEnd));
     const transitionSource = readFileSync(new URL('./seasonTransition.js', import.meta.url), 'utf8');
     const transitionStart = transitionSource.indexOf('export async function transitionToNextSeason(');
     const prefix = transitionSource.slice(transitionStart, transitionSource.indexOf('  const log = [];', transitionStart))
@@ -411,6 +412,10 @@ for (const scenario of ['pending', 'partial', 'missing', 'complete', 'dry_run', 
     let transitionWrites = 0, settlementReads = 0, guardDetail = null, status = 200, response, valueRuns = 0;
     const fixture = client();
     const supabase = { from(table) {
+      if (table === 'seasons') {
+        const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: season }) };
+        return chain;
+      }
       if (table === 'admin_log') return { async insert(row) {
         if (scenario === 'audit_error') return { error: { message: 'fixture audit failure' } };
         audit.push(row); order.push('manual_override');
@@ -437,7 +442,7 @@ for (const scenario of ['pending', 'partial', 'missing', 'complete', 'dry_run', 
       { MANUAL_OVERRIDE: 'manual_override' }, () => {},
       async () => { audit.push({ action_type: 'failed' }); }, { FAILED: 'failed' }, () => {},
       async () => { valueRuns++; return { ran: false }; },
-      async () => (scenario === 'held_sale_escrows' ? 2 : 0), 'held sale escrows block force'); // #6181
+      async () => (scenario === 'held_sale_escrows' ? 2 : 0), 'held sale escrows block force', SUNDAY_TRANSITION_FROM_SEASON); // #6181
     if (['pending', 'partial', 'missing'].includes(scenario)) {
       assert.equal(status, 400);
       assert.equal(response.error, guardDetail);

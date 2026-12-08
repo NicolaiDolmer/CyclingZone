@@ -66,8 +66,8 @@ import { renewExpiringAiContracts as defaultRenewExpiringAiContracts } from "./a
 import { releaseRetiredRiders as defaultReleaseRetiredRiders } from "./retirementRelease.js";
 import { detectAndNotifySquadsBelowMinimum as defaultDetectAndNotifySquadsBelowMinimum } from "./squadBelowMinimumCheck.js";
 import { isAutoCalendarEnabled } from "./autoCalendarFlag.js";
-import { assertStoredSeasonTrainingCalendar } from "./seasonActivationCalendar9302.js";
-import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
+import { publishReadySeasonCutover } from "./seasonCutover9302.js";
+import { SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
 import { SEASON_RACE_DAY_TARGET } from "./calendarRaceDayTargets.js";
 import { captureException } from "./sentry.js";
 import { isAutoEntryGeneratorEnabled } from "./autoEntryGeneratorFlag.js";
@@ -1101,20 +1101,20 @@ export async function transitionToNextSeason({
     return { ok: true, dryRun: true, plan, carryOverPreview };
   }
 
-  const fixedCalendar = Number.isSafeInteger(plan.to_season.number) && plan.to_season.number >= SUNDAY_TRANSITION_FROM_SEASON
-    ? resolveFixedCalendarAnchor({ seasonNumber: plan.to_season.number, seasonStartDate: plan.to_season.start_date })
-    : null;
-  if (fixedCalendar) {
-    if (plan.from_season.status !== "completed") {
-      throw Object.assign(new Error("season-end work must finish before the next season starts"), { code: "season_end_incomplete" });
+  if (Number.isSafeInteger(plan.to_season.number) && plan.to_season.number >= SUNDAY_TRANSITION_FROM_SEASON) {
+    const cutover = await publishReadySeasonCutover({
+      supabase, fromSeasonId, toSeasonId: plan.to_season.id, now: new Date(transitionAtIso),
+    });
+    if (cutover.status === 'waiting') {
+      throw Object.assign(new Error('Season cutover preparation is incomplete'), { code: 'season_end_incomplete' });
     }
-    await assertStoredSeasonTrainingCalendar({ supabase, season: plan.to_season });
+    return { ok: true, dryRun: false, plan, cutover };
   }
 
   // #6898: force/admin/scripts all enter here. An active source must retain
   // its final training date until settled; completed-source retries must not
   // re-check rosters after season-end/reset has already changed them.
-  if (plan.from_season.status === 'active' || (fixedCalendar && plan.to_season.status === 'upcoming')) {
+  if (plan.from_season.status === 'active') {
     const settlement = await assessFinalTrainingDateSettlement({
       supabase, season: plan.from_season, now: new Date(transitionAtIso),
     });
@@ -1523,9 +1523,7 @@ export async function transitionToNextSeason({
     // CodeRabbit 19/9 på PR #5169. null = sæsonen har intet mål (adfærd som før #4845).
     const seasonRaceDayTarget = SEASON_RACE_DAY_TARGET[Number(plan.to_season.number)] ?? null;
     const transitionTime = new Date(transitionAtIso);
-    const calendarWindow = fixedCalendar
-      ? { seasonStartDate: fixedCalendar.seasonStartDate, from: fixedCalendar.from, realDays: fixedCalendar.raceDays, seasonLastRaceDay: fixedCalendar.lastRaceDay }
-      : { seasonStartDate: transitionAtIso, from: transitionTime };
+    const calendarWindow = { seasonStartDate: transitionAtIso, from: transitionTime };
     try {
       const dryPlan = await materializeFn({
         supabase,

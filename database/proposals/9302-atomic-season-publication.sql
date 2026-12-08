@@ -44,7 +44,7 @@ BEGIN
   END IF;
   IF p_now IS NULL OR readiness.season_end_completed_at IS NULL
       OR readiness.fatigue_reset_at IS NULL OR readiness.injury_reset_at IS NULL
-      OR readiness.form_reset_at IS NULL OR readiness.plans_carried_at IS NULL THEN
+      OR readiness.form_reset_at IS NULL THEN
     RAISE EXCEPTION 'Cutover preparation is incomplete' USING ERRCODE = '55000';
   END IF;
 
@@ -59,19 +59,50 @@ BEGIN
       USING ERRCODE = '55000';
   END IF;
 
+  -- Preserve the season-end escrow gate for every publication caller.
+  IF EXISTS (SELECT 1 FROM public.sale_escrows WHERE status = 'held') THEN
+    RAISE EXCEPTION 'Season cutover is waiting for held sales' USING ERRCODE = '55000';
+  END IF;
+
+  -- Count persisted stage positions, including rows that share a game_day.
+  -- Stabilize the input until the season status and rank have been published.
+  LOCK TABLE public.races, public.race_stage_schedule IN SHARE MODE;
+  IF EXISTS (
+    SELECT 1
+    FROM public.races AS race
+    JOIN public.race_stage_schedule AS stage ON stage.race_id = race.id
+    WHERE race.season_id = incoming.id AND race.league_division_id IS NOT NULL
+    GROUP BY race.league_division_id, (stage.scheduled_at AT TIME ZONE 'Europe/Copenhagen')::date
+    HAVING count(*) > 5
+  ) THEN
+    RAISE EXCEPTION 'Season calendar has more than five stage positions in a pool on one date'
+      USING ERRCODE = '23514';
+  END IF;
+
+  -- Use the last source selection, including rest. Existing target-season
+  -- selections take precedence. Match carryTrainingPlans' human-team filter.
+  LOCK TABLE public.training_plans IN SHARE ROW EXCLUSIVE MODE;
+  INSERT INTO public.training_plans (team_id, rider_id, season_id, focus, intensity)
+    SELECT plan.team_id, plan.rider_id, p_to_season_id, plan.focus, plan.intensity
+    FROM public.training_plans AS plan
+    JOIN public.riders AS rider ON rider.id = plan.rider_id AND rider.team_id = plan.team_id
+    JOIN public.teams AS team ON team.id = plan.team_id
+    WHERE plan.season_id = p_from_season_id AND rider.is_retired IS NOT TRUE
+      AND team.is_ai = false AND team.is_bank = false AND team.is_frozen = false AND team.is_test_account = false
+    ON CONFLICT (team_id, rider_id, season_id) DO NOTHING;
+
   UPDATE public.seasons SET status = 'completed', end_date = incoming.start_date - 1
     WHERE id = p_from_season_id;
   UPDATE public.seasons SET status = 'active' WHERE id = p_to_season_id;
   PERFORM public.apply_global_rank_season_rollover(p_from_season_id);
-  UPDATE public.season_cutover_readiness SET opened_at = p_now
+  UPDATE public.season_cutover_readiness SET opened_at = p_now, plans_carried_at = p_now
     WHERE from_season_id = p_from_season_id;
   RETURN 'applied';
 END;
 $$;
 
 REVOKE ALL ON FUNCTION public.publish_prepared_season_cutover(uuid, uuid, timestamptz)
-  FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.publish_prepared_season_cutover(uuid, uuid, timestamptz) TO service_role;
+  FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.is_season_training_open(p_season_id uuid)
 RETURNS boolean
@@ -122,6 +153,60 @@ CREATE OR REPLACE TRIGGER training_press_requires_published_season
 CREATE OR REPLACE TRIGGER training_tick_requires_published_season
   BEFORE INSERT OR UPDATE OF season_id ON public.training_rider_ticks
   FOR EACH ROW EXECUTE FUNCTION public.require_published_season_for_training();
+
+CREATE OR REPLACE FUNCTION public.publish_ready_season_cutover(
+  p_from_season_id uuid, p_to_season_id uuid, p_now timestamptz, p_check_only boolean DEFAULT false
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  selected public.season_cutover_readiness%ROWTYPE;
+  outcome text;
+BEGIN
+  SELECT cutover.* INTO selected
+  FROM public.season_cutover_readiness AS cutover
+  JOIN public.seasons AS previous ON previous.id = cutover.from_season_id
+  JOIN public.seasons AS next ON next.id = cutover.to_season_id
+  WHERE (p_from_season_id IS NULL OR cutover.from_season_id = p_from_season_id)
+    AND (p_to_season_id IS NULL OR cutover.to_season_id = p_to_season_id)
+    AND (cutover.opened_at IS NOT NULL AND (
+      next.status = 'active' OR p_from_season_id IS NOT NULL OR p_to_season_id IS NOT NULL
+    ) OR (
+      previous.status = 'active' AND next.status = 'upcoming'
+      AND greatest(cutover.season_end_completed_at, cutover.fatigue_reset_at, cutover.injury_reset_at,
+        cutover.form_reset_at) <= p_now
+      AND cutover.season_end_completed_at IS NOT NULL AND cutover.fatigue_reset_at IS NOT NULL
+      AND cutover.injury_reset_at IS NOT NULL AND cutover.form_reset_at IS NOT NULL
+    ))
+  ORDER BY (cutover.opened_at IS NULL) DESC, next.number DESC
+  LIMIT 1;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('status', 'waiting');
+  END IF;
+
+  IF p_check_only AND selected.opened_at IS NULL THEN
+    RETURN jsonb_build_object(
+      'status', 'ready', 'from_season_id', selected.from_season_id,
+      'to_season', (SELECT jsonb_build_object('id', id, 'number', number, 'start_date', start_date)
+        FROM public.seasons WHERE id = selected.to_season_id)
+    );
+  ELSIF p_check_only THEN
+    RETURN jsonb_build_object(
+      'status', 'already_published', 'from_season_id', selected.from_season_id, 'to_season_id', selected.to_season_id
+    );
+  END IF;
+
+  outcome := public.publish_prepared_season_cutover(selected.from_season_id, selected.to_season_id, p_now);
+  RETURN jsonb_build_object(
+    'status', CASE outcome WHEN 'applied' THEN 'published' ELSE 'already_published' END,
+    'from_season_id', selected.from_season_id, 'to_season_id', selected.to_season_id
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.publish_ready_season_cutover(uuid, uuid, timestamptz, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.publish_ready_season_cutover(uuid, uuid, timestamptz, boolean) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
 
