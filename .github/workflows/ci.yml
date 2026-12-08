@@ -160,6 +160,18 @@ jobs:
     env:
       SUPABASE_URL: https://example.supabase.co
       SUPABASE_SERVICE_KEY: test-service-key
+    services:
+      training-postgres:
+        image: ${{ matrix.shard == 2 && 'postgres:17' || '' }}
+        env:
+          POSTGRES_PASSWORD: local-training-test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     defaults:
       run:
         working-directory: backend
@@ -196,6 +208,18 @@ jobs:
           npm test -- --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=../scripts/ci/backend-test-shards.mjs --test-reporter-destination=stdout \
             --test-shard=${{ matrix.shard }}/3
+
+      - name: Test training date interruption and slot locks on PostgreSQL 17 (#9248)
+        if: matrix.shard == 2
+        env:
+          RACE_SLOT_PG_PORT: ${{ job.services.training-postgres.ports[5432] }}
+          PGPASSWORD: local-training-test
+        run: |
+          set -euo pipefail
+          test -n "$RACE_SLOT_PG_PORT"
+          psql_path=$(command -v psql)
+          export RACE_SLOT_PG_BIN="$(dirname "$psql_path")"
+          node --test --test-reporter=spec lib/trainingRaceSlot9248.pg17.test.js lib/trainingRaceSlot9248.pglite.test.js
 
       # #5928: offline recovery replay drives the real training engine; a new
       # engine read without a snapshot table failed unnoticed outside CI (12/10).
