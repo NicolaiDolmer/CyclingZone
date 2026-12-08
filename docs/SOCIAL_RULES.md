@@ -694,6 +694,8 @@ og står ordret i `globalRankFormula.js:7-16`.
 **Bindende arbejdsregel fra samme fil:** ændrer du en formel her, skal du ændre den matchende SQL i
 `database/2026-07-17-global-rank.sql` **i samme PR**.
 
+**Sæsonskifte fra S6 (#9302, forslag):** Ranglistefasen registrerer afsluttet sæson og publicerer ranglisten i samme transaktion. Et gentaget kald for samme sæson returnerer `already_applied`. Ved fejl rulles både markøren og ranglisteændringerne tilbage.
+
 **Målt 30/8:** 231 rækker i `global_rank_mv`, alle 231 med en rang. 221 rækker i
 `team_global_rank_points`, 194 i `global_rank_weekly_snapshot`, 216 i
 `global_rank_season_start_snapshot`.
