@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import pg from '../backend/node_modules/pg/lib/index.js';
+import { prepareSeasonStartResets } from '../backend/lib/seasonCutoverPreparation9302.js';
 import { rankPublicationSql } from './seasonTransitionRehearsal7325.mjs';
 
 const binDir = process.env.CZ9302_PG_BIN;
@@ -13,7 +14,7 @@ const port = Number(process.env.CZ9302_PG_PORT);
 const former = '00000000-0000-0000-0000-000000000006';
 const next = '00000000-0000-0000-0000-000000000007';
 const team = '00000000-0000-0000-0000-000000000101';
-const proposal = new URL('../database/proposals/9302-global-rank-rollover-claim.sql', import.meta.url);
+const proposal = new URL('../database/2026-12-08-9302-global-rank-rollover-claim.sql', import.meta.url);
 
 function runBinary(name, args, expectedStatuses = [0]) {
   const extension = process.platform === 'win32' ? '.exe' : '';
@@ -152,6 +153,54 @@ test('S16 ranglistefasen er idempotent ved straks-kald, ny proces og eksplicit S
   assert.deepEqual(completed.rows, [{ outcome: 'applied' }]);
 });
 
+// This fixture adapter translates only the producer's PostgREST operations.
+// All flags, snapshots, constraints and RPC commits come from the native DB.
+function resetClient(db, afterRead = async () => {}) {
+  return {
+    async rpc(name, args) {
+      try {
+        const ids = [args.p_from_season_id, args.p_to_season_id];
+        if (name === 'read_season_cutover_preparation') {
+          return { data: (await db.query('SELECT (public.read_season_cutover_preparation($1,$2)).*', ids)).rows[0] };
+        }
+        assert.equal(name, 'commit_season_cutover_reset');
+        const result = await db.query('SELECT public.commit_season_cutover_reset($1,$2,$3,$4,$5,$6) AS value', [
+          ...ids, args.p_phase, args.p_now, JSON.stringify(args.p_updates), args.p_skip,
+        ]);
+        return { data: result.rows[0].value };
+      } catch (error) {
+        return { error };
+      }
+    },
+    from(table) {
+      let key, keys, projection;
+      const config = table === 'app_config';
+      assert.ok(config || table === 'rider_condition');
+      const readConfig = async () => ({ data: (await db.query(
+        'SELECT key,value FROM app_config WHERE key = ANY($1)', [keys ?? [key]],
+      )).rows });
+      const query = {
+        select: columns => { projection = columns; return query; },
+        eq: (_column, value) => { key = value; return query; },
+        in: (_column, values) => { keys = values; return query; },
+        order: () => query,
+        then: (resolve, reject) => readConfig().then(resolve, reject),
+        maybeSingle: async () => ({ data: (await readConfig()).data[0] }),
+        range: async (start, end) => {
+          assert.match(projection, /^[a-z_,]+$/);
+          const columns = projection.replace('injured_until', 'injured_until::text AS injured_until');
+          const { rows } = await db.query(
+            `SELECT ${columns} FROM rider_condition ORDER BY rider_id OFFSET $1 LIMIT $2`, [start, end - start + 1],
+          );
+          await afterRead(projection);
+          return { data: rows };
+        },
+      };
+      return query;
+    },
+  };
+}
+
 test('S22 database publication: a player sees one active season and training opens at the same commit', {
   skip: !binDir && 'Sæt CZ9302_PG_BIN og CZ9302_PG_PORT til en lokal PostgreSQL 17-prøve',
 }, async t => {
@@ -163,6 +212,15 @@ test('S22 database publication: a player sees one active season and training ope
     ALTER TABLE seasons ALTER COLUMN start_date TYPE date, ALTER COLUMN end_date TYPE date;
     ALTER TABLE seasons ENABLE ROW LEVEL SECURITY;
     CREATE TABLE sale_escrows (id bigint GENERATED ALWAYS AS IDENTITY, status text NOT NULL);
+    CREATE TABLE rider_condition (
+      rider_id uuid PRIMARY KEY REFERENCES riders(id),
+      form smallint NOT NULL, fatigue smallint NOT NULL,
+      injured_until date, injury_cause text, injury_end_game_day integer,
+      injury_season_id uuid, injury_race_days_left integer, updated_at timestamptz NOT NULL
+    );
+    INSERT INTO app_config(key,value) VALUES
+      ('season_fatigue_reset_enabled','"on"'),('season_injury_reset_mode','"clear"'),
+      ('season_form_reset_mode','"decay"');
     ALTER TABLE app_config ADD COLUMN description text;
     CREATE TABLE training_rider_ticks (season_id uuid NOT NULL, rider_id uuid NOT NULL, tick_date date NOT NULL);
     CREATE POLICY "Public read seasons" ON seasons FOR SELECT USING (true);
@@ -191,7 +249,7 @@ test('S22 database publication: a player sees one active season and training ope
     'SELECT rider_id,focus,intensity FROM training_plans WHERE season_id=$1 ORDER BY rider_id', [next],
   )).rows;
   const alreadySelected = [{ rider_id: preservedRider, focus: 'sprint', intensity: 'normal' }];
-  const migration = source('database/proposals/9302-atomic-season-publication.sql');
+  const migration = source('database/2026-12-08-9302-season-cutover.sql');
   await db.query(migration);
   await db.query(migration);
   const at = '2026-12-27T14:00:00Z';
@@ -223,15 +281,49 @@ test('S22 database publication: a player sees one active season and training ope
   await assert.rejects(player.query('SELECT public.is_season_training_open($1)', [next]), { code: '42501' });
   await assert.rejects(db.query(publish, [former, next, at]), { code: '55000' });
   await db.query(`INSERT INTO season_cutover_readiness (
-    from_season_id,to_season_id,season_end_completed_at,fatigue_reset_at,injury_reset_at
-  ) VALUES ($1,$2,$3,$3,$3)`, [former, next, at]);
+    from_season_id,to_season_id,season_end_completed_at
+  ) VALUES ($1,$2,$3)`, [former, next, at]);
   await assert.rejects(db.query(publish, [former, next, at]), { code: '55000' });
   assert.equal(await trainingOpen(), false);
   assert.deepEqual(await activeRows(), [{ id: former }]);
   assert.deepEqual((await player.query('SELECT * FROM global_rank_mv ORDER BY team_id')).rows, oldRank);
 
   assert.deepEqual((await db.query(dispatch, [former, next, at])).rows, [{ result: { status: 'waiting' } }]);
-  await db.query('UPDATE season_cutover_readiness SET form_reset_at=$1', [at]);
+  await db.query(`INSERT INTO rider_condition VALUES
+    ($1,80,54,'2027-01-03','fixture',30,$2,7,'2026-12-26T23:00:00Z'),
+    ($3,66,34,NULL,NULL,NULL,NULL,NULL,'2026-12-26T23:00:00Z')`, [rider, former, preservedRider]);
+  await db.query('GRANT SELECT ON app_config, rider_condition TO service_role');
+  const prepare = supabase => prepareSeasonStartResets({
+    supabase, fromSeasonId: former, season: { id: next, number: 7, start_date: '2026-12-27' }, now: new Date(at),
+  });
+  await t.test('S19 database reset producer restarts after fatigue and injury have committed', async () => {
+    await db.query('ALTER TABLE rider_condition ADD CONSTRAINT s19_stop_form CHECK (form IN (80,66))');
+    await assert.rejects(prepare(resetClient(serviceReader)), { code: '23514' });
+    const check = () => db.query(`SELECT form,fatigue,injury_season_id FROM rider_condition ORDER BY rider_id`);
+    const afterFirst = (await check()).rows;
+    assert.notEqual(afterFirst[0].fatigue, 54);
+    assert.equal(afterFirst[0].injury_season_id, null);
+    assert.deepEqual(afterFirst.map(row => row.form), [80,66]);
+    assert.equal(await trainingOpen(), false);
+    await db.query('ALTER TABLE rider_condition DROP CONSTRAINT s19_stop_form');
+    const restarted = await connectSession();
+    await restarted.query('SET ROLE service_role');
+    // This rider initially matches the decay target. Its concurrent change must
+    // invalidate the snapshot even though the producer had no update for it.
+    await db.query(`INSERT INTO app_config(key,value) VALUES ('season_form_reset_decay_target', '66')`);
+    await assert.rejects(prepare(resetClient(restarted, async projection => {
+      if (projection.endsWith(',form')) {
+        await db.query("UPDATE rider_condition SET form=70,updated_at='2026-12-27T13:59:59Z' WHERE rider_id=$1", [preservedRider]);
+      }
+    })), { code: '40001' });
+    assert.equal(await trainingOpen(), false);
+    assert.equal(await prepare(resetClient(restarted)), true);
+    const complete = (await check()).rows;
+    assert.notDeepEqual(complete.map(row => row.form), [80,66]);
+    assert.deepEqual(complete.map(row => row.fatigue), afterFirst.map(row => row.fatigue));
+    assert.equal(await prepare(resetClient(restarted)), true);
+    assert.deepEqual((await check()).rows, complete);
+  });
   assert.deepEqual((await db.query(inspect, [null, null, at])).rows, [{
     result: { status: 'ready', from_season_id: former, to_season: { id: next, number: 7, start_date: '2026-12-27' } },
   }]);

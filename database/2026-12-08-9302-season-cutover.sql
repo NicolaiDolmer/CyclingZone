@@ -1,6 +1,5 @@
--- Refs #9302. Proposal for review and local PG17 rehearsal.
--- Coordinate promotion with the rollover claim proposal, both season status writers,
--- and durable preparation producers. Legacy status writes cannot use this index.
+-- Refs #9302. Atomic publication and resumable condition reset receipts.
+-- The preceding rank rollover migration supplies the idempotent rank function.
 -- data-api-access: {"table":"public.season_cutover_readiness","roles":{"anon":[],"authenticated":[],"service_role":[]},"reason":"Preparation evidence is private; season opening is exposed by a read-only RPC"}
 BEGIN;
 
@@ -17,6 +16,97 @@ CREATE TABLE IF NOT EXISTS public.season_cutover_readiness (
 );
 ALTER TABLE public.season_cutover_readiness ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.season_cutover_readiness FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.read_season_cutover_preparation(p_from_season_id uuid, p_to_season_id uuid)
+RETURNS public.season_cutover_readiness
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT readiness.* FROM public.season_cutover_readiness AS readiness
+  WHERE from_season_id = p_from_season_id AND to_season_id = p_to_season_id;
+$$;
+
+REVOKE ALL ON FUNCTION public.read_season_cutover_preparation(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.read_season_cutover_preparation(uuid, uuid) TO service_role;
+
+-- Condition changes and the completion receipt share one transaction.
+-- A stale rider snapshot aborts the entire phase so a retry can recompute it.
+CREATE OR REPLACE FUNCTION public.commit_season_cutover_reset(
+  p_from_season_id uuid, p_to_season_id uuid, p_phase text, p_now timestamptz, p_updates jsonb, p_skip boolean
+) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  readiness public.season_cutover_readiness%ROWTYPE;
+  matched_count bigint;
+BEGIN
+  IF p_phase IS NULL OR p_phase NOT IN ('fatigue', 'injury', 'form')
+      OR p_now IS NULL OR p_skip IS NULL OR jsonb_typeof(p_updates) IS DISTINCT FROM 'array'
+      OR (p_skip AND jsonb_array_length(p_updates) <> 0) THEN
+    RAISE EXCEPTION 'Invalid season reset phase or changes' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO readiness FROM public.season_cutover_readiness
+    WHERE from_season_id = p_from_season_id AND to_season_id = p_to_season_id FOR UPDATE;
+  IF NOT FOUND OR readiness.season_end_completed_at IS NULL
+      OR p_now < readiness.season_end_completed_at THEN
+    RAISE EXCEPTION 'Season end must be complete before resetting condition' USING ERRCODE = '55000';
+  END IF;
+  IF (CASE p_phase
+      WHEN 'fatigue' THEN readiness.fatigue_reset_at
+      WHEN 'injury' THEN readiness.injury_reset_at
+      ELSE readiness.form_reset_at
+     END) IS NOT NULL THEN
+    RETURN 'already_applied';
+  END IF;
+  IF readiness.opened_at IS NOT NULL
+      OR (p_phase IN ('injury', 'form') AND readiness.fatigue_reset_at IS NULL)
+      OR (p_phase = 'form' AND readiness.injury_reset_at IS NULL) THEN
+    RAISE EXCEPTION 'Season reset is out of order' USING ERRCODE = '55000';
+  END IF;
+
+  IF NOT p_skip THEN
+    LOCK TABLE public.rider_condition IN SHARE ROW EXCLUSIVE MODE;
+    SELECT count(DISTINCT condition.rider_id) INTO matched_count
+    FROM public.rider_condition AS condition
+    JOIN jsonb_to_recordset(p_updates) AS snapshot (rider_id uuid, expected_updated_at timestamptz, expected jsonb)
+      ON condition.rider_id = snapshot.rider_id AND condition.updated_at = snapshot.expected_updated_at
+      AND to_jsonb(condition) @> snapshot.expected;
+    IF matched_count <> jsonb_array_length(p_updates)
+        OR matched_count <> (SELECT count(*) FROM public.rider_condition) THEN
+      RAISE EXCEPTION 'Rider condition changed during season reset preparation' USING ERRCODE = '40001';
+    END IF;
+
+    UPDATE public.rider_condition AS condition
+    SET fatigue = CASE WHEN p_phase = 'fatigue' THEN changes.fatigue ELSE condition.fatigue END,
+        form = CASE WHEN p_phase = 'form' THEN changes.form ELSE condition.form END,
+        injured_until = CASE WHEN p_phase = 'injury' THEN changes.injured_until ELSE condition.injured_until END,
+        injury_cause = CASE WHEN p_phase = 'injury' THEN changes.injury_cause ELSE condition.injury_cause END,
+        injury_end_game_day = CASE WHEN p_phase = 'injury' THEN changes.injury_end_game_day ELSE condition.injury_end_game_day END,
+        injury_season_id = CASE WHEN p_phase = 'injury' THEN changes.injury_season_id ELSE condition.injury_season_id END,
+        injury_race_days_left = CASE WHEN p_phase = 'injury' THEN changes.injury_race_days_left ELSE condition.injury_race_days_left END,
+        updated_at = p_now
+    FROM jsonb_to_recordset(p_updates) AS changes (
+      rider_id uuid, changed boolean, fatigue smallint, form smallint,
+      injured_until date, injury_cause text, injury_end_game_day integer,
+      injury_season_id uuid, injury_race_days_left integer
+    )
+    WHERE condition.rider_id = changes.rider_id AND changes.changed;
+  END IF;
+
+  UPDATE public.season_cutover_readiness
+  SET fatigue_reset_at = CASE WHEN p_phase = 'fatigue' THEN p_now ELSE fatigue_reset_at END,
+      injury_reset_at = CASE WHEN p_phase = 'injury' THEN p_now ELSE injury_reset_at END,
+      form_reset_at = CASE WHEN p_phase = 'form' THEN p_now ELSE form_reset_at END
+  WHERE from_season_id = p_from_season_id;
+  RETURN 'applied';
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.commit_season_cutover_reset(uuid, uuid, text, timestamptz, jsonb, boolean)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.commit_season_cutover_reset(uuid, uuid, text, timestamptz, jsonb, boolean) TO service_role;
 
 CREATE UNIQUE INDEX IF NOT EXISTS seasons_one_active_cutover
   ON public.seasons (status) WHERE status = 'active';
