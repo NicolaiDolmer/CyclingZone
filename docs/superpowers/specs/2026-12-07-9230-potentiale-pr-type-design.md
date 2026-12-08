@@ -1,6 +1,6 @@
 # Potentiale, prognose og fremgang pr. ryttertype (teknisk design)
 
-**Status:** design 8/12 2026, ingen kode. Ejervalgene i §10.1-2 er truffet 8/12, §10.3 er åben. Revideret efter Codex-review (2 × P2) og uafhængigt Opus-review (F1-F11). **Issue:** [#9230](https://github.com/NicolaiDolmer/CyclingZone/issues/9230). **Forudsætning for:** Udvikling-fanens tabel "Ryttertyper" og fremtidskurven (ejer-beslutninger 7/12 på #9230). **Bygger på:** #6110 (ét skøn med sikkerhedsord), #8523 (samlet prognose), #8604 (trend-prognosen), #9106 (potentiale pr. type, retning B). AGENTS 36: design og målt baseline før første PR.
+**Status:** design 8/12 2026, ingen kode. Ejervalgene i §10.1-2 er truffet 8/12, §10.3 er åben: ejer-beslutning. Revideret efter Codex-review (2 × P2) og uafhængigt Opus-review (F1-F11). **Issue:** [#9230](https://github.com/NicolaiDolmer/CyclingZone/issues/9230). **Forudsætning for:** Udvikling-fanens tabel "Ryttertyper" og fremtidskurven (ejer-beslutninger 7/12 på #9230). **Bygger på:** #6110 (ét skøn med sikkerhedsord), #8523 (samlet prognose), #8604 (trend-prognosen), #9106 (potentiale pr. type, retning B). AGENTS 36: design og målt baseline før første PR.
 
 ## 1. Hvad siden skal vise
 
@@ -45,7 +45,7 @@ De to modeller måler fart forskelligt (XP over karrieren mod ratingpoint over 3
 - Ved læsning vises typen k som `max(nu_k, type_values[k])`, hvor `nu_k` er typens live-rating (P3). Det samlede tal vises som i dag: `max(ratingFloor(ratingNu), value)`.
 - **P1 ved skrivning:** `max(type_values) == value` (ankeret fra #9106). Writer-test.
 - **P1 på det viste:** rytterens rating nu er højeste `nu_k`, så `max_k max(nu_k, tv_k) = max(ratingNu, value)`, og det er det viste samlede tal. Læse-test: en træningsdag uden ny skrivning løfter Nu over det gemte tal, og P1 skal stadig holde.
-- **Efter toppen:** i dag (`buildTypePotentials`) er en type efter toppen lig med niveauet nu, mens det samlede tal stadig kan stå over. Det bryder P1 på det viste. Produktvalg sendt til dirigenten (§10.3): samme formel i alle aldre (A, anbefalet: P1 holder altid), eller "efter toppen = nu" pr. type (B: P1 gælder kun før toppen).
+- **Efter toppen:** i dag (`buildTypePotentials`) er en type efter toppen lig med niveauet nu, mens det samlede tal stadig kan stå over. Det bryder P1 på det viste. Åbent: ejer-beslutning (§10.3): samme formel i alle aldre (A: P1 holder altid), eller "efter toppen = nu" pr. type (B: P1 gælder kun før toppen).
 
 **Andres ryttere: uændret, regnet ved visning (Opus F4).**
 - Andres ryttere bruger fortsat `buildTypePotentials` ved hver anmodning med viewerens niveau ved visning (`level = state.levels[rider.id]`, `bandScout` = spejderen bag seneste kig), og gaten `!own && level <= 0 → ingen typer` bevares.
@@ -208,6 +208,6 @@ Løbsdags-historikken bruger indekset på `rider_id` alene og filtrerer datoen b
 1. **Nykøbt egen rytter uden egne træningsdatoer: A, prognose fra start.** Trend-prognosen vises pr. type med det samme sammen med "lærer"-linjen (`learning` på rækken), også før han har trænet på holdet. Der er ingen "–"-periode.
 2. **"Bedste nu" ved lige rating: A, primær type vinder.** Kun ét "Bedste nu"-mærke efter samme regel som `bestRoleForAbilities`: står flere typer lige, vinder den primære type, derefter den sekundære.
 
-### Åbent (sendt til dirigenten 8/12)
+### Åbent: ejer-beslutning (ejeren tager den 9/12)
 
-3. **Potentiale pr. type efter toppen:** samme formel i alle aldre (A, anbefalet). Typen vises som `max(nu, råt typemål)`, så højeste type altid er lig med det viste samlede tal (P1 holder), også når rytteren aldrig nåede sit skøn. Alternativet er "efter toppen = nu" pr. type som i dag (B). Så kan det samlede tal stå over alle typer, og P1 gælder kun før toppen.
+3. **Potentiale pr. type efter toppen (ikke afgjort):** A er samme formel i alle aldre. Typen vises som `max(nu, råt typemål)`, så højeste type altid er lig med det viste samlede tal (P1 holder), også når rytteren aldrig nåede sit skøn. Alternativet er "efter toppen = nu" pr. type som i dag (B). Så kan det samlede tal stå over alle typer, og P1 gælder kun før toppen.
