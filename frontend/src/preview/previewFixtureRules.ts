@@ -8,9 +8,13 @@
 //   hvile-giver-intet    TRAINING_RULES §3/§5.4 + help.json: hvile giver ingen XP og ingen gevinst.
 //   skadet-hviler        TRAINING_RULES §5.4: en skadet rytter faar "rest", ingen gevinst, starter ikke.
 //   loebsrytter-traener  #9248 (ejer 8/12): en rytter i loeb traener planen paa datoens andre loebsdage.
+//                        Heuristik: uden `plannedRestSlots` doemmes hvile paa alle >=2 andre felter som
+//                        fejl (en traethedsregel kan ogsaa give hvile); angiv planen, hvis hvilen er lovlig.
 //   loebstal-passer      Overblikket ("2 koerer loeb") skal taelle de samme ryttere, som har et loebsfelt.
 //   prognose-felter      trainingWeekPlanForecast.js: et felt er loeb ELLER hvile, aldrig begge, 0..4.
 //   skadeakser-passer    injuryRaceDays.js: injured_until udledes af den sidste skadede loebsdag.
+//                        Bruger injuryTimeLeft's laesning (N inkl. i dag); om motorens N ogsaa
+//                        taeller en allerede koert loebsdag, er ikke verificeret mod prod (#9328).
 //   loebsdag-samlet      En rytters race_day paa datoen = mindst eet af hans felter er et loeb.
 //
 // Validatoren genbruger spillets egne hjaelpere (injuryTimeLeft / injuredSlotsToday) i stedet
@@ -33,7 +37,6 @@ export type SlotActivity = {
 };
 
 type Ctx = { file: string; rider: string; date: string };
-const TRAINING_INTENSITIES = new Set(["easy", "normal", "hard", "recovery", "medium"]);
 const positive = (map: Record<string, number> | null | undefined) =>
   Object.entries(map ?? {}).filter(([, v]) => Number(v) > 0).map(([k, v]) => `${k} ${v}`);
 
@@ -67,13 +70,15 @@ export function checkRiderDate(
     if (a.race_day === true && a.intensity != null && a.intensity !== "race") {
       add("loeb-eller-traening", `${slot} er baade loeb og traening (intensity "${a.intensity}")`);
     }
-    if (a.race_day === false && a.intensity === "race") add("loeb-eller-traening", `${slot} har intensity "race" uden race_day`);
+    // intensity "race" uden race_day er lovligt (loebsudviklingen slukket, eller styrt paa etapen).
     if (isRest(a)) {
       const xp = positive(a.xp), gains = positive(a.gains);
       if (xp.length) add("hvile-giver-intet", `${slot} er hvile men giver XP (${xp.join(", ")})`);
       if (gains.length) add("hvile-giver-intet", `${slot} er hvile men giver point (${gains.join(", ")})`);
     }
-    const injured = injuredSlots.includes(Number(a.game_day)) || a.injured === true;
+    // Kun skade ved feltets START: rapportens `injured` er ogsaa sand, naar skaden opstod i passet
+    // eller paa etapen (dailyTrainingEngine: skaden starter efter passet), og det er lovligt.
+    const injured = injuredSlots.includes(Number(a.game_day));
     if (injured && !isRest(a)) {
       add("skadet-hviler", `${slot}: skadet rytter ${isRace(a) ? "koerer loeb" : `traener (${a.focus ?? a.intensity})`}, motoren giver hvile`);
     }
@@ -98,6 +103,9 @@ export function checkForecastFields(
   ctx: Ctx,
   fields: { raceSlots?: readonly number[] | null; restSlots?: readonly number[] | null },
   injuredSlots: readonly number[] = [],
+  /** Kun hvor prod sender skadede felter som restSlots: ugens prognose for alle, dagsprognosen kun
+   *  ved Ugeblokke/rotation (trainingWeekPlanForecast.js). Ellers tjekkes kun, at han ikke koerer loeb. */
+  requireRestSlots = true,
 ): Violation[] {
   const out: Violation[] = [];
   const add = (rule: string, message: string) => out.push({ ...ctx, rule, message });
@@ -109,7 +117,7 @@ export function checkForecastFields(
   if (both.length) add("prognose-felter", `felt ${both.join(", ")} er baade loeb og hvile`);
   for (const s of injuredSlots) {
     if (race.includes(s)) add("skadet-hviler", `felt ${s}: skadet rytter koerer loeb`);
-    else if (!rest.includes(s)) add("skadet-hviler", `felt ${s}: skadet rytter staar ikke som hvile (restSlots), saa planen vises`);
+    else if (requireRestSlots && !rest.includes(s)) add("skadet-hviler", `felt ${s}: skadet rytter staar ikke som hvile (restSlots), saa planen vises`);
   }
   return out;
 }
