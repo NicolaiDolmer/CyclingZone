@@ -33,32 +33,70 @@ export function parseArgs(argv) {
   return o;
 }
 
-const defaultGh = (args, input) =>
-  execFileSync('gh', args, { encoding: 'utf8', input, timeout: 60_000, maxBuffer: 32 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] });
+// gh med retry (som Invoke-GhWithRetry i koeen): en forbigaaende fejl maa ikke springe
+// en PR over. 3 forsoeg, 2 s og 5 s pause.
+const sleepMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const defaultGh = (args, input) => {
+  let last;
+  for (const pause of [0, 2000, 5000]) {
+    if (pause) sleepMs(pause);
+    try {
+      return execFileSync('gh', args, { encoding: 'utf8', input, timeout: 60_000, maxBuffer: 32 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] });
+    } catch (err) {
+      last = err;
+      // 404/422 er et svar, ikke en forbigaaende fejl.
+      if (/\b(404|422)\b/.test(`${err?.stderr ?? ''} ${err?.message ?? ''}`)) break;
+    }
+  }
+  throw last;
+};
 
 // gh pr view --json files viser hoejst 100 filer.
 export const GH_FILES_CAP = 100;
 const filePaths = (files) => (files ?? []).map((f) => (typeof f === 'string' ? f : f?.path)).filter(Boolean);
 const filesUnknown = (files) => !Array.isArray(files) || !files.length || files.length >= GH_FILES_CAP;
+// Hunk-overskrifter (@@ -a,b +c,d @@) flytter sig, naar main aendrer andre dele af filen.
+const normPatch = (f) => (typeof f?.patch === 'string' ? f.patch.split('\n').filter((l) => !l.startsWith('@@')).join('\n') : null);
 
-/** PR'ens egne spillervendte filer aendret fra `from` til `to`; null = ukendt (fail-closed). */
-export function makePlayerFacingChanged({ repo, prFiles, gh = defaultGh }) {
-  const own = new Set(filePaths(prFiles));
-  return (from, to) => {
-    if (filesUnknown(prFiles)) return null;
-    let res;
-    try {
-      res = JSON.parse(gh(['api', `repos/${repo}/compare/${from}...${to}`]));
-    } catch {
-      return null;
-    }
+/**
+ * PR'ens EGNE spillervendte aendringer, der er forskellige ved `from` og ved `to`.
+ * Sammenligner PR'ens diff mod base (`base...from` og `base...to`, dvs. fra hver sin
+ * merge-base) fil for fil, saa aendringer fra main, der er kommet ind ved update-branch,
+ * ikke taeller. null = ukendt (fail-closed).
+ */
+export function makePlayerFacingChanged({ repo, prFiles, base = 'main', gh = defaultGh }) {
+  const ownDiff = (sha) => {
+    const res = JSON.parse(gh(['api', `repos/${repo}/compare/${base}...${sha}`]));
     const files = Array.isArray(res?.files) ? res.files : null;
     // GitHub viser hoejst 300 filer i en sammenligning: flere = ukendt.
     if (!files || files.length >= 300) return null;
-    return files
-      .flatMap((f) => [f?.filename, f?.previous_filename])
-      .filter((p) => p && own.has(p) && isPlayerFacing(p))
-      .filter((p, i, a) => a.indexOf(p) === i);
+    const map = new Map();
+    for (const f of files) {
+      if (!isPlayerFacing(f?.filename) && !isPlayerFacing(f?.previous_filename)) continue;
+      map.set(f.filename, { status: f.status, prev: f.previous_filename ?? null, patch: normPatch(f) });
+    }
+    return map;
+  };
+  return (from, to) => {
+    if (filesUnknown(prFiles)) return null;
+    let a;
+    let b;
+    try {
+      a = ownDiff(from);
+      b = ownDiff(to);
+    } catch {
+      return null;
+    }
+    if (!a || !b) return null;
+    const changed = [];
+    for (const p of new Set([...a.keys(), ...b.keys()])) {
+      const x = a.get(p);
+      const y = b.get(p);
+      // Uden patch (binaer/for stor) kan lighed ikke bevises: aendret.
+      const same = x && y && x.status === y.status && x.prev === y.prev && x.patch !== null && x.patch === y.patch;
+      if (!same) changed.push(p);
+    }
+    return changed.sort();
   };
 }
 

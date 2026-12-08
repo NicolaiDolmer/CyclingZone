@@ -1136,7 +1136,8 @@ function Wait-PrGreen([int]$number, [int]$Minutes, [scriptblock]$Now = { Get-Dat
   $deadline = (& $Now).AddMinutes($Minutes)
   $last = Get-PrPlanEntry $number
   $updatedFrom = $null
-  while ($last.checksExit -ne 0 -and (& $Now) -lt $deadline) {
+  # #9289 pkt. 11: et manglende/ugyldigt ejer-go kommer kun med ejerens nye "merge" - vent ikke.
+  while ($last.checksExit -ne 0 -and -not $last.ownerGoBlocked -and (& $Now) -lt $deadline) {
     if (-not $NoUpdateBehind -and -not $script:branchUpdateAttempted -and $script:frontPr -eq $number -and
         -not $script:updated.ContainsKey("$number") -and $last.mergeState -eq 'BEHIND' -and
         $last.headSha -match '^[0-9a-f]{40}$' -and (Test-BranchUpdateSlotOpen -Now $Now) -and
@@ -1433,6 +1434,12 @@ for ($idx = 0; $idx -lt $plan.Count; $idx++) {
   # nyt commit imens, beskriver $fresh ikke laengere det hoved der merges (og
   # merget sker med --admin). Genlaes checks og hoved lige foer merget.
   $recheck = Get-PrPlanEntry $n
+  # #9289 pkt. 11: blev ejer-go ugyldigt under ventetiden (samme hoved), springes kun denne PR over.
+  if ($recheck.ownerGoBlocked -and $recheck.headSha -eq $fresh.headSha) {
+    Write-Host "SKIP: PR #$n merges ikke: $($recheck.checksSummary). Vis ejeren foer/efter af netop dette hoved." -ForegroundColor Yellow
+    $script:skipped += $n
+    continue
+  }
   if ($recheck.checksExit -ne 0 -or -not $recheck.headSha -or $recheck.headSha -ne $fresh.headSha) {
     Write-Host "STOP: PR #$n har aendret sig under ventetiden (hoved $($fresh.headSha) -> $($recheck.headSha), checks: $($recheck.checksSummary)). Koer koeen igen, naar det nye hoved er groent." -ForegroundColor Red
     Exit-Queue 1

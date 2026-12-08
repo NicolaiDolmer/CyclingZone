@@ -181,3 +181,13 @@ test('#9289 pkt. 11: koeen springer en ejer-go-blokeret PR over uden at vente', 
   const wait = source.indexOf('try { $fresh = Wait-PrGreen $n $WaitPendingMinutes }');
   assert.ok(skip > 0 && wait > skip, 'SKIP sker foer ventetiden paa groenne checks');
 });
+
+test('#9289 pkt. 11 (review): Wait-PrGreen venter ikke paa ejer-go, og recheck lige foer merge springer kun PR\'en over', () => {
+  const source = readFileSync(queuePath, 'utf8').replace(/\r\n/g, '\n');
+  assert.match(source, /while \(\$last\.checksExit -ne 0 -and -not \$last\.ownerGoBlocked -and/);
+  const recheck = source.indexOf('  $recheck = Get-PrPlanEntry $n');
+  const skip = source.indexOf('  if ($recheck.ownerGoBlocked -and $recheck.headSha -eq $fresh.headSha) {', recheck);
+  const stop = source.indexOf('  if ($recheck.checksExit -ne 0 -or', recheck);
+  assert.ok(recheck > 0 && skip > recheck && stop > skip, 'ejer-go-SKIP kommer foer STOP-grenen');
+  assert.match(source.slice(skip, stop), /\$script:skipped \+= \$n\n    continue/);
+});

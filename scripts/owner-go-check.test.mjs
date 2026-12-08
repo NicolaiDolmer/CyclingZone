@@ -81,19 +81,38 @@ test('stale-kommentar: dansk, filer, idempotens pr. markoer og hoved', () => {
   assert.equal(alreadyWarned([{ body }], A, C), false);
 });
 
-const ghCompare = (files) => (args) => {
-  if (String(args[1]).includes('/compare/')) return JSON.stringify({ files: files.map((filename) => ({ filename })) });
-  throw new Error(`uventet gh: ${args.join(' ')}`);
+// Fake compare: diffs[sha] = PR'ens egen diff mod main ved det hoved ({filename: patch}).
+const ghDiffs = (diffs) => (args) => {
+  const m = /compare\/main\.\.\.([0-9a-f]+)$/.exec(String(args[1]));
+  if (!m || !(m[1] in diffs)) throw new Error(`uventet gh: ${args.join(' ')}`);
+  const d = diffs[m[1]];
+  return JSON.stringify({ files: Object.entries(d).map(([filename, patch]) => ({ filename, status: 'modified', patch })) });
 };
+const prFiles = [{ path: 'frontend/src/a.tsx' }, { path: 'scripts/b.mjs' }];
 
-test('makePlayerFacingChanged: kun PR\'ens egne spillervendte filer; fejl og afkortning = null', () => {
-  const prFiles = [{ path: 'frontend/src/a.tsx' }, { path: 'scripts/b.mjs' }];
-  const f = makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: ghCompare(['frontend/src/a.tsx', 'scripts/b.mjs', 'frontend/src/fra-main.tsx']) });
-  assert.deepEqual(f(A, B), ['frontend/src/a.tsx']);
+test('FOER/EFTER review-P1: update-branch fra main (andre hunk-linjenumre) bevarer go', () => {
+  const atA = { 'frontend/src/a.tsx': '@@ -1,2 +1,2 @@\n-x\n+y', 'frontend/src/pages/PatchNotesPage.jsx': '@@ -5 +5 @@\n+note A' };
+  // Efter update-branch: main har aendret PatchNotesPage og a.tsx andre steder; PR'ens egne aendringer er de samme.
+  const atB = { 'frontend/src/a.tsx': '@@ -10,2 +10,2 @@\n-x\n+y', 'frontend/src/pages/PatchNotesPage.jsx': '@@ -9 +9 @@\n+note A', 'scripts/b.mjs': '@@\n+z' };
+  const f = makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: ghDiffs({ [A]: atA, [B]: atB }) });
+  assert.deepEqual(f(A, B), []);
+});
+
+test('PR\'ens egen spillervendte aendring mellem to hoveder taeller; tilfoejet fil ogsaa', () => {
+  const atA = { 'frontend/src/a.tsx': '@@\n+y' };
+  const atB = { 'frontend/src/a.tsx': '@@\n+y2', 'frontend/public/locales/da/x.json': '@@\n+"k": "v"' };
+  const f = makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: ghDiffs({ [A]: atA, [B]: atB }) });
+  assert.deepEqual(f(A, B), ['frontend/public/locales/da/x.json', 'frontend/src/a.tsx']);
+});
+
+test('ukendt = null: gh-fejl, 300 filer, filliste >= 100, patch mangler = aendret', () => {
   assert.equal(makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: () => { throw new Error('404'); } })(A, B), null);
-  assert.equal(makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: ghCompare(Array.from({ length: 300 }, (_, i) => `f${i}`)) })(A, B), null);
+  const big = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`f${i}`, '+']));
+  assert.equal(makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: ghDiffs({ [A]: big, [B]: {} }) })(A, B), null);
   const many = Array.from({ length: 100 }, (_, i) => ({ path: `f${i}` }));
-  assert.equal(makePlayerFacingChanged({ repo: 'o/r', prFiles: many, gh: ghCompare([]) })(A, B), null);
+  assert.equal(makePlayerFacingChanged({ repo: 'o/r', prFiles: many, gh: ghDiffs({ [A]: {}, [B]: {} }) })(A, B), null);
+  const noPatch = (args) => JSON.stringify({ files: [{ filename: 'frontend/src/a.png', status: 'modified' }] });
+  assert.deepEqual(makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: noPatch })(A, B), ['frontend/src/a.png']);
 });
 
 test('checkPr: kun spillervendte ejer-go-PR\'er kraever markoer; hovedet skal vaere det pinnede', () => {
@@ -103,10 +122,10 @@ test('checkPr: kun spillervendte ejer-go-PR\'er kraever markoer; hovedet skal va
   assert.equal(checkPr({ pr: ui, repo: 'NicolaiDolmer/r', classification: { category: 'd' } }).code, 'not-owner-go');
   const ops = { ...ui, files: [{ path: 'scripts/x.mjs' }] };
   assert.equal(checkPr({ pr: ops, repo: 'NicolaiDolmer/r', classification: owner }).code, 'not-player-facing');
-  const stale = checkPr({ pr: ui, repo: 'NicolaiDolmer/r', head: B, classification: owner, gh: ghCompare(['frontend/src/a.tsx']) });
+  const stale = checkPr({ pr: ui, repo: 'NicolaiDolmer/r', head: B, classification: owner, gh: ghDiffs({ [A]: { 'frontend/src/a.tsx': '+1' }, [B]: { 'frontend/src/a.tsx': '+2' } }) });
   assert.equal(stale.code, 'stale');
   const unknownFiles = { ...ui, files: [] };
-  assert.equal(checkPr({ pr: unknownFiles, repo: 'NicolaiDolmer/r', classification: owner, gh: ghCompare([]) }).code, 'unknown');
+  assert.equal(checkPr({ pr: unknownFiles, repo: 'NicolaiDolmer/r', classification: owner, gh: ghDiffs({}) }).code, 'unknown');
 });
 
 test('parseArgs', () => {
