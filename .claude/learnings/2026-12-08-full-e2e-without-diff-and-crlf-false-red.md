@@ -13,7 +13,7 @@ og Windows-checkoutet (core.autocrlf=true) gav filen CRLF.
    Femte bid af samme fejlklasse.
 
 **Permanent rettelse (PR'en med denne fil):**
-- `frontend/playwright.noDiffGate.js`: `playwright.config.js` stopper en fuld lokal suite, naar intet under
+- `frontend/playwright.noDiffGate.ts`: `playwright.config.js` stopper en fuld lokal suite, naar intet under
   `frontend/` afviger fra origin/main. CI, maalrettede specs og `E2E_ALLOW_NO_DIFF=1` gaar igennem; git-fejl er
   fail-open. Test: `playwright.noDiffGate.test.js`.
 - `.gitattributes`: `*.ts/*.tsx/*.js/*.jsx/*.mjs/*.cjs/*.json/*.sql/*.css text eol=lf`. Indekset havde 0 CRLF-filer

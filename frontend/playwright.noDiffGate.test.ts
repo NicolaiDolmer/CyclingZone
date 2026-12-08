@@ -1,10 +1,10 @@
-// #9289: spaerren mod fuld lokal e2e uden frontend-aendring. Se playwright.noDiffGate.js.
+// #9289: spaerren mod fuld lokal e2e uden frontend-aendring. Se playwright.noDiffGate.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decide, hasSpecFilter, ALLOW_ENV } from "./playwright.noDiffGate.js";
+import { decide, hasSpecFilter, ALLOW_ENV } from "./playwright.noDiffGate.ts";
 
 const full = ["node", "playwright", "test"];
-const local = {};
+const local: Record<string, string | undefined> = {};
 
 test("fuld suite lokalt uden frontend-diff spaerres (8/12-tilfaeldet: kun backend/docs eller ingen diff)", () => {
   assert.equal(decide({ env: local, argv: full, changedFiles: [] }).block, true);

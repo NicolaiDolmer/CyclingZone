@@ -18,7 +18,7 @@ import { execFileSync } from "node:child_process";
 export const ALLOW_ENV = "E2E_ALLOW_NO_DIFF";
 
 /** Positionelle argumenter efter "test" er spec-filtre (fil eller regex). */
-export function hasSpecFilter(argv) {
+export function hasSpecFilter(argv: readonly string[]): boolean {
   const i = argv.findIndex((a) => a === "test");
   if (i < 0) return false;
   const rest = argv.slice(i + 1);
@@ -38,7 +38,10 @@ export function hasSpecFilter(argv) {
 }
 
 /** Afgoer om koerslen skal spaerres. Ren funktion, saa den kan testes uden git. */
-export function decide({ env, argv, changedFiles }) {
+type Env = Record<string, string | undefined>;
+export type GateDecision = { block: boolean; reason: "ci" | "override" | "targeted" | "git-unknown" | "frontend-diff" | "no-frontend-diff" };
+
+export function decide({ env, argv, changedFiles }: { env: Env; argv: readonly string[]; changedFiles: readonly string[] | null }): GateDecision {
   if (env.CI) return { block: false, reason: "ci" };
   if (env[ALLOW_ENV] === "1") return { block: false, reason: "override" };
   if (hasSpecFilter(argv)) return { block: false, reason: "targeted" };
@@ -49,7 +52,7 @@ export function decide({ env, argv, changedFiles }) {
   return { block: true, reason: "no-frontend-diff" };
 }
 
-function gitLines(cwd, args) {
+function gitLines(cwd: string, args: string[]): string[] {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 })
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -57,7 +60,7 @@ function gitLines(cwd, args) {
 }
 
 /** Filer der afviger fra origin/main i dette checkout, relativt til repo-roden. null = ukendt. */
-export function changedFilesVsMain(cwd) {
+export function changedFilesVsMain(cwd: string): string[] | null {
   try {
     const root = gitLines(cwd, ["rev-parse", "--show-toplevel"])[0];
     const base = gitLines(root, ["merge-base", "HEAD", "origin/main"])[0];
@@ -70,7 +73,7 @@ export function changedFilesVsMain(cwd) {
   }
 }
 
-export function assertE2eNeeded({ cwd, env = process.env, argv = process.argv } = {}) {
+export function assertE2eNeeded({ cwd, env = process.env, argv = process.argv }: { cwd: string; env?: Env; argv?: readonly string[] }): void {
   // git kaldes kun, naar svaret kan aendre noget (lokal, fuld suite, ingen override).
   const skipGit = Boolean(env.CI) || env[ALLOW_ENV] === "1" || hasSpecFilter(argv);
   const { block } = decide({ env, argv, changedFiles: skipGit ? [] : changedFilesVsMain(cwd) });
