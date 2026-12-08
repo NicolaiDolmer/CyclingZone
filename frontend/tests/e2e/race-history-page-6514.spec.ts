@@ -154,6 +154,20 @@ test.describe("løbssiden #6514", () => {
     await expect(page.getByRole("heading", { name: "Vindere pr. sæson" })).toBeVisible();
     await expect(page.getByTestId("race-history-winners")).toBeVisible();
     await expect(page.getByTestId("race-history-winners").getByRole("row")).toHaveCount(8);
+
+    // Mest succesfulde: tabellen kan scrolles vandret, og navnekolonnen bliver stående.
+    const scroller = page.getByTestId("race-history-best").locator("[data-scroll-x]");
+    const widths = await scroller.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    expect(widths.scroll).toBeGreaterThan(widths.client);
+    // Fade i højre kant viser flere kolonner, indtil man har scrollet til enden.
+    const fade = page.getByTestId("race-history-best").locator("[data-scroll-fade]");
+    await expect(fade).toBeVisible();
+    const nameCell = page.getByTestId("race-history-best").locator("tbody tr").first().locator("td").first();
+    const before = await nameCell.boundingBox();
+    await scroller.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+    const after = await nameCell.boundingBox();
+    expect(Math.round(after!.x)).toBe(Math.round(before!.x));
+    await expect(fade).toHaveCount(0);
   });
 
   test("billeder: løbssiden desktop + mobil", async ({ page }) => {
@@ -164,6 +178,10 @@ test.describe("løbssiden #6514", () => {
     await page.screenshot({ path: evidenceShotPath("pr-screens/6514-race-page/desktop-after.png"), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByTestId("race-history-winners")).toBeVisible();
-    await page.screenshot({ path: evidenceShotPath("pr-screens/6514-race-page/mobile-after.png"), fullPage: true });
+    // Bundnavigationen er fixed: med fullPage lander den midt i billedet.
+    // Viewporten sættes til sidens højde, så den står nederst under indholdet.
+    const fullHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: 390, height: fullHeight });
+    await page.screenshot({ path: evidenceShotPath("pr-screens/6514-race-page/mobile-after.png") });
   });
 });

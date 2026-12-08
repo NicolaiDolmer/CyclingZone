@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
 import { Link, useParams, useSearchParams } from "react-router";
@@ -50,6 +50,40 @@ function RiderName({ f, hoverKey, onHover, className = "" }) {
         <span className="truncate">{f.name}</span>
       )}
     </span>
+  );
+}
+
+/**
+ * Vandret scroll til brede tabeller på mobil. Scrollbaren er tynd og altid
+ * synlig, og en fade i højre kant viser, at der er flere kolonner, indtil
+ * man har scrollet til enden. Navnekolonnen er sticky i selve tabellen.
+ */
+function ScrollX({ children }) {
+  const ref = useRef(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const update = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(update) : null;
+    ro?.observe(el);
+    return () => { el.removeEventListener("scroll", update); ro?.disconnect(); };
+  }, []);
+  return (
+    <div className="relative">
+      <div
+        ref={ref}
+        data-scroll-x
+        className="overflow-x-auto pb-1.5 [scrollbar-color:var(--border-strong)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-cz-border-strong"
+      >
+        {children}
+      </div>
+      {more && (
+        <div aria-hidden="true" data-scroll-fade className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-cz-card to-transparent" />
+      )}
+    </div>
   );
 }
 
@@ -239,7 +273,7 @@ export default function RaceHistoryPage() {
                 <table className="border-collapse text-[13px]" aria-label={t("history.palmares")}>
                   <thead>
                     <tr>
-                      <th className="sticky left-0 z-sticky bg-cz-card" />
+                      <th className="sticky left-0 z-table-col bg-cz-card" />
                       {rows.map((r) => (
                         <th key={r.raceId} scope="col" className="whitespace-nowrap border-b border-cz-border px-3 py-2 text-left text-2xs font-medium uppercase tracking-[.04em] text-cz-3">
                           {finalLink(r.raceId, t("history.season", { number: r.season }))}
@@ -250,7 +284,7 @@ export default function RaceHistoryPage() {
                   <tbody>
                     {[0, 1, 2].map((i) => (
                       <tr key={`p${i}`}>
-                        <th scope="row" className="sticky left-0 z-sticky whitespace-nowrap border-b border-cz-border bg-cz-card py-2 pe-3 text-left text-[12.5px] font-medium text-cz-2">
+                        <th scope="row" className="sticky left-0 z-table-col whitespace-nowrap border-b border-cz-border bg-cz-card py-2 pe-3 text-left text-[12.5px] font-medium text-cz-2">
                           {i === 0 && <JerseyDot color={JERSEY_COLOR.gc} className="me-1.5 align-[-1px]" />}
                           {podiumLabel(i + 1)}
                         </th>
@@ -263,7 +297,7 @@ export default function RaceHistoryPage() {
                     ))}
                     {jerseys.map((type) => (
                       <tr key={type}>
-                        <th scope="row" className="sticky left-0 z-sticky whitespace-nowrap border-b border-cz-border bg-cz-card py-2 pe-3 text-left text-[12.5px] font-medium text-cz-2">
+                        <th scope="row" className="sticky left-0 z-table-col whitespace-nowrap border-b border-cz-border bg-cz-card py-2 pe-3 text-left text-[12.5px] font-medium text-cz-2">
                           <JerseyDot color={JERSEY_COLOR[type]} className="me-1.5 align-[-1px]" />
                           {jerseyLabel(type)}
                         </th>
@@ -282,11 +316,11 @@ export default function RaceHistoryPage() {
 
             {/* Vindere pr. sæson (A). Altid på mobil; på desktop via "Vindere pr. sæson". */}
             <div className={view === "palmares" ? "md:hidden" : ""} data-testid="race-history-winners">
-              <div className="overflow-x-auto">
+              <ScrollX>
                 <table className="w-full border-collapse text-[13px]" aria-label={t("history.winnersBySeason")}>
                   <thead>
                     <tr className="text-left text-2xs uppercase tracking-[.04em] text-cz-3">
-                      <th scope="col" aria-sort="descending" className="whitespace-nowrap border-b border-cz-border py-2 pe-3 font-medium">{t("history.col.season")}</th>
+                      <th scope="col" aria-sort="descending" className="sticky left-0 z-table-col whitespace-nowrap border-b border-cz-border bg-cz-card py-2 pe-3 font-medium">{t("history.col.season")}</th>
                       <th scope="col" className="border-b border-cz-border px-3 py-2 font-medium">{podiumLabel(1)}</th>
                       <th scope="col" className="hidden border-b border-cz-border px-3 py-2 font-medium md:table-cell">{t("history.col.team")}</th>
                       <th scope="col" className="border-b border-cz-border px-3 py-2 font-medium">{podiumLabel(2)}</th>
@@ -300,8 +334,8 @@ export default function RaceHistoryPage() {
                   </thead>
                   <tbody>
                     {rows.map((r) => (
-                      <tr key={r.raceId} className="hover:bg-cz-subtle">
-                        <td className="whitespace-nowrap border-b border-cz-border py-2 pe-3 font-medium tabular-nums text-cz-1">
+                      <tr key={r.raceId} className="group hover:bg-cz-subtle">
+                        <td className="sticky left-0 z-table-col whitespace-nowrap border-b border-cz-border bg-cz-card py-2 pe-3 font-medium tabular-nums text-cz-1 group-hover:bg-cz-subtle">
                           {finalLink(r.raceId, t("history.season", { number: r.season }))}
                         </td>
                         <td className="border-b border-cz-border px-3 py-2 font-medium">
@@ -323,7 +357,7 @@ export default function RaceHistoryPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollX>
             </div>
           </Section>
 
@@ -334,11 +368,11 @@ export default function RaceHistoryPage() {
             {riders.length === 0 ? (
               <p className="py-4 text-center text-sm text-cz-3">{t("history.noResultsYet")}</p>
             ) : (
-              <div className="overflow-x-auto">
+              <ScrollX>
                 <table className="w-full border-collapse text-[13px]" aria-label={t("history.bestRiders")}>
                   <thead>
                     <tr className="text-2xs uppercase tracking-[.04em] text-cz-3">
-                      <th scope="col" className="border-b border-cz-border py-2 pe-3 text-left font-medium">{t("history.col.rider")}</th>
+                      <th scope="col" className="sticky left-0 z-table-col border-b border-cz-border bg-cz-card py-2 pe-3 text-left font-medium">{t("history.col.rider")}</th>
                       <th scope="col" aria-sort="descending" className="border-b border-cz-border px-3 py-2 text-right font-medium">{t("history.col.wins")}</th>
                       <th scope="col" className="border-b border-cz-border px-3 py-2 text-right font-medium">{t("history.col.podiums")}</th>
                       {isStageRace && <th scope="col" className="border-b border-cz-border px-3 py-2 text-right font-medium">{t("history.col.stageWins")}</th>}
@@ -351,8 +385,8 @@ export default function RaceHistoryPage() {
                     {riders.slice(0, 10).map((r) => {
                       const f = { riderId: riderIdFromKey(r.key), name: r.name, nat: r.nat };
                       return (
-                        <tr key={r.key} className="hover:bg-cz-subtle">
-                          <td className="max-w-[220px] border-b border-cz-border py-2 pe-3 font-medium text-cz-1">
+                        <tr key={r.key} className="group hover:bg-cz-subtle">
+                          <td className="sticky left-0 z-table-col max-w-[160px] border-b border-cz-border bg-cz-card py-2 pe-3 font-medium text-cz-1 group-hover:bg-cz-subtle sm:max-w-[220px]">
                             <RiderName f={f} hoverKey={hoverKey} onHover={setHoverKey} />
                           </td>
                           <td className="border-b border-cz-border px-3 py-2 text-right font-data">{formatNumber(r.wins)}</td>
@@ -366,7 +400,7 @@ export default function RaceHistoryPage() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </ScrollX>
             )}
           </Section>
 
@@ -376,18 +410,16 @@ export default function RaceHistoryPage() {
               <SectionHeader title={t("history.accumulatedTitle")} className="mb-1" />
               <p className="mb-5 text-[13px] text-cz-2">{t("history.accumulatedSub")}</p>
               <div className="space-y-3">
-                {pointRiders.map((r, i) => {
+                {pointRiders.map((r) => {
                   const pct = (r.points / maxPoints) * 100;
-                  const lastName = (r.name ?? "").split(" ").slice(-1)[0];
-                  const barColor = i === 0 ? "rgb(var(--accent))" : i === 1 ? "rgb(var(--accent) / 0.6)" : i === 2 ? "rgb(var(--accent) / 0.4)" : "rgb(var(--accent) / 0.25)";
                   return (
                     <div key={r.key} className="flex items-center gap-3">
-                      <div className="w-28 shrink-0 truncate text-right text-xs text-cz-2">
+                      <div className="w-32 shrink-0 truncate text-right text-xs text-cz-2 sm:w-44" title={r.name}>
                         {r.nat && <Flag code={r.nat} className="me-0.5" />}
-                        {lastName}
+                        {r.name}
                       </div>
                       <div className="h-5 flex-1 overflow-hidden rounded-full bg-cz-subtle">
-                        <div className="h-full rounded-full" style={{ width: `${Math.max(pct, 1)}%`, backgroundColor: barColor }} />
+                        <div className="h-full rounded-full" style={{ width: `${Math.max(pct, 1)}%`, backgroundColor: "rgb(var(--div-3) / 0.55)" }} />
                       </div>
                       <div className="w-16 shrink-0 text-right font-mono text-xs text-cz-2">{formatNumber(r.points)}</div>
                     </div>
