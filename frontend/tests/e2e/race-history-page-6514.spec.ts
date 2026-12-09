@@ -12,6 +12,7 @@
 // frontend/test-results/evidence/ (fixtures.evidenceShotPath).
 import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
+import { readFileSync } from "node:fs";
 import { installNetworkMocks, login, stabilizePage, json, evidenceShotPath } from "./fixtures.js";
 
 const RACE = "Giro della Penisola";
@@ -183,5 +184,34 @@ test.describe("løbssiden #6514", () => {
     const fullHeight = await page.evaluate(() => document.documentElement.scrollHeight);
     await page.setViewportSize({ width: 390, height: fullHeight });
     await page.screenshot({ path: evidenceShotPath("pr-screens/6514-race-page/mobile-after.png") });
+  });
+
+  // Review 9/12: før/efter på rigtige data. Svaret er hentet read-only fra prod
+  // (RPC-kroppen, Giro della Penisola, Division 1) og ligger kun lokalt, aldrig i
+  // repoet. Uden RACE_6514_REAL springes testen over.
+  const realPath = process.env.RACE_6514_REAL;
+  const realSetup = async (page: Page, lang: "en" | "da") => {
+    await setup(page);
+    const payload = JSON.parse(readFileSync(realPath as string, "utf8"));
+    await page.route("**/rest/v1/rpc/race_history_summary", (route: Route) => json(route, payload));
+    await page.addInitScript((l) => window.localStorage.setItem("cz_lang", l), lang);
+  };
+
+  test("billeder med prod-data: desktop 1440 på engelsk", async ({ page }) => {
+    test.skip(!realPath, "RACE_6514_REAL er ikke sat");
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await realSetup(page, "en");
+    await gotoRace(page);
+    await page.screenshot({ path: evidenceShotPath("pr-screens/6514-race-page/real-desktop-en.png"), fullPage: true });
+  });
+
+  test("billeder med prod-data: mobil 390 på dansk", async ({ page }) => {
+    test.skip(!realPath, "RACE_6514_REAL er ikke sat");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await realSetup(page, "da");
+    await gotoRace(page);
+    const fullHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: 390, height: fullHeight });
+    await page.screenshot({ path: evidenceShotPath("pr-screens/6514-race-page/real-mobile-da.png") });
   });
 });

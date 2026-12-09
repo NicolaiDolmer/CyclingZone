@@ -272,7 +272,7 @@ export default function RaceHistoryPage() {
             {/* Palmarès-matrix: sæson = tidsakse, nyeste først. Kun desktop. */}
             {view === "palmares" && (
               <div className="hidden overflow-x-auto md:block" data-testid="race-history-matrix">
-                <table className="border-collapse text-[13px]" aria-label={t("history.palmares")}>
+                <table data-sort-exempt="Palmares-matrix; tidsakse" className="border-collapse text-[13px]" aria-label={t("history.palmares")}>
                   <thead>
                     <tr>
                       <th className="sticky left-0 z-table-col bg-cz-card" />
@@ -319,7 +319,7 @@ export default function RaceHistoryPage() {
             {/* Vindere pr. sæson (A). Altid på mobil; på desktop via "Vindere pr. sæson". */}
             <div className={view === "palmares" ? "md:hidden" : ""} data-testid="race-history-winners">
               <ScrollX hint={t("history.scrollHint")}>
-                <table className="w-full border-collapse text-[13px]" aria-label={t("history.winnersBySeason")}>
+                <table data-sort-exempt="Udgave-tabel; kronologisk" className="w-full border-collapse text-[13px]" aria-label={t("history.winnersBySeason")}>
                   <thead>
                     <tr className="text-left text-2xs uppercase tracking-[.04em] text-cz-3">
                       <th scope="col" aria-sort="descending" className="sticky left-0 z-table-col whitespace-nowrap border-b border-cz-border bg-cz-card py-2 pe-3 font-medium">{t("history.col.season")}</th>
@@ -371,7 +371,7 @@ export default function RaceHistoryPage() {
               <p className="py-4 text-center text-sm text-cz-3">{t("history.noResultsYet")}</p>
             ) : (
               <ScrollX hint={t("history.scrollHint")}>
-                <table className="w-full border-collapse text-[13px]" aria-label={t("history.bestRiders")}>
+                <table data-sort-exempt="Top-25-rangliste; server-ordnet (kolonnesort giver forkert top-udsnit)" className="w-full border-collapse text-[13px]" aria-label={t("history.bestRiders")}>
                   <thead>
                     <tr className="text-2xs uppercase tracking-[.04em] text-cz-3">
                       <th scope="col" className="sticky left-0 z-table-col border-b border-cz-border bg-cz-card py-2 pe-3 text-left font-medium">{t("history.col.rider")}</th>

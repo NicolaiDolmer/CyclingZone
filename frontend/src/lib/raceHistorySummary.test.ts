@@ -6,7 +6,7 @@ import {
 } from "./raceHistorySummary.ts";
 
 const fin = (season: number, type: SummaryFinal["type"], rank: number, name: string, nat: string | null, riderId: string | null = `id-${name}`): SummaryFinal =>
-  ({ season, raceId: `r${season}`, type, rank, riderId, name, nat, teamId: null, team: "Hold" });
+  ({ raceId: `r${season}`, type, rank, riderId, name, nat, teamId: null, team: "Hold" });
 
 const SUMMARY: RaceHistorySummary = {
   editions: [{ season: 1, raceId: "r1" }, { season: 3, raceId: "r3" }, { season: 2, raceId: "r2" }],
@@ -64,4 +64,24 @@ test("#6514 raceRecords: rekorder fra de endelige stillinger", () => {
 test("#6514 raceRecords: ingen udgaver = ingen rekorder (aldrig et opdigtet tal)", () => {
   const r = raceRecords(normalizeSummary({}));
   assert.deepEqual(r, { mostWins: null, mostStageWins: null, overallAndYouth: null, strongestNation: null });
+});
+
+test('kompakt RPC-svar: manglende felter bliver null, to udgaver i samme sæson er to rækker (review 9/12)', () => {
+  const s = normalizeSummary({
+    editions: [{ season: 4, raceId: 'd1' }, { season: 4, raceId: 'd2' }],
+    finals: [
+      { raceId: 'd1', type: 'gc', rank: 1, riderId: 'a', name: 'Ana', teamId: 't', team: 'Team' },
+      { raceId: 'd2', type: 'gc', rank: 1, name: 'Old Rider' },
+      { raceId: 'd2', type: 'points', rank: 1, riderId: 'b', name: 'Bo', nat: 'DK' },
+    ],
+  });
+  const f = s.finals[1];
+  assert.equal(f.riderId, null);
+  assert.equal(f.nat, null);
+  assert.equal(f.teamId, null);
+  assert.equal(f.team, null);
+  const rows = editionRows(s);
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows.map((r) => r.podium[0]?.name).sort(), ['Ana', 'Old Rider']);
+  assert.equal(rows.find((r) => r.raceId === 'd2')?.jerseys.points?.name, 'Bo');
 });

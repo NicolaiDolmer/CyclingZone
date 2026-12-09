@@ -1,6 +1,6 @@
 // #6514 trin 2: ren model for løbssiden. Data kommer fra RPC'en
 // race_history_summary (database/2026-12-08-6514-race-history-summary.sql):
-// én request, ~10 KB, i stedet for alle race_results for løbet.
+// én request (målt 9/12: højst 45 KB, p95 136 ms) i stedet for alle race_results.
 //
 // Kanoniske tal: kun kørte udgaver; podie og trøjer er den endelige stilling;
 // etapetal tæller kun etaper i etapeløb.
@@ -9,8 +9,8 @@ export type FinalType = "gc" | "points" | "mountain" | "young";
 export const JERSEY_TYPES = ["points", "mountain", "young"] as const;
 export type JerseyType = (typeof JERSEY_TYPES)[number];
 
+/** Sæsonen følger af raceId via editions. Hold sendes kun for vinderen (gc 1). */
 export interface SummaryFinal {
-  season: number;
   raceId: string;
   type: FinalType;
   rank: number;
@@ -21,7 +21,7 @@ export interface SummaryFinal {
   team: string | null;
 }
 
-export interface SummaryRiderSeason { season: number; gc: number | null; stageWins: number }
+export interface SummaryRiderSeason { season: number; raceId?: string; gc: number | null; stageWins: number }
 
 export interface SummaryRider {
   key: string;
@@ -61,7 +61,10 @@ export function normalizeSummary(raw: unknown): RaceHistorySummary {
   const r = raw as Partial<RaceHistorySummary>;
   return {
     editions: Array.isArray(r.editions) ? r.editions : [],
-    finals: Array.isArray(r.finals) ? r.finals : [],
+    // RPC'en udelader tomme felter; her bliver de null igen.
+    finals: Array.isArray(r.finals)
+      ? r.finals.map((f) => ({ ...f, riderId: f.riderId ?? null, name: f.name ?? null, nat: f.nat ?? null, teamId: f.teamId ?? null, team: f.team ?? null }))
+      : [],
     riders: Array.isArray(r.riders) ? r.riders.map((x) => ({ ...x, seasons: Array.isArray(x.seasons) ? x.seasons : [] })) : [],
     stageWinRecord: Array.isArray(r.stageWinRecord) ? r.stageWinRecord : [],
   };
