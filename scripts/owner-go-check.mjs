@@ -94,9 +94,14 @@ export function makePlayerFacingChanged({ repo, prFiles, base = 'main', gh = def
       const y = b.get(p);
       // Uden patch (binaer/for stor) kan lighed ikke bevises: aendret.
       const same = x && y && x.status === y.status && x.prev === y.prev && x.patch !== null && x.patch === y.patch;
-      if (!same) changed.push(p);
+      if (!same) {
+        changed.push(p);
+        // Omdoebning: ogsaa det gamle navn med, saa backend/lib/x.js -> backend/test/x.js
+        // ikke ser ud som "kun tests" (allowlisten skal holde for begge navne).
+        for (const prev of [x?.prev, y?.prev]) if (prev && prev !== p) changed.push(prev);
+      }
     }
-    return changed.sort();
+    return [...new Set(changed)].sort();
   };
 }
 

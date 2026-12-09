@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { alreadyWarned, evaluateOwnerGo, hasBeforeAfterEvidence, isCarryable, isPlayerFacing, isUiOnly, ownerMarkers, reviewMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
 import { checkPr, main, makePlayerFacingChanged, parseArgs } from './owner-go-check.mjs';
 import { hasOwnerMergeApproval, ownerGoApproved } from './merge-autotrain.mjs';
+import { isTestFile } from './merge-queue-classify.mjs';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -15,7 +16,9 @@ test('isPlayerFacing = klassifikatorens UI, spillertekst og spillertal, minus te
     'frontend/src/pages/PatchNotesPage.jsx', 'frontend/index.html', 'frontend/public/logo.svg', 'backend/lib/economy.js', 'backend/lib/salaryCalc.js']) assert.ok(isPlayerFacing(p), p);
   // FOER: testfiler i frontend/src ugyldiggjorde go'et ved en fejl.
   for (const p of ['backend/routes/x.js', 'scripts/x.mjs', 'docs/help.md', 'frontend/e2e/x.spec.ts',
-    'frontend/src/pages/PatchNotesPage.test.js', 'frontend/src/lib/x.test.jsx', 'frontend/src/__tests__/a.js']) assert.ok(!isPlayerFacing(p), p);
+    'frontend/src/pages/PatchNotesPage.test.js', 'frontend/src/lib/x.test.jsx', 'frontend/src/__tests__/a.test.js']) assert.ok(!isPlayerFacing(p), p);
+  // En hel test-mappe under frontend/src er produktionskode (dirigent 9/12).
+  assert.ok(isPlayerFacing('frontend/src/__tests__/a.js'));
 });
 
 test('isUiOnly: UI uden spillertekst og spillertal', () => {
@@ -310,4 +313,31 @@ test('ren backend-aendring efter go = ugyldigt; kun tests/docs/CI = baaret med',
   assert.equal(go(['backend/lib/auctionEngine.js']), 'stale');
   assert.equal(go(['scripts/x.mjs']), 'stale');
   assert.equal(go(['backend/tests/x.test.js', 'docs/a.md', '.github/workflows/ci.yml']), 'carried');
+});
+
+// Dirigent-review 9/12, runde 5.
+test('FOER/EFTER omdoebning: backend/lib/auction.js -> backend/test/auction.js baeres ikke over', () => {
+  const gh = (args) => {
+    const sha = /compare\/main\.\.\.([0-9a-f]+)$/.exec(String(args[1]))[1];
+    const files = sha === A
+      ? [{ filename: 'frontend/src/a.css', status: 'modified', patch: '+.x{}' }]
+      : [{ filename: 'frontend/src/a.css', status: 'modified', patch: '+.x{}' },
+        { filename: 'backend/test/auction.js', previous_filename: 'backend/lib/auction.js', status: 'renamed', patch: '' }];
+    return JSON.stringify({ files });
+  };
+  const f = makePlayerFacingChanged({ repo: 'o/r', prFiles, gh });
+  assert.deepEqual(f(A, B), ['backend/lib/auction.js', 'backend/test/auction.js']);
+  const v = evaluateOwnerGo({ headSha: B, markers: [{ sha: A, body: '' }], playerFacingChanged: f });
+  assert.equal(v.code, 'stale');
+  assert.deepEqual(v.files, ['backend/lib/auction.js']);
+});
+
+test('isTestFile: under frontend/src og backend/lib taeller kun *.test.*/*.spec.*', () => {
+  for (const p of ['frontend/src/test/helpers.js', 'frontend/src/tests/x.jsx', 'frontend/src/e2e/run.js', 'backend/lib/test/auction.js', 'backend/lib/__tests__/x.js']) {
+    assert.equal(isTestFile(p), false, p);
+    assert.equal(isCarryable(p), false, p);
+  }
+  for (const p of ['frontend/src/test/a.test.jsx', 'backend/lib/x.spec.mjs', 'backend/test/auction.js', 'frontend/e2e/x.spec.ts', 'scripts/tests/x.mjs']) {
+    assert.equal(isTestFile(p), true, p);
+  }
 });

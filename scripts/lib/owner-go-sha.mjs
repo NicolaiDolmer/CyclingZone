@@ -123,8 +123,9 @@ export function ownerMarkers(comments, ownerLogin) {
  * @param {string} p.headSha
  * @param {{sha:string, body:string}[]} p.markers  kronologisk
  * @param {(from:string, to:string) => string[] | null} p.playerFacingChanged
- *        (navnet er historisk) ALLE PR'ens egne filer aendret fra `from` til `to`; null = ukendt.
- *        PR'ens egne spillervendte filer aendret fra `from` til `to`; null = ukendt.
+ *        Navnet er historisk: returnerer ALLE PR'ens egne filer, der er aendret fra `from`
+ *        til `to` (ved omdoebning baade det gamle og det nye navn), ufiltreret; allowlisten
+ *        (isCarryable / review-daekket UI) afgoer her, hvad go'et kan baeres over. null = ukendt.
  * @returns {{valid: boolean, code: string, reason: string, markerSha?: string, files?: string[]}}
  */
 export function evaluateOwnerGo({ headSha, markers, playerFacingChanged, reviews = [] }) {

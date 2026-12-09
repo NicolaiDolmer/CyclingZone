@@ -72,7 +72,12 @@ const FLAG_FILE_RE = /(app_config|feature[-_ ]?flag|stageFlagCatalog)/i;
 const RELEASE_OPS_RE = /^(\.github\/workflows\/(deploy-verify|auto-migrate|auto-merge|dependabot-auto-merge|railway-log-watch|supabase-log-watch|drift-monitor|db-health)\.ya?ml$|backend\/railway\.json$|(frontend\/)?vercel\.json$|backend\/instrument\.mjs$|backend\/lib\/(healthRoutes|sentry|stallWatchdog|raceFinalizeWatch|opsAlert)[^/]*$|backend\/scripts\/checkBackendReadiness\.[jt]s$|scripts\/(verify-deploy\.ps1|merge-queue[^/]*)$)/;
 const PROD_WRITE_RE =/(^|\s)(--execute|--apply)(\s|$)|\b(OWNER_GO=1|backfill|prod-skrivning|prod write)\b/i;
 
-export const isTestFile = (p) => TEST_FILE_RE.test(p);
+// Under produktionskode (frontend/src, backend/lib) taeller kun *.test.* / *.spec.* som
+// tests, ikke hele mapper som test/, tests/ eller e2e/: ellers kan produktionskode
+// flyttes ind i en "test"-mappe og glide forbi ejer-go (#9289 pkt. 11, dirigent 9/12).
+const TEST_NAME_RE = /(^|\/)[^/]+\.(test|spec)\.[cm]?[jt]sx?$/;
+const PRODUCTION_ROOT_RE = /^(frontend\/src|backend\/lib)\//;
+export const isTestFile = (p) => TEST_FILE_RE.test(p) && (!PRODUCTION_ROOT_RE.test(p) || TEST_NAME_RE.test(p));
 export const isDocsFile = (p) => DOCS_RE.test(p);
 export const isCiOrHooksFile = (p) => CI_HOOKS_RE.test(p);
 export const isEngineV4File = (p) => ENGINE_V4_RE.test(p);
