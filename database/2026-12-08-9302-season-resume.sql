@@ -1,5 +1,6 @@
 -- Refs #9302. Preserve the audit claim while letting a later worker finish.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
 
 ALTER TABLE public.season_cutover_readiness
   ADD COLUMN IF NOT EXISTS standings_completed_at timestamptz,

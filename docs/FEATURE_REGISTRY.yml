@@ -1343,11 +1343,13 @@ features:
     area: season
     title_en: Automatic season transition cron
     title_da: Automatisk sæsonskifte (cron)
-    state: retired
-    ssot: docs/SEASON_CUTOVER_RUNBOOK.md
-    epic: 1155
-    verified: 2026-10-17
-    note: Fjernet 17/10 (#6796); sæsonskiftet er manuelt.
+    state: building
+    ssot: docs/CALENDAR_RULES.md
+    epic: 9302
+    verified: 2026-12-09
+    note: "#9304 genindfører cron fra S7 bag season_cutover_enabled. Slukket ved fravær, off, beta eller læsefejl. Aktivering kræver ejer-go."
+    decision: ejer-beslutning
+    decide_by: 2026-12-27
 
   - id: season-signup
     area: season

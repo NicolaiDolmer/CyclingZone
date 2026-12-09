@@ -1,8 +1,7 @@
 BEGIN;
+SET LOCAL lock_timeout = '3s';
 
 ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS season_cutover_key text;
-CREATE UNIQUE INDEX IF NOT EXISTS notifications_season_cutover_once
-  ON public.notifications (user_id, season_cutover_key);
 
 ALTER TABLE public.season_cutover_readiness
   ADD COLUMN IF NOT EXISTS discord_started_queued_at timestamptz,

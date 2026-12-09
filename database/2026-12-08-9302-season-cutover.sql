@@ -2,6 +2,7 @@
 -- The preceding rank rollover migration supplies the idempotent rank function.
 -- data-api-access: {"table":"public.season_cutover_readiness","roles":{"anon":[],"authenticated":[],"service_role":[]},"reason":"Preparation evidence is private; season opening is exposed by a read-only RPC"}
 BEGIN;
+SET LOCAL lock_timeout = '3s';
 
 CREATE TABLE IF NOT EXISTS public.season_cutover_readiness (
   from_season_id uuid PRIMARY KEY REFERENCES public.seasons (id),
@@ -109,11 +110,6 @@ REVOKE ALL ON FUNCTION public.commit_season_cutover_reset(uuid, uuid, text, time
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.commit_season_cutover_reset(uuid, uuid, text, timestamptz, jsonb, boolean) TO service_role;
 
--- S0-S5 retain their legacy activation order. The first atomic cutover
--- covers outgoing S6 and every subsequently activated season.
-CREATE UNIQUE INDEX IF NOT EXISTS seasons_one_active_cutover
-  ON public.seasons (status) WHERE status = 'active' AND number >= 6;
-
 CREATE OR REPLACE FUNCTION public.publish_prepared_season_cutover(
   p_from_season_id uuid, p_to_season_id uuid, p_now timestamptz
 ) RETURNS text
@@ -172,8 +168,8 @@ BEGIN
       USING ERRCODE = '23514';
   END IF;
 
-  -- Use the last source selection, including rest. Existing target-season
-  -- selections take precedence. Match carryTrainingPlans' human-team filter.
+  -- Preparation only previews carry-over. Copy the latest source selection,
+  -- including rest, in this transaction. Existing target-season selections win.
   LOCK TABLE public.training_plans IN SHARE ROW EXCLUSIVE MODE;
   INSERT INTO public.training_plans (team_id, rider_id, season_id, focus, intensity)
     SELECT plan.team_id, plan.rider_id, p_to_season_id, plan.focus, plan.intensity

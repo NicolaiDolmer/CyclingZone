@@ -1667,9 +1667,9 @@ async function runSeasonTransitionSteps({
   // tidligere, bærer vi planer over for ryttere der er på vej ud, og
   // peak/udtagelses-valideringen ville køre mod en kalender der ikke findes endnu.
   //
-  // Additivt + isoleret: fasen skriver KUN nye training_plans-rækker til den nye
-  // sæson og TÆLLER resten. En fejl her må aldrig vælte sæsonskiftet — samme
-  // disciplin som contract_expiry_release/retirement_release ovenfor.
+  // Legacy copies training plans here. With atomic publication this phase only
+  // previews plan carry-over, since managers can still edit the outgoing season
+  // until the publication transaction copies their latest choices.
   const carryOverFn = deps.carryOverManagerSetup ?? defaultCarryOverManagerSetup;
   try {
     const carry = await carryOverFn({
@@ -1678,6 +1678,7 @@ async function runSeasonTransitionSteps({
       toSeasonId: plan.to_season.id,
       toSeasonNumber: plan.to_season.number,
       dryRun: false,
+      deferTrainingPlans: Boolean(publish),
     });
     log.push({ phase: "manager_setup_carry_over", ...carry });
   } catch (err) {

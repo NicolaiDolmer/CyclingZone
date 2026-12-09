@@ -1748,7 +1748,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
           poolTree, now: notificationNow, capture: deps.captureException,
         });
         poolTree = await buildPoolTree(supabaseClient, { includeSignupOverflow: true });
-      } else {
+      } else if (!(deps.atomicCutover && overflowEnabled && await hasConsolidatedSeasonOverflow(supabaseClient, seasonId))) {
         for (let division = MIN_DIVISION; division <= MAX_DIVISION; division++) {
           await deps.renewCutover?.();
           const divStandings = standings.filter(s => s.division === division);
@@ -2990,6 +2990,14 @@ export async function assertSeasonOverflowCapacity(supabase, seasonId, seasonNum
     .select("*, team:team_id(*)").eq("season_id", seasonId)
     .order("total_points", { ascending: false }).order("id", { ascending: true }), "Could not load overflow standings");
   await projectSeasonOverflow({ supabase, standings, seasonNumber, poolTree });
+}
+
+async function hasConsolidatedSeasonOverflow(supabase, seasonId) {
+  // Consolidation retires every active overflow pool in the same commit as
+  // the team moves. This evidence survives a stop before the movement receipt.
+  const pools = await fetchAllRowsOrThrow(() => supabase.from("league_divisions")
+    .select("id,retired_at").eq("overflow_season_id", seasonId).order("id"), "Could not load overflow history");
+  return pools.length > 0 && pools.every(pool => pool.retired_at != null);
 }
 
 /** @param {SeasonOverflowProjection & {seasonId: string, now: Date, capture: Function}} input */

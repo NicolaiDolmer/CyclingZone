@@ -729,6 +729,7 @@ export function findHandlerDrift() {
  * @param {string}  args.toSeasonId    sæsonen der åbnes
  * @param {number|null} [args.toSeasonNumber] sæsonnummeret styrer overførsel af hvileplaner
  * @param {boolean} [args.dryRun]      true = ingen writes, kun tal
+ * @param {boolean} [args.deferTrainingPlans] publiceringstransaktionen kopierer træningsplanerne
  * @returns {Promise<object>}
  */
 export async function carryOverManagerSetup({
@@ -737,6 +738,7 @@ export async function carryOverManagerSetup({
   toSeasonId,
   toSeasonNumber = null,
   dryRun = false,
+  deferTrainingPlans = false,
 }) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!fromSeasonId) throw new Error("fromSeasonId required");
@@ -768,7 +770,7 @@ export async function carryOverManagerSetup({
     fromSeasonId,
     toSeasonId,
     toSeasonNumber,
-    dryRun,
+    dryRun: dryRun || deferTrainingPlans,
     humanTeams,
     ridersByTeam,
   });
@@ -801,7 +803,7 @@ export async function carryOverManagerSetup({
     tp.carried === 0 &&
     tp.skipped_already_present === 0 &&
     tp.eligible > 0 &&
-    !dryRun;
+    !tp.dry_run;
   if (silentlyLost) {
     console.error(
       `❌ carry-over: ${tp.eligible} træningsplaner var berettigede, men 0 blev kopieret`

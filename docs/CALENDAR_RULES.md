@@ -291,7 +291,7 @@ Tilsigtede afvigelser fra den gamle kæde på `origin/main` (`349ddb1d7`):
 | Kontrakter | Sponsorfornyelse bruger næste sæson. AI-fornyelse og udløb bruger den afgående sæson. | Samme eksplicitte sæsonvalg. Visning af sponsortilbud kan stadig se den aktive kalender. Vedvarende kontraktberegning bruger målsæsonens etaper. |
 | Bestyrelse og akademi | Testreset og akademiets afledning kan læse den aktive sæson. | Testreset, ungdomsoprykning, optag og kandidat-afledning får S7 eksplicit. |
 | Progression, kalender og tilmelding | Kaldes efter aktivering og får S7. | Samme målsæson gives eksplicit, mens den stadig er kommende. |
-| Træningsplaner | Fortsættende aktive planer kopieres som del af den gamle kæde. | Forberedelsen kopierer de valgte planer inklusive hvile. Publiceringen udfylder manglende rækker og åbner træning. Et valg, der allerede er gemt for målsæsonen, bevares. |
+| Træningsplaner | Fortsættende aktive planer kopieres som del af den gamle kæde. | Publiceringen kopierer de senest gemte planer inklusive hvile og åbner træning i samme transaktion. Et valg, der allerede er gemt for målsæsonen, bevares. Fejler publiceringen, kan planer redigeres i den aktive sæson og følger med ved næste forsøg. |
 | Rangliste | Rollover ligger før starttrinnene. | Den eksisterende rangberegning køres til sidst, i publiceringstransaktionen sammen med sæsonstatusserne. Sponsor og løn anvender slutstillingen og læser ikke den nye globale rangliste. |
 | Efter publicering | Spiller- og Discord-beskeder sendes fra skiftekaldet. | Spillerbeskeder har varige sæsonnøgler. Discord-hændelser lægges i den eksisterende outbox med en varig kvittering. |
 

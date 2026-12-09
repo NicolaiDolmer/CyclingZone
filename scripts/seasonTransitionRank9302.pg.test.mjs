@@ -10,6 +10,7 @@ import pg from '../backend/node_modules/pg/lib/index.js';
 import { prepareSeasonStartResets } from '../backend/lib/seasonCutoverPreparation9302.js';
 import { POOL_TARGET_SIZE } from '../backend/lib/economyConstants.js';
 import { rankPublicationSql } from './seasonTransitionRehearsal7325.mjs';
+import { splitStatements } from './lint-migration-idempotency.mjs';
 
 const binDir = process.env.CZ9302_PG_BIN;
 const port = Number(process.env.CZ9302_PG_PORT);
@@ -586,7 +587,8 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
     );
     CREATE TABLE discord_webhook_outbox (id uuid DEFAULT gen_random_uuid(), webhook_url text,
       payload jsonb, attempts integer, next_attempt_at timestamptz);
-    ALTER TABLE league_divisions ADD COLUMN pool_index integer DEFAULT 0, ADD COLUMN retired_at timestamptz, ADD COLUMN label text;
+    ALTER TABLE league_divisions ADD COLUMN pool_index integer DEFAULT 0, ADD COLUMN retired_at timestamptz,
+      ADD COLUMN label text, ADD COLUMN overflow_season_id uuid;
     CREATE TABLE notifications (id uuid DEFAULT gen_random_uuid(), user_id uuid, type text, title text,
       message text, related_id uuid, metadata jsonb, created_at timestamptz DEFAULT now());
     INSERT INTO app_config(key,value) VALUES
@@ -677,6 +679,14 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
       '2026-12-08-9302-youth-promotion.sql',
       '2026-12-08-9302-youth-season-intake.sql',
     ]) await client.query(source('database/' + migration));
+    const indexes = splitStatements(source('database/2026-12-08-9302-season-transition-indexes.sql'));
+    for (const { text } of indexes) await client.query(text);
+    for (const { text } of indexes) await client.query(text);
+    assert.deepEqual((await client.query(`
+      SELECT count(*)::int AS valid FROM pg_index
+      WHERE indexrelid IN ('public.seasons_one_active_cutover'::regclass, 'public.notifications_season_cutover_once'::regclass)
+        AND indisvalid AND indisunique
+    `)).rows, [{ valid: 2 }]);
   }
 
   const worker = String.raw`
@@ -696,8 +706,8 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
       return result.stdout.trim();
     }, { afterCommit: mutation => {
       if (options.stop === 'movement' && mutation.table === 'rpc:move_cutover_team') process.exit(86);
-      const ended = options.stop === 'season_end' && mutation.table === 'rpc:record_season_cutover_progress'
-        && mutation.rows.p_phase === 'season_end';
+      const boundary = ['standings','season_end'].includes(options.stop)
+        && mutation.table === 'rpc:record_season_cutover_progress' && mutation.rows.p_phase === options.stop;
       const published = options.stop === 'published' && mutation.table === 'rpc:publish_ready_season_cutover'
         && mutation.data?.status === 'published';
       const boardCommitted = options.stop === 'board' && mutation.table === 'rpc:commit_cutover_board_season_end'
@@ -706,7 +716,7 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
         && mutation.table === 'rpc:commit_season_cutover_reset' && mutation.data === 'applied';
       const delivery = options.stop === 'delivery' && mutation.table === 'rpc:enqueue_cutover_discord'
         && mutation.rows.p_event === 'season_started';
-      if (ended || published || boardCommitted || reset || delivery) process.exit(86);
+      if (boundary || published || boardCommitted || reset || delivery) process.exit(86);
     } });
     const now = new Date(options.at);
     const moduleUrl = name => options.mainModules ? options.mainModules + name : './backend/lib/' + name;
@@ -812,11 +822,13 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
   try {
     assert.equal(dump.status, 0, dump.error?.message ?? dump.stderr);
     await admin.query('CREATE DATABASE cutover_reference');
+    await admin.query('CREATE DATABASE cutover_overflow_retry');
     if (mainPath) await admin.query('CREATE DATABASE cutover_main');
   } finally {
     await admin.end();
   }
   await applyCutoverMigrations(db);
+  await db.query("UPDATE training_plans SET focus='endurance', intensity='medium' WHERE season_id=$1", [former]);
   const compareBusinessState = async (client, { legacy = false } = {}) => ({
     ...await snapshot(client),
     statuses: (await client.query('SELECT number,status,start_date::text,end_date::text FROM seasons ORDER BY number')).rows,
@@ -947,12 +959,39 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
 
   const carryStop = invoke('2026-12-27T02:20:00Z', 'carry');
   assert.equal(carryStop.status, 86, carryStop.error?.message ?? carryStop.stderr + carryStop.stdout);
-  assert.deepEqual((await db.query("SELECT intensity FROM training_plans WHERE season_id=$1", [next])).rows, [{ intensity: 'rest' }]);
-  assert.equal((await db.query("SELECT id FROM seasons WHERE status='active'")).rows[0].id, former);
+  await t.test('S7 publication rolls back its plan copy and retries with the latest S6 selection', async () => {
+    const targetPlans = () => db.query('SELECT focus, intensity FROM training_plans WHERE season_id=$1', [next]);
+    assert.deepEqual((await targetPlans()).rows, [], 'preparation must leave the target plan open');
+    assert.equal((await db.query("SELECT id FROM seasons WHERE status='active'")).rows[0].id, former);
+    // The publication function copies plans before it activates S7.
+    await db.query("ALTER TABLE seasons ADD CONSTRAINT fixture_fail_after_plan_copy CHECK (number <> 7 OR status <> 'active')");
+    try {
+      const failed = invoke('2026-12-27T02:55:00Z');
+      assert.equal(failed.status, 1, failed.error?.message ?? failed.stderr + failed.stdout);
+      assert.match(failed.stderr, /fixture_fail_after_plan_copy/);
+      assert.deepEqual((await targetPlans()).rows, [], 'copy must roll back with failed activation');
+      const { rows } = await db.query('SELECT opened_at, plans_carried_at FROM season_cutover_readiness');
+      assert.deepEqual(rows, [{ opened_at: null, plans_carried_at: null }]);
+      const { rows: active } = await db.query("SELECT id FROM seasons WHERE status='active'");
+      assert.deepEqual(active, [{ id: former }]);
+      // Same active-season write performed by POST /training/:riderId while S6 is active.
+      await db.query(
+        `INSERT INTO training_plans(team_id,rider_id,season_id,focus,intensity)
+         VALUES ($1,'00000000-0000-0000-0000-000000000900',$2,'climbing','rest')
+         ON CONFLICT (team_id,rider_id,season_id)
+         DO UPDATE SET focus=excluded.focus,intensity=excluded.intensity`,
+        [team, active[0].id],
+      );
+    } finally {
+      await db.query('ALTER TABLE seasons DROP CONSTRAINT fixture_fail_after_plan_copy');
+    }
+  });
 
   const publication = invoke('2026-12-27T03:00:00Z', 'published');
   assert.equal(publication.status, 86, publication.error?.message ?? publication.stderr + publication.stdout);
   assert.deepEqual((await db.query("SELECT id FROM seasons WHERE status='active'")).rows, [{ id: next }]);
+  assert.deepEqual((await db.query('SELECT focus, intensity FROM training_plans WHERE season_id=$1', [next])).rows,
+    [{ focus: 'climbing', intensity: 'rest' }]);
   assert.equal((await db.query('SELECT finalization_completed_at FROM season_cutover_readiness')).rows[0].finalization_completed_at, null);
 
   const deliveryStop = invoke('2026-12-27T04:00:00Z', 'delivery');
@@ -973,5 +1012,39 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
   assert.equal(replay.status, 0, replay.error?.message ?? replay.stderr + replay.stdout);
   assert.equal(JSON.parse(replay.stdout.trim().split('\n').at(-1)).status, 'already_published');
   assert.deepEqual(await compareBusinessState(db), beforeReplay);
+  await t.test('S6 retries an already consolidated overflow before its movement receipt', async () => {
+    const database = 'cutover_overflow_retry';
+    const overflow = new pg.Client({ ...config, database });
+    await overflow.connect();
+    try {
+      await loadCommonFixture(overflow);
+      await applyCutoverMigrations(overflow);
+      const frozen = invoke('2026-12-26T22:00:00Z', 'standings', former, database);
+      assert.equal(frozen.status, 86, frozen.error?.message ?? frozen.stderr + frozen.stdout);
+      // The #9307 RPC commits these membership and retirement changes together.
+      // Seed that persisted boundary while leaving #9302's movement receipt unset.
+      await overflow.query(`
+        INSERT INTO app_config(key,value) VALUES ('smart_signup_placement_enabled','"on"');
+        INSERT INTO league_divisions(id,tier,pool_index,label) VALUES (102,1,1,'D1 alternate');
+        INSERT INTO league_divisions(id,tier,pool_index,label,overflow_season_id,retired_at)
+          VALUES (203,2,1,'Retired overflow','${former}','2026-12-26T22:15:00Z');
+        INSERT INTO teams(id,name,division,league_division_id,is_ai)
+          SELECT md5('D1 alternate AI ' || d)::uuid, 'D1 alternate AI ' || d, 1, 102, true
+          FROM generate_series(1,${POOL_TARGET_SIZE - 1}) d;
+        INSERT INTO teams(id,name,division,league_division_id,is_ai)
+          VALUES (md5('D1 additional AI')::uuid, 'D1 additional AI', 1, 101, true);
+        UPDATE teams SET division=1, league_division_id=102 WHERE id='00000000-0000-0000-0000-000000000801';
+        UPDATE teams SET division=1, league_division_id=101 WHERE id='00000000-0000-0000-0000-000000000802';
+      `);
+      const resumed = invoke('2026-12-26T23:00:00Z', 'season_end', former, database);
+      assert.equal(resumed.status, 86, resumed.error?.message ?? resumed.stderr + resumed.stdout);
+      assert.deepEqual((await overflow.query("SELECT league_division_id FROM teams WHERE id::text LIKE '%00000000080_' ORDER BY id")).rows,
+        [{ league_division_id: 102 }, { league_division_id: 101 }]);
+      const { rows } = await overflow.query('SELECT movement_completed_at, season_end_completed_at FROM season_cutover_readiness');
+      assert.ok(rows[0].movement_completed_at && rows[0].season_end_completed_at);
+    } finally {
+      await overflow.end();
+    }
+  });
   t.diagnostic(JSON.stringify(reference.hashes));
 });

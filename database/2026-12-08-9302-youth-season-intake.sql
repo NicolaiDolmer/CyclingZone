@@ -1,5 +1,6 @@
 -- Refs #9302: commit an academy intake cohort with its receipt in one transaction.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
 
 ALTER TABLE public.academy_season_intake_runs
   ADD COLUMN IF NOT EXISTS cutover_rider_ids uuid[],

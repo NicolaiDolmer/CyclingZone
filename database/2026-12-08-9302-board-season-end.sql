@@ -1,5 +1,6 @@
 -- Refs #9302. Apply the board counters and their durable season receipt atomically.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
 
 ALTER TABLE public.board_plan_snapshots
   ADD COLUMN IF NOT EXISTS cutover_committed boolean NOT NULL DEFAULT false,
