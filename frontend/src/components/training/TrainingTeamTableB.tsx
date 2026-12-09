@@ -54,6 +54,7 @@ export default function TrainingTeamTableB({
   renderDay,
   renderReset = undefined,
   renderDetail,
+  renderGameDayStrip,
   renderStatus,
   renderNoDay,
   onUse,
@@ -80,6 +81,7 @@ export default function TrainingTeamTableB({
   renderDay: (riderId: string, isFirst: boolean) => ReactNode;
   renderReset?: (riderId: string) => ReactNode;
   renderDetail: (riderId: string, detailId: string) => ReactNode;
+  renderGameDayStrip?: (riderId: string) => ReactNode;
   renderStatus: (riderId: string) => ReactNode;
   renderNoDay: (riderId: string) => ReactNode;
   // Skriver rytterens dag via den eksisterende plan-sti. Returnerer false ved fejl.
@@ -269,6 +271,11 @@ export default function TrainingTeamTableB({
             </td>
           )}
         </tr>
+        {renderGameDayStrip && (
+          <tr>
+            <td colSpan={colCount} className="px-4 pb-2 sm:ps-14">{renderGameDayStrip(row.id)}</td>
+          </tr>
+        )}
         {isOpen && (
           <tr data-testid="training-rider-detail">
             <td colSpan={colCount} className="border-t-0 bg-cz-subtle px-4 pb-3.5 pt-1 sm:ps-14">

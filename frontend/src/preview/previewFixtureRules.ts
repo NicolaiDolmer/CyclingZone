@@ -98,27 +98,32 @@ export function checkRiderDate(
   return out;
 }
 
+/** Hvor prognosen sender en skadet rytters felter (#9339/#9323): dagsprognosen som `injuredSlots`
+ *  (trainingWeekPlanForecast.js), ugens kommende datoer som `restSlots`; null = kun loebs-tjekket. */
+export type InjuryField = "injuredSlots" | "restSlots" | null;
+
 /** Prognosens felter for een rytter paa een dato (GET /forecast og /forecast/week). */
 export function checkForecastFields(
   ctx: Ctx,
-  fields: { raceSlots?: readonly number[] | null; restSlots?: readonly number[] | null },
+  fields: { raceSlots?: readonly number[] | null; restSlots?: readonly number[] | null; injuredSlots?: readonly number[] | null },
   injuredSlots: readonly number[] = [],
-  /** Kun hvor prod sender skadede felter som restSlots: ugens prognose for alle, dagsprognosen kun
-   *  ved Ugeblokke/rotation (trainingWeekPlanForecast.js). Ellers tjekkes kun, at han ikke koerer loeb. */
-  requireRestSlots = true,
+  injuryField: InjuryField = "restSlots",
 ): Violation[] {
   const out: Violation[] = [];
   const add = (rule: string, message: string) => out.push({ ...ctx, rule, message });
-  const race = fields.raceSlots ?? [], rest = fields.restSlots ?? [];
-  for (const s of [...race, ...rest]) {
+  const race = fields.raceSlots ?? [], rest = fields.restSlots ?? [], sent = fields.injuredSlots ?? [];
+  for (const s of [...race, ...rest, ...sent]) {
     if (!Number.isInteger(s) || s < 0 || s >= SLOTS_PER_DATE) add("prognose-felter", `felt ${s} findes ikke (0..4)`);
   }
   const both = race.filter((s) => rest.includes(s));
   if (both.length) add("prognose-felter", `felt ${both.join(", ")} er baade loeb og hvile`);
   for (const s of injuredSlots) {
     if (race.includes(s)) add("skadet-hviler", `felt ${s}: skadet rytter koerer loeb`);
-    else if (requireRestSlots && !rest.includes(s)) add("skadet-hviler", `felt ${s}: skadet rytter staar ikke som hvile (restSlots), saa planen vises`);
+    else if (injuryField === "restSlots" && !rest.includes(s)) add("skadet-hviler", `felt ${s}: skadet rytter staar ikke som hvile (restSlots), saa planen vises`);
+    else if (injuryField === "injuredSlots" && !sent.includes(s)) add("skadet-hviler", `felt ${s}: skadet rytter mangler i injuredSlots, saa planen vises`);
   }
+  // Prognosen maa heller ikke kalde en rask rytters felt skadet (samme regel som motoren).
+  for (const s of sent) if (!injuredSlots.includes(s)) add("skadet-hviler", `felt ${s}: injuredSlots siger skadet, men reglen siger rask`);
   return out;
 }
 

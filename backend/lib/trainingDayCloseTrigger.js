@@ -628,6 +628,7 @@ export async function resolveDayCloseStatus({
     const stageContext = includeStages ? {
       stages: todaysStages,
       divisionRaceIds: [...raceById.keys()],
+      cancelledRaceIds: raceRows.filter(race => race.cancelled_at != null).map(race => race.id),
       hasRecordedStage: todaysStages.some((stage) =>
         Number(raceById.get(stage.race_id)?.stages_completed) >= Number(stage.stage_number)),
     } : {};

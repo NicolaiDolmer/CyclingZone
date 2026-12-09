@@ -68,9 +68,10 @@ export function seedTodayR5Preview(): void {
     "rider-r5-4": { form: 66, fatigue: 34, risk: 0.02, injured_until: null },
     "rider-r5-5": { form: 69, fatigue: 29, risk: 0.01, injured_until: null },
     "rider-r5-6": { form: 62, fatigue: 71, risk: 0.04, injured_until: null },
-    // #9253 fund 3: 7 loebsdage tilbage inkl. i dag = alle 5 felter i dag + 2 i morgen, saa
-    // datoen er i morgen (de to akser skal passe sammen; regeltjekket i previewFixtureRules.test.ts).
-    "rider-r5-7": { form: 60, fatigue: 41, risk: 0.02, injured_until: inDays(1), injury_race_days_left: 7 },
+    // #9253 fund 3 + #9339: 2 ukoerte loebsdage tilbage = pas 1-2 i dag er skadede, rask fra pas 3;
+    // datoen er i dag (de to akser skal passe sammen; regeltjekket i previewFixtureRules.test.ts).
+    // Samme rytter og pas som #9341's restDay9253-billeder.
+    "rider-r5-7": { form: 60, fatigue: 41, risk: 0.02, injured_until: inDays(0), injury_race_days_left: 2 },
     "rider-r5-8": { form: 55, fatigue: 22, risk: 0.01, injured_until: null },
   };
   seed.smartDefaultFocus = { ...(seed.smartDefaultFocus ?? {}), "rider-r5-1": "vo2max_climb", "rider-r5-2": "threshold", "rider-r5-4": "vo2max_punch", "rider-r5-6": "threshold" };
@@ -80,6 +81,19 @@ export function seedTodayR5Preview(): void {
     "rider-r5-6": week({ mon: "vo2max", tue: "threshold", wed: "vo2max_climb", thu: "recovery", fri: "vo2max", sat: "endurance", sun: "rest" }),
   };
   seed.racingToday = { "rider-r5-2": { race: "Ronde van Preview" }, "rider-r5-4": { race: "Ronde van Preview" } };
+  const stripDemo = new URLSearchParams(window.location.search).get("trainingRaceDate9248");
+  if (stripDemo === "before" || stripDemo === "1") {
+    seed.plans["rider-r5-2"] = { focus: "tempo", intensity: "normal" };
+    seed.racingToday = {
+      "rider-r5-2": { race: "Settimana Preview" },
+      "rider-r5-8": { race: "Tour de Preview" },
+    };
+    seed.decisionCard = false;
+    // #9253: ?restDay9253=1 giver Kenji hvile paa sine raske pas (skadet i pas 1-2), saa dagen er en hviledag.
+    if (new URLSearchParams(window.location.search).get("restDay9253") === "1") {
+      seed.plans["rider-r5-7"] = { focus: "tempo", intensity: "rest" };
+    }
+  }
   seed.decisionCard = true;
   seed.fatigueDays70 = { "rider-r5-3": 2, "rider-r5-6": 1 };
   seedEffortPickerPreview(seed as Parameters<typeof seedEffortPickerPreview>[0]); // #8530: ?trainingR5Levels=1

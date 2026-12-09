@@ -42,13 +42,19 @@ export async function recoverInstantTrainingBeforeStage({ supabase, raceId, stag
     // pagination-safe: one frozen team roster times five date slots.
     const receipts = await checked(supabase.from("training_rider_ticks").select("rider_id, game_day")
       .eq("season_id", seasonId).eq("tick_date", start.tickDate).eq("team_id", teamId), "instant recovery receipts");
+    const chronologicalSlots = work.chronological_slots_9248 === true;
+    const unresolved = chronologicalSlots ? Object.fromEntries(riders.map(({ rider_id }) => [rider_id,
+      slots[rider_id].filter(slot => !receipts.some(receipt => receipt.rider_id === rider_id
+        && Number(receipt.game_day) === Number(slot.gameDay))),
+    ])) : slots;
     for (const gameDay of [...work.game_days].sort((a, b) => a - b)) {
-      const eligibleRiderIds = riders.filter(row => !slots[row.rider_id].some(slot => Number(slot.gameDay) === gameDay)
+      if (chronologicalSlots && gameDay >= start.gameDay) break;
+      const eligibleRiderIds = riders.filter(row => !unresolved[row.rider_id].some(slot => Number(slot.gameDay) === gameDay)
         && !receipts.some(receipt => receipt.rider_id === row.rider_id && Number(receipt.game_day) === gameDay)).map(row => row.rider_id);
       if (!eligibleRiderIds.length) continue;
       await runTeamTrainingDay({ supabase, teamId, seasonId, seasonNumber, now,
         tickDateOverride: start.tickDate, gameDay, dateGameDays: work.game_days,
-        executedBy: "assistant", eligibleRiderIds, unresolvedSlotsByRider: slots, instantPress: true,
+        executedBy: "assistant", eligibleRiderIds, unresolvedSlotsByRider: unresolved, instantPress: true,
         deadlineAt: trainingDateDeadline(start.tickDate).toISOString(), deadlineReached: false });
     }
   }

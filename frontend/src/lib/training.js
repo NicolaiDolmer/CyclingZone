@@ -181,8 +181,8 @@ export function isRiderInjured(injured_until, today = new Date()) {
 
 // #5462 (ejer-laast 15/9, TRAINING_RULES §13.3 pkt. 7): skadesvarigheden udtrykkes i
 // LOEBSDAGE naar `training_tick_per_race_day` er on. Backenden skriver da
-// `rider_condition.injury_race_days_left` (resterende loebsdage INKLUSIV den
-// indevaerende, samme semantik som injuryDaysLeft) og udleder `injured_until` af
+// `rider_condition.injury_race_days_left` (resterende UKOERTE loebsdage inkl. den
+// naeste, #9339; samme semantik som injuryDaysLeft) og udleder `injured_until` af
 // slut-loebsdagen. Fladen skal IKKE kende holdets divisions-akse — den laeser tallet.
 //
 // EN FUNKTION, TO FLAG-TILSTANDE. Uden loebsdags-tallet (flag off, eller en skade
@@ -212,10 +212,11 @@ export function injuryTimeLeft(condition, today = new Date()) {
 }
 
 // #9253 (regeltjek af mock-data): hvilke af dagens felter er skadede, naar ingen af dem er
-// koert endnu? Paa loebsdags-aksen er `injury_race_days_left` de resterende loebsdage
-// INKLUSIV den indevaerende, saa de foerste min(N, slots) felter er skadede; paa
+// koert endnu? Paa loebsdags-aksen er `injury_race_days_left` de resterende UKOERTE loebsdage
+// inkl. den naeste (#9339), saa de foerste min(N, slots) felter er skadede; paa
 // kalender-aksen er hele dagen skadet. Samme svar som motorens isInjuredOnRaceDay pr. felt
-// (TRAINING_RULES §5.4: en skadet rytter hviler, ingen gevinst, starter ikke).
+// (TRAINING_RULES §5.4: en skadet rytter hviler, ingen gevinst, starter ikke); drift-testen
+// backend/lib/injuredSlotsDrift9334.test.js holder de to ens.
 // `daysAhead` > 0 svarer for en senere dato i ugen: loebsdagsaksen fortsaetter med `slots`
 // felter pr. dato, kalenderaksen taeller hele datoer.
 export function injuredSlotsToday(condition, today = new Date(), slots = 5, daysAhead = 0) {
