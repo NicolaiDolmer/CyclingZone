@@ -2200,10 +2200,9 @@
     "TS2741": 10
   },
   "src/pages/RaceHistoryPage.jsx": {
-    "TS2339": 35,
+    "TS2339": 10,
     "TS2345": 3,
-    "TS2739": 1,
-    "TS2741": 3
+    "TS2739": 1
   },
   "src/pages/RacePointsPage.jsx": {
     "TS2345": 1,

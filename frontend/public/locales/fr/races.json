@@ -2317,19 +2317,48 @@
     },
     "backToLibrary": "Bibliothèque des courses",
     "editionsCount": "{count, plural, one {# édition} other {# éditions}}",
-    "editions": "Éditions",
     "season": "Saison {number}",
-    "noResults": "Aucun résultat",
-    "bestRiders": "Meilleurs coureurs",
-    "bestRidersSub": "Cumulé sur toutes les éditions",
+    "bestRiders": "Les plus titrés",
     "noResultsYet": "Pas encore de résultats",
-    "statGc": "{count, plural, one {# victoire au classement général} other {# victoires au classement général}}",
-    "statPoints": "{count, plural, one {# point} other {# points}}",
-    "statStageWins": "{count, plural, one {# victoire d’étape} other {# victoires d’étape}}",
-    "statTop3": "{count} top 3",
-    "noWins": "Aucune victoire",
     "accumulatedTitle": "Total de points cumulés",
-    "accumulatedSub": "Meilleurs coureurs selon le total de points sur toutes les éditions"
+    "accumulatedSub": "Meilleurs coureurs selon le total de points sur toutes les éditions",
+    "palmares": "Palmarès",
+    "winnersBySeason": "Vainqueurs par saison",
+    "scrollHint": "Faites glisser pour voir plus de colonnes",
+    "viewLabel": "Afficher l'historique en",
+    "matrixHint": "Survolez un coureur pour mettre en évidence toutes ses places.",
+    "bestRidersAcross": "{count, plural, one {Sur # édition} other {Sur # éditions}}",
+    "podium": {
+      "1": "Vainqueur",
+      "2": "2e",
+      "3": "3e"
+    },
+    "jersey": {
+      "points": "Points",
+      "mountain": "Montagne",
+      "young": "Jeunes"
+    },
+    "col": {
+      "season": "Saison",
+      "team": "Équipe",
+      "rider": "Coureur",
+      "wins": "Victoires au général",
+      "podiums": "Podiums",
+      "stageWins": "Victoires d'étape",
+      "stageTop3": "Top 3 d'étape",
+      "jerseys": "Maillots",
+      "points": "Points"
+    },
+    "records": {
+      "mostWins": "Plus de victoires au général",
+      "mostStageWins": "Plus de victoires d'étape",
+      "overallAndYouth": "Général et jeunes",
+      "strongestNation": "Nation la plus forte",
+      "shared": "{count} coureurs le partagent",
+      "riders": "{count} coureurs",
+      "times": "{count, plural, one {# fois} other {# fois}}",
+      "nationLine": "{podiums, plural, one {# podium} other {# podiums}} · {jerseys, plural, one {# maillot} other {# maillots}}"
+    }
   },
   "browse": {
     "error": {

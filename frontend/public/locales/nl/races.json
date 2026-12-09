@@ -2317,19 +2317,48 @@
     },
     "backToLibrary": "Koersbibliotheek",
     "editionsCount": "{count, plural, one {# editie} other {# edities}}",
-    "editions": "Edities",
     "season": "Seizoen {number}",
-    "noResults": "Geen uitslagen",
-    "bestRiders": "Beste renners",
-    "bestRidersSub": "Opgeteld over alle edities",
+    "bestRiders": "Meest succesvol",
     "noResultsYet": "Nog geen uitslagen",
-    "statGc": "{count, plural, one {# eindzege} other {# eindzeges}}",
-    "statPoints": "{count, plural, one {# punt} other {# punten}}",
-    "statStageWins": "{count, plural, one {# etappezege} other {# etappezeges}}",
-    "statTop3": "{count} top-3",
-    "noWins": "Geen zeges",
     "accumulatedTitle": "Opgeteld puntentotaal",
-    "accumulatedSub": "Topscorers per totaal aantal punten over alle edities"
+    "accumulatedSub": "Topscorers per totaal aantal punten over alle edities",
+    "palmares": "Palmares",
+    "winnersBySeason": "Winnaars per seizoen",
+    "scrollHint": "Veeg voor meer kolommen",
+    "viewLabel": "Toon geschiedenis als",
+    "matrixHint": "Wijs een renner aan om alle plaatsen van die renner op te lichten.",
+    "bestRidersAcross": "{count, plural, one {Over # editie} other {Over # edities}}",
+    "podium": {
+      "1": "Winnaar",
+      "2": "2e",
+      "3": "3e"
+    },
+    "jersey": {
+      "points": "Punten",
+      "mountain": "Berg",
+      "young": "Jongeren"
+    },
+    "col": {
+      "season": "Seizoen",
+      "team": "Ploeg",
+      "rider": "Renner",
+      "wins": "Eindzeges",
+      "podiums": "Podiums",
+      "stageWins": "Ritzeges",
+      "stageTop3": "Rit-top 3",
+      "jerseys": "Truien",
+      "points": "Punten"
+    },
+    "records": {
+      "mostWins": "Meeste eindzeges",
+      "mostStageWins": "Meeste ritzeges",
+      "overallAndYouth": "Eindzege en jongeren",
+      "strongestNation": "Sterkste land",
+      "shared": "{count} renners delen het",
+      "riders": "{count} renners",
+      "times": "{count, plural, one {# keer} other {# keer}}",
+      "nationLine": "{podiums, plural, one {# podium} other {# podiums}} · {jerseys, plural, one {# trui} other {# truien}}"
+    }
   },
   "browse": {
     "error": {
