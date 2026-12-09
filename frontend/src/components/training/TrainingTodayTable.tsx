@@ -111,6 +111,7 @@ export default function TrainingTodayTable({
   renderDay,
   renderReset = undefined,
   renderDetail,
+  renderGameDayStrip,
   renderStatus,
   renderNoDay,
   toolbar,
@@ -139,6 +140,7 @@ export default function TrainingTodayTable({
   // #6123: "Back to team program", lige under dagsvaelgeren (null naar rytteren foelger holdet).
   renderReset?: (riderId: string) => ReactNode;
   renderDetail: (riderId: string, detailId: string) => ReactNode;
+  renderGameDayStrip?: (riderId: string) => ReactNode;
   renderStatus: (riderId: string) => ReactNode;
   // Raekker uden en dag: loebsdags-cellerne slaas sammen til een celle med
   // "No day set yet" og assistentens bud (mockup-raekken for Ferrán).
@@ -287,6 +289,11 @@ export default function TrainingTodayTable({
             ))
           )}
         </tr>
+        {renderGameDayStrip && (
+          <tr>
+            <td colSpan={colCount} className="px-4 pb-2 sm:ps-14">{renderGameDayStrip(row.id)}</td>
+          </tr>
+        )}
         {isOpen && (
           <tr data-testid="training-rider-detail">
             <td colSpan={colCount} className="border-t-0 bg-cz-subtle px-4 pb-3.5 pt-1 sm:ps-14">

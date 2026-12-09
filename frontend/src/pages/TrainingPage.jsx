@@ -96,6 +96,8 @@ import { countsForRole, mobileScoreCell, pacePerWeek, scoreSortValue } from "../
 import { DISPLAY_RECIPES } from "../lib/generated/displayRecipes.js";
 // #5685/#5630 (retning A, ejer 1/10): eet-tryks dagvalg i telefonens raekke.
 import TodayRowsMobile from "../components/training/TodayRowMobile.tsx";
+import TodayGameDayStrip from "../components/training/TodayGameDayStrip.tsx";
+import { INJURED, STAGE, settledDayFields, settledSession } from "../components/training/r5/todayR5Model.ts";
 import { pressedChoice, pressedChoiceFromSession, rowLocked, rowForecast, hasOwnProgram } from "../components/training/todayRowModel.ts";
 import ResetToTeamProgram from "../components/training/ResetToTeamProgram.tsx";
 import XpReportSwitch from "../components/training/reportXp/XpReportSwitch.tsx"; // #7627
@@ -1316,6 +1318,24 @@ export default function TrainingPage() {
     fatigue: (id) => condition[id]?.fatigue ?? null,
   });
   const riderByIdMap = new Map(riders.map((r) => [r.id, r]));
+  const renderGameDayStrip = (riderId) => {
+    const gameDays = fatigueForecast.forecast?.gameDays;
+    const rider = /** @type {{firstname?: string, lastname?: string} | undefined} */ (riderByIdMap.get(riderId));
+    if (!gameDays?.length || !rider) return null;
+    const entry = forecastFor(riderId);
+    const plan = planFor(riderId);
+    const dayType = plan?.focus ? dayTypeForProgram(plan) : null;
+    const planSession = dayType && DAY_TYPES_WITHOUT_SESSION.includes(dayType) ? dayType : sessionForProgram(plan);
+    const planned = gameDays.map((_, slot) => entry?.injuredSlots?.includes(slot) ? INJURED
+      : (entry?.raceSlots?.includes(slot) ?? !!entry?.raceStages?.[slot]) ? STAGE
+      : entry?.dateOverride?.session
+        ?? programSessionToday(riderWeekPlans[riderId], WEEKDAY_KEYS, todayWeekday, slot + 1)
+        ?? planSession ?? null);
+    const fields = settledDayFields(planned, todayRowByRider[riderId], settledSession, gameDays);
+    return <TodayGameDayStrip riderName={`${rider.firstname ?? ""} ${rider.lastname ?? ""}`.trim()}
+      fields={fields} gameDays={gameDays} raceStages={entry?.raceStages} />;
+  };
+  const showGameDayStrip = !!fatigueForecast.forecast?.gameDays?.length;
   const namesLine = (ids, max = 3) => {
     const names = ids.slice(0, max).map((id) => riderByIdMap.get(id)?.lastname ?? "").filter(Boolean);
     const rest = ids.length - names.length;
@@ -1750,6 +1770,7 @@ export default function TrainingPage() {
             }}
             stageToday={racingTodayFor}
             forecastFor={forecastFor}
+            renderGameDayStrip={showGameDayStrip ? renderGameDayStrip : undefined}
             forecastSettled={fatigueForecast.settled}
             pressedFor={(riderId) => {
               // Dagens EFFEKTIVE felt (programcellen foer planen), samme kilde som tabellens celle.
@@ -2488,6 +2509,7 @@ export default function TrainingPage() {
                 renderDay={renderTodayDay}
                 renderReset={renderResetFor}
                 renderDetail={renderRiderCard}
+                renderGameDayStrip={showGameDayStrip ? renderGameDayStrip : undefined}
                 renderStatus={renderRowStatus}
                 renderNoDay={renderNoDay}
                 onUse={(riderId) => handlePlanChange(riderId, "recovery", null)}
@@ -2519,6 +2541,7 @@ export default function TrainingPage() {
               renderDay={renderTodayDay}
               renderReset={renderResetFor}
               renderDetail={renderRiderCard}
+              renderGameDayStrip={showGameDayStrip ? renderGameDayStrip : undefined}
               renderStatus={renderRowStatus}
               renderNoDay={renderNoDay}
               toolbar={toolbar}

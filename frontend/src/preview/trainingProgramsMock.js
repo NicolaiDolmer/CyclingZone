@@ -10,6 +10,8 @@
 // importere backend-kode). Kopien holdes aerlig af en drift-test:
 // backend/lib/trainingPrograms.previewDrift.test.js fejler hvis de to afviger.
 
+import { injuredSlotsToday } from "../lib/training.js";
+
 const SLOTS = 5;
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const INTENSITY = {
@@ -149,10 +151,13 @@ function previewWeek(seedTraining) {
     }
     if (i === 6) { days.push({ date, weekday, available: false, races: [], riders: {} }); continue; }
     const fx = fixtures[i];
-    const racers = fx ? ids.filter((_, idx) => idx % 3 === 0) : [];
+    // #9253: en skadet rytter hviler sine skadede felter og starter ikke (som motoren); ugens
+    // prognose sender skadede felter som restSlots for alle ryttere (trainingWeekForecast.js).
+    const injured = Object.fromEntries(ids.map((id) => [id, injuredSlotsToday(seedTraining.condition[id], new Date(), SLOTS, i)]));
+    const racers = fx ? ids.filter((id, idx) => idx % 3 === 0 && injured[id].length === 0) : [];
     const riders = Object.fromEntries(ids.map((id, idx) => [id, {
       raceSlots: racers.includes(id) ? fx.slots : [],
-      restSlots: i === 3 && idx === 1 ? [0, 1, 2, 3, 4] : [],
+      restSlots: i === 3 && idx === 1 ? [0, 1, 2, 3, 4] : injured[id],
     }]));
     const overrides = previewDayOverrideEnabled() ? previewDayOverrides.get(date) : null; // #8592
     const marks = previewDayOverrideEnabled() && i === 1 ? previewRuleMarks(seedTraining) : {}; // #8819 DO-10
@@ -267,25 +272,37 @@ const TODAY_WEEKDAY = () => WEEKDAYS[(new Date().getDay() + 6) % 7];
 function previewForecast(seedTraining) {
   const riders = {};
   const ids = Object.keys(seedTraining.condition ?? {});
-  ids.forEach((id, index) => {
+  const stripDemo = new URLSearchParams(window.location.search).get("trainingRaceDate9248");
+  ids.forEach((id) => {
     const days = seedTraining.riderWeekPlans?.[id] ?? previewSeed();
     const entry = days[TODAY_WEEKDAY()] ?? { session: "endurance" };
+    // #9253 fund 3 + #9339: en skadet rytter hviler sine skadede felter, og prognosen sender dem som
+    // `injuredSlots`, som prod (trainingWeekPlanForecast.js). Felterne kommer fra seedets tilstand.
+    const injuredSlots = injuredSlotsToday(seedTraining.condition[id], new Date(), SLOTS);
     // #9157: en rytter i dagens loeb (racingToday) koerer loebet paa et af felterne, som i prod.
-    const raceSlots = index === 0 || seedTraining.racingToday?.[id] ? [2] : [];
+    // #9253 fund 4: KUN racingToday giver et loebsfelt (den gamle `index === 0` gav seedets foerste
+    // rytter et loeb). Skaden vinder over etapen (#9323).
+    const raceStages = stripDemo === "before" || stripDemo === "1"
+      ? id === "rider-r5-8" ? { 0: { raceId: "race-up-1", stageNumber: 1 } }
+        : id === "rider-r5-2" ? { 2: { raceId: "race-live-1", stageNumber: 3 } }
+          : id === "rider-1" && previewDayOverrideEnabled() ? { 0: { raceId: "race-up-1", stageNumber: 1 } } : {}
+      : null;
+    const raceSlots = raceStages ? Object.keys(raceStages).map(Number)
+      : seedTraining.racingToday?.[id] && !injuredSlots.includes(2) ? [2] : [];
     let fatigue = Number(seedTraining.condition[id]?.fatigue ?? 40);
     for (let slot = 0; slot < SLOTS; slot += 1) {
-      const session = raceSlots.includes(slot) ? "race" : (entry.slots?.[slot] ?? entry.session);
+      const session = injuredSlots.includes(slot) ? "rest" : raceSlots.includes(slot) ? "race" : (entry.slots?.[slot] ?? entry.session);
       fatigue += PREVIEW_LOAD[session === "race" ? "race" : INTENSITY[session]] ?? 0;
     }
     fatigue = Math.max(0, Math.min(100, Math.round(fatigue)));
-    riders[id] = { fatigue, band: fatigue >= 70 ? "risk" : fatigue > 60 ? "warn" : "ok", raceSlots };
+    riders[id] = { fatigue, band: fatigue >= 70 ? "risk" : fatigue > 60 ? "warn" : "ok", raceSlots, ...(raceStages && { raceStages }), ...(injuredSlots.length && { injuredSlots }) };
   });
   // #8819 fund 1: dagens valg med udfald paa preview (fiktion), saa linjerne over I dag kan ses.
   if (previewDayOverrideEnabled() && ids.length >= 2) {
     riders[ids[0]].dateOverride = { session: "rest", outcome: "race", some: true };
     riders[ids[1]].dateOverride = { session: "threshold", outcome: "fatigue_rule", some: false };
   }
-  return { available: true, settled: false, riders };
+  return { available: true, settled: false, riders, ...(stripDemo === "1" && { gameDays: [31, 32, 33, 34, 35] }) };
 }
 
 export function trainingProgramsMockRoute(method, pathname, body, seedTraining) {

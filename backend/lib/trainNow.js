@@ -101,7 +101,7 @@ async function settleTogether(reads) {
 
 async function loadTeamDateWork({ supabase, teamId, seasonId, tickDate }) {
   const rows = await checked(supabase.from("training_date_work")
-    .select("team_id, season_id, tick_date, status, game_days, expected_rider_ids, quarantined_rider_ids, opening_conditions")
+    .select("*")
     .eq("team_id", teamId).eq("season_id", seasonId).eq("tick_date", tickDate).limit(2), "training date work");
   if ((rows ?? []).length > 1) throw new Error("training date work: duplicate primary key rows");
   return rows?.[0] ?? null;
