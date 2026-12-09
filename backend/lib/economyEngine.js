@@ -2995,8 +2995,8 @@ export async function assertSeasonOverflowCapacity(supabase, seasonId, seasonNum
 async function hasConsolidatedSeasonOverflow(supabase, seasonId) {
   // Consolidation retires every active overflow pool in the same commit as
   // the team moves. This evidence survives a stop before the movement receipt.
-  const pools = await fetchAllRowsOrThrow(() => supabase.from("league_divisions")
-    .select("id,retired_at").eq("overflow_season_id", seasonId).order("id"), "Could not load overflow history");
+  const pools = await withSeniorSquadScope((senior) => fetchAllRowsOrThrow(() => senior(supabase.from("league_divisions")
+    .select("id,retired_at")).eq("overflow_season_id", seasonId).order("id"), "Could not load overflow history"));
   return pools.length > 0 && pools.every(pool => pool.retired_at != null);
 }
 
