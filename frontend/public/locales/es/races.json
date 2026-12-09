@@ -2325,6 +2325,18 @@
     "palmares": "Palmarés",
     "winnersBySeason": "Ganadores por temporada",
     "scrollHint": "Desliza para ver más columnas",
+    "teams": "Equipos",
+    "stageWinners": "Ganadores de etapa",
+    "winnersShort": "Ganadores",
+    "teamsHint": "Los nombres de equipo son los nombres actuales.",
+    "tabsError": "No se pudo cargar esta pestaña. No se ha perdido nada.",
+    "tabsEmpty": {
+      "teams": "Ningún equipo tiene un top 3 en esta carrera todavía.",
+      "stages": "Esta carrera aún no tiene resultados de etapa."
+    },
+    "stage": "Etapa {number}",
+    "prevSeason": "Temporada anterior",
+    "nextSeason": "Temporada siguiente",
     "viewLabel": "Mostrar el historial como",
     "matrixHint": "Señala a un corredor para resaltar todos sus puestos.",
     "bestRidersAcross": "{count, plural, one {En # edición} other {En # ediciones}}",
@@ -2339,6 +2351,9 @@
       "young": "Jóvenes"
     },
     "col": {
+      "teamWins": "Clasificación por equipos",
+      "seasonsTop3": "Ediciones con top 3",
+      "stage": "Etapa",
       "season": "Temporada",
       "team": "Equipo",
       "rider": "Corredor",

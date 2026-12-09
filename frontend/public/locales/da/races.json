@@ -2306,6 +2306,18 @@
     "palmares": "Palmarès",
     "winnersBySeason": "Vindere pr. sæson",
     "scrollHint": "Stryg til siden for flere kolonner",
+    "teams": "Hold",
+    "stageWinners": "Etapevindere",
+    "winnersShort": "Vindere",
+    "teamsHint": "Holdnavnene er holdenes navne i dag.",
+    "tabsError": "Kunne ikke hente fanen. Intet er gået tabt.",
+    "tabsEmpty": {
+      "teams": "Intet hold har en top-3 i løbet endnu.",
+      "stages": "Løbet har ingen etaperesultater endnu."
+    },
+    "stage": "Etape {number}",
+    "prevSeason": "Forrige sæson",
+    "nextSeason": "Næste sæson",
     "viewLabel": "Vis historikken som",
     "matrixHint": "Peg på en rytter for at fremhæve alle rytterens pladser.",
     "bestRidersAcross": "{count, plural, one {På tværs af # udgave} other {På tværs af # udgaver}}",
@@ -2320,6 +2332,9 @@
       "young": "Ungdom"
     },
     "col": {
+      "teamWins": "Holdkonkurrence",
+      "seasonsTop3": "Udgaver med top-3",
+      "stage": "Etape",
       "season": "Sæson",
       "team": "Hold",
       "rider": "Rytter",

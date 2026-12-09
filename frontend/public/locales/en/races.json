@@ -2306,6 +2306,18 @@
     "palmares": "Palmarès",
     "winnersBySeason": "Winners by season",
     "scrollHint": "Swipe for more columns",
+    "teams": "Teams",
+    "stageWinners": "Stage winners",
+    "winnersShort": "Winners",
+    "teamsHint": "Team names are the teams' names today.",
+    "tabsError": "Could not load this tab. Nothing was lost.",
+    "tabsEmpty": {
+      "teams": "No team has a top 3 in this race yet.",
+      "stages": "No stage results for this race yet."
+    },
+    "stage": "Stage {number}",
+    "prevSeason": "Previous season",
+    "nextSeason": "Next season",
     "viewLabel": "Show history as",
     "matrixHint": "Point at a rider to light up every place they own.",
     "bestRidersAcross": "{count, plural, one {Across # edition} other {Across # editions}}",
@@ -2320,6 +2332,9 @@
       "young": "Youth"
     },
     "col": {
+      "teamWins": "Team classification",
+      "seasonsTop3": "Editions with top 3",
+      "stage": "Stage",
       "season": "Season",
       "team": "Team",
       "rider": "Rider",
