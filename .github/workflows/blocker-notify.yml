@@ -1,0 +1,74 @@
+name: Blocker notify
+
+# Blokerer-notifikation (#9289 punkt 5, ejer-ja 8/12).
+#
+# HVORFOR: 8/12 ventede to Codex-spor i timevis paa PR #9309, som allerede var
+# merget. Ventetiden stod kun som prosa ("afventer #9309") i sporenes issues.
+#
+# 1) Naar en PR merges eller et issue lukkes: skriv paa de aabne issues/PR'er,
+#    der krydshenviser til den og siger, at de venter paa den.
+# 2) Hver 2. time: fang spor, der har ventet over 1 time paa noget, der
+#    allerede er lukket/merget, uden at nogen har skrevet siden. Listen staar i
+#    job-summary, og hvert spor faar een kommentar.
+#
+# Idempotent (skjult markoer pr. target), loft 15 kommentarer pr. koersel.
+# Kun node + gh, ingen npm ci. Offentligt repo: Actions-minutter er gratis.
+#
+# Refs #9289.
+
+on:
+  pull_request:
+    types: [closed]
+  issues:
+    types: [closed]
+  schedule:
+    - cron: '41 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'PR/issue-nummer (tom = sweep)'
+        type: string
+        default: ''
+      dry_run:
+        description: 'Skriv intet (kun liste)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: blocker-notify-${{ github.event.pull_request.number || github.event.issue.number || 'sweep' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  notify:
+    # Kun merget PR (ikke lukket uden merge) og kun dette repo.
+    if: >-
+      github.repository == 'NicolaiDolmer/CyclingZone' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.merged == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+
+      - name: Skriv til ventende spor
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ github.event.pull_request.number || github.event.issue.number || github.event.inputs.target }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "${TARGET:-}" ]; then args+=(--target "$TARGET"); else args+=(--sweep --days 3 --min-wait-min 60); fi
+          if [ "${DRY_RUN:-false}" = "true" ]; then args+=(--dry-run); fi
+          node scripts/blocker-notify.mjs "${args[@]}"
