@@ -2936,7 +2936,7 @@ function planDivisionEndMoves(standings, division, tree) {
 /**
  * @param {DivisionMove} move
  * @param {string} seasonId
- * @param {{supabase: SeasonOverflowClient, now?: Date, captureException?: Function}} deps
+ * @param {{supabase: SeasonOverflowClient, now?: Date, captureException?: typeof captureException}} deps
  */
 async function notifyDivisionEndMove(move, seasonId, deps) {
   const { teamId, division, promoted } = move;
@@ -3000,7 +3000,7 @@ async function hasConsolidatedSeasonOverflow(supabase, seasonId) {
   return pools.length > 0 && pools.every(pool => pool.retired_at != null);
 }
 
-/** @param {SeasonOverflowProjection & {seasonId: string, now: Date, capture: Function}} input */
+/** @param {SeasonOverflowProjection & {seasonId: string, now: Date, capture?: typeof captureException}} input */
 async function consolidateSeasonOverflow({ supabase, standings, seasonId, seasonNumber, poolTree, now, capture }) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const { plan, members, sport } = await projectSeasonOverflow({ supabase, standings, seasonNumber, poolTree });
