@@ -63,6 +63,8 @@ export interface AccountColumnChoice {
   hidden: Set<string>;
   visible: Set<string>;
   toggle: (key: string) => void;
+  /** #9329: sæt hele det skjulte sæt (kolonnearkets «Vis alle» / «Skjul alle» pr. gruppe). */
+  setHidden: (next: Set<string>) => void;
   showAll: () => void;
   hideAll: () => void;
 }
@@ -101,5 +103,5 @@ export function useAccountColumnChoice(
   const showAll = useCallback(() => write(new Set()), [write]);
   const hideAll = useCallback(() => write(new Set(keysSignature.split(","))), [write, keysSignature]);
 
-  return { hidden, visible, toggle, showAll, hideAll };
+  return { hidden, visible, toggle, setHidden: write, showAll, hideAll };
 }

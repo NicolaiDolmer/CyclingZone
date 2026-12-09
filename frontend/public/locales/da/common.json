@@ -191,7 +191,10 @@
       "columns": "Kolonner",
       "close": "Luk",
       "swapHint": "Tryk på en kolonne for at tilføje den. Den, du valgte først, falder ud.",
-      "savedFilters": "Gemte filtre"
+      "savedFilters": "Gemte filtre",
+      "showAll": "Vis alle",
+      "hideAll": "Skjul alle",
+      "otherGroup": "Andet"
     }
   },
   "expectedDivision": {

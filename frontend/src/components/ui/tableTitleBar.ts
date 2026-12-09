@@ -15,12 +15,25 @@ export type TitleBarChoice = {
 
 export type TitleBarColumnItem = { key: string; label: string; checked: boolean; disabled?: boolean };
 
+/** #9329 (TASTE P25 punkt 5): én gruppe i kolonnearket med «Vis alle» / «Skjul alle». */
+export type TitleBarColumnGroup = {
+  key: string;
+  label: string;
+  items: TitleBarColumnItem[];
+  allShown: boolean;
+  allHidden: boolean;
+  onShowAll: () => void;
+  onHideAll: () => void;
+};
+
 export type TitleBarColumns = {
   label?: string;
   hint?: string;
   count: number;
   total: number;
   items: TitleBarColumnItem[];
+  /** #9329: arket i grupper. Når sat, tegnes grupperne i stedet for den flade `items`-liste. */
+  groups?: TitleBarColumnGroup[] | null;
   onToggle: (key: string) => void;
   footer?: { label: string; checked: boolean; onToggle: () => void } | null;
 };
