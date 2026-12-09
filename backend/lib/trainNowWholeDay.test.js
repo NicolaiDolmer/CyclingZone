@@ -309,3 +309,11 @@ test("off retry uses only previously frozen riders and creates no new date freez
   }));
   assert.deepEqual(runs, [11, 12, 14, 15].map(day => [day, ["racer"]]));
 });
+
+test("#9248: instant training stops before the first unresolved race slot", () => {
+  const plan = planWholeDayPress({
+    gameDays: DAYS, riderIds: ["jun", "sen", "free"], instant: true, chronologicalSlots: true,
+    unresolvedSlotsByRider: { jun: [slot(11)], sen: [slot(13), slot(15)] },
+  });
+  assert.deepEqual(plan.daysByRider, { jun: [], sen: [11, 12], free: DAYS });
+});

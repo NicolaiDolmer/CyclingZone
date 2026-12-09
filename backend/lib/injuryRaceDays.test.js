@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  injuryEndGameDay, injuryRaceDaysLeft, isInjuredOnRaceDay, resolveInjuryEndDates,
+  injuryEndGameDay, injuryRaceDaysAfterRun, injuryRaceDaysLeft, isInjuredOnRaceDay, resolveInjuryEndDates,
   loadTeamDivisionId, conservativeInjuryEndDate, resolveIncidentInjuryEndDate,
 } from "./injuryRaceDays.js";
 import { SEASON_RACE_DATES, SEASON_RACE_DAYS_DEFAULT, resolveSeasonWindow } from "./calendarStartDate.js";
@@ -224,4 +224,25 @@ test("loadTeamDivisionId: fail-safe null ved fejl og ved manglende hold", async 
     await loadTeamDivisionId({ supabase: mockSupabase({ races: [{ league_division_id: 3 }] }), teamId: "t1" }),
     3,
   );
+});
+
+// #9339 (A2): maerket "Skadet: N loebsdage tilbage" skrives lige efter en koert loebsdag.
+test("#9339 injuryRaceDaysAfterRun = antal kommende loebsdage, hvor isInjuredOnRaceDay er sand", () => {
+  const SEASON = "season-9339";
+  for (const end of [38, 40, 41, 42, 45, 60]) {
+    for (const lastRun of [36, 39, 40, 41, 42]) {
+      const condition = { injury_end_game_day: end, injury_season_id: SEASON, injured_until: "2099-01-01" };
+      const upcoming = Array.from({ length: 80 }, (_, i) => lastRun + 1 + i)
+        .filter((gameDay) => isInjuredOnRaceDay({ condition, seasonId: SEASON, gameDay, tickDate: "2026-12-08" })).length;
+      assert.equal(injuryRaceDaysAfterRun({ endGameDay: end, lastRunGameDay: lastRun }), upcoming, `end ${end}, koert ${lastRun}`);
+    }
+  }
+});
+test("#9339 maerket: en dag for meget og en rask rytter (de to prod-fund)", () => {
+  // Skadet pas 1-2 i dag (loebsdag 41-42), sidst koert 40: 2 dage tilbage, ikke 3.
+  assert.equal(injuryRaceDaysAfterRun({ endGameDay: 42, lastRunGameDay: 40 }), 2);
+  assert.equal(injuryRaceDaysLeft({ endGameDay: 42, currentGameDay: 40 }), 3, "den gamle skrivning talte den koerte dag med");
+  // Sidste skadede loebsdag er koert: rask fra naeste loebsdag, maerket skjules (0), ikke "1 tilbage".
+  assert.equal(injuryRaceDaysAfterRun({ endGameDay: 40, lastRunGameDay: 40 }), 0);
+  assert.equal(injuryRaceDaysAfterRun({ endGameDay: 40, lastRunGameDay: null }), 0, "ukendt koert dag giver aldrig et opfundet tal");
 });

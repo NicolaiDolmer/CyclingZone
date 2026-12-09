@@ -21,7 +21,7 @@
 //
 //   injury_end_game_day   — SIDSTE skadede loebsdag (0-baseret, som DB'en, §0b)
 //   injury_season_id      — hvilken saesons akse den loebsdag hoerer til
-//   injury_race_days_left — resterende loebsdage inkl. i dag, opfrisket hvert tick
+//   injury_race_days_left — resterende ukoerte loebsdage inkl. den naeste, opfrisket hvert tick (#9339)
 //
 // `injured_until` UDLEDES saa af `injury_end_game_day`: datoen for den foerste
 // loebsdag >= slut-loebsdagen der rent faktisk har en etape i kalenderen. Gaten og
@@ -138,6 +138,23 @@ export function injuryRaceDaysLeft({ endGameDay, currentGameDay } = {}) {
   if (!Number.isFinite(end) || !Number.isFinite(now)) return 0;
   const left = end - now + 1;
   return left > 0 ? left : 0;
+}
+
+/**
+ * #9339 (A2): resten efter en loebsdag, der ER koert. Motoren og loebet skriver
+ * feltet lige efter `lastRunGameDay` er afgjort; den indevaerende loebsdag er da den
+ * NAESTE, ikke den koerte. Svaret er antallet af kommende loebsdage, hvor
+ * `isInjuredOnRaceDay` er sand (testet dag for dag), saa maerket aldrig taeller en
+ * koert dag med og staar paa 0 (skjult) for en rytter, der er rask fra naeste loebsdag.
+ *
+ * @param {{endGameDay: number|null, lastRunGameDay: number|null}} args
+ * @returns {number} 0 = rask fra naeste loebsdag.
+ */
+export function injuryRaceDaysAfterRun({ endGameDay, lastRunGameDay } = {}) {
+  if (lastRunGameDay == null) return 0;
+  const last = Number(lastRunGameDay);
+  if (!Number.isFinite(last)) return 0;
+  return injuryRaceDaysLeft({ endGameDay, currentGameDay: last + 1 });
 }
 
 /**

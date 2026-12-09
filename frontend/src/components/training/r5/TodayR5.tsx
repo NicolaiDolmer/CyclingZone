@@ -17,6 +17,7 @@
 
 import { Fragment, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { Link } from "react-router";
 import ButtonJs from "../../ui/Button.jsx";
 import EmptyState from "../../ui/EmptyState.jsx";
@@ -35,6 +36,7 @@ import type { DecisionRow } from "../DailyDecision.tsx";
 import { buildAllDecisions } from "../DailyDecisionModel.ts";
 import FatigueRuleSummary from "../FatigueRuleSummary.tsx";
 import { raceSlotsFor, type ForecastResponse } from "../FatigueForecastModel.ts";
+import TodayGameDayStrip from "../TodayGameDayStrip.tsx";
 import { ranSlotsFor } from "../settleAfterStage7982/settleAfterStageModel.ts"; // #9157
 import { TIRED_FATIGUE_FROM } from "../trainingOverview.ts";
 import { hasOwnProgram } from "../todayRowModel.ts";
@@ -52,9 +54,9 @@ import { ageForSeason, contractExpiringBadgeKey, retirementRiskBadgeKey } from "
 import { groupRidersByType, UNTYPED_KEY } from "../../../lib/trainingRoster.js";
 import { formatDate } from "../../../lib/intl.js";
 import {
-  AGE_FILTERS, ALL_SESSIONS_STORAGE_KEY, EFFORTS, NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE, PENDING,
+  AGE_FILTERS, ALL_SESSIONS_STORAGE_KEY, EFFORTS, NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE, PENDING, INJURED,
   bulkPlan, bulkPlanLevels, dayEffort, dayFields, dayLoad, effortOf, effortOfIntensity, fieldEfforts, filtersActive, levelForDayEntry, matchesFilters,
-  matchesOverview, nextSort, overviewCounts, planEffort, readStoredFlag, settledDayFields, settledFieldEfforts, showsInjuryRisk,
+  matchesOverview, nextSort, overviewCounts, planEffort, readStoredFlag, settledDayFields, settledFieldEfforts, settledSession, showsInjuryRisk,
   canSetTrainingToday, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
   writeForEffort, writeForLevel, writeForTraining, writeForTrainingAtLevel, writeStoredFlag, yourDay,
   STATUS_TONE, assistantVerdict, statusWordKey,
@@ -62,14 +64,6 @@ import {
   type SortKey, type StatusKey, type StatusTone, type YourDay,
 } from "./todayR5Model.ts";
 import EffortPickerR5, { HardRiskIcon, HardRiskLine } from "./EffortPickerR5.tsx";
-
-// Et afregnet felts traening: hviledage som deres dagtype, ellers sessionen (samme
-// stige som den gamle fanes afregnede kolonne).
-function settledSession(activity: SettledActivity): string | null {
-  if (!activity.focus && !activity.intensity) return null;
-  const day = dayTypeForProgram(activity) as string;
-  return (DAY_TYPES_WITHOUT_SESSION as readonly string[]).includes(day) ? day : (sessionForProgram(activity) as string | null);
-}
 
 // Knappen er .jsx; dens props skrives her een gang (samme greb som reportXp/ui.ts).
 const Button = ButtonJs as unknown as ComponentType<{ type?: "button"; variant?: string; size?: string; iconLeft?: ReactNode; onClick?: () => void; children?: ReactNode; "data-testid"?: string }>;
@@ -374,25 +368,45 @@ function DayLine({ row, r5 }: { row: Row; r5: TodayR5Props }) {
   if (r5.trainedToday) {
     return <span>{tR5("trained")}{row.effective && <> · <EffortWord effort={row.effective} /></>}</span>;
   }
+  // #9339 (ejer 8/12, billede A): de pas, skaden goer til hvile, staar foerst.
+  const injured = slotsWhere(row.fields, (f) => f === INJURED);
+  const injuredPart = injured.length ? (
+    <><span className="font-semibold text-cz-danger">{tR5("yourDay.injured")}</span> {onSlots(tR5, injured)}</>
+  ) : null;
   if (day) {
     const effort = row.ownEffort;
     const withEffort = day.session !== "rest" && day.session !== RECOVERY_CHOICE && effort;
     return (
       <span data-testid="r5-your-day">
-        {tR5("source.own")}: <span className="font-medium text-cz-1">{name(day.session)}</span>
+        {tR5("source.own")}: {injuredPart && <>{injuredPart}, </>}<span className="font-medium text-cz-1">{name(day.session)}</span>
         {withEffort && <>, <EffortWord effort={effort} /></>}{" "}
-        {day.count === day.free ? tR5("yourDay.onAll", { n: day.count }) : tR5("yourDay.onSome", { n: day.count, total: day.free })}
+        {injuredPart ? onSlots(tR5, slotsWhere(row.fields, (f) => f === day.session))
+          : day.count === day.free ? tR5("yourDay.onAll", { n: day.count }) : tR5("yourDay.onSome", { n: day.count, total: day.free })}
       </span>
     );
   }
   if (row.program.kind !== "none") {
     return (
       <span>
+        {injuredPart && <>{injuredPart} · </>}
         {row.program.kind === "own" ? tR5("program.own") : tR5(`source.${row.program.kind}`)}: {row.effective ? <EffortWord effort={row.effective} /> : tR5("source.noDay")}
       </span>
     );
   }
-  return <span>{tR5("source.noDay")}</span>;
+  return <span>{injuredPart && <>{injuredPart} · </>}{tR5("source.noDay")}</span>;
+}
+
+/** 0-baserede felter, der opfylder testen (#9339). */
+function slotsWhere(fields: readonly Field[], test: (f: Field) => boolean): number[] {
+  return fields.flatMap((f, slot) => (test(f) ? [slot] : []));
+}
+
+/** "paa pas 1 til 2" / "paa pas 3, 5": samlede felter som interval, ellers en liste (#9339). */
+function onSlots(tR5: TFunction, slots: readonly number[]): string {
+  const n = slots.map((slot) => slot + 1);
+  const contiguous = n.length > 1 && n.every((v, i) => i === 0 || v === n[i - 1] + 1);
+  const list = contiguous ? tR5("yourDay.slotRange", { from: n[0], to: n[n.length - 1] }) : n.join(", ");
+  return tR5("yourDay.onSlots", { n: n.length, list });
 }
 
 // Det raekken siger ved hover/fokus/tryk: dagen, skaderisikoen paa Haard og assistentens dom.
@@ -561,6 +575,9 @@ function SessionsRow({ row, r5, mobile = false }: { row: Row; r5: TodayR5Props; 
             </span>,
           );
         }
+        if (f === INJURED) {
+          return wrap(<span className="flex min-h-9 items-center rounded-cz border border-cz-border bg-cz-subtle px-2 text-xs text-cz-2 max-sm:min-h-11">{t("dailyReceipt.injured")}</span>);
+        }
         if (f === STAGE) {
           return wrap(
             <span className="flex min-h-9 items-center gap-1.5 rounded-cz bg-cz-1 px-2 text-xs font-semibold text-cz-card max-sm:min-h-11">
@@ -725,9 +742,10 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
       planSession: planSession ?? null,
       raceSlots,
       pendingSlots: riderForecast?.pendingSlots,
+      injuredSlots: riderForecast?.injuredSlots,
     });
     // Codex P2 paa #8511: et allerede koert felt viser kvitteringen, ikke den redigerbare plan.
-    const fields = settledDayFields(planned, r5.settledToday?.[id], settledSession, r5.settledGameDays);
+    const fields = settledDayFields(planned, r5.settledToday?.[id], settledSession, r5.settledGameDays ?? r5.forecast?.gameDays);
     // #9157: en loebsrytters frie felter kendes kun, naar prognosen har vist hans loebsfelter;
     // felter med kvittering (#7982) er koert og kan ikke aendres.
     const raceFieldsKnown = hasForecastFields;
@@ -966,6 +984,11 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
   // Bredderne er regnet til indholdsbredden ved 1440 (ca. 1165 px): ingen vandret scroll dér.
   // Markering + fold-ud deler den foerste celle, og assistent + menu den sidste.
   const colCount = 12;
+  const gameDays = r5.forecast?.gameDays ?? r5.settledGameDays;
+  const gameDayStrip = (row: Row) => gameDays?.length ? (
+    <TodayGameDayStrip riderName={row.name} fields={row.fields}
+      gameDays={gameDays} raceStages={r5.forecast?.riders?.[row.id]?.raceStages} />
+  ) : null;
   const onSort = (k: SortKey) => setSort((s) => nextSort(s, k));
   const CELL = "px-1.5 py-1.5";
   const desktopTable = (
@@ -1037,7 +1060,9 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                     {/* #9157: kun en rytter med loeb paa ALLE dagens loebsdage mister vaelgeren; loeb paa een loebsdag laaser kun det felt. */}
                     {!canSetTrainingToday(row) || locked ? (
                       <td colSpan={2} className={`relative ${CELL}`}>
-                        {!canSetTrainingToday(row) ? <RaceCell row={row} /> : <TrainedMark row={row} />}
+                        {row.fields.every((field) => field === INJURED)
+                          ? <span className="text-xs text-cz-2">{t("dailyReceipt.injured")}</span>
+                          : !canSetTrainingToday(row) ? <RaceCell row={row} /> : <TrainedMark row={row} />}
                       </td>
                     ) : (
                       <>
@@ -1064,6 +1089,11 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                       </span>
                     </td>
                   </tr>
+                  {gameDays?.length ? (
+                    <tr className={o || sel ? "bg-cz-subtle/40" : ""}>
+                      <td colSpan={colCount} className="px-3 pb-2 ps-10">{gameDayStrip(row)}</td>
+                    </tr>
+                  ) : null}
                   {o && (
                     <tr className="bg-cz-subtle/40">
                       <td />
@@ -1157,6 +1187,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                       )}
                     </dl>
                   </div>
+                  {!pickMode && gameDays?.length ? <div className="px-3 pb-2">{gameDayStrip(row)}</div> : null}
                   {/* #9157: loeb paa een loebsdag laaser kun det felt, ikke de andre fire */}
                   {canSetTrainingToday(row) && !pickMode && (
                     <div className="flex flex-col gap-1.5 px-3 pb-2" data-testid="r5-onetap">
