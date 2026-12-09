@@ -1,5 +1,5 @@
 // ProgramR5 — fanen Program paa den nye traeningsside R5 (#7456/#7947, ejer 20/11),
-// bag kontakten training_page_r5. Specifikationen er R5-skitsen
+// som fallback for training_w1_v2. Specifikationen er R5-skitsen
 // (design/7947-r5-program, R5Program.tsx), ejerens wireframe 17/11 og
 // beslutningerne paa #7456:
 //   - biblioteket til venstre: programmer oeverst, grupper og ryttere med egen plan

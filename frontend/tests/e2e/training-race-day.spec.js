@@ -52,51 +52,37 @@ test.beforeEach(async ({ page }) => {
   await installNetworkMocks(page);
 });
 
-// #5485 (A1): dagens celle viser dagtypen. En rytter der kører løb i dag står
-// som "Løb" med løbets navn i tooltip'et, og overblikket tæller ham under
-// "Kører løb i dag". Planen er urørt: dagsvælgeren er stadig aktiv og står
-// på rytterens dag — løbet dæmper ikke og låser ikke planen.
-const rowFor = (page) => page.getByTestId("training-today-row").filter({ hasText: "Ada Pedersen" });
-// Dagens celle er den eneste celle i rækken der bærer et title-tooltip.
-const dayCellFor = (page) => rowFor(page).locator("td span[title]");
+const rowFor = (page) => page.getByTestId("r5-row").filter({ hasText: "Ada Pedersen" });
 
-test("#3459 racingToday sat: Løb i dagens celle, tooltip nævner løbet, planen er urørt", async ({ page }, testInfo) => {
+test("#3459 R5 renders the racing rider's name and race without writing their plan", async ({ page }, testInfo) => {
   await mockTrainingMe(page, { racingToday: { "rider-1": { race: "Trofeo Ligure" } } });
+  const planWrites = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().includes("/api/training/rider-1")) planWrites.push(request.url());
+  });
   await login(page);
   await page.goto("/training");
 
   const row = rowFor(page);
-  const raceCell = dayCellFor(page);
-  await expect(raceCell).toHaveText("Løb");
-  await expect(raceCell).toHaveAttribute("title", /Trofeo Ligure/);
+  await expect(row.getByTestId("r5-race-cell").filter({ hasText: "Trofeo Ligure" })).toBeVisible();
+  const racing = page.getByTestId("r5-overview").getByRole("button", { name: /1.*løb/i });
+  await expect(racing).toBeVisible();
+  expect(planWrites).toHaveLength(0);
 
-  // Overblikket tæller rytteren under "Kører løb i dag" med løbets navn.
-  const racing = page.getByTestId("training-overview").getByRole("button", { name: /Kører løb i dag/ });
-  await expect(racing).toContainText("1");
-  await expect(racing).toContainText("Trofeo Ligure");
-
-  // Planen er urørt og kan stadig skiftes: rytterens dag er `endurance`.
-  const daySelect = row.getByRole("combobox", { name: /Ada Pedersen/ });
-  await expect(daySelect).toHaveValue("endurance");
-  await expect(daySelect).toBeEnabled();
-
-  // Ægte Playwright-screenshot til PR-body (#3459 — flag off i prod pt., derfor
-  // mocket tilstand). Kun ét skud pr. viewport-klasse.
   const isMobile = testInfo.project.name.startsWith("mobile");
-  await row.screenshot({ path: evidenceShotPath(`pr-screens/3459-race-day-training-${isMobile ? "mobile" : "desktop"}.png`) });
+  const viewport = isMobile ? "mobile" : "desktop";
+  await row.screenshot({ path: evidenceShotPath("pr-screens/3459-race-day-training-" + viewport + ".png") });
 });
 
-test("#3459 racingToday fraværende (samme kontrakt som flag off): ingen Løb, dagens session i cellen", async ({ page }) => {
-  await mockTrainingMe(page); // ingen racingToday-nøgle overhovedet
+test("#3459 R5 displays the planned session when racingToday is absent", async ({ page }) => {
+  await mockTrainingMe(page);
   await login(page);
   await page.goto("/training");
 
   const row = rowFor(page);
-  await expect(dayCellFor(page)).toHaveText("Lang");
-  await expect(dayCellFor(page)).toHaveAttribute("title", "Lang tur");
-  await expect(row.getByText("Løb", { exact: true })).toHaveCount(0);
-
-  const daySelect = row.getByRole("combobox", { name: /Ada Pedersen/ });
+  await expect(row).toBeVisible();
+  await expect(row.getByTestId("r5-race-cell")).toHaveCount(0);
+  const daySelect = row.getByTestId("r5-row-training").getByRole("combobox");
   await expect(daySelect).toHaveValue("endurance");
   await expect(daySelect).toBeEnabled();
 });

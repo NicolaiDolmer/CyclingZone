@@ -84,7 +84,13 @@ test("every onboarding step maps to a page that mounts a tour", async () => {
 });
 
 for (const [step, { route, anchor }] of Object.entries(STEP_ROUTE_AND_FIRST_ANCHOR)) {
-  test(`tour for ${step} renders a real first step on ${route}`, async ({ page }) => {
+  test(`tour for ${step} renders a real first step on ${route}`, async ({ page, isMobile }, testInfo) => {
+    const training = step === "first_training_run";
+    const width = isMobile ? 390 : 1440;
+    if (training) {
+      await page.setViewportSize({ width, height: isMobile ? 844 : 900 });
+      await page.clock.setFixedTime(new Date("2026-11-23T12:00:00Z"));
+    }
     const tourPage = TOUR_PAGE_BY_STEP[step];
     // Samme localStorage-nøgle/-form som lib/onboardingTour.js' startTour().
     await page.addInitScript((p) => {
@@ -93,12 +99,25 @@ for (const [step, { route, anchor }] of Object.entries(STEP_ROUTE_AND_FIRST_ANCH
 
     await page.goto(route);
 
-    // Ankeret skal findes i markup'en — ellers ville touren vise sin
-    // "target ikke fundet"-fallback i stedet for at pege på noget konkret.
-    await expect(page.locator(`[data-tour="${anchor}"]`).first()).toBeAttached();
-
-    // Og selve tooltip'en skal være fremme med tekst (ikke en tom/rå i18n-nøgle).
+    const target = page.locator(`[data-tour="${anchor}"]`);
     const tip = page.getByRole("dialog").filter({ hasText: /1\// }).first();
+    if (training) {
+      const firstControl = page.getByTestId("r5-row-training").first();
+      await expect(firstControl).toBeVisible();
+      if (process.env.CZ_9338_TOUR_CAPTURE === "1") {
+        await firstControl.scrollIntoViewIfNeeded();
+        const tour = (await target.count()) ? tip : page.getByRole("button", { name: "Afslut tour", exact: true });
+        await expect(tour).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({ path: testInfo.outputPath(width + ".png"), animations: "disabled" });
+        console.log("9338 tour " + width + " " + JSON.stringify(await tour.innerText()));
+      }
+      await expect(target).toHaveCount(1);
+      await expect(target).toBeVisible();
+      await expect(firstControl.locator("..")).toHaveAttribute("data-tour", anchor);
+    } else {
+      await expect(target.first()).toBeAttached();
+    }
     await expect(tip).toBeVisible();
     await expect(tip).not.toContainText("tour.");
   });

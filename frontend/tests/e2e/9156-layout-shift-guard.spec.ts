@@ -14,7 +14,7 @@ import { installNetworkMocks, json, RIDERS, TEST_TEAM, TEST_USER } from "./fixtu
 // land in a realistic, staggered order instead of all at once from the mocks.
 // Each page runs with the mocks' default flags and with every flag the registry
 // marks live (docs/FEATURE_REGISTRY.yml), which is the page players get
-// (training_page_r5 since 21/11, W1 v2 since 3/12).
+// (R5 since 21/11, W1 v2 since 3/12).
 // The guard fails when the tabs or the table move at all, and when the page's
 // CLS passes Google's "good" line (0.1). The sidebar's own shifts belong to the
 // menu track (#9153) and are listed in the failure message.
@@ -147,7 +147,6 @@ const CASES: Array<{ name: string; path: string; routes?: Setup }> = [
 
 test("#9156: the fixtures and the registry give what the guard needs", () => {
   expect(OWN_RIDER, "a rider on the test team").toBeTruthy();
-  expect(LIVE_FLAGS.training_page_r5, "training_page_r5 is live in the registry").toBe(true);
 });
 
 for (const { name, path, routes } of CASES) {

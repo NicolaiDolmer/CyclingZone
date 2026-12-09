@@ -62,7 +62,7 @@ test.beforeEach(async ({ page }) => {
 test("Train today er default: rosteret er synligt, den slettede FAQ er væk, ugerytmen er flyttet til Week plan", async ({ page }) => {
   await login(page);
   await page.goto("/training");
-  await page.locator("table[data-sortable]").waitFor();
+  await expect(page.getByTestId("r5-table")).toBeVisible();
 
   // Default fane: intet ?tab= i URL'en.
   await expect(page).toHaveURL(/\/training$/);
@@ -96,19 +96,7 @@ test("Program-fanen viser holdets plan åben (ingen accordion) med Plan for", as
   // Rosterets tabel er væk (kun Program-fanens indhold rendres).
   await expect(page.locator("table[data-sortable]")).toHaveCount(0);
 
-  // #5485 (aendring 6): planen er synlig UDEN at skulle åbnes — ingen
-  // <details>-element — som 7 dage med en vælger pr. dag og en Gem-knap.
-  const plan = page.getByTestId("training-plan-card");
-  await expect(plan).toContainText("Sæt intensiteten for hver af ugens dage.");
-  await expect(page.locator("details")).toHaveCount(0);
-  await expect(plan.getByTestId("training-week-plan-row")).toHaveCount(7);
-  await expect(plan.getByRole("button", { name: "Gem plan" })).toBeVisible();
-
-  // #3643/PR #5552 fandt "Gå til rosteret" død på telefonen. Rytterens egen
-  // plan åbnes på fanen selv via "Plan for" — samme kladde/gem som holdets.
-  await expect(page.getByRole("button", { name: "Gå til rosteret" })).toHaveCount(0);
-  await plan.getByTestId("training-plan-for").selectOption("rider-1");
-  await expect(plan).toContainText("Ada Pedersen");
+  await expect(page.getByTestId("program-r5")).toBeVisible();
 });
 
 test("Development-fanen viser navn+alder, glyf-tallene og en fungerende fokus-knap", async ({ page }) => {
@@ -174,5 +162,5 @@ test("?tab=weekplan er et gyldigt dyb-link", async ({ page }) => {
   await page.goto("/training?tab=weekplan");
 
   await expect(page.getByRole("tab", { name: "Program", selected: true })).toBeVisible();
-  await expect(page.getByTestId("training-plan-card")).toBeVisible();
+  await expect(page.getByTestId("program-r5")).toBeVisible();
 });

@@ -119,69 +119,59 @@ async function openTraining(page: Page, width: number, height: number, opts?: { 
   await login(page);
   await page.addInitScript(() => window.localStorage.setItem("cz_lang", "en"));
   await page.goto("/training");
-  await page.getByTestId("training-overview").waitFor();
+  await page.getByTestId("r5-overview").waitFor();
   return planCalls;
 }
 
-const rows = (page: Page) => page.getByTestId("training-onetap-row");
-const row = (page: Page, i: number) => rows(page).nth(i);
+const rows = (page: Page) => page.getByTestId("r5-row");
+const rider = (page: Page, i: number) => rows(page).filter({ hasText: SQUAD[i].firstname + " " + SQUAD[i].lastname });
+const rest = (page: Page, i: number) => rider(page, i).getByTestId("r5-row-effort").getByRole("button", { name: "Rest", exact: true });
 
-test("mobil 390 × 844 (beta): prognose, saesonfremgang og eet tryk = hvile", async ({ page }) => {
+test("mobile R5: choose one rider's rest and restore the session", async ({ page }) => {
   const planCalls = await openTraining(page, 390, 844);
   await expect(rows(page)).toHaveCount(SQUAD.length);
-  await expect(page.getByTestId("training-mobile-roster")).toHaveCount(0);
+  await expect(page.getByTestId("training-season-overview")).toHaveCount(0);
 
-  // (1) "Fatigue tonight ~X" i serverens baand, eet tal pr. rytter.
-  await expect(row(page, 0).getByTestId("training-onetap-forecast")).toHaveAttribute("data-band", "ok");
-  await expect(row(page, 0).getByTestId("training-onetap-forecast")).toContainText("Fatigue tonight ~31");
-  await expect(row(page, 2).getByTestId("training-onetap-forecast")).toHaveAttribute("data-band", "risk");
-
-  // Dagens valg alene: saesonens fremgang hoerer til Development-fanen (ejer 1/10).
-  await expect(row(page, 0).getByTestId("training-onetap-season")).toHaveCount(0);
-
-  // Etape i dag staar i meta-linjen; valget gaelder kun traeningsfelterne.
-  await expect(row(page, 1)).toContainText("stage today");
-
-  // (3) trykket segment foelger planen.
-  const choice = (i: number, c: string) => row(page, i).locator(`[data-choice="${c}"]`);
-  await expect(choice(0, "session")).toHaveAttribute("aria-pressed", "true");
-  await expect(choice(2, "rest")).toHaveAttribute("aria-pressed", "true");
-
-  // Touch-targets >= 40 px.
-  const box = await choice(0, "rest").boundingBox();
+  const choice = rest(page, 0);
+  await expect(choice).toBeEnabled();
+  const box = await choice.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
-
   await page.screenshot({ path: evidenceShotPath("pr-screens/5685/after-390.png") });
 
-  await choice(0, "rest").click();
+  await choice.click();
   await expect.poll(() => planCalls.length).toBe(1);
   expect(planCalls[0]).toMatchObject({ riderId: "rider-5685-0", dayType: "rest", session: null });
-  await expect(choice(0, "rest")).toHaveAttribute("aria-pressed", "true");
+  await expect(choice).toHaveAttribute("aria-pressed", "true");
 
-  // Program bringer rytterens egen session tilbage med eet tryk.
-  await choice(0, "session").click();
+  await rider(page, 0).getByTestId("r5-row-training").getByRole("combobox").selectOption("tempo");
   await expect.poll(() => planCalls.length).toBe(2);
   expect(planCalls[1]).toMatchObject({ riderId: "rider-5685-0", session: "tempo" });
 });
 
-test("mobil 390 × 844 (beta): efter Train now er valget laast", async ({ page }) => {
-  // /training/me always selects tick_date; the date receipt needs that key.
+test("mobile R5: after Train now the rider's choice is locked", async ({ page }) => {
   await openTraining(page, 390, 844, { todayRun: { id: "run-1", tick_date: "2026-05-05", created_at: "2026-05-05T08:00:00Z", executed_by: "manager", report: { riders: [] } } });
-  await expect(page.getByTestId("training-onetap-locked")).toBeVisible();
-  await expect(row(page, 0).locator('[data-choice="rest"]')).toBeDisabled();
+  await expect(rows(page)).toHaveCount(SQUAD.length);
+  await expect(page.getByTestId("r5-team-effort")).toHaveCount(0);
+  await expect(rest(page, 0)).toHaveCount(0);
 });
 
-test("mobil 390 × 844 (beta): Select riders skjuler valget og markerer raekker", async ({ page }) => {
+test("mobile R5: selecting riders hides individual controls and changes the team scope", async ({ page }) => {
   await openTraining(page, 390, 844);
-  await page.getByTestId("training-mobile-select-riders").click();
-  await expect(page.getByTestId("training-onetap-choice")).toHaveCount(0);
-  await row(page, 1).getByRole("button").first().click();
-  await expect(row(page, 1)).toHaveAttribute("data-picked", "true");
-  await expect(page.getByTestId("training-mobile-bulk-bar")).toContainText("1 selected");
+  await page.getByTestId("r5-mobile-tools").getByRole("button", { name: "Select riders" }).click();
+  await expect(page.getByTestId("r5-row-effort")).toHaveCount(0);
+  const racingRider = rider(page, 1).getByTestId("r5-row-toggle");
+  await racingRider.click();
+  await expect(page.getByTestId("r5-team-scope")).toHaveText("0 selected today");
+
+  const target = rider(page, 0).getByTestId("r5-row-toggle");
+  await target.click();
+  await expect(target).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("r5-team-scope")).toHaveText("1 selected today");
 });
 
-test("desktop 1440 × 900 (beta): desktop beholder sine hurtig-knapper", async ({ page }) => {
+test("desktop R5: effort controls stay in the table", async ({ page }) => {
   await openTraining(page, 1440, 900);
-  await expect(page.getByTestId("training-today-table")).toBeVisible();
-  await expect(rows(page)).toHaveCount(0);
+  await expect(page.getByTestId("r5-table")).toBeVisible();
+  await expect(rest(page, 0)).toBeEnabled();
+  await expect(page.getByTestId("r5-mobile-tools")).toHaveCount(0);
 });

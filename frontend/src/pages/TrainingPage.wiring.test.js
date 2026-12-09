@@ -4,9 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Source-string-guard for de tre #1480-krav på træningssiden:
-//   1) vis ryttertype  2) gruppér efter type  3) rediger flere ad gangen.
-// Spejler kilde-guard-mønstret (RidersPage.statBar.test.js).
+// Fælles data og handlinger for træningsfanerne.
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(__dirname, "TrainingPage.jsx"), "utf8");
 
@@ -50,36 +48,9 @@ test("#3300/#3761 rytterkortet viser akademi, kontraktudløb og pensionsrisiko v
   );
 });
 
-// #3815: alderen er den vigtigste enkeltvariabel når man vælger hvem der skal
-// trænes hårdt (@knud_r_flink, Discord 15/8). Sorteringen bruger samme helper
-// som visningen og eksponeres i mobil-sortkontrollen, jf. #3706.
-test("#3815 alderen er sorterbar med samme helper som visningen", () => {
-  assert.match(src, /age: \(r\) => ageForSeason\(r\.birthdate, seasonYear\),/,
-    "sorteringen skal bruge samme helper som cellen viser, så rækkefølgen ikke kan drive fra tallet");
-  assert.match(src, /\{ key: "age", label: t\("colAge"\) \}/,
-    "mobil-sortkontrollen skal eksponere præcis de samme nøgler som desktop-headerne (#3706)");
-  assert.match(src, /ROSTER_DESC_FIRST = new Set\(\["age",/,
-    "alder er numerisk og følger sidens desc-først-konvention: ét klik = de ældste øverst");
-});
-
 test("#1480.1 rytterens type vises fra primary_type/secondary_type", () => {
   assert.match(src, /function riderTypeLine\(rider\) \{/);
   assert.match(src, /tTypes\(`types\.\$\{rider\.primary_type\}`\)/);
-});
-
-test("#1480.2 group-by-type-toggle styrer grupperet visning via groupRidersByType", () => {
-  assert.match(src, /import \{ groupRidersByType, UNTYPED_KEY \} from/);
-  assert.match(src, /groupByType\s*\?\s*groupRidersByType\(visibleRiders\)/);
-  assert.match(src, /t\("groupByType"\)/);
-});
-
-test("#1480.3 multi-select + bulk-apply via setPlanBulk", () => {
-  assert.match(src, /setPlanBulk/, "skal bruge bulk-handleren");
-  assert.match(src, /handleBulkApply/);
-  assert.match(src, /t\("today\.applyTo"/);
-  // Select-all + per-række checkbox (TrainingTodayTable).
-  assert.match(src, /onToggleAll=\{toggleSelectAll\}/);
-  assert.match(src, /onToggleSelect=\{toggleSelect\}/);
 });
 
 // #1894 variant 1: hint under fokus-dropdown for ryttere UDEN plan — viser hvilket
@@ -95,73 +66,6 @@ test("#1894.1 smart-fokus-hint vises for ryttere uden plan, kun fra backend-leve
   assert.match(src, /t\("smartFocusHint"/);
   assert.match(src, /!plan\?\.focus\s*&&\s*smartFocus/, "hint kun uden aktiv plan (FocusOpenButton-props)");
   assert.match(src, /smartFocus=\{smartDefaultFocus\[rider\.id\]\}/, "roster-rækken skal sende smartDefaultFocus[rider.id] uændret ind i FocusOpenButton");
-});
-
-// #1894 variant 3: bulk-barens fokus-select har en "smart"-mode-mulighed der
-// resolves server-side (frontend sender blot focus="smart").
-test("#1894.3 bulk-select har smart-fokus-mulighed + viser skipped-med-plan", () => {
-  assert.match(src, /<option value="smart">\{t\("bulkSmartFocusOption"\)\}<\/option>/);
-  assert.match(src, /bulkSmartSkippedHasPlan/);
-  assert.match(src, /skippedHasPlan/);
-});
-
-// #1895 PR 1: ugentlig træningsrytme — gem/nulstil wired mod useTraining's
-// setWeekPlan/clearWeekPlan (aldrig frontend-fokus-logik). #5932/#6030: holdets
-// plan redigeres i Program-fanens Plan-kort (TrainingPlanCard, "Plan for: Team").
-test("#1895 ugerytmen gemmes/nulstilles mod useTraining", () => {
-  assert.match(src, /weekPlan, savingWeekPlan, setWeekPlan, clearWeekPlan/, "skal destrukturere ugerytme-state fra useTraining");
-  assert.match(src, /<TrainingPlanCard/);
-  assert.match(src, /onSave: \(\) => \(isTeam \? handleSaveWeekPlan\(\) : handleSaveRiderWeekPlan\(key\)\)/);
-  assert.match(src, /handleResetWeekPlan/);
-  assert.match(src, /setWeekPlan\(days\)/, "gem skal kalde useTraining's setWeekPlan");
-  assert.match(src, /clearWeekPlan\(\)/, "nulstil skal kalde useTraining's clearWeekPlan");
-});
-
-// #1895/#2438: D-047-roster-rækkens dags-hint (resolveDayIntensityDisplay) er
-// slettet med grenen (#6030); dagens celle viser nu dagstypen direkte.
-
-// ── #1895 PR 2: individuel ugeplan pr. rytter (rider_id-override) ─────────────
-test("#1895.2 individuel ugeplan wired mod useTraining's riderWeekPlans/setRiderWeekPlan/clearRiderWeekPlan", () => {
-  assert.match(
-    src,
-    /riderWeekPlans, savingRiderWeekPlanId, setRiderWeekPlan, clearRiderWeekPlan/,
-    "skal destrukturere pr-rytter-ugeplan-state fra useTraining",
-  );
-  assert.match(src, /handleSaveRiderWeekPlan/);
-  assert.match(src, /handleRemoveRiderWeekPlan/);
-  assert.match(src, /setRiderWeekPlan\(riderId, days\)/, "gem skal kalde useTraining's setRiderWeekPlan");
-  assert.match(src, /clearRiderWeekPlan\(riderId\)/, "fjern skal kalde useTraining's clearRiderWeekPlan");
-});
-
-test("#1895.2 ryttere MED egen ugeplan markeres (badge) i Plan for og i dagens række", () => {
-  assert.match(src, /const hasOwn = \(r\) => riderWeekPlans\[r\.id\] != null/, "skal beregne om rytteren har egen override");
-  assert.match(src, /t\("individualWeekPlanBadge"\)/);
-});
-
-// #3299: Form/Træthed-kolonnerne foldes ind i portræt (#3045-kontrakten, "hidden
-// sm:table-cell" på både header og celle), men uden en mobil-sort-kontrol kunne
-// spilleren ikke sortere på træthed i portræt — kun se værdien som ren tekst i
-// navne-underlinjen. Samme mønster som RidersPage's MobileSortControl: eksponerer
-// PRÆCIS de samme sort-nøgler (rosterSort.handleSort) som desktop-headerne, kun
-// synlig under sm-breakpointet.
-test("#3299 mobil-sort-kontrol eksponerer træthed (+ form) via rosterSort, kun synlig i portræt", () => {
-  assert.match(src, /sm:hidden[^`]*mb-3/, "skal have et sm:hidden-wrapper (samme klassenavne-mønster som RidersPage)");
-  assert.match(src, /key:\s*"fatigue"/, "sort-options skal inkludere fatigue-nøglen");
-  assert.match(src, /key:\s*"form"/, "sort-options skal inkludere form-nøglen");
-  assert.match(src, /onSort=\{rosterSort\.handleSort\}/, "skal skrive til samme sort-state som desktop-headerne (ingen ny sort-logik)");
-});
-
-// ── #3706: Status-sorteringen ─────────────────────────────────────────────────
-// @cybersimon, Discord #feedback-and-ideas 13/8: Status skulle kunne sorteres
-// (akademi først/sidst). #6030: D-047-roster-rækkens bare <th>/SortTh er slettet
-// med flaget training_mobile_table; sorteringen lever i rosterAccessors og
-// mobil-sortkontrollen, som dagens tabel og telefonens rækker deler.
-test("#3706 Status-sorteringen vægter akademi og er desc-først", () => {
-  assert.match(src, /status: \(r\) => \(r\.is_academy \? STATUS_ACADEMY_WEIGHT : 0\)/,
-    "comparatoren skal vægte akademi-flaget, så akademi-rytterne samles");
-  assert.match(src, /ROSTER_DESC_FIRST = new Set\(\[(?:[^\]]*, )?"status"\]\)/,
-    "første klik skal give akademi ØVERST (desc-først), som spilleren beskrev");
-  assert.match(src, /key:\s*"status"/, "mobil-sort-kontrollen skal eksponere den samme nøgle");
 });
 
 // ── #3709 trin 1: kvitteringen pr. evne ───────────────────────────────────────

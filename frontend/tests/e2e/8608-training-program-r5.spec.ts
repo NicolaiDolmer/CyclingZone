@@ -25,7 +25,7 @@ test("Program R5 requires a catalog choice and confirms rider and group assignme
   await page.clock.setFixedTime(new Date("2026-11-23T12:00:00Z"));
   await installNetworkMocks(page);
   await page.route("**/api/feature-flags", (route) => json(route, {
-    flags: { training_page_r5: true, training_groups: true, training_programs: true, training_program_cells: true },
+    flags: { training_groups: true, training_programs: true, training_program_cells: true },
   }));
   await page.route("**/rest/v1/riders**", (route) => route.request().method() === "OPTIONS"
     ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) })
@@ -82,6 +82,14 @@ test("Program R5 requires a catalog choice and confirms rider and group assignme
   const addTarget = page.getByTestId("program-r5-add-target");
   await expect(copy).toBeDisabled();
   let library = await openLibrary();
+  if (isMobile) {
+    await expect(library).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).last().click();
+    await expect(library).toBeHidden();
+    expect(writes).toEqual([]);
+    library = await openLibrary();
+  }
   await expect(library.getByRole("button", { pressed: true })).toHaveCount(0);
   await expect(addTarget).toHaveCount(0);
   await library.getByTestId("program-r5-group").filter({ hasText: "Group A" })

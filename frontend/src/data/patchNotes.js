@@ -3369,7 +3369,6 @@ export const PATCHES = [
       "category": "improved",
       "audience": "player",
       "rollout": "switched_on",
-      "flag": "training_page_r5",
       "topic": "Training",
       "area": "training",
       "en": {
@@ -3544,7 +3543,6 @@ export const PATCHES = [
       "category": "new",
       "audience": "player",
       "rollout": "switched_on",
-      "flag": "training_page_r5",
       "topic": "Training",
       "area": "training",
       "highlight": true,

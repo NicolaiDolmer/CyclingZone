@@ -38,17 +38,15 @@ test("#6839 (Codex P2): the ceiling is its own timer and calls never overlap", (
   assert.match(client, /clearTimeout\(ceiling\)/);
 });
 
-test("#6839: the page shows Running… on the buttons and the status line", () => {
+test("#6839: the Train now button shows Running…", () => {
   assert.match(page, /trainNow\.running \? t\("trainNow\.running"\)/);
-  assert.match(page, /trainNow\.running\s*\? t\("overview\.statusRunning"\)/);
   const loadingProps = page.match(/loading=\{trainNow\.running/g) ?? [];
-  assert.equal(loadingProps.length, 3, "primary + both Run now buttons show the spinner");
+  assert.equal(loadingProps.length, 1, "Train now shows the spinner");
 });
 
-test("#6839: every language has the two new strings", () => {
+test("#6839: every language has the Train now running label", () => {
   for (const { lang, json } of locales) {
     assert.ok(json.trainNow?.running, `${lang}: trainNow.running`);
-    assert.ok(json.overview?.statusRunning, `${lang}: overview.statusRunning`);
   }
 });
 

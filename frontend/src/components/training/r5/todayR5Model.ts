@@ -90,7 +90,7 @@ const SKILL = new Set(["technique", "aero", "loebslaere"]);
 
 // --- Indsatsvaelgeren Let/Mellem/Haard (#7947 PR 3, ejer 20/11) ------------------
 //
-// Bag kontakterne training_effort_levels OG training_page_r5 kan hver session koeres
+// Bag kontakten training_effort_levels kan hver session koeres
 // paa Let, Mellem eller Haard. Niveauerne er spillets egne tre (samme ord som en
 // sessions niveau i dag); backend kalder det midterste "normal", R5-fladen "medium".
 // Hvile er et eget valg: ingen session, intet niveau. Kontakten off = ingen af
@@ -508,7 +508,7 @@ export function statusWordKey(key: StatusKey): string | null {
 //
 // Tilbage som een kort linje/et ikon i raekken: "Assistenten er enig" eller
 // "Assistenten foreslaar X" med eet tryk. Samme regler som den gamle fanes
-// Assistent-kolonne (TrainingTeamTableBModel.assistantKindFor): kun foer dagen er
+// Assistent-kolonne: kun foer dagen er
 // laast, og kun med dagens beslutning taendt; et forslag om aktiv restitution vinder;
 // en rytter uden dag faar assistentens egen traening, eller intet naar den ingen har.
 
@@ -729,4 +729,16 @@ export function writeStoredFlag(storage: Pick<Storage, "setItem"> | null | undef
   } catch {
     // catch-ok: privat vindue eller blokeret lager; valget gaelder saa kun dette besoeg.
   }
+}
+
+// "Dage 70+": et tal pr. rytter. Feltet mangler hele vejen (flag off, fejl) =
+// null = en streg, aldrig et opdigtet 0. Feltet findes men rytteren er ikke
+// med = 0 dage.
+export function daysOverLimit(
+  byRider: Record<string, number> | null | undefined,
+  riderId: string,
+): number | null {
+  if (!byRider) return null;
+  const n = Number(byRider[riderId] ?? 0);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
