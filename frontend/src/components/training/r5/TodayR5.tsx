@@ -849,6 +849,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
   const isOpen = (id: string) => allSessions || open.has(id);
   const locked = r5.trainedToday;
 
+  // Only render the visible layout, so its first training control gets the tour anchor.
   let firstQuick = true;
   const tourAnchor = () => { const f = firstQuick; firstQuick = false; return f ? "training-focus" : undefined; };
 
@@ -961,7 +962,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
   const colCount = 12;
   const onSort = (k: SortKey) => setSort((s) => nextSort(s, k));
   const CELL = "px-1.5 py-1.5";
-  const desktopTable = (
+  const renderDesktopTable = () => (
     // Smallere end tabellen (fx 1280): tabellen scroller i sin egen ramme, med plads under den sidste raekke til menuerne.
     <div className="@container"><div className="@max-[71.875rem]:overflow-x-auto @max-[71.875rem]:pb-32">
     <table className="w-full min-w-[1150px] table-fixed text-xs" data-sortable data-testid="r5-table">
@@ -1083,7 +1084,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
     form: t("form"), fatigue: tR5("col.fatigueNow"), load: tR5("col.dayLoad"),
   };
   const LABEL = "font-data text-3xs font-semibold uppercase leading-tight tracking-[.06em] text-cz-3";
-  const mobileList = (
+  const renderMobileList = () => (
     <div className="@container">
       <div className="flex items-center gap-2 border-b border-cz-border px-3 py-2 text-xs" data-testid="r5-mobile-tools">
         <label className="flex min-h-11 flex-1 items-center gap-1.5 text-cz-2">
@@ -1206,7 +1207,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
           </Button>
         ) : null} />
     </div>
-  ) : r5.phone ? mobileList : desktopTable;
+  ) : r5.phone ? renderMobileList() : renderDesktopTable();
 
   const page = (
     <div className="space-y-3" data-testid="r5-today">
