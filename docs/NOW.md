@@ -8,7 +8,7 @@
 >
 > **🎯 Next action (9/12):** Ejeren: visuelt go på #9323 → #9342 → #9341 (træning, i den rækkefølge) + #9338 (tour + legacy-sletning) · wireframes v13 #9253 · tabel-standard A/B (#9330) · #9331 rebase på main (Codex) · #9304 kræver grøn PG17-shard 2 + patch note-go. Fuld liste: #9289.
 >
-> **🤖 Working agent:** Ingen aktiv session (dirigent-natten 8-9/12 afsluttet; tog 3 #9337 kører).
+> **🤖 Working agent:** Ingen aktiv session (dirigent-natten 8-9/12 afsluttet; alle tog færdige).
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **9/12 nat** · merget: #9305 #9336 #9296 #9335 #9316 #9310 #9318 (smart ligaplacering, migrationer post-verificeret i prod) · #9337 i tog.
+- **9/12 nat** · merget: #9305 #9336 #9296 #9335 #9316 #9310 #9318 (smart ligaplacering, migrationer post-verificeret i prod) · #9337 `300600f5` (ejer-go bundet til HEAD-SHA).
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
