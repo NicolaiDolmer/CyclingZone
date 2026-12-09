@@ -19,6 +19,8 @@ PR #9051. Codex built the first draft on 2 December 2026 (design go 2/12; the or
 
 `database/2026-12-03-6923-player-ideas.sql` (auto-migrate after merge). Private tables live in the `community_ideas` schema with RLS on and no client grants; every access goes through the SECURITY DEFINER RPCs `player_ideas`, `player_ideas_public`, `player_ideas_legacy_review`, `player_ideas_legacy_live` and the service-only `player_ideas_retry_live`. Account deletion: a BEFORE DELETE trigger on `public.users` deletes private ideas and anonymizes published ones.
 
+Growth reads legacy review cards through `GET /api/admin/roadmap/legacy-ideas` and confirms release through `POST /api/admin/roadmap/legacy-ideas/confirm-live`. Both require server-side admin authentication. This first step forwards the verified session so the existing RPCs can still check `auth.uid()`. After production verification, switch the endpoints to a service-only database interface before revoking the browser grants. The two public roadmap reads continue to use `player_ideas_public()` and `roadmap_vote_counts()`.
+
 Proof: `backend/lib/testdb/playerIdeas6923.integration.test.js` runs the real migration twice on PGlite on top of the roadmap schema.
 
 ## Patch note (ready, added on ignition day)

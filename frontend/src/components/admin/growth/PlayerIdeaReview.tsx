@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { supabase } from "../../../lib/supabase";
+import { authHeaders, supabase } from "../../../lib/supabase";
+import { apiFetch } from "../../../lib/apiFetch.ts";
 import { ROADMAP_CATEGORIES } from "../../../lib/roadmapCategories";
 import type { ScoreRow } from "../../../lib/roadmapAdminModel";
 import { buttonClass } from "../../ui/buttonStyles";
@@ -156,10 +157,12 @@ export default function PlayerIdeaReview({ cards, flags, onRoadmapChange }: {
         const { data, error: failure } = await reviewClient.rpc("player_ideas", { action: "review", payload: {} });
         if (failure) throw new Error(failure.message);
         if (current) setRows((data ?? []) as Row[]);
-        const legacyResult = await reviewClient.rpc("player_ideas_legacy_review");
+        const headers = await authHeaders();
+        const legacyResult = headers && await apiFetch("/api/admin/roadmap/legacy-ideas", { headers });
+        const cards = legacyResult && legacyResult.ok ? (legacyResult.data as { cards?: LegacyCard[] } | null)?.cards : null;
         if (current) {
-          setLegacy(Array.isArray(legacyResult.data) ? legacyResult.data as LegacyCard[] : []);
-          if (legacyResult.error) setError("Kunne ikke hente fulgte kort til leveringskontrol.");
+          setLegacy(Array.isArray(cards) ? cards : []);
+          if (!legacyResult || !legacyResult.ok) setError("Kunne ikke hente fulgte kort til leveringskontrol.");
         }
       } catch {
         if (current) {
@@ -180,8 +183,14 @@ export default function PlayerIdeaReview({ cards, flags, onRoadmapChange }: {
     setBusy(true);
     setError("");
     try {
-      const result = await reviewClient.rpc("player_ideas_legacy_live", { p_item: liveItem, p_players_live: true });
-      if (result.error) throw new Error(result.error.message);
+      const headers = await authHeaders();
+      if (!headers) throw new Error("Missing session");
+      const result = await apiFetch("/api/admin/roadmap/legacy-ideas/confirm-live", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ itemId: liveItem, playersLive: attested }),
+      });
+      if (!result.ok) throw new Error("Legacy delivery confirmation failed");
       setLiveItem("");
       setAttested(false);
       setReload((n) => n + 1);
