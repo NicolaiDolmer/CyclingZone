@@ -82,6 +82,9 @@ const daysLeft = async (db) => (await db.query("SELECT injury_race_days_left FRO
 const engines = [["PGlite", (t) => setupTrainingChainPglite(t)], ["PG17", (t) => setupTrainingRaceSlotPg17(t, port)]];
 const scenarios = [
   { name: "skadet hele datoen", injury: { end: 50, until: "2026-12-07" }, slots: [0, 1, 2, 3, 4] },
+  // Graensen end == last: skadet til og med datoens sidste loebsdag, rask fra den naeste. Maerket skal vise 0
+  // (intet maerke), ikke 1 som den gamle formel.
+  { name: "skadet til og med datoens sidste loebsdag (end == last): maerket er 0", injury: { end: 45, until: tickDate }, slots: [0, 1, 2, 3, 4] },
   { name: "skadet pas 1-2, rask fra pas 3", injury: { end: 42, until: tickDate }, slots: [0, 1] },
   { name: "laast pas i et skadet felt flytter til foerste raske felt (regel B)", injury: { end: 42, until: tickDate }, slots: [0, 1],
     week: { lockSlot: 0 }, focus: [null, null, "sprint", "vo2max", "endurance"], lockMovedFrom: 0 },
@@ -118,7 +121,8 @@ for (const [engine, setup] of engines) {
       // Maerket (#9339 A2): tilstanden skrives, naar datoen er afregnet (efter loebsdag 45).
       // Resten er de kommende skadede loebsdage, aldrig den koerte; rask = ingen skade (skjult).
       const last = gameDays.at(-1);
-      assert.equal(left.at(-1), scenario.injury.end > last ? scenario.injury.end - last : null, "maerket efter datoen");
+      assert.equal(left.at(-1), scenario.injury.end >= last ? scenario.injury.end - last : null, "maerket efter datoen");
+      if (scenario.injury.end === last) assert.equal(left.at(-1), 0, "end == last: maerket er 0 (den gamle formel gav 1)");
 
     });
   }
