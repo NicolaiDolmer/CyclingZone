@@ -216,6 +216,16 @@
         ]
       },
       {
+        "matcher": "mcp__ccd_session__start_session|Workflow",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/require-design-references.mjs\"",
+            "timeout": 15
+          }
+        ]
+      },
+      {
         "matcher": "Edit",
         "hooks": [
           {

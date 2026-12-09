@@ -47,6 +47,7 @@ import { pathToFileURL } from "node:url";
 // derfor maa spejle konstanten manuelt) - saa den importerer INVESTIGATE_TIMEOUT_MINUTES
 // direkte fra kilden i stedet for endnu en spejling (#5220).
 import { WAVE_FREEZE } from "./wave-freeze.mjs";
+import { checkDesignReferences, formatMissing } from "./lib/design-references.mjs";
 
 const DEFAULT_WORKTREES_ROOT = "C:\\Dev\\CyclingZone-worktrees";
 
@@ -324,6 +325,9 @@ export function generateBrief(config) {
   const branch = requireField(config, "branch");
   const title = requireField(config, "title");
   const scopeText = config.scopeText || "";
+  // #9289 punkt 7: design-, UI- og portraetspor starter aldrig uden referencer.
+  const refs = checkDesignReferences(scopeText, { title });
+  if (!refs.ok) throw new Error(formatMissing(`make-wave-brief: sporet #${issue}`, refs.missing));
   const ownership = config.ownership || [];
   const tier = config.tier === "FULL" ? "FULL" : "TARGETED";
   const verifyCommands = config.verifyCommands || [];

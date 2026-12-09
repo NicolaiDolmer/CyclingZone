@@ -12,6 +12,7 @@ import { restoredChildStop } from './wave-windows-job.mjs';
 import { measureBootIdentity, sameBoot } from './wave-boot-identity.mjs';
 import { assertLaneCount, hostLaneCap } from './wave-capacity.mjs';
 import { loadBuildStop, assertBuildStop, logBrandAdmissions, brandLogPath } from './lib/build-stop.mjs';
+import { checkDesignReferences, formatMissing } from './lib/design-references.mjs';
 
 export const REPO = 'NicolaiDolmer/CyclingZone';
 
@@ -161,6 +162,9 @@ export function validateTracks(tracks, { readDiff = readOwnershipDiff } = {}) {
     if (issues.has(t.issue) || branches.has(t.branch) || slugs.has(slug)) throw Error('duplicate issue, branch or worktree slug');
     issues.add(t.issue); branches.add(t.branch); slugs.add(slug);
     if (!Array.isArray(t.ownership) || !t.ownership.length) throw Error('Explicit ownership required');
+    // #9289 pkt. 7: design-, UI- og portraetspor kraever referencer - tjekket FOER worktree oprettes.
+    const refs = checkDesignReferences(t.scopeText || '', { title: t.title || '' });
+    if (!refs.ok) throw Error(formatMissing(`wave: sporet #${t.issue}`, refs.missing));
     for (const raw of t.ownership) {
       // Directory/glob prefixes conservatively conflict with descendants.
       const own = ownershipPrefix(raw);
