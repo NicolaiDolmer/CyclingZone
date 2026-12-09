@@ -2325,6 +2325,18 @@
     "palmares": "Palmares",
     "winnersBySeason": "Winnaars per seizoen",
     "scrollHint": "Veeg voor meer kolommen",
+    "teams": "Ploegen",
+    "stageWinners": "Ritwinnaars",
+    "winnersShort": "Winnaars",
+    "teamsHint": "Ploegnamen zijn de huidige namen.",
+    "tabsError": "Kon dit tabblad niet laden. Er is niets verloren gegaan.",
+    "tabsEmpty": {
+      "teams": "Nog geen ploeg heeft een top 3 in deze koers.",
+      "stages": "Deze koers heeft nog geen etappe-uitslagen."
+    },
+    "stage": "Rit {number}",
+    "prevSeason": "Vorig seizoen",
+    "nextSeason": "Volgend seizoen",
     "viewLabel": "Toon geschiedenis als",
     "matrixHint": "Wijs een renner aan om alle plaatsen van die renner op te lichten.",
     "bestRidersAcross": "{count, plural, one {Over # editie} other {Over # edities}}",
@@ -2339,6 +2351,9 @@
       "young": "Jongeren"
     },
     "col": {
+      "teamWins": "Ploegenklassement",
+      "seasonsTop3": "Edities met top 3",
+      "stage": "Rit",
       "season": "Seizoen",
       "team": "Ploeg",
       "rider": "Renner",

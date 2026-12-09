@@ -36,6 +36,57 @@ export interface SummaryRider {
   seasons: SummaryRiderSeason[];
 }
 
+/**
+ * Vinderen af én etape i én udgave (trin 3, fanen Etapevindere). Sæsonen
+ * følger af raceId via summary'ens editions; to udgaver kan dele sæson.
+ */
+export interface StageWinner {
+  raceId: string;
+  stage: number;
+  riderId: string | null;
+  name: string | null;
+  nat: string | null;
+  teamId: string | null;
+  team: string | null;
+}
+
+/** Et hold med top-3 i løbet (trin 3, fanen Hold). */
+export interface SummaryTeam {
+  teamId: string;
+  team: string | null;
+  wins: number;
+  podiums: number;
+  stageWins: number;
+  jerseys: number;
+  teamWins: number;
+  /** Udgaver med mindst én top-3 (pr. race_id). */
+  editions: number;
+}
+
+/**
+ * Fanerne Hold og Etapevindere (RPC race_history_tabs). Hentes først, når en
+ * fane åbnes: uden division kan de fylde over 60 KB (målt 9/12), og
+ * sidevisningen skal holde sig under 50 KB.
+ */
+export interface RaceHistoryTabs {
+  stageWinners: StageWinner[];
+  teams: SummaryTeam[];
+}
+
+export const EMPTY_TABS: RaceHistoryTabs = { stageWinners: [], teams: [] };
+
+/** Normaliserer fane-svaret; RPC'en udelader tomme felter, her bliver de null. */
+export function normalizeTabs(raw: unknown): RaceHistoryTabs {
+  if (!raw || typeof raw !== "object") return EMPTY_TABS;
+  const r = raw as Partial<RaceHistoryTabs>;
+  return {
+    stageWinners: Array.isArray(r.stageWinners)
+      ? r.stageWinners.map((w) => ({ ...w, riderId: w.riderId ?? null, name: w.name ?? null, nat: w.nat ?? null, teamId: w.teamId ?? null, team: w.team ?? null }))
+      : [],
+    teams: Array.isArray(r.teams) ? r.teams.map((m) => ({ ...m, team: m.team ?? null, editions: m.editions ?? 0 })) : [],
+  };
+}
+
 export interface RaceHistorySummary {
   editions: { season: number; raceId: string }[];
   finals: SummaryFinal[];
@@ -43,7 +94,9 @@ export interface RaceHistorySummary {
   stageWinRecord: SummaryRider[];
 }
 
-export const EMPTY_SUMMARY: RaceHistorySummary = { editions: [], finals: [], riders: [], stageWinRecord: [] };
+export const EMPTY_SUMMARY: RaceHistorySummary = {
+  editions: [], finals: [], riders: [], stageWinRecord: [],
+};
 
 /** Samme nøgle som RPC'en: rider_id, ellers "n:<navn>" (sæson 1-2 mangler id). */
 export function riderKey(f: { riderId: string | null; name: string | null }): string {
@@ -68,6 +121,24 @@ export function normalizeSummary(raw: unknown): RaceHistorySummary {
     riders: Array.isArray(r.riders) ? r.riders.map((x) => ({ ...x, seasons: Array.isArray(x.seasons) ? x.seasons : [] })) : [],
     stageWinRecord: Array.isArray(r.stageWinRecord) ? r.stageWinRecord : [],
   };
+}
+
+export interface StageRow { stage: number; byRace: Map<string, StageWinner> }
+
+/**
+ * Etapevindere som etape × udgave (samme tidsakse som palmarès). Nøglen er
+ * raceId, så to udgaver i samme sæson (hver sin division) får hver sin kolonne.
+ * Rækkerne er alle etaper, der er kørt i mindst én udgave; en udgave uden
+ * etapen får ingen celle (vises som en streg).
+ */
+export function stageRows(t: RaceHistoryTabs): StageRow[] {
+  const rows = new Map<number, StageRow>();
+  for (const w of t.stageWinners) {
+    let row = rows.get(w.stage);
+    if (!row) { row = { stage: w.stage, byRace: new Map() }; rows.set(w.stage, row); }
+    if (!row.byRace.has(w.raceId)) row.byRace.set(w.raceId, w);
+  }
+  return [...rows.values()].sort((a, b) => a.stage - b.stage);
 }
 
 export interface EditionRow {

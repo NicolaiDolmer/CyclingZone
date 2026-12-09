@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  normalizeSummary, editionRows, awardedJerseys, raceRecords, riderKey, riderIdFromKey,
+  normalizeSummary, editionRows, awardedJerseys, raceRecords, riderKey, riderIdFromKey, stageRows, normalizeTabs,
   type SummaryFinal, type RaceHistorySummary,
 } from "./raceHistorySummary.ts";
 
@@ -84,4 +84,27 @@ test('kompakt RPC-svar: manglende felter bliver null, to udgaver i samme sæson 
   assert.equal(rows.length, 2);
   assert.deepEqual(rows.map((r) => r.podium[0]?.name).sort(), ['Ana', 'Old Rider']);
   assert.equal(rows.find((r) => r.raceId === 'd2')?.jerseys.points?.name, 'Bo');
+});
+
+test("#6514 trin 3: fane-svaret normaliseres, tomme felter bliver null", () => {
+  assert.deepEqual(normalizeTabs(null), { stageWinners: [], teams: [] });
+  const t = normalizeTabs({
+    stageWinners: [{ raceId: "r1", stage: 1, name: "Old Rider", team: "Gone" }],
+    teams: [{ teamId: "t", wins: 1, podiums: 1, stageWins: 0, jerseys: 0, teamWins: 0, editions: 2 }],
+  });
+  assert.equal(t.stageWinners[0].riderId, null);
+  assert.equal(t.stageWinners[0].nat, null);
+  assert.equal(t.teams[0].team, null);
+  assert.equal(t.teams[0].editions, 2);
+});
+
+test("#6514 trin 3: stageRows er etape x udgave, to udgaver i samme saeson er to kolonner", () => {
+  const w = (raceId: string, stage: number, name: string) =>
+    ({ raceId, stage, riderId: `id-${name}`, name, nat: "DK", teamId: "t", team: "Hold" });
+  const rows = stageRows({ teams: [], stageWinners: [w("s2-d1", 2, "Bo"), w("s2-d1", 1, "Ana"), w("s1", 1, "Cy"), w("s2-d1", 3, "Dan"), w("s2-d2", 1, "Eva")] });
+  assert.deepEqual(rows.map((r) => r.stage), [1, 2, 3]);
+  assert.equal(rows[0].byRace.get("s1")?.name, "Cy");
+  assert.equal(rows[0].byRace.get("s2-d1")?.name, "Ana");
+  assert.equal(rows[0].byRace.get("s2-d2")?.name, "Eva");
+  assert.equal(rows[2].byRace.has("s1"), false);
 });
