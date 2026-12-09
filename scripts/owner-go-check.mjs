@@ -13,6 +13,9 @@
 // frisk-tjek og lige foer merge).
 
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { CATEGORY, DEFAULT_REPO, classifyPr, fetchMigrationFacts, fetchPrFromGh } from './merge-queue-classify.mjs';
 import { alreadyWarned, evaluateOwnerGo, isPlayerFacing, ownerMarkers, reviewMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
@@ -56,7 +59,32 @@ export const GH_FILES_CAP = 100;
 const filePaths = (files) => (files ?? []).map((f) => (typeof f === 'string' ? f : f?.path)).filter(Boolean);
 const filesUnknown = (files) => !Array.isArray(files) || !files.length || files.length >= GH_FILES_CAP;
 // Hunk-overskrifter (@@ -a,b +c,d @@) flytter sig, naar main aendrer andre dele af filen.
-const normPatch = (f) => (typeof f?.patch === 'string' ? f.patch.split('\n').filter((l) => !l.startsWith('@@')).join('\n') : null);
+const stripHunkHeaders = (patch) => patch.split('\n').filter((l) => !l.startsWith('@@')).join('\n');
+
+// Filindhold ved et commit ('' = filen findes ikke dér). Kaster ved andre fejl.
+const defaultFetchContent = (gh, repo) => (path, sha) => {
+  const url = `repos/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${sha}`;
+  try {
+    return gh(['api', '-H', 'Accept: application/vnd.github.raw', url]);
+  } catch (err) {
+    if (/\b404\b/.test(`${err?.stderr ?? ''} ${err?.message ?? ''}`)) return '';
+    throw err;
+  }
+};
+
+// git merge-file -p <current> <base> <other>: current med (base -> other) flettet ind.
+// Kaster ved konflikt (exit > 0).
+const defaultMergeFile = (current, base, other) => {
+  const dir = mkdtempSync(join(tmpdir(), 'owner-go-'));
+  const paths = [];
+  const put = (name, text) => { const fp = join(dir, name); writeFileSync(fp, text); paths.push(fp); return fp; };
+  try {
+    return execFileSync('git', ['merge-file', '-p', put('cur', current), put('base', base), put('other', other)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } finally {
+    for (const fp of paths) unlinkSync(fp);
+    rmdirSync(dir);
+  }
+};
 
 /**
  * ALLE PR'ens egne filaendringer, der er forskellige ved `from` og ved `to` (ingen
@@ -64,18 +92,34 @@ const normPatch = (f) => (typeof f?.patch === 'string' ? f.patch.split('\n').fil
  * Sammenligner PR'ens diff mod base (`base...from` og `base...to`, dvs. fra hver sin
  * merge-base) fil for fil, saa aendringer fra main, der er kommet ind ved update-branch,
  * ikke taeller. null = ukendt (fail-closed).
+ *
+ * Hunkens placering er en del af aendringen (Codex P1 9/12): samme patch-tekst et andet
+ * sted i filen er en anden aendring. Ens patch-tekst med andre linjenumre godtages kun,
+ * naar merge-basen har flyttet sig, og kun hvis `to`-indholdet er praecis `from` med
+ * mains aendring (baseFrom -> baseTo) flettet ind (git merge-file). Ellers aendret.
  */
-export function makePlayerFacingChanged({ repo, prFiles, base = 'main', gh = defaultGh }) {
+export function makePlayerFacingChanged({ repo, prFiles, base = 'main', gh = defaultGh, fetchContent, mergeFile = defaultMergeFile }) {
+  const content = fetchContent ?? defaultFetchContent(gh, repo);
   const ownDiff = (sha) => {
     const res = JSON.parse(gh(['api', `repos/${repo}/compare/${base}...${sha}`]));
     const files = Array.isArray(res?.files) ? res.files : null;
     // GitHub viser hoejst 300 filer i en sammenligning: flere = ukendt.
     if (!files || files.length >= 300) return null;
+    const mergeBase = typeof res?.merge_base_commit?.sha === 'string' ? res.merge_base_commit.sha : null;
     const map = new Map();
     for (const f of files) {
-      map.set(f.filename, { status: f.status, prev: f.previous_filename ?? null, patch: normPatch(f) });
+      map.set(f.filename, { status: f.status, prev: f.previous_filename ?? null, patch: typeof f.patch === 'string' ? f.patch : null });
     }
-    return map;
+    return { map, mergeBase };
+  };
+  // Kun en ren linjeforskydning fra main? Bevises med indholdet; enhver tvivl = nej.
+  const onlyShiftedByMain = (p, from, to, a, b) => {
+    if (!a.mergeBase || !b.mergeBase || a.mergeBase === b.mergeBase) return false;
+    try {
+      return mergeFile(content(p, from), content(p, a.mergeBase), content(p, b.mergeBase)) === content(p, to);
+    } catch {
+      return false;
+    }
   };
   return (from, to) => {
     if (filesUnknown(prFiles)) return null;
@@ -89,11 +133,15 @@ export function makePlayerFacingChanged({ repo, prFiles, base = 'main', gh = def
     }
     if (!a || !b) return null;
     const changed = [];
-    for (const p of new Set([...a.keys(), ...b.keys()])) {
-      const x = a.get(p);
-      const y = b.get(p);
+    for (const p of new Set([...a.map.keys(), ...b.map.keys()])) {
+      const x = a.map.get(p);
+      const y = b.map.get(p);
       // Uden patch (binaer/for stor) kan lighed ikke bevises: aendret.
-      const same = x && y && x.status === y.status && x.prev === y.prev && x.patch !== null && x.patch === y.patch;
+      let same = Boolean(x && y && x.status === y.status && x.prev === y.prev && x.patch !== null && y.patch !== null
+        && stripHunkHeaders(x.patch) === stripHunkHeaders(y.patch));
+      // Samme tekst, andre linjenumre: flyttet aendring, medmindre main forklarer forskydningen.
+      // Omdoebninger bevises ikke via indhold (fail-closed).
+      if (same && x.patch !== y.patch) same = !x.prev && onlyShiftedByMain(p, from, to, a, b);
       if (!same) {
         changed.push(p);
         // Omdoebning: ogsaa det gamle navn med, saa backend/lib/x.js -> backend/test/x.js
