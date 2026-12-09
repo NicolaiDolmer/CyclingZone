@@ -175,15 +175,19 @@ test('main --notify-stale: review-daekket CSS-delta skriver ingen kommentar', ()
 
 // Fake compare: diffs[sha] = PR'ens egen diff mod main ved det hoved ({filename: patch}).
 // bases[sha] = merge-basen for main...sha (udeladt = ukendt merge-base).
-const ghDiffs = (diffs, bases = {}) => (args) => {
+// mainChanged = filer main har aendret mellem baserne (udeladt = ukendt).
+const ghDiffs = (diffs, bases = {}, mainChanged) => (args) => {
+  if (mainChanged && /compare\/[0-9a-f]{40}\.\.\.[0-9a-f]{40}$/.test(String(args[1]))) {
+    return JSON.stringify({ files: mainChanged.map((filename) => ({ filename, status: 'modified' })) });
+  }
   const m = /compare\/main\.\.\.([0-9a-f]+)$/.exec(String(args[1]));
   if (!m || !(m[1] in diffs)) throw new Error(`uventet gh: ${args.join(' ')}`);
   const d = diffs[m[1]];
   const files = Object.entries(d).map(([filename, patch]) => ({ filename, status: 'modified', patch }));
   return JSON.stringify(bases[m[1]] ? { merge_base_commit: { sha: bases[m[1]] }, files } : { files });
 };
-// Filindhold pr. (sti, sha); mangler = '' (filen findes ikke).
-const contentsOf = (c) => (path, sha) => c[`${path}@${sha}`] ?? '';
+// Filindhold pr. (sti, sha); mangler = null (filen findes ikke).
+const contentsOf = (c) => (path, sha) => c[`${path}@${sha}`] ?? null;
 const BASE_A = 'e'.repeat(40);
 const BASE_B = 'f'.repeat(40);
 const prFiles = [{ path: 'frontend/src/a.tsx' }, { path: 'scripts/b.mjs' }];
@@ -234,6 +238,41 @@ test('FOER/EFTER flyttet aendring: samme tekst et andet sted i filen ugyldiggoer
   assert.deepEqual(makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: ghDiffs({ [A]: atA, [B]: atB }) })(A, B), [json]);
   const boom = makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: ghDiffs({ [A]: atA, [B]: atB }, { [A]: BASE_A, [B]: BASE_B }), fetchContent: () => { throw new Error('500'); } });
   assert.deepEqual(boom(A, B), [json]);
+});
+
+// Uafhaengigt review af 0f229eb, fund 1 og 2.
+test('FOER/EFTER identiske linjenumre efter update-branch: main har aendret filen, indholdet afgoer', () => {
+  const json = 'frontend/public/locales/en/x.json';
+  const patch = '@@ -2,3 +2,3 @@\n {\n-  "t": "Old"\n+  "t": "New"\n }';
+  const blk = (t) => `{\n  "t": "${t}"\n}\n`;
+  // Main sletter blok S1, saa en identisk blok S2 rykker op paa S1's linjenumre; PR'en
+  // lander nu paa S2 (anden placering, byte-identisk patch).
+  const c = {
+    [`${json}@${BASE_A}`]: `x\n${blk('Old')}${blk('Old')}`, [`${json}@${A}`]: `x\n${blk('New')}${blk('Old')}`,
+    [`${json}@${BASE_B}`]: `x\n${blk('Old')}`, [`${json}@${B}`]: `x\n${blk('New')}`,
+  };
+  const diffs = { [A]: { [json]: patch }, [B]: { [json]: patch } };
+  const bases = { [A]: BASE_A, [B]: BASE_B };
+  // Her forklarer main faktisk resultatet (S1 slettet, aendringen bevaret): same.
+  const f = makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: ghDiffs(diffs, bases, [json]), fetchContent: contentsOf(c) });
+  assert.deepEqual(f(A, B), []);
+  // Forfatteren flytter aendringen til en anden blok: patchen er byte-identisk, indholdet ikke.
+  const moved = { ...c, [`${json}@${BASE_B}`]: `x\n${blk('Old')}${blk('Old')}${blk('Old')}`, [`${json}@${B}`]: `x\n${blk('Old')}${blk('New')}${blk('Old')}` };
+  const g = makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: ghDiffs(diffs, bases, [json]), fetchContent: contentsOf(moved) });
+  assert.deepEqual(g(A, B), [json]);
+  // Filen er urort af main: identiske linjenumre er nok, og intet hentes.
+  const noFetch = () => { throw new Error('maa ikke hentes'); };
+  assert.deepEqual(makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: ghDiffs(diffs, bases, ['andet.js']), fetchContent: noFetch })(A, B), []);
+  // Ukendt liste over mains aendringer = indholdet afgoer (her fejler hentningen: aendret).
+  assert.deepEqual(makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: ghDiffs(diffs, bases), fetchContent: noFetch })(A, B), [json]);
+});
+
+test('FOER/EFTER 404 paa PR-siden er en fejl, ikke en tom fil', () => {
+  const json = 'frontend/public/locales/en/x.json';
+  const diffs = { [A]: { [json]: '@@ -2 +2 @@\n+a' }, [B]: { [json]: '@@ -3 +3 @@\n+a' } };
+  // FOER: alle fire hentninger 404 -> '' -> merge('', '', '') === '' -> same.
+  const f = makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: ghDiffs(diffs, { [A]: BASE_A, [B]: BASE_B }, [json]), fetchContent: () => null });
+  assert.deepEqual(f(A, B), [json]);
 });
 
 test('PR\'ens egen spillervendte aendring mellem to hoveder taeller; tilfoejet fil ogsaa', () => {

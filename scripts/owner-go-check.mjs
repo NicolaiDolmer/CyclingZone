@@ -61,13 +61,13 @@ const filesUnknown = (files) => !Array.isArray(files) || !files.length || files.
 // Hunk-overskrifter (@@ -a,b +c,d @@) flytter sig, naar main aendrer andre dele af filen.
 const stripHunkHeaders = (patch) => patch.split('\n').filter((l) => !l.startsWith('@@')).join('\n');
 
-// Filindhold ved et commit ('' = filen findes ikke dér). Kaster ved andre fejl.
+// Filindhold ved et commit (null = filen findes ikke dér, 404). Kaster ved andre fejl.
 const defaultFetchContent = (gh, repo) => (path, sha) => {
   const url = `repos/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${sha}`;
   try {
     return gh(['api', '-H', 'Accept: application/vnd.github.raw', url]);
   } catch (err) {
-    if (/\b404\b/.test(`${err?.stderr ?? ''} ${err?.message ?? ''}`)) return '';
+    if (/\b404\b/.test(`${err?.stderr ?? ''} ${err?.message ?? ''}`)) return null;
     throw err;
   }
 };
@@ -99,7 +99,34 @@ const defaultMergeFile = (current, base, other) => {
  * mains aendring (baseFrom -> baseTo) flettet ind (git merge-file). Ellers aendret.
  */
 export function makePlayerFacingChanged({ repo, prFiles, base = 'main', gh = defaultGh, fetchContent, mergeFile = defaultMergeFile }) {
-  const content = fetchContent ?? defaultFetchContent(gh, repo);
+  const fetchRaw = fetchContent ?? defaultFetchContent(gh, repo);
+  const cache = new Map();
+  // mustExist: PR-siden af en fil, der ikke er slettet, skal findes. En 404 dér er en fejl
+  // (sti, adgang), ikke en tom fil; ellers ville merge('', '', '') === '' give "same".
+  const content = (p, sha, mustExist = false) => {
+    const key = `${p}@${sha}`;
+    if (!cache.has(key)) cache.set(key, fetchRaw(p, sha));
+    const text = cache.get(key);
+    if (text === null || text === undefined) {
+      if (mustExist) throw new Error(`${p} findes ikke ved ${sha}`);
+      return '';
+    }
+    return text;
+  };
+  // Filer, main har aendret mellem de to merge-baser (null = ukendt: alle regnes som aendret).
+  let mainFiles;
+  const mainTouched = (p, a, b) => {
+    if (mainFiles === undefined) {
+      try {
+        const res = JSON.parse(gh(['api', `repos/${repo}/compare/${a.mergeBase}...${b.mergeBase}`]));
+        const files = Array.isArray(res?.files) && res.files.length < 300 ? res.files : null;
+        mainFiles = files && new Set(files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)));
+      } catch {
+        mainFiles = null;
+      }
+    }
+    return mainFiles === null || mainFiles.has(p);
+  };
   const ownDiff = (sha) => {
     const res = JSON.parse(gh(['api', `repos/${repo}/compare/${base}...${sha}`]));
     const files = Array.isArray(res?.files) ? res.files : null;
@@ -113,10 +140,10 @@ export function makePlayerFacingChanged({ repo, prFiles, base = 'main', gh = def
     return { map, mergeBase };
   };
   // Kun en ren linjeforskydning fra main? Bevises med indholdet; enhver tvivl = nej.
-  const onlyShiftedByMain = (p, from, to, a, b) => {
-    if (!a.mergeBase || !b.mergeBase || a.mergeBase === b.mergeBase) return false;
+  const onlyShiftedByMain = (p, from, to, a, b, x, y) => {
     try {
-      return mergeFile(content(p, from), content(p, a.mergeBase), content(p, b.mergeBase)) === content(p, to);
+      return mergeFile(content(p, from, x.status !== 'removed'), content(p, a.mergeBase), content(p, b.mergeBase))
+        === content(p, to, y.status !== 'removed');
     } catch {
       return false;
     }
@@ -139,9 +166,17 @@ export function makePlayerFacingChanged({ repo, prFiles, base = 'main', gh = def
       // Uden patch (binaer/for stor) kan lighed ikke bevises: aendret.
       let same = Boolean(x && y && x.status === y.status && x.prev === y.prev && x.patch !== null && y.patch !== null
         && stripHunkHeaders(x.patch) === stripHunkHeaders(y.patch));
-      // Samme tekst, andre linjenumre: flyttet aendring, medmindre main forklarer forskydningen.
-      // Omdoebninger bevises ikke via indhold (fail-closed).
-      if (same && x.patch !== y.patch) same = !x.prev && onlyShiftedByMain(p, from, to, a, b);
+      if (same) {
+        const basesMoved = Boolean(a.mergeBase && b.mergeBase && a.mergeBase !== b.mergeBase);
+        if (basesMoved && mainTouched(p, a, b)) {
+          // Main har aendret filen: hverken ens eller forskellige linjenumre beviser samme
+          // placering. Indholdet afgoer. Omdoebninger bevises ikke via indhold (fail-closed).
+          same = !x.prev && onlyShiftedByMain(p, from, to, a, b, x, y);
+        } else {
+          // Filen er urort af main (eller samme base): linjenumrene skal vaere ens.
+          same = x.patch === y.patch;
+        }
+      }
       if (!same) {
         changed.push(p);
         // Omdoebning: ogsaa det gamle navn med, saa backend/lib/x.js -> backend/test/x.js
