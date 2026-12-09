@@ -68,7 +68,7 @@ const HAIR = new THREE.Color(genome.hair), GREY = new THREE.Color('#b9b2a8');
 
 const mats = {
   // Matte skin: MakeHuman CC0 skin textures by age (young -> middle-age -> old), no gloss.
-  head: new THREE.MeshPhysicalMaterial({ map: meshes.head.userData.source.map, color: new THREE.Color(genome.skin).lerp(new THREE.Color('#ffffff'), .45), roughness: .62, sheen: .25, sheenRoughness: .8, sheenColor: new THREE.Color('#ffc9a8') }),
+  head: new THREE.MeshPhysicalMaterial({ map: meshes.head.userData.source.map, color: genome.skinTint ? new THREE.Color(genome.skinTint) : new THREE.Color(genome.skin).lerp(new THREE.Color('#ffffff'), .45), roughness: .62, sheen: .25, sheenRoughness: .8, sheenColor: new THREE.Color('#ffc9a8') }),
   eyes: new THREE.MeshPhysicalMaterial({ map: meshes.eyes.userData.source.map, roughness: .15, clearcoat: .6 }),
   hair: new THREE.MeshStandardMaterial({ map: meshes.hair.userData.source.map, color: HAIR, roughness: .7, alphaTest: .45, side: THREE.DoubleSide, alphaToCoverage: true }),
   eyebrows: new THREE.MeshStandardMaterial({ map: meshes.eyebrows.userData.source.map, color: HAIR.clone().multiplyScalar(.7), roughness: .8, alphaTest: .3, side: THREE.DoubleSide, alphaToCoverage: true }),

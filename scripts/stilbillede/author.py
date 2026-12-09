@@ -91,12 +91,14 @@ PROXIES = {
 def make_age(years):
     macro = TargetService.get_default_macro_info_dict()
     macro.update(gender=1, age=age_macro(years), muscle=genome["body"]["muscle"], weight=genome["body"]["weight"])
+    if "race" in genome:
+        macro["race"] = genome["race"]
     body = HumanService.create_human(mask_helpers=True, feet_on_ground=False, macro_detail_dict=macro)
     for name, spec in genome["face"].items():
         target = TargetService.load_target(body, str(targets / spec["target"]), name=name)
         target.value = spec["weight"]
     body.data.materials.clear()
-    body.data.materials.append(material(f"skin-{years}", assets / "skins/young_caucasian_male/young_lightskinned_male_diffuse.png"))
+    body.data.materials.append(material(f"skin-{years}", assets / "skins" / genome.get("skins", {}).get("young", "young_caucasian_male/young_lightskinned_male_diffuse.png")))
     loaded = {"head": body}
     for kind, (mhclo, image) in PROXIES.items():
         proxy = HumanService.add_mhclo_asset(str(assets / mhclo), body, asset_type=kind, subdiv_levels=0,

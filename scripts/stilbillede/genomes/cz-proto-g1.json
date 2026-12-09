@@ -1,0 +1,296 @@
+{
+  "version": 3,
+  "id": "cz-proto-g1",
+  "seed": 51131,
+  "bodyType": "climber",
+  "body": {
+    "muscle": 0.58,
+    "weight": 0.38
+  },
+  "race": {
+    "caucasian": 0.85,
+    "african": 0.05,
+    "asian": 0.1
+  },
+  "skins": {
+    "young": "young_caucasian_male/young_lightskinned_male_diffuse.png",
+    "mid": "middleage_caucasian_male/middleage_lightskinned_male_diffuse.png",
+    "old": "old_caucasian_male/old_lightskinned_male_diffuse.png"
+  },
+  "skinTint": "#f0c7a8",
+  "skin": "#f0c7a8",
+  "hair": "#3a2618",
+  "hairStyle": "short03",
+  "eyebrows": "eyebrow003",
+  "eyes": "brown",
+  "face": {
+    "nose-scale-vert-incr": {
+      "target": "nose/nose-scale-vert-incr.target.gz",
+      "weight": 0.91
+    },
+    "nose-point-down": {
+      "target": "nose/nose-point-down.target.gz",
+      "weight": 0.85
+    },
+    "nose-curve-concave": {
+      "target": "nose/nose-curve-concave.target.gz",
+      "weight": 0.9
+    },
+    "nose-compression-uncompress": {
+      "target": "nose/nose-compression-uncompress.target.gz",
+      "weight": 0.82
+    },
+    "nose-scale-depth-decr": {
+      "target": "nose/nose-scale-depth-decr.target.gz",
+      "weight": 0.41
+    },
+    "nose-hump-incr": {
+      "target": "nose/nose-hump-incr.target.gz",
+      "weight": 0.99
+    },
+    "nose-nostrils-width-incr": {
+      "target": "nose/nose-nostrils-width-incr.target.gz",
+      "weight": 1
+    },
+    "nose-scale-horiz-incr": {
+      "target": "nose/nose-scale-horiz-incr.target.gz",
+      "weight": 0.49
+    },
+    "nose-width2-decr": {
+      "target": "nose/nose-width2-decr.target.gz",
+      "weight": 0.41
+    },
+    "mouth-lowerlip-width-decr": {
+      "target": "mouth/mouth-lowerlip-width-decr.target.gz",
+      "weight": 1
+    },
+    "mouth-laugh-lines-out": {
+      "target": "mouth/mouth-laugh-lines-out.target.gz",
+      "weight": 0.47
+    },
+    "mouth-lowerlip-middle-down": {
+      "target": "mouth/mouth-lowerlip-middle-down.target.gz",
+      "weight": 0.99
+    },
+    "mouth-upperlip-middle-up": {
+      "target": "mouth/mouth-upperlip-middle-up.target.gz",
+      "weight": 0.61
+    },
+    "mouth-lowerlip-volume-incr": {
+      "target": "mouth/mouth-lowerlip-volume-incr.target.gz",
+      "weight": 0.82
+    },
+    "mouth-cupidsbow-decr": {
+      "target": "mouth/mouth-cupidsbow-decr.target.gz",
+      "weight": 0.46
+    },
+    "mouth-lowerlip-ext-up": {
+      "target": "mouth/mouth-lowerlip-ext-up.target.gz",
+      "weight": 0.84
+    },
+    "mouth-scale-vert-incr": {
+      "target": "mouth/mouth-scale-vert-incr.target.gz",
+      "weight": 0.82
+    },
+    "l-eye-trans-in": {
+      "target": "eyes/l-eye-trans-in.target.gz",
+      "weight": 0.57
+    },
+    "r-eye-trans-in": {
+      "target": "eyes/r-eye-trans-in.target.gz",
+      "weight": 0.53
+    },
+    "l-eye-eyefold-angle-down": {
+      "target": "eyes/l-eye-eyefold-angle-down.target.gz",
+      "weight": 0.55
+    },
+    "r-eye-eyefold-angle-down": {
+      "target": "eyes/r-eye-eyefold-angle-down.target.gz",
+      "weight": 0.6
+    },
+    "l-eye-push2-in": {
+      "target": "eyes/l-eye-push2-in.target.gz",
+      "weight": 0.39
+    },
+    "r-eye-push2-in": {
+      "target": "eyes/r-eye-push2-in.target.gz",
+      "weight": 0.4
+    },
+    "l-eye-bag-incr": {
+      "target": "eyes/l-eye-bag-incr.target.gz",
+      "weight": 0.4
+    },
+    "r-eye-bag-incr": {
+      "target": "eyes/r-eye-bag-incr.target.gz",
+      "weight": 0.44
+    },
+    "l-eye-epicanthus-in": {
+      "target": "eyes/l-eye-epicanthus-in.target.gz",
+      "weight": 0.62
+    },
+    "r-eye-epicanthus-in": {
+      "target": "eyes/r-eye-epicanthus-in.target.gz",
+      "weight": 0.63
+    },
+    "l-eye-eyefold-convex": {
+      "target": "eyes/l-eye-eyefold-convex.target.gz",
+      "weight": 0.36
+    },
+    "r-eye-eyefold-convex": {
+      "target": "eyes/r-eye-eyefold-convex.target.gz",
+      "weight": 0.37
+    },
+    "l-eye-corner2-down": {
+      "target": "eyes/l-eye-corner2-down.target.gz",
+      "weight": 0.62
+    },
+    "r-eye-corner2-down": {
+      "target": "eyes/r-eye-corner2-down.target.gz",
+      "weight": 0.63
+    },
+    "l-eye-height1-incr": {
+      "target": "eyes/l-eye-height1-incr.target.gz",
+      "weight": 0.55
+    },
+    "r-eye-height1-incr": {
+      "target": "eyes/r-eye-height1-incr.target.gz",
+      "weight": 0.57
+    },
+    "l-eye-height2-incr": {
+      "target": "eyes/l-eye-height2-incr.target.gz",
+      "weight": 0.61
+    },
+    "r-eye-height2-incr": {
+      "target": "eyes/r-eye-height2-incr.target.gz",
+      "weight": 0.58
+    },
+    "eyebrows-angle-down": {
+      "target": "eyebrows/eyebrows-angle-down.target.gz",
+      "weight": 0.57
+    },
+    "eyebrows-trans-up": {
+      "target": "eyebrows/eyebrows-trans-up.target.gz",
+      "weight": 0.94
+    },
+    "chin-triangle": {
+      "target": "chin/chin-triangle.target.gz",
+      "weight": 0.9
+    },
+    "chin-bones-incr": {
+      "target": "chin/chin-bones-incr.target.gz",
+      "weight": 0.5
+    },
+    "chin-prominent-incr": {
+      "target": "chin/chin-prominent-incr.target.gz",
+      "weight": 0.38
+    },
+    "chin-width-incr": {
+      "target": "chin/chin-width-incr.target.gz",
+      "weight": 0.87
+    },
+    "l-cheek-bones-incr": {
+      "target": "cheek/l-cheek-bones-incr.target.gz",
+      "weight": 0.54
+    },
+    "r-cheek-bones-incr": {
+      "target": "cheek/r-cheek-bones-incr.target.gz",
+      "weight": 0.54
+    },
+    "l-cheek-inner-decr": {
+      "target": "cheek/l-cheek-inner-decr.target.gz",
+      "weight": 0.72
+    },
+    "r-cheek-inner-decr": {
+      "target": "cheek/r-cheek-inner-decr.target.gz",
+      "weight": 0.66
+    },
+    "l-cheek-volume-incr": {
+      "target": "cheek/l-cheek-volume-incr.target.gz",
+      "weight": 0.7
+    },
+    "r-cheek-volume-incr": {
+      "target": "cheek/r-cheek-volume-incr.target.gz",
+      "weight": 0.75
+    },
+    "l-cheek-trans-up": {
+      "target": "cheek/l-cheek-trans-up.target.gz",
+      "weight": 0.95
+    },
+    "r-cheek-trans-up": {
+      "target": "cheek/r-cheek-trans-up.target.gz",
+      "weight": 1
+    },
+    "forehead-trans-forward": {
+      "target": "forehead/forehead-trans-forward.target.gz",
+      "weight": 0.74
+    },
+    "forehead-temple-incr": {
+      "target": "forehead/forehead-temple-incr.target.gz",
+      "weight": 0.4
+    },
+    "head-rectangular": {
+      "target": "head/head-rectangular.target.gz",
+      "weight": 0.52
+    },
+    "head-angle-out": {
+      "target": "head/head-angle-out.target.gz",
+      "weight": 0.64
+    },
+    "head-diamond": {
+      "target": "head/head-diamond.target.gz",
+      "weight": 0.42
+    },
+    "head-fat-incr": {
+      "target": "head/head-fat-incr.target.gz",
+      "weight": 0.59
+    },
+    "l-ear-lobe-decr": {
+      "target": "ears/l-ear-lobe-decr.target.gz",
+      "weight": 0.82
+    },
+    "r-ear-lobe-decr": {
+      "target": "ears/r-ear-lobe-decr.target.gz",
+      "weight": 0.88
+    },
+    "l-ear-trans-forward": {
+      "target": "ears/l-ear-trans-forward.target.gz",
+      "weight": 0.84
+    },
+    "r-ear-trans-forward": {
+      "target": "ears/r-ear-trans-forward.target.gz",
+      "weight": 0.88
+    },
+    "l-ear-shape-square": {
+      "target": "ears/l-ear-shape-square.target.gz",
+      "weight": 0.74
+    },
+    "r-ear-shape-square": {
+      "target": "ears/r-ear-shape-square.target.gz",
+      "weight": 0.79
+    },
+    "asym-jaw-3-l": {
+      "target": "asym/asym-jaw-3-l.target.gz",
+      "weight": 0.83
+    },
+    "asym-temple-1-l": {
+      "target": "asym/asym-temple-1-l.target.gz",
+      "weight": 0.65
+    },
+    "asym-ear-4-r": {
+      "target": "asym/asym-ear-4-r.target.gz",
+      "weight": 0.63
+    },
+    "asym-ear-3-r": {
+      "target": "asym/asym-ear-3-r.target.gz",
+      "weight": 0.54
+    },
+    "asym-eye-6-l": {
+      "target": "asym/asym-eye-6-l.target.gz",
+      "weight": 0.4
+    },
+    "asym-top-1-r": {
+      "target": "asym/asym-top-1-r.target.gz",
+      "weight": 0.75
+    }
+  }
+}

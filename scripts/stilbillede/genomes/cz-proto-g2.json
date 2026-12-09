@@ -1,0 +1,296 @@
+{
+  "version": 3,
+  "id": "cz-proto-g2",
+  "seed": 51132,
+  "bodyType": "climber",
+  "body": {
+    "muscle": 0.58,
+    "weight": 0.38
+  },
+  "race": {
+    "caucasian": 0.1,
+    "african": 0.85,
+    "asian": 0.05
+  },
+  "skins": {
+    "young": "young_african_male/young_darkskinned_male_diffuse.png",
+    "mid": "middleage_african_male/middleage_darkskinned_male_diffuse.png",
+    "old": "old_african_male/old_darkskinned_male_diffuse.png"
+  },
+  "skinTint": "#f3ddd0",
+  "skin": "#f3ddd0",
+  "hair": "#141010",
+  "hairStyle": "short04",
+  "eyebrows": "eyebrow007",
+  "eyes": "brown",
+  "face": {
+    "nose-width2-decr": {
+      "target": "nose/nose-width2-decr.target.gz",
+      "weight": 0.83
+    },
+    "nose-scale-horiz-decr": {
+      "target": "nose/nose-scale-horiz-decr.target.gz",
+      "weight": 0.46
+    },
+    "nose-trans-out": {
+      "target": "nose/nose-trans-out.target.gz",
+      "weight": 0.62
+    },
+    "nose-greek-incr": {
+      "target": "nose/nose-greek-incr.target.gz",
+      "weight": 0.69
+    },
+    "nose-scale-depth-incr": {
+      "target": "nose/nose-scale-depth-incr.target.gz",
+      "weight": 0.96
+    },
+    "nose-flaring-decr": {
+      "target": "nose/nose-flaring-decr.target.gz",
+      "weight": 0.99
+    },
+    "nose-nostrils-angle-down": {
+      "target": "nose/nose-nostrils-angle-down.target.gz",
+      "weight": 0.51
+    },
+    "nose-nostrils-width-incr": {
+      "target": "nose/nose-nostrils-width-incr.target.gz",
+      "weight": 0.45
+    },
+    "nose-curve-convex": {
+      "target": "nose/nose-curve-convex.target.gz",
+      "weight": 0.51
+    },
+    "mouth-trans-in": {
+      "target": "mouth/mouth-trans-in.target.gz",
+      "weight": 0.52
+    },
+    "mouth-upperlip-width-decr": {
+      "target": "mouth/mouth-upperlip-width-decr.target.gz",
+      "weight": 0.59
+    },
+    "mouth-lowerlip-ext-up": {
+      "target": "mouth/mouth-lowerlip-ext-up.target.gz",
+      "weight": 0.66
+    },
+    "mouth-lowerlip-width-decr": {
+      "target": "mouth/mouth-lowerlip-width-decr.target.gz",
+      "weight": 0.76
+    },
+    "mouth-upperlip-height-decr": {
+      "target": "mouth/mouth-upperlip-height-decr.target.gz",
+      "weight": 0.51
+    },
+    "mouth-cupidsbow-incr": {
+      "target": "mouth/mouth-cupidsbow-incr.target.gz",
+      "weight": 0.71
+    },
+    "mouth-laugh-lines-in": {
+      "target": "mouth/mouth-laugh-lines-in.target.gz",
+      "weight": 0.88
+    },
+    "mouth-upperlip-middle-down": {
+      "target": "mouth/mouth-upperlip-middle-down.target.gz",
+      "weight": 0.69
+    },
+    "l-eye-bag-out": {
+      "target": "eyes/l-eye-bag-out.target.gz",
+      "weight": 0.95
+    },
+    "r-eye-bag-out": {
+      "target": "eyes/r-eye-bag-out.target.gz",
+      "weight": 0.97
+    },
+    "l-eye-scale-incr": {
+      "target": "eyes/l-eye-scale-incr.target.gz",
+      "weight": 0.58
+    },
+    "r-eye-scale-incr": {
+      "target": "eyes/r-eye-scale-incr.target.gz",
+      "weight": 0.58
+    },
+    "l-eye-trans-out": {
+      "target": "eyes/l-eye-trans-out.target.gz",
+      "weight": 0.71
+    },
+    "r-eye-trans-out": {
+      "target": "eyes/r-eye-trans-out.target.gz",
+      "weight": 0.72
+    },
+    "l-eye-height2-incr": {
+      "target": "eyes/l-eye-height2-incr.target.gz",
+      "weight": 0.97
+    },
+    "r-eye-height2-incr": {
+      "target": "eyes/r-eye-height2-incr.target.gz",
+      "weight": 0.94
+    },
+    "l-eye-push1-in": {
+      "target": "eyes/l-eye-push1-in.target.gz",
+      "weight": 0.89
+    },
+    "r-eye-push1-in": {
+      "target": "eyes/r-eye-push1-in.target.gz",
+      "weight": 0.84
+    },
+    "l-eye-height3-decr": {
+      "target": "eyes/l-eye-height3-decr.target.gz",
+      "weight": 0.46
+    },
+    "r-eye-height3-decr": {
+      "target": "eyes/r-eye-height3-decr.target.gz",
+      "weight": 0.45
+    },
+    "l-eye-epicanthus-in": {
+      "target": "eyes/l-eye-epicanthus-in.target.gz",
+      "weight": 0.5
+    },
+    "r-eye-epicanthus-in": {
+      "target": "eyes/r-eye-epicanthus-in.target.gz",
+      "weight": 0.53
+    },
+    "l-eye-eyefold-down": {
+      "target": "eyes/l-eye-eyefold-down.target.gz",
+      "weight": 0.56
+    },
+    "r-eye-eyefold-down": {
+      "target": "eyes/r-eye-eyefold-down.target.gz",
+      "weight": 0.6
+    },
+    "l-eye-eyefold-angle-up": {
+      "target": "eyes/l-eye-eyefold-angle-up.target.gz",
+      "weight": 0.56
+    },
+    "r-eye-eyefold-angle-up": {
+      "target": "eyes/r-eye-eyefold-angle-up.target.gz",
+      "weight": 0.57
+    },
+    "eyebrows-trans-backward": {
+      "target": "eyebrows/eyebrows-trans-backward.target.gz",
+      "weight": 0.92
+    },
+    "eyebrows-angle-up": {
+      "target": "eyebrows/eyebrows-angle-up.target.gz",
+      "weight": 0.95
+    },
+    "chin-height-decr": {
+      "target": "chin/chin-height-decr.target.gz",
+      "weight": 0.91
+    },
+    "chin-prominent-incr": {
+      "target": "chin/chin-prominent-incr.target.gz",
+      "weight": 0.47
+    },
+    "chin-width-incr": {
+      "target": "chin/chin-width-incr.target.gz",
+      "weight": 0.84
+    },
+    "chin-prognathism-incr": {
+      "target": "chin/chin-prognathism-incr.target.gz",
+      "weight": 0.77
+    },
+    "l-cheek-trans-down": {
+      "target": "cheek/l-cheek-trans-down.target.gz",
+      "weight": 1
+    },
+    "r-cheek-trans-down": {
+      "target": "cheek/r-cheek-trans-down.target.gz",
+      "weight": 0.99
+    },
+    "l-cheek-inner-decr": {
+      "target": "cheek/l-cheek-inner-decr.target.gz",
+      "weight": 0.62
+    },
+    "r-cheek-inner-decr": {
+      "target": "cheek/r-cheek-inner-decr.target.gz",
+      "weight": 0.62
+    },
+    "l-cheek-volume-incr": {
+      "target": "cheek/l-cheek-volume-incr.target.gz",
+      "weight": 0.69
+    },
+    "r-cheek-volume-incr": {
+      "target": "cheek/r-cheek-volume-incr.target.gz",
+      "weight": 0.67
+    },
+    "l-cheek-bones-incr": {
+      "target": "cheek/l-cheek-bones-incr.target.gz",
+      "weight": 0.82
+    },
+    "r-cheek-bones-incr": {
+      "target": "cheek/r-cheek-bones-incr.target.gz",
+      "weight": 0.83
+    },
+    "forehead-temple-decr": {
+      "target": "forehead/forehead-temple-decr.target.gz",
+      "weight": 0.76
+    },
+    "forehead-trans-backward": {
+      "target": "forehead/forehead-trans-backward.target.gz",
+      "weight": 0.45
+    },
+    "head-round": {
+      "target": "head/head-round.target.gz",
+      "weight": 0.75
+    },
+    "head-age-incr": {
+      "target": "head/head-age-incr.target.gz",
+      "weight": 0.5
+    },
+    "head-rectangular": {
+      "target": "head/head-rectangular.target.gz",
+      "weight": 0.72
+    },
+    "head-fat-incr": {
+      "target": "head/head-fat-incr.target.gz",
+      "weight": 0.86
+    },
+    "l-ear-shape-round": {
+      "target": "ears/l-ear-shape-round.target.gz",
+      "weight": 0.64
+    },
+    "r-ear-shape-round": {
+      "target": "ears/r-ear-shape-round.target.gz",
+      "weight": 0.68
+    },
+    "l-ear-lobe-incr": {
+      "target": "ears/l-ear-lobe-incr.target.gz",
+      "weight": 0.44
+    },
+    "r-ear-lobe-incr": {
+      "target": "ears/r-ear-lobe-incr.target.gz",
+      "weight": 0.46
+    },
+    "l-ear-shape-pointed": {
+      "target": "ears/l-ear-shape-pointed.target.gz",
+      "weight": 0.48
+    },
+    "r-ear-shape-pointed": {
+      "target": "ears/r-ear-shape-pointed.target.gz",
+      "weight": 0.45
+    },
+    "asym-eye-3-r": {
+      "target": "asym/asym-eye-3-r.target.gz",
+      "weight": 0.51
+    },
+    "asym-ear-4-l": {
+      "target": "asym/asym-ear-4-l.target.gz",
+      "weight": 0.8
+    },
+    "asym-brown-2-r": {
+      "target": "asym/asym-brown-2-r.target.gz",
+      "weight": 0.45
+    },
+    "asym-top-1-l": {
+      "target": "asym/asym-top-1-l.target.gz",
+      "weight": 0.69
+    },
+    "asym-eye-8-l": {
+      "target": "asym/asym-eye-8-l.target.gz",
+      "weight": 0.69
+    },
+    "asym-ear-4-r": {
+      "target": "asym/asym-ear-4-r.target.gz",
+      "weight": 0.61
+    }
+  }
+}
