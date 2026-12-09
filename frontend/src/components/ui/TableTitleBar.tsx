@@ -13,6 +13,7 @@ import {
   columnsSummary,
   tableControlPayload,
   type TitleBarChoice,
+  type TitleBarColumnItem,
   type TitleBarColumns,
 } from "./tableTitleBar.ts";
 
@@ -91,6 +92,43 @@ type TableTitleBarProps = {
   tour?: string;
   className?: string;
 };
+
+// Kolonnearkets linjer (fladt eller pr. gruppe). Låste kolonner er synlige og kan ikke slås fra.
+function ColumnItems({
+  items,
+  onToggle,
+  track,
+}: {
+  items: TitleBarColumnItem[];
+  onToggle: (key: string) => void;
+  track: (control: string, item?: string | null) => void;
+}) {
+  return (
+    <ul className="flex flex-col">
+      {items.map((item) => (
+        <li key={item.key}>
+          <button
+            type="button"
+            aria-pressed={item.checked}
+            disabled={item.disabled}
+            onClick={() => {
+              track("column", item.key);
+              onToggle(item.key);
+            }}
+            className={`flex min-h-11 w-full items-center justify-between gap-3 border-b border-cz-border px-1 text-left text-sm transition-colors ${
+              item.checked ? "text-cz-1" : "text-cz-2 hover:text-cz-1"
+            } ${item.disabled ? "opacity-40" : ""}`}
+          >
+            <span className="min-w-0 wrap-normal">{item.label}</span>
+            <span className="flex h-4 w-4 flex-none items-center justify-center">
+              {item.checked && <CheckIcon size={16} aria-hidden="true" />}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function TableTitleBar({
   page,
@@ -344,29 +382,44 @@ export default function TableTitleBar({
           closeLabel={t("table.titleBar.close")}
         >
           {columns.hint && <p className="mb-2 text-xs text-cz-3">{columns.hint}</p>}
-          <ul className="flex flex-col">
-            {columns.items.map((item) => (
-              <li key={item.key}>
-                <button
-                  type="button"
-                  aria-pressed={item.checked}
-                  disabled={item.disabled}
-                  onClick={() => {
-                    track("column", item.key);
-                    columns.onToggle(item.key);
-                  }}
-                  className={`flex min-h-11 w-full items-center justify-between gap-3 border-b border-cz-border px-1 text-left text-sm transition-colors ${
-                    item.checked ? "text-cz-1" : "text-cz-2 hover:text-cz-1"
-                  } ${item.disabled ? "opacity-40" : ""}`}
-                >
-                  <span className="min-w-0 wrap-normal">{item.label}</span>
-                  <span className="flex h-4 w-4 flex-none items-center justify-center">
-                    {item.checked && <CheckIcon size={16} aria-hidden="true" />}
+          {columns.groups?.length ? (
+            columns.groups.map((group) => (
+              <section key={group.key} aria-labelledby={`cols-group-${group.key}`} className="mb-3 last:mb-0">
+                <div className="flex items-center justify-between gap-3 border-b border-cz-border py-1">
+                  <h3 id={`cols-group-${group.key}`} className={`font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3 ${SENTENCE_CASE}`}>
+                    {group.label}
+                  </h3>
+                  <span className="flex gap-1">
+                    <button
+                      type="button"
+                      disabled={group.allShown}
+                      onClick={() => {
+                        track("column-group-show", group.key);
+                        group.onShowAll();
+                      }}
+                      className="inline-flex min-h-11 items-center px-2 text-xs font-medium text-cz-2 hover:text-cz-1 disabled:opacity-40"
+                    >
+                      {t("table.titleBar.showAll")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={group.allHidden}
+                      onClick={() => {
+                        track("column-group-hide", group.key);
+                        group.onHideAll();
+                      }}
+                      className="inline-flex min-h-11 items-center px-2 text-xs font-medium text-cz-2 hover:text-cz-1 disabled:opacity-40"
+                    >
+                      {t("table.titleBar.hideAll")}
+                    </button>
                   </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+                </div>
+                <ColumnItems items={group.items} onToggle={columns.onToggle} track={track} />
+              </section>
+            ))
+          ) : (
+            <ColumnItems items={columns.items} onToggle={columns.onToggle} track={track} />
+          )}
           {columns.footer && (
             <button
               type="button"

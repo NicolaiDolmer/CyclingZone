@@ -52,6 +52,20 @@ export const SCROLLER =
 // browsere uden `clip` (iOS < 16): siden scroller stadig, overskriften foelger
 // bare ikke med.
 export const MOBILE_SCROLLER = "overflow-x-hidden supports-[overflow:clip]:overflow-x-clip";
+// #9329 (TASTE P25, ejer 9/12: B) — rammen i TanstackDataTable.
+// FRAME_PAGE: siden ruller som én flade. `overflow: auto clip` er en single-axis
+// scroll container (Chrome/Edge 156+): tabellen ruller kun vandret, og den
+// lodrette akse er IKKE en scroll-container, så overskriften følger siden (jf.
+// #4747-noten ovenfor, som netop den nye CSS løser). Tabellens egen scrollbar
+// skjules kun, mens skinnen (RAIL) viser den nederst på skærmen.
+// FRAME_BOX: fallback (Safari, iPhone, Firefox): en boks hvis højde måles fra
+// rammens egen top (inline max-height), ikke den faste --table-sticky-offset.
+export const FRAME_PAGE = "overflow-x-auto overflow-y-clip data-[rail=on]:[scrollbar-width:none]";
+export const FRAME_BOX = "overflow-auto";
+// Skinnen: en tom rulleflade i tabellens bredde, sticky over bundmenuen
+// (--cz-mobile-nav-offset, målt af MobileQuickNav). Hairline, ingen skygge.
+export const RAIL =
+  "sticky z-table-corner overflow-x-scroll overflow-y-hidden border-t border-cz-border bg-cz-card [scrollbar-color:var(--border-strong)_transparent]";
 export const TABLE = "w-full border-collapse";
 // Count-linjen under tabellen ("Showing 8 of 412 riders").
 export const COUNT = "mt-2 font-data text-xs text-cz-3";

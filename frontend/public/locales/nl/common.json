@@ -191,7 +191,10 @@
       "columns": "Kolommen",
       "close": "Sluiten",
       "swapHint": "Tik op een kolom om die toe te voegen. De eerst gekozen kolom valt weg.",
-      "savedFilters": "Opgeslagen filters"
+      "savedFilters": "Opgeslagen filters",
+      "showAll": "Alles tonen",
+      "hideAll": "Alles verbergen",
+      "otherGroup": "Overig"
     }
   },
   "expectedDivision": {
