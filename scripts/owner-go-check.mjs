@@ -15,7 +15,7 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { CATEGORY, DEFAULT_REPO, classifyPr, fetchMigrationFacts, fetchPrFromGh } from './merge-queue-classify.mjs';
-import { alreadyWarned, evaluateOwnerGo, isOwnerGated, isPlayerFacing, ownerMarkers, reviewMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
+import { alreadyWarned, evaluateOwnerGo, isPlayerFacing, ownerMarkers, reviewMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
 
 export function parseArgs(argv) {
   const o = { repo: DEFAULT_REPO, json: false, notifyStale: false };
@@ -59,7 +59,8 @@ const filesUnknown = (files) => !Array.isArray(files) || !files.length || files.
 const normPatch = (f) => (typeof f?.patch === 'string' ? f.patch.split('\n').filter((l) => !l.startsWith('@@')).join('\n') : null);
 
 /**
- * PR'ens EGNE spillervendte aendringer, der er forskellige ved `from` og ved `to`.
+ * ALLE PR'ens egne filaendringer, der er forskellige ved `from` og ved `to` (ingen
+ * filtrering; evaluateOwnerGo afgoer med allowlisten, hvad der kan baeres over).
  * Sammenligner PR'ens diff mod base (`base...from` og `base...to`, dvs. fra hver sin
  * merge-base) fil for fil, saa aendringer fra main, der er kommet ind ved update-branch,
  * ikke taeller. null = ukendt (fail-closed).
@@ -72,7 +73,6 @@ export function makePlayerFacingChanged({ repo, prFiles, base = 'main', gh = def
     if (!files || files.length >= 300) return null;
     const map = new Map();
     for (const f of files) {
-      if (!isOwnerGated(f?.filename) && !isOwnerGated(f?.previous_filename)) continue;
       map.set(f.filename, { status: f.status, prev: f.previous_filename ?? null, patch: normPatch(f) });
     }
     return map;
@@ -133,7 +133,7 @@ export function main(argv = process.argv.slice(2), { gh = defaultGh, log = (s) =
     const headSha = String(pr.headRefOid ?? '').toLowerCase();
     if (verdict.code === 'stale' && !alreadyWarned(pr.comments, verdict.markerSha)) {
       gh(['api', '-X', 'POST', `repos/${o.repo}/issues/${o.pr}/comments`, '--input', '-'], JSON.stringify({ body: staleCommentBody({ verdict, headSha }) }));
-      log(`PR #${o.pr}: ejer-go ugyldigt (${verdict.files.length} spillervendte filer); kommentar skrevet.`);
+      log(`PR #${o.pr}: ejer-go ugyldigt (${verdict.files.length} aendrede filer ud over tests/docs/CI); kommentar skrevet.`);
     } else {
       log(`PR #${o.pr}: ${verdict.reason}`);
     }

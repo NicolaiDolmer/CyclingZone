@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alreadyWarned, evaluateOwnerGo, hasBeforeAfterEvidence, isGatedNonPlayer, isPlayerFacing, isUiOnly, ownerMarkers, reviewMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
+import { alreadyWarned, evaluateOwnerGo, hasBeforeAfterEvidence, isCarryable, isPlayerFacing, isUiOnly, ownerMarkers, reviewMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
 import { checkPr, main, makePlayerFacingChanged, parseArgs } from './owner-go-check.mjs';
 import { hasOwnerMergeApproval, ownerGoApproved } from './merge-autotrain.mjs';
 
@@ -182,9 +182,11 @@ const prFiles = [{ path: 'frontend/src/a.tsx' }, { path: 'scripts/b.mjs' }];
 test('FOER/EFTER review-P1: update-branch fra main (andre hunk-linjenumre) bevarer go', () => {
   const atA = { 'frontend/src/a.tsx': '@@ -1,2 +1,2 @@\n-x\n+y', 'frontend/src/pages/PatchNotesPage.jsx': '@@ -5 +5 @@\n+note A' };
   // Efter update-branch: main har aendret PatchNotesPage og a.tsx andre steder; PR'ens egne aendringer er de samme.
-  const atB = { 'frontend/src/a.tsx': '@@ -10,2 +10,2 @@\n-x\n+y', 'frontend/src/pages/PatchNotesPage.jsx': '@@ -9 +9 @@\n+note A', 'scripts/b.mjs': '@@\n+z' };
+  const atB = { 'frontend/src/a.tsx': '@@ -10,2 +10,2 @@\n-x\n+y', 'frontend/src/pages/PatchNotesPage.jsx': '@@ -9 +9 @@\n+note A', 'scripts/b.test.mjs': '@@\n+z' };
   const f = makePlayerFacingChanged({ repo: 'o/r', prFiles, gh: ghDiffs({ [A]: atA, [B]: atB }) });
-  assert.deepEqual(f(A, B), []);
+  // Kun den nye testfil er aendret; den kan baeres over.
+  assert.deepEqual(f(A, B), ['scripts/b.test.mjs']);
+  assert.equal(evaluateOwnerGo({ headSha: B, markers: [{ sha: A, body: '' }], playerFacingChanged: f }).code, 'carried');
 });
 
 test('PR\'ens egen spillervendte aendring mellem to hoveder taeller; tilfoejet fil ogsaa', () => {
@@ -263,7 +265,7 @@ test('FOER/EFTER blandet PR: go paa A, B aendrer kun migrationen til DROP TABLE 
   assert.equal(v.valid, false);
   assert.equal(v.code, 'stale');
   assert.deepEqual(v.files, ['database/migrations/20261209_x.sql']);
-  assert.match(v.reason, /ejer-gatede filer/);
+  assert.match(v.reason, /ud over tests\/docs\/CI; ejeren skal give nyt go/);
   assert.equal(ownerGoApproved(mixed, { ownerLogin: 'NicolaiDolmer', ownerGo: v }), false);
   // Review-undtagelsen hjaelper ikke: migration er aldrig "kun UI".
   const reviewed = { ...mixed, comments: [...mixed.comments, review(B, `${A.slice(0, 8)}..${B.slice(0, 8)}`)] };
@@ -276,7 +278,36 @@ test('FOER/EFTER blandet PR: go paa A, B aendrer kun migrationen til DROP TABLE 
   assert.equal(checkPr({ pr: mixed, repo: 'NicolaiDolmer/r', classification: owner, gh: ghDiffs(same) }).code, 'carried');
 });
 
-test('isGatedNonPlayer: migration, database og ops; ikke UI, tests eller docs', () => {
-  for (const p of ['database/migrations/x.sql', 'database/seed.json', '.github/workflows/auto-migrate.yml', 'backend/railway.json']) assert.ok(isGatedNonPlayer(p), p);
-  for (const p of ['frontend/src/a.tsx', 'scripts/x.test.mjs', 'docs/x.md', 'backend/routes/x.js']) assert.ok(!isGatedNonPlayer(p), p);
+test('isCarryable: kun tests, docs og CI (ikke spillertekst, release/ops eller migration)', () => {
+  for (const p of ['scripts/x.test.mjs', 'frontend/src/a.test.jsx', 'docs/x.md', '.github/workflows/ci.yml', 'scripts/hooks/x.sh']) assert.ok(isCarryable(p), p);
+  for (const p of ['backend/routes/auction.js', 'database/migrations/x.sql', 'database/seed.json', 'scripts/x.mjs', 'frontend/src/a.css',
+    'docs/TONE_OF_VOICE.md', '.github/workflows/auto-migrate.yml', 'backend/railway.json']) assert.ok(!isCarryable(p), p);
+});
+
+// Dirigent-review 9/12, probe P4: allowlist i stedet for denylist.
+test('FOER/EFTER P4: CSS + backend-rute, B aendrer kun ruten = ugyldigt (koe og tog)', () => {
+  const files = [{ path: 'frontend/src/a.css' }, { path: 'backend/routes/auction.js' }];
+  const pr = { headRefOid: B, files, comments: [comment(mk(A))] };
+  const owner = { category: 'ejer-go' };
+  const diffs = {
+    [A]: { 'frontend/src/a.css': '+.x{}', 'backend/routes/auction.js': '+router.get(a)' },
+    [B]: { 'frontend/src/a.css': '+.x{}', 'backend/routes/auction.js': '+router.post(b)' },
+  };
+  const v = checkPr({ pr, repo: 'NicolaiDolmer/r', classification: owner, gh: ghDiffs(diffs) });
+  assert.equal(v.code, 'stale');
+  assert.deepEqual(v.files, ['backend/routes/auction.js']);
+  assert.equal(ownerGoApproved(pr, { ownerLogin: 'NicolaiDolmer', ownerGo: v }), false);
+  // Review-undtagelsen daekker kun UI, ikke backend.
+  const reviewed = { ...pr, comments: [...pr.comments, review(B, `${A.slice(0, 8)}..${B.slice(0, 8)}`)] };
+  assert.equal(checkPr({ pr: reviewed, repo: 'NicolaiDolmer/r', classification: owner, gh: ghDiffs(diffs) }).code, 'stale');
+  // Kun CSS + test aendret, review paa deltaet: baeres over.
+  const cssDiffs = { [A]: diffs[A], [B]: { ...diffs[A], 'frontend/src/a.css': '+.y{}', 'frontend/src/a.test.jsx': '+t' } };
+  assert.equal(checkPr({ pr: reviewed, repo: 'NicolaiDolmer/r', classification: owner, gh: ghDiffs(cssDiffs) }).code, 'carried-reviewed');
+});
+
+test('ren backend-aendring efter go = ugyldigt; kun tests/docs/CI = baaret med', () => {
+  const go = (files) => evaluateOwnerGo({ headSha: B, markers: [{ sha: A, body: '' }], playerFacingChanged: () => files }).code;
+  assert.equal(go(['backend/lib/auctionEngine.js']), 'stale');
+  assert.equal(go(['scripts/x.mjs']), 'stale');
+  assert.equal(go(['backend/tests/x.test.js', 'docs/a.md', '.github/workflows/ci.yml']), 'carried');
 });
