@@ -10,7 +10,8 @@ test("#6514 8/12: søgemønster på tværs af puljer er accent-sikkert og løst"
   assert.equal(crossPoolSearchPattern("Hexagone"), "%h%x%g%");
   // "iberica" må ikke kræve "e"/"i"/"c": navnet staves "Ibérica" i spillet.
   assert.equal(crossPoolSearchPattern("Vuelta Iberica"), "%v%l%t%b%r%");
-  assert.equal(crossPoolSearchPattern("aeiou"), "%");
+  assert.equal(crossPoolSearchPattern("aeiou"), "%a%e%i%o%u%");
+  assert.equal(crossPoolSearchPattern("saison"), "%s%a%i%s%o%n%", "aldrig et mønster, der henter alle løb");
   const ilike = (pattern: string, name: string) =>
     new RegExp(`^${pattern.split("%").map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, "i").test(name);
   assert.ok(ilike(crossPoolSearchPattern("vuelta iberica")!, "Vuelta Ibérica"));

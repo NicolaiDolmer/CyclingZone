@@ -74,7 +74,10 @@ export function crossPoolSearchPattern(query: string): string | null {
   const q = normalizeRaceName(query);
   if (q.length < 3) return null;
   const safe = [...q].filter((ch) => !ACCENTABLE.has(ch));
-  return safe.length ? `%${safe.join("%")}%` : "%";
+  // Kun accent-bogstaver (fx "saison"): brug dem som de er i stedet for "%", der
+  // ville hente alle løb. Kan misse en accentueret stavning i andre divisioner.
+  const chars = safe.length ? safe : [...q];
+  return `%${chars.join("%")}%`;
 }
 
 export interface PoolRaceRow {
