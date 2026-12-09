@@ -3,8 +3,9 @@ import { readAiTeamFrozenState, reportFrozenAiWorkSkipped, skipsFrozenAiTeamTick
 import { trainingDateRpc } from "./trainingDateRpc.js";
 import { copenhagenDateString, copenhagenHour } from './copenhagenTime.js';
 import { fetchAllRows } from './supabasePagination.js';
+import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from './calendarStartDate.js';
 import { refreshRankingsAfterTrainingSettlement } from './refreshRankingMatviews.js';
-import { isTrainingDateTeam, loadTrainingDateContext, loadTrainingDateTeams, nextCivilDate, resolveTrainingDateReadiness, trainingDateDeadline, trainingDateBounds } from './trainingDateReadiness.js';
+import { isTrainingDateTeam, loadTrainingDateContext, loadTrainingDateTeams, nextCivilDate, previousCivilDate, resolveTrainingDateReadiness, trainingDateDeadline, trainingDateBounds } from './trainingDateReadiness.js';
 import { loadFinalTrainingDate, TRAINING_DATE_SETTLEMENT_HOUR } from './seasonTransitionReadiness.js';
 import { ADMIN_ACTION_TYPE } from './economyConstants.js';
 import { TRANSITION_PHASE_LOG_SOURCE, TRANSITION_PHASE_STATUS } from './seasonTransitionPhaseLog.js';
@@ -67,10 +68,6 @@ async function checked(query, label) {
   const { data, error } = await query;
   if (error) throw new Error(`${label}: ${error.message}`);
   return data;
-}
-
-function previousCivilDate(date) {
-  return new Date(Date.parse(`${date}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
 }
 
 // A full timestamp inside the final date (not a planned date-only value).
@@ -186,9 +183,17 @@ export async function loadTrainingDateIndex({ supabase, now }) {
       : null;
     active.previous_end_date = previous?.end_date ?? null;
     const seasonStart = String(active.start_date).slice(0, 10);
+    const number = Number(active.number);
+    const fixedWindow = number >= SUNDAY_TRANSITION_FROM_SEASON
+      ? resolveFixedCalendarAnchor({ seasonNumber: number, seasonStartDate: seasonStart }) : null;
     const bridgeStart = active.previous_end_date ? nextCivilDate(String(active.previous_end_date).slice(0, 10)) : seasonStart;
-    const start = [first, [bridgeStart, seasonStart].sort()[0]].sort().at(-1);
-    for (let date = start; date <= end && date <= String(active.end_date).slice(0, 10); date = nextCivilDate(date)) {
+    const firstOwnedDate = fixedWindow?.seasonStartDate ?? [bridgeStart, seasonStart].sort()[0];
+    const finalDate = number === SUNDAY_TRANSITION_FROM_SEASON - 1
+      ? await loadFinalTrainingDate({ supabase, seasonId: active.id })
+      : fixedWindow?.lastRaceDay ?? String(active.end_date).slice(0, 10);
+    if (!finalDate) throw new Error('Missing final training date from the outgoing season calendar');
+    const start = [first, firstOwnedDate].sort().at(-1);
+    for (let date = start; date <= end && date <= finalDate; date = nextCivilDate(date)) {
       if (!jobs.has(`${active.id}:${date}`)) jobs.set(`${active.id}:${date}`, { season: active, tickDate: date });
     }
   }

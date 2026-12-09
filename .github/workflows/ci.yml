@@ -210,6 +210,36 @@ jobs:
         if: matrix.shard == 2
         run: node --test --test-reporter=spec ../scripts/preflight-season-cutover.test.mjs
 
+      - name: Check out the pre-cutover main reference (#9302)
+        if: matrix.shard == 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: a375c6a23348e5329f358ef823ddd673bac4fcf1
+          path: .ci-season-main
+          persist-credentials: false
+
+      - name: Run season cutover and recovery on PostgreSQL 17 (#9302)
+        if: matrix.shard == 2
+        env:
+          CZ9302_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9302_PG_PORT: "54834"
+          CZ9302_MAIN_PATH: ${{ github.workspace }}/.ci-season-main
+          CZ9302_REQUIRE_NATIVE: "1"
+        run: |
+          set -euo pipefail
+          if [[ ! -x "$CZ9302_PG_BIN/initdb" ]]; then
+            sudo install -d /usr/share/postgresql-common/pgdg
+            sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+              https://www.postgresql.org/media/keys/ACCC4CF8.asc
+            echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+              | sudo tee /etc/apt/sources.list.d/pgdg.list
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-17
+          fi
+          npm ci --prefix "$CZ9302_MAIN_PATH/backend"
+          cd ..
+          node --test --test-reporter=spec scripts/seasonTransitionRank9302.pg.test.mjs
+
       - name: Lint backend
         if: matrix.shard == 2
         run: npm run lint

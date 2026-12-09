@@ -8,7 +8,7 @@ import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  checkTrainingCalendarFit, guardDivisionsFromPools, guardDivisionsFromGoldenSnapshot,
+  checkTrainingCalendarFit, checkFixedSeasonTrainingCalendar, guardDivisionsFromPools, guardDivisionsFromGoldenSnapshot,
   trainingDateContractApplies, TRAINING_DATE_CONTRACT_FIRST_SEASON,
   formatTrainingCalendarBreaches,
 } from "./trainingCalendarGuard8914.js";
@@ -181,9 +181,9 @@ describe("#8914 calendarGoldenDiff: traenings-sektionen", () => {
     assert.match(rapport, /ROED/);
   });
 
-  it("samme praedikat som materializeren: S7 uden eget maal DOEMMES, S4/S5 ikke", () => {
+  it("kalenderdiff med S7-aksen 135 doemmes, S4/S5 maales kun", () => {
     const s7 = evaluateTrainingFit({ seasonNumber: 7, ny: snapshot });
-    assert.equal(s7.raceDaysPerSeason, null, "praemissen: S7 har intet akse-maal");
+    assert.equal(s7.raceDaysPerSeason, 135);
     assert.equal(s7.judged, true);
     assert.equal(runGoldenDiff({ gylden: snapshot, ny: snapshot, trainingFit: s7 }).exitCode, 1);
     for (const seasonNumber of [4, 5]) {
@@ -411,4 +411,56 @@ describe("#8914 Fables fund i trainingDayCloseTrigger.js", () => {
     assert.match(info[0], /d2:23/);
     assert.doesNotMatch(info[0], /j1/);
   });
+});
+
+it("S9/S10 generation cases (#9302): the S7 training calendar rejects the wrong day or slot count", () => {
+  const raceDates = Array.from({ length: 27 }, (_, offset) =>
+    new Date(Date.UTC(2026, 11, 28 + offset, 12)).toISOString().slice(0, 10));
+  const senior = {
+    divisionId: "D1",
+    raceDaysPerDate: raceDates.map(() => 5),
+    dates: raceDates.map((date, offset) => ({ date, gameDays: [offset * 5 + 4] })),
+  };
+  const junior = {
+    divisionId: "junior",
+    requireTrainingEveryDate: false,
+    dates: [{ date: raceDates[0], gameDays: [0] }],
+  };
+  const args = { seasonStartDate: "2026-12-27", seasonNumber: 7 };
+  const goodResult = checkFixedSeasonTrainingCalendar({ ...args, divisions: [senior, junior] });
+  assert.equal(goodResult.ok, true);
+  assert.equal(goodResult.dates.length, 28);
+  assert.deepEqual(checkFixedSeasonTrainingCalendar({ ...args, divisions: [senior, junior] }), goodResult);
+
+  for (const count of [4, 6]) {
+    const changed = structuredClone(senior);
+    changed.raceDaysPerDate[3] = count;
+    const { ok, breaches } = checkFixedSeasonTrainingCalendar({ ...args, divisions: [changed, junior] });
+    assert.equal(ok, false);
+    assert.ok(breaches.some(b => b.divisionId === "D1" && b.date === raceDates[3] && b.count === count));
+  }
+  for (const [wrongDate, gameDays] of [["2026-12-27", [0]], ["2027-01-24", [135]], [raceDates[1], [4]]]) {
+    const changed = { ...junior, dates: [...junior.dates, { date: wrongDate, gameDays }] };
+    assert.ok(checkFixedSeasonTrainingCalendar({ ...args, divisions: [senior, changed] }).breaches.some(
+      b => b.divisionId === "junior" && b.date === wrongDate,
+    ));
+  }
+  assert.equal(checkFixedSeasonTrainingCalendar({ ...args, seasonStartDate: "2026-12-28", divisions: [senior, junior] }).ok, false);
+  assert.ok(checkFixedSeasonTrainingCalendar({ ...args, divisions: [{ ...senior, dates: senior.dates.slice(1) }, junior] }).breaches.some(
+    b => b.divisionId === "D1" && b.date === raceDates[0] && b.count === 0,
+  ));
+});
+
+it("S9 (#9302): a sixth actual stage position fails even when game days share a slot", () => {
+  const result = checkFixedSeasonTrainingCalendar({
+    seasonStartDate: "2026-12-27", seasonNumber: 7,
+    divisions: [{
+      divisionId: "junior/j1", requireTrainingEveryDate: false,
+      dates: [{ date: "2026-12-28", gameDays: [0, 1, 2, 3, 4, 4] }],
+    }],
+  });
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.breaches.map(({ divisionId, date, code, count }) => ({ divisionId, date, code, count })), [
+    { divisionId: "junior/j1", date: "2026-12-28", code: "too_many_stage_positions", count: 6 },
+  ]);
 });

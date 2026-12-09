@@ -170,3 +170,23 @@ test('deploy-vinduet: uden bro-RPC registreres den sene brodato ikke og proeves 
   assert.deepEqual(ran.filter(r => r.teamId === 'A' && r.tickDate === '2026-10-27').map(r => r.gameDay), [-5, -4, -3, -2, -1]);
   assert.deepEqual(quarantined, [], 'ingen ryttere i karantaene efter indhentning');
 });
+
+test('S1/S6 (#9302): Sunday belongs to S7 even when the previous season closed on Sunday', async () => {
+  const { state, options } = scenario();
+  const season = { id: 's7', number: 7, status: 'active', start_date: '2026-12-27', end_date: null };
+  for (const previousEndDate of ['2026-12-26', '2026-12-27']) {
+    state.seasons = [{ id: 's6', number: 6, status: 'completed', start_date: '2026-11-29', end_date: previousEndDate }, season];
+    assert.deepEqual(await loadSeasonBridgeBounds(options.supabase, { id: 's7', number: 7 }), {
+      firstRaceDate: '2026-12-28', previousEndDate: '2026-12-26',
+    });
+    const sunday = await loadTrainingDateContext({
+      supabase: options.supabase, season, tickDate: '2026-12-27', loadDaySpans: async () => new Map(),
+    });
+    assert.equal(sunday.stages.length, 0);
+    assert.deepEqual(sunday.gameDaysByDivision.get('d1'), [-5, -4, -3, -2, -1]);
+    const saturday = await loadTrainingDateContext({
+      supabase: options.supabase, season, tickDate: '2026-12-26', loadDaySpans: async () => new Map(),
+    });
+    assert.equal(saturday.gameDaysByDivision.size, 0, 'Saturday never becomes S7 training');
+  }
+});

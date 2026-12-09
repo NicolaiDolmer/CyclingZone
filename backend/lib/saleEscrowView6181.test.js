@@ -319,7 +319,9 @@ test("POST /admin/season-transition: force afvises med 409, mens der staar laast
   assert.ok(m, "transition-handleren mangler");
   const block = m[0];
   const count = block.indexOf("countHeldSaleEscrowsForForce(supabase)");
-  const forceLog = block.indexOf("beforeTransitionWrites = async");
+  const forceLog = block.indexOf("beforeTransitionWrites = async", count);
+  const legacyTransition = block.indexOf("await transitionToNextSeason(", forceLog);
+  assert.ok(legacyTransition > forceLog, "force-auditten skal ligge foer det gamle skifte");
   assert.ok(count > 0, "force-grenen skal taelle holdte escrows");
   assert.ok(count < forceLog, "spaerren skal ligge foer force-loggen og selve skiftet");
   assert.match(block, /status\(409\)\.json\(\{ error: SALE_ESCROW_FORCE_BLOCKED_ERROR, code: "held_sale_escrows"/);

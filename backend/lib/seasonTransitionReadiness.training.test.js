@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const { PGlite } = await import(process.env.CZ_READINESS_PGLITE_MODULE || '@electric-sql/pglite');
 import * as readiness from './seasonTransitionReadiness.js';
+import { SUNDAY_TRANSITION_FROM_SEASON } from './calendarStartDate.js';
 
 process.env.SUPABASE_URL ??= 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_KEY ??= 'test-service-key';
@@ -178,7 +179,7 @@ for (const scenario of ['complete', 'pending', 'partial', 'missing', 'read_error
     const bodyStart = source.indexOf('async (req, res) => {', start) + 'async (req, res) => {'.length;
     const bodyEnd = source.indexOf('\n});', bodyStart);
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-    const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', 'assertSeasonOverflowCapacity', source.slice(bodyStart, bodyEnd));
+    const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', 'assertSeasonOverflowCapacity', 'SUNDAY_TRANSITION_FROM_SEASON', source.slice(bodyStart, bodyEnd));
     const fixture = client(scenario === 'read_error' ? 'riders' : null);
     const supabase = { from(table) {
       if (table === 'seasons') {
@@ -194,7 +195,7 @@ for (const scenario of ['complete', 'pending', 'partial', 'missing', 'read_error
     await handler({ params: { id: season.id } }, res, supabase, FixedDate,
       async () => ({ blocked: false }), readiness.assessFinalTrainingDateSettlement,
       async () => { claimed = true; return false; }, () => {}, async () => ({ blocked: false, held: 0 }),
-      assertSeasonOverflowCapacity);
+      assertSeasonOverflowCapacity, SUNDAY_TRANSITION_FROM_SEASON);
     assert.equal(claimed, scenario === 'complete');
     if (scenario !== 'complete') {
       assert.equal(status, scenario === 'read_error' ? 500 : 400);
@@ -278,7 +279,7 @@ test('#6924: season-end API at 18:00 with no registrations reaches the claim', a
   const start = source.indexOf('router.post("/admin/seasons/:id/end"');
   const bodyStart = source.indexOf('async (req, res) => {', start) + 'async (req, res) => {'.length;
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', 'assertSeasonOverflowCapacity', source.slice(bodyStart, source.indexOf('\n});', bodyStart)));
+  const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', 'assertSeasonOverflowCapacity', 'SUNDAY_TRANSITION_FROM_SEASON', source.slice(bodyStart, source.indexOf('\n});', bodyStart)));
   const fixture = client();
   const supabase = { from(table) {
     if (table === 'seasons') {
@@ -293,17 +294,23 @@ test('#6924: season-end API at 18:00 with no registrations reaches the claim', a
   const res = { status() { return res; }, json() { return res; } };
   await handler({ params: { id: season.id } }, res, supabase, FixedDate, async () => ({ blocked: false }),
     readiness.assessFinalTrainingDateSettlement, async () => { claimed = true; return false; }, () => {}, async () => ({ blocked: false, held: 0 }),
-    assertSeasonOverflowCapacity);
+    assertSeasonOverflowCapacity, SUNDAY_TRANSITION_FROM_SEASON);
   assert.equal(claimed, true);
 });
-test('#6924: active-source transition at 18:00 reaches its first write before the evening run', async () => {
-  await db.exec('DELETE FROM training_date_work');
+function runRealTransitionPrefix({ DateConstructor = Date, onWrites = async () => ({ reachedFirstWrite: true }) } = {}) {
   const source = readFileSync(new URL('./seasonTransition.js', import.meta.url), 'utf8');
   const start = source.indexOf('export async function transitionToNextSeason(');
-  const prefix = source.slice(start, source.indexOf('  const log = [];', start)).replace('export async function', 'async function');
+  const end = source.indexOf('\nasync function runSeasonTransitionSteps(', start);
+  const entry = source.slice(start, end).replace('export async function', 'async function');
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const run = new AsyncFunction('buildTransitionPlan', 'assessFinalTrainingDateSettlement', 'args',
-    prefix + '\nreturn { reachedFirstWrite: true };\n}\nreturn transitionToNextSeason(args);');
+    'Date', 'runSeasonTransitionSteps', 'SUNDAY_TRANSITION_FROM_SEASON', entry + '\nreturn transitionToNextSeason(args);');
+  return (plan, settlement, args) => run(plan, settlement, args, DateConstructor, onWrites, SUNDAY_TRANSITION_FROM_SEASON);
+}
+
+test('#6924: active-source transition at 18:00 reaches its first write before the evening run', async () => {
+  await db.exec('DELETE FROM training_date_work');
+  const run = runRealTransitionPrefix();
   const plan = { from_season: { ...season, status: 'active' }, to_season: { id: 's5' } };
   assert.deepEqual(await run(async () => plan, readiness.assessFinalTrainingDateSettlement,
     { supabase: client(), fromSeasonId: 's4', transitionAt: at18 }), { reachedFirstWrite: true });
@@ -317,13 +324,7 @@ test('calendar is authoritative even if end_date is stale', async () => {
 for (const status of ['active', 'completed']) {
   test(`direct/forced transition protects active source but preserves ${status} resume`, async () => {
     await db.exec('DELETE FROM training_date_work');
-    const source = readFileSync(new URL('./seasonTransition.js', import.meta.url), 'utf8');
-    const start = source.indexOf('export async function transitionToNextSeason(');
-    const end = source.indexOf('  const log = [];', start);
-    const prefix = source.slice(start, end).replace('export async function', 'async function');
-    const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-    const run = new AsyncFunction('buildTransitionPlan', 'assessFinalTrainingDateSettlement', 'args',
-      prefix + '\nreturn { reachedFirstWrite: true };\n}\nreturn transitionToNextSeason(args);');
+    const run = runRealTransitionPrefix();
     const plan = { from_season: { ...season, status }, to_season: { id: 's5' } };
     const args = { supabase: client(), fromSeasonId: 's4', transitionAt: now };
     if (status === 'active') {
@@ -343,13 +344,6 @@ for (const status of ['active', 'completed']) {
 for (const machineTime of ['2026-10-19T08:00:00Z', '2026-10-26T08:00:00Z', '2030-01-01T00:00:00Z']) {
   for (const asString of [false, true]) {
     test(`transitionAt 25/10 21:00 Copenhagen ignores machine ${machineTime} (${asString ? 'ISO' : 'Date'})`, async () => {
-      const source = readFileSync(new URL('./seasonTransition.js', import.meta.url), 'utf8');
-      const start = source.indexOf('export async function transitionToNextSeason(');
-      const end = source.indexOf('  const log = [];', start);
-      const prefix = source.slice(start, end).replace('export async function', 'async function');
-      const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-      const run = new AsyncFunction('buildTransitionPlan', 'assessFinalTrainingDateSettlement', 'args', 'Date',
-        prefix + '\nreturn { reachedFirstWrite: true };\n}\nreturn transitionToNextSeason(args);');
       let machineClockReads = 0;
       class MachineDate extends Date {
         constructor(...args) {
@@ -361,8 +355,9 @@ for (const machineTime of ['2026-10-19T08:00:00Z', '2026-10-26T08:00:00Z', '2030
       }
       const plan = { from_season: { ...season, status: 'active' }, to_season: { id: 's5' } };
       const transitionAt = asString ? '2026-10-25T21:00:00+01:00' : new Date('2026-10-25T20:00:00Z');
+      const run = runRealTransitionPrefix({ DateConstructor: MachineDate });
       const result = await run(async () => plan, readiness.assessFinalTrainingDateSettlement,
-        { supabase: client(), fromSeasonId: 's4', transitionAt }, MachineDate);
+        { supabase: client(), fromSeasonId: 's4', transitionAt });
       assert.deepEqual(result, { reachedFirstWrite: true });
       assert.equal(machineClockReads, 0, 'explicit transitionAt must never consult machine time');
     });
@@ -370,12 +365,7 @@ for (const machineTime of ['2026-10-19T08:00:00Z', '2026-10-26T08:00:00Z', '2030
 }
 
 test('settlement does not use a second conflicting deps.now clock', async () => {
-  const source = readFileSync(new URL('./seasonTransition.js', import.meta.url), 'utf8');
-  const start = source.indexOf('export async function transitionToNextSeason(');
-  const prefix = source.slice(start, source.indexOf('  const log = [];', start)).replace('export async function', 'async function');
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const run = new AsyncFunction('buildTransitionPlan', 'assessFinalTrainingDateSettlement', 'args',
-    prefix + '\nreturn { reachedFirstWrite: true };\n}\nreturn transitionToNextSeason(args);');
+  const run = runRealTransitionPrefix();
   const plan = { from_season: { ...season, status: 'active' }, to_season: { id: 's5' } };
   const result = await run(async () => plan, readiness.assessFinalTrainingDateSettlement, {
     supabase: client(), fromSeasonId: 's4', transitionAt: '2026-10-25T21:00:00+01:00',
@@ -400,17 +390,15 @@ for (const scenario of ['pending', 'partial', 'missing', 'complete', 'dry_run', 
     const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessTransitionReadiness',
       'transitionToNextSeason', 'formatForceOverrideDescription', 'TRANSITION_BLOCKED_ERROR',
       'ADMIN_ACTION_TYPE', 'captureException', 'logTransitionPhaseSafe', 'TRANSITION_PHASE_STATUS',
-      'captureApiRouteError', 'runValuesAfterTransition', 'countHeldSaleEscrowsForForce', 'SALE_ESCROW_FORCE_BLOCKED_ERROR', routeSource.slice(bodyStart, bodyEnd));
-    const transitionSource = readFileSync(new URL('./seasonTransition.js', import.meta.url), 'utf8');
-    const transitionStart = transitionSource.indexOf('export async function transitionToNextSeason(');
-    const prefix = transitionSource.slice(transitionStart, transitionSource.indexOf('  const log = [];', transitionStart))
-      .replace('export async function', 'async function');
-    const runTransition = new AsyncFunction('buildTransitionPlan', 'assessFinalTrainingDateSettlement', 'args', 'writeSentinel',
-      prefix + '\nreturn writeSentinel();\n}\nreturn transitionToNextSeason(args);');
+      'captureApiRouteError', 'runValuesAfterTransition', 'countHeldSaleEscrowsForForce', 'SALE_ESCROW_FORCE_BLOCKED_ERROR', 'SUNDAY_TRANSITION_FROM_SEASON', routeSource.slice(bodyStart, bodyEnd));
     const audit = [], order = [];
     let transitionWrites = 0, settlementReads = 0, guardDetail = null, status = 200, response, valueRuns = 0;
     const fixture = client();
     const supabase = { from(table) {
+      if (table === 'seasons') {
+        const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: season }) };
+        return chain;
+      }
       if (table === 'admin_log') return { async insert(row) {
         if (scenario === 'audit_error') return { error: { message: 'fixture audit failure' } };
         audit.push(row); order.push('manual_override');
@@ -418,6 +406,11 @@ for (const scenario of ['pending', 'partial', 'missing', 'complete', 'dry_run', 
       } };
       return fixture.from(table);
     } };
+    const runTransition = runRealTransitionPrefix({ onWrites: async () => {
+      transitionWrites++;
+      order.push('transition_write');
+      return { ok: true };
+    } });
     const transition = args => runTransition(
       async () => ({ from_season: { ...season, status: 'active' }, to_season: { id: 's5' } }),
       async options => {
@@ -426,8 +419,7 @@ for (const scenario of ['pending', 'partial', 'missing', 'complete', 'dry_run', 
         guardDetail = result.detail;
         return result;
       },
-      { ...args, deps: { ...args.deps, carryOverManagerSetup: async () => ({}) } },
-      () => { transitionWrites++; order.push('transition_write'); return { ok: true }; });
+      { ...args, deps: { ...args.deps, carryOverManagerSetup: async () => ({}) } });
     class FixedDate extends Date { constructor(...args) { super(...(args.length ? args : ['2026-10-25T20:00:00Z'])); } }
     const res = { status(value) { status = value; return res; }, json(value) { response = value; return res; } };
     await handler({ body: { fromSeasonId: 's4', force: true, dryRun: scenario === 'dry_run', transitionAt: '2026-10-25T21:00:00+01:00' }, user: { id: 'admin' } },
@@ -437,7 +429,7 @@ for (const scenario of ['pending', 'partial', 'missing', 'complete', 'dry_run', 
       { MANUAL_OVERRIDE: 'manual_override' }, () => {},
       async () => { audit.push({ action_type: 'failed' }); }, { FAILED: 'failed' }, () => {},
       async () => { valueRuns++; return { ran: false }; },
-      async () => (scenario === 'held_sale_escrows' ? 2 : 0), 'held sale escrows block force'); // #6181
+      async () => (scenario === 'held_sale_escrows' ? 2 : 0), 'held sale escrows block force', SUNDAY_TRANSITION_FROM_SEASON); // #6181
     if (['pending', 'partial', 'missing'].includes(scenario)) {
       assert.equal(status, 400);
       assert.equal(response.error, guardDetail);
@@ -485,4 +477,15 @@ test('#6110 training_calendar_tick_ai_only on: a human team without a division n
   } finally {
     await db.exec(`DROP TABLE IF EXISTS app_config`);
   }
+});
+
+test('S5/S12 strict cutover prerequisite (#9302): requires complete active-manager work without rewriting history', async () => {
+  await db.exec("UPDATE training_date_work SET status='needs_reconciliation' WHERE team_id='b'");
+  await db.exec("INSERT INTO teams(id,is_ai) VALUES('ai',true); INSERT INTO riders(id,team_id) VALUES('ai-rider','ai')");
+  const result = await assess(client(), { strictCutover: true });
+  assert.equal(result.blocked, true);
+  assert.deepEqual(result.blockers, [{ team_id: 'b', reason: 'needs_reconciliation' }]);
+  assert.equal((await db.query("SELECT status FROM training_date_work WHERE team_id='b'")).rows[0].status, 'needs_reconciliation');
+  await db.exec("UPDATE training_date_work SET status='complete' WHERE team_id='b'");
+  assert.equal((await assess(client(), { strictCutover: true })).blocked, false);
 });

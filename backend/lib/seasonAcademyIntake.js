@@ -98,8 +98,25 @@ export function planSeasonAcademyIntake({
  * Fejl pr. hold isoleres i errors[] — ét holds fejl må ikke vælte de andres kuld
  * (samme disciplin som sundayIntakeTick.js).
  */
+async function settleAcademyCutoverDerivation(supabase, season, deriveRiders, now) {
+  const { data: receipts, error } = await supabase.rpc("read_unfinished_cutover_academy_intake", { p_season_id: season.id });
+  if (error) throw new Error(error.message);
+  for (const receipt of receipts ?? []) {
+    if (receipt.cutover_rider_ids.length) {
+      await deriveRiders(supabase, receipt.cutover_rider_ids, {
+        dryRun: false, seasonNumber: season.number, now: now.toISOString(),
+      });
+    }
+    const { error: markError } = await supabase.from("academy_season_intake_runs")
+      .update({ cutover_derived_at: now.toISOString() }).eq("season_id", season.id).eq("team_id", receipt.team_id);
+    if (markError) throw new Error(markError.message);
+  }
+}
+
 export async function runSeasonAcademyIntake({
   supabase,
+  targetSeason = null,
+  now = new Date(),
   dryRun = false,
   mode = SEASON_ACADEMY_INTAKE.MODE,
   count = SEASON_ACADEMY_INTAKE.COUNT,
@@ -117,7 +134,7 @@ export async function runSeasonAcademyIntake({
   if (!(await isEnabled(supabase))) return { ran: false, reason: "flag_off" };
   if (!(await academyEnabled(supabase))) return { ran: false, reason: "academy_flag_off" };
 
-  const season = await fetchActiveSeason(supabase);
+  const season = targetSeason ?? await fetchActiveSeason(supabase);
   if (!season) return { ran: false, reason: "no_active_season" };
 
   const { data: teams, error: teamsErr } = await supabase
@@ -174,6 +191,9 @@ export async function runSeasonAcademyIntake({
     };
   }
 
+  const atomicSeasonIntake = season.status === "upcoming" && targetSeason != null;
+  if (atomicSeasonIntake) await settleAcademyCutoverDerivation(supabase, season, deriveRiders, now);
+
   const identityByTeam = new Map(teams.map((t) => [t.id, t.season_1_identity_basis || null]));
   const existingNames = await fetchExistingFoldedRiderNames(supabase);
   const allNewIds = [];
@@ -181,19 +201,21 @@ export async function runSeasonAcademyIntake({
   let teamsSeeded = 0;
 
   for (const entry of plan) {
-    // Claim-FØRST pr. (hold, sæson) — ignoreDuplicates → tom data = allerede kørt.
-    const { data: claim, error: claimErr } = await supabase
-      .from("academy_season_intake_runs")
-      .upsert(
-        { team_id: entry.teamId, season_id: season.id },
-        { onConflict: "team_id,season_id", ignoreDuplicates: true }
-      )
-      .select("team_id");
-    if (claimErr) {
-      errors.push(`claim ${entry.teamId}: ${claimErr.message}`);
-      continue;
+    if (!atomicSeasonIntake) {
+      // Claim-FØRST pr. (hold, sæson) — ignoreDuplicates → tom data = allerede kørt.
+      const { data: claim, error: claimErr } = await supabase
+        .from("academy_season_intake_runs")
+        .upsert(
+          { team_id: entry.teamId, season_id: season.id },
+          { onConflict: "team_id,season_id", ignoreDuplicates: true }
+        )
+        .select("team_id");
+      if (claimErr) {
+        errors.push(`claim ${entry.teamId}: ${claimErr.message}`);
+        continue;
+      }
+      if (!claim?.length) continue; // allerede kørt for denne sæson
     }
-    if (!claim?.length) continue; // allerede kørt for denne sæson
 
     try {
       const rng = makeRng((seedBase ^ hashStringToSeed(`${entry.teamId}:${season.id}`)) >>> 0);
@@ -207,7 +229,9 @@ export async function runSeasonAcademyIntake({
         rng,
         identityBasis: identityByTeam.get(entry.teamId),
         countOverride: entry.count,
+        ...(atomicSeasonIntake ? { atomicSeasonIntake: true } : {}),
       });
+      if (atomicSeasonIntake && newIds.length === 0) continue;
       teamsSeeded++;
       for (const id of newIds) allNewIds.push(id);
 
@@ -240,7 +264,9 @@ export async function runSeasonAcademyIntake({
 
   // Afled-pipelinen (#1478) i ÉT kald — uden den mangler kandidaterne physiology,
   // abilities, ryttertype og base_value.
-  if (allNewIds.length > 0) {
+  if (atomicSeasonIntake) {
+    await settleAcademyCutoverDerivation(supabase, season, deriveRiders, now);
+  } else if (allNewIds.length > 0) {
     await deriveRiders(supabase, allNewIds, { dryRun: false });
   }
 

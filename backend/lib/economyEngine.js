@@ -643,17 +643,20 @@ export async function processSeasonStart(seasonId, deps = {}) {
   // her må ikke rulle sponsor/payroll tilbage (allerede skrevet) → fang + rapportér.
   // Gaten (progressionWillRun) afgøres før payroll ovenfor — se #1155/#4153 dér.
   const developFn = deps.developRidersForSeason ?? developRidersForSeason;
+  /** @type {{ developed?: number, grew?: number, declined?: number, retired?: number, error?: string } | null} */
   let progression = null;
   if (progressionWillRun) {
     try {
       progression = await developFn({ supabase: supabaseClient, seasonId, seasonNumber });
-      console.log(`  ✅ Rytterudvikling: ${progression.developed} udviklet · ${progression.grew}↑ ${progression.declined}↓ · ${progression.retired} pensioneret`);
+      if (progression) {
+        console.log(`  ✅ Rytterudvikling: ${progression.developed} udviklet · ${progression.grew}↑ ${progression.declined}↓ · ${progression.retired} pensioneret`);
+      }
     } catch (err) {
       // #2389 A2: progression.error-feltet overvåges ikke af nogen — capture, ellers
       // gennemføres en sæson-transition tavst UDEN rytterudvikling.
       console.error(`  ⚠️ Rytterudvikling fejlede (transition fuldføres; kan re-køres): ${err.message}`);
       captureException(err, { tags: { flow: "season-transition", stage: "rider-progression" } });
-      progression = { error: err.message };
+      progression = { error: err instanceof Error ? err.message : String(err) };
     }
   }
 
@@ -1551,6 +1554,20 @@ export async function payDivisionBonuses(standings, seasonId, supabaseClient) {
 // ─── Season End Processing ────────────────────────────────────────────────────
 
 /**
+ * @param {string} seasonId
+ * @param {TeamSeasonEndOptions & {
+ *   isSeasonEndDivisionMovementSkipped?: typeof isSeasonEndDivisionMovementSkipped,
+ *   isSeasonSignupEnabled?: typeof isSeasonSignupEnabled,
+ *   runParkingSweep?: typeof runParkingSweep,
+ *   reseedTierPools?: typeof reseedTierPools,
+ *   updateRiderValues?: typeof updateRiderValues,
+ *   startSequentialNegotiation?: typeof startSequentialNegotiation,
+ *   movementCompleted?: boolean,
+ *   recordMovementComplete?: () => Promise<unknown>,
+ *   renewCutover?: () => Promise<void>,
+ *   moveCutoverTeam?: (teamId: string, division: number, poolId: number) => Promise<unknown>,
+ * }} deps
+ *
  * Full season-end processing:
  * 1. Deduct rider salaries
  * 2. Charge interest on debt
@@ -1591,6 +1608,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
   ), "Could not load season standings for season end");
 
   if (!standings?.length) {
+    if (deps.atomicCutover) throw new Error("Cutover requires final season standings");
     console.warn("  ⚠️  No standings found for season");
     return;
   }
@@ -1619,6 +1637,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
   const boardTestMode = deps.boardTestMode ?? await isBoardTestModeActive(supabaseClient);
 
   for (const team of teams || []) {
+    await deps.renewCutover?.();
     await processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumber, {
       ...deps,
       supabase: supabaseClient,
@@ -1638,11 +1657,13 @@ export async function processSeasonEnd(seasonId, deps = {}) {
     const closedAll = await closeAllFn(supabaseClient, { endedSeasonNumber: currentSeasonNumber, now: notificationNow });
     console.log(`  📜 Mandater for afsluttede sæsoner (#6773): ${closedAll.completed} afsluttet, ${closedAll.lapsed} bortfaldet${closedAll.skipped ? ` (${closedAll.skipped})` : ""}.`);
   } catch (closeErr) {
+    if (deps.atomicCutover) throw closeErr;
     console.error("  ❌ Samlet mandat-lukning fejlede (#6773):", closeErr instanceof Error ? closeErr.message : closeErr);
     captureException(closeErr, { tags: { flow: "season_end", stage: "close_ended_mandates_all" }, extra: { seasonId } });
   }
 
   // Pay division bonuses based on final standings
+  await deps.renewCutover?.();
   await payDivisionBonuses(standings, seasonId, supabaseClient);
 
   // #2851: the ordinary compression gate is read after the division bonuses.
@@ -1678,10 +1699,12 @@ export async function processSeasonEnd(seasonId, deps = {}) {
       // genkørsel af sæson-slut parkerer ikke hold hvis tilmelding er brugt.
       // #6773: et genindplaceret hold spiller næste sæson og får sit mandat for den.
       const sweep = await sweepFn({ supabase: supabaseClient, seasonId, now: notificationNow, mandateSeasonNumber: currentSeasonNumber + 1 });
+      if (deps.atomicCutover && sweep.signupsResetError) throw new Error(sweep.signupsResetError);
       if (sweep.alreadySwept) {
         console.log(`  🅿️  Parkering (#4592 del 2): allerede kørt for sæson ${seasonId} — springes over.`);
       } else {
         const { park, unpark } = sweep;
+        if (!park || !unpark) throw new Error("Missing parking sweep result");
         console.log(
           `  🅿️  Parkering (#4592 del 2): ${park.parked}/${park.candidates} inaktive hold parkeret`
           + ` (${park.skipped} sprunget over, ${park.subscriptionProtectedTeamIds?.length ?? 0} beskyttet af abonnement)`
@@ -1690,6 +1713,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
         );
       }
     } catch (parkErr) {
+      if (deps.atomicCutover) throw parkErr;
       // Parkering må ALDRIG vælte resten af sæsonskiftet — logges + Sentry, cutoveren fortsætter.
       console.error("  ❌ Parkerings-sweep fejlede (#4592 del 2):", parkErr?.message || parkErr);
       captureException(parkErr, { tags: { flow: "season_end", stage: "manager_parking" }, extra: { seasonId } });
@@ -1698,6 +1722,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
 
   if (skipDivisionMovement) {
     console.log("  ⏭  Op/nedrykning + AI-reconcile sprunget over (season_end_skip_division_movement=on, #2851 — komprimeringen ER flytningen i dette skifte)");
+    await deps.renewCutover?.();
     await runParkingIfEnabled();
   } else {
     // Process each division after finance/board side effects have succeeded.
@@ -1713,28 +1738,34 @@ export async function processSeasonEnd(seasonId, deps = {}) {
     const processDivisionEndFn = movementSeams.processDivisionEnd ?? processDivisionEnd;
     const reconcileAiTeamsFn = movementSeams.reconcileAiTeamsForPool ?? reconcileAiTeamsForPool;
 
-    if (overflowEnabled && [...poolTree.byId.values()].some((pool) => pool.overflow_season_id === seasonId)) {
-      await consolidateSeasonOverflow({
-        supabase: supabaseClient, standings, seasonId, seasonNumber: currentSeasonNumber,
-        poolTree, now: notificationNow, capture: deps.captureException,
-      });
-      poolTree = await buildPoolTree(supabaseClient, { includeSignupOverflow: true });
-    } else {
-      for (let division = MIN_DIVISION; division <= MAX_DIVISION; division++) {
-        const divStandings = standings.filter(s => s.division === division);
-        await processDivisionEndFn(divStandings, division, seasonId, currentSeasonNumber, {
-          supabase: supabaseClient,
-          now: notificationNow,
-          poolTree,
-          // #2976 · observabilitets-seam for notifyManagerSafe (samme mønster som
-          // defaultRunSeasonPayroll). En fejlet op/nedryknings-besked må ikke
-          // efterlade pyramiden halvt flyttet.
-          captureException: deps.captureException,
+    if (!deps.movementCompleted) {
+      const hasActiveOverflow = overflowEnabled && [...poolTree.byId.values()]
+        .some((pool) => pool.overflow_season_id === seasonId);
+      if (hasActiveOverflow) {
+        await deps.renewCutover?.();
+        await consolidateSeasonOverflow({
+          supabase: supabaseClient, standings, seasonId, seasonNumber: currentSeasonNumber,
+          poolTree, now: notificationNow, capture: deps.captureException,
         });
+        poolTree = await buildPoolTree(supabaseClient, { includeSignupOverflow: true });
+      } else if (!(deps.atomicCutover && overflowEnabled && await hasConsolidatedSeasonOverflow(supabaseClient, seasonId))) {
+        for (let division = MIN_DIVISION; division <= MAX_DIVISION; division++) {
+          await deps.renewCutover?.();
+          const divStandings = standings.filter(s => s.division === division);
+          await processDivisionEndFn(divStandings, division, seasonId, currentSeasonNumber, {
+            supabase: supabaseClient,
+            now: notificationNow,
+            poolTree,
+            moveCutoverTeam: deps.moveCutoverTeam,
+            captureException: deps.captureException,
+          });
+        }
       }
+      await deps.recordMovementComplete?.();
     }
 
     // #4592 ejer-valg (a) = A: parkering efter op/nedrykning, før reseed og AI-fyld.
+    await deps.renewCutover?.();
     await runParkingIfEnabled();
 
     // #2557 spor B · styrke-balanceret pulje-reseed. Kører EFTER hele
@@ -1743,6 +1774,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
     // Default SLUKKET: uden app_config-nøglen season_end_pool_reseed='on' laver
     // funktionen hverken læsninger eller skrivninger.
     const reseedFn = deps.reseedTierPools ?? reseedTierPools;
+    await deps.renewCutover?.();
     await reseedFn(seasonId, {
       supabase: supabaseClient,
       now: notificationNow,
@@ -1757,16 +1789,19 @@ export async function processSeasonEnd(seasonId, deps = {}) {
     // trække ægte hold op uden for sporten.
     if (currentSeasonNumber >= FIRST_PROMOTION_RELEGATION_SEASON) {
       for (const ld of poolTree.byId.values()) {
+        await deps.renewCutover?.();
         await reconcileAiTeamsFn({ supabase: supabaseClient, poolId: ld.id });
       }
     }
   }
 
   // Mark season as completed
-  const { error: completeError } = await supabaseClient.from("seasons")
-    .update({ status: "completed" })
-    .eq("id", seasonId);
-  throwIfSupabaseError(completeError, "Could not mark season completed");
+  if (!deps.atomicCutover) {
+    const { error: completeError } = await supabaseClient.from("seasons")
+      .update({ status: "completed" })
+      .eq("id", seasonId);
+    throwIfSupabaseError(completeError, "Could not mark season completed");
+  }
 
   // Recalculate rider values and salaries based on last 3 completed seasons.
   // #1155: gated bag SEASON_VALUE_RECALC_ENABLED (ejer-beslutning 2026-06-08 —
@@ -1981,6 +2016,21 @@ export function buildSeasonEndPreviewRows({ teams = [], standings = [], loanData
   });
 }
 
+/**
+ * @typedef {{
+ *   supabase?: Awaited<ReturnType<typeof getDefaultSupabaseClient>>,
+ *   now?: Date,
+ *   atomicCutover?: boolean,
+ *   boardTestMode?: boolean,
+ *   captureException?: typeof captureException,
+ *   processReplacementTrigger?: typeof processReplacementTrigger,
+ *   evaluateAndApplyConsequences?: typeof evaluateAndApplyConsequences,
+ *   applyMandateSeasonEndSync?: typeof applyMandateSeasonEndSyncShared,
+ *   advanceMandateAtSeasonEnd?: typeof advanceMandateAtSeasonEndShared,
+ * }} TeamSeasonEndOptions
+ *
+ * @param {TeamSeasonEndOptions} deps
+ */
 async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumber, deps = {}) {
   // #4592 ejer-valg (b) = A med løn (23/9): ingen bestyrelsesdom, konsekvenser,
   // mandat eller årsmøde for et parkeret hold. Tjekket ligger HER, i den ene
@@ -2032,6 +2082,7 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
           now: deps.now ?? new Date(),
         });
       } catch (error) {
+      if (deps.atomicCutover) throw error;
         console.error(`  ⚠️  mandate annual-meeting proposal failed for ${team.name}:`, error.message);
         captureException(error, { tags: { flow: "season-transition", stage: "mandate-annual-meeting" }, teamId: team.id });
       }
@@ -2046,8 +2097,18 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
   // #805 · forudhentet af processSeasonEnd (én query), fallback til egen lookup
   // hvis kaldt direkte (fx repair-stien).
   const boardTestMode = deps.boardTestMode ?? await isBoardTestModeActive(supabaseClient);
-  const notificationDeps = { supabase: supabaseClient, now: deps.now };
   const boards = team.board_profiles || [];
+  const appliedCutoverBoards = [];
+  const boardReplays = new Map();
+  if (deps.atomicCutover) {
+    const { data: receipts, error } = await supabaseClient.rpc("read_cutover_board_replay", {
+      p_team_id: team.id, p_season_id: seasonId,
+    });
+    throwIfSupabaseError(error, "Could not read season-end board receipts");
+    for (const receipt of receipts ?? []) boardReplays.set(receipt.board_id, receipt);
+    if (boardReplays.size > 0 && boards.every(board => !board || board.is_baseline || board.plan_type === "baseline"
+      || boardReplays.get(board.id)?.cutover_effects_completed_at)) return;
+  }
   // #3514 fase 1-rest: samlet undervejs i loopet nedenfor, brugt ÉN gang efter
   // loopet til skyggemodellens sæson-slut-sync (se applySeasonEndSync-kaldet).
   let mandateSeasonEndEvaluation = null;
@@ -2067,8 +2128,12 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
   // rest der lever før relaunch sletter den (startSequentialNegotiation) eller på en
   // sæson 0→1-transition uden oplåsning. At skippe dem bevarer sæson-0/pre-unlock-
   // adfærd uden at dæmpe en rigtig sæson-1-plan.
-  for (const board of boards) {
-    if (!board || !teamStanding) continue;
+  for (const currentBoard of boards) {
+    if (!currentBoard || !teamStanding) continue;
+    const receipt = boardReplays.get(currentBoard.id);
+    if (receipt?.cutover_effects_completed_at) continue;
+    const board = receipt?.basis?.board ?? currentBoard;
+    const notificationDeps = { supabase: supabaseClient, now: deps.now, cutoverBoardId: deps.atomicCutover ? board.id : null };
     if (board.is_baseline || board.plan_type === "baseline") continue;
 
     // #1187 · Weekend-target-tracking flytter board.satisfaction LØBENDE i
@@ -2138,7 +2203,7 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
     // Byggerens isFinalSeason ≡ planIsComplete og cumulativeStats ≡
     // newCumulative*-locals ovenfor (samme formler; locals beholdes til
     // persistering af snapshots + cumulative_*).
-    const context = buildBoardEvalContext({
+    const context = receipt?.basis?.context ?? buildBoardEvalContext({
       board,
       standing: teamStanding,
       activeLoanCount: activeLoanCount || 0,
@@ -2155,7 +2220,7 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
     // #1187: evaluer fra sæson-start-ankeret → newSatisfaction = anker + delta,
     // identisk med dagens resultat uanset hvor langt weekend-opdateringerne
     // allerede har flyttet den løbende værdi.
-    const seasonEvaluation = evaluateBoardSeason({
+    const seasonEvaluation = receipt?.basis?.seasonEvaluation ?? evaluateBoardSeason({
       board: { ...board, satisfaction: anchorSatisfaction },
       standing: teamStanding,
       team,
@@ -2190,7 +2255,7 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
     // (board, season) overskriver i stedet for at indsaette dubletter.
     // DB-constraint board_plan_snapshots_board_season_unique haandhaever
     // det samme paa lavere niveau (migration 2026-05-15).
-    const { error: snapshotError } = await supabaseClient.from("board_plan_snapshots").upsert({
+    const snapshot = {
       team_id: team.id,
       board_id: board.id,
       season_id: seasonId,
@@ -2206,9 +2271,46 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
       goals_total: goals.length,
       u25_stat_sum: u25StatSum,
       u25_count: u25Count,
-    }, { onConflict: "board_id,season_id" });
-    throwIfSupabaseError(snapshotError, `Could not upsert board snapshot for ${team.name}`);
+    };
 
+    const counters = {
+      satisfaction: newSatisfaction,
+      budget_modifier: newModifier,
+      ...(planIsComplete ? {
+        negotiation_status: "pending",
+        seasons_completed: 0,
+        cumulative_stage_wins: 0,
+        cumulative_gc_wins: 0,
+        plan_start_season_number: currentSeasonNumber + 1,
+        plan_end_season_number: currentSeasonNumber + planDuration,
+      } : {
+        seasons_completed: seasonsCompleted,
+        cumulative_stage_wins: newCumulativeStageWins,
+        cumulative_gc_wins: newCumulativeGcWins,
+      }),
+      updated_at: (deps.now ?? new Date()).toISOString(),
+    };
+    if (deps.atomicCutover && !receipt) {
+      const { data: result, error } = await supabaseClient.rpc("commit_cutover_board_season_end", {
+        p_season_id: seasonId,
+        p_expected_updated_at: board.updated_at ?? null,
+        p_snapshot: snapshot,
+        p_patch: counters,
+        p_replay: { board, context, seasonEvaluation },
+      });
+      throwIfSupabaseError(error, `Could not commit board season end for ${team.name}`);
+      if (result === "already_applied") throw new Error("Season-end board receipt changed during processing");
+      if (result !== "applied") throw new Error("Invalid cutover board receipt");
+    } else if (!deps.atomicCutover) {
+      const { error: snapshotError } = await supabaseClient.from("board_plan_snapshots")
+        .upsert(snapshot, { onConflict: "board_id,season_id" });
+      throwIfSupabaseError(snapshotError, `Could not upsert board snapshot for ${team.name}`);
+      const { error: boardUpdateError } = await supabaseClient.from("board_profiles").update(counters).eq("id", board.id);
+      throwIfSupabaseError(boardUpdateError, `Could not update board plan for ${team.name}`);
+    }
+
+    if (deps.atomicCutover) appliedCutoverBoards.push(board.id);
+    /** @type {Awaited<ReturnType<typeof processReplacementTrigger>> | null} */
     let replacementInfo = null;
     if (planIsComplete) {
       // Plan expired — reset for re-negotiation
@@ -2220,19 +2322,6 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
       // /board/sign og boardAutoAccept overskriver med den faktiske aktive
       // sæson ved signering. En plan der stadig KØRER (else-branchen nedenfor)
       // beholder sin oprindelige start-sæson.
-      const { error: boardUpdateError } = await supabaseClient.from("board_profiles").update({
-        satisfaction: newSatisfaction,
-        budget_modifier: newModifier,
-        negotiation_status: "pending",
-        seasons_completed: 0,
-        cumulative_stage_wins: 0,
-        cumulative_gc_wins: 0,
-        plan_start_season_number: currentSeasonNumber + 1,
-        plan_end_season_number: currentSeasonNumber + planDuration,
-        updated_at: new Date().toISOString(),
-      }).eq("id", board.id);
-      throwIfSupabaseError(boardUpdateError, `Could not update completed board plan for ${team.name}`);
-
       // #666: title/message er DA fallback for legacy + dedup-signatur.
       // metadata.{titleCode, messageCode, *Params} driver locale-rendering.
       // feedback.headline/summary stammer fra boardEngine.evaluateBoardSeason
@@ -2266,6 +2355,7 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
           satisfaction: newSatisfaction,
           identityBasis: team.season_1_identity_basis ?? null,
           dnaKey: team.team_dna_key ?? null,
+          ...(deps.atomicCutover ? { cutover: { seasonId, boardId: board.id } } : {}),
         });
 
         if (replacementInfo?.replaced && replacementInfo.new_chairman_label) {
@@ -2326,22 +2416,13 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
           );
         }
       } catch (error) {
+      if (deps.atomicCutover) throw error;
         // #2389 A2: en fejlet bestyrelses-udskiftning efterlader boardet i limbo — capture.
         console.error(`  ⚠️  board replacement-trigger failed for ${team.name}:`, error.message);
         captureException(error, { tags: { flow: "season-transition", stage: "board-replacement" }, teamId: team.id });
       }
     } else {
       // Plan still running — update cumulative stats, keep goals
-      const { error: boardUpdateError } = await supabaseClient.from("board_profiles").update({
-        satisfaction: newSatisfaction,
-        budget_modifier: newModifier,
-        seasons_completed: seasonsCompleted,
-        cumulative_stage_wins: newCumulativeStageWins,
-        cumulative_gc_wins: newCumulativeGcWins,
-        updated_at: new Date().toISOString(),
-      }).eq("id", board.id);
-      throwIfSupabaseError(boardUpdateError, `Could not update active board plan for ${team.name}`);
-
       if (isMidReview) {
         const midMsgKey = newSatisfaction >= 60
           ? "notif.boardMidMessage.good"
@@ -2430,11 +2511,13 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
         // catch'en nedenfor ville rapportere det som "board consequences
         // failed" selv om konsekvensen faktisk lykkedes. Begge dele forkerte.
         notify: ({ type, title, message, metadata }) => notifyManagerSafe(
-          team.id, type, title, message, notificationDeps, metadata ?? null,
+          team.id, type, title, message,
+          { supabase: supabaseClient, now: deps.now, cutoverBoardId: deps.atomicCutover ? team.id : null }, metadata ?? null,
           { sourcePath: "processTeamSeasonEnd.boardConsequences", seasonId, captureException: deps.captureException },
         ),
       });
     } catch (error) {
+      if (deps.atomicCutover) throw error;
       // #2389 A2: en tavs fejl her betyder at en reel spil-konsekvens (fyring,
       // budget-nedskæring) aldrig blev anvendt — capture.
       console.error(`  ⚠️  board consequences failed for ${team.name}:`, error.message);
@@ -2466,6 +2549,7 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
         milestoneContexts: mandateMilestoneContexts,
       });
     } catch (error) {
+      if (deps.atomicCutover) throw error;
       // Skyggedata må ALDRIG vælte en rigtig sæson-slut-evaluering, som allerede
       // er persisteret ovenfor.
       console.error(`  ⚠️  mandate shadow season-end sync failed for ${team.name}:`, error.message);
@@ -2475,6 +2559,12 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
 
   // Ordinary season-end judgment completes before the next mandate is proposed.
   await advanceNextSeasonMandate();
+  if (appliedCutoverBoards.length > 0) {
+    const { error } = await supabaseClient.from("board_plan_snapshots")
+      .update({ cutover_effects_completed_at: (deps.now ?? new Date()).toISOString() })
+      .in("board_id", appliedCutoverBoards).eq("season_id", seasonId).eq("cutover_committed", true);
+    throwIfSupabaseError(error, "Could not record season-end board effects");
+  }
 }
 
 // ─── Rider Value & Salary Recalculation ──────────────────────────────────────
@@ -2846,7 +2936,7 @@ function planDivisionEndMoves(standings, division, tree) {
 /**
  * @param {DivisionMove} move
  * @param {string} seasonId
- * @param {{supabase: SeasonOverflowClient, now?: Date, captureException?: Function}} deps
+ * @param {{supabase: SeasonOverflowClient, now?: Date, captureException?: typeof captureException}} deps
  */
 async function notifyDivisionEndMove(move, seasonId, deps) {
   const { teamId, division, promoted } = move;
@@ -2902,7 +2992,15 @@ export async function assertSeasonOverflowCapacity(supabase, seasonId, seasonNum
   await projectSeasonOverflow({ supabase, standings, seasonNumber, poolTree });
 }
 
-/** @param {SeasonOverflowProjection & {seasonId: string, now: Date, capture: Function}} input */
+async function hasConsolidatedSeasonOverflow(supabase, seasonId) {
+  // Consolidation retires every active overflow pool in the same commit as
+  // the team moves. This evidence survives a stop before the movement receipt.
+  const pools = await withSeniorSquadScope((senior) => fetchAllRowsOrThrow(() => senior(supabase.from("league_divisions")
+    .select("id,retired_at")).eq("overflow_season_id", seasonId).order("id"), "Could not load overflow history"));
+  return pools.length > 0 && pools.every(pool => pool.retired_at != null);
+}
+
+/** @param {SeasonOverflowProjection & {seasonId: string, now: Date, capture?: typeof captureException}} input */
 async function consolidateSeasonOverflow({ supabase, standings, seasonId, seasonNumber, poolTree, now, capture }) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const { plan, members, sport } = await projectSeasonOverflow({ supabase, standings, seasonNumber, poolTree });
@@ -2923,7 +3021,13 @@ async function consolidateSeasonOverflow({ supabase, standings, seasonId, season
 
 export async function processDivisionEnd(standings, division, seasonId, seasonNumber, deps = {}) {
   const client = deps.supabase ?? await getDefaultSupabaseClient();
-  const notificationDeps = { supabase: client, now: deps.now };
+  const notificationDeps = { supabase: client, now: deps.now, cutoverBoardId: deps.moveCutoverTeam ? seasonId : null };
+  const moveTeam = async (teamId, tier, poolId) => {
+    if (deps.moveCutoverTeam) return deps.moveCutoverTeam(teamId, tier, poolId);
+    const { error } = await client.from("teams")
+      .update({ division: tier, league_division_id: poolId }).eq("id", teamId);
+    throwIfSupabaseError(error, `Could not move team ${teamId} at season end`);
+  };
   if (seasonNumber < FIRST_PROMOTION_RELEGATION_SEASON) {
     console.log(`  ⏸  Div ${division}: op/nedrykning sprunget over (sæson ${seasonNumber} < ${FIRST_PROMOTION_RELEGATION_SEASON})`);
     return;
@@ -2952,10 +3056,7 @@ export async function processDivisionEnd(standings, division, seasonId, seasonNu
       if (parentPoolId != null) {
         for (const s of poolStandings.slice(0, PROMOTION_SLOTS)) {
           if (s.team?.is_ai) continue; // AI er fyld — flyttes ikke
-          const { error } = await client.from("teams")
-            .update({ division: division - 1, league_division_id: parentPoolId })
-            .eq("id", s.team_id);
-          throwIfSupabaseError(error, `Could not promote team ${s.team_id}`);
+          await moveTeam(s.team_id, division - 1, parentPoolId);
           // #2164: var hardkodet dansk (ingen metadata) mens relegation nedenfor
           // allerede havde titleCode/messageCode — EN-first fallback + i18n-koder
           // så EN-brugere ikke længere får rå dansk tekst (frontend-nøglerne
@@ -2993,10 +3094,7 @@ export async function processDivisionEnd(standings, division, seasonId, seasonNu
           if (s.team?.is_ai) continue;
           const dest = childPoolIds[realIdx % childPoolIds.length];
           realIdx++;
-          const { error } = await client.from("teams")
-            .update({ division: division + 1, league_division_id: dest })
-            .eq("id", s.team_id);
-          throwIfSupabaseError(error, `Could not relegate team ${s.team_id}`);
+          await moveTeam(s.team_id, division + 1, dest);
           await notifyManagerSafe(
             s.team_id, "board_update", "Relegation",
             `Your team drops to Division ${division + 1}.`, notificationDeps,
@@ -3473,8 +3571,17 @@ export async function debitTeam(teamId, amount, type, description, seasonId, sup
 }
 
 /** @typedef {{titleCode?: string, titleParams?: object, messageCode?: string, messageParams?: object}} SeasonNotificationMetadata */
-/** @param {SeasonNotificationMetadata | null} [metadata] */
-async function notifyManager(teamId, type, title, message, deps = {}, metadata = null) {
+/**
+ * @typedef {{ supabase?: Awaited<ReturnType<typeof getDefaultSupabaseClient>>, now?: Date, cutoverBoardId?: string|null }} EconomyNotificationOptions
+ * @typedef {Record<string, unknown> & { messageCode?: string }} EconomyNotificationMetadata
+ * @param {string} teamId
+ * @param {string} type
+ * @param {string} title
+ * @param {string} message
+ * @param {EconomyNotificationOptions} deps
+ * @param {EconomyNotificationMetadata | null} metadata
+ */
+async function notifyManager(teamId, type, title, message, deps = {}, metadata = null, cutoverKey = /** @type {string|null} */ (null)) {
   const client = deps.supabase ?? await getDefaultSupabaseClient();
   await notifyTeamOwnerShared({
     supabase: client,
@@ -3484,6 +3591,7 @@ async function notifyManager(teamId, type, title, message, deps = {}, metadata =
     message,
     metadata,
     now: deps.now,
+    ...(cutoverKey ? { cutoverKey } : {}),
   });
 }
 
@@ -3521,17 +3629,27 @@ async function notifyManager(teamId, type, title, message, deps = {}, metadata =
  * try/catch + captureException.
  *
  * Returnerer true hvis beskeden blev afsendt, false hvis den fejlede.
- * @param {SeasonNotificationMetadata | null} [metadata]
+ *
+ * @param {string} teamId
+ * @param {string} type
+ * @param {string} title
+ * @param {string} message
+ * @param {EconomyNotificationOptions} deps
+ * @param {EconomyNotificationMetadata | null} metadata
+ * @param {{ sourcePath?: string, seasonId?: string | null, captureException?: typeof captureException }} context
  */
 async function notifyManagerSafe(teamId, type, title, message, deps = {}, metadata = null, context = {}) {
   try {
-    await notifyManager(teamId, type, title, message, deps, metadata);
+    const cutoverKey = deps.cutoverBoardId
+      ? ["board", context.seasonId, teamId, deps.cutoverBoardId, type, metadata?.messageCode ?? context.sourcePath].join(":")
+      : null;
+    await notifyManager(teamId, type, title, message, deps, metadata, cutoverKey);
     return true;
   } catch (error) {
     const capture = context.captureException ?? captureException;
     console.error(
       `  ❌ [economy] NOTIFIKATION FEJLEDE (${context.sourcePath || "unknown"}) for hold ${teamId}`
-        + ` · type=${type} code=${metadata?.messageCode ?? "n/a"} · ${error?.message || error}`
+        + ` · type=${type} code=${metadata?.messageCode ?? "n/a"} · ${error instanceof Error ? error.message : String(error)}`
         + " — payroll fortsætter, beskeden er tabt for dette hold",
     );
     // Ingen indre try/catch omkring capture: den ville være en svalgt catch

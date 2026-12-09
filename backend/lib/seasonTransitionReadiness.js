@@ -1,3 +1,4 @@
+import { SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
 import { loadProtectedSeniorRiderIds } from "./seasonSquadPromotion.js";
 
 /**
@@ -56,7 +57,7 @@ import { FIRST_PROMOTION_RELEGATION_SEASON } from "./economyConstants.js";
 import { loadEmptyPoolFilter } from "./emptyPoolPolicy.js";
 import { getSquadLimits } from "./marketUtils.js";
 import { applySeniorSquadFilter } from "./squads.js";
-import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { fetchAllRows, fetchAllRowsChunkedIn, SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
 import { listHeldSaleEscrowsForAdmin } from "./saleEscrowFlow6181.js";
 import { countActivePendingReleases } from "./riderReleaseDefer8153.js"; // #8153
 
@@ -432,7 +433,7 @@ export async function seasonStartResetsDeferred(supabase) {
   }
 }
 
-export async function assessFinalTrainingDateSettlement({ supabase, season, now } = {}) {
+export async function assessFinalTrainingDateSettlement({ supabase, season, now, strictCutover = Number(season?.number) + 1 >= SUNDAY_TRANSITION_FROM_SEASON } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!season?.id) throw new Error("season required");
   if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new Error("Explicit valid now required");
@@ -454,14 +455,18 @@ export async function assessFinalTrainingDateSettlement({ supabase, season, now 
     fetchAllRows(() => supabase.from('riders').select('id,team_id,created_at,acquired_at')
       .eq('is_retired', false).not('team_id', 'is', null).order('id')),
   ]);
-  const terminal = new Set(['complete', 'needs_reconciliation']);
-  const workByTeam = new Map(work.map(row => [row.team_id, row]));
+  const managers = strictCutover ? teams.filter(team =>
+    team.is_ai === false && !team.is_bank && !team.is_frozen && !team.is_test_account && !team.parked_at) : teams;
+  const managerIds = new Set(managers.map(team => team.id));
+  const relevantWork = strictCutover ? work.filter(row => managerIds.has(row.team_id)) : work;
+  const terminal = new Set(strictCutover ? ['complete'] : ['complete', 'needs_reconciliation']);
+  const workByTeam = new Map(relevantWork.map(row => [row.team_id, row]));
   const registered = new Set(workByTeam.keys());
   const { end } = trainingDateBounds(tickDate);
   const teamsWithRiders = new Set(riders.filter(rider =>
     (!rider.created_at || new Date(rider.created_at) < end) &&
     (!rider.acquired_at || new Date(rider.acquired_at) < end)).map(rider => rider.team_id));
-  const candidateTeams = teams.filter(team => !registered.has(team.id) &&
+  const candidateTeams = managers.filter(team => !registered.has(team.id) &&
     isTrainingDateTeam(team, registered, end) && teamsWithRiders.has(team.id));
   // #6110 ejer 19/11 (training_calendar_tick_ai_only): et menneskehold uden division træner ikke,
   // så det skal ikke have en kvittering for at sæsonen kan slutte. Registreret arbejde tjekkes stadig
@@ -483,7 +488,7 @@ export async function assessFinalTrainingDateSettlement({ supabase, season, now 
   const legacySettled = new Set(legacyRuns.filter(row => row.report?.pending !== true &&
     Array.isArray(row.report?.riders) && row.report.tick_date === tickDate &&
     row.report.game_day === null).map(row => row.team_id));
-  const blockers = work.filter(row => !terminal.has(row.status))
+  const blockers = relevantWork.filter(row => !terminal.has(row.status))
     .map(row => ({ team_id: row.team_id, reason: row.status ?? 'unknown_status' }));
   for (const team of missingTeams) {
     if (!team.league_division_id && legacySettled.has(team.id)) continue;
@@ -500,7 +505,7 @@ export async function assessFinalTrainingDateSettlement({ supabase, season, now 
   // scripts/season-start-resets-7470.mjs). A failed read keeps the gate closed.
   const onlyMissing = blockers.every(row => row.reason === 'missing_registration');
   const finalDayBeforeEvening = tickDate === copenhagenDateString(now) && copenhagenHour(now) < TRAINING_DATE_SETTLEMENT_HOUR;
-  const canDefer = blockers.length > 0 && finalDayBeforeEvening &&
+  const canDefer = !strictCutover && blockers.length > 0 && finalDayBeforeEvening &&
     (onlyMissing || await seasonStartResetsDeferred(supabase));
   if (canDefer) {
     return { blocked: false, deferred: true, tick_date: tickDate, blockers,
@@ -510,4 +515,19 @@ export async function assessFinalTrainingDateSettlement({ supabase, season, now 
     detail: blockers.length ? `Sæsonen kan ikke afsluttes: træning ${tickDate} er ikke fuldt afregnet. ` +
       blockers.slice(0, 5).map(row => `${row.team_id}: ${row.reason}`).join(', ') +
       (blockers.length > 5 ? ` (+${blockers.length - 5} hold)` : '') : null };
+}
+
+export async function countPendingRaceResults(supabaseClient, raceIds, { chunkSize = SUPABASE_IN_CHUNK_SIZE } = {}) {
+  let pendingCount = 0;
+  for (let i = 0; i < raceIds.length; i += chunkSize) {
+    const chunk = raceIds.slice(i, i + chunkSize);
+    const { count, error } = await supabaseClient
+      .from("pending_race_results")
+      .select("id", { count: "exact", head: true })
+      .in("race_id", chunk)
+      .eq("status", "pending");
+    if (error) throw error;
+    pendingCount += count || 0;
+  }
+  return pendingCount;
 }

@@ -154,6 +154,10 @@ export function nativeClient(sql, { afterCommit = () => {} } = {}) {
     let columns='*', operation='select', rows, conflict, single=false, exact=false, head=false;
     let filters=[], orders=[], limit, offset;
     const col = name => name.includes('.') ? name.split('.').map(identifier).join('.') : 't.'+identifier(name);
+    // PostgREST receives a JSON scalar for app_config.value, including strings such as a season ID.
+    const writeValue = (column, input) => table === 'app_config' && column === 'value' && input != null
+      ? value(JSON.stringify(input)) + '::jsonb'
+      : value(input);
     function projection() {
       let joins='';
       const embedded = [];
@@ -168,6 +172,21 @@ export function nativeClient(sql, { afterCommit = () => {} } = {}) {
         const alias=table==='race_entries'?'race':'races';
         joins+=' JOIN races '+alias+' ON '+alias+'.id=t.race_id';
         embedded.push('jsonb_build_object('+fields.split(',').flatMap(x=>[value(x.trim()),alias+'.'+identifier(x.trim())]).join(',')+') AS '+alias);
+        return '';
+      });
+      flat=flat.replace(/(team:team_id|rider:rider_id)(!inner)?\(([^()]*)\)/g, (_, tag, inner, fields) => {
+        const [alias, key] = tag.split(':');
+        const relation = alias === 'team' ? 'teams' : 'riders';
+        const selected = fields === '*' ? '*' : fields.split(',').map(field => identifier(field.trim())).join(',');
+        if (inner) joins+=' JOIN '+relation+' '+alias+' ON '+alias+'.id=t.'+identifier(key);
+        embedded.push('(SELECT to_jsonb(row) FROM (SELECT '+selected+' FROM '+relation+
+          ' WHERE id=t.'+identifier(key)+') row) AS '+alias);
+        return '';
+      });
+      flat=flat.replace(/rider_derived_abilities\(([^()]*)\)/g, (_, fields) => {
+        const selected=fields==='*'?'*':fields.split(',').map(field=>identifier(field.trim())).join(',');
+        embedded.push('(SELECT to_jsonb(row) FROM (SELECT '+selected+
+          ' FROM rider_derived_abilities WHERE rider_id=t.id) row) AS rider_derived_abilities');
         return '';
       });
       if (/[()!]/.test(flat)) throw Error('Unsupported embedded select: '+columns);
@@ -193,6 +212,7 @@ export function nativeClient(sql, { afterCommit = () => {} } = {}) {
           const [c,op,...rest]=part.split('.'); const v=rest.join('.');
           if(op==='is'&&v==='null')return col(c)+' IS NULL';
           if(op==='eq')return col(c)+' = '+value(v);
+          if(op==='neq')return col(c)+' <> '+value(v);
           throw Error('Unsupported or: '+expression);
         }).join(' OR ')+')');return query;
       },
@@ -202,7 +222,7 @@ export function nativeClient(sql, { afterCommit = () => {} } = {}) {
       maybeSingle() {single='maybe';return query;},
       single() {single='required';return query;},
       then(yes,no) {
-        return Promise.resolve().then(()=>{
+        return Promise.resolve().then(async ()=>{
           const where=filters.length?' WHERE '+filters.join(' AND '):'';
           let statement;
           if(operation==='select') {
@@ -211,12 +231,12 @@ export function nativeClient(sql, { afterCommit = () => {} } = {}) {
               (orders.length?' ORDER BY '+orders.join(','):'')+
               (limit!=null?' LIMIT '+Number(limit):'')+(offset?' OFFSET '+Number(offset):'');
           } else if(operation==='update') {
-            statement='UPDATE '+identifier(table)+' t SET '+Object.entries(rows).map(([k,v])=>identifier(k)+' = '+value(v)).join(',')+where+' RETURNING *';
+            statement='UPDATE '+identifier(table)+' t SET '+Object.entries(rows).map(([k,v])=>identifier(k)+' = '+writeValue(k,v)).join(',')+where+' RETURNING *';
           } else {
             if(!rows.length)return {data:[],error:null,count:0};
             const keys=Object.keys(rows[0]);
             statement='INSERT INTO '+identifier(table)+' ('+keys.map(identifier).join(',')+') VALUES '+
-              rows.map(r=>'('+keys.map(k=>value(r[k])).join(',')+')').join(',')+
+              rows.map(r=>'('+keys.map(k=>writeValue(k,r[k])).join(',')+')').join(',')+
               (conflict?' ON CONFLICT ('+conflict.onConflict.split(',').map(identifier).join(',')+') '+
                 (conflict.ignoreDuplicates?'DO NOTHING':'DO UPDATE SET '+keys.map(k=>identifier(k)+' = EXCLUDED.'+identifier(k)).join(',')):'')+' RETURNING *';
           }
@@ -224,7 +244,7 @@ export function nativeClient(sql, { afterCommit = () => {} } = {}) {
             const text=operation==='select'?
               'SELECT COALESCE(jsonb_agg(to_jsonb(q)),\'[]\'::jsonb) FROM ('+statement+') q':
               'WITH q AS ('+statement+') SELECT COALESCE(jsonb_agg(to_jsonb(q)),\'[]\'::jsonb) FROM q';
-            const data=JSON.parse(sql(text));
+            const data=JSON.parse(await sql(text));
             if(operation!=='select')afterCommit({table,operation,rows,data});
             if(single && (data.length>1 || (single==='required'&&!data.length))) {
               return {data:null,error:{message:'Expected single row, got '+data.length,code:'PGRST116'}};
@@ -238,7 +258,7 @@ export function nativeClient(sql, { afterCommit = () => {} } = {}) {
   }
   return { from, async rpc(name,args={}) {
     try {
-      const data=JSON.parse(sql('SELECT to_jsonb('+identifier(name)+'('+Object.entries(args).map(([k,v])=>identifier(k)+' := '+value(v)).join(',')+'))') || 'null');
+      const data=JSON.parse(await sql('SELECT to_jsonb('+identifier(name)+'('+Object.entries(args).map(([k,v])=>identifier(k)+' := '+value(v)).join(',')+'))') || 'null');
       afterCommit({table:'rpc:'+name,operation:'rpc',rows:args,data});
       return {data,error:null};
     } catch(error){return {data:null,error:{message:error.message,code:error.sqlState||'NATIVE_SQL_ERROR'}};}

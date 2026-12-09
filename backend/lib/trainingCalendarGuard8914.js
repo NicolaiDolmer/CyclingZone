@@ -34,6 +34,7 @@
 import {
   gameDaySpansByDivision, TrainingDateSpanError, MAX_TRAINING_DAYS_PER_DATE, NO_PRIOR_GAME_DAY,
 } from "./trainingDateSpans.js";
+import { resolveFixedCalendarAnchor } from "./calendarStartDate.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
 
 /**
@@ -141,6 +142,66 @@ export function checkTrainingCalendarFit({
   return { ok: breaches.length === 0, breaches, dates: allDates, perDateSkippedGameDays };
 }
 
+
+/** From S7, validate the packed date axis before the legacy sweep can truncate it. */
+export function checkFixedSeasonTrainingCalendar({ seasonStartDate, seasonNumber, divisions = [], remainingFrom = null }) {
+  const breaches = [];
+  const report = (divisionId, date, code, count, detail) => {
+    breaches.push({ divisionId, date, code, count, message: `${divisionId} ${date}: ${detail} (count ${count})` });
+  };
+  let window;
+  try {
+    window = resolveFixedCalendarAnchor({ seasonNumber, seasonStartDate });
+  } catch (error) { // best-effort: preserve the anchor error as a blocking breach for the caller to report.
+    report("season", seasonStartDate, "window", 0, error.message);
+    return { ok: false, breaches, dates: [], perDateSkippedGameDays: [] };
+  }
+
+  const dates = continuousDates([seasonStartDate, window.lastRaceDay]);
+  const fullRaceDates = dates.slice(1);
+  const startIndex = remainingFrom == null ? 0 : fullRaceDates.indexOf(remainingFrom);
+  if (startIndex < 0) {
+    report("season", remainingFrom, "outside_window", 0, "remaining calendar starts outside the season");
+    return { ok: false, breaches, dates, perDateSkippedGameDays: [] };
+  }
+  const raceDates = fullRaceDates.slice(startIndex);
+  const dateIndex = new Map(raceDates.map((date, index) => [date, startIndex + index]));
+  const slots = MAX_TRAINING_DAYS_PER_DATE;
+  if (!divisions.length) report("season", seasonStartDate, "no_divisions", 0, "missing calendar pools");
+
+  for (const division of divisions) {
+    const { divisionId, dates: scheduled = [], raceDaysPerDate = [], requireTrainingEveryDate = true } = division;
+    const racingDates = new Set(scheduled.filter(entry => entry.gameDays.length).map(entry => entry.date));
+    if (requireTrainingEveryDate) {
+      if (raceDaysPerDate.length !== raceDates.length) {
+        report(divisionId, seasonStartDate, "window", raceDaysPerDate.length, `expected ${raceDates.length} race dates`);
+      }
+      for (const [index, date] of raceDates.entries()) {
+        const count = raceDaysPerDate[index] ?? 0;
+        if (count !== slots) report(divisionId, date, "cardinality", count, `expected ${slots} training slots before applying a cap`);
+        if (!racingDates.has(date)) report(divisionId, date, "missing_race", 0, "senior pool requires a stage on this race date");
+      }
+    }
+
+    for (const { date, gameDays } of scheduled) {
+      if (gameDays.length > slots) {
+        report(divisionId, date, "too_many_stage_positions", gameDays.length, `expected at most ${slots} stage positions`);
+      }
+      const index = dateIndex.get(date);
+      if (index === undefined) {
+        report(divisionId, date, "outside_window", gameDays.length, "stages must be within the race window");
+        continue;
+      }
+      const startSlot = index * slots;
+      const outside = gameDays.filter(day => !Number.isInteger(day) || day < startSlot || day >= startSlot + slots);
+      if (outside.length) {
+        report(divisionId, date, "wrong_date_slots", outside.length, `stages use slots assigned to another date: ${outside.join(", ")}`);
+      }
+    }
+  }
+  return { ok: breaches.length === 0, breaches, dates, perDateSkippedGameDays: [] };
+}
+
 function continuousDates(dates) {
   const sorted = [...new Set(dates)].sort();
   if (!sorted.length) return [];
@@ -158,18 +219,18 @@ function continuousDates(dates) {
  * kalenderdato af `scheduled_at`, samme doegn sweepen laeser etaperne paa.
  *
  * @param {Array<{leagueDivisionId: string|number, stageRows: Array<{scheduled_at: string, game_day: number}>}>} pools
- * @param {{requireTrainingEveryDate?: boolean}} [opts]: true for senioren (hold traener
+ * @param {{requireTrainingEveryDate?: boolean, validateGameDay?: boolean}} [opts]: required dates for senior pools (hold traener
  *   paa divisionens akse), false for en trups grupper.
  * @returns {GuardDivision[]}
  */
-export function guardDivisionsFromPools(pools, { requireTrainingEveryDate = true } = {}) {
+export function guardDivisionsFromPools(pools, { requireTrainingEveryDate = true, validateGameDay = false } = {}) {
   return (pools ?? []).map((pool) => {
     const byDate = new Map();
     for (const s of pool.stageRows ?? []) {
       if (s?.scheduled_at == null) continue;
       const date = copenhagenDateString(new Date(s.scheduled_at));
       if (!byDate.has(date)) byDate.set(date, []);
-      byDate.get(date).push(Number(s.game_day));
+      byDate.get(date).push(validateGameDay && !Number.isInteger(s.game_day) ? NaN : Number(s.game_day));
     }
     return {
       divisionId: String(pool.leagueDivisionId),

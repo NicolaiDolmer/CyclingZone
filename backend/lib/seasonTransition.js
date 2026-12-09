@@ -1,6 +1,8 @@
+import { runValuesAfterTransition } from "./sundayValueSweep.js";
 import { isAcademyEnabled } from "./academyFlag.js";
-import { promoteSeasonSquads, loadSquadPromotionNotices } from "./seasonSquadPromotion.js";
-import { assessFinalTrainingDateSettlement } from './seasonTransitionReadiness.js';
+import { promoteSeasonSquads, loadSquadPromotionNotices, readSeasonSquadPromotions } from "./seasonSquadPromotion.js";
+import { assessFinalTrainingDateSettlement, loadFinalTrainingDate } from './seasonTransitionReadiness.js';
+import { copenhagenDateString } from './copenhagenTime.js';
 import { runAiFrozenStateResetPhase } from './aiTeamFrozenState8614.js'; // #8614
 /**
  * Slice 08 — Sæson-transition orchestrator
@@ -66,6 +68,10 @@ import { renewExpiringAiContracts as defaultRenewExpiringAiContracts } from "./a
 import { releaseRetiredRiders as defaultReleaseRetiredRiders } from "./retirementRelease.js";
 import { detectAndNotifySquadsBelowMinimum as defaultDetectAndNotifySquadsBelowMinimum } from "./squadBelowMinimumCheck.js";
 import { isAutoCalendarEnabled } from "./autoCalendarFlag.js";
+import { publishReadySeasonCutover } from "./seasonCutover9302.js";
+import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
+import { prepareSeasonStartResets } from "./seasonCutoverPreparation9302.js";
+import { withSeasonCutoverWorker } from "./seasonCutoverWorker9302.js";
 import { SEASON_RACE_DAY_TARGET } from "./calendarRaceDayTargets.js";
 import { captureException } from "./sentry.js";
 import { isAutoEntryGeneratorEnabled } from "./autoEntryGeneratorFlag.js";
@@ -197,6 +203,7 @@ export async function emitSeasonStartedNotifications({
   toSeason,
   humanTeams = null,
   notify = notifyUser,
+  cutover = false,
   loadSponsorPayouts = loadSeasonStartedSponsorPayouts,
   squadPromotions = [],
 }) {
@@ -259,6 +266,7 @@ export async function emitSeasonStartedNotifications({
         title: `Season ${seasonNumber} has started`,
         message: buildSeasonStartedFallbackMessage(hasSponsorAmount ? sponsorAmount : undefined),
         relatedId: toSeason.id,
+        ...(cutover ? { cutoverKey: "season_started:" + toSeason.id + ":" + team.id } : {}),
         metadata: hasSponsorAmount
           ? {
               titleCode: "notif.seasonStarted.title",
@@ -317,6 +325,7 @@ export async function emitSeasonEndedNotifications({
   endedSeason,
   humanTeams = null,
   notify = notifyUser,
+  cutover = false,
   loadPersonalization = loadSeasonEndedPersonalization,
   isDivisionMovementSkipped = isSeasonEndDivisionMovementSkipped,
 }) {
@@ -407,6 +416,7 @@ export async function emitSeasonEndedNotifications({
         title: `Season ${seasonNumber} has ended`,
         message: personal?.message || SEASON_ENDED_FALLBACK_MESSAGE,
         relatedId: endedSeason.id,
+        ...(cutover ? { cutoverKey: "season_ended:" + endedSeason.id + ":" + team.id } : {}),
         metadata: {
           titleCode: "notif.seasonEnded.title",
           titleParams: { number: seasonNumber },
@@ -483,7 +493,7 @@ export async function buildTransitionPlan({ supabase, fromSeasonId }) {
   const toWindowId = computeTransferWindowUuid(toSeasonNumber);
 
   const { data: existingTo, error: existingToError } = await supabase
-    .from("seasons").select("id, status").eq("id", toSeasonId).maybeSingle();
+    .from("seasons").select("id, status, start_date").eq("id", toSeasonId).maybeSingle();
   if (existingToError) throw new Error(`Could not check next season ${toSeasonId}: ${existingToError.message}`);
 
   // Resume-support (#578): tillad completed fromSeason når toSeason eksisterer.
@@ -583,6 +593,7 @@ export async function buildTransitionPlan({ supabase, fromSeasonId }) {
     to_season: {
       id: toSeasonId,
       number: toSeasonNumber,
+      ...(toSeasonNumber >= SUNDAY_TRANSITION_FROM_SEASON ? { start_date: existingTo?.start_date ?? null, status: existingTo?.status ?? null } : {}),
       transfer_window_id: toWindowId,
     },
     already_transitioned: Boolean(existingTo),
@@ -1080,6 +1091,7 @@ export async function transitionToNextSeason({
         supabase,
         fromSeasonId,
         toSeasonId: plan.to_season.id,
+        toSeasonNumber: plan.to_season.number,
         dryRun: true,
       });
     } catch (err) {
@@ -1095,6 +1107,41 @@ export async function transitionToNextSeason({
       });
     }
     return { ok: true, dryRun: true, plan, carryOverPreview };
+  }
+
+  const atomicCutover = Number.isSafeInteger(plan.to_season.number) && plan.to_season.number >= SUNDAY_TRANSITION_FROM_SEASON;
+  if (atomicCutover) {
+    const now = new Date(transitionAtIso);
+    const clock = deps.cutoverClock ?? (() => new Date());
+    const cutover = await withSeasonCutoverWorker({
+      supabase, fromSeason: plan.from_season, toSeason: plan.to_season, now, clock,
+      beforeTransitionWrites: deps.beforeTransitionWrites,
+      work: async ({ progress, mark, renew }) => {
+        if (progress.start_completed_at) {
+          const published = await publishReadySeasonCutover({ supabase, now: clock(), fromSeasonId, toSeasonId: plan.to_season.id });
+          if (published.status === 'waiting') return published;
+          const log = [];
+          const promotions = await (deps.isAcademyEnabled ?? isAcademyEnabled)(supabase)
+            ? await readSeasonSquadPromotions(supabase, plan.to_season.id)
+            : [];
+          await finalizeSeasonTransition({ supabase, fromSeasonId, transitionAtIso, adminUserId, deps, plan,
+            log, promotions, atomicCutover: true });
+          return { ...published, log };
+        }
+        const result = await runSeasonTransitionSteps({
+          supabase, fromSeasonId, transitionAt, transitionAtIso, adminUserId, deps, plan,
+          renewCutover: renew,
+          sponsorObjectivesCompleted: Boolean(progress.sponsor_objectives_completed_at),
+          recordSponsorObjectives: () => mark('sponsor_objectives'),
+          publish: async () => {
+            await mark('season_start');
+            return publishReadySeasonCutover({ supabase, now: clock(), fromSeasonId, toSeasonId: plan.to_season.id });
+          },
+        });
+        return { ...result.cutover, log: result.log };
+      },
+    });
+    return { ok: !['busy', 'waiting'].includes(cutover.status), dryRun: false, plan, cutover, log: cutover.log ?? [] };
   }
 
   // #6898: force/admin/scripts all enter here. An active source must retain
@@ -1119,7 +1166,15 @@ export async function transitionToNextSeason({
   // passed. Do not pre-check in the route and repeat the check after its audit.
   await deps.beforeTransitionWrites?.();
 
+  return runSeasonTransitionSteps({ supabase, fromSeasonId, transitionAt, transitionAtIso, adminUserId, deps, plan });
+}
+
+async function runSeasonTransitionSteps({
+  supabase, fromSeasonId, transitionAt, transitionAtIso, adminUserId, deps, plan, publish = null,
+  renewCutover = null, sponsorObjectivesCompleted = false, recordSponsorObjectives = null,
+}) {
   const log = [];
+  let cutover = null;
 
   // #2921 · START-anker FØR første write. Uden det er en transition der dør
   // halvvejs (fejl, proces-død, Railway-restart) maskinelt usynlig: admin_log
@@ -1135,44 +1190,47 @@ export async function transitionToNextSeason({
     transitionAtIso,
   });
 
-  log.push({
-    phase: "insert_next_season",
-    ...(await insertSeasonIfMissing(
-      supabase, plan.to_season.id, plan.to_season.number, transitionAtIso
-    )),
-  });
-
-  log.push({
-    phase: "mark_previous_completed",
-    ...(await markSeasonCompleted(supabase, fromSeasonId, transitionAtIso)),
-  });
-
-  // Phase 3b (#2453 Global Rank): halvér alle bankede point + tilføj den netop
-  // afsluttede sæsons point (apply_global_rank_season_rollover-RPC, se
-  // database/2026-07-17-global-rank.sql). Additivt + isoleret: en fejl her må
-  // ALDRIG vælte resten af sæson-transitionen (samme disciplin som de øvrige
-  // additive faser, fx contract_expiring_notifications). RPC'en er IKKE
-  // automatisk retry-sikker ved delvis fejl (en halvering der delvist er kørt og
-  // køres igen ville halvere for meget) — en fejlet fase her kræver manuel
-  // undersøgelse, ikke blind retry af hele transitionToNextSeason.
-  const applyGlobalRankRolloverFn = deps.applyGlobalRankSeasonRollover ?? (async (sid) => {
-    const { error } = await supabase.rpc("apply_global_rank_season_rollover", {
-      p_completed_season_id: sid,
-    });
-    if (error) throw new Error(error.message);
-    return { ok: true };
-  });
-  try {
+  if (!publish) {
     log.push({
-      phase: "global_rank_decay",
-      ...(await applyGlobalRankRolloverFn(fromSeasonId)),
+      phase: "insert_next_season",
+      ...(await insertSeasonIfMissing(
+        supabase, plan.to_season.id, plan.to_season.number, transitionAtIso
+      )),
     });
-  } catch (err) {
-    log.push({ phase: "global_rank_decay", error: err.message });
-    captureException(err, {
-      tags: { phase: "global_rank_decay" },
-      extra: { fromSeasonId, note: "kræver manuel undersøgelse — RPC ikke blind-retry-sikker (dobbelt halvering)" },
+
+    log.push({
+      phase: "mark_previous_completed",
+      ...(await markSeasonCompleted(supabase, fromSeasonId, transitionAtIso)),
     });
+
+    // Phase 3b (#2453 Global Rank): halvér alle bankede point + tilføj den netop
+    // afsluttede sæsons point (apply_global_rank_season_rollover-RPC, se
+    // database/2026-07-17-global-rank.sql). Additivt + isoleret: en fejl her må
+    // ALDRIG vælte resten af sæson-transitionen (samme disciplin som de øvrige
+    // additive faser, fx contract_expiring_notifications). RPC'en er IKKE
+    // automatisk retry-sikker ved delvis fejl (en halvering der delvist er kørt og
+    // køres igen ville halvere for meget) — en fejlet fase her kræver manuel
+    // undersøgelse, ikke blind retry af hele transitionToNextSeason.
+    const applyGlobalRankRolloverFn = deps.applyGlobalRankSeasonRollover ?? (async (sid) => {
+      const { error } = await supabase.rpc("apply_global_rank_season_rollover", {
+        p_completed_season_id: sid,
+      });
+      if (error) throw new Error(error.message);
+      return { ok: true };
+    });
+    try {
+      log.push({
+        phase: "global_rank_decay",
+        ...(await applyGlobalRankRolloverFn(fromSeasonId)),
+      });
+    } catch (err) {
+      log.push({ phase: "global_rank_decay", error: err.message });
+      captureException(err, {
+        tags: { phase: "global_rank_decay" },
+        extra: { fromSeasonId, note: "kræver manuel undersøgelse — RPC ikke blind-retry-sikker (dobbelt halvering)" },
+      });
+    }
+
   }
 
   log.push({
@@ -1214,37 +1272,39 @@ export async function transitionToNextSeason({
   }
   if (prevWindow?.board_test_mode === true) {
     const resetBetaBoardProfilesFn = deps.resetBetaBoardProfiles ?? (await getResetBetaBoardProfiles());
-    log.push({
-      phase: "reset_board_test_data",
-      ...(await resetBetaBoardProfilesFn(supabase)),
-    });
+    const reset = publish
+      ? await resetBetaBoardProfilesFn(supabase, { targetSeasonId: plan.to_season.id })
+      : await resetBetaBoardProfilesFn(supabase);
+    log.push({ phase: "reset_board_test_data", ...reset });
   }
 
   // Phase 5a-2 (#2948): sæsonmåls-bonusser for den NETOP AFSLUTTEDE sæson —
   // SKAL køre FØR expireAndRenewContracts flipper kontrakt-status (klausulen
   // sidder på den stadig-aktive kontrakt). Idempotent pr. (kontrakt, sæson).
   // Additiv-isoleret: en fejl her må ikke vælte skiftet.
-  const evaluateSeasonObjectivesFn =
-    deps.evaluateSeasonObjectives ?? defaultEvaluateSeasonObjectives;
-  try {
-    log.push({
-      phase: "sponsor_season_objectives",
-      ...(await evaluateSeasonObjectivesFn({
-        supabase,
-        finishedSeasonNumber: plan.from_season.number,
-      })),
-    });
-  } catch (err) {
-    // best-effort: fasen er additiv-isoleret (#2948) og må aldrig vælte skiftet,
-    // men den udbetaler RIGTIGE penge (sæsonmåls-bonus). En tavs fejl = managere
-    // der lydløst mister deres bonus, og det opdages først hvis nogen tæller
-    // finance_transactions manuelt. Samme Sentry-disciplin som søsterfaserne
-    // global_rank_decay og contract_expiry_release ovenfor.
-    log.push({ phase: "sponsor_season_objectives", error: err.message });
-    captureException(err, {
-      tags: { phase: "sponsor_season_objectives" },
-      extra: { finishedSeasonNumber: plan.from_season.number },
-    });
+  if (!sponsorObjectivesCompleted) {
+    const evaluateSeasonObjectivesFn =
+      deps.evaluateSeasonObjectives ?? defaultEvaluateSeasonObjectives;
+    try {
+      const objectives = await evaluateSeasonObjectivesFn({
+        supabase, finishedSeasonNumber: plan.from_season.number,
+      });
+      if (publish && objectives?.errors?.length) throw new Error("Sponsor season objective evaluation failed");
+      await recordSponsorObjectives?.();
+      log.push({ phase: "sponsor_season_objectives", ...objectives });
+    } catch (err) {
+      if (publish) throw err;
+      // best-effort: fasen er additiv-isoleret (#2948) og må aldrig vælte skiftet,
+      // men den udbetaler RIGTIGE penge (sæsonmåls-bonus). En tavs fejl = managere
+      // der lydløst mister deres bonus, og det opdages først hvis nogen tæller
+      // finance_transactions manuelt. Samme Sentry-disciplin som søsterfaserne
+      // global_rank_decay og contract_expiry_release ovenfor.
+      log.push({ phase: "sponsor_season_objectives", error: err.message });
+      captureException(err, {
+        tags: { phase: "sponsor_season_objectives" },
+        extra: { finishedSeasonNumber: plan.from_season.number },
+      });
+    }
   }
 
   // Phase 5b (#1663, Økonomi Fase 2): udløb + forny sponsor-kontrakter FØR
@@ -1257,6 +1317,7 @@ export async function transitionToNextSeason({
   // få tildelt rigtige sponsorkontrakter som processSeasonStart bagefter nægter at
   // betale, altså en ny form for drift mellem de to faser.
   // expireAndRenewContracts er injicerbar via deps for test.
+  await renewCutover?.();
   const expireAndRenewContractsFn =
     deps.expireAndRenewContracts ?? defaultExpireAndRenewContracts;
   const { data: renewTeams, error: renewTeamsError } = await fetchAllPaged(() => applyHumanTeamFilter( // #8797
@@ -1339,8 +1400,8 @@ export async function transitionToNextSeason({
   // der returnerer et array eller intet payroll-felt) håndteres som "ingen
   // payroll-data" i return-log.
   const processSeasonStartFn = deps.processSeasonStart ?? (await getProcessSeasonStart());
+  await renewCutover?.();
   const seasonStartResult = await processSeasonStartFn(plan.to_season.id, { supabase });
-
   const sponsorList = Array.isArray(seasonStartResult)
     ? seasonStartResult
     : (seasonStartResult?.sponsor || []);
@@ -1416,6 +1477,7 @@ export async function transitionToNextSeason({
   }
 
   // Promote the riders who still belong to the club after contract expiry and retirement.
+  await renewCutover?.();
   const promoteSquads = deps.promoteSeasonSquads ?? promoteSeasonSquads;
   const promotions = await (deps.isAcademyEnabled ?? isAcademyEnabled)(supabase)
     ? await promoteSquads({ supabase, seasonId: plan.to_season.id, seasonNumber: plan.to_season.number, transitionAtIso })
@@ -1457,11 +1519,19 @@ export async function transitionToNextSeason({
   // KUN kaldet, så filen kan rebases uden konflikt. Kører EFTER retirement_release
   // (progression + akademi-graduering er afsluttet, så optagelsen ser den rigtige
   // bestand) og FØR kalender/entry-generatoren. Kaster aldrig.
+  if (publish) {
+    const reset = await prepareSeasonStartResets({
+      supabase, fromSeasonId, season: plan.to_season, now: (deps.cutoverClock ?? (() => new Date()))(),
+    });
+    if (!reset) throw new Error("Season end receipt is missing before the condition resets");
+  }
+  await renewCutover?.();
   const runSeasonStartHooksFn = deps.runSeasonStartHooks ?? (await getRunSeasonStartHooks());
   log.push(...(await runSeasonStartHooksFn({
     supabase,
     now: transitionAt instanceof Date ? transitionAt : new Date(transitionAtIso),
     toSeasonNumber: plan.to_season.number,
+    ...(publish ? { targetSeason: plan.to_season, skipConditionResets: true } : {}),
     // #4482: den netop afsluttede saesons id - bonustilbud scopet til DEN
     // saeson udloeber her. Se board_bonus_offer_expiry i seasonStartHooks.js.
     fromSeasonId,
@@ -1508,12 +1578,19 @@ export async function transitionToNextSeason({
     // eller skriver en kalender hvor D1 har ~40 % flere trænings-ticks end D4. Fanget af
     // CodeRabbit 19/9 på PR #5169. null = sæsonen har intet mål (adfærd som før #4845).
     const seasonRaceDayTarget = SEASON_RACE_DAY_TARGET[Number(plan.to_season.number)] ?? null;
+    const transitionTime = new Date(transitionAtIso);
+    const calendarWindow = publish
+      ? resolveFixedCalendarAnchor({ seasonNumber: plan.to_season.number, seasonStartDate: plan.to_season.start_date })
+      : { seasonStartDate: transitionAtIso, from: transitionTime };
+    if (publish) {
+      calendarWindow.realDays = calendarWindow.raceDays;
+      calendarWindow.seasonLastRaceDay = calendarWindow.lastRaceDay;
+    }
     try {
       const dryPlan = await materializeFn({
         supabase,
         seasonId: plan.to_season.id,
-        seasonStartDate: transitionAtIso,
-        from: transitionAt instanceof Date ? transitionAt : new Date(transitionAtIso),
+        ...calendarWindow,
         dryRun: true,
         raceDayTarget: seasonRaceDayTarget,
         // #5592: første etape mindst 24 timer efter det FAKTISKE sæsonskifte, ikke
@@ -1528,6 +1605,7 @@ export async function transitionToNextSeason({
       // kaldet kaster. Apply-kaldet naegter ogsaa selv (fail-closed), hvis denne linje mangler.
       const blocking = [
         ...(gated.blocking ?? []),
+        ...(dryPlan.trainingCalendarFit?.breaches ?? []),
         ...(dryPlan?.s5Benchmark?.applies && !dryPlan.s5Benchmark.green ? (dryPlan.s5Benchmark.blocking ?? []) : []),
       ];
 
@@ -1544,8 +1622,7 @@ export async function transitionToNextSeason({
         const applied = await materializeFn({
           supabase,
           seasonId: plan.to_season.id,
-          seasonStartDate: transitionAtIso,
-          from: transitionAt instanceof Date ? transitionAt : new Date(transitionAtIso),
+          ...calendarWindow,
           dryRun: false,
           raceDayTarget: seasonRaceDayTarget,
           seasonTransitionAt: transitionAt instanceof Date ? transitionAt : new Date(transitionAtIso), // #5592, samme som dry-run
@@ -1590,16 +1667,18 @@ export async function transitionToNextSeason({
   // tidligere, bærer vi planer over for ryttere der er på vej ud, og
   // peak/udtagelses-valideringen ville køre mod en kalender der ikke findes endnu.
   //
-  // Additivt + isoleret: fasen skriver KUN nye training_plans-rækker til den nye
-  // sæson og TÆLLER resten. En fejl her må aldrig vælte sæsonskiftet — samme
-  // disciplin som contract_expiry_release/retirement_release ovenfor.
+  // Legacy copies training plans here. With atomic publication this phase only
+  // previews plan carry-over, since managers can still edit the outgoing season
+  // until the publication transaction copies their latest choices.
   const carryOverFn = deps.carryOverManagerSetup ?? defaultCarryOverManagerSetup;
   try {
     const carry = await carryOverFn({
       supabase,
       fromSeasonId,
       toSeasonId: plan.to_season.id,
+      toSeasonNumber: plan.to_season.number,
       dryRun: false,
+      deferTrainingPlans: Boolean(publish),
     });
     log.push({ phase: "manager_setup_carry_over", ...carry });
   } catch (err) {
@@ -1619,6 +1698,23 @@ export async function transitionToNextSeason({
     });
   }
 
+  await renewCutover?.();
+  if (publish) {
+    const failure = log.find(phase => phase.error || phase.errors?.length || phase.reason === "gate_blocked");
+    if (failure) throw new Error(`Season cutover phase failed: ${failure.phase}: ${failure.error ?? failure.errors?.join("; ") ?? failure.reason}`);
+    cutover = await publish();
+    if (cutover.status === 'waiting') return { ok: false, plan, cutover, log };
+  }
+
+  await finalizeSeasonTransition({
+    supabase, fromSeasonId, transitionAtIso, adminUserId, deps, plan, log, promotions, atomicCutover: Boolean(publish),
+  });
+  return { ok: true, dryRun: false, plan, log, ...(cutover ? { cutover } : {}) };
+}
+
+async function finalizeSeasonTransition({
+  supabase, fromSeasonId, transitionAtIso, adminUserId, deps, plan, log, promotions, atomicCutover,
+}) {
   log.push({
     phase: "admin_log",
     ...(await writeAdminLog(supabase, {
@@ -1637,9 +1733,26 @@ export async function transitionToNextSeason({
   // Kaldet placeres her så både cron + /admin/season-transition broadcaster ens
   // (legacy /admin/seasons/:id/start og /end bruger separate kald).
   const notifyFn = deps.notifySeasonEvent ?? defaultNotifySeasonEvent;
+  if (atomicCutover) {
+    try {
+      await notifyFn({ type: "season_ended", seasonNumber: plan.from_season.number, cutover: { supabase, fromSeasonId, at: transitionAtIso } });
+    } catch (error) {
+      captureException(error, { tags: { phase: "season_ended_discord" }, extra: { fromSeasonId } });
+    }
+    try {
+      log.push({
+        phase: "season_ended_notifications",
+        ...(await emitSeasonEndedNotifications({ supabase, endedSeason: plan.from_season, cutover: true })),
+      });
+    } catch (error) {
+      log.push({ phase: "season_ended_notifications", error: error.message });
+      captureException(error, { tags: { phase: "season_ended_notifications" }, extra: { fromSeasonId } });
+    }
+  }
   try {
-    await notifyFn({ type: "season_started", seasonNumber: plan.to_season.number });
-    log.push({ phase: "discord_broadcast", sent: true });
+    const result = await notifyFn({ type: "season_started", seasonNumber: plan.to_season.number,
+      ...(atomicCutover ? { cutover: { supabase, fromSeasonId, at: transitionAtIso } } : {}) });
+    log.push({ phase: "discord_broadcast", ...(atomicCutover ? { queued: result?.queued === true } : { sent: true }) });
   } catch (err) {
     log.push({ phase: "discord_broadcast", sent: false, error: err.message });
   }
@@ -1659,6 +1772,7 @@ export async function transitionToNextSeason({
       ...(await emitSeasonStarted({
         supabase,
         squadPromotions: promotions,
+        ...(atomicCutover ? { cutover: true } : {}),
         toSeason: plan.to_season,
       })),
     });
@@ -1682,10 +1796,15 @@ export async function transitionToNextSeason({
       ...(await emitContractExpiring({
         supabase,
         seasonNumber: plan.to_season.number,
+        ...(atomicCutover ? { cutover: true } : {}),
       })),
     });
   } catch (err) {
     log.push({ phase: "contract_expiring_notifications", error: err.message });
+  }
+
+  if (atomicCutover) {
+    void runValuesAfterTransition({ supabase, now: new Date(transitionAtIso) });
   }
 
   // #2921 · SLUT-anker med hele fase-listen (inkl. de fejl som de isolerede
@@ -1704,5 +1823,56 @@ export async function transitionToNextSeason({
     log,
   });
 
-  return { ok: true, dryRun: false, plan, log };
+}
+
+
+/** Shared event entry point for cron and the S7+ admin actions. */
+export async function advanceSeasonCutover({ supabase, fromSeasonId = null, toSeasonId = null, now, clock, adminUserId = null, beforeTransitionWrites }) {
+  let sourceId = fromSeasonId;
+  if (!sourceId && toSeasonId) {
+    const { data: target, error } = await supabase.from('seasons').select('number').eq('id', toSeasonId).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!target) return { status: 'waiting' };
+    const { data: source, error: sourceError } = await supabase.from('seasons').select('id')
+      .eq('number', target.number - 1).maybeSingle();
+    if (sourceError) throw new Error(sourceError.message);
+    if (!source) return { status: 'waiting' };
+    sourceId = source.id;
+  }
+  if (!sourceId) {
+    const source = await resolveTransitionSourceSeason({ supabase });
+    if (!source || Number(source.number) + 1 < SUNDAY_TRANSITION_FROM_SEASON) return { status: 'waiting' };
+    const finalDate = await loadFinalTrainingDate({ supabase, seasonId: source.id });
+    if (!finalDate || finalDate > copenhagenDateString(now)) {
+      if (source.number >= SUNDAY_TRANSITION_FROM_SEASON) {
+        const { data: previous, error } = await supabase.from('seasons').select('id')
+          .eq('number', source.number - 1).maybeSingle();
+        if (error) throw new Error(error.message);
+        if (previous) {
+          const { data: receipt, error: receiptError } = await supabase.rpc('read_season_cutover_preparation', {
+            p_from_season_id: previous.id, p_to_season_id: source.id,
+          });
+          if (receiptError) throw new Error(receiptError.message);
+          if (receipt?.opened_at) {
+            if (receipt.finalization_completed_at) return { status: 'already_published' };
+            return advanceSeasonCutover({ supabase, fromSeasonId: previous.id, now, clock, adminUserId, beforeTransitionWrites });
+          }
+        }
+      }
+      return { status: 'waiting' };
+    }
+    sourceId = source.id;
+  }
+
+  try {
+    const result = await transitionToNextSeason({
+      supabase, fromSeasonId: sourceId, transitionAt: now, adminUserId, deps: { cutoverClock: clock, beforeTransitionWrites },
+    });
+    return result.cutover;
+  } catch (error) {
+    if (['season_end_incomplete', 'training_settlement_blocked', 'held_sale_escrows'].includes(error.code)) {
+      return { status: 'waiting', code: error.code };
+    }
+    throw error;
+  }
 }

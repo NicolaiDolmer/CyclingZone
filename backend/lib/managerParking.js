@@ -50,7 +50,7 @@ import { computeIsPro } from "./entitlement.js";
 import { resolveReturningPlacement } from "./returningPlacement.js";
 import { reconcileAiTeamsForPool } from "./aiTeamGenerator.js";
 import { ensureMandateForReturningTeam } from "./boardMandateEngine.js";
-import { findSeasonByNumber } from "./seasonLookup.js";
+import { findSeasonByNumber, SUNDAY_TRANSITION_FROM_SEASON } from "./seasonLookup.js";
 
 // Holdfelterne sweepen, CLI'en og dry-run'et læser. Samlet ét sted, så de tre
 // indgange altid ser det samme grundlag.
@@ -505,16 +505,18 @@ async function writeSweepMarker(supabase, seasonId, now) {
  * Kaldes fra processSeasonEnd KUN når season_signup_enabled er 'on', og fra
  * scripts/parkInactiveTeams.mjs --apply. Ingen egen flag-kontrol.
  *
- * IDEMPOTENT PR. SÆSON (`seasonId` = den sæson der slutter, påkrævet): har
- * sweepen allerede kørt for sæsonen, gør den intet. Markøren skrives FØR
- * nulstillingen, og fejler den skrivning, springes nulstillingen over — så en
- * genkørsel altid enten springes over eller stadig ser tilmeldingerne.
+ * En parkering afsluttes kun én gang pr. afgående sæson. Fra S7 committes
+ * markør og brugte tilmeldinger sammen. Tidligere sæsoner bruger den gamle
+ * markør først, så en fejlet skrivning ikke nulstiller tilmeldingerne.
  *
  * Grundlaget hentes ÉN gang før parkeringen. Et hold der parkeres i denne
  * kørsel, har ingen tilmelding (ellers var det ikke valgt), så det kan ikke
  * samtidig være en genindplaceringskandidat.
  *
- * @param {{ supabase: object, seasonId: string, now?: Date, days?: number,
+ * @param {{ supabase: object & {rpc?: (name: string, parameters: {
+ *             p_season_id: string, p_keep_team_ids: string[], p_now: string
+ *           }) => Promise<{data: number|null, error: {message: string}|null}>},
+ *           seasonId: string, now?: Date, days?: number,
  *           teams?: object[], users?: object[], subscriptions?: object[],
  *           pickDivision?: Function, reconcileAiTeams?: Function,
  *           mandateSeasonNumber?: number|null, ensureReturningMandate?: Function }} args
@@ -548,11 +550,21 @@ export async function runParkingSweep({
   const park = await parkDormantTeams({ supabase, ...inputs, now, days });
   const unpark = await unparkSignedUpTeams({ supabase, teams: inputs.teams, pickDivision, reconcileAiTeams, mandateSeasonNumber, ensureReturningMandate, now });
 
+  /** @type {number|null} */
   let signupsReset = null;
   let signupsResetError = null;
   try {
-    await writeSweepMarker(supabase, seasonId, now);
-    signupsReset = await resetSeasonSignups({ supabase, keepTeamIds: unpark.failedTeamIds });
+    if (Number(mandateSeasonNumber) >= SUNDAY_TRANSITION_FROM_SEASON) {
+      if (!supabase.rpc) throw new Error('Season parking finalization requires an RPC client');
+      const { data, error } = await supabase.rpc('finish_cutover_parking_sweep', {
+        p_season_id: seasonId, p_keep_team_ids: unpark.failedTeamIds, p_now: now.toISOString(),
+      });
+      if (error) throw new Error('Could not finalize season parking: ' + error.message);
+      signupsReset = data;
+    } else {
+      await writeSweepMarker(supabase, seasonId, now);
+      signupsReset = await resetSeasonSignups({ supabase, keepTeamIds: unpark.failedTeamIds });
+    }
   } catch (err) {
     // Parkering og genindplacering ER sket; en hængende tilmelding beskytter
     // blot holdet ét skifte mere. Synlig, men ikke en grund til at vælte sweepen.

@@ -599,3 +599,14 @@ test("#5833 resolveBuildSeasonWindow: --season 4 er uÃ¦ndret (ejer-default 28 â†
     /is not a Sunday/,
   );
 });
+
+test("S9/S10 (#9302): the CLI planner requires the S7 window and returns both start dates", () => {
+  const planned = resolveBuildSeasonWindow({ seasonNumber: 7, firstRaceDay: "2026-12-28" });
+  assert.equal(planned.window.seasonStartDate, "2026-12-27");
+  assert.equal(planned.window.firstRaceDay, "2026-12-28");
+  assert.equal(planned.window.lastRaceDay, "2027-01-23");
+  assert.throws(
+    () => resolveBuildSeasonWindow({ seasonNumber: 7, firstRaceDay: "2026-12-28", raceDaysArg: "34" }),
+    /27 race dates/,
+  );
+});

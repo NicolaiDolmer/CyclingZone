@@ -770,7 +770,7 @@ export async function sendTestDM(discordId, { language = DEFAULT_LANGUAGE } = {}
  * og fejlen rammer ALLE modtagere af den notifikation på én gang — se
  * discordEmbedLimits.js for hvorfor det var en flok-afkoblings-risiko (#3483).
  */
-function buildEmbed(type, title, description, fields = [], language = DEFAULT_LANGUAGE) {
+function buildEmbed(type, title, description, fields = [], language = DEFAULT_LANGUAGE, now = new Date()) {
   return clampEmbedPayload({
     embeds: [{
       title: `${renderTypeLabel(type, language)}: ${renderDmText(title, language)}`,
@@ -778,7 +778,7 @@ function buildEmbed(type, title, description, fields = [], language = DEFAULT_LA
       color: COLORS[type] || 0xe8c547,
       fields: renderDmFields(fields, language).map(f => ({ name: f.name, value: String(f.value), inline: f.inline ?? true })),
       footer: { text: "Cycling Zone" },
-      timestamp: new Date().toISOString(),
+      timestamp: now.toISOString(),
     }],
   });
 }
@@ -1125,7 +1125,7 @@ export async function notifyForumActivity({
   await sendWebhookFn(url, payload);
 }
 
-export async function notifySeasonEvent({ type, seasonNumber, webhookUrl }) {
+export async function notifySeasonEvent({ type, seasonNumber, webhookUrl, cutover = /** @type {{supabase: typeof supabase, fromSeasonId: string, at: string}|null} */ (null) }) {
   const url = webhookUrl || await getDefaultWebhook();
   if (!url) return;
   const payload = buildEmbed(
@@ -1135,5 +1135,12 @@ export async function notifySeasonEvent({ type, seasonNumber, webhookUrl }) {
       ? `Season ${seasonNumber} has now started! Good luck to all managers. 🚴`
       : `Season ${seasonNumber} has ended! Results and promotion/relegation have been processed.`
   );
+  if (cutover) {
+    const { error } = await cutover.supabase.rpc("enqueue_cutover_discord", {
+      p_from: cutover.fromSeasonId, p_event: type, p_webhook: url, p_payload: payload, p_now: cutover.at,
+    });
+    if (error) throw new Error(error.message);
+    return { queued: true };
+  }
   await sendWebhook(url, payload);
 }

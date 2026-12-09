@@ -125,3 +125,25 @@ test("#5833 seasonEndCandidates: lørdags-udgaven, og søndags-indgangen er uæn
   assert.deepEqual(sundayEndCandidates("2026-09-28").map((c) => c.raceDays), [21, 28, 35, 42]);
   assert.deepEqual(seasonEndCandidates("2026-09-28"), sundayEndCandidates("2026-09-28"), "default = søndag");
 });
+
+test("S6/S10 (#9302): S7 calendar starts on Sunday, with its first race on Monday", () => {
+  const window = resolveSeasonWindow({ firstRaceDay: "2026-12-28", seasonNumber: 7 });
+  assert.equal(window.seasonStartDate, "2026-12-27");
+  assert.equal(window.firstRaceDay, "2026-12-28");
+  assert.equal(window.lastRaceDay, "2027-01-23");
+  assert.equal(window.raceDays, 27);
+  assert.equal(window.derived, false);
+});
+
+test("S9(c–e) (#9302): S7 rejects a Sunday first race or a different calendar window", () => {
+  for (const [options, expectedError] of [
+    [{ firstRaceDay: "2026-12-27" }, /2026-12-27.*Monday/],
+    [{ firstRaceDay: "2026-12-29" }, /2026-12-29.*Monday/],
+    [{ firstRaceDay: "2026-12-28", raceDays: 26 }, /27 race dates/],
+    [{ firstRaceDay: "2026-12-28", lastRaceDay: "2027-01-30" }, /2027-01-23/],
+    [{ firstRaceDay: "2026-12-28", raceDays: 27, lastRaceDay: "2027-01-30" }, /2027-01-23/],
+    [{ firstRaceDay: "2026-02-30", raceDays: 27 }, /invalid first race date/],
+  ]) {
+    assert.throws(() => resolveSeasonWindow({ seasonNumber: 7, ...options }), expectedError);
+  }
+});

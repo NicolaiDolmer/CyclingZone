@@ -157,6 +157,7 @@ export async function seedAcademyCohortForTeam(supabase, {
   identityBasis = null,
   countOverride = /** @type {number|null} */ (null), // #6666: pull sender candidatesForTier(tier)
   generatorOptions = null,
+  atomicSeasonIntake = false,
   source = /** @type {string|null} */ (null), // #6155: "pull" fra ugens hent-knap
 }) {
   const candidates = generateAcademyCandidates({
@@ -179,6 +180,14 @@ export async function seedAcademyCohortForTeam(supabase, {
     generation_tag: generationTag,
     archetype_draw: assertToDeltAnlaeg(c.archetypeDraw, teamId),
   }));
+  if (atomicSeasonIntake) {
+    const { data, error } = await supabase.rpc("commit_cutover_academy_intake", {
+      p_team_id: teamId, p_season_id: season.id,
+      p_candidates: riderPayload.map((rider, index) => ({ rider, is_serious: candidates[index].is_serious })),
+    });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  }
   const { data: insertedRiders, error: riderErr } = await supabase
     .from("riders")
     .insert(riderPayload)

@@ -15,7 +15,7 @@ Reglerne lå før spredt over seks filer med hver sin dato og issue-reference. D
 
 Alle kalenderregler på ét sted: én række pr. niveau, én kolonne pr. løbstype. Hver celle peger på paragraffen hvor reglen, tallet, filen og begrundelsen står. Ændrer du en regel, ændrer du den i paragraffen **og** her. "—" betyder at løbstypen ikke findes på niveauet. **Fra S6** betyder at reglen kun binder kalendere bygget fra S6 (`calendarPlacementRulesForSeason`, `calendarTierCaps.js`); S3-S5 dømmes efter de regler de blev bygget med.
 
-**Gælder alle seniorniveauer og alle løbstyper:** løb hver kalenderdag (§2, 25/8) · eksakt kvote = density × løbsdatoer (§1b, 3/9) · samme antal løbsdage i alle fire divisioner, S6 = 140 (§1d, ejer 26/11) · én rytter ét løb pr. løbsdag (§2b, 25/8) · højst 5 datoer i træk uden endagsløb og uden etapeløb (§1a R16, 27/9) · **sæsonens sidste løbsdag har kun endagsløb** (§2, fra S6, ejer 26/11) · S6-vindue mandag 30/11 → lørdag 26/12 = 27 løbsdatoer, låst, med løb i julen (§2, ejer 26/11).
+**Gælder alle seniorniveauer og alle løbstyper:** løb hver kalenderdag i løbsvinduet (§2, 25/8) · eksakt kvote = density × løbsdatoer (§1b, 3/9) · samme antal løbsdage i alle fire divisioner, S6 = 140 (§1d, ejer 26/11) · én rytter ét løb pr. løbsdag (§2b, 25/8) · højst 5 datoer i træk uden endagsløb og uden etapeløb (§1a R16, 27/9) · **sæsonens sidste løbsdag har kun endagsløb** (§2, fra S6, ejer 26/11) · S6-vindue mandag 30/11 → lørdag 26/12 = 27 løbsdatoer, låst, med løb i julen (§2, ejer 26/11).
 
 | Niveau | Hele kalenderen | Monument | Endagsløb | Etapeløb | Grand Tour | World Tour-klasse |
 |---|---|---|---|---|---|---|
@@ -276,16 +276,42 @@ Alle puljer i en division kører stadig den samme kalender (#2276), så D4's lø
 
 `stageScheduler.js` kører højst `max(62, ceil(dagens planlagte etaper × 1,5))` scheduler-etaper pr. dansk døgn, for alle trupper tilsammen. 62 er gulvet (fuld seniorpyramide 41 + 50 %). "Planlagt" = `race_stage_schedule`-rækker med `scheduled_at` i døgnet [midnat, næste midnat), uden status-filter, så loftet ikke skrumper i løbet af dagen. Fejler tællingen, gælder gulvet (logget og sendt til Sentry én gang pr. døgn). Loftet er et værn mod en løbsk loop, ikke pacing: kalenderen bestemmer tempoet. Lasttesten (#6275) målte 57 planlagte etaper på de travleste dage allerede ved 1x.
 
+Fra S7 måler generatoren de pakkede træningspladser før dato-loftet. Seniorkalenderen skal have fem pladser og mindst én etape på hver løbsdato. Ungdomsløbene kan have løbsfrie datoer, og hver etapes plads skal høre til dens kalenderdato. Kalenderkontrollen afviser mere end fem etapepositioner i samme pulje på samme dato, også hvis to etaper deler en plads. [Ejerens valg om sjette etape](https://github.com/NicolaiDolmer/CyclingZone/issues/9302#issuecomment-7517626838). Før aktivering kontrolleres det gemte skema for aktive manageres puljer. Kun sæsonens første søndag er overgangsdag. S22 kræver atomisk publicering af aktiv sæson, rangliste og træningsåbning efter bekræftet sæsonafslutning, nulstillinger og planoverførsel. Admin, script og det automatiske skifte bruger samme kalenderkontrol før publiceringen. Databasetrinnet kontrollerer også antallet af faktiske etapepositioner i transaktionen. Publiceringen afventer varige afslutnings- og nulstillingsbeviser. [Ejerens præcisering](https://github.com/NicolaiDolmer/CyclingZone/issues/9302#issuecomment-7515610913).
+
+### Forberedelse og publicering fra S7
+
+Cron læser `season_cutover_enabled` frisk før hvert forsøg. Fravær, læsefejl og en slukket værdi holder automatisk sæsonskifte lukket. Ejeren beslutter aktivering i drift. Sæsonskiftets manuelle admin- og scriptindgange kræver fortsat afgangsbeviser og den samme publiceringsport.
+
+Tilsigtede afvigelser fra den gamle kæde på `origin/main` (`349ddb1d7`):
+
+| Trin | Gammel kæde | Fælles kæde fra S7 |
+| --- | --- | --- |
+| Aktiv sæson | S7 bliver aktiv før starttrinnene. | S6 er aktiv under starttrinnene. S7 er kommende, indtil status, rangliste og træningsadgang kan publiceres samlet. |
+| Sponsor og løn | Beregnes med S7 aktiv. | Får S7-id og nummer direkte. Sponsorens forrige slutstilling hentes fra S6. |
+| Kontrakter | Sponsorfornyelse bruger næste sæson. AI-fornyelse og udløb bruger den afgående sæson. | Samme eksplicitte sæsonvalg. Visning af sponsortilbud kan stadig se den aktive kalender. Vedvarende kontraktberegning bruger målsæsonens etaper. |
+| Bestyrelse og akademi | Testreset og akademiets afledning kan læse den aktive sæson. | Testreset, ungdomsoprykning, optag og kandidat-afledning får S7 eksplicit. |
+| Progression, kalender og tilmelding | Kaldes efter aktivering og får S7. | Samme målsæson gives eksplicit, mens den stadig er kommende. |
+| Træningsplaner | Fortsættende aktive planer kopieres som del af den gamle kæde. | Publiceringen kopierer de senest gemte planer inklusive hvile og åbner træning i samme transaktion. Et valg, der allerede er gemt for målsæsonen, bevares. Fejler publiceringen, kan planer redigeres i den aktive sæson og følger med ved næste forsøg. |
+| Rangliste | Rollover ligger før starttrinnene. | Den eksisterende rangberegning køres til sidst, i publiceringstransaktionen sammen med sæsonstatusserne. Sponsor og løn anvender slutstillingen og læser ikke den nye globale rangliste. |
+| Efter publicering | Spiller- og Discord-beskeder sendes fra skiftekaldet. | Spillerbeskeder har varige sæsonnøgler. Discord-hændelser lægges i den eksisterende outbox med en varig kvittering. |
+
+Den uafbrudte PG17-prøve i `scripts/seasonTransitionRank9302.pg.test.mjs` bruger to kopier af samme syntetiske S6→S7-fixture. Hovedgrenens kode er fastlåst til `a375c6a23` og kører med de fælles migrationer. S7-kæden bruger desuden #9302-migrationerne. Før løn og sponsor er S7 aktiv med et færdigt ranglistesnapshot på main. Med #9302 er S6 aktiv, og S7-snapshottet er tomt indtil publicering. Ved afslutning sammenligner testen ranglisterækker, slutstilling, puljer, bestyrelsens tællere, finansposteringer og saldi samt rytternes kontrakter, tilstand og progression. Den gamle admin-afslutning bruger sin kørselsdato som S6-slutdato, mens den fælles kæde udleder den fra S7-starten. I fixturen afsluttes S6 den 26/12, og S7 starter den 27/12 i begge forløb. Main lader hvileplanen blive i S6. #9302 fører den også med over i S7. Kalendrene er lagt ind før prøven, og akademi og opfyldning med nye AI-hold måles ikke her.
+
+En tredje kopi af samme fixture gennemløber S7-kæden med reelle processtop. Prøven afbryder blandt andet efter den første af to divisionsflytninger i `processSeasonEnd`. Det andet hold flyttes under genoptagelsen, hvorefter sluttilstanden sammenlignes med den uafbrudte S7-kæde.
+
+Tabellen beskriver kontrakt og rækkefølge. Sammenligningen af genoptagelse med en uafbrudt fixture handler om den fælles kæde fra S7.
+
 ## 2. Sæsonens rammer
 
 | Regel | Værdi | Låst | Kilde |
 |---|---|---|---|
+| **Sæsonvindue fra S7** | 28 kalenderdatoer fra søndag til lørdag. Søndag er overgangsdag i den nye sæson uden løb. Første løbsdato er mandag og vinduet har 27 løbsdatoer. | **ejer 8/12** | [#9289](https://github.com/NicolaiDolmer/CyclingZone/issues/9289), [#9302](https://github.com/NicolaiDolmer/CyclingZone/issues/9302), `resolveSeasonWindow` i `calendarStartDate.js` |
 | **Løbsdatoer, sæson 6** | **27** (man 30/11 → **lør** 26/12), **med løb i julen** | **ejer 26/11** | [#5841](https://github.com/NicolaiDolmer/CyclingZone/issues/5841), `SEASON_RACE_DAYS_DEFAULT` + `SEASON_RACE_DATES` i `calendarStartDate.js`; mål 140 løbsdage i `SEASON_RACE_DAY_TARGET` (§1d) |
 | **Sæsonen slutter med endagsløb, fra S6** | sæsonens sidste løbsdag med løb bærer kun endagsløb; Vueltaen er aldrig sidste løb | **ejer 26/11** | #5841, binding R19 i `raceCalendarLanePacker.js`, gate `detectSeasonPlacementRuleViolations` |
 | **Løbsdatoer, sæson 5** | **32** (ons 28/10 → **lør** 28/11) | **14/10** | [#5833](https://github.com/NicolaiDolmer/CyclingZone/issues/5833) (forum-afstemning). Ikke i `SEASON_RACE_DAYS_DEFAULT`: `--last-day 2026-11-28` skal med ved `--apply` |
 | **Løbsdatoer, sæson 4** | **28** (man 28/9 → søn 25/10) | **3/9** | [#4270](https://github.com/NicolaiDolmer/CyclingZone/issues/4270), `SEASON_RACE_DAYS_DEFAULT` i `calendarStartDate.js` |
 | Løbsdatoer pr. sæson (S3) | 31 (28/8-27/9) | 25/8 | [#4218](https://github.com/NicolaiDolmer/CyclingZone/issues/4215) |
-| **Løb hver kalenderdag** | **ingen løbsfri dage inde i sæsonen — i ALLE divisioner** | 25/8 | [#4218](https://github.com/NicolaiDolmer/CyclingZone/issues/4215) |
+| **Løb hver kalenderdag** | **ingen løbsfri dage inde i løbsvinduet i seniordivisionerne. Fra S7 ligger overgangsdagen før første løbsdato.** | 25/8 | [#4218](https://github.com/NicolaiDolmer/CyclingZone/issues/4215) |
 | **Sæsonen slutter, fra S5** | **altid en lørdag** (erstatter søndagsreglen fra S5; søndag afvises) | **14/10** | [#5833](https://github.com/NicolaiDolmer/CyclingZone/issues/5833), `seasonFinishWeekday` i `calendarStartDate.js` |
 | Sæsonen slutter, S1-S4 | altid en søndag (uændret; S4 slutter søndag 25/10) | 23/8 | [#4131](https://github.com/NicolaiDolmer/CyclingZone/issues/4131) |
 | Bufferdag efter cutover | 1 dag uden løb | 18/8 | [#3467](https://github.com/NicolaiDolmer/CyclingZone/issues/3467) |

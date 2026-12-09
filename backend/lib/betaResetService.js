@@ -327,7 +327,7 @@ export async function allocateLeaguePools(supabase) {
 // S-02c · Beta-reset clearer også team_board_members (5 medlemmer pr. team),
 // nulstiller teams.consecutive_low_satisfaction_expirations counter og
 // teams.season_1_identity_basis (S-02b) — alt re-genereres ved næste sæson-1-slut.
-export async function resetBetaBoardProfiles(supabase) {
+export async function resetBetaBoardProfiles(supabase, { targetSeasonId = /** @type {string|null} */ (null) } = {}) {
   const managerTeams = await getBetaManagerTeams(supabase);
   const teamIds = managerTeams.map((team) => team.id);
   if (teamIds.length === 0) {
@@ -341,13 +341,16 @@ export async function resetBetaBoardProfiles(supabase) {
     };
   }
 
-  const activeSeasonResult = await supabase
-    .from("seasons")
-    .select("id, number")
-    .eq("status", "active")
-    .maybeSingle();
-  ensureOk(activeSeasonResult);
-  const activeSeasonId = activeSeasonResult.data?.id ?? null;
+  let activeSeasonId = targetSeasonId;
+  if (!activeSeasonId) {
+    const activeSeasonResult = await supabase
+      .from("seasons")
+      .select("id, number")
+      .eq("status", "active")
+      .maybeSingle();
+    ensureOk(activeSeasonResult);
+    activeSeasonId = activeSeasonResult.data?.id ?? null;
+  }
 
   // Snapshots, request-log, board-members og konsekvens-events skal slettes før
   // board_profiles (FK constraints). board_consequences har source_board_id med

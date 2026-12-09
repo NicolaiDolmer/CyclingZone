@@ -41,6 +41,8 @@ export async function runSeasonStartHooks({
   toSeasonNumber = null,
   fromSeasonId = null,
   toSeasonId = null,
+  targetSeason = null,
+  skipConditionResets = false,
   deps = {},
 } = {}) {
   const log = [];
@@ -51,44 +53,47 @@ export async function runSeasonStartHooks({
     log.push({ phase, ...result });
   };
 
-  const fatigueFn = deps.applySeasonFatigueReset ?? applySeasonFatigueReset;
-  try {
-    push("season_fatigue_reset", await fatigueFn({ supabase, now }));
-  } catch (err) {
-    log.push({ phase: "season_fatigue_reset", error: err.message });
-    captureException(err, {
-      tags: { phase: "season_fatigue_reset" },
-      extra: { toSeasonNumber },
-    });
-  }
+  if (!skipConditionResets) {
+    const fatigueFn = deps.applySeasonFatigueReset ?? applySeasonFatigueReset;
+    try {
+      push("season_fatigue_reset", await fatigueFn({ supabase, now }));
+    } catch (err) {
+      log.push({ phase: "season_fatigue_reset", error: err.message });
+      captureException(err, {
+        tags: { phase: "season_fatigue_reset" },
+        extra: { toSeasonNumber },
+      });
+    }
 
-  // #5865 · skader ved skiftet — eget håndtag (season_injury_reset_mode, default "off").
-  const injuryResetFn = deps.applySeasonInjuryReset ?? applySeasonInjuryReset;
-  try {
-    push("season_injury_reset", await injuryResetFn({ supabase, now, toSeasonId }));
-  } catch (err) {
-    log.push({ phase: "season_injury_reset", error: err.message });
-    captureException(err, { tags: { phase: "season_injury_reset" }, extra: { toSeasonNumber } });
-  }
+    // #5865 · skader ved skiftet — eget håndtag (season_injury_reset_mode, default "off").
+    const injuryResetFn = deps.applySeasonInjuryReset ?? applySeasonInjuryReset;
+    try {
+      push("season_injury_reset", await injuryResetFn({ supabase, now, toSeasonId }));
+    } catch (err) {
+      log.push({ phase: "season_injury_reset", error: err.message });
+      captureException(err, { tags: { phase: "season_injury_reset" }, extra: { toSeasonNumber } });
+    }
 
-  // #3232 · form-nulstilling — sit EGET håndtag (season_form_reset_mode),
-  // adskilt fra trætheden ovenfor. `season` sendes med som idempotens-seed for
-  // "band"-mode (se seasonFormReset.js). Default-mode er "off" → no-op,
-  // bit-identisk med adfærden før denne PR.
-  const formResetFn = deps.applySeasonFormReset ?? applySeasonFormReset;
-  try {
-    push("season_form_reset", await formResetFn({ supabase, now, season: toSeasonNumber }));
-  } catch (err) {
-    log.push({ phase: "season_form_reset", error: err.message });
-    captureException(err, {
-      tags: { phase: "season_form_reset" },
-      extra: { toSeasonNumber },
-    });
+    // #3232 · form-nulstilling — sit EGET håndtag (season_form_reset_mode),
+    // adskilt fra trætheden ovenfor. `season` sendes med som idempotens-seed for
+    // "band"-mode (se seasonFormReset.js). Default-mode er "off" → no-op,
+    // bit-identisk med adfærden før denne PR.
+    const formResetFn = deps.applySeasonFormReset ?? applySeasonFormReset;
+    try {
+      push("season_form_reset", await formResetFn({ supabase, now, season: toSeasonNumber }));
+    } catch (err) {
+      log.push({ phase: "season_form_reset", error: err.message });
+      captureException(err, {
+        tags: { phase: "season_form_reset" },
+        extra: { toSeasonNumber },
+      });
+    }
+
   }
 
   const intakeFn = deps.runSeasonAcademyIntake ?? runSeasonAcademyIntake;
   try {
-    push("season_academy_intake", await intakeFn({ supabase }));
+    push("season_academy_intake", await intakeFn({ supabase, ...(targetSeason ? { targetSeason, now } : {}) }));
   } catch (err) {
     log.push({ phase: "season_academy_intake", error: err.message });
     captureException(err, {

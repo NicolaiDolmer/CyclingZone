@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
 import { saleEscrowTransitionGuard, SALE_ESCROW_FORCE_BLOCKED_ERROR } from "./saleEscrowView6181.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -124,20 +125,20 @@ class FixedDate extends Date { constructor(...args) { super(...(args.length ? ar
 /** Manuel saesonstart: stopper ved spaerren, eller naar foerste skrivning (ensureSeasonStandings). */
 async function runManualStart(dbOpts) {
   const supabase = seasonDb({ status: "upcoming", ...dbOpts });
-  const handler = routeHandler("/admin/seasons/:id/start", ["supabase", "Date", "ensureSeasonStandings", "captureApiRouteError", "saleEscrowTransitionGuard", "SALE_ESCROW_FORCE_BLOCKED_ERROR"]);
+  const handler = routeHandler("/admin/seasons/:id/start", ["supabase", "Date", "ensureSeasonStandings", "captureApiRouteError", "saleEscrowTransitionGuard", "SALE_ESCROW_FORCE_BLOCKED_ERROR", "SUNDAY_TRANSITION_FROM_SEASON"]);
   let wrote = false;
   const out = captureRes();
   await handler({ params: { id: "s5" } }, out.res, supabase, FixedDate,
     async () => { wrote = true; throw REACHED_FIRST_WRITE; },
     (e) => { if (e !== REACHED_FIRST_WRITE) throw e; },
-    saleEscrowTransitionGuard, SALE_ESCROW_FORCE_BLOCKED_ERROR);
+    saleEscrowTransitionGuard, SALE_ESCROW_FORCE_BLOCKED_ERROR, SUNDAY_TRANSITION_FROM_SEASON);
   return { ...out, wrote, reads: supabase.reads };
 }
 
 /** Manuel saesonafslutning: stopper ved spaerren, eller naar claim'et (foer alt irreversibelt). */
 async function runManualEnd(dbOpts) {
   const supabase = seasonDb({ status: "active", ...dbOpts });
-  const handler = routeHandler("/admin/seasons/:id/end", ["supabase", "Date", "assessSeasonEndBlockers", "assessFinalTrainingDateSettlement", "claimSeasonEndOrReject", "captureApiRouteError", "saleEscrowTransitionGuard", "SALE_ESCROW_FORCE_BLOCKED_ERROR", "assertSeasonOverflowCapacity"]);
+  const handler = routeHandler("/admin/seasons/:id/end", ["supabase", "Date", "assessSeasonEndBlockers", "assessFinalTrainingDateSettlement", "claimSeasonEndOrReject", "captureApiRouteError", "saleEscrowTransitionGuard", "SALE_ESCROW_FORCE_BLOCKED_ERROR", "assertSeasonOverflowCapacity", "SUNDAY_TRANSITION_FROM_SEASON"]);
   let claimed = false;
   let settlementNow = null;
   const out = captureRes();
@@ -151,7 +152,7 @@ async function runManualEnd(dbOpts) {
       assert.equal(client, supabase);
       assert.equal(seasonId, "s5");
       assert.equal(seasonNumber, 5);
-    });
+    }, SUNDAY_TRANSITION_FROM_SEASON);
   return { ...out, claimed, settlementNow, reads: supabase.reads };
 }
 

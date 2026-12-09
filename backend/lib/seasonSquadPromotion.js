@@ -1,7 +1,7 @@
 import { countSquadMembers } from "./academyGraduation.js";
 import { getSquadLimits, getTeamMarketState } from "./marketUtils.js";
 import { isYouthSquad, squadForSeason, SQUAD_CAPS } from "./squads.js";
-import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 
 export function planSeasonSquadPromotions(riders, seasonNumber) {
   const moves = [];
@@ -47,6 +47,14 @@ export async function promoteSeasonSquads({ supabase, seasonId, seasonNumber, tr
   });
   if (error) throw new Error(`Could not promote youth squads at season cutover: ${error.message}`);
   return data;
+}
+
+export async function readSeasonSquadPromotions(supabase, seasonId) {
+  const data = await fetchAllRows(() => supabase.from("academy_graduation")
+    .select("rider_id,team_id,to_squad,rider:rider_id(firstname,lastname)")
+    .eq("season_id", seasonId).eq("status", "promoted").eq("automatic", true)
+    .order("team_id").order("rider_id"));
+  return data.map(({ rider, ...promotion }) => ({ ...promotion, ...rider }));
 }
 
 export async function loadSquadPromotionNotices(supabase, promotions) {

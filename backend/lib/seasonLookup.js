@@ -18,6 +18,8 @@
 // Ren I/O-funktion: kun .select(), aldrig en skrivning. Testet i seasonLookup.test.js
 // med en stub-supabase, saa kontrakten er laast uden at der skal en database til.
 
+export const SUNDAY_TRANSITION_FROM_SEASON = 7;
+
 /**
  * Slå EN sæson op på dens nummer. Ingen status-filtrering — se fil-docstringen.
  *

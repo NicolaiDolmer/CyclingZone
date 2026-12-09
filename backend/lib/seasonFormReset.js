@@ -94,13 +94,16 @@ function clampInt(n, fallback = NEUTRAL_FORM) {
  * seasonResetForm/applySeasonFormReset. Fail-safe: enhver fejl → default
  * (mode "off", resten uændrede default-parametre).
  */
-export async function readSeasonFormResetConfig(supabase) {
+export async function readSeasonFormResetConfig(supabase, { strict = false } = {}) {
   const d = SEASON_FORM_RESET_DEFAULTS;
   if (!supabase?.from) return { ...d };
   try {
     const keys = [SEASON_FORM_RESET_MODE_KEY, ...Object.values(SEASON_FORM_RESET_PARAM_KEYS)];
     const { data, error } = await supabase.from("app_config").select("key, value").in("key", keys);
-    if (error || !Array.isArray(data)) return { ...d };
+    if (error || !Array.isArray(data)) {
+      if (strict) throw new Error(error?.message ?? "Invalid season form reset config");
+      return { ...d };
+    }
 
     const byKey = Object.fromEntries(data.map((row) => [row.key, row.value]));
     const modeRaw = byKey[SEASON_FORM_RESET_MODE_KEY];
@@ -116,7 +119,8 @@ export async function readSeasonFormResetConfig(supabase) {
       decayTarget: num(byKey[SEASON_FORM_RESET_PARAM_KEYS.decayTarget], d.decayTarget),
       decayFactor: num(byKey[SEASON_FORM_RESET_PARAM_KEYS.decayFactor], d.decayFactor),
     };
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     // best-effort: config-læsning må aldrig vælte sæsonskiftet. Fail-safe er
     // "off" — samme tilstand som "ingen konfiguration sat endnu".
     return { ...d };
