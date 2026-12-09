@@ -52,11 +52,12 @@ export async function runStarterSquadHealSweep({
   // the worker stopped. Older schemas still support the original roster sweep.
   const loadCandidates = (includeBootstrap) => fetchAllRows(() => {
     const query = supabase.from("teams")
-      .select("*").eq("is_ai", false).lt("created_at", cutoffIso)
+      .select("*").eq("is_ai", false)
       .order("created_at").order("id");
     return includeBootstrap
-      ? query.or("starter_squad_allocated_at.is.null,and(smart_signup_bootstrap_pending.eq.true,smart_signup_bootstrap_token.not.is.null)")
-      : query.is("starter_squad_allocated_at", null);
+      ? query.or(`and(starter_squad_allocated_at.is.null,created_at.lt.${cutoffIso}),`
+          + `and(smart_signup_bootstrap_pending.eq.true,smart_signup_bootstrap_claimed_at.lt.${cutoffIso})`)
+      : query.is("starter_squad_allocated_at", null).lt("created_at", cutoffIso);
   });
   let candidates;
   try {
@@ -82,13 +83,23 @@ export async function runStarterSquadHealSweep({
           })
         : { result: await run() };
       if (state === "busy") {
+        if (!(Date.parse(team.smart_signup_bootstrap_claimed_at) < Date.parse(cutoffIso))) continue;
+        const { data: alertState, error } = await supabase.rpc("claim_smart_signup_bootstrap_alert", {
+          p_team_id: team.id, p_token: team.smart_signup_bootstrap_token, p_cutoff: cutoffIso, p_now: now.toISOString(),
+        });
+        if (error) throw error;
+        if (alertState === "inactive") continue;
         busy += 1;
+        if (alertState !== "alert") continue;
         captureExceptionFn(new Error("Smart signup bootstrap is still claimed past the heal cutoff"), {
           tags: { component: "starterSquadHealSweep", reason: "signup_bootstrap_busy" },
           extra: { teamId: team.id },
         });
         const url = await getOpsWebhookFn();
-        if (!url) throw new Error("Missing ops webhook for stuck smart signup bootstrap");
+        if (!url) {
+          console.warn("[starterSquadHealSweep] No ops webhook for stuck smart signup bootstrap", team.id);
+          continue;
+        }
         await sendWebhookFn(url, markOwnerAlert({
           embeds: [{
             title: "Smart signup bootstrap is still claimed",

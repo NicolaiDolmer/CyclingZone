@@ -63,8 +63,10 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
         if (value === "squad.is.null,squad.eq.senior") {
           where.push("(t.squad IS NULL OR t.squad = 'senior')");
         } else {
-          assert.equal(value, "starter_squad_allocated_at.is.null,and(smart_signup_bootstrap_pending.eq.true,smart_signup_bootstrap_token.not.is.null)");
-          where.push("(t.starter_squad_allocated_at IS NULL OR (t.smart_signup_bootstrap_pending AND t.smart_signup_bootstrap_token IS NOT NULL))");
+          const match = /^and\(starter_squad_allocated_at\.is\.null,created_at\.lt\.([^,]+)\),and\(smart_signup_bootstrap_pending\.eq\.true,smart_signup_bootstrap_claimed_at\.lt\.([^,]+)\)$/u.exec(value);
+          assert.ok(match, "Unsupported OR fixture filter");
+          where.push("(t.starter_squad_allocated_at IS NULL AND t.created_at < " + param(match[1])
+            + " OR t.smart_signup_bootstrap_pending AND t.smart_signup_bootstrap_claimed_at < " + param(match[2]) + ")");
         }
         return this;
       },

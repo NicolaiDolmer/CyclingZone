@@ -895,6 +895,9 @@ async function runStarterSquadHealSweepCron() {
   if (result.healed) {
     console.log(`🛟 Start-trup heal-sweep: ${result.healed} hold repareret (manglende start-trup)`);
   }
+  if (result.busy) {
+    console.warn(`⚠️ Start-trup heal-sweep: ${result.busy} hold med aktiv reservation over aldersgrænsen`);
+  }
   if (result.failed) {
     console.error(`❌ Start-trup heal-sweep: ${result.failed} hold fejlede (per-team try/catch isolerede)`);
     // #2389 A2: fejler heal'en, står holdet med tom trup UDEN alarm — capture.

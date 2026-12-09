@@ -12,7 +12,7 @@ function teamsMock(rows, { missingBootstrapColumns = false } = {}) {
     from(table) {
       assert.equal(table, "teams", "sweep'en queryer kun teams");
       let isNullCol = null;
-      let includeBootstrap = false;
+      let bootstrapCutoff = null;
       let ltCol = null;
       let ltVal = null;
       const eqFilters = [];
@@ -21,8 +21,9 @@ function teamsMock(rows, { missingBootstrapColumns = false } = {}) {
         eq(col, val) { eqFilters.push([col, val]); return b; },
         is(col, val) { if (val === null) isNullCol = col; return b; },
         or(filter) {
-          assert.equal(filter, "starter_squad_allocated_at.is.null,and(smart_signup_bootstrap_pending.eq.true,smart_signup_bootstrap_token.not.is.null)");
-          includeBootstrap = true;
+          const match = /smart_signup_bootstrap_claimed_at\.lt\.([^)]+)/u.exec(filter);
+          assert.ok(match);
+          bootstrapCutoff = match[1];
           return b;
         },
         lt(col, val) { ltCol = col; ltVal = val; return b; },
@@ -30,11 +31,11 @@ function teamsMock(rows, { missingBootstrapColumns = false } = {}) {
         range() {
           let out = [...rows];
           if (isNullCol) out = out.filter((r) => r[isNullCol] == null);
-          if (includeBootstrap && missingBootstrapColumns) {
+          if (bootstrapCutoff && missingBootstrapColumns) {
             return Promise.resolve({ data: null, error: { code: "42703", message: "column smart_signup_bootstrap_pending does not exist" } });
           }
-          if (includeBootstrap) out = out.filter((r) => r.starter_squad_allocated_at == null
-            || (r.smart_signup_bootstrap_pending && r.smart_signup_bootstrap_token != null));
+          if (bootstrapCutoff) out = out.filter((r) => (r.starter_squad_allocated_at == null && Date.parse(r.created_at) < Date.parse(bootstrapCutoff))
+            || (r.smart_signup_bootstrap_pending && Date.parse(r.smart_signup_bootstrap_claimed_at) < Date.parse(bootstrapCutoff)));
           if (ltCol) out = out.filter((r) => r[ltCol] < ltVal);
           // Ikke-seedet is_ai betyder "ægte hold" i disse fixtures (mirror af DB'ens
           // NOT NULL DEFAULT false), så ældre tests behøver ikke sætte feltet.
@@ -132,14 +133,19 @@ test("#9307 sweep: reports an old busy signup and continues healing other holds"
   const claimed = {
     id: "busy-signup", created_at: old, smart_signup_bootstrap_pending: true,
     smart_signup_bootstrap_token: "fixture-token", starter_squad_allocated_at: old,
+    smart_signup_bootstrap_claimed_at: old,
   };
   const supabase = teamsMock([
     claimed,
-    { ...claimed, id: "fresh-signup", created_at: "2026-12-08T11:59:00Z" },
+    { ...claimed, id: "fresh-signup", smart_signup_bootstrap_claimed_at: "2026-12-08T11:59:00Z" },
     { id: "next-team", created_at: old },
   ]);
   const rpcCalls = [];
   supabase.rpc = async (name, args) => {
+    if (name === "claim_smart_signup_bootstrap_alert") {
+      assert.equal(args.p_token, "fixture-token");
+      return { data: "alert", error: null };
+    }
     rpcCalls.push(args.p_team_id);
     assert.equal(name, "smart_signup_bootstrap");
     assert.equal(args.p_action, "claim");

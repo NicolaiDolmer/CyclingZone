@@ -507,32 +507,61 @@ test("a lost smart signup response after commit resumes bootstrap on the same te
   assert.deepEqual((await db.query("SELECT id FROM riders WHERE team_id = $1 ORDER BY id", [existingTeam.id])).rows, before);
 });
 
-test("the heal sweep alerts on old claimed bootstrap even after roster completion", { skip: baseline }, async () => {
+test("the heal sweep ages the reservation and rate-limits each team's alerts", { skip: baseline }, async () => {
   const { runStarterSquadHealSweep } = await import("./starterSquadHealSweep.js");
-  const teamId = randomUUID();
+  const oldTeam = randomUUID();
+  const recentClaimTeam = randomUUID();
+  const noWebhookTeam = randomUUID();
   const token = randomUUID();
-  await db.query(`
+  const addTeam = (id, name, claimedAt) => db.query(`
     INSERT INTO teams(id, name, created_at, starter_squad_allocated_at,
-      smart_signup_bootstrap_pending, smart_signup_bootstrap_token)
-    VALUES ($1, 'Stale signup', '2026-12-08T11:50:00Z', '2026-12-08T11:51:00Z', TRUE, $2)
-  `, [teamId, token]);
-  const supabase = createPgFixtureClient(db, { rpcQueries: { smart_signup_bootstrap: bootstrapQuery } });
+      smart_signup_bootstrap_pending, smart_signup_bootstrap_token, smart_signup_bootstrap_claimed_at)
+    VALUES ($1, $2, '2026-12-01T10:00:00Z', '2026-12-01T10:01:00Z', TRUE, $3, $4)
+  `, [id, name, token, claimedAt]);
+  await addTeam(oldTeam, "Old signup claim", "2026-12-08T11:50:00Z");
+  await addTeam(recentClaimTeam, "Fresh signup claim", "2026-12-08T11:59:00Z");
+
+  const supabase = createPgFixtureClient(db, {
+    rpcQueries: {
+      smart_signup_bootstrap: bootstrapQuery,
+      claim_smart_signup_bootstrap_alert: ({ p_team_id, p_token, p_cutoff, p_now }) => [
+        "SELECT public.claim_smart_signup_bootstrap_alert($1,$2,$3,$4) AS result",
+        [p_team_id, p_token, p_cutoff, p_now],
+      ],
+    },
+  });
   const captured = [];
   const alerts = [];
-  const result = await runStarterSquadHealSweep({
-    supabase, now: new Date(NOW),
+  const sweep = (when, url = "fixture-webhook") => runStarterSquadHealSweep({
+    supabase, now: new Date(when),
     allocate: async () => assert.fail("busy signup must not be allocated again"),
     captureExceptionFn: (_error, context) => captured.push(context.extra.teamId),
-    getOpsWebhookFn: async () => "fixture-webhook",
+    getOpsWebhookFn: async () => url,
     sendWebhookFn: async (_url, payload) => alerts.push(payload),
   });
-  assert.deepEqual(result, { candidates: 1, healed: 0, busy: 1, failed: 0, errors: [] });
-  assert.deepEqual(captured, [teamId]);
+  const expected = { candidates: 1, healed: 0, busy: 1, failed: 0, errors: [] };
+  await db.query("SELECT public.smart_signup_bootstrap($1, $2, 'claim')", [oldTeam, token]);
+  const firstSweeps = await Promise.all([sweep(NOW), sweep(NOW)]);
+  assert.deepEqual(firstSweeps, [expected, expected], "an old team with a fresh claim is outside the cutoff");
+  assert.deepEqual(captured, [oldTeam], "competing sweeps reserve only one notification");
   assert.equal(alerts.length, 1);
-  assert.ok(alerts[0].embeds[0].description.includes(teamId));
+  assert.ok(alerts[0].embeds[0].description.includes(oldTeam));
   assert.ok(!JSON.stringify(alerts).includes(token));
-  const { rows } = await db.query("SELECT smart_signup_bootstrap_token AS token FROM teams WHERE id=$1", [teamId]);
-  assert.deepEqual(rows, [{ token }], "the sweep must not release another worker's claim");
+
+  await db.query("SELECT public.smart_signup_bootstrap($1, $2, 'release')", [recentClaimTeam, token]);
+  assert.deepEqual(await sweep("2026-12-09T11:59:59Z"), expected);
+  assert.equal(alerts.length, 1, "less than 24 hours since the first alert");
+  assert.deepEqual(await sweep("2026-12-09T12:00:00Z"), expected);
+  assert.deepEqual(captured, [oldTeam, oldTeam]);
+  assert.equal(alerts.length, 2);
+
+  await db.query("SELECT public.smart_signup_bootstrap($1, $2, 'release')", [oldTeam, token]);
+  await addTeam(noWebhookTeam, "Old claim without webhook", "2026-12-09T11:50:00Z");
+  assert.deepEqual(await sweep("2026-12-09T12:00:00Z", null), expected, "missing webhook is not a heal failure");
+  assert.deepEqual(captured, [oldTeam, oldTeam, noWebhookTeam]);
+  assert.equal(alerts.length, 2);
+  const { rows } = await db.query("SELECT smart_signup_bootstrap_token AS token FROM teams WHERE id=$1", [noWebhookTeam]);
+  assert.deepEqual(rows, [{ token }], "the sweep does not release another worker's claim");
 });
 
 test("P2: callers share one extra pool when no ordinary AI can leave", { skip: baseline }, async () => {

@@ -4,7 +4,8 @@ SET lock_timeout = '3s';
 ALTER TABLE public.league_divisions ADD COLUMN IF NOT EXISTS overflow_season_id uuid REFERENCES public.seasons(id) ON DELETE SET NULL;
 ALTER TABLE public.teams
   ADD COLUMN IF NOT EXISTS smart_signup_bootstrap_pending boolean NOT NULL DEFAULT false,
-  ADD COLUMN IF NOT EXISTS smart_signup_bootstrap_token uuid;
+  ADD COLUMN IF NOT EXISTS smart_signup_bootstrap_token uuid,
+  ADD COLUMN IF NOT EXISTS smart_signup_bootstrap_claimed_at timestamptz;
 
 -- Initial creation and the durable pending marker commit together. Hold a
 -- token across the JS bootstrap. The roster and academy writes span multiple
@@ -21,14 +22,16 @@ BEGIN
 
   IF p_action = 'claim' THEN
     UPDATE public.teams
-    SET smart_signup_bootstrap_token = p_token
+    SET smart_signup_bootstrap_token = p_token,
+        smart_signup_bootstrap_claimed_at = coalesce(smart_signup_bootstrap_claimed_at, clock_timestamp())
     WHERE id = p_team_id AND smart_signup_bootstrap_pending
       AND (smart_signup_bootstrap_token IS NULL OR smart_signup_bootstrap_token = p_token);
     IF FOUND THEN RETURN 'acquired'; END IF;
   ELSIF p_action IN ('complete', 'release') THEN
     UPDATE public.teams
     SET smart_signup_bootstrap_pending = (p_action = 'release'),
-        smart_signup_bootstrap_token = NULL
+        smart_signup_bootstrap_token = NULL,
+        smart_signup_bootstrap_claimed_at = NULL
     WHERE id = p_team_id AND smart_signup_bootstrap_pending
       AND smart_signup_bootstrap_token = p_token;
     IF FOUND THEN RETURN p_action; END IF;
@@ -45,6 +48,35 @@ $$;
 
 REVOKE ALL ON FUNCTION public.smart_signup_bootstrap(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.smart_signup_bootstrap(uuid, uuid, text) TO service_role;
+
+-- Validate the observed token under the same row lock as claim/release, then
+-- reserve one alert per team per rolling 24 hours across concurrent sweeps.
+CREATE OR REPLACE FUNCTION public.claim_smart_signup_bootstrap_alert(
+  p_team_id uuid, p_token uuid, p_cutoff timestamptz, p_now timestamptz
+)
+RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+BEGIN
+  PERFORM 1 FROM public.teams
+  WHERE id = p_team_id AND smart_signup_bootstrap_pending
+    AND smart_signup_bootstrap_token = p_token
+    AND smart_signup_bootstrap_claimed_at < p_cutoff
+  FOR NO KEY UPDATE;
+  IF NOT FOUND THEN RETURN 'inactive'; END IF;
+
+  INSERT INTO public.ops_alert_state (alert_key, signature, last_alerted_at, updated_at)
+  VALUES ('smart-signup-bootstrap:' || p_team_id, 'busy', p_now, p_now)
+  ON CONFLICT (alert_key) DO UPDATE
+    SET last_alerted_at = excluded.last_alerted_at, updated_at = excluded.updated_at
+  WHERE ops_alert_state.last_alerted_at IS NULL
+    OR ops_alert_state.last_alerted_at <= p_now - interval '24 hours';
+  RETURN CASE WHEN FOUND THEN 'alert' ELSE 'throttled' END;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.claim_smart_signup_bootstrap_alert(uuid, uuid, timestamptz, timestamptz)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_smart_signup_bootstrap_alert(uuid, uuid, timestamptz, timestamptz)
+  TO service_role;
 
 
 CREATE OR REPLACE FUNCTION cyclingzone_internal.insert_extra_pool_rider(
