@@ -138,6 +138,5 @@
     "columnsButton": "Kolommen",
     "columnsHeading": "Kolommen tonen",
     "legendSort": "Klik op een kolom om te sorteren"
-  },
-  "adminIntakeOverCap": "Adminweergave: er zijn meer dan {cap} niet-opgehaalde academiekandidaten, dus ze worden hier getoond. Spelers zien ze niet."
+  }
 }

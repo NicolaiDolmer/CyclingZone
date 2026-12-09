@@ -49,7 +49,7 @@ test.describe("Rytterdatabase Rating-kolonne er sorterbar (#4035)", () => {
     // grene i fetchRidersSortedByRating: "id=in.(...)" (side-udsnittet, andet
     // kald) får den filtrerede delmængde, alt andet (fetchAllRows' letvægts-
     // fetch, første kald) får hele sættet.
-    await page.route("**/rest/v1/riders*", route => {
+    await page.route("**/rest/v1/rider_database_riders*", route => {
       const request = route.request();
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
       const url = new URL(request.url());

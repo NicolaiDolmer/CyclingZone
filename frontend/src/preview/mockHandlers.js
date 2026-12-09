@@ -215,6 +215,7 @@ export function restRows(table, requestUrl = "") {
       }
       return [TEST_TEAM, RIVAL_TEAM];
     }
+    case "rider_database_riders":
     case "riders": {
       if (url.search.includes("pending_team_id=eq.")) return [];
       // #3667: en .eq("id", riderId)-forespørgsel (rytterprofilen) blev IKKE
@@ -261,7 +262,9 @@ export function restRows(table, requestUrl = "") {
     case "rider_derived_abilities": {
       const rows = RIDERS
         .filter((r) => r.rider_derived_abilities)
-        .map((r) => ({ rider_id: r.id, formula_version: 2, ...r.rider_derived_abilities }));
+        .map((r) => ({ rider_id: r.id, formula_version: 2, ...r.rider_derived_abilities,
+          ...(url.searchParams.get("select")?.includes("riders:rider_database_riders!inner(") ? { riders: r } : {}),
+        }));
       const idMatch = url.search.match(/rider_id=eq\.([^&]+)/);
       if (idMatch) {
         const id = decodeURIComponent(idMatch[1]);
