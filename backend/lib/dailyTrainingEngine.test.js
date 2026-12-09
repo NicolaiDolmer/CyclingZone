@@ -2340,7 +2340,7 @@ test("#5462 (flag on): en ny traeningsskade varer akse-skalerede LOEBSDAGE, og i
   const cond = state.rider_condition.find((c) => c.rider_id === id);
   assert.equal(cond.injury_end_game_day, 12 + days * 5, "slut-loebsdag = start + skaleret varighed");
   assert.equal(cond.injury_season_id, SEASON_ID, "aksen er saeson-relativ og kan ikke baere betydningen alene");
-  assert.equal(cond.injury_race_days_left, days * 5 + 1, "resten taelles INKLUSIV den indevaerende loebsdag");
+  assert.equal(cond.injury_race_days_left, days * 5, "#9339: resten taeller de kommende loebsdage, ikke den koerte (A2)");
   assert.equal(cond.injury_cause, "training_overload");
   assert.equal(
     cond.injured_until, INJURY_DATE_BY_GAME_DAY[12 + days * 5],

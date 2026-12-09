@@ -5,88 +5,9 @@ import { resolveTrainingDateReadiness } from "./trainingDateReadiness.js";
 import { settleWholeDayPress } from "./trainNowWholeDay.js";
 import { recoverInstantTrainingBeforeStage } from "./trainNowInstantRecovery7737.js";
 import { setupTrainingRaceSlotPg17 } from "./__fixtures__/trainingRaceSlot9248Schema.js";
+import { identifier, transport } from "./__fixtures__/trainingEngineTransport.js";
 
 const port = process.env.RACE_SLOT_PG_PORT;
-
-// Translate the query shapes used by the engine to PostgreSQL, including
-// the real named-argument RPC calls. No canned table rows or RPC results.
-function identifier(name) {
-  assert.match(name, /^[a-z_][a-z_0-9]*$/i);
-  return '"' + name + '"';
-}
-
-function projection(name) {
-  if (name === '*') return name;
-  return name.split(',').map(col => {
-    const [alias, expression] = col.trim().split(':');
-    if (!expression && !alias.includes('->')) return identifier(alias);
-    const [jsonColumn, op, jsonKey] = (expression ?? alias).split(/(->>?)/);
-    return identifier(jsonColumn) + op + "'" + identifier(jsonKey).slice(1,-1) + "' AS " + identifier(expression ? alias : jsonKey);
-  }).join(',');
-}
-
-function transport(connection) {
-  const sql = (text, values = []) => connection.query(text, values);
-  const apiResult = async callback => {
-    try { return { data: await callback(), error: null }; }
-    catch (error) {
-      if (!error.code) throw error;
-      return { data: null, error };
-    }
-  };
-  return {
-    rpc(name, args) {
-      return apiResult(async () => {
-        const params = Object.entries(args);
-        const asJson = key => ['p_report','p_abilities','p_conditions','p_history','p_race_history','p_scores','p_race_loads'].includes(key);
-        const argsSql = params.map(([key], i) => identifier(key) + ' => $' + (i + 1)).join(',');
-        const values = params.map(([key, val]) => asJson(key) ? JSON.stringify(val) : val);
-        const { rows } = await sql('SELECT public.' + identifier(name) + '(' + argsSql + ') AS value', values);
-        return rows[0].value;
-      });
-    },
-    from(table) {
-      const qualified = 'public.' + identifier(table);
-      let fields = '*', single = false, patch = null, offset = null, limit = null;
-      const where = [], order = [], values = [];
-      const value = input => { values.push(input); return '$' + values.length; };
-      const filter = (col, op, rhs) => where.push(identifier(col) + ' ' + op + ' ' + value(rhs));
-      const query = {
-        select(cols) { fields = cols; return query; },
-        update(next) { patch = next; return query; },
-        eq(col, rhs) { filter(col, '=', rhs); return query; },
-        neq(col, rhs) { filter(col, '<>', rhs); return query; },
-        gte(col, rhs) { filter(col, '>=', rhs); return query; },
-        lte(col, rhs) { filter(col, '<=', rhs); return query; },
-        lt(col, rhs) { filter(col, '<', rhs); return query; },
-        gt(col, rhs) { filter(col, '>', rhs); return query; },
-        in(col, rhs) { where.push(identifier(col) + ' = ANY(' + value(rhs) + ')'); return query; },
-        is(col, rhs) { assert.equal(rhs, null); where.push(identifier(col) + ' IS NULL'); return query; },
-        not(col, op, rhs) { assert.equal(op, 'is'); assert.equal(rhs, null); where.push(identifier(col) + ' IS NOT NULL'); return query; },
-        order(col, { ascending = true } = {}) { order.push(identifier(col) + (ascending ? ' ASC' : ' DESC')); return query; },
-        range(from, to) { offset = from; limit = to - from + 1; return query; },
-        limit(count) { limit = count; return query; },
-        maybeSingle() { single = true; return query; },
-        then(done, failed) {
-          return apiResult(async () => {
-            const predicate = where.length ? ' WHERE ' + where.join(' AND ') : '';
-            const orderBy = order.length ? ' ORDER BY ' + order.join(',') : '';
-            const pagination = (limit === null ? '' : ' LIMIT ' + value(limit)) + (offset === null ? '' : ' OFFSET ' + value(offset));
-            const returning = projection(fields);
-            const statement = patch ? 'UPDATE ' + qualified + ' SET ' + Object.entries(patch).map(([key, input]) => identifier(key) + '=' + value(input)).join(',')
-              + predicate + ' RETURNING ' + returning : 'SELECT ' + returning + ' FROM ' + qualified + predicate + orderBy + pagination;
-            const wrapped = patch ? 'WITH q AS (' + statement + ') SELECT row_to_json(q) AS value FROM q'
-              : 'SELECT row_to_json(q) AS value FROM (' + statement + ') q';
-            const { rows } = await sql(wrapped, values);
-            if (single) assert.ok(rows.length <= 1, 'maybeSingle must not discard extra rows');
-            return single ? rows[0]?.value ?? null : rows.map(row => row.value);
-          }).then(done, failed);
-        }
-      };
-      return query;
-    }
-  };
-}
 
 const id = n => '00000000-0000-0000-0000-' + String(n).padStart(12, '0');
 const rider = id(11), availableRider = id(12), team = {id:id(2)};

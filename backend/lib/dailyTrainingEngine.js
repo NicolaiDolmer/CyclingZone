@@ -74,7 +74,7 @@ import {
 // LOEBSDAGE naar loebsdagen er tick-enheden. Datamodellen og dens trade-off staar i
 // headeren paa injuryRaceDays.js.
 import {
-  injuryEndGameDay, injuryRaceDaysLeft, isInjuredOnRaceDay, resolveInjuryEndDates,
+  injuryEndGameDay, injuryRaceDaysAfterRun, isInjuredOnRaceDay, resolveInjuryEndDates,
   loadTeamDivisionId,
 } from "./injuryRaceDays.js";
 import { notifyTrainingInjuries } from "./raceAvailabilityNotifications.js"; // #7086
@@ -2550,7 +2550,10 @@ export function computeTrainingDayTick(input) {
           // naeste; feltet er aldrig en nedtaelling der kan drive.
           injury_race_days_left: newInjuryEndGameDay == null
             ? null
-            : injuryRaceDaysLeft({ endGameDay: newInjuryEndGameDay, currentGameDay: settleGameDay }),
+            // #9339: settleGameDay er koert; resten taeller fra den naeste loebsdag. For en
+            // train-now-rytter er settleGameDay datoens sidste loebsdag (I1, #7737), saa maerket
+            // viser tilstanden efter datoen, ogsaa hvis han trykker foer datoens etaper er koert.
+            : injuryRaceDaysAfterRun({ endGameDay: newInjuryEndGameDay, lastRunGameDay: settleGameDay }),
         }
         : {}),
     });
