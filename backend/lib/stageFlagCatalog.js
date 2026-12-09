@@ -113,6 +113,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "scout_per_staff_3854", area: "scouting", label: "Scouting — kapacitet pr. spejder" },
   // #9160: kø til talentspejdere (næste ledige spejder tager næste opgave). Seedet off; kun "on" tænder.
   { key: "scout_queue_9160", area: "scouting", label: "Scouting — kø til spejderne" },
+  // #9307: ændring af flaget kræver separat ejer-go; katalogposten ændrer ingen værdi.
+  { key: "smart_signup_placement_enabled", area: "onboarding", label: "Smart ligaplacering ved tilmelding" },
   { key: "season_signup_enabled", area: "season", label: "Tilmelding til næste sæson" },
   { key: "race_stage_timeline", area: "race-day", label: "Etape-tidslinje" },
   { key: "race_day_development_enabled", area: "race-day", label: "Udvikling på løbsdage" },

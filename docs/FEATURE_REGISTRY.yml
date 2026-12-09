@@ -1792,6 +1792,17 @@ features:
     note: Redirecter til /standings.
 
   # --- onboarding ----------------------------------------------------------
+  - id: smart-signup-placement
+    area: onboarding
+    title_en: Smart signup league placement
+    title_da: Smart ligaplacering ved tilmelding
+    state: building
+    ssot: docs/GAME_INVARIANTS.md
+    epic: 9307
+    verified: 2026-12-08
+    decision: ejer-beslutning
+    decide_by: 2026-12-27
+    note: Kontakt smart_signup_placement_enabled mangler i prod. Ejer-go efter verifikation og staging.
   - id: onboarding-first-session
     area: onboarding
     title_en: First session onboarding

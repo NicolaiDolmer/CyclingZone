@@ -137,7 +137,7 @@ async function runManualStart(dbOpts) {
 /** Manuel saesonafslutning: stopper ved spaerren, eller naar claim'et (foer alt irreversibelt). */
 async function runManualEnd(dbOpts) {
   const supabase = seasonDb({ status: "active", ...dbOpts });
-  const handler = routeHandler("/admin/seasons/:id/end", ["supabase", "Date", "assessSeasonEndBlockers", "assessFinalTrainingDateSettlement", "claimSeasonEndOrReject", "captureApiRouteError", "saleEscrowTransitionGuard", "SALE_ESCROW_FORCE_BLOCKED_ERROR"]);
+  const handler = routeHandler("/admin/seasons/:id/end", ["supabase", "Date", "assessSeasonEndBlockers", "assessFinalTrainingDateSettlement", "claimSeasonEndOrReject", "captureApiRouteError", "saleEscrowTransitionGuard", "SALE_ESCROW_FORCE_BLOCKED_ERROR", "assertSeasonOverflowCapacity"]);
   let claimed = false;
   let settlementNow = null;
   const out = captureRes();
@@ -146,7 +146,12 @@ async function runManualEnd(dbOpts) {
     async ({ now }) => { settlementNow = now; return { blocked: false }; },
     async () => { claimed = true; return false; },
     (e) => { throw e; },
-    saleEscrowTransitionGuard, SALE_ESCROW_FORCE_BLOCKED_ERROR);
+    saleEscrowTransitionGuard, SALE_ESCROW_FORCE_BLOCKED_ERROR,
+    async (client, seasonId, seasonNumber) => {
+      assert.equal(client, supabase);
+      assert.equal(seasonId, "s5");
+      assert.equal(seasonNumber, 5);
+    });
   return { ...out, claimed, settlementNow, reads: supabase.reads };
 }
 

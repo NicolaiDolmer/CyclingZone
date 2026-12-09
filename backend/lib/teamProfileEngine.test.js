@@ -1867,3 +1867,23 @@ test("#6130 et kastende mandat-hook vaelter ikke signup", async () => {
   });
   assert.equal(result.created, true);
 });
+
+test("#9307 a signup replay cannot bootstrap a second starter squad", async () => {
+  const supabase = createSupabaseDouble({
+    teams: [{ id: "placed-team", user_id: "user-9307", name: "Placed", manager_name: "Manager",
+      league_division_id: 8, division: 4, starter_squad_allocated_at: null }],
+  });
+  const calls = [];
+  const result = await upsert({
+    supabase,
+    userId: "user-9307",
+    name: "Placed",
+    managerName: "Manager",
+    smartSignupEnabled: async () => true,
+    signupNow: new Date("2026-12-08T12:00:00Z"),
+    allocateStarterSquad: async (_supabase, teamId) => calls.push(teamId),
+  });
+  assert.equal(result.created, false);
+  assert.equal(result.team.league_division_id, 8);
+  assert.deepEqual(calls, []);
+});

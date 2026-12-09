@@ -21,6 +21,8 @@ import {
   SPONSOR_INCOME_BASE,
 } from "./economyConstants.js";
 import { likeEscape } from "./likeEscape.js";
+import { createSmartSignupTeam, withSmartSignupBootstrap } from "./smartSignupPlacement.js";
+import { isSmartSignupPlacementEnabled } from "./smartSignupPlacementFlag.js";
 
 const DEFAULT_TEAM_VALUES = {
   balance: INITIAL_BALANCE,
@@ -97,6 +99,8 @@ async function insertTeamHandlingConflicts({
   normalizedManagerName,
   division,
   leagueDivisionId,
+  smartSignup = false,
+  signupNow,
 }) {
   let nameAttempt = 0;
 
@@ -105,23 +109,44 @@ async function insertTeamHandlingConflicts({
       ? normalizedName
       : `${normalizedName} ${nameAttempt + 1}`;
 
-    const { data: insertedTeam, error: insertError } = await supabase
-      .from("teams")
-      .insert({
-        user_id: userId,
-        name: candidateName,
-        manager_name: normalizedManagerName,
-        ...DEFAULT_TEAM_VALUES,
-        division,
-        // #1608 Task 9: pulje-referencen sættes ved team-create (bund-op-placering).
-        // null tilladt indtil puljerne findes (pre-migration / mock).
-        league_division_id: leagueDivisionId,
-      })
-      .select("*")
-      .single();
-
-    if (!insertError) {
-      return { team: insertedTeam, created: true };
+    let insertError;
+    if (smartSignup) {
+      try {
+        return await createSmartSignupTeam({
+          supabase, userId, name: candidateName, managerName: normalizedManagerName,
+          division, balance: DEFAULT_TEAM_VALUES.balance, sponsorIncome: DEFAULT_TEAM_VALUES.sponsor_income,
+          now: signupNow,
+        });
+      } catch (error) {
+        if (error?.code === "SMART_SIGNUP_SEASON_CLOSING") {
+          throw createHttpError(503, "Kunne ikke gemme holdprofil");
+        }
+        if (!isUniqueViolation(error)) {
+          console.error("[smart-signup] placement failed:", error?.message);
+          sentryCapture(error, { tags: { component: "smart-signup-placement" } });
+          throw createHttpError(500, error.message);
+        }
+        insertError = error;
+      }
+    } else {
+      const { data: insertedTeam, error } = await supabase
+        .from("teams")
+        .insert({
+          user_id: userId,
+          name: candidateName,
+          manager_name: normalizedManagerName,
+          ...DEFAULT_TEAM_VALUES,
+          division,
+          // #1608 Task 9: pulje-referencen sættes ved team-create (bund-op-placering).
+          // null tilladt indtil puljerne findes (pre-migration / mock).
+          league_division_id: leagueDivisionId,
+        })
+        .select("*")
+        .single();
+      if (!error) {
+        return { team: insertedTeam, created: true };
+      }
+      insertError = error;
     }
 
     if (!isUniqueViolation(insertError)) {
@@ -540,6 +565,7 @@ export async function upsertOwnTeamProfile({
   // #1560: DI så testen kan verificere at allokeringen kaldes (created===true) vs.
   // ikke (created===false) uden at skulle mocke hele riders/derive-kæden.
   allocateStarterSquad = allocateStarterSquadForTeam,
+  ensureSignupSponsor = ensureMidSeasonSponsor,
   // Forever-relaunch (spejler #1560): et NYT hold skal også have ét akademi-kuld.
   // DI så testen kan verificere koblingen + den globale flag-gate uden at mocke
   // hele riders/derive-kæden eller app_config.
@@ -559,6 +585,8 @@ export async function upsertOwnTeamProfile({
   assignYouthGroups = assignYouthGroupsForNewTeam,
   // #6130: DI saa testen kan verificere mandat-koblingen ved holddannelse.
   ensureFormationMandate = ensureMandateForTeamFormation,
+  smartSignupEnabled = isSmartSignupPlacementEnabled,
+  signupNow = new Date(),
 } = {}) {
   if (!supabase?.from) {
     throw createHttpError(500, "Supabase client is required");
@@ -579,16 +607,28 @@ export async function upsertOwnTeamProfile({
     throw createHttpError(400, "Managernavn skal være mindst 2 tegn");
   }
 
-  await ensureUniqueTeamName({
-    supabase,
-    normalizedName,
-    existingTeamId: existingTeam?.id ?? null,
-  });
+  const smartSignup = !existingTeam?.id && await smartSignupEnabled(supabase);
+  let retriedTeam = smartSignup ? await fetchTeamByUserId({ supabase, userId }) : null;
+  if (!retriedTeam) {
+    try {
+      await ensureUniqueTeamName({
+        supabase,
+        normalizedName,
+        existingTeamId: existingTeam?.id ?? null,
+      });
+    } catch (error) {
+      if (!smartSignup || error.statusCode !== 409) throw error;
+      retriedTeam = await fetchTeamByUserId({ supabase, userId });
+      if (!retriedTeam) throw error;
+    }
+  }
 
   let team;
   let created = false;
 
-  if (existingTeam?.id) {
+  if (retriedTeam) {
+    team = retriedTeam;
+  } else if (existingTeam?.id) {
     const { data: updatedTeam, error: updateError } = await supabase
       .from("teams")
       .update({
@@ -619,6 +659,8 @@ export async function upsertOwnTeamProfile({
       normalizedManagerName,
       division,
       leagueDivisionId,
+      smartSignup,
+      signupNow,
     });
 
     team = insertResult.team;
@@ -630,12 +672,7 @@ export async function upsertOwnTeamProfile({
   // #1560: et NYT hold skal have en spilbar start-trup (8 ryttere fra den svage
   // #1487-pulje) FØR signup-responsen — ellers er holdet en tom-trup-blindgyde
   // (kan ikke stille op til løb, onboarding-trin 2 kan aldrig fuldføres).
-  // Kun ved created===true: en idempotent created===false (et samtidigt bootstrap
-  // vandt) håndteres af det VINDENDE kald — og allocateStarterSquadForTeam har
-  // selv en idempotens-guard, så dobbelt-allokering er umulig uanset.
-  // En fejl her er alvorlig (= hele bug'en) → log tydeligt og bobl op, så holdet
-  // ikke stille efterlades tomt.
-  if (created) {
+  const finishNewTeam = async () => {
     try {
       await allocateStarterSquad(supabase, team.id);
     } catch (allocError) {
@@ -713,7 +750,7 @@ export async function upsertOwnTeamProfile({
     // ovenfor: et hold uden sponsor er fattigt, men spilbart, og kan repareres bagefter.
     // En blokeret signup kan ikke. Fejlen logges + sendes til Sentry, så den ikke er tavs.
     try {
-      await ensureMidSeasonSponsor({ supabase, team });
+      await ensureSignupSponsor({ supabase, team });
     } catch (sponsorError) {
       console.error(
         `[teamProfileEngine] #3730 forholdsmæssig sponsor FEJLEDE for nyt hold ${team.id} (ikke-fatal, signup fortsætter):`,
@@ -764,7 +801,7 @@ export async function upsertOwnTeamProfile({
     // er desuden idempotent (reconcileAiTeamsForPool top-up'er/trimmer mod target hver
     // gang), så en næste reconcile/relaunch retter en sprunget kørsel. Springes når
     // holdet ikke landede i en pulje (league_division_id=null, pre-migration / mock).
-    if (team.league_division_id != null) {
+    if (!smartSignup && !team.smart_signup_bootstrap_pending && team.league_division_id != null) {
       try {
         await reconcileAiTeams({ supabase, poolId: team.league_division_id });
       } catch (reconcileError) {
@@ -821,6 +858,18 @@ export async function upsertOwnTeamProfile({
         { tags: { component: "team-create-youth-groups" }, extra: { teamId: team.id } },
       );
     }
+  };
+
+  if (team.smart_signup_bootstrap_pending) {
+    const { state, ran } = await withSmartSignupBootstrap({
+      supabase, teamId: team.id, run: finishNewTeam, complete: true,
+    });
+    if (state === "busy") throw createHttpError(503, "Kunne ikke gemme holdprofil");
+    // Only the request that completed provisioning runs the route's creation hooks.
+    created = ran === true;
+    team = { ...team, smart_signup_bootstrap_pending: false };
+  } else if (created) {
+    await finishNewTeam();
   }
 
   return {

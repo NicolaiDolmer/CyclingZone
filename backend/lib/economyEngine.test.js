@@ -2903,6 +2903,32 @@ function buildPoolStandings({ division, poolId = FIRST_POOL_OF_TIER[division], c
   return rows;
 }
 
+test("#9307 ordinary division movement preserves the pre-refactor destinations", async () => {
+  const supabase = createDivisionEndSupabase();
+  const standings = [
+    ...buildPoolStandings({ division: 3, poolId: 6 }),
+    ...buildPoolStandings({ division: 3, poolId: 4 }),
+  ].reverse();
+  for (const row of standings) {
+    row.team.is_ai = row.rank_in_division === 2 || row.rank_in_division === 6;
+  }
+
+  await processDivisionEnd(standings, 3, "season-4", 4, {
+    supabase, now: new Date("2026-09-27T23:00:00Z"),
+  });
+
+  assert.deepEqual(supabase.updates, [
+    { id: "t3-p4-r1", payload: { division: 2, league_division_id: 2 } },
+    { id: "t3-p4-r5", payload: { division: 4, league_division_id: 8 } },
+    { id: "t3-p4-r7", payload: { division: 4, league_division_id: 9 } },
+    { id: "t3-p4-r8", payload: { division: 4, league_division_id: 8 } },
+    { id: "t3-p6-r1", payload: { division: 2, league_division_id: 3 } },
+    { id: "t3-p6-r5", payload: { division: 4, league_division_id: 12 } },
+    { id: "t3-p6-r7", payload: { division: 4, league_division_id: 13 } },
+    { id: "t3-p6-r8", payload: { division: 4, league_division_id: 12 } },
+  ]);
+});
+
 test("#1152 · op/nedrykning er aktiv fra sæson 1 (gate fjernet)", async () => {
   const supabase = createDivisionEndSupabase();
   await processDivisionEnd(buildPoolStandings({ division: 2 }), 2, "season-1", 1, { supabase, now: new Date("2026-06-23T23:00:00Z") });
@@ -7725,6 +7751,14 @@ function createMultiTeamSeasonEndSupabase({ teams, boards, standings, failNotifi
               return Promise.resolve({ data: row, error: null });
             },
           };
+        }
+        case "league_divisions": {
+          const query = {
+            select() { return query; },
+            eq() { return query; },
+            is() { return Promise.resolve({ data: [], error: null }); },
+          };
+          return query;
         }
         default:
           throw new Error(`Unexpected table in multi-team season-end test: ${table}`);
