@@ -131,6 +131,11 @@ function createSeasonEndSupabase({
       return Promise.resolve({ data: team.balance, error: null });
     },
     from(table) {
+      if (table === "app_config") {
+        return {
+          select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+        };
+      }
       if (table === "seasons") {
         return {
           select(columns) {
@@ -7691,6 +7696,8 @@ function createMultiTeamSeasonEndSupabase({ teams, boards, standings, failNotifi
     rpc() { return Promise.resolve({ data: 0, error: null }); },
     from(table) {
       switch (table) {
+        case "app_config":
+          return chain();
         case "seasons":
           return {
             select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: { number: 5 }, error: null }) }) }),
