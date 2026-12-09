@@ -1,4 +1,27 @@
 {
+  "contributions": {
+    "title": "Ranglijst voor bijdragen",
+    "manager": "Manager",
+    "period": "Periode",
+    "season": "Dit seizoen",
+    "all": "Alle seizoenen",
+    "rated": "Beoordeelde ideeën",
+    "shipped": "Uitgebrachte ideeën beoordeeld",
+    "strong": "Uitgebrachte ideeën gesteund",
+    "authored": "Eigen ideeën uitgebracht",
+    "loading": "Bijdragen laden…",
+    "empty": "Geen geverifieerde bijdragen in deze periode.",
+    "error": "De bijdragen konden niet worden geladen.",
+    "retry": "Opnieuw proberen",
+    "history": "Eerdere bijdragen worden alleen getoond als er controleerbaar bewijs is.",
+    "short": {
+      "rated": "Beoordeeld",
+      "shipped": "Geleverd",
+      "strong": "Gesteund"
+    },
+    "emptyTitle": "Beoordeel een idee op de roadmap",
+    "emptyAction": "Naar Stemmen"
+  },
   "meta": {
     "title": "Roadmap · Cycling Zone",
     "description": "Wat er in Cycling Zone wordt gebouwd, waarop spelers kunnen stemmen, wat er in beta zit en welke problemen worden opgelost."

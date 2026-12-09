@@ -84,7 +84,7 @@ export function TabList({ label, className = "", fit = false, accent = false, ov
 }
 
 // #7778: `id` (valgfri) lader et panel pege paa fanen med aria-labelledby.
-export function Tab({ value: tabValue, className = "", id = undefined, children }) {
+export function Tab({ value: tabValue, className = "", id = /** @type {string | undefined} */ (undefined), children }) {
   const ctx = useContext(TabsContext);
   const fit = useContext(TabListFitContext);
   const accent = useContext(TabListAccentContext);

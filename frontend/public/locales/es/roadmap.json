@@ -1,4 +1,27 @@
 {
+  "contributions": {
+    "title": "Clasificación de contribuciones",
+    "manager": "Mánager",
+    "period": "Período",
+    "season": "Esta temporada",
+    "all": "Histórico",
+    "rated": "Ideas valoradas",
+    "shipped": "Ideas publicadas valoradas",
+    "strong": "Ideas publicadas apoyadas",
+    "authored": "Ideas propias publicadas",
+    "loading": "Cargando contribuciones…",
+    "empty": "No hay contribuciones verificadas en este período.",
+    "error": "No se pudieron cargar las contribuciones.",
+    "retry": "Reintentar",
+    "history": "Las contribuciones anteriores solo aparecen cuando hay pruebas verificables.",
+    "short": {
+      "rated": "Valoradas",
+      "shipped": "Lanzadas",
+      "strong": "Apoyadas"
+    },
+    "emptyTitle": "Valora una idea del plan",
+    "emptyAction": "Ir a Votar"
+  },
   "meta": {
     "title": "Hoja de ruta · Cycling Zone",
     "description": "Qué se está construyendo en Cycling Zone, qué pueden votar los jugadores, qué está en beta y qué problemas se están corrigiendo."
