@@ -69,6 +69,8 @@ function Invoke-GhWithRetry {
 $script:realNode = Get-Command node -CommandType Application | Select-Object -First 1
 function node {
   if ($args[0] -like '*review-gate.mjs') { $global:LASTEXITCODE = 0; return (ConvertTo-Json -Compress @{ ok = $true; headSha = $sha; reason = 'review-gate groen' }) }
+  # #9289 punkt 11: ejer-go-kontrollen holdes ogsaa offline (ikke spillervendt fixture).
+  if ($args[0] -like '*owner-go-check.mjs') { $global:LASTEXITCODE = 0; return 'PR #7309: OK: ikke ejer-go' }
   & $script:realNode @args
 }
 $script:metadataHead = $sha

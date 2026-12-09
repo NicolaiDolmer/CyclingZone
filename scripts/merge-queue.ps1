@@ -16,6 +16,8 @@
 #   2. Tjekker at alle PAAKRAEVEDE checks er groenne (`gh pr checks --required`), at
 #      review-gate-checket er groent OG at gaten evalueret LIVE er groen paa det pinnede
 #      hoved (`review-gate.mjs merge-check`, #8944) - ogsaa lige foer selve merget.
+#      Spillervendte PR'er kraever desuden ejerens merge-markoer paa netop det hoved
+#      (`owner-go-check.mjs`, #9289 pkt. 11); mangler/ugyldig = SKIP uden ventetid.
 #      23/10 (ejer: "een PR ad gangen"): er de ikke groenne endnu, stilles PR'en
 #      bagerst een gang, saa klare PR'er merges foerst. Naar den er forrest igen,
 #      ventes op til -WaitPendingMinutes. Ved bevist stale-base-fejl i et
@@ -194,6 +196,7 @@ function Get-PrPlanEntry([int]$number) {
   $auditHead = $null
   $reviewDeadlineMs = 0
   $gateReason = $null
+  $ownerGoBlocked = $false
   # Bind required checks and the review gate to the same HEAD as the audit and metadata.
   $startHead = ((Invoke-GhWithRetry @('pr', 'view', "$number", '--repo', $Repo, '--json', 'headRefOid', '--jq', '.headRefOid') -TolerateFailure) -join '').Trim()
   $snapshot = Get-PrCheckSnapshot $number $startHead
@@ -240,6 +243,17 @@ function Get-PrPlanEntry([int]$number) {
         $liveOutput = @(& node (Join-Path $PSScriptRoot "review-gate.mjs") merge-check --pr "$number" --head $auditHead --repo $Repo 2>$null)
         $live = Get-LiveReviewGateVerdict -Output $liveOutput -ExitCode $LASTEXITCODE -HeadSha $auditHead
         if ($live.code -ne 0) { $gateCode = 1; $gateReason = $live.reason }
+      }
+      # #9289 punkt 11: en spillervendt PR merges kun med ejerens merge-markoer, der gaelder
+      # netop dette hoved (eller et tidligere hoved uden spillervendte aendringer siden).
+      # Exit != 0 (ogsaa fejl) = blokeret, fail-closed. Logikken: scripts/lib/owner-go-sha.mjs.
+      if (-not $CodeRabbitNight -and $gateCode -eq 0) {
+        $ownerOut = @(& node (Join-Path $PSScriptRoot 'owner-go-check.mjs') --pr "$number" --head $auditHead --repo $Repo 2>$null)
+        if ($LASTEXITCODE -ne 0) {
+          $gateCode = 1
+          $ownerGoBlocked = $true
+          $gateReason = "ejer-go: " + (($ownerOut | ForEach-Object { "$_" }) -join ' ').Trim()
+        }
       }
       $checksExit = $(if ($leagueCode -eq 1 -or $gateCode -eq 1) { 1 } elseif ($leagueCode -eq 8 -or $gateCode -eq 8) { 8 } else { 0 })
       if (-not $CodeRabbitNight -and @($allChecks | Where-Object { Test-TrustedReviewGateCheck $_ }).Count -eq 0) {
@@ -333,6 +347,7 @@ function Get-PrPlanEntry([int]$number) {
     headSha        = $headSha
     reviewDeadlineUtc = if ($reviewDeadlineMs -gt 0) { [datetimeoffset]::FromUnixTimeMilliseconds($reviewDeadlineMs).ToString('o') } else { $null }
     mergeState     = $mergeState
+    ownerGoBlocked = $ownerGoBlocked
     solo           = $solo
     needRailway    = $needRailway
   }
@@ -1121,7 +1136,8 @@ function Wait-PrGreen([int]$number, [int]$Minutes, [scriptblock]$Now = { Get-Dat
   $deadline = (& $Now).AddMinutes($Minutes)
   $last = Get-PrPlanEntry $number
   $updatedFrom = $null
-  while ($last.checksExit -ne 0 -and (& $Now) -lt $deadline) {
+  # #9289 pkt. 11: et manglende/ugyldigt ejer-go kommer kun med ejerens nye "merge" - vent ikke.
+  while ($last.checksExit -ne 0 -and -not $last.ownerGoBlocked -and (& $Now) -lt $deadline) {
     if (-not $NoUpdateBehind -and -not $script:branchUpdateAttempted -and $script:frontPr -eq $number -and
         -not $script:updated.ContainsKey("$number") -and $last.mergeState -eq 'BEHIND' -and
         $last.headSha -match '^[0-9a-f]{40}$' -and (Test-BranchUpdateSlotOpen -Now $Now) -and
@@ -1302,6 +1318,13 @@ for ($idx = 0; $idx -lt $plan.Count; $idx++) {
     Write-Host "STOP: PR #$n har hoved $($fresh.headSha) - ikke det godkendte $expectedHead. Intet merges." -ForegroundColor Red
     Exit-Queue 1
   }
+  # #9289 punkt 11: ejer-go mangler/er ugyldigt paa dette hoved. Der ventes ikke (det kommer
+  # kun med ejerens nye "merge"); PR'en springes over, resten af koeen fortsaetter.
+  if ($fresh.ownerGoBlocked) {
+    Write-Host "SKIP: PR #$n merges ikke: $($fresh.checksSummary). Vis ejeren foer/efter af netop dette hoved." -ForegroundColor Yellow
+    $script:skipped += $n
+    continue
+  }
   # #7628: konflikt KUN i TS-baseline-filerne loeses af modulet (exit 0); alt andet = uaendret adfaerd.
   # Loest = vent paa netop denne PR nu (ikke bagerst), saa naeste konflikt loeses mod den nye main.
   if ($fresh.mergeable -eq 'CONFLICTING' -and -not $script:updated.ContainsKey("$n")) {
@@ -1411,6 +1434,12 @@ for ($idx = 0; $idx -lt $plan.Count; $idx++) {
   # nyt commit imens, beskriver $fresh ikke laengere det hoved der merges (og
   # merget sker med --admin). Genlaes checks og hoved lige foer merget.
   $recheck = Get-PrPlanEntry $n
+  # #9289 pkt. 11: blev ejer-go ugyldigt under ventetiden (samme hoved), springes kun denne PR over.
+  if ($recheck.ownerGoBlocked -and $recheck.headSha -eq $fresh.headSha) {
+    Write-Host "SKIP: PR #$n merges ikke: $($recheck.checksSummary). Vis ejeren foer/efter af netop dette hoved." -ForegroundColor Yellow
+    $script:skipped += $n
+    continue
+  }
   if ($recheck.checksExit -ne 0 -or -not $recheck.headSha -or $recheck.headSha -ne $fresh.headSha) {
     Write-Host "STOP: PR #$n har aendret sig under ventetiden (hoved $($fresh.headSha) -> $($recheck.headSha), checks: $($recheck.checksSummary)). Koer koeen igen, naar det nye hoved er groent." -ForegroundColor Red
     Exit-Queue 1
