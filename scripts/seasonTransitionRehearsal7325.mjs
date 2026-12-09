@@ -154,6 +154,10 @@ export function nativeClient(sql, { afterCommit = () => {} } = {}) {
     let columns='*', operation='select', rows, conflict, single=false, exact=false, head=false;
     let filters=[], orders=[], limit, offset;
     const col = name => name.includes('.') ? name.split('.').map(identifier).join('.') : 't.'+identifier(name);
+    // PostgREST receives a JSON scalar for app_config.value, including strings such as a season ID.
+    const writeValue = (column, input) => table === 'app_config' && column === 'value' && input != null
+      ? value(JSON.stringify(input)) + '::jsonb'
+      : value(input);
     function projection() {
       let joins='';
       const embedded = [];
@@ -227,12 +231,12 @@ export function nativeClient(sql, { afterCommit = () => {} } = {}) {
               (orders.length?' ORDER BY '+orders.join(','):'')+
               (limit!=null?' LIMIT '+Number(limit):'')+(offset?' OFFSET '+Number(offset):'');
           } else if(operation==='update') {
-            statement='UPDATE '+identifier(table)+' t SET '+Object.entries(rows).map(([k,v])=>identifier(k)+' = '+value(v)).join(',')+where+' RETURNING *';
+            statement='UPDATE '+identifier(table)+' t SET '+Object.entries(rows).map(([k,v])=>identifier(k)+' = '+writeValue(k,v)).join(',')+where+' RETURNING *';
           } else {
             if(!rows.length)return {data:[],error:null,count:0};
             const keys=Object.keys(rows[0]);
             statement='INSERT INTO '+identifier(table)+' ('+keys.map(identifier).join(',')+') VALUES '+
-              rows.map(r=>'('+keys.map(k=>value(r[k])).join(',')+')').join(',')+
+              rows.map(r=>'('+keys.map(k=>writeValue(k,r[k])).join(',')+')').join(',')+
               (conflict?' ON CONFLICT ('+conflict.onConflict.split(',').map(identifier).join(',')+') '+
                 (conflict.ignoreDuplicates?'DO NOTHING':'DO UPDATE SET '+keys.map(k=>identifier(k)+' = EXCLUDED.'+identifier(k)).join(',')):'')+' RETURNING *';
           }

@@ -295,6 +295,10 @@ Tilsigtede afvigelser fra den gamle kæde på `origin/main` (`349ddb1d7`):
 | Rangliste | Rollover ligger før starttrinnene. | Den eksisterende rangberegning køres til sidst, i publiceringstransaktionen sammen med sæsonstatusserne. Sponsor og løn anvender slutstillingen og læser ikke den nye globale rangliste. |
 | Efter publicering | Spiller- og Discord-beskeder sendes fra skiftekaldet. | Spillerbeskeder har varige sæsonnøgler. Discord-hændelser lægges i den eksisterende outbox med en varig kvittering. |
 
+Den uafbrudte PG17-prøve i `scripts/seasonTransitionRank9302.pg.test.mjs` bruger to kopier af samme syntetiske S6→S7-fixture. Hovedgrenens kode er fastlåst til `a375c6a23` og kører med de fælles migrationer. S7-kæden bruger desuden #9302-migrationerne. Før løn og sponsor er S7 aktiv med et færdigt ranglistesnapshot på main. Med #9302 er S6 aktiv, og S7-snapshottet er tomt indtil publicering. Ved afslutning sammenligner testen ranglisterækker, slutstilling, puljer, bestyrelsens tællere, finansposteringer og saldi samt rytternes kontrakter, tilstand og progression. Den gamle admin-afslutning bruger sin kørselsdato som S6-slutdato, mens den fælles kæde udleder den fra S7-starten. I fixturen afsluttes S6 den 26/12, og S7 starter den 27/12 i begge forløb. Main lader hvileplanen blive i S6. #9302 fører den også med over i S7. Kalendrene er lagt ind før prøven, og akademi og opfyldning med nye AI-hold måles ikke her.
+
+En tredje kopi af samme fixture gennemløber S7-kæden med reelle processtop. Prøven afbryder blandt andet efter den første af to divisionsflytninger i `processSeasonEnd`. Det andet hold flyttes under genoptagelsen, hvorefter sluttilstanden sammenlignes med den uafbrudte S7-kæde.
+
 Tabellen beskriver kontrakt og rækkefølge. Sammenligningen af genoptagelse med en uafbrudt fixture handler om den fælles kæde fra S7.
 
 ## 2. Sæsonens rammer
