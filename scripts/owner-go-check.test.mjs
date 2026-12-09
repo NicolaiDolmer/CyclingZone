@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alreadyWarned, evaluateOwnerGo, hasBeforeAfterEvidence, isPlayerFacing, isUiOnly, ownerMarkers, reviewMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
+import { alreadyWarned, evaluateOwnerGo, hasBeforeAfterEvidence, isGatedNonPlayer, isPlayerFacing, isUiOnly, ownerMarkers, reviewMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
 import { checkPr, main, makePlayerFacingChanged, parseArgs } from './owner-go-check.mjs';
 import { hasOwnerMergeApproval, ownerGoApproved } from './merge-autotrain.mjs';
 
@@ -248,4 +248,35 @@ test('toget: spillervendt PR foelger checkPr (stale = nej, review-daekket CSS = 
   assert.equal(ownerGoApproved(reviewed, { ownerLogin: 'NicolaiDolmer', ownerGo: ok }), true);
   // Uden ownerGo (ingen filliste): kun markoer paa HEAD.
   assert.equal(ownerGoApproved(ui, { ownerLogin: 'NicolaiDolmer' }), false);
+});
+
+// Dirigent-review 9/12: blandet PR (UI + migration).
+test('FOER/EFTER blandet PR: go paa A, B aendrer kun migrationen til DROP TABLE = ugyldigt (koe og tog)', () => {
+  const files = [{ path: 'frontend/src/a.tsx' }, { path: 'database/migrations/20261209_x.sql' }];
+  const mixed = { headRefOid: B, files, comments: [comment(mk(A))] };
+  const owner = { category: 'ejer-go' };
+  const diffs = {
+    [A]: { 'frontend/src/a.tsx': '+ui', 'database/migrations/20261209_x.sql': '+alter table x add column y int;' },
+    [B]: { 'frontend/src/a.tsx': '+ui', 'database/migrations/20261209_x.sql': '+drop table x;' },
+  };
+  const v = checkPr({ pr: mixed, repo: 'NicolaiDolmer/r', classification: owner, gh: ghDiffs(diffs) });
+  assert.equal(v.valid, false);
+  assert.equal(v.code, 'stale');
+  assert.deepEqual(v.files, ['database/migrations/20261209_x.sql']);
+  assert.match(v.reason, /ejer-gatede filer/);
+  assert.equal(ownerGoApproved(mixed, { ownerLogin: 'NicolaiDolmer', ownerGo: v }), false);
+  // Review-undtagelsen hjaelper ikke: migration er aldrig "kun UI".
+  const reviewed = { ...mixed, comments: [...mixed.comments, review(B, `${A.slice(0, 8)}..${B.slice(0, 8)}`)] };
+  assert.equal(checkPr({ pr: reviewed, repo: 'NicolaiDolmer/r', classification: owner, gh: ghDiffs(diffs) }).valid, false);
+  // Nyt go paa B (uden foer/efter, da UI er uaendret) gaelder.
+  const fresh = { ...mixed, comments: [comment(mk(A)), comment(mk(B))] };
+  assert.equal(checkPr({ pr: fresh, repo: 'NicolaiDolmer/r', classification: owner, gh: ghDiffs(diffs) }).valid, true);
+  // Kun update-branch/tests: go baeres stadig med.
+  const same = { [A]: diffs[A], [B]: { ...diffs[A], 'scripts/x.test.mjs': '+t' } };
+  assert.equal(checkPr({ pr: mixed, repo: 'NicolaiDolmer/r', classification: owner, gh: ghDiffs(same) }).code, 'carried');
+});
+
+test('isGatedNonPlayer: migration, database og ops; ikke UI, tests eller docs', () => {
+  for (const p of ['database/migrations/x.sql', 'database/seed.json', '.github/workflows/auto-migrate.yml', 'backend/railway.json']) assert.ok(isGatedNonPlayer(p), p);
+  for (const p of ['frontend/src/a.tsx', 'scripts/x.test.mjs', 'docs/x.md', 'backend/routes/x.js']) assert.ok(!isGatedNonPlayer(p), p);
 });

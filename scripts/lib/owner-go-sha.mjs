@@ -21,11 +21,14 @@
 //     go'et, naar en uafhaengig review-markoer daekker praecis det delta:
 //       <!-- claude-review: clean|notes sha=<ny> --> + "<forrige>..<ny>" i samme kommentar.
 //     Tekst (locales, help.json, patch notes, index.html) og tal kraever altid nyt billede.
+//  5. Blandede PR'er (dirigent-review 9/12): aendres en ejer-gatet, ikke-spillervendt
+//     sti (migration, database/, release/deploy/ops) fra markoeren til HEAD, er go'et
+//     ugyldigt uden undtagelse; ejeren skal give nyt go paa netop det hoved.
 //  Filreglerne er klassifikatorens (merge-queue-classify.mjs), minus tests.
 //  Kan aendringerne ikke afgoeres (fx force-push der fjernede det gamle commit),
 //  er go'et ugyldigt (fail-closed).
 
-import { isFrontendUiFile, isPlayerNumberFile, isPlayerTextFile, isTestFile } from '../merge-queue-classify.mjs';
+import { isFrontendUiFile, isMigrationFile, isPlayerNumberFile, isPlayerTextFile, isReleaseOpsFile, isTestFile } from '../merge-queue-classify.mjs';
 
 export const OWNER_MERGE_MARKER_GLOBAL_RE = /<!--\s*merge-autotrain:\s*ejer-merge\s+sha=([0-9a-f]{7,40})\s*-->/gi;
 export const STALE_MARKER_PREFIX = 'owner-go-stale:';
@@ -35,6 +38,14 @@ export const isPlayerFacing = (p) => {
   const f = String(p ?? '');
   return Boolean(f) && !isTestFile(f) && (isFrontendUiFile(f) || isPlayerTextFile(f) || isPlayerNumberFile(f));
 };
+/** Ejer-gatet, men ikke spillervendt: migrationer, database/, release/deploy/ops (klassifikatoren). */
+export const isGatedNonPlayer = (p) => {
+  const f = String(p ?? '');
+  return Boolean(f) && !isTestFile(f) && !isPlayerFacing(f) && (isMigrationFile(f) || f.startsWith('database/') || isReleaseOpsFile(f));
+};
+/** Alt, hvis aendring efter et ejer-go skal vurderes: spillervendt eller ejer-gatet. */
+export const isOwnerGated = (p) => isPlayerFacing(p) || isGatedNonPlayer(p);
+
 /** UI uden spillertekst og spillertal: et review-daekket delta bevarer go'et (regel 4). */
 export const isUiOnly = (p) => isFrontendUiFile(String(p ?? ''));
 
@@ -122,6 +133,10 @@ export function evaluateOwnerGo({ headSha, markers, playerFacingChanged, reviews
   if (!sameSha(latest.sha, headSha)) {
     const files = playerFacingChanged(latest.sha, headSha);
     if (files === null) return out(false, 'unknown', `kan ikke se aendringerne fra ejer-go ${sha7(latest.sha)} til hoved ${sha7(headSha)} (fail-closed)`);
+    const gated = files.filter(isGatedNonPlayer);
+    if (gated.length) {
+      return out(false, 'stale', `ejer-go gaelder ${sha7(latest.sha)}, men hoved ${sha7(headSha)} har aendret ejer-gatede filer (migration/ops); ejeren skal give nyt go paa netop dette hoved`, { files });
+    }
     if (files.length && files.every(isUiOnly) && reviewCoversDelta(reviews, latest.sha, headSha)) {
       return out(true, 'carried-reviewed', `ejer-go ${sha7(latest.sha)} gaelder stadig: deltaet til ${sha7(headSha)} er kun UI uden spillertekst og er reviewet`, { files });
     }
@@ -133,7 +148,9 @@ export function evaluateOwnerGo({ headSha, markers, playerFacingChanged, reviews
   // Regel 3: et nyt go efter en spillervendt aendring skal bære det nye foer/efter.
   const prev = [...list].reverse().find((m) => !sameSha(m.sha, latest.sha));
   if (prev && !hasBeforeAfterEvidence(latest.body, prev.sha, latest.sha)) {
-    const files = playerFacingChanged(prev.sha, latest.sha);
+    const changed = playerFacingChanged(prev.sha, latest.sha);
+    // Foer/efter-bevis gaelder kun spillervendte filer; ejer-gatede (migration) daekkes af selve det nye go.
+    const files = changed === null ? null : changed.filter(isPlayerFacing);
     if (files === null) return out(false, 'unknown', `kan ikke se aendringerne mellem ejer-go ${sha7(prev.sha)} og ${sha7(latest.sha)} (fail-closed)`);
     if (files.length && !(files.every(isUiOnly) && reviewCoversDelta(reviews, prev.sha, latest.sha))) {
       return out(false, 'no-evidence', `nyt ejer-go ${sha7(latest.sha)} efter spillervendt aendring siden ${sha7(prev.sha)} mangler "Nyt foer/efter: <link>" (eller delta ${sha7(prev.sha)}..${sha7(latest.sha)}) i samme kommentar`, { files });
@@ -148,7 +165,7 @@ export function evaluateOwnerGo({ headSha, markers, playerFacingChanged, reviews
 export function staleCommentBody({ verdict, headSha }) {
   const files = (verdict.files ?? []).slice(0, 15).map((f) => `- \`${f}\``);
   return [
-    `**Ejer-go gælder ikke længere:** ejerens "merge" var på \`${sha7(verdict.markerSha)}\`, men hoved \`${sha7(headSha)}\` har ændret spillervendte filer:`,
+    `**Ejer-go gælder ikke længere:** ejerens "merge" var på \`${sha7(verdict.markerSha)}\`, men hoved \`${sha7(headSha)}\` har ændret spillervendte eller ejer-gatede filer:`,
     ...files,
     ...(verdict.files?.length > 15 ? [`- … og ${verdict.files.length - 15} til`] : []),
     '',

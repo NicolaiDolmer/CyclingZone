@@ -15,7 +15,7 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { CATEGORY, DEFAULT_REPO, classifyPr, fetchMigrationFacts, fetchPrFromGh } from './merge-queue-classify.mjs';
-import { alreadyWarned, evaluateOwnerGo, isPlayerFacing, ownerMarkers, reviewMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
+import { alreadyWarned, evaluateOwnerGo, isOwnerGated, isPlayerFacing, ownerMarkers, reviewMarkers, staleCommentBody } from './lib/owner-go-sha.mjs';
 
 export function parseArgs(argv) {
   const o = { repo: DEFAULT_REPO, json: false, notifyStale: false };
@@ -72,7 +72,7 @@ export function makePlayerFacingChanged({ repo, prFiles, base = 'main', gh = def
     if (!files || files.length >= 300) return null;
     const map = new Map();
     for (const f of files) {
-      if (!isPlayerFacing(f?.filename) && !isPlayerFacing(f?.previous_filename)) continue;
+      if (!isOwnerGated(f?.filename) && !isOwnerGated(f?.previous_filename)) continue;
       map.set(f.filename, { status: f.status, prev: f.previous_filename ?? null, patch: normPatch(f) });
     }
     return map;
