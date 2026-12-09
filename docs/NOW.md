@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (8/12):** Dirigent følger #9289 (ejerens svar + spor-rækkefølge). Codex: spor 1 (#9240/#9231, prøver på #9240), 4 (#9176), 5 (#9138 + 4 SECURITY DEFINER, frist ~11/12) i gang; derefter 2 → DB → 3, 6 → 8 → 7 → 9. Dirigent: claude:done, motor-drift, #7829, #7029 · #9230 §10.3 ejer 9/12 · NICOLAIPC fase 0 (#9263, ejer ser på den senere på ugen; påmind) · spillersvar #8086 9/12.
+> **🎯 Next action (9/12):** Ejeren: visuelt go på #9323 → #9342 → #9341 (træning, i den rækkefølge) + #9338 (tour + legacy-sletning) · wireframes v13 #9253 · tabel-standard A/B (#9330) · #9331 rebase på main (Codex) · #9304 kræver grøn PG17-shard 2 + patch note-go. Fuld liste: #9289.
 >
-> **🤖 Working agent:** Dirigent 8/12 (Claude Code, NDOLMERPC) fra ca. 10:45, SSOT #9289. DolmerPC på pause.
+> **🤖 Working agent:** Ingen aktiv session (dirigent-natten 8-9/12 afsluttet; tog 3 #9337 kører).
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **8/12** · #9282 #9286 #9288 #9298 (træning) · #9276 + #9294 spejder v2 og kø live for alle · #9280 design #9230 · TASTE P23 (bredde efter indhold, container queries) + P24 (sådan ændres TASTE) `7c818e3f` · **Ejer 8/12:** efterbetaling 4-5/12 ja (#9240: dry-run → Opus → "kør") · Railway GHCR-image ja (#7034, skift efter 11/12) · fire låste fundamenter (#9065) · #9248 ingen træning på løbsdato · regel 43 beviset må ikke godkende sig selv `4c26d4e4`.
+- **9/12 nat** · merget: #9305 #9336 #9296 #9335 #9316 #9310 #9318 (smart ligaplacering, migrationer post-verificeret i prod) · #9337 i tog.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
