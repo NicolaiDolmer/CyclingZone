@@ -301,6 +301,22 @@ En rytter med en færdig afregning på en dato kan ikke længere få en løbsbel
 
 En senere etape, der når sin datos afregningsfrist eller har en startende med færdig afregning, holdes (`condition_recovery_hold`, `stage_date_settled`). Intet køres automatisk efter datoen. Halv-afslutnings-vagten melder holdet i ops-kanalen (pinger ejeren). Claude frigiver løbet med `backend/scripts/releaseSettledDateHold.mjs` (dry-run først, `--apply` kun efter ejerens "kør"). Motoren kører den frigivne etape én gang, kun hvis ingen startende har en færdig afregning, og alle er afregnet som `needs_reconciliation`; ellers holdes løbet igen. En startende med færdig afregning blokerer frigivelsen (åbent ejer-valg). Fremgangsmåde: `backend/scripts/recoverRecordedRaceLoads.md`.
 
+### Ejerens præcisering 8/12 (#9248)
+
+En gyldig startliste reserverer etapens løbsdag. Med fem felter på datoen giver én etape fire træningsfelter og to etaper tre. En hel dato uden etape følger træningsplanen (#9204). Datoens ungdomsetape ligger i det første felt.
+
+Databasen håndhæver gensidig udelukkelse mellem træningskvitteringer og løb under samme lås for rytter, sæson og løbsdag. Afvisningen pr. kalenderdato er bevidst, når rytteren har en endelig tilstandsafregning. En udtagelse til en endnu uafviklet etape kan i det tilfælde ikke bogføre en ny løbsbelastning på datoen, selv om etapens eget felt er ledigt. Afregninger med status needs_reconciliation har den særskilte vej til ejer-godkendt afstemning.
+
+Når en afviklet etapes gemte startfelt findes, ændrer et holdskifte på startlisten ikke det historiske startfelt. Kommende etaper og afviklede etaper uden det bevis kontrolleres under løbsdagslåsen.
+
+Afbryder værnet en træningsskrivning, står holdets arbejde klar til genforsøg. Ejerens driftsalarm samles pr. dato og registrerer samme hold og felt én gang. Almindelig låseventetid giver genforsøg uden ejerping (#9031).
+
+Strimlen på I dag viser en gemt kvittering på dens egen løbsdag. For et åbent felt viser strimlen Skadet, når motorens skaderegel dækker det. Feltet kan ikke redigeres og tæller ikke som træning. Et allerede registreret løb står stadig på sin løbsdag. [Ejerens valg A (#9339)](https://github.com/NicolaiDolmer/CyclingZone/issues/9339#issuecomment-7525736363).
+
+**Ops-runbook (#9031).** Find `team_id`, `tick_date` og `game_day` i alarmens Sentry-bevis. Sammenhold træningskvitteringer, startfelt og løbsbelastning for det felt. Bevar de gemte kvitteringer. Bekræft, at det normale genforsøg på datoen lykkes efter rettet kildebevis. Eskalér en vedvarende konflikt til dirigenten og ejeren. En manuel frigivelse kræver ejerens godkendelse.
+
+For datoer registreret efter migrationen stopper et straks-tryk foran første uafgjorte etapefelt. En tidlig etapeafregning venter på de foregående kvitteringer. Aftenafregningen gennemløber felterne i rækkefølge. Belastningen bogføres på selve etapefeltet, så efterfølgende pas kan regnes med etapens belastning.
+
 ## Historisk delt løbsdag efter holdskifte (#5860, ejer-go 30/9)
 
 Eksisterende resultater og immutable belastningssnapshots bevares ved den ejer-godkendte genopretning. Et ekstra bevis på samme rytter/sæson/løbsdag kan referere den oprindelige, tidligere afviklede aktivitet via `training_race_loads.duplicate_of_race_id/duplicate_of_stage_number`. Kun det oprindelige bidrag tæller i datoens tilstand; alle bevisrækker indgår i den atomiske afregningskvittering og forbruges samlet. Der opstår ét udviklingstick pr. rytter/løbsdag og én tilstandsafregning pr. dato. Normale nye belastninger er fortsat unikke på rytter/sæson/løbsdag.

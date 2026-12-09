@@ -24,7 +24,7 @@
 // formzonens top), ikke nye balance-tal.
 
 import { loadInstantConditions } from "./trainNowInstantCondition7737.js";
-import { settleTrainingDateCondition } from "./trainingDateCondition.js";
+import { canonicalRaceLoads, settleTrainingDateCondition } from "./trainingDateCondition.js";
 import { CONDITION_CONFIG, RACE_DAY_ENGINE_RECOVERY_CONFIG, NEW_RIDER_START_CONDITION } from "./riderCondition.js";
 import { raceConditionLoads } from "./raceFatigue.js";
 import { resolveDayProgram, programSlotForRaceDay, weekDaysHaveSessions } from "./trainingPrograms.js";
@@ -72,7 +72,7 @@ export function forecastBand(fatigue) {
 // Returnerer { intensity, raceLoad } for ET af datoens fem felter.
 export function forecastSlotActivity({
   riderId, receipt = null, recordedLoad = null, plannedStageProfile = null,
-  injured = false, planIntensity, conditionModelV2 = false, overdue = false,
+  injured = false, rodeExitStage = false, planIntensity, conditionModelV2 = false, overdue = false,
 }) {
   if (receipt) {
     // Samme valg som motorens priorDateReports-linje.
@@ -81,6 +81,7 @@ export function forecastSlotActivity({
   }
   if (recordedLoad != null) return { intensity: "race", raceLoad: Number(recordedLoad) };
   if (overdue) return { intensity: "unknown_pending", raceLoad: 0 };
+  if (injured && !rodeExitStage) return { intensity: "rest", raceLoad: 0 };
   if (plannedStageProfile) {
     // #6984: under v2 samme belastningsfunktion som loebet fryser; laengde og saesonens
     // loebsdage kendes ikke her, saa tallet er et "ca."-estimat (som indsatsen i dag).
@@ -88,7 +89,6 @@ export function forecastSlotActivity({
       conditionModelV2 ? { distanceKm: null, seasonRaceDaysByRider: new Map() } : null);
     return { intensity: "race", raceLoad: Number(estimate?.load ?? 0) };
   }
-  if (injured) return { intensity: "rest", raceLoad: 0 };
   // #9204: et felt uden etape traener efter planen, ogsaa naar rytteren er bundet til et etapeloeb.
   return { intensity: planIntensity, raceLoad: 0 };
 }
@@ -131,6 +131,7 @@ export function buildTeamFatigueForecast({
   fatigueRules = null, stageYesterdayRiderIds = new Set(),
   fatigueNow = false, // #7801: reglen paa traetheden lige nu, samme tal som motoren (I5)
   ranSlots = false, // #7982: kun med training_settle_race_session on; slukket = feltet findes ikke
+  includeGameDayStrip = false,
   effortLevels = false, // #7947: samme kontakt som motoren
   // #8549: Week blocks som motoren (I5). Off = kildefeltet er feltet (dagens prognose).
   weekPriority = false, teamWeekRow = null, riderWeekRowByRider = new Map(), overdueByRider = new Map(),
@@ -214,6 +215,7 @@ export function buildTeamFatigueForecast({
         recordedLoad: recorded ? recorded.load : null,
         plannedStageProfile: plannedStage ? (plannedStage.profile_type ?? "rolling") : null,
         injured,
+        rodeExitStage: plannedStage?.rodeExitStage === true,
         planIntensity,
         conditionModelV2,
         overdue: overdue?.has(day),
@@ -264,7 +266,11 @@ export function buildTeamFatigueForecast({
           activity.recovery = true;
         }
       }
-      return { ...activity, selectedRace: !!plannedStage };
+      return {
+        ...activity,
+        selectedRace: !!plannedStage,
+        injured: activity.intensity === "rest" && (receipt ? receipt.report?.injured === true : injured),
+      };
     });
     const fatigue = forecastRiderFatigue({ riderId: rider.id, dateStr: tickDate, opening, slots, recoveryAbility, recoveryConfig, conditionModelV2, medicalBonus, raceDateTrainingDay });
     if (fatigue == null && !placement && !rotation && !dateOverride) continue;
@@ -275,6 +281,10 @@ export function buildTeamFatigueForecast({
       slot.intensity === "race" || (placement?.fieldSource[index] === null && !slot.weekRest) ? [index] : []
     ));
     out[rider.id] = { fatigue, band: forecastBand(fatigue), raceSlots };
+    if (includeGameDayStrip) {
+      const injuredSlots = slots.flatMap((slot, index) => slot.injured ? [index] : []);
+      if (injuredSlots.length) out[rider.id].injuredSlots = injuredSlots;
+    }
     if (dateOverride) {
       // #8592 + #8819 fund 1: valget og det, der skete med det i dag (I dag viser linjen).
       const summary = summarizeOverrideOutcomes(overrideOutcomes);
@@ -322,9 +332,26 @@ export function forecastBindingsFromEntryDays({ entryDays = [], schedule = [], p
     const stage = schedule.find((row) => row.race_id === entry.race_id && Number(row.game_day) === Number(entry.game_day));
     if (!stage) continue;
     const profile = profiles.find((row) => row.race_id === stage.race_id && Number(row.stage_number) === Number(stage.stage_number));
-    plannedStages.push({ rider_id: entry.rider_id, game_day: Number(entry.game_day), profile_type: profile?.profile_type ?? null });
+    plannedStages.push({
+      rider_id: entry.rider_id, game_day: Number(entry.game_day), profile_type: profile?.profile_type ?? null,
+      race_id: stage.race_id, stage_number: stage.stage_number,
+      ...(exits.get(`${entry.rider_id}:${entry.race_id}`) === Number(entry.game_day) ? { rodeExitStage: true } : {}),
+    });
   }
   return { plannedStages };
+}
+
+export function forecastRaceStages({ dateGameDays, plannedStages = [], recordedLoads = [] }) {
+  const raceStages = {};
+  const slotByDay = new Map(dateGameDays.map((day, slot) => [day, slot]));
+  // The actual race wins if newer evidence supersedes the planned selection.
+  for (const stage of [...plannedStages, ...canonicalRaceLoads(recordedLoads)]) {
+    const slot = slotByDay.get(Number(stage.game_day));
+    const stageNumber = Number(stage.stage_number);
+    if (slot == null || !stage.race_id || !Number.isInteger(stageNumber) || stageNumber < 1) continue;
+    (raceStages[stage.rider_id] ??= {})[slot] = { raceId: stage.race_id, stageNumber };
+  }
+  return raceStages;
 }
 
 async function rows(query, label) {
@@ -398,7 +425,9 @@ const unwrap = (outcome) => {
 // faktiske traethed, ikke en prognose.
 // #8592: `dateOverrideByRider` (datoens valg) hentes af ruten bag kontakten; motoren bruger det kun
 // med programceller, saa prognosen goer det samme (I5). Uden = praecis som foer, intet ekstra opslag.
-export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = new Date(), dateOverrideByRider = null }) {
+export async function loadTeamFatigueForecast({
+  supabase, team, seasonId, now = new Date(), dateOverrideByRider = null, includeGameDayStrip = false,
+}) {
   const tickDate = copenhagenDateString(now);
   const previousDate = previousDateString(tickDate);
   const base = { tickDate, riders: {} };
@@ -417,10 +446,11 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
   const close = unwrap(await closeP);
   const dateGameDays = [...new Set((close.gameDays ?? []).map(Number).filter(Number.isFinite))].sort((a, b) => a - b);
   if (dateGameDays.length !== FORECAST_SLOTS) return { ...base, available: false, reason: "no_full_date" };
+  const dateBase = includeGameDayStrip ? { ...base, gameDays: dateGameDays } : base;
 
   const riders = unwrap(await ridersP);
   const riderIds = riders.map((rider) => rider.id);
-  if (!riderIds.length) return { ...base, available: true, riders: {} };
+  if (!riderIds.length) return { ...dateBase, available: true, riders: {} };
 
   // Modellens svar er kommet med i foerste runde. Lægeopslag og kontakter, der kun bruges under
   // modellen, sendes nu sammen med resten; er modellen slukket (eller kan ikke laeses), sendes de ikke.
@@ -473,11 +503,13 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
   const settled = !hasUnsettledInstant && (work?.status === "complete" || riderIds.every((id) => dateGameDays.every((day) => dateReceipts.some((row) => row.rider_id === id && row.game_day === day))));
   if (settled && !weekPriority && !rotationByRider.size) {
     const actual = {};
+    const raceStages = includeGameDayStrip ? forecastRaceStages({ dateGameDays, recordedLoads: loads }) : {};
     for (const id of riderIds) {
       const fatigue = Number(conditionByRider.get(id)?.fatigue);
       if (Number.isFinite(fatigue)) actual[id] = { fatigue, band: forecastBand(fatigue) };
+      if (raceStages[id]) (actual[id] ??= { fatigue: null, band: null }).raceStages = raceStages[id];
     }
-    return { ...base, available: true, settled: true, riders: actual };
+    return { ...dateBase, available: true, settled: true, riders: actual };
   }
 
   // #7982: kontakten laeses kun, naar en kvittering findes paa en aaben dato (ellers er intet
@@ -511,10 +543,21 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
   const gameDays = new Set(dateGameDays);
   const divisionSchedule = (close.stages ?? []).filter((stage) =>
     scheduledIds.has(stage.race_id) && gameDays.has(Number(stage.game_day)));
+  async function loadOtherSchedule() {
+    if (!outsideDivision.length) return [];
+    const columns = "race_id, stage_number, game_day, scheduled_at";
+    // schema-columns-ok: races.cancelled_at is supplied by 2026-12-05-9205-race-cancelled-no-field.sql.
+    const select = includeGameDayStrip ? columns + ", races!inner(cancelled_at)" : columns;
+    // pagination-safe: the rider roster’s bound races on five game days.
+    let query = supabase.from("race_stage_schedule").select(select)
+      .in("race_id", outsideDivision).in("game_day", dateGameDays);
+    if (includeGameDayStrip) query = query.is("races.cancelled_at", null);
+    return rows(query, "forecast stage schedule");
+  }
   const [otherSchedule, profiles, exits] = scheduledRaceIds.length
     ? await Promise.all([
       // pagination-safe: a few bound races x five game days.
-      outsideDivision.length ? rows(supabase.from("race_stage_schedule").select("race_id, stage_number, game_day, scheduled_at").in("race_id", outsideDivision).in("game_day", dateGameDays), "forecast stage schedule") : [],
+      loadOtherSchedule(),
       // pagination-safe: a few bound races, at most 21 stages each.
       raceIds.length ? rows(supabase.from("race_stage_profiles").select("race_id, stage_number, profile_type").in("race_id", raceIds), "forecast stage profiles") : [],
       // #5949: same exit lookup as the engine's binding (I5: no copy of the rule).
@@ -524,7 +567,8 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
       }),
     ])
     : [[], [], new Map()];
-  const schedule = [...divisionSchedule, ...otherSchedule];
+  const cancelled = new Set(includeGameDayStrip ? close.cancelledRaceIds ?? [] : []);
+  const schedule = [...divisionSchedule.filter((stage) => !cancelled.has(stage.race_id)), ...otherSchedule];
   const { plannedStages } = forecastBindingsFromEntryDays({ entryDays, schedule, profiles, exits });
   const keptEntries = new Set(entryDays);
   const nonStartersByRider = new Map();
@@ -569,6 +613,7 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
     raceDayEngineOn,
     catalogV3,
     ranSlots: settleRaceSession,
+    includeGameDayStrip,
     effortLevels,
     weekPriority,
     overdueByRider,
@@ -593,8 +638,14 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
       forecast[id] = { ...fields, fatigue, band: forecastBand(fatigue) };
     }
   }
+  if (includeGameDayStrip) {
+    const raceStages = forecastRaceStages({ dateGameDays, plannedStages, recordedLoads: loads });
+    for (const [id, stages] of Object.entries(raceStages)) {
+      (forecast[id] ??= { fatigue: null, band: null }).raceStages = stages;
+    }
+  }
   return {
-    ...base, available: true, settled, riders: forecast,
+    ...dateBase, available: true, settled, riders: forecast,
     // #7982: skaermen ved, at loebets session afregnes efter etapen, og om traetheden lige nu viser loebet.
     ...(!settled && settleRaceSession ? { raceSessionSettle: { fatigueNow } } : {}),
   };

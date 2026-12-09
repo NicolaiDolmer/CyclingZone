@@ -1,6 +1,6 @@
 {
- "note": "Frosset facit for #7982 trin 2-5 (samme resultat som foer), udgave til trin 4a. Fingeraftryk, ingen motortal. Genereres kun af dommeren.",
- "frozen_from_sha": "5e079f1f22b7758c826bc849019d0013f837113c",
+ "note": "Frosset facit for #7982 trin 2-5 (samme resultat som foer), udgave til trin 4a. Fingeraftryk, ingen motortal. Genereres kun af dommeren. Regenereret #9339 (9/12): kun rider_condition.injury_race_days_left er aendret (taeller ikke den koerte dag). Bevis: med den gamle formel giver koden praecis de gamle hashes (92/92 groenne); alt andet er bit-identisk.",
+ "frozen_from_sha": "76be9a600d2ed5a1b1b647009ca9b18706dfa752",
  "scenarios": {
   "lille_hold_uden_loeb": {
    "steps": [
@@ -4540,7 +4540,7 @@
        },
        "~1005#0": {
         "position": 5,
-        "hash": "5970f097878d05772138"
+        "hash": "fbea28af020f0f9ed860"
        },
        "~1006#0": {
         "position": 6,
@@ -5194,7 +5194,7 @@
       "rider_id=~1002": "9f06aa07792ca8493489",
       "rider_id=~1003": "2feb4b2424185b309aaa",
       "rider_id=~1004": "c29b751de6afa0167478",
-      "rider_id=~1005": "5970f097878d05772138",
+      "rider_id=~1005": "fbea28af020f0f9ed860",
       "rider_id=~1006": "800d9b6dadea72233e0b",
       "rider_id=~1007": "f9385216388f965da32b",
       "rider_id=~1008": "8cf07b68e953380ea671",
@@ -5583,7 +5583,7 @@
       "rider_id=~1001,team_id=~0001,tick_date=2026-11-09": "349dc058c051b75a0b5a",
       "rider_id=~1002,team_id=~0001,tick_date=2026-11-09": "cad1b90a180f297517d7",
       "rider_id=~1004,team_id=~0001,tick_date=2026-11-09": "9cf7a10c157471a4de6a",
-      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "cf2b56fabb95a0d3e1cf",
+      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "a8396301fc985661ecb8",
       "rider_id=~1006,team_id=~0001,tick_date=2026-11-09": "91fd1b884df73c632442",
       "rider_id=~1008,team_id=~0001,tick_date=2026-11-09": "370059785f966b50297e",
       "rider_id=~1009,team_id=~0001,tick_date=2026-11-09": "685b504c12bc946335e0",
@@ -8910,7 +8910,7 @@
        },
        "~1005#0": {
         "position": 4,
-        "hash": "5970f097878d05772138"
+        "hash": "fbea28af020f0f9ed860"
        },
        "~1006#0": {
         "position": 5,
@@ -9492,7 +9492,7 @@
       "rider_id=~1002": "9f06aa07792ca8493489",
       "rider_id=~1003": "1a6eb697add8b402df57",
       "rider_id=~1004": "c29b751de6afa0167478",
-      "rider_id=~1005": "5970f097878d05772138",
+      "rider_id=~1005": "fbea28af020f0f9ed860",
       "rider_id=~1006": "800d9b6dadea72233e0b",
       "rider_id=~1007": "39e422ac3473760dc262",
       "rider_id=~1008": "8cf07b68e953380ea671",
@@ -9861,7 +9861,7 @@
       "rider_id=~1001,team_id=~0001,tick_date=2026-11-09": "349dc058c051b75a0b5a",
       "rider_id=~1002,team_id=~0001,tick_date=2026-11-09": "cad1b90a180f297517d7",
       "rider_id=~1004,team_id=~0001,tick_date=2026-11-09": "9cf7a10c157471a4de6a",
-      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "cf2b56fabb95a0d3e1cf",
+      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "a8396301fc985661ecb8",
       "rider_id=~1006,team_id=~0001,tick_date=2026-11-09": "91fd1b884df73c632442",
       "rider_id=~1008,team_id=~0001,tick_date=2026-11-09": "370059785f966b50297e",
       "rider_id=~1009,team_id=~0001,tick_date=2026-11-09": "685b504c12bc946335e0",
@@ -13537,7 +13537,7 @@
        },
        "~1005#0": {
         "position": 5,
-        "hash": "2ae740647fcf6c58c1d2"
+        "hash": "bde65951552e0151cd6c"
        },
        "~1006#0": {
         "position": 6,
@@ -13609,7 +13609,7 @@
        },
        "~1023#0": {
         "position": 23,
-        "hash": "40e53ff3eb1c54c0303e"
+        "hash": "bb354edc86c5e08e0187"
        },
        "~1024#0": {
         "position": 24,
@@ -14247,7 +14247,7 @@
       "rider_id=~1002": "9a69b52a5de6300bbe36",
       "rider_id=~1003": "899751bc05b43d764784",
       "rider_id=~1004": "5d8a0f3c876aaae6ba7d",
-      "rider_id=~1005": "2ae740647fcf6c58c1d2",
+      "rider_id=~1005": "bde65951552e0151cd6c",
       "rider_id=~1006": "cbe107e5a41885aa63b4",
       "rider_id=~1007": "68626e5c9bcb474cf4f2",
       "rider_id=~1008": "bb153b0abe8b9518a0b9",
@@ -14265,7 +14265,7 @@
       "rider_id=~1020": "6ac584028ac3d76012d1",
       "rider_id=~1021": "00ac572760c2d168ef83",
       "rider_id=~1022": "daa5ac7fd3fc7da6020a",
-      "rider_id=~1023": "40e53ff3eb1c54c0303e",
+      "rider_id=~1023": "bb354edc86c5e08e0187",
       "rider_id=~1024": "96d3af91ef75319e45f9",
       "rider_id=~1025": "8175906fa708b978669c",
       "rider_id=~1026": "7222a6e6e1fbae8ad88c",
@@ -14643,7 +14643,7 @@
       "rider_id=~1002,team_id=~0001,tick_date=2026-11-09": "64d99d1432c9976a0b0b",
       "rider_id=~1003,team_id=~0001,tick_date=2026-11-09": "ad2b211172dfcc2d1c14",
       "rider_id=~1004,team_id=~0001,tick_date=2026-11-09": "35cbda6138e423e8efaf",
-      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "dc86b40d9b077d0a0995",
+      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "44e492284cf10db029de",
       "rider_id=~1006,team_id=~0001,tick_date=2026-11-09": "e10528bbe4420856dd5a",
       "rider_id=~1007,team_id=~0001,tick_date=2026-11-09": "6b504e2c884097a4ed6c",
       "rider_id=~1008,team_id=~0001,tick_date=2026-11-09": "c5ebb63154b178f128fe",
@@ -14661,7 +14661,7 @@
       "rider_id=~1020,team_id=~0001,tick_date=2026-11-09": "bff58ae67ce3658b303c",
       "rider_id=~1021,team_id=~0001,tick_date=2026-11-09": "2ac867beb373e814ad06",
       "rider_id=~1022,team_id=~0001,tick_date=2026-11-09": "cb61052b14962604db6d",
-      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "f1d4f2e5cee8823e13ba",
+      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "f4f9458b6edcb8a63383",
       "rider_id=~1024,team_id=~0001,tick_date=2026-11-09": "b5fcc34d8e99df5510d2",
       "rider_id=~1025,team_id=~0001,tick_date=2026-11-09": "72424bc21c1c0e1542e2",
       "rider_id=~1026,team_id=~0001,tick_date=2026-11-09": "bf6a1830f5855f5b66a9",
@@ -21536,7 +21536,7 @@
        },
        "~1005#0": {
         "position": 5,
-        "hash": "5970f097878d05772138"
+        "hash": "fbea28af020f0f9ed860"
        },
        "~1006#0": {
         "position": 6,
@@ -22340,7 +22340,7 @@
        },
        "~1023#0": {
         "position": 4,
-        "hash": "73fca41c0ccc3884595d"
+        "hash": "e653576b13890fa52be5"
        },
        "~1031#0": {
         "position": 5,
@@ -23082,7 +23082,7 @@
       "rider_id=~1002": "9f06aa07792ca8493489",
       "rider_id=~1003": "249b0c38f23b061eb8bd",
       "rider_id=~1004": "c29b751de6afa0167478",
-      "rider_id=~1005": "5970f097878d05772138",
+      "rider_id=~1005": "fbea28af020f0f9ed860",
       "rider_id=~1006": "800d9b6dadea72233e0b",
       "rider_id=~1007": "ae0caceeb7ffd71be89d",
       "rider_id=~1008": "8cf07b68e953380ea671",
@@ -23100,7 +23100,7 @@
       "rider_id=~1020": "9fe4cc9b1a4f18c2392e",
       "rider_id=~1021": "d170101fe68073badb78",
       "rider_id=~1022": "13439e56be210492fe27",
-      "rider_id=~1023": "73fca41c0ccc3884595d",
+      "rider_id=~1023": "e653576b13890fa52be5",
       "rider_id=~1024": "f3f3b3cc5b2e40ce2ce0",
       "rider_id=~1025": "fd69bc2021c1100ce935",
       "rider_id=~1026": "4f4455f09ec03d97b3b6",
@@ -23477,7 +23477,7 @@
       "rider_id=~1001,team_id=~0001,tick_date=2026-11-09": "349dc058c051b75a0b5a",
       "rider_id=~1002,team_id=~0001,tick_date=2026-11-09": "cad1b90a180f297517d7",
       "rider_id=~1004,team_id=~0001,tick_date=2026-11-09": "9cf7a10c157471a4de6a",
-      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "cf2b56fabb95a0d3e1cf",
+      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "a8396301fc985661ecb8",
       "rider_id=~1006,team_id=~0001,tick_date=2026-11-09": "91fd1b884df73c632442",
       "rider_id=~1008,team_id=~0001,tick_date=2026-11-09": "370059785f966b50297e",
       "rider_id=~1009,team_id=~0001,tick_date=2026-11-09": "685b504c12bc946335e0",
@@ -23517,7 +23517,7 @@
       "rider_id=~1007,team_id=~0001,tick_date=2026-11-09": "bee66d04de09e2aeff10",
       "rider_id=~1011,team_id=~0001,tick_date=2026-11-09": "1e50b2098a10623bf741",
       "rider_id=~1019,team_id=~0001,tick_date=2026-11-09": "bf3d6d87ae63fb1f62ed",
-      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "6db93d4c77a7723da51f",
+      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "b3ce34c64af85d836e31",
       "rider_id=~1031,team_id=~0001,tick_date=2026-11-09": "48ab9483623d0c08d2dc",
       "rider_id=~1040,team_id=~0001,tick_date=2026-11-09": "bae6adf4672d35c4352a"
      }
@@ -27066,7 +27066,7 @@
        },
        "~1005#0": {
         "position": 4,
-        "hash": "5970f097878d05772138"
+        "hash": "fbea28af020f0f9ed860"
        },
        "~1006#0": {
         "position": 5,
@@ -28446,7 +28446,7 @@
        },
        "~1023#0": {
         "position": 4,
-        "hash": "73fca41c0ccc3884595d"
+        "hash": "e653576b13890fa52be5"
        },
        "~1031#0": {
         "position": 5,
@@ -28708,7 +28708,7 @@
       "rider_id=~1002": "9f06aa07792ca8493489",
       "rider_id=~1003": "249b0c38f23b061eb8bd",
       "rider_id=~1004": "c29b751de6afa0167478",
-      "rider_id=~1005": "5970f097878d05772138",
+      "rider_id=~1005": "fbea28af020f0f9ed860",
       "rider_id=~1006": "800d9b6dadea72233e0b",
       "rider_id=~1007": "ae0caceeb7ffd71be89d",
       "rider_id=~1008": "8cf07b68e953380ea671",
@@ -28726,7 +28726,7 @@
       "rider_id=~1020": "9fe4cc9b1a4f18c2392e",
       "rider_id=~1021": "d170101fe68073badb78",
       "rider_id=~1022": "13439e56be210492fe27",
-      "rider_id=~1023": "73fca41c0ccc3884595d",
+      "rider_id=~1023": "e653576b13890fa52be5",
       "rider_id=~1024": "f3f3b3cc5b2e40ce2ce0",
       "rider_id=~1025": "fd69bc2021c1100ce935",
       "rider_id=~1026": "4f4455f09ec03d97b3b6",
@@ -29103,7 +29103,7 @@
       "rider_id=~1001,team_id=~0001,tick_date=2026-11-09": "349dc058c051b75a0b5a",
       "rider_id=~1002,team_id=~0001,tick_date=2026-11-09": "cad1b90a180f297517d7",
       "rider_id=~1004,team_id=~0001,tick_date=2026-11-09": "9cf7a10c157471a4de6a",
-      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "cf2b56fabb95a0d3e1cf",
+      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "a8396301fc985661ecb8",
       "rider_id=~1006,team_id=~0001,tick_date=2026-11-09": "91fd1b884df73c632442",
       "rider_id=~1008,team_id=~0001,tick_date=2026-11-09": "370059785f966b50297e",
       "rider_id=~1009,team_id=~0001,tick_date=2026-11-09": "685b504c12bc946335e0",
@@ -29143,7 +29143,7 @@
       "rider_id=~1007,team_id=~0001,tick_date=2026-11-09": "bee66d04de09e2aeff10",
       "rider_id=~1011,team_id=~0001,tick_date=2026-11-09": "1e50b2098a10623bf741",
       "rider_id=~1019,team_id=~0001,tick_date=2026-11-09": "bf3d6d87ae63fb1f62ed",
-      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "6db93d4c77a7723da51f",
+      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "b3ce34c64af85d836e31",
       "rider_id=~1031,team_id=~0001,tick_date=2026-11-09": "48ab9483623d0c08d2dc",
       "rider_id=~1040,team_id=~0001,tick_date=2026-11-09": "bae6adf4672d35c4352a"
      }
@@ -32774,7 +32774,7 @@
        },
        "~1005#0": {
         "position": 5,
-        "hash": "25df247c1f534eb0d1b5"
+        "hash": "b1175bd0dca1fccc64f2"
        },
        "~1006#0": {
         "position": 6,
@@ -32846,7 +32846,7 @@
        },
        "~1023#0": {
         "position": 23,
-        "hash": "73fca41c0ccc3884595d"
+        "hash": "e653576b13890fa52be5"
        },
        "~1024#0": {
         "position": 24,
@@ -33841,7 +33841,7 @@
       "rider_id=~1002": "8b15ace23c9a0c2f1110",
       "rider_id=~1003": "249b0c38f23b061eb8bd",
       "rider_id=~1004": "53fec69c453e7bc9341d",
-      "rider_id=~1005": "25df247c1f534eb0d1b5",
+      "rider_id=~1005": "b1175bd0dca1fccc64f2",
       "rider_id=~1006": "abcd3b9b1de760a395b8",
       "rider_id=~1007": "ae0caceeb7ffd71be89d",
       "rider_id=~1008": "8e308a882cd787b85092",
@@ -33859,7 +33859,7 @@
       "rider_id=~1020": "e71ae69293409cb97cc9",
       "rider_id=~1021": "0f1ec1b10a82c2cf550b",
       "rider_id=~1022": "79fea1f7af5fc2a19bc6",
-      "rider_id=~1023": "73fca41c0ccc3884595d",
+      "rider_id=~1023": "e653576b13890fa52be5",
       "rider_id=~1024": "3d15d5e17ad5b4bb8796",
       "rider_id=~1025": "5328326b3f3464775a34",
       "rider_id=~1026": "2952eed53f72376446cd",
@@ -34242,7 +34242,7 @@
       "rider_id=~1002,team_id=~0001,tick_date=2026-11-09": "004402500d6c76b284cd",
       "rider_id=~1003,team_id=~0001,tick_date=2026-11-09": "de5f33d56363cb68f8ef",
       "rider_id=~1004,team_id=~0001,tick_date=2026-11-09": "c6953b4ee11fc0312d5a",
-      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "b94b61b4903931d64ce7",
+      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "dad3982ff23e6a3c8f52",
       "rider_id=~1006,team_id=~0001,tick_date=2026-11-09": "9378e50ba764bee40370",
       "rider_id=~1007,team_id=~0001,tick_date=2026-11-09": "bee66d04de09e2aeff10",
       "rider_id=~1008,team_id=~0001,tick_date=2026-11-09": "ae26e6ac6c5448392dad",
@@ -34260,7 +34260,7 @@
       "rider_id=~1020,team_id=~0001,tick_date=2026-11-09": "69998a355cae7f2bd5b2",
       "rider_id=~1021,team_id=~0001,tick_date=2026-11-09": "a87368ef41a79078d3a9",
       "rider_id=~1022,team_id=~0001,tick_date=2026-11-09": "aaf4eb86aadaa981cab1",
-      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "6db93d4c77a7723da51f",
+      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "b3ce34c64af85d836e31",
       "rider_id=~1024,team_id=~0001,tick_date=2026-11-09": "9a375a1cff88f3d012ce",
       "rider_id=~1025,team_id=~0001,tick_date=2026-11-09": "1f7f8e4a3f089739481f",
       "rider_id=~1026,team_id=~0001,tick_date=2026-11-09": "4d01fbc0c6f25da6738f",
@@ -61153,7 +61153,7 @@
        },
        "~1005#0": {
         "position": 5,
-        "hash": "5970f097878d05772138"
+        "hash": "fbea28af020f0f9ed860"
        },
        "~1006#0": {
         "position": 6,
@@ -61807,7 +61807,7 @@
       "rider_id=~1002": "9f06aa07792ca8493489",
       "rider_id=~1003": "2feb4b2424185b309aaa",
       "rider_id=~1004": "c29b751de6afa0167478",
-      "rider_id=~1005": "5970f097878d05772138",
+      "rider_id=~1005": "fbea28af020f0f9ed860",
       "rider_id=~1006": "800d9b6dadea72233e0b",
       "rider_id=~1007": "f9385216388f965da32b",
       "rider_id=~1008": "8cf07b68e953380ea671",
@@ -62196,7 +62196,7 @@
       "rider_id=~1001,team_id=~0001,tick_date=2026-11-09": "349dc058c051b75a0b5a",
       "rider_id=~1002,team_id=~0001,tick_date=2026-11-09": "cad1b90a180f297517d7",
       "rider_id=~1004,team_id=~0001,tick_date=2026-11-09": "9cf7a10c157471a4de6a",
-      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "cf2b56fabb95a0d3e1cf",
+      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "a8396301fc985661ecb8",
       "rider_id=~1006,team_id=~0001,tick_date=2026-11-09": "91fd1b884df73c632442",
       "rider_id=~1008,team_id=~0001,tick_date=2026-11-09": "370059785f966b50297e",
       "rider_id=~1009,team_id=~0001,tick_date=2026-11-09": "685b504c12bc946335e0",
@@ -62901,7 +62901,7 @@
      "response": {
       "efter 0 | find_spent_race_days | bd101f950f166ac92087 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -62909,7 +62909,7 @@
       },
       "efter 0 | race_entries | a42829253da92cb28567 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -62917,7 +62917,7 @@
       },
       "efter 0 | race_entries | d6c3d111716d127df3dc | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -62925,7 +62925,7 @@
       },
       "efter 0 | race_entry_clears | d6c3d111716d127df3dc | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -62933,7 +62933,7 @@
       },
       "efter 0 | race_stage_schedule | 18856a2d417510c17931 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -62941,7 +62941,7 @@
       },
       "efter 0 | race_withdrawals | 4c25c861b59f641e92e4 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -62949,7 +62949,7 @@
       },
       "efter 0 | rider_condition | 6ffb5ab121e2a22e56ce | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -62957,7 +62957,7 @@
       },
       "efter 0 | riders | 61d5383e83c714e04799 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -62965,7 +62965,7 @@
       },
       "efter 0 | riders | f3c7668e8185ae9b729f | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -62973,7 +62973,7 @@
       },
       "efter 0 | seasons | 0a17a3c58081720aca4c | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -62981,7 +62981,7 @@
       },
       "efter 0 | seasons | 0a6ff765bb44cf418196 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -62989,7 +62989,7 @@
       },
       "efter 0 | train_now_date_context | f8e5103c86daca5b2432 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -62997,7 +62997,7 @@
       },
       "efter 0 | training_date_work | 19d8231f652d7fafc04a | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63005,7 +63005,7 @@
       },
       "efter 0 | training_date_work | 77e4718c5eb85af000b1 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63013,29 +63013,29 @@
       },
       "efter 0 | training_train_now_locks | 620c12ed1d1adeace230 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "efter 10 | race_stage_schedule | 971e1fd0ffc6647375c7 | nr. 1": {
-       "efterFejl": "7b563f83d1972a88db7f",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterFejl": "f0d70fdeffa0f5ed2eff",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "efter 10 | training_race_loads | 3c672b99b3d41559a9d4 | nr. 1": {
        "efterFejl": "dff2e42a0da6d17f0c8f",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "efter 2 | train_now_date_context | f8e5103c86daca5b2432 | nr. 1": {
        "efterFejl": "d4fd4ddb3e40c5f39ac9",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63043,7 +63043,7 @@
       },
       "efter 3 | train_now_date_context | f8e5103c86daca5b2432 | nr. 1": {
        "efterFejl": "428b6ba10c66cab0c211",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63051,7 +63051,7 @@
       },
       "efter 5 | training_train_now_locks | 263284007c393b52f902 | nr. 1": {
        "efterFejl": "7e41b2702755af6c5ef6",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63059,7 +63059,7 @@
       },
       "efter 6 | race_entry_days | 7ac2d2cd68f73d866ec3 | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63067,7 +63067,7 @@
       },
       "efter 6 | race_entry_days | 80221a8a28ff6f65df94 | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63075,7 +63075,7 @@
       },
       "efter 6 | race_entry_days | bb54a8d95afb4567a711 | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63083,7 +63083,7 @@
       },
       "efter 6 | race_entry_days | bc849d3ec3cda7e96218 | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63091,7 +63091,7 @@
       },
       "efter 6 | race_entry_days | d206d8203148748b12c9 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63099,7 +63099,7 @@
       },
       "efter 6 | race_results | 7d2ae26a2eebd50339dc | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63107,7 +63107,7 @@
       },
       "efter 6 | race_results | a9eb1836a18752571049 | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63115,7 +63115,7 @@
       },
       "efter 6 | race_stage_schedule | 2f26ebf78effaef6737d | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63123,7 +63123,7 @@
       },
       "efter 6 | race_stage_schedule | 4621c0501c42446710ba | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63131,7 +63131,7 @@
       },
       "efter 6 | race_stage_schedule | c37ef4c44b6da8fd60f0 | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63139,7 +63139,7 @@
       },
       "efter 6 | race_stage_schedule | dc9c8206dceff7b61d1b | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63147,7 +63147,7 @@
       },
       "efter 6 | race_stage_schedule | f2699c028d0254bc74d9 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63155,7 +63155,7 @@
       },
       "efter 6 | rider_condition | f689e91ebd4302f171f2 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63163,7 +63163,7 @@
       },
       "efter 6 | rider_derived_abilities | f689e91ebd4302f171f2 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63171,15 +63171,15 @@
       },
       "efter 6 | riders | 748efb8a4f91d0c3428f | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "efter 6 | staff_derived_abilities | e220d9bd4246a34ad8ef | nr. 1": {
-       "efterFejl": "7fc13bad11e1f4cb10c3",
-       "efterNytTryk": "7fc13bad11e1f4cb10c3",
+       "efterFejl": "fd2073d122f3082d8935",
+       "efterNytTryk": "fd2073d122f3082d8935",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63187,7 +63187,7 @@
       },
       "efter 6 | training_condition_settlements | 00e420ebe5e5c707fead | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63195,7 +63195,7 @@
       },
       "efter 6 | training_date_work | 19d8231f652d7fafc04a | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63203,7 +63203,7 @@
       },
       "efter 6 | training_day_runs | a5a9514661b37fc5c8c8 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63211,7 +63211,7 @@
       },
       "efter 6 | training_day_runs | d6ce3c94a1137e931ac6 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63219,7 +63219,7 @@
       },
       "efter 6 | training_race_loads | 3c672b99b3d41559a9d4 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63227,7 +63227,7 @@
       },
       "efter 6 | training_race_loads | 4c64ece3f0c480a2d12d | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63235,7 +63235,7 @@
       },
       "efter 6 | training_rider_ticks | 38edd3aff3e728e849ac | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63243,7 +63243,7 @@
       },
       "efter 6 | training_train_now_locks | 263284007c393b52f902 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63251,245 +63251,245 @@
       },
       "efter 6 | training_train_now_locks | eb331f2c48e6445b0a82 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 08fd491b39b03fc180ba | nr. 1": {
-       "efterNytTryk": "ee235773ed645bc749cd",
+       "efterNytTryk": "243711594998b6ea32eb",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "fast | app_config | 1568d12e4d22cdddf25b | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 1f6ff7b7cf22cb7620cd | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 21bd016c7e21f901858c | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "fast | app_config | 326f118a1b245d5f2b67 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 32a7b2ba208a9c6a2bc9 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 3a6049b198a404930f2b | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 3d2e394551717c8c8292 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "404 not_found"
       },
       "fast | app_config | 4504c52b53cff4310dc9 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 5fb125109f14a2edd351 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 75b3a1e48f1168985f58 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 8da59dbb6c24ebb8985e | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 9c9b9ed6d709761a65d9 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | a872c11815845ef0257d | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | ab22e6e9e9910042cd67 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | c664a0266e2d858ac287 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | d43d16f150cd6595a0b7 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | dad12276a33abe3d634f | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "fast | app_config | de7086961464c842b10c | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | private_config | 6983cb117e9a5cd6de75 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | private_config | b79604eb16c1f74aa58c | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | races | 044630eb5dc4d0671bfa | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | races | 2a4def11dbb680447228 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | races | 947ae175c12975a034c4 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | team_facilities | 7881d5fec0bd17141d3e | nr. 1": {
-       "efterNytTryk": "7fc13bad11e1f4cb10c3",
+       "efterNytTryk": "fd2073d122f3082d8935",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "fast | team_facilities | e2ca324a6f2219c84d34 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "fast | team_staff | c976eceb660013e95b36 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "fast | team_staff | eca664ee58d52100a1a1 | nr. 1": {
-       "efterNytTryk": "7fc13bad11e1f4cb10c3",
+       "efterNytTryk": "fd2073d122f3082d8935",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "fast | team_training_rules | 518ee8eaee6fcbc0d321 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | teams | 8a43443dbc888bcf375b | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | teams | 8a43443dbc888bcf375b | nr. 2": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | training_groups | 518ee8eaee6fcbc0d321 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | training_plans | dfbdb898828575db1441 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | training_week_plans | 518ee8eaee6fcbc0d321 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63502,7 +63502,7 @@
      "response": {
       "efter 0 | find_spent_race_days | bd101f950f166ac92087 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63510,7 +63510,7 @@
       },
       "efter 0 | race_entries | a42829253da92cb28567 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63518,7 +63518,7 @@
       },
       "efter 0 | race_entries | d6c3d111716d127df3dc | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63526,7 +63526,7 @@
       },
       "efter 0 | race_entry_clears | d6c3d111716d127df3dc | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63534,7 +63534,7 @@
       },
       "efter 0 | race_stage_schedule | 18856a2d417510c17931 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63542,7 +63542,7 @@
       },
       "efter 0 | race_withdrawals | 4c25c861b59f641e92e4 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63550,7 +63550,7 @@
       },
       "efter 0 | rider_condition | 6ffb5ab121e2a22e56ce | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63558,7 +63558,7 @@
       },
       "efter 0 | riders | 61d5383e83c714e04799 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63566,7 +63566,7 @@
       },
       "efter 0 | riders | f3c7668e8185ae9b729f | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63574,7 +63574,7 @@
       },
       "efter 0 | seasons | 0a17a3c58081720aca4c | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63582,7 +63582,7 @@
       },
       "efter 0 | seasons | 0a6ff765bb44cf418196 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63590,7 +63590,7 @@
       },
       "efter 0 | train_now_date_context | f8e5103c86daca5b2432 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63598,7 +63598,7 @@
       },
       "efter 0 | training_date_work | 19d8231f652d7fafc04a | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63606,7 +63606,7 @@
       },
       "efter 0 | training_date_work | 77e4718c5eb85af000b1 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63614,29 +63614,29 @@
       },
       "efter 0 | training_train_now_locks | 620c12ed1d1adeace230 | nr. 1": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "efter 10 | race_stage_schedule | 971e1fd0ffc6647375c7 | nr. 1": {
-       "efterFejl": "7b563f83d1972a88db7f",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterFejl": "f0d70fdeffa0f5ed2eff",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "efter 10 | training_race_loads | 3c672b99b3d41559a9d4 | nr. 1": {
        "efterFejl": "dff2e42a0da6d17f0c8f",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "efter 2 | train_now_date_context | f8e5103c86daca5b2432 | nr. 1": {
        "efterFejl": "d4fd4ddb3e40c5f39ac9",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63644,7 +63644,7 @@
       },
       "efter 3 | train_now_date_context | f8e5103c86daca5b2432 | nr. 1": {
        "efterFejl": "428b6ba10c66cab0c211",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63652,7 +63652,7 @@
       },
       "efter 5 | training_train_now_locks | 263284007c393b52f902 | nr. 1": {
        "efterFejl": "7e41b2702755af6c5ef6",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63660,7 +63660,7 @@
       },
       "efter 6 | race_entry_days | 7ac2d2cd68f73d866ec3 | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63668,7 +63668,7 @@
       },
       "efter 6 | race_entry_days | 80221a8a28ff6f65df94 | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63676,7 +63676,7 @@
       },
       "efter 6 | race_entry_days | bb54a8d95afb4567a711 | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63684,7 +63684,7 @@
       },
       "efter 6 | race_entry_days | bc849d3ec3cda7e96218 | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63692,7 +63692,7 @@
       },
       "efter 6 | race_entry_days | d206d8203148748b12c9 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63700,7 +63700,7 @@
       },
       "efter 6 | race_results | 7d2ae26a2eebd50339dc | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63708,7 +63708,7 @@
       },
       "efter 6 | race_results | a9eb1836a18752571049 | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63716,7 +63716,7 @@
       },
       "efter 6 | race_stage_schedule | 2f26ebf78effaef6737d | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63724,7 +63724,7 @@
       },
       "efter 6 | race_stage_schedule | 4621c0501c42446710ba | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63732,7 +63732,7 @@
       },
       "efter 6 | race_stage_schedule | c37ef4c44b6da8fd60f0 | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63740,7 +63740,7 @@
       },
       "efter 6 | race_stage_schedule | dc9c8206dceff7b61d1b | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63748,7 +63748,7 @@
       },
       "efter 6 | race_stage_schedule | f2699c028d0254bc74d9 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63756,7 +63756,7 @@
       },
       "efter 6 | rider_condition | f689e91ebd4302f171f2 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63764,7 +63764,7 @@
       },
       "efter 6 | rider_derived_abilities | f689e91ebd4302f171f2 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63772,15 +63772,15 @@
       },
       "efter 6 | riders | 748efb8a4f91d0c3428f | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "efter 6 | staff_derived_abilities | e220d9bd4246a34ad8ef | nr. 1": {
-       "efterFejl": "7fc13bad11e1f4cb10c3",
-       "efterNytTryk": "7fc13bad11e1f4cb10c3",
+       "efterFejl": "fd2073d122f3082d8935",
+       "efterNytTryk": "fd2073d122f3082d8935",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63788,7 +63788,7 @@
       },
       "efter 6 | training_condition_settlements | 00e420ebe5e5c707fead | nr. 1": {
        "efterFejl": "c841000e3b3a84b6df85",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63796,7 +63796,7 @@
       },
       "efter 6 | training_date_work | 19d8231f652d7fafc04a | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63804,7 +63804,7 @@
       },
       "efter 6 | training_day_runs | a5a9514661b37fc5c8c8 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63812,7 +63812,7 @@
       },
       "efter 6 | training_day_runs | d6ce3c94a1137e931ac6 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63820,7 +63820,7 @@
       },
       "efter 6 | training_race_loads | 3c672b99b3d41559a9d4 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63828,7 +63828,7 @@
       },
       "efter 6 | training_race_loads | 4c64ece3f0c480a2d12d | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63836,7 +63836,7 @@
       },
       "efter 6 | training_rider_ticks | 38edd3aff3e728e849ac | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63844,7 +63844,7 @@
       },
       "efter 6 | training_train_now_locks | 263284007c393b52f902 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -63852,245 +63852,245 @@
       },
       "efter 6 | training_train_now_locks | eb331f2c48e6445b0a82 | nr. 1": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 08fd491b39b03fc180ba | nr. 1": {
-       "efterNytTryk": "ee235773ed645bc749cd",
+       "efterNytTryk": "243711594998b6ea32eb",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "fast | app_config | 1568d12e4d22cdddf25b | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 1f6ff7b7cf22cb7620cd | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 21bd016c7e21f901858c | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "fast | app_config | 326f118a1b245d5f2b67 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 32a7b2ba208a9c6a2bc9 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 3a6049b198a404930f2b | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 3d2e394551717c8c8292 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "404 not_found"
       },
       "fast | app_config | 4504c52b53cff4310dc9 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 5fb125109f14a2edd351 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 75b3a1e48f1168985f58 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 8da59dbb6c24ebb8985e | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | 9c9b9ed6d709761a65d9 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | a872c11815845ef0257d | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | ab22e6e9e9910042cd67 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | c664a0266e2d858ac287 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | d43d16f150cd6595a0b7 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | app_config | dad12276a33abe3d634f | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "fast | app_config | de7086961464c842b10c | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | private_config | 6983cb117e9a5cd6de75 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | private_config | b79604eb16c1f74aa58c | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | races | 044630eb5dc4d0671bfa | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | races | 2a4def11dbb680447228 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | races | 947ae175c12975a034c4 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | team_facilities | 7881d5fec0bd17141d3e | nr. 1": {
-       "efterNytTryk": "7fc13bad11e1f4cb10c3",
+       "efterNytTryk": "fd2073d122f3082d8935",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "fast | team_facilities | e2ca324a6f2219c84d34 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "fast | team_staff | c976eceb660013e95b36 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "fast | team_staff | eca664ee58d52100a1a1 | nr. 1": {
-       "efterNytTryk": "7fc13bad11e1f4cb10c3",
+       "efterNytTryk": "fd2073d122f3082d8935",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "200"
       },
       "fast | team_training_rules | 518ee8eaee6fcbc0d321 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | teams | 8a43443dbc888bcf375b | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | teams | 8a43443dbc888bcf375b | nr. 2": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | training_groups | 518ee8eaee6fcbc0d321 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | training_plans | dfbdb898828575db1441 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
        "svar": "kast"
       },
       "fast | training_week_plans | 518ee8eaee6fcbc0d321 | nr. 1": {
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "foerFoersteGemmeKald": true,
        "nytTryk": "200",
        "ramt": true,
@@ -64369,84 +64369,84 @@
      "response": {
       "efter skrivning nr. 00": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 0
       },
       "efter skrivning nr. 01": {
        "efterFejl": "c5471657f56f176581c1",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 1
       },
       "efter skrivning nr. 02": {
        "efterFejl": "d4fd4ddb3e40c5f39ac9",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 2
       },
       "efter skrivning nr. 03": {
        "efterFejl": "428b6ba10c66cab0c211",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 3
       },
       "efter skrivning nr. 04": {
        "efterFejl": "e8c57ae57413876dd2b0",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 4
       },
       "efter skrivning nr. 05": {
        "efterFejl": "7e41b2702755af6c5ef6",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 5
       },
       "efter skrivning nr. 06": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 6
       },
       "efter skrivning nr. 07": {
        "efterFejl": "cc7da636bc006376cfa9",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 7
       },
       "efter skrivning nr. 08": {
        "efterFejl": "1914784995349dce4ab5",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 8
       },
       "efter skrivning nr. 09": {
        "efterFejl": "bae424a3fa4e470a9929",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 9
       },
       "efter skrivning nr. 10": {
        "efterFejl": "dff2e42a0da6d17f0c8f",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 10
       },
       "efter skrivning nr. 11": {
-       "efterFejl": "7b563f83d1972a88db7f",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterFejl": "f0d70fdeffa0f5ed2eff",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": true,
        "nytTryk": "200",
        "skrevetFoerFejlen": 11
@@ -64458,84 +64458,84 @@
      "response": {
       "efter skrivning nr. 00": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 0
       },
       "efter skrivning nr. 01": {
        "efterFejl": "c5471657f56f176581c1",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 1
       },
       "efter skrivning nr. 02": {
        "efterFejl": "d4fd4ddb3e40c5f39ac9",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 2
       },
       "efter skrivning nr. 03": {
        "efterFejl": "428b6ba10c66cab0c211",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 3
       },
       "efter skrivning nr. 04": {
        "efterFejl": "e8c57ae57413876dd2b0",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 4
       },
       "efter skrivning nr. 05": {
        "efterFejl": "7e41b2702755af6c5ef6",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 5
       },
       "efter skrivning nr. 06": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 6
       },
       "efter skrivning nr. 07": {
        "efterFejl": "cc7da636bc006376cfa9",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 7
       },
       "efter skrivning nr. 08": {
        "efterFejl": "1914784995349dce4ab5",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 8
       },
       "efter skrivning nr. 09": {
        "efterFejl": "bae424a3fa4e470a9929",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 9
       },
       "efter skrivning nr. 10": {
        "efterFejl": "dff2e42a0da6d17f0c8f",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 10
       },
       "efter skrivning nr. 11": {
-       "efterFejl": "7b563f83d1972a88db7f",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterFejl": "f0d70fdeffa0f5ed2eff",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": true,
        "nytTryk": "200",
        "skrevetFoerFejlen": 11
@@ -64547,84 +64547,84 @@
      "response": {
       "efter skrivning nr. 00": {
        "efterFejl": "d98ad863e5968dcc577d",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 0
       },
       "efter skrivning nr. 01": {
        "efterFejl": "c5471657f56f176581c1",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 1
       },
       "efter skrivning nr. 02": {
        "efterFejl": "d4fd4ddb3e40c5f39ac9",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 2
       },
       "efter skrivning nr. 03": {
        "efterFejl": "428b6ba10c66cab0c211",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 3
       },
       "efter skrivning nr. 04": {
        "efterFejl": "e8c57ae57413876dd2b0",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 4
       },
       "efter skrivning nr. 05": {
        "efterFejl": "7e41b2702755af6c5ef6",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 5
       },
       "efter skrivning nr. 06": {
        "efterFejl": "ddcf6783ab20ee458d0c",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 6
       },
       "efter skrivning nr. 07": {
        "efterFejl": "cc7da636bc006376cfa9",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 7
       },
       "efter skrivning nr. 08": {
        "efterFejl": "1914784995349dce4ab5",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 8
       },
       "efter skrivning nr. 09": {
        "efterFejl": "bae424a3fa4e470a9929",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 9
       },
       "efter skrivning nr. 10": {
        "efterFejl": "dff2e42a0da6d17f0c8f",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": false,
        "nytTryk": "200",
        "skrevetFoerFejlen": 10
       },
       "efter skrivning nr. 11": {
-       "efterFejl": "7b563f83d1972a88db7f",
-       "efterNytTryk": "7b563f83d1972a88db7f",
+       "efterFejl": "f0d70fdeffa0f5ed2eff",
+       "efterNytTryk": "f0d70fdeffa0f5ed2eff",
        "gikIgennem": true,
        "nytTryk": "200",
        "skrevetFoerFejlen": 11
@@ -68193,7 +68193,7 @@
        },
        "~1005#0": {
         "position": 5,
-        "hash": "5970f097878d05772138"
+        "hash": "fbea28af020f0f9ed860"
        },
        "~1006#0": {
         "position": 6,
@@ -68883,7 +68883,7 @@
       "rider_id=~1002": "9f06aa07792ca8493489",
       "rider_id=~1003": "2feb4b2424185b309aaa",
       "rider_id=~1004": "c29b751de6afa0167478",
-      "rider_id=~1005": "5970f097878d05772138",
+      "rider_id=~1005": "fbea28af020f0f9ed860",
       "rider_id=~1006": "800d9b6dadea72233e0b",
       "rider_id=~1007": "f9385216388f965da32b",
       "rider_id=~1008": "8cf07b68e953380ea671",
@@ -69272,7 +69272,7 @@
       "rider_id=~1001,team_id=~0001,tick_date=2026-11-09": "349dc058c051b75a0b5a",
       "rider_id=~1002,team_id=~0001,tick_date=2026-11-09": "cad1b90a180f297517d7",
       "rider_id=~1004,team_id=~0001,tick_date=2026-11-09": "9cf7a10c157471a4de6a",
-      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "cf2b56fabb95a0d3e1cf",
+      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "a8396301fc985661ecb8",
       "rider_id=~1006,team_id=~0001,tick_date=2026-11-09": "91fd1b884df73c632442",
       "rider_id=~1008,team_id=~0001,tick_date=2026-11-09": "370059785f966b50297e",
       "rider_id=~1009,team_id=~0001,tick_date=2026-11-09": "685b504c12bc946335e0",
@@ -72976,7 +72976,7 @@
        },
        "~1005#0": {
         "position": 5,
-        "hash": "2ae740647fcf6c58c1d2"
+        "hash": "bde65951552e0151cd6c"
        },
        "~1006#0": {
         "position": 6,
@@ -73048,7 +73048,7 @@
        },
        "~1023#0": {
         "position": 23,
-        "hash": "40e53ff3eb1c54c0303e"
+        "hash": "bb354edc86c5e08e0187"
        },
        "~1024#0": {
         "position": 24,
@@ -73714,7 +73714,7 @@
       "rider_id=~1002": "9a69b52a5de6300bbe36",
       "rider_id=~1003": "899751bc05b43d764784",
       "rider_id=~1004": "5d8a0f3c876aaae6ba7d",
-      "rider_id=~1005": "2ae740647fcf6c58c1d2",
+      "rider_id=~1005": "bde65951552e0151cd6c",
       "rider_id=~1006": "cbe107e5a41885aa63b4",
       "rider_id=~1007": "68626e5c9bcb474cf4f2",
       "rider_id=~1008": "bb153b0abe8b9518a0b9",
@@ -73732,7 +73732,7 @@
       "rider_id=~1020": "6ac584028ac3d76012d1",
       "rider_id=~1021": "00ac572760c2d168ef83",
       "rider_id=~1022": "daa5ac7fd3fc7da6020a",
-      "rider_id=~1023": "40e53ff3eb1c54c0303e",
+      "rider_id=~1023": "bb354edc86c5e08e0187",
       "rider_id=~1024": "96d3af91ef75319e45f9",
       "rider_id=~1025": "8175906fa708b978669c",
       "rider_id=~1026": "7222a6e6e1fbae8ad88c",
@@ -74110,7 +74110,7 @@
       "rider_id=~1002,team_id=~0001,tick_date=2026-11-09": "64d99d1432c9976a0b0b",
       "rider_id=~1003,team_id=~0001,tick_date=2026-11-09": "ad2b211172dfcc2d1c14",
       "rider_id=~1004,team_id=~0001,tick_date=2026-11-09": "35cbda6138e423e8efaf",
-      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "dc86b40d9b077d0a0995",
+      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "44e492284cf10db029de",
       "rider_id=~1006,team_id=~0001,tick_date=2026-11-09": "e10528bbe4420856dd5a",
       "rider_id=~1007,team_id=~0001,tick_date=2026-11-09": "6b504e2c884097a4ed6c",
       "rider_id=~1008,team_id=~0001,tick_date=2026-11-09": "c5ebb63154b178f128fe",
@@ -74128,7 +74128,7 @@
       "rider_id=~1020,team_id=~0001,tick_date=2026-11-09": "bff58ae67ce3658b303c",
       "rider_id=~1021,team_id=~0001,tick_date=2026-11-09": "2ac867beb373e814ad06",
       "rider_id=~1022,team_id=~0001,tick_date=2026-11-09": "cb61052b14962604db6d",
-      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "f1d4f2e5cee8823e13ba",
+      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "f4f9458b6edcb8a63383",
       "rider_id=~1024,team_id=~0001,tick_date=2026-11-09": "b5fcc34d8e99df5510d2",
       "rider_id=~1025,team_id=~0001,tick_date=2026-11-09": "72424bc21c1c0e1542e2",
       "rider_id=~1026,team_id=~0001,tick_date=2026-11-09": "bf6a1830f5855f5b66a9",
@@ -77836,7 +77836,7 @@
        },
        "~1005#0": {
         "position": 5,
-        "hash": "2ae740647fcf6c58c1d2"
+        "hash": "bde65951552e0151cd6c"
        },
        "~1006#0": {
         "position": 6,
@@ -77908,7 +77908,7 @@
        },
        "~1023#0": {
         "position": 23,
-        "hash": "40e53ff3eb1c54c0303e"
+        "hash": "bb354edc86c5e08e0187"
        },
        "~1024#0": {
         "position": 24,
@@ -78577,7 +78577,7 @@
       "rider_id=~1002": "9a69b52a5de6300bbe36",
       "rider_id=~1003": "899751bc05b43d764784",
       "rider_id=~1004": "5d8a0f3c876aaae6ba7d",
-      "rider_id=~1005": "2ae740647fcf6c58c1d2",
+      "rider_id=~1005": "bde65951552e0151cd6c",
       "rider_id=~1006": "cbe107e5a41885aa63b4",
       "rider_id=~1007": "68626e5c9bcb474cf4f2",
       "rider_id=~1008": "bb153b0abe8b9518a0b9",
@@ -78595,7 +78595,7 @@
       "rider_id=~1020": "6ac584028ac3d76012d1",
       "rider_id=~1021": "00ac572760c2d168ef83",
       "rider_id=~1022": "daa5ac7fd3fc7da6020a",
-      "rider_id=~1023": "40e53ff3eb1c54c0303e",
+      "rider_id=~1023": "bb354edc86c5e08e0187",
       "rider_id=~1024": "96d3af91ef75319e45f9",
       "rider_id=~1025": "8175906fa708b978669c",
       "rider_id=~1026": "7222a6e6e1fbae8ad88c",
@@ -78973,7 +78973,7 @@
       "rider_id=~1002,team_id=~0001,tick_date=2026-11-09": "64d99d1432c9976a0b0b",
       "rider_id=~1003,team_id=~0001,tick_date=2026-11-09": "ad2b211172dfcc2d1c14",
       "rider_id=~1004,team_id=~0001,tick_date=2026-11-09": "35cbda6138e423e8efaf",
-      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "dc86b40d9b077d0a0995",
+      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "44e492284cf10db029de",
       "rider_id=~1006,team_id=~0001,tick_date=2026-11-09": "e10528bbe4420856dd5a",
       "rider_id=~1007,team_id=~0001,tick_date=2026-11-09": "6b504e2c884097a4ed6c",
       "rider_id=~1008,team_id=~0001,tick_date=2026-11-09": "c5ebb63154b178f128fe",
@@ -78991,7 +78991,7 @@
       "rider_id=~1020,team_id=~0001,tick_date=2026-11-09": "bff58ae67ce3658b303c",
       "rider_id=~1021,team_id=~0001,tick_date=2026-11-09": "2ac867beb373e814ad06",
       "rider_id=~1022,team_id=~0001,tick_date=2026-11-09": "cb61052b14962604db6d",
-      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "f1d4f2e5cee8823e13ba",
+      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "f4f9458b6edcb8a63383",
       "rider_id=~1024,team_id=~0001,tick_date=2026-11-09": "b5fcc34d8e99df5510d2",
       "rider_id=~1025,team_id=~0001,tick_date=2026-11-09": "72424bc21c1c0e1542e2",
       "rider_id=~1026,team_id=~0001,tick_date=2026-11-09": "bf6a1830f5855f5b66a9",
@@ -82630,7 +82630,7 @@
        },
        "~1005#0": {
         "position": 5,
-        "hash": "2ae740647fcf6c58c1d2"
+        "hash": "bde65951552e0151cd6c"
        },
        "~1006#0": {
         "position": 6,
@@ -82702,7 +82702,7 @@
        },
        "~1023#0": {
         "position": 23,
-        "hash": "40e53ff3eb1c54c0303e"
+        "hash": "bb354edc86c5e08e0187"
        },
        "~1024#0": {
         "position": 24,
@@ -83368,7 +83368,7 @@
       "rider_id=~1002": "9a69b52a5de6300bbe36",
       "rider_id=~1003": "899751bc05b43d764784",
       "rider_id=~1004": "5d8a0f3c876aaae6ba7d",
-      "rider_id=~1005": "2ae740647fcf6c58c1d2",
+      "rider_id=~1005": "bde65951552e0151cd6c",
       "rider_id=~1006": "cbe107e5a41885aa63b4",
       "rider_id=~1007": "68626e5c9bcb474cf4f2",
       "rider_id=~1008": "bb153b0abe8b9518a0b9",
@@ -83386,7 +83386,7 @@
       "rider_id=~1020": "6ac584028ac3d76012d1",
       "rider_id=~1021": "00ac572760c2d168ef83",
       "rider_id=~1022": "daa5ac7fd3fc7da6020a",
-      "rider_id=~1023": "40e53ff3eb1c54c0303e",
+      "rider_id=~1023": "bb354edc86c5e08e0187",
       "rider_id=~1024": "96d3af91ef75319e45f9",
       "rider_id=~1025": "8175906fa708b978669c",
       "rider_id=~1026": "7222a6e6e1fbae8ad88c",
@@ -83764,7 +83764,7 @@
       "rider_id=~1002,team_id=~0001,tick_date=2026-11-09": "64d99d1432c9976a0b0b",
       "rider_id=~1003,team_id=~0001,tick_date=2026-11-09": "ad2b211172dfcc2d1c14",
       "rider_id=~1004,team_id=~0001,tick_date=2026-11-09": "35cbda6138e423e8efaf",
-      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "dc86b40d9b077d0a0995",
+      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "44e492284cf10db029de",
       "rider_id=~1006,team_id=~0001,tick_date=2026-11-09": "e10528bbe4420856dd5a",
       "rider_id=~1007,team_id=~0001,tick_date=2026-11-09": "6b504e2c884097a4ed6c",
       "rider_id=~1008,team_id=~0001,tick_date=2026-11-09": "c5ebb63154b178f128fe",
@@ -83782,7 +83782,7 @@
       "rider_id=~1020,team_id=~0001,tick_date=2026-11-09": "bff58ae67ce3658b303c",
       "rider_id=~1021,team_id=~0001,tick_date=2026-11-09": "2ac867beb373e814ad06",
       "rider_id=~1022,team_id=~0001,tick_date=2026-11-09": "cb61052b14962604db6d",
-      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "f1d4f2e5cee8823e13ba",
+      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "f4f9458b6edcb8a63383",
       "rider_id=~1024,team_id=~0001,tick_date=2026-11-09": "b5fcc34d8e99df5510d2",
       "rider_id=~1025,team_id=~0001,tick_date=2026-11-09": "72424bc21c1c0e1542e2",
       "rider_id=~1026,team_id=~0001,tick_date=2026-11-09": "bf6a1830f5855f5b66a9",
@@ -87489,7 +87489,7 @@
        },
        "~1005#0": {
         "position": 5,
-        "hash": "2ae740647fcf6c58c1d2"
+        "hash": "bde65951552e0151cd6c"
        },
        "~1006#0": {
         "position": 6,
@@ -87561,7 +87561,7 @@
        },
        "~1023#0": {
         "position": 23,
-        "hash": "40e53ff3eb1c54c0303e"
+        "hash": "bb354edc86c5e08e0187"
        },
        "~1024#0": {
         "position": 24,
@@ -88227,7 +88227,7 @@
       "rider_id=~1002": "9a69b52a5de6300bbe36",
       "rider_id=~1003": "899751bc05b43d764784",
       "rider_id=~1004": "5d8a0f3c876aaae6ba7d",
-      "rider_id=~1005": "2ae740647fcf6c58c1d2",
+      "rider_id=~1005": "bde65951552e0151cd6c",
       "rider_id=~1006": "cbe107e5a41885aa63b4",
       "rider_id=~1007": "68626e5c9bcb474cf4f2",
       "rider_id=~1008": "bb153b0abe8b9518a0b9",
@@ -88245,7 +88245,7 @@
       "rider_id=~1020": "6ac584028ac3d76012d1",
       "rider_id=~1021": "00ac572760c2d168ef83",
       "rider_id=~1022": "daa5ac7fd3fc7da6020a",
-      "rider_id=~1023": "40e53ff3eb1c54c0303e",
+      "rider_id=~1023": "bb354edc86c5e08e0187",
       "rider_id=~1024": "96d3af91ef75319e45f9",
       "rider_id=~1025": "8175906fa708b978669c",
       "rider_id=~1026": "7222a6e6e1fbae8ad88c",
@@ -88623,7 +88623,7 @@
       "rider_id=~1002,team_id=~0001,tick_date=2026-11-09": "64d99d1432c9976a0b0b",
       "rider_id=~1003,team_id=~0001,tick_date=2026-11-09": "ad2b211172dfcc2d1c14",
       "rider_id=~1004,team_id=~0001,tick_date=2026-11-09": "35cbda6138e423e8efaf",
-      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "dc86b40d9b077d0a0995",
+      "rider_id=~1005,team_id=~0001,tick_date=2026-11-09": "44e492284cf10db029de",
       "rider_id=~1006,team_id=~0001,tick_date=2026-11-09": "e10528bbe4420856dd5a",
       "rider_id=~1007,team_id=~0001,tick_date=2026-11-09": "6b504e2c884097a4ed6c",
       "rider_id=~1008,team_id=~0001,tick_date=2026-11-09": "c5ebb63154b178f128fe",
@@ -88641,7 +88641,7 @@
       "rider_id=~1020,team_id=~0001,tick_date=2026-11-09": "bff58ae67ce3658b303c",
       "rider_id=~1021,team_id=~0001,tick_date=2026-11-09": "2ac867beb373e814ad06",
       "rider_id=~1022,team_id=~0001,tick_date=2026-11-09": "cb61052b14962604db6d",
-      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "f1d4f2e5cee8823e13ba",
+      "rider_id=~1023,team_id=~0001,tick_date=2026-11-09": "f4f9458b6edcb8a63383",
       "rider_id=~1024,team_id=~0001,tick_date=2026-11-09": "b5fcc34d8e99df5510d2",
       "rider_id=~1025,team_id=~0001,tick_date=2026-11-09": "72424bc21c1c0e1542e2",
       "rider_id=~1026,team_id=~0001,tick_date=2026-11-09": "bf6a1830f5855f5b66a9",

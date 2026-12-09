@@ -1,5 +1,5 @@
 {
-  "note": "#7947 frozen on the merge base by trainingEffortLevels7947.golden.mjs (before the switch existed). Never regenerate with the new code.",
+  "note": "#7947 frozen on the merge base by trainingEffortLevels7947.golden.mjs (before the switch existed). Never regenerate with the new code. Regenereret #9339 (9/12): kun engine-digests (rider_condition.injury_race_days_left, taeller ikke den koerte dag). Bevis: med den gamle formel giver koden praecis de gamle digests; lib-delen er urort.",
   "mergeBase": "89f86021cb79928d0ebc55857973800e581b69f5",
   "lib": {
     "programForChoice": {
@@ -25,9 +25,9 @@
     }
   },
   "engine": {
-    "plain": "108f6e2971d239e46c57",
-    "standard": "108f6e2971d239e46c57",
-    "other": "108f6e2971d239e46c57",
-    "ignored": "108f6e2971d239e46c57"
+    "plain": "a3ebb367e1a312607888",
+    "standard": "a3ebb367e1a312607888",
+    "other": "a3ebb367e1a312607888",
+    "ignored": "a3ebb367e1a312607888"
   }
 }

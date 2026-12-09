@@ -12,8 +12,8 @@ import {
   writeForEffort, writeForTraining, writeStoredFlag, yourDay,
   bulkPlanLevels, effortOfIntensity, effortOfLevel, fieldEfforts, levelForDayEntry, levelOfEffort, planEffort,
   settledFieldEfforts, showsInjuryRisk, writeForLevel, writeForTrainingAtLevel,
-  STATUS_TONE, assistantVerdict, statusWordKey,
-  type R5Row, type SettledActivity, type SettledRow, type StatusInput,
+  STATUS_TONE, DAY_LOADS, assistantVerdict, statusWordKey,
+  type Effort, type R5Row, type SettledActivity, type SettledRow, type StatusInput,
 } from "./todayR5Model.ts";
 import { trainingR5On } from "./trainingPageR5Flag.ts";
 import { TODAY_PANEL_MERGE_BASE } from "./todayPanelMergeBase.golden.ts";
@@ -143,7 +143,7 @@ test("settledDayFields: en redigeret plan efter afregning aendrer hverken felter
     // Gemt i en anden raekkefoelge end loebsdagene: felterne foelger loebsdagen.
     activities: [
       { game_day: 13, focus: "vo2max", intensity: "hard" },
-      { game_day: 11, race_day: true, focus: null, intensity: null },
+      { game_day: 11, race_day: false, focus: null, intensity: "race" },
       { game_day: 12, focus: "vo2max", intensity: "hard" },
       { game_day: 14, focus: null, intensity: "rest" },
       { game_day: 15, focus: "vo2max", intensity: "hard" },
@@ -189,8 +189,6 @@ test("settledDayFields/settledFieldEfforts: et delvist afregnet felt lander paa 
 test("dayLoad: ord fra let til meget haard; ingen dag = intet ord", () => {
   const all = (s: string) => [s, s, s, s, s];
   assert.equal(dayLoad([null, null, null, null, null]), null);
-  assert.equal(dayLoad(all("rest")), "easy");
-  assert.equal(dayLoad(all("recovery")), "easy");
   assert.equal(dayLoad(all("endurance")), "light");
   assert.equal(dayLoad(["tempo", "tempo", "rest", "rest", "rest"]), "light");
   assert.equal(dayLoad(["tempo", "tempo", "tempo", "rest", "rest"]), "normal");
@@ -199,6 +197,20 @@ test("dayLoad: ord fra let til meget haard; ingen dag = intet ord", () => {
   // En etape taeller som haard: etape + fire hviledage er en let dag, etape + haarde felter meget haard.
   assert.equal(dayLoad([STAGE, "rest", "rest", "rest", "rest"]), "light");
   assert.equal(dayLoad([STAGE, "vo2max", "vo2max", "vo2max", "vo2max"]), "veryHard");
+});
+
+test("dayLoad: hvile paa alle fem pas er en hviledag, ikke en let dag (#9253)", () => {
+  const all = (s: string) => [s, s, s, s, s];
+  assert.equal(dayLoad(all("rest")), "rest");
+  assert.equal(dayLoad(all("rest"), all("rest") as Effort[]), "rest");
+  // Aktiv restitution er let traening, ikke hvile.
+  assert.equal(dayLoad(all("recovery")), "easy");
+  // Et enkelt traeningspas, en etape eller et felt uden dag giver aldrig "rest".
+  assert.equal(dayLoad(["rest", "rest", "rest", "rest", "endurance"]), "easy");
+  assert.equal(dayLoad([STAGE, "rest", "rest", "rest", "rest"]), "light");
+  assert.equal(dayLoad(["rest", "rest", "rest", "rest", null]), "easy");
+  // Hviledagen sorterer som den letteste dag.
+  assert.equal(DAY_LOADS[0], "rest");
 });
 
 // --- Status i raekken ----------------------------------------------------------------
@@ -549,4 +561,35 @@ test("#9157 canSetTrainingToday: loebsrytter uden loebsfelt i prognosen bevarer 
   assert.equal(canSetTrainingToday({ racing: false, fields: noRace }), true, "ikke i loeb: uaendret");
   const pending = ["tempo", PENDING_9157, "tempo", "tempo", "tempo"];
   assert.equal(canSetTrainingToday({ racing: true, fields: pending, raceFieldsKnown: true }), true, "ukendt loeb taeller som loebsfelt");
+});
+
+// #9339 (ejer 8/12, mulighed A): skadens felter staar som hvile og kan ikke aendres.
+import { INJURED, canSetTrainingToday as canSet9339, isTraining as isTraining9339 } from "./todayR5Model.ts";
+test("#9339 dayFields: prognosens skadede felter bliver INJURED; skaden vinder over etapen (#9323)", () => {
+  const fields = dayFields({ programSlot: () => null, planSession: "tempo", raceSlots: new Set([1]), injuredSlots: [0, 1] });
+  assert.deepEqual(fields, [INJURED, INJURED, "tempo", "tempo", "tempo"]);
+  assert.deepEqual(dayFields({ programSlot: () => null, planSession: "tempo", raceSlots: new Set() }), ["tempo", "tempo", "tempo", "tempo", "tempo"], "uden skade uaendret");
+});
+test("#9339 skadede felter hviler: indsats, belastning, din dag og laasen", () => {
+  const fields = [INJURED, INJURED, "tempo", "tempo", "tempo"];
+  assert.equal(effortOf(INJURED), null, "et skadet felt har ingen indsats (#9323)");
+  assert.deepEqual(fieldEfforts(fields, () => "medium"), [null, null, "medium", "medium", "medium"]);
+  // 3 x mellem = 6 -> "normal" (billede A), ikke "hard" som 5 x mellem.
+  assert.equal(dayLoad(fields, fieldEfforts(fields, () => "medium")), "normal");
+  assert.equal(dayLoad(Array(5).fill("tempo"), Array(5).fill("medium")), "hard");
+  assert.deepEqual(yourDay(fields, "tempo"), { session: "tempo", count: 3, free: 3 });
+  const row = { racing: false, fields, raceFieldsKnown: true, ranSlots: new Set<number>() };
+  assert.equal(canSet9339(row), true, "de frie felter kan stadig aendres");
+  assert.equal(isTraining9339(row), true);
+  const all = { ...row, fields: Array(5).fill(INJURED) };
+  assert.equal(canSet9339(all), false, "skadet hele dagen: intet at saette");
+  assert.equal(isTraining9339(all), false);
+});
+
+test("#9253 dayLoad: skadet + hvile er en hviledag; skadet paa alle pas er intet ord (tvungen hvile, ikke et valg)", () => {
+  assert.equal(dayLoad([INJURED, INJURED, "rest", "rest", "rest"]), "rest");
+  assert.equal(dayLoad(["rest", INJURED, "rest", INJURED, "rest"]), "rest");
+  assert.equal(dayLoad([INJURED, INJURED, INJURED, INJURED, INJURED]), null);
+  // Et enkelt traeningspas ved siden af skaden er stadig traening.
+  assert.notEqual(dayLoad([INJURED, INJURED, "rest", "rest", "endurance"]), "rest");
 });

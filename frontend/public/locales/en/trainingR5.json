@@ -10,6 +10,7 @@
     "hard": "Hard"
   },
   "load": {
+    "rest": "Rest day",
     "easy": "Easy day",
     "light": "Light day",
     "normal": "Normal day",
@@ -90,6 +91,9 @@
     "riskGeneric": "Hard raises injury risk"
   },
   "yourDay": {
+    "injured": "Injured",
+    "onSlots": "{n, plural, one {on session {list}} other {on sessions {list}}}",
+    "slotRange": "{from} to {to}",
     "onAll": "{n, plural, one {on # session} other {on all # sessions}}",
     "onSome": "on {n} of {total} sessions",
     "backToProgram": "Back to program"

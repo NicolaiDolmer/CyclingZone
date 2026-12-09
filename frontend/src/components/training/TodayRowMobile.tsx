@@ -45,6 +45,7 @@ export type TodayRowsMobileProps = {
   onChoose: (riderId: string, choice: QuickChoice) => void;
   // #6123: "Back to team program" under valget (null naar rytteren foelger holdet).
   renderReset?: (riderId: string) => ReactNode;
+  renderGameDayStrip?: (riderId: string) => ReactNode;
   errorFor?: (riderId: string) => string | null;
   busyFor: (riderId: string) => boolean;
   locked: boolean;
@@ -68,6 +69,7 @@ export default function TodayRowsMobile({
   pressedFor,
   onChoose,
   renderReset,
+  renderGameDayStrip,
   errorFor,
   busyFor,
   locked,
@@ -180,6 +182,7 @@ export default function TodayRowsMobile({
                   </div>
                 </div>
 
+                {!pickMode && renderGameDayStrip && <div className="mt-2">{renderGameDayStrip(rider.id)}</div>}
                 {!pickMode && (
                   <div
                     role="group"
