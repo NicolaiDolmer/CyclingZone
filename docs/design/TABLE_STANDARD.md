@@ -1,6 +1,6 @@
 # Tabelstandarden (TASTE P25): spec, teknik og udrulning
 
-> **Status: FORSLAG 8/12, afventer ejerens valg (#9329).** Reglerne står i [TASTE P25](TASTE.md). Dette dokument er den tekniske opskrift, inventeringen og udrulningsrækkefølgen. Intet bygges før ejer-ja.
+> **Status: LÅST 9/12, ejeren valgte B (#9329).** Reglerne står i [TASTE P25](TASTE.md). Dette dokument er den tekniske opskrift, inventeringen og udrulningsrækkefølgen. Variant A findes kun som automatisk fallback i browsere uden single-axis scroll containers.
 >
 > **Specifikationen er det levende wireframe** med ægte auktioner 8/12: `%OneDrive%\CyclingZone-context\private-handoffs\table-standard-2026-12-08\wireframe.html` (`?v=d-before|d-a|d-b|d-cols|m-before|m-after|m-full`). Billederne ligger samme sted i `shots/` (ægte holdnavne, derfor ikke på GitHub).
 
@@ -10,14 +10,14 @@
 |---|---|---|
 | Overskrift | Står fast ved rul ned | Står fast øverst på skærmen, også i «Fuld tabel» |
 | Navn | Nation og navn står fast ved rul til siden; rækkehandlingen står fast til højre | D-047: navn og tre tal uden vandret rul; «Fuld tabel» har navneblokken for sig |
-| Scrollbar | Altid synlig nederst på skærmen (A eller B) | «Fuld tabel»: fast over bundmenuen |
+| Scrollbar | Altid synlig nederst på skærmen (siden ruller, skinnen står fast; fallback: målt boks) | «Fuld tabel»: fast over bundmenuen |
 | Rækker | 33 px; kontroller 26 px; én værdi pr. celle | Som i dag; trykflader 44 px |
 | Kolonner | «Kolonner N/M» åbner arket med alle kolonner i grupper | Samme ark, samme valg |
 | Bredde | Efter indhold, loft 1600 px (P23) | Rammen |
 
 ## 2. Teknik (byg én gang i den fælles `DataTable`)
 
-**Variant B (anbefalet), Chrome/Edge 156+:**
+**Siden ruller, skinnen står fast (låst 9/12), Chrome/Edge 156+. Fallback i `@supports not`:**
 
 ```css
 .cz-table-scroller { overflow: auto clip; }          /* én-akset: ruller kun vandret */
@@ -26,7 +26,7 @@
 .cz-table-rail { position: sticky; inset-block-end: 0; overflow-x: scroll; }      /* scrollbar-skinne */
 @supports not named-feature(single-axis-scroll-container) {
   .cz-table-scroller { overflow: auto; max-block-size: calc(100dvh - var(--table-frame-top)); }
-  .cz-table-rail { display: none; }                   /* = variant A */
+  .cz-table-rail { display: none; }                   /* fallback: målt boks */
 }
 ```
 
@@ -40,7 +40,7 @@
 - **Kolonnearket:** én liste pr. tabel, grupperet. Låste kolonner (navn, sidens rækkehandling) kan ikke slås fra. Valget gemmes på kontoen (som Rytterdatabasens `table_hidden_columns_*`). De gamle lokale nøgler læses én gang og flyttes.
 - **Fuld tabel på telefon:** datablokken får `overflow: auto clip`, så overskriften følger siden. Skinnen står over bundmenuen (`inset-block-end: var(--bottom-nav-h)`).
 
-**Prøvet i wireframet (Chrome 158):** single-axis virker, overskriften følger siden, navnet står fast, og skinnen viser scrollbaren nederst. **Ikke prøvet:** Safari/iPhone og Firefox (fallback A), fysisk Android og skærmlæser.
+**Prøvet i wireframet (Chrome 158):** single-axis virker, overskriften følger siden, navnet står fast, og skinnen viser scrollbaren nederst. **Ikke prøvet:** Safari/iPhone og Firefox (fallback: målt boks), fysisk Android og skærmlæser.
 
 ## 3. Hvad der skal til i komponenten før udrulning
 
