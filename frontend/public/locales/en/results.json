@@ -81,6 +81,12 @@
       "action": "Show {pool}",
       "latest": "See the latest results"
     },
+    "otherPools": {
+      "title": "In other divisions",
+      "emptyHere": "Not in {pool}",
+      "emptyHereDesc": "The race is in another division. Open it below.",
+      "editions": "{count, plural, one {# edition} other {# editions}}"
+    },
     "emptySearch": {
       "title": "Try another search",
       "desc": "No finished race matches that name.",

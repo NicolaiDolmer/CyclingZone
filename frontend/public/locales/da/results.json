@@ -81,6 +81,12 @@
       "action": "Vis {pool}",
       "latest": "Se de seneste resultater"
     },
+    "otherPools": {
+      "title": "I andre divisioner",
+      "emptyHere": "Ikke i {pool}",
+      "emptyHereDesc": "Løbet køres i en anden division. Åbn det herunder.",
+      "editions": "{count, plural, one {# udgave} other {# udgaver}}"
+    },
     "emptySearch": {
       "title": "Prøv en anden søgning",
       "desc": "Intet afsluttet løb matcher det navn.",

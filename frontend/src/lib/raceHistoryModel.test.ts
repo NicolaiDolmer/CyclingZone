@@ -1,9 +1,39 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  normalizeRaceName, matchesSearch, finalStageByRace, buildRaceHistory, defendingChampion, paginate, routeEditionIds,
+  normalizeRaceName, matchesSearch, crossPoolSearchPattern, otherPoolMatches, finalStageByRace, buildRaceHistory, defendingChampion, paginate, routeEditionIds,
   type HistoryRow,
 } from "./raceHistoryModel.ts";
+
+test("#6514 8/12: søgemønster på tværs af puljer er accent-sikkert og løst", () => {
+  assert.equal(crossPoolSearchPattern("ib"), null);
+  assert.equal(crossPoolSearchPattern("Hexagone"), "%h%x%g%");
+  // "iberica" må ikke kræve "e"/"i"/"c": navnet staves "Ibérica" i spillet.
+  assert.equal(crossPoolSearchPattern("Vuelta Iberica"), "%v%l%t%b%r%");
+  assert.equal(crossPoolSearchPattern("aeiou"), "%a%e%i%o%u%");
+  assert.equal(crossPoolSearchPattern("saison"), "%s%a%i%s%o%n%", "aldrig et mønster, der henter alle løb");
+  const ilike = (pattern: string, name: string) =>
+    new RegExp(`^${pattern.split("%").map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, "i").test(name);
+  assert.ok(ilike(crossPoolSearchPattern("vuelta iberica")!, "Vuelta Ibérica"));
+  assert.ok(ilike(crossPoolSearchPattern("l'hexagone")!, "Tour de l'Hexagone"));
+});
+
+test("#6514 8/12: træffere i andre puljer, én pr. løb og pulje, egen pulje udeladt", () => {
+  const rows = [
+    { name: "Tour de l'Hexagone", race_type: "stage_race", race_class: "TourFrance", stages: 17, league_division_id: 1 },
+    { name: "Tour de l'Hexagone", race_type: "stage_race", race_class: "TourFrance", stages: 17, league_division_id: 1 },
+    { name: "Tour de l'Hexagone", race_type: "stage_race", race_class: "TourFrance", stages: 17, league_division_id: 1 },
+    { name: "Hexagone Mineur", race_type: "single", race_class: "Class2", stages: 1, league_division_id: 8 },
+    { name: "Hexagone Mineur", race_type: "single", race_class: "Class2", stages: 1, league_division_id: 4 },
+    { name: "Giro Veneto", race_type: "single", race_class: "ProSeries", stages: 1, league_division_id: 4 },
+  ];
+  const out = otherPoolMatches(rows, "hexagone", 8, [1, 2, 3, 4, 8]);
+  assert.deepEqual(out.map((m) => [m.name, m.poolId, m.editions]), [
+    ["Tour de l'Hexagone", 1, 3],
+    ["Hexagone Mineur", 4, 1],
+  ]);
+  assert.deepEqual(otherPoolMatches(rows, "  ", 8, []), []);
+});
 
 function pick(rows: HistoryRow[], name: string): HistoryRow {
   const r = rows.find((x) => x.name === name);

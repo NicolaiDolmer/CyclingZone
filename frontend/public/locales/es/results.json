@@ -90,6 +90,12 @@
       "action": "Mostrar {pool}",
       "latest": "Ver los últimos resultados"
     },
+    "otherPools": {
+      "title": "En otras divisiones",
+      "emptyHere": "No está en {pool}",
+      "emptyHereDesc": "La carrera se disputa en otra división. Ábrela abajo.",
+      "editions": "{count, plural, one {# edición} other {# ediciones}}"
+    },
     "emptySearch": {
       "title": "Prueba con otra búsqueda",
       "desc": "Ninguna carrera terminada coincide con ese nombre.",

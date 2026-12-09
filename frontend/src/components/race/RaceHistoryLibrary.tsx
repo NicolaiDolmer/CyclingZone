@@ -19,7 +19,8 @@ import { useSortState, sortRows } from "../../lib/useTableSort.js";
 import { applySeniorSquadFilter } from "../../lib/seniorScope.ts";
 import {
   buildRaceHistory, matchesSearch, paginate, routeEditionIds, HISTORY_PAGE_SIZE,
-  type HistoryRace, type HistoryRow, type ProfileRow, type ResultRow,
+  crossPoolSearchPattern, otherPoolMatches,
+  type HistoryRace, type HistoryRow, type ProfileRow, type ResultRow, type PoolRaceRow, type OtherPoolMatch,
 } from "../../lib/raceHistoryModel.ts";
 import FilterBarBase from "../ui/FilterBar.jsx";
 import { DataTable as DataTableBase } from "../ui/DataTable.jsx";
@@ -181,6 +182,21 @@ async function loadHistory({ poolId, teamId }: { poolId: number; teamId: string 
   return buildRaceHistory({ races: flat, upcoming, winnerRows, myRows, profiles });
 }
 
+// #6514 (ejer 8/12): søgningen finder løb i alle divisioner. Et løst ilike-mønster
+// (crossPoolSearchPattern) holder svaret lille; den præcise, accent-uafhængige
+// filtrering sker i otherPoolMatches. Kun afsluttede seniorudgaver, som tabellen.
+async function loadPoolRaces(query: string): Promise<PoolRaceRow[]> {
+  const pattern = crossPoolSearchPattern(query);
+  if (!pattern) return [];
+  // pagination-safe: fetchAllRows; mønstret afgrænser til få hundrede rækker.
+  return (await fetchAllRows(() => applySeniorSquadFilter(supabase
+    .from("races")
+    .select("id, name, race_type, race_class, stages, league_division_id"))
+    .eq("status", "completed")
+    .ilike("name", pattern)
+    .order("id", { ascending: true }))) as PoolRaceRow[];
+}
+const CROSS_POOL_DEBOUNCE_MS = 250;
 
 // #7533: værdi pr. sorterbar kolonne (null = sidst i begge retninger, jf. sortRows).
 // Terræn = løbets hårdeste kategori; vindere = antal udgaver.
@@ -247,6 +263,25 @@ export default function RaceHistoryLibrary() {
   }, [poolId, team?.id, retryTick]);
 
   const retry = useCallback(() => setRetryTick((n) => n + 1), []);
+
+  // Træffere i de andre divisioner (ejer 8/12). Fejl her skjuler kun listen;
+  // tabellen for den valgte pulje virker uændret.
+  const [poolRaces, setPoolRaces] = useState<{ query: string; rows: PoolRaceRow[] } | null>(null);
+  useEffect(() => {
+    if (!crossPoolSearchPattern(search)) { setPoolRaces(null); return undefined; }
+    let alive = true;
+    const timer = setTimeout(() => {
+      loadPoolRaces(search)
+        .then((rowsFound) => { if (alive) setPoolRaces({ query: search, rows: rowsFound }); })
+        .catch((e) => { console.error("Race history cross-pool search failed:", e); if (alive) setPoolRaces(null); });
+    }, CROSS_POOL_DEBOUNCE_MS);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [search]);
+  const poolOrder = useMemo(() => pools.map((p) => p.id), [pools]);
+  const others: OtherPoolMatch[] = useMemo(
+    () => (poolRaces ? otherPoolMatches(poolRaces.rows, poolRaces.query, poolId, poolOrder) : []),
+    [poolRaces, poolId, poolOrder],
+  );
 
   // #7533 (ejer 2/11): alle kolonner sorterer; sorteringen sker før sideopdelingen.
   // Første klik er stigende (A→Å, bedste placering øverst), som kalendertabellen; kun antal udgaver starter faldende.
@@ -347,7 +382,13 @@ export default function RaceHistoryLibrary() {
   const ownPoolLabel = pools.find((p) => p.id === team?.poolId)?.label;
   const poolOptions = pools.map((p) => ({ value: String(p.id), label: p.label }));
 
-  const emptyNode = search ? (
+  const emptyNode = search && others.length ? (
+    <EmptyState
+      icon={<FlagIcon size={26} aria-hidden="true" />}
+      title={t("raceHistory.otherPools.emptyHere", { pool: pools.find((p) => p.id === poolId)?.label ?? "" })}
+      description={t("raceHistory.otherPools.emptyHereDesc")}
+    />
+  ) : search ? (
     <EmptyState
       icon={<FlagIcon size={26} aria-hidden="true" />}
       title={t("raceHistory.emptySearch.title")}
@@ -426,6 +467,35 @@ export default function RaceHistoryLibrary() {
                 </span>
               )}
             </div>
+          )}
+          {others.length > 0 && (
+            <section className="mt-6" data-testid="race-history-other-pools" aria-labelledby="race-history-other-pools-title">
+              <h2 id="race-history-other-pools-title" className="mb-2 text-[15px] font-semibold text-cz-1">
+                {t("raceHistory.otherPools.title")}
+              </h2>
+              <div className="divide-y divide-cz-border rounded-cz border border-cz-border bg-cz-card">
+                {others.map((m) => (
+                  <Link
+                    key={m.key}
+                    to={raceArchiveHref(m.name, m.raceType, m.poolId)}
+                    className="flex items-baseline justify-between gap-4 px-4 py-[9px] hover:bg-cz-subtle"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-[13.5px] font-medium text-cz-1">{m.name}</span>
+                      <span className="block font-data text-3xs text-cz-3">
+                        {[m.raceClass ? t(`races:classOption.${m.raceClass}`, { defaultValue: m.raceClass }) : null,
+                          m.raceType === "stage_race" ? t("raceHistory.stages", { count: m.stages }) : t("raceHistory.oneDay")]
+                          .filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right font-data text-xs text-cz-2 tabular-nums">
+                      {pools.find((p) => p.id === m.poolId)?.label ?? ""}
+                      <span className="block text-3xs text-cz-3">{t("raceHistory.otherPools.editions", { count: m.editions })}</span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
           )}
         </>
       )}
