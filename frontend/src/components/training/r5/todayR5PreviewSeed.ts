@@ -86,6 +86,10 @@ export function seedTodayR5Preview(): void {
       "rider-r5-8": { race: "Tour de Preview" },
     };
     seed.decisionCard = false;
+    // #9253: ?restDay9253=1 giver Kenji hvile paa sine raske pas (skadet i pas 1-2), saa dagen er en hviledag.
+    if (new URLSearchParams(window.location.search).get("restDay9253") === "1") {
+      seed.plans["rider-r5-7"] = { focus: "tempo", intensity: "rest" };
+    }
   }
   seed.decisionCard = true;
   seed.fatigueDays70 = { "rider-r5-3": 2, "rider-r5-6": 1 };
