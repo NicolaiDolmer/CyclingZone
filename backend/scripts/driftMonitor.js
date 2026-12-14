@@ -31,7 +31,7 @@ async function runAudit() {
     // post-#2594) — JS-checket nedenfor er eneste vej (billigt, intet SQL at
     // vedligeholde). Scope: KUN menneske-ejede ryttere (owner_is_ai=false) —
     // #1309-invarianten gælder manager-signeringer; AI-/bank-ejede har legitimt
-    // salary=null (verificeret i prod 18/7: 4.322 AI-ejede uden løn vs 1.608 med).
+    // salary=null (verificeret i prod 18/7; tal holdes privat, AGENTS 17).
     // #9289 (14/12): loftet følger løn-formlen (SALARY_RATE_PRODUCTION, #3989), og
     // ALLE rækker hentes side for side (før så vagten kun de første 1.000).
     try {
