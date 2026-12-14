@@ -219,6 +219,33 @@ En tabel er så bred, som dens kolonner har brug for, og den strækkes aldrig ud
 3. **UI og UX hører sammen.** En TASTE-ændring beskriver både udseendet (UI) og brugen (UX): hvad spilleren skal gøre, hvor mange tryk, tastatur, skærmlæser, telefon.
 4. **Låst er låst.** En valgt standard for computer og telefon står fast. Den åbnes kun igen, hvis ejeren selv beder om det, eller hvis en måling viser et konkret problem. Så slipper vi for frem og tilbage.
 
+### P25 · Tabelstandarden: alle tabeller ens (LÅST 9/12, ejer valgte B, #9329)
+
+> **Status: låst 9/12 (ejer-beslutning på #9329).** Specifikationen er det levende wireframe; detaljer, inventering og udrulning står i [`TABLE_STANDARD.md`](TABLE_STANDARD.md). Den fælles komponent bygges først bag `tanstack_table_9074`, derefter én tabel pr. PR med før/efter og ejerens «merge», Auktioner først.
+
+Alle datatabeller i manager-appen (ca. 150, se inventeringen) bygges på den fælles TanStack-`DataTable` (P22) og opfører sig ens:
+
+1. **Overskriften bliver stående**, når spilleren ruller ned.
+2. **Nation og navn bliver stående**, når spilleren ruller til siden. Tabellens rækkehandling (fx «Byd») står fast i højre kant.
+3. **Scrollbaren er altid synlig.** Er tabellen bredere end rammen, står den vandrette scrollbar nederst på skærmen, også før spilleren har rullet. Siden ruller som én flade, overskriften står øverst på skærmen, og scrollbaren står fast nederst, så længe tabellen er i billedet (single-axis scroll container, Chrome/Edge 156+, også Android).
+   - **Automatisk fallback (Safari, iPhone, Firefox):** tabellens rulleboks måles fra sin egen top, så bunden altid står på skærmen. Spilleren har så to rulleflader (siden og boksen), men scrollbaren er stadig synlig.
+4. **Rækkerne er 33 px** på computeren (`dense` er standard på alle datatabeller). Kontroller i rækker er 26 px høje. Én værdi pr. celle: bud og sluttid står i hver sin kolonne. Trykflader på touch er stadig 44 px (P16).
+5. **Én kolonneknap pr. tabel**, «Kolonner N/M» i titellinjen (P21). Den åbner kolonnearket med **alle** tabellens kolonner i grupper, med «Vis alle» / «Skjul alle» pr. gruppe. Navnet er altid synligt. Valget gemmes på kontoen. Evne-knapperne over tabellen og sidernes egne kolonnevælgere udgår.
+6. **Telefon:** D-047 er uændret (navn og tre tal uden vandret rul). Formen vælges af rammens bredde med container queries, ikke af skærmen. «Fuld tabel» får også sticky overskrift og scrollbaren fast over bundmenuen.
+7. **Sortering, tilstande og tastatur** som P22 og skabelonen. Rulleområdet er en navngiven region med `tabindex="0"`, så det kan rulles med tastaturet.
+
+- **Spørgsmål:** Bliver overskrift og navn stående, er scrollbaren synlig uden at rulle, er rækkerne 33 px, og viser kolonnearket alle kolonner?
+
+### P26 · Moderne CSS som tilføjelse, aldrig som krav (FORSLAG 8/12, afventer ejerens beslutning, #9327)
+> **Status: forslag efter P24, ikke besluttet.** P25 er låst for sig 9/12; P26 afgøres separat. Alt herunder er progressive enhancement: Safari, iPhone og Firefox skal se rigtige og pæne ud uden det, og ingen funktion må kræve det.
+
+1. **Hairlines i gitre med gap decorations.** Gitre med felter side om side (nøgletal-strimler, kortgitre, palmarès-matricen i #6514) får skillelinjer med `column-rule`/`row-rule` på selve gitteret. I dag står `divide-x`/`divide-y` 58 steder i koden, og de tegner forkert, når rækken brydes (linjen havner i venstre kant af den nye række). Gap decorations følger brydningen. Fallback: browsere uden understøttelse (`@supports not (row-rule: 1px solid)`) beholder dagens kantlinjer. Linjen er 1 px `--border`, uden skygge. **Ikke** i `<table>`, hvor P25's cellekanter gælder; gap decorations virker kun på grid, flex og multicol.
+2. **Læsbar tekst på farvede flader med `contrast-color()`.** Tekst og ikoner på en farve, vi ikke kender på forhånd (holdfarver, trøjer, brugervalgte farver), får `color: contrast-color(var(--fill))`. Fallback: vores egen beregnede sort/hvid-farve (samme regel i JS), så Safari før understøttelsen aldrig får ulæselig tekst. **Fund 8/12:** spillets data har endnu ingen holdfarver (ingen farvekolonner i `schema-snapshot.json`), og ratingfarverne (`statColor`) farver teksten, ikke fladen. Reglen gælder derfor fra den dag, holdfarver eller trøjer kommer, og for nye farvede mærker. Eksisterende guld- og statusmærker har faste, kontrastmålte farver og ændres ikke.
+3. **Siden bag en dialog ruller ikke med.** Den fælles `Modal` (en `div` med `role="dialog"`, ikke `<dialog>`) får `overscroll-behavior: contain` både på panelet og på laget bagved. Rul i dialogen eller på det mørke lag bevæger ikke siden bagved. Det samme gælder `PhoneSheet`, `RaceSheet` og hover-kortet, som allerede har det på panelet. Fallback: i browsere, hvor laget bagved ikke kan holde rullet, opfører siden sig som i dag. Hvis vi senere flytter til `<dialog>`, gælder reglen for `dialog` og `::backdrop`.
+4. **Tekststørrelse fra systemet** (`<meta name="text-scale" content="scale">`) slås **ikke** til i dette forslag. Det er målt for sig (#9327, punkt «Mål først»), og ejeren beslutter ud fra målingen.
+
+- **Spørgsmål:** Ser gitrene ens ud med og uden gap decorations, er teksten læsbar på alle farvede flader, og står siden stille, når der rulles i en dialog?
+
 ## 2. Genre-referencer: hvad de gør bedre, hvad vi ikke vil
 
 | Reference | Det de gør bedre end os (lær) | Det vi IKKE vil have (undgå) |
