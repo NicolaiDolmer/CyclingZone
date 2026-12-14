@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (9/12):** Ejeren: visuelt go på #9323 → #9342 → #9341 (træning, i den rækkefølge) + #9338 (tour + legacy-sletning) · wireframes v13 #9253 · tabel-standard A/B (#9330) · #9331 rebase på main (Codex) · #9304 kræver grøn PG17-shard 2 + patch note-go. Fuld liste: #9289.
+> **🎯 Next action (14/12):** Ny dirigent efter brief på #9289 (14/12): maks 3 spor (oprydning · resultatarkiv #6514 · tabelstandard B). Ejeren taler kun med dirigenten; ingen Codex via skærm. #9323 med ejeren 15/12. Løn over loft: årsag før prod-ændring.
 >
 > **🤖 Working agent:** Ingen aktiv session (dirigent-natten 8-9/12 afsluttet; alle tog færdige).
 
