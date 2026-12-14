@@ -141,7 +141,13 @@ export default function RaceHistoryPage() {
       if (raceTypeFilter) metaQuery = metaQuery.eq("race_type", raceTypeFilter);
       if (poolId != null) metaQuery = metaQuery.eq("league_division_id", poolId);
       const [metaRes, sumRes] = await Promise.all([
-        metaQuery.order("edition_year", { ascending: false, nullsFirst: false }).limit(1),
+        // edition_year er ens for alle udgaver i prod (2026), så created_at
+        // afgør, hvilken udgave der er nyest (ellers vises fx 21 etaper, hvor
+        // den nyeste udgave kun havde 17).
+        metaQuery
+          .order("edition_year", { ascending: false, nullsFirst: false })
+          .order("created_at", { ascending: false })
+          .limit(1),
         supabase.rpc("race_history_summary", { p_name: raceName, p_race_type: raceTypeFilter, p_pool: poolId }),
       ]);
       if (metaRes.error || sumRes.error) { setLoadError(true); return; }

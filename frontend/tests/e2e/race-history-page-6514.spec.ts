@@ -81,7 +81,10 @@ async function setup(page: Page): Promise<{ rpcCalls: number; restCalls: number 
     const url = new URL(route.request().url());
     if (!url.searchParams.get("select")?.includes("squad")) return route.fallback();
     counts.restCalls += 1;
-    return json(route, [{ race_type: "stage_race", stages: 17, squad: "senior" }]);
+    // Som i prod: alle udgaver har samme edition_year. Uden created_at som
+    // sidste nøgle får siden en vilkårlig (ældre) udgave med 21 etaper.
+    const newestFirst = /created_at\.desc/.test(url.searchParams.get("order") ?? "");
+    return json(route, [{ race_type: "stage_race", stages: newestFirst ? 17 : 21, squad: "senior" }]);
   });
   await page.route("**/rest/v1/race_results?**", (route: Route) => route.abort());
   await login(page);
@@ -92,6 +95,15 @@ async function gotoRace(page: Page) {
   await page.goto(`/race-archive/${encodeURIComponent(RACE)}?type=stage_race&pool=1`);
   await expect(page.getByRole("heading", { name: RACE })).toBeVisible();
 }
+
+// Overskriften viser den nyeste udgaves etapetal, ikke en tilfældig udgaves.
+test("overskriften viser den nyeste udgaves etaper", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await setup(page);
+  await gotoRace(page);
+  await expect(page.getByText(/17 etaper/)).toBeVisible();
+  await expect(page.getByText(/21 etaper/)).toHaveCount(0);
+});
 
 test.describe("løbssiden #6514", () => {
   test("rekordlinje, palmarès over 7 sæsoner og rettede tal, med højst 2 requests", async ({ page }) => {
