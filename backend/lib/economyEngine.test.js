@@ -8,6 +8,7 @@ const {
   buildPoolTree,
   isMissingRetiredAtColumnError,
   buildSeasonEndPreviewRows,
+  resolveSeasonEndSponsor,
   loadHumanSeasonEndTeams,
   payDivisionBonuses,
   processDivisionEnd,
@@ -2256,6 +2257,34 @@ test("buildSeasonEndPreviewRows projects board modifier on the same path as seas
   assert.equal(preview.next_season_sponsor, 220);
   assert.equal(preview.board_goals_met, 1);
   assert.equal(preview.board_goals_total, 1);
+});
+
+// #9370 · Preview-sponsoren er den reelle udbetaling fra transition-planen
+// (gross × projiceret board-modifier × pullout, cappet af loftet), ikke det døde
+// teams.sponsor_income-felt.
+test("resolveSeasonEndSponsor: gross × projiceret modifier × pullout, cappet af loftet", () => {
+  const row = { sponsor_base: 400_000, sponsor_pullout_factor: 1.0, sponsor_payout_ceiling: 520_000 };
+  assert.equal(resolveSeasonEndSponsor(row, 1.1), 440_000);
+  assert.equal(resolveSeasonEndSponsor(row, 1.5), 520_000, "loftet capper");
+  assert.equal(resolveSeasonEndSponsor({ ...row, sponsor_pullout_factor: 0.5 }, 1.0), 200_000, "pullout stacker");
+  assert.equal(resolveSeasonEndSponsor(row, 1.5, true), 400_000, "board test-mode = neutral");
+  assert.equal(resolveSeasonEndSponsor(undefined, 1.1), 0, "parkeret hold uden planrække får intet");
+});
+
+test("buildSeasonEndPreviewRows med sponsorPlan ignorerer det døde sponsor_income-felt", () => {
+  const [preview] = buildSeasonEndPreviewRows({
+    teams: [{ id: "team-1", name: "T", division: 2, balance: 0, sponsor_income: 240_000, riders: [], board_profiles: [] }],
+    standings: [],
+    loanData: [],
+    noUpkeep: true,
+    sponsorPlan: {
+      byTeamId: new Map([["team-1", { sponsor_base: 400_000, sponsor_pullout_factor: 1.0, sponsor_payout_ceiling: 520_000 }]]),
+      boardTestMode: false,
+    },
+  });
+  assert.equal(preview.next_season_sponsor, 400_000);
+  assert.equal(preview.balance_after, 400_000);
+  assert.equal(preview.needs_emergency_loan, false);
 });
 
 // #1187 · Weekend-target-tracking flytter satisfaction løbende. Sæson-slut-

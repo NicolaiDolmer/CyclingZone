@@ -1886,7 +1886,23 @@ export async function repairSeasonEndFinanceAndBoard(seasonId, deps = {}) {
 // balance_after, needs_emergency_loan) bevares for kontrakt-stabilitet,
 // men balance_after og needs_emergency_loan reflekterer nu den samlede
 // transition og inkluderer sponsor-income.
-export function buildSeasonEndPreviewRows({ teams = [], standings = [], loanData = [], upkeepPerRaceDay = false, noUpkeep = false, seasonNumber = null } = {}) {
+// #9370 · Sponsor i preview'et skal være det beløb processSeasonStart faktisk
+// udbetaler, ikke det døde teams.sponsor_income × modifier. Kilden er
+// buildTransitionPlan's sponsor_breakdown (samme gross, kontrakt, pullout og loft
+// som udbetalingen, #2753); her lægges kun den PROJICEREDE board-modifier på,
+// fordi sæsonslut ændrer budget_modifier før næste sæsons udbetaling.
+// Et hold uden række i planen (parkeret, #4592) får ingen sponsor.
+export function resolveSeasonEndSponsor(planRow, projectedModifier, boardTestMode = false) {
+  if (!planRow) return 0;
+  const modifier = boardTestMode
+    ? 1.0
+    : (Number(projectedModifier) || 1.0) * (Number(planRow.sponsor_pullout_factor) || 1.0);
+  const modified = Math.round((Number(planRow.sponsor_base) || 0) * modifier);
+  const ceiling = Number(planRow.sponsor_payout_ceiling);
+  return Number.isFinite(ceiling) ? Math.min(modified, ceiling) : modified;
+}
+
+export function buildSeasonEndPreviewRows({ teams = [], standings = [], loanData = [], upkeepPerRaceDay = false, noUpkeep = false, seasonNumber = null, sponsorPlan = null } = {}) {
   return teams.map((team) => {
     const standing = standings.find(s => s.team_id === team.id);
     const riders = team.riders || [];
@@ -1950,7 +1966,11 @@ export function buildSeasonEndPreviewRows({ teams = [], standings = [], loanData
       .filter(s => s.division === team.division)
       .sort((a, b) => (b.total_points || 0) - (a.total_points || 0));
     const rank = divStandings.findIndex(s => s.team_id === team.id) + 1;
-    const nextSeasonSponsor = Math.round((team.sponsor_income || 0) * sponsorModifier);
+    // #9370 · med sponsorPlan (admin-endpointet) bruges den reelle udbetaling;
+    // uden (økonomi-simulationsscriptet) den gamle tilnærmelse.
+    const nextSeasonSponsor = sponsorPlan
+      ? resolveSeasonEndSponsor(sponsorPlan.byTeamId.get(team.id), sponsorModifier, sponsorPlan.boardTestMode)
+      : Math.round((team.sponsor_income || 0) * sponsorModifier);
     // #4385: med upkeep_per_race_day on trækkes intet fladt upkeep ved skiftet
     // (det trækkes pr. seniorløbsdag i løbet af sæsonen), så previewet viser 0.
     // #6936: med economy_no_upkeep_v1 on trækkes intet upkeep overhovedet.
