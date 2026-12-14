@@ -8,7 +8,7 @@
 >
 > **🎯 Next action (14/12):** Ny dirigent efter brief på #9289 (14/12): maks 3 spor (oprydning · resultatarkiv #6514 · tabelstandard B). Ejeren taler kun med dirigenten; ingen Codex via skærm. #9323 med ejeren 15/12. Løn over loft: årsag før prod-ændring.
 >
-> **🤖 Working agent:** Ingen aktiv session (dirigent-natten 8-9/12 afsluttet; alle tog færdige).
+> **🤖 Working agent:** Dirigent 14/12 (DOLMERPC) + 3 spor: cleanup-9289 (oprydning, punkt 1-7) · archive-6514 (#6514) · table-standard (#9329). Portræt #5113 kun forarbejde uden GPU.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
