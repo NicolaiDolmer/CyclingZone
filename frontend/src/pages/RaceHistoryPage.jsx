@@ -15,7 +15,7 @@ import {
 } from "../components/ui";
 import RaceLevelBadge from "../components/race/RaceLevelBadge.tsx"; // #8853
 import {
-  normalizeSummary, editionRows, awardedJerseys, raceRecords, riderKey, riderIdFromKey, stageRows, normalizeTabs, EMPTY_TABS,
+  normalizeSummary, editionRows, awardedJerseys, raceRecords, riderKey, riderIdFromKey, stageRows, lastStageByRace, normalizeTabs, EMPTY_TABS,
 } from "../lib/raceHistorySummary.ts";
 
 // #6514 trin 2 (ejerens valg 8/12: B + A's tabel). Løbssiden læser ét
@@ -209,6 +209,9 @@ export default function RaceHistoryPage() {
   // Trin 3: fanerne Hold og Etapevindere. Mobil har ingen matrix, så
   // "palmares" vises som vindere pr. sæson der.
   const stages = useMemo(() => stageRows(tabs.data), [tabs.data]);
+  // Mobil viser én sæson ad gangen: kun den udgaves kørte etaper (matrixen på
+  // desktop viser "–" for kortere udgaver, som i wireframet).
+  const lastStage = useMemo(() => lastStageByRace(tabs.data), [tabs.data]);
   const teams = tabs.data.teams;
   const showStages = isStageRace;
   const mobileView = view === "palmares" ? "table" : view;
@@ -457,7 +460,7 @@ export default function RaceHistoryPage() {
                     </thead>
                     <tbody className="tabular-nums">
                       {teams.map((tm) => (
-                        <tr key={tm.teamId} className="group hover:bg-cz-subtle">
+                        <tr key={tm.key} className="group hover:bg-cz-subtle">
                           <td className="sticky left-0 z-table-col max-w-[180px] truncate border-b border-cz-border bg-cz-card py-2 pe-3 font-medium text-cz-1 group-hover:bg-cz-subtle sm:max-w-[260px]">
                             <TeamLink id={tm.teamId} tab={undefined} className="hover:text-cz-accent-t transition-colors">{tm.team ?? "–"}</TeamLink>
                           </td>
@@ -537,7 +540,7 @@ export default function RaceHistoryPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {stages.map((st) => {
+                        {stages.filter((st) => st.stage <= (lastStage.get(stageSeason.raceId) ?? 0)).map((st) => {
                           const w = st.byRace.get(stageSeason.raceId) ?? null;
                           return (
                             <tr key={st.stage}>

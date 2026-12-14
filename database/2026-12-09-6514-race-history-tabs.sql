@@ -10,11 +10,15 @@
 --   * 'teams': hvert hold med mindst én top-3 i løbet: samlede sejre, podier,
 --     etapesejre, trøjer, holdkonkurrence og udgaver med top-3 (tælles pr.
 --     race_id, ikke pr. sæson). Holdnavnet er det nuværende (teams.name), med
---     resultatets navn som reserve, hvis holdet er væk.
+--     resultatets navn som reserve, hvis holdet er væk. Resultater uden
+--     team_id (AI-hold i de første sæsoner) grupperes på resultatets
+--     holdnavn, så summen af sejre altid er antallet af udgaver (dirigent
+--     14/12: 4 af 6 er forkert info). teamId er da null.
 --
 -- Samme kanoniske regler som #9333: kun kørte udgaver, navnet matches som
 -- lighed (aldrig som mønster), #7031 (intet ungdomsklassement i U23/junior),
--- og rækker uden både rider_id og rider_name springes over.
+-- og rækker uden både en eksisterende rytter og rider_name springes over.
+-- Deterministisk rækkefølge: sidste sorteringsnøgle er altid en unik nøgle.
 -- Kun eksisterende indeks (idx_race_results_race_id_rank_id).
 -- SECURITY INVOKER: læseren ser kun, hvad RLS allerede tillader.
 BEGIN;
@@ -48,10 +52,11 @@ AS $$
     LEFT JOIN public.riders AS ri ON ri.id = rr.rider_id
     LEFT JOIN public.teams AS t ON t.id = rr.team_id
     WHERE rr.result_type = 'stage' AND rr.rank = 1
-      AND (rr.rider_id IS NOT NULL OR rr.rider_name IS NOT NULL)
+      AND (ri.id IS NOT NULL OR rr.rider_name IS NOT NULL)
   ), tm AS (
     -- Hold med top-3: samme kanoniske regler som rytterne.
-    SELECT rr.team_id,
+    SELECT coalesce(rr.team_id::text, 'n:' || rr.team_name) AS k,
+           max(rr.team_id::text) AS team_id,
            coalesce(max(t.name), max(rr.team_name)) AS team,
            count(*) FILTER (WHERE rr.result_type = 'gc' AND rr.rank = 1) AS wins,
            count(*) FILTER (WHERE rr.result_type = 'gc') AS podiums,
@@ -63,21 +68,21 @@ AS $$
     JOIN ed ON ed.id = rr.race_id
     LEFT JOIN public.teams AS t ON t.id = rr.team_id
     WHERE rr.rank <= 3
-      AND rr.team_id IS NOT NULL
+      AND (rr.team_id IS NOT NULL OR rr.team_name IS NOT NULL)
       AND rr.result_type IN ('gc', 'stage', 'points', 'mountain', 'young', 'team')
       AND (rr.result_type <> 'young' OR ed.has_youth)
       AND (rr.result_type <> 'stage' OR ed.race_type = 'stage_race')
-    GROUP BY rr.team_id
+    GROUP BY 1
   )
   SELECT jsonb_build_object(
     'stageWinners', coalesce((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
         'raceId', w.race_id, 'stage', w.stage_number, 'riderId', w.rider_id,
         'name', w.name, 'nat', w.nat, 'teamId', w.team_id, 'team', w.team))
-        ORDER BY w.season DESC, w.race_id, w.stage_number) FROM sw AS w), '[]'::jsonb),
+        ORDER BY w.season DESC, w.race_id, w.stage_number, w.rider_id, w.name) FROM sw AS w), '[]'::jsonb),
     'teams', coalesce((SELECT jsonb_agg(jsonb_build_object(
-        'teamId', m.team_id, 'team', m.team, 'wins', m.wins, 'podiums', m.podiums,
+        'key', m.k, 'teamId', m.team_id, 'team', m.team, 'wins', m.wins, 'podiums', m.podiums,
         'stageWins', m.stage_wins, 'jerseys', m.jerseys, 'teamWins', m.team_wins, 'editions', m.editions)
-        ORDER BY m.wins DESC, m.stage_wins DESC, m.podiums DESC, m.jerseys DESC, m.team) FROM tm AS m), '[]'::jsonb)
+        ORDER BY m.wins DESC, m.stage_wins DESC, m.podiums DESC, m.jerseys DESC, m.team, m.k) FROM tm AS m), '[]'::jsonb)
   );
 $$;
 

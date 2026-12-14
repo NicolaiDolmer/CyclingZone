@@ -277,6 +277,10 @@ test.describe("løbssiden #6514", () => {
     await expect(list.locator("tbody tr")).toHaveCount(5);
     await list.getByRole("button", { name: "Forrige sæson" }).click();
     await expect(list.getByRole("link", { name: /Sæson 6/ })).toBeVisible();
+    // Sæson 1 havde kun 4 etaper: listen viser ikke en etape 5, der aldrig blev kørt.
+    for (let i = 0; i < 5; i += 1) await list.getByRole("button", { name: "Forrige sæson" }).click();
+    await expect(list.getByRole("link", { name: /Sæson 1/ })).toBeVisible();
+    await expect(list.locator("tbody tr")).toHaveCount(4);
     await expect(page.getByTestId("race-history-winners")).toBeHidden();
     await view.getByRole("button", { name: "Hold" }).click();
     await expect(page.getByTestId("race-history-teams").locator("tbody tr")).toHaveCount(6);

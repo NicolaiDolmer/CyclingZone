@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  normalizeSummary, editionRows, awardedJerseys, raceRecords, riderKey, riderIdFromKey, stageRows, normalizeTabs,
+  normalizeSummary, editionRows, awardedJerseys, raceRecords, riderKey, riderIdFromKey, stageRows, lastStageByRace, normalizeTabs,
   type SummaryFinal, type RaceHistorySummary,
 } from "./raceHistorySummary.ts";
 
@@ -107,4 +107,23 @@ test("#6514 trin 3: stageRows er etape x udgave, to udgaver i samme saeson er to
   assert.equal(rows[0].byRace.get("s2-d1")?.name, "Ana");
   assert.equal(rows[0].byRace.get("s2-d2")?.name, "Eva");
   assert.equal(rows[2].byRace.has("s1"), false);
+});
+
+test("#6514 trin 3: lastStageByRace giver hver udgaves sidste kørte etape", () => {
+  const w = (raceId: string, stage: number) =>
+    ({ raceId, stage, riderId: null, name: "X", nat: null, teamId: null, team: null });
+  const last = lastStageByRace({ teams: [], stageWinners: [w("s1", 21), w("s1", 3), w("s6", 17), w("s6", 2)] });
+  assert.equal(last.get("s1"), 21);
+  assert.equal(last.get("s6"), 17);
+  assert.equal(last.has("s2"), false);
+});
+
+test("#6514 trin 3: AI-hold uden id faar en unik noegle fra navnet", () => {
+  const t = normalizeTabs({ stageWinners: [], teams: [
+    { teamId: "t1", team: "Real", wins: 1, podiums: 1, stageWins: 0, jerseys: 0, teamWins: 0, editions: 1 },
+    { key: "n:AI Squad", teamId: null, team: "AI Squad", wins: 1, podiums: 1, stageWins: 0, jerseys: 0, teamWins: 0, editions: 1 },
+  ] });
+  assert.equal(t.teams[0].key, "t1");
+  assert.equal(t.teams[1].key, "n:AI Squad");
+  assert.equal(t.teams[1].teamId, null);
 });

@@ -52,7 +52,10 @@ export interface StageWinner {
 
 /** Et hold med top-3 i løbet (trin 3, fanen Hold). */
 export interface SummaryTeam {
-  teamId: string;
+  /** Unik nøgle: team_id, eller "n:<holdnavn>" for AI-hold uden id. */
+  key: string;
+  /** null for resultater uden hold-id (AI-hold i de første sæsoner). */
+  teamId: string | null;
   team: string | null;
   wins: number;
   podiums: number;
@@ -83,7 +86,7 @@ export function normalizeTabs(raw: unknown): RaceHistoryTabs {
     stageWinners: Array.isArray(r.stageWinners)
       ? r.stageWinners.map((w) => ({ ...w, riderId: w.riderId ?? null, name: w.name ?? null, nat: w.nat ?? null, teamId: w.teamId ?? null, team: w.team ?? null }))
       : [],
-    teams: Array.isArray(r.teams) ? r.teams.map((m) => ({ ...m, team: m.team ?? null, editions: m.editions ?? 0 })) : [],
+    teams: Array.isArray(r.teams) ? r.teams.map((m) => ({ ...m, key: m.key ?? m.teamId ?? `n:${m.team}`, teamId: m.teamId ?? null, team: m.team ?? null, editions: m.editions ?? 0 })) : [],
   };
 }
 
@@ -139,6 +142,17 @@ export function stageRows(t: RaceHistoryTabs): StageRow[] {
     if (!row.byRace.has(w.raceId)) row.byRace.set(w.raceId, w);
   }
   return [...rows.values()].sort((a, b) => a.stage - b.stage);
+}
+
+/**
+ * Sidste etape med en vinder pr. udgave. Udgaver har forskelligt antal etaper
+ * (fx 21 i sæson 1, 17 i sæson 6); etaper efter den sidste blev aldrig kørt og
+ * må ikke vises som "ingen vinder".
+ */
+export function lastStageByRace(t: RaceHistoryTabs): Map<string, number> {
+  const last = new Map<string, number>();
+  for (const w of t.stageWinners) last.set(w.raceId, Math.max(last.get(w.raceId) ?? 0, w.stage));
+  return last;
 }
 
 export interface EditionRow {

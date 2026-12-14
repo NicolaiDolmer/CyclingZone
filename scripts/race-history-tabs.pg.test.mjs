@@ -39,7 +39,7 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO authenticated, service_role;
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 const S1 = id(1), S2 = id(2);
 const D1 = id(11), D2 = id(12), U23 = id(13), ONE_DAY = id(14), PLANNED = id(15);
-const ANA = id(21), BO = id(22);
+const ANA = id(21), BO = id(22), GONE = id(23);
 const T_A = id(31), T_B = id(32), T_GONE = id(33);
 
 async function setup() {
@@ -68,6 +68,11 @@ async function setup() {
       ('${D1}', 2, 'stage', 1, NULL, NULL, '${T_B}', 'Team B'),
       ('${D1}', 3, 'stage', 1, NULL, 'Old Rider', '${T_GONE}', 'Gone Team'),
       ('${D2}', 1, 'stage', 1, '${BO}', NULL, '${T_B}', 'Team B'),
+      -- AI-hold uden team_id (de første sæsoner): grupperes på resultatets holdnavn.
+      ('${D1}', NULL, 'gc', 2, NULL, 'Ai Rider', NULL, 'AI Squad'),
+      ('${D1}', NULL, 'young', 1, NULL, 'Ai Rider', NULL, 'AI Squad'),
+      -- Slettet rytter uden navn: springes over i etapevinderne.
+      ('${D1}', 4, 'stage', 1, '${GONE}', NULL, '${T_B}', 'Team B'),
       -- U23: ungdomstroejen taeller ikke (#7031), bjergtroejen goer.
       ('${U23}', NULL, 'young', 1, '${BO}', NULL, '${T_B}', 'Team B'),
       ('${U23}', NULL, 'mountain', 1, '${BO}', NULL, '${T_B}', 'Team B'),
@@ -110,11 +115,21 @@ test("#6514 race_history_tabs: etapevindere, hold og kanoniske regler", async (t
   assert.equal(teamA.wins, 2, "to udgaver i samme saeson er to sejre");
   assert.equal(teamA.editions, 2, "udgaver taelles pr. race_id");
   const teamB = all.teams.find((m) => m.teamId === T_B);
-  assert.equal(teamB.stageWins, 3, "holdets etapesejre taeller ogsaa uden rytternavn; endagsloebet er ude");
+  assert.equal(teamB.stageWins, 4, "holdets etapesejre taeller ogsaa uden rytternavn og for slettede ryttere; endagsloebet er ude");
   assert.equal(teamB.jerseys, 1, "#7031: ungdomstroejen i U23 taeller ikke");
   assert.equal(teamB.teamWins, 1);
   assert.equal(teamB.wins, 0, "planlagt udgave taeller ikke");
   assert.equal(all.teams[0].teamId, T_A, "sorteret efter sejre");
+  // AI-hold uden id taeller med via navnet, saa summen af podier gaar op.
+  const ai = all.teams.find((m) => m.key === "n:AI Squad");
+  assert.ok(ai, "AI-hold uden team_id er med");
+  assert.equal(ai.teamId, null);
+  assert.equal(ai.team, "AI Squad");
+  assert.equal(ai.podiums, 1);
+  assert.equal(ai.jerseys, 1);
+  assert.equal(all.teams.reduce((n, m) => n + m.podiums, 0), 3, "alle podier taelles");
+  assert.equal(new Set(all.teams.map((m) => m.key)).size, all.teams.length, "unik noegle pr. hold");
+  assert.deepEqual(await tabs(db, "giro della penisola"), all, "samme raekkefoelge ved nyt kald");
 
   const d1 = await tabs(db, "Giro della Penisola", "stage_race", 1);
   assert.equal(d1.stageWinners.length, 2);
