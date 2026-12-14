@@ -7,6 +7,7 @@ import 'dotenv/config';
 import { createClient } from '@supabase/supabase-js';
 import ws from 'ws';
 import fetch from 'node-fetch';
+import { fetchAllPages, findOrphanIssues, findSalaryIssues } from './driftMonitorChecks.js';
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -24,29 +25,25 @@ async function runAudit() {
     // 1. Tjek Salary-invarianter (#2594): løn er FROSSEN ved signering og re-prises
     // kun ved forlængelse, så en formel-sammenligning mod live-værdier ville flagge
     // enhver trænet rytter. Invarianterne der SKAL holde: (a) alle ejede ryttere har
-    // salary != null (#1309), (b) ingen løn over runaway-loftet (G4: sponsor 240k).
+    // salary != null (#1309), (b) ingen løn over runaway-loftet (SALARY_RUNAWAY_CEILING, #9289).
     //
     // #2674: der findes ingen check_salary_drift-RPC i databasen (aldrig oprettet
     // post-#2594) — JS-checket nedenfor er eneste vej (billigt, intet SQL at
     // vedligeholde). Scope: KUN menneske-ejede ryttere (owner_is_ai=false) —
     // #1309-invarianten gælder manager-signeringer; AI-/bank-ejede har legitimt
     // salary=null (verificeret i prod 18/7: 4.322 AI-ejede uden løn vs 1.608 med).
-    const SALARY_RUNAWAY_CEILING = 240000; // = sæson-sponsoratet (G4-loftet)
-    const { data: riders, error: queryError } = await supabase
-      .from('riders')
-      .select('id, firstname, lastname, salary')
-      .not('team_id', 'is', null)
-      .eq('owner_is_ai', false);
-
-    if (!queryError) {
-      riders.forEach(r => {
-        const name = `${r.firstname ?? ''} ${r.lastname ?? ''}`.trim();
-        if (r.salary == null) {
-          issues.push(`Salary Drift: Rider ${name} (${r.id}) er manager-ejet men har salary=null (#1309-invariant)`);
-        } else if (Number(r.salary) > SALARY_RUNAWAY_CEILING) {
-          issues.push(`Salary Drift: Rider ${name} (${r.id}) har løn ${r.salary} > runaway-loft ${SALARY_RUNAWAY_CEILING}`);
-        }
-      });
+    // #9289 (14/12): loftet følger løn-formlen (SALARY_RATE_PRODUCTION, #3989), og
+    // ALLE rækker hentes side for side (før så vagten kun de første 1.000).
+    try {
+      const riders = await fetchAllPages(() => supabase
+        .from('riders')
+        .select('id, firstname, lastname, salary')
+        .not('team_id', 'is', null)
+        .eq('owner_is_ai', false)
+        .order('id'));
+      issues.push(...findSalaryIssues(riders));
+    } catch (err) {
+      issues.push(`Drift-monitor kunne ikke tjekke løn: ${err.message}`);
     }
 
     // 2. Tjek Squad Limits
@@ -57,7 +54,10 @@ async function runAudit() {
       .eq('is_bank', false)
       .eq('is_frozen', false);
 
-    if (!teamsError) {
+    // #9289: en select-fejl larmer her som i de andre tjek (#3695-klassen).
+    if (teamsError) {
+      issues.push(`Drift-monitor kunne ikke tjekke holdstørrelser: ${teamsError.message}`);
+    } else {
       const limits = { 'D1': { min: 25, max: 30 }, 'D2': { min: 20, max: 28 }, 'D3': { min: 15, max: 25 } };
       teams.forEach(t => {
         const count = t.riders.length;
@@ -69,26 +69,20 @@ async function runAudit() {
     }
 
     // 3. Tjek forældreløse ryttere
-    const { data: orphanRiders, error: orphanError } = await supabase
-      .from('riders')
-      .select('id, firstname, lastname, team_id')
-      .not('team_id', 'is', null);
-
-    if (orphanError) {
-      // #3695: en select-fejl her skal larme, ikke forsvinde — en tidligere
-      // version selectede en ikke-eksisterende kolonne og blev 400'et tavst
-      // af denne gren, så monitoren rapporterede nul forældreløse ryttere
-      // uanset virkeligheden.
-      issues.push(`Drift-monitor kunne ikke tjekke forældreløse ryttere: ${orphanError.message}`);
-    } else {
-      const { data: allTeams } = await supabase.from('teams').select('id');
-      const teamIds = new Set(allTeams.map(t => t.id));
-      orphanRiders.forEach(r => {
-        if (!teamIds.has(r.team_id)) {
-          const name = `${r.firstname ?? ''} ${r.lastname ?? ''}`.trim();
-          issues.push(`Orphan Rider: ${name} (${r.id}) points to non-existent team ${r.team_id}`);
-        }
-      });
+    // #3695: en select-fejl her skal larme, ikke forsvinde — en tidligere
+    // version selectede en ikke-eksisterende kolonne og blev 400'et tavst,
+    // så monitoren rapporterede nul forældreløse ryttere uanset virkeligheden.
+    // #9289: begge lister hentes side for side (1.000-loftet).
+    try {
+      const orphanRiders = await fetchAllPages(() => supabase
+        .from('riders')
+        .select('id, firstname, lastname, team_id')
+        .not('team_id', 'is', null)
+        .order('id'));
+      const allTeams = await fetchAllPages(() => supabase.from('teams').select('id').order('id'));
+      issues.push(...findOrphanIssues(orphanRiders, allTeams.map(t => t.id)));
+    } catch (err) {
+      issues.push(`Drift-monitor kunne ikke tjekke forældreløse ryttere: ${err.message}`);
     }
 
     // Rapportér resultater
