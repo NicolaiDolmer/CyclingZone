@@ -30,7 +30,7 @@ import { TableRowContext } from "../tableRowContext.js";
 import { Segmented } from "../Segmented.jsx";
 import TableTitleBar from "../TableTitleBar.tsx";
 import { useIsMobileViewport, useMediaQuery } from "../../../hooks/useMediaQuery.ts";
-import { ariaRowCount, assertUniqueSortKeys, desktopColumns, shouldVirtualize, sortingStateFor } from "./tanstackTableModel.ts";
+import { SCROLL_BOX_QUERY, ariaRowCount, assertUniqueSortKeys, desktopColumns, frameBoxed, shouldVirtualize, sortingStateFor } from "./tanstackTableModel.ts";
 import { TableFrame, useFrameMode } from "./TableFrame.tsx";
 import type { VirtualRowsApi } from "./VirtualRows.tsx";
 
@@ -46,7 +46,6 @@ const VIRTUAL_FALLBACK_ROWS = 30;
 // (#9329, siden ruller) tegnes alle rækker; ingen tabel bag flaget har i dag over
 // VIRTUALIZE_ROW_THRESHOLD rækker. Virtualisering mod siden følger med den første
 // lange tabel, der flyttes over.
-const SCROLL_BOX_QUERY = "(min-width: 641px) and (min-height: 600px)";
 
 // Kolonne- og rækkeformen er sidens (samme løse kontrakt som DataTable.jsx).
 type Row = any;
@@ -214,7 +213,7 @@ function DesktopTable({
   const theadRef = useRef<HTMLTableSectionElement | null>(null);
   const frameMode = useFrameMode();
   const boxViewport = useMediaQuery(SCROLL_BOX_QUERY);
-  const hasScrollBox = frameMode === "box" && boxViewport;
+  const hasScrollBox = frameBoxed(frameMode, boxViewport);
   const virtual = shouldVirtualize(virtualize, modelRows.length, hasScrollBox);
   const [headHeight, setHeadHeight] = useState(0);
   useLayoutEffect(() => {
@@ -332,7 +331,7 @@ function DesktopTable({
             {viewModes && <Segmented className="ms-auto" {...viewModes} />}
           </div>
         )}
-        <TableFrame mode={frameMode} scrollerRef={scrollerRef} label={label} layoutKey={`${visibleCols.map((col) => col.key).join(",")}|${modelRows.length}`}>
+        <TableFrame mode={frameMode} scrollerRef={scrollerRef} label={label} tallViewport={boxViewport} layoutKey={`${visibleCols.map((col) => col.key).join(",")}|${modelRows.length}`}>
           <table className={TABLE} aria-label={label} aria-rowcount={ariaRowCount(modelRows.length, Boolean(empty))} data-sortable>
             <thead ref={theadRef}>
               <tr aria-rowindex={1}>

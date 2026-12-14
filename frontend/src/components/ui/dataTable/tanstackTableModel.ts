@@ -85,6 +85,15 @@ export function frameModeFor(supports: ((condition: string) => boolean) | null |
  * Skal skinnen (den faste scrollbar nederst) vises? Kun i "page"-formen, og kun
  * når tabellen faktisk er bredere end rammen (ellers er der intet at rulle).
  */
+/** Viewporte hvor fallback-boksen må rulle lodret (desktop/tablet, 6+ rækker).
+ * Lavere skærme (telefon på tværs) ruller siden; boksen må ikke fange dem (PAGE_TEMPLATES). */
+export const SCROLL_BOX_QUERY = "(min-width: 641px) and (min-height: 600px)";
+
+/** Fallback-boksen får kun lodret rul og målt højde på høje nok skærme. */
+export function frameBoxed(mode: FrameMode, tallViewport: boolean): boolean {
+  return mode === "box" && tallViewport;
+}
+
 export function showRail(mode: FrameMode, scrollWidth: number, clientWidth: number): boolean {
   return mode === "page" && scrollWidth - clientWidth > 1;
 }

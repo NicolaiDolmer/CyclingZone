@@ -8,18 +8,20 @@ import { fileURLToPath } from "node:url";
 import {
   MIN_BOX_PX,
   OTHER_GROUP,
+  SCROLL_BOX_QUERY,
   SINGLE_AXIS_QUERY,
   boxMaxHeightCss,
   columnCounts,
   columnSheetGroups,
   desktopColumns,
+  frameBoxed,
   frameModeFor,
   setGroupHidden,
   showRail,
   withoutLocked,
 } from "./tanstackTableModel.ts";
 import { buildColumnSheet } from "./columnSheet.ts";
-import { FRAME_BOX, FRAME_PAGE, RAIL } from "../dataTableStyles.js";
+import { FRAME_BOX, FRAME_FLAT, FRAME_PAGE, RAIL } from "../dataTableStyles.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const tableSource = readFileSync(join(here, "TanstackDataTable.tsx"), "utf8");
@@ -46,6 +48,16 @@ test("boksen måles fra sin egen top og trækker bundmenuen fra; aldrig under MI
   assert.equal(boxMaxHeightCss(null), `max(${MIN_BOX_PX}px, calc(100dvh - 0px - var(--cz-mobile-nav-offset, 0px)))`);
   assert.equal(boxMaxHeightCss(-5), boxMaxHeightCss(0));
   assert.equal(boxMaxHeightCss(Number.NaN), boxMaxHeightCss(0));
+});
+
+test("fallback-boksen fanger ikke lave skærme: kun box-form på høj nok skærm får lodret rul (Codex P2, PAGE_TEMPLATES)", () => {
+  assert.equal(SCROLL_BOX_QUERY, "(min-width: 641px) and (min-height: 600px)");
+  assert.equal(frameBoxed("box", true), true);
+  assert.equal(frameBoxed("box", false), false); // telefon på tværs (844 x 390): siden ruller
+  assert.equal(frameBoxed("page", true), false);
+  assert.equal(FRAME_FLAT, "overflow-x-auto");
+  assert.match(frameSource, /boxed \? \{ maxHeight: boxMaxHeightCss\(frameTop\) \}/);
+  assert.match(frameSource, /boxed \? FRAME_BOX : FRAME_FLAT/);
 });
 
 test("stilarterne: page = vandret rul og lodret clip; skjult scrollbar kun med skinne; skinnen er sticky uden skygge", () => {
@@ -122,7 +134,8 @@ test("kontrakt: TanstackDataTable bruger rammen, stickyEnd, renderHeader og comp
   assert.equal((tableSource.match(/stickyEnd: col\.stickyEnd/g) ?? []).length, 2); // th og td
   assert.match(tableSource, /col\.renderHeader\(\{ sort, sortDir, onSort, mobile: false \}\)/);
   // Virtualiseringen måler mod boksen og slås derfor fra i page-formen.
-  assert.match(tableSource, /const hasScrollBox = frameMode === "box" && boxViewport;/);
+  assert.match(tableSource, /const hasScrollBox = frameBoxed\(frameMode, boxViewport\);/);
+  assert.match(tableSource, /tallViewport=\{boxViewport\}/);
   // Den faste --table-sticky-offset-boks (SCROLLER) bruges ikke længere her.
   assert.doesNotMatch(tableSource, /\bSCROLLER\b/);
 });

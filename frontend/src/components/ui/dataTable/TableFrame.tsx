@@ -9,8 +9,8 @@
 // "box" (Safari, iPhone, Firefox): rammen er en boks, hvis højde måles fra dens
 // egen top, så bunden og scrollbaren står på skærmen.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from "react";
-import { FRAME_BOX, FRAME_PAGE, RAIL } from "../dataTableStyles.js";
-import { boxMaxHeightCss, frameModeFor, showRail, type FrameMode } from "./tanstackTableModel.ts";
+import { FRAME_BOX, FRAME_FLAT, FRAME_PAGE, RAIL } from "../dataTableStyles.js";
+import { boxMaxHeightCss, frameBoxed, frameModeFor, showRail, type FrameMode } from "./tanstackTableModel.ts";
 
 function supportsCss(): ((condition: string) => boolean) | null {
   if (typeof CSS === "undefined" || typeof CSS.supports !== "function") return null;
@@ -28,12 +28,14 @@ interface TableFrameProps {
   scrollerRef: MutableRefObject<HTMLDivElement | null>;
   /** Regionens navn (tabellens label), så rulleområdet kan findes og rulles med tastaturet. */
   label?: string;
+  /** Om viewporten er høj nok til fallback-boksen (SCROLL_BOX_QUERY). Ellers ruller siden. */
+  tallViewport: boolean;
   /** Ændres, når kolonnesættet eller rækkerne ændrer tabellens bredde. */
   layoutKey: string;
   children: ReactNode;
 }
 
-export function TableFrame({ mode, scrollerRef, label, layoutKey, children }: TableFrameProps) {
+export function TableFrame({ mode, scrollerRef, label, tallViewport, layoutKey, children }: TableFrameProps) {
   const railRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const [rail, setRail] = useState(false);
@@ -87,13 +89,14 @@ export function TableFrame({ mode, scrollerRef, label, layoutKey, children }: Ta
     };
   }, [rail, scrollerRef]);
 
-  const boxStyle: CSSProperties | undefined = mode === "box" ? { maxHeight: boxMaxHeightCss(frameTop) } : undefined;
+  const boxed = frameBoxed(mode, tallViewport);
+  const boxStyle: CSSProperties | undefined = boxed ? { maxHeight: boxMaxHeightCss(frameTop) } : undefined;
 
   return (
     <div data-table-frame={mode}>
       <div
         ref={scrollerRef}
-        className={mode === "page" ? FRAME_PAGE : FRAME_BOX}
+        className={mode === "page" ? FRAME_PAGE : boxed ? FRAME_BOX : FRAME_FLAT}
         data-rail={rail ? "on" : undefined}
         role="region"
         aria-label={label}

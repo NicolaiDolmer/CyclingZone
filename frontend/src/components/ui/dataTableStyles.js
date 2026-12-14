@@ -62,6 +62,8 @@ export const MOBILE_SCROLLER = "overflow-x-hidden supports-[overflow:clip]:overf
 // rammens egen top (inline max-height), ikke den faste --table-sticky-offset.
 export const FRAME_PAGE = "overflow-x-auto overflow-y-clip data-[rail=on]:[scrollbar-width:none]";
 export const FRAME_BOX = "overflow-auto";
+// FRAME_FLAT: fallback på lave skærme (telefon på tværs): kun vandret rul, siden ruller lodret.
+export const FRAME_FLAT = "overflow-x-auto";
 // Skinnen: en tom rulleflade i tabellens bredde, sticky over bundmenuen
 // (--cz-mobile-nav-offset, målt af MobileQuickNav). Hairline, ingen skygge.
 export const RAIL =
