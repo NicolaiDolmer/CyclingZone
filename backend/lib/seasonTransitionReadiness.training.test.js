@@ -168,7 +168,7 @@ test('season-end route checks settlement before claim and irreversible work', ()
 
 // Exercise the actual async route body with a fixed Date constructor, local SQL
 // reads and a claim sentinel. A blocked request must never reach the first write.
-for (const scenario of ['complete', 'pending', 'partial', 'missing', 'read_error']) {
+for (const scenario of ['complete', 'pending', 'partial', 'missing', 'read_error', 'flag_error']) {
   test(`season-end API at fixed 20:00: ${scenario} stops at the correct boundary`, async (t) => {
     await db.exec('CREATE TABLE app_config(key text PRIMARY KEY, value jsonb)');
     t.after(() => db.exec('DROP TABLE app_config'));
@@ -180,7 +180,8 @@ for (const scenario of ['complete', 'pending', 'partial', 'missing', 'read_error
     const bodyEnd = source.indexOf('\n});', bodyStart);
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
     const handler = new AsyncFunction('req', 'res', 'supabase', 'Date', 'assessSeasonEndBlockers', 'assessFinalTrainingDateSettlement', 'claimSeasonEndOrReject', 'captureApiRouteError', 'saleEscrowTransitionGuard', 'assertSeasonOverflowCapacity', 'SUNDAY_TRANSITION_FROM_SEASON', source.slice(bodyStart, bodyEnd));
-    const fixture = client(scenario === 'read_error' ? 'riders' : null);
+    const failTable = { read_error: 'riders', flag_error: 'app_config' }[scenario] ?? null;
+    const fixture = client(failTable);
     const supabase = { from(table) {
       if (table === 'seasons') {
         const chain = { select: () => chain, eq: () => chain, single: async () => ({ data: { ...season, status: 'active' }, error: null }) };
@@ -198,8 +199,9 @@ for (const scenario of ['complete', 'pending', 'partial', 'missing', 'read_error
       assertSeasonOverflowCapacity, SUNDAY_TRANSITION_FROM_SEASON);
     assert.equal(claimed, scenario === 'complete');
     if (scenario !== 'complete') {
-      assert.equal(status, scenario === 'read_error' ? 500 : 400);
-      assert.match(response.error, scenario === 'read_error' ? /fixture read failure/ : /2026-10-25/);
+      assert.equal(status, failTable ? 500 : 400);
+      const expected = { read_error: /fixture read failure/, flag_error: /smart_signup_placement_enabled.*read failed/ };
+      assert.match(response.error, expected[scenario] ?? /2026-10-25/);
     }
   });
 }

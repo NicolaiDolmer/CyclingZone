@@ -23,7 +23,8 @@ updates:
           - patch
     ignore:
       # PGlite 0.6 embeds PostgreSQL 19; readiness tests support 17/18.
-      # Revisit test-Postgres alignment in #6901. #8963 - review 2026-12-14
+      # Revisit test-Postgres alignment in #6901. #8963 - review 2027-01-14
+      # Genbekraeftet 14/12: #6901 er stadig aaben, PGlite latest 0.6.3 = PG19.
       - dependency-name: "@electric-sql/pglite"
         versions: [">=0.6.0"]
     # Express-ignoren er fjernet 2026-09-11 sammen med migrationen til
@@ -47,7 +48,8 @@ updates:
     ignore:
       # @vercel/og er låst på 1.0.1. 1.0.2+ edge-bundlen importerer 'module'
       # (via fflate), som Vercel-buildet ikke kan løse, så hele frontend-
-      # deployet fejler. Ikke en major-ignore. #6626 - review 2026-12-14
+      # deployet fejler. Ikke en major-ignore. #6626 - review 2027-01-14
+      # Genbekraeftet 14/12: npm har ingen version efter 1.0.3.
       - dependency-name: "@vercel/og"
         versions: [">1.0.1 <1.1.0"]
     # Frontend kører tailwindcss 4 (den gamle semver-major-ignore er fjernet,
