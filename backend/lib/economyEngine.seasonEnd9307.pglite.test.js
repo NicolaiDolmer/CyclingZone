@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { createPgFixtureClient } from "./testdb/createPgFixtureClient.js";
+import { isSmartSignupPlacementEnabled } from "./smartSignupPlacementFlag.js";
 
 process.env.SUPABASE_URL ??= "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_KEY ??= "test-service-key";
@@ -204,6 +205,42 @@ test("overflow preflight aborts before bonus, movements and messages, then ordin
     [{ status: "active" }, { status: "proposed" }]);
   assert.equal((await db.query("SELECT status FROM seasons WHERE id = $1", [SEASON])).rows[0].status, "active");
 
+  await db.exec("DELETE FROM teams WHERE league_division_id = 31; DELETE FROM league_divisions WHERE id = 31;");
+  await run();
+  await verifyCompleted(db);
+});
+
+test("failed smart signup flag read with an active overflow stops both season paths before writes", async (t) => {
+  const { db, calls, newClient } = await fixture(t);
+  const supabase = newClient();
+  const run = () => processSeasonEnd(SEASON, { supabase, now: NOW });
+  assert.equal(await isSmartSignupPlacementEnabled(supabase), false);
+  await db.query(`
+    INSERT INTO league_divisions (id, tier, pool_index, label, squad, overflow_season_id)
+    VALUES (31, 3, 1, 'Extra fixture', 'senior', $1)
+  `, [SEASON]);
+  await db.exec(`
+    UPDATE app_config SET value = '"on"' WHERE key = 'smart_signup_placement_enabled';
+    INSERT INTO teams (name, division, league_division_id, user_id)
+    SELECT 'Overflow manager ' || n, 3, 31, gen_random_uuid() FROM generate_series(1, 25) n;
+    ALTER TABLE app_config RENAME TO app_config_unavailable;
+  `);
+
+  const [adminPreflight] = await Promise.allSettled([assertSeasonOverflowCapacity(supabase, SEASON, 4)]);
+  const [seasonEnd] = await Promise.allSettled([run()]);
+  assert.deepEqual((await db.query("SELECT kind FROM events")).rows, []);
+  assert.equal(calls.some(({ operation }) => operation !== "select"), false);
+  for (const result of [adminPreflight, seasonEnd]) {
+    assert.equal(result.status, "rejected");
+    assert.ok(result.reason instanceof SeasonOverflowPreflightError);
+    assert.match(result.reason.cause.message, /smart_signup_placement_enabled.*read failed/);
+  }
+  assert.equal((await db.query("SELECT status FROM seasons WHERE id = $1", [SEASON])).rows[0].status, "active");
+
+  await db.exec("ALTER TABLE app_config_unavailable RENAME TO app_config");
+  await assert.rejects(run, (error) => error instanceof SeasonOverflowPreflightError
+    && /overflow capacity/.test(error.cause.message));
+  assert.deepEqual((await db.query("SELECT kind FROM events")).rows, []);
   await db.exec("DELETE FROM teams WHERE league_division_id = 31; DELETE FROM league_divisions WHERE id = 31;");
   await run();
   await verifyCompleted(db);

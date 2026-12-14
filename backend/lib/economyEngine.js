@@ -79,7 +79,7 @@ import { runParkingSweep, isParkedTeam, hasParkingSweepRunForSeason } from "./ma
 import { boardJudgmentHold, isComebackSeason } from "./boardComeback.js";
 import { buildTierInputs, planRealTeamReseed } from "./poolBalance.js";
 import { planOverflowConsolidation } from "./seasonOverflowPlacement.js";
-import { isSmartSignupPlacementEnabled } from "./smartSignupPlacementFlag.js";
+import { readSmartSignupPlacementForSeasonEnd } from "./smartSignupPlacementFlag.js";
 import { isPoolReseedEnabled, readPoolReseedThreshold } from "./poolReseedFlag.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
 import { closeTransferListingsForRiders } from "./marketUtils.js";
@@ -1565,6 +1565,16 @@ export class SeasonOverflowPreflightError extends Error {
   }
 }
 
+/** @param {SeasonOverflowClient} supabase */
+async function readSeasonOverflowFlag(supabase) {
+  try {
+    return await readSmartSignupPlacementForSeasonEnd(supabase);
+  } catch (error) {
+    // At this point no season writes have started, so the admin caller can release its claim.
+    throw new SeasonOverflowPreflightError(error);
+  }
+}
+
 export async function processSeasonEnd(seasonId, deps = {}) {
   console.log(`\n🏆 Processing season end: ${seasonId}`);
   const supabaseClient = deps.supabase ?? await getDefaultSupabaseClient();
@@ -1598,7 +1608,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
   // Load finance/board inputs before any writes, so relationship drift cannot
   // trigger division movement and then skip the finance loop.
   const teams = await loadHumanSeasonEndTeams(supabaseClient);
-  const overflowEnabled = await isSmartSignupPlacementEnabled(supabaseClient);
+  const overflowEnabled = await readSeasonOverflowFlag(supabaseClient);
   const isMovementSkippedFn =
     deps.isSeasonEndDivisionMovementSkipped ?? isSeasonEndDivisionMovementSkipped;
   const skipForOverflow = overflowEnabled ? await isMovementSkippedFn(supabaseClient) : undefined;
@@ -2893,7 +2903,7 @@ async function projectSeasonOverflow({ supabase, standings, seasonNumber, poolTr
  * @param {number} seasonNumber
  */
 export async function assertSeasonOverflowCapacity(supabase, seasonId, seasonNumber) {
-  if (!await isSmartSignupPlacementEnabled(supabase)) return;
+  if (!await readSeasonOverflowFlag(supabase)) return;
   const poolTree = await buildPoolTree(supabase, { includeSignupOverflow: true });
   if (![...poolTree.byId.values()].some((pool) => pool.overflow_season_id === seasonId)) return;
   const standings = await fetchAllRowsOrThrow(() => supabase.from("season_standings")
