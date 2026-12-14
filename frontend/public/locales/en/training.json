@@ -383,7 +383,7 @@
   "tour": {
     "focus": {
       "title": "Pick what each rider trains",
-      "body": "The focus decides which abilities grow fastest. Match it to the rider's type: a focus his type is weak in barely moves, no matter the intensity. Leave it blank and your assistant picks one that fits."
+      "body": "The focus decides which abilities grow fastest. Pick one that suits the rider's type. A focus the rider's type is weak in barely moves, whatever the intensity. Leave it blank and your assistant picks one that fits."
     },
     "runToday": {
       "title": "Train once a day",

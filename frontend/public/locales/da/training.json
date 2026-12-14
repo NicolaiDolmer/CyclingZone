@@ -383,7 +383,7 @@
   "tour": {
     "focus": {
       "title": "Vælg hvad hver rytter træner",
-      "body": "Fokus bestemmer hvilke evner der vokser hurtigst. Match det til rytterens type: et fokus hans type er svag i rykker næsten ikke, uanset intensitet. Lader du feltet stå tomt, vælger din assistent et der passer."
+      "body": "Fokus bestemmer, hvilke evner der vokser hurtigst. Vælg et fokus, der passer til rytterens type. Et fokus, som rytterens type er svag i, rykker næsten ikke, uanset intensitet. Lader du feltet stå tomt, vælger din assistent et, der passer."
     },
     "runToday": {
       "title": "Træn én gang om dagen",

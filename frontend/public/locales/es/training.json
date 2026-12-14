@@ -383,7 +383,7 @@
   "tour": {
     "focus": {
       "title": "Elige qué entrena cada ciclista",
-      "body": "El enfoque decide qué habilidades crecen más rápido. Ajústalo al tipo del ciclista: un enfoque en el que su tipo es débil apenas se mueve, sea cual sea la intensidad. Déjalo en blanco y tu asistente elegirá uno que encaje."
+      "body": "El enfoque decide qué habilidades crecen más rápido. Elige uno que encaje con el tipo del ciclista. Un enfoque en el que su tipo es débil apenas avanza, sea cual sea la intensidad. Si lo dejas en blanco, tu asistente elige uno que encaje."
     },
     "runToday": {
       "title": "Entrena una vez al día",

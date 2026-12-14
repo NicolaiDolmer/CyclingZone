@@ -383,7 +383,7 @@
   "tour": {
     "focus": {
       "title": "Choisis ce que chaque coureur entraîne",
-      "body": "L'axe décide quelles aptitudes progressent le plus vite. Adapte-le au type du coureur : un axe dans lequel son type est faible bouge à peine, quelle que soit l'intensité. Laisse-le vide et ton assistant en choisit un qui convient."
+      "body": "L'axe décide quelles aptitudes progressent le plus vite. Choisis-en un qui correspond au type du coureur. Un axe dans lequel son type est faible progresse à peine, quelle que soit l'intensité. Si tu le laisses vide, ton assistant en choisit un qui convient."
     },
     "runToday": {
       "title": "Entraîne-toi une fois par jour",
