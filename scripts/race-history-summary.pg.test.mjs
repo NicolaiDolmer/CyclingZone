@@ -39,8 +39,8 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO authenticated, service_role;
 
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 const S1 = id(1), S2 = id(2);
-const GIRO_D1 = id(11), GIRO_D2 = id(12), GIRO_S2 = id(13), OTHER = id(14);
-const ANA = id(21), BO = id(22), CY = id(23);
+const GIRO_D1 = id(11), GIRO_D2 = id(12), GIRO_S2 = id(13), OTHER = id(14), GIRO_U23 = id(15), GIRO_PLANNED = id(16);
+const ANA = id(21), BO = id(22), CY = id(23), GONE = id(29);
 
 async function setup() {
   const db = new PGlite();
@@ -54,7 +54,9 @@ async function setup() {
       ('${GIRO_D1}', 'Giro della Penisola', 'stage_race', 1, 'completed', '${S1}', 'senior'),
       ('${GIRO_D2}', 'Giro della Penisola', 'stage_race', 2, 'completed', '${S1}', 'senior'),
       ('${GIRO_S2}', 'Giro della Penisola', 'stage_race', 1, 'completed', '${S2}', 'senior'),
-      ('${OTHER}', 'Tour of Somewhere', 'stage_race', 1, 'completed', '${S1}', 'senior');
+      ('${OTHER}', 'Tour of Somewhere', 'stage_race', 1, 'completed', '${S1}', 'senior'),
+      ('${GIRO_U23}', 'Giro della Penisola', 'stage_race', 3, 'completed', '${S2}', 'u23'),
+      ('${GIRO_PLANNED}', 'Giro della Penisola', 'stage_race', 1, 'scheduled', '${S2}', 'senior');
     INSERT INTO public.riders VALUES ('${ANA}', 'Ana', 'Alto', 'CO'), ('${BO}', 'Bo', 'Berg', 'DK'), ('${CY}', 'Cy', 'Col', 'FR');
     -- Ana vinder begge udgaver i saeson 1 (division 1 og 2) og saeson 2.
     INSERT INTO public.race_results(race_id, result_type, rank, rider_id, rider_name, points_earned) VALUES
@@ -63,7 +65,13 @@ async function setup() {
       ('${GIRO_D1}', 'points', 1, NULL, NULL, 10),
       ('${GIRO_D2}', 'gc', 1, '${ANA}', NULL, 100), ('${GIRO_D2}', 'gc', 2, '${CY}', NULL, 50),
       ('${GIRO_S2}', 'gc', 1, '${ANA}', NULL, 100), ('${GIRO_S2}', 'gc', 2, NULL, 'Old Rider', 50),
-      ('${OTHER}', 'gc', 1, '${BO}', NULL, 100);
+      ('${OTHER}', 'gc', 1, '${BO}', NULL, 100),
+      -- U23 (#7031): ungdomstroeje og -point taeller ikke; Cy vinder samlet.
+      ('${GIRO_U23}', 'gc', 1, '${CY}', NULL, 100), ('${GIRO_U23}', 'young', 1, '${BO}', NULL, 999),
+      -- Planlagt udgave taeller ikke.
+      ('${GIRO_PLANNED}', 'gc', 1, '${BO}', NULL, 100),
+      -- Slettet rytter uden rider_name: intet navn, springes over.
+      ('${GIRO_S2}', 'gc', 3, '${GONE}', NULL, 30);
     INSERT INTO public.race_results(race_id, stage_number, result_type, rank, rider_id, rider_name) VALUES
       ('${GIRO_D1}', 1, 'stage', 1, '${BO}', NULL), ('${GIRO_D2}', 1, 'stage', 1, '${BO}', NULL),
       ('${GIRO_D1}', 2, 'stage', 1, NULL, NULL);
@@ -119,7 +127,20 @@ test("#6514 race_history_summary: review-fund 1-3 og adgang", async (t) => {
   assert.equal(ana.seasons.length, 3, "en post pr. udgave");
   const bo = all.riders.find((r) => r.key === BO);
   assert.equal(bo.stageWins, 2, "etapesejre i begge udgaver i saeson 1");
-  assert.equal(all.editions.length, 3);
+  assert.equal(all.editions.length, 4, "planlagt udgave er ikke med");
+
+  // #7031: ingen ungdomstroeje eller -point i U23.
+  assert.equal(all.finals.some((f) => f.type === "young"), false);
+  assert.equal(bo.jerseys, 0);
+  assert.equal(bo.points, 50, "Bo: kun gc-point fra division 1, ikke U23-ungdom eller planlagt udgave");
+  assert.equal(all.riders.find((r) => r.key === CY).wins, 1);
+  // Slettet rytter uden navn er ikke med.
+  assert.equal(keys.includes(GONE), false);
+  // Rekord for etapesejre og stabil sortering (wins, stageWins, ...).
+  assert.deepEqual(all.stageWinRecord.map((r) => r.key), [BO]);
+  assert.equal(all.riders[0].key, ANA);
+  const again = await summary(db, "Giro della Penisola", "stage_race", null);
+  assert.deepEqual(again.riders.map((r) => r.key), keys, "samme kald, samme raekkefoelge");
 
   // Adgang: kun authenticated/service_role, ikke anon.
   await db.exec("SET ROLE anon");
