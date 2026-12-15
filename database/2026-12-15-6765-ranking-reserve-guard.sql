@@ -88,12 +88,14 @@ GRANT EXECUTE ON FUNCTION public.note_ranking_shadow_read_failure_6765(text,inte
 
 -- Reservens tilstand + laesefejl-holdet i et laesekald (ingen laase).
 -- legacy_pending bruger samme definition som get_ranking_refresh_work_state.
+-- Mangler dirty_since ved ventende arbejde, regnes alderen fra sidste
+-- fuldfoerte refresh (lover aldrig mere, end reserven indeholder).
 CREATE OR REPLACE FUNCTION public.get_ranking_reserve_state_6765(p_now timestamptz DEFAULT clock_timestamp())
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path=public,pg_temp AS $$
   SELECT jsonb_build_object(
     'legacy_pending', w.requested_version > w.completed_version,
     'legacy_pending_age_ms', CASE WHEN w.requested_version > w.completed_version
-      THEN greatest(0, extract(epoch FROM (p_now - coalesce(w.dirty_since, p_now))) * 1000) ELSE 0 END,
+      THEN greatest(0, extract(epoch FROM (p_now - coalesce(w.dirty_since, w.last_completed_at, p_now))) * 1000) ELSE 0 END,
     'legacy_last_completed_at', w.last_completed_at,
     'read_failure_hold', coalesce(f.hold_until > p_now, false),
     'read_failure_count', coalesce(f.failure_count, 0),
