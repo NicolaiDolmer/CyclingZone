@@ -15774,12 +15774,32 @@ router.get("/admin/season-end-preview/:seasonId", requireAdmin, async (req, res)
     // #6990 · sæsonnummer til U25-målets aldersudledning (samme regel som season-end).
     const { data: previewSeason } = await supabase
       .from("seasons").select("number").eq("id", seasonId).maybeSingle();
-    const preview = buildSeasonEndPreviewRows({
-      teams, standings, loanData, upkeepPerRaceDay, noUpkeep,
-      seasonNumber: previewSeason?.number ?? null,
-    });
+    // #9370 · sponsoren skal være den reelle udbetaling (samme regnestykke som
+    // processSeasonStart), ikke det døde teams.sponsor_income-felt. Fejler planen,
+    // vises intet sponsortal frem for et forkert.
+    let sponsorPlan = null;
+    let sponsorError = null;
+    try {
+      const plan = await buildTransitionPlan({ supabase, fromSeasonId: seasonId });
+      sponsorPlan = {
+        byTeamId: new Map((plan.sponsor_breakdown || []).map((row) => [row.team_id, row])),
+        boardTestMode: Boolean(plan.sponsor_board_test_mode),
+      };
+    } catch (planError) {
+      // best-effort: fejlen sendes til Sentry og vises for admin som sponsor_error,
+      // og previewet bliver tomt frem for at vise forkerte sponsortal.
+      captureApiRouteError(planError, req);
+      sponsorError = planError.message;
+    }
+    const preview = sponsorPlan
+      ? buildSeasonEndPreviewRows({
+          teams, standings, loanData, upkeepPerRaceDay, noUpkeep,
+          seasonNumber: previewSeason?.number ?? null,
+          sponsorPlan,
+        })
+      : [];
 
-    res.json({ preview });
+    res.json({ preview, sponsor_error: sponsorError });
   } catch (e) { captureApiRouteError(e, req); res.status(500).json({ error: e.message }); }
 });
 
@@ -16284,7 +16304,7 @@ router.get("/admin/economy-overview", requireAdmin, async (req, res) => {
 
     let teamsQuery = supabase
       .from("teams")
-      .select("id, name, division, balance, sponsor_income, is_ai, is_bank, is_frozen, user_id")
+      .select("id, name, division, balance, is_ai, is_bank, is_frozen, user_id")
       .eq("is_bank", false);
     if (division) teamsQuery = teamsQuery.eq("division", parseInt(division, 10));
     if (q) teamsQuery = teamsQuery.ilike("name", `%${q}%`);
@@ -16320,7 +16340,6 @@ router.get("/admin/economy-overview", requireAdmin, async (req, res) => {
         name: t.name,
         division: t.division,
         balance: t.balance,
-        sponsor_income: t.sponsor_income,
         total_debt: totalDebt,
         debt_ceiling: debtCeiling,
         debt_ratio: computeDebtRatio(totalDebt, debtCeiling),
