@@ -23,14 +23,14 @@ export function failureBackoffMs(consecutiveFailures: number): number {
 
 export interface BatchResult {
   ok: boolean;
-  data?: { estimates?: Record<string, unknown>; maxLevel?: number; teamId?: string } | null;
+  data?: any; // serverens svar er utypet (apiFetch.data: unknown)
   retryAt?: number | null;
 }
 
 export interface EstimateBatcherDeps {
   fetchBatch: (ids: string[]) => Promise<BatchResult>;
   /** kaldes med serverens svar */
-  onSuccess: (data: NonNullable<BatchResult["data"]>) => void;
+  onSuccess: (data: any) => void;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
 }

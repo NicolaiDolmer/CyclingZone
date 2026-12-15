@@ -1884,9 +1884,7 @@
     "TS2339": 3
   },
   "src/lib/useScouting.js": {
-    "TS2322": 1,
-    "TS2339": 22,
-    "TS2769": 1
+    "TS2339": 16
   },
   "src/lib/useScoutingCentral.js": {
     "TS18046": 6,
