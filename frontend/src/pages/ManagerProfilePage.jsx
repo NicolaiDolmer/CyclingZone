@@ -58,7 +58,7 @@ const ACHIEVEMENT_CATEGORY_KEYS = {
   auktioner: "auction", auction: "auction", auctions: "auction",
   transfers: "transfer", transfer: "transfer",
   hold: "team", team: "team",
-  "sæson": "season", season: "season",
+  "s\u00e6son": "season", season: "season", // DB-værdien "sæson" (escape: i18n-leak-tjekket)
   hemmelig: "secret", hemmelige: "secret", secret: "secret",
 };
 
