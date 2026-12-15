@@ -61,10 +61,10 @@ function preflight(route) {
   return false;
 }
 
-async function installOnboardingMocks(page, { plans = {}, enabled = true } = {}) {
-  await page.route("**/api/me/onboarding-progress", route => preflight(route) || json(route, ONBOARDING_PROGRESS_OPEN));
+async function installOnboardingMocks(page, { plans = {}, enabled = true, progress = ONBOARDING_PROGRESS_OPEN, youth = YOUTH_SQUADS } = {}) {
+  await page.route("**/api/me/onboarding-progress", route => preflight(route) || json(route, progress));
   await page.route("**/api/training/me", route => preflight(route) || json(route, trainingMeResponse({ plans, enabled })));
-  await page.route("**/api/youth-squads", route => preflight(route) || json(route, YOUTH_SQUADS));
+  await page.route("**/api/youth-squads", route => preflight(route) || json(route, youth));
   await page.route("**/api/training/bulk", route => preflight(route) || json(route, {
     ok: true,
     applied: 2,
@@ -196,4 +196,56 @@ test("uden dagligt-traeningsflag er trin 2 et link til traeningssiden (#8939)", 
 
   await expect(card(page).getByRole("button", { name: "Brug den anbefalede plan" })).toHaveCount(0);
   await expect(card(page).getByRole("link", { name: "Vælg en plan" })).toHaveAttribute("href", "/training");
+});
+
+// Synligheden foelger kortets fire trin, ikke serverens gamle taelling (inkl. bud).
+const completionCard = page => page.locator('[data-dashboard-card="onboardingCompletion"]');
+
+test("aabent ungdomstrin viser kortet, selv om serveren siger 4/4 paa de gamle trin (#8939)", async ({ page }) => {
+  await installOnboardingMocks(page, {
+    plans: { "rider-1": { focus: "sprint", intensity: "normal" } },
+    progress: {
+      completed_count: 4,
+      total_count: 4,
+      dismissed: false,
+      established: false,
+      steps: [
+        { key: "first_bid_placed", done: true },
+        { key: "first_training_run", done: true },
+        { key: "first_squad_selected", done: true },
+        { key: "board_plan_set", done: true },
+      ],
+    },
+  });
+  await login(page);
+
+  await expect(card(page)).toContainText("3/4");
+  await expect(card(page).locator('[data-first-day-step="youth_signed"]').getByRole("link", { name: "Hent 4 ryttere" })).toBeVisible();
+  await expect(completionCard(page)).toHaveCount(0);
+});
+
+test("alle fire nye trin klaret skjuler kortet, selv om serveren mangler sine gamle trin (#8939)", async ({ page }) => {
+  await installOnboardingMocks(page, {
+    plans: { "rider-1": { focus: "sprint", intensity: "normal" } },
+    youth: {
+      ...YOUTH_SQUADS,
+      squads: { u23: { riderIds: [] }, junior: { riderIds: ["j-1", "j-2", "j-3", "j-4", "j-5", "j-6"] } },
+    },
+    progress: {
+      completed_count: 2,
+      total_count: 4,
+      dismissed: false,
+      established: false,
+      steps: [
+        { key: "first_bid_placed", done: false },
+        { key: "first_training_run", done: false },
+        { key: "first_squad_selected", done: true },
+        { key: "board_plan_set", done: true },
+      ],
+    },
+  });
+  await login(page);
+
+  await expect(completionCard(page)).toBeVisible();
+  await expect(card(page)).toHaveCount(0);
 });
