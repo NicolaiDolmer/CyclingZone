@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Auctions that fall through no longer show as purchases",
+        "body": "When an auction ends but the winner's squad is full, nothing is paid and the rider stays. The auction no longer shows as a purchase in transfer history, rider history or auction statistics, and the winner no longer sees the win celebration. Earlier auctions are unchanged for now."
+      },
+      "da": {
+        "title": "Auktioner, der falder, vises ikke længere som køb",
+        "body": "Når en auktion slutter, men vinderens trup er fuld, betales der intet, og rytteren bliver. Auktionen vises ikke længere som et køb i transferhistorikken, rytterhistorikken eller auktionsstatistikken, og vinderen ser ikke længere sejrsfejringen. Tidligere auktioner er indtil videre uændrede."
+      },
+      "refs": [
+        9390
+      ]
+    }
+  ]
+}
