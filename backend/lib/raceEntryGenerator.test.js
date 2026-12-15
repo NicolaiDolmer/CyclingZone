@@ -3166,3 +3166,121 @@ test("runRaceEntryGenerator: en rytter med afregnet dato udtages ALDRIG til et l
   assert.ok(ids("C").length > 0, "et kommende loeb udtages som foer");
   assert.deepEqual(askedDates, ["2026-10-01"], "kun det forsinkede loebs dato laeses, ikke det afsluttede eller det kommende");
 });
+
+// ── #9283: planlæggeren bruger databasens frys-regel ─────────────────────────
+// Et aflyst løb er 'completed' uden kørte etaper. Planlæggeren så kun på kørte etaper,
+// så løbet blev planlagt hver time, og batch-RPC'en afviste hele holdets batch
+// (sweep_race_lineup_frozen) med en advarsel hver gang.
+const FROZEN_NOW = new Date("2026-06-30T10:00:00Z");
+async function captureWarnings(fn) {
+  const original = console.warn;
+  const warnings = [];
+  console.warn = (...args) => { warnings.push(args.join(" ")); };
+  try {
+    return { result: await fn(), rejected: warnings.filter((w) => w.includes("batch-RPC afvist")) };
+  } finally {
+    console.warn = original;
+  }
+}
+// X = det frosne løb, N = et åbent løb. Samme hold og samme pulje.
+function seedFrozenScenario({ frozen = { status: "completed", stages_completed: 0 }, sameDay: overlap = false, withFrozen = true, riderCount = 10 } = {}) {
+  const state = emptyState();
+  const seasonId = "season1";
+  const base = { season_id: seasonId, race_class: "Class2", league_division_id: 1 };
+  state.races = [{ id: "N", ...base, status: "scheduled", stages_completed: 0 }];
+  state.race_stage_schedule = [{ race_id: "N", stage_number: 1, game_day: 12, scheduled_at: "2026-07-02T10:00:00Z" }];
+  state.race_stage_profiles = [{ race_id: "N", ...flatProfile(1) }];
+  if (withFrozen) {
+    state.races.unshift({ id: "X", ...base, ...frozen });
+    state.race_stage_schedule.unshift({
+      race_id: "X", stage_number: 1, game_day: overlap ? 12 : 10,
+      scheduled_at: overlap ? "2026-07-02T09:00:00Z" : "2026-07-01T10:00:00Z",
+    });
+    state.race_stage_profiles.unshift({ race_id: "X", ...flatProfile(1) });
+    // En efterladt auto-række, som en ny planlægning ville bygge videre på.
+    state.race_entries = [{ race_id: "X", rider_id: "t1-r9", team_id: "t1", race_role: "helper", is_auto_filled: true }];
+  }
+  state.teams = [{ id: "t1", is_test_account: false, is_frozen: false, league_division_id: 1 }];
+  seedTeamRiders(state, "t1", riderCount);
+  return { state, seasonId };
+}
+const rowsOf = (state, raceId) => state.race_entries.filter((e) => e.race_id === raceId)
+  .map((e) => `${e.rider_id}:${e.race_role}`).sort();
+
+for (const [label, frozen] of [
+  ["aflyst løb (completed uden kørte etaper)", { status: "completed", stages_completed: 0 }],
+  ["anden status end scheduled uden kørte etaper", { status: "active", stages_completed: 0 }],
+]) {
+  test(`#9283: ${label} planlægges aldrig, og det åbne løb skrives via batch-RPC'en uden advarsel`, async () => {
+    const control = seedFrozenScenario({ withFrozen: false });
+    await runRaceEntryGenerator({ supabase: makeSupabase(control.state, { batchRpc: true }), seasonId: control.seasonId, dryRun: false, now: FROZEN_NOW });
+
+    const { state, seasonId } = seedFrozenScenario({ frozen });
+    const supabase = makeSupabase(state, { batchRpc: true });
+    const requested = [];
+    const realRpc = supabase.rpc.bind(supabase);
+    supabase.rpc = (name, params) => { requested.push(...(params.p_units || []).map((u) => u.race_id)); return realRpc(name, params); };
+    const { result, rejected } = await captureWarnings(() => runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: FROZEN_NOW }));
+
+    assert.deepEqual(requested, ["N"], "kun det åbne løb sendes til databasen");
+    assert.deepEqual(rejected, [], "ingen afvist batch og dermed ingen advarsel");
+    assert.equal(result.failed_units, 0);
+    assert.deepEqual(rowsOf(state, "X"), ["t1-r9:helper"], "det frosne løbs rækker er urørte");
+    assert.ok(rowsOf(state, "N").length > 0, "det åbne løb fyldes");
+    assert.deepEqual(rowsOf(state, "N"), rowsOf(control.state, "N"), "det åbne løb får samme udtagelse som uden det frosne løb");
+  });
+}
+
+test("#9283: et aflyst løb tager ikke ryttere fra et åbent løb samme løbsdag", async () => {
+  // Databasen binder ikke ryttere i et afsluttet løb, så de er frie til det åbne løb.
+  const { state, seasonId } = seedFrozenScenario({ sameDay: true, riderCount: 6 });
+  state.race_entries = [{ race_id: "X", rider_id: "t1-r0", team_id: "t1", race_role: "captain", is_auto_filled: true }];
+  const supabase = makeSupabase(state, { batchRpc: true });
+  const { rejected } = await captureWarnings(() => runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: FROZEN_NOW }));
+  assert.deepEqual(rejected, []);
+  assert.deepEqual(rowsOf(state, "X"), ["t1-r0:captain"], "det aflyste løb er urørt");
+  assert.equal(rowsOf(state, "N").length, 6, "det åbne løb får hele truppen");
+});
+
+test("#9283: en allerede gemt udtagelse i det åbne løb ændres ikke af et aflyst løb samme løbsdag", async () => {
+  const { state, seasonId } = seedFrozenScenario({ withFrozen: false });
+  await runRaceEntryGenerator({ supabase: makeSupabase(state, { batchRpc: true }), seasonId, dryRun: false, now: FROZEN_NOW });
+  const saved = rowsOf(state, "N");
+  const next = seedFrozenScenario({ sameDay: true });
+  // Det aflyste løbs efterladte rytter står også i det åbne løb (lovligt i databasen).
+  const shared = state.race_entries.find((e) => e.race_id === "N").rider_id;
+  next.state.race_entries = [...state.race_entries, { race_id: "X", rider_id: shared, team_id: "t1", race_role: "helper", is_auto_filled: true }];
+  const result = await runRaceEntryGenerator({ supabase: makeSupabase(next.state, { batchRpc: true }), seasonId, dryRun: false, now: FROZEN_NOW });
+  assert.deepEqual(rowsOf(next.state, "N"), saved);
+  assert.equal(result.inserted + result.removed + result.role_updated, 0, "intet at skrive");
+});
+
+// Løbet fryser mellem tick-start og skrivning: genlæsningen viser, hvad der er frosset.
+async function runWithRaceFrozenMidTick(frozenIds) {
+  const { crossed } = await crossedSeedFromDesired();
+  const { state, seasonId } = seedSwapScenario();
+  for (const r of state.races) Object.assign(r, { status: "scheduled", stages_completed: 0 });
+  state.race_entries = crossed.map((r) => ({ ...r }));
+  const before = state.race_entries.map((e) => `${e.race_id}:${e.rider_id}`).sort();
+  const supabase = makeSupabase(state, { batchRpc: true });
+  const realRpc = supabase.rpc.bind(supabase);
+  supabase.rpc = (name, params) => {
+    for (const r of state.races) if (frozenIds.includes(r.id)) r.stages_completed = 1;
+    return realRpc(name, params);
+  };
+  const captured = await captureWarnings(() => runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: SWAP_SCENARIO_NOW }));
+  return { ...captured, before, after: state.race_entries.map((e) => `${e.race_id}:${e.rider_id}`).sort() };
+}
+
+test("#9283: er alle holdets enheder frosset ved genlæsningen, er afvisningen stille", async () => {
+  const { result, rejected, before, after } = await runWithRaceFrozenMidTick(["A", "B"]);
+  assert.deepEqual(rejected, [], "en forventet afvisning logges ikke som advarsel");
+  assert.equal(result.skipped, 2);
+  assert.equal(result.failed_units, 0);
+  assert.deepEqual(after, before, "intet skrives i de frosne løb");
+});
+
+test("#9283: er kun nogle enheder frosset, logges afvisningen stadig", async () => {
+  const { rejected } = await runWithRaceFrozenMidTick(["A"]);
+  assert.equal(rejected.length, 1, "fallbacken skriver for de åbne løb og skal kunne ses i loggen");
+});

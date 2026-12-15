@@ -47,6 +47,17 @@ export function raceEntryFloor(race) {
   return Math.max(0, Math.min(MIN_RACE_ENTRIES, Number.isFinite(max) ? max : MIN_RACE_ENTRIES));
 }
 
+/**
+ * #9283: er løbets felt frosset for sweepen? Spejler guarden i databasens
+ * apply_race_entry_unit_batch (sweep_race_lineup_frozen): kørte etaper, eller en anden
+ * status end 'scheduled' (NULL-status = ikke frosset, som i SQL). Bredere end
+ * raceActiveGuard.isRaceLineupFrozen, der kun kender 'completed'. Planlæggeren og
+ * fallbackens genlæsning skal bruge samme regel, ellers planlægges et løb, som
+ * databasen afviser i hvert eneste tick.
+ */
+const isFrozenForSweep = (race) =>
+  (race?.stages_completed ?? 0) > 0 || (race?.status ?? "scheduled") !== "scheduled";
+
 const isStageRace = (race) => Array.isArray(race?.stages) && race.stages.length > 1;
 
 // #6739 regel A: et etapeløb kan starte med OVERLAP_MIN_START ryttere når resten kører
@@ -452,6 +463,10 @@ export async function runRaceEntryGenerator({
   // dets trup er låst midt i afviklingen. Vi springer det over for ALLE hold og låser
   // dets ryttere, så et overlappende ikke-startet løb ikke dobbeltbooker dem.
   const startedRaceIds = new Set((races || []).filter((r) => (r.stages_completed ?? 0) > 0).map((r) => r.id));
+  // #9283: alle løb databasen afviser at ændre. Et aflyst løb er frosset uden at være
+  // startet: det planlægges aldrig, men låser heller ikke sine ryttere, fordi databasen
+  // ikke binder dem (race_entries_binding_span er NULL for et afsluttet løb).
+  const frozenRaceIds = new Set(races.filter(isFrozenForSweep).map((r) => r.id));
 
   // 2. Tidsvinduer pr. løb (fra race_stage_schedule). Løb uden vindue kan ikke binde.
   // #3119: game_day SKAL med i selecten, så raceBindingWindow binder i in-game-dag-
@@ -509,8 +524,7 @@ export async function runRaceEntryGenerator({
   // afregnes samme dag (typisk om aftenen, naar dagens loeb er lukket; fristen er kl. 02 dagen
   // efter), saa et loeb med etape i dag kan ramme reglen. Ellers kun et forsinket loeb.
   const fillableDates = [...raceDatesByRace].filter(([raceId]) => {
-    const race = raceById.get(raceId);
-    return race && !startedRaceIds.has(raceId) && race.status !== "completed";
+    return raceById.has(raceId) && !frozenRaceIds.has(raceId);
   }).flatMap(([, dates]) => dates);
   const settledByDate = await loadSettledRidersByDate({ supabase, dates: fillableDates, today: todayStr });
   const excludedByRace = new Map([...raceDatesByRace].map(([raceId, dates]) => [raceId,
@@ -878,7 +892,7 @@ export async function runRaceEntryGenerator({
   // survives completed races and entry deletion. Both reads are season-scoped.
   const candidateIds = [...new Set([...ridersByTeam.values(), ...youthRidersBySquadTeam.values()]
     .flat().map((r) => r.rider_id))];
-  const targetWindows = usableRaces.filter((r) => !startedRaceIds.has(r.id)).map((r) => windowByRace.get(r.id));
+  const targetWindows = usableRaces.filter((r) => !frozenRaceIds.has(r.id)).map((r) => windowByRace.get(r.id));
   const firstTargetDay = Math.min(...targetWindows.map((w) => w.start));
   const lastTargetDay = Math.max(...targetWindows.map((w) => w.end));
   const bindingRows = [];
@@ -955,6 +969,7 @@ export async function runRaceEntryGenerator({
         const isWithdrawn = withdrawnByRace.get(race.id)?.has(team.id);
         const hasManual = manualByRaceTeam.has(key);
         const isStarted = startedRaceIds.has(race.id);
+        const isFrozen = frozenRaceIds.has(race.id); // #9283: startet, afsluttet eller aflyst
         const sizeRule = selectionSizeForRace(race);
         const manualRiders = manualRidersByRaceTeam.get(key) || [];
         const fullManual = hasManual && manualRiders.length >= sizeRule.max;
@@ -974,8 +989,8 @@ export async function runRaceEntryGenerator({
         const lateFillBlocked = mode === ASSISTANT_MODES.LATE_FILL
           && ownerTeamIds.has(team.id)
           && (!nearRaceIds.has(race.id) || existingUnitRiders.length > 0);
-        // Afmeldt, igangværende, ryddet, eller FULD manuel trup → spring over (lås rytter-tid).
-        if (isWithdrawn || fullManual || isStarted || isCleared || lateFillBlocked || isTrainNowLocked) {
+        // Afmeldt, frosset, ryddet, eller FULD manuel trup → spring over (lås rytter-tid).
+        if (isWithdrawn || fullManual || isFrozen || isCleared || lateFillBlocked || isTrainNowLocked) {
           skipped += 1;
           // #3119-opfølgning (CYCLINGZONE-44, prod 5/8): en FULD manuel trup skal stadig
           // PRUNES. Enheden genererer ingen picks, men dens forældede is_auto_filled=true-
@@ -994,7 +1009,7 @@ export async function runRaceEntryGenerator({
           // #4201: en late_fill-blokeret enhed maa ALDRIG stages med tomme picks —
           // det ville diffe spillerens egne raekker vaek (hans auto-udfyld skriver
           // ogsaa is_auto_filled=true). Sweepen skriver kun ind i tomme enheder.
-          if (fullManual && !isWithdrawn && !isStarted && !isCleared && !lateFillBlocked && !isTrainNowLocked) {
+          if (fullManual && !isWithdrawn && !isFrozen && !isCleared && !lateFillBlocked && !isTrainNowLocked) {
             staged.push({ race_id: race.id, team_id: team.id, picks: [] });
           }
           // Manuelt ELLER igangværende løb låser sine ryttere i sit vindue (afmeldte/ryddede gør ikke).
@@ -1488,11 +1503,11 @@ export async function runRaceEntryGenerator({
     generated += desired.size;
     if (dryRun) continue;
 
-    // Forward-guard (#2074): et igangværende løb (frosset felt) må ALDRIG røres. staged
-    // indeholder aldrig startede løb (skip-grenen ovenfor), men invarianten holdes lokal
+    // Forward-guard (#2074): et frosset løb må ALDRIG røres. staged
+    // indeholder aldrig frosne løb (skip-grenen ovenfor), men invarianten holdes lokal
     // til skrivningen så en fremtidig refaktor ikke kan nulstille et aktivt startfelt.
     // (RPC'en håndhæver samme guard DB-side: sweep_race_lineup_frozen.)
-    if (startedRaceIds.has(race_id)) {
+    if (frozenRaceIds.has(race_id)) {
       skipped += 1;
       continue;
     }
@@ -1597,19 +1612,21 @@ export async function runRaceEntryGenerator({
     // logges "batch-RPC afvist" som en advarsel pr. tick for en helt forventet
     // afvisning. Per-enheds-fallbacken nedenfor rammer allerede sin egen
     // isDrainingAiObligation-gren (linje ~937) og springer enheden stille over.
-    if (!isDrainingAiObligation(batchErr)) {
+    // #9283: advarslen venter til genlæsningen nedenfor. Er ALLE holdets enheder
+    // frosset imens, er afvisningen forventet, og der er intet at falde tilbage til.
+    const warnBatchRejected = () => {
+      if (isDrainingAiObligation(batchErr)) return;
       console.warn(
         `⚠️  Entry-generator ${team_id}: batch-RPC afvist (${batchErr.message}) — falder tilbage til per-enheds-skrivning (#3934)`
       );
-    }
+    };
     // #7389: per-enheds-fallbacken skriver direkte i race_entries uden RPC'ens
-    // frysnings-guard, og startedRaceIds er læst ved tick-start. Et løb kan være gået
+    // frysnings-guard, og frozenRaceIds er læst ved tick-start. Et løb kan være gået
     // i gang siden (Volta Algarvia 30/10: batchen afvist med sweep_race_lineup_frozen,
     // fallbacken udskiftede 102 ryttere). Genlæs derfor ALTID løbene ved en afvist
     // batch, uanset årsagen, og fjern de frosne enheder før nogen fallback-skrivning.
-    // Reglen spejler RPC'ens guard: stages_completed > 0 eller status <> 'scheduled'
-    // (NULL-status = ikke frosset, som i SQL). Kan genlæsningen ikke gennemføres,
-    // springes hele holdet over i dette tick (næste tick prøver igen).
+    // Reglen er den samme som planlæggerens (isFrozenForSweep). Kan genlæsningen ikke
+    // gennemføres, springes hele holdet over i dette tick (næste tick prøver igen).
     {
       let frozenErr = null;
       let frozenRows = null;
@@ -1625,21 +1642,21 @@ export async function runRaceEntryGenerator({
         frozenErr = thrown;
       }
       if (frozenErr || !Array.isArray(frozenRows)) {
+        warnBatchRejected();
         failedUnits += changed.length;
         if (errors.length < 5) errors.push(`${team_id}: kunne ikke genlaese loebene efter afvist batch - holdet springes over (#7389)`);
         continue;
       }
-      const nowFrozen = new Set(
-        frozenRows.filter((r) => (r.stages_completed ?? 0) > 0 || (r.status ?? "scheduled") !== "scheduled").map((r) => r.id)
-      );
+      const nowFrozen = new Set(frozenRows.filter(isFrozenForSweep).map((r) => r.id));
       for (let i = changed.length - 1; i >= 0; i--) {
         const raceId = changed[i].unit.race_id;
         if (!nowFrozen.has(raceId)) continue;
-        startedRaceIds.add(raceId);
+        frozenRaceIds.add(raceId);
         changed.splice(i, 1);
         skipped += 1;
       }
-      if (!changed.length) continue;
+      if (!changed.length) continue; // #9283: alt frosset → stille, intet at skrive.
+      warnBatchRejected();
     }
     // #5693 (CYCLINGZONE-32, Sentry-regression 24/9): fallback-loopet nedenfor
     // skriver ÉN enhed ad gangen med insert-FØR-delete (#3934's "aldrig-tommere"-
