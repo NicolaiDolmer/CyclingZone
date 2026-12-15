@@ -9,9 +9,14 @@ import { useTranslation } from "react-i18next";
 import { supabase } from "../../lib/supabase";
 import { Link } from "react-router";
 import RiderLink from "../RiderLink";
-import { sortRacesByDateDesc } from "../../lib/raceCalendarSort";
-import { racesForPool } from "../../lib/racesByPool";
-import { raceHasReportableResults, raceIsInProgress } from "../../lib/raceResultVisibility.js";
+import { raceIsInProgress } from "../../lib/raceResultVisibility.js";
+import {
+  COMPLETED_RACES_SELECT,
+  LEGACY_COMPLETED_RACES_SELECT,
+  completedRacesOrFilter,
+  raceResultCount,
+  selectCompletedRaces,
+} from "../../lib/completedRacesQuery.js";
 import { computeExpectedRacePrize, formatExpectedPrize } from "../../lib/expectedPrizeCalculator";
 import { isSeniorSquad } from "../../lib/seniorScope.ts";
 import { hasRouteData } from "../../lib/stageRouteProfile.js";
@@ -96,27 +101,37 @@ export default function CompletedRacesExplorer() {
     // #1792: udløbet/ugyldig session → user=null; stop før user.id (auth-flow redirecter til /login)
     if (!user) { setLoading(false); return; }
 
-    const [allRaces, racePointsRes, myTeamRes] = await Promise.all([
-      // #1715: league_division_id med, så listen kan filtrere til spillerens pulje.
-      // #3297: season:season_id(number) med, så sortRacesByDateDesc kan sortere
-      // på sæson FØR dato — listen henter afsluttede løb på tværs af sæsoner,
-      // og dato-nøglen alene (dd/mm uden årstal) blander S1- og S2-løb tilfældigt.
-      // #8926: the catalogue crosses PostgREST's row cap before the pool filter.
-      fetchAllRows(() => supabase.from("races")
-        .select("*, league_division_id, results:race_results(id), pool_race:pool_race_id(date_text), season:season_id(number)")
-        .order("name")
-        .order("id"))
-        .catch((error) => {
-          console.warn("Completed races fetch failed:", error.message);
-          return [];
-        }),
-      supabase.from("race_points").select("race_class, result_type, rank, points"),
-      supabase.from("teams").select("league_division_id").eq("user_id", user.id).maybeSingle(),
-    ]);
+    // #9395: puljen hentes først, så løbslisten kan filtreres i databasen i
+    // stedet for at hente hele kataloget med alle resultat-id'er (5,6 s i snit).
+    const racePointsPromise = supabase.from("race_points").select("race_class, result_type, rank, points");
+    const myTeamRes = await supabase.from("teams").select("league_division_id").eq("user_id", user.id).maybeSingle();
+    const poolId = myTeamRes.data?.league_division_id ?? null;
+
+    // #1715: league_division_id med, så listen kan filtrere til spillerens pulje.
+    // #3297: season:season_id(number) med, så sortRacesByDateDesc kan sortere
+    // på sæson FØR dato — listen henter afsluttede løb på tværs af sæsoner,
+    // og dato-nøglen alene (dd/mm uden årstal) blander S1- og S2-løb tilfældigt.
+    // #8926: kataloget kan krydse PostgREST's rækkeloft, derfor fetchAllRows.
+    const fetchRaces = (select, orFilter) => fetchAllRows(() => {
+      let query = supabase.from("races").select(select);
+      if (orFilter) query = query.or(orFilter);
+      return query.order("name").order("id");
+    });
+    const allRaces = await fetchRaces(COMPLETED_RACES_SELECT, completedRacesOrFilter(poolId))
+      .catch((error) => {
+        // Nødudgang: det gamle, ufiltrerede udtræk (klientfiltrene gør resten).
+        console.warn("Completed races fetch failed, falling back:", error.message);
+        return fetchRaces(LEGACY_COMPLETED_RACES_SELECT, null);
+      })
+      .catch((error) => {
+        console.warn("Completed races fetch failed:", error.message);
+        return [];
+      });
+    const racePointsRes = await racePointsPromise;
 
     setRaces(allRaces);
     setRacePoints(racePointsRes.data || []);
-    setMyPoolId(myTeamRes.data?.league_division_id ?? null);
+    setMyPoolId(poolId);
     setLoading(false);
   }
 
@@ -143,8 +158,6 @@ export default function CompletedRacesExplorer() {
     setSelectedRace({ ...race, results, loading: false });
   }
 
-  const myRaces = useMemo(() => racesForPool(races, myPoolId), [races, myPoolId]);
-
   // #1930: afsluttede/igangværende løb vises nyeste-først (spejler kommende-
   // sorteringen men DESC). Memoized separat (#2448 Task 12) så profil-fetch-
   // effekten herunder kun genkører når selve løbslisten ændrer sig — ikke ved
@@ -154,8 +167,8 @@ export default function CompletedRacesExplorer() {
   // det gamle `r.results?.length > 0 || r.status === "completed"` var uenigt med
   // Seneste-fanens (dengang strengere) filter om hvad "afsluttet" betyder.
   const completedRaces = useMemo(
-    () => sortRacesByDateDesc(myRaces.filter(raceHasReportableResults)),
-    [myRaces],
+    () => selectCompletedRaces(races, myPoolId),
+    [races, myPoolId],
   );
   const completedRaceIds = useMemo(() => completedRaces.map(r => r.id), [completedRaces]);
 
@@ -226,7 +239,7 @@ export default function CompletedRacesExplorer() {
                     <p className="text-cz-3 text-xs mt-0.5">
                       {inProgress
                         ? t("results:latest.stageProgress", { done: race.stages_completed ?? 0, total: race.stages })
-                        : t("calendar.resultsImported", { count: race.results?.length || 0 })}
+                        : t("calendar.resultsImported", { count: raceResultCount(race) })}
                     </p>
                   </div>
                   {inProgress ? (
