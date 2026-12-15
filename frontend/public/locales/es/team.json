@@ -289,6 +289,13 @@
     "achievements": "logros",
     "recentlyUnlocked": "Desbloqueados recientemente",
     "noRecentAchievements": "Aún no has desbloqueado nada. Corre, puja y monta una plantilla para empezar a coleccionar.",
+    "achievementCategory": {
+      "auction": "Subastas",
+      "transfer": "Fichajes",
+      "team": "Equipo",
+      "season": "Temporada",
+      "secret": "Secretos"
+    },
     "inProgress": "En curso",
     "progressTowards": "{title}: {current} de {target}",
     "tabOverview": "Resumen",
