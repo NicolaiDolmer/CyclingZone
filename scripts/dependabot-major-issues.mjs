@@ -59,6 +59,27 @@ export function majorOf(v) {
   return m ? Number(m[1]) : null;
 }
 
+/** "1.2.3-rc.1" -> [1, 2, 3], ellers null */
+function versionParts(v) {
+  const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-+].*)?$/.exec(String(v ?? '').trim());
+  return m ? [Number(m[1]), Number(m[2] ?? 0), Number(m[3] ?? 0)] : null;
+}
+
+/** Er `to` et lavere versionsnummer end `from`? */
+function isLower(from, to) {
+  const a = versionParts(from);
+  const b = versionParts(to);
+  const i = a && b ? [0, 1, 2].find((n) => a[n] !== b[n]) : undefined;
+  return i !== undefined && b[i] < a[i];
+}
+
+/** Maal-major for en sikkerhedsrettelse. I 0.x er et minor-spring brydende, saa 0.13.0 -> "0.13". */
+function fixTarget(version) {
+  const parts = versionParts(version);
+  if (!parts) return null;
+  return parts[0] === 0 ? `0.${parts[1]}` : String(parts[0]);
+}
+
 /** @returns {string} */
 export function issueTitle(name, from, to) {
   return `[deps] ${name} ${from} -> ${to} (major, dagsession)`;
@@ -87,9 +108,9 @@ export function markerFor(key) {
   return `<!-- ${key} -->`;
 }
 
-const MARKER_RE = /<!--\s*(dependabot-major(?:-security)?:\S+@\d+(?:#[A-Za-z0-9._:/-]+)?)\s*-->/g;
+const MARKER_RE = /<!--\s*(dependabot-major(?:-security)?:\S+@\d+(?:\.\d+)?(?:#[A-Za-z0-9._:/-]+)?)\s*-->/g;
 const LEGACY_TITLE_RE = /^\[deps\] (\S+) \d+ -> (\d+) \(major, dagsession\)$/;
-const LEGACY_SECURITY_TITLE_RE = /^\[deps\]\[security\] (\S+) -> (\d+) \(/;
+const LEGACY_SECURITY_TITLE_RE = /^\[deps\]\[security\] (\S+) -> (\d+(?:\.\d+)?) \(/;
 
 /** Workflow-bottens login, som `gh issue list --json author` returnerer det. */
 export const BOT_LOGINS = ['app/github-actions', 'github-actions[bot]', 'github-actions'];
@@ -213,14 +234,17 @@ export function parseNpmAudit(auditJson, opts = {}) {
       warn(name, v, 'men npm har ingen rettelse.');
       continue;
     }
-    if (!fix || typeof fix !== 'object' || fix.isSemVerMajor !== true) continue;
-    const to = majorOf(fix.version);
+    if (typeof fix !== 'object') continue; // true = npm audit fix klarer den inden for range
+    if (fix.isSemVerMajor !== true) {
+      warn(name, v, `og rettelsen ${fix.name} ${fix.version} ligger uden for den laaste version i package.json.`);
+      continue;
+    }
+    const to = fixTarget(fix.version);
     if (!fix.name || to === null) {
       warn(name, v, 'men npm\'s forslag til rettelse kan ikke laeses.');
       continue;
     }
-    const installed = majorOf(opts.lockVersions?.[fix.name]);
-    if (installed !== null && to <= installed) {
+    if (isLower(opts.lockVersions?.[fix.name], fix.version)) {
       warn(name, v, `men npm foreslaar en nedgradering (${fix.name} ${opts.lockVersions[fix.name]} -> ${fix.version}).`);
       continue;
     }
@@ -260,16 +284,21 @@ export function lockVersionsFrom(lockSource) {
  * ref'en hvis den ligner et major-tag.
  *
  * @param {string} source
+ * @param {string[]} [warnings] faar en linje pr. SHA-pin uden versionskommentar
  * @returns {Array<{repo: string, major: number}>}
  */
-export function parseActionsUses(source) {
+export function parseActionsUses(source, warnings) {
   const found = new Map();
   for (const line of source.split('\n')) {
     const m = /^\s*-?\s*uses:\s*([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)(?:\/[^@\s]*)?@(\S+)(?:\s+#\s*(\S+))?/.exec(line);
     if (!m) continue;
     const repo = m[1];
-    const major = majorOf(m[3]) ?? majorOf(m[2]);
-    if (major === null) continue;
+    const major = majorOf(m[3]) ?? majorOf(/^[0-9a-f]{40}$/.test(m[2]) ? null : m[2]);
+    if (major === null) {
+      const text = `${repo}@${m[2]}: ingen versionskommentar; major-tjek sprunget over.`;
+      if (warnings && !warnings.includes(text)) warnings.push(text);
+      continue;
+    }
     const prev = found.get(repo);
     if (prev === undefined || major < prev) found.set(repo, major);
   }
@@ -492,7 +521,8 @@ function main(argv) {
 
   const wfDir = join(root, '.github/workflows');
   const uses = securityOnly ? [] : parseActionsUses(
-    readdirSync(wfDir).filter((f) => /\.ya?ml$/.test(f)).map((f) => readFileSync(join(wfDir, f), 'utf8')).join('\n')
+    readdirSync(wfDir).filter((f) => /\.ya?ml$/.test(f)).map((f) => readFileSync(join(wfDir, f), 'utf8')).join('\n'),
+    warnings
   );
   const latestTag = (repo) => run('gh', ['api', `repos/${repo}/releases/latest`, '--jq', '.tag_name']).trim();
   const actions = actionMajors(uses, latestTag);

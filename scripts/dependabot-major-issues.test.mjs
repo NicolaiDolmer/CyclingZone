@@ -389,6 +389,29 @@ test('parseNpmAudit: ingen rettelse og nedgradering bliver advarsler, ikke tavse
   assert.match(warnings[1], /nedgradering \(next 16\.1\.0 -> 9\.3\.3\)/);
 });
 
+test('parseNpmAudit: 0.x-spring er en rettelse, og en rettelse uden for en laast version giver en advarsel', () => {
+  const warnings = [];
+  const vuln = (name, version, isSemVerMajor) => ({ severity: 'high', via: [{ source: 5, name, severity: 'high' }], fixAvailable: { name, version, isSemVerMajor } });
+  const vulnerabilities = { ssr: vuln('ssr', '0.13.0', true), og: vuln('og', '1.0.3', false), next: vuln('next', '16.0.9', true), ok: { severity: 'low', via: [], fixAvailable: true } };
+  const out = parseNpmAudit(JSON.stringify({ vulnerabilities }), { lockVersions: { ssr: '0.12.7', og: '1.0.1', next: '16.1.0' }, warnings });
+  assert.deepEqual(out.map((f) => [f.name, f.to]), [['ssr', '0.13']]);
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /og 1\.0\.3 ligger uden for den laaste version/);
+  assert.match(warnings[1], /nedgradering/);
+  // Noeglen overlever en tur gennem issue-body, saa naeste uge ikke giver en dublet.
+  const store = [];
+  const sync = () => syncIssues([], { existingKeys: existingKeysFrom(store), createIssue: (title, body) => store.push({ title, body }) }, out);
+  assert.equal(sync().created.length, 1);
+  assert.equal(sync().created.length, 0);
+});
+
+test('parseActionsUses: SHA uden versionskommentar giver en advarsel', () => {
+  const warnings = [];
+  assert.deepEqual(parseActionsUses(`  - uses: a/b@${'1'.repeat(40)}\n  - uses: c/d@v4`, warnings), [{ repo: 'c/d', major: 4 }]);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /ingen versionskommentar/);
+});
+
 test('syncIssues --dry-run opretter intet', () => {
   let calls = 0;
   const r = syncIssues(
