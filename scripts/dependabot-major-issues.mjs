@@ -82,17 +82,37 @@ const MARKER_RE = /<!--\s*(dependabot-major(?:-security)?:\S+@\d+)\s*-->/g;
 const LEGACY_TITLE_RE = /^\[deps\] (\S+) \d+ -> (\d+) \(major, dagsession\)$/;
 const LEGACY_SECURITY_TITLE_RE = /^\[deps\]\[security\] (\S+) -> (\d+) \(/;
 
+/** Workflow-bottens login, som `gh issue list --json author` returnerer det. */
+export const BOT_LOGINS = ['app/github-actions', 'github-actions[bot]', 'github-actions'];
+
 /**
  * Samler idempotens-noegler fra eksisterende issues (aabne og lukkede).
  * Primaert via den skjulte markoer i body; titlen bruges kun som fallback for
  * issues uden markoer.
  *
- * @param {Array<{title?: string, body?: string}>} issues
+ * Repoet er offentligt: alle kan oprette et issue med en markoer. Derfor
+ * taeller kun issues fra betroede forfattere (workflow-botten + ejeren), ellers
+ * kunne et fremmed issue undertrykke et rigtigt sikkerheds-issue.
+ *
+ * @param {Array<{number?: number, title?: string, body?: string, author?: {login?: string}}>} issues
+ * @param {{ trustedLogins?: Iterable<string>, warnings?: string[] }} [opts]
+ *   Uden trustedLogins taeller alle (kun til tests); CLI'en giver altid listen.
  * @returns {Set<string>}
  */
-export function existingKeysFrom(issues) {
+export function existingKeysFrom(issues, opts = {}) {
+  const trusted = opts.trustedLogins ? new Set([...opts.trustedLogins].map((l) => String(l).toLowerCase())) : null;
   const keys = new Set();
   for (const issue of issues ?? []) {
+    if (trusted) {
+      const login = String(issue?.author?.login ?? '').toLowerCase();
+      if (!trusted.has(login)) {
+        const body = String(issue?.body ?? '');
+        if (new RegExp(MARKER_RE.source).test(body) || LEGACY_TITLE_RE.test(String(issue?.title ?? ''))) {
+          opts.warnings?.push(`#${issue?.number ?? '?'} har en major-noegle men er oprettet af en ikke-betroet forfatter (${login || 'ukendt'}); ignoreret.`);
+        }
+        continue;
+      }
+    }
     let found = false;
     for (const m of String(issue?.body ?? '').matchAll(MARKER_RE)) {
       keys.add(m[1]);
@@ -402,8 +422,14 @@ function npmJson(args, cwd) {
   }
 }
 
+function repoOwner() {
+  const fromEnv = process.env.GITHUB_REPOSITORY_OWNER;
+  if (fromEnv) return fromEnv;
+  return run('gh', ['repo', 'view', '--json', 'owner', '--jq', '.owner.login']).trim();
+}
+
 function listCandidateIssues() {
-  const fields = ['--json', 'number,title,body'];
+  const fields = ['--json', 'number,title,body,author'];
   const byLabel = JSON.parse(run('gh', ['issue', 'list', '--state', 'all', '--label', LABEL, ...fields, '--limit', '1000']));
   const byMarker = JSON.parse(run('gh', ['issue', 'list', '--state', 'all', '--search', `${MARKER_PREFIX} in:body`, ...fields, '--limit', '1000']));
   const byNumber = new Map();
@@ -436,6 +462,7 @@ function main(argv) {
   const actions = actionMajors(uses, latestTag);
   for (const m of actions.majors) all.push({ ...m, source: '.github/workflows' });
   warnings.push(...actions.warnings);
+  const existingKeys = existingKeysFrom(listCandidateIssues(), { trustedLogins: [...BOT_LOGINS, repoOwner()], warnings });
   const inActions = !!process.env.GITHUB_ACTIONS;
   for (const w of warnings) console.warn(inActions ? `::warning title=dependabot-major-issues::${w}` : `ADVARSEL: ${w}`);
 
@@ -444,7 +471,7 @@ function main(argv) {
     {
       dryRun,
       log: (m) => console.log(m),
-      existingKeys: existingKeysFrom(listCandidateIssues()),
+      existingKeys,
       createIssue: (title, body, labels) => {
         run('gh', ['issue', 'create', '--title', title, '--body', body, ...labels.flatMap((l) => ['--label', l])]);
       },

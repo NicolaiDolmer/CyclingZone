@@ -22,6 +22,7 @@ import {
   buildSummary,
   errorSummary,
   SECURITY_LABELS,
+  BOT_LOGINS,
 } from './dependabot-major-issues.mjs';
 
 // Fixture i npm audit --json-format (auditReportVersion 2). Pakkenavne er fiktive.
@@ -253,6 +254,28 @@ test('existingKeysFrom: markoer i body (aabne og lukkede), titel kun som fallbac
     [...existingKeysFrom(issues)].sort(),
     ['dependabot-major-security:build-kit@5', 'dependabot-major:vite@8', 'dependabot-major:zod@4'].sort()
   );
+});
+
+test('existingKeysFrom: kun betroede forfattere taeller (offentligt repo)', () => {
+  const warnings = [];
+  const issues = [
+    { number: 1, author: { login: 'app/github-actions', is_bot: true }, title: 'x', body: markerFor('dependabot-major:vite@8') },
+    { number: 2, author: { login: 'RepoOwner' }, title: '[deps] zod 3 -> 4 (major, dagsession)', body: '' },
+    // Fremmed bruger forsoeger at undertrykke et sikkerheds-issue med en falsk markoer.
+    { number: 3, author: { login: 'stranger' }, title: 'hej', body: markerFor('dependabot-major-security:build-kit@5') },
+    { number: 4, author: { login: 'stranger' }, title: 'almindeligt issue', body: 'ingen noegle' },
+    { number: 5, title: 'uden forfatter', body: markerFor('dependabot-major:react@20') },
+  ];
+  const keys = existingKeysFrom(issues, { trustedLogins: [...BOT_LOGINS, 'repoowner'], warnings });
+  assert.deepEqual([...keys].sort(), ['dependabot-major:vite@8', 'dependabot-major:zod@4']);
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /^#3 .*stranger/);
+  assert.match(warnings[1], /^#5 .*ukendt/);
+
+  // Det falske issue maa ikke undertrykke det rigtige sikkerheds-issue.
+  const created = [];
+  syncIssues([], { existingKeys: keys, createIssue: (t) => created.push(t) }, parseNpmAudit(AUDIT_FIXTURE));
+  assert.deepEqual(created, [securityIssueTitle('build-kit', '5')]);
 });
 
 test('syncIssues: noegle er pakke + maal-major, ikke fra-major', () => {
