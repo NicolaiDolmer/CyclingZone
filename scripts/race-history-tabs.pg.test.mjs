@@ -102,13 +102,20 @@ test("#6514 race_history_tabs: etapevindere, hold og kanoniske regler", async (t
   }
 
   const all = await tabs(db, "giro della penisola");
-  // Etapevindere: navnloes raekke springes over, saeson udelades, holdnavn fra teams.
+  // Etapevindere: navnloes raekke springes over, saeson udelades, holdnavnet fra loebet.
   assert.equal(all.stageWinners.length, 3);
   assert.ok(all.stageWinners.every((w) => w.name && !("season" in w)));
   const oldRider = all.stageWinners.find((w) => w.name === "Old Rider");
   assert.equal(oldRider.team, "Gone Team", "holdnavn fra resultatet, naar holdet er vaek");
   assert.equal("riderId" in oldRider, false, "tomme felter udelades");
   assert.deepEqual(new Set(all.stageWinners.map((w) => w.raceId)), new Set([D1, D2]));
+  // Holdet har skiftet navn: etapevinderen beholder navnet fra loebet, og mangler det, bruges teams.
+  const boTeam = async () => (await tabs(db, "giro della penisola", "stage_race", 2)).stageWinners.map((w) => w.team);
+  await db.exec(`UPDATE public.race_results SET team_name = 'Team B Then' WHERE race_id = '${D2}' AND result_type = 'stage'`);
+  assert.deepEqual(await boTeam(), ["Team B Then"]);
+  await db.exec(`UPDATE public.race_results SET team_name = NULL WHERE race_id = '${D2}' AND result_type = 'stage'`);
+  assert.deepEqual(await boTeam(), ["Team B"]);
+  await db.exec(`UPDATE public.race_results SET team_name = 'Team B' WHERE race_id = '${D2}' AND result_type = 'stage'`);
 
   const teamA = all.teams.find((m) => m.teamId === T_A);
   assert.equal(teamA.team, "Team A Now", "nuvaerende holdnavn");

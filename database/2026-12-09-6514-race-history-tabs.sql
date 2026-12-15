@@ -6,7 +6,9 @@
 --
 --   * 'stageWinners': vinderen af hver etape i hver kørt udgave (etapeløb).
 --     Kompakt som finals: sæsonen følger af raceId via summary'ens editions,
---     og tomme felter udelades.
+--     og tomme felter udelades. Holdnavnet er det, der er gemt på resultatet,
+--     som i vindertabellen (race_history_summary), med teams.name som reserve
+--     (gennemgang 15/12: samme sejr må ikke have to holdnavne på samme side).
 --   * 'teams': hvert hold med mindst én top-3 i løbet: samlede sejre, podier,
 --     etapesejre, trøjer, holdkonkurrence og udgaver med top-3 (tælles pr.
 --     race_id, ikke pr. sæson). Holdnavnet er det nuværende (teams.name), med
@@ -46,7 +48,7 @@ AS $$
     SELECT ed.season, rr.race_id, rr.stage_number, rr.rider_id,
            coalesce(ri.firstname || ' ' || ri.lastname, rr.rider_name) AS name,
            ri.nationality_code AS nat, rr.team_id,
-           coalesce(t.name, rr.team_name) AS team
+           coalesce(rr.team_name, t.name) AS team
     FROM public.race_results AS rr
     JOIN ed ON ed.id = rr.race_id AND ed.race_type = 'stage_race'
     LEFT JOIN public.riders AS ri ON ri.id = rr.rider_id
