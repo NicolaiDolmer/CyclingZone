@@ -5,7 +5,7 @@
 > Regenerér: `node scripts/generate-feature-status.mjs`
 > Flag-gate mod prod: `node scripts/check-feature-registry-flags.mjs`
 
-177 poster: live 148 · dormant 7 · building 11 · spec 1 · idea 2 · retired 8. Tilstand afledes af kode og prod-flag, aldrig af prosa.
+178 poster: live 148 · dormant 7 · building 12 · spec 1 · idea 2 · retired 8. Tilstand afledes af kode og prod-flag, aldrig af prosa.
 
 Epic-numre er issues i NicolaiDolmer/CyclingZone. Flag er noegler i prod `app_config`.
 Live vises samlet (navn + dato) pr. omraade; fulde raekker (flag/SSOT/epic/note) er kun for ikke-live (#5430).
@@ -130,6 +130,10 @@ Arkiv = live verificeret over 14 dage foer registrets nyeste dato: kun id (#5319
 ## onboarding
 
 **arkiv:** `first-race-card` · `onboarding-first-session` · `season-start-guide`
+
+|Feature|State|Flag|SSOT|Epic|Verified|Note|
+|-|-|-|-|-|-|-|
+|Smart signup league placement (`smart-signup-placement`)|building|-|[GAME_INVARIANTS](GAME_INVARIANTS.md)|#9307|2026-12-08|Kontakt smart_signup_placement_enabled mangler i prod. Ejer-go efter verifikation og staging.|
 
 ## comms
 

@@ -2,20 +2,23 @@
 // Kataloget må aldrig tale med den rigtige database: navnecellens trøje og
 // talentmærke læser tabeller, og historierne skal vise dem med faste testdata.
 // Kun eq, limit og range filtrerer (de kald, navnecellen bruger). Ethvert andet
-// kædekald (in, gte, maybeSingle, insert ...) ignoreres uden filtrering i stedet
+// kædekald (in, gte, insert ...) ignoreres uden filtrering i stedet
 // for at kaste; en ukendt tabel svarer tomt.
 import { CATALOG_TABLES } from "./catalogData.ts";
 
 type Row = Record<string, unknown>;
-type Result = { data: Row[]; error: null };
+type Result = { data: Row[] | Row | null; error: null };
 
 function query(table: string) {
   let rows: Row[] = [...(CATALOG_TABLES[table] ?? [])];
+  let single = false;
   const known: Record<string, unknown> = {
     eq: (column: string, value: unknown) => { rows = rows.filter((r) => r[column] === value); return chain; },
     limit: (n: number) => { rows = rows.slice(0, n); return chain; },
     range: (from: number, to: number) => { rows = rows.slice(from, to + 1); return chain; },
-    then: (resolve: (value: Result) => unknown) => resolve({ data: rows, error: null }),
+    maybeSingle: () => { single = true; return chain; },
+    then: (resolve: (value: Result) => unknown, reject: (error: unknown) => unknown) =>
+      Promise.resolve({ data: single ? rows[0] ?? null : rows, error: null }).then(resolve, reject),
   };
   const chain: object = new Proxy({}, {
     get: (_target, prop) => {

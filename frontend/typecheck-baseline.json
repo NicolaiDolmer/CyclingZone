@@ -19,7 +19,6 @@
   },
   "../backend/lib/aiTeamGenerator.js": {
     "TS18046": 2,
-    "TS2322": 1,
     "TS2339": 11,
     "TS2739": 1,
     "TS2741": 1
@@ -169,8 +168,8 @@
     "TS18046": 9,
     "TS18047": 5,
     "TS2322": 4,
-    "TS2339": 22,
-    "TS2345": 14,
+    "TS2339": 20,
+    "TS2345": 2,
     "TS2353": 6
   },
   "../backend/lib/errorMiddleware.js": {
@@ -847,9 +846,6 @@
   "src/components/race/HunterExplainer.jsx": {
     "TS2349": 1
   },
-  "src/components/race/LegacyStageProfileCard.jsx": {
-    "TS2741": 1
-  },
   "src/components/race/RaceArchiveTable.jsx": {
     "TS2339": 5,
     "TS2345": 3,
@@ -1015,9 +1011,6 @@
   "src/components/rider/profile/RiderTypeRadar.jsx": {
     "TS2322": 1,
     "TS2345": 1
-  },
-  "src/components/staff/profile/StaffAbilityColumns.jsx": {
-    "TS2741": 1
   },
   "src/components/staff/profile/StaffScoutHistoryTab.jsx": {
     "TS18047": 2,
@@ -2126,7 +2119,7 @@
   "src/pages/KitchenSinkPage.jsx": {
     "TS2322": 5,
     "TS2739": 2,
-    "TS2741": 33,
+    "TS2741": 32,
     "TS2786": 1
   },
   "src/pages/KlubPage.jsx": {
@@ -2154,7 +2147,7 @@
     "TS2362": 1,
     "TS2363": 1,
     "TS2739": 3,
-    "TS2741": 2
+    "TS2741": 1
   },
   "src/pages/NotificationsPage.jsx": {
     "TS18048": 1,

@@ -101,7 +101,7 @@ const API = import.meta.env.VITE_API_URL;
 // tre kort-kolonner) — den capper selv på 1600px, shellen må bare ikke klemme
 // den ned i max-w-6xl.
 // #5519: U23 team- og Junior team-siderne er T2 som /team (samme DataTable).
-const WIDE_CONTENT_ROUTES = new Set(["/riders", "/watchlist", "/auctions", "/team", "/transfers", "/training", "/planning", "/standings", "/resultater", "/race-centre", "/academy", ...YOUTH_SQUAD_PATHS]);
+const WIDE_CONTENT_ROUTES = new Set(["/riders", "/watchlist", "/auctions", "/team", "/transfers", "/training", "/planning", "/standings", "/resultater", "/race-centre", "/academy", "/roadmap/contributions", ...YOUTH_SQUAD_PATHS]);
 // #2849 bølge 4: T3-profil/detalje-sider (PAGE_TEMPLATES.md) ejer hele fladen —
 // hero-båndet skal bleede edge-to-edge (til sidebar-kanten), og siden sætter selv
 // indre max-w-5xl + padding. Layout-containeren dropper derfor padding + cap helt

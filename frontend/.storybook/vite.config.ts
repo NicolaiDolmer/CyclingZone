@@ -29,8 +29,19 @@ function catalogMocks(): Plugin {
   };
 }
 
+function catalogTailwindSource(): Plugin {
+  return {
+    name: "cz-storybook-tailwind-source",
+    enforce: "pre",
+    transform(code, id) {
+      if (!id.replaceAll("\\", "/").endsWith("/src/index.css")) return null;
+      return `${code}\n@source "../.storybook/catalog";\n`;
+    },
+  };
+}
+
 // Samme CSS-kæde som appen (Tailwind 4 + v3-kompatibilitet, se vite.config.js),
 // uden appens build-plugins.
 export default defineConfig({
-  plugins: [catalogMocks(), react(), tailwindcss({ optimize: false }), tailwindV3CompatPlugin()],
+  plugins: [catalogMocks(), catalogTailwindSource(), react(), tailwindcss({ optimize: false }), tailwindV3CompatPlugin()],
 });

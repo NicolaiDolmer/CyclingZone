@@ -119,3 +119,35 @@ test('notify-delivered failures return a fixed error (#7792)', async () => {
     assert.deepEqual(await res.json(), { error: 'Roadmap request failed' });
   }, undefined, { runDelivered: async () => { throw new Error('PRIVATE_DETAIL'); } });
 });
+
+test('legacy review and confirmation require admin before forwarding the viewer token', async () => {
+  const viewerRequests = [];
+  const cards = [{ item_id: split.source, title: 'Shipped', status: 'shipped' }];
+  const viewerClient = authorization => ({
+    rpc: async (...args) => {
+      viewerRequests.push([authorization, ...args]);
+      return { data: cards, error: null };
+    },
+  });
+  const confirm = (base, authorization, body) => fetch(base + '/legacy-ideas/confirm-live', {
+    method: 'POST', headers: { authorization, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  await withApp(async (base, serviceRequests) => {
+    assert.equal((await fetch(base + '/legacy-ideas')).status, 401);
+    assert.equal((await fetch(base + '/legacy-ideas', { headers: { authorization: 'player' } })).status, 403);
+    assert.equal((await confirm(base, 'player', { itemId: split.source, playersLive: true })).status, 403);
+    for (const body of [{ itemId: split.source }, { itemId: split.source, playersLive: 'true' }, { itemId: 'invalid', playersLive: true }]) {
+      assert.equal((await confirm(base, 'admin', body)).status, 400);
+    }
+    assert.deepEqual(viewerRequests, []);
+    const review = await fetch(base + '/legacy-ideas', { headers: { authorization: 'admin' } });
+    assert.equal(review.status, 200);
+    assert.deepEqual(await review.json(), { cards });
+    assert.equal((await confirm(base, 'admin', { itemId: split.source, playersLive: true })).status, 204);
+    assert.deepEqual(viewerRequests, [
+      ['admin', 'player_ideas_legacy_review'],
+      ['admin', 'player_ideas_legacy_live', { p_item: split.source, p_players_live: true }],
+    ]);
+    assert.deepEqual(serviceRequests, []);
+  }, undefined, { viewerClient });
+});

@@ -410,6 +410,8 @@ import {
   DEFAULT_SPONSOR_INCOME,
   loadHumanSeasonEndTeams,
   processSeasonEnd,
+  assertSeasonOverflowCapacity,
+  SeasonOverflowPreflightError,
   processSeasonStart,
   updateRiderValues,
   updateStandings,
@@ -1035,13 +1037,17 @@ async function requireAuth(req, res, next) {
   next();
 }
 
+function createViewerSupabaseClient(authorization) {
+  return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, {
+    global: { headers: { Authorization: authorization }, fetch: createSupabaseFetchWithRetry() }, // #7917
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
+
 router.use("/rankings", createRankingFreshnessRouter({ supabase, requireAuth, reportError: captureException })); // #7664
 router.use("/rankings", rankingReadWithFallback7664(supabase, createRankingsRouter({ // #7664: kontakt slukket = samme tabeller; fejl i de nye -> de gamle
   supabase: createRankingReadClient(supabase), requireAuth, reportError: withShadowFallbackReport(captureException),
-  viewerClient: (authorization) => createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, {
-    global: { headers: { Authorization: authorization }, fetch: createSupabaseFetchWithRetry() }, // #7917
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  }),
+  viewerClient: createViewerSupabaseClient,
 }), { captureExceptionFn: captureException }));
 router.use("/feature-flags", createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, reportError: captureException })); // #4948
 router.use("/academy/v2", createAcademyV2Router({ supabase, requireAuth, writeLimiter: marketWriteLimiter, isViewerBetaTester, reportError: captureException })); // #8081
@@ -1096,7 +1102,7 @@ async function requireAdmin(req, res, next) {
 }
 
 router.use("/admin/roadmap", createAdminRoadmapRouter({
-  supabase, requireAdmin, writeLimiter: adminWriteLimiter, captureExceptionFn: captureException,
+  supabase, requireAdmin, viewerClient: createViewerSupabaseClient, writeLimiter: adminWriteLimiter, captureExceptionFn: captureException,
 }));
 // #6181/#7871: låste salg og den manuelle vej for et fastlåst bytte.
 router.use("/admin/sale-escrows", createAdminSaleEscrowsRouter({
@@ -12892,6 +12898,7 @@ router.post("/admin/seasons/:id/end", requireAdmin, adminWriteLimiter, async (re
     if (trainingSettlement.blocked) {
       return res.status(400).json({ error: trainingSettlement.detail, training_settlement: trainingSettlement });
     }
+    if (season.number !== 0) await assertSeasonOverflowCapacity(supabase, seasonId, season.number);
     // #6181 (ejer 13/11, fast regel): ingen manuel saesonafslutning forbi laaste salg; foer claim'et.
     const saleEscrowGuard = await saleEscrowTransitionGuard(supabase, { execute: true });
     if (saleEscrowGuard.blocked) return res.status(409).json({ error: SALE_ESCROW_FORCE_BLOCKED_ERROR, code: "held_sale_escrows", held_sale_escrows: saleEscrowGuard.held });
@@ -12916,7 +12923,15 @@ router.post("/admin/seasons/:id/end", requireAdmin, adminWriteLimiter, async (re
     } else {
       await ensureSeasonStandings(seasonId);
       await updateStandings(seasonId);
-      await processSeasonEnd(seasonId);
+      try {
+        await processSeasonEnd(seasonId);
+      } catch (error) {
+        if (error instanceof SeasonOverflowPreflightError) {
+          const { error: releaseError } = await supabase.from("season_end_claims").delete().eq("season_id", seasonId);
+          if (releaseError) console.error("[season-end] Could not release the claim after overflow preflight", releaseError);
+        }
+        throw error;
+      }
     }
 
     // #532 — eksplicit status='completed' i seasons.update():

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildTierMaterializationPlan, materializeTierCalendars, resolveSeasonProfileModel, reconcilePoolCalendarOnActivation, detectCalendarViolations, detectPoolSignatureMismatch, TIER_CLASS_WHITELIST, isMissingRetiredAtColumnError, loadCalendarPools, tierGameDayQuotasFor, DEFAULT_CALENDAR_REAL_DAYS } from "./tierCalendarMaterializer.js";
+import { buildTierMaterializationPlan, materializeTierCalendars, resolveSeasonProfileModel, reconcilePoolCalendarOnActivation, detectCalendarViolations, detectPoolSignatureMismatch, TIER_CLASS_WHITELIST, isMissingRetiredAtColumnError, loadCalendarPools, prepareExtraSeniorPoolCalendar, tierGameDayQuotasFor, DEFAULT_CALENDAR_REAL_DAYS } from "./tierCalendarMaterializer.js";
 import { quotasForRaceDays as supplyQuotasForRaceDays } from "./catalogSupplyCheck.js";
 import { detectPlanRaceDayViolations, gatePlan } from "./seasonCalendarGate.js";
 import { resolveCalendarFrom } from "./calendarStartDate.js";
@@ -1908,4 +1908,34 @@ test("#8914 gate: dato-kontrakten naegter apply af en seniorsaeson der ikke pass
 
   const legacy = await materializeTierCalendars({ supabase: makeSupabase(state()), ...args, dryRun: true });
   assert.equal(legacy.trainingCalendarFit, undefined, "en saeson uden kendt nummer doemmes ikke");
+});
+
+test("#9307 prepares the remaining ordinary calendar without copying an ongoing race", async () => {
+  const ordinaryPoolIds = [10, 11];
+  const season = { id: "fixture-season" };
+  const races = [
+    { id: "ongoing", league_division_id: 10, pool_race_id: 70, stages: 2, status: "active", stages_completed: 1 },
+    { id: "future", league_division_id: 10, pool_race_id: 71, stages: 1, status: "scheduled", stages_completed: 0,
+      scheduled_for: "2026-12-10T12:00:00Z", game_day_start: 9 },
+  ];
+  const schedules = [
+    { league_division_id: 10, race_id: "ongoing", stage_number: 1, game_day: 7, scheduled_at: "2026-12-08T12:00:00Z" },
+    { league_division_id: 10, race_id: "ongoing", stage_number: 2, game_day: 8, scheduled_at: "2026-12-09T12:00:00Z" },
+    { league_division_id: 10, race_id: "future", stage_number: 1, game_day: 9, scheduled_at: "2026-12-10T12:00:00Z" },
+  ];
+  const result = await prepareExtraSeniorPoolCalendar({
+    tier: 3, season, races, ordinaryPoolIds, now: new Date("2026-12-08T14:00:00Z"),
+    stageRows: [...schedules, ...schedules.map(stage => ({ ...stage, league_division_id: 11, race_id: stage.race_id + "-B" }))],
+    loadProfiles: async (raceIds) => {
+      assert.deepEqual(raceIds, ["future"]);
+      return [{ race_id: "future", stage_number: 1, profile_type: "flat", generator_version: 1 }];
+    },
+    materialize: async () => assert.fail("Cannot generate a different race calendar for the same division"),
+  });
+  assert.equal(result.horizon.remainingRaceDays, 2);
+  assert.equal(result.races.length, 1);
+  assert.equal(result.races[0].race.pool_race_id, 71);
+  assert.equal(result.races[0].race.game_day_start, 1);
+  assert.equal(result.races[0].profiles[0].stage_number, 1);
+  assert.equal(result.races[0].schedule[0].game_day, 1);
 });

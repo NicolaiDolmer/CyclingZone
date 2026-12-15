@@ -151,6 +151,10 @@ PR'er med ejerens markør gik i stå i stilhed. Auto-toget kører derfor `script
 - `.claude/run/merge-guard.json` tæller kørsler i træk pr. PR og årsag; tælleren nulstilles, når PR'en er klar, merget eller lukket. Efter 2 kørsler med samme årsag kommer PR'en i `alerts` med forslag, loggen får `MERGE-VAGT: #N ...`, og Stop-hooken (`scripts/check-now-md.sh`) beder Claude spørge ejeren med det samme.
 - Eneste automatiske handling: ved "CI ikke startet" lukkes og genåbnes PR'en én gang pr. hoved-SHA. En markør flyttes aldrig; ejerens go gælder kun den SHA, ejeren har set.
 
+### Ejer-go bundet til version (#9289 pkt. 11, ejer 8/12)
+
+Merge-køen kalder `scripts/owner-go-check.mjs --pr N --head <sha>` ved live-gaten (plan, frisk-tjek, lige før merge). En spillervendt PR uden gyldigt ejer-go springes over med årsagen; der ventes ikke. Ejer-go gælder hovedet, eller et tidligere hoved hvis PR'en siden kun har ændret tests, docs eller CI. Et delta, der kun rører UI uden spillertekst og spillertal, bevarer også go'et, hvis en uafhængig review-markør på det nye hoved nævner præcis `<forrige>..<ny>` (fx `node scripts/review-gate.mjs post-claude-review --pr N --verdict clean --note "delta <forrige>..<ny>: kun CSS"`). Hårdkodet tekst i JSX/komponenter tæller teknisk som UI, men er spillertekst: rører deltaet tekst i en komponent, må review-undtagelsen ikke bruges, og ejeren skal se nyt før/efter. Det er en allowlist: kun tests, docs og CI (`isCarryable`) eller review-dækket UI uden tekst og tal kan stå mellem markøren og HEAD. Enhver anden ændring (backend, migration, ops, spillervendt) gør go'et ugyldigt; ejeren skal give nyt go på det hoved. Merge-toget bruger samme dom (`ownerGoApproved` via `checkPr`); for ejer-go af andre grunde (migration, ops) kræver toget markøren på præcis HEAD. Hvor en ændring står i filen, er en del af ændringen: samme patch-tekst et andet sted er en ny ændring. Har main ikke rørt filen, skal linjenumrene være ens. Har main ændret filen siden go'et, afgør indholdet: `git merge-file` skal vise, at det nye indhold præcis er det godkendte plus mains ændring (også når linjenumrene er ens). En fil, der ikke kan hentes, tæller som ændret. Stale-kommentaren skrives én gang pr. ejer-markør. Ved hvert push skriver `owner-go-stale.yml` på PR'en, hvis go'et er blevet ugyldigt. Dirigenten viser så ejeren nyt før/efter af netop det hoved, og efter ejerens nye "merge" skrives markøren med `Nyt før/efter: <link>` (eller delta `<forrige>..<ny>`) i samme kommentar.
+
 ## Arbejdsstandard for merges (ejer 18/10: branchens bedste praksis)
 
 Efter 18/10, hvor intet blev merget i ca. 2 timer, gælder disse regler for alle sessioner:
@@ -238,6 +242,10 @@ Den anbefalede arbejdsgang er nu beskrevet i [`docs/AGENT_DISPATCH.md`](AGENT_DI
 ### Claude → Dig (jeg åbner issue)
 - Når jeg opdager noget out-of-scope: opretter issue med `claude:todo` i stedet for at sidetracke nuværende arbejde
 - Når jeg er blokeret af en beslutning du skal træffe: kommenterer på issue, sætter `claude:blocked`
+
+### Spor der venter på en anden PR/issue (#9289 punkt 5, ejer 8/12)
+
+Skriv ventetiden på sporets issue med nummeret lige efter venteordet: `afventer #N`, `venter på #N`, `blokeret af #N` eller `blocked by #N`. Kun det første nummer (og en liste som `#1, #2 og #3`) tæller; efter komma, parentes eller "se" læses ikke videre. Så finder [`blocker-notify.yml`](../.github/workflows/blocker-notify.yml) den: når #N merges eller lukkes, får sporet straks en kommentar (**Blokering løst:**). Hver 2. time fanger samme workflow spor, der har ventet over 1 time på noget, der allerede er sket, uden at nogen har skrevet siden (**Venter forgæves:**, liste i job-summary). Får sporet beskeden, fortsætter det eller skriver, hvad det stadig venter på. Beskeden kommer kun, når vente-omtalen er højst 3 dage gammel og er den seneste ikke-bot-kommentar om #N. Dirigent- og samle-issues, der nævner mange PR'er, udelukkes med label `dirigent` (eller `blocker-notify:skip`). Lukkes #N som andet end udført (ikke planlagt, dublet) eller en PR uden merge, hedder overskriften **Blokeringen er lukket, ikke løst:**. Manuel kørsel: `node scripts/blocker-notify.mjs --target N --dry-run` eller `--sweep --dry-run`.
 
 ## Label-state-maskine
 

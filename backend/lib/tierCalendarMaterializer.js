@@ -11,6 +11,7 @@
 //
 // buildTierMaterializationPlan er REN (ingen DB) → testbar. materializeTierCalendars = I/O-wrapper.
 
+import { randomUUID } from "node:crypto";
 import { poolHasCalendar } from "./divisionCalendarGenerator.js";
 import { selectTierRaceSet, GRAND_TOUR_MIN_STAGES, TIER_CLASS_WHITELIST } from "./tierRaceSelection.js";
 import { packLaneCalendar, reshapeCobblesFractionToTwoWindows } from "./raceCalendarLanePacker.js";
@@ -35,7 +36,7 @@ import { recomputeSeasonRaceDays } from "./seasonRaceDays.js";
 import { captureException } from "./sentry.js";
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 // #5272: remaining-horizon-målet for en pulje der aktiveres midt i sæsonen.
-import { resolveActivationRaceDayTarget } from "./calendarActivationRaceDays.js";
+import { assertOverflowCalendarFits, measureDivisionRaceDayAxes, measureOverflowRaceDayHorizon, resolveActivationRaceDayTarget } from "./calendarActivationRaceDays.js";
 import { SEASON_RACE_DAY_TARGET } from "./calendarRaceDayTargets.js";
 // #5517: puljernes og løbenes senior-scope. Materializeren bygger SENIORkalenderen;
 // ungdomspuljer og ungdomsløb (league_divisions.squad / races.squad) må hverken få
@@ -1571,4 +1572,84 @@ export async function reconcilePoolCalendarOnActivation({
     raceDayPlan,
     ...summary,
   };
+}
+
+/**
+ * Prepare one extra senior pool by inheriting the still-unstarted races of
+ * an ordinary pool. Existing calendars and ongoing stage races are untouched.
+ */
+export async function prepareExtraSeniorPoolCalendar({
+  supabase, tier, season, races, stageRows, ordinaryPoolIds, now,
+  loadProfiles = (ids) => fetchAllRowsChunkedIn(ids, (chunk) => supabase.from("race_stage_profiles")
+    .select("*").in("race_id", chunk).order("race_id").order("stage_number")),
+}) {
+  if (!season?.id || ![3, 4].includes(tier) || !Number.isFinite(now?.getTime())) {
+    throw new Error("Missing active season, entry division or clock for overflow calendar");
+  }
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const firstDay = new Date(today + 86_400_000);
+  const horizon = measureOverflowRaceDayHorizon({ stageRows, ordinaryPoolIds, from: firstDay });
+  if (horizon.remainingRaceDays === 0) return { seasonId: season.id, horizon, races: [] };
+
+  const axes = measureDivisionRaceDayAxes({ stageRows, from: firstDay });
+  const schedules = new Map();
+  for (const stage of stageRows) {
+    const rows = schedules.get(stage.race_id) ?? [];
+    rows.push(stage);
+    schedules.set(stage.race_id, rows);
+  }
+  let source;
+  for (const poolId of [...ordinaryPoolIds].sort((a, b) => Number(a) - Number(b))) {
+    const elapsed = axes.get(String(poolId)).elapsedRaceDays;
+    const entries = races.filter((race) => race.league_division_id === poolId && race.status === "scheduled"
+      && race.stages_completed === 0 && race.pool_race_id != null).flatMap((race) => {
+      const stages = schedules.get(race.id) ?? [];
+      if (stages.length !== race.stages
+        || stages.some((stage) => Date.parse(stage.scheduled_at) < firstDay.getTime())) return [];
+      return [{
+        race,
+        schedule: stages.map((stage) => ({ ...stage, game_day: stage.game_day - elapsed })),
+      }];
+    });
+    const copiedStages = entries.flatMap((entry) => entry.schedule);
+    const axisLength = copiedStages.reduce((max, stage) => Math.max(max, stage.game_day + 1), 0);
+    if (axisLength === horizon.remainingRaceDays) {
+      source = entries;
+      break;
+    }
+  }
+  if (!source) throw new Error("Whole future races cannot cover the remaining ordinary race days");
+  assertOverflowCalendarFits({ stageRows: source.flatMap((entry) => entry.schedule), horizon });
+
+  const profilesByRace = new Map();
+  for (const profile of await loadProfiles(source.map((entry) => entry.race.id))) {
+    const rows = profilesByRace.get(profile.race_id) ?? [];
+    rows.push(profile);
+    profilesByRace.set(profile.race_id, rows);
+  }
+  const preparedRaces = source.map(({ race, schedule }) => {
+    const profiles = profilesByRace.get(race.id);
+    if (profiles?.length !== race.stages) throw new Error("An overflow source race is missing a stage profile");
+    const id = randomUUID();
+    const start = schedule.find((stage) => stage.stage_number === 1);
+    if (!start) throw new Error("An overflow source race is missing its first stage");
+    return {
+      race: {
+        id,
+        name: race.name,
+        pool_race_id: race.pool_race_id,
+        race_class: race.race_class,
+        race_type: race.race_type,
+        stages: race.stages,
+        edition_year: race.edition_year,
+        scheduled_for: start.scheduled_at,
+        game_day_start: start.game_day,
+      },
+      profiles: profiles.map((profile) => ({ ...toStageProfileRow(id, profile), is_manual: profile.is_manual === true })),
+      schedule: schedule.map(({ stage_number, scheduled_at, game_day }) => ({
+        race_id: id, stage_number, scheduled_at, game_day,
+      })),
+    };
+  });
+  return { seasonId: season.id, horizon, races: preparedRaces };
 }

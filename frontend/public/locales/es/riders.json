@@ -138,6 +138,5 @@
     "columnsButton": "Columnas",
     "columnsHeading": "Mostrar columnas",
     "legendSort": "Haz clic en una columna para ordenar"
-  },
-  "adminIntakeOverCap": "Vista de admin: hay más de {cap} candidatos de la academia sin recoger, así que se muestran aquí. Los jugadores no los ven."
+  }
 }

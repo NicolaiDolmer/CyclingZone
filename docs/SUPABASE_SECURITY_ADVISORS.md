@@ -20,6 +20,65 @@
   Prod har EXECUTE for `authenticated` og `service_role`; `anon` har ingen.
 
 
+## Klassifikation 8/12, #5153 og #9289
+
+Supabase `get_advisors(type: "security")` observerede igen 8/12 kl. 18:16 UTC
+seks WARN for de fire funktioner nedenfor. Fristen for klassifikation på
+main er 11/12 i henhold til [#5153](https://github.com/NicolaiDolmer/CyclingZone/issues/5153).
+To af funktionerne giver den offentlige roadmap afgrænsede læseresultater.
+Begge returnerer
+kun data om offentlige, godkendte roadmap-punkter.
+
+- **`player_ideas_public()` — bevidst offentlig for `anon` og
+  `authenticated`.** `/roadmap` viser godkendte spilleridéer for besøgende
+  med og uden login via `PlayerIdeas.tsx` og `loadPublicIdeas()`.
+  `player_ideas(action, payload)` bruger også funktionen for handlingen
+  `public`. SECURITY DEFINER læser kilderne i det private
+  `community_ideas`-skema. JSON-felterne er `item_id`, `title`,
+  `explanation`, `category`, `submitted_at` og `handle`. `handle`
+  er kun udfyldt, når afsenderen har valgt offentlig navnevisning.
+  Kilden filtrerer status på både idé og roadmap-punkt og udelader Growth.
+  Behold de to offentlige læsegrants til [roadmappets spilleridéer (#6923)](https://github.com/NicolaiDolmer/CyclingZone/issues/6923).
+- **`roadmap_vote_counts()` — bevidst offentlig for `anon` og
+  `authenticated`.** `RoadmapPage.jsx` læser optællingen med og uden
+  session. SECURITY DEFINER aggregerer stemmer på tværs af vælgere over
+  godkendte, ikke-arkiverede roadmap-punkter uden for Growth. Resultatet
+  har kun `item_id` (uuid) og `votes` (bigint). Stemmer uden
+  `importance_score` tæller ikke med. Individuelle stemmer, vurderinger
+  og bruger-id'er indgår ikke i resultatet.
+  Behold de to offentlige læsegrants til [roadmappets afstemning (#8719)](https://github.com/NicolaiDolmer/CyclingZone/issues/8719).
+
+De to legacy-RPC'er er direkte browserkald fra Growth-admin
+(`PlayerIdeaReview.tsx`). De bruger midlertidigt `authenticated`-grantet,
+og begge kræver `auth.uid()` og `public.is_admin()` før læsning eller
+skrivning. Afviste kald får SQLSTATE `42501`. Advisoren ser grantet på
+Postgres-rollen, som admin-sessioner deler med øvrige indloggede.
+
+- **`player_ideas_legacy_review()` — adminlæsning.** Returnerer
+  `item_id`, `title` og `status` for godkendte, leverede legacy-kort,
+  hvor spillerudgivelse stadig skal bekræftes. Læser den private
+  milepælstabel for at finde de relevante kort.
+  Flyt læsningen bag admin-API'et i [#9316](https://github.com/NicolaiDolmer/CyclingZone/pull/9316).
+- **`player_ideas_legacy_live(uuid,boolean)` — adminskrivning.**
+  Returnerer `void`. Kræver en eksplicit udgivelsesbekræftelse og
+  validerer kortets status, godkendelse, kategori, manglende flag og den
+  reserverede legacy-milepæl, før den registrerer leveringen.
+  Flyt bekræftelsen bag admin-API'et i [#9316](https://github.com/NicolaiDolmer/CyclingZone/pull/9316).
+
+**Beslutning 8/12.** Først leverer [#9316](https://github.com/NicolaiDolmer/CyclingZone/pull/9316)
+backendens adminbeskyttede endpoints og skifter Growth-frontend til dem.
+De eksisterende grants bærer Growth-flowet frem til produktionsverifikationen
+af læsning og leveringsbekræftelse via API'et. Efter verifikationen kommer
+backendens serviceadgang og en separat, idempotent REVOKE-migration for
+`authenticated` og `anon`, fulgt af dirigentens kontrol af grants og advisoren
+efter anvendelse. [Beslutning og rækkefølge på #9138](https://github.com/NicolaiDolmer/CyclingZone/issues/9138#issuecomment-7514707984).
+
+**Oprydning i ubrugte adminfunktioner.** [#5031](https://github.com/NicolaiDolmer/CyclingZone/issues/5031)
+dækker opgørelsen over admin-UI, endpoints og RPC'er. Dokumentér kaldere,
+adgang fra UI og seneste brug, hvor den kan måles, på [#9289](https://github.com/NicolaiDolmer/CyclingZone/issues/9289).
+Ejeren vælger funktionerne til sletning. Arkivér og verificér arkivet før
+sletning efter [regel 38 i AGENTS.md](../AGENTS.md).
+
 ## Status 17/10 2026 (kl. 09:45 UTC), #6752
 
 **Målt med `get_advisors(type: "security")`: 4 WARN + 160 INFO**,

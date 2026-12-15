@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { generateAndAllocateAiTeams, clearAllAiTeams, reconcileAiTeamsForPool, __testables } from "./aiTeamGenerator.js";
+import { generateAndAllocateAiTeams, clearAllAiTeams, prepareExtraPoolAiTeams, reconcileAiTeamsForPool, __testables } from "./aiTeamGenerator.js";
 import { POOL_TARGET_SIZE, MAX_DIVISION } from "./economyConstants.js";
 import { AI_SQUAD, AI_TIER_STAT_WINDOWS, AI_TIER_VALUE_CAP } from "./starterSquadAllocator.js";
 import { STAT_KEYS } from "./fictionalRiderGenerator.js";
@@ -776,4 +776,31 @@ test("#5517: en ungdomspulje i league_divisions får ALDRIG AI-hold (kun seniorp
   assert.ok(control.summary.pools.some((p) => p.pool_id === 101), "kontrol: som seniorpulje står den i opsummeringen");
   assert.equal(countTeamsInPool(youth.supabase.state, 1), POOL_TARGET_SIZE, "seniorernes tier 1 fyldes uændret");
   assert.equal(countTeamsInPool(control.supabase.state, 101), POOL_TARGET_SIZE, "kontrol: mærket 'senior' ville den blive fyldt");
+});
+
+test("#9307 prepares startable AI rosters for an extra pool without writing", async () => {
+  const supabase = makeSupabase();
+  const candidateSquads = await prepareExtraPoolAiTeams(supabase, {
+    tier: 3,
+    seasonNumber: 6,
+    seed: 9307,
+    now: "2026-12-08T12:00:00Z",
+    derive: async (_supabase, riders) => ({
+      profiles: riders.map(({ id }) => ({ rider_id: id })),
+      abilities: riders.map(({ id }) => ({ rider_id: id })),
+      riderUpdates: riders.map(({ id }) => ({ id, base_value: 100, current_production_value: 100 })),
+    }),
+  });
+  assert.equal(candidateSquads.length, POOL_TARGET_SIZE - 1);
+  assert.equal(new Set(candidateSquads.map(({ name }) => name)).size, candidateSquads.length);
+  const births = candidateSquads.flatMap(({ births }) => births);
+  assert.equal(births.length, candidateSquads.length * AI_SQUAD.TOTAL_SIZE);
+  assert.equal(new Set(births.map(({ rider }) => rider.id)).size, births.length);
+  for (const { rider, profile, abilities } of births) {
+    assert.equal(profile.rider_id, rider.id);
+    assert.equal(abilities.rider_id, rider.id);
+    assert.equal(rider.base_value, 100);
+  }
+  assert.deepEqual(supabase.state.teams, []);
+  assert.deepEqual(supabase.state.riders, []);
 });

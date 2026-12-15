@@ -27,6 +27,7 @@
 // sæson-transition) + runnable script (backend/scripts/generateAiTeams.js). Modulet
 // rører ALDRIG prod af sig selv — kalderen leverer supabase-klienten.
 
+import { randomUUID } from "node:crypto";
 import { POOL_TARGET_SIZE, MIN_DIVISION, MAX_DIVISION, INITIAL_BALANCE } from "./economyConstants.js";
 import { LAUNCH_POPULATION } from "./fictionalLaunchPopulation.js";
 import {
@@ -39,7 +40,8 @@ import {
   generateAiRiderBatchWithCap,
 } from "./starterSquadAllocator.js";
 import { generateFictionalRiders } from "./fictionalRiderGenerator.js";
-import { deriveForRiderIds } from "./backfillCores.js";
+import { seasonReferenceYear } from "./riderSeasonAge.js";
+import { deriveForRiderIds, deriveNewRiderRows } from "./backfillCores.js";
 import { loadValuationModel, loadProductionValueModel } from "./riderValuationModelSelect.js";
 import { readPrimaryTypeMode } from "./primaryTypeModeFlag.js";
 import { fetchExistingFoldedNamesForAi, makeAiTeamName } from "./aiTeamNames.js";
@@ -582,24 +584,11 @@ export async function generateAndAllocateAiTeams({ supabase, seed = LAUNCH_POPUL
 // Gælder KUN nye AI-hold; eksisterende AI-rosters er urørte (ejer-beslutning).
 // Indsætter med team_id sat (intet orphan-vindue). Deterministisk per-hold seed.
 // `generate` er kun en test-søm (#5327); produktionen bruger altid den ægte generator.
-async function defaultAllocateSquadForTeam(supabase, teamId, {
-  pool, baseSeed, ordinal, generate = generateFictionalRiders,
+function generateAiSquadPayload({
+  pool, ordinal, baseSeed, teamId, referenceYear, existingFoldedNames,
+  valuationModel, primaryTypeMode, generate,
 }) {
-  const referenceYear = LAUNCH_POPULATION.referenceYear;
-  const existingFoldedNames = await fetchExistingFoldedNamesForAi(supabase);
   const tierFractions = aiTierFractionsForTier(pool.tier);
-
-  // #5443: modellen læses ÉN gang for HELE denne allokering og sendes til
-  // begge trin. Cap-gaten nedenfor og deriveForRiderIds til sidst skriver til
-  // samme loft-kontrakt (#2065-klassen): læste de hver sin gang, kunne et flip
-  // af app_config midt imellem lade en kandidat passere gaten på én model og
-  // få persisteret en værdi fra en anden — over tier-loftet.
-  const valuationModel = await loadValuationModel(supabase);
-  const productionValuationModel = await loadProductionValueModel(supabase);
-  // #5327: samme mønster for primær-type-kilden — én læsning, sendt til alle
-  // generator-kald i denne allokering (cap-batchen hhv. kerne + hale).
-  const primaryTypeMode = await readPrimaryTypeMode(supabase);
-
   let poolPayload;
   if (tierFractions) {
     const seed = deriveTeamSeed((baseSeed + 1688) >>> 0, `${pool.id}:${ordinal}`);
@@ -625,6 +614,30 @@ async function defaultAllocateSquadForTeam(supabase, teamId, {
     }).map((r) => ({ ...r, team_id: teamId }));
     poolPayload = [...corePayload, ...tailPayload];
   }
+  return poolPayload;
+}
+
+async function defaultAllocateSquadForTeam(supabase, teamId, {
+  pool, baseSeed, ordinal, generate = generateFictionalRiders,
+}) {
+  const referenceYear = LAUNCH_POPULATION.referenceYear;
+  const existingFoldedNames = await fetchExistingFoldedNamesForAi(supabase);
+
+  // #5443: modellen læses ÉN gang for HELE denne allokering og sendes til
+  // begge trin. Cap-gaten nedenfor og deriveForRiderIds til sidst skriver til
+  // samme loft-kontrakt (#2065-klassen): læste de hver sin gang, kunne et flip
+  // af app_config midt imellem lade en kandidat passere gaten på én model og
+  // få persisteret en værdi fra en anden — over tier-loftet.
+  const valuationModel = await loadValuationModel(supabase);
+  const productionValuationModel = await loadProductionValueModel(supabase);
+  // #5327: samme mønster for primær-type-kilden — én læsning, sendt til alle
+  // generator-kald i denne allokering (cap-batchen hhv. kerne + hale).
+  const primaryTypeMode = await readPrimaryTypeMode(supabase);
+
+  const poolPayload = generateAiSquadPayload({
+    pool, ordinal, baseSeed, teamId, referenceYear, existingFoldedNames,
+    valuationModel, primaryTypeMode, generate,
+  });
 
   const insertedIds = [];
   for (let i = 0; i < poolPayload.length; i += INSERT_BATCH) {
@@ -731,3 +744,47 @@ export async function reconcileAiTeamsForPool({ supabase, poolId, seed = LAUNCH_
 export const __testables = { targetAiCountForPool, isRealManager, defaultAllocateSquadForTeam };
 
 void MAX_DIVISION; // dokumenterer politik-domænet (tier 1..MAX_DIVISION); ingen direkte brug.
+
+/**
+ * Build a full extra pool's AI payload in memory. The caller publishes teams
+ * and their derived, race-ready rosters in the same placement transaction.
+ */
+export async function prepareExtraPoolAiTeams(supabase, {
+  tier, seasonNumber, now, seed, derive = deriveNewRiderRows,
+}) {
+  if (![3, 4].includes(tier) || !Number.isInteger(seasonNumber) || !Number.isFinite(Date.parse(now))
+    || !Number.isInteger(seed)) throw new Error("Missing extra-pool AI seed, clock, season or division");
+  const pool = { id: `extra:${tier}:${seasonNumber}`, tier };
+  const [existingFoldedNames, existingTeams, primaryTypeMode, valuationModel] = await Promise.all([
+    fetchExistingFoldedNamesForAi(supabase),
+    fetchAllRows(() => supabase.from("teams").select("name").order("id")),
+    readPrimaryTypeMode(supabase),
+    loadValuationModel(supabase),
+  ]);
+  const usedNames = new Set(existingTeams.map(({ name }) => name).filter(Boolean));
+  const rosters = Array.from({ length: POOL_TARGET_SIZE - 1 }, (_, ordinal) => {
+    const id = randomUUID();
+    const name = makeAiTeamName({ baseSeed: seed, poolId: pool.id, ordinal, usedNames });
+    const riders = generateAiSquadPayload({
+      pool, ordinal, baseSeed: seed, teamId: id, referenceYear: seasonReferenceYear(seasonNumber),
+      existingFoldedNames, valuationModel, primaryTypeMode, generate: generateFictionalRiders,
+    }).map((rider) => ({ ...rider, id: randomUUID() }));
+    return { id, name, riders };
+  });
+  const allRiders = rosters.flatMap(({ riders }) => riders);
+  const { profiles, abilities, riderUpdates } = await derive(supabase, allRiders, { seasonNumber, now });
+  const rowsByRider = new Map(allRiders.map((rider, index) => {
+    const update = riderUpdates[index];
+    const profile = profiles[index];
+    const abilityRow = abilities[index];
+    if (update?.id !== rider.id || !Number.isFinite(update.base_value)
+      || !Number.isFinite(update.current_production_value)
+      || profile?.rider_id !== rider.id || abilityRow?.rider_id !== rider.id) {
+      throw new Error("Incomplete derived extra-pool AI roster");
+    }
+    return [rider.id, { rider: { ...rider, ...update }, profile, abilities: abilityRow }];
+  }));
+  return rosters.map(({ id, name, riders }) => ({
+    id, name, balance: INITIAL_BALANCE, births: riders.map((rider) => rowsByRider.get(rider.id)),
+  }));
+}

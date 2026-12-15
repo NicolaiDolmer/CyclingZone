@@ -159,10 +159,15 @@ export async function loadPotentialViews(supabase, { teamId, riderIds, clock = n
   return (await loadEstimateContext(supabase, { teamId, riderIds, clock, fillMissing })).views;
 }
 
-// Only public rider IDs enter this read. Fetch the requesting team's estimate
-// rows first, then load live ratings only for its matching scouted riders.
+// Verify the caller-supplied IDs against the same server-side visibility
+// rule as the Rider Database before computing ranks, counts or page IDs.
 export async function sortScoutedRiderPage(supabase, { teamId, riderIds, page, pageSize, ascending }) {
-  const candidates = new Set(riderIds);
+  if (!riderIds.length) return { ids: [], count: 0 };
+  const { data: allowedIds, error } = await supabase.rpc("rider_database_visible_ids", {
+    p_ids: [...new Set(riderIds)],
+  });
+  if (error) throw error;
+  const candidates = new Set(allowedIds ?? []);
   if (!candidates.size) return { ids: [], count: 0 };
   const estimates = await fetchAllRows(() => supabase
     .from("rider_potential_estimates").select("rider_id, value, certainty")

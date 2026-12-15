@@ -1,4 +1,27 @@
 {
+  "contributions": {
+    "title": "Roadmap leaderboard",
+    "manager": "Manager",
+    "period": "Period",
+    "season": "This season",
+    "all": "All time",
+    "rated": "Ideas rated",
+    "shipped": "Shipped ideas rated",
+    "strong": "Shipped ideas supported",
+    "authored": "Own ideas live",
+    "loading": "Loading contributions…",
+    "empty": "No verified contributions for this period.",
+    "error": "Contributions could not be loaded.",
+    "retry": "Try again",
+    "history": "Earlier contributions appear only where the evidence can be verified.",
+    "short": {
+      "rated": "Rated",
+      "shipped": "Delivered",
+      "strong": "Supported"
+    },
+    "emptyTitle": "Rate a roadmap idea",
+    "emptyAction": "Go to Vote"
+  },
   "meta": {
     "title": "Roadmap · Cycling Zone",
     "description": "What is being built in Cycling Zone, what players can vote on, what is in beta and which issues are being fixed."

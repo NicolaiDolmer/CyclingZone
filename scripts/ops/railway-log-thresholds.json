@@ -75,6 +75,8 @@
     "squadEntryCleanup": 10,
     "starterSquadHealSweep": 10,
     "teamProfileEngine": 10,
+    "smart-signup": 3,
+    "season-end": 1,
     "welcome-notification": 5,
     "outage-monitor": 1,
     "cron-heartbeat": 1,
@@ -83,6 +85,8 @@
   },
     "saleEscrow": "#6181 (backend/lib/saleEscrowFlow6181.js): pengelaasens kaldere. console.warn naar en parkeret handel betales uden escrow (rytteren var allerede flyttet) eller escrow-opslaget fejlede i flushen; console.error naar en refusion eller reconcile-afregning fejlede (heal-sweepet proever igen hvert 5. min). Penge-kode og bag en kontakt, der er slukket, saa enhver linje er vaerd at se: lav taerskel.",
   "_tagNotes": {
+    "smart-signup": "#9307: console.error ved fejlet holdplacering eller fejlet afsendelse af kapacitetsvarsel. Lav tærskel for gentagne fejl i tilmeldingen eller varslingen.",
+    "season-end": "#9307: console.error når sæsonafslutningen ikke kan frigive sit claim efter afvist kapacitetskontrol. Én fejl kan blokere næste forsøg.",
     "pendingRelease8153": "#8153 (backend/lib/riderReleaseDefer8153.js): ventende frigivelser. console.error naar en udfoerelse, en besked eller en vagt-laesning fejlede (heal-sweepet proever igen hvert 5. min). Penge-kode bag en kontakt, der er slukket, saa enhver linje er vaerd at se: lav taerskel.",
     "(untagged)": "Error-niveau-linjer uden [tag]-praefiks, fx 'graduation sweep failed (<id>): not_pending'. Objekt-fortsaettelseslinjer filtreres fra i classifyLine.",
     "fatal": "Findes 30/8 KUN i backend/scripts/ (verify-invariants.js, dev/repairGameDayAxis4161.mjs) og naar derfor ikke Railways logstroem. Issue #4453 listede den som runtime-signal - maalt forkert. Entry beholdt som nul-tolerance hvis den nogensinde flyttes ind i runtime.",

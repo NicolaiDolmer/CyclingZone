@@ -249,3 +249,20 @@ test("ejer-rettelse: admin kan arkivere et offentligt spillerkort, og kortet kan
   const inbox = await db.query("SELECT metadata->>'titleCode' AS code FROM notifications WHERE user_id = $1 AND related_id = $2 ORDER BY created_at", [ADMIN, idea.item_id]);
   assert.deepEqual(inbox.rows.map((r) => r.code), ["notif.communityIdea.votingTitle", "notif.communityIdea.archivedTitle"]);
 });
+
+test("public roadmap reads and legacy Growth RPCs retain their roles during the backend rollout", async () => {
+  const cases = [
+    ["public.player_ideas_public()", true],
+    ["public.roadmap_vote_counts()", true],
+    ["public.player_ideas_legacy_review()", false],
+    ["public.player_ideas_legacy_live(uuid,boolean)", false],
+  ];
+  for (const [signature, anon] of cases) {
+    const { rows } = await db.query(
+      "SELECT has_function_privilege('anon', $1::text, 'EXECUTE') AS anon, " +
+      "has_function_privilege('authenticated', $1::text, 'EXECUTE') AS authenticated",
+      [signature],
+    );
+    assert.deepEqual(rows[0], { anon, authenticated: true }, signature);
+  }
+});

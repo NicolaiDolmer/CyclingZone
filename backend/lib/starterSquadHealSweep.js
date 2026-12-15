@@ -26,6 +26,10 @@
 
 import { allocateStarterSquadForTeam } from "./starterSquadAllocator.js";
 import { fetchAllRows } from "./supabasePagination.js";
+import { withSmartSignupBootstrap } from "./smartSignupPlacement.js";
+import { captureException } from "./sentry.js";
+import { getOpsWebhook, sendOpsWebhook } from "./discordNotifier.js";
+import { markOwnerAlert } from "./ownerAlertRouting.js";
 
 // Lad et in-flight signup fuldføre sin synkrone allokering selv, før sweep'en rører
 // holdet — undgår dobbelt-arbejde og en unødig race mod den normale sti.
@@ -36,34 +40,75 @@ export async function runStarterSquadHealSweep({
   now = new Date(),
   minAgeMs = HEAL_MIN_AGE_MS,
   allocate = allocateStarterSquadForTeam,
+  captureExceptionFn = captureException,
+  getOpsWebhookFn = getOpsWebhook,
+  sendWebhookFn = sendOpsWebhook,
 } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
 
   const cutoffIso = new Date(now.getTime() - minAgeMs).toISOString();
 
-  // Ægte manager-hold der aldrig fik fuldført start-trup-bootstrap (markør NULL) og
-  // er ældre end alders-guarden. allocateStarterSquadForTeam er selv markør-gatet +
-  // idempotent, så et hold der når at blive markeret mellem query og kald bliver et
-  // no-op. is_ai=false er en HARD gate (CYCLINGZONE-42): AI-hold har deres egen
-  // trup-allokering og må aldrig røres af manager-stien.
-  const candidates = await fetchAllRows(() =>
-    supabase
-      .from("teams")
-      .select("id, created_at")
-      .eq("is_ai", false)
-      .is("starter_squad_allocated_at", null)
-      .lt("created_at", cutoffIso)
-      .order("created_at"));
+  // Watch claimed bootstraps even if the starter squad was marked done before
+  // the worker stopped. Older schemas still support the original roster sweep.
+  const loadCandidates = (includeBootstrap) => fetchAllRows(() => {
+    const query = supabase.from("teams")
+      .select("*").eq("is_ai", false)
+      .order("created_at").order("id");
+    return includeBootstrap
+      ? query.or(`and(starter_squad_allocated_at.is.null,created_at.lt.${cutoffIso}),`
+          + `and(smart_signup_bootstrap_pending.eq.true,smart_signup_bootstrap_claimed_at.lt.${cutoffIso})`)
+      : query.is("starter_squad_allocated_at", null).lt("created_at", cutoffIso);
+  });
+  let candidates;
+  try {
+    candidates = await loadCandidates(true);
+  } catch (error) {
+    if (!["42703", "PGRST204"].includes(error?.code) || !/smart_signup_bootstrap_/.test(error.message)) throw error;
+    candidates = await loadCandidates(false);
+  }
 
   let healed = 0;
   let failed = 0;
+  let busy = 0;
   const errors = [];
 
   for (const team of candidates) {
     try {
-      const res = await allocate(supabase, team.id);
-      // skipped (markør nået i mellemtiden) tæller ikke som heal.
-      if (res?.assigned > 0 || res?.recovered) healed += 1;
+      const run = () => allocate(supabase, team.id);
+      const { state, result } = team.smart_signup_bootstrap_pending
+        ? await withSmartSignupBootstrap({
+            supabase, teamId: team.id,
+            run: () => team.starter_squad_allocated_at ? undefined : run(),
+            complete: false,
+          })
+        : { result: await run() };
+      if (state === "busy") {
+        if (!(Date.parse(team.smart_signup_bootstrap_claimed_at) < Date.parse(cutoffIso))) continue;
+        const { data: alertState, error } = await supabase.rpc("claim_smart_signup_bootstrap_alert", {
+          p_team_id: team.id, p_token: team.smart_signup_bootstrap_token, p_cutoff: cutoffIso, p_now: now.toISOString(),
+        });
+        if (error) throw error;
+        if (alertState === "inactive") continue;
+        busy += 1;
+        if (alertState !== "alert") continue;
+        captureExceptionFn(new Error("Smart signup bootstrap is still claimed past the heal cutoff"), {
+          tags: { component: "starterSquadHealSweep", reason: "signup_bootstrap_busy" },
+          extra: { teamId: team.id },
+        });
+        const url = await getOpsWebhookFn();
+        if (!url) {
+          console.warn("[starterSquadHealSweep] No ops webhook for stuck smart signup bootstrap", team.id);
+          continue;
+        }
+        await sendWebhookFn(url, markOwnerAlert({
+          embeds: [{
+            title: "Smart signup bootstrap is still claimed",
+            description: `Team ID: ${team.id}. Verify the original worker has stopped before releasing the claim.`,
+          }],
+        }));
+      } else if (result?.assigned > 0 || result?.recovered) {
+        healed += 1;
+      }
     } catch (err) {
       failed += 1;
       errors.push({ teamId: team.id, message: err?.message || String(err) });
@@ -72,5 +117,5 @@ export async function runStarterSquadHealSweep({
     }
   }
 
-  return { candidates: candidates.length, healed, failed, errors };
+  return { candidates: candidates.length, healed, busy, failed, errors };
 }

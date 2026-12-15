@@ -24,21 +24,35 @@ function validHorizon(value) {
 
 const PASS = (_req, _res, next) => next();
 
-export function createAdminRoadmapRouter({ supabase, requireAdmin, writeLimiter = PASS, captureExceptionFn = () => {}, runDelivered = runRoadmapDeliveredNotify }) {
+export function createAdminRoadmapRouter({ supabase, requireAdmin, viewerClient, writeLimiter = PASS, captureExceptionFn = () => {}, runDelivered = runRoadmapDeliveredNotify }) {
   if (typeof requireAdmin !== 'function') throw new TypeError('requireAdmin is required');
   const router = express.Router();
   router.use(requireAdmin);
 
-  async function call(req, res, name, args, render) {
+  async function call(req, res, name, args, render, clientForRequest = () => supabase) {
     try {
-      const { data, error } = args === undefined ? await supabase.rpc(name) : await supabase.rpc(name, args);
+      const client = clientForRequest(req);
+      const { data, error } = args === undefined ? await client.rpc(name) : await client.rpc(name, args);
       if (error) throw error;
-      return res.json(render(data));
+      return render ? res.json(render(data)) : res.sendStatus(204);
     } catch (error) {
       captureExceptionFn(error, { tags: { source: 'admin-roadmap', rpc: name } });
       return res.status(500).json({ error: 'Roadmap request failed' });
     }
   }
+
+  // Preserve auth.uid() for the existing SQL admin check during the rollout.
+  const legacyClient = req => viewerClient(req.get('Authorization'));
+  router.get('/legacy-ideas', (req, res) =>
+    call(req, res, 'player_ideas_legacy_review', undefined, data => ({ cards: data ?? [] }), legacyClient));
+  router.post('/legacy-ideas/confirm-live', writeLimiter, (req, res) => {
+    const { itemId, playersLive } = req.body ?? {};
+    if (typeof itemId !== 'string' || !UUID.test(itemId) || playersLive !== true) {
+      return res.status(400).json({ error: 'Invalid legacy delivery confirmation' });
+    }
+    return call(req, res, 'player_ideas_legacy_live',
+      { p_item: itemId, p_players_live: true }, undefined, legacyClient);
+  });
 
   router.get('/stats', (req, res) => call(req, res, 'roadmap_admin_stats', undefined, data => ({ stats: data?.[0] ?? null })));
   // #7789: grafens filtre (aktive managere, division). Ingen user_id i svaret, se migrationen.

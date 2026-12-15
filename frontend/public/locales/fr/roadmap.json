@@ -1,4 +1,27 @@
 {
+  "contributions": {
+    "title": "Classement des contributions",
+    "manager": "Manager",
+    "period": "Période",
+    "season": "Cette saison",
+    "all": "Depuis le début",
+    "rated": "Idées notées",
+    "shipped": "Idées sorties et notées",
+    "strong": "Idées sorties et soutenues",
+    "authored": "Idées propres sorties",
+    "loading": "Chargement des contributions…",
+    "empty": "Aucune contribution vérifiée pour cette période.",
+    "error": "Impossible de charger les contributions.",
+    "retry": "Réessayer",
+    "history": "Les contributions antérieures apparaissent uniquement si elles sont vérifiables.",
+    "short": {
+      "rated": "Notées",
+      "shipped": "Livrées",
+      "strong": "Soutenues"
+    },
+    "emptyTitle": "Notez une idée de la feuille de route",
+    "emptyAction": "Aller aux votes"
+  },
   "meta": {
     "title": "Feuille de route · Cycling Zone",
     "description": "Ce qui se construit dans Cycling Zone, ce sur quoi les joueurs peuvent voter, ce qui est en bêta et quels problèmes sont en cours de correction."
