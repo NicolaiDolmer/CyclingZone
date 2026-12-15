@@ -3256,7 +3256,7 @@ test("#9283: en allerede gemt udtagelse i det åbne løb ændres ikke af et afly
 });
 
 // Løbet fryser mellem tick-start og skrivning: genlæsningen viser, hvad der er frosset.
-async function runWithRaceFrozenMidTick(frozenIds) {
+async function runWithRaceFrozenMidTick(frozenIds, rpcError = null) {
   const { crossed } = await crossedSeedFromDesired();
   const { state, seasonId } = seedSwapScenario();
   for (const r of state.races) Object.assign(r, { status: "scheduled", stages_completed: 0 });
@@ -3266,7 +3266,7 @@ async function runWithRaceFrozenMidTick(frozenIds) {
   const realRpc = supabase.rpc.bind(supabase);
   supabase.rpc = (name, params) => {
     for (const r of state.races) if (frozenIds.includes(r.id)) r.stages_completed = 1;
-    return realRpc(name, params);
+    return rpcError ? Promise.resolve({ data: null, error: rpcError }) : realRpc(name, params);
   };
   const captured = await captureWarnings(() => runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: SWAP_SCENARIO_NOW }));
   return { ...captured, before, after: state.race_entries.map((e) => `${e.race_id}:${e.rider_id}`).sort() };
@@ -3277,6 +3277,13 @@ test("#9283: er alle holdets enheder frosset ved genlæsningen, er afvisningen s
   assert.deepEqual(rejected, [], "en forventet afvisning logges ikke som advarsel");
   assert.equal(result.skipped, 2);
   assert.equal(result.failed_units, 0);
+  assert.deepEqual(after, before, "intet skrives i de frosne løb");
+});
+
+test("#9283: en anden fejl end frysning logges altid, også når alle enheder er frosset imens", async () => {
+  const { rejected, before, after } = await runWithRaceFrozenMidTick(["A", "B"], { message: "fetch failed" });
+  assert.equal(rejected.length, 1);
+  assert.match(rejected[0], /fetch failed/);
   assert.deepEqual(after, before, "intet skrives i de frosne løb");
 });
 

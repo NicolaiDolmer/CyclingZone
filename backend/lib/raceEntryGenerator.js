@@ -1612,8 +1612,9 @@ export async function runRaceEntryGenerator({
     // logges "batch-RPC afvist" som en advarsel pr. tick for en helt forventet
     // afvisning. Per-enheds-fallbacken nedenfor rammer allerede sin egen
     // isDrainingAiObligation-gren (linje ~937) og springer enheden stille over.
-    // #9283: advarslen venter til genlæsningen nedenfor. Er ALLE holdets enheder
-    // frosset imens, er afvisningen forventet, og der er intet at falde tilbage til.
+    // #9283: advarslen venter til genlæsningen nedenfor. Afviste databasen på grund af
+    // frysning, og er ALLE holdets enheder frosne, er afvisningen forventet. En anden
+    // fejl (fx transport) logges altid, også hvis løbene tilfældigvis er frosset imens.
     const warnBatchRejected = () => {
       if (isDrainingAiObligation(batchErr)) return;
       console.warn(
@@ -1655,8 +1656,9 @@ export async function runRaceEntryGenerator({
         changed.splice(i, 1);
         skipped += 1;
       }
-      if (!changed.length) continue; // #9283: alt frosset → stille, intet at skrive.
-      warnBatchRejected();
+      const isFreezeRejection = String(batchErr.message || "").includes("sweep_race_lineup_frozen");
+      if (changed.length || !isFreezeRejection) warnBatchRejected();
+      if (!changed.length) continue; // alt frosset → intet at skrive.
     }
     // #5693 (CYCLINGZONE-32, Sentry-regression 24/9): fallback-loopet nedenfor
     // skriver ÉN enhed ad gangen med insert-FØR-delete (#3934's "aldrig-tommere"-
