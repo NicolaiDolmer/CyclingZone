@@ -38,6 +38,11 @@ export const ABILITY_SELECT_INNER = `rider_derived_abilities!inner(${ABILITY_KEY
 // Navn på den embeddede relation (til .order(col, { referencedTable })-kald).
 export const ABILITY_TABLE = "rider_derived_abilities";
 
+// Filter-only !inner-join: eksplicit kolonneliste (kun nøglen). En tom liste får
+// PostgREST til at referere hele rækken, og authenticated har bevidst ikke SELECT
+// på de skjulte kolonner (potentiale/loft) -> 42501/403 (#9376).
+export const ABILITY_FILTER_JOIN = ABILITY_TABLE + "!inner(rider_id)";
+
 // Løft de joinede rider_derived_abilities-felter op på selve rytter-objektet, så
 // rider.climbing osv. virker direkte i render/sort/klient-filter (samme adgangs-
 // mønster som de gamle rider.stat_*). Supabase-embed kan komme som array (to-many)

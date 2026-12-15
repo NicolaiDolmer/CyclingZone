@@ -9,7 +9,7 @@ import { buildSalaryFilterOr } from "./salaryFilter.js";
 import { getRiderAge, isU23, isU25 } from "./riderAge";
 import { applyNameSearch, riderNameMatches } from "./riderNameSearch";
 import {
-  ABILITY_KEYS, ABILITY_SELECT, ABILITY_SELECT_INNER, ABILITY_TABLE, flattenAbilities,
+  ABILITY_KEYS, ABILITY_SELECT, ABILITY_SELECT_INNER, ABILITY_TABLE, ABILITY_FILTER_JOIN, flattenAbilities,
 } from "./abilities";
 // #2403/#803: komparator + merge-logik lever i et rent (ikke-JSX) modul, så
 // node --test kan importere den direkte — se riderColumnSort.js's header-
@@ -262,7 +262,7 @@ function applyAbilityFilters(query, filters, { prefix = "" } = {}) {
 // rytter) i stedet for kun 50 rækker.
 async function fetchRidersSortedBySalary(supabase, { filters, from, to, riderSelect, abilSelect, seasonYear }) {
   const needsAbilityJoin = anyAbilityFilterActive(filters);
-  const abilFilterFragment = needsAbilityJoin ? `, ${ABILITY_TABLE}!inner()` : "";
+  const abilFilterFragment = needsAbilityJoin ? `, ${ABILITY_FILTER_JOIN}` : "";
 
   // #3331: fetchAllRows kræver en stabil .order() i buildQuery — riders.id
   // (PK) — ellers kan sider overlappe/springe rækker over flere .range()-kald.
@@ -374,7 +374,7 @@ async function fetchRidersSortedByReputation(supabase, { filters, from, to, ride
 }
 
 async function fetchRidersSortedByPotential(supabase, { filters, page, pageSize, riderSelect, abilSelect, seasonYear }) {
-  const abilityJoin = anyAbilityFilterActive(filters) ? ", " + ABILITY_TABLE + "!inner()" : "";
+  const abilityJoin = anyAbilityFilterActive(filters) ? ", " + ABILITY_FILTER_JOIN : "";
   const candidates = await fetchAllRows(() => {
     let query = supabase.from(RIDER_DATABASE).select("id" + abilityJoin);
     query = applyRiderColumnFilters(query, filters, {}, seasonYear);
