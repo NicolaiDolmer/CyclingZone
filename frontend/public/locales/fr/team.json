@@ -289,6 +289,13 @@
     "achievements": "succès",
     "recentlyUnlocked": "Récemment débloqués",
     "noRecentAchievements": "Rien de débloqué pour l'instant. Cours, enchéris et bâtis un effectif pour commencer à collectionner.",
+    "achievementCategory": {
+      "auction": "Enchères",
+      "transfer": "Transferts",
+      "team": "Équipe",
+      "season": "Saison",
+      "secret": "Secrets"
+    },
     "inProgress": "En cours",
     "progressTowards": "{title} : {current} sur {target}",
     "tabOverview": "Aperçu",

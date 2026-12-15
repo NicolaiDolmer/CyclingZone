@@ -289,6 +289,13 @@
     "achievements": "prestaties",
     "recentlyUnlocked": "Recent ontgrendeld",
     "noRecentAchievements": "Nog niets ontgrendeld. Koers, bied en bouw een selectie om te beginnen met verzamelen.",
+    "achievementCategory": {
+      "auction": "Veilingen",
+      "transfer": "Transfers",
+      "team": "Team",
+      "season": "Seizoen",
+      "secret": "Geheim"
+    },
     "inProgress": "Bezig",
     "progressTowards": "{title}: {current} van {target}",
     "tabOverview": "Overzicht",
