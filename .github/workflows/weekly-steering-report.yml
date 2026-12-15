@@ -11,12 +11,10 @@ name: Weekly steering report
 #   4. Icebox-kandidater · 5. MASTERPLAN mod GitHub ·
 #   6. Loefte-tjek (roadmap_items) · 7. Budget (token-hygiejne).
 #
-# READ-ONLY over for issues/PR'er (bindende, jf. issuet): begge jobs laeser
-# kun via `gh` - INGEN `issue comment`, `issue edit`, `pr comment` osv. Den
-# ENESTE skrivning er den nye rapport-fil i docs/audits/, committet direkte
-# paa main (chore/docs-aendring, ingen PR - samme klasse som andre
-# dokumentations-commits, jf. AGENTS.md-reglen "chore/docs på main") + en
-# kort Discord-notifikation (samme moenster som supabase-advisor-sweep.yml).
+# READ-ONLY over for issues/PR'er (bindende, jf. issuet): report-jobbet laeser
+# kun via `gh`. Den ENESTE skrivning er en digest-kommentar i #9056 med link til
+# koerslens artifact (#9289: rapporten committes ikke paa main - main er
+# beskyttet, og sektion 1 har spillertal, der ikke maa i det offentlige repo).
 #
 # MINDSTE PRIVILEGIE (CodeRabbit-review, .coderabbit.yaml's regel for
 # .github/workflows/**): rapport-generering (job `report`) koerer med KUN
@@ -24,8 +22,8 @@ name: Weekly steering report
 # `persist-credentials: false` paa checkout - den koerer `npm ci` og
 # scriptets gh/Supabase-kald, som ALDRIG skal have et skrive-token
 # tilgaengeligt. Den producerede rapport sendes som et artifact til et
-# SEPARAT job (`publish`), som er det ENESTE sted `contents: write` findes,
-# og som ikke koerer nogen tredjeparts-afhaengighed (kun git + curl).
+# SEPARAT job (`publish`), som kun har `issues: write` og ikke koerer nogen
+# tredjeparts-afhaengighed (kun gh).
 #
 # Genbruger eksisterende secrets (INGEN nye): SUPABASE_URL/
 # SUPABASE_SERVICE_KEY (samme som drift-monitor.yml/db-health.yml) til
@@ -66,7 +64,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
           cache: npm
@@ -107,42 +105,19 @@ jobs:
   publish:
     needs: report
     runs-on: ubuntu-latest
+    # #9289: rapporten committes IKKE laengere paa main. main er beskyttet (GH006:
+    # "Changes must be made through a pull request"), saa forsoeget fejlede hver
+    # soendag, og sektion 1 indeholder spillertal, der aldrig maa ligge i det
+    # offentlige repo. Rapporten bliver i run-artifactet; digesten linker til
+    # koerslen. Ingen checkout, intet contents:write-token.
     permissions:
-      contents: write
       issues: write   # digest-kommentar (#9031)
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          # persist-credentials: true - jobbet pusher/opretter PR med GITHUB_TOKEN i samme job (Refs #5441).
-          persist-credentials: true
-
-      - name: Download rapport-artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: styringsrapport
-          path: report-artifact
-
-      - name: Commit rapport på main
-        run: |
-          set -euo pipefail
-          OUT="${{ needs.report.outputs.out }}"
-          mkdir -p "$(dirname "$OUT")"
-          mv "report-artifact/$(basename "$OUT")" "$OUT"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$OUT"
-          if git diff --cached --quiet; then
-            echo "Ingen aendringer at committe (uventet - filen er altid ny)."
-            exit 0
-          fi
-          git commit -m "docs(audits): styringsrapport $(TZ=Europe/Copenhagen date +%F) (soendagsrutine, #5328)"
-          git push origin HEAD:main
-
       - name: Collect report notice in digest issue (no Discord ping, #9031)
         env:
           GH_TOKEN: ${{ github.token }}
           OUT: ${{ needs.report.outputs.out }}
         run: |
-          URL="${{ github.server_url }}/${{ github.repository }}/blob/main/$OUT"
-          BODY=$(printf '%s\n' '<!-- owner-alert-digest -->' "**weekly-steering-report** · styringsrapport klar til mandagens session (#5328)" '' "$URL")
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          BODY=$(printf '%s\n' '<!-- owner-alert-digest -->' "**weekly-steering-report** · styringsrapport klar til mandagens session (#5328)" '' "Artifact styringsrapport ($(basename "$OUT")), 7 dages levetid: $RUN_URL")
           gh issue comment 9056 --repo "$GITHUB_REPOSITORY" --body "$BODY" || echo "::warning::Digest-kommentar kunne ikke skrives."

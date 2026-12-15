@@ -197,3 +197,35 @@ export function normalizeRaceResultDuplicatesRpc(payload) {
     })),
   };
 }
+
+// #9289 (blind vagt 12/12): Postgres afbryder en for langsom forespørgsel med
+// SQLSTATE 57014 ("canceling statement due to statement timeout"). Før dræbte én
+// sådan timeout HELE verify-invariants, så ingen af de andre invarianter blev målt.
+export function isStatementTimeout(err) {
+  const body = typeof err?.body === "string" ? err.body : "";
+  return body.includes('"57014"') || /statement timeout/i.test(err?.message ?? "");
+}
+
+/**
+ * Kør `load()` med ét genforsøg ved statement-timeout. Holder timeouten ved, gives
+ * `{ unmeasured: { attempts, message } }` tilbage i stedet for at kaste, så kalderen kan
+ * rapportere netop dette tjek som "ikke målt" (rødt) og stadig måle resten.
+ * Andre fejl kastes uændret.
+ *
+ * @template T
+ * @param {() => Promise<T>} load
+ * @param {{ attempts?: number }} [opts]
+ * @returns {Promise<T | { unmeasured: { attempts: number, message: string } }>}
+ */
+export async function loadWithTimeoutIsolation(load, { attempts = 2 } = {}) {
+  let lastErr;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      return await load();
+    } catch (err) {
+      if (!isStatementTimeout(err)) throw err;
+      lastErr = err;
+    }
+  }
+  return { unmeasured: { attempts, message: lastErr?.message ?? "" } };
+}
