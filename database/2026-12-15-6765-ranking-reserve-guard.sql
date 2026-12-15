@@ -61,6 +61,9 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.ranking_shadow_read_failures_6765 TO 
 -- Een fejlet laesning: taeller op og forlaenger holdet (aldrig kortere end et
 -- allerede aktivt hold). p_now injiceres af backenden (AGENTS regel 16), saa
 -- holdet maales paa samme ur som kildevalget; NULL = databasens ur.
+-- Holdet slutter dog aldrig senere end en time efter databasens eget ur: et
+-- klient-ur, der gaar forkert (eller er langt i fremtiden), kan ikke laase
+-- reserven fast i laengere tid.
 CREATE OR REPLACE FUNCTION public.note_ranking_shadow_read_failure_6765(
   p_path text DEFAULT NULL, p_hold_seconds integer DEFAULT 300, p_now timestamptz DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY INVOKER
@@ -68,16 +71,17 @@ SET search_path=public,pg_temp SET lock_timeout='2s' AS $$
 DECLARE
   v_now timestamptz := coalesce(p_now, clock_timestamp());
   v_hold interval := make_interval(secs => least(greatest(coalesce(p_hold_seconds, 300), 0), 3600));
+  v_hold_cap timestamptz := clock_timestamp() + interval '1 hour';
   r public.ranking_shadow_read_failures_6765%ROWTYPE;
 BEGIN
   INSERT INTO public.ranking_shadow_read_failures_6765 AS f
     (id, failure_count, first_failed_at, last_failed_at, hold_until, last_path)
-  VALUES (1, 1, v_now, v_now, v_now + v_hold, left(p_path, 64))
+  VALUES (1, 1, v_now, v_now, least(v_now + v_hold, v_hold_cap), left(p_path, 64))
   ON CONFLICT (id) DO UPDATE SET
     failure_count = f.failure_count + 1,
     first_failed_at = coalesce(f.first_failed_at, v_now),
     last_failed_at = v_now,
-    hold_until = greatest(coalesce(f.hold_until, v_now + v_hold), v_now + v_hold),
+    hold_until = least(greatest(coalesce(f.hold_until, v_now + v_hold), v_now + v_hold), v_hold_cap),
     last_path = left(p_path, 64)
   RETURNING * INTO r;
   RETURN jsonb_build_object('failure_count', r.failure_count, 'hold_until', r.hold_until);

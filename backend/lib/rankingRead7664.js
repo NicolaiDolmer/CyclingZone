@@ -237,6 +237,21 @@ function shadowQueueAgeFrom(ready, metrics) {
   return ageS;
 }
 
+/**
+ * #6765: skyggen har kun alle kendte aendringer, naar koeen beviseligt er tom.
+ * Koe-alderen rundes ned til hele sekunder, saa alder 0 kan daekke poster, der
+ * er under et sekund gamle; alderen alene beviser derfor intet. Mangler
+ * laengden eller er den ugyldig, regnes koeen ikke som tom (konservativt).
+ * @param {PromiseSettledResult<any>} metrics
+ * @returns {boolean}
+ */
+function shadowQueueProvenEmpty(metrics) {
+  if (metrics.status !== "fulfilled" || metrics.value?.error) return false;
+  const length = metrics.value?.data?.queue_length;
+  if (typeof length !== "number" && (typeof length !== "string" || length.trim() === "")) return false;
+  return Number(length) === 0;
+}
+
 /** @typedef {{ source: "legacy"|"shadow", currentAsOf: string|null }} RankingReadSource */
 /** @typedef {(error: Error, context: { tags: Record<string, string>, [extra: string]: unknown }) => void} CaptureFn */
 
@@ -365,8 +380,10 @@ async function resolveGuarded6765(supabase, { now, captureExceptionFn }) {
     return legacy;
   }
   if (ageS === null) return legacy;
+  // Komplet kraever en tom koe, ikke blot alder 0 (alderen er rundet ned).
+  const complete = ageS === 0 && shadowQueueProvenEmpty(metrics);
   /** @type {GuardedChoice} */
-  const shadow = { value: { source: "shadow", currentAsOf: new Date(now() - ageS * 1000).toISOString() }, complete: ageS === 0, legacy };
+  const shadow = { value: { source: "shadow", currentAsOf: new Date(now() - ageS * 1000).toISOString() }, complete, legacy };
   if (ageS <= SHADOW_READ_MAX_LAG_S) return shadow;
   return reserve.legacyPending ? shadow : legacy;
 }

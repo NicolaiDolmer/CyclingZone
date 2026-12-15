@@ -198,7 +198,7 @@ function fakeSupabase({
   rankingPending = false, existing = [], tables = {},
   // #6765: rangliste-kontakterne pr. noegle (undefined = som foer: alle noegler
   // giver titel-kontaktens vaerdi) og kildevalgets svar.
-  rankingFlags, reserve = null, shadowQueueAgeS = null,
+  rankingFlags, reserve = null, shadowQueueAgeS = null, shadowQueueLength = shadowQueueAgeS ? 1 : 0,
 } = {}) {
   const writes = [];
   const reads = [];
@@ -235,7 +235,7 @@ function fakeSupabase({
     reads.push(`rpc:${name}`);
     if (rankingFlags && name === "get_ranking_reserve_state_6765") return Promise.resolve({ data: reserve, error: reserve ? null : { message: "missing" } });
     if (rankingFlags && name === "get_ranking_shadow_read_ready") return Promise.resolve({ data: { ready: true }, error: null });
-    if (rankingFlags && name === "get_ranking_shadow_metrics") return Promise.resolve({ data: { queue_length: shadowQueueAgeS ? 1 : 0, oldest_age_s: shadowQueueAgeS }, error: null });
+    if (rankingFlags && name === "get_ranking_shadow_metrics") return Promise.resolve({ data: { queue_length: shadowQueueLength, oldest_age_s: shadowQueueAgeS }, error: null });
     return Promise.resolve({ data: { pending: rankingPending, pending_age_ms: 0, last_completed_at: "2026-11-07T00:00:00Z" }, error: null });
   };
   return { from: (table) => builder(table), rpc, writes, reads };
@@ -333,6 +333,14 @@ test("#6765 vagt taendt: skyggen mangler aendringer, reserven er ren = matviews"
 
 test("#6765 vagt taendt: ingen kilde med alle aendringer = vent, ingen laesning og ingen skrivning", async () => {
   const supabase = fakeSupabase({ flag: '"on"', rankingFlags: RANKING_ON, reserve: PENDING, shadowQueueAgeS: 90, tables: rankingTables("shadow") });
+  const result = await runChampionTitles({ supabase, now: FIXED_NOW });
+  assert.equal(result.skipped, "ranking_refresh_pending");
+  assert.equal(supabase.writes.length, 0);
+  assert.ok(!supabase.reads.includes("ranking_rider_season") && !supabase.reads.includes("rider_rankings_mv"));
+});
+
+test("#6765 vagt taendt: poster under et sekund gamle i koeen (alder rundet ned til 0) = vent, ingen skrivning", async () => {
+  const supabase = fakeSupabase({ flag: '"on"', rankingFlags: RANKING_ON, reserve: PENDING, shadowQueueAgeS: 0, shadowQueueLength: 1, tables: rankingTables("shadow") });
   const result = await runChampionTitles({ supabase, now: FIXED_NOW });
   assert.equal(result.skipped, "ranking_refresh_pending");
   assert.equal(supabase.writes.length, 0);

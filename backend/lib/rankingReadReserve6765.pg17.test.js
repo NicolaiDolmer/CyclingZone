@@ -285,14 +285,17 @@ async function checkReserveGuard(sql, t, { measure = false } = {}) {
   assert.deepEqual(await differences(), noDifferences, 'after failed and repeated refresh');
 
   // 3) Skygge-laesefejl: en rigtig fejlet SELECT i den nye tabel skriver det
-  //    varige signal, og en anden klient (cron) ser det.
+  //    varige signal, og en anden klient (cron) ser det. Holdet er laast til
+  //    databasens ur, saa her koerer klient-uret taet paa det (hele sekunder).
+  const dbNow = async () => new Date(Number(await sql("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint::text;")) * 1000).toISOString();
+  const failAt = await dbNow();
   await sql('REVOKE SELECT ON public.ranking_rider_season FROM service_role;');
-  const api = serviceClient(sql, at);
+  const api = serviceClient(sql, failAt);
   const captured = [];
   let top;
   try {
     top = await readDashboardTopRiders7664(api, { seasonId: '00000000-0000-0000-0000-000000000000', leagueDivisionId: null, source: { source: 'shadow', currentAsOf: null },
-      now: () => Date.parse(at), captureExceptionFn: (error, context) => captured.push({ error, context }) });
+      now: () => Date.parse(failAt), captureExceptionFn: (error, context) => captured.push({ error, context }) });
     await __durableFallbackWriteForTests();
   } finally {
     await sql('GRANT SELECT ON public.ranking_rider_season TO service_role;');
@@ -303,14 +306,32 @@ async function checkReserveGuard(sql, t, { measure = false } = {}) {
   const stored = JSON.parse(await sql("SELECT row_to_json(f)::text FROM ranking_shadow_read_failures_6765 f;"));
   assert.equal(stored.failure_count, 1);
   assert.equal(stored.last_path, 'dashboard-top');
-  assert.equal(Date.parse(stored.hold_until), Date.parse(at) + SHADOW_FALLBACK_WINDOW_MS);
-  assert.deepEqual(await source(), { source: 'legacy', currentAsOf: new Date(at).toISOString() }, 'cron client sees the durable signal');
+  assert.equal(Date.parse(stored.hold_until), Date.parse(failAt) + SHADOW_FALLBACK_WINDOW_MS);
+  assert.deepEqual(await source(failAt), { source: 'legacy', currentAsOf: failAt }, 'cron client sees the durable signal');
   // Et senere kald med kortere hold forkorter aldrig det aktive hold.
-  await sql("BEGIN; SET LOCAL ROLE service_role; SELECT public.note_ranking_shadow_read_failure_6765('route',0," + literal(at) + "::timestamptz); COMMIT;");
+  await sql("BEGIN; SET LOCAL ROLE service_role; SELECT public.note_ranking_shadow_read_failure_6765('route',0," + literal(failAt) + "::timestamptz); COMMIT;");
   assert.equal(await sql('SELECT failure_count::text FROM ranking_shadow_read_failures_6765;'), '2');
-  assert.equal(Date.parse(await sql('SELECT hold_until::text FROM ranking_shadow_read_failures_6765;')), Date.parse(at) + SHADOW_FALLBACK_WINDOW_MS);
-  const afterHold = shifted(at, SHADOW_FALLBACK_WINDOW_MS + 1000);
+  assert.equal(Date.parse(await sql('SELECT hold_until::text FROM ranking_shadow_read_failures_6765;')), Date.parse(failAt) + SHADOW_FALLBACK_WINDOW_MS);
+  const afterHold = shifted(failAt, SHADOW_FALLBACK_WINDOW_MS + 1000);
   assert.deepEqual(await source(afterHold), { source: 'shadow', currentAsOf: afterHold }, 'the hold expires');
+
+  // 4) Klient-uret langt i fremtiden: holdet laases til databasens ur + 1 time,
+  //    baade naar et hold allerede findes og naar raekken skrives forfra, og et
+  //    enormt hold-tal kan heller ikke skubbe det laengere.
+  const holdWithinDbClock = () => sql("SELECT (hold_until <= clock_timestamp() + interval '1 hour')::text FROM ranking_shadow_read_failures_6765;");
+  const farFuture = '2099-06-01T00:00:00Z';
+  for (const holdSeconds of [300, 2147483647]) {
+    await sql("BEGIN; SET LOCAL ROLE service_role; SELECT public.note_ranking_shadow_read_failure_6765('route'," + holdSeconds + ',' + literal(farFuture) + "::timestamptz); COMMIT;");
+    assert.equal(await holdWithinDbClock(), 'true', 'existing row, hold ' + holdSeconds + ' s: hold_until <= database clock + 1 h');
+  }
+  assert.ok(Date.parse(await sql('SELECT hold_until::text FROM ranking_shadow_read_failures_6765;')) >= Date.parse(failAt) + SHADOW_FALLBACK_WINDOW_MS,
+    'the cap never cuts an active hold that is already inside the hour');
+  await sql('DELETE FROM ranking_shadow_read_failures_6765;');
+  await sql("BEGIN; SET LOCAL ROLE service_role; SELECT public.note_ranking_shadow_read_failure_6765('route',300," + literal(farFuture) + "::timestamptz); COMMIT;");
+  assert.equal(await holdWithinDbClock(), 'true', 'new row: hold_until <= database clock + 1 h');
+  // Kildevalget med det fremtidige ur ser derfor intet aktivt hold.
+  assert.deepEqual(await source(farFuture), { source: 'shadow', currentAsOf: new Date(farFuture).toISOString() }, 'a far-future client clock cannot pin the reserve');
+  await sql('DELETE FROM ranking_shadow_read_failures_6765;');
   assert.deepEqual(await differences(), noDifferences, 'final');
 
   const diagnostic = { fixtureRebuildDrainMs: Math.round(rebuildMs) };

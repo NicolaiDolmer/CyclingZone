@@ -1195,6 +1195,13 @@ test("#6765 batch source: fresh, complete or not, and the clean reserve when the
     ["empty queue", {}, { source: "shadow", complete: true, currentAsOf: iso(NOW) }],
     ["queue with work, reserve clean", { metrics: { queue_length: 2, oldest_age_s: 90 } }, { source: "legacy", complete: true, currentAsOf: iso(NOW) }],
     ["queue with work, reserve pending", { metrics: { queue_length: 2, oldest_age_s: 90 }, reserve: pending }, { source: "shadow", complete: false, currentAsOf: iso(NOW - 90_000) }],
+    // The queue age is rounded down to whole seconds: age 0 with items in the
+    // queue is not complete. Only a queue proven empty is.
+    ["sub-second queue, reserve pending", { metrics: { queue_length: 1, oldest_age_s: 0 }, reserve: pending }, { source: "shadow", complete: false, currentAsOf: iso(NOW) }],
+    ["sub-second queue, reserve clean", { metrics: { queue_length: 1, oldest_age_s: 0 } }, { source: "legacy", complete: true, currentAsOf: iso(NOW) }],
+    ["queue length as text", { metrics: { queue_length: "0", oldest_age_s: null } }, { source: "shadow", complete: true, currentAsOf: iso(NOW) }],
+    ["queue length missing, reserve pending", { metrics: { oldest_age_s: null }, reserve: pending }, { source: "shadow", complete: false, currentAsOf: iso(NOW) }],
+    ["queue length invalid, reserve pending", { metrics: { queue_length: null, oldest_age_s: 0 }, reserve: pending }, { source: "shadow", complete: false, currentAsOf: iso(NOW) }],
     ["rebuild, reserve pending", { ready: { ready: false }, reserve: pending }, { source: "legacy", complete: false, currentAsOf: iso(NOW - 60_000) }],
     ["rebuild, reserve clean", { ready: { ready: false } }, { source: "legacy", complete: true, currentAsOf: iso(NOW) }],
   ];
