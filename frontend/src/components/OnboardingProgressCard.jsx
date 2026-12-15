@@ -34,7 +34,7 @@ const STEP_TARGETS = {
 // Hent antallet paa Junior team (#5519-endpointet). null = ukendt (indlaeser,
 // kontakten slukket med 409, eller fejl); saa staar trinnet aabent.
 function useJuniorCount() {
-  const [count, setCount] = useState(null);
+  const [count, setCount] = useState(/** @type {number | null} */ (null));
   useEffect(() => {
     if (!API) return undefined;
     let cancelled = false;
