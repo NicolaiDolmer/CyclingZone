@@ -8,7 +8,9 @@
 // Testen daekker den sti #9188 aabnede: en lockfil-only patch-opdatering af en
 // development-afhaengighed maa gaa igennem (kategori c), og ENHVER tvivl giver ejer-go:
 // fremmede eller nye filer, manglende diff, manglende eller fremmed metadata, major,
-// klassifikatorens roede linjer og misdannet input. Ren Node, intet netvaerk og ingen gh.
+// klassifikatorens roede linjer og misdannet input. Lockfil-vaernet fra det gamle workflow
+// staar ogsaa: resolved uden for registry.npmjs.org, nyt hasInstallScript eller en
+// lockfil-diff der ikke kan parses giver ejer-go. Ren Node, intet netvaerk og ingen gh.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,7 +48,24 @@ function message({ name = 'cross-spawn', from = '7.0.5', to = '7.0.6', type = 'p
 const commit = (msg = message(), { login = 'dependabot[bot]', parents = 1, sha = 'c'.repeat(40) } = {}) => ({
   sha, parents: Array.from({ length: parents }, () => ({ sha: 'd'.repeat(40) })), author: login ? { login } : null, commit: { message: msg },
 });
-const lockfile = (dir = 'marketing', extra = {}) => ({ filename: `${dir ? `${dir}/` : ''}package-lock.json`, status: 'modified', ...extra });
+/** Ren lockfil-patch som GitHubs REST-filliste leverer den: version, resolved og integrity. */
+function lockPatch({ resolved = 'https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz', extraAdded = [], header = null } = {}) {
+  const added = [
+    '+      "version": "7.0.6",',
+    `+      "resolved": "${resolved}",`,
+    '+      "integrity": "sha512-new",',
+    ...extraAdded,
+  ];
+  const removed = [
+    '-      "version": "7.0.5",',
+    '-      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.5.tgz",',
+    '-      "integrity": "sha512-old",',
+  ];
+  const context = ['       "dev": true,', '       "license": "MIT",'];
+  const hunk = `@@ -120,${removed.length + 3} +120,${added.length + 3} @@ "node_modules/cross-spawn": {`;
+  return [header ?? hunk, '     "node_modules/cross-spawn": {', ...removed, ...added, ...context].join('\n');
+}
+const lockfile = (dir = 'marketing', extra = {}) => ({ filename: `${dir ? `${dir}/` : ''}package-lock.json`, status: 'modified', patch: lockPatch(), ...extra });
 const depPr = (overrides = {}) => ({
   number: 42,
   title: 'chore(deps-dev): bump cross-spawn from 7.0.5 to 7.0.6 in /marketing',
@@ -102,6 +121,59 @@ test('package.json roert uden diff (for stor) eller med andet end en versionslin
   assert.match(noPatch.reason, /diff mangler/);
   const script = { filename: 'marketing/package.json', status: 'modified', patch: '@@ -5 +5 @@\n-    "postinstall": "true"\n+    "postinstall": "node x.js"' };
   assert.equal(category({ files: [lockfile(), script] }), OWNER);
+});
+
+// ── Lockfil-vaernet (devlock fra det gamle workflow, #9375-dommen) ──────────
+
+test('ren lockfil-patch (kun npm-registret, intet install-script): kategori (c)', () => {
+  const clean = classify({ files: [lockfile('marketing', { patch: lockPatch({ extraAdded: ['+      "hasInstallScript": false,'] }) })] });
+  assert.equal(clean.category, SAFE);
+  assert.equal(clean.ownerGo, false);
+  const scoped = lockPatch({ resolved: 'https://registry.npmjs.org/@types/node/-/node-22.0.1.tgz' });
+  assert.equal(category({ files: [lockfile('marketing', { patch: scoped })] }), SAFE, 'scoped pakke i registret');
+  const trailing = `${lockPatch()}\n\\ No newline at end of file\n`;
+  assert.equal(category({ files: [lockfile('marketing', { patch: trailing })] }), SAFE, 'no-newline-markoer og afsluttende linjeskift');
+});
+
+test('lockfil: tilfoejet resolved uden for registry.npmjs.org giver ejer-go', () => {
+  for (const resolved of [
+    'https://evil.example/cross-spawn-7.0.6.tgz',
+    'https://registry.npmjs.org.evil.example/cross-spawn/-/cross-spawn-7.0.6.tgz',
+    'http://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz',
+    'git+ssh://git@github.com/example/cross-spawn.git#abc',
+    'file:../vendor/cross-spawn',
+  ]) {
+    const r = classify({ files: [lockfile('marketing', { patch: lockPatch({ resolved }) })] });
+    assert.equal(r.category, OWNER, resolved);
+    assert.equal(r.ownerGo, true, resolved);
+    assert.match(r.reason, /package-lock\.json: resolved uden for registry\.npmjs\.org/, resolved);
+  }
+});
+
+test('lockfil: tilfoejet hasInstallScript: true giver ejer-go', () => {
+  const patch = lockPatch({ extraAdded: ['+      "hasInstallScript": true,'] });
+  const r = classify({ files: [lockfile('marketing', { patch })] });
+  assert.equal(r.category, OWNER);
+  assert.match(r.reason, /package-lock\.json: nyt install-script \(hasInstallScript\)/);
+  // Ogsaa naar en ren lockfil i en anden mappe ligger foran.
+  assert.equal(category({ files: [lockfile(''), lockfile('frontend', { patch })] }), OWNER);
+});
+
+test('lockfil: patch der ikke kan parses eller mangler giver ejer-go', () => {
+  const cases = {
+    'diff mangler (for stor)': lockfile('marketing', { patch: undefined }),
+    'tom diff': lockfile('marketing', { patch: '' }),
+    'ingen hunk-header': lockfile('marketing', { patch: lockPatch().split('\n').slice(1).join('\n') }),
+    'linjetal passer ikke med headeren (afkortet)': lockfile('marketing', { patch: lockPatch().split('\n').slice(0, -1).join('\n') }),
+    'header lover flere linjer': lockfile('marketing', { patch: lockPatch({ header: '@@ -120,99 +120,99 @@' }) }),
+    'fremmed linje i hunket': lockfile('marketing', { patch: `${lockPatch()}\nnot a diff line` }),
+    'fil-header midt i patchen': lockfile('marketing', { patch: `--- a/package-lock.json\n+++ b/package-lock.json\n${lockPatch()}` }),
+  };
+  for (const [name, file] of Object.entries(cases)) {
+    const r = classify({ files: [file] });
+    assert.equal(r.category, OWNER, name);
+    assert.match(r.reason, /package-lock\.json: (diff mangler|lockfil-diff kan ikke parses)/, name);
+  }
 });
 
 test('fremmed fil ved siden af lockfilen: ejer-go', () => {

@@ -1103,7 +1103,9 @@ describe('#9373 Dependabot minor/patch via toget', () => {
   });
   const pkgPatch = (name, from, to) => `@@ -10,7 +10,7 @@\n   "dependencies": {\n-    "${name}": "^${from}",\n+    "${name}": "^${to}",\n     "zod": "^3.0.0"`;
   const pkgJson = (name, from, to, path = 'backend/package.json') => ({ filename: path, status: 'modified', patch: pkgPatch(name, from, to) });
-  const LOCK = { filename: 'backend/package-lock.json', status: 'modified' };
+  // Ren lockfil-patch (kun npm-registret, intet install-script), som REST-fillisten leverer den.
+  const lockPatch = `@@ -40,3 +40,3 @@ "node_modules/express": {\n     "node_modules/express": {\n-      "resolved": "https://registry.npmjs.org/express/-/express-5.1.0.tgz",\n+      "resolved": "https://registry.npmjs.org/express/-/express-5.2.0.tgz",\n       "license": "MIT",`;
+  const LOCK = { filename: 'backend/package-lock.json', status: 'modified', patch: lockPatch };
   const wfPatch = (from, to) => `@@ -20,7 +20,7 @@\n       - name: Set up Node.js\n-        uses: actions/setup-node@${'1'.repeat(40)} # ${from}\n+        uses: actions/setup-node@${'2'.repeat(40)} # ${to}\n         with:`;
   const depPr = (overrides = {}) => pr({
     number: 200, title: 'chore(deps): bump the backend-minor-patch group across 1 directory with 2 updates',
@@ -1144,7 +1146,7 @@ describe('#9373 Dependabot minor/patch via toget', () => {
   it('patch: lockfil-only sikkerhedsopdatering uden update-type udledes af beskedens from/to', () => {
     const message = `chore(deps): bump minimatch from 11.0.9 to 11.0.10 in /marketing\n\nBumps [minimatch](https://github.com/isaacs/minimatch) from 11.0.9 to 11.0.10.\n\n${meta([['minimatch', null]]).split('---\n')[1]}`;
     const c = classify({ title: 'chore(deps): bump minimatch from 11.0.9 to 11.0.10 in /marketing' }, {
-      files: [{ filename: 'marketing/package-lock.json', status: 'modified' }], commits: [commit(message)],
+      files: [{ filename: 'marketing/package-lock.json', status: 'modified', patch: lockPatch }], commits: [commit(message)],
     });
     assert.equal(c.category, 'c');
     const major = message.replaceAll('11.0.10', '12.0.0');
