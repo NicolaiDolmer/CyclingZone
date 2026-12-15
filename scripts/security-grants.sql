@@ -108,24 +108,26 @@ WITH secdef AS (
       -- #6490 (database/2026-11-15-6490-training-history-runs.sql): read-only
       -- traeningshistorik for kalderens eget hold; ejerskabstjekket spejler
       -- RLS-politikken training_day_runs_select. anon har ikke EXECUTE.
-      'training_history_runs',
-      -- #6923 (database/2026-12-03-6923-player-ideas.sql): admin-kald fra
-      -- backend/routes/adminRoadmap.js med brugerens egen session. Begge
-      -- afviser med 42501, medmindre auth.uid() findes og is_admin() er sand.
-      -- Den foerste skriver, derfor er den interne gate en betingelse for at
-      -- staa her. anon har ikke EXECUTE. Laest i prod 15/12.
-      'player_ideas_legacy_live',
-      'player_ideas_legacy_review',
-      -- #6923: spillerens egne idéer (frontend/src/lib/playerIdeas.ts). Skriver,
-      -- men kun for auth.uid(): indsendelse kraever adgang til funktionen, og
-      -- moderering kraever admin. anon har ikke EXECUTE. Laest i prod 15/12.
-      'player_ideas',
-      -- #6923: offentlig roadmap-liste. Read-only, kun godkendte kort, og
-      -- navnet vises kun, naar spilleren har valgt det (public_name).
-      'player_ideas_public',
-      -- #8719 (database/2026-12-01-8719-roadmap-kategorier.sql): antal stemmer
-      -- pr. godkendt roadmap-kort. Read-only, ingen bruger-id'er.
-      'roadmap_vote_counts'
+      'training_history_runs'
+    )
+    -- Nye undtagelser (#8331) matcher signatur OG rolle: en ny overload eller et
+    -- nyt anon-grant paa samme navn skal stadig fanges. Laest i prod 15/12.
+    AND NOT (
+      -- #6923 (database/2026-12-03-6923-player-ideas.sql), kun authenticated:
+      -- player_ideas skriver kun for auth.uid(); gennemgang kraever admin.
+      -- legacy-funktionerne afviser med 42501 uden is_admin().
+      NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+      AND p.proname || '(' || oidvectortypes(p.proargtypes) || ')' IN (
+        'player_ideas(text, jsonb)',
+        'player_ideas_legacy_live(uuid, boolean)',
+        'player_ideas_legacy_review()'
+      )
+    )
+    -- Offentlige og read-only: godkendte idéer (#6923, navn kun ved tilvalg) og
+    -- antal stemmer pr. godkendt roadmap-kort (#8719, ingen bruger-id'er).
+    AND p.proname || '(' || oidvectortypes(p.proargtypes) || ')' NOT IN (
+      'player_ideas_public()',
+      'roadmap_vote_counts()'
     )
 )
 SELECT
