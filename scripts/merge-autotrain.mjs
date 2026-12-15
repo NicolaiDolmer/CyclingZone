@@ -242,11 +242,12 @@ export function isDependabotAuthor(author) {
   return DEPENDABOT_LOGINS.includes(login);
 }
 
-const VERSION_RE = /^v?(\d+)\.(\d+)(?:\.(\d+))?(?:[-+][0-9A-Za-z.+-]*)?$/;
+// "v7" (workflow-kommentar), "1.2" og "1.2.3-rc.1" godtages; manglende dele er 0.
+const VERSION_RE = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-+][0-9A-Za-z.+-]*)?$/;
 
 function parseVersion(text) {
   const m = VERSION_RE.exec(String(text ?? '').trim());
-  return m ? [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)] : null;
+  return m ? [Number(m[1]), Number(m[2] ?? 0), Number(m[3] ?? 0)] : null;
 }
 
 /** 'major' | 'minor' | 'patch' | 'same' | null (ukendt). */
@@ -265,13 +266,45 @@ const TEXT_VERSION = '`?v?(\\d+(?:\\.\\d+){0,2}(?:-[0-9A-Za-z.-]*[0-9A-Za-z])?)`
 const FROM_TO_RE = new RegExp(`\\bfrom\\s+${TEXT_VERSION}\\s+to\\s+${TEXT_VERSION}`, 'gi');
 const TABLE_ROW_RE = /^\|[^|\n]*\|\s*`([^`\n]+)`\s*\|\s*`([^`\n]+)`\s*\|\s*$/gm;
 
+/**
+ * Dependabots egne linjer i body: tabelraekker og "Bumps ..."/"Updates ..."-linjer uden for
+ * <details>-blokkene. Release notes og changelogs inde i blokkene naevner andre pakkers
+ * versioner (fx "Bump foo from 7.x to 8.x" i en afhaengigheds historik) og taeller ikke.
+ */
+function dependabotOwnLines(body) {
+  let text = String(body ?? '');
+  for (let prev = null; prev !== text;) {
+    prev = text;
+    text = text.replace(/<details>(?:(?!<details>)[\s\S])*?<\/details>/gi, '');
+  }
+  return text.split(/\r?\n/).filter((l) => /^\s*(\||bumps\b|updates\b)/i.test(l)).join('\n');
+}
+
 /** Naevner titel/body en major-opdatering? ("semver-major", "from 1.x to 2.x" eller tabelraekke). */
 export function textMentionsMajor(title, body) {
-  const text = `${title ?? ''}\n${body ?? ''}`;
-  if (/semver-major/i.test(text)) return true;
+  if (/semver-major/i.test(`${title ?? ''}\n${body ?? ''}`)) return true;
+  const text = `${title ?? ''}\n${dependabotOwnLines(body)}`;
   for (const m of text.matchAll(FROM_TO_RE)) if (versionBumpKind(m[1], m[2]) === 'major') return true;
   for (const m of text.matchAll(TABLE_ROW_RE)) if (versionBumpKind(m[1], m[2]) === 'major') return true;
   return false;
+}
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * update-type for een `dependency-name`-post. Sikkerheds-/indirekte opdateringer har ingen
+ * update-type; som dependabot/fetch-metadata udledes den da af beskedens egen
+ * "[navn](...) from A to B"- eller "`navn` from A to B"-linje. null = ukendt.
+ */
+function updateTypeOf(entry, message) {
+  const explicit = /^\s*update-type:\s*(\S+)\s*$/m.exec(entry)?.[1];
+  if (explicit) return explicit.toLowerCase();
+  const name = entry.split('\n')[0].trim();
+  if (!name) return null;
+  const re = new RegExp(`(?:\\[${escapeRe(name)}\\]\\([^)\\s]*\\)|\`${escapeRe(name)}\`)\\s+from\\s+${TEXT_VERSION}\\s+to\\s+${TEXT_VERSION}`, 'i');
+  const m = re.exec(message);
+  const kind = m ? versionBumpKind(m[1], m[2]) : null;
+  return kind && kind !== 'same' ? `version-update:semver-${kind}` : null;
 }
 
 /**
@@ -293,9 +326,13 @@ export function dependabotCommitFacts(commits) {
     const start = message.search(/^updated-dependencies:\s*$/m);
     if (start < 0) return { ok: false, reason: `commit ${sha} mangler Dependabot-metadata` };
     const block = message.slice(start).split(/^\.\.\.\s*$/m)[0];
-    const found = [...block.matchAll(/^\s*update-type:\s*(\S+)\s*$/gm)].map((m) => m[1].toLowerCase());
-    if (!found.length) return { ok: false, reason: `commit ${sha} mangler update-type` };
-    types.push(...found);
+    const entries = block.split(/^-\s+dependency-name:/m).slice(1);
+    if (!entries.length) return { ok: false, reason: `commit ${sha} mangler dependency-name` };
+    for (const entry of entries) {
+      const type = updateTypeOf(entry, message);
+      if (!type) return { ok: false, reason: `commit ${sha}: update-type ukendt for ${entry.split('\n')[0].trim() || '?'}` };
+      types.push(type);
+    }
   }
   if (!types.length) return { ok: false, reason: 'ingen Dependabot-commits' };
   const bad = types.find((t) => !ALLOWED_UPDATE_TYPES.includes(t));
