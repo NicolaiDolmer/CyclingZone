@@ -152,7 +152,7 @@ test("eet klik vaelger den anbefalede plan uden at koere traeningen og krydser t
   await expect.poll(() => events.filter(e => e.name === "onboarding_step2_one_click").length).toBe(1);
 });
 
-test("trin 1 er kortets eneste guld-knap og siger hvor mange ungdomsryttere der mangler (#8939)", async ({ page }) => {
+test("trin 1 siger hvor mange ungdomsryttere der mangler, og guldet viger for dashboardets (#8939)", async ({ page }) => {
   await installOnboardingMocks(page);
   await login(page);
 
@@ -160,8 +160,13 @@ test("trin 1 er kortets eneste guld-knap og siger hvor mange ungdomsryttere der 
   const youthCta = youthRow.getByRole("link", { name: "Hent 4 ryttere" });
   await expect(youthCta).toBeVisible();
   await expect(youthCta).toHaveAttribute("href", "/academy");
-  await expect(youthCta).toHaveClass(/bg-cz-accent/);
-  await expect(card(page).locator(".bg-cz-accent")).toHaveCount(1);
+  // Kortet har hoejst een guld-knap, og den sidder paa ungdomstrinnet.
+  await expect(card(page).locator("a.bg-cz-accent, button.bg-cz-accent")).toHaveCount(await youthCta.evaluate(el => (el.classList.contains("bg-cz-accent") ? 1 : 0)));
+  // DASHBOARD_RULES: hoejst een guld-knap paa hele dashboardet. Ejer et andet kort
+  // guldet (fx Saet din startliste), er ungdomsknappen sekundaer.
+  const golds = await page.evaluate(() =>
+    [...document.querySelectorAll("a.bg-cz-accent, button.bg-cz-accent")].filter(el => el.offsetParent !== null).length);
+  expect(golds).toBeLessThanOrEqual(1);
 });
 
 test("et eksisterende plan-valg krydser trin 2 af uden knap (#8939)", async ({ page }) => {
