@@ -22,7 +22,7 @@ test("a saved selection stays a race, and overnight numbers follow completed mot
   await stabilizePage(page);
   await installNetworkMocks(page);
   await page.route("**/rest/v1/riders**", (route) => mock(route, [rider]));
-  await page.route("**/api/feature-flags**", (route) => mock(route, { flags: { training_page_r5: true } }));
+  await page.route("**/api/feature-flags**", (route) => mock(route, { flags: {} }));
   await page.route("**/api/training/me**", (route) => mock(route, {
     enabled: true, betaTester: true, teamId: TEST_TEAM.id, plans: {}, condition: {}, progress: {},
     slots: { used: 1 }, weekPlan: null, riderWeekPlans: { [rider.id]: plan }, racingToday: {},

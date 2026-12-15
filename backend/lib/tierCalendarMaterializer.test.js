@@ -1939,3 +1939,67 @@ test("#9307 prepares the remaining ordinary calendar without copying an ongoing 
   assert.equal(result.races[0].profiles[0].stage_number, 1);
   assert.equal(result.races[0].schedule[0].game_day, 1);
 });
+
+test("S9 generator apply (#9302): refuse an invalid S7 calendar before its first write", async () => {
+  const state = {
+    league_divisions: [{ id: 4, tier: 3, pool_index: 0, label: "Division 3" }],
+    teams: [mgrTeam("a1", 4)],
+    race_pool: fullCatalog(),
+  };
+  const args = {
+    seasonId: "s7", seasonNumber: 7, seasonStartDate: "2026-12-27",
+    from: new Date("2026-12-27T12:00:00Z"), realDays: 27, tiers: [3],
+    raceDayTarget: 140, ...LEGACY_MIX,
+  };
+  const sb = makeSupabase(state);
+  const plan = await materializeTierCalendars({ ...args, supabase: sb, dryRun: true });
+  assert.equal(plan.trainingCalendarFit?.ok, false);
+  assert.match(plan.trainingCalendarFit.breaches.join("\n"), /senior\/4 2026-12-28/);
+  await assert.rejects(
+    () => materializeTierCalendars({ ...args, supabase: sb, dryRun: false }),
+    /training date contract violated \(apply refused, #9302\)/,
+  );
+  assert.equal(writtenRows(sb), 0);
+});
+
+test("S9 scoped generation (#9302): 28 race dates cannot bypass the S7 gate", async () => {
+  const state = {
+    league_divisions: [{ id: 4, tier: 3, pool_index: 0, label: "Division 3" }, { id: 8, tier: 4, pool_index: 0, label: "Division 4" }],
+    teams: [mgrTeam("a1", 4)],
+    race_pool: fullCatalog(),
+  };
+  const args = {
+    seasonId: "s7", seasonNumber: 7, seasonStartDate: "2026-12-27",
+    from: new Date("2026-12-27T12:00:00Z"), realDays: 28, tiers: [3],
+    raceDayTarget: 140, ...LEGACY_MIX,
+  };
+  const sb = makeSupabase(state);
+  const plan = await materializeTierCalendars({ ...args, supabase: sb, dryRun: true });
+  assert.equal(plan.trainingCalendarFit?.ok, false);
+  assert.match(plan.trainingCalendarFit.breaches.join("\n"), /senior\/4 2026-12-27.*expected 27 race dates/);
+  await assert.rejects(
+    () => materializeTierCalendars({ ...args, supabase: sb, dryRun: false }),
+    /training date contract violated \(apply refused, #9302\)/,
+  );
+  assert.equal(writtenRows(sb), 0);
+});
+
+test("S9/S10 remaining pool calendar (#9302): preserve the S7 date axis when a pool becomes active", async () => {
+  const sb = makeSupabase({
+    league_divisions: [{ id: 4, tier: 3, pool_index: 0, label: "Division 3" }],
+    teams: [mgrTeam("a1", 4)],
+    race_pool: fullCatalog(),
+  });
+  const args = {
+    supabase: sb, seasonId: "s7", seasonNumber: 7, seasonStartDate: "2026-12-27",
+    from: new Date("2026-12-30T12:00:00Z"), realDays: 24, tiers: [3],
+    remainingPoolCalendar: true, dryRun: true, ...LEGACY_MIX,
+  };
+  const plan = await materializeTierCalendars(args);
+  assert.equal(plan.trainingCalendarFit?.ok, true, plan.trainingCalendarFit?.breaches.join("\n"));
+  const rows = plan.planTiers[0].pools[0].stageRows;
+  assert.ok(rows.some(row => row.scheduled_at.startsWith("2026-12-31") && row.game_day >= 15 && row.game_day < 20));
+  assert.ok(rows.every(row => row.game_day >= 15 && row.game_day < 135));
+  await assert.rejects(() => materializeTierCalendars({ ...args, realDays: 25 }), /remaining calendar.*outside season/);
+  assert.equal(writtenRows(sb), 0);
+});

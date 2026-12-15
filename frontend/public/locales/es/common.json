@@ -191,7 +191,10 @@
       "columns": "Columnas",
       "close": "Cerrar",
       "swapHint": "Toca una columna para añadirla. La que añadiste primero se quita.",
-      "savedFilters": "Filtros guardados"
+      "savedFilters": "Filtros guardados",
+      "showAll": "Mostrar todas",
+      "hideAll": "Ocultar todas",
+      "otherGroup": "Otras"
     }
   },
   "expectedDivision": {

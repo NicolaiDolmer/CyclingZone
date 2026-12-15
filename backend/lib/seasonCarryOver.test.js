@@ -422,3 +422,20 @@ test("carryOverManagerSetup kræver begge sæson-id'er", async () => {
   await assert.rejects(() => carryOverManagerSetup({ supabase, toSeasonId: S2 }), /fromSeasonId/);
   await assert.rejects(() => carryOverManagerSetup({ supabase, fromSeasonId: S1 }), /toSeasonId/);
 });
+
+test("S3 plan prerequisite (#9302): S7 retains a manager-selected rest plan through retries", async () => {
+  const state = baseState();
+  state.riders.push({ id: "rider-rest", team_id: "team-human", is_retired: false });
+  state.training_plans.push({ id: "p6", team_id: "team-human", rider_id: "rider-rest", season_id: S1, focus: "sprint", intensity: "rest" });
+  const supabase = createMockSupabase(state);
+  const args = { supabase, fromSeasonId: S1, toSeasonId: S2, toSeasonNumber: 7 };
+
+  const stats = await carryTrainingPlans(args);
+  assert.equal(stats.skipped_rest_plan, 0);
+  assert.equal(stats.carried, 2);
+  const carried = state.training_plans.find(p => p.season_id === S2 && p.rider_id === "rider-rest");
+  assert.equal(carried.focus, "sprint");
+  assert.equal(carried.intensity, "rest");
+
+  assert.equal((await carryTrainingPlans(args)).carried, 0);
+});

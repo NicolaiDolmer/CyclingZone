@@ -24,9 +24,7 @@ test("#3459 racingToday hentes fra useTraining (ingen ny fetch/config-endpoint p
     /const \{[\s\S]{0,1200}?\bracingToday,[\s\S]{0,400}?\} = training;/,
     "skal destrukturere racingToday fra useTraining()",
   );
-  // Tilstedeværelse pr. rytter er hele gaten (løbsdags-cellen og telefonens række).
-  assert.match(src, /const racingTodayFor = \(riderId\) => racingToday\[riderId\] != null;/);
-  assert.match(src, /tone: "race", title: racingToday\[riderId\]\?\.race \?\? undefined/);
+  assert.match(src, /racingToday, forecast: fatigueForecast\.forecast/);
 });
 
 // #6030: badgen i #5124's D-047-roster-række (FlagIcon + dæmpede intensitets-

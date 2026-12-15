@@ -90,6 +90,12 @@
       "action": "Afficher {pool}",
       "latest": "Voir les derniers résultats"
     },
+    "otherPools": {
+      "title": "Dans d'autres divisions",
+      "emptyHere": "Pas dans {pool}",
+      "emptyHereDesc": "La course se dispute dans une autre division. Ouvre-la ci-dessous.",
+      "editions": "{count, plural, one {# édition} other {# éditions}}"
+    },
     "emptySearch": {
       "title": "Essaie une autre recherche",
       "desc": "Aucune course terminée ne correspond à ce nom.",

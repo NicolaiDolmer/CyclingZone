@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { readTour, advanceTour, endTour, TOUR_START_EVENT } from "../lib/onboardingTour";
 import { findVisibleTarget } from "../lib/onboardingTourTarget.js";
-import { computeTooltipPlacement } from "../lib/onboardingTourPlacement.js";
+import { computeRevealScroll, computeTooltipPlacement } from "../lib/onboardingTourPlacement.js";
 import { ChevronRightIcon } from "./ui/icons";
 import { buttonClass } from "./ui/buttonStyles.js";
 
@@ -11,6 +11,10 @@ import { buttonClass } from "./ui/buttonStyles.js";
 // ikke lægge sig bag den på mobil. Samme breakpoint som Tailwinds md:hidden.
 const MOBILE_BOTTOM_NAV_HEIGHT = 56;
 const MOBILE_BREAKPOINT = 768;
+// #9338: mobilens top-bar (~49px) holdes fri, når målet rulles frem.
+const MOBILE_TOP_BAR_HEIGHT = 56;
+// #9338: antal 250ms-tik pr. trin, hvor touren må rette rulningen (~2 s).
+const REVEAL_TICKS = 8;
 // Gæt brugt kun til placerings-beslutningen (over/under) FØR tooltip'en er målt
 // første gang for et nyt trin — erstattes synkront af den faktiske højde (se
 // useLayoutEffect-målingen nedenfor) inden browseren når at male noget.
@@ -91,13 +95,32 @@ export default function OnboardingTour({ pageKey, steps, finishLink }) {
       setRect(null);
       return;
     }
-    // Scroll target ind i synet ved opstart af nyt step
-    const target = findVisibleTarget(current.target);
-    if (target?.scrollIntoView) {
-      target.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
+    // #9338: rul målet helt fri af telefonens bund-nav (og top-baren). Én smooth
+    // scrollIntoView ved trinstart ramte ofte før listen var renderet færdig, og
+    // "center" kender ikke bund-nav'en. Vi retter efter de første ~2 s af trinnet
+    // (8 tik), kun når målet IKKE står helt synligt, så brugerens egen scroll
+    // bagefter aldrig bliver overtaget.
+    let revealTicks = REVEAL_TICKS;
+    const reveal = () => {
+      if (revealTicks <= 0) return;
+      revealTicks -= 1;
+      const target = findVisibleTarget(current.target);
+      if (!target) return;
+      const mobile = window.innerWidth < MOBILE_BREAKPOINT;
+      const delta = computeRevealScroll({
+        rect: target.getBoundingClientRect(),
+        viewportH: window.innerHeight,
+        bottomReserve: mobile ? MOBILE_BOTTOM_NAV_HEIGHT : 0,
+        topReserve: mobile ? MOBILE_TOP_BAR_HEIGHT : 0,
+      });
+      if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: "auto" });
+    };
+    reveal();
     updateRect();
-    const id = setInterval(updateRect, 250);
+    const id = setInterval(() => {
+      reveal();
+      updateRect();
+    }, 250);
     window.addEventListener("resize", updateRect);
     window.addEventListener("scroll", updateRect, { passive: true });
     return () => {

@@ -162,10 +162,10 @@ export const KNOWN_EVENTS = Object.freeze([
   // nedenfor) og de-dup'et pr. bruger via logFirstEvent. Bærer {via}.
   "first_training",
   // onboarding_step2_one_click (#5241) — fyrer fra OnboardingProgressCard.jsx
-  // når "Run this week's training"/"Kør ugens træning" sætter assistentens
-  // anbefalede fokus for truppen og kører dagen i ét klik. Måler #4964-fundet:
-  // trin 2 var det eneste faldende onboarding-trin (52 % → 34 %), fordi det
-  // krævede fokus rytter for rytter på træningssiden.
+  // når "Use recommended plan"/"Brug den anbefalede plan" sætter assistentens
+  // anbefalede fokus for truppen i ét klik (#8939: kører ikke længere dagen).
+  // Bærer {ridersPlanned}. Måler #4964-fundet: trin 2 var det eneste faldende
+  // onboarding-trin, fordi det krævede fokus rytter for rytter på træningssiden.
   "onboarding_step2_one_click",
   // #4557 (S-M2d) · instrumentering for aarsmoedet/Boardroom (#1141:
   // mødegennemførelse + kvitterings-åbninger). feature_board_meeting_opened
