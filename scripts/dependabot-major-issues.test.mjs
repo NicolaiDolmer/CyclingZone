@@ -120,3 +120,19 @@ test('syncIssues --dry-run opretter intet', () => {
   assert.equal(calls, 0);
   assert.equal(r.created.length, 1);
 });
+
+test('syncIssues grupperer pr. pakke + maal-major og lister alle manifester', () => {
+  const bodies = [];
+  syncIssues(
+    [
+      { name: 'eslint', from: '10', to: '11', source: 'backend/package.json' },
+      { name: 'eslint', from: '10', to: '11', source: 'frontend/package.json' },
+      { name: 'eslint', from: '9', to: '11', source: 'marketing/package.json' },
+    ],
+    { openIssueExists: () => false, createIssue: (t, b) => bodies.push([t, b]) }
+  );
+  assert.equal(bodies.length, 1);
+  assert.equal(bodies[0][0], '[deps] eslint 9 -> 11 (major, dagsession)');
+  assert.match(bodies[0][1], /backend\/package\.json/);
+  assert.match(bodies[0][1], /marketing\/package\.json/);
+});

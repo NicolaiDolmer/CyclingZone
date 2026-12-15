@@ -14,7 +14,7 @@
 //   - GitHub Actions: pinnede `uses: ...@<sha> # vN` / `@vN` i workflows,
 //     sammenlignet med seneste release-tag via `gh api`.
 //
-// Idempotens: foer oprettelse soeges et aabent issue med praecis samme titel.
+// Idempotens: foer oprettelse soeges et issue (aabent eller lukket) med praecis samme titel.
 //
 // Usage:
 //   node scripts/dependabot-major-issues.mjs [--dry-run]
@@ -124,10 +124,21 @@ export function actionMajors(uses, latestTag) {
  */
 export function syncIssues(majors, io) {
   const log = io.log ?? (() => {});
+  // Grupper pr. pakke + maal-major: lavest fra-major i titlen, alle manifester i body.
+  const groups = new Map();
+  for (const m of majors) {
+    const key = `${m.name}\u0000${m.to}`;
+    const g = groups.get(key);
+    if (!g) groups.set(key, { ...m, sources: m.source ? [`${m.source} (${m.from})`] : [] });
+    else {
+      if (Number(m.from) < Number(g.from)) g.from = m.from;
+      if (m.source) g.sources.push(`${m.source} (${m.from})`);
+    }
+  }
   const seen = new Set();
   const created = [];
   const skipped = [];
-  for (const m of majors) {
+  for (const m of groups.values()) {
     const title = issueTitle(m.name, m.from, m.to);
     if (seen.has(title)) continue;
     seen.add(title);
@@ -146,7 +157,7 @@ export function syncIssues(majors, io) {
 export function issueBody(m) {
   return [
     `Dependabot ignorerer majors (ejer-beslutning 14/12, #9289). \`${m.name}\` har en ny major: ${m.from} -> ${m.to}.`,
-    m.source ? `Fundet i: \`${m.source}\`` : '',
+    m.sources?.length ? `Fundet i: ${m.sources.map((s) => `\`${s}\``).join(', ')}` : m.source ? `Fundet i: \`${m.source}\`` : '',
     '',
     'Tages i en dagsession: laes changelog/migreringsguide, opgrader, koer fuld verifikation.',
     '',
@@ -166,7 +177,11 @@ function npmOutdated(cwd) {
     return run('npm', ['outdated', '--json'], { cwd });
   } catch (err) {
     // npm outdated afslutter med exit 1 naar noget er forældet; stdout har JSON'en.
-    if (typeof err.stdout === 'string') return err.stdout;
+    // Kun en gyldig outdated-rapport accepteres, ellers fejler koerslen hoejlydt.
+    if (typeof err.stdout === 'string' && err.stdout.trim()) {
+      const parsed = JSON.parse(err.stdout);
+      if (!parsed.error) return err.stdout;
+    }
     throw err;
   }
 }
@@ -207,7 +222,7 @@ function main(argv) {
     dryRun,
     log: (m) => console.log(m),
     openIssueExists: (title) => {
-      const res = run('gh', ['issue', 'list', '--state', 'open', '--label', LABEL, '--search', `${title.split(' ')[1]} in:title`, '--json', 'title', '--limit', '100']);
+      const res = run('gh', ['issue', 'list', '--state', 'all', '--label', LABEL, '--search', `${title.split(' ')[1]} in:title`, '--json', 'title', '--limit', '100']);
       return JSON.parse(res).some((i) => i.title === title);
     },
     createIssue: (title, body) => {

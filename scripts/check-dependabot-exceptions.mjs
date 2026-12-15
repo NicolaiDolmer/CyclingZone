@@ -122,7 +122,7 @@ export function scanDependabotIgnores(source, file, now = new Date()) {
     if (!m) continue;
     // Den generelle major-regel (`"*"` kun for semver-major) er ejer-besluttet
     // politik (#9289/#9374), ikke en undtagelse, og har derfor ingen udloebsdato.
-    if (m[1] === '*' && /update-types:\s*\[\s*"version-update:semver-major"\s*\]/.test(lines[i + 1] ?? '')) continue;
+    if (m[1] === '*' && /update-types:\s*\[\s*"version-update:semver-major"\s*\]/.test(lines[i + 1] ?? '') && !/^\s+(versions|update-types):/.test(lines[i + 2] ?? '')) continue;
     const block = commentBlockAbove(lines, i);
     const finding = validateBlock(block, m[1], i + 1, file, now);
     if (finding) findings.push(finding);

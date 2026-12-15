@@ -33,6 +33,13 @@ jobs:
         with:
           node-version: 24
 
+      # Dev-, optional- og peer-afhaengigheder vises kun af `npm outdated`, naar de er installeret.
+      - name: Install dependencies (no scripts)
+        run: |
+          for d in . backend frontend marketing; do
+            (cd "$d" && npm ci --ignore-scripts --no-audit --no-fund)
+          done
+
       - name: Create issues for new majors
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
