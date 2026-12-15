@@ -390,10 +390,71 @@ function workflowVerdict(patch) {
   return null;
 }
 
+const HUNK_HEADER_RE = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+const LOCK_RESOLVED_KEY_RE = /"resolved"/;
+const LOCK_RESOLVED_OK_RE = /^\s*"resolved":\s*"https:\/\/registry\.npmjs\.org\/[^"\s\\]+",?\s*$/;
+const LOCK_INSTALL_SCRIPT_KEY_RE = /"hasInstallScript"/;
+const LOCK_INSTALL_SCRIPT_OK_RE = /^\s*"hasInstallScript":\s*false,?\s*$/;
+
+/**
+ * Unified diff fra REST-fillisten -> tilfoejede linjer, eller null hvis den ikke kan parses:
+ * hver linje skal hoere til et hunk, og hvert hunks linjetal skal passe med headeren.
+ */
+function parseUnifiedPatch(patch) {
+  const lines = String(patch).split('\n');
+  if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
+  const added = [];
+  let oldLeft = 0;
+  let newLeft = 0;
+  let hunks = 0;
+  for (const raw of lines) {
+    const line = raw.replace(/\r$/, '');
+    const header = HUNK_HEADER_RE.exec(line);
+    if (header) {
+      if (oldLeft || newLeft) return null;
+      oldLeft = header[2] === undefined ? 1 : Number(header[2]);
+      newLeft = header[4] === undefined ? 1 : Number(header[4]);
+      hunks++;
+      continue;
+    }
+    if (!hunks) return null;
+    if (line.startsWith('\\')) continue; // "\ No newline at end of file"
+    const mark = line[0];
+    if (mark === ' ') { oldLeft--; newLeft--; }
+    else if (mark === '-') oldLeft--;
+    else if (mark === '+') { newLeft--; added.push(line.slice(1)); }
+    else return null;
+    if (oldLeft < 0 || newLeft < 0) return null;
+  }
+  if (!hunks || oldLeft || newLeft) return null;
+  return { added };
+}
+
+/**
+ * package-lock.json (devlock-vaernet fra dependabot-auto-merge.yml, #9188): ny kode maa kun
+ * komme fra npm-registret og maa ikke koere install-scripts. Fail-closed: en patch der ikke
+ * kan parses, en tilfoejet `resolved` uden for registry.npmjs.org eller en tilfoejet
+ * `hasInstallScript` (andet end false) giver ejer-go.
+ */
+function packageLockVerdict(patch) {
+  const parsed = parseUnifiedPatch(patch);
+  if (!parsed) return 'lockfil-diff kan ikke parses';
+  for (const line of parsed.added) {
+    if (LOCK_RESOLVED_KEY_RE.test(line) && !LOCK_RESOLVED_OK_RE.test(line)) {
+      return `resolved uden for registry.npmjs.org: ${line.trim().slice(0, 80)}`;
+    }
+    if (LOCK_INSTALL_SCRIPT_KEY_RE.test(line) && !LOCK_INSTALL_SCRIPT_OK_RE.test(line)) {
+      return `nyt install-script (hasInstallScript): ${line.trim().slice(0, 80)}`;
+    }
+  }
+  return null;
+}
+
 /**
  * Deterministisk diff-tjek paa PR'ens REST-filliste (med `patch`): kun package.json-
- * versionslinjer, package-lock.json og `uses:`-versionslinjer i .github/workflows. Ingen
- * nye, slettede eller omdoebte filer, og ingen andre filer.
+ * versionslinjer, package-lock.json (kun registry.npmjs.org, ingen nye install-scripts) og
+ * `uses:`-versionslinjer i .github/workflows. Ingen nye, slettede eller omdoebte filer, og
+ * ingen andre filer. En manglende diff (for stor) giver ejer-go.
  */
 export function dependabotDiffVerdict(restFiles) {
   const files = Array.isArray(restFiles) ? restFiles.flat() : [];
@@ -403,8 +464,9 @@ export function dependabotDiffVerdict(restFiles) {
     if (f?.status !== 'modified' || (f?.previous_filename && f.previous_filename !== path)) {
       return { ok: false, reason: `${path || '?'}: status ${f?.status ?? 'ukendt'}` };
     }
-    if (PACKAGE_LOCK_RE.test(path)) continue;
-    const check = PACKAGE_JSON_RE.test(path) ? packageJsonVerdict : WORKFLOW_FILE_RE.test(path) ? workflowVerdict : null;
+    const check = PACKAGE_LOCK_RE.test(path) ? packageLockVerdict
+      : PACKAGE_JSON_RE.test(path) ? packageJsonVerdict
+        : WORKFLOW_FILE_RE.test(path) ? workflowVerdict : null;
     if (!check) return { ok: false, reason: `fremmed fil: ${path}` };
     if (typeof f.patch !== 'string' || !f.patch) return { ok: false, reason: `${path}: diff mangler (for stor)` };
     const problem = check(f.patch);
