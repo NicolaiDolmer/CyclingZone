@@ -30,11 +30,10 @@ import { authHeaders } from "./supabase"; // #4348: kanonisk kopi
 import { daysUntil } from "./scoutingCentralDisplay.js";
 import { earliestReadyAt } from "./scoutCountdown.js";
 import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS } from "./sharedRequestCache.js";
+import { createEstimateBatcher } from "./estimateBatcher.js"; // #9369: negativ cache efter fejl
 import { apiFetch } from "./apiFetch.ts"; // #5242: Retry-After-respekt paa 429 + centraliseret 401-vej
 
 const API = import.meta.env.VITE_API_URL;
-const BATCH_DELAY_MS = 25;
-const BATCH_MAX = 400; // server capper på 500 — hold os under med margin
 
 export function useScouting() {
   const [slots, setSlots] = useState(null);     // { total, used, remaining } | null
@@ -51,9 +50,6 @@ export function useScouting() {
   const [nextFreeAt, setNextFreeAt] = useState(null); // #5852: tidligste ready_at blandt ALLE aktive opgaver (ogsaa missioner)
   const [jobConfig, setJobConfig] = useState(null); // { targetEtaMinutes, targetCostPerLevel, missionDays, missionCost } | null (før første fetch)
 
-  const requestedRef = useRef(new Set()); // ids vi allerede har bedt om (dedup)
-  const pendingRef = useRef(new Set());   // ids der venter på næste batch
-  const timerRef = useRef(null);
   const mountedRef = useRef(true);
   // #3746-følgefund: effekten havde INGEN setup-fase, kun cleanup. Under React
   // StrictMode (dev) kører React setup→cleanup→setup for effekter med tom deps
@@ -66,7 +62,7 @@ export function useScouting() {
   // = true i SETUP-fasen, så StrictMode's gen-mount nulstiller flaget korrekt.
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; clearTimeout(timerRef.current); };
+    return () => { mountedRef.current = false; };
   }, []);
 
   const refresh = useCallback(async () => {
@@ -118,48 +114,35 @@ export function useScouting() {
 
   useEffect(() => { refresh(); }, [refresh]);
 
-  // Tømmer pending-køen i batches. While-loopet (frem for selv-genplanlægning)
-  // dækker ids der kommer til MENS et fetch er i gang — ingen self-reference.
-  const flushEstimates = useCallback(async () => {
-    timerRef.current = null;
-    while (mountedRef.current && pendingRef.current.size > 0) {
-      const batch = [...pendingRef.current].slice(0, BATCH_MAX);
-      batch.forEach((id) => pendingRef.current.delete(id));
-      const headers = await authHeaders();
-      if (!headers) return;
-      try {
+  // Dedup + batching + negativ cache ligger i estimateBatcher (#9369): en fejl
+  // (429/5xx/netværk) lader id'erne vente et backoff-vindue før næste forsøg i
+  // stedet for at gen-POST'e ved hvert render.
+  const [batcher] = useState(() =>
+    createEstimateBatcher({
+      fetchBatch: async (batch) => {
+        const headers = await authHeaders();
+        if (!headers) return { ok: false };
         const res = await apiFetch(`${API}/api/scouting/estimates`, {
           method: "POST",
           headers,
           body: JSON.stringify({ riderIds: batch }),
         });
-        if (!res.ok) throw new Error("estimates_failed"); // apiFetch: ok:false ogsaa ved networkError, saa uaendret
-        const data = res.data;
-        if (!mountedRef.current || !data?.estimates) return;
+        return res; // apiFetch: ok:false ogsaa ved networkError/429-vindue
+      },
+      onSuccess: (data) => {
         setEstimates((prev) => ({ ...prev, ...data.estimates }));
         if (data.maxLevel) setMaxLevel(data.maxLevel);
         if (data.teamId) setTeamId((prev) => prev ?? data.teamId);
-      } catch {
-        // Netværk/serverfejl — tillad nyt forsøg for batchens ids senere.
-        batch.forEach((id) => requestedRef.current.delete(id));
-        return;
-      }
-    }
-  }, []);
+      },
+    }),
+  );
+
+  useEffect(() => { batcher.activate(); return () => batcher.dispose(); }, [batcher]);
 
   // Bed om estimater for en liste rytter-ids (dedupes; batched).
   const requestEstimates = useCallback((riderIds) => {
-    let added = false;
-    for (const id of riderIds ?? []) {
-      if (!id || requestedRef.current.has(id)) continue;
-      requestedRef.current.add(id);
-      pendingRef.current.add(id);
-      added = true;
-    }
-    if (added && !timerRef.current) {
-      timerRef.current = setTimeout(flushEstimates, BATCH_DELAY_MS);
-    }
-  }, [flushEstimates]);
+    batcher.request(riderIds);
+  }, [batcher]);
 
   // undefined = ikke hentet, null = intet potentiale, ellers { lo, hi, exact, level }.
   const estimateFor = useCallback((riderId) => (riderId ? estimates[riderId] : undefined), [estimates]);
