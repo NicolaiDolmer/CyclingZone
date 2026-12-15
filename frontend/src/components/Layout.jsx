@@ -715,13 +715,13 @@ function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineC
           <Link
             to="/login"
             onClick={onNav}
-            className="inline-flex items-center gap-1 text-2xs text-cz-sidebar-3 hover:text-cz-sidebar-2 transition-colors">
+            className="inline-flex items-center gap-1 text-2xs text-cz-sidebar-2 hover:text-cz-sidebar-1 transition-colors">
             <ChevronLeftIcon aria-hidden="true" className="w-3 h-3" /> {loginLabel}
           </Link>
         ) : (
           <button
             onClick={signOut}
-            className="inline-flex items-center gap-1 text-2xs text-cz-sidebar-3 hover:text-cz-sidebar-2 transition-colors">
+            className="inline-flex items-center gap-1 text-2xs text-cz-sidebar-2 hover:text-cz-sidebar-1 transition-colors">
             <ChevronLeftIcon aria-hidden="true" className="w-3 h-3" /> {logoutLabel}
           </button>
         )}
