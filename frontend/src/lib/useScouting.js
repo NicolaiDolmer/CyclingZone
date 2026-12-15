@@ -30,7 +30,7 @@ import { authHeaders } from "./supabase"; // #4348: kanonisk kopi
 import { daysUntil } from "./scoutingCentralDisplay.js";
 import { earliestReadyAt } from "./scoutCountdown.js";
 import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS } from "./sharedRequestCache.js";
-import { createEstimateBatcher } from "./estimateBatcher.js"; // #9369: negativ cache efter fejl
+import { createEstimateBatcher } from "./estimateBatcher.ts"; // #9369: negativ cache efter fejl
 import { apiFetch } from "./apiFetch.ts"; // #5242: Retry-After-respekt paa 429 + centraliseret 401-vej
 
 const API = import.meta.env.VITE_API_URL;
