@@ -3284,3 +3284,21 @@ test("#9283: er kun nogle enheder frosset, logges afvisningen stadig", async () 
   const { rejected } = await runWithRaceFrozenMidTick(["A"]);
   assert.equal(rejected.length, 1, "fallbacken skriver for de åbne løb og skal kunne ses i loggen");
 });
+
+test("#9283 late_fill: et managerhold uden trup i et aflyst løb planlægges ikke og får ingen besked", async () => {
+  // Formen fra prod: et aflyst løb ligger i fortiden og tæller derfor som nært, og enheden er tom.
+  const { state, seasonId } = seedFrozenScenario();
+  state.race_entries = [];
+  state.teams[0].user_id = "u1";
+  const supabase = makeSupabase(state, { batchRpc: true });
+  const notified = [];
+  const { result, rejected } = await captureWarnings(() => runRaceEntryGenerator({
+    supabase, seasonId, dryRun: false, mode: "late_fill", lateFillHours: 24, now: new Date("2026-07-01T20:00:00Z"),
+    notify: async ({ raceId }) => { notified.push(raceId); },
+  }));
+  assert.deepEqual(rejected, []);
+  assert.equal(rowsOf(state, "X").length, 0, "det aflyste løb forbliver tomt");
+  assert.ok(rowsOf(state, "N").length > 0, "det nære åbne løb fyldes som før");
+  assert.deepEqual(notified, ["N"], "kun det åbne løb giver en besked");
+  assert.equal(result.failed_units, 0);
+});
