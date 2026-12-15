@@ -9,6 +9,9 @@
  *   /api/admin      — season, races, overrides
  */
 
+import { advanceSeasonCutover } from "../lib/seasonTransition.js";
+import { countPendingRaceResults } from "../lib/seasonTransitionReadiness.js";
+import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "../lib/calendarStartDate.js";
 import { loadDoctorReportForSelection } from "../lib/doctorReport.js";
 import express from "express";
 import { loadDevelopmentReceiptHistory } from "../lib/riderDevelopmentReceipt.js";
@@ -1269,21 +1272,7 @@ export async function claimSeasonEndOrReject(supabaseClient, seasonId, res) {
 // assessSeasonEndBlockers lige nedenfor i denne route (#3038/bf5edfcb1). Chunk
 // id-listen og summer pending-count per chunk i stedet for at stole på én query.
 // Exported for unit-testing (api.test.js).
-export async function countPendingRaceResults(supabaseClient, raceIds, { chunkSize = SUPABASE_IN_CHUNK_SIZE } = {}) {
-  let pendingCount = 0;
-  for (let i = 0; i < raceIds.length; i += chunkSize) {
-    const chunk = raceIds.slice(i, i + chunkSize);
-    const { count, error } = await supabaseClient
-      .from("pending_race_results")
-      .select("id", { count: "exact", head: true })
-      .in("race_id", chunk)
-      .eq("status", "pending");
-    if (error) throw error;
-    pendingCount += count || 0;
-  }
-  return pendingCount;
-}
-
+export { countPendingRaceResults };
 // ── Fair-play prisbånd (#3133) — delt fejlsvar ───────────────────────────────
 // Bruges af transfer_offers-accept, swap_offers-accept og auktions-oprettelse
 // (POST /auctions). `issue` kommer fra getPriceBandViolation/getSwapPriceBandViolation
@@ -12761,6 +12750,11 @@ router.post("/admin/seasons/:id/start", requireAdmin, adminWriteLimiter, async (
       .single();
     if (seasonError) return res.status(500).json({ error: seasonError.message });
     if (!season) return res.status(404).json({ error: "Sæson ikke fundet" });
+    if (Number(season.number) >= SUNDAY_TRANSITION_FROM_SEASON) {
+      const cutover = await advanceSeasonCutover({ supabase, toSeasonId: seasonId, now: new Date(), adminUserId: req.user?.id });
+      const success = !['waiting', 'busy'].includes(cutover.status);
+      return res.status(success ? 200 : 409).json({ success, season_id: seasonId, number: season.number, cutover });
+    }
     if (season.status !== "upcoming") {
       return res.status(400).json({ error: "Kun kommende sæsoner kan startes" });
     }
@@ -12857,6 +12851,11 @@ router.post("/admin/seasons/:id/end", requireAdmin, adminWriteLimiter, async (re
       .single();
     if (seasonError) return res.status(500).json({ error: seasonError.message });
     if (!season) return res.status(404).json({ error: "Sæson ikke fundet" });
+    if (Number(season.number) + 1 >= SUNDAY_TRANSITION_FROM_SEASON) {
+      const cutover = await advanceSeasonCutover({ supabase, fromSeasonId: seasonId, now: new Date(), adminUserId: req.user?.id });
+      const success = !['waiting', 'busy'].includes(cutover.status);
+      return res.status(success ? 200 : 409).json({ success, season_id: seasonId, number: season.number, cutover });
+    }
     if (season.status !== "active") {
       return res.status(400).json({ error: "Kun aktive sæsoner kan afsluttes" });
     }
@@ -13127,6 +13126,18 @@ router.post("/admin/seasons/:id/generate-entries", requireAdmin, adminWriteLimit
 // (deterministisk, varierer pr. sæson så S2 ikke bliver identisk med S1). realDays =
 // løbsdags-vindue (default 28 = som sæson 1). Alle tre kan overrides via query.
 function resolveCalendarAnchor(season, query = {}) {
+  const seedQ = Number.parseInt(query.seed, 10);
+  const baseSeed = Number.isFinite(seedQ) && seedQ >= 0 ? seedQ : (Number(season.number) || 1);
+  if (Number(season.number) >= SUNDAY_TRANSITION_FROM_SEASON) {
+    const { from, firstRaceDay, raceDays } = resolveFixedCalendarAnchor({
+      seasonNumber: season.number, seasonStartDate: season.start_date,
+    });
+    if ((query.firstRaceDay != null && query.firstRaceDay !== firstRaceDay) ||
+      (query.realDays != null && Number(query.realDays) !== raceDays)) {
+      throw new Error(`season ${season.number}: expected ${raceDays} race dates starting ${firstRaceDay}`);
+    }
+    return { from, firstRaceDay, realDays: raceDays, baseSeed };
+  }
   const firstRaceDay = query.firstRaceDay && /^\d{4}-\d{2}-\d{2}$/.test(query.firstRaceDay)
     ? query.firstRaceDay
     : (season.start_date ? String(season.start_date).slice(0, 10) : null);
@@ -13136,12 +13147,11 @@ function resolveCalendarAnchor(season, query = {}) {
     from = new Date(Date.UTC(y, m - 1, d - 1, 12, 0, 0)); // dagen før, middag UTC (TZ-robust)
   }
   const realDaysQ = Number.parseInt(query.realDays, 10);
-  const seedQ = Number.parseInt(query.seed, 10);
   return {
     from,
     firstRaceDay,
     realDays: realDaysQ > 0 ? realDaysQ : 28,
-    baseSeed: Number.isFinite(seedQ) && seedQ >= 0 ? seedQ : (Number(season.number) || 1),
+    baseSeed,
   };
 }
 
@@ -15455,6 +15465,7 @@ router.post("/admin/season-transition", requireAdmin, adminWriteLimiter, async (
     // Strict === true: en string "false" må aldrig tælle som override.
     const force = (req.body || {}).force === true;
     let fromSeasonId = bodyFromSeasonId;
+    let sourceSeason = null;
     if (!fromSeasonId) {
       // #1166: samme fallback som preview-endpointet — seneste 'completed'
       // sæson når ingen 'active' findes (resume-stien, #578).
@@ -15462,6 +15473,7 @@ router.post("/admin/season-transition", requireAdmin, adminWriteLimiter, async (
       if (!fromSeason) {
         return res.status(404).json({ error: "Ingen aktiv eller afsluttet sæson fundet" });
       }
+      sourceSeason = fromSeason;
       fromSeasonId = fromSeason.id;
     }
     resolvedFromSeasonId = fromSeasonId;
@@ -15470,6 +15482,32 @@ router.post("/admin/season-transition", requireAdmin, adminWriteLimiter, async (
     // (ingen writes). Force er en bevidst, logget nødudgang (ejer-beslutning
     // 12/6) til resume-edge-cases og bevidst tidlig sæsonlukning.
     let beforeTransitionWrites;
+    if (!dryRun) {
+      if (!sourceSeason) {
+        const { data, error } = await supabase.from('seasons').select('id,number').eq('id', fromSeasonId).maybeSingle();
+        if (error) throw new Error(error.message);
+        sourceSeason = data;
+      }
+      if (Number(sourceSeason?.number) + 1 >= SUNDAY_TRANSITION_FROM_SEASON) {
+        if (force) {
+          beforeTransitionWrites = async () => {
+            const { error } = await supabase.from("admin_log").insert({
+              admin_user_id: req.user?.id ?? null,
+              action_type: ADMIN_ACTION_TYPE.MANUAL_OVERRIDE,
+              description: "Force requested for atomic season transition",
+              target_team_id: null,
+              meta: { source: "season_transition_force", from_season_id: fromSeasonId, atomic_cutover: true },
+            });
+            if (error) throw new Error(error.message);
+          };
+        }
+        const cutover = await advanceSeasonCutover({
+          supabase, fromSeasonId: bodyFromSeasonId ?? null, now: new Date(), adminUserId: req.user?.id,
+          beforeTransitionWrites,
+        });
+        return res.status(['waiting', 'busy'].includes(cutover.status) ? 409 : 200).json({ ok: !['waiting', 'busy'].includes(cutover.status), cutover });
+      }
+    }
     if (!dryRun) {
       const readiness = await assessTransitionReadiness({ supabase, fromSeasonId });
       if (!readiness.ready && !force) {
