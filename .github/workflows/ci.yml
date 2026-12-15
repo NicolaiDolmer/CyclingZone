@@ -832,9 +832,9 @@ jobs:
           CZ_RELEASE_ASSETS_LOCAL_DIR: release-store
         run: |
           node --test scripts/upload-release-assets.test.mjs scripts/carry-forward-assets.test.mjs
-          cp -R build-a build-a-old && echo '{"release":"1111","frontend":"ci-release-a"}' > build-a-old/version.json
+          cp -r build-a build-a-old && echo '{"release":"1111","frontend":"ci-release-a"}' > build-a-old/version.json
           node scripts/upload-release-assets.mjs --dist build-a-old
-          cp -R build-b build-b-carried && rm -rf build-b-carried/assets/*
+          cp -r build-b build-b-carried && rm -rf build-b-carried/assets/*
           node scripts/carry-forward-assets.mjs --dist build-b-carried
           node scripts/compare-build-manifests.mjs build-a build-b-carried --expect-superset
 
@@ -1294,11 +1294,8 @@ jobs:
       # #5508: merge-queue.ps1 printer hard rule 35's kategori (a)/(b)/(c) pr. PR
       # via scripts/merge-queue-classify.mjs. Ren Node, gh er injiceret vaek i
       # testen. Uden et CI-step er den usynlig (samme laering som #5092).
-      # #9373: merge-toget merger Dependabot minor/patch (erstatter dependabot-auto-merge.yml).
-      - name: Test merge-queue category classifier (#5508) + merge-toget (#9373)
-        run: |
-          node --test scripts/merge-queue-classify.test.mjs
-          node --test scripts/merge-autotrain.test.mjs
+      - name: Test merge-queue category classifier (#5508)
+        run: node --test scripts/merge-queue-classify.test.mjs
 
       # #7582: alle pull_request-workflows (undtagen review-gate) skal annullere
       # foraeldede PR-koersler og aldrig annullere push/schedule. Guard + test.
@@ -1313,6 +1310,11 @@ jobs:
         run: |
           node scripts/check-workflow-draft-skip.mjs
           node --test scripts/check-workflow-draft-skip.test.mjs
+
+      # Ejer 5/12 (plan B, #9188): lockfil-only dev patch-bumps springer AI-review over;
+      # klassifikationen er fail-closed. Testen koerer trinnets egen bash med falsk gh.
+      - name: Test Dependabot dev-lockfil-klassifikation (#9188)
+        run: node --test scripts/dependabot-auto-merge-devlock.test.mjs
 
   migration-idempotency:
     needs: patch-notes-mode
