@@ -1902,7 +1902,7 @@ export function resolveSeasonEndSponsor(planRow, projectedModifier, boardTestMod
   return Number.isFinite(ceiling) ? Math.min(modified, ceiling) : modified;
 }
 
-export function buildSeasonEndPreviewRows({ teams = [], standings = [], loanData = [], upkeepPerRaceDay = false, noUpkeep = false, seasonNumber = null, sponsorPlan = null } = {}) {
+export function buildSeasonEndPreviewRows({ teams = [], standings = [], loanData = [], upkeepPerRaceDay = false, noUpkeep = false, seasonNumber = null, sponsorPlan = /** @type {{ byTeamId: Map<string, any>, boardTestMode: boolean } | null} */ (null) } = {}) {
   return teams.map((team) => {
     const standing = standings.find(s => s.team_id === team.id);
     const riders = team.riders || [];

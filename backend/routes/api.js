@@ -15786,6 +15786,9 @@ router.get("/admin/season-end-preview/:seasonId", requireAdmin, async (req, res)
         boardTestMode: Boolean(plan.sponsor_board_test_mode),
       };
     } catch (planError) {
+      // best-effort: fejlen sendes til Sentry og vises for admin som sponsor_error,
+      // og previewet bliver tomt frem for at vise forkerte sponsortal.
+      captureApiRouteError(planError, req);
       sponsorError = planError.message;
     }
     const preview = sponsorPlan
