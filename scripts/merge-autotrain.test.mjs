@@ -1099,13 +1099,30 @@ describe('#9373 Dependabot minor/patch via toget', () => {
     'Signed-off-by: dependabot[bot] <support@github.com>',
   ].join('\n');
   const commit = (message, { login = 'dependabot[bot]', parents = 1, sha = 'c'.repeat(40) } = {}) => ({
-    sha, parents: Array.from({ length: parents }, () => ({ sha: 'd'.repeat(40) })), author: login ? { login } : null, commit: { message },
+    sha, parents: Array.from({ length: parents }, () => ({ sha: 'd'.repeat(40) })), author: login ? { login } : null,
+    committer: { login: 'web-flow' }, commit: { message, verification: { verified: true } },
   });
   const pkgPatch = (name, from, to) => `@@ -10,7 +10,7 @@\n   "dependencies": {\n-    "${name}": "^${from}",\n+    "${name}": "^${to}",\n     "zod": "^3.0.0"`;
   const pkgJson = (name, from, to, path = 'backend/package.json') => ({ filename: path, status: 'modified', patch: pkgPatch(name, from, to) });
-  // Ren lockfil-patch (kun npm-registret, intet install-script), som REST-fillisten leverer den.
-  const lockPatch = `@@ -40,3 +40,3 @@ "node_modules/express": {\n     "node_modules/express": {\n-      "resolved": "https://registry.npmjs.org/express/-/express-5.1.0.tgz",\n+      "resolved": "https://registry.npmjs.org/express/-/express-5.2.0.tgz",\n       "license": "MIT",`;
-  const LOCK = { filename: 'backend/package-lock.json', status: 'modified', patch: lockPatch };
+  const LOCK = { filename: 'backend/package-lock.json', status: 'modified' };
+  const lockText = (version) => JSON.stringify({ lockfileVersion: 3, packages: {
+    '': { dependencies: { express: '^5.0.0' } },
+    'node_modules/express': { version, resolved: `https://registry.npmjs.org/express/-/express-${version}.tgz`, integrity: `sha512-${'A'.repeat(84)}${version.replaceAll('.', '').slice(0, 2)}==` },
+  } });
+  const lockPair = { before: lockText('5.1.0'), after: lockText('5.2.0') };
+  const EVIDENCE = {
+    lockfiles: new Map([['backend/package-lock.json', lockPair], ['marketing/package-lock.json', lockPair]]),
+    tagShas: new Map(['v7', 'v7.2.0', 'v8.0.0'].map((tag) => [`actions/setup-node@${tag}`, '2'.repeat(40)])),
+  };
+  // gh.text-svar for fetchDependabotEvidence (merge-base, lockfil foer/efter, action-tag).
+  const evidenceText = (args) => {
+    const path = args.find((a) => a.startsWith('repos/'));
+    if (/\/compare\//.test(path)) return `${'b'.repeat(40)}\n`;
+    if (/\/contents\/.*ref=b{40}$/.test(path)) return lockPair.before;
+    if (/\/contents\//.test(path)) return lockPair.after;
+    if (/^repos\/actions\/setup-node\/commits\//.test(path)) return `${'2'.repeat(40)}\n`;
+    throw new Error(`uventet gh.text: ${args.join(' ')}`);
+  };
   const wfPatch = (from, to) => `@@ -20,7 +20,7 @@\n       - name: Set up Node.js\n-        uses: actions/setup-node@${'1'.repeat(40)} # ${from}\n+        uses: actions/setup-node@${'2'.repeat(40)} # ${to}\n         with:`;
   const depPr = (overrides = {}) => pr({
     number: 200, title: 'chore(deps): bump the backend-minor-patch group across 1 directory with 2 updates',
@@ -1114,7 +1131,7 @@ describe('#9373 Dependabot minor/patch via toget', () => {
     labels: [{ name: 'dependencies' }], ...overrides,
   });
   const classify = (prOverrides, { files = [pkgJson('express', '5.1.0', '5.2.0'), LOCK], commits = [commit(meta([['express', 'minor']]))] } = {}) =>
-    dependabotClassification(depPr(prOverrides), { restFiles: [files], commits: [commits] });
+    dependabotClassification(depPr(prOverrides), { restFiles: [files], commits: [commits], evidence: EVIDENCE });
   const evalDep = (classification, prOverrides = {}, ctx = {}) => evaluatePr(depPr(prOverrides), {
     requiredChecks: GREEN_REQUIRED, allChecks: GREEN_ALL, classification, ownerLogin: OWNER, deploy: DEPLOYS, ...ctx,
   });
@@ -1146,7 +1163,7 @@ describe('#9373 Dependabot minor/patch via toget', () => {
   it('patch: lockfil-only sikkerhedsopdatering uden update-type udledes af beskedens from/to', () => {
     const message = `chore(deps): bump minimatch from 11.0.9 to 11.0.10 in /marketing\n\nBumps [minimatch](https://github.com/isaacs/minimatch) from 11.0.9 to 11.0.10.\n\n${meta([['minimatch', null]]).split('---\n')[1]}`;
     const c = classify({ title: 'chore(deps): bump minimatch from 11.0.9 to 11.0.10 in /marketing' }, {
-      files: [{ filename: 'marketing/package-lock.json', status: 'modified', patch: lockPatch }], commits: [commit(message)],
+      files: [{ filename: 'marketing/package-lock.json', status: 'modified' }], commits: [commit(message)],
     });
     assert.equal(c.category, 'c');
     const major = message.replaceAll('11.0.10', '12.0.0');
@@ -1252,7 +1269,7 @@ describe('#9373 Dependabot minor/patch via toget', () => {
         if (/\/commits\?/.test(path)) return [[commit(meta([['express', 'minor']]))]];
         throw new Error(`uventet kald: ${path}`);
       },
-      text() { throw new Error('uventet gh.text'); },
+      text: evidenceText,
     };
     const facts = classifyForTrain(depPr({ changedFiles: 2 }), { repo: 'o/r', gh });
     assert.equal(facts.classification.category, 'c');
@@ -1272,9 +1289,16 @@ describe('#9373 Dependabot minor/patch via toget', () => {
         if (/\/commits\?/.test(path)) return [commits];
         throw new Error(`uventet kald: ${path}`);
       },
-      text() { throw new Error('uventet gh.text'); },
+      text: evidenceText,
     };
   };
+
+  it('classifyForTrain: fejlet bevis-opslag giver ejer-go, aldrig klassifikatorens dom', () => {
+    const files = [pkgJson('express', '5.1.0', '5.1.1'), LOCK];
+    const single = depPr({ changedFiles: 2, title: 'chore(deps): bump express from 5.1.0 to 5.1.1 in /backend' });
+    const gh = { ...ghFor(files, [commit(meta([['express', 'patch']]))]), text() { throw new Error('HTTP 502'); } };
+    assert.equal(classifyForTrain(single, { repo: 'o/r', gh }).classification, null);
+  });
 
   it('release/ops-workflow (deploy-verify) forbliver ejer-go, selv med ren versionslinje', () => {
     const files = [{ filename: '.github/workflows/deploy-verify.yml', status: 'modified', patch: wfPatch('v7.1.0', 'v7.2.0') }];
