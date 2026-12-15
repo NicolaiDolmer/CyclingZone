@@ -15,7 +15,7 @@ import {
 } from "../components/ui";
 import RaceLevelBadge from "../components/race/RaceLevelBadge.tsx"; // #8853
 import {
-  normalizeSummary, editionRows, awardedJerseys, raceRecords, riderKey, riderIdFromKey, stageRows, lastStageByRace, normalizeTabs, EMPTY_TABS,
+  normalizeSummary, editionRows, editionHasResults, awardedJerseys, raceRecords, riderKey, riderIdFromKey, stageRows, lastStageByRace, normalizeTabs, EMPTY_TABS,
 } from "../lib/raceHistorySummary.ts";
 
 // #6514 trin 2 (ejerens valg 8/12: B + A's tabel). Løbssiden læser ét
@@ -94,16 +94,16 @@ function RecordCell({ label, value, children }) {
     <div className="min-w-0 border-cz-border py-3 sm:px-4 sm:first:ps-0 sm:[&:not(:first-child)]:border-s">
       <div className="text-2xs uppercase tracking-[.04em] text-cz-3">{label}</div>
       <div className="mt-1 font-data text-[20px] font-semibold tabular-nums text-cz-1">{value}</div>
-      <div className="mt-0.5 truncate text-[12.5px] text-cz-2">{children}</div>
+      <div className="mt-0.5 text-[12.5px] text-cz-2">{children}</div>
     </div>
   );
 }
 
 function holderLine(holders, t, manyKey = "history.records.shared") {
   if (holders.length > 3) return t(manyKey, { count: holders.length });
-  return holders.map((h, i) => (
-    <span key={h.key}>
-      {i > 0 && " · "}
+  // Ét navn pr. linje, så navn nummer to aldrig klippes i en smal boks.
+  return holders.map((h) => (
+    <span key={h.key} className="block [overflow-wrap:anywhere]">
       {h.nat && <Flag code={h.nat} className="me-1" title={undefined} />}
       {h.name}
     </span>
@@ -199,6 +199,8 @@ export default function RaceHistoryPage() {
     [rows, meta],
   );
   const records = useMemo(() => raceRecords(summary, rows), [summary, rows]);
+  const hasRecords = Object.values(records).some(Boolean);
+  const noResults = <span className="font-normal text-cz-3">{t("history.noResults")}</span>;
   const isStageRace = (meta?.race_type ?? raceTypeFilter) === "stage_race";
   const riders = summary.riders;
   const pointRiders = useMemo(
@@ -276,7 +278,7 @@ export default function RaceHistoryPage() {
       ) : (
         <SectionStack>
           {/* Rekordlinje (wireframe B) */}
-          <Section data-testid="race-history-records">
+          {hasRecords && <Section data-testid="race-history-records">
             <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-4 sm:gap-x-0">
               {records.mostWins && (
                 <RecordCell label={t("history.records.mostWins")} value={formatNumber(records.mostWins.count)}>
@@ -299,10 +301,16 @@ export default function RaceHistoryPage() {
                   value={<><Flag code={records.strongestNation.nat} className="me-1.5" title={undefined} />{getCountryName(records.strongestNation.nat, i18n.language)}</>}
                 >
                   {t("history.records.nationLine", { podiums: records.strongestNation.podiums, jerseys: records.strongestNation.jerseys })}
+                  {/* Ryttere uden id (sæson 1-2) har ingen nationalitet: sig, hvad tallet bygger på. */}
+                  {records.strongestNation.knownPodiums < records.strongestNation.totalPodiums && (
+                    <span className="block text-cz-3">
+                      {t("history.records.nationBasis", { known: records.strongestNation.knownPodiums, total: records.strongestNation.totalPodiums })}
+                    </span>
+                  )}
                 </RecordCell>
               )}
             </div>
-          </Section>
+          </Section>}
 
           {/* Palmarès (B), vindere pr. sæson (A), hold og etapevindere (trin 3) */}
           <Section data-testid="race-history-views">
@@ -350,7 +358,9 @@ export default function RaceHistoryPage() {
                         </th>
                         {rows.map((r) => (
                           <td key={r.raceId} className="whitespace-nowrap border-b border-cz-border px-3 py-2">
-                            <RiderName f={r.podium[i]} hoverKey={hoverKey} onHover={setHoverKey} />
+                            {i === 0 && !editionHasResults(r)
+                              ? noResults
+                              : <RiderName f={r.podium[i]} hoverKey={hoverKey} onHover={setHoverKey} />}
                           </td>
                         ))}
                       </tr>
@@ -370,7 +380,7 @@ export default function RaceHistoryPage() {
                     ))}
                   </tbody>
                 </table>
-                <p className="mt-2 text-[12px] text-cz-3">{t("history.matrixHint")}</p>
+                {hasRecords && <p className="mt-2 text-[12px] text-cz-3">{t("history.matrixHint")}</p>}
               </div>
             )}
 
@@ -399,7 +409,7 @@ export default function RaceHistoryPage() {
                           {finalLink(r.raceId, t("history.season", { number: r.season }))}
                         </td>
                         <td className="border-b border-cz-border px-3 py-2 font-medium">
-                          <RiderName f={r.podium[0]} hoverKey={hoverKey} onHover={setHoverKey} />
+                          {editionHasResults(r) ? <RiderName f={r.podium[0]} hoverKey={hoverKey} onHover={setHoverKey} /> : noResults}
                         </td>
                         <td className="hidden border-b border-cz-border px-3 py-2 text-cz-2 md:table-cell">
                           {r.podium[0]?.team

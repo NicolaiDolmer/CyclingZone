@@ -2300,6 +2300,7 @@
     "editionsCount": "{count, plural, one {# edition} other {# editions}}",
     "season": "Season {number}",
     "bestRiders": "Most successful",
+    "noResults": "No results",
     "noResultsYet": "No results yet",
     "accumulatedTitle": "Accumulated points total",
     "accumulatedSub": "Top riders by total points across all editions",
@@ -2353,7 +2354,8 @@
       "shared": "{count} riders share it",
       "riders": "{count} riders",
       "times": "{count, plural, one {# time} other {# times}}",
-      "nationLine": "{podiums, plural, one {# podium} other {# podiums}} · {jerseys, plural, one {# jersey} other {# jerseys}}"
+      "nationLine": "{podiums, plural, one {# podium} other {# podiums}} · {jerseys, plural, one {# jersey} other {# jerseys}}",
+      "nationBasis": "Based on {known} of {total} podium places"
     }
   },
   "browse": {

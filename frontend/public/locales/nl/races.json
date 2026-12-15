@@ -2319,6 +2319,7 @@
     "editionsCount": "{count, plural, one {# editie} other {# edities}}",
     "season": "Seizoen {number}",
     "bestRiders": "Meest succesvol",
+    "noResults": "Geen uitslagen",
     "noResultsYet": "Nog geen uitslagen",
     "accumulatedTitle": "Opgeteld puntentotaal",
     "accumulatedSub": "Topscorers per totaal aantal punten over alle edities",
@@ -2372,7 +2373,8 @@
       "shared": "{count} renners delen het",
       "riders": "{count} renners",
       "times": "{count, plural, one {# keer} other {# keer}}",
-      "nationLine": "{podiums, plural, one {# podium} other {# podiums}} · {jerseys, plural, one {# trui} other {# truien}}"
+      "nationLine": "{podiums, plural, one {# podium} other {# podiums}} · {jerseys, plural, one {# trui} other {# truien}}",
+      "nationBasis": "Gebaseerd op {known} van {total} podiumplaatsen"
     }
   },
   "browse": {

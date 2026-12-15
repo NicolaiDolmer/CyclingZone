@@ -2300,6 +2300,7 @@
     "editionsCount": "{count, plural, one {# udgave} other {# udgaver}}",
     "season": "Sæson {number}",
     "bestRiders": "Mest succesfulde",
+    "noResults": "Ingen resultater",
     "noResultsYet": "Ingen resultater endnu",
     "accumulatedTitle": "Akkumuleret point-total",
     "accumulatedSub": "Top ryttere efter samlede point på tværs af alle udgaver",
@@ -2353,7 +2354,8 @@
       "shared": "{count} ryttere deler den",
       "riders": "{count} ryttere",
       "times": "{count, plural, one {# gang} other {# gange}}",
-      "nationLine": "{podiums, plural, one {# podie} other {# podier}} · {jerseys, plural, one {# trøje} other {# trøjer}}"
+      "nationLine": "{podiums, plural, one {# podie} other {# podier}} · {jerseys, plural, one {# trøje} other {# trøjer}}",
+      "nationBasis": "Bygger på {known} af {total} podiepladser"
     }
   },
   "browse": {

@@ -2319,6 +2319,7 @@
     "editionsCount": "{count, plural, one {# edición} other {# ediciones}}",
     "season": "Temporada {number}",
     "bestRiders": "Los más laureados",
+    "noResults": "Sin resultados",
     "noResultsYet": "Aún no hay resultados",
     "accumulatedTitle": "Total de puntos acumulados",
     "accumulatedSub": "Mejores ciclistas por total de puntos en todas las ediciones",
@@ -2372,7 +2373,8 @@
       "shared": "{count} corredores lo comparten",
       "riders": "{count} corredores",
       "times": "{count, plural, one {# vez} other {# veces}}",
-      "nationLine": "{podiums, plural, one {# podio} other {# podios}} · {jerseys, plural, one {# maillot} other {# maillots}}"
+      "nationLine": "{podiums, plural, one {# podio} other {# podios}} · {jerseys, plural, one {# maillot} other {# maillots}}",
+      "nationBasis": "Basado en {known} de {total} puestos de podio"
     }
   },
   "browse": {

@@ -184,6 +184,11 @@ export function editionRows(s: RaceHistorySummary): EditionRow[] {
     });
 }
 
+/** En kørt udgave uden en eneste slutplacering vises som "Ingen resultater". */
+export function editionHasResults(r: EditionRow): boolean {
+  return r.podium.some(Boolean) || JERSEY_TYPES.some((type) => r.jerseys[type]);
+}
+
 /** Hvilke trøjer løbet faktisk har uddelt (endagsløb har typisk ingen). */
 export function awardedJerseys(rows: EditionRow[]): JerseyType[] {
   return JERSEY_TYPES.filter((type) => rows.some((r) => r.jerseys[type]));
@@ -196,7 +201,11 @@ export interface RaceRecords {
   mostWins: CountRecord | null;
   mostStageWins: CountRecord | null;
   overallAndYouth: CountRecord | null;
-  strongestNation: { nat: string; podiums: number; jerseys: number } | null;
+  /**
+   * knownPodiums/totalPodiums: hvor mange podiepladser der har en nationalitet.
+   * Ryttere uden id (sæson 1-2) har ingen, så rekorden kan bygge på en del af dem.
+   */
+  strongestNation: { nat: string; podiums: number; jerseys: number; knownPodiums: number; totalPodiums: number } | null;
 }
 
 const holderOf = (f: { riderId: string | null; name: string | null; nat: string | null }): RecordHolder =>
@@ -235,9 +244,14 @@ export function raceRecords(s: RaceHistorySummary, rows: EditionRow[] = editionR
 
   // Stærkeste nation: flest podiepladser, så flest trøjer.
   const nations = new Map<string, { podiums: number; jerseys: number }>();
+  let knownPodiums = 0;
+  let totalPodiums = 0;
   for (const r of rows) {
     for (const p of r.podium) {
-      if (!p?.nat) continue;
+      if (!p) continue;
+      totalPodiums += 1;
+      if (!p.nat) continue;
+      knownPodiums += 1;
       const n = nations.get(p.nat) ?? { podiums: 0, jerseys: 0 };
       n.podiums += 1;
       nations.set(p.nat, n);
@@ -254,7 +268,7 @@ export function raceRecords(s: RaceHistorySummary, rows: EditionRow[] = editionR
   for (const [nat, n] of [...nations.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     if (!strongestNation || n.podiums > strongestNation.podiums
       || (n.podiums === strongestNation.podiums && n.jerseys > strongestNation.jerseys)) {
-      strongestNation = { nat, ...n };
+      strongestNation = { nat, ...n, knownPodiums, totalPodiums };
     }
   }
 
