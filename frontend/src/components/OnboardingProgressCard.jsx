@@ -53,7 +53,9 @@ function useJuniorCount() {
   return count;
 }
 
-export default function OnboardingProgressCard({ progress, onDismiss }) {
+// primary=false: dashboardets guld ejes allerede af et hoejere prioriteret kort
+// (computeDashboardGoldCta, DASHBOARD_RULES: et nyt modul maa ikke tage guldet).
+export default function OnboardingProgressCard({ progress, onDismiss, primary = true }) {
   const navigate = useNavigate();
   const { t } = useTranslation("dashboard");
   // useTraining() kaldes ubetinget (Rules of Hooks). Kortet monteres kun mens
@@ -93,7 +95,9 @@ export default function OnboardingProgressCard({ progress, onDismiss }) {
     setPlanError(false);
     try {
       const result = await training.setPlanBulk(recommendedRiderIds, "training", "smart");
-      if (!result.ok) {
+      // Delvist gemt (fx en rytter skiftede hold i en anden fane) er stadig en
+      // valgt plan; kun et svar uden en eneste gemt rytter er en fejl.
+      if (!result.ok && !(result.applied > 0)) {
         setPlanError(true);
         return;
       }
@@ -109,10 +113,14 @@ export default function OnboardingProgressCard({ progress, onDismiss }) {
   function stepAction(step) {
     const target = STEP_TARGETS[step.key];
     if (step.key === "youth_signed" && !step.done) {
-      // Kortets eneste gold primary (ejer 15/12).
+      // Kortets eneste gold primary (ejer 15/12), naar dashboardet ikke allerede
+      // har givet guldet til et andet kort. Ukendt antal juniorer (indlaeser,
+      // fejl, 409): intet tal, kun linket til akademiet.
       return (
-        <Link to={target} className={buttonClass({ variant: "primary", size: "sm" })}>
-          {t("onboardingProgress.ctas.youth_signed", { count: youthRidersMissing(juniorCount) })}
+        <Link to={target} className={buttonClass({ variant: primary ? "primary" : "secondary", size: "sm" })}>
+          {juniorCount == null
+            ? t("onboardingProgress.ctasDone.youth_signed")
+            : t("onboardingProgress.ctas.youth_signed", { count: youthRidersMissing(juniorCount) })}
         </Link>
       );
     }

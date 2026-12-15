@@ -11073,40 +11073,92 @@
           "srcHash": "27fceaaa23591a65",
           "status": "reviewed"
         },
-        "onboardingProgress.header": {
-          "srcHash": "4c7cb8fac2d34eed",
+        "onboardingProgress.title": {
+          "srcHash": "8276797327f9f10e",
           "status": "reviewed"
         },
-        "onboardingProgress.steps.first_bid_placed": {
-          "srcHash": "53d460aedbb5e6e1",
+        "onboardingProgress.count": {
+          "srcHash": "e342c7bcf71665ac",
           "status": "reviewed"
         },
-        "onboardingProgress.steps.first_training_run": {
-          "srcHash": "ce43aa5947c30f94",
+        "onboardingProgress.countShort": {
+          "srcHash": "6f795a1d651abca9",
+          "status": "reviewed"
+        },
+        "onboardingProgress.doneSr": {
+          "srcHash": "891db1376d8029bf",
+          "status": "reviewed"
+        },
+        "onboardingProgress.steps.youth_signed": {
+          "srcHash": "b5eb99a984396e0d",
+          "status": "reviewed"
+        },
+        "onboardingProgress.steps.training_plan_chosen": {
+          "srcHash": "4c6af001f68bf5f5",
           "status": "reviewed"
         },
         "onboardingProgress.steps.first_squad_selected": {
-          "srcHash": "8869429477b9d231",
+          "srcHash": "bcc760abc242c5bf",
           "status": "reviewed"
         },
         "onboardingProgress.steps.board_plan_set": {
-          "srcHash": "40fb3ccd9f728fad",
+          "srcHash": "c32bfaa331487553",
           "status": "reviewed"
         },
-        "onboardingProgress.ctas.first_bid_placed": {
-          "srcHash": "b82cb625153edbcb",
+        "onboardingProgress.hints.youth_signed": {
+          "srcHash": "997fcf3989d38926",
           "status": "reviewed"
         },
-        "onboardingProgress.ctas.first_training_run": {
-          "srcHash": "d0db406ac8c22b9b",
+        "onboardingProgress.hints.training_plan_chosen": {
+          "srcHash": "12718257016c9a5a",
+          "status": "reviewed"
+        },
+        "onboardingProgress.hints.first_squad_selected": {
+          "srcHash": "2d54be3c8dbc3e66",
+          "status": "reviewed"
+        },
+        "onboardingProgress.hints.board_plan_set_auto": {
+          "srcHash": "524d6d411444a73c",
+          "status": "reviewed"
+        },
+        "onboardingProgress.ctas.youth_signed": {
+          "srcHash": "44cff20df88aedd7",
+          "status": "reviewed"
+        },
+        "onboardingProgress.ctas.training_plan_chosen": {
+          "srcHash": "6c2c1d3f720db5e3",
+          "status": "reviewed"
+        },
+        "onboardingProgress.ctas.training_plan_chosen_link": {
+          "srcHash": "4c6fab7d6595acd7",
           "status": "reviewed"
         },
         "onboardingProgress.ctas.first_squad_selected": {
-          "srcHash": "07c78d7f76ca7207",
+          "srcHash": "39d8799389198bea",
           "status": "reviewed"
         },
         "onboardingProgress.ctas.board_plan_set": {
           "srcHash": "2623b01915d5c92b",
+          "status": "reviewed"
+        },
+        "onboardingProgress.ctasDone.youth_signed": {
+          "srcHash": "78b6a9e9001b3451",
+          "status": "reviewed"
+        },
+        "onboardingProgress.ctasDone.training_plan_chosen": {
+          "srcHash": "4df3a332148263a2",
+          "status": "reviewed"
+        },
+        "onboardingProgress.ctasDone.first_squad_selected": {
+          "srcHash": "39d8799389198bea",
+          "status": "reviewed"
+        },
+        "onboardingProgress.ctasDone.board_plan_set": {
+          "srcHash": "c1ee4ca3268ae96a",
+          "status": "reviewed"
+        },
+        "onboardingProgress.planError": {
+          "srcHash": "9925a9db41fcb43a",
           "status": "reviewed"
         },
         "onboardingProgress.tour": {

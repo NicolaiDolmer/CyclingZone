@@ -540,6 +540,11 @@ export default function DashboardPage() {
     seasonSignupEligible: showSeasonSignupCard,
     seasonWrapVisible: showSeasonWrapNudge,
   });
+  // #8939: kortet Din foerste dag faar kun guld paa ungdomstrinnet, naar ingen af
+  // kaedens kort ovenfor ejer det (DASHBOARD_RULES: et nyt modul maa ikke tage guldet).
+  const onboardingGoldTaken = Boolean(
+    firstRaceMomentActive || firstRaceCardModel?.showCta || squadCtaActive || seasonSignupPrimary || seasonWrapPrimary,
+  );
   const seasonStartItems = showSeasonStartGuide
     ? buildSeasonStartItems({
       squadCount: ownedNow,
@@ -881,7 +886,7 @@ export default function DashboardPage() {
           kort. Completion-kortet bliver hvor det plejer (post-onboarding). */}
       {!onboardingDismissed && onboardingIncomplete && (
         <div data-dashboard-card="onboardingProgress" className={firstRaceMomentActive || firstRaceCardModel ? "opacity-75" : undefined}>
-          <OnboardingProgressCard progress={onboardingProgress} onDismiss={dismissOnboarding} />
+          <OnboardingProgressCard progress={onboardingProgress} onDismiss={dismissOnboarding} primary={!onboardingGoldTaken} />
         </div>
       )}
 

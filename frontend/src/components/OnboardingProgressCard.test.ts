@@ -18,6 +18,7 @@ import { TOUR_PAGE_BY_STEP } from "../lib/onboardingTour.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cardSource = readFileSync(join(here, "OnboardingProgressCard.jsx"), "utf8");
+const dashboardSource = readFileSync(join(here, "..", "pages", "DashboardPage.jsx"), "utf8");
 const locale = (lang: string) =>
   JSON.parse(readFileSync(join(here, "..", "..", "public", "locales", lang, "dashboard.json"), "utf8")).onboardingProgress;
 
@@ -117,11 +118,22 @@ test("Junior team-antallet laeses fra /api/youth-squads; et uventet svar er uken
   assert.equal(youthRidersMissing(8), 0);
 });
 
-test("kortet har praecis een gold primary, og den sidder paa ungdomstrinnet", () => {
-  const primaries = cardSource.match(/variant:\s*"primary"|variant="primary"/g) ?? [];
+test("kortet har praecis een gold primary, den sidder paa ungdomstrinnet og viger for dashboardets guld", () => {
+  const primaries = cardSource.match(/"primary"/g) ?? [];
   assert.equal(primaries.length, 1);
   const youthBranch = cardSource.slice(cardSource.indexOf('step.key === "youth_signed" && !step.done'));
-  assert.match(youthBranch.slice(0, 400), /variant:\s*"primary"/);
+  assert.match(youthBranch.slice(0, 600), /variant:\s*primary \? "primary" : "secondary"/);
+  assert.match(cardSource, /function OnboardingProgressCard\(\{ progress, onDismiss, primary = true \}\)/);
+  assert.match(dashboardSource, /<OnboardingProgressCard[^>]*primary=\{!onboardingGoldTaken\}/);
+});
+
+test("ukendt antal juniorer giver intet tal paa knappen", () => {
+  const youthBranch = cardSource.slice(cardSource.indexOf('step.key === "youth_signed" && !step.done'));
+  assert.match(youthBranch.slice(0, 900), /juniorCount == null\s*\?\s*t\("onboardingProgress\.ctasDone\.youth_signed"\)/);
+});
+
+test("en delvist gemt plan taeller som valgt, kun nul gemte er en fejl", () => {
+  assert.match(cardSource, /if \(!result\.ok && !\(result\.applied > 0\)\)/);
 });
 
 test("STEP_TARGETS daekker netop de fire trin, og tour-tabellen bruger de samme noegler", () => {
