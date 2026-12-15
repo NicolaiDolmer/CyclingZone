@@ -371,6 +371,19 @@ test.describe("race_library_v2 TIL", () => {
       .toHaveAttribute("href", /\/race-archive\/Tour%20de%20l'Hexagone\?type=stage_race&pool=1$/);
     await expect(others.getByText("5 udgaver")).toBeVisible();
     await expect(page.getByText("Prøv en anden søgning")).toHaveCount(0);
+    // Codex P2: mens en ny soegning er undervejs, maa det gamle svar ikke staa under den nye forespoergsel.
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route("**/rest/v1/races**", async (route: Route) => {
+      if (!/name=ilike\./.test(new URL(route.request().url()).search)) return route.fallback();
+      await held;
+      return route.fallback();
+    });
+    await search.fill("findes ikke");
+    await expect(library.getByTestId("race-history-other-pools")).toHaveCount(0);
+    await expect(page.getByText("Prøv en anden søgning")).toBeVisible();
+    release();
+    await page.unroute("**/rest/v1/races**");
     // Accent-uafhaengigt ogsaa paa tvaers: egen puljes "Andalucía" staar i tabellen, ikke under andre divisioner.
     await search.fill("andalucia");
     await expect(library.getByText("1 løb")).toBeVisible();

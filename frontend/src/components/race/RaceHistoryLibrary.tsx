@@ -279,8 +279,9 @@ export default function RaceHistoryLibrary() {
   }, [search]);
   const poolOrder = useMemo(() => pools.map((p) => p.id), [pools]);
   const others: OtherPoolMatch[] = useMemo(
-    () => (poolRaces ? otherPoolMatches(poolRaces.rows, poolRaces.query, poolId, poolOrder) : []),
-    [poolRaces, poolId, poolOrder],
+    // Kun svar på den aktuelle søgning: et gammelt svar må ikke stå under en ny forespørgsel (Codex P2).
+    () => (poolRaces && poolRaces.query === search ? otherPoolMatches(poolRaces.rows, poolRaces.query, poolId, poolOrder) : []),
+    [poolRaces, search, poolId, poolOrder],
   );
 
   // #7533 (ejer 2/11): alle kolonner sorterer; sorteringen sker før sideopdelingen.
