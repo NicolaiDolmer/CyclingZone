@@ -20,7 +20,7 @@ const { PGlite } = await import(pgliteUrl);
 const dbDir = new URL("../database/", import.meta.url);
 // Alle migrationer for funktionen, i navnerækkefølge (trin 3 erstatter trin 2).
 const MIGRATIONS = readdirSync(dbDir)
-  .filter((f) => /^2026-12-0\d-6514-race-history-summary.*\.sql$/.test(f))
+  .filter((f) => /^2026-12-\d\d-6514-race-history-summary.*\.sql$/.test(f))
   .sort()
   .map((f) => readFileSync(new URL(f, dbDir), "utf8").replace(/^\s*NOTIFY .*$/m, ""));
 
@@ -146,4 +146,44 @@ test("#6514 race_history_summary: review-fund 1-3 og adgang", async (t) => {
   await db.exec("SET ROLE anon");
   await assert.rejects(db.query("SELECT public.race_history_summary('Giro della Penisola')"), /permission denied/);
   await db.exec("RESET ROLE");
+});
+
+// Opfoelgning 15/12: pointlisten og vinderens holdnavn.
+test("#6514 race_history_summary: top 10 paa point og holdnavn som fallback", async (t) => {
+  const db = await setup();
+  t.after(() => db.close());
+  // Migrationen kan koeres igen uden fejl (idempotent).
+  await db.exec(MIGRATIONS.at(-1));
+
+  const RACE = id(50), T1 = id(61);
+  const rider = (n) => id(1000 + n);
+  await db.exec(`
+    INSERT INTO public.teams VALUES ('${T1}', 'Navn i dag');
+    INSERT INTO public.races VALUES ('${RACE}', 'Punktloebet', 'stage_race', 1, 'completed', '${S1}', 'senior');
+    INSERT INTO public.riders SELECT ('00000000-0000-0000-0000-' || lpad((1000 + n)::text, 12, '0'))::uuid, 'R', n::text, 'DK' FROM generate_series(1, 60) n;
+    -- Rytter 1-30 vinder hver en etape (1 point). Rytter 31-45 har ingen sejre, men flest point.
+    INSERT INTO public.race_results(race_id, stage_number, result_type, rank, rider_id, points_earned)
+      SELECT '${RACE}', n, 'stage', 1, ('00000000-0000-0000-0000-' || lpad((1000 + n)::text, 12, '0'))::uuid, 1 FROM generate_series(1, 30) n;
+    INSERT INTO public.race_results(race_id, stage_number, result_type, rank, rider_id, points_earned)
+      SELECT '${RACE}', 1, 'stage', n, ('00000000-0000-0000-0000-' || lpad((1000 + n)::text, 12, '0'))::uuid, 1000 - n FROM generate_series(31, 45) n;
+    -- Vinderens hold mangler navn paa resultatet.
+    INSERT INTO public.race_results(race_id, result_type, rank, rider_id, team_id, team_name, points_earned) VALUES
+      ('${RACE}', 'gc', 1, '${rider(1)}', '${T1}', NULL, 0);
+  `);
+  const s = await summary(db, "Punktloebet", "stage_race", 1);
+
+  // 25 efter sejre + 10 efter point, ingen dubletter, og sejrslisten foerst.
+  assert.equal(s.riders.length, 35);
+  assert.equal(new Set(s.riders.map((r) => r.key)).size, 35);
+  assert.ok(s.riders.slice(0, 25).every((r) => r.stageWins === 1), "de foerste 25 er sejrslisten");
+  assert.equal(s.riders[0].key, rider(1));
+  const top10 = [...s.riders].sort((a, b) => b.points - a.points).slice(0, 10).map((r) => r.key);
+  assert.deepEqual(top10, Array.from({ length: 10 }, (_, i) => rider(31 + i)), "de 10 med flest point er med");
+  assert.equal(s.riders.some((r) => r.key === rider(41)), false, "nr. 11 paa point er ikke med");
+
+  // Holdnavnet: fallback til holdet, men navnet fra loebet vinder.
+  const winner = () => summary(db, "Punktloebet", "stage_race", 1).then((x) => x.finals.find((f) => f.type === "gc" && f.rank === 1));
+  assert.deepEqual([(await winner()).teamId, (await winner()).team], [T1, "Navn i dag"]);
+  await db.exec(`UPDATE public.race_results SET team_name = 'Navn i loebet' WHERE race_id = '${RACE}' AND result_type = 'gc'`);
+  assert.equal((await winner()).team, "Navn i loebet");
 });
