@@ -183,6 +183,41 @@ test.describe("løbssiden #6514", () => {
     await expect(hint).toHaveCount(0);
   });
 
+  // Gennemgang 15/12: boksen må ikke klippe navn nummer to, og nationen siger, hvad den bygger på.
+  test("rekordlinjen: alle navne kan læses, og nationen viser sit grundlag", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setup(page);
+    const payload = summaryPayload();
+    // To ryttere har vundet samlet og ungdom: Roussel (sæson 4) og Hale (sæson 1).
+    payload.finals = payload.finals.filter((f) => !(f.season === 2 && f.type === "young"));
+    await page.route("**/rest/v1/rpc/race_history_summary", (route: Route) => json(route, payload));
+    await gotoRace(page);
+    const records = page.getByTestId("race-history-records");
+    for (const name of ["Quentin Roussel", "Owen Hale"]) {
+      const holder = records.getByText(name).last();
+      await expect(holder).toBeVisible();
+      expect(await holder.evaluate((el) => {
+        const box = (el.parentElement as HTMLElement);
+        return box.scrollWidth <= box.clientWidth && getComputedStyle(box).textOverflow !== "ellipsis";
+      })).toBe(true);
+    }
+    // Sæson 1-2 har ryttere uden nationalitet: 15 af 21 podiepladser er kendt.
+    await expect(records.getByText("Bygger på 15 af 21 podiepladser")).toBeVisible();
+  });
+
+  test("løb uden resultatrækker: Ingen resultater og ingen tom rekordboks", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await setup(page);
+    await page.route("**/rest/v1/rpc/race_history_summary", (route: Route) =>
+      json(route, { editions: [{ season: 6, raceId: "tom-s6" }], finals: [], riders: [], stageWinRecord: [] }));
+    await gotoRace(page);
+    await expect(page.getByTestId("race-history-matrix").getByText("Ingen resultater", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("race-history-records")).toHaveCount(0);
+    await expect(page.getByTestId("race-history-best").getByText("Ingen resultater endnu")).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId("race-history-winners").getByText("Ingen resultater", { exact: true })).toBeVisible();
+  });
+
   test("billeder: løbssiden desktop + mobil", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await setup(page);

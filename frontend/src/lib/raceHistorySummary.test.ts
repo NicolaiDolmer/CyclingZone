@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  normalizeSummary, editionRows, awardedJerseys, raceRecords, riderKey, riderIdFromKey,
+  normalizeSummary, editionRows, awardedJerseys, raceRecords, editionHasResults, riderKey, riderIdFromKey,
   type SummaryFinal, type RaceHistorySummary,
 } from "./raceHistorySummary.ts";
 
@@ -58,7 +58,25 @@ test("#6514 raceRecords: rekorder fra de endelige stillinger", () => {
   assert.equal(r.overallAndYouth?.count, 2);
   assert.deepEqual(r.overallAndYouth?.holders.map((h) => h.name).sort(), ["Ana", "Bo"]);
   // CO: 3 podier (Ana 2, Dan 1) + 2 trøjer; DK: 3 podier + 1; CO vinder på trøjer.
-  assert.deepEqual(r.strongestNation, { nat: "CO", podiums: 3, jerseys: 2 });
+  assert.deepEqual(r.strongestNation, { nat: "CO", podiums: 3, jerseys: 2, knownPodiums: 8, totalPodiums: 8 });
+});
+
+test("#6514 stærkeste nation fortæller, hvor mange podiepladser den bygger på", () => {
+  const s: RaceHistorySummary = {
+    ...SUMMARY,
+    editions: [{ season: 1, raceId: "r1" }, { season: 2, raceId: "r2" }],
+    finals: [
+      fin(1, "gc", 1, "Ana", null, null), fin(1, "gc", 2, "Bo", null, null),
+      fin(2, "gc", 1, "Cy", "FR"), fin(2, "gc", 2, "Dan", "FR"), fin(2, "gc", 3, "Eve", "DK"),
+    ],
+  };
+  // 5 podiepladser er besat, 3 har en nationalitet.
+  assert.deepEqual(raceRecords(s).strongestNation, { nat: "FR", podiums: 2, jerseys: 0, knownPodiums: 3, totalPodiums: 5 });
+});
+
+test("#6514 en kørt udgave uden slutplaceringer har ingen resultater", () => {
+  const rows = editionRows({ ...SUMMARY, editions: [...SUMMARY.editions, { season: 4, raceId: "r4" }] });
+  assert.deepEqual(rows.map((r) => [r.season, editionHasResults(r)]), [[4, false], [3, true], [2, true], [1, true]]);
 });
 
 test("#6514 raceRecords: ingen udgaver = ingen rekorder (aldrig et opdigtet tal)", () => {
