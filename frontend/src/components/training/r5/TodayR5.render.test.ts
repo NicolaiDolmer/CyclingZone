@@ -207,3 +207,19 @@ test("#9157 P2-c: med vaelgeren i raekken staar loebets navn stadig i raekken (c
   const [, , phone] = rowsOf(await render("en", { phone: true, forecast: raceOneDay }));
   assert.match(phone, /Ronde van Preview/);
 });
+
+test("#9195: Alle pas aabner hver rytter som standard, Enkel lukker dem", async () => {
+  const expanded = (html: string) => [...html.matchAll(/aria-expanded="(true|false)" aria-label="Sessions and details for/g)].map((m) => m[1]);
+  const scope = globalThis as { window?: unknown };
+  const before = scope.window;
+  for (const phone of [false, true]) {
+    assert.deepEqual(expanded(await render("en", { phone })), ["false", "false", "false"], "Enkel");
+    scope.window = { localStorage: { getItem: () => "1", setItem: () => {} } };
+    try {
+      assert.deepEqual(expanded(await render("en", { phone })), ["true", "true", "true"], "Alle pas");
+    } finally {
+      if (before === undefined) delete scope.window;
+      else scope.window = before;
+    }
+  }
+});
