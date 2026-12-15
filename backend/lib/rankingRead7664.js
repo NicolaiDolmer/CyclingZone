@@ -330,10 +330,12 @@ async function resolveGuarded6765(supabase, { now, captureExceptionFn }) {
   ]);
   /** @type {number|null} */
   let ageS = null;
+  /** @type {unknown} */
   let shadowError = null;
   try {
     ageS = shadowQueueAgeFrom(ready, metrics);
   } catch (error) {
+    // best-effort: fejlen gemmes og rapporteres nedenfor; skyggen er da ulaeselig.
     shadowError = error;
   }
   /** @type {ReserveState|null} */
