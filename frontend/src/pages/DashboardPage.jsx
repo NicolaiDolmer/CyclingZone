@@ -243,11 +243,12 @@ export default function DashboardPage() {
   const boardHoldsReveal = dashboard.boardPending && seasonStartWindowOpen && !seasonStartDismissed;
   // #8939: "Karriereoejeblikke" (MaidenWinMomentCard) staar over hovedgitteret uden
   // reserveret plads. Hentede kortet selv, startede hentningen foerst efter foerste
-  // visning, og et hold med oejeblikke fik hele gitteret skubbet ned bagefter. Her
-  // starter hentningen med siden (samme cache-noegle som kortet), og foerste visning
-  // venter paa svaret inden for samme budget som de andre kort.
-  const careerFirsts = useCareerFirstsData();
-  const initialDataReady = !loading && optionalModulesSettled && surveyInvite.settled && !boardHoldsReveal && (!onboardingCandidate || firstDay.settled) && (!team || (!todayStages.loading && selectionReady && careerFirsts !== null && (!myLatestResultVisible || myLatestResultSettled)));
+  // visning, saa et hold med oejeblikke altid fik hele gitteret skubbet ned bagefter.
+  // Her starter hentningen med siden (samme cache-noegle som kortet), saa svaret
+  // normalt er der ved foerste visning. Det er et valgfrit modul og holder bevidst
+  // IKKE siden tilbage (DASHBOARD_RULES #8019/#8022).
+  useCareerFirstsData();
+  const initialDataReady = !loading && optionalModulesSettled && surveyInvite.settled && !boardHoldsReveal && (!onboardingCandidate || firstDay.settled) && (!team || (!todayStages.loading && selectionReady && (!myLatestResultVisible || myLatestResultSettled)));
   useEffect(() => {
     if (initialDataReady) setInitialWaitExpired(true);
   }, [initialDataReady]);
