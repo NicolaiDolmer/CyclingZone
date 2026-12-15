@@ -883,7 +883,7 @@ Merget 15/9 (PR #5265): `cobbled_sectors` (cobblestone 2, durability 1, position
 
 **#5456 (ejer offentligt 23/9, retning A; ejer-beslutning 23/9: "de tre nye formers vægtsum sænkes fra 4 til vo2max-familiens 3"):** alle tre nye hårde sessioner gav markant flere flerpoint-stigninger end vo2max-familien, fordi deres vægtsum (4) lå over vo2max-familiens (3). Vægtsummen for `cobbled_sectors`, `echelon_drills` OG `attack_repeats` er sænket til at matche vo2max-familien: `cobbled_sectors` (cobblestone 1, durability 1, positioning 1), `echelon_drills` (flat 1, positioning 1, durability 1), `attack_repeats` (aggression 1, punch 1, acceleration 1). Testen der pinner dette er `training.test.js` (søg #5456).
 
-### 3.3 Day load i I dag-fanen R5 (#7947, bag kontakten `training_page_r5`)
+### 3.3 Day load i I dag-fanen R5 (#7947, permanent siden #9235)
 
 Kun en visning. Day load ændrer intet i motoren, i træthed, form eller udbytte; den siger med ét ord, hvor tung rytterens dag er, så spilleren kan læse holdet uden at regne.
 

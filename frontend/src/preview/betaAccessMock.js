@@ -121,7 +121,6 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "attack_story_8045", // #8045 (off; ?attackStory=on paa preview)
   "jersey_hunt_7855", // #7855 Hjaelp og patch-noten (binaert, off)
   "development_xp_model", // #6110 Hjaelp XP-tvillingerne (binaert, on; ?xp=0 slukker)
-  "training_page_r5", // #7947 I dag-fanen R5 (binaert, on; ?trainingR5=0 viser den gamle)
   "training_effort_levels", // #8570 Hjaelp Let/Mellem/Haard (binaert, on)
   "sentence_case_8725", // #8725 (off; ?sentenceCase=on paa preview)
   "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, on; ?trainingW1=0 slukker)
@@ -142,7 +141,7 @@ export const TRAINING_PROD_ON_KEYS = [
 ];
 
 // Spejler PLAYER_VISIBLE_BINARY_FLAG_KEYS i backenden: "beta" er off.
-const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_page_r5", "training_effort_levels", "training_w1_v2", "scout_per_staff_3854"];
+const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "training_w1_v2", "scout_per_staff_3854"];
 
 // #5319: træningskatalog v3 er ON på preview (som i prod siden 11/2026); ?catalogV3=off
 // viser vælgerne uden de nye sessioner. Huskes i localStorage
@@ -240,19 +239,6 @@ export function previewTrainNowBonusEnabled() {
   }
 }
 
-// #7947: I dag-fanen R5 er ON på preview (som i prod); ?trainingR5=0 viser den gamle side.
-export function previewTrainingR5Enabled() {
-  try {
-    const param = new URLSearchParams(window.location.search).get("trainingR5");
-    if (param === "1" || param === "on") localStorage.setItem("cz_mock_training_r5", "1");
-    if (param === "0" || param === "off") localStorage.setItem("cz_mock_training_r5", "0");
-    return localStorage.getItem("cz_mock_training_r5") !== "0";
-  } catch {
-    return false;
-  }
-}
-previewTrainingR5Enabled();
-
 // #8725: små labels i sentence case er OFF på preview (som i prod); ?sentenceCase=on viser dem, ?sentenceCase=off slukker.
 function previewSentenceCaseEnabled() {
   try {
@@ -318,7 +304,6 @@ function playerFlags() {
     if (key === "tactics_ready_7864" && stagePlanPreviewActive()) return [key, true];
     if (key === "training_catalog_v3") return [key, previewCatalogV3Enabled()];
     if (key === "training_train_now_bonus") return [key, previewTrainNowBonusEnabled()];
-    if (key === "training_page_r5") return [key, previewTrainingR5Enabled()];
     if (key === "sentence_case_8725") return [key, previewSentenceCaseEnabled()];
     if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
     if (key === "player_ideas_6923") return [key, previewPlayerIdeasEnabled()];

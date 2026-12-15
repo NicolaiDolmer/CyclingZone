@@ -44,13 +44,13 @@ test("live trænings- og akademikontakter er on i preview som standard", async (
   assert.deepEqual(off, [], `live i registret, men off på preview: ${off.join(", ")}`);
 });
 
-test("en URL-parameter kan stadig slukke den nye træningsside", async () => {
+test("preview kan stadig skifte W1 og XP", async () => {
   store.clear();
   fakeWindow.location.search = "?trainingR5=0&trainingW1=0&xp=0";
   const flags = await previewFlags();
   fakeWindow.location.search = "";
   store.clear();
-  assert.equal(flags.training_page_r5, false);
+  assert.equal(Object.hasOwn(flags, "training_page_r5"), false);
   assert.equal(flags.training_w1_v2, false);
   assert.equal(flags.development_xp_model, false);
 });

@@ -1,5 +1,5 @@
 // ProgramWeekV2 — Program-fanen efter ejerens W1-design 26/11 (#7947), bag kontakten
-// training_w1_v2 (sammen med training_page_r5). Ejerens fem punkter:
+// training_w1_v2. Ejerens fem punkter:
 //   1. ugeplanen (7 dage, man-soen) for den valgte gruppe eller rytter fylder fanen. Oeverst
 //      "Plan for" (grupper, ryttere og "Alle ryttere"), "Skift program" og Plantype. "Alle
 //      ryttere" er en tabel med en linje pr. rytter; et klik aabner rytterens uge;

@@ -1096,13 +1096,10 @@ features:
     title_en: New Training page (R5)
     title_da: Ny træningsside (R5)
     state: live
-    flag: training_page_r5
     ssot: docs/TRAINING_RULES.md
     epic: 7947
     verified: 2026-11-21
-    note: "On for alle 21/11 aften. Program R5 har de selvstændigt flaggede editorer til Rotation (#8548) og Ugeblokke (#8549). I dag viser rotationspassets session."
-    decision: goer-faerdigt
-    decide_by: 2026-12-04
+    note: "On for alle siden 21/11 og gjort permanent i #9235. Program R5 har de selvstændigt flaggede editorer til Rotation (#8548) og Ugeblokke (#8549). I dag viser rotationspassets session."
 
   - id: training-w1-v2-7947
     area: training
@@ -1113,7 +1110,7 @@ features:
     ssot: docs/TRAINING_RULES.md
     epic: 7947
     verified: 2026-12-03
-    note: "On for alle 3/12 kl. 15:17 efter ejer-go. Set live 3/12: ugestriben først, ingen konsolfejl, Sentry 0 uløste. Kræver training_page_r5."
+    note: "On for alle 3/12 kl. 15:17 efter ejer-go. Set live 3/12: ugestriben først, ingen konsolfejl, Sentry 0 uløste."
     decision: goer-faerdigt
     decide_by: 2026-12-10
 
