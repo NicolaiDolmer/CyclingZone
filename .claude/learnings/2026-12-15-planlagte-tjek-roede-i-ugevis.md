@@ -3,7 +3,7 @@
 **Symptom:** 32 af 211 planlagte kørsler var røde på 7 dage. CI-analysen 30/11 pegede på dem, men kun nogle blev rettet.
 
 **Årsager:**
-- Quality Inbox: `Join-Path $env:USERPROFILE` er null på Linux-runneren.
+- Quality Inbox: `Join-Path $env:USERPROFILE` er null på Linux-runneren. Bag den fejl lå endnu en: et fund gav exit 1, før issuet blev skrevet.
 - Plan-hul-tjek: workflowet installerede aldrig `@supabase/supabase-js`.
 - Stale branches: label-beskrivelsen var over GitHubs loft på 100 tegn (HTTP 422).
 - Security grants: fem bevidst åbnede funktioner manglede på allowlisten.
