@@ -757,6 +757,9 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    # #9384: jobbet tager normalt ca. 11 min. Uden graense hang det 4 t 20 min
+    # 15/12 og stoppede merge-koeen; 20 min stopper et haeng og melder det roedt.
+    timeout-minutes: 20
     permissions:
       contents: read
     env:
