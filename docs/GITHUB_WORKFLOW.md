@@ -141,6 +141,14 @@ Målt 10-17/11: flaskehalsen er GitHubs kø (gratis-kontoen: 20 samtidige jobs),
 - **Kladder pushes samlet**, ikke for hvert lille skridt (livstegn-push hvert 15. min er nok; tunge i18n-jobs springes over på kladder og kører ved "ready for review").
 - **Én merge-kø ad gangen** er håndhævet i `scripts/merge-queue.ps1`: køen tager markøren atomisk (`merge-queue-active-marker.mjs acquire`), exit 3 ved en levende markør fra en anden proces. Manuelle køer blokerer auto-toget.
 - **Auto-toget kører ét samlet tog** (`scripts/merge-autotrain.mjs`): op til 5 klare PR'er (`-MaxBatch`), højst én deploy-PR og den sidst, hvert hoved bundet med `-ExpectHead`. Køens CI-frist er 90 min (`-CiTimeoutMinutes`; 25 min gav falske timeouts, mens main-CI stod i GitHubs kø).
+
+### Dependabot via toget (#9373, ejer 14/12)
+
+`dependabot-auto-merge.yml` er fjernet: det holdt en runner i op til 30 min med `gh pr checks --watch` og fejlede ved lang kø. Auto-toget merger nu Dependabot-PR'er (forfatter `app/dependabot` / `dependabot[bot]`) efter rule 35 (c), ad samme merge-sti som alle andre (`merge-queue.ps1` med `-ExpectHead`):
+- Påkrævede checks og review-gate grønne på HEAD (Dependabot er undtaget fra Codex-kravet, men gaten skal stå grøn), ingen hold-label.
+- **Kun minor/patch:** hvert ikke-merge-commit er skrevet af `dependabot[bot]` og bærer Dependabots `updated-dependencies:`-metadata med `update-type` semver-minor/patch. Nævner titel eller body en major (`semver-major`, "from 1.x to 2.x" eller en tabelrække), er PR'en ejer-go.
+- **Deterministisk diff-tjek:** kun `package.json` (versionslinjer for samme afhængighed og samme range-præfiks, uden major-skift; 0.x-minor regnes som major), `package-lock.json` og `uses:`-versionslinjer i `.github/workflows/*.yml` (samme action, ingen major-skift i versionskommentar eller tag). Ingen nye, slettede eller omdøbte filer, ingen andre filer, og en diff GitHub ikke viser (for stor) afvises.
+- Alt andet (major, fremmed fil, manglende metadata) er ejer-go og merges kun med ejerens merge-markør. Logik og tests: `dependabotClassification` i `scripts/merge-autotrain.mjs` / `scripts/merge-autotrain.test.mjs`.
 - **gh API-budgettet (5000/t) deles af alle sessioner på kontoen**: ingen `gh`-polling-løkker; brug `--watch` i baggrunden eller vent på notifikationer. 17/11 kl. 08 var budgettet brugt op, og ingen session kunne merge.
 - Trin 2-4 (patch notes som fragmenter, færre jobs pr. push, Linux-snapshots) og trin 5 (GitHubs merge-kø via organisation) står i CI-planen; se issuet "CI-plan".
 
@@ -359,8 +367,8 @@ gh issue close 42 --reason completed
 | `@claude implementer X **og ship**` | Claude opretter PR + tilføjer `auto-merge` label → PR auto-merger så snart CI grøn |
 | `@claude implementer X` (uden ship-keyword) | Claude opretter PR; manuel merge påkrævet (safety-net for natlige autonome runs) |
 | Tilføj `auto-merge` label til en eksisterende PR | PR sættes i auto-merge-kø — virker fra mobil GitHub-app (2 tryk) |
-| Dependabot patch/minor PR | Auto-mærket med `auto-merge` af `dependabot-auto-merge.yml` → auto-merger |
-| Dependabot major PR | Får IKKE label → manuel review krævet |
+| Dependabot patch/minor PR | Merges af merge-toget (`scripts/merge-autotrain.mjs`, #9373), se "Dependabot via toget" ovenfor |
+| Dependabot major PR | Ejer-go: toget merger den aldrig uden ejerens merge-markør |
 
 **Ship-keywords der trigger auto-merge** (case-insensitive, parsed af Claude-action fra issue/comment-body):
 - ` ship` (med space foran, så det ikke matcher "shipper" osv.)
@@ -373,7 +381,6 @@ gh issue close 42 --reason completed
 
 - `.github/workflows/claude.yml` — Claude-action; parser ship-keyword og tilføjer label efter PR-creation
 - `.github/workflows/auto-merge.yml` — lytter på `pull_request: labeled` for `auto-merge`-label, stopper high-risk labels, venter på required checks + advisory AI-review, squash-merger og trigger deploy-verify
-- `.github/workflows/dependabot-auto-merge.yml` — auto-mærker lav-risiko dep-PRs som auto-merge
 - `.github/workflows/dependency-review.yml` — blokerer PRs der introducerer high+ dependency vulnerabilities
 - `.github/workflows/playwright-smoke.yml` — PR-check for frontendændringer; kører mocket Playwright smoke + desktop/mobile screenshot-baselines uden live secrets
 - `.github/workflows/deploy-verify.yml` — efter merge til main, venter på Vercel + Railway deploy og upserter én verified/failed/pending-comment pr. SHA. Pending er en afsluttet observation, aldrig release-verifikation; smoke og succesmelding kræver færdige deployments. Merge-koeen genkoerer samme run, venter paa en hoejere attempt og kræver gennemfoert smoke i den aktuelle SHA/attempt før næste merge (#6228). Siden #6859 er workflowet delt i jobs (release / release-checks / report); køen venter kun på release-jobbet. Cron-beviset kører siden #7582 i `cron-proof.yml`.
@@ -393,7 +400,7 @@ af en faktisk deployment-/probe-fejl.
 
 ### Auto-merge fra mobilen (PAT-setup, rettet #4404 5/9)
 
-**Hvorfor en PAT er nødvendig:** branch protection på `main` kræver `require_code_owner_reviews`. CODEOWNER er ejeren selv, og GitHub tillader aldrig at man godkender sin egen PR — så kravet kan strukturelt aldrig opfyldes ad normal vej, uanset hvor grøn CI er. Eneste vej til main er `--admin`, som kun virker med et token der har ejerens egen admin-rettigheder på repoet. `secrets.GITHUB_TOKEN` (den automatiske Actions-token) har ikke det — derfor bruges en **personal access token under ejerens egen konto**, gemt som repo-secret `AUTO_MERGE_PAT`, og KUN til selve merge-kaldet i `auto-merge.yml`/`dependabot-auto-merge.yml`. En merge via labelen tæller dermed som ejerens egen handling — ikke en tredje merge-identitet, og ikke noget venner-med-skriveadgang kan trigge (actor-guarden i `auto-merge.yml` tjekker stadig `github.event.sender.login == 'NicolaiDolmer'`).
+**Hvorfor en PAT er nødvendig:** branch protection på `main` kræver `require_code_owner_reviews`. CODEOWNER er ejeren selv, og GitHub tillader aldrig at man godkender sin egen PR — så kravet kan strukturelt aldrig opfyldes ad normal vej, uanset hvor grøn CI er. Eneste vej til main er `--admin`, som kun virker med et token der har ejerens egen admin-rettigheder på repoet. `secrets.GITHUB_TOKEN` (den automatiske Actions-token) har ikke det — derfor bruges en **personal access token under ejerens egen konto**, gemt som repo-secret `AUTO_MERGE_PAT`, og KUN til selve merge-kaldet i `auto-merge.yml`. En merge via labelen tæller dermed som ejerens egen handling — ikke en tredje merge-identitet, og ikke noget venner-med-skriveadgang kan trigge (actor-guarden i `auto-merge.yml` tjekker stadig `github.event.sender.login == 'NicolaiDolmer'`).
 
 **Sådan opretter du PAT'en (én gang, udløber hver 90. dag):**
 1. GitHub → klik dit profilbillede → **Settings**
@@ -403,8 +410,8 @@ af en faktisk deployment-/probe-fejl.
 5. Kopiér token-værdien (vises kun én gang)
 6. Repo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**
 7. Navn: `AUTO_MERGE_PAT`, værdi: den kopierede token → **Add secret**
-7b. Gentag under **Secrets and variables** → **Dependabot** → **New repository secret** med samme navn og værdi. Workflows udløst af Dependabot-PR'er kan KUN læse Dependabot-secrets, så uden denne fejler `dependabot-auto-merge` (#6066).
-8. Sæt en kalender-reminder til fornyelse hver 90. dag — udløbet PAT fejler synligt (guard-skridtet i begge workflows tjekker `AUTO_MERGE_PAT` er sat, men opdager ikke en udløbet værdi før selve merge-kaldet fejler)
+7b. (Udgået med #9373: Dependabot-secret'en `AUTO_MERGE_PAT` blev kun brugt af det fjernede `dependabot-auto-merge.yml`; Dependabot-PR'er merges nu af merge-toget på PC1 med ejerens egen `gh`-login, så Dependabot-kopien bruges ikke længere.)
+8. Sæt en kalender-reminder til fornyelse hver 90. dag — udløbet PAT fejler synligt (guard-skridtet i workflowet tjekker `AUTO_MERGE_PAT` er sat, men opdager ikke en udløbet værdi før selve merge-kaldet fejler)
 
 **Sådan bruges labelen fra telefonen:** åbn PR'en i GitHub-mobilappen → Labels → tilføj `auto-merge` (2 tryk). Workflowet gør resten — venter på required checks + frontend-smoke + advisory review, squash-merger, trigger deploy-verify.
 

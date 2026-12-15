@@ -8,7 +8,9 @@
 //   2. vaelger dem der er klar: paakraevede checks groenne, review-gate groen
 //      (samme regel som scripts/lib/league-check.ps1), MERGEABLE, og en
 //      staaende kategori fra scripts/merge-queue-classify.mjs (hard rule 35).
-//      EJER-GO koerer kun med ejerens eksplicitte merge-markoer (se nedenfor);
+//      EJER-GO koerer kun med ejerens eksplicitte merge-markoer (se nedenfor).
+//      Dependabot-PR'er faar togets egen dom (#9373): kun minor/patch efter Dependabots
+//      commit-metadata og et deterministisk diff-tjek er kategori (c); resten er ejer-go;
 //   3. kalder scripts/merge-queue.ps1 EEN gang med ET samlet tog (ejer 17/11, #8331):
 //      op til TRAIN_MAX_BATCH klare PR'er, hoejst TRAIN_MAX_DEPLOY deploy-PR'er sidst i toget (solo alene).
 //      Hver PR vurderes frisk lige foer koeen startes, og koeen faar det vurderede
@@ -52,7 +54,7 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, renameSyn
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CATEGORY, DEFAULT_REPO, classifyPr, fetchMigrationFacts, formatClassification } from './merge-queue-classify.mjs';
+import { CATEGORY, CATEGORY_LABEL, DEFAULT_REPO, classifyPr, fetchMigrationFacts, formatClassification } from './merge-queue-classify.mjs';
 import { gitCommonRoot, markerFilePath, readActiveMarker } from './merge-queue-active-marker.mjs';
 import { deploymentAttemptState, handedOffRunVerdict } from './ci/deploy-verification-state.mjs';
 import { classifyPrFiles, mustRunAlone, needsRailwayVerification, touchesVercel } from './merge-queue-files.mjs';
@@ -220,6 +222,175 @@ export function evaluatePr(pr, { requiredChecks, allChecks, classification, owne
   return { ...ready, reason: 'klar, men kraever ejer-go' };
 }
 
+// ── Dependabot minor/patch via toget (#9373, ejer 14/12, #9289 pkt. 1) ────
+//
+// Ventejobbet dependabot-auto-merge.yml er fjernet: det holdt en runner i op til 30 min
+// med `gh pr checks --watch`. Toget merger nu selv Dependabot-PR'er med KUN minor/patch,
+// efter rule 35 (c): paakraevede checks groenne, review-gate groen (Dependabot er undtaget
+// fra Codex-kravet, men gaten skal staa groen paa HEAD) og et deterministisk diff-tjek.
+// Samme merge-sti som alle andre: kategori (c) -> merge-queue.ps1 med -ExpectHead.
+// Dommen erstatter klassifikatorens for Dependabot-forfattere: gruppe-PR'er ("bump the
+// x group with N updates") har ingen version i titlen og ville ellers altid blive ejer-go.
+// Fail-closed: enhver tvivl (manglende metadata, for stor diff, fremmed fil) = ejer-go.
+
+export const DEPENDABOT_LOGINS = Object.freeze(['dependabot[bot]', 'app/dependabot', 'dependabot']);
+const DEPENDABOT_COMMIT_AUTHOR = 'dependabot[bot]';
+const ALLOWED_UPDATE_TYPES = Object.freeze(['version-update:semver-minor', 'version-update:semver-patch']);
+
+export function isDependabotAuthor(author) {
+  const login = String(typeof author === 'string' ? author : author?.login ?? '').toLowerCase();
+  return DEPENDABOT_LOGINS.includes(login);
+}
+
+const VERSION_RE = /^v?(\d+)\.(\d+)(?:\.(\d+))?(?:[-+][0-9A-Za-z.+-]*)?$/;
+
+function parseVersion(text) {
+  const m = VERSION_RE.exec(String(text ?? '').trim());
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)] : null;
+}
+
+/** 'major' | 'minor' | 'patch' | 'same' | null (ukendt). */
+export function versionBumpKind(from, to) {
+  const a = parseVersion(from);
+  const b = parseVersion(to);
+  if (!a || !b) return null;
+  if (a[0] !== b[0]) return 'major';
+  // 0.x: et minor-skift er brydende under caret-reglen, saa det regnes som major (fail-closed).
+  if (a[0] === 0 && a[1] !== b[1]) return 'major';
+  if (a[1] !== b[1]) return 'minor';
+  return a[2] !== b[2] ? 'patch' : 'same';
+}
+
+const TEXT_VERSION = '`?v?(\\d+(?:\\.\\d+){0,2}(?:-[0-9A-Za-z.-]*[0-9A-Za-z])?)`?';
+const FROM_TO_RE = new RegExp(`\\bfrom\\s+${TEXT_VERSION}\\s+to\\s+${TEXT_VERSION}`, 'gi');
+const TABLE_ROW_RE = /^\|[^|\n]*\|\s*`([^`\n]+)`\s*\|\s*`([^`\n]+)`\s*\|\s*$/gm;
+
+/** Naevner titel/body en major-opdatering? ("semver-major", "from 1.x to 2.x" eller tabelraekke). */
+export function textMentionsMajor(title, body) {
+  const text = `${title ?? ''}\n${body ?? ''}`;
+  if (/semver-major/i.test(text)) return true;
+  for (const m of text.matchAll(FROM_TO_RE)) if (versionBumpKind(m[1], m[2]) === 'major') return true;
+  for (const m of text.matchAll(TABLE_ROW_RE)) if (versionBumpKind(m[1], m[2]) === 'major') return true;
+  return false;
+}
+
+/**
+ * Dependabots egne metadata (commit-beskedens `updated-dependencies:`-blok, samme kilde som
+ * dependabot/fetch-metadata). Hvert ikke-merge-commit skal vaere skrevet af Dependabot og baere
+ * blokken; merge-commits (update-branch fra main) springes over, deres indhold daekkes af
+ * diff-tjekket. Kun semver-minor/patch godtages.
+ */
+export function dependabotCommitFacts(commits) {
+  const list = Array.isArray(commits) ? commits.flat() : [];
+  if (!list.length) return { ok: false, reason: 'ingen commits' };
+  const types = [];
+  for (const c of list) {
+    if (Array.isArray(c?.parents) && c.parents.length > 1) continue;
+    const sha = String(c?.sha ?? '?').slice(0, 7);
+    const login = String(c?.author?.login ?? '').toLowerCase();
+    if (login !== DEPENDABOT_COMMIT_AUTHOR) return { ok: false, reason: `commit ${sha} er ikke fra Dependabot (${login || 'ukendt forfatter'})` };
+    const message = String(c?.commit?.message ?? '');
+    const start = message.search(/^updated-dependencies:\s*$/m);
+    if (start < 0) return { ok: false, reason: `commit ${sha} mangler Dependabot-metadata` };
+    const block = message.slice(start).split(/^\.\.\.\s*$/m)[0];
+    const found = [...block.matchAll(/^\s*update-type:\s*(\S+)\s*$/gm)].map((m) => m[1].toLowerCase());
+    if (!found.length) return { ok: false, reason: `commit ${sha} mangler update-type` };
+    types.push(...found);
+  }
+  if (!types.length) return { ok: false, reason: 'ingen Dependabot-commits' };
+  const bad = types.find((t) => !ALLOWED_UPDATE_TYPES.includes(t));
+  if (bad) return { ok: false, reason: `metadata: ${bad}` };
+  const kinds = [...new Set(types.map((t) => t.replace('version-update:semver-', '')))].sort();
+  return { ok: true, kinds, reason: `metadata ${kinds.join('+')}` };
+}
+
+const PACKAGE_JSON_RE = /(^|\/)package\.json$/;
+const PACKAGE_LOCK_RE = /(^|\/)package-lock\.json$/;
+const WORKFLOW_FILE_RE = /^\.github\/workflows\/[^/]+\.ya?ml$/;
+const DEP_LINE_RE = /^\s*"([^"]+)":\s*"(\^|~|)([^"]*)",?\s*$/;
+const USES_LINE_RE = /^(\s*(?:-\s+)?uses:\s*)([^@\s]+)@(\S+)(?:\s+#\s*(\S+).*)?$/;
+
+function changedLines(patch) {
+  const removed = [];
+  const added = [];
+  for (const line of String(patch).split('\n')) {
+    if (line.startsWith('---') || line.startsWith('+++')) return null;
+    if (line.startsWith('-')) removed.push(line.slice(1).replace(/\r$/, ''));
+    else if (line.startsWith('+')) added.push(line.slice(1).replace(/\r$/, ''));
+  }
+  return removed.length && removed.length === added.length ? { removed, added } : null;
+}
+
+/** package.json: kun versionslinjer for de samme afhaengigheder, samme range-praefiks, minor/patch. */
+function packageJsonVerdict(patch) {
+  const lines = changedLines(patch);
+  if (!lines) return 'ikke kun parvise linjeaendringer';
+  for (let i = 0; i < lines.removed.length; i++) {
+    const before = DEP_LINE_RE.exec(lines.removed[i]);
+    const after = DEP_LINE_RE.exec(lines.added[i]);
+    if (!before || !after) return `ikke en versionslinje: ${(before ? lines.added[i] : lines.removed[i]).trim().slice(0, 60)}`;
+    if (before[1] !== after[1] || before[2] !== after[2]) return `afhaengighed eller range aendret: ${before[1]}`;
+    const kind = versionBumpKind(before[3], after[3]);
+    if (kind !== 'minor' && kind !== 'patch') return `${before[1]}: ${kind ?? 'ukendt'} (${before[3]} -> ${after[3]})`;
+  }
+  return null;
+}
+
+/** Workflow: kun `uses:`-linjer for samme action; versionen (kommentar eller tag) uden major-skift. */
+function workflowVerdict(patch) {
+  const lines = changedLines(patch);
+  if (!lines) return 'ikke kun parvise linjeaendringer';
+  for (let i = 0; i < lines.removed.length; i++) {
+    const before = USES_LINE_RE.exec(lines.removed[i]);
+    const after = USES_LINE_RE.exec(lines.added[i]);
+    if (!before || !after) return `ikke en uses-linje: ${(before ? lines.added[i] : lines.removed[i]).trim().slice(0, 60)}`;
+    if (before[1] !== after[1] || before[2] !== after[2]) return `action aendret: ${before[2]}`;
+    const version = (m) => (parseVersion(m[4]) ? m[4] : parseVersion(m[3]) ? m[3] : null);
+    const kind = versionBumpKind(version(before), version(after));
+    if (!['minor', 'patch', 'same'].includes(kind)) return `${before[2]}: ${kind ?? 'version ukendt'}`;
+  }
+  return null;
+}
+
+/**
+ * Deterministisk diff-tjek paa PR'ens REST-filliste (med `patch`): kun package.json-
+ * versionslinjer, package-lock.json og `uses:`-versionslinjer i .github/workflows. Ingen
+ * nye, slettede eller omdoebte filer, og ingen andre filer.
+ */
+export function dependabotDiffVerdict(restFiles) {
+  const files = Array.isArray(restFiles) ? restFiles.flat() : [];
+  if (!files.length) return { ok: false, reason: 'ingen filer' };
+  for (const f of files) {
+    const path = String(f?.filename ?? '');
+    if (f?.status !== 'modified' || (f?.previous_filename && f.previous_filename !== path)) {
+      return { ok: false, reason: `${path || '?'}: status ${f?.status ?? 'ukendt'}` };
+    }
+    if (PACKAGE_LOCK_RE.test(path)) continue;
+    const check = PACKAGE_JSON_RE.test(path) ? packageJsonVerdict : WORKFLOW_FILE_RE.test(path) ? workflowVerdict : null;
+    if (!check) return { ok: false, reason: `fremmed fil: ${path}` };
+    if (typeof f.patch !== 'string' || !f.patch) return { ok: false, reason: `${path}: diff mangler (for stor)` };
+    const problem = check(f.patch);
+    if (problem) return { ok: false, reason: `${path}: ${problem}` };
+  }
+  return { ok: true, reason: `diff-tjek ok (${files.length} filer)` };
+}
+
+/**
+ * Togets dom over en Dependabot-PR som klassifikation: kategori (c) kun naar titel/body ikke
+ * naevner major, metadata er minor/patch og diff-tjekket er rent. Ellers ejer-go med aarsag.
+ * null = ikke en Dependabot-PR (klassifikatoren bruges uaendret).
+ */
+export function dependabotClassification(pr, { restFiles, commits }) {
+  if (!isDependabotAuthor(pr?.author)) return null;
+  const done = (category, reason) => ({ category, label: CATEGORY_LABEL[category], reason, ownerGo: category === CATEGORY.OWNER });
+  if (textMentionsMajor(pr?.title, pr?.body)) return done(CATEGORY.OWNER, 'Dependabot major (titel/body)');
+  const meta = dependabotCommitFacts(commits);
+  if (!meta.ok) return done(CATEGORY.OWNER, `Dependabot: ${meta.reason}`);
+  const diff = dependabotDiffVerdict(restFiles);
+  if (!diff.ok) return done(CATEGORY.OWNER, `Dependabot: ${diff.reason}`);
+  return done(CATEGORY.C_SAFE, `Dependabot ${meta.kinds.join('+')}: ${meta.reason}, ${diff.reason}`);
+}
+
 /**
  * A deploy train keeps every prefix verifiable if a later PR is skipped.
  * Railway-only and Vercel-only PRs therefore form separate chains, each
@@ -350,32 +521,47 @@ export function evaluateOne(pr, { repo, ownerLogin, gh, log = () => {}, pause = 
   const { required: requiredChecks, all: allChecks } = readLatestPrChecks({
     repo, number: pr.number, headSha: pr.headRefOid, json: gh.json,
   });
+  // Klassifikationen kraever kun groenne paakraevede checks (review-gate er ikke paakraevet):
+  // en PR med roed/manglende review-gate skal ogsaa kendes som staaende kategori (#7654).
+  const facts = requiredChecksStatus(requiredChecks).green
+    ? classifyForTrain(pr, { repo, gh, log, affected })
+    : { classification: null, deploy: null, ownerGo: null };
+  return evaluatePr(pr, { requiredChecks, allChecks, ...facts, ownerLogin });
+}
+
+/**
+ * Fuld filliste, deploy-virkning og kategori for een PR. Dependabot-forfattere faar togets
+ * egen dom (dependabotClassification, #9373); alle andre klassificeres uaendret.
+ * Fejl eller ufuldstaendig filliste = classification null (ejer-go).
+ */
+export function classifyForTrain(pr, { repo, gh = DEFAULT_GH, log = () => {}, affected }) {
   let classification = null;
   let deploy = null;
   let ownerGo = null;
-  // Klassifikationen kraever kun groenne paakraevede checks (review-gate er ikke paakraevet):
-  // en PR med roed/manglende review-gate skal ogsaa kendes som staaende kategori (#7654).
-  if (requiredChecksStatus(requiredChecks).green) {
-    try {
-      const rest = gh.json(['api', '--paginate', '--slurp', `repos/${repo}/pulls/${pr.number}/files?per_page=100`]);
-      const files = completeFileList(rest, pr.changedFiles);
-      if (!files) {
-        log(`  #${pr.number}: fillisten er ufuldstaendig; behandles som ejer-go.`);
+  try {
+    const rest = gh.json(['api', '--paginate', '--slurp', `repos/${repo}/pulls/${pr.number}/files?per_page=100`]);
+    const files = completeFileList(rest, pr.changedFiles);
+    if (!files) {
+      log(`  #${pr.number}: fillisten er ufuldstaendig; behandles som ejer-go.`);
+    } else {
+      deploy = deployImpact(files, affected);
+      if (isDependabotAuthor(pr.author)) {
+        const commits = gh.json(['api', '--paginate', '--slurp', `repos/${repo}/pulls/${pr.number}/commits?per_page=100`]);
+        classification = dependabotClassification(pr, { restFiles: rest, commits });
       } else {
-        deploy = deployImpact(files, affected);
         const full = { ...pr, files };
         Object.assign(full, fetchMigrationFacts(full, repo, { runGh: gh.text }));
         classification = classifyPr(full);
-        if (classification.category === CATEGORY.OWNER) {
-          const prFiles = files.map((f) => ({ path: f?.filename ?? f?.path }));
-          ownerGo = checkPr({ pr: { ...pr, files: prFiles }, repo, classification, gh: (args) => gh.text(args) });
-        }
       }
-    } catch (err) {
-      log(`  #${pr.number}: klassifikation fejlede (${err?.message ?? err}); behandles som ejer-go.`);
+      if (classification.category === CATEGORY.OWNER) {
+        const prFiles = files.map((f) => ({ path: f?.filename ?? f?.path }));
+        ownerGo = checkPr({ pr: { ...pr, files: prFiles }, repo, classification, gh: (args) => gh.text(args) });
+      }
     }
+  } catch (err) {
+    log(`  #${pr.number}: klassifikation fejlede (${err?.message ?? err}); behandles som ejer-go.`);
   }
-  return evaluatePr(pr, { requiredChecks, allChecks, classification, ownerLogin, deploy, ownerGo });
+  return { classification, deploy, ownerGo };
 }
 
 const DEFAULT_GH = { json: ghJson, text: ghText };
