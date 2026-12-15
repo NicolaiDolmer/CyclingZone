@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.622",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Transition day at the season change",
+        "body": "From Season 7, the first Sunday is the transition day. Your selected training and rest plans carry over to the new season. Sunday training stays locked until the season change is complete and the new season is active."
+      },
+      "da": {
+        "title": "Overgangsdag ved sæsonskiftet",
+        "body": "Fra sæson 7 er den første søndag overgangsdag. Dine valgte trænings- og hvileplaner følger med ind i den nye sæson. Søndagens træning er låst, indtil sæsonskiftet er gennemført og den nye sæson er aktiv."
+      },
+      "refs": [
+        9302
+      ]
+    }
+  ]
+},
+{
   "version": "7.621",
   "date": "2026-12-15",
   "changes": [
