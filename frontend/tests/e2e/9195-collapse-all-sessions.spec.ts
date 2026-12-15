@@ -14,6 +14,7 @@ const SQUAD = [["Mathias", "Sorensen"], ["Tom", "Van Aerde"], ["Luca", "Colombo"
 
 async function openTraining(page: Page, width: number, height: number) {
   await stabilizePage(page);
+  await page.clock.setFixedTime(new Date("2026-11-23T12:00:00Z"));
   await installNetworkMocks(page);
   await page.route("**/rest/v1/riders**", (route) => route.request().method() === "OPTIONS"
     ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) })
@@ -29,17 +30,16 @@ async function openTraining(page: Page, width: number, height: number) {
       racingToday: {}, todayRun: null,
     }));
   await login(page);
-  await page.addInitScript(() => window.localStorage.setItem("cz_lang", "en"));
   await page.setViewportSize({ width, height });
   await page.goto("/training");
   await page.getByTestId("r5-row").first().waitFor();
 }
 
-const arrow = (page: Page, name: string) => page.getByRole("button", { name: `Sessions and details for ${name}`, exact: true });
+const arrow = (page: Page, name: string) => page.getByRole("button", { name: `Pas og detaljer for ${name}`, exact: true });
 const view = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 for (const [label, width, height] of [["desktop", 1440, 900], ["phone", 390, 844]] as const) {
-  test(`${label}: a rider collapses and reopens in All sessions, and Simple keeps its own state`, async ({ page }) => {
+  test(`${label}: a rider collapses and reopens in All sessions, and Simple keeps its own state`, async ({ page }, testInfo) => {
     await openTraining(page, width, height);
     const first = arrow(page, "Mathias Sorensen");
     const second = arrow(page, "Tom Van Aerde");
@@ -51,11 +51,11 @@ for (const [label, width, height] of [["desktop", 1440, 900], ["phone", 390, 844
     await expect(second).toHaveAttribute("aria-expanded", "true");
 
     // Alle pas: alle er aabne som standard.
-    await view(page, "All sessions").click();
+    await view(page, "Alle pas").click();
     for (const rider of [first, second, third]) await expect(rider).toHaveAttribute("aria-expanded", "true");
 
     await first.click();
-    await page.screenshot({ path: evidenceShotPath(`pr-screens/9195/${label}.png`) });
+    await page.screenshot({ path: evidenceShotPath(`pr-screens/9195/${label}-${testInfo.project.name}.png`) });
     await expect(first).toHaveAttribute("aria-expanded", "false");
     await expect(second).toHaveAttribute("aria-expanded", "true");
     await expect(third).toHaveAttribute("aria-expanded", "true");
@@ -64,11 +64,11 @@ for (const [label, width, height] of [["desktop", 1440, 900], ["phone", 390, 844
     await first.click();
 
     // Tilbage i Enkel er det kun den rytter, der blev aabnet dér; i Alle pas er alle aabne igen.
-    await view(page, "Simple").click();
+    await view(page, "Enkel").click();
     await expect(first).toHaveAttribute("aria-expanded", "false");
     await expect(second).toHaveAttribute("aria-expanded", "true");
     await expect(third).toHaveAttribute("aria-expanded", "false");
-    await view(page, "All sessions").click();
+    await view(page, "Alle pas").click();
     await expect(first).toHaveAttribute("aria-expanded", "true");
   });
 }
