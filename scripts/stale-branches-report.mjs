@@ -49,7 +49,8 @@ import {
 
 export const MARKER_LABEL = 'stale-branches-report';
 export const LABEL_COLOR = 'D93F0B';
-export const LABEL_DESC = 'Automatisk ugentlig liste over forældreløse branches 14+ dage uden åben PR (#5391) - bot-marker, rør ikke';
+// GitHub afviser label-beskrivelser over 100 tegn (HTTP 422).
+export const LABEL_DESC = 'Ugentlig liste over forældreløse branches uden åben PR (#5391). Bot-marker, rør ikke.';
 export const ISSUE_TITLE = '[bot] Forældreløse branches (ugentlig, automatisk)';
 
 export { DEFAULT_REPO, DEFAULT_MAIN_REF, DEFAULT_STALE_DAYS };
