@@ -136,7 +136,7 @@ export async function runOfflineSeasonGates({
   const target = raceDayTarget === undefined ? (SEASON_RACE_DAY_TARGET[seasonNumber] ?? null) : raceDayTarget;
   const from = new Date(Date.parse(`${firstDay}T00:00:00Z`) - 86_400_000);
   const plan = await materializeTierCalendars({
-    supabase, seasonId: seasonId ?? seasonUuid(seasonNumber), seasonNumber, seasonStartDate: firstDay, from, dryRun: true,
+    supabase, seasonId: seasonId ?? seasonUuid(seasonNumber), seasonNumber, seasonStartDate: window.seasonStartDate ?? firstDay, from, dryRun: true,
     baseSeed, realDays, quotas, useUniformTierTilt: uniformTilt, raceDayTarget: target,
     seasonTransitionAt: null, seasonLastRaceDay: window.lastRaceDay, squad: "senior",
   });
@@ -151,7 +151,7 @@ export async function runOfflineSeasonGates({
   });
   const groups = scorecardGateGroups(rapport);
   blocking.push(...groups.blocking);
-  const applyBlocking = [...(groups.applyBlocking ?? [])];
+  const applyBlocking = [...(groups.applyBlocking ?? []), ...(plan.trainingCalendarFit?.breaches ?? [])];
   const s5 = plan.s5Benchmark ?? { applies: false, blocking: [], lines: [] };
   if (s5.applies) applyBlocking.push(...s5.blocking);
   const axisByTier = Object.fromEntries((plan.planTiers ?? []).map((t) => [t.tier, t.raceDayAxisLength ?? t.timelineLength ?? 0]));

@@ -98,13 +98,16 @@ export function injuryDaysIntoSeason({ injuredUntil, seasonStartDate } = {}) {
  * Læs mode + parametre fra app_config. Returnerer ALTID et komplet objekt.
  * Fail-safe: enhver fejl → default (mode "off").
  */
-export async function readSeasonInjuryResetConfig(supabase) {
+export async function readSeasonInjuryResetConfig(supabase, { strict = false } = {}) {
   const d = SEASON_INJURY_RESET_DEFAULTS;
   if (!supabase?.from) return { ...d };
   try {
     const keys = [SEASON_INJURY_RESET_MODE_KEY, ...Object.values(SEASON_INJURY_RESET_PARAM_KEYS)];
     const { data, error } = await supabase.from("app_config").select("key, value").in("key", keys);
-    if (error || !Array.isArray(data)) return { ...d };
+    if (error || !Array.isArray(data)) {
+      if (strict) throw new Error(error?.message ?? "Invalid season injury reset config");
+      return { ...d };
+    }
     const byKey = Object.fromEntries(data.map((row) => [row.key, row.value]));
     const modeRaw = byKey[SEASON_INJURY_RESET_MODE_KEY];
     return {
@@ -113,7 +116,8 @@ export async function readSeasonInjuryResetConfig(supabase) {
       capDays: positiveInt(byKey[SEASON_INJURY_RESET_PARAM_KEYS.capDays], d.capDays),
       lightMaxDays: positiveInt(byKey[SEASON_INJURY_RESET_PARAM_KEYS.lightMaxDays], d.lightMaxDays),
     };
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     // best-effort: config-læsning må aldrig vælte sæsonskiftet. Fail-safe er "off",
     // samme tilstand som "ingen konfiguration sat endnu".
     return { ...d };

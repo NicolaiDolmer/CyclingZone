@@ -479,28 +479,36 @@
     }
   },
   "onboardingProgress": {
-    "header": "Aan de slag · {completed}/{total} stappen voltooid",
+    "title": "Je eerste dag",
+    "count": "{completed}/{total} klaar",
+    "countShort": "{completed}/{total}",
+    "doneSr": "(klaar)",
     "steps": {
-      "first_bid_placed": "Doe je eerste bod",
-      "first_training_run": "Draai je eerste trainingsdag",
-      "first_squad_selected": "Kies je selectie voor een koers",
-      "board_plan_set": "Onderhandel over een bestuursplan",
+      "youth_signed": "Contracteer 6 jeugdrenners",
+      "training_plan_chosen": "Kies een trainingsplan",
+      "first_squad_selected": "Kies renners voor je volgende koers",
+      "board_plan_set": "Bestuursplan"
+    },
+    "hints": {
+      "youth_signed": "Start je juniorenteam. Een team heeft 6 renners nodig om te starten in juniorenkoersen.",
+      "training_plan_chosen": "Eén plan voor de hele selectie. Je kunt het later per renner aanpassen.",
+      "first_squad_selected": "Seniorenkoersen staan onder Planning. Juniorenkoersen staan onder Jeugdkoersen.",
       "board_plan_set_auto": "Je bestuur heeft een plan opgesteld. Neem een kijkje."
     },
     "ctas": {
-      "first_bid_placed": "Bekijk veilingen",
-      "first_training_run": "Naar training",
-      "first_squad_selected": "Naar koersen",
+      "youth_signed": "{count, plural, one {# renner} other {# renners}} kiezen",
+      "training_plan_chosen": "Aanbevolen plan gebruiken",
+      "training_plan_chosen_link": "Kies een plan",
+      "first_squad_selected": "Planning openen",
       "board_plan_set": "Ontmoet het bestuur"
     },
-    "oneClick": {
-      "primaryCta": "De training van deze week draaien",
-      "secondaryCta": "Zelf kiezen",
-      "resultLine": "Week gedraaid: {count, plural, one {# renner getraind} other {# renners getraind}}.",
-      "resultLink": "Bekijk training",
-      "alreadyRun": "Vandaag getraind.",
-      "error": "De training van deze week kon niet worden gedraaid. Probeer het opnieuw."
+    "ctasDone": {
+      "youth_signed": "Bekijk academie",
+      "training_plan_chosen": "Bekijk training",
+      "first_squad_selected": "Planning openen",
+      "board_plan_set": "Bekijk plan"
     },
+    "planError": "Het plan kon niet worden ingesteld. Probeer het opnieuw.",
     "tour": "Laat me zien hoe",
     "dismissAria": "Verbergen"
   },

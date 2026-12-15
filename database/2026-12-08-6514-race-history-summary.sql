@@ -15,7 +15,10 @@
 -- Review 9/12:
 --   * p_name matches som lighed (uden store/små bogstaver), aldrig som
 --     mønster: '%' og '_' er bogstaver, så '%' læser ikke alle løb
---   * rækker uden både rider_id og rider_name springes over (ingen NULL-nøgle)
+--   * rækker uden navn (hverken en eksisterende rytter eller rider_name)
+--     springes over: ingen NULL-nøgle og intet tomt navn
+--   * sortering har en sidste nøgle (race_id/rytternøgle), så samme kald
+--     giver samme rækkefølge, også ved lighed på plads 25
 --   * tal grupperes pr. udgave (race_id), ikke pr. sæson: to udgaver i samme
 --     sæson i hver sin division (p_pool NULL) tæller som to
 -- SECURITY INVOKER: læseren ser kun, hvad RLS allerede tillader.
@@ -50,7 +53,7 @@ AS $$
     WHERE ((rr.result_type = 'gc' AND rr.rank <= 3)
        OR (rr.result_type IN ('points', 'mountain') AND rr.rank = 1)
        OR (rr.result_type = 'young' AND rr.rank = 1 AND ed.has_youth))
-      AND (rr.rider_id IS NOT NULL OR rr.rider_name IS NOT NULL)
+      AND (ri.id IS NOT NULL OR rr.rider_name IS NOT NULL)
   ), st AS (
     SELECT ed.season, rr.race_id, rr.rider_id, rr.rank,
            coalesce(ri.firstname || ' ' || ri.lastname, rr.rider_name) AS name,
@@ -59,7 +62,7 @@ AS $$
     JOIN ed ON ed.id = rr.race_id AND ed.race_type = 'stage_race'
     LEFT JOIN public.riders AS ri ON ri.id = rr.rider_id
     WHERE rr.result_type = 'stage' AND rr.rank <= 3
-      AND (rr.rider_id IS NOT NULL OR rr.rider_name IS NOT NULL)
+      AND (ri.id IS NOT NULL OR rr.rider_name IS NOT NULL)
   ), per AS (
     -- Pr. udgave (race_id): to udgaver i samme sæson tæller hver for sig.
     SELECT coalesce(rider_id::text, 'n:' || name) AS k, race_id, max(season) AS season, max(name) AS name, max(nat) AS nat,
@@ -97,7 +100,7 @@ AS $$
     LEFT JOIN public.riders AS ri ON ri.id = rr.rider_id
     WHERE rr.points_earned > 0
       AND (ed.has_youth OR rr.result_type NOT IN ('young', 'young_day'))
-      AND (rr.rider_id IS NOT NULL OR rr.rider_name IS NOT NULL)
+      AND (ri.id IS NOT NULL OR rr.rider_name IS NOT NULL)
     GROUP BY 1
   ), riders AS (
     SELECT coalesce(pa.k, pt.k) AS k,
@@ -120,7 +123,7 @@ AS $$
     FROM riders AS r
   )
   SELECT jsonb_build_object(
-    'editions', coalesce((SELECT jsonb_agg(jsonb_build_object('season', e.season, 'raceId', e.id) ORDER BY e.season DESC) FROM ed AS e), '[]'::jsonb),
+    'editions', coalesce((SELECT jsonb_agg(jsonb_build_object('season', e.season, 'raceId', e.id) ORDER BY e.season DESC, e.id) FROM ed AS e), '[]'::jsonb),
     -- Kompakt (review 9/12: <=50 KB også uden division, 36 udgaver): sæson
     -- følger af raceId via editions, og hold vises kun for vinderen. Tomme
     -- felter udelades; klienten (normalizeSummary) sætter dem til null.
@@ -129,12 +132,12 @@ AS $$
         'riderId', f.rider_id, 'name', f.name, 'nat', f.nat,
         'teamId', CASE WHEN f.result_type = 'gc' AND f.rank = 1 THEN f.team_id END,
         'team', CASE WHEN f.result_type = 'gc' AND f.rank = 1 THEN f.team_name END))
-        ORDER BY f.season DESC, f.result_type, f.rank) FROM fin AS f), '[]'::jsonb),
+        ORDER BY f.season DESC, f.race_id, f.result_type, f.rank) FROM fin AS f), '[]'::jsonb),
     -- Mest succesfulde: top 25 efter sejre, etapesejre, podier, etape-top-3, point.
-    'riders', coalesce((SELECT jsonb_agg(x.j ORDER BY x.wins DESC, x.stage_wins DESC, x.podiums DESC, x.stage_top3 DESC, x.points DESC)
-      FROM (SELECT * FROM rider_json ORDER BY wins DESC, stage_wins DESC, podiums DESC, stage_top3 DESC, points DESC LIMIT 25) AS x), '[]'::jsonb),
+    'riders', coalesce((SELECT jsonb_agg(x.j ORDER BY x.wins DESC, x.stage_wins DESC, x.podiums DESC, x.stage_top3 DESC, x.points DESC, x.k)
+      FROM (SELECT * FROM rider_json ORDER BY wins DESC, stage_wins DESC, podiums DESC, stage_top3 DESC, points DESC, k LIMIT 25) AS x), '[]'::jsonb),
     -- Rekord for flest etapesejre, uafhængigt af top 25 (alle med flest).
-    'stageWinRecord', coalesce((SELECT jsonb_agg(x.j ORDER BY x.name)
+    'stageWinRecord', coalesce((SELECT jsonb_agg(x.j ORDER BY x.name, x.k)
       FROM rider_json AS x
       WHERE x.stage_wins > 0 AND x.stage_wins = (SELECT max(stage_wins) FROM riders)), '[]'::jsonb)
   );

@@ -45,3 +45,25 @@ export function computeTooltipPlacement({
 
   return { placeBelow, tooltipTop, tooltipLeft, arrowOffset };
 }
+
+// #9338 (ejer 9/12): på telefon kunne målet ende bag den faste bund-nav. Touren
+// rullede kun én gang (smooth scrollIntoView ved trinstart), ofte før listen var
+// renderet færdig, og "center" kender ikke bund-nav'en. Denne funktion siger,
+// hvor meget vinduet skal rulle, for at målet står helt i det synlige bånd
+// [topReserve, viewportH - bottomReserve]. 0 = allerede helt synligt.
+// Ellers centreres målet i båndet; er målet højere end båndet, flugter toppen.
+export function computeRevealScroll({
+  rect,
+  viewportH,
+  bottomReserve = 0,
+  topReserve = 0,
+  margin = 12,
+}) {
+  const bandTop = topReserve + margin;
+  const bandBottom = viewportH - bottomReserve - margin;
+  if (rect.top >= bandTop && rect.bottom <= bandBottom) return 0;
+  const bandHeight = bandBottom - bandTop;
+  if (rect.height >= bandHeight) return Math.round(rect.top - bandTop);
+  const targetCenter = rect.top + rect.height / 2;
+  return Math.round(targetCenter - (bandTop + bandHeight / 2));
+}

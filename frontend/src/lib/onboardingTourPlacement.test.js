@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeTooltipPlacement } from "./onboardingTourPlacement.js";
+import { computeRevealScroll, computeTooltipPlacement } from "./onboardingTourPlacement.js";
 
 // #3008: OnboardingTour.jsx brugte et fast heightEstimate = 160 til at
 // beslutte over/under-placering og til top-beregningen. På 360px bredde er
@@ -82,4 +82,33 @@ test("computeTooltipPlacement centrerer tooltip vandret over target, klemt til v
   });
 
   assert.equal(result.tooltipLeft, 12);
+});
+
+// #9338: målet må aldrig ende bag telefonens bund-nav (56px) ved 390x844.
+const box = (top, height) => ({ top, bottom: top + height, height, left: 0, width: 300 });
+
+test("computeRevealScroll: mål bag bund-nav'en ruller op, så det står helt i det synlige bånd", () => {
+  const rect = box(780, 60); // bund 840 > 844 - 56 - 12
+  const delta = computeRevealScroll({ rect, viewportH: 844, bottomReserve: 56, topReserve: 64 });
+  assert.ok(delta > 0);
+  const moved = box(rect.top - delta, rect.height);
+  assert.ok(moved.bottom <= 844 - 56 - 12, `bund ${moved.bottom} ligger bag nav'en`);
+  assert.ok(moved.top >= 64 + 12);
+});
+
+test("computeRevealScroll: helt synligt mål ruller ikke (ingen kamp med brugerens egen scroll)", () => {
+  assert.equal(computeRevealScroll({ rect: box(300, 60), viewportH: 844, bottomReserve: 56, topReserve: 64 }), 0);
+});
+
+test("computeRevealScroll: mål over toppen ruller ned", () => {
+  assert.ok(computeRevealScroll({ rect: box(-200, 60), viewportH: 844, bottomReserve: 56, topReserve: 64 }) < 0);
+});
+
+test("computeRevealScroll: mål højere end båndet flugter med toppen", () => {
+  assert.equal(computeRevealScroll({ rect: box(500, 2000), viewportH: 844, bottomReserve: 56, topReserve: 64 }), 500 - 76);
+});
+
+test("computeRevealScroll: desktop uden bund-reserve", () => {
+  assert.equal(computeRevealScroll({ rect: box(500, 60), viewportH: 900 }), 0);
+  assert.ok(computeRevealScroll({ rect: box(880, 60), viewportH: 900 }) > 0);
 });

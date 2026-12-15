@@ -3,24 +3,7 @@ import {
   installNetworkMocks, stabilizePage, login, json, corsHeaders, TEST_TEAM, RIDERS,
 } from "./fixtures.js";
 
-// #4851 — traeningsscoren 1-99. UI-daekning, der manglede helt.
-//
-// Scoren gik live for beta-gruppen uden en eneste UI-test (#5449 pegede paa
-// netop det hul: "der findes ingen 4851-*.spec.js"). Denne spec laaser de fire
-// paastande fladen goer, paa alle tre Playwright-projekter:
-//
-//   1. Kolonnen paa Daglig traening: tal, "Loeb" uden tal, streg, og sortering.
-//   2. Rytterprofilens kort (RiderTrainingScoreCard), inkl. den TOMME tilstand.
-//   3. Flaget off ⇒ kolonnen findes IKKE. Serveren UDELADER `trainingScore`-
-//      feltet naar `training_score_visible` er off, og det er den kontrakt der
-//      testes — ikke et tomt objekt.
-//   4. Mobilvisningen (flag `training_mobile_table`): tallet i tabellen og
-//      tal + kurve i det udfoldede rytterkort. Kortet folder ud LIGE UNDER
-//      rytterens egen raekke (ejer 21/9, #3643) og er lukket ved indlaesning,
-//      saa maalingerne her aabner det selv.
-//
-// Sproget er DANSK: stabilizePage laaser cz_lang til "da", saa labels her er
-// de danske ("Løb", "Score").
+// #4851: R5 rider details and the rider profile show the score and its history.
 
 const SCORED = {
   ...RIDERS[0],
@@ -189,107 +172,18 @@ test.beforeEach(async ({ page }) => {
   await installNetworkMocks(page);
 });
 
-// ── 1. Kolonnen paa Daglig traening ─────────────────────────────────────────
-
-test("#4851 Score-kolonnen viser tal, 'Løb' og streg — een raekke pr. tilstand", async ({ page }, testInfo) => {
-  test.skip(
-    testInfo.project.name !== "desktop-chromium",
-    "Telefonen har sin egen visning (training_mobile_table) — daekket af mobil-testen nedenfor.",
-  );
+// Score is available in the R5 rider detail and on the profile.
+test("#4851 desktop R5: score and curve are in the rider detail", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await mockTraining(page, { withScore: true });
   await login(page);
   await page.goto("/training");
 
-  const header = page.getByRole("columnheader", { name: /^Score/ }).first();
-  await expect(header).toBeVisible();
-
-  const scoredRow = page.locator("tbody tr", { hasText: "Jonas Holm" }).first();
-  const racingRow = page.locator("tbody tr", { hasText: "Petter Iversen" }).first();
-  const restingRow = page.locator("tbody tr", { hasText: "Aksel Krogh" }).first();
-
-  // Tallet staar i rytterens EGEN raekke — et bart tal-match ville ogsaa ramme
-  // form/traethed, saa cellen adresseres via score-kolonnens celle-indhold.
-  await expect(scoredRow.getByText("72", { exact: true })).toBeVisible();
-  // Loebsdag uden tal: ordet, aldrig et tal.
-  await expect(racingRow.getByText(/^Løb$/)).toBeVisible();
-  await expect(racingRow.getByText("72", { exact: true })).toHaveCount(0);
-  // Ingen maaling: en streg. En streg er sand; et 0 ville vaere en paastand.
-  await expect(restingRow.getByText("—", { exact: true }).first()).toBeVisible();
-});
-
-test("#4851 Score-kolonnen er sorterbar som de oevrige", async ({ page }, testInfo) => {
-  test.skip(
-    testInfo.project.name !== "desktop-chromium",
-    "Kolonne-headers er telefonens visning uvedkommende; sorteringen ligger i RosterMobileSortControl.",
-  );
-  await mockTraining(page, { withScore: true });
-  await login(page);
-  await page.goto("/training");
-
-  // Samme SortableTh-kontrakt som alder/form/traethed: aria-sort kommer
-  // ved klik (før: intet). Et bart <th> var netop fejlen #3706 rettede.
-  const header = page.getByRole("columnheader", { name: /^Score/ }).first();
-  // #9065: kun den aktive kolonne har aria-sort (sortable-table-mønstret).
-  await expect(header).not.toHaveAttribute("aria-sort");
-  await header.getByRole("button").first().click();
-  await expect(header).toHaveAttribute("aria-sort", "descending");
-
-  // Desc: rytteren MED et tal staar oeverst. Ryttere uden et tal (loeb, hvile)
-  // er null og lander sidst uanset retning — de maa ikke forurene toppen.
-  await expect(page.locator("tbody tr").first()).toContainText("Jonas Holm");
-});
-
-test("#4851 kolonne-overskriften forklarer sig selv og linker til Hjaelp", async ({ page }, testInfo) => {
-  test.skip(
-    testInfo.project.name !== "desktop-chromium",
-    "Overskriften findes kun i desktop-rosteret.",
-  );
-  await mockTraining(page, { withScore: true });
-  // #5274: Hjaelp-siden (destinationen for linket herunder) gater
-  // dailytraining.trainingScore-blokken bag training_score_visible
-  // (SECTION_DEFS' `flag`-egenskab, helpFlagGates.js). installNetworkMocks'
-  // generiske /api/**-fallback svarer {} paa GET /api/feature-flags, saa
-  // uden denne override er flaget slukket og blokken korrekt skjult —
-  // testen her klikker sig netop til den blok, saa den skal se flaget TAENDT,
-  // som en viewer i beta-gruppen ville. Registreret EFTER installNetworkMocks'
-  // route, saa den vinder (senest registrerede route vinder i Playwright).
-  await page.route("**/api/feature-flags**", (route) => {
-    const request = route.request();
-    if (request.method() === "OPTIONS") {
-      return route.fulfill({ status: 204, headers: corsHeaders(request) });
-    }
-    return json(route, { flags: { training_score_visible: true } });
-  });
-  await login(page);
-  await page.goto("/training");
-
-  // Kort tekst paa fladen (title-tooltip), prosa i Hjaelp (#4025). Uden begge
-  // dele er "Score" et ord uden indhold — det var fundet 20/9.
-  const header = page.getByRole("columnheader", { name: /^Score/ }).first();
-  await expect(header).toHaveAttribute("title", /1-99/);
-
-  const help = header.getByRole("link");
-  await expect(help).toHaveAttribute("href", "/help?section=dailytraining");
-  await help.click();
-  await page.waitForURL(/\/help\?section=dailytraining/);
-  // Hjaelpe-afsnittet findes og baerer den prosa fladen henviser til.
-  await expect(page.getByText(/Træningsscoren/i).first()).toBeVisible();
-});
-
-// ── 2. Flaget off ───────────────────────────────────────────────────────────
-
-test("#4851 flag off: Score-kolonnen findes ikke", async ({ page }, testInfo) => {
-  test.skip(
-    testInfo.project.name !== "desktop-chromium",
-    "Samme kontrakt paa telefonen; maalt een gang paa den flade der har kolonnen.",
-  );
-  await mockTraining(page, { withScore: false });
-  await login(page);
-  await page.goto("/training");
-
-  // Rosteret skal vaere hydreret, foer fravaeret af kolonnen betyder noget.
-  await expect(page.locator("tbody tr", { hasText: "Jonas Holm" }).first()).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: /^Score/ })).toHaveCount(0);
+  const row = page.getByTestId("r5-row").filter({ hasText: "Jonas Holm" });
+  await row.getByRole("button", { name: "Pas og detaljer for Jonas Holm", exact: true }).click();
+  const score = page.locator("[id^=r5-card-]").getByTestId("training-mobile-score");
+  await expect(score.getByText("72", { exact: true })).toBeVisible();
+  await expect(score.getByRole("img", { name: /Træningsscore, seneste 7 dage/i })).toBeVisible();
 });
 
 // ── 3. Rytterprofilens kort ─────────────────────────────────────────────────
@@ -336,13 +230,13 @@ test("#4851 mobil: tal + kurve i rytterens kort", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/training");
 
-  const holm = page.getByTestId("training-onetap-row").filter({ hasText: /Holm/ });
+  const holm = page.getByTestId("r5-row").filter({ hasText: /Holm/ });
   await holm.first().waitFor();
 
   // Ingen rytter er foldet ud ved indlæsning, så trykket er også det der
   // åbner kortet (ejer 21/9, #3643).
   await expect(page.locator('[data-testid="training-mobile-score"]')).toHaveCount(0);
-  await holm.first().getByRole("button").first().click();
+  await holm.first().getByTestId("r5-row-toggle").click();
   const scoreBlock = page.locator('[data-testid="training-mobile-score"]');
   await expect(scoreBlock).toBeVisible();
   await expect(scoreBlock.getByText("72", { exact: true })).toBeVisible();
@@ -355,11 +249,11 @@ test("#4851 mobil, flag off: ingen score-blok i kortet", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/training");
 
-  const holm = page.getByTestId("training-onetap-row").filter({ hasText: /Holm/ });
+  const holm = page.getByTestId("r5-row").filter({ hasText: /Holm/ });
   await holm.first().waitFor();
   // Kortet er lukket ved indlaesning, saa rytteren foldes ud FOERST, saa
   // maalingen siger noget om flaget og ikke om udgangstilstanden.
-  await holm.first().getByRole("button").first().click();
-  await expect(page.getByTestId("training-onetap-detail")).toHaveCount(1);
+  await holm.first().getByTestId("r5-row-toggle").click();
+  await expect(page.locator("[id^=r5-card-]")).toHaveCount(1);
   await expect(page.locator('[data-testid="training-mobile-score"]')).toHaveCount(0);
 });

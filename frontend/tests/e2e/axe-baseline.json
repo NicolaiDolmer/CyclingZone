@@ -3,38 +3,26 @@
   "engineVersion": "4.14.0",
   "cases": {
     "desktop-chromium/calendar": {
-      "[\"color-contrast\",[\".hover\\\\:text-cz-sidebar-2\"]]": 1,
       "[\"label-content-name-mismatch\",[\"a[href=\\\"/races/cal-2?stage=1\\\"]\"]]": 1,
       "[\"label-content-name-mismatch\",[\"a[href=\\\"/races/cal-5?stage=1\\\"]\"]]": 1
     },
-    "desktop-chromium/dashboard": {
-      "[\"color-contrast\",[\".hover\\\\:text-cz-sidebar-2\"]]": 1
-    },
+    "desktop-chromium/dashboard": {},
     "desktop-chromium/market": {
-      "[\"color-contrast\",[\".hover\\\\:text-cz-sidebar-2\"]]": 1,
       "[\"heading-order\",[\"h3\"]]": 1,
       "[\"landmark-unique\",[\".md\\\\:flex\"]]": 1
     },
     "desktop-chromium/race": {
-      "[\"color-contrast\",[\".hover\\\\:text-cz-sidebar-2\"]]": 1,
       "[\"label-content-name-mismatch\",[\".border-cz-1\"]]": 1,
       "[\"label-content-name-mismatch\",[\"button[data-stage=\\\"2\\\"]\"]]": 1,
       "[\"label-content-name-mismatch\",[\"button[data-stage=\\\"3\\\"]\"]]": 1
     },
-    "desktop-chromium/rider": {
-      "[\"color-contrast\",[\".hover\\\\:text-cz-sidebar-2\"]]": 1
-    },
-    "desktop-chromium/riders": {
-      "[\"color-contrast\",[\".hover\\\\:text-cz-sidebar-2\"]]": 1
-    },
+    "desktop-chromium/rider": {},
+    "desktop-chromium/riders": {},
     "desktop-chromium/tactics": {
-      "[\"color-contrast\",[\".hover\\\\:text-cz-sidebar-2\"]]": 1,
       "[\"label-content-name-mismatch\",[\"td:nth-child(5) > .flex-wrap.gap-2.flex > .border-cz-accent\\\\/40.hover\\\\:bg-cz-accent\\\\/5.bg-transparent\"]]": 1,
       "[\"link-in-text-block\",[\"a[href=\\\"/help?section=raceSelection\\\"]\"]]": 1
     },
-    "desktop-chromium/training": {
-      "[\"color-contrast\",[\".hover\\\\:text-cz-sidebar-2\"]]": 1
-    },
+    "desktop-chromium/training": {},
     "mobile-chromium/calendar": {
       "[\"label-content-name-mismatch\",[\"a[href=\\\"/races/cal-2?stage=1\\\"]\"]]": 1,
       "[\"label-content-name-mismatch\",[\"a[href=\\\"/races/cal-5?stage=1\\\"]\"]]": 1

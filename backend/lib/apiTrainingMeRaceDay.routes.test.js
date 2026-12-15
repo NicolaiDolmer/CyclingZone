@@ -210,10 +210,10 @@ test("#4375 flag on: racingToday leveres uændret (badgen kommer tilbage når ud
 
 // ── Frontendens side af kontrakten ──────────────────────────────────────────
 // Feltet forsvinder helt fra responsen. Klienten må derfor ikke antage at det
-// findes: useTraining normaliserer med `?? {}`, og TrainingPage lader
-// tilstedeværelse pr. rytter være hele gaten for badge + dæmpning.
+// findes: useTraining normaliserer med `?? {}`. R5-rækkernes badge og valg
+// testes gennem den aktive flade i training-race-day.spec.js.
 
-test("#4375 frontend tåler at feltet mangler: useTraining normaliserer med ?? {} og badge/dæmpning hænger på pr-rytter-opslaget", () => {
+test("#4375 useTraining normaliserer et manglende racingToday-felt til et tomt opslag", () => {
   const useTrainingSource = readFileSync(
     resolve(__dirname, "../../frontend/src/lib/useTraining.js"),
     "utf8",
@@ -223,28 +223,4 @@ test("#4375 frontend tåler at feltet mangler: useTraining normaliserer med ?? {
     /setRacingToday\(data\.racingToday \?\? \{\}\)/,
     "manglende felt skal give samme tomme state som et tomt felt",
   );
-  const pageSource = readFileSync(
-    resolve(__dirname, "../../frontend/src/pages/TrainingPage.jsx"),
-    "utf8",
-  );
-  // #6030: den gamle renderRosterRow er slettet; vagten sidder nu på de LEVENDE
-  // rækker. Begge løbsdags-opslag er pr. rytter og tåler et tomt objekt.
-  assert.match(pageSource, /const racingFor = \(riderId, column\) =>\s*racingToday\[riderId\] != null/);
-  assert.match(pageSource, /const racingTodayFor = \(riderId\) => racingToday\[riderId\] != null;/);
-  // Desktop-tabellen: kun racingFor giver Race-cellen (badgen).
-  assert.match(pageSource, /if \(racingFor\(riderId, column\)\) \{\s*return \{ label: t\("mobile\.raceShort"\), tone: "race"/);
-  // Telefonens rækker: "stage today"-mærket hænger på samme opslag.
-  assert.match(pageSource, /stageToday=\{racingTodayFor\}/);
-  const mobileRowsSource = readFileSync(
-    resolve(__dirname, "../../frontend/src/components/training/TodayRowMobile.tsx"),
-    "utf8",
-  );
-  assert.match(mobileRowsSource, /const stage = stageToday\(rider\.id\);/);
-  assert.match(mobileRowsSource, /stage \? t\("oneTap\.stageToday"\) : null/);
-  // Tom racingToday ⇒ ingen badge og ingen dæmpning/låsning: valgknapperne er
-  // kun disabled af lås/busy, aldrig af løbsdagen.
-  assert.match(mobileRowsSource, /const disabled = locked \|\| busy;/);
-  assert.doesNotMatch(mobileRowsSource, /disabled = [^;]*stage/);
-  assert.doesNotMatch(pageSource, /disabled=\{busy\s*\|\|\s*racing/);
-  assert.doesNotMatch(pageSource, /racing[A-Za-z]*\([^)]*\)\s*\?\s*"opacity-/);
 });
