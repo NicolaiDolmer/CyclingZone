@@ -564,7 +564,9 @@ if ($tokenHygiene.Ok) {
 #   - snapshot >= memory-mtime -> OK (frisk baseline)
 #   - snapshot <  memory-mtime -> WARN (stale: re-snapshot eller verificér nu)
 # Default-stier matcher check-memory-refs.ps1 så de to scripts deler baseline.
-$memoryDir = Join-Path $env:USERPROFILE ".claude\projects\C--Dev-CyclingZone\memory"
+# USERPROFILE findes ikke paa Linux-runneren (Quality Inbox var roed hver dag, #8331).
+$memoryHome = if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }
+$memoryDir = Join-Path $memoryHome ".claude\projects\C--Dev-CyclingZone\memory"
 $memoryRoot = if (Get-Variable -Name root -Scope 0 -ErrorAction SilentlyContinue) { $root } else { (Get-Location).Path }
 $memoryBaseline = Join-Path $memoryRoot "docs/metrics/memory-refs-snapshot.json"
 if (-not (Test-Path $memoryDir)) {

@@ -110,6 +110,25 @@ WITH secdef AS (
       -- RLS-politikken training_day_runs_select. anon har ikke EXECUTE.
       'training_history_runs'
     )
+    -- Nye undtagelser (#8331) matcher signatur OG rolle: en ny overload eller et
+    -- nyt anon-grant paa samme navn skal stadig fanges. Laest i prod 15/12.
+    AND NOT (
+      -- #6923 (database/2026-12-03-6923-player-ideas.sql), kun authenticated:
+      -- player_ideas skriver kun for auth.uid(); gennemgang kraever admin.
+      -- legacy-funktionerne afviser med 42501 uden is_admin().
+      NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+      AND p.proname || '(' || oidvectortypes(p.proargtypes) || ')' IN (
+        'player_ideas(text, jsonb)',
+        'player_ideas_legacy_live(uuid, boolean)',
+        'player_ideas_legacy_review()'
+      )
+    )
+    -- Offentlige og read-only: godkendte idéer (#6923, navn kun ved tilvalg) og
+    -- antal stemmer pr. godkendt roadmap-kort (#8719, ingen bruger-id'er).
+    AND p.proname || '(' || oidvectortypes(p.proargtypes) || ')' NOT IN (
+      'player_ideas_public()',
+      'roadmap_vote_counts()'
+    )
 )
 SELECT
   CASE WHEN writes THEN 'CRITICAL' ELSE 'WARN' END AS severity,
