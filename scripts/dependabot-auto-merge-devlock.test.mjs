@@ -62,13 +62,15 @@ const lock = (packages = {}, root = {}) => ({
     'node_modules/cross-spawn': pkg('cross-spawn', '7.0.5', 'a', { dev: true }),
     'node_modules/which': pkg('which', '2.0.2', 'w', { dev: true }),
     ...packages,
+    // Alt i lockfilen bruges af nogen, medmindre testen siger andet.
+    'node_modules/which': { ...pkg('which', '2.0.2', 'w', { dev: true }), ...packages['node_modules/which'], dependencies: Object.fromEntries(Object.keys(packages).map((p) => [p.split('node_modules/').pop(), '*'])) },
   },
 });
 const UPDATED = { 'node_modules/cross-spawn': pkg('cross-spawn', '7.0.6', 'b', { dev: true }) };
 const problem = (after, before = lock()) => lockfileProblem(JSON.stringify(before), typeof after === 'string' ? after : JSON.stringify(after));
 const pair = (after = lock(UPDATED)) => ({ before: JSON.stringify(lock()), after: typeof after === 'string' ? after : JSON.stringify(after) });
 const lockfile = (dir = 'marketing', extra = {}) => ({ filename: `${dir ? `${dir}/` : ''}package-lock.json`, status: 'modified', ...extra });
-const cleanEvidence = () => ({ lockfiles: new Map(['', 'frontend/', 'backend/', 'marketing/'].map((d) => [`${d}package-lock.json`, pair()])) });
+const cleanEvidence = () => ({ files: new Map(['', 'frontend/', 'backend/', 'marketing/'].map((d) => [`${d}package-lock.json`, pair()])) });
 const depPr = (overrides = {}) => ({
   number: 42,
   title: 'chore(deps-dev): bump cross-spawn from 7.0.5 to 7.0.6 in /marketing',
@@ -121,7 +123,7 @@ test('merge-commit fra main (update-branch) springes over', () => {
 test('package.json roert uden diff (for stor) eller med andet end en versionslinje: ejer-go', () => {
   const noPatch = classify({ files: [lockfile(), { filename: 'marketing/package.json', status: 'modified' }] });
   assert.equal(noPatch.category, OWNER);
-  assert.match(noPatch.reason, /diff mangler/);
+  assert.match(noPatch.reason, /package\.json: filen mangler/);
   const script = { filename: 'marketing/package.json', status: 'modified', patch: '@@ -5 +5 @@\n-    "postinstall": "true"\n+    "postinstall": "node x.js"' };
   assert.equal(category({ files: [lockfile(), script] }), OWNER);
 });
@@ -163,6 +165,14 @@ test('lockfil: major, nedgradering og prerelease af en direkte pakke afvises', (
   }
 });
 
+test('lockfil: transitiv nedgradering, ubrugt pakke og sti uden for node_modules afvises', () => {
+  assert.match(problem(lock({ ...UPDATED, 'node_modules/which': pkg('which', '1.0.0', 'x') })) ?? '', /which: downgrade/);
+  const unused = lock(UPDATED);
+  unused.packages['node_modules/evil'] = pkg('evil', '1.0.0', 'n');
+  assert.match(problem(unused) ?? '', /ingen anden pakke bruger/);
+  assert.match(problem(lock({ ...UPDATED, '../../x/node_modules/evil': pkg('evil', '1.0.0', 'n') })) ?? '', /ukendt post/);
+});
+
 test('lockfil: manglende integrity, nyt indhold i samme version og install-script afvises', () => {
   assert.match(problem(withEntry({ integrity: undefined })) ?? '', /integrity mangler/);
   assert.match(problem(withEntry({ integrity: 'sha1-abc' })) ?? '', /integrity mangler/);
@@ -195,9 +205,9 @@ test('lockfil: alias, link, falsk bundle, aendret rod og fremmede felter afvises
 test('lockfil: manglende eller ulaeselig fil giver ejer-go i togets dom', () => {
   for (const [name, evidence] of Object.entries({
     'intet bevis': null,
-    'lockfil ikke hentet': { lockfiles: new Map() },
-    'tom efter': { lockfiles: new Map([['marketing/package-lock.json', { before: JSON.stringify(lock()), after: '' }]]) },
-    'ikke JSON': { lockfiles: new Map([['marketing/package-lock.json', pair('{')]]) },
+    'lockfil ikke hentet': { files: new Map() },
+    'tom efter': { files: new Map([['marketing/package-lock.json', { before: JSON.stringify(lock()), after: '' }]]) },
+    'ikke JSON': { files: new Map([['marketing/package-lock.json', pair('{')]]) },
   })) {
     const r = classify({ evidence: evidence ?? {} });
     assert.equal(r.category, OWNER, name);
@@ -205,7 +215,7 @@ test('lockfil: manglende eller ulaeselig fil giver ejer-go i togets dom', () => 
   }
   // Ogsaa naar en ren lockfil i en anden mappe ligger foran.
   const mixed = cleanEvidence();
-  mixed.lockfiles.set('frontend/package-lock.json', pair(withEntry({ hasInstallScript: true })));
+  mixed.files.set('frontend/package-lock.json', pair(withEntry({ hasInstallScript: true })));
   assert.equal(category({ files: [lockfile(''), lockfile('frontend')], evidence: mixed }), OWNER);
 });
 
@@ -221,6 +231,7 @@ test('uses-linje: kun SHA-pin hvor tagget peger paa praecis den nye SHA', () => 
   assert.match(usesProblem(line('v4', 'v3.1'), line('v5', 'v3.2'), tags), /ikke pinnet/);
   assert.match(usesProblem(line(old, 'v7.1'), line('main', 'v7.2'), tags), /ikke pinnet/);
   assert.match(usesProblem(line(old, 'v7'), line('3'.repeat(40), 'v7'), tags), /SHA'en er ikke den/);
+  assert.match(usesProblem(line(old, 'v7.2.0'), line(next, 'v7.2.0'), new Map([['a/b@v7.2.0', next]])), /nyt indhold/, 'kapret tag');
   assert.match(usesProblem(line(old, 'v3.1'), line(next, 'v3.9'), tags), /SHA'en er ikke den/, 'tag ikke slaaet op');
   assert.match(usesProblem(line(old, 'v3.2'), line(next, 'v4'), tags), /major/);
   assert.match(usesProblem(line(old, 'v3.3'), line(next, 'v3.2'), tags), /downgrade/);
@@ -237,6 +248,9 @@ test('usigneret commit og merge-commit, der ikke er lavet af GitHub: ejer-go', (
   const unsigned = commit();
   unsigned.commit.verification = { verified: false };
   assert.match(classify({ commits: [unsigned] }).reason, /ikke signeret/);
+  const spoofed = commit();
+  spoofed.committer = { login: 'angriber' };
+  assert.match(classify({ commits: [spoofed] }).reason, /ikke lavet af GitHub/);
   const merge = commit("Merge branch 'main'", { login: 'someone', parents: 2, sha: 'e'.repeat(40) });
   merge.committer = { login: 'someone' };
   assert.match(classify({ commits: [commit(), merge] }).reason, /ikke lavet af GitHub/);

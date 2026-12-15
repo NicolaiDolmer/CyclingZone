@@ -30,6 +30,14 @@ export function versionBumpKind(from, to) {
   return a[2] !== b[2] ? 'patch' : 'same';
 }
 
+/** Er `to` et lavere versionsnummer end `from`? */
+function isLower(from, to) {
+  const a = parseVersion(from);
+  const b = parseVersion(to);
+  const i = a && b ? [0, 1, 2].find((n) => a[n] !== b[n]) : undefined;
+  return i !== undefined && b[i] < a[i];
+}
+
 const isUpdate = (kind) => kind === 'minor' || kind === 'patch';
 
 const DEP_MAPS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
@@ -61,6 +69,15 @@ function rootProblem(before, after) {
     }
   }
   return null;
+}
+
+/** package.json foer/efter (raa tekst): kun minor/patch af de samme direkte pakker. null = ok. */
+export function manifestProblem(beforeText, afterText) {
+  try {
+    return rootProblem(JSON.parse(beforeText), JSON.parse(afterText));
+  } catch {
+    return 'filen mangler eller kan ikke laeses som JSON';
+  }
 }
 
 /** Ligger pakken inde i en anden pakkes tarball, er den daekket af dens integrity. */
@@ -96,6 +113,7 @@ export function lockfileProblem(beforeText, afterText) {
   if (root) return root;
 
   const direct = new Set(DEP_MAPS.flatMap((map) => Object.keys(b[''][map] ?? {})));
+  const wanted = new Set(Object.values(b).flatMap((v) => DEP_MAPS.flatMap((map) => Object.keys(v?.[map] ?? {}))));
   const scripted = new Set(Object.entries(a).filter(([, v]) => v?.hasInstallScript).map(([p, v]) => v.name ?? nameFromPath(p)));
   for (const path of Object.keys(a)) {
     if (!(path in b) && direct.has(path.replace(/^node_modules\//, ''))) return `direkte pakke fjernet: ${path}`;
@@ -104,7 +122,8 @@ export function lockfileProblem(beforeText, afterText) {
     const old = Object.hasOwn(a, path) ? a[path] : null;
     if (path === '' || (old && isDeepStrictEqual(old, entry))) continue;
     const alias = nameFromPath(path);
-    if (!alias || !entry || typeof entry !== 'object') return `ukendt post: ${path.slice(0, 80)}`;
+    if (!/^node_modules\//.test(path) || path.includes('..') || !alias || !entry || typeof entry !== 'object') return `ukendt post: ${path.slice(0, 80)}`;
+    if (!old && !wanted.has(alias)) return `${alias}: ny pakke, som ingen anden pakke bruger`;
     if (entry.link || old?.link) return `${alias}: link er aendret`;
     // Et alias (npm:andet-navn) maa ikke opstaa eller skifte maal.
     if (entry.name !== undefined && entry.name !== alias && entry.name !== old?.name) return `${alias}: alias til ${entry.name}`;
@@ -125,6 +144,7 @@ export function lockfileProblem(beforeText, afterText) {
       if (old.integrity !== entry.integrity || old.resolved !== entry.resolved) return `${name}@${entry.version}: samme version, andet indhold`;
       continue;
     }
+    if (isLower(old.version, entry.version)) return `${name}: downgrade (${old.version} -> ${entry.version})`;
     if (direct.has(path.replace(/^node_modules\//, ''))) {
       const kind = versionBumpKind(old.version, entry.version);
       if (!isUpdate(kind)) return `${name}: ${kind ?? 'ukendt'} (${old.version} -> ${entry.version})`;
@@ -156,6 +176,8 @@ export function usesProblem(removed, added, tagShas) {
   if (!SHA_RE.test(before[3]) || !SHA_RE.test(after[3])) return `${before[2]}: ikke pinnet til en SHA`;
   const kind = versionBumpKind(before[4], after[4]);
   if (!isUpdate(kind) && kind !== 'same') return `${before[2]}: ${kind ?? 'version ukendt'}`;
+  // "# v7" flytter sig med vilje; et fuldt versionsnummer goer aldrig (kapret tag).
+  if (kind === 'same' && before[3] !== after[3] && /^v?\d+\.\d+\.\d+/.test(after[4])) return `${before[2]}: ${after[4]} har faaet nyt indhold`;
   const key = actionTagKey(added);
   if (!key || tagShas?.get(key) !== after[3]) return `${before[2]}: SHA'en er ikke den, ${after[4]} peger paa`;
   return null;

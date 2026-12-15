@@ -64,7 +64,7 @@ import { evaluateOwnerGo, ownerMarkers, reviewMarkers } from './lib/owner-go-sha
 import { checkPr } from './owner-go-check.mjs';
 import { runStallComments } from './merge-stall-comment.mjs';
 import { CODEX_LOGIN, EXEMPT_AUTHORS, TRUSTED_GATE_EVENT, evaluateCodex } from './review-gate.mjs';
-import { actionTagKey, lockfileProblem, usesProblem, versionBumpKind } from './dependabot-evidence.mjs';
+import { actionTagKey, lockfileProblem, manifestProblem, usesProblem, versionBumpKind } from './dependabot-evidence.mjs';
 
 export const LOG_RELATIVE = join('.claude', 'run', 'merge-autotrain.log');
 // Samme loft som merge-queue.ps1's -MaxBatch (testen laaser de to sammen).
@@ -303,12 +303,10 @@ export function dependabotCommitFacts(commits) {
   const types = [];
   for (const c of list) {
     const sha = String(c?.sha ?? '?').slice(0, 7);
-    // Forfatterfeltet kan saettes frit i en commit; kun GitHubs signatur beviser afsenderen.
     if (c?.commit?.verification?.verified !== true) return { ok: false, reason: `commit ${sha} er ikke signeret` };
-    if (Array.isArray(c?.parents) && c.parents.length > 1) {
-      if (String(c?.committer?.login ?? '').toLowerCase() !== 'web-flow') return { ok: false, reason: `merge-commit ${sha} er ikke lavet af GitHub` };
-      continue;
-    }
+    // Signaturen hoerer til committeren: baade Dependabots commits og update-branch er GitHubs egne.
+    if (String(c?.committer?.login ?? '').toLowerCase() !== 'web-flow') return { ok: false, reason: `commit ${sha} er ikke lavet af GitHub` };
+    if (Array.isArray(c?.parents) && c.parents.length > 1) continue;
     const login = String(c?.author?.login ?? '').toLowerCase();
     if (login !== DEPENDABOT_COMMIT_AUTHOR) return { ok: false, reason: `commit ${sha} er ikke fra Dependabot (${login || 'ukendt forfatter'})` };
     const message = String(c?.commit?.message ?? '');
@@ -333,8 +331,6 @@ export function dependabotCommitFacts(commits) {
 const PACKAGE_JSON_RE = /(^|\/)package\.json$/;
 const PACKAGE_LOCK_RE = /(^|\/)package-lock\.json$/;
 const WORKFLOW_FILE_RE = /^\.github\/workflows\/[^/]+\.ya?ml$/;
-const DEP_LINE_RE = /^\s*"([^"]+)":\s*"(\^|~|)([^"]*)",?\s*$/;
-
 function changedLines(patch) {
   const removed = [];
   const added = [];
@@ -344,21 +340,6 @@ function changedLines(patch) {
     else if (line.startsWith('+')) added.push(line.slice(1).replace(/\r$/, ''));
   }
   return removed.length && removed.length === added.length ? { removed, added } : null;
-}
-
-/** package.json: kun versionslinjer for de samme afhaengigheder, samme range-praefiks, minor/patch. */
-function packageJsonVerdict(patch) {
-  const lines = changedLines(patch);
-  if (!lines) return 'ikke kun parvise linjeaendringer';
-  for (let i = 0; i < lines.removed.length; i++) {
-    const before = DEP_LINE_RE.exec(lines.removed[i]);
-    const after = DEP_LINE_RE.exec(lines.added[i]);
-    if (!before || !after) return `ikke en versionslinje: ${(before ? lines.added[i] : lines.removed[i]).trim().slice(0, 60)}`;
-    if (before[1] !== after[1] || before[2] !== after[2]) return `afhaengighed eller range aendret: ${before[1]}`;
-    const kind = versionBumpKind(before[3], after[3]);
-    if (kind !== 'minor' && kind !== 'patch') return `${before[1]}: ${kind ?? 'ukendt'} (${before[3]} -> ${after[3]})`;
-  }
-  return null;
 }
 
 /** Workflow: kun `uses:`-linjer, hver bevist mod actionens tag (dependabot-evidence.mjs). */
@@ -373,11 +354,11 @@ function workflowVerdict(patch, tagShas) {
 }
 
 /**
- * Deterministisk diff-tjek paa PR'ens REST-filliste (med `patch`): kun package.json-
- * versionslinjer, package-lock.json (hele filen sammenlignet foer/efter) og
+ * Deterministisk diff-tjek paa PR'ens REST-filliste (med `patch`): kun
+ * package.json og package-lock.json (hele filen sammenlignet foer/efter) og
  * `uses:`-versionslinjer i .github/workflows (SHA slaaet op mod tagget). Ingen nye, slettede eller omdoebte filer, og
  * ingen andre filer. Manglende diff eller manglende bevis giver ejer-go.
- * @param {{ lockfiles?: Map<string, {before: string, after: string}>, tagShas?: Map<string, string> }} [evidence]
+ * @param {{ files?: Map<string, {before: string, after: string}>, tagShas?: Map<string, string> }} [evidence]
  */
 export function dependabotDiffVerdict(restFiles, evidence = {}) {
   const files = Array.isArray(restFiles) ? restFiles.flat() : [];
@@ -387,17 +368,16 @@ export function dependabotDiffVerdict(restFiles, evidence = {}) {
     if (f?.status !== 'modified' || (f?.previous_filename && f.previous_filename !== path)) {
       return { ok: false, reason: `${path || '?'}: status ${f?.status ?? 'ukendt'}` };
     }
-    if (PACKAGE_LOCK_RE.test(path)) {
-      const lock = evidence.lockfiles?.get(path);
-      const problem = lockfileProblem(lock?.before, lock?.after);
+    const problemOf = PACKAGE_LOCK_RE.test(path) ? lockfileProblem : PACKAGE_JSON_RE.test(path) ? manifestProblem : null;
+    if (problemOf) {
+      const pair = evidence.files?.get(path);
+      const problem = problemOf(pair?.before, pair?.after);
       if (problem) return { ok: false, reason: `${path}: ${problem}` };
       continue;
     }
-    const check = PACKAGE_JSON_RE.test(path) ? packageJsonVerdict
-      : WORKFLOW_FILE_RE.test(path) ? workflowVerdict : null;
-    if (!check) return { ok: false, reason: `fremmed fil: ${path}` };
+    if (!WORKFLOW_FILE_RE.test(path)) return { ok: false, reason: `fremmed fil: ${path}` };
     if (typeof f.patch !== 'string' || !f.patch) return { ok: false, reason: `${path}: diff mangler (for stor)` };
-    const problem = check(f.patch, evidence.tagShas);
+    const problem = workflowVerdict(f.patch, evidence.tagShas);
     if (problem) return { ok: false, reason: `${path}: ${problem}` };
   }
   return { ok: true, reason: `diff-tjek ok (${files.length} filer)` };
@@ -405,17 +385,25 @@ export function dependabotDiffVerdict(restFiles, evidence = {}) {
 
 // Klassifikatorens eneste blinde vinkel for Dependabot: gruppe-titler uden version og
 // workflow-filer giver "ukendt bump eller filer ud over package*.json". Kun DEN aarsag
-// (ogsaa naar koeen har skrevet den som klaebende markoer) erstattes af togets dom.
+// erstattes af togets dom.
 const DEPENDABOT_BLIND_SPOT = 'Dependabot: ukendt bump';
 
 /** Er klassifikatorens ejer-go KUN dens Dependabot-blinde vinkel? Ellers staar ejer-go. */
-export function dependabotBlindSpotOnly(shared, comments) {
-  if (!shared || shared.category !== CATEGORY.OWNER) return true;
-  if (String(shared.reason ?? '').startsWith(DEPENDABOT_BLIND_SPOT)) return true;
-  if (!/^klaebende/.test(String(shared.reason ?? ''))) return false;
-  // Klaebende markoer: kun naar HVER markoer-kommentar baerer den blinde vinkels aarsag.
-  const markers = (comments ?? []).map((c) => String(typeof c === 'string' ? c : c?.body ?? '')).filter((b) => b.includes(OWNER_GO_MARKER));
-  return markers.length > 0 && markers.every((b) => b.includes(`[${DEPENDABOT_BLIND_SPOT}`));
+export function dependabotBlindSpotOnly(shared) {
+  return !shared || shared.category !== CATEGORY.OWNER || String(shared.reason ?? '').startsWith(DEPENDABOT_BLIND_SPOT);
+}
+
+/**
+ * Koeen skriver selv den blinde vinkel som klaebende markoer. Uden de markoerer ser
+ * klassifikatoren PR'en igen, saa en roed linje (release/ops-fil, risk:high ...) altid bliver
+ * tjekket. Kun koeens egne (ejerens login) fjernes: repoet er offentligt, og alle kan kommentere.
+ */
+export function withoutBlindSpotMarkers(comments, ownerLogin) {
+  return (comments ?? []).filter((c) => {
+    const body = String(c?.body ?? '');
+    const own = Boolean(ownerLogin) && String(c?.author?.login ?? '').toLowerCase() === String(ownerLogin).toLowerCase();
+    return !(own && body.includes(OWNER_GO_MARKER) && body.includes(`[${DEPENDABOT_BLIND_SPOT}`));
+  });
 }
 
 /**
@@ -427,7 +415,7 @@ export function dependabotBlindSpotOnly(shared, comments) {
  */
 export function dependabotClassification(pr, { restFiles, commits, evidence, shared = null }) {
   if (!isDependabotAuthor(pr?.author)) return null;
-  if (!dependabotBlindSpotOnly(shared, pr?.comments)) return shared;
+  if (!dependabotBlindSpotOnly(shared)) return shared;
   const done = (category, reason) => ({ category, label: CATEGORY_LABEL[category], reason, ownerGo: category === CATEGORY.OWNER });
   if (textMentionsMajor(pr?.title, pr?.body)) return done(CATEGORY.OWNER, 'Dependabot major (titel/body)');
   const meta = dependabotCommitFacts(commits);
@@ -560,20 +548,20 @@ export function completeFileList(restFiles, changedFiles) {
 }
 
 /**
- * Henter beviserne til dependabotDiffVerdict: hver lockfil ved PR'ens merge-base og HEAD, og
+ * Henter beviserne til dependabotDiffVerdict: hver package.json/lockfil ved PR'ens merge-base og HEAD, og
  * commit-SHA'en bag hvert action-tag i de tilfoejede uses-linjer. Et fejlet opslag kastes
  * videre, saa PR'en bliver ejer-go.
  */
 export function fetchDependabotEvidence(pr, { repo, gh, restFiles }) {
   const files = (Array.isArray(restFiles) ? restFiles.flat() : []).filter((f) => f?.status === 'modified');
-  const lockfiles = new Map();
+  const pairs = new Map();
   const tagShas = new Map();
-  const locks = files.filter((f) => PACKAGE_LOCK_RE.test(f.filename));
-  if (locks.length) {
+  const json = files.filter((f) => PACKAGE_LOCK_RE.test(f.filename) || PACKAGE_JSON_RE.test(f.filename));
+  if (json.length) {
     const base = String(gh.text(['api', `repos/${repo}/compare/${pr.baseRefOid}...${pr.headRefOid}`, '--jq', '.merge_base_commit.sha'])).trim();
     if (!/^[0-9a-f]{40}$/.test(base)) throw new Error('merge-base kunne ikke slaas op');
     const read = (path, ref) => gh.text(['api', '-H', 'Accept: application/vnd.github.raw+json', `repos/${repo}/contents/${path}?ref=${ref}`]);
-    for (const { filename } of locks) lockfiles.set(filename, { before: read(filename, base), after: read(filename, pr.headRefOid) });
+    for (const { filename } of json) pairs.set(filename, { before: read(filename, base), after: read(filename, pr.headRefOid) });
   }
   for (const f of files) {
     if (!WORKFLOW_FILE_RE.test(f.filename)) continue;
@@ -584,7 +572,10 @@ export function fetchDependabotEvidence(pr, { repo, gh, restFiles }) {
       tagShas.set(key, String(gh.text(['api', `repos/${key.slice(0, at)}/commits/${encodeURIComponent(key.slice(at + 1))}`, '--jq', '.sha'])).trim());
     }
   }
-  return { lockfiles, tagShas };
+  // Fillisten er hentet pr. PR-nummer, beviserne pr. SHA: hovedet maa ikke have flyttet sig.
+  const head = String(gh.text(['api', `repos/${repo}/pulls/${pr.number}`, '--jq', '.head.sha'])).trim();
+  if (head !== pr.headRefOid) throw new Error('hovedet har flyttet sig');
+  return { files: pairs, tagShas };
 }
 
 /** Vurderer een PR (checks, review-gate, fuld filliste, klassifikation). */
@@ -598,7 +589,7 @@ export function evaluateOne(pr, { repo, ownerLogin, gh, log = () => {}, pause = 
   // Klassifikationen kraever kun groenne paakraevede checks (review-gate er ikke paakraevet):
   // en PR med roed/manglende review-gate skal ogsaa kendes som staaende kategori (#7654).
   const facts = requiredChecksStatus(requiredChecks).green
-    ? classifyForTrain(pr, { repo, gh, log, affected })
+    ? classifyForTrain(pr, { repo, gh, log, affected, ownerLogin })
     : { classification: null, deploy: null, ownerGo: null };
   return evaluatePr(pr, { requiredChecks, allChecks, ...facts, ownerLogin });
 }
@@ -608,7 +599,7 @@ export function evaluateOne(pr, { repo, ownerLogin, gh, log = () => {}, pause = 
  * egen dom (dependabotClassification, #9373); alle andre klassificeres uaendret.
  * Fejl eller ufuldstaendig filliste = classification null (ejer-go).
  */
-export function classifyForTrain(pr, { repo, gh = DEFAULT_GH, log = () => {}, affected }) {
+export function classifyForTrain(pr, { repo, gh = DEFAULT_GH, log = () => {}, affected, ownerLogin = String(repo).split('/')[0] }) {
   let classification = null;
   let deploy = null;
   let ownerGo = null;
@@ -621,8 +612,9 @@ export function classifyForTrain(pr, { repo, gh = DEFAULT_GH, log = () => {}, af
       deploy = deployImpact(files, affected);
       const full = { ...pr, files };
       Object.assign(full, fetchMigrationFacts(full, repo, { runGh: gh.text }));
-      const shared = classifyPr(full);
-      if (!isDependabotAuthor(pr.author) || !dependabotBlindSpotOnly(shared, pr.comments)) {
+      const dependabot = isDependabotAuthor(pr.author);
+      const shared = classifyPr(dependabot ? { ...full, comments: withoutBlindSpotMarkers(pr.comments, ownerLogin) } : full);
+      if (!dependabot || !dependabotBlindSpotOnly(shared)) {
         classification = shared;
       } else {
         // Saettes foerst, naar alle beviser er hentet: et fejlet opslag skal give ejer-go,
