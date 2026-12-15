@@ -5,7 +5,7 @@ import { readTodayStagesHint, writeTodayStagesHint, readSquadCtaHint, readSquadC
 import { useDashboardData } from "../data/dashboardData.ts"; // #6494
 import { useDashboardCardEvents } from "../lib/dashboardCardEvents.ts";
 import { useTodayStagesData } from "../data/todayStagesData.ts"; // #6494
-import { useFirstRaceCardData, useSurveyInviteData } from "../data/dashboardCards.ts"; // #1140/#6494
+import { useCareerFirstsData, useFirstRaceCardData, useSurveyInviteData } from "../data/dashboardCards.ts"; // #1140/#6494/#8939
 import { useTranslation } from "react-i18next";
 import ReservedBody from "../components/ui/ReservedBody.tsx";
 import AuthLoading from "../components/ui/AuthLoading.tsx";
@@ -241,7 +241,13 @@ export default function DashboardPage() {
   // saesonstart-vinduet venter vi paa den inden for samme budget, fordi guiden
   // ellers ville faa sit bestyrelses-flueben efter foerste visning.
   const boardHoldsReveal = dashboard.boardPending && seasonStartWindowOpen && !seasonStartDismissed;
-  const initialDataReady = !loading && optionalModulesSettled && surveyInvite.settled && !boardHoldsReveal && (!onboardingCandidate || firstDay.settled) && (!team || (!todayStages.loading && selectionReady && (!myLatestResultVisible || myLatestResultSettled)));
+  // #8939: "Karriereoejeblikke" (MaidenWinMomentCard) staar over hovedgitteret uden
+  // reserveret plads. Hentede kortet selv, startede hentningen foerst efter foerste
+  // visning, og et hold med oejeblikke fik hele gitteret skubbet ned bagefter. Her
+  // starter hentningen med siden (samme cache-noegle som kortet), og foerste visning
+  // venter paa svaret inden for samme budget som de andre kort.
+  const careerFirsts = useCareerFirstsData();
+  const initialDataReady = !loading && optionalModulesSettled && surveyInvite.settled && !boardHoldsReveal && (!onboardingCandidate || firstDay.settled) && (!team || (!todayStages.loading && selectionReady && careerFirsts !== null && (!myLatestResultVisible || myLatestResultSettled)));
   useEffect(() => {
     if (initialDataReady) setInitialWaitExpired(true);
   }, [initialDataReady]);
