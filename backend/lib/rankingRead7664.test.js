@@ -16,6 +16,7 @@ import {
   resolveRankingReadSource, rankingReadWithFallback7664, withShadowFallbackReport, createRankingReadClient, createRankingFreshnessRouter,
   currentRankingReadSource, pickDashboardTopRiders, readDashboardTopRiders7664, __resetRankingReadCacheForTests,
   DASHBOARD_SHADOW_TIMEOUT_MS, SHADOW_FALLBACK_WINDOW_MS,
+  RANKING_RESERVE_GUARD_FLAG_KEY, resolveRankingBatchSource6765, __durableFallbackWriteForTests,
 } from "./rankingRead7664.js";
 import { clearFlagStageCache } from "./featureStage.js";
 import { refreshRankingMatviewsGated, __resetRankingRefreshStateForTests } from "./refreshRankingMatviews.js";
@@ -1018,4 +1019,191 @@ test("#8215 dashboard: RPC failure reaches the existing legacy fallback gate", a
   assert.equal(answer, null);
   assert.equal(captured.length, 1);
   assert.deepEqual(client.reads, []);
+});
+
+// ── #6765 PR 1: reservens vagt (kontakten ranking_reserve_guard_6765) ──────
+// Fable-dom 15/12, punkt 2-4 og 6: kildevalget vaelger kun reserven (matviews),
+// naar den er kvitteret ren; en ulaeselig skygge giver reservens tidsstempel;
+// en fejlet laesning skriver et varigt signal, som cron ser.
+const GUARD_ON = { ...BOTH_ON, [RANKING_RESERVE_GUARD_FLAG_KEY]: "on" };
+const CLEAN_RESERVE = { legacy_pending: false, legacy_pending_age_ms: 0, read_failure_hold: false };
+function guardClient({ flags = GUARD_ON, reserve = CLEAN_RESERVE, reserveError = null, ...rest } = {}) {
+  const client = recordingClient({ flags, ...rest });
+  const base = client.rpc;
+  client.rpcArgs = [];
+  client.rpc = async (name, args) => {
+    client.rpcArgs.push([name, args]);
+    if (name === "get_ranking_reserve_state_6765") {
+      client.rpcs.push(name);
+      return reserveError ? { data: null, error: { message: reserveError } } : { data: reserve, error: null };
+    }
+    if (name === "note_ranking_shadow_read_failure_6765") {
+      client.rpcs.push(name);
+      return { data: { failure_count: 1 }, error: null };
+    }
+    return base(name, args);
+  };
+  return client;
+}
+const iso = (ms) => new Date(ms).toISOString();
+const LAGGING = { queue_length: 4, oldest_age_s: SHADOW_READ_MAX_LAG_S + 1 };
+
+test("#6765 guard off: today's source selection, no new database call", async () => {
+  for (const flags of [BOTH_ON, { ...BOTH_ON, [RANKING_RESERVE_GUARD_FLAG_KEY]: "off" }]) {
+    for (const [metrics, expected] of [[{ queue_length: 0, oldest_age_s: null }, { source: "shadow", currentAsOf: iso(NOW) }], [LAGGING, { source: "legacy", currentAsOf: null }]]) {
+      reset();
+      const client = guardClient({ flags, metrics, reserve: { ...CLEAN_RESERVE, read_failure_hold: true } });
+      assert.deepEqual(await resolveRankingReadSource(client, { now: () => NOW }), expected);
+      assert.ok(!client.rpcs.includes("get_ranking_reserve_state_6765"), JSON.stringify(flags));
+      assert.equal(await resolveRankingBatchSource6765(client, { now: () => NOW }), null);
+    }
+  }
+});
+
+test("#6765 guard on: a healthy shadow is unchanged; a lagging shadow gives way only to a reserve acknowledged clean", async () => {
+  reset();
+  let client = guardClient();
+  assert.deepEqual(await resolveRankingReadSource(client, { now: () => NOW }), { source: "shadow", currentAsOf: iso(NOW) });
+  assert.deepEqual(client.rpcArgs.find(([name]) => name === "get_ranking_reserve_state_6765")[1], { p_now: iso(NOW) });
+  // Lagging shadow, clean reserve: the reserve, which holds every known change now.
+  reset();
+  client = guardClient({ metrics: LAGGING });
+  assert.deepEqual(await resolveRankingReadSource(client, { now: () => NOW }), { source: "legacy", currentAsOf: iso(NOW) });
+  // Lagging shadow, reserve with pending changes: stay on the shadow, with its own (older) time.
+  reset();
+  client = guardClient({ metrics: LAGGING, reserve: { ...CLEAN_RESERVE, legacy_pending: true, legacy_pending_age_ms: 2 * 3600_000 } });
+  assert.deepEqual(await resolveRankingReadSource(client, { now: () => NOW }),
+    { source: "shadow", currentAsOf: iso(NOW - (SHADOW_READ_MAX_LAG_S + 1) * 1000) });
+});
+
+test("#6765 guard on: an unreadable shadow serves the reserve with the reserve's time, never silently", async () => {
+  const pending = { ...CLEAN_RESERVE, legacy_pending: true, legacy_pending_age_ms: 3 * 3600_000 };
+  const cases = [
+    ["rebuild not finished", { ready: { ready: false }, reserve: pending }],
+    ["rebuild lookup failed", { readyError: "boom", reserve: pending }],
+    ["queue lookup failed", { metricsError: "boom", reserve: pending }],
+    ["durable read-failure hold", { reserve: { ...pending, read_failure_hold: true } }],
+  ];
+  for (const [label, options] of cases) {
+    reset();
+    const captured = [];
+    const value = await resolveRankingReadSource(guardClient(options), { now: () => NOW, captureExceptionFn: (error) => captured.push(error) });
+    assert.deepEqual(value, { source: "legacy", currentAsOf: iso(NOW - 3 * 3600_000) }, label);
+    assert.equal(captured.length, /failed/.test(label) ? 1 : 0, label);
+  }
+  // A clean reserve during a rebuild holds everything now.
+  reset();
+  assert.deepEqual(await resolveRankingReadSource(guardClient({ ready: { ready: false } }), { now: () => NOW }),
+    { source: "legacy", currentAsOf: iso(NOW) });
+});
+
+test("#6765 guard on: switch off or unknown reserve state keeps today's selection (status quo)", async () => {
+  reset();
+  let client = guardClient({ flags: { [RANKING_RESERVE_GUARD_FLAG_KEY]: "on" } });
+  assert.deepEqual(await resolveRankingReadSource(client, { now: () => NOW }), { source: "legacy", currentAsOf: null });
+  assert.deepEqual(client.rpcs, [], "read switch off: no shadow or reserve lookup");
+  for (const [metrics, expected] of [[{ queue_length: 0, oldest_age_s: null }, { source: "shadow", currentAsOf: iso(NOW) }], [LAGGING, { source: "legacy", currentAsOf: null }]]) {
+    reset();
+    const captured = [];
+    client = guardClient({ metrics, reserveError: "missing" });
+    assert.deepEqual(await resolveRankingReadSource(client, { now: () => NOW, captureExceptionFn: (error) => captured.push(error) }), expected);
+    assert.equal(captured.length, 1);
+    assert.equal(await resolveRankingBatchSource6765(client, { now: () => NOW }), null);
+  }
+});
+
+test("#6765 guard on: one lookup per client within the cache window, as today", async () => {
+  reset();
+  const client = guardClient();
+  await resolveRankingReadSource(client, { now: () => NOW });
+  await resolveRankingReadSource(client, { now: () => NOW + SOURCE_CACHE_TTL_MS - 1 });
+  assert.equal(client.rpcs.filter((name) => name === "get_ranking_reserve_state_6765").length, 1);
+  await resolveRankingReadSource(client, { now: () => NOW + SOURCE_CACHE_TTL_MS });
+  assert.equal(client.rpcs.filter((name) => name === "get_ranking_reserve_state_6765").length, 2);
+});
+
+test("#6765 durable signal: a failed shadow read is written once per window, only with the guard on", async () => {
+  const failingDashboard = (flags) => {
+    const client = guardClient({ flags });
+    const from = client.from;
+    client.from = (table) => { if (table === "ranking_rider_season") throw new Error("down"); return from(table); };
+    return client;
+  };
+  const read = (client, at) => readDashboardTopRiders7664(client, { seasonId: SEASON, leagueDivisionId: null, source: SHADOW, now: () => at, captureExceptionFn: () => {} });
+  reset();
+  let client = failingDashboard(GUARD_ON);
+  assert.equal(await read(client, NOW), null);
+  await __durableFallbackWriteForTests();
+  const notes = () => client.rpcArgs.filter(([name]) => name === "note_ranking_shadow_read_failure_6765");
+  assert.deepEqual(notes(), [["note_ranking_shadow_read_failure_6765", { p_path: "dashboard-top", p_hold_seconds: SHADOW_FALLBACK_WINDOW_MS / 1000, p_now: iso(NOW) }]]);
+  // Within the window: no second write.
+  await read(client, NOW + 1000);
+  await __durableFallbackWriteForTests();
+  assert.equal(notes().length, 1);
+  // After the window (each failure extends the local hold): the next failure writes again.
+  await read(client, NOW + 1000 + SHADOW_FALLBACK_WINDOW_MS + 1);
+  await __durableFallbackWriteForTests();
+  assert.equal(notes().length, 2);
+  // Guard off: the in-memory hold only, as today.
+  reset();
+  client = failingDashboard(BOTH_ON);
+  await read(client, NOW);
+  await __durableFallbackWriteForTests();
+  assert.equal(notes().length, 0);
+});
+
+test("#6765 durable signal: a failed write is reported and the local hold still applies", async () => {
+  reset();
+  const client = guardClient();
+  const from = client.from;
+  client.from = (table) => { if (table === "ranking_rider_season") throw new Error("down"); return from(table); };
+  const rpc = client.rpc;
+  client.rpc = async (name, args) => (name === "note_ranking_shadow_read_failure_6765" ? { data: null, error: { message: "denied" } } : rpc(name, args));
+  const captured = [];
+  await readDashboardTopRiders7664(client, { seasonId: SEASON, leagueDivisionId: null, source: SHADOW, now: () => NOW, captureExceptionFn: (error, context) => captured.push({ error, context }) });
+  await __durableFallbackWriteForTests();
+  assert.deepEqual(captured.map(({ context }) => context.tags.path), ["dashboard-top", "durable-fallback"]);
+  // The local hold keeps this client on the reserve, now with the reserve's time.
+  assert.deepEqual(await resolveRankingReadSource(client, { now: () => NOW + 1000 }), { source: "legacy", currentAsOf: iso(NOW + 1000) });
+});
+
+test("#6765 cron sees the durable signal: another process stops holding the reserve refresh", async () => {
+  const cronClient = (reserve, flags = GUARD_ON) => {
+    const client = coordinatorClient({ flags, pendingAgeMs: 1000 });
+    const rpc = client.rpc;
+    client.rpc = async (name, args) => (name === "get_ranking_reserve_state_6765"
+      ? (client.calls.push(name), { data: reserve, error: null })
+      : rpc(name, args));
+    return client;
+  };
+  const pending = { legacy_pending: true, legacy_pending_age_ms: 1000, read_failure_hold: false };
+  // No failure anywhere: the shadow serves, the full pass is held (today's #7664 window).
+  reset();
+  let client = cronClient(pending);
+  assert.equal(await gated(client), "deferred");
+  assert.equal(legacyPasses(client.calls), 0);
+  // An API process recorded a failed shadow read: cron's own client sees it and refreshes the reserve now.
+  reset();
+  client = cronClient({ ...pending, read_failure_hold: true });
+  assert.equal(await gated(client), true);
+  assert.equal(legacyPasses(client.calls), 1);
+});
+
+test("#6765 batch source: fresh, complete or not, and the clean reserve when the shadow is missing changes", async () => {
+  const pending = { ...CLEAN_RESERVE, legacy_pending: true, legacy_pending_age_ms: 60_000 };
+  const cases = [
+    ["empty queue", {}, { source: "shadow", complete: true, currentAsOf: iso(NOW) }],
+    ["queue with work, reserve clean", { metrics: { queue_length: 2, oldest_age_s: 90 } }, { source: "legacy", complete: true, currentAsOf: iso(NOW) }],
+    ["queue with work, reserve pending", { metrics: { queue_length: 2, oldest_age_s: 90 }, reserve: pending }, { source: "shadow", complete: false, currentAsOf: iso(NOW - 90_000) }],
+    ["rebuild, reserve pending", { ready: { ready: false }, reserve: pending }, { source: "legacy", complete: false, currentAsOf: iso(NOW - 60_000) }],
+    ["rebuild, reserve clean", { ready: { ready: false } }, { source: "legacy", complete: true, currentAsOf: iso(NOW) }],
+  ];
+  for (const [label, options, expected] of cases) {
+    reset();
+    const client = guardClient(options);
+    assert.deepEqual(await resolveRankingBatchSource6765(client, { now: () => NOW }), expected, label);
+    // Uncached: a second call looks again.
+    await resolveRankingBatchSource6765(client, { now: () => NOW });
+    assert.equal(client.rpcs.filter((name) => name === "get_ranking_reserve_state_6765").length, 2, label);
+  }
 });
