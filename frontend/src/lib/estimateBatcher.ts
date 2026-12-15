@@ -16,37 +16,44 @@ export const FAILURE_BACKOFF_BASE_MS = 5_000;
 export const FAILURE_BACKOFF_MAX_MS = 5 * 60_000;
 
 /** Backoff-vindue (ms) efter den n'te fejl i træk (n >= 1). */
-export function failureBackoffMs(consecutiveFailures) {
+export function failureBackoffMs(consecutiveFailures: number): number {
   const n = Math.max(1, consecutiveFailures);
   return Math.min(FAILURE_BACKOFF_MAX_MS, FAILURE_BACKOFF_BASE_MS * 2 ** (n - 1));
 }
 
-/**
- * @param {object} deps
- * @param {(ids: string[]) => Promise<{ok: boolean, data?: any, retryAt?: number|null}>} deps.fetchBatch
- * @param {(data: any) => void} deps.onSuccess  kaldes med serverens svar
- * @param {() => number} [deps.now]
- * @param {(fn: () => void, ms: number) => any} [deps.setTimer]
- */
+export interface BatchResult {
+  ok: boolean;
+  data?: { estimates?: Record<string, unknown>; maxLevel?: number; teamId?: string } | null;
+  retryAt?: number | null;
+}
+
+export interface EstimateBatcherDeps {
+  fetchBatch: (ids: string[]) => Promise<BatchResult>;
+  /** kaldes med serverens svar */
+  onSuccess: (data: NonNullable<BatchResult["data"]>) => void;
+  now?: () => number;
+  setTimer?: (fn: () => void, ms: number) => unknown;
+}
+
 export function createEstimateBatcher({
   fetchBatch,
   onSuccess,
   now = () => Date.now(),
   setTimer = (fn, ms) => setTimeout(fn, ms),
-}) {
-  const requested = new Set(); // hentet eller i gang
-  const pending = new Set();   // venter på næste batch
-  const retryNotBefore = new Map(); // id -> epoch ms
-  const failureCount = new Map();   // id -> fejl i træk
-  let timer = null;
+}: EstimateBatcherDeps) {
+  const requested = new Set<string>(); // hentet eller i gang
+  const pending = new Set<string>();   // venter på næste batch
+  const retryNotBefore = new Map<string, number>(); // id -> epoch ms
+  const failureCount = new Map<string, number>();   // id -> fejl i træk
+  let timer: unknown = null;
   let active = true; // false efter dispose (unmount); activate() genaktiverer (StrictMode)
 
-  async function flush() {
+  async function flush(): Promise<void> {
     timer = null;
     while (active && pending.size > 0) {
       const batch = [...pending].slice(0, BATCH_MAX);
       batch.forEach((id) => pending.delete(id));
-      let result;
+      let result: BatchResult;
       try {
         result = await fetchBatch(batch);
       } catch {
@@ -69,7 +76,7 @@ export function createEstimateBatcher({
     }
   }
 
-  function request(riderIds) {
+  function request(riderIds?: Array<string | null | undefined> | null) {
     let added = false;
     const t = now();
     for (const id of riderIds ?? []) {
@@ -87,7 +94,7 @@ export function createEstimateBatcher({
 
   function dispose() {
     active = false;
-    if (timer != null) clearTimeout(timer);
+    if (timer != null) clearTimeout(timer as ReturnType<typeof setTimeout>);
     timer = null;
     // Ikke-afsendte id'er skal kunne bestilles igen efter en (StrictMode-)genmount.
     pending.forEach((id) => requested.delete(id));

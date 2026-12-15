@@ -6,16 +6,17 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   createEstimateBatcher,
+  type BatchResult,
   failureBackoffMs,
   FAILURE_BACKOFF_BASE_MS,
   FAILURE_BACKOFF_MAX_MS,
-} from "./estimateBatcher.js";
+} from "./estimateBatcher.ts";
 
 // Manuelt ur + timer, så testen kører synkront og deterministisk.
-function harness(responder) {
+function harness(responder: (n: number, ids: string[]) => BatchResult) {
   let clock = 1_000_000;
-  let queued = null;
-  const posts = [];
+  let queued: (() => void | Promise<void>) | null = null;
+  const posts: string[][] = [];
   const batcher = createEstimateBatcher({
     now: () => clock,
     setTimer: (fn) => { queued = fn; return 1; },
@@ -25,16 +26,16 @@ function harness(responder) {
   return {
     posts,
     batcher,
-    advance: (ms) => { clock += ms; },
+    advance: (ms: number) => { clock += ms; },
     async tick() { const fn = queued; queued = null; if (fn) await fn(); },
     // Ét "render": ScoutablePotentiale kalder requestEstimates([id]) pr. række.
-    async render(ids) { batcher.request(ids); await this.tick(); },
+    async render(ids: string[]) { batcher.request(ids); await this.tick(); },
   };
 }
 
-const ok = () => ({ ok: true, data: { estimates: {} } });
-const fail = () => ({ ok: false, status: 500, data: null });
-const limited = (retryAt) => () => ({ ok: false, status: 429, limited: true, retryAt, data: null });
+const ok = (): BatchResult => ({ ok: true, data: { estimates: {} } });
+const fail = (): BatchResult => ({ ok: false, data: null });
+const limited = (retryAt: number) => (): BatchResult => ({ ok: false, retryAt, data: null });
 
 test("fejl: 50 renders giver ÉN POST, ikke 50", async () => {
   const h = harness(fail);
@@ -43,8 +44,7 @@ test("fejl: 50 renders giver ÉN POST, ikke 50", async () => {
 });
 
 test("429 med retryAt: ingen ny POST før serverens vindue er udløbet", async () => {
-  let h;
-  h = harness((n) => limited(1_000_000 + 60_000)(n));
+  const h = harness(limited(1_000_000 + 60_000));
   await h.render(["r1"]);
   h.advance(30_000);
   for (let i = 0; i < 20; i++) await h.render(["r1"]);
