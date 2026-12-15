@@ -53,6 +53,7 @@ export function useFirstDayProgress({ progress, enabled }) {
     if (!enabled || !API) return undefined;
     let cancelled = false;
     void (async () => {
+      /** @type {Record<string, string> | null} */
       let headers = null;
       try { headers = await authHeaders({ json: false }); } catch { headers = null; }
       if (cancelled) return;
@@ -70,7 +71,7 @@ export function useFirstDayProgress({ progress, enabled }) {
       ]);
       if (cancelled) return;
       setJunior({ settled: true, count: youthRes?.ok ? juniorCountFromPayload(youthRes.data) : null });
-      const data = trainingRes?.ok ? trainingRes.data : null;
+      const data = /** @type {any} */ (trainingRes?.ok ? trainingRes.data : null);
       setTraining({
         settled: true,
         snapshot: data && typeof data === "object"
@@ -112,7 +113,7 @@ export function useFirstDayProgress({ progress, enabled }) {
         body: JSON.stringify({ riderIds: recommendedRiderIds, dayType: "training", session: "smart" }),
       });
       if (!res.ok) return { ok: false, applied: 0 };
-      const data = res.data || {};
+      const data = /** @type {any} */ (res.data || {});
       const applied = Number(data.applied) || 0;
       const skipped = [...(data.skipped?.notOwned ?? []), ...(data.skipped?.noSlots ?? [])];
       if (applied > 0) logEvent("training_focus_set_bulk", { dayType: "training", session: "smart", applied });
