@@ -316,6 +316,44 @@ på rytterranglisten og (ejer-valg 14/11) holdranglisten, hvor det beskriver
 holdkonkurrence, podier, præmier og forløbsgrafen (pointkolonnen kommer fra
 `season_standings`, som skrives ved finaliseringen), i Europe/Copenhagen-tid, og kun når opslaget,
 der startes før tallene læses, har svaret, inden tallene er hentet.
+Alt i dette afsnit beskriver kontakten `ranking_reserve_guard_6765` slukket. Tændt gælder
+afsnittet herunder, hvor det afviger.
+
+**Reservens vagt (#6765 PR 1, kontakt `ranking_reserve_guard_6765`, seedet slukket; `backend/lib/rankingRead7664.js`, database/2026-12-15-6765-ranking-reserve-guard.sql):**
+Reserven er de fire matviews ovenfor. Slukket (default, også når kontaktopslaget fejler): kildevalg,
+tidsstempler, nødvej og grænser er præcis som ovenfor, og ingen af de nye SQL-funktioner kaldes.
+Tændt, og kun mens læseskiftet ovenfor også er tændt (ellers matviews som i dag):
+- **Kildevalg.** `get_ranking_reserve_state_6765(p_now)` giver i ét låsefrit kald: om reserven er
+  kvitteret ren (ingen ventende ændringer siden sidste fuldførte refresh, samme definition som
+  `get_ranking_refresh_work_state`), alderen på den ældste ventende ændring (mangler `dirty_since`,
+  regnes den fra sidste fuldførte refresh, så tidspunktet aldrig lover mere end reserven indeholder),
+  og om et læsefejl-hold er aktivt. Skyggen sund (genopbygning færdig, kø højst 30 minutter):
+  skyggen. Skyggen ulæselig (genopbygning ikke færdig, fejlet opslag, læsefejl-hold i processen
+  eller i databasen): reserven. Skyggen halter over 30 minutter: reserven kun, når den er kvitteret
+  ren; ellers skyggen med sit eget, ældre tidsstempel. Den ubetingede fallback til matviews ved
+  skygge-lag over 30 minutter gælder altså kun med vagten slukket. Kan reservens tilstand ikke
+  læses: kildevalget som med vagten slukket. Valget huskes 10 sekunder pr. backend-klient; et
+  nødvejs-hold sat under opslaget vinder.
+- **Tidsstempler for begge kilder.** `/api/rankings/freshness` returnerer `current_as_of` også, når
+  reserven serveres: nu, hvis den er kvitteret ren, ellers den ældste ventende ændrings tidspunkt.
+  En forældet reserve serveres aldrig uden tidspunkt, og "Opdateret kl." vises derfor også da.
+- **Varigt læsefejl-signal.** Den første skyggefejl pr. vindue pr. backend-klient (ruter eller
+  forsiden) kalder `note_ranking_shadow_read_failure_6765`, som skriver én række i
+  `ranking_shadow_read_failures_6765` (kun service_role). Cron og andre processer ser derfor holdet
+  og læser reserven i samme 5-minutters vindue. Et senere kald forkorter aldrig et aktivt hold.
+  `hold_until` slutter aldrig senere end databasens eget ur + 1 time, uanset klientens `p_now` og
+  hold-længde, så et forkert klient-ur ikke kan låse reserven fast. Fejler skrivningen, gælder
+  processens eget hold stadig, og fejlen rapporteres til Sentry.
+- **Batch-læserne** (mestertitlerne og sæsonslut-beskeden) vælger kilde via
+  `resolveRankingBatchSource6765` uden cache. En kilde er komplet, når skyggens kø beviseligt er tom
+  (længde 0, ikke blot alder 0) eller reserven er kvitteret ren; mangler skyggen ændringer, men er
+  reserven ren, læses reserven. Mestertitlerne kører kun på en komplet kilde og springer ellers over
+  (`ranking_refresh_pending`). Sæsonslut-beskeden læser aldrig en reserve, der ikke er kvitteret ren;
+  så får alle den generiske besked.
+- **Watchdog.** Mens kilden er skyggen, er matview-grænsen 5 minutter + 36 timer i stedet for + 15
+  minutter: reserven må vente på sin daglige refresh, mens skyggen serverer. Læses reserven (skyggen
+  ulæselig), gælder de normale grænser. Cron-holdevinduet (15 minutter) og træningens
+  udskydelsesloft er uændrede.
 
 **Skrivefri readiness (#6765).** Rebuild-state publiceres som del af den eksisterende `apply_ranking_deltas`-transaktion efter batchens ændringer. `get_ranking_shadow_read_ready()` læser udelukkende den committede publicering. Læseren venter derfor ikke på checkpointets rækkelås. Mens checkpointet mangler eller er under rebuild, bruger kildevalget de samme uafhængige materialiserede visninger og deres eksisterende refresh-kontrakt.
 
