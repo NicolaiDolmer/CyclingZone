@@ -54,7 +54,7 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, renameSyn
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CATEGORY, CATEGORY_LABEL, DEFAULT_REPO, classifyPr, fetchMigrationFacts, formatClassification } from './merge-queue-classify.mjs';
+import { CATEGORY, CATEGORY_LABEL, DEFAULT_REPO, OWNER_GO_MARKER, classifyPr, fetchMigrationFacts, formatClassification } from './merge-queue-classify.mjs';
 import { gitCommonRoot, markerFilePath, readActiveMarker } from './merge-queue-active-marker.mjs';
 import { deploymentAttemptState, handedOffRunVerdict } from './ci/deploy-verification-state.mjs';
 import { classifyPrFiles, mustRunAlone, needsRailwayVerification, touchesVercel } from './merge-queue-files.mjs';
@@ -299,7 +299,8 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function updateTypeOf(entry, message) {
   const explicit = /^\s*update-type:\s*(\S+)\s*$/m.exec(entry)?.[1];
   if (explicit) return explicit.toLowerCase();
-  const name = entry.split('\n')[0].trim();
+  // YAML citerer navne der starter med @ ("@scope/pkg"); beskedens linje bruger det rene navn.
+  const name = entry.split('\n')[0].trim().replace(/^(["'])(.*)\1$/, '$2');
   if (!name) return null;
   const re = new RegExp(`(?:\\[${escapeRe(name)}\\]\\([^)\\s]*\\)|\`${escapeRe(name)}\`)\\s+from\\s+${TEXT_VERSION}\\s+to\\s+${TEXT_VERSION}`, 'i');
   const m = re.exec(message);
@@ -412,13 +413,31 @@ export function dependabotDiffVerdict(restFiles) {
   return { ok: true, reason: `diff-tjek ok (${files.length} filer)` };
 }
 
+// Klassifikatorens eneste blinde vinkel for Dependabot: gruppe-titler uden version og
+// workflow-filer giver "ukendt bump eller filer ud over package*.json". Kun DEN aarsag
+// (ogsaa naar koeen har skrevet den som klaebende markoer) erstattes af togets dom.
+const DEPENDABOT_BLIND_SPOT = 'Dependabot: ukendt bump';
+
+/** Er klassifikatorens ejer-go KUN dens Dependabot-blinde vinkel? Ellers staar ejer-go. */
+export function dependabotBlindSpotOnly(shared, comments) {
+  if (!shared || shared.category !== CATEGORY.OWNER) return true;
+  if (String(shared.reason ?? '').startsWith(DEPENDABOT_BLIND_SPOT)) return true;
+  if (!/^klaebende/.test(String(shared.reason ?? ''))) return false;
+  // Klaebende markoer: kun naar HVER markoer-kommentar baerer den blinde vinkels aarsag.
+  const markers = (comments ?? []).map((c) => String(typeof c === 'string' ? c : c?.body ?? '')).filter((b) => b.includes(OWNER_GO_MARKER));
+  return markers.length > 0 && markers.every((b) => b.includes(`[${DEPENDABOT_BLIND_SPOT}`));
+}
+
 /**
- * Togets dom over en Dependabot-PR som klassifikation: kategori (c) kun naar titel/body ikke
- * naevner major, metadata er minor/patch og diff-tjekket er rent. Ellers ejer-go med aarsag.
+ * Togets dom over en Dependabot-PR som klassifikation: kategori (c) kun naar klassifikatoren
+ * (`shared`, alle ejerens roede linjer: release/ops-filer, risk:high, klaebende ejer-go ...)
+ * ikke har andet imod den end sin blinde vinkel, titel/body ikke naevner major, metadata er
+ * minor/patch og diff-tjekket er rent. Ellers ejer-go med aarsag.
  * null = ikke en Dependabot-PR (klassifikatoren bruges uaendret).
  */
-export function dependabotClassification(pr, { restFiles, commits }) {
+export function dependabotClassification(pr, { restFiles, commits, shared = null }) {
   if (!isDependabotAuthor(pr?.author)) return null;
+  if (!dependabotBlindSpotOnly(shared, pr?.comments)) return shared;
   const done = (category, reason) => ({ category, label: CATEGORY_LABEL[category], reason, ownerGo: category === CATEGORY.OWNER });
   if (textMentionsMajor(pr?.title, pr?.body)) return done(CATEGORY.OWNER, 'Dependabot major (titel/body)');
   const meta = dependabotCommitFacts(commits);
@@ -582,13 +601,12 @@ export function classifyForTrain(pr, { repo, gh = DEFAULT_GH, log = () => {}, af
       log(`  #${pr.number}: fillisten er ufuldstaendig; behandles som ejer-go.`);
     } else {
       deploy = deployImpact(files, affected);
-      if (isDependabotAuthor(pr.author)) {
+      const full = { ...pr, files };
+      Object.assign(full, fetchMigrationFacts(full, repo, { runGh: gh.text }));
+      classification = classifyPr(full);
+      if (isDependabotAuthor(pr.author) && dependabotBlindSpotOnly(classification, pr.comments)) {
         const commits = gh.json(['api', '--paginate', '--slurp', `repos/${repo}/pulls/${pr.number}/commits?per_page=100`]);
-        classification = dependabotClassification(pr, { restFiles: rest, commits });
-      } else {
-        const full = { ...pr, files };
-        Object.assign(full, fetchMigrationFacts(full, repo, { runGh: gh.text }));
-        classification = classifyPr(full);
+        classification = dependabotClassification(pr, { restFiles: rest, commits, shared: classification });
       }
       if (classification.category === CATEGORY.OWNER) {
         const prFiles = files.map((f) => ({ path: f?.filename ?? f?.path }));

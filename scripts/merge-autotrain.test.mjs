@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { TRUSTED_GATE_EVENT } from './review-gate.mjs';
+import { OWNER_GO_MARKER, classifyPr } from './merge-queue-classify.mjs';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -20,6 +21,7 @@ import {
   classifyForTrain,
   codexReviewCandidates,
   completeFileList,
+  dependabotBlindSpotOnly,
   dependabotClassification,
   isDependabotAuthor,
   versionBumpKind,
@@ -1105,7 +1107,9 @@ describe('#9373 Dependabot minor/patch via toget', () => {
   const wfPatch = (from, to) => `@@ -20,7 +20,7 @@\n       - name: Set up Node.js\n-        uses: actions/setup-node@${'1'.repeat(40)} # ${from}\n+        uses: actions/setup-node@${'2'.repeat(40)} # ${to}\n         with:`;
   const depPr = (overrides = {}) => pr({
     number: 200, title: 'chore(deps): bump the backend-minor-patch group across 1 directory with 2 updates',
-    body: 'Bumps the backend-minor-patch group with 2 updates in the /backend directory.', author: DEP_AUTHOR, ...overrides,
+    body: 'Bumps the backend-minor-patch group with 2 updates in the /backend directory.', author: DEP_AUTHOR,
+    // Dependabot saetter altid `dependencies`; klassifikatoren genkender `app/dependabot` paa labelen.
+    labels: [{ name: 'dependencies' }], ...overrides,
   });
   const classify = (prOverrides, { files = [pkgJson('express', '5.1.0', '5.2.0'), LOCK], commits = [commit(meta([['express', 'minor']]))] } = {}) =>
     dependabotClassification(depPr(prOverrides), { restFiles: [files], commits: [commits] });
@@ -1204,7 +1208,7 @@ describe('#9373 Dependabot minor/patch via toget', () => {
   });
 
   it('hold-maerkat afvises, ogsaa med ren Dependabot-dom', () => {
-    const e = evalDep(classify(), { labels: [{ name: 'hold' }] });
+    const e = evalDep(classify(), { labels: [{ name: 'dependencies' }, { name: 'hold' }] });
     assert.equal(e.eligible, false);
     assert.equal(e.reason, 'label hold');
     assert.equal(evalDep(classify(), { labels: [{ name: 'do-not-merge' }] }).eligible, false);
@@ -1252,6 +1256,65 @@ describe('#9373 Dependabot minor/patch via toget', () => {
     assert.equal(facts.classification.category, 'c');
     assert.equal(facts.deploy.needRailway, true);
     assert.equal(facts.ownerGo, null);
+  });
+
+  // Codex-review (lokal runde): klassifikatorens roede linjer gaelder stadig for Dependabot.
+  const ghFor = (files, commits = [commit(meta([['actions/setup-node', 'minor']]))]) => {
+    const calls = [];
+    return {
+      calls,
+      json(args) {
+        const path = args.at(-1);
+        calls.push(path);
+        if (/\/files\?/.test(path)) return [files];
+        if (/\/commits\?/.test(path)) return [commits];
+        throw new Error(`uventet kald: ${path}`);
+      },
+      text() { throw new Error('uventet gh.text'); },
+    };
+  };
+
+  it('release/ops-workflow (deploy-verify) forbliver ejer-go, selv med ren versionslinje', () => {
+    const files = [{ filename: '.github/workflows/deploy-verify.yml', status: 'modified', patch: wfPatch('v7.1.0', 'v7.2.0') }];
+    const gh = ghFor(files);
+    const facts = classifyForTrain(depPr({ changedFiles: 1, title: 'chore(deps): bump the gha-all group with 1 update' }), { repo: 'o/r', gh });
+    assert.equal(facts.classification.category, 'ejer-go');
+    assert.match(facts.classification.reason, /release\/deploy\/overvaagning/);
+    assert.ok(!gh.calls.some((c) => /\/commits\?/.test(c)), 'ejer-go fra klassifikatoren: ingen Dependabot-dom');
+    const plain = [{ filename: '.github/workflows/ci.yml', status: 'modified', patch: wfPatch('v7.1.0', 'v7.2.0') }];
+    assert.equal(classifyForTrain(depPr({ changedFiles: 1 }), { repo: 'o/r', gh: ghFor(plain) }).classification.category, 'c');
+  });
+
+  it('klaebende ejer-go-markoer staar; kun koeens markoer for den blinde vinkel loeftes', () => {
+    const files = [pkgJson('express', '5.1.0', '5.2.0'), LOCK];
+    const dep = (body) => depPr({ changedFiles: 2, comments: [{ author: { login: OWNER }, body }] });
+    const blind = `${OWNER_GO_MARKER}\nmerge-koe: EJER-GO: kraever ejer-go [Dependabot: ukendt bump eller filer ud over package*.json] (klaebende, hard rule 35)`;
+    const major = `${OWNER_GO_MARKER}\nmerge-koe: EJER-GO: kraever ejer-go [Dependabot major] (klaebende, hard rule 35)`;
+    const commits = [commit(meta([['express', 'minor']]))];
+    assert.equal(classifyForTrain(dep(blind), { repo: 'o/r', gh: ghFor(files, commits) }).classification.category, 'c');
+    const kept = classifyForTrain(dep(major), { repo: 'o/r', gh: ghFor(files, commits) }).classification;
+    assert.equal(kept.category, 'ejer-go');
+    assert.match(kept.reason, /^klaebende/);
+    const both = depPr({ changedFiles: 2, comments: [{ body: blind }, { body: major }] });
+    assert.equal(classifyForTrain(both, { repo: 'o/r', gh: ghFor(files, commits) }).classification.category, 'ejer-go');
+  });
+
+  it('risk:high-label paa en Dependabot-PR forbliver ejer-go', () => {
+    const files = [pkgJson('express', '5.1.0', '5.2.0'), LOCK];
+    const facts = classifyForTrain(depPr({ changedFiles: 2, labels: [{ name: 'dependencies' }, { name: 'risk:high' }] }), { repo: 'o/r', gh: ghFor(files, [commit(meta([['express', 'minor']]))]) });
+    assert.equal(facts.classification.category, 'ejer-go');
+    assert.match(facts.classification.reason, /risk:high/);
+  });
+
+  it('klassifikatorens blinde vinkel er stadig den tekst toget genkender (drift-vagt)', () => {
+    const shared = classifyPr({ ...depPr(), files: [{ path: 'backend/package.json' }, { path: '.github/workflows/ci.yml' }] });
+    assert.equal(shared.category, 'ejer-go');
+    assert.equal(dependabotBlindSpotOnly(shared, []), true);
+  });
+
+  it('citeret scoped navn i metadata (sikkerhedsopdatering) udledes korrekt', () => {
+    const message = 'chore(deps): bump @scope/pkg from 2.3.4 to 2.3.5\n\nBumps [@scope/pkg](https://x) from 2.3.4 to 2.3.5.\n\n---\nupdated-dependencies:\n- dependency-name: "@scope/pkg"\n  dependency-version: 2.3.5\n  dependency-type: indirect\n...\n';
+    assert.equal(classify({}, { files: [LOCK], commits: [commit(message)] }).category, 'c');
   });
 
   it('versionBumpKind', () => {
