@@ -2,18 +2,22 @@ name: Dependabot major issues
 
 # #9374 (ejer-beslutning 14/12, #9289): Dependabot ignorerer semver-major, saa
 # dette workflow opretter ét issue pr. pakke+maal-major en gang om maaneden.
+# Sikkerhedsdelen koeres desuden hver mandag (--security-only), saa en rettelse
+# der kraever en major ikke venter op til en maaned.
 # Sikkerhed: `npm audit` i hver npm-mappe; fund hvor rettelsen kraever en major
 # bliver et [deps][security]-issue med priority:high (GitHub Actions daekkes ikke
 # af npm audit).
 # Idempotent: noeglen (pakke + maal-major) ligger som skjult markoer i issue-body.
 # Eksisterende issues med samme noegle springes over, baade AABNE og LUKKEDE: et
-# lukket issue genoprettes ikke. Fejl ved releases/latest-opslag for Actions
+# lukket issue genoprettes ikke, medmindre der er kommet en NY advisory. Fejl ved releases/latest-opslag for Actions
 # vises som advarsel i loggen og i job-summary.
 
 on:
   schedule:
     # Den 1. i maaneden 06:00 UTC (efter Dependabots maanedlige koersel).
     - cron: '0 6 1 * *'
+    # Hver mandag 06:30 UTC: kun sikkerhed.
+    - cron: '30 6 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -40,8 +44,9 @@ jobs:
           node-version: 24
 
       # Dev-, optional- og peer-afhaengigheder vises kun af `npm outdated`, naar de er installeret.
-    # `npm audit` i scriptet laeser lockfilen og daekker alle deps, ogsaa dev.
+      # `npm audit` i scriptet laeser lockfilen og daekker alle deps, ogsaa dev.
       - name: Install dependencies (no scripts)
+        if: github.event.schedule != '30 6 * * 1'
         run: |
           for d in . backend frontend marketing; do
             (cd "$d" && npm ci --ignore-scripts --no-audit --no-fund)
@@ -50,4 +55,4 @@ jobs:
       - name: Create issues for new majors
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/dependabot-major-issues.mjs
+        run: node scripts/dependabot-major-issues.mjs ${{ github.event.schedule == '30 6 * * 1' && '--security-only' || '' }}

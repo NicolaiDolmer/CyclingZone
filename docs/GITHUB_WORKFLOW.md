@@ -442,7 +442,7 @@ af en faktisk deployment-/probe-fejl.
 
 **Dependabot** (`.github/dependabot.yml`) — opretter automatisk PRs for forældede afhængigheder:
 - `npm` i `/` (rod), `/backend`, `/frontend` og `/marketing` samt `github-actions` i `/` — månedligt (#9374), én grupperet minor/patch-PR pr. område
-- Major-spring ignoreres af Dependabot (`dependency-name: "*"`, semver-major). `.github/workflows/dependabot-major-issues.yml` opretter ét issue pr. pakke+major den 1. i måneden til en dagsession. Sikkerhedsopdateringer har egen sti og er ikke bundet til månedsplanen (se PR #9377 om major-ignore-forbeholdet).
+- Major-spring ignoreres af Dependabot (`dependency-name: "*"`, semver-major). `.github/workflows/dependabot-major-issues.yml` opretter ét issue pr. pakke+major den 1. i måneden til en dagsession. Hver mandag køres kun sikkerhedsdelen; en ny advisory giver et nyt issue, også når det gamle er lukket. Sikkerhedsopdateringer har egen sti og er ikke bundet til månedsplanen (se PR #9377 om major-ignore-forbeholdet).
 
 **Dependency Review** (`.github/workflows/dependency-review.yml`) — PR-gate:
 - Kører på alle PRs

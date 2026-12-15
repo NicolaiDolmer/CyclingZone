@@ -9,6 +9,7 @@ import {
   issueTitle,
   securityIssueTitle,
   issueKey,
+  advisoryKey,
   markerFor,
   existingKeysFrom,
   parseNpmOutdated,
@@ -356,6 +357,36 @@ test('syncIssues: almindelig major-issue findes allerede, sikkerhedsfund oprette
     parseNpmAudit(AUDIT_FIXTURE)
   );
   assert.deepEqual(store.map((s) => s.title), [securityIssueTitle('build-kit', '5')]);
+});
+
+test('syncIssues: ny advisory med samme rettelse giver nyt issue, ogsaa naar det gamle er lukket', () => {
+  const store = [];
+  const sync = (security) =>
+    syncIssues([], { existingKeys: existingKeysFrom(store), createIssue: (title, body) => store.push({ title, body }) }, security);
+  const adv = (id) => ({ id, severity: 'critical', pkg: 'next' });
+  const next = (...ids) => [{ name: 'next', to: '17', severity: 'critical', advisories: ids.map(adv) }];
+
+  assert.equal(sync(next('GHSA-aaaa-aaaa-aaaa')).created.length, 1);
+  assert.equal(sync(next('GHSA-aaaa-aaaa-aaaa')).created.length, 0, 'samme advisory = intet nyt issue');
+  assert.equal(sync(next('GHSA-aaaa-aaaa-aaaa', 'GHSA-bbbb-bbbb-bbbb')).created.length, 1);
+  assert.match(store[1].body, /GHSA-bbbb-bbbb-bbbb/);
+  assert.doesNotMatch(store[1].body, /GHSA-aaaa-aaaa-aaaa/, 'kun den nye advisory staar i opfoelgningen');
+  assert.match(store[1].body, /nye siden da/);
+  assert.equal(sync(next('GHSA-aaaa-aaaa-aaaa', 'GHSA-bbbb-bbbb-bbbb')).created.length, 0);
+  assert.ok(existingKeysFrom(store).has(advisoryKey('next', '17', 'GHSA-bbbb-bbbb-bbbb')));
+});
+
+test('parseNpmAudit: ingen rettelse og nedgradering bliver advarsler, ikke tavse eller "major kraeves"', () => {
+  const warnings = [];
+  const vulnerabilities = {
+    laast: { severity: 'critical', via: [{ source: 7, name: 'laast', severity: 'critical' }], fixAvailable: false },
+    next: { severity: 'high', via: [{ source: 8, name: 'next', severity: 'high' }], fixAvailable: { name: 'next', version: '9.3.3', isSemVerMajor: true } },
+  };
+  const out = parseNpmAudit(JSON.stringify({ vulnerabilities }), { lockVersions: { next: '16.1.0' }, warnings, source: 'marketing/package.json' });
+  assert.deepEqual(out, []);
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /marketing\/package\.json: laast er saarbar \(critical: npm-7\), men npm har ingen rettelse/);
+  assert.match(warnings[1], /nedgradering \(next 16\.1\.0 -> 9\.3\.3\)/);
 });
 
 test('syncIssues --dry-run opretter intet', () => {

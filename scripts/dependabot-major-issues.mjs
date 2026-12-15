@@ -28,9 +28,13 @@
 // sikkerhed `<!-- dependabot-major-security:<pakke>@<major> -->`). Eksisterende
 // issues findes via markoeren, aabne OG lukkede; et lukket issue genoprettes
 // ikke. Et sikkerheds-issue daekker ogsaa den almindelige major for samme noegle.
+// Et sikkerheds-issue har desuden en markoer pr. advisory (`...@<major>#<id>`):
+// en NY advisory med samme rettelse giver et nyt issue, ogsaa naar det gamle er
+// lukket, saa en ny saarbarhed aldrig skjules af en tidligere beslutning.
 //
 // Usage:
-//   node scripts/dependabot-major-issues.mjs [--dry-run]
+//   node scripts/dependabot-major-issues.mjs [--dry-run] [--security-only]
+//   --security-only: kun `npm audit` (ugentlig koersel); majors tages maanedligt.
 //
 // Ren Node, ingen ekstra afhaengigheder. Kraever `gh` + `npm` paa PATH.
 
@@ -73,12 +77,17 @@ export function issueKey(kind, name, to) {
   return `${kind === 'security' ? `${MARKER_PREFIX}-security` : MARKER_PREFIX}:${name}@${to}`;
 }
 
+/** Noegle for een advisory under et sikkerheds-issue. @returns {string} */
+export function advisoryKey(name, to, id) {
+  return `${issueKey('security', name, to)}#${String(id).replace(/[^A-Za-z0-9._:/-]/g, '_')}`;
+}
+
 /** @returns {string} */
 export function markerFor(key) {
   return `<!-- ${key} -->`;
 }
 
-const MARKER_RE = /<!--\s*(dependabot-major(?:-security)?:\S+@\d+)\s*-->/g;
+const MARKER_RE = /<!--\s*(dependabot-major(?:-security)?:\S+@\d+(?:#[A-Za-z0-9._:/-]+)?)\s*-->/g;
 const LEGACY_TITLE_RE = /^\[deps\] (\S+) \d+ -> (\d+) \(major, dagsession\)$/;
 const LEGACY_SECURITY_TITLE_RE = /^\[deps\]\[security\] (\S+) -> (\d+) \(/;
 
@@ -166,10 +175,14 @@ function advisoryId(via) {
  * (`fixAvailable.isSemVerMajor === true`). Pakken er den, npm skal opgradere
  * (`fixAvailable.name`), ikke noedvendigvis den saarbare transitive pakke.
  *
+ * Fund uden en brugbar major-rettelse (ingen rettelse, eller npm foreslaar en
+ * nedgradering) bliver en advarsel i `opts.warnings`, aldrig tavse.
+ *
  * @param {string} auditJson
+ * @param {{ lockVersions?: Record<string,string>, warnings?: string[], source?: string }} [opts]
  * @returns {Array<{name: string, to: string, severity: string, advisories: Array<{id: string, severity: string, pkg: string, url?: string}>}>}
  */
-export function parseNpmAudit(auditJson) {
+export function parseNpmAudit(auditJson, opts = {}) {
   const text = (auditJson ?? '').trim();
   if (!text) return [];
   const data = JSON.parse(text);
@@ -190,12 +203,27 @@ export function parseNpmAudit(auditJson) {
     return out;
   };
 
+  const warn = (name, v, why) => opts.warnings?.push(
+    `${opts.source ? `${opts.source}: ` : ''}${name} er saarbar (${v?.severity ?? 'ukendt'}: ${advisoriesOf(name).map((a) => a.id).join(', ') || 'ukendt advisory'}), ${why}`
+  );
   const groups = new Map();
   for (const [name, v] of Object.entries(vulns)) {
     const fix = v?.fixAvailable;
+    if (!fix) {
+      warn(name, v, 'men npm har ingen rettelse.');
+      continue;
+    }
     if (!fix || typeof fix !== 'object' || fix.isSemVerMajor !== true) continue;
     const to = majorOf(fix.version);
-    if (!fix.name || to === null) continue;
+    if (!fix.name || to === null) {
+      warn(name, v, 'men npm\'s forslag til rettelse kan ikke laeses.');
+      continue;
+    }
+    const installed = majorOf(opts.lockVersions?.[fix.name]);
+    if (installed !== null && to <= installed) {
+      warn(name, v, `men npm foreslaar en nedgradering (${fix.name} ${opts.lockVersions[fix.name]} -> ${fix.version}).`);
+      continue;
+    }
     const key = `${fix.name}\u0000${to}`;
     let g = groups.get(key);
     if (!g) {
@@ -306,8 +334,8 @@ export function syncIssues(majors, io, security = []) {
   const created = [];
   const skipped = [];
 
-  const handle = (key, title, body, labels) => {
-    if (keys.has(key)) {
+  const handle = (key, title, body, labels, covered = keys.has(key)) => {
+    if (covered) {
       skipped.push(title);
       log(`findes: ${title}`);
       return;
@@ -331,7 +359,12 @@ export function syncIssues(majors, io, security = []) {
   );
   for (const s of secGroups) {
     const key = issueKey('security', s.name, s.to);
-    handle(key, securityIssueTitle(s.name, s.to), securityIssueBody(s, key), SECURITY_LABELS);
+    const fresh = s.advisories.filter((a) => !keys.has(advisoryKey(s.name, s.to, a.id)));
+    const covered = s.advisories.length ? fresh.length === 0 : keys.has(key);
+    // Kun de nye advisories i et opfoelgende issue; de gamle staar i det tidligere.
+    const shown = s.advisories.length ? { ...s, advisories: fresh, followUp: keys.has(key) } : s;
+    handle(key, securityIssueTitle(s.name, s.to), securityIssueBody(shown, key), SECURITY_LABELS, covered);
+    for (const a of s.advisories) keys.add(advisoryKey(s.name, s.to, a.id));
     keys.add(issueKey('major', s.name, s.to));
   }
 
@@ -368,6 +401,7 @@ export function securityIssueBody(s, key = issueKey('security', s.name, s.to)) {
   const sources = s.sources?.length ? s.sources : s.source ? [s.source] : [];
   return [
     `\`npm audit\` fandt sikkerhedshuller, hvor rettelsen kraever en major: \`${s.name}\` -> ${s.to}. Hoejeste severity: **${s.severity}**.`,
+    s.followUp ? 'Der findes allerede et issue for samme opgradering; advisories herunder er nye siden da.' : '',
     'Dependabot ignorerer majors (ejer-beslutning 14/12, #9289), og det er udokumenteret om security-update-PR\'er for majors ogsaa undertrykkes. Derfor dette issue.',
     sources.length ? `Fundet i: ${sources.map((x) => `\`${x}\``).join(', ')}` : '',
     '',
@@ -377,7 +411,8 @@ export function securityIssueBody(s, key = issueKey('security', s.name, s.to)) {
     '',
     'Tages hurtigst muligt: laes changelog/migreringsguide, opgrader, koer fuld verifikation.',
     '',
-    `Oprettet automatisk af \`.github/workflows/dependabot-major-issues.yml\`. Noegle: \`${key}\` (lukket issue = genoprettes ikke).`,
+    `Oprettet automatisk af \`.github/workflows/dependabot-major-issues.yml\`. Noegle: \`${key}\` (lukket issue = genoprettes ikke for de samme advisories).`,
+    ...s.advisories.map((a) => markerFor(advisoryKey(s.name, s.to, a.id))),
     markerFor(key),
   ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
 }
@@ -439,6 +474,7 @@ function listCandidateIssues() {
 
 function main(argv) {
   const dryRun = argv.includes('--dry-run');
+  const securityOnly = argv.includes('--security-only');
   const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
   const all = [];
   const security = [];
@@ -450,12 +486,12 @@ function main(argv) {
     const source = dir === '.' ? 'package.json (rod)' : `${dir}/package.json`;
     const lockPath = join(cwd, 'package-lock.json');
     const lock = existsSync(lockPath) ? lockVersionsFrom(readFileSync(lockPath, 'utf8')) : {};
-    for (const m of parseNpmOutdated(npmJson(['outdated', '--json'], cwd), lock)) all.push({ ...m, source });
-    for (const s of parseNpmAudit(npmJson(['audit', '--json'], cwd))) security.push({ ...s, source });
+    if (!securityOnly) for (const m of parseNpmOutdated(npmJson(['outdated', '--json'], cwd), lock)) all.push({ ...m, source });
+    for (const s of parseNpmAudit(npmJson(['audit', '--json'], cwd), { lockVersions: lock, warnings, source })) security.push({ ...s, source });
   }
 
   const wfDir = join(root, '.github/workflows');
-  const uses = parseActionsUses(
+  const uses = securityOnly ? [] : parseActionsUses(
     readdirSync(wfDir).filter((f) => /\.ya?ml$/.test(f)).map((f) => readFileSync(join(wfDir, f), 'utf8')).join('\n')
   );
   const latestTag = (repo) => run('gh', ['api', `repos/${repo}/releases/latest`, '--jq', '.tag_name']).trim();
