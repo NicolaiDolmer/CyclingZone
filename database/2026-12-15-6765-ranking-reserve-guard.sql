@@ -63,15 +63,21 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.ranking_shadow_read_failures_6765 TO 
 -- holdet maales paa samme ur som kildevalget; NULL = databasens ur.
 -- Holdet slutter dog aldrig senere end en time efter databasens eget ur: et
 -- klient-ur, der gaar forkert (eller er langt i fremtiden), kan ikke laase
--- reserven fast i laengere tid.
+-- reserven fast i laengere tid. Loftet maales derfor aldrig paa p_now.
+-- Databasens ur er clock_timestamp(). Kun tests styrer det (AGENTS regel 16)
+-- med sessionsindstillingen cz.ranking_reserve_db_clock_6765; prod saetter den
+-- aldrig, og PostgREST kan ikke saette den. Den flytter kun loftet, og en
+-- forbindelse med raa SQL kan allerede skrive tabellen direkte.
 CREATE OR REPLACE FUNCTION public.note_ranking_shadow_read_failure_6765(
   p_path text DEFAULT NULL, p_hold_seconds integer DEFAULT 300, p_now timestamptz DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY INVOKER
 SET search_path=public,pg_temp SET lock_timeout='2s' AS $$
 DECLARE
-  v_now timestamptz := coalesce(p_now, clock_timestamp());
+  v_db_now timestamptz := coalesce(
+    nullif(current_setting('cz.ranking_reserve_db_clock_6765', true), '')::timestamptz, clock_timestamp());
+  v_now timestamptz := coalesce(p_now, v_db_now);
   v_hold interval := make_interval(secs => least(greatest(coalesce(p_hold_seconds, 300), 0), 3600));
-  v_hold_cap timestamptz := clock_timestamp() + interval '1 hour';
+  v_hold_cap timestamptz := v_db_now + interval '1 hour';
   r public.ranking_shadow_read_failures_6765%ROWTYPE;
 BEGIN
   INSERT INTO public.ranking_shadow_read_failures_6765 AS f
