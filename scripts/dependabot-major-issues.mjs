@@ -1,20 +1,33 @@
 #!/usr/bin/env node
 // scripts/dependabot-major-issues.mjs
 // ============================================================
-// Opretter ET issue pr. pakke+major for direkte afhaengigheder med en ny
+// Opretter ET issue pr. pakke+maal-major for direkte afhaengigheder med en ny
 // major (#9374, ejer-beslutning 14/12, #9289 punkt 2-3).
 //
 // WHY: .github/dependabot.yml ignorerer semver-major-spring. Uden dette script
 // ville en ignoreret major aldrig blive synlig. Her bliver hver major et
 // issue, som tages i en dagsession.
 //
+// Sikkerhed: det er udokumenteret, om Dependabots `ignore` paa semver-major ogsaa
+// undertrykker security-update-PR'er, der kraever en major. Derfor koeres
+// `npm audit --json` (alle deps, ogsaa dev) i hver npm-mappe, og hvert fund hvor
+// rettelsen kraever en major (`fixAvailable.isSemVerMajor`) bliver et
+// `[deps][security]`-issue med priority:high. GitHub Actions daekkes ikke af
+// npm audit.
+//
 // Kilder:
 //   - npm-mapperne (backend, frontend, marketing, rod): `npm outdated --json`
-//     (current falder tilbage til lockfilen, naar node_modules ikke er installeret).
+//     (current falder tilbage til lockfilen, naar node_modules ikke er installeret)
+//     og `npm audit --json`.
 //   - GitHub Actions: pinnede `uses: ...@<sha> # vN` / `@vN` i workflows,
-//     sammenlignet med seneste release-tag via `gh api`.
+//     sammenlignet med seneste release-tag via `gh api`. Fejl ved opslaget
+//     bliver en advarsel i loggen og i job-summary, aldrig tavse.
 //
-// Idempotens: foer oprettelse soeges et issue (aabent eller lukket) med praecis samme titel.
+// Idempotens: noeglen er pakke + maal-major (ikke fra-major). Den indlejres som
+// skjult markoer i issue-body (`<!-- dependabot-major:<pakke>@<major> -->`, for
+// sikkerhed `<!-- dependabot-major-security:<pakke>@<major> -->`). Eksisterende
+// issues findes via markoeren, aabne OG lukkede; et lukket issue genoprettes
+// ikke. Et sikkerheds-issue daekker ogsaa den almindelige major for samme noegle.
 //
 // Usage:
 //   node scripts/dependabot-major-issues.mjs [--dry-run]
@@ -22,12 +35,19 @@
 // Ren Node, ingen ekstra afhaengigheder. Kraever `gh` + `npm` paa PATH.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const NPM_DIRS = ['backend', 'frontend', 'marketing', '.'];
 export const LABEL = 'dependencies';
+export const SECURITY_LABELS = [LABEL, 'priority:high'];
+export const MARKER_PREFIX = 'dependabot-major';
+const SEVERITY_RANK = { info: 0, low: 1, moderate: 2, high: 3, critical: 4 };
+
+// Kodepunkt-sammenligning: localeCompare afhaenger af maskinens locale (dansk
+// sorterer "aa" som "å"), saa raekkefoelgen ville variere mellem PC og CI.
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** @param {string|undefined|null} v */
 export function majorOf(v) {
@@ -38,6 +58,54 @@ export function majorOf(v) {
 /** @returns {string} */
 export function issueTitle(name, from, to) {
   return `[deps] ${name} ${from} -> ${to} (major, dagsession)`;
+}
+
+/** @returns {string} */
+export function securityIssueTitle(name, to) {
+  return `[deps][security] ${name} -> ${to} (major kræves for sikkerhedsrettelse)`;
+}
+
+/**
+ * Idempotens-noegle: pakke + maal-major. `kind` = 'major' | 'security'.
+ * @returns {string}
+ */
+export function issueKey(kind, name, to) {
+  return `${kind === 'security' ? `${MARKER_PREFIX}-security` : MARKER_PREFIX}:${name}@${to}`;
+}
+
+/** @returns {string} */
+export function markerFor(key) {
+  return `<!-- ${key} -->`;
+}
+
+const MARKER_RE = /<!--\s*(dependabot-major(?:-security)?:\S+@\d+)\s*-->/g;
+const LEGACY_TITLE_RE = /^\[deps\] (\S+) \d+ -> (\d+) \(major, dagsession\)$/;
+const LEGACY_SECURITY_TITLE_RE = /^\[deps\]\[security\] (\S+) -> (\d+) \(/;
+
+/**
+ * Samler idempotens-noegler fra eksisterende issues (aabne og lukkede).
+ * Primaert via den skjulte markoer i body; titlen bruges kun som fallback for
+ * issues uden markoer.
+ *
+ * @param {Array<{title?: string, body?: string}>} issues
+ * @returns {Set<string>}
+ */
+export function existingKeysFrom(issues) {
+  const keys = new Set();
+  for (const issue of issues ?? []) {
+    let found = false;
+    for (const m of String(issue?.body ?? '').matchAll(MARKER_RE)) {
+      keys.add(m[1]);
+      found = true;
+    }
+    if (found) continue;
+    const title = String(issue?.title ?? '');
+    const legacy = LEGACY_TITLE_RE.exec(title);
+    if (legacy) keys.add(issueKey('major', legacy[1], legacy[2]));
+    const legacySec = LEGACY_SECURITY_TITLE_RE.exec(title);
+    if (legacySec) keys.add(issueKey('security', legacySec[1], legacySec[2]));
+  }
+  return keys;
 }
 
 /**
@@ -63,7 +131,64 @@ export function parseNpmOutdated(outdatedJson, lockVersions = {}) {
     if (cm === null || lm === null || lm <= cm) continue;
     out.push({ name, from: String(cm), to: String(lm) });
   }
-  return out.sort((a, b) => a.name.localeCompare(b.name));
+  return out.sort((a, b) => cmp(a.name, b.name));
+}
+
+function advisoryId(via) {
+  const ghsa = /GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}/i.exec(String(via.url ?? ''));
+  if (ghsa) return ghsa[0];
+  return via.source !== undefined ? `npm-${via.source}` : String(via.url ?? 'ukendt');
+}
+
+/**
+ * Parser `npm audit --json` (auditReportVersion 2). Returnerer et fund pr.
+ * pakke+maal-major, hvor rettelsen kraever en semver-major
+ * (`fixAvailable.isSemVerMajor === true`). Pakken er den, npm skal opgradere
+ * (`fixAvailable.name`), ikke noedvendigvis den saarbare transitive pakke.
+ *
+ * @param {string} auditJson
+ * @returns {Array<{name: string, to: string, severity: string, advisories: Array<{id: string, severity: string, pkg: string, url?: string}>}>}
+ */
+export function parseNpmAudit(auditJson) {
+  const text = (auditJson ?? '').trim();
+  if (!text) return [];
+  const data = JSON.parse(text);
+  if (data.error) throw new Error(`npm audit fejlede: ${data.error.summary ?? data.error.code ?? 'ukendt fejl'}`);
+  const vulns = data.vulnerabilities ?? {};
+
+  // Foelger streng-referencer i `via` til de underliggende advisories.
+  const advisoriesOf = (name, seen = new Set()) => {
+    if (seen.has(name)) return [];
+    seen.add(name);
+    const out = [];
+    for (const via of vulns[name]?.via ?? []) {
+      if (typeof via === 'string') out.push(...advisoriesOf(via, seen));
+      else if (via && typeof via === 'object') {
+        out.push({ id: advisoryId(via), severity: String(via.severity ?? 'ukendt'), pkg: String(via.name ?? name), ...(via.url ? { url: String(via.url) } : {}) });
+      }
+    }
+    return out;
+  };
+
+  const groups = new Map();
+  for (const [name, v] of Object.entries(vulns)) {
+    const fix = v?.fixAvailable;
+    if (!fix || typeof fix !== 'object' || fix.isSemVerMajor !== true) continue;
+    const to = majorOf(fix.version);
+    if (!fix.name || to === null) continue;
+    const key = `${fix.name}\u0000${to}`;
+    let g = groups.get(key);
+    if (!g) {
+      g = { name: String(fix.name), to: String(to), severity: 'info', advisories: new Map() };
+      groups.set(key, g);
+    }
+    for (const a of advisoriesOf(name)) if (!g.advisories.has(a.id)) g.advisories.set(a.id, a);
+    const sev = String(v.severity ?? 'info');
+    if ((SEVERITY_RANK[sev] ?? -1) > (SEVERITY_RANK[g.severity] ?? -1)) g.severity = sev;
+  }
+  return [...groups.values()]
+    .map((g) => ({ ...g, advisories: [...g.advisories.values()].sort((a, b) => cmp(a.id, b.id)) }))
+    .sort((a, b) => cmp(a.name, b.name) || Number(a.to) - Number(b.to));
 }
 
 /**
@@ -100,84 +225,175 @@ export function parseActionsUses(source) {
     const prev = found.get(repo);
     if (prev === undefined || major < prev) found.set(repo, major);
   }
-  return [...found.entries()].map(([repo, major]) => ({ repo, major })).sort((a, b) => a.repo.localeCompare(b.repo));
+  return [...found.entries()].map(([repo, major]) => ({ repo, major })).sort((a, b) => cmp(a.repo, b.repo));
 }
 
 /**
  * @param {Array<{repo: string, major: number}>} uses
- * @param {(repo: string) => string|null} latestTag seneste release-tag, fx "v8.1.0"
+ * @param {(repo: string) => string|null} latestTag seneste release-tag, fx "v8.1.0".
+ *   Kaster ved opslagsfejl; fejlen bliver en advarsel, ikke tavs.
+ * @returns {{ majors: Array<{name: string, from: string, to: string}>, warnings: string[] }}
  */
 export function actionMajors(uses, latestTag) {
-  const out = [];
+  const majors = [];
+  const warnings = [];
   for (const { repo, major } of uses) {
-    const lm = majorOf(latestTag(repo));
-    if (lm !== null && lm > major) out.push({ name: repo, from: String(major), to: String(lm) });
+    let tag;
+    try {
+      tag = latestTag(repo);
+    } catch (err) {
+      warnings.push(`${repo}: releases/latest kunne ikke hentes (${errorSummary(err)}); major-tjek sprunget over.`);
+      continue;
+    }
+    const lm = majorOf(tag);
+    if (lm === null) {
+      warnings.push(`${repo}: releases/latest gav intet brugbart tag (${JSON.stringify(tag ?? null)}); major-tjek sprunget over.`);
+      continue;
+    }
+    if (lm > major) majors.push({ name: repo, from: String(major), to: String(lm) });
   }
-  return out;
+  return { majors, warnings };
+}
+
+/** @returns {string} kort fejlbeskrivelse uden token/headers */
+export function errorSummary(err) {
+  const stderr = typeof err?.stderr === 'string' ? err.stderr : '';
+  const line = (stderr || String(err?.message ?? err ?? '')).split('\n').map((l) => l.trim()).find(Boolean) ?? 'ukendt fejl';
+  return line.slice(0, 200);
+}
+
+function groupBy(items, keyOf, init, merge) {
+  const groups = new Map();
+  for (const it of items) {
+    const k = keyOf(it);
+    const g = groups.get(k);
+    if (!g) groups.set(k, init(it));
+    else merge(g, it);
+  }
+  return [...groups.values()];
 }
 
 /**
- * Opretter manglende issues. Idempotent via openIssueExists.
+ * Opretter manglende issues. Idempotent via noegler (pakke + maal-major).
  *
  * @param {Array<{name: string, from: string, to: string, source?: string}>} majors
- * @param {{ openIssueExists: (title: string) => boolean, createIssue: (title: string, body: string) => void, dryRun?: boolean, log?: (m: string) => void }} io
+ * @param {{ existingKeys: Set<string>, createIssue: (title: string, body: string, labels: string[]) => void, dryRun?: boolean, log?: (m: string) => void }} io
+ * @param {Array<{name: string, to: string, severity: string, advisories: Array<object>, source?: string}>} [security]
  */
-export function syncIssues(majors, io) {
+export function syncIssues(majors, io, security = []) {
   const log = io.log ?? (() => {});
+  const keys = io.existingKeys;
+  const created = [];
+  const skipped = [];
+
+  const handle = (key, title, body, labels) => {
+    if (keys.has(key)) {
+      skipped.push(title);
+      log(`findes: ${title}`);
+      return;
+    }
+    if (!io.dryRun) io.createIssue(title, body, labels);
+    keys.add(key);
+    created.push(title);
+    log(`${io.dryRun ? 'ville oprette' : 'oprettet'}: ${title}`);
+  };
+
+  // Sikkerhed foerst: et sikkerheds-issue daekker ogsaa den almindelige major.
+  const secGroups = groupBy(
+    security,
+    (s) => `${s.name}\u0000${s.to}`,
+    (s) => ({ ...s, advisories: [...s.advisories], sources: s.source ? [s.source] : [] }),
+    (g, s) => {
+      if ((SEVERITY_RANK[s.severity] ?? -1) > (SEVERITY_RANK[g.severity] ?? -1)) g.severity = s.severity;
+      for (const a of s.advisories) if (!g.advisories.some((x) => x.id === a.id)) g.advisories.push(a);
+      if (s.source) g.sources.push(s.source);
+    }
+  );
+  for (const s of secGroups) {
+    const key = issueKey('security', s.name, s.to);
+    handle(key, securityIssueTitle(s.name, s.to), securityIssueBody(s, key), SECURITY_LABELS);
+    keys.add(issueKey('major', s.name, s.to));
+  }
+
   // Grupper pr. pakke + maal-major: lavest fra-major i titlen, alle manifester i body.
-  const groups = new Map();
-  for (const m of majors) {
-    const key = `${m.name}\u0000${m.to}`;
-    const g = groups.get(key);
-    if (!g) groups.set(key, { ...m, sources: m.source ? [`${m.source} (${m.from})`] : [] });
-    else {
+  const majGroups = groupBy(
+    majors,
+    (m) => `${m.name}\u0000${m.to}`,
+    (m) => ({ ...m, sources: m.source ? [`${m.source} (${m.from})`] : [] }),
+    (g, m) => {
       if (Number(m.from) < Number(g.from)) g.from = m.from;
       if (m.source) g.sources.push(`${m.source} (${m.from})`);
     }
-  }
-  const seen = new Set();
-  const created = [];
-  const skipped = [];
-  for (const m of groups.values()) {
-    const title = issueTitle(m.name, m.from, m.to);
-    if (seen.has(title)) continue;
-    seen.add(title);
-    if (io.openIssueExists(title)) {
-      skipped.push(title);
-      log(`findes: ${title}`);
-      continue;
-    }
-    if (!io.dryRun) io.createIssue(title, issueBody(m));
-    created.push(title);
-    log(`${io.dryRun ? 'ville oprette' : 'oprettet'}: ${title}`);
+  );
+  for (const m of majGroups) {
+    const key = issueKey('major', m.name, m.to);
+    handle(key, issueTitle(m.name, m.from, m.to), issueBody(m, key), [LABEL]);
   }
   return { created, skipped };
 }
 
-export function issueBody(m) {
+export function issueBody(m, key = issueKey('major', m.name, m.to)) {
   return [
     `Dependabot ignorerer majors (ejer-beslutning 14/12, #9289). \`${m.name}\` har en ny major: ${m.from} -> ${m.to}.`,
     m.sources?.length ? `Fundet i: ${m.sources.map((s) => `\`${s}\``).join(', ')}` : m.source ? `Fundet i: \`${m.source}\`` : '',
     '',
     'Tages i en dagsession: laes changelog/migreringsguide, opgrader, koer fuld verifikation.',
     '',
-    'Oprettet automatisk af `.github/workflows/dependabot-major-issues.yml`.',
+    `Oprettet automatisk af \`.github/workflows/dependabot-major-issues.yml\`. Noegle: \`${key}\` (lukket issue = genoprettes ikke).`,
+    markerFor(key),
   ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
+}
+
+export function securityIssueBody(s, key = issueKey('security', s.name, s.to)) {
+  const sources = s.sources?.length ? s.sources : s.source ? [s.source] : [];
+  return [
+    `\`npm audit\` fandt sikkerhedshuller, hvor rettelsen kraever en major: \`${s.name}\` -> ${s.to}. Hoejeste severity: **${s.severity}**.`,
+    'Dependabot ignorerer majors (ejer-beslutning 14/12, #9289), og det er udokumenteret om security-update-PR\'er for majors ogsaa undertrykkes. Derfor dette issue.',
+    sources.length ? `Fundet i: ${sources.map((x) => `\`${x}\``).join(', ')}` : '',
+    '',
+    '| Advisory | Severity | Saarbar pakke |',
+    '| --- | --- | --- |',
+    ...s.advisories.map((a) => `| ${a.url ? `[${a.id}](${a.url})` : a.id} | ${a.severity} | \`${a.pkg}\` |`),
+    '',
+    'Tages hurtigst muligt: laes changelog/migreringsguide, opgrader, koer fuld verifikation.',
+    '',
+    `Oprettet automatisk af \`.github/workflows/dependabot-major-issues.yml\`. Noegle: \`${key}\` (lukket issue = genoprettes ikke).`,
+    markerFor(key),
+  ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
+}
+
+/**
+ * Markdown til $GITHUB_STEP_SUMMARY.
+ * @param {{ majorsFound: number, securityFound: number, created: string[], skipped: string[], warnings: string[], dryRun?: boolean }} r
+ */
+export function buildSummary(r) {
+  const lines = [
+    '## Dependabot major issues',
+    '',
+    `- Majors fundet: ${r.majorsFound}`,
+    `- Sikkerhedsfund der kraever major: ${r.securityFound}`,
+    `- ${r.dryRun ? 'Ville oprette' : 'Oprettet'}: ${r.created.length}`,
+    `- Fandtes allerede (aabne eller lukkede): ${r.skipped.length}`,
+  ];
+  if (r.created.length) lines.push('', `### ${r.dryRun ? 'Ville oprette' : 'Oprettet'}`, ...r.created.map((t) => `- ${t}`));
+  if (r.warnings.length) lines.push('', `### Advarsler (${r.warnings.length})`, ...r.warnings.map((w) => `- ${w}`));
+  lines.push('', '_GitHub Actions daekkes ikke af npm audit; kun major-tjek via releases/latest._');
+  return lines.join('\n') + '\n';
 }
 
 // ---------------------------------------------------------------------------
 // CLI (netvaerk/proces-kald lever kun her)
 // ---------------------------------------------------------------------------
 function run(cmd, args, opts = {}) {
-  return execFileSync(cmd, args, { encoding: 'utf8', shell: cmd === 'npm' && process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'], ...opts });
+  return execFileSync(cmd, args, { encoding: 'utf8', shell: cmd === 'npm' && process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024, ...opts });
 }
 
-function npmOutdated(cwd) {
+// npm outdated/audit afslutter med exit 1 naar der er fund; stdout har JSON'en.
+// Kun en gyldig rapport accepteres, ellers fejler koerslen hoejlydt.
+function npmJson(args, cwd) {
   try {
-    return run('npm', ['outdated', '--json'], { cwd });
+    return run('npm', args, { cwd });
   } catch (err) {
-    // npm outdated afslutter med exit 1 naar noget er forældet; stdout har JSON'en.
-    // Kun en gyldig outdated-rapport accepteres, ellers fejler koerslen hoejlydt.
     if (typeof err.stdout === 'string' && err.stdout.trim()) {
       const parsed = JSON.parse(err.stdout);
       if (!parsed.error) return err.stdout;
@@ -186,50 +402,64 @@ function npmOutdated(cwd) {
   }
 }
 
+function listCandidateIssues() {
+  const fields = ['--json', 'number,title,body'];
+  const byLabel = JSON.parse(run('gh', ['issue', 'list', '--state', 'all', '--label', LABEL, ...fields, '--limit', '1000']));
+  const byMarker = JSON.parse(run('gh', ['issue', 'list', '--state', 'all', '--search', `${MARKER_PREFIX} in:body`, ...fields, '--limit', '1000']));
+  const byNumber = new Map();
+  for (const i of [...byLabel, ...byMarker]) byNumber.set(i.number, i);
+  return [...byNumber.values()];
+}
+
 function main(argv) {
   const dryRun = argv.includes('--dry-run');
   const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
   const all = [];
+  const security = [];
+  const warnings = [];
 
   for (const dir of NPM_DIRS) {
     const cwd = join(root, dir);
     if (!existsSync(join(cwd, 'package.json'))) continue;
+    const source = dir === '.' ? 'package.json (rod)' : `${dir}/package.json`;
     const lockPath = join(cwd, 'package-lock.json');
     const lock = existsSync(lockPath) ? lockVersionsFrom(readFileSync(lockPath, 'utf8')) : {};
-    const majors = parseNpmOutdated(npmOutdated(cwd), lock);
-    for (const m of majors) all.push({ ...m, source: dir === '.' ? 'package.json (rod)' : `${dir}/package.json` });
+    for (const m of parseNpmOutdated(npmJson(['outdated', '--json'], cwd), lock)) all.push({ ...m, source });
+    for (const s of parseNpmAudit(npmJson(['audit', '--json'], cwd))) security.push({ ...s, source });
   }
 
   const wfDir = join(root, '.github/workflows');
   const uses = parseActionsUses(
     readdirSync(wfDir).filter((f) => /\.ya?ml$/.test(f)).map((f) => readFileSync(join(wfDir, f), 'utf8')).join('\n')
   );
-  const tagCache = new Map();
-  const latestTag = (repo) => {
-    if (tagCache.has(repo)) return tagCache.get(repo);
-    let tag = null;
-    try {
-      tag = run('gh', ['api', `repos/${repo}/releases/latest`, '--jq', '.tag_name']).trim();
-    } catch {
-      tag = null;
-    }
-    tagCache.set(repo, tag);
-    return tag;
-  };
-  for (const m of actionMajors(uses, latestTag)) all.push({ ...m, source: '.github/workflows' });
+  const latestTag = (repo) => run('gh', ['api', `repos/${repo}/releases/latest`, '--jq', '.tag_name']).trim();
+  const actions = actionMajors(uses, latestTag);
+  for (const m of actions.majors) all.push({ ...m, source: '.github/workflows' });
+  warnings.push(...actions.warnings);
+  const inActions = !!process.env.GITHUB_ACTIONS;
+  for (const w of warnings) console.warn(inActions ? `::warning title=dependabot-major-issues::${w}` : `ADVARSEL: ${w}`);
 
-  const { created, skipped } = syncIssues(all, {
-    dryRun,
-    log: (m) => console.log(m),
-    openIssueExists: (title) => {
-      const res = run('gh', ['issue', 'list', '--state', 'all', '--label', LABEL, '--search', `${title.split(' ')[1]} in:title`, '--json', 'title', '--limit', '100']);
-      return JSON.parse(res).some((i) => i.title === title);
+  const { created, skipped } = syncIssues(
+    all,
+    {
+      dryRun,
+      log: (m) => console.log(m),
+      existingKeys: existingKeysFrom(listCandidateIssues()),
+      createIssue: (title, body, labels) => {
+        run('gh', ['issue', 'create', '--title', title, '--body', body, ...labels.flatMap((l) => ['--label', l])]);
+      },
     },
-    createIssue: (title, body) => {
-      run('gh', ['issue', 'create', '--title', title, '--body', body, '--label', LABEL]);
-    },
-  });
-  console.log(`\nMajors fundet: ${all.length}. ${dryRun ? 'Ville oprette' : 'Oprettet'}: ${created.length}. Fandtes allerede: ${skipped.length}.`);
+    security
+  );
+  console.log(
+    `\nMajors fundet: ${all.length}. Sikkerhedsfund (major): ${security.length}. ${dryRun ? 'Ville oprette' : 'Oprettet'}: ${created.length}. Fandtes allerede: ${skipped.length}. Advarsler: ${warnings.length}.`
+  );
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(
+      process.env.GITHUB_STEP_SUMMARY,
+      buildSummary({ majorsFound: all.length, securityFound: security.length, created, skipped, warnings, dryRun })
+    );
+  }
   return 0;
 }
 

@@ -1,8 +1,14 @@
 name: Dependabot major issues
 
 # #9374 (ejer-beslutning 14/12, #9289): Dependabot ignorerer semver-major, saa
-# dette workflow opretter ét issue pr. pakke+major en gang om maaneden.
-# Idempotent: eksisterende aabne issues med samme titel springes over.
+# dette workflow opretter ét issue pr. pakke+maal-major en gang om maaneden.
+# Sikkerhed: `npm audit` i hver npm-mappe; fund hvor rettelsen kraever en major
+# bliver et [deps][security]-issue med priority:high (GitHub Actions daekkes ikke
+# af npm audit).
+# Idempotent: noeglen (pakke + maal-major) ligger som skjult markoer i issue-body.
+# Eksisterende issues med samme noegle springes over, baade AABNE og LUKKEDE: et
+# lukket issue genoprettes ikke. Fejl ved releases/latest-opslag for Actions
+# vises som advarsel i loggen og i job-summary.
 
 on:
   schedule:
@@ -34,6 +40,7 @@ jobs:
           node-version: 24
 
       # Dev-, optional- og peer-afhaengigheder vises kun af `npm outdated`, naar de er installeret.
+    # `npm audit` i scriptet laeser lockfilen og daekker alle deps, ogsaa dev.
       - name: Install dependencies (no scripts)
         run: |
           for d in . backend frontend marketing; do
