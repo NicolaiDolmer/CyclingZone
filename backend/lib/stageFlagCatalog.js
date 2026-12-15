@@ -31,6 +31,8 @@ export function isValidFlagStage(stage) {
  */
 export const STAGE_FLAGS = Object.freeze([
   { key: "ranking_shadow_decoupled_6765", area: "race-day", label: "Rangliste: uafhængigt skyggepas" },
+  // #6765 PR 1: reservens vagt (kildevalg efter kvittering, varigt læsefejl-signal). Seedet off; ejer-only flip.
+  { key: "ranking_reserve_guard_6765", area: "race-day", label: "Rangliste: reservens vagt" },
   // ── Spiller-vendte funktioner ─────────────────────────────────────────────
   { key: "academy_enabled", area: "academy", label: "Akademi" },
   { key: "academy_intake_pull_enabled", area: "academy", label: "Akademi — træk af nye talenter" },
