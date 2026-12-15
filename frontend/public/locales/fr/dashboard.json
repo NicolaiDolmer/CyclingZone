@@ -479,28 +479,36 @@
     }
   },
   "onboardingProgress": {
-    "header": "Pour commencer · {completed}/{total} étapes terminées",
+    "title": "Ton premier jour",
+    "count": "{completed}/{total} fait",
+    "countShort": "{completed}/{total}",
+    "doneSr": "(fait)",
     "steps": {
-      "first_bid_placed": "Place ta première enchère",
-      "first_training_run": "Lance ton premier jour d'entraînement",
-      "first_squad_selected": "Sélectionne ton effectif pour une course",
-      "board_plan_set": "Négocie un plan avec la direction",
+      "youth_signed": "Recrute 6 jeunes coureurs",
+      "training_plan_chosen": "Choisis un plan d'entraînement",
+      "first_squad_selected": "Sélectionne des coureurs pour ta prochaine course",
+      "board_plan_set": "Plan de la direction"
+    },
+    "hints": {
+      "youth_signed": "Lance ton équipe juniors. Une équipe doit avoir 6 coureurs pour prendre le départ des courses juniors.",
+      "training_plan_chosen": "Un seul plan pour tout l'effectif. Tu pourras le modifier coureur par coureur plus tard.",
+      "first_squad_selected": "Les courses seniors sont dans Planification. Les courses juniors sont dans Courses de jeunes.",
       "board_plan_set_auto": "Ta direction a établi un plan. Jette-y un œil."
     },
     "ctas": {
-      "first_bid_placed": "Voir les enchères",
-      "first_training_run": "Aller à l'entraînement",
-      "first_squad_selected": "Aller aux courses",
+      "youth_signed": "Recruter {count, plural, one {# coureur} other {# coureurs}}",
+      "training_plan_chosen": "Utiliser le plan recommandé",
+      "training_plan_chosen_link": "Choisir un plan",
+      "first_squad_selected": "Ouvrir la planification",
       "board_plan_set": "Rencontrer la direction"
     },
-    "oneClick": {
-      "primaryCta": "Lancer l'entraînement de la semaine",
-      "secondaryCta": "Le faire moi-même",
-      "resultLine": "Semaine lancée : {count, plural, one {# coureur entraîné} other {# coureurs entraînés}}.",
-      "resultLink": "Voir l'entraînement",
-      "alreadyRun": "Entraîné aujourd'hui.",
-      "error": "Impossible de lancer l'entraînement de cette semaine. Réessaie."
+    "ctasDone": {
+      "youth_signed": "Voir l'académie",
+      "training_plan_chosen": "Voir l'entraînement",
+      "first_squad_selected": "Ouvrir la planification",
+      "board_plan_set": "Voir le plan"
     },
+    "planError": "Impossible de définir le plan. Réessaie.",
     "tour": "Montre-moi comment",
     "dismissAria": "Masquer"
   },

@@ -479,28 +479,36 @@
     }
   },
   "onboardingProgress": {
-    "header": "Empieza aquí · {completed}/{total} pasos completados",
+    "title": "Tu primer día",
+    "count": "{completed}/{total} hecho",
+    "countShort": "{completed}/{total}",
+    "doneSr": "(hecho)",
     "steps": {
-      "first_bid_placed": "Haz tu primera puja",
-      "first_training_run": "Haz tu primer día de entrenamiento",
-      "first_squad_selected": "Elige tu plantilla para una carrera",
-      "board_plan_set": "Negocia un plan con la directiva",
+      "youth_signed": "Ficha a 6 ciclistas juveniles",
+      "training_plan_chosen": "Elige un plan de entrenamiento",
+      "first_squad_selected": "Elige ciclistas para tu próxima carrera",
+      "board_plan_set": "Plan de la directiva"
+    },
+    "hints": {
+      "youth_signed": "Pone en marcha tu equipo júnior. Un equipo necesita 6 ciclistas para salir en carreras júnior.",
+      "training_plan_chosen": "Un plan para toda la plantilla. Más adelante puedes cambiarlo por ciclista.",
+      "first_squad_selected": "Las carreras sénior están en Planificación. Las carreras júnior están en Carreras juveniles.",
       "board_plan_set_auto": "Tu directiva ha fijado un plan. Échale un vistazo."
     },
     "ctas": {
-      "first_bid_placed": "Ver subastas",
-      "first_training_run": "Ir a entrenamiento",
-      "first_squad_selected": "Ir a carreras",
+      "youth_signed": "Fichar {count, plural, one {# ciclista} other {# ciclistas}}",
+      "training_plan_chosen": "Usar el plan recomendado",
+      "training_plan_chosen_link": "Elegir un plan",
+      "first_squad_selected": "Abrir planificación",
       "board_plan_set": "Conocer a la directiva"
     },
-    "oneClick": {
-      "primaryCta": "Ejecutar el entrenamiento de esta semana",
-      "secondaryCta": "Elegirlo yo",
-      "resultLine": "Semana ejecutada: {count, plural, one {# ciclista entrenado} other {# ciclistas entrenados}}.",
-      "resultLink": "Ver entrenamiento",
-      "alreadyRun": "Entrenó hoy.",
-      "error": "No se pudo ejecutar el entrenamiento de esta semana. Inténtalo de nuevo."
+    "ctasDone": {
+      "youth_signed": "Ver academia",
+      "training_plan_chosen": "Ver entrenamiento",
+      "first_squad_selected": "Abrir planificación",
+      "board_plan_set": "Ver plan"
     },
+    "planError": "No se pudo fijar el plan. Inténtalo de nuevo.",
     "tour": "Enséñame cómo",
     "dismissAria": "Ocultar"
   },

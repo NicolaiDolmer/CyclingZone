@@ -1,77 +1,85 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { startTour, TOUR_PAGE_BY_STEP } from "../lib/onboardingTour.js";
 import { useTraining } from "../lib/useTraining.js";
 import { logEvent } from "../lib/logEvent.js";
-import { CheckIcon, ChevronRightIcon, XIcon, Button } from "./ui/index.js";
+import { authHeaders } from "../lib/supabase";
+import { apiFetch } from "../lib/apiFetch.ts";
+import { buttonClass } from "./ui/buttonStyles.js";
+import { XIcon, Button } from "./ui/index.js";
+import {
+  buildFirstDaySteps,
+  hasChosenTrainingPlan,
+  juniorCountFromPayload,
+  youthRidersMissing,
+} from "./firstDaySteps.ts";
 
-// #2288 Slice A: 4 ægte spiller-handlinger (se backend/routes/api.js's
-// /me/onboarding-progress-kommentar for hvorfor de gamle team_named/
-// first_rider_owned-trin blev droppet — de var altid completed fra start).
+const API = import.meta.env.VITE_API_URL;
+
+// #8939 (ejervalg A 15/12, Refs #8084): kortet er "Your first day" med fire trin i
+// fast raekkefoelge. Trin-reglerne bor i firstDaySteps.ts; her bor kun visningen.
 //
-// #3681: first_squad_selected pegede på "/races" indtil 14/8. Den rute blev
-// opløst i #3102 etape 3 — RacesLegacyRedirect i App.jsx sender nu et rent
-// /races (uden ?tab=) videre til /resultater, så onboarding-trin 3 landede en
-// ny spiller i Resultat-hubben, mens tourens anker [data-tour='races-column']
-// bor på Planlægnings-hubben. Tourens pageKey er stadig "races" (bevidst
-// bevaret i onboardingTour.js, så gennemførte tours ikke genstarter) — det er
-// RUTEN der skulle følge med. onboardingStepTargets-vagten i
-// backend/lib/handheldCopyGuards.test.js pinner nu tabellen mod ruterne i
-// frontend/tests/e2e/onboarding-tour-coverage.spec.js.
+// #2288/#3681: STEP_TARGETS er ruten pr. trin. Vagten i
+// backend/lib/handheldCopyGuards.test.js pinner tabellen mod ruterne i
+// frontend/tests/e2e/onboarding-tour-coverage.spec.js. first_squad_selected peger
+// paa Planlaegnings-hubben, hvor tourens anker [data-tour='races-column'] bor.
 const STEP_TARGETS = {
-  first_bid_placed: "/auctions",
-  first_training_run: "/training",
+  youth_signed: "/academy",
+  training_plan_chosen: "/training",
   first_squad_selected: "/planning",
   board_plan_set: "/board",
 };
 
+// Hent antallet paa Junior team (#5519-endpointet). null = ukendt (indlaeser,
+// kontakten slukket med 409, eller fejl); saa staar trinnet aabent.
+function useJuniorCount() {
+  const [count, setCount] = useState(null);
+  useEffect(() => {
+    if (!API) return undefined;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const headers = await authHeaders({ json: false });
+        if (!headers || cancelled) return;
+        const res = await apiFetch(`${API}/api/youth-squads`, { headers }, { source: "youth-squads" });
+        if (!cancelled) setCount(res.ok ? juniorCountFromPayload(res.data) : null);
+      } catch {
+        if (!cancelled) setCount(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  return count;
+}
+
 export default function OnboardingProgressCard({ progress, onDismiss }) {
   const navigate = useNavigate();
   const { t } = useTranslation("dashboard");
-  // #5241: trin 2 ("Kør din første træningsdag") som ét klik — genbruger det
-  // eksisterende bulk-fokus-endpoint (session="smart", SMART_DEFAULT_FOCUS_KEYS
-  // i backend/lib/training.js) + "Kør træning"-stien fra TrainingPage.jsx.
-  // useTraining() kaldes ubetinget (Rules of Hooks) — den henter kun ekstra
-  // data mens onboarding-kortet overhovedet er synligt (DashboardPage gater på
-  // onboardingIncomplete), så prisen er én ekstra GET for netop de spillere
-  // dette trin er bygget til.
+  // useTraining() kaldes ubetinget (Rules of Hooks). Kortet monteres kun mens
+  // onboarding er aaben (DashboardPage gater paa onboardingIncomplete), saa prisen er
+  // een ekstra GET for netop de nye managers.
   const training = useTraining();
-  const [weekBusy, setWeekBusy] = useState(false);
-  const [weekResult, setWeekResult] = useState(null); // null | { count } | { alreadyRan: true }
-  const [weekError, setWeekError] = useState(false);
+  const juniorCount = useJuniorCount();
+  const [planBusy, setPlanBusy] = useState(false);
+  const [planChosenLocally, setPlanChosenLocally] = useState(false);
+  const [planError, setPlanError] = useState(false);
 
   if (!progress) return null;
-  const { steps, completed_count, total_count } = progress;
 
-  const rawTrainingStep = steps.find(s => s.key === "first_training_run");
-  // Idempotens (#5241): dagens træning kan allerede være kørt (fx via
-  // Træning-siden i et andet faneblad) selvom onboarding-progress-proppen
-  // (hentet ved dashboard-load) endnu ikke har fanget det. training.todayRun
-  // kommer fra useTraining()'s EGEN, friske GET /api/training/me.
-  const alreadyRanToday = !training.loading && Boolean(training.todayRun);
-  const trainingCompletedLocally =
-    Boolean(weekResult && (weekResult.count != null || weekResult.alreadyRan)) || alreadyRanToday;
-  // Kun tilbyd ét-klik-flowet når dagligt-træning-flaget rent faktisk er tændt
-  // for denne spiller OG useTraining() er færdig med sit første load — ellers
-  // beholdes den gamle simple CTA-lænke uændret (ingen dead-end-knap).
-  const useOneClick = training.enabled && !training.loading;
-
-  // Effektive trin: krydser trin 2 af LOKALT så snart ugens træning er kørt i
-  // denne session, uden at vente på at DashboardPage refetcher onboarding-
-  // progress (den prop ejer denne komponent ikke — #5241-ejerskabet er kun
-  // denne fil). Alle andre trin er uændrede referencer.
-  const effectiveSteps = steps.map(s =>
-    s.key === "first_training_run" && trainingCompletedLocally ? { ...s, done: true } : s
-  );
-  const effectiveCompletedCount =
-    completed_count + (trainingCompletedLocally && rawTrainingStep && !rawTrainingStep.done ? 1 : 0);
-  const pct = Math.round((effectiveCompletedCount / Math.max(total_count, 1)) * 100);
-  const nextStep = effectiveSteps.find(s => !s.done);
-  const tourPage = nextStep ? TOUR_PAGE_BY_STEP[nextStep.key] : null;
-  const tourTarget = nextStep ? STEP_TARGETS[nextStep.key] : null;
-  // Behold feedback fra kortets eget klik, også når trinnet krydses af lokalt.
-  const trainingIsNext = steps.find(step => !step.done)?.key === "first_training_run" || weekResult !== null;
+  const trainingPlanChosen = planChosenLocally || hasChosenTrainingPlan(training);
+  const { steps, completed, total, nextKey } = buildFirstDaySteps({
+    serverSteps: progress.steps,
+    juniorCount,
+    trainingPlanChosen,
+  });
+  const tourPage = nextKey ? TOUR_PAGE_BY_STEP[nextKey] : null;
+  const tourTarget = nextKey ? STEP_TARGETS[nextKey] : null;
+  // Den anbefalede plan i eet klik: samme server-side smart-mode som assistentens
+  // "Accept" paa traeningssiden (springer ryttere med en egen plan over). Kun naar
+  // daglig traening er taendt og assistenten har et forslag; ellers et link.
+  const recommendedRiderIds = Object.keys(training.smartDefaultFocus || {});
+  const oneClickPlan = training.enabled && !training.loading && recommendedRiderIds.length > 0;
 
   function handleStartTour() {
     if (!tourPage || !tourTarget) return;
@@ -79,179 +87,118 @@ export default function OnboardingProgressCard({ progress, onDismiss }) {
     navigate(tourTarget);
   }
 
-  // #5241: sætter assistentens anbefalede fokus for hele truppen (samme
-  // server-side smart-mode som "Accept"-knappen i træningens assistent-panel,
-  // TrainingPage.jsx's applyAssistantSuggestions — springer ryttere med en
-  // eksisterende plan over, INGEN ny model), og kører derefter dagens træning
-  // som "Kør træning"-knappen på træningssiden gør (useTraining().runToday).
-  async function handleRunWeek() {
-    if (weekBusy || alreadyRanToday) return;
-    setWeekBusy(true);
-    setWeekError(false);
+  async function handleUseRecommendedPlan() {
+    if (planBusy) return;
+    setPlanBusy(true);
+    setPlanError(false);
     try {
-      const riderIds = Object.keys(training.smartDefaultFocus || {});
-      if (riderIds.length > 0) {
-        // CodeRabbit-fund: setPlanBulk kan returnere { ok: false } (auth/
-        // netvaerk/rate/delvis anvendelse) — koer ALDRIG dagens traening hvis
-        // fokus ikke reelt blev sat, ellers koeres dagen med manglende planer.
-        const bulkResult = await training.setPlanBulk(riderIds, "training", "smart");
-        if (!bulkResult.ok) {
-          setWeekError(true);
-          return;
-        }
+      const result = await training.setPlanBulk(recommendedRiderIds, "training", "smart");
+      if (!result.ok) {
+        setPlanError(true);
+        return;
       }
-      const result = await training.runToday();
-      if (result === null) {
-        // 409 — mest sandsynligt dagen blev kørt i mellemtiden (anden fane).
-        setWeekResult({ alreadyRan: true });
-      } else if (result && result.ok !== false) {
-        const count = result.report?.riders?.length ?? 0;
-        setWeekResult({ count });
-        logEvent("onboarding_step2_one_click", { ridersTrained: count });
-      } else {
-        setWeekError(true);
-      }
+      setPlanChosenLocally(true);
+      logEvent("onboarding_step2_one_click", { ridersPlanned: result.applied ?? 0 });
     } catch {
-      setWeekError(true);
+      setPlanError(true);
     } finally {
-      setWeekBusy(false);
+      setPlanBusy(false);
     }
   }
 
+  function stepAction(step) {
+    const target = STEP_TARGETS[step.key];
+    if (step.key === "youth_signed" && !step.done) {
+      // Kortets eneste gold primary (ejer 15/12).
+      return (
+        <Link to={target} className={buttonClass({ variant: "primary", size: "sm" })}>
+          {t("onboardingProgress.ctas.youth_signed", { count: youthRidersMissing(juniorCount) })}
+        </Link>
+      );
+    }
+    if (step.key === "training_plan_chosen" && !step.done && oneClickPlan) {
+      return (
+        <Button type="button" variant="secondary" size="sm" loading={planBusy} onClick={handleUseRecommendedPlan}>
+          {t("onboardingProgress.ctas.training_plan_chosen")}
+        </Button>
+      );
+    }
+    let labelKey = `onboardingProgress.ctas.${step.key}`;
+    if (step.done) labelKey = `onboardingProgress.ctasDone.${step.key}`;
+    else if (step.key === "training_plan_chosen") labelKey = "onboardingProgress.ctas.training_plan_chosen_link";
+    else if (step.key === "board_plan_set" && step.autoSet) labelKey = "onboardingProgress.ctasDone.board_plan_set";
+    return (
+      <Link to={target} className={buttonClass({ variant: "secondary", size: "sm" })}>
+        {t(labelKey)}
+      </Link>
+    );
+  }
+
+  function stepHint(step) {
+    if (step.done) return null;
+    // #5103: bestyrelsen kan have sat planen efter fristen, mens trinnet staar aabent.
+    if (step.key === "board_plan_set") return step.autoSet ? t("onboardingProgress.hints.board_plan_set_auto") : null;
+    return t(`onboardingProgress.hints.${step.key}`);
+  }
+
   return (
-    <div className="mb-4 px-4 py-3 bg-cz-card border border-cz-accent/30 rounded-cz">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex-1 min-w-0">
-          {/* #4625 (slice 3 af #4622, TASTE §3) — den tidligere venstre-accent-
-              markør (#1569) er selv et femte prioritetssignal; kortet står
-              allerede med en accent-hairline (border-cz-accent/30). */}
-          <p className="text-cz-1 text-sm font-semibold mb-2">
-            {t("onboardingProgress.header", { completed: effectiveCompletedCount, total: total_count })}
+    <div className="mb-4 px-4 py-3 bg-cz-card border border-cz-border rounded-cz">
+      <div className="flex items-center justify-between gap-3 mb-1">
+        <p className="text-cz-1 text-sm font-semibold">{t("onboardingProgress.title")}</p>
+        <div className="flex items-center gap-1">
+          <p className="text-cz-3 text-xs font-medium tabular-nums">
+            <span className="hidden sm:inline">{t("onboardingProgress.count", { completed, total })}</span>
+            <span className="sm:hidden">{t("onboardingProgress.countShort", { completed, total })}</span>
           </p>
-          <div className="bg-cz-subtle rounded-full h-1.5 mb-3">
-            <div
-              className="h-1.5 bg-cz-accent rounded-full transition-all"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-          <ul className="space-y-1.5">
-            {effectiveSteps.map(step => {
-              const target = STEP_TARGETS[step.key];
-              if (!target) return null;
-              const isNext = !step.done && step === nextStep;
-              // #5241: trin 2 får sit eget ét-klik-blok UNDER listen i stedet
-              // for den korte chevron-lænke — undgår to konkurrerende CTA'er
-              // for samme trin (P9, "kort på fladen").
-              const showInlineCta = isNext && !(step.key === "first_training_run" && useOneClick);
-              return (
-                <li key={step.key} className="flex items-center gap-2 text-xs">
-                  {/* #4625 — stroke-ikon/dot i stedet for tekst-glyfferne ✓/▸/○
-                      (TASTE forbudsliste: "tekst-glyffer som ikoner"). */}
-                  {step.done ? (
-                    <CheckIcon size={13} className="text-cz-success shrink-0" aria-hidden="true" />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className={`h-1.5 w-1.5 rounded-full shrink-0 ${isNext ? "bg-cz-accent-t" : "border border-cz-3"}`}
-                    />
-                  )}
-                  <span className={
-                    step.done
-                      ? "text-cz-3 line-through"
-                      : isNext
-                        ? "text-cz-1 font-medium"
-                        : "text-cz-2"
-                  }>
-                    {/* #5103 · Trin 4 kan stå åbent MENS bestyrelsen allerede har
-                        sat en plan (auto-accept efter fristen — se backend
-                        /me/onboarding-progress). Samme trin, anden opfordring:
-                        ikke "gå i gang", men "se hvad bestyrelsen valgte". */}
-                    {t(
-                      step.key === "board_plan_set" && step.auto_set
-                        ? "onboardingProgress.steps.board_plan_set_auto"
-                        : `onboardingProgress.steps.${step.key}`,
-                      { defaultValue: step.key }
-                    )}
-                  </span>
-                  {showInlineCta && (
-                    <Link
-                      to={target}
-                      className="ms-auto inline-flex items-center gap-0.5 text-cz-accent-t text-xs hover:underline font-medium"
-                    >
-                      {t(`onboardingProgress.ctas.${step.key}`, { defaultValue: step.key })}
-                      <ChevronRightIcon size={13} aria-hidden="true" />
-                    </Link>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          {rawTrainingStep && !rawTrainingStep.done && trainingIsNext && useOneClick && (
-            <div className="mt-3 pt-3 border-t border-cz-border">
-              {trainingCompletedLocally ? (
-                // CodeRabbit-fund (blokerende): et VELLYKKET klik her sætter
-                // weekResult.count OG (via runToday -> refresh()) det friske
-                // training.todayRun — i vilkårlig indbyrdes rækkefølge. Et
-                // tjek der spørger "har dagen kørt?" FØR "vandt dette klik en
-                // rapport?" rammer derfor altid "Ugen er allerede kørt" efter
-                // et rigtigt succesfuldt klik, og resultatlinjen (med tal +
-                // link) kan aldrig vises. weekResult.count skal vinde når det
-                // er sat i DENNE session — "allerede kørt" er kun for
-                // 409/alleredeKørt-tilfælde og for load hvor dagen var kørt
-                // FØR spilleren klikkede noget som helst.
-                weekResult?.count != null ? (
-                  <p className="text-xs text-cz-2">
-                    {t("onboardingProgress.oneClick.resultLine", { count: weekResult.count })}{" "}
-                    <Link to="/training" className="text-cz-accent-t hover:underline font-medium">
-                      {t("onboardingProgress.oneClick.resultLink")}
-                    </Link>
-                  </p>
-                ) : (
-                  <p className="text-xs text-cz-2">{t("onboardingProgress.oneClick.alreadyRun")}</p>
-                )
-              ) : (
-                <div className="flex flex-wrap items-center gap-3">
-                  {/* Ingen gold her med vilje: dashboardets gold-CTA-slot styres
-                      dynamisk af lib/dashboardGoldCta.js (fx TeamSelectionCtaCard's
-                      "Vælg trup"-knap kan blive gold SAMTIDIG med at dette trin er
-                      åbent) — denne fil ejer ikke den beslutning, så knappen her
-                      er altid secondary. Noteret i PR-body under "EJER SKAL
-                      GODKENDE". */}
-                  <Button type="button" variant="secondary" size="sm" loading={weekBusy} onClick={handleRunWeek}>
-                    {t("onboardingProgress.oneClick.primaryCta")}
-                  </Button>
-                  <Link to="/training" className="text-cz-3 text-xs hover:underline">
-                    {t("onboardingProgress.oneClick.secondaryCta")}
-                  </Link>
-                  {weekError && (
-                    <p className="w-full text-xs text-cz-danger">{t("onboardingProgress.oneClick.error")}</p>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-          {tourPage && (
-            <div className="mt-3 pt-2 border-t border-cz-border">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={handleStartTour}
-                className="min-h-11"
-              >
-                {t("onboardingProgress.tour")}
-              </Button>
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="text-cz-3 hover:text-cz-1 p-1 shrink-0 [@media(max-width:640px),(pointer:coarse)]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:min-w-11 inline-flex items-center justify-center"
+            aria-label={t("onboardingProgress.dismissAria")}
+          >
+            <XIcon size={16} aria-hidden="true" />
+          </button>
         </div>
-        <button
-          onClick={onDismiss}
-          className="text-cz-3 hover:text-cz-1 p-1 shrink-0"
-          aria-label={t("onboardingProgress.dismissAria")}
-        >
-          <XIcon size={16} aria-hidden="true" />
-        </button>
       </div>
+      <ol>
+        {steps.map((step, index) => {
+          const hint = stepHint(step);
+          return (
+            <li
+              key={step.key}
+              data-first-day-step={step.key}
+              className="flex items-center gap-3 py-2.5 border-t border-cz-border"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-5 w-5 shrink-0 rounded-full grid place-items-center text-2xs tabular-nums border ${
+                  step.done ? "bg-cz-success border-cz-success text-white" : "border-cz-border text-cz-2"
+                }`}
+              >
+                {index + 1}
+              </span>
+              <div className="flex-1 min-w-0">
+                <p className={`text-sm ${step.done ? "text-cz-3 line-through" : "text-cz-1"}`}>
+                  {t(`onboardingProgress.steps.${step.key}`)}
+                  {step.done && <span className="sr-only"> {t("onboardingProgress.doneSr")}</span>}
+                </p>
+                {hint && <p className="hidden sm:block text-xs text-cz-3 mt-0.5">{hint}</p>}
+                {step.key === "training_plan_chosen" && planError && (
+                  <p className="text-xs text-cz-danger mt-0.5">{t("onboardingProgress.planError")}</p>
+                )}
+              </div>
+              <div className="shrink-0">{stepAction(step)}</div>
+            </li>
+          );
+        })}
+      </ol>
+      {tourPage && (
+        <div className="pt-2 border-t border-cz-border">
+          <Button type="button" variant="secondary" size="sm" onClick={handleStartTour} className="min-h-11">
+            {t("onboardingProgress.tour")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
