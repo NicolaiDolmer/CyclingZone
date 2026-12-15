@@ -1,5 +1,53 @@
 export const PATCHES = [
 {
+  "version": "7.624",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Race history search finds races in every division",
+        "body": "Searching Race history only looked in the division you had picked, so races like the Grand Tours seemed to be missing. If the race is run in another division, the search now says so and links straight to it."
+      },
+      "da": {
+        "title": "Søgning i løbshistorik finder løb i alle divisioner",
+        "body": "Søgningen i Løbshistorik kiggede kun i den division, du havde valgt, så fx Grand Tours så ud til at mangle. Køres løbet i en anden division, siger søgningen det nu og linker direkte til løbet."
+      },
+      "refs": [
+        6514
+      ]
+    }
+  ]
+},
+{
+  "version": "7.623",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Log out and Log in are easier to read",
+        "body": "The Log out and Log in links at the bottom of the side menu were too faint. I made them brighter so they are easy to read."
+      },
+      "da": {
+        "title": "Log ud og Log ind er lettere at læse",
+        "body": "Linkene Log ud og Log ind nederst i sidemenuen var for svage. Jeg har gjort dem lysere, så de er nemme at læse."
+      },
+      "refs": [
+        9023
+      ]
+    }
+  ]
+},
+{
   "version": "7.622",
   "date": "2026-12-15",
   "changes": [
