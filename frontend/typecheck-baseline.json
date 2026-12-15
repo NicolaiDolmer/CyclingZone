@@ -547,11 +547,6 @@
   "src/components/NpsPrompt.jsx": {
     "TS2345": 1
   },
-  "src/components/OnboardingProgressCard.jsx": {
-    "TS2339": 6,
-    "TS2345": 1,
-    "TS2353": 2
-  },
   "src/components/OnboardingTour.jsx": {
     "TS2339": 5
   },

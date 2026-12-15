@@ -42,13 +42,16 @@ const TRAINING_ME = {
 
 // Trin → (rute, det data-tour-anker touren peger på i sit FØRSTE trin).
 // Ruten skal matche STEP_TARGETS i OnboardingProgressCard.jsx.
+// #8939: youth_signed har bevidst ingen tour (anchor: null). Trinnet har sin egen
+// guld-knap til Akademiet, og kortet viser kun "Show me how" for trin med en tour.
 const STEP_ROUTE_AND_FIRST_ANCHOR = {
-  first_bid_placed: { route: "/auctions", anchor: "auctions-bid-input" },
-  first_training_run: { route: "/training", anchor: "training-focus" },
+  youth_signed: { route: "/academy", anchor: null },
+  training_plan_chosen: { route: "/training", anchor: "training-focus" },
   // #3102 etape 3: boardet bor på Planlægnings-hubbens Holdudtagelse-fane nu.
   first_squad_selected: { route: "/planning", anchor: "races-column" },
   board_plan_set: { route: "/board", anchor: "board-plans" },
 };
+const TOURED_STEPS = Object.entries(STEP_ROUTE_AND_FIRST_ANCHOR).filter(([, { anchor }]) => anchor);
 
 test.beforeEach(async ({ page }) => {
   await stabilizePage(page);
@@ -75,15 +78,15 @@ test.beforeEach(async ({ page }) => {
 
 test("every onboarding step maps to a page that mounts a tour", async () => {
   // Rent data-tjek: et trin uden side er præcis den regression #2819 lukkede.
-  for (const step of Object.keys(STEP_ROUTE_AND_FIRST_ANCHOR)) {
+  for (const [step] of TOURED_STEPS) {
     expect(TOUR_PAGE_BY_STEP[step], `step ${step} has no tour page`).toBeTruthy();
   }
   expect(Object.keys(TOUR_PAGE_BY_STEP).sort()).toEqual(
-    Object.keys(STEP_ROUTE_AND_FIRST_ANCHOR).sort(),
+    TOURED_STEPS.map(([step]) => step).sort(),
   );
 });
 
-for (const [step, { route, anchor }] of Object.entries(STEP_ROUTE_AND_FIRST_ANCHOR)) {
+for (const [step, { route, anchor }] of TOURED_STEPS) {
   test(`tour for ${step} renders a real first step on ${route}`, async ({ page }) => {
     const tourPage = TOUR_PAGE_BY_STEP[step];
     // Samme localStorage-nøgle/-form som lib/onboardingTour.js' startTour().
