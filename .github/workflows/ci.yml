@@ -865,9 +865,9 @@ jobs:
           CZ_RELEASE_ASSETS_LOCAL_DIR: release-store
         run: |
           node --test scripts/upload-release-assets.test.mjs scripts/carry-forward-assets.test.mjs
-          cp -r build-a build-a-old && echo '{"release":"1111","frontend":"ci-release-a"}' > build-a-old/version.json
+          cp -R build-a build-a-old && echo '{"release":"1111","frontend":"ci-release-a"}' > build-a-old/version.json
           node scripts/upload-release-assets.mjs --dist build-a-old
-          cp -r build-b build-b-carried && rm -rf build-b-carried/assets/*
+          cp -R build-b build-b-carried && rm -rf build-b-carried/assets/*
           node scripts/carry-forward-assets.mjs --dist build-b-carried
           node scripts/compare-build-manifests.mjs build-a build-b-carried --expect-superset
 
