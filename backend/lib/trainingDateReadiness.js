@@ -1,4 +1,5 @@
-import { copenhagenDateString, copenhagenHour, copenhagenHourToUTC } from './copenhagenTime.js';
+import { copenhagenDateString, copenhagenHour, copenhagenHourToUTC, copenhagenWeekdayKey } from './copenhagenTime.js';
+import { SUNDAY_TRANSITION_FROM_SEASON } from './calendarStartDate.js';
 import { fetchAllRows } from './supabasePagination.js';
 import { resolveCalendarRaceDayTarget } from './trainingRaceDayTick.js';
 import { isEligibleRider, raceSquadOf, ANY_SQUAD } from './riderEligibility.js';
@@ -20,6 +21,10 @@ export function trainingAutopickCandidates(race, teams, riders, trainNowLockedRi
 
 export function nextCivilDate(date) {
   return new Date(Date.parse(`${date}T12:00:00Z`) + 86400000).toISOString().slice(0, 10);
+}
+
+export function previousCivilDate(date) {
+  return new Date(Date.parse(date + 'T12:00:00Z') - 86400000).toISOString().slice(0, 10);
 }
 
 export function trainingDateBounds(date) {
@@ -61,6 +66,14 @@ export async function loadSeasonBridgeBounds(supabase, season) {
   if (startDate === undefined || number === undefined) {
     const own = await must(supabase.from('seasons').select('number,start_date').eq('id', season.id).maybeSingle(), 'season bounds');
     startDate = own?.start_date ?? null; number = own?.number;
+  }
+  if (Number(number) >= SUNDAY_TRANSITION_FROM_SEASON) {
+    const sunday = startDate?.slice(0, 10);
+    if (!sunday || copenhagenWeekdayKey(sunday) !== 'sun') {
+      throw new Error(`season ${number}: expected a Sunday transition date, got ${startDate}`);
+    }
+    // A delayed completion can be recorded on Sunday. The planned season dates own the training slots.
+    return { firstRaceDate: nextCivilDate(sunday), previousEndDate: previousCivilDate(sunday) };
   }
   if (previousEndDate === undefined) {
     const previous = Number.isInteger(Number(number)) && Number(number) > 1

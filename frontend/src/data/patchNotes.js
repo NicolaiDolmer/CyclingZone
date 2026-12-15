@@ -1,5 +1,78 @@
 export const PATCHES = [
 {
+  "version": "7.622",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Transition day at the season change",
+        "body": "From Season 7, the first Sunday is the transition day. Your selected training and rest plans carry over to the new season. Sunday training stays locked until the season change is complete and the new season is active."
+      },
+      "da": {
+        "title": "Overgangsdag ved sæsonskiftet",
+        "body": "Fra sæson 7 er den første søndag overgangsdag. Dine valgte trænings- og hvileplaner følger med ind i den nye sæson. Søndagens træning er låst, indtil sæsonskiftet er gennemført og den nye sæson er aktiv."
+      },
+      "refs": [
+        9302
+      ]
+    }
+  ]
+},
+{
+  "version": "7.621",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Dashboard",
+      "area": "interface",
+      "en": {
+        "title": "New managers get a Your first day card",
+        "body": "The Get started card on the dashboard is now Your first day, with four steps in order: sign 6 youth riders for your junior team, choose a training plan, pick riders for your next race and see your board plan. A training plan only counts when you pick it yourself, and one click sets the recommended plan for the whole squad. Placing a bid is no longer a first day step."
+      },
+      "da": {
+        "title": "Nye managere får kortet Din første dag",
+        "body": "Kortet Kom i gang på dashboardet hedder nu Din første dag og har fire trin i rækkefølge: hent 6 ungdomsryttere til dit juniorhold, vælg en træningsplan, udtag ryttere til dit næste løb og se din bestyrelsesplan. En træningsplan tæller kun, når du selv vælger den, og ét klik sætter den anbefalede plan for hele truppen. Et bud på auktion er ikke længere et trin på første dag."
+      },
+      "refs": [
+        8939,
+        8084
+      ]
+    }
+  ]
+},
+{
+  "version": "7.620",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider database",
+      "area": "market",
+      "en": {
+        "title": "Rider database sorting works with ability filters",
+        "body": "The rider database no longer errors when I sort by salary or potential with ability filters on."
+      },
+      "da": {
+        "title": "Rytterdatabasen kan sorteres med evnefiltre",
+        "body": "Rytterdatabasen fejler ikke længere, når jeg sorterer efter løn eller potentiale med evnefiltre."
+      },
+      "refs": [
+        9376
+      ]
+    }
+  ]
+},
+{
   "version": "7.619",
   "date": "2026-12-08",
   "changes": [

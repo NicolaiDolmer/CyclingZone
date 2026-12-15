@@ -18,7 +18,6 @@ const ECONOMY_OVERVIEW_SORT_ACCESSORS = {
   name: (r) => r.name ?? null,
   division: (r) => (typeof r.division === "number" ? r.division : null),
   balance: (r) => r.balance ?? null,
-  sponsor_income: (r) => r.sponsor_income ?? null,
   total_debt: (r) => r.total_debt ?? null,
   debt_ceiling: (r) => r.debt_ceiling ?? null,
   debt_ratio: (r) => (typeof r.debt_ratio === "number" ? r.debt_ratio : null),
@@ -26,7 +25,7 @@ const ECONOMY_OVERVIEW_SORT_ACCESSORS = {
 };
 // Beløb/ratio-kolonner viser størst/dyrest øverst ved første klik.
 const ECONOMY_OVERVIEW_DESC_FIRST_KEYS = new Set([
-  "balance", "sponsor_income", "total_debt", "debt_ceiling", "debt_ratio",
+  "balance", "total_debt", "debt_ceiling", "debt_ratio",
 ]);
 
 const API = import.meta.env.VITE_API_URL;
@@ -392,8 +391,6 @@ function OverviewView({ getAuth, onMsg }) {
                 className="px-3 py-2 text-left font-medium">Div</SortableTh>
               <SortableTh sortKey="balance" sort={overviewSort} sortDir={overviewSortDir} onSort={handleOverviewSort}
                 className="px-3 py-2 text-right font-medium">Balance</SortableTh>
-              <SortableTh sortKey="sponsor_income" sort={overviewSort} sortDir={overviewSortDir} onSort={handleOverviewSort}
-                className="px-3 py-2 text-right font-medium hidden sm:table-cell">Sponsor</SortableTh>
               <SortableTh sortKey="total_debt" sort={overviewSort} sortDir={overviewSortDir} onSort={handleOverviewSort}
                 className="px-3 py-2 text-right font-medium">Gæld</SortableTh>
               <SortableTh sortKey="debt_ceiling" sort={overviewSort} sortDir={overviewSortDir} onSort={handleOverviewSort}
@@ -407,7 +404,7 @@ function OverviewView({ getAuth, onMsg }) {
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={9} className="px-3 py-4 text-center text-cz-3">{loading ? "Indlæser..." : "Ingen hold matcher filteret."}</td></tr>
+              <tr><td colSpan={8} className="px-3 py-4 text-center text-cz-3">{loading ? "Indlæser..." : "Ingen hold matcher filteret."}</td></tr>
             )}
             {sortedRows.map((r) => {
               const sus = SUSTAINABILITY_LABEL[r.sustainability] || SUSTAINABILITY_LABEL.green;
@@ -422,7 +419,6 @@ function OverviewView({ getAuth, onMsg }) {
                   </td>
                   <td className="px-3 py-2 text-cz-2">D{r.division}</td>
                   <td className="px-3 py-2 text-right font-mono text-cz-1">{formatCz(r.balance)}</td>
-                  <td className="px-3 py-2 text-right font-mono text-cz-2 hidden sm:table-cell">{formatCz(r.sponsor_income)}</td>
                   <td className={`px-3 py-2 text-right font-mono ${r.total_debt > 0 ? "text-cz-warning" : "text-cz-2"}`}>{formatCz(r.total_debt)}</td>
                   <td className="px-3 py-2 text-right font-mono text-cz-3 hidden md:table-cell">{formatCz(r.debt_ceiling)}</td>
                   <td className="px-3 py-2 text-right font-mono text-cz-3 hidden md:table-cell">{(r.debt_ratio * 100).toFixed(1)}%</td>

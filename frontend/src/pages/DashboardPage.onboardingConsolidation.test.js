@@ -31,7 +31,10 @@ test("#1140 OnboardingModal renderes IKKE længere på dashboardet (konsolideret
   );
 });
 
-test("#1140 OnboardingProgressCard er den kanoniske progress-UI (renderes betinget på completed<total)", () => {
+// #8939: gaten er kortets egne fire trin (firstDayVisibility over buildFirstDaySteps),
+// ikke laengere serverens completed_count/total_count. Selve reglen er testet i
+// components/OnboardingProgressCard.test.ts; her pinnes kun at dashboardet bruger den.
+test("#1140 OnboardingProgressCard er den kanoniske progress-UI (renderes betinget på ufuldførte trin)", () => {
   assert.match(
     source,
     /<OnboardingProgressCard\b/,
@@ -39,16 +42,16 @@ test("#1140 OnboardingProgressCard er den kanoniske progress-UI (renderes beting
   );
   assert.match(
     source,
-    /onboardingProgress\.completed_count\s*<\s*onboardingProgress\.total_count[\s\S]*?<OnboardingProgressCard/,
-    "progress-kortet skal gates på completed_count < total_count",
+    /firstDayView\.showCard\s*&&[\s\S]*?<OnboardingProgressCard/,
+    "progress-kortet skal gates på kortets egne fire trin (firstDayView.showCard)",
   );
 });
 
-test("#1140 CompletionCard renderes betinget på completed===total", () => {
+test("#1140 CompletionCard renderes betinget på at alle trin er klaret", () => {
   assert.match(
     source,
-    /onboardingProgress\.completed_count\s*===\s*onboardingProgress\.total_count[\s\S]*?<OnboardingCompletionCard/,
-    "completion-kortet skal gates på completed_count === total_count",
+    /firstDayView\.showCompletion\s*&&[\s\S]*?<OnboardingCompletionCard/,
+    "completion-kortet skal gates på kortets egne fire trin (firstDayView.showCompletion)",
   );
 });
 

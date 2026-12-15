@@ -1,6 +1,36 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ABILITY_KEYS, ABILITY_SHORT, topAbilityKey } from "./abilities.js";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { ABILITY_KEYS, ABILITY_SHORT, ABILITY_FILTER_JOIN, topAbilityKey } from "./abilities.js";
+
+// #9376 — et !inner()-join med tom kolonneliste refererer hele rækken, og
+// authenticated har bevidst ikke SELECT på skjulte kolonner -> 403.
+test("ABILITY_FILTER_JOIN har ikke-tom kolonneliste uden skjulte kolonner", () => {
+  const m = ABILITY_FILTER_JOIN.match(/^rider_derived_abilities!inner\(([^)]*)\)$/);
+  assert.ok(m, "forventer rider_derived_abilities!inner(...)");
+  const cols = m[1].split(",").map((c) => c.trim()).filter(Boolean);
+  assert.ok(cols.length > 0, "kolonnelisten må ikke være tom");
+  assert.ok(!cols.includes("hidden_potential"));
+  assert.ok(!cols.includes("ability_caps"));
+});
+
+function walk(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else if (/\.(js|jsx|ts|tsx)$/.test(name) && !/\.test\./.test(name)) out.push(p);
+  }
+  return out;
+}
+
+test("ingen kildefil embedder rider_derived_abilities!inner() med tom liste", () => {
+  const srcDir = fileURLToPath(new URL("..", import.meta.url));
+  const bad = /rider_derived_abilities!inner\(\s*\)|ABILITY_TABLE\s*\+\s*["`]!inner\(\s*\)["`]|ABILITY_TABLE\}!inner\(\s*\)/;
+  const offenders = walk(srcDir).filter((f) => bad.test(readFileSync(f, "utf8")));
+  assert.deepEqual(offenders, []);
+});
 
 // #2000 — topAbilityKey driver type-label-fallbacken på rytterprofilen når
 // riders.primary_type mangler. Den erstatter den gamle PCM-stat_*-afledning, så

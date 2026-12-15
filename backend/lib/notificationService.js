@@ -125,6 +125,7 @@ export async function notifyUser({
   message,
   relatedId = /** @type {string|null} */ (null),
   metadata = /** @type {object|null} */ (null),
+  cutoverKey = /** @type {string|null} */ (null),
   dedupeWindowMs = RECENT_DUPLICATE_WINDOW_MS,
   now = new Date(),
 }) {
@@ -139,6 +140,28 @@ export async function notifyUser({
     captureException(new Error(
       `Ukendt notifikationstype "${type}" — mangler i NOTIFICATION_TYPES/notifications_type_check (#3016)`,
     ));
+  }
+
+  const insertRow = {
+    user_id: userId,
+    type,
+    title,
+    message,
+    related_id: relatedId,
+  };
+  if (metadata && typeof metadata === "object") {
+    insertRow.metadata = metadata;
+  }
+
+  if (cutoverKey) {
+    const { data, error } = await supabase.from("notifications")
+      .upsert({ ...insertRow, season_cutover_key: cutoverKey }, {
+        onConflict: "user_id,season_cutover_key", ignoreDuplicates: true,
+      }).select("id");
+    if (error) throw error;
+    return data?.length
+      ? { delivered: true, deduped: false }
+      : { delivered: false, deduped: true, reason: "season_cutover_duplicate" };
   }
 
   const sinceIso = new Date(now.getTime() - dedupeWindowMs).toISOString();
@@ -162,17 +185,6 @@ export async function notifyUser({
       await markSupersededAuctionNotificationsRead({ supabase, userId, relatedId, terminatorType: type });
     }
     return { delivered: false, deduped: true, reason: "recent_duplicate" };
-  }
-
-  const insertRow = {
-    user_id: userId,
-    type,
-    title,
-    message,
-    related_id: relatedId,
-  };
-  if (metadata && typeof metadata === "object") {
-    insertRow.metadata = metadata;
   }
 
   const { error } = await supabase.from("notifications").insert(insertRow);
@@ -248,6 +260,7 @@ export async function notifyTeamOwner({
   message,
   relatedId = /** @type {string|null} */ (null),
   metadata = /** @type {object|null} */ (null),
+  cutoverKey = /** @type {string|null} */ (null),
   dedupeWindowMs = RECENT_DUPLICATE_WINDOW_MS,
   now = new Date(),
 }) {
@@ -281,6 +294,7 @@ export async function notifyTeamOwner({
     message,
     relatedId,
     metadata,
+    ...(cutoverKey ? { cutoverKey } : {}),
     dedupeWindowMs,
     now,
   });
@@ -354,6 +368,7 @@ export async function notifyIfContractExpiresThisSeason({
 export async function emitContractExpiringNotifications({
   supabase,
   seasonNumber,
+  cutover = false,
   notify = notifyUser,
   fetchOwnedExpiringRiders: fetchRiders = fetchOwnedExpiringRiders,
 }) {
@@ -371,7 +386,8 @@ export async function emitContractExpiringNotifications({
     const rider = teamRiders[0];
     const payload = buildContractRosterNotification({ riders: teamRiders, seasonNumber });
     try {
-      const res = await notify({ supabase, userId: rider.user_id, ...payload });
+      const res = await notify({ supabase, userId: rider.user_id, ...payload,
+        ...(cutover ? { cutoverKey: "contracts:" + seasonNumber + ":" + (rider.team_id ?? rider.user_id) } : {}) });
       if (res?.delivered) stats.delivered += 1;
       else if (res?.deduped) stats.deduped += 1;
     } catch (err) {
