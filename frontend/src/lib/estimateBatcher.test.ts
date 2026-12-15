@@ -16,16 +16,18 @@ import {
 function harness(responder: (n: number, ids: string[]) => BatchResult) {
   let clock = 1_000_000;
   let queued: (() => void | Promise<void>) | null = null;
+  const timers: Array<{ fn: () => void | Promise<void>; ms: number }> = [];
   const posts: string[][] = [];
   const batcher = createEstimateBatcher({
     now: () => clock,
-    setTimer: (fn) => { queued = fn; return 1; },
+    setTimer: (fn, ms) => { if (ms > 100) { timers.push({ fn, ms }); return 2; } queued = fn; return 1; },
     fetchBatch: async (ids) => { posts.push([...ids]); return responder(posts.length, ids); },
     onSuccess: () => {},
   });
   return {
     posts,
     batcher,
+    timers,
     advance: (ms: number) => { clock += ms; },
     async tick() { const fn = queued; queued = null; if (fn) await fn(); },
     // Ét "render": ScoutablePotentiale kalder requestEstimates([id]) pr. række.
@@ -81,6 +83,18 @@ test("et fejlet id blokerer ikke andre id'er", async () => {
   await h.render(["r1"]);
   await h.render(["r1", "r2"]);
   assert.deepEqual(h.posts, [["r1"], ["r2"]]);
+});
+
+test("en bestilling under backoff udskydes til vinduet udløber (ingen ny request()-kald)", async () => {
+  const h = harness((n) => (n === 1 ? fail() : ok()));
+  await h.render(["r1"]);
+  h.batcher.request(["r1"]); // fx en række der remounter under backoff
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.timers.length, 1, "der er planlagt en genhentning ved vinduets udløb");
+  h.advance(FAILURE_BACKOFF_BASE_MS + 1);
+  await h.timers[0].fn();
+  await h.tick();
+  assert.equal(h.posts.length, 2, "hentet uden at kalderen bad igen");
 });
 
 test("useScouting bruger batcheren og sletter ikke længere ids ved fejl", () => {

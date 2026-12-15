@@ -45,7 +45,9 @@ export function createEstimateBatcher({
   const pending = new Set<string>();   // venter på næste batch
   const retryNotBefore = new Map<string, number>(); // id -> epoch ms
   const failureCount = new Map<string, number>();   // id -> fejl i træk
+  const deferred = new Set<string>(); // bestilt under backoff; hentes når vinduet udløber
   let timer: unknown = null;
+  let deferTimer: unknown = null;
   let active = true; // false efter dispose (unmount); activate() genaktiverer (StrictMode)
 
   async function flush(): Promise<void> {
@@ -82,12 +84,35 @@ export function createEstimateBatcher({
     for (const id of riderIds ?? []) {
       if (!id || requested.has(id)) continue;
       const blockedUntil = retryNotBefore.get(id);
-      if (blockedUntil != null && blockedUntil > t) continue; // negativ cache
+      if (blockedUntil != null && blockedUntil > t) {
+        deferred.add(id); // negativ cache: ingen POST nu, men bestillingen glemmes ikke
+        continue;
+      }
       requested.add(id);
       pending.add(id);
       added = true;
     }
     if (added && !timer) timer = setTimer(flush, BATCH_DELAY_MS);
+    scheduleDeferred();
+  }
+
+  function scheduleDeferred() {
+    if (deferTimer != null || deferred.size === 0) return;
+    let earliest = Infinity;
+    for (const id of deferred) earliest = Math.min(earliest, retryNotBefore.get(id) ?? 0);
+    deferTimer = setTimer(releaseDeferred, Math.max(0, earliest - now()) + BATCH_DELAY_MS);
+  }
+
+  function releaseDeferred() {
+    deferTimer = null;
+    if (!active) return;
+    const t = now();
+    const due: string[] = [];
+    for (const id of deferred) {
+      if ((retryNotBefore.get(id) ?? 0) <= t) { deferred.delete(id); due.push(id); }
+    }
+    request(due);
+    scheduleDeferred();
   }
 
   function activate() { active = true; }
@@ -95,7 +120,10 @@ export function createEstimateBatcher({
   function dispose() {
     active = false;
     if (timer != null) clearTimeout(timer as ReturnType<typeof setTimeout>);
+    if (deferTimer != null) clearTimeout(deferTimer as ReturnType<typeof setTimeout>);
     timer = null;
+    deferTimer = null;
+    deferred.clear();
     // Ikke-afsendte id'er skal kunne bestilles igen efter en (StrictMode-)genmount.
     pending.forEach((id) => requested.delete(id));
     pending.clear();
