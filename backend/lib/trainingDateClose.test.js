@@ -638,3 +638,36 @@ test('#6924: a forced transition at 18:30 without season-end keeps its cutoff in
   await runNormalizedTrainingDateSweep({ ...options, now: at('2026-10-25T19:00:00Z') });
   assert.deepEqual(settled.map(row => row.key).sort(), [`A:s4:${FINAL}:40`, `B:s4:${FINAL}:41`, `P:s4:${FINAL}:41`]);
 });
+
+test('S1/S5: søndagen oprettes aldrig som nyt træningsarbejde i S6, mens S7 venter', async () => {
+  const { db, options } = cutoverWorld();
+  db.seasons = [
+    { id: 's6', number: 6, status: 'active', start_date: '2026-11-30', end_date: null },
+    { id: 's7', number: 7, status: 'upcoming', start_date: '2026-12-27', end_date: null },
+  ];
+  db.app_config[0].value = '2026-12-26';
+  db.race_stage_schedule = [{ race_id: 'r6', season_id: 's6', scheduled_at: '2026-12-26T14:00:00Z' }];
+  const night = await loadTrainingDateIndex({ supabase: options.supabase, now: at('2026-12-27T00:00:00Z') });
+  const missedCutover = await loadTrainingDateIndex({ supabase: options.supabase, now: at('2026-12-27T20:00:00Z') });
+  const dates = ({ jobs }) => jobs.map(({ season, tickDate }) => [season.id, tickDate]);
+  assert.deepEqual(dates(night), [['s6', '2026-12-26']]);
+  assert.deepEqual(dates(missedCutover), [['s6', '2026-12-26']]);
+});
+
+test('S1/S6: aktiv S7 starter på den planlagte søndag, også når S6 blev afsluttet tidligt', async () => {
+  const { db, options } = cutoverWorld();
+  db.seasons = [
+    { id: 's6', number: 6, status: 'completed', start_date: '2026-11-30', end_date: '2026-12-25' },
+    { id: 's7', number: 7, status: 'active', start_date: '2026-12-27', end_date: null },
+  ];
+  db.app_config[0].value = '2026-12-26';
+  db.race_stage_schedule = [{ race_id: 'r6', season_id: 's6', scheduled_at: '2026-12-26T14:00:00Z' }];
+  const index = await loadTrainingDateIndex({ supabase: options.supabase, now: at('2026-12-27T20:00:00Z') });
+  assert.deepEqual(index.jobs.map(({ season, tickDate }) => [season.id, tickDate]), [
+    ['s6', '2026-12-26'], ['s7', '2026-12-27'],
+  ]);
+  const afterS7 = await loadTrainingDateIndex({ supabase: options.supabase, now: at('2027-01-24T20:00:00Z') });
+  const dates = afterS7.jobs.filter(({ season }) => season.id === 's7').map(({ tickDate }) => tickDate);
+  assert.equal(dates.length, 28);
+  assert.equal(dates.at(-1), '2027-01-23');
+});

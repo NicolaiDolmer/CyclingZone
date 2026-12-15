@@ -1,4 +1,4 @@
-// #7947 · Traenings I dag-fane i R5-udgaven, bag kontakten training_page_r5 (ejer 20/11).
+// #7947 · Traenings I dag-fane i R5-udgaven (ejer 20/11).
 //
 // Specifikationen er R5-skitsen (design/7947-r5-idag: R5.tsx, R5Parts.tsx, r5data.ts)
 // og ejerens beslutninger paa #7947: een linje pr. rytter (navnecellen er kun navnet,
@@ -38,7 +38,6 @@ import { raceSlotsFor, type ForecastResponse } from "../FatigueForecastModel.ts"
 import { ranSlotsFor } from "../settleAfterStage7982/settleAfterStageModel.ts"; // #9157
 import { TIRED_FATIGUE_FROM } from "../trainingOverview.ts";
 import { hasOwnProgram } from "../todayRowModel.ts";
-import { daysOverLimit } from "../TrainingTeamTableBModel.ts";
 import { groupNameByRider, type TrainingGroup } from "../groups/trainingGroupsModel.ts";
 import { programName, programSessionToday, type CatalogProgram, type ProgramWeekDays } from "../../../lib/trainingPrograms.ts";
 import {
@@ -53,7 +52,7 @@ import { groupRidersByType, UNTYPED_KEY } from "../../../lib/trainingRoster.js";
 import { formatDate } from "../../../lib/intl.js";
 import {
   AGE_FILTERS, ALL_SESSIONS_STORAGE_KEY, EFFORTS, NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE, PENDING,
-  bulkPlan, bulkPlanLevels, dayEffort, dayFields, dayLoad, effortOf, effortOfIntensity, fieldEfforts, filtersActive, levelForDayEntry, matchesFilters,
+  bulkPlan, bulkPlanLevels, dayEffort, dayFields, dayLoad, daysOverLimit, effortOf, effortOfIntensity, fieldEfforts, filtersActive, levelForDayEntry, matchesFilters,
   matchesOverview, nextSort, overviewCounts, planEffort, readStoredFlag, settledDayFields, settledFieldEfforts, showsInjuryRisk,
   canSetTrainingToday, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
   writeForEffort, writeForLevel, writeForTraining, writeForTrainingAtLevel, writeStoredFlag, yourDay,
@@ -850,6 +849,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
   const isOpen = (id: string) => allSessions || open.has(id);
   const locked = r5.trainedToday;
 
+  // Only render the visible layout, so its first training control gets the tour anchor.
   let firstQuick = true;
   const tourAnchor = () => { const f = firstQuick; firstQuick = false; return f ? "training-focus" : undefined; };
 
@@ -962,7 +962,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
   const colCount = 12;
   const onSort = (k: SortKey) => setSort((s) => nextSort(s, k));
   const CELL = "px-1.5 py-1.5";
-  const desktopTable = (
+  const renderDesktopTable = () => (
     // Smallere end tabellen (fx 1280): tabellen scroller i sin egen ramme, med plads under den sidste raekke til menuerne.
     <div className="@container"><div className="@max-[71.875rem]:overflow-x-auto @max-[71.875rem]:pb-32">
     <table className="w-full min-w-[1150px] table-fixed text-xs" data-sortable data-testid="r5-table">
@@ -1084,7 +1084,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
     form: t("form"), fatigue: tR5("col.fatigueNow"), load: tR5("col.dayLoad"),
   };
   const LABEL = "font-data text-3xs font-semibold uppercase leading-tight tracking-[.06em] text-cz-3";
-  const mobileList = (
+  const renderMobileList = () => (
     <div className="@container">
       <div className="flex items-center gap-2 border-b border-cz-border px-3 py-2 text-xs" data-testid="r5-mobile-tools">
         <label className="flex min-h-11 flex-1 items-center gap-1.5 text-cz-2">
@@ -1207,7 +1207,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
           </Button>
         ) : null} />
     </div>
-  ) : r5.phone ? mobileList : desktopTable;
+  ) : r5.phone ? renderMobileList() : renderDesktopTable();
 
   const page = (
     <div className="space-y-3" data-testid="r5-today">

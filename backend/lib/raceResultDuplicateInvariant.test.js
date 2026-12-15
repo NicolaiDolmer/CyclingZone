@@ -127,3 +127,34 @@ test("reference: NULL stage_number bevares som null (ikke NaN) i violation-liste
   // (JSON.stringify(NaN) gav også null).
   assert.equal(JSON.parse(JSON.stringify(summary.duplicateKeys[0])).stageNumber, null);
 });
+
+// #9289: en statement-timeout gør kun dette tjek "ikke målt", ikke hele auditten blind.
+test("loadWithTimeoutIsolation: genforsøger én gang ved 57014 og lykkes", async () => {
+  const { loadWithTimeoutIsolation } = await import("./raceResultDuplicateInvariant.js");
+  let calls = 0;
+  const got = await loadWithTimeoutIsolation(async () => {
+    calls += 1;
+    if (calls === 1) {
+      const err = new Error("rpc x: HTTP 500");
+      err.body = '{"code":"57014","message":"canceling statement due to statement timeout"}';
+      throw err;
+    }
+    return { duplicateKeyCount: 0 };
+  });
+  assert.deepEqual(got, { duplicateKeyCount: 0 });
+  assert.equal(calls, 2);
+});
+
+test("loadWithTimeoutIsolation: vedvarende timeout giver { unmeasured } i stedet for at kaste", async () => {
+  const { loadWithTimeoutIsolation } = await import("./raceResultDuplicateInvariant.js");
+  const got = await loadWithTimeoutIsolation(async () => {
+    throw new Error("canceling statement due to statement timeout");
+  });
+  assert.equal(got.unmeasured.attempts, 2);
+  assert.match(got.unmeasured.message, /statement timeout/);
+});
+
+test("loadWithTimeoutIsolation: andre fejl kastes uændret", async () => {
+  const { loadWithTimeoutIsolation } = await import("./raceResultDuplicateInvariant.js");
+  await assert.rejects(loadWithTimeoutIsolation(async () => { throw new Error("HTTP 401"); }), /HTTP 401/);
+});

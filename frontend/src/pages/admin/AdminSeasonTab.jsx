@@ -279,7 +279,11 @@ export default function AdminSeasonTab() {
     try {
       const res = await apiFetch(`${API}/api/admin/season-end-preview/${previewSeason}`, { headers: await getAuth() });
       const data = await readAdminJson(res);
-      if (res.ok) setSeasonPreview(data.preview);
+      if (res.ok && data.sponsor_error) {
+        // #9370 · uden den reelle sponsorberegning viser vi intet frem for forkerte tal.
+        setSeasonPreview(null);
+        showMsg(`Sponsorberegningen fejlede: ${data.sponsor_error}`, "error");
+      } else if (res.ok) setSeasonPreview(data.preview);
       else showMsg(`❌ ${adminErrorMessage(data, res)}`, "error");
     } catch (e) {
       showMsg(`❌ Forbindelsen fejlede: ${e.message || "ukendt"}`, "error");

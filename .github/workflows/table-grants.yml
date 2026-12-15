@@ -7,6 +7,7 @@ on:
       - 'database/**'
       - 'scripts/audit-table-grants*'
       - 'scripts/roadmap-leaderboard/**'
+      - 'scripts/race-history-summary.pg.test.mjs'
       - 'scripts/lint-migration-idempotency.mjs'
       - '.github/workflows/table-grants.yml'
   push:
@@ -15,6 +16,7 @@ on:
       - 'database/**'
       - 'scripts/audit-table-grants*'
       - 'scripts/roadmap-leaderboard/**'
+      - 'scripts/race-history-summary.pg.test.mjs'
       - 'scripts/lint-migration-idempotency.mjs'
       - '.github/workflows/table-grants.yml'
 permissions:
@@ -45,6 +47,8 @@ jobs:
         run: node --test scripts/audit-table-grants.pg.test.mjs
       - name: Roadmap contribution log on the real #9051 contract (#9108)
         run: node --test scripts/roadmap-leaderboard/contribution-log.pg.test.mjs
+      - name: Race page summary on real PostgreSQL (#6514)
+        run: node --test scripts/race-history-summary.pg.test.mjs
       - name: Test missing grants and excess exposure
         run: node --test scripts/audit-table-grants.test.mjs
       - name: Validate the migration template

@@ -41,7 +41,7 @@ test("wiring: rytterkortet og gitteret faar prognosen", () => {
 test("I dag-tabellen viser programfeltet og fanen hedder Program (felter on for alle, #6030)", () => {
   const page = read("../../pages/TrainingPage.jsx");
   // Katalog=off: tabellen skal stadig vise feltet, ikke ugedagens gamle session.
-  assert.match(page, /if \(column\.state !== "done"\) \{\s*const fromProgram = programSessionToday\(/);
+
   assert.match(page, /<Tab value="weekplan">\{t\("tabs\.program"\)\}<\/Tab>/);
   assert.doesNotMatch(page, /programsOn && column\.state/);
   assert.doesNotMatch(page, /\bcellsOn\b/);

@@ -5,13 +5,14 @@ import { readTodayStagesHint, writeTodayStagesHint, readSquadCtaHint, readSquadC
 import { useDashboardData } from "../data/dashboardData.ts"; // #6494
 import { useDashboardCardEvents } from "../lib/dashboardCardEvents.ts";
 import { useTodayStagesData } from "../data/todayStagesData.ts"; // #6494
-import { useFirstRaceCardData, useSurveyInviteData } from "../data/dashboardCards.ts"; // #1140/#6494
+import { useCareerFirstsData, useFirstRaceCardData, useSurveyInviteData } from "../data/dashboardCards.ts"; // #1140/#6494/#8939
 import { useTranslation } from "react-i18next";
 import ReservedBody from "../components/ui/ReservedBody.tsx";
 import AuthLoading from "../components/ui/AuthLoading.tsx";
 import { isNetworkError } from "../lib/networkErrorGuards.ts"; // #5312/#5322
 import { Link, useNavigate } from "react-router";
-import OnboardingProgressCard from "../components/OnboardingProgressCard";
+import OnboardingProgressCard, { useFirstDayProgress } from "../components/OnboardingProgressCard";
+import { firstDayVisibility, isFirstDayCandidate } from "../components/firstDaySteps.ts"; // #8939
 import OnboardingCompletionCard from "../components/OnboardingCompletionCard";
 import SurveyInviteCard from "../components/SurveyInviteCard"; // #4943
 import { FinanceForecastBadge } from "../components/FinanceForecastCard";
@@ -207,6 +208,17 @@ export default function DashboardPage() {
   const showDiscordNudge = Boolean(dashboard.discordStatus && !dashboard.discordStatus.discord_id) && !discordNudgeDismissed;
   // #2439: server er sandheden: et tidligere dismiss eller et "etableret hold" skjuler kortet.
   const onboardingDismissed = onboardingDismissedLocal || Boolean(onboardingProgress?.dismissed || onboardingProgress?.established);
+  // #8939: "Your first day" vises og er faerdig efter de SAMME fire trin som kortet
+  // viser (firstDaySteps.ts), ikke efter serverens gamle trin-taelling. Kilderne hentes
+  // kun for et hold, hvor kortet er relevant, og den foerste visning venter paa dem
+  // (initialDataReady), saa kortet hverken blinker ind eller ud.
+  const onboardingCandidate = isFirstDayCandidate(onboardingProgress, onboardingDismissed);
+  const firstDay = useFirstDayProgress({ progress: onboardingProgress, enabled: onboardingCandidate });
+  const firstDayView = firstDayVisibility({
+    progress: onboardingProgress,
+    dismissed: onboardingDismissed,
+    state: firstDay.settled ? firstDay.state : null,
+  });
   const myLatestResultSettled = myLatestResult !== undefined;
   const seasonStartWindowOpen = isSeasonStartWindow(seasonInfo, new Date(nowMs));
 
@@ -229,7 +241,14 @@ export default function DashboardPage() {
   // saesonstart-vinduet venter vi paa den inden for samme budget, fordi guiden
   // ellers ville faa sit bestyrelses-flueben efter foerste visning.
   const boardHoldsReveal = dashboard.boardPending && seasonStartWindowOpen && !seasonStartDismissed;
-  const initialDataReady = !loading && optionalModulesSettled && surveyInvite.settled && !boardHoldsReveal && (!team || (!todayStages.loading && selectionReady && (!myLatestResultVisible || myLatestResultSettled)));
+  // #8939: "Karriereoejeblikke" (MaidenWinMomentCard) staar over hovedgitteret uden
+  // reserveret plads. Hentede kortet selv, startede hentningen foerst efter foerste
+  // visning, saa et hold med oejeblikke altid fik hele gitteret skubbet ned bagefter.
+  // Her starter hentningen med siden (samme cache-noegle som kortet), saa svaret
+  // normalt er der ved foerste visning. Det er et valgfrit modul og holder bevidst
+  // IKKE siden tilbage (DASHBOARD_RULES #8019/#8022).
+  useCareerFirstsData();
+  const initialDataReady = !loading && optionalModulesSettled && surveyInvite.settled && !boardHoldsReveal && (!onboardingCandidate || firstDay.settled) && (!team || (!todayStages.loading && selectionReady && (!myLatestResultVisible || myLatestResultSettled)));
   useEffect(() => {
     if (initialDataReady) setInitialWaitExpired(true);
   }, [initialDataReady]);
@@ -278,6 +297,10 @@ export default function DashboardPage() {
   }, [team?.id, team?.created_at]);
 
   // #1583: onboarding_completed-funnel-event når alle steps er nået (4/4).
+  // #8939: BEVIDST stadig serverens trin-taelling, ikke kortets nye fire trin. Eventet
+  // er et analytics-maal (player_events via logFirstEvent, een gang pr. bruger), som
+  // funnel-maalinger og audit-feature-liveness laeser; at skifte definitionen her
+  // ville braekke tidsserien. Kun kortets synlighed og faerdig-kortet foelger de nye trin.
   useEffect(() => {
     if (!onboardingProgress) return;
     const { completed_count, total_count } = onboardingProgress;
@@ -463,9 +486,10 @@ export default function DashboardPage() {
   // preview uden ægte Tally-URL loggede survey_banner_shown ved hver mount og
   // forurenede player_events — 8% af tabellen fra 2 admin/test-brugere). Komponenten
   // ligger stadig i git-historikken og kan genindføres når en ægte survey-URL findes.
-  const onboardingIncomplete = Boolean(
-    onboardingProgress && onboardingProgress.completed_count < onboardingProgress.total_count
-  );
+  // #8939: "ufuldfoert" = kortet "Your first day" staar paa skaermen (samme fire trin
+  // som kortet viser). Et lukket kort eller et etableret hold holder ikke laengere de
+  // andre kort tilbage.
+  const onboardingIncomplete = firstDayView.showCard;
 
   // #3310 comeback-buen: første-løbs-øjeblikket ejer toppen af dashboardet
   // indtil manageren har set sit første resultat (samme server-flag som
@@ -540,6 +564,11 @@ export default function DashboardPage() {
     seasonSignupEligible: showSeasonSignupCard,
     seasonWrapVisible: showSeasonWrapNudge,
   });
+  // #8939: kortet Din foerste dag faar kun guld paa ungdomstrinnet, naar ingen af
+  // kaedens kort ovenfor ejer det (DASHBOARD_RULES: et nyt modul maa ikke tage guldet).
+  const onboardingGoldTaken = Boolean(
+    firstRaceMomentActive || firstRaceCardModel?.showCta || squadCtaActive || seasonSignupPrimary || seasonWrapPrimary,
+  );
   const seasonStartItems = showSeasonStartGuide
     ? buildSeasonStartItems({
       squadCount: ownedNow,
@@ -879,9 +908,9 @@ export default function DashboardPage() {
       {/* #2288 B — Onboarding progress flyttet til TOP af stakken (over Næste
           træk) indtil onboarding er fuldført, så den ikke drukner blandt andre
           kort. Completion-kortet bliver hvor det plejer (post-onboarding). */}
-      {!onboardingDismissed && onboardingIncomplete && (
+      {firstDayView.showCard && (
         <div data-dashboard-card="onboardingProgress" className={firstRaceMomentActive || firstRaceCardModel ? "opacity-75" : undefined}>
-          <OnboardingProgressCard progress={onboardingProgress} onDismiss={dismissOnboarding} />
+          <OnboardingProgressCard progress={onboardingProgress} firstDay={firstDay} onDismiss={dismissOnboarding} primary={!onboardingGoldTaken} />
         </div>
       )}
 
@@ -922,8 +951,8 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Onboarding completion — vis engang når alle 4 trin er gennemført */}
-      {!onboardingDismissed && !completionDismissed && onboardingProgress && onboardingProgress.completed_count === onboardingProgress.total_count && (
+      {/* Onboarding completion — vis engang når alle 4 trin er gennemført (#8939: kortets fire trin) */}
+      {firstDayView.showCompletion && !completionDismissed && (
         <div data-dashboard-card="onboardingCompletion" className="contents">
           <OnboardingCompletionCard onDismiss={dismissCompletion} />
         </div>
