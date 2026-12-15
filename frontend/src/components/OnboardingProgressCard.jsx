@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { startTour, TOUR_PAGE_BY_STEP } from "../lib/onboardingTour.js";
-import { useTraining } from "../lib/useTraining.js";
 import { logEvent } from "../lib/logEvent.js";
 import { authHeaders } from "../lib/supabase";
 import { apiFetch } from "../lib/apiFetch.ts";
@@ -31,57 +30,125 @@ const STEP_TARGETS = {
   board_plan_set: "/board",
 };
 
-// Hent antallet paa Junior team (#5519-endpointet). null = ukendt (indlaeser,
-// kontakten slukket med 409, eller fejl); saa staar trinnet aabent.
-function useJuniorCount() {
-  const [count, setCount] = useState(/** @type {number | null} */ (null));
+/**
+ * Kilderne til de fire trin, hentet EEN gang for hele dashboardet (#8939).
+ *
+ * DashboardPage kalder hooken foer siden vises, fordi kortets synlighed afhaenger
+ * af de samme trin som kortet viser; kortet faar resultatet som prop og henter
+ * intet selv. `enabled` er kun sand, mens kortet er relevant for holdet
+ * (firstDayVisibility.candidate), saa etablerede hold ikke betaler for de to GETs.
+ *
+ * - Junior team: GET /api/youth-squads (#5519). null = ukendt (kontakten slukket
+ *   med 409, eller fejl); saa staar trinnet aabent.
+ * - Traening: GET /api/training/me, kun de felter trinnet og eet-klik-knappen laeser.
+ *   null = ukendt; saa staar trinnet aabent, og knappen bliver et link.
+ * `settled` = begge svar er kommet (eller fejlet).
+ */
+export function useFirstDayProgress({ progress, enabled }) {
+  const [junior, setJunior] = useState(() => ({ settled: false, count: /** @type {number | null} */ (null) }));
+  const [training, setTraining] = useState(() => ({ settled: false, snapshot: /** @type {any} */ (null) }));
+  const [planChosenLocally, setPlanChosenLocally] = useState(false);
+
   useEffect(() => {
-    if (!API) return undefined;
+    if (!enabled || !API) return undefined;
     let cancelled = false;
     void (async () => {
-      try {
-        const headers = await authHeaders({ json: false });
-        if (!headers || cancelled) return;
-        const res = await apiFetch(`${API}/api/youth-squads`, { headers }, { source: "youth-squads" });
-        if (!cancelled) setCount(res.ok ? juniorCountFromPayload(res.data) : null);
-      } catch {
-        if (!cancelled) setCount(null);
+      let headers = null;
+      try { headers = await authHeaders({ json: false }); } catch { headers = null; }
+      if (cancelled) return;
+      if (!headers) {
+        setJunior({ settled: true, count: null });
+        setTraining({ settled: true, snapshot: null });
+        return;
       }
+      const read = async (path, source) => {
+        try { return await apiFetch(`${API}${path}`, { headers }, { source }); } catch { return null; }
+      };
+      const [youthRes, trainingRes] = await Promise.all([
+        read("/api/youth-squads", "youth-squads"),
+        read("/api/training/me", "training-me"),
+      ]);
+      if (cancelled) return;
+      setJunior({ settled: true, count: youthRes?.ok ? juniorCountFromPayload(youthRes.data) : null });
+      const data = trainingRes?.ok ? trainingRes.data : null;
+      setTraining({
+        settled: true,
+        snapshot: data && typeof data === "object"
+          ? {
+            loading: false,
+            plans: data.plans ?? null,
+            weekPlan: data.weekPlan ?? null,
+            riderWeekPlans: data.riderWeekPlans ?? null,
+            dailyTrainingEnabled: data.enabled === true,
+            smartDefaultFocus: data.smartDefaultFocus ?? {},
+          }
+          : null,
+      });
     })();
     return () => { cancelled = true; };
-  }, []);
-  return count;
+  }, [enabled]);
+
+  const snapshot = training.snapshot;
+  const state = buildFirstDaySteps({
+    serverSteps: progress?.steps,
+    juniorCount: junior.count,
+    trainingPlanChosen: planChosenLocally || hasChosenTrainingPlan(snapshot),
+  });
+  const recommendedCount = Object.keys(snapshot?.smartDefaultFocus || {}).length;
+
+  // Den anbefalede plan i eet klik: samme server-side smart-mode som assistentens
+  // "Accept" paa traeningssiden (POST /api/training/bulk med session "smart", som
+  // springer ryttere med en egen plan over). Samme kontrakt som useTraining.setPlanBulk:
+  // { ok, applied }, hvor ok=false ogsaa daekker ryttere serveren sprang over.
+  const applyRecommendedPlan = useCallback(async () => {
+    const recommendedRiderIds = Object.keys(snapshot?.smartDefaultFocus || {});
+    if (!API || recommendedRiderIds.length === 0) return { ok: false, applied: 0 };
+    try {
+      const headers = await authHeaders();
+      if (!headers) return { ok: false, applied: 0 };
+      const res = await apiFetch(`${API}/api/training/bulk`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ riderIds: recommendedRiderIds, dayType: "training", session: "smart" }),
+      });
+      if (!res.ok) return { ok: false, applied: 0 };
+      const data = res.data || {};
+      const applied = Number(data.applied) || 0;
+      const skipped = [...(data.skipped?.notOwned ?? []), ...(data.skipped?.noSlots ?? [])];
+      if (applied > 0) logEvent("training_focus_set_bulk", { dayType: "training", session: "smart", applied });
+      return { ok: skipped.length === 0, applied };
+    } catch {
+      return { ok: false, applied: 0 };
+    }
+  }, [snapshot]);
+  const markTrainingPlanChosen = useCallback(() => setPlanChosenLocally(true), []);
+
+  return {
+    settled: !API || (junior.settled && training.settled),
+    state,
+    juniorCount: junior.count,
+    oneClickPlan: snapshot?.dailyTrainingEnabled === true && recommendedCount > 0,
+    applyRecommendedPlan,
+    markTrainingPlanChosen,
+  };
 }
 
 // primary=false: dashboardets guld ejes allerede af et hoejere prioriteret kort
 // (computeDashboardGoldCta, DASHBOARD_RULES: et nyt modul maa ikke tage guldet).
-export default function OnboardingProgressCard({ progress, onDismiss, primary = true }) {
+// firstDay: resultatet af useFirstDayProgress (DashboardPage ejer det, saa kortet og
+// dets synlighed altid regner paa de samme fire trin).
+export default function OnboardingProgressCard({ progress, firstDay, onDismiss, primary = true }) {
   const navigate = useNavigate();
   const { t } = useTranslation("dashboard");
-  // useTraining() kaldes ubetinget (Rules of Hooks). Kortet monteres kun mens
-  // onboarding er aaben (DashboardPage gater paa onboardingIncomplete), saa prisen er
-  // een ekstra GET for netop de nye managers.
-  const training = useTraining();
-  const juniorCount = useJuniorCount();
   const [planBusy, setPlanBusy] = useState(false);
-  const [planChosenLocally, setPlanChosenLocally] = useState(false);
   const [planError, setPlanError] = useState(false);
 
-  if (!progress) return null;
+  if (!progress || !firstDay) return null;
 
-  const trainingPlanChosen = planChosenLocally || hasChosenTrainingPlan(training);
-  const { steps, completed, total, nextKey } = buildFirstDaySteps({
-    serverSteps: progress.steps,
-    juniorCount,
-    trainingPlanChosen,
-  });
+  const { juniorCount, oneClickPlan } = firstDay;
+  const { steps, completed, total, nextKey } = firstDay.state;
   const tourPage = nextKey ? TOUR_PAGE_BY_STEP[nextKey] : null;
   const tourTarget = nextKey ? STEP_TARGETS[nextKey] : null;
-  // Den anbefalede plan i eet klik: samme server-side smart-mode som assistentens
-  // "Accept" paa traeningssiden (springer ryttere med en egen plan over). Kun naar
-  // daglig traening er taendt og assistenten har et forslag; ellers et link.
-  const recommendedRiderIds = Object.keys(training.smartDefaultFocus || {});
-  const oneClickPlan = training.enabled && !training.loading && recommendedRiderIds.length > 0;
 
   function handleStartTour() {
     if (!tourPage || !tourTarget) return;
@@ -94,14 +161,14 @@ export default function OnboardingProgressCard({ progress, onDismiss, primary = 
     setPlanBusy(true);
     setPlanError(false);
     try {
-      const result = await training.setPlanBulk(recommendedRiderIds, "training", "smart");
+      const result = await firstDay.applyRecommendedPlan();
       // Delvist gemt (fx en rytter skiftede hold i en anden fane) er stadig en
       // valgt plan; kun et svar uden en eneste gemt rytter er en fejl.
       if (!result.ok && !(result.applied > 0)) {
         setPlanError(true);
         return;
       }
-      setPlanChosenLocally(true);
+      firstDay.markTrainingPlanChosen();
       logEvent("onboarding_step2_one_click", { ridersPlanned: result.applied ?? 0 });
     } catch {
       setPlanError(true);

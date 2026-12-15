@@ -10,7 +10,9 @@ import {
   FIRST_DAY_STEP_KEYS,
   YOUTH_RIDERS_TARGET,
   buildFirstDaySteps,
+  firstDayVisibility,
   hasChosenTrainingPlan,
+  isFirstDayCandidate,
   juniorCountFromPayload,
   youthRidersMissing,
 } from "./firstDaySteps.ts";
@@ -108,6 +110,70 @@ test("alle fire klaret giver 4/4 og intet naeste trin; manglende serversvar er a
   assert.equal(empty.nextKey, "youth_signed");
 });
 
+// Serveren siger 4/4 paa sine gamle trin (bud, koert traening, udtagelse, bestyrelse).
+const SERVER_OLD_ALL_DONE = {
+  completed_count: 4,
+  total_count: 4,
+  steps: [
+    { key: "first_bid_placed", done: true },
+    { key: "first_training_run", done: true },
+    { key: "first_squad_selected", done: true },
+    { key: "board_plan_set", done: true },
+  ],
+};
+
+test("synlighed: aabent ungdomstrin viser kortet, selv om serverens gamle trin alle er klaret", () => {
+  const state = buildFirstDaySteps({ serverSteps: SERVER_OLD_ALL_DONE.steps, juniorCount: 2, trainingPlanChosen: true });
+  assert.equal(state.completed, 3);
+  const view = firstDayVisibility({ progress: SERVER_OLD_ALL_DONE, dismissed: false, state });
+  assert.deepEqual(view, { candidate: true, showCard: true, showCompletion: false });
+});
+
+test("synlighed: alle fire nye trin klaret skjuler kortet og viser faerdig-kortet, uanset serverens taelling", () => {
+  const serverOpen = { completed_count: 1, total_count: 4, steps: [
+    { key: "first_bid_placed", done: false },
+    { key: "first_training_run", done: false },
+    { key: "first_squad_selected", done: true },
+    { key: "board_plan_set", done: true },
+  ] };
+  const state = buildFirstDaySteps({ serverSteps: serverOpen.steps, juniorCount: 6, trainingPlanChosen: true });
+  assert.equal(state.completed, 4);
+  const view = firstDayVisibility({ progress: serverOpen, dismissed: false, state });
+  assert.deepEqual(view, { candidate: true, showCard: false, showCompletion: true });
+});
+
+test("synlighed: ukendte kilder holder kortet aabent og viser aldrig faerdig-kortet", () => {
+  const view = firstDayVisibility({ progress: SERVER_OLD_ALL_DONE, dismissed: false, state: null });
+  assert.deepEqual(view, { candidate: true, showCard: true, showCompletion: false });
+});
+
+test("synlighed: lukket, etableret eller et svar uden trin giver hverken kort eller faerdig-kort", () => {
+  const done = buildFirstDaySteps({ serverSteps: SERVER_OLD_ALL_DONE.steps, juniorCount: 6, trainingPlanChosen: true });
+  const open = buildFirstDaySteps({ serverSteps: SERVER_NONE, juniorCount: 0, trainingPlanChosen: false });
+  for (const state of [done, open, null]) {
+    assert.deepEqual(
+      firstDayVisibility({ progress: SERVER_OLD_ALL_DONE, dismissed: true, state }),
+      { candidate: false, showCard: false, showCompletion: false },
+    );
+  }
+  // Playwright-standardmocken svarer uden total_count: intet kort, som foer.
+  assert.equal(isFirstDayCandidate({ steps: [] } as never, false), false);
+  assert.equal(isFirstDayCandidate(null, false), false);
+  assert.equal(isFirstDayCandidate({ total_count: 0 }, false), false);
+  assert.equal(isFirstDayCandidate({ total_count: 4 }, false), true);
+});
+
+test("DashboardPage afgoer kortet og faerdig-kortet med firstDayVisibility, ikke serverens taelling", () => {
+  assert.match(dashboardSource, /\{firstDayView\.showCard && \(/);
+  assert.match(dashboardSource, /\{firstDayView\.showCompletion && !completionDismissed && \(/);
+  assert.match(dashboardSource, /const onboardingIncomplete = firstDayView\.showCard;/);
+  assert.match(dashboardSource, /\(!onboardingCandidate \|\| firstDay\.settled\)/, "foerste visning venter paa kortets kilder");
+  // Kun analytics-eventet laeser stadig serverens taelling (funnel-tidsserien).
+  const countReads = dashboardSource.match(/completed_count/g) ?? [];
+  assert.equal(countReads.length, 3, "completed_count laeses kun i onboarding_completed-effekten");
+  assert.match(dashboardSource, /logFirstEvent\("onboarding_completed"/);
+});
+
 test("Junior team-antallet laeses fra /api/youth-squads; et uventet svar er ukendt", () => {
   assert.equal(juniorCountFromPayload({ squads: { junior: { riderIds: ["a", "b", ""] }, u23: { riderIds: ["c"] } } }), 2);
   assert.equal(juniorCountFromPayload({ squads: { junior: { riderIds: [] } } }), 0);
@@ -123,7 +189,7 @@ test("kortet har praecis een gold primary, den sidder paa ungdomstrinnet og vige
   assert.equal(primaries.length, 1);
   const youthBranch = cardSource.slice(cardSource.indexOf('step.key === "youth_signed" && !step.done'));
   assert.match(youthBranch.slice(0, 600), /variant:\s*primary \? "primary" : "secondary"/);
-  assert.match(cardSource, /function OnboardingProgressCard\(\{ progress, onDismiss, primary = true \}\)/);
+  assert.match(cardSource, /function OnboardingProgressCard\(\{ progress, firstDay, onDismiss, primary = true \}\)/);
   assert.match(dashboardSource, /<OnboardingProgressCard[^>]*primary=\{!onboardingGoldTaken\}/);
 });
 

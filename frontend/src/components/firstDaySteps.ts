@@ -1,8 +1,9 @@
 // #8939 (ejervalg A 15/12, Refs #8084): trinene i dashboardkortet "Your first day".
 //
 // Ren logik uden React og uden netvaerk, saa trin-reglerne kan testes med node --test.
-// Kortet (OnboardingProgressCard.jsx) henter selv de tre kilder og kalder
-// buildFirstDaySteps; intet trin opfinder data, og et ukendt svar er aldrig "faerdig".
+// useFirstDayProgress (OnboardingProgressCard.jsx) henter kilderne og kalder
+// buildFirstDaySteps; DashboardPage afgoer kortets synlighed med firstDayVisibility
+// ud fra samme trin. Intet trin opfinder data, og et ukendt svar er aldrig "faerdig".
 //
 // Kilderne er alle eksisterende backend-svar (ingen backend-aendring):
 //   1. youth_signed         GET /api/youth-squads: antal ryttere paa Junior team.
@@ -116,5 +117,55 @@ export function buildFirstDaySteps({
     completed,
     total: steps.length,
     nextKey: steps.find((step) => !step.done)?.key ?? null,
+  };
+}
+
+interface ServerProgress {
+  total_count?: unknown;
+}
+
+export interface FirstDayVisibility {
+  /** Kortet er relevant for holdet: serveren har svaret med trin, og det er ikke lukket. */
+  candidate: boolean;
+  /** "Your first day" staar paa dashboardet (og faar skaermen for sig selv). */
+  showCard: boolean;
+  /** Alle fire trin er klaret: faerdig-kortet staar i stedet. */
+  showCompletion: boolean;
+}
+
+/**
+ * Er kortet relevant for holdet? Serveren har svaret med trin, kortet er ikke lukket
+ * (lokalt eller paa serveren), og holdet er ikke etableret (indgaar i `dismissed`).
+ * Kun da hentes kortets kilder.
+ */
+export function isFirstDayCandidate(progress: ServerProgress | null | undefined, dismissed: boolean): boolean {
+  return !dismissed && Boolean(progress) && Number(progress?.total_count) > 0;
+}
+
+/**
+ * Hvornaar staar kortet paa dashboardet? Samme fire trin som kortet selv viser
+ * (buildFirstDaySteps), aldrig serverens gamle trin-taelling, saa et hold med et
+ * aabent ungdomstrin ser kortet, og kortet aldrig staar paa 4/4.
+ *
+ * - `dismissed`: lukket lokalt eller paa serveren, eller holdet er etableret.
+ * - Et serversvar uden trin (`total_count` mangler eller er 0) giver intet kort.
+ * - `state` null = kilderne er ikke hentet endnu. Saa staar kortet med aabne trin,
+ *   og faerdig-kortet vises aldrig paa et ukendt svar.
+ */
+export function firstDayVisibility({
+  progress,
+  dismissed,
+  state,
+}: {
+  progress: ServerProgress | null | undefined;
+  dismissed: boolean;
+  state: FirstDayState | null;
+}): FirstDayVisibility {
+  const candidate = isFirstDayCandidate(progress, dismissed);
+  const complete = state !== null && state.total > 0 && state.completed === state.total;
+  return {
+    candidate,
+    showCard: candidate && !complete,
+    showCompletion: candidate && complete,
   };
 }
