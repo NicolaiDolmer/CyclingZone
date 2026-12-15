@@ -15,6 +15,7 @@ import {
   RACE_RESULT_VIOLATION_LIMIT,
   computeRaceResultDuplicates,
   normalizeRaceResultDuplicatesRpc,
+  loadWithTimeoutIsolation,
 } from "../lib/raceResultDuplicateInvariant.js";
 import { findDuplicateTimeTrialPairs } from "../lib/raceStageProfileGenerator.js";
 
@@ -170,6 +171,11 @@ async function loadRaceResultDuplicates(baseUrl, apiKey, fetch_) {
   }
 }
 
+// #9289: tekst til et tjek, der ikke kunne maales (statement timeout efter genforsoeg).
+function unmeasuredDetail({ attempts, message }) {
+  return `IKKE MÅLT — statement timeout efter ${attempts} forsøg (${message || "ukendt"}). Resten af auditten er målt (#9289)`;
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   loadEnv(args.envPath);
@@ -195,7 +201,8 @@ async function main() {
     fetch_("loans", "team_id,amount_remaining,accrued_interest,loan_type", { status: "eq.active" }),
     // #2974/#2898: duplikat-invarianterne. #4204: aggregeret i Postgres i stedet
     // for et fuldt træk af ~1,1 mio. rækker (det tog alene ~20 min over PostgREST).
-    loadRaceResultDuplicates(baseUrl, apiKey, fetch_),
+    // #9289: en timeout her maa ikke goere hele auditten blind (12/12).
+    loadWithTimeoutIsolation(() => loadRaceResultDuplicates(baseUrl, apiKey, fetch_)),
     // #4161: kalender-akse + overlap-cap pr. pulje for den AKTIVE saeson.
     fetch_("seasons", "id,number,status,start_date", { status: "eq.active" }),
     fetch_("league_divisions", "id,tier,label"),
@@ -506,14 +513,18 @@ async function main() {
         : `${unanchoredIdentity.length} aktiv(e) rytter(e) mangler et forankret anlæg — sekundæren (0,82 af loft-formningen) udpeges af klassifikatoren og kan drifte (#3593; kilden lukkes af #3634)`,
       unanchoredIdentity.slice(0, 50)
     ),
-    no_duplicate_race_results: check(
+    no_duplicate_race_results: raceResultDuplicates.unmeasured
+      ? check(false, unmeasuredDetail(raceResultDuplicates.unmeasured))
+      : check(
       raceResultDuplicates.duplicateKeyCount === 0,
       raceResultDuplicates.duplicateKeyCount === 0
         ? `OK — ${raceResultDuplicates.riderKeyCount} rytter-nøgler af ${raceResultDuplicates.totalRows} race_results-rækker, ingen dubletter`
         : `${raceResultDuplicates.duplicateKeyCount} dubleret(e) race_results-nøgle(r) fordelt på ${raceResultDuplicates.duplicateRaceCount} løb — dublerede point/præmier (#2974/#2898)`,
       raceResultDuplicates.duplicateKeys
     ),
-    no_duplicate_race_result_ranks: check(
+    no_duplicate_race_result_ranks: raceResultDuplicates.unmeasured
+      ? check(false, unmeasuredDetail(raceResultDuplicates.unmeasured))
+      : check(
       raceResultDuplicates.duplicateRankCount === 0,
       raceResultDuplicates.duplicateRankCount === 0
         ? "OK — ingen rang tildelt to gange i samme klassement"

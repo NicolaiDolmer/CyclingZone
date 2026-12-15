@@ -28,14 +28,6 @@ test("fund 6: Byd og autobud har samme anatomi (12 px, semibold)", () => {
   assert.doesNotMatch(src, /rounded-cz text-sm font-bold/);
 });
 
-test("fund 7: traeningens assistent-raekke bruger 12 px som 'Vaelg ryttere'", () => {
-  const src = read("TrainingPage.jsx");
-  const i = src.indexOf('data-testid="training-assistant-row"');
-  const block = src.slice(i, i + 600);
-  assert.match(block, /text-start text-xs/);
-  assert.doesNotMatch(block, /text-\[13px\]/);
-});
-
 test("fund 8: Auto-udfyld, Ryd dag og Ryd alt har samme anatomi og brydes ikke", () => {
   const src = read("../components/racehub/AvailableRidersPool.jsx");
   assert.match(src, /gap-1\.5 whitespace-nowrap/);

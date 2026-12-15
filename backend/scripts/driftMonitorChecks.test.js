@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SALARY_RATE_PRODUCTION } from '../lib/economyConstants.js';
+import {
+  fetchAllPages,
+  findOrphanIssues,
+  findSalaryIssues,
+  PRODUCTION_VALUE_RUNAWAY,
+  SALARY_RUNAWAY_CEILING,
+} from './driftMonitorChecks.js';
+
+test('#9289: loftet følger løn-formlen (0,35 × produktionsværdi), ikke det gamle G4-loft', () => {
+  assert.equal(SALARY_RUNAWAY_CEILING, Math.round(SALARY_RATE_PRODUCTION * PRODUCTION_VALUE_RUNAWAY));
+  // En høj, men realistisk produktionsværdi (syntetisk) skal kunne signeres uden alarm.
+  assert.ok(SALARY_RUNAWAY_CEILING >= Math.round(SALARY_RATE_PRODUCTION * 1_500_000));
+});
+
+test('#9289: korrekt signeret top-rytter (løn = sats × produktionsværdi) giver ingen alarm', () => {
+  const salary = Math.round(SALARY_RATE_PRODUCTION * 1_000_000);
+  assert.equal(salary, 350_000);
+  assert.deepEqual(findSalaryIssues([{ id: 'a', firstname: 'A', lastname: 'B', salary }]), []);
+});
+
+test('runaway og manglende løn flagges stadig', () => {
+  const issues = findSalaryIssues([
+    { id: 'x', firstname: 'X', lastname: 'Y', salary: SALARY_RUNAWAY_CEILING + 1 },
+    { id: 'n', firstname: 'N', lastname: 'U', salary: null },
+    { id: 'ok', firstname: 'O', lastname: 'K', salary: SALARY_RUNAWAY_CEILING },
+  ]);
+  assert.equal(issues.length, 2);
+  assert.match(issues[0], /runaway-loft/);
+  assert.match(issues[1], /salary=null/);
+});
+
+function fakeQuery(rows, { failAt, serverMaxRows = Infinity } = {}) {
+  const calls = [];
+  const build = () => ({
+    range(from, to) {
+      calls.push([from, to]);
+      if (failAt === from) return Promise.resolve({ data: null, error: { message: 'boom' } });
+      const end = Math.min(to + 1, from + serverMaxRows);
+      return Promise.resolve({ data: rows.slice(from, end), error: null });
+    },
+  });
+  return { build, calls };
+}
+
+test('#9289: fetchAllPages henter forbi 1.000-loftet', async () => {
+  const rows = Array.from({ length: 2501 }, (_, i) => ({ id: i }));
+  const q = fakeQuery(rows);
+  const got = await fetchAllPages(q.build);
+  assert.equal(got.length, 2501);
+  assert.deepEqual(q.calls, [[0, 999], [1000, 1999], [2000, 2999], [2501, 3500]]);
+});
+
+test('fetchAllPages stopper ved en fuld sidste side + tom side', async () => {
+  const q = fakeQuery(Array.from({ length: 2000 }, (_, i) => ({ id: i })));
+  assert.equal((await fetchAllPages(q.build)).length, 2000);
+  assert.equal(q.calls.length, 3);
+});
+
+test('fetchAllPages springer intet over, hvis serverens max-rows er lavere end siden', async () => {
+  const q = fakeQuery(Array.from({ length: 1200 }, (_, i) => ({ id: i })), { serverMaxRows: 500 });
+  const got = await fetchAllPages(q.build);
+  assert.deepEqual(got.map((r) => r.id), Array.from({ length: 1200 }, (_, i) => i));
+});
+
+test('fetchAllPages: tom tabel giver tom liste efter ét kald', async () => {
+  const q = fakeQuery([]);
+  assert.deepEqual(await fetchAllPages(q.build), []);
+  assert.equal(q.calls.length, 1);
+});
+
+test('fetchAllPages kaster ved over maxPages i stedet for at afkorte', async () => {
+  const q = fakeQuery(Array.from({ length: 50 }, (_, i) => ({ id: i })));
+  await assert.rejects(fetchAllPages(q.build, { pageSize: 10, maxPages: 3 }), /over 3 sider/);
+});
+
+test('fetchAllPages kaster ved select-fejl (larmer i stedet for nul fund, #3695)', async () => {
+  const q = fakeQuery(Array.from({ length: 1500 }, (_, i) => ({ id: i })), { failAt: 1000 });
+  await assert.rejects(fetchAllPages(q.build), /boom/);
+});
+
+test('forældreløse ryttere findes mod den fulde holdliste', () => {
+  const issues = findOrphanIssues(
+    [{ id: 'r1', team_id: 't1' }, { id: 'r2', team_id: 'gone', firstname: 'G', lastname: 'O' }],
+    ['t1'],
+  );
+  assert.deepEqual(issues, ['Orphan Rider: G O (r2) points to non-existent team gone']);
+});

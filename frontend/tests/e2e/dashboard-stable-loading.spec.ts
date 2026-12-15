@@ -628,7 +628,7 @@ for (const module of ['signup', 'onboarding', 'discord']) {
         if (![...document.querySelectorAll('h1,h2,h3')].some(el => el.textContent === 'E2E Racing')) return;
         Reflect.set(window, '__firstLayoutHasPresence', mod === 'signup' ? !!document.querySelector('[data-testid="season-signup-card"]')
           : mod === 'discord' ? !!document.querySelector('a[href="/profile?tab=notifications#discord"]')
-            : /Kom i gang.*0\/4/.test(document.body.textContent ?? ''));
+            : /Din første dag.*0\/4/.test(document.body.textContent ?? ''));
       }).observe(document, { childList: true, subtree: true });
     }, module);
     const budget = await holdMountBudget(page);
@@ -643,7 +643,7 @@ for (const module of ['signup', 'onboarding', 'discord']) {
       await expect(page.getByRole('heading', { name: 'E2E Racing', exact: true })).toBeVisible();
       await expect.poll(() => page.evaluate(() => Reflect.get(window, '__firstLayoutHasPresence'))).toBe(true);
       if (module === 'signup') await expect(page.getByTestId('season-signup-card')).toBeVisible();
-      if (module === 'onboarding') await expect(page.getByText(/Kom i gang.*0\/4/)).toBeVisible();
+      if (module === 'onboarding') await expect(page.getByText(/Din første dag.*0\/4/)).toBeVisible();
       if (module === 'discord') await expect(page.locator('a[href="/profile?tab=notifications#discord"]')).toBeVisible();
     } finally { release(); }
   });

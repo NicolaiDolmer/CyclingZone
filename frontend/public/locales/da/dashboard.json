@@ -479,28 +479,36 @@
     }
   },
   "onboardingProgress": {
-    "header": "Kom i gang · {completed}/{total} trin fuldført",
+    "title": "Din første dag",
+    "count": "{completed}/{total} klaret",
+    "countShort": "{completed}/{total}",
+    "doneSr": "(klaret)",
     "steps": {
-      "first_bid_placed": "Afgiv dit første bud",
-      "first_training_run": "Kør din første træningsdag",
-      "first_squad_selected": "Udtag din trup til et løb",
-      "board_plan_set": "Forhandl en bestyrelsesplan",
+      "youth_signed": "Hent 6 ungdomsryttere",
+      "training_plan_chosen": "Vælg en træningsplan",
+      "first_squad_selected": "Udtag ryttere til dit næste løb",
+      "board_plan_set": "Bestyrelsesplan"
+    },
+    "hints": {
+      "youth_signed": "Starter dit juniorhold. Et hold skal have 6 ryttere for at stille op i juniorløb.",
+      "training_plan_chosen": "Én plan for hele truppen. Du kan ændre den for hver rytter senere.",
+      "first_squad_selected": "Seniorløb står under Planlægning. Juniorløb står under Ungdomsløb.",
       "board_plan_set_auto": "Din bestyrelse har sat en plan. Se den."
     },
     "ctas": {
-      "first_bid_placed": "Se auktioner",
-      "first_training_run": "Gå til træning",
-      "first_squad_selected": "Gå til løb",
+      "youth_signed": "Hent {count, plural, one {# rytter} other {# ryttere}}",
+      "training_plan_chosen": "Brug den anbefalede plan",
+      "training_plan_chosen_link": "Vælg en plan",
+      "first_squad_selected": "Åbn planlægning",
       "board_plan_set": "Mød bestyrelsen"
     },
-    "oneClick": {
-      "primaryCta": "Kør ugens træning",
-      "secondaryCta": "Vælg selv",
-      "resultLine": "Ugen kørt: {count, plural, one {# rytter trænet} other {# ryttere trænet}}.",
-      "resultLink": "Se træning",
-      "alreadyRun": "Trænede i dag.",
-      "error": "Kunne ikke køre ugens træning. Prøv igen."
+    "ctasDone": {
+      "youth_signed": "Se akademiet",
+      "training_plan_chosen": "Se træning",
+      "first_squad_selected": "Åbn planlægning",
+      "board_plan_set": "Se planen"
     },
+    "planError": "Kunne ikke sætte planen. Prøv igen.",
     "tour": "Vis mig hvordan",
     "dismissAria": "Skjul"
   },

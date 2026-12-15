@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
   NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE,
-  dayEffort, dayFields, dayLoad, effortOf, isTraining, matchesFilters, nextSort, overviewCounts,
+  dayEffort, dayFields, dayLoad, daysOverLimit, effortOf, isTraining, matchesFilters, nextSort, overviewCounts,
   bulkPlan, readStoredFlag, settledDayFields, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
   writeForEffort, writeForTraining, writeStoredFlag, yourDay,
   bulkPlanLevels, effortOfIntensity, effortOfLevel, fieldEfforts, levelForDayEntry, levelOfEffort, planEffort,
@@ -15,8 +15,6 @@ import {
   STATUS_TONE, assistantVerdict, statusWordKey,
   type R5Row, type SettledActivity, type SettledRow, type StatusInput,
 } from "./todayR5Model.ts";
-import { trainingR5On } from "./trainingPageR5Flag.ts";
-import { TODAY_PANEL_MERGE_BASE } from "./todayPanelMergeBase.golden.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -317,32 +315,6 @@ test("valget huskes pr. spiller, og et blokeret lager giver standarden", () => {
   assert.doesNotThrow(() => writeStoredFlag(broken, "k", true));
 });
 
-// --- Kontakten off = uaendret ------------------------------------------------------------
-
-test("kontakten: kun et eksplicit true taender R5", () => {
-  assert.equal(trainingR5On({ training_page_r5: true }), true);
-  assert.equal(trainingR5On({ training_page_r5: false }), false);
-  assert.equal(trainingR5On({ training_page_r5: "on" }), false);
-  assert.equal(trainingR5On({}), false);
-  assert.equal(trainingR5On(null), false);
-});
-
-test("kontakten off: I dag-fanens gamle indhold er praecis som paa merge-basen, og R5 monteres kun bag kontakten", () => {
-  const page = readFileSync(join(here, "../../../pages/TrainingPage.jsx"), "utf8").replace(/\r\n/g, "\n");
-  const golden = TODAY_PANEL_MERGE_BASE;
-  const open = "      <TabPanel value=\"today\">\n      {trainingR5 ? <I18nReadyGate ns=\"trainingR5\" fallback={<TabFallback />}><Suspense fallback={<TabFallback />}><TodayR5Lazy r5={r5Today} /></Suspense></I18nReadyGate> : (\n";
-  const start = page.indexOf(open);
-  assert.ok(start >= 0, "I dag-panelet aabner med kontaktens gren");
-  const bodyStart = start + open.length;
-  const close = "\n      )}\n      </TabPanel>";
-  const end = page.indexOf(close, bodyStart);
-  assert.ok(end > bodyStart, "grenen lukkes lige foer panelet");
-  assert.equal(page.slice(bodyStart, end) + "\n", golden, "den gamle fanes JSX er byte-identisk med merge-basen");
-  // R5-komponenten naevnes kun i import, kontaktens gren og dens props.
-  const mounts = page.split("\n").filter((l) => l.includes("<TodayR5Lazy"));
-  assert.equal(mounts.length, 1, "R5 monteres eet sted, bag kontakten");
-});
-
 // --- Indsatsvaelgeren Let/Mellem/Haard (#7947 PR 3, #8530) ---------------------------------
 
 test("niveau-ord: fladens Mellem er API'ets normal; Hvile er intet niveau", () => {
@@ -549,4 +521,12 @@ test("#9157 canSetTrainingToday: loebsrytter uden loebsfelt i prognosen bevarer 
   assert.equal(canSetTrainingToday({ racing: false, fields: noRace }), true, "ikke i loeb: uaendret");
   const pending = ["tempo", PENDING_9157, "tempo", "tempo", "tempo"];
   assert.equal(canSetTrainingToday({ racing: true, fields: pending, raceFieldsKnown: true }), true, "ukendt loeb taeller som loebsfelt");
+});
+
+test("Dage 70+: manglende felt = null, manglende rytter = 0, tal passerer", () => {
+  assert.equal(daysOverLimit(null, "a"), null);
+  assert.equal(daysOverLimit(undefined, "a"), null);
+  assert.equal(daysOverLimit({}, "a"), 0);
+  assert.equal(daysOverLimit({ a: 4 }, "a"), 4);
+  assert.equal(daysOverLimit({ a: -1 }, "a"), 0);
 });

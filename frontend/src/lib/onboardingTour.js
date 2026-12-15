@@ -8,9 +8,10 @@ const STORAGE_KEY = "cz-onboarding-tour-step";
 // forsvandt tavst på præcis de to mest jargon-tunge trin (træningsfokus,
 // holdudtagelse). Tilføj ALDRIG et trin her uden at mounte <OnboardingTour> med
 // matchende data-tour-ankre på siden — knappen ville så føre til en tom tour.
+// #8939: nøglerne er "Your first day"-trinene (firstDaySteps.ts). youth_signed har
+// bevidst ingen tour: trinnet har sin egen guld-knap, og Akademiet mounter ingen tour.
 export const TOUR_PAGE_BY_STEP = {
-  first_bid_placed: "auctions",
-  first_training_run: "training",
+  training_plan_chosen: "training",
   first_squad_selected: "races",
   board_plan_set: "board",
 };

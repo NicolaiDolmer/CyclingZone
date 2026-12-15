@@ -22,10 +22,10 @@ test("the title row keeps its height with or without the button", () => {
 });
 
 test("the lock line does not depend on the tab", () => {
-  assert.match(page, /const showTrainNowExplanation = runNowInOverview \|\| primaryAction\.kind === "run" \|\| runNowBesidePrimary;/);
+  assert.match(page, /const showTrainNowExplanation = primaryAction\.kind === "run";/);
 });
 
 test("Program keeps one gold button: Train now is secondary there", () => {
   assert.match(page, /variant=\{assistantPanelOpen \|\| !showHeaderTrainingActions \? "secondary" : "primary"\}/);
-  assert.match(page, /actions=\{showHeaderTrainingActions \|\| trainingW1\s*\? \(primaryButton/);
+  assert.match(page, /actions=\{showHeaderTrainingActions \|\| trainingW1\s*\? primaryButton/);
 });

@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (14/12):** Ny dirigent efter brief på #9289 (14/12): maks 3 spor (oprydning · resultatarkiv #6514 · tabelstandard B). Ejeren taler kun med dirigenten; ingen Codex via skærm. #9323 med ejeren 15/12. Løn over loft: årsag før prod-ændring.
+> **🎯 Next action (16/12):** Spørg ejeren (liste på #9289): #9323 udseende + evt. deling · #9358 Kuperet/Bakket · #9354 rytterens navn · #9357 svar til spilleren · høj løn i D2. Til dørs: #9340/#9346 (konflikt løses) · #9382 (derefter lockfile-vedligehold) · #9385 · #9386 · #9387. #9379 kun på ejerens ord. S8-træning #9383.
 >
-> **🤖 Working agent:** Dirigent 14/12 (DOLMERPC) + 3 spor: cleanup-9289 (oprydning, punkt 1-7) · archive-6514 (#6514) · table-standard (#9329). Portræt #5113 kun forarbejde uden GPU.
+> **🤖 Working agent:** Dirigent 15/12 (NDolmerPC, kun koordinering: ejer vil have ro på den), ét merge-tog. Bølge, sidste tre her: #9283 #9369 #9195. Tungt arbejde på DOLMERPC (#9339, så #9315, så årsag til #9353/#9352; maks to ad gangen) og i skyen (#9395 #9389 #9390).
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **9/12 nat** · merget: #9305 #9336 #9296 #9335 #9316 #9310 #9318 (smart ligaplacering, migrationer post-verificeret i prod) · #9337 `300600f5` (ejer-go bundet til HEAD-SHA).
+- **15/12** · merget: #9378 #9380 #9372 #9304 #9381 · #9332 `c9c3913b` · #9338 `7a8844e3`. #9333 `fdf3ab01` (prod-tjekket). Main-CI hang 4 t og stoppede toget (#9384, rettes i #9385).
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
