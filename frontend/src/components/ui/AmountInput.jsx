@@ -40,7 +40,7 @@ export default function AmountInput({
   className = "",
   wrapperClassName = "",
   feedbackClassName = "",
-  feedbackId = undefined,
+  feedbackId = /** @type {string | undefined} */ (undefined),
   showPreview = true,
   errorMessage,
   disabled = false,
