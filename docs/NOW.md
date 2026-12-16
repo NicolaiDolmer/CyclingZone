@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (16/12 aften):** S7 åbner LØRDAG 26/12 kl. 17 med det hele; træning til kl. 24 hver dag fremover, ingen nødplan (ejer 16/12, #9302). Nye evner kl. 17, træthed/form/skader efter midnat (ejer 22.41); én træning pr. rytter pr. dato, holdet ved Træn nu eller kl. 24 (ejer 22.15). Databasedelen (#9435) afventer uafhængig dom. **S7-seniorkalender #9431/#9432 bygges; løb-bytter vises ejeren krav for krav fra prøvekørslen FØR skrivning;** så ungdom (#9164: junior 8, U23 9 løb, aldrig to løb samme dato). 17/12: prøve på fuld kopi · GitHub-prøve · #8086. Før skiftet: #9258 · #8931 · #8531 · #9357 · #9390 (låse) · backup-prøve. **"BAre byg hele skidtet nu" (ejer 16/12): kun det godkendte;** næste: #6584 · #8784 · #8878 · #8681. Hold: #9388 #9397.
+> **🎯 Next action (16/12 aften):** S7 åbner LØRDAG 26/12 kl. 17 med det hele; træning til kl. 24 hver dag fremover, ingen nødplan (ejer 16/12, #9302). Nye evner kl. 17, træthed/form/skader efter midnat (ejer 22.41); én træning pr. rytter pr. dato, holdet ved Træn nu eller kl. 24 (ejer 22.15). Uafhængig dom: holder med 11 rettelser; databasedelen bygges (slukket). **S7-seniorkalender #9432 prøvekørt på rigtige løb: to terrænmål 1 etape forbi, rettes; vises ejeren krav for krav FØR skrivning;** så ungdom (#9164: junior 8, U23 9 løb, aldrig to løb samme dato). 17/12: prøve på fuld kopi · GitHub-prøve · #8086. Før skiftet: #9258 · #8931 · #8531 · #9357 · #9390 (låse) · backup-prøve. **"BAre byg hele skidtet nu" (ejer 16/12): kun det godkendte;** i bølge nu. Hold: #9388 #9397.
 >
-> **🤖 Working agent:** Fable-sessionen spørger ejeren; dirigent (NDolmerPC) bygger og merger, op til 8 spor, maks 4 bygger. Grønne, venter på ejerens merge: #9427 (f26c40ae2) · #9436 (1bb9a4a07) · #9422 (0be0dbcba). I tog: #9429.
+> **🤖 Working agent:** Fable-sessionen spørger ejeren; dirigent (NDolmerPC) bygger og merger, op til 8 spor, maks 4 bygger. Grønne; ejeren svarer 17/12 (flyt ikke hoved): #9427 (f26c40ae2) · #9436 (1bb9a4a07) · #9422 (0be0dbcba). Bølge: #6584 #8784 #8878 #8681 #9407 #9088 #9085.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **16/12** · merget: løbssiden #9340 #9406 #9346 · #9408 · #9391 #9399 #9412 #9410 (7.630) #9421 #9401 (7.631) #9428 #9430 (7.632) #9424 #9437.
+- **16/12** · merget: løbssiden #9340 #9406 #9346 · #9408 · #9391 #9399 #9412 #9410 (7.630) #9421 #9401 (7.631) #9428 #9430 (7.632) #9424 #9437 #9429.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
