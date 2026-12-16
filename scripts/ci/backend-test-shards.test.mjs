@@ -9,18 +9,25 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   ALWAYS_RELEVANT_PREFIXES,
+  DURATIONS_FILE,
   IGNORED_DIRS,
   NARROWED_DIRECTORY_READS,
   REPO_ROOT,
   SHARD_TOTAL,
   TEST_FILE_SUFFIXES,
+  assignShards,
+  buildDurationsFromLogs,
   classifyChangedFiles,
   collectBackendRelevantRefs,
   discoverBackendTestFiles,
   eventToLogLine,
   extractRepoReferences,
   formatVerifySummary,
+  loadDurations,
+  parseShardLog,
+  parseShardSpec,
   relevanceOf,
+  selectShardFiles,
   stripComments,
   verifyShardLogs,
 } from "./backend-test-shards.mjs";
@@ -299,4 +306,182 @@ test("ejer 28/11: ventende patch note-fragmenter og pr-screens udløser ikke bac
   assert.equal(relevanceOf("pr-screens/8853/before.png", refs), null);
   assert.ok(relevanceOf("frontend/src/data/patchNotes.js", refs), "den nummererede patchNotes.js læses stadig af backend-tests");
   assert.ok(relevanceOf("backend/lib/a.js", refs));
+});
+
+// ------------------------------------------------------------
+// Fordeling efter maalt koeretid (#6864)
+// ------------------------------------------------------------
+
+const TIMES = (files, extra = {}) => ({ files, defaultMs: 1000, overheadMs: [0, 0, 0], ...extra });
+const flat = (parts) => parts.flat();
+
+test("parseShardSpec: i/N med 1 <= i <= N, ellers fejl", () => {
+  assert.deepEqual(parseShardSpec("2/3"), { index: 2, total: 3 });
+  for (const bad of ["0/3", "4/3", "a/b", "1", "1/0", "", undefined, "1/3/5", "-1/3", "1.5/3"]) {
+    assert.throws(() => parseShardSpec(bad), /BACKEND_TEST_SHARD/u, String(bad));
+  }
+});
+
+test("eventToLogLine: test:summary med duration_ms skriver afrundede millisekunder som 3. kolonne", () => {
+  const cwd = path.resolve("/repo/backend");
+  const file = path.join(cwd, "lib", "a.test.js");
+  assert.equal(eventToLogLine({ type: "test:summary", data: { file, duration_ms: 408.7413 } }, cwd), "ran\tlib/a.test.js\t409");
+  // Andre events har ingen samlet filtid.
+  assert.equal(eventToLogLine({ type: "test:start", data: { file, duration_ms: 5 } }, cwd), "seen\tlib/a.test.js");
+});
+
+test("parseShardLog: laeser filtid og tolererer gamle 2-kolonne-linjer", () => {
+  const parsed = parseShardLog("ran\tlib/a.test.js\t409\nran\tlib/b.test.js\nseen\tlib/c.test.js\n");
+  assert.deepEqual([...parsed.ran].sort(), ["lib/a.test.js", "lib/b.test.js"]);
+  assert.deepEqual([...parsed.seen], ["lib/c.test.js"]);
+  assert.deepEqual([...parsed.ranMs], [["lib/a.test.js", 409]]);
+});
+
+test("assignShards: hver fil i praecis een del, uanset input-raekkefoelge", () => {
+  const files = Array.from({ length: 40 }, (_, i) => `lib/f${String(i).padStart(2, "0")}.test.js`);
+  const times = TIMES(Object.fromEntries(files.map((f, i) => [f, 100 + ((i * 37) % 900)])));
+  const a = assignShards(files, times, 3);
+  const b = assignShards([...files].reverse(), times, 3);
+  assert.deepEqual(a, b, "fordelingen skal ikke afhaenge af filraekkefoelgen");
+  assert.equal(a.length, 3);
+  assert.deepEqual(flat(a).sort(), [...files].sort());
+  assert.equal(new Set(flat(a)).size, files.length, "ingen fil i to dele");
+});
+
+test("assignShards: ukendte og nye filer faar standardtiden og falder aldrig ud", () => {
+  const files = ["lib/known.test.js", "lib/ny1.test.js", "lib/ny2.test.js", "lib/ny3.test.js"];
+  const parts = assignShards(files, TIMES({ "lib/known.test.js": 5000 }, { defaultMs: 800 }), 3);
+  assert.deepEqual(flat(parts).sort(), [...files].sort());
+  // Den tunge kendte fil staar alene; de tre nye (800 ms hver) deler de to andre dele.
+  assert.deepEqual(parts[0], ["lib/known.test.js"]);
+  assert.equal(parts[1].length + parts[2].length, 3);
+});
+
+test("assignShards: en tidsliste-post for en fil der ikke findes mere, flytter intet", () => {
+  const files = ["lib/a.test.js", "lib/b.test.js"];
+  const parts = assignShards(files, TIMES({ "lib/a.test.js": 10, "lib/slettet.test.js": 99999 }), 3);
+  assert.deepEqual(flat(parts).sort(), files);
+});
+
+test("assignShards: ekstra CI-trin pr. del (overhead) tages med i belastningen", () => {
+  const files = ["lib/a.test.js", "lib/b.test.js", "lib/c.test.js", "lib/d.test.js"];
+  const times = TIMES(Object.fromEntries(files.map((f) => [f, 1000])), { overheadMs: [0, 2500, 0] });
+  const parts = assignShards(files, times, 3);
+  // Del 2 har allerede 2500 ms; de fire filer fordeles paa del 1 og 3.
+  assert.deepEqual(parts.map((p) => p.length), [2, 0, 2]);
+});
+
+test("assignShards: lige tider fordeles stabilt (lavest del ved lighed, navn-orden)", () => {
+  const files = ["b.test.js", "a.test.js", "c.test.js", "d.test.js"];
+  assert.deepEqual(assignShards(files, TIMES({}), 3), [["a.test.js", "d.test.js"], ["b.test.js"], ["c.test.js"]]);
+});
+
+test("selectShardFiles: delene er disjunkte, daekker alt, og ugyldig del giver fejl", () => {
+  const files = Array.from({ length: 25 }, (_, i) => `lib/g${i}.test.js`);
+  const times = TIMES(Object.fromEntries(files.map((f, i) => [f, 50 + i * 13])));
+  const parts = [1, 2, 3].map((i) => selectShardFiles(`${i}/3`, files, times));
+  assert.deepEqual(flat(parts).sort(), [...files].sort());
+  assert.equal(new Set(flat(parts)).size, files.length);
+  assert.throws(() => selectShardFiles("4/3", files, times), /BACKEND_TEST_SHARD/u);
+});
+
+test("verify: roed naar en fil koerte i en anden del end tidslisten tildelte den", () => {
+  const discovered = ["lib/a.test.js", "lib/b.test.js", "lib/c.test.js"];
+  const times = TIMES({ "lib/a.test.js": 3000, "lib/b.test.js": 2000, "lib/c.test.js": 1000 });
+  const expected = assignShards(discovered, times, 3); // a -> 1, b -> 2, c -> 3
+  assert.deepEqual(expected, [["lib/a.test.js"], ["lib/b.test.js"], ["lib/c.test.js"]]);
+  const good = verifyShardLogs({
+    discovered,
+    durations: times,
+    logs: logs([[1, ["ran\tlib/a.test.js\t3000"]], [2, ["ran\tlib/b.test.js\t2000"]], [3, ["ran\tlib/c.test.js\t1000"]]]),
+  });
+  assert.equal(good.ok, true, good.errors.join("; "));
+  // Alle filer koerte praecis een gang, men b og c har byttet del (fx node:test's egen fordeling).
+  const swapped = verifyShardLogs({
+    discovered,
+    durations: times,
+    logs: logs([[1, ["ran\tlib/a.test.js"]], [2, ["ran\tlib/c.test.js"]], [3, ["ran\tlib/b.test.js"]]]),
+  });
+  assert.equal(swapped.ok, false);
+  assert.equal(swapped.misassigned.length, 2);
+  assert.match(swapped.errors.join(" "), /tidsliste/u);
+});
+
+test("verify: mangler, dubletter og manglende log er stadig roede med tidsliste", () => {
+  const discovered = ["lib/a.test.js", "lib/b.test.js", "lib/c.test.js"];
+  const times = TIMES({ "lib/a.test.js": 3000, "lib/b.test.js": 2000, "lib/c.test.js": 1000 });
+  const missing = verifyShardLogs({ discovered, durations: times, logs: logs([[1, ["ran\tlib/a.test.js"]], [2, ["ran\tlib/b.test.js"]], [3, []]]) });
+  assert.equal(missing.ok, false);
+  assert.deepEqual(missing.missing, ["lib/c.test.js"]);
+  const dup = verifyShardLogs({
+    discovered,
+    durations: times,
+    logs: logs([[1, ["ran\tlib/a.test.js"]], [2, ["ran\tlib/b.test.js", "ran\tlib/a.test.js"]], [3, ["ran\tlib/c.test.js"]]]),
+  });
+  assert.equal(dup.ok, false);
+  assert.equal(dup.duplicated.length, 1);
+  const noLog = verifyShardLogs({ discovered, durations: times, logs: logs([[1, ["ran\tlib/a.test.js"]], [2, ["ran\tlib/b.test.js"]]]) });
+  assert.equal(noLog.ok, false);
+  assert.ok(noLog.errors.some((e) => e.includes("log mangler")));
+});
+
+test("verify: job-summary viser forventet og maalt filtid pr. del", () => {
+  const discovered = ["lib/a.test.js", "lib/b.test.js"];
+  const times = TIMES({ "lib/a.test.js": 120000, "lib/b.test.js": 60000 });
+  const result = verifyShardLogs({
+    discovered,
+    durations: times,
+    logs: logs([[1, ["ran\tlib/a.test.js\t90000"]], [2, ["ran\tlib/b.test.js\t30000"]], [3, []]]),
+  });
+  assert.equal(result.ok, true, result.errors.join("; "));
+  assert.deepEqual([...result.measuredMs.entries()], [[1, 90000], [2, 30000], [3, 0]]);
+  const summary = formatVerifySummary(result);
+  assert.match(summary, /Forventet/u);
+  assert.match(summary, /\| 1\/3 \| 2\.0 \| 1\.5 \|/u);
+});
+
+test("buildDurationsFromLogs: samler filtid pr. fil fra del-logs og bevarer filer uden ny maaling", () => {
+  const built = buildDurationsFromLogs(
+    logs([[1, ["ran\tlib/a.test.js\t1500", "ran\tlib/b.test.js\t20"]], [2, ["ran\tlib/c.test.js\t700", "seen\tlib/x.test.js"]]]),
+    { previous: { "lib/old.test.js": 300, "lib/a.test.js": 9 } },
+  );
+  assert.deepEqual(built, { "lib/a.test.js": 1500, "lib/b.test.js": 20, "lib/c.test.js": 700, "lib/old.test.js": 300 });
+});
+
+test("den committede tidsliste er gyldig og giver en afbalanceret fordeling af de rigtige filer", () => {
+  const durations = loadDurations(DURATIONS_FILE);
+  assert.ok(Number.isInteger(durations.defaultMs) && durations.defaultMs > 0);
+  assert.equal(durations.overheadMs.length, SHARD_TOTAL);
+  for (const ms of durations.overheadMs) assert.ok(Number.isInteger(ms) && ms >= 0);
+  for (const [file, ms] of Object.entries(durations.files)) {
+    assert.ok(Number.isInteger(ms) && ms > 0, `${file}: ${ms}`);
+    assert.ok(TEST_FILE_SUFFIXES.some((s) => file.endsWith(s)), `${file} er ikke en testfil`);
+  }
+  const discovered = discoverBackendTestFiles(path.join(REPO_ROOT, "backend"));
+  const known = discovered.filter((f) => f in durations.files).length;
+  assert.ok(known / discovered.length > 0.75, `tidslisten er foraeldet: kun ${known}/${discovered.length} filer kendes; koer "durations" og commit`);
+  const parts = assignShards(discovered, durations, SHARD_TOTAL);
+  assert.deepEqual(flat(parts).sort(), [...discovered].sort());
+  const load = parts.map((p, i) => durations.overheadMs[i] + p.reduce((sum, f) => sum + (durations.files[f] ?? durations.defaultMs), 0));
+  const spread = (Math.max(...load) - Math.min(...load)) / (load.reduce((a, b) => a + b, 0) / load.length);
+  assert.ok(spread < 0.05, `delene er skaeve: ${load.join(" / ")} ms (spredning ${spread.toFixed(3)})`);
+  // Den store #3172-fil kan staa i hvilken som helst del, men er stadig kun i een.
+  assert.equal(flat(parts).filter((f) => f === "lib/economyEngine.test.js").length, 1);
+});
+
+test("run-tests.js og ci.yml er koblet til tidsfordelingen, og de paakraevede navne er uaendrede", () => {
+  const runner = readFileSync(path.join(REPO_ROOT, "backend", "scripts", "run-tests.js"), "utf8");
+  assert.match(runner, /process\.env\.BACKEND_TEST_SHARD/u);
+  assert.match(runner, /selectShardFiles/u);
+  const ci = readFileSync(path.join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8");
+  assert.match(ci, /BACKEND_TEST_SHARD: \$\{\{ matrix\.shard \}\}\/3/u);
+  assert.doesNotMatch(ci, /--test-shard=/u, "node:test's egen fordeling efter antal filer maa ikke bruges ved siden af tidslisten");
+  assert.match(ci, /\n  backend-tests:\n/u);
+  assert.match(ci, /shard: \[1, 2, 3\]/u);
+  assert.equal(SHARD_TOTAL, 3);
+  assert.match(ci, /verify --logs-dir/u);
+});
+
+test("needs-backend: en aendret tidsliste udloeser backend-testene", () => {
+  assert.ok(relevanceOf("scripts/ci/backend-test-durations.json", []));
 });

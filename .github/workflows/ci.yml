@@ -75,7 +75,7 @@ jobs:
 
   # #7582 (CI-hastighed del 2, punkt 4+5): backend-tests er delt i tre:
   #   backend-changes     afgoer om PR'en kan paavirke backend-testene
-  #   backend-test-shard  koerer testene i 3 parallelle dele (--test-shard=i/3)
+  #   backend-test-shard  koerer testene i 3 parallelle dele, fordelt efter maalt tid (#6864)
   #   backend-tests       samle-jobbet med det PAAKRAEVEDE check-navn
   # Samle-jobbet er kun groent naar (a) alle 3 dele er groenne OG hver backend-
   # testfil koerte i praecis een del (talt mod hele listen, se job-summary),
@@ -184,18 +184,19 @@ jobs:
         if: matrix.shard == 1
         run: npx tsc -p tsconfig.engine.json && npx tsc -p tsconfig.routes.json
 
-      # node:test deler selv filerne (--test-shard). Den ekstra reporter skriver
+      # run-tests.js koerer kun denne dels filer, fordelt efter maalt koeretid
+      # (scripts/ci/backend-test-durations.json, #6864). Den ekstra reporter skriver
       # hver koert testfil til $BACKEND_TEST_FILE_LOG, som samle-jobbet taeller.
       - name: Run backend tests (del ${{ matrix.shard }}/3)
         # runner.temp findes kun paa step-niveau, ikke i job-env.
         env:
           BACKEND_TEST_FILE_LOG: ${{ runner.temp }}/backend-test-files/shard-${{ matrix.shard }}.txt
+          BACKEND_TEST_SHARD: ${{ matrix.shard }}/3
         run: |
           mkdir -p "$(dirname "$BACKEND_TEST_FILE_LOG")"
           : > "$BACKEND_TEST_FILE_LOG"
           npm test -- --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=../scripts/ci/backend-test-shards.mjs --test-reporter-destination=stdout \
-            --test-shard=${{ matrix.shard }}/3
+            --test-reporter=../scripts/ci/backend-test-shards.mjs --test-reporter-destination=stdout
 
       # #5928: offline recovery replay drives the real training engine; a new
       # engine read without a snapshot table failed unnoticed outside CI (12/10).

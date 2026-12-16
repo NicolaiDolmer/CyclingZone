@@ -45,6 +45,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { needsVerifyLock, runVerification } from "../../scripts/run-verification.mjs";
 import { testArgumentBatches } from "./run-tests-args.mjs";
+import { selectShardFiles } from "../../scripts/ci/backend-test-shards.mjs";
 
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 if (needsVerifyLock()) {
@@ -111,19 +112,29 @@ if (!allTestFilesAbsolute.includes(isolatedAbsolute)) {
   process.exit(1);
 }
 
+// #6864: BACKEND_TEST_SHARD=i/N kører kun denne dels filer, fordelt efter målt køretid
+// (scripts/ci/backend-test-durations.json). Uden variablen kører hele suiten som før.
+const shardSpec = process.env.BACKEND_TEST_SHARD;
+const shardFiles = shardSpec
+  ? new Set(selectShardFiles(shardSpec, allTestFilesAbsolute.map((file) => path.relative(backendRoot, file).split(path.sep).join("/"))))
+  : null;
+const inShard = (file) => !shardFiles || shardFiles.has(path.relative(backendRoot, file).split(path.sep).join("/"));
+
 // Relative paths reduce argv size; bounded batches also keep a growing suite
 // below Windows's CreateProcess limit, including flags and quoting (#6737).
 const restFilesRelative = allTestFilesAbsolute
-  .filter((file) => file !== isolatedAbsolute)
+  .filter((file) => file !== isolatedAbsolute && inShard(file))
   .map((file) => path.relative(backendRoot, file));
 
-console.log(
-  `\n[run-tests] Pass 1/2: ${ISOLATED_RELATIVE} with --test-isolation=none ` +
-    "(#3172 worker-IPC deserialize-bug guard — no child worker, no IPC, bug class cannot trigger)\n"
-);
-const isolatedStatus = runNodeTest(extraArgs, [ISOLATED_RELATIVE], ["--test-isolation=none"]);
-if (isolatedStatus !== 0) {
-  process.exit(isolatedStatus);
+if (inShard(isolatedAbsolute)) {
+  console.log(
+    `\n[run-tests] Pass 1/2: ${ISOLATED_RELATIVE} with --test-isolation=none ` +
+      "(#3172 worker-IPC deserialize-bug guard — no child worker, no IPC, bug class cannot trigger)\n"
+  );
+  const isolatedStatus = runNodeTest(extraArgs, [ISOLATED_RELATIVE], ["--test-isolation=none"]);
+  if (isolatedStatus !== 0) {
+    process.exit(isolatedStatus);
+  }
 }
 
 console.log(`\n[run-tests] Pass 2/2: remaining ${restFilesRelative.length} backend test files\n`);

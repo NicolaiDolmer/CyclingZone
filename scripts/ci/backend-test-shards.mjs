@@ -2,20 +2,28 @@
 // ============================================================
 // #7582 (CI-hastighed del 2, punkt 4+5): backend-testene koerer i tre
 // parallelle dele, og springes over paa PR'er der ikke kan paavirke dem.
+// #6864: delene er balanceret efter MAALT koeretid, ikke efter antal filer.
 //
-// Filen har tre roller, alle rene og enhedstestede
+// Filen har fire roller, alle rene og enhedstestede
 // (node --test scripts/ci/backend-test-shards.test.mjs):
 //
-// 1. REPORTER (default-eksport). Hver del koerer `npm test -- --test-shard=i/3`
-//    med denne fil som ekstra node:test-reporter. Den skriver hver testfil,
-//    node:test faktisk koerte, til filen i $BACKEND_TEST_FILE_LOG. Delingen
-//    sker i node:test selv (--test-shard), saa backend/scripts/run-tests.js er
-//    uaendret: samme filsoegning, samme #3172-isolation, samme #6737-batching.
+// 0. FORDELING (assignShards / selectShardFiles). Hver del koerer
+//    `BACKEND_TEST_SHARD=i/3 npm test`; backend/scripts/run-tests.js beder
+//    selectShardFiles om denne dels filer. Fordelingen er en simpel, deterministisk
+//    greedy (tungeste fil foerst til den letteste del) over den committede tidsliste
+//    scripts/ci/backend-test-durations.json. Filer uden post faar defaultMs og
+//    falder aldrig ud. Samme filsoegning, #3172-isolation og #6737-batching som foer.
+//    Tidslisten fornyes fra CI-logs: `durations --logs-dir <dir> --write`.
+//
+// 1. REPORTER (default-eksport). Hver del koerer med denne fil som ekstra
+//    node:test-reporter. Den skriver hver testfil, node:test faktisk koerte
+//    (og dens samlede tid), til filen i $BACKEND_TEST_FILE_LOG.
 //
 // 2. VERIFY (`verify --logs-dir <dir>`). Samle-jobbet `backend-tests` laeser de
 //    tre dele-logs og sammenholder dem med HELE listen af backend-testfiler
 //    (samme regel som run-tests.js). Roed hvis en fil mangler, hvis en fil koerte
-//    i to dele, eller hvis en del-log mangler. Tabellen (filer pr. del mod hele
+//    i to dele, hvis en fil koerte i en anden del end tidslisten tildelte den,
+//    eller hvis en del-log mangler. Tabellen (filer pr. del mod hele
 //    listen) skrives til job-summary, saa beviset staar paa hver koersel.
 //
 // 3. NEEDS-BACKEND (stdin: aendrede filer -> "true"/"false"). Afgoer om en PR
@@ -26,13 +34,14 @@
 //    Ved tvivl koerer testene. Kun pull_request bruger afgoerelsen; push til
 //    main og merge_group koerer altid fuldt.
 //
-// Refs #7582 #7511 #3172.
+// Refs #7582 #7511 #3172 #6864.
 
-import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const SHARD_TOTAL = 3;
+export const DURATIONS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "backend-test-durations.json");
 
 // Spejler backend/scripts/run-tests.js. Testen i backend-test-shards.test.mjs
 // laeser run-tests.js og fejler, hvis de to regler driver fra hinanden.
@@ -67,6 +76,75 @@ export function discoverBackendTestFiles(backendRoot) {
 }
 
 // ------------------------------------------------------------
+// 0. Fordeling efter maalt koeretid (#6864)
+// ------------------------------------------------------------
+
+/**
+ * Tidslisten: { files: {relativ sti: ms}, defaultMs, overheadMs: [ms pr. del] }.
+ * overheadMs er de ekstra CI-trin, en del koerer ved siden af testene (lint,
+ * type-check, launch-gate m.m.), regnet i samme enhed som filtiderne.
+ */
+export function loadDurations(file = DURATIONS_FILE) {
+  const raw = JSON.parse(readFileSync(file, "utf8"));
+  const isMs = (n) => Number.isInteger(n) && n >= 0;
+  if (!raw || typeof raw.files !== "object" || raw.files === null || Array.isArray(raw.files)) {
+    throw new Error(`${file}: "files" skal vaere et objekt {sti: ms}`);
+  }
+  if (!Number.isInteger(raw.defaultMs) || raw.defaultMs <= 0) throw new Error(`${file}: "defaultMs" skal vaere et positivt heltal`);
+  const overheadMs = raw.overheadMs ?? [];
+  if (!Array.isArray(overheadMs) || !overheadMs.every(isMs)) throw new Error(`${file}: "overheadMs" skal vaere en liste af heltal >= 0`);
+  return { files: raw.files, defaultMs: raw.defaultMs, overheadMs };
+}
+
+/** "2/3" -> {index: 2, total: 3}. Alt andet er en fejl: en tavs fallback ville koere for faa eller for mange filer. */
+export function parseShardSpec(spec) {
+  const m = typeof spec === "string" ? /^(\d+)\/(\d+)$/u.exec(spec) : null;
+  const index = m ? Number(m[1]) : 0;
+  const total = m ? Number(m[2]) : 0;
+  if (!m || total < 1 || index < 1 || index > total) {
+    throw new Error(`BACKEND_TEST_SHARD ugyldig: ${JSON.stringify(spec)} (forventet i/N med 1 <= i <= N)`);
+  }
+  return { index, total };
+}
+
+const timeOf = (durations, file) => (Object.hasOwn(durations.files, file) ? durations.files[file] : durations.defaultMs);
+
+/**
+ * Simpel, deterministisk fordeling: tungeste fil foerst (ved lige tid: navn),
+ * hver fil til den del med mindst belastning (ved lighed: laveste delnummer).
+ * Delenes ekstra CI-trin (overheadMs) er med i belastningen fra start. Hver fil
+ * i `files` lander i praecis een del; filer uden post i tidslisten faar defaultMs.
+ * @returns {string[][]} en sorteret filliste pr. del (indeks 0 = del 1)
+ */
+export function assignShards(files, durations, total = SHARD_TOTAL) {
+  const load = Array.from({ length: total }, (_, i) => durations.overheadMs?.[i] ?? 0);
+  const parts = Array.from({ length: total }, () => []);
+  const order = [...new Set(files)].sort((a, b) => timeOf(durations, b) - timeOf(durations, a) || (a < b ? -1 : a > b ? 1 : 0));
+  for (const file of order) {
+    let best = 0;
+    for (let i = 1; i < total; i += 1) if (load[i] < load[best]) best = i;
+    parts[best].push(file);
+    load[best] += timeOf(durations, file);
+  }
+  return parts.map((p) => p.sort());
+}
+
+/** Filerne for en del ("i/N"), udregnet af hele listen. */
+export function selectShardFiles(spec, files, durations = loadDurations()) {
+  const { index, total } = parseShardSpec(spec);
+  return assignShards(files, durations, total)[index - 1];
+}
+
+/** Samler filtider fra del-logs ovenpaa en tidligere liste (filer uden ny maaling bevares). */
+export function buildDurationsFromLogs(logs, { previous = {} } = {}) {
+  const out = { ...previous };
+  for (const text of logs.values()) {
+    for (const [file, ms] of parseShardLog(text).ranMs) out[file] = Math.max(1, ms);
+  }
+  return out;
+}
+
+// ------------------------------------------------------------
 // 1. Reporter
 // ------------------------------------------------------------
 
@@ -94,7 +172,9 @@ export function eventToLogLine(event, cwd = process.cwd()) {
   const file = normalizeEventFile(event?.data?.file, cwd);
   if (!file) return null;
   const kind = event.type === "test:summary" ? "ran" : "seen";
-  return `${kind}\t${file}`;
+  // #6864: filens samlede tid (ms) foelger med, saa tidslisten kan fornyes fra CI-logs.
+  const ms = event.data.duration_ms;
+  return kind === "ran" && Number.isFinite(ms) ? `${kind}\t${file}\t${Math.round(ms)}` : `${kind}\t${file}`;
 }
 
 export default async function* backendTestFileLogReporter(source) {
@@ -113,26 +193,30 @@ export default async function* backendTestFileLogReporter(source) {
 // 2. Verify
 // ------------------------------------------------------------
 
-/** @param {string} text @returns {{ran: Set<string>, seen: Set<string>}} */
+/** @param {string} text @returns {{ran: Set<string>, seen: Set<string>, ranMs: Map<string, number>}} */
 export function parseShardLog(text) {
   const ran = new Set();
   const seen = new Set();
+  const ranMs = new Map();
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     if (!line) continue;
-    const [kind, file] = line.split("\t");
+    const [kind, file, ms] = line.split("\t");
     if (!file) continue;
-    if (kind === "ran") ran.add(file);
-    else seen.add(file);
+    if (kind === "ran") {
+      ran.add(file);
+      if (ms !== undefined && Number.isFinite(Number(ms))) ranMs.set(file, Number(ms));
+    } else seen.add(file);
   }
-  return { ran, seen };
+  return { ran, seen, ranMs };
 }
 
 /**
- * @param {{discovered: string[], logs: Map<number, string>, total?: number}} input
+ * @param {{discovered: string[], logs: Map<number, string>, total?: number, durations?: object}} input
  *   logs: del-nummer (1..total) -> raa log-tekst
+ *   durations: tidslisten; naar den er med, skal hver fil ogsaa have koert i den del, den tildeler den
  */
-export function verifyShardLogs({ discovered, logs, total = SHARD_TOTAL }) {
+export function verifyShardLogs({ discovered, logs, total = SHARD_TOTAL, durations }) {
   const errors = [];
   const all = new Set(discovered);
   const parsed = new Map();
@@ -155,20 +239,42 @@ export function verifyShardLogs({ discovered, logs, total = SHARD_TOTAL }) {
     for (const f of log.seen) if (all.has(f)) seenIn.set(f, [...(seenIn.get(f) ?? []), i]);
   }
 
+  const expectedPart = new Map();
+  const expectedMs = durations ? new Map() : null;
+  if (durations) {
+    assignShards(discovered, durations, total).forEach((files, k) => {
+      let sum = 0;
+      for (const f of files) {
+        expectedPart.set(f, k + 1);
+        sum += timeOf(durations, f);
+      }
+      expectedMs.set(k + 1, sum);
+    });
+  }
+
   const perShard = new Map([...parsed.keys()].map((i) => [i, 0]));
+  const measuredMs = new Map([...parsed.keys()].map((i) => [i, 0]));
   const missing = [];
   const duplicated = [];
+  const misassigned = [];
   for (const f of discovered) {
     const owners = ranIn.get(f) ?? seenIn.get(f) ?? [];
     if (owners.length === 0) missing.push(f);
     else if (owners.length > 1) duplicated.push(`${f} (del ${owners.join(", ")})`);
-    else perShard.set(owners[0], perShard.get(owners[0]) + 1);
+    else {
+      perShard.set(owners[0], perShard.get(owners[0]) + 1);
+      measuredMs.set(owners[0], measuredMs.get(owners[0]) + (parsed.get(owners[0]).ranMs.get(f) ?? 0));
+      if (durations && expectedPart.get(f) !== owners[0]) misassigned.push(`${f} (del ${owners[0]}, tidsliste: del ${expectedPart.get(f)})`);
+    }
   }
   if (missing.length) errors.push(`${missing.length} testfil(er) koerte i ingen del: ${missing.slice(0, 20).join(", ")}`);
   if (duplicated.length) errors.push(`${duplicated.length} testfil(er) koerte i flere dele: ${duplicated.slice(0, 20).join(", ")}`);
+  if (misassigned.length) {
+    errors.push(`${misassigned.length} testfil(er) koerte i en anden del end tidslisten tildelte: ${misassigned.slice(0, 20).join(", ")}`);
+  }
 
   const covered = [...perShard.values()].reduce((a, b) => a + b, 0);
-  return { ok: errors.length === 0, errors, perShard, covered, total: discovered.length, missing, duplicated };
+  return { ok: errors.length === 0, errors, perShard, covered, total: discovered.length, missing, duplicated, misassigned, measuredMs, expectedMs };
 }
 
 export function formatVerifySummary(result, shardTotal = SHARD_TOTAL) {
@@ -183,6 +289,13 @@ export function formatVerifySummary(result, shardTotal = SHARD_TOTAL) {
   }
   lines.push(`| **Sum** | **${result.covered}** |`);
   lines.push(`| Hele listen (run-tests.js-reglen) | ${result.total} |`);
+  if (result.expectedMs) {
+    const min = (ms) => (ms / 60000).toFixed(1);
+    lines.push("", "Fordeling efter tidsliste (#6864), summeret filtid i minutter:", "", "| Del | Forventet | Maalt |", "|---|---:|---:|");
+    for (let i = 1; i <= shardTotal; i += 1) {
+      lines.push(`| ${i}/${shardTotal} | ${min(result.expectedMs.get(i) ?? 0)} | ${result.measuredMs.has(i) ? min(result.measuredMs.get(i)) : "log mangler"} |`);
+    }
+  }
   lines.push("");
   lines.push(result.ok ? "Alle testfiler koerte i praecis een del." : `**ROED:** ${result.errors.join("; ")}`);
   return `${lines.join("\n")}\n`;
@@ -216,6 +329,7 @@ export const ALWAYS_RELEVANT_PREFIXES = Object.freeze([
   "backend/",
   ".github/workflows/ci.yml",
   "scripts/ci/backend-test-shards.",
+  "scripts/ci/backend-test-durations.",
   // Koeres i backend-tests-jobbet (ci.yml), ikke af npm test.
   "scripts/trainingRecovery5928",
   "scripts/preflight-season-cutover",
@@ -534,17 +648,44 @@ async function main(argv) {
       return 2;
     }
     const discovered = discoverBackendTestFiles(path.join(REPO_ROOT, "backend"));
-    const result = verifyShardLogs({ discovered, logs: readShardLogs(dir) });
+    const result = verifyShardLogs({ discovered, logs: readShardLogs(dir), durations: loadDurations() });
     const summary = formatVerifySummary(result);
     process.stdout.write(summary);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
     return result.ok ? 0 : 1;
   }
+  if (command === "durations") {
+    // Fornyer tidslisten fra del-logs (CI-artefakterne backend-test-files-*).
+    // Uden --write skrives intet; med --write bevares overheadMs og meta.
+    const dir = argValue(argv, "--logs-dir");
+    if (!dir) {
+      process.stderr.write("durations kraever --logs-dir <dir>\n");
+      return 2;
+    }
+    const current = JSON.parse(readFileSync(DURATIONS_FILE, "utf8"));
+    const files = buildDurationsFromLogs(readShardLogs(dir), { previous: current.files });
+    const live = new Set(discoverBackendTestFiles(path.join(REPO_ROOT, "backend")));
+    const kept = Object.fromEntries(Object.entries(files).filter(([f]) => live.has(f)).sort(([a], [b]) => (a < b ? -1 : 1)));
+    const values = Object.values(kept).sort((a, b) => a - b);
+    const next = { ...current, defaultMs: values.length ? values[Math.floor(values.length / 2)] : current.defaultMs, files: kept };
+    process.stdout.write(`durations: ${values.length} filer, defaultMs=${next.defaultMs}\n`);
+    if (process.argv.includes("--write")) writeFileSync(DURATIONS_FILE, `${JSON.stringify(next, null, 2)}\n`);
+    return 0;
+  }
+  if (command === "assign") {
+    // Fejlsoegning: hvilke filer faar en del, og hvad forventes den at koste?
+    const { index, total } = parseShardSpec(argValue(argv, "--shard"));
+    const durations = loadDurations();
+    const discovered = discoverBackendTestFiles(path.join(REPO_ROOT, "backend"));
+    const mine = assignShards(discovered, durations, total)[index - 1];
+    for (const f of mine) process.stdout.write(`${timeOf(durations, f)}\t${f}\n`);
+    return 0;
+  }
   if (command === "refs") {
     for (const r of collectBackendRelevantRefs(REPO_ROOT)) process.stdout.write(`${r.cut ? "prefix" : "exact "}\t${r.ref}\n`);
     return 0;
   }
-  process.stderr.write("brug: backend-test-shards.mjs needs-backend|verify --logs-dir <dir>|refs\n");
+  process.stderr.write("brug: backend-test-shards.mjs needs-backend|verify --logs-dir <dir>|durations --logs-dir <dir> [--write]|assign --shard i/N|refs\n");
   return 2;
 }
 
