@@ -3,6 +3,7 @@ import { getMinimumAuctionBid } from "./marketValues";
 import { formatBidWarning, computeAvailableForBid, isAuctionTimeExpired } from "./auctionLogic";
 import { logEvent, logFirstEvent } from "./logEvent";
 import { formatNumber } from "./intl";
+import { MAX_AMOUNT } from "./amountInput.js";
 import { useBlockedAction } from "./useBlockedAction.js";
 import { useReloadBlock, RELOAD_BLOCK_REASONS } from "./reloadGate.js";
 import { reportActionFailure } from "./actionTelemetry.js";
@@ -60,22 +61,37 @@ export function useAuctionBidding({
   // 0. På en egen auktion med startpris 0 og ingen bud er minimum også 0, så
   // knappen var åben, mens feltet viste ét tal og kaldet sendte et andet.
   // Felterne melder derfor, om teksten er ugyldig, og så er knappen spærret.
-  const [bidTextInvalid, setBidTextInvalid] = useState(false);
-  const [proxyTextInvalid, setProxyTextInvalid] = useState(false);
-  /** @param {number} value @param {{ isValid: boolean }} [meta] feltets melding; udeladt = sat af koden */
+  // Værdien er årsagen ("too_large" eller "invalid"), så noten ved knappen siger
+  // det samme som feltet.
+  const [bidTextIssue, setBidTextIssue] = useState(/** @type {"too_large" | "invalid" | null} */ (null));
+  const [proxyTextIssue, setProxyTextIssue] = useState(/** @type {"too_large" | "invalid" | null} */ (null));
+  /** @param {{ isValid: boolean, reason?: string }} [meta] */
+  const textIssue = (meta) => (!meta || meta.isValid ? null : meta.reason === "too_large" ? "too_large" : "invalid");
+  /** @param {"too_large" | "invalid"} issue */
+  const textIssueReason = (issue) => (issue === "too_large"
+    ? t("common:amountInput.tooLarge", { max: formatNumber(MAX_AMOUNT) })
+    : t("common:amountInput.invalid"));
+  /** @param {number} value @param {{ isValid: boolean, reason?: string }} [meta] feltets melding; udeladt = sat af koden */
   function setBidAmount(value, meta) {
     setBidAmountValue(value);
-    setBidTextInvalid(meta ? !meta.isValid : false);
+    setBidTextIssue(textIssue(meta));
+  }
+  // Et felt, der tegnes forfra (fx når bundarket vender tilbage efter en
+  // bekræftelse), viser igen det gemte, gyldige beløb. Så skal meldingen om
+  // ugyldig tekst også væk, ellers er knappen spærret med en forkert grund.
+  function resetInputValidity() {
+    setBidTextIssue(null);
+    setProxyTextIssue(null);
   }
   const [bidStatus, setBidStatus] = useState(null);
   const [errorText, setErrorText] = useState("");
   const [warningText, setWarningText] = useState("");
   const [proxyExpanded, setProxyExpanded] = useState(false);
   const [proxyInput, setProxyInputValue] = useState(0);
-  /** @param {number} value @param {{ isValid: boolean }} [meta] */
+  /** @param {number} value @param {{ isValid: boolean, reason?: string }} [meta] */
   function setProxyInput(value, meta) {
     setProxyInputValue(value);
-    setProxyTextInvalid(meta ? !meta.isValid : false);
+    setProxyTextIssue(textIssue(meta));
   }
   const [proxyStatus, setProxyStatus] = useState(null);
   const [proxyErrorText, setProxyErrorText] = useState("");
@@ -119,15 +135,15 @@ export function useAuctionBidding({
   const minBidText = formatNumber(minBid);
   const bidBlockedReason = timeExpired
     ? t("auctions:bid.blockedExpired")
-    : bidTextInvalid
-      ? t("common:amountInput.invalid")
+    : bidTextIssue
+      ? textIssueReason(bidTextIssue)
       : bidAmount < minBid
         ? t("auctions:bid.blockedBelowMin", { amount: minBidText })
         : null;
   const proxyBlockedReason = timeExpired
     ? t("auctions:bid.proxy.blockedExpired")
-    : proxyTextInvalid
-      ? t("common:amountInput.invalid")
+    : proxyTextIssue
+      ? textIssueReason(proxyTextIssue)
       : proxyInput < minBid
         ? t("auctions:bid.proxy.blockedBelowMin", { amount: minBidText })
         : null;
@@ -136,7 +152,8 @@ export function useAuctionBidding({
   const proxyBlock = useBlockedAction(proxyBlockedReason);
 
   useEffect(() => {
-    setBidAmount(minBid);
+    setBidAmountValue(minBid);
+    setBidTextIssue(null);
     setErrorText("");
   }, [minBid]);
 
@@ -296,7 +313,7 @@ export function useAuctionBidding({
   return {
     minBid,
     myProxy,
-    bidAmount, setBidAmount,
+    bidAmount, setBidAmount, resetInputValidity,
     bidStatus, errorText, warningText,
     proxyExpanded, setProxyExpanded,
     proxyInput, setProxyInput,

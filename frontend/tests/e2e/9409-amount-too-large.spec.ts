@@ -299,6 +299,9 @@ test("bud og autobud ved minimum 0: ugyldig tekst spærrer knappen, så felt og 
   await bidInput.fill(TOO_LARGE);
   await expect(bidInput).toHaveValue(TOO_LARGE);
   await expect(bidButton).toHaveAttribute("aria-disabled", "true");
+  // Noten ved knappen siger det samme som feltet: grænsen, ikke "Angiv et helt tal".
+  await expect(page.getByRole("status").filter({ hasText: TOO_LARGE_TEXT })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Angiv et helt tal" })).toHaveCount(0);
   await bidButton.evaluate((button) => (button as HTMLButtonElement).click());
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -316,5 +319,63 @@ test("bud og autobud ved minimum 0: ugyldig tekst spærrer knappen, så felt og 
   await bidInput.fill("25000");
   await expect(bidButton).not.toHaveAttribute("aria-disabled", "true");
   await bidButton.click();
-  await expect(page.getByRole("dialog")).toContainText(/25\.000/);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(/25\.000/);
+  // Helt til det sendte kald: det viste tal er præcis det, der sendes.
+  await dialog.getByRole("button").last().click();
+  await expect.poll(() => bids.length).toBe(1);
+  expect(bids[0].path).toMatch(/\/api\/auctions\/[^/]+\/bid$/);
+  expect(bids[0].body).toMatchObject({ amount: 25000 });
+});
+
+test("budarket på telefon: samme besked i felt og note, og ingen hængende spærring efter autobud-bekræftelsen", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile-chromium", "Budarket er telefonens vej til buddet.");
+  const bids: Write[] = [];
+  await page.route("**/api/auctions/*/*", (route: Route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
+    bids.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
+    return json(route, { success: true });
+  });
+  await login(page);
+  await page.goto("/auctions");
+  await page.getByTestId("auction-more-auction-1").locator("visible=true").first().click();
+
+  const sheet = page.getByTestId("auction-sheet");
+  const bidInput = sheet.getByTestId("auction-sheet-bid-input");
+  const bidButton = sheet.getByTestId("auction-sheet-bid");
+  const note = sheet.getByRole("status");
+
+  // 1) For stort beløb: feltet og noten ved knappen viser begge grænsen.
+  await bidInput.fill(TOO_LARGE);
+  await expect(bidInput).toHaveValue(TOO_LARGE);
+  await expect(bidButton).toHaveAttribute("aria-disabled", "true");
+  await expect(note.filter({ hasText: TOO_LARGE_TEXT })).toBeVisible();
+  await expect(sheet.getByText("Angiv et helt tal")).toHaveCount(0);
+
+  // 2) Åbn autobud-bekræftelsen med et gyldigt loft, og annullér. Arket tegnes
+  //    forfra, og budfeltet viser igen et gyldigt tal. Spærringen skal da have
+  //    den rigtige grund (under minimum), ikke den gamle om ugyldig tekst.
+  const proxy = sheet.getByTestId("auction-sheet-proxy");
+  await proxy.getByRole("button").first().click();
+  await proxy.getByRole("textbox").fill("60000");
+  await proxy.getByRole("button", { name: "Gem autobud-loft" }).click();
+  const dialog = page.getByRole("dialog").filter({ hasText: /60\.000/ });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button").first().click();
+  await expect(bidInput).toBeVisible();
+  await expect(bidInput).not.toHaveValue(TOO_LARGE);
+  await expect(sheet.getByText(TOO_LARGE_TEXT)).toHaveCount(0);
+  await expect(sheet.getByText("Angiv et helt tal")).toHaveCount(0);
+  await expect(note.filter({ hasText: /Hæv dit bud til mindst/ })).toBeVisible();
+  expect(bids).toHaveLength(0);
+
+  // 3) Et gyldigt bud sender præcis det viste tal.
+  await bidInput.fill("60000");
+  await expect(bidButton).not.toHaveAttribute("aria-disabled", "true");
+  await bidButton.click();
+  const bidDialog = page.getByRole("dialog").filter({ hasText: /60\.000/ });
+  await bidDialog.getByRole("button").last().click();
+  await expect.poll(() => bids.length).toBe(1);
+  expect(bids[0].path).toBe("/api/auctions/auction-1/bid");
+  expect(bids[0].body).toMatchObject({ amount: 60000 });
 });

@@ -491,7 +491,13 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
   // Åbnet fra rækkens "+ Autobud": feltet står klar med det samme. Kun ved
   // åbning (ref pr. auktion); senere ændringer styrer spilleren selv.
   const proxyOpenedForRef = useRef(/** @type {string | null} */ (null));
-  const { setProxyExpanded } = bidding;
+  const { setProxyExpanded, resetInputValidity } = bidding;
+  // #9409: arket (og dets felter) tegnes forfra, når det vender tilbage efter en
+  // bekræftelse. Felterne viser da de gemte beløb, så meldingen om ugyldig tekst
+  // må ikke hænge ved og spærre knappen.
+  useEffect(() => {
+    if (!covered) resetInputValidity();
+  }, [covered]); // eslint-disable-line react-hooks/exhaustive-deps -- resetInputValidity er ny pr. render; kun skiftet i covered tæller
   useEffect(() => {
     if (proxyOpenedForRef.current === auction.id) return;
     proxyOpenedForRef.current = auction.id;

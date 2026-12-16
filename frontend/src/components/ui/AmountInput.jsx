@@ -29,6 +29,7 @@ import { formatNumber } from "../../lib/intl.js";
  *   meta.raw     — den rå tekst brugeren har tastet
  *   meta.isEmpty — true hvis feltet er tomt
  *   meta.isValid — true hvis raw er tom ELLER gyldigt parset (false = formatfejl)
+ *   meta.reason  — "too_large" når beløbet er over MAX_AMOUNT, ellers undefined
  */
 export default function AmountInput({
   value,
@@ -82,6 +83,7 @@ export default function AmountInput({
       raw: nextRaw,
       isEmpty: nextIsEmpty,
       isValid: nextIsEmpty || nextParsed.valid,
+      reason: nextIsEmpty ? undefined : nextParsed.reason,
     });
   }
 

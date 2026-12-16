@@ -209,10 +209,15 @@ test("masseprisretning viser grænsen ved et for stort beløb (#9409)", () => {
 
 test("bud og autobud er spærret, mens feltets tekst er ugyldig (#9409)", () => {
   const hook = source("./useAuctionBidding.js");
-  assert.match(hook, /: bidTextInvalid\s+\? t\("common:amountInput\.invalid"\)/);
-  assert.match(hook, /: proxyTextInvalid\s+\? t\("common:amountInput\.invalid"\)/);
-  assert.match(hook, /setBidTextInvalid\(meta \? !meta\.isValid : false\);/);
-  assert.match(hook, /setProxyTextInvalid\(meta \? !meta\.isValid : false\);/);
+  assert.match(hook, /: bidTextIssue\s+\? textIssueReason\(bidTextIssue\)/);
+  assert.match(hook, /: proxyTextIssue\s+\? textIssueReason\(proxyTextIssue\)/);
+  assert.match(hook, /setBidTextIssue\(textIssue\(meta\)\);/);
+  assert.match(hook, /setProxyTextIssue\(textIssue\(meta\)\);/);
+  // Noten ved knappen siger det samme som feltet: grænsen ved for stort beløb.
+  assert.match(hook, /issue === "too_large"\s+\? t\("common:amountInput\.tooLarge", \{ max: formatNumber\(MAX_AMOUNT\) \}\)/);
+  assert.match(source("../components/ui/AmountInput.jsx"), /reason: nextIsEmpty \? undefined : nextParsed\.reason,/);
+  // Bundarket nulstiller meldingen, når det vender tilbage efter en bekræftelse.
+  assert.match(source("../pages/AuctionsPage.jsx"), /if \(!covered\) resetInputValidity\(\);/);
   // Alle fem felter sender feltets melding med, ellers kan flaget aldrig sættes.
   const calls = source("../pages/AuctionsPage.jsx") + source("../pages/RiderStatsPage.jsx");
   assert.equal((calls.match(/onValueChange=\{\(v, meta\) => setBidAmount\(v \?\? 0, meta\)\}/g) ?? []).length, 3);
