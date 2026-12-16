@@ -162,7 +162,7 @@ import { withdrawCounterOffer, claimCounterForAccept, buildCounterOfferWithdrawn
 import { getParkedRiderReleaseIssue, getParkedRiderTradeIssue } from "../lib/parkedRiderGuard6181.js"; // #6181
 import { overrideRiderWhileRacing } from "../lib/stageRaceTransferDefer.js"; // #9258
 import { loadLeavingRiderIds8153, withoutLeavingRiders8153 } from "../lib/riderRelease8153.js"; // #8153: auto-udtagelse
-import { releaseDeferContext8153, orderPendingRelease, countPendingReleasesForTeam, getPendingReleaseForRider, getPendingReleaseTradeIssue, pendingReleaseTradeIssue, isPendingReleaseGuardError, loadPendingReleasesForTeam, countPendingReleasesForTransition, PENDING_RELEASE_FORCE_BLOCKED_ERROR, PENDING_RELEASE_SQUAD_CODE, getPendingReleaseSquadIssue, pendingReleaseSquadResponse } from "../lib/riderReleaseDefer8153.js"; // #8153
+import { releaseDeferContext8153, orderPendingRelease, countPendingReleasesForTeam, getPendingReleaseForRider, pendingReleaseAlreadyOrderedIssue, getPendingReleaseTradeIssue, pendingReleaseTradeIssue, isPendingReleaseGuardError, loadPendingReleasesForTeam, countPendingReleasesForTransition, PENDING_RELEASE_FORCE_BLOCKED_ERROR, PENDING_RELEASE_SQUAD_CODE, getPendingReleaseSquadIssue, pendingReleaseSquadResponse } from "../lib/riderReleaseDefer8153.js"; // #8153
 import { countSellerAuctionOutgoing, checkAutoAcceptMutation, isAutoAcceptEnabled, getListingPriceUpdateErrorResponse, getOfferAutoAcceptIssue, registerAutoAcceptRoutes, releaseRiderUnderTeamLock } from "../lib/autoAccept2176.js"; // #2176
 import { sanitizeDmPrefs } from "../lib/discordDmPrefs.js";
 import { mergeEmailPrefs, resolveEmailPrefs, sanitizeEmailPrefs } from "../lib/emailPrefs.js";
@@ -2321,6 +2321,11 @@ router.post("/riders/:id/academy-release", requireAuth, marketWriteLimiter, asyn
 
   const auctionGuard = await assertRiderNotOnActiveAuction(rider.id);
   if (auctionGuard.error) return res.status(auctionGuard.error.status).json(auctionGuard.error.body);
+  const academyPendingRelease = await getPendingReleaseForRider(supabase, rider.id); // #9258: systemets frigivelse venter på løbet
+  if (academyPendingRelease) {
+    const issue = pendingReleaseAlreadyOrderedIssue(academyPendingRelease.raceName);
+    return res.status(issue.status).json(issue.body);
+  }
 
   const { data: season, error: seasonErr } = await supabase
     .from("seasons").select("id, number").eq("status", "active").maybeSingle();
