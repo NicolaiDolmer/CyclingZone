@@ -1,3 +1,4 @@
+import { isMoneyAmountTooLarge } from "./moneyAmount.js";
 import { computeWorstCaseCommitment } from "./auctionRules.ts";
 import {
   closeTransferListingsForRiders,
@@ -250,6 +251,10 @@ export function getListingPriceUpdateIssue(listing, { teamId, askingPrice } = {}
   if (cancelIssue) return cancelIssue;
   if (!Number.isInteger(askingPrice) || askingPrice <= 0) {
     return { code: "invalid_price" };
+  }
+  // #9409: asking_price er en integer-kolonne; over graensen maa ikke naa databasen.
+  if (isMoneyAmountTooLarge(askingPrice)) {
+    return { code: "price_too_large" };
   }
   return null;
 }

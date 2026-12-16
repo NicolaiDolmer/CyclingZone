@@ -178,6 +178,7 @@
   "betaBadge": "Beta",
   "amountInput": {
     "invalid": "Vul een heel getal in, bijvoorbeeld 150000 of 150.000",
+    "tooLarge": "Het bedrag is te hoog. Het maximum is {max} CZ$",
     "parsedPreview": "= {amount} CZ$"
   },
   "table": {
