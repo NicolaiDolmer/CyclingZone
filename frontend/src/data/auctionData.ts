@@ -146,10 +146,10 @@ export function useFinishedAuction(id: string | null): AuctionView | null {
     enabled: ready && !!team && !!id,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase.from("auctions").select(AUCTION_SELECT)
-        .eq("id", id!).eq("status", "completed").abortSignal(signal).returns<AuctionView[]>();
+        .eq("id", id!).eq("status", "completed").abortSignal(signal).returns<AuctionView[]>().maybeSingle();
       runtime.assertCurrent(scope);
       if (error) throw error;
-      const auction = data?.[0];
+      const auction = data;
       return auction ? { ...auction, rider: flattenAbilities(auction.rider) } as AuctionView : null;
     },
   }, runtime.client);
